@@ -22,7 +22,8 @@
 * Aufgenommene Gesten sprangen am Ende der Schleife
 * Unterlegene Figuren standen nach manchen Schlussworten noch einmal auf und brachen erneut zusammen
 * Der Bodenschatten lag neben liegenden Figuren
-* Knöpfe und Texte überlagerten sich auf schmalen und flachen Handybildschirmen
+* Knöpfe und Texte überlagerten sich auf schmalen und flachen Handybildschirmen, auch der Name eines gegnerischen Spezialangriffs und der Pausenknopf; im Turnier war die eigene Paarung auf dem Handy nicht zu sehen
+* Der Hinweis auf eine neue Version lag verrutscht über den Überschriften und konnte auf langsamen Geräten schon beim ersten Besuch erscheinen. Er steht jetzt nur noch im Hauptmenü, unten rechts
 * Geänderte Modelle und Texturen konnten aus einem alten Zwischenspeicher kommen; ihre Adressen enthalten jetzt eine Prüfsumme
 
 **Geändert**

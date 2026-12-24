@@ -59,6 +59,12 @@ button, input, select { font: inherit; color: inherit; }
 .agenda-row { position: relative; display: grid; grid-template-columns: 3.1rem 1fr auto; align-items: center; gap: 0.9rem; padding: 0.42rem 1rem 0.42rem 0; text-align: left; border-top: 1px solid rgb(235 228 211 / 0.16); }
 .agenda-row:last-child { border-bottom: 1px solid rgb(235 228 211 / 0.16); }
 .agenda-row .name { font-size: clamp(1.45rem, 4.1vh, 2.5rem); transition: transform 0.16s ease-out, color 0.16s; }
+@media (max-height: 480px) and (max-width: 760px) and (min-aspect-ratio: 11/10) {
+  .agenda { column-gap: 1.2rem; }
+  .agenda-row { grid-template-columns: 2.9rem 1fr auto; gap: 0.6rem; padding-block: 0.26rem; }
+  .agenda-row > .label { white-space: nowrap; }
+  .agenda-row .name { font-size: 1.28rem; white-space: nowrap; }
+}
 .agenda-row:hover .name, .agenda-row:focus-visible .name { transform: translateX(10px); color: #fff; }
 .agenda-row:focus-visible { outline: none; }
 .agenda-row::after { content: ''; position: absolute; inset: 0 0 0 -2rem; z-index: -1; background: linear-gradient(90deg, rgb(211 34 47 / 0.85), rgb(211 34 47 / 0.25) 70%, transparent); opacity: 0; transition: opacity 0.16s; }
@@ -119,7 +125,8 @@ button, input, select { font: inherit; color: inherit; }
   .tiles { gap: 4px; }
   .tile { aspect-ratio: auto; height: clamp(2.15rem, 11vh, 3.4rem); }
   .select-sheet dl { display: none; }
-  .select-sheet { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+  .select-sheet { flex-flow: row nowrap; align-items: center; justify-content: space-between; }
+  .select-sheet > div { flex-wrap: nowrap; } .select-sheet > div:first-child { column-gap: 0.8rem; } .select-sheet .title { font-size: clamp(1.05rem, 2.5vw, 1.35rem); white-space: nowrap; }
   .select-foot { flex-direction: row; align-items: center; }
   .select-foot .btn { flex: 1; padding-inline: 1em; font-size: 1.05rem; }
   .select-foot .seg { flex-wrap: nowrap; }

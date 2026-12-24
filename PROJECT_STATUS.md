@@ -28,7 +28,8 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
 | Logiktests | 232 von 232 |
-| Browser-Tests gegen den fertigen Build | 16 von 16 |
+| Browser-Tests gegen den fertigen Build | 17 von 17 |
+| Durchlauf in Firefox 162 und WebKitGTK 2.52 | ein Kampf je Browser in MEDIUM und HIGH, ohne Fehlermeldung |
 | Balance, 12.600 Kämpfe Computer gegen Computer | Siegquoten 46 bis 55 % |
 | Boss-Regel, 1.440 Kämpfe bei gleicher Spielstärke | Bosse gewinnen 85 bis 89 % |
 

@@ -27,7 +27,7 @@ export function ModeScreen() {
         {modes.map((m, i) => (
           <button key={m.id} type="button" className="agenda-row slide" style={{ '--i': i } as React.CSSProperties} data-autofocus={i ? undefined : ''} onClick={() => { setMode(m.id); void go('/auswahl'); }}>
             <span className="label text-right text-[0.86rem] text-mute">1.{i + 1}</span>
-            <span className="min-w-0"><span className="title name block">{m.name}</span><span className="block text-[0.95rem] leading-snug text-paper/85">{m.sub}</span><span className="label block text-[0.86rem] text-gold">{m.info}</span></span>
+            <span className="min-w-0"><span className="title name block">{m.name}</span><span className="block text-[0.95rem] leading-snug text-paper/85">{m.sub}</span><span className="label block text-[0.86rem] text-gold low:max-[760px]:hidden">{m.info}</span></span>
             <BallotMark className="mr-1 size-9" />
           </button>
         ))}

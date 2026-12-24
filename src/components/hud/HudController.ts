@@ -139,7 +139,7 @@ export class HudController {
     const box = this.el.get('banner'), text = this.el.get('bannerText'), sub = this.el.get('bannerSub');
     if (!box || !text || !sub) return;
     text.textContent = b.text; sub.textContent = b.sub ?? '';
-    box.dataset.tone = b.tone ?? 'paper';
+    box.dataset.tone = b.tone ?? 'paper'; box.dataset.long = String(b.text.length > 12);
     box.getAnimations().forEach((a) => a.cancel());
     box.animate(this.info.reduced
       ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]

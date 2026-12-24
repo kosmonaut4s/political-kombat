@@ -74,6 +74,16 @@
   .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; }
   .hud-combo { top: 22%; } .hud-toast { top: 15%; }
 }
+/* small screens: the upper right corner belongs to the pause button and, on touch devices, to the attack buttons */
+@media (max-height: 700px), (orientation: portrait) {
+  .hud-toast[data-side='1'] { right: calc(var(--safe-r) + 4.3rem); padding-right: 1.1em; clip-path: polygon(0.9em 0, 100% 0, calc(100% - 0.9em) 100%, 0 100%); }
+}
+@media (orientation: landscape) and (max-height: 700px) {
+  .hud[data-touch='true'] .hud-combo[data-side='1'] { top: calc(23% + 2.9em); right: calc(var(--safe-r) + 4.3rem); }
+  .hud[data-touch='true'] .hud-combo[data-side='1'] b { font-size: 3.8em; }
+  .hud[data-touch='true'] .hud-combo[data-side='1'] .label { display: none; }
+  .hud-banner[data-long='true'] .title { font-size: min(9em, 9.4vw); white-space: nowrap; }
+}
 @media (max-height: 460px) { .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; } .hud-bars { inset-block-start: calc(var(--safe-t) + 0.6em); } }
 
 /* ---------------------------------------------------------------- touch controls */

@@ -29,7 +29,7 @@ GitHub Pages erlaubt keine eigenen Kopfzeilen; dort gilt pauschal eine Zwischens
 
 ## Aktualisierung bei Spielern
 
-Der Service Worker speichert pro Build genau eine Fassung des Programms. Liegt eine neue bereit, erscheint ein Hinweis mit Knopf. Erst nach dem Tippen wird gewechselt, ein laufender Kampf wird nie unterbrochen. Alte Fassungen werden gelöscht. Modelle und Texturen tragen eine Prüfsumme ihres Inhalts in der Adresse (`merkel.glb?v=…`). Eine geänderte Datei wird dadurch neu geladen, eine unveränderte bleibt gespeichert. Einstellungen und Spielstände bleiben erhalten; ältere oder beschädigte Einträge werden beim Laden geprüft und bei Bedarf durch Standardwerte ersetzt.
+Der Service Worker speichert pro Build genau eine Fassung des Programms. Liegt eine neue bereit, erscheint im Hauptmenü ein Hinweis mit Knopf. Erst nach dem Tippen wird gewechselt, ein laufender Kampf wird nie unterbrochen. Alte Fassungen werden gelöscht. Modelle und Texturen tragen eine Prüfsumme ihres Inhalts in der Adresse (`merkel.glb?v=…`). Eine geänderte Datei wird dadurch neu geladen, eine unveränderte bleibt gespeichert. Einstellungen und Spielstände bleiben erhalten; ältere oder beschädigte Einträge werden beim Laden geprüft und bei Bedarf durch Standardwerte ersetzt.
 
 ## Zurück zu einer älteren Fassung
 
