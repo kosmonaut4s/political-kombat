@@ -7,6 +7,7 @@ import { type CameraFeel, FightCamera, type Shot } from '@/game/camera/FightCame
 import type { CharacterConfig } from '@/game/characters/types';
 import type { FighterDef, MatchState, Phase, PropId, SimEvent } from '@/game/combat/types';
 import { moveLength } from '@/game/combat/baseMoves';
+import { INTRO_SPLIT } from '@/game/combat/constants';
 import { Fx, FX_COLOR } from '@/game/effects/Fx';
 import { createProp, type PropInstance } from '@/game/effects/props';
 import { clamp, smooth, Track } from '@/game/effects/skills/brush';
@@ -36,7 +37,6 @@ export interface FightViewOptions {
 
 interface Shot3 { p: Vector3; t: Vector3 }
 interface Shown { inst: PropInstance; box: Group; spin: number; ground?: number }
-const INTRO_SPLIT = 84;
 /** How a prop travels: turned out of the flight direction (radians), modelled `along` +x instead of facing the viewer, tumbling, `foot`: its lowest point when it slides over the ground. */
 const FLIGHT: Partial<Record<PropId, { yaw: number; along?: boolean; spin?: number; size?: number; foot?: number }>> = {
   soundwave: { yaw: -0.35, along: true }, wave: { yaw: -0.35, along: true }, longtable: { yaw: -0.1, along: true, size: 1.2, foot: 0.17 }, puck: { yaw: 0 },
@@ -228,7 +228,7 @@ export class FightView {
 
   private onPhase(p: Phase) {
     this.phase = p;
-    if (p === 'announce') { this.camera.setShot(null); this.snap = this.snap || this.time > 1; this.clearShots(); this.skills.clear(); this.xf = [identityTransform(), identityTransform()]; }
+    if (p === 'announce') { this.camera.setShot(null); this.snap = this.snap || this.time > 1; this.clearShots(); this.skills.clear(); this.xf = [identityTransform(), identityTransform()]; for (const f of this.fighters) f.body.cut(); }
     if (p === 'over') {
       this.overAt = this.time;
       if (this.director) {
@@ -248,11 +248,11 @@ export class FightView {
     const w = this.fighters[by], l = this.fighters[other(by)], def = w.cfg.finishers[index], look = LOOKS[def.look], dir = s.f[other(by)].x >= s.f[by].x ? 1 : -1;
     this.loserIndex = other(by);
     this.act = { a: w.at, foe: l.at, c: look.tint ?? this.skills.colour(def.color), dir, p: 0, since: -999, x: 0, f: 0, dt: 0, trail: new Track() }; this.actLook = look;
-    this.clearShots(); this.skills.clear();
+    this.clearShots(); this.skills.clear(); w.body.cut(); l.body.cut();
     this.director?.dispose();
     this.director = new FinisherDirector(def, {
       fx: this.fx, camera: this.camera, group: this.stage, winnerX: s.f[by].x, loserX: s.f[other(by)].x, winnerHeight: w.height, loserHeight: l.height, victory: w.cfg.victory,
-      sound: (id, gain) => this.o.sound(id, gain), strike: (x, y, k) => this.skills.strike(look, x, y, dir, k, def.color, l.at, w.at),
+      sound: (id, gain) => this.o.sound(id, gain), strike: (x, y, k) => { this.skills.strike(look, x, y, dir, k, def.color, l.at, w.at); l.body.struck({ x, y, dmg: 100 * k, heavy: true, level: 'mid' }, null); },
     });
   }
   private actLook: Look | undefined;

@@ -1,6 +1,6 @@
 import { type Bone, Quaternion, Vector3 } from 'three';
 import { frame, type Joints, type Side, SIDES, span, Swivel, turnBy, type TwoBone } from './joints';
-import { type Capsule, capsule, inCapsule, type Limbs } from './limbs';
+import { type Capsule, capsule, inCapsule, type Limbs, tube } from './limbs';
 import { P, type Pose } from './pose';
 import type { Lead } from './slack';
 import type { Trunk } from './trunk';
@@ -35,6 +35,8 @@ const TILT = 0.85;
 /** Points along an arm that are checked, with the share of the bone, and how many metres of cloth may give way there. */
 const UPPER: readonly [at: number, give: number][] = [[0.5, 0.024], [0.78, 0.012], [1, 0.006]];
 const FORE: readonly [at: number, give: number][] = [[0.3, 0.007], [0.65, 0.005], [1, 0.003]];
+/** The same where two forearms cross, wherever that is. */
+const CLOTH = 0.006;
 
 interface Arm {
   s: Side; side: 1 | -1; o: number; limb: TwoBone; length: number; least: number;
@@ -148,7 +150,7 @@ export class Arms {
   }
 
   /** Forgets the last picture. */
-  settle(): void { this.l.known = this.r.known = false; }
+  settle(): void { this.l.known = this.r.known = false; this.leader = 'l'; }
 
   /**
    * `around` holds what is in the way; without it the arms go exactly where the pose says. `limits` keeps shoulders and elbows within
@@ -177,7 +179,8 @@ export class Arms {
     // no room left for the second arm: the first one moves as well
     if (this.press(second, around, first, true) > 0.012) { this.free(first, p, chest, around, second, 0, 2); if (this.press(second, around, first, true) > 0.006) this.free(second, p, chest, around, first, 0, 2); }
     inverse.copy(chest).invert();
-    for (const a of [first, second]) this.calm(a, p, chest, around, dt);
+    this.calm(first, p, chest, around, null, dt); this.occupy(first, around);
+    this.calm(second, p, chest, around, first, dt);
     for (const a of [first, second]) this.tuck(a, p, chest, a === l ? r : l);
     for (const a of [first, second]) {
       a.was.copy(a.wrist).sub(a.shoulder).applyQuaternion(inverse); a.meant.copy(a.goal).sub(a.shoulder).applyQuaternion(inverse);
@@ -215,14 +218,18 @@ export class Arms {
       if (this.press(a, around, foe) < 0.0015 || round === rounds - 1) break;
       a.target.copy(a.wrist).add(sum);
     }
+    this.occupy(a, around);
+  }
+  /** The room an arm takes up, for the other one. */
+  private occupy(a: Arm, around: Around): void {
     const { limbs } = around, u = limbs.upper[a.s].r, f = limbs.fore[a.s].r, [c0, c1, c2] = a.solid;
     c0.a.copy(a.shoulder); c0.b.copy(a.elbow); c0.ra = u[1]; c0.rb = Math.min(u[4], f[0]);
-    c1.a.copy(a.elbow); c1.b.copy(a.wrist); c1.ra = f[1]; c1.rb = f[4];
+    c1.a.copy(a.elbow); c1.b.copy(a.wrist); c1.ra = f[1]; c1.rb = f[4]; c1.r = f;
     c2.a.copy(a.wrist); c2.b.copy(a.palm); c2.ra = f[4]; c2.rb = limbs.fist[a.s].r;
   }
 
-  /** A hand that has to change to the other side of something swings there instead of being there. */
-  private calm(a: Arm, p: Pose, chest: Quaternion, around: Around, dt: number): void {
+  /** A hand that has to change to the other side of something swings there instead of being there, and around the other arm instead of through it. */
+  private calm(a: Arm, p: Pose, chest: Quaternion, around: Around, foe: Arm | null, dt: number): void {
     if (!a.known || dt <= 0) return;
     const most = (RUSH.least * this.scale + RUSH.times * v.copy(a.goal).sub(a.shoulder).applyQuaternion(inverse).distanceTo(a.meant)) * Math.max(1, dt * 60);
     way.copy(a.was).applyQuaternion(chest).add(a.shoulder);
@@ -231,9 +238,7 @@ export class Arms {
     a.target.copy(way.lerp(a.wrist, most / far));
     this.again(a, p, chest);
     // the straight way may lead through the body
-    if (this.press(a, around, null) < 0.003) return;
-    a.target.copy(a.wrist).add(sum);
-    this.again(a, p, chest);
+    for (let i = 0; i < 2 && this.press(a, around, foe) >= 0.003; i++) { a.target.copy(a.wrist).add(sum); this.again(a, p, chest); }
   }
   /** Bends the arm anew for a goal that has moved a little; the elbow keeps its direction. */
   private again(a: Arm, p: Pose, chest: Quaternion): void {
@@ -329,6 +334,7 @@ export class Arms {
     };
     for (const [t, give] of UPPER) look(v.copy(a.shoulder).lerp(elbow, t), (t === 1 ? Math.min(up[4], fo[0]) : tube(up, t)) - give * k, t > 0.6);
     for (const [t, give] of FORE) if (t < 1) look(v.copy(elbow).lerp(a.swivel.end, t), tube(fo, t) - give * k, true);
+    if (foe) for (const c of foe.solid) { const t = crossing(c, elbow, a.swivel.end), e = inCapsule(c, v.copy(elbow).lerp(a.swivel.end, t), tube(fo, t) - CLOTH * k, n); if (e > 0) bad += e * e; }
     return bad;
   }
 
@@ -341,16 +347,17 @@ export class Arms {
     let worst = 0, moved: boolean;
     sum.set(0, 0, 0);
     const push = (depth: number, lever: number) => { moved = true; sum.addScaledVector(n, depth / lever); at.addScaledVector(n, depth); };
+    const arm = (c: Capsule, r: number, lever: number, first: boolean) => {
+      const d = inCapsule(c, at, r, n);
+      if (d <= 1e-4) return;
+      if (first) worst = Math.max(worst, d);
+      // squeezed between the other arm and the body it goes around on the outside
+      const room = NEAR - trunk.clear(at, r + NEAR, way);
+      push(room < NEAR && way.dot(n) < -0.15 && -way.dot(n) * d > room ? outOf(c, at, r, way, n) : d, lever);
+    };
     const look = (x: Vector3, r: number, lever: number, first: boolean) => {
       at.copy(x).addScaledVector(sum, lever);
-      if (foe) for (const c of foe.solid) {
-        const d = inCapsule(c, at, r, n);
-        if (d <= 1e-4) continue;
-        if (first) worst = Math.max(worst, d);
-        // squeezed between the other arm and the body it goes around on the outside
-        const room = NEAR - trunk.clear(at, r + NEAR, way);
-        push(room < NEAR && way.dot(n) < -0.15 && -way.dot(n) * d > room ? outOf(c, at, r, way, n) : d, lever);
-      }
+      if (foe) for (const c of foe.solid) arm(c, r, lever, first);
       if (only) return;
       for (const c of solid) { const d = inCapsule(c, at, r, n); if (d > 1e-4) { if (first) worst = Math.max(worst, d); push(d, lever); } }
       const d = trunk.clear(at, r, n);
@@ -363,6 +370,11 @@ export class Arms {
       for (const [t, give] of FORE) look(v.copy(a.elbow).lerp(a.wrist, t), tube(fo, t) - give * k, Math.max(0.5, t), sweep === 0);
       look(a.palm, limbs.fist[a.s].r - 0.006 * k, 1, sweep === 0);
       look(a.tips, 0.012 * k, 1, sweep === 0);
+      // two forearms that cross may meet between the points above
+      if (foe) for (const c of foe.solid) {
+        const t = crossing(c, a.elbow, a.wrist), lever = Math.max(0.5, t);
+        at.copy(a.elbow).lerp(a.wrist, t).addScaledVector(sum, lever); arm(c, tube(fo, t) - CLOTH * k, lever, sweep === 0);
+      }
       if (!moved) break;
     }
     return worst;
@@ -390,9 +402,15 @@ export class Arms {
   }
 }
 
+/** Where on the way from `p` to `q` a capsule comes closest, 0..1. */
+function crossing(c: Capsule, p: Vector3, q: Vector3): number {
+  const d = ax.copy(q).sub(p), e = ad.copy(c.b).sub(c.a), r = aw.copy(p).sub(c.a), a = Math.max(1e-8, d.lengthSq()), b = d.dot(e), l = Math.max(1e-8, e.lengthSq()), f = e.dot(r), g = d.dot(r), den = a * l - b * b;
+  const s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - g * l) / den)) : 0.5, t = (b * s + f) / l;
+  return Math.min(1, Math.max(0, t < 0 ? -g / a : t > 1 ? (b - g) / a : s));
+}
 /** Distance to the surface of a capsule along `dir`; the direction is copied to `out`. */
 function outOf(c: Capsule, p: Vector3, r: number, dir: Vector3, out: Vector3): number {
-  const axis = ax.copy(c.b).sub(c.a), l2 = Math.max(1e-8, axis.lengthSq()), t = Math.min(1, Math.max(0, aw.copy(p).sub(c.a).dot(axis) / l2)), R = c.ra + (c.rb - c.ra) * t + r;
+  const axis = ax.copy(c.b).sub(c.a), l2 = Math.max(1e-8, axis.lengthSq()), t = Math.min(1, Math.max(0, aw.copy(p).sub(c.a).dot(axis) / l2)), R = (c.r ? tube(c.r, t) : c.ra + (c.rb - c.ra) * t) + r;
   aw.addScaledVector(axis, -t); out.copy(dir);
   // only what leads away from the axis counts
   ad.copy(dir).addScaledVector(axis, -dir.dot(axis) / l2);
@@ -400,5 +418,3 @@ function outOf(c: Capsule, p: Vector3, r: number, dir: Vector3, out: Vector3): n
   return Math.max(0, (-b + Math.sqrt(Math.max(0, b * b - a * h))) / a);
 }
 const ax = new Vector3(), aw = new Vector3(), ad = new Vector3();
-/** Half thickness between the measured stations. */
-const tube = (r: number[], t: number): number => { const x = Math.min(3.999, Math.max(0, t * 4)), i = Math.floor(x); return r[i] + (r[i + 1] - r[i]) * (x - i); };

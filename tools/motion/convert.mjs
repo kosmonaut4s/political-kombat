@@ -98,7 +98,7 @@ async function convert(rt, kind, c) {
   if (kind === 'strike') info.t = [0, (T[1] - first) / 120, (T[2] - first) / 120, (keep.length - 1) / fps];
   if (kind === 'act') info.loop = loop ? start / fps : undefined;
   if (kind === 'cycle') info.dist = +(c.speed * (keep.length / fps)).toFixed(3);
-  for (const k of ['air', 'fist', 'speed', 'arms']) if (c[k] !== undefined && kind !== 'cycle') info[k] = c[k];
+  for (const k of ['air', 'fist', 'speed']) if (c[k] !== undefined && kind !== 'cycle') info[k] = c[k];
   return { info, poses: keep, miss: miss / m.length, t: T };
 }
 

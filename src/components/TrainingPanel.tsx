@@ -44,17 +44,17 @@ export function TrainingPanel({ session, feed }: { session: FightSession; feed: 
     <>
       <div className="pointer-events-none absolute inset-x-16 top-[clamp(4.4rem,16vh,8.4rem)] z-10 flex flex-col items-center gap-1.5 *:pointer-events-auto" data-testid="training">
         {open ? (
-          <div className="flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
+          <div className="tuning flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
             <Choice label="Verhalten des Gegners" value={dummy} options={DUMMY} onChange={(v) => { setDummy(v); session.dummy = v; }} />
             <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>Trefferzonen</button><button type="button" aria-pressed={bones} onClick={() => { session.view.showBones(!bones); setBones(!bones); }}>Skelett</button><button type="button" onClick={() => session.reset()}>Zurücksetzen</button><button type="button" aria-label="Leiste einklappen" onClick={() => setOpen(false)}>×</button></div>
           </div>
         ) : <button type="button" className="label bg-ink/70 px-4 py-2 text-[0.95rem]" onClick={() => setOpen(true)}>Training einstellen</button>}
         {(boxes || bones) && (
-          <ul className="label flex max-w-3xl flex-wrap justify-center gap-x-3 bg-ink/70 px-3 py-1 text-[0.8rem] text-paper/90" data-testid="debug-key">
+          <ul className="label pointer-events-none! flex max-w-3xl flex-wrap justify-center gap-x-3 bg-ink/70 px-3 py-1 text-[0.8rem] text-paper/90 low:fixed low:bottom-[calc(var(--safe-b)+0.25rem)] low:left-1/2 low:w-[41vw] low:-translate-x-1/2 low:gap-x-2 low:px-1 low:text-[0.66rem]" data-testid="debug-key">
             {[...(boxes ? BOX_KEY : []), ...(bones ? RIG_KEY : [])].map(([c, n]) => <li key={n} className="flex items-center gap-1.5"><span className="h-0.5 w-3.5" style={{ background: c }} />{n}</li>)}
           </ul>
         )}
-        <div ref={data} className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-paper/90 empty:hidden" />
+        <div ref={data} className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-paper/90 empty:hidden low:px-2 low:py-0.5 low:text-[0.74rem]" />
       </div>
       {inputs && <div ref={log} className="label pointer-events-none absolute top-[34%] left-[calc(var(--safe-l)+1.2rem)] text-[1.05rem] leading-[1.35] whitespace-pre text-paper/90 [text-shadow:0_1px_3px_#000]" />}
     </>

@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24. Dezember 2026, Version 0.2.0
+Stand: 24. Dezember 2026, Version 0.3.0
 
 ## Kurzfassung
 
@@ -14,7 +14,10 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Figuren | 15 Figuren, 45 Spezialangriffe, 31 Schlussworte, Auftritt, Sieg und Niederlage |
 | Neue Modelle | Merkel, Scholz, Merz, Habeck, Söder, Weidel, Trump, Putin und Selenskyj aus den gelieferten 3D-Modellen, mit beweglichen Händen, Mimik, Blick und umfärbbarer Kleidung |
 | Bosse | Trump, Putin und Selenskyj mit mehr Lebensenergie und einem Wutausbruch je Runde, wenn der Computer sie spielt; auch selbst spielbar |
-| Bewegung | 38 Aufnahmen echter Menschen für Schläge, Tritte, Tänze, Atmen, Stürze; Hände bleiben außerhalb des Körpers, Arme im menschlichen Bereich |
+| Bewegung | 37 Aufnahmen echter Menschen und gezeichnete Posen, IK für Hände und Füße, Selbstkollision, Gelenkgrenzen, Füße am Boden, Übergänge mit Trägheit |
+| Körperphysik | Trefferreaktion nach Stelle, Richtung und Wucht, Ausfallschritte, geführter Sturz, nachschwingende Hände, Jacken und Haare |
+| Effekte | die vier gelieferten Skill-Effekte und 71 weitere, an Knochen gebunden, für alle Spezialangriffe, Kombo-Enden und Schlussworte |
+| Debug-Ansicht | Trefferzonen, Skelett, Gelenke, Körpervolumen, IK-Ziele im Training |
 | Arenen | Reichstag bei Unwetter, Plenarsaal, Kanzleramt, TV-Studio, Pressekonferenz, Regierungsviertel |
 | Modi | Einzeldebatte, Streitgespräch (zwei Personen), Wahlkampf, Parteitag, Dauersitzung, Story, Training |
 | Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf |
@@ -27,11 +30,12 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 232 von 232 |
-| Browser-Tests gegen den fertigen Build | 17 von 17 |
-| Durchlauf in Firefox 162 und WebKitGTK 2.52 | ein Kampf je Browser in MEDIUM und HIGH, ohne Fehlermeldung |
-| Balance, 12.600 Kämpfe Computer gegen Computer | Siegquoten 46 bis 55 % |
-| Boss-Regel, 1.440 Kämpfe bei gleicher Spielstärke | Bosse gewinnen 85 bis 89 % |
+| Logiktests | 334 von 334 |
+| Bewegungsprüfung, zehn Situationen, 15 Figuren | alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
+| Browser-Tests gegen den fertigen Build | 18 von 18 |
+| Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe und zwei Schlussworte je Figur, ohne ungültige Bildpunkte und Fehlermeldungen |
+| Balance, 12.600 Kämpfe Computer gegen Computer | Siegquoten 47 bis 55 % |
+| Boss-Regel, 1.440 Kämpfe bei gleicher Spielstärke | Bosse gewinnen 82 bis 84 % |
 
 Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 

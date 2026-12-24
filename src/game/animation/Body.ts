@@ -1,8 +1,8 @@
 import { type Object3D, Quaternion, Vector3 } from 'three';
 import type { CharacterConfig } from '@/game/characters/types';
 import type { FighterDef, FighterState, HitLevel, MoveDef } from '@/game/combat/types';
-import { above, advance, otherHand, reachOf, type Spot, spotOf, strokeOf, untilLow, willMeet } from './aim';
-import { Animator, type Limb, strikingLimb, timing } from './Animator';
+import { above, advance, otherHand, reachOf, type Spot, spotOf, strokeOf, untilLow, willLand, willMeet } from './aim';
+import { Animator, FLUNG, type Limb, strikingLimb, timing } from './Animator';
 import { Catch } from './catch';
 import type { Timing } from './clips';
 import { Footing } from './footing';
@@ -57,6 +57,8 @@ const HANDS: Partial<Record<FighterState['state'], Grip>> = {
 const FEET: Partial<Record<FighterState['state'], Grip>> = { LAUNCHED: [15, 0.5, 1], KNOCKDOWN: [16, 0.6, 2], DEFEAT: [20, 0.8, 0], GRABBED: [14, 0.6, 1], JUMPING: [26, 0.8, 0] };
 /** metres the body may be away from a standing foot before it takes a step */
 const REACH: Partial<Record<FighterState['state'], number>> = { IDLE: 0.09, WALKING: 0.24, RUNNING: 0.3, ATTACKING: 0.17, HITSTUN: 0.12, BLOCKSTUN: 0.13, DIZZY: 0.16, VICTORY: 0.12, DODGING: 0.16 };
+/** states in which somebody stands, or is pushed back without leaving the ground */
+const STANDS: ReadonlySet<FighterState['state']> = new Set(['GETTING_UP', 'IDLE', 'CROUCHING', 'BLOCKING', 'HITSTUN', 'BLOCKSTUN', 'DIZZY']);
 /** distance between the middles of two heads, in metres, below which both lean back */
 const HEADS = 0.27;
 /** metres a fist or foot stays with the place it has hit when that is knocked away */
@@ -116,8 +118,11 @@ export class Body implements Lead {
   /** metres the whole body goes along to get there, and whether it does so for a kick */
   private lunge = 0;
   private kicks = false;
-  /** share by which the blow is kept short because the opponent is closer than it reaches */
+  /** a kick above the knees that nobody catches */
+  private high = false;
+  /** share by which the blow is kept short because the opponent is closer than it reaches, and metres the hips stay behind so that the leg has room to unfold */
   private short = 0;
+  private room = 0;
   /** metres by which somebody who strikes from above comes down further than the simulation says, so that fist or foot arrive */
   private sink = 0;
   /** landing on the opponent: how firmly both feet stand on the shoulders, 0..1, how far the body goes along to be above them, and how much deeper it has to come */
@@ -164,12 +169,18 @@ export class Body implements Lead {
   /** Where the present blow is led to on the stage and which limb goes there; null when there is none that is going to meet. */
   get aimed(): { at: Vector3; limb: Limb | null } | null { return this.home > 0.02 && this.spot ? { at: this.target, limb: this.limb } : null; }
 
+  /** The next picture follows a cut: the body is at its new place and in its new pose at once. */
+  cut() { this.moved = true; this.anim.cut(); }
+  private moved = false;
+  private seen = true;
+
   /** World position of a joint after the last update. */
   joint(name: string, out: Vector3): Vector3 { return out.copy(this.rig.joint(name)).applyMatrix4(this.root.matrixWorld); }
 
   update(i: BodyFrame) {
     const { cur: f, prev, alpha, df, dt, time } = i, xf = i.transform, { root, group, feet, slack, rig } = this;
-    const jump = Math.abs(f.x - prev.x) > 0.5, a = i.freeze > 0 || jump ? 1 : alpha, was = this.x;
+    const jump = this.moved || (xf.visible && !this.seen) || Math.abs(f.x - prev.x) > 0.5, a = i.freeze > 0 || jump ? 1 : alpha, was = this.x;
+    this.moved = false; this.seen = xf.visible;
     this.x = prev.x + (f.x - prev.x) * a;
     this.y = prev.y + (f.y - prev.y) * a;
     this.y -= Math.min(this.sink, this.y * 0.6);
@@ -191,9 +202,9 @@ export class Body implements Lead {
     root.position.set(0, 0, 0);
     if (xf.pitch) {
       // tumble around the hips instead of the feet
-      const h = this.height * 0.54;
-      root.rotation.set(0, 0, -this.facing * xf.pitch);
-      root.position.set(-Math.sin(this.facing * xf.pitch) * h, h - Math.cos(xf.pitch) * h, 0);
+      const h = this.height * 0.54 + pose[P.hipY] * rig.scale, front = this.facing * pose[P.hipZ] * rig.scale, a = -this.facing * xf.pitch;
+      root.rotation.set(0, 0, a);
+      root.position.set(front - Math.cos(a) * front + Math.sin(a) * h, h - Math.sin(a) * front - Math.cos(a) * h, 0);
       root.rotateY(this.yaw + xf.yaw);
     }
     root.scale.set(xf.sx, xf.sy, xf.sx);
@@ -201,15 +212,16 @@ export class Body implements Lead {
     root.matrixWorld.multiplyMatrices(group.matrix, root.matrix);
 
     // --- what the body does by itself
-    const flow = this.anim.flow / 60, plain = !xf.pitch && xf.sx === 1 && xf.sy === 1 && Math.abs(xf.y) < 1e-3, m = f.state === 'ATTACKING' && f.move && !i.scene ? this.def.moves[f.move] : undefined;
-    rig.floor = plain ? -(this.y + xf.y) : -Infinity;
+    const flow = this.anim.flow / 60, level = !xf.pitch && xf.sx === 1 && xf.sy === 1 && xf.y > -1e-3, plain = level && xf.y < 1e-3, m = f.state === 'ATTACKING' && f.move && !i.scene ? this.def.moves[f.move] : undefined;
+    rig.floor = level ? -(this.y + xf.y) : -Infinity;
     rig.ground = plain ? feet : null;
     if (!plain) feet.reset();
     feet.x = this.x + shake + xf.x; feet.z = xf.z; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
-    feet.reach = i.scene ? 0.12 : REACH[f.state] ?? 0.12;
+    feet.reach = i.scene ? 0.12 : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
     slack.at(root.matrixWorld); slack.dt = flow;
-    slack.hands = i.scene ? CALM : HANDS[f.state] ?? CALM; slack.feet = i.scene ? CALM : FEET[f.state] ?? CALM; slack.most = !i.scene && (f.state === 'LAUNCHED' || f.state === 'KNOCKDOWN') ? 0.45 : 0.28;
+    const as = i.scene ? FLUNG[i.scene.clip] : f.state;
+    slack.hands = (as && HANDS[as]) ?? CALM; slack.feet = (as && FEET[as]) ?? CALM; slack.most = as === 'LAUNCHED' || as === 'KNOCKDOWN' ? 0.45 : 0.28;
     this.strike(f, m, i, flow);
 
     if (this.facing < 0) mirrorPose(this.shown, pose); else this.shown.set(pose);
@@ -299,7 +311,7 @@ export class Body implements Lead {
   private alight(m: MoveDef | null, mf: number, i: BodyFrame) {
     const { foe, f, touching: on, rig: { scale, joints } } = this, h = m?.hits[0];
     let k = 0, aside = 0; this.under = 0;
-    if (m?.leap?.onto && h && f && f.y > 0 && foe?.f && (on || (f.vy < 0 && f.contact === 0 && willMeet(f, m, h, mf, foe.f, foe.def, 0.1)))) {
+    if (m?.leap?.onto && h && f && f.y > 0 && foe?.f && (on || willLand(f, h, mf, foe.f, foe.def))) {
       const since = on ? mf - f.contactAt : -untilLow(f, above(f, h, foe.f, foe.def));
       k = smooth((since + 6) / 5) * (1 - smooth((since - 2) / 5));
       // the weight arrives while the picture stands still, and the legs are stretched again when they push off
@@ -332,8 +344,8 @@ export class Body implements Lead {
     let k = 0, way = 0, down = 0, bent = 0;
     if (m && h && spot && foe?.f && f && (this.touching || willMeet(f, m, h, mf, foe.f, foe.def, 0.1))) {
       const size = this.rig.scale, foot = !!this.limb?.startsWith('foot'), rises = spot === 'chin', air = f.y > 0;
-      this.spot = spot; this.kicks = foot;
-      this.stopped = foe.catch.ready && spot !== 'shin' && spot !== 'ankle';
+      this.spot = spot; this.kicks = foot; this.stopped = foe.catch.ready && spot !== 'shin' && spot !== 'ankle';
+      this.high = foot && !this.stopped && spot !== 'shin' && spot !== 'ankle';
       const straight = foot || rises, top = this.y + size * (foot ? 1.45 : rises ? 1.75 : 1.56), most = foot ? 0.16 : m.kind === 'light' ? 0.2 : 0.28, reach = reachOf(m) * size, drive = advance(m, h, mf, (foe.f.x - f.x) * facing);
       // metres that the arm or the leg does not reach by itself; upwards or downwards it does not get as far
       const lack = () => { const arm = 0.56 * size, off = straight ? 0 : Math.min(arm * 0.8, Math.abs(Math.min(this.target.y, top) - this.y - 1.28 * size)); return (this.target.x - this.x) * facing - drive - this.deep - reach + arm - Math.sqrt(arm * arm - off * off); };
@@ -363,6 +375,7 @@ export class Body implements Lead {
     if (this.home <= 0) { this.spot = null; this.stopped = false; }
     this.lunge += clamp(way - this.lunge, -1.5 * dt, 3.4 * dt);
     this.short += clamp(bent - this.short, -4 * dt, 8 * dt);
+    this.room += clamp((this.high && f && f.y <= 0.02 ? Math.min(0.17, this.short * 0.65) : 0) - this.room, -2.6 * dt, 5.2 * dt);
   }
   /** The raised hand of a counter waits for a blow in front of the part it is meant for, as far as the arm is long enough. Returns 0: there is nothing in front of a palm. */
   private offer(spot: Spot, from: number, out: Vector3): number {
@@ -388,6 +401,8 @@ export class Body implements Lead {
   /** The body follows a blow that would end short: hips and trunk go along, the foot in front steps under them. */
   private reachOut(p: Pose) {
     const l = this.lunge;
+    // with the opponent close by the hips stay behind and the trunk leans back. A kick from the crouch has the other leg in the way
+    if (this.room > 0) { p[P.hipZ] -= this.room; p[P.spP] -= this.room * 45; }
     if (l < 0.002) return;
     if (this.kicks) { p[P.hipZ] += l * 0.95; p[P.spP] -= l * 24; return; }
     if (this.y > 0.02) { p[P.hipP] += l * 90; p[P.spP] += l * 40; return; }

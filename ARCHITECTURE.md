@@ -24,10 +24,10 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
 | `src/game/characters` | Figurendaten, Modell, Materialien |
-| `src/game/animation` | aufgenommene und gezeichnete Bewegungen, IK, Körpervolumen, Animator |
+| `src/game/animation` | aufgenommene und gezeichnete Bewegungen, Übergänge, Trefferreaktionen, IK, Selbstkollision, Bodenkontakt |
 | `src/game/arenas` | sechs Arenen, je ein eigenes nachgeladenes Modul |
 | `src/game/rendering` | Renderer, Bildkette, Spiegelung, Qualitätsstufen, Finisher-Regie |
-| `src/game/effects` | Partikel, Druckwellen, Requisiten der Spezialangriffe |
+| `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe |
 | `src/game/camera` | Kampfkamera |
 | `src/game/audio` | Synthesizer, Musik, Effekte, Mischpult |
 | `src/game/input` | Tasten, Gamepads, Touch zu einer Bitmaske je Person |
@@ -35,7 +35,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/game/modes` | Arcade, Turnier, Survival, Story |
 | `src/game/net` | Rollback-Kern und Nachrichtenformat, noch ohne Verbindung |
 | `src/game/core` | `FightSession` verbindet alles zu einem Kampf |
-| `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung |
+| `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung, Bewegungsprüfung |
 
 ## Ein Bild des Kampfes
 
@@ -47,12 +47,13 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 ### Vom Zustand zur Pose
 
 ```
-Zustand der Simulation ─► Animator ─► Pose (42 Zahlen) ─► PoseRig ─► 53 Knochen
-                          Aufnahme oder      Hände, Füße,     IK, Körpervolumen,
-                          Clip, Übergang     Kopf, Rumpf      Grenzen der Arme
+Zustand der  ─► Animator ─────► Body ──────────► PoseRig ───────► 53 Knochen ─► Kleidung,
+Simulation      Aufnahme/Clip,  Ziel des Schlags, Füße am Boden,                 Effekte
+                Trefferreaktion, Auffangen,       IK, Grenzen,
+                Übergang        Requisite         Selbstkollision
 ```
 
-Alle Bewegungen liegen im selben Format vor: Ziele für Hände und Füße, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie.
+Alle Bewegungen liegen im selben Format vor: Ziele für Hände und Füße, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie. Knochen schreibt allein `PoseRig.apply`; Kleidung und Effekte lesen danach die fertigen Knochen. Einzelheiten stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
 Nach einem Schlusswort spielt die Regie (`rendering/FinisherDirector.ts`) ihre letzte Szene weiter, bis das Ergebnis erscheint.
 
@@ -77,7 +78,7 @@ React zeichnet im Kampf nichts neu. Das HUD schreibt direkt in vorbereitete DOM-
 
 | Geplant | Umgesetzt | Grund |
 | --- | --- | --- |
-| Rapier als Physik | eigene Trefferzonen und Bewegung | Der Kampf läuft auf einer Linie mit Rechtecken. Rapier brächte rund 2 MB WebAssembly und Fließkomma-Eigenheiten, die Rollback erschweren, aber keinen Vorteil. |
+| Rapier als Physik | eigene Trefferzonen und Bewegung, Körperphysik mit Federn und Massen in der Darstellung | Der Kampf läuft auf einer Linie mit Rechtecken. Rapier brächte rund 2 MB WebAssembly und Fließkomma-Eigenheiten, die Rollback erschweren. Eine freie Gliederpuppe würde außerdem gegen die Animation arbeiten. |
 | React Three Fiber | Three.js direkt | Die Kampfschleife soll unabhängig von React laufen. |
 | Umgebungsverdeckung (SSAO) | Kontaktschatten und gebackene Verdunkelung | SSAO kostet auf Handys zu viel und passt nicht zum verwendeten MSAA-Zwischenbild. |
 | Server mit Fastify und PostgreSQL | nur Vorbereitung im Client | Der Prototyp soll ohne Server laufen. Ein leerer Server wäre eine Attrappe. |

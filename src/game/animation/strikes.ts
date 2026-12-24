@@ -24,8 +24,21 @@ interface Use {
 export const STRIKES: Record<string, Use> = {
   jab: { clip: 'jab', limb: 'lh', hands: 0.7 },
   cross: { clip: 'cross', limb: 'rh', hands: 0.7 },
-  elbow: { clip: 'hook2', limb: 'rh', hands: 0.7 },
-  hook: { clip: 'hook', limb: 'rh', hands: 0.6 },
+  // the other fist guards the cheek, and the striking arm goes back in front of it: the boxer of the recording leads one through the other
+  elbow: {
+    clip: 'hook2', limb: 'rh', hands: 0.7,
+    ways: ({ s, a, r }) => [
+      { hand: 'lh', from: 0, way: [[s * 0.6, 0.16, -0.04, 0.23, 0.1], [s, 0.165, 0, 0.12, 0.05], [s + a + r * 0.4, 0.16, 0.01, 0.1, 0.05], [s + a + r * 0.75, 0.12, -0.06, 0.25, 0.15]] },
+      { hand: 'rh', from: s, way: [[s + a, 0.33, -0.12, 0.31, 1.9], [s + a + r * 0.35, 0.29, -0.13, 0.35, 1.8], [s + a + r * 0.7, 0, -0.1, 0.38, 0.9]] },
+    ],
+  },
+  hook: {
+    clip: 'hook', limb: 'rh', hands: 0.6,
+    ways: ({ s, a, r }) => [
+      { hand: 'lh', from: 0, way: [[s * 0.55, 0.1, -0.08, 0.26, 0.15], [s, 0.13, -0.01, 0.17, 0.05], [s + a + r * 0.45, 0.14, 0, 0.15, 0.05], [s + a + r * 0.75, 0.11, -0.06, 0.27, 0.15]] },
+      { hand: 'rh', from: s + a, way: [[s + a + r * 0.3, 0.26, -0.09, 0.45, 1.4], [s + a + r * 0.55, 0.06, -0.1, 0.4, 1], [s + a + r * 0.8, -0.12, -0.08, 0.28, 0.5]] },
+    ],
+  },
   uppercut: { clip: 'uppercut', limb: 'rh', trunk: 0.55, hands: 0.8 },
   frontkick: { clip: 'frontkick', limb: 'lf', fix: 0.6, hands: 0.5 },
   roundhouse: { clip: 'roundhouse', limb: 'rf', fix: 0.5, hands: 0.5 },

@@ -1,5 +1,48 @@
 # Änderungen
 
+## 0.3.0 – 24. Dezember 2026
+
+Gefundene Fehler mit Ursachen, Messwerte vorher und nachher und offene Punkte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+
+**Bewegung und Körper**
+* Arme, Hände, Beine und Köpfe weichen Körper, Kleidung und einander aus
+* Füße stehen fest auf dem Boden und setzen Schritte, statt zu rutschen; Stürze enden auf dem Boden statt darin
+* Knie, Ellbogen und Schultern haben Gelenkgrenzen und eine Höchstgeschwindigkeit
+* Bewegungen gehen mit ihrem Schwung ineinander über
+* Angriffe holen aus, beginnen in der Hüfte und schwingen nach; schwere sind sichtbar schwerer als leichte
+* Jacken und lange Haare schwingen mit
+* Verschränkte Arme und Habecks Hochkrempeln neu gezeichnet, beide Arme haben jetzt Platz
+
+**Treffer**
+* Kopf, Brust, Bauch und Beine reagieren verschieden, je nach Richtung und Wucht
+* Fäuste, Füße und Requisiten treffen den Körper des Gegners, egal wie groß beide sind
+* Konter: Die Hand fängt den Schlag, hält ihn fest und zieht ihn zur Seite
+* Baerbocks Trampolin landet mit beiden Füßen auf den Schultern und trifft jetzt auch Geduckte
+* Ausfallschritte bei Rückstoß, Sturz mit nachschwingenden Armen und Beinen, Aufstehen über die Hocke
+* Schlussworte: Flug, Aufprall und Rutschen sind eine durchgehende Bewegung, der Verlierer steht beim Landen nicht mehr kurz auf
+
+**Effekte**
+* Kanzlerblock, Grüner Wirbel, Schwarzfels-Schlag und Kanzler-Konter nach den gelieferten Vorlagen, an Händen, Faust und Körper gebunden
+* 71 weitere Effekte in den Farben und Themen der Figuren für alle übrigen Spezialangriffe, Kombo-Enden und Schlussworte
+
+**Hauptmenü**
+* Trump in der Mitte, links Putin, rechts Selenskyj, davor Merkel, Scholz, Merz, Habeck und Söder
+
+**Training**
+* Debug-Ansicht: Skelett, Gelenke, Körpervolumen, IK-Ziele und Beugerichtungen zusätzlich zu den Trefferzonen
+
+**Geändert**
+* Trefferzonen der Grundangriffe entsprechen der Länge von Armen und Beinen; viele Angriffe gehen dafür einen kleinen Schritt vor
+* Sprungangriffe bleiben bis zur Landung aktiv
+* Spielstärke neu abgestimmt
+* Putins Siegestanz neu gezeichnet, weil die Aufnahme das Gleichgewicht verlor
+
+**Entwicklung**
+* `npm run check:motion` misst alle Bewegungen aller Figuren und schlägt bei Rückschritten fehl, auch auf GitHub
+* 101 neue Tests für Effekte und Kontakt
+
+Spielstände und Einstellungen aus 0.1 und 0.2 bleiben gültig.
+
 ## 0.2.0 – 24. Dezember 2026
 
 **Neue Figuren**

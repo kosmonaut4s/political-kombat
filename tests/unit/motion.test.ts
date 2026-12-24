@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attackClip, SCENE_ANIMS, sceneClip, STANCES } from '@/game/animation/clips';
-import { guardLife, STAND_IN } from '@/game/animation/life';
+import { DANCES, guardLife, STAND_IN } from '@/game/animation/life';
 import { type Motion, motion, motionLength, sampleMotion, setMotion } from '@/game/animation/motion';
 import { P, POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { recordedStrike, STRIKES } from '@/game/animation/strikes';
@@ -41,14 +41,14 @@ describe('recorded movements', () => {
     expect(step(at(m.n - 1), at(start))).toBeLessThanOrEqual(usual * 1.05 + 0.002);
   });
   it('every recording is used and every fighter has an entrance and a victory', () => {
-    const known = (id: string) => !!motion(id) || SCENE_ANIMS.includes(id);
+    const known = (id: string) => !!motion(id) || SCENE_ANIMS.includes(id) || id in DANCES;
     for (const c of ROSTER) for (const id of [c.intro, c.victory, c.defeat]) expect(known(id), `${c.id}: ${id}`).toBe(true);
     for (const u of Object.values(STRIKES)) expect(motion(u.clip)?.kind, u.clip).toBe('strike');
   });
   it('drawn scenes stand in when the recordings are missing', () => {
     setMotion(empty, new Int16Array());
     try {
-      for (const c of ROSTER) for (const id of [c.intro, c.victory, c.defeat]) expect(SCENE_ANIMS, `${c.id}: ${id}`).toContain(STAND_IN[id] ?? id);
+      for (const c of ROSTER) for (const id of [c.intro, c.victory, c.defeat]) if (!(id in DANCES)) expect(SCENE_ANIMS, `${c.id}: ${id}`).toContain(STAND_IN[id] ?? id);
       expect(recordedStrike('jab', attackClip('jab', 'guard', { s: 7, a: 3, r: 10, T: 20 }), { s: 7, a: 3, r: 10, T: 20 })).toBeNull();
       const p = STANCES.guard.slice();
       guardLife(p, 'steady', 1.3);

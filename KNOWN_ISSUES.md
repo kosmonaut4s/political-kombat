@@ -26,8 +26,11 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 ## Darstellung
 
 * Neun Figuren stammen aus den gelieferten Modellen, sechs (Baerbock, Lindner, Pistorius, Wagenknecht, Gysi, Lauterbach) aus der älteren Erzeugung. Der Stilunterschied ist sichtbar.
-* Kleidung wird mit dem Körper verformt und nicht als Stoff simuliert, daher können Kragen und Sakko bei extremen Posen durchdringen.
-* In einzelnen Bildern schneller Bewegungen tauchen Unterarme bis zu fünf Zentimeter in Sakko oder Bauch ein.
+* Kleidung wird mit dem Körper verformt. Jackensaum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht. Kragen und Revers können bei extremen Posen durchdringen.
+* Arme und Hände drücken in einzelnen Bildern schneller Bewegungen rund fünf Zentimeter in Stoff oder Bauch, an der Achselfalte bis zu 7,5. In 0.2.0 waren es bis zu zwölf. Alle Werte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+* Füße gleiten in schnellen Angriffen, beim Rennen und in Stürzen um bis zu siebeneinhalb Zentimeter je Bild. Im Stehen und Gehen stehen sie fest.
+* Kontert man einen Hammer oder Schläger, greift die Hand nicht danach. Der Konter zählt trotzdem.
+* Der Kampf läuft auf einer Linie. Seitwärts geht es nur mit dem Ausweichschritt.
 * Brillen, Haare und Schmuck der neun neuen Figuren sind Teil des Netzes und bewegen sich nicht einzeln.
 * Haare der sechs älteren Figuren sind Flächen mit Transparenz; bei sehr nahen Kameras fallen einzelne Kanten auf.
 * Ein Wechsel der Grafikstufe wirkt bei Schatten, Spiegelungen und Texturen erst im nächsten Kampf.

@@ -12,24 +12,34 @@ Alle Zeiten sind Bilder bei 60 Schritten pro Sekunde. Quelle: `src/game/combat`.
 
 Trefferstufen: *high* geht über Geduckte hinweg, *low* muss geduckt geblockt werden, *overhead* muss stehend geblockt werden.
 
-| Angriff | Anlauf / aktiv / Erholung | Schaden | Stufe |
-| --- | --- | --- | --- |
-| Jab (LP) | 5 / 3 / 9 | 32 | high |
-| Cross (LP LP) | 6 / 3 / 11 | 38 | high |
-| Ellbogen (LP LP LP) | 8 / 3 / 14 | 48 | mid |
-| Haken (HP) | 12 / 4 / 19 | 85 | mid |
-| Frontkick (LK) | 8 / 3 / 13 | 46 | mid |
-| Roundhouse (HK) | 14 / 4 / 21 | 95 | high |
-| Tiefer Jab (↓LP) | 6 / 3 / 9 | 28 | mid |
-| Tiefer Kick (↓LK) | 7 / 3 / 12 | 36 | low |
-| Aufwärtshaken (↓HP) | 10 / 5 / 26 | 95, hebt aus | mid |
-| Feger (↓HK) | 11 / 4 / 23 | 68, wirft um | low |
-| Sprungschlag | 6 / 14 | 62 | overhead |
-| Sprungtritt | 8 / 14 | 74 | overhead |
-| Griff | 7 / 3 / 23 | 120 beim Wurf | nicht blockbar, 9 Bilder Zeit zum Lösen |
-| Konter (Block + LP) | 3 / 18 / 17 | 70 Riposte | fängt Schläge und Tritte ab |
+| Angriff | Anlauf / aktiv / Erholung | Schaden | Stufe | Reichweite | Schritt |
+| --- | --- | --- | --- | --- | --- |
+| Jab (LP) | 5 / 3 / 9 | 32 | high | 0,94 m | 0,08 m |
+| Cross (LP LP) | 6 / 3 / 11 | 38 | high | 0,98 m | 0,15 m |
+| Ellbogen (LP LP LP) | 8 / 3 / 14 | 48 | mid | 0,76 m | 0,31 m |
+| Haken (HP) | 12 / 4 / 19 | 85 | mid | 0,96 m | 0,34 m |
+| Frontkick (LK) | 8 / 3 / 13 | 46 | mid | 1,08 m | 0,14 m |
+| Roundhouse (HK) | 14 / 4 / 21 | 95 | high | 1,12 m | 0,37 m |
+| Tiefer Jab (↓LP) | 6 / 3 / 9 | 28 | mid | 0,92 m | – |
+| Tiefer Kick (↓LK) | 7 / 3 / 12 | 36 | low | 1,06 m | – |
+| Aufwärtshaken (↓HP) | 10 / 5 / 26 | 95, hebt aus | mid | 0,82 m | 0,22 m |
+| Feger (↓HK) | 11 / 4 / 23 | 68, wirft um | low | 1,28 m | – |
+| Sprungschlag | 6 / bis zur Landung, höchstens 24 | 62 | overhead | 0,76 m | – |
+| Sprungtritt | 8 / bis zur Landung, höchstens 22 | 74 | overhead | 0,68 m | – |
+| Griff | 7 / 3 / 23 | 120 beim Wurf | nicht blockbar, 9 Bilder Zeit zum Lösen | 0,62 m | 0,15 m |
+| Konter (Block + LP) | 3 / 18 / 17 | 70 Riposte | fängt Schläge und Tritte ab | 1,24 m | 0,42 m |
+
+*Reichweite* misst von der Körpermitte bis zum Ende der Trefferzone. *Schritt* ist der Weg, den die Figur beim Ausholen nach vorn macht; steht der Gegner nah, hält sie vor ihm an.
 
 Der Wert *Angriffstempo* einer Figur verkürzt nur die Erholung. Der Anlauf bleibt für alle gleich, damit sich Reaktionen einüben lassen.
+
+### Treffer passen zum Bild
+
+Die Trefferzonen sind so lang wie Arme und Beine. Weil die Figuren zwischen 1,65 und 1,96 m groß sind, die Rechtecke aber für alle gleich, führt die Darstellung Faust oder Fuß das letzte Stück zum Körper des Gegners (`animation/aim.ts`). Auf das Ergebnis des Kampfes hat das keinen Einfluss. `tests/unit/contact.test.ts` prüft es für alle Größenpaare.
+
+* Körper halten 0,84 m Abstand. Wer durch die Luft geschleudert wird, bekommt 1,12 m, wer beim Konter festgehalten wird, 1,02 m.
+* Ein Konter fängt den Schlag mit der Hand und hält ihn für die Dauer der Trefferpause fest, danach folgt die Riposte.
+* Sprungangriffe mit Ziel (`leap.onto`, Baerbocks Trampolin) lenken in der Luft zum Gegner, treffen auch Geduckte und federn von ihm ab.
 
 ## Eingaben
 
@@ -83,8 +93,8 @@ Wo Bosse vorkommen: die letzten drei Kämpfe im Wahlkampf, jeder fünfte Gegner 
 
 ## Balance
 
-`npm run balance -- 40 0.7` lässt alle 105 Paarungen je 40-mal kämpfen. Stand 0.2.0, Mittel aus drei Spielstärken (0,4 / 0,7 / 0,95; zusammen 12.600 Kämpfe): alle fünfzehn Figuren zwischen 46 und 55 % Siege, Runden 34 bis 39 Sekunden. Einzelne Paarungen fallen deutlich einseitiger aus.
+`npm run balance -- 40 0.7` lässt alle 105 Paarungen je 40-mal kämpfen. Stand 0.3.0, Mittel aus drei Spielstärken (0,4 / 0,7 / 0,95; zusammen 12.600 Kämpfe): alle fünfzehn Figuren zwischen 47 und 55 % Siege, Runden 34 bis 40 Sekunden. Einzelne Paarungen fallen deutlich einseitiger aus.
 
-`npm run balance -- 20 0.7 boss` misst die Boss-Regel: Bei gleicher Spielstärke gewinnt der Boss rund 85 bis 90 % der Kämpfe. Das ist Absicht, denn die Spielstärke des Computers liegt in den Modi meist unter der eines geübten Menschen.
+`npm run balance -- 40 0.7 boss` misst die Boss-Regel: Bei gleicher Spielstärke gewinnt der Boss 82 bis 84 % der Kämpfe (1.440 Kämpfe). Das ist Absicht, denn die Spielstärke des Computers liegt in den Modi meist unter der eines geübten Menschen.
 
 Beide Messungen sagen etwas über Computer gegen Computer. Menschen nutzen Tempo und Konter besser, deshalb sind Tests mit echten Personen nötig.

@@ -51,11 +51,16 @@ export function willMeet(f: FighterState, m: MoveDef, h: HitDef, mf: number, foe
   return hurtboxes(foe, def).some((q) => overlaps(b, toWorld(q, foe.x, foe.y, foe.facing)));
 }
 
+/** Highest place at which an opponent can be hit. */
+const topOf = (foe: FighterState, def: FighterDef): number => { let top = 0; for (const b of hurtboxes(foe, def)) top = Math.max(top, foe.y + b.y1); return top; };
 /** Metres somebody in the air still has to come down before this blow meets an opponent below. */
-export function above(f: FighterState, h: HitDef, foe: FighterState, def: FighterDef): number {
-  let top = 0;
-  for (const b of hurtboxes(foe, def)) top = Math.max(top, foe.y + b.y1);
-  return Math.max(0, f.y + h.box.y0 - top);
-}
+export const above = (f: FighterState, h: HitDef, foe: FighterState, def: FighterDef): number => Math.max(0, f.y + h.box.y0 - topOf(foe, def));
 /** Frames until somebody in the air is `high` metres lower. */
 export const untilLow = (f: FighterState, high: number): number => (high <= 0 ? 0 : f.vy > -0.01 ? 99 : high / (0.02 - f.vy));
+/** Whether somebody who comes down is going to land on the opponent: above them, not beside them, and before the blow has run out. */
+export function willLand(f: FighterState, h: HitDef, mf: number, foe: FighterState, def: FighterDef): boolean {
+  const top = topOf(foe, def), n = untilLow(f, f.y + h.box.y0 - top);
+  if (f.vy >= 0 || f.contact > 0 || mf + n >= h.at + h.dur || f.y + h.box.y0 < top - 0.3) return false;
+  const b = toWorld(h.box, f.x + f.vx * n, 0, f.facing);
+  return hurtboxes(foe, def).some((q) => { const o = toWorld(q, foe.x, 0, foe.facing); return b.x0 < o.x1 && b.x1 > o.x0; });
+}

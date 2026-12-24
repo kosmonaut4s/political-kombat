@@ -4,7 +4,7 @@ Das Spiel besteht nur aus statischen Dateien. `npm run build` schreibt sie nach 
 
 ## GitHub Pages
 
-`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Build, Browser-Tests) und veröffentlicht den Branch `main`.
+`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main`, sobald alles außer den langsameren Browser-Tests bestanden ist.
 
 Einmalig einzurichten: im Repository unter **Settings → Pages → Build and deployment → Source** den Eintrag **GitHub Actions** wählen. Bei kostenlosen Konten muss das Repository dafür öffentlich sein.
 

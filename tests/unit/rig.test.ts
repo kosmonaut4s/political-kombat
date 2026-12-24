@@ -3,7 +3,7 @@ import { Quaternion, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { timing } from '@/game/animation/Animator';
 import { attackClip, SCENE_ANIMS, sceneClip } from '@/game/animation/clips';
-import { sampleAct } from '@/game/animation/life';
+import { DANCES, sampleAct } from '@/game/animation/life';
 import { type Motion, motionLength, sampleMotion, setMotion } from '@/game/animation/motion';
 import { P, POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { holdBack, type PoseRig } from '@/game/animation/PoseRig';
@@ -26,6 +26,7 @@ type Player = [name: string, seconds: number, at: (t: number) => void, recorded:
 function movements(c: CharacterConfig): Player[] {
   const list: Player[] = [];
   for (const [id, m] of Object.entries(index.clips)) if (m.kind === 'act' || m.kind === 'fall' || m.kind === 'cycle') list.push([id, motionLength(m), (t) => (m.kind === 'act' ? sampleAct(pose, m, t) : sampleMotion(pose, m, t)), true]);
+  for (const id in DANCES) list.push([id, 4.5, (t) => DANCES[id](pose, t), false]);
   for (const id of SCENE_ANIMS) { const clip = sceneClip(id, c.stance); list.push([id, clip[clip.length - 1].f / 60 + 0.1, (t) => sampleClip(pose, clip, t * 60), false]); }
   for (const m of Object.values(buildFighterDef(c).moves)) { const T = timing(m), clip = attackClip(m.anim, c.stance, T); list.push([`${m.id} ${m.anim}`, T.T / 60, (t) => sampleClip(pose, clip, t * 60), false]); }
   return list;

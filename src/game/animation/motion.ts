@@ -21,8 +21,6 @@ export interface Motion {
   speed?: number;
   /** how far the hands are closed */
   fist?: number;
-  /** drawn arms over the recorded body */
-  arms?: 'folded';
 }
 interface Library { scale: { length: number; angle: number }; clips: Record<string, Motion> }
 

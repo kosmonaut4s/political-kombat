@@ -394,15 +394,24 @@ function integrate(f: FighterState) {
   f.x += f.vx;
 }
 
-/** Keeps bodies apart, inside the stage and inside the camera frame. */
 /** Whoever flies lies across and needs room for the legs; somebody whose blow has been caught needs it for the arm that is held. */
 const roomFor = (f: FighterState, o: FighterState): number => (f.state === 'LAUNCHED' && o.state !== 'LAUNCHED' ? C.FLY_ROOM : f.state === 'HITSTUN' && o.state === 'ATTACKING' && o.chain === 'CT' ? C.CATCH_ROOM : 0);
 
-function separate(s: MatchState) {
+/** Height above which two fighters pass each other. Whoever comes down to land on somebody who crouches has to get lower for that. */
+function clearance(s: MatchState, env: SimEnv): number {
+  for (const i of [0, 1] as const) {
+    const f = s.f[i], o = s.f[other(i)];
+    if (o.crouch && f.y > 0 && f.state === 'ATTACKING' && f.contact === 0 && env.def[i].moves[f.move!].leap?.onto) return 0.7;
+  }
+  return 1.15;
+}
+
+/** Keeps bodies apart, inside the stage and inside the camera frame. */
+function separate(s: MatchState, env: SimEnv) {
   const [a, b] = s.f;
   const pass = a.state === 'DODGING' || b.state === 'DODGING' || a.state === 'GRABBED' || b.state === 'GRABBED'
     || a.state === 'KNOCKDOWN' || b.state === 'KNOCKDOWN' || a.state === 'DEFEAT' || b.state === 'DEFEAT';
-  const apartY = Math.abs(a.y - b.y) > 1.15;
+  const apartY = Math.abs(a.y - b.y) > clearance(s, env);
   if (!pass && !apartY) {
     const dx = b.x - a.x, min = C.BODY_HALF * 2 + 0.04;
     const dist = Math.abs(dx);
@@ -762,7 +771,7 @@ export function step(s: MatchState, inputs: readonly [number, number], env: SimE
   act(s, 1, in1, env);
   integrate(s.f[0]);
   integrate(s.f[1]);
-  separate(s);
+  separate(s, env);
   if (live) {
     const victim = loser < 0 ? null : s.f[loser as 0 | 1];
     const before = victim?.state;

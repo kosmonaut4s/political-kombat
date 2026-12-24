@@ -33,6 +33,19 @@ jobs:
           path: dist
           retention-days: 7
 
+  # Measures every movement of every figure and compares it with the limits in tests/unit/limits.ts.
+  motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:motion
+
   # The machines have no graphics chip, so a fight runs at a few pictures per second. Every part gets a machine of its own.
   browser:
     needs: check
@@ -57,9 +70,9 @@ jobs:
       - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
 
   # Needs Settings -> Pages -> Source: "GitHub Actions". The game is published even while the slower
-  # browser tests are still running, but never when lint, unit tests or the build fail.
+  # browser tests are still running, but never when lint, unit tests, the movement check or the build fail.
   deploy:
-    needs: check
+    needs: [check, motion]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10

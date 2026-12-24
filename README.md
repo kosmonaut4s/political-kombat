@@ -1,6 +1,6 @@
 # POLITICAL KOMBAT
 
-Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Bewegungen stammen zum großen Teil aus Aufnahmen echter Menschen. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
+Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Bewegungen stammen zum großen Teil aus Aufnahmen echter Menschen, dazu kommen Körperphysik und Effekte in Echtzeit. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
 
 > **Fiktion und Satire.** Alle Handlungen, Werte und Texte im Spiel sind erfunden. Niemand der dargestellten Personen hat an dem Spiel mitgewirkt, ihm zugestimmt oder die gezeigten Dinge gesagt oder getan. Es gibt keine nachgemachten Stimmen, keine Fotos und keine Zitate. In den Einstellungen lassen sich alle Namen durch Fantasienamen ersetzen. Vor einer öffentlichen oder kommerziellen Verbreitung bitte den Abschnitt „Rechtliches“ in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lesen.
 
@@ -46,7 +46,7 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
 | Story | „Das verschwundene Rednerpult“, zehn Kapitel, die letzten drei gegen die Bosse |
-| Training | Trefferzonen, Frame-Daten, Eingabeanzeige, einstellbarer Partner |
+| Training | Debug-Ansicht mit Trefferzonen, Skelett, Gelenken und IK-Zielen, Frame-Daten, Eingabeanzeige, einstellbarer Partner |
 | Online | **nicht vorhanden**, nur technisch vorbereitet |
 
 ## Befehle
@@ -56,7 +56,8 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | `npm run check` | Lint, Logiktests und Build |
 | `npm test` | Logiktests (Vitest) |
 | `npm run test:e2e` | Browser-Tests gegen den fertigen Build (vorher `npm run build`) |
-| `npm run balance` | misst die Stärke aller Figuren gegeneinander, mit `-- 20 0.7 boss` die Boss-Regel |
+| `npm run check:motion` | misst alle Bewegungen aller Figuren und vergleicht sie mit Grenzwerten, mit `-- habeck` nur eine Figur |
+| `npm run balance` | misst die Stärke aller Figuren gegeneinander, mit `-- 40 0.7 boss` die Boss-Regel |
 | `npm run assets:previews` | erzeugt Porträts und Arena-Bilder neu |
 | `npm run assets:icons` | erzeugt die App-Symbole neu |
 
@@ -64,4 +65,4 @@ Wie ein 3D-Modell zur Spielfigur wird, steht in [tools/characters/sculpt](tools/
 
 ## Dokumentation
 
-[PROJECT_STATUS](PROJECT_STATUS.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) · [COMBAT_SYSTEM](COMBAT_SYSTEM.md) · [CHARACTER_SYSTEM](CHARACTER_SYSTEM.md) · [ASSET_REGISTER](ASSET_REGISTER.md) · [TESTING](TESTING.md) · [DEPLOYMENT](DEPLOYMENT.md) · [KNOWN_ISSUES](KNOWN_ISSUES.md) · [CHANGELOG](CHANGELOG.md)
+[PROJECT_STATUS](PROJECT_STATUS.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) · [COMBAT_SYSTEM](COMBAT_SYSTEM.md) · [CHARACTER_SYSTEM](CHARACTER_SYSTEM.md) · [ANIMATION_SYSTEM](ANIMATION_SYSTEM.md) · [ASSET_REGISTER](ASSET_REGISTER.md) · [TESTING](TESTING.md) · [DEPLOYMENT](DEPLOYMENT.md) · [KNOWN_ISSUES](KNOWN_ISSUES.md) · [CHANGELOG](CHANGELOG.md)

@@ -31,7 +31,7 @@ Einordnung der Modelle: **satirische Karikaturen**, keine lizenzierten Abbilder.
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/motion/*` | [Carnegie Mellon University Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH-Fassung von Bruce Hahne, geladen über den Spiegel [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | laut README der BVH-Fassung: “CMU places no restrictions on the use of the original dataset”, “free for use in research and commercial projects worldwide” | 38 Ausschnitte (`tools/motion/clips.json`) auf das Skelett des Spiels übertragen, geglättet, als eigene Posenwerte gespeichert (`tools/motion/convert.mjs`) |
+| `assets/motion/*` | [Carnegie Mellon University Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH-Fassung von Bruce Hahne, geladen über den Spiegel [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | laut README der BVH-Fassung: “CMU places no restrictions on the use of the original dataset”, “free for use in research and commercial projects worldwide” | 37 Ausschnitte (`tools/motion/clips.json`) auf das Skelett des Spiels übertragen, geglättet, als eigene Posenwerte gespeichert (`tools/motion/convert.mjs`) |
 
 Gewünschter Hinweis der Datenbank: “The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Es sind Aufnahmen von Freiwilligen, nicht von den dargestellten Personen.
 
@@ -39,10 +39,10 @@ Gewünschter Hinweis der Datenbank: “The data used in this project was obtaine
 
 | Dateien | Herkunft | Lizenz |
 | --- | --- | --- |
-| `assets/ui/*` (Porträts, Arenen, Titelbild) | Aufnahmen aus dem eigenen Spiel, `npm run assets:previews` | eigener Inhalt |
+| `assets/ui/*` (Porträts, Arenen, Titelbild, Figurengruppen `cast_bosses` und `cast_group`) | Aufnahmen aus dem eigenen Spiel, `npm run assets:previews` | eigener Inhalt, abgebildete Figuren wie oben |
 | `icons/*` | selbst gezeichnet, `tools/render-icons.mjs` | eigener Inhalt |
 
-Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung, Spezialangriffe und Seitenaufbau. Sie sind weder im Spiel noch im Repository enthalten.
+Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung, Spezialangriffe, Effekte und Seitenaufbau. Sie sind weder im Spiel noch im Repository enthalten.
 
 ## Im Programm erzeugt
 
@@ -51,6 +51,7 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | sechs Arenen samt Publikum, Fahnen und Einrichtung | `src/game/arenas` |
 | Requisiten der Angriffe und Schlussworte | `src/game/effects/props` |
 | Partikel und Treffer-Effekte | `src/game/effects` |
+| Effekte der Angriffe und Schlussworte | `src/game/effects/skills`, selbst geschrieben. Kanzlerblock, Grüner Wirbel, Schwarzfels-Schlag und Kanzler-Konter (`given.ts`) übernehmen Farben, Abfolge und Größen aus zwei Programmdateien, die der Projektinhaber am 24.12.2026 geliefert hat (`political-skills-world-vfx.mjs`, `political-vfx-primitives.mjs`). Die Dateien selbst liegen nicht im Repository |
 | Musik, Geräusche, Publikum, Rufe | `src/game/audio` (Synthese zur Laufzeit) |
 | Ansagen | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
 
@@ -68,6 +69,7 @@ Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md`
 | Punkt | Stand |
 | --- | --- |
 | Herkunft und Nutzungsrecht der neun gelieferten 3D-Modelle | vom Projektinhaber zu belegen (womit erstellt, von wem, ob Bearbeitung und Veröffentlichung erlaubt sind) |
+| Urheber der gelieferten Effekt-Dateien | vom Projektinhaber zu bestätigen |
 | Recht am eigenen Bild und Namensrecht der fünfzehn Personen, bei dreien auch nach ausländischem Recht | nicht geklärt |
 | Bedingungen der Bewegungsdaten | vor einer Vermarktung mit dem aktuellen Text auf mocap.cs.cmu.edu abgleichen |
 | Markenprüfung „Political Kombat“ | nicht erfolgt |

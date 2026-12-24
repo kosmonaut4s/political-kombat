@@ -36,3 +36,5 @@ export const FURY_AT = 0.35;
 export const FURY_FRAMES = 300;
 export const FURY_ATK = 1.1;
 export const PHASE_FRAMES = { intro: 170, announce: 96, ko: 165, finish: 540, finisher: 330 } as const;
+/** frame of the entrance from which on the second fighter is in the picture */
+export const INTRO_SPLIT = 84;

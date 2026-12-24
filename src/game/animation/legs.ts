@@ -22,8 +22,8 @@ const LOOSE = { from: 0.04, over: 0.2 };
 export interface Step {
   /** ankle of the foot as if it stood flat: heel and toes roll around this footprint */
   x: number; z: number;
-  /** height of the sole above the ground */
-  y: number;
+  /** height of the sole above the ground, and what the lowest point of a hanging foot keeps of it in any case */
+  y: number; least: number;
   /** direction of the toes and tilt in degrees; positive lifts the heel */
   yaw: number; pitch: number;
   /** the hip above it, and how far away from there it can stand without pulling the body down */
@@ -60,6 +60,8 @@ export class Legs {
   private limbs: Limbs | null = null;
   /** 1 - cosine of the angle by which the whole body is tipped over */
   tilt = 0;
+  /** how the whole body is turned: knees turn along with somebody who spins */
+  private readonly whole = new Quaternion();
 
   constructor(j: Joints, scale: number) {
     this.j = j; this.scale = scale;
@@ -70,7 +72,7 @@ export class Legs {
   private leg(s: Side): Leg {
     const limb = this.j.pair(`thigh_${s}`, `calf_${s}`, `foot_${s}`, s === 'l' ? 1 : -1, new Vector3(0, 0, -1)), V = () => new Vector3();
     return {
-      s, side: limb.side, o: s === 'l' ? P.lfX : P.rfX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), most: limb.l1 + limb.l2, step: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hx: 0, hz: 0, far: 1 },
+      s, side: limb.side, o: s === 'l' ? P.lfX : P.rfX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), most: limb.l1 + limb.l2, step: { x: 0, y: 0, least: 0, z: 0, yaw: 0, pitch: 0, hx: 0, hz: 0, far: 1 },
       ankle: V(), goal: V(), knee: V(), hip: V(), turn: new Quaternion(), flat: new Quaternion(), pole: V(), free: 0, bent: 0, yaw: 0, pitch: 0, swivel: new Swivel(), phi: 0, last: V(), known: false, solid: [capsule(), capsule(), capsule()],
     };
   }
@@ -92,7 +94,7 @@ export class Legs {
    */
   read(p: Pose, R: Quaternion, hip: Vector3, turn: Quaternion, lift: number): void {
     const k = this.scale;
-    this.tilt = 2 * (R.x * R.x + R.z * R.z);
+    this.tilt = 2 * (R.x * R.x + R.z * R.z); this.whole.copy(R);
     for (const g of [this.l, this.r]) {
       const { step, ankle } = g, pitch = p[g.o + 3], yaw = p[g.o + 4], y = p[g.o + 1], h = (yaw + p[P.rtYaw]) * D, ahead = this.roll(pitch);
       // feet that are up, and those of somebody who tips over, hang on their shins
@@ -100,7 +102,7 @@ export class Legs {
       euler(pitch, yaw, 0, g.flat).premultiply(R);
       kneePole(yaw, p[g.o + 5], g.side, g.pole);
       g.pole.normalize().applyQuaternion(R);
-      step.pitch = pitch; step.yaw = yaw + p[P.rtYaw];
+      step.pitch = pitch; step.yaw = yaw + p[P.rtYaw]; step.least = 0;
       this.toesUp(g);
       ankle.set(p[g.o] * k, this.ankle + Math.max(0, Math.sin(pitch * D)) * this.toe + y * k, p[g.o + 2] * k).sub(hip).applyQuaternion(R).add(hip);
       ankle.y += lift;
@@ -184,7 +186,7 @@ export class Legs {
         const straight = ideal.length(), to = straight > 0.3 ? w.angle(ideal) : null;
         if (to !== null) { const most = HINGE + g.free * g.free * 2.2 + (1 - straight) * 0.8, off = turnBy(g.phi - to); if (Math.abs(off) > most) g.phi = to + Math.sign(off) * most; }
       }
-      const was = g.known && dt > 0 ? w.angle(g.last) : null;
+      const was = g.known && dt > 0 ? w.angle(side.copy(g.last).applyQuaternion(this.whole)) : null;
       if (was !== null && w.radius > 0.03) { const d = turnBy(g.phi - was), most = SWING * dt; if (Math.abs(d) > most) g.phi = was + Math.sign(d) * most; }
     }
     this.solidify(g);
@@ -243,11 +245,11 @@ export class Legs {
 
   private write(g: Leg, floor: number): void {
     const { j, limbs } = this, { s, limb } = g;
-    if (g.swivel.radius > 0.03) { g.swivel.side(g.phi, g.last); g.known = true; }
+    if (g.swivel.radius > 0.03) { g.swivel.side(g.phi, g.last).applyQuaternion(q.copy(this.whole).invert()); g.known = true; }
     this.hang(g);
     if (g.free > 0 && limbs) {
       // only now it is known how the foot hangs
-      const deep = floor - g.ankle.y - this.lowest(g, g.turn);
+      const deep = floor + g.step.least - g.ankle.y - this.lowest(g, g.turn);
       if (deep > 0.001) { g.ankle.y += deep; g.swivel.set(g.hip, g.ankle, limb.l1, limb.l2, g.least, g.most, g.swivel.side(g.phi, side)); g.phi = 0; this.solidify(g); this.hang(g); }
     }
     j.set(limb.c, limb.b, g.turn);

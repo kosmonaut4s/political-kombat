@@ -3,28 +3,45 @@ import type { Step } from './legs';
 const D = Math.PI / 180;
 /** Height of a sole in metres below which a foot stands, and above which it has left the ground. */
 const TOUCH = 0.018, LEAVE = 0.034;
-/** Metres a standing foot may be dragged behind its place at most, before it scrapes along. */
-const SKID = 0.34;
+/** Metres a standing foot may stay behind its place at most, before it scrapes along; a little earlier it takes a step, even if the other foot is up as well. */
+const SKID = 0.34, HOP = 0.3;
+/** share of a step after which the foot only comes down any more, so that it does not touch the ground with a rest of speed */
+const ARRIVED = 0.86;
+/** share of a step at which a foot waits in the air as long as the body pulls it along by a leg that is stretched out */
+const TRAIL = 0.78;
+/** how high a foot is lifted that is pulled along while the other one is in the air as well, and how much higher somebody is hurled per metre a second */
+const SKIM = 0.016, HURLED = 0.008;
+/** how high a foot is lifted that moves quickly close to the ground, in metres per metre a second, and at most: while somebody lies on the ground, and in a swing */
+const PULL = 0.014, HIGHEST = 0.07, CLEAR = 0.018;
+/** metres per picture by which the place where a foot is put down may pull at it */
+const STRAY = 0.02;
 /** how fast a standing foot turns, in radians per second; on its ball, with the heel up, it does so four times as fast */
 const PIVOT = 9;
+/** how far a foot may point beside its direction before it is swung round at once, in radians */
+const LAG = 0.8;
 
 interface Foot {
   mode: 'air' | 'down' | 'step';
   /** footprint on the stage: middle of the ankle, direction of the toes */
   x: number; z: number; yaw: number;
-  /** where a step started, and how far it is */
-  fx: number; fz: number; t: number; len: number; lift: number;
+  /** where a step started, where it is going to end, and how far it is */
+  fx: number; fz: number; tx: number; tz: number; t: number; len: number;
+  /** how high it goes, and how high it may go as soon as the other foot carries the body */
+  lift: number; high: number;
   /** what is left of the difference to the pose after the foot has left the ground */
   ox: number; oz: number;
+  /** height by which it is lifted because it moves quickly close to the ground */
+  up: number;
 }
-const foot = (): Foot => ({ mode: 'air', x: 0, z: 0, yaw: 0, fx: 0, fz: 0, t: 0, len: 0.15, lift: 0, ox: 0, oz: 0 });
+const foot = (): Foot => ({ mode: 'air', x: 0, z: 0, yaw: 0, fx: 0, fz: 0, tx: 0, tz: 0, t: 0, len: 0.15, lift: 0, high: 0, ox: 0, oz: 0, up: 0 });
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const wx = [0, 0], wz = [0, 0], wyaw = [0, 0], hx = [0, 0], hz = [0, 0], away = [0, 0], gone = [0, 0];
 
 /**
  * Feet that stand stay where they are on the stage while the body moves above them. When the body has moved too far they take a
- * step, one after the other. A body that rushes ahead pulls them off the ground: then they run after it.
+ * step, one after the other: while one is on its way the other one carries the body. A body that is pushed or rushes ahead pulls
+ * that one along as well, close to the floor.
  */
 export class Footing {
   readonly l = foot();
@@ -42,6 +59,8 @@ export class Footing {
   /** how far the body may be away from a standing foot before it follows */
   reach = 0.1;
   airborne = false;
+  /** somebody who stands or is pushed back: one foot always carries the body */
+  stands = false;
   /** set for one picture when a foot scrapes or is put down: metres, for dust and sound */
   scrape = 0;
   private fresh = true;
@@ -51,8 +70,18 @@ export class Footing {
 
   /** The pose moves the feet freely, as in a fall. Where they are is remembered for the moment they stand again. */
   release(l: Step, r: Step): void {
-    this.want(l, r); this.fresh = false; this.scrape = 0;
-    for (const i of [0, 1]) { const f = i ? this.r : this.l; f.mode = 'air'; f.x = wx[i]; f.z = wz[i]; f.yaw = wyaw[i]; f.ox = f.oz = 0; }
+    this.want(l, r);
+    for (const i of [0, 1]) {
+      const f = i ? this.r : this.l;
+      this.raise(f, i ? r : l, this.fresh || this.dt === 0 ? 0 : Math.hypot(wx[i] - f.x, wz[i] - f.z) / this.dt, HIGHEST);
+      f.mode = 'air'; f.x = wx[i]; f.z = wz[i]; f.yaw = wyaw[i]; f.ox = f.oz = 0;
+    }
+    this.fresh = false; this.scrape = 0;
+  }
+  /** A foot that is pulled in or stretched out does not scrape over the ground. */
+  private raise(f: Foot, p: Step, speed: number, most: number): void {
+    f.up = Math.max(0, f.up + Math.max(-0.9 * this.dt, Math.min(1.3 * this.dt, Math.min(most, speed * PULL) - f.up)));
+    p.least = f.up * this.scale; p.y = Math.max(p.y, p.least);
   }
   /** Where the pose wants the feet, on the stage. */
   private want(l: Step, r: Step): void {
@@ -78,16 +107,19 @@ export class Footing {
     for (const i of [0, 1]) {
       const f = feet[i], up = this.airborne || steps[i].y > (f.mode === 'air' ? TOUCH : LEAVE) * k;
       if (up) {
+        const x = f.x, z = f.z;
         if (f.mode !== 'air') { f.ox = f.x - wx[i]; f.oz = f.z - wz[i]; f.mode = 'air'; }
         f.ox *= fade; f.oz *= fade; f.x = wx[i] + f.ox; f.z = wz[i] + f.oz;
+        this.raise(f, steps[i], this.airborne || this.dt === 0 ? 0 : Math.hypot(f.x - x, f.z - z) / this.dt, CLEAR);
         f.yaw += round(wyaw[i] - f.yaw) * (1 - Math.exp(-20 * this.dt));
         continue;
       }
       if (f.mode === 'air') f.mode = 'down';
+      if (f.up > 0) this.raise(f, steps[i], 0, 0);
       away[i] = Math.hypot(wx[i] - f.x, wz[i] - f.z); gone[i] = Math.hypot(hx[i] - f.x, hz[i] - f.z) - steps[i].far;
       // the foot turns on its ball, the heel swings round
       if (f.mode === 'down') {
-        const turn = round(wyaw[i] - f.yaw), free = 1 + 3 * Math.min(1, Math.max(0, steps[i].pitch) / 30), d = Math.sign(turn) * Math.min(Math.abs(turn), (PIVOT * free + Math.max(0, Math.abs(turn) - 0.8) * 60) * this.dt), ball = 0.13 * k;
+        const turn = round(wyaw[i] - f.yaw), free = 1 + 3 * Math.min(1, Math.max(0, steps[i].pitch) / 30), d = Math.sign(turn) * Math.min(Math.abs(turn), (PIVOT * free + Math.max(0, Math.abs(turn) - LAG) * 60) * this.dt), ball = 0.13 * k;
         f.x += (Math.sin(f.yaw) - Math.sin(f.yaw + d)) * ball; f.z += (Math.cos(f.yaw) - Math.cos(f.yaw + d)) * ball; f.yaw += d;
       }
     }
@@ -96,24 +128,31 @@ export class Footing {
     for (const i of lead(0) >= lead(1) ? [0, 1] : [1, 0]) {
       const f = feet[i], o = feet[1 - i];
       if (f.mode !== 'down' || this.dt === 0) continue;
+      const alone = (this.stands && o.mode === 'air') || (o.mode === 'step' && o.t < 0.7);
       // out of reach of the leg: it has to come along at once, otherwise it waits until the other one stands
-      if (gone[i] <= 0 && (away[i] <= this.reach * k || (o.mode === 'step' && o.t < 0.7))) continue;
-      f.mode = 'step'; f.t = 0; f.fx = f.x; f.fz = f.z;
-      f.len = Math.min(0.2, Math.max(0.11, 0.1 + away[i] * 0.3)); f.lift = Math.min(0.075, 0.028 + away[i] * 0.12) * k;
+      if (gone[i] <= 0 && (alone && this.stands || away[i] <= (alone ? HOP : this.reach) * k)) continue;
+      f.mode = 'step'; f.t = 0; f.fx = f.x; f.fz = f.z; f.tx = wx[i]; f.tz = wz[i];
+      f.len = Math.min(0.2, Math.max(0.11, 0.1 + away[i] * 0.3)); f.high = Math.min(0.075, 0.028 + away[i] * 0.12) * k; f.lift = alone && this.stands ? (SKIM + Math.max(0, Math.abs(this.speed) - 1.5) * HURLED) * k : f.high;
     }
     for (const i of [0, 1]) {
       const f = feet[i], p = steps[i];
       if (f.mode === 'step') {
         f.t = Math.min(1, f.t + this.dt / f.len);
-        const u = smooth(f.t), ahead = Math.max(-0.1, Math.min(0.1, this.speed * (1 - f.t) * f.len * 0.7 + this.speed * 0.02));
-        f.x = f.fx + (wx[i] + ahead - f.fx) * u; f.z = f.fz + (wz[i] - f.fz) * u;
-        f.yaw += round(wyaw[i] - f.yaw) * Math.min(1, this.dt * 16);
+        const u = smooth(Math.min(1, f.t / ARRIVED)), ahead = Math.max(-0.1, Math.min(0.1, this.speed * (1 - f.t) * f.len * 0.7 + this.speed * 0.02));
+        // a place that changes on the way is followed the less the closer the foot is to the ground; what is left takes another step
+        const ex = wx[i] + ahead - f.tx, ez = wz[i] - f.tz, e = Math.hypot(ex, ez), most = u < 1 ? (STRAY * k) / Math.max(0.05, u) + Math.abs(this.speed) * this.dt : 0, m = e > most ? most / e : 1;
+        f.tx += ex * m; f.tz += ez * m;
+        f.x = f.fx + (f.tx - f.fx) * u; f.z = f.fz + (f.tz - f.fz) * u;
+        // in a spin the foot does not fall behind by more than the hip can turn
+        const turn = round(wyaw[i] - f.yaw), left = turn * (1 - Math.min(1, this.dt * 16));
+        f.yaw += turn - Math.max(-LAG, Math.min(LAG, left));
         const dx = hx[i] - f.x, dz = hz[i] - f.z, d = Math.hypot(dx, dz), over = d - p.far;
-        if (over > 0) { f.x += (dx / d) * over; f.z += (dz / d) * over; }
+        if (over > 0) { f.x += (dx / d) * over; f.z += (dz / d) * over; if (!this.stands && Math.abs(this.speed) > 1) f.t = Math.min(f.t, TRAIL); }
+        if (!this.stands || feet[1 - i].mode === 'down') f.lift = Math.min(f.high, f.lift + 0.7 * k * this.dt);
         p.y = Math.max(p.y, f.lift * Math.sin(Math.PI * f.t) ** 0.8);
         p.pitch += 16 * Math.sin(Math.PI * Math.min(1, f.t * 1.25));
         if (f.t >= 1) f.mode = 'down';
-      } else if (f.mode === 'down') {
+      } else if (f.mode === 'down' && !this.stands) {
         const dx = wx[i] - f.x, dz = wz[i] - f.z, d = Math.hypot(dx, dz), over = d - SKID * k;
         if (over > 0) { f.x += (dx / d) * over; f.z += (dz / d) * over; this.scrape += over; }
       }

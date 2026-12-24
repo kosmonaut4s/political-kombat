@@ -5,8 +5,10 @@ import { type Joints, type Side, SIDES } from './joints';
 export interface Tube { c: Vector3[]; r: number[] }
 /** Points on which a shoe can stand: `foot` in the frame of the foot, `toe` in that of the toes. */
 export interface Sole { foot: Vector3[]; toe: Vector3[] }
-/** Tapered capsule in the space of the figure. */
-export interface Capsule { a: Vector3; b: Vector3; ra: number; rb: number }
+/** Tapered capsule in the space of the figure. `r` holds the half thickness at the measured stations, for a limb that does not taper evenly. */
+export interface Capsule { a: Vector3; b: Vector3; ra: number; rb: number; r?: readonly number[] }
+/** Half thickness between the measured stations. */
+export const tube = (r: readonly number[], t: number): number => { const x = Math.min(3.999, Math.max(0, t * 4)), i = Math.floor(x); return r[i] + (r[i + 1] - r[i]) * (x - i); };
 
 const STATIONS = [0, 0.25, 0.5, 0.75, 1], ROUND = 8;
 /** Bones whose skin surrounds a limb. Helper bones share the flesh of the bone they belong to. */
@@ -22,7 +24,7 @@ export function inCapsule(c: Capsule, p: Vector3, r: number, out: Vector3): numb
   out.copy(w).addScaledVector(d, -t);
   const l = out.length();
   if (l > 1e-6) out.divideScalar(l); else out.set(0, 0, 1);
-  return c.ra + (c.rb - c.ra) * t + r - l;
+  return (c.r ? tube(c.r, t) : c.ra + (c.rb - c.ra) * t) + r - l;
 }
 
 /** How thick arms and legs are and what the soles look like, measured from the mesh. */

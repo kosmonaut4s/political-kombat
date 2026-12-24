@@ -4,7 +4,7 @@ import { DODGE_FRAMES, GRAVITY, JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterDef, FighterState, MoveDef, StateId } from '@/game/combat/types';
 import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing } from './clips';
 import { Inertia } from './inertia';
-import { guardLife, sampleAct, STAND_IN, standLife, tire } from './life';
+import { DANCES, guardLife, sampleAct, STAND_IN, standLife, tire } from './life';
 import { isAngle, motion, motionLength, onMotion, sampleMotion, wrap } from './motion';
 import { lerpPose, P, type Pose, POSE_SIZE, sampleClip } from './pose';
 import { type Blow, Reflex } from './reflex';
@@ -23,11 +23,13 @@ const SETTLE: Partial<Record<StateId, number>> = {
 const TURNS = [P.hipYaw, P.spYaw, P.hdP, P.hdYaw, P.hdR, P.lfYaw, P.rfYaw, P.rtP, P.rtYaw];
 /** Recorded falls: the moments, in seconds, at which the feet leave the ground and the back meets it. */
 const FALLS = { rugpull: [0.24, 0.64], slip: [0.3, 0.74] } as const;
+/** Scenes of somebody who is thrown through the air (`frame` 0..100) and lands: arms and legs hang on the body as in these states. */
+export const FLUNG: Readonly<Record<string, 'LAUNCHED' | 'KNOCKDOWN'>> = { thrown: 'LAUNCHED', fallen: 'KNOCKDOWN' };
 const HELD: Record<Limb, string> = { hand_l: 'heldArmL', hand_r: 'heldArmR', foot_l: 'heldLegL', foot_r: 'heldLegR' };
 /** Hips and legs: what gets ready for the ground at the end of a jump. */
 const LEGS = [P.hipY, P.hipP, P.hipYaw, P.hipR, P.lfX, P.lfY, P.lfZ, P.lfP, P.lfYaw, P.lKn, P.rfX, P.rfY, P.rfZ, P.rfP, P.rfYaw, P.rKn, P.rtP];
 /** share of getting up that already happens at the end of the knockdown, and its length in frames */
-const SIT_UP = 0.4, SIT_UP_FRAMES = 14;
+const SIT_UP = 0.4, SIT_UP_FRAMES = 20;
 
 export interface AnimatorInput {
   f: FighterState;
@@ -112,6 +114,9 @@ export class Animator {
 
   /** Called when the fighter turns around: keeps the visible pose continuous. */
   flip() { this.inertia.mirror(); this.turned = true; }
+  /** The picture cuts to another moment: the next pose does not come out of the last one. */
+  cut() { this.anew = true; this.reflex.reset(); }
+  private anew = false;
 
   /** A blow has landed. */
   onHit(blow: Blow, heavy: boolean) {
@@ -133,10 +138,11 @@ export class Animator {
       if (this.state !== f.state) this.before = this.state;
       const scene = i.scene || this.key.startsWith('s:');
       const legsUp = this.fall.clip === 'slip' && (f.state === 'KNOCKDOWN' || (f.state === 'DEFEAT' && this.state !== 'DIZZY'));
-      settle = scene ? 28 : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : SETTLE[f.state] ?? 8;
+      settle = i.scene && FLUNG[i.scene.clip] ? 9 : scene ? 28 : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : SETTLE[f.state] ?? 8;
       if (f.state === 'HITSTUN') this.stunLen = Math.max(8, f.stun + f.sf);
       if (f.state === 'LAUNCHED') this.takeOff(f);
       if (f.state === 'KNOCKDOWN') { this.risen = 0; if (this.state === 'LAUNCHED') this.reflex.kick('hdP', 260); }
+      if (i.scene?.clip === 'fallen') this.reflex.kick('hdP', 260);
       this.key = key;
       this.state = f.state;
     }
@@ -164,8 +170,8 @@ export class Animator {
     this.gaze += ((looking ? i.gaze : 0) - this.gaze) * Math.min(1, df * 0.12);
     out[P.hdP] += this.gaze;
 
-    if (fresh || this.turned || this.restart) this.inertia.start(out, fresh ? settle : this.restart || 14);
-    this.turned = false; this.restart = 0;
+    if (this.anew) this.inertia.reset(out); else if (fresh || this.turned || this.restart) this.inertia.start(out, fresh ? settle : this.restart || 14);
+    this.anew = this.turned = false; this.restart = 0;
     return this.inertia.step(out, this.flow);
   }
 
@@ -174,7 +180,10 @@ export class Animator {
 
   /** Intro, victory or finisher scene: a recorded act, or drawn key poses with the weight shifts of a standing person. */
   private perform(p: Pose, id: string, frame: number, time: number) {
-    const m = motion(id);
+    if (id === 'thrown') { this.hurl(p, frame / 100); return; }
+    if (id === 'fallen') { this.lie(p, frame); return; }
+    const m = motion(id), dance = DANCES[id];
+    if (dance) { dance(p, frame / 60); return; }
     if (m?.kind === 'act') { sampleAct(p, m, frame / 60); return; }
     const clip = STAND_IN[id] ?? id, down = clip === 'knockdown' || clip === 'collapse';
     // legs that stick out of the floor never stop kicking
@@ -190,6 +199,14 @@ export class Animator {
     this.fall.from = again ? clamp(this.fall.now, 0.35, 0.7) : this.before === 'GRABBED' ? 0.25 : 0;
     this.fall.now = this.fall.from;
     this.fall.speed = g / Math.max(0.02, vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, f.y))));
+  }
+
+  /** Through the air after the blow that ends a match, `u` 0..1: flat on the back half way, landing at the end. */
+  private hurl(p: Pose, u: number) {
+    const m = motion('rugpull'), [a, b] = FALLS.rugpull, st = this.cfg.stance;
+    if (m) sampleMotion(p, m, a + (b - a) * u * u); else lerpPose(p, standPose(st), lyingPose(st), smooth(u));
+    p[P.rtP] -= 34 * Math.sin(Math.PI * clamp(u));
+    p[P.lFist] = p[P.rFist] = 0.25;
   }
 
   /** On the back after a fall, with the first part of getting up if `stand` frames are left. */

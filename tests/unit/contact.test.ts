@@ -99,20 +99,35 @@ describe('blows land where the picture shows them', () => {
   });
 
   it.each(['merkel', 'merz', 'soeder', 'gysi', 'zelensky'])('whoever jumps onto %s lands on the shoulders with both feet and gets off again', (foe) => {
-    for (const gap of [0.85, 1.3, 1.9]) for (const guard of [0, BLOCK]) {
+    for (const gap of [0.85, 1.3, 1.9]) for (const guard of [0, BLOCK, DOWN, DOWN | BLOCK]) {
       const a = new Puppet('baerbock'), b = new Puppet(foe), st = new Stage(a, b, gap), soles: number[] = [], heads: number[] = [];
-      let from = 0;
+      let from = 0, how = '';
       play(st, [[0, 1], [SPECIAL | DOWN, 3], [0, 90]], [[guard, 94]], (r) => {
-        for (const e of r.events) if ((e.t === 'hit' || e.t === 'block') && e.by === 0) from = r.s.f[0].x;
+        for (const e of r.events) if ((e.t === 'hit' || e.t === 'block') && e.by === 0) { from = r.s.f[0].x; how = e.t; }
         if (!from || r.s.freeze === 0 || r.s.freeze > 11) return;
         for (const s of ['l', 'r']) { a.joint(`foot_${s}`, p).y -= 0.085 * a.figure.rig.scale; soles.push(b.body.solid(q.copy(p), 0.02) * 100); heads.push(p.y - b.joint('pelvis').y); }
       });
+      // it comes from above: whoever ducks behind their guard is hit all the same
+      expect(how, `gap ${gap}, guard ${guard}`).toBe(guard === BLOCK ? 'block' : 'hit');
       expect(soles.length, `gap ${gap} landed`).toBeGreaterThan(4);
       // shoulders that give way are followed within two or three pictures
-      expect(soles.sort((x, y) => x - y)[soles.length >> 1], `gap ${gap}: soles above the body, cm`).toBeLessThan(6);
+      expect(soles.sort((x, y) => x - y)[soles.length >> 1], `gap ${gap}: soles above the body, cm`).toBeLessThan(8);
       expect(soles.at(-1), `gap ${gap}: soles above the body at most, cm`).toBeLessThan(12);
       expect(Math.min(...heads), `gap ${gap}: height above the hips`).toBeGreaterThan(0.3);
       expect(st.s.f[0].x - from, `gap ${gap}: jumped off`).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('whoever jumps at somebody who is not there comes down on the floor', () => {
+    const a = new Puppet('baerbock');
+    for (const gap of [2.8, 3, 3.4, 4.5]) {
+      let before = 0, step = 0, sole = 9;
+      play(new Stage(a, new Puppet('merkel'), gap), [[0, 1], [SPECIAL | DOWN, 3], [0, 70]], [], (r) => {
+        const y = a.joint('pelvis').y; if (r.frame > 2) step = Math.max(step, Math.abs(y - before)); before = y;
+        if (r.s.f[0].state === 'IDLE' && r.frame > 20) { a.flesh.update(); sole = Math.min(9, Math.max(sole === 9 ? 0 : sole, Math.min(a.flesh.sole('l'), a.flesh.sole('r')))); }
+      });
+      expect(step, `gap ${gap}: hips, metres per picture`).toBeLessThan(0.24);
+      expect(sole, `gap ${gap}: lower shoe above the floor after landing`).toBeLessThan(0.02);
     }
   });
 

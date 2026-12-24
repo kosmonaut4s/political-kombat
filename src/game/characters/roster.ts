@@ -164,7 +164,7 @@ export const ROSTER: CharacterConfig[] = [
     specials: [
       shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', look: 'pass', prop: 'passport', dmg: 93, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
       spin({ slot: 1, name: '360-Grad-Wende', info: 'Dreht sich dreifach durch', cost: 22, fx: 'wind', look: 'wende', dmg: 153 }),
-      stomp({ slot: 2, name: 'Trampolin', info: 'Sprung über den Gegner', cost: 18, fx: 'heavy', look: 'trampolin', dmg: 144 }),
+      stomp({ slot: 2, name: 'Trampolin', info: 'Landet von oben, trifft auch Geduckte', cost: 18, fx: 'heavy', look: 'trampolin', dmg: 98 }),
     ],
     combos: [
       { id: 'b1x', name: 'Pendeldiplomatie', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('b1x', 'Pendeldiplomatie', 'roundhouse', { dmg: 102, fx: 'wind', look: 'pendel' }) },

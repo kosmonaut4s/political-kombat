@@ -107,6 +107,13 @@ export class FinisherDirector {
     return this.prop;
   }
   private crash(x: number, k = 1) { this.c.fx.dust(x, 2.4 * k); this.c.fx.wave('#ffffff', x, 0.3, 2.6 * k, 0.45, 0.8); this.c.camera.shake(0.75 * k); this.c.sound('fall'); }
+  /** The loser flies from frame `from` to `to`, `far` metres back and `high` metres up, lands on the back and slides on with the speed that is left. */
+  private hurl(f: number, from: number, to: number, far: number, high: number, lifted = 0) {
+    const x = this.loserXf, u = seg(f, from, to), n = to - from, end = far * 0.75 / n, slide = 38;
+    x.x = this.dir * (far * u * (1.25 - 0.25 * u) + (end * slide / 3) * out3(seg(f, to, to + slide)));
+    x.y = u < 1 ? lifted * (1 - u) + high * Math.sin(Math.PI * u) : 0;
+    this.loser = u < 1 ? { clip: 'thrown', frame: 100 * u } : { clip: 'fallen', frame: f - to };
+  }
   private celebrate(f: number, from: number) { if (f >= from) this.winner = { clip: this.c.victory, frame: f - from }; }
   private heroShot(f: number, from: number, to = 330) {
     this.turn = smooth(seg(f, from - 24, from + 14));
@@ -127,13 +134,7 @@ export class FinisherDirector {
     this.loserFace = f < 104 ? { pain: 0.6, open: 0.5, blink: 0 } : { pain: 1, open: 0.8, blink: 0.2 };
     if (f >= 60 && f < 104) { x.y = 0.12 * smooth(seg(f, 60, 100)); x.x = Math.sin(f * 2.7) * 0.014; }
     if (this.cue(f, 104)) { this.bang(wx + d * 1.1, 1.1, 1.25); fx.papers(lx, 1, 22); this.c.sound('ko', 0.6); }
-    if (f >= 104) {
-      const u = seg(f, 104, 160), e = 1 - (1 - u) ** 1.6;
-      x.x = d * 3.1 * e; x.y = 0.75 * Math.sin(Math.PI * Math.min(1, u));
-      this.loser = u < 1 ? { clip: 'grabbed', frame: 20 } : { clip: 'knockdown', frame: 5 + (f - 160) };
-      if (u < 1) x.pitch = -Math.PI * 1.5 * u;
-      else { x.pitch = 0; x.y = 0; x.x = d * (3.1 + 0.55 * out3(seg(f, 160, 186))); if (f < 184 && Math.random() < 0.5) fx.dust(lx + x.x, 0.4, d); }
-    }
+    if (f >= 104) { this.hurl(f, 104, 160, 3.1, 0.75, 0.12); if (f >= 160 && f < 186 && Math.random() < 0.5) fx.dust(lx + x.x, 0.4, d); }
     if (this.cue(f, 160)) this.crash(lx + d * 3.1);
     if (f > 184) this.celebrate(f, 184);
     this.heroShot(f, 190);
@@ -152,11 +153,11 @@ export class FinisherDirector {
     if (this.cue(f, HIT - 14)) this.c.sound('whoosh');
     if (this.cue(f, HIT)) { this.bang(lx - d * 0.12, 1.32, 1.15); this.c.sound('hitHeavy'); fx.papers(lx, 1, 14); }
     if (f >= HIT) {
-      const u = seg(f, HIT, LAND), e = 1 - (1 - u) ** 1.5;
-      x.x = d * 3.0 * e; x.y = 0.62 * Math.sin(Math.PI * Math.min(1, u));
-      this.loser = u < 1 ? { clip: 'grabbed', frame: 20 } : { clip: 'knockdown', frame: 5 + (f - LAND) };
-      if (u < 1) x.pitch = -Math.PI * 1.5 * u;
-      else { x.pitch = 0; x.y = 0; x.x = d * (3.0 + 0.7 * out3(seg(f, LAND, LAND + 28))); if (f < LAND + 26 && Math.random() < 0.6) fx.dust(lx + x.x, 0.6, d); }
+      this.hurl(f, HIT, LAND, 3.0, 0.7);
+      // over backwards once, close to the body and fast, then stretched out and slower
+      const t = seg(f, HIT, HIT + (LAND - HIT) * 0.78);
+      x.pitch = t < 1 ? -2 * Math.PI * (1 - (1 - t) ** 1.35) : 0;
+      if (f >= LAND && f < LAND + 32 && Math.random() < 0.6) fx.dust(lx + x.x, 0.6, d);
     }
     if (this.cue(f, LAND)) this.crash(lx + d * 3.0, 1.2);
     // the last pebble, see the look
@@ -224,7 +225,7 @@ export class FinisherDirector {
     if (f >= HIT && f < BACK - 10) {
       const u = seg(f, HIT, STAR);
       x.y = 19 * u; x.pitch = -Math.PI * 5 * u; x.x = d * 0.35 * u; x.z = -3.5 * u * u;
-      this.loser = { clip: 'grabbed', frame: 20 };
+      this.loser = { clip: 'thrown', frame: 30 };
       x.visible = f < STAR;
       if (f < HIT + 30 && Math.random() < 0.8) fx.particles.emit({ sprite: 'smoke', additive: false, x: lx + x.x, y: x.y + 0.6, z: x.z, size: 0.5, grow: 2.2, life: 0.7, color: '#9a938a', alpha: 0.4 });
       if (this.cue(f, STAR)) {
@@ -278,12 +279,14 @@ export class FinisherDirector {
     this.loserFace = { pain: 0.8, open: 0.9, blink: 0.1 };
     if (f >= 74 && f < OUT + 14) {
       const up = smooth(seg(f, 74, 130)) * (1 - seg(f, OUT, OUT + 14) ** 2);
-      x.y = 0.95 * up + 0.12 * Math.sin(f * 0.14) * up; x.yaw += dt * 26 * smooth(seg(f, 74, 120)) * (1 - seg(f, OUT, OUT + 14));
+      // ten full turns, so that nobody snaps round on the floor
+      const a = seg(f, 74, 120), b = seg(f, OUT, OUT + 14);
+      x.y = 0.95 * up + 0.12 * Math.sin(f * 0.14) * up; x.yaw = (20 * Math.PI * (46 * (a ** 3 - a ** 4 / 2) + clamp(f - 120, 0, OUT - 120) + 14 * (b - b * b / 2))) / (OUT - 90);
       x.pitch = 0.35 * Math.sin(f * 0.11) * up;
-      this.loser = { clip: 'grabbed', frame: 20 };
+      this.loser = f < OUT ? { clip: 'grabbed', frame: 20 } : { clip: 'thrown', frame: 50 + 50 * b };
     }
     if (this.cue(f, IN)) { this.bang(lx, 0.9, 0.7); }
-    if (f >= OUT + 14) { x.y = 0; x.yaw = 0; x.pitch = 0; this.loser = { clip: 'knockdown', frame: f - OUT - 14 }; }
+    if (f >= OUT + 14) { x.y = 0; x.yaw = 0; x.pitch = 0; this.loser = { clip: 'fallen', frame: f - OUT - 14 }; }
     if (this.cue(f, OUT + 14)) { this.crash(lx, 1.2); fx.papers(lx, 1.4, 16); }
     if (f > OUT + 10) this.celebrate(f, OUT + 10);
     this.heroShot(f, 268);
