@@ -30,9 +30,19 @@ export const defaultPost = (): PostParams => ({
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 
-const DOWN = /* glsl */`
+/**
+ * A single pixel that is infinite or not a number would be smeared over half of the picture by the bloom, and drivers differ in
+ * what they do with one. The bits are compared because compilers are allowed to drop isnan().
+ */
+const FINITE = /* glsl */`
+vec3 finite( vec3 c ) {
+  uvec3 bits = floatBitsToUint( c ) & uvec3( 0x7fffffffu );
+  return mix( min( c, vec3( 64.0 ) ), vec3( 0.0 ), greaterThan( bits, uvec3( 0x7f800000u ) ) );
+}`;
+
+const DOWN = /* glsl */`${FINITE}
 varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform float uThreshold; uniform bool uFirst;
-vec3 s( vec2 o ) { return texture2D( tMap, vUv + o * uTexel ).rgb; }
+vec3 s( vec2 o ) { vec3 c = texture2D( tMap, vUv + o * uTexel ).rgb; return uFirst ? finite( c ) : c; }
 vec3 karis( vec3 a, vec3 b, vec3 c, vec3 d ) {
   vec4 w = 1.0 / ( 1.0 + vec4( dot( a, vec3( 0.3, 0.6, 0.1 ) ), dot( b, vec3( 0.3, 0.6, 0.1 ) ), dot( c, vec3( 0.3, 0.6, 0.1 ) ), dot( d, vec3( 0.3, 0.6, 0.1 ) ) ) );
   return ( a * w.x + b * w.y + c * w.z + d * w.w ) / ( w.x + w.y + w.z + w.w );
@@ -63,7 +73,7 @@ void main() {
   gl_FragColor = vec4( texture2D( tBase, vUv ).rgb + c / 16.0 * uMix, 1.0 );
 }`;
 
-const FINAL = /* glsl */`
+const FINAL = /* glsl */`${FINITE}
 varying vec2 vUv;
 uniform sampler2D tScene, tBloom; uniform vec2 uTexel, uCenter; uniform vec3 uShadow, uHigh, uFlash;
 uniform float uExposure, uBloom, uVignette, uGrain, uSaturation, uContrast, uAberration, uRadial, uFade, uTime, uAspect;
@@ -74,19 +84,20 @@ vec3 aces( vec3 x ) {
   vec3 v = m1 * x; v = ( v * ( v + 0.0245786 ) - 0.000090537 ) / ( v * ( 0.983729 * v + 0.4329510 ) + 0.238081 );
   return clamp( m2 * v, 0.0, 1.0 );
 }
+vec3 px( vec2 uv ) { return finite( texture2D( tScene, uv ).rgb ); }
 float luma( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
 vec3 fetch( vec2 uv ) {
-  vec3 c = texture2D( tScene, uv ).rgb;
+  vec3 c = px( uv );
   if ( uFxaa ) {
     // compact edge smoothing for quality levels without MSAA
-    vec3 n = texture2D( tScene, uv + vec2( 0.0, uTexel.y ) ).rgb, s = texture2D( tScene, uv - vec2( 0.0, uTexel.y ) ).rgb;
-    vec3 e = texture2D( tScene, uv + vec2( uTexel.x, 0.0 ) ).rgb, w = texture2D( tScene, uv - vec2( uTexel.x, 0.0 ) ).rgb;
+    vec3 n = px( uv + vec2( 0.0, uTexel.y ) ), s = px( uv - vec2( 0.0, uTexel.y ) );
+    vec3 e = px( uv + vec2( uTexel.x, 0.0 ) ), w = px( uv - vec2( uTexel.x, 0.0 ) );
     float ln = luma( n ), ls = luma( s ), le = luma( e ), lw = luma( w ), lc = luma( c );
     float hi = max( lc, max( max( ln, ls ), max( le, lw ) ) ), lo = min( lc, min( min( ln, ls ), min( le, lw ) ) );
     float k = smoothstep( 0.12, 0.4, ( hi - lo ) / ( hi + 0.05 ) );
     vec2 dir = vec2( ln - ls, le - lw ); float len = max( abs( dir.x ), abs( dir.y ) ) + 1e-4;
     dir = dir / len * uTexel * vec2( 1.0, -1.0 );
-    c = mix( c, ( texture2D( tScene, uv + dir * 0.6 ).rgb + texture2D( tScene, uv - dir * 0.6 ).rgb ) * 0.5, k * 0.8 );
+    c = mix( c, ( px( uv + dir * 0.6 ) + px( uv - dir * 0.6 ) ) * 0.5, k * 0.8 );
   }
   return c;
 }
@@ -94,16 +105,16 @@ void main() {
   vec2 d = vUv - uCenter; vec3 c;
   if ( uRadial > 0.001 ) {
     c = vec3( 0.0 ); float j = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-    for ( int i = 0; i < 9; i ++ ) { float t = ( float( i ) + j ) / 9.0; c += texture2D( tScene, vUv - d * uRadial * t ).rgb; }
+    for ( int i = 0; i < 9; i ++ ) { float t = ( float( i ) + j ) / 9.0; c += px( vUv - d * uRadial * t ); }
     c /= 9.0;
   } else c = fetch( vUv );
   if ( uAberration > 0.0002 ) {
-    c.r = texture2D( tScene, vUv + d * uAberration ).r;
-    c.b = texture2D( tScene, vUv - d * uAberration ).b;
+    c.r = px( vUv + d * uAberration ).r;
+    c.b = px( vUv - d * uAberration ).b;
   }
   c += texture2D( tBloom, vUv ).rgb * uBloom;
   c = aces( c * uExposure * 1.25 );
-  c = mix( 1.055 * pow( c, vec3( 0.41666 ) ) - 0.055, 12.92 * c, step( c, vec3( 0.0031308 ) ) );
+  c = mix( 1.055 * pow( max( c, vec3( 0.0 ) ), vec3( 0.41666 ) ) - 0.055, 12.92 * c, step( c, vec3( 0.0031308 ) ) );
   float l = luma( c );
   c = mix( vec3( l ), c, uSaturation );
   c = ( c - 0.5 ) * uContrast + 0.5;

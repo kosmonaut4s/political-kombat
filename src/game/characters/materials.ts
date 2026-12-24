@@ -34,7 +34,7 @@ async function suitMaterial(look: CharacterLook, outfit: Outfit): Promise<{ mat:
         vec3 tie = uTie;
         vec2 tuv = mat2( 0.92, 0.39, -0.39, 0.92 ) * vMapUv;
         if ( uPattern > 1.5 ) { vec2 q = tuv * vec2( 105.0, 62.0 ); vec2 r = vec2( q.x + q.y, q.x - q.y ); tie = mix( vec3( 0.88 ), uTie, step( 0.5, fract( ( floor( r.x ) + floor( r.y ) ) * 0.5 ) ) ); }
-        else if ( uPattern > 0.5 ) { vec2 q = fract( tuv * 120.0 ) - 0.5; tie = mix( uTie, vec3( 0.72, 0.8, 0.95 ), smoothstep( 0.24, 0.16, length( q ) ) ); }
+        else if ( uPattern > 0.5 ) { vec2 q = fract( tuv * 120.0 ) - 0.5; tie = mix( uTie, vec3( 0.72, 0.8, 0.95 ), ( 1.0 - smoothstep( 0.16, 0.24, length( q ) ) ) ); }
         pkShirt = mk.g;
         diffuseColor.rgb *= det * ( uJacket * mk.r + uShirt * mk.g + tie * mk.b + uTrousers * none );`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix( roughnessFactor, 0.62, clamp( pkShirt + mk.b, 0.0, 1.0 ) );')
@@ -66,7 +66,7 @@ function glowable(m: Material, u: GlowUniforms) {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRimC, uHitC;')
       .replace('#include <opaque_fragment>', `float glowEdge = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
-        outgoingLight += uRimC * pow( glowEdge, 2.2 ) + uHitC * ( 0.05 + 0.5 * diffuseColor.rgb + 0.9 * glowEdge * glowEdge );
+        outgoingLight += uRimC * pow( max( 0.0, glowEdge ), 2.2 ) + uHitC * ( 0.05 + 0.5 * diffuseColor.rgb + 0.9 * glowEdge * glowEdge );
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `glow|${key}`;
@@ -106,7 +106,7 @@ export async function createMaterials(look: CharacterLook, outfit: Outfit, detai
       vec3 pkN = normalize( vNormal );
       #if NUM_DIR_LIGHTS > 0
         float pkW = dot( pkN, directionalLights[ 0 ].direction );
-        float pkBleed = smoothstep( -0.45, 0.1, pkW ) * smoothstep( 0.55, 0.0, pkW );
+        float pkBleed = smoothstep( -0.45, 0.1, pkW ) * ( 1.0 - smoothstep( 0.0, 0.55, pkW ) );
         reflectedLight.directDiffuse += diffuseColor.rgb * vec3( 0.42, 0.1, 0.05 ) * pkBleed * directionalLights[ 0 ].color * 0.16;
       #endif`);
   };

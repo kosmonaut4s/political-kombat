@@ -1,9 +1,11 @@
 /** Development tool: runs a real match without the menus, frame by frame, and prints film strips. */
+import type { Camera, Scene } from 'three';
 import { type FightConfig, type FightPlayer, FightSession } from '@/game/core/FightSession';
 import { step } from '@/game/combat/sim';
 import { Btn, type BtnName, type MatchState } from '@/game/combat/types';
 import { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId } from '@/game/rendering/quality';
+import { invalidPixels } from './invalid';
 
 interface Film {
   arena?: FightConfig['arena']; ids?: [string, string]; outfits?: [number, number]; skill?: number; seed?: number; quality?: QualityId;
@@ -15,6 +17,8 @@ interface Film {
   script?: string; script2?: string;
   /** edit the state before filming */
   setup?: { hp?: [number, number]; x?: [number, number]; energy?: number; wins?: [number, number]; phase?: MatchState['phase'] };
+  /** look for infinite pixels and pixels that are not a number in every picture */
+  check?: boolean;
   time?: number; rounds?: number; crop?: [number, number, number, number]; bench?: number;
 }
 const parse = (s = ''): ((f: number) => number) => {
@@ -52,6 +56,7 @@ async function film(o: Film) {
   const cr = o.crop ?? [0, 0, 1, 1], tw = Math.round(o.w * cr[2]), th = Math.round(o.h * cr[3]);
   const out = document.createElement('canvas'); out.width = tw * o.cols; out.height = th * rows;
   const g = out.getContext('2d')!, log: string[] = [];
+  const invalid: Record<string, number> = {};
   let f = 0, drawMs = 0;
   for (; f < (o.skip ?? 0); f++) { if ((o.skip ?? 0) - f > 90) step(s.state, [a(f), b(f)], s.env); else { s.tick([a(f), b(f)]); s.view.advance(s.state, s.state, 1, 1, 1 / 60); } }
   for (let i = 0; i < o.count; i++) {
@@ -60,13 +65,14 @@ async function film(o: Film) {
     s.view.render(s.state, s.state, 1, 1, 1 / 60);
     g.drawImage(canvas, canvas.width * cr[0], canvas.height * cr[1], canvas.width * cr[2], canvas.height * cr[3], (i % o.cols) * tw, Math.floor(i / o.cols) * th, tw, th);
     drawMs += performance.now() - t;
+    if (o.check) { const v = s.view as unknown as { scene: Scene; camera: { cam: Camera } }, bad = invalidPixels(gr, v.scene, v.camera.cam); for (const [k, n] of Object.entries(bad.guilty)) invalid[k] = Math.max(invalid[k] ?? 0, n); if (bad.total) invalid.pictures = (invalid.pictures ?? 0) + 1; }
     const m = s.state;
     g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(`${f} ${m.phase} ${m.f[0].state}${m.f[0].move ? ':' + m.f[0].move : ''} | ${m.f[1].state}${m.f[1].move ? ':' + m.f[1].move : ''}`, (i % o.cols) * tw + 5, Math.floor(i / o.cols) * th + 13);
     log.push(`${m.phase}`);
   }
   let bench = 0;
   if (o.bench) { const t = performance.now(); for (let i = 0; i < o.bench; i++) { s.tick([0, 0]); s.view.render(s.state, s.state, 1, 1, 1 / 60); } gr.gl.getContext().finish(); bench = (performance.now() - t) / o.bench; }
-  return { url: out.toDataURL('image/png'), info: { loadMs, drawMs: Math.round(drawMs / o.count), bench: Math.round(bench * 10) / 10, phase: s.state.phase, hp: s.state.f.map((x) => x.hp), ...gr.frameStats() } };
+  return { url: out.toDataURL('image/png'), info: { invalid, phases: [...new Set(log)].join(' '), loadMs, drawMs: Math.round(drawMs / o.count), bench: Math.round(bench * 10) / 10, phase: s.state.phase, hp: s.state.f.map((x) => x.hp), ...gr.frameStats() } };
 }
 declare global { interface Window { film: typeof film; fightReady: boolean } }
 window.film = film;

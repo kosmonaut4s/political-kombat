@@ -32,22 +32,22 @@ void main(){
   if ( uMode < 0.5 ) {
     float id; float e = tri( p * 0.62 + vec2( uT * 0.03, 0.0 ), id );
     float lit = smoothstep( 0.72, 1.0, sin( uT * ( 0.5 + id ) + id * 40.0 ) * 0.5 + 0.5 );
-    c += base * ( smoothstep( 0.035, 0.0, e ) * 0.22 + lit * 0.32 * smoothstep( 0.0, 0.3, e ) ) * pulse * smoothstep( 0.4, 3.2, p.y );
-    float ring = abs( length( ( p - vec2( 0.0, 4.02 ) ) * vec2( 1.0, 1.25 ) ) - mod( uT * 1.6, 11.0 ) ); c += base * smoothstep( 0.5, 0.0, ring ) * 0.35 * pulse;
+    c += base * ( ( 1.0 - smoothstep( 0.0, 0.035, e ) ) * 0.22 + lit * 0.32 * smoothstep( 0.0, 0.3, e ) ) * pulse * smoothstep( 0.4, 3.2, p.y );
+    float ring = abs( length( ( p - vec2( 0.0, 4.02 ) ) * vec2( 1.0, 1.25 ) ) - mod( uT * 1.6, 11.0 ) ); c += base * ( 1.0 - smoothstep( 0.0, 0.5, ring ) ) * 0.35 * pulse;
     // title block
     vec2 q = ( p - vec2( 0.0, 4.02 ) ) / vec2( 9.4, 2.35 ) + 0.5;
-    if ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) { vec4 t = texture2D( tTitle, vec2( q.x, q.y ) ); float shine = smoothstep( 0.09, 0.0, abs( q.x - 0.4 * q.y - mod( uT * 0.22, 1.9 ) + 0.4 ) ); c = mix( c, t.rgb * ( 0.95 + shine * 1.6 ), t.a ); }
+    if ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) { vec4 t = texture2D( tTitle, vec2( q.x, q.y ) ); float shine = ( 1.0 - smoothstep( 0.0, 0.09, abs( q.x - 0.4 * q.y - mod( uT * 0.22, 1.9 ) + 0.4 ) ) ); c = mix( c, t.rgb * ( 0.95 + shine * 1.6 ), t.a ); }
   } else {
     // side fins: running bars
-    float row = floor( p.y * 3.2 ), k = hash( vec2( row, uMode ) ); float bar = smoothstep( 0.25, 0.2, abs( fract( p.y * 3.2 ) - 0.5 ) );
+    float row = floor( p.y * 3.2 ), k = hash( vec2( row, uMode ) ); float bar = ( 1.0 - smoothstep( 0.2, 0.25, abs( fract( p.y * 3.2 ) - 0.5 ) ) );
     float level = 0.5 + 0.5 * sin( uT * ( 1.5 + k * 3.0 ) + k * 30.0 + p.x * 0.4 ); c += base * bar * ( 0.1 + 0.75 * step( 0.55, level ) * pulse );
   }
   // ticker
   float ty = ( p.y - 0.62 ) / 0.5;
   if ( uMode < 0.5 && ty > 0.0 && ty < 1.0 ) { float s = texture2D( tTicker, vec2( ( p.x + uT * 1.35 ) / 32.0, ty ) ).r; c = mix( vec3( 0.32, 0.01, 0.09 ), vec3( 1.25 ), s ) * ( 0.9 + 0.2 * uE ); }
-  if ( uMode < 0.5 ) c += mix( uA, uB, sweep ) * ( smoothstep( 0.035, 0.0, abs( p.y - 0.58 ) ) + smoothstep( 0.035, 0.0, abs( p.y - 1.17 ) ) ) * 1.6;
+  if ( uMode < 0.5 ) c += mix( uA, uB, sweep ) * ( ( 1.0 - smoothstep( 0.0, 0.035, abs( p.y - 0.58 ) ) ) + ( 1.0 - smoothstep( 0.0, 0.035, abs( p.y - 1.17 ) ) ) ) * 1.6;
   // visible diodes up close, module seams further away
-  float px = max( fwidth( p.x ), fwidth( p.y ) ); vec2 dp = fract( p * 52.0 ) - 0.5; float dots = smoothstep( 0.55, 0.1, length( dp ) );
+  float px = max( fwidth( p.x ), fwidth( p.y ) ); vec2 dp = fract( p * 52.0 ) - 0.5; float dots = ( 1.0 - smoothstep( 0.1, 0.55, length( dp ) ) );
   c *= mix( 1.6 * dots, 1.0, smoothstep( 0.003, 0.009, px ) );
   vec2 seam = abs( fract( p * vec2( 1.0, 1.0 ) ) - 0.5 ); c *= 1.0 - 0.18 * smoothstep( 0.494, 0.5, max( seam.x, seam.y ) );
   gl_FragColor = vec4( c * uGain, 1.0 );
@@ -80,7 +80,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   patch(floorMat, 'ledfloor', (sh) => {
     Object.assign(sh.uniforms, { uT, uE, uA: { value: new Color(MAGENTA) }, uB: { value: new Color(CYAN) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFp;').replace('#include <project_vertex>', '#include <project_vertex>\nvFp = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFp; uniform float uT, uE; uniform vec3 uA, uB;\nfloat ln( float x, float w ){ float a = fwidth( x ) * 0.8 + 1e-4; return smoothstep( w + a, w - a * 0.4, abs( x ) ); }')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFp; uniform float uT, uE; uniform vec3 uA, uB;\nfloat ln( float x, float w ){ float a = fwidth( x ) * 0.8 + 1e-4; return 1.0 - smoothstep( w - a * 0.4, w + a, abs( x ) ); }')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec2 f = vFp.xz; float r = length( ( f - vec2( 0.0, ${CZ.toFixed(1)} ) ) );
           float mixc = smoothstep( -7.0, 7.0, f.x ); vec3 c = mix( uA, uB, mixc );
@@ -88,7 +88,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
           float l = ln( r - 6.6, 0.028 ) * ( 0.5 + 0.9 * run ) + ln( r - 10.2, 0.022 ) * 0.8 + ln( r - 13.4, 0.018 ) * 0.6;
           float ang = atan( f.x, ${CZ.toFixed(1)} - f.y ); float spoke = abs( fract( ang * 3.8197 + 0.5 ) - 0.5 ) / 3.8197 * r;
           l += ln( spoke, 0.014 ) * step( 6.62, r ) * step( r, 15.6 ) * 0.5;
-          l += ln( abs( f.y - 2.3 ) , 0.02 ) * smoothstep( 9.0, 3.0, abs( f.x ) ) * 0.6;
+          l += ln( abs( f.y - 2.3 ) , 0.02 ) * ( 1.0 - smoothstep( 3.0, 9.0, abs( f.x ) ) ) * 0.6;
           totalEmissiveRadiance += c * l * ( 0.8 + uE * 1.4 ); }`);
   });
   const ground = new Mesh(d.add(new PlaneGeometry(64, 40).rotateX(-Math.PI / 2)), floorMat);

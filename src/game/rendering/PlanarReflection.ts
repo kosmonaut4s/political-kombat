@@ -79,12 +79,12 @@ export function makeReflective(mat: MeshStandardMaterial, refl: PlanarReflection
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         rp += wn.xz * uReflDistort;
         float ndv = saturate( dot( normal, normalize( vViewPosition ) ) );
-        float fr = 0.05 + 0.95 * pow( 1.0 - ndv, 4.0 );
+        float fr = 0.05 + 0.95 * pow( max( 0.0, 1.0 - ndv ), 4.0 );
         float lod = roughnessFactor * uReflLod;
         vec4 rc = textureLod( tRefl, rp, lod ) * 0.4;
         float st = 0.012 + roughnessFactor * 0.09;
         rc += textureLod( tRefl, rp + vec2( 0.0, st ), lod ) * 0.3 + textureLod( tRefl, rp - vec2( 0.0, st ), lod ) * 0.3;
-        float rk = fr * uReflStrength * pow( 1.0 - roughnessFactor, 1.5 ) * smoothstep( -0.02, 0.04, rp.y ) * smoothstep( 1.02, 0.96, rp.y );
+        float rk = fr * uReflStrength * pow( max( 0.0, 1.0 - roughnessFactor ), 1.5 ) * smoothstep( -0.02, 0.04, rp.y ) * ( 1.0 - smoothstep( 0.96, 1.02, rp.y ) );
         ${world ? 'outgoingLight = outgoingLight - reflectedLight.indirectSpecular + rc.rgb * rk;' : 'outgoingLight = mix( outgoingLight, outgoingLight * 0.25 + rc.rgb * rk * 1.2, saturate( rc.a ) * saturate( rk * 6.0 ) );'}
         #include <opaque_fragment>`);
   };

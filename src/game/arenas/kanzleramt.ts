@@ -60,7 +60,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSunP; uniform vec3 uCast[ ${casters.length} ]; uniform vec2 uSunDir;`)
       .replace('#include <opaque_fragment>', `{
           float shade = 0.0;
-          for ( int i = 0; i < ${casters.length}; i ++ ) { vec2 e = vSunP.xz - uCast[ i ].xy; float along = dot( e, uSunDir ), side = abs( e.x * uSunDir.y - e.y * uSunDir.x ), w = 0.04 + along * 0.011; shade = max( shade, step( 0.0, along ) * smoothstep( uCast[ i ].z + w, uCast[ i ].z - w, side ) * smoothstep( 90.0, 20.0, along ) ); }
+          for ( int i = 0; i < ${casters.length}; i ++ ) { vec2 e = vSunP.xz - uCast[ i ].xy; float along = dot( e, uSunDir ), side = abs( e.x * uSunDir.y - e.y * uSunDir.x ), w = 0.04 + max( along, 0.0 ) * 0.011; shade = max( shade, step( 0.0, along ) * ( 1.0 - smoothstep( uCast[ i ].z - w, uCast[ i ].z + w, side ) ) * ( 1.0 - smoothstep( 20.0, 90.0, along ) ) ); }
           outgoingLight *= mix( vec3( 1.12, 1.04, 0.94 ), vec3( 0.5, 0.54, 0.68 ), shade );
         }
         #include <opaque_fragment>`);

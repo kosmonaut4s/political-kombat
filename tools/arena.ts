@@ -11,6 +11,7 @@ import { GameRenderer } from '@/game/rendering/GameRenderer';
 import { markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost } from '@/game/rendering/PostPipeline';
 import type { QualityId } from '@/game/rendering/quality';
+import { type InvalidPixels, invalidPixels } from './invalid';
 
 interface Shot { arena: ArenaId; quality: QualityId; t?: number; excitement?: number; gap?: number; x?: number; ids?: [string, string]; clips?: [string, string]; f?: number; actors?: boolean; mirror?: boolean }
 const gr = new GameRenderer(document.getElementById('c') as HTMLCanvasElement);
@@ -62,6 +63,7 @@ async function arenaShot(s: Shot) {
   gr.render(scene, cam.cam, post, 1);
   return { loadMs: Math.round(loadMs), drawMs: Math.round(performance.now() - t1), ...gr.frameStats(), textures: gr.gl.info.memory.textures, geometries: gr.gl.info.memory.geometries };
 }
-declare global { interface Window { arenaShot: typeof arenaShot; arenaReady: boolean } }
+declare global { interface Window { arenaShot: typeof arenaShot; invalidPixels: (blame?: boolean) => InvalidPixels; arenaReady: boolean } }
 window.arenaShot = arenaShot;
+window.invalidPixels = (blame) => invalidPixels(gr, blame ? scene : undefined, cam.cam);
 window.arenaReady = true;

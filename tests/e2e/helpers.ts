@@ -19,7 +19,7 @@ export async function open(page: Page, settings: Record<string, unknown> = {}) {
   await expect(page.getByTestId('title')).toBeVisible();
   return errors;
 }
-export const live = (page: Page) => expect(page.getByTestId('fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+export const live = (page: Page) => expect(page.getByTestId('fight')).toHaveAttribute('data-status', 'live', { timeout: process.env.CI ? 120_000 : 60_000 });
 
 /** Reads values from the running fight. */
 export const state = (page: Page) => page.evaluate(() => {

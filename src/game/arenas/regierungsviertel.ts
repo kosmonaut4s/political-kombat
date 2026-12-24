@@ -17,11 +17,11 @@ function dome(d: Disposer): Group {
     uniforms: { uIn: { value: new Color('#ffd9a0') }, uGlass: { value: new Color('#3d4c60') } },
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * normal ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }',
     fragmentShader: `varying vec2 vUv; varying vec3 vN, vV; uniform vec3 uIn, uGlass;
-      float line( float x, float w ){ float f = abs( fract( x - 0.5 ) - 0.5 ); float a = fwidth( x ); return 1.0 - smoothstep( w, w + a * 1.2, f ); }
+      float line( float x, float w ){ float f = abs( fract( x - 0.5 ) - 0.5 ); float a = fwidth( x ) + 1e-4; return 1.0 - smoothstep( w, w + a * 1.2, f ); }
       void main(){ float nv = abs( dot( normalize( vN ), normalize( vV ) ) ); float ribs = line( vUv.x * 24.0, 0.05 ), rings = line( vUv.y * 17.0, 0.06 );
         float ramp = line( vUv.x * 2.0 + vUv.y * 3.2, 0.055 ) * step( vUv.y, 0.86 );
-        float inner = pow( nv, 1.4 ) * mix( 1.5, 0.35, vUv.y );
-        vec3 c = uGlass * ( 0.35 + 0.9 * pow( 1.0 - nv, 2.0 ) ) + uIn * inner * 0.75; c += uIn * ramp * 0.55 * nv;
+        float inner = pow( max( 0.0, nv ), 1.4 ) * mix( 1.5, 0.35, vUv.y );
+        vec3 c = uGlass * ( 0.35 + 0.9 * pow( max( 0.0, 1.0 - nv ), 2.0 ) ) + uIn * inner * 0.75; c += uIn * ramp * 0.55 * nv;
         c = mix( c, vec3( 0.16, 0.18, 0.21 ) + uIn * 0.12, max( ribs, rings * 0.85 ) );
         gl_FragColor = vec4( c, 0.96 ); }`,
   }));

@@ -1,13 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4190;
+const PORT = 4321; // not 4190: WebKit blocks that one
 /** Runs against the finished production build. Graphics are calculated by the processor, so everything takes longer than on a real device. */
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
+  timeout: process.env.CI ? 240_000 : 90_000,
+  expect: { timeout: process.env.CI ? 60_000 : 15_000 },
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 3,
+  workers: process.env.CI ? 1 : 3,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {

@@ -39,7 +39,7 @@ export const soundwave = (): Maker => {
   }));
   // the domes fade towards their rim, so that no hard cut is visible from the side
   const shells = merge(radii.map((r, i) => paint(place(place(new SphereGeometry(r, 24, 5, 0, TAU, 0, A * 0.97), { r: [0, 0, -Math.PI / 2] }), { s: k, p: at }), (_, c, __, v) => c.setScalar((0.4 + i * 0.25) * Math.min(1, v * 1.5)))));
-  const pulse = '0.55 + 0.75 * pow( 0.5 + 0.5 * sin( length( vGlow - vec3( -0.34, 0.0, 0.0 ) ) * 21.0 - uT * 17.0 ), 2.0 )';
+  const pulse = '0.55 + 0.75 * pow( max( 0.0, 0.5 + 0.5 * sin( length( vGlow - vec3( -0.34, 0.0, 0.0 ) ) * 21.0 - uT * 17.0 ) ), 2.0 )';
   return (accent) => ({
     object: group(
       mesh(arcs, glow('sound', accent, { power: 1.7, core: 1.9, hot: 0.12, edge: 0.8, pulse }), false),
@@ -79,7 +79,7 @@ export const stars = (): Maker => {
   const ring = merge(Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * TAU; return tint(place(one(), { p: [Math.cos(a) * 0.385, Math.sin(a) * 0.385, 0], r: [0, 0, a - Math.PI / 2], s: i % 2 ? 0.72 : 1.1 }), '#ffffff'); }));
   const halo = merge([paint(surface(48, 2, (u, v, o) => { const a = u * TAU, r = 0.3 + v * 0.18; o.set(Math.cos(a) * r, Math.sin(a) * r, 0); }), (p, c) => c.setScalar(Math.max(0, 1 - Math.abs(Math.hypot(p.x, p.y) - 0.39) / 0.088)))]);
   return (accent) => {
-    const s = mesh(ring, glow('star', new Color('#ffab14'), { power: 0.55, base: '#ffc23a', metalness: 1, rough: 0.24, pulse: '1.0 + 1.6 * pow( 0.5 + 0.5 * sin( atan( vGlow.y, vGlow.x ) * 2.0 - uT * 6.0 ), 4.0 )' }));
+    const s = mesh(ring, glow('star', new Color('#ffab14'), { power: 0.55, base: '#ffc23a', metalness: 1, rough: 0.24, pulse: '1.0 + 1.6 * pow( max( 0.0, 0.5 + 0.5 * sin( atan( vGlow.y, vGlow.x ) * 2.0 - uT * 6.0 ) ), 4.0 )' }));
     const h = mesh(halo, glow('starhalo', accent, { power: 1, additive: true, opacity: 0.7, double: true, rough: 1, base: '#000000', pulse: '0.55 + 0.45 * sin( atan( vGlow.y, vGlow.x ) * 3.0 + uT * 8.0 )' }), false);
     return { object: group(s, h), update: (t) => { s.rotation.z = -t * 2.2; } };
   };
@@ -122,7 +122,7 @@ export const wave = (): Maker => {
       mesh(water, glow('wave', accent, {
         power: 2, core: 0.65, edge: 1.3, opacity: 0.94, rough: 0.08, base: accent.clone().multiplyScalar(0.6),
         // streaks follow the curl from the trough to the lip
-        pulse: '0.4 + 0.95 * pow( 0.5 + 0.5 * sin( vGlowUv.y * 23.0 + sin( vGlowUv.x * 9.0 - uT * 5.0 ) * 1.3 ), 5.0 ) * ( 0.55 + 0.45 * sin( vGlowUv.x * 12.0 - uT * 14.0 + vGlowUv.y * 5.0 ) )',
+        pulse: '0.4 + 0.95 * pow( max( 0.0, 0.5 + 0.5 * sin( vGlowUv.y * 23.0 + sin( vGlowUv.x * 9.0 - uT * 5.0 ) * 1.3 ) ), 5.0 ) * ( 0.55 + 0.45 * sin( vGlowUv.x * 12.0 - uT * 14.0 + vGlowUv.y * 5.0 ) )',
       }), false),
       mesh(foam, matte(0.55)),
     ),

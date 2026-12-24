@@ -40,7 +40,7 @@ export const chart = (): Maker => {
     part(place(extrude(arrow([[0.4, 0.33], [0.2, 0.11], [0.05, 0.2], [-0.14, -0.06], [-0.24, -0.16]]), 0.05, 0.014), { p: [0, 0, -0.1] }), '#ffffff', ARROW),
   ];
   const all = merge(board);
-  return (accent) => ({ object: group(mesh(all, solid('chart', accent, '0.8 + 0.5 * pow( 0.5 + 0.5 * sin( vGlow.x * 7.0 - uT * 6.0 ), 3.0 )'))) });
+  return (accent) => ({ object: group(mesh(all, solid('chart', accent, '0.8 + 0.5 * pow( max( 0.0, 0.5 + 0.5 * sin( vGlow.x * 7.0 - uT * 6.0 ) ), 3.0 )'))) });
 };
 
 /** Burgundy booklet with an invented compass emblem. */
@@ -216,7 +216,7 @@ export const zero = (): Maker => {
   const edge = merge([1, -1].flatMap((z) => [line(inset(o, 0.018), z * (D / 2 - 0.002)), line(inset(i, -0.018), z * (D / 2 - 0.002))]));
   return () => ({ object: group(
     mesh(body, cached('zero', () => new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, roughnessMap: grunge(), sheen: 0.6, sheenColor: '#8090b0', sheenRoughness: 0.5, clearcoat: 0.12 }))),
-    mesh(edge, glow('goldedge', new Color('#ffa51a'), { power: 0.9, base: '#ffc648', metalness: 1, rough: 0.2, pulse: '0.6 + 2.2 * pow( 0.5 + 0.5 * sin( atan( vGlow.y, vGlow.x ) - uT * 3.0 ), 8.0 )' }), false),
+    mesh(edge, glow('goldedge', new Color('#ffa51a'), { power: 0.9, base: '#ffc648', metalness: 1, rough: 0.2, pulse: '0.6 + 2.2 * pow( max( 0.0, 0.5 + 0.5 * sin( atan( vGlow.y, vGlow.x ) - uT * 3.0 ) ), 8.0 )' }), false),
   ) });
 };
 
@@ -345,7 +345,7 @@ export const coin = (): Maker => {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) + 0.5, pos.getY(i) + 0.5);
   return () => ({
     object: group(mesh(body, cached('gold', () => {
-      const m = glow('coin', new Color('#ff9a10'), { power: 0.24, base: '#ffc848', metalness: 0.88, rough: 0.4, pulse: '0.6 + 3.0 * pow( 0.5 + 0.5 * sin( ( vGlow.x + vGlow.y ) * 5.0 - uT * 4.0 ), 12.0 )' });
+      const m = glow('coin', new Color('#ff9a10'), { power: 0.24, base: '#ffc848', metalness: 0.88, rough: 0.4, pulse: '0.6 + 3.0 * pow( max( 0.0, 0.5 + 0.5 * sin( ( vGlow.x + vGlow.y ) * 5.0 - uT * 4.0 ) ), 12.0 )' });
       m.roughnessMap = grunge(); m.bumpScale = 0.3;
       return m;
     }))),

@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24. Dezember 2026, Version 0.1.0
+Stand: 24. Dezember 2026, Version 0.1.1
 
 ## Kurzfassung
 
@@ -24,7 +24,7 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: zwölf Figuren, sechs Are
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 115 von 115 |
+| Logiktests | 117 von 117 |
 | Browser-Tests gegen den fertigen Build | 15 von 15 |
 | Balance, 2.772 Kämpfe Computer gegen Computer | Siegquoten 44 bis 55 % |
 

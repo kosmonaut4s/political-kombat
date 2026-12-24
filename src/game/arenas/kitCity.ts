@@ -101,10 +101,10 @@ export function glossy(mat: MeshStandardMaterial, refl: PlanarReflection | null,
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vReflPos; uniform sampler2D tRefl; uniform float uReflLod; uniform vec3 uGl;')
       .replace('#include <opaque_fragment>', `{
           vec2 rp = vReflPos.xy / vReflPos.w + inverseTransformDirection( normal, viewMatrix ).xz * uGl.z; vec4 rc = vec4( 0.0 ); float ws = 0.0;
-          float depth = smoothstep( 14.0, 2.0, length( vViewPosition ) ), lod = 1.0 + roughnessFactor * uReflLod * 0.7;
+          float depth = ( 1.0 - smoothstep( 2.0, 14.0, length( vViewPosition ) ) ), lod = 1.0 + roughnessFactor * uReflLod * 0.7;
           for ( int i = -4; i <= 4; i ++ ) { float k = float( i ), w = exp( -k * k * 0.13 ); rc += textureLod( tRefl, rp + vec2( 0.0, k * uGl.y * ( 0.4 + 0.6 * depth ) * 0.25 ), lod ) * w; ws += w; }
           rc /= ws;
-          float fr = 0.06 + 0.94 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ), rk = fr * uGl.x * smoothstep( -0.02, 0.04, rp.y ) * smoothstep( 1.02, 0.96, rp.y );
+          float fr = 0.06 + 0.94 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ), rk = fr * uGl.x * smoothstep( -0.02, 0.04, rp.y ) * ( 1.0 - smoothstep( 0.96, 1.02, rp.y ) );
           ${world ? 'outgoingLight = outgoingLight - reflectedLight.indirectSpecular + rc.rgb * rk;' : 'outgoingLight = mix( outgoingLight, outgoingLight * 0.3 + rc.rgb * rk * 1.2, saturate( rc.a ) * saturate( rk * 6.0 ) );'}
         }
         #include <opaque_fragment>`);
@@ -126,7 +126,7 @@ export function beams(d: Disposer, count: number, length: number, radius: number
     vertexShader: `varying vec3 vN, vV, vC; varying float vH;
       void main(){ vH = uv.y; vC = instanceColor; vec4 p = modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * mat3( instanceMatrix ) * normal ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `varying vec3 vN, vV, vC; varying float vH;
-      void main(){ float f = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 1.8 ); gl_FragColor = vec4( vC * f * ( 0.12 + 0.88 * vH ) * pow( vH, 1.3 ), 1.0 ); }`,
+      void main(){ float f = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 1.8 ); gl_FragColor = vec4( vC * f * ( 0.12 + 0.88 * vH ) * pow( max( 0.0, vH ), 1.3 ), 1.0 ); }`,
   }));
   const mesh = new InstancedMesh(g, mat, count), m = new Matrix4(), q = new Quaternion(), down = new Vector3(0, -1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), c = new Color();
   for (let i = 0; i < count; i++) mesh.setColorAt(i, c.setRGB(0, 0, 0));

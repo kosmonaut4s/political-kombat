@@ -156,7 +156,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   b.build(root);
   const well = new Mesh(d.add(new SphereGeometry(6.4, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2)), d.add(new ShaderMaterial({
     side: DoubleSide, uniforms: { tSky: { value: sky } }, vertexShader: 'varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-    fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform sampler2D tSky; float line( float x, float w ){ float f = abs( fract( x - 0.5 ) - 0.5 ); float a = fwidth( x ); return 1.0 - smoothstep( w, w + a, f ); }
+    fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform sampler2D tSky; float line( float x, float w ){ float f = abs( fract( x - 0.5 ) - 0.5 ); float a = fwidth( x ) + 1e-4; return 1.0 - smoothstep( w, w + a, f ); }
       void main(){ vec3 c = texture2D( tSky, vec2( vUv.x, 0.12 + 0.3 * vUv.y ) ).rgb * vec3( 1.5, 1.7, 2.1 ); c = mix( c, vec3( 0.05, 0.06, 0.08 ), max( line( vUv.x * 24.0, 0.04 ), line( vUv.y * 9.0, 0.05 ) ) ); gl_FragColor = vec4( c, 1.0 ); }`,
   })));
   well.position.set(0, 16.4, -4);
@@ -208,7 +208,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uK; float line( float x, float w ){ float f = abs( fract( x - 0.5 ) - 0.5 ), a = fwidth( x ) + 0.09; return 1.0 - smoothstep( w, w + a, f ); }
       void main(){ vec2 q = vP * vec2( 0.62, 1.0 ) + vec2( vP.y * 0.12, 0.0 ); float r = length( q ) / 5.4, a = atan( q.y, q.x ) / 6.2831853;
-        float ribs = max( line( a * 24.0, 0.05 ), line( r * 6.0 - 0.1, 0.045 ) ); float k = smoothstep( 1.0, 0.86, r ) * ( 1.0 - 0.6 * ribs ) * smoothstep( 0.12, 0.3, r );
+        float ribs = max( line( a * 24.0, 0.05 ), line( r * 6.0 - 0.1, 0.045 ) ); float k = ( 1.0 - smoothstep( 0.86, 1.0, r ) ) * ( 1.0 - 0.6 * ribs ) * smoothstep( 0.12, 0.3, r );
         gl_FragColor = vec4( uC * k * uK, 1.0 ); }`,
   })));
   pool.position.set(0.6, 0.006, -0.9); pool.renderOrder = 1;

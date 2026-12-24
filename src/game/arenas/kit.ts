@@ -252,7 +252,7 @@ export function ambient(d: Disposer, o: AmbientOptions): Ambient {
       void main(){ vUv = uv * 2.0 - 1.0; vS = aSeed.w;
         float sp = 0.6 + aSeed.w * 0.8; vec3 p = aSeed.xyz * uBox + uVel * uT * sp;
         p += uTurb * vec3( sin( uT * 1.3 * sp + aSeed.y * 40.0 ), sin( uT * 0.9 + aSeed.z * 30.0 ), cos( uT * 1.1 * sp + aSeed.x * 50.0 ) );
-        p = mod( p, uBox ); vec3 e = abs( p / uBox - 0.5 ) * 2.0; vA = smoothstep( 1.0, 0.75, max( e.x, max( e.y, e.z ) ) );
+        p = mod( p, uBox ); vec3 e = abs( p / uBox - 0.5 ) * 2.0; vA = ( 1.0 - smoothstep( 0.75, 1.0, max( e.x, max( e.y, e.z ) ) ) );
         vec4 mv = viewMatrix * vec4( p - uBox * 0.5 + uAt, 1.0 ); float s = uSize * ( 0.5 + aSeed.w );
         ${tumble ? `float a = uT * ( 2.0 + aSeed.x * 3.0 ) + aSeed.y * 6.28, b = uT * 1.7 + aSeed.z * 6.28; vec3 off = vec3( position.x * cos( a ), position.y * sin( b ), 0.0 ) + vec3( 0.0, position.x * sin( a ) * 0.7, 0.0 ); mv.xyz += off * s;`
     : stretch > 0 ? `vec3 vv = ( viewMatrix * vec4( uVel * sp, 0.0 ) ).xyz; vec2 dir = normalize( vv.xy + 1e-5 ); vec2 nr = vec2( -dir.y, dir.x ); mv.xy += dir * position.y * s * ${o.kind === 'rain' ? '1.0' : '2.2'} + nr * position.x * s * ${o.kind === 'rain' ? '0.018' : '0.8'};`
@@ -290,7 +290,7 @@ export function beam(d: Disposer, color: ColorRepresentation, power: number, len
   return new Mesh(g, d.add(new ShaderMaterial({
     uniforms: { uC: { value: new Color(color).multiplyScalar(power) } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: 'varying vec3 vN, vV; varying float vH; void main(){ vH = uv.y; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * normal ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'varying vec3 vN, vV; varying float vH; uniform vec3 uC; void main(){ float f = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 1.6 ); gl_FragColor = vec4( uC * f * pow( vH, 1.4 ), 1.0 ); }',
+    fragmentShader: 'varying vec3 vN, vV; varying float vH; uniform vec3 uC; void main(){ float f = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 1.6 ); gl_FragColor = vec4( uC * f * pow( max( 0.0, vH ), 1.4 ), 1.0 ); }',
   })));
 }
 
@@ -330,7 +330,7 @@ export function crowd(d: Disposer, spots: { x: number; y: number; z: number; s?:
         float e = 1.0 - texture2D( tMap, vUv + vec2( 0.0, 5.0 ) * uTexel ).a + 0.5 * ( 1.0 - texture2D( tMap, vUv + vec2( 4.0, 2.0 ) * uTexel ).a ) + 0.5 * ( 1.0 - texture2D( tMap, vUv + vec2( -4.0, 2.0 ) * uTexel ).a );
         vec3 cloth = uBase * ( 0.7 + vSeed.x * 0.9 ) + vec3( vSeed.z, vSeed.x, 1.0 - vSeed.z ) * 0.006;
         vec3 c = cloth + uRim * e * ( 0.35 + 0.65 * smoothstep( 0.35, 0.95, vY ) );
-        float ph = step( 1.0 - uPhones, vSeed.x ) * smoothstep( 0.03, 0.012, length( ( fract( vUv * vec2( ${COLS}.0, 1.0 ) ) - vec2( 0.62, 0.62 ) ) * vec2( 1.0, 2.0 ) ) );
+        float ph = step( 1.0 - uPhones, vSeed.x ) * ( 1.0 - smoothstep( 0.012, 0.03, length( ( fract( vUv * vec2( ${COLS}.0, 1.0 ) ) - vec2( 0.62, 0.62 ) ) * vec2( 1.0, 2.0 ) ) ) );
         c += vec3( 0.7, 0.85, 1.0 ) * ph * 3.0;
         gl_FragColor = vec4( c, 1.0 ); }`,
   }));
@@ -384,7 +384,7 @@ export function fire(d: Disposer, noise: Texture, w: number, h: number, at: [num
     fragmentShader: `varying vec2 vUv; uniform sampler2D tN; uniform float uT, uP, uSeed;
       void main(){ vec2 q = vUv; float n = texture2D( tN, vec2( q.x * 0.35 + uSeed, q.y * 0.4 - uT * 0.55 ) ).r; float n2 = texture2D( tN, vec2( q.x * 0.8 - uSeed, q.y * 0.7 - uT * 0.95 ) ).g;
         float x = ( q.x - 0.5 ) * 2.0 + ( n - 0.5 ) * 1.1 * q.y; float body = 1.0 - smoothstep( 0.0, 0.85 - 0.62 * q.y, abs( x ) );
-        float f = body * smoothstep( 0.0, 0.06, q.y ) * smoothstep( 1.0, 0.15, q.y + ( n2 - 0.5 ) * 0.9 ); f = pow( f, 1.25 ) * ( 0.55 + n );
+        float f = body * smoothstep( 0.0, 0.06, q.y ) * ( 1.0 - smoothstep( 0.15, 1.0, q.y + ( n2 - 0.5 ) * 0.9 ) ); f = pow( max( 0.0, f ), 1.25 ) * ( 0.55 + n );
         vec3 c = mix( vec3( 1.0, 0.16, 0.02 ), vec3( 1.0, 0.62, 0.18 ), smoothstep( 0.15, 0.7, f ) ); c = mix( c, vec3( 1.0, 0.92, 0.7 ), smoothstep( 0.75, 1.1, f ) );
         gl_FragColor = vec4( c * f * uP, 1.0 ); }`,
   })));
@@ -400,7 +400,7 @@ export function haze(d: Disposer, noise: Texture, color: ColorRepresentation, w:
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: `varying vec2 vUv; uniform sampler2D tN; uniform float uT, uO; uniform vec3 uC;
       void main(){ float n = texture2D( tN, vUv * vec2( 1.4, 0.5 ) + vec2( uT * ${speed.toFixed(4)}, 0.0 ) ).r * 0.65 + texture2D( tN, vUv * vec2( 3.1, 1.2 ) - vec2( uT * ${(speed * 1.7).toFixed(4)}, 0.02 * uT ) ).r * 0.35;
-        float a = smoothstep( 0.2, 0.85, n ) * smoothstep( 0.0, 0.12, vUv.y ) * pow( 1.0 - vUv.y, 1.6 ) * smoothstep( 0.0, 0.18, vUv.x ) * smoothstep( 1.0, 0.82, vUv.x );
+        float a = smoothstep( 0.2, 0.85, n ) * smoothstep( 0.0, 0.12, vUv.y ) * pow( max( 0.0, 1.0 - vUv.y ), 1.6 ) * smoothstep( 0.0, 0.18, vUv.x ) * ( 1.0 - smoothstep( 0.82, 1.0, vUv.x ) );
         gl_FragColor = vec4( uC, a * uO ); }`,
   })));
   mesh.position.set(...at);

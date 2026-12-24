@@ -336,10 +336,10 @@ export function glow(key: string, color: Color, o: GlowOptions = {}): MeshStanda
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uT; varying vec3 vGlow; varying vec2 vGlowUv;')
         .replace('#include <emissivemap_fragment>', `
-          float pkEdge = pow( 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) ), ${(o.edge ?? 2).toFixed(2)} );
+          float pkEdge = pow( max( 0.0, 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) ) ), ${(o.edge ?? 2).toFixed(2)} );
           float pkGlow = mix( ${(o.core ?? 1).toFixed(3)}, 1.0, pkEdge ) * ( ${o.pulse ?? '1.0'} );
           totalEmissiveRadiance *= vColor.rgb * pkGlow;
-          ${o.hot ? `totalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ) ), ${o.hot.toFixed(3)} * pow( 1.0 - pkEdge, 3.0 ) );` : ''}
+          ${o.hot ? `totalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ) ), ${o.hot.toFixed(3)} * pow( max( 0.0, 1.0 - pkEdge ), 3.0 ) );` : ''}
           ${o.additive ? 'diffuseColor.a *= clamp( pkGlow, 0.0, 1.0 );' : ''}`);
     };
     m.customProgramCacheKey = () => `pk-glow|${key}`;

@@ -33,10 +33,15 @@ jobs:
           path: dist
           retention-days: 7
 
+  # The machines have no graphics chip, so a fight runs at a few pictures per second. Every part gets a machine of its own.
   browser:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,7 +54,7 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
 
   # Needs Settings -> Pages -> Source: "GitHub Actions". The game is published even while the slower
   # browser tests are still running, but never when lint, unit tests or the build fail.

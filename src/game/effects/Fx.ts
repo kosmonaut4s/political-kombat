@@ -30,7 +30,7 @@ export class SwingTrail {
     this.mesh = new Mesh(this.geo, new ShaderMaterial({
       uniforms: { uC: this.color, uO: this.opacity }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
       vertexShader: 'attribute vec2 aT; varying vec2 vT; void main(){ vT = aT; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
-      fragmentShader: 'varying vec2 vT; uniform vec3 uC; uniform float uO; void main(){ float k = pow( 1.0 - vT.x, 1.5 ) * smoothstep( 0.0, 0.1, vT.x ); float e = pow( vT.y, 2.2 ) * smoothstep( 1.0, 0.9, vT.y ); gl_FragColor = vec4( mix( uC, vec3( 1.0 ), 0.45 * e ) * k * e * uO, 1.0 ); }',
+      fragmentShader: 'varying vec2 vT; uniform vec3 uC; uniform float uO; void main(){ float k = pow( max( 0.0, 1.0 - vT.x ), 1.5 ) * smoothstep( 0.0, 0.1, vT.x ); float e = pow( max( 0.0, vT.y ), 2.2 ) * ( 1.0 - smoothstep( 0.9, 1.0, vT.y ) ); gl_FragColor = vec4( mix( uC, vec3( 1.0 ), 0.45 * e ) * k * e * uO, 1.0 ); }',
     }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 25;
@@ -104,8 +104,8 @@ export class Fx {
         uniforms: { uC: { value: new Color() }, uK: { value: 0 } }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
         vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv * 2.0 - 1.0; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * normal ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }',
         fragmentShader: dome
-          ? 'varying vec3 vN, vV; uniform vec3 uC; uniform float uK; void main(){ float f = pow( 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), 2.6 ); gl_FragColor = vec4( uC * ( f + 0.05 ) * uK, 1.0 ); }'
-          : 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r = length( vUv ); float w = 0.05 + 0.2 * uK; float f = smoothstep( 1.0 - w, 0.97, r ) * smoothstep( 1.0, 0.97, r ) + 0.07 * smoothstep( 0.2, 1.0, r ) * step( r, 0.98 ); gl_FragColor = vec4( uC * f * uK, 1.0 ); }',
+          ? 'varying vec3 vN, vV; uniform vec3 uC; uniform float uK; void main(){ float f = pow( max( 0.0, 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ) ), 2.6 ); gl_FragColor = vec4( uC * ( f + 0.05 ) * uK, 1.0 ); }'
+          : 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main(){ float r = length( vUv ); float w = 0.05 + 0.2 * uK; float f = smoothstep( 1.0 - w, 0.97, r ) * ( 1.0 - smoothstep( 0.97, 1.0, r ) ) + 0.07 * smoothstep( 0.2, 1.0, r ) * step( r, 0.98 ); gl_FragColor = vec4( uC * f * uK, 1.0 ); }',
       }));
       mesh.renderOrder = 28;
       w = { mesh, t: 0, life: 0, from: 0, to: 0, flat: false, power: 1 };

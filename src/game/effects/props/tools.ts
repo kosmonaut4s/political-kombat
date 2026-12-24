@@ -178,7 +178,7 @@ export const syringe = (): Maker => {
   return (accent) => {
     const o = group(
       mesh(hard, solid('plain')),
-      mesh(fluid, glow('fluid', accent, { power: 1.1, core: 0.75, base: accent, rough: 0.1, pulse: '0.8 + 0.5 * pow( 0.5 + 0.5 * sin( vGlow.y * 44.0 - uT * 5.0 + sin( vGlow.x * 30.0 + uT * 2.0 ) * 2.0 ), 6.0 )' }), false),
+      mesh(fluid, glow('fluid', accent, { power: 1.1, core: 0.75, base: accent, rough: 0.1, pulse: '0.8 + 0.5 * pow( max( 0.0, 0.5 + 0.5 * sin( vGlow.y * 44.0 - uT * 5.0 + sin( vGlow.x * 30.0 + uT * 2.0 ) * 2.0 ) ), 6.0 )' }), false),
       mesh(barrel, glass('#e6f3ff', 0.2), false),
     );
     o.children[2].renderOrder = 2;

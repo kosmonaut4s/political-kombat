@@ -207,7 +207,7 @@ export function ledScreen(d: Disposer, map: Texture, w: number, h: number, o: { 
     vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * normal ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }',
     fragmentShader: `varying vec2 vUv; varying vec3 vN, vV; uniform sampler2D tMap, tTick; uniform float uT, uP; uniform vec2 uTk, uPx;
       void main(){ vec3 c = texture2D( tMap, vUv ).rgb;
-        if ( vUv.y < uTk.x ) { float e = smoothstep( 0.0, 0.03, vUv.y / uTk.x ) * smoothstep( 1.0, 0.97, vUv.y / uTk.x ); c = texture2D( tTick, vec2( vUv.x * uTk.y + uT * ${speed}, vUv.y / uTk.x ) ).rgb * e; }
+        if ( vUv.y < uTk.x ) { float e = smoothstep( 0.0, 0.03, vUv.y / uTk.x ) * ( 1.0 - smoothstep( 0.97, 1.0, vUv.y / uTk.x ) ); c = texture2D( tTick, vec2( vUv.x * uTk.y + uT * ${speed}, vUv.y / uTk.x ) ).rgb * e; }
         vec2 g = vUv * uPx, f = fwidth( g ); float grid = mix( 1.0, 0.55 + 0.9 * pow( abs( sin( g.x * 3.14159 ) * sin( g.y * 3.14159 ) ), 0.6 ), clamp( 1.0 - max( f.x, f.y ) * 1.6, 0.0, 1.0 ) );
         float roll = 0.96 + 0.04 * sin( vUv.y * 9.0 - uT * 2.3 ) + 0.015 * sin( uT * 47.0 );
         c = c * c * ( 0.6 + 0.4 * c ) * grid * roll * mix( 0.55, 1.0, pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 0.7 ) );
