@@ -5,3 +5,5 @@ import { assetUrl } from './assetUrl';
 export const portraitUrl = (id: string): string => assetUrl(`assets/ui/portrait_${id}.webp`);
 export const arenaUrl = (id: ArenaId): string => assetUrl(`assets/ui/arena_${id}.webp`);
 export const keyArtUrl = (): string => assetUrl('assets/ui/keyart.webp');
+/** Figures on a transparent ground that stand in front of the key art. */
+export const castUrl = (who: 'bosses' | 'group'): string => assetUrl(`assets/ui/cast_${who}.webp`);

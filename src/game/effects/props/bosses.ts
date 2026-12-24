@@ -95,7 +95,7 @@ export const longtable = (): Maker => {
   const oval = (L: number, D: number, n = 12): [number, number][] => { const r = D / 2, x = L / 2 - r, out: [number, number][] = []; for (let i = 0; i <= n; i++) { const a = -H + (i / n) * Math.PI; out.push([x + Math.cos(a) * r, Math.sin(a) * r]); } for (let i = 0; i <= n; i++) { const a = H + (i / n) * Math.PI; out.push([-x + Math.cos(a) * r, Math.sin(a) * r]); } return out; };
   const slab = (L: number, D: number, t: number, y: number) => place(extrude(poly(oval(L, D)), t, Math.min(0.006, t / 3)), { p: [0, y, 0], r: [H, 0, 0] });
   const leg = (x: number): BufferGeometry[] => [
-    part(place(lathe([[0.058, 0], [0.06, 0.012], [0.034, 0.03], [0.026, 0.06], [0.044, 0.095], [0.046, 0.115], [0.026, 0.14], [0.05, 0.163]], 20), { p: [x, -0.17, 0] }), '#f3f1ea', { rough: 0.3 }),
+    part(place(lathe([[0.058, 0], [0.06, 0.012], [0.034, 0.03], [0.026, 0.06], [0.044, 0.095], [0.046, 0.115], [0.026, 0.14], [0.05, 0.163]], 20), { p: [x, -0.17, 0] }), '#b0aca1', { rough: 0.3 }),
     ...[0.013, 0.105, 0.158].map((y, i) => part(place(new TorusGeometry([0.06, 0.0465, 0.05][i], 0.0032, 6, 24), { p: [x, -0.17 + y, 0], r: [H, 0, 0] }), '#e2b13c', GOLD)),
   ];
   const chair = (s: 1 | -1): BufferGeometry[] => {
@@ -107,7 +107,7 @@ export const longtable = (): Maker => {
     ];
   };
   const all = merge([
-    part(slab(0.8, 0.21, 0.02, 0), '#fbfaf5', { rough: 0.16 }), part(slab(0.806, 0.216, 0.007, -0.011), '#e2b13c', GOLD), part(slab(0.74, 0.16, 0.022, -0.02), '#ece9df', { rough: 0.35 }),
+    part(slab(0.8, 0.21, 0.02, 0), '#b4b0a5', { rough: 0.16 }), part(slab(0.806, 0.216, 0.007, -0.011), '#e2b13c', GOLD), part(slab(0.74, 0.16, 0.022, -0.02), '#a5a196', { rough: 0.35 }),
     ...[-0.25, 0, 0.25].flatMap(leg), ...chair(1), ...chair(-1),
     // a single small vase in the middle, far away from everybody
     part(place(lathe([[0.009, 0], [0.016, 0.014], [0.007, 0.03], [0.01, 0.036]], 14), { p: [0, 0.01, 0] }), '#2b5fae', { rough: 0.15 }), ...[-0.006, 0.002, 0.007].map((x, i) => part(place(new SphereGeometry(0.008, 8, 6), { p: [x, 0.055 + i * 0.004, x] }), '#f2f2f2', { rough: 0.7 })),

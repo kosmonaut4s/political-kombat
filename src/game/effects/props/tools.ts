@@ -115,7 +115,7 @@ export const salt = (): Maker => {
   const body = merge([oct([[0, -0.5], [0.24, -0.5], [0.262, -0.48], [0.262, -0.45], [0.205, 0.17], [0.19, 0.2], [0, 0.2]])]);
   const holes: [number, number][] = [[0, 0], ...Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos((i / 6) * TAU) * 0.078, Math.sin((i / 6) * TAU) * 0.078])];
   const inside = merge([
-    part(oct([[0, -0.46], [0.226, -0.46], [0.196, -0.02], [0.13, 0.045], [0, 0.02]]), '#f4f6fa', { rough: 0.95 }),
+    part(oct([[0, -0.46], [0.226, -0.46], [0.196, -0.02], [0.13, 0.045], [0, 0.02]]), '#a9aeb8', { rough: 0.95 }),
     part(lathe([[0.225, 0.16], [0.235, 0.17], [0.235, 0.29], [0.222, 0.305], [0.215, 0.36], [0.185, 0.43], [0.13, 0.478], [0.06, 0.498], [0, 0.5]], 28), '#dfe5ee', POLISHED),
     ...Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * TAU; return part(place(new BoxGeometry(0.018, 0.1, 0.014), { p: [Math.cos(a) * 0.237, 0.23, Math.sin(a) * 0.237], r: [0, -a + H, 0] }), '#b9c2cf', STEEL); }),
     ...holes.map(([hx, hz]) => part(place(new CylinderGeometry(0.018, 0.018, 0.02, 10), { p: [hx, 0.499 - Math.hypot(hx, hz) * 0.19, hz], r: [hz * 2.4, 0, -hx * 2.4] }), '#07080a', { rough: 0.9 })),

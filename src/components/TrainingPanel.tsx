@@ -9,11 +9,15 @@ const DUMMY: readonly (readonly [DummyMode, string])[] = [['stand', 'Steht'], ['
 const ARROWS: Record<number, string> = { 0: '·', 1: '←', 2: '→', 4: '↑', 5: '↖', 6: '↗', 8: '↓', 9: '↙', 10: '↘' };
 const NAMES: [number, string][] = [[Btn.LP, 'LP'], [Btn.HP, 'HP'], [Btn.LK, 'LK'], [Btn.HK, 'HK'], [Btn.BLOCK, 'BL'], [Btn.DODGE, 'AW'], [Btn.SPECIAL, 'SP'], [Btn.GRAB, 'GR']];
 
+/** What the lines of the two debug views mean. */
+const BOX_KEY: readonly (readonly [string, string])[] = [['#59a6ff', 'Körper'], ['#ff2b2b', 'Treffer'], ['#ffa61a', 'Geschoss']];
+const RIG_KEY: readonly (readonly [string, string])[] = [['#f2f2e6', 'Knochen'], ['#ffcc1f', 'Gelenk'], ['#4f7fa6', 'Körpervolumen'], ['#ff660d', 'IK-Ziel'], ['#26ff59', 'erreicht'], ['#1ad9ff', 'Beugerichtung'], ['#a673ff', 'Standfuß'], ['#ff26d9', 'Schlagziel']];
+
 export type TrainingFeed = { onFrame(session: FightSession, events: SimEvent[]): void };
 
-/** Dummy behaviour, collision boxes, frame data and input history. */
+/** Dummy behaviour, collision boxes, skeleton, frame data and input history. */
 export function TrainingPanel({ session, feed }: { session: FightSession; feed: RefObject<TrainingFeed | null> }) {
-  const [dummy, setDummy] = useState<DummyMode>('stand'), [boxes, setBoxes] = useState(false), [open, setOpen] = useState(true);
+  const [dummy, setDummy] = useState<DummyMode>('stand'), [boxes, setBoxes] = useState(false), [bones, setBones] = useState(false), [open, setOpen] = useState(true);
   const data = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), inputs = useSettings((s) => s.game.inputDisplay);
   useEffect(() => {
     let last = 0, lines: string[] = [], dmg = 0;
@@ -42,9 +46,14 @@ export function TrainingPanel({ session, feed }: { session: FightSession; feed: 
         {open ? (
           <div className="flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
             <Choice label="Verhalten des Gegners" value={dummy} options={DUMMY} onChange={(v) => { setDummy(v); session.dummy = v; }} />
-            <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>Trefferzonen</button><button type="button" onClick={() => session.reset()}>Zurücksetzen</button><button type="button" aria-label="Leiste einklappen" onClick={() => setOpen(false)}>×</button></div>
+            <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>Trefferzonen</button><button type="button" aria-pressed={bones} onClick={() => { session.view.showBones(!bones); setBones(!bones); }}>Skelett</button><button type="button" onClick={() => session.reset()}>Zurücksetzen</button><button type="button" aria-label="Leiste einklappen" onClick={() => setOpen(false)}>×</button></div>
           </div>
         ) : <button type="button" className="label bg-ink/70 px-4 py-2 text-[0.95rem]" onClick={() => setOpen(true)}>Training einstellen</button>}
+        {(boxes || bones) && (
+          <ul className="label flex max-w-3xl flex-wrap justify-center gap-x-3 bg-ink/70 px-3 py-1 text-[0.8rem] text-paper/90" data-testid="debug-key">
+            {[...(boxes ? BOX_KEY : []), ...(bones ? RIG_KEY : [])].map(([c, n]) => <li key={n} className="flex items-center gap-1.5"><span className="h-0.5 w-3.5" style={{ background: c }} />{n}</li>)}
+          </ul>
+        )}
         <div ref={data} className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-paper/90 empty:hidden" />
       </div>
       {inputs && <div ref={log} className="label pointer-events-none absolute top-[34%] left-[calc(var(--safe-l)+1.2rem)] text-[1.05rem] leading-[1.35] whitespace-pre text-paper/90 [text-shadow:0_1px_3px_#000]" />}

@@ -1,5 +1,5 @@
 /**
- * Renders the menu pictures (portraits, arena previews, key art) from the game's own models.
+ * Renders the menu pictures (portraits, arena previews, key art and the figures in front of it) from the game's own models.
  *   npm run assets:previews            all pictures
  *   npm run assets:previews -- keyart arena_presse portrait_merz
  */
@@ -24,7 +24,7 @@ try {
   await page.goto(`http://localhost:${port}/tools/previews.html`);
   await page.waitForFunction(() => window.previewsReady, null, { timeout: 60_000 });
   for (const n of names) {
-    const s = shots[n], kind = n.startsWith('portrait_') ? 'portrait' : 'picture';
+    const s = shots[n], kind = n.startsWith('portrait_') ? 'portrait' : n.startsWith('cast_') ? 'cast' : 'picture';
     const url = await page.evaluate(([k, x]) => window[k](x), [kind, s]);
     const data = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
     if (!url.startsWith('data:image/webp') || data.length < 4000) throw new Error(`${n}: leeres Bild`);

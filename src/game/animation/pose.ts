@@ -42,9 +42,10 @@ export function mirrorPose(out: Pose, p: Pose): Pose {
 
 export interface Key { f: number; pose: Pose; ease?: Ease }
 export type Ease = 'in' | 'out' | 'io' | 'lin';
-const EASE: Record<Ease, (t: number) => number> = {
+/** `n` is the length of the segment in frames: a blow that has only a few of them gathers speed less steeply, or it would cross the whole way in one. */
+const EASE: Record<Ease, (t: number, n: number) => number> = {
   lin: (t) => t,
-  in: (t) => t * t * t,
+  in: (t, n) => t ** Math.min(3, Math.max(1.3, n * 0.36)),
   out: (t) => 1 - (1 - t) ** 3,
   io: (t) => t * t * (3 - 2 * t),
 };
@@ -56,7 +57,7 @@ export function sampleClip(out: Pose, keys: Key[], f: number): Pose {
     const b = keys[i];
     if (f <= b.f) {
       const a = keys[i - 1];
-      return lerpPose(out, a.pose, b.pose, EASE[b.ease ?? 'io']((f - a.f) / Math.max(b.f - a.f, 1e-3)));
+      return lerpPose(out, a.pose, b.pose, EASE[b.ease ?? 'io']((f - a.f) / Math.max(b.f - a.f, 1e-3), b.f - a.f));
     }
   }
   out.set(keys[keys.length - 1].pose);

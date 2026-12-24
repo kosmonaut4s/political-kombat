@@ -1,0 +1,21 @@
+import type { PropId } from '@/game/combat/types';
+
+export interface HeldMount { scale: number; position: [number, number, number]; rotation: [number, number, number] }
+/** Mount for the right hand: `position` is already in metres, apply scale, rotation, then position. */
+export const HELD: Partial<Record<PropId, HeldMount>> = {
+  hammer: { scale: 1.3, position: [0, 0.47, 0], rotation: [0, 0, 0] },
+  mug: { scale: 0.4, position: [0, 0.02, 0.168], rotation: [0, Math.PI / 2, 0] },
+  pretzel: { scale: 0.85, position: [0, 0.34, 0], rotation: [0, 0, 0] },
+  chart: { scale: 0.7, position: [0, 0.33, 0], rotation: [0, 0, 0] },
+  turbine: { scale: 1.0, position: [0, 0.4, 0.1], rotation: [0, 0, 0] },
+  shield: { scale: 0.85, position: [0, -0.04, 0.03], rotation: [0, 0, 0] },
+  syringe: { scale: 0.7, position: [0, 0.03, 0], rotation: [0, 0, 0] },
+  mic: { scale: 0.34, position: [0, 0.09, 0], rotation: [0, 0, 0] },
+  files: { scale: 0.42, position: [0, 0.18, 0], rotation: [0, 0, 0] },
+  barrier: { scale: 1.75, position: [0, 0.74, 0], rotation: [0, 0, 0] },
+  club: { scale: 1.25, position: [0, 0.45, 0], rotation: [0, 0, 0] },
+  stick: { scale: 1.35, position: [0, 0.4, 0], rotation: [0, 0, 0] },
+  salt: { scale: 0.34, position: [0, 0.03, 0], rotation: [0, 0, 0] },
+};
+/** From the grip to the far end, in metres. */
+export const heldLength = (id: PropId): number => { const h = HELD[id]; return h ? h.position[1] + h.scale * 0.45 : 0; };

@@ -4,8 +4,9 @@ import { PoseRig } from '@/game/animation/PoseRig';
 import { mirrorPose, POSE_SIZE, type Pose } from '@/game/animation/pose';
 import { loadModel, releaseTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
+import { Cloth, hangHair, hangJacket } from './cloth';
 import { createMaterials, type MaterialSet } from './materials';
-import { createSculptMaterials, type SculptInfo, SculptMotion, type SculptSet } from './sculpt';
+import { createSculptMaterials, SculptEyes, type SculptInfo, type SculptSet } from './sculpt';
 import type { CharacterConfig } from './types';
 
 export interface Expression { angry: number; pain: number; smile: number; blink: number; open: number }
@@ -17,8 +18,10 @@ export class CharacterModel {
   readonly rig: PoseRig;
   readonly height: number;
   readonly config: CharacterConfig;
-  /** drawn eyes and moving jacket hem, only for sculpted figures */
-  readonly motion: SculptMotion | null = null;
+  /** hems and long hair */
+  readonly cloth: Cloth;
+  /** drawn eyes, only for sculpted figures */
+  readonly eyes: SculptEyes | null = null;
   private mats: MaterialSet;
   private faces: Mesh[] = [];
   private bones = new Map<string, Bone>();
@@ -59,7 +62,10 @@ export class CharacterModel {
     this.height = height;
     this.rig = new PoseRig(scene, height, bind);
     this.rig.measure(body);
-    if (info) this.motion = new SculptMotion((mats as SculptSet).uniforms, info, this.bone('head'), this.bone('pelvis'), bind);
+    const y = (name: string) => bind.get(name)!.elements[13];
+    for (const m of body) if (/^m_suit/.test(m.name)) hangJacket(m, y('pelvis') + 0.07); else if (/^m_hair/.test(m.name)) hangHair(m.geometry, y('neck_01'));
+    this.cloth = new Cloth(body, (name) => this.bone(name), bind, mats.cloth.hem, mats.cloth.hair);
+    if (info) this.eyes = new SculptEyes((mats as SculptSet).uniforms, info, this.bone('head'), bind);
   }
 
   /** edge light and impact flash */
@@ -78,13 +84,13 @@ export class CharacterModel {
       const d = m.morphTargetDictionary!, w = m.morphTargetInfluences!;
       for (const k in e) if (d[k] !== undefined) w[d[k]] = e[k as keyof Expression];
     }
-    this.motion?.lids(e.blink, Math.min(1, e.angry * 0.75 + e.pain * 0.85 + e.smile * 0.45), Math.max(0, e.open - e.pain) * 0.6);
+    this.eyes?.lids(e.blink, Math.min(1, e.angry * 0.75 + e.pain * 0.85 + e.smile * 0.45), Math.max(0, e.open - e.pain) * 0.6);
   }
 
   /** Eyes and cloth. Needs world matrices of the current pose; `dt` = 0 while the fight is frozen. */
   updateMotion(target: Vector3, driftX: number, driftY: number, dt: number) {
-    this.motion?.look(target, driftX, driftY);
-    this.motion?.sway(dt);
+    this.eyes?.look(target, driftX, driftY);
+    this.cloth.step(dt);
   }
 
   bone(name: string): Bone { return this.bones.get(name)!; }

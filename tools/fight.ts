@@ -19,7 +19,11 @@ interface Film {
   setup?: { hp?: [number, number]; x?: [number, number]; energy?: number; wins?: [number, number]; phase?: MatchState['phase'] };
   /** look for infinite pixels and pixels that are not a number in every picture */
   check?: boolean;
+  /** collision boxes, skeleton and goals of hands and feet on top */
+  debug?: boolean;
   time?: number; rounds?: number; boss?: [boolean, boolean]; crop?: [number, number, number, number]; bench?: number;
+  /** free camera next to one of the fighters: `from` and `at` in metres relative to the feet, x runs from the fighter to the opponent */
+  look?: { who: 0 | 1; from: [number, number, number]; at: [number, number, number]; fov?: number }[];
 }
 const parse = (s = ''): ((f: number) => number) => {
   const l = s.split(',').filter(Boolean).map((e) => { const [r, k] = e.split(':'), [a, b] = r.split('-').map(Number); return { a, b: b ?? a + 3, m: k.split('+').reduce((x, n) => x | Btn[n as BtnName], 0) }; });
@@ -28,6 +32,12 @@ const parse = (s = ''): ((f: number) => number) => {
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const gr = new GameRenderer(canvas);
 let session: FightSession | null = null, key = '';
+
+function free(s: FightSession, l: NonNullable<Film['look']>[number]) {
+  const v = s.view, c = v.camera.cam, f = v.fighters[l.who], d = f.direction;
+  c.position.set(f.x + d * l.from[0], f.y + l.from[1], l.from[2]); c.up.set(0, 1, 0); c.lookAt(f.x + d * l.at[0], f.y + l.at[1], l.at[2]);
+  c.fov = l.fov ?? 30; c.updateProjectionMatrix(); c.updateMatrixWorld();
+}
 
 async function film(o: Film) {
   canvas.style.width = `${o.w}px`; canvas.style.height = `${o.h}px`;
@@ -52,6 +62,7 @@ async function film(o: Film) {
     if (o.setup.wins) st.wins = o.setup.wins;
     if (o.setup.phase === 'finish') { st.winner = st.roundWinner = 0; st.f[1].hp = 0; }
   }
+  s.view.showBoxes(!!o.debug); s.view.showBones(!!o.debug);
   const a = parse(o.script), b = parse(o.script2), rows = Math.ceil(o.count / o.cols);
   const cr = o.crop ?? [0, 0, 1, 1], tw = Math.round(o.w * cr[2]), th = Math.round(o.h * cr[3]);
   const out = document.createElement('canvas'); out.width = tw * o.cols; out.height = th * rows;
@@ -62,7 +73,7 @@ async function film(o: Film) {
   for (let i = 0; i < o.count; i++) {
     for (let n = 0; n < o.every; n++, f++) { s.tick([a(f), b(f)]); if (n < o.every - 1) s.view.advance(s.state, s.state, 1, 1, 1 / 60); }
     const t = performance.now();
-    s.view.render(s.state, s.state, 1, 1, 1 / 60);
+    if (o.look) { s.view.advance(s.state, s.state, 1, 1, 1 / 60); free(s, o.look[i % o.look.length]); s.view.draw(); } else s.view.render(s.state, s.state, 1, 1, 1 / 60);
     g.drawImage(canvas, canvas.width * cr[0], canvas.height * cr[1], canvas.width * cr[2], canvas.height * cr[3], (i % o.cols) * tw, Math.floor(i / o.cols) * th, tw, th);
     drawMs += performance.now() - t;
     if (o.check) { const v = s.view as unknown as { scene: Scene; camera: { cam: Camera } }, bad = invalidPixels(gr, v.scene, v.camera.cam); for (const [k, n] of Object.entries(bad.guilty)) invalid[k] = Math.max(invalid[k] ?? 0, n); if (bad.total) invalid.pictures = (invalid.pictures ?? 0) + 1; }
@@ -74,6 +85,7 @@ async function film(o: Film) {
   if (o.bench) { const t = performance.now(); for (let i = 0; i < o.bench; i++) { s.tick([0, 0]); s.view.render(s.state, s.state, 1, 1, 1 / 60); } gr.gl.getContext().finish(); bench = (performance.now() - t) / o.bench; }
   return { url: out.toDataURL('image/png'), info: { invalid, phases: [...new Set(log)].join(' '), loadMs, drawMs: Math.round(drawMs / o.count), bench: Math.round(bench * 10) / 10, phase: s.state.phase, hp: s.state.f.map((x) => x.hp), ...gr.frameStats() } };
 }
-declare global { interface Window { film: typeof film; fightReady: boolean } }
+declare global { interface Window { film: typeof film; fight: () => FightSession | null; fightReady: boolean } }
 window.film = film;
+window.fight = () => session;
 window.fightReady = true;

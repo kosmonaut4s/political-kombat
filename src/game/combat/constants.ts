@@ -3,7 +3,13 @@ export const FPS = 60;
 export const STAGE_HALF = 6.4;
 export const MAX_SEPARATION = 5.4;
 export const START_X = 1.35;
-export const BODY_HALF = 0.3;
+export const BODY_HALF = 0.4;
+/** Metres from the middle of an opponent at which a body that flies has room for its legs. */
+export const FLY_ROOM = 1.12;
+/** the same between a counter and the one whose blow it has caught */
+export const CATCH_ROOM = 1.02;
+/** Share of its reach at which an attack that steps forward stops in front of the opponent. */
+export const CLOSE_ENOUGH = 0.9;
 export const GRAVITY = 0.0078;
 export const JUMP_VY = 0.158;
 export const JUMP_VX = 0.052;

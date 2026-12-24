@@ -14,12 +14,12 @@ export function TitleScreen() {
     return () => removeEventListener('keydown', key);
   }, [start]);
   return (
-    <main className="absolute inset-0" data-testid="title">
-      <Backdrop />
+    <main className="absolute inset-0 opening" data-testid="title">
+      <Backdrop figures />
       <button type="button" data-sound="start" onClick={start} className="absolute inset-0 flex w-full flex-col items-start justify-end gap-5 pt-6 pr-[calc(var(--safe-r)+1.5rem)] pb-[calc(var(--safe-b)+1.6rem)] pl-[calc(var(--safe-l)+1.5rem)] text-left focus-visible:outline-none sm:pl-16">
-        <Logo className="rise w-[min(38rem,72vw,105vh)] drop-shadow-[0_6px_24px_rgb(0_0_0/0.7)]" />
+        <Logo className="rise words drop-shadow-[0_6px_24px_rgb(0_0_0/0.7)]" />
         <span className="title blink text-[clamp(1.3rem,4.4vh,2.1rem)] text-paper">Tippen oder Taste drücken</span>
-        <span className="max-w-2xl text-[0.85rem] leading-snug text-mute">
+        <span className="words text-[0.85rem] leading-snug text-mute">
           Fiktive politische Satire. Alle Handlungen, Texte und Spielwerte sind frei erfunden; die Figuren sind Karikaturen und machen keine Aussagen im Namen realer Personen. Keine Verbindung zu Parteien, Ämtern oder den dargestellten Personen.
         </span>
       </button>

@@ -1,5 +1,5 @@
 import type { StanceId } from '@/game/animation/clips';
-import type { ComboRoute, MoveDef, PropId } from '@/game/combat/types';
+import type { ComboRoute, LookId, MoveDef, PropId } from '@/game/combat/types';
 
 export interface Outfit {
   id: string;
@@ -56,7 +56,7 @@ export interface CharacterStats {
   recovery: number;
 }
 
-export type FinisherKind = 'blast' | 'drop' | 'launch' | 'whirl' | 'trapdoor';
+export type FinisherKind = 'blast' | 'drop' | 'launch' | 'whirl' | 'trapdoor' | 'smash';
 
 export interface FinisherDef {
   id: string;
@@ -64,6 +64,8 @@ export interface FinisherDef {
   kind: FinisherKind;
   color: string;
   prop?: PropId;
+  /** effect that goes along with it, see effects/skills/looks.ts */
+  look: LookId;
 }
 
 /** How the guard lives between the moves, see animation/life.ts */

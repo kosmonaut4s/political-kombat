@@ -224,9 +224,17 @@ function stepMove(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
   if (f.y <= 0 && m.kind !== 'air') {
     let vx = 0;
     for (const d of m.drive ?? []) if (f.mf >= d.from && f.mf < d.to) vx = d.vx;
+    // nobody runs on into an opponent they can already reach
+    const next = m.kind === 'grab' ? undefined : m.hits.find((h) => f.mf < h.at + h.dur), way = (o.x - f.x) * f.facing;
+    if (next && way > 0 && o.y < 1) vx = Math.min(vx, Math.max(0, way - next.box.x1 * C.CLOSE_ENOUGH));
     f.vx = f.facing * vx;
   }
-  if (m.leap && f.mf === m.leap.at) { f.vy = m.leap.vy; f.vx = f.facing * m.leap.vx; f.y = 0.001; }
+  if (m.leap && f.mf >= m.leap.at) {
+    const { at, vy, vx, onto } = m.leap, start = f.mf === at;
+    if (start) { f.vy = vy; f.vx = f.facing * vx; f.y = 0.001; }
+    // whoever wants to land on somebody goes along with them on the way up; from the top on the way is fixed
+    if (onto && (start || (f.vy > 0 && f.contact === 0 && f.state === 'ATTACKING'))) f.vx = f.facing * clamp(((o.x - f.x) * f.facing) / Math.max(1, at + onto - f.mf), 0, vx);
+  }
   if (m.hits.length && f.mf === Math.max(1, m.hits[0].at - 3)) s.events.push({ t: 'whiff', who: i, heavy: m.kind !== 'light', kick: /k/.test(m.id) || /kick/.test(m.anim) });
   if (m.teleport && f.mf === m.teleport.at) {
     const side = o.x - f.x >= 0 ? 1 : -1;
@@ -387,6 +395,9 @@ function integrate(f: FighterState) {
 }
 
 /** Keeps bodies apart, inside the stage and inside the camera frame. */
+/** Whoever flies lies across and needs room for the legs; somebody whose blow has been caught needs it for the arm that is held. */
+const roomFor = (f: FighterState, o: FighterState): number => (f.state === 'LAUNCHED' && o.state !== 'LAUNCHED' ? C.FLY_ROOM : f.state === 'HITSTUN' && o.state === 'ATTACKING' && o.chain === 'CT' ? C.CATCH_ROOM : 0);
+
 function separate(s: MatchState) {
   const [a, b] = s.f;
   const pass = a.state === 'DODGING' || b.state === 'DODGING' || a.state === 'GRABBED' || b.state === 'GRABBED'
@@ -400,6 +411,12 @@ function separate(s: MatchState) {
       const push = (min - dist) / 2;
       a.x -= dir * push; b.x += dir * push;
     }
+  }
+  // they are carried on a little until there is as much room as they need
+  const f = roomFor(a, b) ? a : b, o = f === a ? b : a, dx = f.x - o.x, room = roomFor(f, o) - Math.abs(dx);
+  if (room > 0 && !pass) {
+    const way = (dx > 0 || (dx === 0 && o.facing > 0) ? 1 : -1) * Math.min(0.03, room * 0.2);
+    if (Math.abs(f.x + way) > C.STAGE_HALF) o.x -= way; else f.x += way;
   }
   for (const f of s.f) f.x = clamp(f.x, -C.STAGE_HALF, C.STAGE_HALF);
   if (!pass && !apartY) {
@@ -452,7 +469,12 @@ function applyDamage(s: MatchState, by: 0 | 1, dmg: number, env: SimEnv) {
 function resolve(s: MatchState, c: Contact, env: SimEnv) {
   const a = s.f[c.by], vi = other(c.by), v = s.f[vi], vd = env.def[vi], ad = env.def[c.by];
   const dir = c.proj ? c.proj.dir : a.facing;
-  const mark = (r: 1 | 2) => { if (!c.proj) { a.contact = r; a.contactAt = a.mf; } };
+  const mark = (r: 1 | 2) => {
+    if (c.proj) return;
+    a.contact = r; a.contactAt = a.mf;
+    const off = c.m.leap?.off;
+    if (off) { a.vy = off.vy; a.vx = a.facing * off.vx; }
+  };
 
   // counter stance catches strikes (not grabs or projectiles)
   const vm = v.state === 'ATTACKING' && v.move ? vd.moves[v.move] : null;
@@ -484,7 +506,7 @@ function resolve(s: MatchState, c: Contact, env: SimEnv) {
     if (Math.abs(v.x) >= C.STAGE_HALF - 0.05 && !c.proj && a.y <= 0) a.x -= dir * c.h.pushBlock * 3;
     v.energy = Math.min(C.ENERGY_MAX, v.energy + 1.5);
     s.freeze = Math.max(s.freeze, Math.round(c.h.stop * 0.6));
-    s.events.push({ t: 'block', by: c.by, x: c.x, y: c.y, fx: c.h.fx });
+    s.events.push({ t: 'block', by: c.by, move: c.m.id, x: c.x, y: c.y, fx: c.h.fx });
     return;
   }
 
@@ -513,7 +535,8 @@ function resolve(s: MatchState, c: Contact, env: SimEnv) {
   const launch = c.h.launch ?? 0;
   const air = v.y > 0 || v.state === 'LAUNCHED';
   v.heavyHit = heavy;
-  if (v.state !== 'DIZZY') faceOpponent(v, a);
+  // nobody turns round while somebody stands on their shoulders
+  if (v.state !== 'DIZZY' && !c.m.leap?.onto) faceOpponent(v, a);
   if (launch > 0 || air) {
     v.juggle = v.state === 'LAUNCHED' ? v.juggle + 1 : 0;
     enter(v, 'LAUNCHED');
@@ -530,7 +553,7 @@ function resolve(s: MatchState, c: Contact, env: SimEnv) {
     if (Math.abs(v.x) >= C.STAGE_HALF - 0.05 && !c.proj && a.y <= 0) a.x -= dir * c.h.push * 2.5;
   }
   s.freeze = Math.max(s.freeze, c.h.stop);
-  s.events.push({ t: 'hit', by: c.by, x: c.x, y: c.y, fx: c.h.fx, dmg, heavy, level: c.h.level, counter: punish });
+  s.events.push({ t: 'hit', by: c.by, move: c.m.id, x: c.x, y: c.y, fx: c.h.fx, dmg, heavy, level: c.h.level, counter: punish });
 }
 
 function resolveThrow(s: MatchState, i: 0 | 1, env: SimEnv) {

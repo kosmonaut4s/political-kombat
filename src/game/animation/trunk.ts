@@ -1,4 +1,5 @@
 import { Quaternion, type SkinnedMesh, Vector3 } from 'three';
+import { type Capsule, capsule } from './limbs';
 
 /** Bones from the hips to the crown, with the height in metres where the first section starts. */
 const CHAIN = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] as const;
@@ -7,6 +8,8 @@ const BELOW = 0.12, STEP = 0.065, DIRECTIONS = 16, FADE = 0.07;
 const SLIM = { side: 0.15, front: 0.155, back: 0.075 };
 /** Distance from the slim body over which the difference between both bodies fades out. */
 const NEAR = 0.26;
+
+const SIN = Array.from({ length: DIRECTIONS }, (_, i) => Math.sin((i / DIRECTIONS) * Math.PI * 2)), COS = Array.from({ length: DIRECTIONS }, (_, i) => Math.cos((i / DIRECTIONS) * Math.PI * 2));
 
 /** One cross-section: distance of the surface from the spine in 16 directions, starting at the front. */
 interface Section { bone: string; y: number; z: number; r: Float32Array }
@@ -26,6 +29,9 @@ export class Trunk {
   /** half thickness of a sleeve in the middle of the forearm and at the wrist */
   readonly fore: number;
   readonly cuff: number;
+  /** The chin sticks out over the neck, which shows when the head is thrown back. */
+  readonly jaw: Capsule = capsule();
+  private chin = new Vector3();
   private scale: number;
   private sections: Section[];
   private slim: Float32Array;
@@ -80,7 +86,11 @@ export class Trunk {
         sections.push({ bone, y, z, r: even.map((d, j) => Math.min(d, (even[(j + 1) % DIRECTIONS] + even[(j + 15) % DIRECTIONS]) * 0.56)) });
       }
     }
-    return new Trunk(sections, mean(sleeve[0], 0.045), mean(sleeve[1], 0.036), scale);
+    const body = new Trunk(sections, mean(sleeve[0], 0.045), mean(sleeve[1], 0.036), scale), face = cloud.get('head')!;
+    // the head turns on a joint at the height of the nose: the mouth is 4 centimetres below it, the chin 8
+    for (let k = 0; k < face.length; k += 3) if (Math.abs(face[k]) < 0.02 * scale && face[k + 1] > -0.1 * scale && face[k + 1] < -0.05 * scale) body.chin.z = Math.max(body.chin.z, face[k + 2]);
+    body.jaw.ra = 0.06 * scale; body.jaw.rb = 0.038 * scale; body.chin.y = -0.055 * scale; body.chin.z = Math.max(0.02 * scale, body.chin.z - body.jaw.rb);
+    return body;
   }
 
   private static slot(x: number, z: number): number { return ((Math.atan2(x, z) / (Math.PI * 2)) * DIRECTIONS + DIRECTIONS) % DIRECTIONS; }
@@ -93,6 +103,8 @@ export class Trunk {
       this.side[i].set(1, 0, 0).applyQuaternion(q);
       this.front[i].set(0, 0, 1).applyQuaternion(q);
     }
+    q.copy(turn.get('head')!);
+    this.jaw.a.set(0, -0.03 * this.scale, 0.02 * this.scale).applyQuaternion(q).add(pos.get('head')!); this.jaw.b.copy(this.chin).applyQuaternion(q).add(pos.get('head')!);
   }
 
   /** Looks up the section next to a point. False when it is far away. */
@@ -108,10 +120,12 @@ export class Trunk {
     const j = Math.min(n - 1, best + 1);
     ax.copy(c[j]).sub(c[best]);
     v.copy(point).sub(c[best]).addScaledVector(ax, -bt);
-    at.fade = Math.max(0, 1 - Math.abs(v.dot(ax.normalize())) / FADE);
+    // the body ends below the hips and above the crown; where it is only bent, on the outer side of a neck for example, it goes on
+    const along = Math.abs(v.dot(ax.normalize())), ends = (best === 0 && bt === 0) || (best === n - 2 && bt === 1);
+    at.fade = ends ? Math.max(0, 1 - along / FADE) : 1;
     if (at.fade === 0) return false;
     at.x = v.dot(this.side[best]) * (1 - bt) + v.dot(this.side[j]) * bt; at.z = v.dot(this.front[best]) * (1 - bt) + v.dot(this.front[j]) * bt;
-    at.l = Math.max(Math.hypot(at.x, at.z), 1e-4); at.a = best; at.b = j; at.t = bt;
+    at.l = Math.max(ends ? Math.hypot(at.x, at.z) : v.length(), 1e-4); at.a = best; at.b = j; at.t = bt;
     const a = Trunk.slot(at.x, at.z), k = Math.floor(a), u = a - k, k0 = k % DIRECTIONS, k1 = (k + 1) % DIRECTIONS, ra = this.sections[best].r, rb = this.sections[j].r;
     at.r = (ra[k0] * (1 - u) + ra[k1] * u) * (1 - bt) + (rb[k0] * (1 - u) + rb[k1] * u) * bt;
     at.slim = this.slim[k0] * (1 - u) + this.slim[k1] * u;
@@ -142,6 +156,34 @@ export class Trunk {
     return depth * this.outward(out);
   }
 
+  /** Distance of a point to the surface, below 0 inside; Infinity when it is far away. */
+  distance(point: Vector3): number {
+    if (!this.find(point)) return Infinity;
+    const gap = at.l - at.r, over = (1 - at.fade) * FADE;
+    return over > 1e-4 ? Math.hypot(Math.max(0, gap), over) : gap;
+  }
+
+  /** Lowest point of the body, for somebody who lies or falls. */
+  lowest(): number {
+    let y = Infinity;
+    for (const [i, { r }] of this.sections.entries()) {
+      const c = this.centre[i].y, s = this.side[i].y, f = this.front[i].y;
+      if (c - 0.3 * this.scale > y) continue;
+      for (let k = 0; k < DIRECTIONS; k++) y = Math.min(y, c + (s * SIN[k] + f * COS[k]) * r[k]);
+    }
+    return y;
+  }
+  /** Moves the whole body volume without measuring it again. */
+  shift(dy: number): void { for (const c of this.centre) c.y += dy; this.jaw.a.y += dy; this.jaw.b.y += dy; }
+
+  /** Every section as a closed line, for the view that shows the volumes. */
+  outline(line: (from: Vector3, to: Vector3) => void): void {
+    const from = new Vector3(), to = new Vector3(), point = (i: number, k: number, out: Vector3) => out.copy(this.centre[i]).addScaledVector(this.side[i], SIN[k] * this.sections[i].r[k]).addScaledVector(this.front[i], COS[k] * this.sections[i].r[k]);
+    for (let i = 0; i < this.sections.length; i++) for (let k = 0; k < DIRECTIONS; k++) {
+      point(i, k, from); line(from, point(i, (k + 1) % DIRECTIONS, to));
+      if (i && k % 4 === 0) line(from, point(i - 1, k, to));
+    }
+  }
   /** Half width and depth to the front at every section, for tests and tools. */
   describe(): { bone: string; y: number; width: number; front: number; back: number }[] {
     return this.sections.map((s) => ({ bone: s.bone, y: s.y, width: s.r[DIRECTIONS / 4], front: s.z + s.r[0], back: s.z - s.r[DIRECTIONS / 2] }));

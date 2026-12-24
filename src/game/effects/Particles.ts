@@ -2,9 +2,11 @@ import {
   AdditiveBlending, CanvasTexture, Color, type ColorRepresentation, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial,
 } from 'three';
 
-/** Cells of the generated sprite atlas (4 x 2). */
-export const Sprite = { spark: 0, smoke: 1, flare: 2, ring: 3, paper: 4, shard: 5, drop: 6, dot: 7 } as const;
+/** Cells of the generated sprite atlas (4 x 4). */
+export const Sprite = { spark: 0, smoke: 1, flare: 2, ring: 3, paper: 4, shard: 5, drop: 6, dot: 7, star: 8, raute: 9, leaf: 10, coin: 11, flake: 12, ember: 13, bubble: 14, wisp: 15 } as const;
 export type SpriteId = keyof typeof Sprite;
+/** Things instead of light: they tumble and do not fade in. */
+const SOLID = new Set<number>([Sprite.paper, Sprite.shard, Sprite.leaf, Sprite.coin]);
 
 export interface Emit {
   sprite: SpriteId;
@@ -33,7 +35,7 @@ export interface Emit {
 
 function atlas(): CanvasTexture {
   const S = 128, el = document.createElement('canvas');
-  el.width = S * 4; el.height = S * 2;
+  el.width = S * 4; el.height = S * 4;
   const c = el.getContext('2d')!;
   const cell = (i: number, draw: () => void) => { c.save(); c.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2); c.beginPath(); c.rect(-S / 2, -S / 2, S, S); c.clip(); draw(); c.restore(); };
   const radial = (r: number, stops: [number, number][]) => {
@@ -61,6 +63,18 @@ function atlas(): CanvasTexture {
   cell(5, () => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-30, 26); c.lineTo(4, -40); c.lineTo(32, 18); c.lineTo(6, 34); c.fill(); });
   cell(6, () => { c.scale(1, 0.42); radial(48, [[0, 0.9], [0.55, 0.6], [1, 0]]); });
   cell(7, () => radial(58, [[0, 1], [0.35, 0.6], [1, 0]]));
+  const star = (R: number, r: number, n: number, turn: number) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = turn + (i * Math.PI) / n, k = i % 2 ? r : R; c.lineTo(Math.cos(a) * k, Math.sin(a) * k); } c.closePath(); };
+  cell(8, () => { radial(60, [[0, 0.5], [0.5, 0.12], [1, 0]]); c.fillStyle = '#fff'; star(44, 18, 5, -Math.PI / 2); c.fill(); });
+  cell(9, () => { radial(60, [[0, 0.4], [0.6, 0.1], [1, 0]]); const path = (k: number) => { c.beginPath(); c.moveTo(0, -46 * k); c.lineTo(30 * k, 0); c.lineTo(0, 46 * k); c.lineTo(-30 * k, 0); c.closePath(); }; c.fillStyle = 'rgba(255,255,255,.4)'; path(1); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.stroke(); });
+  cell(10, () => {
+    const half = (k: number, shade: string) => { c.fillStyle = shade; c.beginPath(); c.moveTo(-54, 0); c.bezierCurveTo(-20, 34 * k, 24, 30 * k, 54, 0); c.lineTo(-54, 0); c.fill(); };
+    half(1, '#fff'); half(-1, '#c4c4c4'); c.strokeStyle = '#8a8a8a'; c.lineWidth = 3; c.beginPath(); c.moveTo(-60, 0); c.lineTo(50, 0); for (let i = -2; i < 3; i++) { c.moveTo(i * 17, 0); c.lineTo(i * 17 + 13, 14); c.moveTo(i * 17, 0); c.lineTo(i * 17 + 13, -14); } c.stroke();
+  });
+  cell(11, () => { const disc = (r: number, f: string) => { c.fillStyle = f; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); }; disc(46, '#fff'); disc(38, '#a8a8a8'); disc(33, '#e6e6e6'); c.fillStyle = '#9a9a9a'; star(21, 9, 5, -Math.PI / 2); c.fill(); });
+  cell(12, () => { c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { c.save(); c.rotate((i * Math.PI) / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(48, 0); for (const x of [20, 34]) { c.moveTo(x, 0); c.lineTo(x + 11, 11); c.moveTo(x, 0); c.lineTo(x + 11, -11); } c.stroke(); c.restore(); } });
+  cell(13, () => { radial(34, [[0, 0.9], [0.4, 0.35], [1, 0]]); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-20, 3); c.lineTo(-5, -11); c.lineTo(15, -7); c.lineTo(21, 5); c.lineTo(3, 12); c.fill(); });
+  cell(14, () => { radial(50, [[0, 0.1], [0.72, 0.16], [0.84, 0.95], [0.93, 0.85], [1, 0]]); c.fillStyle = '#fff'; c.beginPath(); c.arc(-15, -17, 8, 0, 7); c.fill(); });
+  cell(15, () => { c.lineCap = 'round'; for (let i = 0; i < 26; i++) { const u = i / 25, a = -2.5 + u * 2.7, r = 46 - u * 13; c.fillStyle = `rgba(255,255,255,${0.32 * Math.sin(u * Math.PI)})`; c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r + 14, 4 + 7 * Math.sin(u * Math.PI), 0, 7); c.fill(); } });
   const t = new CanvasTexture(el);
   t.generateMipmaps = true;
   return t;
@@ -75,6 +89,8 @@ class Pool {
   private sprite: Uint8Array;
   private delay: Float32Array;
   private n = 0;
+  /** sprites written for the current picture */
+  private out = 0;
   private cap: number;
   private a: InstancedBufferAttribute;
   private b: InstancedBufferAttribute;
@@ -95,7 +111,7 @@ class Pool {
       uniforms: { tMap: { value: map } }, transparent: true, depthWrite: false, blending: additive ? AdditiveBlending : NormalBlending,
       // aVel = velocity xyz * stretch (or rotation in x with w = -1), fract part of aVel.w carries the sprite
       vertexShader: `attribute vec4 aPos, aVel, aCol; varying vec2 vUv; varying vec4 vCol;
-        void main(){ float s = floor( aVel.w ); vUv = ( vec2( mod( s, 4.0 ), 1.0 - floor( s / 4.0 ) ) + uv ) / vec2( 4.0, 2.0 ); vCol = aCol;
+        void main(){ float s = floor( aVel.w ); vUv = ( vec2( mod( s, 4.0 ), 3.0 - floor( s / 4.0 ) ) + uv ) * 0.25; vCol = aCol;
           vec4 mv = viewMatrix * vec4( aPos.xyz, 1.0 ); vec2 q = position.xy * aPos.w;
           if ( fract( aVel.w ) > 0.25 ) { vec3 v = ( viewMatrix * vec4( aVel.xyz, 0.0 ) ).xyz; float l = length( v.xy ); vec2 d = l > 1e-4 ? v.xy / l : vec2( 1.0, 0.0 ); q.x *= 1.0 + l; mv.xy += d * q.x + vec2( -d.y, d.x ) * q.y; }
           else { float c = cos( aVel.x ), n = sin( aVel.x ); q.y *= aVel.y; mv.xy += mat2( c, n, -n, c ) * q; }
@@ -143,17 +159,31 @@ class Pool {
       const u = 1 - d[o + 12] / d[o + 13], q = out * 4, s = this.sprite[i], st = d[o + 18];
       a[q] = d[o]; a[q + 1] = d[o + 1]; a[q + 2] = d[o + 2]; a[q + 3] = d[o + 3] * (1 + (d[o + 14] - 1) * (1 - (1 - u) * (1 - u)));
       if (st > 0) { b[q] = d[o + 4] * st; b[q + 1] = d[o + 5] * st; b[q + 2] = d[o + 6] * st; b[q + 3] = s + 0.5; }
-      else { b[q] = d[o + 7]; b[q + 1] = s === Sprite.paper || s === Sprite.shard ? Math.cos(t * 7 + d[o + 7] * 3) : 1; b[q + 2] = 0; b[q + 3] = s + 0.01; }
+      else { b[q] = d[o + 7]; b[q + 1] = SOLID.has(s) ? Math.cos(t * 7 + d[o + 7] * 3) : 1; b[q + 2] = 0; b[q + 3] = s + 0.01; }
       const fade = Math.min(1, u * 14) * (1 - u * u);
-      c[q] = d[o + 8]; c[q + 1] = d[o + 9]; c[q + 2] = d[o + 10]; c[q + 3] = d[o + 11] * (s === Sprite.paper || s === Sprite.shard ? Math.min(1, (1 - u) * 4) : fade);
+      c[q] = d[o + 8]; c[q + 1] = d[o + 9]; c[q + 2] = d[o + 10]; c[q + 3] = d[o + 11] * (SOLID.has(s) ? Math.min(1, (1 - u) * 4) : fade);
       out++;
     }
+    this.out = out;
+  }
+
+  /** One sprite for this picture only, see Particles.put. */
+  put(s: number, x: number, y: number, z: number, size: number, r: number, g: number, bl: number, alpha: number, rot: number, flip: number, vx: number, vy: number, vz: number) {
+    if (this.out >= this.cap) return;
+    const q = this.out++ * 4, a = this.a.array as Float32Array, b = this.b.array as Float32Array, c = this.c.array as Float32Array;
+    a[q] = x; a[q + 1] = y; a[q + 2] = z; a[q + 3] = size;
+    if (vx || vy || vz) { b[q] = vx; b[q + 1] = vy; b[q + 2] = vz; b[q + 3] = s + 0.5; } else { b[q] = rot; b[q + 1] = flip; b[q + 2] = 0; b[q + 3] = s + 0.01; }
+    c[q] = r; c[q + 1] = g; c[q + 2] = bl; c[q + 3] = alpha;
+  }
+
+  flush() {
+    const out = this.out;
     this.geo.instanceCount = out;
     this.mesh.visible = out > 0;
     if (out > 0) for (const x of [this.a, this.b, this.c]) { x.clearUpdateRanges(); x.addUpdateRange(0, out * 4); x.needsUpdate = true; }
   }
 
-  clear() { this.n = 0; }
+  clear() { this.n = this.out = 0; }
   dispose() { this.geo.dispose(); (this.mesh.material as ShaderMaterial).dispose(); }
 }
 
@@ -169,8 +199,8 @@ export class Particles {
 
   constructor(density: number) {
     this.density = density;
-    this.add = new Pool(Math.round(520 * Math.max(0.5, density)), this.map, true);
-    this.mix = new Pool(Math.round(380 * Math.max(0.5, density)), this.map, false);
+    this.add = new Pool(Math.round(1000 * Math.max(0.5, density)), this.map, true);
+    this.mix = new Pool(Math.round(460 * Math.max(0.5, density)), this.map, false);
     this.group.add(this.mix.mesh, this.add.mesh);
   }
 
@@ -179,7 +209,15 @@ export class Particles {
   count(n: number): number { return Math.max(1, Math.round(n * this.density)); }
   burst(n: number, f: (i: number, n: number) => Emit) { const c = this.count(n); for (let i = 0; i < c; i++) this.emit(f(i, c)); }
 
+  /** A sprite that is drawn once, for things that hang on a bone. Call between `update` and `flush`; `c` is linear, a direction (vx, vy, vz) stretches it. */
+  put(sprite: SpriteId, x: number, y: number, z: number, size: number, c: Color, power: number, alpha: number, additive = true, rot = 0, flip = 1, vx = 0, vy = 0, vz = 0) {
+    if (alpha > 0.01 && size > 0) (additive ? this.add : this.mix).put(Sprite[sprite], x, y, z, size, c.r * power, c.g * power, c.b * power, alpha, rot, flip, vx, vy, vz);
+  }
+
+  /** Moves everything that has been emitted. */
   update(dt: number, t: number) { this.add.update(dt, t); this.mix.update(dt, t); }
+  /** Hands the sprites of this picture to the graphics card. */
+  flush() { this.add.flush(); this.mix.flush(); }
   clear() { this.add.clear(); this.mix.clear(); }
   dispose() { this.add.dispose(); this.mix.dispose(); this.map.dispose(); }
 }

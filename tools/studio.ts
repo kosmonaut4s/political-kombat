@@ -1,5 +1,5 @@
 /** Development tool: renders characters, poses and arenas for visual checks and preview images. */
-import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SphereGeometry, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { attackClip, sceneClip, type Timing } from '@/game/animation/clips';
 import { sampleAct } from '@/game/animation/life';
@@ -11,7 +11,7 @@ import { getCharacter } from '@/game/characters/roster';
 import type { CharacterLook, SculptLook } from '@/game/characters/types';
 import { PROFILES, type QualityId } from '@/game/rendering/quality';
 
-interface Item { id: string; model?: string; look?: Partial<CharacterLook> | SculptLook; outfit?: number; clip?: string; move?: string; f?: number; /** raw pose vector instead of a clip */ pose?: number[]; /** recorded clip, `f` counts seconds */ act?: string; /** arms exactly as drawn or recorded, without keeping them out of the body */ raw?: boolean; /** any attack animation with its frame data */ anim?: string; time?: [number, number, number]; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; /** where drawn eyes look to */ focus?: [number, number, number]; /** offset of a swinging hem: x, y, z, flare */ sway?: [number, number, number, number] }
+interface Item { id: string; model?: string; look?: Partial<CharacterLook> | SculptLook; outfit?: number; clip?: string; move?: string; f?: number; /** raw pose vector instead of a clip */ pose?: number[]; /** recorded clip, `f` counts seconds */ act?: string; /** arms exactly as drawn or recorded, without keeping them out of the body */ raw?: boolean; /** any attack animation with its frame data */ anim?: string; time?: [number, number, number]; x?: number; y?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; /** where drawn eyes look to */ focus?: [number, number, number]; /** offset of a swinging hem: x, y, z, flare */ sway?: [number, number, number, number]; /** skeleton as measured elsewhere, for example by the movement tests: name, rotation and place of every bone */ bones?: [string, number, number, number, number, number, number, number][]; /** marked points in the figure's own space, for example where a measurement found a fault */ dots?: [number, number, number, string?][] }
 interface Shot { w: number; h: number; items: Item[]; cam: [number, number, number]; at: [number, number, number]; fov?: number; bg?: string; floor?: boolean; quality?: QualityId }
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -38,7 +38,7 @@ scene.add(floor);
 const holder = new Group(); scene.add(holder);
 const camera = new PerspectiveCamera(30, 1, 0.05, 60);
 const cache = new Map<string, CharacterModel>();
-const pose = new Float32Array(POSE_SIZE);
+const pose = new Float32Array(POSE_SIZE), dots: Mesh[] = [];
 
 async function shot(s: Shot): Promise<string> {
   renderer.setPixelRatio(1);
@@ -48,6 +48,7 @@ async function shot(s: Shot): Promise<string> {
   scene.background = s.bg === 'none' ? null : new Color(s.bg ?? '#15161a');
   floor.visible = s.floor !== false;
   holder.clear();
+  for (const d of dots.splice(0)) d.removeFromParent();
   for (const [i, it] of s.items.entries()) {
     const base = getCharacter(it.id);
     const c = it.model || it.look ? { ...base, model: it.model ?? base.model, look: { ...base.look, ...it.look } } : base;
@@ -67,13 +68,15 @@ async function shot(s: Shot): Promise<string> {
     if (it.raw) { m.rig.trunk = null; m.rig.limits = false; }
     m.setPose(pose, !!it.mirror);
     m.rig.trunk = trunk;
+    if (it.bones) for (const [name, x, y, z, w, px, py, pz] of it.bones) { const b = m.bone(name); b?.quaternion.set(x, y, z, w); b?.position.set(px, py, pz); }
     m.setFace({ ...NEUTRAL_FACE, ...it.face });
-    m.root.position.set(it.x ?? 0, 0, it.z ?? 0);
+    m.root.position.set(it.x ?? 0, it.y ?? 0, it.z ?? 0);
     m.root.rotation.y = it.ry ?? 0;
     holder.add(m.root);
     m.root.updateWorldMatrix(true, true);
     m.updateMotion(new Vector3(...(it.focus ?? s.cam)), 0, 0, 0);
-    if (it.sway) m.motion?.setSway(...it.sway);
+    if (it.sway) m.cloth.set(...it.sway);
+    for (const [x, y, z, color] of it.dots ?? []) { const d = new Mesh(new SphereGeometry(0.007, 8, 6), new MeshBasicMaterial({ color: color ?? '#ff2040', depthTest: false })); d.position.set(x, y, z); d.renderOrder = 9; dots.push(d); m.root.add(d); }
   }
   renderer.render(scene, camera);
   return `${renderer.info.render.triangles} tris`;

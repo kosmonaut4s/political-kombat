@@ -1,6 +1,7 @@
 import { Color, DoubleSide, type Material, MeshPhysicalMaterial, MeshStandardMaterial, type Texture, Vector2 } from 'three';
 import { loadTexture } from '@/game/engine/assets';
 import { shared } from '@/game/rendering/shared';
+import { type ClothUniforms, clothUniforms, hanging } from './cloth';
 import type { CharacterLook, Outfit } from './types';
 
 interface SuitUniforms {
@@ -12,7 +13,7 @@ interface SuitUniforms {
  * One neutral shading map plus a region mask. Outfit colours are uniforms, so every outfit reuses the
  * same two textures. The tie pattern (dots, lozenges) is computed in the shader.
  */
-async function suitMaterial(look: CharacterLook, outfit: Outfit): Promise<{ mat: MeshStandardMaterial; uniforms: SuitUniforms }> {
+async function suitMaterial(look: CharacterLook, outfit: Outfit, hem: ClothUniforms): Promise<{ mat: MeshStandardMaterial; uniforms: SuitUniforms }> {
   const [detail, mask, weave] = await Promise.all([
     loadTexture('suit_detail'), loadTexture('suit_mask', { srgb: false }), loadTexture('fabric_normal', { srgb: false, repeat: 46 }),
   ]);
@@ -23,7 +24,8 @@ async function suitMaterial(look: CharacterLook, outfit: Outfit): Promise<{ mat:
   };
   applyOutfit(uniforms, outfit, look);
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, hem);
+    sh.vertexShader = hanging(sh.vertexShader);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec3 uJacket, uTrousers, uShirt, uTie; uniform sampler2D uMask; uniform float uPattern; float pkShirt;`)
@@ -72,16 +74,16 @@ export function glowable(m: Material, u: GlowUniforms) {
   m.customProgramCacheKey = () => `glow|${key}`;
 }
 
-export interface MaterialSet { byName: Record<string, Material>; glow: GlowUniforms; textures: Texture[]; dress: (o: Outfit) => void }
+export interface MaterialSet { byName: Record<string, Material>; glow: GlowUniforms; cloth: { hem: ClothUniforms; hair: ClothUniforms | null }; textures: Texture[]; dress: (o: Outfit) => void }
 
 export async function createMaterials(look: CharacterLook, outfit: Outfit, detail: boolean): Promise<MaterialSet> {
-  const used: Texture[] = [];
+  const used: Texture[] = [], cloth = { hem: clothUniforms(), hair: clothUniforms() };
   const get = async (name: string, srgb = true) => { const t = await loadTexture(name, { srgb }); used.push(t); return t; };
   const [skinMap, eyeMap, browMap, lashMap, teethMap, shoeMap, hairMap, glassesMap, suit, furMap, strandMap] = await Promise.all([
     get(`skin_${look.skin}`), get(`eye_${look.eyes}`), get(`brow_${look.brows}`), get('lashes'), get('teeth'), get('shoes'),
     look.hair ? get(`hair_${look.hair}`) : null,
     look.glasses ? get(`x_${look.glasses.texture}`) : null,
-    suitMaterial(look, outfit),
+    suitMaterial(look, outfit, cloth.hem),
     look.crop || look.stubble ? loadTexture('fur', { repeat: 1 }) : null,
     look.bun ? loadTexture('strands', { repeat: 1 }) : null,
   ]);
@@ -112,9 +114,9 @@ export async function createMaterials(look: CharacterLook, outfit: Outfit, detai
   };
   skin.customProgramCacheKey = () => `pk-skin-${detail}-${tinted}`;
 
-  const hairLike = (map: Texture | null, color: string, cut = 0.38) => new MeshStandardMaterial({
-    map, color: new Color(color).multiplyScalar(1.55), roughness: 0.46, metalness: 0, side: DoubleSide, alphaTest: cut, alphaToCoverage: true,
-  });
+  const hair = new MeshStandardMaterial({ map: hairMap, color: new Color(look.hairColor).multiplyScalar(1.55), roughness: 0.46, metalness: 0, side: DoubleSide, alphaTest: 0.38, alphaToCoverage: true });
+  hair.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, cloth.hair); sh.vertexShader = hanging(sh.vertexShader); };
+  hair.customProgramCacheKey = () => 'pk-hair';
   // Fur shells: a strand is visible while its height (texture alpha) reaches the shell (vertex alpha).
   const fur = (map: Texture | null, color: string) => {
     const m = new MeshStandardMaterial({ map, color: new Color(color).multiplyScalar(1.7), roughness: 0.7, vertexColors: true, alphaTest: 0.5, alphaToCoverage: true });
@@ -141,7 +143,7 @@ export async function createMaterials(look: CharacterLook, outfit: Outfit, detai
     skin,
     suit: suit.mat,
     shoes,
-    hair: hairLike(hairMap, look.hairColor),
+    hair,
     bun: new MeshStandardMaterial({ map: strandMap, color: new Color(look.hairColor).multiplyScalar(1.5), roughness: 0.46 }),
     crop: fur(furMap, look.hairColor),
     stubble: fur(furMap, look.stubble ?? look.browColor),
@@ -154,5 +156,5 @@ export async function createMaterials(look: CharacterLook, outfit: Outfit, detai
   };
   const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
-  return { byName, glow, textures: used, dress: (o) => { applyOutfit(suit.uniforms, o, look); shoes.color.set(o.shoes); } };
+  return { byName, glow, cloth, textures: used, dress: (o) => { applyOutfit(suit.uniforms, o, look); shoes.color.set(o.shoes); } };
 }

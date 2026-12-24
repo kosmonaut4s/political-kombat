@@ -64,6 +64,34 @@ test('pause stops the fight, the menu inside it works', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('training shows hit boxes and skeleton while the fight goes on', async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press('Enter');
+  await page.getByTestId('menu').getByText('Training', { exact: true }).click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-arena').click();
+  await live(page);
+  await ready(page);
+  const key = page.getByTestId('debug-key'), boxes = page.getByRole('button', { name: 'Trefferzonen' }), bones = page.getByRole('button', { name: 'Skelett' });
+  await expect(key).toBeHidden();
+  await boxes.click();
+  await expect(key).toContainText('Geschoss');
+  await expect(key).not.toContainText('Gelenk');
+  await bones.click();
+  await expect(key).toContainText('Gelenk');
+  await expect(key).toContainText('IK-Ziel');
+  // both views follow a blow that lands
+  const hp = (await state(page)).f[1].hp;
+  await page.keyboard.press('KeyK');
+  await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
+  await boxes.click(); await bones.click();
+  await expect(key).toBeHidden();
+  const { frame } = await state(page);
+  await expect.poll(async () => (await state(page)).frame).toBeGreaterThan(frame);
+  expect(errors).toEqual([]);
+});
+
 test('arcade: win, next station, defeat, try again', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { location.hash = '#/kampf'; });

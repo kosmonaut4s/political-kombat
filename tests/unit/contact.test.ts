@@ -1,0 +1,144 @@
+import { Vector3 } from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { otherHand, reachOf, strokeOf } from '@/game/animation/aim';
+import { type Limb, strikingLimb } from '@/game/animation/Animator';
+import { getCharacter } from '@/game/characters/roster';
+import { Btn, type MoveDef } from '@/game/combat/types';
+import { Puppet, readMotion, Stage } from './stage';
+
+/**
+ * Hits have to be seen where they are counted: whenever the simulation says that a blow has landed, the fist, the foot or the tool
+ * on the picture touches the body of the opponent, whatever size the two of them have and however far apart they stand.
+ */
+const { LP, HP, LK, HK, DOWN, UP, RIGHT, SPECIAL, BLOCK } = Btn;
+type Keys = [mask: number, frames: number][];
+const OTHER: Record<Limb, Limb> = { hand_l: 'hand_r', hand_r: 'hand_l', foot_l: 'foot_r', foot_r: 'foot_l' };
+const p = new Vector3(), q = new Vector3();
+
+/** The limb that strikes at this moment, with left and right as they are on the stage. */
+function limbOf(a: Puppet, m: MoveDef, mf: number, facing: number): Limb {
+  const main = strikingLimb(m, getCharacter(a.id)), l = otherHand(m, strokeOf(m, mf)) ? OTHER[main] : main;
+  return facing < 0 ? OTHER[l] : l;
+}
+/** Middle of the fist or the sole; elbow or shoulder where these strike. */
+function surface(a: Puppet, m: MoveDef, limb: Limb, facing: number): Vector3 {
+  const s = limb.slice(-1), k = a.figure.rig.scale;
+  if (m.anim === 'elbow') { a.joint(`lowerarm_${s}`, p).x += facing * 0.05 * k; return p; }
+  if (m.anim === 'shoulder') { a.joint(`upperarm_${s}`, p).x += facing * 0.08 * k; return p; }
+  a.joint(limb, p); a.joint(limb.startsWith('hand') ? `lowerarm_${s}` : `calf_${s}`, q);
+  return p.add(q.sub(p).setLength(0.075 * k).negate());
+}
+/** Plays the keys of both and calls back in every frame. */
+function play(st: Stage, mine: Keys, theirs: Keys, see: (r: ReturnType<Stage['tick']>) => void) {
+  const at = (keys: Keys, i: number) => { for (const [mask, n] of keys) { if (i < n) return mask; i -= n; } return 0; }, n = mine.reduce((s, [, f]) => s + f, 0);
+  for (let i = 0; i < n; i++) see(st.tick(at(mine, i), at(theirs, i)));
+}
+const moveOf = (st: Stage, i: 0 | 1 = 0) => { const { move } = st.s.f[i]; return move ? st.env.def[i].moves[move] : undefined; };
+
+interface Contact { what: string; gap: number }
+/** Every blow that lands while the keys are played, with the smallest distance between what strikes and the body around that moment, in centimetres. */
+function contacts(a: Puppet, b: Puppet, gap: number, keys: Keys): Contact[] {
+  const st = new Stage(a, b, gap), out: Contact[] = [], open: { c: Contact; n: number }[] = [];
+  let before = Infinity;
+  play(st, keys, [], (r) => {
+    const f = st.s.f[0], m = moveOf(st);
+    if (!m || m.projectile || !m.hits.length) { before = Infinity; open.length = 0; return; }
+    let d = Infinity;
+    if (m.prop) {
+      // a tool touches with its whole length
+      const { dir, length, k } = a.body.tool;
+      if (k > 0) { a.joint(`hand_${f.facing < 0 ? 'l' : 'r'}`, p); const way = dir.clone().transformDirection(a.turned.matrixWorld); for (let u = 0.3; u <= 1; u += 0.05) d = Math.min(d, b.body.solid(q.copy(p).addScaledVector(way, u * length), 0.05)); }
+    } else d = b.body.solid(q.copy(surface(a, m, limbOf(a, m, f.mf, f.facing), f.facing)), 0.055 * a.figure.rig.scale);
+    d *= 100;
+    for (const e of r.events) if (e.t === 'hit' && e.by === 0 && e.move === m.id) { const c = { what: `${m.id} (${m.anim}) from ${(st.s.f[1].x - f.x).toFixed(2)} m`, gap: Math.min(d, before) }; out.push(c); open.push({ c, n: m.prop ? 5 : 3 }); }
+    for (const o of open) if (o.n-- > 0) o.c.gap = Math.min(o.c.gap, d);
+    before = d;
+  });
+  return out;
+}
+
+const tap = (m: number, hold = 0): Keys => [[hold, hold ? 8 : 1], [m | hold, 3], [hold, 46]];
+const STANDING: [Keys, number[]][] = [
+  [[[LP, 3], [0, 5], [LP, 3], [0, 7], [LP, 3], [0, 40]], [0.85, 1.05, 1.3]],
+  [tap(HP), [0.85, 1.15, 1.45]], [tap(LK), [0.85, 1.15, 1.5]], [tap(HK), [0.85, 1.2, 1.6]],
+  [tap(LP, DOWN), [0.85, 1.15]], [tap(HP, DOWN), [0.85, 1.15]], [tap(LK, DOWN), [0.85, 1.2]], [tap(HK, DOWN), [0.85, 1.2]],
+];
+const JUMPING: [Keys, number[]][] = [[[[UP | RIGHT, 4], [0, 16], [HP, 3], [0, 40]], [2, 2.4]], [[[UP | RIGHT, 4], [0, 14], [HK, 3], [0, 40]], [2.1, 2.5]]];
+const SPECIALS: Keys[] = [SPECIAL, SPECIAL | RIGHT, SPECIAL | DOWN].map((m) => [[0, 1], [m, 3], [0, 80]]);
+/** What touches with something else than one fist or one foot: both feet on somebody's shoulders, a shoulder behind a shield of light, and the light itself. */
+const ELSE = new Set(['stomp', 'shoulder', 'powerup']);
+
+describe('blows land where the picture shows them', () => {
+  beforeAll(() => { readMotion(); });
+
+  it('knows how far every strike reaches', () => {
+    const seen = new Map<string, number[]>(), far = new Puppet('merz');
+    for (const id of ['merkel', 'trump', 'baerbock', 'gysi', 'lindner', 'scholz', 'weidel', 'zelensky']) {
+      const a = new Puppet(id);
+      for (const keys of [...STANDING.map(([k]) => k), ...SPECIALS]) {
+        const st = new Stage(a, far, 7);
+        play(st, keys, [], () => {
+          const f = st.s.f[0], m = moveOf(st);
+          if (!m || m.projectile || m.prop || !m.hits.length || m.kind === 'throw' || m.anim === 'stomp' || f.mf !== m.hits[0].at + 1) return;
+          const x = (surface(a, m, limbOf(a, m, f.mf, f.facing), f.facing).x - f.x) * f.facing / a.figure.rig.scale;
+          seen.set(m.anim, [...(seen.get(m.anim) ?? []), x - reachOf(m)]);
+        });
+      }
+    }
+    const off = [...seen].map(([anim, l]) => ({ anim, mean: l.reduce((s, x) => s + x, 0) / l.length, most: Math.max(...l.map(Math.abs)) }));
+    expect(off.length).toBeGreaterThan(12);
+    expect(off.filter((o) => Math.abs(o.mean) > 0.04 || o.most > 0.1)).toEqual([]);
+  });
+
+  it.each([['merkel', 'merz'], ['merz', 'merkel'], ['baerbock', 'trump'], ['soeder', 'gysi'], ['scholz', 'putin'], ['lindner', 'weidel'], ['wagenknecht', 'soeder'], ['trump', 'lauterbach']])('%s touches %s', (one, two) => {
+    const a = new Puppet(one), b = new Puppet(two), all: Contact[] = [];
+    for (const [keys, gaps] of [...STANDING, ...JUMPING]) for (const g of gaps) all.push(...contacts(a, b, g, keys));
+    for (const keys of SPECIALS) for (const g of [0.85, 1.3]) all.push(...contacts(a, b, g, keys).filter((c) => ![...ELSE].some((n) => c.what.includes(`(${n})`))));
+    expect(all.length).toBeGreaterThan(24);
+    expect(all.filter((c) => c.gap > 7)).toEqual([]);
+  });
+
+  it.each(['merkel', 'merz', 'soeder', 'gysi', 'zelensky'])('whoever jumps onto %s lands on the shoulders with both feet and gets off again', (foe) => {
+    for (const gap of [0.85, 1.3, 1.9]) for (const guard of [0, BLOCK]) {
+      const a = new Puppet('baerbock'), b = new Puppet(foe), st = new Stage(a, b, gap), soles: number[] = [], heads: number[] = [];
+      let from = 0;
+      play(st, [[0, 1], [SPECIAL | DOWN, 3], [0, 90]], [[guard, 94]], (r) => {
+        for (const e of r.events) if ((e.t === 'hit' || e.t === 'block') && e.by === 0) from = r.s.f[0].x;
+        if (!from || r.s.freeze === 0 || r.s.freeze > 11) return;
+        for (const s of ['l', 'r']) { a.joint(`foot_${s}`, p).y -= 0.085 * a.figure.rig.scale; soles.push(b.body.solid(q.copy(p), 0.02) * 100); heads.push(p.y - b.joint('pelvis').y); }
+      });
+      expect(soles.length, `gap ${gap} landed`).toBeGreaterThan(4);
+      // shoulders that give way are followed within two or three pictures
+      expect(soles.sort((x, y) => x - y)[soles.length >> 1], `gap ${gap}: soles above the body, cm`).toBeLessThan(6);
+      expect(soles.at(-1), `gap ${gap}: soles above the body at most, cm`).toBeLessThan(12);
+      expect(Math.min(...heads), `gap ${gap}: height above the hips`).toBeGreaterThan(0.3);
+      expect(st.s.f[0].x - from, `gap ${gap}: jumped off`).toBeGreaterThan(0.6);
+    }
+  });
+
+  it.each([['merkel', 'merz'], ['scholz', 'trump'], ['putin', 'merkel'], ['wagenknecht', 'soeder'], ['lauterbach', 'merkel'], ['merz', 'gysi']])('the raised hand of %s holds the blow of %s', (one, two) => {
+    const a = new Puppet(two), b = new Puppet(one), wrist = new Vector3(), still: number[] = [], pulled: number[] = [];
+    let held = 0;
+    for (const key of [HP, HK]) {
+      const st = new Stage(a, b, 0.95);
+      let caught = false;
+      play(st, [[0, 8], [key, 3], [0, 60]], [[0, key === HP ? 12 : 13], [BLOCK, 2], [BLOCK | LP, 3], [0, 60]], (r) => {
+        caught ||= r.events.some((e) => e.t === 'parry' && e.who === 1);
+        const c = b.body.catch, limb = a.body.caught as Limb | null;
+        if (!caught || !limb || c.grip < 0.95) return;
+        held++;
+        const s = st.s.f[1].facing < 0 ? 'r' : 'l';
+        b.joint(`hand_${s}`, wrist);
+        a.joint(limb, p); a.joint(limb.startsWith('hand') ? `lowerarm_${limb.slice(-1)}` : `calf_${limb.slice(-1)}`, q);
+        p.add(q.sub(p).setLength(0.06 * a.figure.rig.scale).negate());
+        // while the picture stands still the fist lies in the palm; when it is pulled away it may lag behind a little
+        (st.s.freeze > 0 ? still : pulled).push(wrist.distanceTo(p) * 100);
+      });
+      expect(caught, `${two} was not caught`).toBe(true);
+    }
+    expect(held).toBeGreaterThan(20);
+    // from the wrist to the knuckles of a closed grip it is about 13 centimetres
+    expect(Math.max(...still)).toBeLessThan(16.5);
+    expect(Math.max(...pulled)).toBeLessThan(22);
+  });
+});

@@ -21,8 +21,8 @@ export function ModeScreen() {
     { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, jeder fünfte Gegner ist ein Boss', info: best.best ? `Rekord: ${best.best} Siege${best.by ? ` mit ${hudName(getCharacter(best.by), fictional)}` : ''}` : 'Noch kein Rekord' },
   ];
   return (
-    <Screen title="Fight" sub="Wie soll debattiert werden?" onBack={useCallback(() => void go('/menue'), [go])}>
-      <Backdrop />
+    <Screen title="Fight" sub="Wie soll debattiert werden?" className="modes" onBack={useCallback(() => void go('/menue'), [go])}>
+      <Backdrop figures />
       <nav className="scroll agenda mt-2 w-[min(40rem,100%)] low:w-full content-start px-4 sm:px-14" aria-label="Spielmodus">
         {modes.map((m, i) => (
           <button key={m.id} type="button" className="agenda-row slide" style={{ '--i': i } as React.CSSProperties} data-autofocus={i ? undefined : ''} onClick={() => { setMode(m.id); void go('/auswahl'); }}>

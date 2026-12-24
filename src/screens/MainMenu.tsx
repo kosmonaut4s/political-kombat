@@ -29,8 +29,8 @@ export function MainMenu() {
     if (to === '/training') { setMode('training'); void go('/auswahl'); } else void go(to);
   };
   return (
-    <main className="absolute inset-0 flex flex-col justify-between overflow-hidden pt-[calc(var(--safe-t)+1rem)] pr-[calc(var(--safe-r)+1.25rem)] pb-[calc(var(--safe-b)+0.8rem)] pl-[calc(var(--safe-l)+1.25rem)] sm:pl-14" data-testid="menu">
-      <Backdrop />
+    <main className="absolute inset-0 flex flex-col justify-between overflow-hidden pt-[calc(var(--safe-t)+1rem)] pr-[calc(var(--safe-r)+1.25rem)] pb-[calc(var(--safe-b)+0.8rem)] pl-[calc(var(--safe-l)+1.25rem)] sm:pl-14 low:pl-[calc(var(--safe-l)+1.25rem)] menu" data-testid="menu">
+      <Backdrop figures />
       <div className="flex items-start justify-between gap-4">
         <Logo className="w-[min(21rem,46vw,52vh)]" />
         <div className="flex gap-2">
@@ -38,11 +38,11 @@ export function MainMenu() {
           {canFullscreen() && <button type="button" className="icon-btn" aria-label="Vollbild umschalten" onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}
         </div>
       </div>
-      <nav className="scroll agenda my-2 w-[min(31rem,100%)] low:w-[min(46rem,100%)]" aria-label="Hauptmenü">
+      <nav className="scroll agenda my-2" aria-label="Hauptmenü">
         {ITEMS.map((m, i) => (
           <button key={m.to} type="button" className="agenda-row slide" style={{ '--i': i } as React.CSSProperties} onClick={() => open(m.to)} data-autofocus={i ? undefined : ''}>
             <span className="label text-right text-[0.86rem] text-mute">TOP {i + 1}</span>
-            <span className="min-w-0"><span className="title name block">{m.name}</span><span className="label block truncate text-[0.86rem] text-mute">{m.sub}</span></span>
+            <span className="min-w-0"><span className="title name block">{m.name}</span><span className="label block truncate text-[0.86rem] text-mute"><span className="low:hidden">{m.sub}</span><span className="hidden low:inline">TOP {i + 1}</span></span></span>
             <BallotMark className="mr-1 size-[clamp(1.5rem,4.6vh,2.4rem)]" />
           </button>
         ))}

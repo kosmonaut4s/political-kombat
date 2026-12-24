@@ -1,6 +1,7 @@
 import { type Bone, Color, DoubleSide, Matrix3, Matrix4, MeshStandardMaterial, Quaternion, Vector3, Vector4 } from 'three';
 import { loadTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
+import { type ClothUniforms, clothUniforms, hanging } from './cloth';
 import { type GlowUniforms, glowable, type MaterialSet } from './materials';
 import type { Outfit, SculptLook } from './types';
 
@@ -24,8 +25,6 @@ export interface SculptUniforms {
   /** face axes in world space */
   uFaceWorld: { value: Matrix3 };
   uMain: { value: Color }; uSecond: { value: Color }; uDye: { value: Vector4 };
-  /** offset of the jacket's hem in bind space, w = outward flare */
-  uSway: { value: Vector4 };
 }
 
 const EYE_GLSL = /* glsl */ `
@@ -73,20 +72,14 @@ const EYE_GLSL = /* glsl */ `
     }
   }`;
 
-function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshStandardMaterial['normalMap']; mask: MeshStandardMaterial['roughnessMap'] }, u: SculptUniforms, face: boolean): MeshStandardMaterial {
+function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshStandardMaterial['normalMap']; mask: MeshStandardMaterial['roughnessMap'] }, u: SculptUniforms & ClothUniforms, face: boolean): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ map: maps.map, normalMap: maps.normal, roughnessMap: maps.mask, roughness: 1, metalness: 0, side: DoubleSide });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     if (face) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uFrame; varying vec3 vFace;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = ( uFrame * vec4( position, 1.0 ) ).xyz;');
-    } else {
-      // the hem moves freely outwards but hardly into the legs
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float _sway; uniform vec4 uSway;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vec3 sway = uSway.xyz * _sway + normal * vec3( 1.0, 0.0, 1.0 ) * uSway.w * _sway * _sway;
-          transformed += sway - normal * min( 0.0, dot( sway, normal ) ) * 0.8;`);
-    }
+    } else sh.vertexShader = hanging(sh.vertexShader);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform vec3 uMain, uSecond; uniform vec4 uDye;${face ? EYE_GLSL : ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -126,9 +119,9 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
   const uniforms: SculptUniforms = {
     uFrame: { value: new Matrix4() }, uEyeC: { value: v4() }, uEyeU: { value: v4() }, uEyeL: { value: v4() }, uGaze: { value: new Vector4() }, uLid: { value: new Vector3() },
     uIris: { value: new Color(look.iris) }, uLash: { value: look.lashes ?? 1 }, uFaceWorld: { value: new Matrix3() },
-    uMain: { value: new Color() }, uSecond: { value: new Color() }, uDye: { value: new Vector4(0, 0, 1, 1) }, uSway: { value: new Vector4(0, 0, 0, 0) },
-  };
-  const byName = { body: sculptMaterial({ map, normal, mask }, uniforms, false), face: sculptMaterial({ map, normal, mask }, uniforms, true) };
+    uMain: { value: new Color() }, uSecond: { value: new Color() }, uDye: { value: new Vector4(0, 0, 1, 1) },
+  }, hem = clothUniforms(), all = { ...uniforms, ...hem };
+  const byName = { body: sculptMaterial({ map, normal, mask }, all, false), face: sculptMaterial({ map, normal, mask }, all, true) };
   const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
   const dress = (o: Outfit) => {
@@ -139,30 +132,22 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
     uniforms.uDye.value.y = o.native || !second ? 0 : 1;
   };
   dress(outfit);
-  return { byName, glow, dress, uniforms, textures: normal ? [map, mask, normal] : [map, mask] };
+  return { byName, glow, dress, uniforms, cloth: { hem, hair: null }, textures: normal ? [map, mask, normal] : [map, mask] };
 }
 
 const va = new Vector3(), vb = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), m4 = new Matrix4();
 
-/** Eyes and jacket hem of a sculpted figure. */
-export class SculptMotion {
+/** The drawn eyes of a sculpted figure. */
+export class SculptEyes {
   private u: SculptUniforms;
   private head: Bone;
-  private pelvis: Bone;
   /** face axes relative to the head bone */
   private axes = new Quaternion();
   private eyes = new Vector3();
-  private pelvisBind = new Quaternion();
-  private hem = new Vector3();
-  private speed = new Vector3();
-  private yaw = 0;
-  private spin = 0;
-  private started = false;
 
-  constructor(u: SculptUniforms, info: SculptInfo, head: Bone, pelvis: Bone, bind: ReadonlyMap<string, Matrix4>) {
+  constructor(u: SculptUniforms, info: SculptInfo, head: Bone, bind: ReadonlyMap<string, Matrix4>) {
     this.u = u;
     this.head = head;
-    this.pelvis = pelvis;
     const f = info.face.frame, frame = u.uFrame.value.set(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], 0, 0, 0, 1);
     for (const [i, k] of (['l', 'r'] as const).entries()) {
       const e = info.face.eyes[k];
@@ -175,7 +160,6 @@ export class SculptMotion {
     const toModel = m4.copy(frame).invert(), x = new Vector3().setFromMatrixColumn(toModel, 0).normalize(), y = new Vector3().setFromMatrixColumn(toModel, 1).normalize(), z = new Vector3().setFromMatrixColumn(toModel, 2).normalize();
     this.eyes.set(0, 0, 0).applyMatrix4(toModel).applyMatrix4(new Matrix4().copy(bind.get('head')!).invert());
     this.axes.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)).premultiply(qa.setFromRotationMatrix(bind.get('head')!).invert());
-    this.pelvisBind.setFromRotationMatrix(bind.get('pelvis')!);
   }
 
   lids(blink: number, squint: number, wide: number) { this.u.uLid.value.set(blink, squint, wide); }
@@ -191,27 +175,5 @@ export class SculptMotion {
     const behind = d.z < 0.15 * flat ? Math.max(0, d.z / (0.15 * flat || 1)) : 1;
     const x = Math.max(-26, Math.min(26, Math.atan2(d.x, Math.max(d.z, 1e-3)) / DEG)) * behind, y = Math.max(-16, Math.min(14, Math.atan2(d.y, Math.max(flat, 1e-3)) / DEG)) * behind;
     this.u.uGaze.value.set(x * DEG + driftX, y * DEG + driftY, 0, 0);
-  }
-
-  setSway(x: number, y: number, z: number, flare: number) { this.u.uSway.value.set(x, y, z, flare); }
-
-  /** Damped spring between hips and hem. `dt` = 0 freezes the cloth together with the body. */
-  sway(dt: number) {
-    this.pelvis.matrixWorld.decompose(va, qa, vb);
-    const anchor = vb.set(0, -0.24, 0).applyQuaternion(qa).add(va), fwd = va.set(0, 0, 1).applyQuaternion(qa), yaw = Math.atan2(fwd.x, fwd.z);
-    if (!this.started || anchor.distanceToSquared(this.hem) > 0.5) { this.hem.copy(anchor); this.speed.set(0, 0, 0); this.yaw = yaw; this.started = true; }
-    if (dt > 0) {
-      const steps = Math.min(4, Math.ceil(dt / 0.012)), h = Math.min(dt, 0.05) / steps;
-      for (let i = 0; i < steps; i++) {
-        this.speed.addScaledVector(va.copy(anchor).sub(this.hem), 190 * h).multiplyScalar(Math.exp(-11 * h));
-        this.hem.addScaledVector(this.speed, h);
-      }
-      const turn = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt;
-      this.spin += (Math.min(1, Math.abs(turn) / 9) - this.spin) * Math.min(1, dt * 9);
-      this.yaw = yaw;
-    }
-    const off = va.copy(this.hem).sub(anchor).clampLength(0, 0.16);
-    off.applyQuaternion(qa.invert()).applyQuaternion(this.pelvisBind);
-    this.u.uSway.value.set(off.x, off.y * 0.5, off.z, this.spin * 0.05 + Math.min(0.03, off.length() * 0.18));
   }
 }

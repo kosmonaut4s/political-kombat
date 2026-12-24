@@ -1,10 +1,11 @@
 import { AmbientLight, Color, DirectionalLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, type Texture } from 'three';
+import { identityTransform } from '@/game/animation/Body';
 import { getCharacter } from '@/game/characters/roster';
 import { buildFighterDef } from '@/game/characters/derive';
 import { createFighter } from '@/game/combat/sim';
 import type { FighterState } from '@/game/combat/types';
 import { pruneModels } from '@/game/engine/assets';
-import { FighterView, identityTransform } from './FighterView';
+import { FighterView } from './FighterView';
 import type { GameRenderer } from './GameRenderer';
 import { defaultPost } from './PostPipeline';
 
@@ -132,7 +133,7 @@ export class PreviewView {
       const xf = identityTransform();
       xf.yaw = -v.direction * 0.62 + s.turn;
       xf.x = -v.direction * (1 - (1 - (1 - s.alpha) ** 3)) * 0.5;
-      v.update({ prev: f, cur: f, alpha: 1, df: 1, dt, time: t, freeze: 0, target: { x: f.x + v.direction * 2, eye: v.eye }, scene: s.clip ? { clip: s.clip.name, frame: age } : null, transform: xf, face: s.clip ? { angry: 0.4, smile: 0.3 } : { angry: 0.35 } });
+      v.update({ prev: f, cur: f, alpha: 1, df: dt * 60, dt, time: t, freeze: 0, target: { x: f.x + v.direction * 2, eye: v.eye }, scene: s.clip ? { clip: s.clip.name, frame: age } : null, transform: xf, face: s.clip ? { angry: 0.4, smile: 0.3 } : { angry: 0.35 } });
       this.rims[i].color.set(v.cfg.accent).lerp(new Color('#ffffff'), 0.25);
     }
     this.wall.uniforms.uT.value = t; this.wall.uniforms.uX.value = Math.abs(l.x[0]) * half;

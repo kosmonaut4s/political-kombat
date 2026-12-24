@@ -42,6 +42,38 @@ button, input, select { font: inherit; color: inherit; }
 .shade { background: linear-gradient(90deg, rgb(8 9 12 / 0.96) 0%, rgb(8 9 12 / 0.82) 34%, rgb(8 9 12 / 0.12) 68%, rgb(8 9 12 / 0.35) 100%); }
 @media (max-aspect-ratio: 11/10) { .shade { background: linear-gradient(180deg, rgb(8 9 12 / 0.55), rgb(8 9 12 / 0.72) 45%, rgb(8 9 12 / 0.9)); } }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) { .shade { background: linear-gradient(90deg, rgb(8 9 12 / 0.92), rgb(8 9 12 / 0.7) 55%, rgb(8 9 12 / 0.5)); } }
+/* the figures of the key art keep to the room beside the contents: the bosses above, the candidates in front of them */
+.cast { position: absolute; inset: 0 var(--safe-r) 0 var(--free, 34%); container-type: size; }
+.cast::before { content: ''; position: absolute; inset: 0 -12% 0 -10%; background: radial-gradient(40% 34% at 50% 26%, rgb(255 104 40 / 0.3), transparent), radial-gradient(56% 34% at 50% 70%, rgb(14 7 8 / 0.86), rgb(26 10 9 / 0.5) 60%, transparent); }
+.cast img { --w: min(100cqw, 128cqh); position: absolute; left: 50%; translate: -50% 0; max-width: none; height: auto; }
+.bosses { top: max(2cqh, (100cqh - var(--w) * 0.8) * 0.45); width: var(--w); animation: looming 9s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.group { bottom: 0; width: calc(var(--w) * 0.8); }
+.menu { --free: calc(var(--safe-l) + min(31rem, 40vw) + 2.4rem); }
+.menu .agenda { width: min(31rem, 40vw); }
+.opening { --free: 35%; }
+.opening .words { width: min(38rem, 105vh, 37vw); }
+.modes .cast { display: none; }
+@media (min-width: 1200px) and (min-height: 481px) { .modes { --free: calc(var(--safe-l) + 42rem); } .modes .cast { display: block; } }
+@media (max-aspect-ratio: 11/10) {
+  .cast { inset: calc(var(--safe-t) + 4.6rem) 0 auto; height: 78vw; }
+  .cast::before { inset: -50% -12%; }
+  .cast img { --w: min(100cqw, 60vh); }
+  .bosses { top: 0; }
+  .group { mask-image: linear-gradient(#000 74%, transparent); }
+  .menu .cast { height: 54vw; }
+  .menu .cast .group { display: none; }
+  .menu .agenda { width: 100%; margin-top: auto; }
+  .opening .words { width: min(38rem, 84vw); }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .menu { --free: calc(var(--safe-l) + min(29rem, 56vw) + 0.4rem); }
+  .menu .agenda { width: min(29rem, 56vw); }
+  .menu .agenda-row { grid-template-columns: 1fr auto; }
+  .menu .agenda-row > .label { display: none; }
+  .menu .agenda-row .name { font-size: clamp(1.05rem, 2.8vw, 1.36rem); white-space: nowrap; }
+  .opening { --free: 45%; }
+  .opening .words { width: min(105vh, 45vw); }
+}
 
 /* ---------------------------------------------------------------- buttons */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; min-height: 46px; padding: 0.55em 1.7em; font-family: var(--font-cond); font-weight: 800; font-style: italic; font-size: 1.28rem; line-height: 1; text-transform: uppercase; color: var(--color-paper); background: linear-gradient(180deg, #333844, #1c1f27); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: filter 0.12s, transform 0.12s; }
@@ -89,6 +121,7 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------------------------------------------------------------- motion */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes slide { from { opacity: 0; transform: translateX(-26px); } }
+@keyframes looming { to { transform: scale(1.018) translateY(-0.5%); } }
 @keyframes drift { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1.2%, -0.8%); } }
 @keyframes stamp { 0% { opacity: 0; transform: scale(2.3); filter: blur(6px); } 55% { opacity: 1; transform: scale(0.95); filter: none; } 100% { transform: scale(1); } }
 @keyframes stamp-out { to { opacity: 0; transform: scale(1.12); } }
@@ -97,8 +130,8 @@ button, input, select { font: inherit; color: inherit; }
 .slide { animation: slide 0.35s ease-out backwards; animation-delay: calc(var(--i, 0) * 38ms); }
 .drift { animation: drift 38s ease-in-out infinite alternate; }
 .blink { animation: blink 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .drift, .blink { animation: none; } }
-.calm .drift, .calm .blink { animation: none; }
+@media (prefers-reduced-motion: reduce) { .drift, .blink, .bosses { animation: none; } }
+.calm .drift, .calm .blink, .calm .bosses { animation: none; }
 
 /* ---------------------------------------------------------------- selection */
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }

@@ -1,0 +1,222 @@
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import type { PropId } from '@/game/combat/types';
+import { heldLength } from '@/game/effects/props/held';
+import type { Timing } from './clips';
+import { P, type Pose } from './pose';
+
+type Key = readonly [frame: number, x: number, y: number, z: number, ease?: 'in' | 'out' | 'lin'];
+interface Swing {
+  /** Where the shaft points, seen by somebody who holds it in the right hand: x to the left, y up, z ahead. */
+  way(t: Timing): Key[];
+  /** Where the leading hand goes from the wind-up until it is back, relative to the neck in metres of a body of 1.75: around head and chest, not through them. */
+  hands?(t: Timing): Key[];
+  /** The other hand lets go from the first frame to the second one, because the arms would cross, and is then at this place relative to the neck. */
+  loose?(t: Timing): readonly [from: number, to: number, x: number, y: number, z: number];
+  /** normal of the plane in which it swings, so that head, blade or face look where they go */
+  plane: readonly [number, number, number];
+  /** share of its length that is to meet the opponent, and where the leading hand is at contact, metres ahead of the feet */
+  near: number; hand: number;
+}
+/** Seen from the shoulder: ready to strike. */
+const READY = [-0.15, 0.75, 0.64] as const;
+/** where the leading hand is then */
+const GUARD = [-0.2, -0.03, 0.27] as const;
+const SWINGS: Record<string, Swing> = {
+  // from behind over the head onto the opponent and on into the ground
+  slam: {
+    way: (t) => [[0, ...READY], [t.s * 0.4, -0.3, 0.85, -0.43, 'out'], [t.s * 0.72, 0.05, -0.05, -1, 'out'], [t.s * 0.85, 0, 0.74, -0.67], [t.s, 0, 0.5, 0.87, 'in'], [t.s + t.a - 1, 0, -0.5, 0.87, 'out'], [t.s + t.a + t.r * 0.45, 0, -0.46, 0.89], [t.T, ...READY]],
+    hands: (t) => [[t.s * 0.4, -0.14, 0.2, 0.2], [t.s * 0.72, -0.05, 0.38, 0], [t.s * 0.86, -0.03, 0.42, 0.2], [t.s, 0, -0.02, 0.5, 'lin'], [t.s + t.a, 0, -0.34, 0.46, 'out'], [t.s + t.a + t.r * 0.45, 0, -0.3, 0.44], [t.s + t.a + t.r * 0.75, -0.1, -0.1, 0.36], [t.T, ...GUARD]],
+    plane: [1, 0, 0], near: 0.92, hand: 0.78,
+  },
+  // flat from the side of the camera through the opponent
+  swing: {
+    way: (t) => [[0, ...READY], [t.s * 0.46, -0.45, 0.5, -0.74, 'out'], [t.s * 0.7, -0.8, 0.14, -0.58], [t.s, -0.04, 0.02, 1, 'in'], [t.s + t.a, 0.88, 0.14, 0.45, 'out'], [t.s + t.a + t.r * 0.35, 0.62, 0.6, -0.5], [t.T, ...READY]],
+    hands: (t) => [[t.s * 0.46, -0.24, 0.02, 0.2], [t.s * 0.7, -0.3, -0.06, 0.22], [t.s * 0.86, -0.26, -0.1, 0.34], [t.s, -0.02, -0.08, 0.46, 'lin'], [t.s + t.a, 0.2, -0.06, 0.38, 'out'], [t.s + t.a + t.r * 0.35, 0.16, 0.04, 0.37], [t.s + t.a + t.r * 0.7, -0.06, 0.02, 0.35], [t.T, ...GUARD]],
+    loose: (t) => [t.s + t.a * 0.5, t.s + t.a + t.r * 0.62, 0.33, -0.2, 0.26],
+    plane: [0, 1, 0], near: 0.7, hand: 0.58,
+  },
+  // back over the shoulder, low past the feet and up in front
+  golf: {
+    way: (t) => [[0, ...READY], [t.s * 0.46, -0.15, 0.35, -0.92, 'out'], [t.s * 0.7, 0.05, 0.8, -0.6], [t.s * 0.9, -0.5, -0.8, -0.3], [t.s, 0.2, -0.42, 0.86, 'lin'], [t.s + t.a, 0.3, 0.6, 0.74, 'out'], [t.s + t.a + t.r * 0.3, 0.5, 0.8, -0.3], [t.T, ...READY]],
+    plane: [-0.8, 0.6, 0], near: 0.92, hand: 0.16,
+  },
+  slapshot: {
+    way: (t) => [[0, ...READY], [t.s * 0.46, -0.2, 0.3, -0.93, 'out'], [t.s * 0.68, 0.1, 0.8, -0.6], [t.s * 0.92, -0.5, -0.84, -0.2], [t.s, -0.3, -0.84, 0.46, 'lin'], [t.s + t.a + 3, 0.05, 0.16, 0.99, 'out'], [t.s + t.a + t.r * 0.45, 0.25, 0.75, 0.6], [t.T, ...READY]],
+    plane: [-0.8, 0.6, 0], near: 0, hand: 0.2,
+  },
+};
+/** `face`: the axis of the model that looks where it strikes. `butt`: place of the other hand. `r`: half thickness of the shaft and of the far end. `head`: it strikes with that end, also when the shaft lies against somebody. */
+interface Make { face: 'x' | 'z'; butt: number; r: readonly [number, number]; head?: boolean }
+const TOOLS: Partial<Record<PropId, Make>> = {
+  hammer: { face: 'x', butt: -0.105, r: [0.03, 0.2], head: true }, pretzel: { face: 'z', butt: -0.03, r: [0.05, 0.06] }, barrier: { face: 'z', butt: -0.1, r: [0.035, 0.045] },
+  club: { face: 'x', butt: -0.09, r: [0.012, 0.07], head: true }, stick: { face: 'z', butt: 0.3, r: [0.016, 0.03] },
+};
+const ALONG = [0.3, 0.45, 0.6, 0.72, 0.84, 0.95];
+/** metres ahead of the neck that two fists around a shaft need in front of the chest */
+const ROOM = 0.27;
+
+const NEVER = [1e9, 1e9, 0, 0, 0] as const;
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
+const a = new Vector3(), b = new Vector3(), n = new Vector3(), at = new Vector3(), m = new Matrix4();
+const EASED = { in: (u: number) => u ** 1.6, out: (u: number) => 1 - (1 - u) ** 2, lin: (u: number) => u } as const;
+const now: [number, number, number, number] = [0, 0, 0, 0];
+/** Place on a way at frame `f`. */
+function along(keys: Key[], f: number): typeof now {
+  let i = 1; while (i < keys.length - 1 && f > keys[i][0]) i++;
+  const p = keys[i - 1], q = keys[i], u = clamp((f - p[0]) / Math.max(1e-3, q[0] - p[0])), e = q[4] ? EASED[q[4]](u) : smooth(u);
+  for (let k = 0; k < 4; k++) now[k] = (p[k] as number) + ((q[k] as number) - (p[k] as number)) * e;
+  return now;
+}
+/** Turns one direction into another along the shortest way. */
+function arc(out: Vector3, from: Vector3, to: Vector3, u: number): Vector3 {
+  const w = Math.acos(clamp(from.dot(to), -1, 1)), s = Math.sin(w);
+  if (s < 1e-3) return out.copy(u < 0.5 ? from : to);
+  const x = Math.sin((1 - u) * w) / s, y = Math.sin(u * w) / s;
+  return out.set(from.x * x + to.x * y, from.y * x + to.y * y, from.z * x + to.z * y).normalize();
+}
+
+/** Distance of a ball to the body of the opponent, below 0 when it is inside. */
+export type Obstacle = (p: Vector3, r: number) => number;
+
+/**
+ * Something long that is swung with both hands. It has a way of its own, the hands follow it. On that way it stops at the opponent:
+ * it cannot get through them before they have been knocked out of the way, so a blow lands where it can be seen to land.
+ */
+export class Tool {
+  /** where the shaft points and how the model is turned, in the space of the figure */
+  readonly dir = new Vector3(0, 1, 0);
+  readonly turn = new Quaternion();
+  /** 0..1: the leading hand holds it, and the other one does so too */
+  k = 0;
+  both = 0;
+  length = 0;
+  /** place on the stage where it met the opponent in this attack */
+  readonly touch = new Vector3();
+  touched = false;
+  /** `near`: somebody it can meet is there, and which place on it is closest to them on the stage */
+  readonly close = new Vector3();
+  near = false;
+  private keys: Key[] = [];
+  private tag = '';
+  private swing: Swing | null = null;
+  private side: 1 | -1 = 1;
+  private tool: Make | null = null;
+  private t: Timing | null = null;
+  private hands: Key[] | null = null;
+  /** frame its way has got to: behind the attack while somebody is in the way */
+  private f = 0;
+  private want = 0;
+  /** frame of the attack, and how far the tool is ahead of it */
+  private seen = 0;
+  private early = 0;
+  private stuck = false;
+  private from = new Vector3();
+  private back = -1;
+  private gap = 0;
+
+  /** Starts or continues an attack. `frame` is the frame of the attack, `facing` the direction of the figure; `still`: the picture stands still because the blow has landed. */
+  begin(anim: string, prop: PropId | undefined, tag: string, t: Timing, frame: number, facing: 1 | -1, frames: number, still: boolean): boolean {
+    const swing = prop ? SWINGS[anim] : undefined, tool = prop ? TOOLS[prop] : undefined;
+    if (!swing || !tool || !prop) { this.end(); return false; }
+    if (tag !== this.tag || frame < this.seen - 1.5) { this.tag = tag; this.early = 0; this.keys = swing.way(t); this.hands = swing.hands?.(t) ?? null; this.f = frame; this.stuck = this.touched = false; this.back = -1; this.gap = 0; }
+    this.swing = swing; this.tool = tool; this.t = t; this.side = facing; this.length = heldLength(prop);
+    // a blow that has landed goes the last bit until it touches, although the picture stands still; afterwards the clock catches up with it
+    this.seen = frame; this.early = still && !this.touched ? Math.min(3, this.early + frames * 0.75) : Math.max(0, this.early - (still ? 0 : frames));
+    this.want = frame += this.early;
+    this.k = smooth(frame / 4) * (1 - smooth((frame - t.T + 7) / 6));
+    if (this.back >= 0) this.retreat(); else this.aim(this.stuck ? this.f : Math.min(frame, this.f + 3 * frames));
+    return true;
+  }
+  end() { this.k = this.both = 0; this.tag = ''; this.swing = null; this.touched = this.near = false; }
+
+  /** Brings both hands to the shaft. `room` is the distance to the opponent, null when there is nobody. */
+  lead(p: Pose, scale: number, room: number | null, frames: number) {
+    const { swing: s, tool, t, dir } = this;
+    if (!s || !tool || !t) return;
+    // whoever stands close gets a shorter blow: arms and hips stay back
+    const w = smooth((this.want - t.s + 8) / 7) * (1 - smooth((this.want - t.s - t.a - 5) / 8)), c = this.keys.find((k) => k[0] >= t.s)!;
+    const miss = room !== null && s.near > 0 ? clamp(room - this.length * s.near * Math.max(0.3, c[3]) - s.hand * scale, -0.52, 0.2) : 0;
+    this.gap += (miss - this.gap) * Math.min(1, 0.35 * Math.max(frames, 0.2));
+    const main = this.side < 0 ? P.lhX : P.rhX, other = this.side < 0 ? P.rhX : P.lhX, d = (this.gap * w) / scale;
+    if (this.hands) {
+      const [, x, y, z] = along(this.hands, this.stuck ? this.f : this.want), u = smooth((this.want - t.s * 0.25) / (t.s * 0.3)) * (1 - smooth((this.want - t.T + 9) / 8));
+      p[main] += (x * this.side - p[main]) * u; p[main + 1] += (y - p[main + 1]) * u; p[main + 2] += (z - p[main + 2]) * u;
+    }
+    p[P.hipZ] += d * 0.35;
+    // the hands come back as far as the chest lets them
+    const ahead = p[main + 2]; p[main + 2] = Math.min(ahead, Math.max(ROOM, ahead + d * 0.65)); if (d > 0) p[main + 2] = ahead + d * 0.65;
+    const [from, to, ...free] = s.loose?.(t) ?? NEVER, open = smooth((this.want - from) / 4) * (1 - smooth((this.want - to) / 6));
+    for (let i = 0; i < 3; i++) p[other + i] += (mix(p[main + i] + (dir.getComponent(i) * tool.butt) / scale, free[i] * (i ? 1 : this.side), open) - p[other + i]) * this.k;
+    this.both = this.k * (1 - open);
+  }
+
+  /** The hands are in place: `grip` is where the leading one is on the stage, `place` leads from the figure to the stage, `neck` is that of the opponent. */
+  meet(grip: Vector3, place: Matrix4, frames: number, foe: Obstacle | null, neck: Vector3) {
+    const { t, tool, want } = this;
+    if (!t || !tool) return;
+    const to = Math.min(want, this.f + 3 * frames);
+    if (this.back >= 0) { this.retreat(); return; }
+    const watch = foe && want > t.s - 5;
+    this.stuck = false; this.near = false;
+    let deep = watch ? this.depth(this.f, grip, place, foe) : 1;
+    // distances are only known close to a body; from further away the place next to the neck counts
+    const note = (d: number) => {
+      if (d < 0.11) this.close.copy(at); else this.close.copy(grip).addScaledVector(b, clamp(a.copy(neck).sub(grip).dot(b) / this.length, tool.head ? 0.95 : 0.3, 0.95) * this.length);
+    };
+    if (watch) { this.near = true; note(deep); }
+    while (this.f < to - 1e-3) {
+      const next = Math.min(to, this.f + 0.34);
+      if (watch) {
+        const d = this.depth(next, grip, place, foe);
+        note(d);
+        if (d < 0 && d < deep) { this.stuck = true; if (!this.touched) { this.touched = true; this.touch.copy(at); } break; }
+        deep = d;
+      }
+      this.f = next;
+    }
+    this.aim(this.f);
+    // a guard throws it back
+    if (this.stuck && want > t.s + t.a + 4) { this.back = want; this.from.copy(this.dir); }
+  }
+
+  /** Back to the shoulder by the shortest way, not through whoever stopped it. */
+  private retreat() {
+    const T = this.t!.T, u = smooth((this.want - this.back) / Math.max(1, T - this.back));
+    this.aim(T); a.copy(this.dir); arc(this.dir, this.from, a, u); this.pose();
+  }
+
+  /** How far it is from the opponent when it has got to frame `f`; `at` is then the place that comes closest. */
+  private depth(f: number, grip: Vector3, place: Matrix4, foe: Obstacle): number {
+    this.aim(f); b.copy(this.dir).transformDirection(place);
+    // the middle of everything that touches: a long pole meets a body across its whole width, not with its end
+    let least = 1, best = 0, sum = 0, share = 0, end = 1; const { r, head } = this.tool!;
+    for (const s of ALONG) {
+      const d = foe(a.copy(grip).addScaledVector(b, s * this.length), s > 0.8 ? r[1] : r[0]);
+      if (d < least) { least = d; best = s; }
+      if (d < 0.02) { const w = 0.03 - d; sum += w; share += w * s; }
+      if (s > 0.8) end = Math.min(end, d);
+    }
+    at.copy(grip).addScaledVector(b, (head && end < 0.11 ? 0.95 : sum > 0 ? share / sum : best) * this.length);
+    return least;
+  }
+
+  private aim(f: number) {
+    const { keys } = this; let i = 1; while (i < keys.length - 1 && f > keys[i][0]) i++;
+    const p = keys[i - 1], q = keys[i], u = clamp((f - p[0]) / Math.max(1e-3, q[0] - p[0])), e = q[4] ? EASED[q[4]](u) : smooth(u);
+    arc(this.dir, a.set(p[1], p[2], p[3]).normalize(), b.set(q[1], q[2], q[3]).normalize(), e);
+    if (this.side < 0) this.dir.x *= -1;
+    this.pose();
+  }
+  /** Turns the model so that its striking side looks along the way it takes. */
+  private pose() {
+    const { dir, swing, tool, side } = this, pl = swing!.plane;
+    // mirrored on the other side: the normal of a mirrored turn changes the signs of the other two parts
+    n.set(pl[0], pl[1] * side, pl[2] * side).multiplyScalar(1);
+    const go = b.crossVectors(n, dir);
+    if (go.lengthSq() < 1e-4) return;
+    go.normalize();
+    if (tool!.face === 'x') m.makeBasis(go, dir, a.crossVectors(go, dir)); else m.makeBasis(a.crossVectors(dir, go), dir, go);
+    this.turn.setFromRotationMatrix(m);
+  }
+}

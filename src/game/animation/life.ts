@@ -17,9 +17,9 @@ const TEMPER: Record<Temper, { pace: number; layers: [clip: string, gain: number
 export const STAND_IN: Record<string, string> = { robot: 'adjust', cheer: 'arms', squat: 'fistup', salsa: 'fistup', twist: 'fistup', chicken: 'arms', laugh: 'arms', hips: 'fold', strong: 'fold', chest: 'arms', explain: 'point', drunk: 'stand' };
 
 const FOLDED: [index: number, value: number][] = [
-  [P.lhX, -0.14], [P.lhY, -0.18], [P.lhZ, 0.22], [P.lEl, 0.9], [P.rhX, 0.14], [P.rhY, -0.1], [P.rhZ, 0.26], [P.rEl, 0.9],
+  [P.lhX, -0.11], [P.lhY, -0.225], [P.lhZ, 0.27], [P.lEl, 0.85], [P.rhX, 0.11], [P.rhY, -0.075], [P.rhZ, 0.29], [P.rEl, 0.9],
 ];
-/** Arms crossed high in front of the chest, as in a Cossack dance. A trace of the recorded swing stays in. */
+/** Arms one above the other in front of the chest, as in a Cossack dance. A trace of the recorded swing stays in. */
 function foldArms(p: Pose): void {
   for (const [i, v] of FOLDED) p[i] = v + (p[i] - v) * 0.06;
   p[P.lRoll] = p[P.rRoll] = 20; p[P.lWr] = p[P.rWr] = 30;

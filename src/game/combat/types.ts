@@ -41,6 +41,17 @@ export type PropId =
   | 'crate' | 'brake' | 'zero' | 'rock' | 'trafficlight' | 'turbine' | 'heatpump' | 'coin' | 'mic' | 'wave' | 'shield' | 'speech' | 'syringe'
   | 'barrier' | 'club' | 'goldbar' | 'puck' | 'stick' | 'longtable' | 'piano' | 'spotlight';
 
+/** How an attack looks, see effects/skills/looks.ts. */
+export type LookId =
+  | 'block' | 'spiral' | 'rock' | 'riposte' | 'raute' | 'koalition' | 'zap' | 'urknall' | 'phoenix' | 'luecke'
+  | 'still' | 'wumms' | 'schock' | 'ampel' | 'ansage' | 'wechsel' | 'splitter' | 'lichtschlag' | 'windstoss' | 'heiz'
+  | 'boe' | 'klima' | 'bier' | 'brezn' | 'freistaat' | 'watschn' | 'donner' | 'freiheit' | 'sterne' | 'markt'
+  | 'kalkuel' | 'licht' | 'kurs' | 'pass' | 'wende' | 'trampolin' | 'pendel' | 'eis' | 'bremse' | 'spur'
+  | 'flucht' | 'digital' | 'marsch' | 'appell' | 'lieferung' | 'drill' | 'zeiten' | 'monolog' | 'abspaltung' | 'widerspruch'
+  | 'zunder' | 'bruch' | 'pointe' | 'zwischenruf' | 'akten' | 'kreuz' | 'studien' | 'welle' | 'salz' | 'labor'
+  | 'scheinwerfer' | 'tanz' | 'mikro' | 'takt' | 'tisch' | 'puck' | 'gurt' | 'judo' | 'zoll' | 'abschlag'
+  | 'gold' | 'deal' | 'pumpe' | 'nullnummer' | 'fluegel';
+
 export interface ProjectileDef {
   prop: PropId;
   /** spawn frame inside the move */
@@ -74,8 +85,11 @@ export interface MoveDef {
   cost?: number;
   /** forward speed (m/frame) between two frames */
   drive?: { from: number; to: number; vx: number }[];
-  /** leap: vertical and forward speed applied at a frame */
-  leap?: { at: number; vy: number; vx: number };
+  /**
+   * Leap: vertical and forward speed applied at a frame. `onto`: frames after which the flight is above an opponent who stands near enough;
+   * `off`: speeds with which the attacker bounces off whoever they have landed on.
+   */
+  leap?: { at: number; vy: number; vx: number; onto?: number; off?: { vy: number; vx: number } };
   invuln?: [number, number];
   armor?: [number, number];
   projectile?: ProjectileDef;
@@ -90,6 +104,8 @@ export interface MoveDef {
   /** held prop shown by the renderer while the move runs */
   prop?: PropId;
   fx?: HitFx;
+  /** effect the renderer binds to the attack; the simulation never reads it */
+  look?: LookId;
   /** short explanation for move list and character sheet */
   info?: string;
 }
@@ -155,8 +171,8 @@ export interface Projectile {
 export type Phase = 'intro' | 'announce' | 'fight' | 'ko' | 'finish' | 'finisher' | 'over';
 
 export type SimEvent =
-  | { t: 'hit'; by: 0 | 1; x: number; y: number; fx: HitFx; dmg: number; heavy: boolean; level: HitLevel; counter?: boolean }
-  | { t: 'block'; by: 0 | 1; x: number; y: number; fx: HitFx }
+  | { t: 'hit'; by: 0 | 1; move: string; x: number; y: number; fx: HitFx; dmg: number; heavy: boolean; level: HitLevel; counter?: boolean }
+  | { t: 'block'; by: 0 | 1; move: string; x: number; y: number; fx: HitFx }
   | { t: 'armor'; who: 0 | 1; x: number; y: number }
   | { t: 'whiff'; who: 0 | 1; heavy: boolean; kick: boolean }
   | { t: 'move'; who: 0 | 1; id: string }

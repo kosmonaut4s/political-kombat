@@ -7,7 +7,7 @@ export function hurtboxes(f: FighterState, def: FighterDef): Box[] {
   if (f.y > 0) return [{ x0: -0.26, x1: 0.3, y0: 0.25, y1: 1.65 }];
   const boxes: Box[] = f.crouch || f.state === 'CROUCHING'
     ? [{ x0: -0.3, x1: 0.32, y0: 0, y1: 0.7 }, { x0: -0.2, x1: 0.34, y0: 0.7, y1: 1.12 }]
-    : [{ x0: -0.3, x1: 0.32, y0: 0, y1: 0.85 }, { x0: -0.26, x1: 0.3, y0: 0.85, y1: 1.4 }, { x0: -0.12, x1: 0.24, y0: 1.4, y1: 1.72 }];
+    : [{ x0: -0.3, x1: 0.32, y0: 0, y1: 0.85 }, { x0: -0.26, x1: 0.26, y0: 0.85, y1: 1.4 }, { x0: -0.12, x1: 0.24, y0: 1.4, y1: 1.72 }];
   // an extended limb can be hit too
   const h = f.move ? def.moves[f.move].hits.find((d) => f.mf >= d.at - 2 && f.mf < d.at + d.dur + 4) : undefined;
   if (h) boxes.push({ x0: 0.2, x1: h.box.x0 + (h.box.x1 - h.box.x0) * 0.6, y0: Math.max(h.box.y0, 0.1), y1: Math.min(h.box.y1, 1.7) });

@@ -1,5 +1,5 @@
 /** Build tool: renders the pictures of the menus from the game's own models. Driven by tools/render-previews.mjs. */
-import { ACESFilmicToneMapping, AdditiveBlending, AmbientLight, CanvasTexture, Color, DirectionalLight, type Fog, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, type Fog, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { sceneClip, STANCES } from '@/game/animation/clips';
 import { sampleAct } from '@/game/animation/life';
@@ -15,12 +15,14 @@ import { defaultPost } from '@/game/rendering/PostPipeline';
 import { PROFILES } from '@/game/rendering/quality';
 
 /** `clip` is a drawn scene, `act` a recording (f in seconds) */
-interface Actor { id: string; outfit?: number; clip?: string; act?: string; f?: number; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; pose?: PosePatch }
+interface Actor { id: string; outfit?: number; size?: number; clip?: string; act?: string; f?: number; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; pose?: PosePatch }
 interface Light { color: string; power: number; from: [number, number, number] }
-interface Picture { arena: ArenaId; w: number; h: number; scale?: number; t?: number; quality?: 'HIGH' | 'ULTRA'; cam: [number, number, number]; at: [number, number, number]; fov: number; focus?: number; actors?: Actor[]; giants?: Giant[]; exposure?: number; q?: number; lights?: Light[] }
+interface Picture { arena: ArenaId; w: number; h: number; scale?: number; t?: number; quality?: 'HIGH' | 'ULTRA'; cam: [number, number, number]; at: [number, number, number]; fov: number; focus?: number; actors?: Actor[]; /** share of the width by which the scene is moved to the right */ shift?: number; exposure?: number; q?: number; lights?: Light[] }
 /** Huge figure in the clouds behind the buildings, `size` metres high. */
-interface Giant { id: string; at: [number, number, number]; size: number; opacity: number; portrait?: Partial<Portrait> }
 interface Portrait { id: string; w: number; h: number; scale?: number; clip?: string; act?: string; f?: number; ry?: number; span?: number; top?: number; x?: number; face?: Partial<Expression>; q?: number; pose?: PosePatch }
+
+/** Several figures on a transparent ground, to be put together with a background on the page. `fade` lets them end in smoke, `glow` is how much of the fire around them they take on. */
+interface Cast { w: number; h: number; scale?: number; cam: [number, number, number]; at: [number, number, number]; fov: number; actors: Actor[]; lights: Light[]; ambient?: number; exposure?: number; fade?: [from: number, to: number]; glow?: number; q?: number }
 
 const pose = new Float32Array(POSE_SIZE);
 function apply(m: CharacterModel, a: Pick<Actor, 'clip' | 'act' | 'f' | 'mirror' | 'face' | 'pose'>) {
@@ -78,23 +80,49 @@ async function portrait(p: Portrait): Promise<string> {
   return url;
 }
 
-/** The portrait of a figure as glowing embers. It only adds light, so the clouds show through and dark cloth vanishes. */
-async function giant(g: Giant): Promise<Mesh> {
-  const img = await createImageBitmap(await (await fetch(await portrait({ id: g.id, w: 1024, h: 1024, scale: 1, q: 1, ...g.portrait }))).blob());
-  const c = document.createElement('canvas'), x = c.getContext('2d')!, ramp = ['#000000', '#5a0d06', '#d8401a', '#ffa35a', '#ffe2b8'].map((v) => new Color(v).convertLinearToSRGB());
-  c.width = c.height = 1024;
-  x.drawImage(img, 0, 0);
-  const d = x.getImageData(0, 0, 1024, 1024), p = d.data, mix = new Color();
-  for (let i = 0; i < p.length; i += 4) {
-    const y = i / 4096 / 1024, light = ((p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) / 255) ** 2 * (1 - Math.min(1, Math.max(0, (y - 0.62) / 0.36))), t = Math.min(3.999, light * 4), n = Math.floor(t);
-    mix.lerpColors(ramp[n], ramp[n + 1], t - n);
-    p[i] = mix.r * 255; p[i + 1] = mix.g * 255; p[i + 2] = mix.b * 255;
+/** Smooth noise, 0..1. */
+function noise(x: number, y: number): number {
+  const at = (i: number, j: number) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); }, i = Math.floor(x), j = Math.floor(y), u = (x - i) ** 2 * (3 - 2 * (x - i)), v = (y - j) ** 2 * (3 - 2 * (y - j));
+  return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+}
+async function cast(p: Cast): Promise<string> {
+  const { gl } = openStudio(), k = p.scale ?? 2, scene = new Scene(), cam = new PerspectiveCamera(p.fov, p.w / p.h, 0.1, 60), models: CharacterModel[] = [];
+  scene.environment = studio!.scene.environment; scene.environmentIntensity = p.ambient ?? 0.3;
+  for (const [i, l] of p.lights.entries()) {
+    const d = new DirectionalLight(l.color, l.power);
+    d.position.set(...l.from); d.target.position.set(0, 1.3, 0);
+    if (!i) { d.castShadow = true; d.shadow.mapSize.set(4096, 4096); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.012; Object.assign(d.shadow.camera, { left: -2.2, right: 2.2, top: 1.6, bottom: -1.6, near: 0.5, far: 14 }); }
+    scene.add(d, d.target);
   }
-  x.putImageData(d, 0, 0);
-  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
-  const m = new Mesh(new PlaneGeometry(g.size, g.size), new MeshBasicMaterial({ map, transparent: true, opacity: g.opacity, blending: AdditiveBlending, depthWrite: false, fog: false }));
-  m.position.set(...g.at);
-  return m;
+  for (const a of p.actors) {
+    const m = await CharacterModel.load(getCharacter(a.id), a.outfit ?? 0, PROFILES.ULTRA);
+    apply(m, a);
+    m.root.position.set(a.x ?? 0, 0, a.z ?? 0); m.root.rotation.y = a.ry ?? 0; m.root.scale.multiplyScalar(a.size ?? 1);
+    scene.add(m.root); models.push(m);
+  }
+  cam.position.set(...p.cam); cam.lookAt(new Vector3(...p.at)); cam.updateMatrixWorld();
+  for (const m of models) { m.root.updateWorldMatrix(true, true); m.updateMotion(cam.position, 0, 0, 0); }
+  gl.setPixelRatio(1); gl.setSize(p.w * k, p.h * k); gl.setClearColor(0, 0);
+  const was = gl.toneMappingExposure; gl.toneMappingExposure = p.exposure ?? was;
+  gl.render(scene, cam);
+  gl.toneMappingExposure = was;
+  const c = document.createElement('canvas'), g = c.getContext('2d')!;
+  c.width = p.w; c.height = p.h; g.imageSmoothingQuality = 'high'; g.drawImage(gl.domElement, 0, 0, p.w, p.h);
+  if (p.fade || p.glow) {
+    const d = g.getImageData(0, 0, p.w, p.h), px = d.data, heat = p.glow ?? 0, [from, to] = p.fade ?? [2, 3];
+    for (let i = 0; i < px.length; i += 4) {
+      if (!px[i + 3]) continue;
+      const x = (i / 4) % p.w, y = Math.floor(i / 4 / p.w), l = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255;
+      // light of the fire: shadows sink into deep red, lights turn to gold
+      px[i] += (Math.min(1, 0.05 + l * 1.28) * 255 - px[i]) * heat; px[i + 1] += ((l ** 1.35) * 0.86 * 255 - px[i + 1]) * heat; px[i + 2] += ((l ** 2.1) * 0.62 * 255 - px[i + 2]) * heat;
+      const smoke = noise(x / 90, y / 60) * 0.55 + noise(x / 38, y / 28) * 0.3 + noise(x / 15, y / 12) * 0.15, t = Math.min(1, Math.max(0, (y / p.h + (smoke - 0.5) * 0.24 - from) / (to - from)));
+      px[i + 3] *= 1 - t * t * (3 - 2 * t);
+    }
+    g.putImageData(d, 0, 0);
+  }
+  for (const m of models) { m.root.removeFromParent(); m.dispose(); }
+  scene.environment = null; scene.clear();
+  return c.toDataURL('image/webp', p.q ?? 0.84);
 }
 
 // ---------------------------------------------------------------- pictures inside an arena
@@ -125,10 +153,10 @@ async function picture(p: Picture): Promise<string> {
     m.root.position.set(a.x ?? 0, 0, a.z ?? 0); m.root.rotation.y = a.ry ?? 0;
     markActor(m.root); scene.add(m.root); models.push(m);
   }
-  for (const g of p.giants ?? []) scene.add(await giant(g));
   // a few steps so that flags, sparks and flames have left their starting state
   for (let i = 0; i < 12; i++) arena.update({ t: (p.t ?? 3) - (11 - i) * 0.05, dt: 0.05, focusX: x, excitement: 0.35 });
   cam.position.set(...p.cam); cam.lookAt(new Vector3(...p.at)); cam.updateMatrixWorld();
+  if (p.shift) cam.setViewOffset(p.w, p.h, -p.shift * p.w, 0, p.w, p.h);
   for (const m of models) { m.root.updateWorldMatrix(true, true); m.updateMotion(cam.position, 0, 0, 0); }
   gr.beginFrame();
   refl?.render(gr.gl, scene, cam, arena.floor);
@@ -139,6 +167,6 @@ async function picture(p: Picture): Promise<string> {
   return url;
 }
 
-declare global { interface Window { portrait: typeof portrait; picture: typeof picture; previewsReady: boolean } }
-window.portrait = portrait; window.picture = picture;
+declare global { interface Window { portrait: typeof portrait; picture: typeof picture; cast: typeof cast; previewsReady: boolean } }
+window.portrait = portrait; window.picture = picture; window.cast = cast;
 window.previewsReady = await loadMotion() || true;

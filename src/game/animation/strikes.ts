@@ -13,6 +13,12 @@ interface Use {
   legs?: number; trunk?: number; head?: number; hands?: number;
   /** how much faster than the recording the wind-up may run; what does not fit is cut off at the front */
   lead?: number;
+  /** share of the stroke that is over at contact: a ball leaves the hand later than the hand is fastest */
+  late?: number;
+  /** the person in the recording jumps: that is taken out again, because the simulation already does it */
+  leaps?: boolean;
+  /** Hands that take a drawn way from frame `from` until they are back in the guard, where the recording would lead them through head or chest. */
+  ways?: (t: Timing) => { hand: 'lh' | 'rh'; from: number; way: readonly (readonly [frame: number, x: number, y: number, z: number, elbow: number])[] }[];
 }
 
 export const STRIKES: Record<string, Use> = {
@@ -25,13 +31,19 @@ export const STRIKES: Record<string, Use> = {
   roundhouse: { clip: 'roundhouse', limb: 'rf', fix: 0.5, hands: 0.5 },
   lunge: { clip: 'cross', limb: 'rh', legs: 1, hands: 0.7 },
   palm: { clip: 'cross', limb: 'rh', legs: 1, hands: 1 },
-  toss: { clip: 'toss', limb: 'rh', fix: 0.6, head: 0.6 },
+  toss: {
+    clip: 'toss', limb: 'rh', fix: 0.6, head: 0.6, late: 0.75,
+    ways: ({ s, a, r }) => [
+      { hand: 'rh', from: 0, way: [[s * 0.4, -0.27, -0.12, -0.1, 0.6], [s * 0.7, -0.2, 0.13, -0.27, 0.9], [s * 0.86, -0.3, 0.2, 0, 0.9], [s, -0.12, 0.07, 0.5, 0.6], [s + 1.6, 0.02, -0.08, 0.61, 0.5], [s + a, 0.12, -0.34, 0.55, 0.4], [s + a + r * 0.35, 0.08, -0.42, 0.42, 0.3], [s + a + r * 0.7, -0.12, -0.28, 0.32, 0.2]] },
+      { hand: 'lh', from: s + a, way: [[s + a + r * 0.3, 0.25, -0.44, 0.08, 0.2], [s + a + r * 0.65, 0.2, -0.3, 0.3, 0.15]] },
+    ],
+  },
   swing: { clip: 'swing', head: 0.7 },
   golf: { clip: 'golf', head: 0.6 },
   slapshot: { clip: 'slapshot', head: 0.6 },
   slam: { clip: 'slam', limb: 'rh', fix: 0.5, legs: 1, head: 0.6 },
   cast: { clip: 'cast', limb: 'rh', legs: 1, head: 1, hands: 1 },
-  airkick: { clip: 'airkick', limb: 'rf', fix: 0.7, head: 0.5, hands: 0.5 },
+  airkick: { clip: 'airkick', limb: 'rf', fix: 0.7, head: 0.5, hands: 0.5, leaps: true },
   point: { clip: 'point', limb: 'rh', legs: 1, head: 1, hands: 1 },
   drink: { clip: 'drink', limb: 'rh', legs: 1, hands: 1, lead: 4 },
 };
@@ -55,14 +67,21 @@ export function timeWarp(xs: number[], ys: number[]): (x: number) => number {
 export function recordedStrike(id: string, drawn: Key[], t: Timing): Key[] | null {
   const u = STRIKES[id], m = u && motion(u.clip);
   if (!u || !m?.t) return null;
-  const [t0, t1, t2, t3] = m.t, from = Math.max(t0, t1 - (t.s / 60) * (u.lead ?? 2.2)), to = Math.min(t3, t2 + (t.r / 60) * 1.8);
+  const [t0, tc, t2, t3] = m.t, t1 = tc + (t2 - tc) * (u.late ?? 0), from = Math.max(t0, t1 - (t.s / 60) * (u.lead ?? 1.7)), to = Math.min(t3, t2 + (t.r / 60) * 1.8);
   // the wind-up gathers speed, so that the limb arrives with the contact frame and not before it
-  const after = timeWarp([t.s, t.s + t.a, t.T], [t1, Math.max(t2, t1 + 0.01), to]), tau = (f: number) => (f < t.s ? from + (t1 - from) * (f / t.s) ** 1.4 : after(f));
-  const pose = () => new Float32Array(POSE_SIZE), first = pose(), last = pose(), hitR = sampleMotion(pose(), m, t1), hitD = sampleClip(pose(), drawn, t.s), d = pose();
+  const after = timeWarp([t.s, t.s + t.a, t.T], [t1, Math.max(t2, t1 + 0.01), to]), tau = (f: number) => (f < t.s ? from + (t1 - from) * (f / t.s) ** 1.25 : after(f));
+  const pose = () => new Float32Array(POSE_SIZE), first = pose(), last = pose(), hitD = sampleClip(pose(), drawn, t.s), d = pose();
+  /** the recording at time `at`, with the hips no higher than in `like` where it jumps */
+  const played = (out: Float32Array, at: number, like: Float32Array) => {
+    sampleMotion(out, m, at);
+    if (u.leaps) { const up = out[P.hipY] - like[P.hipY]; for (const i of [P.hipY, P.lfY, P.rfY]) out[i] -= up; }
+    return out;
+  };
+  const hitR = played(pose(), t1, hitD);
   const mix = (i: number, a: number, b: number, k: number) => a + (isAngle(i) ? wrap(b - a) : b - a) * k;
   /** the recording with the parts that stay drawn */
   const raw = (out: Float32Array, f: number) => {
-    sampleMotion(out, m, tau(f)); sampleClip(d, drawn, f);
+    sampleClip(d, drawn, f); played(out, tau(f), d);
     for (const [list, k] of [[LEGS, u.legs ?? 0], [TRUNK, u.trunk ?? 0], [HEAD, u.head ?? 0], [HANDS, u.hands ?? 0.3]] as const) if (k) for (const i of list) out[i] = mix(i, out[i], d[i], k);
     out[P.lFist] = d[P.lFist]; out[P.rFist] = d[P.rFist];
     return out;
@@ -83,6 +102,10 @@ export function recordedStrike(id: string, drawn: Key[], t: Timing): Key[] | nul
     }
     p[P.lfY] = Math.max(0, p[P.lfY]); p[P.rfY] = Math.max(0, p[P.rfY]);
     keys.push({ f, pose: p, ease: 'lin' });
+  }
+  for (const { hand: h, from: f0, way } of u.ways?.(t) ?? []) {
+    const o = OFFSET[h], x = [f0, ...way.map((k) => k[0]), t.T];
+    for (let i = 0; i < 4; i++) { const at = timeWarp(x, [(keys[f0].pose as Float32Array)[o + i], ...way.map((k) => k[i + 1]), b[o + i]]); for (let f = f0 + 1; f < t.T; f++) (keys[f].pose as Float32Array)[o + i] = at(f); }
   }
   return keys;
 }

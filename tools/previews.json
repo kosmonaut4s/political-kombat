@@ -55,23 +55,15 @@
   "id": "habeck",
   "w": 640,
   "h": 800,
-  "ry": 0.42,
+  "ry": 0.3,
   "span": 0.92,
-  "top": -0.02,
+  "top": 0.03,
   "face": {
    "angry": 0.45
   },
-  "clip": "guard",
-  "x": 0.02,
-  "pose": {
-   "lhY": -0.2,
-   "lhX": 0.1,
-   "lhZ": 0.33,
-   "rhY": -0.22,
-   "rhX": -0.13,
-   "rhZ": 0.26,
-   "hdP": 3
-  }
+  "clip": "sleeves",
+  "f": 40,
+  "x": 0.05
  },
  "portrait_baerbock": {
   "id": "baerbock",
@@ -397,76 +389,136 @@
   ],
   "fov": 36,
   "focus": 0.7,
-  "actors": [
-   {
-    "id": "merkel",
-    "x": 0.6,
-    "z": 1.35,
-    "ry": -0.1,
-    "clip": "raute",
-    "f": 70,
-    "face": {
-     "angry": 0.35
-    }
-   },
-   {
-    "id": "scholz",
-    "x": 0.07,
-    "z": 0.85,
-    "ry": 0.1,
-    "clip": "guard",
-    "pose": {
-     "lhY": -0.3,
-     "rhY": -0.32,
-     "rhX": -0.13,
-     "lhX": 0.1
-    },
-    "face": {
-     "angry": 0.35
-    }
-   },
-   {
-    "id": "merz",
-    "x": 1.17,
-    "z": 0.75,
-    "ry": -0.22,
-    "clip": "adjust",
-    "f": 22,
-    "face": {
-     "angry": 0.4
-    }
-   },
-   {
-    "id": "habeck",
-    "x": -0.5,
-    "z": 0.2,
-    "ry": 0.26,
-    "clip": "guard",
-    "pose": {
-     "lhY": -0.25,
-     "rhY": -0.28,
-     "rhX": -0.12
-    },
-    "face": {
-     "angry": 0.3
-    }
-   },
-   {
-    "id": "soeder",
-    "x": 1.92,
-    "z": 0.2,
-    "ry": -0.5,
-    "clip": "fistup",
-    "f": 50,
-    "face": {
-     "angry": 0.3
-    }
-   }
+  "shift": 0.055
+ },
+ "cast_bosses": {
+  "w": 1600,
+  "h": 860,
+  "scale": 1.6,
+  "cam": [
+   0,
+   1.6,
+   6.2
+  ],
+  "at": [
+   0,
+   1.5,
+   0
+  ],
+  "fov": 8.7,
+  "ambient": 0.3,
+  "exposure": 1.02,
+  "glow": 0.2,
+  "fade": [
+   0.62,
+   0.98
   ],
   "lights": [
    {
+    "color": "#ffe6cc",
+    "power": 2.4,
+    "from": [
+     -1.1,
+     2.9,
+     5.2
+    ]
+   },
+   {
+    "color": "#ff7a2e",
+    "power": 5.0,
+    "from": [
+     4.2,
+     2.4,
+     -3.4
+    ]
+   },
+   {
+    "color": "#ff8d45",
+    "power": 5.0,
+    "from": [
+     -4.2,
+     2.4,
+     -3.4
+    ]
+   },
+   {
+    "color": "#ff5a22",
+    "power": 0.8,
+    "from": [
+     0,
+     -1.5,
+     4
+    ]
+   }
+  ],
+  "actors": [
+   {
+    "id": "putin",
+    "x": -0.52,
+    "z": -0.25,
+    "ry": 0.32,
+    "clip": "bow",
+    "f": 78,
+    "face": {
+     "angry": 0.45
+    },
+    "size": 1.03
+   },
+   {
+    "id": "zelensky",
+    "x": 0.54,
+    "z": -0.25,
+    "ry": -0.3,
+    "clip": "guard",
+    "mirror": true,
+    "pose": {
+     "lhY": -0.2,
+     "lhX": 0.13,
+     "lhZ": 0.34,
+     "rhY": -0.2,
+     "rhX": -0.13,
+     "rhZ": 0.26,
+     "hdP": 3
+    },
+    "face": {
+     "angry": 0.45
+    },
+    "size": 1.03
+   },
+   {
+    "id": "trump",
+    "x": 0.02,
+    "z": 0.3,
+    "ry": -0.12,
+    "clip": "point",
+    "f": 60,
+    "face": {
+     "angry": 0.5
+    }
+   }
+  ]
+ },
+ "cast_group": {
+  "w": 1600,
+  "h": 780,
+  "scale": 1.6,
+  "cam": [
+   0,
+   1.35,
+   5.6
+  ],
+  "at": [
+   0,
+   1.33,
+   0
+  ],
+  "fov": 15.2,
+  "ambient": 0.34,
+  "exposure": 1.02,
+  "lights": [
+   {
     "color": "#ffe2c6",
-    "power": 2.1,
+    "power": 2.3,
     "from": [
      -1.2,
      3.0,
@@ -484,7 +536,7 @@
    },
    {
     "color": "#ff7a2e",
-    "power": 4.5,
+    "power": 4.6,
     "from": [
      4.5,
      2.6,
@@ -493,7 +545,7 @@
    },
    {
     "color": "#ff8d45",
-    "power": 3.2,
+    "power": 4.0,
     "from": [
      -4.5,
      2.4,
@@ -501,53 +553,80 @@
     ]
    }
   ],
-  "giants": [
+  "actors": [
    {
-    "id": "trump",
-    "at": [
-     -19,
-     30,
-     -95
-    ],
-    "size": 36,
-    "opacity": 0.8,
-    "portrait": {
-     "ry": 0.35,
-     "clip": "stand",
-     "span": 0.62,
-     "top": 0.05
+    "id": "merkel",
+    "x": 0,
+    "z": 0.7,
+    "ry": 0,
+    "clip": "raute",
+    "f": 70,
+    "face": {
+     "angry": 0.35
     }
    },
    {
-    "id": "putin",
-    "at": [
-     4,
-     33,
-     -96
-    ],
-    "size": 36,
-    "opacity": 0.8,
-    "portrait": {
-     "ry": 0,
-     "clip": "stand",
-     "span": 0.62,
-     "top": 0.05
+    "id": "scholz",
+    "x": -0.6,
+    "z": 0.3,
+    "ry": 0.12,
+    "clip": "guard",
+    "pose": {
+     "lhY": -0.2,
+     "lhX": 0.13,
+     "lhZ": 0.34,
+     "rhY": -0.2,
+     "rhX": -0.13,
+     "rhZ": 0.26,
+     "hdP": 3
+    },
+    "face": {
+     "angry": 0.35
     }
    },
    {
-    "id": "zelensky",
-    "at": [
-     27,
-     30,
-     -95
-    ],
-    "size": 36,
-    "opacity": 0.8,
-    "portrait": {
-     "ry": -0.35,
-     "clip": "stand",
-     "span": 0.62,
-     "top": 0.05
+    "id": "merz",
+    "x": 0.6,
+    "z": 0.2,
+    "ry": -0.14,
+    "clip": "adjust",
+    "f": 22,
+    "face": {
+     "angry": 0.4
+    }
+   },
+   {
+    "id": "habeck",
+    "x": -1.18,
+    "z": -0.2,
+    "ry": 0.24,
+    "clip": "sleeves",
+    "f": 40,
+    "face": {
+     "angry": 0.3
+    }
+   },
+   {
+    "id": "soeder",
+    "x": 1.2,
+    "z": -0.2,
+    "ry": -0.3,
+    "clip": "guard",
+    "mirror": true,
+    "pose": {
+     "lhY": -0.16,
+     "lhX": 0.13,
+     "lhZ": 0.3,
+     "lWr": 0,
+     "lFist": 1,
+     "lRoll": 25,
+     "rhY": -0.2,
+     "rhX": -0.14,
+     "rhZ": 0.24,
+     "hdP": 3
+    },
+    "face": {
+     "angry": 0.3
     }
    }
   ]

@@ -1,48 +1,26 @@
 import { Color, Group, Matrix4, type Object3D, Quaternion, type Scene, Vector3 } from 'three';
-import { Animator, type Limb, strikingLimb } from '@/game/animation/Animator';
-import type { Timing } from '@/game/animation/clips';
+import { otherHand, strokeOf } from '@/game/animation/aim';
+import { type Limb, strikingLimb } from '@/game/animation/Animator';
+import { Body, type BodyFrame, type Impact } from '@/game/animation/Body';
 import { loadMotion } from '@/game/animation/motion';
 import { CharacterModel, type Expression } from '@/game/characters/CharacterModel';
 import type { CharacterConfig } from '@/game/characters/types';
 import { moveLength } from '@/game/combat/baseMoves';
-import type { FighterDef, FighterState, HitLevel, MoveDef, PropId } from '@/game/combat/types';
-import { ContactShadow, FX_COLOR, SwingTrail } from '@/game/effects/Fx';
+import type { FighterDef, FighterState, MoveDef, PropId } from '@/game/combat/types';
+import { ContactShadow } from '@/game/effects/Fx';
 import { createProp, HELD, type PropInstance } from '@/game/effects/props';
+import { heldLength } from '@/game/effects/props/held';
+import { anchors, limbEnd, OPPOSITE, readAnchors } from '@/game/effects/skills/anchors';
+import type { Anchors } from '@/game/effects/skills/look';
+import { lookOf } from '@/game/effects/skills/looks';
 import { markActor } from './PlanarReflection';
 import type { QualityProfile } from './quality';
 
-export interface ViewTransform {
-  /** added to the simulated position */
-  x: number; y: number; z: number;
-  /** extra rotation of the whole body: yaw in radians, pitch around the hips */
-  yaw: number; pitch: number;
-  /** slapstick deformation */
-  sx: number; sy: number;
-  visible: boolean;
-}
-export const identityTransform = (): ViewTransform => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sx: 1, sy: 1, visible: true });
+export interface FighterFrame extends BodyFrame { face?: Partial<Expression> }
 
-export interface FighterFrame {
-  prev: FighterState;
-  cur: FighterState;
-  alpha: number;
-  /** simulation frames that passed since the last picture (0 during hit-stop) */
-  df: number;
-  dt: number;
-  time: number;
-  /** hit-stop frames left */
-  freeze: number;
-  target: { x: number; eye: number };
-  scene: { clip: string; frame: number; attack?: Timing } | null;
-  transform: ViewTransform;
-  face?: Partial<Expression>;
-}
-
-const SCREEN_LIMB: Record<Limb, Limb> = { hand_l: 'hand_r', hand_r: 'hand_l', foot_l: 'foot_r', foot_r: 'foot_l' };
-const va = new Vector3(), vb = new Vector3(), vc = new Vector3(), inner = new Vector3(), outer = new Vector3(), WHITE = new Color('#fff');
+const va = new Vector3(), vb = new Vector3(), vc = new Vector3(), outer = new Vector3(), WHITE = new Color('#fff'), vRim = new Color(), qa = new Quaternion(), qb = new Quaternion();
 /** Joints that can rest on the floor and how high they are when they do. */
 const SUPPORT: [joint: string, rest: number][] = [['foot_l', 0.09], ['foot_r', 0.09], ['calf_l', 0.07], ['calf_r', 0.07], ['head', 0.13]];
-const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 /** One visible fighter: model, pose, face, held props, limb trails and edge light. */
 export class FighterView {
@@ -50,15 +28,8 @@ export class FighterView {
   readonly group = new Group();
   readonly def: FighterDef;
   readonly cfg: CharacterConfig;
-  /** interpolated position on stage */
-  x = 0;
-  y = 0;
-  eye: number;
-  private anim: Animator;
-  private trail = new SwingTrail();
+  readonly body: Body;
   private shadow = new ContactShadow();
-  private yaw: number;
-  private facing: 1 | -1;
   private held = new Map<PropId, { inst: PropInstance; box: Group; mount: boolean }>();
   private grip = { l: new Group(), r: new Group() };
   private shown: PropId | null = null;
@@ -66,12 +37,14 @@ export class FighterView {
   private flash = 0;
   private flashColor = new Color();
   private rim = new Color();
+  private accent = new Color();
   private face: Expression = { angry: 0.2, pain: 0, smile: 0, blink: 0, open: 0 };
   private hurt = 0;
   private nextBlink = 2;
-  private lastMove = '';
   private drift = { x: 0, y: 0, toX: 0, toY: 0, next: 0 };
   private focus = new Vector3();
+  /** where the bones are now, for effects that hang on them */
+  readonly at: Anchors;
 
   static async load(cfg: CharacterConfig, def: FighterDef, outfit: number, side: 0 | 1, q: QualityProfile): Promise<FighterView> {
     const [model] = await Promise.all([CharacterModel.load(cfg, outfit, q), loadMotion()]);
@@ -82,16 +55,14 @@ export class FighterView {
     this.model = model;
     this.cfg = cfg;
     this.def = def;
-    this.anim = new Animator(cfg, def);
-    this.facing = side ? -1 : 1;
-    this.yaw = (this.facing * Math.PI) / 2;
-    this.eye = model.height * 0.93;
     this.group.add(model.root);
-    this.makeGrips();
+    this.body = new Body(cfg, def, model.rig, model.height, side, this.group, model.root);
+    this.makeGrips(); this.accent.set(cfg.accent);
     markActor(this.group);
+    this.at = anchors(this.body.facing, model.height);
   }
 
-  addTo(scene: Scene) { scene.add(this.group, this.trail.mesh, this.shadow.mesh); }
+  addTo(scene: Scene) { scene.add(this.group, this.shadow.mesh); }
 
   /** Props are mounted in a palm frame: y runs from the little finger to the index finger, z along the fingers. */
   private makeGrips() {
@@ -107,12 +78,18 @@ export class FighterView {
 
   /** World position of a joint after the last update. */
   joint(name: string, out = new Vector3()): Vector3 { return out.copy(this.model.rig.joint(name)).applyMatrix4(this.model.root.matrixWorld); }
+  /** interpolated position on stage */
+  get x(): number { return this.body.x; }
+  get y(): number { return this.body.y; }
+  get eye(): number { return this.body.eye; }
   /** Body height the camera should keep in frame. */
   get height(): number { return this.model.height; }
-  get direction(): 1 | -1 { return this.facing; }
+  get direction(): 1 | -1 { return this.body.facing; }
 
-  onHit(level: HitLevel, heavy: boolean, color: string) { this.anim.onHit(level, heavy); this.flash = heavy ? 1 : 0.65; this.flashColor.set(color).lerp(WHITE, 0.55); this.hurt = heavy ? 1 : 0.6; }
-  onBlock() { this.anim.onBlock(); this.flash = 0.35; this.flashColor.set('#7fb4ff'); }
+  onHit(e: Impact, by: FighterView, color: string) { this.body.struck(e, by.body); by.body.met(); this.flash = e.heavy ? 1 : 0.65; this.flashColor.set(color).lerp(WHITE, 0.3); this.hurt = e.heavy ? 1 : 0.6; }
+  onBlock(e: Pick<Impact, 'y' | 'heavy'>, by: FighterView) { this.body.blocked(e); by.body.met(); this.flash = 0.35; this.flashColor.set('#7fb4ff'); }
+  /** The raised hand of a counter has stopped a blow of `by`. Returns where. */
+  onCatch(by: FighterView): Vector3 { return this.body.catches(by.body); }
   pulse(color: string, k = 1) { this.flash = k; this.flashColor.set(color); }
 
   private showProp(id: PropId | null, floating: boolean, dt: number, time: number) {
@@ -137,73 +114,42 @@ export class FighterView {
     h.box.scale.setScalar(Math.max(0.001, e));
     h.inst.update?.(time);
     if (h.mount) {
-      const g = this.facing < 0 ? this.grip.l : this.grip.r;
+      const g = this.direction < 0 ? this.grip.l : this.grip.r, { tool } = this.body;
       if (h.box.parent !== g) g.add(h.box);
+      // a tool with a way of its own is only carried by the hand
+      if (tool.k > 0) h.box.quaternion.copy(g.getWorldQuaternion(qa)).invert().multiply(this.model.root.getWorldQuaternion(qb)).multiply(tool.turn); else h.box.quaternion.identity();
     } else {
       if (h.box.parent !== this.group) this.group.add(h.box);
-      h.box.position.set(this.facing * 0.62, 1.2 + Math.sin(time * 3) * 0.03, 0.12);
-      h.box.rotation.y = this.facing * 0.7;
+      h.box.position.set(this.direction * 0.62, 1.2 + Math.sin(time * 3) * 0.03, 0.12);
+      h.box.rotation.y = this.direction * 0.7;
     }
   }
 
   update(i: FighterFrame) {
-    const { cur: f, prev, alpha, df, dt, time } = i, xf = i.transform;
-    const jump = Math.abs(f.x - prev.x) > 0.5, a = i.freeze > 0 || jump ? 1 : alpha;
-    this.x = prev.x + (f.x - prev.x) * a;
-    this.y = prev.y + (f.y - prev.y) * a;
-    if (f.facing !== this.facing) { this.facing = f.facing; this.anim.flip(); this.model.rig.settle(); }
-    const want = (this.facing * Math.PI) / 2;
-    this.yaw = jump ? want : damp(this.yaw, want, 17, dt);
+    const { cur: f, alpha, dt, time } = i, xf = i.transform;
+    this.body.update(i);
+    this.model.root.visible = xf.visible;
 
-    const shake = i.freeze > 0 && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN') ? Math.sin(time * 190) * Math.min(0.03, 0.007 * i.freeze) : 0;
-    const dist = Math.max(0.5, Math.abs(i.target.x - this.x));
-    const gaze = Math.max(-22, Math.min(22, (Math.atan2(this.eye + this.y - i.target.eye, dist) * 180) / Math.PI)) * 0.75;
-    const pose = this.anim.update({ f, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, gaze });
-    const root = this.model.root;
-    this.model.setPose(pose, this.facing < 0, dt);
-    this.group.position.set(this.x + shake + xf.x, this.y + xf.y, xf.z);
-    root.visible = xf.visible;
-    root.rotation.set(0, this.yaw + xf.yaw, 0);
-    root.position.set(0, 0, 0);
-    if (xf.pitch) {
-      // tumble around the hips instead of the feet
-      const h = this.model.height * 0.54;
-      root.rotation.set(0, 0, -this.facing * xf.pitch);
-      root.position.set(-Math.sin(this.facing * xf.pitch) * h, h - Math.cos(xf.pitch) * h, 0);
-      root.rotateY(this.yaw + xf.yaw);
-    }
-    root.scale.set(xf.sx, xf.sy, xf.sx);
-    this.group.updateMatrixWorld(true);
-
-    // --- attack dressing: props and trails
+    // --- props
     const m: MoveDef | undefined = !i.scene && f.state === 'ATTACKING' && f.move ? this.def.moves[f.move] : undefined;
     const mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : alpha));
     let prop: PropId | null = null;
     if (m?.prop && mf > 3 && mf < moveLength(m) - m.recovery * 0.35) prop = m.prop;
     const floating = !!m && (m.anim === 'powerup' || m.anim === 'shoulder');
     this.showProp(prop, floating, dt, time);
-    const tag = m ? `${m.id}${f.chain}` : '';
-    const strong = !!m && (m.kind === 'heavy' || m.kind === 'special' || m.kind === 'air');
-    if (m && (m.hits.length > 0 || m.kind === 'heavy') && mf >= m.startup - 4 && mf <= m.startup + m.active + 1) {
-      if (this.lastMove !== tag) { this.lastMove = tag; this.trail.start(m.fx && m.fx !== 'light' && m.fx !== 'heavy' ? FX_COLOR[m.fx] : this.cfg.accent); }
-      this.limbPoints(strikingLimb(m, this.cfg), prop);
-      // during hit-stop the limb stands still, so the ribbon only fades
-      this.trail.update(df > 0, inner, outer, dt, strong ? 1.5 : 0.8);
-    } else {
-      if (!m) this.lastMove = '';
-      this.trail.update(false, inner, outer, dt, strong ? 1.5 : 0.8);
-    }
+    this.anchor(m, mf, prop);
 
     // --- light on the body
     const g = this.model.glow;
     this.flash = Math.max(0, this.flash - dt * 9);
-    g.uHitC.value.copy(this.flashColor).multiplyScalar(this.flash * this.flash * 0.9);
+    g.uHitC.value.copy(this.flashColor).multiplyScalar(this.flash * this.flash * 0.13);
     this.rim.setRGB(0, 0, 0);
     const beat = 0.75 + 0.25 * Math.sin(time * 9);
-    if (f.buffAtk > 0) this.rim.setRGB(1.9 * beat, 0.5 * beat, 0.12 * beat);
-    if (f.buffDef > 0) this.rim.setRGB(this.rim.r + 0.15 * beat, this.rim.g + 0.75 * beat, this.rim.b + 1.9 * beat);
-    if (m?.armor && mf >= m.armor[0] - 3 && mf <= m.armor[1]) this.rim.setRGB(this.rim.r + 1.6, this.rim.g + 1.2, this.rim.b + 0.5);
-    if (m?.kind === 'counter' || m?.counterWindow) this.rim.setRGB(this.rim.r + 0.5 * beat, this.rim.g + 0.9 * beat, this.rim.b + 1.5 * beat);
+    if (f.buffAtk > 0 || f.buffDef > 0) this.rim.copy(this.accent).multiplyScalar(1.1 * beat);
+    const look = lookOf(m), own = look && (look.tint?.main ?? this.accent), guarded = !!m?.armor && mf >= m.armor[0] - 3 && mf <= m.armor[1], waits = m?.kind === 'counter' || !!m?.counterWindow;
+    if (own && (guarded || waits)) this.rim.add(vRim.copy(own).multiplyScalar(waits ? 0.75 * beat : 1.1));
+    else if (guarded) this.rim.setRGB(this.rim.r + 1.6, this.rim.g + 1.2, this.rim.b + 0.5);
+    else if (waits) this.rim.setRGB(this.rim.r + 0.5 * beat, this.rim.g + 0.9 * beat, this.rim.b + 1.5 * beat);
     if (f.state === 'DODGING') this.rim.setRGB(0.35, 0.5, 0.8);
     g.uRimC.value.lerp(this.rim, Math.min(1, dt * 14));
 
@@ -211,6 +157,14 @@ export class FighterView {
     this.updateEyes(i, dt, time);
     this.shadow.mesh.visible = xf.visible;
     if (xf.visible) this.ground(xf.sx);
+  }
+
+  /** The limb that strikes at frame `mf`, for somebody who faces right. */
+  private striker(m: MoveDef, mf: number): Limb { const l = strikingLimb(m, this.cfg); return m.hits.length > 1 && otherHand(m, strokeOf(m, mf)) ? OPPOSITE[l] : l; }
+  private anchor(m: MoveDef | undefined, mf: number, prop: PropId | null) {
+    const a = this.at, l = m ? this.striker(m, mf) : 'hand_r';
+    readAnchors(a, this.body, l);
+    this.limbEnd(l, prop, m?.anim); a.tip.copy(outer); a.held = prop ?? l;
   }
 
   /** Lays the soft shadow under whatever is close to the floor: the feet of a standing figure, the whole length of a lying one. */
@@ -228,24 +182,19 @@ export class FighterView {
   strikePoint(f: FighterState, out: Vector3): boolean {
     const m = f.state === 'ATTACKING' && f.move ? this.def.moves[f.move] : undefined;
     if (!m || m.hits.length === 0 || m.kind === 'grab') return false;
-    this.limbPoints(strikingLimb(m, this.cfg), m.prop ?? null);
+    const { tool } = this.body;
+    // a long tool meets the opponent somewhere along its length
+    if (tool.k > 0 && tool.near) { out.copy(tool.touched ? tool.touch : tool.close); return true; }
+    this.limbEnd(this.striker(m, f.mf), m.prop ?? null, m.anim);
     out.copy(outer);
     return true;
   }
 
-  private limbPoints(l: Limb, prop: PropId | null) {
-    const limb = this.facing < 0 ? SCREEN_LIMB[l] : l, s = limb.slice(-1);
-    if (limb.startsWith('hand')) {
-      this.joint(`lowerarm_${s}`, va); this.joint(limb, vb);
-      if (prop && HELD[prop]) {
-        const g = s === 'l' ? this.grip.l : this.grip.r;
-        outer.set(0, HELD[prop]!.position[1] + HELD[prop]!.scale * 0.45, 0).applyMatrix4(g.matrixWorld);
-        inner.copy(vb).lerp(outer, 0.45);
-      } else { outer.copy(vb).addScaledVector(va.sub(vb), -0.42); inner.copy(vb).addScaledVector(va, 0.5); }
-    } else {
-      this.joint(`calf_${s}`, va); this.joint(limb, vb);
-      outer.copy(vb).addScaledVector(va.sub(vb), -0.3); inner.copy(vb).addScaledVector(va, 0.45);
-    }
+  /** Puts the point somebody strikes with into `outer`. */
+  private limbEnd(l: Limb, prop: PropId | null, anim?: string) {
+    // something that is simply held ends where it was made to end
+    if (prop && HELD[prop] && l.startsWith('hand') && anim !== 'shoulder' && this.body.tool.k <= 0) outer.set(0, heldLength(prop), 0).applyMatrix4(((l === 'hand_l') === (this.direction > 0) ? this.grip.l : this.grip.r).matrixWorld);
+    else limbEnd(this.body, l, anim, !!prop && !!HELD[prop], outer);
   }
 
   private updateFace(i: FighterFrame, m: MoveDef | undefined, mf: number, dt: number, time: number) {
@@ -271,7 +220,6 @@ export class FighterView {
 
   /** The eyes stay on the opponent, with the small jumps real eyes make while they fixate something. */
   private updateEyes(i: FighterFrame, dt: number, time: number) {
-    if (!this.model.motion) return;
     const f = i.cur, d = this.drift, dazed = f.state === 'DIZZY' || f.state === 'KNOCKDOWN' || f.state === 'DEFEAT';
     if (time > d.next) {
       const k = dazed ? 0.22 : 0.035;
@@ -285,7 +233,7 @@ export class FighterView {
   }
 
   dispose() {
-    this.group.removeFromParent(); this.trail.mesh.removeFromParent(); this.shadow.mesh.removeFromParent();
-    this.trail.dispose(); this.shadow.dispose(); this.model.dispose();
+    this.group.removeFromParent(); this.shadow.mesh.removeFromParent();
+    this.shadow.dispose(); this.model.dispose();
   }
 }
