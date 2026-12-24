@@ -39,7 +39,7 @@ async function convert(rt, kind, c) {
   const get = (f) => { const m = rec.at(f, c.sigma ?? 1.4); return c.mirror ? mirrored(m) : m; };
   const loop = kind === 'bounce' || kind === 'sway' || kind === 'cycle' || (kind === 'act' && c.t.length === 3), T = [...c.t];
   if (c.seek) T[T.length - 1] = seekLoop(rec, T.at(-2), T.at(-1), c.seek);
-  const from = T[0], to = T.at(-1), loopFrom = loop ? T.at(-2) : from, fade = loop ? (c.fade ?? (kind === 'cycle' ? 10 : 36)) : 0;
+  const from = T[0], to = T.at(-1), loopFrom = loop ? T.at(-2) : from, fade = loop ? (c.fade ?? (kind === 'cycle' ? 10 : kind === 'act' ? 48 : 36)) : 0;
   // grid: the moment of contact lies exactly on a sample
   const pin = kind === 'strike' ? T[1] : loopFrom, first = pin - Math.floor((pin - from) / step + 1e-6) * step, frames = [];
   for (let f = first; f <= to + 1e-6; f += step) frames.push(f);
@@ -80,7 +80,7 @@ async function convert(rt, kind, c) {
     prev = rt.solve(x, o, prev); miss += rt.error(prev, x, o); return prev;
   });
   // loops: the last pictures fade into those that lead to the first one
-  const n0 = pre.length, L = Math.min(n0, Math.floor(fade / step)), N = frames.length, keep = poses.slice(n0).map((p) => Array.from(p)), start = at(loopFrom) - n0;
+  const n0 = pre.length, N = frames.length, keep = poses.slice(n0).map((p) => Array.from(p)), start = at(loopFrom) - n0, L = Math.min(n0 + start, Math.floor(fade / step));
   if (loop) {
     for (const i of ANGLES) for (let k = 0; k < keep.length; k++) if (k) keep[k][i] = keep[k - 1][i] + wrap(keep[k][i] - keep[k - 1][i]);
     for (let k = 0; k <= L; k++) { const w = smooth(k / L), a = keep[N - 1 - L + k], b = poses[n0 + start - L + k]; for (let i = 0; i < a.length; i++) { let y = b[i]; if (isAngle.has(i)) y = a[i] + wrap(y - a[i]); a[i] += (y - a[i]) * w; } }
@@ -98,7 +98,7 @@ async function convert(rt, kind, c) {
   if (kind === 'strike') info.t = [0, (T[1] - first) / 120, (T[2] - first) / 120, (keep.length - 1) / fps];
   if (kind === 'act') info.loop = loop ? start / fps : undefined;
   if (kind === 'cycle') info.dist = +(c.speed * (keep.length / fps)).toFixed(3);
-  for (const k of ['air', 'fist', 'speed']) if (c[k] !== undefined && kind !== 'cycle') info[k] = c[k];
+  for (const k of ['air', 'fist', 'speed', 'arms']) if (c[k] !== undefined && kind !== 'cycle') info[k] = c[k];
   return { info, poses: keep, miss: miss / m.length, t: T };
 }
 

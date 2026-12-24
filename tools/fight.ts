@@ -11,7 +11,7 @@ interface Film {
   arena?: FightConfig['arena']; ids?: [string, string]; outfits?: [number, number]; skill?: number; seed?: number; quality?: QualityId;
   control?: [FightPlayer['control'], FightPlayer['control']];
   w: number; h: number; cols: number;
-  /** simulated frames before the first picture (not rendered) */
+  /** simulated frames before the first picture (not rendered; the view only follows the last ones and everything after a knock-out) */
   skip?: number; every: number; count: number;
   /** "10-14:RIGHT+LP" style script for player one */
   script?: string; script2?: string;
@@ -58,7 +58,7 @@ async function film(o: Film) {
   const g = out.getContext('2d')!, log: string[] = [];
   const invalid: Record<string, number> = {};
   let f = 0, drawMs = 0;
-  for (; f < (o.skip ?? 0); f++) { if ((o.skip ?? 0) - f > 90) step(s.state, [a(f), b(f)], s.env); else { s.tick([a(f), b(f)]); s.view.advance(s.state, s.state, 1, 1, 1 / 60); } }
+  for (; f < (o.skip ?? 0); f++) { if ((o.skip ?? 0) - f > 90 && !/^(ko|fini|over)/.test(s.state.phase)) step(s.state, [a(f), b(f)], s.env); else { s.tick([a(f), b(f)]); s.view.advance(s.state, s.state, 1, 1, 1 / 60); } }
   for (let i = 0; i < o.count; i++) {
     for (let n = 0; n < o.every; n++, f++) { s.tick([a(f), b(f)]); if (n < o.every - 1) s.view.advance(s.state, s.state, 1, 1, 1 / 60); }
     const t = performance.now();

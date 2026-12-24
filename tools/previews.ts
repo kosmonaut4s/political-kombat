@@ -1,7 +1,8 @@
 /** Build tool: renders the pictures of the menus from the game's own models. Driven by tools/render-previews.mjs. */
-import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, type Fog, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, AdditiveBlending, AmbientLight, CanvasTexture, Color, DirectionalLight, type Fog, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { sceneClip, STANCES } from '@/game/animation/clips';
+import { sampleAct } from '@/game/animation/life';
 import { loadMotion, motion, sampleMotion } from '@/game/animation/motion';
 import { patch, POSE_SIZE, type PosePatch, sampleClip } from '@/game/animation/pose';
 import { loadArena } from '@/game/arenas';
@@ -16,13 +17,15 @@ import { PROFILES } from '@/game/rendering/quality';
 /** `clip` is a drawn scene, `act` a recording (f in seconds) */
 interface Actor { id: string; outfit?: number; clip?: string; act?: string; f?: number; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; pose?: PosePatch }
 interface Light { color: string; power: number; from: [number, number, number] }
-interface Picture { arena: ArenaId; w: number; h: number; scale?: number; t?: number; quality?: 'HIGH' | 'ULTRA'; cam: [number, number, number]; at: [number, number, number]; fov: number; focus?: number; actors?: Actor[]; exposure?: number; q?: number; lights?: Light[] }
+interface Picture { arena: ArenaId; w: number; h: number; scale?: number; t?: number; quality?: 'HIGH' | 'ULTRA'; cam: [number, number, number]; at: [number, number, number]; fov: number; focus?: number; actors?: Actor[]; giants?: Giant[]; exposure?: number; q?: number; lights?: Light[] }
+/** Huge figure in the clouds behind the buildings, `size` metres high. */
+interface Giant { id: string; at: [number, number, number]; size: number; opacity: number; portrait?: Partial<Portrait> }
 interface Portrait { id: string; w: number; h: number; scale?: number; clip?: string; act?: string; f?: number; ry?: number; span?: number; top?: number; x?: number; face?: Partial<Expression>; q?: number; pose?: PosePatch }
 
 const pose = new Float32Array(POSE_SIZE);
 function apply(m: CharacterModel, a: Pick<Actor, 'clip' | 'act' | 'f' | 'mirror' | 'face' | 'pose'>) {
   const act = a.act ? motion(a.act) : null;
-  if (act) sampleMotion(pose, act, a.f ?? 0);
+  if (act) (act.kind === 'act' ? sampleAct : sampleMotion)(pose, act, a.f ?? 0);
   else if (a.clip === 'guard') pose.set(STANCES[m.config.stance]);
   else sampleClip(pose, sceneClip(a.clip ?? 'stand', m.config.stance), a.f ?? 0);
   if (a.pose) pose.set(patch(pose, a.pose));
@@ -75,6 +78,25 @@ async function portrait(p: Portrait): Promise<string> {
   return url;
 }
 
+/** The portrait of a figure as glowing embers. It only adds light, so the clouds show through and dark cloth vanishes. */
+async function giant(g: Giant): Promise<Mesh> {
+  const img = await createImageBitmap(await (await fetch(await portrait({ id: g.id, w: 1024, h: 1024, scale: 1, q: 1, ...g.portrait }))).blob());
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, ramp = ['#000000', '#5a0d06', '#d8401a', '#ffa35a', '#ffe2b8'].map((v) => new Color(v).convertLinearToSRGB());
+  c.width = c.height = 1024;
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, 1024, 1024), p = d.data, mix = new Color();
+  for (let i = 0; i < p.length; i += 4) {
+    const y = i / 4096 / 1024, light = ((p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) / 255) ** 2 * (1 - Math.min(1, Math.max(0, (y - 0.62) / 0.36))), t = Math.min(3.999, light * 4), n = Math.floor(t);
+    mix.lerpColors(ramp[n], ramp[n + 1], t - n);
+    p[i] = mix.r * 255; p[i + 1] = mix.g * 255; p[i + 2] = mix.b * 255;
+  }
+  x.putImageData(d, 0, 0);
+  const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
+  const m = new Mesh(new PlaneGeometry(g.size, g.size), new MeshBasicMaterial({ map, transparent: true, opacity: g.opacity, blending: AdditiveBlending, depthWrite: false, fog: false }));
+  m.position.set(...g.at);
+  return m;
+}
+
 // ---------------------------------------------------------------- pictures inside an arena
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 let gr: GameRenderer | null = null;
@@ -103,6 +125,7 @@ async function picture(p: Picture): Promise<string> {
     m.root.position.set(a.x ?? 0, 0, a.z ?? 0); m.root.rotation.y = a.ry ?? 0;
     markActor(m.root); scene.add(m.root); models.push(m);
   }
+  for (const g of p.giants ?? []) scene.add(await giant(g));
   // a few steps so that flags, sparks and flames have left their starting state
   for (let i = 0; i < 12; i++) arena.update({ t: (p.t ?? 3) - (11 - i) * 0.05, dt: 0.05, focusX: x, excitement: 0.35 });
   cam.position.set(...p.cam); cam.lookAt(new Vector3(...p.at)); cam.updateMatrixWorld();

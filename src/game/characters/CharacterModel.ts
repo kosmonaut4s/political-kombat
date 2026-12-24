@@ -37,7 +37,7 @@ export class CharacterModel {
     this.outfit = outfit;
     this.root.add(scene);
     let height = 1.75, info: SculptInfo | null = null;
-    const bind = new Map<string, Matrix4>();
+    const bind = new Map<string, Matrix4>(), body: SkinnedMesh[] = [];
     scene.traverse((o) => {
       if (typeof o.userData.height === 'number') height = o.userData.height as number;
       if (o.userData.face) info = o.userData as unknown as SculptInfo;
@@ -45,6 +45,7 @@ export class CharacterModel {
       const m = o as SkinnedMesh;
       if (!m.isSkinnedMesh) return;
       const name = o.name.replace(/^m_/, '').replace(/_\d+$/, '');
+      body.push(m);
       const mat = mats.byName[name];
       if (mat) m.material = mat;
       m.castShadow = !['brows', 'lashes', 'eyes', 'teeth', 'stubble', 'crop'].includes(name);
@@ -57,6 +58,7 @@ export class CharacterModel {
     });
     this.height = height;
     this.rig = new PoseRig(scene, height, bind);
+    this.rig.measure(body);
     if (info) this.motion = new SculptMotion((mats as SculptSet).uniforms, info, this.bone('head'), this.bone('pelvis'), bind);
   }
 
@@ -69,7 +71,7 @@ export class CharacterModel {
     this.mats.dress(this.config.outfits[this.outfit]);
   }
 
-  setPose(p: Pose, mirror: boolean) { this.rig.apply(mirror ? mirrorPose(this.mirrored, p) : p); }
+  setPose(p: Pose, mirror: boolean, dt = 0) { this.rig.apply(mirror ? mirrorPose(this.mirrored, p) : p, dt); }
 
   setFace(e: Expression) {
     for (const m of this.faces) {

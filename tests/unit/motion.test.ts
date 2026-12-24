@@ -33,6 +33,13 @@ describe('recorded movements', () => {
       last.set(now);
     }
   });
+  it.each(clips.filter(([, m]) => m.kind === 'cycle' || m.kind === 'sway' || m.kind === 'bounce' || m.loop !== undefined))('%s runs on at its seam as if it had none', (_id, m) => {
+    const start = m.kind === 'act' ? Math.round((m.loop ?? 0) * m.fps) : 0, at = (i: number) => sampleMotion(new Float32Array(POSE_SIZE), m, i / m.fps);
+    const step = (a: Float32Array, b: Float32Array) => Math.max(...[P.hipX, P.lhX, P.rhX, P.lfX, P.rfX].map((c) => Math.hypot(a[c] - b[c], a[c + 1] - b[c + 1], a[c + 2] - b[c + 2])));
+    let usual = 0;
+    for (let i = start; i + 1 < m.n; i++) usual = Math.max(usual, step(at(i), at(i + 1)));
+    expect(step(at(m.n - 1), at(start))).toBeLessThanOrEqual(usual * 1.05 + 0.002);
+  });
   it('every recording is used and every fighter has an entrance and a victory', () => {
     const known = (id: string) => !!motion(id) || SCENE_ANIMS.includes(id);
     for (const c of ROSTER) for (const id of [c.intro, c.victory, c.defeat]) expect(known(id), `${c.id}: ${id}`).toBe(true);

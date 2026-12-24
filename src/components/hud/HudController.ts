@@ -27,6 +27,7 @@ export class HudController {
     this.root = root;
     this.info = info;
     for (const e of root.querySelectorAll<HTMLElement>('[data-hud]')) this.el.set(e.dataset.hud!, e);
+    this.el.set('root', root);
   }
 
   private set(id: string, prop: 'text' | 'show' | 'x' | 'cls' | 'x2', value: string) {
@@ -65,7 +66,9 @@ export class HudController {
     this.set('bars', 'show', s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over' ? '0' : '1');
     this.set('intro0', 'show', s.phase === 'intro' && s.pf > 8 && s.pf < 78 ? '1' : '0');
     this.set('intro1', 'show', s.phase === 'intro' && s.pf > 90 ? '1' : '0');
-    this.set('film', 'cls', s.phase === 'intro' || s.phase === 'finisher' ? 'on' : 'off');
+    const film = s.phase === 'intro' || s.phase === 'finisher';
+    this.set('film', 'cls', film ? 'on' : 'off');
+    this.set('root', 'cls', film ? 'film' : 'play');
   }
 
   private event(e: SimEvent, s: MatchState) {

@@ -3,7 +3,7 @@ import { moveLength } from '@/game/combat/baseMoves';
 import { DODGE_FRAMES, GRAVITY, JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterDef, FighterState, HitLevel, MoveDef, StateId } from '@/game/combat/types';
 import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing } from './clips';
-import { guardLife, STAND_IN, standLife, tire } from './life';
+import { guardLife, sampleAct, STAND_IN, standLife, tire } from './life';
 import { motion, motionLength, onMotion, sampleMotion, wrap } from './motion';
 import { lerpPose, mirrorPose, P, type Pose, POSE_SIZE, sampleClip } from './pose';
 
@@ -169,14 +169,12 @@ export class Animator {
   /** Intro, victory or finisher scene: a recorded act, or drawn key poses with the weight shifts of a standing person. */
   private perform(p: Pose, id: string, frame: number, time: number) {
     const m = motion(id);
-    if (m?.kind === 'act') {
-      sampleMotion(p, m, (frame / 60) * (m.speed ?? 1));
-      p[P.lFist] = p[P.rFist] = m.fist ?? 0.3;
-      return;
-    }
-    const clip = STAND_IN[id] ?? id;
-    sampleClip(p, sceneClip(clip, this.cfg.stance), frame);
-    standLife(p, this.clock(time), clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9);
+    if (m?.kind === 'act') { sampleAct(p, m, frame / 60); return; }
+    const clip = STAND_IN[id] ?? id, down = clip === 'knockdown' || clip === 'collapse';
+    // legs that stick out of the floor never stop kicking
+    sampleClip(p, sceneClip(clip, this.cfg.stance), clip === 'stuck' ? 60 * Math.abs(((frame / 60 + 1) % 2) - 1) : frame);
+    standLife(p, this.clock(time), down || clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9);
+    if (down) tire(p, this.clock(time), 0.35);
   }
 
   /** Picks the recorded fall for a launch; a body that is hit again in the air does not come upright. */

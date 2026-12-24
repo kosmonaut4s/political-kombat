@@ -1,11 +1,15 @@
-import { Bone, Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { Bone, Euler, Matrix4, Object3D, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { P, type Pose } from './pose';
+import { Trunk } from './trunk';
 
 const D = Math.PI / 180;
 const REF_HEIGHT = 1.75;
 const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
 
 interface Limb { a: string; b: string; c: string; l1: number; l2: number; side: 1 | -1; restA: Quaternion; restB: Quaternion }
+
+/** Shoulder of an arm and the spot its hand is to reach. */
+interface Reach { shoulder: Vector3; target: Vector3 }
 
 /** Joint pair whose bending and twisting is spread over extra bones. `rel` and `axis` describe the modelled pose in the parent's frame. */
 interface Helper { parent: string; bone: string; rel: Quaternion; relInv: Quaternion; axis: Vector3; half: Bone; twist?: Bone }
@@ -30,6 +34,14 @@ export const HELPERS = [
   ['knee_h', null, 'thigh', 'calf', 'foot'],
 ] as const;
 const ROLL = { plain: 0.45, fore: 0.1, cuff: 0.62 };
+/** how far an upper arm may point backwards, 1 = straight back */
+const REACH_BACK = 0.58;
+/** the same for the line from shoulder to hand: from here on it is held back, and this is the most it reaches */
+const HAND_BACK = { from: 0.3, to: 0.6 };
+/** share of its length that a single raised arm with an open hand may stretch to */
+const RAISED = 0.68;
+/** how fast an elbow may swing around the line from shoulder to hand, in radians per second */
+const SWING = 23;
 
 /** Where the elbow points for -2..3: up behind, behind the back, down, outwards, forwards, across the chest. Drawn poses use 0..2. */
 const ELBOW = [[-0.6, 0.9, -0.5], [-1, -0.35, -0.6], [0.25, -1, -0.35], [1.2, -0.05, -0.35], [0.48, 0.15, 1.15], [-0.7, 0.6, 0.9]];
@@ -38,6 +50,50 @@ function elbowPole(f: number, side: number): Vector3 {
   // squared outward share between "outwards" and "forwards" keeps the drawn poses as they were
   const px = i === 3 ? (0.25 + 0.95) * (1 - t * 0.6) : a[0] + (b[0] - a[0]) * t;
   return new Vector3(side * px, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+}
+/**
+ * The elbow follows an arm that points backwards: behind it when it hangs, above it when it is raised to the back. Drawn poses
+ * only know "down" there, which would turn the upper arm inside out. In front of the body the pole stays as it is.
+ */
+function elbowBehind(pole: Vector3, line: Vector3, chest: Quaternion, side: number): Vector3 {
+  const inv = chest.clone().invert(), d = line.clone().applyQuaternion(inv), t = Math.min(1, Math.max(0, (-d.z - 0.08) / 0.3)), w = t * t * (3 - 2 * t);
+  if (w === 0) return pole;
+  const natural = new Vector3(side * 0.35, 0, -1).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), d)).applyQuaternion(chest);
+  natural.addScaledVector(line, -natural.dot(line)).normalize();
+  const p = pole.clone().addScaledVector(line, -pole.dot(line)), a = Math.atan2(natural.clone().cross(p).dot(line), natural.dot(p)), max = Math.PI + (0.75 - Math.PI) * w;
+  if (Math.abs(a) <= max) return pole;
+  // the further beyond the limit, the closer to the natural direction: so the elbow does not flip from one side to the other
+  return natural.applyAxisAngle(line, (Math.sign(a) * max * (Math.PI - Math.abs(a))) / (Math.PI - max));
+}
+/**
+ * Keeps a hand from getting further behind its shoulder than a person can reach. Drawn poses place the hands next to the
+ * fighter, not next to the chest, so a body that is spun around by a blow leaves them behind: the arm then trails along,
+ * stretched and swung out to the side. `length` is that of the whole arm.
+ */
+export function holdBack(target: Vector3, shoulder: Vector3, chest: Quaternion, side: number, length: number): Vector3 {
+  const d = target.clone().sub(shoulder), l = d.length();
+  if (l < 1e-6) return target;
+  d.divideScalar(l).applyQuaternion(chest.clone().invert());
+  const { from, to } = HAND_BACK, back = -d.z;
+  if (back <= from) return target;
+  const kept = from + (to - from) * (1 - Math.exp((from - back) / (to - from))), more = back - kept, x = d.x + side * more * 1.3, y = d.y - more * 0.25;
+  const r = Math.sqrt(1 - kept * kept) / Math.max(1e-6, Math.hypot(x, y)), u = Math.min(1, more / 0.25), far = l + Math.max(0, length * 0.94 - l) * u * u * (3 - 2 * u);
+  return target.copy(d.set(x * r, y * r, -kept).multiplyScalar(far).applyQuaternion(chest)).add(shoulder);
+}
+const ramp = (x: number, from: number, to: number) => { const t = Math.min(1, Math.max(0, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
+/** How steeply the line from shoulder to hand points upwards, in degrees. */
+const steep = (shoulder: Vector3, hand: Vector3) => Math.asin(Math.min(1, Math.max(-1, (hand.y - shoulder.y) / Math.max(1e-6, hand.distanceTo(shoulder))))) / D;
+/**
+ * A single stretched arm with an open hand, raised to the front, could pass for a banned salute in a still picture, even when it
+ * is only a dance step or a stumble. Returns how much an arm is like that, 0..1; it is then bent, with the elbow down, so that
+ * the bend shows from every side. Fists, pointing fingers, bent wrists and two raised arms are left alone.
+ */
+function saluting(shoulder: Vector3, hand: Vector3, other: Reach, fist: number, wrist: number, chest: Quaternion, length: number): number {
+  const l = hand.distanceTo(shoulder);
+  if (l < length * 0.45 || fist >= 0.95 || Math.abs(wrist) >= 70) return 0;
+  const up = steep(shoulder, hand), up2 = steep(other.shoulder, other.target), front = hand.clone().sub(shoulder).dot(new Vector3(0, 0, 1).applyQuaternion(chest)) / l;
+  const both = ramp(up2, -6, 2) * ramp(up2 - up, -36, -20) * ramp(other.target.distanceTo(other.shoulder) / length, 0.5, 0.64);
+  return ramp(l / length, 0.45, 0.6) * ramp(up, -12, 2) * (1 - ramp(up, 76, 86)) * (1 - both) * (1 - ramp(fist, 0.7, 0.95)) * (1 - ramp(Math.abs(wrist), 50, 70)) * ramp(front, -0.45, -0.25);
 }
 /** Knee direction from the foot's yaw and the knee value; beyond +-2.5 the knee keeps turning until it points backwards. */
 function kneePole(yaw: number, kn: number, side: number): Vector3 {
@@ -54,6 +110,10 @@ function kneePole(yaw: number, kn: number, side: number): Vector3 {
  */
 export class PoseRig {
   readonly scale: number;
+  /** body volume that hands and sleeves stay out of */
+  trunk: Trunk | null = null;
+  /** keeps shoulders and elbows within what a person can do; the converter of the recordings needs the arms exactly as written */
+  limits = true;
   private bones = new Map<string, Bone>();
   private rest = new Map<string, Vector3>();
   private world = new Map<string, Quaternion>();
@@ -65,6 +125,9 @@ export class PoseRig {
   private toe: number;
   private helpers: Helper[] = [];
   private cuffs: Partial<Record<'l' | 'r', { bone: Bone; axis: Vector3 }>> = {};
+  /** where the elbows pointed in the last picture, as seen from the chest */
+  private elbows: Partial<Record<'l' | 'r', Vector3>> = {};
+  private dt = 0;
 
   /** `bind` holds the model-space matrices of the pose the mesh was sculpted in; only figures with extra bones need it. */
   constructor(root: Object3D, height: number, bind?: ReadonlyMap<string, Matrix4>) {
@@ -107,6 +170,9 @@ export class PoseRig {
     if (bind && this.bones.has('shoulder_h_l')) this.initHelpers(bind);
   }
 
+  /** Measures the figure's body, so that its arms go around it. */
+  measure(meshes: readonly SkinnedMesh[]) { this.trunk = Trunk.measure(meshes, this.rest, this.scale); }
+
   private initHelpers(bind: ReadonlyMap<string, Matrix4>) {
     const rot = (n: string) => new Quaternion().setFromRotationMatrix(bind.get(n)!), at = (n: string) => new Vector3().setFromMatrixPosition(bind.get(n)!);
     for (const s of ['l', 'r'] as const) {
@@ -143,6 +209,8 @@ export class PoseRig {
 
   /** Model-space position of a joint after the last `apply`. */
   joint(name: string): Vector3 { return this.pos.get(name)!; }
+  /** Model-space rotation of a bone after the last `apply`. */
+  turn(name: string, out: Quaternion): Quaternion { return out.copy(this.world.get(name)!); }
 
   private set(name: string, parent: string, q: Quaternion) {
     const b = this.bones.get(name)!;
@@ -180,8 +248,13 @@ export class PoseRig {
     return out.setFromEuler(e.set(p * D, y * D, r * D, 'YXZ'));
   }
 
-  apply(p: Pose) {
+  /** Forgets the last picture: after a cut or a change of sides the arms start afresh. */
+  settle() { this.elbows = {}; }
+
+  /** `dt` is the time since the last picture in seconds; without it the pose stands on its own. */
+  apply(p: Pose, dt = 0) {
     const k = this.scale;
+    this.dt = dt;
     const R = this.euler(p[P.rtP], p[P.rtYaw], p[P.rtR]);
     const root = this.pos.get('Root')!.set(0, 0, 0);
     this.world.get('Root')!.identity();
@@ -206,25 +279,93 @@ export class PoseRig {
     this.set('head', 'neck_01', head);
 
     const anchor = this.pos.get('neck_01')!.clone();
-    this.arm('l', p, P.lhX, anchor, R, chest, k);
-    this.arm('r', p, P.rhX, anchor, R, chest, k);
+    this.trunk?.place(this.pos, this.world);
+    const l = this.goal('l', p, P.lhX, anchor, R, chest), r = this.goal('r', p, P.rhX, anchor, R, chest);
+    this.arm('l', p, P.lhX, l, r, R, chest);
+    this.arm('r', p, P.rhX, r, l, R, chest);
     this.leg('l', p, P.lfX, hip, lift, R, k);
     this.leg('r', p, P.rfX, hip, lift, R, k);
     if (this.helpers.length) this.updateHelpers();
   }
 
-  private arm(s: 'l' | 'r', p: Pose, o: number, anchor: Vector3, R: Quaternion, chest: Quaternion, k: number) {
+  /** What the pose asks of a hand, before the body and the limits of the joints are taken into account. */
+  private goal(s: 'l' | 'r', p: Pose, o: number, anchor: Vector3, R: Quaternion, chest: Quaternion): Reach {
+    const target = new Vector3(p[o], p[o + 1], p[o + 2]).multiplyScalar(this.scale).applyQuaternion(R).add(anchor);
+    const shoulder = this.rest.get(`upperarm_${s}`)!.clone().sub(this.rest.get('spine_03')!).applyQuaternion(chest).add(this.pos.get('spine_03')!);
+    return { shoulder, target };
+  }
+
+  private arm(s: 'l' | 'r', p: Pose, o: number, own: Reach, other: Reach, R: Quaternion, chest: Quaternion) {
+    const { target, shoulder } = own, limb = s === 'l' ? this.limbs.la : this.limbs.ra, length = limb.l1 + limb.l2;
+    const pole = elbowPole(p[o + 3], limb.side).applyQuaternion(R);
+    if (this.limits) holdBack(target, shoulder, chest, limb.side, length);
+    this.trunk?.widen(target, new Vector3());
+    this.reach(s, p, o, target, pole, chest);
+    const at = this.pos.get(limb.a)!, hand = this.pos.get(limb.c)!, w = this.limits ? saluting(at, hand, other, p[o + 6], p[o + 5], chest, length) : 0;
+    if (w > 0.01) {
+      target.copy(hand).addScaledVector(at.clone().sub(hand).normalize(), Math.max(0, hand.distanceTo(at) - length * RAISED) * w);
+      pole.normalize().lerp(new Vector3(0, -1, 0), w).normalize();
+      this.reach(s, p, o, target, pole, chest);
+    }
+    for (let i = 0; i < 3 && this.trunk && this.avoid(s, target, pole, chest); i++) this.reach(s, p, o, target, pole, chest);
+    this.steady(s, p, o, target, chest);
+  }
+
+  /** An elbow swings round, it does not jump, not even where the way around the body changes sides. */
+  private steady(s: 'l' | 'r', p: Pose, o: number, target: Vector3, chest: Quaternion) {
+    const limb = s === 'l' ? this.limbs.la : this.limbs.ra, shoulder = this.pos.get(limb.a)!, line = this.pos.get(limb.c)!.clone().sub(shoulder).normalize();
+    const last = this.elbows[s], now = this.pos.get(limb.b)!.clone().sub(shoulder);
+    now.addScaledVector(line, -now.dot(line));
+    // the elbow of a stretched arm points nowhere in particular
+    if (now.length() < 0.012 * this.scale) return;
+    now.normalize();
+    if (last && this.dt > 0) {
+      const was = last.clone().applyQuaternion(chest);
+      was.addScaledVector(line, -was.dot(line));
+      if (was.lengthSq() > 0.04) {
+        was.normalize();
+        const a = Math.atan2(was.clone().cross(now).dot(line), was.dot(now)), most = SWING * this.dt;
+        if (Math.abs(a) > most) { now.copy(was).applyAxisAngle(line, Math.sign(a) * most); this.reach(s, p, o, target, now, chest, true); }
+      }
+    }
+    this.elbows[s] = now.applyQuaternion(chest.clone().invert());
+  }
+
+  /** Moves the goal of a hand out of the body until wrist, knuckles and sleeve are free, and turns the elbow to the side. */
+  private avoid(s: 'l' | 'r', target: Vector3, pole: Vector3, chest: Quaternion): boolean {
+    const limb = s === 'l' ? this.limbs.la : this.limbs.ra, trunk = this.trunk!, k = this.scale;
+    const shoulder = this.pos.get(limb.a)!, elbow = this.pos.get(limb.b)!, wrist = this.pos.get(limb.c)!;
+    const knuckles = this.rest.get(`middle_01_${s}`)!.clone().sub(this.rest.get(limb.c)!).applyQuaternion(this.world.get(limb.c)!).add(wrist);
+    const n = new Vector3(), way = new Vector3();
+    let deep = 0;
+    // weighted by depth, so that the direction does not jump when another part becomes the deepest one
+    const look = (point: Vector3, margin: number, gain: number) => { const d = trunk.clear(point, margin, n) * gain; deep += d; way.addScaledVector(n, d * d); };
+    // cloth and flesh give way: a sleeve may sink in by about half of its thickness
+    look(wrist, trunk.cuff * 0.3, 1);
+    look(knuckles, 0.005 * k, 1);
+    look(elbow.clone().lerp(wrist, 0.5), trunk.fore * -0.1, 1.3);
+    if (deep > 0.001) target.copy(wrist).addScaledVector(way, 1 / deep);
+    // the elbow can only swing around the line from shoulder to wrist
+    const line = wrist.clone().sub(shoulder).normalize(), arm = elbow.clone().sub(shoulder), swing = arm.addScaledVector(line, -arm.dot(line));
+    const d = trunk.clear(elbow, 0, n), back = way.set(0, 0, -1).applyQuaternion(chest).dot(elbow.clone().sub(shoulder).normalize()) - REACH_BACK;
+    if (d > 0.002) swing.addScaledVector(n, d * 1.5);
+    // no jacket lets the elbows far behind the back: hands on the hips open to the sides
+    if (back > 0.01) swing.addScaledVector(way.set(limb.side, 0, 0).applyQuaternion(chest), back * 0.45 * k);
+    if (d > 0.002 || back > 0.01) pole.copy(swing).normalize();
+    return deep > 0.001 || d > 0.002 || back > 0.01;
+  }
+
+  private reach(s: 'l' | 'r', p: Pose, o: number, target: Vector3, pole: Vector3, chest: Quaternion, exact = false) {
     const side = s === 'l' ? 1 : -1;
     const limb = s === 'l' ? this.limbs.la : this.limbs.ra;
-    const target = new Vector3(p[o], p[o + 1], p[o + 2]).multiplyScalar(k).applyQuaternion(R).add(anchor);
     // the shoulder girdle follows the hand a little, which makes long punches read as full-body motion
     this.place(`clavicle_${s}`, 'spine_03');
     const c = this.pos.get(`clavicle_${s}`)!;
     const rest = this.rest.get(limb.a)!.clone().sub(this.rest.get(`clavicle_${s}`)!).applyQuaternion(chest).normalize();
     const want = target.clone().sub(c).normalize().multiplyScalar(0.28).add(rest).normalize();
     this.set(`clavicle_${s}`, 'spine_03', new Quaternion().setFromUnitVectors(rest, want).multiply(chest));
-    const pole = elbowPole(p[o + 3], side).applyQuaternion(R);
-    this.solve(limb, `clavicle_${s}`, target, pole);
+    this.place(limb.a, `clavicle_${s}`);
+    this.solve(limb, `clavicle_${s}`, target, exact || !this.limits ? pole : elbowBehind(pole, target.clone().sub(this.pos.get(limb.a)!).normalize(), chest, side));
     // wrist roll, partly carried by the forearm to avoid candy-wrapper twisting
     const fore = this.pos.get(limb.c)!.clone().sub(this.pos.get(limb.b)!).normalize();
     const roll = p[o + 4] * D * -side;

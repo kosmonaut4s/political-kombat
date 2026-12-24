@@ -115,7 +115,7 @@ export class Retarget {
     Object.assign(this, { P: lib.P, V: lib.Vector3, Q: lib.Quaternion, size: lib.POSE_SIZE });
     const g = new lib.Group(), made = {}; this.rest = {};
     for (const b of bones) { const o = new lib.Bone(); o.name = b.name; made[b.name] = o; this.rest[b.name] = new lib.Vector3(...b.at); o.position.set(...b.at); if (b.parent) { o.position.sub(this.rest[b.parent]); made[b.parent].add(o); } else g.add(o); }
-    this.rig = new lib.PoseRig(g, 1.75); this.bones = made;
+    this.rig = new lib.PoseRig(g, 1.75); this.rig.limits = false; this.bones = made;
     const d = (a, b) => this.rest[a].distanceTo(this.rest[b]);
     this.len = { thigh: d('thigh_l', 'calf_l'), calf: d('calf_l', 'foot_l'), upper: d('upperarm_l', 'lowerarm_l'), fore: d('lowerarm_l', 'hand_l') };
     this.ankle = this.rest.foot_l.y; this.toe = this.rest.ball_l.z - this.rest.foot_l.z;

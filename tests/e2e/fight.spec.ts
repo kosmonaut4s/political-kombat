@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { finish, live, open, ready, state } from './helpers';
+import { finish, live, open, ready, state, wound } from './helpers';
 
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
@@ -99,5 +99,27 @@ test('story: the next chapter opens after a win', async ({ page }) => {
   await expect(page.getByTestId('story-fight')).toBeVisible();
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(rows.nth(1)).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('a boss is marked, tears loose once in the last third and can be beaten', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').click();
+  await page.locator('[data-char=gysi]').click();
+  await page.getByTestId('confirm').click();
+  await page.locator('[data-char=trump]').click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-arena').click();
+  await live(page);
+  const boss = page.locator('.hud-side[data-side="1"]');
+  await expect(boss).toHaveAttribute('data-boss', 'true');
+  await expect(page.locator('.hud-side[data-side="0"]')).not.toHaveAttribute('data-boss', 'true');
+  await ready(page, 2.4);
+  await wound(page, 1, 0.3);
+  await expect(boss).toHaveAttribute('data-state', 'fury');
+  expect((await state(page)).f[1].energy).toBeGreaterThan(50);
+  await finish(page, 0);
+  await expect(page.getByTestId('results')).toContainText('Mehrheit für Gysi');
   expect(errors).toEqual([]);
 });

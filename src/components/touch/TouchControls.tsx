@@ -11,16 +11,17 @@ const KIND: Partial<Record<Button, string>> = { hp: 'heavy', hk: 'heavy', specia
 
 /**
  * On-screen controls. One pointer listener for the whole layer keeps track of every finger, so a thumb
- * can slide from one button to the next and any number of buttons can be held at once.
+ * can slide from one button to the next and any number of buttons can be held at once. While `cinema`
+ * says so the buttons are hidden and a tap anywhere skips the scene.
  */
-export function TouchControls({ edit = false }: { edit?: boolean }) {
+export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema?: () => boolean }) {
   const root = useRef<HTMLDivElement>(null), touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch);
 
   useEffect(() => {
     const el = root.current!;
     const stick = el.querySelector<HTMLElement>('[data-stick]')!, pad = el.querySelector<HTMLElement>('[data-id="pad"]')!;
     const arrows = [...pad.querySelectorAll<HTMLElement>('i')], btns = new Map(BUTTONS.map((b) => [b, el.querySelector<HTMLElement>(`[data-id="${b}"]`)!]));
-    const fingers = new Map<number, { x: number; y: number; pad: boolean; drag?: { id: TouchId; dx: number; dy: number } }>();
+    const fingers = new Map<number, { x: number; y: number; pad: boolean; skip?: boolean; drag?: { id: TouchId; dx: number; dy: number } }>();
     let boxes = new Map<TouchId, { x: number; y: number; r: number }>();
     const measure = () => { boxes = new Map([['pad', pad] as const, ...btns].map(([id, e]) => { const r = e.getBoundingClientRect(); return [id, { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }]; })); };
 
@@ -28,7 +29,8 @@ export function TouchControls({ edit = false }: { edit?: boolean }) {
       let mask = 0, sx = 0, sy = 0;
       const on = new Set<Button>();
       for (const f of fingers.values()) {
-        if (f.pad) {
+        if (f.skip) mask |= Btn.LP;
+        else if (f.pad) {
           const p = boxes.get('pad')!, dx = (f.x - p.x) / p.r, dy = (f.y - p.y) / p.r, d = Math.hypot(dx, dy);
           sx = dx / Math.max(1, d); sy = dy / Math.max(1, d);
           if (d > 0.24) {
@@ -56,6 +58,7 @@ export function TouchControls({ edit = false }: { edit?: boolean }) {
         for (const [id, b] of boxes) if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: false, drag: { id, dx: b.x - e.clientX, dy: b.y - e.clientY } }); return; }
         return;
       }
+      if (cinema?.()) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: false, skip: true }); apply(); return; }
       const p = boxes.get('pad')!;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r * 1.45 });
       apply();
@@ -82,7 +85,7 @@ export function TouchControls({ edit = false }: { edit?: boolean }) {
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.removeEventListener(t, up);
       el.removeEventListener('contextmenu', stop); el.removeEventListener('touchstart', stop);
     };
-  }, [edit, patch]);
+  }, [edit, patch, cinema]);
 
   const at = (id: TouchId): React.CSSProperties => {
     const p = touch.spots[id], d = TOUCH_SIZE[id] * touch.scale, y = `calc(${p.y * touch.scale}px + var(--safe-b))`;

@@ -12,7 +12,7 @@ export function Screen({ title, sub, onBack, children, aside, className = '' }: 
       <header className="flex items-center gap-4 px-4 pt-3 pb-2 sm:px-8 sm:pt-5">
         <button type="button" className="icon-btn" data-sound="back" aria-label="Zurück" onClick={onBack}><Icon name="back" /></button>
         <div className="min-w-0 flex-1">
-          <h1 className="title metal text-[clamp(1.6rem,6vh,3rem)]">{title}</h1>
+          <h1 className="title metal text-[clamp(1.5rem,min(6vh,9vw),3rem)]">{title}</h1>
           {sub && <p className="label truncate text-[0.95rem] text-mute">{sub}</p>}
         </div>
         {aside}

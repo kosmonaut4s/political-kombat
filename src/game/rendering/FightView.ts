@@ -8,7 +8,7 @@ import type { FighterDef, MatchState, Phase, PropId, SimEvent } from '@/game/com
 import { Fx, FX_COLOR } from '@/game/effects/Fx';
 import { createProp, type PropInstance } from '@/game/effects/props';
 import { FighterView, identityTransform, type ViewTransform } from './FighterView';
-import { FinisherDirector } from './FinisherDirector';
+import { FinisherDirector, type Scene as ActScene } from './FinisherDirector';
 import type { GameRenderer } from './GameRenderer';
 import { HitboxOverlay } from './HitboxOverlay';
 import { PlanarReflection } from './PlanarReflection';
@@ -184,17 +184,22 @@ export class FightView {
     if (p === 'announce') { this.camera.setShot(null); this.snap = this.snap || this.time > 1; this.clearShots(); this.xf = [identityTransform(), identityTransform()]; }
     if (p === 'over') {
       this.overAt = this.time;
-      if (this.director) { const l = this.director, i = this.loserIndex; this.xf[i] = { ...l.loserXf }; this.endFinisher(); }
+      if (this.director) {
+        const d = this.director, i = this.loserIndex;
+        this.xf[i] = { ...d.loserXf };
+        this.after = i ? [d.winner, d.loser] : [d.loser, d.winner];
+        this.endFinisher();
+      } else this.after = [null, null];
     }
   }
   private loserIndex: 0 | 1 = 1;
   private crouched = 0;
-  private stuck = false;
+  /** what both were doing when the finisher ended: they go on with it instead of starting over */
+  private after: [ActScene | null, ActScene | null] = [null, null];
 
   private startFinisher(by: 0 | 1, index: number, s: MatchState) {
     const w = this.fighters[by], l = this.fighters[other(by)], def = w.cfg.finishers[index];
     this.loserIndex = other(by);
-    this.stuck = def.kind === 'launch';
     this.clearShots();
     this.director?.dispose();
     this.director = new FinisherDirector(def, {
@@ -258,7 +263,7 @@ export class FightView {
       let scene = null, face;
       if (cur.phase === 'intro') { const start = i ? INTRO_SPLIT - 12 : 4; scene = { clip: f.cfg.intro, frame: Math.max(0, pf - start) * 1.15 }; if (pf > start + 40) face = { angry: 0.7 }; }
       else if (this.director) { const isW = i === w; scene = isW ? this.director.winner : this.director.loser; face = isW ? this.director.winnerFace : this.director.loserFace; }
-      else if (cur.phase === 'over' && this.stuck && i === this.loserIndex) scene = { clip: 'stuck', frame: 60 * Math.abs(((t * 0.5) % 2) - 1) };
+      else if (cur.phase === 'over' && this.after[i]) { const a = this.after[i]; scene = { clip: a.clip, frame: a.frame + (t - this.overAt) * 60 }; }
       f.update({ prev: prev.f[i], cur: cur.f[i], alpha, df: frozen ? 0 : df, dt, time: t, freeze: cur.freeze, target: { x: o.x, eye: o.eye + o.y }, scene, transform: this.xf[i], face });
     }
 

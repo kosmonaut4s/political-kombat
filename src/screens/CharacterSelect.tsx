@@ -57,9 +57,11 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   const [a, b] = picks, showB = pair && step === 1;
   useEffect(() => {
     if (!ready || !view.current) return;
+    // on low screens the figures shrink until the tallest head stays below the title
+    const fit = (x: [number, number], feet: number, size: number) => ({ x, feet, size: Math.min(size, ((1 - feet) / 2 - (wide ? 68 : 80) / innerHeight) * 1.03) });
     view.current.layout = wide
-      ? pair ? { x: [-0.68, 0.68], feet: -0.74, size: 0.75 } : { x: [-0.6, 3], feet: -0.78, size: 0.78 }
-      : showB ? { x: [-0.48, 0.48], feet: 0.02, size: 0.4 } : { x: [0, 5], feet: 0.02, size: 0.42 };
+      ? pair ? fit([-0.68, 0.68], -0.74, 0.75) : fit([-0.6, 3], -0.78, 0.78)
+      : showB ? fit([-0.48, 0.48], 0.12, 0.37) : fit([0, 5], 0.02, 0.42);
   }, [ready, wide, pair, showB, view]);
   useEffect(() => { if (ready) { const t = setTimeout(() => void view.current?.setFighter(0, a.id, a.outfit).catch(() => undefined), 110); return () => clearTimeout(t); } }, [ready, a.id, a.outfit, view]);
   useEffect(() => { if (ready) { const t = setTimeout(() => void view.current?.setFighter(1, showB ? b.id : null, b.outfit).catch(() => undefined), 110); return () => clearTimeout(t); } }, [ready, b.id, b.outfit, showB, view]);
@@ -151,7 +153,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 px-3 pb-3">
-            <div className="flex items-end justify-between gap-3 pt-[38vh]">{caption(0)}{pair && step === 1 && caption(1)}</div>
+            <div className={`flex items-end justify-between gap-3 ${showB ? 'pt-[33vh]' : 'pt-[38vh]'}`}>{caption(0)}{pair && step === 1 && caption(1)}</div>
             {grid}
             {sheet}{footer}
           </div>

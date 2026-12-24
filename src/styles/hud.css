@@ -77,7 +77,8 @@
 @media (max-height: 460px) { .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; } .hud-bars { inset-block-start: calc(var(--safe-t) + 0.6em); } }
 
 /* ---------------------------------------------------------------- touch controls */
-.touch { position: absolute; inset: 0; touch-action: none; }
+.touch { position: absolute; inset: 0; touch-action: none; transition: opacity 0.25s; }
+.hud[data-state='film'] ~ .touch { opacity: 0; } /* introduction and closing word: a tap anywhere skips */
 .touch[data-edit='true'] { background: rgb(8 9 12 / 0.55); }
 .tbtn { position: absolute; display: grid; place-items: center; border-radius: 50%; transform: translate(50%, 50%); font-family: var(--font-cond); font-weight: 800; font-style: italic; line-height: 1; color: #fff; background: radial-gradient(circle at 50% 28%, rgb(86 92 106 / 0.85), rgb(20 22 28 / 0.85) 72%); border: 2px solid rgb(235 228 211 / 0.65); }
 .tbtn[data-kind='heavy'] { border-color: #ff5a52; } .tbtn[data-kind='special'] { border-color: #f1bd4c; background: radial-gradient(circle at 50% 28%, rgb(190 134 34 / 0.9), rgb(66 42 6 / 0.9) 74%); }

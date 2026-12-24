@@ -40,6 +40,8 @@ export interface FighterFrame {
 
 const SCREEN_LIMB: Record<Limb, Limb> = { hand_l: 'hand_r', hand_r: 'hand_l', foot_l: 'foot_r', foot_r: 'foot_l' };
 const va = new Vector3(), vb = new Vector3(), vc = new Vector3(), inner = new Vector3(), outer = new Vector3(), WHITE = new Color('#fff');
+/** Joints that can rest on the floor and how high they are when they do. */
+const SUPPORT: [joint: string, rest: number][] = [['foot_l', 0.09], ['foot_r', 0.09], ['calf_l', 0.07], ['calf_r', 0.07], ['head', 0.13]];
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 /** One visible fighter: model, pose, face, held props, limb trails and edge light. */
@@ -149,7 +151,7 @@ export class FighterView {
     const jump = Math.abs(f.x - prev.x) > 0.5, a = i.freeze > 0 || jump ? 1 : alpha;
     this.x = prev.x + (f.x - prev.x) * a;
     this.y = prev.y + (f.y - prev.y) * a;
-    if (f.facing !== this.facing) { this.facing = f.facing; this.anim.flip(); }
+    if (f.facing !== this.facing) { this.facing = f.facing; this.anim.flip(); this.model.rig.settle(); }
     const want = (this.facing * Math.PI) / 2;
     this.yaw = jump ? want : damp(this.yaw, want, 17, dt);
 
@@ -158,7 +160,7 @@ export class FighterView {
     const gaze = Math.max(-22, Math.min(22, (Math.atan2(this.eye + this.y - i.target.eye, dist) * 180) / Math.PI)) * 0.75;
     const pose = this.anim.update({ f, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, gaze });
     const root = this.model.root;
-    this.model.setPose(pose, this.facing < 0);
+    this.model.setPose(pose, this.facing < 0, dt);
     this.group.position.set(this.x + shake + xf.x, this.y + xf.y, xf.z);
     root.visible = xf.visible;
     root.rotation.set(0, this.yaw + xf.yaw, 0);
@@ -207,9 +209,19 @@ export class FighterView {
 
     this.updateFace(i, m, mf, dt, time);
     this.updateEyes(i, dt, time);
-    const low = f.state === 'KNOCKDOWN' || f.state === 'DEFEAT' || f.state === 'GETTING_UP';
     this.shadow.mesh.visible = xf.visible;
-    this.shadow.update(this.group.position.x - (low ? this.facing * 0.35 : 0), xf.z, Math.max(0, this.y + xf.y), (low ? 1.9 : 1.05) * xf.sx, 0.78);
+    if (xf.visible) this.ground(xf.sx);
+  }
+
+  /** Lays the soft shadow under whatever is close to the floor: the feet of a standing figure, the whole length of a lying one. */
+  private ground(scale: number) {
+    const hip = this.joint('pelvis', va);
+    let x0 = 0, x1 = 0, z0 = 0, z1 = 0, low = hip.y - 0.12;
+    for (const [name, rest] of SUPPORT) {
+      const p = this.joint(name, vb), y = p.y - rest, w = Math.max(0, Math.min(1, 1 - y / 0.75)), x = (p.x - hip.x) * w, z = (p.z - hip.z) * w;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); low = Math.min(low, y);
+    }
+    this.shadow.update(hip.x + (x0 + x1) / 2, hip.z + (z0 + z1) / 2, Math.max(0, low), x1 - x0 + 0.6 * scale, z1 - z0 + 0.55 * scale, 0.78);
   }
 
   /** World position of the fist, foot or prop that is striking right now. */

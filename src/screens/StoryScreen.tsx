@@ -37,7 +37,7 @@ export function StoryScreen() {
                 <li key={s.title}>
                   <button type="button" disabled={!open} className="agenda-row slide w-full disabled:opacity-45" style={{ '--i': i } as React.CSSProperties} data-autofocus={i === cur ? '' : undefined} onClick={() => { setCur(i); setPart('before'); }}>
                     <span className="label text-right text-[0.9rem] text-mute">Kap. {i + 1}</span>
-                    <span className="min-w-0"><span className="title block text-[clamp(1.3rem,4vh,2rem)]">{open ? s.title : 'Noch verschlossen'}</span>{open && <span className="label block truncate text-[0.88rem] text-mute">{getArena(s.arena).name}{rule(s) ? ` · ${rule(s)}` : ''}</span>}</span>
+                    <span className="min-w-0"><span className="title block text-[clamp(1.2rem,min(4vh,6.4vw),2rem)]">{open ? s.title : 'Noch verschlossen'}</span>{open && <span className="label block truncate text-[0.88rem] text-mute">{getArena(s.arena).name}{rule(s) ? ` · ${rule(s)}` : ''}</span>}</span>
                     {open ? <BallotMark on={i < done} className="mr-1 size-8" /> : <Icon name="lock" className="mr-2 size-6 text-mute" />}
                   </button>
                 </li>

@@ -2,6 +2,7 @@
 import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { attackClip, sceneClip, type Timing } from '@/game/animation/clips';
+import { sampleAct } from '@/game/animation/life';
 import { loadMotion, motion, sampleMotion } from '@/game/animation/motion';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { CharacterModel, NEUTRAL_FACE, type Expression } from '@/game/characters/CharacterModel';
@@ -10,7 +11,7 @@ import { getCharacter } from '@/game/characters/roster';
 import type { CharacterLook, SculptLook } from '@/game/characters/types';
 import { PROFILES, type QualityId } from '@/game/rendering/quality';
 
-interface Item { id: string; model?: string; look?: Partial<CharacterLook> | SculptLook; outfit?: number; clip?: string; move?: string; f?: number; /** raw pose vector instead of a clip */ pose?: number[]; /** recorded clip, `f` counts seconds */ act?: string; /** any attack animation with its frame data */ anim?: string; time?: [number, number, number]; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; /** where drawn eyes look to */ focus?: [number, number, number]; /** offset of a swinging hem: x, y, z, flare */ sway?: [number, number, number, number] }
+interface Item { id: string; model?: string; look?: Partial<CharacterLook> | SculptLook; outfit?: number; clip?: string; move?: string; f?: number; /** raw pose vector instead of a clip */ pose?: number[]; /** recorded clip, `f` counts seconds */ act?: string; /** arms exactly as drawn or recorded, without keeping them out of the body */ raw?: boolean; /** any attack animation with its frame data */ anim?: string; time?: [number, number, number]; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; /** where drawn eyes look to */ focus?: [number, number, number]; /** offset of a swinging hem: x, y, z, flare */ sway?: [number, number, number, number] }
 interface Shot { w: number; h: number; items: Item[]; cam: [number, number, number]; at: [number, number, number]; fov?: number; bg?: string; floor?: boolean; quality?: QualityId }
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -55,14 +56,17 @@ async function shot(s: Shot): Promise<string> {
     if (!m) { m = await CharacterModel.load(c, it.outfit ?? 0, PROFILES[s.quality ?? 'HIGH']); cache.set(k, m); }
     m.setOutfit(it.outfit ?? 0);
     if (it.pose) pose.set(it.pose);
-    else if (it.act) sampleMotion(pose, motion(it.act)!, it.f ?? 0);
+    else if (it.act) { const m = motion(it.act)!; (m.kind === 'act' ? sampleAct : sampleMotion)(pose, m, it.f ?? 0); }
     else if (it.anim) { const [st, a, r] = it.time ?? [10, 4, 16]; sampleClip(pose, attackClip(it.anim, c.stance, { s: st, a, r, T: st + a + r }), it.f ?? st); }
     else if (it.move) {
       const mv = buildFighterDef(c).moves[it.move];
       const t: Timing = { s: mv.startup, a: mv.active, r: mv.recovery, T: mv.startup + mv.active + mv.recovery };
       sampleClip(pose, attackClip(mv.anim, c.stance, t), it.f ?? mv.startup);
     } else sampleClip(pose, sceneClip(it.clip ?? 'stand', c.stance), it.f ?? 0);
+    const { trunk } = m.rig;
+    if (it.raw) { m.rig.trunk = null; m.rig.limits = false; }
     m.setPose(pose, !!it.mirror);
+    m.rig.trunk = trunk;
     m.setFace({ ...NEUTRAL_FACE, ...it.face });
     m.root.position.set(it.x ?? 0, 0, it.z ?? 0);
     m.root.rotation.y = it.ry ?? 0;

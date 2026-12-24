@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { live, open, ready, state } from './helpers';
+import { entered, entrance, live, open, ready, state } from './helpers';
 
 test('phone: a fight with touch buttons, several fingers at once', async ({ page }) => {
   const errors = await open(page);
@@ -12,6 +12,12 @@ test('phone: a fight with touch buttons, several fingers at once', async ({ page
   await page.getByTestId('confirm-arena').tap();
   await live(page);
   await expect(page.getByTestId('touch-controls')).toBeVisible();
+  // a tap anywhere cuts the entrance short, which would take 170 frames; the first 20 cannot be skipped by accident
+  await entrance(page);
+  await expect.poll(() => entered(page)).toBeLessThan(-22);
+  await page.touchscreen.tap(420, 150);
+  await expect.poll(() => entered(page)).toBeGreaterThan(0);
+  expect(await entered(page)).toBeLessThan(165);
   await ready(page, 2.6);
   const cdp = await page.context().newCDPSession(page), at = async (id: string, dx = 0) => { const b = (await page.locator(`.touch [data-id=${id}]`).boundingBox())!; return { x: b.x + b.width / 2 + dx * b.width, y: b.y + b.height / 2 }; };
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });

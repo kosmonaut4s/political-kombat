@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 /** The part of the running fight that is reachable with ?debug in the address. */
 interface LiveFight {
-  state: { phase: string; frame: number; round: number; wins: number[]; f: { x: number; y: number; hp: number; energy: number; facing: number; state: string }[] };
+  state: { phase: string; frame: number; round: number; wins: number[]; pf: number; f: { x: number; y: number; hp: number; maxHp: number; energy: number; facing: number; state: string }[] };
   config: { players: { control: string }[] };
   dummy: string;
   tick(masks: [number, number]): void;
@@ -33,6 +33,19 @@ export const ready = (page: Page, gap = 0.9) => page.evaluate((gap) => {
   s.config.players[1].control = 'dummy'; s.dummy = 'stand';
   s.state.f[0].x = -gap / 2; s.state.f[1].x = gap / 2;
 }, gap);
+/** Leaves a fighter with a share of the health and without energy. */
+export const wound = (page: Page, who: 0 | 1, share: number) => page.evaluate(([who, share]) => {
+  const f = (window as unknown as { __fight: LiveFight }).__fight.state.f[who];
+  f.hp = Math.round(f.maxHp * share); f.energy = 0;
+}, [who, share] as const);
+/** Starts the entrance again and remembers the frame in which it ends. */
+export const entrance = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { __fight: LiveFight; __entered?: number }, s = w.__fight, tick = s.tick.bind(s);
+  s.state.phase = 'intro'; s.state.pf = 0; w.__entered = undefined;
+  s.tick = (m) => { tick(m); if (s.state.phase === 'intro') w.__entered = -s.state.pf; else if (w.__entered !== undefined && w.__entered <= 0) w.__entered = 1 - w.__entered; };
+});
+/** Frames the entrance was shown, once it is over. */
+export const entered = (page: Page) => page.evaluate(() => (window as unknown as { __entered?: number }).__entered ?? 0);
 /** Fights the match to its end inside the simulation. `who` wins. */
 export const finish = (page: Page, who: 0 | 1) => page.evaluate((who) => {
   const s = (window as unknown as { __fight: LiveFight }).__fight, c = s.config.players, old = c.map((x) => x.control);

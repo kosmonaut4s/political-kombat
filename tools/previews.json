@@ -387,12 +387,12 @@
   "quality": "ULTRA",
   "cam": [
    0.1,
-   0.72,
-   4.35
+   0.85,
+   5.05
   ],
   "at": [
    0.1,
-   1.2,
+   1.6,
    0
   ],
   "fov": 36,
@@ -499,6 +499,56 @@
      2.4,
      -4
     ]
+   }
+  ],
+  "giants": [
+   {
+    "id": "trump",
+    "at": [
+     -19,
+     30,
+     -95
+    ],
+    "size": 36,
+    "opacity": 0.8,
+    "portrait": {
+     "ry": 0.35,
+     "clip": "stand",
+     "span": 0.62,
+     "top": 0.05
+    }
+   },
+   {
+    "id": "putin",
+    "at": [
+     4,
+     33,
+     -96
+    ],
+    "size": 36,
+    "opacity": 0.8,
+    "portrait": {
+     "ry": 0,
+     "clip": "stand",
+     "span": 0.62,
+     "top": 0.05
+    }
+   },
+   {
+    "id": "zelensky",
+    "at": [
+     27,
+     30,
+     -95
+    ],
+    "size": 36,
+    "opacity": 0.8,
+    "portrait": {
+     "ry": -0.35,
+     "clip": "stand",
+     "span": 0.62,
+     "top": 0.05
+    }
    }
   ]
  }

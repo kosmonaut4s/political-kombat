@@ -220,10 +220,10 @@ export class ContactShadow {
     this.mesh = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: ContactShadow.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }));
     this.mesh.renderOrder = 2;
   }
-  update(x: number, z: number, height: number, wide: number, strength: number) {
+  update(x: number, z: number, height: number, wide: number, deep: number, strength: number) {
     this.mesh.position.set(x, 0.012, z);
     const s = 1 + height * 0.5;
-    this.mesh.scale.set(wide * s, 1, 0.75 * s);
+    this.mesh.scale.set(wide * s, 1, deep * s);
     (this.mesh.material as MeshBasicMaterial).opacity = strength / (1 + height * 2.2);
   }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicMaterial).dispose(); }

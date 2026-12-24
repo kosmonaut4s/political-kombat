@@ -122,6 +122,8 @@ function Fight({ config }: { config: FightConfig }) {
   useLayoutEffect(() => { if (overlay === 'menu') { setBack(() => setOverlay('none')); return () => setBack(null); } }, [overlay]);
   useEffect(() => { input.keys = settings.controls.keys; input.pad = settings.controls.pad; input.deadZone = settings.controls.deadZone; input.vibration = settings.controls.vibration; input.rebuild(); }, [settings.controls]);
 
+  const cinema = useCallback(() => ['intro', 'finisher'].includes(session?.state.phase ?? ''), [session]);
+
   // ------------------------------------------------ after the fight
   const mode = run.run?.mode, leave = useCallback(() => { useRun.setState({ run: null, fight: null }); void go('/menue'); }, [go]);
   const won = result?.winner === 0;
@@ -135,7 +137,7 @@ function Fight({ config }: { config: FightConfig }) {
     <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={status}>
       <Hud ref={hud} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={[duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
-      {touch && status === 'live' && !paused && <TouchControls />}
+      {touch && status === 'live' && !paused && <TouchControls cinema={cinema} />}
       {status === 'live' && session && training && !paused && <TrainingPanel session={session} feed={feed} />}
       {status === 'live' && !paused && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label="Pause" onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
 

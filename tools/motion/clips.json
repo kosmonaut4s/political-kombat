@@ -226,6 +226,7 @@
    ],
    "seek": 60,
    "fist": 0.6,
+   "arms": "folded",
    "centre": "hips"
   },
   "salsa": {

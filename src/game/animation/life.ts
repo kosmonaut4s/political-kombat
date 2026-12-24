@@ -1,5 +1,5 @@
 import type { Temper } from '@/game/characters/types';
-import { motion, sampleMotion } from './motion';
+import { type Motion, motion, sampleMotion } from './motion';
 import { P, type Pose } from './pose';
 
 /**
@@ -15,6 +15,21 @@ const TEMPER: Record<Temper, { pace: number; layers: [clip: string, gain: number
 
 /** Drawn scenes shown instead of recorded acts when the motion library could not be loaded. */
 export const STAND_IN: Record<string, string> = { robot: 'adjust', cheer: 'arms', squat: 'fistup', salsa: 'fistup', twist: 'fistup', chicken: 'arms', laugh: 'arms', hips: 'fold', strong: 'fold', chest: 'arms', explain: 'point', drunk: 'stand' };
+
+const FOLDED: [index: number, value: number][] = [
+  [P.lhX, -0.14], [P.lhY, -0.18], [P.lhZ, 0.22], [P.lEl, 0.9], [P.rhX, 0.14], [P.rhY, -0.1], [P.rhZ, 0.26], [P.rEl, 0.9],
+];
+/** Arms crossed high in front of the chest, as in a Cossack dance. A trace of the recorded swing stays in. */
+function foldArms(p: Pose): void {
+  for (const [i, v] of FOLDED) p[i] = v + (p[i] - v) * 0.06;
+  p[P.lRoll] = p[P.rRoll] = 20; p[P.lWr] = p[P.rWr] = 30;
+}
+/** A recorded gesture with everything the recording does not contain: fingers, and arms that are drawn over it. */
+export function sampleAct(p: Pose, m: Motion, seconds: number): void {
+  sampleMotion(p, m, seconds * (m.speed ?? 1));
+  p[P.lFist] = p[P.rFist] = m.fist ?? 0.3;
+  if (m.arms === 'folded') foldArms(p);
+}
 
 function breathe(p: Pose, t: number, k: number) {
   const s = Math.sin(t * 2.7), c = Math.cos(t * 2.7);
