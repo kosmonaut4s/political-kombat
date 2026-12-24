@@ -18,13 +18,18 @@ import { useSettings } from '@/store/settings';
 const TITLE: Record<ModeId, string> = { versus: 'Einzeldebatte', duel: 'Streitgespräch', arcade: 'Wahlkampf', survival: 'Dauersitzung', tournament: 'Parteitag', story: 'Story Mode', training: 'Training' };
 const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1, 'Kanzleramt']] as const;
 const PAIR: readonly ModeId[] = ['versus', 'duel', 'training'];
+/** Four candidates per row, one boss at its end. */
+const GRID = (() => {
+  const rest = ROSTER.filter((c) => !c.boss), bosses = ROSTER.filter((c) => c.boss), rows = Math.max(Math.ceil(rest.length / 4), bosses.length);
+  return Array.from({ length: rows }, (_, i) => [...rest.slice(i * 4, i * 4 + 4), ...bosses.slice(i, i + 1)]).flat();
+})();
 const nearest = (v: number) => LEVELS.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
 
 function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig; name: string; marks: { p1: boolean; p2: boolean }; active: boolean; onHover: () => void; onPick: () => void }) {
   const wasActive = useRef(false);
   return (
     <button
-      type="button" className="tile group" aria-label={name} aria-pressed={active} data-char={c.id} data-active={active} style={{ '--accent': c.accent } as React.CSSProperties}
+      type="button" className="tile group" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} style={{ '--accent': c.accent } as React.CSSProperties}
       onPointerDown={() => { wasActive.current = active; }}
       onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onHover(); }}
       // first tap shows the fighter, second tap (or Enter) confirms
@@ -32,6 +37,7 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
     >
       <img src={portraitUrl(c.id)} alt="" loading="eager" draggable={false} />
       <span className="title">{name}</span>
+      {c.boss && <b className="tile-boss label">Boss</b>}
       {marks.p1 && <i className="tile-mark left-1 text-signal"><BallotMark on className="size-full" /></i>}
       {marks.p2 && <i className="tile-mark right-1 text-gold"><BallotMark on className="size-full" /></i>}
     </button>
@@ -95,8 +101,8 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     );
   };
   const grid = (
-    <div className={`tiles ${wide && pair ? 'grid-cols-4' : 'grid-cols-6'}`} role="group" aria-label="Kandidaten">
-      {ROSTER.map((x) => <Tile key={x.id} c={x} name={hudName(x, fictional)} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
+    <div className="tiles" role="group" aria-label="Kandidaten">
+      {GRID.map((x) => <Tile key={x.id} c={x} name={hudName(x, fictional)} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
     </div>
   );
   const outfits = (
@@ -110,7 +116,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   const sheet = (
     <div className="sheet select-sheet scroll flex min-h-0 flex-col gap-2.5 p-3 sm:p-4" style={{ borderTopColor: c.accent }}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 low:justify-start"><span className="title text-[1.35rem]">{c.style}</span><button type="button" className="label min-h-8 text-[0.95rem] text-gold underline underline-offset-4" onClick={() => setMoves(true)}>Techniken</button></div>
-      <p className="select-text2 leading-snug text-paper/85">{c.description}</p>
+      <p className="select-text2 leading-snug text-paper/85">{c.description}{c.boss && <span className="mt-1 block text-[0.92rem] text-gold">Als Computergegner mit Bossregel: 15 % mehr Gesundheit und eine Wutphase pro Runde. Selbst gespielt gelten für alle dieselben Regeln.</span>}</p>
       <StatBars stats={c.stats} accent={c.accent} />
       <ul className="select-specials label grid gap-x-4 text-[0.95rem] sm:grid-cols-3">{c.specials.map((s) => <li key={s.id} className="border-l-[3px] py-0.5 pl-2 leading-tight" style={{ borderColor: c.accent }}>{s.name}</li>)}</ul>
       {outfits}

@@ -2,17 +2,18 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARENAS } from '@/game/arenas';
 import { buildFighterDef } from '@/game/characters/derive';
-import { ROSTER, STAT_BUDGET } from '@/game/characters/roster';
+import { BOSS_IDS, ROSTER, STAT_BUDGET } from '@/game/characters/roster';
 import { moveLength } from '@/game/combat/baseMoves';
 import { STORY } from '@/game/modes/story';
 
 const asset = (p: string) => new URL(`../../public/${p}`, import.meta.url);
 
 describe('characters', () => {
-  it('has twelve different fighters', () => {
-    expect(ROSTER).toHaveLength(12);
-    expect(new Set(ROSTER.map((c) => c.id)).size).toBe(12);
-    expect(new Set(ROSTER.map((c) => c.alias)).size).toBe(12);
+  it('has fifteen different fighters, three of them bosses', () => {
+    expect(ROSTER).toHaveLength(15);
+    expect(new Set(ROSTER.map((c) => c.id)).size).toBe(15);
+    expect(new Set(ROSTER.map((c) => c.alias)).size).toBe(15);
+    expect(BOSS_IDS).toHaveLength(3);
   });
   it.each(ROSTER.map((c) => [c.id, c] as const))('%s is complete and fair', (id, c) => {
     // nobody gets more points than anybody else
@@ -33,7 +34,8 @@ describe('characters', () => {
       for (const h of m.hits) { expect(h.at + h.dur, m.id).toBeLessThanOrEqual(len); expect(h.box.x1).toBeGreaterThan(h.box.x0); expect(h.box.y1).toBeGreaterThan(h.box.y0); }
       if (m.projectile) expect(m.projectile.at).toBeLessThan(len);
       if (m.counterInto) expect(def.moves[m.counterInto], m.id).toBeDefined();
-      if (m.kind === 'special') { expect(m.cost).toBeGreaterThan(0); expect(m.cost).toBeLessThanOrEqual(100); expect(m.info).toBeTruthy(); }
+      // the fury of a boss comes from the rules, nobody pays for it or picks it from the move list
+      if (m.kind === 'special' && m.id !== 'fury') { expect(m.cost).toBeGreaterThan(0); expect(m.cost).toBeLessThanOrEqual(100); expect(m.info).toBeTruthy(); }
     }
     for (const r of def.routes) { expect(r.name).toBeTruthy(); expect(r.seq.length).toBeGreaterThan(1); if (r.ender) expect(def.moves[r.ender.id]).toBeDefined(); }
   });
@@ -64,8 +66,16 @@ describe('assets', () => {
   });
   it('stays small enough for a phone connection', () => {
     const size = (l: string[]) => l.reduce((s, f) => s + statSync(asset(f)).size, 0) / 1e6;
-    expect(size(files)).toBeLessThan(30);
-    for (const f of files.filter((x) => x.endsWith('.glb'))) expect(size([f]), f).toBeLessThan(2);
+    // everything together; a fight only loads its two figures and one arena
+    expect(size(files)).toBeLessThan(32);
+    for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.1);
+    expect(size(files.filter((f) => f.startsWith('assets/textures/env/')))).toBeLessThan(3);
+  });
+  it('contains no figure and no texture that the game does not use', () => {
+    const look = ROSTER.map((c) => JSON.stringify(c.look)).join(), src = readdirSync(new URL('../../src/game', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(new URL(`../../src/game/${f}`, import.meta.url), 'utf8')).join();
+    const used = (f: string) => { const n = f.split('/').at(-1)!.replace(/\.webp$/, ''), bare = n.replace(/^(skin|eye|brow|hair|x)_/, '').replace(/_[nr]$/, ''); return n.startsWith('sculpt_') ? ROSTER.some((c) => n.startsWith(`sculpt_${c.id}_`)) : look.includes(bare) || src.includes(n) || src.includes(bare); };
+    expect(files.filter((f) => f.startsWith('assets/textures/') && !used(f))).toEqual([]);
+    expect(files.filter((f) => f.endsWith('.glb')).sort()).toEqual(ROSTER.map((c) => c.model).sort());
   });
   it('the manifest points to existing icons', () => {
     const m = JSON.parse(readFileSync(asset('manifest.webmanifest'), 'utf8')) as { icons: { src: string; sizes: string }[] };

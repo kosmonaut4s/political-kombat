@@ -84,4 +84,35 @@ export const STORY: Chapter[] = [
       'Die Sitzung beginnt pünktlich. Erster Tagesordnungspunkt: Wer hat eigentlich die 400 Bierbänke bestellt?',
     ],
   },
+  // the summit: three chapters with boss rules
+  {
+    title: 'Generalprobe', opponent: 'zelensky', arena: 'tvstudio', skill: 0.66,
+    before: [
+      'Die Bierbänke sind geklärt: Berlin richtet heute ein Gipfeltreffen aus. Die Anmeldung kam vor einem halben Jahr und lag seitdem im Ordner „Später“.',
+      'Drei Staatsgäste, ein Rednerpult. Wer zuerst sprechen darf, steht in keinem Protokoll.',
+      'Im Studio wird der Ton geprobt. Der erste Gast kommt selbst vom Fernsehen, kennt jede Markierung auf dem Boden und räumt die Bühne nur für jemanden, der besser tanzt.',
+    ],
+    after: ['Die Bühne ist frei, die Kameras sind warm. Im Kanzleramt wird gerade ein Möbelstück geliefert, für das zwei Wände weichen müssen.'],
+  },
+  {
+    title: 'Sechs Meter Abstand', opponent: 'putin', arena: 'kanzleramt', skill: 0.76,
+    before: [
+      'Der Verhandlungstisch ist da. Er ist so lang, dass am anderen Ende eine eigene Vorwahl gilt.',
+      'Der zweite Gast hat schon Platz genommen, ganz hinten, neben einer Judomatte. Die Dolmetscher pendeln mit dem Fahrrad.',
+      'Wer das Rednerpult haben will, muss den ganzen Tisch entlang. Das ist vermutlich Absicht.',
+    ],
+    after: ['Der Tisch wird in der Mitte durchgesägt und ergibt zwei Konferenzräume. Vor dem Brandenburger Tor montiert inzwischen jemand goldene Buchstaben an ein Gebäude, das dem Bund gehört.'],
+  },
+  {
+    title: 'Das größte Pult der Welt', opponent: 'trump', arena: 'brandenburg', skill: 0.88,
+    before: [
+      'Am Tor steht ein zweites Rednerpult. Es ist vergoldet, vier Meter hoch und hat ein eigenes Treppenhaus.',
+      'Der dritte Gast hat es mitgebracht, dazu einen Golfwagen, eine Schranke und eine Preisliste für das Überqueren der Straße.',
+      'Nach der Geschäftsordnung darf es nur ein Pult geben. Das aus Eiche wackelt nicht mehr. Bleibt die Frage, wer das andere wegräumt.',
+    ],
+    after: [
+      'Das goldene Pult wird zum Taubenschlag umgewidmet. Die Tauben sind begeistert, der Denkmalschutz weniger.',
+      'Kurz vor Mitternacht ist der Gipfel vorbei. Das Eichenpult steht wieder im Plenarsaal, festgeschraubt, diesmal mit fünf Schrauben.',
+    ],
+  },
 ];

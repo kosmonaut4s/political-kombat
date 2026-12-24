@@ -1,6 +1,7 @@
 import { Color, Group, Matrix4, type Object3D, Quaternion, type Scene, Vector3 } from 'three';
 import { Animator, type Limb, strikingLimb } from '@/game/animation/Animator';
 import type { Timing } from '@/game/animation/clips';
+import { loadMotion } from '@/game/animation/motion';
 import { CharacterModel, type Expression } from '@/game/characters/CharacterModel';
 import type { CharacterConfig } from '@/game/characters/types';
 import { moveLength } from '@/game/combat/baseMoves';
@@ -67,9 +68,12 @@ export class FighterView {
   private hurt = 0;
   private nextBlink = 2;
   private lastMove = '';
+  private drift = { x: 0, y: 0, toX: 0, toY: 0, next: 0 };
+  private focus = new Vector3();
 
   static async load(cfg: CharacterConfig, def: FighterDef, outfit: number, side: 0 | 1, q: QualityProfile): Promise<FighterView> {
-    return new FighterView(await CharacterModel.load(cfg, outfit, q.detail), cfg, def, side);
+    const [model] = await Promise.all([CharacterModel.load(cfg, outfit, q), loadMotion()]);
+    return new FighterView(model, cfg, def, side);
   }
 
   private constructor(model: CharacterModel, cfg: CharacterConfig, def: FighterDef, side: 0 | 1) {
@@ -202,6 +206,7 @@ export class FighterView {
     g.uRimC.value.lerp(this.rim, Math.min(1, dt * 14));
 
     this.updateFace(i, m, mf, dt, time);
+    this.updateEyes(i, dt, time);
     const low = f.state === 'KNOCKDOWN' || f.state === 'DEFEAT' || f.state === 'GETTING_UP';
     this.shadow.mesh.visible = xf.visible;
     this.shadow.update(this.group.position.x - (low ? this.facing * 0.35 : 0), xf.z, Math.max(0, this.y + xf.y), (low ? 1.9 : 1.05) * xf.sx, 0.78);
@@ -250,6 +255,21 @@ export class FighterView {
     const k = 1 - Math.exp(-dt * 18);
     for (const n of ['angry', 'pain', 'smile', 'blink', 'open'] as const) this.face[n] += (t[n] - this.face[n]) * (n === 'blink' ? Math.min(1, k * 2) : k);
     this.model.setFace(this.face);
+  }
+
+  /** The eyes stay on the opponent, with the small jumps real eyes make while they fixate something. */
+  private updateEyes(i: FighterFrame, dt: number, time: number) {
+    if (!this.model.motion) return;
+    const f = i.cur, d = this.drift, dazed = f.state === 'DIZZY' || f.state === 'KNOCKDOWN' || f.state === 'DEFEAT';
+    if (time > d.next) {
+      const k = dazed ? 0.22 : 0.035;
+      d.toX = (Math.random() * 2 - 1) * k; d.toY = (Math.random() * 2 - 1) * k * 0.7;
+      d.next = time + (dazed ? 0.5 + Math.random() * 0.8 : 0.35 + Math.random() * 1.4);
+    }
+    const k = 1 - Math.exp(-dt * (dazed ? 5 : 45));
+    d.x += (d.toX - d.x) * k; d.y += (d.toY - d.y) * k;
+    this.focus.set(i.target.x, i.target.eye, 0.05);
+    this.model.updateMotion(this.focus, d.x, d.y, i.freeze > 0 ? 0 : dt);
   }
 
   dispose() {

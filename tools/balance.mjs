@@ -1,6 +1,7 @@
 /**
  * Measures the balance of the roster: every pair fights without picture and sound.
- *   npm run balance -- [matches per pair] [skill 0..1]
+ *   npm run balance -- [matches per pair] [skill 0..1] [boss]
+ * With "boss" the three bosses meet everybody else under the boss rule.
  */
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 const self = fileURLToPath(import.meta.url), root = fileURLToPath(new URL('..', import.meta.url));
-const [n = 12, skill = 0.7] = process.argv.slice(2).map(Number), part = process.env.BALANCE_PART;
+const boss = process.argv.includes('boss'), [n = 12, skill = 0.7] = process.argv.slice(2).filter((a) => a !== 'boss').map(Number), part = process.env.BALANCE_PART;
 
 if (part === undefined) {
   const workers = Math.max(1, Math.min(4, availableParallelism() - 1)), all = [];
@@ -25,12 +26,13 @@ if (part === undefined) {
   console.log('Einseitigste Paarungen:', all.map((r) => ({ ...r, q: r.w / r.n })).sort((x, y) => Math.abs(y.q - 0.5) - Math.abs(x.q - 0.5)).slice(0, 6).map((r) => `${r.a}–${r.b} ${Math.round(r.q * 100)} %`).join(', '));
 } else {
   const [i, of] = part.split('/').map(Number), vite = await createServer({ root, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-  const { simulateMatch } = await vite.ssrLoadModule('/src/game/modes/simulate.ts'), { CHARACTER_IDS } = await vite.ssrLoadModule('/src/game/characters/roster.ts'), out = [];
-  let k = 0;
-  for (let x = 0; x < CHARACTER_IDS.length; x++) for (let y = x + 1; y < CHARACTER_IDS.length; y++) {
-    if (k++ % of !== i) continue;
-    const r = { a: CHARACTER_IDS[x], b: CHARACTER_IDS[y], w: 0, n, rounds: 0, frames: 0 };
-    for (let m = 0; m < n; m++) { const flip = m % 2, s = simulateMatch(flip ? r.b : r.a, flip ? r.a : r.b, skill, 1 + k * 131 + m * 17); r.w += (s.winner === 0) !== !!flip ? 1 : 0; r.rounds += s.wins[0] + s.wins[1]; r.frames += s.frames; }
+  const { simulateMatch } = await vite.ssrLoadModule('/src/game/modes/simulate.ts'), { BOSS_IDS, CHARACTER_IDS } = await vite.ssrLoadModule('/src/game/characters/roster.ts'), out = [];
+  const pairs = boss ? CHARACTER_IDS.filter((a) => !BOSS_IDS.includes(a)).flatMap((a) => BOSS_IDS.map((b) => [a, b])) : CHARACTER_IDS.flatMap((a, x) => CHARACTER_IDS.slice(x + 1).map((b) => [a, b]));
+  for (const [k, [a, b]] of pairs.entries()) {
+    if (k % of !== i) continue;
+    const r = { a, b, w: 0, n, rounds: 0, frames: 0 };
+    // the rule belongs to the second player, so a boss always stands on the right
+    for (let m = 0; m < n; m++) { const flip = !boss && m % 2, s = simulateMatch(flip ? b : a, flip ? a : b, skill, 132 + k * 131 + m * 17, 2, skill, boss); r.w += (s.winner === 0) !== !!flip ? 1 : 0; r.rounds += s.wins[0] + s.wins[1]; r.frames += s.frames; }
     out.push(r);
   }
   process.send(out, async () => { await vite.close(); process.exit(0); });

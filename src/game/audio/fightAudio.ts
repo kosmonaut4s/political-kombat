@@ -42,6 +42,8 @@ export function playFightSounds(events: SimEvent[], s: MatchState, v: Voices) {
       case 'heal': audio.play('heal'); break;
       case 'buff': audio.play('buff'); break;
       case 'teleport': audio.play('teleport'); break;
+      case 'fury': audio.play('thunder', { gain: 0.75 }); audio.play('ooh', { gain: 0.6 }); break;
+      case 'shock': audio.play('finisherHit', { pan: pan(s.f[e.who].x), gain: 0.8 }); break;
       case 'noenergy': audio.play('noEnergy'); break;
       case 'ko': audio.play('ko'); audio.effort(v.hz[e.who], 'ko', pan(s.f[e.who].x)); audio.play('cheer', { gain: 0.8 }); audio.duck(0.55, 1.4); break;
       case 'finisher': audio.duck(0.4, 1); audio.music('finisher', 0.4); break;

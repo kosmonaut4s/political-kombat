@@ -6,6 +6,7 @@
  */
 import { Color, type ColorRepresentation } from 'three';
 import type { PropId } from '@/game/combat/types';
+import { barrier, club, goldbar, longtable, piano, puck, spotlight, stick } from './props/bosses';
 import { raute, soundwave, speech, spiral, stars, wave } from './props/energy';
 import { brake, chart, coin, crate, files, heatpump, passport, rock, trafficlight, zero } from './props/goods';
 import { disposeKit, type Maker, type PropInstance, tick } from './props/kit';
@@ -15,6 +16,7 @@ export type { PropInstance } from './props/kit';
 
 const FACTORY: Record<PropId, () => Maker> = {
   raute, soundwave, spiral, hammer, pretzel, mug, stars, chart, passport, files, salt, crate, brake, zero, rock, trafficlight, turbine, heatpump, coin, mic, wave, shield, speech, syringe,
+  barrier, club, goldbar, puck, stick, longtable, piano, spotlight,
 };
 const makers = new Map<PropId, Maker>();
 
@@ -46,5 +48,8 @@ export const HELD: Partial<Record<PropId, HeldMount>> = {
   syringe: { scale: 0.7, position: [0, 0.03, 0], rotation: [0, 0, 0] },
   mic: { scale: 0.34, position: [0, 0.09, 0], rotation: [0, 0, 0] },
   files: { scale: 0.42, position: [0, 0.18, 0], rotation: [0, 0, 0] },
+  barrier: { scale: 1.75, position: [0, 0.74, 0], rotation: [0, 0, 0] },
+  club: { scale: 1.0, position: [0, 0.36, 0], rotation: [0, 0, 0] },
+  stick: { scale: 1.35, position: [0, 0.4, 0], rotation: [0, 0, 0] },
   salt: { scale: 0.34, position: [0, 0.03, 0], rotation: [0, 0, 0] },
 };

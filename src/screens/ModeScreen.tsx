@@ -16,9 +16,9 @@ export function ModeScreen() {
   const modes: { id: ModeId; name: string; sub: string; info: string }[] = [
     { id: 'versus', name: 'Einzeldebatte', sub: 'Gegen den Computer', info: 'Beide Seiten, Ort und Stärke frei wählen' },
     { id: 'duel', name: 'Streitgespräch', sub: 'Zwei Personen an einem Gerät', info: 'Tastatur geteilt oder Gamepads' },
-    { id: 'arcade', name: 'Wahlkampf', sub: 'Arcade: acht Kämpfe bis zum Kanzlerduell', info: runs ? `${runs}-mal gewonnen` : 'Noch nicht gewonnen' },
+    { id: 'arcade', name: 'Wahlkampf', sub: 'Arcade: fünf Kämpfe, danach drei Bosse', info: runs ? `${runs}-mal gewonnen` : 'Noch nicht gewonnen' },
     { id: 'tournament', name: 'Parteitag', sub: 'Turnier: acht Kandidaten, drei Runden', info: p.tournaments ? `${p.tournaments}-mal gewonnen` : 'Noch nicht gewonnen' },
-    { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, beliebig viele Gegner', info: best.best ? `Rekord: ${best.best} Siege${best.by ? ` mit ${hudName(getCharacter(best.by), fictional)}` : ''}` : 'Noch kein Rekord' },
+    { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, jeder fünfte Gegner ist ein Boss', info: best.best ? `Rekord: ${best.best} Siege${best.by ? ` mit ${hudName(getCharacter(best.by), fictional)}` : ''}` : 'Noch kein Rekord' },
   ];
   return (
     <Screen title="Fight" sub="Wie soll debattiert werden?" onBack={useCallback(() => void go('/menue'), [go])}>

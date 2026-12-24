@@ -1,9 +1,11 @@
-import { type Bone, Group, type Mesh, type Object3D, type SkinnedMesh } from 'three';
+import { type Bone, Group, Matrix4, type Mesh, type Object3D, type SkinnedMesh, type Vector3 } from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PoseRig } from '@/game/animation/PoseRig';
 import { mirrorPose, POSE_SIZE, type Pose } from '@/game/animation/pose';
 import { loadModel, releaseTexture } from '@/game/engine/assets';
-import { applyOutfit, createMaterials, type MaterialSet } from './materials';
+import type { QualityProfile } from '@/game/rendering/quality';
+import { createMaterials, type MaterialSet } from './materials';
+import { createSculptMaterials, type SculptInfo, SculptMotion, type SculptSet } from './sculpt';
 import type { CharacterConfig } from './types';
 
 export interface Expression { angry: number; pain: number; smile: number; blink: number; open: number }
@@ -15,16 +17,18 @@ export class CharacterModel {
   readonly rig: PoseRig;
   readonly height: number;
   readonly config: CharacterConfig;
+  /** drawn eyes and moving jacket hem, only for sculpted figures */
+  readonly motion: SculptMotion | null = null;
   private mats: MaterialSet;
   private faces: Mesh[] = [];
   private bones = new Map<string, Bone>();
   private mirrored: Pose = new Float32Array(POSE_SIZE);
   private outfit: number;
 
-  static async load(config: CharacterConfig, outfit = 0, detail = true): Promise<CharacterModel> {
-    const o = config.outfits[outfit % config.outfits.length];
-    const [gltf, mats] = await Promise.all([loadModel(config.model), createMaterials(config.look, o, detail)]);
-    return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, outfit % config.outfits.length);
+  static async load(config: CharacterConfig, outfit: number, q: QualityProfile): Promise<CharacterModel> {
+    const n = outfit % config.outfits.length, o = config.outfits[n], look = config.look;
+    const [gltf, mats] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail)]);
+    return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, n);
   }
 
   private constructor(config: CharacterConfig, scene: Object3D, mats: MaterialSet, outfit: number) {
@@ -32,9 +36,11 @@ export class CharacterModel {
     this.mats = mats;
     this.outfit = outfit;
     this.root.add(scene);
-    let height = 1.75;
+    let height = 1.75, info: SculptInfo | null = null;
+    const bind = new Map<string, Matrix4>();
     scene.traverse((o) => {
       if (typeof o.userData.height === 'number') height = o.userData.height as number;
+      if (o.userData.face) info = o.userData as unknown as SculptInfo;
       if ((o as Bone).isBone) this.bones.set(o.name, o as Bone);
       const m = o as SkinnedMesh;
       if (!m.isSkinnedMesh) return;
@@ -47,9 +53,11 @@ export class CharacterModel {
       if (name === 'brows') m.renderOrder = 1;
       if (name === 'lashes') m.renderOrder = 2;
       if (m.morphTargetInfluences?.length) this.faces.push(m);
+      if (!bind.size) for (const [i, b] of m.skeleton.bones.entries()) bind.set(b.name, m.skeleton.boneInverses[i].clone().invert());
     });
     this.height = height;
-    this.rig = new PoseRig(scene, height);
+    this.rig = new PoseRig(scene, height, bind);
+    if (info) this.motion = new SculptMotion((mats as SculptSet).uniforms, info, this.bone('head'), this.bone('pelvis'), bind);
   }
 
   /** edge light and impact flash */
@@ -58,9 +66,7 @@ export class CharacterModel {
 
   setOutfit(i: number) {
     this.outfit = i % this.config.outfits.length;
-    const o = this.config.outfits[this.outfit];
-    applyOutfit(this.mats.suit, o, this.config.look);
-    this.mats.shoes.color.set(o.shoes);
+    this.mats.dress(this.config.outfits[this.outfit]);
   }
 
   setPose(p: Pose, mirror: boolean) { this.rig.apply(mirror ? mirrorPose(this.mirrored, p) : p); }
@@ -70,6 +76,13 @@ export class CharacterModel {
       const d = m.morphTargetDictionary!, w = m.morphTargetInfluences!;
       for (const k in e) if (d[k] !== undefined) w[d[k]] = e[k as keyof Expression];
     }
+    this.motion?.lids(e.blink, Math.min(1, e.angry * 0.75 + e.pain * 0.85 + e.smile * 0.45), Math.max(0, e.open - e.pain) * 0.6);
+  }
+
+  /** Eyes and cloth. Needs world matrices of the current pose; `dt` = 0 while the fight is frozen. */
+  updateMotion(target: Vector3, driftX: number, driftY: number, dt: number) {
+    this.motion?.look(target, driftX, driftY);
+    this.motion?.sway(dt);
   }
 
   bone(name: string): Bone { return this.bones.get(name)!; }

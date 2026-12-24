@@ -57,16 +57,21 @@ export class AiController {
   private last = 0;
   private heldDir = 0;
   private heldFor = 0;
+  private calm: AiProfile;
+  /** a furious boss attacks more and thinks less */
+  private furious: AiProfile;
   private profile: AiProfile;
   private def: FighterDef;
 
   constructor(def: FighterDef, skill: number, seed: number) {
     this.def = def;
-    this.profile = aiProfile(Math.min(1, Math.max(0, skill)));
+    const p = this.calm = this.profile = aiProfile(Math.min(1, Math.max(0, skill)));
+    this.furious = { ...p, aggression: Math.min(1, p.aggression + 0.25), special: Math.min(0.8, p.special + 0.25), think: Math.round(p.think * 0.6) };
     this.rng = new Rng(seed);
   }
 
   next(s: MatchState, me: 0 | 1, env: SimEnv): number {
+    this.profile = s.f[me].fury > 0 ? this.furious : this.calm;
     let mask = this.decide(s, me, env);
     // buttons only count on their first frame, so release them in between
     const repeat = mask & this.last & ACTIONS;

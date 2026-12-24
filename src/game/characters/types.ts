@@ -10,6 +10,8 @@ export interface Outfit {
   /** null = no tie (the tie geometry takes the shirt colour) */
   tie: string | null;
   shoes: string;
+  /** colours as modelled; the values above are only used for the swatch in the menu (sculpted figures) */
+  native?: boolean;
 }
 
 /** Everything the renderer needs. Swapping `model` and `look` is enough to replace a likeness. */
@@ -30,6 +32,16 @@ export interface CharacterLook {
   tiePattern?: 'plain' | 'dots' | 'lozenge';
   /** colour of the short beard (fur shells built into the model) */
   stubble?: string;
+}
+
+/** Figure with finished textures (tools/characters/sculpt). Only the dyeable cloth and the drawn eyes are variable. */
+export interface SculptLook {
+  /** colour of the iris */
+  iris: string;
+  /** what the second dye region of the mask covers */
+  second: 'tie' | 'trousers';
+  /** strength of the lash line */
+  lashes?: number;
 }
 
 /** Fictional gameplay values from 1 to 10. They do not rate the real people. */
@@ -54,6 +66,9 @@ export interface FinisherDef {
   prop?: PropId;
 }
 
+/** How the guard lives between the moves, see animation/life.ts */
+export type Temper = 'calm' | 'steady' | 'springy' | 'restless';
+
 export interface CharacterConfig {
   id: string;
   name: string;
@@ -63,11 +78,13 @@ export interface CharacterConfig {
   tagline: string;
   /** fighting style shown on the character sheet */
   style: string;
+  /** end opponent of the longer modes, fights there with the boss rules */
+  boss?: boolean;
   description: string;
   accent: string;
   accent2: string;
   model: string;
-  look: CharacterLook;
+  look: CharacterLook | SculptLook;
   outfits: Outfit[];
   stats: CharacterStats;
   /** neutral, forward/back, down */
@@ -78,7 +95,8 @@ export interface CharacterConfig {
   /** neutral, forward/back, down */
   finishers: FinisherDef[];
   stance: StanceId;
-  /** scene clips, see animation/clips.ts */
+  temper: Temper;
+  /** recorded acts (tools/motion/clips.json) or drawn scenes (animation/clips.ts) */
   intro: string;
   victory: string;
   defeat: string;

@@ -38,7 +38,8 @@ export interface HitDef {
 
 export type PropId =
   | 'raute' | 'soundwave' | 'spiral' | 'hammer' | 'pretzel' | 'mug' | 'stars' | 'chart' | 'passport' | 'files' | 'salt'
-  | 'crate' | 'brake' | 'zero' | 'rock' | 'trafficlight' | 'turbine' | 'heatpump' | 'coin' | 'mic' | 'wave' | 'shield' | 'speech' | 'syringe';
+  | 'crate' | 'brake' | 'zero' | 'rock' | 'trafficlight' | 'turbine' | 'heatpump' | 'coin' | 'mic' | 'wave' | 'shield' | 'speech' | 'syringe'
+  | 'barrier' | 'club' | 'goldbar' | 'puck' | 'stick' | 'longtable' | 'piano' | 'spotlight';
 
 export interface ProjectileDef {
   prop: PropId;
@@ -84,6 +85,8 @@ export interface MoveDef {
   heal?: { at: number; hp: number };
   buff?: { at: number; stat: 'attack' | 'defense'; frames: number };
   drain?: number;
+  /** a ring runs over the ground with the first hit */
+  shock?: boolean;
   /** held prop shown by the renderer while the move runs */
   prop?: PropId;
   fx?: HitFx;
@@ -131,6 +134,8 @@ export interface FighterState {
   juggle: number;
   buffAtk: number;
   buffDef: number;
+  /** boss rule: -1 the fury is still to come, > 0 frames of it left, 0 none */
+  fury: number;
   /** landing lag */
   lag: number;
   prevInput: number;
@@ -163,7 +168,7 @@ export type SimEvent =
   | { t: 'jump' | 'land' | 'fall' | 'dodge' | 'getup'; who: 0 | 1 }
   | { t: 'spawn'; id: number }
   | { t: 'expire'; id: number; x: number; y: number }
-  | { t: 'heal' | 'buff' | 'teleport'; who: 0 | 1 }
+  | { t: 'heal' | 'buff' | 'teleport' | 'fury' | 'shock'; who: 0 | 1 }
   | { t: 'noenergy'; who: 0 | 1 }
   | { t: 'phase'; phase: Phase; round: number }
   | { t: 'ko'; who: 0 | 1; perfect: boolean }
@@ -209,6 +214,8 @@ export interface MatchRules {
   /** starting health ratio per player (survival mode) */
   startHp?: [number, number];
   startEnergy?: number;
+  /** who fights as a boss: more health and one fury per round */
+  boss?: [boolean, boolean];
   training?: TrainingRules;
 }
 

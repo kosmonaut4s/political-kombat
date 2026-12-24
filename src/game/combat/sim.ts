@@ -18,21 +18,22 @@ const NEVER = 99;
 const DOUBLE_TAP = 16;
 const bitIndex = (b: number): number => BITS.indexOf(b as (typeof BITS)[number]);
 
-export function createFighter(def: FighterDef, side: 0 | 1, hpRatio = 1, energy: number = C.ENERGY_START): FighterState {
+export function createFighter(def: FighterDef, side: 0 | 1, hpRatio = 1, energy: number = C.ENERGY_START, boss = false): FighterState {
+  const maxHp = Math.round(def.stats.maxHp * (boss ? C.BOSS_HP : 1));
   return {
     x: side === 0 ? -C.START_X : C.START_X, y: 0, vx: 0, vy: 0, facing: side === 0 ? 1 : -1,
     state: 'IDLE', sf: 0, crouch: false, dir: 0, move: null, mf: 0, contact: 0, contactAt: 0, hitMask: 0,
-    hp: Math.max(1, Math.round(def.stats.maxHp * hpRatio)), maxHp: def.stats.maxHp, energy, stun: 0, heavyHit: false,
-    chain: '', chainTimer: 0, comboHits: 0, comboDmg: 0, juggle: 0, buffAtk: 0, buffDef: 0, lag: 0, prevInput: 0,
+    hp: Math.max(1, Math.round(maxHp * hpRatio)), maxHp, energy, stun: 0, heavyHit: false,
+    chain: '', chainTimer: 0, comboHits: 0, comboDmg: 0, juggle: 0, buffAtk: 0, buffDef: 0, fury: boss ? -1 : 0, lag: 0, prevInput: 0,
     buf: BITS.map(() => NEVER), tapF: NEVER, dash: false,
   };
 }
 
 export function createMatch(env: SimEnv, phase: Phase = 'intro'): MatchState {
-  const hp = env.rules.startHp ?? [1, 1];
+  const hp = env.rules.startHp ?? [1, 1], boss = env.rules.boss;
   return {
     frame: 0, phase, pf: 0, round: 1, wins: [0, 0], timer: env.rules.time * C.FPS, freeze: 0,
-    f: [createFighter(env.def[0], 0, hp[0], env.rules.startEnergy), createFighter(env.def[1], 1, hp[1], env.rules.startEnergy)],
+    f: [createFighter(env.def[0], 0, hp[0], env.rules.startEnergy, boss?.[0]), createFighter(env.def[1], 1, hp[1], env.rules.startEnergy, boss?.[1])],
     proj: [], nextId: 1, winner: -1, roundWinner: -1, finisher: null, events: [],
   };
 }
@@ -241,6 +242,7 @@ function stepMove(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
     s.events.push({ t: 'buff', who: i });
   }
   const p = m.projectile;
+  if (m.shock && f.mf === m.hits[0].at) s.events.push({ t: 'shock', who: i });
   if (p && f.mf === p.at) {
     const pr: Projectile = {
       id: s.nextId++, owner: i, move: m.id, x: p.overTarget ? o.x : f.x + f.facing * p.x, y: p.y, vx: p.vx * f.facing, vy: p.vy,
@@ -277,6 +279,22 @@ function land(s: MatchState, i: 0 | 1) {
   s.events.push({ t: 'land', who: i });
 }
 
+/** A boss with little health left tears loose, once per round. In the air, on the ground and in a grip it has to wait. */
+function flareUp(s: MatchState, i: 0 | 1, def: FighterDef): boolean {
+  const f = s.f[i];
+  if (f.fury >= 0 || s.phase !== 'fight' || f.hp <= 0 || f.hp > f.maxHp * C.FURY_AT || f.y > 0) return false;
+  if (!isActionable(f.state) && f.state !== 'HITSTUN' && f.state !== 'BLOCKSTUN' && !(f.state === 'ATTACKING' && f.move !== 'throw')) return false;
+  if (f.state !== 'ATTACKING') neutral(f);
+  faceOpponent(f, s.f[other(i)]);
+  f.fury = C.FURY_FRAMES;
+  f.energy = C.ENERGY_MAX;
+  f.chain = ''; f.chainTimer = 0;
+  s.events.push({ t: 'fury', who: i });
+  startMove(s, i, 'fury', def);
+  s.freeze = 20;
+  return true;
+}
+
 // ------------------------------------------------------------------ per-frame fighter update
 function act(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
   const f = s.f[i], def = env.def[i];
@@ -284,7 +302,9 @@ function act(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
   if (f.chainTimer > 0 && --f.chainTimer === 0) f.chain = '';
   if (f.buffAtk > 0) f.buffAtk--;
   if (f.buffDef > 0) f.buffDef--;
+  if (f.fury > 0) f.fury--;
   if (s.phase === 'fight') f.energy = Math.min(C.ENERGY_MAX, f.energy + C.ENERGY_REGEN * def.stats.energyGain);
+  if (f.fury < 0 && flareUp(s, i, def)) return;
 
   switch (f.state) {
     case 'IDLE': case 'WALKING': case 'RUNNING': case 'CROUCHING': case 'BLOCKING':
@@ -476,6 +496,7 @@ function resolve(s: MatchState, c: Contact, env: SimEnv) {
   const punish = v.state === 'ATTACKING' && !wasCombo;
   let dmg = c.h.dmg * scale * ad.stats.dmgOut * vd.stats.dmgIn * (punish ? 1.12 : 1);
   if (a.buffAtk > 0) dmg *= C.BUFF_ATK;
+  if (a.fury > 0) dmg *= C.FURY_ATK;
   if (v.buffDef > 0) dmg *= C.BUFF_DEF;
   dmg = Math.max(1, Math.round(dmg));
   if (c.m.drain) v.energy = Math.max(0, v.energy - c.m.drain);
@@ -595,8 +616,8 @@ function projectiles(s: MatchState, env: SimEnv) {
 
 // ------------------------------------------------------------------ rounds
 function startRound(s: MatchState, env: SimEnv) {
-  const hp = env.rules.startHp ?? [1, 1];
-  s.f = [createFighter(env.def[0], 0, hp[0], s.f[0].energy), createFighter(env.def[1], 1, hp[1], s.f[1].energy)];
+  const hp = env.rules.startHp ?? [1, 1], boss = env.rules.boss;
+  s.f = [createFighter(env.def[0], 0, hp[0], s.f[0].energy, boss?.[0]), createFighter(env.def[1], 1, hp[1], s.f[1].energy, boss?.[1])];
   s.proj = [];
   s.timer = env.rules.time * C.FPS;
   s.freeze = 0;

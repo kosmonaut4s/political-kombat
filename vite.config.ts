@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -7,9 +9,18 @@ import { defineConfig } from 'vitest/config';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
+/**
+ * Content hashes of the models and textures. They become part of the address, so a copy kept on the device can never
+ * meet a version of the game it does not belong to.
+ */
+const publicDir = fileURLToPath(new URL('./public', import.meta.url));
+const revisions = Object.fromEntries(['characters', 'textures'].flatMap((dir) => readdirSync(join(publicDir, 'assets', dir), { recursive: true, withFileTypes: true })
+  .filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name))
+  .map((file) => [relative(publicDir, file).split(sep).join('/'), createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 8)])));
+
 export default defineConfig({
   base: './',
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __ASSET_REVISIONS__: JSON.stringify(revisions) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     target: 'es2022',
@@ -27,8 +38,8 @@ export default defineConfig({
       manifest: false,
       includeAssets: [],
       workbox: {
-        // App shell is precached per build; large game assets are cached on first use.
-        globPatterns: ['**/*.{js,css,html,webmanifest}', 'icons/*.png', 'assets/ui/*.webp'],
+        // App shell and movements are precached per build; models and textures are cached on first use.
+        globPatterns: ['**/*.{js,css,html,webmanifest}', 'icons/*.png', 'assets/ui/*.webp', 'assets/motion/*'],
         maximumFileSizeToCacheInBytes: 4_000_000,
         cleanupOutdatedCaches: true,
         // the very first visit is controlled at once, so what is played then is also there offline
@@ -36,8 +47,9 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: ({ url }) => /\/assets\/(characters|textures)\//.test(url.pathname),
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'pk-game-assets', expiration: { maxEntries: 120 }, cacheableResponse: { statuses: [200] } },
+            // the address contains the content hash, so a cached copy never goes stale
+            handler: 'CacheFirst',
+            options: { cacheName: 'pk-game-assets', expiration: { maxEntries: 160, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
           },
         ],
       },

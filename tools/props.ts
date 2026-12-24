@@ -13,6 +13,7 @@ const IDS: [PropId, string][] = [
   ['raute', '#3f82ff'], ['soundwave', '#3a8dff'], ['spiral', '#7ddc1f'], ['hammer', '#3a8dff'], ['pretzel', '#38a9ff'], ['mug', '#38a9ff'], ['stars', '#2fa3ff'], ['chart', '#2fa3ff'],
   ['passport', '#22c58b'], ['files', '#ff3d6e'], ['salt', '#5de0e6'], ['crate', '#c2a35a'], ['brake', '#ffd400'], ['zero', '#ffd400'], ['rock', '#7f8ea8'], ['trafficlight', '#ef3340'],
   ['turbine', '#7ddc1f'], ['heatpump', '#7ddc1f'], ['coin', '#ffcf4a'], ['mic', '#ff7a1a'], ['wave', '#5de0e6'], ['shield', '#38a9ff'], ['speech', '#ff7a1a'], ['syringe', '#7ff5d0'],
+  ['barrier', '#ffb52e'], ['club', '#ffb52e'], ['goldbar', '#ffb52e'], ['puck', '#9fdcff'], ['stick', '#c2304a'], ['longtable', '#c2304a'], ['piano', '#ffd400'], ['spotlight', '#ffd400'],
 ];
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;

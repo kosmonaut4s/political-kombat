@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { ArenaId } from '@/game/arenas/types';
 import type { Control, FightConfig } from '@/game/core/FightSession';
 import { type ArcadeStage, arcadeStages } from '@/game/modes/arcade';
-import { randomArena } from '@/game/modes/opponents';
+import { bossRule, isBoss, randomArena } from '@/game/modes/opponents';
 import { STORY } from '@/game/modes/story';
 import { survivalFight, survivalHealth } from '@/game/modes/survival';
 import { advanceTournament, createTournament, opponentOf, type Tournament } from '@/game/modes/tournament';
@@ -40,8 +40,13 @@ interface RunStore {
 
 const newSeed = () => (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0;
 
-/** Turns the state of a mode into the next fight. */
+/** Turns the state of a mode into the next fight. Bosses played by the computer bring their own rule. */
 export function fightFor(run: Run, p1: Pick, p2: Pick, arena: ArenaChoice): FightConfig {
+  const c = plan(run, p1, p2, arena), boss = c.players[1].control === 'cpu' ? bossRule(c.players[1].id) : undefined;
+  return boss ? { ...c, rules: { ...c.rules, boss } } : c;
+}
+
+function plan(run: Run, p1: Pick, p2: Pick, arena: ArenaChoice): FightConfig {
   const g = useSettings.getState().game, seed = newSeed(), r = new Rng(seed);
   const rules = { roundsToWin: g.rounds as number, time: g.time as number, finishers: g.finishers };
   const place = arena === 'random' ? randomArena(r) : arena;
@@ -52,7 +57,7 @@ export function fightFor(run: Run, p1: Pick, p2: Pick, arena: ArenaChoice): Figh
     case 'versus': return { arena: place, seed, rules, players: [me, { ...p2, control: 'cpu', skill: g.difficulty }] };
     case 'training': return { arena: place, seed, skipIntro: true, rules: { roundsToWin: 99, time: 0, finishers: false, training: { infiniteEnergy: true, regen: true } }, players: [me, { ...p2, control: 'dummy', skill: g.difficulty }] };
     case 'arcade': { const s = run.stages[run.stage]; return { arena: s.arena, seed, rules, players: [me, cpu(s.opponent, s.skill)] }; }
-    case 'survival': { const s = survivalFight(p1.id, g.difficulty, run.seed, run.won); return { arena: s.arena, seed, rules: { roundsToWin: 1, time: 60, finishers: false, startHp: [run.health, 1] }, players: [me, cpu(s.opponent, s.skill)] }; }
+    case 'survival': { const s = survivalFight(p1.id, g.difficulty, run.seed, run.won); return { arena: s.arena, seed, rules: { roundsToWin: 1, time: isBoss(s.opponent) ? 90 : 60, finishers: false, startHp: [run.health, 1] }, players: [me, cpu(s.opponent, s.skill)] }; }
     case 'tournament': return { arena: run.cup.arenas[run.cup.round], seed, rules, players: [me, cpu(opponentOf(run.cup), run.cup.skill)] };
     case 'story': {
       const c = STORY[run.chapter], t = c.twist;

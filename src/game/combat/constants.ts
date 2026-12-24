@@ -21,4 +21,12 @@ export const ENERGY_START = 30;
 export const ENERGY_REGEN = 0.022;
 export const BUFF_ATK = 1.25;
 export const BUFF_DEF = 0.55;
+/**
+ * Boss rule. The fury starts at this share of the health, breaks a running combo, fills the energy and lasts five
+ * seconds. Between two computers of equal skill it gives the boss about 85 % of the matches (`npm run balance -- 24 0.7 boss`).
+ */
+export const BOSS_HP = 1.15;
+export const FURY_AT = 0.35;
+export const FURY_FRAMES = 300;
+export const FURY_ATK = 1.1;
 export const PHASE_FRAMES = { intro: 170, announce: 96, ko: 165, finish: 540, finisher: 330 } as const;

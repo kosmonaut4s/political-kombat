@@ -1,7 +1,7 @@
 import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
 import { announce as speak } from '@/services/announcer';
 
-export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; training: boolean; reduced: boolean }
+export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; training: boolean; boss?: [boolean, boolean]; reduced: boolean }
 interface Banner { text: string; sub?: string; tone?: 'red' | 'gold' | 'paper'; ms: number; say?: string }
 
 /** Statistics of one match for the result screen. */
@@ -52,7 +52,8 @@ export class HudController {
       this.set(`hpbox${i}`, 'cls', hp < 0.25 ? 'low' : 'ok');
       this.set(`en${i}`, 'x', (f.energy / 100).toFixed(3));
       this.set(`enbox${i}`, 'cls', f.energy >= 99.5 ? 'full' : 'ok');
-      this.set(`buffA${i}`, 'show', f.buffAtk > 0 ? '1' : '0');
+      this.set(`side${i}`, 'cls', f.fury > 0 ? 'fury' : 'ok');
+      this.set(`buffA${i}`, 'show', f.buffAtk > 0 || f.fury > 0 ? '1' : '0');
       this.set(`buffD${i}`, 'show', f.buffDef > 0 ? '1' : '0');
       for (let w = 0; w < 3; w++) this.set(`win${i}${w}`, 'cls', s.wins[i] > w ? 'on' : 'off');
       const c = this.combo[i];
@@ -85,8 +86,9 @@ export class HudController {
         break;
       }
       case 'block': st.blocked[other(e.by)]++; break;
-      case 'special': st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'special': if (e.id !== 'fury') st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
       case 'combo': this.set(`comboT${e.who}`, 'text', e.name); this.toast(e.who, e.name); break;
+      case 'fury': this.banner({ text: 'Krisensitzung!', sub: 'Letztes Drittel, volle Energie', tone: 'red', ms: 1250 }); this.pop(`hpbox${e.who}`); break;
       case 'parry': st.parries[e.who]++; this.toast(e.who, 'Gekontert!'); break;
       case 'tech': this.toast(0, 'Griff gelöst'); this.toast(1, 'Griff gelöst'); break;
       case 'noenergy': if (this.info.human[e.who]) { this.toast(e.who, 'Zu wenig Energie'); this.pop(`enbox${e.who}`); } break;
@@ -106,7 +108,7 @@ export class HudController {
     if (p !== 'finish') this.set('prompt', 'show', '0');
     if (p === 'announce' && !this.info.training) {
       const last = s.wins[0] > 0 && s.wins[1] > 0;
-      this.banner({ text: last ? 'Stichwahl' : `Runde ${s.round}`, ms: 950, tone: 'paper' });
+      this.banner({ text: last ? 'Stichwahl' : `Runde ${s.round}`, sub: this.info.boss?.some(Boolean) ? 'Bosskampf' : undefined, ms: 950, tone: 'paper' });
       this.timers.push(window.setTimeout(() => this.banner({ text: 'Debatte eröffnet!', tone: 'red', ms: 900 }), 1000));
     }
     if (p === 'finish') {

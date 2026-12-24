@@ -1,4 +1,4 @@
-"""Builds one rigged GLB per fighter from CC0 MakeHuman/MPFB data.
+"""Builds rigged GLB figures from CC0 MakeHuman/MPFB data: the six fighters without a sculpted model of their own.
 
 No photographs or scans of real people are used: every face is a hand-tuned mix of generic
 MakeHuman morph targets defined in roster.json (see ASSET_REGISTER.md).
@@ -512,7 +512,8 @@ def shared_textures():
 if __name__ == "__main__":
     os.makedirs(OUT_C, exist_ok=True); os.makedirs(OUT_T, exist_ok=True)
     roster = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "roster.json")))
+    # "sculpted" figures come from tools/characters/sculpt; their recipe stays as a substitute and is only built when named
+    roster = {cid: spec for cid, spec in roster.items() if cid in ONLY or not (ONLY or spec.get("sculpted"))}
     with ProcessPoolExecutor() as ex:
-        jobs = [] if ONLY else [ex.submit(*j) for j in texture_jobs(roster)]
-        jobs += [ex.submit(build, cid, spec) for cid, spec in roster.items() if not ONLY or cid in ONLY]
+        jobs = [ex.submit(*j) for j in texture_jobs(roster)] + [ex.submit(build, cid, spec) for cid, spec in roster.items()]
         for j in jobs: j.result()

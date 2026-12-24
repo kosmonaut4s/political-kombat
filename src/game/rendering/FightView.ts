@@ -4,7 +4,7 @@ import type { ArenaId, ArenaInstance, ArenaMeta } from '@/game/arenas/types';
 import type { SfxId } from '@/game/audio/AudioManager';
 import { type CameraFeel, FightCamera, type Shot } from '@/game/camera/FightCamera';
 import type { CharacterConfig } from '@/game/characters/types';
-import type { FighterDef, MatchState, Phase, SimEvent } from '@/game/combat/types';
+import type { FighterDef, MatchState, Phase, PropId, SimEvent } from '@/game/combat/types';
 import { Fx, FX_COLOR } from '@/game/effects/Fx';
 import { createProp, type PropInstance } from '@/game/effects/props';
 import { FighterView, identityTransform, type ViewTransform } from './FighterView';
@@ -28,6 +28,11 @@ export interface FightViewOptions {
 
 interface Shot3 { p: Vector3; t: Vector3 }
 const INTRO_SPLIT = 84;
+/** How a prop travels: turned out of the flight direction (radians), modelled `along` +x instead of facing the viewer, tumbling, `foot`: its lowest point when it slides over the ground. */
+const FLIGHT: Partial<Record<PropId, { yaw: number; along?: boolean; spin?: number; size?: number; foot?: number }>> = {
+  soundwave: { yaw: -0.35, along: true }, wave: { yaw: -0.35, along: true }, longtable: { yaw: -0.1, along: true, size: 1.2, foot: 0.17 }, puck: { yaw: 0 },
+  files: { yaw: 0.75, spin: 6 }, passport: { yaw: 0.75, spin: 6 }, brake: { yaw: 0.75, spin: 6 }, mug: { yaw: 0.75, spin: 6 }, mic: { yaw: 0.4, spin: 9 },
+};
 const other = (i: 0 | 1): 0 | 1 => (i ? 0 : 1);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const point = new Vector3();
@@ -47,7 +52,7 @@ export class FightView {
   private post: PostParams;
   private basePost: PostParams;
   private stage = new Group();
-  private shots = new Map<number, { inst: PropInstance; box: Group; spin: number }>();
+  private shots = new Map<number, { inst: PropInstance; box: Group; spin: number; ground?: number }>();
   private xf: [ViewTransform, ViewTransform] = [identityTransform(), identityTransform()];
   private director: FinisherDirector | null = null;
   private time = 0;
@@ -152,6 +157,18 @@ export class FightView {
         case 'teleport': { const f = s.f[e.who], p = this.fighters[e.who]; fx.vanish(p.x, 0, p.cfg.accent); fx.vanish(f.x, 0, p.cfg.accent); break; }
         case 'heal': fx.aura(s.f[e.who].x, 0, 1.8, '#8dff9a', 26); this.fighters[e.who].pulse('#8dff9a', 0.7); break;
         case 'buff': fx.aura(s.f[e.who].x, 0, 1.8, this.fighters[e.who].cfg.accent, 26); fx.wave('floor', this.fighters[e.who].cfg.accent, s.f[e.who].x, 0.03, 0, 0.3, 2.4, 0.5, 1.6); this.fighters[e.who].pulse(this.fighters[e.who].cfg.accent, 0.8); break;
+        case 'fury': {
+          const p = this.fighters[e.who], c = p.cfg.accent, x = s.f[e.who].x;
+          fx.aura(x, 0, 1.9, c, 34); fx.wave('face', c, x, 1.1, 0, 0.4, 2.6, 0.45, 1.8); fx.flash(c, x, 1.3, 1.3, 13); p.pulse(c, 1);
+          cam.punch(1); cam.shake(0.5); this.aberration = Math.max(this.aberration, 0.014 * soft); this.radial = Math.max(this.radial, 0.06 * soft); this.excitement = 1;
+          break;
+        }
+        case 'shock': {
+          const x = s.f[e.who].x, c = this.fighters[e.who].cfg.accent;
+          fx.wave('floor', c, x, 0.03, 0, 0.3, 5.2, 0.5, 2.4); fx.wave('floor', '#fff4dc', x, 0.04, 0, 0.2, 3.6, 0.36, 1.6); fx.flash(c, x, 0.4, 1.4, 12); fx.dust(x, 2);
+          cam.shake(0.85); this.aberration = Math.max(this.aberration, 0.012 * soft);
+          break;
+        }
         case 'spawn': this.spawn(e.id, s); break;
         case 'expire': this.expire(e.id, e.x, e.y); break;
         case 'phase': this.onPhase(e.phase); break;
@@ -171,6 +188,7 @@ export class FightView {
     }
   }
   private loserIndex: 0 | 1 = 1;
+  private crouched = 0;
   private stuck = false;
 
   private startFinisher(by: 0 | 1, index: number, s: MatchState) {
@@ -194,10 +212,11 @@ export class FightView {
     inst.object.traverse((o) => { o.castShadow = true; });
     box.add(inst.object);
     box.position.set(p.x, p.y, 0);
-    // travelling waves are modelled along +x, everything else faces the viewer
-    box.rotation.y = d.prop === 'soundwave' || d.prop === 'wave' ? (p.dir > 0 ? -0.35 : Math.PI + 0.35) : p.dir * 0.75;
+    const way = d.overTarget ? undefined : FLIGHT[d.prop], yaw = way?.yaw ?? 0.75;
+    box.rotation.y = way?.along && p.dir < 0 ? Math.PI - yaw : p.dir * yaw;
+    if (way?.size) inst.object.scale.multiplyScalar(way.size);
     this.stage.add(box);
-    this.shots.set(id, { inst, box, spin: d.overTarget ? 0.6 : ['files', 'passport', 'brake', 'mug'].includes(d.prop) ? 6 : 0 });
+    this.shots.set(id, { inst, box, spin: d.overTarget ? 0.6 : way?.spin ?? 0, ground: way?.foot === undefined ? undefined : way.foot * inst.object.scale.y });
     this.fx.sparkle(p.x, p.y, f.cfg.accent, 8);
     this.fx.flash(f.cfg.accent, p.x, p.y, 0.8, 10);
   }
@@ -254,14 +273,14 @@ export class FightView {
       const h = this.shots.get(p.id);
       if (!h) continue;
       const q = prev.proj.find((r) => r.id === p.id) ?? p, x = lerp(q.x, p.x, alpha), y = lerp(q.y, p.y, alpha);
-      h.box.position.set(x, y, 0);
+      h.box.position.set(x, h.ground ?? y, 0);
       if (h.spin) h.inst.object.rotation.z -= p.dir * h.spin * dt;
       h.inst.update?.(t);
       if (Math.random() < dt * 45 * this.quality.particles) this.fx.particles.emit({ sprite: 'dot', x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.4, z: (Math.random() - 0.5) * 0.3, vx: -p.dir * 0.6, vy: 0.2, size: 0.06 + Math.random() * 0.1, grow: 0.1, life: 0.3 + Math.random() * 0.3, color: this.fighters[p.owner].cfg.accent, power: 2.4 });
     }
     if (t - this.lastAura > 0.09) {
       this.lastAura = t;
-      for (const i of [0, 1] as const) { const f = cur.f[i], v = this.fighters[i]; if (f.buffAtk > 0) this.fx.aura(v.x, v.y, 1.7, '#ff7a30', 1); if (f.buffDef > 0) this.fx.aura(v.x, v.y, 1.7, '#5fa8ff', 1); if (f.state === 'DIZZY') this.stars(v); }
+      for (const i of [0, 1] as const) { const f = cur.f[i], v = this.fighters[i]; if (f.buffAtk > 0) this.fx.aura(v.x, v.y, 1.7, '#ff7a30', 1); if (f.fury > 0) { this.fx.aura(v.x, v.y, 1.8, v.cfg.accent, 2); this.fx.aura(v.x, v.y, 1.5, '#ff4326', 1); } if (f.buffDef > 0) this.fx.aura(v.x, v.y, 1.7, '#5fa8ff', 1); if (f.state === 'DIZZY') this.stars(v); }
     }
     this.fx.update(dt);
     this.boxes?.update(cur, [A.def, B.def]);
@@ -305,7 +324,11 @@ export class FightView {
       cam.setShot(second ? this.portrait(B, -1, [1.35 - u * 0.3, 1.02 + u * 0.12, 2.05 - u * 0.25], [0.18, 0.73], 31) : this.portrait(A, 1, [1.35 - u * 0.3, 1.02 + u * 0.12, 2.05 - u * 0.25], [0.18, 0.73], 31), pf < 2 || (second && pf < INTRO_SPLIT + 1.5));
     } else if (cur.phase === 'over' && !this.director) {
       const i = cur.roundWinner >= 0 ? (cur.roundWinner as 0 | 1) : 0, v = this.fighters[i], u = Math.min(1, (this.time - this.overAt) / 7);
-      cam.setShot(cur.roundWinner < 0 ? null : this.portrait(v, v.direction, [1.25 - u * 0.75, 0.78 + u * 0.2, 2.85 - u * 0.35], [0.05, 0.62], 33));
+      // the picture follows a winner who dances close to the ground
+      const low = Math.max(0, 0.9 - v.joint('head').y / v.height);
+      this.crouched += (low - this.crouched) * Math.min(1, dt * 2.5);
+      const c = this.crouched;
+      cam.setShot(cur.roundWinner < 0 ? null : this.portrait(v, v.direction, [1.25 - u * 0.75, 0.78 + u * 0.2, 2.85 - u * 0.35 + c * 2.6], [0.05, 0.62 - c * 0.62], 33));
     } else if (!this.director && cur.phase !== 'finisher') cam.setShot(null);
     const body = (v: FighterView) => ({ x: v.x, y: v.y, height: v.height });
     cam.update(body(A), body(B), this.gr.aspect, dt, this.snap);

@@ -7,14 +7,16 @@ interface Common { slot: Slot; name: string; info: string; cost: number; fx: Hit
 const base = (o: Common): Pick<MoveDef, 'id' | 'name' | 'info' | 'cost' | 'fx' | 'kind'> => ({ id: `sp${o.slot}`, name: o.name, info: o.info, cost: o.cost, fx: o.fx, kind: 'special' });
 
 export const shot = (o: Common & {
-  prop: PropId; dmg: number; speed: number; y?: number; w?: number; h?: number; level?: HitLevel; launch?: number; hits?: number; anim?: string; life?: number; gravity?: number; vy?: number; startup?: number; drain?: number;
+  prop: PropId; dmg: number; speed: number; y?: number; w?: number; h?: number; level?: HitLevel; launch?: number; hits?: number; anim?: string; life?: number; gravity?: number; vy?: number; startup?: number; drain?: number; push?: number;
+  /** tool in the hand while the shot is prepared */
+  held?: PropId;
 }): MoveDef => {
   const s = o.startup ?? 15;
   return {
-    ...base(o), anim: o.anim ?? 'cast', startup: s, active: 4, recovery: 22, hits: [], drain: o.drain,
+    ...base(o), anim: o.anim ?? 'cast', startup: s, active: 4, recovery: 22, hits: [], drain: o.drain, prop: o.held,
     projectile: {
       prop: o.prop, at: s, x: 0.75, y: o.y ?? 1.2, vx: o.speed, vy: o.vy ?? 0, gravity: o.gravity, w: o.w ?? 0.5, h: o.h ?? 0.5, life: o.life ?? 110, hits: o.hits,
-      hit: { dmg: o.dmg, level: o.level ?? 'mid', hitstun: 25, blockstun: 17, push: 0.08, pushBlock: 0.06, launch: o.launch, stop: 8, fx: o.fx },
+      hit: { dmg: o.dmg, level: o.level ?? 'mid', hitstun: 25, blockstun: 17, push: o.push ?? 0.08, pushBlock: (o.push ?? 0.08) * 0.75, launch: o.launch, stop: 8, fx: o.fx },
     },
   };
 };
@@ -47,9 +49,9 @@ export const slam = (o: Common & { prop: PropId; dmg: number }): MoveDef => ({
 });
 
 /** Wide horizontal swing with a held prop. */
-export const swing = (o: Common & { prop: PropId; dmg: number; launch?: number; armor?: boolean }): MoveDef => ({
-  ...base(o), anim: 'swing', prop: o.prop, startup: 13, active: 5, recovery: 21, drive: [{ from: 5, to: 14, vx: 0.055 }], armor: o.armor ? [3, 14] : undefined,
-  hits: [hit(13, 5, { dmg: o.dmg, box: box(0.2, 1.65, 0.75, 1.65), hitstun: 30, blockstun: 18, push: 0.12, pushBlock: 0.09, launch: o.launch, stop: 13, fx: o.fx })],
+export const swing = (o: Common & { prop: PropId; dmg: number; launch?: number; armor?: boolean; reach?: number; anim?: string }): MoveDef => ({
+  ...base(o), anim: o.anim ?? 'swing', prop: o.prop, startup: 13, active: 5, recovery: 21, drive: [{ from: 5, to: 14, vx: 0.055 }], armor: o.armor ? [3, 14] : undefined,
+  hits: [hit(13, 5, { dmg: o.dmg, box: box(0.2, o.reach ?? 1.65, 0.75, 1.65), hitstun: 30, blockstun: 18, push: o.launch ? 0.06 : 0.12, pushBlock: 0.09, launch: o.launch, stop: 13, fx: o.fx })],
 });
 
 export const rising = (o: Common & { dmg: number; prop?: PropId }): MoveDef => ({

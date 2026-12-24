@@ -1,19 +1,20 @@
 import type { Ref } from 'react';
 import type { CharacterConfig } from '@/game/characters/types';
+import { FURY_AT } from '@/game/combat/constants';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { portraitUrl } from '@/services/media';
 
-interface Props { ref: Ref<HTMLDivElement>; chars: [CharacterConfig, CharacterConfig]; names: [string, string]; rounds: number; free: boolean; touch: boolean; labels: [string, string] }
+interface Props { ref: Ref<HTMLDivElement>; chars: [CharacterConfig, CharacterConfig]; names: [string, string]; rounds: number; free: boolean; touch: boolean; labels: [string, string]; boss?: [boolean, boolean] }
 
-function Side({ i, c, name, rounds, label }: { i: 0 | 1; c: CharacterConfig; name: string; rounds: number; label: string }) {
+function Side({ i, c, name, rounds, label, boss }: { i: 0 | 1; c: CharacterConfig; name: string; rounds: number; label: string; boss: boolean }) {
   return (
-    <div className="hud-side" data-side={i} style={{ '--accent': c.accent } as React.CSSProperties}>
+    <div className="hud-side" data-side={i} data-boss={boss || undefined} data-hud={`side${i}`} style={{ '--accent': c.accent } as React.CSSProperties}>
       <img className="hud-face" src={portraitUrl(c.id)} alt="" draggable={false} />
       <div className="hud-stack">
-        <div className="hud-hp" data-hud={`hpbox${i}`}><i className="ghost" data-hud={`ghost${i}`} /><i className="fill" data-hud={`hp${i}`} /></div>
+        <div className="hud-hp" data-hud={`hpbox${i}`}><i className="ghost" data-hud={`ghost${i}`} /><i className="fill" data-hud={`hp${i}`} />{boss && <b className="hud-notch" style={{ [i ? 'left' : 'right']: `${FURY_AT * 100}%` }} />}</div>
         <div className="hud-row">
           <span className="hud-name title">{name}</span>
-          <span className="hud-label label">{label}</span>
+          <span className="hud-label label">{boss ? 'Boss' : label}</span>
           <span className="hud-marks">{Array.from({ length: rounds }, (_, w) => <span key={w} className="hud-win" data-hud={`win${i}${w}`} data-state="off"><BallotMark className="size-full" /></span>)}</span>
         </div>
         <div className="hud-energy" data-hud={`enbox${i}`}><i data-hud={`en${i}`} /><b /><b /><b /></div>
@@ -24,14 +25,14 @@ function Side({ i, c, name, rounds, label }: { i: 0 | 1; c: CharacterConfig; nam
 }
 
 /** Static structure of the head-up display. All changes during a fight are made by HudController. */
-export function Hud({ ref, chars, names, rounds, free, touch, labels }: Props) {
+export function Hud({ ref, chars, names, rounds, free, touch, labels, boss = [false, false] }: Props) {
   return (
     <div ref={ref} className="hud" data-touch={touch} aria-hidden="true">
       <div className="hud-film" data-hud="film" data-state="off" />
       <div className="hud-bars" data-hud="bars" style={{ opacity: 0 }}>
-        <Side i={0} c={chars[0]} name={names[0]} rounds={rounds} label={labels[0]} />
+        <Side i={0} c={chars[0]} name={names[0]} rounds={rounds} label={labels[0]} boss={boss[0]} />
         <div className="hud-time" data-hud="timebox"><span className="title" data-hud="time" data-free={free ? '1' : undefined}>{free ? '∞' : '99'}</span></div>
-        <Side i={1} c={chars[1]} name={names[1]} rounds={rounds} label={labels[1]} />
+        <Side i={1} c={chars[1]} name={names[1]} rounds={rounds} label={labels[1]} boss={boss[1]} />
       </div>
       {([0, 1] as const).map((i) => (
         <div key={i} className="hud-combo" data-side={i} data-hud={`combo${i}`} style={{ opacity: 0, '--accent': chars[i].accent } as React.CSSProperties}>
@@ -42,7 +43,7 @@ export function Hud({ ref, chars, names, rounds, free, touch, labels }: Props) {
       {([0, 1] as const).map((i) => <div key={i} className="hud-toast title" data-side={i} data-hud={`toast${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties} />)}
       {([0, 1] as const).map((i) => (
         <div key={i} className="hud-intro" data-side={i} data-hud={`intro${i}`} style={{ opacity: 0, '--accent': chars[i].accent } as React.CSSProperties}>
-          <div className="title metal">{names[i]}</div><div className="label">{chars[i].tagline}</div>
+          <div className="title metal">{names[i]}</div><div className="label">{boss[i] && <b className="hud-bosstag">Boss</b>}{chars[i].tagline}</div>
         </div>
       ))}
       <div className="hud-banner" data-hud="banner"><div className="title" data-hud="bannerText" /><div className="label" data-hud="bannerSub" /></div>

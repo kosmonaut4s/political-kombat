@@ -75,7 +75,7 @@ describe('fuzzing', () => {
   it('plays complete computer matches with a winner', () => {
     const wins = [0, 0];
     for (let i = 0; i < 24; i++) {
-      const env = envOf(CHARACTER_IDS[i % 12], CHARACTER_IDS[(i * 7 + 3) % 12]);
+      const env = envOf(CHARACTER_IDS[i % CHARACTER_IDS.length], CHARACTER_IDS[(i * 7 + 3) % CHARACTER_IDS.length]);
       const s = aiMatch(env, 100 + i);
       expect(s.phase, `match ${i}`).toBe('over');
       expect([0, 1]).toContain(s.winner);

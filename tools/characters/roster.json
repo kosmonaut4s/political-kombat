@@ -1,5 +1,6 @@
 {
  "merkel": {
+  "sculpted": true,
   "macro": {
    "gender": 0.05,
    "age": 0.84,
@@ -45,6 +46,7 @@
   "necklace": true
  },
  "scholz": {
+  "sculpted": true,
   "macro": {
    "age": 0.82,
    "muscle": 0.45,
@@ -82,6 +84,7 @@
   ]
  },
  "merz": {
+  "sculpted": true,
   "macro": {
    "age": 0.84,
    "muscle": 0.5,
@@ -127,6 +130,7 @@
   ]
  },
  "habeck": {
+  "sculpted": true,
   "macro": {
    "age": 0.7,
    "muscle": 0.56,
@@ -199,6 +203,7 @@
   "hair": "long01"
  },
  "weidel": {
+  "sculpted": true,
   "macro": {
    "gender": 0.08,
    "age": 0.62,
@@ -234,6 +239,7 @@
   "necklace": true
  },
  "soeder": {
+  "sculpted": true,
   "macro": {
    "age": 0.71,
    "muscle": 0.6,

@@ -42,7 +42,7 @@ async function arenaShot(s: Shot) {
     if (s.actors === false) break;
     const k = `${i}${ids[i]}`;
     let m = actors.get(k);
-    if (!m) { m = await CharacterModel.load(getCharacter(ids[i]), 0); actors.set(k, m); markActor(m.root); }
+    if (!m) { m = await CharacterModel.load(getCharacter(ids[i]), 0, gr.quality); actors.set(k, m); markActor(m.root); }
     sampleClip(pose, sceneClip(s.clips?.[i] ?? 'stand', m.config.stance), s.f ?? 0);
     m.setPose(pose, i === 1);
     m.root.visible = true;

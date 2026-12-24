@@ -3,7 +3,7 @@ import { loadTexture } from '@/game/engine/assets';
 import { shared } from '@/game/rendering/shared';
 import type { CharacterLook, Outfit } from './types';
 
-export interface SuitUniforms {
+interface SuitUniforms {
   uJacket: { value: Color }; uTrousers: { value: Color }; uShirt: { value: Color }; uTie: { value: Color };
   uMask: { value: Texture | null }; uPattern: { value: number };
 }
@@ -48,7 +48,7 @@ async function suitMaterial(look: CharacterLook, outfit: Outfit): Promise<{ mat:
   return { mat, uniforms };
 }
 
-export function applyOutfit(u: SuitUniforms, o: Outfit, look: CharacterLook) {
+function applyOutfit(u: SuitUniforms, o: Outfit, look: CharacterLook) {
   u.uJacket.value.set(o.jacket);
   u.uTrousers.value.set(o.trousers);
   u.uShirt.value.set(o.shirt);
@@ -59,7 +59,7 @@ export function applyOutfit(u: SuitUniforms, o: Outfit, look: CharacterLook) {
 /** Coloured edge light (buffs, charging) and whole-body flash (impact), shared by all materials of a fighter. */
 export interface GlowUniforms { uRimC: { value: Color }; uHitC: { value: Color } }
 
-function glowable(m: Material, u: GlowUniforms) {
+export function glowable(m: Material, u: GlowUniforms) {
   const before = m.onBeforeCompile, key = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : 'std';
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
@@ -72,7 +72,7 @@ function glowable(m: Material, u: GlowUniforms) {
   m.customProgramCacheKey = () => `glow|${key}`;
 }
 
-export interface MaterialSet { byName: Record<string, Material>; suit: SuitUniforms; glow: GlowUniforms; shoes: MeshStandardMaterial; textures: Texture[] }
+export interface MaterialSet { byName: Record<string, Material>; glow: GlowUniforms; textures: Texture[]; dress: (o: Outfit) => void }
 
 export async function createMaterials(look: CharacterLook, outfit: Outfit, detail: boolean): Promise<MaterialSet> {
   const used: Texture[] = [];
@@ -154,5 +154,5 @@ export async function createMaterials(look: CharacterLook, outfit: Outfit, detai
   };
   const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
-  return { byName, suit: suit.uniforms, glow, shoes, textures: used };
+  return { byName, glow, textures: used, dress: (o) => { applyOutfit(suit.uniforms, o, look); shoes.color.set(o.shoes); } };
 }

@@ -14,9 +14,10 @@ const TIPS = [
   'Nach dem letzten Rundensieg: Spezialtaste, solange der Gegner taumelt.',
   'Ein Griff lässt sich lösen, wenn Du im selben Moment selbst greifst.',
 ];
+const BOSS_TIP = 'Fällt der Balken unter die weiße Marke, stampft der Boss auf. Block die Schockwelle oder spring darüber.';
 
-export function LoadingCard({ chars, names, arena, progress, title }: { chars: [CharacterConfig, CharacterConfig]; names: [string, string]; arena: ArenaMeta; progress: number; title?: string }) {
-  const [tip] = useState(() => (isTouch() && innerHeight > innerWidth ? 'Quer gehalten siehst Du mehr vom Kampf, und die Knöpfe haben Platz.' : TIPS[Math.floor(Math.random() * TIPS.length)]));
+export function LoadingCard({ chars, names, arena, progress, title, boss = false }: { chars: [CharacterConfig, CharacterConfig]; names: [string, string]; arena: ArenaMeta; progress: number; title?: string; boss?: boolean }) {
+  const [tip] = useState(() => (boss ? BOSS_TIP : isTouch() && innerHeight > innerWidth ? 'Quer gehalten siehst Du mehr vom Kampf, und die Knöpfe haben Platz.' : TIPS[Math.floor(Math.random() * TIPS.length)]));
   return (
     <div className="absolute inset-0 z-30 overflow-hidden bg-ink" data-testid="loading">
       <img src={arenaUrl(arena.id)} alt="" className="drift absolute inset-0 size-full object-cover opacity-45 blur-[3px]" />
@@ -28,7 +29,7 @@ export function LoadingCard({ chars, names, arena, progress, title }: { chars: [
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(8_9_12/0.35),transparent_30%,rgb(8_9_12/0.94)_88%)]" />
       <div className="title metal absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[clamp(4rem,24vh,12rem)] drop-shadow-[0_6px_20px_#000]">VS</div>
       <div className="absolute inset-x-0 bottom-0 px-5 pb-[calc(var(--safe-b)+1.1rem)] sm:px-10">
-        <div className="flex items-end justify-between gap-4"><div className="title text-[clamp(1.6rem,8vh,4rem)]">{names[0]}</div><div className="title text-right text-[clamp(1.6rem,8vh,4rem)]">{names[1]}</div></div>
+        <div className="flex items-end justify-between gap-4"><div className="title text-[clamp(1.6rem,8vh,4rem)]">{names[0]}</div><div className="title text-right text-[clamp(1.6rem,8vh,4rem)]">{boss && <span className="label block text-[1rem] text-white"><b className="bg-signal px-2">Bosskampf</b></span>}{names[1]}</div></div>
         <div className="label flex justify-between gap-4 text-[1rem]"><span className="text-gold">{title ?? arena.name}</span><span className="text-mute">{title ? arena.name : arena.place}</span></div>
         <div className="mt-2 h-1.5 bg-edge" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Laden"><div className="h-full bg-signal transition-[width] duration-200" style={{ width: `${Math.round(progress * 100)}%` }} /></div>
         <p className="mt-2 text-[0.95rem] text-paper/80">{tip}</p>

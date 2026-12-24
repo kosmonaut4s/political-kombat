@@ -27,6 +27,8 @@ export const BASE_MOVES: Record<string, MoveDef> = Object.fromEntries(
     { id: 'throw', name: 'Wurf', kind: 'throw', anim: 'throw', startup: 24, active: 1, recovery: 24, invuln: [0, 48], hits: [hit(24, 1, { dmg: 120, box: box(0, 1, 0, 2), push: 0.075, launch: 0.1, knockdown: true, stop: 10, fx: 'heavy' })] },
     { id: 'counter', name: 'Konter', kind: 'counter', anim: 'counter', startup: 3, active: 18, recovery: 17, counterWindow: [3, 21], counterInto: 'riposte', hits: [] },
     { id: 'riposte', name: 'Riposte', kind: 'heavy', anim: 'palm', startup: 7, active: 4, recovery: 14, invuln: [0, 11], drive: [{ from: 1, to: 7, vx: 0.05 }], hits: [hit(7, 4, { dmg: 70, box: box(0.1, 1.4, 0.6, 1.7), hitstun: 40, push: 0.05, stop: 12, fx: 'shock' })] },
+    // only the boss rule starts this one (sim.ts): a stamp whose shock wave can be blocked, dodged or jumped over
+    { id: 'fury', name: 'Wutausbruch', kind: 'special', anim: 'fury', startup: 32, active: 5, recovery: 20, invuln: [0, 48], shock: true, hits: [hit(32, 5, { dmg: 58, box: box(-2.5, 2.5, 0, 0.7), hitstun: 30, blockstun: 18, push: 0.13, pushBlock: 0.16, launch: 0.1, knockdown: true, stop: 10, fx: 'shock' })] },
   ] as MoveDef[]).map((m) => [m.id, m]),
 );
 

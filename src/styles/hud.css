@@ -14,6 +14,14 @@
 .hud-hp .ghost { background: #f1ede1; }
 .hud-hp .fill { background: linear-gradient(180deg, #ffe08c, #e59c1e 46%, #b96d0d 54%, #dc951c); }
 .hud-hp[data-state='low'] .fill { background: linear-gradient(180deg, #ff8a7a, #dc2231 46%, #8f0f1c 54%, #c91f2d); }
+/* boss: broader bar with red frame, the notch shows where the fury starts */
+.hud-side[data-boss] .hud-hp { height: 2.15em; background: linear-gradient(180deg, #ffd9a0, #b3202c 42%, #ff8a5c 52%, #5c0a14); }
+.hud-side[data-boss] .hud-hp .fill { background: linear-gradient(180deg, #ffb37a, #e0531c 46%, #a02a0a 54%, #cf4a18); }
+.hud-notch { position: absolute; inset-block: 3px; width: 2px; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
+.hud-side[data-boss] .hud-label, .hud-bosstag { padding: 0.08em 0.6em; font-weight: 700; color: #fff; background: var(--color-signal); text-shadow: none; }
+.hud-bosstag { margin-right: 0.6em; font-size: 0.86em; }
+.hud-side[data-state='fury'] .hud-hp { animation: fury 0.42s ease-in-out infinite alternate; }
+@keyframes fury { to { filter: brightness(1.75) saturate(1.25); } }
 .hud-row { display: flex; align-items: center; gap: 0.7em; margin-top: 0.28em; }
 .hud-side[data-side='1'] .hud-row { flex-direction: row-reverse; }
 .hud-name { font-size: 1.62em; text-shadow: 0 1px 0 #000, 0 0 10px rgb(0 0 0 / 0.8); white-space: nowrap; }
@@ -63,10 +71,10 @@
 @media (orientation: portrait) {
   .hud { --u: clamp(8px, 2.05vw, 18px); }
   .hud-face { display: none; }
-  .hud-label { display: none; }
+  .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; }
   .hud-combo { top: 22%; } .hud-toast { top: 15%; }
 }
-@media (max-height: 460px) { .hud-label { display: none; } .hud-bars { inset-block-start: calc(var(--safe-t) + 0.6em); } }
+@media (max-height: 460px) { .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; } .hud-bars { inset-block-start: calc(var(--safe-t) + 0.6em); } }
 
 /* ---------------------------------------------------------------- touch controls */
 .touch { position: absolute; inset: 0; touch-action: none; }

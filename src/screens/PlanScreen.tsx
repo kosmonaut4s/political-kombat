@@ -8,6 +8,7 @@ import { getCharacter, hudName } from '@/game/characters/roster';
 import type { ArenaId } from '@/game/arenas/types';
 import { ARCADE_STAGES } from '@/game/modes/arcade';
 import { survivalFight } from '@/game/modes/survival';
+import { isBoss } from '@/game/modes/opponents';
 import { isChampion, opponentOf, ROUND_NAMES, type Tie } from '@/game/modes/tournament';
 import { useMusic } from '@/hooks/useMusic';
 import { arenaUrl, portraitUrl } from '@/services/media';
@@ -20,6 +21,8 @@ const Face = ({ id, className = 'size-14' }: { id: string; className?: string })
   return <img src={portraitUrl(id)} alt="" className={`shrink-0 object-cover object-top ${className}`} style={{ background: `linear-gradient(165deg, ${c.accent}, #14161b 80%)` }} />;
 };
 
+const BossTag = () => <b className="mr-2 bg-signal px-1.5 text-white">Boss</b>;
+
 /** Poster of the next pairing, or of the player alone once the mode is over. */
 function Poster({ me, foe, arena, name, label }: { me: string; foe: string | null; arena: ArenaId; name(id: string): string; label: string }) {
   return (
@@ -30,7 +33,7 @@ function Poster({ me, foe, arena, name, label }: { me: string; foe: string | nul
       {foe && <img src={portraitUrl(foe)} alt="" className="absolute right-[-5%] bottom-0 -z-10 h-[92%] w-[62%] object-contain object-bottom" />}
       <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgb(8_9_12/0.92)_38%)] px-5 pt-10 pb-3 text-center">
         <div className="title flex flex-wrap items-baseline justify-center gap-x-[0.4em] text-[clamp(1.15rem,min(4.6vh,3.1vw),2.4rem)] max-md:text-[1.7rem] low:text-[1.3rem]"><span>{name(me)}</span>{foe && <><span className="text-[0.62em] text-signal">gegen</span><span>{name(foe)}</span></>}</div>
-        <div className="label text-[0.92rem] text-gold">{label}</div>
+        <div className="label text-[0.92rem] text-gold">{foe && isBoss(foe) && <BossTag />}{label}</div>
       </div>
     </aside>
   );
@@ -72,7 +75,7 @@ export function PlanScreen() {
               return (
                 <li key={s.opponent} ref={state === 'now' ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} className="slab slide flex items-center gap-4 pr-6" style={{ '--i': i, opacity: state === 'open' ? 0.62 : 1, boxShadow: state === 'now' ? 'inset 0 -4px 0 #d3222f' : undefined } as React.CSSProperties}>
                   <Face id={s.opponent} className="ml-1 h-[clamp(2.9rem,8.6vh,4.6rem)] w-[clamp(2.9rem,8.6vh,4.6rem)]" />
-                  <span className="min-w-0 flex-1"><span className="label block truncate text-[0.84rem] text-mute">{i + 1}. {s.title} · {getArena(s.arena).name}</span><span className="title block text-[clamp(1.2rem,3.4vh,1.7rem)]">{name(s.opponent)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="label block truncate text-[0.84rem] text-mute">{isBoss(s.opponent) && <BossTag />}{i + 1}. {s.title} · {getArena(s.arena).name}</span><span className="title block text-[clamp(1.2rem,3.4vh,1.7rem)]">{name(s.opponent)}</span></span>
                   <BallotMark on={state === 'won'} className="size-8" />
                 </li>
               );

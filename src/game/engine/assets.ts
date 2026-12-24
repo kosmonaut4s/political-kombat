@@ -38,20 +38,21 @@ export function loadModel(path: string): Promise<GLTF> {
   return p;
 }
 
-export interface TextureOptions { srgb?: boolean; repeat?: number }
+export interface TextureOptions { srgb?: boolean; repeat?: number; /** smallest size this picture may be reduced to on low quality levels */ min?: number }
 
 /** Shared, reference-counted texture. Large images are downscaled while decoding on low quality levels. */
 export function loadTexture(name: string, o: TextureOptions = {}): Promise<Texture> {
   const path = `assets/textures/${name}.webp`;
-  const key = `${path}|${maxTexture}|${o.srgb ?? true}|${o.repeat ?? 0}`;
+  const limit = Math.max(maxTexture, o.min ?? 0);
+  const key = `${path}|${limit}|${o.srgb ?? true}|${o.repeat ?? 0}`;
   let e = textures.get(key);
   if (!e) {
     const tex = retry(path, async () => {
       const loader = new ImageBitmapLoader();
       loader.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       let img = await loader.loadAsync(assetUrl(path));
-      if (img.width > maxTexture) {
-        const small = await createImageBitmap(img, { resizeWidth: maxTexture, resizeHeight: maxTexture, resizeQuality: 'high', premultiplyAlpha: 'none' });
+      if (img.width > limit) {
+        const small = await createImageBitmap(img, { resizeWidth: limit, resizeHeight: limit, resizeQuality: 'high', premultiplyAlpha: 'none' });
         img.close();
         img = small;
       }

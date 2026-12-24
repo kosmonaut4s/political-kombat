@@ -1,20 +1,28 @@
 import type { CharacterConfig } from '@/game/characters/types';
 import { moveLength } from '@/game/combat/baseMoves';
-import { DODGE_FRAMES, JUMP_SQUAT } from '@/game/combat/constants';
+import { DODGE_FRAMES, GRAVITY, JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterDef, FighterState, HitLevel, MoveDef, StateId } from '@/game/combat/types';
 import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing } from './clips';
+import { guardLife, STAND_IN, standLife, tire } from './life';
+import { motion, motionLength, onMotion, sampleMotion, wrap } from './motion';
 import { lerpPose, mirrorPose, P, type Pose, POSE_SIZE, sampleClip } from './pose';
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
-const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 /** Frames used to blend from the last visible pose into a new state. */
 const BLEND: Partial<Record<StateId, number>> = {
   IDLE: 8, WALKING: 6, RUNNING: 5, JUMPING: 3, CROUCHING: 6, BLOCKING: 3, BLOCKSTUN: 2, DODGING: 3, ATTACKING: 4, HITSTUN: 2, GRABBED: 4,
-  LAUNCHED: 4, KNOCKDOWN: 4, GETTING_UP: 5, DIZZY: 16, VICTORY: 20, DEFEAT: 6,
+  LAUNCHED: 5, KNOCKDOWN: 4, GETTING_UP: 4, DIZZY: 16, VICTORY: 22, DEFEAT: 6,
 };
+
+/** Directions that may be stored with full turns in them: blending takes the short way round. */
+const TURNS = [P.hipYaw, P.spYaw, P.hdP, P.hdYaw, P.hdR, P.lfYaw, P.rfYaw, P.rtP, P.rtYaw];
+/** Recorded falls: the moments, in seconds, at which the feet leave the ground and the back meets it. */
+const FALLS = { rugpull: [0.24, 0.64], slip: [0.3, 0.74] } as const;
+/** share of getting up that already happens at the end of the knockdown, and its length in frames */
+const SIT_UP = 0.4, SIT_UP_FRAMES = 14;
 
 export interface AnimatorInput {
   f: FighterState;
@@ -33,6 +41,7 @@ export type Limb = 'hand_l' | 'hand_r' | 'foot_l' | 'foot_r';
 
 /** Which limb leads an attack: the one that reaches furthest at the moment of contact. */
 const strikers = new Map<string, Limb>();
+onMotion(() => strikers.clear());
 export function strikingLimb(m: MoveDef, cfg: CharacterConfig): Limb {
   let l = strikers.get(m.anim);
   if (!l) {
@@ -67,6 +76,14 @@ export class Animator {
   private gaze = 0;
   private recoil = 0;
   private recoilV = 0;
+  /** how the head flies on this hit */
+  private snap = { yaw: 0, roll: 0 };
+  private fall: { clip: keyof typeof FALLS; from: number; now: number; speed: number } = { clip: 'rugpull', from: 0, now: 0, speed: 0.1 };
+  /** progress of getting up, 0..1 */
+  private risen = 0;
+  /** frames by which a reaction runs ahead: the blow already shows while the picture stands still */
+  private ahead = 0;
+  private lastTime = 0;
   private cfg: CharacterConfig;
   private def: FighterDef;
 
@@ -88,12 +105,12 @@ export class Animator {
   onHit(level: HitLevel, heavy: boolean) {
     this.hitClip = level === 'low' ? 'hitLow' : heavy ? 'hitHeavy' : level === 'high' || level === 'overhead' ? 'hitHigh' : 'hitMid';
     this.recoilV -= heavy ? 0.05 : 0.028;
+    this.snap.yaw = (Math.random() - 0.35) * (heavy ? 30 : 20); this.snap.roll = (Math.random() - 0.5) * (heavy ? 26 : 16);
   }
   onBlock() { this.recoilV -= 0.03; }
 
   private restart(len: number) {
     this.from.set(this.pose);
-    for (const i of [P.hipYaw, P.hdYaw, P.rtYaw, P.rtP]) this.from[i] = wrap(this.from[i]);
     this.blend = 0;
     this.blendLen = len;
   }
@@ -105,19 +122,26 @@ export class Animator {
     if (fresh) {
       if (this.state !== f.state) this.before = this.state;
       const scene = i.scene || this.key.startsWith('s:');
-      this.restart(scene ? 18 : f.state === 'DEFEAT' && this.before === 'DIZZY' ? 8 : BLEND[f.state] ?? 6);
+      const legsUp = this.fall.clip === 'slip' && (f.state === 'KNOCKDOWN' || (f.state === 'DEFEAT' && this.state !== 'DIZZY'));
+      this.restart(scene ? 18 : legsUp ? 14 : f.state === 'DEFEAT' && this.before === 'DIZZY' ? 8 : BLEND[f.state] ?? 6);
       if (f.state === 'HITSTUN') this.stunLen = Math.max(8, f.stun + f.sf);
+      if (f.state === 'LAUNCHED') this.takeOff(f);
+      if (f.state === 'KNOCKDOWN') this.risen = 0;
       this.key = key;
       this.state = f.state;
     }
     this.lastSf = f.sf;
-    const sf = Math.max(0, f.sf - 1 + i.alpha), mf = Math.max(0, f.mf - 1 + i.alpha);
+    const hurt = !i.scene && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN'), passed = clamp((i.time - this.lastTime) * 60, 0, 4);
+    this.lastTime = i.time;
+    if (fresh || !hurt) this.ahead = 0;
+    const struck = hurt && df === 0 && f.sf <= 2;
+    if (struck) this.ahead = Math.min(3.2, this.ahead + passed * 0.9);
+    const sf = Math.max(0, f.sf - 1 + i.alpha) + this.ahead * (1 - smooth(f.sf / 14)), mf = Math.max(0, f.mf - 1 + i.alpha);
     const moved = f.x - this.lastX;
     this.lastX = f.x;
 
     if (i.scene) {
-      sampleClip(out, i.scene.attack ? attackClip(i.scene.clip, st, i.scene.attack) : sceneClip(i.scene.clip, st), i.scene.frame);
-      this.breathe(out, i.time, 0.5);
+      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else this.perform(out, i.scene.clip, i.scene.frame, i.time);
     } else this.stateTarget(out, i, sf, mf, moved);
 
     // springy whole-body recoil, layered over whatever plays
@@ -131,25 +155,57 @@ export class Animator {
     this.gaze += ((looking ? i.gaze : 0) - this.gaze) * Math.min(1, df * 0.12);
     out[P.hdP] += this.gaze;
 
-    this.blend = Math.min(1, this.blend + df / this.blendLen);
-    if (this.blend < 1) lerpPose(this.pose, this.from, out, smooth(this.blend)); else this.pose.set(out);
+    this.blend = Math.min(1, this.blend + (struck ? passed : df) / this.blendLen);
+    if (this.blend < 1) {
+      for (const k of TURNS) this.from[k] = out[k] + wrap(this.from[k] - out[k]);
+      lerpPose(this.pose, this.from, out, smooth(this.blend));
+    } else this.pose.set(out);
     return this.pose;
   }
 
-  private breathe(p: Pose, t: number, k = 1) {
-    const s = Math.sin(t * 2.7 + this.cfg.voice), c = Math.cos(t * 2.7 + this.cfg.voice);
-    p[P.hipY] += -0.006 * k + 0.006 * s * k; p[P.spP] += 1.3 * c * k; p[P.hdP] -= 0.9 * c * k;
-    p[P.lhY] += 0.009 * s * k; p[P.rhY] += 0.008 * c * k; p[P.lhZ] += 0.006 * c * k;
+  /** Every fighter runs through the shared recordings at a different place. */
+  private clock(t: number) { return t + this.cfg.voice * 0.37; }
+
+  /** Intro, victory or finisher scene: a recorded act, or drawn key poses with the weight shifts of a standing person. */
+  private perform(p: Pose, id: string, frame: number, time: number) {
+    const m = motion(id);
+    if (m?.kind === 'act') {
+      sampleMotion(p, m, (frame / 60) * (m.speed ?? 1));
+      p[P.lFist] = p[P.rFist] = m.fist ?? 0.3;
+      return;
+    }
+    const clip = STAND_IN[id] ?? id;
+    sampleClip(p, sceneClip(clip, this.cfg.stance), frame);
+    standLife(p, this.clock(time), clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9);
+  }
+
+  /** Picks the recorded fall for a launch; a body that is hit again in the air does not come upright. */
+  private takeOff(f: FighterState) {
+    const g = GRAVITY * (1 + f.juggle * 0.1), vy = f.vy + g * f.sf, again = this.state === 'LAUNCHED' && f.juggle > 0;
+    if (!again) this.fall.clip = this.hitClip === 'hitLow' || vy > 0.15 ? 'slip' : 'rugpull';
+    this.fall.from = again ? clamp(this.fall.now, 0.35, 0.7) : this.before === 'GRABBED' ? 0.25 : 0;
+    this.fall.now = this.fall.from;
+    this.fall.speed = g / Math.max(0.02, vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, f.y))));
+  }
+
+  /** On the back after a fall, with the first part of getting up if `stand` frames are left. */
+  private lie(p: Pose, sf: number, stand = Infinity) {
+    const m = motion('rugpull'), up = motion('rise');
+    if (!m || !up) { sampleClip(p, sceneClip('knockdown', this.cfg.stance), sf); return; }
+    sampleMotion(p, m, FALLS.rugpull[1] + sf / 60);
+    p[P.lFist] = p[P.rFist] = 0.3;
+    const u = clamp((SIT_UP_FRAMES - stand) / SIT_UP_FRAMES);
+    this.risen = SIT_UP * u;
+    if (u > 0) { sampleMotion(this.tmp, up, this.risen * motionLength(up)); this.tmp[P.lFist] = this.tmp[P.rFist] = 0.3; lerpPose(p, p, this.tmp, smooth(u * 1.4)); }
   }
 
   private stateTarget(p: Pose, i: AnimatorInput, sf: number, mf: number, moved: number) {
-    const { f, time } = i, st = this.cfg.stance;
+    const { f, time } = i, { stance: st, temper } = this.cfg, t = this.clock(time), tired = clamp((0.34 - f.hp / f.maxHp) / 0.2);
     switch (f.state) {
       case 'IDLE': {
         p.set(STANCES[st]);
-        this.breathe(p, time, 1.25);
-        const b = Math.sin(time * 5.4 + this.cfg.voice);
-        p[P.hipX] += 0.008 * b; p[P.hipY] -= 0.007 * Math.abs(b); p[P.hipYaw] += 1.4 * b;
+        guardLife(p, temper, t);
+        tire(p, t, tired);
         if (f.lag > 0) lerpPose(p, p, crouchPose(st), 0.4 * clamp(f.lag / 4));
         break;
       }
@@ -164,13 +220,13 @@ export class Animator {
         p[P.rtP] = f.dir * 7 * (1 - fall);
         break;
       }
-      case 'CROUCHING': p.set(crouchPose(st)); this.breathe(p, time); break;
-      case 'BLOCKING': case 'BLOCKSTUN': sampleClip(p, sceneClip(f.crouch ? 'blockCrouch' : 'blockStand', st), f.state === 'BLOCKSTUN' ? 9 : sf); break;
+      case 'CROUCHING': p.set(crouchPose(st)); guardLife(p, temper, t, 0.55); break;
+      case 'BLOCKING': case 'BLOCKSTUN': sampleClip(p, sceneClip(f.crouch ? 'blockCrouch' : 'blockStand', st), f.state === 'BLOCKSTUN' ? 9 : sf); guardLife(p, temper, t, 0.35); break;
       case 'DODGING': {
-        const t = clamp(sf / DODGE_FRAMES), k = Math.sin(Math.PI * Math.min(1, t * 1.15)), d = f.dir >= 0 && f.dir !== 0 ? 1 : -1;
+        const u = clamp(sf / DODGE_FRAMES), k = Math.sin(Math.PI * Math.min(1, u * 1.15)), d = f.dir >= 0 && f.dir !== 0 ? 1 : -1;
         p.set(STANCES[st]);
         p[P.hipY] -= 0.17 * k; p[P.spP] += (d > 0 ? 24 : 6) * k; p[P.hipP] += (d > 0 ? 8 : -12) * k; p[P.hdP] += (d > 0 ? 6 : 12) * k;
-        p[P.lfZ] += (d > 0 ? 0.26 : 0.2) * k; p[P.rfZ] -= (d > 0 ? 0.24 : 0.22) * k; p[P.rfP] += 24 * k; p[P.lfY] += (d > 0 ? 0.03 : 0.1) * Math.sin(Math.PI * clamp(t * 1.7));
+        p[P.lfZ] += (d > 0 ? 0.26 : 0.2) * k; p[P.rfZ] -= (d > 0 ? 0.24 : 0.22) * k; p[P.rfP] += 24 * k; p[P.lfY] += (d > 0 ? 0.03 : 0.1) * Math.sin(Math.PI * clamp(u * 1.7));
         p[P.hipZ] += d * 0.06 * k; p[P.lhY] -= 0.12 * k; p[P.rhY] -= 0.14 * k; p[P.lhX] += 0.12 * k; p[P.rhX] -= 0.14 * k; p[P.rhZ] -= 0.12 * k;
         break;
       }
@@ -183,23 +239,47 @@ export class Animator {
       case 'HITSTUN': {
         const clip = f.crouch ? 'hitLow' : this.hitClip;
         sampleClip(p, sceneClip(clip, st), sf * Math.max(1, 22 / this.stunLen));
+        const k = smooth(sf / 3) * (1 - smooth((sf - 4) / 14));
+        p[P.hdYaw] += this.snap.yaw * k; p[P.hdR] += this.snap.roll * k; p[P.spYaw] += this.snap.yaw * 0.4 * k;
+        guardLife(p, temper, t, 0.4);
         break;
       }
       case 'GRABBED': sampleClip(p, sceneClip('grabbed', st), sf); break;
       case 'LAUNCHED': {
-        // thrown backwards: the body tips over while the limbs trail behind
-        const t = smooth(sf / 20), w = time * 9;
-        sampleClip(p, sceneClip('hitHeavy', st), Math.min(6, sf));
-        this.tmp.set(lyingPose(st));
-        this.tmp[P.hipY] = -0.5; this.tmp[P.rtP] = -82; this.tmp[P.spP] = 22; this.tmp[P.hdP] = 24;
-        this.tmp[P.lfY] = -0.22; this.tmp[P.lfZ] = 0.2 + 0.05 * Math.sin(w); this.tmp[P.rfY] = -0.35; this.tmp[P.rfZ] = 0.32 + 0.05 * Math.cos(w);
-        this.tmp[P.lhY] = 0.02; this.tmp[P.lhZ] = 0.42; this.tmp[P.rhY] = 0.06; this.tmp[P.rhZ] = 0.36;
-        lerpPose(p, p, this.tmp, t);
+        const { fall } = this, m = motion(fall.clip), hit = 1 - smooth(sf / 9), w = time * 9;
+        fall.now = fall.from + (1 - fall.from) * clamp(sf * fall.speed);
+        if (m) {
+          const [a, b] = FALLS[fall.clip];
+          sampleMotion(p, m, a + (b - a) * fall.now);
+          p[P.lFist] = p[P.rFist] = 0.25;
+        } else {
+          // drawn: the body tips over while the limbs trail behind
+          sampleClip(p, sceneClip('hitHeavy', st), Math.min(6, sf));
+          this.tmp.set(lyingPose(st));
+          this.tmp[P.hipY] = -0.5; this.tmp[P.rtP] = -82; this.tmp[P.spP] = 22; this.tmp[P.hdP] = 24;
+          this.tmp[P.lfY] = -0.22; this.tmp[P.lfZ] = 0.2; this.tmp[P.rfY] = -0.35; this.tmp[P.rfZ] = 0.32;
+          this.tmp[P.lhY] = 0.02; this.tmp[P.lhZ] = 0.42; this.tmp[P.rhY] = 0.06; this.tmp[P.rhZ] = 0.36;
+          lerpPose(p, p, this.tmp, smooth(sf / 20));
+        }
+        p[P.hdP] -= 24 * hit; p[P.spP] -= 12 * hit; p[P.hdYaw] += this.snap.yaw * hit;
+        p[P.lfZ] += 0.04 * Math.sin(w); p[P.rfZ] += 0.04 * Math.cos(w); p[P.lhY] += 0.03 * Math.cos(w * 0.8); p[P.rhY] += 0.03 * Math.sin(w * 0.9);
         break;
       }
-      case 'KNOCKDOWN': sampleClip(p, sceneClip('knockdown', st), sf); break;
-      case 'GETTING_UP': sampleClip(p, sceneClip('getup', st), (sf * 22) / Math.max(1, this.def.stats.getup)); break;
+      case 'KNOCKDOWN': this.lie(p, sf, f.hp > 0 || this.def.stats.knockdown - sf < SIT_UP_FRAMES ? this.def.stats.knockdown - sf : Infinity); break;
+      case 'GETTING_UP': {
+        const m = motion('rise'), k = clamp(sf / Math.max(1, this.def.stats.getup));
+        if (!m) { sampleClip(p, sceneClip('getup', st), k * 22); break; }
+        sampleMotion(p, m, (this.risen + (1 - this.risen) * k) * motionLength(m));
+        p[P.lFist] = p[P.rFist] = 0.3 + 0.6 * k;
+        this.tmp.set(STANCES[st]);
+        guardLife(this.tmp, temper, t);
+        for (const j of TURNS) p[j] = this.tmp[j] + wrap(p[j] - this.tmp[j]);
+        lerpPose(p, p, this.tmp, smooth((k - 0.62) / 0.38));
+        break;
+      }
       case 'DIZZY': {
+        const m = motion('drunk');
+        if (m) { sampleMotion(p, m, t); p[P.lFist] = p[P.rFist] = m.fist ?? 0.3; break; }
         p.set(standPose(st));
         const a = time * 2.4;
         p[P.hipX] += 0.05 * Math.sin(a); p[P.hipZ] += 0.04 * Math.cos(a * 0.9); p[P.hipY] -= 0.05 + 0.02 * Math.sin(a * 2);
@@ -207,11 +287,12 @@ export class Animator {
         p[P.lhZ] += 0.12; p[P.rhZ] += 0.1; p[P.lhX] += 0.04 * Math.sin(a + 2); p[P.rhX] += 0.04 * Math.sin(a + 3); p[P.lKn] = 0.25; p[P.rKn] = 0.2;
         break;
       }
-      case 'VICTORY': sampleClip(p, sceneClip(this.cfg.victory, st), sf); this.breathe(p, time, 0.7); break;
+      case 'VICTORY': this.perform(p, this.cfg.victory, sf, time); break;
       case 'DEFEAT': {
         if (this.before === 'DIZZY') sampleClip(p, sceneClip('collapse', st), sf);
-        else if (['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED'].includes(this.before)) sampleClip(p, sceneClip('knockdown', st), this.before === 'LAUNCHED' ? sf : 40);
-        else sampleClip(p, sceneClip(this.cfg.defeat, st), sf);
+        else if (['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED'].includes(this.before)) this.lie(p, this.before === 'LAUNCHED' ? sf : 40);
+        else { sampleClip(p, sceneClip(this.cfg.defeat, st), sf); standLife(p, t, 0.35); }
+        tire(p, t, 0.35);
         break;
       }
     }
@@ -233,11 +314,14 @@ export class Animator {
     const a = this.walk * TAU;
     p[P.hipY] += (-0.018 + 0.012 * Math.cos(a * 2)) * w; p[P.hipZ] += 0.03 * f.dir * w; p[P.hipYaw] += 5 * Math.sin(a) * w; p[P.spYaw] -= 6 * Math.sin(a) * w;
     p[P.spP] += 3 * f.dir * w; p[P.lhY] += 0.012 * Math.sin(a * 2) * w; p[P.rhY] += 0.012 * Math.cos(a * 2) * w; p[P.lhZ] += 0.02 * Math.sin(a) * w; p[P.rhZ] -= 0.02 * Math.sin(a) * w;
-    this.breathe(p, i.time, 0.5);
+    guardLife(p, this.cfg.temper, this.clock(i.time), 0.65);
+    tire(p, i.time, clamp((0.34 - f.hp / f.maxHp) / 0.2));
   }
 
   private runCycle(p: Pose, f: FighterState, moved: number) {
-    this.walk = (((this.walk + (moved * f.facing) / 1.9) % 1) + 1) % 1;
+    const m = motion('run');
+    this.walk = (((this.walk + (moved * f.facing) / (m?.dist ?? 1.9)) % 1) + 1) % 1;
+    if (m) { sampleMotion(p, m, this.walk * motionLength(m)); p[P.lFist] = p[P.rFist] = 0.7; return; }
     p.set(STANCES[this.cfg.stance]);
     const a = this.walk * TAU, s = Math.sin(a), c = Math.cos(a);
     p[P.hipYaw] = -14 + 9 * s; p[P.spYaw] = 4 - 16 * s; p[P.spP] = 24; p[P.hipP] = 10; p[P.hdP] = 4; p[P.hipY] = -0.1 + 0.035 * Math.cos(a * 2); p[P.hipZ] = 0.05;

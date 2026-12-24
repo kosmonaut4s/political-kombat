@@ -2,14 +2,16 @@
 import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { attackClip, sceneClip, type Timing } from '@/game/animation/clips';
+import { loadMotion, motion, sampleMotion } from '@/game/animation/motion';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { CharacterModel, NEUTRAL_FACE, type Expression } from '@/game/characters/CharacterModel';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter } from '@/game/characters/roster';
-import type { CharacterLook } from '@/game/characters/types';
+import type { CharacterLook, SculptLook } from '@/game/characters/types';
+import { PROFILES, type QualityId } from '@/game/rendering/quality';
 
-interface Item { id: string; model?: string; look?: Partial<CharacterLook>; outfit?: number; clip?: string; move?: string; f?: number; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression> }
-interface Shot { w: number; h: number; items: Item[]; cam: [number, number, number]; at: [number, number, number]; fov?: number; bg?: string; floor?: boolean }
+interface Item { id: string; model?: string; look?: Partial<CharacterLook> | SculptLook; outfit?: number; clip?: string; move?: string; f?: number; /** raw pose vector instead of a clip */ pose?: number[]; /** recorded clip, `f` counts seconds */ act?: string; /** any attack animation with its frame data */ anim?: string; time?: [number, number, number]; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; /** where drawn eyes look to */ focus?: [number, number, number]; /** offset of a swinging hem: x, y, z, flare */ sway?: [number, number, number, number] }
+interface Shot { w: number; h: number; items: Item[]; cam: [number, number, number]; at: [number, number, number]; fov?: number; bg?: string; floor?: boolean; quality?: QualityId }
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -50,9 +52,12 @@ async function shot(s: Shot): Promise<string> {
     const c = it.model || it.look ? { ...base, model: it.model ?? base.model, look: { ...base.look, ...it.look } } : base;
     const k = `${it.id}#${i}#${it.model ?? ''}`;
     let m = cache.get(k);
-    if (!m) { m = await CharacterModel.load(c, it.outfit ?? 0); cache.set(k, m); }
+    if (!m) { m = await CharacterModel.load(c, it.outfit ?? 0, PROFILES[s.quality ?? 'HIGH']); cache.set(k, m); }
     m.setOutfit(it.outfit ?? 0);
-    if (it.move) {
+    if (it.pose) pose.set(it.pose);
+    else if (it.act) sampleMotion(pose, motion(it.act)!, it.f ?? 0);
+    else if (it.anim) { const [st, a, r] = it.time ?? [10, 4, 16]; sampleClip(pose, attackClip(it.anim, c.stance, { s: st, a, r, T: st + a + r }), it.f ?? st); }
+    else if (it.move) {
       const mv = buildFighterDef(c).moves[it.move];
       const t: Timing = { s: mv.startup, a: mv.active, r: mv.recovery, T: mv.startup + mv.active + mv.recovery };
       sampleClip(pose, attackClip(mv.anim, c.stance, t), it.f ?? mv.startup);
@@ -62,10 +67,13 @@ async function shot(s: Shot): Promise<string> {
     m.root.position.set(it.x ?? 0, 0, it.z ?? 0);
     m.root.rotation.y = it.ry ?? 0;
     holder.add(m.root);
+    m.root.updateWorldMatrix(true, true);
+    m.updateMotion(new Vector3(...(it.focus ?? s.cam)), 0, 0, 0);
+    if (it.sway) m.motion?.setSway(...it.sway);
   }
   renderer.render(scene, camera);
   return `${renderer.info.render.triangles} tris`;
 }
 declare global { interface Window { shot: typeof shot; studioReady: boolean } }
 window.shot = shot;
-window.studioReady = true;
+window.studioReady = await loadMotion() || true;

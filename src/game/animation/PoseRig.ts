@@ -7,7 +7,10 @@ const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const;
 
 interface Limb { a: string; b: string; c: string; l1: number; l2: number; side: 1 | -1; restA: Quaternion; restB: Quaternion }
 
-const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), m = new Matrix4(), e = new Euler(), q1 = new Quaternion();
+/** Joint pair whose bending and twisting is spread over extra bones. `rel` and `axis` describe the modelled pose in the parent's frame. */
+interface Helper { parent: string; bone: string; rel: Quaternion; relInv: Quaternion; axis: Vector3; half: Bone; twist?: Bone }
+
+const v1 = new Vector3(), v2 = new Vector3(), v3 = new Vector3(), m = new Matrix4(), e = new Euler(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), q4 = new Quaternion();
 
 /** Orthonormal frame with x along `dir` and y towards `bend`. */
 function frame(out: Quaternion, dir: Vector3, bend: Vector3): Quaternion {
@@ -17,6 +20,31 @@ function frame(out: Quaternion, dir: Vector3, bend: Vector3): Quaternion {
   z.normalize();
   const y = v3.crossVectors(z, x);
   return out.setFromRotationMatrix(m.makeBasis(x, y, z));
+}
+
+/** Extra bones of the sculpted figures: [suffix-free name of the half-way bone, twist bone, parent, moving bone, its child]. */
+export const HELPERS = [
+  ['shoulder_h', 'upperarm_t', 'clavicle', 'upperarm', 'lowerarm'],
+  ['elbow_h', null, 'upperarm', 'lowerarm', 'hand'],
+  ['hip_h', 'thigh_t', 'pelvis', 'thigh', 'calf'],
+  ['knee_h', null, 'thigh', 'calf', 'foot'],
+] as const;
+const ROLL = { plain: 0.45, fore: 0.1, cuff: 0.62 };
+
+/** Where the elbow points for -2..3: up behind, behind the back, down, outwards, forwards, across the chest. Drawn poses use 0..2. */
+const ELBOW = [[-0.6, 0.9, -0.5], [-1, -0.35, -0.6], [0.25, -1, -0.35], [1.2, -0.05, -0.35], [0.48, 0.15, 1.15], [-0.7, 0.6, 0.9]];
+function elbowPole(f: number, side: number): Vector3 {
+  const x = Math.min(2.999, Math.max(-2, f)) + 2, i = Math.floor(x), t = x - i, a = ELBOW[i], b = ELBOW[i + 1];
+  // squared outward share between "outwards" and "forwards" keeps the drawn poses as they were
+  const px = i === 3 ? (0.25 + 0.95) * (1 - t * 0.6) : a[0] + (b[0] - a[0]) * t;
+  return new Vector3(side * px, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+}
+/** Knee direction from the foot's yaw and the knee value; beyond +-2.5 the knee keeps turning until it points backwards. */
+function kneePole(yaw: number, kn: number, side: number): Vector3 {
+  const k = Math.min(2.5, Math.max(-2.5, kn)), x = Math.sin(yaw * D) * 0.7 + side * (0.12 + k), rest = Math.abs(kn) - 2.5;
+  if (rest <= 0) return new Vector3(x, 0.1, 1);
+  const a = Math.atan2(x, 1) + Math.sign(x) * rest * 0.7, l = Math.hypot(x, 1);
+  return new Vector3(Math.sin(a) * l, 0.1, Math.cos(a) * l);
 }
 
 /**
@@ -35,8 +63,11 @@ export class PoseRig {
   private hipRest: Vector3;
   private ankle: number;
   private toe: number;
+  private helpers: Helper[] = [];
+  private cuffs: Partial<Record<'l' | 'r', { bone: Bone; axis: Vector3 }>> = {};
 
-  constructor(root: Object3D, height: number) {
+  /** `bind` holds the model-space matrices of the pose the mesh was sculpted in; only figures with extra bones need it. */
+  constructor(root: Object3D, height: number, bind?: ReadonlyMap<string, Matrix4>) {
     this.scale = height / REF_HEIGHT;
     root.traverse((o) => { if ((o as Bone).isBone) this.bones.set(o.name, o as Bone); });
     const visit = (b: Bone, parent: Vector3) => {
@@ -73,6 +104,35 @@ export class PoseRig {
     this.hipRest = this.rest.get('pelvis')!.clone();
     this.ankle = this.rest.get('foot_l')!.y;
     this.toe = this.rest.get('ball_l')!.z - this.rest.get('foot_l')!.z;
+    if (bind && this.bones.has('shoulder_h_l')) this.initHelpers(bind);
+  }
+
+  private initHelpers(bind: ReadonlyMap<string, Matrix4>) {
+    const rot = (n: string) => new Quaternion().setFromRotationMatrix(bind.get(n)!), at = (n: string) => new Vector3().setFromMatrixPosition(bind.get(n)!);
+    for (const s of ['l', 'r'] as const) {
+      for (const [half, twist, up, bone, end] of HELPERS) {
+        const parent = up === 'pelvis' ? up : `${up}_${s}`, inv = rot(parent).invert();
+        const rel = inv.clone().multiply(rot(`${bone}_${s}`));
+        this.helpers.push({
+          parent, bone: `${bone}_${s}`, rel, relInv: rel.clone().invert(), axis: at(`${end}_${s}`).sub(at(`${bone}_${s}`)).normalize().applyQuaternion(inv),
+          half: this.bones.get(`${half}_${s}`)!, twist: twist ? this.bones.get(`${twist}_${s}`) : undefined,
+        });
+      }
+      this.cuffs[s] = { bone: this.bones.get(`lowerarm_t_${s}`)!, axis: this.rest.get(`hand_${s}`)!.clone().sub(this.rest.get(`lowerarm_${s}`)!).normalize() };
+    }
+  }
+
+  /** Splits every joint rotation into half steps and keeps the twist away from shoulders and hips. */
+  private updateHelpers() {
+    for (const h of this.helpers) {
+      const delta = q2.copy(this.world.get(h.parent)!).invert().multiply(this.world.get(h.bone)!).multiply(h.relInv);
+      if (!h.twist) { h.half.quaternion.identity().slerp(delta, 0.5).multiply(h.rel); continue; }
+      const swing = q3.setFromUnitVectors(h.axis, v1.copy(h.axis).applyQuaternion(delta));
+      const twist = delta.premultiply(q4.copy(swing).invert());
+      if (twist.w < 0) twist.set(-twist.x, -twist.y, -twist.z, -twist.w);
+      h.half.quaternion.identity().slerp(swing, 0.5).multiply(h.rel);
+      h.twist.quaternion.identity().slerp(twist, 0.18).premultiply(swing).multiply(h.rel);
+    }
   }
 
   private limb(a: string, b: string, c: string, side: 1 | -1, bend: Vector3): Limb {
@@ -150,6 +210,7 @@ export class PoseRig {
     this.arm('r', p, P.rhX, anchor, R, chest, k);
     this.leg('l', p, P.lfX, hip, lift, R, k);
     this.leg('r', p, P.rfX, hip, lift, R, k);
+    if (this.helpers.length) this.updateHelpers();
   }
 
   private arm(s: 'l' | 'r', p: Pose, o: number, anchor: Vector3, R: Quaternion, chest: Quaternion, k: number) {
@@ -162,15 +223,15 @@ export class PoseRig {
     const rest = this.rest.get(limb.a)!.clone().sub(this.rest.get(`clavicle_${s}`)!).applyQuaternion(chest).normalize();
     const want = target.clone().sub(c).normalize().multiplyScalar(0.28).add(rest).normalize();
     this.set(`clavicle_${s}`, 'spine_03', new Quaternion().setFromUnitVectors(rest, want).multiply(chest));
-    const f = p[o + 3];
-    const g = Math.min(f, 1), fw = Math.max(0, f - 1);
-    const pole = new Vector3(side * (0.25 + g * 0.95) * (1 - fw * 0.6), -1 + g * 0.95 + fw * 0.2, -0.35 + fw * 1.5).applyQuaternion(R);
+    const pole = elbowPole(p[o + 3], side).applyQuaternion(R);
     this.solve(limb, `clavicle_${s}`, target, pole);
-    // wrist roll, half of it carried by the forearm to avoid candy-wrapper twisting
+    // wrist roll, partly carried by the forearm to avoid candy-wrapper twisting
     const fore = this.pos.get(limb.c)!.clone().sub(this.pos.get(limb.b)!).normalize();
     const roll = p[o + 4] * D * -side;
     const qb = this.world.get(limb.b)!.clone();
-    this.set(limb.b, limb.a, new Quaternion().setFromAxisAngle(fore, roll * 0.45).multiply(qb));
+    const cuff = this.cuffs[s], share = cuff ? ROLL.fore : ROLL.plain;
+    this.set(limb.b, limb.a, new Quaternion().setFromAxisAngle(fore, roll * share).multiply(qb));
+    if (cuff) cuff.bone.quaternion.setFromAxisAngle(cuff.axis, roll * (ROLL.cuff - share));
     const hand = new Quaternion().setFromAxisAngle(fore, roll).multiply(qb);
     const curlAxis = this.curl.get(s)!;
     hand.multiply(q1.setFromAxisAngle(curlAxis, p[o + 5] * D));
@@ -196,7 +257,7 @@ export class PoseRig {
     const t = new Vector3(p[o] * k, this.ankle + p[o + 1] * k + Math.max(0, Math.sin(pitch * D)) * this.toe, p[o + 2] * k);
     t.sub(hip).applyQuaternion(R).add(hip);
     t.y += lift;
-    const pole = new Vector3(Math.sin(p[o + 4] * D) * 0.7 + side * (0.12 + p[o + 5]), 0.1, 1).applyQuaternion(R);
+    const pole = kneePole(p[o + 4], p[o + 5], side).applyQuaternion(R);
     this.solve(limb, 'pelvis', t, pole);
     const planted = R.clone().multiply(this.euler(pitch, p[o + 4], 0));
     const free = Math.min(1, Math.max(0, (p[o + 1] - 0.04) / 0.2));
