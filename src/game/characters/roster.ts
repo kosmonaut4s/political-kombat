@@ -93,8 +93,8 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('nacht', 'Nachtanzug', '#20212b', '#1e1f28', '#191c2a', '#3f8f2c')), suit('oliv', 'Olivgrün', '#3b4230', '#3b4230', '#191c2a', '#b08d3c'), suit('kueste', 'Küstentag', '#566878', '#566878', '#191c2a', '#d8dde0')],
     stats: { health: 5, speed: 6, attackSpeed: 6, defense: 4, strength: 7, combo: 6, energy: 8, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Energiewende', info: 'Projektil: trifft zweimal', cost: 20, fx: 'wind', prop: 'spiral', dmg: 50, speed: 0.07, hits: 2, w: 0.65, h: 0.65 }),
-      rising({ slot: 1, name: 'Windstoß', info: 'Aufwärtsschlag', cost: 24, fx: 'wind', dmg: 118, prop: 'turbine' }),
+      shot({ slot: 0, name: 'Energiewende', info: 'Projektil: trifft zweimal', cost: 20, fx: 'wind', prop: 'spiral', dmg: 54, speed: 0.07, hits: 2, w: 0.65, h: 0.65 }),
+      rising({ slot: 1, name: 'Windstoß', info: 'Aufwärtsschlag', cost: 24, fx: 'wind', dmg: 126, prop: 'turbine' }),
       slam({ slot: 2, name: 'Heizhammer', info: 'Power-Move mit Panzerung', cost: 32, fx: 'fire', prop: 'hammer', dmg: 152 }),
     ],
     combos: [
@@ -162,9 +162,9 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [suit('smaragd', 'Smaragd', '#12664e', '#17191c', '#f2efe8', null), suit('rot', 'Signalrot', '#b3262e', '#1a1a1e', '#101014', null), suit('creme', 'Dienstreise', '#cfc0a4', '#2a2622', '#f7f4ee', null)],
     stats: { health: 5, speed: 8, attackSpeed: 7, defense: 4, strength: 5, combo: 8, energy: 5, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', prop: 'passport', dmg: 92, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
+      shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', prop: 'passport', dmg: 102, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
       spin({ slot: 1, name: '360-Grad-Wende', info: 'Dreht sich dreifach durch', cost: 22, fx: 'wind', dmg: 168 }),
-      stomp({ slot: 2, name: 'Trampolin', info: 'Sprung über den Gegner', cost: 20, fx: 'heavy', dmg: 150 }),
+      stomp({ slot: 2, name: 'Trampolin', info: 'Sprung über den Gegner', cost: 18, fx: 'heavy', dmg: 158 }),
     ],
     combos: [
       { id: 'b1x', name: 'Pendeldiplomatie', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('b1x', 'Pendeldiplomatie', 'roundhouse', { dmg: 112, fx: 'wind' }) },

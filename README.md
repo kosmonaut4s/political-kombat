@@ -1,6 +1,6 @@
 # POLITICAL KOMBAT
 
-Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
+Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Bewegungen stammen zum großen Teil aus Aufnahmen echter Menschen. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
 
 > **Fiktion und Satire.** Alle Handlungen, Werte und Texte im Spiel sind erfunden. Niemand der dargestellten Personen hat an dem Spiel mitgewirkt, ihm zugestimmt oder die gezeigten Dinge gesagt oder getan. Es gibt keine nachgemachten Stimmen, keine Fotos und keine Zitate. In den Einstellungen lassen sich alle Namen durch Fantasienamen ersetzen. Vor einer öffentlichen oder kommerziellen Verbreitung bitte den Abschnitt „Rechtliches“ in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lesen.
 
@@ -42,10 +42,10 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | --- | --- |
 | Einzeldebatte | Einzelkampf gegen den Computer |
 | Streitgespräch | zwei Personen an einem Gerät |
-| Wahlkampf | Arcade mit acht Kämpfen bis zum Kanzlerduell |
-| Parteitag | Turnier mit acht Kandidaten |
-| Dauersitzung | Survival mit einem Balken |
-| Story | „Das verschwundene Rednerpult“, sieben Kapitel |
+| Wahlkampf | Arcade mit acht Kämpfen, am Ende warten die drei Bosse |
+| Parteitag | Turnier mit acht Figuren, ohne Bosse |
+| Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
+| Story | „Das verschwundene Rednerpult“, zehn Kapitel, die letzten drei gegen die Bosse |
 | Training | Trefferzonen, Frame-Daten, Eingabeanzeige, einstellbarer Partner |
 | Online | **nicht vorhanden**, nur technisch vorbereitet |
 
@@ -56,9 +56,11 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | `npm run check` | Lint, Logiktests und Build |
 | `npm test` | Logiktests (Vitest) |
 | `npm run test:e2e` | Browser-Tests gegen den fertigen Build (vorher `npm run build`) |
-| `npm run balance` | misst die Stärke aller Figuren gegeneinander |
+| `npm run balance` | misst die Stärke aller Figuren gegeneinander, mit `-- 20 0.7 boss` die Boss-Regel |
 | `npm run assets:previews` | erzeugt Porträts und Arena-Bilder neu |
 | `npm run assets:icons` | erzeugt die App-Symbole neu |
+
+Wie ein 3D-Modell zur Spielfigur wird, steht in [tools/characters/sculpt](tools/characters/sculpt/README.md).
 
 ## Dokumentation
 

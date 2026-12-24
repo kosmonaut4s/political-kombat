@@ -6,12 +6,16 @@ Das Projekt zeigt erkennbare lebende Personen in einer erfundenen, satirischen H
 
 1. **Persönlichkeitsrecht und Recht am eigenen Bild** (Art. 1 und 2 GG, §§ 22, 23 KUG). Satire über Personen der Zeitgeschichte ist weit geschützt, aber nicht grenzenlos. Eine Kampfspiel-Darstellung und erst recht eine kommerzielle Nutzung können anders bewertet werden als eine Karikatur.
 2. **Namensrecht** (§ 12 BGB) bei Nutzung echter Namen als Produktmerkmal.
-3. **Marken.** „Political Kombat“ lehnt sich im Klang an „Mortal Kombat“ an, eine Marke von Warner Bros. Vor einer Veröffentlichung unter diesem Namen, vor allem in App-Stores, sollte eine Markenprüfung stattfinden oder ein eigener Name gewählt werden. Schriftzug, Symbol und Gestaltung sind eigenständig.
-4. **Hoheitszeichen.** Bundesadler und Sternenkreis wurden bewusst nicht übernommen. Im Plenarsaal hängt ein eigener, müder Vogel, der Sternenkreis eines Spezialangriffs ist verändert. Die Flaggen der Bundesrepublik und der EU sind als Dekoration zu sehen.
-5. **Altersfreigabe.** Gewalt ist Slapstick ohne Blut. Für App-Stores und kommerzielle Angebote ist dennoch eine Einstufung nötig (IARC, USK).
-6. **Impressum und Datenschutzerklärung** fehlen und sind für ein öffentliches Angebot in Deutschland meist Pflicht. Das Spiel überträgt selbst keine Daten; der Hosting-Anbieter protokolliert Zugriffe.
+3. **Drei Personen aus dem Ausland.** Für Donald Trump, Wladimir Putin und Wolodymyr Selenskyj kann zusätzlich ausländisches Recht gelten, in den USA etwa das „Right of Publicity“ der Bundesstaaten. Satire ist dort weitgehend geschützt, ein verkauftes Produkt mit echtem Namen und Gesicht kann anders beurteilt werden. Amtierende Staatsoberhäupter können außerdem gegen Beleidigungen vorgehen (§ 185 StGB); den eigenen Straftatbestand dafür (§ 103 StGB) gibt es seit 2018 nicht mehr.
+4. **Herkunft der neun gelieferten 3D-Modelle.** Wer sie erstellt hat, womit, und ob sie bearbeitet und veröffentlicht werden dürfen, ist nicht belegt (siehe [ASSET_REGISTER.md](ASSET_REGISTER.md)). Bis das geklärt ist, sollte der Link nur im kleinen Kreis bleiben.
+5. **Marken.** „Political Kombat“ lehnt sich im Klang an „Mortal Kombat“ an, eine Marke von Warner Bros. Vor einer Veröffentlichung unter diesem Namen, vor allem in App-Stores, sollte eine Markenprüfung stattfinden oder ein eigener Name gewählt werden. Schriftzug, Symbol und Gestaltung sind eigenständig.
+6. **Hoheitszeichen.** Bundesadler und Sternenkreis wurden bewusst nicht übernommen. Im Plenarsaal hängt ein eigener, müder Vogel, der Sternenkreis eines Spezialangriffs ist verändert. Die Flaggen der Bundesrepublik und der EU sind als Dekoration zu sehen.
+7. **Altersfreigabe.** Gewalt ist Slapstick ohne Blut. Für App-Stores und kommerzielle Angebote ist dennoch eine Einstufung nötig (IARC, USK).
+8. **Impressum und Datenschutzerklärung** fehlen und sind für ein öffentliches Angebot in Deutschland meist Pflicht. Das Spiel überträgt selbst keine Daten; der Hosting-Anbieter protokolliert Zugriffe.
 
-Vorbereitete Ausweichlösung: Fantasienamen sind ein Schalter in den Einstellungen, Modelle und Porträts sind je Figur austauschbar (siehe [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md)).
+Vorbereitete Ausweichlösung: Fantasienamen sind ein Schalter in den Einstellungen, Modelle und Porträts sind je Figur austauschbar (siehe [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md)). Für Merkel, Scholz, Merz, Habeck, Söder und Weidel lassen sich die früheren, frei lizenzierten Figuren jederzeit neu erzeugen.
+
+Bewusste Grenzen bei der Darstellung: kein Krieg, keine Kriegswaffen, keine Uniformen, keine erfundenen Zitate, nichts Herabwürdigendes. Eine automatische Prüfung verhindert Armhaltungen, die als verbotener Gruß (§ 86a StGB) gelesen werden könnten.
 
 Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 
@@ -21,8 +25,11 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 
 ## Darstellung
 
-* Die Figuren sind stilisiert, nicht fotorealistisch. Kleidung wird mit dem Körper verformt und nicht als Stoff simuliert, daher können Kragen und Sakko bei extremen Posen durchdringen.
-* Haare sind Flächen mit Transparenz; bei sehr nahen Kameras fallen einzelne Kanten auf.
+* Neun Figuren stammen aus den gelieferten Modellen, sechs (Baerbock, Lindner, Pistorius, Wagenknecht, Gysi, Lauterbach) aus der älteren Erzeugung. Der Stilunterschied ist sichtbar.
+* Kleidung wird mit dem Körper verformt und nicht als Stoff simuliert, daher können Kragen und Sakko bei extremen Posen durchdringen.
+* In einzelnen Bildern schneller Bewegungen tauchen Unterarme bis zu fünf Zentimeter in Sakko oder Bauch ein.
+* Brillen, Haare und Schmuck der neun neuen Figuren sind Teil des Netzes und bewegen sich nicht einzeln.
+* Haare der sechs älteren Figuren sind Flächen mit Transparenz; bei sehr nahen Kameras fallen einzelne Kanten auf.
 * Ein Wechsel der Grafikstufe wirkt bei Schatten, Spiegelungen und Texturen erst im nächsten Kampf.
 
 ## Ton

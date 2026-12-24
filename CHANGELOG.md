@@ -1,5 +1,36 @@
 # Änderungen
 
+## 0.2.0 – 24. Dezember 2026
+
+**Neue Figuren**
+* Merkel, Scholz, Merz, Habeck, Söder und Weidel durch die gelieferten 3D-Modelle ersetzt
+* Trump, Putin und Selenskyj als Bosse neu dabei, jeweils mit eigenen Spezialangriffen, Kombos und zwei Schlussworten
+* bewegliche Finger, Mimik, Blick zum Gegner und Lidschlag, Jacken und Hosen umfärbbar
+* neues Titelbild und neue Porträts
+
+**Bosskämpfe**
+* mehr Lebensenergie und ein Wutausbruch je Runde mit Druckwelle, wenn der Computer einen Boss spielt
+* drei Bosse am Ende des Wahlkampfs, jeder fünfte Gegner der Dauersitzung, drei neue Story-Kapitel
+
+**Bewegung**
+* 38 Aufnahmen echter Menschen für Schläge, Tritte, Würfe, Gesten, Tänze, Atmen, Rennen, Stürze und Aufstehen
+* Figuren verlagern ihr Gewicht, ermüden im letzten Drittel des Balkens und bleiben auch am Boden und nach dem Kampf in Bewegung
+* Hände und Unterarme tauchen nicht mehr in Bauch und Brust ein
+* automatische Prüfung gegen Armhaltungen, die als verbotener Gruß gelesen werden könnten
+
+**Behoben**
+* Aufgenommene Gesten sprangen am Ende der Schleife
+* Unterlegene Figuren standen nach manchen Schlussworten noch einmal auf und brachen erneut zusammen
+* Der Bodenschatten lag neben liegenden Figuren
+* Knöpfe und Texte überlagerten sich auf schmalen und flachen Handybildschirmen
+* Geänderte Modelle und Texturen konnten aus einem alten Zwischenspeicher kommen; ihre Adressen enthalten jetzt eine Prüfsumme
+
+**Geändert**
+* Spielstärke aller fünfzehn Figuren neu abgestimmt
+* Tippen auf den Bildschirm überspringt Auftritt und Schlusswort
+
+Spielstände und Einstellungen aus 0.1 bleiben gültig.
+
 ## 0.1.1 – 24. Dezember 2026
 
 * Grelle, gepunktete Linien im Kampf in Safari und Firefox beseitigt. Ursache waren Rechenausdrücke in den Shadern, deren Ergebnis die Grafiksprache nicht festlegt (negative Basis bei `pow`, vertauschte Grenzen bei `smoothstep`). Ein Test verhindert, dass solche Ausdrücke zurückkommen; zusätzlich fängt die Nachbearbeitung ungültige Bildpunkte ab.

@@ -62,10 +62,29 @@ Bausteine für Spezialangriffe (`characters/specials.ts`): Projektil, Abwurf von
 3. Nach dem entscheidenden K. o. bleibt der Gegner 9 Sekunden benommen stehen. Spezialangriff, Richtung + Spezialangriff oder ducken + Spezialangriff startet das jeweilige Schlusswort. Jeder Angriffsknopf überspringt es.
 4. Schlussworte sind Slapstick ohne Blut und in den Einstellungen abschaltbar.
 
+## Boss-Regel
+
+Gilt nur für Trump, Putin und Selenskyj und nur, wenn der Computer sie spielt. Wer selbst einen Boss wählt oder gegen eine zweite Person spielt, kämpft zu gleichen Bedingungen.
+
+| Regel | Wert | Konstante |
+| --- | --- | --- |
+| mehr Lebensenergie | +15 % | `BOSS_HP` |
+| Wutausbruch, einmal je Runde | unter 35 % Lebensenergie | `FURY_AT` |
+| Dauer der Wut | 5 Sekunden | `FURY_FRAMES` |
+| Schaden während der Wut | +10 % | `FURY_ATK` |
+
+Der Ausbruch beendet eine laufende Kombo, füllt die Energie und löst nach 32 Bildern eine flache Druckwelle aus. Man kann sie blocken, überspringen oder vor ihr weglaufen. In der Luft, am Boden und im Griff muss der Boss damit warten.
+
+Wo Bosse vorkommen: die letzten drei Kämpfe im Wahlkampf, jeder fünfte Gegner in der Dauersitzung, die Kapitel acht bis zehn der Story und jeder Einzelkampf, in dem man sie als Gegner wählt.
+
 ## Computergegner
 
 `AiController` sieht den Zustand mit einer Verzögerung von 26 (leicht) bis 7 Bildern (schwer) und erzeugt nur Knopfdrücke. Schwächere Stufen blocken seltener, warten länger und spielen kürzere Kombos.
 
 ## Balance
 
-`npm run balance -- 14 0.7` lässt alle 66 Paarungen je 14-mal kämpfen. Stand 0.1.0, Mittel aus drei Spielstärken (2.772 Kämpfe): alle Figuren zwischen 44 und 55 % Siege, Runden 35 bis 39 Sekunden. Die Messung sagt etwas über Computer gegen Computer. Menschen nutzen Tempo und Konter besser, deshalb sind Tests mit echten Personen nötig.
+`npm run balance -- 40 0.7` lässt alle 105 Paarungen je 40-mal kämpfen. Stand 0.2.0, Mittel aus drei Spielstärken (0,4 / 0,7 / 0,95; zusammen 12.600 Kämpfe): alle fünfzehn Figuren zwischen 46 und 55 % Siege, Runden 34 bis 39 Sekunden. Einzelne Paarungen fallen deutlich einseitiger aus.
+
+`npm run balance -- 20 0.7 boss` misst die Boss-Regel: Bei gleicher Spielstärke gewinnt der Boss rund 85 bis 90 % der Kämpfe. Das ist Absicht, denn die Spielstärke des Computers liegt in den Modi meist unter der eines geübten Menschen.
+
+Beide Messungen sagen etwas über Computer gegen Computer. Menschen nutzen Tempo und Konter besser, deshalb sind Tests mit echten Personen nötig.

@@ -24,7 +24,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
 | `src/game/characters` | Figurendaten, Modell, Materialien |
-| `src/game/animation` | Posen, Clips, IK, Animator |
+| `src/game/animation` | aufgenommene und gezeichnete Bewegungen, IK, Körpervolumen, Animator |
 | `src/game/arenas` | sechs Arenen, je ein eigenes nachgeladenes Modul |
 | `src/game/rendering` | Renderer, Bildkette, Spiegelung, Qualitätsstufen, Finisher-Regie |
 | `src/game/effects` | Partikel, Druckwellen, Requisiten der Spezialangriffe |
@@ -35,7 +35,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/game/modes` | Arcade, Turnier, Survival, Story |
 | `src/game/net` | Rollback-Kern und Nachrichtenformat, noch ohne Verbindung |
 | `src/game/core` | `FightSession` verbindet alles zu einem Kampf |
-| `tools` | Erzeugung von Figuren, Texturen, Bildern; Balance-Messung |
+| `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung |
 
 ## Ein Bild des Kampfes
 
@@ -43,6 +43,18 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 2. Jeder Schritt bekommt zwei Bitmasken: Mensch, KI, Trainingspartner oder später ein Netzwerkgegner.
 3. Die Simulation meldet Ereignisse (`hit`, `block`, `special` …). Kamera, Effekte, HUD und Ton reagieren nur darauf.
 4. Gezeichnet wird zwischen den letzten beiden Zuständen interpoliert, deshalb läuft das Bild auch bei 120 Hz glatt und bei 30 FPS mit gleicher Spielgeschwindigkeit.
+
+### Vom Zustand zur Pose
+
+```
+Zustand der Simulation ─► Animator ─► Pose (42 Zahlen) ─► PoseRig ─► 53 Knochen
+                          Aufnahme oder      Hände, Füße,     IK, Körpervolumen,
+                          Clip, Übergang     Kopf, Rumpf      Grenzen der Arme
+```
+
+Alle Bewegungen liegen im selben Format vor: Ziele für Hände und Füße, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie.
+
+Nach einem Schlusswort spielt die Regie (`rendering/FinisherDirector.ts`) ihre letzte Szene weiter, bis das Ergebnis erscheint.
 
 React zeichnet im Kampf nichts neu. Das HUD schreibt direkt in vorbereitete DOM-Elemente.
 

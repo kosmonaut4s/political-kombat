@@ -4,15 +4,18 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | Kampfregeln, Kombos, Runden, Schlusswort, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
-| Browser | `npm run build && npm run test:e2e` | Produktions-Build in Chromium: Menüs, Tastatur, Kampf, Pause, Arcade, Story, Touch mit mehreren Fingern, Offline-Start |
-| Balance | `npm run balance -- 14 0.7` | Siegquoten aller Paarungen |
+| Logik | `npm test` | 232 Tests: Kampfregeln, Kombos, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
+| Bewegung | `npm test` | Teil der Logiktests, rechnet mit den echten GLB-Dateien: Aufnahmen vollständig und ohne Sprung am Schleifenende, Hände außerhalb des Körpers, keine springenden Ellbogen, keine Pose wie ein verbotener Gruß (24 Blickrichtungen) |
+| Browser | `npm run build && npm run test:e2e` | 16 Tests am Produktions-Build in Chromium: Menüs, Tastatur, Kampf, Pause, Arcade, Story, Bosskampf, Touch mit mehreren Fingern, Offline-Start |
+| Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse ist der laufende Kampf unter `window.__fight` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät, eine Online-Wertung gibt es nicht.
 
 ## Von Hand geprüft
 
 Bildschirmaufnahmen in Chromium: alle Menüs bei 1280×720, 844×390 (Handy quer), 390×844 (Handy hoch) und 1180×820 (Tablet), alle sechs Arenen, alle Spezialangriffe und die fünf Arten von Schlussworten.
+
+Für 0.2.0 dazu: alle fünfzehn Figuren von allen Seiten, alle 38 Aufnahmen, Auftritte und Siegerszenen, Wutausbruch der Bosse, die Übergänge nach einem Schlusswort.
 
 Version 0.1.0 außerdem in WebKitGTK 2.52 (gleiche Browserfamilie wie Safari, aber nicht Safari selbst) und Firefox 162: Menü, Auswahl, Laufen, Treffer, Spezialangriff, Pause. Dabei fielen die grellen Linien auf, die 0.1.1 behebt.
 
