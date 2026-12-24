@@ -6,7 +6,9 @@ Das Spiel besteht nur aus statischen Dateien. `npm run build` schreibt sie nach 
 
 `.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main`, sobald alles außer den langsameren Browser-Tests bestanden ist.
 
-Einmalig einzurichten: im Repository unter **Settings → Pages → Build and deployment → Source** den Eintrag **GitHub Actions** wählen. Bei kostenlosen Konten muss das Repository dafür öffentlich sein.
+Eingerichtet seit dem 24. Dezember 2026: <https://kosmonaut4s.github.io/political-kombat/>
+
+Für eine Kopie des Repositorys einmalig nötig: dort unter **Settings → Pages → Build and deployment → Source** den Eintrag **GitHub Actions** wählen. Bei kostenlosen Konten muss das Repository dafür öffentlich sein.
 
 Adresse danach: `https://<konto>.github.io/<repository>/`
 

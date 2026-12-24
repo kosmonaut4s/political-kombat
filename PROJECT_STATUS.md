@@ -33,6 +33,7 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Logiktests | 334 von 334 |
 | Bewegungsprüfung, zehn Situationen, 15 Figuren | alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
 | Browser-Tests gegen den fertigen Build | 18 von 18 |
+| Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, Kampf per Touch, Installationsdaten und Offline-Start: 5 von 5 Tests gegen die echte Adresse |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe und zwei Schlussworte je Figur, ohne ungültige Bildpunkte und Fehlermeldungen |
 | Balance, 12.600 Kämpfe Computer gegen Computer | Siegquoten 47 bis 55 % |
 | Boss-Regel, 1.440 Kämpfe bei gleicher Spielstärke | Bosse gewinnen 82 bis 84 % |

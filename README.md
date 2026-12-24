@@ -2,6 +2,8 @@
 
 Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Bewegungen stammen zum großen Teil aus Aufnahmen echter Menschen, dazu kommen Körperphysik und Effekte in Echtzeit. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
 
+**Testfassung spielen:** <https://kosmonaut4s.github.io/political-kombat/>
+
 > **Fiktion und Satire.** Alle Handlungen, Werte und Texte im Spiel sind erfunden. Niemand der dargestellten Personen hat an dem Spiel mitgewirkt, ihm zugestimmt oder die gezeigten Dinge gesagt oder getan. Es gibt keine nachgemachten Stimmen, keine Fotos und keine Zitate. In den Einstellungen lassen sich alle Namen durch Fantasienamen ersetzen. Vor einer öffentlichen oder kommerziellen Verbreitung bitte den Abschnitt „Rechtliches“ in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lesen.
 
 ## Starten
