@@ -1,0 +1,28 @@
+import { useCallback, useLayoutEffect } from 'react';
+import { useNavigate } from 'react-router';
+import { Backdrop } from '@/components/ui/Backdrop';
+import { Logo } from '@/components/ui/Logo';
+import { audio } from '@/game/audio/AudioManager';
+
+export function TitleScreen() {
+  const go = useNavigate();
+  const start = useCallback(() => { void audio.unlock(); audio.play('uiStart'); void go('/menue'); }, [go]);
+  // layout effect: the title must never be on screen before it listens
+  useLayoutEffect(() => {
+    const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); start(); } };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [start]);
+  return (
+    <main className="absolute inset-0" data-testid="title">
+      <Backdrop />
+      <button type="button" data-sound="start" onClick={start} className="absolute inset-0 flex w-full flex-col items-start justify-end gap-5 pt-6 pr-[calc(var(--safe-r)+1.5rem)] pb-[calc(var(--safe-b)+1.6rem)] pl-[calc(var(--safe-l)+1.5rem)] text-left focus-visible:outline-none sm:pl-16">
+        <Logo className="rise w-[min(38rem,72vw,105vh)] drop-shadow-[0_6px_24px_rgb(0_0_0/0.7)]" />
+        <span className="title blink text-[clamp(1.3rem,4.4vh,2.1rem)] text-paper">Tippen oder Taste drücken</span>
+        <span className="max-w-2xl text-[0.85rem] leading-snug text-mute">
+          Fiktive politische Satire. Alle Handlungen, Texte und Spielwerte sind frei erfunden; die Figuren sind Karikaturen und machen keine Aussagen im Namen realer Personen. Keine Verbindung zu Parteien, Ämtern oder den dargestellten Personen.
+        </span>
+      </button>
+    </main>
+  );
+}

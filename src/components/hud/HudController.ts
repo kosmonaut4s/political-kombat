@@ -1,0 +1,148 @@
+import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
+import { announce as speak } from '@/services/announcer';
+
+export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; training: boolean; reduced: boolean }
+interface Banner { text: string; sub?: string; tone?: 'red' | 'gold' | 'paper'; ms: number; say?: string }
+
+/** Statistics of one match for the result screen. */
+export interface MatchStats { damage: [number, number]; hits: [number, number]; blocked: [number, number]; best: [number, number]; specials: [number, number]; parries: [number, number]; finisher: boolean; perfect: boolean }
+const emptyStats = (): MatchStats => ({ damage: [0, 0], hits: [0, 0], blocked: [0, 0], best: [0, 0], specials: [0, 0], parries: [0, 0], finisher: false, perfect: false });
+const other = (i: 0 | 1): 0 | 1 => (i ? 0 : 1);
+
+/**
+ * Drives the head-up display by writing to the DOM directly. React renders the static structure once
+ * and is not involved while a fight is running.
+ */
+export class HudController {
+  stats = emptyStats();
+  private root: HTMLElement;
+  private info: HudInfo;
+  private el = new Map<string, HTMLElement>();
+  private cache = new Map<string, string>();
+  private ghost: [number, number] = [1, 1];
+  private combo: [{ hits: number; until: number }, { hits: number; until: number }] = [{ hits: 0, until: 0 }, { hits: 0, until: 0 }];
+  private timers: number[] = [];
+
+  constructor(root: HTMLElement, info: HudInfo) {
+    this.root = root;
+    this.info = info;
+    for (const e of root.querySelectorAll<HTMLElement>('[data-hud]')) this.el.set(e.dataset.hud!, e);
+  }
+
+  private set(id: string, prop: 'text' | 'show' | 'x' | 'cls' | 'x2', value: string) {
+    const k = `${id}.${prop}`;
+    if (this.cache.get(k) === value) return;
+    this.cache.set(k, value);
+    const e = this.el.get(id);
+    if (!e) return;
+    if (prop === 'text') e.textContent = value;
+    else if (prop === 'show') e.style.opacity = value;
+    else if (prop === 'x' || prop === 'x2') e.style.transform = `scaleX(${value})`;
+    else e.dataset.state = value;
+  }
+
+  update(s: MatchState, events: SimEvent[]) {
+    for (const e of events) this.event(e, s);
+    for (const i of [0, 1] as const) {
+      const f = s.f[i], hp = f.hp / f.maxHp;
+      this.set(`hp${i}`, 'x', hp.toFixed(3));
+      if (this.ghost[i] < hp) this.ghost[i] = hp;
+      else if (f.state !== 'HITSTUN' && f.state !== 'LAUNCHED' && this.ghost[i] > hp) this.ghost[i] = Math.max(hp, this.ghost[i] - 0.012);
+      this.set(`ghost${i}`, 'x2', this.ghost[i].toFixed(3));
+      this.set(`hpbox${i}`, 'cls', hp < 0.25 ? 'low' : 'ok');
+      this.set(`en${i}`, 'x', (f.energy / 100).toFixed(3));
+      this.set(`enbox${i}`, 'cls', f.energy >= 99.5 ? 'full' : 'ok');
+      this.set(`buffA${i}`, 'show', f.buffAtk > 0 ? '1' : '0');
+      this.set(`buffD${i}`, 'show', f.buffDef > 0 ? '1' : '0');
+      for (let w = 0; w < 3; w++) this.set(`win${i}${w}`, 'cls', s.wins[i] > w ? 'on' : 'off');
+      const c = this.combo[i];
+      if (c.hits && s.frame > c.until) { c.hits = 0; this.set(`combo${i}`, 'show', '0'); }
+    }
+    const sec = s.timer <= 0 ? 0 : Math.ceil(s.timer / 60);
+    this.set('time', 'text', this.el.get('time')?.dataset.free ? '∞' : String(sec).padStart(2, '0'));
+    this.set('timebox', 'cls', s.phase === 'fight' && s.timer > 0 && sec <= 10 ? 'low' : 'ok');
+    this.set('bars', 'show', s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over' ? '0' : '1');
+    this.set('intro0', 'show', s.phase === 'intro' && s.pf > 8 && s.pf < 78 ? '1' : '0');
+    this.set('intro1', 'show', s.phase === 'intro' && s.pf > 90 ? '1' : '0');
+    this.set('film', 'cls', s.phase === 'intro' || s.phase === 'finisher' ? 'on' : 'off');
+  }
+
+  private event(e: SimEvent, s: MatchState) {
+    const st = this.stats;
+    switch (e.t) {
+      case 'hit': {
+        st.damage[e.by] += e.dmg; st.hits[e.by]++;
+        const v = s.f[other(e.by)], c = this.combo[e.by];
+        if (v.comboHits > 1) {
+          st.best[e.by] = Math.max(st.best[e.by], v.comboHits);
+          c.hits = v.comboHits; c.until = s.frame + 75;
+          this.set(`combo${e.by}`, 'show', '1');
+          this.set(`comboN${e.by}`, 'text', String(v.comboHits));
+          this.set(`comboD${e.by}`, 'text', `${Math.round(v.comboDmg)} Schaden`);
+          this.pop(`comboN${e.by}`);
+        } else if (c.hits === 0) this.set(`comboT${e.by}`, 'text', '');
+        if (e.counter) this.toast(e.by, 'Zwischenruf!');
+        break;
+      }
+      case 'block': st.blocked[other(e.by)]++; break;
+      case 'special': st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'combo': this.set(`comboT${e.who}`, 'text', e.name); this.toast(e.who, e.name); break;
+      case 'parry': st.parries[e.who]++; this.toast(e.who, 'Gekontert!'); break;
+      case 'tech': this.toast(0, 'Griff gelöst'); this.toast(1, 'Griff gelöst'); break;
+      case 'noenergy': if (this.info.human[e.who]) { this.toast(e.who, 'Zu wenig Energie'); this.pop(`enbox${e.who}`); } break;
+      case 'phase': this.phase(e.phase, s); break;
+      case 'ko': {
+        st.perfect ||= e.perfect;
+        const timeout = s.f[e.who].hp > 0;
+        this.banner(timeout ? { text: 'Redezeit abgelaufen', tone: 'gold', ms: 2100 } : e.perfect ? { text: 'Einstimmig!', sub: 'Ohne Gegenstimme', tone: 'gold', ms: 2200 } : { text: 'Abgewählt!', tone: 'red', ms: 2000 });
+        break;
+      }
+      case 'finisher': st.finisher = true; this.clearBanner(); this.banner({ text: this.info.finisherNames[e.by][e.index] ?? '', sub: 'Schlusswort', tone: 'red', ms: 1500, say: '' }); break;
+      default: break;
+    }
+  }
+
+  private phase(p: MatchState['phase'], s: MatchState) {
+    if (p !== 'finish') this.set('prompt', 'show', '0');
+    if (p === 'announce' && !this.info.training) {
+      const last = s.wins[0] > 0 && s.wins[1] > 0;
+      this.banner({ text: last ? 'Stichwahl' : `Runde ${s.round}`, ms: 950, tone: 'paper' });
+      this.timers.push(window.setTimeout(() => this.banner({ text: 'Debatte eröffnet!', tone: 'red', ms: 900 }), 1000));
+    }
+    if (p === 'finish') {
+      const w = s.winner as 0 | 1;
+      this.banner({ text: 'Schlusswort!', tone: 'red', ms: 1500 });
+      if (this.info.human[w]) { this.info.hint(w).forEach((key, i) => { const name = this.info.finisherNames[w][i] ?? ''; this.set(`finKey${i}`, 'text', name && key); this.set(`finName${i}`, 'text', name); }); this.timers.push(window.setTimeout(() => this.set('prompt', 'show', '1'), 700)); }
+    }
+    if (p === 'ko' && s.roundWinner === -1) this.banner({ text: 'Patt', sub: 'Keine Mehrheit', tone: 'paper', ms: 2000 });
+  }
+
+  private pop(id: string) {
+    const e = this.el.get(id);
+    if (e && !this.info.reduced) e.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 170, easing: 'ease-out' });
+  }
+  private toast(i: 0 | 1, text: string) {
+    const e = this.el.get(`toast${i}`);
+    if (!e || !text) return;
+    e.textContent = text;
+    e.getAnimations().forEach((a) => a.cancel());
+    const from = i ? 30 : -30;
+    e.animate([{ opacity: 0, transform: `translateX(${from}px)` }, { opacity: 1, transform: 'none', offset: 0.09 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 1500, easing: 'ease-out' });
+  }
+
+  private banner(b: Banner) {
+    const box = this.el.get('banner'), text = this.el.get('bannerText'), sub = this.el.get('bannerSub');
+    if (!box || !text || !sub) return;
+    text.textContent = b.text; sub.textContent = b.sub ?? '';
+    box.dataset.tone = b.tone ?? 'paper';
+    box.getAnimations().forEach((a) => a.cancel());
+    box.animate(this.info.reduced
+      ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]
+      : [{ opacity: 0, transform: 'scale(2.2)', filter: 'blur(8px)' }, { opacity: 1, transform: 'scale(.96)', filter: 'none', offset: 0.13 }, { opacity: 1, transform: 'scale(1)', offset: 0.2 }, { opacity: 1, transform: 'scale(1.03)', offset: 0.85 }, { opacity: 0, transform: 'scale(1.12)' }], { duration: b.ms, easing: 'ease-out' });
+    speak(b.say ?? b.text);
+  }
+  private clearBanner() { this.el.get('banner')?.getAnimations().forEach((a) => a.cancel()); }
+
+  reset() { this.stats = emptyStats(); this.ghost = [1, 1]; }
+  dispose() { for (const t of this.timers) clearTimeout(t); this.root.removeAttribute('data-ready'); }
+}

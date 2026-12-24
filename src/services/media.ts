@@ -1,0 +1,7 @@
+import type { ArenaId } from '@/game/arenas/types';
+import { assetUrl } from './assetUrl';
+
+// Every picture is rendered from the game's own models by tools/render-previews.mjs.
+export const portraitUrl = (id: string): string => assetUrl(`assets/ui/portrait_${id}.webp`);
+export const arenaUrl = (id: ArenaId): string => assetUrl(`assets/ui/arena_${id}.webp`);
+export const keyArtUrl = (): string => assetUrl('assets/ui/keyart.webp');

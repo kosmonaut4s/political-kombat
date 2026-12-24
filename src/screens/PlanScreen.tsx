@@ -1,0 +1,109 @@
+import { useCallback } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import { Backdrop } from '@/components/ui/Backdrop';
+import { BallotMark } from '@/components/ui/BallotMark';
+import { Screen } from '@/components/ui/Screen';
+import { getArena } from '@/game/arenas';
+import { getCharacter, hudName } from '@/game/characters/roster';
+import type { ArenaId } from '@/game/arenas/types';
+import { ARCADE_STAGES } from '@/game/modes/arcade';
+import { survivalFight } from '@/game/modes/survival';
+import { isChampion, opponentOf, ROUND_NAMES, type Tie } from '@/game/modes/tournament';
+import { useMusic } from '@/hooks/useMusic';
+import { arenaUrl, portraitUrl } from '@/services/media';
+import { useProgress } from '@/store/progress';
+import { useRun } from '@/store/run';
+import { useSettings } from '@/store/settings';
+
+const Face = ({ id, className = 'size-14' }: { id: string; className?: string }) => {
+  const c = getCharacter(id);
+  return <img src={portraitUrl(id)} alt="" className={`shrink-0 object-cover object-top ${className}`} style={{ background: `linear-gradient(165deg, ${c.accent}, #14161b 80%)` }} />;
+};
+
+/** Poster of the next pairing, or of the player alone once the mode is over. */
+function Poster({ me, foe, arena, name, label }: { me: string; foe: string | null; arena: ArenaId; name(id: string): string; label: string }) {
+  return (
+    <aside className="slide relative isolate min-h-[13rem] overflow-hidden border-b-4 border-signal md:h-full md:min-h-0 low:min-h-0" style={{ '--i': 3 } as React.CSSProperties}>
+      <img src={arenaUrl(arena)} alt="" className="absolute inset-0 -z-20 size-full object-cover" />
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(8_9_12/0.25),rgb(8_9_12/0.1)_45%,rgb(8_9_12/0.94)_94%)]" />
+      <img src={portraitUrl(me)} alt="" className={`absolute bottom-0 -z-10 h-[92%] -scale-x-100 object-contain object-bottom ${foe ? 'left-[-5%] w-[62%]' : 'inset-x-0 w-full'}`} />
+      {foe && <img src={portraitUrl(foe)} alt="" className="absolute right-[-5%] bottom-0 -z-10 h-[92%] w-[62%] object-contain object-bottom" />}
+      <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgb(8_9_12/0.92)_38%)] px-5 pt-10 pb-3 text-center">
+        <div className="title flex flex-wrap items-baseline justify-center gap-x-[0.4em] text-[clamp(1.15rem,min(4.6vh,3.1vw),2.4rem)] max-md:text-[1.7rem] low:text-[1.3rem]"><span>{name(me)}</span>{foe && <><span className="text-[0.62em] text-signal">gegen</span><span>{name(foe)}</span></>}</div>
+        <div className="label text-[0.92rem] text-gold">{label}</div>
+      </div>
+    </aside>
+  );
+}
+
+/** Stage plan between the fights of the longer modes. */
+export function PlanScreen() {
+  const go = useNavigate(), { run, p1, next } = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), record = useProgress((s) => s.survival.best);
+  useMusic('select');
+  const leave = useCallback(() => void go('/kampf'), [go]);
+  if (!run || !(run.mode === 'arcade' || run.mode === 'survival' || run.mode === 'tournament')) return <Navigate to="/kampf" replace />;
+  const name = (id: string) => hudName(getCharacter(id), fictional), start = () => { next(); void go('/live'); };
+  const again = () => { useRun.getState().begin(); void go('/live'); };
+  const done = run.mode === 'arcade' ? run.stage >= ARCADE_STAGES : run.mode === 'survival' ? run.over : run.cup.out || isChampion(run.cup);
+  const heading = run.mode === 'arcade' ? 'Wahlkampf' : run.mode === 'survival' ? 'Dauersitzung' : 'Parteitag';
+  const sub = run.mode === 'arcade' ? (done ? `${name(p1.id)} hat alle acht Kämpfe gewonnen` : `Station ${run.stage + 1} von ${ARCADE_STAGES}`)
+    : run.mode === 'survival' ? (done ? `Nach ${run.won} ${run.won === 1 ? 'Sieg' : 'Siegen'} ist Schluss. Rekord: ${record}` : `${run.won} ${run.won === 1 ? 'Sieg' : 'Siege'} · Rekord ${record}`)
+      : isChampion(run.cup) ? `${name(p1.id)} gewinnt das Turnier` : run.cup.out ? 'Ausgeschieden' : ROUND_NAMES[run.cup.round];
+
+  const last = run.mode === 'survival' ? survivalFight(p1.id, difficulty, run.seed, run.won) : null;
+  const foe = done ? null : run.mode === 'arcade' ? run.stages[run.stage].opponent : last ? last.opponent : run.mode === 'tournament' ? opponentOf(run.cup) : null;
+  const arena: ArenaId = run.mode === 'arcade' ? run.stages[Math.min(run.stage, ARCADE_STAGES - 1)].arena : last ? last.arena : run.mode === 'tournament' ? run.cup.arenas[Math.min(run.cup.round, 2)] : 'bundestag';
+  const won = run.mode === 'arcade' ? done : run.mode === 'tournament' && isChampion(run.cup);
+
+  const row = (t: Tie, i: number) => (
+    <div key={i} className="slab px-5 py-2 low:px-3 low:py-1" style={{ boxShadow: !t.winner && (t.a === p1.id || t.b === p1.id) ? 'inset 0 -4px 0 #d3222f' : undefined }}>
+      {[t.a, t.b].map((id, k) => <div key={id} className="flex items-center gap-3 py-0.5" style={{ opacity: t.winner && t.winner !== id ? 0.45 : 1 }}><Face id={id} className="size-9" /><span className={`title flex-1 text-[1.15rem] ${id === p1.id ? 'text-gold' : ''}`}>{name(id)}</span><span className="title text-xl">{t.score ? t.score[k] : ''}</span></div>)}
+    </div>
+  );
+  return (
+    <Screen title={heading} sub={sub} onBack={leave}>
+      <Backdrop dim />
+      <div className={`scroll grid min-h-0 flex-1 content-start gap-x-8 gap-y-4 px-4 md:content-stretch sm:px-10 md:grid-rows-1 ${run.mode === 'tournament' ? 'md:grid-cols-[minmax(0,1.9fr)_minmax(15rem,1fr)] low:grid-cols-1!' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]'}`} data-testid="plan">
+        <div className="scroll order-2 min-h-0 md:order-1">
+        {run.mode === 'arcade' && (
+          <ol className="grid grid-cols-[minmax(0,1fr)] content-start gap-1.5 py-1">
+            {run.stages.map((s, i) => {
+              const state = i < run.stage ? 'won' : i === run.stage ? 'now' : 'open';
+              return (
+                <li key={s.opponent} ref={state === 'now' ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} className="slab slide flex items-center gap-4 pr-6" style={{ '--i': i, opacity: state === 'open' ? 0.62 : 1, boxShadow: state === 'now' ? 'inset 0 -4px 0 #d3222f' : undefined } as React.CSSProperties}>
+                  <Face id={s.opponent} className="ml-1 h-[clamp(2.9rem,8.6vh,4.6rem)] w-[clamp(2.9rem,8.6vh,4.6rem)]" />
+                  <span className="min-w-0 flex-1"><span className="label block truncate text-[0.84rem] text-mute">{i + 1}. {s.title} · {getArena(s.arena).name}</span><span className="title block text-[clamp(1.2rem,3.4vh,1.7rem)]">{name(s.opponent)}</span></span>
+                  <BallotMark on={state === 'won'} className="size-8" />
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {run.mode === 'survival' && (
+          <div className="sheet p-5 low:p-3">
+            <div className="flex items-center gap-4"><Face id={p1.id} className="size-24 low:size-14" /><div><div className="title text-3xl">{name(p1.id)}</div><div className="label text-mute">{run.won} {run.won === 1 ? 'Gegner' : 'Gegner'} besiegt</div></div></div>
+            {!done && <><div className="label mt-4 text-[0.95rem]">Gesundheit zum nächsten Kampf: {Math.round(run.health * 100)} %</div><div className="mt-1 h-4 -skew-x-[20deg] bg-edge"><div className="h-full bg-gold" style={{ width: `${run.health * 100}%` }} /></div><p className="mt-3 text-[0.95rem] text-mute">Nach jedem Sieg kommen 20 Prozent zurück. Die Gegner werden stärker.</p></>}
+            <div className="label mt-4 border-t border-edge pt-3 text-gold">Rekord: {record} {record === 1 ? 'Sieg' : 'Siege'}</div>
+          </div>
+        )}
+        {run.mode === 'tournament' && (
+          <div className="grid gap-4 py-1 md:grid-cols-3">
+            {ROUND_NAMES.map((r, k) => (
+              <section key={r} className={`flex flex-col justify-around gap-3 low:justify-start ${k === Math.min(run.cup.round, 2) ? 'max-md:-order-1' : ''}`}>
+                <h2 className="label text-[0.95rem] text-gold">{r}<span className="block truncate text-[0.82rem] text-mute">{getArena(run.cup.arenas[k]).name}</span></h2>
+                {run.cup.rounds[k] ? run.cup.rounds[k].map(row) : Array.from({ length: 4 >> k }, (_, i) => <div key={i} className="slab h-20 opacity-40" />)}
+              </section>
+            ))}
+            <p className="text-[0.88rem] text-mute max-md:order-last md:col-span-3">Die übrigen Begegnungen kämpfen zwei Computergegner wirklich aus, nur ohne Bild.</p>
+          </div>
+        )}
+        </div>
+        <div className={`order-1 min-h-0 md:order-2 md:pb-1 ${run.mode === 'tournament' ? 'low:hidden' : ''}`}><Poster me={p1.id} foe={foe} arena={arena} name={name} label={foe ? getArena(arena).name : won ? (run.mode === 'arcade' ? 'Absolute Mehrheit' : 'Turniersieg') : run.mode === 'survival' ? `${run.won} ${run.won === 1 ? 'Sieg' : 'Siege'} am Stück` : 'Bis zum nächsten Parteitag'} /></div>
+      </div>
+      <footer className="flex flex-wrap gap-3 px-4 py-3 sm:px-10">
+        {done ? <><button type="button" className="btn btn-red" data-autofocus="" onClick={again}>Noch einmal</button><button type="button" className="btn" onClick={leave}>Zur Übersicht</button></>
+          : <button type="button" className="btn btn-red" data-sound="start" data-autofocus="" onClick={start} data-testid="next-fight">{run.mode === 'arcade' && run.losses > 0 ? 'Erneut antreten' : 'Zum Kampf'}</button>}
+      </footer>
+    </Screen>
+  );
+}

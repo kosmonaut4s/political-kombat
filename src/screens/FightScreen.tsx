@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router';
+import { exposeFight } from '@/app/debug';
+import { enableMenuNav, setBack } from '@/app/menuNav';
+import { isTouch } from '@/app/platform';
+import { getRenderer, showStage } from '@/app/stage';
+import { Hud } from '@/components/hud/Hud';
+import { HudController, type MatchStats } from '@/components/hud/HudController';
+import { LoadingCard } from '@/components/LoadingCard';
+import { MoveList, useKeyLabels } from '@/components/MoveList';
+import { Results } from '@/components/Results';
+import { TouchControls } from '@/components/touch/TouchControls';
+import { type TrainingFeed, TrainingPanel } from '@/components/TrainingPanel';
+import { Icon } from '@/components/ui/Icons';
+import { Modal } from '@/components/ui/Modal';
+import { getArena } from '@/game/arenas';
+import { audio } from '@/game/audio/AudioManager';
+import { getCharacter, hudName } from '@/game/characters/roster';
+import type { FightConfig, FightSession } from '@/game/core/FightSession';
+import { type Device, input } from '@/game/input/InputManager';
+import { STORY } from '@/game/modes/story';
+import { ROUND_NAMES } from '@/game/modes/tournament';
+import { SettingsPanel } from '@/screens/SettingsScreen';
+import { useProgress } from '@/store/progress';
+import { useRun } from '@/store/run';
+import { useSettings } from '@/store/settings';
+
+type Status = 'loading' | 'live' | 'over' | 'error';
+type Overlay = 'none' | 'menu' | 'moves' | 'settings';
+interface Result { wins: [number, number]; winner: number; stats: MatchStats }
+
+export function FightScreen() {
+  const fight = useRun((s) => s.fight);
+  return fight ? <Fight key={fight.seed} config={fight} /> : <Navigate to="/kampf" replace />;
+}
+
+function Fight({ config }: { config: FightConfig }) {
+  const go = useNavigate(), run = useRun(), settings = useSettings();
+  const [status, setStatus] = useState<Status>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [overlay, setOverlay] = useState<Overlay>('none'), [result, setResult] = useState<Result | null>(null);
+  const [session, setSession] = useState<FightSession | null>(null), [device, setDevice] = useState<Device>(isTouch() ? 'touch' : input.device);
+  const hud = useRef<HTMLDivElement>(null), feed = useRef<TrainingFeed | null>(null), fps = useRef<HTMLDivElement>(null);
+  const chars = useMemo(() => [getCharacter(config.players[0].id), getCharacter(config.players[1].id)] as [ReturnType<typeof getCharacter>, ReturnType<typeof getCharacter>], [config]);
+  const names: [string, string] = [hudName(chars[0], settings.game.fictional), hudName(chars[1], settings.game.fictional)];
+  const training = !!config.rules.training, duel = config.players[1].control === 'human', arena = getArena(config.arena), touch = device === 'touch';
+  const key0 = useKeyLabels(0, device), key1 = useKeyLabels(1, device === 'touch' ? 'keyboard' : device);
+  // read by the controller while the fight is running, always with the current key bindings
+  const hint = useRef<(p: 0 | 1) => [string, string, string]>(() => ['', '', '']);
+  useEffect(() => { hint.current = (p) => { const k = p ? key1 : key0; return [k('special'), `${k('left')}/${k('right')} + ${k('special')}`, `${k('down')} + ${k('special')}`]; }; });
+
+  // fixed when the fight begins, because the result already moves the mode on to its next stage
+  const [title] = useState(() => { const r = run.run; return r?.mode === 'arcade' ? r.stages[r.stage]?.title : r?.mode === 'tournament' ? ROUND_NAMES[r.cup.round] : r?.mode === 'story' ? STORY[r.chapter].title : r?.mode === 'survival' ? `Gegner ${r.won + 1}` : training ? 'Training' : undefined; });
+
+  // ------------------------------------------------ session
+  useEffect(() => {
+    let gone = false, live: FightSession | null = null, ctrl: HudController | null = null;
+    const g = useSettings.getState();
+    void (async () => {
+      try {
+        const [gr, { FightSession }] = await Promise.all([getRenderer(), import('@/game/core/FightSession')]);
+        if (gone) return;
+        gr.onQuality = null; // a running fight keeps its scene; resolution and effects adapt on their own
+        gr.resize(true);
+        const s = new FightSession(gr, config);
+        live = s;
+        await s.load({ feel: { shake: g.graphics.shake, punch: g.graphics.punch, distance: g.graphics.distance }, reducedMotion: g.graphics.reducedMotion, onProgress: (r) => { if (!gone) setProgress(r); } });
+        if (gone) return;
+        ctrl = new HudController(hud.current!, {
+          names: [hudName(chars[0], g.game.fictional), hudName(chars[1], g.game.fictional)], defs: s.env.def, accents: [chars[0].accent, chars[1].accent], human: [config.players[0].control === 'human', config.players[1].control === 'human'],
+          finisherNames: [chars[0].finishers.map((f) => f.name), chars[1].finishers.map((f) => f.name)], hint: (p) => hint.current(p), training, reduced: g.graphics.reducedMotion,
+        });
+        s.observer = {
+          onFrame: (st, ev) => {
+            ctrl!.update(st, ev);
+            feed.current?.onFrame(s, ev);
+            if (fps.current && st.frame % 30 === 0) { const f = gr.frameStats(); fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k`; }
+          },
+          onOver: (st) => {
+            const won = st.winner === 0, h = st.f[0].hp / st.f[0].maxHp, p = useProgress.getState();
+            input.listening = false;
+            enableMenuNav(true);
+            if (!duel && !training) p.recordFight({ won, finisher: won && ctrl!.stats.finisher, combo: ctrl!.stats.best[0] });
+            const r = useRun.getState();
+            r.finish(won, st.wins, h);
+            const now = useRun.getState().run;
+            if (now?.mode === 'arcade' && won && now.stage >= now.stages.length) p.finishArcade(r.p1.id);
+            if (now?.mode === 'survival' && now.over) p.recordSurvival(r.p1.id, now.won);
+            if (now?.mode === 'tournament' && now.cup.rounds[2]?.[0]?.winner === r.p1.id) p.winTournament();
+            if (now?.mode === 'story' && won) p.finishChapter(now.chapter + 1);
+            setResult({ wins: [...st.wins], winner: st.winner, stats: ctrl!.stats });
+            setStatus('over');
+          },
+        };
+        enableMenuNav(false);
+        showStage(true);
+        s.start();
+        exposeFight(s);
+        setSession(s);
+        setStatus('live');
+        if (document.hidden) setOverlay('menu');
+      } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStatus('error'); } }
+    })();
+    return () => { gone = true; exposeFight(null); ctrl?.dispose(); live?.dispose(); showStage(false); enableMenuNav(true); audio.setIntensity(0); audio.duck(1, 0.1); setSession(null); };
+  }, [config, chars, duel, training]);
+
+  // ------------------------------------------------ pause
+  const paused = overlay !== 'none' && status === 'live';
+  // layout effects: the keys must work from the first picture on, and never for two screens at once
+  useLayoutEffect(() => {
+    if (!session || status !== 'live') return;
+    session.setPaused(paused);
+    input.listening = !paused;
+    enableMenuNav(paused);
+  }, [paused, session, status]);
+  useLayoutEffect(() => {
+    if (status !== 'live') return;
+    const pause = () => setOverlay((o) => (o === 'none' ? 'menu' : o)), hidden = () => { if (document.hidden) pause(); };
+    input.onPause = pause;
+    input.onDevice = (d) => setDevice((old) => (d === 'keyboard' && old === 'touch' && isTouch() ? old : d));
+    document.addEventListener('visibilitychange', hidden);
+    return () => { input.onPause = null; input.onDevice = null; document.removeEventListener('visibilitychange', hidden); };
+  }, [status]);
+  useLayoutEffect(() => { if (overlay === 'menu') { setBack(() => setOverlay('none')); return () => setBack(null); } }, [overlay]);
+  useEffect(() => { input.keys = settings.controls.keys; input.pad = settings.controls.pad; input.deadZone = settings.controls.deadZone; input.vibration = settings.controls.vibration; input.rebuild(); }, [settings.controls]);
+
+  // ------------------------------------------------ after the fight
+  const mode = run.run?.mode, leave = useCallback(() => { useRun.setState({ run: null, fight: null }); void go('/menue'); }, [go]);
+  const won = result?.winner === 0;
+  const actions = mode === 'story'
+    ? won ? <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void go('/story')}>Weiter</button> : <><button type="button" className="btn btn-red" data-autofocus="" onClick={() => run.next()}>Noch einmal</button><button type="button" className="btn" onClick={() => { useRun.setState({ run: null }); void go('/story'); }}>Kapitel</button></>
+    : mode === 'arcade' || mode === 'survival' || mode === 'tournament'
+      ? <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void go('/plan')} data-testid="to-plan">Weiter</button>
+      : <><button type="button" className="btn btn-red" data-autofocus="" data-sound="start" onClick={() => run.next()} data-testid="rematch">Revanche</button><button type="button" className="btn" onClick={() => void go('/auswahl')}>Andere Figuren</button><button type="button" className="btn" onClick={() => void go('/ort')}>Anderer Ort</button></>;
+
+  return (
+    <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={status}>
+      <Hud ref={hud} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={[duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} />
+      {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
+      {touch && status === 'live' && !paused && <TouchControls />}
+      {status === 'live' && session && training && !paused && <TrainingPanel session={session} feed={feed} />}
+      {status === 'live' && !paused && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label="Pause" onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
+
+      {status === 'loading' && <LoadingCard chars={chars} names={names} arena={arena} progress={progress} title={title} />}
+      {status === 'error' && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">Der Kampf konnte nicht starten</h1><p className="mt-3 leading-relaxed">{error}</p><div className="mt-5 flex gap-3"><button type="button" className="btn btn-red" onClick={() => run.next()}>Erneut versuchen</button><button type="button" className="btn" onClick={leave}>Zum Menü</button></div></div></div>}
+      {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={title}>{actions}<button type="button" className="btn" onClick={leave}>Hauptmenü</button></Results>}
+
+      {paused && overlay === 'menu' && (
+        <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">
+          <div className="grid w-[min(24rem,88vw)] gap-2">
+            <h1 className="title metal mb-1 text-center text-[clamp(2rem,10vh,4rem)]">Unterbrechung</h1>
+            <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={() => setOverlay('none')}>Weiter</button>
+            <button type="button" className="btn" onClick={() => setOverlay('moves')}>Techniken</button>
+            <button type="button" className="btn" onClick={() => setOverlay('settings')}>Einstellungen</button>
+            {!['arcade', 'survival', 'tournament'].includes(mode ?? '') && <button type="button" className="btn" onClick={() => run.next()}>Neu starten</button>}
+            <button type="button" className="btn" onClick={leave}>Kampf verlassen</button>
+          </div>
+        </div>
+      )}
+      {paused && overlay === 'moves' && <Modal title={names[0]} onClose={() => setOverlay('menu')}><MoveList c={chars[0]} device={device} /></Modal>}
+      {paused && overlay === 'settings' && <Modal title="Einstellungen" wide onClose={() => setOverlay('menu')}><p className="mb-3 text-[0.9rem] text-mute">Schatten, Spiegelungen und Texturen wechseln erst beim nächsten Kampf.</p><SettingsPanel /></Modal>}
+    </main>
+  );
+}

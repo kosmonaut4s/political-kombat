@@ -1,0 +1,65 @@
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { BallotMark } from '@/components/ui/BallotMark';
+import { Icon } from '@/components/ui/Icons';
+import { Screen } from '@/components/ui/Screen';
+import { getArena } from '@/game/arenas';
+import { getCharacter, hudName } from '@/game/characters/roster';
+import { STORY, STORY_TITLE } from '@/game/modes/story';
+import { useMusic } from '@/hooks/useMusic';
+import { arenaUrl, portraitUrl } from '@/services/media';
+import { useProgress } from '@/store/progress';
+import { useRun } from '@/store/run';
+import { useSettings } from '@/store/settings';
+
+/** Chapter list and narrator. The text belongs to the narrator alone, no character is quoted. */
+export function StoryScreen() {
+  const go = useNavigate(), run = useRun(), done = useProgress((s) => s.story), fictional = useSettings((s) => s.game.fictional);
+  const after = run.run?.mode === 'story' && run.run.won ? run.run.chapter : null;
+  const [cur, setCur] = useState(after ?? Math.min(done, STORY.length - 1)), [part, setPart] = useState<'list' | 'before' | 'after'>(after === null ? 'list' : 'after');
+  const c = STORY[cur], hero = getCharacter(run.p1.id), last = cur === STORY.length - 1;
+  useMusic('story');
+  const back = useCallback(() => { if (part === 'list') void go('/menue'); else { useRun.setState({ run: null }); setPart('list'); } }, [go, part]);
+  const fight = () => { run.setMode('story'); useRun.getState().begin(cur); void go('/live'); };
+  const paragraphs = part === 'after' ? c.after : c.before;
+  return (
+    <Screen title={part === 'list' ? STORY_TITLE : c.title} sub={part === 'list' ? 'Ein Fall in sieben Kapiteln' : part === 'after' ? `Kapitel ${cur + 1} · abgeschlossen` : `Kapitel ${cur + 1} von ${STORY.length} · ${getArena(c.arena).name}`} onBack={back}>
+      <div className="absolute inset-0 -z-10 overflow-hidden bg-ink" aria-hidden="true"><img key={c.arena} src={arenaUrl(c.arena)} alt="" className="drift size-full object-cover" /><div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_9_12/0.95),rgb(8_9_12/0.72)_55%,rgb(8_9_12/0.35))]" /></div>
+      {part === 'list' ? (
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-14" data-testid="story">
+          <ol className="scroll agenda min-h-0 max-w-2xl flex-1 content-start">
+            {STORY.map((s, i) => {
+              const open = i <= done;
+              return (
+                <li key={s.title}>
+                  <button type="button" disabled={!open} className="agenda-row slide w-full disabled:opacity-45" style={{ '--i': i } as React.CSSProperties} data-autofocus={i === cur ? '' : undefined} onClick={() => { setCur(i); setPart('before'); }}>
+                    <span className="label text-right text-[0.9rem] text-mute">Kap. {i + 1}</span>
+                    <span className="min-w-0"><span className="title block text-[clamp(1.3rem,4vh,2rem)]">{open ? s.title : 'Noch verschlossen'}</span>{open && <span className="label block truncate text-[0.88rem] text-mute">{getArena(s.arena).name}{s.twist ? ` · ${s.twist.label}` : ''}</span>}</span>
+                    {open ? <BallotMark on={i < done} className="mr-1 size-8" /> : <Icon name="lock" className="mr-2 size-6 text-mute" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <img src={portraitUrl(hero.id)} alt="" className="size-14 object-cover object-top" style={{ background: hero.accent }} />
+            <div><div className="label text-[0.88rem] text-mute">Du ermittelst als</div><div className="title text-2xl">{hudName(hero, fictional)}</div></div>
+            <button type="button" className="btn" onClick={() => { run.setMode('story'); void go('/auswahl'); }}>Figur wechseln</button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-end px-4 pb-5 sm:px-14">
+          <div className="scroll max-w-2xl">
+            {paragraphs.map((t, i) => <p key={i} className="slide mb-3 text-[clamp(1rem,2.9vh,1.3rem)] leading-relaxed text-paper" style={{ '--i': i * 6 } as React.CSSProperties}>{t}</p>)}
+            {part === 'before' && c.twist && <p className="label mb-3 border-l-4 border-gold pl-3 text-[1.05rem] text-gold">{c.twist.label}</p>}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-3">
+            {part === 'before' ? <button type="button" className="btn btn-red" data-autofocus="" data-sound="start" onClick={fight} data-testid="story-fight">Zum Kampf</button>
+              : last ? <button type="button" className="btn btn-red" data-autofocus="" onClick={back}>Sitzung schließen</button>
+                : <button type="button" className="btn btn-red" data-autofocus="" onClick={() => { useRun.setState({ run: null }); setCur(cur + 1); setPart('before'); }}>Nächstes Kapitel</button>}
+          </div>
+        </div>
+      )}
+    </Screen>
+  );
+}

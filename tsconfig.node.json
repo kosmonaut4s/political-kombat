@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "composite": true, "tsBuildInfoFile": "./node_modules/.tmp/node.tsbuildinfo", "noEmit": true,
+    "target": "ES2023", "lib": ["ES2023", "DOM"], "module": "ESNext", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true, "types": ["node"]
+  },
+  "include": ["vite.config.ts", "playwright.config.ts", "tests/e2e"]
+}

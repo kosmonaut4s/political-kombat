@@ -1,0 +1,76 @@
+import { create } from 'zustand';
+import { type Action, ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, type KeyMap, type PadMap } from '@/game/input/actions';
+import { DEFAULT_TOUCH, TOUCH_IDS, type TouchId, type TouchSpot } from '@/game/input/touchLayout';
+import type { QualitySetting } from '@/game/rendering/quality';
+import { asBool, asNumber, asObject, asOneOf, asStrings, readJson, writeJson } from '@/services/storage';
+
+export interface Settings {
+  graphics: { quality: QualitySetting; showFps: boolean; shake: number; punch: number; distance: number; reducedMotion: boolean };
+  audio: { master: number; music: number; sfx: number; voice: number; announcer: boolean };
+  controls: { keys: [KeyMap, KeyMap]; pad: PadMap; deadZone: number; vibration: boolean };
+  touch: { scale: number; opacity: number; spots: Record<TouchId, TouchSpot> };
+  game: { finishers: boolean; fictional: boolean; rounds: 1 | 2 | 3; time: 0 | 45 | 60 | 99; difficulty: number; inputDisplay: boolean };
+}
+const KEY = 'political-kombat/settings/1';
+export const QUALITIES: readonly QualitySetting[] = ['AUTO', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
+
+const prefersCalm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const defaultSettings = (): Settings => ({
+  graphics: { quality: 'AUTO', showFps: false, shake: 1, punch: 1, distance: 1, reducedMotion: prefersCalm() },
+  audio: { master: 0.85, music: 0.65, sfx: 0.9, voice: 0.8, announcer: false },
+  controls: { keys: structuredClone(DEFAULT_KEYS), pad: structuredClone(DEFAULT_PAD), deadZone: 0.42, vibration: true },
+  touch: { scale: 1, opacity: 0.62, spots: structuredClone(DEFAULT_TOUCH) },
+  game: { finishers: true, fictional: false, rounds: 2, time: 99, difficulty: 0.45, inputDisplay: true },
+});
+
+/** Rebuilds a complete, valid settings object from whatever was stored. */
+export function sanitizeSettings(raw: unknown): Settings {
+  const d = defaultSettings(), r = asObject(raw), g = asObject(r.graphics), a = asObject(r.audio), c = asObject(r.controls), t = asObject(r.touch), p = asObject(r.game);
+  const keys = Array.isArray(c.keys) ? c.keys : [], pad = asObject(c.pad), spots = asObject(t.spots);
+  const keyMap = (v: unknown, base: KeyMap): KeyMap => { const o = asObject(v); return Object.fromEntries(ACTIONS.map((x) => [x, asStrings(o[x], base[x])])) as KeyMap; };
+  return {
+    graphics: { quality: asOneOf(g.quality, QUALITIES, d.graphics.quality), showFps: asBool(g.showFps, false), shake: asNumber(g.shake, 1, 0, 1), punch: asNumber(g.punch, 1, 0, 1), distance: asNumber(g.distance, 1, 0.85, 1.3), reducedMotion: asBool(g.reducedMotion, d.graphics.reducedMotion) },
+    audio: { master: asNumber(a.master, d.audio.master, 0, 1), music: asNumber(a.music, d.audio.music, 0, 1), sfx: asNumber(a.sfx, d.audio.sfx, 0, 1), voice: asNumber(a.voice, d.audio.voice, 0, 1), announcer: asBool(a.announcer, false) },
+    controls: {
+      keys: [keyMap(keys[0], d.controls.keys[0]), keyMap(keys[1], d.controls.keys[1])],
+      pad: Object.fromEntries(ACTIONS.map((x) => [x, Array.isArray(pad[x]) ? (pad[x] as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 20).slice(0, 3) : d.controls.pad[x]])) as PadMap,
+      deadZone: asNumber(c.deadZone, d.controls.deadZone, 0.1, 0.9), vibration: asBool(c.vibration, true),
+    },
+    touch: {
+      scale: asNumber(t.scale, 1, 0.7, 1.4), opacity: asNumber(t.opacity, d.touch.opacity, 0.15, 1),
+      spots: Object.fromEntries(TOUCH_IDS.map((id) => { const s = asObject(spots[id]), b = DEFAULT_TOUCH[id]; return [id, { x: asNumber(s.x, b.x, 0, 700), y: asNumber(s.y, b.y, 0, 600) }]; })) as Record<TouchId, TouchSpot>,
+    },
+    game: {
+      finishers: asBool(p.finishers, true), fictional: asBool(p.fictional, false), rounds: asOneOf(p.rounds, [1, 2, 3] as const, 2), time: asOneOf(p.time, [0, 45, 60, 99] as const, 99),
+      difficulty: asNumber(p.difficulty, d.game.difficulty, 0, 1), inputDisplay: asBool(p.inputDisplay, true),
+    },
+  };
+}
+
+interface SettingsStore extends Settings {
+  patch<K extends keyof Settings>(section: K, change: Partial<Settings[K]>): void;
+  bindKey(player: 0 | 1, action: Action, code: string): void;
+  bindPad(action: Action, button: number): void;
+  reset(section: keyof Settings): void;
+}
+const pickData = (s: Settings): Settings => ({ graphics: s.graphics, audio: s.audio, controls: s.controls, touch: s.touch, game: s.game });
+
+export const useSettings = create<SettingsStore>()((set, get) => ({
+  ...sanitizeSettings(readJson(KEY)),
+  patch: (section, change) => set({ [section]: { ...get()[section], ...change } } as Partial<Settings>),
+  bindKey: (player, action, code) => {
+    const keys = structuredClone(get().controls.keys);
+    // a key can only do one thing, so it is taken away from its old action
+    for (const m of keys) for (const a of ACTIONS) m[a] = m[a].filter((c) => c !== code);
+    keys[player][action] = [code];
+    set({ controls: { ...get().controls, keys } });
+  },
+  bindPad: (action, button) => {
+    const pad = structuredClone(get().controls.pad);
+    for (const a of ACTIONS) pad[a] = pad[a].filter((b) => b !== button);
+    pad[action] = [button];
+    set({ controls: { ...get().controls, pad } });
+  },
+  reset: (section) => set({ [section]: defaultSettings()[section] } as Partial<Settings>),
+}));
+useSettings.subscribe((s) => writeJson(KEY, pickData(s)));

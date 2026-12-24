@@ -1,0 +1,72 @@
+import { gamepads } from '@/game/input/gamepads';
+
+/** Arrow keys and gamepads move the focus between controls; Enter/A activates, Escape/B goes back. */
+const SELECTOR = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]';
+let back: (() => void) | null = null;
+let enabled = true;
+let stop: (() => void) | null = null;
+/** Set by the visible screen. */
+export function setBack(fn: (() => void) | null) { back = fn; }
+/** Switched off while a fight owns the input. */
+export function enableMenuNav(on: boolean) { enabled = on; }
+
+const scope = (): ParentNode => [...document.querySelectorAll('[data-modal]')].at(-1) ?? document;
+const visible = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+
+export function moveFocus(dx: number, dy: number): boolean {
+  const all = [...scope().querySelectorAll<HTMLElement>(SELECTOR)].filter(visible), cur = document.activeElement as HTMLElement | null;
+  if (!all.length) return false;
+  if (!cur || !all.includes(cur)) { (all.find((e) => e.dataset.autofocus !== undefined) ?? all[0]).focus(); return true; }
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best: HTMLElement | null = null, score = Infinity;
+  for (const e of all) {
+    if (e === cur) continue;
+    const b = e.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const along = dx ? (bx - ax) * dx : (by - ay) * dy;
+    if (along < 4) continue;
+    // distance across the movement only counts where the two controls do not overlap
+    const across = dx ? Math.max(0, b.top - a.bottom, a.top - b.bottom) + Math.abs(by - ay) * 0.2 : Math.max(0, b.left - a.right, a.left - b.right) + Math.abs(bx - ax) * 0.2;
+    const s = along + across * 3;
+    if (s < score) { score = s; best = e; }
+  }
+  if (!best) return false;
+  best.focus();
+  best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+const change = (e: HTMLInputElement, d: number) => { if (d > 0) e.stepUp(); else e.stepDown(); e.dispatchEvent(new Event('input', { bubbles: true })); };
+
+export function startMenuNav() {
+  if (stop) return;
+  const onKey = (e: KeyboardEvent) => {
+    if (!enabled || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement, range = t instanceof HTMLInputElement && t.type === 'range';
+    if (t.dataset?.capture !== undefined) return;
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (dir) { if (range && dir[0]) return; if (moveFocus(dir[0], dir[1])) e.preventDefault(); return; }
+    if (e.key === 'Escape' && back) { e.preventDefault(); back(); }
+  };
+  addEventListener('keydown', onKey);
+  let raf = 0, held = 0, since = 0, repeat = 0;
+  const poll = (now: number) => {
+    raf = requestAnimationFrame(poll);
+    let m = 0;
+    for (const g of gamepads()) {
+      const b = (i: number) => g.buttons[i]?.pressed, [x = 0, y = 0] = g.axes;
+      if (b(12) || y < -0.6) m |= 1; if (b(13) || y > 0.6) m |= 2; if (b(14) || x < -0.6) m |= 4; if (b(15) || x > 0.6) m |= 8; if (b(0)) m |= 16; if (b(1)) m |= 32;
+    }
+    const fresh = m & ~held, dirs = m & 15;
+    if (m !== held) { since = now; repeat = 0; }
+    held = m;
+    if (!enabled || !m) return;
+    const again = dirs && now - since > 380 + repeat * 110;
+    if (again) repeat++;
+    const go = again ? dirs : fresh;
+    const el = document.activeElement as HTMLElement | null, range = el instanceof HTMLInputElement && el.type === 'range' ? el : null;
+    if (go & 1) moveFocus(0, -1); else if (go & 2) moveFocus(0, 1); else if (go & 4) { if (range) change(range, -1); else moveFocus(-1, 0); } else if (go & 8) { if (range) change(range, 1); else moveFocus(1, 0); }
+    if (fresh & 16) { if (el && el !== document.body) el.click(); else moveFocus(0, 1); }
+    if (fresh & 32) back?.();
+  };
+  raf = requestAnimationFrame(poll);
+  stop = () => { removeEventListener('keydown', onKey); cancelAnimationFrame(raf); stop = null; };
+}

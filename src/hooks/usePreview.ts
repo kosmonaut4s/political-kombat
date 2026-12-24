@@ -1,0 +1,27 @@
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { getRenderer, showStage } from '@/app/stage';
+import type { PreviewView } from '@/game/rendering/PreviewView';
+
+/** Owns the 3D turntable for as long as the screen is visible. */
+export function usePreview(): { view: RefObject<PreviewView | null>; ready: boolean; error: string | null; busy: [boolean, boolean] } {
+  const view = useRef<PreviewView | null>(null), [ready, setReady] = useState(false), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState<[boolean, boolean]>([false, false]);
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      try {
+        const [gr, { PreviewView }] = await Promise.all([getRenderer(), import('@/game/rendering/PreviewView')]);
+        if (gone) return;
+        const v = new PreviewView(gr);
+        v.onLoading = (i, b) => setBusy((o) => (i ? [o[0], b] : [b, o[1]]));
+        gr.onQuality = () => v.applyQuality();
+        view.current = v;
+        gr.resize(true);
+        showStage(true);
+        v.start();
+        setReady(true);
+      } catch (e) { if (!gone) setError(e instanceof Error ? e.message : String(e)); }
+    })();
+    return () => { gone = true; showStage(false); view.current?.dispose(); view.current = null; };
+  }, []);
+  return { view, ready, error, busy };
+}

@@ -1,0 +1,64 @@
+/**
+ * A pose is a flat vector, so clips blend with plain arithmetic.
+ * Lengths are metres for a 1.75 m reference body, angles are degrees.
+ * Canonical poses use an orthodox stance: +z is forward, +x the character's left.
+ */
+export const P = {
+  hipX: 0, hipY: 1, hipZ: 2, hipP: 3, hipYaw: 4, hipR: 5,
+  spP: 6, spYaw: 7, spR: 8, hdP: 9, hdYaw: 10, hdR: 11,
+  lhX: 12, lhY: 13, lhZ: 14, lEl: 15, lRoll: 16, lWr: 17, lFist: 18,
+  rhX: 19, rhY: 20, rhZ: 21, rEl: 22, rRoll: 23, rWr: 24, rFist: 25,
+  lfX: 26, lfY: 27, lfZ: 28, lfP: 29, lfYaw: 30, lKn: 31,
+  rfX: 32, rfY: 33, rfZ: 34, rfP: 35, rfYaw: 36, rKn: 37,
+  rtP: 38, rtR: 39, rtYaw: 40, rtY: 41,
+} as const;
+export type PoseKey = keyof typeof P;
+export type PosePatch = Partial<Record<PoseKey, number>>;
+export type Pose = Float32Array;
+export const POSE_SIZE = 42;
+
+export const patch = (base: Pose, p: PosePatch): Pose => {
+  const out = base.slice();
+  for (const k in p) out[P[k as PoseKey]] = p[k as PoseKey]!;
+  return out;
+};
+export const makePose = (p: PosePatch): Pose => patch(new Float32Array(POSE_SIZE), p);
+
+export function lerpPose(out: Pose, a: Pose, b: Pose, t: number): Pose {
+  for (let i = 0; i < POSE_SIZE; i++) out[i] = a[i] + (b[i] - a[i]) * t;
+  return out;
+}
+
+const NEGATE = new Set<number>([P.hipX, P.hipYaw, P.hipR, P.spYaw, P.spR, P.hdYaw, P.hdR, P.rtR, P.rtYaw]);
+/** Swap left and right so that the fighter on the other side also shows their chest to the camera. */
+export function mirrorPose(out: Pose, p: Pose): Pose {
+  for (let i = 0; i < 12; i++) out[i] = NEGATE.has(i) ? -p[i] : p[i];
+  for (let i = 38; i < POSE_SIZE; i++) out[i] = NEGATE.has(i) ? -p[i] : p[i];
+  for (let i = 0; i < 7; i++) { out[P.lhX + i] = p[P.rhX + i]; out[P.rhX + i] = p[P.lhX + i]; }
+  for (let i = 0; i < 6; i++) { out[P.lfX + i] = p[P.rfX + i]; out[P.rfX + i] = p[P.lfX + i]; }
+  out[P.lhX] *= -1; out[P.rhX] *= -1; out[P.lfX] *= -1; out[P.rfX] *= -1; out[P.lfYaw] *= -1; out[P.rfYaw] *= -1;
+  return out;
+}
+
+export interface Key { f: number; pose: Pose; ease?: Ease }
+export type Ease = 'in' | 'out' | 'io' | 'lin';
+const EASE: Record<Ease, (t: number) => number> = {
+  lin: (t) => t,
+  in: (t) => t * t * t,
+  out: (t) => 1 - (1 - t) ** 3,
+  io: (t) => t * t * (3 - 2 * t),
+};
+
+/** `ease` on a key shapes the segment that arrives at it. */
+export function sampleClip(out: Pose, keys: Key[], f: number): Pose {
+  if (f <= keys[0].f) { out.set(keys[0].pose); return out; }
+  for (let i = 1; i < keys.length; i++) {
+    const b = keys[i];
+    if (f <= b.f) {
+      const a = keys[i - 1];
+      return lerpPose(out, a.pose, b.pose, EASE[b.ease ?? 'io']((f - a.f) / Math.max(b.f - a.f, 1e-3)));
+    }
+  }
+  out.set(keys[keys.length - 1].pose);
+  return out;
+}

@@ -1,0 +1,24 @@
+/** All speeds are metres per frame at a fixed 60 Hz. */
+export const FPS = 60;
+export const STAGE_HALF = 6.4;
+export const MAX_SEPARATION = 5.4;
+export const START_X = 1.35;
+export const BODY_HALF = 0.3;
+export const GRAVITY = 0.0078;
+export const JUMP_VY = 0.158;
+export const JUMP_VX = 0.052;
+export const JUMP_SQUAT = 4;
+export const LAND_LAG = 4;
+export const BUFFER = 9;
+export const DODGE_FRAMES = 26;
+export const DODGE_INVULN: [number, number] = [2, 17];
+export const DODGE_VX = 0.082;
+export const THROW_TECH = 9;
+export const THROW_HIT = 24;
+export const MAX_JUGGLE = 6;
+export const ENERGY_MAX = 100;
+export const ENERGY_START = 30;
+export const ENERGY_REGEN = 0.022;
+export const BUFF_ATK = 1.25;
+export const BUFF_DEF = 0.55;
+export const PHASE_FRAMES = { intro: 170, announce: 96, ko: 165, finish: 540, finisher: 330 } as const;

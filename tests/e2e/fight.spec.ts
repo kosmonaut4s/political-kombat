@@ -1,0 +1,103 @@
+import { expect, test } from '@playwright/test';
+import { finish, live, open, ready, state } from './helpers';
+
+test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press('Enter');
+  await page.getByTestId('menu').locator('.agenda-row').first().click();
+  await page.getByText('Einzeldebatte').click();
+  await page.locator('[data-char=habeck]').click();
+  await page.getByTestId('confirm').click();
+  await page.locator('[data-char=scholz]').click();
+  await page.getByTestId('confirm').click();
+  await page.locator('[data-arena=tvstudio]').click();
+  await page.getByTestId('confirm-arena').click();
+  await live(page);
+  await ready(page, 2.4);
+
+  // walking
+  const x0 = (await state(page)).f[0].x;
+  await page.keyboard.down('KeyD');
+  await expect.poll(async () => (await state(page)).f[0].x).toBeGreaterThan(x0 + 0.3);
+  await page.keyboard.up('KeyD');
+  // jumping
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await state(page)).f[0].y).toBeGreaterThan(0.1);
+  await expect.poll(async () => (await state(page)).f[0].y).toBe(0);
+  // hitting
+  await ready(page);
+  const hp = (await state(page)).f[1].hp;
+  await page.keyboard.press('KeyK');
+  await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
+  // blocking
+  await page.keyboard.down('KeyL');
+  await expect.poll(async () => (await state(page)).f[0].state).toBe('BLOCKING');
+  await page.keyboard.up('KeyL');
+
+  await finish(page, 0);
+  await expect(page.getByTestId('results')).toContainText('Mehrheit für Habeck');
+  await page.getByTestId('rematch').click();
+  await live(page);
+  expect((await state(page)).wins).toEqual([0, 0]);
+  expect(errors).toEqual([]);
+});
+
+test('pause stops the fight, the menu inside it works', async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press('Enter');
+  await page.getByTestId('menu').getByText('Training', { exact: true }).click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-arena').click();
+  await live(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pause-menu')).toBeVisible();
+  const f = (await state(page)).frame;
+  await page.waitForTimeout(600);
+  expect((await state(page)).frame).toBe(f);
+  await page.getByRole('button', { name: 'Techniken' }).click();
+  await expect(page.getByText('Alternativlos', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pause-menu')).toBeHidden();
+  await expect.poll(async () => (await state(page)).frame).toBeGreaterThan(f);
+  expect(errors).toEqual([]);
+});
+
+test('arcade: win, next station, defeat, try again', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Wahlkampf', { exact: true }).click();
+  await page.locator('[data-char=lauterbach]').click();
+  await page.getByTestId('confirm').click();
+  await expect(page.getByText('Station 1 von 8')).toBeVisible();
+  await page.getByTestId('next-fight').click();
+  await live(page);
+  await finish(page, 0);
+  await page.getByTestId('to-plan').click();
+  await expect(page.getByText('Station 2 von 8')).toBeVisible();
+  await page.getByTestId('next-fight').click();
+  await live(page);
+  await finish(page, 1);
+  await page.getByTestId('to-plan').click();
+  await expect(page.getByText('Station 2 von 8')).toBeVisible();
+  await expect(page.getByTestId('next-fight')).toHaveText(/erneut/i);
+  expect(errors).toEqual([]);
+});
+
+test('story: the next chapter opens after a win', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { location.hash = '#/story'; });
+  const rows = page.getByTestId('story').locator('.agenda-row');
+  await expect(rows.nth(1)).toBeDisabled();
+  await rows.first().click();
+  await page.getByTestId('story-fight').click();
+  await live(page);
+  await finish(page, 0);
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Nächstes Kapitel' }).click();
+  await expect(page.getByTestId('story-fight')).toBeVisible();
+  await page.getByRole('button', { name: 'Zurück' }).click();
+  await expect(rows.nth(1)).toBeEnabled();
+  expect(errors).toEqual([]);
+});

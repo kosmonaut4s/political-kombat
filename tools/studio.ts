@@ -1,0 +1,71 @@
+/** Development tool: renders characters, poses and arenas for visual checks and preview images. */
+import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { attackClip, sceneClip, type Timing } from '@/game/animation/clips';
+import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
+import { CharacterModel, NEUTRAL_FACE, type Expression } from '@/game/characters/CharacterModel';
+import { buildFighterDef } from '@/game/characters/derive';
+import { getCharacter } from '@/game/characters/roster';
+import type { CharacterLook } from '@/game/characters/types';
+
+interface Item { id: string; model?: string; look?: Partial<CharacterLook>; outfit?: number; clip?: string; move?: string; f?: number; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression> }
+interface Shot { w: number; h: number; items: Item[]; cam: [number, number, number]; at: [number, number, number]; fov?: number; bg?: string; floor?: boolean }
+
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.toneMapping = ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
+const scene = new Scene();
+scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const key = new DirectionalLight('#fff1e0', 2.6);
+key.position.set(2.5, 4, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -2, near: 0.5, far: 14 });
+const rim = new DirectionalLight('#6aa8ff', 2.2); rim.position.set(-3, 3, -4);
+const rim2 = new DirectionalLight('#ff9a4a', 1.6); rim2.position.set(4, 2.5, -3);
+scene.add(key, rim, rim2, new AmbientLight('#8090b0', 0.25));
+const floor = new Mesh(new PlaneGeometry(40, 40), new MeshStandardMaterial({ color: '#2a2c33', roughness: 0.6 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+scene.add(floor);
+const holder = new Group(); scene.add(holder);
+const camera = new PerspectiveCamera(30, 1, 0.05, 60);
+const cache = new Map<string, CharacterModel>();
+const pose = new Float32Array(POSE_SIZE);
+
+async function shot(s: Shot): Promise<string> {
+  renderer.setPixelRatio(1);
+  renderer.setSize(s.w, s.h);
+  camera.aspect = s.w / s.h; camera.fov = s.fov ?? 30;
+  camera.position.set(...s.cam); camera.lookAt(new Vector3(...s.at)); camera.updateProjectionMatrix();
+  scene.background = s.bg === 'none' ? null : new Color(s.bg ?? '#15161a');
+  floor.visible = s.floor !== false;
+  holder.clear();
+  for (const [i, it] of s.items.entries()) {
+    const base = getCharacter(it.id);
+    const c = it.model || it.look ? { ...base, model: it.model ?? base.model, look: { ...base.look, ...it.look } } : base;
+    const k = `${it.id}#${i}#${it.model ?? ''}`;
+    let m = cache.get(k);
+    if (!m) { m = await CharacterModel.load(c, it.outfit ?? 0); cache.set(k, m); }
+    m.setOutfit(it.outfit ?? 0);
+    if (it.move) {
+      const mv = buildFighterDef(c).moves[it.move];
+      const t: Timing = { s: mv.startup, a: mv.active, r: mv.recovery, T: mv.startup + mv.active + mv.recovery };
+      sampleClip(pose, attackClip(mv.anim, c.stance, t), it.f ?? mv.startup);
+    } else sampleClip(pose, sceneClip(it.clip ?? 'stand', c.stance), it.f ?? 0);
+    m.setPose(pose, !!it.mirror);
+    m.setFace({ ...NEUTRAL_FACE, ...it.face });
+    m.root.position.set(it.x ?? 0, 0, it.z ?? 0);
+    m.root.rotation.y = it.ry ?? 0;
+    holder.add(m.root);
+  }
+  renderer.render(scene, camera);
+  return `${renderer.info.render.triangles} tris`;
+}
+declare global { interface Window { shot: typeof shot; studioReady: boolean } }
+window.shot = shot;
+window.studioReady = true;

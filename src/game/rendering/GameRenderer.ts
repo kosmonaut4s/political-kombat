@@ -1,0 +1,122 @@
+import { NoToneMapping, PCFShadowMap, type PerspectiveCamera, type Scene, SRGBColorSpace, WebGLRenderer } from 'three';
+import { setTextureLimits } from '@/game/engine/assets';
+import { defaultPost, type PostParams, PostPipeline } from './PostPipeline';
+import { shared } from './shared';
+import { detectQuality, lowerQuality, PROFILES, type QualityId, type QualityProfile, type QualitySetting } from './quality';
+
+export interface FrameStats { fps: number; scale: number; quality: QualityId; triangles: number; calls: number }
+
+/**
+ * Owns the single WebGL context of the app. All screens (menu, selection, fight) draw through it, so
+ * switching screens never recreates the context.
+ */
+export class GameRenderer {
+  readonly canvas: HTMLCanvasElement;
+  readonly gl: WebGLRenderer;
+  readonly post: PostPipeline;
+  quality: QualityProfile;
+  setting: QualitySetting = 'AUTO';
+  /** called after the active profile changed; scenes rebuild what depends on it */
+  onQuality: ((q: QualityProfile) => void) | null = null;
+  onLost: ((lost: boolean) => void) | null = null;
+  private width = 1;
+  private height = 1;
+  private dynamic = 1;
+  private frameTimes: number[] = [];
+  private last = 0;
+  private goodFor = 0;
+  private cooldown = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private stats: FrameStats = { fps: 60, scale: 1, quality: 'LOW', triangles: 0, calls: 0 };
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, alpha: false });
+    this.gl.toneMapping = NoToneMapping;
+    this.gl.outputColorSpace = SRGBColorSpace;
+    this.gl.shadowMap.type = PCFShadowMap;
+    this.gl.info.autoReset = false;
+    this.post = new PostPipeline(this.gl);
+    this.quality = PROFILES[detectQuality(this.gl)];
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onLost?.(true); });
+    canvas.addEventListener('webglcontextrestored', () => { this.resize(true); this.onLost?.(false); });
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(canvas);
+    }
+    this.apply(this.quality.id);
+  }
+
+  setQuality(s: QualitySetting) {
+    this.setting = s;
+    this.dynamic = 1;
+    this.apply(s === 'AUTO' ? detectQuality(this.gl) : s);
+  }
+
+  private apply(id: QualityId) {
+    const changed = this.quality.id !== id;
+    this.quality = PROFILES[id];
+    this.gl.shadowMap.enabled = this.quality.shadow > 0;
+    setTextureLimits(Math.min(this.quality.texture, this.gl.capabilities.maxTextureSize), Math.min(this.quality.anisotropy, this.gl.capabilities.getMaxAnisotropy()));
+    shared.uMsaa.value = this.quality.msaa ? 1 : 0;
+    this.frameTimes = [];
+    this.resize(true);
+    if (changed) this.onQuality?.(this.quality);
+  }
+
+  get aspect(): number { return this.width / this.height; }
+
+  resize(force = false) {
+    const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight);
+    if (!force && w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    const q = this.quality;
+    const ratio = Math.min(window.devicePixelRatio || 1, q.pixelRatio, Math.sqrt(q.maxPixels / (w * h))) * this.dynamic;
+    this.gl.setPixelRatio(ratio);
+    this.gl.setSize(w, h, false);
+    this.post.resize(Math.max(2, Math.floor(w * ratio)), Math.max(2, Math.floor(h * ratio)), q);
+    this.stats.scale = ratio;
+  }
+
+  /** Feeds the frame-rate monitor. Call once per displayed frame while something is being rendered. */
+  tick(now: number) {
+    const dt = now - this.last;
+    this.last = now;
+    if (dt <= 0 || dt > 400) return;
+    this.frameTimes.push(dt);
+    if (this.frameTimes.length < 40) return;
+    const sorted = this.frameTimes.sort((a, b) => a - b);
+    const avg = sorted.slice(4, 36).reduce((a, b) => a + b, 0) / 32;
+    this.frameTimes = [];
+    this.stats.fps = 1000 / avg;
+    if (this.cooldown > 0) { this.cooldown--; return; }
+    const q = this.quality;
+    if (avg > 1000 / 50) {
+      this.goodFor = 0;
+      if (this.dynamic > q.minScale + 0.01) { this.dynamic = Math.max(q.minScale, this.dynamic - (avg > 28 ? 0.2 : 0.1)); this.resize(true); this.cooldown = 1; }
+      else if (this.setting === 'AUTO' && avg > 1000 / 42 && q.id !== 'LOW') { this.dynamic = 0.85; this.cooldown = 4; this.apply(lowerQuality(q.id)); }
+    } else if (avg < 1000 / 57 && this.dynamic < 1) {
+      if (++this.goodFor > 8) { this.goodFor = 0; this.dynamic = Math.min(1, this.dynamic + 0.1); this.resize(true); this.cooldown = 6; }
+    }
+  }
+
+  frameStats(): FrameStats {
+    this.stats.quality = this.quality.id;
+    return this.stats;
+  }
+
+  beginFrame() { this.gl.info.reset(); }
+
+  render(scene: Scene, camera: PerspectiveCamera, post: PostParams = defaultPost(), time = 0) {
+    this.post.render(scene, camera, post, time, this.aspect);
+    this.stats.triangles = this.gl.info.render.triangles;
+    this.stats.calls = this.gl.info.render.calls;
+  }
+
+  dispose() {
+    this.resizeObserver?.disconnect();
+    this.post.dispose();
+    this.gl.dispose();
+  }
+}

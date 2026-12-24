@@ -1,0 +1,215 @@
+/** Input bitmask. One integer per player and frame is all the simulation ever reads. */
+export const Btn = {
+  LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8,
+  LP: 16, HP: 32, LK: 64, HK: 128,
+  BLOCK: 256, DODGE: 512, SPECIAL: 1024, GRAB: 2048, SKIP: 4096,
+} as const;
+export type BtnName = keyof typeof Btn;
+
+/** Tokens describe an input in a combo route: d = crouching, j = airborne, CT = successful counter. */
+export type Token = 'LP' | 'HP' | 'LK' | 'HK' | 'dLP' | 'dHP' | 'dLK' | 'dHK' | 'jP' | 'jK' | 'SP' | 'GR' | 'CT';
+
+export type HitLevel = 'high' | 'mid' | 'low' | 'overhead';
+export type MoveKind = 'light' | 'heavy' | 'air' | 'special' | 'grab' | 'counter' | 'throw';
+export type HitFx = 'light' | 'heavy' | 'energy' | 'fire' | 'wind' | 'shock' | 'metal';
+
+/** Axis-aligned box in metres, relative to the fighter's feet, +x = towards the opponent. */
+export interface Box { x0: number; x1: number; y0: number; y1: number }
+
+export interface HitDef {
+  /** first active frame, counted from the start of the move */
+  at: number;
+  /** number of active frames */
+  dur: number;
+  box: Box;
+  dmg: number;
+  level: HitLevel;
+  hitstun: number;
+  blockstun: number;
+  push: number;
+  pushBlock: number;
+  /** vertical launch speed; > 0 knocks the victim into the air */
+  launch?: number;
+  knockdown?: boolean;
+  /** hit-stop frames */
+  stop: number;
+  fx: HitFx;
+}
+
+export type PropId =
+  | 'raute' | 'soundwave' | 'spiral' | 'hammer' | 'pretzel' | 'mug' | 'stars' | 'chart' | 'passport' | 'files' | 'salt'
+  | 'crate' | 'brake' | 'zero' | 'rock' | 'trafficlight' | 'turbine' | 'heatpump' | 'coin' | 'mic' | 'wave' | 'shield' | 'speech' | 'syringe';
+
+export interface ProjectileDef {
+  prop: PropId;
+  /** spawn frame inside the move */
+  at: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  gravity?: number;
+  /** spawn above the opponent instead of in front of the attacker */
+  overTarget?: boolean;
+  w: number;
+  h: number;
+  life: number;
+  hit: Omit<HitDef, 'at' | 'dur' | 'box'>;
+  /** number of times it can connect */
+  hits?: number;
+}
+
+export interface MoveDef {
+  id: string;
+  name: string;
+  kind: MoveKind;
+  /** animation clip id */
+  anim: string;
+  startup: number;
+  active: number;
+  recovery: number;
+  hits: HitDef[];
+  crouch?: boolean;
+  cost?: number;
+  /** forward speed (m/frame) between two frames */
+  drive?: { from: number; to: number; vx: number }[];
+  /** leap: vertical and forward speed applied at a frame */
+  leap?: { at: number; vy: number; vx: number };
+  invuln?: [number, number];
+  armor?: [number, number];
+  projectile?: ProjectileDef;
+  counterWindow?: [number, number];
+  counterInto?: string;
+  teleport?: { at: number; behind: number };
+  heal?: { at: number; hp: number };
+  buff?: { at: number; stat: 'attack' | 'defense'; frames: number };
+  drain?: number;
+  /** held prop shown by the renderer while the move runs */
+  prop?: PropId;
+  fx?: HitFx;
+  /** short explanation for move list and character sheet */
+  info?: string;
+}
+
+export interface ComboRoute {
+  id: string;
+  name: string;
+  seq: Token[];
+  /** replaces the default move of the last token */
+  ender?: MoveDef;
+}
+
+export type StateId =
+  | 'IDLE' | 'WALKING' | 'RUNNING' | 'JUMPING' | 'CROUCHING' | 'BLOCKING' | 'DODGING' | 'ATTACKING'
+  | 'HITSTUN' | 'BLOCKSTUN' | 'GRABBED' | 'LAUNCHED' | 'KNOCKDOWN' | 'GETTING_UP' | 'DIZZY' | 'VICTORY' | 'DEFEAT';
+
+export interface FighterState {
+  x: number; y: number; vx: number; vy: number;
+  facing: 1 | -1;
+  state: StateId;
+  /** frames spent in the current state */
+  sf: number;
+  crouch: boolean;
+  /** walk or dodge direction relative to facing */
+  dir: -1 | 0 | 1;
+  move: string | null;
+  mf: number;
+  /** 0 nothing yet, 1 hit, 2 blocked */
+  contact: 0 | 1 | 2;
+  contactAt: number;
+  /** bitmask of hit definitions that already connected */
+  hitMask: number;
+  hp: number;
+  maxHp: number;
+  energy: number;
+  stun: number;
+  heavyHit: boolean;
+  chain: string;
+  chainTimer: number;
+  comboHits: number;
+  comboDmg: number;
+  juggle: number;
+  buffAtk: number;
+  buffDef: number;
+  /** landing lag */
+  lag: number;
+  prevInput: number;
+  /** frames since each button was pressed, indexed by bit */
+  buf: number[];
+  /** frames since the last forward tap, for the double-tap run */
+  tapF: number;
+  dash: boolean;
+}
+
+export interface Projectile {
+  id: number; owner: 0 | 1; move: string;
+  x: number; y: number; vx: number; vy: number;
+  life: number; age: number; hitsLeft: number; cool: number; dir: 1 | -1;
+}
+
+export type Phase = 'intro' | 'announce' | 'fight' | 'ko' | 'finish' | 'finisher' | 'over';
+
+export type SimEvent =
+  | { t: 'hit'; by: 0 | 1; x: number; y: number; fx: HitFx; dmg: number; heavy: boolean; level: HitLevel; counter?: boolean }
+  | { t: 'block'; by: 0 | 1; x: number; y: number; fx: HitFx }
+  | { t: 'armor'; who: 0 | 1; x: number; y: number }
+  | { t: 'whiff'; who: 0 | 1; heavy: boolean; kick: boolean }
+  | { t: 'move'; who: 0 | 1; id: string }
+  | { t: 'special'; who: 0 | 1; id: string }
+  | { t: 'combo'; who: 0 | 1; name: string }
+  | { t: 'parry'; who: 0 | 1 }
+  | { t: 'tech' }
+  | { t: 'grab'; who: 0 | 1 }
+  | { t: 'jump' | 'land' | 'fall' | 'dodge' | 'getup'; who: 0 | 1 }
+  | { t: 'spawn'; id: number }
+  | { t: 'expire'; id: number; x: number; y: number }
+  | { t: 'heal' | 'buff' | 'teleport'; who: 0 | 1 }
+  | { t: 'noenergy'; who: 0 | 1 }
+  | { t: 'phase'; phase: Phase; round: number }
+  | { t: 'ko'; who: 0 | 1; perfect: boolean }
+  | { t: 'finisher'; by: 0 | 1; index: number };
+
+export interface MatchState {
+  frame: number;
+  phase: Phase;
+  /** frames spent in the current phase */
+  pf: number;
+  round: number;
+  wins: [number, number];
+  timer: number;
+  freeze: number;
+  f: [FighterState, FighterState];
+  proj: Projectile[];
+  nextId: number;
+  /** -1 undecided, 0/1 player, 2 draw */
+  winner: number;
+  /** who took the last round (-1 = none/draw) */
+  roundWinner: number;
+  finisher: { by: 0 | 1; index: number } | null;
+  events: SimEvent[];
+}
+
+export interface DerivedStats {
+  maxHp: number; walk: number; back: number; run: number;
+  dmgOut: number; dmgIn: number; energyGain: number;
+  /** damage lost per further combo hit, and the lower limit of that scaling */
+  decay: number; minScale: number;
+  knockdown: number; getup: number; finishers: number;
+}
+
+export interface FighterDef { id: string; moves: Record<string, MoveDef>; routes: ComboRoute[]; stats: DerivedStats }
+
+export interface TrainingRules { infiniteEnergy: boolean; regen: boolean }
+
+export interface MatchRules {
+  roundsToWin: number;
+  /** seconds per round, 0 = no limit */
+  time: number;
+  finishers: boolean;
+  /** starting health ratio per player (survival mode) */
+  startHp?: [number, number];
+  startEnergy?: number;
+  training?: TrainingRules;
+}
+
+export interface SimEnv { def: [FighterDef, FighterDef]; rules: MatchRules }

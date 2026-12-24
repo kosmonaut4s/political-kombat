@@ -1,0 +1,464 @@
+{
+ "merkel": {
+  "macro": {
+   "gender": 0.05,
+   "age": 0.84,
+   "muscle": 0.45,
+   "weight": 0.68,
+   "height": 0.52,
+   "cupsize": 0.5
+  },
+  "detail": {
+   "head/head-round": 0.5,
+   "cheek/cheek-volume": 0.75,
+   "cheek/cheek-trans": -0.3,
+   "mouth/mouth-angles": -0.5,
+   "mouth/mouth-laugh-lines": 0.4,
+   "nose/nose-scale-horiz": 0.2,
+   "eyes/eye-eyefold": -0.35,
+   "neck/neck-double": 0.4,
+   "chin/chin-width": 0.25,
+   "eyebrows/eyebrows-angle": -0.45
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow001",
+  "eyes": "blue",
+  "skin": "old_caucasian_female",
+  "hair": "bob01",
+  "fringe": [
+   0.16,
+   0.12
+  ],
+  "shorten": [
+   -0.9,
+   0.72
+  ],
+  "necklace": true
+ },
+ "scholz": {
+  "macro": {
+   "age": 0.82,
+   "muscle": 0.45,
+   "weight": 0.52,
+   "height": 0.5
+  },
+  "detail": {
+   "head/head-round": 0.45,
+   "forehead/forehead-scale-vert": 0.4,
+   "mouth/mouth-scale-horiz": 0.15,
+   "mouth/mouth-lowerlip-height": -0.3,
+   "mouth/mouth-upperlip-height": -0.4,
+   "eyes/eye-scale": -0.35,
+   "mouth/mouth-angles": 0.4,
+   "nose/nose-point-width": 0.3,
+   "chin/chin-width": 0.2
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow006",
+  "eyes": "brown",
+  "skin": "old_caucasian_male",
+  "hair": null,
+  "crop": [
+   "ring",
+   0.09
+  ]
+ },
+ "merz": {
+  "macro": {
+   "age": 0.84,
+   "muscle": 0.5,
+   "weight": 0.36,
+   "height": 0.66
+  },
+  "detail": {
+   "head/head-rectangular": 0.5,
+   "head/head-scale-vert": 0.25,
+   "forehead/forehead-scale-vert": 0.7,
+   "forehead/forehead-temple": -0.2,
+   "nose/nose-scale-vert": 0.3,
+   "nose/nose-point": -0.3,
+   "mouth/mouth-upperlip-height": -0.4,
+   "mouth/mouth-scale-horiz": 0.3,
+   "chin/chin-height": 0.25,
+   "ears/ear-scale": 0.3,
+   "cheek/cheek-volume": -0.3
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow002",
+  "eyes": "grey",
+  "skin": "old_caucasian_male",
+  "hair": null,
+  "extras": [
+   [
+    "glasses",
+    "spamrakuen_sagerfrogs_glasses_03"
+   ]
+  ],
+  "crop": [
+   "receding",
+   0.2
+  ]
+ },
+ "habeck": {
+  "macro": {
+   "age": 0.7,
+   "muscle": 0.56,
+   "weight": 0.5,
+   "height": 0.56
+  },
+  "detail": {
+   "head/head-oval": 0.3,
+   "head/head-square": 0.25,
+   "nose/nose-scale-horiz": 0.25,
+   "eyes/eye-bag": 0.4,
+   "eyes/eye-scale": -0.2,
+   "mouth/mouth-laugh-lines": 0.4,
+   "chin/chin-cleft": 0.4,
+   "chin/chin-width": 0.2
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow009",
+  "eyes": "bluegreen",
+  "skin": "middleage_caucasian_male",
+  "hair": "short02",
+  "fringe": [
+   0.36,
+   0.35
+  ],
+  "stubble": [
+   "stubble",
+   0.07
+  ]
+ },
+ "baerbock": {
+  "macro": {
+   "gender": 0.0,
+   "age": 0.6,
+   "muscle": 0.52,
+   "weight": 0.42,
+   "height": 0.6,
+   "cupsize": 0.35
+  },
+  "detail": {
+   "head/head-oval": 0.4,
+   "cheek/cheek-bones": 0.5,
+   "nose/nose-scale-horiz": -0.15,
+   "mouth/mouth-scale-horiz": 0.35,
+   "eyes/eye-scale": 0.15,
+   "chin/chin-triangle": 0.3
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow001",
+  "eyes": "brownlight",
+  "skin": "middleage_caucasian_female",
+  "hair": "long01"
+ },
+ "weidel": {
+  "macro": {
+   "gender": 0.08,
+   "age": 0.62,
+   "muscle": 0.5,
+   "weight": 0.36,
+   "height": 0.64,
+   "cupsize": 0.3
+  },
+  "detail": {
+   "head/head-rectangular": 0.35,
+   "cheek/cheek-bones": 0.4,
+   "cheek/cheek-volume": -0.35,
+   "nose/nose-scale-vert": 0.2,
+   "mouth/mouth-upperlip-height": -0.35,
+   "chin/chin-prominent": 0.35,
+   "chin/chin-width": 0.15
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow007",
+  "eyes": "ice",
+  "skin": "middleage_caucasian_female",
+  "hair": "ponytail01",
+  "bun": 0.46,
+  "necklace": true
+ },
+ "soeder": {
+  "macro": {
+   "age": 0.71,
+   "muscle": 0.6,
+   "weight": 0.68,
+   "height": 0.66
+  },
+  "detail": {
+   "head/head-square": 0.5,
+   "head/head-scale-horiz": 0.2,
+   "cheek/cheek-volume": 0.35,
+   "chin/chin-width": 0.4,
+   "nose/nose-scale-horiz": 0.3,
+   "nose/nose-volume": 0.3,
+   "eyebrows/eyebrows-trans": -0.35,
+   "eyes/eye-scale": -0.2,
+   "neck/neck-double": 0.3
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow010",
+  "eyes": "brown",
+  "skin": "middleage_caucasian_male",
+  "hair": "short01"
+ },
+ "lindner": {
+  "macro": {
+   "age": 0.62,
+   "muscle": 0.58,
+   "weight": 0.44,
+   "height": 0.57
+  },
+  "detail": {
+   "head/head-oval": 0.35,
+   "chin/chin-prominent": 0.25,
+   "chin/chin-jaw-drop": -0.2,
+   "nose/nose-scale-vert": 0.12,
+   "eyes/eye-eyefold": -0.25,
+   "mouth/mouth-angles": 0.3,
+   "cheek/cheek-bones": 0.25
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow003",
+  "eyes": "lightblue",
+  "skin": "young_caucasian_male",
+  "hair": "short04",
+  "stubble": [
+   "stubble",
+   0.045
+  ]
+ },
+ "pistorius": {
+  "macro": {
+   "age": 0.79,
+   "muscle": 0.66,
+   "weight": 0.6,
+   "height": 0.54
+  },
+  "detail": {
+   "head/head-square": 0.5,
+   "forehead/forehead-scale-vert": 0.35,
+   "chin/chin-width": 0.4,
+   "nose/nose-scale-horiz": 0.3,
+   "nose/nose-hump": 0.2,
+   "eyes/eye-scale": -0.25,
+   "eyes/eye-bag": 0.3,
+   "mouth/mouth-laugh-lines": 0.4,
+   "neck/neck-scale-horiz": 0.3
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow002",
+  "eyes": "deepblue",
+  "skin": "old_caucasian_male",
+  "hair": null,
+  "crop": [
+   "full",
+   0.24
+  ]
+ },
+ "wagenknecht": {
+  "macro": {
+   "gender": 0.02,
+   "age": 0.64,
+   "muscle": 0.45,
+   "weight": 0.32,
+   "height": 0.58,
+   "cupsize": 0.35
+  },
+  "detail": {
+   "head/head-diamond": 0.4,
+   "cheek/cheek-bones": 0.7,
+   "cheek/cheek-volume": -0.2,
+   "eyes/eye-corner2": 0.4,
+   "eyebrows/eyebrows-angle": 0.4,
+   "nose/nose-scale-horiz": -0.2,
+   "mouth/mouth-scale-horiz": -0.1,
+   "chin/chin-triangle": 0.35
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow012",
+  "eyes": "brown",
+  "skin": "young_caucasian_female",
+  "hair": "ponytail01",
+  "bun": 0.62,
+  "necklace": true
+ },
+ "gysi": {
+  "macro": {
+   "age": 0.9,
+   "muscle": 0.4,
+   "weight": 0.54,
+   "height": 0.44
+  },
+  "detail": {
+   "head/head-round": 0.55,
+   "head/head-scale-horiz": 0.2,
+   "forehead/forehead-scale-vert": 0.5,
+   "nose/nose-volume": 0.4,
+   "nose/nose-point-width": 0.3,
+   "mouth/mouth-angles": 0.45,
+   "ears/ear-wing": 0.3,
+   "ears/ear-scale": 0.35,
+   "cheek/cheek-volume": 0.2
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow010",
+  "eyes": "brown",
+  "skin": "old_caucasian_male",
+  "hair": null,
+  "extras": [
+   [
+    "glasses",
+    "spamrakuen_sagerfrogs_glasses_04"
+   ]
+  ],
+  "crop": [
+   "ring",
+   0.16
+  ]
+ },
+ "lauterbach": {
+  "macro": {
+   "age": 0.76,
+   "muscle": 0.4,
+   "weight": 0.32,
+   "height": 0.56
+  },
+  "detail": {
+   "head/head-oval": 0.35,
+   "head/head-scale-horiz": -0.15,
+   "head/head-scale-vert": 0.2,
+   "cheek/cheek-volume": -0.5,
+   "cheek/cheek-inner": -0.3,
+   "nose/nose-scale-vert": 0.3,
+   "nose/nose-width1": -0.3,
+   "mouth/mouth-scale-horiz": 0.2,
+   "chin/chin-triangle": 0.35,
+   "neck/neck-scale-horiz": -0.3
+  },
+  "clothes": [
+   [
+    "male_elegantsuit01",
+    "suit"
+   ],
+   [
+    "shoes01",
+    "shoes"
+   ]
+  ],
+  "eyebrows": "eyebrow006",
+  "eyes": "grey",
+  "skin": "middleage_caucasian_male",
+  "hair": "short03",
+  "extras": [
+   [
+    "glasses",
+    "spamrakuen_tbm_glasses_frames_01"
+   ]
+  ],
+  "fringe": [
+   0.28,
+   0.1
+  ]
+ }
+}

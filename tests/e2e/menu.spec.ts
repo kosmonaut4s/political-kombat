@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test';
+import { open, SETTINGS_KEY } from './helpers';
+
+test('title shows the satire notice and leads into the menu', async ({ page }) => {
+  const errors = await open(page);
+  await expect(page.getByText(/satire/i).first()).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('every menu entry opens a working page and leads back', async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press('Enter');
+  const menu = page.getByTestId('menu');
+  await expect(menu).toBeVisible();
+  const names = await menu.locator('.agenda-row .title').allInnerTexts();
+  expect(names.length).toBeGreaterThanOrEqual(7);
+  for (const [i, name] of names.entries()) {
+    await menu.locator('.agenda-row').nth(i).click();
+    await expect(menu, name).toBeHidden();
+    await page.getByRole('button', { name: /zurück/i }).first().click();
+    await expect(menu, name).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the menu works with the keyboard alone', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  const second = await page.evaluate(() => document.activeElement?.textContent);
+  await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => document.activeElement?.textContent)).not.toBe(second);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('menu')).toBeVisible();
+});
+
+test('settings are stored and a key can be changed', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => { location.hash = '#/einstellungen'; });
+  await page.getByRole('button', { name: 'Hoch', exact: true }).first().click();
+  await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).graphics.quality, SETTINGS_KEY)).toBe('HIGH');
+  await page.getByRole('tab', { name: 'Steuerung' }).click();
+  await page.getByRole('button', { name: /^Spezial.*Tastatur 1: O$/ }).click();
+  await page.keyboard.press('KeyZ');
+  await expect(page.getByRole('button', { name: /^Spezial.*Tastatur 1: Z$/ })).toBeVisible();
+  await page.reload();
+  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).graphics.quality, SETTINGS_KEY)).toBe('HIGH');
+  expect(errors).toEqual([]);
+});
+
+test('online is openly marked as missing', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { location.hash = '#/online'; });
+  await expect(page.getByText('Online-Kämpfe gibt es in dieser Version nicht', { exact: false })).toBeVisible();
+});
+
+test('an unknown address and broken storage do no harm', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('political-kombat/settings/1', '{"graphics":'); localStorage.setItem('political-kombat/progress/1', '[7,"x"]'); });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./#/gibt/es/nicht');
+  await expect(page.getByTestId('title').or(page.getByTestId('menu'))).toBeVisible();
+  expect(errors).toEqual([]);
+});

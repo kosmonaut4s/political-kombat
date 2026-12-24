@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { TouchControls } from '@/components/touch/TouchControls';
+import { Backdrop } from '@/components/ui/Backdrop';
+import { Choice, Field, Range, Toggle } from '@/components/ui/fields';
+import { Screen } from '@/components/ui/Screen';
+import { audio } from '@/game/audio/AudioManager';
+import { type Action, ACTION_LABEL, ACTIONS, keyName, loadKeyboardLayout, padName } from '@/game/input/actions';
+import { gamepads } from '@/game/input/gamepads';
+import type { QualitySetting } from '@/game/rendering/quality';
+import { announce, announcerAvailable } from '@/services/announcer';
+import { useMedia } from '@/hooks/useMedia';
+import { useMusic } from '@/hooks/useMusic';
+import { useProgress } from '@/store/progress';
+import { useSettings } from '@/store/settings';
+
+const TABS = [['graphics', 'Grafik'], ['audio', 'Ton'], ['controls', 'Steuerung'], ['touch', 'Touch'], ['game', 'Spielregeln']] as const;
+type Tab = (typeof TABS)[number][0];
+const QUALITY: readonly (readonly [QualitySetting, string])[] = [['AUTO', 'Auto'], ['LOW', 'Niedrig'], ['MEDIUM', 'Mittel'], ['HIGH', 'Hoch'], ['ULTRA', 'Ultra']];
+const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1, 'Kanzleramt']] as const;
+
+/** All settings; also shown inside the pause menu. */
+export function SettingsPanel() {
+  const [tab, setTab] = useState<Tab>('graphics'), s = useSettings();
+  return (
+    <div>
+      <div className="seg mb-3" role="tablist" aria-label="Bereich">{TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
+      {tab === 'graphics' && <Graphics />}{tab === 'audio' && <Sound />}{tab === 'controls' && <Controls />}{tab === 'touch' && <Touch />}{tab === 'game' && <Rules />}
+      <button type="button" className="btn mt-5" onClick={() => s.reset(tab)}>Bereich zurücksetzen</button>
+    </div>
+  );
+}
+
+function Graphics() {
+  const g = useSettings((s) => s.graphics), patch = useSettings((s) => s.patch), set = (c: Partial<typeof g>) => patch('graphics', c);
+  return (
+    <>
+      <Field label="Qualität" hint="Auto misst die Bildrate und senkt die Stufe, wenn es ruckelt."><Choice label="Qualität" value={g.quality} options={QUALITY} onChange={(quality) => set({ quality })} /></Field>
+      <Field label="Bildrate anzeigen"><Toggle label="Bildrate anzeigen" value={g.showFps} onChange={(showFps) => set({ showFps })} /></Field>
+      <Field label="Kameraabstand"><Range label="Kameraabstand" min={0.85} max={1.3} step={0.05} value={g.distance} onChange={(distance) => set({ distance })} /></Field>
+      <Field label="Kamerawackeln"><Range label="Kamerawackeln" value={g.shake} onChange={(shake) => set({ shake })} /></Field>
+      <Field label="Zoom bei schweren Treffern"><Range label="Zoom bei schweren Treffern" value={g.punch} onChange={(punch) => set({ punch })} /></Field>
+      <Field label="Ruhige Darstellung" hint="Schwächt Blitze, Wackeln und Bildeffekte ab."><Toggle label="Ruhige Darstellung" value={g.reducedMotion} onChange={(reducedMotion) => set({ reducedMotion })} /></Field>
+    </>
+  );
+}
+function Sound() {
+  const a = useSettings((s) => s.audio), patch = useSettings((s) => s.patch), set = (c: Partial<typeof a>) => patch('audio', c);
+  return (
+    <>
+      <Field label="Gesamt"><Range label="Gesamtlautstärke" value={a.master} onChange={(master) => set({ master })} /></Field>
+      <Field label="Musik"><Range label="Musik" value={a.music} onChange={(music) => set({ music })} /></Field>
+      <Field label="Effekte"><Range label="Effekte" value={a.sfx} onChange={(sfx) => { set({ sfx }); audio.play('hitHeavy'); }} /></Field>
+      <Field label="Stimmen" hint="Synthetische Rufe ohne Worte"><Range label="Stimmen" value={a.voice} onChange={(voice) => { set({ voice }); audio.effort(140, 'light'); }} /></Field>
+      <Field label="Ansage" hint={announcerAvailable() ? 'Liest Runden und Ergebnisse mit der Computerstimme Deines Geräts vor.' : 'Dieser Browser hat keine Sprachausgabe.'}>{announcerAvailable() && <Toggle label="Ansage" value={a.announcer} onChange={(announcer) => { set({ announcer }); if (announcer) setTimeout(() => announce('Debatte eröffnet!'), 50); }} />}</Field>
+    </>
+  );
+}
+function Controls() {
+  const c = useSettings((s) => s.controls), { patch, bindKey, bindPad } = useSettings.getState(), [wait, setWait] = useState<{ kind: 'key' | 'pad'; player: 0 | 1; action: Action } | null>(null), [, relabel] = useState(0);
+  useEffect(() => { void loadKeyboardLayout().then(() => relabel(1)); }, []);
+  useEffect(() => {
+    if (!wait) return;
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (wait.kind === 'key' && (e.code !== 'Escape' || wait.action === 'pause')) bindKey(wait.player, wait.action, e.code);
+      setWait(null);
+    };
+    addEventListener('keydown', key, true);
+    let raf = 0, first: Set<string> | null = null;
+    const poll = () => {
+      raf = requestAnimationFrame(poll);
+      const now = new Set<string>();
+      for (const g of gamepads()) g.buttons.forEach((b, i) => { if (b.pressed) now.add(`${g.index}:${i}`); });
+      first ??= now;
+      for (const n of now) if (!first.has(n)) { bindPad(wait.action, Number(n.split(':')[1])); setWait(null); return; }
+      for (const n of [...first]) if (!now.has(n)) first.delete(n);
+    };
+    if (wait.kind === 'pad') raf = requestAnimationFrame(poll);
+    return () => { removeEventListener('keydown', key, true); cancelAnimationFrame(raf); };
+  }, [wait, bindKey, bindPad]);
+  const cell = (kind: 'key' | 'pad', player: 0 | 1, action: Action, text: string) => {
+    const on = wait?.kind === kind && wait.player === player && wait.action === action;
+    return <button type="button" className={`min-h-10 w-full px-2 ${on ? 'bg-signal text-white' : 'bg-[#232730] hover:bg-[#30353f]'}`} data-capture={on ? '' : undefined} aria-label={`${ACTION_LABEL[action]}, ${kind === 'pad' ? 'Gamepad' : `Tastatur ${player + 1}`}: ${text}`} onClick={() => setWait(on ? null : { kind, player, action })}>{on ? (kind === 'pad' ? 'Knopf drücken' : 'Taste drücken') : text}</button>;
+  };
+  return (
+    <>
+      <p className="mb-3 text-[0.95rem] text-mute">Feld anklicken und die neue Taste drücken. Gamepads werden erkannt, sobald ein Knopf gedrückt wurde.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-[0.95rem]">
+          <thead><tr className="label text-left text-mute"><th className="font-semibold">Aktion</th><th>Tastatur 1</th><th>Tastatur 2</th><th>Gamepad</th></tr></thead>
+          <tbody>{ACTIONS.map((a) => <tr key={a}><td className="pr-3 font-semibold">{ACTION_LABEL[a]}</td><td>{cell('key', 0, a, c.keys[0][a].map(keyName).join(' / ') || '–')}</td><td>{cell('key', 1, a, c.keys[1][a].map(keyName).join(' / ') || '–')}</td><td>{cell('pad', 0, a, c.pad[a].map(padName).join(' / ') || '–')}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <Field label="Totzone der Sticks"><Range label="Totzone" min={0.1} max={0.9} value={c.deadZone} onChange={(deadZone) => patch('controls', { deadZone })} /></Field>
+      <Field label="Vibration"><Toggle label="Vibration" value={c.vibration} onChange={(vibration) => patch('controls', { vibration })} /></Field>
+    </>
+  );
+}
+function Touch() {
+  const t = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), [edit, setEdit] = useState(false);
+  return (
+    <>
+      <Field label="Größe"><Range label="Größe der Knöpfe" min={0.7} max={1.4} value={t.scale} onChange={(scale) => patch('touch', { scale })} /></Field>
+      <Field label="Deckkraft"><Range label="Deckkraft" min={0.15} max={1} value={t.opacity} onChange={(opacity) => patch('touch', { opacity })} /></Field>
+      <Field label="Anordnung" hint="Jeden Knopf mit dem Finger dorthin ziehen, wo er hinsoll."><button type="button" className="btn" onClick={() => setEdit(true)}>Anordnung ändern</button></Field>
+      {edit && <div className="fixed inset-0 z-50" data-modal=""><TouchControls edit /><button type="button" className="btn btn-red absolute top-4 left-1/2 -translate-x-1/2" onClick={() => setEdit(false)}>Fertig</button></div>}
+    </>
+  );
+}
+function Rules() {
+  const g = useSettings((s) => s.game), patch = useSettings((s) => s.patch), set = (c: Partial<typeof g>) => patch('game', c), clear = useProgress((s) => s.clear), [sure, setSure] = useState(false);
+  return (
+    <>
+      <Field label="Rundensiege zum Gewinn"><Choice label="Rundensiege" value={g.rounds} options={[[1, '1'], [2, '2'], [3, '3']] as const} onChange={(rounds) => set({ rounds })} /></Field>
+      <Field label="Redezeit pro Runde"><Choice label="Redezeit" value={g.time} options={[[45, '45'], [60, '60'], [99, '99'], [0, 'Ohne']] as const} onChange={(time) => set({ time })} /></Field>
+      <Field label="Stärke des Computers"><Choice label="Stärke" value={LEVELS.reduce((a, b) => (Math.abs(b[0] - g.difficulty) < Math.abs(a[0] - g.difficulty) ? b : a))[0]} options={LEVELS} onChange={(difficulty) => set({ difficulty })} /></Field>
+      <Field label="Schlussworte" hint="Slapstick-Finisher nach dem letzten Rundensieg. Jeder Angriffsknopf überspringt sie."><Toggle label="Schlussworte" value={g.finishers} onChange={(finishers) => set({ finishers })} /></Field>
+      <Field label="Erfundene Namen" hint="Zeigt Bezeichnungen wie „Der Schweiger“ statt der Namen."><Toggle label="Erfundene Namen" value={g.fictional} onChange={(fictional) => set({ fictional })} /></Field>
+      <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
+      <Field label="Spielstand" hint="Rekorde, Kapitel und Siege in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) clear(); setSure(!sure); }}>{sure ? 'Wirklich löschen' : 'Spielstand löschen'}</button></Field>
+    </>
+  );
+}
+
+export function SettingsScreen() {
+  const go = useNavigate(), narrow = useMedia('(max-width: 640px)');
+  useMusic('menu');
+  return (
+    <Screen title="Settings" sub="Geschäftsordnung" onBack={useCallback(() => void go('/menue'), [go])}>
+      <Backdrop dim />
+      <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14"><div className={`sheet max-w-4xl ${narrow ? 'p-3' : 'p-6'}`}><SettingsPanel /></div></div>
+    </Screen>
+  );
+}

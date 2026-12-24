@@ -1,0 +1,53 @@
+import type { ReactNode } from 'react';
+import type { CharacterConfig } from '@/game/characters/types';
+import type { Token } from '@/game/combat/types';
+import { type Action, ACTION_LABEL, ACTION_SHORT, keyName, padName } from '@/game/input/actions';
+import { type Device, input } from '@/game/input/InputManager';
+import { useSettings } from '@/store/settings';
+
+/** Names the control for an action on the device that was used last. */
+export function useKeyLabels(player: 0 | 1 = 0, device: Device = input.device) {
+  const c = useSettings((s) => s.controls);
+  return (a: Action): string => {
+    if (device === 'touch') return ACTION_SHORT[a];
+    if (device === 'gamepad') return c.pad[a].length ? padName(c.pad[a][0]) : '–';
+    return c.keys[player][a].length ? keyName(c.keys[player][a][0]) : '–';
+  };
+}
+const TOKEN: Record<Token, Action[]> = { LP: ['lp'], HP: ['hp'], LK: ['lk'], HK: ['hk'], dLP: ['down', 'lp'], dHP: ['down', 'hp'], dLK: ['down', 'lk'], dHK: ['down', 'hk'], jP: ['up', 'hp'], jK: ['up', 'hk'], SP: ['special'], GR: ['grab'], CT: ['block'] };
+
+const Key = ({ children }: { children: ReactNode }) => <kbd className="key">{children}</kbd>;
+const Row = ({ name, info, children, accent }: { name: string; info?: string; children: ReactNode; accent?: string }) => (
+  <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-edge/50 py-2" style={accent ? { borderLeft: `3px solid ${accent}`, paddingLeft: '0.7rem' } : undefined}>
+    <span className="min-w-0"><span className="font-semibold">{name}</span>{info && <span className="block text-[0.86rem] leading-snug text-mute">{info}</span>}</span>
+    <span className="flex flex-wrap items-center gap-1">{children}</span>
+  </li>
+);
+const Head = ({ children }: { children: string }) => <h3 className="title mt-5 mb-1 text-[1.35rem] text-gold first:mt-0">{children}</h3>;
+const plus = <span className="text-mute">+</span>, or = <span className="label px-0.5 text-[0.8rem] text-mute">oder</span>;
+
+export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player?: 0 | 1; device?: Device }) {
+  const k = useKeyLabels(player, device), combo = (a: Action[]) => a.map((x, i) => <span key={i} className="contents">{i > 0 && plus}<Key>{k(x)}</Key></span>);
+  return (
+    <div>
+      <Head>Spezialangriffe</Head>
+      <ul>
+        {c.specials.map((m, i) => <Row key={m.id} name={m.name} info={`${m.info ?? ''}${m.cost ? ` · ${m.cost} Energie` : ''}`} accent={c.accent}>{i === 1 ? <><Key>{k('left')}</Key>{or}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}
+      </ul>
+      <Head>Kombos</Head>
+      <ul>{c.combos.map((r) => <Row key={r.id} name={r.name} accent={c.accent}>{r.seq.map((t, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-mute">›</span>}{combo(TOKEN[t])}</span>)}</Row>)}</ul>
+      <Head>Schlussworte</Head>
+      <p className="text-[0.9rem] leading-snug text-mute">Nach dem letzten Rundensieg, solange der Gegner taumelt.</p>
+      <ul>{c.finishers.map((f, i) => <Row key={f.id} name={f.name} accent="#d3222f">{i === 1 ? <><Key>{k('left')}</Key>{or}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}</ul>
+      <Head>Grundlagen</Head>
+      <ul>
+        {(['lp', 'hp', 'lk', 'hk'] as const).map((a) => <Row key={a} name={ACTION_LABEL[a]} info={a === 'hp' ? 'Geduckt: Aufwärtshaken, wirft in die Luft' : a === 'hk' ? 'Geduckt: Fußfeger, wirft um' : undefined}><Key>{k(a)}</Key></Row>)}
+        <Row name="Blocken" info="Tiefe Treffer geduckt, Sprungangriffe stehend blocken"><Key>{k('block')}</Key></Row>
+        <Row name="Kontern" info="Direkt vor dem Einschlag drücken">{combo(['block', 'lp'])}</Row>
+        <Row name="Griff" info="Gegen Blocker. Eigener Griff im selben Moment löst ihn"><Key>{k('grab')}</Key></Row>
+        <Row name="Ausweichen" info="Kurz unverwundbar, mit Richtung"><Key>{k('dodge')}</Key></Row>
+        <Row name="Laufen" info="Richtung zum Gegner zweimal tippen und halten"><Key>{k('right')}</Key><Key>{k('right')}</Key></Row>
+      </ul>
+    </div>
+  );
+}

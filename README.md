@@ -1,1 +1,65 @@
-# political-kombat
+# POLITICAL KOMBAT
+
+Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
+
+> **Fiktion und Satire.** Alle Handlungen, Werte und Texte im Spiel sind erfunden. Niemand der dargestellten Personen hat an dem Spiel mitgewirkt, ihm zugestimmt oder die gezeigten Dinge gesagt oder getan. Es gibt keine nachgemachten Stimmen, keine Fotos und keine Zitate. In den Einstellungen lassen sich alle Namen durch Fantasienamen ersetzen. Vor einer öffentlichen oder kommerziellen Verbreitung bitte den Abschnitt „Rechtliches“ in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lesen.
+
+## Starten
+
+Voraussetzung: Node.js ab Version 22.
+
+```bash
+npm install
+npm run dev        # Entwicklungsserver, http://localhost:5173
+```
+
+```bash
+npm run build      # Typprüfung und Produktions-Build nach dist/
+npm run preview    # fertigen Build ansehen, http://localhost:4173
+```
+
+Zum Testen auf dem Handy im selben WLAN zeigt `npm run dev` eine zweite Adresse an („Network“).
+
+## Steuerung
+
+| Aktion | Tastatur 1 | Tastatur 2 | Gamepad |
+| --- | --- | --- | --- |
+| Laufen, ducken | A / D, S | ← / →, ↓ | Steuerkreuz oder linker Stick |
+| Springen | W oder Leertaste | ↑ | ↑ |
+| Leichter / schwerer Schlag | J / K | Num 4 / Num 5 | X / Y |
+| Leichter / schwerer Tritt | U / I | Num 1 / Num 2 | A / B |
+| Blocken | L | Num 6 | RT |
+| Ausweichen | Shift links | Num 0 | LB |
+| Spezialangriff | O | Num 3 | RB |
+| Griff | P | Num + | LT |
+| Pause | Esc | – | Start |
+
+Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spezialangriffe liegen auf O, Richtung + O und ducken + O. Alle Tasten sind in den Einstellungen änderbar. Auf Touchgeräten erscheinen ein Steuerkreuz und neun Knöpfe, deren Größe und Lage sich einstellen lassen.
+
+## Spielmodi
+
+| Modus | Inhalt |
+| --- | --- |
+| Einzeldebatte | Einzelkampf gegen den Computer |
+| Streitgespräch | zwei Personen an einem Gerät |
+| Wahlkampf | Arcade mit acht Kämpfen bis zum Kanzlerduell |
+| Parteitag | Turnier mit acht Kandidaten |
+| Dauersitzung | Survival mit einem Balken |
+| Story | „Das verschwundene Rednerpult“, sieben Kapitel |
+| Training | Trefferzonen, Frame-Daten, Eingabeanzeige, einstellbarer Partner |
+| Online | **nicht vorhanden**, nur technisch vorbereitet |
+
+## Befehle
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm run check` | Lint, Logiktests und Build |
+| `npm test` | Logiktests (Vitest) |
+| `npm run test:e2e` | Browser-Tests gegen den fertigen Build (vorher `npm run build`) |
+| `npm run balance` | misst die Stärke aller Figuren gegeneinander |
+| `npm run assets:previews` | erzeugt Porträts und Arena-Bilder neu |
+| `npm run assets:icons` | erzeugt die App-Symbole neu |
+
+## Dokumentation
+
+[PROJECT_STATUS](PROJECT_STATUS.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) · [COMBAT_SYSTEM](COMBAT_SYSTEM.md) · [CHARACTER_SYSTEM](CHARACTER_SYSTEM.md) · [ASSET_REGISTER](ASSET_REGISTER.md) · [TESTING](TESTING.md) · [DEPLOYMENT](DEPLOYMENT.md) · [KNOWN_ISSUES](KNOWN_ISSUES.md) · [CHANGELOG](CHANGELOG.md)

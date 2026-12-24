@@ -1,0 +1,44 @@
+import { createHashRouter, createMemoryRouter, Navigate, type RouteObject, useRouteError } from 'react-router';
+import { ArenaSelect } from '@/screens/ArenaSelect';
+import { CharacterSelect } from '@/screens/CharacterSelect';
+import { CreditsScreen } from '@/screens/CreditsScreen';
+import { FightScreen } from '@/screens/FightScreen';
+import { MainMenu } from '@/screens/MainMenu';
+import { ModeScreen } from '@/screens/ModeScreen';
+import { OnlineScreen } from '@/screens/OnlineScreen';
+import { PlanScreen } from '@/screens/PlanScreen';
+import { SettingsScreen } from '@/screens/SettingsScreen';
+import { StoryScreen } from '@/screens/StoryScreen';
+import { TitleScreen } from '@/screens/TitleScreen';
+import { App } from './App';
+import { isEmbedded } from './platform';
+
+function Crash() {
+  const e = useRouteError();
+  return (
+    <div className="grid h-full place-items-center p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">Die Sitzung wurde unterbrochen</h1><p className="mt-3 leading-relaxed text-paper/85">{e instanceof Error ? e.message : 'Unbekannter Fehler'}</p><button type="button" className="btn btn-red mt-5" onClick={() => location.reload()}>Neu laden</button></div></div>
+  );
+}
+
+const routes: RouteObject[] = [{
+  element: <App />, errorElement: <Crash />,
+  children: [
+    { path: '/', element: <TitleScreen /> },
+    { path: '/menue', element: <MainMenu /> },
+    { path: '/kampf', element: <ModeScreen /> },
+    { path: '/auswahl', element: <CharacterSelect key="pick" /> },
+    { path: '/kandidaten', element: <CharacterSelect key="browse" browse /> },
+    { path: '/ort', element: <ArenaSelect key="pick" /> },
+    { path: '/orte', element: <ArenaSelect key="browse" browse /> },
+    { path: '/plan', element: <PlanScreen /> },
+    { path: '/live', element: <FightScreen /> },
+    { path: '/story', element: <StoryScreen /> },
+    { path: '/online', element: <OnlineScreen /> },
+    { path: '/einstellungen', element: <SettingsScreen /> },
+    { path: '/impressum', element: <CreditsScreen /> },
+    { path: '*', element: <Navigate to="/" replace /> },
+  ],
+}];
+
+/** Hash addresses work on every static host; embedded pages keep their address untouched. */
+export const router = isEmbedded() ? createMemoryRouter(routes) : createHashRouter(routes);

@@ -1,0 +1,30 @@
+import { useEffect, useRef } from 'react';
+import { Outlet } from 'react-router';
+import { audio } from '@/game/audio/AudioManager';
+import { input } from '@/game/input/InputManager';
+import { useSettings } from '@/store/settings';
+import { startMenuNav } from './menuNav';
+import { mountStage } from './stage';
+import { startUiSounds } from './uiSound';
+import { UpdateNotice } from './UpdateNotice';
+
+/** Holds the one canvas of the game; every screen is drawn above it. */
+export function App() {
+  const canvas = useRef<HTMLCanvasElement>(null), sound = useSettings((s) => s.audio), calm = useSettings((s) => s.graphics.reducedMotion), controls = useSettings((s) => s.controls);
+  useEffect(() => {
+    mountStage(canvas.current!);
+    startUiSounds();
+    startMenuNav();
+    const unlock = () => void audio.unlock();
+    for (const t of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(t, unlock, { once: true, capture: true });
+  }, []);
+  useEffect(() => { audio.setVolumes(sound); }, [sound]);
+  useEffect(() => { input.keys = controls.keys; input.pad = controls.pad; input.deadZone = controls.deadZone; input.vibration = controls.vibration; }, [controls]);
+  return (
+    <div className={`absolute inset-0 isolate overflow-hidden ${calm ? 'calm' : ''}`}>
+      <canvas ref={canvas} className="absolute inset-0 size-full" style={{ visibility: 'hidden', touchAction: 'none' }} />
+      <Outlet />
+      <UpdateNotice />
+    </div>
+  );
+}

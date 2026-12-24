@@ -1,0 +1,456 @@
+{
+ "portrait_merkel": {
+  "id": "merkel",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.0,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_scholz": {
+  "id": "scholz",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_merz": {
+  "id": "merz",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_habeck": {
+  "id": "habeck",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_baerbock": {
+  "id": "baerbock",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_weidel": {
+  "id": "weidel",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.0,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_soeder": {
+  "id": "soeder",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_lindner": {
+  "id": "lindner",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_pistorius": {
+  "id": "pistorius",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_wagenknecht": {
+  "id": "wagenknecht",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_gysi": {
+  "id": "gysi",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.09,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "portrait_lauterbach": {
+  "id": "lauterbach",
+  "w": 640,
+  "h": 800,
+  "clip": "guard",
+  "ry": 0.36,
+  "span": 0.92,
+  "top": -0.02,
+  "face": {
+   "angry": 0.45
+  },
+  "pose": {
+   "lhY": -0.3,
+   "rhY": -0.31,
+   "rhX": -0.1,
+   "rhZ": 0.25,
+   "hdP": 3
+  }
+ },
+ "arena_regierungsviertel": {
+  "arena": "regierungsviertel",
+  "w": 1280,
+  "h": 720,
+  "t": 3,
+  "cam": [
+   0,
+   1.5,
+   8.4
+  ],
+  "at": [
+   0,
+   2.2,
+   0
+  ],
+  "fov": 42
+ },
+ "arena_bundestag": {
+  "arena": "bundestag",
+  "w": 1280,
+  "h": 720,
+  "t": 3,
+  "cam": [
+   0,
+   1.7,
+   8.4
+  ],
+  "at": [
+   0,
+   2.1,
+   0
+  ],
+  "fov": 42
+ },
+ "arena_kanzleramt": {
+  "arena": "kanzleramt",
+  "w": 1280,
+  "h": 720,
+  "t": 3,
+  "cam": [
+   0,
+   1.6,
+   8.4
+  ],
+  "at": [
+   0,
+   2.2,
+   0
+  ],
+  "fov": 44
+ },
+ "arena_brandenburg": {
+  "arena": "brandenburg",
+  "w": 1280,
+  "h": 720,
+  "t": 3,
+  "cam": [
+   0,
+   1.6,
+   8.4
+  ],
+  "at": [
+   0,
+   2.4,
+   0
+  ],
+  "fov": 44
+ },
+ "arena_tvstudio": {
+  "arena": "tvstudio",
+  "w": 1280,
+  "h": 720,
+  "t": 3,
+  "cam": [
+   0,
+   1.7,
+   8.0
+  ],
+  "at": [
+   0,
+   2.0,
+   0
+  ],
+  "fov": 44
+ },
+ "arena_presse": {
+  "arena": "presse",
+  "w": 1280,
+  "h": 720,
+  "t": 3,
+  "cam": [
+   0,
+   1.7,
+   8.0
+  ],
+  "at": [
+   0,
+   2.1,
+   0
+  ],
+  "fov": 44
+ },
+ "keyart": {
+  "arena": "regierungsviertel",
+  "w": 1920,
+  "h": 1080,
+  "scale": 1.34,
+  "t": 4,
+  "quality": "ULTRA",
+  "cam": [
+   0.1,
+   0.72,
+   4.35
+  ],
+  "at": [
+   0.1,
+   1.2,
+   0
+  ],
+  "fov": 36,
+  "focus": 0.7,
+  "actors": [
+   {
+    "id": "merkel",
+    "x": 0.6,
+    "z": 1.35,
+    "ry": -0.1,
+    "clip": "raute",
+    "f": 70,
+    "face": {
+     "angry": 0.35
+    }
+   },
+   {
+    "id": "scholz",
+    "x": 0.07,
+    "z": 0.85,
+    "ry": 0.1,
+    "clip": "guard",
+    "pose": {
+     "lhY": -0.3,
+     "rhY": -0.32,
+     "rhX": -0.13,
+     "lhX": 0.1
+    },
+    "face": {
+     "angry": 0.35
+    }
+   },
+   {
+    "id": "merz",
+    "x": 1.17,
+    "z": 0.75,
+    "ry": -0.22,
+    "clip": "adjust",
+    "f": 22,
+    "face": {
+     "angry": 0.4
+    }
+   },
+   {
+    "id": "habeck",
+    "x": -0.5,
+    "z": 0.2,
+    "ry": 0.26,
+    "clip": "guard",
+    "pose": {
+     "lhY": -0.25,
+     "rhY": -0.28,
+     "rhX": -0.12
+    },
+    "face": {
+     "angry": 0.3
+    }
+   },
+   {
+    "id": "soeder",
+    "x": 1.92,
+    "z": 0.2,
+    "ry": -0.5,
+    "clip": "fistup",
+    "f": 50,
+    "face": {
+     "angry": 0.3
+    }
+   }
+  ],
+  "lights": [
+   {
+    "color": "#ffe2c6",
+    "power": 2.1,
+    "from": [
+     -1.2,
+     3.0,
+     6.5
+    ]
+   },
+   {
+    "color": "#ffd9b0",
+    "power": 0.9,
+    "from": [
+     4,
+     1.6,
+     6
+    ]
+   },
+   {
+    "color": "#ff7a2e",
+    "power": 4.5,
+    "from": [
+     4.5,
+     2.6,
+     -4
+    ]
+   },
+   {
+    "color": "#ff8d45",
+    "power": 3.2,
+    "from": [
+     -4.5,
+     2.4,
+     -4
+    ]
+   }
+  ]
+ }
+}

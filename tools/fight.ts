@@ -1,0 +1,73 @@
+/** Development tool: runs a real match without the menus, frame by frame, and prints film strips. */
+import { type FightConfig, type FightPlayer, FightSession } from '@/game/core/FightSession';
+import { step } from '@/game/combat/sim';
+import { Btn, type BtnName, type MatchState } from '@/game/combat/types';
+import { GameRenderer } from '@/game/rendering/GameRenderer';
+import type { QualityId } from '@/game/rendering/quality';
+
+interface Film {
+  arena?: FightConfig['arena']; ids?: [string, string]; outfits?: [number, number]; skill?: number; seed?: number; quality?: QualityId;
+  control?: [FightPlayer['control'], FightPlayer['control']];
+  w: number; h: number; cols: number;
+  /** simulated frames before the first picture (not rendered) */
+  skip?: number; every: number; count: number;
+  /** "10-14:RIGHT+LP" style script for player one */
+  script?: string; script2?: string;
+  /** edit the state before filming */
+  setup?: { hp?: [number, number]; x?: [number, number]; energy?: number; wins?: [number, number]; phase?: MatchState['phase'] };
+  time?: number; rounds?: number; crop?: [number, number, number, number]; bench?: number;
+}
+const parse = (s = ''): ((f: number) => number) => {
+  const l = s.split(',').filter(Boolean).map((e) => { const [r, k] = e.split(':'), [a, b] = r.split('-').map(Number); return { a, b: b ?? a + 3, m: k.split('+').reduce((x, n) => x | Btn[n as BtnName], 0) }; });
+  return (f) => l.reduce((m, e) => (f >= e.a && f <= e.b ? m | e.m : m), 0);
+};
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const gr = new GameRenderer(canvas);
+let session: FightSession | null = null, key = '';
+
+async function film(o: Film) {
+  canvas.style.width = `${o.w}px`; canvas.style.height = `${o.h}px`;
+  if (o.quality && gr.setting !== o.quality) gr.setQuality(o.quality);
+  gr.resize(true);
+  const ids = o.ids ?? ['merkel', 'merz'], outfits = o.outfits ?? [0, 0], c = o.control ?? ['cpu', 'cpu'];
+  const k = JSON.stringify([o.arena, ids, outfits, o.quality]);
+  const t0 = performance.now();
+  const cfg: FightConfig = {
+    arena: o.arena ?? 'regierungsviertel', seed: o.seed ?? 1, rules: { roundsToWin: o.rounds ?? 2, time: o.time ?? 99, finishers: true },
+    players: [{ id: ids[0], outfit: outfits[0], control: c[0], skill: o.skill ?? 0.7 }, { id: ids[1], outfit: outfits[1], control: c[1], skill: o.skill ?? 0.7 }],
+  };
+  if (k !== key || !session) { session?.dispose(); session = new FightSession(gr, cfg); await session.load({ feel: { shake: 1, punch: 1, distance: 1 }, reducedMotion: false }); key = k; }
+  else { const v = session.view; const s = new FightSession(gr, cfg); s.view = v; session = s; }
+  const loadMs = Math.round(performance.now() - t0), s = session, st = s.state;
+  s.view.onEvents([{ t: 'phase', phase: st.phase, round: 1 }], st);
+  if (o.setup) {
+    if (o.setup.phase) { st.phase = o.setup.phase; st.pf = 0; }
+    if (o.setup.hp) { st.f[0].hp = o.setup.hp[0]; st.f[1].hp = o.setup.hp[1]; }
+    if (o.setup.x) { st.f[0].x = o.setup.x[0]; st.f[1].x = o.setup.x[1]; }
+    if (o.setup.energy !== undefined) { st.f[0].energy = st.f[1].energy = o.setup.energy; }
+    if (o.setup.wins) st.wins = o.setup.wins;
+    if (o.setup.phase === 'finish') { st.winner = st.roundWinner = 0; st.f[1].hp = 0; }
+  }
+  const a = parse(o.script), b = parse(o.script2), rows = Math.ceil(o.count / o.cols);
+  const cr = o.crop ?? [0, 0, 1, 1], tw = Math.round(o.w * cr[2]), th = Math.round(o.h * cr[3]);
+  const out = document.createElement('canvas'); out.width = tw * o.cols; out.height = th * rows;
+  const g = out.getContext('2d')!, log: string[] = [];
+  let f = 0, drawMs = 0;
+  for (; f < (o.skip ?? 0); f++) { if ((o.skip ?? 0) - f > 90) step(s.state, [a(f), b(f)], s.env); else { s.tick([a(f), b(f)]); s.view.advance(s.state, s.state, 1, 1, 1 / 60); } }
+  for (let i = 0; i < o.count; i++) {
+    for (let n = 0; n < o.every; n++, f++) { s.tick([a(f), b(f)]); if (n < o.every - 1) s.view.advance(s.state, s.state, 1, 1, 1 / 60); }
+    const t = performance.now();
+    s.view.render(s.state, s.state, 1, 1, 1 / 60);
+    g.drawImage(canvas, canvas.width * cr[0], canvas.height * cr[1], canvas.width * cr[2], canvas.height * cr[3], (i % o.cols) * tw, Math.floor(i / o.cols) * th, tw, th);
+    drawMs += performance.now() - t;
+    const m = s.state;
+    g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(`${f} ${m.phase} ${m.f[0].state}${m.f[0].move ? ':' + m.f[0].move : ''} | ${m.f[1].state}${m.f[1].move ? ':' + m.f[1].move : ''}`, (i % o.cols) * tw + 5, Math.floor(i / o.cols) * th + 13);
+    log.push(`${m.phase}`);
+  }
+  let bench = 0;
+  if (o.bench) { const t = performance.now(); for (let i = 0; i < o.bench; i++) { s.tick([0, 0]); s.view.render(s.state, s.state, 1, 1, 1 / 60); } gr.gl.getContext().finish(); bench = (performance.now() - t) / o.bench; }
+  return { url: out.toDataURL('image/png'), info: { loadMs, drawMs: Math.round(drawMs / o.count), bench: Math.round(bench * 10) / 10, phase: s.state.phase, hp: s.state.f.map((x) => x.hp), ...gr.frameStats() } };
+}
+declare global { interface Window { film: typeof film; fightReady: boolean } }
+window.film = film;
+window.fightReady = true;

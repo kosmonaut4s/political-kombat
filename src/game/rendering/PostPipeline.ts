@@ -1,0 +1,204 @@
+import {
+  Color, HalfFloatType, LinearFilter, type PerspectiveCamera, RGBAFormat, type Scene, ShaderMaterial, Vector2, type WebGLRenderer, WebGLRenderTarget,
+} from 'three';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import type { QualityProfile } from './quality';
+
+/** Colour grading and screen effects. Arenas set the look, the fight adds short impulses. */
+export interface PostParams {
+  exposure: number;
+  bloom: number;
+  threshold: number;
+  vignette: number;
+  grain: number;
+  saturation: number;
+  contrast: number;
+  shadowTint: Color;
+  highTint: Color;
+  /** impulses */
+  aberration: number;
+  radial: number;
+  center: Vector2;
+  flash: Color;
+  fade: number;
+}
+
+export const defaultPost = (): PostParams => ({
+  exposure: 1, bloom: 0.55, threshold: 1, vignette: 0.42, grain: 0.035, saturation: 1.04, contrast: 1.06,
+  shadowTint: new Color(0, 0, 0), highTint: new Color(1, 1, 1), aberration: 0, radial: 0, center: new Vector2(0.5, 0.5), flash: new Color(0, 0, 0), fade: 0,
+});
+
+const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+
+const DOWN = /* glsl */`
+varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform float uThreshold; uniform bool uFirst;
+vec3 s( vec2 o ) { return texture2D( tMap, vUv + o * uTexel ).rgb; }
+vec3 karis( vec3 a, vec3 b, vec3 c, vec3 d ) {
+  vec4 w = 1.0 / ( 1.0 + vec4( dot( a, vec3( 0.3, 0.6, 0.1 ) ), dot( b, vec3( 0.3, 0.6, 0.1 ) ), dot( c, vec3( 0.3, 0.6, 0.1 ) ), dot( d, vec3( 0.3, 0.6, 0.1 ) ) ) );
+  return ( a * w.x + b * w.y + c * w.z + d * w.w ) / ( w.x + w.y + w.z + w.w );
+}
+void main() {
+  vec3 a = s( vec2( -1.0, 1.0 ) ), b = s( vec2( 1.0, 1.0 ) ), c = s( vec2( -1.0, -1.0 ) ), d = s( vec2( 1.0, -1.0 ) );
+  vec3 col;
+  if ( uFirst ) {
+    col = karis( a, b, c, d );
+    float l = max( col.r, max( col.g, col.b ) );
+    float soft = clamp( l - uThreshold + 0.4, 0.0, 0.8 ); soft = soft * soft / 1.6;
+    col *= max( soft, l - uThreshold ) / max( l, 1e-4 );
+    col = min( col, vec3( 24.0 ) );
+  } else {
+    vec3 e = s( vec2( -2.0, 2.0 ) ), f = s( vec2( 2.0, 2.0 ) ), g = s( vec2( -2.0, -2.0 ) ), h = s( vec2( 2.0, -2.0 ) ), m = s( vec2( 0.0 ) );
+    col = ( a + b + c + d ) * 0.155 + ( e + f + g + h ) * 0.055 + m * 0.16;
+  }
+  gl_FragColor = vec4( col, 1.0 );
+}`;
+
+const UP = /* glsl */`
+varying vec2 vUv; uniform sampler2D tMap, tBase; uniform vec2 uTexel; uniform float uMix;
+void main() {
+  vec4 o = uTexel.xyxy * vec4( -1.0, -1.0, 1.0, 1.0 );
+  vec3 c = texture2D( tMap, vUv ).rgb * 4.0;
+  c += ( texture2D( tMap, vUv + vec2( o.x, 0.0 ) ).rgb + texture2D( tMap, vUv + vec2( o.z, 0.0 ) ).rgb + texture2D( tMap, vUv + vec2( 0.0, o.y ) ).rgb + texture2D( tMap, vUv + vec2( 0.0, o.w ) ).rgb ) * 2.0;
+  c += texture2D( tMap, vUv + o.xy ).rgb + texture2D( tMap, vUv + o.zy ).rgb + texture2D( tMap, vUv + o.xw ).rgb + texture2D( tMap, vUv + o.zw ).rgb;
+  gl_FragColor = vec4( texture2D( tBase, vUv ).rgb + c / 16.0 * uMix, 1.0 );
+}`;
+
+const FINAL = /* glsl */`
+varying vec2 vUv;
+uniform sampler2D tScene, tBloom; uniform vec2 uTexel, uCenter; uniform vec3 uShadow, uHigh, uFlash;
+uniform float uExposure, uBloom, uVignette, uGrain, uSaturation, uContrast, uAberration, uRadial, uFade, uTime, uAspect;
+uniform bool uFxaa;
+vec3 aces( vec3 x ) {
+  const mat3 m1 = mat3( 0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777 );
+  const mat3 m2 = mat3( 1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602 );
+  vec3 v = m1 * x; v = ( v * ( v + 0.0245786 ) - 0.000090537 ) / ( v * ( 0.983729 * v + 0.4329510 ) + 0.238081 );
+  return clamp( m2 * v, 0.0, 1.0 );
+}
+float luma( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
+vec3 fetch( vec2 uv ) {
+  vec3 c = texture2D( tScene, uv ).rgb;
+  if ( uFxaa ) {
+    // compact edge smoothing for quality levels without MSAA
+    vec3 n = texture2D( tScene, uv + vec2( 0.0, uTexel.y ) ).rgb, s = texture2D( tScene, uv - vec2( 0.0, uTexel.y ) ).rgb;
+    vec3 e = texture2D( tScene, uv + vec2( uTexel.x, 0.0 ) ).rgb, w = texture2D( tScene, uv - vec2( uTexel.x, 0.0 ) ).rgb;
+    float ln = luma( n ), ls = luma( s ), le = luma( e ), lw = luma( w ), lc = luma( c );
+    float hi = max( lc, max( max( ln, ls ), max( le, lw ) ) ), lo = min( lc, min( min( ln, ls ), min( le, lw ) ) );
+    float k = smoothstep( 0.12, 0.4, ( hi - lo ) / ( hi + 0.05 ) );
+    vec2 dir = vec2( ln - ls, le - lw ); float len = max( abs( dir.x ), abs( dir.y ) ) + 1e-4;
+    dir = dir / len * uTexel * vec2( 1.0, -1.0 );
+    c = mix( c, ( texture2D( tScene, uv + dir * 0.6 ).rgb + texture2D( tScene, uv - dir * 0.6 ).rgb ) * 0.5, k * 0.8 );
+  }
+  return c;
+}
+void main() {
+  vec2 d = vUv - uCenter; vec3 c;
+  if ( uRadial > 0.001 ) {
+    c = vec3( 0.0 ); float j = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+    for ( int i = 0; i < 9; i ++ ) { float t = ( float( i ) + j ) / 9.0; c += texture2D( tScene, vUv - d * uRadial * t ).rgb; }
+    c /= 9.0;
+  } else c = fetch( vUv );
+  if ( uAberration > 0.0002 ) {
+    c.r = texture2D( tScene, vUv + d * uAberration ).r;
+    c.b = texture2D( tScene, vUv - d * uAberration ).b;
+  }
+  c += texture2D( tBloom, vUv ).rgb * uBloom;
+  c = aces( c * uExposure * 1.25 );
+  c = mix( 1.055 * pow( c, vec3( 0.41666 ) ) - 0.055, 12.92 * c, step( c, vec3( 0.0031308 ) ) );
+  float l = luma( c );
+  c = mix( vec3( l ), c, uSaturation );
+  c = ( c - 0.5 ) * uContrast + 0.5;
+  c += uShadow * ( 1.0 - l ) * ( 1.0 - l );
+  c *= mix( vec3( 1.0 ), uHigh, l );
+  vec2 q = ( vUv - 0.5 ) * vec2( mix( 1.0, uAspect, 0.35 ), 1.0 );
+  c *= 1.0 - uVignette * smoothstep( 0.32, 0.92, length( q ) );
+  float g = fract( sin( dot( gl_FragCoord.xy + fract( uTime ) * 61.7, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5;
+  c += g * uGrain * ( 1.0 - l * 0.7 );
+  c = mix( c, vec3( 1.0 ), uFlash );
+  gl_FragColor = vec4( clamp( c, 0.0, 1.0 ) * ( 1.0 - uFade ), 1.0 );
+}`;
+
+/** HDR scene target (MSAA) -> bloom chain -> tone mapping, grading and screen effects in one final pass. */
+export class PostPipeline {
+  private scene!: WebGLRenderTarget;
+  private down: WebGLRenderTarget[] = [];
+  private up: WebGLRenderTarget[] = [];
+  private quad = new FullScreenQuad();
+  private downMat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: DOWN, depthTest: false, depthWrite: false, uniforms: { tMap: { value: null }, uTexel: { value: new Vector2() }, uThreshold: { value: 1 }, uFirst: { value: false } } });
+  private upMat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: UP, depthTest: false, depthWrite: false, uniforms: { tMap: { value: null }, tBase: { value: null }, uTexel: { value: new Vector2() }, uMix: { value: 1 } } });
+  private finalMat = new ShaderMaterial({
+    vertexShader: VERT, fragmentShader: FINAL, depthTest: false, depthWrite: false,
+    uniforms: {
+      tScene: { value: null }, tBloom: { value: null }, uTexel: { value: new Vector2() }, uCenter: { value: new Vector2() }, uShadow: { value: new Color() }, uHigh: { value: new Color() }, uFlash: { value: new Color() },
+      uExposure: { value: 1 }, uBloom: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uAberration: { value: 0 }, uRadial: { value: 0 }, uFade: { value: 0 },
+      uTime: { value: 0 }, uAspect: { value: 1 }, uFxaa: { value: false },
+    },
+  });
+  private levels = 0;
+  private msaa = 0;
+  private renderer: WebGLRenderer;
+
+  constructor(renderer: WebGLRenderer) { this.renderer = renderer; }
+
+  resize(w: number, h: number, q: QualityProfile) {
+    this.disposeTargets();
+    this.levels = q.bloom;
+    this.msaa = q.msaa;
+    const opt = { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false } as const;
+    this.scene = new WebGLRenderTarget(w, h, { ...opt, samples: q.msaa, depthBuffer: true });
+    let bw = w, bh = h;
+    for (let i = 0; i < this.levels; i++) {
+      bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1);
+      this.down.push(new WebGLRenderTarget(bw, bh, { ...opt, depthBuffer: false }));
+      if (i < this.levels - 1) this.up.push(new WebGLRenderTarget(bw, bh, { ...opt, depthBuffer: false }));
+    }
+  }
+
+  private draw(mat: ShaderMaterial, target: WebGLRenderTarget | null) {
+    this.quad.material = mat;
+    this.renderer.setRenderTarget(target);
+    this.quad.render(this.renderer);
+  }
+
+  render(scene: Scene, camera: PerspectiveCamera, p: PostParams, time: number, aspect: number) {
+    const r = this.renderer;
+    r.setRenderTarget(this.scene);
+    r.clear();
+    r.render(scene, camera);
+    let bloom = null;
+    if (this.levels > 0 && p.bloom > 0) {
+      const u = this.downMat.uniforms;
+      u.uThreshold.value = p.threshold;
+      let src = this.scene;
+      for (const [i, t] of this.down.entries()) {
+        u.tMap.value = src.texture; u.uFirst.value = i === 0; u.uTexel.value.set(1 / src.width, 1 / src.height);
+        this.draw(this.downMat, t);
+        src = t;
+      }
+      const v = this.upMat.uniforms;
+      for (let i = this.levels - 2; i >= 0; i--) {
+        v.tMap.value = src.texture; v.tBase.value = this.down[i].texture; v.uTexel.value.set(1 / src.width, 1 / src.height); v.uMix.value = 0.82;
+        this.draw(this.upMat, this.up[i]);
+        src = this.up[i];
+      }
+      bloom = src.texture;
+    }
+    const f = this.finalMat.uniforms;
+    f.tScene.value = this.scene.texture;
+    f.tBloom.value = bloom;
+    f.uBloom.value = bloom ? p.bloom * 0.34 : 0;
+    f.uTexel.value.set(1 / this.scene.width, 1 / this.scene.height);
+    f.uCenter.value.copy(p.center); f.uShadow.value.copy(p.shadowTint); f.uHigh.value.copy(p.highTint); f.uFlash.value.copy(p.flash);
+    f.uExposure.value = p.exposure; f.uVignette.value = p.vignette; f.uGrain.value = p.grain; f.uSaturation.value = p.saturation; f.uContrast.value = p.contrast;
+    f.uAberration.value = p.aberration; f.uRadial.value = p.radial; f.uFade.value = p.fade; f.uTime.value = time % 10; f.uAspect.value = aspect; f.uFxaa.value = this.msaa === 0;
+    this.draw(this.finalMat, null);
+  }
+
+  private disposeTargets() {
+    this.scene?.dispose();
+    for (const t of [...this.down, ...this.up]) t.dispose();
+    this.down = [];
+    this.up = [];
+  }
+
+  dispose() { this.disposeTargets(); this.downMat.dispose(); this.upMat.dispose(); this.finalMat.dispose(); this.quad.dispose(); }
+}

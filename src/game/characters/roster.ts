@@ -1,0 +1,306 @@
+import type { CharacterConfig, Outfit } from './types';
+import { answer, boost, drop, ender, heal, rising, rush, shot, slam, spin, stance, stomp, swing, vanish } from './specials';
+
+const suit = (id: string, name: string, jacket: string, trousers: string, shirt: string, tie: string | null, shoes = '#16110f'): Outfit => ({ id, name, jacket, trousers, shirt, tie, shoes });
+const model = (id: string) => `assets/characters/${id}.glb`;
+
+/**
+ * Fictional, satirical game characters. Stats are pure gameplay values: every fighter gets exactly
+ * STAT_BUDGET points (checked by a unit test), nobody is rated politically.
+ */
+export const STAT_BUDGET = 46;
+
+export const ROSTER: CharacterConfig[] = [
+  {
+    id: 'merkel', name: 'Angela Merkel', shortName: 'Merkel', alias: 'Die Altkanzlerin', tagline: 'Ruhig. Abwartend. Alternativlos.', style: 'Konter',
+    description: 'Wartet, bis alle anderen ihre Energie verbraucht haben, und gewinnt dann im Nachgang.',
+    accent: '#3f82ff', accent2: '#0c2f8a', model: model('merkel'), voice: 215,
+    look: { skin: 'old_caucasian_female', skinTint: '#ffeade', eyes: 'blue', brows: 'eyebrow001', browColor: '#8a6a45', hair: 'bob01', hairColor: '#d2a566', necklace: '#d9d2c4' },
+    outfits: [suit('blau', 'Blauer Blazer', '#1d3fae', '#17171b', '#0c0c10', null), suit('rot', 'Roter Blazer', '#a81f2b', '#17171b', '#0c0c10', null), suit('gruen', 'Grüner Blazer', '#1f7a55', '#1a1a1e', '#0c0c10', null), suit('gold', 'Gipfel-Gold', '#c79a2c', '#1a1a1e', '#0c0c10', null)],
+    stats: { health: 7, speed: 4, attackSpeed: 5, defense: 8, strength: 6, combo: 4, energy: 6, recovery: 6 },
+    specials: [
+      shot({ slot: 0, name: 'Alternativlos', info: 'Projektil: Energie-Raute', cost: 24, fx: 'energy', prop: 'raute', dmg: 70, speed: 0.082, w: 0.6, h: 0.8, anim: 'raute' }),
+      rush({ slot: 1, name: 'Große Koalition', info: 'Mehrfachtreffer mit Schattenpartnern', cost: 28, fx: 'shock', dmg: 114, hits: 3, anim: 'coalition' }),
+      stance({ slot: 2, name: 'Der ruhige Konter', info: 'Fängt Schläge ab', cost: 18, fx: 'energy', into: answer('Der ruhige Konter', 138, 'energy') }),
+    ],
+    answer: answer('Der ruhige Konter', 138, 'energy'),
+    combos: [
+      { id: 'm1', name: 'Richtlinienkompetenz', seq: ['LP', 'LP', 'HP'], ender: ender('m1', 'Richtlinienkompetenz', 'palm', { dmg: 88, fx: 'energy' }) },
+      { id: 'm2', name: 'Sitzungsmarathon', seq: ['LP', 'LK', 'HP'], ender: ender('m2', 'Sitzungsmarathon', 'uppercut', { dmg: 92, launch: 0.165 }) },
+      { id: 'm3', name: 'Kleine Schritte', seq: ['dLP', 'dLK', 'dHP'] },
+    ],
+    finishers: [
+      { id: 'macht', name: 'Merkel-Macht', kind: 'blast', color: '#4f8dff' },
+      { id: 'konter', name: 'Endgültiger Kanzler-Konter', kind: 'launch', color: '#ff6a2a' },
+      { id: 'euro', name: 'Euro-Exit', kind: 'drop', prop: 'coin', color: '#ffcf4a' },
+    ],
+    stance: 'palm', intro: 'raute', victory: 'raute', defeat: 'kneel',
+  },
+  {
+    id: 'scholz', name: 'Olaf Scholz', shortName: 'Scholz', alias: 'Der Schweiger', tagline: 'Leise. Trocken. Unerschütterlich.', style: 'Konter',
+    description: 'Sagt wenig, blockt viel. Wer ihn angreift, merkt es meist erst hinterher.',
+    accent: '#ef3340', accent2: '#5b0c12', model: model('scholz'), voice: 108,
+    look: { skin: 'old_caucasian_male', skinTint: '#ffe6d8', eyes: 'brown', brows: 'eyebrow006', browColor: '#6d6259', hair: null, crop: true, hairColor: '#9b958d' },
+    outfits: [suit('schwarz', 'Schwarzer Anzug', '#1c1c21', '#1a1a1f', '#f1f1ee', '#a3121e'), suit('grau', 'Hamburger Grau', '#4a4d55', '#42454d', '#eef1f5', '#22304a'), suit('rot', 'Rotes Sakko', '#7e1720', '#17171b', '#101014', null)],
+    stats: { health: 7, speed: 4, attackSpeed: 4, defense: 9, strength: 6, combo: 4, energy: 6, recovery: 6 },
+    specials: [
+      vanish({ slot: 0, name: 'Erinnerungslücke', info: 'Verschwindet, schlägt von hinten zu, kostet den Gegner Energie', cost: 26, fx: 'shock', dmg: 92, drain: 25 }),
+      stance({ slot: 1, name: 'Der stille Konter', info: 'Fängt Schläge ab', cost: 18, fx: 'shock', into: answer('Der stille Konter', 155, 'shock') }),
+      rush({ slot: 2, name: 'Kanzlerblock', info: 'Gepanzerter Schulterstoß', cost: 24, fx: 'metal', dmg: 104, armor: true, anim: 'shoulder', prop: 'shield', speed: 0.1 }),
+    ],
+    answer: answer('Der stille Konter', 155, 'shock'),
+    combos: [
+      { id: 's1', name: 'Respekt-Rente', seq: ['LP', 'LP', 'HP'], ender: ender('s1', 'Respekt-Rente', 'hook', { dmg: 90 }) },
+      { id: 's2', name: 'Doppel-Wumms', seq: ['HP', 'HP'], ender: ender('s2', 'Doppel-Wumms', 'palm', { dmg: 96, fx: 'shock' }) },
+      { id: 's3', name: 'Stille Post', seq: ['LK', 'LP', 'HK'] },
+    ],
+    finishers: [
+      { id: 'schock', name: 'Scholz-Schock', kind: 'blast', color: '#ff2e3a' },
+      { id: 'ampel', name: 'Ampel-Aus', kind: 'drop', prop: 'trafficlight', color: '#ffb52e' },
+    ],
+    stance: 'guard', intro: 'adjust', victory: 'fold', defeat: 'kneel',
+  },
+  {
+    id: 'merz', name: 'Friedrich Merz', shortName: 'Merz', alias: 'Der Sauerländer', tagline: 'Groß. Direkt. Ungeduldig.', style: 'Kraft',
+    description: 'Lange Reichweite, harte Treffer und ein Zeigefinger, der auch aus der dritten Reihe wirkt.',
+    accent: '#3a8dff', accent2: '#0b2a5c', model: model('merz'), voice: 112,
+    look: { skin: 'old_caucasian_male', skinTint: '#ffe2d2', eyes: 'grey', brows: 'eyebrow002', browColor: '#6f6358', hair: null, crop: true, hairColor: '#92836f', glasses: { texture: 'spamrakuen_sagerfrogs_glasses_03', color: '#15151a' }, tiePattern: 'dots' },
+    outfits: [suit('navy', 'Navy-Anzug', '#1b2240', '#181e38', '#f4f5f8', '#24468c'), suit('grau', 'Kanzleigrau', '#4b4f59', '#43474f', '#f2f4f8', '#1f3d73'), suit('schwarz', 'Abendtermin', '#121216', '#101014', '#f7f7f7', '#c79a2c')],
+    stats: { health: 6, speed: 6, attackSpeed: 4, defense: 5, strength: 9, combo: 5, energy: 5, recovery: 6 },
+    specials: [
+      shot({ slot: 0, name: 'Kanzleransage', info: 'Schallwelle auf ganzer Bildschirmbreite', cost: 22, fx: 'shock', prop: 'soundwave', dmg: 76, speed: 0.105, w: 0.45, h: 1.0, y: 1.25, anim: 'point' }),
+      vanish({ slot: 1, name: 'Richtungswechsel', info: 'Wechselt blitzschnell die Seite', cost: 24, fx: 'heavy', dmg: 98, behind: 0.95 }),
+      slam({ slot: 2, name: 'Wirtschaftshammer', info: 'Schwerer Überkopfschlag', cost: 32, fx: 'metal', prop: 'hammer', dmg: 155 }),
+    ],
+    combos: [
+      { id: 'z1', name: 'Bierdeckel-Reform', seq: ['LP', 'LP', 'HP'], ender: ender('z1', 'Bierdeckel-Reform', 'hook', { dmg: 95 }) },
+      { id: 'z2', name: 'Klare Kante', seq: ['LK', 'HK'], ender: ender('z2', 'Klare Kante', 'roundhouse', { dmg: 105 }) },
+      { id: 'z3', name: 'Steile Thesen', seq: ['dLP', 'dHP'] },
+    ],
+    finishers: [
+      { id: 'macht', name: 'Merz-Macht', kind: 'blast', color: '#3a8dff' },
+      { id: 'fels', name: 'Schwarzfels-Schlag', kind: 'drop', prop: 'rock', color: '#7f8ea8' },
+    ],
+    stance: 'palm', intro: 'point', victory: 'point', defeat: 'kneel',
+  },
+  {
+    id: 'habeck', name: 'Robert Habeck', shortName: 'Habeck', alias: 'Der Küstenphilosoph', tagline: 'Energie. Wandel. Kampfgeist.', style: 'Distanz',
+    description: 'Hält mit Wind und Energie auf Abstand und erklärt dabei ausführlich, warum.',
+    accent: '#7ddc1f', accent2: '#1f4d0a', model: model('habeck'), voice: 118,
+    look: { skin: 'middleage_caucasian_male', skinTint: '#ffe4d2', eyes: 'bluegreen', brows: 'eyebrow009', browColor: '#6b5a48', hair: 'short02', hairColor: '#84715c', stubble: '#a08f7c' },
+    outfits: [suit('nacht', 'Nachtanzug', '#20212b', '#1e1f28', '#191c2a', '#3f8f2c'), suit('oliv', 'Olivgrün', '#343a2a', '#2b2f24', '#0f0f12', null), suit('kueste', 'Küstentag', '#5a6b7a', '#2a2f38', '#e9edf0', null)],
+    stats: { health: 5, speed: 6, attackSpeed: 6, defense: 4, strength: 7, combo: 6, energy: 8, recovery: 4 },
+    specials: [
+      shot({ slot: 0, name: 'Energiewende', info: 'Projektil: trifft zweimal', cost: 20, fx: 'wind', prop: 'spiral', dmg: 50, speed: 0.07, hits: 2, w: 0.65, h: 0.65 }),
+      rising({ slot: 1, name: 'Windstoß', info: 'Aufwärtsschlag', cost: 24, fx: 'wind', dmg: 118, prop: 'turbine' }),
+      slam({ slot: 2, name: 'Heizhammer', info: 'Power-Move mit Panzerung', cost: 32, fx: 'fire', prop: 'hammer', dmg: 152 }),
+    ],
+    combos: [
+      { id: 'h1', name: 'Wärmestrom', seq: ['LP', 'LP', 'LK', 'HK'] },
+      { id: 'h2', name: 'Küstenwind', seq: ['LP', 'LK', 'HP'], ender: ender('h2', 'Küstenwind', 'uppercut', { dmg: 84, launch: 0.17, fx: 'wind' }) },
+      { id: 'h3', name: 'Fördermittel', seq: ['LK', 'LK', 'HP'] },
+    ],
+    finishers: [
+      { id: 'klima', name: 'Klima-Kollaps', kind: 'whirl', prop: 'turbine', color: '#ff7a1f' },
+      { id: 'pumpe', name: 'Wärmepumpen-Regen', kind: 'drop', prop: 'heatpump', color: '#7ddc1f' },
+    ],
+    stance: 'palm', intro: 'sleeves', victory: 'fistup', defeat: 'kneel',
+  },
+  {
+    id: 'soeder', name: 'Markus Söder', shortName: 'Söder', alias: 'Der Landesvater', tagline: 'Stark. Bayerisch. Unbeugsam.', style: 'Kraft',
+    description: 'Steckt ein, teilt aus und bestellt zwischendurch nach.',
+    accent: '#38a9ff', accent2: '#0d3a73', model: model('soeder'), voice: 98,
+    look: { skin: 'middleage_caucasian_male', skinTint: '#ffdccb', eyes: 'brown', brows: 'eyebrow010', browColor: '#3b332d', hair: 'short01', hairColor: '#57534f', tiePattern: 'lozenge' },
+    outfits: [suit('navy', 'Freistaat-Navy', '#1a2347', '#18203f', '#f3f6fa', '#4aa8ee'), suit('janker', 'Dunkler Janker', '#23304a', '#1b2236', '#f4f4f0', null), suit('loden', 'Lodengrün', '#37452f', '#262a24', '#f3efe2', '#5a2a22')],
+    stats: { health: 8, speed: 4, attackSpeed: 4, defense: 6, strength: 9, combo: 4, energy: 6, recovery: 5 },
+    specials: [
+      heal({ slot: 0, name: 'Bier-Boost', info: 'Heilung, unterbrechbar', cost: 32, fx: 'energy', hp: 190, prop: 'mug' }),
+      swing({ slot: 1, name: 'Brezn-Schlag', info: 'Gepanzerter Schwung mit Riesenbrezel', cost: 24, fx: 'heavy', prop: 'pretzel', dmg: 148, armor: true }),
+      boost({ slot: 2, name: 'Freistaat-Defensive', info: '6 Sekunden fast halber Schaden', cost: 26, fx: 'energy', stat: 'defense', seconds: 6, prop: 'shield' }),
+    ],
+    combos: [
+      { id: 'o1', name: 'Mia san mia', seq: ['LP', 'LP', 'HP'], ender: ender('o1', 'Mia san mia', 'hook', { dmg: 96 }) },
+      { id: 'o2', name: 'Watschnbaum', seq: ['HP', 'LP', 'HP'], ender: ender('o2', 'Watschnbaum', 'palm', { dmg: 92 }) },
+      { id: 'o3', name: 'Föhn', seq: ['LK', 'dHP'] },
+    ],
+    finishers: [
+      { id: 'ultimatum', name: 'Bayern-Ultimatum', kind: 'drop', prop: 'mug', color: '#ffb52e' },
+      { id: 'donner', name: 'Weiß-blauer Donner', kind: 'blast', color: '#63bcff' },
+    ],
+    stance: 'palm', intro: 'arms', victory: 'arms', defeat: 'kneel',
+  },
+  {
+    id: 'weidel', name: 'Alice Weidel', shortName: 'Weidel', alias: 'Die Ökonomin', tagline: 'Kühl. Scharf. Kompromisslos.', style: 'Druck',
+    description: 'Setzt früh unter Druck und lässt ungern los. Schwach, sobald man ihren Rhythmus bricht.',
+    accent: '#2fa3ff', accent2: '#0b2b57', model: model('weidel'), voice: 205,
+    look: { skin: 'middleage_caucasian_female', skinTint: '#ffe8dc', eyes: 'ice', brows: 'eyebrow007', browColor: '#a08058', hair: 'ponytail01', hairColor: '#d8bd8e', bun: true, necklace: '#f3ede2' },
+    outfits: [suit('navy', 'Navy-Hosenanzug', '#1d2138', '#1b1e33', '#f6f7fa', null), suit('weiss', 'Weißer Blazer', '#dcdad4', '#23232a', '#101015', null), suit('grau', 'Graphit', '#3f434c', '#393d45', '#e8edf5', null)],
+    stats: { health: 6, speed: 6, attackSpeed: 6, defense: 5, strength: 7, combo: 6, energy: 5, recovery: 5 },
+    specials: [
+      rush({ slot: 0, name: 'Freiheitsschlag', info: 'Power-Angriff', cost: 24, fx: 'energy', dmg: 128, launch: 0.12, anim: 'lunge', speed: 0.125 }),
+      shot({ slot: 1, name: 'EU-Exit', info: 'Spezialangriff: Sternenkreis', cost: 22, fx: 'energy', prop: 'stars', dmg: 90, speed: 0.09, w: 0.7, h: 0.7, anim: 'cast' }),
+      boost({ slot: 2, name: 'Marktwirtschaft', info: '6 Sekunden mehr Schaden', cost: 24, fx: 'energy', stat: 'attack', seconds: 6, prop: 'chart' }),
+    ],
+    combos: [
+      { id: 'w1', name: 'Kaltes Kalkül', seq: ['LP', 'LP', 'HK'], ender: ender('w1', 'Kaltes Kalkül', 'roundhouse', { dmg: 92 }) },
+      { id: 'w2', name: 'Zwischenfrage', seq: ['LK', 'LP', 'HP'] },
+      { id: 'w3', name: 'Abkanzeln', seq: ['dLK', 'dHP'] },
+    ],
+    finishers: [
+      { id: 'grenzenlos', name: 'Grenzenlos', kind: 'launch', color: '#2f7bff' },
+      { id: 'kurssturz', name: 'Kurssturz', kind: 'drop', prop: 'chart', color: '#ff4a4a' },
+    ],
+    stance: 'palm', intro: 'adjust', victory: 'fold', defeat: 'kneel',
+  },
+  {
+    id: 'baerbock', name: 'Annalena Baerbock', shortName: 'Baerbock', alias: 'Die Weltreisende', tagline: 'Schnell. Sprunghaft. Unterwegs.', style: 'Tempo',
+    description: 'Ständig in Bewegung, gern auch einmal komplett um die eigene Achse.',
+    accent: '#22c58b', accent2: '#0b4a3a', model: model('baerbock'), voice: 222,
+    look: { skin: 'middleage_caucasian_female', skinTint: '#ffe2d2', eyes: 'brownlight', brows: 'eyebrow001', browColor: '#5a4030', hair: 'long01', hairColor: '#7b5638' },
+    outfits: [suit('smaragd', 'Smaragd', '#12664e', '#17191c', '#f2efe8', null), suit('rot', 'Signalrot', '#b3262e', '#1a1a1e', '#101014', null), suit('creme', 'Dienstreise', '#cfc0a4', '#2a2622', '#f7f4ee', null)],
+    stats: { health: 5, speed: 8, attackSpeed: 7, defense: 4, strength: 5, combo: 8, energy: 5, recovery: 4 },
+    specials: [
+      shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', prop: 'passport', dmg: 92, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
+      spin({ slot: 1, name: '360-Grad-Wende', info: 'Dreht sich dreifach durch', cost: 22, fx: 'wind', dmg: 168 }),
+      stomp({ slot: 2, name: 'Trampolin', info: 'Sprung über den Gegner', cost: 20, fx: 'heavy', dmg: 150 }),
+    ],
+    combos: [
+      { id: 'b1x', name: 'Pendeldiplomatie', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('b1x', 'Pendeldiplomatie', 'roundhouse', { dmg: 112, fx: 'wind' }) },
+      { id: 'b2x', name: 'Völkerverständigung', seq: ['LK', 'LK', 'HK'], ender: ender('b2x', 'Völkerverständigung', 'roundhouse', { dmg: 100, launch: 0.12 }) },
+      { id: 'b3x', name: 'Bodenhaftung', seq: ['dLK', 'dLK', 'dHK'] },
+    ],
+    finishers: [
+      { id: 'dreh', name: '360-Grad-Finale', kind: 'whirl', prop: 'passport', color: '#35e0a4' },
+      { id: 'eiszeit', name: 'Diplomatische Eiszeit', kind: 'blast', color: '#9fe6ff' },
+    ],
+    stance: 'loose', intro: 'arms', victory: 'fistup', defeat: 'kneel',
+  },
+  {
+    id: 'lindner', name: 'Christian Lindner', shortName: 'Lindner', alias: 'Der Selbstoptimierer', tagline: 'Schnell. Schlank. Schuldenfrei.', style: 'Tempo',
+    description: 'Extrem schnelle Serien, wenig Rücklagen. Lieber nicht kämpfen als falsch kämpfen.',
+    accent: '#ffd400', accent2: '#7a5a00', model: model('lindner'), voice: 128,
+    look: { skin: 'young_caucasian_male', skinTint: '#ffe0cc', eyes: 'lightblue', brows: 'eyebrow003', browColor: '#6b5038', hair: 'short04', stubble: '#93775a', hairColor: '#8a6a48' },
+    outfits: [suit('blau', 'Business-Blau', '#24365c', '#20304f', '#f5f7fa', null), suit('schwarz', 'Schwarz-Gelb', '#141418', '#121215', '#f5f5f5', '#e8bf00'), suit('hell', 'Sommerfest', '#a9a69c', '#8f8c83', '#ffffff', null)],
+    stats: { health: 5, speed: 8, attackSpeed: 8, defense: 4, strength: 5, combo: 8, energy: 4, recovery: 4 },
+    specials: [
+      shot({ slot: 0, name: 'Schuldenbremse', info: 'Rutscht flach über den Boden, muss tief geblockt werden', cost: 18, fx: 'metal', prop: 'brake', dmg: 88, speed: 0.095, y: 0.35, w: 0.6, h: 0.6, level: 'low', launch: 0.07, anim: 'lowcast' }),
+      rush({ slot: 1, name: 'Überholspur', info: 'Sprint mit Mehrfachtreffern', cost: 24, fx: 'wind', dmg: 150, hits: 3, anim: 'rush', speed: 0.135 }),
+      vanish({ slot: 2, name: 'Koalitionsflucht', info: 'Steigt aus und hinter dem Gegner wieder ein', cost: 24, fx: 'shock', dmg: 108 }),
+    ],
+    combos: [
+      { id: 'l1', name: 'Digital First', seq: ['LP', 'LP', 'LP', 'HP'], ender: ender('l1', 'Digital First', 'hook', { dmg: 108, fx: 'metal' }) },
+      { id: 'l2', name: 'Aktienrente', seq: ['LP', 'LK', 'LP', 'HK'] },
+      { id: 'l3', name: 'Steuersenkung', seq: ['dLP', 'dLP', 'dHP'] },
+    ],
+    finishers: [
+      { id: 'null', name: 'Schwarze Null', kind: 'drop', prop: 'zero', color: '#ffd400' },
+      { id: 'brems', name: 'Vollbremsung', kind: 'launch', color: '#ffe45c' },
+    ],
+    stance: 'guard', intro: 'adjust', victory: 'point', defeat: 'kneel',
+  },
+  {
+    id: 'pistorius', name: 'Boris Pistorius', shortName: 'Pistorius', alias: 'Der Verteidiger', tagline: 'Klar. Kantig. Einsatzbereit.', style: 'Allrounder',
+    description: 'Solide in jeder Lage. Marschiert geradeaus, bis jemand im Weg steht.',
+    accent: '#c2a35a', accent2: '#3b3a22', model: model('pistorius'), voice: 95,
+    look: { skin: 'old_caucasian_male', skinTint: '#ffdcc8', eyes: 'deepblue', brows: 'eyebrow002', browColor: '#6b625a', hair: null, crop: true, hairColor: '#a5a09a' },
+    outfits: [suit('anthrazit', 'Anthrazit', '#2d3036', '#292c32', '#dfe7f0', '#3b4a35'), suit('feld', 'Feldgrau', '#4a4f3c', '#41463a', '#d9d8c8', '#2b2e24'), suit('blau', 'Dienstblau', '#22304a', '#1e2a42', '#f0f3f7', '#8d1f2a')],
+    stats: { health: 8, speed: 5, attackSpeed: 5, defense: 7, strength: 8, combo: 4, energy: 4, recovery: 5 },
+    specials: [
+      rush({ slot: 0, name: 'Marschbefehl', info: 'Gepanzerter Vorstoß', cost: 26, fx: 'heavy', dmg: 90, armor: true, anim: 'shoulder' }),
+      shot({ slot: 1, name: 'Dienstappell', info: 'Druckwelle auf Kopfhöhe', cost: 22, fx: 'shock', prop: 'soundwave', dmg: 70, speed: 0.09, w: 0.45, h: 0.95, y: 1.25, anim: 'shout' }),
+      drop({ slot: 2, name: 'Sondervermögen', info: 'Schwere Lieferung von oben', cost: 34, fx: 'metal', prop: 'crate', dmg: 118 }),
+    ],
+    combos: [
+      { id: 'p1', name: 'Grundausbildung', seq: ['LP', 'LP', 'HP'], ender: ender('p1', 'Grundausbildung', 'elbow', { dmg: 90 }) },
+      { id: 'p2', name: 'Formaldienst', seq: ['LK', 'HP'], ender: ender('p2', 'Formaldienst', 'uppercut', { dmg: 88, launch: 0.165 }) },
+      { id: 'p3', name: 'Wachablösung', seq: ['HP', 'HK'] },
+    ],
+    finishers: [
+      { id: 'zeiten', name: 'Zeitenwende', kind: 'blast', color: '#ffb35a' },
+      { id: 'liefer', name: 'Sonderzustellung', kind: 'drop', prop: 'crate', color: '#c2a35a' },
+    ],
+    stance: 'guard', intro: 'salute', victory: 'salute', defeat: 'kneel',
+  },
+  {
+    id: 'wagenknecht', name: 'Sahra Wagenknecht', shortName: 'Wagenknecht', alias: 'Die Dissidentin', tagline: 'Kontrolliert. Pointiert. Dagegen.', style: 'Technik',
+    description: 'Hält mühelos die Distanz und gründet im Notfall einfach eine zweite Kämpferin.',
+    accent: '#ff7a1a', accent2: '#5e1b2d', model: model('wagenknecht'), voice: 210,
+    look: { skin: 'young_caucasian_female', skinTint: '#ffe6da', eyes: 'brown', brows: 'eyebrow012', browColor: '#2a1b14', hair: 'ponytail01', hairColor: '#33211a', bun: true, necklace: '#c9a45a' },
+    outfits: [suit('bordeaux', 'Bordeaux', '#7a1430', '#17151a', '#17151a', null), suit('weiss', 'Studioweiß', '#e4e0d8', '#1a1a1e', '#e4e0d8', null), suit('petrol', 'Petrol', '#0f5060', '#15181c', '#101418', null)],
+    stats: { health: 5, speed: 6, attackSpeed: 6, defense: 5, strength: 5, combo: 7, energy: 8, recovery: 4 },
+    specials: [
+      shot({ slot: 0, name: 'Talkshow-Monolog', info: 'Langsames Projektil, trifft dreimal', cost: 22, fx: 'fire', prop: 'speech', dmg: 35, speed: 0.05, hits: 3, w: 0.8, h: 0.7, y: 1.3, life: 150 }),
+      rush({ slot: 1, name: 'Neugründung', info: 'Abspaltung greift gemeinsam an', cost: 28, fx: 'fire', dmg: 124, hits: 3, anim: 'coalition' }),
+      stance({ slot: 2, name: 'Widerspruch', info: 'Fängt Schläge ab', cost: 18, fx: 'fire', into: answer('Widerspruch', 140, 'fire') }),
+    ],
+    answer: answer('Widerspruch', 140, 'fire'),
+    combos: [
+      { id: 'g1', name: 'Zuspitzung', seq: ['LP', 'LP', 'HK'], ender: ender('g1', 'Zuspitzung', 'roundhouse', { dmg: 90 }) },
+      { id: 'g2', name: 'Nachfrage', seq: ['LK', 'LP', 'HP'], ender: ender('g2', 'Nachfrage', 'palm', { dmg: 86 }) },
+      { id: 'g3', name: 'Fußnote', seq: ['dLP', 'dLK', 'dHK'] },
+    ],
+    finishers: [
+      { id: 'bruch', name: 'Bündnisbruch', kind: 'blast', color: '#ff7a1a' },
+      { id: 'abmod', name: 'Abmoderiert', kind: 'trapdoor', color: '#ff4d4d' },
+    ],
+    stance: 'loose', intro: 'fold', victory: 'fold', defeat: 'kneel',
+  },
+  {
+    id: 'gysi', name: 'Gregor Gysi', shortName: 'Gysi', alias: 'Der Anwalt', tagline: 'Klein. Schnell. Schlagfertig.', style: 'Technik',
+    description: 'Kurze Reichweite, blitzschnelle Antworten. Das letzte Wort gehört ihm, notfalls auch danach.',
+    accent: '#ff3d6e', accent2: '#5a0f2a', model: model('gysi'), voice: 135,
+    look: { skin: 'old_caucasian_male', skinTint: '#ffe4d6', eyes: 'brown', brows: 'eyebrow010', browColor: '#8b857e', hair: null, crop: true, hairColor: '#b5b0a8', glasses: { texture: 'spamrakuen_sagerfrogs_glasses_04', color: '#6a5a48' } },
+    outfits: [suit('braun', 'Kanzleibraun', '#4a3a30', '#3a2f28', '#eef0ee', '#8a1c2c'), suit('grau', 'Plenargrau', '#5a5d63', '#4d5056', '#f0f0ee', '#2a3b52'), suit('schwarz', 'Abendprogramm', '#17171b', '#141417', '#101014', '#c22045')],
+    stats: { health: 4, speed: 6, attackSpeed: 8, defense: 6, strength: 4, combo: 8, energy: 6, recovery: 4 },
+    specials: [
+      shot({ slot: 0, name: 'Pointe', info: 'Sehr schnelles Projektil', cost: 18, fx: 'light', prop: 'speech', dmg: 80, speed: 0.13, w: 0.5, h: 0.45, y: 1.2, anim: 'toss', startup: 11 }),
+      rising({ slot: 1, name: 'Zwischenruf', info: 'Unverwundbarer Aufwärtsschlag', cost: 24, fx: 'shock', dmg: 128 }),
+      drop({ slot: 2, name: 'Aktenlage', info: 'Ein Berg Akten fällt von oben', cost: 28, fx: 'heavy', prop: 'files', dmg: 134 }),
+    ],
+    combos: [
+      { id: 'y1', name: 'Plädoyer', seq: ['LP', 'LP', 'LP', 'HP'] },
+      { id: 'y2', name: 'Kreuzverhör', seq: ['LP', 'LK', 'LP', 'HP'], ender: ender('y2', 'Kreuzverhör', 'uppercut', { dmg: 80, launch: 0.165 }) },
+      { id: 'y3', name: 'Kleingedrucktes', seq: ['dLP', 'dLK', 'dLK'] },
+    ],
+    finishers: [
+      { id: 'pointe', name: 'Schlusspointe', kind: 'launch', color: '#ff3d6e' },
+      { id: 'redezeit', name: 'Redezeit abgelaufen', kind: 'trapdoor', color: '#ffb52e' },
+    ],
+    stance: 'low', intro: 'arms', victory: 'arms', defeat: 'kneel',
+  },
+  {
+    id: 'lauterbach', name: 'Karl Lauterbach', shortName: 'Lauterbach', alias: 'Der Professor', tagline: 'Wach. Belesen. Besorgt.', style: 'Distanz',
+    description: 'Wirft mit Studien, bis die Datenlage eindeutig ist. Salzarm, aber energiegeladen.',
+    accent: '#5de0e6', accent2: '#0f4a55', model: model('lauterbach'), voice: 140,
+    look: { skin: 'middleage_caucasian_male', skinTint: '#ffeade', eyes: 'grey', brows: 'eyebrow006', browColor: '#5c4a3a', hair: 'short03', hairColor: '#6a5544', glasses: { texture: 'spamrakuen_tbm_glasses_frames_01', color: '#22222a' } },
+    outfits: [suit('grau', 'Hörsaalgrau', '#4d535e', '#444a54', '#f3f6fa', '#8d2430'), suit('kittel', 'Laborweiß', '#e9ebee', '#3a4250', '#cfe0ea', '#27566a'), suit('blau', 'Talkshow-Blau', '#23355a', '#1f2f50', '#f4f6fa', null)],
+    stats: { health: 4, speed: 7, attackSpeed: 6, defense: 5, strength: 5, combo: 6, energy: 9, recovery: 4 },
+    specials: [
+      shot({ slot: 0, name: 'Studienlage', info: 'Projektil: Aktenstapel im Bogen', cost: 18, fx: 'light', prop: 'files', dmg: 78, speed: 0.075, vy: 0.055, gravity: 0.0032, w: 0.5, h: 0.5, y: 1.3, anim: 'toss' }),
+      shot({ slot: 1, name: 'Nächste Welle', info: 'Bodenwelle, muss tief geblockt werden', cost: 22, fx: 'energy', prop: 'wave', dmg: 84, speed: 0.08, y: 0.4, w: 0.7, h: 0.8, level: 'low', launch: 0.08, anim: 'lowcast' }),
+      drop({ slot: 2, name: 'Salzverbot', info: 'Ein Salzstreuer in Übergröße', cost: 28, fx: 'metal', prop: 'salt', dmg: 126 }),
+    ],
+    combos: [
+      { id: 'k1', name: 'Peer Review', seq: ['LP', 'LP', 'HP'], ender: ender('k1', 'Peer Review', 'palm', { dmg: 84, fx: 'energy' }) },
+      { id: 'k2', name: 'Doppelblind', seq: ['LK', 'LK', 'HP'] },
+      { id: 'k3', name: 'Nachtschicht', seq: ['dLP', 'dHP'], ender: ender('k3', 'Nachtschicht', 'uppercut', { dmg: 92, launch: 0.17 }) },
+    ],
+    finishers: [
+      { id: 'studien', name: 'Studienberg', kind: 'drop', prop: 'files', color: '#5de0e6' },
+      { id: 'booster', name: 'Booster', kind: 'launch', prop: 'syringe', color: '#7ff5d0' },
+    ],
+    stance: 'loose', intro: 'adjust', victory: 'fistup', defeat: 'kneel',
+  },
+];
+
+export const CHARACTER_IDS = ROSTER.map((c) => c.id);
+const byId = new Map(ROSTER.map((c) => [c.id, c]));
+
+export function getCharacter(id: string): CharacterConfig {
+  const c = byId.get(id);
+  if (!c) throw new Error(`Unknown character "${id}"`);
+  return c;
+}
+
+export const displayName = (c: CharacterConfig, fictional: boolean): string => (fictional ? c.alias : c.name);
+export const hudName = (c: CharacterConfig, fictional: boolean): string => (fictional ? c.alias.replace(/^(Der|Die) /, '') : c.shortName);
