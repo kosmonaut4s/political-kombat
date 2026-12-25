@@ -17,24 +17,25 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad |
+| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad, `liveMenu.ts` für das lebendige Menü |
 | `src/screens` | eine Datei je Bildschirm |
 | `src/components` | HUD, Touch-Steuerung, Bedienelemente |
 | `src/store` | Zustand-Speicher: Einstellungen, Fortschritt, laufender Modus |
 | `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
-| `src/game/characters` | Figurendaten, Modell, Materialien |
+| `src/game/characters` | Figurendaten, Modell, Materialien, Detailstufen (`detail.ts`), Ultimates |
 | `src/game/animation` | aufgenommene und gezeichnete Bewegungen, Übergänge, Trefferreaktionen, IK, Selbstkollision, Bodenkontakt |
 | `src/game/arenas` | sechs Arenen, je ein eigenes nachgeladenes Modul |
 | `src/game/rendering` | Renderer, Bildkette, Spiegelung, Qualitätsstufen, Finisher-Regie |
-| `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe |
+| `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe, in `world` die 16 Moves des Effektlabors V5 |
+| `src/game/cinematic` | Szenen mit Figuren außerhalb des Kampfes: Menü, Figurenvorstellung, Kampfeinstieg, Finale |
 | `src/game/camera` | Kampfkamera |
 | `src/game/audio` | Synthesizer, Musik, Effekte, Mischpult |
 | `src/game/input` | Tasten, Gamepads, Touch zu einer Bitmaske je Person |
 | `src/game/ai` | Computergegner (erzeugt nur Eingaben, kennt keine Sonderrechte) |
 | `src/game/modes` | Arcade, Turnier, Survival, Story |
 | `src/game/net` | Rollback-Kern und Nachrichtenformat, noch ohne Verbindung |
-| `src/game/core` | `FightSession` verbindet alles zu einem Kampf |
+| `src/game/core` | `FightSession` verbindet alles zu einem Kampf, `SkillLab` lässt einzelne Moves in der echten Simulation laufen |
 | `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung, Bewegungsprüfung |
 
 ## Ein Bild des Kampfes
@@ -55,15 +56,42 @@ Simulation      Aufnahme/Clip,  Ziel des Schlags, Füße am Boden,              
 
 Alle Bewegungen liegen im selben Format vor: Ziele für Hände und Füße, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie. Knochen schreibt allein `PoseRig.apply`; Kleidung und Effekte lesen danach die fertigen Knochen. Einzelheiten stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
-Nach einem Schlusswort spielt die Regie (`rendering/FinisherDirector.ts`) ihre letzte Szene weiter, bis das Ergebnis erscheint.
+Nach einem Schlusswort spielt die Regie (`rendering/FinisherDirector.ts`) ihre letzte Szene weiter, bis das Finale übernimmt.
 
 React zeichnet im Kampf nichts neu. Das HUD schreibt direkt in vorbereitete DOM-Elemente.
 
+## Szenen außerhalb des Kampfes
+
+Menü, Auswahl, Kampfeinstieg und Finale benutzen dieselben Figuren, dieselbe IK, dieselben Arenen und dieselbe Bildkette wie der Kampf. Nichts davon ist ein Video.
+
+| Baustein | Datei | Aufgabe |
+| --- | --- | --- |
+| Verwaltung | `app/liveMenu.ts` | öffnet und schließt die Bühne, Bildrate, ruhender Tab, Sparmodus, Umschalten je Menüpunkt |
+| Bühne | `cinematic/Theatre.ts` | Arena, Licht, Effekte, Figuren und Kamera einer Szene |
+| Hauptmenü und Begegnungen | `cinematic/MenuStage.ts`, `Bout.ts` | Eröffnung, eine Szene je Menüpunkt, Schlagabtausch aus der echten Simulation |
+| Figur auf der Bühne | `cinematic/Performer.ts` | gehen, sich drehen, ausweichen, blicken, Gesten |
+| Eigenleben | `cinematic/idle.ts`, `manners.ts` | was jede Figur tut, wenn sie nichts zu tun hat |
+| Kamera | `cinematic/CameraDirector.ts` | Einstellungen als Bildausschnitt statt als Standort: passen sich jedem Seitenverhältnis an |
+| Umgebung | `cinematic/environment.ts`, `airs.ts` | Wetter, Licht, Publikum, Rauch, Partikel um Figuren |
+| Ablauf | `cinematic/Timeline.ts` | Liste von Zeitpunkten, anhaltbar; beim Überspringen kommt derselbe Endzustand heraus |
+| Figurenvorstellung | `cinematic/Presentation.ts` in `rendering/PreviewView.ts` | Auftritt und Bestätigung in der Auswahl |
+| Kampfeinstieg | `cinematic/Entrance.ts` | Ort, Auftritt beider, Blickduell, Kampfbeginn |
+| Finale | `cinematic/Finale.ts` | Gewinner, Verlierer, beide |
+
+Einstieg und Finale laufen in der Kampfszene selbst, nach den Bildern der Simulation. Deshalb gibt es keinen Schnitt zwischen Szene und Kampf. Das lebendige Menü schaltet sich ab bei reduzierter Bewegung, Datensparmodus, Software-Grafik oder in den Einstellungen; dann erscheint das bisherige Menübild. Im Hintergrund-Tab steht es still.
+
+## Kampfkamera
+
+`camera/FightCamera.ts` führt Standort, Blickpunkt und Öffnung an gedämpften Federn. Sie rechnet mit den gezeichneten Körpern, nicht mit den Positionen der Simulation, deshalb bleibt auch jemand im Bild, der hochgehoben wird. Stöße kommen aus Treffern und klingen ab. `FightView` gibt Einstellungen für Würfe, Ultimates und den letzten Schlag vor; die Kamera fährt dorthin und zurück, ohne zu springen. Im Hochformat rückt das Bild über die Touch-Knöpfe.
+
 ## Darstellung
 
-* Ein Canvas für die ganze App. Three.js wird erst geladen, wenn ein Bildschirm es braucht; die Menüs kommen ohne aus.
-* WebGL 2, HDR-Zwischenbild mit MSAA → Bloom → eine Abschlussstufe (Farbkorrektur, Vignette, Unschärfe bei schweren Treffern, Körnung).
+* Ein Canvas für die ganze App. Three.js wird erst geladen, wenn ein Bildschirm es braucht. Titel und Menü erscheinen sofort mit einem Bild, die 3D-Szene blendet darüber ein, sobald sie bereit ist.
+* WebGL 2, HDR-Zwischenbild mit MSAA → Tiefenunschärfe (ab HIGH, nur in Szenen) → Bloom → eine Abschlussstufe (Farbkorrektur, Vignette, Unschärfe bei schweren Treffern, Körnung).
 * Spiegelnde Böden über eine zweite, kleinere Kamera (`PlanarReflection`).
+* Figuren haben Detailstufen nach Größe im Bild. Im Kampf spart das ein Drittel der Dreiecke, im Menü mit dreizehn Figuren rund drei Viertel, ohne sichtbaren Unterschied.
+* `GameRenderer.prepare` übersetzt alle Shader vor dem ersten Bild und kommt auch dann zurück, wenn der Grafikkontext beim Laden verloren geht.
+* `rendering/ForceOverlay.ts` und die Skelettansicht zeichnen die Debug-Ansicht.
 * `AUTO` schätzt die Stufe anhand von GPU und Gerät, misst danach die Bildrate und senkt erst die Auflösung, dann die Stufe.
 
 | | LOW | MEDIUM | HIGH | ULTRA |

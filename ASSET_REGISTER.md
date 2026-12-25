@@ -29,7 +29,7 @@ Einordnung der Modelle: **satirische Karikaturen**, keine lizenzierten Abbilder.
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/motion/*` | [Carnegie Mellon University Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH-Fassung von Bruce Hahne, geladen über den Spiegel [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | laut README der BVH-Fassung: “CMU places no restrictions on the use of the original dataset”, “free for use in research and commercial projects worldwide” | 37 Ausschnitte (`tools/motion/clips.json`) auf das Skelett des Spiels übertragen, geglättet, als eigene Posenwerte gespeichert (`tools/motion/convert.mjs`) |
+| `assets/motion/*` | [Carnegie Mellon University Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH-Fassung von Bruce Hahne, geladen über den Spiegel [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | laut README der BVH-Fassung: “CMU places no restrictions on the use of the original dataset”, “free for use in research and commercial projects worldwide” | 44 Ausschnitte (`tools/motion/clips.json`) auf das Skelett des Spiels übertragen, geglättet, als eigene Posenwerte gespeichert (`tools/motion/convert.mjs`) |
 
 Gewünschter Hinweis der Datenbank: “The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Es sind Aufnahmen von Freiwilligen, nicht von den dargestellten Personen.
 
@@ -50,6 +50,8 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Requisiten der Angriffe und Schlussworte | `src/game/effects/props` |
 | Partikel und Treffer-Effekte | `src/game/effects` |
 | Effekte der Angriffe und Schlussworte | `src/game/effects/skills`, selbst geschrieben. Kanzlerblock, Grüner Wirbel, Schwarzfels-Schlag und Kanzler-Konter (`given.ts`) übernehmen Farben, Abfolge und Größen aus zwei Programmdateien, die der Projektinhaber am 24.12.2026 geliefert hat (`political-skills-world-vfx.mjs`, `political-vfx-primitives.mjs`). Die Dateien selbst liegen nicht im Repository |
+| 16 Skills und Ultimates | `src/game/effects/world`, nach TypeScript übertragen aus dem Effektlabor V5, das der Projektinhaber am 24.12.2026 geliefert hat (`political-*-vfx.mjs`, `political-ultimate-props.mjs`, Shader und Requisiten). Der Adler darin ist eine freie Lichtfigur, nicht das Bundeswappen. Die Dateien selbst liegen nicht im Repository |
+| Menü, Kampfeinstieg, Finale, Figurenvorstellung | `src/game/cinematic`, selbst geschrieben, in Echtzeit aus den Figuren und Arenen des Spiels |
 | Musik, Geräusche, Publikum, Rufe | `src/game/audio` (Synthese zur Laufzeit) |
 | Ansagen | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
 
@@ -58,7 +60,7 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Bestandteil | Lizenz |
 | --- | --- |
 | Barlow, Barlow Condensed (Jeremy Tribby) | SIL Open Font License 1.1 |
-| three.js, React, React Router, Zustand, Tailwind CSS, Workbox | MIT |
+| three.js (samt meshoptimizer-Vereinfacher), React, React Router, Zustand, Tailwind CSS, Workbox | MIT |
 
 Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md` neben das Spiel.
 

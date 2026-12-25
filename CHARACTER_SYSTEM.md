@@ -16,6 +16,7 @@ Jede Figur ist ein Eintrag in `src/game/characters/roster.ts`. Die Kampf-Engine 
 | `finishers` | zwei bis drei Schlussworte |
 | `stance`, `intro`, `victory`, `defeat` | Haltung und Szenen |
 | `temper` | Temperament der Deckung: ruhig, fest, federnd, unruhig |
+| `MANNERS` in `cinematic/manners.ts` | Gangart, Haltung in Ruhe, Gesten, Verhalten nach einer Niederlage, Gesichtsausdruck |
 | `voice` | Grundton der synthetischen Rufe in Hertz, keine Nachahmung einer echten Stimme |
 
 Die Werte sind reine Spielwerte. Weil alle dieselbe Summe haben, wird niemand politisch bewertet. Ein Test prüft das.
@@ -67,8 +68,8 @@ Alle fünfzehn Figuren sind aus gelieferten, unbeweglichen 3D-Modellen entstande
 
 Drei Quellen greifen ineinander:
 
-1. **Aufnahmen echter Menschen** (`public/assets/motion`, 37 Ausschnitte): Schläge, Tritte und Würfe, Gesten und Tänze, Atmen, Federn, Rennen, Stürze und Aufstehen. `tools/motion/convert.mjs` überträgt sie auf das Skelett, `animation/motion.ts` spielt sie ab. Fehlt die Datei, springt das Spiel auf die gezeichneten Bewegungen zurück.
-2. **Gezeichnete Posen** (`animation/clips.ts`): Deckung, Konter, Requisiten, einzelne Szenen, Putins Tanz (`life.ts`). Ein Clip besteht aus wenigen Posen mit Zeitangaben aus den Frame-Daten des Angriffs.
+1. **Aufnahmen echter Menschen** (`public/assets/motion`, 44 Ausschnitte): Schwünge und Würfe mit Requisiten, Gesten und Tänze, sechs Gangarten, Atmen, Federn, Rennen, Stürze und Aufstehen. `tools/motion/convert.mjs` überträgt sie auf das Skelett, `animation/motion.ts` spielt sie ab. Fehlt die Datei, springt das Spiel auf die gezeichneten Bewegungen zurück.
+2. **Gezeichnete Posen** (`animation/clips.ts`): Grundschläge und Tritte, die Grundhaltung jeder Figur, Deckung, Konter, Würfe, einzelne Szenen, Putins Tanz (`life.ts`). Ein Clip besteht aus wenigen Posen mit Zeitangaben aus den Frame-Daten des Angriffs.
 3. **Körperphysik und laufende Regeln**: Füße am Boden, Reaktion auf Treffer, nachschwingende Hände, Jacken und Haare, Blick zum Gegner, Gewichtsverlagerung, Ermüdung im letzten Drittel des Balkens, Lidschlag. Aufbau, Messwerte und offene Punkte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
 Aufgenommene Schläge werden zeitlich so verzerrt, dass die Faust genau dann ankommt, wenn die Trefferzone aktiv wird (`animation/strikes.ts`). Die Simulation weiß nichts davon, deshalb ändert eine Aufnahme nie das Spielgefühl.

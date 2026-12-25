@@ -1,5 +1,5 @@
 {
-  "_": "The situations every change to the movement is looked at in, always with the same inputs. a and b are the keys of the two fighters as <from>-<to>:<keys>, in pictures of 1/60 s. `node tools/record.mjs` films them.",
+  "_": "The situations every change to the movement is looked at in, always with the same inputs. a and b are the keys of the two fighters as <from>-<to>:<keys>, in pictures of 1/60 s. `npm run record -- <folder>` films them.",
   "stand": { "says": "Beide Figuren stehen sich gegenüber", "ids": ["merz", "scholz"], "x": [-0.8, 0.8], "n": 180, "a": "", "b": "" },
   "move": { "says": "Beide bewegen sich gleichzeitig", "ids": ["habeck", "soeder"], "x": [-1.7, 1.7], "n": 240, "a": "6-46:RIGHT,62-96:LEFT,110-122:RIGHT,128-140:LEFT,150-152:RIGHT,155-190:RIGHT", "b": "14-50:LEFT,58-90:RIGHT,104-120:LEFT,126-142:RIGHT,160-196:RIGHT" },
   "block": { "says": "Schlag gegen Block", "ids": ["trump", "scholz"], "x": [-0.5, 0.5], "n": 220, "a": "14-16:HP,74-76:HK,140-142:LP,152-154:LP,164-166:LP", "b": "4-134:BLOCK,135-210:BLOCK" },

@@ -1,25 +1,42 @@
 # Bewegung, Körperphysik und Effekte
 
-Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler Version 0.2.0 hatte, was sie verursacht hat und was offen ist. Quelle: `src/game/animation`, `src/game/characters/cloth.ts`, `src/game/effects/skills`.
+Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler die Versionen 0.2.0 und 0.3.0 hatten, was sie verursacht hat und was offen ist. Quelle: `src/game/animation`, `src/game/characters/cloth.ts`, `src/game/effects/skills`.
 
 ## Reihenfolge eines Bildes
 
-Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen schreibt: `PoseRig.apply`. Alles davor verändert nur die Pose (42 Zahlen) oder die Ziele von Händen und Füßen.
+Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen schreibt: `PoseRig.apply`. Alles davor verändert nur die Pose (49 Zahlen) oder die Ziele von Händen und Füßen.
 
 | Schritt | Baustein | Aufgabe |
 | --- | --- | --- |
 | 1 | `combat/sim.ts` | Ort, Treffer, Rückstoß und Schaden, 60 Schritte pro Sekunde. Einzige Quelle für die Bewegung über den Boden |
 | 2 | `Animator` | wählt Aufnahme oder gezeichneten Clip, legt den Kontakt genau auf das Bild, in dem die Trefferzone aktiv wird |
-| 3 | `reflex.ts` | Trefferreaktion: gedämpfte Federn für Kopf, Rumpf, Hüfte und Knie, je nach Trefferstelle, Richtung und Wucht |
+| 3 | `reflex.ts` | Trefferreaktion: Hüfte, Lende, Brust und Kopf als Kette von Massen an gedämpften Federn. Der Stoß greift an der Trefferstelle an und läuft durch die Kette |
 | 4 | `inertia.ts` | Übergang: Der Unterschied zur letzten Pose klingt samt Geschwindigkeit ab, statt umzuschalten |
-| 5 | `Body`, `aim.ts`, `catch.ts`, `tool.ts` | führt Faust oder Fuß zum Körper des Gegners, fängt Schläge beim Konter, führt Requisiten mit beiden Händen, hält Köpfe auseinander |
+| 5 | `Body`, `aim.ts`, `catch.ts`, `throws.ts`, `tool.ts` | führt Faust oder Fuß zum Körper des Gegners, fängt Schläge beim Konter, verbindet beide Körper im Wurf, bringt die Deckung an den Schlag, führt Requisiten mit beiden Händen, hält Arme, Beine und Köpfe außerhalb des Gegners |
 | 6 | `footing.ts` | verankert stehende Füße auf dem Boden, setzt Schritte, wenn der Körper sich entfernt |
 | 7 | `slack.ts` | Hände und Füße hängen wie Massen an Federn: straff in der Deckung, locker nach einem Treffer, fast frei im Fall |
-| 8 | `legs.ts`, `arms.ts` | Zwei-Knochen-IK mit Beugerichtung für Knie und Ellbogen, Gelenkgrenzen, Selbstkollision |
+| 8 | `legs.ts`, `arms.ts` | Zwei-Knochen-IK mit Beugerichtung für Knie und Ellbogen, beweglicher Schultergürtel, Gelenkgrenzen, Selbstkollision |
 | 9 | `cloth.ts` | Jackensaum und lange Haare als Massen an Federn, nach außen frei, nach innen gebremst |
 | 10 | `effects/skills` | liest die fertigen Knochen und zeichnet daran |
 
 Während der Trefferpause steht das Bild, nur die Reaktion des Getroffenen läuft bis zu 3,2 Bilder voraus. Dadurch sieht man den Einschlag, bevor die Bewegung weitergeht.
+
+### Zwei Körper
+
+Beide Kämpfer wissen voneinander. Trifft im selben Bild etwas auf den anderen Körper, wird die Pose ein zweites Mal mit dieser Kenntnis gerechnet.
+
+* **Schlag und Block:** Die Deckung geht dem Schlag entgegen, fängt ihn an Unterarm oder Hand und gibt nach. Der Schlag endet dort und läuft nicht durch sie hindurch.
+* **Schlag und Ausweichen:** Wer ausweicht, duckt und dreht den Rumpf aus der Bahn. Mit hoch oder runter geht es seitlich vorbei.
+* **Dicht beieinander:** Unter 1,3 m gehen beide zusammen 26 cm aus der Linie, damit nicht Bein gegen Bein steht. Die Simulation bleibt dabei auf ihrer Linie.
+* **Wurf:** Fünf Partnerbewegungen, in denen die Hände den anderen wirklich halten. Der Geworfene folgt den Händen bis zum Loslassen.
+
+| Wurf | Figuren |
+| --- | --- |
+| Handschlag, der nicht loslässt | Trump, Lindner, Scholz |
+| Beinfeger | Merkel, Putin, Weidel, Gysi |
+| Schwung im Kreis | Habeck, Baerbock, Selenskyj |
+| Ausheben | Söder, Pistorius, Merz |
+| Stoß | Wagenknecht, Lauterbach |
 
 ### Aufbau eines Angriffs
 
@@ -36,6 +53,30 @@ Während der Trefferpause steht das Bild, nur die Reaktion des Getroffenen läuf
 ### Kontrollierter Sturz
 
 Es gibt bewusst keine frei fallende Gliederpuppe. Stürze folgen aufgenommenen Bewegungen, Hände und Füße schwingen dabei als Massen nach, der Rumpf liegt auf dem Boden statt darin. Weil jede Masse an einer Feder zur Pose hängt und jede Gelenkgrenze weiter gilt, kann sich keine Figur verformen oder auseinanderfallen.
+
+## Warum die Bewegung in 0.3.0 steif wirkte
+
+Version 0.3.0 war sauber, aber steif: Nichts steckte mehr ineinander, und trotzdem sah es nach abgespielten Posen aus. Vor der ersten Änderung wurden deshalb alle Situationen aus `tools/situations.json` gefilmt und die Körperteile einzeln vermessen. Das waren die Ursachen:
+
+| Ursache | Gemessen in 0.3.0 | Änderung | Gemessen in 0.4.0 |
+| --- | --- | --- | --- |
+| Der Schultergürtel bewegte sich nicht | Schulter schiebt beim Haken 0 bis 0,1 cm vor | Schlüsselbein und Brust als eigene Gelenke, 49 statt 42 Werte je Pose | 2 bis 4 cm |
+| Der Rumpf war ein Block: Hüfte und Brust drehten gleichzeitig, oder die Brust war zuerst da | Haken: Hüfte dreht 51°, Brust 73 bis 77° | Schläge neu gezeichnet und mit eigener Zeitkurve je Körperteil (`kinetics.ts`): Standbein, Hüfte, Rumpf, Schulter, Faust | Hüfte 139°, Brust 237 bis 240° (hin und zurück) |
+| Die andere Hand blieb stehen | Haken: Weg der freien Hand 105 bis 117 cm | sie zieht zurück an die Wange und trägt den Schwung mit | 205 bis 225 cm |
+| Schwere Kopftreffer warfen weniger zurück als leichte | Haken: Kopf 21 cm, Rückneigung 11°. Jab: 33 cm und 28° | gezeichnete Bewegung und Federn arbeiteten gegeneinander; jetzt trägt der Clip nur noch die Richtung, die Wucht kommt aus der Kette | Haken 49 bis 51 cm und 42 bis 44°. Jab 31 bis 33 cm und 27° |
+| Vier gleiche Grundhaltungen, keine Schritte im Stand | fast deckungsgleiche Umrisse | eigene Haltung je Figur, Atem, Gewichtsverlagerung und kleine Schritte im Rhythmus des Temperaments | – |
+| Beide Kämpfer standen auf derselben Linie mit demselben Bein vorn und drangen ineinander ein | bis zu 31 cm (Aufwärtshaken) | Gliedmaßen weichen dem anderen Körper auf ganzer Länge aus, siehe „Zwei Körper“ | Schläge, Tritte, Blocks und Konter höchstens 15 cm, Würfe bis 29 cm (Körper an Körper, von außen nicht zu sehen) |
+| Tritte ohne Gegenbewegung | Rumpf lehnt beim Roundhouse 10° zurück | Standbein dreht mit, der Rumpf lehnt sich gegen das Bein | 43° |
+| Ein Wurf für alle, der Gegner schwebte | Sprung von 21 bis 30 cm beim Zugreifen und Loslassen | fünf Partnerbewegungen mit Griff, Anheben und Wurfbahn | kein Sprung |
+| Beine nie gestreckt, auch im Stand | Kniebeuge mindestens 30° | eigene Grenze für aufrechte Szenen | Szenen stehen aufrecht |
+
+Mehrere Schreiber auf denselben Knochen, der erste Verdacht, gab es nicht. Es war immer schon nur `PoseRig.apply`. Gegeneinander gearbeitet haben Clip und Trefferfedern in der Pose davor.
+
+Die Situationen lassen sich jederzeit neu filmen: `npm run record -- <ordner>`.
+
+### Bewegungen außerhalb des Kampfes
+
+Menü, Einstieg, Finale und Auswahl benutzen dieselben Körper, dieselbe IK und dieselben Aufnahmen. Dazu kamen 14 Aufnahmen: sechs Gangarten (schlendern, ausschreiten, wiegen, lässig, beschwingt, schwer) und acht Gesten (reden, argumentieren, warten, umsehen, lockern, winken, Schulterzucken, gähnen). Sieben Aufnahmen aus dem Boxen entfielen, weil die Grundschläge jetzt gezeichnet sind. Welche Figur wie geht, steht, grüßt und verliert, steht in `cinematic/manners.ts`.
 
 ## Gefundene Fehler in 0.2.0
 
@@ -59,7 +100,7 @@ Vor der ersten Änderung wurde jede Bewegung aller Figuren an der echten Haut ge
 | Zu Beginn einer Runde richtete sich der Verlierer in einem Augenblick vom Boden auf | die neue Runde wurde aus der letzten Pose übergeblendet | Runde und Schlusswort beginnen mit einem Schnitt in der richtigen Pose |
 | Putins Siegestanz ohne Gleichgewicht | Fehler in der Aufnahme selbst | neu gezeichneter Tanz, der Schwerpunkt bleibt über den Füßen |
 
-## Messwerte vorher und nachher
+## Messwerte 0.2.0 und 0.3.0
 
 `npm run check:motion` spielt jede Bewegung aller fünfzehn Figuren einzeln und im Kampf ab und misst auf der sichtbaren Haut. Verglichen sind die 2.341 Bewegungen, die es in beiden Fassungen gibt. „Stellen“ zählt Bewegungen einer Figur, bei denen der Wert über der heutigen Grenze lag.
 
@@ -162,10 +203,11 @@ Die übrigen Spezialangriffe, Kombo-Enden und Schlussworte haben eigene Zeichnun
 
 ## Debug-Ansicht
 
-Training → „Trefferzonen“ und „Skelett“:
+Training → „Trefferzonen“, „Skelett“ und „Kräfte“:
 
 * **Trefferzonen:** Körperzonen blau, aktive Trefferzonen rot, Geschosse orange. Es sind dieselben Rechtecke, mit denen die Simulation rechnet.
 * **Skelett:** Knochen, Gelenke, Körpervolumen, IK-Ziel und erreichter Ort von Händen und Füßen, Beugerichtung von Knien und Ellbogen, Standflächen, Ziel des Schlags.
+* **Kräfte:** Tempo, Weg der letzten Sekunde, Schwerpunkt mit Lot, Kontaktpunkte von Ferse und Ballen, Richtung und Wucht des letzten Treffers.
 
 `tools/studio.html` zeigt im Entwicklungsserver einzelne Bewegungen, `tools/fight.html` Kämpfe Bild für Bild.
 
@@ -177,12 +219,14 @@ Training → „Trefferzonen“ und „Skelett“:
 
 ## Rechenzeit
 
-Bewegung, IK und Selbstkollision kosten auf dem Entwicklungsrechner im Mittel 0,28 ms je Figur und Bild. Auf Handys ist das nicht gemessen; bei drei- bis fünffacher Rechenzeit wären es rund 1 bis 1,5 ms je Figur.
+Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklungsrechner zusammen im Mittel 0,27 ms je Bild (0.3.0: 0,23 ms), in 99 von 100 Bildern unter 0,71 ms. Deshalb gibt es dafür keine abgespeckte Stufe: Auch bei fünffacher Rechenzeit auf einem Handy blieben rund 1,4 ms von 16,7. Auf echten Handys ist das nicht gemessen.
 
 ## Offen
 
 * **Kleidung** wird mit dem Körper verformt. Saum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht.
-* **Einzelne Bilder:** Achselfalten werden bis zu 7,5 cm gestaucht, Füße gleiten in schnellen Angriffen und Stürzen bis zu 7,5 cm je Bild. In Bewegung fällt es kaum auf, im Standbild schon.
+* **Einzelne Bilder:** Achselfalten werden gestaucht, Füße gleiten in schnellen Angriffen und Stürzen einige Zentimeter je Bild (Werte in [TESTING.md](TESTING.md)). In Bewegung fällt es kaum auf, im Standbild schon.
+* **Haken:** Nach dem Schlag bleibt der Oberkörper noch 10 bis 15 Bilder verdreht, bevor er in die Deckung zurückkommt.
+* **Gerade Schläge:** Die Schulter schiebt weniger weit vor als bei Haken und Aufwärtshaken.
+* **Schrittgeräusche** gibt es nicht.
 * **Konter gegen Requisiten:** Die Hand fängt Fäuste und Füße. Nach einem Hammer oder Schläger greift sie nicht, der Konter zählt trotzdem.
-* **Detailstufen für Figuren** fehlen bewusst. Beide Kämpfer sind immer groß im Bild; gespart wird stattdessen bei Texturen, Schatten, Spiegelung, Partikeln und Auflösung.
 * **Echte Geräte:** Bildrate und Wärme auf Android und iPhone sind nicht gemessen.

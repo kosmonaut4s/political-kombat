@@ -1,6 +1,6 @@
 # POLITICAL KOMBAT
 
-Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen und Slapstick-Finishern. Bewegungen stammen zum großen Teil aus Aufnahmen echter Menschen, dazu kommen Körperphysik und Effekte in Echtzeit. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
+Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen, Ultimates und Slapstick-Finishern. Menü, Kampfeinstieg und Finale laufen als 3D-Szenen in Echtzeit, ohne vorgerenderte Videos. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
 
 **Testfassung spielen:** <https://kosmonaut4s.github.io/political-kombat/>
 
@@ -31,13 +31,15 @@ Zum Testen auf dem Handy im selben WLAN zeigt `npm run dev` eine zweite Adresse 
 | Leichter / schwerer Schlag | J / K | Num 4 / Num 5 | X / Y |
 | Leichter / schwerer Tritt | U / I | Num 1 / Num 2 | A / B |
 | Blocken | L | Num 6 | RT |
-| Ausweichen | Shift links | Num 0 | LB |
+| Ausweichen, mit hoch / runter zur Seite | Shift links | Num 0 | LB |
 | Spezialangriff | O | Num 3 | RB |
 | Ultimate bei vollem Energiebalken | E | Num 9 | rechter Stick gedrückt |
 | Griff | P | Num + | LT |
 | Pause | Esc | – | Start |
 
 Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spezialangriffe liegen auf O, Richtung + O und ducken + O. Alle Tasten sind in den Einstellungen änderbar. Auf Touchgeräten erscheinen ein Steuerkreuz und zehn Knöpfe, deren Größe und Lage sich einstellen lassen.
+
+Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein Tipp auf das Bild. Das lebendige Hauptmenü lässt sich unter Einstellungen → Grafik abschalten.
 
 ## Spielmodi
 
@@ -49,7 +51,7 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
 | Story | „Das verschwundene Rednerpult“, zehn Kapitel, die letzten drei gegen die Bosse |
-| Training | Debug-Ansicht mit Trefferzonen, Skelett, Gelenken und IK-Zielen, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
+| Training | Debug-Ansicht mit Trefferzonen, Skelett, IK-Zielen und Kräften, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
 | Online | **nicht vorhanden**, nur technisch vorbereitet |
 
 ## Befehle
@@ -60,6 +62,7 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | `npm test` | Logiktests (Vitest) |
 | `npm run test:e2e` | Browser-Tests gegen den fertigen Build (vorher `npm run build`) |
 | `npm run check:motion` | misst alle Bewegungen aller Figuren und vergleicht sie mit Grenzwerten, mit `-- habeck` nur eine Figur |
+| `npm run record -- <ordner>` | filmt feste Kampfsituationen als Bildfolgen, zum Vergleich zweier Fassungen |
 | `npm run balance` | misst die Stärke aller Figuren gegeneinander, mit `-- 40 0.7 boss` die Boss-Regel |
 | `npm run assets:previews` | erzeugt Porträts und Arena-Bilder neu |
 | `npm run assets:icons` | erzeugt die App-Symbole neu |

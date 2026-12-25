@@ -26,7 +26,7 @@ Trefferstufen: *high* geht über Geduckte hinweg, *low* muss geduckt geblockt we
 | Feger (↓HK) | 11 / 4 / 23 | 68, wirft um | low | 1,28 m | – |
 | Sprungschlag | 6 / bis zur Landung, höchstens 24 | 62 | overhead | 0,76 m | – |
 | Sprungtritt | 8 / bis zur Landung, höchstens 22 | 74 | overhead | 0,68 m | – |
-| Griff | 7 / 3 / 23 | 120 beim Wurf | nicht blockbar, 9 Bilder Zeit zum Lösen | 0,62 m | 0,15 m |
+| Griff | 7 / 3 / 23, Wurf 44 / 1 / 20 | 120 beim Loslassen | nicht blockbar, 9 Bilder Zeit zum Lösen | 0,62 m | 0,15 m |
 | Konter (Block + LP) | 3 / 18 / 17 | 70 Riposte | fängt Schläge und Tritte ab | 1,24 m | 0,42 m |
 
 *Reichweite* misst von der Körpermitte bis zum Ende der Trefferzone. *Schritt* ist der Weg, den die Figur beim Ausholen nach vorn macht; steht der Gegner nah, hält sie vor ihm an.
@@ -40,6 +40,12 @@ Die Trefferzonen sind so lang wie Arme und Beine. Weil die Figuren zwischen 1,65
 * Körper halten 0,84 m Abstand. Wer durch die Luft geschleudert wird, bekommt 1,12 m, wer beim Konter festgehalten wird, 1,02 m.
 * Ein Konter fängt den Schlag mit der Hand und hält ihn für die Dauer der Trefferpause fest, danach folgt die Riposte.
 * Sprungangriffe mit Ziel (`leap.onto`, Baerbocks Trampolin) lenken in der Luft zum Gegner, treffen auch Geduckte und federn von ihm ab.
+
+## Ausweichen
+
+* Der Ausweichschritt dauert 26 Bilder. Vom 2. bis zum 17. trifft nichts.
+* Mit der Richtung zum Gegner geht er nach vorn, sonst zurück.
+* Mit hoch oder runter (gleichzeitig oder bis zu vier Bilder später) geht er zur Seite, an Schlägen und Geschossen vorbei. Beide Kämpfer bleiben für die Simulation auf einer Linie; zur Seite bewegt sich nur das Bild. Der Zeitraum ohne Treffer ist derselbe.
 
 ## Eingaben
 
@@ -87,7 +93,7 @@ Jede Figur hat ein Ultimate. Es kostet den ganzen Energiebalken (100) und liegt 
 
 ## Runden und Schlusswort
 
-1. Auftritt (überspringbar) → Ansage → Kampf → K. o. oder Zeitende.
+1. Kampfeinstieg (nur vor der ersten Runde, 10 Sekunden, jeder Angriffsknopf überspringt ihn) → Ansage → Kampf → K. o. oder Zeitende. Nach der letzten Runde zeigt die Kamera Gewinner und Verlierer, ebenfalls überspringbar.
 2. Wer zwei Runden gewinnt, gewinnt den Kampf. Einstellbar: eine bis drei Runden, 45, 60, 99 Sekunden oder ohne Zeit.
 3. Nach dem entscheidenden K. o. bleibt der Gegner 9 Sekunden benommen stehen. Spezialangriff, Richtung + Spezialangriff oder ducken + Spezialangriff startet das jeweilige Schlusswort, die Ultimate-Taste ebenso. Jeder Angriffsknopf überspringt es.
 4. Schlussworte sind Slapstick ohne Blut und in den Einstellungen abschaltbar.
@@ -113,8 +119,8 @@ Wo Bosse vorkommen: die letzten drei Kämpfe im Wahlkampf, jeder fünfte Gegner 
 
 ## Balance
 
-`npm run balance -- 40 0.7` lässt alle 105 Paarungen je 40-mal kämpfen. Stand 0.3.0, Mittel aus drei Spielstärken (0,4 / 0,7 / 0,95; zusammen 12.600 Kämpfe): alle fünfzehn Figuren zwischen 47 und 55 % Siege, Runden 34 bis 40 Sekunden. Einzelne Paarungen fallen deutlich einseitiger aus.
+`npm run balance -- 40 0.7` lässt alle 105 Paarungen je 40-mal kämpfen. Stand 0.4.0, Mittel aus drei Spielstärken (0,4 / 0,7 / 0,95; 60 Kämpfe je Paarung, zusammen 18.900): alle fünfzehn Figuren zwischen 48 und 52 % Siege. Abgestimmt wurde nur der Schaden der Spezialangriffe, Konter und Kombo-Enden. Einzelne Paarungen fallen deutlich einseitiger aus.
 
-`npm run balance -- 40 0.7 boss` misst die Boss-Regel: Bei gleicher Spielstärke gewinnt der Boss 82 bis 84 % der Kämpfe (1.440 Kämpfe). Das ist Absicht, denn die Spielstärke des Computers liegt in den Modi meist unter der eines geübten Menschen.
+`npm run balance -- 40 0.7 boss` misst die Boss-Regel: Bei gleicher Spielstärke gewinnt der Boss 83 bis 86 % der Kämpfe (1.440 Kämpfe). Das ist Absicht, denn die Spielstärke des Computers liegt in den Modi meist unter der eines geübten Menschen.
 
 Beide Messungen sagen etwas über Computer gegen Computer. Menschen nutzen Tempo und Konter besser, deshalb sind Tests mit echten Personen nötig.

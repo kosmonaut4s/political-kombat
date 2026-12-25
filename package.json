@@ -1,6 +1,6 @@
 {
   "name": "political-kombat",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,6 +18,7 @@
     "assets:previews": "node tools/render-previews.mjs",
     "assets:icons": "node tools/render-icons.mjs",
     "check:motion": "node tools/check-motion.mjs",
+    "record": "node tools/record.mjs",
     "balance": "node tools/balance.mjs"
   },
   "dependencies": {

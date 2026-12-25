@@ -146,16 +146,30 @@ describe('ultimates in long fights', () => {
       expect(hashState(twin!), id).toBe(hashState(s)); expect(great, id).toBeGreaterThan(1);
     }
   });
-  it('the computer uses them and answers them', () => {
-    let used = 0, blocked = 0, dodged = 0;
+  it('the computer uses them', () => {
+    let used = 0;
     for (let k = 0; k < 14; k++) {
       const env = envOf(CHARACTER_IDS[k], CHARACTER_IDS[(k + 6) % 15]), s = fight(env, 2.4), ai = [new AiController(env.def[0], 0.9, k), new AiController(env.def[1], 0.9, k + 50)];
-      for (let i = 0; i < 60 * 70 && s.phase === 'fight'; i++) {
-        step(s, [ai[0].next(s, 0, env), ai[1].next(s, 1, env)], env);
-        for (const e of s.events) { if (e.t === 'ultimate') used++; if (e.t === 'block' && e.move === 'ult') blocked++; if (e.t === 'dodge' && s.f[e.who ? 0 : 1].move === 'ult') dodged++; }
-      }
+      for (let i = 0; i < 60 * 70 && s.phase === 'fight'; i++) { step(s, [ai[0].next(s, 0, env), ai[1].next(s, 1, env)], env); used += count(s.events, 'ultimate'); }
     }
-    expect(used).toBeGreaterThan(5); expect(blocked + dodged).toBeGreaterThan(0);
+    expect(used).toBeGreaterThan(5);
+  });
+  it('a strong computer blocks or dodges one that comes out of the blue, a weak one rarely does', () => {
+    const answers = (skill: number) => {
+      let n = 0;
+      for (let k = 0; k < 30; k++) {
+        const env = envOf(CHARACTER_IDS[k % 15], CHARACTER_IDS[(k + 6) % 15]), s = fight(env, 1.4), ai = new AiController(env.def[1], skill, k);
+        s.f[0].energy = ULT_COST; s.f[1].energy = 0;
+        let got = false, came = false;
+        for (let i = 0; i < 170; i++) {
+          step(s, [i ? 0 : UL, ai.next(s, 1, env)], env);
+          for (const e of s.events) { if (e.t === 'ultimate') came = true; if ((e.t === 'block' && e.move === 'ult') || (e.t === 'dodge' && s.f[0].move === 'ult')) got = true; }
+        }
+        expect(came).toBe(true); if (got) n++;
+      }
+      return n;
+    };
+    expect(answers(0.95)).toBeGreaterThan(18); expect(answers(0.05)).toBeLessThan(12);
   });
   it('the names say what they are, and nobody has two moves of the same name', () => {
     for (const id of CHARACTER_IDS) {

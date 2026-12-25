@@ -19,10 +19,10 @@ export function CreditsScreen() {
           <H>Datenschutz</H>
           <p>Das Spiel überträgt keine Daten an uns. Einstellungen und Spielstände liegen nur in diesem Browser und lassen sich in den Einstellungen löschen.</p>
           <H>3D-Figuren</H>
-          <p>Merkel, Scholz, Merz, Habeck, Söder, Weidel, Trump, Putin und Selenskyj beruhen auf 3D-Modellen des Projektinhabers, die für das Spiel umgebaut, neu texturiert und mit Gelenken versehen wurden.</p>
-          <p className="mt-2">Bei allen anderen stammen Körper, Hautgrundlage, Anzug, Schuhe und Frisuren vom MakeHuman-Team, die Brillen von spamrakuen aus der MakeHuman-Community (alle CC0). Die Formen dieser Gesichter entstanden mit eigenen Reglerwerten, ohne Fotos zu verwenden.</p>
+          <p>Alle fünfzehn Figuren beruhen auf 3D-Modellen des Projektinhabers, die für das Spiel umgebaut, neu texturiert und mit Gelenken versehen wurden. Bei Lindner lag nur die Form vor, die Farben sind selbst gemalt.</p>
+          <p className="mt-2">Die Hände aller Figuren stammen vom Körper des MakeHuman-Teams (CC0).</p>
           <H>Bewegungen</H>
-          <p>Schläge, Tritte, Stürze, Schritte, Haltungen und Jubel beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Keine Bewegung stammt von einer dargestellten Person.</p>
+          <p>Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.</p>
           <p className="mt-2" lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
           <H>Eigene Inhalte</H>
           <p>Arenen, Requisiten, Texturen, Effekte, Musik und Geräusche werden vom Programmcode dieses Projekts erzeugt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.</p>

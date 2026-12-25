@@ -1,5 +1,51 @@
 # Änderungen
 
+## 0.4.0 – 25. Dezember 2026
+
+Ursachen der steifen Bewegung, Messwerte vorher und nachher und offene Punkte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+
+**Figuren**
+* Baerbock, Wagenknecht, Pistorius, Gysi, Lauterbach und Lindner aus den neu gelieferten 3D-Modellen. Damit beruhen alle fünfzehn Figuren auf gelieferten Modellen
+* Bei Lindner lag nur die Form vor, die Farben sind selbst gemalt
+
+**Körper und Schläge**
+* Schultergürtel, Brust und Hüfte bewegen sich einzeln. Ein Schlag beginnt im Standbein und läuft über Hüfte, Rumpf und Schulter in die Faust
+* Alle Grundschläge und Tritte neu gezeichnet, mit Ausholen, Kontakt, Nachschwung und Rückkehr
+* Eigene Grundhaltung und eigene Schritte im Stand für jede Figur
+* Schwere Kopftreffer werfen den Körper jetzt weiter zurück als leichte. Vorher war es umgekehrt
+
+**Miteinander statt nebeneinander**
+* Fünf Würfe, bei denen beide Körper ineinandergreifen, verteilt nach Figur. Der Wurf dauert dafür länger
+* Deckung geht zum Schlag und gibt sichtbar nach, Arme und Beine bleiben außerhalb des Gegners
+* Seitlicher Ausweichschritt mit Ausweichen + hoch oder runter
+
+**Effekte**
+* Alle 16 Skills und Ultimates des gelieferten Effektlabors V5 in Echtzeit-3D, an Hände, Körper und echte Treffer gebunden
+* Jede Figur hat ein Ultimate: voller Energiebalken und E, Num 9, rechter Stick oder Block + Spezial
+* Skill-Labor im Training: alle 16 Moves mit jeder Figur, Phasen, Zeitlupe, Kontaktbild und Reglern
+
+**Inszenierung**
+* Lebendiges Hauptmenü: Figuren, Kamera, Wetter und Publikum in Echtzeit, jeder Menüpunkt hat eine eigene Szene
+* Kampfeinstieg in vier Teilen: Ort, Auftritt beider Figuren, Blickduell, Kampfbeginn. Eigener Weg, Gang und Effekt je Figur
+* Nach der letzten Runde zeigt die Kamera Gewinner, Verlierer und beide, mit fünf verschiedenen Reaktionen der Verlierer
+* In der Auswahl treten Figuren aus dem Dunkel und bestätigen die Wahl mit einer Geste
+* Kampfkamera mit Gewicht, eigenen Einstellungen für Würfe, Ultimates und den letzten Schlag; niemand verlässt das Bild, auch nicht im Hochformat
+
+**Bild und Leistung**
+* Detailstufen für Figuren, Tiefenunschärfe ab HOCH
+* Debug-Ansicht „Kräfte“: Tempo, Schwerpunkt, Bodenkontakt und Wucht des letzten Treffers
+
+**Geändert**
+* Pistorius' Spezialangriff „Sondervermögen“ heißt „Eilbeschaffung“, weil das Ultimate den Namen trägt. Scholz' Kombo „Respekt-Rente“ heißt „Ampelkrise“, Lindners „Aktienrente“ heißt „Zweitstimme“
+* Spielstärke neu abgestimmt: alle Figuren gewinnen 48 bis 52 % ihrer Kämpfe
+* Neue Einstellung „Lebendiges Menü“
+
+**Entwicklung**
+* `npm run record` filmt feste Kampfsituationen immer gleich, `npm run check:motion` misst jetzt auch, wie weit zwei Körper ineinander eindringen
+* 606 Logiktests, 25 Browser-Tests
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig.
+
 ## 0.3.0 – 24. Dezember 2026
 
 Gefundene Fehler mit Ursachen, Messwerte vorher und nachher und offene Punkte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).

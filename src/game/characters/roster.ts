@@ -21,14 +21,14 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('blau', 'Blauer Blazer', '#1f3f8f', '#17171b', '#0c0c10', null)), suit('rot', 'Roter Blazer', '#a81f2b', '#17171b', '#0c0c10', null), suit('gruen', 'Grüner Blazer', '#1f7a55', '#1a1a1e', '#0c0c10', null), suit('gold', 'Gipfel-Gold', '#c79a2c', '#1a1a1e', '#0c0c10', null)],
     stats: { health: 7, speed: 4, attackSpeed: 5, defense: 8, strength: 6, combo: 4, energy: 6, recovery: 6 },
     specials: [
-      shot({ slot: 0, name: 'Alternativlos', info: 'Projektil: Energie-Raute', cost: 24, fx: 'energy', look: 'raute', prop: 'raute', dmg: 76, speed: 0.082, w: 0.6, h: 0.8, anim: 'raute' }),
-      rush({ slot: 1, name: 'Große Koalition', info: 'Mehrfachtreffer mit Schattenpartnern', cost: 28, fx: 'shock', look: 'koalition', dmg: 123, hits: 3, anim: 'coalition' }),
-      stance({ slot: 2, name: 'Der ruhige Konter', info: 'Fängt Schläge ab', cost: 18, fx: 'energy', look: 'riposte', into: answer('Der ruhige Konter', 149, 'energy', 'riposte') }),
+      shot({ slot: 0, name: 'Alternativlos', info: 'Projektil: Energie-Raute', cost: 24, fx: 'energy', look: 'raute', prop: 'raute', dmg: 73, speed: 0.082, w: 0.6, h: 0.8, anim: 'raute' }),
+      rush({ slot: 1, name: 'Große Koalition', info: 'Mehrfachtreffer mit Schattenpartnern', cost: 28, fx: 'shock', look: 'koalition', dmg: 118, hits: 3, anim: 'coalition' }),
+      stance({ slot: 2, name: 'Der ruhige Konter', info: 'Fängt Schläge ab', cost: 18, fx: 'energy', look: 'riposte', into: answer('Der ruhige Konter', 143, 'energy', 'riposte') }),
     ],
-    answer: answer('Der ruhige Konter', 149, 'energy', 'riposte'),
+    answer: answer('Der ruhige Konter', 143, 'energy', 'riposte'),
     combos: [
-      { id: 'm1', name: 'Richtlinienkompetenz', seq: ['LP', 'LP', 'HP'], ender: ender('m1', 'Richtlinienkompetenz', 'palm', { dmg: 95, fx: 'energy', look: 'zap' }) },
-      { id: 'm2', name: 'Sitzungsmarathon', seq: ['LP', 'LK', 'HP'], ender: ender('m2', 'Sitzungsmarathon', 'uppercut', { dmg: 99, launch: 0.165, look: 'zap' }) },
+      { id: 'm1', name: 'Richtlinienkompetenz', seq: ['LP', 'LP', 'HP'], ender: ender('m1', 'Richtlinienkompetenz', 'palm', { dmg: 91, fx: 'energy', look: 'zap' }) },
+      { id: 'm2', name: 'Sitzungsmarathon', seq: ['LP', 'LK', 'HP'], ender: ender('m2', 'Sitzungsmarathon', 'uppercut', { dmg: 95, launch: 0.165, look: 'zap' }) },
       { id: 'm3', name: 'Kleine Schritte', seq: ['dLP', 'dLK', 'dHP'] },
     ],
     finishers: [
@@ -46,14 +46,14 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('schwarz', 'Schwarzer Anzug', '#1c1c21', '#1a1a1f', '#f1f1ee', '#a3121e')), suit('grau', 'Hamburger Grau', '#4a4d55', '#4a4d55', '#eef1f5', '#22304a'), suit('rot', 'Roter Anzug', '#6e1620', '#6e1620', '#f1f1ee', '#17171b')],
     stats: { health: 7, speed: 4, attackSpeed: 4, defense: 9, strength: 6, combo: 4, energy: 6, recovery: 6 },
     specials: [
-      vanish({ slot: 0, name: 'Erinnerungslücke', info: 'Verschwindet, schlägt von hinten zu, kostet den Gegner Energie', cost: 26, fx: 'shock', look: 'luecke', dmg: 96, drain: 25 }),
-      stance({ slot: 1, name: 'Der stille Konter', info: 'Fängt Schläge ab', cost: 18, fx: 'shock', look: 'still', into: answer('Der stille Konter', 161, 'shock', 'still') }),
-      rush({ slot: 2, name: 'Kanzlerblock', info: 'Gepanzerter Schulterstoß', cost: 24, fx: 'metal', dmg: 108, armor: true, anim: 'shoulder', speed: 0.1, look: 'block' }),
+      vanish({ slot: 0, name: 'Erinnerungslücke', info: 'Verschwindet, schlägt von hinten zu, kostet den Gegner Energie', cost: 26, fx: 'shock', look: 'luecke', dmg: 91, drain: 25 }),
+      stance({ slot: 1, name: 'Der stille Konter', info: 'Fängt Schläge ab', cost: 18, fx: 'shock', look: 'still', into: answer('Der stille Konter', 153, 'shock', 'still') }),
+      rush({ slot: 2, name: 'Kanzlerblock', info: 'Gepanzerter Schulterstoß', cost: 24, fx: 'metal', dmg: 103, armor: true, anim: 'shoulder', speed: 0.1, look: 'block' }),
     ],
-    answer: answer('Der stille Konter', 161, 'shock', 'still'),
+    answer: answer('Der stille Konter', 153, 'shock', 'still'),
     combos: [
-      { id: 's1', name: 'Ampelkrise', seq: ['LP', 'LP', 'HP'], ender: ender('s1', 'Ampelkrise', 'hook', { dmg: 94, look: 'ampelkrise' }) },
-      { id: 's2', name: 'Doppel-Wumms', seq: ['HP', 'HP'], ender: ender('s2', 'Doppel-Wumms', 'palm', { dmg: 100, fx: 'shock', look: 'wumms' }) },
+      { id: 's1', name: 'Ampelkrise', seq: ['LP', 'LP', 'HP'], ender: ender('s1', 'Ampelkrise', 'hook', { dmg: 89, look: 'ampelkrise' }) },
+      { id: 's2', name: 'Doppel-Wumms', seq: ['HP', 'HP'], ender: ender('s2', 'Doppel-Wumms', 'palm', { dmg: 95, fx: 'shock', look: 'wumms' }) },
       { id: 's3', name: 'Stille Post', seq: ['LK', 'LP', 'HK'] },
     ],
     finishers: [
@@ -70,13 +70,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('navy', 'Navy-Anzug', '#1b2240', '#181e38', '#f4f5f8', '#46608c')), suit('grau', 'Kanzleigrau', '#4b4f59', '#4b4f59', '#f2f4f8', '#1f3d73'), suit('schwarz', 'Abendtermin', '#121216', '#121216', '#f7f7f7', '#c79a2c')],
     stats: { health: 6, speed: 6, attackSpeed: 4, defense: 5, strength: 9, combo: 5, energy: 5, recovery: 6 },
     specials: [
-      shot({ slot: 0, name: 'Kanzleransage', info: 'Schallwelle auf ganzer Bildschirmbreite', cost: 22, fx: 'shock', look: 'ansage', prop: 'soundwave', dmg: 77, speed: 0.105, w: 0.45, h: 1.0, y: 1.25, anim: 'point' }),
-      vanish({ slot: 1, name: 'Richtungswechsel', info: 'Wechselt blitzschnell die Seite', cost: 24, fx: 'heavy', look: 'wechsel', dmg: 99, behind: 0.95 }),
-      slam({ slot: 2, name: 'Wirtschaftshammer', info: 'Schwerer Überkopfschlag', cost: 32, fx: 'metal', prop: 'hammer', dmg: 157, look: 'rock' }),
+      shot({ slot: 0, name: 'Kanzleransage', info: 'Schallwelle auf ganzer Bildschirmbreite', cost: 22, fx: 'shock', look: 'ansage', prop: 'soundwave', dmg: 79, speed: 0.105, w: 0.45, h: 1.0, y: 1.25, anim: 'point' }),
+      vanish({ slot: 1, name: 'Richtungswechsel', info: 'Wechselt blitzschnell die Seite', cost: 24, fx: 'heavy', look: 'wechsel', dmg: 102, behind: 0.95 }),
+      slam({ slot: 2, name: 'Wirtschaftshammer', info: 'Schwerer Überkopfschlag', cost: 32, fx: 'metal', prop: 'hammer', dmg: 162, look: 'rock' }),
     ],
     combos: [
-      { id: 'z1', name: 'Bierdeckel-Reform', seq: ['LP', 'LP', 'HP'], ender: ender('z1', 'Bierdeckel-Reform', 'hook', { dmg: 96, look: 'splitter' }) },
-      { id: 'z2', name: 'Klare Kante', seq: ['LK', 'HK'], ender: ender('z2', 'Klare Kante', 'roundhouse', { dmg: 106, look: 'splitter' }) },
+      { id: 'z1', name: 'Bierdeckel-Reform', seq: ['LP', 'LP', 'HP'], ender: ender('z1', 'Bierdeckel-Reform', 'hook', { dmg: 99, look: 'splitter' }) },
+      { id: 'z2', name: 'Klare Kante', seq: ['LK', 'HK'], ender: ender('z2', 'Klare Kante', 'roundhouse', { dmg: 109, look: 'splitter' }) },
       { id: 'z3', name: 'Steile Thesen', seq: ['dLP', 'dHP'] },
     ],
     finishers: [
@@ -93,13 +93,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('nacht', 'Nachtanzug', '#20212b', '#1e1f28', '#191c2a', '#3f8f2c')), suit('oliv', 'Olivgrün', '#3b4230', '#3b4230', '#191c2a', '#b08d3c'), suit('kueste', 'Küstentag', '#566878', '#566878', '#191c2a', '#d8dde0')],
     stats: { health: 5, speed: 6, attackSpeed: 6, defense: 4, strength: 7, combo: 6, energy: 8, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Energiewende', info: 'Projektil: trifft zweimal', cost: 20, fx: 'wind', prop: 'spiral', dmg: 62, speed: 0.07, hits: 2, w: 0.65, h: 0.65, look: 'spiral' }),
-      rising({ slot: 1, name: 'Windstoß', info: 'Aufwärtsschlag', cost: 24, fx: 'wind', look: 'windstoss', dmg: 145, prop: 'turbine' }),
-      slam({ slot: 2, name: 'Heizhammer', info: 'Power-Move mit Panzerung', cost: 32, fx: 'fire', look: 'heiz', prop: 'hammer', dmg: 175 }),
+      shot({ slot: 0, name: 'Energiewende', info: 'Projektil: trifft zweimal', cost: 20, fx: 'wind', prop: 'spiral', dmg: 56, speed: 0.07, hits: 2, w: 0.65, h: 0.65, look: 'spiral' }),
+      rising({ slot: 1, name: 'Windstoß', info: 'Aufwärtsschlag', cost: 24, fx: 'wind', look: 'windstoss', dmg: 131, prop: 'turbine' }),
+      slam({ slot: 2, name: 'Heizhammer', info: 'Power-Move mit Panzerung', cost: 32, fx: 'fire', look: 'heiz', prop: 'hammer', dmg: 159 }),
     ],
     combos: [
       { id: 'h1', name: 'Wärmestrom', seq: ['LP', 'LP', 'LK', 'HK'] },
-      { id: 'h2', name: 'Küstenwind', seq: ['LP', 'LK', 'HP'], ender: ender('h2', 'Küstenwind', 'uppercut', { dmg: 97, launch: 0.17, fx: 'wind', look: 'boe' }) },
+      { id: 'h2', name: 'Küstenwind', seq: ['LP', 'LK', 'HP'], ender: ender('h2', 'Küstenwind', 'uppercut', { dmg: 88, launch: 0.17, fx: 'wind', look: 'boe' }) },
       { id: 'h3', name: 'Fördermittel', seq: ['LK', 'LK', 'HP'] },
     ],
     finishers: [
@@ -117,12 +117,12 @@ export const ROSTER: CharacterConfig[] = [
     stats: { health: 8, speed: 4, attackSpeed: 4, defense: 6, strength: 9, combo: 4, energy: 6, recovery: 5 },
     specials: [
       heal({ slot: 0, name: 'Bier-Boost', info: 'Heilung, unterbrechbar', cost: 32, fx: 'energy', look: 'bier', hp: 190, prop: 'mug' }),
-      swing({ slot: 1, name: 'Brezn-Schlag', info: 'Gepanzerter Schwung mit Riesenbrezel', cost: 24, fx: 'heavy', look: 'brezn', prop: 'pretzel', dmg: 120, armor: true }),
+      swing({ slot: 1, name: 'Brezn-Schlag', info: 'Gepanzerter Schwung mit Riesenbrezel', cost: 24, fx: 'heavy', look: 'brezn', prop: 'pretzel', dmg: 91, armor: true }),
       boost({ slot: 2, name: 'Freistaat-Defensive', info: '6 Sekunden fast halber Schaden', cost: 26, fx: 'energy', look: 'freistaat', stat: 'defense', seconds: 6, prop: 'shield' }),
     ],
     combos: [
-      { id: 'o1', name: 'Mia san mia', seq: ['LP', 'LP', 'HP'], ender: ender('o1', 'Mia san mia', 'hook', { dmg: 78, look: 'watschn' }) },
-      { id: 'o2', name: 'Watschnbaum', seq: ['HP', 'LP', 'HP'], ender: ender('o2', 'Watschnbaum', 'palm', { dmg: 75, look: 'watschn' }) },
+      { id: 'o1', name: 'Mia san mia', seq: ['LP', 'LP', 'HP'], ender: ender('o1', 'Mia san mia', 'hook', { dmg: 59, look: 'watschn' }) },
+      { id: 'o2', name: 'Watschnbaum', seq: ['HP', 'LP', 'HP'], ender: ender('o2', 'Watschnbaum', 'palm', { dmg: 57, look: 'watschn' }) },
       { id: 'o3', name: 'Föhn', seq: ['LK', 'dHP'] },
     ],
     finishers: [
@@ -139,12 +139,12 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('navy', 'Navy-Hosenanzug', '#1d2138', '#1b1e33', '#f6f7fa', null)), suit('weiss', 'Weißer Blazer', '#dcdad4', '#23232a', '#f6f7fa', null), suit('grau', 'Graphit', '#3f434c', '#393d45', '#f6f7fa', null)],
     stats: { health: 6, speed: 6, attackSpeed: 6, defense: 5, strength: 7, combo: 6, energy: 5, recovery: 5 },
     specials: [
-      rush({ slot: 0, name: 'Freiheitsschlag', info: 'Power-Angriff', cost: 24, fx: 'energy', look: 'freiheit', dmg: 136, launch: 0.12, anim: 'lunge', speed: 0.125 }),
-      shot({ slot: 1, name: 'EU-Exit', info: 'Spezialangriff: Sternenkreis', cost: 22, fx: 'energy', look: 'sterne', prop: 'stars', dmg: 95, speed: 0.09, w: 0.7, h: 0.7, anim: 'cast' }),
+      rush({ slot: 0, name: 'Freiheitsschlag', info: 'Power-Angriff', cost: 24, fx: 'energy', look: 'freiheit', dmg: 137, launch: 0.12, anim: 'lunge', speed: 0.125 }),
+      shot({ slot: 1, name: 'EU-Exit', info: 'Spezialangriff: Sternenkreis', cost: 22, fx: 'energy', look: 'sterne', prop: 'stars', dmg: 96, speed: 0.09, w: 0.7, h: 0.7, anim: 'cast' }),
       boost({ slot: 2, name: 'Marktwirtschaft', info: '6 Sekunden mehr Schaden', cost: 24, fx: 'energy', look: 'markt', stat: 'attack', seconds: 6, prop: 'chart' }),
     ],
     combos: [
-      { id: 'w1', name: 'Kaltes Kalkül', seq: ['LP', 'LP', 'HK'], ender: ender('w1', 'Kaltes Kalkül', 'roundhouse', { dmg: 98, look: 'kalkuel' }) },
+      { id: 'w1', name: 'Kaltes Kalkül', seq: ['LP', 'LP', 'HK'], ender: ender('w1', 'Kaltes Kalkül', 'roundhouse', { dmg: 99, look: 'kalkuel' }) },
       { id: 'w2', name: 'Zwischenfrage', seq: ['LK', 'LP', 'HP'] },
       { id: 'w3', name: 'Abkanzeln', seq: ['dLK', 'dHP'] },
     ],
@@ -162,13 +162,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('petrol', 'Petrol', '#12343f', '#17353f', '#1b4552', null)), suit('rot', 'Signalrot', '#b3262e', '#1a1a1e', '#1b4552', null), suit('creme', 'Dienstreise', '#cfc0a4', '#2a2622', '#1b4552', null)],
     stats: { health: 5, speed: 8, attackSpeed: 7, defense: 4, strength: 5, combo: 8, energy: 5, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', look: 'pass', prop: 'passport', dmg: 93, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
-      spin({ slot: 1, name: '360-Grad-Wende', info: 'Dreht sich dreifach durch', cost: 22, fx: 'wind', look: 'wende', dmg: 153 }),
-      stomp({ slot: 2, name: 'Trampolin', info: 'Landet von oben, trifft auch Geduckte', cost: 18, fx: 'heavy', look: 'trampolin', dmg: 98 }),
+      shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', look: 'pass', prop: 'passport', dmg: 88, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
+      spin({ slot: 1, name: '360-Grad-Wende', info: 'Dreht sich dreifach durch', cost: 22, fx: 'wind', look: 'wende', dmg: 145 }),
+      stomp({ slot: 2, name: 'Trampolin', info: 'Landet von oben, trifft auch Geduckte', cost: 18, fx: 'heavy', look: 'trampolin', dmg: 93 }),
     ],
     combos: [
-      { id: 'b1x', name: 'Pendeldiplomatie', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('b1x', 'Pendeldiplomatie', 'roundhouse', { dmg: 102, fx: 'wind', look: 'pendel' }) },
-      { id: 'b2x', name: 'Völkerverständigung', seq: ['LK', 'LK', 'HK'], ender: ender('b2x', 'Völkerverständigung', 'roundhouse', { dmg: 91, launch: 0.12, look: 'pendel' }) },
+      { id: 'b1x', name: 'Pendeldiplomatie', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('b1x', 'Pendeldiplomatie', 'roundhouse', { dmg: 97, fx: 'wind', look: 'pendel' }) },
+      { id: 'b2x', name: 'Völkerverständigung', seq: ['LK', 'LK', 'HK'], ender: ender('b2x', 'Völkerverständigung', 'roundhouse', { dmg: 86, launch: 0.12, look: 'pendel' }) },
       { id: 'b3x', name: 'Bodenhaftung', seq: ['dLK', 'dLK', 'dHK'] },
     ],
     finishers: [
@@ -185,13 +185,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('blau', 'Business-Blau', '#223256', '#223256', '#eaecf1', '#566c94')), suit('schwarz', 'Schwarz-Gelb', '#141418', '#141418', '#eaecf1', '#e8bf00'), suit('hell', 'Sommerfest', '#a9a69c', '#a9a69c', '#eaecf1', '#4f7396')],
     stats: { health: 5, speed: 8, attackSpeed: 8, defense: 4, strength: 5, combo: 8, energy: 4, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Schuldenbremse', info: 'Rutscht flach über den Boden, muss tief geblockt werden', cost: 18, fx: 'metal', look: 'bremse', prop: 'brake', dmg: 99, speed: 0.095, y: 0.35, w: 0.6, h: 0.6, level: 'low', launch: 0.07, anim: 'lowcast' }),
-      rush({ slot: 1, name: 'Überholspur', info: 'Sprint mit Mehrfachtreffern', cost: 24, fx: 'wind', look: 'spur', dmg: 169, hits: 3, anim: 'rush', speed: 0.135 }),
-      vanish({ slot: 2, name: 'Koalitionsflucht', info: 'Steigt aus und hinter dem Gegner wieder ein', cost: 24, fx: 'shock', look: 'flucht', dmg: 122 }),
+      shot({ slot: 0, name: 'Schuldenbremse', info: 'Rutscht flach über den Boden, muss tief geblockt werden', cost: 18, fx: 'metal', look: 'bremse', prop: 'brake', dmg: 111, speed: 0.095, y: 0.35, w: 0.6, h: 0.6, level: 'low', launch: 0.07, anim: 'lowcast' }),
+      rush({ slot: 1, name: 'Überholspur', info: 'Sprint mit Mehrfachtreffern', cost: 24, fx: 'wind', look: 'spur', dmg: 189, hits: 3, anim: 'rush', speed: 0.135 }),
+      vanish({ slot: 2, name: 'Koalitionsflucht', info: 'Steigt aus und hinter dem Gegner wieder ein', cost: 24, fx: 'shock', look: 'flucht', dmg: 137 }),
     ],
     combos: [
-      { id: 'l1', name: 'Digital First', seq: ['LP', 'LP', 'LP', 'HP'], ender: ender('l1', 'Digital First', 'hook', { dmg: 122, fx: 'metal', look: 'digital' }) },
-      { id: 'l2', name: 'Zweitstimme', seq: ['LP', 'LK', 'LP', 'HP'], ender: ender('l2', 'Zweitstimme', 'palm', { dmg: 100, look: 'zweitstimme' }) },
+      { id: 'l1', name: 'Digital First', seq: ['LP', 'LP', 'LP', 'HP'], ender: ender('l1', 'Digital First', 'hook', { dmg: 137, fx: 'metal', look: 'digital' }) },
+      { id: 'l2', name: 'Zweitstimme', seq: ['LP', 'LK', 'LP', 'HP'], ender: ender('l2', 'Zweitstimme', 'palm', { dmg: 112, look: 'zweitstimme' }) },
       { id: 'l3', name: 'Steuersenkung', seq: ['dLP', 'dLP', 'dHP'] },
     ],
     finishers: [
@@ -208,13 +208,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('blau', 'Dienstblau', '#1a294a', '#1a294a', '#eef0f5', '#646a7e')), suit('anthrazit', 'Anthrazit', '#2d3036', '#2d3036', '#eef0f5', '#3b4a35'), suit('feld', 'Feldgrau', '#4a4f3c', '#4a4f3c', '#eef0f5', '#2b2e24')],
     stats: { health: 8, speed: 5, attackSpeed: 5, defense: 7, strength: 8, combo: 4, energy: 4, recovery: 5 },
     specials: [
-      rush({ slot: 0, name: 'Marschbefehl', info: 'Gepanzerter Vorstoß', cost: 26, fx: 'heavy', look: 'marsch', dmg: 86, armor: true, anim: 'shoulder' }),
-      shot({ slot: 1, name: 'Dienstappell', info: 'Druckwelle auf Kopfhöhe', cost: 22, fx: 'shock', look: 'appell', prop: 'soundwave', dmg: 67, speed: 0.09, w: 0.45, h: 0.95, y: 1.25, anim: 'shout' }),
-      drop({ slot: 2, name: 'Eilbeschaffung', info: 'Schwere Lieferung von oben', cost: 34, fx: 'metal', look: 'lieferung', prop: 'crate', dmg: 113 }),
+      rush({ slot: 0, name: 'Marschbefehl', info: 'Gepanzerter Vorstoß', cost: 26, fx: 'heavy', look: 'marsch', dmg: 90, armor: true, anim: 'shoulder' }),
+      shot({ slot: 1, name: 'Dienstappell', info: 'Druckwelle auf Kopfhöhe', cost: 22, fx: 'shock', look: 'appell', prop: 'soundwave', dmg: 70, speed: 0.09, w: 0.45, h: 0.95, y: 1.25, anim: 'shout' }),
+      drop({ slot: 2, name: 'Eilbeschaffung', info: 'Schwere Lieferung von oben', cost: 34, fx: 'metal', look: 'lieferung', prop: 'crate', dmg: 118 }),
     ],
     combos: [
-      { id: 'p1', name: 'Grundausbildung', seq: ['LP', 'LP', 'HP'], ender: ender('p1', 'Grundausbildung', 'elbow', { dmg: 86, look: 'drill' }) },
-      { id: 'p2', name: 'Formaldienst', seq: ['LK', 'HP'], ender: ender('p2', 'Formaldienst', 'uppercut', { dmg: 84, launch: 0.165, look: 'drill' }) },
+      { id: 'p1', name: 'Grundausbildung', seq: ['LP', 'LP', 'HP'], ender: ender('p1', 'Grundausbildung', 'elbow', { dmg: 90, look: 'drill' }) },
+      { id: 'p2', name: 'Formaldienst', seq: ['LK', 'HP'], ender: ender('p2', 'Formaldienst', 'uppercut', { dmg: 87, launch: 0.165, look: 'drill' }) },
       { id: 'p3', name: 'Wachablösung', seq: ['HP', 'HK'] },
     ],
     finishers: [
@@ -231,14 +231,14 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('bordeaux', 'Bordeaux', '#551324', '#131416', '#17151a', null)), suit('weiss', 'Studioweiß', '#e4e0d8', '#1a1a1e', '#17151a', null), suit('petrol', 'Petrol', '#0f5060', '#15181c', '#17151a', null)],
     stats: { health: 5, speed: 6, attackSpeed: 6, defense: 5, strength: 5, combo: 7, energy: 8, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Talkshow-Monolog', info: 'Langsames Projektil, trifft dreimal', cost: 22, fx: 'fire', look: 'monolog', prop: 'speech', dmg: 35, speed: 0.05, hits: 3, w: 0.8, h: 0.7, y: 1.3, life: 150 }),
-      rush({ slot: 1, name: 'Neugründung', info: 'Abspaltung greift gemeinsam an', cost: 28, fx: 'fire', look: 'abspaltung', dmg: 125, hits: 3, anim: 'coalition' }),
-      stance({ slot: 2, name: 'Widerspruch', info: 'Fängt Schläge ab', cost: 18, fx: 'fire', look: 'widerspruch', into: answer('Widerspruch', 141, 'fire', 'widerspruch') }),
+      shot({ slot: 0, name: 'Talkshow-Monolog', info: 'Langsames Projektil, trifft dreimal', cost: 22, fx: 'fire', look: 'monolog', prop: 'speech', dmg: 34, speed: 0.05, hits: 3, w: 0.8, h: 0.7, y: 1.3, life: 150 }),
+      rush({ slot: 1, name: 'Neugründung', info: 'Abspaltung greift gemeinsam an', cost: 28, fx: 'fire', look: 'abspaltung', dmg: 121, hits: 3, anim: 'coalition' }),
+      stance({ slot: 2, name: 'Widerspruch', info: 'Fängt Schläge ab', cost: 18, fx: 'fire', look: 'widerspruch', into: answer('Widerspruch', 136, 'fire', 'widerspruch') }),
     ],
-    answer: answer('Widerspruch', 141, 'fire', 'widerspruch'),
+    answer: answer('Widerspruch', 136, 'fire', 'widerspruch'),
     combos: [
-      { id: 'g1', name: 'Zuspitzung', seq: ['LP', 'LP', 'HK'], ender: ender('g1', 'Zuspitzung', 'roundhouse', { dmg: 91, look: 'zunder' }) },
-      { id: 'g2', name: 'Nachfrage', seq: ['LK', 'LP', 'HP'], ender: ender('g2', 'Nachfrage', 'palm', { dmg: 87, look: 'zunder' }) },
+      { id: 'g1', name: 'Zuspitzung', seq: ['LP', 'LP', 'HK'], ender: ender('g1', 'Zuspitzung', 'roundhouse', { dmg: 88, look: 'zunder' }) },
+      { id: 'g2', name: 'Nachfrage', seq: ['LK', 'LP', 'HP'], ender: ender('g2', 'Nachfrage', 'palm', { dmg: 84, look: 'zunder' }) },
       { id: 'g3', name: 'Fußnote', seq: ['dLP', 'dLK', 'dHK'] },
     ],
     finishers: [
@@ -255,13 +255,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('schwarz', 'Kanzleischwarz', '#1d1f22', '#1b1c1f', '#b9c7ee', null)), suit('braun', 'Kanzleibraun', '#4a3a30', '#3a2f28', '#b9c7ee', null), suit('grau', 'Plenargrau', '#5a5d63', '#4d5056', '#b9c7ee', null)],
     stats: { health: 4, speed: 6, attackSpeed: 8, defense: 6, strength: 4, combo: 8, energy: 6, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Pointe', info: 'Sehr schnelles Projektil', cost: 18, fx: 'light', look: 'pointe', prop: 'speech', dmg: 97, speed: 0.13, w: 0.5, h: 0.45, y: 1.2, anim: 'toss', startup: 11 }),
-      rising({ slot: 1, name: 'Zwischenruf', info: 'Unverwundbarer Aufwärtsschlag', cost: 24, fx: 'shock', look: 'zwischenruf', dmg: 155 }),
-      drop({ slot: 2, name: 'Aktenlage', info: 'Ein Berg Akten fällt von oben', cost: 28, fx: 'heavy', look: 'akten', prop: 'files', dmg: 162 }),
+      shot({ slot: 0, name: 'Pointe', info: 'Sehr schnelles Projektil', cost: 18, fx: 'light', look: 'pointe', prop: 'speech', dmg: 100, speed: 0.13, w: 0.5, h: 0.45, y: 1.2, anim: 'toss', startup: 11 }),
+      rising({ slot: 1, name: 'Zwischenruf', info: 'Unverwundbarer Aufwärtsschlag', cost: 24, fx: 'shock', look: 'zwischenruf', dmg: 160 }),
+      drop({ slot: 2, name: 'Aktenlage', info: 'Ein Berg Akten fällt von oben', cost: 28, fx: 'heavy', look: 'akten', prop: 'files', dmg: 167 }),
     ],
     combos: [
       { id: 'y1', name: 'Plädoyer', seq: ['LP', 'LP', 'LP', 'HP'] },
-      { id: 'y2', name: 'Kreuzverhör', seq: ['LP', 'LK', 'LP', 'HP'], ender: ender('y2', 'Kreuzverhör', 'uppercut', { dmg: 97, launch: 0.165, look: 'kreuz' }) },
+      { id: 'y2', name: 'Kreuzverhör', seq: ['LP', 'LK', 'LP', 'HP'], ender: ender('y2', 'Kreuzverhör', 'uppercut', { dmg: 100, launch: 0.165, look: 'kreuz' }) },
       { id: 'y3', name: 'Kleingedrucktes', seq: ['dLP', 'dLK', 'dLK'] },
     ],
     finishers: [
@@ -278,14 +278,14 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('grau', 'Hörsaalgrau', '#232427', '#232427', '#b8c0ea', '#590910')), suit('kittel', 'Laborweiß', '#dfe2e6', '#dfe2e6', '#b8c0ea', '#27566a'), suit('blau', 'Talkshow-Blau', '#23355a', '#23355a', '#b8c0ea', '#8d8f96')],
     stats: { health: 4, speed: 7, attackSpeed: 6, defense: 5, strength: 5, combo: 6, energy: 9, recovery: 4 },
     specials: [
-      shot({ slot: 0, name: 'Studienlage', info: 'Projektil: Aktenstapel im Bogen', cost: 18, fx: 'light', look: 'studien', prop: 'files', dmg: 73, speed: 0.075, vy: 0.055, gravity: 0.0032, w: 0.5, h: 0.5, y: 1.3, anim: 'toss' }),
-      shot({ slot: 1, name: 'Nächste Welle', info: 'Bodenwelle, muss tief geblockt werden', cost: 22, fx: 'energy', look: 'welle', prop: 'wave', dmg: 79, speed: 0.08, y: 0.4, w: 0.7, h: 0.8, level: 'low', launch: 0.08, anim: 'lowcast' }),
-      drop({ slot: 2, name: 'Salzverbot', info: 'Ein Salzstreuer in Übergröße', cost: 28, fx: 'metal', look: 'salz', prop: 'salt', dmg: 118 }),
+      shot({ slot: 0, name: 'Studienlage', info: 'Projektil: Aktenstapel im Bogen', cost: 18, fx: 'light', look: 'studien', prop: 'files', dmg: 75, speed: 0.075, vy: 0.055, gravity: 0.0032, w: 0.5, h: 0.5, y: 1.3, anim: 'toss' }),
+      shot({ slot: 1, name: 'Nächste Welle', info: 'Bodenwelle, muss tief geblockt werden', cost: 22, fx: 'energy', look: 'welle', prop: 'wave', dmg: 81, speed: 0.08, y: 0.4, w: 0.7, h: 0.8, level: 'low', launch: 0.08, anim: 'lowcast' }),
+      drop({ slot: 2, name: 'Salzverbot', info: 'Ein Salzstreuer in Übergröße', cost: 28, fx: 'metal', look: 'salz', prop: 'salt', dmg: 121 }),
     ],
     combos: [
-      { id: 'k1', name: 'Peer Review', seq: ['LP', 'LP', 'HP'], ender: ender('k1', 'Peer Review', 'palm', { dmg: 79, fx: 'energy', look: 'labor' }) },
+      { id: 'k1', name: 'Peer Review', seq: ['LP', 'LP', 'HP'], ender: ender('k1', 'Peer Review', 'palm', { dmg: 81, fx: 'energy', look: 'labor' }) },
       { id: 'k2', name: 'Doppelblind', seq: ['LK', 'LK', 'HP'] },
-      { id: 'k3', name: 'Nachtschicht', seq: ['dLP', 'dHP'], ender: ender('k3', 'Nachtschicht', 'uppercut', { dmg: 86, launch: 0.17, look: 'labor' }) },
+      { id: 'k3', name: 'Nachtschicht', seq: ['dLP', 'dHP'], ender: ender('k3', 'Nachtschicht', 'uppercut', { dmg: 88, launch: 0.17, look: 'labor' }) },
     ],
     finishers: [
       { id: 'studien', name: 'Studienberg', kind: 'drop', prop: 'files', color: '#5de0e6', look: 'studien' },
@@ -302,13 +302,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('oliv', 'Olivgrün', '#4d5038', '#5c5540', '#4d5038', null)), suit('schwarz', 'Bühnenschwarz', '#1b1c20', '#26272c', '#1b1c20', null), suit('blau', 'Probenblau', '#27497f', '#2b2d33', '#27497f', null)],
     stats: { health: 6, speed: 7, attackSpeed: 6, defense: 5, strength: 5, combo: 6, energy: 4, recovery: 7 },
     specials: [
-      drop({ slot: 0, name: 'Scheinwerfer', info: 'Ein Bühnenscheinwerfer kommt von oben', cost: 30, fx: 'light', look: 'scheinwerfer', prop: 'spotlight', dmg: 106 }),
-      spin({ slot: 1, name: 'Tanzturnier', info: 'Dreht sich dreifach durch', cost: 25, fx: 'wind', look: 'tanz', dmg: 142 }),
-      shot({ slot: 2, name: 'Mikrofonwurf', info: 'Schnelles Projektil im Bogen', cost: 18, fx: 'shock', look: 'mikro', prop: 'mic', dmg: 79, speed: 0.115, vy: 0.03, gravity: 0.0024, w: 0.45, h: 0.45, y: 1.35, anim: 'toss', startup: 12 }),
+      drop({ slot: 0, name: 'Scheinwerfer', info: 'Ein Bühnenscheinwerfer kommt von oben', cost: 30, fx: 'light', look: 'scheinwerfer', prop: 'spotlight', dmg: 116 }),
+      spin({ slot: 1, name: 'Tanzturnier', info: 'Dreht sich dreifach durch', cost: 25, fx: 'wind', look: 'tanz', dmg: 155 }),
+      shot({ slot: 2, name: 'Mikrofonwurf', info: 'Schnelles Projektil im Bogen', cost: 18, fx: 'shock', look: 'mikro', prop: 'mic', dmg: 86, speed: 0.115, vy: 0.03, gravity: 0.0024, w: 0.45, h: 0.45, y: 1.35, anim: 'toss', startup: 12 }),
     ],
     combos: [
-      { id: 'x1', name: 'Dreivierteltakt', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('x1', 'Dreivierteltakt', 'roundhouse', { dmg: 94, fx: 'wind', look: 'takt' }) },
-      { id: 'x2', name: 'Einschaltquote', seq: ['LP', 'LK', 'HP'], ender: ender('x2', 'Einschaltquote', 'uppercut', { dmg: 77, launch: 0.165, look: 'takt' }) },
+      { id: 'x1', name: 'Dreivierteltakt', seq: ['LP', 'LP', 'LK', 'HK'], ender: ender('x1', 'Dreivierteltakt', 'roundhouse', { dmg: 103, fx: 'wind', look: 'takt' }) },
+      { id: 'x2', name: 'Einschaltquote', seq: ['LP', 'LK', 'HP'], ender: ender('x2', 'Einschaltquote', 'uppercut', { dmg: 84, launch: 0.165, look: 'takt' }) },
       { id: 'x3', name: 'Zugabe', seq: ['LK', 'LK', 'HP'] },
     ],
     finishers: [
@@ -325,15 +325,15 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('nacht', 'Nachtblau', '#1a1c26', '#181a23', '#f1f2f4', '#702832')), suit('grau', 'Protokollgrau', '#4c5058', '#4c5058', '#f1f2f4', '#23365c'), suit('weinrot', 'Festsaal', '#4a1620', '#4a1620', '#f1f2f4', '#c79a2c')],
     stats: { health: 6, speed: 5, attackSpeed: 5, defense: 7, strength: 6, combo: 6, energy: 6, recovery: 5 },
     specials: [
-      shot({ slot: 0, name: 'Der lange Tisch', info: 'Schiebt den Gegner bis ans andere Ende', cost: 30, fx: 'heavy', look: 'tisch', prop: 'longtable', dmg: 86, speed: 0.085, y: 0.55, w: 1.7, h: 0.75, anim: 'cast', push: 0.24 }),
-      shot({ slot: 1, name: 'Schlagschuss', info: 'Flacher Puck, muss tief geblockt werden', cost: 26, fx: 'metal', look: 'puck', prop: 'puck', held: 'stick', dmg: 80, speed: 0.13, y: 0.28, w: 0.4, h: 0.35, level: 'low', launch: 0.06, anim: 'slapshot' }),
-      stance({ slot: 2, name: 'Schwarzgurt', info: 'Fängt Schläge ab und wirft', cost: 24, fx: 'shock', look: 'gurt', into: answer('Schwarzgurt', 127, 'heavy', 'gurt') }),
+      shot({ slot: 0, name: 'Der lange Tisch', info: 'Schiebt den Gegner bis ans andere Ende', cost: 30, fx: 'heavy', look: 'tisch', prop: 'longtable', dmg: 90, speed: 0.085, y: 0.55, w: 1.7, h: 0.75, anim: 'cast', push: 0.24 }),
+      shot({ slot: 1, name: 'Schlagschuss', info: 'Flacher Puck, muss tief geblockt werden', cost: 26, fx: 'metal', look: 'puck', prop: 'puck', held: 'stick', dmg: 84, speed: 0.13, y: 0.28, w: 0.4, h: 0.35, level: 'low', launch: 0.06, anim: 'slapshot' }),
+      stance({ slot: 2, name: 'Schwarzgurt', info: 'Fängt Schläge ab und wirft', cost: 24, fx: 'shock', look: 'gurt', into: answer('Schwarzgurt', 133, 'heavy', 'gurt') }),
     ],
-    answer: answer('Schwarzgurt', 127, 'heavy', 'gurt'),
+    answer: answer('Schwarzgurt', 133, 'heavy', 'gurt'),
     combos: [
-      { id: 't1', name: 'Protokollfrage', seq: ['LP', 'LP', 'HP'], ender: ender('t1', 'Protokollfrage', 'palm', { dmg: 90, fx: 'shock', look: 'judo' }) },
+      { id: 't1', name: 'Protokollfrage', seq: ['LP', 'LP', 'HP'], ender: ender('t1', 'Protokollfrage', 'palm', { dmg: 94, fx: 'shock', look: 'judo' }) },
       { id: 't2', name: 'Fußfeger', seq: ['LK', 'dHK'] },
-      { id: 't3', name: 'Mattenrand', seq: ['HP', 'LK', 'HP'], ender: ender('t3', 'Mattenrand', 'elbow', { dmg: 92, look: 'judo' }) },
+      { id: 't3', name: 'Mattenrand', seq: ['HP', 'LK', 'HP'], ender: ender('t3', 'Mattenrand', 'elbow', { dmg: 96, look: 'judo' }) },
     ],
     finishers: [
       { id: 'frost', name: 'Väterchen Frost', kind: 'blast', color: '#8fd4ff', look: 'eis' },
@@ -349,13 +349,13 @@ export const ROSTER: CharacterConfig[] = [
     outfits: [native(suit('navy', 'Navy mit roter Krawatte', '#1c2130', '#1a1e2c', '#f4f5f7', '#d3131f')), suit('blau', 'Königsblau', '#2b3f73', '#2b3f73', '#f4f5f7', '#d3a02e'), suit('gold', 'Goldrausch', '#b58a35', '#b58a35', '#f4f5f7', '#17171b')],
     stats: { health: 7, speed: 4, attackSpeed: 4, defense: 5, strength: 9, combo: 5, energy: 6, recovery: 6 },
     specials: [
-      swing({ slot: 0, name: 'Zollschranke', info: 'Gepanzerter Schwung mit großer Reichweite', cost: 28, fx: 'metal', look: 'zoll', prop: 'barrier', dmg: 103, armor: true, reach: 1.95 }),
-      swing({ slot: 1, name: 'Abschlag', info: 'Golfschwung, schlägt den Gegner in die Luft', cost: 28, fx: 'heavy', look: 'abschlag', prop: 'club', dmg: 96, launch: 0.175, reach: 1.2, step: 0.07, anim: 'golf' }),
-      drop({ slot: 2, name: 'Goldreserve', info: 'Ein Stapel Barren fällt von oben', cost: 38, fx: 'metal', look: 'gold', prop: 'goldbar', dmg: 110 }),
+      swing({ slot: 0, name: 'Zollschranke', info: 'Gepanzerter Schwung mit großer Reichweite', cost: 28, fx: 'metal', look: 'zoll', prop: 'barrier', dmg: 114, armor: true, reach: 1.95 }),
+      swing({ slot: 1, name: 'Abschlag', info: 'Golfschwung, schlägt den Gegner in die Luft', cost: 28, fx: 'heavy', look: 'abschlag', prop: 'club', dmg: 106, launch: 0.175, reach: 1.2, step: 0.07, anim: 'golf' }),
+      drop({ slot: 2, name: 'Goldreserve', info: 'Ein Stapel Barren fällt von oben', cost: 38, fx: 'metal', look: 'gold', prop: 'goldbar', dmg: 122 }),
     ],
     combos: [
-      { id: 'q1', name: 'Verhandlungsmasse', seq: ['LP', 'LP', 'HP'], ender: ender('q1', 'Verhandlungsmasse', 'hook', { dmg: 87, look: 'deal' }) },
-      { id: 'q2', name: 'Großbaustelle', seq: ['HP', 'HP'], ender: ender('q2', 'Großbaustelle', 'palm', { dmg: 89, fx: 'metal', look: 'deal' }) },
+      { id: 'q1', name: 'Verhandlungsmasse', seq: ['LP', 'LP', 'HP'], ender: ender('q1', 'Verhandlungsmasse', 'hook', { dmg: 96, look: 'deal' }) },
+      { id: 'q2', name: 'Großbaustelle', seq: ['HP', 'HP'], ender: ender('q2', 'Großbaustelle', 'palm', { dmg: 98, fx: 'metal', look: 'deal' }) },
       { id: 'q3', name: 'Handicap', seq: ['LK', 'dHP'] },
     ],
     finishers: [
