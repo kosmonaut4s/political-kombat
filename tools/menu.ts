@@ -85,14 +85,14 @@ async function menu(o: Menu) {
   m.dispose();
   return { url: r.url, info: { ...r.info, sounds: sounds.join(' ').slice(0, 300) } };
 }
-interface Look { w: number; h: number; cols: number; quality?: QualityId; arena: ArenaId; shots: Framing[]; at?: Record<string, [number, number, number]>; /** rests, by figure */ rest?: Record<string, string>; seconds?: number }
+interface Look { w: number; h: number; cols: number; quality?: QualityId; arena: ArenaId; shots: Framing[]; at?: Record<string, [number, number, number]>; /** rests, by figure */ rest?: Record<string, string>; /** how many degrees to their left they look at something */ gaze?: Record<string, number>; seconds?: number }
 /** Still pictures of a place from several sides. */
 async function look(o: Look) {
   size({ ...o, every: 1, count: 1 });
   await loadMotion();
   const th = await Theatre.open(gr, { arena: o.arena, first: o.shots[0] });
   th.idle.zest = 0;
-  for (const [i, [id, spot]] of Object.entries(o.at ?? {}).entries()) { const p = th.enter(await th.hire(id, (i % 2) as 0 | 1)); p.place(...spot); if (o.rest?.[id]) p.settle(o.rest[id]); }
+  for (const [i, [id, spot]] of Object.entries(o.at ?? {}).entries()) { const p = th.enter(await th.hire(id, (i % 2) as 0 | 1)); p.place(...spot); if (o.rest?.[id]) p.settle(o.rest[id]); const g = o.gaze?.[id]; if (g !== undefined) { th.booked.add(p); p.gaze = new Vector3(spot[0] + 5 * Math.sin((g * Math.PI) / 180), 1.65, spot[1] + 5 * Math.cos((g * Math.PI) / 180)); } }
   for (let i = 0; i < (o.seconds ?? 1.5) * 60; i++) th.update(STEP);
   let n = 0;
   const r = await shoot({ ...o, every: 2 * STEP, count: o.shots.length }, (dt) => { th.director.go(o.shots[Math.min(o.shots.length - 1, n)], { cut: true }); th.update(dt); }, () => { th.director.go(o.shots[n++], { cut: true }); th.update(0); th.draw(); }, () => String(n - 1));

@@ -23,7 +23,7 @@ const AIR: PosePatch = {
 const STAND: PosePatch = {
   ...NEUTRAL,
   hipY: 0.014, hipZ: 0, hipP: 0, hipYaw: -18, spP: -2, spYaw: 6, hdP: 0, hdYaw: -6,
-  lhX: 0.16, lhY: -0.563, lhZ: 0.115, lEl: 0, lRoll: 0, lWr: 0, lFist: 0.35, rhX: -0.16, rhY: -0.567, rhZ: 0.035, rEl: 0, rRoll: 0, rWr: 0, rFist: 0.35,
+  lhX: 0.16, lhY: -0.572, lhZ: 0.045, lEl: 0, lRoll: 0, lWr: 0, lFist: 0.35, rhX: -0.16, rhY: -0.575, rhZ: -0.03, rEl: 0, rRoll: 0, rWr: 0, rFist: 0.35,
   lfX: 0.12, lfY: 0, lfZ: 0.06, lfP: 0, lfYaw: 10, lKn: 0, rfX: -0.12, rfY: 0, rfZ: -0.05, rfP: 0, rfYaw: -24, rKn: 0,
 };
 const LYING: PosePatch = {

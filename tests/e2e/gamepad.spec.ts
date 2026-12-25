@@ -96,7 +96,14 @@ test('gamepad: a button is given another task with the controller itself, B and 
     await press(page, button);
     await expect(field(action)).toHaveText(name);
   }
-  // it was not taken for the way back, and leads there again now
+  // on a slow device a button can be down before the next picture: it counts all the same, and the one that has opened the field does not
+  await page.evaluate(([open, taken]) => {
+    const pad = (window as unknown as { __pad: Held }).__pad, field = document.querySelector<HTMLElement>('[aria-label^="Spezialangriff, Gamepad"]')!;
+    pad.set(open, true); field.click(); pad.set(taken, true);
+  }, [A, Y] as const);
+  await expect(field('Spezialangriff')).toHaveText('Y / △');
+  await hold(page, A, false); await hold(page, Y, false);
+  // B was not taken for the way back, and leads there again now
   await expect(page).toHaveURL(/einstellungen/);
   await press(page, B);
   await expect(page.getByTestId('menu')).toBeVisible();

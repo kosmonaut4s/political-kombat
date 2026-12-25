@@ -377,7 +377,12 @@ export class Animator {
       }
       case 'DIZZY': {
         const m = motion('drunk');
-        if (m) { sampleMotion(p, m, t); p[P.lFist] = p[P.rFist] = m.fist ?? 0.3; p[P.lfY] = Math.max(0, p[P.lfY] - 0.014); p[P.rfY] = Math.max(0, p[P.rfY] - 0.014); break; }
+        if (m) {
+          sampleMotion(p, m, t); p[P.lFist] = p[P.rFist] = m.fist ?? 0.3; p[P.lfY] = Math.max(0, p[P.lfY] - 0.014); p[P.rfY] = Math.max(0, p[P.rfY] - 0.014);
+          // the bodies here are heavier at the top than the one that was recorded: they sway a little less far beyond their feet
+          p[P.hipX] += ((p[P.lfX] + p[P.rfX]) / 2 - p[P.hipX]) * 0.06; p[P.hipZ] += ((p[P.lfZ] + p[P.rfZ]) / 2 - p[P.hipZ]) * 0.06;
+          break;
+        }
         p.set(standPose(st));
         const a = time * 2.4;
         p[P.hipX] += 0.05 * Math.sin(a); p[P.hipZ] += 0.04 * Math.cos(a * 0.9); p[P.hipY] -= 0.05 + 0.02 * Math.sin(a * 2);

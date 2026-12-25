@@ -13,7 +13,7 @@
 * Arme und Füße zittern nicht mehr von Bild zu Bild, die Hüfte sinkt und steigt fließend. Ursachen und Messwerte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)
 * Hämmer treffen mit dem Kopf statt mit dem Stiel und schlagen danach auf den Boden. Eine Deckung hält sie auf
 * Requisiten verschwinden nicht mehr von einem Bild zum nächsten aus der Hand
-* Im lockeren Stand hängen die Arme neben dem Körper, statt abzustehen, und die Daumen zeigen nach vorn. Das gilt im Menü, beim Einzug, in den Story-Szenen und nach dem Kampf
+* Im lockeren Stand hängen die Arme neben dem Körper, statt seitlich abzustehen oder vor dem Bauch zu schweben, und die Daumen zeigen nach vorn. Wer den Oberkörper dreht, nimmt die Arme mit. Das gilt im Menü, beim Einzug, in den Story-Szenen und nach dem Kampf
 
 **Ton**
 * Schritte sind zu hören: auf trockenem Stein, nassem Stein und Hallenboden, lauter und tiefer bei schweren Figuren
@@ -33,6 +33,7 @@
 * Nach der eigenen Figur springt die Markierung zum vorgeschlagenen Gegner. Das gilt auch für die Tastatur
 * Der Knopf, der das Finale überspringt, startet nicht gleich die Revanche
 * In den Einstellungen lassen sich jetzt auch A und B neu belegen. Vorher brach A die Belegung ab, und B verließ die Seite
+* Beim Neubelegen geht auch ein sehr schneller Druck auf einem langsamen Gerät nicht mehr verloren
 
 **Leistung**
 * Der Grafikspeicher wird zwischen den Kämpfen ganz wieder frei. Vorher blieben je Runde rund 5 MB liegen; nach langem Spielen hätte ein Handy die Seite neu laden können

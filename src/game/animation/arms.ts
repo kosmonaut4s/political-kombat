@@ -47,11 +47,11 @@ const TILT = 0.85;
 const UPPER: readonly [at: number, give: number][] = [[0.5, 0.024], [0.78, 0.012], [1, 0.006]];
 const FORE: readonly [at: number, give: number][] = [[0.3, 0.007], [0.65, 0.005], [1, 0.003]];
 /**
- * An arm that just hangs down: `from`..`to` how straight down it points, 1 = along the back, `bent`..`loose` which share of its length
- * it is stretched to. `length` is that of the arm the poses were drawn for, `elbow` the most an elbow gives way to a broad body, as a
- * share of the upper arm.
+ * An arm that just hangs down, of somebody who does not lie: `from`..`to` how straight down it points, 1 = along the back,
+ * `bent`..`loose` which share of its length it is stretched to, `near`..`far` how many metres the hand is away from where it was drawn.
+ * `length` is that of the arm the poses were drawn for, `elbow` the most an elbow gives way to a broad body, as a share of the upper arm.
  */
-const HANG = { from: 0.88, to: 0.97, bent: 0.88, loose: 0.94, length: 0.515, elbow: 0.24 };
+const HANG = { from: 0.88, to: 0.97, bent: 0.88, loose: 0.94, length: 0.515, elbow: 0.24, near: 0.1, far: 0.2 };
 /** Such an arm leans on the side of the jacket, which gives way: how many metres more there are at the points above. */
 const LEAN = { upper: [0.017, 0.022, 0.028], fore: [0.014, 0.013, 0.01], palm: 0.006 };
 /** The same where two forearms cross, wherever that is. */
@@ -64,8 +64,8 @@ interface Arm {
   goal: Vector3; target: Vector3; pole: Vector3;
   /** what the pose adds to the shoulder girdle, up and forwards, and what the other shoulder pulls it back, in degrees */
   up: number; ahead: number; counter: number;
-  /** how much it hangs, 0..1 */
-  hang: number;
+  /** how much it hangs, 0..1, and which share of its length it is stretched to in the pose */
+  hang: number; drawn: number;
   girdle: Quaternion; shoulder: Vector3; elbow: Vector3; wrist: Vector3; fore: Quaternion; hand: Quaternion; palm: Vector3; tips: Vector3;
   swivel: Swivel; phi: number;
   /** turn of the hand about the forearm in radians */
@@ -172,7 +172,7 @@ export class Arms {
   private arm(s: Side): Arm {
     const j = this.j, side = s === 'l' ? 1 : -1, limb = j.pair(`upperarm_${s}`, `lowerarm_${s}`, `hand_${s}`, side, new Vector3(0, 0, 1)), offset = j.span(`clavicle_${s}`, limb.a), V = () => new Vector3();
     return {
-      s, side, o: s === 'l' ? P.lhX : P.rhX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), clavicle: `clavicle_${s}`, offset, up: 0, ahead: 0, counter: 0, hang: 0,
+      s, side, o: s === 'l' ? P.lhX : P.rhX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), clavicle: `clavicle_${s}`, offset, up: 0, ahead: 0, counter: 0, hang: 0, drawn: 0,
       goal: V(), target: V(), pole: V(), girdle: new Quaternion(), shoulder: V(), elbow: V(), wrist: V(), fore: new Quaternion(), hand: new Quaternion(), palm: V(), tips: V(),
       swivel: new Swivel(), phi: 0, roll: 0, last: V(), was: V(), meant: V(), known: false, swing: new Steady(), kept: { last: V(), was: V(), meant: V(), known: false }, solid: [capsule(), capsule(), capsule()],
     };
@@ -193,12 +193,16 @@ export class Arms {
     inverse.copy(chest).invert();
     for (const a of [l, r]) {
       const o = a === l ? P.lsUp : P.rsUp;
-      a.up = p[o]; a.ahead = p[o + 1]; a.counter = 0; a.hang = 0;
+      a.up = p[o]; a.ahead = p[o + 1]; a.counter = 0;
       j.place(a.clavicle, 'spine_03');
       a.goal.set(p[a.o], p[a.o + 1], p[a.o + 2]).multiplyScalar(this.scale).applyQuaternion(R).add(neck);
-      lead?.hand(a.s, a.goal);
-      a.target.copy(a.goal);
       a.shoulder.copy(j.rest.get(a.limb.a)!).sub(j.rest.get('spine_03')!).applyQuaternion(chest).add(upper);
+      const drawn = v.copy(a.goal).sub(a.shoulder); a.drawn = drawn.length() / (HANG.length * this.scale);
+      want.copy(a.goal); lead?.hand(a.s, a.goal);
+      // whether an arm hangs is up to the pose: one that the jacket holds away for a moment would otherwise never come back to it. One that flies about does not hang
+      const near = 1 - ramp(want.distanceTo(a.goal) / this.scale, HANG.near, HANG.far), down = -drawn.normalize().y;
+      a.hang = around && limits ? ramp(-drawn.applyQuaternion(inverse).y, HANG.from, HANG.to) * ramp(down, 0.6, 0.8) * ramp(a.drawn, HANG.bent, HANG.loose) * near : 0;
+      a.target.copy(a.goal);
       elbowPole(p[a.o + 3], a.side, a.pole).applyQuaternion(R).normalize();
     }
     // a shoulder that goes forwards takes the other one back
@@ -211,10 +215,8 @@ export class Arms {
     const first = this.first(chest, striker), second = first === l ? r : l;
     for (const a of [first, second]) {
       holdBack(a.target, a.shoulder, chest, a.side, a.length);
-      const far = v.copy(a.target).sub(a.shoulder).length(), drawn = far / (HANG.length * this.scale);
-      a.hang = ramp(-v.applyQuaternion(inverse).y / Math.max(1e-6, far), HANG.from, HANG.to) * ramp(drawn, HANG.bent, HANG.loose);
       // it is as long as it is, whoever it belongs to, and whoever is broad does not hold it further away from themselves
-      if (a.hang > 0) a.target.sub(a.shoulder).multiplyScalar(1 + ((drawn * a.length) / far - 1) * a.hang).add(a.shoulder);
+      if (a.hang > 0) { a.target.sub(a.shoulder); a.target.multiplyScalar(1 + ((a.drawn * a.length) / Math.max(1e-6, a.target.length()) - 1) * a.hang).add(a.shoulder); }
       around.trunk.widen(a.target, v, 1 - a.hang);
     }
     const shoulders = { l: { shoulder: l.shoulder.clone(), target: l.target.clone() }, r: { shoulder: r.shoulder.clone(), target: r.target.clone() } };

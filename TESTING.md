@@ -27,11 +27,11 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 
 | Nr. | Situation | Messung | schlechtester Wert / Grenze |
 | --- | --- | --- | --- |
-| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 4,5 / 4,5 cm |
-| | | Oberarm im Rumpf (Achselfalte) | 8,3 / 8,5 cm |
+| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 4,3 / 4,5 cm |
+| | | Oberarm im Rumpf (Achselfalte) | 8,1 / 8,5 cm |
 | | | dasselbe, wenn die Deckung den Schlag stoppt | 9,6 / 10 cm |
-| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 5,0 / 5 · 4,2 / 5 · 5,4 / 6,5 cm |
-| | | verdeckter Teil der Hand | 18 / 25 % am Kopf, sonst 23 / 35 % |
+| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 4,9 / 5 · 4,2 / 5 · 5,0 / 6,5 cm |
+| | | verdeckter Teil der Hand | 21 / 25 % an Rumpf und Kopf, sonst 23 / 35 % |
 | 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 6,0 / 6,5 · 4,3 / 5,5 · 6,7 / 8 cm |
 | 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 6,3 / 6,5 cm |
 | 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 83 / 88° |
@@ -39,7 +39,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | Gehen (Zehen beim Abdrücken) | 1,1 / 1,6 cm je Bild |
 | | | Stehen dicht am Gegner, Ausweichen | 5,7 / 6 cm je Bild |
 | | | Angriff, Rennen, Treffer, Sturz | 8,0 / 9,5 cm je Bild |
-| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 32 / 36 · 51 / 75 · 39 / 46 cm je Bild |
+| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 32 / 36 · 51 / 75 · 42 / 46 cm je Bild |
 | | | Auftritt und Siegerpose | 23 / 30 cm je Bild |
 | | | hin und wieder zurück (Zittern): Angriff, sonst | 10,3 / 12 · 8,7 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23 / 25 · 15 / 16 cm je Bild |
@@ -50,11 +50,11 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | 10 | Treffer passen nicht zur Trefferzone | `tests/unit/contact.test.ts` | 25 Tests |
 | 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 13 / 23 cm |
 | | | Zeit bis zum Ausfallschritt, auf einem Bein | 27 / 36 · 37 / 38 Bilder |
-| | | dasselbe benommen vor einem Schlusswort | 58 / 60 · 45 / 52 Bilder |
+| | | dasselbe benommen vor einem Schlusswort | 56 / 60 · 45 / 52 Bilder |
 
 Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt.
 
-Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, beim Unterarm und bei der Hand am Kopf genau darauf. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
+Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, bei der Hand am Kopf nur einen Millimeter. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
 
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 

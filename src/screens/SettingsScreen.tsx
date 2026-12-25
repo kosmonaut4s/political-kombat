@@ -58,8 +58,12 @@ function Sound() {
     </>
   );
 }
+/** Buttons that are down at this moment, on every controller. */
+const pressed = () => new Set(gamepads().flatMap((g) => g.buttons.flatMap((b, i) => (b.pressed ? [`${g.index}:${i}`] : []))));
+/** `held`: what was down already when the field was opened. It counts again once it has been let go. */
+interface Capture { kind: 'key' | 'pad'; player: 0 | 1; action: Action; held: Set<string> }
 function Controls() {
-  const c = useSettings((s) => s.controls), { patch, bindKey, bindPad } = useSettings.getState(), [wait, setWait] = useState<{ kind: 'key' | 'pad'; player: 0 | 1; action: Action } | null>(null), [, relabel] = useState(0);
+  const c = useSettings((s) => s.controls), { patch, bindKey, bindPad } = useSettings.getState(), [wait, setWait] = useState<Capture | null>(null), [, relabel] = useState(0);
   useEffect(() => { void loadKeyboardLayout().then(() => relabel(1)); }, []);
   useEffect(() => {
     if (!wait) return;
@@ -69,21 +73,19 @@ function Controls() {
       setWait(null);
     };
     addEventListener('keydown', key, true);
-    let raf = 0, first: Set<string> | null = null;
+    let raf = 0; const held = new Set(wait.held);
     const poll = () => {
       raf = requestAnimationFrame(poll);
-      const now = new Set<string>();
-      for (const g of gamepads()) g.buttons.forEach((b, i) => { if (b.pressed) now.add(`${g.index}:${i}`); });
-      first ??= now;
-      for (const n of now) if (!first.has(n)) { bindPad(wait.action, Number(n.split(':')[1])); setWait(null); return; }
-      for (const n of [...first]) if (!now.has(n)) first.delete(n);
+      const now = pressed();
+      for (const n of now) if (!held.has(n)) { bindPad(wait.action, Number(n.split(':')[1])); setWait(null); return; }
+      for (const n of held) if (!now.has(n)) held.delete(n);
     };
     if (wait.kind === 'pad') raf = requestAnimationFrame(poll);
     return () => { removeEventListener('keydown', key, true); cancelAnimationFrame(raf); };
   }, [wait, bindKey, bindPad]);
   const cell = (kind: 'key' | 'pad', player: 0 | 1, action: Action, text: string) => {
     const on = wait?.kind === kind && wait.player === player && wait.action === action;
-    return <button type="button" className={`min-h-10 w-full px-2 ${on ? 'bg-signal text-white' : 'bg-[#232730] hover:bg-[#30353f]'}`} data-capture={on ? '' : undefined} aria-label={`${ACTION_LABEL[action]}, ${kind === 'pad' ? 'Gamepad' : `Tastatur ${player + 1}`}: ${text}`} onClick={() => setWait(on ? null : { kind, player, action })}>{on ? (kind === 'pad' ? 'Knopf drücken' : 'Taste drücken') : text}</button>;
+    return <button type="button" className={`min-h-10 w-full px-2 ${on ? 'bg-signal text-white' : 'bg-[#232730] hover:bg-[#30353f]'}`} data-capture={on ? '' : undefined} aria-label={`${ACTION_LABEL[action]}, ${kind === 'pad' ? 'Gamepad' : `Tastatur ${player + 1}`}: ${text}`} onClick={() => setWait(on ? null : { kind, player, action, held: pressed() })}>{on ? (kind === 'pad' ? 'Knopf drücken' : 'Taste drücken') : text}</button>;
   };
   return (
     <>

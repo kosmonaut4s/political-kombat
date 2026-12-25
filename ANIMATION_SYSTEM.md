@@ -52,16 +52,26 @@ Beide Kämpfer wissen voneinander. Trifft im selben Bild etwas auf den anderen K
 
 ### Hängende Arme
 
-Ein Arm, der nur herunterhängt, folgt eigenen Regeln (`HANG` und `LEAN` in `arms.ts`). Vorher standen die Arme im lockeren Stand ab: Die Hände waren im Mittel 10,8 cm weiter außen als die Schultern, bei Trump 14,7 cm. Vier Ursachen kamen zusammen:
+Ein Arm, der nur herunterhängt, folgt eigenen Regeln (`HANG` und `LEAN` in `arms.ts`). Vorher standen die Arme im lockeren Stand ab. Sechs Ursachen kamen zusammen:
 
 | Ursache | Änderung |
 | --- | --- |
-| Das Ziel der Hand lag seitlich neben der Hüfte, also dort, wo Jacken am breitesten sind | es liegt näher am Körper und etwas weiter vorn |
+| Das Ziel der Hand lag seitlich neben der Hüfte, also dort, wo Jacken am breitesten sind | es liegt näher am Körper, fast senkrecht unter der Schulter |
 | Die Selbstkollision schob das Ziel bei breiten Figuren weiter nach außen | ein hängender Arm liegt an der Jacke an, Ärmel und Stoff geben dabei höchstens rund 3 cm nach |
 | Das Ziel richtete sich nur nach der Körpergröße. Für die meisten Arme war es zu weit weg, sie waren ganz durchgestreckt | es richtet sich nach der Länge des eigenen Arms |
 | Nur der ganze Arm konnte der Jacke ausweichen, und die Hand drehte sich dabei mit | der Ellbogen weicht aus, die Hand behält ihre Richtung |
+| Wer zur Seite sah, drehte die Schultern bis zu 22°, die Ziele der Hände blieben stehen. Ein Arm schwebte dann vor dem Bauch | hängende Arme gehen mit den Schultern mit (`attention.ts`) |
+| Hielt die Jacke eine Hand kurz fern, galt der Arm nicht mehr als hängend und kam nicht zurück | ob ein Arm hängt und wie weit er gestreckt ist, entscheidet die Pose und nicht der Ort, an dem die Hand gerade ist |
 
-Jetzt sind die Hände im Mittel 3,6 cm weiter außen als die Schultern, höchstens 5,9 cm (Söder).
+Gemessen über drei Sekunden im lockeren Stand, Mittel aller fünfzehn Figuren, Handgelenk gegen Schultergelenk:
+
+| | vorher | erster Versuch | jetzt |
+| --- | --- | --- | --- |
+| Hand weiter außen | 17,0 cm | 8,7 cm | 9,6 cm |
+| Hand weiter vorn | 11,6 cm | 20,7 cm | 11,5 cm |
+| Ellbogen gebeugt | 9° | 20° | 23° |
+
+Der erste Versuch holte die Arme nur seitlich heran und ließ sie dafür vorn stehen. Aufgefallen ist das erst auf Bildern vom Einzug.
 
 ### Kontrollierter Sturz
 
@@ -97,9 +107,9 @@ Gemessen mit allen fünfzehn Figuren in denselben Kampfsituationen, gegen Lindne
 
 | | 0.4.0 | 0.5.0 |
 | --- | --- | --- |
-| Stellen insgesamt | 263 | 82 |
-| davon ab 5 cm | 152 | 26 |
-| davon ab 8 cm | 80 | 2 |
+| Stellen insgesamt | 263 | 89 |
+| davon ab 5 cm | 152 | 31 |
+| davon ab 8 cm | 80 | 3 |
 | davon ab 12 cm | 43 | 1 |
 | Hüfte fällt oder steigt um mehr als 4 cm je Bild | 244, bis 26,7 cm | 91, bis 4,5 cm |
 
