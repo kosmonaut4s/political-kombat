@@ -393,7 +393,12 @@ export class FightView {
       f.update({ prev: prev.f[i], cur: cur.f[i], alpha: cur.flash > 0 && i !== cur.flashBy ? 1 : alpha, df: frozen ? 0 : df, dt, time: t, freeze: cur.freeze, target: { x: o.x, eye: o.eye + o.y }, foe: o.body, scene, transform: this.xf[i], face });
     }
     }
-    for (const f of this.fighters) this.steps.hear(f, 1, (f.x - this.camera.cam.position.x) * 0.12);
+    for (const f of this.fighters) {
+      const pan = (x: number) => (x - this.camera.cam.position.x) * 0.12, floor = f.body.tool.thud();
+      this.steps.hear(f, 1, pan(f.x));
+      // the head of a hammer has come down on the ground
+      if (floor) { this.fx.dust(floor.x, 1.3); this.camera.shake(0.26); this.o.sound('fall', 0.75, pan(floor.x), 0.8); }
+    }
 
     for (const { e, dir } of this.impacts) {
       let x = e.x, y = e.y;

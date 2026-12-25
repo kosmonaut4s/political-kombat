@@ -17,6 +17,8 @@ import { feather, helix, leaflet, pane } from './shapes';
 export const TAU = Math.PI * 2;
 export const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v));
 export const ease = (v: number): number => 1 - (1 - clamp(v)) ** 3;
+/** strength of a light on the figures up to which it is taken as it is */
+const BRIGHT = 4;
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
@@ -226,8 +228,11 @@ export class WorldKit {
     for (let i = 0; i < 18; i++) { const u = i / 17, k = Math.sin(u * Math.PI); this.kit.point(mix(from.x, to.x, u), mix(from.y, to.y, u) + k * bend, mix(from.z, to.z, u), wide * (0.12 + 0.88 * k), a); }
     this.kit.close();
   }
-  /** Light on the figures. It stands a good way in front of them, otherwise whatever is next to it burns out to white. */
-  lamp(p: P3, c: Color, power: number) { if (this.light > 0 && power > 0.05) this.fx.lamp(c, p.x, p.y, p.z + 0.95, power * 0.9 * this.light); }
+  /**
+   * Light on the figures. It stands a good way in front of them, otherwise whatever is next to it burns out to white, and above a certain strength
+   * it grows more and more slowly: a hit has to light up the faces of both, but what they do with them must still be visible.
+   */
+  lamp(p: P3, c: Color, power: number) { const k = power * 0.9 * this.light; if (k > 0.045) this.fx.lamp(c, p.x, p.y, p.z + 0.95, k > BRIGHT ? BRIGHT * (1 + Math.log(k / BRIGHT)) : k); }
 
   // ---------------------------------------------------------------- things
   rock(x: number, y: number, z: number, size: number, turn: number, glow: Color, heat: number) { this.kit.rock(v0.set(x, y, z), size, turn, glow, heat, this.stones++); }
@@ -249,10 +254,12 @@ export class WorldKit {
   /** Sparks and spikes that fly off a point. `sign`: into one direction only. */
   burst(m: Moment, at: P3, p: number, o: { count: number; col: Color; hot: Color; rad?: number; drag?: number; gravity?: number; sign?: number; dust?: boolean }) {
     const { rad = 2, drag = 2, gravity = 1.3, sign = 0, dust = false, col, hot } = o, { size: s, motion } = m, n = Math.min(m.dice.length, Math.round(o.count * this.density));
+    // all of them start at one point: while they still lie on top of each other each one gives less light, or they hide the blow behind a white ball
+    const apart = dust ? 1 : Math.min(1, 0.22 + p * 4);
     for (let i = 0; i < n; i++) {
       const [a0, k, j, l, q, b] = m.dice[i], life = 0.31 + q * 0.69; if (p > life) continue;
       const a = sign ? (sign > 0 ? 0 : Math.PI) + (k - 0.5) * 2.2 : a0, d = rad * (0.23 + j * 0.77) * s * (0.07 + (1 - (1 - p) ** drag) * motion), lift = (p * 2.8 * l + (0.045 + k * 0.1) - gravity * p * p) * s * motion;
-      const alpha = (1 - p / life) ** 1.6 * (dust ? 0.45 : 1) * m.fade;
+      const alpha = (1 - p / life) ** 1.6 * (dust ? 0.45 : apart) * m.fade;
       this.mote(at.x + Math.cos(a) * d, Math.max(0.06, at.y + lift), at.z + Math.sin(a) * d * 0.67, b > 0.57 ? hot : col, (0.11 + (dust ? 0.41 : 0.22) * l) * s, alpha, Math.sin(a) * 1.15 + a * 0.58, dust ? 1 : 0);
       if (!dust && i % 3 === 0) { const rr = d * 0.63, len = s * (0.15 + q * 0.68) * (1 - p), cx = Math.cos(a), cy = Math.sin(a), cz = (l - 0.5) * 0.75; this.ray(at.x + cx * rr, at.y + cy * rr * 0.89, at.z + cz * rr, cx * len, cy * len, cz * len, (0.005 + 0.015 * k) * s, b > 0.5 ? hot : col, alpha * 0.83); }
     }

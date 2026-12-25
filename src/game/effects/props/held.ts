@@ -1,9 +1,13 @@
 import type { PropId } from '@/game/combat/types';
 
-export interface HeldMount { scale: number; position: [number, number, number]; rotation: [number, number, number] }
+export interface HeldMount {
+  scale: number; position: [number, number, number]; rotation: [number, number, number];
+  /** A head across the shaft, in the units of the model: its middle above that of the model, half its length and its radius. */
+  head?: readonly [at: number, half: number, radius: number];
+}
 /** Mount for the right hand: `position` is already in metres, apply scale, rotation, then position. */
 export const HELD: Partial<Record<PropId, HeldMount>> = {
-  hammer: { scale: 1.3, position: [0, 0.47, 0], rotation: [0, 0, 0] },
+  hammer: { scale: 1.15, position: [0, 0.415, 0], rotation: [0, 0, 0], head: [0.297, 0.392, 0.212] },
   mug: { scale: 0.4, position: [0, 0.02, 0.168], rotation: [0, Math.PI / 2, 0] },
   pretzel: { scale: 0.85, position: [0, 0.34, 0], rotation: [0, 0, 0] },
   chart: { scale: 0.7, position: [0, 0.33, 0], rotation: [0, 0, 0] },

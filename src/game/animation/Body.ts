@@ -278,7 +278,11 @@ export class Body implements Lead {
     rig.apply(this.shown, dt);
     // now that the joints are bent it shows whether something has got into the opponent after all: then once more, with the goals moved out
     if (this.foe && this.touches(this.foe)) { this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true); }
-    if (this.tool.k > 0) { const o = this.foe && Math.abs(this.foe.x - this.x) < 2.3 ? this.foe : null; this.tool.meet(this.grip(p1), root.matrixWorld, i.dt * 60, o && o.solid, o ? o.joint('neck_01', low) : low); }
+    if (this.tool.k > 0) {
+      // a blow that has knocked somebody away lies against them while the picture stands still, then it goes on down
+      const o = this.foe && Math.abs(this.foe.x - this.x) < 2.3 ? this.foe : null, flung = this.tool.touched && o?.f?.state === 'LAUNCHED';
+      this.tool.meet(this.grip(p1), root.matrixWorld, i.dt * 60, !o || (flung && i.freeze <= 0) ? null : flung ? o.torso : o.solid, o ? o.joint('neck_01', low) : low);
+    }
     for (const s of SIDES) { slack.reached('hand', s, rig.arms[s].wrist, this.push[`hand_${s}`]); slack.reached('foot', s, rig.legs[s].ankle, this.push[`foot_${s}`]); }
     group.updateMatrixWorld(true);
     for (const s of SIDES) {
@@ -329,7 +333,7 @@ export class Body implements Lead {
       const by = foe?.f?.state === 'ATTACKING' && foe.f.move ? foe.def.moves[foe.f.move].anim : null, hit = !i.scene && !jump && by && by !== 'powerup' && by !== 'throw' && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN');
       if (foe && hit && this.ready) this.crowded = clamp(this.crowded + clamp((SHORT.has(by) ? 0.56 : 0.64) * this.rig.scale - Math.abs(foe.joint('pelvis', p0).x - this.joint('pelvis', p1).x), -0.03, 0.05), 0, 0.24);
       else this.crowded = 0;
-      off.x.step(-f.facing * this.crowded, hit ? 24 : 8, 1, i.freeze > 0 && hit ? i.dt : dt); off.z.step(0, 8, 1, dt); this.x += off.x.x;
+      off.x.step(-f.facing * (this.crowded + this.tool.apart), hit ? 24 : this.tool.apart > 0 ? 15 : 8, 1, i.freeze > 0 && hit ? i.dt : dt); off.z.step(0, 8, 1, dt); this.x += off.x.x;
       return;
     }
     if (!began) { prepareThrow(held ? foe.throws : this.throws, foe.anim.stance, this.anim.stance); this.was.x = was - this.x; this.was.z = off.z.x; }
@@ -345,19 +349,26 @@ export class Body implements Lead {
 
   /** Something swung with both hands leads them. */
   private wield(m: MoveDef | undefined, f: FighterState, i: BodyFrame) {
-    const { tool, rig: { arms: { grasp }, scale }, facing } = this, mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : i.alpha)), frames = i.dt * 60;
-    if (m && tool.begin(m.anim, m.prop, `${m.id}${f.chain}`, timing(m), mf, facing, frames, i.freeze > 0 && this.touching)) tool.lead(this.shown, scale, this.foe ? Math.abs(this.foe.x - this.x) : null, frames);
+    const { tool, rig: { arms: { grasp }, scale }, facing } = this, mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : i.alpha)), frames = i.dt * 60, back = -this.off.x.x * facing;
+    const dist = this.foe ? Math.abs(this.foe.x - this.x) - back : 0, hit = m?.hits[0];
+    if (m && tool.begin(m.anim, m.prop, `${m.id}${f.chain}`, timing(m), mf, facing, frames, i.freeze > 0 && this.touching)) tool.lead(this.shown, scale, this.foe ? dist - (hit ? advance(m, hit, mf, dist) : 0) : null, frames, back);
     else tool.end();
     for (const s of SIDES) { const k = s === (facing < 0 ? 'l' : 'r') ? tool.k : tool.both; grasp[s].k = k; grasp[s].dir.copy(tool.dir); if (k > 0) this.slack.firm[s] = Math.max(this.slack.firm[s], k); }
   }
   /** Where the fist closes around something that is held, on the stage. */
-  private grip(out: Vector3): Vector3 { const s = this.facing < 0 ? 'l' : 'r', j = this.rig.joints; return out.copy(j.pos.get(`middle_01_${s}`)!).lerp(j.pos.get(`hand_${s}`)!, 0.12).applyMatrix4(this.root.matrixWorld); }
-  /** The far end of something that is swung with both hands, on the stage. */
-  toolEnd(out: Vector3): Vector3 { return out.copy(this.tool.dir).transformDirection(this.root.matrixWorld).multiplyScalar(this.tool.length).add(this.grip(p1)); }
+  private grip(out: Vector3): Vector3 {
+    const { rest, pos, turn } = this.rig.joints, s = this.facing < 0 ? 'l' : 'r', hand = `hand_${s}`;
+    // fingers have no place of their own among the joints: it follows from the hand
+    return out.copy(rest.get(`middle_01_${s}`)!).sub(rest.get(hand)!).multiplyScalar(0.88).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!).applyMatrix4(this.root.matrixWorld);
+  }
+  /** What strikes of something that is swung with both hands, on the stage: its far end or the middle of its head. */
+  toolEnd(out: Vector3): Vector3 { return out.copy(this.tool.dir).transformDirection(this.root.matrixWorld).multiplyScalar(this.tool.strikes).add(this.grip(p1)); }
   /** Middle between the feet on the stage. */
   get place(): Vector3 { return this.group.position; }
   /** This body as an obstacle for something on the stage. */
   readonly solid: Obstacle = (p, r) => this.gap(p.applyMatrix4(this.slack.inverse), r);
+  /** The same without arms and legs: those of somebody who has been knocked away do not hold up a hammer. */
+  readonly torso: Obstacle = (p, r) => (this.rig.trunk ? Math.min(NEAR, this.rig.trunk.distance(p.applyMatrix4(this.slack.inverse)) - r) : NEAR);
 
   /** Whoever is stopped in the middle of a jump does not stand on the ground from one picture to the next. */
   private comeDown(f: FighterState, prev: FighterState, jump: boolean, dt: number) {

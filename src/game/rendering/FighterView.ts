@@ -95,11 +95,11 @@ export class FighterView {
   pulse(color: string, k = 1) { this.flash = k; this.flashColor.set(color); }
 
   private showProp(id: PropId | null, floating: boolean, dt: number, time: number) {
-    if (id !== this.shown) {
+    if (id && id !== this.shown) {
       if (this.shown) this.held.get(this.shown)!.box.visible = false;
       this.shown = id;
       this.pop = 0;
-      if (id && !this.held.has(id)) {
+      if (!this.held.has(id)) {
         const inst = createProp(id, this.cfg.accent), box = new Group(), m = HELD[id];
         if (m && !floating) { inst.object.scale.setScalar(m.scale); inst.object.rotation.set(...m.rotation); inst.object.position.set(...m.position); }
         inst.object.traverse((o: Object3D) => { o.castShadow = true; });
@@ -108,9 +108,11 @@ export class FighterView {
         this.held.set(id, { inst, box, mount: !!m && !floating });
       }
     }
-    if (!id) return;
-    const h = this.held.get(id)!;
-    this.pop = Math.min(1, this.pop + dt * 9);
+    if (!this.shown) return;
+    const h = this.held.get(this.shown)!;
+    // nothing vanishes from one picture to the next: it shrinks in the hand
+    this.pop = Math.min(1, this.pop + (id ? dt : -dt) * 9);
+    if (this.pop <= 0 && !id) { h.box.visible = false; this.shown = null; return; }
     const e = 1 + 1.7 * (this.pop - 1) ** 3 + 0.7 * (this.pop - 1) ** 2; // small overshoot
     h.box.visible = true;
     h.box.scale.setScalar(Math.max(0.001, e));
@@ -119,7 +121,7 @@ export class FighterView {
       const g = this.direction < 0 ? this.grip.l : this.grip.r, { tool } = this.body;
       if (h.box.parent !== g) g.add(h.box);
       // a tool with a way of its own is only carried by the hand
-      if (tool.k > 0) h.box.quaternion.copy(g.getWorldQuaternion(qa)).invert().multiply(this.model.root.getWorldQuaternion(qb)).multiply(tool.turn); else h.box.quaternion.identity();
+      if (tool.k > 0) h.box.quaternion.copy(g.getWorldQuaternion(qa)).invert().multiply(this.model.root.getWorldQuaternion(qb)).multiply(tool.turn); else if (id) h.box.quaternion.identity();
     } else {
       if (h.box.parent !== this.group) this.group.add(h.box);
       h.box.position.set(this.direction * 0.62, 1.2 + Math.sin(time * 3) * 0.03, 0.12);

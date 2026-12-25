@@ -9,11 +9,11 @@ const tmp = new Vector3(), low = new Vector3();
 const ground = (v: Vector3, h = 0.035): Vector3 => low.set(v.x, h, v.z);
 
 const kanzlerblock: Painter = (k, m) => {
-  const { hand, off, source, aim, at, size: s, fade, p, t } = m, yaw = Math.atan2(aim.x * 0.72, Math.abs(aim.x) * 0.55 + aim.z * 0.6);
+  const { hand, off, source, aim, size: s, fade, p, t } = m, yaw = Math.atan2(aim.x * 0.72, Math.abs(aim.x) * 0.55 + aim.z * 0.6);
+  // half a metre in front of the chest, but never on the far side of somebody who stands close
+  const ahead = Math.min(0.49, Math.abs(m.target.x - source.x) * 0.5);
+  tmp.set(source.x + aim.x * ahead, clamp((hand.y + off.y) * 0.5, 0.77, 1.97), source.z + aim.z * ahead + 0.1);
   if (m.start) {
-    // half a metre in front of the chest, but never on the far side of somebody who stands close
-    const ahead = Math.min(0.49, Math.abs(m.target.x - source.x) * 0.5);
-    tmp.set(source.x + aim.x * ahead, clamp((hand.y + off.y) * 0.5, 0.77, 1.97), source.z + aim.z * ahead + 0.1);
     k.orbit(m, hand, 44, 0.27, 0.38, C.blue, C.cyan, 7); k.orbit(m, off, 32, 0.22, 0.27, C.blue, C.gold, -7);
     k.aura(hand, 0.48 * s, C.blue, 0.89 * p * fade, t); k.aura(off, 0.37 * s, C.blue, 0.68 * p * fade, t);
     k.barrier(tmp, s * (0.27 + 0.46 * ease(p)), s * (0.35 + 0.62 * ease(p)), yaw, -aim.x * 0.075, C.blue, smooth(0.13, 0.64, p) * fade * (k.layers === 2 ? 0.78 : 1.04), t);
@@ -21,12 +21,13 @@ const kanzlerblock: Painter = (k, m) => {
     k.lamp(tmp, C.blue, (0.7 + p * 6) * fade);
     return;
   }
-  const a = fade * (1 - p);
+  // whoever goes on through the blow takes the shield along: nothing stays hanging in the air behind them
+  const a = fade * (1 - p), at = low.copy(m.at); if ((tmp.x - at.x) * aim.x > 0) at.x = tmp.x;
   k.barrier(at, s * (0.71 + 0.22 * p), s * (0.95 + 0.3 * p), yaw, -aim.x * 0.08, C.blue, a * 0.79, t);
   for (let i = 0; i < k.layers - 1; i++) k.ring(at, s * (0.38 + (1.23 + i * 0.32) * ease(p)), i % 2 ? C.gold : C.cyan, a * (0.89 - i * 0.21), t, yaw);
   k.burst(m, at, p, { count: 146, col: C.blue, hot: C.cyan, rad: 1.64, gravity: 1.63, sign: Math.sign(aim.x) || 1 });
   k.burst(m, at, p * 0.95, { count: 49, col: C.blue, hot: C.gold, rad: 0.93, gravity: 0.55 });
-  k.aura(at, s * (0.68 + p * 0.57), C.blue, a * 0.91, t); k.lamp(at, C.cyan, (1 - p) ** 3 * 22 * fade);
+  k.aura(at, s * (0.68 + p * 0.57), C.blue, a * 0.6, t); k.lamp(at, C.cyan, (1 - p) ** 3 * 22 * fade);
 };
 
 const gruenerWirbel: Painter = (k, m) => {

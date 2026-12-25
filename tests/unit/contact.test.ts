@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { otherHand, reachOf, strokeOf } from '@/game/animation/aim';
 import { type Limb, strikingLimb } from '@/game/animation/Animator';
+import { BARREL } from '@/game/animation/tool';
 import { getCharacter } from '@/game/characters/roster';
 import { Btn, type MoveDef } from '@/game/combat/types';
 import { Puppet, readMotion, Stage } from './stage';
@@ -38,6 +39,15 @@ function between(a: Puppet, b: Puppet, m: MoveDef, limb: Limb, facing: number): 
   for (const t of [0.7, 0.85, 1]) d = Math.min(d, b.body.solid(a.joint(`calf_${s}`, p).lerp(a.joint(limb, q), t), 0.045 * k));
   return d;
 }
+/** The head of a hammer as it is drawn: metres to the body of the opponent, and from its lowest edge to the ground. */
+function hammer(a: Puppet, b: Puppet): { body: number; ground: number } {
+  const { dir, go, half, thick } = a.body.tool, place = a.turned.matrixWorld, mid = a.body.toolEnd(new Vector3()), up = dir.clone().transformDirection(place), face = go.clone().transformDirection(place), side = new Vector3().crossVectors(up, face);
+  const spot = (u: number, v: number, w: number) => p.copy(mid).addScaledVector(face, u * half).addScaledVector(up, v * thick).addScaledVector(side, w * thick);
+  let body = Infinity, ground = Infinity;
+  for (const [u, v, w, r] of BARREL) body = Math.min(body, b.body.solid(spot(u, v, w), r));
+  for (const u of [-1, 1]) for (let i = 0; i < 12; i++) ground = Math.min(ground, spot(u, Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)).y);
+  return { body, ground };
+}
 /** Plays the keys of both and calls back in every frame. */
 function play(st: Stage, mine: Keys, theirs: Keys, see: (r: ReturnType<Stage['tick']>) => void) {
   const at = (keys: Keys, i: number) => { for (const [mask, n] of keys) { if (i < n) return mask; i -= n; } return 0; }, n = mine.reduce((s, [, f]) => s + f, 0);
@@ -55,9 +65,10 @@ function contacts(a: Puppet, b: Puppet, gap: number, keys: Keys): Contact[] {
     if (!m || m.projectile || !m.hits.length) { before = Infinity; open.length = 0; return; }
     let d = Infinity;
     if (m.prop) {
-      // a tool touches with its whole length
-      const { dir, length, k } = a.body.tool;
-      if (k > 0) { a.joint(`hand_${f.facing < 0 ? 'l' : 'r'}`, p); const way = dir.clone().transformDirection(a.turned.matrixWorld); for (let u = 0.3; u <= 1; u += 0.05) d = Math.min(d, b.body.solid(q.copy(p).addScaledVector(way, u * length), 0.05)); }
+      // a tool touches with its whole length, a hammer with its head
+      const { dir, length, k, thick } = a.body.tool;
+      if (k > 0 && thick > 0) d = hammer(a, b).body;
+      else if (k > 0) { a.joint(`hand_${f.facing < 0 ? 'l' : 'r'}`, p); const way = dir.clone().transformDirection(a.turned.matrixWorld); for (let u = 0.3; u <= 1; u += 0.05) d = Math.min(d, b.body.solid(q.copy(p).addScaledVector(way, u * length), 0.05)); }
     } else d = between(a, b, m, limbOf(a, m, f.mf, f.facing), f.facing);
     d *= 100;
     for (const e of r.events) if (e.t === 'hit' && e.by === 0 && e.move === m.id) { const c = { what: `${m.id} (${m.anim}) from ${(st.s.f[1].x - f.x).toFixed(2)} m`, gap: Math.min(d, before) }; out.push(c); open.push({ c, n: m.prop ? 5 : 3 }); }
@@ -106,6 +117,27 @@ describe('blows land where the picture shows them', () => {
     for (const keys of SPECIALS) for (const g of [0.85, 1.3]) all.push(...contacts(a, b, g, keys).filter((c) => ![...ELSE].some((n) => c.what.includes(`(${n})`))));
     expect(all.length).toBeGreaterThan(24);
     expect(all.filter((c) => c.gap > 7)).toEqual([]);
+  });
+
+  it.each([['merz', 'scholz'], ['merz', 'soeder'], ['habeck', 'scholz'], ['habeck', 'merkel']])('the hammer of %s meets %s with its head and goes on into the ground, a guard holds it', (one, two) => {
+    for (const gap of [0.85, 1.1, 1.4, 1.7]) for (const guard of [0, BLOCK]) {
+      const a = new Puppet(one), b = new Puppet(two), st = new Stage(a, b, gap), what = `gap ${gap}, ${guard ? 'guard' : 'hit'}`, after: ReturnType<typeof hammer>[] = [];
+      let met = false, touched = false, stop = 0;
+      play(st, [[0, 1], [SPECIAL | DOWN, 3], [0, 70]], [[guard, 74]], (r) => {
+        const landed = r.events.some((e) => (e.t === 'hit' || e.t === 'block') && e.by === 0);
+        if (landed) { met = true; touched = a.body.tool.touched; }
+        if (!met || a.body.tool.k < 0.99) return;
+        after.push(hammer(a, b)); if (r.s.freeze > 0) stop = after.length;
+      });
+      expect(touched, `${what}: touches in the picture of the hit`).toBe(true);
+      // whoever is hit snaps back in the same picture, the hammer follows in the next ones
+      const still = after.slice(0, stop).map((x) => x.body * 100).sort((x, y) => x - y);
+      expect(after[0].body * 100, `${what}: from the body in the picture of the hit, cm`).toBeLessThan(8);
+      expect(Math.abs(still[still.length >> 1]), `${what}: from the body while the picture stands still, cm`).toBeLessThan(4);
+      expect(still[0], `${what}: inside the body while the picture stands still, cm`).toBeGreaterThan(-8);
+      const low = Math.min(...after.map((x) => x.ground)) * 100;
+      if (guard) expect(low, `${what}: held above the ground, cm`).toBeGreaterThan(50); else { expect(low, `${what}: down on the ground, cm`).toBeLessThan(2); expect(low, `${what}: not through the ground, cm`).toBeGreaterThan(-7); }
+    }
   });
 
   it.each(['merkel', 'merz', 'soeder', 'gysi', 'zelensky'])('whoever jumps onto %s lands on the shoulders with both feet and gets off again', (foe) => {

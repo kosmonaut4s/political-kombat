@@ -143,6 +143,8 @@ describe('scenes of the story', () => {
       for (const r of ['hero', 'rival'] as Role[]) if (well(w[r]) && h[r]) { const x = Math.abs(h[r]![0]); if (x > worst) worst = x; if (x > 0.93) { lost++; from ||= `${r} ${t.toFixed(1)} s`; } }
     });
     tall.dispose();
+    // a ride that ends at a sign may leave somebody behind for a moment, but no longer than two seconds
+    expect(lost * STEP, `${name}: hochkant aus dem Bild ab ${from}`).toBeLessThan(2);
     notes.push(`${name}: ${t.toFixed(1)} s, Figuren ${near.toFixed(2)} m, Kamera ${close.toFixed(2)} m; hoch: ${worst.toFixed(2)}, ${lost} Bilder ${from}`);
   });
 });
