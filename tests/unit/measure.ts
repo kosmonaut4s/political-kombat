@@ -174,7 +174,7 @@ export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...
     const st = new Stage(p[0], p[1], gap, undefined, end), a1 = mine.flatMap(([m, n]) => Array<number>(n).fill(m)), b1 = (theirs ?? []).flatMap(([m, n]) => Array<number>(n).fill(m));
     const last = [0, 1].map(() => JOINTS.map(() => [new Vector3(), new Vector3()])), quivers = [0, 1].map(() => JOINTS.map(() => new Quiver())), soles = [0, 1].map(() => ({ l: { p: new Float32Array(0), on: false }, r: { p: new Float32Array(0), on: false } }));
     let since = 0;
-    const moved = [0, 0], tips = [0, 0], hangs = [0, 0];
+    const moved = [0, 0], tips = [0, 0], hangs = [{ l: 0, r: 0 }, { l: 0, r: 0 }];
     for (let i = 0; i < 20 + a1.length; i++) {
       const { s, prev, events, scene, xf, landed } = st.tick(a1[i - 20] ?? 0, b1[i - 20] ?? 0);
       since = s.freeze > 0 || landed || events.some((e) => e.t === 'hit' || e.t === 'block' || e.t === 'parry') ? 0 : since + 1;
@@ -218,9 +218,10 @@ export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...
         if (stands) {
           const l = [q.flesh.sole('l'), q.flesh.sole('r')];
           w.see('stands in the air', where, Math.min(...l) * 100, frame);
-          hangs[k] = Math.max(...l) > 0.025 ? hangs[k] + 1 : 0;
-          w.see('foot hangs for', where, hangs[k], frame);
-        } else hangs[k] = 0;
+          // whoever takes one step after the other is not standing on one leg
+          for (const [n, side] of SIDES.entries()) hangs[k][side] = l[n] > 0.025 ? hangs[k][side] + 1 : 0;
+          w.see('foot hangs for', where, Math.max(hangs[k].l, hangs[k].r), frame);
+        } else hangs[k].l = hangs[k].r = 0;
       }
     }
   }

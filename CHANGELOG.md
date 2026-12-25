@@ -11,6 +11,8 @@
 
 **Bewegung**
 * Arme und Füße zittern nicht mehr von Bild zu Bild, die Hüfte sinkt und steigt fließend. Ursachen und Messwerte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)
+* Wer nach vorn ausweicht, taucht vorn oder hinten am Gegner vorbei. Vorher lief die Figur mitten durch ihn hindurch, und danach sprangen beide von einem Bild zum nächsten bis zu 40 cm auseinander
+* Schläge ziehen nicht mehr hinter jemandem her, der gerade ausweicht. Sie gehen ins Leere
 * Hämmer treffen mit dem Kopf statt mit dem Stiel und schlagen danach auf den Boden. Eine Deckung hält sie auf
 * Requisiten verschwinden nicht mehr von einem Bild zum nächsten aus der Hand
 * Im lockeren Stand hängen die Arme neben dem Körper, statt seitlich abzustehen oder vor dem Bauch zu schweben, und die Daumen zeigen nach vorn. Wer den Oberkörper dreht, nimmt die Arme mit. Das gilt im Menü, beim Einzug, in den Story-Szenen und nach dem Kampf
@@ -39,7 +41,7 @@
 * Der Grafikspeicher wird zwischen den Kämpfen ganz wieder frei. Vorher blieben je Runde rund 5 MB liegen; nach langem Spielen hätte ein Handy die Seite neu laden können
 
 **Entwicklung**
-* Die Bewegungsprüfung misst jetzt auch Zittern und Sprünge der Hüfte
+* Die Bewegungsprüfung misst jetzt auch Zittern und Sprünge der Hüfte und spielt drei weitere Lagen: vorn vorbei, hinten vorbei und unter einem Schlag hindurch
 * 642 Logiktests, 33 Browser-Tests, darunter vier mit nachgebildetem Controller
 
 Spielstände und Einstellungen aus früheren Fassungen bleiben gültig.

@@ -72,6 +72,12 @@ const HEADS = 0.27;
 const LANE = { from: 1.3, over: 0.4, wide: 0.13 };
 /** metres a side step goes to the side */
 const ASIDE = 0.58;
+/** diving past somebody: metres between the middles of both bodies on the way, more in front of a chest with its arms than behind a back; how far such a dive goes; the distance at which there is room for both on one line again; metres the other one makes room */
+const PAST = { back: 0.7, front: 0.86, goes: 1.42, clear: 0.74, room: 0.12 };
+/** metres per frame a body may move more than its speed says; what is more than that comes from the simulation, which has moved two bodies out of each other */
+const SHOVE = 0.05;
+/** states in which the simulation does so */
+const SHOVED: ReadonlySet<FighterState['state']> = new Set(['IDLE', 'WALKING', 'RUNNING', 'CROUCHING', 'BLOCKING', 'HITSTUN', 'BLOCKSTUN', 'ATTACKING', 'JUMPING', 'GETTING_UP']);
 /** metres a fist or foot stays with the place it has hit when that is knocked away */
 const FOLLOW = 0.14;
 /** metres a limb that has got into somebody is moved out at most in one picture: what is deeper comes free with them */
@@ -83,6 +89,13 @@ const PLACES: Record<Exclude<Spot, 'shin' | 'ankle'>, readonly [joint: string, u
   face: ['head', -0.015, 0.03, 0.08], jaw: ['head', -0.055, 0.03, 0.07], chin: ['head', -0.09, 0.05, 0.03], chest: ['spine_03', 0.04, 0.03, 0.11], belly: ['spine_01', 0.06, 0.03, 0.11],
 };
 const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), way3 = new Vector3(), way4 = new Vector3(), way5 = new Vector3(), low = new Vector3(), n = new Vector3(), dir = new Vector3(), q0 = new Quaternion();
+const TURN = Math.PI * 2;
+/** radians per second a body turns round at most, and how much longer the way past the camera may be */
+const SPIN = 34, LONG = 4.2;
+/** radians by which a body turns after somebody who dives past it */
+const GLANCE = 0.42;
+/** Everybody turns round past the camera, unless that is much the longer way: whoever has gone past the other one keeps an eye on them. */
+const shortest = (by: number, most: number): number => (Math.abs(by) > most ? by - Math.sign(by) * TURN : by);
 const vectors = (): Record<Limb, Vector3> => ({ hand_l: new Vector3(), hand_r: new Vector3(), foot_l: new Vector3(), foot_r: new Vector3() });
 /** blows whose hand does not strike itself: the elbow or the shoulder does */
 const SHORT = new Set(['elbow', 'shoulder']);
@@ -101,6 +114,11 @@ export class Body implements Lead {
   z = 0;
   private readonly sideways = new Spring();
   private lane = 0;
+  /** metres out of the way while somebody dives past the other one, 0 as soon as there is room again */
+  private past = 0;
+  /** metres between where the simulation has put this body at once and where it still is on its way there, and the place of the last picture */
+  private readonly shoved = new Spring();
+  private placed = 0;
   private readonly side: 1 | -1;
   readonly height: number;
   readonly eye: number;
@@ -218,6 +236,7 @@ export class Body implements Lead {
     this.x = prev.x + (f.x - prev.x) * a;
     this.y = prev.y + (f.y - prev.y) * a;
     this.y -= Math.min(this.sink, this.y * 0.6);
+    this.comeApart(f, jump || seized || !!i.scene, df, df > 0 ? dt : 0);
     this.x += this.aside;
     this.comeDown(f, prev, jump, df > 0 ? dt : 0);
     this.partner(f, i, was, jump, df > 0 ? dt : 0);
@@ -225,8 +244,7 @@ export class Body implements Lead {
     if (f.facing !== this.facing) { this.facing = f.facing; this.anim.flip(); }
     this.stepAside(f, a, jump || !!i.scene, df > 0 ? dt : 0);
     // whoever stands beside the line of attack still faces the other one
-    const off = this.foe ? this.foe.z - this.z : 0, want = (this.facing * Math.PI) / 2 - this.facing * Math.atan2(off, Math.max(0.7, Math.abs(i.target.x - this.x)));
-    this.yaw = jump ? want : damp(this.yaw, want, 17, dt);
+    this.turn(f, i.target.x, jump, dt);
     if (jump) { feet.reset(); slack.reset(); rig.settle(); this.catch.drop(); for (const l of LIMBS) { this.fix[l].set(0, 0, 0); this.steady[l].fix.reset(); this.steady[l].push.reset(); } }
 
     const carries = !!this.foe && this.foe.perch > 0.5, shake = i.freeze > 0 && !carries && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN') ? Math.sin(time * 190) * Math.min(0.013, 0.004 * i.freeze) : 0;
@@ -310,10 +328,41 @@ export class Body implements Lead {
   }
   private readonly trod = { x: 0, z: 0, known: false };
 
+  /** Turns the body to whoever stands across from it. */
+  private turn(f: FighterState, x: number, jump: boolean, dt: number) {
+    const { foe, facing } = this, on = f.state === 'DODGING' && this.past > 0 && foe, off = foe ? foe.z - this.z : 0;
+    const beside = Math.atan2(off, Math.max(0.7, Math.abs(x - this.x))), passing = !!foe && (this.past > 0 || foe.past > 0);
+    // while one of them goes past the other only the eyes follow: the feet stay on the line, on which they stand again in a moment
+    let want = (facing * Math.PI) / 2 - facing * (passing && f.state !== 'ATTACKING' ? clamp(beside, -GLANCE, GLANCE) : beside);
+    // whoever dives past somebody looks where they are going until they are past, and turns round to them while they get up
+    if (on) want = (foe.x - this.x) * facing > -0.3 ? (facing * Math.PI) / 2 : Math.atan2(foe.x - this.x, off);
+    // a blow that is on its way does not follow somebody who dives past it
+    else if (foe && foe.past > 0 && f.state === 'ATTACKING') want = this.yaw;
+    if (jump) { this.yaw = want; return; }
+    const by = shortest(want - this.yaw, on ? Math.PI : LONG) * (1 - Math.exp(-17 * dt));
+    this.yaw += clamp(by, -SPIN * dt, SPIN * dt);
+    if (Math.abs(this.yaw) > Math.PI) this.yaw -= Math.sign(this.yaw) * TURN;
+  }
+
+  /** Two bodies that have ended up in each other are moved apart by the simulation from one picture to the next. Here they go there. */
+  private comeApart(f: FighterState, jump: boolean, df: number, dt: number) {
+    const s = this.shoved, went = this.x - this.placed, more = went - f.vx * df;
+    this.placed = this.x;
+    if (jump || !this.ready) { s.reset(); return; }
+    // a blow that is still going to land needs the place it was struck from
+    const m = f.state === 'ATTACKING' && f.move ? this.def.moves[f.move] : null, t = m && timing(m);
+    if (df > 0 && SHOVED.has(f.state) && !(t && f.mf <= t.s + t.a) && Math.abs(more) > SHOVE * df && more * went > 0) s.x -= more;
+    this.x += s.step(0, this.y > 0 || (this.foe && this.foe.y > 0) ? 28 : 18, 1, dt);
+  }
+
   /** A side step leaves the line of attack and comes back to it, faster out than back. */
   private stepAside(f: FighterState, a: number, jump: boolean, dt: number) {
-    const s = this.sideways, t = f.sf - 1 + a, out = f.state === 'DODGING' && f.side && t < 19;
-    if (jump) s.reset(); else s.step(out ? f.side * ASIDE * this.rig.scale : 0, out ? 19 : 8.5, out ? 0.9 : 1, dt);
+    const s = this.sideways, t = f.sf - 1 + a, out = f.state === 'DODGING' && f.side && t < 19, ahead = this.foe && !this.thrown ? (this.foe.x - this.x) * this.facing : Infinity;
+    // whoever dives towards the other one goes round them, on the side they are on already, and comes back to the line when there is room
+    if (f.state === 'DODGING') { if (f.dir > 0 && t < 5 && ahead > 0 && !this.past) this.past = Math.max(0, Math.sqrt(Math.max(0, (this.side > 0 ? PAST.front : PAST.back) ** 2 - Math.max(0, ahead - PAST.goes) ** 2)) - 2 * LANE.wide - PAST.room); }
+    else if (jump || Math.abs(ahead) > PAST.clear) this.past = 0;
+    const room = this.past || (this.foe && this.foe.past > 0 && !this.thrown ? PAST.room : 0);
+    if (jump) s.reset(); else s.step((out ? f.side * ASIDE : this.side * room) * this.rig.scale, out ? 19 : this.past ? 30 : room ? 25 : 8.5, out ? 0.9 : 1, dt);
     // both show their chests to the camera, so both have the same leg in front: close to each other these two would need the same place
     const near = this.foe && !this.thrown && !this.catch.ready && !this.foe.catch.ready ? smooth((LANE.from - Math.abs(this.foe.x - this.x)) / LANE.over) : 0;
     this.lane = jump ? near : damp(this.lane, near, 9, dt);

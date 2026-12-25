@@ -49,6 +49,7 @@ export const SITUATIONS: readonly Situation[] = [
   { name: 'Füße gleiten', rules: [
     { what: 'foot slides', says: 'Gehen, Zehen beim Abdrücken', most: 1.6, unit: 'cm', where: /^walk: / },
     { what: 'foot slides', says: 'Stehen, Ducken, Blocken, Springen', most: 1, unit: 'cm', where: /^(idle|crouch|block|jump): / },
+    { what: 'foot slides', says: 'Umdrehen nach dem Vorbeitauchen', most: 8, unit: 'cm', where: /^hits past/ },
     { what: 'foot slides', says: 'Stehen mit Gegner, Ausweichen', most: 6, unit: 'cm', where: state('IDLE', 'WALKING', 'CROUCHING', 'BLOCKING', 'JUMPING', 'DODGING', 'GRABBED') },
     { what: 'foot slides', says: 'Angriff, Rennen, Treffer, Sturz', most: 9.5, unit: 'cm' },
     { what: 'stands in the air', says: 'beide Füße über dem Boden', most: 8, unit: 'cm' },
@@ -66,6 +67,7 @@ export const SITUATIONS: readonly Situation[] = [
   { name: 'Kämpfer dringen ineinander ein', rules: [
     { what: 'body in opponent', says: 'Wurf', most: 30, unit: 'cm', where: /: ATTACKING throw| hits grab|^hits grab/ },
     { what: 'body in opponent', says: 'Spezialangriff, Landung auf den Schultern', most: 20, unit: 'cm', where: /^hits sp/ },
+    { what: 'body in opponent', says: 'Vorbeitauchen am Gegner', most: 18, unit: 'cm', where: /^hits past/ },
     { what: 'body in opponent', says: 'Schlag, Tritt, Block, Konter', most: 15, unit: 'cm' },
   ] },
   { name: 'Skill-Effekte lösen sich von den Figuren', rules: [], test: 'tests/unit/skills.test.ts' },
@@ -75,7 +77,7 @@ export const SITUATIONS: readonly Situation[] = [
     { what: 'step takes', says: 'benommen: bis der Fuß ihn auffängt', most: 60, unit: 'Bilder', where: state('DIZZY') },
     { what: 'step takes', says: 'bis der Fuß ihn auffängt', most: 36, unit: 'Bilder' },
     { what: 'foot hangs for', says: 'benommen: auf einem Bein', most: 52, unit: 'Bilder', where: state('DIZZY') },
-    { what: 'foot hangs for', says: 'auf einem Bein', most: 38, unit: 'Bilder' },
+    { what: 'foot hangs for', says: 'auf einem Bein', most: 20, unit: 'Bilder' },
   ] },
 ];
 

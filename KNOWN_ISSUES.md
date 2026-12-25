@@ -31,6 +31,8 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Arme und Hände drücken in einzelnen Bildern schneller Bewegungen rund fünf Zentimeter in Stoff oder Bauch, an der Achselfalte bis zu 9. Schläge und Tritte dringen im Augenblick des Treffers bis zu 15 cm in den Gegner ein, Würfe bis zu 29 cm auf der abgewandten Seite. Alle Werte stehen in [TESTING.md](TESTING.md).
 * Füße gleiten in schnellen Angriffen, beim Rennen und in Stürzen um bis zu acht Zentimeter je Bild. Im Stehen und Gehen stehen sie fest.
 * An einzelnen Stellen springt ein Arm oder Bein noch für ein Bild um 5 bis 10 cm zur Seite, einmal um 14 cm: die Wade eines Geworfenen in dem Bild, in dem der Wurf ihn loslässt. Gezählt wurden 30 solche Stellen über alle Figuren.
+* Läuft jemand unter einem springenden Gegner hindurch und der landet auf ihm, springt beim Umdrehen ein Fuß für ein Bild um bis zu 64 cm oder gleitet um bis zu 12 cm. Die Körper überschneiden sich dabei kurz um bis zu 16 cm.
+* Taucht jemand aus kürzester Entfernung unter einem Schlag hindurch, der schon läuft, streift er den Gegner und dringt für ein Bild bis zu 17 cm ein.
 * Wer mit einem Hammer zuschlägt und dabei sehr dicht steht, wird bis zu 35 cm weiter hinten gezeichnet, als die Simulation rechnet. Sonst träfe der Stiel statt des Kopfes.
 * Kontert man einen Hammer oder Schläger, greift die Hand nicht danach. Der Konter zählt trotzdem.
 * Der Kampf läuft auf einer Linie. Zur Seite geht es nur mit dem Ausweichschritt (Ausweichen + hoch oder runter), und auch der ändert nur das Bild, nicht die Linie der Simulation. Freies Umkreisen wie in Tekken gibt es nicht.

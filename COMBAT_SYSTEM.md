@@ -44,7 +44,7 @@ Die Trefferzonen sind so lang wie Arme und Beine. Weil die Figuren zwischen 1,65
 ## Ausweichen
 
 * Der Ausweichschritt dauert 26 Bilder. Vom 2. bis zum 17. trifft nichts.
-* Mit der Richtung zum Gegner geht er nach vorn, sonst zurück.
+* Mit der Richtung zum Gegner geht er nach vorn, sonst zurück. Aus der Nähe führt er nach vorn am Gegner vorbei auf dessen andere Seite.
 * Mit hoch oder runter (gleichzeitig oder bis zu vier Bilder später) geht er zur Seite, an Schlägen und Geschossen vorbei. Beide Kämpfer bleiben für die Simulation auf einer Linie; zur Seite bewegt sich nur das Bild. Der Zeitraum ohne Treffer ist derselbe.
 
 ## Eingaben

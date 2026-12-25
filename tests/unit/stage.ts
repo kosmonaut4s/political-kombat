@@ -177,6 +177,10 @@ export const REELS: Reel[] = [
   ['hits block low', 0.9, [[0, 10], ...tap(HK, DOWN, 60)], [[BLOCK | DOWN, 90]]],
   ['parry', 0.9, [[0, 8], [HP, 3], [0, 150]], [[0, 12], [BLOCK, 2], [BLOCK | LP, 3], [0, 150]]],
   ['hits air', 1.1, [[0, 16], ...tap(HP, 0, 140)], [[0, 8], [UP, 3], [0, 150]]],
+  // one of them dives past the other: in front, behind, and below a blow
+  ['hits past', 1, [[DODGE | RIGHT, 3], [0, 70]], [[0, 73]]],
+  ['hits past behind', 1, [[0, 73]], [[DODGE | LEFT, 3], [0, 70]]],
+  ['hits past blow', 1, [[0, 4], [DODGE | RIGHT, 3], [0, 80]], [[HP, 3], [0, 84]]],
 ];
 /** What happens before and after a fight: both entrances, knocked out by a light and by a heavy blow, and every finisher of a figure. */
 export const endings = (id: string): Reel[] => [

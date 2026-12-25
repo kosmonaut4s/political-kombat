@@ -1,5 +1,5 @@
 import { hurtboxes, overlaps, toWorld } from '@/game/combat/boxes';
-import { CLOSE_ENOUGH } from '@/game/combat/constants';
+import { CLOSE_ENOUGH, DODGE_INVULN } from '@/game/combat/constants';
 import type { FighterDef, FighterState, HitDef, MoveDef } from '@/game/combat/types';
 
 /** Parts of the opponent's body a blow is meant for. */
@@ -44,6 +44,9 @@ export function advance(m: MoveDef, h: HitDef, mf: number, dist: number): number
 
 /** Whether a blow is going to meet the opponent the way both of them stand now. `slack` widens the boxes, in metres. */
 export function willMeet(f: FighterState, m: MoveDef, h: HitDef, mf: number, foe: FighterState, def: FighterDef, slack: number): boolean {
+  // whoever dodges gets out of the way: a blow that comes while nothing can harm them is not led after them
+  const till = Math.max(0, h.at - mf);
+  if (foe.state === 'DODGING' && foe.sf + till >= DODGE_INVULN[0] && foe.sf + till + h.dur <= DODGE_INVULN[1]) return false;
   const b = toWorld(h.box, f.x + f.facing * advance(m, h, mf, (foe.x - f.x) * f.facing), f.y, f.facing);
   b.x0 -= slack; b.x1 += slack;
   // somebody who comes down from above gets lower until the blow lands
