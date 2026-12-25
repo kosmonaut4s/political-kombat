@@ -25,7 +25,7 @@ from relax import Relaxed, relax, smooth
 from sleeves import Cloth
 
 cm = 0.01; PHI = np.arange(0, 360, 3.0) * D
-TOP = 0.12  # so far below the shoulder joint sleeve and jacket part, for somebody of 1.75 m
+TOP = 0.085  # so far below the shoulder joint sleeve and jacket part, for somebody of 1.75 m; with 12 cm the cloth between them was a wing under every raised arm
 GRID = 0.0125  # how far the points of the new cloth lie apart
 
 
@@ -290,12 +290,17 @@ def plain(f, m, line):
     if not hasattr(f, 'cloth'): f.cloth = Cloth(f.who, f.uv[f.F])
     v = np.nonzero(np.isin(m.pt[:len(m.nold)], line) & (np.abs(m.nold).sum(1) > 0))[0]; c, q = f.cloth.seen(m.uv[v]); ok = np.maximum(q[:, 0], q[:, 2]) > 110
     c, q = (c[ok], q[ok]) if ok.mean() > 0.3 else (c, q); lum = c @ np.array([0.114, 0.587, 0.299]); ok = lum >= np.percentile(lum, 30)
-    mid, half, *_ = f.cloth.spot(np.median(c[ok], 0), np.median(q[ok], 0), 5); return mid, half
+    # as large as such a spot can be found: ten texels drawn out over a whole armpit have no weave any more and look like rubber
+    c, q = np.median(c[ok], 0), np.median(q[ok], 0); best = None
+    for h in (5, 10, 16, 24, 32, 44, 60):
+        mid, half, near, _, bad = f.cloth.spot(c, q, h); limit = 2 * bad + 4 if best is None else limit
+        if best is None or bad < limit and np.linalg.norm(near - c) < 3: best = mid, half
+    return best
 
 
 def join(m, i, spot):
     """corners and triangles of the new cloth, looking the right way"""
-    a, u, out, fw = i['fr']; mid, half = spot; xy, T, n = i['xy'], i['T'], i['n']; lo, hi = xy.min(0), xy.max(0); uv = (((xy - lo) / (hi - lo)) * 2 - 1) * half + mid; W = m.W; first = {}
+    a, u, out, fw = i['fr']; mid, half = spot; xy, T, n = i['xy'], i['T'], i['n']; lo, hi = xy.min(0), xy.max(0); wide = np.maximum(hi - lo, (hi - lo).max() / 1.6); uv = (xy - (lo + hi) / 2) / wide * 2 * half + mid; W = m.W; first = {}
     for v, p in enumerate(m.pt): first.setdefault(int(p), v)
     for pts, arm in ((i['own'], True), (i['other'], False)):
         nv = len(m.pt); m.uv = np.concatenate([m.uv, uv]); m.nold = np.concatenate([m.nold, np.zeros((len(pts), 3))]); m.sway = None if m.sway is None else np.r_[m.sway, np.zeros(len(pts))]

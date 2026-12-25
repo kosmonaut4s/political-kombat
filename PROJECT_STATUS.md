@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 25. Dezember 2026, Version 0.5.2 (Zwischenversion für Gehen, Schultern, Hände und Kampfhaltung)
+Stand: 25. Dezember 2026, Version 0.5.3 (Zwischenversion: Funde einer unabhängigen Durchsicht von 0.5.2 behoben)
 
 ## Kurzfassung
 
@@ -12,8 +12,8 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | --- | --- |
 | Kampf | Simulation mit 60 Schritten pro Sekunde, 16 Grundangriffe je Figur, Kombos, Abbrüche, Konter, Griff, Ausweichen auch zur Seite, Energie, Ultimates, Runden |
 | Figuren | 15 Figuren, 45 Spezialangriffe, 15 Ultimates, 31 Schlussworte, eigene Haltung, Gangart, Gesten, Auftritt, Sieg und Niederlage |
-| Modelle | alle fünfzehn Figuren aus gelieferten 3D-Modellen, mit Mimik, Blick und umfärbbarer Kleidung; Lindners Farben selbst gemalt; Schultern neu an das Skelett gebunden, Ärmel von der Jacke getrennt, neue Ärmelenden |
-| Hände | ein fein modelliertes Handpaar für alle, nach einer CC0-Vorlage, in Größe, Breite, Hautton und Alter an die Figur angepasst; jeder Finger einzeln beweglich, acht Handformen |
+| Modelle | alle fünfzehn Figuren aus gelieferten 3D-Modellen, mit Mimik, Blick und umfärbbarer Kleidung; Lindners Farben selbst gemalt; Schultern neu an das Skelett gebunden, Ärmel bis kurz unter die Achsel von der Jacke getrennt, neue Ärmelenden |
+| Hände | ein fein modelliertes Handpaar für alle, nach einer CC0-Vorlage, in Größe, Breite, Hautton und Alter an die Figur angepasst; jeder Finger einzeln beweglich, acht Handformen; die Hände umfassen Requisiten, Ärmel und Revers |
 | Bosse | Trump, Putin und Selenskyj mit mehr Lebensenergie und einem Wutausbruch je Runde, wenn der Computer sie spielt; auch selbst spielbar |
 | Bewegung | 57 Aufnahmen echter Menschen, darunter 20 Gang- und Laufarten, und gezeichnete Schläge, Kraft aus Bein, Hüfte, Rumpf und Schulter, IK für Hände und Füße, Selbstkollision, Gelenkgrenzen, Füße am Boden, Übergänge mit Trägheit |
 | Zusammenspiel | fünf Partnerwürfe, Deckung geht zum Schlag und gibt nach, Arme und Beine bleiben außerhalb des Gegners |
@@ -34,10 +34,10 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 702 von 702 bestanden |
+| Logiktests | 705 von 705 bestanden |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | 136.495 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
 | Browser-Tests gegen den fertigen Build | 35 von 35 bestanden |
-| Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Installationsdaten und Offline-Start: zuletzt 10 von 10 Tests gegen die echte Adresse (0.5.1), nach jeder Veröffentlichung neu |
+| Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Installationsdaten und Offline-Start: zuletzt 10 von 10 Tests gegen die echte Adresse (0.5.2), nach jeder Veröffentlichung neu |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen (0.5.0). Mit den neuen Händen noch einmal als Stichprobe: acht Figuren mit je drei Spezialangriffen und zwei Schlussworten, ohne ungültige Bildpunkte und ohne Meldungen |
 | Balance, 18.900 Kämpfe Computer gegen Computer | Siegquoten 48 bis 52 % |
@@ -50,7 +50,7 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 | Punkt | Grund |
 | --- | --- |
 | Hände, die den eigenen Körper wirklich berühren (verschränkte Arme, Hände an der Hüfte, Raute) | in Arbeit für 0.6.0 |
-| eigene Ruhehaltung für jede Figur, Griffe an Requisiten | in Arbeit für 0.6.0 |
+| eigene Ruhehaltung für jede Figur | in Arbeit für 0.6.0 |
 | Nachweis der Rechte an den fünfzehn Modellen | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
 | Online | braucht einen Server; Rollback-Kern und Nachrichtenformat sind vorbereitet und getestet |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
@@ -58,4 +58,4 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 
 ## Als Nächstes
 
-Version 0.6.0 fertigstellen: Arme und Hände mit echtem Kontakt zum eigenen Körper, eigene Ruhehaltungen, Griffe an Requisiten. Danach die Prüfliste für echte Geräte aus [TESTING.md](TESTING.md) durchgehen und die Bildraten in die Geräte-Erkennung einarbeiten. Weitere Schritte: [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
+Version 0.6.0 fertigstellen: Arme und Hände mit echtem Kontakt zum eigenen Körper, eigene Ruhehaltungen. Danach die Prüfliste für echte Geräte aus [TESTING.md](TESTING.md) durchgehen und die Bildraten in die Geräte-Erkennung einarbeiten. Weitere Schritte: [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).

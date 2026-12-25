@@ -3,6 +3,7 @@ import { Bone, BufferAttribute, BufferGeometry, Matrix4, Object3D, Skeleton, Ski
 import { type Measures, PoseRig } from '@/game/animation/PoseRig';
 import { type HandSource, wearHands } from '@/game/characters/hands';
 import type { CharacterConfig } from '@/game/characters/types';
+import { wearWatch } from '@/game/characters/watch';
 
 interface Gltf {
   nodes: { name: string; translation?: [number, number, number]; children?: number[]; mesh?: number; extras?: { height?: number } }[];
@@ -13,7 +14,7 @@ interface Gltf {
   scenes: { extras?: { height?: number; measures?: Measures } }[];
 }
 
-export interface Figure { rig: PoseRig; root: Object3D; meshes: SkinnedMesh[]; height: number }
+export interface Figure { rig: PoseRig; root: Object3D; /** the body, its hands last */ meshes: SkinnedMesh[]; watch: SkinnedMesh | null; height: number }
 
 let source: HandSource | null = null;
 /** The hands as they are stored, without the loader of the browser. */
@@ -56,11 +57,11 @@ export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = fa
     const mesh = new SkinnedMesh(g); mesh.name = n.name; mesh.bind(skeleton, new Matrix4()); return mesh;
   });
   root.add(...meshes);
-  const hands = 'iris' in c.look ? wearHands(root, openHands(), c.look.hands) : null;
+  const hands = 'iris' in c.look ? wearHands(root, openHands(), c.look.hands) : null, watch = 'iris' in c.look && c.look.watch ? wearWatch(root, c.look.watch) : null;
   const height = [...doc.nodes, ...doc.scenes].map((x) => x.extras?.height).find((h) => typeof h === 'number') ?? 1.75, rig = new PoseRig(root, height, bind);
   const known = doc.scenes[0].extras?.measures;
   if (known && !anew) rig.know(known); else rig.measure(meshes);
   if (hands) meshes.push(hands);
-  return { rig, root, meshes, height };
+  return { rig, root, meshes, watch, height };
 }
 export const loadFigure = (c: CharacterConfig): PoseRig => openFigure(c).rig;

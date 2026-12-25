@@ -45,10 +45,10 @@ const SWINGS: Record<string, Swing> = {
     plane: [-0.8, 0.6, 0], near: 0, hand: 0.2,
   },
 };
-/** `face`: the axis of the model that looks where it strikes. `butt`: place of the other hand. `r`: half thickness of the shaft and of the far end. `head`: it strikes with that end, also when the shaft lies against somebody. */
-interface Make { face: 'x' | 'z'; butt: number; r: readonly [number, number]; head?: boolean }
+/** `face`: the axis of the model that looks where it strikes. `butt`: place of the other hand. `r`: half thickness of the shaft and of the far end. `head`: it strikes with that end, also when the shaft lies against somebody. `wide`: too thick for a fist, so it is held between the palms of both hands; metres from the grip of each to its middle. */
+interface Make { face: 'x' | 'z'; butt: number; r: readonly [number, number]; head?: boolean; wide?: number }
 const TOOLS: Partial<Record<PropId, Make>> = {
-  hammer: { face: 'x', butt: -0.105, r: [0.03, 0.2], head: true }, pretzel: { face: 'z', butt: -0.03, r: [0.05, 0.06] }, barrier: { face: 'z', butt: -0.1, r: [0.035, 0.045] },
+  hammer: { face: 'x', butt: -0.105, r: [0.03, 0.2], head: true }, pretzel: { face: 'z', butt: 0, r: [0.05, 0.06], wide: HELD.pretzel!.position[2] }, barrier: { face: 'z', butt: -0.1, r: [0.035, 0.045] },
   club: { face: 'x', butt: -0.09, r: [0.012, 0.07], head: true }, stick: { face: 'z', butt: 0.3, r: [0.016, 0.03] },
 };
 const ALONG = [0.3, 0.45, 0.6, 0.72, 0.84, 0.95];
@@ -62,6 +62,11 @@ const ROOM = 0.27;
 const BACK = 0.44, APART = 0.35;
 /** how far something may be pressed into a body before it gives way, in metres: an edge that only slides along it does not count */
 const GIVE = 0.025;
+/** and how far a blow goes into the cloth before it lies still: whoever is hit moves away in the same picture */
+const PRESS = 0.01;
+
+/** metres between two fists on a shaft behind the shoulder */
+const CLOSE = 0.1;
 
 const NEVER = [1e9, 1e9, 0, 0, 0] as const;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -95,10 +100,14 @@ export class Tool {
   /** where the shaft points and how the model is turned, in the space of the figure */
   readonly dir = new Vector3(0, 1, 0);
   readonly turn = new Quaternion();
+  /** what both fists close around, from the little finger to the index finger, and the way from the grip of the leading hand to that of the other one */
+  readonly bar = new Vector3(0, 1, 0);
+  readonly mate = new Vector3();
   /** 0..1: the leading hand holds it, and the other one does so too */
   k = 0;
   both = 0;
   length = 0;
+  get wide(): boolean { return !!this.tool?.wide; }
   /** from the grip to what strikes: the far end, or the middle of a head that lies across the shaft */
   strikes = 0;
   /** how much further away from the opponent there would be room for this blow, in metres */
@@ -160,7 +169,7 @@ export class Tool {
 
   /** Brings both hands to the shaft. `room` is the distance to the opponent when it lands, null when there is nobody; `back`: how much further away the figure stands already. */
   lead(p: Pose, scale: number, room: number | null, frames: number, back = 0) {
-    const { swing: s, tool, t, dir } = this;
+    const { swing: s, tool, t } = this;
     if (!s || !tool || !t) return;
     // whoever stands close gets a shorter blow: arms and hips stay back
     const w = smooth((this.want - t.s + 8) / 7) * (1 - smooth((this.want - t.s - t.a - 5) / 8)), c = this.keys.find((k) => k[0] >= t.s)!;
@@ -178,9 +187,23 @@ export class Tool {
     p[P.hipZ] += d * 0.35;
     // the hands come back as far as the chest lets them
     const ahead = p[main + 2]; p[main + 2] = Math.min(ahead, Math.max(ROOM, ahead + d * 0.65)); if (d > 0) p[main + 2] = ahead + d * 0.65;
-    const [from, to, ...free] = s.loose?.(t) ?? NEVER, open = smooth((this.want - from) / 4) * (1 - smooth((this.want - to) / 6));
-    for (let i = 0; i < 3; i++) p[other + i] += (mix(p[main + i] + (dir.getComponent(i) * tool.butt) / scale, free[i] * (i ? 1 : this.side), open) - p[other + i]) * this.k;
+    // hands on both sides of it do not cross
+    const [from, to, ...free] = (tool.wide ? undefined : s.loose?.(t)) ?? NEVER, open = smooth((this.want - from) / 4) * (1 - smooth((this.want - to) / 6));
+    for (let i = 0; i < 3; i++) p[other + i] += (mix(p[main + i] + this.mate.getComponent(i) / scale, free[i] * (i ? 1 : this.side), open) - p[other + i]) * this.k;
     this.both = this.k * (1 - open);
+  }
+
+  private turnBack(deep: number, grip: Vector3, place: Matrix4, foe: Obstacle | null): number {
+    const f = this.f, least = Math.max(f - 3, this.t!.s * 0.85); let free = f;
+    while (free > least && deep < -GIVE) { free = Math.max(least, free - 0.34); deep = this.depth(free, grip, place, foe); }
+    if (deep >= -GIVE) { let step = Math.min(f, free + 0.34) - free; for (let i = 0; i < 4; i++) { step /= 2; if (this.depth(free + step, grip, place, foe) >= -GIVE) free += step; } this.f = free; }
+    return this.depth(this.f, grip, place, foe);
+  }
+  /** The hands have followed the shaft to where it was stopped, and the grip with them: what has got into somebody by that turns back. */
+  settle(grip: Vector3, place: Matrix4, foe: Obstacle | null) {
+    if (!this.t || !this.tool || this.back >= 0 || !(this.touched || this.landed)) return;
+    const deep = this.depth(this.f, grip, place, foe);
+    if (deep < -GIVE) { this.turnBack(deep, grip, place, foe); this.aim(this.f); }
   }
 
   /** The hands are in place: `grip` is where the leading one is on the stage, `place` leads from the figure to the stage, `neck` is that of the opponent. */
@@ -194,12 +217,7 @@ export class Tool {
     this.stuck = false; this.near = false;
     let deep = watch ? this.depth(this.f, grip, place, foe) : 1;
     // the hands have gone on while the tool lay against somebody: it stays where it is and turns in them
-    if (watch && deep < -GIVE && (this.touched || this.landed)) {
-      const f = this.f, least = Math.max(f - 3, t.s * 0.85); let free = f;
-      while (free > least && deep < -GIVE) { free = Math.max(least, free - 0.34); deep = this.depth(free, grip, place, foe); }
-      if (deep >= -GIVE) { let step = Math.min(f, free + 0.34) - free; for (let i = 0; i < 4; i++) { step /= 2; if (this.depth(free + step, grip, place, foe) >= -GIVE) free += step; } this.f = free; }
-      deep = this.depth(this.f, grip, place, foe);
-    }
+    if (watch && deep < -GIVE && (this.touched || this.landed)) deep = this.turnBack(deep, grip, place, foe);
     // distances are only known close to a body; from further away the place next to the neck counts
     const note = (d: number) => {
       if (!foe) return;
@@ -210,12 +228,12 @@ export class Tool {
       // the face of a hammer has a longer way than its shaft
       const next = Math.min(to, this.f + (this.thick > 0 && watch ? 0.17 : 0.34));
       if (watch) {
-        const d = this.depth(next, grip, place, foe);
+        const d = this.depth(next, grip, place, foe), least = this.low ? 0 : -PRESS;
         note(d);
-        if (d < 0 && d < deep) {
+        if (d < least && d < deep) {
           this.stuck = true;
           // in a third of a frame a hammer covers the length of a forearm: the last bit in smaller steps, until it lies against them
-          if (deep > 0) for (let i = 0, step = (next - this.f) / 2; i < 5; i++, step /= 2) if (this.depth(this.f + step, grip, place, foe) > 0) this.f += step;
+          if (deep > least) for (let i = 0, step = (next - this.f) / 2; i < 5; i++, step /= 2) if (this.depth(this.f + step, grip, place, foe) > least) this.f += step;
           this.depth(next, grip, place, foe);
           if (this.low) { if (!this.landed) { this.landed = this.fresh = true; this.floor.copy(at); } } else if (!this.touched) { this.touched = true; this.touch.copy(at); }
           break;
@@ -269,11 +287,16 @@ export class Tool {
   /** Turns the model so that its striking side looks along the way it takes. */
   private pose() {
     const { dir, swing, tool, side } = this, pl = swing!.plane;
+    this.bar.copy(dir);
+    // the hand that holds it further down slides towards the other one while it swings behind the shoulder: that arm would have to go through the other hand
+    const { butt } = tool!; this.mate.copy(dir).multiplyScalar(butt > CLOSE ? mix(CLOSE, butt, smooth(dir.z + 0.5)) : butt);
     // mirrored on the other side: the normal of a mirrored turn changes the signs of the other two parts
     n.set(pl[0], pl[1] * side, pl[2] * side).multiplyScalar(1);
     const to = b.crossVectors(n, dir);
     if (to.lengthSq() < 1e-4) return;
     this.go.copy(to.normalize());
+    // the leading hand pushes from behind, the other one lies on the side that goes ahead
+    if (tool!.wide) { this.bar.crossVectors(dir, this.go).multiplyScalar(side); this.mate.copy(this.go).multiplyScalar(2 * tool!.wide); }
     if (tool!.face === 'x') m.makeBasis(to, dir, a.crossVectors(to, dir)); else m.makeBasis(a.crossVectors(dir, to), dir, to);
     this.turn.setFromRotationMatrix(m);
   }

@@ -34,7 +34,7 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 10 | `edges.py <id>` | saubere Ränder zwischen Haut, Hemd, Jacke und Krawatte |
 | 11 | `morphs.py <id>` | wütend, Schmerz, Lächeln, Mund offen |
 | 12 | `export.py <id>` | GLB und drei WebP-Texturen (`OUT_C`, `OUT_T` lenken sie um), noch mit den Platzhaltern an den Handgelenken und in der Haltung des Modells; Brille und langes Haar als eigene Netze `m_glasses` und `m_hair` am Kopf. Die sechs Modelle der zweiten Lieferung werden enger gepackt (WebP 82/62/70 statt 86/78/82, Stoffbewegung nur für die schwingenden Punkte), damit alle fünfzehn zusammen klein bleiben. Wird eine Figur größer als 2,06 MB, sinkt die Qualität in kleinen Schritten weiter |
-| 12b | `cracks.py <id> [Ordner]` | nur wo das gelieferte Modell einen Riss in Farbe und Relief hat (Merz, linker Ärmel): übermalt ihn in allen drei Texturen entlang der Linien, die oben im Programm stehen. Nach jedem neuen `export.py` wiederholen, weil es die Texturen neu schreibt |
+| 12b | `cracks.py <id> [Ordner]` | nur wo das gelieferte Modell einen Riss in Farbe und Relief hat (Merz, linker Ärmel): übermalt ihn in allen drei Texturen entlang der Linien, die oben im Programm stehen. Nach jedem neuen `export.py` wiederholen, weil es die Texturen neu schreibt. `cracks.py ends <id,id,…\|all> [Ordner]` kommt nach Schritt 14: rollt die Ärmelenden flach ab und übermalt, was die alte Hemdmanschette als hellen Rand auf dem Stoff über dem neuen Saum hinterlassen hat, dazu schwarz gefüllte Löcher (`SPOTS` oben im Programm). Liest die GLB-Dateien nur; echte Lücken im Netz (Lindners rechter Ärmel) bleiben |
 | 13 | `../hands/strip.py <id>.glb bare/<id>.glb` | alte Hände heraus, alles andere bleibt Bit für Bit gleich |
 | 13b | `node worn.mjs [<id> …]` | die neuen Hände, wie das Spiel sie der Figur ansetzt, nach `worn/`. Die Figur muss dafür in `roster.ts` stehen und in `public/assets/characters` liegen |
 | 14 | `sleeves.py <id,id,…\|all> [bare] [sleeves]` | Ärmelenden: zerrissener Stoff am Handgelenk weg, der Ärmel dort enger, neuer Saum mit Futter und Hemdmanschette (oder Bündchen), passend zu den neuen Händen |
@@ -59,21 +59,21 @@ for id in merkel scholz merz habeck soeder weidel baerbock lindner pistorius wag
 done
 node worn.mjs               # 2 s
 python3 -I sleeves.py all   # 5 s je Figur
-python3 -I binding.py all   # 1 bis 2 Minuten je Figur
+python3 -I binding.py all   # etwa 1 Minute je Figur
 cp $SCULPT_WORK/bound/*.glb ../../../public/assets/characters/ && npm --prefix ../../.. run assets:figures
 ```
 
 Die Schritte 14 und 15 gehen von erhobenen Fäusten aus, der Haltung der gelieferten Modelle. Für eine Figur, die sie schon hinter sich hat, sind sie nicht gedacht: immer wieder bei `bare` anfangen.
 
-Am 25.12.2026 mit diesen Programmen nachgerechnet: Schritt 13 bis 16 für alle fünfzehn Figuren. Am Ende stand jedes Mal Byte für Byte die Datei, die im Spiel liegt. Das gilt mit den Handdaten von damals; mit frischen aus `worn.mjs` weichen einzelne Punkte am Ärmelsaum um höchstens 0,2 Mikrometer ab.
+Am 25.12.2026 mit diesen Programmen nachgerechnet: Schritt 13 bis 16 für alle fünfzehn Figuren. Am Ende stand jedes Mal Byte für Byte die Datei, die im Spiel liegt. Das gilt mit den Handdaten von damals; mit frischen aus `worn.mjs` weichen einzelne Punkte am Ärmelsaum um höchstens 0,2 Mikrometer ab. Danach wurde Schritt 15 geändert (Armloch bei 8,5 cm, siehe unten) und mit Schritt 16 für alle fünfzehn neu gerechnet, ausgehend von denselben Dateien aus Schritt 14; bei Baerbock, Gysi und Trump ergab ein zweiter Lauf von Schritt 15 Byte für Byte dieselbe Datei.
 
 ## Schultern
 
 Die Modelle kamen mit erhobenen Fäusten. Auf ein Skelett in dieser Haltung gebunden, sah jede ruhig stehende Figur aus, als wären ihre Schultern gebrochen: Der Stoff musste die ganze Strecke nach unten mitgehen. `binding.py` macht deshalb dreierlei:
 
 1. **Entspannen** (`relax.py`): Die Arme gehen in die Haltung, die sie am häufigsten haben, hängend und leicht gebeugt. Der Stoff verhält sich dabei elastisch (`elastic.py`), Falten des erhobenen Arms werden geglättet, beide Ärmel gleich dick.
-2. **Trennen** (`armpit.py`): Wo Ärmel und Jacke unter der Achsel zusammengewachsen sind, wird entlang der Falte geschnitten. Innenseite des Ärmels und Seite der Jacke bekommen neuen Stoff von einer ruhigen Stelle daneben. Das Ergebnis bleibt in `relaxed/` liegen, bis sich die Figur oder eines der Programme ändert.
-3. **Binden**: Für zwölf Haltungen des Arms zeigt der elastische Stoff, wie die Schulter mitgehen müsste. Die Gewichte von Rumpf, Schlüsselbein, Hilfsknochen und Arm werden so gewählt, dass sie dem am nächsten kommen.
+2. **Trennen** (`armpit.py`): Wo Ärmel und Jacke unter der Achsel zusammengewachsen sind, wird entlang der Falte geschnitten, bis 8,5 cm unter das Schultergelenk (`TOP`, für 1,75 m Größe). Mit 12 cm hing der Stoff dazwischen unter jedem gehobenen Arm wie ein Flügel. Innenseite des Ärmels und Seite der Jacke bekommen neuen Stoff von einer möglichst großen ruhigen Stelle daneben, damit das Gewebe erkennbar bleibt. Das Ergebnis bleibt in `relaxed/` liegen, bis sich die Figur oder eines der Programme ändert.
+3. **Binden**: Für zwölf Haltungen des Arms zeigt der elastische Stoff, wie die Schulter mitgehen müsste. Die Gewichte von Rumpf, Schlüsselbein, Hilfsknochen und Arm werden so gewählt, dass sie dem am nächsten kommen. Tief in der Achsel richten sich die Normalen nach den Haltungen, in denen man sie sieht (`facing`), sonst leuchtet dort bei gehobenem Arm ein Streifen. Die linken Schulterpolster von Wagenknecht und Lauterbach stehen in der Vorlage weiter vor als die rechten und werden vorher herangeholt (`PAD`), sonst sehen sie bei verschränkten Armen aus wie Puffärmel.
 
 `girdle.py` enthält dieselben Formeln und Zahlen für das Schlüsselbein wie `GIRDLE` und `LIMIT` in `src/game/animation/arms.ts`. Wer sie dort ändert, muss sie hier nachziehen und Schritt 15 für alle Figuren wiederholen.
 

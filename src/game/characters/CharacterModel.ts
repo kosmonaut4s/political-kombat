@@ -10,6 +10,7 @@ import { loadHands, wearHands } from './hands';
 import { createMaterials, type MaterialSet } from './materials';
 import { createSculptMaterials, SculptEyes, type SculptInfo, type SculptSet } from './sculpt';
 import type { CharacterConfig } from './types';
+import { wearWatch } from './watch';
 
 export interface Expression { angry: number; pain: number; smile: number; blink: number; open: number }
 export const NEUTRAL_FACE: Expression = { angry: 0, pain: 0, smile: 0, blink: 0, open: 0 };
@@ -36,7 +37,7 @@ export class CharacterModel {
     try {
       const [gltf, mats, hands] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail), 'iris' in look ? loadHands() : null]);
       // the model itself gets them, so all figures made of it share them
-      if (hands && 'iris' in look) wearHands(gltf.scene, hands, look.hands);
+      if (hands && 'iris' in look) { wearHands(gltf.scene, hands, look.hands); if (look.watch) wearWatch(gltf.scene, look.watch); }
       return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, n);
     } catch (e) { releaseModel(config.model); throw e; }
   }
@@ -67,7 +68,7 @@ export class CharacterModel {
     });
     this.height = height;
     this.rig = new PoseRig(scene, height, bind);
-    const known = scene.userData.measures as Measures | undefined, trunk = body.filter((m) => m.name !== 'm_hands');
+    const known = scene.userData.measures as Measures | undefined, trunk = body.filter((m) => !/^m_(hands|watch)$/.test(m.name));
     if (known) this.rig.know(known); else this.rig.measure(trunk);
     this.rig.arms.fingers.vary([...config.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
     const y = (name: string) => bind.get(name)!.elements[13];

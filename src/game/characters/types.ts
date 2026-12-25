@@ -56,6 +56,8 @@ export interface SculptLook {
   lashes?: number;
   /** colour of the wire, for figures whose glasses are a mesh of their own (`m_glasses`) */
   glasses?: string;
+  /** colour of the strap, for whoever wears a watch on the left wrist */
+  watch?: string;
   hands: HandLook;
 }
 

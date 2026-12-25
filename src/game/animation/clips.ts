@@ -23,7 +23,7 @@ const AIR: PosePatch = {
 const STAND: PosePatch = {
   ...NEUTRAL,
   hipY: 0.014, hipZ: 0, hipP: 0, hipYaw: -18, spP: -2, spYaw: 6, hdP: 0, hdYaw: -6,
-  lhX: 0.16, lhY: -0.572, lhZ: 0.045, lEl: 0, lRoll: 0, lWr: 0, lFist: 0.35, rhX: -0.16, rhY: -0.575, rhZ: -0.03, rEl: 0, rRoll: 0, rWr: 0, rFist: 0.35,
+  lhX: 0.16, lhY: -0.572, lhZ: 0.045, lEl: 0, lRoll: 0, lWr: 0, lFist: 0.35, rhX: -0.19, rhY: -0.575, rhZ: 0.03, rEl: 0, rRoll: 0, rWr: 0, rFist: 0.35,
   lfX: 0.12, lfY: 0, lfZ: 0.06, lfP: 0, lfYaw: 10, lKn: 0, rfX: -0.12, rfY: 0, rfZ: -0.05, rfP: 0, rfYaw: -24, rKn: 0,
 };
 const LYING: PosePatch = {
@@ -217,7 +217,8 @@ const ATTACKS: Record<string, ClipFn | Blow> = {
   toss: atk(
     { hipYaw: -72, spYaw: -22, spP: -8, rhX: -0.32, rhY: 0.16, rhZ: -0.16, rEl: 0.8, rFist: 1, lhX: 0.04, lhY: 0.0, lhZ: 0.46, lWr: 0 },
     { hipYaw: 34, spYaw: 26, spP: 22, hipZ: 0.14, rhX: 0.02, rhY: -0.04, rhZ: 0.7, rEl: 0.4, rRoll: 60, rWr: 30, rFist: 1, rfP: 45, rfYaw: -12, lhX: 0.2, lhY: -0.3, lhZ: 0.06, lWr: 0 },
-    { rhX: 0.14, rhY: -0.3, rhZ: 0.56, rWr: 25, rFist: 1, spP: 28 },
+    // only now the fingers open: a stretched arm with an open hand would look like something else
+    { rhX: 0.14, rhY: -0.3, rhZ: 0.56, rWr: 25, rFist: 0.12, spP: 28 },
   ),
   lowcast: atk(
     { hipY: -0.2, hipYaw: -64, spP: 20, rhX: -0.34, rhY: -0.42, rhZ: -0.24, rFist: 0.2, lWr: 0 },
@@ -572,10 +573,11 @@ const BEATEN: Record<string, Spec[]> = {
     [112, { ...SIT, spP: 38, spYaw: -6, hdYaw: 6, hdP: 28, lhX: 0.3, lhY: -0.37, lhZ: 0.27, lEl: 0.4, lRoll: 100, lWr: -16, rhX: -0.38, rhY: -0.24, rhZ: 0.24, rEl: 0.4, rRoll: 100, rWr: -16 }],
     [138, { ...SIT, spP: 40, spYaw: -8, hdYaw: 8, hdP: 30, lhX: 0.32, lhY: -0.33, lhZ: 0.29, lEl: 0.4, lRoll: 100, lWr: -20, rhX: -0.38, rhY: -0.27, rhZ: 0.22, rEl: 0.4, rRoll: 100, rWr: -16 }], [170, { ...SAG, hdYaw: -12, hdP: 42 }],
   ],
-  // the dust goes from the sleeve before anything else
+  // the dust goes from the sleeve before anything else; the hand that has propped the body up comes round the side of it
   dust: [
-    ...comeRound(), [66, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.2, rhY: -0.16, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: -10, rFist: 0.1 }], [73, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.23, rhY: -0.3, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: 6, rFist: 0.1 }],
-    [81, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.2, rhY: -0.16, rhZ: 0.21, rEl: 0.5, rRoll: 50, rWr: -10, rFist: 0.1 }], [88, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.23, rhY: -0.31, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: 6, rFist: 0.1 }],
+    ...comeRound(), [61, { ...SIT, spYaw: -6, hdYaw: 12, hdP: 32, rhX: -0.34, rhY: -0.26, rhZ: 0.02, rEl: 0.1, rRoll: 20, rWr: -10, rFist: 0.2 }, 'in'],
+    [71, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.2, rhY: -0.16, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: -10, rFist: 0.1 }], [78, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.23, rhY: -0.3, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: 6, rFist: 0.1 }],
+    [85, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.2, rhY: -0.16, rhZ: 0.21, rEl: 0.5, rRoll: 50, rWr: -10, rFist: 0.1 }], [92, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.23, rhY: -0.31, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: 6, rFist: 0.1 }],
     [108, { ...SAG, spP: 42, hdYaw: 0, hdP: 28 }], [130, { ...SAG, spP: 42, hdP: 24 }], [142, { ...SAG, spP: 44, hdP: 40 }], [156, { ...SAG, spP: 42, hdP: 28 }],
   ],
   // on the knees: what has one done to deserve this?
@@ -685,8 +687,8 @@ const SCENES: Record<string, Spec[]> = {
   fold: [
     [0, STAND],
     [16, { ...STAND, hipYaw: -20, lhX: 0.12, lhY: -0.3, lhZ: 0.34, lEl: 0.5, lFist: 0.2, rhX: -0.12, rhY: -0.34, rhZ: 0.28, rEl: 0.5, rFist: 0.35 }],
-    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.12, lhY: -0.206, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.316, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 95, rWr: 22 }, 'io'],
-    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.12, lhY: -0.2, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.31, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 95, rWr: 22 }],
+    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.12, lhY: -0.206, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.316, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 100, rWr: -4 }, 'io'],
+    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.12, lhY: -0.2, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.31, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 100, rWr: -4 }],
   ],
   fistup: [[0, STAND], [22, { ...STAND, hipY: -0.08, spP: 14, rhX: -0.2, rhY: -0.4, rhZ: 0.14, rFist: 1 }], [34, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }, 'in'], [60, { ...STAND, spP: -8, hdP: -6, rhX: -0.16, rhY: 0.36, rhZ: 0.16, rEl: 0.5, rFist: 1 }], [90, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }]],
   stand: [[0, STAND]],
@@ -694,10 +696,10 @@ const SCENES: Record<string, Spec[]> = {
   carry: [[0, STAND], [22, { ...STAND, hipYaw: 0, hipP: -2, spP: -6, hdP: -8, lhX: 0.14, lhY: -0.36, lhZ: 0.32, lEl: 0.3, lRoll: 105, lWr: -6, lFist: 0.15, rhX: -0.14, rhY: -0.36, rhZ: 0.32, rEl: 0.3, rRoll: 105, rWr: -6, rFist: 0.15 }]],
   // something small between two fingers is held up to the light and turned, the other hand holds the elbow
   inspect: [
-    [0, STAND], [26, { ...STAND, hipYaw: -14, spP: 3, hdP: 12, hdYaw: 4, rhX: -0.05, rhY: -0.03, rhZ: 0.33, rEl: 0.3, rRoll: 20, rWr: -6, rFist: 0.75, lhX: -0.07, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
-    [70, { ...STAND, hipYaw: -14, spP: 2, hdP: 9, hdYaw: 10, hdR: 6, rhX: -0.02, rhY: 0, rhZ: 0.34, rEl: 0.3, rRoll: 64, rWr: 6, rFist: 0.75, lhX: -0.06, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
-    [122, { ...STAND, hipYaw: -14, spP: 4, hdP: 13, hdYaw: -2, hdR: -5, rhX: -0.07, rhY: -0.02, rhZ: 0.32, rEl: 0.3, rRoll: -8, rWr: -10, rFist: 0.75, lhX: -0.08, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
-    [170, { ...STAND, hipYaw: -14, spP: 2, hdP: 8, hdYaw: 8, hdR: 3, rhX: -0.03, rhY: 0, rhZ: 0.34, rEl: 0.3, rRoll: 40, rWr: 0, rFist: 0.75, lhX: -0.06, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [0, STAND], [26, { ...STAND, hipYaw: -14, spP: 3, hdP: 12, hdYaw: 4, rhX: -0.06, rhY: -0.1, rhZ: 0.35, rEl: 0.3, rRoll: 20, rWr: -6, rFist: 0.3, rPinch: 1, lhX: -0.07, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [70, { ...STAND, hipYaw: -14, spP: 2, hdP: 9, hdYaw: 10, hdR: 6, rhX: -0.03, rhY: -0.07, rhZ: 0.36, rEl: 0.3, rRoll: 64, rWr: 6, rFist: 0.3, rPinch: 1, lhX: -0.06, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [122, { ...STAND, hipYaw: -14, spP: 4, hdP: 13, hdYaw: -2, hdR: -5, rhX: -0.08, rhY: -0.09, rhZ: 0.34, rEl: 0.3, rRoll: -8, rWr: -10, rFist: 0.3, rPinch: 1, lhX: -0.08, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [170, { ...STAND, hipYaw: -14, spP: 2, hdP: 8, hdYaw: 8, hdR: 3, rhX: -0.04, rhY: -0.07, rhZ: 0.36, rEl: 0.3, rRoll: 40, rWr: 0, rFist: 0.3, rPinch: 1, lhX: -0.06, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
   ],
   // on a chair at a table, the forearms on it
   seat: [[0, { ...STAND, hipYaw: 0, hipY: -0.42, hipP: -4, spP: 5, hdP: 2, lhX: 0.17, lhY: -0.34, lhZ: 0.36, lEl: 0.6, lRoll: -70, lWr: 0, lFist: 0.35, rhX: -0.1, rhY: -0.34, rhZ: 0.38, rEl: 0.6, rRoll: -70, rWr: 0, rFist: 0.35, lfX: 0.13, lfZ: 0.4, lfYaw: 6, rfX: -0.13, rfZ: 0.36, rfYaw: -6, lKn: 0.1, rKn: 0.1 }]],

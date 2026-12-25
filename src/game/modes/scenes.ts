@@ -32,7 +32,7 @@ const missing: ScenePlan = {
   without: ['lectern', 'papers'], light: { light: 0.13, tint: '#7d9cff', colour: 0.5 }, shade: { x: 0, z: -4, half: 6.2 },
   things: {
     torch: { is: 'torch', at: [-3.4, 0, -4.2], k: 1 }, screws: { is: 'screws', at: [0.13, 0, PLACE + 0.1] }, receipt: { is: 'receipt', at: [-0.2, 0, PLACE + 0.12], turn: 14 }, markers: { is: 'markers', at: [0, 0, PLACE], shown: false },
-    cone: { is: 'spotBlue', at: [0, 0, PLACE], k: 0 }, ghost: { is: 'ghost', at: [0, 0, PLACE], k: 0, shown: false }, one: { is: 'oneScrew', at: [0.006, 0.05, 0.035], hold: { who: 'rival', hand: 'r' }, shown: false },
+    cone: { is: 'spotBlue', at: [0, 0, PLACE], k: 0 }, ghost: { is: 'ghost', at: [0, 0, PLACE], k: 0, shown: false }, one: { is: 'oneScrew', at: [0.049, 0.08, 0.0095], hold: { who: 'rival', hand: 'r' }, shown: false },
   },
   cast: { hero: { at: [-5.4, -2.6], heading: 90, hidden: true }, rival: { at: [0.62, PLACE + 0.35], heading: -14, rest: 'inspect', hidden: true } },
   beats: [
@@ -61,7 +61,7 @@ const missing: ScenePlan = {
 };
 const screwsFound: ScenePlan = {
   without: ['lectern', 'papers'], light: { light: 0.62, tint: '#9db4ff', colour: 0.3 }, shade: { x: 0, z: -3, half: 6.2 },
-  things: { one: { is: 'oneScrew', at: [0.006, 0.05, 0.035], hold: { who: 'hero', hand: 'r' } }, gold: { is: 'goldScrew', at: [0, 0, -1.7], turn: 24, shown: false } },
+  things: { one: { is: 'oneScrew', at: [0.049, 0.08, 0.0095], hold: { who: 'hero', hand: 'r' } }, gold: { is: 'goldScrew', at: [0, 0, -1.7], turn: 24, shown: false } },
   cast: { hero: { at: [-0.75, -3.1], heading: 24, rest: 'inspect' }, rival: { at: [1.0, -3.7], heading: -50, rest: 'beaten' } },
   beats: [{ rest: 1.4, cues: [
     look(0, 'hero', [-0.4, 1.5, -2.2]), look(0, 'rival', 'hero'),

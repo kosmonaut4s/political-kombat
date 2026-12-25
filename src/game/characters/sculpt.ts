@@ -5,6 +5,7 @@ import { type ClothUniforms, clothUniforms, hanging } from './cloth';
 import { handMaterial } from './hands';
 import { BLEED, type GlowUniforms, glowable, type MaterialSet } from './materials';
 import type { Outfit, SculptLook } from './types';
+import { watchMaterial } from './watch';
 
 /** Opening of one eye in the face frame: millimetres, x to the figure's left, y up, z out of the face. Lid curves are in units of `half`. */
 export interface EyeInfo { center: [number, number, number]; half: number; tilt: number; upper: [number, number, number]; lower: [number, number, number]; radius: number }
@@ -133,6 +134,7 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
   // long hair and glasses are meshes of their own where a figure has them; a material nobody wears costs nothing
   const byName: Record<string, MeshStandardMaterial> = { hands: hands.material, body: sculptMaterial(maps, { ...uniforms, ...hem }, false), face: sculptMaterial(maps, { ...uniforms, ...hem }, true), hair: sculptMaterial(maps, { ...uniforms, ...hair }, false) };
   if (look.glasses) byName.glasses = new MeshStandardMaterial({ color: look.glasses, metalness: 0.55, roughness: 0.34 });
+  if (look.watch) byName.watch = watchMaterial();
   const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
   const dress = (o: Outfit) => {

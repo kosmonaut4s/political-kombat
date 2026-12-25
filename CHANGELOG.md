@@ -1,5 +1,35 @@
 # Änderungen
 
+## 0.5.3 – 25. Dezember 2026
+
+Nachbesserung: Fünf unabhängige Prüfer haben 0.5.2 noch einmal durchgesehen, dazu kamen eigene Messungen. Das wurde gefunden, und das ist behoben.
+
+**Jacken und Schultern**
+* Jacken spannen sich unter gehobenen Armen nicht mehr wie ein Flügel zwischen Ärmel und Taille. Das Armloch sitzt bei allen fünfzehn Figuren höher, die Schultern sind neu gebunden
+* Reste der alten Manschetten an den Ärmelenden sind übermalt: helle Stellen bei sieben Figuren, schwarz gefüllte Löcher bei Selenskyj, Wagenknecht und Baerbock
+* Alle fünfzehn Porträts und beide Titelbilder zeigen die neuen Jacken und Hände. Bei Merz, Söder, Lindner, Trump und Selenskyj war ein Ellbogen abgeschnitten, und Trumps Zeigefinger verdeckte im Titelbild Mund und Kinn
+
+**Hände und Griffe**
+* Die Lichtgestalten, die bei sieben Spezialangriffen zurückbleiben, haben Hände. In 0.5.2 endeten ihre Ärmel leer
+* Hammer, Windrad, Schranke, Golfschläger und Eishockeyschläger haben Griffe, die in eine Hand passen, und die Finger schließen sich darum. Die zweite Hand folgt der ersten am Schaft. Der Maßkrug bleibt aufrecht, bis daraus getrunken wird
+* Bei Würfen fassen die Hände Ärmel, Unterarm und Revers mit der Handfläche statt mit dem Handgelenk. Beim Händedruck liegt Handfläche auf Handfläche. Zum Wegstoßen liegt die offene Hand flach auf der Brust statt im Sakko
+* Beim Konter trifft der Schlag auf die Handfläche, dann schließen sich die Finger
+* Lindner trägt wieder seine Armbanduhr: dunkles Lederband, Stahlgehäuse, zwei Zeiger. Sie sitzt am Handgelenk unter der Manschette und macht jede Handbewegung mit. In 0.5.2 fehlte sie
+* Im lockeren Stand springt die rechte Hand nicht mehr um die Hüfte. Vorher blieb sie dort hängen und schnellte im Schnitt alle sechs Sekunden herum. Nur bei Merkel kommt das noch vor
+* Verschränkte Arme und Merkels Raute gehen beim Stehen nicht mehr auf und zu. Trumps rechter Ellbogen schwankte dabei um 47 Grad, jetzt um 22. Lindners verschränkte Arme zittern im Menü nicht mehr
+* Putin, Merkel und Pistorius klopfen sich den Ärmel ab, ohne dass die Hand dabei durch den Körper springt
+* Fingernägel haben auch aus mittlerer Entfernung keine dunklen Flecken mehr. Schatten, die ein Finger auf die Hand wirft, haben kein helles Loch mehr
+* Die Haut auf dem Handrücken glänzt matt. Vorher zogen sich helle, nass wirkende Streifen darüber
+
+**Bewegung**
+* Wer mitten im Gehen oder Rennen getroffen wird oder daraus tritt, dessen Beine springen nicht mehr. Ein Fuß versetzte sich dabei von einem Bild zum nächsten um bis zu 87 cm. Jetzt sind es höchstens 49, meistens unter 30
+* Beim Anhalten aus dem Rennen zuckt der Unterschenkel noch höchstens 10 statt 21 cm weit, und das gut ein Drittel seltener
+* Nach einem Sprungtritt landet kein Arm mehr hinter dem Rücken
+* Ein Hochgeschleuderter steckt nicht mehr für ein Bild mit dem Fuß im Bauch des Angreifers
+* Bei ruhigen Gesten springt der Ellbogen kaum noch hin und her: in 6 statt 55 von 184 gemessenen Fällen weiter als 5 cm
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig. 705 Logiktests, 35 Browser-Tests.
+
 ## 0.5.2 – 25. Dezember 2026
 
 Zwischenversion für das, was am meisten gestört hat: Gehen, Schultern, Hände, Schläge und Kampfhaltung. Hände, die den eigenen Körper wirklich berühren, und eine eigene Ruhehaltung je Figur folgen mit 0.6.0. Ursachen und Messwerte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
@@ -24,7 +54,7 @@ Zwischenversion für das, was am meisten gestört hat: Gehen, Schultern, Hände,
 * Alle fünfzehn Figuren haben neue Hände: fünf einzelne Finger mit Knöcheln, Nägeln und Falten, in Größe, Breite, Hautton und Alter passend zur Figur. Vorher waren sie zu klein, mit zu langer Handfläche und zu kurzen Fingern
 * Jeder Finger bewegt sich für sich, und der Daumen legt sich den anderen gegenüber. Vorher krümmten sich alle gemeinsam
 * Eigene Formen für locker, lose geschlossen, Faust, Zeigen, flach, gespreizt, Griff und Fingerspitzen. Beim Schließen beginnt der kleine Finger, der Daumen kommt zuletzt. Kein Finger geht dabei durch einen anderen
-* Merkels Raute und die verschränkten Arme sind für die neuen Hände neu gezeichnet: Bei der Raute treffen sich die Fingerspitzen, bei den Armen liegt eine Hand auf dem Arm und die andere hält den Ellbogen
+* Merkels Raute und die verschränkten Arme sind für die neuen Hände neu gezeichnet: Bei der Raute treffen sich die Fingerspitzen, sobald sie steht (im langen Stehen gehen sie noch auseinander), bei den Armen liegt eine Hand auf dem Arm und die andere hält den Ellbogen
 
 **Kampfhaltung und Schläge**
 * Alle fünfzehn Kampfhaltungen sind neu eingestellt: Ellbogen unten, Hände vor Brust oder Bauch, bei vielen auch die Hüfte höher und die Füße enger. Vorher standen die Ellbogen bei einigen fast auf Schulterhöhe

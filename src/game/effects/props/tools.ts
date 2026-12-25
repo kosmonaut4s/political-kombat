@@ -28,11 +28,12 @@ export const hammer = (): Maker => {
       part(place(extrude(arrow, 0.04, 0.01), { p: [0, y - 0.003, z * 0.193] }), '#ffffff', { rough: 0.3, glow: 1.9, accent: 1 }),
       ...[[-0.112, 0.16], [0.112, 0.16], [-0.112, -0.16], [0.112, -0.16]].map(([rx, ry]) => part(place(new CylinderGeometry(0.014, 0.017, 0.02, 6), { p: [rx, y + ry, z * 0.188], r: [H, 0, 0] }), '#d6dde7', STEEL)),
     ]),
-    part(place(new CylinderGeometry(0.03, 0.034, 0.62, 10), { p: [0, -0.19, 0] }), '#3a2415', { rough: 0.55 }, '#6b4526'),
-    ...[[0.085, 0.05, 0.05], [-0.13, 0.043, 0.022], [-0.455, 0.043, 0.022]].map(([py, r, h]) => part(place(new CylinderGeometry(r, r, h, 12), { p: [0, py, 0] }), '#cfd6e0', STEEL)),
-    part(place(new SphereGeometry(0.045, 10, 6), { p: [0, -0.475, 0], s: [1, 0.55, 1] }), '#cfd6e0', STEEL),
-    // leather wrap
-    ...Array.from({ length: 8 }, (_, i) => part(place(new TorusGeometry(0.036, 0.0125, 5, 10), { p: [0, -0.42 + i * 0.036, 0], r: [H + 0.16, 0, 0] }), i % 2 ? '#17110d' : '#2a1d14', { rough: 0.7 })),
+    // stout below the head, as thick as a fist can close around where the hands are
+    part(lathe([[0.0145, -0.51], [0.0145, -0.31], [0.017, -0.24], [0.024, -0.1], [0.031, 0.05], [0.033, 0.12]], 12), '#3a2415', { rough: 0.55 }, '#6b4526'),
+    ...[[0.085, 0.05, 0.05], [-0.13, 0.031, 0.022], [-0.268, 0.0215, 0.014], [-0.514, 0.022, 0.014]].map(([py, r, h]) => part(place(new CylinderGeometry(r, r, h, 12), { p: [0, py, 0] }), '#cfd6e0', STEEL)),
+    part(place(new SphereGeometry(0.0255, 12, 8), { p: [0, -0.531, 0], s: [1, 0.72, 1] }), '#cfd6e0', STEEL),
+    // leather wrap, wound like a ribbon
+    ...Array.from({ length: 17 }, (_, i) => part(place(new CylinderGeometry(0.0158, 0.0168, 0.0142, 12), { p: [0, -0.5 + i * 0.0138, 0], r: [0.1, 0, 0] }), i % 2 ? '#1c1410' : '#2e2017', { rough: 0.72 })),
   ]);
   return (accent) => ({ object: group(mesh(all, solid('hammer', accent, '0.85 + 0.15 * sin( uT * 6.0 )'))) });
 };
@@ -48,11 +49,11 @@ export const pretzel = (): Maker => {
   const belly = (s: number) => Math.exp(-(((s - 0.5) / 0.15) ** 2));
   const crust = new Color('#7a3408'), dark = new Color('#3d1604'), crumb = new Color('#f3d7a0');
   const body = merge([paint(
-    tube([...left, [0, -0.4, 0], ...right], (s) => 0.036 + 0.028 * Math.min(1, Math.min(s, 1 - s) * 5) + 0.045 * belly(s), { seg: 92, radial: 10 }),
+    tube([...left, [0, -0.4, 0], ...right], (s) => 0.036 + 0.028 * Math.min(1, Math.min(s, 1 - s) * 5) + 0.027 * belly(s), { seg: 92, radial: 10 }),
     (p, c, u) => {
       c.copy(crust).lerp(dark, Math.min(1, Math.max(0, -p.z * 5 + 0.15)));
       // the belly bursts open while baking
-      c.lerp(crumb, Math.min(1, belly(u) * Math.max(0, 1 - Math.abs(p.y + 0.405) / 0.04) * (p.z > 0.045 ? 1.8 : 0)));
+      c.lerp(crumb, Math.min(1, belly(u) * Math.max(0, 1 - Math.abs(p.y + 0.405) / 0.034) * (p.z > 0.038 ? 1.8 : 0)));
     },
   )]);
   reseed(9);
@@ -238,11 +239,11 @@ export const turbine = (): Maker => {
   }), (p, c) => { const s = p.y / L; c.set(s > 0.9 || (s > 0.66 && s < 0.78) ? '#d3222a' : '#eef1f5'); });
   const rotor = merge([...[0, 1, 2].map((i) => place(blade(), { r: [0, 0, (i / 3) * TAU] })), tint(place(lathe([[0, 0.062], [0.026, 0.05], [0.045, 0.02], [0.05, -0.02], [0, -0.03]], 16), { r: [H, 0, 0] }), '#e9edf3')]);
   const y = 0.08, mast = merge([
-    tint(place(lathe([[0, -0.58], [0.05, -0.58], [0.05, -0.56], [0.038, -0.55], [0.019, 0], [0, 0]], 12), { p: [0, y, -0.1] }), '#d5dbe4', '#f2f4f8'),
+    tint(place(lathe([[0, -0.58], [0.036, -0.58], [0.036, -0.562], [0.0205, -0.55], [0.0185, -0.38], [0.0145, 0], [0, 0]], 14), { p: [0, y, -0.1] }), '#d5dbe4', '#f2f4f8'),
     tint(place(rbox(0.1, 0.1, 0.26, 0.03, 2), { p: [0, y + 0.01, -0.13] }), '#e6eaf0'),
     tint(place(rbox(0.012, 0.045, 0.03, 0.004), { p: [0, y + 0.078, -0.2] }), '#c93038'),
-    // grip tape near the foot
-    ...[-0.5, -0.45, -0.4].map((h) => tint(place(new CylinderGeometry(0.0385 + (h + 0.5) * -0.035, 0.0395 + (h + 0.5) * -0.035, 0.034, 12), { p: [0, y + h, -0.1] }), '#23272e')),
+    // grip tape near the foot, no thicker than a fist can hold
+    ...[-0.525, -0.48, -0.435].map((h) => tint(place(new CylinderGeometry(0.0192, 0.0196, 0.036, 14), { p: [0, y + h, -0.1] }), '#23272e')),
   ]);
   return () => {
     const r = mesh(rotor, matte(0.3, 0.6));

@@ -1,4 +1,4 @@
-import { Bone, BufferAttribute, BufferGeometry, Color, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Quaternion, Skeleton, SkinnedMesh, type Texture, Vector2, Vector3 } from 'three';
+import { Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, Quaternion, Skeleton, SkinnedMesh, type Texture, Vector2, Vector3 } from 'three';
 import { type Digit, DIGITS, type HandRest } from '@/game/animation/fingers';
 import { type Side, SIDES } from '@/game/animation/joints';
 import { loadModel, loadTexture } from '@/game/engine/assets';
@@ -118,7 +118,8 @@ export const handFiles = (q: QualityProfile): string[] => [FILE, ...(q.id === 'L
 export async function handMaterial(look: HandLook, q: QualityProfile): Promise<{ material: MeshStandardMaterial; textures: Texture[] }> {
   const get = (key: string, srgb: boolean) => loadTexture(`hands_${key}`, { srgb, min: 512, max: q.id === 'LOW' ? 512 : 1024 });
   const [map, rough, normal] = await Promise.all([get('c', true), get('m', false), q.id === 'LOW' ? null : get('n', false)]);
-  const mat = new MeshStandardMaterial({ map, roughnessMap: rough, normalMap: normal, normalScale: new Vector2(look.wear, look.wear), roughness: 1, metalness: 0, color: new Color(...look.tone).multiplyScalar(1 / TONE) });
+  // both sides cast shadows, like the clothes: with the far side alone the shadow of a finger on the hand has a bright hole where the two are close
+  const mat = new MeshStandardMaterial({ shadowSide: DoubleSide, map, roughnessMap: rough, normalMap: normal, normalScale: new Vector2(look.wear, look.wear), roughness: 1, metalness: 0, color: new Color(...look.tone).multiplyScalar(1 / TONE) });
   mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${BLEED('1.0')}`); };
   mat.customProgramCacheKey = () => `pk-hand-${!!normal}`;
   return { material: mat, textures: normal ? [map, rough, normal] : [map, rough] };

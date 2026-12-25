@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 702 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 705 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
 | Kamera | `npm test` | Teil der Logiktests: beide Kämpfer bleiben in jeder Lage im Bild, auch im Hochformat und über den Touch-Knöpfen |
 | Inszenierung | `npm test` | Teil der Logiktests: Gangarten, Wege ohne Zusammenstoß, Kamerafahrten, Kampfeinstieg, Finale und Figurenvorstellung; Überspringen führt zum selben Endzustand |
@@ -31,26 +31,26 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | --- | --- | --- | --- |
 | 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 3,7 / 4,5 cm |
 | | | Oberarm im Rumpf (Achselfalte) | 8,3 / 8,5 cm |
-| | | dasselbe, wenn die Deckung den Schlag stoppt | 3,9 / 10 cm |
-| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,8 / 5,5 · 4,8 / 5 · 4,6 / 5 · 4,0 / 6,5 cm |
-| | | verdeckter Teil der Hand | 25 / 25 %, im anderen Arm 30 / 35 % |
+| | | dasselbe, wenn die Deckung den Schlag stoppt | 4,1 / 10 cm |
+| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 3,9 / 5,5 · 4,2 / 5 · 4,6 / 5 · 3,2 / 6,5 cm |
+| | | verdeckter Teil der Hand | 24 / 25 %, im anderen Arm 21 / 35 % |
 | 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 5,0 / 6,5 · 4,3 / 5,5 · 6,8 / 8 cm |
-| 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 5,4 / 6,5 cm |
+| 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 5,8 / 6,5 cm |
 | 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 83 / 88° |
 | 6 | Füße gleiten | Stehen, Ducken, Blocken, Springen | 0,4 / 1 cm je Bild |
 | | | Gehen (Zehen beim Abdrücken) | 1,2 / 1,6 cm je Bild |
 | | | Stehen dicht am Gegner, Ausweichen | 5,7 / 6 cm je Bild |
 | | | Umdrehen nach dem Vorbeitauchen | 7,1 / 8 cm je Bild |
 | | | Angriff, Rennen, Treffer, Sturz | 8,0 / 9,5 cm je Bild |
-| | | beide Füße über dem Boden, ohne zu springen | 7,6 / 8 cm |
-| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 38,8 / 46 cm je Bild |
-| | | Auftritt und Siegerpose | 28,2 / 30 cm je Bild |
+| | | beide Füße über dem Boden, ohne zu springen | 7,7 / 8 cm |
+| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 39,4 / 46 cm je Bild |
+| | | Auftritt und Siegerpose | 24,5 / 30 cm je Bild |
 | | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 7,9 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23,1 / 25 · 14,7 / 16 cm je Bild |
-| 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 12,4 / 15 cm |
+| 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 11,5 / 15 cm |
 | | | Spezialangriff, Landung auf den Schultern | 16,2 / 20 cm |
-| | | Vorbeitauchen am Gegner | 13,8 / 18 cm |
-| | | Wurf (Körper an Körper) | 28,8 / 30 cm |
+| | | Vorbeitauchen am Gegner | 12,8 / 18 cm |
+| | | Wurf (Körper an Körper) | 27,7 / 30 cm |
 | 9 | Effekte lösen sich von den Figuren | `tests/unit/skills.test.ts` | 116 Tests |
 | 10 | Treffer passen nicht zur Trefferzone | `tests/unit/contact.test.ts` | 25 Tests |
 | 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 18,7 / 23 cm |
@@ -59,11 +59,18 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 
 Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt. Das Vorbeitauchen am Gegner hat eigene Grenzen, weil Berührung dabei dazugehört. „Auf einem Bein“ zählt jetzt jeden Fuß einzeln, vorher galten auch mehrere Schritte nacheinander als einer; die Grenze sank deshalb von 38 auf 20 Bilder. In 0.5.2 blieben alle Grenzen, wie sie waren. Beim liegenden Körper zählen Jackenschöße und lange Haare aber nicht mehr mit, weil der Shader sie auf den Boden legt (`uGround` in `cloth.ts`). Der Wert ist deshalb nicht mit den 6,3 cm aus 0.5.1 vergleichbar, und das Ausbreiten selbst misst die Prüfung nicht.
 
-Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, an der Achselfalte, am Kopf und am Bein nur rund zwei Millimeter. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
+Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, an der Achselfalte und dort, wo ein Unterarm am Bein vorbeigeht, nur ein bis zwei Millimeter. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
 
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
 ## Von Hand geprüft
+
+Für 0.5.3, auf Bildern aus dem Spiel selbst:
+
+* Jacken aller fünfzehn Figuren mit waagerecht gehobenen Armen, von vorn und von hinten
+* Hände an Hammer, Windrad, Schranke, Schlägern, Brezel und Maßkrug, in allen fünf Würfen und beim Konter
+* Lindners Armbanduhr aus mehreren Richtungen
+* alle fünfzehn Porträts und beide Titelbilder, dazu alle dreißig Ärmelenden
 
 Für 0.5.2, auf Bildern aus dem Spiel selbst:
 

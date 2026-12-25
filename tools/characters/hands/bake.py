@@ -97,7 +97,7 @@ def main():
     ratio *= 1 - (back * height(P) / 0.42)[:, None] * np.array([0.10, 0.035, 0.0])
     ratio *= 1 + (pal * crease(P))[:, None] * np.array([0.25, 0.4, 0.4])
     RT = np.ones((SIZE, SIZE, 3), np.float32); RT[have] = ratio
-    r = bilinear(orm, uv.astype(np.float32))[:, 1] / 255.0; r = np.where(stub, np.median(r[sk]), r); r = np.where(nail, 0.38, 0.57 + (r - np.median(r[sk])) * 1.2)
+    r = bilinear(orm, uv.astype(np.float32))[:, 1] / 255.0; r = np.where(stub, np.median(r[sk]), r); r = np.where(nail, 0.38, np.maximum(0.57 + (r - np.median(r[sk])) * 1.2, 0.48))  # the source has veins painted in that shine as if they were wet
     RO = np.full((SIZE, SIZE), 0.55, np.float32); RO[have] = r
     print('mean tone of the source', (mean * 255).round(1), 'ratio 5..95%', np.quantile(ratio[sk], [0.05, 0.5, 0.95], axis=0).round(2).tolist(), 'nails', np.median(ratio[nail], 0).round(2), 'rough skin', np.quantile(r[sk], [0.1, 0.5, 0.9]).round(2), 'nail', np.median(r[nail]).round(2))
     near = tuple(ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True)); NM, RT, RO = NM[near], RT[near], RO[near]

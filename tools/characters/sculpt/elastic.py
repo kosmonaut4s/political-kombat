@@ -21,18 +21,18 @@ class Elastic:
         s.fix = np.isinf(hold); s.free = np.nonzero(~s.fix)[0]; s.h = np.where(s.fix, 0, hold * s.D); L = (diags(s.D + s.h) - W).tocsr(); s.Lff = splu(L[s.free][:, s.free].tocsc())
         s.Lfc = L[s.free][:, np.nonzero(s.fix)[0]]; s.ci = np.nonzero(s.fix)[0]
         s.a = stiff * s.area.sum()
-        s.outer = s.e[:, :, None] * s.c[:, None, None]
+        # sums over the edges around every point, and over the two ends of every edge
+        m = len(I); o = np.ones(m); q = np.arange(m); s.around = coo_matrix((np.r_[o, o, o], (np.r_[s.i, s.j, s.k], np.r_[q, q, q])), shape=(n, m)).tocsr()
+        s.ends = coo_matrix((np.r_[o, -o], (np.r_[s.i, s.j], np.r_[q, q])), shape=(n, m)).tocsr()
     def solve(s, goal, R, n=40, start=None):
         """goal places, first guess of the rotations; returns places, rotations, number of rounds and the last step"""
         Q = (goal if start is None else start).copy(); R = R.copy()
         for it in range(n):
             # every point looks at all edges of the triangles around it
-            S = np.einsum('nik,nj->nij', s.outer, Q[s.i] - Q[s.j]); C = np.zeros((s.n, 3, 3))
-            for q in (s.i, s.j, s.k): np.add.at(C, q, S)
+            C = (s.around @ ((s.e * s.c[:, None])[:, :, None] * (Q[s.i] - Q[s.j])[:, None, :]).reshape(-1, 9)).reshape(s.n, 3, 3)
             if s.a > 0:
                 Rt = R.transpose(0, 2, 1).reshape(s.n, 9); C += s.a * (s.W @ Rt).reshape(s.n, 3, 3)
             R = polar(C)
-            m = (R[s.i] + R[s.j] + R[s.k]) / 3; g = np.einsum('nij,nj->ni', m, s.e) * s.c[:, None]; b = np.zeros((s.n, 3)); np.add.at(b, s.i, g); np.add.at(b, s.j, -g)
-            b += s.h[:, None] * goal; rhs = b[s.free] - s.Lfc @ goal[s.ci]; q = s.Lff.solve(rhs); d = np.abs(q - Q[s.free]).max(); Q[s.free] = q; Q[s.ci] = goal[s.ci]
+            m = (R[s.i] + R[s.j] + R[s.k]) / 3; b = s.ends @ (np.einsum('nij,nj->ni', m, s.e) * s.c[:, None]) + s.h[:, None] * goal; rhs = b[s.free] - s.Lfc @ goal[s.ci]; q = s.Lff.solve(rhs); d = np.abs(q - Q[s.free]).max(); Q[s.free] = q; Q[s.ci] = goal[s.ci]
             if d < 2e-5: break
         return Q, R, it + 1, d

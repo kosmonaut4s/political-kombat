@@ -17,15 +17,15 @@
 | 13 | Körpermechanik, Partnerbewegungen, Effektlabor V5, Ultimates | fertig |
 | 14 | Inszenierung: Hauptmenü, Figurenvorstellung, Kampfeinstieg, Finale | fertig |
 | 15 | Story als 3D-Szenen | fertig |
-| 16 | Gehen und Laufen, Schultern und Ärmel, neue Hände, Kampfhaltungen, Schläge, Leute im Hintergrund (0.5.2) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
-| 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen, Griffe an Requisiten (0.6.0) | **in Arbeit** |
+| 16 | Gehen und Laufen, Schultern und Ärmel, neue Hände, Griffe, Kampfhaltungen, Schläge, Leute im Hintergrund (0.5.2 und 0.5.3) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen (0.6.0) | **in Arbeit** |
 | 18 | Online | offen, braucht einen Server |
 
 ## Nächster Meilenstein: 0.6.0 „Körpersprache“
 
 1. Verschränkte Arme, Hände an der Hüfte und Merkels Raute liegen wirklich am Körper an.
 2. Jede der fünfzehn Figuren ruht auf ihre eigene Art, in Menü, Auswahl, Einzug, Story und nach dem Kampf.
-3. Hände umfassen Requisiten dort, wo der Griff ist.
+3. Hände umfassen Requisiten dort, wo der Griff ist (mit 0.5.3 erledigt).
 
 Fertig, wenn alle fünfzehn Figuren von vorn, von der Seite, schräg und ganz im Bild angesehen sind und die Bewegungsprüfung ohne höhere Grenzen durchläuft.
 

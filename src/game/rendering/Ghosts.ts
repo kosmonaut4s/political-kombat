@@ -11,8 +11,8 @@ class Still extends Skeleton { override update(): void { /* written by Ghosts */
 const KEEP = 28;
 const LAG: Record<GhostMode, readonly number[]> = { partner: [7, 14], echo: [4, 8, 12], leave: [0] };
 const POWER: Record<GhostMode, readonly number[]> = { partner: [0.95, 0.8], echo: [0.62, 0.38, 0.2], leave: [0.9] };
-/** What is worth being drawn a second time. */
-const PARTS = /^m_(body|face|suit|skin|shoes|hair|bun)/;
+/** What is worth being drawn a second time: all of a figure but its glasses. */
+const PARTS = /^m_(body|face|hands|watch|suit|skin|shoes|hair|bun)/;
 
 const VERT = /* glsl */`
 #include <common>
@@ -38,7 +38,8 @@ void main() {
   gl_FragColor = vec4( uC * f * 1.9, clamp( 0.2 * uA + f * 0.3, 0.0, 0.7 ) );
 }`;
 
-interface Double { group: Group; skeleton: Still; mat: ShaderMaterial; m: Matrix4; a: number }
+interface Double { group: Group; skeletons: Still[]; mat: ShaderMaterial; m: Matrix4; a: number }
+const alike = (a: Skeleton, b: Skeleton) => a.bones.length === b.bones.length && a.bones.every((x, i) => x === b.bones[i]);
 const c = new Vector3(), t1 = new Matrix4(), r1 = new Matrix4(), q = new Quaternion(), UP = new Vector3(0, 1, 0);
 
 /**
@@ -48,8 +49,9 @@ const c = new Vector3(), t1 = new Matrix4(), r1 = new Matrix4(), q = new Quatern
 export class Ghosts {
   readonly group = new Group();
   private doubles: Double[] = [];
-  private source: Skeleton;
-  private past: { tick: number; m: Float32Array; x: number; z: number }[] = [];
+  /** the body and the hands each hang on bones of their own */
+  private sources: Skeleton[] = [];
+  private past: { tick: number; m: Float32Array[]; x: number; z: number }[] = [];
   private head = -1;
   private count = 0;
   private tick = 0;
@@ -60,18 +62,17 @@ export class Ghosts {
   constructor(model: CharacterModel, accent: string, most: number) {
     const meshes: SkinnedMesh[] = [];
     model.root.traverse((o) => { const s = o as SkinnedMesh; if (s.isSkinnedMesh && PARTS.test(s.name)) meshes.push(s); });
-    this.source = meshes[0].skeleton;
-    const same = meshes.filter((s) => s.skeleton.bones.length === this.source.bones.length && s.skeleton.bones.every((b, i) => b === this.source.bones[i]));
+    const at = meshes.map(({ skeleton }) => { const k = this.sources.findIndex((s) => alike(s, skeleton)); return k < 0 ? this.sources.push(skeleton) - 1 : k; });
     for (let i = 0; i < most; i++) {
       const m = new Matrix4(), mat = new ShaderMaterial({
         uniforms: { uC: { value: new Color(accent) }, uA: { value: 0 }, uGone: { value: 0 }, uT: this.time, uM: { value: m }, tN: { value: noiseTexture() } }, vertexShader: VERT, fragmentShader: FRAG,
         transparent: true, depthWrite: false, side: FrontSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, premultipliedAlpha: true,
       });
-      const skeleton = new Still(this.source.bones, this.source.boneInverses), group = new Group();
-      for (const s of same) { const g = new SkinnedMesh(s.geometry, mat); g.bind(skeleton, s.bindMatrix); g.frustumCulled = false; g.renderOrder = 20; coarse(g); group.add(g); }
-      group.visible = false; this.group.add(group); this.doubles.push({ group, skeleton, mat, m, a: 0 });
+      const skeletons = this.sources.map((s) => new Still(s.bones, s.boneInverses)), group = new Group();
+      for (const [j, s] of meshes.entries()) { const g = new SkinnedMesh(s.geometry, mat); g.name = s.name; g.bind(skeletons[at[j]], s.bindMatrix); g.frustumCulled = false; g.renderOrder = 20; coarse(g); group.add(g); }
+      group.visible = false; this.group.add(group); this.doubles.push({ group, skeletons, mat, m, a: 0 });
     }
-    for (let i = 0; i < KEEP; i++) this.past.push({ tick: 0, m: new Float32Array(this.source.bones.length * 16), x: 0, z: 0 });
+    for (let i = 0; i < KEEP; i++) this.past.push({ tick: 0, m: this.sources.map((s) => new Float32Array(s.bones.length * 16)), x: 0, z: 0 });
   }
 
   /** Pale colours are toned down, otherwise a yellow double would look like a solid body. */
@@ -106,14 +107,14 @@ export class Ghosts {
   }
 
   private record(x: number, z: number, df: number) {
-    this.source.update(); this.tick += df; this.head = (this.head + 1) % KEEP; this.count = Math.min(KEEP, this.count + 1);
-    const p = this.past[this.head]; p.tick = this.tick; p.x = x; p.z = z; p.m.set(this.source.boneMatrices!.subarray(0, p.m.length));
+    this.tick += df; this.head = (this.head + 1) % KEEP; this.count = Math.min(KEEP, this.count + 1);
+    const p = this.past[this.head]; p.tick = this.tick; p.x = x; p.z = z; for (const [i, s] of this.sources.entries()) { s.update(); p.m[i].set(s.boneMatrices!.subarray(0, p.m[i].length)); }
   }
   /** Puts a double into the pose of `lag` frames ago. */
   private show(d: Double, lag: number) {
     let k = this.head;
     for (let n = 1; n < this.count; n++) { if (this.tick - this.past[k].tick >= lag) break; k = (k + KEEP - 1) % KEEP; }
-    d.skeleton.boneMatrices!.set(this.past[k].m); if (d.skeleton.boneTexture) d.skeleton.boneTexture.needsUpdate = true;
+    for (const [i, s] of d.skeletons.entries()) { s.boneMatrices!.set(this.past[k].m[i]); if (s.boneTexture) s.boneTexture.needsUpdate = true; }
     return this.past[k];
   }
   /** Partners stand at both sides, a step back, and turn towards the opponent in the middle. */
@@ -123,5 +124,5 @@ export class Ghosts {
     m.makeTranslation(x + dir * (0.04 + 0.1 * i), 0, z + side * 0.46).multiply(r1.makeRotationFromQuaternion(q.setFromAxisAngle(UP, side * dir * 0.24))).multiply(t1.makeTranslation(-c.x, 0, -c.z));
   }
 
-  dispose() { this.group.removeFromParent(); for (const d of this.doubles) { d.mat.dispose(); d.skeleton.dispose(); } }
+  dispose() { this.group.removeFromParent(); for (const d of this.doubles) { d.mat.dispose(); for (const s of d.skeletons) s.dispose(); } }
 }

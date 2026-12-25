@@ -181,7 +181,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'lindner', name: 'Christian Lindner', shortName: 'Lindner', alias: 'Der Selbstoptimierer', tagline: 'Schnell. Schlank. Schuldenfrei.', style: 'Tempo',
     description: 'Extrem schnelle Serien, wenig Rücklagen. Lieber nicht kämpfen als falsch kämpfen.',
     accent: '#ffd400', accent2: '#7a5a00', model: model('lindner'), voice: 128,
-    look: { iris: '#7d9fbe', second: 'tie', hands: { length: 0.192, build: 0.8, wear: 0.5, tone: [0.76, 0.418, 0.287] } },
+    look: { iris: '#7d9fbe', second: 'tie', watch: '#26282d', hands: { length: 0.192, build: 0.8, wear: 0.5, tone: [0.76, 0.418, 0.287] } },
     outfits: [native(suit('blau', 'Business-Blau', '#223256', '#223256', '#eaecf1', '#566c94')), suit('schwarz', 'Schwarz-Gelb', '#141418', '#141418', '#eaecf1', '#e8bf00'), suit('hell', 'Sommerfest', '#a9a69c', '#a9a69c', '#eaecf1', '#4f7396')],
     stats: { health: 5, speed: 8, attackSpeed: 8, defense: 4, strength: 5, combo: 8, energy: 4, recovery: 4 },
     specials: [

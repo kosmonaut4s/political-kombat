@@ -11,7 +11,7 @@ type Spec = [frame: number, pose: PosePatch, ease?: Ease];
 /** where a body is: metres in front of the place of the thrower and to the left of it (away from the camera) */
 type Way = [frame: number, on: number, left: number];
 /** `chest`, `waist` and `back` have a left and a right side, `hand` is the one that is shaken */
-export type Hold = 'shoulder' | 'chest' | 'waist' | 'back' | 'hips' | 'hand';
+export type Hold = 'sleeve' | 'chest' | 'push' | 'waist' | 'back' | 'hips' | 'hand';
 interface Grip { hand: 'l' | 'r'; from: number; to: number; at: Hold }
 interface Throw {
   by: Spec[]; held: Spec[];
@@ -21,10 +21,10 @@ interface Throw {
   /** how far the fall has got when the hands let go, 0..1 */
   fall: number;
 }
-/** joint a hand holds on to, metres beside it, towards the thrower and up */
+/** joint a hand holds on to, metres beside it, towards the thrower and up; a `sleeve` is held below the elbow, a third of the way to the wrist */
 export const HOLDS: Record<Hold, readonly [joint: string, wide: number, near: number, up: number]> = {
-  shoulder: ['upperarm', 0, 0.06, -0.05], chest: ['spine_03', 0.09, 0.17, 0.02], waist: ['spine_01', 0.17, 0.05, 0],
-  back: ['spine_03', 0.05, 0, -0.17], hips: ['pelvis', 0.06, 0, -0.16], hand: ['hand', 0, 0.03, 0.01],
+  sleeve: ['lowerarm', 0.05, 0, 0], chest: ['spine_03', 0.125, 0.17, 0.02], push: ['spine_03', 0.1, 0.3, 0], waist: ['spine_01', 0.17, 0.05, 0],
+  back: ['spine_03', 0.05, 0, -0.17], hips: ['pelvis', 0.06, 0, -0.16], hand: ['hand', 0, 0, 0],
 };
 
 /** degrees by which the thrower has turned to the left while swinging somebody round: a short wind-up, then faster and faster */
@@ -45,66 +45,66 @@ const THROWS: Record<ThrowId, Throw> = {
     fall: 0.08,
     by: [
       [0, {}],
-      [7, { ...OPEN, hipYaw: -14, hipY: -0.03, spP: 7, hdP: -2, rhX: -0.03, rhY: -0.22, rhZ: 0.42, rEl: 0.3, rFist: 0.6, lhX: 0.25, lhY: -0.46, lhZ: 0.08, lFist: 0.4 }, 'out'],
-      [11, { ...OPEN, hipYaw: -12, hipY: 0, spP: 0, hdP: 2, rhX: -0.03, rhY: -0.07, rhZ: 0.42, rEl: 0.45, rFist: 0.7, rsUp: 10, lhX: 0.27, lhY: -0.44, lhZ: 0.06, lFist: 0.4 }],
-      [16, { ...OPEN, hipYaw: -16, hipY: -0.1, spP: 15, hdP: 4, rhX: -0.04, rhY: -0.36, rhZ: 0.42, rEl: 0.3, rFist: 0.7, lhX: 0.29, lhY: -0.4, lhZ: 0.1, lFist: 0.4 }],
-      [20, { ...OPEN, hipYaw: -12, hipY: 0.005, spP: -3, hdP: 2, rhX: -0.03, rhY: -0.05, rhZ: 0.42, rEl: 0.45, rFist: 0.7, rsUp: 12, lhX: 0.27, lhY: -0.42, lhZ: 0.06, lFist: 0.3 }],
-      [25, { ...OPEN, hipYaw: -18, hipY: -0.12, spP: 17, hdP: 4, rhX: -0.06, rhY: -0.38, rhZ: 0.4, rEl: 0.3, rFist: 0.8, lhX: 0.28, lhY: -0.36, lhZ: 0.04, lFist: 0.2 }],
-      [32, { ...OPEN, hipYaw: -50, spYaw: -16, hipZ: -0.16, hipY: -0.12, spP: -8, hdP: 6, rhX: -0.24, rhY: -0.32, rhZ: 0.1, rEl: 0.15, rFist: 0.85, rsFw: -14, lhX: 0.17, lhY: -0.18, lhZ: 0.15, lEl: 0.3, lWr: -50, lFist: 0, rfZ: -0.34, lfZ: 0.24, rfP: 6 }, 'in'],
-      [36, { ...PALMS, hipYaw: -44, spYaw: -8, hipZ: -0.12, hipY: -0.15, spP: 0, hdP: 6, rhX: -0.25, rhY: -0.33, rhZ: 0.08, rEl: 0.15, rRoll: 0, rWr: 0, rFist: 0.8, rsFw: -12, lhX: 0.09, lhY: -0.15, lhZ: 0.24, rfZ: -0.34, lfZ: 0.24 }],
-      [LET_GO, { ...PALMS, hipYaw: -66, spYaw: -18, chYaw: -8, hipZ: 0.2, hipY: -0.15, spP: 15, hdP: 4, lhX: 0.01, lhY: -0.13, lhZ: 0.7, lEl: 0.3, lsFw: 15, rhX: -0.26, rhY: -0.32, rhZ: 0.02, rRoll: 0, rWr: 0, rFist: 0.6, lfZ: 0.5, rfZ: -0.32, rfP: 38 }, 'in'],
-      [50, { ...PALMS, hipYaw: -68, spYaw: -20, chYaw: -8, hipZ: 0.24, hipY: -0.17, spP: 20, hdP: 2, lhX: 0.03, lhY: -0.17, lhZ: 0.68, lEl: 0.3, lsFw: 12, rhX: -0.28, rhY: -0.34, rhZ: 0, rRoll: 0, rWr: 0, rFist: 0.6, lfZ: 0.5, rfZ: -0.3, rfP: 46 }, 'out'],
+      [7, { ...OPEN, hipYaw: -14, hipY: -0.03, spP: 7, hdP: -2, rhX: -0.03, rhY: -0.22, rhZ: 0.42, rEl: 0, rWr: -16, rSide: -28, rFist: 0.45, rGrip: 0.3, lhX: 0.25, lhY: -0.46, lhZ: 0.08, lFist: 0.4 }, 'out'],
+      [11, { ...OPEN, hipYaw: -12, hipY: 0, spP: 0, hdP: 2, rhX: -0.03, rhY: -0.13, rhZ: 0.42, rEl: 0, rWr: -16, rSide: -28, rFist: 0.45, rGrip: 0.3, rsUp: 10, lhX: 0.27, lhY: -0.44, lhZ: 0.06, lFist: 0.4 }],
+      [16, { ...OPEN, hipYaw: -16, hipY: -0.1, spP: 15, hdP: 4, rhX: -0.04, rhY: -0.36, rhZ: 0.42, rEl: 0, rWr: -16, rSide: -28, rFist: 0.45, rGrip: 0.3, lhX: 0.29, lhY: -0.4, lhZ: 0.1, lFist: 0.4 }],
+      [20, { ...OPEN, hipYaw: -12, hipY: 0.005, spP: -3, hdP: 2, rhX: -0.03, rhY: -0.15, rhZ: 0.42, rEl: 0, rWr: -16, rSide: -28, rFist: 0.45, rGrip: 0.3, rsUp: 12, lhX: 0.27, lhY: -0.42, lhZ: 0.06, lFist: 0.3 }],
+      [25, { ...OPEN, hipYaw: -18, hipY: -0.12, spP: 17, hdP: 4, rhX: -0.06, rhY: -0.38, rhZ: 0.4, rEl: 0, rWr: -16, rSide: -28, rFist: 0.45, rGrip: 0.3, lhX: 0.28, lhY: -0.36, lhZ: 0.04, lFist: 0.2 }],
+      [32, { ...OPEN, hipYaw: -34, spYaw: -8, hipZ: -0.16, hipY: -0.12, spP: -8, hdP: 6, rhX: -0.24, rhY: -0.32, rhZ: 0.14, rEl: 0.15, rSide: -28, rFist: 0.45, rGrip: 0.3, rsFw: -14, lhX: 0.17, lhY: -0.18, lhZ: 0.15, lEl: 0.3, lWr: -50, lFist: 0, rfZ: -0.34, lfZ: 0.24, rfP: 6 }, 'in'],
+      [36, { ...PALMS, hipYaw: -34, spYaw: -6, hipZ: -0.12, hipY: -0.15, spP: 0, hdP: 6, rhX: -0.25, rhY: -0.33, rhZ: 0.08, rEl: 0.15, rRoll: 0, rWr: 0, rFist: 0.8, rsFw: -12, lhX: 0.09, lhY: -0.15, lhZ: 0.24, rfZ: -0.34, lfZ: 0.24 }],
+      [LET_GO, { ...PALMS, hipYaw: -46, spYaw: -11, chYaw: -5, hipZ: 0.2, hipY: -0.15, spP: 15, hdP: 4, lhX: 0.01, lhY: -0.13, lhZ: 0.7, lEl: 0.3, lsFw: 15, rhX: -0.26, rhY: -0.32, rhZ: 0.02, rRoll: 0, rWr: 0, rFist: 0.6, lfZ: 0.5, rfZ: -0.32, rfP: 38 }, 'in'],
+      [50, { ...PALMS, hipYaw: -48, spYaw: -12, chYaw: -5, hipZ: 0.24, hipY: -0.17, spP: 20, hdP: 2, lhX: 0.03, lhY: -0.17, lhZ: 0.68, lEl: 0.3, lsFw: 12, rhX: -0.28, rhY: -0.34, rhZ: 0, rRoll: 0, rWr: 0, rFist: 0.6, lfZ: 0.5, rfZ: -0.3, rfP: 46 }, 'out'],
       [65, {}],
     ],
     held: [
       [0, {}],
-      [7, { ...OPEN, hipYaw: -12, hipY: -0.02, spP: 7, hdP: 0, lhX: 0, lhY: -0.22, lhZ: 0.4, lEl: 0.3, lFist: 0.5, rhX: -0.25, rhY: -0.44, rhZ: 0.1, rFist: 0.4 }, 'out'],
-      [11, { ...OPEN, hipYaw: -10, hipY: 0.005, spP: -5, hdP: -8, lhX: 0, lhY: -0.05, lhZ: 0.41, lEl: 0.4, lsUp: 16, lFist: 0.5, rhX: -0.3, rhY: -0.38, rhZ: 0.14, rFist: 0.3, lfP: 12, rfP: 22 }],
-      [16, { ...OPEN, hipYaw: -16, hipY: -0.11, spP: 26, hdP: 16, lhX: 0, lhY: -0.36, lhZ: 0.43, lEl: 0.3, lsUp: -4, lFist: 0.5, rhX: -0.32, rhY: -0.4, rhZ: 0.02, rFist: 0.3 }],
-      [20, { ...OPEN, hipYaw: -10, hipY: 0.01, spP: -8, hdP: -12, lhX: 0, lhY: -0.03, lhZ: 0.41, lEl: 0.4, lsUp: 18, lFist: 0.5, rhX: -0.36, rhY: -0.3, rhZ: 0.16, rFist: 0.2, lfP: 18, rfP: 28 }],
-      [25, { ...OPEN, hipYaw: -18, hipY: -0.13, spP: 30, hdP: 18, lhX: 0, lhY: -0.36, lhZ: 0.44, lEl: 0.3, lFist: 0.5, rhX: -0.36, rhY: -0.36, rhZ: 0, rFist: 0.2 }],
-      [32, { ...OPEN, hipYaw: -36, hipZ: 0.08, hipY: -0.08, spP: 30, hdP: -16, lhX: 0.02, lhY: -0.26, lhZ: 0.5, lEl: 0.3, lsFw: 18, lFist: 0.4, rhX: -0.46, rhY: -0.12, rhZ: -0.08, rEl: 0.7, rFist: 0.1, lfZ: 0.34, rfZ: -0.24, rfP: 52 }, 'in'],
-      [38, { ...OPEN, hipYaw: -30, hipZ: 0.02, hipY: -0.07, spP: 10, hdP: 4, lhX: 0.16, lhY: -0.26, lhZ: 0.36, lFist: 0.2, rhX: -0.42, rhY: -0.06, rhZ: 0.1, rEl: 0.7, rFist: 0.1, lfZ: 0.3, rfZ: -0.2, rfP: 40 }],
-      [LET_GO, { ...OPEN, hipYaw: -14, hipZ: -0.14, hipY: -0.04, rtP: -16, spP: 28, hdP: 30, lhX: 0.22, lhY: -0.08, lhZ: 0.5, lFist: 0.1, rhX: -0.24, rhY: -0.08, rhZ: 0.5, rFist: 0.1, lfY: 0.05, lfZ: 0.24, rfY: 0.03, rfZ: 0.06, rfP: 10 }, 'in'],
+      [7, { ...OPEN, hipYaw: -12, hipY: -0.02, spP: 7, hdP: 0, lhX: 0, lhY: -0.22, lhZ: 0.4, lEl: 0, lWr: -16, lSide: -28, lFist: 0.45, lGrip: 0.3, rhX: -0.25, rhY: -0.44, rhZ: 0.1, rFist: 0.4 }, 'out'],
+      [11, { ...OPEN, hipYaw: -10, hipY: 0.005, spP: -5, hdP: -8, lhX: 0, lhY: -0.13, lhZ: 0.41, lEl: 0, lWr: -16, lsUp: 16, lSide: -28, lFist: 0.45, lGrip: 0.3, rhX: -0.3, rhY: -0.38, rhZ: 0.14, rFist: 0.3, lfP: 12, rfP: 22 }],
+      [16, { ...OPEN, hipYaw: -16, hipY: -0.11, spP: 26, hdP: 16, lhX: 0, lhY: -0.36, lhZ: 0.43, lEl: 0, lWr: -16, lsUp: -4, lSide: -28, lFist: 0.45, lGrip: 0.3, rhX: -0.32, rhY: -0.4, rhZ: 0.02, rFist: 0.3 }],
+      [20, { ...OPEN, hipYaw: -10, hipY: 0.01, spP: -8, hdP: -12, lhX: 0, lhY: -0.15, lhZ: 0.41, lEl: 0, lWr: -16, lsUp: 18, lSide: -28, lFist: 0.45, lGrip: 0.3, rhX: -0.36, rhY: -0.3, rhZ: 0.16, rFist: 0.2, lfP: 18, rfP: 28 }],
+      [25, { ...OPEN, hipYaw: -18, hipY: -0.13, spP: 30, hdP: 18, lhX: -0.08, lhY: -0.33, lhZ: 0.44, lEl: 0, lWr: -16, lSide: -28, lFist: 0.45, lGrip: 0.3, rhX: -0.36, rhY: -0.36, rhZ: 0, rFist: 0.2 }],
+      [32, { ...OPEN, hipYaw: -36, hipZ: 0.08, hipY: -0.08, spP: 30, hdP: -16, lhX: -0.2, lhY: -0.1, lhZ: 0.42, lEl: 0, lWr: -16, lsFw: 18, lSide: -28, lFist: 0.45, lGrip: 0.3, rhX: -0.46, rhY: -0.12, rhZ: -0.08, rEl: 0.7, rFist: 0.1, lfZ: 0.34, rfZ: -0.24, rfP: 52 }, 'in'],
+      [38, { ...OPEN, hipYaw: -30, hipZ: 0.02, hipY: -0.07, spP: 10, hdP: 4, lhX: 0.28, lhY: -0.3, lhZ: 0.2, lFist: 0.2, rhX: -0.42, rhY: -0.06, rhZ: 0.1, rEl: 0.7, rFist: 0.1, lfZ: 0.3, rfZ: -0.2, rfP: 40 }],
+      [LET_GO, { ...OPEN, hipYaw: -14, hipZ: -0.14, hipY: -0.04, rtP: -16, spP: 28, hdP: 30, lhX: 0.4, lhY: -0.1, lhZ: 0.34, lFist: 0.1, rhX: -0.24, rhY: -0.08, rhZ: 0.5, rFist: 0.1, lfY: 0.05, lfZ: 0.24, rfY: 0.03, rfZ: 0.06, rfP: 10 }, 'in'],
     ],
     steps: [[0, 0, 0]],
-    way: [[0, 0.62, 0], [7, 0.9, 0], [26, 0.9, 0], [34, 0.56, 0], [38, 0.5, 0], [LET_GO, 0.7, 0]],
-    grips: [{ hand: 'r', from: 3, to: 36, at: 'hand' }, { hand: 'l', from: 34, to: 47, at: 'chest' }],
+    way: [[0, 0.62, 0], [7, 0.84, 0], [25, 0.84, 0], [32, 0.54, 0], [38, 0.5, 0], [LET_GO, 0.7, 0]],
+    grips: [{ hand: 'r', from: 3, to: 36, at: 'hand' }, { hand: 'l', from: 34, to: 47, at: 'push' }],
   },
   // steps in beside the other one, swings the leg past them and takes both of theirs away from under them
   reap: {
     fall: 0.42,
     by: [
       [0, {}],
-      [7, { ...OPEN, hipYaw: -18, hipY: -0.06, hipZ: 0.05, spP: 8, lFist: 0.75, rFist: 0.75, lhX: 0.17, lhY: -0.12, lhZ: 0.44, rhX: -0.17, rhY: -0.1, rhZ: 0.44 }, 'out'],
-      [16, { ...OPEN, hipYaw: 14, hipY: -0.12, hipZ: 0.1, spP: -2, hdP: 4, lFist: 0.8, rFist: 0.8, lhX: 0.2, lhY: -0.2, lhZ: 0.34, rhX: -0.17, rhY: -0.04, rhZ: 0.44, lfZ: 0.22, lfYaw: 16, rfZ: -0.28, rfP: 30 }],
-      [25, { ...OPEN, hipYaw: 36, hipP: -10, hipY: -0.07, hipZ: 0.08, spP: -2, hdP: 4, lFist: 0.8, rFist: 0.8, lhX: 0.2, lhY: -0.24, lhZ: 0.32, rhX: -0.16, rhY: -0.06, rhZ: 0.46, lfZ: 0.14, lfYaw: 22, lKn: 0.12, rfX: -0.12, rfY: 0.44, rfZ: 0.56, rfP: -4, rfYaw: 0 }, 'io'],
-      [34, { ...OPEN, hipYaw: 32, hipP: 16, hipY: -0.12, hipZ: 0.12, spP: 22, hdP: 8, lFist: 0.8, rFist: 0.8, lhX: 0.2, lhY: -0.32, lhZ: 0.34, rhX: -0.14, rhY: -0.16, rhZ: 0.52, lfZ: 0.14, lfYaw: 24, lKn: 0.14, rfX: -0.12, rfY: 0.22, rfZ: -0.02, rfP: 34, rfYaw: 0 }, 'in'],
-      [LET_GO, { ...OPEN, hipYaw: 30, hipP: 44, hipY: -0.13, hipZ: 0.14, spP: 22, hdP: 24, lFist: 0.4, rFist: 0.3, lhX: 0.2, lhY: -0.34, lhZ: 0.42, rhX: -0.12, rhY: -0.22, rhZ: 0.6, lfZ: 0.14, lfYaw: 26, lKn: 0.16, rfX: -0.12, rfY: 0.72, rfZ: -0.56, rfP: 74, rfYaw: 0 }, 'out'],
+      [7, { ...OPEN, hipYaw: -18, hipY: -0.06, hipZ: 0.05, spP: 8, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.17, lhY: -0.12, lhZ: 0.44, rhX: -0.17, rhY: -0.1, rhZ: 0.44 }, 'out'],
+      [16, { ...OPEN, hipYaw: 14, spYaw: -8, hipY: -0.12, hipZ: 0.1, spP: -2, hdP: 4, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.2, lhY: -0.2, lhZ: 0.34, rhX: -0.17, rhY: -0.04, rhZ: 0.44, lfZ: 0.22, lfYaw: 16, rfZ: -0.28, rfP: 30 }],
+      [25, { ...OPEN, hipYaw: 32, spYaw: -16, chYaw: -8, hipP: -10, hipY: -0.07, hipZ: 0.08, spP: -2, hdP: 4, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.2, lhY: -0.24, lhZ: 0.32, rhX: -0.16, rhY: -0.06, rhZ: 0.46, rEl: 0.4, lfZ: 0.14, lfYaw: 22, lKn: 0.12, rfX: -0.12, rfY: 0.44, rfZ: 0.56, rfP: -4, rfYaw: 0 }, 'io'],
+      [34, { ...OPEN, hipYaw: 32, spYaw: -10, chYaw: -5, hipP: 16, hipY: -0.12, hipZ: 0.12, spP: 22, hdP: 8, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.2, lhY: -0.32, lhZ: 0.34, rhX: -0.24, rhY: -0.1, rhZ: 0.4, rEl: 0.8, lfZ: 0.14, lfYaw: 24, lKn: 0.14, rfX: -0.12, rfY: 0.22, rfZ: -0.02, rfP: 34, rfYaw: 0 }, 'in'],
+      [LET_GO, { ...OPEN, hipYaw: 30, hipP: 44, hipY: -0.13, hipZ: 0.14, spP: 22, hdP: 24, lFist: 0.4, rFist: 0.3, lhX: 0.2, lhY: -0.34, lhZ: 0.42, rhX: -0.3, rhY: -0.14, rhZ: 0.36, rEl: 1, lfZ: 0.14, lfYaw: 26, lKn: 0.16, rfX: -0.12, rfY: 0.72, rfZ: -0.56, rfP: 74, rfYaw: 0 }, 'out'],
       [51, { ...OPEN, hipYaw: 16, hipP: 24, hipY: -0.13, hipZ: 0.12, spP: 22, hdP: 14, lFist: 0.4, rFist: 0.4, lhX: 0.26, lhY: -0.34, lhZ: 0.36, rhX: -0.2, rhY: -0.3, rhZ: 0.42, lfZ: 0.14, lfYaw: 20, rfX: -0.14, rfY: 0.3, rfZ: -0.42, rfP: 60 }],
       [65, {}],
     ],
     held: [
       [0, {}],
       [7, { ...OPEN, hipY: -0.05, hipYaw: -10, spP: 4, hdP: 0, lhX: 0.2, lhY: -0.18, lhZ: 0.34, rhX: -0.2, rhY: -0.18, rhZ: 0.34, lFist: 0.5, rFist: 0.5 }, 'out'],
-      [16, { ...OPEN, hipY: -0.07, hipYaw: -4, hipZ: -0.08, hipP: -8, spP: -10, hipR: 6, spR: 8, hdP: 8, lhX: 0.22, lhY: -0.12, lhZ: 0.38, rhX: -0.24, rhY: -0.1, rhZ: 0.36, lFist: 0.6, rFist: 0.6, lfY: 0.07, lfZ: 0.24, lfP: -16, rfZ: -0.2, rfP: 4 }],
-      [25, { ...OPEN, hipY: -0.09, hipYaw: 0, hipZ: -0.12, hipP: -12, rtP: -12, spP: -6, spR: 8, hdP: 16, lhX: 0.24, lhY: -0.04, lhZ: 0.42, rhX: -0.26, rhY: -0.02, rhZ: 0.4, lFist: 0.6, rFist: 0.6, lfY: 0.1, lfZ: 0.22, lfP: -20, rfZ: -0.1, rfP: -6 }],
-      [34, { ...OPEN, hipY: -0.1, hipYaw: 0, hipZ: -0.08, rtP: -42, rtY: 0.03, spP: 14, hdP: 26, lhX: 0.3, lhY: 0.02, lhZ: 0.42, rhX: -0.32, rhY: 0.02, rhZ: 0.4, lFist: 0.4, rFist: 0.4, lfY: 0.08, lfZ: 0.3, lfP: -10, rfY: 0.1, rfZ: 0.24, rfP: -10 }, 'in'],
+      [16, { ...OPEN, hipY: -0.07, hipYaw: -4, hipZ: -0.08, hipP: -8, spP: -10, hipR: 6, spR: 8, hdP: 8, lhX: 0.36, lhY: -0.24, lhZ: 0.44, lEl: 0.1, rhX: -0.24, rhY: -0.1, rhZ: 0.36, lFist: 0.6, rFist: 0.6, lfY: 0.07, lfZ: 0.24, lfP: -16, rfZ: -0.2, rfP: 4 }],
+      [25, { ...OPEN, hipY: -0.09, hipYaw: 0, hipZ: -0.12, hipP: -12, rtP: -12, spP: -6, spR: 8, hdP: 16, lhX: 0.44, lhY: -0.3, lhZ: 0.46, lEl: 0.1, rhX: -0.26, rhY: -0.02, rhZ: 0.4, lFist: 0.6, rFist: 0.6, lfY: 0.1, lfZ: 0.22, lfP: -20, rfZ: -0.1, rfP: -6 }],
+      [34, { ...OPEN, hipY: -0.1, hipYaw: 0, hipZ: -0.08, rtP: -42, rtY: 0.03, spP: 14, hdP: 26, lhX: 0.5, lhY: -0.34, lhZ: 0.36, lEl: 0.2, rhX: -0.32, rhY: 0.02, rhZ: 0.4, lFist: 0.4, rFist: 0.4, lfY: 0.08, lfZ: 0.3, lfP: -10, rfY: 0.1, rfZ: 0.24, rfP: -10 }, 'in'],
       [LET_GO, { ...OPEN, hipY: -0.24, hipYaw: 0, hipZ: 0, rtP: -88, rtY: 0.06, spP: 22, hdP: 30, lhX: 0.46, lhY: 0.04, lhZ: 0.24, rhX: -0.46, rhY: 0.02, rhZ: 0.22, lEl: 0.7, rEl: 0.7, lFist: 0.1, rFist: 0.1, lfX: 0.14, lfY: 0.06, lfZ: 0.3, lfP: 0, rfX: -0.12, rfY: 0.16, rfZ: 0.36, rfP: 6 }, 'lin'],
     ],
     steps: [[0, 0, 0], [7, 0.02, 0.02], [17, 0.3, 0.24], [30, 0.34, 0.26], [LET_GO, 0.34, 0.24], [56, 0.12, 0.05], [65, 0, 0]],
     way: [[0, 0.62, 0], [7, 0.62, 0], [17, 0.64, -0.05], [28, 0.7, -0.06], [36, 0.74, -0.05], [LET_GO, 0.86, -0.02]],
-    grips: [{ hand: 'l', from: 2, to: 43, at: 'shoulder' }, { hand: 'r', from: 2, to: 46, at: 'shoulder' }],
+    grips: [{ hand: 'l', from: 2, to: 33, at: 'sleeve' }, { hand: 'r', from: 2, to: 45, at: 'chest' }],
   },
   // takes hold of the shoulders and swings the other one all the way round, until the feet leave the ground
   whirl: {
     fall: 0,
     by: [
       [0, {}],
-      [7, { ...OPEN, hipYaw: -10, hipY: -0.06, hipZ: 0.03, spP: 8, lFist: 0.75, rFist: 0.75, lhX: 0.17, lhY: -0.1, lhZ: 0.44, rhX: -0.17, rhY: -0.1, rhZ: 0.44 }, 'out'],
-      [14, { ...OPEN, hipYaw: -12, spYaw: -6, hipY: -0.17, hipZ: -0.02, spP: 10, hdP: 0, hdYaw: 14, lFist: 0.8, rFist: 0.8, lhX: 0.17, lhY: -0.12, lhZ: 0.44, rhX: -0.17, rhY: -0.12, rhZ: 0.42, lfX: 0.18, lfZ: 0.18, rfX: -0.2, rfZ: -0.14 }],
-      [24, { ...OPEN, hipYaw: 10, spYaw: 6, hipY: -0.15, hipZ: -0.13, hipP: -6, spP: -8, hdP: 0, hdYaw: 10, lFist: 0.85, rFist: 0.85, lhX: 0.17, lhY: -0.08, lhZ: 0.5, rhX: -0.17, rhY: -0.08, rhZ: 0.5, lfX: 0.18, lfZ: 0.1, lfYaw: 24, rfX: -0.18, rfZ: -0.06, rfYaw: -6, rfP: 14 }],
-      [LET_GO, { ...OPEN, hipYaw: 12, spYaw: 8, hipY: -0.11, hipZ: -0.16, hipP: -8, spP: -12, hdP: -2, hdYaw: 6, lFist: 0.7, rFist: 0.7, lhX: 0.17, lhY: -0.04, lhZ: 0.54, rhX: -0.17, rhY: -0.04, rhZ: 0.54, lsFw: 12, rsFw: 12, lfX: 0.17, lfZ: 0.12, lfYaw: 24, rfX: -0.17, rfZ: -0.08, rfYaw: -6, rfP: 16 }],
+      [7, { ...OPEN, hipYaw: -10, hipY: -0.06, hipZ: 0.03, spP: 8, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.17, lhY: -0.1, lhZ: 0.44, rhX: -0.17, rhY: -0.1, rhZ: 0.44 }, 'out'],
+      [14, { ...OPEN, hipYaw: -12, spYaw: -6, hipY: -0.17, hipZ: -0.02, spP: 10, hdP: 0, hdYaw: 14, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.17, lhY: -0.12, lhZ: 0.44, rhX: -0.17, rhY: -0.12, rhZ: 0.42, lfX: 0.18, lfZ: 0.18, rfX: -0.2, rfZ: -0.14 }],
+      [24, { ...OPEN, hipYaw: 10, spYaw: 6, hipY: -0.15, hipZ: -0.13, hipP: -6, spP: -8, hdP: 0, hdYaw: 10, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.17, lhY: -0.08, lhZ: 0.5, rhX: -0.17, rhY: -0.08, rhZ: 0.5, lfX: 0.18, lfZ: 0.1, lfYaw: 24, rfX: -0.18, rfZ: -0.06, rfYaw: -6, rfP: 14 }],
+      [LET_GO, { ...OPEN, hipYaw: 12, spYaw: 8, hipY: -0.11, hipZ: -0.16, hipP: -8, spP: -12, hdP: -2, hdYaw: 6, lFist: 0.28, rFist: 0.28, lGrip: 0.22, rGrip: 0.22, lhX: 0.17, lhY: -0.04, lhZ: 0.54, rhX: -0.17, rhY: -0.04, rhZ: 0.54, lsFw: 12, rsFw: 12, lfX: 0.17, lfZ: 0.12, lfYaw: 24, rfX: -0.17, rfZ: -0.08, rfYaw: -6, rfP: 16 }],
       [51, { ...OPEN, hipYaw: 4, spYaw: 6, hipY: -0.12, hipZ: 0, spP: 12, hdP: 0, lFist: 0.1, rFist: 0.1, lhX: 0.3, lhY: -0.06, lhZ: 0.5, rhX: -0.3, rhY: -0.08, rhZ: 0.5, lfX: 0.17, lfZ: 0.16, rfX: -0.17, rfZ: -0.14, rfP: 24 }, 'out'],
       [65, {}],
     ],
@@ -118,7 +118,7 @@ const THROWS: Record<ThrowId, Throw> = {
     ],
     // both circle round their common centre of gravity; the way is worked out below
     steps: [[0, 0, 0]], way: [[0, 0.62, 0], [14, 0.62, 0], [26, 0.8, 0], [LET_GO, 0.96, 0]],
-    grips: [{ hand: 'l', from: 2, to: 45, at: 'shoulder' }, { hand: 'r', from: 2, to: 45, at: 'shoulder' }],
+    grips: [{ hand: 'l', from: 2, to: 41, at: 'sleeve' }, { hand: 'r', from: 2, to: 41, at: 'sleeve' }],
   },
   // goes deep under the other one, straightens up with them above the head, waits a moment and hurls them away
   lift: {
@@ -172,7 +172,7 @@ const THROWS: Record<ThrowId, Throw> = {
     ],
     steps: [[0, 0, 0]],
     way: [[0, 0.62, 0], [7, 0.64, 0], [16, 0.53, 0], [33, 0.52, 0], [39, 0.56, 0], [LET_GO, 0.7, 0]],
-    grips: [{ hand: 'l', from: 2, to: 34, at: 'chest' }, { hand: 'r', from: 2, to: 34, at: 'chest' }, { hand: 'l', from: 37, to: 47, at: 'chest' }, { hand: 'r', from: 37, to: 47, at: 'chest' }],
+    grips: [{ hand: 'l', from: 2, to: 34, at: 'chest' }, { hand: 'r', from: 2, to: 34, at: 'chest' }, { hand: 'l', from: 37, to: 47, at: 'push' }, { hand: 'r', from: 37, to: 47, at: 'push' }],
   },
 };
 

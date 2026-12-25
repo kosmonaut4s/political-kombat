@@ -1,10 +1,12 @@
-import { type SkinnedMesh, Vector3 } from 'three';
+import { Matrix4, Quaternion, Ray, type SkinnedMesh, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FINGERS } from '@/game/animation/fingers';
 import { type Side, SIDES } from '@/game/animation/joints';
 import { P, type Pose } from '@/game/animation/pose';
 import { STANCES } from '@/game/animation/stances';
-import { ROSTER } from '@/game/characters/roster';
+import type { CharacterModel } from '@/game/characters/CharacterModel';
+import { getCharacter, ROSTER } from '@/game/characters/roster';
+import { Ghosts } from '@/game/rendering/Ghosts';
 import { type Figure, openFigure } from './figure';
 
 /** A finger bone as a rounded body, measured on the skin itself: middle and half thickness near both ends, in the space of the bone. */
@@ -107,5 +109,77 @@ describe('hands', () => {
     expect(Math.abs(2 * Math.acos(Math.min(1, Math.abs(first.w))) - 2 * Math.acos(Math.min(1, Math.abs(mirrored.w))))).toBeGreaterThan(0.004);
     f.rig.apply(p, 1 / 60, true);
     expect(turn('index_02_l').angleTo(later)).toBeLessThan(1e-6);
+  });
+
+  it('belong to the doubles made of light as well, which do a few frames later what the figure did', () => {
+    const place = (m: SkinnedMesh, i: number) => {
+      const { position, skinIndex, skinWeight } = m.geometry.attributes, from = new Vector3().fromBufferAttribute(position as never, i), sum = new Vector3();
+      for (let k = 0; k < 4; k++) sum.addScaledVector(from.clone().applyMatrix4(new Matrix4().fromArray(m.skeleton.boneMatrices!, skinIndex.getComponent(i, k) * 16)), skinWeight.getComponent(i, k));
+      return sum;
+    };
+    for (const id of ['merkel', 'lindner', 'wagenknecht'] as const) {
+      const f = openFigure(getCharacter(id)), g = new Ghosts({ root: f.root } as CharacterModel, '#ffffff', 3), own = [...f.meshes.filter((m) => m.name !== 'm_glasses'), ...(f.watch ? [f.watch] : [])], past: Vector3[][] = [], p = stand();
+      const some = (m: SkinnedMesh) => Array.from({ length: 60 }, (_, i) => place(m, Math.floor((i / 60) * m.geometry.attributes.position.count)));
+      for (let i = 0; i < 24; i++) {
+        p[P.lhZ] = 0.2 + 0.012 * i; p[P.hipX] = 0.01 * i; set(p, 'l', { fist: i / 24 }); f.rig.apply(p, 1 / 60); f.root.updateMatrixWorld(true);
+        g.update('echo', 1, false, 1, 1 / 60, 0, 0, 1); past.push(own.flatMap(some));
+      }
+      for (const [k, lag] of [4, 8, 12].entries()) {
+        const twins = g.group.children[k].children as SkinnedMesh[], now = twins.flatMap(some), then = past[23 - lag];
+        expect(twins.map((m) => m.name).sort(), id).toEqual(own.map((m) => m.name).sort());
+        expect(Math.max(...own.flatMap((m, j) => { const o = twins.findIndex((x) => x.name === m.name); return Array.from({ length: 60 }, (_, i) => now[o * 60 + i].distanceTo(then[j * 60 + i])); })), `${id}, double ${k + 1}`).toBeLessThan(1e-5);
+        expect(Math.max(...then.map((v, i) => v.distanceTo(past[23][i]))), 'the figure moved').toBeGreaterThan(0.03);
+      }
+      g.dispose();
+    }
+  });
+});
+
+describe('a wristwatch', () => {
+  const wearers = ROSTER.filter((c) => 'iris' in c.look && c.look.watch), place = (m: SkinnedMesh, i: number) => m.applyBoneTransform(i, new Vector3().fromBufferAttribute(m.geometry.attributes.position as never, i)).applyMatrix4(m.matrixWorld);
+  /** the triangles of a mesh that are close to the left wrist at the moment; of the hands only the left one, its corners come first */
+  const near = (f: Figure, m: SkinnedMesh): Triangle[] => {
+    const { index, drawRange, attributes: { position } } = m.geometry, n = m.name === 'm_hands' ? position.count / 2 : position.count, wrist = new Vector3().setFromMatrixPosition(f.rig.joints.bones.get('hand_l')!.matrixWorld), out: Triangle[] = [];
+    const at = Array.from({ length: n }, (_, i) => place(m, i));
+    for (let i = 0; i < Math.min(drawRange.count, index!.count); i += 3) { const [a, b, c] = [0, 1, 2].map((k) => index!.getX(i + k)); if (a < n && at[a].distanceTo(wrist) < 0.07) out.push(new Triangle(at[a], at[b], at[c])); }
+    return out;
+  };
+  const q = new Vector3(), normal = new Vector3();
+  /** millimetres from the skin, negative below it */
+  const above = (skin: Triangle[], v: Vector3) => { let best = Infinity, side = 1; for (const t of skin) { const d = t.closestPointToPoint(v, q).distanceTo(v); if (d < best - 1e-9) { best = d; side = t.getNormal(normal).dot(v.clone().sub(q)) < 0 ? -1 : 1; } } return best * side * 1000; };
+  /** the corners of the strap and those of the dial; the fourth number of their colour says what they are made of */
+  const made = (w: SkinnedMesh, from: number, to: number) => { const { color } = w.geometry.attributes; return Array.from({ length: color.count }, (_, i) => i).filter((i) => color.getW(i) >= from && color.getW(i) <= to); };
+
+  it('is worn by whoever has one, and by nobody else', () => {
+    expect(wearers.map((c) => c.id)).toEqual(['lindner']);
+    expect(openFigure(getCharacter('merz')).watch).toBeNull();
+    for (const c of wearers) {
+      const w = openFigure(c).watch!, levels = w.geometry.userData.detail as { count: number; off: number }[];
+      expect(w.name).toBe('m_watch'); expect(levels[0].count / 3, 'triangles').toBeLessThan(500);
+      for (let i = 1; i < levels.length; i++) { expect(levels[i].count).toBeLessThan(levels[i - 1].count / 2); expect(levels[i].off).toBeGreaterThan(levels[i - 1].off); }
+      expect(levels.at(-1)!.count, 'from far away it is not drawn').toBe(0);
+    }
+  });
+
+  it('lies on the skin, however the hand bends, tilts and turns, with the cuff over a part of it', () => {
+    for (const c of wearers) {
+      const f = openFigure(c), w = f.watch!, strap = made(w, 0, 0), dial = made(w, 0.3, 0.5), wide: number[] = [], hands = f.meshes.find((m) => m.name === 'm_hands')!;
+      for (const [wrist, tilt, roll] of [[0, 0, 0], [30, 0, 0], [60, 0, 0], [-15, 0, 0], [-30, 0, 0], [0, 18, 0], [0, -30, 0], [0, 0, 60], [0, 0, -80], [20, -15, 30]]) {
+        const p = set(stand(), 'l', { wrist }), name = `${c.id}, bent ${wrist}, tilted ${tilt}, turned ${roll}`; p[P.lSide] = tilt; p[P.lhX + 4] += roll;
+        f.rig.settle(); f.rig.apply(p, 0); f.root.updateMatrixWorld(true);
+        const skin = near(f, hands), on = strap.map((i) => above(skin, place(w, i))), face = dial.map((i) => place(w, i)), mid = face.reduce((s, v) => s.add(v), new Vector3()).divideScalar(face.length);
+        // most of the strap keeps its distance to the tenth of a millimetre; next to the case, which is stiff, the hand presses against it when it bends back
+        expect(on.filter((d) => d < -1.1).length / on.length, `${name}: strap in the skin`).toBeLessThan(wrist < 0 ? 0.12 : 0.001); expect(Math.min(...on), name).toBeGreaterThan(-3); expect(Math.max(...on), `${name}: strap off the skin`).toBeLessThan(5.2);
+        expect(Math.min(...face.map((v) => above(skin, v))), `${name}: dial under the skin`).toBeGreaterThan(0); expect(above(skin, mid), `${name}: dial off the skin`).toBeLessThan(6.5);
+        // on the back of the hand, and in one piece
+        const out = new Vector3().subVectors(face[5], face[0]).cross(new Vector3().subVectors(face[10], face[0])).normalize(), back = f.rig.arms.fingers.axis('l', 'back').applyQuaternion(f.rig.joints.bones.get('fore_h_l')!.getWorldQuaternion(new Quaternion()));
+        expect(Math.abs(out.dot(back)), `${name}: turned away`).toBeGreaterThan(0.85); expect(mid.clone().sub(new Vector3().setFromMatrixPosition(f.rig.joints.bones.get('hand_l')!.matrixWorld)).dot(back), name).toBeGreaterThan(0.015);
+        wide.push(face[0].distanceTo(face[face.length / 2]));
+        if (wrist || tilt || Math.abs(roll) > 60) continue;
+        const cloth = near(f, f.meshes.find((m) => m.name === 'm_body')!), ray = new Ray(), covered = (v: Vector3) => cloth.some((t) => ray.set(v, back).intersectTriangle(t.a, t.b, t.c, false, q) !== null);
+        expect(covered(mid), `${name}: middle of the dial under the cuff`).toBe(false); expect(face.filter(covered).length / face.length, `${name}: share of the dial under the cuff`).toBeGreaterThan(0.1);
+      }
+      expect(Math.min(...wide) / Math.max(...wide), `${c.id}: the case changes its shape`).toBeGreaterThan(0.96);
+    }
   });
 });

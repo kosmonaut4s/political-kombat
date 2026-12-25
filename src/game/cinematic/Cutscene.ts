@@ -317,7 +317,8 @@ export class Cutscene {
       o.position.x += Math.sin(by.heading) * p.at[2]; o.position.y += p.at[1]; o.position.z += Math.cos(by.heading) * p.at[2];
       return;
     }
-    by.palm(hand, pa, qa); o.position.set(...p.at).applyQuaternion(qa).add(pa); o.rotation.set(p.tilt[0] * RAD, p.turn * RAD, p.tilt[1] * RAD, 'YXZ'); o.quaternion.premultiply(qa);
+    // out of the palm, towards the thumb, along the fingers: whoever looks the other way holds it in their other hand, whose palm is on the other side of that frame
+    by.palm(hand, pa, qa); o.position.set(p.at[0] * by.view.direction * (hand === 'r' ? 1 : -1), p.at[1], p.at[2]).applyQuaternion(qa).add(pa); o.rotation.set(p.tilt[0] * RAD, p.turn * RAD, p.tilt[1] * RAD, 'YXZ'); o.quaternion.premultiply(qa);
   }
   /** How the stage looks, in numbers: a scene that was skipped has to end like one that was watched. */
   state() {

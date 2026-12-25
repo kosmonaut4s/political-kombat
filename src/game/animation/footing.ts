@@ -85,6 +85,8 @@ export class Footing {
   /** how far the body may be away from a standing foot before it follows */
   reach = 0.1;
   airborne = false;
+  /** somebody is knocked off their feet: the foot that was in the air goes along with the body, it is not put down any more */
+  falls = false;
   /** a blow drives the body on */
   rush = false;
   /** a walk or a run: the movement itself says when a foot stands */
@@ -167,7 +169,7 @@ export class Footing {
       this.fresh = false;
       return;
     }
-    const fade = Math.exp(-13 * this.dt), stops = this.paced && !this.paces && !this.airborne;
+    const fade = Math.exp(-13 * this.dt), stops = this.paced && !this.paces && !this.airborne && !this.falls;
     away[0] = away[1] = gone[0] = gone[1] = 0; this.paced = this.paces;
     for (const i of [0, 1]) {
       const f = feet[i];
@@ -223,7 +225,8 @@ export class Footing {
         const turn = round(wyaw[i] - f.yaw), left = turn * Math.min(1 - Math.min(1, this.dt * 16), f.lands && past < 1 ? (1 - u) / (1 - past) : 1);
         f.yaw += turn - Math.max(-LAG, Math.min(LAG, left));
         const dx = hx[i] - f.x, dz = hz[i] - f.z, d = Math.hypot(dx, dz), over = d - p.far;
-        if (over > 0) { const pull = (f.lands && p.y > LEAVE * k ? over : Math.max(Math.min(over, haul), over - SPLITS * k)) / d; f.x += dx * pull; f.z += dz * pull; if (!this.stands && Math.abs(this.speed) > 1) f.t = Math.min(f.t, TRAIL); }
+        // the last step of a walk is on its way to where it ends: a pull towards the hip would take the foot there and back again within two pictures
+        if (over > 0) { const pull = Math.max(f.lands ? 0 : Math.min(over, haul), over - SPLITS * k) / d; f.x += dx * pull; f.z += dz * pull; if (!this.stands && Math.abs(this.speed) > 1) f.t = Math.min(f.t, TRAIL); }
         if (!this.stands || feet[1 - i].mode === 'down') f.lift = Math.min(f.high, f.lift + 0.7 * k * this.dt);
         const low = p.y;
         p.y = Math.max(p.y, (f.lift + ((feet[1 - i].mode === 'down' ? TIPS : 0.015) * k * Math.min(30, Math.max(0, p.pitch))) / 30) * Math.sin(Math.PI * f.t) ** 0.8); p.air = p.y - low; p.done = f.t;

@@ -31,7 +31,7 @@ BENT = [dict(index=(-3.21, 74.47, 107.29, 64.01), middle=(-6.64, 83.24, 102.7, 6
 tmp = tempfile.mkdtemp(); bent = [skin(P['m'], o, w, pose(p)) for p in BENT]
 np.asarray(P['m'][src] / 1000, '<f4').tofile(tmp + '/lod_p.f32'); np.concatenate([N['m'][src]] + [b[src] / 1000 for b in bent], 1).astype('<f4').tofile(tmp + '/lod_a.f32')
 tri.astype('<u4').tofile(tmp + '/lod_i.u32')
-print(subprocess.run(['node', f'{HERE}/levels.mjs', tmp, '0.00018', '0.0005', '0.0012', '0.0026', '0.005'], capture_output=True, text=True, check=True).stdout, end='')
+print(subprocess.run(['node', f'{HERE}/levels.mjs', tmp, str(int((pt != 2).sum())), '0.00018', '0.0005', '0.0012', '0.0026', '0.005'], capture_output=True, text=True, check=True).stdout, end='')
 levels = json.load(open(tmp + '/lod_o.json'))
 
 

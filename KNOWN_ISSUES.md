@@ -25,20 +25,23 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 
 ## Darstellung
 
-* Verschränkte Arme, Hände an der Hüfte und Merkels Raute sind gezeichnete Haltungen, die für alle Figuren gleich sind: Mal bleibt zwischen Hand und Stoff ein Spalt, mal drückt die Hand bis zu 5 cm hinein. Eine Anpassung je Figur kommt mit 0.6.0.
+* Verschränkte Arme, Hände an der Hüfte und Merkels Raute sind gezeichnete Haltungen, die für alle Figuren gleich sind: Mal bleibt zwischen Hand und Stoff ein Spalt, mal drückt die Hand bis zu 5 cm hinein. Wagenknechts linke Hand schwebt bei verschränkten Armen rund 5 cm vor dem anderen Arm. Eine Anpassung je Figur kommt mit 0.6.0.
 * Im lockeren Stand sind die Haltungen der Figuren noch fast gleich, und die Oberarme stehen weiter vom Körper ab, als sie sollten. Eigene Ruhehaltungen kommen mit 0.6.0.
-* Lindner trägt zurzeit keine Armbanduhr.
-* Requisiten liegen an einer neuen Stelle in der neuen Hand. Einzeln angesehen ist das noch nicht, manche sitzen vermutlich schief. Kommt mit 0.6.0.
+* Im lockeren Stand schneidet der Jackensaum bei einigen Figuren durch die hängenden Hände, am ehesten an der linken Hand von Weidel, Habeck, Söder, Putin und Gysi. Selenskyjs Hände stecken dabei bis zu 5 cm in der Hose. Das gab es schon vor 0.5.2. Die eigenen Ruhehaltungen in 0.6.0 sollen es beheben.
+* Knickt Lindners linke Hand weit nach hinten, verschwindet das Gehäuse seiner Armbanduhr unter dem Handrücken. Das betrifft wenige Bilder in Würfen und Kontern.
 * An einzelnen Schultern sieht man aus der Nähe noch kleine Fehler, vor allem dunkle oder helle Stellen an der Achselnaht. Am ehesten fallen sie bei Söder, Weidel und Trump links und bei Selenskyj rechts auf, dazu ein dunkler Fleck an Lindners rechtem Ellbogen.
+* Sind Hände im Bild kleiner als etwa 60 Bildpunkte, zeigen sich an den Fingerspitzen einzelne dunkle Bildpunkte.
 * Ob Schultern, Ärmel und Hände in jeder Bewegung gut aussehen, wurde an Bildern entschieden, nicht gemessen. Die Bewegungsprüfung misst nur, ob etwas ineinandersteckt, springt oder rutscht.
 * Lindners Vorlage war ein grobes Modell ohne Farben. Haut, Haar und Anzug sind selbst gemalt und wirken aus der Nähe glatter als bei den anderen.
-* Hebt jemand beide Arme zur Seite, spannt sich die Jacke wie ein Flügel zwischen Ärmel und Taille. Am deutlichsten ist das bei Baerbock, Pistorius und Gysi, dort mit dunklen Flecken und gezackten Rändern unter dem Arm. Bei diesen dreien ist der Flügel mit 0.5.2 dazugekommen, bis dahin war die Achsel frei. Baerbock und Gysi zeigen ihn bei jedem Einzug, weil sie dabei die Arme heben. Bei Merz, Merkel und Söder war es bis 0.5.1 schlimmer, da riss der Stoff an dieser Stelle. Wird als Nächstes behoben.
+* Bei verschränkten Armen bleibt unter der linken Schulter ein Absatz, weil der Oberarm weit nach innen geht. An Selenskyjs rechter Achsel ist aus der Nähe eine Kante im Stoff zu sehen. Bei Merkel, Habeck und Söder ist die Schnittkante in der Achsel ganz aus der Nähe leicht ausgefranst.
+* In Selenskyjs Kampfhaltung ist unter der linken Achsel ein schmaler schwarzer Spalt zu sehen. Hebt Trump den Arm, zeigen sich darunter dunkle Kerben. An Lindners rechtem Ärmelende sind aus der Nähe schmale Schlitze. Wird als Nächstes behoben.
 * Aus nächster Nähe sieht man bei den sechs neuen Figuren kleine Fehler am Netz: ausgefranste Kragenkanten beim Drehen des Kopfes, bei Pistorius ein Riss im Revers unter dem Unterarm.
 * Kleidung wird mit dem Körper verformt. Jackensaum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht. Kragen und Revers können bei extremen Posen durchdringen.
-* Arme und Hände drücken in einzelnen Bildern schneller Bewegungen bis zu fünf Zentimeter in Stoff oder Bauch, an der Achselfalte bis zu gut 8. Schläge und Tritte dringen im Augenblick des Treffers bis zu 12 cm in den Gegner ein, Spezialangriffe bis zu 16 cm, Würfe bis zu 29 cm auf der abgewandten Seite. Alle Werte stehen in [TESTING.md](TESTING.md).
+* Arme und Hände drücken auch in einzelnen Bildern schneller Bewegungen bis zu fünf Zentimeter in Stoff oder Bauch, an der Achselfalte bis zu gut 8. Schläge und Tritte dringen im Augenblick des Treffers bis zu 12 cm in den Gegner ein, Spezialangriffe bis zu 16 cm, Würfe bis zu 28 cm auf der abgewandten Seite. Alle Werte stehen in [TESTING.md](TESTING.md).
 * Füße gleiten in schnellen Angriffen, beim Rennen und in Stürzen um bis zu 8 Zentimeter je Bild. Im Stehen bewegen sie sich höchstens 4 mm, beim Gehen rutschen nur die Zehen beim Abdrücken bis zu 1,2 cm.
-* An 30 Stellen über alle Figuren springt ein Arm oder Bein noch für ein Bild um 5 bis 10 cm zur Seite, so oft wie in 0.5.1. Der größte Sprung ist jetzt 9,6 cm statt 14 cm.
-* Wer aus dem Gehen anhält, geht dabei kurz in die Knie: bis zu 5 cm, nach schnellem Hin und Her einmal 9 cm.
+* An 21 Stellen über alle Figuren springt ein Arm oder Bein noch für ein Bild um 5 bis 11 cm zur Seite (0.5.2: 30 Stellen). Am weitesten springt die Wade eines Geworfenen in dem Bild, in dem der Wurf ihn loslässt.
+* Wer anhält, geht dabei kurz in die Knie: aus dem Gehen bis zu 5 cm, aus dem Rennen bis zu 8 cm, nach schnellem Hin und Her einmal 9 cm.
+* Wird jemand mitten im Laufen hochgeschleudert, bewegt sich ein Fuß in einzelnen Bildern um 30 bis 49 cm weiter. Bei gut zwei Dritteln dieser Treffer sind es weniger als 30 cm.
 * Läuft jemand unter einem springenden Gegner hindurch und der landet auf ihm, springt beim Umdrehen ein Fuß für ein Bild um bis zu 64 cm oder gleitet um bis zu 12 cm. Die Körper überschneiden sich dabei kurz um bis zu 16 cm.
 * Taucht jemand aus kürzester Entfernung unter einem Schlag hindurch, der schon läuft, streift er den Gegner und dringt für ein Bild bis zu 17 cm ein.
 * Wer mit einem Hammer zuschlägt und dabei sehr dicht steht, wird bis zu 35 cm weiter hinten gezeichnet, als die Simulation rechnet. Sonst träfe der Stiel statt des Kopfes.

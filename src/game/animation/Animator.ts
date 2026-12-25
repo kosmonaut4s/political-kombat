@@ -223,7 +223,8 @@ export class Animator {
     this.attention.apply(out, i.look, this.flow / 60);
 
     if (this.anew) this.inertia.reset(out); else if (fresh || this.turned || this.restart) this.inertia.start(out, fresh ? settle : this.restart || 14);
-    if (fresh && went && !this.paces) this.inertia.plant();
+    // whoever stops puts the feet down where the new pose has them; in a blow, a kick or a fall they come along with the rest of the body
+    if (fresh && went && !this.paces && (i.scene || !(f.state === 'ATTACKING' || FELLED.has(f.state)))) this.inertia.plant();
     this.anew = this.turned = false; this.restart = 0;
     return this.inertia.step(out, this.flow);
   }
@@ -241,7 +242,9 @@ export class Animator {
     const clip = STAND_IN[id] ?? id, down = clip === 'knockdown' || clip === 'collapse';
     // legs that stick out of the floor never stop kicking
     sampleClip(p, sceneClip(clip, this.stance), clip === 'stuck' ? 60 * Math.abs(((frame / 60 + 1) % 2) - 1) : frame);
-    standLife(p, this.clock(time), down || clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9);
+    // hands that hold on to each other or to the other arm hang on the neck here and not on the chest: with the usual sway they would slide apart
+    const tied = clip === 'fold' || clip === 'raute';
+    standLife(p, this.clock(time), tied || down || clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9, tied ? 0.9 : undefined);
     if (down) tire(p, this.clock(time), 0.35);
   }
 
@@ -419,6 +422,9 @@ export class Animator {
     if (f.vy >= 0) return;
     const n = (f.vy + Math.sqrt(f.vy * f.vy + 2 * GRAVITY * Math.max(0, f.y))) / GRAVITY, w = smooth((frames - n) / (frames - 1.5)), to = STANCES[this.stance];
     if (w <= 0) return;
+    // the trunk turns along with the hips and takes the arms with it, otherwise a hand would be left behind the back
+    const turn = (wrap(to[P.hipYaw] - p[P.hipYaw]) * w * Math.PI) / 180, c = Math.cos(turn), s = Math.sin(turn);
+    for (const h of [P.lhX, P.rhX]) { const x = p[h], z = p[h + 2]; p[h] = x * c + z * s; p[h + 2] = z * c - x * s; }
     for (const k of LEGS) { const v = k === P.hipY ? -0.02 : k === P.lfP ? 14 : k === P.rfP ? 26 : to[k], d = v - p[k]; p[k] += (isAngle(k) ? wrap(d) : d) * w; }
   }
 

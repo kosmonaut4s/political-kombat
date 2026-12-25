@@ -16,8 +16,8 @@ const WRIST = { down: 76, back: 72, thumb: 20, little: 34 };
 const HAND_BACK = { from: 0.3, to: 0.6 };
 /** share of its length that a single raised arm with an open hand may stretch to: with the elbow below it, and with the elbow anywhere else */
 const RAISED = 0.68, TUCKED = 0.56;
-/** how fast an elbow may swing around the line from shoulder to hand, in radians per second */
-const SWING = 34;
+/** how fast an elbow may swing around the line from shoulder to hand, in radians per second: in a fight, and in whatever people do at their leisure */
+export const SWING = { fight: 34, leisure: 12 };
 /** twice the share an elbow still swings when it turns round, see `Steady` */
 const CALM = 1.6;
 /** how far an elbow bends in a sleeve, in degrees */
@@ -45,6 +45,8 @@ const NEAR = 0.14;
 
 /** Angle in radians by which a wrist tilts for something that is held. */
 const TILT = 0.85;
+/** metres between the middles of two fists that lie side by side on a shaft, and by which the first one comes to meet the other in one step */
+const FISTS = 0.088, GIVES = 0.1;
 
 /** Points along an arm that are checked, with the share of the bone, and how many metres of cloth may give way there. */
 const UPPER: readonly [at: number, give: number][] = [[0.5, 0.024], [0.78, 0.012], [1, 0.006]];
@@ -152,7 +154,7 @@ function saluting(shoulder: Vector3, hand: Vector3, other: { shoulder: Vector3; 
 /** places of a hand that are checked, and how many metres its palm gives way */
 const PLACES = ['palm', 'joint', 'tip'] as const, SKIN = 0.004;
 
-const v = new Vector3(), n = new Vector3(), way = new Vector3(), sum = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), inverse = new Quaternion(), rest = new Vector3(), want = new Vector3(), bent = new Vector3(), goal = new Vector3(), nearby = new Vector3(), at = new Vector3(), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
+const v = new Vector3(), n = new Vector3(), way = new Vector3(), lately = new Vector3(), bestAt = new Vector3(), bestBend = new Vector3(), lying = new Vector3(), sum = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), inverse = new Quaternion(), rest = new Vector3(), want = new Vector3(), bent = new Vector3(), goal = new Vector3(), nearby = new Vector3(), at = new Vector3(), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 let raised = 0;
 
 /** Shoulders, arms, hands and fingers: brings the hands to where the pose wants them and keeps the arms out of everything solid. */
@@ -166,11 +168,19 @@ export class Arms {
   private hinge = {} as Record<Side, { bend: Vector3; tilt: Vector3 }>;
   /** the end of the sleeve, the skin inside of it and the skin between it and the hand */
   private cuffs: Partial<Record<Side, { sleeve: Bone; skin: Bone | null; wrist: Bone | null; axis: Vector3 }>> = {};
-  /** something long lies in this hand: where it points in the space of the figure, and how much the hand follows it */
-  readonly grasp: Record<Side, { dir: Vector3; k: number }> = { l: { dir: new Vector3(), k: 0 }, r: { dir: new Vector3(), k: 0 } };
+  /**
+   * Something long lies in this hand: where it points in the space of the figure, and how much the hand follows it. `join`: how much this is the second hand
+   * on it; its grip is then `off` away from that of the first one, whatever way both forearms come from. `flat`: nothing lies in it, the palm itself lies on
+   * something and looks along `dir`; `rise` turns the fingers up.
+   */
+  readonly grasp: Record<Side, { dir: Vector3; k: number; join: number; off: Vector3; flat: boolean; rise: number }> = { l: { dir: new Vector3(), k: 0, join: 0, off: new Vector3(), flat: false, rise: 0 }, r: { dir: new Vector3(), k: 0, join: 0, off: new Vector3(), flat: false, rise: 0 } };
+  /** middle of what is held, from the wrist */
+  private holds = {} as Record<Side, Vector3>;
   /** from the little finger to the index finger: the direction of a stick that lies in the fist */
   private stick = new Map<Side, Vector3>();
   private leader: Side = 'l';
+  /** see `SWING` */
+  swing = SWING.fight;
   /** between the other arm and the body there is no way out to the front */
   private tight = false;
 
@@ -181,7 +191,7 @@ export class Arms {
     for (const s of SIDES) {
       const out = s === 'l' ? 1 : -1, thumb = this.fingers.axis(s, 'thumb');
       this.hinge[s] = { bend: thumb.clone().multiplyScalar(-out), tilt: this.fingers.axis(s, 'back').multiplyScalar(-out) };
-      this.stick.set(s, thumb);
+      this.stick.set(s, thumb); this.holds[s] = new Vector3().fromArray(this.fingers.rest(s).hold as number[]);
       const sleeve = j.bones.get(`lowerarm_t_${s}`);
       if (sleeve) this.cuffs[s] = { sleeve, skin: j.bones.get(`fore_h_${s}`) ?? null, wrist: j.bones.get(`wrist_h_${s}`) ?? null, axis: j.span(`lowerarm_${s}`, `hand_${s}`).normalize() };
     }
@@ -243,12 +253,13 @@ export class Arms {
     const shoulders = { l: { shoulder: l.shoulder.clone(), target: l.target.clone() }, r: { shoulder: r.shoulder.clone(), target: r.target.clone() } };
     for (const a of [first, second]) this.lower(a, p, chest, shoulders[a.s === 'l' ? 'r' : 'l']);
     this.free(first, p, chest, around, null, dt);
+    if (this.grasp[second.s].join > 0) { this.girdle(second, chest); this.span(second, chest, true, true); second.phi = 0; this.bend(second, p); this.join(second, first, p, chest, 5, true); this.occupy(first, around); }
     this.free(second, p, chest, around, first, dt);
     // no room left for the second arm: the first one moves as well
     if (this.press(second, around, first, true) > 0.012) { this.free(first, p, chest, around, second, 0, 2); if (this.press(second, around, first, true) > 0.006) this.free(second, p, chest, around, first, 0, 2); }
     this.calm(first, p, chest, around, null, dt); this.occupy(first, around);
     this.calm(second, p, chest, around, first, dt);
-    for (const a of [first, second]) this.tuck(a, p, chest, a === l ? r : l);
+    this.tuck(first, p, chest, second); this.join(second, first, p, chest, 8); this.tuck(second, p, chest, first);
     for (const a of [first, second]) {
       a.was.copy(a.wrist).sub(upper).applyQuaternion(inverse); a.meant.copy(a.goal).sub(upper).applyQuaternion(inverse);
       if (a.swivel.radius > 0.012 * this.scale) { a.last.copy(a.swivel.side(a.phi, v)).applyQuaternion(inverse); a.known = true; }
@@ -258,6 +269,8 @@ export class Arms {
 
   /** The arm that reaches further ahead goes first. It keeps the lead until the other one is clearly further out. */
   private first(chest: Quaternion, striker: Side | null): Arm {
+    // the second hand on a shaft goes where the first one has got to
+    if (this.grasp.l.join + this.grasp.r.join > 0) return this[this.grasp.l.join > 0 ? 'r' : 'l'];
     if (striker) this.leader = striker;
     else {
       const ahead = v.set(0, 0, 1).applyQuaternion(chest), d = at.copy(this.l.goal).sub(this.r.goal).dot(ahead);
@@ -339,6 +352,30 @@ export class Arms {
     // the straight way may lead through the body
     for (let i = 0; i < 2 && this.press(a, around, foe) >= 0.003; i++) { a.target.copy(a.wrist).add(sum); this.again(a, p, chest); }
   }
+  /**
+   * Brings the grip of the second hand on a shaft to its place beside that of the first one. Where the arm is too short for that a hand that is
+   * further away slides along the shaft, and what is missing then the first hand comes to meet it, if it may still `give`.
+   */
+  private join(a: Arm, lead: Arm, p: Pose, chest: Quaternion, rounds: number, give = false): void {
+    const { join: k, off } = this.grasp[a.s], l = off.length(), least = l > 2 * FISTS * this.scale ? FISTS * this.scale : l, most = a.length * 0.985;
+    if (k <= 0 || l < 1e-3) return;
+    // the hand turns with the forearm that is moved, so it gets there step by step, and by smaller ones where it swings to and fro
+    let step = 0.6, best = Infinity; lately.set(0, 0, 0);
+    for (let i = 0; ; i++) {
+      way.copy(this.holds[lead.s]).applyQuaternion(lead.hand).add(lead.wrist).sub(v.copy(this.holds[a.s]).applyQuaternion(a.hand)).sub(a.shoulder);
+      // how far out along the shaft the shoulder still lets it go
+      const u = way.dot(off) / l, far = way.lengthSq() - u * u, reach = far < most * most ? Math.sqrt(most * most - far) - u : -u;
+      way.addScaledVector(off, Math.min(l, Math.max(least, reach)) / l);
+      const miss = way.length() - most;
+      if (give && miss > 0 && i < rounds) { v.copy(way).multiplyScalar(-Math.min(miss, GIVES * this.scale) * k / way.length()); way.add(v); lead.target.copy(lead.wrist).add(v); this.again(lead, p, chest); }
+      v.copy(way).add(a.shoulder).sub(a.wrist); const now = v.lengthSq();
+      // a forearm that lies along the shaft lets the fist flip over: the nearest it has been counts, not the last
+      if (now < best) { best = now; bestAt.copy(a.target); a.swivel.side(a.phi, bestBend); }
+      if (i >= rounds || now < 1e-6) { if (now > best) { a.target.copy(bestAt); this.girdle(a, chest); this.span(a, chest, true, false); a.phi = a.swivel.angle(bestBend) ?? 0; this.bend(a, p); } return; }
+      if (v.dot(lately) < 0) step *= 0.5; lately.copy(v);
+      a.target.copy(a.wrist).addScaledVector(v, k * step); this.again(a, p, chest);
+    }
+  }
   /** Bends the arm anew for a goal that has moved a little; the elbow keeps its direction. */
   private again(a: Arm, p: Pose, chest: Quaternion): void {
     a.swivel.side(a.phi, bent);
@@ -393,18 +430,20 @@ export class Arms {
     a.roll = p[a.o + 4] * D * -a.side;
     // an elbow that makes room does not take the hand of a hanging arm along: the thumb still points to the front
     if (a.hang > 0) a.roll -= a.hang * 2 * Math.atan2(line.dot(w.dir) * Math.sin(a.phi / 2), Math.cos(a.phi / 2));
+    // a palm that lies on something: the fingers go on where the forearm points, upwards where that does not say, and the wrist bends as far as it takes
+    const to = held.flat ? lying.crossVectors(held.dir, n.copy(line).addScaledVector(Y, held.rise)).multiplyScalar(a.side).normalize() : held.dir, back = held.flat ? -Math.asin(Math.min(1, Math.max(-1, line.dot(held.dir)))) / D : 0;
     if (held.k > 0) {
       // the forearm turns until the stick lies in the plane of the fist, the wrist does the rest
-      const x = want.copy(this.stick.get(a.s)!).applyQuaternion(a.fore), y = rest.copy(held.dir), flat = Math.sqrt(Math.max(0, 1 - y.dot(line) ** 2));
+      const x = want.copy(this.stick.get(a.s)!).applyQuaternion(a.fore), y = rest.copy(to), flat = Math.sqrt(Math.max(0, 1 - y.dot(line) ** 2));
       const turn = Math.atan2(v.crossVectors(x.addScaledVector(line, -x.dot(line)), y.addScaledVector(line, -y.dot(line))).dot(line), x.dot(y));
       a.roll += turnBy(turn - a.roll) * held.k * Math.min(1, flat * 3);
     }
     const { bend, tilt } = this.hinge[a.s];
-    a.hand.setFromAxisAngle(line, a.roll).multiply(a.fore).multiply(q.setFromAxisAngle(tilt, Math.min(WRIST.thumb, Math.max(-WRIST.little, p[a.x])) * D * (1 - held.k)))
-      .multiply(q.setFromAxisAngle(bend, Math.min(WRIST.down, Math.max(-WRIST.back, p[a.o + 5])) * D * (1 - held.k)));
+    a.hand.setFromAxisAngle(line, a.roll).multiply(a.fore).multiply(q.setFromAxisAngle(tilt, Math.min(WRIST.thumb, Math.max(-WRIST.little, p[a.x])) * D * (held.flat ? 1 : 1 - held.k)))
+      .multiply(q.setFromAxisAngle(bend, Math.min(WRIST.down, Math.max(-WRIST.back, p[a.o + 5] + (back - p[a.o + 5]) * held.k)) * D));
     if (held.k > 0) {
-      const x = want.copy(this.stick.get(a.s)!).applyQuaternion(a.hand), w = Math.acos(Math.min(1, Math.max(-1, x.dot(held.dir))));
-      if (w > 1e-3 && x.cross(held.dir).lengthSq() > 1e-8) a.hand.premultiply(q.setFromAxisAngle(x.normalize(), Math.min(w, TILT) * held.k));
+      const x = want.copy(this.stick.get(a.s)!).applyQuaternion(a.hand), w = Math.acos(Math.min(1, Math.max(-1, x.dot(to))));
+      if (w > 1e-3 && x.cross(to).lengthSq() > 1e-8) a.hand.premultiply(q.setFromAxisAngle(x.normalize(), Math.min(w, TILT) * held.k));
     }
     for (const k of PLACES) a[k].copy(a.room[k]).applyQuaternion(a.hand).add(a.wrist);
   }
@@ -432,7 +471,7 @@ export class Arms {
     if (was === null) return best;
     // an elbow swings round, it does not jump, not even where the way around the body changes sides
     let d = turnBy(best - was);
-    const most = SWING * dt;
+    const most = this.swing * dt;
     if (Math.abs(d) <= most) return was + a.swing.turn(d, CALM);
     // over a wide angle it takes the side where there is room
     if (Math.abs(d) > 1.9) { const near = this.crowd(a, was + d * 0.4, around, foe), far = this.crowd(a, was - (Math.PI * 2 * Math.sign(d) - d) * 0.4, around, foe); if (far + 4e-4 < near) d -= Math.PI * 2 * Math.sign(d); }

@@ -98,6 +98,17 @@ Hammer, Schläger, Schranke und Brezel haben eine eigene Bahn (`tool.ts`), die H
 * **Zu dicht dran:** Wer den Hammer schwingt, wird bis zu 35 cm weiter hinten gezeichnet. Reichweite und Treffer der Simulation bleiben gleich.
 * **Am Ende** schrumpft die Requisite in der Hand, statt von einem Bild zum nächsten zu verschwinden.
 
+### Griffe
+
+Seit die Hände einzelne Finger haben, sieht man, ob sie etwas wirklich halten. In 0.5.2 saßen Requisiten schief in der Faust, und beim Wurf lag das Handgelenk am Gegner statt der Handfläche. Dafür hat jede Hand jetzt einen Auftrag (`Arms.grasp`, gesetzt in `Body.ts`):
+
+* **Umfassen:** Unterarm und Handgelenk drehen sich, bis der Schaft vom kleinen Finger zum Zeigefinger durch die Faust läuft. Hammer, Windrad, Schranke, Golfschläger und Eishockeyschläger sind an der Griffstelle so dünn, dass sich eine Faust darum schließt. Der Griff des Hammers war vorher gut 11 cm dick, jetzt sind es knapp 4.
+* **Zweite Hand am Schaft** (`Arms.join`): Sie sucht ihren Platz neben der ersten, nachdem deren Arm fertig berechnet ist. Das gilt auch, wenn ein Schlag aufgehalten wird. Ist der Arm zu kurz, rutscht sie am Schaft entlang, und erst danach kommt ihr die erste Hand entgegen.
+* **Zwischen beiden Händen:** Die Brezel ist zu dick für eine Faust. Eine Hand schiebt von hinten, die andere liegt vorn daran.
+* **Aufrecht halten:** Maßkrug und Windrad zeigen nach oben, egal, wie der Arm steht. Der Krug kippt erst, wenn jemand zum Trinken den Kopf zurücklegt.
+* **Auflegen:** Beim Wegstoßen liegt die offene Hand flach auf der Brust und das Handgelenk knickt nach hinten, beim Händedruck liegt Handfläche auf Handfläche.
+* **Festhalten im Wurf** (`HOLDS` in `throws.ts`): am Ärmel unterhalb des Ellbogens, am Revers, an der Taille oder am Rücken. Beim Schleudern halten die Hände die Unterarme die ganze Runde.
+
 ### Schritte
 
 `cinematic/Steps.ts` hört auf die gezeichneten Füße. Ein Schritt klingt in dem Bild, in dem der Fuß wirklich aufsetzt, und um so lauter, je schneller er herunterkommt. Wer steht, ist still. Es gibt drei Böden: trockener Stein, nasser Stein und der polierte Boden der Hallen. Schwere Körper klingen lauter und tiefer, hohe Absätze heller; beides wird am Modell der Figur gemessen. Gehen ist leiser als Rennen, seit 0.5.2 deutlicher als vorher. Das gilt im Kampf, beim Einzug, in der Auswahl, im Menü und in der Story.
@@ -185,7 +196,9 @@ Eine Aufnahme weiß nicht, wie die Figur gerade steht. Drei Dinge verbinden beid
 
 1. **Losgehen:** `stride` sucht unter 48 Bildern der Gangart das, dessen Beine den jetzigen am ähnlichsten sind. Ein stehender Fuß zählt dabei am meisten.
 2. **Mitgehen:** Die ersten Schritte nach dem Stehen sind kürzer als die der Aufnahme, und ein stehender Fuß wird nicht verschoben. `footing.ts` meldet deshalb, wie weit der stehende Fuß hinter dem der Aufnahme liegt (`lag`). `keepUp` lässt die Gangart so lange schneller oder langsamer laufen, bis beide übereinstimmen.
-3. **Anhalten:** Ist beim Anhalten ein Fuß in der Luft, geht er sofort dorthin herunter, wo er in der Kampfhaltung stehen soll. Danach steht die Figur.
+3. **Anhalten:** Ist beim Anhalten ein Fuß in der Luft, geht er sofort dorthin herunter, wo er in der Kampfhaltung stehen soll. Danach steht die Figur. Auf diesem letzten Weg zieht die Hüfte nicht an ihm, auch wenn das Bein kurz zu kurz ist: Sonst ginge der Fuß ein Bild lang zurück und im nächsten wieder vor.
+
+Das gilt nur, wenn jemand wirklich stehen bleibt. Wer aus dem Gehen oder Rennen zuschlägt, zutritt oder von den Füßen gerissen wird, nimmt seine Beine mit dem übrigen Körper in die neue Bewegung mit (`inertia.plant` in `Animator.ts`, `falls` in `footing.ts`). In 0.5.2 galt das Absetzen auch dann, und ein Fuß oder Knie sprang in einem einzigen Bild an seinen neuen Platz.
 
 Beim Gehen und Rennen sagt die Gangart selbst, wann ein Fuß steht. In allen anderen Bewegungen entscheidet das weiter `footing.ts`. Fehlt die Datei mit den Aufnahmen, wird die Kampfhaltung über den Boden geschoben, und die Füße kommen mit kleinen Schritten nach.
 
@@ -197,7 +210,7 @@ Wenn die Arme herunterhingen, sahen die Schultern gebrochen aus: eine Kerbe übe
 | --- | --- |
 | Alle Modelle waren in der gelieferten Kampfhaltung an das Skelett gebunden: Oberarme 16 bis 47° vom Körper weg, Ellbogen bis zu 143° gebeugt. Hing der Arm herunter, musste sich der Stoff auf einer viel zu kurzen Strecke verformen | Die Ausgangslage sind jetzt hängende Arme: Oberarme 10 bis 16° neben der Senkrechten, Ellbogen 21° gebeugt |
 | Gebeugt modellierte Ärmel wurden beim Strecken zu Kugeln | der Stoff ist in der neuen Ausgangslage entspannt |
-| Bei elf Figuren waren Ärmel und Jacke an mindestens einer Seite zusammengewachsen, stellenweise bis 25 cm unter das Schultergelenk. Der Arm zog die Jacke mit | rund 12 cm unter dem Gelenk getrennt, mit neuem Stoff für die Innenseite des Ärmels und die Seite der Jacke |
+| Bei elf Figuren waren Ärmel und Jacke an mindestens einer Seite zusammengewachsen, stellenweise bis 25 cm unter das Schultergelenk. Der Arm zog die Jacke mit | bis 8,5 cm unter das Gelenk getrennt, mit neuem Stoff für die Innenseite des Ärmels und die Seite der Jacke. In 0.5.2 waren es rund 12 cm: Der Stoff dazwischen hing unter jedem gehobenen Arm wie ein Flügel |
 | Das Schultergelenk lag bis zu gut 3 cm neben der Schulter des Modells, am weitesten bei Wagenknecht und Baerbock | Gelenk versetzt |
 | Wie stark welcher Knochen am Stoff zieht, kam aus einem allgemeinen Verfahren (Wärmeausbreitung über die Oberfläche), das nichts von Stoff weiß | Die Anteile sind an einen elastischen Stoff angepasst, der für zwölf Richtungen des Arms durchgerechnet wurde: von hängend über Deckung, Haken und verschränkt bis hoch erhoben |
 
@@ -206,6 +219,8 @@ Die Werkzeuge dafür liegen in `tools/characters/sculpt` (`relax.py`, `armpit.py
 **Schultergürtel.** Er folgt wie bisher dem Arm (`GIRDLE` in `arms.ts`): nach vorn bei einem gestreckten Arm bis 27°, nach hinten bei einem Arm hinter dem Körper bis 16°, nach oben unter einem erhobenen Arm bis 30°. Die andere Schulter geht zu 30 % dagegen. Dazu kommt, was die Pose selbst verlangt (`lsUp`, `lsFw`, `rsUp`, `rsFw`). Mehr als 34° nach vorn, 22° nach hinten, 38° nach oben und 8° nach unten geht es nie.
 
 **Wie weit der Oberarm geht.** Nach hinten reicht er 35° hinter die Schulter, quer vor die Brust 50°. Hängt er, geht es nach hinten bis 70° und quer bis 70° (`RANGE` in `arms.ts`). Liegt eine Hand so, dass der Oberarm darüber hinaus müsste, wählt die Armrechnung einen anderen Winkel für den Ellbogen. Dieser Bereich zählt dabei deutlich mehr als die gezeichnete Richtung des Ellbogens, aber weniger als die Regel, dass der Arm nicht im Körper stecken darf.
+
+**Wie schnell der Ellbogen herumkommt.** Führt der kürzeste Weg um den Körper plötzlich auf der anderen Seite entlang, schwingt der Ellbogen dorthin, statt zu springen: im Kampf mit höchstens 34 rad/s, in Gesten, im Stehen und in Story-Szenen mit höchstens 12 (`SWING` in `arms.ts`). Mit dem Tempo aus dem Kampf reichte ein einziges Bild, um ihn in einer ruhigen Geste gut 10 cm zur Seite und im nächsten wieder zurückzuwerfen.
 
 Bei Schlägen half das allein nicht, denn die Fehler steckten in den Posen:
 
@@ -304,7 +319,7 @@ Version 0.3.0 war sauber, aber steif: Nichts steckte mehr ineinander, und trotzd
 | Die andere Hand blieb stehen | Haken: Weg der freien Hand 105 bis 117 cm | sie zieht zurück an die Wange und trägt den Schwung mit | 205 bis 225 cm |
 | Schwere Kopftreffer warfen weniger zurück als leichte | Haken: Kopf 21 cm, Rückneigung 11°. Jab: 33 cm und 28° | gezeichnete Bewegung und Federn arbeiteten gegeneinander; jetzt trägt der Clip nur noch die Richtung, die Wucht kommt aus der Kette | Haken 49 bis 51 cm und 42 bis 44°. Jab 31 bis 33 cm und 27° |
 | Vier gleiche Grundhaltungen, keine Schritte im Stand | fast deckungsgleiche Umrisse | eigene Haltung je Figur, Atem, Gewichtsverlagerung und kleine Schritte im Rhythmus des Temperaments | – |
-| Beide Kämpfer standen auf derselben Linie mit demselben Bein vorn und drangen ineinander ein | bis zu 31 cm (Aufwärtshaken) | Gliedmaßen weichen dem anderen Körper auf ganzer Länge aus, siehe „Zwei Körper“ | Schläge, Tritte, Blocks und Konter höchstens 15 cm, Würfe bis 29 cm (Körper an Körper, von außen nicht zu sehen) |
+| Beide Kämpfer standen auf derselben Linie mit demselben Bein vorn und drangen ineinander ein | bis zu 31 cm (Aufwärtshaken) | Gliedmaßen weichen dem anderen Körper auf ganzer Länge aus, siehe „Zwei Körper“ | Schläge, Tritte, Blocks und Konter höchstens 15 cm, Würfe bis 28 cm (Körper an Körper, von außen nicht zu sehen) |
 | Tritte ohne Gegenbewegung | Rumpf lehnt beim Roundhouse 10° zurück | Standbein dreht mit, der Rumpf lehnt sich gegen das Bein | 43° |
 | Ein Wurf für alle, der Gegner schwebte | Sprung von 21 bis 30 cm beim Zugreifen und Loslassen | fünf Partnerbewegungen mit Griff, Anheben und Wurfbahn | kein Sprung |
 | Beine nie gestreckt, auch im Stand | Kniebeuge mindestens 30° | eigene Grenze für aufrechte Szenen | Szenen stehen aufrecht |
@@ -467,7 +482,6 @@ Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklung
 
 * **Kontakt mit dem eigenen Körper:** Verschränkte Arme, Hände an der Hüfte und Merkels Raute sind gezeichnet, nicht angelegt. Hand und Stoff treffen sich deshalb nicht genau. Kommt mit 0.6.0.
 * **Lockerer Stand:** Die Oberarme stehen noch zu weit vom Körper ab, und alle Figuren ruhen fast gleich. Eigene Ruhehaltungen kommen mit 0.6.0.
-* **Griffe:** Die neue Hand hält Requisiten an einer anderen Stelle als die alte. Einzeln angesehen ist das noch nicht. Kommt mit 0.6.0.
 * **Kleidung** wird mit dem Körper verformt. Saum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht.
 * **Einzelne Bilder:** Achselfalten werden gestaucht, Füße gleiten in schnellen Angriffen und Stürzen einige Zentimeter je Bild (Werte in [TESTING.md](TESTING.md)). In Bewegung fällt es kaum auf, im Standbild schon.
 * **Haken:** Nach einem Treffer bleibt der Oberkörper 22 Bilder verdreht, davon 10 in der Trefferpause. Das gehört zu einem schweren Schlag und ist absichtlich so.

@@ -71,11 +71,11 @@ export function guardLife(p: Pose, temper: Temper, t: number, gain = 1): void {
 }
 
 /** Someone who stands upright: slow shifts from one leg to the other. */
-export function standLife(p: Pose, t: number, gain = 1): void {
+export function standLife(p: Pose, t: number, gain = 1, breath = gain): void {
   const a = motion('sway1'), b = motion('sway2');
   if (a) sampleMotion(p, a, t * 0.9, 0.8 * gain);
   if (b) sampleMotion(p, b, t * 0.8, 0.5 * gain);
-  breathe(p, t, (a ? 0.7 : 0.6) * gain);
+  breathe(p, t, (a ? 0.7 : 0.6) * breath);
 }
 
 /** The last third of the health bar costs strength: the guard sinks and the breath gets heavy. */

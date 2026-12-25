@@ -9,10 +9,12 @@ const STEEL = { metal: 1, rough: 0.28 }, CHROME = { metal: 1, rough: 0.14 }, GOL
 
 /** Barrier of a customs post: red and white boom, reflectors, counterweight and a sign. */
 export const barrier = (): Maker => {
-  const L = 1, N = 9, parts: BufferGeometry[] = [];
-  for (let i = 0; i < N; i++) parts.push(part(place(rbox(0.05, L / N, 0.032, 0.006), { p: [0, -L / 2 + (i + 0.5) * (L / N), 0] }), i % 2 ? '#f4f4f1' : '#c8141e', { rough: 0.32 }));
+  // the boom ends in a round handle with room for two fists, in front of the counterweight
+  const from = -0.375, N = 8, l = (0.5 - from) / N, parts: BufferGeometry[] = [];
+  for (let i = 0; i < N; i++) parts.push(part(place(rbox(0.05, l, 0.032, 0.006), { p: [0, from + (i + 0.5) * l, 0] }), i % 2 ? '#c8141e' : '#f4f4f1', { rough: 0.32 }));
   for (const y of [-0.22, 0.02, 0.26]) for (const z of [1, -1]) parts.push(part(place(cyl(0.017, 0.017, 0.01, 12), { p: [0, y, z * 0.019], r: [H, 0, 0] }), '#ff2a1c', { rough: 0.15, glow: 1.4 }));
-  parts.push(part(place(rbox(0.1, 0.13, 0.085, 0.012), { p: [0, -0.53, 0] }), '#2c3036', { metal: 1, rough: 0.45 }), part(place(cyl(0.022, 0.022, 0.12, 12), { p: [0, -0.4, 0], r: [H, 0, 0] }), '#c9d0da', STEEL), part(place(rbox(0.055, 0.02, 0.036, 0.006), { p: [0, 0.505, 0] }), '#24272c', { rough: 0.7 }));
+  parts.push(part(place(cyl(0.0108, 0.0108, 0.16, 14), { p: [0, -0.445, 0] }), '#17191d', { rough: 0.8 }), ...[-0.392, -0.517].map((y) => part(place(cyl(0.0165, 0.0165, 0.008, 14), { p: [0, y, 0] }), '#c9d0da', STEEL)));
+  parts.push(part(place(rbox(0.062, 0.07, 0.056, 0.01), { p: [0, -0.556, 0] }), '#2c3036', { metal: 1, rough: 0.45 }), part(place(cyl(0.015, 0.015, 0.062, 12), { p: [0, -0.355, 0], r: [H, 0, 0] }), '#c9d0da', STEEL), part(place(rbox(0.055, 0.02, 0.036, 0.006), { p: [0, 0.505, 0] }), '#24272c', { rough: 0.7 }));
   const boom = merge(parts), sign = sheet('zoll', 0.25, 0.25, [256, 256], (c, w, h) => {
     c.fillStyle = '#c8141e'; c.beginPath(); c.arc(w / 2, h / 2, w / 2, 0, 7); c.fill();
     c.fillStyle = '#fbfbf8'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.385, 0, 7); c.fill();
@@ -31,8 +33,8 @@ export const club = (): Maker => {
   head.computeVertexNormals();
   const all = merge([
     part(place(cyl(0.0115, 0.009, 0.84, 10), { p: [0, 0.03, 0] }), '#e9c258', GOLD),
-    part(place(cyl(0.0165, 0.02, 0.27, 12), { p: [0, -0.365, 0] }), '#17120f', { rough: 0.75 }), part(place(new SphereGeometry(0.0205, 12, 8), { p: [0, -0.5, 0], s: [1, 0.5, 1] }), '#f1d071', GOLD),
-    ...Array.from({ length: 9 }, (_, i) => part(place(new TorusGeometry(0.0188, 0.002, 4, 12), { p: [0, -0.475 + i * 0.027, 0], r: [H, 0, 0] }), '#3a2c22', { rough: 0.8 })),
+    part(place(cyl(0.0132, 0.0152, 0.27, 14), { p: [0, -0.365, 0] }), '#17120f', { rough: 0.75 }), part(place(new SphereGeometry(0.0158, 12, 8), { p: [0, -0.5, 0], s: [1, 0.5, 1] }), '#f1d071', GOLD),
+    ...Array.from({ length: 9 }, (_, i) => part(place(new TorusGeometry(0.0149 - i * 0.0002, 0.0011, 4, 14), { p: [0, -0.475 + i * 0.027, 0], r: [H, 0, 0] }), '#3a2c22', { rough: 0.8 })),
     part(place(cyl(0.012, 0.016, 0.07, 12), { p: [0, 0.43, -0.012], r: [0.32, 0, 0] }), '#b98a2a', GOLD),
     part(place(head, { p: [0.004, 0.462, 0.085], r: [0.12, 0, 0] }), '#d9a834', GOLD, '#ffe9a6'),
     ...[0, 1, 2, 3, 4].map((i) => part(place(rbox(0.004, 0.004, 0.13, 0.001), { p: [0.07, 0.43 + i * 0.016, 0.09] }), '#4a3510', { rough: 0.6 })),
@@ -81,9 +83,9 @@ export const puck = (): Maker => {
 /** Ice hockey stick, blade at the far end pointing to +x. */
 export const stick = (): Maker => {
   const all = merge([
-    part(place(rbox(0.026, 0.86, 0.018, 0.005), { p: [0, -0.07, 0] }), '#1d232c', { rough: 0.35 }),
-    part(place(rbox(0.028, 0.2, 0.02, 0.005), { p: [0, -0.39, 0] }), '#f0f2f4', { rough: 0.85 }), part(place(rbox(0.034, 0.03, 0.026, 0.008), { p: [0, -0.5, 0] }), '#f0f2f4', { rough: 0.85 }),
-    ...[-0.16, 0.02, 0.2].map((y) => part(place(rbox(0.0275, 0.07, 0.0195, 0.004), { p: [0, y, 0] }), '#ffffff', { rough: 0.3, accent: 1 })),
+    part(place(rbox(0.0262, 0.86, 0.021, 0.0075), { p: [0, -0.07, 0] }), '#1d232c', { rough: 0.35 }),
+    part(place(rbox(0.0278, 0.25, 0.0228, 0.0085), { p: [0, -0.365, 0] }), '#f0f2f4', { rough: 0.85 }), part(place(rbox(0.034, 0.03, 0.028, 0.009), { p: [0, -0.5, 0] }), '#f0f2f4', { rough: 0.85 }),
+    ...[-0.16, 0.02, 0.2].map((y) => part(place(rbox(0.0275, 0.07, 0.0223, 0.008), { p: [0, y, 0] }), '#ffffff', { rough: 0.3, accent: 1 })),
     part(extrude(poly([[-0.014, 0.33], [0.014, 0.33], [0.04, 0.39], [0.24, 0.432], [0.262, 0.462], [0.25, 0.5], [0.03, 0.482], [-0.014, 0.44]]), 0.017, 0.004), '#1d232c', { rough: 0.4 }),
     ...[0, 1, 2, 3, 4, 5].map((i) => part(place(rbox(0.02, 0.066, 0.021, 0.003), { p: [0.075 + i * 0.028, 0.44 + i * 0.0055, 0], r: [0, 0, 0.12] }), '#e8eaed', { rough: 0.9 })),
   ]);

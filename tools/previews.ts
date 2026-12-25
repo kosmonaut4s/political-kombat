@@ -56,7 +56,7 @@ function openStudio() {
   scene.environmentIntensity = 0.32;
   const key = new DirectionalLight('#fff0dc', 2.35), cold = new DirectionalLight('#7fb0ff', 4.2), warm = new DirectionalLight('#ff9d55', 3.6);
   key.position.set(1.7, 3.1, 3.4); key.target.position.set(0, 1.4, 0);
-  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012;
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.003;
   Object.assign(key.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, near: 0.5, far: 9 });
   cold.position.set(-2.8, 2.6, -3); warm.position.set(3, 2.2, -2.6);
   scene.add(key, key.target, cold, warm, new AmbientLight('#7f8cab', 0.28));
@@ -92,7 +92,7 @@ async function cast(p: Cast): Promise<string> {
   for (const [i, l] of p.lights.entries()) {
     const d = new DirectionalLight(l.color, l.power);
     d.position.set(...l.from); d.target.position.set(0, 1.3, 0);
-    if (!i) { d.castShadow = true; d.shadow.mapSize.set(4096, 4096); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.012; Object.assign(d.shadow.camera, { left: -2.2, right: 2.2, top: 1.6, bottom: -1.6, near: 0.5, far: 14 }); }
+    if (!i) { d.castShadow = true; d.shadow.mapSize.set(4096, 4096); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.003; Object.assign(d.shadow.camera, { left: -2.2, right: 2.2, top: 1.6, bottom: -1.6, near: 0.5, far: 14 }); }
     scene.add(d, d.target);
   }
   for (const a of p.actors) {

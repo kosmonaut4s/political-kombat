@@ -5,11 +5,10 @@ import { Body, type BodyFrame, type Impact } from '@/game/animation/Body';
 import { loadMotion } from '@/game/animation/motion';
 import { CharacterModel, type Expression } from '@/game/characters/CharacterModel';
 import type { CharacterConfig } from '@/game/characters/types';
-import { moveLength } from '@/game/combat/baseMoves';
 import type { FighterDef, FighterState, MoveDef, PropId } from '@/game/combat/types';
 import { ContactShadow } from '@/game/effects/Fx';
 import { createProp, HELD, type PropInstance } from '@/game/effects/props';
-import { heldLength } from '@/game/effects/props/held';
+import { floats, heldLength, putAway } from '@/game/effects/props/held';
 import { anchors, limbEnd, OPPOSITE, readAnchors } from '@/game/effects/skills/anchors';
 import type { Anchors } from '@/game/effects/skills/look';
 import { lookOf } from '@/game/effects/skills/looks';
@@ -136,8 +135,8 @@ export class FighterView {
     const m: MoveDef | undefined = !i.scene && f.state === 'ATTACKING' && f.move ? this.def.moves[f.move] : undefined;
     const mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : alpha));
     let prop: PropId | null = null;
-    if (m?.prop && mf > 3 && mf < moveLength(m) - m.recovery * 0.35) prop = m.prop;
-    const floating = !!m && (m.anim === 'powerup' || m.anim === 'shoulder');
+    if (m?.prop && mf > 3 && mf < putAway(m)) prop = m.prop;
+    const floating = !!m && floats(m);
     this.showProp(prop, floating, dt, time);
     this.anchor(m, mf, prop);
 

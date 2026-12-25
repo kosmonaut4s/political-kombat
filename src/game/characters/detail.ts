@@ -73,6 +73,7 @@ export class Detail {
 
 /** For copies of a figure that are only seen as a glimmer. */
 export function coarse(m: Mesh) {
-  const levels = detail(m.geometry);
-  if (levels) m.onBeforeRender = () => m.geometry.setDrawRange(levels[levels.length - 1].start, levels[levels.length - 1].count);
+  // what is not drawn at all from far away has an empty last level
+  const last = detail(m.geometry)?.findLast((l) => l.count > 0);
+  if (last) m.onBeforeRender = () => m.geometry.setDrawRange(last.start, last.count);
 }

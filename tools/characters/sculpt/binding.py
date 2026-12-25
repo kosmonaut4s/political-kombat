@@ -10,12 +10,12 @@ import numpy as np
 from scipy.sparse import coo_matrix, diags, identity, kron
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.sparse.linalg import splu
-from armpit import distance, tailored
+from armpit import TOP, distance, tailored
 from elastic import Elastic, polar
 from figure import Figure
 from girdle import I3, POSES, new_bones, pose, simplex
 from glb import which
-from lib import WORK, normalize, vertex_normals
+from lib import WORK, Ray, normalize, vertex_normals
 from relax import smooth
 
 ARM = ('shoulder_h', 'upperarm_t', 'upperarm', 'elbow_h', 'lowerarm', 'lowerarm_t'); TRUNK = ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head')
@@ -23,6 +23,9 @@ BELOW = ('hip_h', 'thigh', 'thigh_t', 'knee_h', 'calf', 'foot', 'ball')  # coat 
 # how far around the joint the skin is bound anew; how smooth the weights are; step and rounds of the search for shares that are not negative; how strongly the elastic cloth is
 # held on the trunk and on the arm; price for shares of bones that are not neighbours in the chain from trunk to arm
 REACH, SMOOTH, RHO, ADMM, HOLD, GRIP, CHAIN = 0.19, 1e-9, 6e-4, 60, 0.02, 0.12, 8e-4
+# Shoulder pads that the sculpt carries further out than those of the other side (wagenknecht 26 mm, lauterbach 9 mm) although the joints sit evenly: as soon as the upper arm goes
+# in across the chest, such a cap stands out above it like a puffed sleeve. How far it is drawn in, in metres for a height of 1.75 m
+PAD = {('wagenknecht', 'l'): 0.013, ('lauterbach', 'l'): 0.006}
 class Fit: pass
 
 
@@ -30,6 +33,20 @@ def along(f, m, A, s, W0):
     """share of the arm, and the place along it: 0 shoulder, 1 elbow, 2 wrist"""
     q = A[s]; d = m.Q - q['b']; y = (d @ q['v']) / q['l2']
     return m.share(s, W0[:, [f.ix[b + '_' + s] for b in ARM]].sum(1)), np.where(d @ (q['u'] + q['v']) > 0, 1 + np.maximum(y, 0), np.minimum(((m.Q - q['a']) @ q['u']) / q['l1'], 1))
+
+
+def level(f, m, A, C):
+    """draws the caps of PAD in: fully on the outer side of the joint, not at all towards the collar, the armpit and the elbow"""
+    for (who, s), much in PAD.items():
+        if who != f.who: continue
+        k = f.height / 1.75; x = ((m.Q - A[s]['a']) @ C) * [A[s]['sg'], 1, 1] / k; w = smooth((x[:, 0] + 0.01) / 0.05) * (1 - smooth((-x[:, 1] - 0.04) / 0.1)); m.Q = m.Q - np.outer(w * much * k, C[:, 0] * A[s]['sg'])
+
+
+def cutout(P, F, hold, free, E, rings=8):
+    """the elastic cloth needs only what moves freely and some triangles around it, not the whole figure"""
+    m = free.copy()
+    for _ in range(rings): m[F[m[F].any(1)]] = True
+    b = np.nonzero(m)[0]; to = np.cumsum(m) - 1; s = Elastic(P[b], to[F[m[F].all(1)]], hold[b], 0.05); s.a = 0.05 * E.area.sum(); return b, s
 
 
 def fit(f, o, A, C, rounds=40):
@@ -44,7 +61,7 @@ def fit(f, o, A, C, rounds=40):
     Gd = Gd.maximum(Gd.T); side_ = np.zeros(n); col = np.zeros(n)
     for s in 'lr':
         aw, t = side[s]; q = A[s]; x = ((P - q['a']) @ C) * [q['sg'], 1, 1] / k; m = 0.93 * x[:, 0] - 0.36 * x[:, 1] - 0.004; near1 = np.linalg.norm(x, axis=1) < 0.3
-        sleeve = near1 & np.where(x[:, 1] > -0.1, m > 0, aw > 0.5) | (aw > 0.9) & (t > 0.5); mine = (P - (A['l']['a'] + A['r']['a']) / 2) @ C[:, 0] * q['sg'] > 0
+        sleeve = near1 & np.where(x[:, 1] > 0.02 - TOP, m > 0, aw > 0.5) | (aw > 0.9) & (t > 0.5); mine = (P - (A['l']['a'] + A['r']['a']) / 2) @ C[:, 0] * q['sg'] > 0
         cut = (sleeve[e0] != sleeve[e1]) & mine[e0] & mine[e1]; seeds = np.unique(np.r_[e0[cut], e1[cut]]); d = dijkstra(Gd, indices=seeds, min_only=True, limit=0.5)
         d = np.where(np.isinf(d), 0.5, d) / k; side_ = np.where(mine, np.where(sleeve, d, -d), side_)
         tr = W0[:, [f.ix[b] for b in ('spine_03', 'spine_02', 'spine_01', 'pelvis')]].sum(1); cl = W0[:, f.ix['clavicle_' + s]]
@@ -54,7 +71,7 @@ def fit(f, o, A, C, rounds=40):
     hold = np.where(free, np.where(side_ < 0, HOLD * smooth((-side_ - 0.015) / 0.09) * known, GRIP * smooth((side_ - 0.012) / 0.06)), np.inf)
     loose = connected_components(coo_matrix((np.ones(3 * len(F)), (F.ravel(), np.roll(F, 1, 1).ravel())), shape=(n, n)), directed=False)[1]; held = np.zeros(loose.max() + 1)
     np.maximum.at(held, loose, np.where(np.isinf(hold), 1, 0)); hold = np.where((held[loose] == 0) & free, 0.05, hold)
-    used = np.zeros(n, bool); used[F.ravel()] = True; hold = np.where(used, hold, np.inf); E = Elastic(P, F, hold, 0.05); free = ~E.fix; i = np.nonzero(free)[0]; c = np.nonzero(~free)[0]
+    used = np.zeros(n, bool); used[F.ravel()] = True; hold = np.where(used, hold, np.inf); E = Elastic(P, F, hold, 0.05); free = ~E.fix; patch = cutout(P, F, hold, free, E); i = np.nonzero(free)[0]; c = np.nonzero(~free)[0]
     Lp = (diags(E.D) - E.W).tocsr(); h = fixarm.astype(float); h[i] = splu((Lp[i][:, i] + 1e-9 * identity(len(i))).tocsc()).solve(-(Lp[i][:, c] @ h[c])); h = np.clip(h, 0, 1)
     print(who, 'relaxed after %.1f s;' % (time.time() - t0), len(i), 'free points'); T = {}; softarm = free & (side_ > 0); softbody = free & (side_ <= 0)
     near = {s: np.linalg.norm(P - A[s]['a'], axis=1) < np.linalg.norm(P - A['r' if s == 'l' else 'l']['a'], axis=1) for s in 'lr'}
@@ -68,7 +85,7 @@ def fit(f, o, A, C, rounds=40):
             m = (fixarm | softarm) & near[s]; goal[m] = P[m] @ X[3][0].T + X[3][1]; m = softbody & near[s]
             goal[m] = P[m] * (1 - col[m])[:, None] + (P[m] @ X[1][0].T + X[1][1]) * col[m][:, None]
         m = ~free & ~fixarm; goal[m] = P[m]
-        start[~free] = goal[~free]; Q, _, it, d = E.solve(goal, R, rounds, start=start); T[name] = (Q, Ts)
+        start[~free] = goal[~free]; b, Eb = patch; q, _, it, d = Eb.solve(goal[b], R[b], rounds, start=start[b]); Q = goal.copy(); Q[b] = q; T[name] = (Q, Ts)
     print('  elastic after %.1f s, last step %.2f mm' % (time.time() - t0, d * 1e3))
     # --- shares of trunk, collar bone, half-way bone and upper arm that come closest
     w = np.zeros((n, 4)); w[:, 0] = 1; w[fixarm] = [0, 0, 0, 1]; m = len(i); H = np.zeros((m, 4, 4)); tot = 0
@@ -93,7 +110,7 @@ def fit(f, o, A, C, rounds=40):
         for s in 'lr': q = near[s][i]; L[q] = lbs(P[i][q], [ident] + Ts[s][0], z[q])
         e = np.linalg.norm(L - Q[i], axis=1) * 1000; err[name] = (e.mean(), np.percentile(e, 95), e.max())
     print('  bound after %.1f s, gap %.4f; mm from the elastic cloth, mean / 95 %% / most: ' % (time.time() - t0, np.abs(x - z).max()) + ', '.join(f'{a} {b[0]:.1f}/{b[1]:.0f}/{b[2]:.0f}' for a, b in err.items()))
-    r = Fit(); r.w, r.near, r.free, r.fixarm, r.E, r.W0 = w, near, free, fixarm, E, W0; return r
+    r = Fit(); r.w, r.near, r.free, r.fixarm, r.E, r.W0, r.T = w, near, free, fixarm, E, W0, T; return r
 
 
 def shares(f, m, A, r):
@@ -115,7 +132,28 @@ def shares(f, m, A, r):
     return out
 
 
-def put(f, m, A, B, W, out):
+def bent(m, r, name):
+    """the bound cloth in one of the poses, and what turns the normals there"""
+    L = m.Q.copy(); M = np.tile(I3, (len(L), 1, 1))
+    for s, (Ts, *_) in r.T[name][1].items():
+        q = r.near[s]; w = r.w[q]; X = [(I3, np.zeros(3))] + Ts; L[q] = sum(w[:, [j]] * (m.Q[q] @ R.T + t) for j, (R, t) in enumerate(X)); M[q] = sum(w[:, j, None, None] * R for j, (R, t) in enumerate(X))
+    return L, M
+
+
+def facing(m, r, geo, rays=32):
+    """Directions for the corners in the armpit. The shares change so fast there that a corner which looks right with hanging arms looks into the sky as soon as they are raised:
+    a bright strip along the seam. With hanging arms nobody sees it, so it takes the direction that is right where it can be seen. Returns directions and how far they count."""
+    F = m.faces(); i = np.nonzero(r.free)[0]; n = len(i); H = np.zeros((n, 3, 3)); b = np.zeros((n, 3)); z = 1 - (np.arange(rays) + 0.5) / rays; a = np.arange(rays) * 2.39996; ring = np.sqrt(1 - z * z); ball = np.stack([ring * np.cos(a), ring * np.sin(a), z], 1)
+    for name, (_, _, imp) in POSES.items():
+        L, M = bent(m, r, name); N = vertex_normals(L, F)[i]; x = normalize(np.cross(N, np.where(np.abs(N[:, :1]) < 0.8, [[1.0, 0, 0]], [[0, 1.0, 0]]))); y = np.cross(N, x)
+        d = ball[None, :, :1] * x[:, None] + ball[None, :, 1:2] * y[:, None] + ball[None, :, 2:] * N[:, None]; o = np.repeat(L[i] + N * 0.002, rays, 0); p, *_ = Ray(L, F).cast(o, d.reshape(-1, 3), np.full(len(o), 0.4))
+        seen = ((p < 0).reshape(n, rays) * ball[:, 2]).sum(1) / ball[:, 2].sum(); w = imp * seen ** 2 + 1e-4; M = M[i]; H += w[:, None, None] * np.einsum('nki,nkj->nij', M, M); b += w[:, None] * np.einsum('nki,nk->ni', M, N)
+        if name == 'hang': much = 1 - smooth((seen - 0.12) / 0.3)
+    D = normalize(np.linalg.solve(H + 1e-6 * I3, b[:, :, None])[:, :, 0]); g = geo[i]; c = (D * g).sum(1); flat = normalize(D - c[:, None] * g); D = np.where((c < 0.1)[:, None], flat * 0.995 + g * 0.1, D)
+    N, much_ = geo.copy(), np.zeros(len(geo)); N[i] = D; much_[i] = much; return N, much_
+
+
+def put(f, m, A, B, W, out, r):
     """writes points, normals, weights, bones and places of the joints into the file"""
     g = f.g; node = {n.get('name'): n for n in g.js['nodes']}; pr = g.body(); at = pr['attributes']; n = len(m.pt); fl = m.faces()
     # normals: as the sculptor wanted them, turned along with the cloth
@@ -124,6 +162,7 @@ def put(f, m, A, B, W, out):
     seeds = np.nonzero(m.new > 0)[0]; plain_ = np.zeros(len(m.Q))
     if len(seeds): d = distance(m.Q, fl, seeds, 0.06); plain_ = np.where(np.isinf(d), 0, 1 - smooth((d - 0.008) / 0.03)); plain_[seeds] = 1
     p = plain_[m.pt][:, None]; p = np.where((np.abs(m.nold).sum(1) < 1e-6)[:, None], 1, p); N = normalize(N * (1 - p) + geo * p)
+    n2, p = (x[m.pt] for x in facing(m, r, n1)); N = normalize(N * (1 - p[:, None]) + n2 * p[:, None])
     used = np.zeros(n, bool); used[m.F] = True; to = np.cumsum(used) - 1; tri = to[m.F]; bad = (m.pt[m.F][:, 0] == m.pt[m.F][:, 1]) & (m.pt[m.F][:, 1] == m.pt[m.F][:, 2]); tri = tri[~bad]
     w = W[m.pt][used]; j = np.argsort(-w, 1)[:, :4]; w = np.take_along_axis(w, j, 1); w /= w.sum(1, keepdims=True); q = np.floor(w * 255 + 0.5); q[:, 0] += 255 - q.sum(1)
     j = np.where(q > 0, j, 0)
@@ -140,4 +179,4 @@ def put(f, m, A, B, W, out):
 if __name__ == '__main__':
     here, there = (sys.argv[2:] + [f'{WORK}/sleeves', f'{WORK}/bound'][len(sys.argv) - 2:])[:2]; os.makedirs(there, exist_ok=True)
     for who in which(sys.argv[1], here):
-        f = Figure(who, f'{here}/{who}.glb'); o = tailored(f); B, A, C = new_bones(f, o); put(f, o.mesh, A, B, shares(f, o.mesh, A, fit(f, o, A, C)), f'{there}/{who}.glb')
+        f = Figure(who, f'{here}/{who}.glb'); o = tailored(f); B, A, C = new_bones(f, o); level(f, o.mesh, A, C); r = fit(f, o, A, C); put(f, o.mesh, A, B, shares(f, o.mesh, A, r), f'{there}/{who}.glb', r)

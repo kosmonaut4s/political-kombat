@@ -8,7 +8,7 @@ Jede Figur ist ein Eintrag in `src/game/characters/roster.ts`. Die Kampf-Engine 
 | --- | --- |
 | `name`, `alias` | Name und Fantasiename (Einstellung „Fantasienamen“) |
 | `boss` | Endgegner der längeren Modi, kämpft dort mit der Boss-Regel (siehe [COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)) |
-| `model`, `look` | GLB-Datei sowie Augenfarbe (`iris`), zweite umfärbbare Stofffläche (`second`: Krawatte oder Hose), Wimpern (`lashes`), Farbe des Brillengestells (`glasses`) und die Hände (`hands`, siehe „Hände“) |
+| `model`, `look` | GLB-Datei sowie Augenfarbe (`iris`), zweite umfärbbare Stofffläche (`second`: Krawatte oder Hose), Wimpern (`lashes`), Farbe des Brillengestells (`glasses`), Farbe des Uhrenarmbands (`watch`, siehe „Armbanduhr“) und die Hände (`hands`, siehe „Hände“) |
 | `outfits` | Farben für Jacke, Hose, Hemd, Krawatte, Schuhe |
 | `stats` | acht Werte von 1 bis 10, Summe immer 46 |
 | `specials` | drei Spezialangriffe: neutral, Richtung, geduckt; `look` wählt den Effekt aus `effects/skills` |
@@ -73,7 +73,7 @@ Alle fünfzehn Figuren tragen dieselbe fein modellierte Hand, jede in ihrer eige
 3. Dazu kommen 13 Hilfsknochen je Hand, damit Gelenke beim Beugen nicht einfallen.
 4. Beide Hände sind zusammen ein eigenes Netz (`m_hands`) mit eigenem Skelett aus 58 Knochen. 32 davon gehören der Figur, die übrigen sind die Hilfsknochen.
 
-Sechs Detailstufen mit 14.432, 5.099, 1.831, 758, 318 und 146 Dreiecken je Hand werden wie beim Körper nach der Größe im Bild gewählt. Sie weichen um 0 bis 5 mm von der feinsten ab.
+Sechs Detailstufen mit 14.432, 5.103, 1.972, 952, 510 und 143 Dreiecken je Hand werden wie beim Körper nach der Größe im Bild gewählt. Sie weichen um 0 bis 5 mm von der feinsten ab. Haut und Nägel werden getrennt vereinfacht: Ein zu grober Nagel bekäme dunkle Flecken.
 
 Was zur Figur gehört, steht im Roster unter `look.hands`:
 
@@ -101,6 +101,14 @@ Was zur Figur gehört, steht im Roster unter `look.hands`:
 | Selenskyj | 18,6 cm | 10,7 % |
 | Putin | 18,6 cm | 10,7 % |
 | Trump | 20,0 cm | 10,4 % |
+
+### Armbanduhr
+
+Lindner trägt links eine Uhr mit dunklem Lederband, Stahlgehäuse, Stundenstrichen und zwei Zeigern. Sie entsteht ganz im Code (`wearWatch` in `characters/watch.ts`), ohne Modelldatei und ohne Markennamen. Wer im Roster `look.watch` mit einer Bandfarbe hat, bekommt sie angezogen, sobald die Hände sitzen:
+
+1. Band und Gehäuse liegen auf der Haut von `m_hands`, so wie sie gemessen wird. Das Gehäuse sitzt dort, wo der Ärmel endet, sodass die Manschette einen Teil verdeckt.
+2. Jede Ecke des Bands folgt den Hilfsknochen `fore_h_l`, `wrist_h_l` und `hand_l` wie die Haut darunter. Das Gehäuse bleibt in einem Stück und folgt der Haut unter seiner Mitte.
+3. Sie ist ein eigenes Netz (`m_watch`) mit einem Material, also ein zusätzlicher Zeichenaufruf in jeder Qualitätsstufe. Die drei Detailstufen haben 488, 212 und 76 Dreiecke. Ist sie im Bild nur noch zwei bis drei Pixel groß, wird sie nicht mehr gezeichnet.
 
 Das sind übliche Verhältnisse für die Spielfiguren und keine Messungen an den dargestellten Personen. Wie sich die Finger bewegen, steht in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
