@@ -23,8 +23,8 @@ export const otherHand = (m: MoveDef, i: number): boolean => i % 2 === 1 && TURN
  * What is missing up to the opponent is made up for with the whole body. `tests/unit/contact.test.ts` compares it with the clips.
  */
 const REACH: Partial<Record<string, number>> = {
-  jab: 0.9, cross: 1, elbow: 0.61, hook: 0.79, uppercut: 0.54, frontkick: 1, roundhouse: 0.87, crouchjab: 0.88, crouchkick: 0.78, sweep: 0.91,
-  palm: 1.08, lunge: 1.16, shoulder: 0.46, rising: 0.32, spin: 0.61, vanish: 0.86, rush: 1.16, coalition: 1.13,
+  jab: 0.9, cross: 1, elbow: 0.69, hook: 0.88, uppercut: 0.54, frontkick: 1, roundhouse: 0.87, crouchjab: 0.88, crouchkick: 0.78, sweep: 0.91,
+  palm: 1.08, lunge: 1.2, shoulder: 0.46, rising: 0.32, spin: 0.61, vanish: 0.86, rush: 1.16, coalition: 1.13,
 };
 export const reachOf = (m: MoveDef): number => REACH[m.anim] ?? 0.85;
 

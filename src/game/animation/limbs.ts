@@ -1,4 +1,5 @@
 import { type BufferAttribute, type InterleavedBufferAttribute, type SkinnedMesh, Vector3 } from 'three';
+import type { Fingers } from './fingers';
 import { type Joints, type Side, SIDES } from './joints';
 
 /** Flesh and cloth around a bone at 0, 1/4, 1/2, 3/4 and the end of its length: middle of the cross-section in the frame of the bone, and half thickness. */
@@ -59,13 +60,13 @@ export class Limbs {
   /** middle of the closed hand in the frame of the hand, and its half thickness */
   readonly fist = {} as Record<Side, { c: Vector3; r: number }>;
 
-  static from(d: LimbsData, j: Joints, scale: number): Limbs {
+  static from(d: LimbsData, hands: Fingers): Limbs {
     const out = new Limbs(), points = (l: number[][]) => l.map((p) => new Vector3().fromArray(p));
     for (const s of SIDES) {
       for (const t of TUBES) out[t][s] = { c: points(d.tubes[t][s].c), r: d.tubes[t][s].r };
       out.sole[s] = { foot: points(d.sole[s].foot), toe: points(d.sole[s].toe) };
     }
-    out.close(j, scale);
+    out.close(hands);
     return out;
   }
   get data(): LimbsData {
@@ -73,15 +74,12 @@ export class Limbs {
     return { tubes: Object.fromEntries(TUBES.map((t) => [t, both((s) => ({ c: points(this[t][s].c), r: this[t][s].r.map(short) }))])) as LimbsData['tubes'], sole: both((s) => ({ foot: points(this.sole[s].foot), toe: points(this.sole[s].toe) })) };
   }
 
-  /** Where the closed hands are. Fingers fold under the palm, so the middle of a fist lies below the bones. */
-  private close(j: Joints, scale: number) {
-    for (const s of SIDES) {
-      const knuckle = j.span(`hand_${s}`, `middle_01_${s}`), palm = knuckle.clone().normalize(), across = j.span(`index_01_${s}`, `pinky_01_${s}`).normalize(), side = s === 'l' ? 1 : -1;
-      this.fist[s] = { c: knuckle.clone().multiplyScalar(0.82).addScaledVector(palm.cross(across).normalize(), 0.014 * scale * -side), r: knuckle.length() * 0.47 };
-    }
+  /** Where the closed hands are: every figure wears the same hands in its own size, so they are not measured. */
+  private close(hands: Fingers) {
+    for (const s of SIDES) { const { c, r } = hands.rest(s).fist; this.fist[s] = { c: new Vector3().fromArray(c as number[]), r }; }
   }
 
-  static measure(meshes: readonly SkinnedMesh[], j: Joints, scale: number): Limbs {
+  static measure(meshes: readonly SkinnedMesh[], j: Joints, hands: Fingers, scale: number): Limbs {
     const out = new Limbs(), parts = Object.keys(AROUND) as Part[], list = new Map<string, number[]>(), index = new Map(meshes[0].skeleton.bones.map((b, i) => [b.name, i]));
     for (const m of meshes) {
       const { bones, boneInverses } = m.skeleton, into = new Map<string, { e: number[]; to: number[] }>();
@@ -128,7 +126,7 @@ export class Limbs {
       const ankle = j.rest.get(of('foot', s))!.y, foot = corner(feet, low), toe = corner(toes, low - shift.y);
       out.sole[s] = { foot: foot.length ? foot : [new Vector3(0, -ankle, -0.05 * scale), new Vector3(0, -ankle, shift.z)], toe: toe.length ? toe : [new Vector3(0, -ankle - shift.y, 0.07 * scale)] };
     }
-    out.close(j, scale);
+    out.close(hands);
     return out;
   }
 }

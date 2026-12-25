@@ -6,6 +6,7 @@ import { loadModel, releaseModel, releaseTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { Cloth, hangHair, hangJacket } from './cloth';
 import { Detail } from './detail';
+import { loadHands, wearHands } from './hands';
 import { createMaterials, type MaterialSet } from './materials';
 import { createSculptMaterials, SculptEyes, type SculptInfo, type SculptSet } from './sculpt';
 import type { CharacterConfig } from './types';
@@ -33,7 +34,9 @@ export class CharacterModel {
   static async load(config: CharacterConfig, outfit: number, q: QualityProfile): Promise<CharacterModel> {
     const n = outfit % config.outfits.length, o = config.outfits[n], look = config.look;
     try {
-      const [gltf, mats] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail)]);
+      const [gltf, mats, hands] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail), 'iris' in look ? loadHands() : null]);
+      // the model itself gets them, so all figures made of it share them
+      if (hands && 'iris' in look) wearHands(gltf.scene, hands, look.hands);
       return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, n);
     } catch (e) { releaseModel(config.model); throw e; }
   }
@@ -64,12 +67,13 @@ export class CharacterModel {
     });
     this.height = height;
     this.rig = new PoseRig(scene, height, bind);
-    const known = scene.userData.measures as Measures | undefined;
-    if (known) this.rig.know(known); else this.rig.measure(body);
+    const known = scene.userData.measures as Measures | undefined, trunk = body.filter((m) => m.name !== 'm_hands');
+    if (known) this.rig.know(known); else this.rig.measure(trunk);
+    this.rig.arms.fingers.vary([...config.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
     const y = (name: string) => bind.get(name)!.elements[13];
-    for (const m of body) if (/^m_suit/.test(m.name)) hangJacket(m, y('pelvis') + 0.07); else if (/^m_hair/.test(m.name)) hangHair(m.geometry, y('neck_01'));
+    for (const m of trunk) if (/^m_suit/.test(m.name)) hangJacket(m, y('pelvis') + 0.07); else if (/^m_hair/.test(m.name)) hangHair(m.geometry, y('neck_01'));
     this.detail = new Detail(body);
-    this.cloth = new Cloth(body, (name) => this.bone(name), bind, mats.cloth.hem, mats.cloth.hair);
+    this.cloth = new Cloth(trunk, (name) => this.bone(name), bind, mats.cloth.hem, mats.cloth.hair);
     if (info) this.eyes = new SculptEyes((mats as SculptSet).uniforms, info, this.bone('head'), bind);
   }
 
@@ -93,10 +97,10 @@ export class CharacterModel {
     this.eyes?.lids(e.blink, Math.min(1, e.angry * 0.75 + e.pain * 0.85 + e.smile * 0.45), Math.max(0, e.open - e.pain) * 0.6);
   }
 
-  /** Eyes, cloth and the bounds of the figure. Needs world matrices of the current pose; `dt` = 0 while the fight is frozen. */
-  updateMotion(target: Vector3, driftX: number, driftY: number, dt: number) {
+  /** Eyes, cloth and the bounds of the figure. Needs world matrices of the current pose; `dt` = 0 while the fight is frozen, `floor` is its height in the space of the figure. */
+  updateMotion(target: Vector3, driftX: number, driftY: number, dt: number, floor?: number) {
     this.eyes?.look(target, driftX, driftY);
-    this.cloth.step(dt);
+    this.cloth.step(dt, floor);
     this.detail.follow(this.bone('pelvis'));
   }
 

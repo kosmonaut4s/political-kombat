@@ -25,7 +25,8 @@ const { PoseRig, P, POSE_SIZE, Bone, Group, Quaternion, Vector3, Matrix4 } = awa
 (await import('node:fs')).unlinkSync(out);
 
 const [id, sex, heightArg] = process.argv.slice(2), opt = JSON.parse(readFileSync(path.join(here, 'figures.json'), 'utf8'))[id] ?? {}, WRIST = opt.wrists ?? 1.4;
-const T = JSON.parse(readFileSync(path.join(W, 'template_rig.json'), 'utf8'))[sex];
+/** bones of the first figures of the game (0.1.0), Scholz for a man and Merkel for a woman: what is not measured on a sculpt, the fingers above all, keeps their proportions */
+const T = JSON.parse(readFileSync(path.join(here, 'template_rig.json'), 'utf8'))[sex];
 const M = JSON.parse(readFileSync(path.join(W, `${id}_measure.json`), 'utf8'));
 const v = (a) => new Vector3(...a);
 

@@ -1,10 +1,10 @@
 # Bewegung, Körperphysik und Effekte
 
-Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler die Versionen 0.2.0 bis 0.4.0 hatten, was sie verursacht hat und was offen ist. Quelle: `src/game/animation`, `src/game/characters/cloth.ts`, `src/game/effects/skills`.
+Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler die Versionen 0.2.0 bis 0.5.1 hatten, was sie verursacht hat und was offen ist. Quelle: `src/game/animation`, `src/game/characters/cloth.ts`, `src/game/effects/skills`.
 
 ## Reihenfolge eines Bildes
 
-Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen schreibt: `PoseRig.apply`. Alles davor verändert nur die Pose (49 Zahlen) oder die Ziele von Händen und Füßen.
+Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen schreibt: `PoseRig.apply`. Alles davor verändert nur die Pose (62 Zahlen) oder die Ziele von Händen und Füßen.
 
 | Schritt | Baustein | Aufgabe |
 | --- | --- | --- |
@@ -13,10 +13,10 @@ Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen 
 | 3 | `reflex.ts` | Trefferreaktion: Hüfte, Lende, Brust und Kopf als Kette von Massen an gedämpften Federn. Der Stoß greift an der Trefferstelle an und läuft durch die Kette |
 | 4 | `inertia.ts` | Übergang: Der Unterschied zur letzten Pose klingt samt Geschwindigkeit ab, statt umzuschalten |
 | 5 | `Body`, `aim.ts`, `catch.ts`, `throws.ts`, `tool.ts` | führt Faust oder Fuß zum Körper des Gegners, fängt Schläge beim Konter, verbindet beide Körper im Wurf, bringt die Deckung an den Schlag, führt Requisiten mit beiden Händen, hält Arme, Beine und Köpfe außerhalb des Gegners |
-| 6 | `footing.ts` | verankert stehende Füße auf dem Boden, setzt Schritte, wenn der Körper sich entfernt |
+| 6 | `footing.ts` | verankert stehende Füße auf dem Boden, setzt Schritte, wenn der Körper sich entfernt, und meldet der Gangart, wo der Fuß wirklich steht |
 | 7 | `slack.ts` | Hände und Füße hängen wie Massen an Federn: straff in der Deckung, locker nach einem Treffer, fast frei im Fall |
-| 8 | `legs.ts`, `arms.ts` | Zwei-Knochen-IK mit Beugerichtung für Knie und Ellbogen, beweglicher Schultergürtel, Gelenkgrenzen, Selbstkollision |
-| 9 | `cloth.ts` | Jackensaum und lange Haare als Massen an Federn, nach außen frei, nach innen gebremst |
+| 8 | `legs.ts`, `arms.ts`, `fingers.ts` | Zwei-Knochen-IK mit Beugerichtung für Knie und Ellbogen, beweglicher Schultergürtel, Gelenkgrenzen, Selbstkollision, jeder Finger einzeln |
+| 9 | `cloth.ts` | Jackensaum und lange Haare als Massen an Federn, nach außen frei, nach innen gebremst; bei Liegenden breiten sie sich auf dem Boden aus |
 | 10 | `effects/skills` | liest die fertigen Knochen und zeichnet daran |
 
 Während der Trefferpause steht das Bild, nur die Reaktion des Getroffenen läuft bis zu 3,2 Bilder voraus. Dadurch sieht man den Einschlag, bevor die Bewegung weitergeht.
@@ -83,7 +83,7 @@ Gemessen über drei Sekunden im lockeren Stand, Mittel aller fünfzehn Figuren, 
 | Hand weiter vorn | 11,6 cm | 20,7 cm | 11,5 cm |
 | Ellbogen gebeugt | 9° | 20° | 23° |
 
-Der erste Versuch holte die Arme nur seitlich heran und ließ sie dafür vorn stehen. Aufgefallen ist das erst auf Bildern vom Einzug.
+Der erste Versuch holte die Arme nur seitlich heran und ließ sie dafür vorn stehen. Aufgefallen ist das erst auf Bildern vom Einzug. Die Werte stammen aus 0.5.0, vor den neuen Schultern und Händen. Seitdem stehen die Oberarme im lockeren Stand wieder weiter ab, siehe „Offen“.
 
 ### Kontrollierter Sturz
 
@@ -100,7 +100,173 @@ Hammer, Schläger, Schranke und Brezel haben eine eigene Bahn (`tool.ts`), die H
 
 ### Schritte
 
-`cinematic/Steps.ts` hört auf die gezeichneten Füße. Ein Schritt klingt in dem Bild, in dem der Fuß wirklich aufsetzt, und um so lauter, je schneller er herunterkommt. Wer steht, ist still. Es gibt drei Böden: trockener Stein, nasser Stein und der polierte Boden der Hallen. Schwere Körper klingen lauter und tiefer, hohe Absätze heller; beides wird am Modell der Figur gemessen. Das gilt im Kampf, beim Einzug, in der Auswahl, im Menü und in der Story.
+`cinematic/Steps.ts` hört auf die gezeichneten Füße. Ein Schritt klingt in dem Bild, in dem der Fuß wirklich aufsetzt, und um so lauter, je schneller er herunterkommt. Wer steht, ist still. Es gibt drei Böden: trockener Stein, nasser Stein und der polierte Boden der Hallen. Schwere Körper klingen lauter und tiefer, hohe Absätze heller; beides wird am Modell der Figur gemessen. Gehen ist leiser als Rennen, seit 0.5.2 deutlicher als vorher. Das gilt im Kampf, beim Einzug, in der Auswahl, im Menü und in der Story.
+
+## Gehen und Laufen
+
+Bis 0.5.1 sahen alle Figuren beim Gehen aus wie ein Huhn. Dafür gab es mehrere Ursachen:
+
+| Ursache | Änderung |
+| --- | --- |
+| Der Gang im Kampf war gerechnet statt aufgenommen: 4,2 kurze Schritte pro Sekunde, beide Knie immer gebeugt, der Körper geduckt | Gang nach einer Aufnahme. Die Deckung bleibt oben und schwingt zu einem Fünftel mit den Schritten mit |
+| Auch die Aufnahmen liefen auf krummen Knien: Das Skelett, mit dem sie geliefert werden, hat zu lange Beine für seine Hüfthöhe. Das Knie des Standbeins war im Median meist 25 bis 37° gebeugt (Spanne 13 bis 42°), bei Menschen sind es 10 bis 20°. Ein Fuß stand bis zu 4 cm höher als der andere | `tools/motion/gait.mjs` rechnet die Beine jeder Gangart neu, siehe unten |
+| Die Beinrechnung ließ nie ein gestrecktes Bein zu | in jedem Schritt darf das Standbein einen Moment lang fast gerade sein (`STRIDE` in `legs.ts`) |
+| Beim Losgehen blieb der stehende Fuß hinter der Aufnahme zurück und zog die Hüfte bis zu 11,6 cm herunter | der Gang beginnt mit dem passenden Bild und wartet auf den Fuß, siehe „Losgehen und Anhalten“ |
+| Nach dem Anhalten folgten noch drei bis fünf kleine Schritte | ein Fuß in der Luft wird gleich dort abgesetzt, wo er stehen soll |
+| Im Kampf gingen und rannten alle auf dieselbe Art, auch auf Absätzen. Für Menü und Szenen teilten sich fünfzehn Figuren sechs Gangarten | eine Gangart je Figur, im Kampf eigene für Absätze |
+
+### Von der Aufnahme zur Gangart
+
+`gait.mjs` behält aus einer Aufnahme Rumpf, Arme, Takt und die Hälfte davon, wie der Fuß schwingt. Die Beine kommen aus Kniewinkeln eines gesunden Gangs (`WALK`, `RUN`):
+
+* Die Hüfthöhe folgt aus dem Knie des Standbeins.
+* Ein stehender Fuß geht genau so schnell nach hinten, wie der Körper nach vorn kommt. In der Gangart selbst rutscht er deshalb nicht.
+* Ein Fuß in der Luft hängt an seinem Unterschenkel.
+* Linker und rechter Schritt werden einander angeglichen.
+
+Welche Aufnahme zu welcher Gangart gehört, steht in `tools/motion/clips.json` unter `cycle`, mit `tidy` für Weg, Standzeit, Armschwung und Absatzhöhe. Umgerechnet wird mit `MOCAP_DIR=<Ordner> node tools/motion/convert.mjs --only <name>`.
+
+| Gangart | Aufnahme | Wer | Schritte je Sekunde | Schrittlänge | Tempo |
+| --- | --- | --- | --- | --- | --- |
+| Kampf, `advance` | 07_12 | alle in flachen Schuhen | 2,3 | 85 cm | 2,0 m/s |
+| Kampf, `advanceHeels` | 07_12 | Weidel, Baerbock, Wagenknecht | 2,3 | 75 cm | 1,7 m/s |
+| Rennen, `run` | 09_01 | Merkel, Scholz, Söder, Trump | 2,7 | 165 cm | 4,5 m/s |
+| Rennen, `dash` | 16_46 | die übrigen in flachen Schuhen | 2,9 | 165 cm | 4,8 m/s |
+| Rennen, `sprint` | 16_45 | Weidel, Baerbock, Wagenknecht | 2,9 | 155 cm | 4,5 m/s |
+| `amble` | 91_29 | Merkel | 1,6 | 55 cm | 0,9 m/s |
+| `level` | 12_01 | Scholz | 1,6 | 59 cm | 0,9 m/s |
+| `stride` | 16_58 | Merz | 1,8 | 69 cm | 1,3 m/s |
+| `easy` | 142_04 | Habeck | 1,6 | 66 cm | 1,0 m/s |
+| `broad` | 137_42 | Söder | 1,1 | 58 cm | 0,6 m/s |
+| `cool` | 16_47 | Weidel | 1,8 | 69 cm | 1,3 m/s |
+| `lively` | 142_08 | Baerbock | 1,9 | 76 cm | 1,4 m/s |
+| `smart` | 39_05 | Lindner | 1,9 | 78 cm | 1,5 m/s |
+| `brisk` | 08_03 | Pistorius | 2,0 | 77 cm | 1,5 m/s |
+| `poised` | 69_05 | Wagenknecht | 1,5 | 69 cm | 1,0 m/s |
+| `stroll` | 49_01 | Gysi | 1,5 | 58 cm | 0,9 m/s |
+| `musing` | 82_11 | Lauterbach | 1,6 | 57 cm | 0,9 m/s |
+| `driven` | 08_10 | Selenskyj | 2,1 | 81 cm | 1,7 m/s |
+| `calm` | 82_09 | Putin | 1,5 | 56 cm | 0,8 m/s |
+| `swagger` | 132_44 | Trump | 1,4 | 63 cm | 0,9 m/s |
+
+Die Werte gelten für einen Körper von 1,75 m. Wer im Menü und in Szenen etwas schneller oder langsamer geht als aufgenommen, hat in `cinematic/manners.ts` einen eigenen Wert (`pace`), zum Beispiel Söder 1,25.
+
+### Im Kampf
+
+`locomotion.ts` passt die Gangart an Figur und Tempo an. Das Tempo über den Boden gibt weiter die Simulation vor, es hat sich nicht geändert.
+
+* Schritte wachsen mit der Beinlänge.
+* Wer langsamer ist, macht kürzere **und** weniger Schritte, zu gleichen Teilen.
+* Rückwärts sind es dieselben Schritte in umgekehrter Reihenfolge, 14 % kürzer. So gehen auch Menschen rückwärts.
+* Im Kampf hebt und senkt sich die Hüfte nur zu 60 % so stark wie in der Aufnahme.
+* Dicht am Gegner stehen die Füße enger, und die Hände bleiben näher am Körper.
+
+Daraus ergibt sich, gerechnet für alle fünfzehn Figuren:
+
+| | 0.5.1 | 0.5.2 |
+| --- | --- | --- |
+| vorwärts | 4,2 Schritte je Sekunde | 2,3 bis 3,2, je 81 bis 99 cm lang |
+| rückwärts | nicht gezählt | 2,4 bis 3,0, je 66 bis 77 cm lang |
+| rennen | rund 4 | 2,7 bis 3,6, je 155 bis 182 cm lang |
+
+Am fertigen Bild gemessen:
+
+| | 0.5.1 | 0.5.2 |
+| --- | --- | --- |
+| geradestes Knie des Standbeins beim Gehen | nie gestreckt | 6 bis 17° gebeugt |
+| Fuß rutscht beim Gehen, Zehen beim Abdrücken | 1,1 cm je Bild | 1,2 cm je Bild |
+| Schritte nach dem Anhalten | 3 bis 5 | meist 2, höchstens 4 |
+| Hüfte sinkt beim Losgehen und Gehen zu tief | bis 11,6 cm | bis 3,4 cm |
+| Hüfte sinkt beim Anhalten zu tief | nicht gemessen | bis 5,4 cm, nach schnellem Hin und Her einmal 8,7 cm |
+
+### Losgehen und Anhalten
+
+Eine Aufnahme weiß nicht, wie die Figur gerade steht. Drei Dinge verbinden beides:
+
+1. **Losgehen:** `stride` sucht unter 48 Bildern der Gangart das, dessen Beine den jetzigen am ähnlichsten sind. Ein stehender Fuß zählt dabei am meisten.
+2. **Mitgehen:** Die ersten Schritte nach dem Stehen sind kürzer als die der Aufnahme, und ein stehender Fuß wird nicht verschoben. `footing.ts` meldet deshalb, wie weit der stehende Fuß hinter dem der Aufnahme liegt (`lag`). `keepUp` lässt die Gangart so lange schneller oder langsamer laufen, bis beide übereinstimmen.
+3. **Anhalten:** Ist beim Anhalten ein Fuß in der Luft, geht er sofort dorthin herunter, wo er in der Kampfhaltung stehen soll. Danach steht die Figur.
+
+Beim Gehen und Rennen sagt die Gangart selbst, wann ein Fuß steht. In allen anderen Bewegungen entscheidet das weiter `footing.ts`. Fehlt die Datei mit den Aufnahmen, wird die Kampfhaltung über den Boden geschoben, und die Füße kommen mit kleinen Schritten nach.
+
+## Schultern und Ärmel
+
+Wenn die Arme herunterhingen, sahen die Schultern gebrochen aus: eine Kerbe über dem Gelenk, daneben eine Ecke. Es lag nahe, dass Knochen fehlen. Das war nicht so: Je Schulter gibt es seit Langem zwei Hilfsknochen, einen auf halbem Weg der Drehung (`shoulder_h`) und einen, der die Drehung um die eigene Achse verteilt (`upperarm_t`). Die Haut hing falsch daran.
+
+| Ursache | Änderung |
+| --- | --- |
+| Alle Modelle waren in der gelieferten Kampfhaltung an das Skelett gebunden: Oberarme 16 bis 47° vom Körper weg, Ellbogen bis zu 143° gebeugt. Hing der Arm herunter, musste sich der Stoff auf einer viel zu kurzen Strecke verformen | Die Ausgangslage sind jetzt hängende Arme: Oberarme 10 bis 16° neben der Senkrechten, Ellbogen 21° gebeugt |
+| Gebeugt modellierte Ärmel wurden beim Strecken zu Kugeln | der Stoff ist in der neuen Ausgangslage entspannt |
+| Bei elf Figuren waren Ärmel und Jacke an mindestens einer Seite zusammengewachsen, stellenweise bis 25 cm unter das Schultergelenk. Der Arm zog die Jacke mit | rund 12 cm unter dem Gelenk getrennt, mit neuem Stoff für die Innenseite des Ärmels und die Seite der Jacke |
+| Das Schultergelenk lag bis zu gut 3 cm neben der Schulter des Modells, am weitesten bei Wagenknecht und Baerbock | Gelenk versetzt |
+| Wie stark welcher Knochen am Stoff zieht, kam aus einem allgemeinen Verfahren (Wärmeausbreitung über die Oberfläche), das nichts von Stoff weiß | Die Anteile sind an einen elastischen Stoff angepasst, der für zwölf Richtungen des Arms durchgerechnet wurde: von hängend über Deckung, Haken und verschränkt bis hoch erhoben |
+
+Die Werkzeuge dafür liegen in `tools/characters/sculpt` (`relax.py`, `armpit.py`, `binding.py`), die [README dort](tools/characters/sculpt/README.md) beschreibt den Ablauf.
+
+**Schultergürtel.** Er folgt wie bisher dem Arm (`GIRDLE` in `arms.ts`): nach vorn bei einem gestreckten Arm bis 27°, nach hinten bei einem Arm hinter dem Körper bis 16°, nach oben unter einem erhobenen Arm bis 30°. Die andere Schulter geht zu 30 % dagegen. Dazu kommt, was die Pose selbst verlangt (`lsUp`, `lsFw`, `rsUp`, `rsFw`). Mehr als 34° nach vorn, 22° nach hinten, 38° nach oben und 8° nach unten geht es nie.
+
+**Wie weit der Oberarm geht.** Nach hinten reicht er 35° hinter die Schulter, quer vor die Brust 50°. Hängt er, geht es nach hinten bis 70° und quer bis 70° (`RANGE` in `arms.ts`). Liegt eine Hand so, dass der Oberarm darüber hinaus müsste, wählt die Armrechnung einen anderen Winkel für den Ellbogen. Dieser Bereich zählt dabei deutlich mehr als die gezeichnete Richtung des Ellbogens, aber weniger als die Regel, dass der Arm nicht im Körper stecken darf.
+
+Bei Schlägen half das allein nicht, denn die Fehler steckten in den Posen:
+
+| Ursache | Änderung |
+| --- | --- |
+| Die Brust drehte sich beim Schlag bis zu 122° über die Linie zum Gegner hinaus. Der schlagende Arm stand dadurch bis zu 120° hinter der Schulter | Hüfte, Bauch und Brust drehen sich zusammen nur so weit, wie es ein Mensch kann |
+| Die Hand der Deckung blieb am Platz, während sich die Brust drehte. Ihr Oberarm lag dann 52 bis 86° quer vor der Brust | Sie geht mit der Brust mit |
+| Die Richtung des Ellbogens war an der ganzen Figur gedacht, gelesen wird sie an der gedrehten Brust | neu eingestellt für Gerade, Haken, Ellbogenschlag und Rundtritt |
+
+Über alle Figuren und 14 Kampfsituationen gerechnet ist die Summe der Ausschläge über diesen Bereich hinaus um 72 % kleiner als vorher. Der Rest kommt vor allem aus dem Sprungtritt, dem Konter und dem Verschwinden vor einem Spezialangriff.
+
+## Hände und Finger
+
+| Ursache | Änderung |
+| --- | --- |
+| Die Hände waren zu klein: 9,0 bis 10,4 % der Körpergröße | 10,2 bis 10,7 %, je Figur festgelegt |
+| Die Handfläche war zu lang und die Finger zu kurz: Das Grundgelenk des Mittelfingers lag 114 mm vom Handgelenk entfernt | 91 mm bei einer Hand von gut 20 cm, also 45 % |
+| Ein einziger Wert krümmte alle Finger gemeinsam. Es gab kein Spreizen, und der Daumen lag nie gegenüber | 22 Winkel je Hand |
+| Handgelenke bogen sich nur in eine Richtung und ohne Grenze | zwei Richtungen mit Grenzen: 76° zur Handfläche, 72° zurück, 20° zum Daumen, 34° zum kleinen Finger |
+
+Wie die Hände an die Figuren kommen, steht in [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md).
+
+### Was eine Pose über die Hände sagt
+
+Eine Pose hat 62 Zahlen, bis 0.5.1 waren es 49. Neu sind je Hand fünf Werte:
+
+| Wert | Bedeutung |
+| --- | --- |
+| `lFist`, `rFist` (wie bisher) | 0 offen, 0,3 locker, 0,75 lose geschlossen, 1 feste Faust, 2 Zeigefinger |
+| `lSide`, `rSide` | Handgelenk zum Daumen hin oder davon weg, in Grad |
+| `lOpen`, `rOpen` | flach gestreckt, 0 bis 1 |
+| `lFan`, `rFan` | gespreizt |
+| `lPinch`, `rPinch` | Daumen und Zeigefinger halten etwas Kleines |
+| `lGrip`, `rGrip` | die Hand umfasst einen Griff |
+| `tch1` bis `tch3` | wie weit die Arme am eigenen Körper anliegen. Vorbereitet für 0.6.0, noch ohne Wirkung |
+
+### Von der Handform zum Finger
+
+`fingers.ts` kennt acht Formen: locker, lose geschlossen, Faust, Zeigen, flach, gespreizt, Griff und Fingerspitzen. Jede besteht aus 22 Winkeln: je Finger Spreizung und drei Gelenke, beim Daumen fünf Werte, dazu die Wölbung der Handfläche. `graspOf` mischt sie nach der Pose. Dazu kommt, was echte Hände tun:
+
+* **Eigenes Tempo je Finger:** Beim Schließen beginnt der kleine Finger, der Daumen legt sich zuletzt darüber. Beim Öffnen geht er zuerst.
+* **Sehnen:** Biegt sich das Handgelenk zurück, krümmen sich lockere Finger etwas, nach unten strecken sie sich. Wer mit dem Handballen schiebt, streckt die Finger.
+* **Nie ganz still:** Lockere Finger bewegen sich um rund 2° von selbst und bleiben hinter einer geschwungenen Hand zurück.
+* **Links und rechts ungleich:** Kleine Unterschiede je Figur, die beim Schließen verschwinden.
+* **Kein Finger im anderen:** Der Daumen weicht aus, wenn der Zeigefinger im Weg ist (`makeWay`).
+
+Damit Gelenke beim Beugen voll bleiben, hat jede Hand 13 zusätzliche Hilfsknochen: an Unterarm, Handgelenk, Handfläche und an den Fingergelenken. Sie entstehen erst im Spiel und stehen nicht in den Figurendateien.
+
+`tests/unit/hands.test.ts` prüft die Proportionen an allen fünfzehn Figuren. Mit Scholz und Weidel wechselt der Test zwischen elf Stellungen der Hand, langsam und schnell, und misst an der Haut, wie tief ein Finger im anderen steckt: höchstens 2,8 mm, beim Daumen auf dem Zeigefinger 3 mm. So viel gibt auch echte Haut nach.
+
+Für die Selbstkollision zählt jetzt die Form der Hand. Eine Faust endet, wo sie am dicksten ist, eine flache Hand an den Fingerspitzen. Vorher galt für beide dieselbe Kugel.
+
+## Kampfhaltungen
+
+Bei mehreren Figuren standen die Ellbogen in der Deckung weit ab, bei Söder zeigte der Oberarm 66 bis 70° vom Körper weg, bei Wagenknecht 57°, bei Habeck 49°. Lindners hinterer Arm schwebte hinter dem Körper. Alle fünfzehn Haltungen in `stances.ts` sind deshalb neu eingestellt:
+
+* Ellbogen zeigen nach unten, Hände stehen vor Brust oder Bauch.
+* Bei neun Figuren liegt die Hüfte 1,5 bis 3,5 cm höher, bei fünf stehen die Füße enger.
+* Merkel hält ihre Raute vor dem Bauch, Söder ballt die Fäuste, Trumps Unterarme sind eingedreht, Wagenknechts hintere Hand steht vorn statt an der Hüfte.
+
+Drei Angriffe, bei denen offene Hände nach vorn schieben (der Handballenschlag und die Ultimates „Tor der Einheit“ und „Koalitionsbruch“), führen die Hände jetzt tiefer, damit auch kein einzelnes Bild wie ein verbotener Gruß aussieht.
 
 ## Warum Arme und Füße in 0.4.0 zitterten
 
@@ -112,7 +278,7 @@ In 0.4.0 sprangen einzelne Gelenke für ein Bild zur Seite und wieder zurück, v
 | Zwei gleich gute Wege um einen Körper oder den anderen Arm, und jedes Bild war ein anderer der kürzere | wiederholtes Umkehren wird gedämpft, eine einzelne Wende bleibt frei |
 | Die Zehen richteten sich danach, wie der Fuß im Bild davor stand | sie richten sich nach dem jetzigen Stand |
 | Die zweite Hand am Hammer wich dem ersten Arm aus und ließ den Stiel los | sie bleibt am Stiel |
-| Die Hüfte folgte jedem aufsetzenden Fuß sofort | sie kommt mit dem Fuß herunter: höchstens 2,4 m/s abwärts und 1,5 m/s aufwärts |
+| Die Hüfte folgte jedem aufsetzenden Fuß sofort | sie kommt mit dem Fuß herunter: höchstens 2,4 m/s abwärts und 1,2 m/s aufwärts (bis 0.5.1: 1,5) |
 | Weiche Knie aus einem Kampf blieben bis in den nächsten | jeder Kampf beginnt ohne Rest |
 
 Gemessen mit allen fünfzehn Figuren in denselben Kampfsituationen, gegen Lindner oder Scholz. Gezählt sind Stellen, an denen ein Gelenk von einem Bild zum nächsten mindestens 3 cm hin und wieder zurück springt:
@@ -149,7 +315,7 @@ Die Situationen lassen sich jederzeit neu filmen: `npm run record -- <ordner>`.
 
 ### Bewegungen außerhalb des Kampfes
 
-Menü, Einstieg, Finale und Auswahl benutzen dieselben Körper, dieselbe IK und dieselben Aufnahmen. Dazu kamen 14 Aufnahmen: sechs Gangarten (schlendern, ausschreiten, wiegen, lässig, beschwingt, schwer) und acht Gesten (reden, argumentieren, warten, umsehen, lockern, winken, Schulterzucken, gähnen). Sieben Aufnahmen aus dem Boxen entfielen, weil die Grundschläge jetzt gezeichnet sind. Welche Figur wie geht, steht, grüßt und verliert, steht in `cinematic/manners.ts`. Für die Story-Szenen gibt es drei Haltungen mehr: etwas tragen, etwas prüfen und sitzen.
+Menü, Einstieg, Finale und Auswahl benutzen dieselben Körper, dieselbe IK und dieselben Aufnahmen. Dazu kamen 14 Aufnahmen: sechs Gangarten (schlendern, ausschreiten, wiegen, lässig, beschwingt, schwer; seit 0.5.2 durch eine je Figur ersetzt) und acht Gesten (reden, argumentieren, warten, umsehen, lockern, winken, Schulterzucken, gähnen). Sieben Aufnahmen aus dem Boxen entfielen, weil die Grundschläge jetzt gezeichnet sind. Welche Figur wie geht, steht, grüßt und verliert, steht in `cinematic/manners.ts`. Für die Story-Szenen gibt es drei Haltungen mehr: etwas tragen, etwas prüfen und sitzen.
 
 ## Gefundene Fehler in 0.2.0
 
@@ -288,16 +454,20 @@ Training → „Trefferzonen“, „Skelett“ und „Kräfte“:
 
 ## Neue Bewegung oder neuer Effekt
 
-1. Bewegung in `clips.ts` oder `tools/motion/clips.json` eintragen, Ziel des Schlags in `aim.ts`, Effekt in `figures.ts` und im Feld `look`.
+1. Bewegung in `clips.ts` oder `tools/motion/clips.json` eintragen, Ziel des Schlags in `aim.ts`, Effekt in `figures.ts` und im Feld `look`. Eine Gangart braucht zusätzlich `tidy`, siehe „Von der Aufnahme zur Gangart“.
 2. `npm run check:motion -- <figur>` misst nur diese Figur, ohne Auswahl alle.
-3. `npm test` prüft Effekte, Kontakt und die Armhaltungen.
+3. `npm test` prüft Effekte, Kontakt, Hände und die Armhaltungen.
+4. Wie Hände und Haltung aus der Nähe aussehen, zeigt `tools/hands.html` im Entwicklungsserver. Die Seite bleibt leer, bis man in der Konsole einen Auftrag gibt, zum Beispiel `document.body.append(Object.assign(new Image(), { src: (await hands({ ids: ['merz'], clips: ['stand'], w: 250, h: 250, views: [{ at: 'hand_l', yaw: 20, dist: 0.95 }] })).url }))`. Alle Angaben stehen oben in `tools/hands.ts`.
 
 ## Rechenzeit
 
-Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklungsrechner zusammen im Mittel 0,29 ms je Bild (0.3.0: 0,23 ms), in 99 von 100 Bildern unter 0,78 ms. Deshalb gibt es dafür keine abgespeckte Stufe: Auch bei fünffacher Rechenzeit auf einem Handy blieben rund 1,5 ms von 16,7. Auf echten Handys ist das nicht gemessen.
+Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklungsrechner zusammen im Mittel 0,29 ms je Bild (0.3.0: 0,23 ms), in 99 von 100 Bildern unter 0,78 ms. Deshalb gibt es dafür keine abgespeckte Stufe: Auch bei fünffacher Rechenzeit auf einem Handy blieben rund 1,5 ms von 16,7. Auf echten Handys ist das nicht gemessen. Die Werte stammen aus 0.5.0. Seitdem rechnet 0.5.1 die Gelenke rund 40 % schneller, und 0.5.2 bewegt dafür jeden Finger einzeln. Neu gemessen ist die Summe nicht.
 
 ## Offen
 
+* **Kontakt mit dem eigenen Körper:** Verschränkte Arme, Hände an der Hüfte und Merkels Raute sind gezeichnet, nicht angelegt. Hand und Stoff treffen sich deshalb nicht genau. Kommt mit 0.6.0.
+* **Lockerer Stand:** Die Oberarme stehen noch zu weit vom Körper ab, und alle Figuren ruhen fast gleich. Eigene Ruhehaltungen kommen mit 0.6.0.
+* **Griffe:** Die neue Hand hält Requisiten an einer anderen Stelle als die alte. Einzeln angesehen ist das noch nicht. Kommt mit 0.6.0.
 * **Kleidung** wird mit dem Körper verformt. Saum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht.
 * **Einzelne Bilder:** Achselfalten werden gestaucht, Füße gleiten in schnellen Angriffen und Stürzen einige Zentimeter je Bild (Werte in [TESTING.md](TESTING.md)). In Bewegung fällt es kaum auf, im Standbild schon.
 * **Haken:** Nach einem Treffer bleibt der Oberkörper 22 Bilder verdreht, davon 10 in der Trefferpause. Das gehört zu einem schweren Schlag und ist absichtlich so.

@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Rng } from '@/utils/random';
 import { type Builder, canvasTexture, type Disposer, type Placement } from './kit';
+import { type ArmPose, type Build, Flesh, inHand, limbs, type Pose, POSES } from './kitPeople';
 
 /** Building blocks for halls: curved boxes, furniture, stage technology and light shafts. */
 export const RAD = Math.PI / 180;
@@ -303,10 +304,10 @@ export function glowField(d: Disposer, list: { x: number; y: number; z: number; 
   return mesh;
 }
 
-export interface Extra { x: number; y: number; z: number; ry: number; s?: number; /** photo: camera at the eye, note: microphone and notepad, watch: idle */ kind: 'photo' | 'note' | 'watch' }
+export interface Extra { x: number; y: number; z: number; ry: number; s?: number; /** photo: camera at the eye, check: looks at what is on it, ask: microphone and notepad, write: takes notes, watch: idle */ kind: 'photo' | 'check' | 'ask' | 'write' | 'watch' }
 /** Fully modelled bystanders in dark everyday clothes. Static mesh, swaying and jostling happens in the vertex shader. */
 export function bystanders(d: Disposer, b: Builder, list: Extra[]): { update(t: number, excitement: number): void } {
-  const rng = new Rng(63), uT = { value: 0 }, uE = { value: 0 };
+  const rng = new Rng(63), uT = { value: 0 }, uE = { value: 0 }, v = new Vector3(), LIFT = 0.03;
   const cloth = (color: string, roughness: number, metalness = 0) => {
     const m = d.add(new MeshStandardMaterial({ color, roughness, metalness }));
     m.onBeforeCompile = (sh) => {
@@ -321,18 +322,35 @@ export function bystanders(d: Disposer, b: Builder, list: Extra[]): { update(t: 
   const coats = ['#1d2430', '#2b2d33', '#3a2f2b', '#26323f', '#40242a'].map((c) => cloth(c, 0.85)), trousers = cloth('#14161c', 0.9), skins = [cloth('#a87358', 0.6), cloth('#6f4632', 0.6)], hairs = ['#1a1310', '#4a3524', '#8a7a68'].map((c) => cloth(c, 0.7)), gear = cloth('#0c0d11', 0.4, 0.3);
   for (const e of list) {
     const a = new Assembly(), coat = rng.pick(coats), skin = rng.chance(0.75) ? skins[0] : skins[1], hair = rng.pick(hairs), w = 0.92 + rng.next() * 0.2, lean = rng.range(-0.05, 0.05), phase = rng.next();
-    for (const s of [-1, 1]) a.add(trousers, horn([[s * 0.12, 0.03, 0.03], [s * 0.105, 0.47, 0.035], [s * 0.08, 0.9, 0]], [0.062, 0.076, 0.108], 5, 8)).ball(gear, 1, { x: s * 0.12, y: 0.035, z: 0.07 }, [0.055, 0.05, 0.14], 7);
-    a.add(coat, horn([[0, 0.74, 0], [0, 0.9, 0], [0, 1.04, 0], [lean * 0.5, 1.27, 0.01], [lean, 1.41, 0], [lean, 1.52, 0]], [0.168, 0.176, 0.158, 0.194, 0.176, 0.062], 12, 12).scale(w, 1, 0.72 * w)).ball(trousers, 1, { y: 0.82 }, [0.17 * w, 0.13, 0.125 * w], 9);
-    a.cyl(skin, 0.048, 0.052, 0.12, 7, { x: lean, y: 1.47 }).ball(skin, 0.1, { x: lean, y: 1.655, z: 0.02 }, [0.84, 1.16, 1], 10).ball(hair, 0.107, { x: lean, y: 1.685, z: -0.012 }, [0.9, 1.05, 1], 10);
-    if (rng.chance(0.4)) a.ball(hair, 0.105, { x: lean, y: 1.58, z: -0.045 }, [0.95, 1.35, 0.7], 9);
-    const arm = (p: [number, number, number][]) => a.add(coat, horn(p, [0.066, 0.052, 0.036], 6, 7)).ball(coat, 0.07, { x: p[0][0], y: p[0][1] - 0.005, z: p[0][2] }, [1, 0.95, 0.95], 8).ball(skin, 0.043, { x: p[2][0], y: p[2][1], z: p[2][2] + 0.015 }, [1, 1, 1], 7);
-    if (e.kind === 'photo') {
-      for (const s of [-1, 1]) arm([[lean + s * 0.19 * w, 1.42, 0], [lean + s * 0.29, 1.24, 0.17], [lean + s * 0.085, 1.6, 0.235]]);
-      a.box(gear, 0.15, 0.1, 0.075, { x: lean, y: 1.6, z: 0.17 }).add(gear, new CylinderGeometry(0.05, 0.042, 0.15, 10).rotateX(Math.PI / 2), { x: lean, y: 1.645, z: 0.28 }).box(gear, 0.06, 0.09, 0.05, { x: lean, y: 1.7, z: 0.17 });
-    } else if (e.kind === 'note') {
-      arm([[lean - 0.19 * w, 1.42, 0], [lean - 0.27, 1.17, 0.16], [lean - 0.08, 1.2, 0.34]]); arm([[lean + 0.19 * w, 1.42, 0], [lean + 0.24, 1.3, 0.28], [lean + 0.16, 1.44, 0.52]]);
-      a.box(skins[0], 0.15, 0.2, 0.012, { x: lean - 0.06, y: 1.15, z: 0.38, rx: -0.7 }).cyl(gear, 0.017, 0.013, 0.17, 7, { x: lean + 0.16, y: 1.4, z: 0.54, rx: 0.5 }).ball(gear, 0.036, { x: lean + 0.16, y: 1.55, z: 0.63 }, [1, 1, 1], 7);
-    } else for (const s of [-1, 1]) arm([[lean + s * 0.19 * w, 1.42, 0], [lean + s * 0.25, 1.16, -0.01], [lean + s * 0.2, 0.92, 0.08]]);
+    for (const s of [-1, 1]) a.add(trousers, horn([[s * 0.12, 0.03, 0.03], [s * 0.105, 0.47, 0.035], [s * 0.08, 0.9, 0]], [0.062, 0.076, 0.098], 5, 8)).ball(gear, 1, { x: s * 0.12, y: 0.035, z: 0.07 }, [0.055, 0.05, 0.14], 7);
+    a.add(coat, horn([[0, 0.74, 0], [0, 0.9, 0], [0, 1.04, 0], [lean * 0.5, 1.27, 0.01], [lean, 1.41, 0], [lean, 1.52, 0]], [0.212, 0.204, 0.166, 0.186, 0.156, 0.06], 12, 12).scale(w, 1, 0.72 * w)).ball(trousers, 1, { y: 0.82 }, [0.165 * w, 0.13, 0.112 * w], 9);
+    // whoever writes or looks at a picture bows the head
+    const bow = e.kind === 'check' || e.kind === 'write' ? 0.4 : e.kind === 'ask' ? 0.08 : 0;
+    const head = (mat: Material, r: number, y: number, z: number, size: [number, number, number], seg: number) => a.ball(mat, r, { x: lean, y: 1.54 + (y - 1.54) * Math.cos(bow) - z * Math.sin(bow), z: (y - 1.54) * Math.sin(bow) + z * Math.cos(bow), rx: bow }, size, seg);
+    a.cyl(skin, 0.048, 0.052, 0.12, 7, { x: lean, y: 1.47 }); head(skin, 0.1, 1.655, 0.02, [0.84, 1.16, 1], 10); head(hair, 0.107, 1.685, -0.012, [0.9, 1.05, 1], 10);
+    if (rng.chance(0.4)) head(hair, 0.105, 1.58, -0.045, [0.95, 1.35, 0.7], 9);
+    const build: Build = { shoulder: [0.17 * w, 1.408 - LIFT, 0], upper: 0.31, fore: 0.256, sleeve: [0.064, 0.053, 0.049, 0.037], hand: 0.186, sides: 7, fine: true };
+    /** `tilt` turns both hands and what they hold about the middle of the camera and carries them to `to` */
+    const pose = (p: Pose, move?: Matrix4) => {
+      const sleeves = new Flesh(), hands = new Flesh(), turned = (q: ArmPose): ArmPose => (move ? { ...q, wrist: v.set(...q.wrist).applyMatrix4(move).toArray(), fingers: v.set(...q.fingers).transformDirection(move).toArray(), palm: v.set(...q.palm).transformDirection(move).toArray() } : q);
+      limbs(sleeves, hands, build, 1, turned(p.l)); limbs(sleeves, hands, build, -1, turned(p.r));
+      const at = { x: lean, y: LIFT }; a.add(coat, sleeves.geometry(), at).add(skin, hands.geometry(), at);
+    };
+    /** something in the hands, placed like them */
+    const thing = (mat: Material, g: BufferGeometry, p: Placement = {}, move?: Matrix4) => { g.applyMatrix4(matrix(p)); if (move) g.applyMatrix4(move); a.add(mat, g, { x: lean, y: LIFT }); };
+    if (e.kind === 'photo' || e.kind === 'check') {
+      const m = e.kind === 'check' ? new Matrix4().makeTranslation(0.01, 1.2, 0.3).multiply(new Matrix4().makeRotationX(0.62)).multiply(new Matrix4().makeTranslation(0, -1.62, -0.17)) : undefined;
+      pose(POSES.shoot, m);
+      thing(gear, new BoxGeometry(0.142, 0.096, 0.046), { y: 1.622, z: 0.158 }, m); thing(gear, new BoxGeometry(0.032, 0.088, 0.03), { x: -0.056, y: 1.618, z: 0.19 }, m);
+      thing(gear, new CylinderGeometry(0.047, 0.04, 0.15, 10).rotateX(Math.PI / 2), { y: 1.622, z: 0.255 }, m); thing(gear, new BoxGeometry(0.06, 0.05, 0.05), { y: 1.692, z: 0.158 }, m);
+    } else if (e.kind === 'watch') pose(POSES[rng.pick(['hang', 'clasp', 'crossed', 'waist'] as const)]);
+    else {
+      // the pad lies in the left hand, microphone or pen in the right one, all measured in the millimetres of the hand
+      const both = e.kind === 'ask' ? POSES.ask : POSES.write, left = inHand(both.l, build.hand), right = inHand(both.r, build.hand);
+      pose(both); thing(hairs[2], new BoxGeometry(100, 9, 148), { x: 93, y: -27, z: 8 }, left);
+      if (e.kind === 'ask') { thing(gear, new CylinderGeometry(14, 18, 200, 7).rotateX(Math.PI / 2), { x: 90, y: -31, z: -20 }, right); thing(gear, new SphereGeometry(36, 7, 5), { x: 90, y: -31, z: -134 }, right); }
+      else thing(gear, new CylinderGeometry(4, 3, 140, 5), { x: 96.5, y: -52.3, z: -28.4, rx: -0.24, rz: 0.13 }, right);
+    }
     a.tag(phase).stamp(b, { x: e.x, y: e.y, z: e.z, ry: e.ry, s: e.s }).dispose();
   }
   return { update: (t, x) => { uT.value = t; uE.value = x; } };

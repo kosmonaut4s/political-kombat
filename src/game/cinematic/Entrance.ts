@@ -1,5 +1,4 @@
 import { Color, Vector3 } from 'three';
-import { motion } from '@/game/animation/motion';
 import type { ArenaId } from '@/game/arenas/types';
 import type { Shot } from '@/game/camera/FightCamera';
 import { INTRO } from '@/game/combat/constants';
@@ -93,7 +92,7 @@ export class Entrance {
     this.pair = [new Performer(views[0], 0, places[0]), new Performer(views[1], 1, places[1])];
     this.arena = o.arena; this.fx = o.fx; this.sound = o.sound; this.calm = o.calm;
     for (const i of [0, 1] as const) {
-      const p = this.pair[i], side = i ? 1 : -1, m = motion(p.manner.gait), pace = (m?.dist ? m.dist / (m.n / m.fps) : 1.1) * p.manner.pace, d = Math.min(3, pace * WAY), a = (ENTRIES[p.id].from * Math.PI) / 180;
+      const p = this.pair[i], side = i ? 1 : -1, d = Math.min(3, p.usual() * WAY), a = (ENTRIES[p.id].from * Math.PI) / 180;
       this.from[i] = { x: places[i] + side * Math.cos(a) * d, z: -Math.sin(a) * d }; this.to[i] = places[i];
       p.place(this.from[i].x, this.from[i].z, side * (Math.PI / 2 - a) * -1); p.visible = false; p.face = { angry: p.manner.face.angry, smile: p.manner.face.smile };
     }
@@ -150,7 +149,7 @@ export class Entrance {
     this.once(`walk${i}`, begin - 12, () => {
       // the body stays open to the picture until both look at each other
       p.walk({ path: [{ x: this.to[i], z: 0 }], heading: open, then: () => { this.posed[i] = this.frame; p.play(p.cfg.intro, { seconds: Math.max(0.8, (end + 4 - this.frame) / 60) }); burst(entry.air, this.fx, p.x, p.z); this.sound('whoosh', 0.7, i ? 0.3 : -0.3); } });
-      if (p.manner.gait === 'heavy') this.sound('land', 0.5);
+      if (p.manner.gait === 'broad') this.sound('land', 0.5);
     });
     this.once(`name${i}`, begin + 84, () => this.sound('finisherStart', 0.35));
     this.once(`look${i}`, begin + 128, () => { p.gaze = other; other.gaze = p; });

@@ -34,6 +34,18 @@ export interface CharacterLook {
   stubble?: string;
 }
 
+/** What makes the hands of a figure its own; form, skin and joints are the same for all, see characters/hands.ts. */
+export interface HandLook {
+  /** metres from the wrist to the tip of the middle finger */
+  length: number;
+  /** 0 slender, 1 broad with strong knuckles */
+  build: number;
+  /** how much of folds and veins shows: about 0.35 for a young hand, 0.9 for an old one */
+  wear: number;
+  /** colour of the skin, linear red, green and blue */
+  tone: readonly [number, number, number];
+}
+
 /** Figure with finished textures (tools/characters/sculpt). Only the dyeable cloth and the drawn eyes are variable. */
 export interface SculptLook {
   /** colour of the iris */
@@ -44,6 +56,7 @@ export interface SculptLook {
   lashes?: number;
   /** colour of the wire, for figures whose glasses are a mesh of their own (`m_glasses`) */
   glasses?: string;
+  hands: HandLook;
 }
 
 /** Fictional gameplay values from 1 to 10. They do not rate the real people. */

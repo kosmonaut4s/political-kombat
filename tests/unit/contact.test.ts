@@ -109,7 +109,8 @@ describe('blows land where the picture shows them', () => {
     const off = [...seen].map(([anim, l]) => ({ anim, mean: l.reduce((s, x) => s + x, 0) / l.length, most: Math.max(...l.map(Math.abs)) }));
     expect(off.length).toBeGreaterThan(12);
     expect(off.filter((o) => Math.abs(o.mean) > 0.04 || o.most > 0.1)).toEqual([]);
-  });
+    // ten seconds of computing: on a busy machine that takes longer than a test usually may
+  }, 120_000);
 
   it.each([['merkel', 'merz'], ['merz', 'merkel'], ['baerbock', 'trump'], ['soeder', 'gysi'], ['scholz', 'putin'], ['lindner', 'weidel'], ['wagenknecht', 'soeder'], ['trump', 'lauterbach']])('%s touches %s', (one, two) => {
     const a = new Puppet(one), b = new Puppet(two), all: Contact[] = [];

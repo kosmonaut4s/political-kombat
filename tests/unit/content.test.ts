@@ -111,9 +111,9 @@ describe('assets', () => {
   });
   it('contains no figure and no texture that the game does not use', () => {
     const look = ROSTER.map((c) => JSON.stringify(c.look)).join(), src = readdirSync(new URL('../../src/game', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(new URL(`../../src/game/${f}`, import.meta.url), 'utf8')).join();
-    const used = (f: string) => { const n = f.split('/').at(-1)!.replace(/\.webp$/, ''), bare = n.replace(/^(skin|eye|brow|hair|x)_/, '').replace(/_[nr]$/, ''); return n.startsWith('sculpt_') ? ROSTER.some((c) => n.startsWith(`sculpt_${c.id}_`)) : look.includes(bare) || src.includes(n) || src.includes(bare); };
+    const used = (f: string) => { const n = f.split('/').at(-1)!.replace(/\.webp$/, ''), bare = n.replace(/^(skin|eye|brow|hair|x)_/, '').replace(/_[cmnr]$/, ''); return n.startsWith('sculpt_') ? ROSTER.some((c) => n.startsWith(`sculpt_${c.id}_`)) : look.includes(bare) || src.includes(n) || src.includes(bare); };
     expect(files.filter((f) => f.startsWith('assets/textures/') && !used(f))).toEqual([]);
-    expect(files.filter((f) => f.endsWith('.glb')).sort()).toEqual(ROSTER.map((c) => c.model).sort());
+    expect(files.filter((f) => f.endsWith('.glb')).sort()).toEqual([...ROSTER.map((c) => c.model), 'assets/characters/hands.glb'].sort());
   });
   it('the manifest points to existing icons', () => {
     const m = JSON.parse(readFileSync(asset('manifest.webmanifest'), 'utf8')) as { icons: { src: string; sizes: string }[] };

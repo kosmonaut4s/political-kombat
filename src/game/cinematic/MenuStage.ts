@@ -2,6 +2,7 @@ import { Color, CylinderGeometry, Mesh, MeshStandardMaterial, Vector3 } from 'th
 import { Btn } from '@/game/combat/types';
 import { loadMotion } from '@/game/animation/motion';
 import { getCharacter } from '@/game/characters/roster';
+import { handFiles } from '@/game/characters/hands';
 import { sculptPictures } from '@/game/characters/sculpt';
 import { fetchAhead } from '@/game/engine/assets';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -114,7 +115,7 @@ export class MenuStage {
 
   static async open(gr: GameRenderer, o: { calm: boolean; sound: Sound; mood?: Mood; seed?: number }): Promise<MenuStage> {
     // the platform is there before the figures; what they are made of is already on its way
-    fetchAhead(FRONT.flatMap((id) => [getCharacter(id).model, ...sculptPictures(id, gr.quality)]));
+    fetchAhead([...handFiles(gr.quality), ...FRONT.flatMap((id) => [getCharacter(id).model, ...sculptPictures(id, gr.quality)])]);
     const motion = loadMotion(), theatre = await Theatre.open(gr, { arena: 'regierungsviertel', first: SHOTS[o.mood ?? 'title'], calm: o.calm, sound: o.sound, seed: o.seed ?? Math.floor(Math.random() * 1e6), shade: { x: 0.4, z: -1.5, half: 6.6 } });
     await motion;
     const s = new MenuStage(gr, theatre, o.calm, o.sound);

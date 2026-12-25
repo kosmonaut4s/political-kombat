@@ -16,3 +16,4 @@ __pycache__/
 *.tsbuildinfo
 tools/motion/.cache/
 tools/characters/sculpt/work/
+tools/characters/hands/work/

@@ -2,7 +2,8 @@ import { type Bone, Color, DoubleSide, Matrix3, Matrix4, MeshStandardMaterial, Q
 import { loadTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { type ClothUniforms, clothUniforms, hanging } from './cloth';
-import { type GlowUniforms, glowable, type MaterialSet } from './materials';
+import { handMaterial } from './hands';
+import { BLEED, type GlowUniforms, glowable, type MaterialSet } from './materials';
 import type { Outfit, SculptLook } from './types';
 
 /** Opening of one eye in the face frame: millimetres, x to the figure's left, y up, z out of the face. Lid curves are in units of `half`. */
@@ -105,12 +106,7 @@ function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshSt
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${face ? 'if ( pkEye.w > 0.0 ) normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( uFaceWorld * pkEye.xyz, 0.0 ) ).xyz ), pkEye.w ) );' : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        // cheap subsurface look for everything skin-coloured: warm light bleeds past the terminator
-        #if NUM_DIR_LIGHTS > 0
-          float pkSkin = smoothstep( 0.05, 0.22, diffuseColor.r - diffuseColor.b ) * ( 1.0 - max( pkMask.r, pkMask.b ) );
-          float pkW = dot( normalize( vNormal ), directionalLights[ 0 ].direction );
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3( 0.42, 0.1, 0.05 ) * pkSkin * smoothstep( -0.45, 0.1, pkW ) * ( 1.0 - smoothstep( 0.0, 0.55, pkW ) ) * directionalLights[ 0 ].color * 0.16;
-        #endif`)
+${BLEED('smoothstep( 0.05, 0.22, diffuseColor.r - diffuseColor.b ) * ( 1.0 - max( pkMask.r, pkMask.b ) )')}`)
       // soft fuzz at grazing angles, typical for wool
       .replace('#include <opaque_fragment>', `
         float pkFuzz = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 ) * max( pkMask.r, pkMask.b );
@@ -127,7 +123,7 @@ export interface SculptSet extends MaterialSet { uniforms: SculptUniforms }
 export const sculptPictures = (id: string, q: QualityProfile): string[] => (q.id === 'LOW' ? ['c', 'm'] : ['c', 'm', 'n']).map((k) => `assets/textures/sculpt_${id}_${k}.webp`);
 export async function createSculptMaterials(id: string, look: SculptLook, outfit: Outfit, q: QualityProfile): Promise<SculptSet> {
   const get = (key: string, srgb: boolean) => loadTexture(`sculpt_${id}_${key}`, { srgb, min: 1024, max: q.figure });
-  const [map, mask, normal] = await Promise.all([get('c', true), get('m', false), q.id === 'LOW' ? null : get('n', false)]);
+  const [map, mask, normal, hands] = await Promise.all([get('c', true), get('m', false), q.id === 'LOW' ? null : get('n', false), handMaterial(look.hands, q)]);
   const v4 = () => [new Vector4(), new Vector4()];
   const uniforms: SculptUniforms = {
     uFrame: { value: new Matrix4() }, uEyeC: { value: v4() }, uEyeU: { value: v4() }, uEyeL: { value: v4() }, uGaze: { value: new Vector4() }, uLid: { value: new Vector3() },
@@ -135,7 +131,7 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
     uMain: { value: new Color() }, uSecond: { value: new Color() }, uDye: { value: new Vector4(0, 0, 1, 1) },
   }, hem = clothUniforms(), hair = clothUniforms(), maps = { map, normal, mask };
   // long hair and glasses are meshes of their own where a figure has them; a material nobody wears costs nothing
-  const byName: Record<string, MeshStandardMaterial> = { body: sculptMaterial(maps, { ...uniforms, ...hem }, false), face: sculptMaterial(maps, { ...uniforms, ...hem }, true), hair: sculptMaterial(maps, { ...uniforms, ...hair }, false) };
+  const byName: Record<string, MeshStandardMaterial> = { hands: hands.material, body: sculptMaterial(maps, { ...uniforms, ...hem }, false), face: sculptMaterial(maps, { ...uniforms, ...hem }, true), hair: sculptMaterial(maps, { ...uniforms, ...hair }, false) };
   if (look.glasses) byName.glasses = new MeshStandardMaterial({ color: look.glasses, metalness: 0.55, roughness: 0.34 });
   const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
@@ -147,7 +143,7 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
     uniforms.uDye.value.y = o.native || !second ? 0 : 1;
   };
   dress(outfit);
-  return { byName, glow, dress, uniforms, cloth: { hem, hair }, textures: normal ? [map, mask, normal] : [map, mask] };
+  return { byName, glow, dress, uniforms, cloth: { hem, hair }, textures: [map, mask, ...(normal ? [normal] : []), ...hands.textures] };
 }
 
 const va = new Vector3(), vb = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), m4 = new Matrix4();

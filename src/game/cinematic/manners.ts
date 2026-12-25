@@ -3,8 +3,8 @@ import { motion, motionLength } from '@/game/animation/motion';
 
 /** Scenes of somebody who sits up after a defeat, see BEATEN in clips.ts. */
 export type Beaten = 'sulk' | 'pound' | 'despair' | 'unfair' | 'dust';
-/** Recorded ways of walking, see tools/motion/clips.json. */
-export type Gait = 'stroll' | 'stride' | 'swagger' | 'cool' | 'jaunty' | 'heavy';
+/** Recorded ways of walking, see tools/motion/clips.json: everybody has one of their own. */
+export type Gait = 'amble' | 'level' | 'stride' | 'easy' | 'broad' | 'cool' | 'lively' | 'smart' | 'brisk' | 'poised' | 'stroll' | 'musing' | 'driven' | 'calm' | 'swagger';
 
 /**
  * How a figure behaves when nobody is fighting: in the menu, on the way to the opponent and in story scenes. All of it is invented
@@ -12,7 +12,7 @@ export type Gait = 'stroll' | 'stride' | 'swagger' | 'cool' | 'jaunty' | 'heavy'
  */
 export interface Manner {
   gait: Gait;
-  /** pace of the gait, 1 as recorded */
+  /** pace of the gait, 1 as recorded; steps get longer and more frequent with it */
   pace: number;
   /** what they do while they stand around, for many seconds */
   rest: readonly string[];
@@ -29,20 +29,20 @@ export interface Manner {
 }
 
 export const MANNERS: Readonly<Record<string, Manner>> = {
-  merkel: { gait: 'stroll', pace: 0.95, rest: ['raute', 'stand'], fidget: ['adjust', 'lookout'], present: ['raute'], taunt: 'adjust', beaten: 'dust', face: { angry: 0.1, smile: 0.12 } },
-  scholz: { gait: 'stroll', pace: 1, rest: ['stand', 'raute'], fidget: ['shrug', 'adjust'], present: ['robot'], taunt: 'shrug', beaten: 'sulk', face: { angry: 0.05, smile: 0.22 } },
-  merz: { gait: 'stride', pace: 0.86, rest: ['hips', 'stand'], fidget: ['limber', 'adjust'], present: ['strong', 'point'], taunt: 'argue', beaten: 'pound', face: { angry: 0.32, smile: 0 } },
-  habeck: { gait: 'jaunty', pace: 0.95, rest: ['wait', 'stand'], fidget: ['sleeves', 'shrug'], present: ['sleeves', 'talk'], taunt: 'talk', beaten: 'despair', face: { angry: 0.14, smile: 0.1 } },
-  soeder: { gait: 'heavy', pace: 1.15, rest: ['hips', 'fold'], fidget: ['lookout', 'limber'], present: ['strong', 'chicken'], taunt: 'laugh', beaten: 'pound', face: { angry: 0.24, smile: 0.2 } },
-  weidel: { gait: 'cool', pace: 1.05, rest: ['fold', 'hips'], fidget: ['lookout', 'adjust'], present: ['hips'], taunt: 'yawn', beaten: 'sulk', face: { angry: 0.34, smile: 0 } },
-  baerbock: { gait: 'jaunty', pace: 1, rest: ['hips', 'stand'], fidget: ['wave', 'talk'], present: ['cheer', 'wave'], taunt: 'wave', beaten: 'unfair', face: { angry: 0.06, smile: 0.34 } },
-  lindner: { gait: 'stride', pace: 0.84, rest: ['fold', 'stand'], fidget: ['adjust', 'lookout'], present: ['chest', 'adjust'], taunt: 'chest', beaten: 'despair', face: { angry: 0.16, smile: 0.2 } },
-  pistorius: { gait: 'stride', pace: 0.8, rest: ['stand', 'fold'], fidget: ['limber', 'lookout'], present: ['salute', 'fistup'], taunt: 'limber', beaten: 'dust', face: { angry: 0.26, smile: 0.04 } },
-  wagenknecht: { gait: 'cool', pace: 0.98, rest: ['fold', 'stand'], fidget: ['shrug', 'lookout'], present: ['fold', 'point'], taunt: 'point', beaten: 'sulk', face: { angry: 0.2, smile: 0 } },
-  gysi: { gait: 'stroll', pace: 0.9, rest: ['wait', 'hips'], fidget: ['yawn', 'shrug'], present: ['laugh', 'argue'], taunt: 'laugh', beaten: 'unfair', face: { angry: 0, smile: 0.4 } },
-  lauterbach: { gait: 'stroll', pace: 1.05, rest: ['wait', 'stand'], fidget: ['yawn', 'adjust'], present: ['explain', 'talk'], taunt: 'explain', beaten: 'despair', face: { angry: 0.12, smile: 0.06 } },
-  zelensky: { gait: 'stride', pace: 0.88, rest: ['fold', 'stand'], fidget: ['limber', 'sleeves'], present: ['fistup', 'salsa'], taunt: 'sleeves', beaten: 'pound', face: { angry: 0.32, smile: 0 } },
-  putin: { gait: 'cool', pace: 0.94, rest: ['fold', 'stand'], fidget: ['adjust', 'lookout'], present: ['bow', 'fold'], taunt: 'fold', beaten: 'dust', face: { angry: 0.26, smile: 0 } },
+  merkel: { gait: 'amble', pace: 1, rest: ['raute', 'stand'], fidget: ['adjust', 'lookout'], present: ['raute'], taunt: 'adjust', beaten: 'dust', face: { angry: 0.1, smile: 0.12 } },
+  scholz: { gait: 'level', pace: 1, rest: ['stand', 'raute'], fidget: ['shrug', 'adjust'], present: ['robot'], taunt: 'shrug', beaten: 'sulk', face: { angry: 0.05, smile: 0.22 } },
+  merz: { gait: 'stride', pace: 1, rest: ['hips', 'stand'], fidget: ['limber', 'adjust'], present: ['strong', 'point'], taunt: 'argue', beaten: 'pound', face: { angry: 0.32, smile: 0 } },
+  habeck: { gait: 'easy', pace: 1, rest: ['wait', 'stand'], fidget: ['sleeves', 'shrug'], present: ['sleeves', 'talk'], taunt: 'talk', beaten: 'despair', face: { angry: 0.14, smile: 0.1 } },
+  soeder: { gait: 'broad', pace: 1.25, rest: ['hips', 'fold'], fidget: ['lookout', 'limber'], present: ['strong', 'chicken'], taunt: 'laugh', beaten: 'pound', face: { angry: 0.24, smile: 0.2 } },
+  weidel: { gait: 'cool', pace: 0.95, rest: ['fold', 'hips'], fidget: ['lookout', 'adjust'], present: ['hips'], taunt: 'yawn', beaten: 'sulk', face: { angry: 0.34, smile: 0 } },
+  baerbock: { gait: 'lively', pace: 0.95, rest: ['hips', 'stand'], fidget: ['wave', 'talk'], present: ['cheer', 'wave'], taunt: 'wave', beaten: 'unfair', face: { angry: 0.06, smile: 0.34 } },
+  lindner: { gait: 'smart', pace: 0.9, rest: ['fold', 'stand'], fidget: ['adjust', 'lookout'], present: ['chest', 'adjust'], taunt: 'chest', beaten: 'despair', face: { angry: 0.16, smile: 0.2 } },
+  pistorius: { gait: 'brisk', pace: 0.9, rest: ['stand', 'fold'], fidget: ['limber', 'lookout'], present: ['salute', 'fistup'], taunt: 'limber', beaten: 'dust', face: { angry: 0.26, smile: 0.04 } },
+  wagenknecht: { gait: 'poised', pace: 1, rest: ['fold', 'stand'], fidget: ['shrug', 'lookout'], present: ['fold', 'point'], taunt: 'point', beaten: 'sulk', face: { angry: 0.2, smile: 0 } },
+  gysi: { gait: 'stroll', pace: 1, rest: ['wait', 'hips'], fidget: ['yawn', 'shrug'], present: ['laugh', 'argue'], taunt: 'laugh', beaten: 'unfair', face: { angry: 0, smile: 0.4 } },
+  lauterbach: { gait: 'musing', pace: 1, rest: ['wait', 'stand'], fidget: ['yawn', 'adjust'], present: ['explain', 'talk'], taunt: 'explain', beaten: 'despair', face: { angry: 0.12, smile: 0.06 } },
+  zelensky: { gait: 'driven', pace: 0.85, rest: ['fold', 'stand'], fidget: ['limber', 'sleeves'], present: ['fistup', 'salsa'], taunt: 'sleeves', beaten: 'pound', face: { angry: 0.32, smile: 0 } },
+  putin: { gait: 'calm', pace: 1.05, rest: ['fold', 'stand'], fidget: ['adjust', 'lookout'], present: ['bow', 'fold'], taunt: 'fold', beaten: 'dust', face: { angry: 0.26, smile: 0 } },
   trump: { gait: 'swagger', pace: 1, rest: ['stand', 'hips'], fidget: ['adjust', 'shrug'], present: ['point', 'twist'], taunt: 'point', beaten: 'unfair', face: { angry: 0.3, smile: 0.08 } },
 };
 

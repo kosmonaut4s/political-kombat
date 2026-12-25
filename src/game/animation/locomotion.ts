@@ -1,42 +1,60 @@
-/** How a fighter gets from one place to another: walking in guard, slipping away from a blow. All of it moves the pose, footing.ts plants the feet. */
-import { P, type Pose } from './pose';
+/** How a fighter gets from one place to another: walking in guard, running, slipping away from a blow. All of it moves the pose, footing.ts plants the feet. */
+import { type Motion, motionLength, recorded, sampleMotion } from './motion';
+import { makePose, P, type Pose, POSE_SIZE } from './pose';
 
-const TAU = Math.PI * 2, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 
-/**
- * Walk towards the opponent and away from them: metres a foot goes back under the body while it stands, and the share of the cycle in
- * which it does. The body therefore covers `far / DUTY` metres with every two steps.
- */
-const DUTY = 0.6, FAR = { on: 0.64, back: 0.54 };
-const between = (dir: number, on: number, back: number) => back + (on - back) * (0.5 + 0.5 * dir);
-/** Metres of one full cycle, for a body of 1.75 m. `dir` goes from -1, backwards, to 1. */
-export const strideOf = (dir: number): number => between(dir, FAR.on, FAR.back) / DUTY;
-/** Phase in which the foot that has to go first leaves the ground: the one in the direction of the walk. */
-export const firstStep = (dir: number): number => (dir < 0 ? 0.5 : DUTY);
+/** The body that walks: its size as a multiple of 1.75 m, for a body of that size length of a leg and height of the hip above the ankle in metres, and whether it wears heels. */
+export interface Stature { scale: number; leg: number; hip: number; heels: boolean }
+/** Length of a leg as a share of the ones the gaits were recorded with: steps are longer or shorter in proportion. */
+export const sizeOf = (legs: Stature): number => legs.leg / recorded().leg;
 
-/** One foot at phase `u` of its cycle: heel first, flat, over the ball, off the ground with the toes and through with the knee. */
-function foot(p: Pose, z: number, u: number, far: number, base: number, w: number): void {
-  const y = z - 1, pitch = z + 1;
-  let at: number, up = 0, turn: number;
-  if (u < DUTY) { const s = u / DUTY; at = 0.5 - s; turn = s < 0.16 ? -15 * (1 - s / 0.16) : 44 * ease((s - 0.56) / 0.44) ** 1.3; }
-  else { const s = (u - DUTY) / (1 - DUTY); at = -0.5 + ease(s); up = 0.062 * Math.sin(Math.PI * s ** 0.8); turn = 44 * (1 - ease(s / 0.55)) - 15 * ease((s - 0.55) / 0.45); }
-  p[z] += (base + at * far - p[z]) * w; p[y] += (up - p[y]) * w; p[pitch] += (turn - p[pitch]) * w;
+/** Whoever goes slower takes shorter steps as well as fewer of them: length of a step at `v` metres a second as a share of the one at the `usual` speed. */
+export const stepAt = (v: number, usual: number, most = 1.12): number => clamp(Math.sqrt(v / usual), 0.45, most);
+
+/** What swings with the steps and does so less when they are short. */
+const SWINGS = [P.hipX, P.hipYaw, P.hipR, P.spP, P.spYaw, P.spR, P.lhX, P.lhY, P.lhZ, P.rhX, P.rhY, P.rhZ];
+const known = new WeakMap<Motion, { mean: Pose; low: number }>();
+/** The posture in the middle of all movement of a gait, and how low its hips come. */
+export function habit(m: Motion): { mean: Pose; low: number } {
+  let a = known.get(m);
+  if (!a) {
+    const q = makePose({}); known.set(m, a = { mean: makePose({}), low: Infinity });
+    for (let i = 0; i < m.n; i++) { sampleMotion(q, m, (i / m.n) * motionLength(m)); a.low = Math.min(a.low, q[P.hipY]); for (let c = 0; c < POSE_SIZE; c++) a.mean[c] += q[c] / m.n; }
+  }
+  return a;
 }
 
 /**
- * Steps in guard. `phase` 0..1 runs forwards or backwards with the way the body covers, `w` 0..1 fades the walk in. The pelvis goes
- * with the leg that swings, the ribs turn against it, the weight is always above the foot that stands.
+ * A picture `phase` 0..1 of a recorded gait for legs of another length and for steps that are `s` times as long as usual. The knees stay the
+ * same: a leg that reaches less far to the front and to the back leaves the hips higher. `rise` is the share of their way up and down between
+ * two steps that is left: whoever creeps up on somebody stays low.
  */
-export function walk(p: Pose, phase: number, dir: number, w: number): void {
-  const far = between(dir, FAR.on, FAR.back), a = phase * TAU, c = Math.cos(a), s = Math.sin(a - 0.31), open = between(dir, 0.55, 0.25);
-  foot(p, P.lfZ, phase, far, 0.09, w); foot(p, P.rfZ, (phase + 0.5) % 1, far, -0.05, w);
-  p[P.lfX] += (0.085 - p[P.lfX]) * w * 0.7; p[P.rfX] += (-0.095 - p[P.rfX]) * w * 0.7; p[P.rfYaw] += (-16 - p[P.rfYaw]) * open * w; p[P.rKn] *= 1 - 0.6 * w;
-  p[P.hipYaw] += ((-12 - p[P.hipYaw]) * open - 8.5 * c) * w; p[P.spYaw] += (10.5 * c - 3 * open) * w; p[P.chYaw] += 3 * c * w;
-  p[P.hipX] += 0.026 * s * w; p[P.hipR] += 3.6 * s * w; p[P.spR] -= 3.4 * s * w;
-  // lowest when both feet carry, highest when the body passes over one of them
-  p[P.hipY] += (-0.012 - 0.02 * Math.cos(a * 2 + 0.5)) * w; p[P.hipZ] += between(dir, 0.03, -0.015) * w; p[P.hipP] += between(dir, 3, -2) * w; p[P.spP] += (between(dir, 3.5, -3) + 1.4 * Math.cos(a * 2 - 0.4)) * w; p[P.hdP] -= 1.2 * Math.cos(a * 2 - 0.4) * w;
-  // the guard swings against the legs, held back by the shoulders
-  p[P.lhZ] -= 0.034 * c * w; p[P.rhZ] += 0.034 * c * w; p[P.lhY] += 0.014 * Math.cos(a * 2 - 0.9) * w; p[P.rhY] += 0.014 * Math.cos(a * 2 - 0.9) * w; p[P.lsFw] -= 4 * c * w; p[P.rsFw] += 4 * c * w;
+export function step(p: Pose, m: Motion, phase: number, legs: Stature, s: number, rise = 1): void {
+  sampleMotion(p, m, phase * motionLength(m));
+  const { leg, hip } = recorded(), { mean, low } = habit(m), size = sizeOf(legs), mid = p[P.hipZ], rolls = 0.25 + 0.75 * s, tall = hip + low + (p[P.hipY] - low) * rise;
+  p[P.hipY] = Math.sqrt(leg * leg - s * s * (leg * leg - tall * tall)) * size - legs.hip;
+  for (const z of [P.lfZ, P.rfZ]) { p[z] = mid + (p[z] - mid) * s * size; p[z - 1] *= (0.5 + 0.5 * s) * size; p[z + 1] *= rolls; }
+  if (s !== 1) for (const c of SWINGS) p[c] = mean[c] + (p[c] - mean[c]) * s;
+}
+
+/** Hips and legs. */
+const LEGS = [P.hipX, P.hipY, P.hipZ, P.hipP, P.hipR, P.lfX, P.lfY, P.lfZ, P.lfP, P.lfYaw, P.lKn, P.rfX, P.rfY, P.rfZ, P.rfP, P.rfYaw, P.rKn];
+/** how much of the side that a stance turns to the opponent is left in the hips and in the chest of somebody who walks, and at most in degrees */
+const ASKEW = { hips: 0.3, most: 13, chest: 0.6 };
+/** how far the guard swings along with the steps, as a share of hanging arms, and metres it sinks on the way */
+const GUARD = { swing: 0.2, sinks: 0.04 };
+
+/**
+ * Puts the legs of somebody who walks, `g`, under a stance, `p`. The hands stay in front of the body and swing along a little with the shoulders,
+ * the trunk is held as in the stance but not as deep. `mean` is the posture of the gait without its movement, `on` goes from -1, backwards, to 1.
+ */
+export function march(p: Pose, g: Pose, mean: Pose, on: number): void {
+  const hips = p[P.hipYaw], chest = hips + p[P.spYaw], side = clamp(hips * ASKEW.hips, -ASKEW.most, ASKEW.most);
+  for (const c of LEGS) p[c] = g[c];
+  p[P.hipYaw] = side + g[P.hipYaw]; p[P.spYaw] = chest * ASKEW.chest - side + g[P.spYaw] * 0.8;
+  p[P.spP] = p[P.spP] * 0.5 + g[P.spP] + 1.5 * on; p[P.spR] = p[P.spR] * 0.5 + g[P.spR]; p[P.chP] *= 0.6;
+  for (const h of [P.lhX, P.rhX]) { for (const c of [h, h + 1, h + 2]) p[c] += (g[c] - mean[c]) * GUARD.swing; p[h + 1] -= GUARD.sinks; }
 }
 
 /**

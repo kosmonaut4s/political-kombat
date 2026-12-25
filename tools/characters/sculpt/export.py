@@ -37,7 +37,7 @@ for s in "lr":
             if x: k = f"{x}_{s}"; names.append(k); rest[k] = rest[f"{bone}_{s}"]; bind[k] = bind[f"{bone}_{s}"]; parent[k] = up
 index = {k: i for i, k in enumerate(names)}
 
-# ---------------------------------------------------------------- one vertex list: body, mouth, teeth, cuffs, hands
+# ---------------------------------------------------------------- one vertex list: body, mouth, teeth, cuffs; the hands are the same for everybody and come from tools/characters/hands
 V, F, src = low["V"], low["F"], low["body_src"]; n = len(V)
 vn = vertex_normals(V, F)
 sb = list(sk["bones"]); remap = np.array([index[b] for b in sb])
@@ -109,8 +109,6 @@ for k in ("mouth", "teeth"):
     piece(met(p), vertex_normals(p, f), low[k + "_U"], f, j, w, np.stack([mo["mouth_" + x] for x in MORPHS]) * unit if k == "mouth" else None, None, "face")
 for s in "lr":
     p, f = low[f"cuff_{s}_V"], low[f"cuff_{s}_F"]; j, w = single(f"lowerarm_t_{s}", len(p)); piece(met(p), low[f"cuff_{s}_N"] if f"cuff_{s}_N" in low.files else vertex_normals(p, f), low[f"cuff_{s}_U"], f, j, w)
-    p, f, w = low[f"hand_{s}_V"], low[f"hand_{s}_F"], low[f"hand_{s}_W"]; j = np.array([[index[b if b != f"lowerarm_{s}" else f"lowerarm_t_{s}"] if b in index else 0 for b in row] for row in low[f"hand_{s}_J"]])
-    piece(met(p), vertex_normals(p, f), low["hand_U"], f, j, w / w.sum(1, keepdims=True))
 
 # ---------------------------------------------------------------- glasses: tubes along the curves found in the sculpt, in millimetres of the face frame
 def tube(curve, steps, sides, thick, high, closed=False):

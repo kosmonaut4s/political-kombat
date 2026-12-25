@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loadTexture, releaseTexture } from '@/game/engine/assets';
 import { Rng } from '@/utils/random';
+import { outline, SEATED, spectator, STANDING } from './kitPeople';
 
 const m4 = new Matrix4(), q4 = new Quaternion(), v3a = new Vector3(), v3b = new Vector3();
 
@@ -295,48 +296,51 @@ export function beam(d: Disposer, color: ColorRepresentation, power: number, len
 }
 
 // ------------------------------------------------------------------ people in the background
-/** Dark standing or sitting silhouettes with a rim of light. They sway and cheer with `excitement`. */
+/** Dark standing or sitting silhouettes with a rim of light: the spectators of `people` seen from the front. They sway, and they applaud and raise fists or telephones with `excitement`. */
 export interface Crowd { mesh: Mesh; update(t: number, excitement: number): void }
 export function crowd(d: Disposer, spots: { x: number; y: number; z: number; s?: number; ry?: number }[], o: { rim: ColorRepresentation; base?: ColorRepresentation; seated?: boolean; phones?: number }): Crowd {
-  const COLS = 8, tex = canvasTexture(d, 1024, 256, (c, w, h) => {
-    const r = new Rng(21), cw = w / COLS;
-    c.lineJoin = 'round';
-    for (let i = 0; i < COLS; i++) {
-      const x = i * cw + cw / 2, head = 15 + r.next() * 3, sh = 34 + r.next() * 9, top = 34 + r.next() * 16;
-      c.save(); c.beginPath(); c.rect(i * cw, 0, cw, h); c.clip();
-      c.fillStyle = '#fff';
-      c.beginPath(); c.ellipse(x, top, head * 0.86, head * 1.12, 0, 0, 7); c.fill();
-      if (r.chance(0.45)) { c.beginPath(); c.ellipse(x, top + 4, head * 1.2, head * 1.35, 0, 0, 7); c.fill(); }
-      c.fillRect(x - 6, top + 10, 12, 16);
-      c.beginPath(); c.moveTo(x - 8, top + 20); c.quadraticCurveTo(x - sh, top + 24, x - sh - 2, top + 54); c.lineTo(x - sh + 4, top + 120); c.lineTo(x - 24, h); c.lineTo(x + 24, h); c.lineTo(x + sh - 4, top + 120); c.lineTo(x + sh + 2, top + 54); c.quadraticCurveTo(x + sh, top + 24, x + 8, top + 20); c.fill();
-      if (i % 3 === 1) { c.lineWidth = 13; c.lineCap = 'round'; c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(x + sh - 6, top + 40); c.lineTo(x + sh + 8, top - 4); c.lineTo(x + sh - 2, top - 26); c.stroke(); }
-      c.restore();
+  // below everybody in peace, above them the same people carried away; the last two hold a telephone. A lamp is painted without green.
+  const COLS = 8, tex = canvasTexture(d, 1024, 512, (c, w, h) => {
+    const cw = w / COLS, px = h / 4;
+    for (const [i, kind] of (o.seated ? SEATED : STANDING).entries()) {
+      const g = spectator(kind, o.seated ?? false);
+      for (const [col, row, pose] of [[0, 0, 'calm'], [1, 0, 'aOther'], [0, 1, 'aWild'], [1, 1, 'aWay']] as const) {
+        const x = (i * 2 + col) * cw;
+        c.save(); c.beginPath(); c.rect(x, row ? 0 : h / 2, cw, h / 2); c.clip();
+        c.fillStyle = '#fff'; const lamp = outline(c, g, pose, x + cw / 2, row ? h / 2 : h, px);
+        if (lamp) { c.fillStyle = '#f0f'; c.beginPath(); c.arc(...lamp, 2.4, 0, 7); c.fill(); }
+        c.restore();
+      }
+      g.dispose();
     }
   });
-  const rng = new Rng(9), n = spots.length, g = d.add(new InstancedBufferGeometry()), quad = new PlaneGeometry(1, 2).translate(0, 1, 0);
+  // nobody who sits reaches higher than 1.6 of the 2 metres
+  const rng = new Rng(9), n = spots.length, g = d.add(new InstancedBufferGeometry()), quad = new PlaneGeometry(1, 2).translate(0, 1, 0), high = o.seated ? '0.8' : '1.0';
   g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv); g.instanceCount = n;
   const pos = new Float32Array(n * 4), seed = new Float32Array(n * 3);
-  for (const [i, s] of spots.entries()) { pos.set([s.x, s.y, s.z, s.s ?? 0.9 + rng.next() * 0.16], i * 4); seed.set([rng.next(), Math.floor(rng.next() * COLS), rng.next()], i * 3); }
+  for (const [i, s] of spots.entries()) { pos.set([s.x, s.y, s.z, s.s ?? 0.9 + rng.next() * 0.16], i * 4); seed.set([rng.next(), rng.chance(o.phones ?? 0) ? COLS - 2 + rng.int(2) : rng.int(COLS - 2), rng.next()], i * 3); }
   g.setAttribute('aPos', new InstancedBufferAttribute(pos, 4)); g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 3).setUsage(DynamicDrawUsage));
-  const uniforms = { tMap: { value: tex }, uT: { value: 0 }, uE: { value: 0 }, uRim: { value: new Color(o.rim) }, uBase: { value: new Color(o.base ?? '#0a0b0f') }, uPhones: { value: o.phones ?? 0 }, uTexel: { value: new Vector2(1 / 1024, 1 / 256) } };
+  const uniforms = { tMap: { value: tex }, uT: { value: 0 }, uE: { value: 0 }, uUp: { value: 0 }, uRim: { value: new Color(o.rim) }, uBase: { value: new Color(o.base ?? '#0a0b0f') }, uTexel: { value: new Vector2(1 / 1024, 1 / 512) } };
   const mat = d.add(new ShaderMaterial({
     uniforms, side: DoubleSide, alphaToCoverage: true,
-    vertexShader: `attribute vec4 aPos; attribute vec3 aSeed; varying vec2 vUv; varying vec3 vSeed; varying float vY; uniform float uT, uE;
-      void main(){ vSeed = aSeed; vY = uv.y; float flip = aSeed.z > 0.5 ? 1.0 : -1.0; vUv = vec2( ( aSeed.y + 0.5 + ( uv.x - 0.5 ) * flip ) / ${COLS}.0, uv.y );
-        float hop = abs( sin( uT * ( 5.0 + aSeed.x * 3.0 ) + aSeed.x * 40.0 ) ) * uE * 0.16; float sway = sin( uT * ( 0.8 + aSeed.x ) + aSeed.z * 30.0 ) * ( 0.015 + 0.03 * uE );
-        vec4 c = modelViewMatrix * vec4( aPos.xyz + vec3( 0.0, hop, 0.0 ), 1.0 ); c.xy += vec2( position.x + sway * position.y, position.y${o.seated ? ' * 0.62' : ''} ) * aPos.w; gl_Position = projectionMatrix * c; }`,
-    fragmentShader: `varying vec2 vUv; varying vec3 vSeed; varying float vY; uniform sampler2D tMap; uniform vec3 uRim, uBase; uniform vec2 uTexel; uniform float uT, uPhones, uE;
-      void main(){ float a = texture2D( tMap, vUv ).a; if ( a < 0.5 ) discard;
+    vertexShader: `attribute vec4 aPos; attribute vec3 aSeed; varying vec2 vUv; varying vec3 vSeed; varying float vY; uniform float uT, uE, uUp;
+      void main(){ vSeed = aSeed; vY = uv.y; float flip = aSeed.z > 0.5 ? 1.0 : -1.0, wild = step( 0.13 + aSeed.x * 0.7, uUp ); vUv = vec2( ( aSeed.y + 0.5 + ( uv.x - 0.5 ) * flip ) / ${COLS}.0, ( uv.y * ${high} + wild ) * 0.5 );
+        float hop = abs( sin( uT * ( 5.0 + aSeed.x * 3.0 ) + aSeed.x * 40.0 ) ) * uE * ${o.seated ? '0.03' : '0.16'}; float sway = sin( uT * ( 0.8 + aSeed.x ) + aSeed.z * 30.0 ) * ( 0.015 + 0.03 * uE );
+        vec4 c = modelViewMatrix * vec4( aPos.xyz + vec3( 0.0, hop, 0.0 ), 1.0 ); c.xy += vec2( position.x + sway * position.y, position.y * ${high} ) * aPos.w; gl_Position = projectionMatrix * c; }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vSeed; varying float vY; uniform sampler2D tMap; uniform vec3 uRim, uBase; uniform vec2 uTexel;
+      void main(){ vec4 body = texture2D( tMap, vUv ); if ( body.a < 0.5 ) discard;
         float e = 1.0 - texture2D( tMap, vUv + vec2( 0.0, 5.0 ) * uTexel ).a + 0.5 * ( 1.0 - texture2D( tMap, vUv + vec2( 4.0, 2.0 ) * uTexel ).a ) + 0.5 * ( 1.0 - texture2D( tMap, vUv + vec2( -4.0, 2.0 ) * uTexel ).a );
         vec3 cloth = uBase * ( 0.7 + vSeed.x * 0.9 ) + vec3( vSeed.z, vSeed.x, 1.0 - vSeed.z ) * 0.006;
         vec3 c = cloth + uRim * e * ( 0.35 + 0.65 * smoothstep( 0.35, 0.95, vY ) );
-        float ph = step( 1.0 - uPhones, vSeed.x ) * ( 1.0 - smoothstep( 0.012, 0.03, length( ( fract( vUv * vec2( ${COLS}.0, 1.0 ) ) - vec2( 0.62, 0.62 ) ) * vec2( 1.0, 2.0 ) ) ) );
-        c += vec3( 0.7, 0.85, 1.0 ) * ph * 3.0;
+        // at the rim both fade alike, only a lamp has less green
+        c += vec3( 0.7, 0.85, 1.0 ) * max( 0.0, 1.0 - body.g / body.a ) * 3.0;
         gl_FragColor = vec4( c, 1.0 ); }`,
   }));
   const mesh = new Mesh(g, mat);
   mesh.frustumCulled = false;
-  return { mesh, update: (t, e) => { uniforms.uT.value = t; uniforms.uE.value = e; } };
+  // arms that are up stay up for a while, or they would jump up and down with every blow
+  let before = 0;
+  return { mesh, update: (t, e) => { uniforms.uUp.value = Math.max(e, uniforms.uUp.value - Math.min(Math.max(t - before, 0), 0.5) * 0.08); before = t; uniforms.uT.value = t; uniforms.uE.value = e; } };
 }
 
 // ------------------------------------------------------------------ vegetation

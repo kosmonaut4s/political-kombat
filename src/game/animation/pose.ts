@@ -13,11 +13,15 @@ export const P = {
   rtP: 38, rtR: 39, rtYaw: 40, rtY: 41,
   // what the shoulder girdle does beyond following the hand (up, forwards), and the chest beyond following the spine
   lsUp: 42, lsFw: 43, rsUp: 44, rsFw: 45, chP: 46, chYaw: 47, chR: 48,
+  // the hand: bent towards the thumb in degrees, then how much it is stretched flat, spread, pinches with two fingers, holds a handle; 0..1
+  lSide: 49, lOpen: 50, lFan: 51, lPinch: 52, lGrip: 53, rSide: 54, rOpen: 55, rFan: 56, rPinch: 57, rGrip: 58,
+  // how far the arms have settled on the body the way this figure does it: prepared for 0.6.0, without effect so far; 0..1
+  tch1: 59, tch2: 60, tch3: 61,
 } as const;
 export type PoseKey = keyof typeof P;
 export type PosePatch = Partial<Record<PoseKey, number>>;
 export type Pose = Float32Array;
-export const POSE_SIZE = 49;
+export const POSE_SIZE = 62;
 
 export const patch = (base: Pose, p: PosePatch): Pose => {
   const out = base.slice();
@@ -39,6 +43,7 @@ export function mirrorPose(out: Pose, p: Pose): Pose {
   for (let i = 0; i < 7; i++) { out[P.lhX + i] = p[P.rhX + i]; out[P.rhX + i] = p[P.lhX + i]; }
   for (let i = 0; i < 6; i++) { out[P.lfX + i] = p[P.rfX + i]; out[P.rfX + i] = p[P.lfX + i]; }
   for (let i = 0; i < 2; i++) { out[P.lsUp + i] = p[P.rsUp + i]; out[P.rsUp + i] = p[P.lsUp + i]; }
+  for (let i = 0; i < 5; i++) { out[P.lSide + i] = p[P.rSide + i]; out[P.rSide + i] = p[P.lSide + i]; }
   out[P.lhX] *= -1; out[P.rhX] *= -1; out[P.lfX] *= -1; out[P.rfX] *= -1; out[P.lfYaw] *= -1; out[P.rfYaw] *= -1;
   return out;
 }

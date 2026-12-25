@@ -7,7 +7,7 @@ import { Animator, FLUNG, type Limb, type Play, strikingLimb, timing } from './A
 import { Catch } from './catch';
 import { Footing } from './footing';
 import { type Side, SIDES } from './joints';
-import { SOFT, UPRIGHT } from './legs';
+import { SOFT, STRIDE, UPRIGHT } from './legs';
 import { type Capsule, inCapsule } from './limbs';
 import { mirrorPose, P, POSE_SIZE, type Pose } from './pose';
 import type { PoseRig } from './PoseRig';
@@ -99,6 +99,8 @@ const shortest = (by: number, most: number): number => (Math.abs(by) > most ? by
 const vectors = (): Record<Limb, Vector3> => ({ hand_l: new Vector3(), hand_r: new Vector3(), foot_l: new Vector3(), foot_r: new Vector3() });
 /** blows whose hand does not strike itself: the elbow or the shoulder does */
 const SHORT = new Set(['elbow', 'shoulder']);
+/** Where a hand that is flung about has to stay, in metres to its own side of the chest: below the shoulders it may get a little across, beside the head it goes past that, not through the face. */
+const STRAY = { low: -0.18, high: 0, across: -0.06, beside: 0.17 };
 
 /** Everything about a fighter that moves: place, heading and the pose of the skeleton. Needs neither meshes nor a browser. */
 export class Body implements Lead {
@@ -106,6 +108,8 @@ export class Body implements Lead {
   readonly rig: PoseRig;
   readonly feet = new Footing();
   readonly slack = new Slack();
+  /** in a fall and on the stage a hand that swings on is kept from going through the body; in the fight that would only make it jump */
+  private kept = false;
   /** hammer, club or whatever else is swung with both hands */
   readonly tool = new Tool();
   /** interpolated position on stage; `z`, towards the camera, only for side steps, the fight goes on along one line */
@@ -215,7 +219,7 @@ export class Body implements Lead {
     this.rig = rig; this.height = height; this.eye = height * 0.93; this.group = group; this.root = root;
     this.facing = side ? -1 : 1; this.side = side ? -1 : 1;
     this.yaw = (this.facing * Math.PI) / 2;
-    this.feet.scale = rig.scale;
+    this.feet.scale = rig.scale; this.anim.stature = rig.legs.stature;
     rig.lead = this;
   }
 
@@ -252,6 +256,7 @@ export class Body implements Lead {
     const carries = !!this.foe && this.foe.perch > 0.5, shake = i.freeze > 0 && !carries && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN') ? Math.sin(time * 190) * Math.min(0.013, 0.004 * i.freeze) : 0;
     const dist = Math.max(0.5, Math.abs(i.target.x - this.x));
     const gaze = Math.max(-22, Math.min(22, (Math.atan2(this.eye + this.y - i.target.eye, dist) * 180) / Math.PI)) * 0.75;
+    this.anim.lag = feet.lag / rig.scale;
     const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, thrown: this.thrown, gaze, near: dist, look: i.look === undefined ? null : this.regard(i, i.look) });
 
     group.position.set(this.x + shake + xf.x, this.y + xf.y, this.z + xf.z);
@@ -276,15 +281,16 @@ export class Body implements Lead {
     feet.x = this.x + shake + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
     if (i.scene) this.stroll(feet, jump, dt); else this.trod.known = false;
-    const tall = i.scene && !i.scene.attack && !FLUNG[i.scene.clip] ? UPRIGHT : SOFT;
-    rig.legs.soft = jump ? tall : rig.legs.soft + (tall - rig.legs.soft) * Math.min(1, dt * 7);
+    feet.paces = this.anim.paces;
+    const tall = feet.paces ? STRIDE : i.scene && !i.scene.attack && !FLUNG[i.scene.clip] ? UPRIGHT : SOFT;
+    rig.legs.soft = jump ? tall : rig.legs.soft + (tall - rig.legs.soft) * Math.min(1, dt * (feet.paces ? 18 : 7));
     feet.reach = i.scene ? (i.scene.way === undefined ? 0.12 : 0.28) : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && !f.side && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
     feet.rush = !!m?.drive;
     feet.others = i.foe && !i.scene && !this.thrown && this.y < 0.05 && i.foe.y < 0.05 && Math.abs(i.foe.x - this.x) < 1.5 ? i.foe.feet : null; feet.side = this.side;
     feet.kicks = m && this.limb?.startsWith('foot') ? (this.limb === 'foot_r' ? 1 : 0) : -1;
     slack.at(root.matrixWorld); slack.dt = flow;
     const as = i.scene ? FLUNG[i.scene.clip] : f.state;
-    slack.hands = (as && HANDS[as]) ?? CALM; slack.feet = (as && FEET[as]) ?? CALM; slack.most = as === 'LAUNCHED' || as === 'KNOCKDOWN' ? 0.45 : 0.28;
+    slack.hands = (as && HANDS[as]) ?? CALM; slack.feet = (as && FEET[as]) ?? CALM; slack.most = as === 'LAUNCHED' || as === 'KNOCKDOWN' ? 0.45 : 0.28; this.kept = !!i.scene || slack.most > 0.4;
     this.strike(f, m, i, flow);
     this.cover(f, i.dt);
 
@@ -408,9 +414,8 @@ export class Body implements Lead {
   }
   /** Where the fist closes around something that is held, on the stage. */
   private grip(out: Vector3): Vector3 {
-    const { rest, pos, turn } = this.rig.joints, s = this.facing < 0 ? 'l' : 'r', hand = `hand_${s}`;
-    // fingers have no place of their own among the joints: it follows from the hand
-    return out.copy(rest.get(`middle_01_${s}`)!).sub(rest.get(hand)!).multiplyScalar(0.88).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!).applyMatrix4(this.root.matrixWorld);
+    const { joints: { pos, turn }, arms: { fingers } } = this.rig, s = this.facing < 0 ? 'l' : 'r', hand = `hand_${s}`;
+    return out.fromArray(fingers.rest(s).hold as number[]).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!).applyMatrix4(this.root.matrixWorld);
   }
   /** What strikes of something that is swung with both hands, on the stage: its far end or the middle of its head. */
   toolEnd(out: Vector3): Vector3 { return out.copy(this.tool.dir).transformDirection(this.root.matrixWorld).multiplyScalar(this.tool.strikes).add(this.grip(p1)); }
@@ -595,7 +600,10 @@ export class Body implements Lead {
       goal.y += clamp(this.guardY - this.y + 0.05 * size - goal.y, -0.26 * size, 0.14 * size) * k;
       goal.x += clamp(this.guardX + (s === 'l' ? 0.05 : -0.05) * size - goal.x, -0.16 * size, 0.16 * size) * k;
     }
+    const meant = this.outward(s, goal).x;
     this.slack.hand(s, goal);
+    const at = this.outward(s, goal), k = this.rig.scale, least = !this.kept ? -Infinity : Math.min(meant, (STRAY.across + (STRAY.beside - STRAY.across) * smooth((at.y / k - STRAY.low) / (STRAY.high - STRAY.low))) * k);
+    if (at.x < least) goal.addScaledVector(p0.set(s === 'l' ? 1 : -1, 0, 0).applyQuaternion(q0), least - at.x);
     if (this.arrested(goal, limb, 0.05)) { this.moveOut(goal, limb); return; }
     // an upright palm: the wrist is below and behind the place where it meets the blow
     if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, p1.copy(this.catch.at).add(p0.set(-0.036 * facing, -0.078, 0).multiplyScalar(this.rig.scale)), this.catch.reach); return; }
@@ -608,6 +616,8 @@ export class Body implements Lead {
     if (foe) this.keepOut(foe, goal, limb, fist * 0.85); else this.fix[limb].set(0, 0, 0);
     if (this.limb === limb && !(this.f?.move && SHORT.has(this.def.moves[this.f.move].anim))) this.cramped = 0.3 * this.rig.scale - goal.distanceTo(this.rig.joint(`upperarm_${s}`));
   }
+  /** A place seen from the neck in the axes of the chest, x to the side of this arm. Leaves the turn of the chest in `q0`. */
+  private outward(s: Side, goal: Vector3): Vector3 { const at = way3.copy(goal).sub(this.rig.joint('neck_01')).applyQuaternion(this.rig.turn('spine_03', q0).invert()); q0.invert(); if (s === 'r') at.x = -at.x; return at; }
   /** What keeps this limb out of the opponent changes only as fast as somebody could move it, so that nothing jumps from one side of them to the other. */
   private keepOut(foe: Body, goal: Vector3, limb: Limb, r: number) {
     const fix = this.fix[limb], was = way4.copy(goal).applyMatrix4(this.slack.place);

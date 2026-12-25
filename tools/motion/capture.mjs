@@ -112,7 +112,7 @@ const D = 180 / Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 /** Solves the pose vector that lets the game's rig show a captured moment. */
 export class Retarget {
   constructor(lib, bones) {
-    Object.assign(this, { P: lib.P, V: lib.Vector3, Q: lib.Quaternion, size: lib.POSE_SIZE });
+    Object.assign(this, { P: lib.P, V: lib.Vector3, Q: lib.Quaternion, size: lib.POSE_SIZE, mirror: lib.mirrorPose, isAngle: new Set(Array.from({ length: lib.POSE_SIZE }, (_, i) => i).filter(lib.isAngle)) });
     const g = new lib.Group(), made = {}; this.rest = {};
     for (const b of bones) { const o = new lib.Bone(); o.name = b.name; made[b.name] = o; this.rest[b.name] = new lib.Vector3(...b.at); o.position.set(...b.at); if (b.parent) { o.position.sub(this.rest[b.parent]); made[b.parent].add(o); } else g.add(o); }
     this.rig = new lib.PoseRig(g, 1.75); this.rig.limits = false; this.bones = made;

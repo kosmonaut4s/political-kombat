@@ -10,6 +10,7 @@ import path from 'node:path';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { here, loadRig, mirrored, Recording, referenceSkeleton, Retarget, root } from './capture.mjs';
+import { tidy } from './gait.mjs';
 
 const RAW = process.env.MOCAP_DIR ?? path.join(here, '.cache'), FIGURES = ['scholz', 'merz', 'habeck', 'soeder', 'trump', 'putin', 'zelensky', 'merkel', 'weidel'];
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -96,6 +97,10 @@ async function convert(rt, kind, c) {
     keep.forEach((p, k) => { p[i] = r[k]; });
   }
   const fps = 120 / step, info = { kind, fps, n: keep.length };
+  if (kind === 'cycle' && c.tidy) {
+    const long = keep.length / fps, dist = c.speed * long, g = tidy(keep, dist, rt, { ...c.tidy, speed: c.speed });
+    return { info: { kind, fps: +(g.poses.length / long).toFixed(3), n: g.poses.length, dist: +g.dist.toFixed(3) }, poses: g.poses, miss: miss / m.length, t: T };
+  }
   if (kind === 'strike') info.t = [0, (T[1] - first) / 120, (T[2] - first) / 120, (keep.length - 1) / fps];
   if (kind === 'act') info.loop = loop ? start / fps : undefined;
   if (kind === 'cycle') info.dist = +(c.speed * (keep.length / fps)).toFixed(3);
@@ -110,7 +115,7 @@ if (!isMainThread) {
 } else {
   const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
   const list = JSON.parse(readFileSync(path.join(here, 'clips.json'))), only = arg('only', '')?.split(',').filter(Boolean), jobs = [], done = new Map();
-  const code = createHash('sha1').update(readFileSync(path.join(here, 'capture.mjs'))).update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 10), memo = path.join(RAW, 'solved'); mkdirSync(memo, { recursive: true });
+  const code = createHash('sha1').update(readFileSync(path.join(here, 'capture.mjs'))).update(readFileSync(path.join(here, 'gait.mjs'))).update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 10), memo = path.join(RAW, 'solved'); mkdirSync(memo, { recursive: true });
   for (const kind of Object.keys(RATE)) for (const id in list[kind] ?? {}) {
     const clip = list[kind][id], file = path.join(memo, `${id}.${createHash('sha1').update(JSON.stringify([kind, clip, code])).digest('hex').slice(0, 12)}.json`);
     if (existsSync(file)) done.set(id, JSON.parse(readFileSync(file))); else if (!only.length || only.includes(id)) jobs.push({ id, kind, clip, file });
@@ -137,7 +142,9 @@ if (!isMainThread) {
     clips[id] = { ...r.info, at, ch }; at += b.length; parts.push(Buffer.from(b.buffer));
   }
   mkdirSync(dir, { recursive: true });
+  // the legs all of this was made for: figures with longer or shorter ones take their steps in proportion
+  const at0 = new Map(referenceSkeleton(FIGURES).map((b) => [b.name, b.at])), bone = (a, b) => Math.hypot(...at0.get(a).map((x, i) => x - at0.get(b)[i])), body = { leg: +(bone('thigh_l', 'calf_l') + bone('calf_l', 'foot_l')).toFixed(4), hip: +(at0.get('thigh_l')[1] - at0.get('foot_l')[1]).toFixed(4) };
   const bin = Buffer.concat(parts); writeFileSync(path.join(dir, 'motion.bin'), bin);
-  writeFileSync(path.join(dir, 'motion.json'), JSON.stringify({ source: 'Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu', scale: { length: 8192, angle: 48 }, clips }));
+  writeFileSync(path.join(dir, 'motion.json'), JSON.stringify({ source: 'Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu', scale: { length: 8192, angle: 48 }, body, clips }));
   console.log(`${Object.keys(clips).length} clips, ${(bin.length / 1024).toFixed(0)} KB`);
 }

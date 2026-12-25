@@ -12,14 +12,24 @@
 | 8 | Arcade, Turnier, Survival, Story, Training, Bosskämpfe | fertig |
 | 9 | Ton | fertig, Klangurteil steht aus |
 | 10 | PWA, Tests, Veröffentlichung | fertig |
-| 11 | Prüfung auf echten Geräten | **offen, nächster Schritt** |
+| 11 | Prüfung auf echten Geräten | **offen**, nach 0.6.0 |
 | 12 | sechs ältere Figuren auf den Stand der neun neuen bringen | fertig, Herkunft der Modelle noch zu belegen |
 | 13 | Körpermechanik, Partnerbewegungen, Effektlabor V5, Ultimates | fertig |
 | 14 | Inszenierung: Hauptmenü, Figurenvorstellung, Kampfeinstieg, Finale | fertig |
 | 15 | Story als 3D-Szenen | fertig |
-| 16 | Online | offen, braucht einen Server |
+| 16 | Gehen und Laufen, Schultern und Ärmel, neue Hände, Kampfhaltungen, Schläge, Leute im Hintergrund (0.5.2) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen, Griffe an Requisiten (0.6.0) | **in Arbeit** |
+| 18 | Online | offen, braucht einen Server |
 
-## Nächster Meilenstein: 0.6 „Läuft auf echten Geräten“
+## Nächster Meilenstein: 0.6.0 „Körpersprache“
+
+1. Verschränkte Arme, Hände an der Hüfte und Merkels Raute liegen wirklich am Körper an.
+2. Jede der fünfzehn Figuren ruht auf ihre eigene Art, in Menü, Auswahl, Einzug, Story und nach dem Kampf.
+3. Hände umfassen Requisiten dort, wo der Griff ist.
+
+Fertig, wenn alle fünfzehn Figuren von vorn, von der Seite, schräg und ganz im Bild angesehen sind und die Bewegungsprüfung ohne höhere Grenzen durchläuft.
+
+## Danach: 0.7 „Läuft auf echten Geräten“
 
 1. Prüfliste aus [TESTING.md](TESTING.md) auf mindestens einem iPhone, einem Android-Handy und einem PC mit Grafikkarte durchgehen.
 2. Gemessene Bildraten in die Geräte-Erkennung (`rendering/quality.ts`) einarbeiten.
@@ -32,6 +42,6 @@ Fertig, wenn ein Kampf auf einem drei Jahre alten Mittelklasse-Handy durchgehend
 
 | Fassung | Ziel | Abhängigkeit |
 | --- | --- | --- |
-| 0.7 | Online-Duell mit privater Einladung | Server für die Vermittlung, Budget, Datenschutzerklärung |
-| 0.8 | Rangliste und Zuschauen | Server-Prüfung der Kämpfe, Konten |
+| 0.8 | Online-Duell mit privater Einladung | Server für die Vermittlung, Budget, Datenschutzerklärung |
+| 0.9 | Rangliste und Zuschauen | Server-Prüfung der Kämpfe, Konten |
 | 1.0 | öffentliche Veröffentlichung | Rechtsprüfung, Markenname, Altersfreigabe, Impressum |

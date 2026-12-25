@@ -1,6 +1,7 @@
 import { type Quaternion, type Scene, Vector3 } from 'three';
 import { type Body, identityTransform } from '@/game/animation/Body';
-import { motion } from '@/game/animation/motion';
+import { sizeOf, stepAt } from '@/game/animation/locomotion';
+import { motion, speedOf } from '@/game/animation/motion';
 import type { Expression } from '@/game/characters/CharacterModel';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter } from '@/game/characters/roster';
@@ -66,7 +67,9 @@ export class Performer {
   private restFrom = 0;
   private walkOrder: WalkOrder | null = null;
   private leg = 0;
+  /** what has been walked, in metres of usual steps, and how long the present ones are as a share of those */
   private way = 0;
+  private pace = 1;
   private goal: number | null = null;
   private act: { id: string; t: number; length: number; then?: () => void } | null = null;
   private idle: FighterState;
@@ -116,6 +119,8 @@ export class Performer {
   /** Forgets every order; a walk ends where it is. */
   stop(): this { this.walkOrder = null; this.act = null; this.goal = null; return this; }
 
+  /** Metres a second this figure goes when nothing holds it up. */
+  usual(o: Pick<WalkOrder, 'gait' | 'pace'> = {}): number { return speedOf(motion(o.gait ?? this.manner.gait)) * (o.pace ?? this.manner.pace) * this.view.model.rig.scale; }
   /** Metres to the end of the present walk. */
   private left(o: WalkOrder): number {
     let d = 0, x = this.x, z = this.z;
@@ -149,7 +154,7 @@ export class Performer {
     };
     for (const q of others) if (q !== this && q.visible) round2(q, 0.36);
     for (const q of blocks) round2(q, q.r);
-    const id = o.gait ?? this.manner.gait, m = motion(id), usual = (m?.dist ? m.dist / (m.n / m.fps) : 1.1) * (o.pace ?? this.manner.pace);
+    const usual = this.usual(o);
     const err = round(want - this.heading);
     this.heading += clamp(err * 5, -TURN, TURN) * dt * (this.speed < 0.3 ? 1.35 : 1);
     this.slowed += (clear - this.slowed) * Math.min(1, dt * 5);
@@ -159,7 +164,8 @@ export class Performer {
     // the last small steps go to the place itself, whatever the body faces
     const close = this.leg === last && far < NEARLY, by = Math.min(this.speed * dt, d);
     if (close) { if (d > 1e-4) { this.x += (dx / d) * by; this.z += (dz / d) * by; } } else { this.x += Math.sin(this.heading) * by; this.z += Math.cos(this.heading) * by; }
-    this.way += by / this.view.model.rig.scale;
+    const { stature } = this.view.body.anim; this.pace = stepAt(this.speed / stature.scale, speedOf(motion(o.gait ?? this.manner.gait)));
+    this.way += by / (stature.scale * sizeOf(stature) * this.pace);
     if (close && d < 0.03) { this.walkOrder = null; this.speed = 0; if (o.heading !== undefined) this.goal = o.heading; o.then?.(); }
   }
 
@@ -188,7 +194,7 @@ export class Performer {
     if (this.act) { this.act.t += dt; if (this.act.t >= this.act.length) { const { then } = this.act; this.act = null; then?.(); } }
     const { act, idle: f } = this, moving = !!this.walkOrder && (this.left(this.walkOrder) > NEARLY || this.speed > 0.5);
     f.sf = this.beat ?? Math.floor(time * 60) % 100000;
-    const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way, arms: this.walkOrder!.arms } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: (time - this.restFrom) * 60 };
+    const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way, step: this.pace, arms: this.walkOrder!.arms } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: (time - this.restFrom) * 60 };
     if (!moving && !this.walkOrder) this.way = 0;
     xf.x = this.x - f.x; xf.z = this.z; xf.yaw = round(this.heading - (v.direction * Math.PI) / 2); xf.visible = this.visible;
     const g = this.gaze, to = g instanceof Performer ? g.head(at) : g ?? at.set(this.x + Math.sin(this.heading) * 4, this.eye, this.z + Math.cos(this.heading) * 4);

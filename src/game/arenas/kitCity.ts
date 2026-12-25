@@ -1,10 +1,11 @@
 import {
-  AdditiveBlending, BoxGeometry, type BufferGeometry, Color, type ColorRepresentation, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Path, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, type Texture, TorusGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
+  AdditiveBlending, BoxGeometry, type BufferGeometry, Color, type ColorRepresentation, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, type Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Path, PlaneGeometry, Quaternion, ShaderMaterial, Shape, SphereGeometry, type Texture, TorusGeometry, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { Rng } from '@/utils/random';
 import { type Builder, canvasTexture, type Disposer, type Placement } from './kit';
+import { SEATED, spectator, STANDING } from './kitPeople';
 
 type P3 = [number, number, number];
 const UP = new Vector3(0, 1, 0);
@@ -240,71 +241,43 @@ export function streetLamp(b: Builder, metal: Material, light: Material, x: numb
 }
 
 // ------------------------------------------------------------------ spectators
-const enum Part { Cloth, Skin, Hair, Legs, Phone }
-/** Low-poly spectator with a second arm pose; `variant` 0 short hair, 1 long hair, 2 cap. */
-function spectator(variant: number, seated: boolean): BufferGeometry {
-  const parts: BufferGeometry[] = [], drop = seated ? -0.42 : 0;
-  const add = (part: Part, g: BufferGeometry, up?: (x: number, y: number, z: number) => P3) => {
-    const h = g.index ? g.toNonIndexed() : g, p = h.attributes.position, n = p.count, off = new Float32Array(n * 3);
-    if (up) for (let i = 0; i < n; i++) off.set(up(p.getX(i), p.getY(i), p.getZ(i)), i * 3);
-    h.setAttribute('aUp', new Float32BufferAttribute(off, 3)); h.setAttribute('aPart', new Float32BufferAttribute(new Float32Array(n).fill(part), 1)); h.deleteAttribute('uv');
-    parts.push(h.translate(0, part === Part.Legs ? 0 : drop, 0));
-  };
-  if (seated) for (const e of [-0.1, 0.1]) { add(Part.Legs, strut([e, 0.46, 0], [e * 1.2, 0.48, 0.42], 0.09, 0.075)); add(Part.Legs, strut([e * 1.2, 0.48, 0.42], [e * 1.2, 0.03, 0.4], 0.07, 0.055)); }
-  else for (const e of [-0.1, 0.1]) add(Part.Legs, strut([e * 1.15, 0.02, 0], [e * 0.9, 0.9, 0], 0.07, 0.1));
-  add(Part.Cloth, new LatheGeometry([[0.15, 0.8], [0.175, 0.94], [0.155, 1.1], [0.2, 1.3], [0.185, 1.4], [0.06, 1.48]].map(([x, y]) => new Vector2(x, y)), 8).scale(1, 1, 0.64));
-  add(Part.Skin, strut([0, 1.42, 0], [0, 1.56, 0.01], 0.055)); add(Part.Skin, new SphereGeometry(0.108, 8, 7).scale(0.88, 1.2, 1).translate(0, 1.63, 0.015));
-  if (variant === 2) { add(Part.Cloth, new SphereGeometry(0.122, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.45).scale(0.95, 1, 1.05).translate(0, 1.655, 0)); add(Part.Cloth, new BoxGeometry(0.17, 0.015, 0.12).translate(0, 1.67, 0.15)); }
-  else add(Part.Hair, new SphereGeometry(0.122, 9, 5, 0, Math.PI * 2, 0, Math.PI * 0.56).rotateX(-0.5).scale(0.93, 1.12, 1.02).translate(0, 1.645, -0.004));
-  if (variant === 1) add(Part.Hair, new CylinderGeometry(0.116, 0.14, 0.32, 8, 1, true, Math.PI * 0.42, Math.PI * 1.16).translate(0, 1.55, -0.012));
-  for (const s of [-1, 1]) {
-    const sh: P3 = [s * 0.19, 1.37, 0], el: P3 = [s * 0.27, 1.1, 0.03], ha: P3 = seated ? [s * 0.13, 0.98, 0.27] : [s * 0.23, 0.86, 0.12], el2: P3 = [s * 0.31, 1.52, 0.1], ha2: P3 = [s * (s > 0 ? 0.2 : 0.27), 1.86, 0.18];
-    const between = (a: P3, b: P3, a2: P3, b2: P3) => (x: number, y: number, z: number): P3 => {
-      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], k = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
-      return [0, 1, 2].map((i) => (a2[i] - a[i]) * (1 - k) + (b2[i] - b[i]) * k) as P3;
-    };
-    add(Part.Cloth, strut(sh, el, 0.062, 0.048, 5), between(sh, el, sh, el2)); add(Part.Cloth, strut(el, ha, 0.048, 0.036, 5), between(el, ha, el2, ha2));
-    const move = (): P3 => [ha2[0] - ha[0], ha2[1] - ha[1], ha2[2] - ha[2]];
-    add(Part.Skin, new BoxGeometry(0.06, 0.1, 0.05).translate(...ha), move);
-    if (s > 0) add(Part.Phone, new BoxGeometry(0.15, 0.085, 0.012).translate(ha[0] - 0.03, ha[1] + 0.09, ha[2] + 0.01), move);
-  }
-  const out = mergeGeometries(parts);
-  for (const g of parts) g.dispose();
-  return out;
-}
 export interface People { group: Group; update(t: number, excitement: number): void }
-/** Real geometry for the first rows of a crowd: takes scene light, raises arms and phones when the fight gets exciting. */
+/** Real geometry for the first rows of a crowd: takes scene light, stands about in different ways, applauds, raises its fists or its telephones when the fight gets exciting. */
 export function people(d: Disposer, spots: { x: number; y: number; z: number; ry?: number }[], o: { seated?: boolean; phones?: number; dim?: number; clothes?: string[]; seed?: number } = {}): People {
-  const rng = new Rng(o.seed ?? 14), group = new Group(), uT = { value: 0 }, uE = { value: 0 }, uDim = { value: o.dim ?? 0.8 };
+  const rng = new Rng(o.seed ?? 14), group = new Group(), uT = { value: 0 }, uE = { value: 0 }, uDim = { value: o.dim ?? 0.8 }, kinds = o.seated ? SEATED : STANDING;
   const mat = d.add(new MeshStandardMaterial({ roughness: 0.85 }));
   patch(mat, 'people', (sh) => {
     Object.assign(sh.uniforms, { uT, uE, uDim });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aUp; attribute float aPart; attribute vec4 aSeed; uniform float uT, uE; varying float vPart; varying vec4 vSeed;')
-      .replace('#include <begin_vertex>', `vec3 transformed = position; vPart = aPart; vSeed = aSeed;
-        float cheer = max( clamp( ( uE - aSeed.x * 0.85 ) * 3.0, 0.0, 1.0 ) * ( 0.86 + 0.14 * sin( uT * 9.0 + aSeed.y * 40.0 ) ), aSeed.w * ( 0.82 + 0.04 * sin( uT * 1.3 + aSeed.x * 20.0 ) ) );
-        transformed += aUp * cheer;
-        if ( aPart > 3.5 && aSeed.w < 0.5 ) transformed = vec3( 0.0, 1.0, 0.0 );
-        transformed.y += abs( sin( uT * ( 5.0 + aSeed.y * 2.5 ) + aSeed.x * 40.0 ) ) * uE * ${o.seated ? '0.03' : '0.11'} * step( aPart, 9.0 );
+    // aSeed: when somebody gets carried away, rhythm, which calm pose and which hair, what they do (0 fists, 1 clapping, 2 telephone)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aOther, aWay, aWild, aTurn, aTwist; attribute float aPart; attribute vec4 aSeed; uniform float uT, uE; varying float vPart; varying vec4 vSeed;')
+      .replace('#include <beginnormal_vertex>', `float other = step( 0.5, fract( aSeed.z * 7.0 ) ), wild = smoothstep( 0.0, 1.0, clamp( ( uE - 0.13 - aSeed.x * 0.7 ) * 6.0, 0.0, 1.0 ) );
+        // in between the arms pass a pose of their own; clapping hands swing back to it, fists are shaken, telephones are held almost still
+        float beat = 0.5 + 0.5 * sin( uT * ( aSeed.w < 0.5 ? 7.0 + aSeed.y * 2.5 : aSeed.w < 1.5 ? 19.0 + aSeed.y * 5.0 : 1.1 ) + aSeed.y * 40.0 );
+        float k = max( wild * ( 1.0 - beat * ( aSeed.w < 0.5 ? 0.24 : aSeed.w < 1.5 ? 0.34 : 0.03 ) ), 0.02 + 0.02 * sin( uT * ( 0.6 + aSeed.y ) + aSeed.x * 20.0 ) );
+        vec3 objectNormal = normalize( mix( normal + aTwist * other, normal + aTurn, k ) );`)
+      .replace('#include <begin_vertex>', `vec3 transformed = ( position + aOther * other ) * ( 1.0 - k ) * ( 1.0 - 2.0 * k ) + ( position + aWay ) * 4.0 * k * ( 1.0 - k ) + ( position + aWild ) * k * ( 2.0 * k - 1.0 ); vPart = aPart; vSeed = aSeed;
+        transformed.y += abs( sin( uT * ( 5.0 + aSeed.y * 2.5 ) + aSeed.x * 40.0 ) ) * uE * ${o.seated ? '0.03' : '0.11'};
         transformed.x += sin( uT * ( 0.7 + aSeed.y ) + aSeed.z * 30.0 ) * ( 0.012 + 0.02 * uE ) * position.y;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDim; varying float vPart; varying vec4 vSeed;')
       .replace('#include <color_fragment>', `
         vec3 skinC = mix( vec3( 0.58, 0.36, 0.27 ), vec3( 0.24, 0.13, 0.09 ), step( 0.8, vSeed.y ) );
         vec3 hairC = vSeed.z < 0.35 ? vec3( 0.03, 0.02, 0.015 ) : vSeed.z < 0.6 ? vec3( 0.1, 0.055, 0.03 ) : vSeed.z < 0.8 ? vec3( 0.34, 0.24, 0.12 ) : vec3( 0.32, 0.31, 0.3 );
         diffuseColor.rgb = ( vPart < 0.5 ? vColor.rgb : vPart < 1.5 ? skinC : vPart < 2.5 ? hairC : vPart < 3.5 ? vec3( 0.016, 0.02, 0.035 ) : vec3( 0.01 ) ) * uDim;`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vPart > 3.5 ? vec3( 0.5, 0.7, 1.0 ) * 1.6 : vec3( 0.0 );');
+      // the lamp on the back of a telephone
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vPart > 4.5 ? vec3( 0.75, 0.88, 1.0 ) * 9.0 : vec3( 0.0 );');
   });
   const palette = o.clothes ?? ['#1d2433', '#2d2a28', '#3a1f22', '#26352f', '#4a4640', '#5a5f68', '#1a1c22', '#41322a', '#6b2f2a', '#2c4160', '#777064'];
-  const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), sc = new Vector3(), c = new Color();
-  for (let k = 0; k < 3; k++) {
-    const mine = spots.filter((_, i) => (i * 7 + (i >> 2)) % 3 === k);
+  const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), sc = new Vector3(), c = new Color(), last = kinds.length - 1, chosen = spots.map((_, i) => (rng.chance(o.phones ?? 0) ? last : (i * 7 + (i >> 2)) % last));
+  for (const [k, kind] of kinds.entries()) {
+    const mine = spots.filter((_, i) => chosen[i] === k);
     if (!mine.length) continue;
-    const g = d.add(spectator(k, o.seated ?? false)), seed = new Float32Array(mine.length * 4);
+    const g = d.add(spectator(kind, o.seated ?? false)), seed = new Float32Array(mine.length * 4);
     const mesh = d.add(new InstancedMesh(g, mat, mine.length));
     for (const [i, s] of mine.entries()) {
-      const h = (k === 1 ? 0.94 : 1.02) * rng.range(0.93, 1.08);
-      mesh.setMatrixAt(i, m.compose(v.set(s.x, s.y, s.z), q.setFromAxisAngle(UP, (s.ry ?? 0) + rng.range(-0.25, 0.25)), sc.set(h * rng.range(0.95, 1.15), h, h)));
+      const h = (kind.look === 1 ? 0.94 : 1.02) * rng.range(0.93, 1.08);
+      mesh.setMatrixAt(i, m.compose(v.set(s.x, s.y, s.z), q.setFromAxisAngle(UP, (s.ry ?? 0) + rng.range(-0.25, 0.25)), sc.set(h * rng.range(0.95, 1.1), h, h)));
       mesh.setColorAt(i, c.set(rng.pick(palette)));
-      seed.set([rng.next(), rng.next(), rng.next(), rng.chance(o.phones ?? 0) ? 1 : 0], i * 4);
+      seed.set([rng.next(), rng.next(), rng.next(), k === last ? 2 : kind.wild === 'fists' ? 0 : 1], i * 4);
     }
     g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4));
     mesh.frustumCulled = false;

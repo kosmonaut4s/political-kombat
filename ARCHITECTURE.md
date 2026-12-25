@@ -24,8 +24,8 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
 | `src/worker` | Übernahme durch eine neue Fassung im Service Worker |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
-| `src/game/characters` | Figurendaten, Modell, Materialien, Detailstufen (`detail.ts`), Ultimates |
-| `src/game/animation` | aufgenommene und gezeichnete Bewegungen, Übergänge, Trefferreaktionen, IK, Selbstkollision, Bodenkontakt |
+| `src/game/characters` | Figurendaten, Modell, Hände (`hands.ts`), Materialien, Detailstufen (`detail.ts`), Ultimates |
+| `src/game/animation` | aufgenommene und gezeichnete Bewegungen, Gang und Lauf (`locomotion.ts`), Übergänge, Trefferreaktionen, IK, Finger (`fingers.ts`), Selbstkollision, Bodenkontakt |
 | `src/game/arenas` | sechs Arenen, je ein eigenes nachgeladenes Modul |
 | `src/game/rendering` | Renderer, Bildkette, Spiegelung, Qualitätsstufen, Finisher-Regie |
 | `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe, in `world` die 16 Moves des Effektlabors V5 |
@@ -55,7 +55,7 @@ Simulation      Aufnahme/Clip,  Ziel des Schlags, Füße am Boden,              
                 Übergang        Requisite         Selbstkollision
 ```
 
-Alle Bewegungen liegen im selben Format vor: Ziele für Hände und Füße, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie. Knochen schreibt allein `PoseRig.apply`; Kleidung und Effekte lesen danach die fertigen Knochen. Einzelheiten stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+Alle Bewegungen liegen im selben Format vor, 62 Zahlen je Pose: Ziele für Hände und Füße, Form der Hände, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie. Knochen schreibt allein `PoseRig.apply`; Kleidung und Effekte lesen danach die fertigen Knochen. Einzelheiten stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
 Nach einem Schlusswort spielt die Regie (`rendering/FinisherDirector.ts`) ihre letzte Szene weiter, bis das Finale übernimmt.
 

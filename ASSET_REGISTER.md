@@ -8,11 +8,16 @@ Jede ausgelieferte Datei unter `public/assets` steht hier mit Herkunft und Lizen
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/characters/*` – `merkel`, `scholz`, `merz`, `habeck`, `soeder`, `weidel`, `trump`, `putin`, `zelensky` (9 GLB) | 3D-Modelle, vom Projektinhaber am 24.12.2026 geliefert | **noch zu belegen**, siehe „Offene Punkte“ | mit `tools/characters/sculpt` umgebaut: Netz verkleinert, Hände, Mundraum und Zähne ergänzt, Farbe und Relief neu gebacken, Farbränder gesäubert, Skelett, Gewichte, Gesichtsformen und Färbemasken selbst erzeugt. Die Originaldateien liegen nicht im Repository |
+| `assets/characters/*` – `merkel`, `scholz`, `merz`, `habeck`, `soeder`, `weidel`, `trump`, `putin`, `zelensky` (9 GLB) | 3D-Modelle, vom Projektinhaber am 24.12.2026 geliefert | **noch zu belegen**, siehe „Offene Punkte“ | mit `tools/characters/sculpt` umgebaut: Netz verkleinert, Mundraum und Zähne ergänzt, Farbe und Relief neu gebacken, Farbränder gesäubert, Skelett, Gewichte, Gesichtsformen und Färbemasken selbst erzeugt; seit 0.5.2 Ärmel von der Jacke getrennt, Ärmelenden neu, Schultern neu gebunden. Die Originaldateien liegen nicht im Repository |
 | `assets/characters/*` – `baerbock`, `wagenknecht`, `pistorius`, `gysi`, `lauterbach` (5 GLB) | 3D-Modelle, vom Projektinhaber am 24.12.2026 geliefert | **noch zu belegen**, siehe „Offene Punkte“ | wie oben; dazu Oberarme vom Rumpf gelöst, Ärmelenden erneuert, Brillen neu gebaut, Baerbocks Haar als eigenes Netz, aufgemalte Reste von Brillen und Ohrringen entfernt |
 | `assets/characters/*` – `lindner` (1 GLB) | grobes 3D-Modell mit Normalmap, ohne Farben, vom Projektinhaber am 24.12.2026 geliefert | Form: **noch zu belegen**; Farben: eigener Inhalt | Netz verfeinert, alle Farben und Oberflächen selbst gemalt (`tools/characters/sculpt/paint.py`), danach wie oben |
+| `assets/characters/*` – `hands` (1 GLB, die Hände aller fünfzehn Figuren) | `Hand_Nails_L.gltf` aus [GodotVR/godot-xr-tools](https://github.com/GodotVR/godot-xr-tools), Stand `6c6189bdfcdf855052ef1aeb9f3e0ec4c7a7eb60`, Ordner `addons/godot-xr-tools/hands` | **CC0 1.0**, siehe unten | Proportionen und Form neu, zwei Ausführungen, eigene Gelenke und Gewichte, sechs Detailstufen; im Spiel je Figur in Größe und Breite angepasst und für rechts gespiegelt |
 
-Hände aller fünfzehn Figuren: Körper des MakeHuman-Teams über [HumanGenWeb](https://github.com/NastyFFM/HumanGenWeb) (Stand `a8ee33f`), CC0 1.0. Form, Gewichte und Haut liegen als `hands.npz`, `hands_m.webp` und `hands_f.webp` in `tools/characters/sculpt`.
+**Hände.** Die Lizenz steht im selben Ordner in `License.md`: Verzicht auf alle Rechte nach CC0 1.0, erklärt am 7. November 2022 in Österreich vom Urheber, der dort als „DigitalN8m4r3“ auftritt. Laut `About.md` daneben ist die Hand mit MakeHuman Community Edition erzeugt, in Blender leicht verändert und in Substance Painter texturiert; das MakeHuman-Projekt erhebt auf solche Ausgaben keinen Anspruch. Beide Dateien wurden am 25.12.2026 gelesen. Es sind keine Scans und keine Abgüsse der Hände der dargestellten Personen.
+
+**Hände der Hintergrundleute:** im Code erzeugt (`src/game/arenas/kitPeople.ts`), Gelenkmaße aus demselben CC0-Handmodell; keine neue Datei.
+
+Bis 0.5.1 stammten die Hände aus einem Körper des MakeHuman-Teams über [HumanGenWeb](https://github.com/NastyFFM/HumanGenWeb) (Stand `a8ee33f`), CC0 1.0. Form, Gewichte und Haut liegen noch als `hands.npz`, `hands_m.webp` und `hands_f.webp` in `tools/characters/sculpt`, weil die Werkzeuge sie zum Bauen einer neuen Figur brauchen. Ausgeliefert werden sie nicht mehr.
 
 **Nicht mehr ausgeliefert:** Zwölf Figuren gab es bis Version 0.1, sechs davon bis Version 0.3 als parametrische MakeHuman-Körper (CC0). Ihre Rezepte stehen weiter in `tools/characters/roster.json`. `build_characters.py` baut sie samt Texturen neu, falls ein geliefertes Modell nicht verwendet werden darf. Quellen: MakeHuman-Team über HumanGenWeb und [vrm-avatar-maker](https://github.com/ffunch/vrm-avatar-maker) (Stand `1435345`), Brillen von spamrakuen, alles CC0 1.0. Die fertigen Dateien enthält der Commit `61d7c2b`.
 
@@ -24,14 +29,27 @@ Einordnung der Modelle: **satirische Karikaturen**, keine lizenzierten Abbilder.
 | --- | --- | --- | --- |
 | `assets/textures/env/*` | selbst erzeugt, `tools/textures/build_textures.py` | eigener Inhalt | rein rechnerisch, ohne Fotos |
 | `assets/textures/*` – `sculpt_*` | aus den gelieferten Modellen gebacken, bei `lindner` selbst gemalt, `tools/characters/sculpt` | wie die Modelle | Farbe, Relief, Masken für Stoff, Glanz und Krawatte |
+| `assets/textures/*` – `hands_c`, `hands_m`, `hands_n` | aus `caucasian_realistic_baseColor.png`, `hands_occlusionRoughnessMetallic.png` und `hands_normal.png`, gleiche Quelle wie die Hände (`addons/godot-xr-tools/hands/textures`) | CC0 1.0 | Farbe, Rauheit und Relief neu berechnet; der Hautton jeder Figur entsteht im Spiel |
 
 ## Bewegungen
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/motion/*` | [Carnegie Mellon University Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH-Fassung von Bruce Hahne, geladen über den Spiegel [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | laut README der BVH-Fassung: “CMU places no restrictions on the use of the original dataset”, “free for use in research and commercial projects worldwide” | 44 Ausschnitte (`tools/motion/clips.json`) auf das Skelett des Spiels übertragen, geglättet, als eigene Posenwerte gespeichert (`tools/motion/convert.mjs`) |
+| `assets/motion/*` | [Carnegie Mellon University Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), BVH-Fassung von Bruce Hahne, geladen über den Spiegel [una-dinosauria/cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | laut README der BVH-Fassung: “CMU places no restrictions on the use of the original dataset”, “free for use in research and commercial projects worldwide” | 57 Ausschnitte (`tools/motion/clips.json`) auf das Skelett des Spiels übertragen, geglättet, als eigene Posenwerte gespeichert (`tools/motion/convert.mjs`); bei Gang und Lauf die Beine neu berechnet (`tools/motion/gait.mjs`) |
 
 Gewünschter Hinweis der Datenbank: “The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Es sind Aufnahmen von Freiwilligen, nicht von den dargestellten Personen.
+
+Aufnahmen für Gehen und Rennen seit 0.5.2:
+
+| Aufnahme | Verwendung |
+| --- | --- |
+| 07_12 | Gang im Kampf, alle Figuren, für Absätze eigens berechnet |
+| 09_01, 16_46, 16_45 | Rennen: schwer (Merkel, Scholz, Söder, Trump), schnell (die übrigen in flachen Schuhen), auf Absätzen (Weidel, Baerbock, Wagenknecht) |
+| 91_29, 12_01, 16_58, 142_04, 137_42 | Gang von Merkel, Scholz, Merz, Habeck, Söder |
+| 16_47, 142_08, 39_05, 08_03, 69_05 | Gang von Weidel, Baerbock, Lindner, Pistorius, Wagenknecht |
+| 49_01, 82_11, 08_10, 82_09, 132_44 | Gang von Gysi, Lauterbach, Selenskyj, Putin, Trump |
+
+Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 
 ## Klang
 

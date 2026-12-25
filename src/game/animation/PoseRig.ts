@@ -33,7 +33,7 @@ const TRUNK = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] 
 /** share of the way from chest to head that the neck has turned */
 const NECK = 0.45;
 /** how fast the hips come down when a foot does not reach the ground, and up again, in metres per second */
-const SINK = 2.4, RISE = 1.5;
+const SINK = 2.4, RISE = 1.2;
 
 const v1 = new Vector3(), e = new Euler(), q2 = new Quaternion(), q3 = new Quaternion(), q4 = new Quaternion();
 const euler = (p: number, y: number, r: number, out = new Quaternion()): Quaternion => out.setFromEuler(e.set(p * D, y * D, r * D, 'YXZ'));
@@ -87,12 +87,12 @@ export class PoseRig {
   /** Measures the figure's body, so that its limbs go around it and around each other. */
   measure(meshes: readonly SkinnedMesh[]) {
     this.trunk = Trunk.measure(meshes, this.joints.rest, this.scale);
-    this.limbs = Limbs.measure(meshes, this.joints, this.scale);
+    this.limbs = Limbs.measure(meshes, this.joints, this.arms.fingers, this.scale);
     this.legs.measured(this.limbs);
   }
   /** The same without looking at 25,000 corners: `tools/characters/finish.mjs` has measured every figure of the game and written the result into its file. */
   know(m: Measures) {
-    this.trunk = Trunk.from(m.trunk, this.scale); this.limbs = Limbs.from(m.limbs, this.joints, this.scale);
+    this.trunk = Trunk.from(m.trunk, this.scale); this.limbs = Limbs.from(m.limbs, this.arms.fingers);
     this.legs.measured(this.limbs);
   }
   get measures(): Measures { return { trunk: this.trunk!.data, limbs: this.limbs!.data }; }

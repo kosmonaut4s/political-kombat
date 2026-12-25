@@ -1,5 +1,4 @@
 import { Color, Vector3 } from 'three';
-import { motion } from '@/game/animation/motion';
 import type { Fx } from '@/game/effects/Fx';
 import { breathe, burst } from './airs';
 import type { Sound } from './Bout';
@@ -51,7 +50,7 @@ export class Presentation {
   get busy(): boolean { return this.part === 'chosen'; }
 
   enter() {
-    const { who, side } = this, m = motion(who.manner.gait), pace = (m?.dist ? m.dist / (m.n / m.fps) : 1.1) * who.manner.pace, d = Math.min(1.7, pace * WAY), a = 66 * DEG;
+    const { who, side } = this, d = Math.min(1.7, who.usual() * WAY), a = 66 * DEG;
     who.visible = true;
     if (this.calm) { who.place(this.home, 0, this.heading); this.pose(); return; }
     who.place(this.home + side * Math.cos(a) * d, -Math.sin(a) * d, side * (Math.PI / 2 - a) * -1);

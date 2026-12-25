@@ -5,8 +5,8 @@ import { mirrorPose, P, type Pose, POSE_SIZE } from './pose';
 const CARRY = { length: 0.05, angle: 11 };
 /** Where hands start in a pose: x, y, z from the neck. */
 const HANDS = [P.lhX, P.rhX];
-/** Hands that are closed, elbows and knees that point somewhere: numbers without speed. */
-const PLAIN: ReadonlySet<number> = new Set([P.lFist, P.rFist, P.lEl, P.rEl, P.lKn, P.rKn]);
+/** Shapes of the hands, elbows and knees that point somewhere: numbers without speed. */
+const PLAIN: ReadonlySet<number> = new Set([P.lFist, P.rFist, P.lEl, P.rEl, P.lKn, P.rKn, P.lOpen, P.lFan, P.lPinch, P.lGrip, P.rOpen, P.rFan, P.rPinch, P.rGrip, P.tch1, P.tch2, P.tch3]);
 
 /**
  * Inertial blending. When a new movement begins, the difference to what the picture showed is kept together with its speed and dies
@@ -42,6 +42,9 @@ export class Inertia {
     }
     HANDS.forEach((h, n) => { this.far[n] = Math.hypot(this.off[h], this.off[h + 2]); });
   }
+
+  /** Somebody stops in the middle of a walk: where the feet are to stand counts at once, footing.ts takes them there in as few steps as it can. None of them goes up any further, both come down. */
+  plant(): void { for (const c of [P.lfX, P.lfZ, P.rfX, P.rfZ]) this.off[c] = this.vel[c] = 0; for (const c of [P.lfY, P.rfY]) this.vel[c] = Math.min(0, this.vel[c], -0.25 * this.w * this.off[c]); }
 
   /** On its way from behind the back to the front a hand goes round the body: it keeps the distance that both ends have. */
   private round(h: number, n: number, side: number, target: Pose, now: Float32Array): void {

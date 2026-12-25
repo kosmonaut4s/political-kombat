@@ -1,6 +1,7 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 import { type Joints, type Side, span, Swivel, turnBy, type TwoBone } from './joints';
 import { type Capsule, capsule, inCapsule, type Limbs } from './limbs';
+import type { Stature } from './locomotion';
 import { P, type Pose } from './pose';
 import type { Lead } from './slack';
 import { Steady } from './springs';
@@ -10,9 +11,9 @@ const D = Math.PI / 180;
 const FLEX = 148;
 /**
  * Share of the length from which a leg resists being stretched: the hips come down before the knee snaps straight. Fighters keep their
- * knees soft; people who only stand about or stroll have legs that are all but straight.
+ * knees soft; people who only stand about have legs that are all but straight, and in every step there is a moment in which one is.
  */
-export const SOFT = 0.965, UPRIGHT = 0.991;
+export const SOFT = 0.965, UPRIGHT = 0.991, STRIDE = 0.9985;
 /** metres a body sinks at most to reach a foot that stands too far away; from there on the foot has to follow */
 const SAG = 0.07;
 /** how fast a knee may swing around the line from hip to ankle, in radians per second */
@@ -87,6 +88,8 @@ export class Legs {
     };
   }
 
+  /** What recorded steps have to be fitted to. */
+  get stature(): Stature { return { scale: this.scale, leg: this.l.length / this.scale, hip: (this.j.rest.get('thigh_l')!.y - this.ankle) / this.scale, heels: this.ankle > this.toe * 1.3 }; }
   /** `null` takes the pose literally, as the converter of the recordings needs it. */
   measured(limbs: Limbs | null): void { this.limbs = limbs; }
   settle(): void { this.soft = SOFT; for (const g of [this.l, this.r]) { g.known = false; g.swing.reset(); } }
@@ -199,7 +202,7 @@ export class Legs {
   solve(floor: number, stands: boolean, dt: number): void {
     const { l, r, j, limbs } = this;
     // legs in the air are never quite straight
-    for (const g of [l, r]) g.most = g.length * (limbs && !stands ? 0.978 : 0.997);
+    for (const g of [l, r]) g.most = g.length * (limbs && !stands ? 0.978 : STRIDE);
     for (const g of [l, r]) { j.place(g.limb.a, 'pelvis'); g.hip.copy(j.pos.get(g.limb.a)!); this.reach(g, floor, dt); }
     if (limbs) for (let i = 0; i < 3 && this.part(floor); i++);
     for (const g of [l, r]) this.write(g, floor);
@@ -245,9 +248,9 @@ export class Legs {
     if (g.free > 0) g.turn.copy(g.flat).slerp(q.copy(j.turn.get(limb.b)!).multiply(euler(g.step.pitch, 0, 0, tq)), g.free);
   }
 
-  /** Moves legs apart that run into each other: the one in the air makes room. Returns whether something had to move. */
+  /** Moves legs apart that run into each other: the one in the air makes room, and both do when neither stands. Returns whether something had to move. */
   private part(floor: number): boolean {
-    const { l, r } = this, up = Math.min(1, Math.max(0, 0.5 + (l.step.y - r.step.y) / (0.16 * this.scale)));
+    const { l, r } = this, high = Math.min(1, Math.max(0, 0.5 + (l.step.y - r.step.y) / (0.16 * this.scale))), up = high + (0.5 - high) * Math.min(l.free, r.free);
     let moved = false;
     for (const [g, o, share] of [[l, r, up], [r, l, 1 - up]] as const) {
       if (share < 0.02) continue;

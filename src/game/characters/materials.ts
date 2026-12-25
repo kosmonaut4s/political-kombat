@@ -58,6 +58,14 @@ function applyOutfit(u: SuitUniforms, o: Outfit, look: CharacterLook) {
   u.uPattern.value = !o.tie ? 0 : look.tiePattern === 'lozenge' ? 2 : look.tiePattern === 'dots' ? 1 : 0;
 }
 
+/** Cheap subsurface look for everything that is skin: warm light bleeds past the terminator. `skin` says how much of it is. */
+export const BLEED = (skin: string): string => `
+        #if NUM_DIR_LIGHTS > 0
+          float pkSkin = ${skin};
+          float pkW = dot( normalize( vNormal ), directionalLights[ 0 ].direction );
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3( 0.42, 0.1, 0.05 ) * pkSkin * smoothstep( -0.45, 0.1, pkW ) * ( 1.0 - smoothstep( 0.0, 0.55, pkW ) ) * directionalLights[ 0 ].color * 0.16;
+        #endif`;
+
 /** Coloured edge light (buffs, charging) and whole-body flash (impact), shared by all materials of a fighter. */
 export interface GlowUniforms { uRimC: { value: Color }; uHitC: { value: Color } }
 

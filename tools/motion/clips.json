@@ -1,5 +1,5 @@
 {
- "_": "t = pictures of the recording at 120 per second. strike: [start, contact, end of contact, end]; act: [start, start of the loop, end]; the others [start, end]. yaw = direction of the opponent in the recording, face = direction of the pelvis when there is no opponent, fist = how far the hands are closed, back = metres the pelvis lies behind the spot, plant = picture from which the feet stay.",
+ "_": "t = pictures of the recording at 120 per second. strike: [start, contact, end of contact, end]; act: [start, start of the loop, end]; the others [start, end]. yaw = direction of the opponent in the recording, face = direction of the pelvis when there is no opponent, fist = how far the hands are closed, back = metres the pelvis lies behind the spot, plant = picture from which the feet stay. tidy: what gait.mjs is to make of a cycle (far = metres it covers, arms = share of their swing).",
  "strike": {
   "toss": {
    "rec": "124_01",
@@ -328,68 +328,252 @@
   }
  },
  "cycle": {
+  "advance": {
+   "rec": "07_12",
+   "t": [
+    60,
+    166
+   ],
+   "seek": 12,
+   "fps": 60,
+   "tidy": {
+    "far": 1.7,
+    "duty": 0.52
+   }
+  },
+  "advanceHeels": {
+   "rec": "07_12",
+   "t": [
+    60,
+    166
+   ],
+   "seek": 12,
+   "fps": 60,
+   "tidy": {
+    "far": 1.5,
+    "duty": 0.52,
+    "heels": [
+     0.13,
+     0.073
+    ]
+   }
+  },
+  "amble": {
+   "rec": "91_29",
+   "t": [
+    1502,
+    1652
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "level": {
+   "rec": "12_01",
+   "t": [
+    142,
+    294
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "stride": {
+   "rec": "16_58",
+   "t": [
+    122,
+    252
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "easy": {
+   "rec": "142_04",
+   "t": [
+    1402,
+    1552
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "broad": {
+   "rec": "137_42",
+   "t": [
+    322,
+    544
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "cool": {
+   "rec": "16_47",
+   "t": [
+    142,
+    276
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {
+    "heels": [
+     0.146,
+     0.072
+    ]
+   }
+  },
+  "lively": {
+   "rec": "142_08",
+   "t": [
+    2342,
+    2472
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {
+    "heels": [
+     0.129,
+     0.073
+    ]
+   }
+  },
+  "smart": {
+   "rec": "39_05",
+   "t": [
+    82,
+    208
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "brisk": {
+   "rec": "08_03",
+   "t": [
+    102,
+    226
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {
+    "arms": 0.75
+   }
+  },
+  "poised": {
+   "rec": "69_05",
+   "t": [
+    222,
+    384
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {
+    "heels": [
+     0.115,
+     0.074
+    ]
+   }
+  },
+  "stroll": {
+   "rec": "49_01",
+   "t": [
+    362,
+    526
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "musing": {
+   "rec": "82_11",
+   "t": [
+    322,
+    470
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "driven": {
+   "rec": "08_10",
+   "t": [
+    82,
+    198
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "calm": {
+   "rec": "82_09",
+   "t": [
+    902,
+    1064
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {}
+  },
+  "swagger": {
+   "rec": "132_44",
+   "t": [
+    2042,
+    2212
+   ],
+   "seek": 12,
+   "fps": 30,
+   "tidy": {
+    "arms": 0.75
+   }
+  },
   "run": {
    "rec": "09_01",
    "t": [
     26,
     110
    ],
-   "seek": 10
+   "seek": 10,
+   "tidy": {
+    "run": true,
+    "far": 3.3,
+    "duty": 0.26,
+    "n": 64
+   }
   },
-  "stroll": {
-   "rec": "07_04",
+  "dash": {
+   "rec": "16_46",
    "t": [
-    63,
-    238
-   ],
-   "seek": 14,
-   "fps": 30
-  },
-  "stride": {
-   "rec": "08_06",
-   "t": [
-    73,
-    181
+    16,
+    98
    ],
    "seek": 12,
-   "fps": 30
+   "fps": 60,
+   "tidy": {
+    "run": true,
+    "far": 3.3,
+    "duty": 0.26,
+    "n": 64
+   }
   },
-  "swagger": {
-   "rec": "91_33",
+  "sprint": {
+   "rec": "16_45",
    "t": [
-    431,
-    663
+    16,
+    100
    ],
-   "seek": 16,
-   "fps": 30
-  },
-  "cool": {
-   "rec": "91_23",
-   "t": [
-    670,
-    838
-   ],
-   "seek": 16,
-   "fps": 30
-  },
-  "jaunty": {
-   "rec": "105_12",
-   "t": [
-    1341,
-    1498
-   ],
-   "seek": 16,
-   "fps": 30
-  },
-  "heavy": {
-   "rec": "17_08",
-   "t": [
-    94,
-    299
-   ],
-   "seek": 16,
-   "fade": 14,
-   "fps": 30
+   "seek": 12,
+   "fps": 60,
+   "tidy": {
+    "run": true,
+    "far": 3.1,
+    "duty": 0.26,
+    "n": 64,
+    "heels": [
+     0.13,
+     0.073
+    ]
+   }
   }
  },
  "fall": {

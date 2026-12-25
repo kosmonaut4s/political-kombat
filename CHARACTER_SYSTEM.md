@@ -8,7 +8,7 @@ Jede Figur ist ein Eintrag in `src/game/characters/roster.ts`. Die Kampf-Engine 
 | --- | --- |
 | `name`, `alias` | Name und Fantasiename (Einstellung „Fantasienamen“) |
 | `boss` | Endgegner der längeren Modi, kämpft dort mit der Boss-Regel (siehe [COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)) |
-| `model`, `look` | GLB-Datei sowie Augenfarbe (`iris`), zweite umfärbbare Stofffläche (`second`: Krawatte oder Hose), Wimpern (`lashes`) und Farbe des Brillengestells (`glasses`) |
+| `model`, `look` | GLB-Datei sowie Augenfarbe (`iris`), zweite umfärbbare Stofffläche (`second`: Krawatte oder Hose), Wimpern (`lashes`), Farbe des Brillengestells (`glasses`) und die Hände (`hands`, siehe „Hände“) |
 | `outfits` | Farben für Jacke, Hose, Hemd, Krawatte, Schuhe |
 | `stats` | acht Werte von 1 bis 10, Summe immer 46 |
 | `specials` | drei Spezialangriffe: neutral, Richtung, geduckt; `look` wählt den Effekt aus `effects/skills` |
@@ -51,16 +51,66 @@ Alle fünfzehn Figuren sind aus gelieferten, unbeweglichen 3D-Modellen entstande
 | --- | --- | --- | --- |
 | Wer | Merkel, Scholz, Merz, Habeck, Söder, Weidel, Trump, Putin, Selenskyj | Baerbock, Wagenknecht, Pistorius, Gysi, Lauterbach | Lindner |
 | Geliefert | feines Netz mit Farben | feines Netz mit Farben | grobes Netz (6.932 Dreiecke) mit Normalmap, **ohne Farben** |
-| Eigenes daran | Hände, Mundraum, Zähne, Skelett, Gesichtsformen | dazu gelöste Oberarme, neue Ärmelenden, Brillen als eigenes Netz, Baerbocks Haar als eigenes Netz | dazu verfeinertes Netz und **alle Farben**, gemalt mit `paint.py` |
+| Eigenes daran | Mundraum, Zähne, Skelett, Gesichtsformen; seit 0.5.2 neue Bindung an den Schultern, getrennte Ärmel, neue Ärmelenden | dazu Brillen als eigenes Netz, Baerbocks Haar als eigenes Netz | dazu verfeinertes Netz und **alle Farben**, gemalt mit `paint.py` |
 
 | Gemeinsam | |
 | --- | --- |
-| Dreiecke | 38.400 bis 42.000 |
-| Knochen | 53 und 14 Hilfsknochen für Schultern, Ellbogen, Hüfte und Knie |
+| Dreiecke | 32.900 bis 36.600 ohne Hände; dazu in der feinsten Stufe 14.432 je Hand, die nur aus der Nähe zu sehen ist |
+| Knochen | 53 und 14 Hilfsknochen für Schultern, Ellbogen, Unterarme, Hüfte und Knie; für die Hände kommen im Spiel 26 weitere Hilfsknochen dazu |
 | Gesicht | vier Formen (Wut, Schmerz, Lächeln, offener Mund), Augen und Lider im Shader mit Blickrichtung und Blinzeln |
 | Farbe | gebackene Textur, Jacke und zweite Stofffläche umfärbbar. Hemd, Schuhe, Haut und Haare behalten in jedem Outfit ihre Farbe |
-| Stoff | Jackensaum und langes Haar schwingen mit (`cloth.ts`). Wo der Stoff unter gehobenen Armen stark gedehnt oder umgeschlagen ist, bestimmt im Shader (`sculpt.ts`) die Fläche selbst das Licht |
-| Größe | höchstens 2,1 MB je Figur mit Texturen |
+| Stoff | Jackensaum und langes Haar schwingen mit und legen sich auf den Boden, statt hineinzusinken (`cloth.ts`). Wo der Stoff unter gehobenen Armen stark gedehnt oder umgeschlagen ist, bestimmt im Shader (`sculpt.ts`) die Fläche selbst das Licht |
+| Größe | 1,6 bis 2,1 MB je Figur mit Texturen, dazu einmal 0,5 MB für die Hände aller |
+
+### Hände
+
+Alle fünfzehn Figuren tragen dieselbe fein modellierte Hand, jede in ihrer eigenen Größe. Sie liegt als `public/assets/characters/hands.glb` im Spiel (0,4 MB), dazu drei Texturen `hands_c`, `hands_m` und `hands_n` für Farbe, Glanz und Relief. In LOW entfällt das Relief. Herkunft und Lizenz: [ASSET_REGISTER.md](ASSET_REGISTER.md).
+
+`wearHands` in `characters/hands.ts` zieht sie einer Figur an, sobald ihr Modell geladen ist:
+
+1. Die Datei enthält eine linke Hand in zwei Ausführungen, kräftig und schlank. Beide werden nach `build` gemischt, auf `length` gebracht und für rechts gespiegelt.
+2. Die Fingerknochen der Figur rücken an die Knöchel der neuen Hand. Dadurch beugt sich jeder Finger dort, wo er seine Gelenke hat.
+3. Dazu kommen 13 Hilfsknochen je Hand, damit Gelenke beim Beugen nicht einfallen.
+4. Beide Hände sind zusammen ein eigenes Netz (`m_hands`) mit eigenem Skelett aus 58 Knochen. 32 davon gehören der Figur, die übrigen sind die Hilfsknochen.
+
+Sechs Detailstufen mit 14.432, 5.099, 1.831, 758, 318 und 146 Dreiecken je Hand werden wie beim Körper nach der Größe im Bild gewählt. Sie weichen um 0 bis 5 mm von der feinsten ab.
+
+Was zur Figur gehört, steht im Roster unter `look.hands`:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `length` | Meter vom Handgelenk bis zur Spitze des Mittelfingers |
+| `build` | 0 schlank bis 1 breit |
+| `wear` | Falten und Adern, 0,35 jung bis 0,95 alt |
+| `tone` | Hautton, passend zum Gesicht |
+
+| Figur | Handlänge | Anteil an der Körpergröße |
+| --- | --- | --- |
+| Merkel | 17,0 cm | 10,3 % |
+| Scholz | 18,4 cm | 10,6 % |
+| Merz | 20,6 cm | 10,5 % |
+| Habeck | 19,4 cm | 10,6 % |
+| Söder | 20,6 cm | 10,7 % |
+| Weidel | 18,4 cm | 10,3 % |
+| Baerbock | 17,6 cm | 10,2 % |
+| Lindner | 19,2 cm | 10,5 % |
+| Pistorius | 19,0 cm | 10,7 % |
+| Wagenknecht | 17,3 cm | 10,2 % |
+| Gysi | 18,0 cm | 10,5 % |
+| Lauterbach | 19,0 cm | 10,5 % |
+| Selenskyj | 18,6 cm | 10,7 % |
+| Putin | 18,6 cm | 10,7 % |
+| Trump | 20,0 cm | 10,4 % |
+
+Das sind übliche Verhältnisse für die Spielfiguren und keine Messungen an den dargestellten Personen. Wie sich die Finger bewegen, steht in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+
+### Schultern und Ärmel
+
+* **Bindung:** Die Ausgangslage der Modelle sind hängende Arme. Die gelieferten Modelle stehen in Kampfhaltung; bis 0.5.1 waren sie auch so gebunden. Warum das die Schultern verformt hat, steht in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+* **Getrennte Ärmel:** Bei Merkel, Scholz, Merz, Trump, Putin, Selenskyj und Lindner waren Ärmel und Jacke auf beiden Seiten zusammengewachsen, bei Söder, Habeck, Weidel und Lauterbach mindestens links. Sie sind unter der Achsel getrennt, die Innenseiten haben eigenen Stoff. Bei Baerbock, Wagenknecht, Pistorius und Gysi waren sie schon getrennt.
+* **Ärmelenden:** neuer Saum mit Futter bei allen. Darunter eine Hemdmanschette bei Scholz, Merz, Habeck, Söder, Weidel, Putin, Trump, Lindner, Gysi, Lauterbach und Pistorius, ein Strickbündchen bei Selenskyj, ein glatter Ärmel bei Merkel, Baerbock und Wagenknecht.
+
+Die Hände entstehen in [tools/characters/hands](tools/characters/hands/README.md), Ärmel und Schultern in [tools/characters/sculpt](tools/characters/sculpt/README.md); der Ablauf steht jeweils in der README. Danach muss immer `npm run assets:figures` laufen: Es rechnet Detailstufen und Körpermaße neu in die Figurendateien. Ein Test meldet, wenn das vergessen wurde.
 
 **Früherer Weg:** Bis Version 0.3 waren Baerbock, Wagenknecht, Pistorius, Gysi, Lauterbach und Lindner parametrische MakeHuman-Körper (CC0). Dieser Weg bleibt als Ersatz erhalten, falls ein geliefertes Modell nicht verwendet werden darf: `tools/characters/build_characters.py` baut Figur und Texturen aus `roster.json`, `src/game/characters/materials.ts` stellt sie dar, sobald `look` die Felder von `CharacterLook` enthält. Die alten Werte für `look` und die fertigen Dateien stehen im Commit `61d7c2b`.
 
@@ -68,7 +118,7 @@ Alle fünfzehn Figuren sind aus gelieferten, unbeweglichen 3D-Modellen entstande
 
 Drei Quellen greifen ineinander:
 
-1. **Aufnahmen echter Menschen** (`public/assets/motion`, 44 Ausschnitte): Schwünge und Würfe mit Requisiten, Gesten und Tänze, sechs Gangarten, Atmen, Federn, Rennen, Stürze und Aufstehen. `tools/motion/convert.mjs` überträgt sie auf das Skelett, `animation/motion.ts` spielt sie ab. Fehlt die Datei, springt das Spiel auf die gezeichneten Bewegungen zurück.
+1. **Aufnahmen echter Menschen** (`public/assets/motion`, 57 Ausschnitte): Schwünge und Würfe mit Requisiten, Gesten und Tänze, 17 Gangarten, drei Arten zu rennen, Atmen, Federn, Stürze und Aufstehen. `tools/motion/convert.mjs` überträgt sie auf das Skelett, `animation/motion.ts` spielt sie ab. Fehlt die Datei, springt das Spiel auf die gezeichneten Bewegungen zurück.
 2. **Gezeichnete Posen** (`animation/clips.ts`): Grundschläge und Tritte, die Grundhaltung jeder Figur, Deckung, Konter, Würfe, einzelne Szenen, Putins Tanz (`life.ts`). Ein Clip besteht aus wenigen Posen mit Zeitangaben aus den Frame-Daten des Angriffs.
 3. **Körperphysik und laufende Regeln**: Füße am Boden, Reaktion auf Treffer, nachschwingende Hände, Jacken und Haare, Blick zum Gegner, Gewichtsverlagerung, Ermüdung im letzten Drittel des Balkens, Lidschlag. Aufbau, Messwerte und offene Punkte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
@@ -87,16 +137,16 @@ Neue Posen und Aufnahmen laufen automatisch durch diese Prüfung.
 
 ### Neue Aufnahme einbauen
 
-1. Ausschnitt in `tools/motion/clips.json` eintragen (Datei, Bildnummern, Drehung; die erste Zeile dort erklärt die Felder).
+1. Ausschnitt in `tools/motion/clips.json` eintragen (Datei, Bildnummern, Drehung; die erste Zeile dort erklärt die Felder). Eine Gangart bekommt zusätzlich `tidy`, damit `tools/motion/gait.mjs` ihre Beine richtet.
 2. `MOCAP_DIR=<Ordner> node tools/motion/convert.mjs --only <name>` lädt und überträgt ihn.
 3. Im Entwicklungsserver mit `tools/studio.html` ansehen, dann `npm run check:motion -- <figur>` und `npm test`.
 
 ## Neue Figur oder Ersatz eines Abbilds
 
 1. Modell erzeugen: ein fertiges 3D-Modell durch [tools/characters/sculpt](tools/characters/sculpt/README.md) schicken. Ohne Vorlage geht auch der frühere Weg über `tools/characters/roster.json` und `build_characters.py`.
-2. Eintrag in `roster.ts` schreiben.
+2. Eintrag in `roster.ts` schreiben, mit `look.hands`: Handlänge rund 10,2 bis 10,7 % der Körpergröße.
 3. `npm run assets:figures -- <id>` und `npm run assets:previews -- portrait_<id>` ausführen.
-4. `npm test` prüft Summe der Werte, Dateien, Angriffe, Kombos und Armhaltungen, `npm run check:motion` alle Bewegungen am neuen Körper. `npm run balance` zeigt die Stärke.
+4. `npm test` prüft Summe der Werte, Dateien, Angriffe, Kombos, Hände und Armhaltungen, `npm run check:motion` alle Bewegungen am neuen Körper. `npm run balance` zeigt die Stärke.
 5. Herkunft und Lizenz in [ASSET_REGISTER.md](ASSET_REGISTER.md) eintragen.
 
 Zum Austausch eines Abbilds reicht es, `model`, `look`, `name` und das Porträt zu ändern. Spielstände und Kampfwerte bleiben gültig.

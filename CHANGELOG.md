@@ -1,5 +1,52 @@
 # Änderungen
 
+## 0.5.2 – 25. Dezember 2026
+
+Zwischenversion für das, was am meisten gestört hat: Gehen, Schultern, Hände, Schläge und Kampfhaltung. Hände, die den eigenen Körper wirklich berühren, und eine eigene Ruhehaltung je Figur folgen mit 0.6.0. Ursachen und Messwerte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+
+**Gehen und Laufen**
+* Alle fünfzehn Figuren gehen im Kampf nach der Aufnahme eines echten Menschen, vorwärts und rückwärts. Vorher war der Gang gerechnet: gut vier Trippelschritte pro Sekunde auf ständig gebeugten Knien. Das sah nach Huhn aus
+* Gerannt wird nach drei Aufnahmen statt einer: schwer, schnell oder auf Absätzen
+* Die Schritte sind so lang, wie es zu den Beinen passt: im Kampf zwei bis drei pro Sekunde, beim Rennen rund drei. Das Tempo über den Boden ist gleich geblieben, damit auch das Spielgefühl
+* In jedem Schritt streckt sich das Bein, auf dem die Figur steht, einmal fast ganz. Vorher ließ die Beinrechnung das nie zu
+* Jede Figur hat einen eigenen Gang für Menü, Auswahl, Einzug und Story. Baerbock, Weidel und Wagenknecht gehen auf Absätzen auch so, im Kampf mit kürzeren Schritten
+* Wer losgeht, beginnt mit dem Bild, das zur jetzigen Stellung der Beine passt. Wer anhält, setzt den Fuß gleich dort ab, wo er stehen bleibt. Vorher kamen nach dem Anhalten noch drei bis fünf kleine Schritte
+* Schritte beim Gehen klingen leiser als bisher
+
+**Schultern und Ärmel**
+* Alle fünfzehn Modelle hängen neu an ihrem Skelett, jetzt mit herabhängenden Armen als Ausgangslage. Vorher war es die gelieferte Kampfhaltung. Sobald ein Arm herunterhing, knickte die Schulter ein und sah gebrochen aus. Es fehlte kein Knochen, die Haut hing falsch daran
+* Bei elf Figuren waren Ärmel und Jacke an mindestens einer Seite bis zu 25 cm unter der Schulter ein einziges Stück Stoff. Sie sind jetzt unter der Achsel getrennt und haben innen neuen Stoff
+* Das Schultergelenk sitzt dort, wo das Modell seine Schulter hat. Vorher lag es bis zu gut 3 cm daneben
+* Neue Ärmelenden mit Saum und Futter, bei elf Figuren mit Hemdmanschette, bei Selenskyj mit Strickbündchen. Vorher waren sie aus der Nähe ausgefranst und verschmiert
+* Der helle Riss in Merz' linkem Ärmel ist übermalt. Er war schon im gelieferten Modell
+
+**Hände**
+* Alle fünfzehn Figuren haben neue Hände: fünf einzelne Finger mit Knöcheln, Nägeln und Falten, in Größe, Breite, Hautton und Alter passend zur Figur. Vorher waren sie zu klein, mit zu langer Handfläche und zu kurzen Fingern
+* Jeder Finger bewegt sich für sich, und der Daumen legt sich den anderen gegenüber. Vorher krümmten sich alle gemeinsam
+* Eigene Formen für locker, lose geschlossen, Faust, Zeigen, flach, gespreizt, Griff und Fingerspitzen. Beim Schließen beginnt der kleine Finger, der Daumen kommt zuletzt. Kein Finger geht dabei durch einen anderen
+* Merkels Raute und die verschränkten Arme sind für die neuen Hände neu gezeichnet: Bei der Raute treffen sich die Fingerspitzen, bei den Armen liegt eine Hand auf dem Arm und die andere hält den Ellbogen
+
+**Kampfhaltung und Schläge**
+* Alle fünfzehn Kampfhaltungen sind neu eingestellt: Ellbogen unten, Hände vor Brust oder Bauch, bei vielen auch die Hüfte höher und die Füße enger. Vorher standen die Ellbogen bei einigen fast auf Schulterhöhe
+* Gerade Schläge, Haken, Ellbogenschlag und Rundtritt sind neu gezeichnet. Der Oberkörper dreht sich nur so weit, wie es ein Mensch kann, und der Arm schlägt vor der Schulter statt hinter ihr. Vorher war die Brust bis zu 122° verdreht
+* Die Deckungshand bleibt beim Schlagen vor der Brust. Vorher zog sie den Oberarm quer vor den Körper
+* Wer getroffen wird, schleudert sich die Hand nicht mehr durchs eigene Gesicht
+
+**Stürze**
+* Jacken und lange Haare breiten sich auf dem Boden aus, wenn jemand liegt. Vorher hingen sie bis zu 6 cm darin
+* Beim Zusammenbrechen schwingt der Ellbogen nicht mehr durch den Boden
+
+**Hintergrund**
+* Hintergrundleute haben Hände mit fünf Fingern und eigene Haltungen: Sie verschränken die Arme, klatschen, ballen die Fäuste, filmen, fotografieren und schreiben mit. Vorher hatten sie Klötze als Hände, und in den hinteren Reihen fehlten sie ganz
+
+**Noch offen**
+* Verschränkte Arme und Hände an der Hüfte sind noch nicht für jede Figur einzeln angepasst: Mal bleibt ein Spalt, mal drückt die Hand in den Stoff
+* Die Ruhehaltungen der Figuren sind noch fast gleich
+* Unter waagerecht gehobenen Armen spannt sich die Jacke wie ein Flügel zwischen Ärmel und Taille. Bei Baerbock, Pistorius und Gysi ist das neu, bei Merz, Merkel und Söder riss der Stoff dort vorher
+* Lindner trägt zurzeit keine Armbanduhr
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig. 702 Logiktests, 35 Browser-Tests.
+
 ## 0.5.1 – 25. Dezember 2026
 
 **Hauptmenü und Filmszenen ruckeln nicht mehr**

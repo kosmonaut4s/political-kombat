@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { Body, identityTransform, type ViewTransform } from '@/game/animation/Body';
 import { type Motion, setMotion } from '@/game/animation/motion';
 import { getCharacter } from '@/game/characters/roster';
@@ -58,8 +58,8 @@ export class Double {
   private grip = new Group();
   /** where the picture mounts what is held: y from the little finger to the index finger, z along the fingers */
   palm(hand: 'l' | 'r') {
-    const s = (hand === 'r') === this.direction > 0 ? 'r' : 'l', wrist = this.joint(`hand_${s}`), z = this.joint(`middle_01_${s}`).sub(wrist), y = this.joint(`index_01_${s}`).sub(this.joint(`pinky_01_${s}`)), at = wrist.addScaledVector(z, 0.8), x = y.clone().cross(z).normalize();
-    this.grip.position.copy(at); this.grip.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, z.clone().cross(x).normalize(), z.normalize())); this.grip.updateMatrixWorld(true);
+    const s = (hand === 'r') === this.direction > 0 ? 'r' : 'l', { rig } = this.puppet.figure, { fingers } = rig.arms, turn = new Quaternion().setFromRotationMatrix(this.puppet.turned.matrixWorld).multiply(rig.turn(`hand_${s}`, new Quaternion())), y = fingers.axis(s, 'thumb'), z = fingers.axis(s, 'along');
+    this.grip.position.fromArray(fingers.rest(s).hold as number[]).applyQuaternion(turn).add(this.joint(`hand_${s}`)); this.grip.quaternion.copy(turn).multiply(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(y.clone().cross(z), y, z))); this.grip.updateMatrixWorld(true);
     return this.grip;
   }
   addTo() { /* nobody looks */ }

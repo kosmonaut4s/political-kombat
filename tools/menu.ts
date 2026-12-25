@@ -4,7 +4,7 @@ import '@fontsource/barlow-condensed/latin-700-italic.css';
 import { Vector3 } from 'three';
 import { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId } from '@/game/rendering/quality';
-import { loadMotion } from '@/game/animation/motion';
+import { loadMotion, motion } from '@/game/animation/motion';
 import { Performer } from '@/game/cinematic/Performer';
 import { Theatre } from '@/game/cinematic/Theatre';
 import type { Framing, Room } from '@/game/cinematic/CameraDirector';
@@ -182,4 +182,34 @@ async function knees(o: { ids: string[]; clips: string[] }) {
   th.dispose();
   return out;
 }
-Object.assign(window, { walk, menu, look, knees, things, scene, story, menuReady: true });
+interface Gaits { w: number; h: number; quality?: QualityId; /** a row each: who, which gait and how fast, with the arms of another pose if need be */ rows: { id: string; gait: string; pace?: number; arms?: string }[]; side?: number; front?: number }
+/** One whole cycle of a gait per row, with a camera that walks along: first from the side, then from the front. */
+async function gaits(o: Gaits) {
+  const side = o.side ?? 8, front = o.front ?? 4, cols = side + front, sheet = document.createElement('canvas'), g = sheet.getContext('2d')!, info: string[] = [];
+  size({ w: o.w, h: o.h, cols, every: 1, count: 1, quality: o.quality });
+  await loadMotion();
+  const th = await Theatre.open(gr, { arena: 'regierungsviertel', first: { at: [0, 1, 0], yaw: 0, pitch: 3, wide: 4, high: 2, fov: 30 } }), { cam } = th.director;
+  th.idle.zest = 0; sheet.width = o.w * cols; sheet.height = o.h * o.rows.length;
+  for (const id of new Set(o.rows.map((r) => r.id))) th.enter(await th.hire(id, 0));
+  for (const [n, row] of o.rows.entries()) {
+    const p = th.who(row.id)!, m = motion(row.gait)!, pace = row.pace ?? 1;
+    for (const q of th.cast) { q.visible = q === p; q.gaze = null; }
+    p.place(-4.5, 0, Math.PI / 2); p.walk({ path: [{ x: 8, z: 0 }], gait: row.gait as never, pace, arms: row.arms });
+    const go = () => { p.gaze = null; th.update(STEP); }; // whoever is measured does not look round
+    for (let t = 0; t < 1.7; t += STEP) go();
+    const every = m.n / m.fps / pace / side;
+    for (let i = 0, t = 0; i < cols; i++) {
+      for (const end = i < side ? i * every : (1 + (i - side) / front) * every * side; t < end - 1e-6; t += STEP) go();
+      const { x } = p, k = p.view.model.rig.scale;
+      if (i < side) cam.position.set(x, 1.02 * k, 4.6 * k); else cam.position.set(x + 4.6 * k, 1.02 * k, 0.9);
+      cam.fov = 26; cam.aspect = o.w / o.h; cam.lookAt(x, 0.93 * k, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      th.draw(); g.drawImage(canvas, 0, 0, canvas.width, canvas.height, i * o.w, n * o.h, o.w, o.h);
+    }
+    g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(`${row.id} ${row.gait} ${p.speed.toFixed(2)} m/s`, 5, n * o.h + 15);
+    info.push(`${row.gait} ${(m.dist ?? 0).toFixed(2)} m ${(m.n / m.fps).toFixed(2)} s`);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  th.dispose();
+  return { url: sheet.toDataURL('image/jpeg', 0.9), info };
+}
+Object.assign(window, { walk, gaits, menu, look, knees, things, scene, story, menuReady: true });

@@ -162,10 +162,11 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
 
   // ---------------------------------------------------------------- photographers and their flashes
   const extras: Extra[] = [], tips: [number, number, number][] = [];
-  const person = (x: number, y: number, z: number, flash: number, kind: Extra['kind'] = rng.chance(0.72) ? 'photo' : 'note') => {
-    const ry = aim(x, z, rng.range(-1.5, 1.5)), k = 0.93 + rng.next() * 0.13;
-    extras.push({ x, y, z, ry, s: k, kind });
-    if (kind === 'photo' && rng.chance(flash)) tips.push([x + Math.sin(ry) * 0.24, y + 1.76 * k, z + Math.cos(ry) * 0.24]);
+  const person = (x: number, y: number, z: number, flash: number, kind: Extra['kind'] = rng.chance(0.72) ? 'photo' : rng.chance(0.5) ? 'ask' : 'write') => {
+    const ry = aim(x, z, rng.range(-1.5, 1.5)), k = 0.93 + rng.next() * 0.13, flashes = kind === 'photo' && rng.chance(flash);
+    // whoever does not take a picture right now looks at the last one
+    extras.push({ x, y, z, ry, s: k, kind: kind === 'photo' && !flashes ? 'check' : kind });
+    if (flashes) tips.push([x + Math.sin(ry) * 0.24, y + 1.76 * k, z + Math.cos(ry) * 0.24]);
   };
   for (const s of [-1, 1]) {
     for (const [i, [x, z]] of [[3.9, -4.4], [4.75, -4.7], [5.4, -4.15], [6.1, -4.75], [6.6, -3.75], [7.3, -4.3], [7.7, -3.3]].entries()) person(s * (x + rng.range(-0.1, 0.1)), 0, z, 0.9, i < 2 ? 'photo' : undefined);

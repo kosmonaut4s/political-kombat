@@ -137,7 +137,8 @@ export const FIGURES = {
   windstoss: {
     tint: GREEN, life: 0.7, shake: 0.45, twist: 0.6,
     cast(b, c) { const { a } = c, w = smooth(0, 0.5, c.p) * (1 - smooth(0.25, 0.8, c.s)) * c.k; column(b, p.set(a.floor.x, Math.max(0, a.floor.y - 0.5), a.floor.z), w, c.c, 0.55, 2.3, -9); b.leaves(body(a), 22, 0.75, 2.2, c.c, 0.06, -7); b.kit.ring(p.set(c.from.x, 0.03, 0), 0.6 + 0.9 * ease(c.s * 2), c.c.main, w, FLOOR, 0, 1.6); swoosh(b, c, 0.13, 1); b.lamp(c.c.main, a.chest, 6 * w); },
-    hit: both(boom({ rings: 2, floor: 2, rough: 1.6 }), (b, h) => { column(b, p.set(h.foe.floor.x, 0, 0), (1 - h.u) ** 1.3 * h.k, h.c, 0.6, 2.4, -10, 30); throwing(b, h, 'leaf', ['#42eea9', '#a7ff6c', '#2f9a55'], 18, 0.12, 0, 2.2, 3.4); }),
+    // the fist flies on over small people: what lights them up is the whirl they stand in
+    hit: both(boom({ rings: 2, floor: 2, rough: 1.6 }), (b, h) => { column(b, p.set(h.foe.floor.x, 0, 0), (1 - h.u) ** 1.3 * h.k, h.c, 0.6, 2.4, -10, 30); b.lamp(h.c.main, p.set(h.foe.chest.x, h.foe.chest.y, 0.14), 6 * h.k * (1 - h.u) ** 3); throwing(b, h, 'leaf', ['#42eea9', '#a7ff6c', '#2f9a55'], 18, 0.12, 0, 2.2, 3.4); }),
   },
   heiz: {
     tint: FIRE, life: 1.15, shake: 0.9, punch: 0.8, dim: [0.18, 0.25],

@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 669 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 702 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
 | Kamera | `npm test` | Teil der Logiktests: beide Kämpfer bleiben in jeder Lage im Bild, auch im Hochformat und über den Touch-Knöpfen |
 | Inszenierung | `npm test` | Teil der Logiktests: Gangarten, Wege ohne Zusammenstoß, Kamerafahrten, Kampfeinstieg, Finale und Figurenvorstellung; Überspringen führt zum selben Endzustand |
@@ -12,6 +12,8 @@
 | Schritte | `npm test` | Teil der Logiktests: ein Klang je Aufsetzen, Stille im Stand, lauter und tiefer bei schweren Körpern |
 | Skill-Labor | `npm test` | Teil der Logiktests: alle 16 Moves des Effektlabors mit Phasen, Trefferpause und echten Trefferzonen |
 | Armhaltung | `npm test` | Teil der Logiktests, rechnet mit den echten GLB-Dateien: Aufnahmen vollständig und ohne Sprung am Schleifenende, keine Pose wie ein verbotener Gruß (24 Blickrichtungen) |
+| Hände | `npm test` | Teil der Logiktests (`hands.test.ts`), misst an der echten Haut: natürliche Proportionen an allen fünfzehn Figuren; elf Stellungen der Hand und alle Wechsel dazwischen, langsam und schnell, ohne dass ein Finger mehr als 3 mm im anderen steckt; nie ganz still, nie ganz gleich |
+| Hintergrundleute | `npm test` | Teil der Logiktests (`people.test.ts`): Hände in der richtigen Größe mit einzelnen Fingern, Arme, die ihre Länge behalten, nie ein einzelner gestreckter erhobener Arm, keine Hand im eigenen Körper |
 | Kontakt | `npm test` | Teil der Logiktests: Jeder Treffer der Simulation berührt im Bild den Körper des Gegners, der Konter hält Faust oder Fuß fest, Baerbock landet auf den Schultern, Hämmer treffen mit dem Kopf, schlagen auf den Boden und werden von einer Deckung aufgehalten |
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
@@ -27,40 +29,52 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 
 | Nr. | Situation | Messung | schlechtester Wert / Grenze |
 | --- | --- | --- | --- |
-| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 4,3 / 4,5 cm |
-| | | Oberarm im Rumpf (Achselfalte) | 8,1 / 8,5 cm |
-| | | dasselbe, wenn die Deckung den Schlag stoppt | 9,6 / 10 cm |
-| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 4,9 / 5 · 4,2 / 5 · 5,0 / 6,5 cm |
-| | | verdeckter Teil der Hand | 21 / 25 % an Rumpf und Kopf, sonst 23 / 35 % |
-| 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 6,0 / 6,5 · 4,3 / 5,5 · 6,7 / 8 cm |
-| 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 6,3 / 6,5 cm |
+| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 3,7 / 4,5 cm |
+| | | Oberarm im Rumpf (Achselfalte) | 8,3 / 8,5 cm |
+| | | dasselbe, wenn die Deckung den Schlag stoppt | 3,9 / 10 cm |
+| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,8 / 5,5 · 4,8 / 5 · 4,6 / 5 · 4,0 / 6,5 cm |
+| | | verdeckter Teil der Hand | 25 / 25 %, im anderen Arm 30 / 35 % |
+| 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 5,0 / 6,5 · 4,3 / 5,5 · 6,8 / 8 cm |
+| 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 5,4 / 6,5 cm |
 | 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 83 / 88° |
 | 6 | Füße gleiten | Stehen, Ducken, Blocken, Springen | 0,4 / 1 cm je Bild |
-| | | Gehen (Zehen beim Abdrücken) | 1,1 / 1,6 cm je Bild |
+| | | Gehen (Zehen beim Abdrücken) | 1,2 / 1,6 cm je Bild |
 | | | Stehen dicht am Gegner, Ausweichen | 5,7 / 6 cm je Bild |
-| | | Umdrehen nach dem Vorbeitauchen | 7,4 / 8 cm je Bild |
+| | | Umdrehen nach dem Vorbeitauchen | 7,1 / 8 cm je Bild |
 | | | Angriff, Rennen, Treffer, Sturz | 8,0 / 9,5 cm je Bild |
-| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 32 / 36 · 67 / 75 · 42 / 46 cm je Bild |
-| | | Auftritt und Siegerpose | 23 / 30 cm je Bild |
-| | | hin und wieder zurück (Zittern): Angriff, sonst | 10,3 / 12 · 8,7 / 10 cm |
-| | | Hüfte: Absprung und Sturz, sonst | 23 / 25 · 15 / 16 cm je Bild |
-| 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 14,6 / 15 cm |
-| | | Spezialangriff, Landung auf den Schultern | 14,1 / 20 cm |
-| | | Vorbeitauchen am Gegner | 16,7 / 18 cm |
+| | | beide Füße über dem Boden, ohne zu springen | 7,6 / 8 cm |
+| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 38,8 / 46 cm je Bild |
+| | | Auftritt und Siegerpose | 28,2 / 30 cm je Bild |
+| | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 7,9 / 10 cm |
+| | | Hüfte: Absprung und Sturz, sonst | 23,1 / 25 · 14,7 / 16 cm je Bild |
+| 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 12,4 / 15 cm |
+| | | Spezialangriff, Landung auf den Schultern | 16,2 / 20 cm |
+| | | Vorbeitauchen am Gegner | 13,8 / 18 cm |
 | | | Wurf (Körper an Körper) | 28,8 / 30 cm |
 | 9 | Effekte lösen sich von den Figuren | `tests/unit/skills.test.ts` | 116 Tests |
 | 10 | Treffer passen nicht zur Trefferzone | `tests/unit/contact.test.ts` | 25 Tests |
-| 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 15 / 23 cm |
-| | | Zeit bis zum Ausfallschritt, auf einem Bein | 35 / 36 · 15 / 20 Bilder |
-| | | dasselbe benommen vor einem Schlusswort | 56 / 60 · 45 / 52 Bilder |
+| 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 18,7 / 23 cm |
+| | | Zeit bis zum Ausfallschritt, auf einem Bein | 24 / 36 · 13 / 20 Bilder |
+| | | dasselbe benommen vor einem Schlusswort | 54 / 60 · 45 / 52 Bilder |
 
-Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt. Das Vorbeitauchen am Gegner hat eigene Grenzen, weil Berührung dabei dazugehört. „Auf einem Bein“ zählt jetzt jeden Fuß einzeln, vorher galten auch mehrere Schritte nacheinander als einer; die Grenze sank deshalb von 38 auf 20 Bilder.
+Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt. Das Vorbeitauchen am Gegner hat eigene Grenzen, weil Berührung dabei dazugehört. „Auf einem Bein“ zählt jetzt jeden Fuß einzeln, vorher galten auch mehrere Schritte nacheinander als einer; die Grenze sank deshalb von 38 auf 20 Bilder. In 0.5.2 blieben alle Grenzen, wie sie waren. Beim liegenden Körper zählen Jackenschöße und lange Haare aber nicht mehr mit, weil der Shader sie auf den Boden legt (`uGround` in `cloth.ts`). Der Wert ist deshalb nicht mit den 6,3 cm aus 0.5.1 vergleichbar, und das Ausbreiten selbst misst die Prüfung nicht.
 
-Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, bei der Hand am Kopf nur einen Millimeter. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
+Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, an der Achselfalte, am Kopf und am Bein nur rund zwei Millimeter. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
 
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
 ## Von Hand geprüft
+
+Für 0.5.2, auf Bildern aus dem Spiel selbst:
+
+* Schultern und Kampfhaltungen aller fünfzehn Figuren, dazu Hände und Haltung im Stand als Bogen mit allen Figuren (`tools/hands.html`)
+* Ärmelenden aller fünfzehn Figuren aus der Nähe
+* Gang und Lauf: alle fünfzehn Gangarten für Menü, Auswahl und Story von der Seite und von vorn, dazu Gehen vorwärts und rückwärts und Rennen im Kampf bei Merz, Baerbock und Söder
+* letzter Durchgang vor der Veröffentlichung: alle fünfzehn Figuren von vorn, von beiden Seiten schräg, von der Seite und von hinten, jeweils in Kampfhaltung, im lockeren Stand und mit verschränkten Armen, dazu beide Hände aus der Nähe und die neuen Porträts
+* waagerecht gehobene Arme bei neun Figuren, bei sechs davon neben derselben Haltung in 0.5.1
+* Merkels Spezialangriff mit der neuen Raute
+
+Vor 0.5.2:
 
 Bildschirmaufnahmen in Chromium: alle Menüs bei 1280×720, 844×390 (Handy quer), 667×331 (kleines iPhone quer), 390×844 (Handy hoch) und 1180×820 (Tablet), alle sechs Arenen, alle Spezialangriffe und die fünf Arten von Schlussworten.
 
@@ -81,6 +95,7 @@ Außerdem in WebKitGTK 2.52 (gleiche Browserfamilie wie Safari, aber nicht Safar
 * 0.2.0, jeweils in MEDIUM und HIGH: Menü, Auswahl, Laufen, Treffer, Spezialangriff, Pause, keine Fehlermeldungen
 * 0.3.0, WebKitGTK in MEDIUM und Firefox in HIGH: alle 45 Spezialangriffe und zwei Schlussworte je Figur, keine ungültigen Bildpunkte, keine Fehlermeldungen. Nach dem letzten Umbau der Stürze noch einmal als Stichprobe mit je zwei Figuren
 * 0.5.0, WebKitGTK in MEDIUM und Firefox in HIGH: alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte, keine ungültigen Bildpunkte, keine Fehlermeldungen. Dazu in jedem der beiden Browser die ersten 27 Sekunden von acht Story-Szenen, zusammen 13 der 20 Szenen
+* 0.5.2 als Stichprobe mit den neuen Händen und Schultern: WebKitGTK in MEDIUM mit Selenskyj, Baerbock, Merkel und Lindner, Firefox in HIGH mit Putin, Weidel, Söder und Wagenknecht, je drei Spezialangriffe und zwei Schlussworte. Keine ungültigen Bildpunkte, keine Meldungen
 
 Solche Durchläufe haben schon drei Fehler gezeigt, die in Chromium nicht auffielen: grelle Linien (behoben in 0.1.1), einen Hinweis auf eine neue Fassung beim ersten Besuch (behoben in 0.2.0) und einzelne schwarze Bildpunkte am Mund, weil allen fünfzehn Modellen an wenigen Eckpunkten die Oberflächenrichtung fehlte (in 0.5.0 beim Laden ergänzt, seit 0.5.1 in den Dateien selbst).
 
@@ -105,7 +120,7 @@ Der allererste Besuch, bei dem noch nichts auf dem Gerät liegt, wurde über ein
 
 ## Zeichenaufwand
 
-Dreiecke und Zeichenaufrufe je Bild, gemessen mit `tools/fight.html` und `tools/menu.html` in Bildgröße eines quer gehaltenen Handys (915×412 Punkte, MEDIUM mit 1,5-facher Auflösung). Das sagt, was ein Gerät zeichnen muss, nicht wie schnell es das schafft.
+Dreiecke und Zeichenaufrufe je Bild, gemessen mit `tools/fight.html` und `tools/menu.html` in Bildgröße eines quer gehaltenen Handys (915×412 Punkte, MEDIUM mit 1,5-facher Auflösung). Das sagt, was ein Gerät zeichnen muss, nicht wie schnell es das schafft. Die Werte stammen aus 0.5.0. Die neuen Hände und die Hände der Hintergrundleute sind darin noch nicht enthalten.
 
 | Szene | MEDIUM | LOW |
 |---|---|---|
@@ -116,7 +131,7 @@ Am großen Bildschirm (1920×1080, HIGH) sind es im Kampf rund 212.000 Dreiecke,
 
 ## Grafikspeicher
 
-Gezählt werden alle Texturen, Netze und Bildpuffer, die das Spiel anlegt und wieder freigibt. Was der Treiber zusätzlich verbraucht, ist nicht dabei. Höchste Werte:
+Gezählt werden alle Texturen, Netze und Bildpuffer, die das Spiel anlegt und wieder freigibt. Was der Treiber zusätzlich verbraucht, ist nicht dabei. Höchste Werte, gemessen in 0.5.0, also vor den neuen Händen:
 
 | Szene | LOW, 915×412 | MEDIUM, 915×412 bei 1,5-facher Auflösung | HIGH, 1920×1080 |
 |---|---|---|---|
@@ -139,6 +154,7 @@ Zwei Dinge blieben liegen: die Umgebungsspiegelung der Auswahl (4 MB je Besuch) 
 * Bildrate auf echten Grafikkarten
 * echte Gamepads (in den Browser-Tests läuft ein nachgebildeter Controller nach Web-Standard mit)
 * Klang mit den eigenen Ohren; gemessen wurden Lautstärke, Übersteuerung und Aussetzer
+* Hände, Schultern und Gang neben Aufnahmen echter Menschen; beurteilt wurden sie nach üblichen Körpermaßen und nach Augenmaß
 
 ## Prüfliste für echte Geräte
 

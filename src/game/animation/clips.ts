@@ -90,25 +90,27 @@ const FISTS: PosePatch = { lWr: 0, rWr: 0, lFist: 1, rFist: 1 };
  * The two straight punches. The push comes out of the rear foot, whose heel turns out, the pelvis turns by about ninety degrees with
  * the shoulder in front of the chin, and the other fist comes back to the cheek.
  */
-const PUNCH_R: PosePatch = { ...FISTS, hipYaw: 34, spYaw: 22, chYaw: 11, hipZ: 0.15, hipY: -0.12, hipP: 5, spP: 13, spR: -3, rhX: 0, rhY: -0.04, rhZ: 0.75, rEl: 0.5, rRoll: 75, rsFw: 8, rsUp: 7, rfP: 48, rfYaw: -10, rfZ: -0.26, lfZ: 0.37, lKn: 0.1, lhX: 0.14, lhY: -0.04, lhZ: 0.15, lEl: 0.05, lsFw: -14, hdP: 10, hdYaw: -7, hdR: -5 };
-const PUNCH_L: PosePatch = { ...FISTS, hipYaw: -64, spYaw: -17, chYaw: -8, hipZ: 0.1, hipY: -0.095, hipP: 5, spP: 9, spR: 2, lhX: 0, lhY: -0.035, lhZ: 0.73, lEl: 0.45, lRoll: 75, lsFw: 7, lsUp: 6, lfZ: 0.4, rfP: 28, rfZ: -0.27, rhX: -0.15, rhY: -0.03, rhZ: 0.14, rEl: 0.05, rsFw: -8, hdP: 10, hdYaw: 3, hdR: 3 };
+const PUNCH_R: PosePatch = { ...FISTS, hipYaw: 32, spYaw: 18, chYaw: 8, hipZ: 0.15, hipY: -0.12, hipP: 5, spP: 13, spR: -3, rhX: 0, rhY: -0.04, rhZ: 0.75, rEl: 0.5, rRoll: 75, rsFw: 8, rsUp: 7, rfP: 48, rfYaw: -10, rfZ: -0.26, lfZ: 0.37, lKn: 0.1, lhX: 0.18, lhY: -0.06, lhZ: 0.06, lEl: 0, lsFw: 0, hdP: 10, hdYaw: -7, hdR: -5 };
+const PUNCH_L: PosePatch = { ...FISTS, hipYaw: -54, spYaw: -13, chYaw: -5, hipZ: 0.1, hipY: -0.095, hipP: 5, spP: 9, spR: 2, lhX: 0, lhY: -0.035, lhZ: 0.73, lEl: 0.45, lRoll: 75, lsFw: 7, lsUp: 6, lfZ: 0.4, rfP: 28, rfZ: -0.27, rhX: -0.19, rhY: -0.05, rhZ: 0.07, rEl: 0, rsFw: 0, hdP: 10, hdYaw: 3, hdR: 3 };
 
 const ATTACKS: Record<string, ClipFn | Blow> = {
   jab: { at: 0.32, mass: 0.2, coil: { ...FISTS, hipYaw: -33, spYaw: 2, hipZ: -0.025, hipY: -0.095, lhX: 0.11, lhY: -0.14, lhZ: 0.27, lEl: 0.1, lsFw: -10, rhX: -0.17, rhY: -0.02, rhZ: 0.15, rsFw: 4 }, hit: PUNCH_L },
-  cross: { at: 0.4, mass: 0.45, coil: { ...FISTS, hipYaw: -56, spYaw: -7, chYaw: -6, hipZ: -0.045, hipY: -0.105, spP: 8, rhX: -0.24, rhY: -0.1, rhZ: 0.07, rEl: 0.4, rsFw: -14, lhX: 0.08, lhY: -0.07, lhZ: 0.42, rfP: 8, hdP: 5 }, hit: PUNCH_R },
+  cross: { at: 0.4, mass: 0.45, coil: { ...FISTS, hipYaw: -56, spYaw: -7, chYaw: -6, hipZ: -0.045, hipY: -0.105, spP: 8, rhX: -0.2, rhY: -0.07, rhZ: 0.03, rEl: 0, rsFw: -10, lhX: 0.08, lhY: -0.07, lhZ: 0.42, rfP: 8, hdP: 5 }, hit: PUNCH_R },
   // the forearm folds up, the point of the elbow cuts across the jaw
   elbow: {
     at: 0.42, mass: 0.6,
     coil: { ...FISTS, hipYaw: -62, spYaw: -14, chYaw: -8, hipZ: -0.05, hipY: -0.13, spP: 10, rhX: -0.25, rhY: -0.03, rhZ: 0.04, rEl: 1, rsFw: -16, rsUp: 8, lhX: 0.09, lhY: -0.08, lhZ: 0.4, rfP: 10, lKn: 0.1 },
-    hit: { ...FISTS, hipYaw: 50, spYaw: 30, chYaw: 14, hipZ: 0.17, hipY: -0.14, hipP: 5, spP: 12, spR: -5, rhX: 0.06, rhY: -0.13, rhZ: 0.3, rEl: 1.7, rRoll: 25, rsFw: 12, rsUp: 14, rfP: 52, rfYaw: 0, rfZ: -0.24, lfZ: 0.42, lKn: 0.1, lhX: 0.17, lhY: -0.02, lhZ: 0.13, lEl: 0.05, lsFw: -12, hdP: 8, hdYaw: -14 },
-    on: { ...FISTS, hipYaw: 62, spYaw: 36, chYaw: 17, hipZ: 0.19, hipY: -0.14, hipP: 5, spP: 15, spR: -8, rhX: 0.13, rhY: -0.16, rhZ: 0.27, rEl: 1.6, rRoll: 25, rsFw: 12, rsUp: 12, rfP: 56, rfYaw: 8, rfZ: -0.22, lfZ: 0.42, lKn: 0.1, lhX: 0.2, lhY: -0.05, lhZ: 0.1, lEl: 0.05, lsFw: -14, hdP: 8, hdYaw: -12 },
+    // the fist stays in front of the chest while that comes round
+    load: { ...FISTS, hipYaw: -11, spYaw: 5, chYaw: 1, hipZ: 0.06, hipY: -0.135, hipP: 2, spP: 11, spR: -2, rhX: 0.02, rhY: -0.1, rhZ: 0.17, rEl: 1.15, rRoll: 12, rsFw: -2, rsUp: 11, rfP: 31, lfZ: 0.38, lKn: 0.1, lhX: 0.14, lhY: -0.07, lhZ: 0.22, lEl: 0, hdP: 8, hdYaw: -10 },
+    hit: { ...FISTS, hipYaw: 40, spYaw: 24, chYaw: 11, hipZ: 0.17, hipY: -0.14, hipP: 5, spP: 12, spR: -5, rhX: 0.13, rhY: -0.12, rhZ: 0.17, rEl: 1.3, rRoll: 25, rsFw: 12, rsUp: 14, rfP: 52, rfYaw: 0, rfZ: -0.24, lfZ: 0.42, lKn: 0.1, lhX: 0.19, lhY: -0.06, lhZ: 0.05, lEl: 0, lsFw: 0, hdP: 8, hdYaw: -14 },
+    on: { ...FISTS, hipYaw: 48, spYaw: 29, chYaw: 13, hipZ: 0.19, hipY: -0.14, hipP: 5, spP: 15, spR: -8, rhX: 0.17, rhY: -0.14, rhZ: 0.13, rEl: 1.2, rRoll: 25, rsFw: 12, rsUp: 12, rfP: 56, rfYaw: 8, rfZ: -0.22, lfZ: 0.42, lKn: 0.1, lhX: 0.2, lhY: -0.08, lhZ: 0.02, lEl: 0, lsFw: 0, hdP: 8, hdYaw: -12 },
   },
   // sits down on the rear leg, then the whole body unwinds; the fist flies past and drags the shoulder after it
   hook: {
     at: 0.5, mass: 1,
-    coil: { ...FISTS, hipYaw: -76, spYaw: -22, chYaw: -13, hipY: -0.17, hipZ: -0.09, hipX: -0.03, hipP: 6, spP: 14, spR: 5, rhX: -0.45, rhY: -0.2, rhZ: -0.08, rEl: 0.9, rsFw: -16, lhX: 0.05, lhY: -0.07, lhZ: 0.41, lsFw: 6, lfP: -5, rfP: 4, lKn: 0.1, rKn: 0.35, hdP: 4, hdYaw: 6 },
-    hit: { ...FISTS, hipYaw: 40, spYaw: 27, chYaw: 14, hipZ: 0.15, hipY: -0.13, hipP: 5, spP: 12, spR: -6, rhX: 0.02, rhY: 0, rhZ: 0.62, rEl: 1, rRoll: 40, rsFw: 10, rsUp: 12, rfP: 52, rfYaw: -4, rfZ: -0.24, lfZ: 0.36, lhX: 0.17, lhY: -0.05, lhZ: 0.13, lEl: 0.05, lsFw: -14, hdP: 6, hdYaw: -8, hdR: -4 },
-    on: { ...FISTS, hipYaw: 64, spYaw: 38, chYaw: 20, hipZ: 0.18, hipY: -0.14, hipP: 6, spP: 19, spR: -11, rhX: 0.23, rhY: -0.1, rhZ: 0.44, rEl: 0.9, rRoll: 40, rsFw: 12, rsUp: 6, rfP: 58, rfYaw: 12, rfZ: -0.21, lfZ: 0.36, lhX: 0.23, lhY: -0.18, lhZ: 0.08, lEl: 0.2, lsFw: -16, hdP: 10, hdYaw: 2, hdR: -8 },
+    coil: { ...FISTS, hipYaw: -68, spYaw: -14, chYaw: -6, hipY: -0.17, hipZ: -0.09, hipX: -0.03, hipP: 6, spP: 14, spR: 5, rhX: -0.45, rhY: -0.2, rhZ: -0.08, rEl: 0.9, rsFw: -16, lhX: 0.05, lhY: -0.07, lhZ: 0.41, lsFw: 6, lfP: -5, rfP: 4, lKn: 0.1, rKn: 0.35, hdP: 4, hdYaw: 6 },
+    hit: { ...FISTS, hipYaw: 25, spYaw: 12, chYaw: 4, hipZ: 0.15, hipY: -0.13, hipP: 5, spP: 12, spR: -6, rhX: 0.02, rhY: 0, rhZ: 0.62, rEl: 1, rRoll: 40, rsFw: 10, rsUp: 12, rfP: 52, rfYaw: -4, rfZ: -0.24, lfZ: 0.36, lhX: 0.19, lhY: -0.07, lhZ: 0.06, lEl: 0, lsFw: 0, hdP: 6, hdYaw: -8, hdR: -4 },
+    on: { ...FISTS, hipYaw: 46, spYaw: 26, chYaw: 11, hipZ: 0.18, hipY: -0.14, hipP: 6, spP: 19, spR: -11, rhX: 0.23, rhY: -0.1, rhZ: 0.44, rEl: 0.9, rRoll: 40, rsFw: 12, rsUp: 6, rfP: 56, rfYaw: 6, rfZ: -0.21, lfZ: 0.36, lhX: 0.21, lhY: -0.15, lhZ: 0.03, lEl: 0, lsFw: 0, hdP: 10, hdYaw: 2, hdR: -8 },
   },
   // the knee first, then the heel goes through the opponent while the trunk lies back
   frontkick: {
@@ -120,10 +122,10 @@ const ATTACKS: Record<string, ClipFn | Blow> = {
   // turns on the ball of the standing foot until its heel points at the opponent; trunk and arms fall the other way as a counterweight
   roundhouse: {
     at: 0.32, mass: 1,
-    coil: { ...FISTS, hipYaw: -60, spYaw: -15, chYaw: -6, hipY: -0.13, hipZ: 0.02, spP: 14, lfX: 0.07, lfZ: 0.24, lfYaw: 38, rhX: -0.28, rhY: 0.02, rhZ: 0.17, rsFw: -8, lhX: 0.03, lhY: -0.07, lhZ: 0.4, rfP: 34, rfZ: -0.32 },
-    load: { ...FISTS, hipYaw: 26, hipR: -14, hipY: -0.03, hipZ: 0.08, spYaw: 12, spR: -8, spP: 8, lfX: 0.03, lfZ: 0.1, lfYaw: 82, lfP: 12, rfX: -0.3, rfY: 0.74, rfZ: 0.16, rfP: 42, rKn: -1.1, rhX: -0.3, rhY: -0.06, rhZ: 0.22, lhX: 0.12, lhY: -0.03, lhZ: 0.28 },
-    hit: { ...FISTS, hipY: 0, hipYaw: 88, hipR: -32, hipP: -3, hipZ: 0.17, spP: 3, spYaw: -24, spR: -20, hdP: -4, hdYaw: 10, hdR: -10, rfX: 0.05, rfY: 1.38, rfZ: 0.9, rfP: 48, rKn: -2.2, lfX: 0.02, lfZ: 0.05, lfYaw: 122, lfP: 18, rhX: -0.42, rhY: -0.4, rhZ: -0.04, rEl: 0.8, rsFw: -10, lhX: 0.12, lhY: -0.02, lhZ: 0.24, lEl: 0.1 },
-    on: { ...FISTS, hipY: 0, hipYaw: 112, hipR: -30, hipP: -2, hipZ: 0.15, spP: 4, spYaw: -18, spR: -18, hdP: -2, hdYaw: 12, hdR: -8, rfX: 0.42, rfY: 1.26, rfZ: 0.74, rfP: 48, rKn: -2.1, lfX: 0.02, lfZ: 0.05, lfYaw: 134, lfP: 20, rhX: -0.46, rhY: -0.34, rhZ: 0.02, rEl: 0.8, rsFw: -12, lhX: 0.14, lhY: -0.06, lhZ: 0.24, lEl: 0.1 },
+    coil: { ...FISTS, hipYaw: -60, spYaw: -15, chYaw: -6, hipY: -0.13, hipZ: 0.02, spP: 14, lfX: 0.07, lfZ: 0.24, lfYaw: 38, rhX: -0.27, rhY: -0.02, rhZ: 0.08, rsFw: -4, lhX: 0.03, lhY: -0.07, lhZ: 0.4, rfP: 34, rfZ: -0.32 },
+    load: { ...FISTS, hipYaw: 26, hipR: -14, hipY: -0.03, hipZ: 0.08, spYaw: 12, spR: -8, spP: 8, lfX: 0.03, lfZ: 0.1, lfYaw: 82, lfP: 12, rfX: -0.3, rfY: 0.74, rfZ: 0.16, rfP: 42, rKn: -1.1, rhX: -0.29, rhY: -0.1, rhZ: 0.34, lhX: 0.13, lhY: -0.05, lhZ: 0.24, lEl: 0 },
+    hit: { ...FISTS, hipY: 0, hipYaw: 88, hipR: -32, hipP: -3, hipZ: 0.17, spP: 3, spYaw: -24, spR: -20, hdP: -4, hdYaw: 10, hdR: -10, rfX: 0.05, rfY: 1.38, rfZ: 0.9, rfP: 48, rKn: -2.2, lfX: 0.02, lfZ: 0.05, lfYaw: 122, lfP: 18, rhX: -0.28, rhY: -0.17, rhZ: 0.5, rEl: 0.4, rsFw: -8, lhX: 0.18, lhY: -0.05, lhZ: 0.08, lEl: 0 },
+    on: { ...FISTS, hipY: 0, hipYaw: 112, hipR: -30, hipP: -2, hipZ: 0.15, spP: 4, spYaw: -18, spR: -18, hdP: -2, hdYaw: 12, hdR: -8, rfX: 0.42, rfY: 1.26, rfZ: 0.74, rfP: 48, rKn: -2.1, lfX: 0.02, lfZ: 0.05, lfYaw: 134, lfP: 20, rhX: -0.28, rhY: -0.17, rhZ: 0.5, rEl: 0.4, rsFw: -10, lhX: 0.2, lhY: -0.08, lhZ: 0, lEl: 0 },
     draw: { ...FISTS, hipYaw: 34, hipR: -8, hipZ: 0.06, spYaw: 0, spR: -4, spP: 10, rfX: -0.22, rfY: 0.5, rfZ: 0.26, rfP: 28, rKn: -0.6, lfX: 0.05, lfZ: 0.1, lfYaw: 62, lfP: 6, lhX: 0.14, lhY: -0.1, lhZ: 0.28, rhX: -0.3, rhY: -0.2, rhZ: 0.12 },
   },
   crouchjab: { at: 0.32, mass: 0.2, base: CROUCH, coil: { hipYaw: -26, lhX: 0.12, lhY: -0.1, lhZ: 0.22, lsFw: -10, hipZ: -0.06 }, hit: { ...FISTS, hipYaw: -64, spYaw: -16, chYaw: -8, spP: 28, lhX: 0, lhY: 0, lhZ: 0.7, lEl: 0.45, lRoll: 75, lsFw: 7, lsUp: 6, hipZ: 0.05, lfZ: 0.3, rfP: 46, rhX: -0.13, rhY: -0.04, rhZ: 0.17, rsFw: -8 } },
@@ -189,7 +191,7 @@ const ATTACKS: Record<string, ClipFn | Blow> = {
   palm: {
     at: 0.42, mass: 0.7,
     coil: { hipYaw: -62, spYaw: -12, hipY: -0.16, hipZ: -0.04, spP: 6, rhX: -0.26, rhY: -0.34, rhZ: -0.03, rRoll: -50, rFist: 0, rsFw: -14, lhX: 0.02, lhY: -0.02, lhZ: 0.42, lWr: -50, lFist: 0 },
-    hit: { hipYaw: 36, hipY: -0.2, hipZ: 0.25, spP: 15, spYaw: 25, chYaw: 9, rhX: 0, rhY: -0.08, rhZ: 0.71, rEl: 0.3, rRoll: -20, rWr: -72, rFist: 0, rsFw: 8, lhX: 0.22, lhY: -0.4, lhZ: 0, lWr: 0, lFist: 1, lsFw: -12, lfZ: 0.5, lKn: 0.1, rfP: 42, rfYaw: -16, rfZ: -0.35 },
+    hit: { hipYaw: 36, hipY: -0.2, hipZ: 0.25, spP: 15, spYaw: 25, chYaw: 9, rhX: 0, rhY: -0.1, rhZ: 0.71, rEl: 0.3, rRoll: -20, rWr: -72, rFist: 0, rsFw: 8, lhX: 0.22, lhY: -0.4, lhZ: 0, lWr: 0, lFist: 1, lsFw: -12, lfZ: 0.5, lKn: 0.1, rfP: 42, rfYaw: -16, rfZ: -0.35 },
   },
   // ---------------------------------------------------------------- specials
   cast: atk(
@@ -198,8 +200,8 @@ const ATTACKS: Record<string, ClipFn | Blow> = {
   ),
   raute: (t) => [
     [0, {}],
-    [t.s * 0.55, { hipYaw: -12, hipY: -0.03, spP: -2, spYaw: 0, hdP: 4, lhX: 0.12, lhY: -0.36, lhZ: 0.27, rhX: -0.12, rhY: -0.36, rhZ: 0.27, lEl: 0.55, rEl: 0.55, lRoll: -14, rRoll: -14, lWr: 0, rWr: 0, lFist: 0.05, rFist: 0.05 }, 'out'],
-    [t.s * 0.8, { hipYaw: -12, hipY: -0.05, spP: -4, spYaw: 0, hdP: 6, lhX: 0.12, lhY: -0.33, lhZ: 0.24, rhX: -0.12, rhY: -0.33, rhZ: 0.24, lEl: 0.55, rEl: 0.55, lRoll: -14, rRoll: -14, lWr: 0, rWr: 0, lFist: 0.05, rFist: 0.05 }],
+    [t.s * 0.55, { hipYaw: -12, hipY: -0.03, spP: -2, spYaw: 0, hdP: 4, lhX: 0.12, lhY: -0.36, lhZ: 0.27, rhX: -0.12, rhY: -0.36, rhZ: 0.27, lEl: 1, rEl: 1, lRoll: 32, rRoll: 32, lWr: 45, rWr: 45, lFist: 0.05, rFist: 0.05 }, 'out'],
+    [t.s * 0.8, { hipYaw: -12, hipY: -0.05, spP: -4, spYaw: 0, hdP: 6, lhX: 0.12, lhY: -0.33, lhZ: 0.24, rhX: -0.12, rhY: -0.33, rhZ: 0.24, lEl: 1, rEl: 1, lRoll: 32, rRoll: 32, lWr: 45, rWr: 45, lFist: 0.05, rFist: 0.05 }],
     [t.s, { hipYaw: -4, hipY: -0.13, hipZ: 0.14, spP: 14, spYaw: 0, lhX: 0.08, lhY: -0.2, lhZ: 0.58, rhX: -0.08, rhY: -0.2, rhZ: 0.58, lEl: 0.6, rEl: 0.6, lWr: -45, rWr: -45, lFist: 0.05, rFist: 0.05, rfP: 32 }, 'in'],
     [t.s + t.a + t.r * 0.3, { hipYaw: -4, hipY: -0.13, hipZ: 0.14, spP: 13, spYaw: 0, lhX: 0.09, lhY: -0.2, lhZ: 0.56, rhX: -0.09, rhY: -0.2, rhZ: 0.56, lEl: 0.6, rEl: 0.6, lWr: -45, rWr: -45, lFist: 0.05, rFist: 0.05, rfP: 32 }],
     [t.T, {}],
@@ -375,7 +377,7 @@ const OPEN: PosePatch = { lWr: 0, rWr: 0, lFist: 0.08, rFist: 0.08 }, CLOSED: Po
 const GREAT: Record<string, ClipFn> = {
   // lifts six columns out of the ground with both arms and pushes what the gate has gathered at the opponent
   torDerEinheit: (t) => {
-    const push: PosePatch = { ...OPEN, hipY: -0.19, hipZ: 0.2, hipYaw: -14, spYaw: 4, spP: 22, hdP: 4, lhX: 0.13, lhY: -0.05, lhZ: 0.63, rhX: -0.11, rhY: -0.07, rhZ: 0.64, lEl: 0.45, rEl: 0.45, lRoll: -20, rRoll: -20, lWr: -66, rWr: -66, lfZ: 0.48, rfZ: -0.36, rfP: 42, rfYaw: -28 };
+    const push: PosePatch = { ...OPEN, hipY: -0.19, hipZ: 0.2, hipYaw: -14, spYaw: 4, spP: 22, hdP: 4, lhX: 0.13, lhY: -0.135, lhZ: 0.62, rhX: -0.11, rhY: -0.15, rhZ: 0.63, lEl: 0.45, rEl: 0.45, lRoll: -20, rRoll: -20, lWr: -66, rWr: -66, lfZ: 0.48, rfZ: -0.36, rfP: 42, rfYaw: -28 };
     return [
       [0, {}],
       [t.s * 0.1, { ...OPEN, hipY: -0.19, hipYaw: -22, spYaw: 0, spP: 24, hdP: 12, lhX: 0.23, lhY: -0.5, lhZ: 0.26, rhX: -0.23, rhY: -0.5, rhZ: 0.24, lEl: 0.5, rEl: 0.5, lRoll: 80, rRoll: 80, lfX: 0.15, lfZ: 0.24, rfX: -0.18, rfZ: -0.24 }, 'io'],
@@ -384,7 +386,7 @@ const GREAT: Record<string, ClipFn> = {
       [t.s * 0.32, { ...OPEN, lFist: 0.6, rFist: 0.6, hipY: -0.29, hipYaw: -20, spYaw: 0, spP: 28, hdP: 2, lhX: 0.25, lhY: -0.52, lhZ: 0.33, rhX: -0.25, rhY: -0.52, rhZ: 0.31, lEl: 0.4, rEl: 0.4, lRoll: 90, rRoll: 90, lKn: 0.25, rKn: 0.3, lfX: 0.17, lfZ: 0.25, rfX: -0.2, rfZ: -0.25, rfP: 20 }, 'io'],
       [t.s * 0.64, { ...OPEN, hipY: -0.03, hipP: -6, hipYaw: -20, spYaw: 0, spP: -10, hdP: -14, lhX: 0.3, lhY: 0.08, lhZ: 0.36, rhX: -0.3, rhY: 0.08, rhZ: 0.34, lEl: 0.35, rEl: 0.35, lRoll: 75, rRoll: 75, lWr: -30, rWr: -30, lfX: 0.17, lfZ: 0.25, rfX: -0.2, rfZ: -0.25, rfP: 14 }, 'io'],
       [t.s * 0.87, { ...OPEN, hipY: -0.02, hipP: -8, hipZ: -0.06, hipYaw: -24, spYaw: 0, spP: -16, hdP: -8, lhX: 0.27, lhY: 0.13, lhZ: 0.2, rhX: -0.27, rhY: 0.13, rhZ: 0.17, lEl: 0.5, rEl: 0.5, lWr: -40, rWr: -40, lfX: 0.15, lfZ: 0.24, lfP: 8, rfX: -0.19, rfZ: -0.28, rfP: 20 }, 'out'],
-      ...channel(t, push, { ...push, hipZ: 0.12, spP: 14, lhZ: 0.52, rhZ: 0.52, lhY: -0.09, rhY: -0.11 }, { ...push, hipZ: 0.27, hipY: -0.24, spP: 30, lfZ: 0.56, lhY: 0, rhY: -0.02, rfP: 50 }, { hipZ: 0.24, spP: 26 }),
+      ...channel(t, push, { ...push, hipZ: 0.12, spP: 14, lhZ: 0.52, rhZ: 0.52, lhY: -0.13, rhY: -0.145 }, { ...push, hipZ: 0.27, hipY: -0.24, spP: 30, lfZ: 0.56, lhY: -0.165, rhY: -0.18, rfP: 50 }, { hipZ: 0.24, spP: 26 }),
     ];
   },
   // folds itself up, opens the arms like wings and beats them forward
@@ -459,8 +461,8 @@ const GREAT: Record<string, ClipFn> = {
       [t.s, clap, 'in'], [t.s + 7, apart, 'out'],
       [t.s + PULSE - 1, { ...apart, spP: -11, lhX: 0.54, rhX: -0.54 }, 'out'], [t.s + PULSE * 2 - 5, { ...apart, spP: 2, lhX: 0.4, rhX: -0.4, lhZ: 0.24, rhZ: 0.22 }, 'io'], [t.s + PULSE * 2, { ...apart, hipY: -0.16 }, 'in'],
       [t.s + PULSE * 3 - 7, { ...clap, lhX: 0.17, rhX: -0.17, lhZ: 0.24, rhZ: 0.23, spP: 4, hipZ: 0.02, hipY: -0.2 }, 'io'],
-      [t.s + PULSE * 3, { ...OPEN, hipY: -0.21, hipZ: 0.24, hipYaw: -12, spYaw: 0, spP: 28, hdP: 2, lhX: 0.14, lhY: -0.04, lhZ: 0.62, rhX: -0.13, rhY: -0.06, rhZ: 0.63, lEl: 0.45, rEl: 0.45, lRoll: -20, rRoll: -20, lWr: -66, rWr: -66, lfZ: 0.52, rfZ: -0.36, rfP: 48, rfYaw: -26 }, 'in'],
-      [t.s + t.a + t.r * 0.3, { ...OPEN, hipY: -0.2, hipZ: 0.22, hipYaw: -12, spYaw: 0, spP: 25, hdP: 2, lhX: 0.15, lhY: -0.07, lhZ: 0.6, rhX: -0.14, rhY: -0.09, rhZ: 0.6, lEl: 0.45, rEl: 0.45, lRoll: -20, rRoll: -20, lWr: -60, rWr: -60, lfZ: 0.52, rfZ: -0.36, rfP: 46, rfYaw: -26 }, 'out'],
+      [t.s + PULSE * 3, { ...OPEN, hipY: -0.21, hipZ: 0.24, hipYaw: -12, spYaw: 0, spP: 28, hdP: 2, lhX: 0.14, lhY: -0.13, lhZ: 0.61, rhX: -0.13, rhY: -0.145, rhZ: 0.62, lEl: 0.45, rEl: 0.45, lRoll: -20, rRoll: -20, lWr: -66, rWr: -66, lfZ: 0.52, rfZ: -0.36, rfP: 48, rfYaw: -26 }, 'in'],
+      [t.s + t.a + t.r * 0.3, { ...OPEN, hipY: -0.2, hipZ: 0.22, hipYaw: -12, spYaw: 0, spP: 25, hdP: 2, lhX: 0.15, lhY: -0.115, lhZ: 0.59, rhX: -0.14, rhY: -0.13, rhZ: 0.59, lEl: 0.45, rEl: 0.45, lRoll: -20, rRoll: -20, lWr: -60, rWr: -60, lfZ: 0.52, rfZ: -0.36, rfP: 46, rfYaw: -26 }, 'out'],
       [t.T, {}, 'io'],
     ];
   },
@@ -527,7 +529,7 @@ const SAG: PosePatch = { ...SIT, lhX: 0.17, lhY: -0.4, lhZ: 0.33, lEl: 0.4, lWr:
 /** Flat on the face, where somebody ends whose knees have given way. */
 const FLAT: PosePatch = {
   ...KNEEL,
-  rtP: 88, hipY: -0.81, hipP: 0, spP: 0, hdP: -16, hdYaw: 60, lhX: 0.38, lhY: 0.08, lhZ: 0, lEl: 1, rhX: -0.34, rhY: -0.3, rhZ: 0, rEl: 1,
+  rtP: 88, hipY: -0.81, hipP: 0, spP: 0, hdP: -16, hdYaw: 60, lhX: 0.38, lhY: 0.22, lhZ: 0.02, lEl: 0.6, rhX: -0.34, rhY: -0.3, rhZ: 0, rEl: 1,
   lfX: 0.16, rfX: -0.13, lfY: -0.82, lfZ: 0, rfY: -0.82, rfZ: 0, lfP: 64, rfP: 64,
 };
 /** Lying, on the elbows, sitting: how everybody comes round, until picture 52. */
@@ -572,8 +574,8 @@ const BEATEN: Record<string, Spec[]> = {
   ],
   // the dust goes from the sleeve before anything else
   dust: [
-    ...comeRound(), [66, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.19, rhY: -0.17, rhZ: 0.17, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [73, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.21, rhY: -0.31, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
-    [81, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.19, rhY: -0.17, rhZ: 0.18, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [88, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.21, rhY: -0.32, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
+    ...comeRound(), [66, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.2, rhY: -0.16, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: -10, rFist: 0.1 }], [73, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.23, rhY: -0.3, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: 6, rFist: 0.1 }],
+    [81, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.2, rhY: -0.16, rhZ: 0.21, rEl: 0.5, rRoll: 50, rWr: -10, rFist: 0.1 }], [88, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.23, rhY: -0.31, rhZ: 0.2, rEl: 0.5, rRoll: 50, rWr: 6, rFist: 0.1 }],
     [108, { ...SAG, spP: 42, hdYaw: 0, hdP: 28 }], [130, { ...SAG, spP: 42, hdP: 24 }], [142, { ...SAG, spP: 44, hdP: 40 }], [156, { ...SAG, spP: 42, hdP: 28 }],
   ],
   // on the knees: what has one done to deserve this?
@@ -659,12 +661,12 @@ const SCENES: Record<string, Spec[]> = {
     [0, {}],
     [18, { ...KNEEL, spP: 14, hdP: 20 }, 'in'],
     [32, { ...KNEEL, spP: 22, hdP: 30, hdR: 10 }],
-    [48, { ...KNEEL, rtP: 74, hipY: -0.74, hipP: 0, spP: 2, hdP: -20, hdYaw: 50, lhX: 0.36, lhY: 0.06, lhZ: 0.02, lEl: 1, rhX: -0.34, rhY: -0.28, rhZ: 0.02, rEl: 1, lfY: -0.62, lfZ: -0.04, rfY: -0.6, rfZ: -0.04, lfP: 60, rfP: 60 }, 'in'],
+    [48, { ...KNEEL, rtP: 74, hipY: -0.74, hipP: 0, spP: 2, hdP: -20, hdYaw: 50, lhX: 0.38, lhY: 0.2, lhZ: 0.03, lEl: 0.6, rhX: -0.34, rhY: -0.28, rhZ: 0.02, rEl: 1, lfY: -0.62, lfZ: -0.04, rfY: -0.6, rfZ: -0.04, lfP: 60, rfP: 60 }, 'in'],
     [53, FLAT, 'out'],
   ],
   kneel: [[0, {}], [22, { ...KNEEL, spP: 12, hdP: 14 }, 'io'], [50, KNEEL]],
   // intros and victories
-  raute: [[0, STAND], [14, STAND], [38, { ...STAND, spP: -1, lhX: 0.12, lhY: -0.35, lhZ: 0.25, rhX: -0.12, rhY: -0.35, rhZ: 0.25, lEl: 0.55, rEl: 0.55, lRoll: -14, rRoll: -14, lWr: 0, rWr: 0, lFist: 0.05, rFist: 0.05 }]],
+  raute: [[0, STAND], [14, STAND], [38, { ...STAND, spP: -1, lhX: 0.12, lhY: -0.36, lhZ: 0.24, rhX: -0.12, rhY: -0.36, rhZ: 0.24, lEl: 1, rEl: 1, lRoll: 32, rRoll: 32, lWr: 45, rWr: 45, lFist: 0.05, rFist: 0.05 }]],
   adjust: [[0, STAND], [22, { ...STAND, rhX: -0.02, rhY: -0.16, rhZ: 0.17, rEl: 0.8, rFist: 0.6, lhX: 0.05, lhY: -0.34, lhZ: 0.2, lEl: 0.6, lFist: 0.5, hdP: 8 }], [44, { ...STAND, rhX: -0.02, rhY: -0.12, rhZ: 0.16, rEl: 0.85, rFist: 0.6, lhX: 0.05, lhY: -0.36, lhZ: 0.2, lEl: 0.6, lFist: 0.5, hdP: -4, hdR: 6 }], [62, { ...STAND, rhX: -0.02, rhY: -0.16, rhZ: 0.17, rEl: 0.8, rFist: 0.6, lhX: 0.05, lhY: -0.34, lhZ: 0.2, lEl: 0.6, lFist: 0.5, hdR: -6 }], [88, STAND]],
   point: [[0, STAND], [26, { ...STAND, rhX: -0.26, rhY: -0.1, rhZ: 0.02, rEl: 0.6, rFist: 2 }], [40, { ...STAND, hipYaw: 4, spYaw: 14, spP: 6, rhX: -0.02, rhY: 0.0, rhZ: 0.7, rEl: 0.3, rRoll: 35, rFist: 2 }, 'in'], [92, { ...STAND, hipYaw: 4, spYaw: 14, spP: 6, rhX: -0.02, rhY: 0.01, rhZ: 0.69, rEl: 0.3, rRoll: 35, rFist: 2 }]],
   // one sleeve after the other: the hand takes hold on top of the other forearm and pushes towards the elbow
@@ -682,9 +684,9 @@ const SCENES: Record<string, Spec[]> = {
   // arms crossed: the left forearm lies in front, its hand on the other arm, and the right hand holds the left elbow from below
   fold: [
     [0, STAND],
-    [16, { ...STAND, hipYaw: -20, lhX: 0.12, lhY: -0.3, lhZ: 0.34, lEl: 0.5, lFist: 0.2, rhX: -0.12, rhY: -0.34, rhZ: 0.28, rEl: 0.5, rFist: 0.2 }],
-    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.08, lhY: -0.236, lhZ: 0.32, lEl: 0.215, lFist: 0.3, lRoll: 22, lWr: 6, rhX: 0.02, rhY: -0.296, rhZ: 0.24, rEl: 0.8, rFist: 0.3, rRoll: 100, rWr: -4 }, 'io'],
-    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.08, lhY: -0.23, lhZ: 0.32, lEl: 0.215, lFist: 0.3, lRoll: 22, lWr: 6, rhX: 0.02, rhY: -0.29, rhZ: 0.24, rEl: 0.8, rFist: 0.3, rRoll: 100, rWr: -4 }],
+    [16, { ...STAND, hipYaw: -20, lhX: 0.12, lhY: -0.3, lhZ: 0.34, lEl: 0.5, lFist: 0.2, rhX: -0.12, rhY: -0.34, rhZ: 0.28, rEl: 0.5, rFist: 0.35 }],
+    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.12, lhY: -0.206, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.316, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 95, rWr: 22 }, 'io'],
+    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.12, lhY: -0.2, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.31, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 95, rWr: 22 }],
   ],
   fistup: [[0, STAND], [22, { ...STAND, hipY: -0.08, spP: 14, rhX: -0.2, rhY: -0.4, rhZ: 0.14, rFist: 1 }], [34, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }, 'in'], [60, { ...STAND, spP: -8, hdP: -6, rhX: -0.16, rhY: 0.36, rhZ: 0.16, rEl: 0.5, rFist: 1 }], [90, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }]],
   stand: [[0, STAND]],

@@ -20,7 +20,7 @@ export function CreditsScreen() {
           <p>Das Spiel überträgt keine Daten an uns. Einstellungen und Spielstände liegen nur in diesem Browser und lassen sich in den Einstellungen löschen.</p>
           <H>3D-Figuren</H>
           <p>Alle fünfzehn Figuren beruhen auf 3D-Modellen des Projektinhabers, die für das Spiel umgebaut, neu texturiert und mit Gelenken versehen wurden. Bei Lindner lag nur die Form vor, die Farben sind selbst gemalt.</p>
-          <p className="mt-2">Die Hände aller Figuren stammen vom Körper des MakeHuman-Teams (CC0).</p>
+          <p className="mt-2">Die Hände aller Figuren beruhen auf dem Handmodell der Godot XR Tools von Miodrag Sejic, genannt DigitalN8m4r3 (CC0).</p>
           <H>Bewegungen</H>
           <p>Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.</p>
           <p className="mt-2" lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>

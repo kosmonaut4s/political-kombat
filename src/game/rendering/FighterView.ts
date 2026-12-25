@@ -67,11 +67,9 @@ export class FighterView {
   /** Props are mounted in a palm frame: y runs from the little finger to the index finger, z along the fingers. */
   private makeGrips() {
     for (const s of ['l', 'r'] as const) {
-      const hand = this.model.bone(`hand_${s}`), idx = this.model.bone(`index_01_${s}`).position, pinky = this.model.bone(`pinky_01_${s}`).position, mid = this.model.bone(`middle_01_${s}`).position;
-      const y = va.copy(idx).sub(pinky).normalize(), z = vb.copy(mid).addScaledVector(y, -mid.dot(y)).normalize(), x = vc.crossVectors(y, z);
-      const g = this.grip[s];
-      g.quaternion.copy(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z)));
-      g.position.copy(mid).multiplyScalar(0.88);
+      const hand = this.model.bone(`hand_${s}`), { fingers } = this.model.rig.arms, y = va.copy(fingers.axis(s, 'thumb')), z = vb.copy(fingers.axis(s, 'along')), g = this.grip[s];
+      g.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(vc.crossVectors(y, z), y, z));
+      g.position.fromArray(fingers.rest(s).hold as number[]);
       hand.add(g);
     }
   }
@@ -234,7 +232,7 @@ export class FighterView {
     const k = 1 - Math.exp(-dt * (dazed ? 5 : 45));
     d.x += (d.toX - d.x) * k; d.y += (d.toY - d.y) * k;
     this.focus.set(i.target.x, i.target.eye, i.target.z ?? 0.05);
-    this.model.updateMotion(this.focus, d.x, d.y, i.freeze > 0 ? 0 : dt);
+    this.model.updateMotion(this.focus, d.x, d.y, i.freeze > 0 ? 0 : dt, this.body.rig.floor);
   }
 
   dispose() {

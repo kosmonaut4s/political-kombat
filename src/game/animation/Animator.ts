@@ -4,16 +4,15 @@ import { DODGE_FRAMES, GRAVITY, JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterDef, FighterState, MoveDef, StateId } from '@/game/combat/types';
 import { Attention, type Look } from './attention';
 import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing } from './clips';
-import { closeUp, firstStep, slip, strideOf, walk } from './locomotion';
+import { closeUp, habit, march, sizeOf, slip, type Stature, step, stepAt } from './locomotion';
 import { rhythm, stanceOf } from './stances';
 import { Inertia } from './inertia';
 import { DANCES, guardLife, sampleAct, STAND_IN, standLife, tire } from './life';
-import { isAngle, motion, motionLength, onMotion, sampleMotion, wrap } from './motion';
+import { isAngle, type Motion, motion, motionLength, onMotion, sampleMotion, speedOf, wrap } from './motion';
 import { lerpPose, P, type Pose, POSE_SIZE, sampleClip } from './pose';
 import { type Blow, Reflex } from './reflex';
 import { fallAfter, type ThrowId, throwPose } from './throws';
 
-const TAU = Math.PI * 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 
@@ -33,6 +32,10 @@ export const FLUNG: Readonly<Record<string, 'LAUNCHED' | 'KNOCKDOWN'>> = { throw
 const FELLED = new Set<string>(['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED']);
 /** Scenes in the middle of a fight: whoever plays them has to be ready again at once. */
 const BRIEF = new Set(['s:brace', 's:reel']);
+/** The states in which somebody goes in a recorded gait. */
+const GOES = new Set<string>(['WALKING', 'RUNNING']);
+/** Steps of a fight: how much shorter they are backwards, how much of the way up and down between two of them is left with the guard up, and how much longer than usual they get at most in a run. */
+const BACKWARDS = 0.86, RISE = 0.6, LONGEST = 1.04;
 const HELD: Record<Limb, string> = { hand_l: 'heldArmL', hand_r: 'heldArmR', foot_l: 'heldLegL', foot_r: 'heldLegR' };
 /** Hips and legs: what gets ready for the ground at the end of a jump. */
 const LEGS = [P.hipY, P.hipP, P.hipYaw, P.hipR, P.lfX, P.lfY, P.lfZ, P.lfP, P.lfYaw, P.lKn, P.rfX, P.rfY, P.rfZ, P.rfP, P.rfYaw, P.rKn, P.rtP];
@@ -41,10 +44,10 @@ const SIT_UP = 0.4, SIT_UP_FRAMES = 20;
 
 /**
  * Something that is played instead of what the simulation says: a clip and how far it has got, in frames of 1/60 second. A gait goes by
- * the metres covered since its first step instead, so that the feet stay where they are put down. `arms` is a clip the arms take from
+ * the metres covered since its first step instead, as if all steps were of the usual length, so that the feet stay where they are put down. `arms` is a clip the arms take from
  * while the legs walk: somebody who carries something does not swing them.
  */
-export interface Play { clip: string; frame: number; attack?: Timing; way?: number; arms?: string }
+export interface Play { clip: string; frame: number; attack?: Timing; way?: number; /** length of the steps as a share of the usual one, see stepAt */ step?: number; arms?: string }
 
 export interface AnimatorInput {
   f: FighterState;
@@ -98,10 +101,19 @@ export class Animator {
   flow = 0;
   private target: Pose = new Float32Array(POSE_SIZE);
   private tmp: Pose = new Float32Array(POSE_SIZE);
+  private still: Pose = new Float32Array(POSE_SIZE);
   private key = '';
   private lastSf = 0;
   private lastMf = 0;
+  /** the legs that walk */
+  stature: Stature = { scale: 1, leg: 0.8, hip: 0.795, heels: false };
+  /** the legs follow a recorded gait, which says itself when a foot stands */
+  paces = false;
+  /** metres by which the foot that carries stands further back than the gait has it, for a body of 1.75 m */
+  lag = 0;
+  /** how far a cycle of steps is, 0..1, and how fast it goes in metres a second for a body of 1.75 m */
   private walk = 0;
+  private going = 0;
   /** the way the walk goes, -1 back .. 1 on */
   private course = 1;
   private lastX: number | null = null;
@@ -172,8 +184,7 @@ export class Animator {
     if (i.thrown?.held) this.held = i.thrown.id;
     if (fresh) {
       if (this.state !== f.state) this.before = this.state;
-      if (f.state === 'WALKING' && this.state !== 'RUNNING') this.walk = firstStep(f.dir);
-      if (f.state === 'RUNNING') this.walk = this.stride();
+      if (GOES.has(f.state) && !GOES.has(this.state)) this.walk = this.stride(f.state === 'RUNNING' ? this.runs : this.walks, f.dir);
       const scene = i.scene || this.key.startsWith('s:');
       const legsUp = this.fall.clip === 'slip' && (f.state === 'KNOCKDOWN' || (f.state === 'DEFEAT' && this.state !== 'DIZZY'));
       settle = i.scene && FLUNG[i.scene.clip] ? 9 : BRIEF.has(this.key) || BRIEF.has(key) ? 9 : scene ? 28 : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : f.state === 'LAUNCHED' && this.state === 'GRABBED' ? 14 : SETTLE[f.state] ?? 8;
@@ -195,10 +206,10 @@ export class Animator {
     const sf = Math.max(0, f.sf - 1 + i.alpha) + this.ahead * (1 - smooth(f.sf / 14)), mf = Math.max(0, f.mf - 1 + i.alpha);
     const moved = this.lastX === null || Math.abs(i.x - this.lastX) > 0.5 ? 0 : i.x - this.lastX;
     this.lastX = i.x;
-    this.flow = struck ? passed : df;
+    const went = this.paces; this.flow = struck ? passed : df; this.paces = false;
 
     if (i.scene) {
-      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else if (i.scene.way !== undefined) this.gait(out, i.scene.clip, i.scene.way, fresh, i.time, i.scene.arms); else this.perform(out, i.scene.clip, i.scene.frame, i.time);
+      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else if (i.scene.way !== undefined) this.gait(out, i.scene, fresh, i.time); else this.perform(out, i.scene.clip, i.scene.frame, i.time);
     } else this.stateTarget(out, i, sf, mf, moved);
 
     // the ground catches whoever comes down on their feet
@@ -212,6 +223,7 @@ export class Animator {
     this.attention.apply(out, i.look, this.flow / 60);
 
     if (this.anew) this.inertia.reset(out); else if (fresh || this.turned || this.restart) this.inertia.start(out, fresh ? settle : this.restart || 14);
+    if (fresh && went && !this.paces) this.inertia.plant();
     this.anew = this.turned = false; this.restart = 0;
     return this.inertia.step(out, this.flow);
   }
@@ -234,11 +246,12 @@ export class Animator {
   }
 
   /** An ordinary walk, `way` metres after its first step. It begins with the picture of the recording that is closest to how the legs stand now. */
-  private gait(p: Pose, id: string, way: number, fresh: boolean, time: number, arms?: string) {
+  private gait(p: Pose, { clip: id, way = 0, step: s = 1, arms }: Play, fresh: boolean, time: number) {
     const m = motion(id);
     if (!m?.dist) { sampleClip(p, sceneClip('stand', this.stance), 0); standLife(p, this.clock(time), 0.9); return; }
-    if (fresh) this.walk = this.stride(id);
-    sampleMotion(p, m, ((this.walk + way / m.dist) % 1) * motionLength(m));
+    if (fresh) this.walk = this.stride(id); else this.walk += this.keepUp(m.dist * sizeOf(this.stature) * s, this.flow, 0.01) + 1;
+    this.paces = true;
+    step(p, m, (this.walk + way / m.dist) % 1, this.stature, s);
     p[P.lFist] = p[P.rFist] = m.fist ?? 0.35;
     if (!arms) return;
     // the trunk turns less when nothing swings against the legs
@@ -292,7 +305,7 @@ export class Animator {
         break;
       }
       case 'WALKING': this.walkCycle(p, f, moved, i); break;
-      case 'RUNNING': this.runCycle(p, f, moved); break;
+      case 'RUNNING': this.runCycle(p, f, moved, i); break;
       case 'JUMPING': {
         const up = Math.max(0, sf - JUMP_SQUAT), squat = this.tmp;
         // sink, arms back; the legs already push again when the feet leave the ground
@@ -409,46 +422,66 @@ export class Animator {
     for (const k of LEGS) { const v = k === P.hipY ? -0.02 : k === P.lfP ? 14 : k === P.rfP ? 26 : to[k], d = v - p[k]; p[k] += (isAngle(k) ? wrap(d) : d) * w; }
   }
 
-  /** Steps in guard, driven by the way the body covers. */
+  /** How this figure gets on in a fight: heels take another walk than flat shoes, and whoever is slow runs heavily. */
+  private get walks(): string { return this.stature.heels ? 'advanceHeels' : 'advance'; }
+  private get runs(): string { return this.stature.heels ? 'sprint' : this.cfg.stats.speed < 5 ? 'run' : 'dash'; }
+
+  /** Goes on in a gait by `on` metres, below 0 backwards; returns how long the steps are at that speed. */
+  private goOn(m: Motion, on: number, f: FighterState, df: number, share = 1, most?: number): number {
+    const k = this.stature.scale * sizeOf(this.stature), v = f.sf <= 1 ? Math.abs(f.vx) * 60 : df > 0 ? (Math.abs(on) / df) * 60 : this.going * k;
+    this.going = f.sf <= 1 ? v / k : this.going + (v / k - this.going) * (1 - Math.exp(-0.2 * df));
+    const s = stepAt(this.going, speedOf(m), most) * share;
+    const by = on / (m.dist! * k * s);
+    this.walk = (((this.walk + by + this.keepUp((m.dist! * k * s) / this.stature.scale, df, Math.abs(by) * 0.6)) % 1) + 1) % 1; this.paces = true;
+    return s;
+  }
+  /**
+   * The first steps after standing are shorter than those of the gait, and a foot that stands is not moved. So the gait is: it goes on faster
+   * or slower until its foot is where the real one stands. `far` is how many metres a cycle has, `most` the share of one it may be ahead at once.
+   */
+  private keepUp(far: number, df: number, most: number): number { return clamp((this.lag / far) * (1 - Math.exp(-0.25 * df)), -most, most); }
+
+  /** Walks with the guard up, driven by the way the body covers. Backwards the same steps run the other way round, as they do in people. */
   private walkCycle(p: Pose, f: FighterState, moved: number, i: AnimatorInput) {
     // whoever turns back in the middle of a step does not change their gait from one picture to the next
-    const w = smooth(f.sf / 9), to = f.dir < 0 ? -1 : 1, dir = (this.course = f.sf <= 1 ? to : this.course + (to - this.course) * (1 - Math.exp(-0.16 * i.df)));
-    this.walk = (((this.walk + (moved * f.facing) / strideOf(dir)) % 1) + 1) % 1;
+    const to = f.dir < 0 ? -1 : 1, on = (this.course = f.sf <= 1 ? to : this.course + (to - this.course) * (1 - Math.exp(-0.16 * i.df))), m = motion(this.walks);
     p.set(STANCES[this.stance]);
     guardLife(p, this.cfg.temper, this.clock(i.time), 0.35);
-    walk(p, this.walk, dir, w);
+    // without the recordings the stance is pushed along and footing.ts lets the feet follow
+    if (m) {
+      const s = this.goOn(m, moved * f.facing, f, i.df, 1 - (1 - BACKWARDS) * (0.5 - 0.5 * on)), w = smooth(this.going / (0.45 * speedOf(m)));
+      // whoever gets no further, at the edge of the stage or against the other one, stands
+      if (w < 1) this.still.set(p);
+      step(this.tmp, m, this.walk, this.stature, s, RISE);
+      march(p, this.tmp, habit(m).mean, on);
+      if (w < 1) { lerpPose(p, this.still, p, w); this.paces = w > 0.5; }
+    }
     closeUp(p, clamp((1.2 - i.near) / 0.4) * 0.6, false);
     tire(p, i.time, clamp((0.34 - f.hp / f.maxHp) / 0.2));
   }
 
-  /** Phase of a gait whose legs are closest to where they are now. */
-  private stride(id = 'run'): number {
-    const m = motion(id), now = this.inertia.shown;
+  /**
+   * Phase of a gait whose legs are closest to where they are now, so that a walk begins with the picture that is there already. What stands on
+   * the ground counts most. Whoever goes on starts with the foot in front, whoever goes back with the one behind, unless the other one is much closer.
+   */
+  private stride(id: string, dir = 0): number {
+    const m = motion(id), now = this.inertia.shown, q = this.tmp;
     if (!m) return 0;
     let best = 0, least = Infinity;
-    for (let n = 0; n < 16; n++) {
-      sampleMotion(this.tmp, m, (n / 16) * motionLength(m));
-      let d = 0;
-      for (const c of [P.lfY, P.lfZ, P.rfY, P.rfZ, P.hipY]) d += (this.tmp[c] - now[c]) ** 2;
-      if (d < least) { least = d; best = n / 16; }
+    for (let n = 0; n < 48; n++) {
+      step(q, m, n / 48, this.stature, 1);
+      let d = 0.3 * (q[P.hipY] - now[P.hipY]) ** 2 + (dir * (n - 24) < 0 ? 0.01 : 0);
+      for (const y of [P.lfY, P.rfY]) d += (q[y + 1] - q[P.hipZ] - now[y + 1] + now[P.hipZ]) ** 2 * (q[y] < 0.005 ? 3 : 1) + (q[y] - now[y]) ** 2;
+      if (d < least) { least = d; best = n / 48; }
     }
     return best;
   }
 
-  private runCycle(p: Pose, f: FighterState, moved: number) {
-    const m = motion('run');
-    this.walk = (((this.walk + (moved * f.facing) / (m?.dist ?? 1.9)) % 1) + 1) % 1;
-    if (m) { sampleMotion(p, m, this.walk * motionLength(m)); p[P.lFist] = p[P.rFist] = 0.7; return; }
-    p.set(STANCES[this.stance]);
-    const a = this.walk * TAU, s = Math.sin(a), c = Math.cos(a);
-    p[P.hipYaw] = -14 + 9 * s; p[P.spYaw] = 4 - 16 * s; p[P.spP] = 24; p[P.hipP] = 10; p[P.hdP] = 4; p[P.hipY] = -0.1 + 0.035 * Math.cos(a * 2); p[P.hipZ] = 0.05;
-    const leg = (cz: number, sy: number, y: number, z: number, pitch: number, x: number, sx: number) => {
-      p[x] = sx * 0.09; p[z] = cz * 0.42; p[y] = Math.max(0, -sy) * 0.36; p[pitch] = cz < 0 ? 48 * -cz : -10 * cz;
-    };
-    leg(c, s, P.lfY, P.lfZ, P.lfP, P.lfX, 1);
-    leg(-c, -s, P.rfY, P.rfZ, P.rfP, P.rfX, -1);
-    p[P.lfYaw] = 0; p[P.rfYaw] = 0; p[P.rKn] = 0;
-    p[P.lhX] = 0.16; p[P.rhX] = -0.16; p[P.lhY] = -0.3 - 0.06 * c; p[P.rhY] = -0.3 + 0.06 * c; p[P.lhZ] = 0.2 - 0.26 * c; p[P.rhZ] = 0.2 + 0.26 * c;
-    p[P.lWr] = 0; p[P.lFist] = 1; p[P.rFist] = 1;
+  private runCycle(p: Pose, f: FighterState, moved: number, i: AnimatorInput) {
+    const m = motion(this.runs);
+    if (!m) { p.set(STANCES[this.stance]); guardLife(p, this.cfg.temper, this.clock(i.time), 0.35); return; }
+    const s = this.goOn(m, moved * f.facing, f, i.df, 1, LONGEST);
+    step(p, m, this.walk, this.stature, s);
+    p[P.lFist] = p[P.rFist] = 0.5;
   }
 }

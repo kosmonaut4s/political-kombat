@@ -11,20 +11,30 @@ export interface ClothUniforms {
   uHem: { value: Matrix4 };
   /** middle of the hem seen from above: x and z in the bind pose */
   uHemAt: { value: Vector2 };
+  /** height of the floor in the space of the figure */
+  uGround: { value: number };
 }
+/** no floor: below everything a shader can still compare */
+const NOWHERE = -1e3;
 const still = () => new Matrix4().set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-export const clothUniforms = (): ClothUniforms => ({ uHem: { value: still() }, uHemAt: { value: new Vector2() } });
+export const clothUniforms = (): ClothUniforms => ({ uHem: { value: still() }, uHemAt: { value: new Vector2() }, uGround: { value: NOWHERE } });
+
+/** from here on cloth hangs freely enough to give way to the floor */
+export const LOOSE = 0.02;
 
 /** Adds the movement to the vertex shader of a three.js material. Meshes without the attribute `_sway` stay as they are. */
 export const hanging = (vertexShader: string): string => vertexShader
-  .replace('#include <common>', '#include <common>\nattribute float _sway; uniform mat4 uHem; uniform vec2 uHemAt;')
+  .replace('#include <common>', '#include <common>\nattribute float _sway; uniform mat4 uHem; uniform vec2 uHemAt; uniform float uGround;')
   // squares of sine and cosine add up to one: every vertex belongs to the two sides it lies between
   .replace('#include <begin_vertex>', `#include <begin_vertex>
     vec2 pkOut = position.xz - uHemAt; pkOut /= max( length( pkOut ), 0.0001 );
     vec2 pkA = max( pkOut, vec2( 0.0 ) ), pkB = max( - pkOut, vec2( 0.0 ) );
     vec3 pkSway = ( uHem * vec4( pkA.y * pkA.y, pkB.y * pkB.y, pkA.x * pkA.x, pkB.x * pkB.x ) ).xyz * _sway;
     float pkIn = min( 0.0, dot( pkSway.xz, pkOut ) ) * 0.85; // freely outwards, hardly into the body
-    transformed += pkSway - vec3( pkOut.x * pkIn, 0.0, pkOut.y * pkIn );`);
+    transformed += pkSway - vec3( pkOut.x * pkIn, 0.0, pkOut.y * pkIn );`)
+  // coat tails and long hair of somebody who lies spread on the floor instead of going into it; what was lower stays a little lower, so that no two layers get into one plane
+  .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+    if ( _sway > ${LOOSE} ) transformed.y = max( transformed.y, uGround + 0.004 + 0.04 * max( 0.0, 0.1 + transformed.y - uGround ) );`);
 
 // ---------------------------------------------------------------- how much every vertex hangs
 /** The part of a mesh that contains its highest vertex: seams of the texture do not cut it. */
@@ -156,9 +166,11 @@ class Ends {
 /** The moving clothes and hair of one figure. */
 export class Cloth {
   private parts: Hanging[] = [];
+  private grounds: ClothUniforms[];
 
   /** Looks for everything that hangs in the bind pose. */
   constructor(meshes: readonly SkinnedMesh[], bone: (name: string) => Bone, bind: ReadonlyMap<string, Matrix4>, hem: ClothUniforms, hair: ClothUniforms | null) {
+    this.grounds = hair ? [hem, hair] : [hem];
     const pelvis = new Vector3().setFromMatrixPosition(bind.get('pelvis')!), nape = new Vector3().setFromMatrixPosition(bind.get('neck_01')!), hems = new Ends();
     const side = (x: number, y: number, z: number, top: number, ox: number, oz: number, w: number, d: number, most: number, tight = false) => new Strip(new Vector3(x, y, z), new Vector3(x, top, z), new Vector3(ox, 0, oz), w, d, most, tight);
     for (const m of meshes) {
@@ -184,8 +196,8 @@ export class Cloth {
     // the open front is light and quick, the back heavy
     this.parts.push(new Hanging(bone('pelvis'), bind.get('pelvis')!, [side(x, y, z1, waist, 0, 1, 13.5, 0.3, 0.12), side(x, y, z0, waist, 0, -1, 11.5, 0.36, 0.12), side(x1, y, z, waist, 1, 0, 12.5, 0.33, 0.085), side(x0, y, z, waist, -1, 0, 12.5, 0.33, 0.085)], hem));
   }
-  /** Needs the world matrices of the current pose. `dt` = 0 freezes the cloth together with the body. */
-  step(dt: number): void { for (const p of this.parts) p.step(dt); }
+  /** Needs the world matrices of the current pose. `dt` = 0 freezes the cloth together with the body. `floor` is given in the space of the figure. */
+  step(dt: number, floor = NOWHERE): void { for (const p of this.parts) p.step(dt); for (const u of this.grounds) u.uGround.value = Math.max(NOWHERE, floor); }
   /** For pictures of one moment: a blown hem. */
   set(x: number, y: number, z: number, flare: number): void { for (const p of this.parts) p.set(x, y, z, flare); }
 }

@@ -22,9 +22,9 @@ export interface Motion {
   /** how far the hands are closed */
   fist?: number;
 }
-interface Library { scale: { length: number; angle: number }; clips: Record<string, Motion> }
+interface Library { scale: { length: number; angle: number }; /** length of a leg and height of the hip above the ankle of the body it was made for, in metres */ body?: { leg: number; hip: number }; clips: Record<string, Motion> }
 
-const ANGLES: ReadonlySet<number> = new Set([P.hipP, P.hipYaw, P.hipR, P.spP, P.spYaw, P.spR, P.hdP, P.hdYaw, P.hdR, P.lRoll, P.lWr, P.rRoll, P.rWr, P.lfP, P.lfYaw, P.rfP, P.rfYaw, P.rtP, P.rtR, P.rtYaw, P.lsUp, P.lsFw, P.rsUp, P.rsFw, P.chP, P.chYaw, P.chR]);
+const ANGLES: ReadonlySet<number> = new Set([P.hipP, P.hipYaw, P.hipR, P.spP, P.spYaw, P.spR, P.hdP, P.hdYaw, P.hdR, P.lRoll, P.lWr, P.rRoll, P.rWr, P.lfP, P.lfYaw, P.rfP, P.rfYaw, P.rtP, P.rtR, P.rtYaw, P.lsUp, P.lsFw, P.rsUp, P.rsFw, P.chP, P.chYaw, P.chR, P.lSide, P.rSide]);
 export const isAngle = (i: number): boolean => ANGLES.has(i);
 export const wrap = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180;
 
@@ -45,6 +45,10 @@ export function loadMotion(): Promise<boolean> {
 }
 
 export const motion = (id: string): Motion | undefined => lib?.clips[id];
+/** The legs the recorded gaits were made for, on a body of 1.75 m. */
+export const recorded = (): { leg: number; hip: number } => lib?.body ?? { leg: 0.8, hip: 0.795 };
+/** How fast somebody goes in a gait, in metres a second for a body of 1.75 m. */
+export const speedOf = (m: Motion | undefined): number => (m?.dist ? (m.dist * m.fps) / m.n : 1.1);
 /** Length in seconds; repeated clips return to their start after this time. */
 export const motionLength = (m: Motion): number => (m.kind === 'strike' || m.kind === 'fall' || (m.kind === 'act' && m.loop === undefined) ? m.n - 1 : m.n) / m.fps;
 

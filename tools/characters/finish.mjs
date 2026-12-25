@@ -51,23 +51,31 @@ const minus = (a, b) => a.map((x, i) => x - b[i]), plus = (a, b) => a.forEach((_
 
 /**
  * Where mouth and sleeves were cut open a few corners of the models have no normal at all. The graphics chip divides by its length, and the whole
- * triangle has no colour any more: a black spot that comes and goes. Such a corner takes the direction of the faces around it, or of its neighbours.
+ * triangle has no colour any more: a black spot that comes and goes. Others look into the cloth instead of out of it and leave a dark diamond with a
+ * light middle on a plain sleeve. Such a corner takes the direction of the faces around it, or of its neighbours.
  */
 function mendNormals(place, normal, index) {
-  const p = (i) => [...place.list.subarray(i * 3, i * 3 + 3)], n = (i) => [...normal.list.subarray(i * 3, i * 3 + 3)], lost = new Map();
-  for (let i = 0; i < normal.list.length / 3; i++) if (size(n(i)) < 0.0316) lost.set(i, [[0, 0, 0], [0, 0, 0]]);
-  for (let t = 0; lost.size && t < index.length; t += 3) {
-    const tri = [index[t], index[t + 1], index[t + 2]];
-    if (!tri.some((i) => lost.has(i))) continue;
-    const a = p(tri[0]), face = cross(minus(p(tri[1]), a), minus(p(tri[2]), a)), sum = [0, 0, 0];
+  const p = (i) => [...place.list.subarray(i * 3, i * 3 + 3)], n = (i) => [...normal.list.subarray(i * 3, i * 3 + 3)], count = normal.list.length / 3;
+  // corners that share a place, with the faces around it; the best that any face of a corner says about its normal
+  const spots = new Map(), spot = Array.from({ length: count }, (_, i) => { const k = p(i).map((x) => Math.round(x * 2e4)).join(), s = spots.get(k) ?? { faces: [0, 0, 0], beside: [0, 0, 0], area: 0 }; spots.set(k, s); return s; }), best = new Float64Array(count).fill(-2);
+  for (let t = 0; t < index.length; t += 3) {
+    const tri = [index[t], index[t + 1], index[t + 2]], a = p(tri[0]), face = cross(minus(p(tri[1]), a), minus(p(tri[2]), a)), l = size(face), sum = [0, 0, 0];
     for (const i of tri) plus(sum, n(i));
-    for (const i of tri) { const l = lost.get(i); if (l) { plus(l[0], face); plus(l[1], sum); } }
+    for (const i of tri) { plus(spot[i].faces, face); plus(spot[i].beside, sum); spot[i].area += l; if (l > 1e-9) { const m = n(i); best[i] = Math.max(best[i], (m[0] * face[0] + m[1] * face[1] + m[2] * face[2]) / l); } }
   }
-  for (const [i, [faces, beside]] of lost) {
-    const v = size(faces) > 1e-8 ? faces : size(beside) > 1e-3 ? beside : [0, 0, 1], l = size(v), one = v.map((x) => x / l);
-    normal.put(i, one); normal.list.set(one, i * 3);
+  let mended = 0;
+  for (let i = 0; i < count; i++) {
+    const m = n(i), none = size(m) < 0.0316, { faces, beside, area } = spot[i], flat = size(faces);
+    // wrong is what no face agrees with, and on even cloth what looks away from most of it
+    if (!none && (best[i] === -2 || (best[i] > -0.1 && !(flat > 0.7 * area && (m[0] * faces[0] + m[1] * faces[1] + m[2] * faces[2]) / flat < -0.3)))) {
+      // right, but so short that it says next to nothing once it is rounded to whole numbers
+      const l = size(m); if (l < 0.32) { const one = m.map((x) => x / l); normal.put(i, one); normal.list.set(one, i * 3); mended++; }
+      continue;
+    }
+    const v = size(faces) > 1e-8 ? faces : none && size(beside) > 1e-3 ? beside : none ? [0, 0, 1] : m, l = size(v), one = v.map((x) => x / l);
+    normal.put(i, one); normal.list.set(one, i * 3); mended++;
   }
-  return lost.size;
+  return mended;
 }
 
 function refine(id, file) {
@@ -102,8 +110,8 @@ function refine(id, file) {
 }
 
 /** With the same code as the tests and the game. */
-function measure(id, file, openFigure) {
-  const { measures } = openFigure({ model: `${id}.glb` }, true).rig, g = open(file);
+function measure(id, file, openFigure, look) {
+  const { measures } = openFigure({ model: `${id}.glb`, look }, true).rig, g = open(file);
   g.doc.scenes[0].extras = { ...g.doc.scenes[0].extras, measures };
   save(file, g);
   console.log(`${id}: ${measures.trunk.sections.length} sections of the trunk, ${JSON.stringify(measures).length} characters`);
@@ -113,6 +121,6 @@ const root = fileURLToPath(new URL('../..', import.meta.url)), home = join(root,
 await tool.ready;
 const vite = await createServer({ root, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 try {
-  const { openFigure } = await vite.ssrLoadModule('/tests/unit/figure.ts'), { CHARACTER_IDS } = await vite.ssrLoadModule('/src/game/characters/roster.ts');
-  for (const id of readdirSync(home).map((n) => n.replace(/\.glb$/, '')).filter((n) => CHARACTER_IDS.includes(n) && (!named.length || named.includes(n)))) { const file = join(home, `${id}.glb`); refine(id, file); measure(id, file, openFigure); }
+  const { openFigure } = await vite.ssrLoadModule('/tests/unit/figure.ts'), { CHARACTER_IDS, getCharacter } = await vite.ssrLoadModule('/src/game/characters/roster.ts');
+  for (const id of readdirSync(home).map((n) => n.replace(/\.glb$/, '')).filter((n) => CHARACTER_IDS.includes(n) && (!named.length || named.includes(n)))) { const file = join(home, `${id}.glb`); refine(id, file); measure(id, file, openFigure, getCharacter(id).look); }
 } finally { await vite.close(); }

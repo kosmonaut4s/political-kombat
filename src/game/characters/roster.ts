@@ -17,7 +17,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'merkel', name: 'Angela Merkel', shortName: 'Merkel', alias: 'Die Altkanzlerin', tagline: 'Ruhig. Abwartend. Alternativlos.', style: 'Konter',
     description: 'Wartet, bis alle anderen ihre Energie verbraucht haben, und gewinnt dann im Nachgang.',
     accent: '#3f82ff', accent2: '#0c2f8a', model: model('merkel'), voice: 215,
-    look: { iris: '#5d7c93', second: 'trousers', lashes: 1.1 },
+    look: { iris: '#5d7c93', second: 'trousers', lashes: 1.1, hands: { length: 0.17, build: 0.15, wear: 0.8, tone: [0.888, 0.497, 0.386] } },
     outfits: [native(suit('blau', 'Blauer Blazer', '#1f3f8f', '#17171b', '#0c0c10', null)), suit('rot', 'Roter Blazer', '#a81f2b', '#17171b', '#0c0c10', null), suit('gruen', 'Grüner Blazer', '#1f7a55', '#1a1a1e', '#0c0c10', null), suit('gold', 'Gipfel-Gold', '#c79a2c', '#1a1a1e', '#0c0c10', null)],
     stats: { health: 7, speed: 4, attackSpeed: 5, defense: 8, strength: 6, combo: 4, energy: 6, recovery: 6 },
     specials: [
@@ -42,7 +42,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'scholz', name: 'Olaf Scholz', shortName: 'Scholz', alias: 'Der Schweiger', tagline: 'Leise. Trocken. Unerschütterlich.', style: 'Konter',
     description: 'Sagt wenig, blockt viel. Wer ihn angreift, merkt es meist erst hinterher.',
     accent: '#ef3340', accent2: '#5b0c12', model: model('scholz'), voice: 108,
-    look: { iris: '#5b4029', second: 'tie' },
+    look: { iris: '#5b4029', second: 'tie', hands: { length: 0.184, build: 0.8, wear: 0.75, tone: [0.823, 0.456, 0.319] } },
     outfits: [native(suit('schwarz', 'Schwarzer Anzug', '#1c1c21', '#1a1a1f', '#f1f1ee', '#a3121e')), suit('grau', 'Hamburger Grau', '#4a4d55', '#4a4d55', '#eef1f5', '#22304a'), suit('rot', 'Roter Anzug', '#6e1620', '#6e1620', '#f1f1ee', '#17171b')],
     stats: { health: 7, speed: 4, attackSpeed: 4, defense: 9, strength: 6, combo: 4, energy: 6, recovery: 6 },
     specials: [
@@ -66,7 +66,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'merz', name: 'Friedrich Merz', shortName: 'Merz', alias: 'Der Sauerländer', tagline: 'Groß. Direkt. Ungeduldig.', style: 'Kraft',
     description: 'Lange Reichweite, harte Treffer und ein Zeigefinger, der auch aus der dritten Reihe wirkt.',
     accent: '#3a8dff', accent2: '#0b2a5c', model: model('merz'), voice: 112,
-    look: { iris: '#6c8496', second: 'tie' },
+    look: { iris: '#6c8496', second: 'tie', hands: { length: 0.206, build: 0.75, wear: 0.8, tone: [0.783, 0.407, 0.271] } },
     outfits: [native(suit('navy', 'Navy-Anzug', '#1b2240', '#181e38', '#f4f5f8', '#46608c')), suit('grau', 'Kanzleigrau', '#4b4f59', '#4b4f59', '#f2f4f8', '#1f3d73'), suit('schwarz', 'Abendtermin', '#121216', '#121216', '#f7f7f7', '#c79a2c')],
     stats: { health: 6, speed: 6, attackSpeed: 4, defense: 5, strength: 9, combo: 5, energy: 5, recovery: 6 },
     specials: [
@@ -89,7 +89,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'habeck', name: 'Robert Habeck', shortName: 'Habeck', alias: 'Der Küstenphilosoph', tagline: 'Energie. Wandel. Kampfgeist.', style: 'Distanz',
     description: 'Hält mit Wind und Energie auf Abstand und erklärt dabei ausführlich, warum.',
     accent: '#7ddc1f', accent2: '#1f4d0a', model: model('habeck'), voice: 118,
-    look: { iris: '#5f8291', second: 'tie' },
+    look: { iris: '#5f8291', second: 'tie', hands: { length: 0.194, build: 0.9, wear: 0.6, tone: [0.776, 0.423, 0.305] } },
     outfits: [native(suit('nacht', 'Nachtanzug', '#20212b', '#1e1f28', '#191c2a', '#3f8f2c')), suit('oliv', 'Olivgrün', '#3b4230', '#3b4230', '#191c2a', '#b08d3c'), suit('kueste', 'Küstentag', '#566878', '#566878', '#191c2a', '#d8dde0')],
     stats: { health: 5, speed: 6, attackSpeed: 6, defense: 4, strength: 7, combo: 6, energy: 8, recovery: 4 },
     specials: [
@@ -112,7 +112,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'soeder', name: 'Markus Söder', shortName: 'Söder', alias: 'Der Landesvater', tagline: 'Stark. Bayerisch. Unbeugsam.', style: 'Kraft',
     description: 'Steckt ein, teilt aus und bestellt zwischendurch nach.',
     accent: '#38a9ff', accent2: '#0d3a73', model: model('soeder'), voice: 98,
-    look: { iris: '#5a4130', second: 'tie' },
+    look: { iris: '#5a4130', second: 'tie', hands: { length: 0.206, build: 1, wear: 0.55, tone: [0.831, 0.468, 0.333] } },
     outfits: [native(suit('navy', 'Freistaat-Navy', '#1a2347', '#18203f', '#f3f6fa', '#4aa8ee')), suit('janker', 'Dunkler Janker', '#2f3338', '#2f3338', '#f4f4f0', '#8a1f2b'), suit('loden', 'Lodengrün', '#37452f', '#37452f', '#f3efe2', '#5a2a22')],
     stats: { health: 8, speed: 4, attackSpeed: 4, defense: 6, strength: 9, combo: 4, energy: 6, recovery: 5 },
     specials: [
@@ -135,7 +135,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'weidel', name: 'Alice Weidel', shortName: 'Weidel', alias: 'Die Ökonomin', tagline: 'Kühl. Scharf. Kompromisslos.', style: 'Druck',
     description: 'Setzt früh unter Druck und lässt ungern los. Schwach, sobald man ihren Rhythmus bricht.',
     accent: '#2fa3ff', accent2: '#0b2b57', model: model('weidel'), voice: 205,
-    look: { iris: '#6d8ea3', second: 'trousers', lashes: 1.25 },
+    look: { iris: '#6d8ea3', second: 'trousers', lashes: 1.25, hands: { length: 0.184, build: 0, wear: 0.4, tone: [0.863, 0.456, 0.309] } },
     outfits: [native(suit('navy', 'Navy-Hosenanzug', '#1d2138', '#1b1e33', '#f6f7fa', null)), suit('weiss', 'Weißer Blazer', '#dcdad4', '#23232a', '#f6f7fa', null), suit('grau', 'Graphit', '#3f434c', '#393d45', '#f6f7fa', null)],
     stats: { health: 6, speed: 6, attackSpeed: 6, defense: 5, strength: 7, combo: 6, energy: 5, recovery: 5 },
     specials: [
@@ -158,7 +158,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'baerbock', name: 'Annalena Baerbock', shortName: 'Baerbock', alias: 'Die Weltreisende', tagline: 'Schnell. Sprunghaft. Unterwegs.', style: 'Tempo',
     description: 'Ständig in Bewegung, gern auch einmal komplett um die eigene Achse.',
     accent: '#22c58b', accent2: '#0b4a3a', model: model('baerbock'), voice: 222,
-    look: { iris: '#687886', second: 'trousers', lashes: 1.2 },
+    look: { iris: '#687886', second: 'trousers', lashes: 1.2, hands: { length: 0.176, build: 0, wear: 0.35, tone: [0.509, 0.262, 0.184] } },
     outfits: [native(suit('petrol', 'Petrol', '#12343f', '#17353f', '#1b4552', null)), suit('rot', 'Signalrot', '#b3262e', '#1a1a1e', '#1b4552', null), suit('creme', 'Dienstreise', '#cfc0a4', '#2a2622', '#1b4552', null)],
     stats: { health: 5, speed: 8, attackSpeed: 7, defense: 4, strength: 5, combo: 8, energy: 5, recovery: 4 },
     specials: [
@@ -181,7 +181,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'lindner', name: 'Christian Lindner', shortName: 'Lindner', alias: 'Der Selbstoptimierer', tagline: 'Schnell. Schlank. Schuldenfrei.', style: 'Tempo',
     description: 'Extrem schnelle Serien, wenig Rücklagen. Lieber nicht kämpfen als falsch kämpfen.',
     accent: '#ffd400', accent2: '#7a5a00', model: model('lindner'), voice: 128,
-    look: { iris: '#7d9fbe', second: 'tie' },
+    look: { iris: '#7d9fbe', second: 'tie', hands: { length: 0.192, build: 0.8, wear: 0.5, tone: [0.76, 0.418, 0.287] } },
     outfits: [native(suit('blau', 'Business-Blau', '#223256', '#223256', '#eaecf1', '#566c94')), suit('schwarz', 'Schwarz-Gelb', '#141418', '#141418', '#eaecf1', '#e8bf00'), suit('hell', 'Sommerfest', '#a9a69c', '#a9a69c', '#eaecf1', '#4f7396')],
     stats: { health: 5, speed: 8, attackSpeed: 8, defense: 4, strength: 5, combo: 8, energy: 4, recovery: 4 },
     specials: [
@@ -204,7 +204,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'pistorius', name: 'Boris Pistorius', shortName: 'Pistorius', alias: 'Der Verteidiger', tagline: 'Klar. Kantig. Einsatzbereit.', style: 'Allrounder',
     description: 'Solide in jeder Lage. Marschiert geradeaus, bis jemand im Weg steht.',
     accent: '#c2a35a', accent2: '#3b3a22', model: model('pistorius'), voice: 95,
-    look: { iris: '#43382c', second: 'tie', glasses: '#4a3324' },
+    look: { iris: '#43382c', second: 'tie', glasses: '#4a3324', hands: { length: 0.19, build: 1, wear: 0.75, tone: [0.552, 0.258, 0.205] } },
     outfits: [native(suit('blau', 'Dienstblau', '#1a294a', '#1a294a', '#eef0f5', '#646a7e')), suit('anthrazit', 'Anthrazit', '#2d3036', '#2d3036', '#eef0f5', '#3b4a35'), suit('feld', 'Feldgrau', '#4a4f3c', '#4a4f3c', '#eef0f5', '#2b2e24')],
     stats: { health: 8, speed: 5, attackSpeed: 5, defense: 7, strength: 8, combo: 4, energy: 4, recovery: 5 },
     specials: [
@@ -227,7 +227,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'wagenknecht', name: 'Sahra Wagenknecht', shortName: 'Wagenknecht', alias: 'Die Dissidentin', tagline: 'Kontrolliert. Pointiert. Dagegen.', style: 'Technik',
     description: 'Hält mühelos die Distanz und gründet im Notfall einfach eine zweite Kämpferin.',
     accent: '#ff7a1a', accent2: '#5e1b2d', model: model('wagenknecht'), voice: 210,
-    look: { iris: '#4c3123', second: 'trousers', lashes: 1.3 },
+    look: { iris: '#4c3123', second: 'trousers', lashes: 1.3, hands: { length: 0.173, build: 0, wear: 0.5, tone: [0.546, 0.262, 0.171] } },
     outfits: [native(suit('bordeaux', 'Bordeaux', '#551324', '#131416', '#17151a', null)), suit('weiss', 'Studioweiß', '#e4e0d8', '#1a1a1e', '#17151a', null), suit('petrol', 'Petrol', '#0f5060', '#15181c', '#17151a', null)],
     stats: { health: 5, speed: 6, attackSpeed: 6, defense: 5, strength: 5, combo: 7, energy: 8, recovery: 4 },
     specials: [
@@ -251,7 +251,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'gysi', name: 'Gregor Gysi', shortName: 'Gysi', alias: 'Der Anwalt', tagline: 'Klein. Schnell. Schlagfertig.', style: 'Technik',
     description: 'Kurze Reichweite, blitzschnelle Antworten. Das letzte Wort gehört ihm, notfalls auch danach.',
     accent: '#ff3d6e', accent2: '#5a0f2a', model: model('gysi'), voice: 135,
-    look: { iris: '#63747e', second: 'trousers', glasses: '#9a9ea4' },
+    look: { iris: '#63747e', second: 'trousers', glasses: '#9a9ea4', hands: { length: 0.18, build: 0.75, wear: 0.95, tone: [0.578, 0.309, 0.231] } },
     outfits: [native(suit('schwarz', 'Kanzleischwarz', '#1d1f22', '#1b1c1f', '#b9c7ee', null)), suit('braun', 'Kanzleibraun', '#4a3a30', '#3a2f28', '#b9c7ee', null), suit('grau', 'Plenargrau', '#5a5d63', '#4d5056', '#b9c7ee', null)],
     stats: { health: 4, speed: 6, attackSpeed: 8, defense: 6, strength: 4, combo: 8, energy: 6, recovery: 4 },
     specials: [
@@ -274,7 +274,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'lauterbach', name: 'Karl Lauterbach', shortName: 'Lauterbach', alias: 'Der Professor', tagline: 'Wach. Belesen. Besorgt.', style: 'Distanz',
     description: 'Wirft mit Studien, bis die Datenlage eindeutig ist. Salzarm, aber energiegeladen.',
     accent: '#5de0e6', accent2: '#0f4a55', model: model('lauterbach'), voice: 140,
-    look: { iris: '#5f7480', second: 'tie', glasses: '#4c4238' },
+    look: { iris: '#5f7480', second: 'tie', glasses: '#4c4238', hands: { length: 0.19, build: 0.7, wear: 0.75, tone: [0.497, 0.266, 0.202] } },
     outfits: [native(suit('grau', 'Hörsaalgrau', '#232427', '#232427', '#b8c0ea', '#590910')), suit('kittel', 'Laborweiß', '#dfe2e6', '#dfe2e6', '#b8c0ea', '#27566a'), suit('blau', 'Talkshow-Blau', '#23355a', '#23355a', '#b8c0ea', '#8d8f96')],
     stats: { health: 4, speed: 7, attackSpeed: 6, defense: 5, strength: 5, combo: 6, energy: 9, recovery: 4 },
     specials: [
@@ -298,7 +298,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'zelensky', name: 'Wolodymyr Selenskyj', shortName: 'Selenskyj', alias: 'Der Bühnenprofi', tagline: 'Wach. Zäh. Bühnenreif.', style: 'Boss · Tempo', boss: true,
     description: 'Kam von der Fernsehbühne, tanzt durch jede Lücke und steht nach jedem Treffer sofort wieder.',
     accent: '#ffd23c', accent2: '#1d4f9c', model: model('zelensky'), voice: 104,
-    look: { iris: '#5d4b33', second: 'trousers' },
+    look: { iris: '#5d4b33', second: 'trousers', hands: { length: 0.186, build: 1, wear: 0.55, tone: [0.701, 0.456, 0.366] } },
     outfits: [native(suit('oliv', 'Olivgrün', '#4d5038', '#5c5540', '#4d5038', null)), suit('schwarz', 'Bühnenschwarz', '#1b1c20', '#26272c', '#1b1c20', null), suit('blau', 'Probenblau', '#27497f', '#2b2d33', '#27497f', null)],
     stats: { health: 6, speed: 7, attackSpeed: 6, defense: 5, strength: 5, combo: 6, energy: 4, recovery: 7 },
     specials: [
@@ -321,7 +321,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'putin', name: 'Wladimir Putin', shortName: 'Putin', alias: 'Der Judoka', tagline: 'Kalt. Geduldig. Auf Abstand.', style: 'Boss · Konter', boss: true,
     description: 'Hält Gäste gern sechs Meter auf Abstand. Wer trotzdem näher kommt, landet auf der Matte.',
     accent: '#c2304a', accent2: '#3a0c18', model: model('putin'), voice: 116,
-    look: { iris: '#71899a', second: 'tie' },
+    look: { iris: '#71899a', second: 'tie', hands: { length: 0.186, build: 0.95, wear: 0.8, tone: [0.731, 0.485, 0.392] } },
     outfits: [native(suit('nacht', 'Nachtblau', '#1a1c26', '#181a23', '#f1f2f4', '#702832')), suit('grau', 'Protokollgrau', '#4c5058', '#4c5058', '#f1f2f4', '#23365c'), suit('weinrot', 'Festsaal', '#4a1620', '#4a1620', '#f1f2f4', '#c79a2c')],
     stats: { health: 6, speed: 5, attackSpeed: 5, defense: 7, strength: 6, combo: 6, energy: 6, recovery: 5 },
     specials: [
@@ -345,7 +345,7 @@ export const ROSTER: CharacterConfig[] = [
     id: 'trump', name: 'Donald Trump', shortName: 'Trump', alias: 'Der Golfplatzbesitzer', tagline: 'Laut. Golden. Unübersehbar.', style: 'Boss · Kraft', boss: true,
     description: 'Erhebt Zölle auf alles, was näher als zwei Meter kommt. Der Rest wird vom Platz geschlagen.',
     accent: '#ffb52e', accent2: '#6b1118', model: model('trump'), voice: 101,
-    look: { iris: '#6b8ca6', second: 'tie' },
+    look: { iris: '#6b8ca6', second: 'tie', hands: { length: 0.2, build: 1, wear: 0.95, tone: [0.672, 0.371, 0.271] } },
     outfits: [native(suit('navy', 'Navy mit roter Krawatte', '#1c2130', '#1a1e2c', '#f4f5f7', '#d3131f')), suit('blau', 'Königsblau', '#2b3f73', '#2b3f73', '#f4f5f7', '#d3a02e'), suit('gold', 'Goldrausch', '#b58a35', '#b58a35', '#f4f5f7', '#17171b')],
     stats: { health: 7, speed: 4, attackSpeed: 4, defense: 5, strength: 9, combo: 5, energy: 6, recovery: 6 },
     specials: [

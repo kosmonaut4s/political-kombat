@@ -29,7 +29,8 @@ describe('steps are heard', () => {
     expect(heard('merkel', 'idle')).toEqual([]);
     const walk = heard('merkel', 'walk'), run = heard('merkel', 'run');
     expect(walk.length).toBeGreaterThan(8);
-    expect(run.length).toBeGreaterThan(2);
+    // a run gets on in long steps: there are two in the three quarters of a second this one lasts
+    expect(run.length).toBeGreaterThan(1);
     // whoever runs steps harder
     expect(Math.max(...run.map((s) => s.gain))).toBeGreaterThan(1.2 * Math.max(...walk.map((s) => s.gain)));
   });

@@ -1,13 +1,13 @@
 # Vom fertigen 3D-Modell zur Spielfigur
 
-Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spielbare Figur: verkleinertes Netz, bewegliche Hände, Mund mit Zähnen, Skelett, Gesichtsformen und Texturen mit Färbemasken. Alle fünfzehn Figuren des Spiels sind so entstanden. Die Originale (je 40 bis 60 MB, bei Lindner 5 MB) liegen nicht im Repository, weil ihre Herkunft noch zu belegen ist, siehe [ASSET_REGISTER.md](../../../ASSET_REGISTER.md).
+Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spielbare Figur: verkleinertes Netz, Mund mit Zähnen, Skelett, Gesichtsformen und Texturen mit Färbemasken, Ärmel, die zu den beweglichen Händen passen, und Schultern, die jeder Haltung der Arme folgen. Die Hände selbst sind für alle Figuren dieselben und entstehen in [tools/characters/hands](../hands/README.md). Alle fünfzehn Figuren des Spiels sind so entstanden. Die Originale (je 40 bis 60 MB, bei Lindner 5 MB) liegen nicht im Repository, weil ihre Herkunft noch zu belegen ist, siehe [ASSET_REGISTER.md](../../../ASSET_REGISTER.md).
 
 ## Voraussetzungen
 
 - Python 3.12 oder neuer mit `numpy scipy scikit-image opencv-python-headless pillow numba embreex xatlas PyMaxflow bpy`
 - für Schritt 2b eine eigene Umgebung mit Python 3.11 und `mediapipe==0.10.21`
-- Node und die Pakete des Spiels (`npm ci`), denn `fit.mjs` rechnet mit dem echten `PoseRig`
-- `SCULPT_WORK=<Ordner>` für die Zwischenergebnisse, rund 550 MB pro Figur
+- Node und die Pakete des Spiels (`npm ci`), denn `fit.mjs`, `worn.mjs` und Schritt 16 rechnen mit dem Skelett und den Händen des Spiels
+- `SCULPT_WORK=<Ordner>` für die Zwischenergebnisse, rund 550 MB pro Figur für die Schritte 1 bis 12, 6 MB für die übrigen
 
 ## Ablauf
 
@@ -24,8 +24,8 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 3c | `glasses.py <id>` | nur mit `wire`: verschmolzene Brille herausgeschnitten und als saubere Linien beschrieben |
 | 3d | `hair.py <id>` | nur mit `loose`: langes Haar von Schultern und Hals gelöst |
 | 3e | `arms.py <id>` | Oberarme vom Rumpf gelöst, beide Seiten geschlossen |
-| 4 | `reduce.py <id> [Dreiecke]` | Hände entfernt, Netz verkleinert |
-| 5 | `unwrap.py <id> <m\|f>` | Lippen getrennt, Mundraum, Zähne und Hände (`hands.py`) ergänzt, Ärmelenden erneuert (`cuffs.py`), neue Texturkoordinaten |
+| 4 | `reduce.py <id> [Dreiecke]` | Hände des Modells entfernt, Netz verkleinert |
+| 5 | `unwrap.py <id> <m\|f>` | Lippen getrennt, Mundraum und Zähne ergänzt, Ärmelenden erneuert (`cuffs.py`, nur wo `cuffs` es verlangt), neue Texturkoordinaten. Die Hände aus `hands.py`, die hier dazukommen, sind nur noch Platzhalter: Sie legen Handgelenk und Größe fest, Schritt 13 nimmt sie wieder heraus |
 | 6 | `bake.py <id> <m\|f>` | Farbe, Relief und Rauheit übertragen |
 | 6b | `retouch.py <id>` | aufgemalte Reste von Brille, Ohrringen und Strähnen aus der Haut entfernt |
 | 7 | `skin.py <id>` | Gewichte |
@@ -33,12 +33,51 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 9 | `clean.py <id>` | Farbflecken entfernt, Schatten der angewinkelten Arme aus dem Stoff genommen (`shade.py`) |
 | 10 | `edges.py <id>` | saubere Ränder zwischen Haut, Hemd, Jacke und Krawatte |
 | 11 | `morphs.py <id>` | wütend, Schmerz, Lächeln, Mund offen |
-| 12 | `export.py <id>` | GLB und drei WebP-Texturen (`OUT_C`, `OUT_T` lenken sie um); Brille und langes Haar als eigene Netze `m_glasses` und `m_hair` am Kopf. Die sechs Modelle der zweiten Lieferung werden enger gepackt (WebP 82/62/70 statt 86/78/82, Stoffbewegung nur für die schwingenden Punkte), damit alle fünfzehn zusammen klein bleiben. Wird eine Figur größer als 2,06 MB, sinkt die Qualität in kleinen Schritten weiter |
-| 13 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
+| 12 | `export.py <id>` | GLB und drei WebP-Texturen (`OUT_C`, `OUT_T` lenken sie um), noch mit den Platzhaltern an den Handgelenken und in der Haltung des Modells; Brille und langes Haar als eigene Netze `m_glasses` und `m_hair` am Kopf. Die sechs Modelle der zweiten Lieferung werden enger gepackt (WebP 82/62/70 statt 86/78/82, Stoffbewegung nur für die schwingenden Punkte), damit alle fünfzehn zusammen klein bleiben. Wird eine Figur größer als 2,06 MB, sinkt die Qualität in kleinen Schritten weiter |
+| 12b | `cracks.py <id> [Ordner]` | nur wo das gelieferte Modell einen Riss in Farbe und Relief hat (Merz, linker Ärmel): übermalt ihn in allen drei Texturen entlang der Linien, die oben im Programm stehen. Nach jedem neuen `export.py` wiederholen, weil es die Texturen neu schreibt |
+| 13 | `../hands/strip.py <id>.glb bare/<id>.glb` | alte Hände heraus, alles andere bleibt Bit für Bit gleich |
+| 13b | `node worn.mjs [<id> …]` | die neuen Hände, wie das Spiel sie der Figur ansetzt, nach `worn/`. Die Figur muss dafür in `roster.ts` stehen und in `public/assets/characters` liegen |
+| 14 | `sleeves.py <id,id,…\|all> [bare] [sleeves]` | Ärmelenden: zerrissener Stoff am Handgelenk weg, der Ärmel dort enger, neuer Saum mit Futter und Hemdmanschette (oder Bündchen), passend zu den neuen Händen |
+| 15 | `binding.py <id,id,…\|all> [sleeves] [bound]` | entspannen, trennen, binden, siehe „Schultern“ |
+| 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
 
 `python3 -I` verwenden: Modelle aus fremder Hand sind Daten und sollen keinen Code nachladen können.
+
+`template_rig.json` enthält die Skelette von Scholz (`m`) und Merkel (`f`) aus Version 0.1.0. `fit.mjs` geht von ihren Maßen aus und übernimmt die Finger, `../hands/export.py` richtet die Hand danach aus.
+
+## Fertige Figuren weiterbearbeiten
+
+Die Schritte 13 bis 16 brauchen keine Originale, nur die fertige GLB-Datei. So sind die fünfzehn Figuren des Spiels zu ihren jetzigen Ärmeln und Schultern gekommen: Sie wurden nicht neu exportiert, denn von den ersten neun gibt es nur Zwischenergebnisse eines älteren Stands, mit denen `export.py` abbricht (`KeyError: 'ao'`). Ausgangspunkt ist der Commit `7be83f9`, der letzte vor den Detailstufen: `strip.py` kürzt deren Listen nicht mit.
+
+```bash
+cd tools/characters/sculpt && export SCULPT_WORK=$PWD/work && mkdir -p $SCULPT_WORK/old $SCULPT_WORK/bare
+for id in merkel scholz merz habeck soeder weidel baerbock lindner pistorius wagenknecht gysi lauterbach zelensky putin trump; do
+  git show 7be83f9:public/assets/characters/$id.glb > $SCULPT_WORK/old/$id.glb
+  python3 -I ../hands/strip.py $SCULPT_WORK/old/$id.glb $SCULPT_WORK/bare/$id.glb   # 1 s je Figur
+done
+node worn.mjs               # 2 s
+python3 -I sleeves.py all   # 5 s je Figur
+python3 -I binding.py all   # 1 bis 2 Minuten je Figur
+cp $SCULPT_WORK/bound/*.glb ../../../public/assets/characters/ && npm --prefix ../../.. run assets:figures
+```
+
+Die Schritte 14 und 15 gehen von erhobenen Fäusten aus, der Haltung der gelieferten Modelle. Für eine Figur, die sie schon hinter sich hat, sind sie nicht gedacht: immer wieder bei `bare` anfangen.
+
+Am 25.12.2026 mit diesen Programmen nachgerechnet: Schritt 13 bis 16 für alle fünfzehn Figuren. Am Ende stand jedes Mal Byte für Byte die Datei, die im Spiel liegt. Das gilt mit den Handdaten von damals; mit frischen aus `worn.mjs` weichen einzelne Punkte am Ärmelsaum um höchstens 0,2 Mikrometer ab.
+
+## Schultern
+
+Die Modelle kamen mit erhobenen Fäusten. Auf ein Skelett in dieser Haltung gebunden, sah jede ruhig stehende Figur aus, als wären ihre Schultern gebrochen: Der Stoff musste die ganze Strecke nach unten mitgehen. `binding.py` macht deshalb dreierlei:
+
+1. **Entspannen** (`relax.py`): Die Arme gehen in die Haltung, die sie am häufigsten haben, hängend und leicht gebeugt. Der Stoff verhält sich dabei elastisch (`elastic.py`), Falten des erhobenen Arms werden geglättet, beide Ärmel gleich dick.
+2. **Trennen** (`armpit.py`): Wo Ärmel und Jacke unter der Achsel zusammengewachsen sind, wird entlang der Falte geschnitten. Innenseite des Ärmels und Seite der Jacke bekommen neuen Stoff von einer ruhigen Stelle daneben. Das Ergebnis bleibt in `relaxed/` liegen, bis sich die Figur oder eines der Programme ändert.
+3. **Binden**: Für zwölf Haltungen des Arms zeigt der elastische Stoff, wie die Schulter mitgehen müsste. Die Gewichte von Rumpf, Schlüsselbein, Hilfsknochen und Arm werden so gewählt, dass sie dem am nächsten kommen.
+
+`girdle.py` enthält dieselben Formeln und Zahlen für das Schlüsselbein wie `GIRDLE` und `LIMIT` in `src/game/animation/arms.ts`. Wer sie dort ändert, muss sie hier nachziehen und Schritt 15 für alle Figuren wiederholen.
+
+Zum Ansehen ohne Texturen: `relax.py <ids> <bild.jpg>` zeigt die Figur vorher und entspannt, `armpit.py <ids> <bild.jpg>` Ärmel und Jacke einzeln rund um die Achsel.
 
 ## Hinweise je Figur
 
@@ -63,6 +102,7 @@ Alle Farben dieser Figur sind also selbst gewählt und gemalt, geliefert ist nur
 
 ## Neue Figur
 
-1. Schritte 1 bis 13 ausführen und das Ergebnis mit `tools/studio.html` im Entwicklungsserver von allen Seiten ansehen.
-2. Eintrag in `src/game/characters/roster.ts` mit `look: { iris, second }` anlegen.
-3. `npm run assets:previews portrait_<id>` für das Porträt, danach Herkunft im Asset-Register eintragen.
+1. Schritte 1 bis 12 ausführen.
+2. Eintrag in `src/game/characters/roster.ts` mit `look: { iris, second, hands }` anlegen; den Hautton für `hands` misst `../hands/tone.py`.
+3. Schritte 13 bis 16 ausführen und das Ergebnis mit `tools/studio.html` im Entwicklungsserver von allen Seiten ansehen. Welche Figur Hemd, Strick oder einen zerrissenen Ärmel trägt, steht oben in `sleeves.py`.
+4. `npm run assets:previews portrait_<id>` für das Porträt, danach Herkunft im Asset-Register eintragen.

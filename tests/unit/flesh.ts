@@ -1,5 +1,6 @@
 import { Matrix4, type SkinnedMesh, Vector3 } from 'three';
 import type { Figure } from './figure';
+import { LOOSE } from '@/game/characters/cloth';
 
 export type Side = 'l' | 'r';
 type Region = 'trunk' | 'head' | 'shoulder' | 'upper' | 'fore' | 'hand' | 'loin' | 'thigh' | 'shin' | 'foot';
@@ -11,11 +12,11 @@ function part(b: string): { of: string[]; only: string[] } {
   if (b.startsWith('hand')) return { of: [`fore${s}`, `hand${s}`], only: [`hand${s}`] };
   return { of: ['trunk', 'head', 'shoulder_l', 'shoulder_r', 'loin_l', 'loin_r'], only: [b] };
 }
-const FINGER = /^(index|middle|ring|pinky|thumb)_/;
+const FINGER = /^(index|middle|ring|pinky|thumb|palm_h|wrist_h)_/;
 /** Thin shells that lie on the skin or inside of it: they enclose nothing. */
 const SHELL = /^m_(eyes|brows|lashes|teeth|glasses|crop|stubble)$/;
 
-interface Point { p: Vector3; n: Vector3; b: number[]; w: number[]; area: number }
+interface Point { p: Vector3; n: Vector3; b: number[]; w: number[]; area: number; loose: boolean }
 
 /** Points of the skin in one region; `out` and `dir` hold place and normal in the present pose, `area` the patch each one stands for. */
 class Cloud {
@@ -23,6 +24,8 @@ class Cloud {
   readonly out: Float32Array;
   readonly dir: Float32Array;
   readonly area: Float32Array;
+  /** 1 for coat tails and long hair: they spread on the floor, see the vertex shader in cloth.ts */
+  readonly loose: Uint8Array;
   /** present extent: lower and upper corner */
   readonly box = new Float32Array(6);
   private src: Float32Array;
@@ -30,7 +33,7 @@ class Cloud {
   private weight: Float32Array;
   constructor(list: Point[]) {
     this.n = list.length; this.out = new Float32Array(this.n * 3); this.dir = new Float32Array(this.n * 3);
-    this.src = new Float32Array(this.n * 6); this.bone = new Uint8Array(this.n * 4); this.weight = new Float32Array(this.n * 4); this.area = Float32Array.from(list, (v) => v.area);
+    this.src = new Float32Array(this.n * 6); this.bone = new Uint8Array(this.n * 4); this.weight = new Float32Array(this.n * 4); this.area = Float32Array.from(list, (v) => v.area); this.loose = Uint8Array.from(list, (v) => +v.loose);
     for (const [i, v] of list.entries()) { this.src.set([v.p.x, v.p.y, v.p.z, v.n.x, v.n.y, v.n.z], i * 6); this.bone.set(v.b, i * 4); this.weight.set(v.w, i * 4); }
   }
   skin(m: Float32Array) {
@@ -64,21 +67,22 @@ export interface Overlap { deep: number; lost: number }
 export class Flesh {
   readonly clouds = new Map<string, Cloud>();
   readonly soles: Record<Side, Cloud>;
-  private skeleton: SkinnedMesh['skeleton'];
-  private size: number;
+  /** the hands hang on bones of their own */
+  private skeletons: SkinnedMesh['skeleton'][];
+  private matrices: Float32Array;
 
   constructor(f: Figure) {
     const list = new Map<string, Point[]>(), seen = new Map<string, Point>(), into = new Matrix4(), v = new Vector3(), k = f.height / 1.75;
-    this.skeleton = f.meshes[0].skeleton;
-    this.size = this.skeleton.bones.length;
-    const { bones, boneInverses } = this.skeleton, bone = (n: string) => bones.find((b) => b.name === n)!;
+    this.skeletons = [...new Set(f.meshes.map((m) => m.skeleton))];
+    this.matrices = new Float32Array(this.skeletons.reduce((n, s) => n + s.bones.length * 16, 0));
+    const { bones, boneInverses } = this.skeletons[0], bone = (n: string) => bones.find((b) => b.name === n)!;
     const along = (child: string) => bone(child).position.clone(), arm = { l: along('lowerarm_l'), r: along('lowerarm_r') }, leg = { l: along('calf_l'), r: along('calf_r') };
     const axis = new Vector3().setFromMatrixPosition(into.copy(boneInverses[bones.findIndex((b) => b.name === 'spine_02')]).invert());
     const sole: Record<Side, (Point & { y: number })[]> = { l: [], r: [] };
     for (const m of f.meshes) {
       if (SHELL.test(m.name)) continue;
-      const { position, normal, skinIndex, skinWeight } = m.geometry.attributes, index = m.geometry.index!, area = new Float32Array(position.count);
-      for (let i = 0; i < index.count; i += 3) {
+      const { position, normal, skinIndex, skinWeight, _sway } = m.geometry.attributes, index = m.geometry.index!, area = new Float32Array(position.count), { bones, boneInverses } = m.skeleton, first = this.skeletons.slice(0, this.skeletons.indexOf(m.skeleton)).reduce((n, s) => n + s.bones.length, 0), { start } = m.geometry.drawRange, end = Math.min(index.count, start + m.geometry.drawRange.count);
+      for (let i = start; i < end; i += 3) {
         const [x, y, z] = [0, 1, 2].map((j) => new Vector3().fromBufferAttribute(position, index.getX(i + j))), third = y.sub(x).cross(z.sub(x)).length() / 6;
         for (let j = 0; j < 3; j++) area[index.getX(i + j)] += third;
       }
@@ -92,11 +96,12 @@ export class Flesh {
         if (/^(pelvis|spine_0\d|neck_01)$/.test(base)) r = 'trunk'; else if (base === 'head') r = 'head';
         else if (/^(clavicle|shoulder_h)$/.test(base)) r = 'shoulder';
         else if (/^(upperarm|upperarm_t|elbow_h)$/.test(base)) r = base === 'elbow_h' || share(arm[s]) > 0.5 ? 'upper' : 'shoulder';
+        // what is inside of the sleeve, `fore_h`, does not count
         else if (/^lowerarm/.test(base)) r = 'fore'; else if (base === 'hand' || FINGER.test(name)) r = 'hand';
         else if (/^(thigh|thigh_t|knee_h)$/.test(base)) r = base === 'knee_h' || share(leg[s]) > 0.45 ? 'thigh' : 'loin'; else if (base === 'hip_h') r = 'loin';
         else if (base === 'calf') r = 'shin'; else if (base === 'foot' || base === 'ball') r = 'foot';
         if (!r) continue;
-        const e = { p, n: n.normalize(), b, w: w.map((x) => x / sum), area: area[i] };
+        const e = { p, n: n.normalize(), b: b.map((x) => x + first), w: w.map((x) => x / sum), area: area[i], loose: (_sway?.getX(i) ?? 0) > LOOSE };
         if (r === 'foot') sole[s].push({ ...e, y: p.y });
         // inner faces of lapels and coat tails look towards the body and would turn inside out what lies in front of them
         if (r === 'trunk' && n.x * (p.x - axis.x) + n.z * (p.z - axis.z) < 0) continue;
@@ -115,9 +120,9 @@ export class Flesh {
 
   /** Call after the pose was applied and the world matrices were updated. */
   update() {
-    this.skeleton.update();
-    const m = this.skeleton.boneMatrices as Float32Array;
-    if (m.length < this.size * 16) throw new Error('unexpected bone matrices');
+    const m = this.matrices;
+    let at = 0;
+    for (const s of this.skeletons) { s.update(); const own = s.boneMatrices as Float32Array, n = s.bones.length * 16; if (own.length < n) throw new Error('unexpected bone matrices'); m.set(own.subarray(0, n), at); at += n; }
     for (const c of this.clouds.values()) c.skin(m);
     this.soles.l.skin(m); this.soles.r.skin(m);
   }
@@ -181,5 +186,5 @@ export class Flesh {
   /** Lowest point of a shoe, measured in the space the skeleton stands in (0 = floor). */
   sole(s: Side): number { let y = Infinity; const { out } = this.soles[s]; for (let i = 1; i < out.length; i += 3) y = Math.min(y, out[i]); return y; }
   /** Lowest point of the whole body. */
-  lowest(): number { let y = Infinity; for (const c of this.clouds.values()) for (let i = 1; i < c.out.length; i += 3) y = Math.min(y, c.out[i]); return y; }
+  lowest(): number { let y = Infinity; for (const c of this.clouds.values()) for (let i = 0; i < c.n; i++) if (!c.loose[i]) y = Math.min(y, c.out[i * 3 + 1]); return y; }
 }
