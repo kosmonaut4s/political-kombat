@@ -29,7 +29,7 @@ export const rock: Look = {
     // the comet tail of the flying fist
     const swing = smooth(-12, -4, c.since) * (1 - smooth(3, 12, c.since)); if (swing > 0) { b.trail(c.trail, 'dark', 0.2, v.main, swing, 0.3); kit.comet(p.set(a.hand.x + c.dir * 0.1, a.hand.y, a.hand.z - 0.12), c.dir, 0, 0, 1.15, 0.46, v.main, swing * 0.9, 0.3, 0.2); }
     // slapstick: when everything is over, one more pebble comes down
-    const t = (c.since - 100) / 60; if (t > 0 && t < 1.6) { const s = Math.max(0, t - 0.28), h = foe.head, x = s * 0.9, y = s > 0 ? Math.max(-h.y + 0.06, 1.7 * s - 4.9 * s * s) : 3.2 * (1 - (t / 0.28) ** 2); kit.rock(p.set(h.x + c.dir * x, h.y + 0.14 + y, h.z + 0.1 * x), 0.1 * (1 - smooth(1.2, 1.6, t)), t * 9, v.main, 0.4, 3); }
+    const t = (c.since - 74) / 60; if (t > 0 && t < 1.6) { const s = Math.max(0, t - 0.28), h = foe.head, x = s * 0.9, y = s > 0 ? Math.max(-h.y + 0.06, 1.7 * s - 4.9 * s * s) : 3.2 * (1 - (t / 0.28) ** 2); kit.rock(p.set(h.x + c.dir * x, h.y + 0.14 + y, h.z + 0.1 * x), 0.1 * (1 - smooth(1.2, 1.6, t)), t * 9, v.main, 0.4, 3); }
   },
 };
 

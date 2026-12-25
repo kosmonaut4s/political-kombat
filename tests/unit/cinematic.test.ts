@@ -1,18 +1,21 @@
 import { BufferAttribute, Group, PerspectiveCamera, SkinnedMesh, SphereGeometry, Vector3, Vector4 } from 'three';
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Scene } from 'three';
 import { buildFighterDef } from '@/game/characters/derive';
 import { Detail, refine } from '@/game/characters/detail';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { Bout, type BoutOptions } from '@/game/cinematic/Bout';
+import { ENTRIES } from '@/game/cinematic/Entrance';
 import { canPlay, MANNERS } from '@/game/cinematic/manners';
 import { type Block, Performer, round } from '@/game/cinematic/Performer';
+import { Presentation } from '@/game/cinematic/Presentation';
 import { Timeline } from '@/game/cinematic/Timeline';
 import { motion } from '@/game/animation/motion';
+import { INTRO } from '@/game/combat/constants';
+import { SCENE_ANIMS } from '@/game/animation/clips';
+import { Btn } from '@/game/combat/types';
 import type { Fx } from '@/game/effects/Fx';
-import type { FighterFrame, FighterView } from '@/game/rendering/FighterView';
-import { Puppet, readMotion } from './stage';
+import { Double, Puppet, readMotion, Stage } from './stage';
 
 beforeAll(readMotion);
 
@@ -39,28 +42,119 @@ describe('timeline', () => {
 });
 
 /** A figure of the unit tests in the place of the one that needs a graphics card. */
-class Double {
-  puppet: Puppet; cfg; def; x = 0; y = 0;
-  constructor(id: string, side: 0 | 1) {
-    this.puppet = new Puppet(id); this.cfg = getCharacter(id); this.def = buildFighterDef(this.cfg);
-    this.puppet.enter({ def: [this.def, this.def], rules: { roundsToWin: 1, time: 0, finishers: false } }, side);
-  }
-  get body() { return this.puppet.body; }
-  get model() { return { rig: this.puppet.figure.rig }; }
-  get eye() { return this.puppet.figure.height * 0.93; }
-  get direction() { return this.body.facing; }
-  update(i: FighterFrame) { this.body.update(i); this.puppet.group.updateMatrixWorld(true); this.x = this.body.x; this.y = this.body.y; }
-  joint(n: string, out?: Vector3) { return this.puppet.joint(n, out); }
-  addTo(_s: Scene) { /* nobody looks */ }
-  dispose() { /* nothing to free */ }
-  onHit(...a: [Parameters<FighterView['onHit']>[0], unknown, unknown]) { void a; }
-  onBlock() { /* no sparks */ }
-  onCatch() { return new Vector3(); }
-  strikePoint() { return false; }
-}
-const actor = (id: string, side: 0 | 1 = 0) => new Performer(new Double(id, side) as unknown as FighterView, side);
+const actor = (id: string, side: 0 | 1 = 0) => { const p = new Puppet(id), def = buildFighterDef(getCharacter(id)); p.enter({ def: [def, def], rules: { roundsToWin: 1, time: 0, finishers: false } }, side); return new Performer(new Double(p, def).view, side); };
 
 const slides: string[] = []; afterAll(() => writeFileSync(process.env.SLIDES ?? '/dev/null', slides.join('\n')));
+describe('entrance', () => {
+  const inPicture = new Vector3(), cam = new PerspectiveCamera(31, 16 / 9, 0.05, 100);
+  it('everybody has one, and what they tell the opponent is not what they have just shown the audience', () => {
+    for (const id of CHARACTER_IDS) { expect(ENTRIES[id], id).toBeDefined(); expect(canPlay(MANNERS[id].taunt), id).toBe(true); expect(MANNERS[id].taunt, id).not.toBe(getCharacter(id).intro); }
+  });
+  it.each(CHARACTER_IDS.map((id, i) => [id, CHARACTER_IDS[(i + 4) % CHARACTER_IDS.length]]))('%s against %s: both arrive, show themselves in the picture and stand where the fight begins', (a, b) => {
+    const st = new Stage(new Puppet(a), new Puppet(b), 2.7, undefined, 'intro'), run = st.entrance!, last = [new Vector3(), new Vector3()], now = new Vector3();
+    const posed = [0, 0];
+    for (let f = 1; f < INTRO.end; f++) {
+      st.tick(0, 0);
+      for (const i of [0, 1] as const) {
+        const p = run.pair[i], begin = i ? INTRO.second : INTRO.first, end = i ? INTRO.stare : INTRO.second;
+        if (!posed[i] && p.playing === p.cfg.intro) posed[i] = f;
+        if (f < begin) expect(p.visible, `${p.id} vor dem Auftritt`).toBe(false);
+        // from the pose on the face is in the picture, and so is everything it looks at in the face-off
+        const portrait = f > posed[i] + 6 && posed[i] && f < end, stared = i ? f >= INTRO.answer : f >= INTRO.stare && f < INTRO.answer;
+        if (f % 4 || !(portrait || stared)) continue;
+        cam.fov = run.shot.fov; cam.position.copy(run.shot.position); cam.lookAt(run.shot.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+        p.head(inPicture).project(cam);
+        expect(Math.abs(inPicture.x), `${p.id} Bild ${f} seitlich`).toBeLessThan(0.8); expect(inPicture.y, `${p.id} Bild ${f} oben`).toBeLessThan(0.86); expect(inPicture.y, `${p.id} Bild ${f} unten`).toBeGreaterThan(-0.4);
+      }
+    }
+    expect(INTRO.second - posed[0], `${a}: Zeit für die Pose`).toBeGreaterThan(45); expect(INTRO.stare - posed[1], `${b}: Zeit für die Pose`).toBeGreaterThan(45);
+    expect(run.over).toBe(true);
+    for (const i of [0, 1] as const) {
+      const p = run.pair[i], way = i ? -1 : 1;
+      expect(Math.abs(p.x - st.s.f[i].x), `${p.id} Ort`).toBeLessThan(0.035); expect(Math.abs(p.z), `${p.id} Tiefe`).toBeLessThan(0.035); expect(Math.abs(round(p.heading - (way * Math.PI) / 2)), `${p.id} Blick`).toBeLessThan(0.02);
+      expect(p.guard && p.visible && !p.playing && !p.walking).toBe(true);
+      st.p[i].joint('head', last[i]);
+    }
+    st.tick(0, 0); expect(st.s.phase).toBe('announce');
+    for (const i of [0, 1] as const) expect(st.p[i].joint('head', now).distanceTo(last[i]), 'Übergabe an den Kampf').toBeLessThan(0.05);
+  });
+});
+
+describe('presentation', () => {
+  const NONE = { flash() {}, lamp() {}, particles: { density: 0, count: () => 0, emit() {}, burst() {} } } as never;
+  const open = (id: string, side: 0 | 1, home: number, calm = false) => {
+    const show = new Presentation(actor(id, side), home, { fx: NONE, sound: () => {}, calm }), { who } = show;
+    let time = 0; const lens = new Vector3(0, 1.4, 6), head = new Vector3(), last = new Vector3();
+    /** Plays on and returns the longest way the head has moved within one picture. */
+    const run = (seconds: number, seen: () => void = () => {}) => { let far = 0; for (let t = 0; t < seconds; t += 1 / 60) { who.head(last); show.update(1 / 60, time += 1 / 60, [show.who], lens); if (time > 0.05) far = Math.max(far, who.head(head).distanceTo(last)); seen(); } return far; };
+    run(0.02); return { show, run, who };
+  };
+  it.each(CHARACTER_IDS.map((id, i) => [id, (i % 2) as 0 | 1] as const))('%s comes in, strikes a pose, and shows something else when chosen', (id, side) => {
+    const home = side ? 1.5 : -1.5, { show, run, who } = open(id, side, home), seen = new Set<string>(); let near = 0, came = -1, t = 0;
+    show.enter(); expect(Math.hypot(who.x - home, who.z)).toBeGreaterThan(0.4); expect(who.z).toBeLessThan(0);
+    const jump = run(6, () => { t += 1 / 60; if (who.playing) seen.add(who.playing); if (came < 0 && show.part === 'pose') came = t; near = Math.max(near, show.near); });
+    expect(came, `${id} braucht ${came.toFixed(1)} s`).toBeGreaterThan(0.4); expect(came).toBeLessThan(2.4); expect(jump).toBeLessThan(0.06);
+    expect(Math.hypot(who.x - home, who.z)).toBeLessThan(0.05); expect(seen).toContain(who.cfg.intro);
+    expect(near).toBeGreaterThan(0.45); expect(near).toBeLessThan(0.7); expect(show.near).toBeLessThan(0.02);
+    seen.clear(); show.choose(); expect(show.busy).toBe(true);
+    run(1.3, () => { if (who.playing) seen.add(who.playing); near = Math.max(near, show.near); });
+    expect([...seen]).toHaveLength(1); expect(seen).not.toContain(who.cfg.intro); expect(near).toBeGreaterThan(0.95);
+    expect(run(4)).toBeLessThan(0.06); expect(show.busy).toBe(false); expect(who.guard).toBe(true); expect(show.near).toBeLessThan(0.02);
+  });
+  it('makes room on foot, but only after it has shown what it had to show', () => {
+    const { show, run, who } = open('merz', 0, 0); show.enter(); run(4); show.choose(); show.move(-1.1, true);
+    run(1); expect(Math.abs(who.x)).toBeLessThan(0.05); expect(who.playing).not.toBeNull();
+    expect(run(4)).toBeLessThan(0.06); expect(who.x).toBeCloseTo(-1.1, 1); expect(show.home).toBe(-1.1);
+  });
+  it('stands there at once and leaves the camera alone with reduced motion', () => {
+    const { show, run, who } = open('gysi', 1, 1.2, true); show.enter(); run(0.5, () => expect(show.near).toBe(0));
+    expect(who.x).toBeCloseTo(1.2, 3); expect(who.walking).toBe(false); show.choose(); run(1, () => expect(show.near).toBe(0));
+  });
+});
+
+describe('finale', () => {
+  const cam = new PerspectiveCamera(33, 16 / 9, 0.05, 100), seen = new Vector3();
+  /** Where a joint is in the picture, -1..1 in both directions. */
+  const inShot = (st: Stage, i: 0 | 1, joint = 'head') => {
+    const { shot } = st.finale!; cam.fov = shot.fov; cam.position.copy(shot.position); cam.lookAt(shot.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    return st.p[i].joint(joint, seen).project(cam);
+  };
+  const finish = (a: string, b: string, finisher = -1) => {
+    const st = new Stage(new Puppet(a), new Puppet(b), 0.9, undefined, finisher < 0 ? 'ko' : 'finisher'), how = Btn.SPECIAL | [0, Btn.RIGHT, Btn.DOWN][Math.max(0, finisher)];
+    for (let f = 0; st.s.phase !== 'over' && f < 900; f++) st.tick(f < 2 ? Btn.HP : finisher >= 0 && f % 40 < 3 && f > 60 ? how : 0, 0);
+    expect(st.s.phase).toBe('over'); expect(st.s.roundWinner).toBe(0);
+    return st;
+  };
+  it('everybody has something to say after a defeat', () => { for (const id of CHARACTER_IDS) expect(SCENE_ANIMS, id).toContain(MANNERS[id].beaten); });
+  it.each(CHARACTER_IDS.map((id, i) => [id, CHARACTER_IDS[(i + 4) % CHARACTER_IDS.length]]))('%s wins against %s: first the winner is in the picture, then the loser, who sits up, then both', (a, b) => {
+    const st = finish(a, b), parts = new Set<string>(); let part = '', height = 0;
+    for (let f = 0; f < 330; f++) {
+      st.tick(0, 0); const e = st.finale!, now = st.s.pf;
+      if (e.cut) part = part ? 'both' : 'loser'; if (!part) parts.add('winner'); else parts.add(part);
+      if (e.over || f % 5) continue;
+      if (!part && now > 20) { const p = inShot(st, 0); expect(Math.abs(p.x), `${a} Bild ${now}`).toBeLessThan(0.7); expect(Math.abs(p.y), `${a} Bild ${now}`).toBeLessThan(0.83); }
+      if (part === 'loser') { const p = inShot(st, 1); expect(Math.abs(p.x), `${b} Bild ${now}`).toBeLessThan(0.75); expect(Math.abs(p.y), `${b} Bild ${now}`).toBeLessThan(0.83); height = Math.max(height, st.p[1].joint('head', seen).y); }
+      if (part === 'both') for (const i of [0, 1] as const) { const p = inShot(st, i); expect(Math.abs(p.x), `Bild ${now}`).toBeLessThan(1); expect(Math.abs(p.y), `Bild ${now}`).toBeLessThan(0.8); }
+    }
+    expect([...parts]).toEqual(['winner', 'loser', 'both']); expect(height, `${b} sitzt`).toBeGreaterThan(0.6); expect(st.finale!.over).toBe(true);
+  });
+  it('is over at once when somebody has seen enough, and the bodies go on as if nothing had happened', () => {
+    const st = finish('merkel', 'trump'), last = [new Vector3(), new Vector3()], now = new Vector3();
+    for (let f = 0; f < 125; f++) st.tick(0, 0);
+    expect(st.finale!.over).toBe(false); st.finale!.skip(); expect(st.finale!.over).toBe(true);
+    for (const i of [0, 1] as const) st.p[i].joint('head', last[i]);
+    st.tick(0, 0); for (const i of [0, 1] as const) expect(st.p[i].joint('head', now).distanceTo(last[i])).toBeLessThan(0.05);
+  });
+  it('does not look for somebody who has fallen through the floor', () => {
+    const trap = getCharacter('gysi').finishers.findIndex((f) => f.kind === 'trapdoor'); expect(trap).toBeGreaterThanOrEqual(0);
+    for (const [index, cuts] of [[trap, 0], [trap ? 0 : 1, 2]]) {
+      const st = finish('gysi', 'merz', index); let n = 0, f = 0;
+      for (; !st.finale?.over && f < 400; f++) { st.tick(0, 0); if (st.finale!.cut) n++; }
+      expect(n).toBe(cuts); expect(f).toBeLessThan(300);
+    }
+  });
+});
+
 describe('performers', () => {
   it('everybody has gestures that exist', () => {
     for (const id of CHARACTER_IDS) { const m = MANNERS[id]; expect(m, id).toBeDefined(); for (const a of [...m.rest, ...m.fidget, ...m.present, m.taunt]) expect(canPlay(a), `${id}: ${a}`).toBe(true); expect(motion(m.gait)?.dist, `${id}: ${m.gait}`).toBeGreaterThan(0); }

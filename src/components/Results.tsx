@@ -1,16 +1,22 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import type { CharacterConfig } from '@/game/characters/types';
 import type { MatchStats } from '@/components/hud/HudController';
 import { portraitUrl } from '@/services/media';
 
-interface Props { chars: [CharacterConfig, CharacterConfig]; names: [string, string]; wins: [number, number]; winner: number; stats: MatchStats; note?: string; children: ReactNode }
+interface Props { chars: [CharacterConfig, CharacterConfig]; names: [string, string]; wins: [number, number]; winner: number; stats: MatchStats; note?: string; /** told which share of the screen the sheet takes up at the lower edge */ onCover?: (share: number) => void; children: ReactNode }
 
 /** Result screen in the style of an election night. */
-export function Results({ chars, names, wins, winner, stats, note, children }: Props) {
+export function Results({ chars, names, wins, winner, stats, note, onCover, children }: Props) {
+  const sheet = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const measure = () => onCover?.(Math.min(0.88, ((sheet.current?.offsetHeight ?? 0) + 12) / innerHeight));
+    measure(); addEventListener('resize', measure);
+    return () => removeEventListener('resize', measure);
+  }, [onCover]);
   const rows: [string, [number, number]][] = [['Schaden', stats.damage], ['Treffer', stats.hits], ['Längste Kombo', stats.best], ['Geblockt', stats.blocked], ['Spezialangriffe', stats.specials], ['Konter', stats.parries]];
   return (
     <div className="absolute inset-0 z-30 flex items-end justify-center bg-[linear-gradient(180deg,transparent_10%,rgb(8_9_12/0.9)_70%)] p-3 pb-[calc(var(--safe-b)+0.8rem)] sm:p-6" data-modal="" data-testid="results">
-      <div className="sheet rise scroll max-h-full w-full max-w-4xl px-4 py-4 sm:px-7">
+      <div ref={sheet} className="sheet rise scroll max-h-full w-full max-w-4xl px-4 py-4 sm:px-7">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6">
           <h2 className="title metal text-[clamp(1.7rem,7vh,3.2rem)]">{winner < 0 || winner > 1 ? 'Keine Mehrheit' : `Mehrheit für ${names[winner]}`}</h2>
           <span className="title text-[clamp(1.7rem,7vh,3.2rem)] tabular-nums">{wins[0]} : {wins[1]}</span>

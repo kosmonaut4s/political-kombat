@@ -5,6 +5,7 @@ interface LiveFight {
   state: { phase: string; frame: number; round: number; wins: number[]; pf: number; f: { x: number; y: number; hp: number; maxHp: number; energy: number; facing: number; state: string }[] };
   config: { players: { control: string }[] };
   dummy: string;
+  view: { entrance: unknown; finale: { over: boolean } | null };
   tick(masks: [number, number]): void;
 }
 
@@ -12,7 +13,7 @@ export const SETTINGS_KEY = 'political-kombat/settings/1';
 /** Opens the game with low graphics (software rendering) and fails on any uncaught error. */
 export async function open(page: Page, settings: Record<string, unknown> = {}) {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
   // what the game itself has to say belongs into the report of a test that fails
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
@@ -27,6 +28,8 @@ export const state = (page: Page) => page.evaluate(() => {
   const s = (window as unknown as { __fight: LiveFight }).__fight.state;
   return { phase: s.phase, frame: s.frame, wins: [...s.wins], round: s.round, f: s.f.map((x) => ({ x: x.x, y: x.y, hp: x.hp, energy: x.energy, state: x.state })) };
 });
+/** Which film is running before or after the fight, and for how many frames its phase has lasted. */
+export const film = (page: Page) => page.evaluate(() => { const s = (window as unknown as { __fight: LiveFight }).__fight; return { entrance: !!s.view.entrance, finale: !!s.view.finale, phase: s.state.phase, pf: s.state.pf }; });
 /** Skips the entrance and puts both fighters next to each other. */
 export const ready = (page: Page, gap = 0.9) => page.evaluate((gap) => {
   const s = (window as unknown as { __fight: LiveFight }).__fight;
@@ -58,3 +61,9 @@ export const finish = (page: Page, who: 0 | 1) => page.evaluate((who) => {
   }
   c.forEach((x, i) => { x.control = old[i]; });
 }, who);
+/** The same, and whoever wins does not get their film. */
+export async function finishAtOnce(page: Page, who: 0 | 1) {
+  await finish(page, who);
+  await expect.poll(async () => (await film(page)).pf, { timeout: 30_000 }).toBeGreaterThan(22);
+  await page.keyboard.press('KeyJ');
+}

@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { live, open } from './helpers';
+import { film, finish, live, open } from './helpers';
 
 /** What ?debug shows of the stage behind the menus. */
-interface Stage { stage: { mood: string; theatre: { cast: { id: string }[]; bout: unknown; director: { calm: boolean } } }; step(seconds: number): void }
+interface Stage { stage: { mood: string; update(dt: number): void; theatre: { cast: { id: string }[]; bout: unknown; director: { calm: boolean } } }; step(seconds: number): void }
 const menu = (page: Page) => page.evaluate(() => { const m = (window as unknown as { __menu?: Stage | null }).__menu; return m ? { mood: m.stage.mood, cast: m.stage.theatre.cast.map((p) => p.id), calm: m.stage.theatre.director.calm } : null; });
 const mood = async (page: Page) => (await menu(page))?.mood ?? null;
 const up = { timeout: process.env.CI ? 90_000 : 45_000 };
@@ -50,7 +50,9 @@ test('living menu: two really fight in it', async ({ page }) => {
   await expect.poll(() => mood(page), up).toBe('fight');
   const blows = await page.evaluate(() => {
     const m = (window as unknown as { __menu: Stage }).__menu; let hits = 0;
-    for (let i = 0; i < 1500 && hits < 3; i++) { m.step(1 / 60); const b = m.stage.theatre.bout as { state: { events: { t: string }[] } } | null; if (b) hits += b.state.events.filter((e) => e.t === 'hit' || e.t === 'block').length; }
+    // the time goes on without a picture for every moment: hundreds of them would keep a computer without a graphics chip busy long after this test
+    m.step(0);
+    for (let i = 0; i < 1500 && hits < 3; i++) { m.stage.update(1 / 60); const b = m.stage.theatre.bout as { state: { events: { t: string }[] } } | null; if (b) hits += b.state.events.filter((e) => e.t === 'hit' || e.t === 'block').length; }
     return hits;
   });
   expect(blows).toBeGreaterThanOrEqual(3);
@@ -58,12 +60,13 @@ test('living menu: two really fight in it', async ({ page }) => {
 });
 
 test('calm menu: with reduced motion there is neither an opening nor a ride', async ({ page }) => {
-  await open(page, { graphics: { quality: 'LOW', reducedMotion: true, liveMenu: 'ON' } });
+  const errors = await open(page, { graphics: { quality: 'LOW', reducedMotion: true, liveMenu: 'ON' } });
   await expect.poll(() => mood(page), up).toBe('title');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('navigation', { name: 'Hauptmenü' })).toBeVisible();
   await expect(page.getByTestId('opening')).toHaveCount(0);
   expect((await menu(page))!.calm).toBe(true);
+  expect(errors).toEqual([]);
 });
 
 test('without a graphics chip the painted picture stays', async ({ page }) => {
@@ -73,5 +76,48 @@ test('without a graphics chip the painted picture stays', async ({ page }) => {
   await page.waitForTimeout(2500);
   expect(await menu(page)).toBeNull();
   await expect(page.getByTestId('live-stage')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+const MOVING = { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'OFF' } };
+/** Has the figure of this side been loaded and come in? */
+const seen = (page: Page, side: 0 | 1) => page.evaluate((i) => { const v = (window as unknown as { __preview?: { slots: { show: unknown; waits: boolean }[] } | null }).__preview; return !!v?.slots[i].show && !v.slots[i].waits; }, side);
+
+test('selection: whoever is chosen shows themselves first, and nobody has to wait for it', async ({ page }) => {
+  const errors = await open(page, MOVING), confirm = page.getByTestId('confirm'), stamps = page.getByText('Aufgestellt', { exact: true }), hash = () => page.evaluate(() => location.hash);
+  await page.keyboard.press('Enter'); await expect(page.getByTestId('menu')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').click();
+  await expect.poll(() => seen(page, 0), up).toBe(true); await expect(stamps).toHaveCount(0);
+  await confirm.click(); await expect(stamps).toHaveCount(1);
+  await expect.poll(() => seen(page, 1), up).toBe(true);
+  // the second one is on their way out of this screen: that can be taken back, waited for or cut short
+  await confirm.click(); await expect(stamps).toHaveCount(2); expect(await hash()).toBe('#/auswahl');
+  await page.keyboard.press('Escape'); await expect(stamps).toHaveCount(1);
+  await page.waitForTimeout(1600); expect(await hash()).toBe('#/auswahl');
+  await confirm.click(); await expect.poll(hash).toBe('#/ort');
+  await page.keyboard.press('Escape'); await expect.poll(() => seen(page, 0), up).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a match begins and ends with a film, and a key cuts both short', async ({ page }) => {
+  const errors = await open(page, MOVING);
+  await page.keyboard.press('Enter'); await expect(page.getByTestId('menu')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').click();
+  await page.getByTestId('confirm').click(); await page.getByTestId('confirm').dblclick(); await page.getByTestId('confirm-arena').click();
+  await live(page);
+  await expect.poll(async () => (await film(page)).pf, up).toBeGreaterThan(24);
+  expect(await film(page)).toMatchObject({ entrance: true, finale: false, phase: 'intro' });
+  await page.keyboard.press('KeyJ');
+  await expect.poll(async () => (await film(page)).phase).not.toBe('intro');
+  expect((await film(page)).entrance).toBe(false);
+  await finish(page, 0);
+  await expect.poll(async () => (await film(page)).pf, up).toBeGreaterThan(24);
+  expect(await film(page)).toMatchObject({ finale: true, phase: 'over' });
+  await expect(page.getByTestId('results')).toHaveCount(0);
+  await page.keyboard.press('KeyJ');
+  await expect(page.getByTestId('results')).toBeVisible();
+  expect((await film(page)).pf).toBeLessThan(250);
   expect(errors).toEqual([]);
 });

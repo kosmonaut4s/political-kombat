@@ -48,6 +48,8 @@ export class FightCamera {
   private shotWeight = 0;
   private shot: Shot | null = null;
   private lastShot: Shot | null = null;
+  /** share of the way back to the fight that a second brings */
+  private homing = 2.2;
   /** metres an effect throws the camera in this picture; added to its place, never to what it remembers */
   readonly jolt = { x: 0, y: 0 };
   private pos = new Vector3();
@@ -66,8 +68,9 @@ export class FightCamera {
   /** Leans the view towards the place `x`, 0..1. Has to be called for every picture in which it is to do so. */
   focus(x: number, k: number) { this.aim.x = x; this.aim.k = k; }
 
-  /** Cinematic framing. `null` returns to the fight view; `cut` skips the blend. */
-  setShot(s: Shot | null, cut = false) {
+  /** Cinematic framing. `null` returns to the fight view, within `seconds`; `cut` skips the blend. */
+  setShot(s: Shot | null, cut = false, seconds = 0.45) {
+    if (!s && this.shot) this.homing = 1 / seconds;
     if (s) this.lastShot = s;
     this.shot = s;
     if (cut) { this.shotWeight = s ? 1 : 0; this.back = 0; }
@@ -99,7 +102,7 @@ export class FightCamera {
     let f = fov * (1 - this.zoom * 0.13), roll = 0, all = 1;
     this.zoom = Math.max(0, this.zoom - dt * 3.4);
 
-    this.shotWeight = this.shot ? Math.min(1, this.shotWeight + dt * 3.2) : Math.max(0, this.shotWeight - dt * 2.2);
+    this.shotWeight = this.shot ? Math.min(1, this.shotWeight + dt * 3.2) : Math.max(0, this.shotWeight - dt * this.homing);
     const s = this.shot ?? this.lastShot;
     if (s && this.shotWeight > 0) {
       const w = this.shotWeight * this.shotWeight * (3 - 2 * this.shotWeight);

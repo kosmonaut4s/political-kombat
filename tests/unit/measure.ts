@@ -159,8 +159,8 @@ export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...
       since = s.freeze > 0 || landed || events.some((e) => e.t === 'hit' || e.t === 'block' || e.t === 'parry') ? 0 : since + 1;
       const both = !!theirs || name.startsWith('hits'), meets = both && !end && i > 20 && i % every === 0;
       for (const k of both ? ([0, 1] as const) : ([0] as const)) {
-        // a finisher and a round start with a cut; whoever is pressed flat, out of sight or stuck in the ground is no body for a while
-        const q = p[k], w = worst[k], f = s.f[k], flat = xf[k].sy !== 1 || xf[k].y < -1e-3 || !xf[k].visible, gone = flat || Math.abs(f.x - prev.f[k].x) > 0.5 || events.some((e) => e.t === 'finisher' || (e.t === 'phase' && e.phase === 'announce'));
+        // a finisher starts with a cut; whoever is pressed flat, out of sight or stuck in the ground is no body for a while
+        const q = p[k], w = worst[k], f = s.f[k], flat = xf[k].sy !== 1 || xf[k].y < -1e-3 || !xf[k].visible, gone = flat || Math.abs(f.x - prev.f[k].x) > 0.5 || events.some((e) => e.t === 'finisher');
         moved[k] = gone ? 0 : moved[k] + 1;
         const act = scene[k], where = `${name}: ${act ? `${act.attack ? 'ATTACKING' : 'SCENE'} ${act.clip}` : `${f.state}${f.move ? ` ${f.move}` : ''}`}`, frame = i - 20;
         if (i < 3) { JOINTS.forEach((n, j) => { last[k][j][1].copy(last[k][j][0]); q.joint(n, last[k][j][0]); }); continue; }

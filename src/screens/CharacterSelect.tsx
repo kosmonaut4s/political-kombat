@@ -18,6 +18,8 @@ import { useSettings } from '@/store/settings';
 const TITLE: Record<ModeId, string> = { versus: 'Einzeldebatte', duel: 'Streitgespräch', arcade: 'Wahlkampf', survival: 'Dauersitzung', tournament: 'Parteitag', story: 'Story Mode', training: 'Training' };
 const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1, 'Kanzleramt']] as const;
 const PAIR: readonly ModeId[] = ['versus', 'duel', 'training'];
+/** Milliseconds the last chosen figure has the stage to itself before the screen changes. */
+const SHOW = 1350;
 /** Four candidates per row, one boss at its end. */
 const GRID = (() => {
   const rest = ROSTER.filter((c) => !c.boss), bosses = ROSTER.filter((c) => c.boss), rows = Math.max(Math.ceil(rest.length / 4), bosses.length);
@@ -49,7 +51,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   const go = useNavigate(), run = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), patch = useSettings((s) => s.patch);
   const mode = run.mode, pair = !browse && PAIR.includes(mode), wide = useMedia('(min-aspect-ratio: 11/10)');
   const [step, setStep] = useState<0 | 1>(0), [picks, setPicks] = useState<[Pick, Pick]>([run.p1, run.p2]), [moves, setMoves] = useState(false);
-  const { view, ready, error, busy } = usePreview();
+  const { view, ready, error, busy } = usePreview(), [leaving, setLeaving] = useState(false), leave = useRef<{ timer: number; go: () => void } | null>(null);
   const now = picks[step], c = getCharacter(now.id);
   useMusic('select');
 
@@ -70,35 +72,46 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   // ------------------------------------------------ actions
   const choose = useCallback((p: Pick) => setPicks((o) => (step ? [o[0], p] : [p, o[1]])), [step]);
   const highlight = (id: string) => {
-    if (id === now.id) return;
+    if (id === now.id || leaving) return;
     choose({ id, outfit: step === 1 && id === picks[0].id && picks[0].outfit === 0 ? 1 : 0 });
   };
+  /** The figure shows itself before the screen changes. Whoever presses again does not want to wait for it. */
+  const after = (next: () => void) => {
+    if (!view.current?.choose(step) || useSettings.getState().graphics.reducedMotion) { next(); return; }
+    leave.current = { go: next, timer: window.setTimeout(next, SHOW) }; setLeaving(true);
+  };
+  useEffect(() => () => clearTimeout(leave.current?.timer), []);
   const confirm = () => {
-    view.current?.play(step, 'intro');
-    if (browse) { run.setMode('versus'); run.pick(0, picks[0]); void go('/auswahl'); return; }
+    if (leave.current) { clearTimeout(leave.current.timer); leave.current.go(); return; }
+    if (browse) { after(() => { run.setMode('versus'); run.pick(0, picks[0]); void go('/auswahl'); }); return; }
     run.pick(step, now);
     if (pair && step === 0) {
+      view.current?.choose(0);
       if (picks[1].id === now.id && picks[1].outfit === now.outfit) setPicks([now, { id: now.id, outfit: (now.outfit + 1) % c.outfits.length }]);
       setStep(1);
       return;
     }
-    if (pair) { void go('/ort'); return; }
-    if (mode === 'story') { void go('/story'); return; }
-    useRun.getState().begin();
-    void go('/plan');
+    after(() => {
+      if (pair) { void go('/ort'); return; }
+      if (mode === 'story') { void go('/story'); return; }
+      useRun.getState().begin();
+      void go('/plan');
+    });
   };
   const back = useCallback(() => {
-    if (step === 1) { setStep(0); return; }
+    if (leave.current) { clearTimeout(leave.current.timer); leave.current = null; setLeaving(false); view.current?.release(step); return; }
+    if (step === 1) { view.current?.release(0); setStep(0); return; }
     void go(browse || mode === 'training' ? '/menue' : mode === 'story' ? '/story' : '/kampf');
-  }, [step, go, mode, browse]);
+  }, [step, go, mode, browse, view]);
 
   const human = mode === 'duel', who = !pair ? 'Deine Wahl' : step === 0 ? (human ? 'Person 1 wählt' : 'Deine Wahl') : human ? 'Person 2 wählt' : mode === 'training' ? 'Trainingspartner' : 'Gegner';
   const caption = (i: 0 | 1) => {
     const x = getCharacter(picks[i].id);
     return (
-      <div className={`pointer-events-none min-w-0 ${i ? 'text-right' : ''}`} style={{ color: '#fff' }}>
+      <div key={`${i}${x.id}`} className={`card pointer-events-none min-w-0 ${i ? 'ml-auto text-right' : ''}`} data-side={i} style={{ '--accent': x.accent } as React.CSSProperties}>
+        {(i ? leaving : leaving || step === 1) && <span className="card-stamp label">Aufgestellt</span>}
         <div className="title text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] drop-shadow-[0_2px_8px_#000]">{displayName(x, fictional)}</div>
-        <div className="label text-[clamp(0.75rem,1.9vh,1rem)]" style={{ color: x.accent }}>{x.tagline}</div>
+        <div className="label text-[clamp(0.75rem,1.9vh,1rem)]">{x.tagline}</div>
       </div>
     );
   };

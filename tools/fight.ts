@@ -26,7 +26,7 @@ interface Film {
   forces?: boolean;
   /** height of the touch buttons at the lower edge, in pixels of the picture */
   controls?: number;
-  time?: number; rounds?: number; boss?: [boolean, boolean]; crop?: [number, number, number, number]; bench?: number;
+  time?: number; rounds?: number; finishers?: boolean; boss?: [boolean, boolean]; crop?: [number, number, number, number]; bench?: number;
   /** free camera next to one of the fighters: `from` and `at` in metres relative to the feet, x runs from the fighter to the opponent */
   look?: { who: 0 | 1; from: [number, number, number]; at: [number, number, number]; fov?: number }[];
 }
@@ -52,7 +52,7 @@ async function film(o: Film) {
   const k = JSON.stringify([o.arena, ids, outfits, o.quality]); // the view does not depend on the rules
   const t0 = performance.now();
   const cfg: FightConfig = {
-    arena: o.arena ?? 'regierungsviertel', seed: o.seed ?? 1, rules: { roundsToWin: o.rounds ?? 2, time: o.time ?? 99, finishers: true, boss: o.boss },
+    arena: o.arena ?? 'regierungsviertel', seed: o.seed ?? 1, rules: { roundsToWin: o.rounds ?? 2, time: o.time ?? 99, finishers: o.finishers ?? true, boss: o.boss },
     players: [{ id: ids[0], outfit: outfits[0], control: c[0], skill: o.skill ?? 0.7 }, { id: ids[1], outfit: outfits[1], control: c[1], skill: o.skill ?? 0.7 }],
   };
   if (k !== key || !session) { session?.dispose(); session = new FightSession(gr, cfg); await session.load({ feel: { shake: 1, punch: 1, distance: 1 }, reducedMotion: false }); key = k; }

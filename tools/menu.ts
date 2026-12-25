@@ -7,6 +7,7 @@ import { Performer } from '@/game/cinematic/Performer';
 import { Theatre } from '@/game/cinematic/Theatre';
 import type { Framing, Room } from '@/game/cinematic/CameraDirector';
 import { MenuStage, type Mood } from '@/game/cinematic/MenuStage';
+import type { ArenaId } from '@/game/arenas/types';
 
 interface Strip {
   w: number; h: number; cols: number; quality?: QualityId;
@@ -76,6 +77,20 @@ async function menu(o: Menu) {
   m.dispose();
   return { url: r.url, info: { ...r.info, sounds: sounds.join(' ').slice(0, 300) } };
 }
+interface Look { w: number; h: number; cols: number; quality?: QualityId; arena: ArenaId; shots: Framing[]; at?: Record<string, [number, number, number]>; /** rests, by figure */ rest?: Record<string, string>; seconds?: number }
+/** Still pictures of a place from several sides. */
+async function look(o: Look) {
+  size({ ...o, every: 1, count: 1 });
+  await loadMotion();
+  const th = await Theatre.open(gr, { arena: o.arena, first: o.shots[0] });
+  th.idle.zest = 0;
+  for (const [i, [id, spot]] of Object.entries(o.at ?? {}).entries()) { const p = th.enter(await th.hire(id, (i % 2) as 0 | 1)); p.place(...spot); if (o.rest?.[id]) p.settle(o.rest[id]); }
+  for (let i = 0; i < (o.seconds ?? 1.5) * 60; i++) th.update(STEP);
+  let n = 0;
+  const r = await shoot({ ...o, every: 2 * STEP, count: o.shots.length }, (dt) => { th.director.go(o.shots[Math.min(o.shots.length - 1, n)], { cut: true }); th.update(dt); }, () => { th.director.go(o.shots[n++], { cut: true }); th.update(0); th.draw(); }, () => String(n - 1));
+  th.dispose();
+  return r;
+}
 /** How far knees are bent and how high the pelvis is while somebody stands in one of the clips. */
 async function knees(o: { ids: string[]; clips: string[] }) {
   size({ w: 200, h: 120, cols: 1, every: 1, count: 1, quality: 'LOW' });
@@ -95,4 +110,4 @@ async function knees(o: { ids: string[]; clips: string[] }) {
   th.dispose();
   return out;
 }
-Object.assign(window, { walk, menu, knees, menuReady: true });
+Object.assign(window, { walk, menu, look, knees, menuReady: true });

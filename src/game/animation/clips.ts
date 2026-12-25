@@ -508,6 +508,84 @@ function flurry(t: Timing, gap: number): Spec[] {
   return out;
 }
 
+/** On the back as the recorded fall leaves somebody, so that nothing slides when they begin to stir. */
+const LAIN: PosePatch = {
+  ...NEUTRAL,
+  rtP: -98, hipX: 0, hipY: -0.71, hipZ: -0.12, hipP: 0, hipYaw: 0, hipR: -4, spP: 7, spYaw: 0, spR: -5, hdP: -13, hdYaw: 8, hdR: 6,
+  lhX: 0.43, lhY: -0.18, lhZ: 0.07, lEl: 0.06, lRoll: 11, lWr: -9, lFist: 0.3, rhX: -0.36, rhY: -0.22, rhZ: 0.1, rEl: 0.35, rRoll: -16, rWr: -9, rFist: 0.3,
+  lfX: 0.23, lfY: -0.7, lfZ: -0.29, lfP: 17, lfYaw: -2, lKn: -0.09, rfX: -0.36, rfY: -0.61, rfZ: -0.3, rfP: -11, rfYaw: -9, rKn: 0.1,
+};
+/** Sitting on the ground, one leg drawn up further than the other, both hands behind. The head has to nod 35 degrees to look straight ahead. */
+const SIT: PosePatch = {
+  ...NEUTRAL,
+  rtP: -35, hipX: 0, hipY: -0.7, hipZ: -0.12, hipP: 6, hipYaw: 0, hipR: 0, spP: 38, spYaw: 0, spR: 0, hdP: 24, hdYaw: 0, hdR: 0,
+  lhX: 0.24, lhY: -0.4, lhZ: -0.42, lEl: -1.6, lRoll: 0, lWr: -60, lFist: 0.1, rhX: -0.24, rhY: -0.4, rhZ: -0.42, rEl: -1.6, rRoll: 0, rWr: -60, rFist: 0.1,
+  lfX: 0.14, lfY: -0.36, lfZ: 0.24, lfP: 20, lfYaw: 10, lKn: 0.3, rfX: -0.14, rfY: -0.13, rfZ: -0.02, rfP: 5, rfYaw: -8, rKn: 0.3,
+};
+/** The arms rest on the knees. */
+const SAG: PosePatch = { ...SIT, lhX: 0.17, lhY: -0.4, lhZ: 0.33, lEl: 0.4, lWr: 24, lFist: 0.25, rhX: -0.15, rhY: -0.37, rhZ: 0.32, rEl: 0.4, rWr: 24, rFist: 0.25, spP: 50, hdP: 50 };
+/** Flat on the face, where somebody ends whose knees have given way. */
+const FLAT: PosePatch = {
+  ...KNEEL,
+  rtP: 88, hipY: -0.81, hipP: 0, spP: 0, hdP: -16, hdYaw: 60, lhX: 0.38, lhY: 0.08, lhZ: 0, lEl: 1, rhX: -0.34, rhY: -0.3, rhZ: 0, rEl: 1,
+  lfX: 0.16, rfX: -0.13, lfY: -0.82, lfZ: 0, rfY: -0.82, rfZ: 0, lfP: 64, rfP: 64,
+};
+/** Lying, on the elbows, sitting: how everybody comes round, until picture 52. */
+const comeRound = (): Spec[] => [
+  [0, LAIN], [14, { ...LAIN, hdP: 26, spP: 20, lhY: -0.3, rhY: -0.32, lhZ: -0.04, rhZ: -0.02 }],
+  [34, { ...SIT, rtP: -56, hipY: -0.69, spP: 34, hdP: 30, hdYaw: 6, lhY: -0.36, rhY: -0.36, lfX: 0.2, rfX: -0.22, lfY: -0.46, lfZ: 0.14, rfY: -0.24, rfZ: 0.06 }], [52, SIT],
+];
+/** Both palms up, then the head shakes and hangs. */
+const lament = (t: number): Spec[] => [
+  [t + 26, { ...KNEEL, hipY: -0.5, spP: 6, hdP: -14, lsUp: 10, rsUp: 10, lhX: 0.4, lhY: -0.2, lhZ: 0.22, lRoll: 100, lWr: -20, rhX: -0.4, rhY: -0.2, rhZ: 0.22, rRoll: 100, rWr: -20 }],
+  [t + 52, { ...KNEEL, hipY: -0.5, spP: 4, hdP: -18, hdYaw: -14, lsUp: 13, rsUp: 13, lhX: 0.42, lhY: -0.17, lhZ: 0.21, lRoll: 100, lWr: -24, rhX: -0.42, rhY: -0.17, rhZ: 0.21, rRoll: 100, rWr: -24 }],
+  [t + 80, { ...KNEEL, hipY: -0.53, spP: 34, hdP: 40 }], [t + 94, { ...KNEEL, hipY: -0.53, spP: 34, hdP: 38, hdYaw: -24 }], [t + 106, { ...KNEEL, hipY: -0.53, spP: 34, hdP: 38, hdYaw: 20 }],
+  [t + 120, { ...KNEEL, hipY: -0.53, spP: 36, hdP: 42, hdYaw: -12 }], [t + 150, { ...KNEEL, hipY: -0.54, spP: 40, hdP: 50 }],
+];
+/** What somebody makes of having lost, see `beaten` in cinematic/manners.ts. Nobody is hurt; everybody is offended. */
+const BEATEN: Record<string, Spec[]> = {
+  // shakes the head, then lets it hang
+  sulk: [
+    ...comeRound(), [64, { ...SIT, hdYaw: -30, hdP: 28 }], [75, { ...SIT, hdYaw: 26, hdP: 30 }], [86, { ...SIT, hdYaw: -24, hdP: 30 }], [98, { ...SIT, hdYaw: 10, hdP: 34 }],
+    [122, SAG], [140, { ...SAG, spP: 44, hdP: 40, lsUp: 8, rsUp: 8 }], [168, { ...SAG, spP: 54, hdP: 60 }],
+  ],
+  // the fist comes down on the ground, twice
+  pound: [
+    ...comeRound(), [64, { ...SIT, spYaw: 10, spR: 5, hdYaw: -20, rhX: -0.36, rhY: -0.06, rhZ: 0.2, rEl: 0.6, rWr: 0, rFist: 1 }], [70, { ...SIT, spYaw: -6, spR: -5, spP: 44, hdYaw: -14, hdP: 34, rhX: -0.47, rhY: -0.52, rhZ: -0.2, rEl: 0, rWr: 0, rFist: 1 }, 'in'],
+    [74, { ...SIT, spYaw: -6, spR: -5, spP: 43, hdYaw: -14, hdP: 33, rhX: -0.47, rhY: -0.51, rhZ: -0.19, rEl: 0, rWr: 0, rFist: 1 }],
+    [86, { ...SIT, spYaw: 12, spR: 6, hdYaw: -20, hdP: 18, rhX: -0.36, rhY: 0, rhZ: 0.18, rEl: 0.6, rWr: 0, rFist: 1 }], [92, { ...SIT, spYaw: -7, spR: -5, spP: 45, hdYaw: -8, hdP: 38, rhX: -0.47, rhY: -0.52, rhZ: -0.2, rEl: 0, rWr: 0, rFist: 1 }, 'in'],
+    [104, { ...SIT, spYaw: -6, spR: -5, spP: 46, hdP: 42, rhX: -0.47, rhY: -0.51, rhZ: -0.19, rEl: 0, rWr: 0, rFist: 1 }], [118, { ...SIT, spP: 46, hdYaw: -20, hdP: 40, lhX: 0.33, lhY: -0.34, lhZ: 0.02, lEl: -0.4, lWr: 0, lFist: 0.6, rhX: -0.44, rhY: -0.32, rhZ: 0.14, rEl: 0.2, rWr: 0, rFist: 0.9 }], [134, { ...SAG, hdYaw: -34, hdP: 38, lFist: 0.8, rFist: 0.8 }], [170, { ...SAG, hdYaw: -30, hdP: 44, lFist: 0.8, rFist: 0.8 }],
+  ],
+  // both hands over the head, rocking
+  despair: [
+    ...comeRound(), [76, { ...SIT, spP: 46, hdP: 34, lfY: -0.2, lfZ: 0, lhX: 0.12, lhY: 0.16, lhZ: 0.14, lEl: 0.7, lWr: 10, rhX: -0.12, rhY: 0.16, rhZ: 0.14, rEl: 0.7, rWr: 10 }],
+    [98, { ...SIT, rtP: -30, spP: 54, hdP: 52, lfY: -0.2, lfZ: 0, lhX: 0.12, lhY: 0.13, lhZ: 0.18, lEl: 0.7, lWr: 10, rhX: -0.12, rhY: 0.13, rhZ: 0.18, rEl: 0.7, rWr: 10 }],
+    [122, { ...SIT, rtP: -37, spP: 44, hdP: 26, lfY: -0.2, lfZ: 0, lhX: 0.12, lhY: 0.17, lhZ: 0.12, lEl: 0.7, lWr: 10, rhX: -0.12, rhY: 0.17, rhZ: 0.12, rEl: 0.7, rWr: 10 }],
+    [148, { ...SIT, rtP: -30, spP: 55, hdP: 54, lfY: -0.2, lfZ: 0, lhX: 0.12, lhY: 0.13, lhZ: 0.18, lEl: 0.7, lWr: 10, rhX: -0.12, rhY: 0.13, rhZ: 0.18, rEl: 0.7, rWr: 10 }], [184, { ...SAG, hdP: 56 }],
+  ],
+  // both palms up: has nobody seen that? first to the audience, then to whoever has won
+  unfair: [
+    ...comeRound(), [68, { ...SIT, spP: 36, hdYaw: -44, hdP: 24, hdR: -8, lsUp: 12, rsUp: 12, lhX: 0.44, lhY: -0.3, lhZ: 0.12, lEl: 0.4, lRoll: 100, lWr: -20, rhX: -0.42, rhY: -0.14, rhZ: 0.22, rEl: 0.4, rRoll: 100, rWr: -20 }, 'out'],
+    [96, { ...SIT, spP: 34, hdYaw: -50, hdP: 20, hdR: -10, lsUp: 16, rsUp: 16, lhX: 0.47, lhY: -0.26, lhZ: 0.1, lEl: 0.4, lRoll: 100, lWr: -24, rhX: -0.45, rhY: -0.1, rhZ: 0.2, rEl: 0.4, rRoll: 100, rWr: -24 }],
+    [112, { ...SIT, spP: 38, spYaw: -6, hdYaw: 6, hdP: 28, lhX: 0.3, lhY: -0.37, lhZ: 0.27, lEl: 0.4, lRoll: 100, lWr: -16, rhX: -0.38, rhY: -0.24, rhZ: 0.24, rEl: 0.4, rRoll: 100, rWr: -16 }],
+    [138, { ...SIT, spP: 40, spYaw: -8, hdYaw: 8, hdP: 30, lhX: 0.32, lhY: -0.33, lhZ: 0.29, lEl: 0.4, lRoll: 100, lWr: -20, rhX: -0.38, rhY: -0.27, rhZ: 0.22, rEl: 0.4, rRoll: 100, rWr: -16 }], [170, { ...SAG, hdYaw: -12, hdP: 42 }],
+  ],
+  // the dust goes from the sleeve before anything else
+  dust: [
+    ...comeRound(), [66, { ...SIT, spYaw: -10, hdYaw: 24, hdP: 40, rhX: 0.19, rhY: -0.17, rhZ: 0.17, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [73, { ...SIT, spYaw: -8, hdYaw: 22, hdP: 42, rhX: 0.21, rhY: -0.31, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
+    [81, { ...SIT, spYaw: -10, hdYaw: 24, hdP: 40, rhX: 0.19, rhY: -0.17, rhZ: 0.18, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [88, { ...SIT, spYaw: -8, hdYaw: 22, hdP: 42, rhX: 0.21, rhY: -0.32, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
+    [108, { ...SAG, spP: 42, hdYaw: 0, hdP: 28 }], [130, { ...SAG, spP: 42, hdP: 24 }], [142, { ...SAG, spP: 44, hdP: 40 }], [156, { ...SAG, spP: 42, hdP: 28 }],
+  ],
+  // on the knees: what has one done to deserve this?
+  lament: [[0, KNEEL], ...lament(0)],
+  // the same after a fall on the face: first the hands push the ground away
+  scramble: [
+    [0, FLAT], [18, { ...FLAT, spP: -12, hdP: -38, hdYaw: 20, lhX: 0.32, lhY: -0.12, lhZ: 0.16, lWr: -60, rhX: -0.32, rhY: -0.12, rhZ: 0.16, rWr: -60 }],
+    [46, { ...KNEEL, rtP: 30, hipY: -0.5, spP: 30, hdP: 0, lhX: 0.22, lhY: -0.5, lhZ: 0.28, lWr: -40, rhX: -0.22, rhY: -0.5, rhZ: 0.28, rWr: -40, lfY: -0.16, lfZ: -0.32, lfP: 42, rfY: -0.16, rfZ: -0.3, rfP: 42 }],
+    [70, KNEEL], ...lament(66),
+  ],
+};
+
 /** Clips that are not tied to attack timing. The last key holds, `loop` clips are handled in Animator. */
 const SCENES: Record<string, Spec[]> = {
   // hit reactions
@@ -582,7 +660,7 @@ const SCENES: Record<string, Spec[]> = {
     [18, { ...KNEEL, spP: 14, hdP: 20 }, 'in'],
     [32, { ...KNEEL, spP: 22, hdP: 30, hdR: 10 }],
     [48, { ...KNEEL, rtP: 74, hipY: -0.74, hipP: 0, spP: 2, hdP: -20, hdYaw: 50, lhX: 0.36, lhY: 0.06, lhZ: 0.02, lEl: 1, rhX: -0.34, rhY: -0.28, rhZ: 0.02, rEl: 1, lfY: -0.62, lfZ: -0.04, rfY: -0.6, rfZ: -0.04, lfP: 60, rfP: 60 }, 'in'],
-    [53, { ...KNEEL, rtP: 88, hipY: -0.81, hipP: 0, spP: 0, hdP: -16, hdYaw: 60, lhX: 0.38, lhY: 0.08, lhZ: 0.0, lEl: 1, rhX: -0.34, rhY: -0.3, rhZ: 0.0, rEl: 1, lfX: 0.16, rfX: -0.13, lfY: -0.82, lfZ: 0, rfY: -0.82, rfZ: 0, lfP: 64, rfP: 64 }, 'out'],
+    [53, FLAT, 'out'],
   ],
   kneel: [[0, {}], [22, { ...KNEEL, spP: 12, hdP: 14 }, 'io'], [50, KNEEL]],
   // intros and victories
@@ -612,6 +690,7 @@ const SCENES: Record<string, Spec[]> = {
   stand: [[0, STAND]],
   // short formal bow of a judoka, then the cuffs are pulled straight
   bow: [[0, STAND], [8, { ...STAND, lhX: 0.2, lhY: -0.6, lhZ: 0.1, rhX: -0.2, rhY: -0.6, rhZ: 0.1, lFist: 0.1, rFist: 0.1, lfZ: 0, rfZ: 0, lfX: 0.06, rfX: -0.06 }], [26, { ...STAND, hipP: 20, hipZ: -0.07, spP: 26, hdP: 40, lhX: 0.15, lhY: -0.5, lhZ: 0.02, rhX: -0.15, rhY: -0.5, rhZ: 0.02, lFist: 0.1, rFist: 0.1, lfZ: 0, rfZ: 0, lfX: 0.06, rfX: -0.06 }], [36, { ...STAND, hipP: 20, hipZ: -0.07, spP: 27, hdP: 40, lhX: 0.15, lhY: -0.5, lhZ: 0.02, rhX: -0.15, rhY: -0.5, rhZ: 0.02, lFist: 0.1, rFist: 0.1, lfZ: 0, rfZ: 0, lfX: 0.06, rfX: -0.06 }], [58, { ...STAND, spP: -3, hdP: 4, lhX: 0.06, lhY: -0.4, lhZ: 0.24, lEl: 0.6, lFist: 0.7, rhX: 0.03, rhY: -0.37, rhZ: 0.17, rEl: 0.7, rFist: 0.6 }], [76, { ...STAND, spP: -4, hdP: 0, lhX: 0.07, lhY: -0.42, lhZ: 0.25, lEl: 0.6, lFist: 0.8, rhX: -0.01, rhY: -0.36, rhZ: 0.14, rEl: 0.8, rFist: 0.7 }], [100, STAND]],
+  ...BEATEN,
   // finisher reactions
   lookup: [[0, STAND], [16, { ...STAND, hdP: -34, spP: -8 }, 'out'], [34, { ...STAND, hdP: -46, spP: -12, lhX: 0.24, lhY: -0.3, lhZ: 0.24, rhX: -0.24, rhY: -0.3, rhZ: 0.24, lFist: 0, rFist: 0 }], [52, { ...STAND, hdP: -50, spP: -10, hipY: -0.12, lhX: 0.16, lhY: 0.24, lhZ: 0.14, rhX: -0.16, rhY: 0.24, rhZ: 0.14, lEl: 0.7, rEl: 0.7, lFist: 0, rFist: 0 }, 'in']],
   stuck: [[0, { ...STAND, lfX: 0.1, rfX: -0.1, hipYaw: 0 }], [10, { ...STAND, lfX: 0.26, lfZ: 0.12, lfY: 0.12, rfX: -0.2, rfZ: -0.2, rfY: 0.05, hipYaw: 0 }], [24, { ...STAND, lfX: 0.12, lfZ: -0.2, lfY: 0.05, rfX: -0.26, rfZ: 0.18, rfY: 0.16, hipYaw: 0 }], [40, { ...STAND, lfX: 0.24, lfZ: 0.14, lfY: 0.16, rfX: -0.12, rfZ: -0.16, rfY: 0.02, hipYaw: 0 }], [60, { ...STAND, lfX: 0.2, lfZ: -0.02, lfY: 0.04, rfX: -0.2, rfZ: 0.04, rfY: 0.1, hipYaw: 0 }]],

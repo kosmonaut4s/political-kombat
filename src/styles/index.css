@@ -155,8 +155,8 @@ button, input, select { font: inherit; color: inherit; }
 .slide { animation: slide 0.35s ease-out backwards; animation-delay: calc(var(--i, 0) * 38ms); }
 .drift { animation: drift 38s ease-in-out infinite alternate; }
 .blink { animation: blink 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .drift, .blink, .bosses { animation: none; } }
-.calm .drift, .calm .blink, .calm .bosses { animation: none; }
+@media (prefers-reduced-motion: reduce) { .drift, .blink, .bosses, .card *, .card::before { animation: none !important; } }
+.calm .drift, .calm .blink, .calm .bosses, .calm .card *, .calm .card::before { animation: none !important; }
 
 /* ---------------------------------------------------------------- selection */
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
@@ -174,6 +174,18 @@ button, input, select { font: inherit; color: inherit; }
 .tile-mark { position: absolute; top: 4px; width: 1.7rem; height: 1.7rem; background: rgb(8 9 12 / 0.65); border-radius: 50%; }
 .tile-mark .ballot path { stroke: currentColor; }
 @media (max-aspect-ratio: 11/10) { .tile { aspect-ratio: 1; } .tile .title { font-size: clamp(0.6rem, 2.45vw, 1.15rem); padding-inline: 0; } }
+/* name of a candidate: a bar in their colour runs across and leaves it behind; whoever is chosen gets a stamp */
+.card { position: relative; width: fit-content; max-width: 100%; color: #fff; --from: 0% 50%; --to: 100% 50%; }
+.card[data-side='1'] { --from: 100% 50%; --to: 0% 50%; }
+.card > .label:last-child { color: var(--accent); animation: card-line 0.4s 0.34s ease-out both; }
+.card > .title { animation: card-name 0.01s 0.24s both; }
+.card::before { content: ''; position: absolute; inset: -4% -3%; background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #fff)); clip-path: polygon(0.7em 0, 100% 0, calc(100% - 0.7em) 100%, 0 100%); transform: scaleX(0); animation: card-bar 0.56s cubic-bezier(0.65, 0, 0.2, 1); }
+.card-stamp { display: block; width: fit-content; margin: 0 0 0.5em 0.2em; padding: 0.02em 0.5em 0.08em; font-size: clamp(1rem, min(2vw, 4vh), 1.9rem); font-weight: 800; letter-spacing: 0.09em; color: #ff5a52; border: 0.13em solid; background: rgb(8 9 12 / 0.4); rotate: -7deg; animation: card-stamp 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.card[data-side='1'] .card-stamp { margin: 0 0.2em 0.5em auto; rotate: 6deg; }
+@keyframes card-bar { 0% { transform: scaleX(0); transform-origin: var(--from); } 44% { transform: scaleX(1); transform-origin: var(--from); } 45% { transform: scaleX(1); transform-origin: var(--to); } 100% { transform: scaleX(0); transform-origin: var(--to); } }
+@keyframes card-name { from { opacity: 0; } to { opacity: 1; } }
+@keyframes card-line { from { opacity: 0; translate: 0 0.5em; } to { opacity: 1; translate: 0 0; } }
+@keyframes card-stamp { from { opacity: 0; scale: 2.6; } 55% { opacity: 1; } to { scale: 1; } }
 @media (max-width: 520px), (max-height: 480px) { .tile-mark { width: 1.15rem; height: 1.15rem; top: 2px; } }
 .swatch { width: 46px; height: 32px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); opacity: 0.65; }
 .swatch[aria-pressed='true'] { opacity: 1; box-shadow: inset 0 0 0 3px #fff; }

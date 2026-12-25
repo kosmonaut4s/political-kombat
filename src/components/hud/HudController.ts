@@ -1,5 +1,5 @@
 import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
-import { ULT_COST } from '@/game/combat/constants';
+import { INTRO, ULT_COST } from '@/game/combat/constants';
 import { announce as speak } from '@/services/announcer';
 
 export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; /** control for the ultimate */ great(player: 0 | 1): string; training: boolean; boss?: [boolean, boolean]; reduced: boolean }
@@ -9,6 +9,10 @@ interface Banner { text: string; sub?: string; tone?: 'red' | 'gold' | 'paper'; 
 export interface MatchStats { damage: [number, number]; hits: [number, number]; blocked: [number, number]; best: [number, number]; specials: [number, number]; parries: [number, number]; finisher: boolean; perfect: boolean }
 const emptyStats = (): MatchStats => ({ damage: [0, 0], hits: [0, 0], blocked: [0, 0], best: [0, 0], specials: [0, 0], parries: [0, 0], finisher: false, perfect: false });
 const other = (i: 0 | 1): 0 | 1 => (i ? 0 : 1);
+/** frames after somebody has come into the picture at which their name does */
+const NAMED = 84;
+/** The name of the winner, within the first picture of the finale. */
+const WON = { from: 14, to: 92 };
 
 /**
  * Drives the head-up display by writing to the DOM directly. React renders the static structure once
@@ -69,9 +73,13 @@ export class HudController {
     this.set('time', 'text', this.el.get('time')?.dataset.free ? '∞' : String(sec).padStart(2, '0'));
     this.set('timebox', 'cls', s.phase === 'fight' && s.timer > 0 && sec <= 10 ? 'low' : 'ok');
     this.set('bars', 'show', s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over' ? '0' : '1');
-    this.set('intro0', 'show', s.phase === 'intro' && s.pf > 8 && s.pf < 78 ? '1' : '0');
-    this.set('intro1', 'show', s.phase === 'intro' && s.pf > 90 ? '1' : '0');
-    const film = s.phase === 'intro' || s.phase === 'finisher';
+    const shown = (from: number, to: number) => (s.phase === 'intro' && s.pf > from && s.pf < to ? 'on' : 'off');
+    this.set('place', 'cls', shown(12, INTRO.first - 8));
+    const wins = (i: 0 | 1) => (s.phase === 'over' && s.roundWinner === i && s.pf > WON.from && s.pf < WON.to ? 'on' : 'off'), either = (a: string, b: string) => (a === 'on' || b === 'on' ? 'on' : 'off');
+    this.set('intro0', 'cls', either(shown(INTRO.first + NAMED, INTRO.second - 8), wins(0))); this.set('intro1', 'cls', either(shown(INTRO.second + NAMED, INTRO.stare - 8), wins(1)));
+    for (const i of [0, 1] as const) { if (wins(i) === 'on') this.say(`won${i}`, `${this.info.names[i]} gewinnt`); else if (s.phase === 'intro' && s.pf > [INTRO.first, INTRO.second][i] + NAMED && s.pf < [INTRO.second, INTRO.stare][i] - 8) this.say(`name${i}`, this.info.names[i]); }
+    this.set('skip', 'cls', either(shown(40, INTRO.end - 30), s.phase === 'over' && s.pf > 40 && s.pf < 150 ? 'on' : 'off'));
+    const film = s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over';
     this.set('film', 'cls', film || s.flash > 0 ? 'on' : 'off');
     this.set('root', 'cls', film ? 'film' : 'play');
     this.set('root', 'ult', s.f[0].energy >= ULT_COST ? '1' : '0');
@@ -129,6 +137,10 @@ export class HudController {
     if (p === 'ko' && s.roundWinner === -1) this.banner({ text: 'Patt', sub: 'Keine Mehrheit', tone: 'paper', ms: 2000 });
   }
 
+  /** The announcer says something once. */
+  private say(key: string, text: string) { if (!this.said.has(key)) { this.said.add(key); speak(text); } }
+  private said = new Set<string>();
+
   private pop(id: string) {
     const e = this.el.get(id);
     if (e && !this.info.reduced) e.animate([{ transform: 'scale(1.45)' }, { transform: 'scale(1)' }], { duration: 170, easing: 'ease-out' });
@@ -168,6 +180,6 @@ export class HudController {
   }
   private clearBanner() { this.el.get('banner')?.getAnimations().forEach((a) => a.cancel()); }
 
-  reset() { this.stats = emptyStats(); this.ghost = [1, 1]; }
+  reset() { this.said.clear(); this.stats = emptyStats(); this.ghost = [1, 1]; }
   dispose() { for (const t of this.timers) clearTimeout(t); this.root.removeAttribute('data-ready'); }
 }

@@ -131,7 +131,8 @@ function Fight({ config }: { config: FightConfig }) {
   useLayoutEffect(() => { if (overlay === 'menu') { setBack(() => setOverlay('none')); return () => setBack(null); } }, [overlay]);
   useEffect(() => { input.keys = settings.controls.keys; input.pad = settings.controls.pad; input.deadZone = settings.controls.deadZone; input.vibration = settings.controls.vibration; input.rebuild(); }, [settings.controls]);
 
-  const cinema = useCallback(() => ['intro', 'finisher'].includes(session?.state.phase ?? ''), [session]);
+  const cover = useCallback((share: number) => { if (session) session.view.sheet = share; }, [session]);
+  const cinema = useCallback(() => ['intro', 'finisher', 'over'].includes(session?.state.phase ?? ''), [session]);
 
   // on an upright screen the fight is shown above the buttons
   useEffect(() => { if (session) session.view.controls = touch && status === 'live' ? touchHeight(settings.touch.spots) * settings.touch.scale : 0; }, [session, touch, status, settings.touch]);
@@ -147,7 +148,7 @@ function Fight({ config }: { config: FightConfig }) {
 
   return (
     <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={status} data-lab={lab ? '' : undefined}>
-      <Hud ref={hud} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={[duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
+      <Hud ref={hud} place={arena} skip={touch ? 'Tippen' : (config.players[0].control === 'human' ? key0 : key1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={[duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       {touch && status === 'live' && !paused && !lab && <TouchControls cinema={cinema} />}
       {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} />}
@@ -156,7 +157,7 @@ function Fight({ config }: { config: FightConfig }) {
 
       {status === 'loading' && <LoadingCard chars={chars} names={names} arena={arena} progress={progress} title={title} boss={config.rules.boss?.[1]} />}
       {status === 'error' && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">Der Kampf konnte nicht starten</h1><p className="mt-3 leading-relaxed">{error}</p><div className="mt-5 flex gap-3"><button type="button" className="btn btn-red" onClick={() => run.next()}>Erneut versuchen</button><button type="button" className="btn" onClick={leave}>Zum Menü</button></div></div></div>}
-      {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={title}>{actions}<button type="button" className="btn" onClick={leave}>Hauptmenü</button></Results>}
+      {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={title} onCover={cover}>{actions}<button type="button" className="btn" onClick={leave}>Hauptmenü</button></Results>}
 
       {paused && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">

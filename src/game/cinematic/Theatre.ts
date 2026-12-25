@@ -67,7 +67,7 @@ export class Theatre {
     const q = gr.quality, refl = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
     const arena = await loadArena(o.arena, { renderer: gr.gl, q, reflection: refl });
     const t = new Theatre(gr, q, o, arena, refl, await EnvironmentController.create(arena, o.arena, q));
-    await gr.gl.compileAsync(t.scene, t.director.cam);
+    await gr.prepare(t.scene, t.director.cam);
     return t;
   }
 
@@ -101,7 +101,7 @@ export class Theatre {
     const wings = new Scene();
     p.addTo(wings);
     // lit by the same lights: only then are these the programs the stage will ask for
-    await this.gr.gl.compileAsync(wings, this.director.cam, this.scene).catch(() => undefined);
+    await this.gr.prepare(wings, this.director.cam, this.scene);
     return p;
   }
   /** Lets somebody onto the stage. */

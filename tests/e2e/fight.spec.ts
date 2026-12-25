@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { finish, live, open, ready, state, wound } from './helpers';
+import { finish, finishAtOnce, live, open, ready, state, wound } from './helpers';
 
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
@@ -35,7 +35,8 @@ test('character select, arena select, fight with the keyboard, result and rematc
   await page.keyboard.up('KeyL');
 
   await finish(page, 0);
-  await expect(page.getByTestId('results')).toContainText('Mehrheit für Habeck');
+  // the film with winner and loser ends by itself
+  await expect(page.getByTestId('results')).toContainText('Mehrheit für Habeck', { timeout: 60_000 });
   await page.getByTestId('rematch').click();
   await live(page);
   expect((await state(page)).wins).toEqual([0, 0]);
@@ -137,12 +138,12 @@ test('arcade: win, next station, defeat, try again', async ({ page }) => {
   await expect(page.getByText('Station 1 von 8')).toBeVisible();
   await page.getByTestId('next-fight').click();
   await live(page);
-  await finish(page, 0);
+  await finishAtOnce(page, 0);
   await page.getByTestId('to-plan').click();
   await expect(page.getByText('Station 2 von 8')).toBeVisible();
   await page.getByTestId('next-fight').click();
   await live(page);
-  await finish(page, 1);
+  await finishAtOnce(page, 1);
   await page.getByTestId('to-plan').click();
   await expect(page.getByText('Station 2 von 8')).toBeVisible();
   await expect(page.getByTestId('next-fight')).toHaveText(/erneut/i);
@@ -157,7 +158,7 @@ test('story: the next chapter opens after a win', async ({ page }) => {
   await rows.first().click();
   await page.getByTestId('story-fight').click();
   await live(page);
-  await finish(page, 0);
+  await finishAtOnce(page, 0);
   await page.getByRole('button', { name: 'Weiter' }).click();
   await page.getByRole('button', { name: 'Nächstes Kapitel' }).click();
   await expect(page.getByTestId('story-fight')).toBeVisible();
@@ -183,7 +184,7 @@ test('a boss is marked, tears loose once in the last third and can be beaten', a
   await wound(page, 1, 0.3);
   await expect(boss).toHaveAttribute('data-state', 'fury');
   expect((await state(page)).f[1].energy).toBeGreaterThan(50);
-  await finish(page, 0);
+  await finishAtOnce(page, 0);
   await expect(page.getByTestId('results')).toContainText('Mehrheit für Gysi');
   expect(errors).toEqual([]);
 });

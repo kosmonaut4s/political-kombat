@@ -148,7 +148,7 @@ export class FinisherDirector {
     this.charge(f, HIT - 4, HIT); this.approach(f, HIT - 36, HIT - 4, 0.88);
     if (f < 46) this.cam(f, 0, this.shot('w', [-0.9 + f * 0.004, 0.7, 2.1 - f * 0.008], [0.05, h * 0.66, 0], 33, 0.05));
     else if (f < HIT + 6) { const u = seg(f, 46, HIT + 6); this.cam(f, 46, this.shot('m', [0.25 + 0.35 * u, 0.62 + 0.12 * u, 3.7 - u * 0.5], [0.25 * u, 1.02, 0], 36, -0.03)); }
-    else if (f < 214) { const u = seg(f, HIT + 6, LAND), w = seg(f, LAND, 214); this.cam(f, HIT + 6, this.shot('l', [0.7 + 2.3 * u, 0.85 + 0.1 * u, 4.7 - 1.3 * w], [0.3 + 2.5 * u + 0.35 * w, 1.05 - 0.55 * w, 0], 38, -0.03)); }
+    else if (f < 196) { const u = seg(f, HIT + 6, LAND), w = seg(f, LAND, 190); this.cam(f, HIT + 6, this.shot('l', [0.7 + 2.3 * u, 0.85 + 0.1 * u, 4.7 - 1.3 * w], [0.3 + 2.5 * u + 0.35 * w, 1.05 - 0.55 * w, 0], 38, -0.03)); }
     this.loserFace = f < HIT ? { pain: 0.5 * seg(f, 40, 80), open: 0.65 * seg(f, 50, 84), blink: 0 } : { pain: 1, open: 0.7, blink: 0.3 };
     if (this.cue(f, HIT - 14)) this.c.sound('whoosh');
     if (this.cue(f, HIT)) { this.bang(lx - d * 0.12, 1.32, 1.15); this.c.sound('hitHeavy'); fx.papers(lx, 1, 14); }
@@ -161,9 +161,9 @@ export class FinisherDirector {
     }
     if (this.cue(f, LAND)) this.crash(lx + d * 3.0, 1.2);
     // the last pebble, see the look
-    if (this.cue(f, HIT + 117)) this.c.sound('tick');
-    if (f > 226) this.celebrate(f, 226);
-    this.heroShot(f, 240);
+    if (this.cue(f, HIT + 91)) this.c.sound('tick');
+    if (f > 190) this.celebrate(f, 190);
+    this.heroShot(f, 196);
   }
 
   // ---------------------------------------------------------------- something very large falls on the loser

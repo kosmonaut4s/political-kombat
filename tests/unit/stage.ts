@@ -3,9 +3,12 @@ import { Group, Vector3 } from 'three';
 import { Body, identityTransform, type ViewTransform } from '@/game/animation/Body';
 import { type Motion, setMotion } from '@/game/animation/motion';
 import { getCharacter } from '@/game/characters/roster';
-import { INTRO_SPLIT } from '@/game/combat/constants';
+import { Entrance } from '@/game/cinematic/Entrance';
+import { Finale } from '@/game/cinematic/Finale';
+import { INTRO } from '@/game/combat/constants';
 import { cloneState, createMatch, step } from '@/game/combat/sim';
-import { Btn, type FighterState, type MatchState, type SimEnv, type SimEvent } from '@/game/combat/types';
+import { Btn, type FighterDef, type FighterState, type MatchState, type SimEnv, type SimEvent } from '@/game/combat/types';
+import type { FighterFrame, FighterView } from '@/game/rendering/FighterView';
 import { FinisherDirector, type Scene } from '@/game/rendering/FinisherDirector';
 import { type Figure, openFigure } from './figure';
 import { Flesh, type Side } from './flesh';
@@ -37,6 +40,29 @@ export class Puppet {
   joint(n: string, out = new Vector3()): Vector3 { return out.copy(this.figure.rig.joint(n)).applyMatrix4(this.turned.matrixWorld); }
 }
 
+/** Stands in for the picture of a fighter: everything that performers ask of one, with the body of a puppet. */
+export class Double {
+  puppet: Puppet; cfg; def: FighterDef; x = 0; y = 0;
+  /** what it was told to do last */
+  told: FighterFrame | null = null;
+  constructor(puppet: Puppet, def: FighterDef) { this.puppet = puppet; this.def = def; this.cfg = getCharacter(puppet.id); }
+  /** as the performers know it */
+  get view() { return this as unknown as FighterView; }
+  get body() { return this.puppet.body; }
+  get model() { return { rig: this.puppet.figure.rig }; }
+  get height() { return this.puppet.figure.height; }
+  get eye() { return this.puppet.figure.height * 0.93; }
+  get direction() { return this.body.facing; }
+  update(i: FighterFrame) { this.told = i; this.body.update(i); this.puppet.group.updateMatrixWorld(true); this.x = this.body.x; this.y = this.body.y; }
+  joint(n: string, out?: Vector3) { return this.puppet.joint(n, out); }
+  addTo() { /* nobody looks */ }
+  dispose() { /* nothing to free */ }
+  onHit(...a: [Parameters<FighterView['onHit']>[0], unknown, unknown]) { void a; }
+  onBlock() { /* no sparks */ }
+  onCatch() { return new Vector3(); }
+  strikePoint() { return false; }
+}
+
 export interface Shown { s: MatchState; prev: MatchState; events: SimEvent[]; time: number; frame: number; /** what the end of a match lets them do instead of fighting */ scene: readonly (Scene | null)[]; /** and where it puts them, away from the place in the simulation */ xf: readonly ViewTransform[]; /** the blow of a finisher has landed */ landed: boolean }
 
 /** Stands in for camera, particles and pictures: takes every call and does nothing. */
@@ -54,6 +80,10 @@ export class Stage {
   private scene: [Scene | null, Scene | null] = [null, null];
   private xf = [identityTransform(), identityTransform()];
   private landed = false;
+  /** what the view shows before and after the fight, on the same two bodies */
+  entrance: Entrance | null = null;
+  finale: Finale | null = null;
+  readonly views: readonly [Double, Double];
   /** `last`: the next blow ends the match, with a finisher or without one; or the match begins with the entrance of both */
   constructor(a: Puppet, b: Puppet, gap: number, setup?: (s: MatchState) => void, last?: 'finisher' | 'ko' | 'intro') {
     this.p = [a, b];
@@ -63,6 +93,8 @@ export class Stage {
     if (last === 'ko' || last === 'finisher') { this.s.wins = [1, 0]; this.s.f[1].hp = 1; }
     setup?.(this.s);
     a.enter(this.env, 0); b.enter(this.env, 1);
+    this.views = [new Double(a, this.env.def[0]), new Double(b, this.env.def[1])];
+    if (last === 'intro') this.entrance = new Entrance([this.views[0].view, this.views[1].view], [this.s.f[0].x, this.s.f[1].x], { arena: 'regierungsviertel', fx: silent, sound: () => {}, calm: false });
   }
   /** The finisher as `FightView` plays it, without camera, sound and effects. */
   private direct(by: 0 | 1, index: number) {
@@ -81,10 +113,12 @@ export class Stage {
       d.update(s.pf, 1 / 60);
       scene[l] = d.loser && { ...d.loser }; scene[w] = { ...d.winner };
       Object.assign(xf[l], d.loserXf); Object.assign(xf[w], d.winnerXf, { yaw: -s.f[w].facing * d.turn * 0.95 });
-    } else if (s.phase === 'intro') {
-      for (const i of [0, 1] as const) { scene[i] = { clip: getCharacter(this.p[i].id).intro, frame: Math.max(0, s.pf - (i ? INTRO_SPLIT - 12 : 4)) * 1.15 }; xf[i].yaw = -s.f[i].facing * 0.55 * 0.95; }
-    } else if (s.phase === 'announce') { scene[0] = scene[1] = null; xf[0].yaw = xf[1].yaw = 0; }
-    else for (const x of scene) if (x) x.frame++;
+    } else if (s.phase === 'announce') { scene[0] = scene[1] = null; this.xf = [identityTransform(), identityTransform()]; }
+    else if (s.phase === 'over' && s.roundWinner >= 0) {
+      const by = s.roundWinner as 0 | 1, k = 1 - (1 - 0.1) ** (s.pf + 1);
+      this.finale ??= new Finale([this.views[0].view, this.views[1].view], { winner: by, after: [scene[0], scene[1]], seen: xf[by ? 0 : 1].visible, fx: silent, sound: () => {}, calm: false });
+      this.finale.act(s.pf); this.scene = [...this.finale.scene]; xf[by].yaw = -s.f[by].facing * 0.95 * (d ? 1 : k);
+    }
   }
   tick(a: number, b: number): Shown {
     const prev = cloneState(this.s);
@@ -94,15 +128,20 @@ export class Stage {
       if (e.t === 'hit') { this.p[e.by ? 0 : 1].body.struck(e, this.p[e.by].body); this.p[e.by].body.met(); }
       else if (e.t === 'parry') this.p[e.who].body.catches(this.p[e.who ? 0 : 1].body);
       else if (e.t === 'finisher') this.direct(e.by, e.index);
-      else if (e.t === 'phase' && e.phase === 'announce') for (const { body } of this.p) body.cut();
+      else if (e.t === 'phase' && e.phase === 'announce' && !this.entrance?.over) for (const { body } of this.p) body.cut();
       else if (e.t === 'block') { this.p[e.by ? 0 : 1].body.blocked({ y: e.y, heavy: e.fx !== 'light' }); this.p[e.by].body.met(); }
     }
     this.landed = false; this.stageDirections();
     this.time += 1 / 60; this.frame++;
-    for (const i of s.f[0].move === 'throw' ? [1, 0] as const : [0, 1] as const) {
+    if (s.phase === 'intro' && this.entrance) {
+      this.entrance.update(s.pf, this.time, [s.f[0].sf, s.f[1].sf]);
+      for (const i of [0, 1] as const) { const { told } = this.views[i]; this.scene[i] = told!.scene as Scene | null; this.xf[i] = told!.transform!; }
+    } else for (const i of s.f[0].move === 'throw' ? [1, 0] as const : [0, 1] as const) {
       const o = this.p[i ? 0 : 1].body;
       this.p[i].body.update({ prev: prev.f[i], cur: s.f[i], alpha: 1, df: s.freeze > 0 ? 0 : 1, dt: 1 / 60, time: this.time, freeze: s.freeze, target: { x: s.f[i ? 0 : 1].x, eye: o.eye + o.y }, foe: o, scene: this.scene[i], transform: this.xf[i] });
+      const v = this.views[i], { body } = this.p[i]; v.x = body.x; v.y = body.y;
     }
+    this.finale?.film(1 / 60);
     return { s, prev, events, time: this.time, frame: this.frame, scene: this.scene, xf: this.xf, landed: this.landed };
   }
 }
@@ -134,8 +173,8 @@ export const REELS: Reel[] = [
 ];
 /** What happens before and after a fight: both entrances, knocked out by a light and by a heavy blow, and every finisher of a figure. */
 export const endings = (id: string): Reel[] => [
-  ['intro', 3, [[0, 250]], [], 'intro'], ['ko light', 0.9, [[LP, 2], [0, 260]], [], 'ko'], ['ko heavy', 0.9, [[HP, 2], [0, 520]], [], 'ko'],
-  ...getCharacter(id).finishers.map((f, i): Reel => [`finisher ${f.kind}`, 0.9, [[LP, 2], [0, 66], [SPECIAL | [0, RIGHT, DOWN][i], 3], [0, 400]], [], 'finisher']),
+  ['intro', 2.7, [[0, INTRO.end + 30]], [], 'intro'], ['ko light', 0.9, [[LP, 2], [0, 260]], [], 'ko'], ['ko heavy', 0.9, [[HP, 2], [0, 520]], [], 'ko'],
+  ...getCharacter(id).finishers.map((f, i): Reel => [`finisher ${f.kind}`, 0.9, [[LP, 2], [0, 66], [SPECIAL | [0, RIGHT, DOWN][i], 3], [0, 540]], [], 'finisher']),
 ];
 
 export type { FighterState, Side };

@@ -1,21 +1,25 @@
-import { AmbientLight, Color, DirectionalLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, type Texture } from 'three';
-import { identityTransform } from '@/game/animation/Body';
+import { AmbientLight, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, type Texture, Vector3 } from 'three';
 import { getCharacter } from '@/game/characters/roster';
-import { buildFighterDef } from '@/game/characters/derive';
-import { createFighter } from '@/game/combat/sim';
-import type { FighterState } from '@/game/combat/types';
+import type { Sound } from '@/game/cinematic/Bout';
+import { IdleController } from '@/game/cinematic/idle';
+import { Performer } from '@/game/cinematic/Performer';
+import { Presentation } from '@/game/cinematic/Presentation';
+import { Fx } from '@/game/effects/Fx';
 import { pruneModels } from '@/game/engine/assets';
-import { FighterView } from './FighterView';
+import { Rng } from '@/utils/random';
 import type { GameRenderer } from './GameRenderer';
 import { defaultPost } from './PostPipeline';
 
 /** Where the fighters stand on screen, in normalised device coordinates (-1..1). */
 export interface PreviewLayout { x: [number, number]; feet: number; /** body height relative to the screen height, 0..1 */ size: number }
-interface Slot { key: string; view: FighterView | null; state: FighterState | null; turn: number; spin: number; clip: { name: string; from: number } | null; alpha: number }
+interface Slot { key: string; outfit: number; show: Presentation | null; /** loaded, and waiting for the other one to have finished */ waits: boolean; spin: number; x: number }
 
-const slot = (): Slot => ({ key: '', view: null, state: null, turn: 0, spin: 0, clip: null, alpha: 0 });
+const slot = (): Slot => ({ key: '', outfit: 0, show: null, waits: false, spin: 0, x: 0 });
+/** How much larger somebody is in the picture when the camera is right in front of them. */
+const CLOSE = 1.75;
+const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
-/** Turntable for one or two fighters, used by the selection screens. */
+/** Stage for one or two candidates behind the selection screens: they come in, show themselves and can be turned by hand. */
 export class PreviewView {
   layout: PreviewLayout = { x: [-0.62, 0.62], feet: -0.82, size: 0.8 };
   onLoading: ((slot: 0 | 1, busy: boolean) => void) | null = null;
@@ -23,6 +27,15 @@ export class PreviewView {
   private scene = new Scene();
   private cam = new PerspectiveCamera(22, 1, 0.1, 60);
   private slots: [Slot, Slot] = [slot(), slot()];
+  /** the layout as it is shown at the moment, on its way to the one that is wanted */
+  private shown: { feet: number; size: number; aspect: number } | null = null;
+  /** where the camera believes the figures to stand */
+  private stood: [number, number] = [0, 0];
+  private fx!: Fx;
+  private idle = new IdleController(new Rng(7));
+  private lens = new Vector3(0, 1.4, 8);
+  private fog = new Fog('#04050a', 1, 10);
+  private o: { sound: Sound; calm: boolean };
   private env: Texture;
   private wall: ShaderMaterial;
   private key: DirectionalLight;
@@ -32,9 +45,11 @@ export class PreviewView {
   private time = 0;
   private disposed = false;
 
-  constructor(gr: GameRenderer) {
-    this.gr = gr;
+  constructor(gr: GameRenderer, o: { sound: Sound; calm: boolean }) {
+    this.gr = gr; this.o = o;
     const s = this.scene;
+    s.fog = this.fog; // whoever comes in is seen as a silhouette first
+    this.idle.zest = 0.5;
     const room = new Scene();
     const card = (color: string, power: number, w: number, h: number, x: number, y: number, z: number) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 1, 0); room.add(m); };
     room.background = new Color('#0b0d12');
@@ -77,29 +92,33 @@ export class PreviewView {
     k.castShadow = q.shadow > 0;
     k.shadow.mapSize.setScalar(Math.min(2048, q.shadow || 512));
     k.shadow.bias = -0.0004; k.shadow.normalBias = 0.018;
+    this.fx?.dispose(); this.fx?.group.removeFromParent();
+    this.fx = new Fx(q, false); this.scene.add(this.fx.group);
   }
 
   async setFighter(i: 0 | 1, id: string | null, outfit = 0) {
-    const s = this.slots[i], key = id ? `${id}` : '';
-    if (s.key === key) { if (s.view && id) s.view.model.setOutfit(outfit); return; }
-    s.key = key;
-    s.view?.dispose(); s.view = null; s.clip = null; s.turn = 0; s.alpha = 0;
-    if (!id) return;
+    const s = this.slots[i];
+    s.outfit = outfit;
+    if (s.key === (id ?? '')) { s.show?.who.view.model.setOutfit(outfit); return; }
+    s.key = id ?? '';
+    if (s.show) { this.idle.forget(s.show.who); s.show.who.dispose(); }
+    s.show = null; s.waits = false; s.spin = 0;
+    if (!id) { this.onLoading?.(i, false); return; }
     this.onLoading?.(i, true);
-    const cfg = getCharacter(id), def = buildFighterDef(cfg);
     pruneModels(this.slots.map((x) => x.key).filter(Boolean).map((x) => getCharacter(x).model));
     try {
-      const v = await FighterView.load(cfg, def, outfit, i, this.gr.quality);
-      if (this.disposed || s.key !== key) { v.dispose(); return; }
-      s.view = v;
-      s.state = createFighter(def, i);
-      v.addTo(this.scene);
+      const who = await Performer.load(id, i, this.gr.quality, outfit);
+      if (this.disposed || s.key !== id) { who.dispose(); return; }
+      who.view.model.setOutfit(s.outfit); // may have changed while loading
+      s.show = new Presentation(who.addTo(this.scene), s.x, { fx: this.fx, ...this.o }); s.waits = true;
       this.onLoading?.(i, false);
-    } catch (e) { if (s.key === key) { s.key = ''; this.onLoading?.(i, false); } throw e; }
+    } catch (e) { if (s.key === id) { s.key = ''; this.onLoading?.(i, false); } throw e; }
   }
   /** Horizontal drag in pixels. */
   rotate(i: 0 | 1, dx: number) { this.slots[i].spin += dx * 0.012; }
-  play(i: 0 | 1, clip: 'intro' | 'victory') { const s = this.slots[i]; if (s.view) s.clip = { name: s.view.cfg[clip], from: this.time }; }
+  /** Picked: the figure shows itself once more and puts its guard up. False when there is nobody to do so yet. */
+  choose(i: 0 | 1): boolean { const { show, waits } = this.slots[i]; if (!show || waits) return false; show.choose(); return true; }
+  release(i: 0 | 1) { this.slots[i].show?.release(); }
 
   start() { this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); }
   stop() { cancelAnimationFrame(this.raf); }
@@ -112,34 +131,58 @@ export class PreviewView {
     this.render(dt);
   };
 
+  /** Half the width and height of the picture in metres at the place of the figures, and the height of its middle, without going up to anybody. */
+  private room() {
+    const { feet, size, aspect } = this.shown!, high = 0.93 / size;
+    return { high, wide: high * aspect, mid: high - (feet + 1) * high };
+  }
+
   render(dt: number) {
-    this.time += dt;
-    const c = this.cam, l = this.layout, aspect = this.gr.aspect, t = this.time;
-    const visible = 1.86 / l.size, tan = Math.tan((c.fov * Math.PI) / 360), dist = visible / 2 / tan, half = (visible / 2) * aspect;
-    const mid = visible / 2 - ((l.feet + 1) / 2) * visible; // world height of the screen centre
-    c.aspect = aspect; c.position.set(0, mid + 0.12, dist); c.lookAt(0, mid, 0); c.updateProjectionMatrix();
-    for (const i of [0, 1] as const) {
-      const s = this.slots[i], v = s.view, f = s.state;
+    const t = this.time += dt, l = this.layout, aspect = this.gr.aspect, c = this.cam;
+    // the picture gives way slowly when the layout changes, and at once when the window does
+    const turned = !this.shown || Math.abs(this.shown.aspect - aspect) > 1e-3;
+    if (turned) this.shown = { feet: l.feet, size: l.size, aspect };
+    const soft = 1 - Math.exp(-dt * 3.2), now = this.shown!; now.feet += (l.feet - now.feet) * soft; now.size += (l.size - now.size) * soft;
+    const { high, wide, mid } = this.room(), dist = high / Math.tan((c.fov * Math.PI) / 360), [a, b] = this.slots, all = this.slots.flatMap((s) => (s.show && !s.waits ? [s.show.who] : []));
+    for (const [i, s] of this.slots.entries()) {
       const u = (i ? this.wall.uniforms.uB.value : this.wall.uniforms.uA.value) as Color;
-      u.lerp(new Color(v ? v.cfg.accent : '#10131a').multiplyScalar(v ? 0.55 : 0.5), Math.min(1, dt * 5));
-      if (!v || !f) continue;
-      f.x = l.x[i] * half;
-      s.spin *= Math.exp(-dt * 7);
-      s.turn += s.spin * Math.min(1, dt * 60) * 0.2;
-      s.alpha = Math.min(1, s.alpha + dt * 3.5);
-      f.sf = Math.floor(t * 60);
-      const age = s.clip ? (t - s.clip.from) * 60 : 0;
-      if (s.clip && age > 170) s.clip = null;
-      const xf = identityTransform();
-      xf.yaw = -v.direction * 0.62 + s.turn;
-      xf.x = -v.direction * (1 - (1 - (1 - s.alpha) ** 3)) * 0.5;
-      v.update({ prev: f, cur: f, alpha: 1, df: dt * 60, dt, time: t, freeze: 0, target: { x: f.x + v.direction * 2, eye: v.eye }, scene: s.clip ? { clip: s.clip.name, frame: age } : null, transform: xf, face: s.clip ? { angry: 0.4, smile: 0.3 } : { angry: 0.35 } });
-      this.rims[i].color.set(v.cfg.accent).lerp(new Color('#ffffff'), 0.25);
+      u.lerp(tint.set(s.show ? s.show.who.cfg.accent : '#10131a').multiplyScalar(s.show ? 0.55 + 0.35 * s.show.near : 0.5), Math.min(1, dt * 5));
+      s.x = l.x[i] * (0.93 / l.size) * aspect; s.show?.move(s.x, !turned);
+      if (!s.show) continue;
+      if (s.waits && !(i ? a : b).show?.busy) { s.waits = false; s.show.enter(); all.push(s.show.who); }
+      s.spin *= Math.exp(-dt * 7); s.show.turn += s.spin * Math.min(1, dt * 60) * 0.2;
+      this.rims[i].color.set(s.show.who.cfg.accent).lerp(WHITE, 0.25); this.rims[i].intensity = 5 + 4 * s.show.near;
     }
-    this.wall.uniforms.uT.value = t; this.wall.uniforms.uX.value = Math.abs(l.x[0]) * half;
+    this.idle.audience.copy(this.lens);
+    this.idle.update(all, t, new Set(this.slots.flatMap((s) => (s.show && s.show.part !== 'idle' ? [s.show.who] : []))));
+    for (const s of this.slots) s.show?.update(dt, t, all, this.lens);
+
+    // from its place in the middle the camera goes up to whoever shows themselves
+    c.aspect = aspect; c.clearViewOffset(); c.position.set(0, mid + 0.12, dist); aim.set(0, mid, 0);
+    const pull = this.slots.map(({ show }) => (show ? show.near * show.near * (3 - 2 * show.near) : 0)), sum = pull[0] + pull[1];
+    for (const [i, { show }] of this.slots.entries()) {
+      if (!show) continue;
+      const x = this.stood[i] += (show.home - this.stood[i]) * (pull[i] < 1e-4 ? 1 : soft);
+      if (pull[i] < 1e-4) continue;
+      // the top of their head stays where it is, the rest grows
+      const scale = mix(1, CLOSE, show.near), top = show.who.view.height + 0.06, y = top - (top - mid) / scale, angle = (i ? 1 : -1) * mix(0.2, -0.16, show.round) * show.near;
+      from.set(x + (Math.sin(angle) * dist) / scale, y + mix(0.12, show.above ? 0.3 : -0.16, show.near), (Math.cos(angle) * dist) / scale);
+      c.position.lerp(from, pull[i]); aim.lerp(to.set(x, y, 0), pull[i]);
+    }
+    c.lookAt(aim); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    // and wherever it goes, they stay in the column that the controls leave free
+    if (sum > 1e-4) {
+      let shift = 0; for (const [i, x] of this.stood.entries()) shift += (pull[i] / sum) * (x / wide - to.set(x, aim.y, 0).project(c).x);
+      c.setViewOffset(1000 * aspect, 1000, -shift * 500 * aspect, 0, 1000 * aspect, 1000);
+    }
+    this.lens.copy(c.position);
+    this.fog.near = dist * 0.99; this.fog.far = dist + 2;
+
+    this.wall.uniforms.uT.value = t; this.wall.uniforms.uX.value = Math.abs(l.x[0]) * wide;
     const k = this.key;
     k.position.set(0.6, 3.6, 6.2); k.target.position.set(0, 0.9, 0);
-    Object.assign(k.shadow.camera, { left: -half - 1, right: half + 1, top: 3, bottom: -2, near: 0.5, far: 14 }); k.shadow.camera.updateProjectionMatrix();
+    Object.assign(k.shadow.camera, { left: -wide - 1, right: wide + 1, top: 3, bottom: -2, near: 0.5, far: 14 }); k.shadow.camera.updateProjectionMatrix();
+    this.fx.update(dt); this.fx.flush();
     this.gr.beginFrame();
     this.gr.render(this.scene, c, { ...defaultPost(), vignette: 0.4, exposure: 1.08 }, t);
   }
@@ -147,8 +190,9 @@ export class PreviewView {
   dispose() {
     this.disposed = true;
     this.stop();
-    for (const s of this.slots) s.view?.dispose();
-    this.env.dispose(); this.key.dispose(); this.wall.dispose();
+    for (const s of this.slots) s.show?.who.dispose();
+    this.fx.dispose(); this.env.dispose(); this.key.dispose(); this.wall.dispose();
     this.scene.clear();
   }
 }
+const WHITE = new Color('#ffffff'), tint = new Color(), from = new Vector3(), to = new Vector3(), aim = new Vector3();

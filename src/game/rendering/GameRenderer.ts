@@ -1,4 +1,4 @@
-import { NoToneMapping, PCFShadowMap, type PerspectiveCamera, type Scene, SRGBColorSpace, WebGLRenderer } from 'three';
+import { NoToneMapping, type Object3D, PCFShadowMap, type PerspectiveCamera, SRGBColorSpace, type Scene, WebGLRenderer } from 'three';
 import { setTextureLimits } from '@/game/engine/assets';
 import { defaultPost, type PostParams, PostPipeline } from './PostPipeline';
 import { shared } from './shared';
@@ -125,6 +125,21 @@ export class GameRenderer {
   frameStats(): FrameStats {
     this.stats.quality = this.quality.id;
     return this.stats;
+  }
+
+  /**
+   * Compiles what a scene needs before its first picture, lit by the lights of `target`. Unlike the function of three.js it always comes back:
+   * when the graphics chip lets go of its memory in between, the programs it waits for are never ready.
+   */
+  prepare(scene: Object3D, camera: PerspectiveCamera, target?: Scene): Promise<void> {
+    const waiting = this.gl.compile(scene, camera, target), { properties } = this.gl;
+    return new Promise((done) => {
+      const look = () => {
+        for (const m of waiting) { const p = (properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram; if (!p || p.isReady()) waiting.delete(m); }
+        if (waiting.size && !this.gl.getContext().isContextLost()) setTimeout(look, 10); else done();
+      };
+      look();
+    });
   }
 
   beginFrame() { this.gl.info.reset(); }

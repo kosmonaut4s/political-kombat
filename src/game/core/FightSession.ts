@@ -160,6 +160,7 @@ export class FightSession {
     const s = this.state, pressed = human[0] | human[1], fresh = pressed & ~this.held;
     this.held = pressed;
     if ((s.phase === 'intro' && s.pf > 20 || s.phase === 'finisher' && s.pf > 45) && fresh & ATTACKS) masks[0] |= Btn.SKIP;
+    if (s.phase === 'over' && s.pf > 20 && fresh & ATTACKS) this.view.finale?.skip();
     this.advance(masks);
   }
   private advance(masks: [number, number]) {
@@ -184,7 +185,8 @@ export class FightSession {
       audio.setIntensity(s.phase === 'fight' ? Math.min(1, 0.25 + (1 - low) * 0.75) : 0.5);
     }
     this.observer?.onFrame(s, events);
-    if (s.phase === 'over' && !this.over && ++this.overFrames > 150) { this.over = true; this.observer?.onOver(s); }
+    // the result comes when the winner and the loser have had their picture
+    if (s.phase === 'over' && !this.over && (this.view.finale ? this.view.finale.over : ++this.overFrames > 150)) { this.over = true; this.observer?.onOver(s); }
   }
 
   private loop = (now: number) => {

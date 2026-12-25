@@ -29,6 +29,8 @@ const TURNS = [P.hipYaw, P.spYaw, P.hdP, P.hdYaw, P.hdR, P.lfYaw, P.rfYaw, P.rtP
 const FALLS = { rugpull: [0.24, 0.64], slip: [0.3, 0.74] } as const;
 /** Scenes of somebody who is thrown through the air (`frame` 0..100) and lands: arms and legs hang on the body as in these states. */
 export const FLUNG: Readonly<Record<string, 'LAUNCHED' | 'KNOCKDOWN'>> = { thrown: 'LAUNCHED', fallen: 'KNOCKDOWN' };
+/** What somebody was in who does not stand any more when it is all over. */
+const FELLED = new Set<string>(['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED']);
 /** Scenes in the middle of a fight: whoever plays them has to be ready again at once. */
 const BRIEF = new Set(['s:brace', 's:reel']);
 const HELD: Record<Limb, string> = { hand_l: 'heldArmL', hand_r: 'heldArmR', foot_l: 'heldLegL', foot_r: 'heldLegR' };
@@ -157,6 +159,9 @@ export class Animator {
   onCaught(l: Limb | null) { this.hitClip = l ? HELD[l] : 'hitChest'; this.side = 0; this.reflex.nod(-190); }
   /** The guard has caught a blow. */
   onBlock(power: number, high: number) { this.reflex.guard(power, high); }
+
+  /** How somebody who has lost is down: on the back, on the face or on their knees. */
+  get down(): 'back' | 'front' | 'knees' { return this.before === 'DIZZY' ? 'front' : FELLED.has(this.before) ? 'back' : 'knees'; }
 
   update(i: AnimatorInput): Pose {
     const { f, df } = i, out = this.target, st = this.stance;
@@ -376,8 +381,8 @@ export class Animator {
       }
       case 'VICTORY': this.perform(p, this.cfg.victory, sf, time); break;
       case 'DEFEAT': {
-        if (this.before === 'DIZZY') sampleClip(p, sceneClip('collapse', st), sf);
-        else if (['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED'].includes(this.before)) this.lie(p, this.before === 'LAUNCHED' ? sf : 40);
+        if (this.down === 'front') sampleClip(p, sceneClip('collapse', st), sf);
+        else if (this.down === 'back') this.lie(p, this.before === 'LAUNCHED' ? sf : 40);
         else { sampleClip(p, sceneClip(this.cfg.defeat, st), sf); standLife(p, t, 0.35); }
         tire(p, t, 0.35);
         break;

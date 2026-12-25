@@ -4,7 +4,7 @@ import { FURY_AT } from '@/game/combat/constants';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { portraitUrl } from '@/services/media';
 
-interface Props { ref: Ref<HTMLDivElement>; chars: [CharacterConfig, CharacterConfig]; names: [string, string]; rounds: number; free: boolean; touch: boolean; labels: [string, string]; boss?: [boolean, boolean] }
+interface Props { /** where it takes place */ place: { name: string; place: string }; /** what ends the entrance early */ skip: string; ref: Ref<HTMLDivElement>; chars: [CharacterConfig, CharacterConfig]; names: [string, string]; rounds: number; free: boolean; touch: boolean; labels: [string, string]; boss?: [boolean, boolean] }
 
 function Side({ i, c, name, rounds, label, boss }: { i: 0 | 1; c: CharacterConfig; name: string; rounds: number; label: string; boss: boolean }) {
   return (
@@ -26,7 +26,7 @@ function Side({ i, c, name, rounds, label, boss }: { i: 0 | 1; c: CharacterConfi
 }
 
 /** Static structure of the head-up display. All changes during a fight are made by HudController. */
-export function Hud({ ref, chars, names, rounds, free, touch, labels, boss = [false, false] }: Props) {
+export function Hud({ place, skip, ref, chars, names, rounds, free, touch, labels, boss = [false, false] }: Props) {
   return (
     <div ref={ref} className="hud" data-touch={touch} aria-hidden="true">
       <div className="hud-film" data-hud="film" data-state="off" />
@@ -43,10 +43,12 @@ export function Hud({ ref, chars, names, rounds, free, touch, labels, boss = [fa
       ))}
       {([0, 1] as const).map((i) => <div key={i} className="hud-toast title" data-side={i} data-hud={`toast${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties} />)}
       {([0, 1] as const).map((i) => (
-        <div key={i} className="hud-intro" data-side={i} data-hud={`intro${i}`} style={{ opacity: 0, '--accent': chars[i].accent } as React.CSSProperties}>
+        <div key={i} className="hud-intro" data-side={i} data-hud={`intro${i}`} data-state="off" style={{ '--accent': chars[i].accent } as React.CSSProperties}>
           <div className="title metal">{names[i]}</div><div className="label">{boss[i] && <b className="hud-bosstag">Boss</b>}{chars[i].tagline}</div>
         </div>
       ))}
+      <div className="hud-place" data-hud="place" data-state="off"><div className="title metal">{place.name}</div><div className="label">{place.place}</div></div>
+      <div className="hud-skip label" data-hud="skip" data-state="off"><kbd className="key">{skip}</kbd>Überspringen</div>
       {([0, 1] as const).map((i) => (
         <div key={i} className="hud-great" data-side={i} data-hud={`great${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties}><div className="label">Ultimate</div><div className="title" data-hud={`greatN${i}`} /></div>
       ))}

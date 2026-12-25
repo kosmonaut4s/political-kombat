@@ -102,10 +102,11 @@ export class Performer {
   /** Turns on the spot. */
   turn(heading: number): this { this.goal = heading; return this; }
   face2(at: Spot): this { return this.turn(Math.atan2(at.x - this.x, at.z - this.z)); }
-  /** Shows a gesture once; `seconds` overrides how long it takes. */
-  play(id: string, o: { seconds?: number; rounds?: number; then?: () => void } = {}): this {
+  /** Shows a gesture once; `seconds` overrides how long it takes, `from` skips its beginning. */
+  play(id: string, o: { seconds?: number; from?: number; rounds?: number; then?: () => void } = {}): this {
     if (!canPlay(id)) { o.then?.(); return this; }
-    this.act = { id, t: 0, length: o.seconds ?? gestureLength(id, this.view.body.anim.stance, o.rounds), then: o.then };
+    const from = o.from ?? 0;
+    this.act = { id, t: from, length: o.seconds ? from + o.seconds : gestureLength(id, this.view.body.anim.stance, o.rounds), then: o.then };
     return this;
   }
   /** What to stand in from now on. */
