@@ -45,7 +45,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | hin und wieder zurück (Zittern): Angriff, sonst | 10,3 / 12 · 8,7 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23 / 25 · 15 / 16 cm je Bild |
 | 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 14,6 / 15 cm |
-| | | Spezialangriff, Landung auf den Schultern | 15,4 / 20 cm |
+| | | Spezialangriff, Landung auf den Schultern | 14,1 / 20 cm |
 | | | Vorbeitauchen am Gegner | 16,7 / 18 cm |
 | | | Wurf (Körper an Körper) | 28,8 / 30 cm |
 | 9 | Effekte lösen sich von den Figuren | `tests/unit/skills.test.ts` | 116 Tests |

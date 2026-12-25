@@ -119,6 +119,8 @@ export class Body implements Lead {
   /** metres between where the simulation has put this body at once and where it still is on its way there, and the place of the last picture */
   private readonly shoved = new Spring();
   private placed = 0;
+  /** whether a blow of this body is still going to land */
+  private strikes = false;
   private readonly side: 1 | -1;
   readonly height: number;
   readonly eye: number;
@@ -347,11 +349,11 @@ export class Body implements Lead {
   /** Two bodies that have ended up in each other are moved apart by the simulation from one picture to the next. Here they go there. */
   private comeApart(f: FighterState, jump: boolean, df: number, dt: number) {
     const s = this.shoved, went = this.x - this.placed, more = went - f.vx * df;
-    this.placed = this.x;
-    if (jump || !this.ready) { s.reset(); return; }
-    // a blow that is still going to land needs the place it was struck from
     const m = f.state === 'ATTACKING' && f.move ? this.def.moves[f.move] : null, t = m && timing(m);
-    if (df > 0 && SHOVED.has(f.state) && !(t && f.mf <= t.s + t.a) && Math.abs(more) > SHOVE * df && more * went > 0) s.x -= more;
+    this.placed = this.x; this.strikes = !!t && f.mf <= t.s + t.a;
+    if (jump || !this.ready) { s.reset(); return; }
+    // a blow that is still going to land needs both bodies where the simulation has them: whoever is run into goes along with the charge
+    if (df > 0 && SHOVED.has(f.state) && !this.strikes && !this.foe?.strikes && Math.abs(more) > SHOVE * df && more * went > 0) s.x -= more;
     this.x += s.step(0, this.y > 0 || (this.foe && this.foe.y > 0) ? 28 : 18, 1, dt);
   }
 

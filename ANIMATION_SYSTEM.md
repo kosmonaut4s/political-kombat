@@ -28,7 +28,7 @@ Beide Kämpfer wissen voneinander. Trifft im selben Bild etwas auf den anderen K
 * **Schlag und Block:** Die Deckung geht dem Schlag entgegen, fängt ihn an Unterarm oder Hand und gibt nach. Der Schlag endet dort und läuft nicht durch sie hindurch.
 * **Schlag und Ausweichen:** Wer ausweicht, duckt und dreht den Rumpf aus der Bahn. Mit hoch oder runter geht es seitlich vorbei.
 * **Vorbeitauchen:** Wer nach vorn ausweicht, kommt auf der anderen Seite des Gegners heraus. Die Simulation lässt ihn dabei durch ihn hindurch, im Bild geht er um ihn herum: Spieler 1 vor ihm, Spieler 2 hinter ihm. Er schaut geradeaus und dreht sich beim Aufstehen um. Der andere macht Platz und folgt ihm nur mit Kopf und Oberkörper, damit seine Füße nicht kreuzen. Ein Schlag, der schon unterwegs ist, folgt ihm nicht.
-* **Ineinander geraten:** Stehen danach noch beide am selben Fleck, trennt die Simulation sie in einem einzigen Schritt. Das Bild holt diesen Weg in rund zehn Bildern nach. Wer gerade zuschlägt, bleibt bis zum Treffer genau dort, wo die Simulation ihn hat.
+* **Ineinander geraten:** Stehen danach noch beide am selben Fleck, trennt die Simulation sie in einem einzigen Schritt. Das Bild holt diesen Weg in rund zehn Bildern nach. Solange ein Schlag noch treffen kann, stehen dagegen beide genau dort, wo die Simulation sie hat. Wer überrannt wird, geht also sofort mit dem Ansturm mit.
 * **Dicht beieinander:** Unter 1,3 m gehen beide zusammen 26 cm aus der Linie, damit nicht Bein gegen Bein steht. Die Simulation bleibt dabei auf ihrer Linie.
 * **Wurf:** Fünf Partnerbewegungen, in denen die Hände den anderen wirklich halten. Der Geworfene folgt den Händen bis zum Loslassen.
 
