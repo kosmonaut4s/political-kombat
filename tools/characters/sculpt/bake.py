@@ -14,7 +14,7 @@ from scipy.spatial import cKDTree
 from lib import WORK, Ray, bilinear, interp, normalize, raster, vertex_normals
 
 name, sex = sys.argv[1:3]
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../..")
+HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE = 2048
 SS = 2
 T0 = time.time()
@@ -91,9 +91,17 @@ del bc
 fr_l = frame(lv, bu, bf); fr_h = frame(P.astype(np.float64), Uh, I)
 tree = cKDTree(Vh[np.unique(Fh[keep])]); vid = np.unique(Fh[keep]); first = np.full(len(Vh), -1); first[W[::-1]] = np.arange(len(W))[::-1]
 nT = len(tri)
-out_c = np.empty((nT, 3), np.float32); out_n = np.empty((nT, 3), np.float32); out_r = np.empty((nT, 2), np.float32); out_p = np.empty((nT, 3), np.float32)
+out_c = np.empty((nT, 3), np.float32); out_n = np.empty((nT, 3), np.float32); out_r = np.empty((nT, 2), np.float32); out_p = np.empty((nT, 3), np.float32); out_m = np.zeros((nT, 1), np.float32); out_w = np.zeros((nT, 1), np.float32)
 FAR = 14 * mm
 miss = 0
+# surfaces that hair.py and arms.py put in have no source picture, they bring their own colour
+pv, pf, sort, tone = Vh, np.zeros((0, 3), int), np.zeros(0, int), np.zeros((6, 0, 3))
+for k in ("fill", "arms"):
+    if not os.path.exists(f"{WORK}/{name}_{k}.npz"): continue
+    x = np.load(f"{WORK}/{name}_{k}.npz"); c = np.zeros((6, len(x["V"]), 3)); c[slice(0, 4) if k == "fill" else slice(4, 6)] = x["color"]
+    pf = np.vstack([pf, np.where(x["F"] >= len(Vh), x["F"] + len(pv) - len(Vh), x["F"])]); pv = np.vstack([pv, x["V"]]); sort = np.r_[sort, x["kind"]]; tone = np.concatenate([tone, c], 1)
+patch_ = len(pf) > 0
+if patch_: ray_p = Ray(pv, pf); pn = normalize(np.cross(pv[pf[:, 1]] - pv[pf[:, 0]], pv[pf[:, 2]] - pv[pf[:, 0]]))
 for s in range(0, nT, 1500000):
     q = slice(s, s + 1500000); t, a, b = tri[q], u[q], v[q]
     p = interp(lv, bf, t, a, b); nn = normalize(interp(ln, bf, t, a, b))
@@ -113,9 +121,17 @@ for s in range(0, nT, 1500000):
     if len(bad):
         _, k = tree.query(p[bad], k=12); k = first[vid[k]]
         sc = (Nh[k] * nn[bad][:, None]).sum(2) - np.arange(12) * 0.02; k = k[np.arange(len(bad)), sc.argmax(1)]
-        uvh[bad] = Uh[k]; nh[bad] = nn[bad]; cor[bad] = fix[k]
+        uvh[bad] = Uh[k]; nh[bad] = nn[bad]; cor[bad] = fix[k]; out_m[s + bad] = 1
     out_c[q] = np.clip(bilinear(color, uvh) + cor, 0, 255)
     out_r[q] = bilinear(rough, uvh)[:, 1:3]
+    if patch_:
+        own = np.zeros(len(t), bool)
+        for sg in (-1, 1):
+            pr, x, y, dist = ray_p.cast(p - nn * sg * 0.15 * mm, nn * sg, np.full(len(t), FAR))
+            k = np.nonzero((pr >= 0) & (dist < best) & ((pn[np.maximum(pr, 0)] * nn).sum(1) > 0.15))[0]; f_ = pf[pr[k]]
+            w_ = np.stack([1 - x[k] - y[k], x[k], y[k]], 1) * (f_ >= len(Vh)); sum_ = w_.sum(1); c_ = (tone[sort[pr[k]][:, None], np.maximum(f_ - len(Vh), 0)] * w_[..., None]).sum(1)
+            ok = sum_ > 0.02; k = k[ok]; out_c[s + k] = c_[ok] / sum_[ok, None]; out_r[s + k] = [165, 0]; best[k] = dist[k]; own[k] = True; out_m[s + k] = 0; out_w[s + k, 0] = sort[pr[k]] >= 4
+        good = np.nonzero((hit >= 0) & ~own)[0]; nh[own] = nn[own]
     tn = bilinear(relief, uvh) / 127.5 - 1
     if len(good):
         T, B = tangents(fr_h, hit[good], nh[good])
@@ -179,8 +195,8 @@ def gather(x):
     for ch in range(x.shape[1]): acc[:, ch] = np.bincount(k, x[:, ch], SIZE * SIZE)
     return acc.reshape(SIZE, SIZE, -1)
 num = np.bincount((yy // SS) * SIZE + xx // SS, minlength=SIZE * SIZE).reshape(SIZE, SIZE); mask = num > 0
-C, Nn, Ro, Pp = (gather(x) / np.maximum(num, 1)[..., None] for x in (out_c, out_n, out_r, out_p)); Nn = normalize(Nn)
-del out_c, out_n, out_r, out_p, idx
+C, Nn, Ro, Pp, Lost, New = (gather(x) / np.maximum(num, 1)[..., None] for x in (out_c, out_n, out_r, out_p, out_m, out_w)); Nn = normalize(Nn)
+del out_c, out_n, out_r, out_p, out_m, out_w, idx
 
 # hairline cracks between patches of the source texture show up as thin bright lines on dark fabric
 filled = C.copy(); f_ = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True); filled = C[f_[0], f_[1]].astype(np.float32)
@@ -231,8 +247,8 @@ if opt.get("glasses"):
 fold = lambda f, uv: raster(uv, f, SIZE, SIZE)
 hidx, hb = fold(low["hand_l_F"], low["hand_U"]); hy, hx = np.nonzero(hidx >= 0)
 su = interp(low["hand_srcU"], low["hand_l_F"], hidx[hy, hx].astype(np.int64), *hb[hy, hx].astype(np.float64).T)
-skin_img = np.asarray(Image.open(f"{ROOT}/public/assets/textures/skin_{'old_caucasian_male' if sex == 'm' else 'old_caucasian_female'}.webp").convert("RGB"))
-hc = bilinear(skin_img, su); want = (np.array(cut["l"]["color"]) + np.array(cut["r"]["color"])) / 2 * 255
+skin_img = np.asarray(Image.open(f"{HERE}/hands_{sex}.webp").convert("RGB")); crop = np.load(f"{HERE}/hands.npz")[f"{sex}_crop"].astype(float)
+hc = bilinear(skin_img, (su * crop[4:] - crop[:2]) / (crop[2:4] - crop[:2])); want = (np.array(cut["l"]["color"]) + np.array(cut["r"]["color"])) / 2 * 255
 near_hand = np.median(hc, 0); C[hy, hx] = np.clip((hc / near_hand) ** 0.8 * want, 0, 255)
 lum = hc @ [0.3, 0.59, 0.11]; flat = np.zeros((SIZE, SIZE), np.float32); flat[hy, hx] = lum - lum.mean(); flat = cv2.GaussianBlur(flat, (0, 0), 1.0) - cv2.GaussianBlur(flat, (0, 0), 6)
 dx, dy_ = np.gradient(flat, axis=1), np.gradient(flat, axis=0); Nn[hy, hx] = normalize(np.stack([-dx[hy, hx] * 0.06, -dy_[hy, hx] * 0.06, np.ones(len(hy))], 1)); Ro[hy, hx] = [145, 0]; ao[hy, hx] = 1; mask[hy, hx] = True
@@ -261,11 +277,13 @@ def teeth(q):
 border = V[np.unique(np.concatenate([low[f"cuff_{s}_V"][:0].astype(int).ravel() for s in "lr"]))] if False else np.vstack([low[f"cuff_{s}_V"][:len(low[f"cuff_{s}_V"]) // 4] for s in "lr"])
 _, k = cKDTree(Pp[mask][::7]).query(border); cuff = np.median(C[mask][::7][k], 0)
 patch(low["mouth_rect"], 0, 0, mouth); patch(low["teeth_rect"], 0, 0, teeth)
-patch(low["cuff_rect"], 0, 0, lambda q: (cuff * (0.8 - 0.66 * np.clip(q[:, 1], 0, 1) ** 0.6)[:, None], np.full(len(q), 220.0)))
+if "cuff_l_rect" in low.files:                       # bands of cuffs.py: cloth outside, dark inside; clean.py gives them the colour of their own sleeve
+    for s in "lr": patch(low[f"cuff_{s}_rect"], 0, 0, lambda q: (cuff * (1 - 0.8 * np.clip((q[:, 1] - 0.56) / 0.4, 0, 1))[:, None], np.full(len(q), 220.0)))
+else: patch(low["cuff_rect"], 0, 0, lambda q: (cuff * (0.8 - 0.66 * np.clip(q[:, 1], 0, 1) ** 0.6)[:, None], np.full(len(q), 220.0)))
 
 # ---------------------------------------------------------------- 7. fill the space between the islands
 fill = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True)
 C, Nn, Ro, ao = C[fill[0], fill[1]], Nn[fill[0], fill[1]], Ro[fill[0], fill[1]], ao[fill[0], fill[1]]
-np.savez(f"{WORK}/{name}_bake.npz", color=np.clip(C + 0.5, 0, 255).astype(np.uint8), normal=np.clip(Nn * 127.5 + 128, 0, 255).astype(np.uint8), rough=np.clip(Ro + 0.5, 0, 255).astype(np.uint8), ao=np.clip(ao * 255 + 0.5, 0, 255).astype(np.uint8), mask=mask, pos=Pp.astype(np.float32))
+np.savez(f"{WORK}/{name}_bake.npz", color=np.clip(C + 0.5, 0, 255).astype(np.uint8), normal=np.clip(Nn * 127.5 + 128, 0, 255).astype(np.uint8), rough=np.clip(Ro + 0.5, 0, 255).astype(np.uint8), ao=np.clip(ao * 255 + 0.5, 0, 255).astype(np.uint8), mask=mask, pos=Pp.astype(np.float32), lost=(Lost[..., 0] * 255).astype(np.uint8), new=(New[..., 0] * 255).astype(np.uint8))
 json.dump(dict(eyes=eyes, cuff=cuff.tolist(), hand=want.tolist()), open(f"{WORK}/{name}_bake.json", "w"))
 log(name, "done")

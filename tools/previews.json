@@ -69,19 +69,36 @@
   "id": "baerbock",
   "w": 640,
   "h": 800,
-  "clip": "guard",
-  "ry": 0.36,
+  "ry": 0.34,
   "span": 0.92,
-  "top": -0.02,
+  "top": 0.04,
   "face": {
    "angry": 0.45
   },
+  "clip": "stand",
   "pose": {
-   "lhY": -0.3,
-   "rhY": -0.31,
-   "rhX": -0.1,
-   "rhZ": 0.25,
-   "hdP": 3
+   "hipY": -0.03,
+   "hipYaw": -34,
+   "spP": 6,
+   "hdP": 3,
+   "hdYaw": 0,
+   "lhX": 0.13,
+   "lhY": -0.2,
+   "lhZ": 0.34,
+   "lEl": 0,
+   "lFist": 1,
+   "rhX": -0.13,
+   "rhY": -0.2,
+   "rhZ": 0.26,
+   "rEl": 0,
+   "rFist": 1,
+   "chP": 0,
+   "chYaw": 0,
+   "chR": 0,
+   "lsUp": 0,
+   "lsFw": 0,
+   "rsUp": 0,
+   "rsFw": 0
   }
  },
  "portrait_weidel": {
@@ -129,96 +146,110 @@
   "id": "lindner",
   "w": 640,
   "h": 800,
-  "clip": "guard",
-  "ry": 0.36,
+  "ry": 0.34,
   "span": 0.92,
-  "top": -0.02,
+  "top": 0.04,
   "face": {
    "angry": 0.45
   },
-  "pose": {
-   "lhY": -0.3,
-   "rhY": -0.31,
-   "rhX": -0.1,
-   "rhZ": 0.25,
-   "hdP": 3
-  }
+  "clip": "bow",
+  "f": 78
  },
  "portrait_pistorius": {
   "id": "pistorius",
   "w": 640,
   "h": 800,
-  "clip": "guard",
-  "ry": 0.36,
+  "ry": 0.34,
   "span": 0.92,
-  "top": -0.02,
+  "top": 0.04,
   "face": {
    "angry": 0.45
   },
+  "clip": "stand",
   "pose": {
-   "lhY": -0.3,
-   "rhY": -0.31,
-   "rhX": -0.1,
-   "rhZ": 0.25,
-   "hdP": 3
+   "hipY": -0.03,
+   "hipYaw": -34,
+   "spP": 6,
+   "hdP": 3,
+   "hdYaw": 0,
+   "lhX": 0.13,
+   "lhY": -0.2,
+   "lhZ": 0.34,
+   "lEl": 0,
+   "lFist": 1,
+   "rhX": -0.13,
+   "rhY": -0.2,
+   "rhZ": 0.26,
+   "rEl": 0,
+   "rFist": 1,
+   "chP": 0,
+   "chYaw": 0,
+   "chR": 0,
+   "lsUp": 0,
+   "lsFw": 0,
+   "rsUp": 0,
+   "rsFw": 0
   }
  },
  "portrait_wagenknecht": {
   "id": "wagenknecht",
   "w": 640,
   "h": 800,
-  "clip": "guard",
-  "ry": 0.36,
+  "ry": 0.34,
   "span": 0.92,
-  "top": -0.02,
+  "top": 0.04,
   "face": {
    "angry": 0.45
   },
-  "pose": {
-   "lhY": -0.3,
-   "rhY": -0.31,
-   "rhX": -0.1,
-   "rhZ": 0.25,
-   "hdP": 3
-  }
+  "clip": "fold",
+  "f": 45
  },
  "portrait_gysi": {
   "id": "gysi",
   "w": 640,
   "h": 800,
-  "clip": "guard",
-  "ry": 0.36,
+  "ry": 0.34,
   "span": 0.92,
-  "top": -0.09,
+  "top": 0.04,
   "face": {
    "angry": 0.45
   },
+  "clip": "stand",
   "pose": {
-   "lhY": -0.3,
-   "rhY": -0.31,
-   "rhX": -0.1,
-   "rhZ": 0.25,
-   "hdP": 3
+   "hipYaw": -24,
+   "hdP": 4,
+   "rhX": -0.27,
+   "rhY": -0.02,
+   "rhZ": 0.26,
+   "rEl": 0.05,
+   "rRoll": 60,
+   "rFist": 2,
+   "lhX": 0.05,
+   "lhY": -0.34,
+   "lhZ": 0.2,
+   "lEl": 0.6,
+   "lFist": 0.5,
+   "chP": 0,
+   "chYaw": 0,
+   "chR": 0,
+   "lsUp": 0,
+   "lsFw": 0,
+   "rsUp": 0,
+   "rsFw": 0
   }
  },
  "portrait_lauterbach": {
   "id": "lauterbach",
   "w": 640,
   "h": 800,
-  "clip": "guard",
-  "ry": 0.36,
+  "ry": 0.34,
   "span": 0.92,
-  "top": -0.02,
+  "top": 0.04,
   "face": {
    "angry": 0.45
   },
-  "pose": {
-   "lhY": -0.3,
-   "rhY": -0.31,
-   "rhX": -0.1,
-   "rhZ": 0.25,
-   "hdP": 3
-  }
+  "clip": "adjust",
+  "f": 22
  },
  "portrait_zelensky": {
   "id": "zelensky",

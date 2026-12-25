@@ -1,5 +1,7 @@
 """Step 12: writes the finished figure: public/assets/characters/<id>.glb and three WebP textures.
 
+Meshes: m_body, m_face (with the expressions), and where a figure has them m_hair (long hair, swings from the ears down) and m_glasses (clean
+wire along the curves of glasses.py).
 Textures: sculpt_<id>_c colour, _n normal, _m masks (red: suit or jacket, green: roughness, blue: tie or trousers).
 Usage: export.py <id>
 """
@@ -8,7 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cv2
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import dijkstra
 from skimage.color import rgb2lab
 from lib import WORK, Ray, interp, normalize, raster, vertex_normals
 
@@ -38,8 +42,8 @@ V, F, src = low["V"], low["F"], low["body_src"]; n = len(V)
 vn = vertex_normals(V, F)
 sb = list(sk["bones"]); remap = np.array([index[b] for b in sb])
 pieces = []
-def piece(p, nr, uv, f, j, w, morph=None, sway=None, face=False):
-    k = len(p); pieces.append(dict(p=p, n=nr, u=uv, f=f, j=j, w=w, m=morph if morph is not None else np.zeros((4, k, 3)), s=sway if sway is not None else np.zeros(k), face=face))
+def piece(p, nr, uv, f, j, w, morph=None, sway=None, mesh="body"):
+    k = len(p); pieces.append(dict(p=p, n=nr, u=uv, f=f, j=j, w=w, m=morph if morph is not None else np.zeros((4, k, 3)), s=sway if sway is not None else np.zeros(k), mesh=mesh))
 def single(b, k): j = np.zeros((k, 4), int); j[:, 0] = index[b]; w = np.zeros((k, 4)); w[:, 0] = 1; return j, w
 
 # ---------------------------------------------------------------- the lower half of an open jacket lags behind the body
@@ -90,16 +94,46 @@ body = dict(p=X[src], n=vn[src], u=low["body_U"], f=low["body_F"], j=remap[JJ[sr
 eyes = bj["eyes"]; q = (V - O) @ R / mm; zone = np.zeros(n, bool)
 for x in eyes.values(): zone |= (np.abs(q[:, 0] - x["center"][0]) < x["half"] * 1.7) & (np.abs(q[:, 1] - x["center"][1]) < x["half"] * 1.3) & (np.abs(q[:, 2] - x["center"][2]) < 20)
 inface = ((np.abs(disp).max((0, 2)) > 0) | zone)[src][body["f"]].any(1)
-for sel, face in ((~inface, False), (inface, True)):
+mane = sk["mane"] if "mane" in sk.files else np.zeros(n, bool); hair = mane[src][body["f"]].all(1); swing = np.zeros(n)
+if hair.any():
+    # from the middle of the ears to the tips, and nowhere right beside the skin the hair has grown from
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); e = e[mane[e].any(1)]; root_ = np.unique(e[mane[e] & ~mane[e].all(1)[:, None]])
+    way = dijkstra(coo_matrix((np.linalg.norm(q[e[:, 0]] - q[e[:, 1]], axis=1) + 1e-6, (e[:, 0], e[:, 1])), shape=(n, n)).tocsr(), directed=False, indices=root_, min_only=True)
+    swing[mane] = (np.clip((10 - q[:, 1]) / max(10 - q[mane, 1].min(), 1), 0, 1) ** 1.3 * np.clip(np.where(np.isfinite(way), way, 99) / 45, 0, 1))[mane]
+for sel, mesh in ((~inface & ~hair, "body"), (inface & ~hair, "face"), (hair, "hair")):
+    if not sel.any(): continue
     us, iv = np.unique(body["f"][sel], return_inverse=True)
-    pieces.append({k: (v[:, us] if k == "m" else v[us]) for k, v in body.items() if k != "f"} | dict(f=iv.reshape(-1, 3), face=face))
+    pieces.append({k: (v[:, us] if k == "m" else v[us]) for k, v in body.items() if k != "f"} | dict(f=iv.reshape(-1, 3), mesh=mesh) | (dict(s=swing[src][us]) if mesh == "hair" else {}))
 for k in ("mouth", "teeth"):
     p = low[k + "_V"]; f = low[k + "_F"]; j, w = single("head", len(p))
-    piece(met(p), vertex_normals(p, f), low[k + "_U"], f, j, w, np.stack([mo["mouth_" + x] for x in MORPHS]) * unit if k == "mouth" else None, None, True)
+    piece(met(p), vertex_normals(p, f), low[k + "_U"], f, j, w, np.stack([mo["mouth_" + x] for x in MORPHS]) * unit if k == "mouth" else None, None, "face")
 for s in "lr":
-    p, f = low[f"cuff_{s}_V"], low[f"cuff_{s}_F"]; j, w = single(f"lowerarm_t_{s}", len(p)); piece(met(p), vertex_normals(p, f), low[f"cuff_{s}_U"], f, j, w)
+    p, f = low[f"cuff_{s}_V"], low[f"cuff_{s}_F"]; j, w = single(f"lowerarm_t_{s}", len(p)); piece(met(p), low[f"cuff_{s}_N"] if f"cuff_{s}_N" in low.files else vertex_normals(p, f), low[f"cuff_{s}_U"], f, j, w)
     p, f, w = low[f"hand_{s}_V"], low[f"hand_{s}_F"], low[f"hand_{s}_W"]; j = np.array([[index[b if b != f"lowerarm_{s}" else f"lowerarm_t_{s}"] if b in index else 0 for b in row] for row in low[f"hand_{s}_J"]])
     piece(met(p), vertex_normals(p, f), low["hand_U"], f, j, w / w.sum(1, keepdims=True))
+
+# ---------------------------------------------------------------- glasses: tubes along the curves found in the sculpt, in millimetres of the face frame
+def tube(curve, steps, sides, thick, high, closed=False):
+    """Wire along a curve; `thick` and `high` are half its width and half its height."""
+    c = np.vstack([curve, curve[:1]]) if closed else curve; s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; at_ = np.linspace(0, s_[-1], steps, endpoint=not closed)
+    c = np.stack([np.interp(at_, s_, c[:, i]) for i in range(3)], 1); t = normalize(np.roll(c, -1, 0) - np.roll(c, 1, 0)) if closed else normalize(np.gradient(c, axis=0))
+    # rims: the second axis points out of the face, everything else: upwards
+    ref_ = normalize(np.cross(c - c.mean(0), np.roll(c, -1, 0) - c).sum(0)) if closed else np.array([0, 1.0, 0]); a = normalize(np.cross(t, np.broadcast_to(ref_, t.shape))); b = np.cross(a, t)
+    ph = 2 * np.pi * np.arange(sides) / sides; v = (c[:, None] + a[:, None] * (thick * np.cos(ph))[:, None] + b[:, None] * (high * np.sin(ph))[:, None]).reshape(-1, 3); nn = normalize((a[:, None] * (np.cos(ph) / thick)[:, None] + b[:, None] * (np.sin(ph) / high)[:, None]).reshape(-1, 3))
+    i = np.arange(steps if closed else steps - 1)[:, None] * sides; j = (np.arange(steps if closed else steps - 1)[:, None] + 1) % steps * sides; k = np.arange(sides)[None]; l = (k + 1) % sides
+    f = np.concatenate([np.stack([i + k, i + l, j + l], -1).reshape(-1, 3), np.stack([i + k, j + l, j + k], -1).reshape(-1, 3)])
+    if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * nn[f[:, 0]]).sum() < 0: f = f[:, ::-1]
+    if not closed:                                                       # flat ends
+        for r_, sg in ((0, -1), ((steps - 1) * sides, 1)): m_ = len(v); v = np.vstack([v, v[r_:r_ + sides], c[0 if sg < 0 else -1]]); nn = np.vstack([nn, np.repeat([t[0 if sg < 0 else -1] * sg], sides + 1, 0)]); tri_ = np.stack([m_ + np.arange(sides), m_ + (np.arange(sides) + 1) % sides, np.full(sides, m_ + sides)], 1); f = np.vstack([f, tri_ if (np.cross(v[tri_[0, 1]] - v[tri_[0, 0]], v[tri_[0, 2]] - v[tri_[0, 0]]) @ nn[m_]) > 0 else tri_[:, ::-1]])
+    return v, nn, f
+
+
+if "wire" in opt:
+    fr = np.load(f"{WORK}/{name}_frame.npz"); r_ = opt.get("wire_mm", 1.15)
+    for k in fr.files:
+        if k == "radius": continue
+        c = fr[k]; v, nn, f = tube(c, 48, 6, r_, r_, True) if k.startswith("rim") else tube(c, 10, 6, r_ * 1.05, r_ * 1.05) if k == "bridge" else tube(c, 14, 6, r_ * 0.8, r_ * 1.45)
+        j, w = single("head", len(v)); piece(met(O + v * mm @ R.T), nn @ R.T, np.zeros((len(v), 2)), f, j, w, mesh="glasses")
 
 
 class Glb:
@@ -118,6 +152,11 @@ class Glb:
         if mm: d["min"], d["max"] = a.min(0).tolist(), a.max(0).tolist()
         s.acc.append(d); return len(s.acc) - 1
 
+    def few(s, a):
+        nz = np.nonzero(a[:, 0])[0]; d = {"componentType": 5121, "normalized": True, "count": len(a), "type": "SCALAR"}
+        if len(nz): d["sparse"] = {"count": len(nz), "indices": {"bufferView": s.view(nz.astype("<u2")), "componentType": 5123}, "values": {"bufferView": s.view(a[nz])}}
+        s.acc.append(d); return len(s.acc) - 1
+
     def sparse(s, a):
         a = a.astype("<f4"); nz = np.nonzero(np.abs(a).max(1) > 2e-5)[0]
         d = {"componentType": 5126, "count": len(a), "type": "VEC3", "min": np.minimum(a.min(0), 0).tolist(), "max": np.maximum(a.max(0), 0).tolist()}
@@ -126,8 +165,10 @@ class Glb:
 
 
 g = Glb(); meshes, stats = [], []
-for face, label in ((False, "body"), (True, "face")):
-    ps = [x for x in pieces if x["face"] == face]; off = np.cumsum([0] + [len(x["p"]) for x in ps]); cat = lambda k: np.concatenate([x[k] for x in ps])
+for label in ("body", "face", "hair", "glasses"):
+    ps = [x for x in pieces if x["mesh"] == label]
+    if not ps: continue
+    off = np.cumsum([0] + [len(x["p"]) for x in ps]); cat = lambda k: np.concatenate([x[k] for x in ps])
     p, nr, uv, j, w = cat("p"), normalize(cat("n")), cat("u"), cat("j"), cat("w"); f = np.concatenate([x["f"] + o for x, o in zip(ps, off)])
     w8 = np.round(w / w.sum(1, keepdims=True) * 255).astype(int); w8[np.arange(len(w8)), w8.argmax(1)] += 255 - w8.sum(1); j = np.where(w8 > 0, j, 0)
     # vertices in order of first use help the vertex cache a little and compress better
@@ -136,10 +177,14 @@ for face, label in ((False, "body"), (True, "face")):
            "NORMAL": g.add(np.pad(np.round(nr[order] * 127).astype("i1"), ((0, 0), (0, 1))), "VEC3", 5120, True, 34962, stride=4),
            "TEXCOORD_0": g.add(np.round(np.clip(uv[order], 0, 1) * 65535).astype("<u2"), "VEC2", 5123, True, 34962),
            "JOINTS_0": g.add(j[order].astype("u1"), "VEC4", 5121, target=34962), "WEIGHTS_0": g.add(w8[order].astype("u1"), "VEC4", 5121, True, 34962)}
-    if not face: at_["_SWAY"] = g.add(np.pad(np.round(np.clip(cat("s")[order], 0, 1) * 255).astype("u1")[:, None], ((0, 0), (0, 3))), "SCALAR", 5121, True, 34962, stride=4)
+    if label == "glasses": del at_["TEXCOORD_0"]
+    if label in ("body", "hair"):
+        sway8 = np.round(np.clip(cat("s")[order], 0, 1) * 255).astype("u1")[:, None]
+        # nearly every point stands still: only the few that swing are written down
+        at_["_SWAY"] = g.few(sway8) if opt.get("cuffs") else g.add(np.pad(sway8, ((0, 0), (0, 3))), "SCALAR", 5121, True, 34962, stride=4)
     pr = {"attributes": at_, "indices": g.add(f.astype("<u2").ravel(), "SCALAR", 5123, target=34963), "material": len(meshes)}
     me = {"name": label, "primitives": [pr]}
-    if face:
+    if label == "face":
         m = np.concatenate([x["m"] for x in ps], 1)[:, order]; pr["targets"] = [{"POSITION": g.sparse(x)} for x in m]; me["extras"] = {"targetNames": MORPHS}
     meshes.append(me); stats.append((len(order), len(f)))
 
@@ -150,7 +195,7 @@ ibm = np.stack([np.linalg.inv(bind[k]).T for k in names])
 skin = {"joints": list(range(len(names))), "skeleton": 0, "inverseBindMatrices": g.add(ibm.reshape(-1, 16).astype("<f4"), "MAT4", 5126)}
 
 # ---------------------------------------------------------------- textures
-C = clean["color"].astype(np.float32); Ro = clean["rough"][..., 0].astype(np.float32); ao = bake["ao"].astype(np.float32) / 255
+C = clean["color"].astype(np.float32); Ro = clean["rough"][..., 0].astype(np.float32); cloth = np.load(f"{WORK}/{name}_clean.npz"); ao = cloth["ao"].astype(np.float32) / 255
 idx, bc = raster(low["body_U"], low["body_F"], SIZE, SIZE); have = idx >= 0; tri = low["body_F"][idx[have].astype(np.int64)]; b2 = bc[have].astype(np.float64); b2 = np.concatenate([1 - b2.sum(1, keepdims=True), b2], 1)
 def paint(x):
     """Per-vertex value of the welded mesh as a picture; the space between islands takes the nearest value."""
@@ -165,19 +210,30 @@ tie = opt.get("tie")
 if tie:
     main = garment(np.clip(coat + legs, 0, 1))
     chest = np.abs(((V - ground) * unit - at["spine_02"]) @ bind["spine_02"][:3, 0]) < 0.13
+    if opt.get("cuffs"): chest &= (sk["W"] * np.isin(sk["J"], [i for i, b in enumerate(sb) if b.split("_")[0] in ("lowerarm", "elbow", "hand", "upperarm")])).sum(1) < 0.3      # sleeve buttons in front of the chest are no tie
     tl = rgb2lab(np.array([[tie]], np.uint8))[0, 0]; cl = np.median(lab[coat > 0.98], 0); dist = lambda c: np.sqrt((0.3 * (lab[..., 0] - c[0])) ** 2 + (lab[..., 1] - c[1]) ** 2 + (lab[..., 2] - c[2]) ** 2)
     front = paint((parts["coat"] & chest).astype(float)); nearer = np.clip((dist(cl) - dist(tl)) / 6 + 0.5, 0, 1) * front
+    if "strip" in opt:                                                     # a grey tie on a white shirt: only their lightness differs, and it only counts along its own line (front view, mm)
+        x0, y0, x1, y1, w_ = opt["strip"]; e_ = np.array([x1 - x0, y1 - y0], float); r_ = ((bake["pos"] - O) @ R / mm)[..., :2] - [x0, y0]; t_ = np.clip(r_ @ e_ / (e_ @ e_), 0, 1)
+        nearer = nearer * np.clip((tl[0] + 32 - lab[..., 0]) / 10, 0, 1) * np.clip((w_ + 1 - np.linalg.norm(r_ - t_[..., None] * e_, axis=-1)) / 2, 0, 1)
     second = like(tl, 20, 34, 0.3) * nearer; main = main * (1 - nearer)
 else: main, second = garment(coat), garment(legs)
+# the bands of cuffs.py are dyed with the jacket where they are made of it
+for s in "lr":
+    if f"cuff_{s}_rect" not in low.files: continue
+    o, a, c = low[f"cuff_{s}_rect"]; gq = (np.stack(np.meshgrid(np.arange(SIZE) + 0.5, np.arange(SIZE) + 0.5), -1) / SIZE - o) @ np.linalg.inv(np.stack([a - o, c - o], 1)).T; k = (np.abs(gq - 0.5) < 0.5 + 3 / SIZE / np.array([np.linalg.norm(a - o), np.linalg.norm(c - o)])).all(-1)
+    off = (np.median(lab[k & (gq[..., 1] < 0.5)], 0) - np.median(lab[coat > 0.98], 0)) * [0.35, 1, 1]
+    if np.linalg.norm(off) < 14: main[k] = 1
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 shaded = np.clip(C * (0.45 + 0.55 * ao)[..., None], 0, 255)
 def ref(m): k = m > 0.6; return float(np.median(lin(shaded[k] / 255) @ [0.2126, 0.7152, 0.0722])) if k.sum() > 500 else 0.2
 tint = [ref(main), ref(second)]
+if opt.get("cuffs"):                                                       # seen from afar the picture is averaged: between the islands the mask goes on like at their rims, or every seam shows in the other outfits
+    used = np.any([raster(x["u"], x["f"], SIZE, SIZE)[0] >= 0 for x in pieces if x["mesh"] != "glasses"], 0); near = tuple(ndimage.distance_transform_edt(~used, return_distances=False, return_indices=True)); main, second = main[near], second[near]
 def grow(x): return cv2.dilate(x.astype(np.float32), np.ones((5, 5)))
 mask = np.stack([grow(main) * 255, Ro, grow(second) * 255], -1)
 os.makedirs(OUT_C, exist_ok=True); os.makedirs(OUT_T, exist_ok=True)
 def save(im, key, size, q): Image.fromarray(np.clip(im + 0.5, 0, 255).astype(np.uint8)).resize((size, size), Image.LANCZOS).save(f"{OUT_T}/sculpt_{name}_{key}.webp", quality=q, method=6); return os.path.getsize(f"{OUT_T}/sculpt_{name}_{key}.webp") // 1024
-sizes = [save(shaded, "c", 2048, 86), save(bake["normal"].astype(np.float32), "n", 2048, 78), save(mask, "m", 1024, 82)]
 
 # ---------------------------------------------------------------- face frame for the drawn eyes: millimetres = M * (bind position in metres)
 M3 = R.T / (mm * unit); t3 = R.T @ (ground - O) / mm
@@ -188,8 +244,12 @@ kids = [0]
 for i, me in enumerate(meshes): nodes.append({"name": "m_" + me["name"], "mesh": i, "skin": 0}); kids.append(len(nodes) - 1)
 nodes.append({"name": name, "children": kids, "extras": {"height": round(rig["height"], 4), "face": face_extra, "tint": tint}})
 js = {"asset": {"version": "2.0", "generator": "political-kombat sculpt/export.py"}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": [len(nodes) - 1]}], "nodes": nodes, "meshes": meshes, "skins": [skin],
-      "materials": [{"name": x["name"], "doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.7}} for x in meshes], "accessors": g.acc, "bufferViews": g.views, "buffers": [{"byteLength": (len(g.bin) + 3) // 4 * 4}]}
+      "materials": [{"name": x["name"], "doubleSided": x["name"] != "glasses", "pbrMetallicRoughness": {"metallicFactor": 0.8, "roughnessFactor": 0.35, "baseColorFactor": [*lin(np.array(opt["wire"]) / 255).round(4).tolist(), 1]} if x["name"] == "glasses" else {"metallicFactor": 0, "roughnessFactor": 0.7}} for x in meshes], "accessors": g.acc, "bufferViews": g.views, "buffers": [{"byteLength": (len(g.bin) + 3) // 4 * 4}]}
 jb = json.dumps(js, separators=(",", ":")).encode(); jb += b" " * (-len(jb) % 4); bb = bytes(g.bin) + b"\0" * (-len(g.bin) % 4)
 with open(f"{OUT_C}/{name}.glb", "wb") as fh: fh.write(struct.pack("<III", 0x46546C67, 2, 28 + len(jb) + len(bb)) + struct.pack("<II", len(jb), 0x4E4F534A) + jb + struct.pack("<II", len(bb), 0x004E4942) + bb)
+pack = (82, 62, 70) if opt.get("cuffs") else (86, 78, 82)                  # all fifteen together have to fit into the 32 MB of tests/unit/content.test.ts; at 1280x720 the tighter packing cannot be told apart
+for less in (0, 4, 8, 12, 16):                                             # a figure with its three pictures stays below 2.1 MB: the larger ones are packed a little tighter still
+    sizes = [save(shaded, "c", 2048, pack[0] - less), save(cloth["normal"].astype(np.float32), "n", 2048, pack[1] - less), save(mask, "m", 1024, pack[2] - less)]
+    if os.path.getsize(f"{OUT_C}/{name}.glb") + sum(sizes) * 1024 < 2.06e6: break
 np.savez(f"{WORK}/{name}_mask.npz", mask=np.clip(mask, 0, 255).astype(np.uint8))
-print(f"{name:9s} body {stats[0][0]} v {stats[0][1]} t, face {stats[1][0]} v {stats[1][1]} t, glb {os.path.getsize(f'{OUT_C}/{name}.glb') // 1024} KB, textures {sizes} KB, tint {[round(x, 4) for x in tint]}, sway {int((sway > 0.05).sum())}")
+print(f"{name:9s} " + ", ".join(f"{m_['name']} {a} v {b} t" for m_, (a, b) in zip(meshes, stats)) + f", glb {os.path.getsize(f'{OUT_C}/{name}.glb') // 1024} KB, textures {sizes} KB{f" (quality -{less})" if less else ""}, tint {[round(x, 4) for x in tint]}, sway {int((sway > 0.05).sum())}")

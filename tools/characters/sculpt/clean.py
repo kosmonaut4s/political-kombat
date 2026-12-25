@@ -25,8 +25,12 @@ mask = mask & (np.abs(pos).sum(-1) > 0)
 q = (pos - O) @ R / mm; X = (pos - [0, rig["ground"], 0]) * rig["unit"]
 bone = {k["name"]: np.array(k["bind"]).reshape(4, 4).T for k in rig["bones"]}
 M = bone["spine_02"]; loc = (X - M[:3, 3]) @ M[:3, :3]
-lab = rgb2lab(b["color"])
 back = mask & (np.abs(loc[..., 1]) < 0.12) & (loc[..., 2] < -0.06) & (np.abs(loc[..., 0]) < 0.12)
+if opt.get("lift"):
+    from shade import lift
+    C, b["ao"], b["normal"] = lift(name, C, b["ao"].astype(np.float32), b["normal"], b["mask"], mask, pos, rig["unit"], np.median(C[back], 0), opt["lift"] if isinstance(opt["lift"], list) else [], opt.get("cracks", []), b["new"] / 255 if "new" in b else np.zeros(mask.shape))
+    if "new" in b: b["rough"][b["new"] > 127] = np.median(b["rough"][back], 0)                       # sides closed by arms.py are as dull as the back
+lab = rgb2lab(np.clip(C, 0, 255).astype(np.uint8))
 ref = np.median(lab[back], 0)
 coat = (np.linalg.norm((lab - ref) * [0.8, 1, 1], axis=-1) < 17) | (lab[..., 0] < 16)
 foreign = mask & ~coat
@@ -80,5 +84,12 @@ for x0, y0, z0, r in opt.get("lines", []):
         if s and max(s[0].stop - s[0].start, s[1].stop - s[1].start) < 22: top[l2 == j + 1] = False
     top = cv2.dilate(top.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; c = c.astype(np.float32); c[top] = med[top]; C[y0_:y1_, x0_:x1_][top] = c[top]; lines += int(top.sum())
 fill = ndimage.distance_transform_edt(~b["mask"], return_distances=False, return_indices=True); C = C[fill[0], fill[1]]
-np.savez(f"{WORK}/{name}_clean.npz", color=np.clip(C + 0.5, 0, 255).astype(np.uint8), rough=b["rough"])
+# the bands around torn sleeves (cuffs.py) take the colour of the cloth they lie on
+for s in "lr":
+    if f"cuff_{s}_rect" not in low.files: continue
+    edge_, (o, a, c) = low[f"cuff_{s}_edge"], low[f"cuff_{s}_rect"]; k = np.nonzero(mask & (np.abs(pos - edge_.mean(0)).max(-1) < 80 * mm)); d_, i = cKDTree(pos[k]).query(edge_, k=160); col = C[k][i]; lum = col @ [0.3, 0.59, 0.11]; w = np.exp(-((d_ / (5 * mm)) ** 2)) + 1e-9
+    w *= lum >= np.percentile(lum, 45, axis=1, keepdims=True); tone = (col * w[..., None]).sum(1) / w.sum(1, keepdims=True); tone = sum(np.roll(tone, j, 0) * v for j, v in ((-2, 0.1), (-1, 0.2), (0, 0.4), (1, 0.2), (2, 0.1)))
+    g = (np.stack(np.meshgrid(np.arange(H) + 0.5, np.arange(H) + 0.5), -1) / H - o) @ np.linalg.inv(np.stack([a - o, c - o], 1)).T; k = (np.abs(g - 0.5) < 0.5 + 3 / H / np.array([np.linalg.norm(a - o), np.linalg.norm(c - o)])).all(-1); u, v = np.clip(g[k], 0, 1).T; n_ = len(tone); x = (u * n_) % n_; j = x.astype(int) % n_
+    C[k] = (tone[j] * (1 - x % 1)[:, None] + tone[(j + 1) % n_] * (x % 1)[:, None]) * (1 - 0.8 * np.clip((v - 0.56) / 0.4, 0, 1))[:, None]
+np.savez(f"{WORK}/{name}_clean.npz", color=np.clip(C + 0.5, 0, 255).astype(np.uint8), rough=b["rough"], ao=b["ao"], normal=b["normal"])
 print(f"{name:9s} jacket Lab {ref.round()}, {len(todo)} patches, {hit.sum()} texels, lines {lines}")

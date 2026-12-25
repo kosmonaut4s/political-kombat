@@ -27,6 +27,17 @@ describe('characters', () => {
     expect(c.outfits.length).toBeGreaterThanOrEqual(3);
     expect(c.combos.length).toBeGreaterThanOrEqual(3);
   });
+  it.each(ROSTER.map((c) => [c.id, c] as const))('the model of %s has all parts the game moves and draws', (id, c) => {
+    const glb = readFileSync(asset(c.model)), gltf = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()) as { nodes: { name: string; mesh?: number }[]; meshes: { extras?: { targetNames?: string[] }; primitives: { indices: number }[] }[]; accessors: { count: number }[]; skins: { joints: number[] }[] };
+    const parts = gltf.nodes.filter((n) => n.mesh !== undefined), face = parts.find((n) => n.name === 'm_face');
+    expect(parts.map((n) => n.name)).toEqual(expect.arrayContaining(['m_body', 'm_face']));
+    expect(gltf.meshes[face!.mesh!]!.extras?.targetNames).toEqual(['angry', 'pain', 'smile', 'open']);
+    // glasses are a mesh of their own exactly where the roster gives them a colour
+    expect(parts.some((n) => n.name === 'm_glasses')).toBe(typeof c.look.glasses === 'string');
+    expect(gltf.skins[0]!.joints).toHaveLength(67);
+    expect(gltf.meshes.reduce((n, m) => n + gltf.accessors[m.primitives[0]!.indices]!.count / 3, 0)).toBeLessThan(43000);
+    for (const k of ['c', 'n', 'm']) expect(existsSync(asset(`assets/textures/sculpt_${id}_${k}.webp`)), k).toBe(true);
+  });
   it.each(ROSTER.map((c) => [c.id, c] as const))('%s has consistent moves', (_id, c) => {
     const def = buildFighterDef(c);
     for (const m of Object.values(def.moves)) {

@@ -10,6 +10,7 @@ import numpy as np
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.sparse.linalg import splu
+from scipy.spatial import cKDTree
 from skimage.color import rgb2lab
 from lib import WORK, Ray, bilinear, normalize, vertex_normals
 
@@ -135,6 +136,17 @@ rest_ = np.nonzero(~cloth)[0]; _, l = connected_components(A[rest_][:, rest_], d
 face_part = l == np.bincount(l[np.isin(rest_, np.nonzero(cheek)[0])]).argmax()
 flesh = np.zeros(n, bool); flesh[rest_[face_part]] = True
 loose = ~cloth & ~flesh & (below < -8)                                   # glasses, single strands
+# long hair that hair.py cut free from neck and jacket hangs on the head as a whole
+mane, veil = np.zeros(n, bool), np.zeros(n, bool)
+if "loose" in opt:
+    src_, fi_ = np.load(f"{WORK}/{name}_mesh.npz"), np.load(f"{WORK}/{name}_fill.npz"); full_ = np.load(f"{WORK}/{name}_hair.npy"); new_ = np.zeros(len(fi_["V"]), bool); f_ = fi_["F"] - len(full_)
+    for k in range(3): i_ = f_[:, k]; new_[i_[(i_ >= 0) & (fi_["kind"] == 2)]] = True
+    mane = np.r_[full_, new_][cKDTree(np.vstack([src_["V"], fi_["V"]])).query(V)[1]] & up
+    cap_ = np.zeros(len(new_), bool); cap_[f_[(fi_["kind"] == 1) & (f_ >= 0).all(1)]] = True; veil = np.r_[np.zeros(len(full_), bool), cap_][cKDTree(np.vstack([src_["V"], fi_["V"]])).query(V)[1]] & up
+    # below the ends of the cut hair and neck are separate pieces of the mesh: every piece belongs to one side as a whole
+    k = np.nonzero(up & (q[:, 1] < opt["loose"] - 8))[0]; _, l = connected_components(A[k][:, k], directed=False); mane[k] = (np.bincount(l, mane[k]) > 0.5 * np.bincount(l))[l]
+    g_ = F[(mane[F].sum(1) % 3 != 0)]; print(f"{name}: hair {int(mane.sum())} points, {len(g_)} triangles between hair and skin, lowest at {q[g_].min(axis=(0, 1))[1] if len(g_) else 0:.0f} mm")
+    cloth &= ~mane; flesh &= ~mane; loose |= mane
 cloth |= ~flesh & ~loose
 # way along the surface from the collar: the stretch of a turning head is spread over it
 ew = np.linalg.norm(X[e[:, 0]] - X[e[:, 1]], axis=1); Gd = coo_matrix((np.r_[ew, ew], (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(n, n)).tocsr()
@@ -149,6 +161,10 @@ collar = cloth & up; nk[collar] = 0.4 * (1 - sm(back_[collar] / 45)); hd[collar]
 mix = np.nonzero(up & (below > -40))[0]
 for _ in range(3):
     for x in (hd, nk): x[mix] = 0.6 * x[mix] + 0.4 * (Sm[mix] @ x)
+    hd[mane], nk[mane] = 1, 0
+# the surface that closes the neck under the hair lies well inside of it: away from its border it goes with the head like the hair on top, or it would pass for the neck
+veil &= flesh & ~mane
+if veil.any(): k = sm(dijkstra(Gd, indices=np.nonzero(~veil)[0], min_only=True, limit=0.3)[veil] / mm_ / 6); hd[veil] += k * nk[veil]; nk[veil] *= 1 - k
 body = 1 - hd - nk
 W *= body[:, None]
 bones += ["neck_01", "head"]; W = np.concatenate([W, nk[:, None], hd[:, None]], 1)
@@ -158,7 +174,12 @@ w = {k: W[:, j].copy() for j, k in enumerate(bones)}
 # ---------------------------------------------------------------- cloth of the trunk: bends with the spine by height, arms only pull at the shoulder and the armpit
 # heat alone lets a sleeve in front of the chest take half of the jacket along
 P0 = at["pelvis"]; ax_ = normalize(at["neck_01"] - P0); h = (X - P0) @ ax_; hj = {k: float((at[k] - P0) @ ax_) for k in ("spine_01", "spine_02", "spine_03", "neck_01", "upperarm_l", "upperarm_r", "thigh_l", "thigh_r")}
-arm = {}; own = np.zeros(n)
+arm = {}; end_ = {}; own = np.zeros(n); low_r = 0.10 if os.path.exists(f"{WORK}/{name}_arms.npz") else 0.13      # freed arms pull less at the chest
+belongs = None; IN, OUT = 0.11, 0.055                                      # so far (m) the armpit reaches into the sleeve and down the trunk: the sleeve takes most of the bend
+if os.path.exists(f"{WORK}/{name}_arms.npz"):                             # arms.py knows which side of the armpit every point of the sculpt is on
+    a_, m_ = np.load(f"{WORK}/{name}_arms.npz"), np.load(f"{WORK}/{name}_mesh.npz"); v_ = np.vstack([m_["V"], a_["V"]]); f_ = np.vstack([m_["F"][~a_["drop"]], a_["F"]]); n_ = vertex_normals(v_.astype(np.float64), f_)
+    mark = np.r_[a_["side"], np.zeros(len(a_["V"]), a_["side"].dtype)]; new_ = a_["F"][a_["kind"] == 5]; mark[new_[new_ >= len(m_["V"])]] = 3; used_ = np.unique(f_); _, k = cKDTree(v_[used_]).query(V, k=12); k = used_[k]
+    same_ = (n_[k] * N[:, None]).sum(2) > 0.35; belongs = mark[k[np.arange(n), np.where(same_.any(1), same_.argmax(1), 0)]]
 for s in "lr":
     S_, E_, H_ = at[f"upperarm_{s}"], at[f"lowerarm_{s}"], at[f"hand_{s}"]; best = np.full(n, np.inf); foot_ = np.zeros((n, 3)); t_ = np.zeros(n)
     for a, b, off in ((S_, E_, 0.0), (E_, H_, np.linalg.norm(E_ - S_))):
@@ -168,7 +189,16 @@ for s in "lr":
     cand = np.nonzero((t_ > 0.1) & ((best < r_) & (away_ > -0.2) | fore) & ~flesh)[0]; _, l = connected_components(A[cand][:, cand], directed=False); sleeve = np.zeros(n, bool); sleeve[cand[l == np.bincount(l[t_[cand] > 0.2]).argmax()]] = True
     # deep folds belong to the sleeve as well
     g = dijkstra(Gd, indices=np.nonzero(sleeve)[0], min_only=True, limit=0.1); sleeve |= cloth & (fore | (t_ > 0.14) & (best < r_ / 1.7 * 1.12) & (g < 0.03))
-    g = dijkstra(Gd, indices=np.nonzero(sleeve)[0], min_only=True, limit=0.3); reach = 0.13 + 0.07 * sm((h - hj[f"upperarm_{s}"] + 0.1) / 0.12); arm[s] = 1 - sm(np.where(np.isfinite(g), g, 1) / reach); own += sleeve
+    if belongs is not None: mine = (belongs == (1 if s == "l" else 2)) | (belongs == 3) & (best < 0.2); sleeve = (sleeve | mine & cloth & (t_ > 0.1)) & (mine | fore)
+    g = dijkstra(Gd, indices=np.nonzero(sleeve)[0], min_only=True, limit=0.3); high_ = sm((h - hj[f"upperarm_{s}"] + 0.1) / 0.12); reach = low_r + (0.2 - low_r) * high_; g = np.where(np.isfinite(g), g, 1); own += sleeve
+    if belongs is not None:                                               # the seam of the armpit goes part of the way with the arm, the change is shared by both sides of it
+        back_in = dijkstra(Gd, indices=np.nonzero(~sleeve & cloth)[0], min_only=True, limit=0.3); way_ = np.where(sleeve, np.where(np.isfinite(back_in), back_in, 1), g)
+        inner = IN * (1 - high_) * (t_ < 0.3); g = np.where(sleeve, np.maximum(inner - way_, 0), way_ + inner); reach = np.where(high_ < 1, OUT * (1 - high_) + reach * high_, reach) + inner
+    arm[s] = 1 - sm(g / reach)
+    if belongs is not None:                                               # few long triangles span the armpit; without this every second one would hang on the other side
+        soft = np.nonzero((arm[s] > 0.01) & (arm[s] < 0.995) & (high_ < 1))[0]
+        for _ in range(12): x = arm[s]; x[soft] = 0.5 * x[soft] + 0.5 * (Sm[soft] @ x)
+    end_[s] = sleeve * sm(((t_ - np.linalg.norm(E_ - S_)) / np.linalg.norm(H_ - E_) - 0.2) / 0.35)          # from a fifth of the forearm on
     print(f"{name}: sleeve {s} radius {r_ * 100:.1f} cm, {int(sleeve.sum())} points")
 arm = {s: v / np.maximum(1, arm["l"] + arm["r"]) for s, v in arm.items()}
 torso = cloth & (h > -0.12)
@@ -208,6 +238,7 @@ for s in "lr":
         tail = b.copy()
         if upper == "thigh": tail = b + w[f"foot_{s}"] + w[f"ball_{s}"]
         tot = a + tail; t = np.divide(tail, tot, out=np.zeros(n), where=tot > 1e-6)
+        if upper == "upperarm" and opt.get("cuffs"): t = np.where(t > 0.6, np.maximum(t, end_[s]), t)      # the end of the sleeve and its band turn as one
         joint = {"upperarm": "elbow_h", "thigh": "knee_h"}[upper]
         A1, H1, B1 = np.where(t < 0.5, 1 - 2 * t, 0), np.where(t < 0.5, 2 * t, 2 - 2 * t), np.where(t < 0.5, 0, 2 * t - 1)
         # share of the whole limb against the trunk
@@ -229,5 +260,5 @@ for k in ("pelvis", "spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_
     add(k, w[k] / np.maximum(trunk, 1e-6) * np.clip(1 - sum(v for j, v in out.items() if j not in ("pelvis", "spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01", "head")), 0, 1))
 keys = list(out); W = np.stack([out[k] for k in keys], 1); W = np.clip(W, 0, None)
 top = np.argsort(-W, 1)[:, :4]; val = np.take_along_axis(W, top, 1); val[val < 0.004] = 0; lost = 1 - val.sum(1) / W.sum(1); val /= val.sum(1, keepdims=True)
-np.savez(f"{WORK}/{name}_skin.npz", bones=np.array(keys), J=top, W=val, skin=skin, head=hd, color=col)
+np.savez(f"{WORK}/{name}_skin.npz", bones=np.array(keys), J=top, W=val, skin=skin & ~mane, head=hd, color=col, mane=mane)
 print(f"{name:9s} unseen {np.mean(near < 0):.1%} | sheets {len(sheet)} | head {int((hd > 0.99).sum())} neck {int((nk > 0.01).sum())} | dropped influence max {lost.max():.3f}")

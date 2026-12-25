@@ -52,7 +52,7 @@ export const ROSTER: CharacterConfig[] = [
     ],
     answer: answer('Der stille Konter', 161, 'shock', 'still'),
     combos: [
-      { id: 's1', name: 'Respekt-Rente', seq: ['LP', 'LP', 'HP'], ender: ender('s1', 'Respekt-Rente', 'hook', { dmg: 94, look: 'wumms' }) },
+      { id: 's1', name: 'Ampelkrise', seq: ['LP', 'LP', 'HP'], ender: ender('s1', 'Ampelkrise', 'hook', { dmg: 94, look: 'ampelkrise' }) },
       { id: 's2', name: 'Doppel-Wumms', seq: ['HP', 'HP'], ender: ender('s2', 'Doppel-Wumms', 'palm', { dmg: 100, fx: 'shock', look: 'wumms' }) },
       { id: 's3', name: 'Stille Post', seq: ['LK', 'LP', 'HK'] },
     ],
@@ -158,8 +158,8 @@ export const ROSTER: CharacterConfig[] = [
     id: 'baerbock', name: 'Annalena Baerbock', shortName: 'Baerbock', alias: 'Die Weltreisende', tagline: 'Schnell. Sprunghaft. Unterwegs.', style: 'Tempo',
     description: 'Ständig in Bewegung, gern auch einmal komplett um die eigene Achse.',
     accent: '#22c58b', accent2: '#0b4a3a', model: model('baerbock'), voice: 222,
-    look: { skin: 'middleage_caucasian_female', skinTint: '#ffe2d2', eyes: 'brownlight', brows: 'eyebrow001', browColor: '#5a4030', hair: 'long01', hairColor: '#7b5638' },
-    outfits: [suit('smaragd', 'Smaragd', '#12664e', '#17191c', '#f2efe8', null), suit('rot', 'Signalrot', '#b3262e', '#1a1a1e', '#101014', null), suit('creme', 'Dienstreise', '#cfc0a4', '#2a2622', '#f7f4ee', null)],
+    look: { iris: '#687886', second: 'trousers', lashes: 1.2 },
+    outfits: [native(suit('petrol', 'Petrol', '#12343f', '#17353f', '#1b4552', null)), suit('rot', 'Signalrot', '#b3262e', '#1a1a1e', '#1b4552', null), suit('creme', 'Dienstreise', '#cfc0a4', '#2a2622', '#1b4552', null)],
     stats: { health: 5, speed: 8, attackSpeed: 7, defense: 4, strength: 5, combo: 8, energy: 5, recovery: 4 },
     specials: [
       shot({ slot: 0, name: 'Diplomatenpass', info: 'Schnelles Projektil', cost: 16, fx: 'light', look: 'pass', prop: 'passport', dmg: 93, speed: 0.125, w: 0.4, h: 0.3, y: 1.3, anim: 'toss', startup: 12 }),
@@ -181,8 +181,8 @@ export const ROSTER: CharacterConfig[] = [
     id: 'lindner', name: 'Christian Lindner', shortName: 'Lindner', alias: 'Der Selbstoptimierer', tagline: 'Schnell. Schlank. Schuldenfrei.', style: 'Tempo',
     description: 'Extrem schnelle Serien, wenig Rücklagen. Lieber nicht kämpfen als falsch kämpfen.',
     accent: '#ffd400', accent2: '#7a5a00', model: model('lindner'), voice: 128,
-    look: { skin: 'young_caucasian_male', skinTint: '#ffe0cc', eyes: 'lightblue', brows: 'eyebrow003', browColor: '#6b5038', hair: 'short04', stubble: '#93775a', hairColor: '#8a6a48' },
-    outfits: [suit('blau', 'Business-Blau', '#24365c', '#20304f', '#f5f7fa', null), suit('schwarz', 'Schwarz-Gelb', '#141418', '#121215', '#f5f5f5', '#e8bf00'), suit('hell', 'Sommerfest', '#a9a69c', '#8f8c83', '#ffffff', null)],
+    look: { iris: '#7d9fbe', second: 'tie' },
+    outfits: [native(suit('blau', 'Business-Blau', '#223256', '#223256', '#eaecf1', '#566c94')), suit('schwarz', 'Schwarz-Gelb', '#141418', '#141418', '#eaecf1', '#e8bf00'), suit('hell', 'Sommerfest', '#a9a69c', '#a9a69c', '#eaecf1', '#4f7396')],
     stats: { health: 5, speed: 8, attackSpeed: 8, defense: 4, strength: 5, combo: 8, energy: 4, recovery: 4 },
     specials: [
       shot({ slot: 0, name: 'Schuldenbremse', info: 'Rutscht flach über den Boden, muss tief geblockt werden', cost: 18, fx: 'metal', look: 'bremse', prop: 'brake', dmg: 99, speed: 0.095, y: 0.35, w: 0.6, h: 0.6, level: 'low', launch: 0.07, anim: 'lowcast' }),
@@ -191,7 +191,7 @@ export const ROSTER: CharacterConfig[] = [
     ],
     combos: [
       { id: 'l1', name: 'Digital First', seq: ['LP', 'LP', 'LP', 'HP'], ender: ender('l1', 'Digital First', 'hook', { dmg: 122, fx: 'metal', look: 'digital' }) },
-      { id: 'l2', name: 'Aktienrente', seq: ['LP', 'LK', 'LP', 'HK'] },
+      { id: 'l2', name: 'Zweitstimme', seq: ['LP', 'LK', 'LP', 'HP'], ender: ender('l2', 'Zweitstimme', 'palm', { dmg: 100, look: 'zweitstimme' }) },
       { id: 'l3', name: 'Steuersenkung', seq: ['dLP', 'dLP', 'dHP'] },
     ],
     finishers: [
@@ -204,13 +204,13 @@ export const ROSTER: CharacterConfig[] = [
     id: 'pistorius', name: 'Boris Pistorius', shortName: 'Pistorius', alias: 'Der Verteidiger', tagline: 'Klar. Kantig. Einsatzbereit.', style: 'Allrounder',
     description: 'Solide in jeder Lage. Marschiert geradeaus, bis jemand im Weg steht.',
     accent: '#c2a35a', accent2: '#3b3a22', model: model('pistorius'), voice: 95,
-    look: { skin: 'old_caucasian_male', skinTint: '#ffdcc8', eyes: 'deepblue', brows: 'eyebrow002', browColor: '#6b625a', hair: null, crop: true, hairColor: '#a5a09a' },
-    outfits: [suit('anthrazit', 'Anthrazit', '#2d3036', '#292c32', '#dfe7f0', '#3b4a35'), suit('feld', 'Feldgrau', '#4a4f3c', '#41463a', '#d9d8c8', '#2b2e24'), suit('blau', 'Dienstblau', '#22304a', '#1e2a42', '#f0f3f7', '#8d1f2a')],
+    look: { iris: '#43382c', second: 'tie', glasses: '#4a3324' },
+    outfits: [native(suit('blau', 'Dienstblau', '#1a294a', '#1a294a', '#eef0f5', '#646a7e')), suit('anthrazit', 'Anthrazit', '#2d3036', '#2d3036', '#eef0f5', '#3b4a35'), suit('feld', 'Feldgrau', '#4a4f3c', '#4a4f3c', '#eef0f5', '#2b2e24')],
     stats: { health: 8, speed: 5, attackSpeed: 5, defense: 7, strength: 8, combo: 4, energy: 4, recovery: 5 },
     specials: [
       rush({ slot: 0, name: 'Marschbefehl', info: 'Gepanzerter Vorstoß', cost: 26, fx: 'heavy', look: 'marsch', dmg: 86, armor: true, anim: 'shoulder' }),
       shot({ slot: 1, name: 'Dienstappell', info: 'Druckwelle auf Kopfhöhe', cost: 22, fx: 'shock', look: 'appell', prop: 'soundwave', dmg: 67, speed: 0.09, w: 0.45, h: 0.95, y: 1.25, anim: 'shout' }),
-      drop({ slot: 2, name: 'Sondervermögen', info: 'Schwere Lieferung von oben', cost: 34, fx: 'metal', look: 'lieferung', prop: 'crate', dmg: 113 }),
+      drop({ slot: 2, name: 'Eilbeschaffung', info: 'Schwere Lieferung von oben', cost: 34, fx: 'metal', look: 'lieferung', prop: 'crate', dmg: 113 }),
     ],
     combos: [
       { id: 'p1', name: 'Grundausbildung', seq: ['LP', 'LP', 'HP'], ender: ender('p1', 'Grundausbildung', 'elbow', { dmg: 86, look: 'drill' }) },
@@ -227,8 +227,8 @@ export const ROSTER: CharacterConfig[] = [
     id: 'wagenknecht', name: 'Sahra Wagenknecht', shortName: 'Wagenknecht', alias: 'Die Dissidentin', tagline: 'Kontrolliert. Pointiert. Dagegen.', style: 'Technik',
     description: 'Hält mühelos die Distanz und gründet im Notfall einfach eine zweite Kämpferin.',
     accent: '#ff7a1a', accent2: '#5e1b2d', model: model('wagenknecht'), voice: 210,
-    look: { skin: 'young_caucasian_female', skinTint: '#ffe6da', eyes: 'brown', brows: 'eyebrow012', browColor: '#2a1b14', hair: 'ponytail01', hairColor: '#33211a', bun: true, necklace: '#c9a45a' },
-    outfits: [suit('bordeaux', 'Bordeaux', '#7a1430', '#17151a', '#17151a', null), suit('weiss', 'Studioweiß', '#e4e0d8', '#1a1a1e', '#e4e0d8', null), suit('petrol', 'Petrol', '#0f5060', '#15181c', '#101418', null)],
+    look: { iris: '#4c3123', second: 'trousers', lashes: 1.3 },
+    outfits: [native(suit('bordeaux', 'Bordeaux', '#551324', '#131416', '#17151a', null)), suit('weiss', 'Studioweiß', '#e4e0d8', '#1a1a1e', '#17151a', null), suit('petrol', 'Petrol', '#0f5060', '#15181c', '#17151a', null)],
     stats: { health: 5, speed: 6, attackSpeed: 6, defense: 5, strength: 5, combo: 7, energy: 8, recovery: 4 },
     specials: [
       shot({ slot: 0, name: 'Talkshow-Monolog', info: 'Langsames Projektil, trifft dreimal', cost: 22, fx: 'fire', look: 'monolog', prop: 'speech', dmg: 35, speed: 0.05, hits: 3, w: 0.8, h: 0.7, y: 1.3, life: 150 }),
@@ -251,8 +251,8 @@ export const ROSTER: CharacterConfig[] = [
     id: 'gysi', name: 'Gregor Gysi', shortName: 'Gysi', alias: 'Der Anwalt', tagline: 'Klein. Schnell. Schlagfertig.', style: 'Technik',
     description: 'Kurze Reichweite, blitzschnelle Antworten. Das letzte Wort gehört ihm, notfalls auch danach.',
     accent: '#ff3d6e', accent2: '#5a0f2a', model: model('gysi'), voice: 135,
-    look: { skin: 'old_caucasian_male', skinTint: '#ffe4d6', eyes: 'brown', brows: 'eyebrow010', browColor: '#8b857e', hair: null, crop: true, hairColor: '#b5b0a8', glasses: { texture: 'spamrakuen_sagerfrogs_glasses_04', color: '#6a5a48' } },
-    outfits: [suit('braun', 'Kanzleibraun', '#4a3a30', '#3a2f28', '#eef0ee', '#8a1c2c'), suit('grau', 'Plenargrau', '#5a5d63', '#4d5056', '#f0f0ee', '#2a3b52'), suit('schwarz', 'Abendprogramm', '#17171b', '#141417', '#101014', '#c22045')],
+    look: { iris: '#63747e', second: 'trousers', glasses: '#9a9ea4' },
+    outfits: [native(suit('schwarz', 'Kanzleischwarz', '#1d1f22', '#1b1c1f', '#b9c7ee', null)), suit('braun', 'Kanzleibraun', '#4a3a30', '#3a2f28', '#b9c7ee', null), suit('grau', 'Plenargrau', '#5a5d63', '#4d5056', '#b9c7ee', null)],
     stats: { health: 4, speed: 6, attackSpeed: 8, defense: 6, strength: 4, combo: 8, energy: 6, recovery: 4 },
     specials: [
       shot({ slot: 0, name: 'Pointe', info: 'Sehr schnelles Projektil', cost: 18, fx: 'light', look: 'pointe', prop: 'speech', dmg: 97, speed: 0.13, w: 0.5, h: 0.45, y: 1.2, anim: 'toss', startup: 11 }),
@@ -274,8 +274,8 @@ export const ROSTER: CharacterConfig[] = [
     id: 'lauterbach', name: 'Karl Lauterbach', shortName: 'Lauterbach', alias: 'Der Professor', tagline: 'Wach. Belesen. Besorgt.', style: 'Distanz',
     description: 'Wirft mit Studien, bis die Datenlage eindeutig ist. Salzarm, aber energiegeladen.',
     accent: '#5de0e6', accent2: '#0f4a55', model: model('lauterbach'), voice: 140,
-    look: { skin: 'middleage_caucasian_male', skinTint: '#ffeade', eyes: 'grey', brows: 'eyebrow006', browColor: '#5c4a3a', hair: 'short03', hairColor: '#6a5544', glasses: { texture: 'spamrakuen_tbm_glasses_frames_01', color: '#22222a' } },
-    outfits: [suit('grau', 'Hörsaalgrau', '#4d535e', '#444a54', '#f3f6fa', '#8d2430'), suit('kittel', 'Laborweiß', '#e9ebee', '#3a4250', '#cfe0ea', '#27566a'), suit('blau', 'Talkshow-Blau', '#23355a', '#1f2f50', '#f4f6fa', null)],
+    look: { iris: '#5f7480', second: 'tie', glasses: '#4c4238' },
+    outfits: [native(suit('grau', 'Hörsaalgrau', '#232427', '#232427', '#b8c0ea', '#590910')), suit('kittel', 'Laborweiß', '#dfe2e6', '#dfe2e6', '#b8c0ea', '#27566a'), suit('blau', 'Talkshow-Blau', '#23355a', '#23355a', '#b8c0ea', '#8d8f96')],
     stats: { health: 4, speed: 7, attackSpeed: 6, defense: 5, strength: 5, combo: 6, energy: 9, recovery: 4 },
     specials: [
       shot({ slot: 0, name: 'Studienlage', info: 'Projektil: Aktenstapel im Bogen', cost: 18, fx: 'light', look: 'studien', prop: 'files', dmg: 73, speed: 0.075, vy: 0.055, gravity: 0.0032, w: 0.5, h: 0.5, y: 1.3, anim: 'toss' }),

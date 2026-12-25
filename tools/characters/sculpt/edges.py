@@ -36,7 +36,12 @@ zone = mask & (chest | neck)
 # chin, jaw and beard follow the head almost entirely and stay as they are
 idx, bc = raster(low["body_U"], low["body_F"], SIZE, SIZE); have = idx >= 0; tri = low["body_src"][low["body_F"][idx[have]]]; w2 = bc[have].astype(np.float64); w2 = np.concatenate([1 - w2.sum(1, keepdims=True), w2], 1)
 jaw = np.zeros(mask.shape); jaw[have] = (sk["head"][tri] * w2).sum(1); head = mask & (jaw >= opt.get("jaw", 0.93)); zone &= ~head
+if "mane" in sk.files and sk["mane"].any(): hang = np.zeros(mask.shape); hang[have] = (sk["mane"][tri] * w2).sum(1); zone &= ~(cv2.dilate((hang > 0.4).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)      # long hair in front of neck and collar
 lab = rgb2lab(np.clip(C, 0, 255).astype(np.uint8))
+if "nape" in opt:                                                          # hair that touches the collar (above this height behind the ears) is no material of this step
+    tuft, coat = np.median(lab[mask & (np.abs(q[..., 0]) < 40) & (np.abs(q[..., 1] - 20) < 20) & (q[..., 2] < -130)], 0), np.median(lab[mask & (np.abs(loc[..., 1]) < 0.12) & (loc[..., 2] < -0.06) & (np.abs(loc[..., 0]) < 0.12)], 0)
+    off = lambda c: np.linalg.norm((lab - c) * [0.5, 1, 1], axis=-1)
+    zone &= ~((q[..., 1] > opt["nape"]) & (q[..., 2] < -50) & (cv2.medianBlur(((off(tuft) < 16) & (off(tuft) < off(coat))).astype(np.uint8), 9) > 0))
 
 # ---------------------------------------------------------------- prototypes of the materials
 def median(k): return np.median(lab[k], 0)
@@ -57,6 +62,9 @@ XV = (low["V"][low["body_src"]] - [0, rig["ground"], 0]) * rig["unit"]; FN = np.
 nearest = ndimage.distance_transform_edt(~have, return_distances=False, return_indices=True); N = FN[idx[nearest[0], nearest[1]]].reshape(-1, 3)[P]
 if np.median(np.einsum("nc,nc->n", N, pts - pts.mean(0))) < 0: N = -N
 D = np.stack([np.linalg.norm((L - kinds[k]) * weight[k], axis=1) for k in keys], 1)
+if "strip" in opt and "tie" in kinds:                                     # a grey tie looks like a white shirt in the shade: it only counts along its own line (front view, mm)
+    x0, y0, x1, y1, w_ = opt["strip"]; e_ = np.array([x1 - x0, y1 - y0], float); r_ = q.reshape(-1, 3)[P][:, :2] - [x0, y0]; t_ = np.clip(r_ @ e_ / (e_ @ e_), 0, 1)
+    D[np.linalg.norm(r_ - t_[:, None] * e_, axis=1) > w_, keys.index("tie")] += 60
 near = D.min(1); like = np.exp(-(D - near[:, None]) / 5.0); like /= like.sum(1, keepdims=True); like *= np.clip((46 - near) / 14, 0, 1)[:, None]
 
 # only the surroundings of a border need work: cells of 7 mm whose neighbours hold more than one material
@@ -92,6 +100,7 @@ unary = opt.get("trust", 0.45) * (1 - data) * np.clip(trust * 1.4, 0, 1)[:, None
 deep = (G - NK[:3, 3]) @ axis < -opt.get("neckline", 0.1); unary[deep, keys.index("skin")] += 3; data[deep, keys.index("skin")] = 0  # no skin on belly and chest
 # "force" names a material for a spot (face frame, mm) and everything within reach that no groove separates from it
 gq = q.reshape(-1, 3)[P][node]
+if "top" in opt: t_ = gq[:, 1] > opt["top"]; unary[t_, keys.index("shirt")] += 3; data[t_, keys.index("shirt")] = 0                # a top without a collar ends below this height
 for kind, x_, y_, z_, r_ in opt.get("force", []):
     inside = np.linalg.norm(gq - [x_, y_, z_], axis=1) < r_; ok = inside[a] & inside[i] & (bend > -0.35); _, comp = connected_components(coo_matrix((np.ones(ok.sum()), (a[ok], i[ok])), shape=(len(G), len(G))), directed=False)
     spot = comp == comp[np.argmin(np.linalg.norm(gq - [x_, y_, z_], axis=1))]; unary[spot] = 4 * (1 - np.eye(K)[keys.index(kind)]); print(f"  {kind}: {spot.sum()} nodes")
@@ -116,7 +125,7 @@ def tidy(mine):
     """Specks join the material around them."""
     for _ in range(2):
         same = mine[a] == mine[i]; _, comp = connected_components(coo_matrix((np.ones(same.sum()), (a[same], i[same])), shape=(len(G), len(G))), directed=False); small = (np.bincount(comp)[comp] < opt.get("speck", 60)) & ~protect
-        mine = np.where(small, (around @ (np.eye(K)[mine] * ~small[:, None])).argmax(1), mine)
+        vote = around @ (np.eye(K)[mine] * ~small[:, None]); mine = np.where(small & (vote.sum(1) > 0), vote.argmax(1), mine)      # a speck with nothing around it stays what it is
     return mine
 around = link(G, GN, 0.0062, 60, 0); mine = tidy(mine)
 
@@ -176,7 +185,7 @@ label = np.eye(K)[mine]
 # ---------------------------------------------------------------- colours
 fine = link(pts, N, 0.0014, 12, 0.5); field = link(pts, N, 0.0026, 30, 0.5) @ label; soft = np.exp(field * 14); soft /= soft.sum(1, keepdims=True); empty = (fine @ np.ones(len(G)) < 0.5) | (field.sum(1) < 0.5); soft[empty] = 0
 if opt.get("ring", True): soft = np.where(empty[:, None], 0, ring(pts, soft))
-soft[soft.sum(1) < 0.5] = 0; own = soft.argmax(1); vote = link(pts, N, 0.0045, 40, 0) @ label; lost = (vote[np.arange(len(P)), own] < 0.14) & (vote.sum(1) > 0.5) & ~empty; own = np.where(lost, vote.argmax(1), own); soft[lost] = np.eye(K)[own[lost]]
+soft[soft.sum(1) < 0.5] = 0; own = soft.argmax(1); vote = link(pts, N, 0.0045, 40, 0) @ label; lost = (vote[np.arange(len(P)), own] < 0.14) & (vote.sum(1) > 0.5) & ~empty; own = np.where(lost, vote.argmax(1), own); veil = np.zeros(len(P), bool); soft[lost] = np.eye(K)[own[lost]]
 rgb, ro = C.reshape(-1, 3)[P], rough.reshape(-1, rough.shape[-1])[P]; new = np.zeros_like(rgb); nro = np.zeros_like(ro); tot = np.zeros(len(P))
 border = 1 - (around @ label)[np.arange(len(G)), mine]; border = fine @ border  # 0 far away from every border
 close = link(pts, N, 0.0055, 44, 0); part = np.sort(np.random.default_rng(1).choice(len(G), len(G) // 8, replace=False)); full = tree, G, GN
@@ -189,6 +198,8 @@ for j, k in enumerate(keys):
     a, w = close @ bucket, wide @ bucket
     ka = np.clip(a[:, -1:] / 0.8, 0, 1); mean = ka * a[:, :-1] / np.maximum(a[:, -1:], 1e-6) + (1 - ka) * np.where(w[:, -1:] > 0.02, w[:, :-1] / np.maximum(w[:, -1:], 1e-6), np.r_[np.median(rgb[pure > 0.5], 0), np.median(ro[pure > 0.5], 0)])
     keep = (np.clip((like[:, j] - 0.6) / 0.32, 0, 1) * np.clip(typical * 3.2, 0, 1))[:, None]
+    if k == "skin" and "veil" in opt:                                      # skin deep under a collar was never painted well: it takes the plain colour of the neck
+        dim = b["ao"].reshape(-1)[P] / 255; veil = (own == j) & (dim < opt["veil"]); keep = keep * np.clip((dim - opt["veil"]) / 0.15 + 1, 0, 1)[:, None]; mean[veil] = np.maximum(mean[veil], 0.9 * np.r_[np.median(rgb[pure > 0.5], 0), np.zeros(ro.shape[1])])
     # soft shade of the old picture survives: brightness relative to the local mean, strongly limited
     share = soft[:, j]; new += share[:, None] * (rgb * keep + mean[:, :3] * (1 - keep)); nro += share[:, None] * (ro * keep + mean[:, 3:] * (1 - keep)); tot += share
 # stains of another material: anywhere on shirt and tie, on skin and jacket only next to a border
@@ -196,7 +207,7 @@ below = (pts - NK[:3, 3]) @ axis < -opt.get("neckline", 0.1); shift = below & (o
 line_no = np.arange(len(P)); free = [keys.index(k) for k in ("shirt", "tie") if k in keys and not opt.get("pattern")]; hit_ = like[line_no, own] < 0.35
 wrong = hit_ & ((np.isin(own, free) & (like.max(1) > 0.45)) | (~np.isin(own, [keys.index("tie")] if "tie" in keys else []) & ((wide @ label)[line_no, own] < 0.97)))
 for k in opt.get("keep", []): wrong &= np.linalg.norm(q.reshape(-1, 3)[P] - k[:3], axis=1) > k[3]
-act = (tot > 0.6) & ~(fine @ protect.astype(float) > 0.4) & ((border > 0.004) | wrong) & ~((like.argmax(1) != own) & (like.max(1) > 0.6) & (vote[line_no, own] < 0.35)); new /= np.maximum(tot, 1e-6)[:, None]; nro /= np.maximum(tot, 1e-6)[:, None]
+act = (tot > 0.6) & ~(fine @ protect.astype(float) > 0.4) & ((border > 0.004) | wrong | veil) & ~((like.argmax(1) != own) & (like.max(1) > 0.6) & (vote[line_no, own] < 0.35)); new /= np.maximum(tot, 1e-6)[:, None]; nro /= np.maximum(tot, 1e-6)[:, None]
 # contact shadow of the cloth that lies on top: shirt over skin, jacket over shirt, tie over shirt
 order = {"skin": 0, "shirt": 1, "tie": 2, "jacket": 3}; rank = np.array([order[k] for k in keys]); above = np.stack([(rank > rank[j]).astype(float) for j in range(len(keys))], 0)
 cover = np.einsum("nk,nk->n", link(pts, N, 0.0034, 26, 0) @ label, above[own]); new *= (1 - np.clip(cover * 0.8, 0, 0.28))[:, None]

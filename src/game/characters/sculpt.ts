@@ -79,9 +79,9 @@ function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshSt
     if (face) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uFrame; varying vec3 vFace;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = ( uFrame * vec4( position, 1.0 ) ).xyz;');
-    } else sh.vertexShader = hanging(sh.vertexShader);
+    } else sh.vertexShader = hanging(sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 uMain, uSecond; uniform vec4 uDye;${face ? EYE_GLSL : ''}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 uMain, uSecond; uniform vec4 uDye;${face ? EYE_GLSL : ' varying vec3 vRest;'}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 pkMask = texture2D( roughnessMap, vRoughnessMapUv ).rgb;
         float pkLum = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -91,6 +91,17 @@ function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshSt
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( pkMask.g * 1.02, 0.22, 1.0 );
         roughnessFactor = max( roughnessFactor, 0.8 * pkMask.r ); // the modelled cloth is as shiny as leather
         ${face ? 'roughnessFactor = mix( roughnessFactor, 0.09, pkEye.w );' : ''}`)
+      // Under a raised arm the cloth is stretched far and turns other than its bones do. Where it is much wider than in the delivered pose, or
+      // folded over, and the normal it carries along looks away from it, the surface itself decides; without this, stains of light and dark
+      // appear in the armpit.
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        ${face ? '' : `vec3 pkFlat = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
+        float pkArea = max( length( pkFlat ), 1e-12 ), pkWide = ( gl_FrontFacing ? smoothstep( 2.0, 3.5, pkArea / max( length( cross( dFdx( vRest ), dFdy( vRest ) ) ), 1e-12 ) ) : 1.0 ) * max( pkMask.r, pkMask.b );
+        pkFlat /= pkArea;
+        normal = normalize( mix( pkFlat, normal, max( 1.0 - pkWide, smoothstep( 0.1, 0.55, dot( pkFlat, normal ) ) ) ) );
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          tbn = getTangentFrame( - vViewPosition, normal, vNormalMapUv ); tbn[0] *= faceDirection; tbn[1] *= faceDirection;
+        #endif`}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${face ? 'if ( pkEye.w > 0.0 ) normal = normalize( mix( normal, normalize( ( viewMatrix * vec4( uFaceWorld * pkEye.xyz, 0.0 ) ).xyz ), pkEye.w ) );' : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -120,8 +131,10 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
     uFrame: { value: new Matrix4() }, uEyeC: { value: v4() }, uEyeU: { value: v4() }, uEyeL: { value: v4() }, uGaze: { value: new Vector4() }, uLid: { value: new Vector3() },
     uIris: { value: new Color(look.iris) }, uLash: { value: look.lashes ?? 1 }, uFaceWorld: { value: new Matrix3() },
     uMain: { value: new Color() }, uSecond: { value: new Color() }, uDye: { value: new Vector4(0, 0, 1, 1) },
-  }, hem = clothUniforms(), all = { ...uniforms, ...hem };
-  const byName = { body: sculptMaterial({ map, normal, mask }, all, false), face: sculptMaterial({ map, normal, mask }, all, true) };
+  }, hem = clothUniforms(), hair = clothUniforms(), maps = { map, normal, mask };
+  // long hair and glasses are meshes of their own where a figure has them; a material nobody wears costs nothing
+  const byName: Record<string, MeshStandardMaterial> = { body: sculptMaterial(maps, { ...uniforms, ...hem }, false), face: sculptMaterial(maps, { ...uniforms, ...hem }, true), hair: sculptMaterial(maps, { ...uniforms, ...hair }, false) };
+  if (look.glasses) byName.glasses = new MeshStandardMaterial({ color: look.glasses, metalness: 0.55, roughness: 0.34 });
   const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
   const dress = (o: Outfit) => {
@@ -132,7 +145,7 @@ export async function createSculptMaterials(id: string, look: SculptLook, outfit
     uniforms.uDye.value.y = o.native || !second ? 0 : 1;
   };
   dress(outfit);
-  return { byName, glow, dress, uniforms, cloth: { hem, hair: null }, textures: normal ? [map, mask, normal] : [map, mask] };
+  return { byName, glow, dress, uniforms, cloth: { hem, hair }, textures: normal ? [map, mask, normal] : [map, mask] };
 }
 
 const va = new Vector3(), vb = new Vector3(), qa = new Quaternion(), qb = new Quaternion(), m4 = new Matrix4();

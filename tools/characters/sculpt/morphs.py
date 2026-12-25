@@ -19,7 +19,7 @@ to_q = lambda p: (p - O) @ R / mm
 q = to_q(V); N = vertex_normals(V, F) @ R
 up, lo = low["upper"], low["lower"]; m = len(up); t = np.linspace(0, 1, m); side = np.minimum(t, 1 - t)
 step = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - a) / (b - a), 0, 1))
-head = sk["head"] > 0.5
+head = sk["head"] > 0.5; mane = sk["mane"] if "mane" in sk.files else np.zeros(n, bool)          # long hair hangs still in front of a moving face
 e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(n, n)).tocsr(); A = (A > 0).astype(float)
 S = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
 
@@ -45,7 +45,7 @@ fixed[head & (lx >= half + 4) & (phi < -44) & (phi > -62) & (r > 58) & (q[:, 2] 
 crown = np.median(sk["color"][head & (q[:, 1] > 70)], 0) if (head & (q[:, 1] > 70)).any() else np.zeros(3); cheek = np.median(sk["color"][head & (lx > 25) & (lx < 45) & (np.abs(q[:, 1] + 45) < 12) & (q[:, 2] > -30)], 0)
 if not opt.get("beard"):
     hair = head & (lx > 46) & (np.linalg.norm(sk["color"] - crown, axis=1) < np.linalg.norm(sk["color"] - cheek, axis=1)); fixed[hair] = 0
-fixed[rigid] = 0
+fixed[rigid | mane] = 0
 near = np.linalg.norm(q[:, None] - q[np.r_[up[[0, -1]]]][None], axis=2).min(1)
 fixed[(near < 9)] = np.where(np.isnan(fixed[near < 9]) | (fixed[near < 9] == 1) | (q[near < 9, 1] > -200), np.nan, 0)   # corners stay free
 fixed[lo] = 0.42 + 0.58 * step(0, 0.3, side); fixed[up] = 0.42 * (1 - step(0, 0.24, side))
@@ -61,7 +61,7 @@ fi, ki = np.nonzero(free)[0], np.nonzero(known)[0]; jaw = np.where(known, np.nan
 jaw[fi] = spsolve((B[fi][:, fi] + 1e-9 * diags(np.ones(len(fi)))).tocsc(), -B[fi][:, ki] @ jaw[ki]); jaw = np.clip(jaw, 0, 1)
 keep = np.zeros(n, bool); keep[np.r_[up, lo]] = True
 for _ in range(3): jaw = np.where(keep, jaw, 0.5 * jaw + 0.5 * (S @ jaw))
-jaw[rigid | ~head] = 0
+jaw[rigid | mane | ~head] = 0
 
 
 def rotate(p, w, deg):
@@ -102,7 +102,7 @@ for c, s in corners: d += bump(c, 12) * half_v([4.6, -1.0, -2.5], s) + bump(c + 
 d[:, 1] += band * np.where(upper_side, 1.2, -1.8)
 out["pain"] = d
 
-front = head & ~rigid & (q[:, 2] > ax[2] + 2) & (q[:, 1] > chin[1] - 34) & (q[:, 1] < 60)
+front = head & ~rigid & ~mane & (q[:, 2] > ax[2] + 2) & (q[:, 1] > chin[1] - 34) & (q[:, 1] < 60)
 res = {}
 mv, tv = to_q(low["mouth_V"]), to_q(low["teeth_V"]); rows = len(mv) // m; frac = np.array([0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0])[:rows]
 for k, d in out.items():

@@ -6,6 +6,9 @@
  * and every other clip moves it from there.
  *
  * Usage: node fit.mjs <id> <m|f> <height in metres>   (SCULPT_WORK must be set)
+ * figures.json: "wrists" is the weight of the wrists (1.4 without it); more of it helps where one arm was modelled longer than the
+ * other and the hands would sit beside their sleeves. "arms": true puts the bones of both arms onto the measured joints afterwards,
+ * for sculpts whose shoulder is held back although the hand is in front (in the rig of the game the shoulder follows the hand).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18,10 +21,10 @@ const { rolldown } = createRequire(path.join(root, 'package.json'))('rolldown');
 const out = path.join(W, `rig.${process.pid}.mjs`);
 const b = await rolldown({ input: path.join(here, 'rig-entry.ts'), logLevel: 'silent' });
 await b.write({ file: out, format: 'esm' });
-const { PoseRig, P, POSE_SIZE, Bone, Group, Vector3, Matrix4 } = await import(pathToFileURL(out).href);
+const { PoseRig, P, POSE_SIZE, Bone, Group, Quaternion, Vector3, Matrix4 } = await import(pathToFileURL(out).href);
 (await import('node:fs')).unlinkSync(out);
 
-const [id, sex, heightArg] = process.argv.slice(2);
+const [id, sex, heightArg] = process.argv.slice(2), opt = JSON.parse(readFileSync(path.join(here, 'figures.json'), 'utf8'))[id] ?? {}, WRIST = opt.wrists ?? 1.4;
 const T = JSON.parse(readFileSync(path.join(W, 'template_rig.json'), 'utf8'))[sex];
 const M = JSON.parse(readFileSync(path.join(W, `${id}_measure.json`), 'utf8'));
 const v = (a) => new Vector3(...a);
@@ -111,7 +114,7 @@ function pose(x) {
   return p;
 }
 const scales = (x) => Object.fromEntries(SCALES.map((n, i) => [n, x[POSE.length + i]]));
-const NAMES = [['upperarm_l', 'sh_l', 1], ['upperarm_r', 'sh_r', 1], ['lowerarm_l', 'el_l', 1], ['lowerarm_r', 'el_r', 1], ['hand_l', 'wr_l', 1.4], ['hand_r', 'wr_r', 1.4], ['calf_l', 'kn_l', 1], ['calf_r', 'kn_r', 1], ['foot_l', 'an_l', 1.2], ['foot_r', 'an_r', 1.2]];
+const NAMES = [['upperarm_l', 'sh_l', 1], ['upperarm_r', 'sh_r', 1], ['lowerarm_l', 'el_l', 1], ['lowerarm_r', 'el_r', 1], ['hand_l', 'wr_l', WRIST], ['hand_r', 'wr_r', WRIST], ['calf_l', 'kn_l', 1], ['calf_r', 'kn_r', 1], ['foot_l', 'an_l', 1.2], ['foot_r', 'an_r', 1.2]];
 function residual(x) {
   const s = scales(x), { rig } = makeRig(skeleton(s, unit), T.height);
   rig.apply(pose(x));
@@ -123,6 +126,8 @@ function residual(x) {
   add(rig.joint('head'), headJ, 1);
   const g = (n) => x[at(n)];
   r.push(0.25 * (g('hipP') - 0.3 * g('spP') - 0.03), 0.05 * g('hipR'), 0.05 * g('spR'), 0.03 * g('spYaw'), 0.02 * g('lKn'), 0.02 * g('rKn'), 0.02 * (g('lEl') - 0.4), 0.02 * (g('rEl') - 0.4));
+  // an upper arm longer than 1.25 forearms lets the forearm of the rig flip over as soon as the arm is folded completely
+  r.push(8 * Math.max(0, (rl('upperarm_l', 'lowerarm_l') * s.upper) / (rl('lowerarm_l', 'hand_l') * s.fore) - 1.245));
   const m = SCALES.map((n) => s[n]);
   SCALES.forEach((n, i) => r.push(n === 'shY' || n === 'shZ' ? 0.3 * m[i] : (n === 'neck' ? 0.12 : n === 'hip' ? 0.3 : 0.1) * (m[i] - 1)));
   return r;
@@ -156,6 +161,21 @@ const { rig, g, bones } = makeRig(q1, height);
 const p = pose(x); for (const n of POSE) if (/^[lr]?(h|f)[XYZ]$|^hip[XYZ]$/.test(n)) p[P[n]] = (p[P[n]] * (T.height / 1.75) * k) / (height / 1.75);
 rig.apply(p); g.updateMatrixWorld(true);
 const bind = Object.fromEntries(T.bones.map((t) => [t.name, bones[t.name].matrixWorld.toArray()]));
+if (opt.arms) for (const f of ['l', 'r']) {
+  const to = ['sh', 'el', 'wr'].map((n) => J[`${n}_${f}`].clone().multiplyScalar(k)), from = ['upperarm', 'lowerarm', 'hand'].map((n) => rig.joint(`${n}_${f}`).clone());
+  // a bone and the plane of the bent elbow make a frame; the bone turns from the frame of the rig into the one that was measured
+  const frame = ([a, c, d], i) => { const u = c.clone().sub(a).normalize(), w = d.clone().sub(c).normalize(), n = u.clone().cross(w).normalize(), y = i ? w : u; return new Matrix4().makeBasis(y, n, y.clone().cross(n)); };
+  const turn = [0, 1].map((i) => new Quaternion().setFromRotationMatrix(frame(to, i).multiply(frame(from, i).transpose())));
+  // both bones look across the plane of the elbow the same way; where the solution had the forearm flipped it is turned back
+  const across = [0, 1].map((i) => { const z = new Vector3().fromArray(bind[`${i ? 'lowerarm' : 'upperarm'}_${f}`], 8).applyQuaternion(turn[i]); return Math.sign(z.dot(new Vector3().setFromMatrixColumn(frame(to, i), 2))); });
+  if (across[0] !== across[1]) turn[1].premultiply(new Quaternion().setFromAxisAngle(to[2].clone().sub(to[1]).normalize(), Math.PI));
+  for (const t of T.bones) {
+    const i = t.name === `upperarm_${f}` ? 0 : t.name === `lowerarm_${f}` ? 1 : t.name.endsWith(`_${f}`) && /^(hand|thumb|index|middle|ring|pinky)/.test(t.name) ? 2 : -1; if (i < 0) continue;
+    const m = new Matrix4().fromArray(bind[t.name]), p0 = new Vector3(), r = new Quaternion(), one = new Vector3(); m.decompose(p0, r, one);
+    const by = turn[Math.min(i, 1)]; p0.sub(from[i]).applyQuaternion(by).add(to[i]); bind[t.name] = m.compose(p0, r.premultiply(by), one).toArray();
+  }
+  console.log(`          arm ${f} moved onto its joints: shoulder ${(from[0].distanceTo(to[0]) * 100).toFixed(1)} elbow ${(from[1].distanceTo(to[1]) * 100).toFixed(1)} wrist ${(from[2].distanceTo(to[2]) * 100).toFixed(1)} cm`);
+}
 const err = NAMES.map(([n, j]) => [j, rig.joint(n).distanceTo(J[j].clone().multiplyScalar(k))]);
 writeFileSync(path.join(W, `${id}_rig.json`), JSON.stringify({ id, height, unit: final, ground: M.ground, pose: [...p], bones: T.bones.map((t) => ({ name: t.name, parent: t.parent, rest: q1[t.name].toArray(), bind: bind[t.name] })) }));
 console.log(id.padEnd(9), 'standing', (top / unit).toFixed(2), 'units, metre per unit', final.toFixed(3), '| scales', SCALES.map((n) => `${n} ${s[n].toFixed(2)}`).join(' '), `hand ${rawHand.toFixed(2)}`);

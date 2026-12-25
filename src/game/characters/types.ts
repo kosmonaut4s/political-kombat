@@ -42,6 +42,8 @@ export interface SculptLook {
   second: 'tie' | 'trousers';
   /** strength of the lash line */
   lashes?: number;
+  /** colour of the wire, for figures whose glasses are a mesh of their own (`m_glasses`) */
+  glasses?: string;
 }
 
 /** Fictional gameplay values from 1 to 10. They do not rate the real people. */

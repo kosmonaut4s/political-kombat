@@ -1,10 +1,11 @@
-"""Builds rigged GLB figures from CC0 MakeHuman/MPFB data: the six fighters without a sculpted model of their own.
+"""Builds rigged GLB figures from CC0 MakeHuman/MPFB data: substitutes for the sculpted figures of tools/characters/sculpt.
 
 No photographs or scans of real people are used: every face is a hand-tuned mix of generic
 MakeHuman morph targets defined in roster.json (see ASSET_REGISTER.md).
 
-Usage: python3 tools/characters/build_characters.py <HumanGenWeb checkout> <vrm-avatar-maker checkout> [id ...]
-Writes public/assets/characters/<id>.glb and the shared textures in public/assets/textures/.
+Usage: python3 tools/characters/build_characters.py <HumanGenWeb checkout> <vrm-avatar-maker checkout> <id ...>
+Writes public/assets/characters/<id>.glb and the shared textures in public/assets/textures/. The figure also needs a `CharacterLook` in
+src/game/characters/roster.ts; the values that were in use are in commit 61d7c2b.
 """
 import gzip, json, os, struct, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -514,6 +515,7 @@ if __name__ == "__main__":
     roster = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "roster.json")))
     # "sculpted" figures come from tools/characters/sculpt; their recipe stays as a substitute and is only built when named
     roster = {cid: spec for cid, spec in roster.items() if cid in ONLY or not (ONLY or spec.get("sculpted"))}
+    if not roster: sys.exit("every figure has a sculpted model: name the ones to be replaced by a substitute")
     with ProcessPoolExecutor() as ex:
         jobs = [ex.submit(*j) for j in texture_jobs(roster)] + [ex.submit(build, cid, spec) for cid, spec in roster.items()]
         for j in jobs: j.result()

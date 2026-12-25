@@ -171,6 +171,7 @@
   ]
  },
  "baerbock": {
+  "sculpted": true,
   "macro": {
    "gender": 0.0,
    "age": 0.6,
@@ -273,6 +274,7 @@
   "hair": "short01"
  },
  "lindner": {
+  "sculpted": true,
   "macro": {
    "age": 0.62,
    "muscle": 0.58,
@@ -308,6 +310,7 @@
   ]
  },
  "pistorius": {
+  "sculpted": true,
   "macro": {
    "age": 0.79,
    "muscle": 0.66,
@@ -345,6 +348,7 @@
   ]
  },
  "wagenknecht": {
+  "sculpted": true,
   "macro": {
    "gender": 0.02,
    "age": 0.64,
@@ -381,6 +385,7 @@
   "necklace": true
  },
  "gysi": {
+  "sculpted": true,
   "macro": {
    "age": 0.9,
    "muscle": 0.4,
@@ -424,6 +429,7 @@
   ]
  },
  "lauterbach": {
+  "sculpted": true,
   "macro": {
    "age": 0.76,
    "muscle": 0.4,

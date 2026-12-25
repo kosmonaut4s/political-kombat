@@ -3,7 +3,8 @@ import { Follower } from '@/game/animation/springs';
 
 /**
  * Cloth and long hair that hang on the body. The skeleton carries them, a few masses on springs say how far they are behind: one on every
- * side of the hem, one at the tips of the hair. The vertex shader spreads that over the cloth and keeps it from going into the body.
+ * side of the hem or of a bob, one at the tips of hair that lies on the back. The vertex shader spreads that over the cloth and keeps it
+ * from going into the body.
  */
 export interface ClothUniforms {
   /** offsets in the bind pose, one per column: front, back, left and right */
@@ -135,33 +136,53 @@ class Hanging {
   }
 }
 
+/** Extent of what hangs, seen from above, and its mean height. */
+class Ends {
+  x0 = 9; x1 = -9; z0 = 9; z1 = -9; low = Infinity;
+  private sum = 0;
+  n = 0;
+  add(p: BufferGeometry['attributes'][string], s: BufferGeometry['attributes'][string], from: number): this {
+    for (let i = 0; i < p.count; i++) if (s.getX(i) > from) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      this.x0 = Math.min(this.x0, x); this.x1 = Math.max(this.x1, x); this.z0 = Math.min(this.z0, z); this.z1 = Math.max(this.z1, z); this.low = Math.min(this.low, y); this.sum += y; this.n++;
+    }
+    return this;
+  }
+  get x() { return (this.x0 + this.x1) / 2; }
+  get z() { return (this.z0 + this.z1) / 2; }
+  get y() { return this.sum / this.n; }
+}
+
 /** The moving clothes and hair of one figure. */
 export class Cloth {
   private parts: Hanging[] = [];
 
   /** Looks for everything that hangs in the bind pose. */
   constructor(meshes: readonly SkinnedMesh[], bone: (name: string) => Bone, bind: ReadonlyMap<string, Matrix4>, hem: ClothUniforms, hair: ClothUniforms | null) {
-    const pelvis = new Vector3().setFromMatrixPosition(bind.get('pelvis')!), nape = new Vector3().setFromMatrixPosition(bind.get('neck_01')!), box = { x0: 9, x1: -9, z0: 9, z1: -9, y: 0, n: 0 };
+    const pelvis = new Vector3().setFromMatrixPosition(bind.get('pelvis')!), nape = new Vector3().setFromMatrixPosition(bind.get('neck_01')!), hems = new Ends();
+    const side = (x: number, y: number, z: number, top: number, ox: number, oz: number, w: number, d: number, most: number, tight = false) => new Strip(new Vector3(x, y, z), new Vector3(x, top, z), new Vector3(ox, 0, oz), w, d, most, tight);
     for (const m of meshes) {
       const s = m.geometry.attributes._sway, p = m.geometry.attributes.position;
       if (!s) continue;
-      if (/hair/.test(m.name)) {
-        if (!hair) continue;
-        let low = Infinity, z = 0, n = 0;
-        for (let i = 0; i < p.count; i++) if (s.getX(i) > 0.85) { low = Math.min(low, p.getY(i)); z += p.getZ(i); n++; }
-        hair.uHemAt.value.set(0, 1); // all of it hangs behind the body
-        this.parts.push(new Hanging(bone('spine_03'), bind.get('spine_03')!, [new Strip(new Vector3(0, low, z / n), new Vector3(0, nape.y, z / n), new Vector3(0, 0, -1), 6.4, 0.3, 0.27, true)], hair));
-      } else for (let i = 0; i < p.count; i++) if (s.getX(i) > 0.8) {
-        const x = p.getX(i), z = p.getZ(i);
-        box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.z0 = Math.min(box.z0, z); box.z1 = Math.max(box.z1, z); box.y += p.getY(i); box.n++;
+      if (!/hair/.test(m.name)) { hems.add(p, s, 0.8); continue; }
+      const tips = new Ends().add(p, s, 0.5);
+      if (!hair || !tips.n) continue;
+      if (tips.z1 > nape.z) {
+        // a bob hangs around the neck: every side of it swings on the head and stays outside
+        const { x0, x1, z0, z1, x, y, z } = tips, top = y + 0.12;
+        hair.uHemAt.value.set(x, z);
+        this.parts.push(new Hanging(bone('head'), bind.get('head')!, [side(x, y, z1, top, 0, 1, 10.5, 0.34, 0.035, true), side(x, y, z0, top, 0, -1, 9.5, 0.34, 0.05, true), side(x1, y, z, top, 1, 0, 10, 0.34, 0.045, true), side(x0, y, z, top, -1, 0, 10, 0.34, 0.045, true)], hair));
+        continue;
       }
+      const ends = new Ends().add(p, s, 0.85);
+      hair.uHemAt.value.set(0, 1); // all of it hangs behind the body
+      this.parts.push(new Hanging(bone('spine_03'), bind.get('spine_03')!, [side(0, ends.low, ends.z, nape.y, 0, -1, 6.4, 0.3, 0.27, true)], hair));
     }
-    if (!box.n) return;
-    const x = (box.x0 + box.x1) / 2, z = (box.z0 + box.z1) / 2, y = Math.min(box.y / box.n, pelvis.y), waist = Math.max(y + 0.16, pelvis.y + 0.07);
-    const side = (sx: number, sz: number, ox: number, oz: number, w: number, d: number, most: number) => new Strip(new Vector3(sx, y, sz), new Vector3(sx, waist, sz), new Vector3(ox, 0, oz), w, d, most);
+    if (!hems.n) return;
+    const { x0, x1, z0, z1, x, z } = hems, y = Math.min(hems.y, pelvis.y), waist = Math.max(y + 0.16, pelvis.y + 0.07);
     hem.uHemAt.value.set(x, z);
     // the open front is light and quick, the back heavy
-    this.parts.push(new Hanging(bone('pelvis'), bind.get('pelvis')!, [side(x, box.z1, 0, 1, 13.5, 0.3, 0.12), side(x, box.z0, 0, -1, 11.5, 0.36, 0.12), side(box.x1, z, 1, 0, 12.5, 0.33, 0.085), side(box.x0, z, -1, 0, 12.5, 0.33, 0.085)], hem));
+    this.parts.push(new Hanging(bone('pelvis'), bind.get('pelvis')!, [side(x, y, z1, waist, 0, 1, 13.5, 0.3, 0.12), side(x, y, z0, waist, 0, -1, 11.5, 0.36, 0.12), side(x1, y, z, waist, 1, 0, 12.5, 0.33, 0.085), side(x0, y, z, waist, -1, 0, 12.5, 0.33, 0.085)], hem));
   }
   /** Needs the world matrices of the current pose. `dt` = 0 freezes the cloth together with the body. */
   step(dt: number): void { for (const p of this.parts) p.step(dt); }

@@ -8,7 +8,7 @@ Jede Figur ist ein Eintrag in `src/game/characters/roster.ts`. Die Kampf-Engine 
 | --- | --- |
 | `name`, `alias` | Name und Fantasiename (Einstellung „Fantasienamen“) |
 | `boss` | Endgegner der längeren Modi, kämpft dort mit der Boss-Regel (siehe [COMBAT_SYSTEM.md](COMBAT_SYSTEM.md)) |
-| `model`, `look` | GLB-Datei sowie Haut, Augen, Haare, Brille, Kette; bei den neun neuen Figuren nur Augen und zweite Stofffarbe |
+| `model`, `look` | GLB-Datei sowie Augenfarbe (`iris`), zweite umfärbbare Stofffläche (`second`: Krawatte oder Hose), Wimpern (`lashes`) und Farbe des Brillengestells (`glasses`) |
 | `outfits` | Farben für Jacke, Hose, Hemd, Krawatte, Schuhe |
 | `stats` | acht Werte von 1 bis 10, Summe immer 46 |
 | `specials` | drei Spezialangriffe: neutral, Richtung, geduckt; `look` wählt den Effekt aus `effects/skills` |
@@ -32,7 +32,7 @@ Die Werte sind reine Spielwerte. Weil alle dieselbe Summe haben, wird niemand po
 | Alice Weidel | Die Ökonomin | Druck | Freiheitsschlag, EU-Exit, Marktwirtschaft | Grenzenlos, Kurssturz |
 | Annalena Baerbock | Die Weltreisende | Tempo | Diplomatenpass, 360-Grad-Wende, Trampolin | 360-Grad-Finale, Diplomatische Eiszeit |
 | Christian Lindner | Der Selbstoptimierer | Tempo | Schuldenbremse, Überholspur, Koalitionsflucht | Schwarze Null, Vollbremsung |
-| Boris Pistorius | Der Verteidiger | Allrounder | Marschbefehl, Dienstappell, Sondervermögen | Zeitenwende, Sonderzustellung |
+| Boris Pistorius | Der Verteidiger | Allrounder | Marschbefehl, Dienstappell, Eilbeschaffung | Zeitenwende, Sonderzustellung |
 | Sahra Wagenknecht | Die Dissidentin | Technik | Talkshow-Monolog, Neugründung, Widerspruch | Bündnisbruch, Abmoderiert |
 | Gregor Gysi | Der Anwalt | Technik | Pointe, Zwischenruf, Aktenlage | Schlusspointe, Redezeit abgelaufen |
 | Karl Lauterbach | Der Professor | Distanz | Studienlage, Nächste Welle, Salzverbot | Studienberg, Booster |
@@ -44,17 +44,24 @@ Alle drei Bosse sind von Anfang an spielbar, dann aber ohne Boss-Regel. Ihre Ang
 
 ## Modelle
 
-| | Neun neue Figuren | Sechs ältere Figuren |
-| --- | --- | --- |
-| Wer | Merkel, Scholz, Merz, Habeck, Söder, Weidel, Trump, Putin, Selenskyj | Baerbock, Lindner, Pistorius, Wagenknecht, Gysi, Lauterbach |
-| Grundlage | gelieferte, unbewegliche 3D-Modelle | parametrischer Körper von MakeHuman (CC0) |
-| Werkzeug | `tools/characters/sculpt` ([Ablauf](tools/characters/sculpt/README.md)) | `tools/characters/build_characters.py` mit Maßen aus `roster.json` |
-| Dreiecke | rund 39.000 | 40.000 bis 49.000 |
-| Knochen | 53 und 14 Hilfsknochen für Schultern, Ellbogen, Hüfte und Knie | 53 |
-| Gesicht | vier Formen (Wut, Schmerz, Lächeln, offener Mund), Augen und Lider im Shader mit Blickrichtung und Blinzeln | fünf Formen einschließlich Blinzeln |
-| Farbe | gebackene Textur, Jacke und zweite Stofffläche umfärbbar | Stoff, Haut und Haare einzeln einfärbbar |
+Alle fünfzehn Figuren sind aus gelieferten, unbeweglichen 3D-Modellen entstanden und laufen durch dieselben Werkzeuge: `tools/characters/sculpt` ([Ablauf](tools/characters/sculpt/README.md)).
 
-**Ehrliche Einordnung:** Die neun neuen Figuren sind deutlich näher an den Vorbildern als die sechs älteren. Der Unterschied im Stil ist sichtbar, wenn beide Arten gegeneinander kämpfen. Mit passenden Modellen lassen sich die sechs auf demselben Weg ersetzen.
+| | Erste Lieferung | Zweite Lieferung | Lindner |
+| --- | --- | --- | --- |
+| Wer | Merkel, Scholz, Merz, Habeck, Söder, Weidel, Trump, Putin, Selenskyj | Baerbock, Wagenknecht, Pistorius, Gysi, Lauterbach | Lindner |
+| Geliefert | feines Netz mit Farben | feines Netz mit Farben | grobes Netz (6.932 Dreiecke) mit Normalmap, **ohne Farben** |
+| Eigenes daran | Hände, Mundraum, Zähne, Skelett, Gesichtsformen | dazu gelöste Oberarme, neue Ärmelenden, Brillen als eigenes Netz, Baerbocks Haar als eigenes Netz | dazu verfeinertes Netz und **alle Farben**, gemalt mit `paint.py` |
+
+| Gemeinsam | |
+| --- | --- |
+| Dreiecke | 38.400 bis 42.000 |
+| Knochen | 53 und 14 Hilfsknochen für Schultern, Ellbogen, Hüfte und Knie |
+| Gesicht | vier Formen (Wut, Schmerz, Lächeln, offener Mund), Augen und Lider im Shader mit Blickrichtung und Blinzeln |
+| Farbe | gebackene Textur, Jacke und zweite Stofffläche umfärbbar. Hemd, Schuhe, Haut und Haare behalten in jedem Outfit ihre Farbe |
+| Stoff | Jackensaum und langes Haar schwingen mit (`cloth.ts`). Wo der Stoff unter gehobenen Armen stark gedehnt oder umgeschlagen ist, bestimmt im Shader (`sculpt.ts`) die Fläche selbst das Licht |
+| Größe | höchstens 2,1 MB je Figur mit Texturen |
+
+**Früherer Weg:** Bis Version 0.3 waren Baerbock, Wagenknecht, Pistorius, Gysi, Lauterbach und Lindner parametrische MakeHuman-Körper (CC0). Dieser Weg bleibt als Ersatz erhalten, falls ein geliefertes Modell nicht verwendet werden darf: `tools/characters/build_characters.py` baut Figur und Texturen aus `roster.json`, `src/game/characters/materials.ts` stellt sie dar, sobald `look` die Felder von `CharacterLook` enthält. Die alten Werte für `look` und die fertigen Dateien stehen im Commit `61d7c2b`.
 
 ## Bewegung
 
@@ -85,7 +92,7 @@ Neue Posen und Aufnahmen laufen automatisch durch diese Prüfung.
 
 ## Neue Figur oder Ersatz eines Abbilds
 
-1. Modell erzeugen: entweder ein fertiges 3D-Modell durch [tools/characters/sculpt](tools/characters/sculpt/README.md) schicken, oder einen Eintrag in `tools/characters/roster.json` anlegen und `build_characters.py` ausführen.
+1. Modell erzeugen: ein fertiges 3D-Modell durch [tools/characters/sculpt](tools/characters/sculpt/README.md) schicken. Ohne Vorlage geht auch der frühere Weg über `tools/characters/roster.json` und `build_characters.py`.
 2. Eintrag in `roster.ts` schreiben.
 3. `npm run assets:previews -- portrait_<id>` ausführen.
 4. `npm test` prüft Summe der Werte, Dateien, Angriffe, Kombos und Armhaltungen, `npm run check:motion` alle Bewegungen am neuen Körper. `npm run balance` zeigt die Stärke.

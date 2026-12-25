@@ -8,12 +8,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 from skimage.color import rgb2lab
 import bpy
+from holes import close_all, loops
 from lib import WORK, bilinear, normalize
 
 name = sys.argv[1]
 target = int(sys.argv[2]) if len(sys.argv) > 2 else 30000
+opt = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures.json"))).get(name, {})
 d = np.load(f"{WORK}/{name}_mesh.npz")
 V, F, U, W = d["V"].astype(np.float64), d["F"], d["U"], d["W"]
 m = json.load(open(f"{WORK}/{name}_measure.json"))
@@ -70,46 +73,29 @@ for s in "lr":
     info[s] = dict(count=int(k.sum()), wrist_from=float(t[k].min()), color=np.median(rgb[core], 0).tolist())
     kill |= k
 keep = ~kill[F].any(1)
+extra = lambda k: f"{WORK}/{name}_{k}"
+if os.path.exists(extra("drop.npy")): keep &= ~np.load(extra("drop.npy"))                         # wire of the glasses, seams of long hair
+arms = np.load(extra("arms.npz")) if os.path.exists(extra("arms.npz")) else None                   # seam between arm and trunk
+if arms is not None: keep &= ~arms["drop"]
+for x0, y0, z0, x1, y1, z1, r in opt.get("cut", []):                                               # single threads that stick out (axis and radius, face frame, mm)
+    hq = (V - m["head"]["eye"]) @ np.array(m["head"]["R"]) / (m["head"]["scale"] / 10); a, b = np.array([x0, y0, z0]), np.array([x1, y1, z1]); t = np.clip((hq - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1); keep &= (np.linalg.norm(hq - a - t[:, None] * (b - a), axis=1) > r)[F].all(1)
 _, l = connected_components(coo_matrix((np.ones(keep.sum()), (F[keep][:, 0], F[keep][:, 1])), shape=(n, n)) + coo_matrix((np.ones(keep.sum()), (F[keep][:, 1], F[keep][:, 2])), shape=(n, n)), directed=False)
 size = np.bincount(l[F[keep][:, 0]], minlength=l.max() + 1)
 main = size >= 2000   # drops crumbs, keeps loose parts such as glasses
 G = F[keep][main[l[F[keep][:, 0]]]]
 print(name, "hands", {s: (i["count"], round(i["wrist_from"], 3)) for s, i in info.items()}, "parts", np.sort(size[size > 0])[::-1][:8], "of", len(G))
+v = V
+if arms is not None: v = V.copy(); v[arms["moved"]] = arms["place"]
+if os.path.exists(extra("fill.npz")): fi = np.load(extra("fill.npz")); v = np.vstack([v, fi["V"]]); G = np.vstack([G, fi["F"]])
+if arms is not None: G = np.vstack([G, np.where(arms["F"] >= n, arms["F"] + len(v) - n, arms["F"])]); v = np.vstack([v, arms["V"]])
 used, inv = np.unique(G, return_inverse=True)
-v, f = V[used], inv.reshape(-1, 3)
+v, f = v[used], inv.reshape(-1, 3)
 
 
-def loops(f):
-    """Open borders of the mesh as vertex rings."""
-    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
-    k = e[:, 0] * (f.max() + 1) + e[:, 1]
-    b = e[~np.isin(k, e[:, 1] * (f.max() + 1) + e[:, 0])]
-    nxt = dict(zip(b[:, 0].tolist(), b[:, 1].tolist())); out = []
-    while nxt:
-        a, c = next(iter(nxt.items())); ring = [a]; del nxt[a]
-        while c in nxt and c != a: ring.append(c); c2 = nxt[c]; del nxt[c]; c = c2
-        out.append(np.array(ring))
-    return out
-
-
-# holes torn where a fist touched the chest are closed again, only the two cuffs stay open
-caps = []
-for ring in loops(f):
-    c = v[ring].mean(0)
-    if min(np.linalg.norm(c - J["wr_l"]), np.linalg.norm(c - J["wr_r"])) < 0.07 and len(ring) > 40: continue
-    caps.append((ring, c))
-for ring, c in caps:
-    # rings that shrink to the centre give the cap enough triangles to follow the surface around it
-    rows = max(1, min(6, len(ring) // 24)); prev = ring
-    for i in range(1, rows + 1):
-        if i == rows:
-            v = np.vstack([v, c]); new = np.full(len(ring), len(v) - 1)
-        else:
-            new = np.arange(len(v), len(v) + len(ring)); v = np.vstack([v, v[ring] + (c - v[ring]) * i / rows])
-        a, b2, x, y = prev, np.roll(prev, -1), new, np.roll(new, -1)
-        q = np.concatenate([np.stack([b2, a, x], 1), np.stack([b2, x, y], 1)])
-        f = np.concatenate([f, q[(q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 0] != q[:, 2])]]); prev = new
-if caps: print("  closed holes with", [len(r) for r, _ in caps], "border points")
+# holes torn where a fist touched the chest or a wire the face are closed again, only the two cuffs stay open
+rings = [r for r in loops(f) if len(r) <= 40 or min(np.linalg.norm(v[r].mean(0) - J[k]) for k in ("wr_l", "wr_r")) > 0.07]
+v, f = close_all(v, f, rings, 0.03)
+if rings: print("  closed holes with", [len(r) for r in rings], "border points")
 np.savez(f"{WORK}/{name}_cut.npz", keep=np.nonzero(keep)[0][main[l[F[keep][:, 0]]]])
 
 # ---- where detail matters: 0 = keep dense, 1 = free
@@ -120,6 +106,10 @@ skull = np.clip(1.6 - np.linalg.norm(v - (ear + R[:, 1] * 0.03), axis=1) / 0.13,
 free = 1 - 0.95 * face - 0.55 * skull * (1 - face)
 for j in ("el_l", "el_r", "kn_l", "kn_r", "sh_l", "sh_r", "hip_l", "hip_r"):
     free -= 0.12 * np.exp(-((np.linalg.norm(v - J[j], axis=1) / 0.09) ** 2))
+if arms is not None:                                                      # the smooth patches of arms.py have to bend with the arm, without this a dozen points would be left of them
+    if len(sys.argv) < 3: target += 1200
+    near_ = np.clip(1.2 - cKDTree(arms["V"]).query(v, distance_upper_bound=0.06)[0] / 0.01, 0, 1); free -= 0.3 * near_
+    if len(arms["pit"]): free[cKDTree(arms["pit"]).query(v, distance_upper_bound=0.002)[0] < 0.002] = 0         # the crease between them stays a smooth line
 free = np.clip(free, 0.02, 1)
 
 t0 = time.time()
@@ -142,6 +132,7 @@ lv, lf = lv.reshape(-1, 3), lf.reshape(-1, 3)
 hq = np.linalg.norm(lv - ear, axis=1) < 0.24
 rings = [(len(r), lv[r].mean(0).round(2).tolist()) for r in loops(lf)]
 print("  open borders", rings)
+if arms is not None: print("  patches of the arms keep", int((cKDTree(arms["V"]).query(lv)[0] < 0.004).sum()), "points")
 print("  decimated in", round(time.time() - t0, 1), "s ->", len(lv), "vertices", len(lf), "triangles, head", int(hq[lf].all(1).sum()))
 np.savez(f"{WORK}/{name}_low.npz", V=lv.astype(np.float64), F=lf.astype(np.int64))
 json.dump(info, open(f"{WORK}/{name}_cut.json", "w"))

@@ -51,7 +51,7 @@ export class CharacterModel {
       body.push(m);
       const mat = mats.byName[name];
       if (mat) m.material = mat;
-      m.castShadow = !['brows', 'lashes', 'eyes', 'teeth', 'stubble', 'crop'].includes(name);
+      m.castShadow = !['brows', 'lashes', 'eyes', 'teeth', 'stubble', 'crop', 'glasses'].includes(name);
       m.receiveShadow = true;
       m.frustumCulled = false; // the bind-pose bounds are useless during acrobatics
       if (name === 'brows') m.renderOrder = 1;

@@ -8,10 +8,11 @@ import numpy as np
 import xatlas
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components, dijkstra
-from lib import WORK, Ray, bilinear, interp, normalize, read_glb, vertex_normals
+from cuffs import hem
+from lib import WORK, Ray, bilinear, interp, normalize, vertex_normals
 
 name, sex = sys.argv[1:3]
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../..")
+opt = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures.json"))).get(name, {})
 low = np.load(f"{WORK}/{name}_low.npz")
 used, inv = np.unique(low["F"], return_inverse=True)
 V, F = low["V"][used], inv.reshape(-1, 3)
@@ -169,15 +170,9 @@ tf = np.concatenate([np.stack([qa, qd, qc], 1), np.stack([qa, qc, qb], 1)])
 tu = np.stack([np.tile((ts + 1) / 2, 2), np.repeat([0.0, 1.0], tn)], 1)
 
 # ---------------------------------------------------------------- hands of the generic body, in the pose of the sculpt
-src = os.path.join(ROOT, "public/assets/characters", {"m": "lindner", "f": "baerbock"}[sex] + ".glb")
-if os.environ.get("HAND_" + sex.upper()): src = os.environ["HAND_" + sex.upper()]
-j, acc, _ = read_glb(src)
-pr = [x for x in j["meshes"] if x["name"] == "skin"][0]["primitives"][0]["attributes"]
-hi = acc([x for x in j["meshes"] if x["name"] == "skin"][0]["primitives"][0]["indices"]).reshape(-1, 3).astype(np.int64)
-hp, hj, hw, hu = acc(pr["POSITION"]).astype(np.float64), acc(pr["JOINTS_0"]), acc(pr["WEIGHTS_0"]) / 255.0, acc(pr["TEXCOORD_0"])
-nodes = j["nodes"]; parent = {c: i for i, x in enumerate(nodes) for c in x.get("children", [])}
-def world(i): return np.array(nodes[i].get("translation", [0, 0, 0]), float) + (world(parent[i]) if i in parent else 0)
-jn = [nodes[k]["name"] for k in j["skins"][0]["joints"]]; jw = {nodes[k]["name"]: world(k) for k in j["skins"][0]["joints"]}
+HH = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hands.npz"))     # see hands.py
+hp, hj, hw, hu, hi, jn = HH[f"{sex}_P"].astype(np.float64), HH[f"{sex}_J"], HH[f"{sex}_W"], HH[f"{sex}_U"], HH[f"{sex}_I"], HH[f"{sex}_names"].tolist()
+jw = dict(zip(jn, HH[f"{sex}_at"]))
 finger = lambda x, side: x.endswith("_" + side) and x.split("_")[0] in ("hand", "index", "middle", "ring", "pinky", "thumb")
 bones = {b["name"]: b for b in rig["bones"]}
 hands = {}
@@ -213,6 +208,7 @@ for side in "lr":
     wr, el = (np.array(m["joints"][k + side]) for k in ("wr_", "el_"))
     r = min((x for x in rings if len(x) > 20), key=lambda x: np.linalg.norm(V[x].mean(0) - wr))
     h = hands[side]["V"]; ax = normalize(wr - el)
+    if opt.get("cuffs"): V, cuff[side] = hem(V, F, r, wr, el, h, mm, f"{name} {side}"); continue
     start = V[r]; t = (start - wr) @ ax
     # the wrist's own cross-section gives the centre and the size of the inner end
     at_ = t.mean() - 14 * mm; sl = h[np.abs((h - wr) @ ax - at_) < 9 * mm]
@@ -274,6 +270,7 @@ hd = fit_density(hl["U"], hl["F"], hl["V"], np.full(len(hl["V"]), 1.15))
 unit = np.sqrt(areas(uv, fi).sum())
 quad = lambda w, h: (np.array([[0, 0], [w, 0], [w, h], [0, h]], float) * unit, np.array([[0, 1, 2], [0, 2, 3]]))
 extra = [quad(0.085, 0.05), quad(0.085, 0.022), quad(0.02, 0.02)]
+if opt.get("cuffs"): extra = extra[:2] + [quad(0.085, 0.03)] * 2
 po = xatlas.PackOptions(); po.resolution = 2048; po.padding = 5; po.bilinear = True; po.blockAlign = False
 best = None
 lo, hi_ = 900.0, 1900.0
@@ -282,12 +279,24 @@ for _ in range(8):                                   # largest density that stil
     pk = xatlas.Atlas()                              # one atlas cannot be packed twice, the library hangs
     for u, f in [(uv, fi), (hd, hl["F"])] + extra: pk.add_uv_mesh((u / unit).astype(np.float32), f.astype(np.uint32))
     pk.generate(xatlas.ChartOptions(), po)
-    if pk.atlas_count == 1 and max(pk.width, pk.height) <= 2048: best = [pk.get_mesh(i) for i in range(5)]; size = (pk.width, pk.height); lo = po.texels_per_unit
+    if pk.atlas_count == 1 and max(pk.width, pk.height) <= 2048: best = [pk.get_mesh(i) for i in range(2 + len(extra))]; size = (pk.width, pk.height); lo = po.texels_per_unit
     else: hi_ = po.texels_per_unit
 out = {}
 wh = np.array(size, float) / 2048
 vb, fb, ub = best[0]; body = vm[vb.astype(np.int64)]
-out.update(body_src=body, body_F=fb.astype(np.int64), body_U=ub.astype(np.float64) * wh)
+fb, ub = fb.astype(np.int64), ub.astype(np.float64) * wh
+# xatlas does not place triangles of less than a square millimetre: their corners lie in different islands, and the bake would draw them as
+# lines across the whole picture. They get corners of their own, all on the spot of their shortest side.
+long_ = np.stack([np.linalg.norm(ub[fb[:, i]] - ub[fb[:, (i + 1) % 3]], axis=1) * 2048 for i in range(3)], 1); true_ = np.stack([np.linalg.norm(V[body][fb[:, i]] - V[body][fb[:, (i + 1) % 3]], axis=1) / mm for i in range(3)], 1)
+stray = np.nonzero((long_.max(1) > 60) & (long_.max(1) > 8 * true_.max(1) * np.median(long_ / np.maximum(true_, 1e-6))))[0]
+for t in stray:
+    c = ub[fb[t, long_[t].argmin()]]; ub = np.vstack([ub, c, c + [0.3 / 2048, 0], c + [0, 0.3 / 2048]]); body = np.append(body, body[fb[t]]); fb[t] = np.arange(len(ub) - 3, len(ub))
+if opt.get("cuffs"):                                                       # others get no place at all and would show the corner of the picture: they take the colour beside them
+    lost = (np.abs(ub[fb]) * 2048 < 0.5).all((1, 2)); place = np.full((len(V), 2), np.nan); place[body[fb[~lost]]] = ub[fb[~lost]]
+    for t in np.nonzero(lost)[0]:
+        c = place[body[fb[t]]]; c = c[np.isfinite(c[:, 0])]
+        if len(c): ub = np.vstack([ub, c[0], c[0] + [0.3 / 2048, 0], c[0] + [0, 0.3 / 2048]]); body = np.append(body, body[fb[t]]); fb[t] = np.arange(len(ub) - 3, len(ub))
+out.update(body_src=body, body_F=fb, body_U=ub)
 vh, fh, uh = best[1]; vh = vh.astype(np.int64)
 hand_uv = uh.astype(np.float64) * wh
 def rect(b, u):
@@ -296,8 +305,9 @@ def rect(b, u):
     return c[0] + u[:, :1] * (c[1] - c[0]) + u[:, 1:] * (c[3] - c[0])
 out.update(mouth_V=from_face(mouth), mouth_F=mf, mouth_U=rect(best[2], mu), teeth_V=from_face(teeth), teeth_F=tf, teeth_U=rect(best[3], tu), teeth_rect=rect(best[3], np.array([[0, 0], [1, 0], [0, 1.0]])), mouth_rect=rect(best[2], np.array([[0, 0], [1, 0], [0, 1.0]])))
 for side in "lr":
-    c = cuff[side]
-    out.update({f"cuff_{side}_V": c["V"], f"cuff_{side}_F": c["F"], f"cuff_{side}_U": rect(best[4], c["U"])})
+    c = cuff[side]; own = best[-1] if side == "r" else best[4]
+    out.update({f"cuff_{side}_V": c["V"], f"cuff_{side}_F": c["F"], f"cuff_{side}_U": rect(own, c["U"])})
+    if "N" in c: out.update({f"cuff_{side}_N": c["N"], f"cuff_{side}_edge": c["edge"], f"cuff_{side}_rect": rect(own, np.array([[0, 0], [1, 0], [0, 1.0]]))})
 out["cuff_rect"] = rect(best[4], np.array([[0, 0], [1, 0], [0, 1.0]]))
 for side in "lr":
     h = hands[side]
@@ -326,4 +336,5 @@ for side in "lr":
 out["hand_U"] = hand_uv; out["hand_srcU"] = hl["U"][vh]
 np.savez(f"{WORK}/{name}_mesh2.npz", V=V, F=F, upper=upper, lower=lower, lip_x=xs, lip_y=ly, O=O, R=R, mm=mm, **out)
 nb = len(body) + 2 * len(vh) + len(mouth) + len(teeth) + sum(len(c["V"]) for c in cuff.values()); nt = len(fb) + 2 * len(fh) + len(mf) + len(tf) + sum(len(c["F"]) for c in cuff.values())
+if len(stray): print(f"{name:9s} {len(stray)} triangles without a place in the layout put next to their neighbours")
 print(f"{name:9s} lip path {n} vertices, line moved up to {moved:.1f} mm, flipped {flips} | islands {islands(fi, len(vm)).max() + 1} | layout {size} at {lo:.0f} | vertices {nb} triangles {nt} | hand mirror error {out['hand_mirror_err']:.5f}")

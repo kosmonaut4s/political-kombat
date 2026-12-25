@@ -51,10 +51,11 @@ low_edge = opt.get("edge", low_edge)
 seed_coat = np.zeros(n, bool); seed_coat[zone] = over & outer & (X[zone, 1] > low_edge - 1 * cm); seed_coat |= cloth & (X[:, 1] >= waist)
 seed_legs = cloth & (X[:, 1] < low_edge - 3 * cm)
 # an open jacket shows the trousers up to the belt: points on the fly, seen from the front (metres, x relative to the pelvis)
-if "fly" in opt:
-    for x_, y_ in opt["fly"]:
+# "tail" lists points on its lower edge that belong to the jacket in the same way
+for list_, seed_, other in (("fly", seed_legs, seed_coat), ("tail", seed_coat, seed_legs)):
+    for x_, y_ in opt.get(list_, []):
         p, _, _, t = ray.cast([[at["pelvis"][0] + x_, y_, at["pelvis"][2] + 1]], [[0, 0, -1]]); hit = np.array([at["pelvis"][0] + x_, y_, at["pelvis"][2] + 1 - t[0]])
-        k = cloth & (np.linalg.norm(X - hit, axis=1) < 2.5 * cm); seed_legs |= k; seed_coat &= ~k
+        k = cloth & (np.linalg.norm(X - hit, axis=1) < (2.5 if list_ == "fly" else 1.5) * cm); seed_ |= k; other &= ~k
 if "hem" in opt: seed_legs = cloth & (X[:, 1] < opt["hem"] - 2 * cm); seed_coat = cloth & (X[:, 1] > opt["hem"] + 2 * cm)
 # the rest belongs to whichever part is closer along the surface; crossing a crease such as a hem costs a detour
 crease = np.clip(1 - (N[e[:, 0]] * N[e[:, 1]]).sum(1), 0, 2)
