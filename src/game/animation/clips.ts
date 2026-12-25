@@ -688,6 +688,17 @@ const SCENES: Record<string, Spec[]> = {
   ],
   fistup: [[0, STAND], [22, { ...STAND, hipY: -0.08, spP: 14, rhX: -0.2, rhY: -0.4, rhZ: 0.14, rFist: 1 }], [34, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }, 'in'], [60, { ...STAND, spP: -8, hdP: -6, rhX: -0.16, rhY: 0.36, rhZ: 0.16, rEl: 0.5, rFist: 1 }], [90, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }]],
   stand: [[0, STAND]],
+  // for the story: a pile on both forearms that is higher than the one who carries it, the trunk leans back against it
+  carry: [[0, STAND], [22, { ...STAND, hipYaw: 0, hipP: -2, spP: -6, hdP: -8, lhX: 0.14, lhY: -0.36, lhZ: 0.32, lEl: 0.3, lRoll: 105, lWr: -6, lFist: 0.15, rhX: -0.14, rhY: -0.36, rhZ: 0.32, rEl: 0.3, rRoll: 105, rWr: -6, rFist: 0.15 }]],
+  // something small between two fingers is held up to the light and turned, the other hand holds the elbow
+  inspect: [
+    [0, STAND], [26, { ...STAND, hipYaw: -14, spP: 3, hdP: 12, hdYaw: 4, rhX: -0.05, rhY: -0.03, rhZ: 0.33, rEl: 0.3, rRoll: 20, rWr: -6, rFist: 0.75, lhX: -0.07, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [70, { ...STAND, hipYaw: -14, spP: 2, hdP: 9, hdYaw: 10, hdR: 6, rhX: -0.02, rhY: 0, rhZ: 0.34, rEl: 0.3, rRoll: 64, rWr: 6, rFist: 0.75, lhX: -0.06, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [122, { ...STAND, hipYaw: -14, spP: 4, hdP: 13, hdYaw: -2, hdR: -5, rhX: -0.07, rhY: -0.02, rhZ: 0.32, rEl: 0.3, rRoll: -8, rWr: -10, rFist: 0.75, lhX: -0.08, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+    [170, { ...STAND, hipYaw: -14, spP: 2, hdP: 8, hdYaw: 8, hdR: 3, rhX: -0.03, rhY: 0, rhZ: 0.34, rEl: 0.3, rRoll: 40, rWr: 0, rFist: 0.75, lhX: -0.06, lhY: -0.31, lhZ: 0.24, lEl: 0.45, lRoll: 60, lFist: 0.35 }],
+  ],
+  // on a chair at a table, the forearms on it
+  seat: [[0, { ...STAND, hipYaw: 0, hipY: -0.42, hipP: -4, spP: 5, hdP: 2, lhX: 0.17, lhY: -0.34, lhZ: 0.36, lEl: 0.6, lRoll: -70, lWr: 0, lFist: 0.35, rhX: -0.1, rhY: -0.34, rhZ: 0.38, rEl: 0.6, rRoll: -70, rWr: 0, rFist: 0.35, lfX: 0.13, lfZ: 0.4, lfYaw: 6, rfX: -0.13, rfZ: 0.36, rfYaw: -6, lKn: 0.1, rKn: 0.1 }]],
   // short formal bow of a judoka, then the cuffs are pulled straight
   bow: [[0, STAND], [8, { ...STAND, lhX: 0.2, lhY: -0.6, lhZ: 0.1, rhX: -0.2, rhY: -0.6, rhZ: 0.1, lFist: 0.1, rFist: 0.1, lfZ: 0, rfZ: 0, lfX: 0.06, rfX: -0.06 }], [26, { ...STAND, hipP: 20, hipZ: -0.07, spP: 26, hdP: 40, lhX: 0.15, lhY: -0.5, lhZ: 0.02, rhX: -0.15, rhY: -0.5, rhZ: 0.02, lFist: 0.1, rFist: 0.1, lfZ: 0, rfZ: 0, lfX: 0.06, rfX: -0.06 }], [36, { ...STAND, hipP: 20, hipZ: -0.07, spP: 27, hdP: 40, lhX: 0.15, lhY: -0.5, lhZ: 0.02, rhX: -0.15, rhY: -0.5, rhZ: 0.02, lFist: 0.1, rFist: 0.1, lfZ: 0, rfZ: 0, lfX: 0.06, rfX: -0.06 }], [58, { ...STAND, spP: -3, hdP: 4, lhX: 0.06, lhY: -0.4, lhZ: 0.24, lEl: 0.6, lFist: 0.7, rhX: 0.03, rhY: -0.37, rhZ: 0.17, rEl: 0.7, rFist: 0.6 }], [76, { ...STAND, spP: -4, hdP: 0, lhX: 0.07, lhY: -0.42, lhZ: 0.25, lEl: 0.6, lFist: 0.8, rhX: -0.01, rhY: -0.36, rhZ: 0.14, rEl: 0.8, rFist: 0.7 }], [100, STAND]],
   ...BEATEN,

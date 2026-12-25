@@ -41,9 +41,10 @@ const SIT_UP = 0.4, SIT_UP_FRAMES = 20;
 
 /**
  * Something that is played instead of what the simulation says: a clip and how far it has got, in frames of 1/60 second. A gait goes by
- * the metres covered since its first step instead, so that the feet stay where they are put down.
+ * the metres covered since its first step instead, so that the feet stay where they are put down. `arms` is a clip the arms take from
+ * while the legs walk: somebody who carries something does not swing them.
  */
-export interface Play { clip: string; frame: number; attack?: Timing; way?: number }
+export interface Play { clip: string; frame: number; attack?: Timing; way?: number; arms?: string }
 
 export interface AnimatorInput {
   f: FighterState;
@@ -197,7 +198,7 @@ export class Animator {
     this.flow = struck ? passed : df;
 
     if (i.scene) {
-      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else if (i.scene.way !== undefined) this.gait(out, i.scene.clip, i.scene.way, fresh, i.time); else this.perform(out, i.scene.clip, i.scene.frame, i.time);
+      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else if (i.scene.way !== undefined) this.gait(out, i.scene.clip, i.scene.way, fresh, i.time, i.scene.arms); else this.perform(out, i.scene.clip, i.scene.frame, i.time);
     } else this.stateTarget(out, i, sf, mf, moved);
 
     // the ground catches whoever comes down on their feet
@@ -233,12 +234,17 @@ export class Animator {
   }
 
   /** An ordinary walk, `way` metres after its first step. It begins with the picture of the recording that is closest to how the legs stand now. */
-  private gait(p: Pose, id: string, way: number, fresh: boolean, time: number) {
+  private gait(p: Pose, id: string, way: number, fresh: boolean, time: number, arms?: string) {
     const m = motion(id);
     if (!m?.dist) { sampleClip(p, sceneClip('stand', this.stance), 0); standLife(p, this.clock(time), 0.9); return; }
     if (fresh) this.walk = this.stride(id);
     sampleMotion(p, m, ((this.walk + way / m.dist) % 1) * motionLength(m));
     p[P.lFist] = p[P.rFist] = m.fist ?? 0.35;
+    if (!arms) return;
+    // the trunk turns less when nothing swings against the legs
+    const k = sceneClip(arms, this.stance), hold = k[k.length - 1].pose;
+    for (let c = P.lhX; c <= P.rFist; c++) p[c] = hold[c];
+    p[P.spP] += hold[P.spP]; p[P.hdP] += hold[P.hdP]; p[P.spYaw] *= 0.4; p[P.chYaw] *= 0.4;
   }
 
   /** metres that a thrown body was lifted off the ground when it was let go */

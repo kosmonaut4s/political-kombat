@@ -100,7 +100,7 @@ export class CameraDirector {
     if (this.waiting) { this.veil = Math.min(1, this.veil + dt * 6); if (this.veil >= 1) { this.shot = this.waiting; this.waiting = null; this.fresh = true; } } else this.veil = Math.max(0, this.veil - dt * 3.5);
     // another size of the window is no ride
     if (Math.abs(aspect - this.lastAspect) > 0.02) { this.lastAspect = aspect; this.fresh = true; }
-    const s = this.fit(this.shot), r = this.room, fit = this.reach(s), far = fit.far * (1 + 0.018 * still * Math.sin(n * 0.17));
+    const cut = this.fresh, s = this.fit(this.shot), r = this.room, fit = this.reach(s), far = fit.far * (1 + 0.018 * still * Math.sin(n * 0.17));
     const px = this.hand[0].step(this.pointer.x * still, 3.2, 1, dt), py = this.hand[1].step(this.pointer.y * still, 3.2, 1, dt);
     const yaw = (s.yaw + still * (2.6 * Math.sin(n * 0.13) + 1.1 * Math.sin(n * 0.31 + 1)) + px * 2.4) * RAD, pitch = Math.max(-0.2, (s.pitch + still * 0.7 * Math.sin(n * 0.19 + 2) + py * 1.1) * RAD);
     at.set(...s.at); to.set(at.x + Math.sin(yaw) * Math.cos(pitch) * far, Math.max(0.16, at.y + Math.sin(pitch) * far), at.z + Math.cos(yaw) * Math.cos(pitch) * far);
@@ -119,7 +119,7 @@ export class CameraDirector {
     if (Math.abs(cx) + Math.abs(cy) > 1e-3) c.setViewOffset(1000 * aspect, 1000, -cx * 500 * aspect, cy * 500, 1000 * aspect, 1000); else c.clearViewOffset();
     c.updateProjectionMatrix(); c.updateMatrixWorld();
     const want = s.focus ?? c.position.distanceTo(at);
-    this.focus = dt > 0 ? MathUtils.damp(this.focus, want, 3.2, dt) : want;
+    this.focus = dt > 0 && !cut ? MathUtils.damp(this.focus, want, 3.2, dt) : want;
   }
 }
 

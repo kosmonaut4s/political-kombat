@@ -117,10 +117,13 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   lectern.add(wood, arcBox(1.05, 1.1, 0, 1.02, -38, 38, { cz: 0.72, tile: TW, seg: 12 })).add(desk, arcBox(0.62, 1.16, 1.02, 1.07, -42, 42, { cz: 0.72, seg: 12, bottom: true })).add(steel, arcBox(1.1, 1.115, 0.9, 0.93, -38, 38, { cz: 0.72, seg: 12 })).add(line, arcBox(1.1, 1.112, 0.05, 0.075, -37, 37, { cz: 0.72, seg: 12 }));
   lectern.box(dark, 0.5, 0.025, 0.36, { y: 1.09, z: -0.12, rx: -0.12 });
   // the arc above opens towards -z; turn it so that its closed front faces the fighters
-  lectern.stamp(b, { x: 0, z: -6.35, ry: Math.PI });
-  for (const x of [-0.13, 0.13]) microphone(mics, steel, dark, { x, y: 1.07, z: -6.12, len: 0.33, lean: 0.27, side: -x * 0.4, r: 0.024 });
   mics.stamp(b, {});
-  b.box(glowing(d, '#ff4a3c', 2.4), 0.09, 0.03, 0.03, { x: 0.36, y: 1.075, z: -6.02 });
+  // a part of its own with a name: the story begins with its having gone
+  const place = new Builder(d), pult = new Group(), itsMics = new Assembly();
+  lectern.stamp(place, { ry: Math.PI });
+  for (const x of [-0.13, 0.13]) microphone(itsMics, steel, dark, { x, y: 1.07, z: 0.23, len: 0.33, lean: 0.27, side: -x * 0.4, r: 0.024 });
+  itsMics.stamp(place, {}); place.box(glowing(d, '#ff4a3c', 2.4), 0.09, 0.03, 0.03, { x: 0.36, y: 1.075, z: 0.33 }).build(pult);
+  pult.name = 'lectern'; pult.position.z = -6.35; root.add(pult);
 
   // ---------------------------------------------------------------- walls: concrete, glass, galleries
   const pane = canvasTexture(d, 64, 256, (c, w, h) => {
@@ -193,7 +196,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   instances(d, root, new PlaneGeometry(0.21, 0.297).rotateX(-Math.PI / 2), sheet, Math.round(30 * q.density), (_, o) => { o.position.set(rng.range(-9, 9), 0.006 + rng.next() * 0.006, rng.range(-5.4, 3)); o.rotation.y = rng.next() * 6; }).receiveShadow = true;
   const papers = ambient(d, { kind: 'paper', count: 18 * q.particles + 3, box: [18, 7, 6.5], at: [0, 3.6, -5.2], velocity: [0.3, -0.42, 0.05], size: 0.25, color: '#b9c0d4', opacity: 0.95, turbulence: 0.8 });
   const dust = ambient(d, { kind: 'dust', count: 220 * q.particles, box: [16, 5, 9], at: [0, 2.6, -2.5], velocity: [0.05, -0.05, 0.02], size: 0.022, color: '#cfdcff', opacity: 0.5, turbulence: 0.35 });
-  root.add(papers.mesh, dust.mesh);
+  papers.mesh.name = 'papers'; root.add(papers.mesh, dust.mesh);
   const air = [haze(d, noise, '#5f6d92', 40, 9, [0, 0, -13], 0.34, 0.005), ...(q.density > 0.5 ? [haze(d, noise, '#4c5874', 30, 4.2, [0, 0, -7.4], 0.28, 0.008)] : [])];
   for (const h of air) root.add(h.mesh);
   const shafts = lightShafts(d, noise, '#d3dfff', 0.24, [

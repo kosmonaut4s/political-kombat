@@ -25,7 +25,8 @@ function dome(d: Disposer): Group {
         c = mix( c, vec3( 0.16, 0.18, 0.21 ) + uIn * 0.12, max( ribs, rings * 0.85 ) );
         gl_FragColor = vec4( c, 0.96 ); }`,
   }));
-  g.add(new Mesh(d.add(new LatheGeometry(prof, 64)), mat));
+  // by its name a scene of the story finds it and puts the light out
+  const glass = new Mesh(d.add(new LatheGeometry(prof, 64)), mat); glass.name = 'cupola'; g.add(glass);
   const steel = plain(d, { color: '#565d66', roughness: 0.45, metalness: 0.7 });
   const ring = new Mesh(d.add(new TorusGeometry(14.6, 0.45, 8, 64)), steel); ring.rotation.x = Math.PI / 2; g.add(ring);
   const top = new Mesh(d.add(new CylinderGeometry(4.0, 4.4, 0.8, 32)), steel); top.position.y = 17; g.add(top);

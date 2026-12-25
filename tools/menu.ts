@@ -1,4 +1,6 @@
 /** Development tool: runs the stage of the menu and of the story in fixed steps, without the app around it, and prints film strips. */
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700-italic.css';
 import { Vector3 } from 'three';
 import { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId } from '@/game/rendering/quality';
@@ -8,6 +10,10 @@ import { Theatre } from '@/game/cinematic/Theatre';
 import type { Framing, Room } from '@/game/cinematic/CameraDirector';
 import { MenuStage, type Mood } from '@/game/cinematic/MenuStage';
 import type { ArenaId } from '@/game/arenas/types';
+import { BARS, Cutscene } from '@/game/cinematic/Cutscene';
+import { type ThingId, THINGS, Workshop } from '@/game/cinematic/things';
+import { STORY } from '@/game/modes/story';
+import { SCENES } from '@/game/modes/scenes';
 
 interface Strip {
   w: number; h: number; cols: number; quality?: QualityId;
@@ -22,7 +28,7 @@ const gr = new GameRenderer(canvas);
 const STEP = 1 / 60;
 
 function size(o: Strip) { canvas.style.width = `${o.w}px`; canvas.style.height = `${o.h}px`; if (o.quality && gr.setting !== o.quality) gr.setQuality(o.quality); gr.resize(true); }
-export async function shoot(o: Strip, step: (dt: number) => void, draw: () => void, label: () => string) {
+export async function shoot(o: Strip, step: (dt: number) => void, draw: () => void, label: () => string, over?: (g: CanvasRenderingContext2D) => void) {
   const c = o.crop ?? [0, 0, o.w, o.h], sheet = document.createElement('canvas'), rows = Math.ceil(o.count / o.cols);
   sheet.width = o.cols * c[2]; sheet.height = rows * c[3];
   const g = sheet.getContext('2d')!, info: string[] = [];
@@ -34,6 +40,7 @@ export async function shoot(o: Strip, step: (dt: number) => void, draw: () => vo
     draw();
     const s = canvas.width / o.w;
     g.drawImage(canvas, c[0] * s, c[1] * s, c[2] * s, c[3] * s, (i % o.cols) * c[2], Math.floor(i / o.cols) * c[3], c[2], c[3]);
+    if (over) { g.save(); g.translate((i % o.cols) * c[2] - c[0], Math.floor(i / o.cols) * c[3] - c[1]); over(g); g.restore(); }
     g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(`${t.toFixed(2)} ${label()}`, (i % o.cols) * c[2] + 5, Math.floor(i / o.cols) * c[3] + 15);
     info.push(`${t.toFixed(2)} ${label()}`);
     await new Promise((r) => setTimeout(r, 0));
@@ -91,6 +98,70 @@ async function look(o: Look) {
   th.dispose();
   return r;
 }
+interface Things { w: number; h: number; cols: number; quality?: QualityId; arena?: ArenaId; show: { id: ThingId; k?: number; cam: Framing; light?: number }[] }
+/** Things of the story, one by one on an empty stage. */
+async function things(o: Things) {
+  size({ ...o, every: 1, count: 1 });
+  const th = await Theatre.open(gr, { arena: o.arena ?? 'kanzleramt', first: o.show[0].cam }), shop = await Workshop.open(gr.quality), made = o.show.map((s) => { const t = THINGS[s.id](shop) as import('@/game/cinematic/things').Thing; th.scene.add(t.object); t.object.visible = false; if (s.k !== undefined) t.set?.(s.k); return t; });
+  let n = 0;
+  const r = await shoot({ ...o, every: 40 * STEP, count: o.show.length }, (dt) => { const i = Math.min(n, made.length - 1); made.forEach((m, j) => { m.object.visible = j === i; }); if (o.show[i].k !== undefined) made[i].set?.(o.show[i].k!); th.env.weather = { ...th.env.weather, light: o.show[i].light ?? 1 }; th.env.snap(); made[i].update?.(th.time, dt, th); th.director.go(o.show[i].cam, { cut: true }); th.update(dt); }, () => { th.draw(); n++; }, () => o.show[Math.min(n, o.show.length) - 1]?.id ?? '');
+  th.dispose(); shop.dispose();
+  return r;
+}
+interface SceneShot { w: number; h: number; cols: number; quality?: QualityId; chapter: number; part: 'before' | 'after'; hero?: string; outfit?: number; /** pictures: seconds of the whole scene, or [paragraph, seconds] */ at?: (number | [number, number])[]; every?: number; count?: number; skip?: number; skipAt?: number; nextAt?: number[] }
+/** A scene of the story. */
+async function scene(o: SceneShot) {
+  const strip: Strip = { w: o.w, h: o.h, cols: o.cols, quality: o.quality, every: o.every ?? 1, count: o.count ?? o.at?.length ?? 24, skip: o.skip };
+  size(strip);
+  const c = STORY[o.chapter - 1], sounds: string[] = [], s = await Cutscene.open(gr, { plan: SCENES[o.chapter - 1][o.part], text: c[o.part], arena: c.arena, hero: { id: o.hero ?? 'pistorius', outfit: o.outfit }, rival: { id: c.opponent }, sound: (id) => { sounds.push(id); } });
+  let t = 0, skipped = false; const nexts = [...(o.nextAt ?? [])], step = (dt: number) => { t += dt; if (o.skipAt !== undefined && t >= o.skipAt && !skipped) { skipped = true; s.skip(); } if (nexts.length && t >= nexts[0]) { nexts.shift(); s.next(); } s.update(dt); };
+  const label = () => `${s.beat + 1}`;
+  // bars and subtitles as the app shows them
+  const over = (g: CanvasRenderingContext2D) => {
+    g.fillStyle = 'rgba(0,0,0,.86)'; g.fillRect(0, 0, o.w, o.h * BARS.top * 0.9); g.fillRect(0, o.h * (1 - BARS.bottom * 0.94), o.w, o.h);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `600 ${o.h * 0.05}px "Barlow Condensed", sans-serif`;
+    const words = (s.line ?? '').split(' '), rows = ['']; for (const w of words) { if (g.measureText(`${rows[rows.length - 1]} ${w}`).width > o.w * 0.8) rows.push(''); rows[rows.length - 1] += ` ${w}`; }
+    rows.forEach((x, i) => g.fillText(x, o.w / 2, o.h * (1 - BARS.bottom * 0.5 + (i - (rows.length - 1) / 2) * 0.058 + 0.015)));
+  };
+  let r;
+  if (o.at) {
+    let i = 0, from = 0, last = 0;
+    r = await shoot({ ...strip, every: 1e-9, skip: 0 }, () => undefined, () => { const w = o.at![i++]; const until = () => (Array.isArray(w) ? s.done || s.beat > w[0] - 1 || (s.beat === w[0] - 1 && t - from >= w[1]) : t >= w); while (!until()) { step(STEP); if (s.beat !== last) { last = s.beat; from = t; } } s.draw(); }, () => `${t.toFixed(1)} ${label()}`, over);
+  } else r = await shoot(strip, step, () => s.draw(), label, over);
+  const info = { ...r.info, seconds: +t.toFixed(1), beat: s.beat, done: s.done, sounds: sounds.join(' ').slice(0, 200) };
+  s.dispose();
+  return { url: r.url, info };
+}
+/** Runs scenes without drawing them: do they end the same way when they are skipped, does anybody stand in the camera or in somebody else, and how fast does the camera turn? */
+async function story(o: { chapters?: number[]; parts?: ('before' | 'after')[]; hero?: string }) {
+  size({ w: 320, h: 180, cols: 1, every: 1, count: 1, quality: 'LOW' });
+  const out: string[] = [], v = new Vector3(), w = new Vector3();
+  for (const n of o.chapters ?? STORY.map((_, i) => i + 1)) for (const part of o.parts ?? (['before', 'after'] as const)) {
+    const c = STORY[n - 1], open = () => Cutscene.open(gr, { plan: SCENES[n - 1][part], text: c[part], arena: c.arena, hero: { id: o.hero ?? 'pistorius' }, rival: { id: c.opponent } });
+    const ends: string[] = [], notes: string[] = [];
+    for (const way of ['watched', 'skipped', 'half', 'next'] as const) {
+      const s = await open(); let t = 0, near = 9, close = 9, at = '';
+      const cam = s.theatre.director.cam;
+      while (!s.done && t < 200) {
+        s.update(STEP); t += STEP;
+        if (way === 'skipped' && t > 0.5) s.skip(); if (way === 'half' && s.beat === s.length - 1 && t > 6) s.skip(); if (way === 'next' && Math.floor(t / 2.5) !== Math.floor((t - STEP) / 2.5)) s.next();
+        if (way !== 'watched') continue;
+        const [a, b] = [s.who('hero'), s.who('rival')];
+        if (a?.visible && b?.visible) close = Math.min(close, Math.hypot(a.x - b.x, a.z - b.z));
+        for (const p of [a, b]) if (p?.visible) { const d = p.head(v).distanceTo(cam.position); if (d < near) { near = d; at = `${t.toFixed(1)}s`; } w.set(p.x, 1, p.z); }
+      }
+      // whoever still walks when the last word is said arrives a little later; those who may move as they like are not looked at
+      ends.push(JSON.stringify(s.state()));
+      if (way === 'watched') notes.push(`${t.toFixed(1)}s, Köpfe zur Kamera ${near.toFixed(2)} m (${at}), Abstand der Figuren ${close.toFixed(2)} m`);
+      s.dispose();
+    }
+    const [first, ...others] = ends.map((e) => JSON.parse(e) as Record<string, unknown>), diff: string[] = [];
+    const walkOver = (a: unknown, b: unknown, path: string, way: string) => { if (a && b && typeof a === 'object' && typeof b === 'object') { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) walkOver((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`, way); } else if (a !== b && !(typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 0.02)) diff.push(`${way}${path}: ${String(a)} ≠ ${String(b)}`); };
+    others.forEach((e, i) => walkOver(first, e, '', ['skipped', 'half', 'next'][i]));
+    out.push(`${n} ${part}: ${notes.join(' ')} ${diff.length ? `| ${diff.slice(0, 8).join('; ')}` : '| gleich'}`);
+  }
+  return out;
+}
 /** How far knees are bent and how high the pelvis is while somebody stands in one of the clips. */
 async function knees(o: { ids: string[]; clips: string[] }) {
   size({ w: 200, h: 120, cols: 1, every: 1, count: 1, quality: 'LOW' });
@@ -110,4 +181,4 @@ async function knees(o: { ids: string[]; clips: string[] }) {
   th.dispose();
   return out;
 }
-Object.assign(window, { walk, menu, look, knees, menuReady: true });
+Object.assign(window, { walk, menu, look, knees, things, scene, story, menuReady: true });

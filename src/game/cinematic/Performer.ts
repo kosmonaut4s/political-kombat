@@ -1,4 +1,4 @@
-import { type Scene, Vector3 } from 'three';
+import { type Quaternion, type Scene, Vector3 } from 'three';
 import { type Body, identityTransform } from '@/game/animation/Body';
 import { motion } from '@/game/animation/motion';
 import type { Expression } from '@/game/characters/CharacterModel';
@@ -21,6 +21,8 @@ export interface WalkOrder {
   pace?: number;
   /** direction to turn to at the end, in radians: 0 looks to the camera, +90 degrees to the right of the picture */
   heading?: number;
+  /** a pose the arms keep on the way, for somebody who carries something */
+  arms?: string;
   then?: () => void;
 }
 /** One picture of somebody who is in a fight at the moment, see Bout. */
@@ -186,7 +188,7 @@ export class Performer {
     if (this.act) { this.act.t += dt; if (this.act.t >= this.act.length) { const { then } = this.act; this.act = null; then?.(); } }
     const { act, idle: f } = this, moving = !!this.walkOrder && (this.left(this.walkOrder) > NEARLY || this.speed > 0.5);
     f.sf = this.beat ?? Math.floor(time * 60) % 100000;
-    const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: (time - this.restFrom) * 60 };
+    const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way, arms: this.walkOrder!.arms } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: (time - this.restFrom) * 60 };
     if (!moving && !this.walkOrder) this.way = 0;
     xf.x = this.x - f.x; xf.z = this.z; xf.yaw = round(this.heading - (v.direction * Math.PI) / 2); xf.visible = this.visible;
     const g = this.gaze, to = g instanceof Performer ? g.head(at) : g ?? at.set(this.x + Math.sin(this.heading) * 4, this.eye, this.z + Math.cos(this.heading) * 4);
@@ -203,6 +205,8 @@ export class Performer {
 
   /** Middle of the head on the stage. */
   head(out: Vector3): Vector3 { return this.view.joint('head', out); }
+  /** Where something is that the hand holds: y runs from the little finger to the index finger, z along the fingers. Left and right are those of the pose. */
+  palm(hand: 'l' | 'r', at: Vector3, turn?: Quaternion): Vector3 { const o = this.view.palm(hand); if (turn) o.getWorldQuaternion(turn); return o.getWorldPosition(at); }
   dispose() { this.view.dispose(); }
 }
 const at = new Vector3();

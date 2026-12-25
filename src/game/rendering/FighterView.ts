@@ -76,6 +76,8 @@ export class FighterView {
     }
   }
 
+  /** The frame in which things are held by the pose's left or right hand; a body that faces left is mirrored. */
+  palm(hand: 'l' | 'r'): Group { return this.grip[(hand === 'r') === this.direction > 0 ? 'r' : 'l']; }
   /** World position of a joint after the last update. */
   joint(name: string, out = new Vector3()): Vector3 { return out.copy(this.model.rig.joint(name)).applyMatrix4(this.model.root.matrixWorld); }
   /** interpolated position on stage */
