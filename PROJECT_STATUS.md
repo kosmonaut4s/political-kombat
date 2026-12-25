@@ -35,7 +35,7 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | TypeScript streng, ESLint | ohne Meldung |
 | Logiktests | 642 von 642 |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 31 von 31 |
+| Browser-Tests gegen den fertigen Build | 32 von 32 |
 | Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, Kampf per Touch, Installationsdaten und Offline-Start: 5 von 5 Tests gegen die echte Adresse |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen |
 | Balance, 18.900 Kämpfe Computer gegen Computer | Siegquoten 48 bis 52 % |

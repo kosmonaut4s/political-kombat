@@ -35,7 +35,7 @@
 
 **Entwicklung**
 * Die Bewegungsprüfung misst jetzt auch Zittern und Sprünge der Hüfte
-* 642 Logiktests, 31 Browser-Tests, darunter drei mit nachgebildetem Controller
+* 642 Logiktests, 32 Browser-Tests, darunter vier mit nachgebildetem Controller
 
 Spielstände und Einstellungen aus früheren Fassungen bleiben gültig.
 

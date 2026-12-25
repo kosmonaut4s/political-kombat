@@ -31,21 +31,22 @@ function size(o: Strip) { canvas.style.width = `${o.w}px`; canvas.style.height =
 export async function shoot(o: Strip, step: (dt: number) => void, draw: () => void, label: () => string, over?: (g: CanvasRenderingContext2D) => void) {
   const c = o.crop ?? [0, 0, o.w, o.h], sheet = document.createElement('canvas'), rows = Math.ceil(o.count / o.cols);
   sheet.width = o.cols * c[2]; sheet.height = rows * c[3];
-  const g = sheet.getContext('2d')!, info: string[] = [];
+  const g = sheet.getContext('2d')!, info: string[] = [], tris: number[] = [], calls: number[] = [];
   let t = 0;
   const run = (s: number) => { for (const end = t + s; t < end - 1e-6; t += STEP) step(STEP); };
   run(o.skip ?? 0);
   for (let i = 0; i < o.count; i++) {
     if (i) run(o.every);
     draw();
-    const s = canvas.width / o.w;
+    const s = canvas.width / o.w, f = gr.frameStats();
+    tris.push(f.triangles); calls.push(f.calls);
     g.drawImage(canvas, c[0] * s, c[1] * s, c[2] * s, c[3] * s, (i % o.cols) * c[2], Math.floor(i / o.cols) * c[3], c[2], c[3]);
     if (over) { g.save(); g.translate((i % o.cols) * c[2] - c[0], Math.floor(i / o.cols) * c[3] - c[1]); over(g); g.restore(); }
     g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(`${t.toFixed(2)} ${label()}`, (i % o.cols) * c[2] + 5, Math.floor(i / o.cols) * c[3] + 15);
     info.push(`${t.toFixed(2)} ${label()}`);
     await new Promise((r) => setTimeout(r, 0));
   }
-  return { url: sheet.toDataURL('image/jpeg', 0.9), info: { frames: info.length, tris: gr.frameStats().triangles, calls: gr.frameStats().calls } };
+  return { url: sheet.toDataURL('image/jpeg', 0.9), info: { frames: info.length, tris: [Math.min(...tris), Math.max(...tris)], calls: [Math.min(...calls), Math.max(...calls)] } };
 }
 
 /** A few figures with a list of orders each. */

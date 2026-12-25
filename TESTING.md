@@ -16,7 +16,7 @@
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 31 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Offline-Start, Wechsel auf eine neue Fassung |
+| Browser | `npm run build && npm run test:e2e` | 32 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Offline-Start, Wechsel auf eine neue Fassung |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät, eine Online-Wertung gibt es nicht.
@@ -81,6 +81,17 @@ Außerdem in WebKitGTK 2.52 (gleiche Browserfamilie wie Safari, aber nicht Safar
 Solche Durchläufe haben schon drei Fehler gezeigt, die in Chromium nicht auffielen: grelle Linien (behoben in 0.1.1), einen Hinweis auf eine neue Fassung beim ersten Besuch (behoben in 0.2.0) und einzelne schwarze Bildpunkte am Mund, weil allen fünfzehn Modellen an wenigen Eckpunkten die Oberflächenrichtung fehlt (wird seit 0.5.0 beim Laden repariert).
 
 Ungültige Bildpunkte zählt `window.invalidPixels()` in `tools/arena.html`, in `tools/fight.html` der Schalter `check`. Menü, Story-Szenen und Requisiten zeigt `tools/menu.html` Bild für Bild. SwiftShader zeigt solche Fehler nicht, Mesa schon.
+
+## Zeichenaufwand
+
+Dreiecke und Zeichenaufrufe je Bild, gemessen mit `tools/fight.html` und `tools/menu.html` in Bildgröße eines quer gehaltenen Handys (915×412 Punkte, MEDIUM mit 1,5-facher Auflösung). Das sagt, was ein Gerät zeichnen muss, nicht wie schnell es das schafft.
+
+| Szene | MEDIUM | LOW |
+|---|---|---|
+| Kampf, alle sechs Arenen | 59.000 bis 168.000 Dreiecke, 39 bis 78 Aufrufe | 46.000 bis 130.000 Dreiecke, 28 bis 64 Aufrufe |
+| Hauptmenü mit dreizehn Figuren | 272.000 Dreiecke, 121 Aufrufe | 94.000 Dreiecke, 75 Aufrufe |
+
+Am großen Bildschirm (1920×1080, HIGH) sind es im Kampf rund 212.000 Dreiecke, im Hauptmenü je nach Einstellung der Kamera 246.000 bis 427.000.
 
 ## Nicht geprüft
 

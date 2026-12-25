@@ -14,11 +14,11 @@ const plug = (page: Page) => page.addInitScript(() => {
 });
 const hold = (page: Page, button: number, on: boolean) => page.evaluate(([b, on]) => (window as unknown as { __pad: Held }).__pad.set(b as number, on as boolean), [button, on] as const);
 const stick = (page: Page, x: number, y = 0) => page.evaluate(([x, y]) => (window as unknown as { __pad: Held }).__pad.stick(x, y), [x, y] as const);
-/** Down and up again, each for two pictures. */
-const press = async (page: Page, button: number) => {
-  const pictures = () => page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  await hold(page, button, true); await pictures(); await hold(page, button, false); await pictures();
-};
+/** Down and up again, each for two pictures, one button after the other without a pause. */
+const press = (page: Page, ...buttons: number[]) => page.evaluate(async (list) => {
+  const pad = (window as unknown as { __pad: Held }).__pad, pictures = () => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); });
+  for (const b of list) { pad.set(b, true); await pictures(); pad.set(b, false); await pictures(); }
+}, buttons);
 
 test('gamepad: from the title through both selections into a fight, pause and rematch', async ({ page }) => {
   await plug(page);
@@ -100,5 +100,20 @@ test('gamepad: a button is given another task with the controller itself, B and 
   await expect(page).toHaveURL(/einstellungen/);
   await press(page, B);
   await expect(page.getByTestId('menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('gamepad: whoever knows the way does not have to wait for the menu', async ({ page }) => {
+  await plug(page);
+  const errors = await open(page), rows = page.locator('.agenda-row');
+  await press(page, START);
+  await expect(rows.first()).toBeVisible();
+  // off the marked entry and back to it, and in at once
+  await press(page, DOWN, UP, A);
+  await expect(page.getByText('Einzeldebatte')).toBeVisible();
+  await press(page, DOWN, UP, A);
+  await expect(page.getByTestId('select')).toBeVisible();
+  await press(page, RIGHT, A);
+  await expect(page.getByTestId('select')).toHaveAttribute('data-step', '1');
   expect(errors).toEqual([]);
 });

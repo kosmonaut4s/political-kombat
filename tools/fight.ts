@@ -74,7 +74,7 @@ async function film(o: Film) {
   const a = parse(o.script), b = parse(o.script2), rows = Math.ceil(o.count / o.cols);
   const cr = o.crop ?? [0, 0, 1, 1], tw = Math.round(o.w * cr[2]), th = Math.round(o.h * cr[3]);
   const out = document.createElement('canvas'); out.width = tw * o.cols; out.height = th * rows;
-  const g = out.getContext('2d')!, log: string[] = [];
+  const g = out.getContext('2d')!, log: string[] = [], tris: number[] = [], calls: number[] = [];
   const invalid: Record<string, number> = {};
   let f = 0, drawMs = 0;
   for (; f < (o.skip ?? 0); f++) { if ((o.skip ?? 0) - f > 90 && !/^(ko|fini|over)/.test(s.state.phase)) step(s.state, [a(f), b(f)], s.env); else { s.tick([a(f), b(f)]); s.view.advance(s.state, s.state, 1, 1, 1 / 60); } }
@@ -84,6 +84,7 @@ async function film(o: Film) {
     if (o.look) { s.view.advance(s.state, s.state, 1, 1, 1 / 60); free(s, o.look[i % o.look.length]); s.view.draw(); } else s.view.render(s.state, s.state, 1, 1, 1 / 60);
     g.drawImage(canvas, canvas.width * cr[0], canvas.height * cr[1], canvas.width * cr[2], canvas.height * cr[3], (i % o.cols) * tw, Math.floor(i / o.cols) * th, tw, th);
     drawMs += performance.now() - t;
+    tris.push(gr.frameStats().triangles); calls.push(gr.frameStats().calls);
     if (o.check) { const v = s.view as unknown as { scene: Scene; camera: { cam: Camera } }, bad = invalidPixels(gr, v.scene, v.camera.cam); for (const [k, n] of Object.entries(bad.guilty)) invalid[k] = Math.max(invalid[k] ?? 0, n); if (bad.total) invalid.pictures = (invalid.pictures ?? 0) + 1; }
     const m = s.state;
     g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(`${f} ${m.phase} ${m.f[0].state}${m.f[0].move ? ':' + m.f[0].move : ''} | ${m.f[1].state}${m.f[1].move ? ':' + m.f[1].move : ''}`, (i % o.cols) * tw + 5, Math.floor(i / o.cols) * th + 13);
@@ -91,7 +92,7 @@ async function film(o: Film) {
   }
   let bench = 0;
   if (o.bench) { const t = performance.now(); for (let i = 0; i < o.bench; i++) { s.tick([0, 0]); s.view.render(s.state, s.state, 1, 1, 1 / 60); } gr.gl.getContext().finish(); bench = (performance.now() - t) / o.bench; }
-  return { url: out.toDataURL('image/png'), info: { invalid, phases: [...new Set(log)].join(' '), loadMs, drawMs: Math.round(drawMs / o.count), bench: Math.round(bench * 10) / 10, phase: s.state.phase, hp: s.state.f.map((x) => x.hp), ...gr.frameStats() } };
+  return { url: out.toDataURL('image/png'), info: { invalid, phases: [...new Set(log)].join(' '), loadMs, drawMs: Math.round(drawMs / o.count), bench: Math.round(bench * 10) / 10, phase: s.state.phase, hp: s.state.f.map((x) => x.hp), quality: gr.frameStats().quality, tris: [Math.min(...tris), Math.max(...tris)], calls: [Math.min(...calls), Math.max(...calls)] } };
 }
 /** The nine points of a move at which the reference pictures of the effect lab were taken: phase and progress in it. */
 const MARKS = [['start', 0.35], ['start', 0.7], ['start', 0.95], ['contact', 0.08], ['contact', 0.3], ['contact', 0.6], ['contact', 0.92], ['end', 0.25], ['end', 0.6]] as const;

@@ -83,6 +83,8 @@ export function startMenuNav() {
       if (el) { el.focus(); deaf = now + CALM; if (fresh & 32) back?.(); return; }
     }
     if (!m) return;
+    // whoever moves on has seen where they are
+    if (fresh & 15) deaf = 0;
     const again = dirs && now - since > 380 + repeat * 110;
     if (again) repeat++;
     const go = again ? dirs : fresh;
