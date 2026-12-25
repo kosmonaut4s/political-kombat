@@ -10,15 +10,15 @@ interface LiveFight {
 }
 
 export const SETTINGS_KEY = 'political-kombat/settings/1';
-/** Opens the game with low graphics (software rendering) and fails on any uncaught error. */
-export async function open(page: Page, settings: Record<string, unknown> = {}) {
+/** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there. */
+export async function open(page: Page, settings: Record<string, unknown> = {}, at = { path: '', shows: 'title' }) {
   const errors: string[] = [];
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
   // what the game itself has to say belongs into the report of a test that fails
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
-  await page.goto('./?debug');
-  await expect(page.getByTestId('title')).toBeVisible();
+  await page.goto(`./?debug${at.path}`);
+  await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;
 }
 export const live = (page: Page) => expect(page.getByTestId('fight')).toHaveAttribute('data-status', 'live', { timeout: process.env.CI ? 120_000 : 60_000 });

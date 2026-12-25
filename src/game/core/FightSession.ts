@@ -6,6 +6,7 @@ import type { CameraFeel } from '@/game/camera/FightCamera';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter } from '@/game/characters/roster';
 import type { CharacterConfig } from '@/game/characters/types';
+import { INTRO } from '@/game/combat/constants';
 import { cloneState, createMatch, perform, step } from '@/game/combat/sim';
 import { Btn, type MatchRules, type MatchState, type SimEnv, type SimEvent } from '@/game/combat/types';
 import { WORLD_IDS } from '@/game/effects/world/moves';
@@ -25,6 +26,8 @@ export interface FightConfig {
   seed: number;
   /** jump straight into the fight */
   skipIntro?: boolean;
+  /** both have been introduced already, in a scene of the story: the entrance begins with the look they give each other */
+  met?: boolean;
 }
 /** Receives every simulated frame. Implementations write to the DOM directly, React is not involved. */
 export interface FightObserver {
@@ -74,6 +77,7 @@ export class FightSession {
     this.configs = [getCharacter(config.players[0].id), getCharacter(config.players[1].id)];
     this.env = { def: [buildFighterDef(this.configs[0]), buildFighterDef(this.configs[1])], rules: config.rules };
     this.state = createMatch(this.env, config.skipIntro ? 'announce' : 'intro');
+    if (config.met && !config.skipIntro) this.state.pf = INTRO.stare - 1;
     this.prev = cloneState(this.state);
     this.ai = config.players.map((p, i) => (p.control === 'human' ? null : new AiController(this.env.def[i], p.skill, config.seed + i * 977)));
   }

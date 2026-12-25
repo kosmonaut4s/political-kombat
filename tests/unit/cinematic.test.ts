@@ -78,6 +78,22 @@ describe('entrance', () => {
     st.tick(0, 0); expect(st.s.phase).toBe('announce');
     for (const i of [0, 1] as const) expect(st.p[i].joint('head', now).distanceTo(last[i]), 'Übergabe an den Kampf').toBeLessThan(0.05);
   });
+  it('whoever has met already only gives the other a look', () => {
+    const st = new Stage(new Puppet('merkel'), new Puppet('trump'), 2.7, undefined, 'intro'), run = st.entrance!, last = [new Vector3(), new Vector3()], now = new Vector3();
+    st.s.pf = INTRO.stare - 1;
+    for (let f = INTRO.stare; f < INTRO.end; f++) {
+      st.tick(0, 0);
+      for (const i of [0, 1] as const) {
+        const p = run.pair[i]; expect(p.visible && !p.walking, `${p.id} Bild ${f}`).toBe(true); expect(Math.abs(p.x - st.s.f[i].x), `${p.id} Ort`).toBeLessThan(0.035);
+        if (f % 4 || f < INTRO.stare + 8 || (i ? f < INTRO.answer : f >= INTRO.answer)) continue;
+        cam.fov = run.shot.fov; cam.position.copy(run.shot.position); cam.lookAt(run.shot.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); p.head(inPicture).project(cam);
+        expect(Math.abs(inPicture.x), `${p.id} Bild ${f} seitlich`).toBeLessThan(0.8); expect(Math.abs(inPicture.y), `${p.id} Bild ${f} hoch`).toBeLessThan(0.86);
+      }
+    }
+    for (const i of [0, 1] as const) { expect(run.pair[i].guard && !run.pair[i].playing).toBe(true); st.p[i].joint('head', last[i]); }
+    st.tick(0, 0); expect(st.s.phase).toBe('announce');
+    for (const i of [0, 1] as const) expect(st.p[i].joint('head', now).distanceTo(last[i]), 'Übergabe an den Kampf').toBeLessThan(0.05);
+  });
 });
 
 describe('presentation', () => {

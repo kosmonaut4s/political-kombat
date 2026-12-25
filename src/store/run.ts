@@ -30,8 +30,8 @@ interface RunStore {
   setMode(m: ModeId): void;
   pick(player: 0 | 1, p: Pick): void;
   setArena(a: ArenaChoice): void;
-  /** starts a versus or training fight, or the first fight of a longer mode */
-  begin(chapter?: number): void;
+  /** starts a versus or training fight, or the first fight of a longer mode; `met`: a scene of the story has just introduced both */
+  begin(chapter?: number, met?: boolean): void;
   /** Enters the result of the finished fight into the running mode. */
   finish(won: boolean, wins: [number, number], health: number): void;
   /** prepares the next (or the repeated) fight */
@@ -76,13 +76,13 @@ export const useRun = create<RunStore>()((set, get) => ({
   setMode: (mode) => set({ mode, run: null, fight: null }),
   pick: (player, p) => set(player ? { p2: p } : { p1: p }),
   setArena: (arena) => set({ arena }),
-  begin: (chapter = 0) => {
+  begin: (chapter = 0, met = false) => {
     const { mode, p1, p2, arena } = get(), seed = newSeed(), d = useSettings.getState().game.difficulty;
     const run: Run = mode === 'arcade' ? { mode, seed, stages: arcadeStages(p1.id, d, seed), stage: 0, losses: 0 }
       : mode === 'survival' ? { mode, seed, won: 0, health: 1, over: false }
         : mode === 'tournament' ? { mode, cup: createTournament(p1.id, d, seed) }
           : mode === 'story' ? { mode, chapter, won: false } : { mode };
-    set({ run, fight: fightFor(run, p1, p2, arena) });
+    set({ run, fight: { ...fightFor(run, p1, p2, arena), met } });
   },
   finish: (won, wins, health) => {
     const { run } = get();
@@ -92,5 +92,10 @@ export const useRun = create<RunStore>()((set, get) => ({
     if (run.mode === 'tournament') set({ run: { ...run, cup: advanceTournament(run.cup, won, wins) } });
     if (run.mode === 'story') set({ run: { ...run, won } });
   },
-  next: () => { const { run, p1, p2, arena } = get(); if (run) set({ fight: fightFor(run, p1, p2, arena) }); },
+  next: () => {
+    const { run, p1, p2, arena, fight: last } = get(); if (!run) return;
+    // whoever meets again at once has been introduced already
+    const fight = fightFor(run, p1, p2, arena), met = !!last && last.arena === fight.arena && last.players.every((p, i) => p.id === fight.players[i].id);
+    set({ fight: { ...fight, met } });
+  },
 }));

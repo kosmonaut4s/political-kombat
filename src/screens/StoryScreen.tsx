@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { cinematics } from '@/app/liveMenu';
+import { CutsceneView } from '@/components/CutsceneView';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Icon } from '@/components/ui/Icons';
 import { Screen } from '@/components/ui/Screen';
@@ -15,16 +17,24 @@ import { useSettings } from '@/store/settings';
 
 const rule = (c: (typeof STORY)[number]): string | undefined => c.twist?.label ?? (isBoss(c.opponent) ? 'Bosskampf: mehr Gesundheit und eine Wutphase pro Runde' : undefined);
 
-/** Chapter list and narrator. The text belongs to the narrator alone, no character is quoted. */
+/**
+ * Chapter list and narrator. The text belongs to the narrator alone, no character is quoted. Where the device has a stage for it, the chapters
+ * are told in scenes; otherwise, and with calm display, the same text is there to be read.
+ */
 export function StoryScreen() {
   const go = useNavigate(), run = useRun(), done = useProgress((s) => s.story), fictional = useSettings((s) => s.game.fictional);
   const after = run.run?.mode === 'story' && run.run.won ? run.run.chapter : null;
   const [cur, setCur] = useState(after ?? Math.min(done, STORY.length - 1)), [part, setPart] = useState<'list' | 'before' | 'after'>(after === null ? 'list' : 'after');
   const c = STORY[cur], hero = getCharacter(run.p1.id), last = cur === STORY.length - 1;
+  const calm = useSettings((s) => s.graphics.reducedMotion), [film, setFilm] = useState(() => cinematics.allowed), noFilm = useCallback(() => setFilm(false), []), filmed = film && !calm && part !== 'list';
   useMusic('story');
   const back = useCallback(() => { if (part === 'list') void go('/menue'); else { useRun.setState({ run: null }); setPart('list'); } }, [go, part]);
-  const fight = () => { run.setMode('story'); useRun.getState().begin(cur); void go('/live'); };
+  const fight = () => { run.setMode('story'); useRun.getState().begin(cur, filmed); void go('/live'); };
   const paragraphs = part === 'after' ? c.after : c.before;
+  const onward = part === 'before' ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} data-sound="start" onClick={fight} data-testid="story-fight">Zum Kampf</button>
+    : last ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={back}>Sitzung schließen</button>
+      : <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={() => { useRun.setState({ run: null }); setCur(cur + 1); setPart('before'); }}>Nächstes Kapitel</button>;
+  if (filmed) return <CutsceneView key={`${cur}-${part}`} chapter={cur} part={part} hero={run.p1} onBack={back} onFail={noFilm}>{part === 'before' && rule(c) && <p className="label rule">{rule(c)}</p>}{onward}</CutsceneView>;
   return (
     <Screen title={part === 'list' ? STORY_TITLE : c.title} sub={part === 'list' ? 'Ein Fall in zehn Kapiteln' : part === 'after' ? `Kapitel ${cur + 1} · abgeschlossen` : `Kapitel ${cur + 1} von ${STORY.length} · ${getArena(c.arena).name}`} onBack={back}>
       <div className="absolute inset-0 -z-10 overflow-hidden bg-ink" aria-hidden="true"><img key={c.arena} src={arenaUrl(c.arena)} alt="" className="drift size-full object-cover" /><div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_9_12/0.95),rgb(8_9_12/0.72)_55%,rgb(8_9_12/0.35))]" /></div>
@@ -56,11 +66,7 @@ export function StoryScreen() {
             {paragraphs.map((t, i) => <p key={i} className="slide mb-3 text-[clamp(1rem,2.9vh,1.3rem)] leading-relaxed text-paper" style={{ '--i': i * 6 } as React.CSSProperties}>{t}</p>)}
             {part === 'before' && rule(c) && <p className="label mb-3 border-l-4 border-gold pl-3 text-[1.05rem] text-gold">{rule(c)}</p>}
           </div>
-          <div className="mt-2 flex flex-wrap gap-3">
-            {part === 'before' ? <button type="button" className="btn btn-red" data-autofocus="" data-sound="start" onClick={fight} data-testid="story-fight">Zum Kampf</button>
-              : last ? <button type="button" className="btn btn-red" data-autofocus="" onClick={back}>Sitzung schließen</button>
-                : <button type="button" className="btn btn-red" data-autofocus="" onClick={() => { useRun.setState({ run: null }); setCur(cur + 1); setPart('before'); }}>Nächstes Kapitel</button>}
-          </div>
+          <div className="mt-2 flex flex-wrap gap-3">{onward}</div>
         </div>
       )}
     </Screen>

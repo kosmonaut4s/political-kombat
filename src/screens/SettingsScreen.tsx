@@ -37,7 +37,7 @@ function Graphics() {
   return (
     <>
       <Field label="Qualität" hint="Auto misst die Bildrate und senkt die Stufe, wenn es ruckelt."><Choice label="Qualität" value={g.quality} options={QUALITY} onChange={(quality) => set({ quality })} /></Field>
-      <Field label="Lebendiges Menü" hint="Bewegte Figuren hinter den Menüs. Auto lässt sie weg, wo Gerät oder Verbindung dafür zu schwach sind; gilt ab dem nächsten Start."><Choice label="Lebendiges Menü" value={g.liveMenu} options={STAGE} onChange={(liveMenu) => set({ liveMenu })} /></Field>
+      <Field label="Lebendiges Menü" hint="Bewegte Figuren hinter den Menüs und die Story als 3D-Szenen. Auto lässt beides weg, wo Gerät oder Verbindung dafür zu schwach sind; gilt ab dem nächsten Start."><Choice label="Lebendiges Menü" value={g.liveMenu} options={STAGE} onChange={(liveMenu) => set({ liveMenu })} /></Field>
       <Field label="Bildrate anzeigen"><Toggle label="Bildrate anzeigen" value={g.showFps} onChange={(showFps) => set({ showFps })} /></Field>
       <Field label="Kameraabstand"><Range label="Kameraabstand" min={0.85} max={1.3} step={0.05} value={g.distance} onChange={(distance) => set({ distance })} /></Field>
       <Field label="Kamerawackeln"><Range label="Kamerawackeln" value={g.shake} onChange={(shake) => set({ shake })} /></Field>
@@ -54,7 +54,7 @@ function Sound() {
       <Field label="Musik"><Range label="Musik" value={a.music} onChange={(music) => set({ music })} /></Field>
       <Field label="Effekte"><Range label="Effekte" value={a.sfx} onChange={(sfx) => { set({ sfx }); audio.play('hitHeavy'); }} /></Field>
       <Field label="Stimmen" hint="Synthetische Rufe ohne Worte"><Range label="Stimmen" value={a.voice} onChange={(voice) => { set({ voice }); audio.effort(140, 'light'); }} /></Field>
-      <Field label="Ansage" hint={announcerAvailable() ? 'Liest Runden und Ergebnisse mit der Computerstimme Deines Geräts vor.' : 'Dieser Browser hat keine Sprachausgabe.'}>{announcerAvailable() && <Toggle label="Ansage" value={a.announcer} onChange={(announcer) => { set({ announcer }); if (announcer) setTimeout(() => announce('Debatte eröffnet!'), 50); }} />}</Field>
+      <Field label="Ansage" hint={announcerAvailable() ? 'Liest Runden, Ergebnisse und die Story mit der Computerstimme Deines Geräts vor.' : 'Dieser Browser hat keine Sprachausgabe.'}>{announcerAvailable() && <Toggle label="Ansage" value={a.announcer} onChange={(announcer) => { set({ announcer }); if (announcer) setTimeout(() => announce('Debatte eröffnet!'), 50); }} />}</Field>
     </>
   );
 }

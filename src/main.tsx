@@ -6,6 +6,7 @@ import { router } from '@/app/router';
 import '@/styles/index.css';
 import '@/styles/hud.css';
 import '@/styles/lab.css';
+import '@/styles/film.css';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /></StrictMode>);
 startPwa();

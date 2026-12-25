@@ -15,7 +15,7 @@ import type { Performer } from './Performer';
 import { Theatre } from './Theatre';
 import { type Thing, type ThingId, THINGS, Workshop } from './things';
 import { type Cue, ease, Timeline } from './Timeline';
-import { Quaternion, Vector3 } from 'three';
+import { MathUtils, Quaternion, Vector3 } from 'three';
 
 /** Who somebody is in a scene. The player chooses the hero, the chapter names the rival. */
 export type Role = 'hero' | 'rival';
@@ -97,6 +97,8 @@ export interface CutsceneOptions {
 const RAD = Math.PI / 180;
 /** Bars above and below, the lower one with the subtitles on it: what matters is shown between them. */
 export const BARS = { top: 0.075, bottom: 0.17 } as const;
+/** How much of the width of a shot is shown in an upright picture at least, and how much further away the camera may stand for it. */
+const NARROW = 0.72, FURTHER = 1.5;
 const HOW = { soft: ease, even: (u: number) => u, fall: (u: number) => u * u, out: (u: number) => 1 - (1 - u) ** 3, bounce: (u: number) => { const v = u / 0.62; return v < 1 ? v * v : 1 - 0.14 * Math.sin(((u - 0.62) / 0.38) * Math.PI) * (1 - u) * 2.2; } } as const;
 const eyes = new Vector3(), pa = new Vector3(), pb = new Vector3(), qa = new Quaternion();
 
@@ -112,8 +114,8 @@ export class Cutscene {
   readonly length: number;
   /** paragraph that is being told; as many as there are when the scene is over */
   beat = -1;
-  paused = false;
   done = false;
+  private halted = false;
   private o: CutsceneOptions;
   private shop: Workshop;
   private props = new Map<string, Prop>();
@@ -171,6 +173,11 @@ export class Cutscene {
   }
 
   who(role: Role): Performer | undefined { return this.cast[role]; }
+  get paused(): boolean { return this.halted; }
+  /** Everything stands still, the narrator too. */
+  pause(on: boolean) { if (on === this.halted) return; this.halted = on; if (!this.done) this.talk.hush(on); }
+  /** The device cannot keep up: what is out of focus is what nobody misses. */
+  spare() { this.theatre.blur = 0; }
   /** What the narrator is saying. */
   get line(): string | null { return this.talk.line; }
   private stand(role: Role, s: Partial<Standing>) {
@@ -266,13 +273,26 @@ export class Cutscene {
   private step = 0;
   /** Where a shot is at the moment. */
   private resolve(s: Shot): Framing {
-    const p = s.of && this.cast[s.of];
-    if (!p) return s;
-    const move = (at: V3): [number, number, number] => [p.x + at[0], p.head(eyes).y * 0.25 + p.eye * 0.75 + at[1], p.z + at[2]];
-    return { ...s, at: move(s.at), up: s.up && { ...s.up, ...(s.up.at ? { at: move(s.up.at) } : {}) } };
+    const p = s.of && this.cast[s.of], move = (at: V3): [number, number, number] => (p ? [p.x + at[0], p.head(eyes).y * 0.25 + p.eye * 0.75 + at[1], p.z + at[2]] : [...at]);
+    const f: Framing = p ? { ...s, at: move(s.at), up: s.up && { ...s.up, ...(s.up.at ? { at: move(s.up.at) } : {}) } } : s;
+    return this.theatre.director.upright ? { ...f, up: { ...this.narrow({ ...f, ...f.up }), ...f.up } } : f;
+  }
+  /**
+   * An upright picture has little room beside what matters: it is taken from nearer, but whoever is well inside of the shot stays in it. And the
+   * camera takes a wider angle rather than backing into the wall.
+   */
+  private narrow(f: Framing): Partial<Framing> {
+    const yaw = f.yaw * RAD, far = (FURTHER * Math.max(f.wide / 3.55, f.high / 1.51)) / Math.tan((f.fov * RAD) / 2), least = f.wide * NARROW;
+    let wide = least;
+    for (const role of ['hero', 'rival'] as const) {
+      const p = this.cast[role]; if (!p?.visible) continue;
+      const x = p.x - f.at[0], z = p.z - f.at[2], near = far - x * Math.sin(yaw) - z * Math.cos(yaw), off = (Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw)) * far) / Math.max(0.5, near);
+      wide = Math.max(wide, least + (Math.min(1.12 * f.wide, 2 * off + 0.64) - least) * (1 - MathUtils.smoothstep((2 * off) / f.wide, 0.86, 1.08)));
+    }
+    return { wide, reach: far };
   }
   update(dt: number) {
-    if (this.paused) return;
+    if (this.halted) return;
     this.step = dt;
     if (!this.done) {
       // the picture waits for a voice that needs longer

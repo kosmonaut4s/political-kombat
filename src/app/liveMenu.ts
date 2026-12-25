@@ -42,6 +42,14 @@ class CinematicManager {
   private giveBack: (() => void) | null = null;
   private opened = false;
 
+  /** May something be staged here? Asked before anything is loaded; that a device cannot do it only shows once the renderer runs. */
+  get allowed(): boolean {
+    const { liveMenu } = useSettings.getState().graphics, net = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    return liveMenu === 'ON' || (liveMenu === 'AUTO' && !net?.saveData && !this.broken);
+  }
+  /** Whoever wants to stage something with this renderer: is it up to it? */
+  suits(gr: GameRenderer): boolean { if (useSettings.getState().graphics.liveMenu !== 'AUTO' || !gr.software) return true; this.broken = true; return false; }
+
   /** A screen wants the stage. The function that comes back says that it does not any more. */
   enter(): () => void {
     this.wanted = true;
@@ -70,14 +78,14 @@ class CinematicManager {
   close() { this.wanted = false; if (this.raf) this.rest(); clearTimeout(this.closing); this.stage?.dispose(); this.stage = null; }
 
   private async load() {
-    const g = useSettings.getState().graphics, net = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (this.loading || this.broken || g.liveMenu === 'OFF' || (g.liveMenu === 'AUTO' && net?.saveData)) return;
+    const g = useSettings.getState().graphics;
+    if (this.loading || this.broken || !this.allowed) return;
     this.loading = true;
     try {
       // first the menu itself, then what stands behind it
       await new Promise((r) => setTimeout(r, 120));
       const [gr, { MenuStage }] = await Promise.all([getRenderer(), import('@/game/cinematic/MenuStage')]);
-      if (g.liveMenu === 'AUTO' && gr.software) { this.broken = true; return; }
+      if (!this.suits(gr)) return;
       if (!this.wanted) return;
       const level = gr.quality.id, stage = await MenuStage.open(gr, { calm: g.reducedMotion, sound: (id, gain = 1, pan = 0) => audio.play(id, { gain: gain * this.loudness(), pan }), mood: this.mood });
       if (!this.wanted || gr.quality.id !== level) { stage.dispose(); return; }

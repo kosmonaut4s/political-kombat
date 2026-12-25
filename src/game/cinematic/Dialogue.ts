@@ -69,5 +69,7 @@ export class DialogueController {
     if (later && t >= later.at) { this.next++; this.waited = 0; this.line = later.text; this.voice?.say(later.text); }
     return true;
   }
+  /** The voice falls silent with a picture that stands still, and begins its sentence again when it goes on. */
+  hush(on: boolean) { if (on) this.voice?.stop(); else if (this.line) this.voice?.say(this.line); }
   stop() { this.line = null; this.next = this.lines.length; this.voice?.stop(); }
 }

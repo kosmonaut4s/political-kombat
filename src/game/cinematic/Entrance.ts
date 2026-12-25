@@ -106,6 +106,7 @@ export class Entrance {
 
   /** `frame` counts from the beginning of the phase and may lie between two; `beats` is what the simulation counts for the stance of each. */
   update(frame: number, time: number, beats: readonly [number, number]) {
+    if (this.frame < 0 && frame > INTRO.second) this.stand();
     const dt = Math.max(0, Math.min(0.1, (frame - Math.max(0, this.frame)) / 60));
     this.frame = frame;
     const [a, b] = this.pair, scene = frame < INTRO.first ? 'place' : frame < INTRO.second ? 'first' : frame < INTRO.stare ? 'second' : frame < INTRO.answer ? 'stare' : 'answer';
@@ -131,6 +132,14 @@ export class Entrance {
     this.film(frame, scene);
   }
 
+  /** Nobody needs to come in any more: both stand where their way would have ended. */
+  private stand() {
+    for (const i of [0, 1] as const) {
+      const p = this.pair[i];
+      for (const k of ['seen', 'walk', 'name', 'look']) this.done.add(`${k}${i}`);
+      p.place(this.to[i], 0, ((i ? -1 : 1) * (ENTRIES[p.id].open ?? 36) * Math.PI) / 180); p.visible = true; p.gaze = this.pair[i ? 0 : 1];
+    }
+  }
   private gesture(i: 0 | 1, id: string) { const p = this.pair[i], from = LATE[id] ?? 0; p.play(id, { from, seconds: Math.min(gestureLength(id, p.view.body.anim.stance) - from, 1.45) }); }
 
   /** The way in, and the pose at its end. */

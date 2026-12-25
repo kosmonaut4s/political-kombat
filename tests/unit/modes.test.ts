@@ -57,6 +57,14 @@ describe('running mode', () => {
     useRun.getState().next();
     expect(useRun.getState().fight!.players[1].id).not.toBe(first);
   });
+  it('nobody is introduced twice: neither after a scene of the story nor in a rematch', () => {
+    const { begin, setMode, next, finish, pick } = useRun.getState(), met = () => useRun.getState().fight!.met;
+    setMode('story'); begin(2); expect(met()).toBe(false); begin(2, true); expect(met()).toBe(true);
+    finish(false, [0, 2], 0); next(); expect(met()).toBe(true);
+    setMode('versus'); begin(); expect(met()).toBe(false); next(); expect(met()).toBe(true);
+    pick(1, { id: 'soeder', outfit: 0 }); next(); expect(met()).toBe(false);
+    setMode('arcade'); begin(); finish(true, [2, 0], 1); next(); expect(met()).toBe(false);
+  });
   it('survival carries the remaining health over', () => {
     useRun.getState().setMode('survival');
     useRun.getState().begin();
