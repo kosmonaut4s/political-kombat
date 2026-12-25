@@ -38,7 +38,7 @@ export function useCutscene(chapter: number, part: 'before' | 'after', hero: Pic
         const rival = fightFor({ mode: 'story', chapter: n, won: false }, me, me, c.arena).players[1];
         const s = await Cutscene.open(gr, {
           plan: SCENES[n][which], text: c[which], arena: c.arena, hero: me, rival, voice: narrator(), seed: 5 + n,
-          sound: (id, gain = 1, pan = 0) => audio.play(id, { gain, pan }),
+          sound: (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain, pan, rate }),
         });
         if (gone) { s.dispose(); return; }
         const sync = () => { const now = `${s.done}|${s.paused}|${s.line}`; if (now !== seen) { seen = now; setFilm({ state: s.done ? 'over' : 'playing', line: s.line, paused: s.paused }); } };

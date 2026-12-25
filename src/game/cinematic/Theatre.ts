@@ -12,6 +12,7 @@ import { CameraDirector, type Framing } from './CameraDirector';
 import { EnvironmentController } from './environment';
 import { IdleController } from './idle';
 import { type Block, Performer } from './Performer';
+import { Steps } from './Steps';
 
 export interface TheatreOptions {
   arena: ArenaId;
@@ -26,6 +27,8 @@ export interface TheatreOptions {
 
 /** Largest texture of a figure that is only seen from afar. */
 const FAR_TEXTURE = 512;
+/** metres from the camera at which a step sounds as loud as in a fight */
+const NEAR = 5;
 const p0 = new Vector3();
 
 /**
@@ -62,6 +65,7 @@ export class Theatre {
   private basePost: PostParams;
   private refl: PlanarReflection | null;
   private sound: Sound;
+  private steps: Steps;
 
   static async open(gr: GameRenderer, o: TheatreOptions): Promise<Theatre> {
     const q = gr.quality, refl = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
@@ -76,7 +80,7 @@ export class Theatre {
     this.rng = new Rng(o.seed ?? 1); this.idle = new IdleController(this.rng);
     this.fx = new Fx(q, getArena(o.arena).wet);
     this.director = new CameraDirector(o.first); this.director.calm = o.calm ?? false;
-    this.sound = o.sound ?? (() => undefined);
+    this.sound = o.sound ?? (() => undefined); this.steps = new Steps(getArena(o.arena).step, this.sound);
     const s = this.scene, k = arena.key, w = o.shade ?? { x: 0, z: -1.6, half: 6.2 }, off = arena.keyOffset;
     s.environment = arena.environment; s.environmentIntensity = arena.envIntensity; s.background = arena.background; s.fog = arena.fog as FogExp2 | null;
     s.add(arena.root, this.fx.group); env.addTo(s);
@@ -132,6 +136,8 @@ export class Theatre {
       else { const since = this.away.get(p) ?? t; this.away.set(p, since); if (t - since > 0.6 && t > 4) continue; }
       p.update(dt, t, cast, this.blocks);
     }
+    // whoever walks past close by is heard more than somebody at the back of the square
+    for (const p of cast) { const d = p0.set(p.x, 0.1, p.z).applyMatrix4(this.director.cam.matrixWorldInverse).length(); this.steps.hear(p.view, Math.min(1.1, NEAR / d), (p0.x / d) * 0.8); }
     fx.update(dt);
     this.excitement = Math.max(0, this.excitement - dt * 0.35);
     this.arena.update({ t, dt, focusX: this.director.cam.position.x * 0.4, excitement: this.excitement });

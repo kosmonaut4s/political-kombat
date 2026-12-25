@@ -4,6 +4,7 @@ import type { Sound } from '@/game/cinematic/Bout';
 import { IdleController } from '@/game/cinematic/idle';
 import { Performer } from '@/game/cinematic/Performer';
 import { Presentation } from '@/game/cinematic/Presentation';
+import { Steps } from '@/game/cinematic/Steps';
 import { Fx } from '@/game/effects/Fx';
 import { pruneModels } from '@/game/engine/assets';
 import { Rng } from '@/utils/random';
@@ -36,6 +37,7 @@ export class PreviewView {
   private lens = new Vector3(0, 1.4, 8);
   private fog = new Fog('#04050a', 1, 10);
   private o: { sound: Sound; calm: boolean };
+  private steps: Steps;
   private env: Texture;
   private wall: ShaderMaterial;
   private key: DirectionalLight;
@@ -46,7 +48,7 @@ export class PreviewView {
   private disposed = false;
 
   constructor(gr: GameRenderer, o: { sound: Sound; calm: boolean }) {
-    this.gr = gr; this.o = o;
+    this.gr = gr; this.o = o; this.steps = new Steps('stepHall', o.sound);
     const s = this.scene;
     s.fog = this.fog; // whoever comes in is seen as a silhouette first
     this.idle.zest = 0.5;
@@ -155,7 +157,7 @@ export class PreviewView {
     }
     this.idle.audience.copy(this.lens);
     this.idle.update(all, t, new Set(this.slots.flatMap((s) => (s.show && s.show.part !== 'idle' ? [s.show.who] : []))));
-    for (const s of this.slots) s.show?.update(dt, t, all, this.lens);
+    for (const [i, { show }] of this.slots.entries()) if (show) { show.update(dt, t, all, this.lens); this.steps.hear(show.who.view, 0.9, i ? 0.3 : -0.3); }
 
     // from its place in the middle the camera goes up to whoever shows themselves
     c.aspect = aspect; c.clearViewOffset(); c.position.set(0, mid + 0.12, dist); aim.set(0, mid, 0);

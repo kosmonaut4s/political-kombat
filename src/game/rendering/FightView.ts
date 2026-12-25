@@ -10,6 +10,7 @@ import type { FighterDef, MatchState, MoveDef, Phase, PropId, SimEvent } from '@
 import { moveLength } from '@/game/combat/baseMoves';
 import { Entrance } from '@/game/cinematic/Entrance';
 import { Finale } from '@/game/cinematic/Finale';
+import { Steps } from '@/game/cinematic/Steps';
 import { Fx, FX_COLOR } from '@/game/effects/Fx';
 import { createProp, type PropInstance } from '@/game/effects/props';
 import { clamp, smooth, Track } from '@/game/effects/skills/brush';
@@ -35,7 +36,7 @@ export interface FightViewOptions {
   feel: CameraFeel;
   /** softens flashes and shaking (accessibility) */
   reducedMotion: boolean;
-  sound(id: SfxId, gain?: number, pan?: number): void;
+  sound(id: SfxId, gain?: number, pan?: number, rate?: number): void;
   progress?(ratio: number, label: string): void;
 }
 
@@ -59,6 +60,7 @@ export class FightView {
   readonly scene = new Scene();
   readonly camera = new FightCamera();
   readonly fx: Fx;
+  private steps: Steps;
   readonly skills: SkillFx;
   private actors: [Actor, Actor];
   readonly fighters: [FighterView, FighterView];
@@ -126,6 +128,7 @@ export class FightView {
   private constructor(gr: GameRenderer, o: FightViewOptions, meta: ArenaMeta, arena: ArenaInstance, fighters: [FighterView, FighterView], refl: PlanarReflection | null) {
     this.gr = gr; this.o = o; this.meta = meta; this.arena = arena; this.fighters = fighters; this.refl = refl; this.quality = gr.quality;
     this.fx = new Fx(gr.quality, meta.wet);
+    this.steps = new Steps(meta.step, o.sound);
     this.skills = new SkillFx(this.fx, gr.quality, o.reducedMotion);
     this.actors = [this.actor(fighters[0]), this.actor(fighters[1])];
     const s = this.scene;
@@ -390,6 +393,7 @@ export class FightView {
       f.update({ prev: prev.f[i], cur: cur.f[i], alpha: cur.flash > 0 && i !== cur.flashBy ? 1 : alpha, df: frozen ? 0 : df, dt, time: t, freeze: cur.freeze, target: { x: o.x, eye: o.eye + o.y }, foe: o.body, scene, transform: this.xf[i], face });
     }
     }
+    for (const f of this.fighters) this.steps.hear(f, 1, (f.x - this.camera.cam.position.x) * 0.12);
 
     for (const { e, dir } of this.impacts) {
       let x = e.x, y = e.y;

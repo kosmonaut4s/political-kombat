@@ -6,7 +6,7 @@ import { Btn, type MatchState, type SimEnv, type SimEvent } from '@/game/combat/
 import { type Fx, FX_COLOR } from '@/game/effects/Fx';
 import type { Performer, Spot } from './Performer';
 
-export type Sound = (id: SfxId, gain?: number, pan?: number) => void;
+export type Sound = (id: SfxId, gain?: number, pan?: number, rate?: number) => void;
 export interface BoutOptions {
   /** middle of the line on which they fight; it runs across the picture */
   at: Spot;

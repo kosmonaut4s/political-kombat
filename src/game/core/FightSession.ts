@@ -87,7 +87,7 @@ export class FightSession {
     this.view = await FightView.create(this.gr, {
       arena, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
       fighters: [{ cfg: this.configs[0], def: this.env.def[0], outfit: players[0].outfit }, { cfg: this.configs[1], def: this.env.def[1], outfit: players[1].outfit }],
-      sound: (id, gain, pan) => audio.play(id, { gain, pan }),
+      sound: (id, gain, pan, rate) => audio.play(id, { gain, pan, rate }),
     });
     if (this.disposed) this.view.dispose();
   }

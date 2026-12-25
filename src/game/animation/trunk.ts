@@ -93,6 +93,13 @@ export class Trunk {
     return body;
   }
 
+  /** Mean cross-section between the hips and the neck in square metres: who is heavy and who is light. */
+  get girth(): number {
+    let sum = 0, n = 0;
+    for (const { bone, r } of this.sections) if (bone !== 'head' && bone !== 'neck_01') { n++; for (let j = 0; j < DIRECTIONS; j++) sum += r[j] * r[(j + 1) % DIRECTIONS]; }
+    return (sum / Math.max(1, n)) * Math.sin((Math.PI * 2) / DIRECTIONS) / 2;
+  }
+
   private static slot(x: number, z: number): number { return ((Math.atan2(x, z) / (Math.PI * 2)) * DIRECTIONS + DIRECTIONS) % DIRECTIONS; }
 
   /** Takes over the present pose of the spine. */

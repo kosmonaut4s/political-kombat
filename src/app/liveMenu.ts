@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { audio } from '@/game/audio/AudioManager';
+import { audio, type SfxId } from '@/game/audio/AudioManager';
 import type { Room } from '@/game/cinematic/CameraDirector';
 import type { MenuStage, Mood } from '@/game/cinematic/MenuStage';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -87,7 +87,7 @@ class CinematicManager {
       const [gr, { MenuStage }] = await Promise.all([getRenderer(), import('@/game/cinematic/MenuStage')]);
       if (!this.suits(gr)) return;
       if (!this.wanted) return;
-      const level = gr.quality.id, stage = await MenuStage.open(gr, { calm: g.reducedMotion, sound: (id, gain = 1, pan = 0) => audio.play(id, { gain: gain * this.loudness(), pan }), mood: this.mood });
+      const level = gr.quality.id, stage = await MenuStage.open(gr, { calm: g.reducedMotion, sound: (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain: gain * this.loudness(id), pan, rate }), mood: this.mood });
       if (!this.wanted || gr.quality.id !== level) { stage.dispose(); return; }
       this.gr = gr; this.stage = stage;
       stage.onFeatured = (featured) => useLiveMenu.setState({ featured });
@@ -99,8 +99,8 @@ class CinematicManager {
     }
   }
 
-  /** Blows in the background are only heard where they are what the menu is about. */
-  private loudness(): number { return useLiveMenu.getState().opening ? 0.9 : this.mood === 'fight' ? 0.45 : this.mood === 'training' ? 0.3 : 0.1; }
+  /** Blows in the background are only heard where they are what the menu is about; whoever walks past is always heard a little. */
+  private loudness(id: SfxId): number { return useLiveMenu.getState().opening ? 0.9 : id.startsWith('step') ? 0.5 : this.mood === 'fight' ? 0.45 : this.mood === 'training' ? 0.3 : 0.1; }
 
   private run() {
     const { stage, gr } = this;

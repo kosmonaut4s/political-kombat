@@ -16,7 +16,7 @@ export function usePreview(): { view: RefObject<PreviewView | null>; ready: bool
       try {
         const [gr, { PreviewView }] = await Promise.all([getRenderer(), import('@/game/rendering/PreviewView')]);
         if (gone) return;
-        const v = new PreviewView(gr, { calm: useSettings.getState().graphics.reducedMotion, sound: (id, gain = 1, pan = 0) => audio.play(id, { gain, pan }) });
+        const v = new PreviewView(gr, { calm: useSettings.getState().graphics.reducedMotion, sound: (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain, pan, rate }) });
         v.onLoading = (i, b) => setBusy((o) => (i ? [o[0], b] : [b, o[1]]));
         gr.onQuality = () => v.applyQuality();
         view.current = v; exposePreview(v);

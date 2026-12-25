@@ -18,6 +18,8 @@ export interface ArenaMeta {
   wet: boolean;
   music: MusicId;
   ambience: AmbienceId;
+  /** how a shoe sounds on this floor */
+  step: SfxId;
 }
 
 export interface ArenaContext {

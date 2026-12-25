@@ -4,7 +4,7 @@ export type SfxId =
   | 'hitLight' | 'hitHeavy' | 'hitEnergy' | 'hitFire' | 'hitWind' | 'hitShock' | 'hitMetal' | 'block' | 'armor' | 'whiffLight' | 'whiffHeavy'
   | 'jump' | 'land' | 'fall' | 'dodge' | 'grab' | 'tech' | 'parry' | 'special' | 'ultimate' | 'spawn' | 'expire' | 'teleport' | 'heal' | 'buff' | 'noEnergy'
   | 'ko' | 'cheer' | 'ooh' | 'uiMove' | 'uiConfirm' | 'uiBack' | 'uiError' | 'uiStart' | 'finisherStart' | 'finisherHit' | 'thunder' | 'cameraFlash'
-  | 'gong' | 'tick' | 'whoosh' | 'combo';
+  | 'gong' | 'tick' | 'whoosh' | 'combo' | 'stepStone' | 'stepWet' | 'stepHall';
 
 interface Recipe {
   seconds: number;
@@ -53,6 +53,20 @@ function applause(b: Bench, from: number, to: number, claps: number, gain: numbe
     const t = r.next(), env = Math.sin(Math.min(1, t * 1.4 + 0.2) * Math.PI * 0.62);
     b.noise({ at: from + t * (to - from), dur: r.range(0.02, 0.045), gain: gain * env * r.range(0.4, 1), bp: r.range(850, 2300), q: 1.6, to: r.pick(seats) });
   }
+}
+
+/** A dress shoe on a hard floor: the heel comes down first, then the sole, with a little sand under it or water around it. */
+function shoe(b: Bench, o: { grit?: number; splash?: number; wet: number }) {
+  const r = b.rng, f = r.range(0.92, 1.08), sole = r.range(0.046, 0.066), { wet } = o;
+  b.noise({ dur: 0.009, gain: 0.55, hp: 2400 * f, attack: 0.0003, wet });
+  b.noise({ dur: 0.034, gain: 1, bp: sweep(1250 * f, 820 * f, 0.02), q: 2.2, attack: 0.0006, wet });
+  b.tone({ type: 'triangle', f: sweep(305 * f, 165 * f, 0.022), dur: 0.055, gain: 0.8, wet: wet * 0.7 });
+  b.noise({ colour: 'pink', at: sole, dur: 0.05, gain: 0.5, bp: sweep(1500 * f, 700 * f, 0.03), q: 0.9, attack: 0.002, wet });
+  b.tone({ at: sole, f: sweep(150 * f, 82 * f, 0.03), dur: 0.06, gain: 0.4 });
+  for (let i = 0; i < 5 && o.grit; i++) b.noise({ at: r.range(0.012, 0.11), dur: r.range(0.006, 0.014), gain: o.grit * r.range(0.4, 1), bp: r.range(2600, 5400), q: 2.6, attack: 0.0005 });
+  if (!o.splash) return;
+  b.noise({ at: 0.004, dur: 0.12, gain: o.splash, shape: 'swell', attack: 0.018, bp: sweep(2300, 4600, 0.1), q: 0.9 });
+  for (let i = 0; i < 3; i++) { const drop = r.range(1500, 2900); b.tone({ at: r.range(0.05, 0.15), f: sweep(drop, drop * 1.5, 0.018), dur: 0.024, gain: o.splash * r.range(0.12, 0.3) }); }
 }
 
 const GONG = [1, 1.34, 1.87, 2.41, 2.96, 3.68, 4.52, 5.4];
@@ -311,6 +325,11 @@ export const SFX: Record<SfxId, Recipe> = {
     },
   },
   tick: { seconds: 0.2, variants: 1, level: 0.6, priority: 1, mono: true, build(b) { b.tone({ f: sweep(1080, 940, 0.02), dur: 0.09, gain: 0.7 }); b.tone({ f: 2720, dur: 0.07, gain: 0.45 }); b.tone({ f: 4150, dur: 0.05, gain: 0.3 }); b.noise({ dur: 0.022, gain: 0.8, hp: 3200 }); } },
+
+  // ------------------------------------------------ steps
+  stepStone: { seconds: 0.24, variants: 5, level: 0.2, priority: 2, mono: true, build(b) { shoe(b, { grit: 0.3, wet: 0.05 }); } },
+  stepWet: { seconds: 0.3, variants: 5, level: 0.2, priority: 2, mono: true, build(b) { shoe(b, { grit: 0.12, splash: 0.34, wet: 0.05 }); } },
+  stepHall: { seconds: 0.6, variants: 5, level: 0.19, priority: 2, mono: true, room: 'room', build(b) { shoe(b, { wet: 0.3 }); } },
 };
 
 export const SFX_IDS = Object.keys(SFX) as SfxId[];
