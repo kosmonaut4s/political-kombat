@@ -170,7 +170,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
 
   const environment = bakeEnvironment(d, renderer, (s) => {
     s.add(skyDome(d, sky, 1.3).mesh);
-    const g = new Mesh(new CircleGeometry(60, 24).rotateX(-Math.PI / 2), plain(d, { color: '#24262b' })); g.position.y = -1; s.add(g);
+    const g = new Mesh(d.add(new CircleGeometry(60, 24)).rotateX(-Math.PI / 2), plain(d, { color: '#24262b' })); g.position.y = -1; s.add(g);
     s.add(card('#ff8540', 5, 22, 5, 6, 3, -20), card('#a8c4ff', 3.2, 9, 5, -9, 8, 9));
   });
 

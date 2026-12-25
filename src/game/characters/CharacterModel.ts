@@ -2,7 +2,7 @@ import { type Bone, Group, Matrix4, type Mesh, type Object3D, type SkinnedMesh, 
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PoseRig } from '@/game/animation/PoseRig';
 import { mirrorPose, POSE_SIZE, type Pose } from '@/game/animation/pose';
-import { loadModel, releaseTexture } from '@/game/engine/assets';
+import { loadModel, releaseModel, releaseTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { Cloth, hangHair, hangJacket } from './cloth';
 import { Detail } from './detail';
@@ -32,8 +32,10 @@ export class CharacterModel {
 
   static async load(config: CharacterConfig, outfit: number, q: QualityProfile): Promise<CharacterModel> {
     const n = outfit % config.outfits.length, o = config.outfits[n], look = config.look;
-    const [gltf, mats] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail)]);
-    return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, n);
+    try {
+      const [gltf, mats] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail)]);
+      return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, n);
+    } catch (e) { releaseModel(config.model); throw e; }
   }
 
   private constructor(config: CharacterConfig, scene: Object3D, mats: MaterialSet, outfit: number) {
@@ -103,5 +105,6 @@ export class CharacterModel {
     for (const m of Object.values(this.mats.byName)) m.dispose();
     for (const t of this.mats.textures) releaseTexture(t);
     this.root.traverse((o) => { const s = (o as SkinnedMesh).skeleton; if (s) s.dispose(); });
+    releaseModel(this.config.model);
   }
 }

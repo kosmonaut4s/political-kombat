@@ -33,9 +33,12 @@
 * Der Knopf, der das Finale überspringt, startet nicht gleich die Revanche
 * In den Einstellungen lassen sich jetzt auch A und B neu belegen. Vorher brach A die Belegung ab, und B verließ die Seite
 
+**Leistung**
+* Der Grafikspeicher wird zwischen den Kämpfen ganz wieder frei. Vorher blieben je Runde rund 5 MB liegen; nach langem Spielen hätte ein Handy die Seite neu laden können
+
 **Entwicklung**
 * Die Bewegungsprüfung misst jetzt auch Zittern und Sprünge der Hüfte
-* 642 Logiktests, 32 Browser-Tests, darunter vier mit nachgebildetem Controller
+* 642 Logiktests, 33 Browser-Tests, darunter vier mit nachgebildetem Controller
 
 Spielstände und Einstellungen aus früheren Fassungen bleiben gültig.
 

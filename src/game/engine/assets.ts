@@ -1,4 +1,4 @@
-import { ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { refine } from '@/game/characters/detail';
 import { assetUrl } from '@/services/assetUrl';
@@ -22,21 +22,34 @@ async function retry<T>(path: string, load: () => Promise<T>): Promise<T> {
 }
 
 const gltf = new GLTFLoader();
-const models = new Map<string, Promise<GLTF>>();
+/** Models that have been read, how many figures are made of them, and whether they are to stay when there are none. */
+const models = new Map<string, { gltf: Promise<GLTF>; users: number; kept: boolean }>();
 const textures = new Map<string, { tex: Promise<Texture>; users: number }>();
 
 let maxTexture = 2048;
 let anisotropy = 4;
 export function setTextureLimits(size: number, aniso: number) { maxTexture = size; anisotropy = aniso; }
 
+/** Whoever asks for a model gives it back with `releaseModel`. */
 export function loadModel(path: string): Promise<GLTF> {
-  let p = models.get(path);
-  if (!p) {
-    p = retry(path, async () => { const g = await gltf.loadAsync(assetUrl(path)); await refine(g.scene); return g; });
-    p.catch(() => models.delete(path));
-    models.set(path, p);
+  let e = models.get(path);
+  if (!e) {
+    const made = e = { gltf: retry(path, async () => { const g = await gltf.loadAsync(assetUrl(path)); await refine(g.scene); return g; }), users: 0, kept: true };
+    e.gltf.catch(() => { if (models.get(path) === made) models.delete(path); }); // the next one who asks tries again
+    models.set(path, e);
   }
-  return p;
+  e.users++; e.kept = true;
+  return e.gltf;
+}
+/** The graphics chip only gets its memory back when it is told so. */
+function dropModel(path: string) {
+  const e = models.get(path)!;
+  models.delete(path);
+  e.gltf.then((g) => g.scene.traverse((o) => (o as Mesh).geometry?.dispose()), () => { /* never arrived */ });
+}
+export function releaseModel(path: string) {
+  const e = models.get(path);
+  if (e && --e.users <= 0 && !e.kept) dropModel(path);
 }
 
 export interface TextureOptions { srgb?: boolean; repeat?: number; /** smallest size this picture may be reduced to on low quality levels */ min?: number; /** largest size that is of any use where it is seen */ max?: number }
@@ -85,7 +98,7 @@ export function releaseTexture(t: Texture | null | undefined) {
   (t.image as ImageBitmap | null)?.close?.();
 }
 
-/** Drops parsed models that are not needed for the next fight. */
+/** Drops the models that are not needed for the next fight; those of figures that are still there go together with the last of them. */
 export function pruneModels(keep: string[]) {
-  for (const k of models.keys()) if (!keep.includes(k)) models.delete(k);
+  for (const [path, e] of [...models]) { e.kept = keep.includes(path); if (!e.kept && e.users <= 0) dropModel(path); }
 }

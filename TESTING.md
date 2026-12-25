@@ -16,7 +16,7 @@
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 32 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Offline-Start, Wechsel auf eine neue Fassung |
+| Browser | `npm run build && npm run test:e2e` | 33 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, Wechsel auf eine neue Fassung |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät, eine Online-Wertung gibt es nicht.
@@ -70,7 +70,7 @@ Für 0.5.0 dazu: alle zwanzig Story-Szenen quer und hochkant, Hammerangriffe auf
 
 Für 0.3.0 dazu: alle Spezialangriffe, Kombo-Enden und Schlussworte als Bildfolgen neben ihrer Vorlage, die vier gelieferten Effekte mit Treffer und Gegenwehr, Kontakt aller Grundangriffe bei großen und kleinen Gegnern, Aufstehen, Rückstoß, Sturz und Landung in allen sechs Arten von Schlussworten, Titel und Hauptmenü in sechs Fenstergrößen, Debug-Ansicht auf Desktop und Handy.
 
-Die öffentliche Testfassung 0.3.0 wurde in Chromium unter ihrer echten Adresse geprüft: ein Kampf mit Tastatur, einer per Touch, Installationsdaten, Menü und Kampf ohne Verbindung.
+Die öffentliche Testfassung 0.5.0 wurde in Chromium unter ihrer echten Adresse geprüft: ein Kampf mit Tastatur, einer per Touch, einer mit nachgebildetem Controller samt Revanche, eine Story-Szene und die Tastenbelegung mit dem Controller, Installationsdaten, Menü und Kampf ohne Verbindung.
 
 Außerdem in WebKitGTK 2.52 (gleiche Browserfamilie wie Safari, aber nicht Safari selbst) und Firefox 162:
 
@@ -91,7 +91,25 @@ Dreiecke und Zeichenaufrufe je Bild, gemessen mit `tools/fight.html` und `tools/
 | Kampf, alle sechs Arenen | 59.000 bis 168.000 Dreiecke, 39 bis 78 Aufrufe | 46.000 bis 130.000 Dreiecke, 28 bis 64 Aufrufe |
 | Hauptmenü mit dreizehn Figuren | 272.000 Dreiecke, 121 Aufrufe | 94.000 Dreiecke, 75 Aufrufe |
 
-Am großen Bildschirm (1920×1080, HIGH) sind es im Kampf rund 212.000 Dreiecke, im Hauptmenü je nach Einstellung der Kamera 246.000 bis 427.000.
+Am großen Bildschirm (1920×1080, HIGH) sind es im Kampf rund 212.000 Dreiecke, im Hauptmenü je nach Einstellung der Kamera 246.000 bis 495.000.
+
+## Grafikspeicher
+
+Gezählt werden alle Texturen, Netze und Bildpuffer, die das Spiel anlegt und wieder freigibt. Was der Treiber zusätzlich verbraucht, ist nicht dabei. Höchste Werte:
+
+| Szene | LOW, 915×412 | MEDIUM, 915×412 bei 1,5-facher Auflösung | HIGH, 1920×1080 |
+|---|---|---|---|
+| Kampf mit Ultimate, alle sechs Arenen | 76 MB | 138 MB | 332 MB |
+| Hauptmenü mit dreizehn Figuren | 68 MB | 157 MB | 405 MB |
+
+Wer lange spielt, darf nicht immer mehr Speicher brauchen, sonst lädt ein Handy die Seite mitten im Kampf neu. Deshalb wurde derselbe Ablauf aus Auswahl, Kampf und Menü mehrmals hintereinander gemessen (LOW, 667×331 bei 0,6-facher Auflösung, Menü ohne 3D; hier zählt der Zuwachs, nicht die Höhe):
+
+| Grafikspeicher im Kampf | 1. Runde | 2. | 3. | 4. | 5. |
+|---|---|---|---|---|---|
+| vorher | 48 MB | 54 MB | 59 MB | 64 MB | 70 MB |
+| jetzt | 44 MB | 44 MB | 44 MB | 45 MB | 45 MB |
+
+Zwei Dinge blieben liegen: die Umgebungsspiegelung der Auswahl (4 MB je Besuch) und die Netze der Modelle, die aus dem Zwischenspeicher fielen (1,3 MB je Figur). Beides wird jetzt freigegeben. Ebenso geprüft, je drei Durchgänge ohne Zuwachs: lebendiges Hauptmenü, alle zwanzig Story-Szenen, alle fünfzehn Ultimates und dreißig der 31 Schlussworte. Der Arbeitsspeicher der Seite wuchs in fünf Runden von 17 auf 19 MB, dazu kommen gleichbleibend rund 80 MB Daten, vor allem Ton.
 
 ## Nicht geprüft
 

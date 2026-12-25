@@ -1,4 +1,4 @@
-import { AmbientLight, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, type Texture, Vector3 } from 'three';
+import { AmbientLight, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, Vector3, type WebGLRenderTarget } from 'three';
 import { getCharacter } from '@/game/characters/roster';
 import type { Sound } from '@/game/cinematic/Bout';
 import { IdleController } from '@/game/cinematic/idle';
@@ -38,7 +38,7 @@ export class PreviewView {
   private fog = new Fog('#04050a', 1, 10);
   private o: { sound: Sound; calm: boolean };
   private steps: Steps;
-  private env: Texture;
+  private env: WebGLRenderTarget;
   private wall: ShaderMaterial;
   private key: DirectionalLight;
   private rims: [DirectionalLight, DirectionalLight];
@@ -57,10 +57,10 @@ export class PreviewView {
     room.background = new Color('#0b0d12');
     card('#fff1df', 7, 5, 3, 3, 5, 5); card('#6f8fc8', 3, 3, 6, -7, 2, 1); card('#c8784a', 2.4, 3, 6, 7, 2, -1); card('#20242e', 1, 30, 30, 0, -4, 0);
     const gen = new PMREMGenerator(gr.gl);
-    this.env = gen.fromScene(room, 0.03).texture;
+    this.env = gen.fromScene(room, 0.03);
     gen.dispose();
     room.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); } });
-    s.environment = this.env; s.environmentIntensity = 1.05;
+    s.environment = this.env.texture; s.environmentIntensity = 1.05;
     this.key = new DirectionalLight('#fff0dd', 3.6);
     this.rims = [new DirectionalLight('#5a8dff', 5), new DirectionalLight('#ff8a4a', 5)];
     this.rims[0].position.set(-4, 2.6, -3.4); this.rims[1].position.set(4, 2.6, -3.4);
@@ -194,6 +194,7 @@ export class PreviewView {
     this.stop();
     for (const s of this.slots) s.show?.who.dispose();
     this.fx.dispose(); this.env.dispose(); this.key.dispose(); this.wall.dispose();
+    this.scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as MeshStandardMaterial).dispose(); } });
     this.scene.clear();
   }
 }

@@ -96,6 +96,7 @@ Einstieg und Finale laufen in der Kampfszene selbst, nach den Bildern der Simula
 * WebGL 2, HDR-Zwischenbild mit MSAA → Tiefenunschärfe (ab HIGH, nur in Szenen) → Bloom → eine Abschlussstufe (Farbkorrektur, Vignette, Unschärfe bei schweren Treffern, Körnung).
 * Spiegelnde Böden über eine zweite, kleinere Kamera (`PlanarReflection`).
 * Figuren haben Detailstufen nach Größe im Bild. Im Kampf spart das ein Drittel der Dreiecke, im Menü mit dreizehn Figuren rund drei Viertel, ohne sichtbaren Unterschied.
+* Three.js gibt Grafikspeicher nur frei, wenn man es ausdrücklich verlangt. `engine/assets.ts` zählt deshalb, wie viele Figuren ein Modell oder eine Textur benutzen, und löscht mit der letzten. Bei einem Renderziel muss das Ziel selbst freigegeben werden, nicht nur seine Textur.
 * `GameRenderer.prepare` übersetzt alle Shader vor dem ersten Bild und kommt auch dann zurück, wenn der Grafikkontext beim Laden verloren geht.
 * `rendering/ForceOverlay.ts` und die Skelettansicht zeichnen die Debug-Ansicht.
 * `AUTO` schätzt die Stufe anhand von GPU und Gerät, misst danach die Bildrate und senkt erst die Auflösung, dann die Stufe.
