@@ -50,7 +50,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   root.add(dome.mesh);
 
   // ---------------------------------------------------------------- floor with long evening shadows
-  makeReflective(floorMat, reflection, 0.9, 0.02);
+  makeReflective(floorMat, reflection, 0.9, 0.02, '#3f3336');
   const casters: Vector3[] = [[-15.4, -62, 1.2], [-9.4, -68, 1.1], [9.8, -66, 1.1], [15.6, -58, 1.3], [-12.4, -25, 1.9], [12.2, -31, 0.14], [15.4, -31, 0.14], [18.6, -31, 0.14], [24, -44, 6], [2.5, -70, 0.9]].map(([x, z, r]) => new Vector3(x, z, r));
   calmFloor(floorMat, 0.13, q.reflectWorld ? '#ffffff' : '#a39a94');
   patch(floorMat, 'sun', (sh) => {

@@ -2,7 +2,7 @@ import { NoToneMapping, PCFShadowMap, type PerspectiveCamera, type Scene, SRGBCo
 import { setTextureLimits } from '@/game/engine/assets';
 import { defaultPost, type PostParams, PostPipeline } from './PostPipeline';
 import { shared } from './shared';
-import { detectQuality, lowerQuality, PROFILES, type QualityId, type QualityProfile, type QualitySetting } from './quality';
+import { detectQuality, isSoftware, lowerQuality, PROFILES, type QualityId, type QualityProfile, type QualitySetting } from './quality';
 
 export interface FrameStats { fps: number; scale: number; quality: QualityId; triangles: number; calls: number }
 
@@ -22,6 +22,8 @@ export class GameRenderer {
   /** The canvas has a new size and is empty; whoever shows a still picture has to draw it again. */
   onResize: (() => void) | null = null;
   private width = 1;
+  /** the processor paints; far too slow for anything that nobody has asked for */
+  readonly software: boolean;
   /** height of the picture in CSS pixels */
   height = 1;
   private dynamic = 1;
@@ -41,6 +43,7 @@ export class GameRenderer {
     this.gl.info.autoReset = false;
     this.post = new PostPipeline(this.gl);
     this.quality = PROFILES[detectQuality(this.gl)];
+    this.software = isSoftware(this.gl);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onLost?.(true); });
     canvas.addEventListener('webglcontextrestored', () => { this.resize(true); this.onLost?.(false); });
     if (typeof ResizeObserver !== 'undefined') {
@@ -83,8 +86,21 @@ export class GameRenderer {
     this.onResize?.();
   }
 
-  /** Feeds the frame-rate monitor. Call once per displayed frame while something is being rendered. */
-  tick(now: number) {
+  /**
+   * A crowded scene that is only decoration finds its own resolution. The function that comes back restores the one the fights had: what
+   * the menu could not afford says nothing about two fighters.
+   */
+  lend(): () => void {
+    const had = this.dynamic;
+    this.frameTimes = [];
+    return () => { this.frameTimes = []; this.cooldown = 0; if (this.dynamic !== had) { this.dynamic = had; this.resize(true); } };
+  }
+
+  /**
+   * Feeds the frame-rate monitor. Call once per displayed frame while something is being rendered. `spare` is asked when even the lowest
+   * resolution is too slow: the scene may leave something out instead of losing a whole quality level.
+   */
+  tick(now: number, spare?: () => void) {
     const dt = now - this.last;
     this.last = now;
     if (dt <= 0 || dt > 400) return;
@@ -99,6 +115,7 @@ export class GameRenderer {
     if (avg > 1000 / 50) {
       this.goodFor = 0;
       if (this.dynamic > q.minScale + 0.01) { this.dynamic = Math.max(q.minScale, this.dynamic - (avg > 28 ? 0.2 : 0.1)); this.resize(true); this.cooldown = 1; }
+      else if (spare) { spare(); this.cooldown = 2; }
       else if (this.setting === 'AUTO' && avg > 1000 / 42 && q.id !== 'LOW') { this.dynamic = 0.85; this.cooldown = 4; this.apply(lowerQuality(q.id)); }
     } else if (avg < 1000 / 57 && this.dynamic < 1) {
       if (++this.goodFor > 8) { this.goodFor = 0; this.dynamic = Math.min(1, this.dynamic + 0.1); this.resize(true); this.cooldown = 6; }

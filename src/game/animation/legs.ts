@@ -7,8 +7,11 @@ import type { Lead } from './slack';
 const D = Math.PI / 180;
 /** how far a knee bends, in degrees */
 const FLEX = 148;
-/** Share of the length from which a leg resists being stretched: the hips come down before the knee snaps straight. */
-const SOFT = 0.965;
+/**
+ * Share of the length from which a leg resists being stretched: the hips come down before the knee snaps straight. Fighters keep their
+ * knees soft; people who only stand about or stroll have legs that are all but straight.
+ */
+export const SOFT = 0.965, UPRIGHT = 0.991;
 /** metres a body sinks at most to reach a foot that stands too far away; from there on the foot has to follow */
 const SAG = 0.07;
 /** how fast a knee may swing around the line from hip to ankle, in radians per second */
@@ -146,13 +149,15 @@ export class Legs {
   }
   private toes(g: Leg): Quaternion { return tq.setFromAxisAngle(X, -Math.min(62, Math.max(0, g.step.pitch)) * D * Math.max(0, g.bent)); }
 
+  /** see SOFT and UPRIGHT */
+  soft = SOFT;
   /** How far the hips have to come down so that both feet reach the ground they stand on. Below 0: how far they stay up, because a knee does not bend any further. */
   drop(pelvis: Vector3, turn: Quaternion): number {
     let down = 0, up = -1;
     for (const g of [this.l, this.r]) {
       if (g.free >= 1) continue;
       g.hip.copy(this.j.rest.get(g.limb.a)!).sub(this.j.rest.get('pelvis')!).applyQuaternion(turn).add(pelvis);
-      const flat = Math.hypot(g.ankle.x - g.hip.x, g.ankle.z - g.hip.z), most = g.length * SOFT, tall = g.hip.y - g.ankle.y;
+      const flat = Math.hypot(g.ankle.x - g.hip.x, g.ankle.z - g.hip.z), most = g.length * this.soft, tall = g.hip.y - g.ankle.y;
       down = Math.max(down, (tall - Math.sqrt(Math.max(0.01, most * most - flat * flat))) * (1 - g.free));
       up = Math.max(up, Math.sqrt(Math.max(0, g.least * g.least - flat * flat)) - tall - g.free);
     }

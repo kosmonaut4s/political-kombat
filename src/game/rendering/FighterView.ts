@@ -229,7 +229,7 @@ export class FighterView {
     }
     const k = 1 - Math.exp(-dt * (dazed ? 5 : 45));
     d.x += (d.toX - d.x) * k; d.y += (d.toY - d.y) * k;
-    this.focus.set(i.target.x, i.target.eye, 0.05);
+    this.focus.set(i.target.x, i.target.eye, i.target.z ?? 0.05);
     this.model.updateMotion(this.focus, d.x, d.y, i.freeze > 0 ? 0 : dt);
   }
 

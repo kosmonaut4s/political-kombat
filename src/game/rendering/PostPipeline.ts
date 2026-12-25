@@ -1,5 +1,5 @@
 import {
-  Color, HalfFloatType, LinearFilter, type PerspectiveCamera, RGBAFormat, type Scene, ShaderMaterial, Vector2, type WebGLRenderer, WebGLRenderTarget,
+  Color, DepthTexture, HalfFloatType, LinearFilter, type PerspectiveCamera, RGBAFormat, type Scene, ShaderMaterial, UnsignedIntType, Vector2, type WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { QualityProfile } from './quality';
@@ -21,11 +21,15 @@ export interface PostParams {
   center: Vector2;
   flash: Color;
   fade: number;
+  /** depth of field: 0 = everything is sharp, 1 = like a portrait lens; only on quality levels that can afford it */
+  blur: number;
+  /** what is this far away from the camera is sharp, in metres */
+  focus: number;
 }
 
 export const defaultPost = (): PostParams => ({
   exposure: 1, bloom: 0.55, threshold: 1, vignette: 0.42, grain: 0.035, saturation: 1.04, contrast: 1.06,
-  shadowTint: new Color(0, 0, 0), highTint: new Color(1, 1, 1), aberration: 0, radial: 0, center: new Vector2(0.5, 0.5), flash: new Color(0, 0, 0), fade: 0,
+  shadowTint: new Color(0, 0, 0), highTint: new Color(1, 1, 1), aberration: 0, radial: 0, center: new Vector2(0.5, 0.5), flash: new Color(0, 0, 0), fade: 0, blur: 0, focus: 5,
 });
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
@@ -73,8 +77,34 @@ void main() {
   gl_FragColor = vec4( texture2D( tBase, vUv ).rgb + c / 16.0 * uMix, 1.0 );
 }`;
 
+/**
+ * Depth of field, gathered along a spiral at half the resolution. A sample only counts as far as its own circle of confusion reaches, and
+ * something behind the point that is worked out never spreads over it: a sharp face keeps its outline in front of a soft background, while
+ * somebody who stands right in front of the lens melts over what is behind.
+ */
+const LENS = /* glsl */`${FINITE}
+varying vec2 vUv; uniform sampler2D tMap, tDepth; uniform vec2 uTexel, uClip; uniform float uFocus, uScale, uMost;
+float far( vec2 uv ) { return uClip.x * uClip.y / ( uClip.y - texture2D( tDepth, uv ).r * ( uClip.y - uClip.x ) ); }
+float size( float z ) { return min( abs( 1.0 / uFocus - 1.0 / z ) * uScale, uMost ); }
+void main() {
+  float z = far( vUv ), own = size( z ), all = 1.0, r = 0.9, a = 0.0, cover = own;
+  vec3 sum = finite( texture2D( tMap, vUv ).rgb );
+  for ( int i = 0; i < 40; i ++ ) {
+    if ( r > uMost ) break;
+    vec2 uv = vUv + vec2( cos( a ), sin( a ) ) * uTexel * r;
+    float d = far( uv ), k = size( d );
+    if ( d > z ) k = min( k, own * 2.0 );
+    float m = smoothstep( r - 0.7, r + 0.7, k );
+    sum += mix( sum / all, finite( texture2D( tMap, uv ).rgb ), m );
+    if ( d < z ) cover = max( cover, k * m );
+    all += 1.0; a += 2.39996323; r += 0.9 / r;
+  }
+  gl_FragColor = vec4( sum / all, smoothstep( 0.35, 1.3, cover ) );
+}`;
+
 const FINAL = /* glsl */`${FINITE}
 varying vec2 vUv;
+uniform sampler2D tSoft; uniform bool uLens;
 uniform sampler2D tScene, tBloom; uniform vec2 uTexel, uCenter; uniform vec3 uShadow, uHigh, uFlash;
 uniform float uExposure, uBloom, uVignette, uGrain, uSaturation, uContrast, uAberration, uRadial, uFade, uTime, uAspect;
 uniform bool uFxaa;
@@ -108,6 +138,7 @@ void main() {
     for ( int i = 0; i < 9; i ++ ) { float t = ( float( i ) + j ) / 9.0; c += px( vUv - d * uRadial * t ); }
     c /= 9.0;
   } else c = fetch( vUv );
+  if ( uLens ) { vec4 soft = texture2D( tSoft, vUv ); c = mix( c, soft.rgb, soft.a ); }
   if ( uAberration > 0.0002 ) {
     c.r = px( vUv + d * uAberration ).r;
     c.b = px( vUv - d * uAberration ).b;
@@ -141,9 +172,11 @@ export class PostPipeline {
     uniforms: {
       tScene: { value: null }, tBloom: { value: null }, uTexel: { value: new Vector2() }, uCenter: { value: new Vector2() }, uShadow: { value: new Color() }, uHigh: { value: new Color() }, uFlash: { value: new Color() },
       uExposure: { value: 1 }, uBloom: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 }, uSaturation: { value: 1 }, uContrast: { value: 1 }, uAberration: { value: 0 }, uRadial: { value: 0 }, uFade: { value: 0 },
-      uTime: { value: 0 }, uAspect: { value: 1 }, uFxaa: { value: false },
+      uTime: { value: 0 }, uAspect: { value: 1 }, uFxaa: { value: false }, tSoft: { value: null }, uLens: { value: false },
     },
   });
+  private lensMat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: LENS, depthTest: false, depthWrite: false, uniforms: { tMap: { value: null }, tDepth: { value: null }, uTexel: { value: new Vector2() }, uClip: { value: new Vector2() }, uFocus: { value: 5 }, uScale: { value: 0 }, uMost: { value: 0 } } });
+  private soft: WebGLRenderTarget | null = null;
   private levels = 0;
   private msaa = 0;
   private renderer: WebGLRenderer;
@@ -156,6 +189,10 @@ export class PostPipeline {
     this.msaa = q.msaa;
     const opt = { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false } as const;
     this.scene = new WebGLRenderTarget(w, h, { ...opt, samples: q.msaa, depthBuffer: true });
+    if (q.detail) {
+      this.scene.depthTexture = new DepthTexture(w, h, UnsignedIntType);
+      this.soft = new WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { ...opt, depthBuffer: false });
+    }
     let bw = w, bh = h;
     for (let i = 0; i < this.levels; i++) {
       bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1);
@@ -171,10 +208,18 @@ export class PostPipeline {
   }
 
   render(scene: Scene, camera: PerspectiveCamera, p: PostParams, time: number, aspect: number) {
-    const r = this.renderer;
+    const r = this.renderer, lens = this.soft && p.blur > 0.01 ? this.soft : null;
+    // the depth is only copied out of the multisampled buffer when somebody reads it
+    this.scene.resolveDepthBuffer = !!lens;
     r.setRenderTarget(this.scene);
     r.clear();
     r.render(scene, camera);
+    if (lens) {
+      const l = this.lensMat.uniforms, h = lens.height;
+      l.tMap.value = this.scene.texture; l.tDepth.value = this.scene.depthTexture; l.uTexel.value.set(1 / lens.width, 1 / h); l.uClip.value.set(camera.near, camera.far);
+      l.uFocus.value = p.focus; l.uScale.value = 0.034 * h * p.blur; l.uMost.value = Math.min(8, 0.0165 * h);
+      this.draw(this.lensMat, lens);
+    }
     let bloom = null;
     if (this.levels > 0 && p.bloom > 0) {
       const u = this.downMat.uniforms;
@@ -195,7 +240,7 @@ export class PostPipeline {
     }
     const f = this.finalMat.uniforms;
     f.tScene.value = this.scene.texture;
-    f.tBloom.value = bloom;
+    f.tBloom.value = bloom; f.tSoft.value = lens?.texture ?? null; f.uLens.value = !!lens;
     f.uBloom.value = bloom ? p.bloom * 0.34 : 0;
     f.uTexel.value.set(1 / this.scene.width, 1 / this.scene.height);
     f.uCenter.value.copy(p.center); f.uShadow.value.copy(p.shadowTint); f.uHigh.value.copy(p.highTint); f.uFlash.value.copy(p.flash);
@@ -205,11 +250,12 @@ export class PostPipeline {
   }
 
   private disposeTargets() {
-    this.scene?.dispose();
+    this.scene?.depthTexture?.dispose(); this.scene?.dispose();
+    this.soft?.dispose(); this.soft = null;
     for (const t of [...this.down, ...this.up]) t.dispose();
     this.down = [];
     this.up = [];
   }
 
-  dispose() { this.disposeTargets(); this.downMat.dispose(); this.upMat.dispose(); this.finalMat.dispose(); this.quad.dispose(); }
+  dispose() { this.disposeTargets(); this.downMat.dispose(); this.upMat.dispose(); this.finalMat.dispose(); this.lensMat.dispose(); this.quad.dispose(); }
 }

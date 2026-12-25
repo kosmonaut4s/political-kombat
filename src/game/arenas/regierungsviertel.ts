@@ -51,7 +51,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   root.add(dome1.mesh);
 
   // ---------------------------------------------------------------- ground
-  makeReflective(paving, reflection, 1.25, 0.035);
+  makeReflective(paving, reflection, 1.25, 0.035, '#5a3018');
   const ground = new Mesh(d.add(new PlaneGeometry(90, 34).rotateX(-Math.PI / 2)), paving);
   { const uv = ground.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22.5, uv.getY(i) * 8.5); }
   ground.position.z = 1; ground.receiveShadow = true;

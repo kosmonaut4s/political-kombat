@@ -2,6 +2,7 @@ import type { CharacterConfig } from '@/game/characters/types';
 import { moveLength } from '@/game/combat/baseMoves';
 import { DODGE_FRAMES, GRAVITY, JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterDef, FighterState, MoveDef, StateId } from '@/game/combat/types';
+import { Attention, type Look } from './attention';
 import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing } from './clips';
 import { closeUp, firstStep, slip, strideOf, walk } from './locomotion';
 import { rhythm, stanceOf } from './stances';
@@ -36,6 +37,12 @@ const LEGS = [P.hipY, P.hipP, P.hipYaw, P.hipR, P.lfX, P.lfY, P.lfZ, P.lfP, P.lf
 /** share of getting up that already happens at the end of the knockdown, and its length in frames */
 const SIT_UP = 0.4, SIT_UP_FRAMES = 20;
 
+/**
+ * Something that is played instead of what the simulation says: a clip and how far it has got, in frames of 1/60 second. A gait goes by
+ * the metres covered since its first step instead, so that the feet stay where they are put down.
+ */
+export interface Play { clip: string; frame: number; attack?: Timing; way?: number }
+
 export interface AnimatorInput {
   f: FighterState;
   /** place on the stage between the last two simulation frames */
@@ -48,8 +55,10 @@ export interface AnimatorInput {
   time: number;
   /** a throw this body takes part in: which one, as thrower or as the one who is held, and frames since the hands have closed */
   thrown?: { id: ThrowId; held: boolean; t: number } | null;
-  /** clip shown instead of the state machine (intro, finisher) */
-  scene?: { clip: string; frame: number; attack?: Timing } | null;
+  /** clip shown instead of the state machine (intro, finisher, menu, cutscene) */
+  scene?: Play | null;
+  /** what somebody who is not in a fight looks at */
+  look?: Look | null;
   /** pitch towards the opponent's eyes in degrees */
   gaze: number;
   /** metres to the opponent */
@@ -81,6 +90,7 @@ export const timing = (m: MoveDef): Timing => ({ s: m.startup, a: m.active, r: m
 export class Animator {
   readonly inertia = new Inertia();
   readonly reflex = new Reflex();
+  private attention = new Attention();
   /** frames that passed for the body in this picture, also while a blow makes the picture stand still */
   flow = 0;
   private target: Pose = new Float32Array(POSE_SIZE);
@@ -134,7 +144,7 @@ export class Animator {
   /** Called when the fighter turns around: keeps the visible pose continuous. */
   flip() { this.inertia.mirror(); this.turned = true; }
   /** The picture cuts to another moment: the next pose does not come out of the last one. */
-  cut() { this.anew = true; this.reflex.reset(); }
+  cut() { this.anew = true; this.reflex.reset(); this.attention.reset(); }
   private anew = false;
 
   /** A blow has landed; `storm`: one of an ultimate, whose effect rages all round the body. */
@@ -182,7 +192,7 @@ export class Animator {
     this.flow = struck ? passed : df;
 
     if (i.scene) {
-      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else this.perform(out, i.scene.clip, i.scene.frame, i.time);
+      if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else if (i.scene.way !== undefined) this.gait(out, i.scene.clip, i.scene.way, fresh, i.time); else this.perform(out, i.scene.clip, i.scene.frame, i.time);
     } else this.stateTarget(out, i, sf, mf, moved);
 
     // the ground catches whoever comes down on their feet
@@ -193,6 +203,7 @@ export class Animator {
     const looking = !i.scene && ['IDLE', 'WALKING', 'BLOCKING', 'BLOCKSTUN', 'CROUCHING', 'ATTACKING', 'RUNNING', 'JUMPING'].includes(f.state);
     this.gaze += ((looking ? i.gaze : 0) - this.gaze) * Math.min(1, df * 0.12);
     out[P.hdP] += this.gaze;
+    this.attention.apply(out, i.look, this.flow / 60);
 
     if (this.anew) this.inertia.reset(out); else if (fresh || this.turned || this.restart) this.inertia.start(out, fresh ? settle : this.restart || 14);
     this.anew = this.turned = false; this.restart = 0;
@@ -214,6 +225,15 @@ export class Animator {
     sampleClip(p, sceneClip(clip, this.stance), clip === 'stuck' ? 60 * Math.abs(((frame / 60 + 1) % 2) - 1) : frame);
     standLife(p, this.clock(time), down || clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9);
     if (down) tire(p, this.clock(time), 0.35);
+  }
+
+  /** An ordinary walk, `way` metres after its first step. It begins with the picture of the recording that is closest to how the legs stand now. */
+  private gait(p: Pose, id: string, way: number, fresh: boolean, time: number) {
+    const m = motion(id);
+    if (!m?.dist) { sampleClip(p, sceneClip('stand', this.stance), 0); standLife(p, this.clock(time), 0.9); return; }
+    if (fresh) this.walk = this.stride(id);
+    sampleMotion(p, m, ((this.walk + way / m.dist) % 1) * motionLength(m));
+    p[P.lFist] = p[P.rFist] = m.fist ?? 0.35;
   }
 
   /** metres that a thrown body was lifted off the ground when it was let go */
@@ -385,9 +405,9 @@ export class Animator {
     tire(p, i.time, clamp((0.34 - f.hp / f.maxHp) / 0.2));
   }
 
-  /** Phase of the run whose legs are closest to where they are now. */
-  private stride(): number {
-    const m = motion('run'), now = this.inertia.shown;
+  /** Phase of a gait whose legs are closest to where they are now. */
+  private stride(id = 'run'): number {
+    const m = motion(id), now = this.inertia.shown;
     if (!m) return 0;
     let best = 0, least = Infinity;
     for (let n = 0; n < 16; n++) {

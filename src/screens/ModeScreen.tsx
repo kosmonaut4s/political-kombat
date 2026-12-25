@@ -22,8 +22,8 @@ export function ModeScreen() {
   ];
   return (
     <Screen title="Fight" sub="Wie soll debattiert werden?" className="modes" onBack={useCallback(() => void go('/menue'), [go])}>
-      <Backdrop figures />
-      <nav className="scroll agenda mt-2 w-[min(40rem,100%)] low:w-full content-start px-4 sm:px-14" aria-label="Spielmodus">
+      <Backdrop figures mood="fight" />
+      <nav data-edge="" className="scroll agenda mt-2 w-[min(40rem,100%)] low:w-full content-start px-4 sm:px-14" aria-label="Spielmodus">
         {modes.map((m, i) => (
           <button key={m.id} type="button" className="agenda-row slide" style={{ '--i': i } as React.CSSProperties} data-autofocus={i ? undefined : ''} onClick={() => { setMode(m.id); void go('/auswahl'); }}>
             <span className="label text-right text-[0.86rem] text-mute">1.{i + 1}</span>

@@ -1,5 +1,6 @@
 import { Color, CustomBlending, FrontSide, Group, Matrix4, OneFactor, OneMinusSrcAlphaFactor, Quaternion, ShaderMaterial, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import type { CharacterModel } from '@/game/characters/CharacterModel';
+import { coarse } from '@/game/characters/detail';
 import { noiseTexture } from '@/game/effects/skills/noise';
 
 export type GhostMode = 'partner' | 'echo' | 'leave';
@@ -67,7 +68,7 @@ export class Ghosts {
         transparent: true, depthWrite: false, side: FrontSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, premultipliedAlpha: true,
       });
       const skeleton = new Still(this.source.bones, this.source.boneInverses), group = new Group();
-      for (const s of same) { const g = new SkinnedMesh(s.geometry, mat); g.bind(skeleton, s.bindMatrix); g.frustumCulled = false; g.renderOrder = 20; group.add(g); }
+      for (const s of same) { const g = new SkinnedMesh(s.geometry, mat); g.bind(skeleton, s.bindMatrix); g.frustumCulled = false; g.renderOrder = 20; coarse(g); group.add(g); }
       group.visible = false; this.group.add(group); this.doubles.push({ group, skeleton, mat, m, a: 0 });
     }
     for (let i = 0; i < KEEP; i++) this.past.push({ tick: 0, m: new Float32Array(this.source.bones.length * 16), x: 0, z: 0 });

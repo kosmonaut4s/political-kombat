@@ -1,5 +1,6 @@
 import { ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { refine } from '@/game/characters/detail';
 import { assetUrl } from '@/services/assetUrl';
 
 export { assetUrl };
@@ -31,19 +32,19 @@ export function setTextureLimits(size: number, aniso: number) { maxTexture = siz
 export function loadModel(path: string): Promise<GLTF> {
   let p = models.get(path);
   if (!p) {
-    p = retry(path, () => gltf.loadAsync(assetUrl(path)));
+    p = retry(path, async () => { const g = await gltf.loadAsync(assetUrl(path)); await refine(g.scene); return g; });
     p.catch(() => models.delete(path));
     models.set(path, p);
   }
   return p;
 }
 
-export interface TextureOptions { srgb?: boolean; repeat?: number; /** smallest size this picture may be reduced to on low quality levels */ min?: number }
+export interface TextureOptions { srgb?: boolean; repeat?: number; /** smallest size this picture may be reduced to on low quality levels */ min?: number; /** largest size that is of any use where it is seen */ max?: number }
 
 /** Shared, reference-counted texture. Large images are downscaled while decoding on low quality levels. */
 export function loadTexture(name: string, o: TextureOptions = {}): Promise<Texture> {
   const path = `assets/textures/${name}.webp`;
-  const limit = Math.max(maxTexture, o.min ?? 0);
+  const limit = Math.min(Math.max(maxTexture, o.min ?? 0), o.max ?? Infinity);
   const key = `${path}|${limit}|${o.srgb ?? true}|${o.repeat ?? 0}`;
   let e = textures.get(key);
   if (!e) {

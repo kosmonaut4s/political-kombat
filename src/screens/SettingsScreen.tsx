@@ -12,11 +12,12 @@ import { announce, announcerAvailable } from '@/services/announcer';
 import { useMedia } from '@/hooks/useMedia';
 import { useMusic } from '@/hooks/useMusic';
 import { useProgress } from '@/store/progress';
-import { useSettings } from '@/store/settings';
+import { type LiveMenuSetting, useSettings } from '@/store/settings';
 
 const TABS = [['graphics', 'Grafik'], ['audio', 'Ton'], ['controls', 'Steuerung'], ['touch', 'Touch'], ['game', 'Spielregeln']] as const;
 type Tab = (typeof TABS)[number][0];
 const QUALITY: readonly (readonly [QualitySetting, string])[] = [['AUTO', 'Auto'], ['LOW', 'Niedrig'], ['MEDIUM', 'Mittel'], ['HIGH', 'Hoch'], ['ULTRA', 'Ultra']];
+const STAGE: readonly (readonly [LiveMenuSetting, string])[] = [['AUTO', 'Auto'], ['ON', 'An'], ['OFF', 'Aus']];
 const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1, 'Kanzleramt']] as const;
 
 /** All settings; also shown inside the pause menu. */
@@ -36,6 +37,7 @@ function Graphics() {
   return (
     <>
       <Field label="Qualität" hint="Auto misst die Bildrate und senkt die Stufe, wenn es ruckelt."><Choice label="Qualität" value={g.quality} options={QUALITY} onChange={(quality) => set({ quality })} /></Field>
+      <Field label="Lebendiges Menü" hint="Bewegte Figuren hinter den Menüs. Auto lässt sie weg, wo Gerät oder Verbindung dafür zu schwach sind; gilt ab dem nächsten Start."><Choice label="Lebendiges Menü" value={g.liveMenu} options={STAGE} onChange={(liveMenu) => set({ liveMenu })} /></Field>
       <Field label="Bildrate anzeigen"><Toggle label="Bildrate anzeigen" value={g.showFps} onChange={(showFps) => set({ showFps })} /></Field>
       <Field label="Kameraabstand"><Range label="Kameraabstand" min={0.85} max={1.3} step={0.05} value={g.distance} onChange={(distance) => set({ distance })} /></Field>
       <Field label="Kamerawackeln"><Range label="Kamerawackeln" value={g.shake} onChange={(shake) => set({ shake })} /></Field>
@@ -128,7 +130,7 @@ export function SettingsScreen() {
   useMusic('menu');
   return (
     <Screen title="Settings" sub="Geschäftsordnung" onBack={useCallback(() => void go('/menue'), [go])}>
-      <Backdrop dim />
+      <Backdrop dim mood="quiet" />
       <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14"><div className={`sheet max-w-4xl ${narrow ? 'p-3' : 'p-6'}`}><SettingsPanel /></div></div>
     </Screen>
   );

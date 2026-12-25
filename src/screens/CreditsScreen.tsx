@@ -9,7 +9,7 @@ export function CreditsScreen() {
   const go = useNavigate();
   return (
     <Screen title="Hinweise und Quellen" onBack={useCallback(() => void go('/menue'), [go])}>
-      <Backdrop dim />
+      <Backdrop dim mood="quiet" />
       <div className="scroll flex-1 px-4 pb-8 sm:px-14">
         <div className="sheet max-w-3xl p-5 leading-relaxed text-paper/90 sm:p-7">
           <H>Satire</H>

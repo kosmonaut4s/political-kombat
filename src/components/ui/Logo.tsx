@@ -1,10 +1,10 @@
 import { useId } from 'react';
 
 /** Own word mark: the O of KOMBAT is the circle of a ballot paper with a cross in it. */
-export function Logo({ className = '' }: { className?: string }) {
+export function Logo({ className = '', ...rest }: { className?: string; 'data-edge'?: string }) {
   const id = useId(), font = { fontFamily: "'Barlow Condensed', 'Arial Narrow', sans-serif", fontWeight: 800, fontStyle: 'italic' } as const;
   return (
-    <svg className={className} viewBox="0 0 1000 418" role="img" aria-label="Political Kombat">
+    <svg className={className} viewBox="0 0 1000 418" role="img" aria-label="Political Kombat" {...rest}>
       <defs>
         <linearGradient id={`${id}m`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fffdf6" /><stop offset=".42" stopColor="#d3d2cd" /><stop offset=".52" stopColor="#82858d" /><stop offset=".6" stopColor="#e6e3d9" /><stop offset="1" stopColor="#9b9ea6" /></linearGradient>
         <linearGradient id={`${id}r`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ff4a50" /><stop offset="1" stopColor="#8d0f19" /></linearGradient>

@@ -124,7 +124,7 @@ function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshSt
 export interface SculptSet extends MaterialSet { uniforms: SculptUniforms }
 
 export async function createSculptMaterials(id: string, look: SculptLook, outfit: Outfit, q: QualityProfile): Promise<SculptSet> {
-  const get = (key: string, srgb: boolean) => loadTexture(`sculpt_${id}_${key}`, { srgb, min: 1024 });
+  const get = (key: string, srgb: boolean) => loadTexture(`sculpt_${id}_${key}`, { srgb, min: 1024, max: q.figure });
   const [map, mask, normal] = await Promise.all([get('c', true), get('m', false), q.id === 'LOW' ? null : get('n', false)]);
   const v4 = () => [new Vector4(), new Vector4()];
   const uniforms: SculptUniforms = {

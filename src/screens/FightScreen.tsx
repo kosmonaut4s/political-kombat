@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { exposeFight } from '@/app/debug';
 import { enableMenuNav, setBack } from '@/app/menuNav';
 import { isTouch } from '@/app/platform';
+import { cinematics } from '@/app/liveMenu';
 import { getRenderer, showStage } from '@/app/stage';
 import { Hud } from '@/components/hud/Hud';
 import { HudController, type MatchStats } from '@/components/hud/HudController';
@@ -57,6 +58,7 @@ function Fight({ config }: { config: FightConfig }) {
   // ------------------------------------------------ session
   useEffect(() => {
     let gone = false, live: FightSession | null = null, ctrl: HudController | null = null;
+    cinematics.close();
     const g = useSettings.getState();
     void (async () => {
       try {

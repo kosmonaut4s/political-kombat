@@ -13,7 +13,8 @@ export const SETTINGS_KEY = 'political-kombat/settings/1';
 export async function open(page: Page, settings: Record<string, unknown> = {}) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // what the game itself has to say belongs into the report of a test that fails
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
   await page.goto('./?debug');
   await expect(page.getByTestId('title')).toBeVisible();

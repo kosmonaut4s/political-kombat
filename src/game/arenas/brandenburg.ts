@@ -74,7 +74,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
 
   // ---------------------------------------------------------------- square
   if (!q.reflectWorld) paving.color.set('#8f939e');
-  makeReflective(paving, reflection, 1.45, 0.03);
+  makeReflective(paving, reflection, 1.45, 0.03, '#4a3322');
   calmFloor(paving, 0.4, q.reflectWorld ? '#ffffff' : '#3f4e74'); // without a mirror image the puddles would show the bare light cards
   const ground = new Mesh(d.add(new PlaneGeometry(100, 44).rotateX(-Math.PI / 2)), paving);
   { const uv = ground.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 25, uv.getY(i) * 11); }

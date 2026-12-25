@@ -42,6 +42,24 @@ button, input, select { font: inherit; color: inherit; }
 .shade { background: linear-gradient(90deg, rgb(8 9 12 / 0.96) 0%, rgb(8 9 12 / 0.82) 34%, rgb(8 9 12 / 0.12) 68%, rgb(8 9 12 / 0.35) 100%); }
 @media (max-aspect-ratio: 11/10) { .shade { background: linear-gradient(180deg, rgb(8 9 12 / 0.55), rgb(8 9 12 / 0.72) 45%, rgb(8 9 12 / 0.9)); } }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) { .shade { background: linear-gradient(90deg, rgb(8 9 12 / 0.92), rgb(8 9 12 / 0.7) 55%, rgb(8 9 12 / 0.5)); } }
+/* the living stage: only what lies under the contents is darkened, the rest belongs to the figures */
+.shade-live { background: linear-gradient(90deg, rgb(8 9 12 / 0.92) 0%, rgb(8 9 12 / 0.74) 30%, rgb(8 9 12 / 0.06) 52%, transparent 84%, rgb(8 9 12 / 0.22) 100%), linear-gradient(0deg, rgb(8 9 12 / 0.5), transparent 16%); }
+@media (max-aspect-ratio: 11/10) { .shade-live { background: linear-gradient(180deg, rgb(8 9 12 / 0.5), rgb(8 9 12 / 0.04) 13%, rgb(8 9 12 / 0.04) 34%, rgb(8 9 12 / 0.8) 52%, rgb(8 9 12 / 0.93)); } }
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) { .shade-live { background: linear-gradient(90deg, rgb(8 9 12 / 0.92), rgb(8 9 12 / 0.76) 44%, rgb(8 9 12 / 0.06) 66%); } }
+/* the list of modes has more text: on upright screens it goes to the bottom, on low ones it covers the whole width and the picture steps back */
+@media (max-aspect-ratio: 11/10) { .modes:has(.shade-live) .agenda { margin-top: auto; padding-bottom: 1rem; } .modes .shade-live { background: linear-gradient(180deg, rgb(8 9 12 / 0.62), rgb(8 9 12 / 0.05) 15%, rgb(8 9 12 / 0.05) 32%, rgb(8 9 12 / 0.84) 48%, rgb(8 9 12 / 0.94)); } }
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) { .modes .shade-live { background: rgb(8 9 12 / 0.72); } }
+.veil { animation: appear 0.9s ease-out backwards; transition: opacity 0.7s; }
+.veil[data-off] { opacity: 0; }
+[data-opening] > :not([data-testid='opening'], .opening-logo, [aria-hidden]) { visibility: hidden; }
+.opening-logo { position: absolute; left: calc(var(--safe-l) + 5vw); top: 50%; width: min(41vw, 40rem, 92vh); translate: 0 -50%; animation: stamp 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; filter: drop-shadow(0 8px 34px rgb(0 0 0 / 0.85)); }
+@media (max-aspect-ratio: 11/10) { .opening-logo { left: 8vw; top: 71%; width: 84vw; } }
+/* lower third of the stage */
+.caption { position: absolute; right: calc(var(--safe-r) + 2.2rem); bottom: calc(var(--safe-b) + 2.4rem); max-width: 48vw; padding: 0.3rem 1.1rem 0.4rem 0; text-align: right; border-right: 5px solid var(--accent); pointer-events: none; animation: slide-left 0.45s ease-out backwards; filter: drop-shadow(0 2px 10px rgb(0 0 0 / 0.85)); }
+.caption .title { font-size: clamp(1.5rem, min(3.6vw, 7vh), 3.6rem); }
+.caption .label { font-size: clamp(0.78rem, 1.15vw, 1.05rem); color: var(--color-paper); }
+@media (max-aspect-ratio: 11/10) { .caption { position: static; max-width: none; margin: auto 0 0.4rem; padding: 0.1rem 0.7rem; align-self: flex-end; } .caption .title { font-size: clamp(1.4rem, 7vw, 3rem); } .caption + .agenda { margin-top: 0.25rem; } }
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) { .caption { right: calc(var(--safe-r) + 1rem); bottom: calc(var(--safe-b) + 0.6rem); max-width: 40vw; padding-right: 0.7rem; } .caption .label { display: none; } .caption .title { font-size: clamp(1.1rem, 2.6vw, 1.6rem); } }
 /* the figures of the key art keep to the room beside the contents: the bosses above, the candidates in front of them */
 .cast { position: absolute; inset: 0 var(--safe-r) 0 var(--free, 34%); container-type: size; }
 .cast::before { content: ''; position: absolute; inset: 0 -12% 0 -10%; background: radial-gradient(40% 34% at 50% 26%, rgb(255 104 40 / 0.3), transparent), radial-gradient(56% 34% at 50% 70%, rgb(14 7 8 / 0.86), rgb(26 10 9 / 0.5) 60%, transparent); }
@@ -77,13 +95,14 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- buttons */
 .btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; min-height: 46px; padding: 0.55em 1.7em; font-family: var(--font-cond); font-weight: 800; font-style: italic; font-size: 1.28rem; line-height: 1; text-transform: uppercase; color: var(--color-paper); background: linear-gradient(180deg, #333844, #1c1f27); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: filter 0.12s, transform 0.12s; }
-.btn:hover, .btn:focus-visible { filter: brightness(1.35); }
+.btn:focus-visible { filter: brightness(1.35); }
+@media (hover: hover) { .btn:hover { filter: brightness(1.35); } }
 .btn:active { transform: translateY(1px); }
 .btn-red { background: linear-gradient(180deg, #e8323f, #9c121d); color: #fff; }
 .btn:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-gold); }
 .btn:disabled { opacity: 0.4; cursor: default; filter: none; }
 .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; background: rgb(18 20 26 / 0.8); border: 1px solid #3b404c; }
-.icon-btn:hover { border-color: var(--color-paper); }
+@media (hover: hover) { .icon-btn:hover { border-color: var(--color-paper); } }
 
 /* agenda: the main menu is a list of agenda items, chosen with a ballot mark */
 .agenda { display: grid; }
@@ -97,15 +116,17 @@ button, input, select { font: inherit; color: inherit; }
   .agenda-row > .label { white-space: nowrap; }
   .agenda-row .name { font-size: 1.28rem; white-space: nowrap; }
 }
-.agenda-row:hover .name, .agenda-row:focus-visible .name { transform: translateX(10px); color: #fff; }
+.agenda-row:focus-visible .name { transform: translateX(10px); color: #fff; }
 .agenda-row:focus-visible { outline: none; }
 .agenda-row::after { content: ''; position: absolute; inset: 0 0 0 -2rem; z-index: -1; background: linear-gradient(90deg, rgb(211 34 47 / 0.85), rgb(211 34 47 / 0.25) 70%, transparent); opacity: 0; transition: opacity 0.16s; }
-.agenda-row:hover::after, .agenda-row:focus-visible::after { opacity: 1; }
+.agenda-row:focus-visible::after { opacity: 1; }
 
 .ballot circle { fill: none; stroke: currentColor; stroke-width: 3; opacity: 0.75; }
 .ballot path { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 46; stroke-dashoffset: 46; transition: stroke-dashoffset 0.13s ease-out; }
 .ballot path + path { transition-delay: 0.09s; }
-.ballot[data-on='true'] path, .agenda-row:hover .ballot path, .agenda-row:focus-visible .ballot path { stroke-dashoffset: 0; }
+.ballot[data-on='true'] path, .agenda-row:focus-visible .ballot path { stroke-dashoffset: 0; }
+/* only a pointer rests on something; what a finger has touched must not stay lit */
+@media (hover: hover) { .agenda-row:hover .name { transform: translateX(10px); color: #fff; } .agenda-row:hover::after { opacity: 1; } .agenda-row:hover .ballot path { stroke-dashoffset: 0; } }
 
 /* ---------------------------------------------------------------- forms */
 .range { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; background: transparent; touch-action: pan-y; }
@@ -123,6 +144,8 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------------------------------------------------------------- motion */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes slide { from { opacity: 0; transform: translateX(-26px); } }
+@keyframes slide-left { from { opacity: 0; transform: translateX(34px); } }
+@keyframes appear { from { opacity: 0; } }
 @keyframes looming { to { transform: scale(1.018) translateY(-0.5%); } }
 @keyframes drift { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1.2%, -0.8%); } }
 @keyframes stamp { 0% { opacity: 0; transform: scale(2.3); filter: blur(6px); } 55% { opacity: 1; transform: scale(0.95); filter: none; } 100% { transform: scale(1); } }
@@ -140,7 +163,8 @@ button, input, select { font: inherit; color: inherit; }
 .tile { position: relative; aspect-ratio: 5 / 4; overflow: hidden; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 62%, #14161b), #14161b 78%); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
 .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; filter: saturate(0.72) brightness(0.78); transition: filter 0.15s, transform 0.2s; }
 .tile .title { position: absolute; inset: auto 0 0 0; padding: 0.9em 0.3em max(0.28em, 5px); font-size: clamp(0.72rem, min(1.25vw, 2.6vh), 1.15rem); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 62%); white-space: nowrap; }
-.tile[data-active='true'] img, .tile:hover img { filter: none; transform: scale(1.06); }
+.tile[data-active='true'] img { filter: none; transform: scale(1.06); }
+@media (hover: hover) { .tile:hover img { filter: none; transform: scale(1.06); } }
 .tile[data-active='true']::after, .tile:focus-visible::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; border-bottom-width: 5px; }
 .tile:focus-visible { outline: none; }
 .tile[data-boss] { background: linear-gradient(165deg, color-mix(in srgb, var(--color-signal) 78%, var(--accent)), #1c0a0e 78%); }
@@ -188,6 +212,7 @@ button, input, select { font: inherit; color: inherit; }
 .arena-card { position: relative; aspect-ratio: 16 / 10; overflow: hidden; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); background: #14161b; }
 .arena-card img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.7) saturate(0.75); transition: filter 0.15s; }
 .arena-card .title { position: absolute; inset: auto 0 0 0; padding: 0.8em 0.7em 0.35em; font-size: clamp(0.68rem, 1.1vw, 1.05rem); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 65%); }
-.arena-card[aria-pressed='true'] img, .arena-card:hover img { filter: none; }
+.arena-card[aria-pressed='true'] img { filter: none; }
+@media (hover: hover) { .arena-card:hover img { filter: none; } }
 .arena-card[aria-pressed='true']::after, .arena-card:focus-visible::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; }
 .arena-card:focus-visible { outline: none; }

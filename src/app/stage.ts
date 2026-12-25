@@ -32,5 +32,13 @@ export function getRenderer(): Promise<GameRenderer> {
   return pending;
 }
 
-/** Shows or hides the canvas behind the interface. */
-export function showStage(on: boolean) { if (canvas) canvas.style.visibility = on ? 'visible' : 'hidden'; }
+/** Shows or hides the canvas behind the interface; `soft` lets it appear slowly over what lies below. */
+export function showStage(on: boolean, soft = false) {
+  if (!canvas) return;
+  const s = canvas.style;
+  s.transition = 'none'; s.visibility = on ? 'visible' : 'hidden';
+  if (!soft) { s.opacity = '1'; return; }
+  s.opacity = '0';
+  void canvas.offsetWidth; // the change only runs from a state that has been on the screen
+  s.transition = 'opacity 0.9s ease-out'; s.opacity = '1';
+}

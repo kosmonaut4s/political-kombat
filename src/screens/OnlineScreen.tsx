@@ -8,7 +8,7 @@ export function OnlineScreen() {
   const go = useNavigate(), online = useOnline();
   return (
     <Screen title="Online" sub="Dieser Tagesordnungspunkt ist vertagt" onBack={useCallback(() => void go('/menue'), [go])}>
-      <Backdrop dim />
+      <Backdrop dim mood="quiet" />
       <div className="scroll flex-1 px-4 pb-6 sm:px-14">
         <div className="sheet max-w-2xl p-5 leading-relaxed sm:p-7">
           <p className="text-[1.1rem]">Online-Kämpfe gibt es in dieser Version nicht. Es läuft kein Server, und hier wird auch keiner vorgetäuscht.</p>

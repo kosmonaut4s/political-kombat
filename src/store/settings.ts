@@ -5,18 +5,20 @@ import type { QualitySetting } from '@/game/rendering/quality';
 import { asBool, asNumber, asObject, asOneOf, asStrings, readJson, writeJson } from '@/services/storage';
 
 export interface Settings {
-  graphics: { quality: QualitySetting; showFps: boolean; shake: number; punch: number; distance: number; reducedMotion: boolean };
+  graphics: { quality: QualitySetting; showFps: boolean; shake: number; punch: number; distance: number; reducedMotion: boolean; liveMenu: LiveMenuSetting };
   audio: { master: number; music: number; sfx: number; voice: number; announcer: boolean };
   controls: { keys: [KeyMap, KeyMap]; pad: PadMap; deadZone: number; vibration: boolean };
   touch: { scale: number; opacity: number; spots: Record<TouchId, TouchSpot> };
   game: { finishers: boolean; fictional: boolean; rounds: 1 | 2 | 3; time: 0 | 45 | 60 | 99; difficulty: number; inputDisplay: boolean };
 }
+/** Moving figures behind the menus: AUTO leaves them out where they would be too much for the device or the connection. */
+export type LiveMenuSetting = 'AUTO' | 'ON' | 'OFF';
 const KEY = 'political-kombat/settings/1';
 export const QUALITIES: readonly QualitySetting[] = ['AUTO', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
 
 const prefersCalm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const defaultSettings = (): Settings => ({
-  graphics: { quality: 'AUTO', showFps: false, shake: 1, punch: 1, distance: 1, reducedMotion: prefersCalm() },
+  graphics: { quality: 'AUTO', showFps: false, shake: 1, punch: 1, distance: 1, reducedMotion: prefersCalm(), liveMenu: 'AUTO' },
   audio: { master: 0.85, music: 0.65, sfx: 0.9, voice: 0.8, announcer: false },
   controls: { keys: structuredClone(DEFAULT_KEYS), pad: structuredClone(DEFAULT_PAD), deadZone: 0.42, vibration: true },
   touch: { scale: 1, opacity: 0.62, spots: structuredClone(DEFAULT_TOUCH) },
@@ -32,7 +34,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   const free = <T,>(o: Record<string, unknown>, x: Action, base: T[]): T[] => (x in o || !Object.keys(o).length ? base : base.filter((k) => !taken.has(k)));
   const keyMap = (v: unknown, base: KeyMap): KeyMap => { const o = asObject(v); return Object.fromEntries(ACTIONS.map((x) => [x, asStrings(o[x], free(o, x, base[x]))])) as KeyMap; };
   return {
-    graphics: { quality: asOneOf(g.quality, QUALITIES, d.graphics.quality), showFps: asBool(g.showFps, false), shake: asNumber(g.shake, 1, 0, 1), punch: asNumber(g.punch, 1, 0, 1), distance: asNumber(g.distance, 1, 0.85, 1.3), reducedMotion: asBool(g.reducedMotion, d.graphics.reducedMotion) },
+    graphics: { quality: asOneOf(g.quality, QUALITIES, d.graphics.quality), showFps: asBool(g.showFps, false), shake: asNumber(g.shake, 1, 0, 1), punch: asNumber(g.punch, 1, 0, 1), distance: asNumber(g.distance, 1, 0.85, 1.3), reducedMotion: asBool(g.reducedMotion, d.graphics.reducedMotion), liveMenu: asOneOf(g.liveMenu, ['AUTO', 'ON', 'OFF'] as const, 'AUTO') },
     audio: { master: asNumber(a.master, d.audio.master, 0, 1), music: asNumber(a.music, d.audio.music, 0, 1), sfx: asNumber(a.sfx, d.audio.sfx, 0, 1), voice: asNumber(a.voice, d.audio.voice, 0, 1), announcer: asBool(a.announcer, false) },
     controls: {
       keys: [keyMap(keys[0], d.controls.keys[0]), keyMap(keys[1], d.controls.keys[1])],

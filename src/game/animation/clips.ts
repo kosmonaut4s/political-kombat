@@ -22,7 +22,7 @@ const AIR: PosePatch = {
 /** Relaxed upright posture, used by intros, victories and menus. */
 const STAND: PosePatch = {
   ...NEUTRAL,
-  hipY: -0.012, hipZ: 0, hipP: 0, hipYaw: -18, spP: -2, spYaw: 6, hdP: 0, hdYaw: -6,
+  hipY: 0.014, hipZ: 0, hipP: 0, hipYaw: -18, spP: -2, spYaw: 6, hdP: 0, hdYaw: -6,
   lhX: 0.27, lhY: -0.63, lhZ: 0.05, lEl: 0.35, lRoll: 0, lWr: 0, lFist: 0.35, rhX: -0.27, rhY: -0.63, rhZ: 0.03, rEl: 0.35, rRoll: 0, rWr: 0, rFist: 0.35,
   lfX: 0.12, lfY: 0, lfZ: 0.06, lfP: 0, lfYaw: 10, lKn: 0, rfX: -0.12, rfY: 0, rfZ: -0.05, rfP: 0, rfYaw: -24, rKn: 0,
 };
@@ -601,12 +601,12 @@ const SCENES: Record<string, Spec[]> = {
   ],
   arms: [[0, STAND], [28, { ...STAND, spP: 6, lhX: 0.2, lhY: -0.4, lhZ: 0.2, rhX: -0.2, rhY: -0.4, rhZ: 0.2 }], [48, { ...STAND, hipYaw: -6, spP: -14, hdP: -10, lhX: 0.6, lhY: -0.1, lhZ: 0.12, lEl: 0.6, lRoll: -70, lFist: 0.05, rhX: -0.6, rhY: -0.1, rhZ: 0.12, rEl: 0.6, rRoll: -70, rFist: 0.05 }, 'out'], [92, { ...STAND, hipYaw: -6, spP: -15, hdP: -12, lhX: 0.6, lhY: -0.06, lhZ: 0.12, lEl: 0.6, lRoll: -70, lFist: 0.05, rhX: -0.6, rhY: -0.06, rhZ: 0.12, rEl: 0.6, rRoll: -70, rFist: 0.05 }]],
   salute: [[0, STAND], [30, { ...STAND, hipYaw: -6, spP: -5, lfX: 0.05, rfX: -0.05, lfZ: 0, rfZ: 0 }], [42, { ...STAND, hipYaw: -6, spP: -5, lfX: 0.05, rfX: -0.05, lfZ: 0, rfZ: 0, rhX: -0.22, rhY: 0.12, rhZ: 0.06, rEl: 0.5, rFist: 0, rRoll: 80, rWr: -12 }, 'in'], [90, { ...STAND, hipYaw: -6, spP: -5, lfX: 0.05, rfX: -0.05, lfZ: 0, rfZ: 0, rhX: -0.22, rhY: 0.12, rhZ: 0.06, rEl: 0.5, rFist: 0, rRoll: 80, rWr: -12 }]],
-  // arms crossed: the left forearm lies in front of the right one, elbows low, and each hand rests on the other arm
+  // arms crossed: the left forearm lies in front, its hand on the other arm, and the right hand holds the left elbow from below
   fold: [
     [0, STAND],
     [16, { ...STAND, hipYaw: -20, lhX: 0.12, lhY: -0.3, lhZ: 0.34, lEl: 0.5, lFist: 0.2, rhX: -0.12, rhY: -0.34, rhZ: 0.28, rEl: 0.5, rFist: 0.2 }],
-    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.017, lhY: -0.242, lhZ: 0.319, lEl: 0.215, lFist: 0.3, lRoll: 35, lWr: 39, rhX: -0.06, rhY: -0.301, rhZ: 0.257, rEl: 0.7, rFist: 0.35, rRoll: 28, rWr: 47 }, 'io'],
-    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.017, lhY: -0.236, lhZ: 0.319, lEl: 0.215, lFist: 0.3, lRoll: 35, lWr: 39, rhX: -0.06, rhY: -0.295, rhZ: 0.257, rEl: 0.7, rFist: 0.35, rRoll: 28, rWr: 47 }],
+    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.08, lhY: -0.236, lhZ: 0.32, lEl: 0.215, lFist: 0.3, lRoll: 22, lWr: 6, rhX: 0.02, rhY: -0.296, rhZ: 0.24, rEl: 0.8, rFist: 0.3, rRoll: 100, rWr: -4 }, 'io'],
+    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.08, lhY: -0.23, lhZ: 0.32, lEl: 0.215, lFist: 0.3, lRoll: 22, lWr: 6, rhX: 0.02, rhY: -0.29, rhZ: 0.24, rEl: 0.8, rFist: 0.3, rRoll: 100, rWr: -4 }],
   ],
   fistup: [[0, STAND], [22, { ...STAND, hipY: -0.08, spP: 14, rhX: -0.2, rhY: -0.4, rhZ: 0.14, rFist: 1 }], [34, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }, 'in'], [60, { ...STAND, spP: -8, hdP: -6, rhX: -0.16, rhY: 0.36, rhZ: 0.16, rEl: 0.5, rFist: 1 }], [90, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }]],
   stand: [[0, STAND]],

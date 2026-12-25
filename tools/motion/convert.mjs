@@ -1,6 +1,7 @@
 /**
  * Turns the recordings listed in clips.json into the motion library of the game:
  *   MOCAP_DIR=<folder for the downloads> node tools/motion/convert.mjs [--only id,id] [--jobs 3]
+ * `--only` converts these recordings and leaves the others in the library untouched;
  * writes public/assets/motion/motion.json (index) and motion.bin (16 bit samples).
  */
 import { createHash } from 'node:crypto';
@@ -123,8 +124,11 @@ if (!isMainThread) {
       next();
     });
   })));
-  const clips = {}, parts = []; let at = 0;
+  const dir = path.join(root, 'public/assets/motion'), clips = {}, parts = []; let at = 0;
+  // with --only everything else stays as it is in the library, sample by sample
+  const old = only.length && existsSync(path.join(dir, 'motion.json')) ? { clips: JSON.parse(readFileSync(path.join(dir, 'motion.json'))).clips, bin: readFileSync(path.join(dir, 'motion.bin')) } : null;
   for (const id of order) {
+    if (old?.clips[id] && !only.includes(id)) { const c = old.clips[id], size = c.ch.length * c.n; clips[id] = { ...c, at }; parts.push(old.bin.subarray(c.at * 2, (c.at + size) * 2)); at += size; continue; }
     const r = done.get(id); if (!r) continue;
     // only channels that move or differ from zero are stored
     const ch = []; for (let i = 0; i < r.poses[0].length; i++) if (i !== 18 && i !== 25 && r.poses.some((p) => Math.abs(p[i]) > (isAngle.has(i) ? 0.05 : 0.0005))) ch.push(i);
@@ -132,7 +136,7 @@ if (!isMainThread) {
     for (const p of r.poses) for (const i of ch) b[k++] = clamp(Math.round(p[i] * (isAngle.has(i) ? 48 : 8192)), -32768, 32767);
     clips[id] = { ...r.info, at, ch }; at += b.length; parts.push(Buffer.from(b.buffer));
   }
-  const dir = path.join(root, 'public/assets/motion'); mkdirSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true });
   const bin = Buffer.concat(parts); writeFileSync(path.join(dir, 'motion.bin'), bin);
   writeFileSync(path.join(dir, 'motion.json'), JSON.stringify({ source: 'Carnegie Mellon University Graphics Lab Motion Capture Database, mocap.cs.cmu.edu', scale: { length: 8192, angle: 48 }, clips }));
   console.log(`${Object.keys(clips).length} clips, ${(bin.length / 1024).toFixed(0)} KB`);

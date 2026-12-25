@@ -1,7 +1,9 @@
+import type { MenuStage } from '@/game/cinematic/MenuStage';
 import type { FightSession } from '@/game/core/FightSession';
 
-declare global { interface Window { __fight?: FightSession | null } }
+declare global { interface Window { __fight?: FightSession | null; __menu?: { stage: MenuStage; /** plays on by so many seconds at once and then stands still */ step(seconds: number): void } | null } }
 
-/** With ?debug in the address the running fight can be reached from the console; the browser tests use it. */
+/** With ?debug in the address the running fight and the stage behind the menu can be reached from the console; the browser tests use them. */
 const on = import.meta.env.DEV || new URLSearchParams(location.search).has('debug');
 export function exposeFight(s: FightSession | null) { if (on) window.__fight = s; }
+export function exposeMenu(m: Window['__menu']) { if (on) window.__menu = m; }

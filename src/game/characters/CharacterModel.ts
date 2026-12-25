@@ -5,6 +5,7 @@ import { mirrorPose, POSE_SIZE, type Pose } from '@/game/animation/pose';
 import { loadModel, releaseTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { Cloth, hangHair, hangJacket } from './cloth';
+import { Detail } from './detail';
 import { createMaterials, type MaterialSet } from './materials';
 import { createSculptMaterials, SculptEyes, type SculptInfo, type SculptSet } from './sculpt';
 import type { CharacterConfig } from './types';
@@ -23,6 +24,7 @@ export class CharacterModel {
   /** drawn eyes, only for sculpted figures */
   readonly eyes: SculptEyes | null = null;
   private mats: MaterialSet;
+  private detail: Detail;
   private faces: Mesh[] = [];
   private bones = new Map<string, Bone>();
   private mirrored: Pose = new Float32Array(POSE_SIZE);
@@ -53,7 +55,6 @@ export class CharacterModel {
       if (mat) m.material = mat;
       m.castShadow = !['brows', 'lashes', 'eyes', 'teeth', 'stubble', 'crop', 'glasses'].includes(name);
       m.receiveShadow = true;
-      m.frustumCulled = false; // the bind-pose bounds are useless during acrobatics
       if (name === 'brows') m.renderOrder = 1;
       if (name === 'lashes') m.renderOrder = 2;
       if (m.morphTargetInfluences?.length) this.faces.push(m);
@@ -64,6 +65,7 @@ export class CharacterModel {
     this.rig.measure(body);
     const y = (name: string) => bind.get(name)!.elements[13];
     for (const m of body) if (/^m_suit/.test(m.name)) hangJacket(m, y('pelvis') + 0.07); else if (/^m_hair/.test(m.name)) hangHair(m.geometry, y('neck_01'));
+    this.detail = new Detail(body);
     this.cloth = new Cloth(body, (name) => this.bone(name), bind, mats.cloth.hem, mats.cloth.hair);
     if (info) this.eyes = new SculptEyes((mats as SculptSet).uniforms, info, this.bone('head'), bind);
   }
@@ -87,10 +89,11 @@ export class CharacterModel {
     this.eyes?.lids(e.blink, Math.min(1, e.angry * 0.75 + e.pain * 0.85 + e.smile * 0.45), Math.max(0, e.open - e.pain) * 0.6);
   }
 
-  /** Eyes and cloth. Needs world matrices of the current pose; `dt` = 0 while the fight is frozen. */
+  /** Eyes, cloth and the bounds of the figure. Needs world matrices of the current pose; `dt` = 0 while the fight is frozen. */
   updateMotion(target: Vector3, driftX: number, driftY: number, dt: number) {
     this.eyes?.look(target, driftX, driftY);
     this.cloth.step(dt);
+    this.detail.follow(this.bone('pelvis'));
   }
 
   bone(name: string): Bone { return this.bones.get(name)!; }

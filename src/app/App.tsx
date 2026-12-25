@@ -22,7 +22,7 @@ export function App() {
   useEffect(() => { input.keys = controls.keys; input.pad = controls.pad; input.deadZone = controls.deadZone; input.vibration = controls.vibration; }, [controls]);
   return (
     <div className={`absolute inset-0 isolate overflow-hidden ${calm ? 'calm' : ''}`}>
-      <canvas ref={canvas} className="absolute inset-0 size-full" style={{ visibility: 'hidden', touchAction: 'none' }} />
+      <canvas ref={canvas} className="absolute inset-0 -z-5 size-full" style={{ visibility: 'hidden', touchAction: 'none' }} />
       <Outlet />
       <UpdateNotice />
     </div>

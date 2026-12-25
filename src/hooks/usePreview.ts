@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
+import { cinematics } from '@/app/liveMenu';
 import { getRenderer, showStage } from '@/app/stage';
 import type { PreviewView } from '@/game/rendering/PreviewView';
 
@@ -7,6 +8,7 @@ export function usePreview(): { view: RefObject<PreviewView | null>; ready: bool
   const view = useRef<PreviewView | null>(null), [ready, setReady] = useState(false), [error, setError] = useState<string | null>(null), [busy, setBusy] = useState<[boolean, boolean]>([false, false]);
   useEffect(() => {
     let gone = false;
+    cinematics.rest();
     void (async () => {
       try {
         const [gr, { PreviewView }] = await Promise.all([getRenderer(), import('@/game/rendering/PreviewView')]);

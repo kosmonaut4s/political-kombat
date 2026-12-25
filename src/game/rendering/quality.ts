@@ -21,6 +21,8 @@ export interface QualityProfile {
   reflectWorld: boolean;
   particles: number;
   texture: 512 | 1024 | 2048;
+  /** largest texture of a figure that is only seen from afar, for scenes with many of them */
+  figure?: number;
   anisotropy: number;
   /** bump maps and other per-pixel extras */
   detail: boolean;
@@ -37,12 +39,17 @@ export const PROFILES: Record<QualityId, QualityProfile> = {
 
 export const isTouchDevice = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
+function gpuName(renderer: WebGLRenderer): string {
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase();
+}
+/** No graphics chip at work: the processor paints every pixel. */
+export const isSoftware = (renderer: WebGLRenderer): boolean => /swiftshader|llvmpipe|software|basic render/.test(gpuName(renderer));
+
 /** Best guess for the first start; the frame-rate monitor corrects it afterwards. */
 export function detectQuality(renderer: WebGLRenderer): QualityId {
-  const gl = renderer.getContext();
-  const ext = gl.getExtension('WEBGL_debug_renderer_info');
-  const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase();
-  if (/swiftshader|llvmpipe|software|basic render/.test(gpu)) return 'LOW';
+  if (isSoftware(renderer)) return 'LOW';
+  const gpu = gpuName(renderer);
   const nav = navigator as Navigator & { deviceMemory?: number };
   const cores = nav.hardwareConcurrency || 4, memory = nav.deviceMemory ?? 8;
   if (isTouchDevice()) {

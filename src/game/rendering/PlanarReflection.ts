@@ -1,5 +1,5 @@
 import {
-  HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type MeshStandardMaterial, type Object3D, PerspectiveCamera, Plane, type Scene, type Texture, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget,
+  Color, type ColorRepresentation, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type MeshStandardMaterial, type Object3D, PerspectiveCamera, Plane, type Scene, type Texture, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 
 export const ACTOR_LAYER = 1;
@@ -64,17 +64,32 @@ export class PlanarReflection {
   dispose() { this.target.dispose(); }
 }
 
-/** Adds the mirror image to a floor material. `strength` scales the Fresnel term. */
-export function makeReflective(mat: MeshStandardMaterial, refl: PlanarReflection | null, strength = 1, distortion = 0.05) {
-  // without a mirror the puddles would only show the brightest part of the sky
-  if (!refl) { mat.envMapIntensity = 0.42; return; }
-  const world = refl.target.width > 400 ? 1 : 0;
+/** Sky that is hidden behind houses is not mirrored either: they stand up to this high above the horizon and look like this from below. */
+const SKYLINE = `
+        vec3 skyDir = reflect( - inverseTransformDirection( normalize( vViewPosition ), viewMatrix ), inverseTransformDirection( normal, viewMatrix ) );
+        outgoingLight += ( uSkyline * ( 0.25 + 0.75 * roughnessFactor ) - reflectedLight.indirectSpecular * 0.86 ) * ( 1.0 - smoothstep( 0.2, 0.62, skyDir.y ) ) * saturate( 1.6 - roughnessFactor * 1.8 );`;
+
+/**
+ * Adds the mirror image to a floor material. `strength` scales the Fresnel term. `skyline` is the colour of the buildings around the
+ * place; it is used where the quality level does not mirror them.
+ */
+export function makeReflective(mat: MeshStandardMaterial, refl: PlanarReflection | null, strength = 1, distortion = 0.05, skyline?: ColorRepresentation) {
+  const houses = { uSkyline: { value: new Color(skyline ?? 0) } };
+  if (!refl) {
+    // without a mirror the puddles would only show the brightest part of the sky
+    mat.envMapIntensity = skyline ? 0.6 : 0.42;
+    if (!skyline) return;
+    mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, houses); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkyline;').replace('#include <opaque_fragment>', `${SKYLINE}\n#include <opaque_fragment>`); };
+    mat.customProgramCacheKey = () => 'pk-skyline';
+    return;
+  }
+  const world = refl.target.width > 400 ? 1 : 0, line = !world && skyline;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, refl.uniforms, { uReflStrength: { value: strength }, uReflDistort: { value: distortion } });
+    Object.assign(sh.uniforms, refl.uniforms, houses, { uReflStrength: { value: strength }, uReflDistort: { value: distortion } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vReflPos; uniform mat4 uReflMatrix;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvReflPos = uReflMatrix * modelMatrix * vec4( transformed, 1.0 );');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vReflPos; uniform sampler2D tRefl; uniform float uReflLod, uReflStrength, uReflDistort;')
-      .replace('#include <opaque_fragment>', `
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vReflPos; uniform sampler2D tRefl; uniform float uReflLod, uReflStrength, uReflDistort; uniform vec3 uSkyline;')
+      .replace('#include <opaque_fragment>', `${line ? SKYLINE : ''}
         vec2 rp = vReflPos.xy / vReflPos.w;
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         rp += wn.xz * uReflDistort;
@@ -88,5 +103,5 @@ export function makeReflective(mat: MeshStandardMaterial, refl: PlanarReflection
         ${world ? 'outgoingLight = outgoingLight - reflectedLight.indirectSpecular + rc.rgb * rk;' : 'outgoingLight = mix( outgoingLight, outgoingLight * 0.25 + rc.rgb * rk * 1.2, saturate( rc.a ) * saturate( rk * 6.0 ) );'}
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => `pk-refl-${world}`;
+  mat.customProgramCacheKey = () => `pk-refl-${world}${line ? '-line' : ''}`;
 }

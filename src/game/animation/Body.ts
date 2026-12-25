@@ -2,11 +2,12 @@ import { type Object3D, Quaternion, Vector3 } from 'three';
 import type { CharacterConfig } from '@/game/characters/types';
 import type { FighterDef, FighterState, HitLevel, MoveDef } from '@/game/combat/types';
 import { above, advance, otherHand, reachOf, type Spot, spotOf, strokeOf, untilLow, willLand, willMeet } from './aim';
-import { Animator, FLUNG, type Limb, strikingLimb, timing } from './Animator';
+import type { Look } from './attention';
+import { Animator, FLUNG, type Limb, type Play, strikingLimb, timing } from './Animator';
 import { Catch } from './catch';
-import type { Timing } from './clips';
 import { Footing } from './footing';
 import { type Side, SIDES } from './joints';
+import { SOFT, UPRIGHT } from './legs';
 import { type Capsule, inCapsule } from './limbs';
 import { mirrorPose, P, POSE_SIZE, type Pose } from './pose';
 import type { PoseRig } from './PoseRig';
@@ -37,10 +38,13 @@ export interface BodyFrame {
   time: number;
   /** hit-stop frames left */
   freeze: number;
-  target: { x: number; eye: number };
+  /** what the eyes are on: the opponent, or a place in the room */
+  target: { x: number; eye: number; z?: number };
+  /** how far somebody who is not in a fight turns their head towards `target`, 0..1 */
+  look?: number;
   /** the other fighter, for fists and feet that meet them */
   foe?: Body;
-  scene: { clip: string; frame: number; attack?: Timing } | null;
+  scene: Play | null;
   transform: ViewTransform;
 }
 /** What the simulation says about a blow. */
@@ -226,7 +230,7 @@ export class Body implements Lead {
     const carries = !!this.foe && this.foe.perch > 0.5, shake = i.freeze > 0 && !carries && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN') ? Math.sin(time * 190) * Math.min(0.013, 0.004 * i.freeze) : 0;
     const dist = Math.max(0.5, Math.abs(i.target.x - this.x));
     const gaze = Math.max(-22, Math.min(22, (Math.atan2(this.eye + this.y - i.target.eye, dist) * 180) / Math.PI)) * 0.75;
-    const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, thrown: this.thrown, gaze, near: dist });
+    const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, thrown: this.thrown, gaze, near: dist, look: i.look === undefined ? null : this.regard(i, i.look) });
 
     group.position.set(this.x + shake + xf.x, this.y + xf.y, this.z + xf.z);
     root.rotation.set(0, this.yaw + xf.yaw, 0);
@@ -249,7 +253,10 @@ export class Body implements Lead {
     if (!plain) feet.reset();
     feet.x = this.x + shake + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
-    feet.reach = i.scene ? 0.12 : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && !f.side && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
+    if (i.scene) this.stroll(feet, jump, dt); else this.trod.known = false;
+    const tall = i.scene && !i.scene.attack && !FLUNG[i.scene.clip] ? UPRIGHT : SOFT;
+    rig.legs.soft = jump ? tall : rig.legs.soft + (tall - rig.legs.soft) * Math.min(1, dt * 7);
+    feet.reach = i.scene ? (i.scene.way === undefined ? 0.12 : 0.28) : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && !f.side && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
     feet.rush = !!m?.drive;
     feet.others = i.foe && !i.scene && !this.thrown && this.y < 0.05 && i.foe.y < 0.05 && Math.abs(i.foe.x - this.x) < 1.5 ? i.foe.feet : null; feet.side = this.side;
     feet.kicks = m && this.limb?.startsWith('foot') ? (this.limb === 'foot_r' ? 1 : 0) : -1;
@@ -278,6 +285,23 @@ export class Body implements Lead {
     this.ready = true;
     if (flow > 0) for (const l of LIMBS) { this.joint(l, p0); this.speed[l].copy(p0).sub(this.ends[l]).divideScalar(flow); this.ends[l].copy(p0); }
   }
+
+  /** Direction from the eyes to what somebody looks at, seen from their body; a pose is drawn for somebody who faces right. */
+  private regard(i: BodyFrame, k: number): Look {
+    const { transform: xf, target: t } = i, dx = t.x - this.x - xf.x, dz = (t.z ?? 0) - this.z - xf.z, turn = this.yaw + xf.yaw;
+    this.sight.yaw = ((Math.atan2(dx, dz) - turn) * 180 * this.facing) / Math.PI;
+    this.sight.pitch = (Math.atan2(this.eye + this.y + xf.y - t.eye, Math.max(0.4, Math.hypot(dx, dz))) * 180) / Math.PI; this.sight.k = k;
+    return this.sight;
+  }
+  private readonly sight: Look = { yaw: 0, pitch: 0, k: 0 };
+
+  /** On a free stage the place comes from the transform: how fast it changes is what the feet have to keep up with. */
+  private stroll(feet: Footing, jump: boolean, dt: number) {
+    const { trod: s } = this, still = jump || dt <= 0 || !s.known;
+    feet.speed = still ? 0 : (feet.x - s.x) / dt; feet.drift = still ? 0 : (feet.z - s.z) / dt;
+    s.x = feet.x; s.z = feet.z; s.known = true;
+  }
+  private readonly trod = { x: 0, z: 0, known: false };
 
   /** A side step leaves the line of attack and comes back to it, faster out than back. */
   private stepAside(f: FighterState, a: number, jump: boolean, dt: number) {
