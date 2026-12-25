@@ -19,6 +19,31 @@ export class Spring {
   reset(x = 0): void { this.x = x; this.v = 0; }
 }
 
+/**
+ * What goes to and fro from one picture to the next is no movement of a body: two ways around something that are equally good, or two
+ * bodies that make room for each other in turn. Every step against the one before it gets shorter, one that goes on is left alone.
+ */
+export class Steady {
+  private share = 1;
+  private times = 0;
+  private readonly was = new Vector3();
+  private readonly kept = { share: 1, times: 0, was: new Vector3() };
+  /** Shortens `by`. Steps of less than `least` may go wherever they want; `first` is twice the share that is left of the first one back. */
+  step(by: Vector3, least = 0.01, first = 1.4): Vector3 {
+    // turning round once is a movement, turning round again and again is not
+    this.times = this.was.dot(by) < -least * least ? this.times + 1 : 0;
+    this.share = this.times ? Math.max(0.1, Math.min(this.share, first * 0.5 ** this.times)) : Math.min(1, this.share + 0.25);
+    this.was.copy(by);
+    return by.multiplyScalar(this.share);
+  }
+  /** The same for an angle. */
+  turn(by: number, first = 1.4): number { return this.step(e.set(by, 0, 0), 0.06, first).x; }
+  /** `back` takes the last steps back until where it was told to keep. */
+  keep(): void { const { kept } = this; kept.share = this.share; kept.times = this.times; kept.was.copy(this.was); }
+  back(): void { const { kept } = this; this.share = kept.share; this.times = kept.times; this.was.copy(kept.was); }
+  reset(): void { this.share = 1; this.times = 0; this.was.set(0, 0, 0); }
+}
+
 const e = new Vector3(), b = new Vector3(), r = new Vector3();
 /** A mass that hangs on a moving point: it follows without lag at constant speed and swings on when the point stops. */
 export class Follower {

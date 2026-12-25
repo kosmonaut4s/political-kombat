@@ -33,7 +33,7 @@ export const SITUATIONS: readonly Situation[] = [
     { what: 'hand in leg lost', says: 'verdeckter Teil, Bein', most: 0.25, unit: '%' },
   ] },
   { name: 'Beine durchdringen sich', rules: [
-    { what: 'shin in leg', says: 'Unterschenkel im anderen Bein', most: 6, unit: 'cm' },
+    { what: 'shin in leg', says: 'Unterschenkel im anderen Bein', most: 6.5, unit: 'cm' },
     { what: 'foot in leg', says: 'Fuß im anderen Bein', most: 5.5, unit: 'cm' },
     { what: 'thigh in leg', says: 'Oberschenkel im anderen Bein', most: 8, unit: 'cm' },
   ] },
@@ -58,6 +58,10 @@ export const SITUATIONS: readonly Situation[] = [
     { what: 'jolt', says: 'Bewegung ohne Treffer', most: 36, unit: 'cm', where: state('IDLE', 'WALKING', 'RUNNING', 'CROUCHING', 'JUMPING', 'DODGING', 'BLOCKING', 'BLOCKSTUN') },
     { what: 'jolt', says: 'Angriff', most: 75, unit: 'cm', where: state('ATTACKING') },
     { what: 'jolt', says: 'Treffer, Sturz, Aufstehen', most: 46, unit: 'cm' },
+    { what: 'hips jolt', says: 'Hüfte: Absprung, Landung, Sturz, Spezialangriff', most: 25, unit: 'cm', where: /: (IDLE|JUMPING|LAUNCHED|KNOCKDOWN|SCENE|ATTACKING sp)/ },
+    { what: 'hips jolt', says: 'Hüfte: Schritt, Schlag, Block, Ausweichen', most: 16, unit: 'cm' },
+    { what: 'quiver', says: 'hin und her von Bild zu Bild, Angriff', most: 12, unit: 'cm', where: state('ATTACKING') },
+    { what: 'quiver', says: 'hin und her von Bild zu Bild', most: 10, unit: 'cm' },
   ] },
   { name: 'Kämpfer dringen ineinander ein', rules: [
     { what: 'body in opponent', says: 'Wurf', most: 30, unit: 'cm', where: /: ATTACKING throw| hits grab|^hits grab/ },

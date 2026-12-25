@@ -3,6 +3,7 @@ import { type Joints, type Side, span, Swivel, turnBy, type TwoBone } from './jo
 import { type Capsule, capsule, inCapsule, type Limbs } from './limbs';
 import { P, type Pose } from './pose';
 import type { Lead } from './slack';
+import { Steady } from './springs';
 
 const D = Math.PI / 180;
 /** how far a knee bends, in degrees */
@@ -20,6 +21,10 @@ const SWING = 30;
 const HINGE = 0.75;
 /** height above the ground, as in the pose, from which a foot follows the shin instead of the ground, and the way until it does so completely */
 const LOOSE = { from: 0.04, over: 0.2 };
+/** height above the ground up to which toes that point down are bent all the way, and from which they are straight */
+const TOES = { bent: 0.02, straight: 0.05 };
+/** `tilt` from which the height of a foot is measured on the shoe and no longer taken from the pose, which only knows it for somebody upright */
+const TIPPED = 0.07;
 
 /** Where a foot is to stand or fly, in the space of the figure. */
 export interface Step {
@@ -27,6 +32,8 @@ export interface Step {
   x: number; z: number;
   /** height of the sole above the ground, and what the lowest point of a hanging foot keeps of it in any case */
   y: number; least: number;
+  /** how much of that height is only the step it takes at the moment, how much of that step is done, and how far it is from there to where the pose wants the foot */
+  air: number; done: number; onX: number; onZ: number;
   /** direction of the toes and tilt in degrees; positive lifts the heel */
   yaw: number; pitch: number;
   /** the hip above it, and how far away from there it can stand without pulling the body down */
@@ -36,7 +43,7 @@ interface Leg {
   s: Side; side: 1 | -1; o: number; limb: TwoBone; length: number; least: number; most: number;
   step: Step;
   ankle: Vector3; goal: Vector3; knee: Vector3; hip: Vector3; turn: Quaternion; flat: Quaternion; pole: Vector3; free: number; bent: number; /** direction and tilt as in the pose */ yaw: number; pitch: number;
-  swivel: Swivel; phi: number; last: Vector3; known: boolean;
+  swivel: Swivel; phi: number; last: Vector3; known: boolean; swing: Steady; /** the last two before the present picture */ kept: { last: Vector3; known: boolean };
   /** the leg as an obstacle */
   solid: [thigh: Capsule, shin: Capsule, foot: Capsule];
 }
@@ -75,14 +82,17 @@ export class Legs {
   private leg(s: Side): Leg {
     const limb = this.j.pair(`thigh_${s}`, `calf_${s}`, `foot_${s}`, s === 'l' ? 1 : -1, new Vector3(0, 0, -1)), V = () => new Vector3();
     return {
-      s, side: limb.side, o: s === 'l' ? P.lfX : P.rfX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), most: limb.l1 + limb.l2, step: { x: 0, y: 0, least: 0, z: 0, yaw: 0, pitch: 0, hx: 0, hz: 0, far: 1 },
-      ankle: V(), goal: V(), knee: V(), hip: V(), turn: new Quaternion(), flat: new Quaternion(), pole: V(), free: 0, bent: 0, yaw: 0, pitch: 0, swivel: new Swivel(), phi: 0, last: V(), known: false, solid: [capsule(), capsule(), capsule()],
+      s, side: limb.side, o: s === 'l' ? P.lfX : P.rfX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), most: limb.l1 + limb.l2, step: { x: 0, y: 0, least: 0, air: 0, done: 0, onX: 0, onZ: 0, z: 0, yaw: 0, pitch: 0, hx: 0, hz: 0, far: 1 },
+      ankle: V(), goal: V(), knee: V(), hip: V(), turn: new Quaternion(), flat: new Quaternion(), pole: V(), free: 0, bent: 0, yaw: 0, pitch: 0, swivel: new Swivel(), phi: 0, last: V(), known: false, swing: new Steady(), kept: { last: V(), known: false }, solid: [capsule(), capsule(), capsule()],
     };
   }
 
   /** `null` takes the pose literally, as the converter of the recordings needs it. */
   measured(limbs: Limbs | null): void { this.limbs = limbs; }
-  settle(): void { this.l.known = this.r.known = false; }
+  settle(): void { this.soft = SOFT; for (const g of [this.l, this.r]) { g.known = false; g.swing.reset(); } }
+  /** `back` forgets the present picture, so that it can be drawn once more from where the knees were before. */
+  keep(): void { for (const { kept, last, known, swing } of [this.l, this.r]) { kept.last.copy(last); kept.known = known; swing.keep(); } }
+  back(): void { for (const g of [this.l, this.r]) { g.last.copy(g.kept.last); g.known = g.kept.known; g.swing.back(); } }
   get solid(): Capsule[] { return [this.l.solid[0], this.l.solid[1], this.r.solid[0], this.r.solid[1]]; }
 
   /** How far the ankle of a foot that rolls over ball or heel moves ahead of its flat footprint. */
@@ -105,19 +115,32 @@ export class Legs {
       euler(pitch, yaw, 0, g.flat).premultiply(R);
       kneePole(yaw, p[g.o + 5], g.side, g.pole);
       g.pole.normalize().applyQuaternion(R);
-      step.pitch = pitch; step.yaw = yaw + p[P.rtYaw]; step.least = 0;
-      this.toesUp(g);
+      step.pitch = pitch; step.yaw = yaw + p[P.rtYaw]; step.least = step.air = step.onX = step.onZ = 0;
       ankle.set(p[g.o] * k, this.ankle + Math.max(0, Math.sin(pitch * D)) * this.toe + y * k, p[g.o + 2] * k).sub(hip).applyQuaternion(R).add(hip);
       ankle.y += lift;
-      step.y = this.tilt < 1e-4 || !this.limbs ? y * k + lift : ankle.y + this.lowest(g, g.flat);
+      const tipped = this.limbs ? Math.min(1, this.tilt / TIPPED) : 0;
+      step.y = y * k + lift; if (tipped > 0) step.y += (this.above(g, ankle.y) - step.y) * tipped;
       step.x = ankle.x - Math.sin(h) * ahead; step.z = ankle.z - Math.cos(h) * ahead;
       g.yaw = step.yaw; g.pitch = pitch;
       const j = at.copy(this.j.rest.get(g.limb.a)!).sub(this.j.rest.get('pelvis')!).applyQuaternion(turn).add(hip), tall = j.y + lift - SAG * k - ankle.y, most = g.length * SOFT;
       step.hx = j.x; step.hz = j.z; step.far = Math.sqrt(Math.max(0.01, most * most - tall * tall));
     }
   }
+  /**
+   * Height of the lowest point of a shoe above the ground when the body is tipped over. Toes that touch the ground bend, and how far they
+   * do depends on this height again: the one is looked for that fits both, so that a foot does not flicker between two of them.
+   */
+  private above(g: Leg, ankle: number): number {
+    const k = this.scale, bend = (b: number) => { g.bent = b; return ankle + this.lowest(g, g.flat); };
+    if (g.step.pitch <= 0) return bend(0);
+    const most = bend(1); if (most <= TOES.bent * k) return most;
+    const least = bend(0); if (least >= TOES.straight * k) return least;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 7; i++) { const b = (lo + hi) / 2; if (bend(b) > (TOES.straight - (TOES.straight - TOES.bent) * b) * k) hi = b; else lo = b; }
+    return bend(lo);
+  }
   /** How far the toes stay on the ground while the heel comes up. */
-  private toesUp(g: Leg): void { g.bent = g.step.pitch > 0 && g.step.y < 0.05 * this.scale ? Math.min(1, 1 - (g.step.y / this.scale - 0.02) / 0.03) : 0; }
+  private toesUp(g: Leg): void { g.bent = g.step.pitch > 0 && g.step.y < TOES.straight * this.scale ? Math.min(1, (TOES.straight - g.step.y / this.scale) / (TOES.straight - TOES.bent)) : 0; }
 
   /** Turns footprints, which may have been moved since they were read, into ankles. The ground is at `floor`. */
   aim(floor: number, lead: Lead | null): void {
@@ -129,7 +152,7 @@ export class Legs {
       if (step.pitch !== g.pitch) turn.multiply(q.setFromAxisAngle(X, (step.pitch - g.pitch) * D));
       if (step.yaw !== g.yaw) turn.premultiply(q.setFromAxisAngle(Y, (step.yaw - g.yaw) * D));
       g.flat.copy(turn);
-      const stand = -this.lowest(g, turn), hang = this.tilt < 1e-4 ? this.ankle + Math.max(0, Math.sin(step.pitch * D)) * this.toe : stand;
+      const stand = -this.lowest(g, turn), flat = this.ankle + Math.max(0, Math.sin(step.pitch * D)) * this.toe, hang = flat + (stand - flat) * Math.min(1, this.tilt / TIPPED);
       ankle.set(step.x + Math.sin(h) * ahead, step.y + stand + (hang - stand) * g.free, step.z + Math.cos(h) * ahead);
       lead?.foot(g.s, ankle, g.free);
       ankle.y = Math.max(ankle.y, floor - this.lowest(g, turn));
@@ -151,17 +174,25 @@ export class Legs {
 
   /** see SOFT and UPRIGHT */
   soft = SOFT;
-  /** How far the hips have to come down so that both feet reach the ground they stand on. Below 0: how far they stay up, because a knee does not bend any further. */
+  /** how far the hips can come down at most, because a knee does not bend any further; below 0 they have to stay up */
+  room = 0;
+  /** How far the hips have to come down so that both feet reach the ground they stand on, or are about to stand on. */
   drop(pelvis: Vector3, turn: Quaternion): number {
     let down = 0, up = -1;
     for (const g of [this.l, this.r]) {
       if (g.free >= 1) continue;
       g.hip.copy(this.j.rest.get(g.limb.a)!).sub(this.j.rest.get('pelvis')!).applyQuaternion(turn).add(pelvis);
-      const flat = Math.hypot(g.ankle.x - g.hip.x, g.ankle.z - g.hip.z), most = g.length * this.soft, tall = g.hip.y - g.ankle.y;
-      down = Math.max(down, (tall - Math.sqrt(Math.max(0.01, most * most - flat * flat))) * (1 - g.free));
-      up = Math.max(up, Math.sqrt(Math.max(0, g.least * g.least - flat * flat)) - tall - g.free);
+      const flat = Math.hypot(g.ankle.x - g.hip.x, g.ankle.z - g.hip.z), most = g.length * this.soft;
+      let tall = g.hip.y - g.ankle.y, close = Math.sqrt(Math.max(0, g.least * g.least - flat * flat)) - tall;
+      // a step below somebody who squats stays low instead of lifting the hips
+      if (close > 0 && g.step.air > 0) { const by = Math.min(close, g.step.air); g.ankle.y -= by; g.goal.y -= by; g.step.y -= by; g.step.air -= by; tall += by; close -= by; }
+      // whoever takes a step comes down with the foot instead of dropping when it lands: what counts more and more is the place it is on its way to, or how far it gets
+      const { step } = g, next = step.air > 0 ? flat + (Math.min(step.far, Math.hypot(g.ankle.x + step.onX - g.hip.x, g.ankle.z + step.onZ - g.hip.z)) - flat) * step.done : flat;
+      down = Math.max(down, (tall + step.air * step.done - Math.sqrt(Math.max(0.01, most * most - next * next))) * (1 - g.free));
+      up = Math.max(up, close - g.free);
     }
-    return Math.min(down, -up);
+    this.room = -up;
+    return down;
   }
 
   /** Bends the legs from the hips, which have been placed by now, to the feet. */
@@ -192,7 +223,7 @@ export class Legs {
         if (to !== null) { const most = HINGE + g.free * g.free * 2.2 + (1 - straight) * 0.8, off = turnBy(g.phi - to); if (Math.abs(off) > most) g.phi = to + Math.sign(off) * most; }
       }
       const was = g.known && dt > 0 ? w.angle(side.copy(g.last).applyQuaternion(this.whole)) : null;
-      if (was !== null && w.radius > 0.03) { const d = turnBy(g.phi - was), most = SWING * dt; if (Math.abs(d) > most) g.phi = was + Math.sign(d) * most; }
+      if (was !== null && w.radius > 0.03) { const d = turnBy(g.phi - was), most = SWING * dt; g.phi = was + g.swing.turn(Math.min(most, Math.max(-most, d)), 2.8); }
     }
     this.solidify(g);
   }

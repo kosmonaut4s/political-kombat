@@ -145,13 +145,34 @@ const STANDS = new Set(['IDLE', 'CROUCHING', 'BLOCKING', 'HITSTUN', 'BLOCKSTUN',
 
 const ACTS = ['robot', 'cheer', 'salsa', 'twist', 'chicken', 'laugh', 'hips', 'strong', 'chest', 'explain', 'drunk', 'run', 'rugpull', 'slip', 'rise'];
 
+/**
+ * How far something goes to and fro from one picture to the next: three moves in a row, each against the one before. Nobody moves like
+ * that; it is what a body does that cannot decide between two ways around something. Seen on the stage and from the body itself, since
+ * a body that trembles as a whole does so on purpose.
+ */
+class Quiver {
+  private readonly last = [0, 1].map(() => Array.from({ length: 4 }, () => new Vector3()));
+  private n = 0;
+  reset(): void { this.n = 0; }
+  /** Metres of the shortest of the three moves, 0 when they do not turn round. */
+  see(...at: [stage: Vector3, body: Vector3]): number {
+    this.n++;
+    return Math.min(...at.map((now, i) => {
+      const l = this.last[i]; l.unshift(l.pop()!.copy(now));
+      if (this.n < 4) return 0;
+      const m = [0, 1, 2].map((k) => a.copy(l[k]).sub(l[k + 1]).length()), turns = (k: number) => a.copy(l[k]).sub(l[k + 1]).dot(b.copy(l[k + 1]).sub(l[k + 2])) < -0.5 * m[k] * m[k + 1];
+      return turns(0) && turns(1) ? Math.min(...m) : 0;
+    }));
+  }
+}
+
 const JOINTS = ['pelvis', 'spine_03', 'head', 'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'];
 /** Plays matches with everything in between: transitions, feet on the ground, hits and falls. */
 export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...REELS, ...endings(p[0].id)]): Finding[] {
   const worst = [new Worst(p[0].id), new Worst(p[1].id)];
   for (const [name, gap, mine, theirs, end] of reels) {
     const st = new Stage(p[0], p[1], gap, undefined, end), a1 = mine.flatMap(([m, n]) => Array<number>(n).fill(m)), b1 = (theirs ?? []).flatMap(([m, n]) => Array<number>(n).fill(m));
-    const last = [0, 1].map(() => JOINTS.map(() => [new Vector3(), new Vector3()])), soles = [0, 1].map(() => ({ l: { p: new Float32Array(0), on: false }, r: { p: new Float32Array(0), on: false } }));
+    const last = [0, 1].map(() => JOINTS.map(() => [new Vector3(), new Vector3()])), quivers = [0, 1].map(() => JOINTS.map(() => new Quiver())), soles = [0, 1].map(() => ({ l: { p: new Float32Array(0), on: false }, r: { p: new Float32Array(0), on: false } }));
     let since = 0;
     const moved = [0, 0], tips = [0, 0], hangs = [0, 0];
     for (let i = 0; i < 20 + a1.length; i++) {
@@ -167,8 +188,14 @@ export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...
         // jumps in the movement: change of speed from one picture to the next
         JOINTS.forEach((n, j) => {
           const [p1, p2] = last[k][j], now = q.joint(n, u);
-          if (s.freeze === 0 && since > 2 && moved[k] > 2) w.see('jolt', where, v.copy(now).addScaledVector(p1, -2).add(p2).length() * 100, frame, n);
+          if (s.freeze === 0 && since > 2 && moved[k] > 2) {
+            const jolt = v.copy(now).addScaledVector(p1, -2).add(p2).length() * 100;
+            w.see('jolt', where, jolt, frame, n);
+            // the heaviest part of a body: when it jumps the whole figure does
+            if (n === 'pelvis') w.see('hips jolt', where, jolt, frame);
+          }
           p2.copy(p1); p1.copy(now);
+          if (gone) quivers[k][j].reset(); else w.see('quiver', where, quivers[k][j].see(now, q.figure.rig.joint(n)) * 100, frame, n);
         });
         if (flat) { for (const side of SIDES) soles[k][side].on = false; continue; }
         q.flesh.update();

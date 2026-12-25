@@ -32,6 +32,8 @@ const SPINE: readonly (readonly [bone: string, pitch: number, yaw: number, roll:
 const TRUNK = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] as const;
 /** share of the way from chest to head that the neck has turned */
 const NECK = 0.45;
+/** how fast the hips come down when a foot does not reach the ground, and up again, in metres per second */
+const SINK = 2.4, RISE = 1.5;
 
 const v1 = new Vector3(), e = new Euler(), q2 = new Quaternion(), q3 = new Quaternion(), q4 = new Quaternion();
 const euler = (p: number, y: number, r: number, out = new Quaternion()): Quaternion => out.setFromEuler(e.set(p * D, y * D, r * D, 'YXZ'));
@@ -64,6 +66,10 @@ export class PoseRig {
   readonly legs: Legs;
   private hipRest: Vector3;
   private helpers: Helper[] = [];
+  /** metres by which the hips have come down so that both feet reach the ground, the same before the present picture, and whether there was one before */
+  private sunk = 0;
+  private before = 0;
+  private known = false;
 
   /** `bind` holds the model-space matrices of the pose the mesh was sculpted in; only figures with extra bones need it. */
   constructor(root: Object3D, height: number, bind?: ReadonlyMap<string, Matrix4>) {
@@ -116,10 +122,10 @@ export class PoseRig {
   turn(name: string, out: Quaternion): Quaternion { return out.copy(this.joints.turn.get(name)!); }
 
   /** Forgets the last picture: after a cut or a change of sides the limbs start afresh. */
-  settle() { this.arms.settle(); this.legs.settle(); }
+  settle() { this.arms.settle(); this.legs.settle(); this.known = false; }
 
-  /** `dt` is the time since the last picture in seconds; without it the pose stands on its own. */
-  apply(p: Pose, dt = 0) {
+  /** `dt` is the time since the last picture in seconds; without it the pose stands on its own. `again`: the same picture once more, with other goals. */
+  apply(p: Pose, dt = 0, again = false) {
     const { joints: j, legs, arms, trunk, scale: k, floor } = this, solid = trunk && this.limits ? this.limbs : null;
     legs.measured(solid);
     const R = euler(p[P.rtP], p[P.rtYaw], p[P.rtR]);
@@ -135,7 +141,12 @@ export class PoseRig {
     pelvis.copy(hip); pelvis.y += lift;
     // only somebody who stands is held by their feet
     const stands = legs.tilt < STAND && floor > -0.004;
-    if (solid && stands) pelvis.y -= legs.drop(pelvis, qPel);
+    if (!again) this.before = this.sunk;
+    const from = this.before, down = solid && stands ? legs.drop(pelvis, qPel) : 0;
+    this.sunk = solid && this.known && dt > 0 ? from + Math.max(-RISE * k * dt, Math.min(SINK * k * dt, down - from)) : down;
+    if (solid && stands) this.sunk = Math.min(this.sunk, legs.room);
+    this.known = !!solid;
+    pelvis.y -= this.sunk;
     j.turn.get('pelvis')!.copy(qPel);
 
     const chest = qPel.clone();
@@ -151,6 +162,7 @@ export class PoseRig {
     const bone = j.bones.get('pelvis')!;
     bone.position.copy(pelvis); bone.quaternion.copy(qPel);
 
+    if (again) { legs.back(); arms.back(); } else { legs.keep(); arms.keep(); }
     legs.solve(floor, stands, dt);
     arms.solve(p, R, chest, solid ? { trunk: trunk!, limbs: solid, solid: [...legs.solid, trunk!.jaw], floor } : null, this.limits, dt, this.striker, solid ? this.lead : null);
     if (this.helpers.length) this.updateHelpers();

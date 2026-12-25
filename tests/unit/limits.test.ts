@@ -18,5 +18,6 @@ describe('Grenzwerte der Bewegungsprüfung', () => {
   it('misst im Stehen und Gehen strenger als im Rückstoß', () => {
     expect(over([found('foot slides', 'hits hk: HITSTUN', 5), found('foot slides', 'walk: WALKING', 5)])).toEqual(['6: foot slides walk: WALKING']);
     expect(over([found('jolt', 'hits sp1: ATTACKING sp1', 60), found('jolt', 'hits sp1: IDLE', 60)])).toEqual(['7: jolt hits sp1: IDLE']);
+    expect(over([found('hips jolt', 'jump: JUMPING', 22), found('hips jolt', 'dodge: DODGING', 22), found('quiver', 'hits sp0: ATTACKING sp0', 11), found('quiver', 'dizzy: DIZZY', 11)])).toEqual(['7: hips jolt dodge: DODGING', '7: quiver dizzy: DIZZY']);
   });
 });

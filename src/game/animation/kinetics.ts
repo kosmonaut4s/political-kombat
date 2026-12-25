@@ -29,7 +29,7 @@ function plan(limb: Limb): Plan {
     for (const s of ['l', 'r'] as const) { put(HAND[s], 0.15, 0.35); put(FIST[s], 0.1, 0.4); put(GIRDLE[s], 0.25, 0.4); }
     p = { early, home, limb: new Set(FEET[k]) };
   } else {
-    put(WEIGHT, 1, 0.22); put(HIPS, 0.92, 0.3); put(SPINE, 0.6, 0.38); put(CHEST, 0.36, 0.45); put(HEAD, -0.4, 0.45);
+    put(WEIGHT, 1, 0.26); put(HIPS, 0.92, 0.46); put(SPINE, 0.6, 0.58); put(CHEST, 0.36, 0.64); put(HEAD, -0.4, 0.5);
     for (const s of ['l', 'r'] as const) {
       const hits = limb === 'hands' || limb[0] === s;
       put(FEET[s], 1, 0.15); put(HAND[s], hits ? 0 : 0.42, hits ? 0.66 : 0.42); put(FIST[s], hits ? -0.12 : 0.3, hits ? 0.7 : 0.5); put(GIRDLE[s], hits ? 0.18 : 0.4, hits ? 0.6 : 0.4);

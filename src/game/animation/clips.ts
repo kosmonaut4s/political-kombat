@@ -572,8 +572,8 @@ const BEATEN: Record<string, Spec[]> = {
   ],
   // the dust goes from the sleeve before anything else
   dust: [
-    ...comeRound(), [66, { ...SIT, spYaw: -10, hdYaw: 24, hdP: 40, rhX: 0.19, rhY: -0.17, rhZ: 0.17, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [73, { ...SIT, spYaw: -8, hdYaw: 22, hdP: 42, rhX: 0.21, rhY: -0.31, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
-    [81, { ...SIT, spYaw: -10, hdYaw: 24, hdP: 40, rhX: 0.19, rhY: -0.17, rhZ: 0.18, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [88, { ...SIT, spYaw: -8, hdYaw: 22, hdP: 42, rhX: 0.21, rhY: -0.32, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
+    ...comeRound(), [66, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.19, rhY: -0.17, rhZ: 0.17, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [73, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.21, rhY: -0.31, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
+    [81, { ...SIT, spYaw: -10, hdYaw: 20, hdP: 34, rhX: 0.19, rhY: -0.17, rhZ: 0.18, rEl: 0.5, rRoll: 50, rWr: 10, rFist: 0.1 }], [88, { ...SIT, spYaw: -8, hdYaw: 18, hdP: 37, rhX: 0.21, rhY: -0.32, rhZ: 0.15, rEl: 0.5, rRoll: 50, rWr: 30, rFist: 0.1 }],
     [108, { ...SAG, spP: 42, hdYaw: 0, hdP: 28 }], [130, { ...SAG, spP: 42, hdP: 24 }], [142, { ...SAG, spP: 44, hdP: 40 }], [156, { ...SAG, spP: 42, hdP: 28 }],
   ],
   // on the knees: what has one done to deserve this?

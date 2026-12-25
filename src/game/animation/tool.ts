@@ -107,6 +107,8 @@ export class Tool {
   /** frame its way has got to: behind the attack while somebody is in the way */
   private f = 0;
   private want = 0;
+  /** the same for the hands */
+  private held = 0;
   /** frame of the attack, and how far the tool is ahead of it */
   private seen = 0;
   private early = 0;
@@ -119,7 +121,7 @@ export class Tool {
   begin(anim: string, prop: PropId | undefined, tag: string, t: Timing, frame: number, facing: 1 | -1, frames: number, still: boolean): boolean {
     const swing = prop ? SWINGS[anim] : undefined, tool = prop ? TOOLS[prop] : undefined;
     if (!swing || !tool || !prop) { this.end(); return false; }
-    if (tag !== this.tag || frame < this.seen - 1.5) { this.tag = tag; this.early = 0; this.keys = swing.way(t); this.hands = swing.hands?.(t) ?? null; this.f = frame; this.stuck = this.touched = false; this.back = -1; this.gap = 0; }
+    if (tag !== this.tag || frame < this.seen - 1.5) { this.tag = tag; this.early = 0; this.keys = swing.way(t); this.hands = swing.hands?.(t) ?? null; this.f = this.held = frame; this.stuck = this.touched = false; this.back = -1; this.gap = 0; }
     this.swing = swing; this.tool = tool; this.t = t; this.side = facing; this.length = heldLength(prop);
     // a blow that has landed goes the last bit until it touches, although the picture stands still; afterwards the clock catches up with it
     this.seen = frame; this.early = still && !this.touched ? Math.min(3, this.early + frames * 0.75) : Math.max(0, this.early - (still ? 0 : frames));
@@ -140,7 +142,9 @@ export class Tool {
     this.gap += (miss - this.gap) * Math.min(1, 0.35 * Math.max(frames, 0.2));
     const main = this.side < 0 ? P.lhX : P.rhX, other = this.side < 0 ? P.rhX : P.lhX, d = (this.gap * w) / scale;
     if (this.hands) {
-      const [, x, y, z] = along(this.hands, this.stuck ? this.f : this.want), u = smooth((this.want - t.s * 0.25) / (t.s * 0.3)) * (1 - smooth((this.want - t.T + 9) / 8));
+      // hands wait for a tool that is stuck, but they do not go back for it: it would come free, get stuck again, and so on
+      this.held = Math.max(this.held, this.stuck ? this.f : this.want);
+      const [, x, y, z] = along(this.hands, this.held), u = smooth((this.want - t.s * 0.25) / (t.s * 0.3)) * (1 - smooth((this.want - t.T + 9) / 8));
       p[main] += (x * this.side - p[main]) * u; p[main + 1] += (y - p[main + 1]) * u; p[main + 2] += (z - p[main + 2]) * u;
     }
     p[P.hipZ] += d * 0.35;

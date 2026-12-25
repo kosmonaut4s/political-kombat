@@ -5,6 +5,8 @@ const D = Math.PI / 180;
 const TOUCH = 0.018, LEAVE = 0.034;
 /** Metres a standing foot may stay behind its place at most, before it scrapes along; a little earlier it takes a step, even if the other foot is up as well. */
 const SKID = 0.34, HOP = 0.3;
+/** a foot that the leg does not reach any more takes a step if that leads this far away, or brings it nearer by so many metres */
+const AWAY = 0.1, NEARER = 0.03;
 /** share of a step after which the foot only comes down any more, so that it does not touch the ground with a rest of speed */
 const ARRIVED = 0.86;
 /** share of a step at which a foot waits in the air as long as the body pulls it along by a leg that is stretched out */
@@ -27,6 +29,8 @@ const PIVOT = 9;
 const ROOM = 0.15, BALL = 0.13;
 /** how far a foot may point beside its direction before it is swung round at once, in radians */
 const LAG = 0.8;
+/** seconds a foot has to be in the air for its return to be heard as a step */
+const BRUSH = 0.05;
 
 interface Foot {
   mode: 'air' | 'down' | 'step';
@@ -40,8 +44,10 @@ interface Foot {
   ox: number; oz: number;
   /** height by which it is lifted because it moves quickly close to the ground */
   up: number;
+  /** height in the last picture in which it was in the air, and for how many seconds it has been there */
+  was: number; since: number;
 }
-const foot = (): Foot => ({ mode: 'air', x: 0, z: 0, yaw: 0, fx: 0, fz: 0, tx: 0, tz: 0, t: 0, len: 0.15, lift: 0, high: 0, ox: 0, oz: 0, up: 0 });
+const foot = (): Foot => ({ mode: 'air', x: 0, z: 0, yaw: 0, fx: 0, fz: 0, tx: 0, tz: 0, t: 0, len: 0.15, lift: 0, high: 0, ox: 0, oz: 0, up: 0, was: 0, since: 0 });
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const wx = [0, 0], wz = [0, 0], wyaw = [0, 0], hx = [0, 0], hz = [0, 0], away = [0, 0], gone = [0, 0];
@@ -77,12 +83,15 @@ export class Footing {
   others: Footing | null = null;
   side = 1;
   kicks = -1;
-  /** set for one picture when a foot scrapes or is put down: metres, for dust and sound */
-  scrape = 0;
   private fresh = true;
+  private trod = 0;
+  private flew = false;
 
   /** Forgets where the feet were: after a cut or a teleport. */
-  reset(): void { this.fresh = true; }
+  reset(): void { this.fresh = true; this.trod = 0; }
+  /** How hard a foot was put down since somebody asked last, 0..1; 0 when none was. Both feet at once after a jump do not count. */
+  footfall(): number { const k = this.trod; this.trod = 0; return k; }
+  private tread(k: number): void { if (!this.flew) this.trod = Math.max(this.trod, Math.min(1, k + Math.hypot(this.speed, this.drift) * 0.13)); }
 
   /** The pose moves the feet freely, as in a fall. Where they are is remembered for the moment they stand again. */
   release(l: Step, r: Step): void {
@@ -92,7 +101,7 @@ export class Footing {
       this.raise(f, i ? r : l, this.fresh || this.dt === 0 ? 0 : Math.hypot(wx[i] - f.x, wz[i] - f.z) / this.dt, HIGHEST);
       f.mode = 'air'; f.x = wx[i]; f.z = wz[i]; f.yaw = wyaw[i]; f.ox = f.oz = 0;
     }
-    this.fresh = false; this.scrape = 0;
+    this.fresh = false; this.flew = true;
   }
   /** A foot that is pulled in or stretched out does not scrape over the ground. */
   private raise(f: Foot, p: Step, speed: number, most: number): void {
@@ -129,7 +138,6 @@ export class Footing {
 
   hold(l: Step, r: Step): void {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw), k = this.scale, steps = [l, r], feet = [this.l, this.r];
-    this.scrape = 0;
     this.want(l, r);
     if (this.fresh) {
       for (const i of [0, 1]) { const f = feet[i]; f.x = wx[i]; f.z = wz[i]; f.yaw = wyaw[i]; f.ox = f.oz = 0; f.mode = !this.airborne && steps[i].y < TOUCH * k ? 'down' : 'air'; }
@@ -145,10 +153,10 @@ export class Footing {
         if (f.mode !== 'air') { f.ox = f.x - wx[i]; f.oz = f.z - wz[i]; f.mode = 'air'; }
         f.ox *= fade; f.oz *= fade; f.x = wx[i] + f.ox; f.z = wz[i] + f.oz;
         this.raise(f, steps[i], this.airborne || this.dt === 0 ? 0 : Math.hypot(f.x - x, f.z - z) / this.dt, CLEAR);
-        f.yaw += round(wyaw[i] - f.yaw) * (1 - Math.exp(-20 * this.dt));
+        f.yaw += round(wyaw[i] - f.yaw) * (1 - Math.exp(-20 * this.dt)); if (this.dt > 0) { f.was = steps[i].y; f.since += this.dt; }
         continue;
       }
-      if (f.mode === 'air') f.mode = 'down';
+      if (f.mode === 'air') { f.mode = 'down'; if (this.dt > 0 && f.since > BRUSH) this.tread(0.1 + (0.22 * Math.max(0, f.was - steps[i].y)) / (k * this.dt)); f.since = 0; }
       if (f.up > 0) this.raise(f, steps[i], 0, 0);
       away[i] = Math.hypot(wx[i] + (this.rush ? this.speed * SOON : 0) - f.x, wz[i] - f.z); gone[i] = Math.hypot(hx[i] - f.x, hz[i] - f.z) - steps[i].far;
       // the foot turns on its ball, the heel swings round
@@ -163,8 +171,9 @@ export class Footing {
       const f = feet[i], o = feet[1 - i];
       if (f.mode !== 'down' || this.dt === 0) continue;
       const alone = (this.stands && o.mode === 'air') || (o.mode === 'step' && o.t < 0.7);
-      // out of reach of the leg: it has to come along at once, otherwise it waits until the other one stands
-      if (gone[i] <= 0 && (alone && this.stands || away[i] <= (alone ? HOP : this.reach) * k)) continue;
+      // out of reach of the leg: it has to come along at once, unless that would be a step on the spot; otherwise it waits until the other one stands
+      const helps = gone[i] > 0 && (away[i] > AWAY * k || Math.hypot(hx[i] - wx[i], hz[i] - wz[i]) - steps[i].far < gone[i] - NEARER * k);
+      if (!helps && (alone && this.stands || away[i] <= (alone ? HOP : this.reach) * k)) continue;
       f.mode = 'step'; f.t = 0; f.fx = f.x; f.fz = f.z; f.tx = wx[i]; f.tz = wz[i];
       f.len = Math.min(0.2, Math.max(0.11, 0.1 + away[i] * 0.3)); f.high = Math.min(0.075, 0.028 + away[i] * 0.12) * k; f.lift = alone && this.stands ? (SKIM + Math.max(0, Math.abs(this.speed) - 1.5) * HURLED) * k : f.high;
     }
@@ -186,15 +195,17 @@ export class Footing {
         if (over > 0) { const pull = Math.max(Math.min(over, haul), over - SPLITS * k) / d; f.x += dx * pull; f.z += dz * pull; if (!this.stands && Math.abs(this.speed) > 1) f.t = Math.min(f.t, TRAIL); }
         if (!this.stands || feet[1 - i].mode === 'down') f.lift = Math.min(f.high, f.lift + 0.7 * k * this.dt);
         // toes that point down would brush over the ground
-        p.y = Math.max(p.y, (f.lift + ((feet[1 - i].mode === 'down' ? 0.05 : 0.015) * k * Math.min(30, Math.max(0, p.pitch))) / 30) * Math.sin(Math.PI * f.t) ** 0.8);
+        const low = p.y;
+        p.y = Math.max(p.y, (f.lift + ((feet[1 - i].mode === 'down' ? 0.05 : 0.015) * k * Math.min(30, Math.max(0, p.pitch))) / 30) * Math.sin(Math.PI * f.t) ** 0.8); p.air = p.y - low; p.done = f.t;
         p.pitch += 16 * Math.sin(Math.PI * Math.min(1, f.t * 1.25));
-        if (f.t >= 1) f.mode = 'down';
+        if (f.t >= 1) { f.mode = 'down'; this.tread(0.06 + (0.34 * f.high) / (0.075 * k)); }
       } else if (f.mode === 'down' && !this.stands) {
         const dx = wx[i] - f.x, dz = wz[i] - f.z, d = Math.hypot(dx, dz), over = d - SKID * k;
-        if (over > 0) { const pull = Math.max(Math.min(over, haul), over - SPLITS * k); f.x += (dx / d) * pull; f.z += (dz / d) * pull; this.scrape += pull; }
+        if (over > 0) { const pull = Math.max(Math.min(over, haul), over - SPLITS * k); f.x += (dx / d) * pull; f.z += (dz / d) * pull; }
       }
       const x = f.x - this.x, z = f.z - this.z;
-      p.x = x * c - z * s; p.z = x * s + z * c; p.yaw += (round(f.yaw - this.yaw - p.yaw * D)) / D;
+      p.onX = p.x; p.onZ = p.z; p.x = x * c - z * s; p.z = x * s + z * c; p.onX -= p.x; p.onZ -= p.z; p.yaw += (round(f.yaw - this.yaw - p.yaw * D)) / D;
     }
+    if (this.dt > 0) this.flew = this.airborne;
   }
 }
