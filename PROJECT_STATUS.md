@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 25. Dezember 2026, Version 0.5.0
+Stand: 25. Dezember 2026, Version 0.5.1
 
 ## Kurzfassung
 
@@ -26,16 +26,16 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf, Detailstufen für Figuren |
 | Bedienung | Tasten und Gamepad frei belegbar, Touch-Knöpfe verschiebbar und skalierbar |
 | Ton | Musik, Geräusche, Schritte nach Boden und Gewicht, Publikum, Rufe aus eigener Synthese, getrennte Lautstärken |
-| PWA | Installation, Offline-Start, Hinweis auf neue Fassungen |
+| PWA | Installation, Offline-Start, selbsttätiger Wechsel auf neue Fassungen im Menü, nie im Kampf |
 
 ## Geprüft
 
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 642 von 642 |
+| Logiktests | 669 von 669 |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 33 von 33 |
+| Browser-Tests gegen den fertigen Build | 35 von 35 |
 | Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Installationsdaten und Offline-Start: 9 von 9 Tests gegen die echte Adresse |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen |

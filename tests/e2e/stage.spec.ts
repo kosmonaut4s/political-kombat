@@ -19,6 +19,8 @@ test('living menu: opening, answers to every entry, and it makes room for a figh
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('opening')).toHaveCount(0);
   await expect(nav).toBeVisible();
+  // the painted picture below is no longer put together for nothing
+  await expect(page.locator('.still')).toBeHidden();
   expect(await page.evaluate(() => location.hash)).toBe('#/menue');
   expect(await page.evaluate(() => localStorage.getItem('political-kombat/opening/1'))).toBe('true');
   // pointer and keyboard both steer it

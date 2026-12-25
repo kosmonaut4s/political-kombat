@@ -2,10 +2,10 @@ import { type Bone, Euler, type Matrix4, type Object3D, Quaternion, type Skinned
 import { Arms, holdBack } from './arms';
 import { Joints, type Side, SIDES } from './joints';
 import { Legs, type Step } from './legs';
-import { Limbs } from './limbs';
+import { Limbs, type LimbsData } from './limbs';
 import { P, type Pose } from './pose';
 import type { Lead } from './slack';
-import { Trunk } from './trunk';
+import { Trunk, type TrunkData } from './trunk';
 
 export { holdBack };
 
@@ -40,6 +40,9 @@ const euler = (p: number, y: number, r: number, out = new Quaternion()): Quatern
 
 /** Keeps the feet where they stand in the arena while the body moves above them. */
 export interface Ground { hold(l: Step, r: Step): void; release(l: Step, r: Step): void }
+
+/** What has been measured of a figure's body. */
+export interface Measures { trunk: TrunkData; limbs: LimbsData }
 
 /**
  * Drives the 53-bone MakeHuman "game_engine" skeleton from a pose vector: forward kinematics for the trunk, analytic two-bone IK
@@ -87,6 +90,12 @@ export class PoseRig {
     this.limbs = Limbs.measure(meshes, this.joints, this.scale);
     this.legs.measured(this.limbs);
   }
+  /** The same without looking at 25,000 corners: `tools/characters/finish.mjs` has measured every figure of the game and written the result into its file. */
+  know(m: Measures) {
+    this.trunk = Trunk.from(m.trunk, this.scale); this.limbs = Limbs.from(m.limbs, this.joints, this.scale);
+    this.legs.measured(this.limbs);
+  }
+  get measures(): Measures { return { trunk: this.trunk!.data, limbs: this.limbs!.data }; }
 
   private initHelpers(bind: ReadonlyMap<string, Matrix4>) {
     const rot = (n: string) => new Quaternion().setFromRotationMatrix(bind.get(n)!), at = (n: string) => new Vector3().setFromMatrixPosition(bind.get(n)!), { bones } = this.joints;

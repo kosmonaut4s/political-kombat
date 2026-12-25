@@ -1,6 +1,6 @@
-import { type Bone, Group, Matrix4, type Mesh, type Object3D, type SkinnedMesh, type Vector3 } from 'three';
+import { type Bone, Group, Matrix4, type Mesh, type Object3D, type SkinnedMesh, type Texture, type Vector3 } from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { PoseRig } from '@/game/animation/PoseRig';
+import { type Measures, PoseRig } from '@/game/animation/PoseRig';
 import { mirrorPose, POSE_SIZE, type Pose } from '@/game/animation/pose';
 import { loadModel, releaseModel, releaseTexture } from '@/game/engine/assets';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -64,7 +64,8 @@ export class CharacterModel {
     });
     this.height = height;
     this.rig = new PoseRig(scene, height, bind);
-    this.rig.measure(body);
+    const known = scene.userData.measures as Measures | undefined;
+    if (known) this.rig.know(known); else this.rig.measure(body);
     const y = (name: string) => bind.get(name)!.elements[13];
     for (const m of body) if (/^m_suit/.test(m.name)) hangJacket(m, y('pelvis') + 0.07); else if (/^m_hair/.test(m.name)) hangHair(m.geometry, y('neck_01'));
     this.detail = new Detail(body);
@@ -72,6 +73,7 @@ export class CharacterModel {
     if (info) this.eyes = new SculptEyes((mats as SculptSet).uniforms, info, this.bone('head'), bind);
   }
 
+  get textures(): readonly Texture[] { return this.mats.textures; }
   /** edge light and impact flash */
   get glow() { return this.mats.glow; }
   get outfitIndex(): number { return this.outfit; }

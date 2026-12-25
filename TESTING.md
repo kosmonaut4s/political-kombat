@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 642 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 669 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
 | Kamera | `npm test` | Teil der Logiktests: beide Kämpfer bleiben in jeder Lage im Bild, auch im Hochformat und über den Touch-Knöpfen |
 | Inszenierung | `npm test` | Teil der Logiktests: Gangarten, Wege ohne Zusammenstoß, Kamerafahrten, Kampfeinstieg, Finale und Figurenvorstellung; Überspringen führt zum selben Endzustand |
@@ -16,7 +16,7 @@
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 33 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, Wechsel auf eine neue Fassung |
+| Browser | `npm run build && npm run test:e2e` | 35 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät, eine Online-Wertung gibt es nicht.
@@ -82,9 +82,26 @@ Außerdem in WebKitGTK 2.52 (gleiche Browserfamilie wie Safari, aber nicht Safar
 * 0.3.0, WebKitGTK in MEDIUM und Firefox in HIGH: alle 45 Spezialangriffe und zwei Schlussworte je Figur, keine ungültigen Bildpunkte, keine Fehlermeldungen. Nach dem letzten Umbau der Stürze noch einmal als Stichprobe mit je zwei Figuren
 * 0.5.0, WebKitGTK in MEDIUM und Firefox in HIGH: alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte, keine ungültigen Bildpunkte, keine Fehlermeldungen. Dazu in jedem der beiden Browser die ersten 27 Sekunden von acht Story-Szenen, zusammen 13 der 20 Szenen
 
-Solche Durchläufe haben schon drei Fehler gezeigt, die in Chromium nicht auffielen: grelle Linien (behoben in 0.1.1), einen Hinweis auf eine neue Fassung beim ersten Besuch (behoben in 0.2.0) und einzelne schwarze Bildpunkte am Mund, weil allen fünfzehn Modellen an wenigen Eckpunkten die Oberflächenrichtung fehlt (wird seit 0.5.0 beim Laden repariert).
+Solche Durchläufe haben schon drei Fehler gezeigt, die in Chromium nicht auffielen: grelle Linien (behoben in 0.1.1), einen Hinweis auf eine neue Fassung beim ersten Besuch (behoben in 0.2.0) und einzelne schwarze Bildpunkte am Mund, weil allen fünfzehn Modellen an wenigen Eckpunkten die Oberflächenrichtung fehlte (in 0.5.0 beim Laden ergänzt, seit 0.5.1 in den Dateien selbst).
 
 Ungültige Bildpunkte zählt `window.invalidPixels()` in `tools/arena.html`, in `tools/fight.html` der Schalter `check`. Menü, Story-Szenen und Requisiten zeigt `tools/menu.html` Bild für Bild. SwiftShader zeigt solche Fehler nicht, Mesa schon.
+
+## Ruckeln im Menü und in Szenen
+
+Gemessen wurden die ersten 14 Sekunden nach dem Antippen des Titels, also Eröffnung und Beginn des Menüs, in Bildgröße eines quer gehaltenen Handys (844×390) mit viermal langsamerem Prozessor. Die Grafik rechnet dabei ein Prozessor statt eines Grafikchips. Die Werte sagen deshalb, wie viel das Spiel selbst rechnet und wie lange es das Bild dabei aufhält, nicht wie schnell ein bestimmtes Handy ist.
+
+| Messung | LOW, 0.5.0 | LOW, 0.5.1 | MEDIUM, 0.5.0 | MEDIUM, 0.5.1 |
+|---|---|---|---|---|
+| Bilder in 14 Sekunden | 373 | 528 | 410 | 606 |
+| Rechenzeit je Bild | 18,5 ms | 12,5 ms | 17,0 ms | 12,6 ms |
+| Arbeit zwischen den Bildern, die das nächste aufhält | 3,2 s | 0,28 s | 2,5 s | 0,27 s |
+| längste Unterbrechung | 681 ms | 79 ms | 435 ms | 67 ms |
+
+Den Takt selbst prüft `tests/unit/pace.test.ts` an rund 480 nachgebildeten Geräten: Bildschirme mit 30 bis 144 Hz, langsame Grafik, langsamer Prozessor, einzelne Aussetzer. Im Browser wurde zusätzlich die Bildfolge auf 30, 60, 90 und 120 Hz begrenzt. Bei 30 bis 90 Hz blieben alle acht Figuren und die volle Auflösung stehen.
+
+Alle 463 Klänge wurden in Chromium mit frisch berechneten verglichen, je 67 in Firefox 162 und WebKitGTK 2.52: Sie setzen in Chromium und WebKit auf die Abtastung genau gleich ein.
+
+Der allererste Besuch, bei dem noch nichts auf dem Gerät liegt, wurde über eine gedrosselte Leitung gemessen, ohne die Komprimierung, die GitHub zusätzlich anwendet: vom Öffnen der Seite bis zum lebendigen Menü vergehen 18,6 Sekunden bei 5 Mbit/s, 9,6 bei 12 Mbit/s und 5,4 bei 40 Mbit/s. In 0.5.0 waren es 18,0, 9,1 und 5,7 Sekunden, dort allerdings ohne Klangdateien. Bis dahin steht das gemalte Menübild.
 
 ## Zeichenaufwand
 

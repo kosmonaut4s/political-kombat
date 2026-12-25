@@ -2,7 +2,7 @@ import { BufferAttribute, Group, PerspectiveCamera, SkinnedMesh, SphereGeometry,
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildFighterDef } from '@/game/characters/derive';
-import { Detail, mendNormals, refine } from '@/game/characters/detail';
+import { Detail, readLevels, setLevels } from '@/game/characters/detail';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { Bout, type BoutOptions } from '@/game/cinematic/Bout';
 import { ENTRIES } from '@/game/cinematic/Entrance';
@@ -247,27 +247,22 @@ describe('levels of detail', () => {
     g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(n * 4), 4)); g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(n * 4).fill(0.25), 4));
     const m = new SkinnedMesh(g); m.name = 'm_body'; return m;
   };
-  it('adds coarser lists of the same corners, one after the other', async () => {
-    const m = ball(), all = m.geometry.index!.count, scene = new Group(); scene.add(m);
-    await refine(scene);
-    const l = m.geometry.userData.detail as { start: number; count: number; off: number }[], index = m.geometry.index!;
-    expect(l.length).toBeGreaterThan(2); expect(l[0]).toEqual({ start: 0, count: all, off: 0 });
-    for (let i = 1; i < l.length; i++) { expect(l[i].start).toBe(l[i - 1].start + l[i - 1].count); expect(l[i].count).toBeLessThan(l[i - 1].count * 0.81); expect(l[i].count % 3).toBe(0); }
-    expect(index.count).toBe(l[l.length - 1].start + l[l.length - 1].count);
-    for (let i = 0; i < index.count; i++) if (index.getX(i) >= m.geometry.attributes.position.count) throw new Error(`corner ${i} does not exist`);
-    await refine(scene); expect(m.geometry.index!.count, 'a second time changes nothing').toBe(index.count);
+  /** every second and every fourth triangle, and so on */
+  const thin = (m: SkinnedMesh, by: number) => { const all = [...m.geometry.index!.array]; return all.filter((_, i) => Math.floor(i / 3) % by === 0); };
+  it('puts the coarser lists of a model behind the full one', async () => {
+    const m = ball(), all = [...m.geometry.index!.array], lists = [2, 4, 8].map((by) => thin(m, by)), scene = new Group(); scene.add(m);
+    // as the loader hands them over: named in the extras of the mesh, to be asked for one by one
+    m.geometry.userData.levels = lists.map((_, i) => ({ indices: 10 + i, off: (i + 1) / 1000 }));
+    const parser = { getDependency: (_kind: string, i: number) => Promise.resolve(new BufferAttribute(Uint16Array.from(lists[i - 10]), 1)) } as unknown as Parameters<typeof readLevels>[0]['parser'];
+    await readLevels({ scene, parser });
+    const l = m.geometry.userData.detail as { start: number; count: number; off: number }[], index = [...m.geometry.index!.array];
+    expect(l.map((x) => x.off)).toEqual([0, 0.001, 0.002, 0.003]);
+    expect(l.map((x) => index.slice(x.start, x.start + x.count))).toEqual([all, ...lists]);
+    expect(m.geometry.drawRange, 'nothing but the full one is shown at first').toEqual({ start: 0, count: all.length });
+    await readLevels({ scene, parser }); expect(m.geometry.index!.count, 'a second time changes nothing').toBe(index.length);
   });
-  it('gives every corner without a direction the one of the faces around it, or of its neighbours', async () => {
-    const m = ball(), g = m.geometry, n = g.attributes.normal, p = g.attributes.position, away = (i: number) => new Vector3().fromBufferAttribute(p, i).normalize().dot(new Vector3().fromBufferAttribute(n, i));
-    // a corner in the open, and one all of whose faces have shrunk to a line
-    const open = 3000, shut = 4000; p.setXYZ(shut, p.getX(shut + 1), p.getY(shut + 1), p.getZ(shut + 1));
-    const index = [...g.index!.array], tris: number[] = []; for (let t = 0; t < index.length; t += 3) { const tri = index.slice(t, t + 3); if (!tri.includes(shut) || tri.includes(shut + 1)) tris.push(...tri); } g.setIndex(tris);
-    n.setXYZ(open, 0, 0, 0); n.setXYZ(shut, 0, 0, 0); expect(tris.filter((i) => i === shut).length).toBeGreaterThan(0);
-    const scene = new Group(); scene.add(m); await refine(scene);
-    expect(away(open)).toBeGreaterThan(0.99); expect(away(shut)).toBeGreaterThan(0.99); expect(mendNormals(g), 'nothing is left to mend').toBe(0);
-  });
-  it('shows everything close up, less from afar and never anything in between two lists', async () => {
-    const m = ball(), scene = new Group(), pelvis = new Group(); scene.add(m); await refine(scene);
+  it('shows everything close up, less from afar and never anything in between two lists', () => {
+    const m = ball(), pelvis = new Group(); setLevels(m.geometry, [1, 2, 4, 8].map((by, i) => ({ list: thin(m, by), off: [0, 0.0013, 0.0035, 0.009][i] })));
     const d = new Detail([m]); d.follow(pelvis);
     const l = m.geometry.userData.detail as { start: number; count: number }[], cam = new PerspectiveCamera(35, 16 / 9, 0.1, 400), gl = { getCurrentViewport: (v: Vector4) => v.set(0, 0, 1920, 1080) };
     const at = (z: number) => { cam.position.set(0, 0, z); cam.updateMatrixWorld(); (m.onBeforeRender as unknown as (...a: unknown[]) => void)(gl, null, cam); const r = m.geometry.drawRange; expect(l.some((x) => x.start === r.start && x.count === r.count)).toBe(true); return r.count; };

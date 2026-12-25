@@ -22,6 +22,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/components` | HUD, Touch-Steuerung, Bedienelemente |
 | `src/store` | Zustand-Speicher: Einstellungen, Fortschritt, laufender Modus |
 | `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
+| `src/worker` | Übernahme durch eine neue Fassung im Service Worker |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
 | `src/game/characters` | Figurendaten, Modell, Materialien, Detailstufen (`detail.ts`), Ultimates |
 | `src/game/animation` | aufgenommene und gezeichnete Bewegungen, Übergänge, Trefferreaktionen, IK, Selbstkollision, Bodenkontakt |
@@ -30,7 +31,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe, in `world` die 16 Moves des Effektlabors V5 |
 | `src/game/cinematic` | Szenen mit Figuren außerhalb des Kampfes: Menü, Figurenvorstellung, Kampfeinstieg, Finale, Story; in `things` die Requisiten der Story |
 | `src/game/camera` | Kampfkamera |
-| `src/game/audio` | Synthesizer, Musik, Effekte, Mischpult |
+| `src/game/audio` | Rezepte aller Klänge, fertige Klangdateien (`Stock.ts`), Musik, Mischpult |
 | `src/game/input` | Tasten, Gamepads, Touch zu einer Bitmaske je Person |
 | `src/game/ai` | Computergegner (erzeugt nur Eingaben, kennt keine Sonderrechte) |
 | `src/game/modes` | Arcade, Turnier, Survival, Story; `scenes.ts` ist das Drehbuch der Story-Szenen |
@@ -66,7 +67,8 @@ Menü, Auswahl, Kampfeinstieg, Finale und Story benutzen dieselben Figuren, dies
 
 | Baustein | Datei | Aufgabe |
 | --- | --- | --- |
-| Verwaltung | `app/liveMenu.ts` | öffnet und schließt die Bühne, Bildrate, ruhender Tab, Sparmodus, Umschalten je Menüpunkt |
+| Verwaltung | `app/liveMenu.ts` | öffnet und schließt die Bühne, ruhender Tab, Sparmodus, Umschalten je Menüpunkt |
+| Takt | `rendering/Reel.ts`, `pace.ts` | zeigt Menü und Story-Szenen in gleichmäßigem Takt, siehe „Gleichmäßiger Takt“ |
 | Bühne | `cinematic/Theatre.ts` | Arena, Licht, Effekte, Figuren und Kamera einer Szene |
 | Hauptmenü und Begegnungen | `cinematic/MenuStage.ts`, `Bout.ts` | Eröffnung, eine Szene je Menüpunkt, Schlagabtausch aus der echten Simulation |
 | Figur auf der Bühne | `cinematic/Performer.ts` | gehen, sich drehen, ausweichen, blicken, Gesten |
@@ -85,6 +87,19 @@ Menü, Auswahl, Kampfeinstieg, Finale und Story benutzen dieselben Figuren, dies
 | Schritte | `cinematic/Steps.ts` | meldet jedes Aufsetzen eines Fußes mit Stärke und Boden an den Ton |
 
 Einstieg und Finale laufen in der Kampfszene selbst, nach den Bildern der Simulation. Deshalb gibt es keinen Schnitt zwischen Szene und Kampf. Das lebendige Menü schaltet sich ab bei reduzierter Bewegung, Datensparmodus, Software-Grafik oder in den Einstellungen; dann erscheint das bisherige Menübild. Im Hintergrund-Tab steht es still.
+
+## Gleichmäßiger Takt
+
+Gleichmäßige 30 Bilder pro Sekunde sehen flüssig aus, wechselnde 45 ruckeln. `pace.ts` misst deshalb zuerst, wie oft der Bildschirm überhaupt ein neues Bild zeigt, und hält sich dann an jedes, jedes zweite oder jedes dritte davon. Kommen Bilder zu spät, gibt es der Reihe nach auf: einige Bildpunkte, wenn die Grafik zu langsam ist, den schnellen Takt, wenn es der Prozessor ist, dann Figuren im Hintergrund, zuletzt die Szene. Ein Gerät, das zum Stromsparen nur 30 Bilder zeigt, verliert nichts. Fällt ein einzelnes Bild durch einen Fehler aus, geht die Szene weiter.
+
+Damit während einer Szene nichts anderes den Prozessor belegt, kommt fertig aus Dateien, was sonst jedes Gerät bei jedem Laden selbst rechnen müsste:
+
+| Was | Wo | Erzeugt mit |
+| --- | --- | --- |
+| Klänge | `assets/audio`, 58 MP3 | `npm run assets:sounds` |
+| Detailstufen und Körpermaße der Figuren | in der GLB-Datei der Figur | `npm run assets:figures` |
+
+Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei Tests melden, wenn Rezepte oder Modelle neuer sind als die Dateien.
 
 ## Kampfkamera
 

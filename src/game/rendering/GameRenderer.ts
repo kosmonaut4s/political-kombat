@@ -1,4 +1,4 @@
-import { NoToneMapping, type Object3D, PCFShadowMap, type PerspectiveCamera, SRGBColorSpace, type Scene, WebGLRenderer } from 'three';
+import { NoToneMapping, type Object3D, PCFShadowMap, type PerspectiveCamera, SRGBColorSpace, type Scene, type Texture, WebGLRenderer } from 'three';
 import { setTextureLimits } from '@/game/engine/assets';
 import { defaultPost, type PostParams, PostPipeline } from './PostPipeline';
 import { shared } from './shared';
@@ -28,9 +28,12 @@ export class GameRenderer {
   height = 1;
   private dynamic = 1;
   private frameTimes: number[] = [];
+  private work: number[] = [];
   private last = 0;
   private goodFor = 0;
   private cooldown = 0;
+  /** milliseconds between two pictures before the resolution was lowered; 0 = it has not been, -1 = that was of no use */
+  private before = 0;
   private resizeObserver: ResizeObserver | null = null;
   private stats: FrameStats = { fps: 60, scale: 1, quality: 'LOW', triangles: 0, calls: 0 };
 
@@ -55,7 +58,7 @@ export class GameRenderer {
 
   setQuality(s: QualitySetting) {
     this.setting = s;
-    this.dynamic = 1;
+    this.dynamic = 1; this.before = 0;
     this.apply(s === 'AUTO' ? detectQuality(this.gl) : s);
   }
 
@@ -86,39 +89,38 @@ export class GameRenderer {
     this.onResize?.();
   }
 
+  /** Share of the full resolution. */
+  get scale(): number { return this.dynamic; }
+  set scale(v: number) { if (v !== this.dynamic) { this.dynamic = v; this.resize(true); } }
   /**
-   * A crowded scene that is only decoration finds its own resolution. The function that comes back restores the one the fights had: what
+   * A crowded scene that is only decoration finds its own resolution, see Pace. The function that comes back restores the one the fights had: what
    * the menu could not afford says nothing about two fighters.
    */
   lend(): () => void {
     const had = this.dynamic;
-    this.frameTimes = [];
-    return () => { this.frameTimes = []; this.cooldown = 0; if (this.dynamic !== had) { this.dynamic = had; this.resize(true); } };
+    return () => { this.frameTimes = []; this.work = []; this.cooldown = 0; this.scale = had; };
   }
 
-  /**
-   * Feeds the frame-rate monitor. Call once per displayed frame while something is being rendered. `spare` is asked when even the lowest
-   * resolution is too slow: the scene may leave something out instead of losing a whole quality level.
-   */
-  tick(now: number, spare?: () => void) {
+  /** Feeds the frame-rate monitor of the fight and the selection. Call once per displayed frame; `work` is how long the processor was busy with the last one. */
+  tick(now: number, work = 0) {
     const dt = now - this.last;
     this.last = now;
     if (dt <= 0 || dt > 400) return;
-    this.frameTimes.push(dt);
+    this.frameTimes.push(dt); this.work.push(work);
     if (this.frameTimes.length < 40) return;
-    const sorted = this.frameTimes.sort((a, b) => a - b);
-    const avg = sorted.slice(4, 36).reduce((a, b) => a + b, 0) / 32;
-    this.frameTimes = [];
+    const mid = (l: number[]) => l.sort((a, b) => a - b).slice(4, 36).reduce((a, b) => a + b, 0) / 32, avg = mid(this.frameTimes), busy = mid(this.work);
+    this.frameTimes = []; this.work = [];
     this.stats.fps = 1000 / avg;
     if (this.cooldown > 0) { this.cooldown--; return; }
     const q = this.quality;
     if (avg > 1000 / 50) {
       this.goodFor = 0;
-      if (this.dynamic > q.minScale + 0.01) { this.dynamic = Math.max(q.minScale, this.dynamic - (avg > 28 ? 0.2 : 0.1)); this.resize(true); this.cooldown = 1; }
-      else if (spare) { spare(); this.cooldown = 2; }
-      else if (this.setting === 'AUTO' && avg > 1000 / 42 && q.id !== 'LOW') { this.dynamic = 0.85; this.cooldown = 4; this.apply(lowerQuality(q.id)); }
+      // Two steps down and not one picture more: it is not the number of pixels. Either the device shows no more pictures, to save its battery, or the processor is behind.
+      if (this.before > 0 && this.dynamic < 0.75 && avg > this.before * 0.93) { this.before = -1; this.scale = 1; this.cooldown = 1; return; }
+      if (this.before >= 0 && this.dynamic > q.minScale + 0.01) { this.before ||= avg; this.scale = Math.max(q.minScale, this.dynamic - (avg > 28 ? 0.2 : 0.1)); this.cooldown = 1; }
+      else if (this.setting === 'AUTO' && avg > 1000 / 42 && q.id !== 'LOW' && (this.before >= 0 || busy > avg * 0.5)) { this.dynamic = 0.85; this.before = 0; this.cooldown = 4; this.apply(lowerQuality(q.id)); }
     } else if (avg < 1000 / 57 && this.dynamic < 1) {
-      if (++this.goodFor > 8) { this.goodFor = 0; this.dynamic = Math.min(1, this.dynamic + 0.1); this.resize(true); this.cooldown = 6; }
+      if (++this.goodFor > 8) { this.goodFor = 0; this.scale = Math.min(1, this.dynamic + 0.1); this.cooldown = 6; }
     }
   }
 
@@ -141,6 +143,12 @@ export class GameRenderer {
       look();
     });
   }
+
+  /**
+   * Hands pictures over to the graphics chip before they are needed, one at a time: each of them keeps the processor busy for a while, and a figure
+   * has three. Whatever is moving in the meantime gets its turn in between.
+   */
+  async upload(textures: Iterable<Texture>) { for (const t of textures) { await new Promise((r) => setTimeout(r, 20)); if (t.image) this.gl.initTexture(t); } }
 
   beginFrame() { this.gl.info.reset(); }
 

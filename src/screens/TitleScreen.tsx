@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Backdrop } from '@/components/ui/Backdrop';
 import { Logo } from '@/components/ui/Logo';
@@ -7,6 +7,7 @@ import { audio } from '@/game/audio/AudioManager';
 export function TitleScreen() {
   const go = useNavigate();
   const start = useCallback(() => { void audio.unlock(); audio.play('uiStart'); void go('/menue'); }, [go]);
+  useEffect(() => audio.prepare('menu'), []);
   // layout effect: the title must never be on screen before it listens
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); start(); } };

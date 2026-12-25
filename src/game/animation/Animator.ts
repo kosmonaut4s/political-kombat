@@ -136,10 +136,10 @@ export class Animator {
     this.cfg = cfg;
     this.def = def;
     this.stance = stanceOf(cfg);
-    // every blow is worked out before the fight, not in the middle of it
-    for (const m of Object.values(def.moves)) attackClip(m.anim, this.stance, timing(m));
     this.inertia.reset(STANCES[this.stance]);
   }
+  /** Works out every blow before the fight, not in the middle of it. Who only stands in a menu or a film never needs most of them. */
+  warm() { for (const m of Object.values(this.def.moves)) attackClip(m.anim, this.stance, timing(m)); }
 
   /** What the picture shows. */
   get pose(): Pose { return this.inertia.shown; }

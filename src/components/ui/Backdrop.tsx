@@ -30,7 +30,7 @@ export function Backdrop({ dim = false, figures = false, mood }: { dim?: boolean
   useEffect(() => { if (mood) cinematics.set(mood); }, [mood]);
   return (
     <>
-      <div ref={box} className="absolute inset-0 -z-10 overflow-hidden bg-ink" aria-hidden="true">
+      <div ref={box} className="still absolute inset-0 -z-10 overflow-hidden bg-ink" data-covered={live || undefined} aria-hidden="true">
         <img src={keyArtUrl()} alt="" draggable={false} className="drift size-full object-cover object-[70%_30%]" />
         <div className={`absolute inset-0 ${dim ? 'bg-ink/80' : 'shade'}`} />
         {figures && (

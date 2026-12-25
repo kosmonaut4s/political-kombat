@@ -43,14 +43,15 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 
 ## Ton
 
-* Musik, Effekte und Rufe werden im Browser erzeugt. Während eines Kampfes liegen rund 72 MB Ton im Arbeitsspeicher. Auf älteren iPhones kann das knapp werden.
+* Während eines Kampfes liegen rund 72 MB Ton im Arbeitsspeicher. Auf älteren iPhones kann das knapp werden.
+* Beim ersten Besuch lädt zuerst, was zu sehen ist. Über eine langsame Verbindung setzt die Menümusik deshalb später ein, und einzelne Instrumente kommen erst nach. Bei 5 Mbit/s dauert es vom Öffnen der Seite bis zum lebendigen Menü knapp 19 Sekunden, bei 40 Mbit/s gut 5.
 * Der Stummschalter am iPhone schaltet vermutlich auch das Spiel stumm.
 * Ansagen und Erzähler der Story sprechen, wenn eingeschaltet, mit der Stimme des Geräts. Fehlt dort eine deutsche Stimme, bleibt der Erzähler stumm und es gibt nur Untertitel. Auf einem echten Gerät gehört wurde das noch nicht.
 * Schritte kennen nur drei Böden: Stein, nassen Stein und Hallenboden. Der rote Teppich am Kanzleramt klingt deshalb wie Stein.
 
 ## Geräte
 
-* Nicht auf echten Geräten geprüft (siehe [TESTING.md](TESTING.md)).
+* Nicht auf echten Geräten geprüft (siehe [TESTING.md](TESTING.md)). Das gilt auch für das behobene Ruckeln im Menü: nachgewiesen ist es auf einem Rechner ohne Grafikkarte mit gedrosseltem Prozessor. Wie viele Bildpunkte die Grafik eines bestimmten Handys schafft, lässt sich so nicht messen.
 * iPhones erlauben Webseiten keinen Vollbildmodus. Abhilfe: zum Startbildschirm hinzufügen.
 * Das Querformat lässt sich nur unter Android erzwingen. Im Hochformat ist das Spiel spielbar, aber eng.
 

@@ -177,7 +177,7 @@ export class Cutscene {
   /** Everything stands still, the narrator too. */
   pause(on: boolean) { if (on === this.halted) return; this.halted = on; if (!this.done) this.talk.hush(on); }
   /** The device cannot keep up: what is out of focus is what nobody misses. */
-  spare() { this.theatre.blur = 0; }
+  spare(): boolean { const had = this.theatre.blur > 0; this.theatre.blur = 0; return had; }
   /** What the narrator is saying. */
   get line(): string | null { return this.talk.line; }
   private stand(role: Role, s: Partial<Standing>) {

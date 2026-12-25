@@ -1,4 +1,5 @@
 import { AiController } from '@/game/ai/AiController';
+import { getArena } from '@/game/arenas';
 import type { ArenaId } from '@/game/arenas/types';
 import { audio } from '@/game/audio/AudioManager';
 import { playFightSounds } from '@/game/audio/fightAudio';
@@ -58,6 +59,8 @@ export class FightSession {
   private gr: GameRenderer;
   private raf = 0;
   private last = 0;
+  /** milliseconds the processor was busy with the last picture */
+  private work = 0;
   private acc = 0;
   private slow = 0;
   private slowScale = 1;
@@ -84,6 +87,7 @@ export class FightSession {
 
   async load(o: SessionOptions): Promise<void> {
     const { players, arena } = this.config; this.calm = o.reducedMotion;
+    audio.voices(this.configs.map((c) => c.voice)); audio.prepare(getArena(arena).music);
     this.view = await FightView.create(this.gr, {
       arena, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
       fighters: [{ cfg: this.configs[0], def: this.env.def[0], outfit: players[0].outfit }, { cfg: this.configs[1], def: this.env.def[1], outfit: players[1].outfit }],
@@ -197,9 +201,14 @@ export class FightSession {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     if (this.paused) { this.last = now; return; }
+    this.gr.tick(now, this.work);
+    const from = performance.now();
+    this.picture(now);
+    this.work = performance.now() - from;
+  };
+  private picture(now: number) {
     const ms = Math.min(100, now - this.last);
     this.last = now;
-    this.gr.tick(now);
     if (this.lab) { this.lab.aspect = this.gr.aspect; if (this.lab.run(ms / 1000)) this.view.draw(); return; }
     let scale = 1;
     if (this.slow > 0) { this.slow -= ms / 1000; scale = this.slowScale + (1 - this.slowScale) * Math.max(0, 1 - this.slow * 5) ** 2; }
@@ -209,7 +218,7 @@ export class FightSession {
     while (this.acc >= 1 && n < 6) { this.tick(); this.acc--; n++; }
     if (this.acc >= 1) this.acc = 0; // hopelessly slow device: drop time instead of spiralling
     this.view.render(this.prev, this.state, this.acc, frames, (ms / 1000) * scale);
-  };
+  }
 
   /** Draws the current state once: a canvas that changes its size while the fight is paused is empty. */
   redraw() { this.view.render(this.prev, this.state, 1, 0, 0); }

@@ -1,14 +1,13 @@
-import { type BufferGeometry, type Mesh, type Object3D, type PerspectiveCamera, type SkinnedMesh, Sphere, Uint16BufferAttribute, Uint32BufferAttribute, Vector3, Vector4, type WebGLRenderer } from 'three';
+import { type BufferAttribute, type BufferGeometry, type Mesh, type Object3D, type PerspectiveCamera, type SkinnedMesh, Sphere, Uint16BufferAttribute, Uint32BufferAttribute, Vector3, Vector4, type WebGLRenderer } from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
  * Levels of detail for the figures. A sculpted figure has about 40,000 triangles; from across the square most of them are smaller than a pixel.
- * Every level is a list of triangles over the same vertices, made once when a model is loaded and kept one after the other in one index buffer, so a
- * figure changes its level from picture to picture without a second mesh, a second skeleton or a download.
+ * Every level is a list of triangles over the same vertices. `tools/characters/finish.mjs` has worked them out and written them into the model; here
+ * they come one after the other into one index buffer, so a figure changes its level from picture to picture without a second mesh or a second skeleton.
  */
 interface Range { start: number; count: number; /** how far the surface is off, in metres */ off: number }
 
-/** largest deviation of each further level in metres */
-const STEPS = [0.0013, 0.0035, 0.009];
 /** a deviation of less than this many pixels is not seen; in a face the eye notices far less */
 const UNSEEN = 0.7, FACE = 0.25;
 /** a figure reaches no further from its pelvis than this, in any pose */
@@ -16,55 +15,25 @@ const REACH = 1.4;
 
 const detail = (g: BufferGeometry) => g.userData.detail as Range[] | undefined;
 
-/**
- * Where mouth and sleeves were cut open a few corners of the models have no normal at all. The graphics chip divides by its length, and the whole
- * triangle has no colour any more: a black spot that comes and goes. Such a corner takes the direction of the faces around it, or of its neighbours.
- */
-export function mendNormals(g: BufferGeometry): number {
-  const p = g.attributes.position, n = g.attributes.normal, index = g.index, lost = new Map<number, readonly [faces: Vector3, beside: Vector3]>();
-  if (!n || !index) return 0;
-  for (let i = 0; i < n.count; i++) if (n.getX(i) ** 2 + n.getY(i) ** 2 + n.getZ(i) ** 2 < 1e-3) lost.set(i, [new Vector3(), new Vector3()]);
-  if (!lost.size) return 0;
-  const a = new Vector3(), b = new Vector3(), c = new Vector3(), sum = new Vector3();
-  for (let t = 0; t < index.count; t += 3) {
-    const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-    if (!tri.some((i) => lost.has(i))) continue;
-    a.fromBufferAttribute(p, tri[0]); b.fromBufferAttribute(p, tri[1]).sub(a); c.fromBufferAttribute(p, tri[2]).sub(a); b.cross(c);
-    sum.set(0, 0, 0); for (const i of tri) sum.add(c.fromBufferAttribute(n, i));
-    for (const i of tri) { const l = lost.get(i); if (l) { l[0].add(b); l[1].add(sum); } }
-  }
-  for (const [i, [faces, beside]] of lost) {
-    const v = (faces.lengthSq() > 1e-16 ? faces : beside.lengthSq() > 1e-6 ? beside : faces.set(0, 0, 1)).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-  }
-  n.needsUpdate = true;
-  return lost.size;
+/** Lists of triangles from fine to coarse, with how far each of them is off: they share one index buffer, and the first one is shown. */
+export function setLevels(g: BufferGeometry, lists: readonly { list: ArrayLike<number>; off: number }[]): void {
+  const wide = g.attributes.position.count > 65535, all = new (wide ? Uint32Array : Uint16Array)(lists.reduce((s, l) => s + l.list.length, 0)), ranges: Range[] = [];
+  let start = 0;
+  for (const { list, off } of lists) { all.set(list, start); ranges.push({ start, count: list.length, off }); start += list.length; }
+  g.setIndex(wide ? new Uint32BufferAttribute(all, 1) : new Uint16BufferAttribute(all, 1));
+  g.userData.detail = ranges; g.setDrawRange(0, ranges[0].count);
 }
 
-/** Mends the normals and adds the levels to every skin below `scene`. Where WebAssembly is missing or forbidden the figures simply keep all their triangles. */
-export async function refine(scene: Object3D): Promise<void> {
-  scene.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh) mendNormals((o as SkinnedMesh).geometry); });
-  const { MeshoptSimplifier: tool } = await import('three/examples/jsm/libs/meshopt_simplifier.module.js');
-  if (!tool.supported || !await tool.ready.then(() => true, () => false)) return;
-  scene.traverse((o) => {
-    const g = (o as SkinnedMesh).geometry as BufferGeometry | undefined, index = g?.index;
-    if (!(o as SkinnedMesh).isSkinnedMesh || !g || !index || detail(g)) return;
-    const p = g.attributes.position, n = g.attributes.normal, place = new Float32Array(p.count * 3), normal = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { place.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); normal.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3); }
-    let last: Uint32Array<ArrayBuffer> = Uint32Array.from(index.array);
-    const lists = [last], ranges: Range[] = [{ start: 0, count: last.length, off: 0 }];
-    for (const off of STEPS) {
-      // open edges stay where they are: that is where face and body meet
-      const [less] = tool.simplifyWithAttributes(last, place, 3, normal, 3, [0.01, 0.01, 0.01], null, 0, off, ['LockBorder', 'ErrorAbsolute']);
-      if (less.length > last.length * 0.8) continue;
-      const end = ranges[ranges.length - 1];
-      ranges.push({ start: end.start + end.count, count: less.length, off }); lists.push(less); last = less;
-    }
-    const all = new (p.count > 65535 ? Uint32Array : Uint16Array)(ranges.reduce((s, r) => s + r.count, 0));
-    for (const [i, r] of ranges.entries()) all.set(lists[i], r.start);
-    g.setIndex(p.count > 65535 ? new Uint32BufferAttribute(all, 1) : new Uint16BufferAttribute(all, 1));
-    g.userData.detail = ranges; g.setDrawRange(0, ranges[0].count);
-  });
+/** Takes the levels of a model that has just been read. A model without any is drawn with all its triangles from everywhere. */
+export async function readLevels({ scene, parser }: Pick<GLTF, 'scene' | 'parser'>): Promise<void> {
+  const skins: BufferGeometry[] = [];
+  scene.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh) skins.push((o as SkinnedMesh).geometry); });
+  await Promise.all(skins.map(async (g) => {
+    const more = g.userData.levels as { indices: number; off: number }[] | undefined;
+    if (!more || !g.index || detail(g)) return;
+    const lists = await Promise.all(more.map(async (l) => ({ list: (await parser.getDependency('accessor', l.indices) as BufferAttribute).array, off: l.off })));
+    setLevels(g, [{ list: g.index.array, off: 0 }, ...lists]);
+  }));
 }
 
 const view = new Vector4(), at = new Vector3(), from = new Vector3();

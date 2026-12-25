@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.5.1 – 25. Dezember 2026
+
+**Hauptmenü und Filmszenen ruckeln nicht mehr**
+* Die Szene läuft in gleichmäßigem Takt: jedes, jedes zweite oder jedes dritte Bild des Bildschirms, je nachdem, was das Gerät schafft. Vorher wechselte der Abstand von Bild zu Bild
+* Klänge kommen fertig aus Dateien. Vorher berechnete jedes Gerät sie selbst, mitten in der Szene
+* Detailstufen und Körpermaße der Figuren stehen fertig in den Figurendateien. Vorher stand das Bild für jede weitere Figur bis zu 0,7 Sekunden still
+* Unter der 3D-Szene bewegte sich das gemalte Menübild unsichtbar weiter. Handys mussten es in voller Bildschirmgröße für jedes Bild mit zusammensetzen
+* Beim ersten Besuch kommt zuerst, was zu sehen ist: Bühne und Figuren laden gleichzeitig statt nacheinander, die übrigen Klänge und die Kopie für den Offline-Start danach
+* Texturen werden neben der Szene verkleinert und einzeln an die Grafik übergeben. Während der Eröffnung kommen keine weiteren Figuren dazu
+* Die Gelenkrechnung braucht rund 40 % weniger Zeit bei genau gleichem Ergebnis
+* Zeigt ein Handy zum Stromsparen nur 30 Bilder pro Sekunde, bleibt alles, wie es ist. Vorher hielt das Spiel das Gerät für überlastet, senkte die Auflösung, schickte Figuren weg und schaltete die Szene nach knapp einer Minute ganz ab
+* Fällt ein einzelnes Bild durch einen Fehler aus, geht die Szene weiter
+
+**Neue Fassungen kommen vollständig an**
+* Nach einem Update konnten alte Dateien im Speicher des Geräts bleiben: alte Porträts von Baerbock bis Lauterbach in der Auswahl und alte Bewegungsdaten. Mit denen blieb das lebendige Menü nach einigen Sekunden stehen. Jede Datei hat jetzt eine eigene Adresse, die sich mit ihrem Inhalt ändert, und wird vor dem Speichern geprüft
+* Geräte mit einer solchen Mischung reparieren sich beim nächsten Öffnen von selbst
+* Auf dem Titelbild und im Hauptmenü wechselt das Spiel ohne Nachfrage auf eine neue Fassung, nie in Auswahl, Kampf oder Szene
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig. 669 Logiktests, 35 Browser-Tests.
+
 ## 0.5.0 – 25. Dezember 2026
 
 **Story in 3D**

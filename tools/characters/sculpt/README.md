@@ -33,7 +33,8 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 9 | `clean.py <id>` | Farbflecken entfernt, Schatten der angewinkelten Arme aus dem Stoff genommen (`shade.py`) |
 | 10 | `edges.py <id>` | saubere Ränder zwischen Haut, Hemd, Jacke und Krawatte |
 | 11 | `morphs.py <id>` | wütend, Schmerz, Lächeln, Mund offen |
-| 12 | `export.py <id>` | GLB und drei WebP-Texturen (`OUT_C`, `OUT_T` lenken sie um); Brille und langes Haar als eigene Netze `m_glasses` und `m_hair` am Kopf. Die sechs Modelle der zweiten Lieferung werden enger gepackt (WebP 82/62/70 statt 86/78/82, Stoffbewegung nur für die schwingenden Punkte), damit alle fünfzehn zusammen in die 32 MB passen. Wird eine Figur größer als 2,06 MB, sinkt die Qualität in kleinen Schritten weiter |
+| 12 | `export.py <id>` | GLB und drei WebP-Texturen (`OUT_C`, `OUT_T` lenken sie um); Brille und langes Haar als eigene Netze `m_glasses` und `m_hair` am Kopf. Die sechs Modelle der zweiten Lieferung werden enger gepackt (WebP 82/62/70 statt 86/78/82, Stoffbewegung nur für die schwingenden Punkte), damit alle fünfzehn zusammen klein bleiben. Wird eine Figur größer als 2,06 MB, sinkt die Qualität in kleinen Schritten weiter |
+| 13 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
 
@@ -62,6 +63,6 @@ Alle Farben dieser Figur sind also selbst gewählt und gemalt, geliefert ist nur
 
 ## Neue Figur
 
-1. Schritte 1 bis 12 ausführen und das Ergebnis mit `tools/studio.html` im Entwicklungsserver von allen Seiten ansehen.
+1. Schritte 1 bis 13 ausführen und das Ergebnis mit `tools/studio.html` im Entwicklungsserver von allen Seiten ansehen.
 2. Eintrag in `src/game/characters/roster.ts` mit `look: { iris, second }` anlegen.
 3. `npm run assets:previews portrait_<id>` für das Porträt, danach Herkunft im Asset-Register eintragen.

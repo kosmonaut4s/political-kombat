@@ -1,12 +1,15 @@
 import { INSTRUMENTS, type InstrumentId, instrumentKey, variantsOf, zoneOf } from './instruments';
 import { type Chord, chord, hz, ladder, midi, voicing } from './theory';
+import type { Cut } from './Stock';
 import type { Part, Track } from './tracks';
 
 export interface NoteEvent { t: number; part: number; note: number; dur: number; vel: number }
 export interface SampleNeed { key: string; inst: InstrumentId; zone: number; variant: number; layer: number; /** time of the first use */ first: number }
 /** A track unrolled into a time-sorted event list. */
 export interface Score { track: Track; events: NoteEvent[]; loopStart: number; loopEnd: number; samples: SampleNeed[] }
-export type Bank = ReadonlyMap<string, AudioBuffer>;
+export type Bank = ReadonlyMap<string, Cut>;
+/** Seconds of a track whose samples have to be there before it starts. The others come while it plays. */
+export const OPENING = 5;
 
 const STEPS = 16;
 const HITS: Record<string, number> = { X: 1, x: 0.74, o: 0.4 };
@@ -147,18 +150,18 @@ export class TrackPlayer {
 
   private note(e: NoteEvent, t: number) {
     const { inst } = this.score.track.parts[e.part], d = INSTRUMENTS[inst], zone = zoneOf(inst, e.note);
-    const buffer = this.bank.get(instrumentKey(inst, zone, this.round++ % variantsOf(inst)));
-    if (!buffer) return;
+    const cut = this.bank.get(instrumentKey(inst, zone, this.round++ % variantsOf(inst)));
+    if (!cut) return;
     this.voices = this.voices.filter((v) => v.end > t);
     if (this.voices.length >= MUSIC_VOICES) this.steal(t);
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
-    const rate = d.stretch ? buffer.duration / e.dur : d.pitched ? hz(e.note) / hz(zone) : 1 + (Math.random() - 0.5) * 0.03;
-    src.buffer = buffer;
+    const rate = d.stretch ? cut.seconds / e.dur : d.pitched ? hz(e.note) / hz(zone) : 1 + (Math.random() - 0.5) * 0.03;
+    src.buffer = cut.buffer;
     src.playbackRate.value = rate;
     gain.gain.setValueAtTime(e.vel ** 1.5 * (0.94 + Math.random() * 0.12), t);
     src.connect(gain).connect(this.inputs[e.part]);
-    src.start(t);
-    let end = t + buffer.duration / rate;
+    src.start(t, cut.from, cut.seconds);
+    let end = t + cut.seconds / rate;
     if (d.release !== undefined && t + e.dur < end) {
       gain.gain.setTargetAtTime(0, t + e.dur, d.release / 4);
       end = Math.min(end, t + e.dur + d.release * 1.15);

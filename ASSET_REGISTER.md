@@ -33,6 +33,12 @@ Einordnung der Modelle: **satirische Karikaturen**, keine lizenzierten Abbilder.
 
 Gewünschter Hinweis der Datenbank: “The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.” Es sind Aufnahmen von Freiwilligen, nicht von den dargestellten Personen.
 
+## Klang
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `assets/audio/*` (58 MP3: Instrumente der Musik, Geräusche, Orte, Rufe) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
+
 ## Menübilder und Symbole
 
 | Dateien | Herkunft | Lizenz |
@@ -52,7 +58,7 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Effekte der Angriffe und Schlussworte | `src/game/effects/skills`, selbst geschrieben. Kanzlerblock, Grüner Wirbel, Schwarzfels-Schlag und Kanzler-Konter (`given.ts`) übernehmen Farben, Abfolge und Größen aus zwei Programmdateien, die der Projektinhaber am 24.12.2026 geliefert hat (`political-skills-world-vfx.mjs`, `political-vfx-primitives.mjs`). Die Dateien selbst liegen nicht im Repository |
 | 16 Skills und Ultimates | `src/game/effects/world`, nach TypeScript übertragen aus dem Effektlabor V5, das der Projektinhaber am 24.12.2026 geliefert hat (`political-*-vfx.mjs`, `political-ultimate-props.mjs`, Shader und Requisiten). Der Adler darin ist eine freie Lichtfigur, nicht das Bundeswappen. Die Dateien selbst liegen nicht im Repository |
 | Menü, Kampfeinstieg, Finale, Figurenvorstellung, Story-Szenen samt Requisiten | `src/game/cinematic`, `src/game/modes/scenes.ts`, selbst geschrieben, in Echtzeit aus den Figuren und Arenen des Spiels |
-| Musik, Geräusche, Schritte, Publikum, Rufe | `src/game/audio` (Synthese zur Laufzeit) |
+| Musik (Ablauf), Mischung und Hall; jeder Klang auch dann, wenn seine Datei nicht ankommt | `src/game/audio` |
 | Ansagen und Erzähler der Story | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
 
 ## Schrift und Software
@@ -60,7 +66,7 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Bestandteil | Lizenz |
 | --- | --- |
 | Barlow, Barlow Condensed (Jeremy Tribby) | SIL Open Font License 1.1 |
-| three.js (samt meshoptimizer-Vereinfacher), React, React Router, Zustand, Tailwind CSS, Workbox | MIT |
+| three.js, React, React Router, Zustand, Tailwind CSS, Workbox | MIT |
 
 Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md` neben das Spiel.
 

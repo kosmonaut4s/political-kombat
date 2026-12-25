@@ -391,11 +391,17 @@ export class Arms {
     const w = a.swivel, was = a.known && dt > 0 ? w.angle(v.copy(a.last).applyQuaternion(chest)) : null;
     if (w.radius < 0.012 * this.scale) return was ?? 0;
     // an elbow above the shoulder is the last way out
-    const cost = (phi: number) => { const c = this.crowd(a, phi, around, foe) * 3200, high = Math.max(0, a.elbow.y - a.shoulder.y + 0.03 * this.scale) / this.scale; return c + phi * phi + high * 9 + (was === null ? 0 : 0.6 * turnBy(phi - was) ** 2); };
-    let best = 0, least = this.crowd(a, 0, around, foe) * 3200;
+    const cost = (phi: number, crowd: number) => { const high = Math.max(0, a.elbow.y - a.shoulder.y + 0.03 * this.scale) / this.scale; return crowd * 3200 + phi * phi + high * 9 + (was === null ? 0 : 0.6 * turnBy(phi - was) ** 2); };
+    const straight = this.crowd(a, 0, around, foe);
+    let best = 0, least = straight * 3200;
     if (least > 0.01) {
-      least = cost(0);
-      const look = (phi: number) => { const c = cost(phi); if (c < least) { least = c; best = phi; } };
+      least = cost(0, straight);
+      // an angle that is further off than the best one is worth needs no look at the body, and the look ends as soon as it is too crowded there
+      const look = (phi: number) => {
+        const left = least - phi * phi - (was === null ? 0 : 0.6 * turnBy(phi - was) ** 2);
+        if (left < -1e-9) return;
+        const c = cost(phi, this.crowd(a, phi, around, foe, left / 3200 + 1e-12)); if (c < least) { least = c; best = phi; }
+      };
       for (let i = 1; i <= 7; i++) { look(i * 0.36); look(i * -0.36); }
       for (const h of [0.18, 0.09, 0.045]) { const b = best; look(b + h); look(b - h); }
     }
@@ -409,8 +415,8 @@ export class Arms {
     return was + a.swing.turn(Math.sign(d) * most, CALM);
   }
 
-  /** How badly upper arm, elbow and forearm would be stuck at a swivel angle: sum of the squared depths. */
-  private crowd(a: Arm, phi: number, around: Around, foe: Arm | null): number {
+  /** How badly upper arm, elbow and forearm would be stuck at a swivel angle: sum of the squared depths. Over `most` it does not matter how much. */
+  private crowd(a: Arm, phi: number, around: Around, foe: Arm | null, most = Infinity): number {
     const { limbs, trunk, solid, floor } = around, k = this.scale, elbow = a.swivel.at(phi, a.elbow), up = limbs.upper[a.s].r, fo = limbs.fore[a.s].r;
     let bad = 0;
     const look = (x: Vector3, r: number, lean: number, other: boolean) => {
@@ -420,9 +426,9 @@ export class Arms {
       for (const c of solid) { const e = inCapsule(c, x, r, n); if (e > 0) bad += e * e; }
       if (foe) for (const c of foe.solid) { const e = inCapsule(c, x, r, n); if (e > 0) bad += e * e; }
     };
-    for (const [i, [t, give]] of UPPER.entries()) look(v.copy(a.shoulder).lerp(elbow, t), (t === 1 ? Math.min(up[4], fo[0]) : tube(up, t)) - give * k, LEAN.upper[i], t > 0.6);
-    for (const [i, [t, give]] of FORE.entries()) if (t < 1) look(v.copy(elbow).lerp(a.swivel.end, t), tube(fo, t) - give * k, LEAN.fore[i], true);
-    if (foe) for (const c of foe.solid) { const t = crossing(c, elbow, a.swivel.end), e = inCapsule(c, v.copy(elbow).lerp(a.swivel.end, t), tube(fo, t) - CLOTH * k, n); if (e > 0) bad += e * e; }
+    for (let i = 0; i < UPPER.length && bad <= most; i++) { const [t, give] = UPPER[i]; look(v.copy(a.shoulder).lerp(elbow, t), (t === 1 ? Math.min(up[4], fo[0]) : tube(up, t)) - give * k, LEAN.upper[i], t > 0.6); }
+    for (let i = 0; i < FORE.length && bad <= most; i++) { const [t, give] = FORE[i]; if (t < 1) look(v.copy(elbow).lerp(a.swivel.end, t), tube(fo, t) - give * k, LEAN.fore[i], true); }
+    if (foe && bad <= most) for (const c of foe.solid) { const t = crossing(c, elbow, a.swivel.end), e = inCapsule(c, v.copy(elbow).lerp(a.swivel.end, t), tube(fo, t) - CLOTH * k, n); if (e > 0) bad += e * e; }
     return bad;
   }
 

@@ -26,7 +26,10 @@ const EFFORTS: Record<EffortKind, Effort> = {
   ] },
 };
 
+export const EFFORT_KINDS = Object.keys(EFFORTS) as EffortKind[];
 export const effortVariants = (kind: EffortKind): number => EFFORTS[kind].variants;
+/** Voices are rendered in steps of 5 Hz; nobody hears less. */
+export const effortPitch = (hz: number): number => Math.round(Math.min(400, Math.max(60, hz)) / 5) * 5;
 
 /**
  * Robot-like exclamations: a sawtooth through three moving formants with a buzzing sub-octave.

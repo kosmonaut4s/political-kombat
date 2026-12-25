@@ -1,6 +1,6 @@
-import { ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { refine } from '@/game/characters/detail';
+import { readLevels } from '@/game/characters/detail';
 import { assetUrl } from '@/services/assetUrl';
 
 export { assetUrl };
@@ -21,6 +21,30 @@ async function retry<T>(path: string, load: () => Promise<T>): Promise<T> {
   throw new AssetError(path, last);
 }
 
+/** Files that will be asked for in a moment and are on their way already, each for whoever comes first. */
+const ahead = new Map<string, Promise<Blob>>();
+async function download(url: string): Promise<Blob> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.blob();
+}
+/** Begins to fetch files whose turn only comes when something else is finished. On a slow line that something else is what they would wait for. */
+export function fetchAhead(paths: readonly string[]) {
+  for (const path of paths) {
+    const url = assetUrl(path);
+    if (ahead.has(url) || models.has(path) || [...textures.keys()].some((k) => k.startsWith(`${path}|`))) continue;
+    const file = download(url);
+    file.catch(() => { if (ahead.get(url) === file) ahead.delete(url); });
+    ahead.set(url, file);
+  }
+}
+function readFile(url: string): Promise<Blob> {
+  const file = ahead.get(url);
+  if (!file) return download(url);
+  ahead.delete(url);
+  return file.catch(() => download(url));
+}
+
 const gltf = new GLTFLoader();
 /** Models that have been read, how many figures are made of them, and whether they are to stay when there are none. */
 const models = new Map<string, { gltf: Promise<GLTF>; users: number; kept: boolean }>();
@@ -34,7 +58,7 @@ export function setTextureLimits(size: number, aniso: number) { maxTexture = siz
 export function loadModel(path: string): Promise<GLTF> {
   let e = models.get(path);
   if (!e) {
-    const made = e = { gltf: retry(path, async () => { const g = await gltf.loadAsync(assetUrl(path)); await refine(g.scene); return g; }), users: 0, kept: true };
+    const made = e = { gltf: retry(path, async () => { const g = await gltf.parseAsync(await (await readFile(assetUrl(path))).arrayBuffer(), ''); await readLevels(g); return g; }), users: 0, kept: true };
     e.gltf.catch(() => { if (models.get(path) === made) models.delete(path); }); // the next one who asks tries again
     models.set(path, e);
   }
@@ -54,6 +78,17 @@ export function releaseModel(path: string) {
 
 export interface TextureOptions { srgb?: boolean; repeat?: number; /** smallest size this picture may be reduced to on low quality levels */ min?: number; /** largest size that is of any use where it is seen */ max?: number }
 
+/** Width of a WebP picture, from its first bytes; 0 when they say nothing about it. */
+export function widthOf(b: Uint8Array): number {
+  const kind = String.fromCharCode(...b.subarray(12, 16)), at = (i: number, n: number) => { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + (b[i + k] ?? 0); return v; };
+  return kind === 'VP8 ' ? at(26, 2) % 16384 : kind === 'VP8L' ? (at(21, 4) % 16384) + 1 : kind === 'VP8X' ? at(24, 3) + 1 : 0;
+}
+/** Reads a picture and makes it smaller in the same go. Browsers do that beside the page; a picture that is already there they shrink on the spot, and everything waits. */
+async function readPicture(url: string, limit: number): Promise<ImageBitmap> {
+  const file = await readFile(url), wide = widthOf(new Uint8Array(await file.slice(0, 32).arrayBuffer())), as: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  return createImageBitmap(file, wide > limit ? { ...as, resizeWidth: limit, resizeHeight: limit, resizeQuality: 'high' } : as);
+}
+
 /** Shared, reference-counted texture. Large images are downscaled while decoding on low quality levels. */
 export function loadTexture(name: string, o: TextureOptions = {}): Promise<Texture> {
   const path = `assets/textures/${name}.webp`;
@@ -62,15 +97,7 @@ export function loadTexture(name: string, o: TextureOptions = {}): Promise<Textu
   let e = textures.get(key);
   if (!e) {
     const tex = retry(path, async () => {
-      const loader = new ImageBitmapLoader();
-      loader.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-      let img = await loader.loadAsync(assetUrl(path));
-      if (img.width > limit) {
-        const small = await createImageBitmap(img, { resizeWidth: limit, resizeHeight: limit, resizeQuality: 'high', premultiplyAlpha: 'none' });
-        img.close();
-        img = small;
-      }
-      const t = new Texture(img);
+      const t = new Texture(await readPicture(assetUrl(path), limit));
       t.name = key;
       t.flipY = false;
       t.colorSpace = o.srgb === false ? NoColorSpace : SRGBColorSpace;

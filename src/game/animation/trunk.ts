@@ -1,5 +1,5 @@
 import { Quaternion, type SkinnedMesh, Vector3 } from 'three';
-import { type Capsule, capsule } from './limbs';
+import { type Capsule, capsule, eachCorner, put, short } from './limbs';
 
 /** Bones from the hips to the crown, with the height in metres where the first section starts. */
 const CHAIN = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] as const;
@@ -13,6 +13,8 @@ const SIN = Array.from({ length: DIRECTIONS }, (_, i) => Math.sin((i / DIRECTION
 
 /** One cross-section: distance of the surface from the spine in 16 directions, starting at the front. */
 interface Section { bone: string; y: number; z: number; r: Float32Array }
+/** What has been measured of a body, as it lies in the file of the figure; metres. */
+export interface TrunkData { sections: { bone: string; y: number; z: number; r: number[] }[]; fore: number; cuff: number; jaw: number[]; chin: number[] }
 type Joints = ReadonlyMap<string, Vector3>;
 type Turns = ReadonlyMap<string, Quaternion>;
 
@@ -45,24 +47,29 @@ export class Trunk {
     this.centre = sections.map(() => new Vector3()); this.side = sections.map(() => new Vector3()); this.front = sections.map(() => new Vector3());
   }
 
+  static from(d: TrunkData, scale: number): Trunk {
+    const t = new Trunk(d.sections.map((s) => ({ ...s, r: Float32Array.from(s.r) })), d.fore, d.cuff, scale);
+    [t.jaw.ra, t.jaw.rb] = d.jaw; t.chin.fromArray(d.chin);
+    return t;
+  }
+  get data(): TrunkData { return { sections: this.sections.map((s) => ({ bone: s.bone, y: short(s.y), z: short(s.z), r: [...s.r].map(short) })), fore: short(this.fore), cuff: short(this.cuff), jaw: [this.jaw.ra, this.jaw.rb].map(short), chin: this.chin.toArray().map(short) }; }
+
   /** `rest` holds the joints of the unposed skeleton. */
   static measure(meshes: readonly SkinnedMesh[], rest: Joints, scale: number): Trunk {
     const cloud = new Map<string, number[]>(CHAIN.map((b) => [b, []])), sleeve: number[][] = [[], []];
     const elbow = rest.get('lowerarm_l')!, along = rest.get('hand_l')!.clone().sub(elbow), length = along.length();
     along.divideScalar(length);
     for (const m of meshes) {
-      const vertex = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, bones = m.skeleton.bones;
-      // the skin matrices take every vertex into the frame of its strongest bone
-      const into = bones.map((_, i) => m.skeleton.boneInverses[i].clone().multiply(m.bindMatrix));
-      for (let i = 0; i < vertex.count; i++) {
-        let best = 0;
-        for (let k = 1; k < 4; k++) if (sw.getComponent(i, k) > sw.getComponent(i, best)) best = k;
-        const b = si.getComponent(i, best), name = bones[b].name, list = cloud.get(name), arm = name === 'lowerarm_l' || name === 'lowerarm_t_l';
-        if (!list && !arm) continue;
-        v.fromBufferAttribute(vertex, i).applyMatrix4(into[b]);
-        if (list) list.push(v.x, v.y, v.z);
-        else { const t = v.dot(along) / length; if (t > 0.35 && t < 1) sleeve[t > 0.75 ? 1 : 0].push(v.addScaledVector(along, -t * length).length()); }
-      }
+      // the skin matrices take every corner into the frame of its strongest bone
+      const into = m.skeleton.bones.map(({ name }, i) => { const list = cloud.get(name), arm = name === 'lowerarm_l' || name === 'lowerarm_t_l'; return list || arm ? { e: m.skeleton.boneInverses[i].clone().multiply(m.bindMatrix).elements, list } : null; }), one: number[] = [];
+      eachCorner(m, (bone, x, y, z) => {
+        const i = into[bone];
+        if (!i) return;
+        if (i.list) { put(i.e, x, y, z, i.list); return; }
+        one.length = 0; put(i.e, x, y, z, one);
+        const t = v.fromArray(one).dot(along) / length;
+        if (t > 0.35 && t < 1) sleeve[t > 0.75 ? 1 : 0].push(v.addScaledVector(along, -t * length).length());
+      });
     }
     const mean = (a: number[], or: number) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : or * scale);
     const sections: Section[] = [];

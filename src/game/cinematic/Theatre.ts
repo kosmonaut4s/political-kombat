@@ -102,6 +102,8 @@ export class Theatre {
   async hire(id: string, side: 0 | 1, o: { outfit?: number; far?: boolean } = {}): Promise<Performer> {
     const p = await Performer.load(id, side, o.far ? { ...this.q, figure: FAR_TEXTURE } : this.q, o.outfit ?? 0);
     if (this.gone) { p.dispose(); return p; }
+    await this.gr.upload(p.view.model.textures);
+    if (this.gone) { p.dispose(); return p; }
     const wings = new Scene();
     p.addTo(wings);
     // lit by the same lights: only then are these the programs the stage will ask for

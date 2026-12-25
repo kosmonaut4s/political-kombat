@@ -1,0 +1,118 @@
+/**
+ * Last step on the way to a figure: everything the game would otherwise have to work out on every device whenever the figure is loaded, while a menu or
+ * a film stands still for it.
+ *
+ *   npm run assets:figures                 all figures of the game
+ *   npm run assets:figures -- merz trump
+ *
+ * Levels of detail: a sculpted figure has about 40,000 triangles; from across the square most of them are smaller than a pixel. Every level is a list of
+ * triangles over the same corners. `indices` of the model stays the full list, so other programs see the whole figure; the coarser ones are further
+ * accessors, named in `extras.levels` of the mesh.
+ * Measures: how thick trunk, arms and legs are, so that no limb goes through another; `extras.measures` of the scene.
+ * Can be run again at any time: what is there already is replaced.
+ */
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MeshoptSimplifier as tool } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
+import { createServer } from 'vite';
+
+/** largest deviation of each further level in metres */
+const STEPS = [0.0013, 0.0035, 0.009];
+/** a level that saves less than a fifth is not worth its memory */
+const WORTH = 0.8;
+
+function open(file) {
+  const b = readFileSync(file), size = b.readUInt32LE(12), doc = JSON.parse(b.toString('utf8', 20, 20 + size)), bin = b.subarray(28 + size);
+  return { doc, views: doc.bufferViews.map((v) => Buffer.from(bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength))) };
+}
+function save(file, { doc, views }) {
+  let at = 0;
+  for (const [i, v] of views.entries()) { Object.assign(doc.bufferViews[i], { byteOffset: at, byteLength: v.length }); at += Math.ceil(v.length / 4) * 4; }
+  doc.buffers[0].byteLength = at;
+  const pad = (b, fill) => Buffer.concat([b, Buffer.alloc(-b.length & 3, fill)]), json = pad(Buffer.from(JSON.stringify(doc)), ' '), bin = Buffer.concat(views.map((v) => pad(v, 0)));
+  const head = Buffer.alloc(20), mid = Buffer.alloc(8);
+  head.write('glTF'); [2, 28 + json.length + bin.length, json.length].forEach((n, i) => head.writeUInt32LE(n, 4 + i * 4)); head.write('JSON', 16);
+  mid.writeUInt32LE(bin.length); mid.write('BIN\0', 4);
+  writeFileSync(file, Buffer.concat([head, json, mid, bin]));
+}
+
+/** Reads and writes numbers of an accessor as three.js sees them. */
+function numbers(g, i, width) {
+  const a = g.doc.accessors[i], view = g.views[a.bufferView], kind = { 5120: [1, 'Int8', 127], 5123: [2, 'UInt16LE', 65535], 5125: [4, 'UInt32LE', 1], 5126: [4, 'FloatLE', 1] }[a.componentType];
+  const [bytes, name, full] = kind, step = g.doc.bufferViews[a.bufferView].byteStride ?? bytes * width, k = a.normalized ? 1 / full : 1, from = a.byteOffset ?? 0;
+  return {
+    list: Float64Array.from({ length: a.count * width }, (_, n) => view[`read${name}`](from + Math.floor(n / width) * step + (n % width) * bytes) * k),
+    put: (n, v) => v.forEach((x, j) => view[`write${name}`](Math.round(x / k), from + n * step + j * bytes)),
+  };
+}
+
+const minus = (a, b) => a.map((x, i) => x - b[i]), plus = (a, b) => a.forEach((_, i) => { a[i] += b[i]; }), size = (a) => Math.hypot(...a), cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+
+/**
+ * Where mouth and sleeves were cut open a few corners of the models have no normal at all. The graphics chip divides by its length, and the whole
+ * triangle has no colour any more: a black spot that comes and goes. Such a corner takes the direction of the faces around it, or of its neighbours.
+ */
+function mendNormals(place, normal, index) {
+  const p = (i) => [...place.list.subarray(i * 3, i * 3 + 3)], n = (i) => [...normal.list.subarray(i * 3, i * 3 + 3)], lost = new Map();
+  for (let i = 0; i < normal.list.length / 3; i++) if (size(n(i)) < 0.0316) lost.set(i, [[0, 0, 0], [0, 0, 0]]);
+  for (let t = 0; lost.size && t < index.length; t += 3) {
+    const tri = [index[t], index[t + 1], index[t + 2]];
+    if (!tri.some((i) => lost.has(i))) continue;
+    const a = p(tri[0]), face = cross(minus(p(tri[1]), a), minus(p(tri[2]), a)), sum = [0, 0, 0];
+    for (const i of tri) plus(sum, n(i));
+    for (const i of tri) { const l = lost.get(i); if (l) { plus(l[0], face); plus(l[1], sum); } }
+  }
+  for (const [i, [faces, beside]] of lost) {
+    const v = size(faces) > 1e-8 ? faces : size(beside) > 1e-3 ? beside : [0, 0, 1], l = size(v), one = v.map((x) => x / l);
+    normal.put(i, one); normal.list.set(one, i * 3);
+  }
+  return lost.size;
+}
+
+function refine(id, file) {
+  const g = open(file), { doc, views } = g, skins = doc.meshes.map((m) => m.primitives[0]).filter((p) => p.attributes.JOINTS_0 !== undefined), said = [];
+  const old = skins.flatMap((p) => p.extras?.levels?.map((l) => l.indices) ?? []);
+  if (old.length) {
+    // they were added last, so they can be cut off
+    const first = Math.min(...old); if (old.length !== doc.accessors.length - first) throw new Error(`${file}: the levels are not at the end`);
+    const view = Math.min(...old.map((i) => doc.accessors[i].bufferView));
+    doc.accessors.length = first; doc.bufferViews.length = views.length = view;
+  }
+  let mended = 0;
+  for (const p of skins) {
+    const place = numbers(g, p.attributes.POSITION, 3), normal = numbers(g, p.attributes.NORMAL, 3), full = Uint32Array.from(numbers(g, p.indices, 1).list), count = [full.length / 3];
+    mended += mendNormals(place, normal, full);
+    const levels = []; let last = full;
+    for (const off of STEPS) {
+      // open edges stay where they are: that is where face and body meet
+      const [less] = tool.simplifyWithAttributes(last, Float32Array.from(place.list), 3, Float32Array.from(normal.list), 3, [0.01, 0.01, 0.01], null, 0, off, ['LockBorder', 'ErrorAbsolute']);
+      if (less.length > last.length * WORTH) continue;
+      last = less; count.push(less.length / 3);
+      const wide = doc.accessors[p.indices].componentType === 5125, list = wide ? Uint32Array.from(less) : Uint16Array.from(less);
+      views.push(Buffer.from(list.buffer)); doc.bufferViews.push({ buffer: 0, target: 34963 });
+      doc.accessors.push({ bufferView: views.length - 1, componentType: wide ? 5125 : 5123, count: list.length, type: 'SCALAR' });
+      levels.push({ indices: doc.accessors.length - 1, off });
+    }
+    p.extras = { ...p.extras, levels };
+    said.push(count.join(' → '));
+  }
+  save(file, g);
+  console.log(`${id}: ${said.join(', ')} triangles${mended ? `, ${mended} normals mended` : ''}`);
+}
+
+/** With the same code as the tests and the game. */
+function measure(id, file, openFigure) {
+  const { measures } = openFigure({ model: `${id}.glb` }, true).rig, g = open(file);
+  g.doc.scenes[0].extras = { ...g.doc.scenes[0].extras, measures };
+  save(file, g);
+  console.log(`${id}: ${measures.trunk.sections.length} sections of the trunk, ${JSON.stringify(measures).length} characters`);
+}
+
+const root = fileURLToPath(new URL('../..', import.meta.url)), home = join(root, 'public/assets/characters'), named = process.argv.slice(2);
+await tool.ready;
+const vite = await createServer({ root, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+try {
+  const { openFigure } = await vite.ssrLoadModule('/tests/unit/figure.ts'), { CHARACTER_IDS } = await vite.ssrLoadModule('/src/game/characters/roster.ts');
+  for (const id of readdirSync(home).map((n) => n.replace(/\.glb$/, '')).filter((n) => CHARACTER_IDS.includes(n) && (!named.length || named.includes(n)))) { const file = join(home, `${id}.glb`); refine(id, file); measure(id, file, openFigure); }
+} finally { await vite.close(); }

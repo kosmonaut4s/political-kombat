@@ -23,15 +23,18 @@ Empfohlene Zwischenspeicherung:
 
 | Pfad | `Cache-Control` |
 | --- | --- |
-| `index.html`, `sw.js`, `manifest.webmanifest` | `no-cache` |
-| `assets/*-<Prüfsumme>.js`, `.css`, `.woff2` | `public, max-age=31536000, immutable` |
-| `assets/characters`, `assets/textures`, `assets/ui`, `assets/motion` | `public, max-age=86400` |
+| `index.html`, `sw.js`, `manifest.webmanifest`, `icons` | `no-cache` |
+| `assets` (jeder Name enthält eine Prüfsumme des Inhalts), `takeover.*.js`, `workbox-*.js` | `public, max-age=31536000, immutable` |
 
 GitHub Pages erlaubt keine eigenen Kopfzeilen; dort gilt pauschal eine Zwischenspeicherung von zehn Minuten.
 
 ## Aktualisierung bei Spielern
 
-Der Service Worker speichert pro Build genau eine Fassung des Programms. Liegt eine neue bereit, erscheint im Hauptmenü ein Hinweis mit Knopf. Erst nach dem Tippen wird gewechselt, ein laufender Kampf wird nie unterbrochen. Alte Fassungen werden gelöscht. Modelle und Texturen tragen eine Prüfsumme ihres Inhalts in der Adresse (`merkel.glb?v=…`). Eine geänderte Datei wird dadurch neu geladen, eine unveränderte bleibt gespeichert. Einstellungen und Spielstände bleiben erhalten; ältere oder beschädigte Einträge werden beim Laden geprüft und bei Bedarf durch Standardwerte ersetzt.
+Der Service Worker speichert pro Build genau eine Fassung des Programms und löscht die alte. Auf dem Titelbild und im Hauptmenü wechselt das Spiel von selbst auf eine neue Fassung, sobald sie vollständig geladen ist. In Auswahl, Kampf und Szenen wartet es damit. Die laufende Fassung steht unten im Hauptmenü.
+
+Jede Datei trägt eine Prüfsumme ihres Inhalts im Namen (`merkel.1a2b3c4d.glb`), auch Bilder, Modelle, Bewegungen und Klänge. Eine geänderte Datei hat dadurch immer eine neue Adresse, eine unveränderte bleibt gespeichert. Bis 0.5.0 stand die Prüfsumme nur hinter einem Fragezeichen oder fehlte. GitHub beachtet diesen Teil der Adresse nicht und lieferte bis zu zehn Minuten nach einer Veröffentlichung alte Dateien aus, die der Service Worker dann dauerhaft behielt. Er prüft jetzt außerdem den Inhalt jeder Datei des Programms, bevor er sie speichert.
+
+Einstellungen und Spielstände bleiben erhalten; ältere oder beschädigte Einträge werden beim Laden geprüft und bei Bedarf durch Standardwerte ersetzt.
 
 ## Zurück zu einer älteren Fassung
 

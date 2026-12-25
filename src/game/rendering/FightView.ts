@@ -166,6 +166,7 @@ export class FightView {
   }
 
   private async warmUp() {
+    for (const f of this.fighters) f.body.anim.warm();
     this.camera.update({ x: -1.35, y: 0, height: 1.8 }, { x: 1.35, y: 0, height: 1.8 }, this.gr.aspect, 0.016, true);
     for (const t of this.skills.world.textures) this.gr.gl.initTexture(t);
     await this.gr.prepare(this.scene, this.camera.cam);

@@ -95,7 +95,7 @@ Neue Posen und Aufnahmen laufen automatisch durch diese Prüfung.
 
 1. Modell erzeugen: ein fertiges 3D-Modell durch [tools/characters/sculpt](tools/characters/sculpt/README.md) schicken. Ohne Vorlage geht auch der frühere Weg über `tools/characters/roster.json` und `build_characters.py`.
 2. Eintrag in `roster.ts` schreiben.
-3. `npm run assets:previews -- portrait_<id>` ausführen.
+3. `npm run assets:figures -- <id>` und `npm run assets:previews -- portrait_<id>` ausführen.
 4. `npm test` prüft Summe der Werte, Dateien, Angriffe, Kombos und Armhaltungen, `npm run check:motion` alle Bewegungen am neuen Körper. `npm run balance` zeigt die Stärke.
 5. Herkunft und Lizenz in [ASSET_REGISTER.md](ASSET_REGISTER.md) eintragen.
 

@@ -1,6 +1,9 @@
 import { Color, CylinderGeometry, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { Btn } from '@/game/combat/types';
 import { loadMotion } from '@/game/animation/motion';
+import { getCharacter } from '@/game/characters/roster';
+import { sculptPictures } from '@/game/characters/sculpt';
+import { fetchAhead } from '@/game/engine/assets';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
 import { Bout, type BoutOptions, type Sound } from './Bout';
@@ -36,6 +39,8 @@ const HOMES: Readonly<Record<string, Home>> = {
 };
 /** Loaded in this order: the picture is complete with the first three, everybody else joins later. */
 const ORDER = ['trump', 'putin', 'zelensky', 'habeck', 'lindner', 'merkel', 'soeder', 'pistorius', 'scholz', 'merz', 'baerbock', 'weidel', 'gysi', 'wagenknecht', 'lauterbach'];
+/** The three the menu is built around. */
+const FRONT = ORDER.slice(0, 3);
 const LEVEL: readonly QualityId[] = ['LOW', 'MEDIUM', 'HIGH', 'ULTRA'];
 export const menuCast = (q: QualityId): string[] => ORDER.filter((id) => LEVEL.indexOf(HOMES[id].from) <= LEVEL.indexOf(q));
 
@@ -108,10 +113,12 @@ export class MenuStage {
   private spotlight = 0;
 
   static async open(gr: GameRenderer, o: { calm: boolean; sound: Sound; mood?: Mood; seed?: number }): Promise<MenuStage> {
-    await loadMotion();
-    const theatre = await Theatre.open(gr, { arena: 'regierungsviertel', first: SHOTS[o.mood ?? 'title'], calm: o.calm, sound: o.sound, seed: o.seed ?? Math.floor(Math.random() * 1e6), shade: { x: 0.4, z: -1.5, half: 6.6 } });
+    // the platform is there before the figures; what they are made of is already on its way
+    fetchAhead(FRONT.flatMap((id) => [getCharacter(id).model, ...sculptPictures(id, gr.quality)]));
+    const motion = loadMotion(), theatre = await Theatre.open(gr, { arena: 'regierungsviertel', first: SHOTS[o.mood ?? 'title'], calm: o.calm, sound: o.sound, seed: o.seed ?? Math.floor(Math.random() * 1e6), shade: { x: 0.4, z: -1.5, half: 6.6 } });
+    await motion;
     const s = new MenuStage(gr, theatre, o.calm, o.sound);
-    const first = await Promise.all(ORDER.slice(0, 3).map((id) => s.hire(id)));
+    const first = await Promise.all(FRONT.map((id) => s.hire(id)));
     if (theatre.gone) return s;
     for (const f of first) s.settle(f);
     s.set(o.mood ?? 'title', true);
@@ -133,11 +140,12 @@ export class MenuStage {
   private hire(id: string): Promise<Performer> { return this.theatre.hire(id, HOMES[id].side, { far: !['trump', 'putin', 'zelensky'].includes(id) }); }
   private settle(f: Performer) { const h = HOMES[f.id]; this.theatre.enter(f); f.place(h.x, h.z, h.heading); }
 
-  /** Brings in everybody else, one at a time so that the picture does not stutter. Whoever would appear out of nothing walks in. */
+  /** Brings in everybody else, one at a time so that the picture does not stutter, and not during the opening. Whoever would appear out of nothing walks in. */
   async fill() {
     if (this.hiring) return;
     this.hiring = true;
     for (const id of menuCast(this.q.id)) {
+      while (this.timeline && !this.theatre.gone) await new Promise((r) => setTimeout(r, 250));
       if (this.theatre.gone || this.full) return;
       if (this.theatre.who(id)) continue;
       const f = await this.hire(id).catch(() => null);

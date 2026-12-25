@@ -64,6 +64,8 @@ Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein 
 | `npm run check:motion` | misst alle Bewegungen aller Figuren und vergleicht sie mit Grenzwerten, mit `-- habeck` nur eine Figur |
 | `npm run record -- <ordner>` | filmt feste Kampfsituationen als Bildfolgen, zum Vergleich zweier Fassungen |
 | `npm run balance` | misst die Stärke aller Figuren gegeneinander, mit `-- 40 0.7 boss` die Boss-Regel |
+| `npm run assets:figures` | rechnet Detailstufen und Körpermaße in die Figurendateien, nach jeder Änderung an einem Modell |
+| `npm run assets:sounds` | rechnet alle Klänge neu, nach jeder Änderung an den Rezepten in `src/game/audio` (braucht `ffmpeg`) |
 | `npm run assets:previews` | erzeugt Porträts und Arena-Bilder neu |
 | `npm run assets:icons` | erzeugt die App-Symbole neu |
 

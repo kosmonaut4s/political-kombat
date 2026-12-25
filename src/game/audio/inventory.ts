@@ -1,0 +1,23 @@
+import { type Place, renderAmbience, SCENES } from './ambience';
+import { renderInstrument } from './instruments';
+import { compile, OPENING } from './Sequencer';
+import { renderSfx, SFX, SFX_IDS } from './sfx';
+import { type MusicId, TRACKS } from './tracks';
+import { EFFORT_KINDS, effortVariants, renderEffort } from './voice';
+
+/** One sound and the file it belongs to. `loop`: it is played round and round. */
+export interface Piece { key: string; pack: string; loop?: boolean; render(): Promise<AudioBuffer> }
+
+/**
+ * Every sound the game can ask for. Only `tools/render-sounds.mjs`, which writes them into files, and the test that looks whether one is missing need
+ * this list; the game itself asks by key and works out what it does not find. `voices`: the pitches of all fighters.
+ */
+export function inventory(voices: readonly number[]): Piece[] {
+  const all = new Map<string, Piece>(), add = (p: Piece) => { if (!all.has(p.key)) all.set(p.key, p); };
+  for (const id of SFX_IDS) for (let v = 0; v < SFX[id].variants; v++) add({ key: `${id}/${v}`, pack: SFX[id].priority < 2 ? 'interface' : SFX[id].priority < 3 ? 'fight' : 'special', render: () => renderSfx(id, v) });
+  // The menu is heard first of all, while everything else is still on its way: what its music begins with lies in files of its own, 300 KB instead of 1.8 MB.
+  for (const id of ['menu', ...Object.keys(TRACKS)] as MusicId[]) for (const s of compile(TRACKS[id]).samples) add({ key: s.key, pack: `${id === 'menu' && !s.layer && s.first < OPENING ? 'title' : 'music'}_${s.inst.toLowerCase()}`, render: () => renderInstrument(s.inst, s.zone, s.variant) });
+  for (const id of Object.keys(SCENES) as Place[]) add({ key: `place/${id}`, pack: `place_${id}`, loop: true, render: () => renderAmbience(id) });
+  for (const hz of voices) for (const kind of EFFORT_KINDS) for (let v = 0; v < effortVariants(kind); v++) add({ key: `${kind}:${hz}/${v}`, pack: `voice_${hz}`, render: () => renderEffort(hz, kind, v) });
+  return [...all.values()];
+}

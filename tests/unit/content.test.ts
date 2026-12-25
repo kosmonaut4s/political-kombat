@@ -5,6 +5,8 @@ import { buildFighterDef } from '@/game/characters/derive';
 import { BOSS_IDS, ROSTER, STAT_BUDGET } from '@/game/characters/roster';
 import { moveLength } from '@/game/combat/baseMoves';
 import { STORY } from '@/game/modes/story';
+import { widthOf } from '@/game/engine/assets';
+import { openFigure } from './figure';
 
 const asset = (p: string) => new URL(`../../public/${p}`, import.meta.url);
 
@@ -37,6 +39,22 @@ describe('characters', () => {
     expect(gltf.skins[0]!.joints).toHaveLength(67);
     expect(gltf.meshes.reduce((n, m) => n + gltf.accessors[m.primitives[0]!.indices]!.count / 3, 0)).toBeLessThan(43000);
     for (const k of ['c', 'n', 'm']) expect(existsSync(asset(`assets/textures/sculpt_${id}_${k}.webp`)), k).toBe(true);
+  });
+  it.each(ROSTER.map((c) => [c.id, c] as const))('the file of %s holds what no device should have to work out (if not: npm run assets:figures)', (id, c) => {
+    interface Doc { meshes: { primitives: { indices: number; attributes: Record<string, number>; extras?: { levels?: { indices: number; off: number }[] } }[] }[]; accessors: { bufferView: number; count: number; componentType: number }[]; bufferViews: { byteOffset: number; byteLength: number; byteStride?: number }[]; scenes: { extras: { measures?: unknown } }[] }
+    const glb = readFileSync(asset(c.model)), size = glb.readUInt32LE(12), doc = JSON.parse(glb.toString('utf8', 20, 20 + size)) as Doc, view = (i: number) => { const v = doc.bufferViews[doc.accessors[i].bufferView]; return glb.subarray(28 + size + v.byteOffset, 28 + size + v.byteOffset + v.byteLength); };
+    for (const { primitives: [p] } of doc.meshes) {
+      const corners = doc.accessors[p.attributes.POSITION].count, levels = p.extras!.levels!, counts = [p.indices, ...levels.map((l) => l.indices)].map((i) => doc.accessors[i].count);
+      expect(levels.length).toBeGreaterThan(1);
+      for (let i = 1; i < counts.length; i++) { expect(counts[i] % 3).toBe(0); expect(counts[i]).toBeLessThan(counts[i - 1] * 0.81); }
+      for (const { indices, off } of levels) { expect(off).toBeGreaterThan(0); const b = view(indices); for (let i = 0; i < b.length; i += 2) if (b.readUInt16LE(i) >= corners) throw new Error(`corner ${b.readUInt16LE(i)} of ${corners}`); }
+      // a corner without a direction makes a black spot that comes and goes; a short one still has a direction
+      const n = view(p.attributes.NORMAL), step = doc.bufferViews[doc.accessors[p.attributes.NORMAL].bufferView].byteStride ?? 4; let short = 0;
+      for (let i = 0; i < corners; i++) if (Math.hypot(n.readInt8(i * step), n.readInt8(i * step + 1), n.readInt8(i * step + 2)) < 40) short++;
+      expect(short, 'corners without a direction').toBe(0);
+    }
+    const flat = (x: unknown): (number | string)[] => (typeof x === 'object' ? Object.values(x!).flatMap(flat) : [x as number]), kept = flat(doc.scenes[0].extras.measures), anew = flat(openFigure(c, true).rig.measures);
+    expect(kept.length, id).toBe(anew.length); expect(kept.filter((k, i) => (typeof k === 'number' ? Math.abs(k - (anew[i] as number)) > 2e-6 : k !== anew[i]))).toEqual([]);
   });
   it.each(ROSTER.map((c) => [c.id, c] as const))('%s has consistent moves', (_id, c) => {
     const def = buildFighterDef(c);
@@ -75,11 +93,20 @@ describe('assets', () => {
     const missing = files.filter((f) => ![f, `${f.split('/').slice(0, -1).join('/')}/*`].some((k) => doc.includes(k)));
     expect(missing).toEqual([]);
   });
+  it('knows the width of every picture from its first bytes', () => {
+    const wide = (f: string) => widthOf(readFileSync(asset(f)).subarray(0, 32));
+    for (const f of files.filter((x) => x.endsWith('.webp') && x.startsWith('assets/textures/'))) expect([512, 1024, 2048], f).toContain(wide(f));
+    expect(wide('assets/ui/portrait_merz.webp')).toBe(640);
+    const head = (kind: string, at: number, bytes: number[]) => { const b = Buffer.alloc(32); b.write(`RIFF....WEBP${kind}`, 'latin1'); b.set(bytes, at); return widthOf(b); };
+    expect([head('VP8 ', 26, [0, 4]), head('VP8L', 21, [255, 193, 255, 0]), head('VP8X', 24, [255, 7, 0]), head('ANIM', 24, [255, 7, 0])]).toEqual([1024, 512, 2048, 0]);
+  });
   it('stays small enough for a phone connection', () => {
     const size = (l: string[]) => l.reduce((s, f) => s + statSync(asset(f)).size, 0) / 1e6;
-    // everything together; a fight only loads its two figures and one arena
-    expect(size(files)).toBeLessThan(32);
-    for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.1);
+    // everything together; a fight only loads its two figures and one arena. The last seven of them are sounds and coarser triangles, which every
+    // phone had to work out for itself before, right when the menu was to move
+    expect(size(files)).toBeLessThan(40);
+    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(5.5);
+    for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.3);
     expect(size(files.filter((f) => f.startsWith('assets/textures/env/')))).toBeLessThan(3);
   });
   it('contains no figure and no texture that the game does not use', () => {

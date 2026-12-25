@@ -44,6 +44,7 @@ export class PreviewView {
   private rims: [DirectionalLight, DirectionalLight];
   private raf = 0;
   private last = 0;
+  private work = 0;
   private time = 0;
   private disposed = false;
 
@@ -127,10 +128,11 @@ export class PreviewView {
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = Math.min(0.1, (now - this.last) / 1000), from = performance.now();
     this.last = now;
-    this.gr.tick(now);
+    this.gr.tick(now, this.work);
     this.render(dt);
+    this.work = performance.now() - from;
   };
 
   /** Half the width and height of the picture in metres at the place of the figures, and the height of its middle, without going up to anybody. */
