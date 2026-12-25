@@ -27,11 +27,11 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 
 | Nr. | Situation | Messung | schlechtester Wert / Grenze |
 | --- | --- | --- | --- |
-| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 3,4 / 4,5 cm |
-| | | Oberarm im Rumpf (Achselfalte) | 8,1 / 8,5 cm |
+| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 4,5 / 4,5 cm |
+| | | Oberarm im Rumpf (Achselfalte) | 8,3 / 8,5 cm |
 | | | dasselbe, wenn die Deckung den Schlag stoppt | 9,6 / 10 cm |
-| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,3 / 5,5 · 4,9 / 5 · 4,2 / 5 · 5,2 / 6,5 cm |
-| | | verdeckter Teil der Hand | 19 / 25 % am Kopf, sonst 23 / 35 % |
+| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 5,0 / 5 · 4,2 / 5 · 5,4 / 6,5 cm |
+| | | verdeckter Teil der Hand | 18 / 25 % am Kopf, sonst 23 / 35 % |
 | 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 6,0 / 6,5 · 4,3 / 5,5 · 6,7 / 8 cm |
 | 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 6,3 / 6,5 cm |
 | 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 83 / 88° |
@@ -40,7 +40,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | Stehen dicht am Gegner, Ausweichen | 5,7 / 6 cm je Bild |
 | | | Angriff, Rennen, Treffer, Sturz | 8,0 / 9,5 cm je Bild |
 | 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 32 / 36 · 51 / 75 · 39 / 46 cm je Bild |
-| | | Auftritt und Siegerpose | 30 / 30 cm je Bild |
+| | | Auftritt und Siegerpose | 23 / 30 cm je Bild |
 | | | hin und wieder zurück (Zittern): Angriff, sonst | 10,3 / 12 · 8,7 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23 / 25 · 15 / 16 cm je Bild |
 | 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 14,6 / 15 cm |
@@ -54,7 +54,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 
 Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt.
 
-Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen etwas über dem heutigen schlechtesten Wert. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
+Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, beim Unterarm und bei der Hand am Kopf genau darauf. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
 
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
@@ -66,7 +66,7 @@ Für 0.2.0 dazu: alle fünfzehn Figuren von allen Seiten, alle Aufnahmen, Auftri
 
 Für 0.4.0 dazu: die 14 festen Situationen vorher und nachher, alle Würfe mit allen Figuren, die 16 Moves des Effektlabors neben dem Original und mit jeder Figur von beiden Seiten, Ultimates in allen Arenen und Qualitätsstufen, Kampfeinstieg aller fünfzehn Figuren in allen Arenen, Finale nach jeder Art von Schlusswort, Hauptmenü mit allen Menüpunkten, Auswahl, jeweils am Bildschirm, am Handy quer und hochkant.
 
-Für 0.5.0 dazu: alle zwanzig Story-Szenen quer und hochkant, Hammerangriffe auf vier Entfernungen mit und ohne Deckung, Kampfeinstieg, Auswahl, Ultimate und Finale mit „Ruhiger Darstellung“, alle Menüseiten bei 640×300, 667×375, 360×640 und 320×568 (ein Skript sucht Texte unter Knöpfen und außerhalb des Bildes, Auffälliges wurde angesehen).
+Für 0.5.0 dazu: alle fünfzehn Figuren im lockeren Stand und ihre Hände aus der Nähe, alle zwanzig Story-Szenen quer und hochkant, Hammerangriffe auf vier Entfernungen mit und ohne Deckung, Kampfeinstieg, Auswahl, Ultimate und Finale mit „Ruhiger Darstellung“, alle Menüseiten bei 640×300, 667×375, 360×640 und 320×568 (ein Skript sucht Texte unter Knöpfen und außerhalb des Bildes, Auffälliges wurde angesehen).
 
 Für 0.3.0 dazu: alle Spezialangriffe, Kombo-Enden und Schlussworte als Bildfolgen neben ihrer Vorlage, die vier gelieferten Effekte mit Treffer und Gegenwehr, Kontakt aller Grundangriffe bei großen und kleinen Gegnern, Aufstehen, Rückstoß, Sturz und Landung in allen sechs Arten von Schlussworten, Titel und Hauptmenü in sechs Fenstergrößen, Debug-Ansicht auf Desktop und Handy.
 

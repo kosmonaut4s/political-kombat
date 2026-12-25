@@ -101,7 +101,7 @@ export const STORY: Chapter[] = [
       'Der zweite Gast hat schon Platz genommen, ganz hinten, neben einer Judomatte. Die Dolmetscher pendeln mit dem Fahrrad.',
       'Wer das Rednerpult haben will, muss den ganzen Tisch entlang. Das ist vermutlich Absicht.',
     ],
-    after: ['Der Tisch wird in der Mitte durchgesägt und ergibt zwei Konferenzräume. Vor dem Brandenburger Tor montiert inzwischen jemand goldene Buchstaben an ein Gebäude, das dem Bund gehört.'],
+    after: ['Der Tisch wird in der Mitte durchgesägt und ergibt zwei Konferenzräume. Nebenan montiert inzwischen jemand goldene Buchstaben an ein Gebäude, das dem Bund gehört.'],
   },
   {
     title: 'Das größte Pult der Welt', opponent: 'trump', arena: 'brandenburg', skill: 0.88,

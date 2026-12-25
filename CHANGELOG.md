@@ -13,6 +13,7 @@
 * Arme und Füße zittern nicht mehr von Bild zu Bild, die Hüfte sinkt und steigt fließend. Ursachen und Messwerte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)
 * Hämmer treffen mit dem Kopf statt mit dem Stiel und schlagen danach auf den Boden. Eine Deckung hält sie auf
 * Requisiten verschwinden nicht mehr von einem Bild zum nächsten aus der Hand
+* Im lockeren Stand hängen die Arme neben dem Körper, statt abzustehen, und die Daumen zeigen nach vorn. Das gilt im Menü, beim Einzug, in den Story-Szenen und nach dem Kampf
 
 **Ton**
 * Schritte sind zu hören: auf trockenem Stein, nassem Stein und Hallenboden, lauter und tiefer bei schweren Figuren

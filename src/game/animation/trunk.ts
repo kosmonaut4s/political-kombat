@@ -146,10 +146,10 @@ export class Trunk {
     return Math.min(1.4, (l * at.l) / Math.max(1e-6, x * at.x + at.z * at.z));
   }
 
-  /** Carries a point from the slim body over to this one: what lay on its surface lies on the surface again, what is far away stays. */
-  widen(point: Vector3, out: Vector3): Vector3 {
+  /** Carries a point from the slim body over to this one: what lay on its surface lies on the surface again, what is far away stays. `share` is how much of the way it goes. */
+  widen(point: Vector3, out: Vector3, share = 1): Vector3 {
     if (!this.find(point)) return point;
-    const more = Math.max(0, at.r - at.slim) * at.fade, u = Math.min(1, Math.max(0, (at.l - at.slim) / Math.max(NEAR * this.scale, more * 2)));
+    const more = Math.max(0, at.r - at.slim) * at.fade * share, u = Math.min(1, Math.max(0, (at.l - at.slim) / Math.max(NEAR * this.scale, more * 2)));
     if (more === 0 || u === 1) return point;
     this.outward(out);
     return point.addScaledVector(out, more * (1 - smooth(u)));

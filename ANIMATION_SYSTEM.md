@@ -50,6 +50,19 @@ Beide Kämpfer wissen voneinander. Trifft im selben Bild etwas auf den anderen K
 
 `Trunk` misst Bauch, Brust und Kopf jeder Figur am eigenen Netz (16 Richtungen je Querschnitt), `limbs.ts` die Dicke von Armen und Beinen samt Stoff. Der Arm sucht zuerst durch Drehen des Ellbogens einen freien Weg, danach weicht die Hand aus. Zwei Arme gehen umeinander herum, Beine schieben sich auseinander.
 
+### Hängende Arme
+
+Ein Arm, der nur herunterhängt, folgt eigenen Regeln (`HANG` und `LEAN` in `arms.ts`). Vorher standen die Arme im lockeren Stand ab: Die Hände waren im Mittel 10,8 cm weiter außen als die Schultern, bei Trump 14,7 cm. Vier Ursachen kamen zusammen:
+
+| Ursache | Änderung |
+| --- | --- |
+| Das Ziel der Hand lag seitlich neben der Hüfte, also dort, wo Jacken am breitesten sind | es liegt näher am Körper und etwas weiter vorn |
+| Die Selbstkollision schob das Ziel bei breiten Figuren weiter nach außen | ein hängender Arm liegt an der Jacke an, Ärmel und Stoff geben dabei höchstens rund 3 cm nach |
+| Das Ziel richtete sich nur nach der Körpergröße. Für die meisten Arme war es zu weit weg, sie waren ganz durchgestreckt | es richtet sich nach der Länge des eigenen Arms |
+| Nur der ganze Arm konnte der Jacke ausweichen, und die Hand drehte sich dabei mit | der Ellbogen weicht aus, die Hand behält ihre Richtung |
+
+Jetzt sind die Hände im Mittel 3,6 cm weiter außen als die Schultern, höchstens 5,9 cm (Söder).
+
 ### Kontrollierter Sturz
 
 Es gibt bewusst keine frei fallende Gliederpuppe. Stürze folgen aufgenommenen Bewegungen, Hände und Füße schwingen dabei als Massen nach, der Rumpf liegt auf dem Boden statt darin. Weil jede Masse an einer Feder zur Pose hängt und jede Gelenkgrenze weiter gilt, kann sich keine Figur verformen oder auseinanderfallen.
@@ -84,9 +97,9 @@ Gemessen mit allen fünfzehn Figuren in denselben Kampfsituationen, gegen Lindne
 
 | | 0.4.0 | 0.5.0 |
 | --- | --- | --- |
-| Stellen insgesamt | 263 | 84 |
-| davon ab 5 cm | 152 | 30 |
-| davon ab 8 cm | 80 | 3 |
+| Stellen insgesamt | 263 | 82 |
+| davon ab 5 cm | 152 | 26 |
+| davon ab 8 cm | 80 | 2 |
 | davon ab 12 cm | 43 | 1 |
 | Hüfte fällt oder steigt um mehr als 4 cm je Bild | 244, bis 26,7 cm | 91, bis 4,5 cm |
 
