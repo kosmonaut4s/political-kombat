@@ -11,11 +11,13 @@ export const P = {
   lfX: 26, lfY: 27, lfZ: 28, lfP: 29, lfYaw: 30, lKn: 31,
   rfX: 32, rfY: 33, rfZ: 34, rfP: 35, rfYaw: 36, rKn: 37,
   rtP: 38, rtR: 39, rtYaw: 40, rtY: 41,
+  // what the shoulder girdle does beyond following the hand (up, forwards), and the chest beyond following the spine
+  lsUp: 42, lsFw: 43, rsUp: 44, rsFw: 45, chP: 46, chYaw: 47, chR: 48,
 } as const;
 export type PoseKey = keyof typeof P;
 export type PosePatch = Partial<Record<PoseKey, number>>;
 export type Pose = Float32Array;
-export const POSE_SIZE = 42;
+export const POSE_SIZE = 49;
 
 export const patch = (base: Pose, p: PosePatch): Pose => {
   const out = base.slice();
@@ -29,13 +31,14 @@ export function lerpPose(out: Pose, a: Pose, b: Pose, t: number): Pose {
   return out;
 }
 
-const NEGATE = new Set<number>([P.hipX, P.hipYaw, P.hipR, P.spYaw, P.spR, P.hdYaw, P.hdR, P.rtR, P.rtYaw]);
+const NEGATE = new Set<number>([P.hipX, P.hipYaw, P.hipR, P.spYaw, P.spR, P.hdYaw, P.hdR, P.rtR, P.rtYaw, P.chYaw, P.chR]);
 /** Swap left and right so that the fighter on the other side also shows their chest to the camera. */
 export function mirrorPose(out: Pose, p: Pose): Pose {
   for (let i = 0; i < 12; i++) out[i] = NEGATE.has(i) ? -p[i] : p[i];
   for (let i = 38; i < POSE_SIZE; i++) out[i] = NEGATE.has(i) ? -p[i] : p[i];
   for (let i = 0; i < 7; i++) { out[P.lhX + i] = p[P.rhX + i]; out[P.rhX + i] = p[P.lhX + i]; }
   for (let i = 0; i < 6; i++) { out[P.lfX + i] = p[P.rfX + i]; out[P.rfX + i] = p[P.lfX + i]; }
+  for (let i = 0; i < 2; i++) { out[P.lsUp + i] = p[P.rsUp + i]; out[P.rsUp + i] = p[P.lsUp + i]; }
   out[P.lhX] *= -1; out[P.rhX] *= -1; out[P.lfX] *= -1; out[P.rfX] *= -1; out[P.lfYaw] *= -1; out[P.rfYaw] *= -1;
   return out;
 }

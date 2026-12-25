@@ -1,9 +1,11 @@
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { timing } from '@/game/animation/Animator';
+import { inCapsule } from '@/game/animation/limbs';
 import { attackClip, SCENE_ANIMS, sceneClip } from '@/game/animation/clips';
 import { DANCES, sampleAct, STAND_IN } from '@/game/animation/life';
 import { type Motion, motion, motionLength, sampleMotion } from '@/game/animation/motion';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
+import { stanceOf } from '@/game/animation/stances';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter, ROSTER } from '@/game/characters/roster';
 import type { Overlap, Side } from './flesh';
@@ -66,8 +68,8 @@ export function measureClips(p: Puppet, every = 2): Finding[] {
   p.group.updateMatrixWorld(true);
   const list: [string, number, (t: number) => void, stands?: boolean][] = [];
   const own = scenes([cfg]), all = scenes(ROSTER), used = (id: string) => own.has(id) || !all.has(id);
-  for (const id of SCENE_ANIMS.filter(used)) { const clip = sceneClip(id, cfg.stance); list.push([`scene ${id}`, clip[clip.length - 1].f / 60 + 0.05, (t) => sampleClip(pose, clip, t * 60)]); }
-  for (const m of Object.values(def.moves)) { const T = timing(m), clip = attackClip(m.anim, cfg.stance, T); list.push([`move ${m.id} ${m.anim}`, T.T / 60, (t) => sampleClip(pose, clip, t * 60)]); }
+  for (const id of SCENE_ANIMS.filter(used)) { const clip = sceneClip(id, stanceOf(cfg)); list.push([`scene ${id}`, clip[clip.length - 1].f / 60 + 0.05, (t) => sampleClip(pose, clip, t * 60)]); }
+  for (const m of Object.values(def.moves)) { const T = timing(m), clip = attackClip(m.anim, stanceOf(cfg), T); list.push([`move ${m.id} ${m.anim}`, T.T / 60, (t) => sampleClip(pose, clip, t * 60)]); }
   for (const id of Object.keys(DANCES).filter(used)) list.push([`dance ${id}`, 4.5, (t) => DANCES[id](pose, t), true]);
   for (const id of ACTS.filter(used)) { const m = motion(id) as Motion | undefined; if (m) list.push([`act ${id}`, motionLength(m), (t) => (m.kind === 'act' ? sampleAct(pose, m, t) : sampleMotion(pose, m, t)), m.kind === 'act']); }
   for (const [where, length, at, stands] of list) {
@@ -90,7 +92,7 @@ const MASS: readonly (readonly [from: string, to: string, at: number, share: num
   ...SIDES.flatMap((s) => [[`upperarm_${s}`, `lowerarm_${s}`, 0.436, 0.028], [`lowerarm_${s}`, `hand_${s}`, 0.55, 0.022], [`thigh_${s}`, `calf_${s}`, 0.433, 0.1], [`calf_${s}`, `foot_${s}`, 0.433, 0.0465], [`foot_${s}`, `ball_${s}`, 0.5, 0.0145]] as const),
 ];
 /** Centre of mass of a figure on the stage. */
-function weight(p: Puppet, out: Vector3): Vector3 {
+export function weight(p: Puppet, out: Vector3): Vector3 {
   out.set(0, 0, 0);
   for (const [from, to, at, share] of MASS) out.addScaledVector(p.joint(from, a).lerp(p.joint(to, b), at), share);
   return out;
@@ -124,6 +126,20 @@ function balance(p: Puppet, w: Worst, where: string, frame: number, tips: number
   w.see('step takes', where, n, frame);
   return n;
 }
+const inverse = new Matrix4();
+/** How deep the skin of one figure is inside the trunk, the legs or the head of the other one, in metres, and which part of it. */
+export function sunk(p: Puppet, into: Puppet): { deep: number; part: string } {
+  const { trunk, legs } = into.body.rig, out = { deep: 0, part: '' };
+  if (!trunk) return out;
+  inverse.copy(into.body.root.matrixWorld).invert();
+  for (const [part, { out: skin }] of p.flesh.clouds) for (let i = 0; i < skin.length; i += 3) {
+    v.set(skin[i], skin[i + 1], skin[i + 2]).applyMatrix4(inverse);
+    let deep = Math.max(-trunk.distance(v), inCapsule(trunk.jaw, v, 0, u));
+    for (const s of SIDES) for (const l of legs[s].solid) deep = Math.max(deep, inCapsule(l, v, 0, u));
+    if (deep > out.deep) { out.deep = deep; out.part = part; }
+  }
+  return out;
+}
 /** States in which somebody stands, or is pushed back and has to keep their balance. */
 const STANDS = new Set(['IDLE', 'CROUCHING', 'BLOCKING', 'HITSTUN', 'BLOCKSTUN', 'DIZZY']);
 
@@ -141,7 +157,8 @@ export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...
     for (let i = 0; i < 20 + a1.length; i++) {
       const { s, prev, events, scene, xf, landed } = st.tick(a1[i - 20] ?? 0, b1[i - 20] ?? 0);
       since = s.freeze > 0 || landed || events.some((e) => e.t === 'hit' || e.t === 'block' || e.t === 'parry') ? 0 : since + 1;
-      for (const k of theirs || name.startsWith('hits') ? ([0, 1] as const) : ([0] as const)) {
+      const both = !!theirs || name.startsWith('hits'), meets = both && !end && i > 20 && i % every === 0;
+      for (const k of both ? ([0, 1] as const) : ([0] as const)) {
         // a finisher and a round start with a cut; whoever is pressed flat, out of sight or stuck in the ground is no body for a while
         const q = p[k], w = worst[k], f = s.f[k], flat = xf[k].sy !== 1 || xf[k].y < -1e-3 || !xf[k].visible, gone = flat || Math.abs(f.x - prev.f[k].x) > 0.5 || events.some((e) => e.t === 'finisher' || (e.t === 'phase' && e.phase === 'announce'));
         moved[k] = gone ? 0 : moved[k] + 1;
@@ -156,6 +173,7 @@ export function measureLive(p: [Puppet, Puppet], every = 2, reels: Reel[] = [...
         if (flat) { for (const side of SIDES) soles[k][side].on = false; continue; }
         q.flesh.update();
         if (i % every === 0) { overlaps(q, w, where, frame); joints(q, w, where, frame); }
+        if (meets && k === 1) for (const [of, to] of [[0, 1], [1, 0]] as const) { const { deep, part } = sunk(p[of], p[to]); worst[of].see('body in opponent', `${name}: ${s.f[0].state}${s.f[0].move ? ` ${s.f[0].move}` : ''}`, deep * 100, frame, part); }
         for (const side of SIDES) {
           const c0 = soles[k][side], { out } = q.flesh.soles[side], low = q.flesh.sole(side);
           w.see('sole under floor', where, -low * 100, frame);

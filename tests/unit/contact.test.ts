@@ -28,6 +28,16 @@ function surface(a: Puppet, m: MoveDef, limb: Limb, facing: number): Vector3 {
   a.joint(limb, p); a.joint(limb.startsWith('hand') ? `lowerarm_${s}` : `calf_${s}`, q);
   return p.add(q.sub(p).setLength(0.075 * k).negate());
 }
+/** Metres between what strikes and the body of the opponent: the fist, elbow or shoulder, and of a leg the whole shoe, the instep and the shin above it. */
+function between(a: Puppet, b: Puppet, m: MoveDef, limb: Limb, facing: number): number {
+  const { rig } = a.figure, k = rig.scale;
+  if (!limb.startsWith('foot')) return b.body.solid(q.copy(surface(a, m, limb, facing)), 0.055 * k);
+  const s = limb.slice(-1) as 'l' | 'r', sole = rig.limbs!.sole[s], { pos, turn } = rig.joints;
+  let d = Infinity;
+  for (const [part, joint] of [[sole.foot, `foot_${s}`], [sole.toe, `ball_${s}`]] as const) for (const x of part) d = Math.min(d, b.body.solid(p.copy(x).applyQuaternion(turn.get(joint)!).add(pos.get(joint)!).applyMatrix4(a.turned.matrixWorld), 0));
+  for (const t of [0.7, 0.85, 1]) d = Math.min(d, b.body.solid(a.joint(`calf_${s}`, p).lerp(a.joint(limb, q), t), 0.045 * k));
+  return d;
+}
 /** Plays the keys of both and calls back in every frame. */
 function play(st: Stage, mine: Keys, theirs: Keys, see: (r: ReturnType<Stage['tick']>) => void) {
   const at = (keys: Keys, i: number) => { for (const [mask, n] of keys) { if (i < n) return mask; i -= n; } return 0; }, n = mine.reduce((s, [, f]) => s + f, 0);
@@ -48,7 +58,7 @@ function contacts(a: Puppet, b: Puppet, gap: number, keys: Keys): Contact[] {
       // a tool touches with its whole length
       const { dir, length, k } = a.body.tool;
       if (k > 0) { a.joint(`hand_${f.facing < 0 ? 'l' : 'r'}`, p); const way = dir.clone().transformDirection(a.turned.matrixWorld); for (let u = 0.3; u <= 1; u += 0.05) d = Math.min(d, b.body.solid(q.copy(p).addScaledVector(way, u * length), 0.05)); }
-    } else d = b.body.solid(q.copy(surface(a, m, limbOf(a, m, f.mf, f.facing), f.facing)), 0.055 * a.figure.rig.scale);
+    } else d = between(a, b, m, limbOf(a, m, f.mf, f.facing), f.facing);
     d *= 100;
     for (const e of r.events) if (e.t === 'hit' && e.by === 0 && e.move === m.id) { const c = { what: `${m.id} (${m.anim}) from ${(st.s.f[1].x - f.x).toFixed(2)} m`, gap: Math.min(d, before) }; out.push(c); open.push({ c, n: m.prop ? 5 : 3 }); }
     for (const o of open) if (o.n-- > 0) o.c.gap = Math.min(o.c.gap, d);
@@ -146,8 +156,8 @@ describe('blows land where the picture shows them', () => {
         b.joint(`hand_${s}`, wrist);
         a.joint(limb, p); a.joint(limb.startsWith('hand') ? `lowerarm_${limb.slice(-1)}` : `calf_${limb.slice(-1)}`, q);
         p.add(q.sub(p).setLength(0.06 * a.figure.rig.scale).negate());
-        // while the picture stands still the fist lies in the palm; when it is pulled away it may lag behind a little
-        (st.s.freeze > 0 ? still : pulled).push(wrist.distanceTo(p) * 100);
+        // while the picture stands still the fist lies in the palm; in the first picture it arrives there, and when it is pulled away it may lag behind a little
+        (st.s.freeze > 0 && st.s.freeze < 14 ? still : pulled).push(wrist.distanceTo(p) * 100);
       });
       expect(caught, `${two} was not caught`).toBe(true);
     }

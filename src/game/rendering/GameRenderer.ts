@@ -19,8 +19,11 @@ export class GameRenderer {
   /** called after the active profile changed; scenes rebuild what depends on it */
   onQuality: ((q: QualityProfile) => void) | null = null;
   onLost: ((lost: boolean) => void) | null = null;
+  /** The canvas has a new size and is empty; whoever shows a still picture has to draw it again. */
+  onResize: (() => void) | null = null;
   private width = 1;
-  private height = 1;
+  /** height of the picture in CSS pixels */
+  height = 1;
   private dynamic = 1;
   private frameTimes: number[] = [];
   private last = 0;
@@ -77,6 +80,7 @@ export class GameRenderer {
     this.gl.setSize(w, h, false);
     this.post.resize(Math.max(2, Math.floor(w * ratio)), Math.max(2, Math.floor(h * ratio)), q);
     this.stats.scale = ratio;
+    this.onResize?.();
   }
 
   /** Feeds the frame-rate monitor. Call once per displayed frame while something is being rendered. */

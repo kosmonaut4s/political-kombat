@@ -11,11 +11,12 @@ import { anchors, limbEnd, OPPOSITE, readAnchors } from '@/game/effects/skills/a
 import type { Anchors } from '@/game/effects/skills/look';
 import { caught } from '@/game/effects/skills/looks';
 import { type Actor, SkillFx } from '@/game/effects/skills/SkillFx';
+import type { Staged } from '@/game/effects/world/WorldStage';
 import { PROFILES, type QualityId } from '@/game/rendering/quality';
 import type { Puppet, Shown, Stage } from './stage';
 
 /** Something the effects have drawn or thrown in one picture. `by`: the attack itself, something that flies, or a contact. */
-export interface Mark { kind: string; by: 'cast' | 'flight' | 'burst'; x: number; y: number; z: number; /** radius in metres */ r: number; a: number }
+export interface Mark { kind: string; by: 'cast' | 'flight' | 'burst'; x: number; y: number; z: number; /** radius in metres */ r: number; a: number; /** drawn by an effect of the lab: 'thing' is one of its props */ lab?: boolean; prop?: string }
 type Any = (...a: never[]) => unknown;
 
 /**
@@ -59,6 +60,23 @@ export class Easel {
     wrap('leaf', (p: P, s: number) => put('leaf', p.x, p.y, p.z, s, 1));
     wrap('rock', (p: P, s: number) => put('rock', p.x, p.y, p.z, s, 1));
     wrap('point', (x: number, y: number, z: number, half: number, a: number) => put('band', x, y, z, half, a));
+    const lab = this.skills.world.kit as unknown as Record<string, Any>, trace = (name: string, note: (...a: never[]) => void) => { const f = lab[name]; lab[name] = (...a: never[]) => { const n = this.marks.length; note(...a); const v = f.apply(this.skills.world.kit, a); for (let i = n; i < this.marks.length; i++) this.marks[i].lab = true; return v; }; };
+    const thing = (prop: string, x: number, y: number, z: number, r: number, a: number) => { put('thing', x, y, z, r, a); if (a > 0.02 && r > 0) this.marks[this.marks.length - 1].prop = prop; };
+    trace('ring', (p: P, r: number, _c: never, a: number) => put('wave', p.x, p.y, p.z, r * 0.7, a));
+    trace('aura', (p: P, r: number, _c: never, a: number) => put('aura', p.x, p.y, p.z, r, a));
+    trace('curl', (p: P, x: number, y: number, _a: number, _b: number, _d: number, _c: never, a: number) => put('curl', p.x, p.y, p.z, Math.max(x, y), a));
+    trace('barrier', (p: P, x: number, y: number, _w: number, _l: number, _c: never, a: number) => put('barrier', p.x, p.y, p.z, Math.max(x, y), a));
+    trace('mote', (x: number, y: number, z: number, _c: never, r: number, a: number) => put('mote', x, y, z, r, a));
+    trace('ray', (x: number, y: number, z: number, dx: number, dy: number, dz: number, _w: number, _c: never, a: number) => put('ray', x + dx / 2, y + dy / 2, z + dz / 2, Math.hypot(dx, dy, dz) / 2, a));
+    trace('rock', () => 0); trace('leaf', () => 0); trace('trail', () => 0);
+    trace('item', (k: string, x: number, y: number, z: number, w: number, h: number, d: number, _x: number, _y: number, _z: number, _c: never, a: number) => thing(k, x, y, z, Math.max(w, h, d) / 2, a));
+    trace('place', (k: string, x: number, y: number, z: number, _q: never, w: number, h: number, d: number, _c: never, a: number) => thing(k, x, y, z, Math.max(w, h, d) / 2, a));
+    trace('rod', (k: string, x: number, y: number, z: number, xx: number, yy: number, zz: number, _w: number, _c: never, a: number) => thing(k, (x + xx) / 2, (y + yy) / 2, (z + zz) / 2, Math.hypot(xx - x, yy - y, zz - z) / 2, a));
+    trace('gate', (x: number, z: number, s: number, _p: number, a: number) => thing('gate', x, s * 1.4, z, s * 2, a));
+    trace('book', (p: P, s: number, _o: number, a: number) => thing('book', p.x, p.y, p.z, s, a));
+    trace('urn', (p: P, s: number, _o: number, a: number) => thing('urn', p.x, p.y, p.z, s, a));
+    // before its contact an effect of the lab belongs to the attack or to what flies, afterwards to the place where it has met
+    for (const h of (this.skills.world as unknown as { all: Staged[] }).all) { const f = h.s.paint.bind(h.s); h.s.paint = (k, a) => { by = (h.s as unknown as { met: boolean }).met ? 'burst' : h.pin ? 'flight' : 'cast'; f(k, a); by = 'burst'; }; }
     const inner = this.skills as unknown as Record<string, Any>;
     for (const [name, kind] of [['attack', 'cast'], ['fly', 'flight']] as const) { const f = inner[name]; inner[name] = (...a: never[]) => { by = kind; const v = f.apply(this.skills, a); by = 'burst'; return v; }; }
     this.actors = stage.p.map((p, i) => ({ at: anchors(i ? -1 : 1, p.figure.height), def: stage.env.def[i], accent: getCharacter(p.id).accent })) as [Actor, Actor];
@@ -80,7 +98,7 @@ export class Easel {
       if (offset) for (const v of [a.floor, a.hand, a.off, a.elbow, a.offElbow, a.chest, a.head, a.hips, a.knee, a.offKnee, a.foot, a.offFoot, a.tip]) v.x += offset;
     }
     for (const e of events) if (e.t === 'hit' || e.t === 'block') {
-      const m = stage.env.def[e.by].moves[e.move], shot = !!m.projectile, { tool } = stage.p[e.by].body, own = tool.k > 0 && tool.near, at = own ? (tool.touched ? tool.touch : tool.close) : actors[e.by].at.tip, blocked = e.t === 'block', x = own ? at.x + offset : at.x;
+      const m = stage.env.def[e.by].moves[e.move], shot = !!m.projectile || !!m.flash, { tool } = stage.p[e.by].body, own = tool.k > 0 && tool.near, at = own ? (tool.touched ? tool.touch : tool.close) : actors[e.by].at.tip, blocked = e.t === 'block', x = own ? at.x + offset : at.x;
       this.struck.set(x, at.y, at.z);
       skills.contact({ by: e.by, move: e.move, x: shot ? e.x + offset : x, y: shot ? e.y : at.y, dir: s.f[e.by].facing, blocked, heavy: e.fx !== 'light', css: '#ffffff', last: !m.hits.some((_h, i) => i > 0 && !(s.f[e.by].hitMask & (1 << i))) }, actors);
     }

@@ -24,7 +24,14 @@ export const HELPERS = [
   ['hip_h', 'thigh_t', 'pelvis', 'thigh', 'calf'],
   ['knee_h', null, 'thigh', 'calf', 'foot'],
 ] as const;
-const SPINE = ['spine_01', 'spine_02', 'spine_03'] as const, TRUNK = ['pelvis', ...SPINE, 'neck_01', 'head'] as const;
+/**
+ * Joints of the spine with the share each of them has in bending forwards, turning and leaning to the side: a loin bends but hardly
+ * turns, the turn comes from the ribs. The last number is the share of what the chest does on top of that.
+ */
+const SPINE: readonly (readonly [bone: string, pitch: number, yaw: number, roll: number, chest: number])[] = [['spine_01', 0.4, 0.18, 0.37, 0], ['spine_02', 0.34, 0.37, 0.34, 0.3], ['spine_03', 0.26, 0.45, 0.29, 0.7]];
+const TRUNK = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] as const;
+/** share of the way from chest to head that the neck has turned */
+const NECK = 0.45;
 
 const v1 = new Vector3(), e = new Euler(), q2 = new Quaternion(), q3 = new Quaternion(), q4 = new Quaternion();
 const euler = (p: number, y: number, r: number, out = new Quaternion()): Quaternion => out.setFromEuler(e.set(p * D, y * D, r * D, 'YXZ'));
@@ -131,11 +138,11 @@ export class PoseRig {
     if (solid && stands) pelvis.y -= legs.drop(pelvis, qPel);
     j.turn.get('pelvis')!.copy(qPel);
 
-    const third = euler(p[P.spP] / 3, p[P.spYaw] / 3, p[P.spR] / 3), q = qPel.clone();
+    const chest = qPel.clone();
     let prev = 'pelvis';
-    for (const s of SPINE) { q.multiply(third); j.set(s, prev, q); prev = s; }
-    const chest = q.clone(), head = R.clone().multiply(euler(p[P.hdP], p[P.hdYaw], p[P.hdR]));
-    j.set('neck_01', 'spine_03', chest.clone().slerp(head, 0.45));
+    for (const [bone, kp, ky, kr, kc] of SPINE) { chest.multiply(euler(p[P.spP] * kp + p[P.chP] * kc, p[P.spYaw] * ky + p[P.chYaw] * kc, p[P.spR] * kr + p[P.chR] * kc, q2)); j.set(bone, prev, chest); prev = bone; }
+    const head = R.clone().multiply(euler(p[P.hdP], p[P.hdYaw], p[P.hdR]));
+    j.set('neck_01', 'spine_03', chest.clone().slerp(head, NECK));
     j.set('head', 'neck_01', head);
     trunk?.place(j.pos, j.turn);
     // somebody who falls lies on the floor, not in it

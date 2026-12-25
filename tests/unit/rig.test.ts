@@ -6,10 +6,13 @@ import { attackClip, SCENE_ANIMS, sceneClip } from '@/game/animation/clips';
 import { DANCES, sampleAct } from '@/game/animation/life';
 import { type Motion, motionLength, sampleMotion, setMotion } from '@/game/animation/motion';
 import { P, POSE_SIZE, sampleClip } from '@/game/animation/pose';
+import { stanceOf } from '@/game/animation/stances';
 import { holdBack, type PoseRig } from '@/game/animation/PoseRig';
 import { buildFighterDef } from '@/game/characters/derive';
 import { ROSTER } from '@/game/characters/roster';
 import type { CharacterConfig } from '@/game/characters/types';
+import { lend } from '@/game/core/SkillLab';
+import { WORLD_IDS } from '@/game/effects/world/moves';
 import { loadFigure } from './figure';
 
 const file = (n: string) => readFileSync(new URL(`../../public/assets/motion/${n}`, import.meta.url));
@@ -27,8 +30,10 @@ function movements(c: CharacterConfig): Player[] {
   const list: Player[] = [];
   for (const [id, m] of Object.entries(index.clips)) if (m.kind === 'act' || m.kind === 'fall' || m.kind === 'cycle') list.push([id, motionLength(m), (t) => (m.kind === 'act' ? sampleAct(pose, m, t) : sampleMotion(pose, m, t)), true]);
   for (const id in DANCES) list.push([id, 4.5, (t) => DANCES[id](pose, t), false]);
-  for (const id of SCENE_ANIMS) { const clip = sceneClip(id, c.stance); list.push([id, clip[clip.length - 1].f / 60 + 0.1, (t) => sampleClip(pose, clip, t * 60), false]); }
-  for (const m of Object.values(buildFighterDef(c).moves)) { const T = timing(m), clip = attackClip(m.anim, c.stance, T); list.push([`${m.id} ${m.anim}`, T.T / 60, (t) => sampleClip(pose, clip, t * 60), false]); }
+  for (const id of SCENE_ANIMS) { const clip = sceneClip(id, stanceOf(c)); list.push([id, clip[clip.length - 1].f / 60 + 0.1, (t) => sampleClip(pose, clip, t * 60), false]); }
+  // with everything the skill lab lends
+  const def = buildFighterDef(c); for (const id of WORLD_IDS) lend(def, id);
+  for (const m of Object.values(def.moves)) { const T = timing(m), clip = attackClip(m.anim, stanceOf(c), T); list.push([`${m.id} ${m.anim}`, T.T / 60, (t) => sampleClip(pose, clip, t * 60), false]); }
   return list;
 }
 

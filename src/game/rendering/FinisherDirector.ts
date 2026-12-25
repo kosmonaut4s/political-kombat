@@ -96,7 +96,7 @@ export class FinisherDirector {
     if (f < until) this.c.camera.shake(0.03 + seg(f, 0, until) * 0.05);
   }
   /** The winner covers the last metre with a quick step, so that the blow really lands. `gap` is the distance at contact. */
-  private approach(f: number, from: number, hit: number, gap: number) { const { winnerX: w, loserX: l } = this.c, way = Math.max(0, Math.abs(l - w) - gap), u = seg(f, from, hit); this.winnerXf.x = this.dir * way * u * u * (2.2 - 1.2 * u); }
+  private approach(f: number, from: number, hit: number, gap: number) { const { winnerX: w, loserX: l } = this.c, way = Math.max(0, Math.abs(l - w) - gap), u = seg(f, from, hit); this.winnerXf.x = this.dir * way * u * u * (3 - 2 * u); }
   private spawnProp(scale: number): PropInstance {
     if (!this.prop) {
       this.prop = createProp(this.def.prop ?? 'raute', this.def.color);
@@ -145,7 +145,7 @@ export class FinisherDirector {
     const { fx, loserX: lx, winnerHeight: h } = this.c, d = this.dir, x = this.loserXf, HIT = 92, LAND = 142;
     this.winner = f < HIT + 78 ? { clip: 'cross', frame: f, attack: { s: HIT, a: 16, r: 62, T: HIT + 78 } } : { clip: 'stand', frame: f - HIT - 78 };
     this.loser = null;
-    this.charge(f, HIT - 4, HIT); this.approach(f, HIT - 16, HIT, 0.88);
+    this.charge(f, HIT - 4, HIT); this.approach(f, HIT - 36, HIT - 4, 0.88);
     if (f < 46) this.cam(f, 0, this.shot('w', [-0.9 + f * 0.004, 0.7, 2.1 - f * 0.008], [0.05, h * 0.66, 0], 33, 0.05));
     else if (f < HIT + 6) { const u = seg(f, 46, HIT + 6); this.cam(f, 46, this.shot('m', [0.25 + 0.35 * u, 0.62 + 0.12 * u, 3.7 - u * 0.5], [0.25 * u, 1.02, 0], 36, -0.03)); }
     else if (f < 214) { const u = seg(f, HIT + 6, LAND), w = seg(f, LAND, 214); this.cam(f, HIT + 6, this.shot('l', [0.7 + 2.3 * u, 0.85 + 0.1 * u, 4.7 - 1.3 * w], [0.3 + 2.5 * u + 0.35 * w, 1.05 - 0.55 * w, 0], 38, -0.03)); }
@@ -215,7 +215,7 @@ export class FinisherDirector {
     this.winner = f < 150 ? { clip: 'uppercut', frame: f, attack: { s: HIT, a: 14, r: 60, T: HIT + 74 } } : { clip: 'adjust', frame: f - 150 };
     this.loser = null;
     this.charge(f, HIT - 6, HIT);
-    this.approach(f, HIT - 17, HIT, 0.82);
+    this.approach(f, HIT - 38, HIT - 5, 0.82);
     if (f < HIT + 10) this.cam(f, 0, this.shot('m', [-0.1 + f * 0.004, 0.55, 3.4 - f * 0.014], [0.1, 1.02, 0], 33, -0.04));
     else if (f < STAR + 26) { const u = seg(f, HIT + 10, STAR); this.cam(f, HIT + 10, this.shot('l', [-0.7, 0.35, 3.0], [0.1, 1.6 + 7.5 * u, -1.2 * u], 44, 0.05)); }
     else if (f < BACK - 14) this.cam(f, STAR + 26, this.shot('w', [1.5, 1.35, 2.6], [0.1, h * 0.78, 0], 32));

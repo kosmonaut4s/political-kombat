@@ -7,7 +7,7 @@ import { useSettings } from '@/store/settings';
 
 type Button = Exclude<TouchId, 'pad'>;
 const BUTTONS = TOUCH_IDS.filter((t): t is Button => t !== 'pad');
-const KIND: Partial<Record<Button, string>> = { hp: 'heavy', hk: 'heavy', special: 'special' };
+const KIND: Partial<Record<Button, string>> = { hp: 'heavy', hk: 'heavy', special: 'special', ultimate: 'ultimate' };
 
 /**
  * On-screen controls. One pointer listener for the whole layer keeps track of every finger, so a thumb
@@ -89,7 +89,7 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
 
   const at = (id: TouchId): React.CSSProperties => {
     const p = touch.spots[id], d = TOUCH_SIZE[id] * touch.scale, y = `calc(${p.y * touch.scale}px + var(--safe-b))`;
-    return { width: d, height: d, bottom: y, opacity: edit ? 1 : touch.opacity, fontSize: d * (id === 'special' || id === 'block' || id === 'grab' || id === 'dodge' ? 0.25 : 0.36), ...(id === 'pad' ? { left: `calc(${p.x * touch.scale}px + var(--safe-l))` } : { right: `calc(${p.x * touch.scale}px + var(--safe-r))` }) };
+    return { width: d, height: d, bottom: y, opacity: edit ? 1 : touch.opacity, fontSize: d * (id === 'special' || id === 'ultimate' || id === 'block' || id === 'grab' || id === 'dodge' ? 0.25 : 0.36), ...(id === 'pad' ? { left: `calc(${p.x * touch.scale}px + var(--safe-l))` } : { right: `calc(${p.x * touch.scale}px + var(--safe-r))` }) };
   };
   return (
     <div ref={root} className="touch" data-edit={edit} data-testid="touch-controls">

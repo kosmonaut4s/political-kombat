@@ -27,6 +27,8 @@ const strike = (hit: Hit, o: Partial<Look> = {}, more?: (b: Brush, c: Cast, w: n
   cast(b, c) { const w = swell(c, 0.1, 0.7); swoosh(b, c, 0.1, 0.9); b.kit.glow(c.a.tip, 0.24, c.c.main, w * 0.7, 0.25, 0.08); b.orbit(c.a.tip, 12, 0.2, 0.3, c.c, w, 8); more?.(b, c, w); },
   hit,
 });
+/** The way of the striking hand or foot, for endings whose light comes from the effect lab. */
+const carried: NonNullable<Look['cast']> = (b, c) => { swoosh(b, c, 0.1, 0.9); };
 /** A voice that can be seen. */
 const voice = (hit: Hit, o: Partial<Look> = {}): Look => ({
   life: 0.7, shake: 0.4, ...o,
@@ -51,7 +53,7 @@ const vanish = (hit: Hit, smoke: string, dark: boolean, o: Partial<Look> = {}, d
 });
 const counter = (c: Tint, hit: Hit, o: Partial<Look> = {}): Look => ({ ...parry, tint: c, life: 0.95, shake: 0.9, punch: 1, hit, ...o });
 /** Something that falls from the sky. */
-const drop = (hit: Hit, o: Partial<Look> = {}, more?: (b: Brush, f: Flight) => void): Look => ({
+const drop = (hit: Hit | undefined, o: Partial<Look> = {}, more?: (b: Brush, f: Flight) => void): Look => ({
   life: 1.1, shake: 0.8, punch: 0.6, ...o,
   cast(b, c) { const { a } = c, w = swell(c, 0, 0.5); charge(b, c, a.hand, w); sleeves(b, a, c.c.main, w); b.kit.ring(p.set(a.floor.x, a.floor.y + 0.03, a.floor.z), 0.45 + 0.3 * c.p, c.c.main, w * 0.6, FLOOR, 1, 0.6); },
   flight(b, f) { target(b, f, 0.62); if (f.down < 0) b.lamp(f.c.main, spot(f), 5 * f.k); more?.(b, f); },
@@ -118,10 +120,12 @@ export const FIGURES = {
   still: counter(CRIMSON, both(boom({ size: 1.25, rings: 4, floor: 3, rough: 0.6, cloud: 0.3, rays: 26, lamp: 14 }), (b, h) => { if (h.fresh) b.smoke(q.set(h.x, 0.5, 0), 10 * h.k, '#3a1a1f', { r: 0.6, out: 2.4, alpha: 0.35, size: 1.2 }); })),
   wumms: strike(both(boom({ size: 1.1, rings: 3, floor: 2, rough: 0.5, burst: 1.2, cloud: 0.25 }), (b, h) => { if (h.fresh) b.smoke(q.set(h.x, h.y, 0), 6 * h.k, '#3a1a1f', { out: 1.8, alpha: 0.3 }); }), { tint: CRIMSON }),
   schock: { tint: CRIMSON, life: 1.3, shake: 1, punch: 1, dim: [0.35, 0.45], act: volts, hit: both(boom({ size: 1.6, rings: 4, floor: 4, rough: 0.8, cloud: 0.45, flash: 0.6, rays: 34, lamp: 14 }), (b, h) => { electrify(b, h, 0.7); shatter(b, h, 1.2, 0.8, 24); }) },
+  // three signals pull themselves together to one bolt; as a finisher the light itself comes down afterwards
   ampel: {
-    tint: SPEED, life: 1.3, shake: 1,
-    hit(b, h) { for (const [i, c] of LIGHTS.entries()) { const u = clamp((h.t - i * 0.14) / 0.8); if (u > 0 && u < 1) { b.kit.ring(p.set(h.x, 0.04 + i * 0.014, 0), 0.4 + 2.6 * ease(u), c.main, (1 - u) * 1.1, FLOOR, 0.4, 0.8, i * 0.3); b.kit.ring(q.set(h.x, 1.5 - i * 0.42, 0.16), 0.2 + 1.3 * ease(u), c.main, (1 - u) * 0.8, b.kit.face, 0, 0.5, i * 0.2); if (h.fresh || (h.t - i * 0.14 < b.dt)) b.sparks(q, 14, c, { speed: 6 }); } } blast(b, h, { rings: 0, floor: 0, cloud: 0.4 }); shatter(b, h, 1.1, 0.4, 24); },
+    tint: SPEED, life: 1.3, shake: 1, world: { id: 'ampelkrise', size: 0.78, over: 0.4 }, act: rise,
+    hit(b, h) { blast(b, h, { rings: 0, floor: 0, cloud: 0.4 }); shatter(b, h, 1.1, 0.4, 24); },
   },
+  ampelkrise: { tint: tint('#9ff06a', '#fff3cd', '#ff5a3c'), shake: 0.4, world: { id: 'ampelkrise', size: 0.74 }, cast: carried },
 
   // --- Merz: cold blue light, black splinters
   ansage: voice(both(boom({ rings: 4, rough: 0.3, ticks: 0.9, rays: 18, wide: 0.8, cloud: 0, floor: 1 }))),
@@ -228,12 +232,12 @@ export const FIGURES = {
   },
 
   // --- Lindner: yellow, fast
+  // the disc slides over the ground with its brakes on
   bremse: {
-    tint: SPEED, life: 0.65, shake: 0.4,
-    cast(b, c) { const w = swell(c, 0, 0.5); charge(b, c, c.a.hand, w); swoosh(b, c, 0.09, 0.9); },
-    flight(b, f) { const s = spot(f); b.sparks(p.set(f.x - f.dir * 0.2, 0.05, 0.05), b.rate(150 * f.k), f.c, { dir: -f.dir, wide: 0.5, speed: 5.5, up: 1.3, life: 0.4 }); tail(b, f, 0.13, 0.34); for (const z of [-0.12, 0.16]) { b.kit.open('streak', f.c.deep, z); for (let k = 0; k < 7; k++) b.kit.point(f.x - f.dir * k * Math.min(0.26, f.t), 0.035, z, 0.035, f.k * (1 - k / 7)); b.kit.close(); } b.kit.glow(s, 0.45, f.c.main, 0.5 * f.k, 0.1); b.smoke(p, b.rate(14 * f.k), '#8a8578', { r: 0.1, out: 0.5, alpha: 0.2, size: 0.7 }); b.lamp(f.c.main, s, 5 * f.k); },
-    hit: both(boom({ rings: 1, floor: 3, rough: 0.8, burst: 1.2 }), (b, h) => { if (h.fresh) b.sparks(q.set(h.x, 0.15, 0), 34 * h.k, h.c, { speed: 7, up: 3, life: 0.8 }); }),
+    tint: tint('#ff7564', '#fff3cd', '#ffc24a'), shake: 0.45, bare: true, world: { id: 'schuldenbremse', size: 0.86, lift: 0.24 },
+    flight(b, f) { b.sparks(p.set(f.x - f.dir * 0.2, 0.05, 0.05), b.rate(150 * f.k), SPEED, { dir: -f.dir, wide: 0.5, speed: 5.5, up: 1.3, life: 0.4 }); for (const z of [-0.12, 0.16]) { b.kit.open('streak', SPEED.deep, z); for (let k = 0; k < 7; k++) b.kit.point(f.x - f.dir * k * Math.min(0.26, f.t), 0.035, z, 0.035, f.k * (1 - k / 7)); b.kit.close(); } b.smoke(p, b.rate(14 * f.k), '#8a8578', { r: 0.1, out: 0.5, alpha: 0.2, size: 0.7 }); },
   },
+  zweitstimme: { tint: tint('#b080ff', '#f0e6ff', '#ffc24a'), shake: 0.4, world: { id: 'zweitstimme', size: 0.8 }, cast: carried },
   spur: {
     tint: SPEED, life: 0.5, shake: 0.3, ghosts: 'echo',
     cast(b, c) { const { a } = c, w = swell(c, 0, 0.3); passage(b, c.from, a.floor, a.tall, clamp(c.s * 1.3), c.c); swoosh(b, c, 0.09, 1); for (let i = 0; i < 5; i++) { const y = 0.2 + pick(i, 1) * 1.5, l = 0.5 + pick(i, 2) * 0.7; b.kit.open('wind', c.c.main, i * 0.2); for (let k = 0; k < 4; k++) b.kit.point(a.floor.x - a.dir * (0.25 + ((b.now * 3 + pick(i, 3)) % 1) * 0.6 + l * k / 3), y, jag(i, 4) * 0.35, 0.05, w * smooth(0.4, 1, c.p) * (1 - k / 3.5)); b.kit.close(); } b.kit.glow(a.tip, 0.22, c.c.main, w * 0.7, 0.2, 0.06); },
@@ -282,7 +286,8 @@ export const FIGURES = {
     cast(b, c) { const { a } = c, w = smooth(0, 0.5, c.p) * (1 - smooth(0.25, 0.8, c.s)) * c.k; column(b, p.set(a.floor.x, Math.max(0, a.floor.y - 0.5), a.floor.z), w * 0.8, c.c, 0.5, 2.1, 9, 40); for (let i = 0; i < 3; i++) { const u = (c.s * 2.4 + i * 0.33) % 1; b.kit.ring(p.set(a.floor.x, a.floor.y + 0.2 + u * 1.9, a.floor.z), 0.75 - 0.3 * u, i % 2 ? c.c.deep : c.c.main, w * Math.sin(u * Math.PI), FLOOR, 0.8, 0.4, i * 0.3); } swoosh(b, c, 0.13, 1); b.lamp(c.c.main, a.chest, 5 * w); },
     hit: both(boom({ rings: 3, ticks: 0.9, rough: 0.4, floor: 2 }), (b, h) => throwing(b, h, 'star', ['#ff7ab0', '#ffe1ec'], 10, 0.1, 1.8, 3, 3.4)),
   },
-  akten: drop(both(boom({ size: 0.95, cloud: 0.35, floor: 3 }), (b, h) => { throwing(b, h, 'paper', PAPERS, 40, 0.21, 0, 2.2, 4.6); shatter(b, h, 0.9, 0.15, 12, '#b8b0a0'); }), { tint: POP }, (b, f) => { if (f.down < 0) b.confetti(spot(f), b.rate(40 * f.k), 'paper', PAPERS, { speed: 1, size: 0.18, life: 1.4, gravity: 1.6, up: 0.4, r: 0.3, drag: 1.6 }); }),
+  // the pile comes down inside its own whirl of urgent motions
+  akten: drop(undefined, { tint: tint('#92dfff', '#fff3cd', '#54baff'), shake: 0.6, world: { id: 'aktenlawine', size: 1.15 } }),
   kreuz: strike(both(boom({ rings: 2, burst: 1.3, rough: 0.5, ticks: 0.6 }), (b, h) => throwing(b, h, 'star', ['#ff7ab0', '#ffe1ec', '#ffc24a'], 9, 0.1, 1.8, 3, 3.4)), {
     // the time to speak runs out: a dial round the hole, its hand goes round once
     tint: POP, act: pit(rise, (b, c, w) => { const g = -Math.PI / 2 + TAU * clamp(c.since / 62), { kit } = b; kit.ring(p.set(c.x, 0.03, 0), 1.24, c.c.main, w * 0.8, FLOOR, 1.6, 0.1, 0.7); kit.open('streak', c.c.hot, 0.2); for (let k = 0; k <= 5; k++) { const r = 0.82 + 0.4 * (k / 5); kit.point(c.x + Math.cos(g) * r, 0.05, Math.sin(g) * r, 0.05 * (1.2 - k / 5), w * 1.2); } kit.close(); }),
@@ -368,7 +373,7 @@ export const FIGURES = {
   deal: strike(both(boom({ rings: 2, rough: 0.5, burst: 1.2 }), coins(12)), { tint: COIN, act: pit(rise, (b, c, w) => { const at = p.set(c.x, 0.1, 0); b.confetti(at, b.rate(26 * w), 'coin', COINS, { speed: 0.7, size: 0.08, life: 1.3, gravity: 6, up: 4.2, r: 0.5, glow: 1.3 }); b.confetti(at, b.rate(9 * w), 'paper', PAPERS, { speed: 1, size: 0.16, life: 1.8, gravity: 1.6, up: 2.4, r: 0.4, drag: 1.5 }); }) }),
 } satisfies Record<string, Look>;
 
-const WHITE = tint('#ffffff'), RED = tint('#ff2a1c'), LIGHTS = [tint('#ff2a1c'), tint('#ffc21a'), tint('#2fe06a')];
+const WHITE = tint('#ffffff'), RED = tint('#ff2a1c');
 function at(f: Flight) { return q.set(f.x, f.y, 0); }
 function coins(n: number): Hit { return (b, h) => throwing(b, h, 'coin', COINS, n, 0.1, 1.4, 8, 4.4); }
 function lozenges(b: Brush, h: Burst) { throwing(b, h, 'raute', ['#4fb4ff', '#ffffff', '#9fd6ff'], 20, 0.11, 1.8, 2.4, 4); }

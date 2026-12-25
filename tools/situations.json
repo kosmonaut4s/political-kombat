@@ -1,0 +1,17 @@
+{
+  "_": "The situations every change to the movement is looked at in, always with the same inputs. a and b are the keys of the two fighters as <from>-<to>:<keys>, in pictures of 1/60 s. `node tools/record.mjs` films them.",
+  "stand": { "says": "Beide Figuren stehen sich gegenüber", "ids": ["merz", "scholz"], "x": [-0.8, 0.8], "n": 180, "a": "", "b": "" },
+  "move": { "says": "Beide bewegen sich gleichzeitig", "ids": ["habeck", "soeder"], "x": [-1.7, 1.7], "n": 240, "a": "6-46:RIGHT,62-96:LEFT,110-122:RIGHT,128-140:LEFT,150-152:RIGHT,155-190:RIGHT", "b": "14-50:LEFT,58-90:RIGHT,104-120:LEFT,126-142:RIGHT,160-196:RIGHT" },
+  "block": { "says": "Schlag gegen Block", "ids": ["trump", "scholz"], "x": [-0.5, 0.5], "n": 220, "a": "14-16:HP,74-76:HK,140-142:LP,152-154:LP,164-166:LP", "b": "4-134:BLOCK,135-210:BLOCK" },
+  "dodge": { "says": "Schlag gegen Ausweichen", "ids": ["putin", "zelensky"], "x": [-0.5, 0.5], "n": 190, "a": "12-14:HP,96-98:HK", "b": "16-18:DODGE,56-88:LEFT,102-104:RIGHT+DODGE" },
+  "fast": { "says": "Beide greifen schnell an", "ids": ["merz", "habeck"], "x": [-0.5, 0.5], "n": 200, "a": "10-12:LP,20-22:LP,32-34:LP,74-76:LK,130-132:LP,140-142:LK", "b": "11-13:LP,56-58:LP,66-68:LP,100-102:LK,112-114:LP,131-133:LP" },
+  "chest": { "says": "Schwerer Treffer am Oberkörper", "ids": ["soeder", "merz"], "x": [-0.5, 0.5], "n": 170, "a": "12-14:HP,88-90:HK", "b": "" },
+  "legs": { "says": "Angriff auf die Beine", "ids": ["weidel", "merkel"], "x": [-0.5, 0.5], "n": 230, "a": "10-70:DOWN,16-18:LK,56-58:HK", "b": "" },
+  "push": { "says": "Gegner wird zurückgestoßen", "ids": ["scholz", "trump"], "x": [-0.55, 0.55], "n": 200, "a": "12-14:SPECIAL", "b": "" },
+  "fall": { "says": "Fallen und wieder aufstehen", "ids": ["merkel", "putin"], "x": [-0.5, 0.5], "n": 260, "a": "10-24:DOWN,14-16:HP", "b": "" },
+  "ultimate": { "says": "Schlusswort", "ids": ["merz", "scholz"], "x": [-1, 1], "phase": "finish", "hp": [1000, 0], "n": 380, "a": "40-43:SPECIAL", "b": "" },
+  "skill": { "says": "Beide bewegen sich während eines Spezialangriffs", "ids": ["habeck", "merz"], "x": [-1.5, 1.5], "n": 220, "a": "10-24:RIGHT,26-28:SPECIAL,110-140:LEFT,150-152:RIGHT+SPECIAL", "b": "10-40:RIGHT,60-92:LEFT,120-150:RIGHT" },
+  "all": { "says": "Alle Bewegungen mehrfach hintereinander", "ids": ["zelensky", "putin"], "x": [-0.9, 0.9], "n": 900, "a": "10-12:LP,22-24:LP,34-36:LP,80-82:HP,130-132:LK,170-172:HK,230-250:DOWN,236-238:LP,262-264:DOWN+HP,330-332:UP,344-346:HK,400-403:DODGE,440-443:DODGE+RIGHT,480-482:GRAB,600-602:SPECIAL,690-692:RIGHT+SPECIAL,780-800:DOWN,786-788:SPECIAL", "b": "560-590:LEFT,650-680:BLOCK" },
+  "throw": { "says": "Griff und Wurf", "ids": ["putin", "habeck"], "x": [-0.45, 0.45], "n": 200, "a": "12-14:GRAB", "b": "" },
+  "counter": { "says": "Konter fängt einen Schlag", "ids": ["scholz", "merkel"], "x": [-0.45, 0.45], "n": 190, "a": "14-16:HP", "b": "18-19:BLOCK,20-22:BLOCK+LP" }
+}

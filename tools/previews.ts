@@ -2,6 +2,7 @@
 import { ACESFilmicToneMapping, AmbientLight, Color, DirectionalLight, type Fog, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { sceneClip, STANCES } from '@/game/animation/clips';
+import { stanceOf } from '@/game/animation/stances';
 import { sampleAct } from '@/game/animation/life';
 import { loadMotion, motion, sampleMotion } from '@/game/animation/motion';
 import { patch, POSE_SIZE, type PosePatch, sampleClip } from '@/game/animation/pose';
@@ -28,8 +29,8 @@ const pose = new Float32Array(POSE_SIZE);
 function apply(m: CharacterModel, a: Pick<Actor, 'clip' | 'act' | 'f' | 'mirror' | 'face' | 'pose'>) {
   const act = a.act ? motion(a.act) : null;
   if (act) (act.kind === 'act' ? sampleAct : sampleMotion)(pose, act, a.f ?? 0);
-  else if (a.clip === 'guard') pose.set(STANCES[m.config.stance]);
-  else sampleClip(pose, sceneClip(a.clip ?? 'stand', m.config.stance), a.f ?? 0);
+  else if (a.clip === 'guard') pose.set(STANCES[stanceOf(m.config)]);
+  else sampleClip(pose, sceneClip(a.clip ?? 'stand', stanceOf(m.config)), a.f ?? 0);
   if (a.pose) pose.set(patch(pose, a.pose));
   m.setPose(pose, !!a.mirror);
   m.setFace({ ...NEUTRAL_FACE, ...a.face });

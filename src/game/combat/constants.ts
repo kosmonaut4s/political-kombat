@@ -20,11 +20,15 @@ export const DODGE_FRAMES = 26;
 export const DODGE_INVULN: [number, number] = [2, 17];
 export const DODGE_VX = 0.082;
 export const THROW_TECH = 9;
-export const THROW_HIT = 24;
+export const THROW_HIT = 44;
 export const MAX_JUGGLE = 6;
 export const ENERGY_MAX = 100;
 export const ENERGY_START = 30;
 export const ENERGY_REGEN = 0.022;
+/** An ultimate costs the whole bar. It meets the opponent this many frames after everybody may move again, and combo scaling never makes it weaker than this. */
+export const ULT_COST = 100;
+export const ULT_AFTER = 12;
+export const ULT_SCALE = 0.6;
 export const BUFF_ATK = 1.25;
 export const BUFF_DEF = 0.55;
 /**

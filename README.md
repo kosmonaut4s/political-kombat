@@ -33,10 +33,11 @@ Zum Testen auf dem Handy im selben WLAN zeigt `npm run dev` eine zweite Adresse 
 | Blocken | L | Num 6 | RT |
 | Ausweichen | Shift links | Num 0 | LB |
 | Spezialangriff | O | Num 3 | RB |
+| Ultimate bei vollem Energiebalken | E | Num 9 | rechter Stick gedrückt |
 | Griff | P | Num + | LT |
 | Pause | Esc | – | Start |
 
-Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spezialangriffe liegen auf O, Richtung + O und ducken + O. Alle Tasten sind in den Einstellungen änderbar. Auf Touchgeräten erscheinen ein Steuerkreuz und neun Knöpfe, deren Größe und Lage sich einstellen lassen.
+Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spezialangriffe liegen auf O, Richtung + O und ducken + O. Alle Tasten sind in den Einstellungen änderbar. Auf Touchgeräten erscheinen ein Steuerkreuz und zehn Knöpfe, deren Größe und Lage sich einstellen lassen.
 
 ## Spielmodi
 
@@ -48,7 +49,7 @@ Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spez
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
 | Story | „Das verschwundene Rednerpult“, zehn Kapitel, die letzten drei gegen die Bosse |
-| Training | Debug-Ansicht mit Trefferzonen, Skelett, Gelenken und IK-Zielen, Frame-Daten, Eingabeanzeige, einstellbarer Partner |
+| Training | Debug-Ansicht mit Trefferzonen, Skelett, Gelenken und IK-Zielen, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
 | Online | **nicht vorhanden**, nur technisch vorbereitet |
 
 ## Befehle

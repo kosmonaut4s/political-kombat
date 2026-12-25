@@ -12,7 +12,7 @@ import { here, loadRig, mirrored, Recording, referenceSkeleton, Retarget, root }
 
 const RAW = process.env.MOCAP_DIR ?? path.join(here, '.cache'), FIGURES = ['scholz', 'merz', 'habeck', 'soeder', 'trump', 'putin', 'zelensky', 'merkel', 'weidel'];
 const D = 180 / Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (t) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
-const ANGLES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 23, 24, 29, 30, 35, 36, 38, 39, 40], isAngle = new Set(ANGLES);
+const ANGLES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 23, 24, 29, 30, 35, 36, 38, 39, 40, 42, 43, 44, 45, 46, 47, 48], isAngle = new Set(ANGLES);
 /** Rate of the stored samples per kind, in pictures per second. */
 const RATE = { strike: 60, fall: 60, cycle: 60, act: 30, bounce: 30, sway: 20 };
 
@@ -91,7 +91,7 @@ async function convert(rt, kind, c) {
   if (kind === 'sway') for (const p of keep) { p.fill(0, 12); p[4] *= 0.55; p[7] *= 0.7; p[9] *= 0.7; p[10] = p[10] * 0.2 + p[4] * 0.6; } // weight shifts of the trunk only: hands and feet stay where the scene has them, the eyes where the audience is
   if (kind === 'bounce' || kind === 'sway') for (let i = 0; i < keep[0].length; i++) {
     let r = keep.map((p) => p[i]); const a = mean(r), g = c.gain ?? 1; r = r.map((x) => (x - a) * g);
-    if (i >= 26 && !c.feet) r.fill(0); if (i === 18 || i === 25) r.fill(0);
+    if (i >= 26 && i < 42 && !c.feet) r.fill(0); if (i === 18 || i === 25) r.fill(0);
     keep.forEach((p, k) => { p[i] = r[k]; });
   }
   const fps = 120 / step, info = { kind, fps, n: keep.length };
@@ -127,7 +127,7 @@ if (!isMainThread) {
   for (const id of order) {
     const r = done.get(id); if (!r) continue;
     // only channels that move or differ from zero are stored
-    const ch = []; for (let i = 0; i < 42; i++) if (i !== 18 && i !== 25 && r.poses.some((p) => Math.abs(p[i]) > (isAngle.has(i) ? 0.05 : 0.0005))) ch.push(i);
+    const ch = []; for (let i = 0; i < r.poses[0].length; i++) if (i !== 18 && i !== 25 && r.poses.some((p) => Math.abs(p[i]) > (isAngle.has(i) ? 0.05 : 0.0005))) ch.push(i);
     const b = new Int16Array(ch.length * r.poses.length); let k = 0;
     for (const p of r.poses) for (const i of ch) b[k++] = clamp(Math.round(p[i] * (isAngle.has(i) ? 48 : 8192)), -32768, 32767);
     clips[id] = { ...r.info, at, ch }; at += b.length; parts.push(Buffer.from(b.buffer));

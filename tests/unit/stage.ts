@@ -99,7 +99,7 @@ export class Stage {
     }
     this.landed = false; this.stageDirections();
     this.time += 1 / 60; this.frame++;
-    for (const i of [0, 1] as const) {
+    for (const i of s.f[0].move === 'throw' ? [1, 0] as const : [0, 1] as const) {
       const o = this.p[i ? 0 : 1].body;
       this.p[i].body.update({ prev: prev.f[i], cur: s.f[i], alpha: 1, df: s.freeze > 0 ? 0 : 1, dt: 1 / 60, time: this.time, freeze: s.freeze, target: { x: s.f[i ? 0 : 1].x, eye: o.eye + o.y }, foe: o, scene: this.scene[i], transform: this.xf[i] });
     }
@@ -119,6 +119,7 @@ export const REELS: Reel[] = [
   ['crouch', 3, [[DOWN, 34], [0, 30]]],
   ['jump', 3.4, [[UP, 3], [0, 60], [UP | RIGHT, 6], [0, 62], [UP | LEFT, 6], [0, 60]]],
   ['dodge', 3.4, [[DODGE | RIGHT, 3], [0, 44], [DODGE | LEFT, 3], [0, 44]]],
+  ['side step', 1.1, [[DODGE | UP, 3], [0, 50], [DODGE | DOWN, 3], [0, 50]]],
   ['block', 3, [[BLOCK, 24], [0, 20], [BLOCK | DOWN, 24], [0, 26]]],
   ['string', 3, [[LP, 2], [0, 6], [LP, 2], [0, 8], [LP, 2], [0, 60]]],
   ['air', 3, [[UP, 3], [0, 9], [HP, 3], [0, 60], [UP, 3], [0, 9], [HK, 3], [0, 60]]],

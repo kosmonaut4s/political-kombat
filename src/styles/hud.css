@@ -37,6 +37,9 @@
 .hud-energy b { position: relative; flex: 1; border-right: 2px solid #0b0d11; }
 .hud-energy::after { content: ''; flex: 1; }
 .hud-energy[data-state='full'] { box-shadow: 0 0 0.7em var(--accent); border-color: #fff; }
+.hud-ready { display: flex; align-items: center; gap: 0.45em; margin-top: 0.35em; font-size: 0.92em; font-weight: 700; color: #ffe9b0; text-shadow: 0 1px 3px #000; transition: opacity 0.2s; }
+.hud-side[data-side='1'] .hud-ready { flex-direction: row-reverse; }
+.hud-ready .key { font-size: 0.9em; } .hud[data-touch='true'] .hud-ready .key { display: none; }
 .hud-buffs { position: absolute; top: calc(100% + 0.4em); display: flex; gap: 0.5em; font-size: 0.86em; }
 .hud-side[data-side='0'] .hud-buffs { left: 5.4em; } .hud-side[data-side='1'] .hud-buffs { right: 5.4em; }
 .hud-buffs span { padding: 0.12em 0.6em; background: #15171c; border-left: 3px solid #ff7a30; } .hud-buffs span + span { border-color: #5fa8ff; }
@@ -58,6 +61,12 @@
 .hud-film::before, .hud-film::after { content: ''; position: absolute; left: 0; right: 0; height: 8.5%; background: #000; transition: transform 0.35s; }
 .hud-film::before { top: 0; transform: translateY(-101%); } .hud-film::after { bottom: 0; transform: translateY(101%); }
 .hud-film[data-state='on']::before, .hud-film[data-state='on']::after { transform: none; }
+
+.hud-great { position: absolute; bottom: 13%; opacity: 0; max-width: 78%; padding: 0.35em 2.2em 0.5em; color: #fff; background: linear-gradient(90deg, #0b0d12 10%, color-mix(in srgb, var(--accent) 62%, #0b0d12) 82%, transparent); border-block: 2px solid #f1bd4c; }
+.hud-great .label { font-size: 1.15em; letter-spacing: 0.34em; color: #f1bd4c; } .hud-great .title { font-size: min(5.2em, 8.4vw); line-height: 1; white-space: nowrap; filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.6)); }
+.hud-great[data-long='true'] .title { font-size: min(4em, 6.4vw); }
+.hud-great[data-side='0'] { left: 0; padding-left: calc(var(--safe-l) + 1.8em); } .hud-great[data-side='1'] { right: 0; padding-right: calc(var(--safe-r) + 1.8em); text-align: right; background: linear-gradient(270deg, #0b0d12 10%, color-mix(in srgb, var(--accent) 62%, #0b0d12) 82%, transparent); }
+.hud[data-touch='true'] .hud-great { bottom: auto; top: 27%; }
 
 .hud-banner { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; opacity: 0; padding-bottom: 6%; text-align: center; }
 .hud-banner .title { font-size: min(9em, 15vw); padding: 0 0.16em; color: #fff; filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.65)) drop-shadow(0 0 24px rgb(0 0 0 / 0.55)); }
@@ -92,6 +101,9 @@
 .touch[data-edit='true'] { background: rgb(8 9 12 / 0.55); }
 .tbtn { position: absolute; display: grid; place-items: center; border-radius: 50%; transform: translate(50%, 50%); font-family: var(--font-cond); font-weight: 800; font-style: italic; line-height: 1; color: #fff; background: radial-gradient(circle at 50% 28%, rgb(86 92 106 / 0.85), rgb(20 22 28 / 0.85) 72%); border: 2px solid rgb(235 228 211 / 0.65); }
 .tbtn[data-kind='heavy'] { border-color: #ff5a52; } .tbtn[data-kind='special'] { border-color: #f1bd4c; background: radial-gradient(circle at 50% 28%, rgb(190 134 34 / 0.9), rgb(66 42 6 / 0.9) 74%); }
+/* asleep until the energy is full */
+.tbtn[data-kind='ultimate'] { border-color: #6d727d; color: #a9adb6; filter: saturate(0.4) brightness(0.75); transition: filter 0.2s; }
+.hud[data-ult='1'] ~ .touch .tbtn[data-kind='ultimate'], .touch[data-edit='true'] .tbtn[data-kind='ultimate'] { border-color: #fff0c0; color: #1a1406; background: radial-gradient(circle at 50% 28%, #ffe59a, #c88a1c 70%); filter: none; box-shadow: 0 0 16px 3px rgb(255 205 96 / 0.7); }
 .tbtn[data-on='true'] { background: radial-gradient(circle at 50% 35%, #fff, #c9c2b0); color: #14161b; }
 .tpad { position: absolute; border-radius: 50%; transform: translate(-50%, 50%); background: radial-gradient(circle, rgb(20 22 28 / 0.55) 30%, rgb(20 22 28 / 0.3)); border: 2px solid rgb(235 228 211 / 0.45); }
 .tpad i { position: absolute; width: 24%; height: 24%; background: rgb(235 228 211 / 0.75); clip-path: polygon(50% 12%, 92% 82%, 8% 82%); }

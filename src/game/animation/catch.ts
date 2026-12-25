@@ -34,11 +34,11 @@ export class Catch {
       const s = m?.startup ?? 0;
       // the picture stands still again when the answer lands, but nobody is held any more by then
       if (!m || (mf > s - 4 && (!still || mf >= s))) this.grip = Math.max(0, this.grip - 18 * dt);
-      // the hand gives way a little, then it takes the arm down and past the body, away from the hand that answers
+      // the hand gives way a little, then it takes the arm down and aside, away from the hand that answers and from the body that comes with it
       this.give += (1 - this.give) * (1 - Math.exp(-14 * dt));
       if (m && !still) this.drawn = Math.max(this.drawn, smooth((mf - s * 0.15) / (s * 0.65)));
-      this.at.copy(this.from); this.at.x -= facing * (0.05 * this.give + 0.07 * this.drawn) * scale; this.at.y -= (low ? 0.05 : 0.24) * this.drawn * scale; this.at.z -= 0.15 * this.drawn * scale;
+      this.at.copy(this.from); this.at.x -= facing * (0.035 * this.give - 0.115 * this.drawn) * scale; this.at.y -= (low ? 0.05 : 0.24) * this.drawn * scale; this.at.z -= 0.15 * this.drawn * scale;
     }
-    this.reach += clamp((this.grip > 0 ? this.grip : this.ready ? coming : 0) - this.reach, -8 * dt, 22 * dt);
+    this.reach += clamp((this.grip > 0 ? this.grip : this.ready ? coming : 0) - this.reach, -8 * dt, 30 * dt);
   }
 }

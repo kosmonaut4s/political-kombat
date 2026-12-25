@@ -65,11 +65,31 @@ Für alle gibt es: Eins-Zwei-Drei (LP LP LP), Kurzer Prozess (LP LP HP), Tiefsch
 
 Bausteine für Spezialangriffe (`characters/specials.ts`): Projektil, Abwurf von oben, Sturmangriff, Überkopfschlag, Schwung mit Requisite, Aufwärtsschlag, Drehung, Sprungangriff, Konterhaltung, Verschwinden, Heilung, Verstärkung.
 
+## Ultimates
+
+Jede Figur hat ein Ultimate. Es kostet den ganzen Energiebalken (100) und liegt auf einer eigenen Taste; Block + Spezial löst es ebenfalls aus, auch als Ende einer Kombo.
+
+| Ultimate | Figuren |
+| --- | --- |
+| Tor der Einheit | Merkel; bei Selenskyj als „Große Bühne“ |
+| Bundesadler | Söder, Baerbock |
+| Misstrauensvotum | Merz; bei Putin als „Erdrutschsieg“ |
+| Bundestagsbeben | Weidel, Gysi |
+| Sondervermögen | Pistorius, Lauterbach; bei Trump als „Der ganz große Deal“ |
+| Koalitionsbruch | Lindner |
+| Neuwahlen | Scholz, Wagenknecht |
+| Artikel 1 | Habeck |
+
+* **Vorbereitung:** 67 bis 88 Bilder, so lang wie im Effektlabor. Bis 12 Bilder vor dem Treffer steht der Gegner still. Danach bleibt Zeit zum Blocken oder Ausweichen.
+* **Treffer:** vier Schläge mit zusammen 270 Schaden (42, 15, 15 und 28 %). Der erste entscheidet, der letzte wirft um. Geblockt kommen 12 % an, und ein Ultimate allein beendet erst mit dem letzten Schlag eine Runde.
+* **Artikel 1** reicht weniger weit und macht 30 % weniger Schaden, schützt aber fünf Sekunden lang.
+* Ein Ultimate lässt sich nicht kontern, Panzerung hält es nicht auf, und es bringt keine Energie zurück.
+
 ## Runden und Schlusswort
 
 1. Auftritt (überspringbar) → Ansage → Kampf → K. o. oder Zeitende.
 2. Wer zwei Runden gewinnt, gewinnt den Kampf. Einstellbar: eine bis drei Runden, 45, 60, 99 Sekunden oder ohne Zeit.
-3. Nach dem entscheidenden K. o. bleibt der Gegner 9 Sekunden benommen stehen. Spezialangriff, Richtung + Spezialangriff oder ducken + Spezialangriff startet das jeweilige Schlusswort. Jeder Angriffsknopf überspringt es.
+3. Nach dem entscheidenden K. o. bleibt der Gegner 9 Sekunden benommen stehen. Spezialangriff, Richtung + Spezialangriff oder ducken + Spezialangriff startet das jeweilige Schlusswort, die Ultimate-Taste ebenso. Jeder Angriffsknopf überspringt es.
 4. Schlussworte sind Slapstick ohne Blut und in den Einstellungen abschaltbar.
 
 ## Boss-Regel

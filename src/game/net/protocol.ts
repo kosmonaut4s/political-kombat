@@ -6,7 +6,7 @@ import type { ArenaId } from '@/game/arenas/types';
  * from the network is untrusted. A server has to run the same checks and must simulate the match
  * itself before it counts a result.
  */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 /** inputs repeated in each packet, so that single lost packets do no harm */
 export const REDUNDANCY = 12;
 const MAX_FRAME = 60 * 60 * 30, INPUT_BITS = 0x0fff;

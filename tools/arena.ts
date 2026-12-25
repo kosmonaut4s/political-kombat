@@ -1,6 +1,7 @@
 /** Development tool: renders one arena with two fighters in it. Exposes window.arenaShot(). */
 import { type Fog, type Mesh, type MeshStandardMaterial, Scene } from 'three';
 import { sceneClip } from '@/game/animation/clips';
+import { stanceOf } from '@/game/animation/stances';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { loadArena } from '@/game/arenas';
 import type { ArenaId, ArenaInstance } from '@/game/arenas/types';
@@ -43,7 +44,7 @@ async function arenaShot(s: Shot) {
     const k = `${i}${ids[i]}`;
     let m = actors.get(k);
     if (!m) { m = await CharacterModel.load(getCharacter(ids[i]), 0, gr.quality); actors.set(k, m); markActor(m.root); }
-    sampleClip(pose, sceneClip(s.clips?.[i] ?? 'stand', m.config.stance), s.f ?? 0);
+    sampleClip(pose, sceneClip(s.clips?.[i] ?? 'stand', stanceOf(m.config)), s.f ?? 0);
     m.setPose(pose, i === 1);
     m.root.visible = true;
     m.root.position.x = x + (i ? gap / 2 : -gap / 2); m.root.rotation.y = i ? -Math.PI / 2 : Math.PI / 2;

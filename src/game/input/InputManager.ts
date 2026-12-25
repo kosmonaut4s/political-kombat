@@ -67,10 +67,15 @@ export class InputManager {
     if (on) this.use('keyboard');
     for (const h of hit) {
       if (h.action === 'pause') { if (on) this.onPause?.(); continue; }
-      const bit = ACTION_BIT[h.action];
-      if (on) { this.down[h.player] |= bit; this.latched[h.player] |= bit; }
-      else if (!this.keys[h.player][h.action].some((c) => this.held.has(c))) this.down[h.player] &= ~bit;
+      if (on) this.latched[h.player] |= ACTION_BIT[h.action];
+      // some actions share a button of the simulation, so a key that is let go must not take away what another one still holds
+      this.down[h.player] = this.holding(h.player);
     }
+  }
+  private holding(player: 0 | 1): number {
+    let m = 0;
+    for (const a of ACTIONS) if (a !== 'pause' && this.keys[player][a].some((c) => this.held.has(c))) m |= ACTION_BIT[a];
+    return m;
   }
 
   /** Bits currently held on the touch overlay. */

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Btn } from '@/game/combat/types';
 import { ACTIONS } from '@/game/input/actions';
+import { InputManager } from '@/game/input/InputManager';
 import { TOUCH_IDS } from '@/game/input/touchLayout';
 import { sanitizeProgress } from '@/store/progress';
 import { defaultSettings, sanitizeSettings, useSettings } from '@/store/settings';
@@ -34,7 +36,53 @@ describe('key bindings', () => {
     useSettings.getState().reset('controls');
     expect(useSettings.getState().controls.keys[0].lp).toEqual(['KeyJ']);
   });
+  it('settings from before the ultimates get its key, unless the player has given that key to something else', () => {
+    const old = JSON.parse(JSON.stringify(defaultSettings().controls)) as { keys: Record<string, string[]>[]; pad: Record<string, number[]> };
+    for (const m of [...old.keys, old.pad]) delete m.ultimate;
+    const same = sanitizeSettings({ controls: old }).controls;
+    expect(same).toEqual(defaultSettings().controls);
+    old.keys[0].grab = ['KeyE']; old.pad.grab = [11];
+    const own = sanitizeSettings({ controls: old }).controls;
+    expect(own.keys[0].grab).toEqual(['KeyE']); expect(own.keys[0].ultimate, 'the key stays with what the player has chosen').toEqual([]);
+    expect(own.pad.grab).toEqual([11]); expect(own.pad.ultimate).toEqual([]);
+    expect(own.keys[1].ultimate).toEqual(['Numpad9']);
+  });
+  it('a key somebody has taken away from the ultimate stays away', () => {
+    const c = defaultSettings().controls; c.keys[0].ultimate = [];
+    expect(sanitizeSettings({ controls: JSON.parse(JSON.stringify(c)) }).controls.keys[0].ultimate).toEqual([]);
+  });
   it('has a place for every touch button', () => { expect(Object.keys(defaultSettings().touch.spots).sort()).toEqual([...TOUCH_IDS].sort()); });
+});
+
+describe('keys that share a button of the simulation', () => {
+  let bus: EventTarget, m: InputManager;
+  const key = (type: 'keydown' | 'keyup', code: string) => bus.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code, ctrlKey: false, metaKey: false }));
+  beforeEach(() => {
+    bus = new EventTarget();
+    vi.stubGlobal('addEventListener', bus.addEventListener.bind(bus)); vi.stubGlobal('removeEventListener', bus.removeEventListener.bind(bus));
+    vi.stubGlobal('HTMLInputElement', class {}); vi.stubGlobal('HTMLSelectElement', class {});
+    m = new InputManager(); m.start(true);
+  });
+  afterEach(() => { m.end(); vi.unstubAllGlobals(); });
+  const U = Btn.BLOCK | Btn.SPECIAL;
+
+  it('one key presses block and special together, for one picture even if it is only tapped', () => {
+    key('keydown', 'KeyE'); expect(m.poll()).toEqual([U, 0]);
+    key('keyup', 'KeyE'); expect(m.poll()).toEqual([0, 0]);
+    key('keydown', 'KeyE'); key('keyup', 'KeyE'); expect(m.poll()).toEqual([U, 0]); expect(m.poll()).toEqual([0, 0]);
+  });
+  it('whoever blocks goes on blocking after letting go of the ultimate, and the other way round', () => {
+    key('keydown', 'KeyL'); expect(m.poll()[0]).toBe(Btn.BLOCK);
+    key('keydown', 'KeyE'); expect(m.poll()[0]).toBe(U);
+    key('keyup', 'KeyE'); expect(m.poll()[0]).toBe(Btn.BLOCK);
+    key('keydown', 'KeyE'); key('keyup', 'KeyL'); expect(m.poll()[0], 'the ultimate is still held').toBe(U); expect(m.poll()[0]).toBe(U);
+    key('keyup', 'KeyE'); expect(m.poll()[0]).toBe(0);
+  });
+  it('the second player has a key of their own, and touch works beside it', () => {
+    key('keydown', 'Numpad9'); expect(m.poll()).toEqual([0, U]); key('keyup', 'Numpad9');
+    m.setTouch(Btn.BLOCK); m.poll(); m.setTouch(U); expect(m.poll()[0]).toBe(U); m.setTouch(Btn.BLOCK); expect(m.poll()[0]).toBe(Btn.BLOCK); m.setTouch(0); expect(m.poll()[0]).toBe(0);
+  });
+  it('a menu over the fight gets no presses through', () => { m.listening = false; key('keydown', 'KeyE'); m.listening = true; expect(m.poll()).toEqual([0, 0]); });
 });
 
 describe('stored progress', () => {

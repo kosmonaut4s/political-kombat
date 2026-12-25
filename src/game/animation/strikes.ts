@@ -1,4 +1,4 @@
-import type { Timing } from './clips';
+import type { Timing } from './kinetics';
 import { isAngle, motion, sampleMotion, wrap } from './motion';
 import { type Key, P, POSE_SIZE, sampleClip } from './pose';
 
@@ -22,28 +22,6 @@ interface Use {
 }
 
 export const STRIKES: Record<string, Use> = {
-  jab: { clip: 'jab', limb: 'lh', hands: 0.7 },
-  cross: { clip: 'cross', limb: 'rh', hands: 0.7 },
-  // the other fist guards the cheek, and the striking arm goes back in front of it: the boxer of the recording leads one through the other
-  elbow: {
-    clip: 'hook2', limb: 'rh', hands: 0.7,
-    ways: ({ s, a, r }) => [
-      { hand: 'lh', from: 0, way: [[s * 0.6, 0.16, -0.04, 0.23, 0.1], [s, 0.165, 0, 0.12, 0.05], [s + a + r * 0.4, 0.16, 0.01, 0.1, 0.05], [s + a + r * 0.75, 0.12, -0.06, 0.25, 0.15]] },
-      { hand: 'rh', from: s, way: [[s + a, 0.33, -0.12, 0.31, 1.9], [s + a + r * 0.35, 0.29, -0.13, 0.35, 1.8], [s + a + r * 0.7, 0, -0.1, 0.38, 0.9]] },
-    ],
-  },
-  hook: {
-    clip: 'hook', limb: 'rh', hands: 0.6,
-    ways: ({ s, a, r }) => [
-      { hand: 'lh', from: 0, way: [[s * 0.55, 0.1, -0.08, 0.26, 0.15], [s, 0.13, -0.01, 0.17, 0.05], [s + a + r * 0.45, 0.14, 0, 0.15, 0.05], [s + a + r * 0.75, 0.11, -0.06, 0.27, 0.15]] },
-      { hand: 'rh', from: s + a, way: [[s + a + r * 0.3, 0.26, -0.09, 0.45, 1.4], [s + a + r * 0.55, 0.06, -0.1, 0.4, 1], [s + a + r * 0.8, -0.12, -0.08, 0.28, 0.5]] },
-    ],
-  },
-  uppercut: { clip: 'uppercut', limb: 'rh', trunk: 0.55, hands: 0.8 },
-  frontkick: { clip: 'frontkick', limb: 'lf', fix: 0.6, hands: 0.5 },
-  roundhouse: { clip: 'roundhouse', limb: 'rf', fix: 0.5, hands: 0.5 },
-  lunge: { clip: 'cross', limb: 'rh', legs: 1, hands: 0.7 },
-  palm: { clip: 'cross', limb: 'rh', legs: 1, hands: 1 },
   toss: {
     clip: 'toss', limb: 'rh', fix: 0.6, head: 0.6, late: 0.75,
     ways: ({ s, a, r }) => [
@@ -51,7 +29,14 @@ export const STRIKES: Record<string, Use> = {
       { hand: 'lh', from: s + a, way: [[s + a + r * 0.3, 0.25, -0.44, 0.08, 0.2], [s + a + r * 0.65, 0.2, -0.3, 0.3, 0.15]] },
     ],
   },
-  swing: { clip: 'swing', head: 0.7 },
+  swing: {
+    clip: 'swing', head: 0.7,
+    // after the swing both hands come back in front of the chest; the recording lets go of the club and takes them behind the back
+    ways: ({ s, a, r }) => [
+      { hand: 'rh', from: s + a, way: [[s + a + r * 0.12, 0.35, -0.03, 0.17, 0.7], [s + a + r * 0.45, 0.14, -0.13, 0.32, 0.5], [s + a + r * 0.8, -0.14, -0.2, 0.33, 0.3]] },
+      { hand: 'lh', from: s + a, way: [[s + a + r * 0.12, 0.43, -0.03, 0.12, 0.6], [s + a + r * 0.45, 0.3, -0.14, 0.27, 0.4], [s + a + r * 0.8, 0.22, -0.22, 0.32, 0.2]] },
+    ],
+  },
   golf: { clip: 'golf', head: 0.6 },
   slapshot: { clip: 'slapshot', head: 0.6 },
   slam: { clip: 'slam', limb: 'rh', fix: 0.5, legs: 1, head: 0.6 },
@@ -61,6 +46,7 @@ export const STRIKES: Record<string, Use> = {
   drink: { clip: 'drink', limb: 'rh', legs: 1, hands: 1, lead: 4 },
 };
 const OFFSET: Record<Limb, number> = { lh: P.lhX, rh: P.rhX, lf: P.lfX, rf: P.rfX };
+const OWN = [P.lsUp, P.lsFw, P.rsUp, P.rsFw, P.chP, P.chYaw, P.chR];
 const LEGS = [P.hipX, P.hipY, P.hipZ, ...Array.from({ length: 12 }, (_, i) => P.lfX + i)], TRUNK = [P.hipP, P.hipYaw, P.hipR, P.spP, P.spYaw, P.spR], HEAD = [P.hdP, P.hdYaw, P.hdR], HANDS = [P.lRoll, P.lWr, P.rRoll, P.rWr];
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 
@@ -97,6 +83,7 @@ export function recordedStrike(id: string, drawn: Key[], t: Timing): Key[] | nul
     sampleClip(d, drawn, f); played(out, tau(f), d);
     for (const [list, k] of [[LEGS, u.legs ?? 0], [TRUNK, u.trunk ?? 0], [HEAD, u.head ?? 0], [HANDS, u.hands ?? 0.3]] as const) if (k) for (const i of list) out[i] = mix(i, out[i], d[i], k);
     out[P.lFist] = d[P.lFist]; out[P.rFist] = d[P.rFist];
+    for (const i of OWN) out[i] = d[i]; // no recording knows shoulder girdle and ribs
     return out;
   };
   raw(first, 0); raw(last, t.T);

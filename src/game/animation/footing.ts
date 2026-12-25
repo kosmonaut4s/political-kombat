@@ -15,8 +15,16 @@ const SKIM = 0.016, HURLED = 0.008;
 const PULL = 0.014, HIGHEST = 0.07, CLEAR = 0.018;
 /** metres per picture by which the place where a foot is put down may pull at it */
 const STRAY = 0.02;
+/** Seconds a foot looks ahead when a blow drives the body on: it does not wait until the leg behind it is stretched out. */
+const SOON = 0.07;
+/** how fast a leg that is stretched out drags its foot along, in metres per second and as a multiple of the speed of the body: until it has arrived the hips stay low */
+const DRAG = 2, HAUL = 1.4;
+/** metres it may be too far away for that; nobody does the splits for a blow */
+const SPLITS = 0.11;
 /** how fast a standing foot turns, in radians per second; on its ball, with the heel up, it does so four times as fast */
 const PIVOT = 9;
+/** metres between the middles of two shoes of different people, and from the ankle to the ball of a foot */
+const ROOM = 0.15, BALL = 0.13;
 /** how far a foot may point beside its direction before it is swung round at once, in radians */
 const LAG = 0.8;
 
@@ -56,11 +64,19 @@ export class Footing {
   dt = 0;
   /** metres the body moves per second, to land a step where it will be needed */
   speed = 0;
+  /** the same to the side */
+  drift = 0;
   /** how far the body may be away from a standing foot before it follows */
   reach = 0.1;
   airborne = false;
+  /** a blow drives the body on */
+  rush = false;
   /** somebody who stands or is pushed back: one foot always carries the body */
   stands = false;
+  /** the feet of an opponent, next to which these find a place, the side on which this body passes them, and the foot that is to hit them */
+  others: Footing | null = null;
+  side = 1;
+  kicks = -1;
   /** set for one picture when a foot scrapes or is put down: metres, for dust and sound */
   scrape = 0;
   private fresh = true;
@@ -90,7 +106,25 @@ export class Footing {
       const p = i ? r : l;
       wx[i] = this.x + p.x * c + p.z * s; wz[i] = this.z - p.x * s + p.z * c; wyaw[i] = p.yaw * D + this.yaw;
       hx[i] = this.x + p.hx * c + p.hz * s; hz[i] = this.z - p.hx * s + p.hz * c;
+      if (this.others && i !== this.kicks && p.y < 0.2) this.beside(i, this.others, 1 - p.y / 0.2);
     }
+  }
+  /** Nobody steps on somebody else's feet: a place that is taken moves aside, more to the side of the body than along the line. */
+  private beside(i: number, o: Footing, k: number): void {
+    const room = ROOM * this.scale, sx = Math.sin(wyaw[i]) * BALL * this.scale, sz = Math.cos(wyaw[i]) * BALL * this.scale;
+    let px = 0, pz = 0, most = 0;
+    for (const f of [o.l, o.r]) {
+      if (f.mode === 'air' && f.up > 0) continue;
+      const tx = Math.sin(f.yaw) * BALL * o.scale, tz = Math.cos(f.yaw) * BALL * o.scale;
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        const dx = wx[i] + sx * a - f.x - tx * b, dz = wz[i] + sz * a - f.z - tz * b, d = Math.hypot(dx, dz);
+        if (room - d <= most) continue;
+        most = room - d;
+        const nx = dx * 0.6, nz = dz + this.side * 0.05, l = Math.max(1e-4, Math.hypot(nx, nz));
+        px = (nx / l) * most; pz = (nz / l) * most;
+      }
+    }
+    wx[i] += px * k; wz[i] += pz * k;
   }
 
   hold(l: Step, r: Step): void {
@@ -116,7 +150,7 @@ export class Footing {
       }
       if (f.mode === 'air') f.mode = 'down';
       if (f.up > 0) this.raise(f, steps[i], 0, 0);
-      away[i] = Math.hypot(wx[i] - f.x, wz[i] - f.z); gone[i] = Math.hypot(hx[i] - f.x, hz[i] - f.z) - steps[i].far;
+      away[i] = Math.hypot(wx[i] + (this.rush ? this.speed * SOON : 0) - f.x, wz[i] - f.z); gone[i] = Math.hypot(hx[i] - f.x, hz[i] - f.z) - steps[i].far;
       // the foot turns on its ball, the heel swings round
       if (f.mode === 'down') {
         const turn = round(wyaw[i] - f.yaw), free = 1 + 3 * Math.min(1, Math.max(0, steps[i].pitch) / 30), d = Math.sign(turn) * Math.min(Math.abs(turn), (PIVOT * free + Math.max(0, Math.abs(turn) - LAG) * 60) * this.dt), ball = 0.13 * k;
@@ -134,27 +168,30 @@ export class Footing {
       f.mode = 'step'; f.t = 0; f.fx = f.x; f.fz = f.z; f.tx = wx[i]; f.tz = wz[i];
       f.len = Math.min(0.2, Math.max(0.11, 0.1 + away[i] * 0.3)); f.high = Math.min(0.075, 0.028 + away[i] * 0.12) * k; f.lift = alone && this.stands ? (SKIM + Math.max(0, Math.abs(this.speed) - 1.5) * HURLED) * k : f.high;
     }
+    const haul = (DRAG * k + HAUL * (Math.abs(this.speed) + Math.abs(this.drift))) * this.dt;
     for (const i of [0, 1]) {
       const f = feet[i], p = steps[i];
       if (f.mode === 'step') {
         f.t = Math.min(1, f.t + this.dt / f.len);
         const u = smooth(Math.min(1, f.t / ARRIVED)), ahead = Math.max(-0.1, Math.min(0.1, this.speed * (1 - f.t) * f.len * 0.7 + this.speed * 0.02));
         // a place that changes on the way is followed the less the closer the foot is to the ground; what is left takes another step
-        const ex = wx[i] + ahead - f.tx, ez = wz[i] - f.tz, e = Math.hypot(ex, ez), most = u < 1 ? (STRAY * k) / Math.max(0.05, u) + Math.abs(this.speed) * this.dt : 0, m = e > most ? most / e : 1;
+        const across = Math.max(-0.1, Math.min(0.1, this.drift * (1 - f.t) * f.len * 0.7)), quick = Math.abs(this.speed) + Math.abs(this.drift);
+        const ex = wx[i] + ahead - f.tx, ez = wz[i] + across - f.tz, e = Math.hypot(ex, ez), most = u < 1 ? (STRAY * k) / Math.max(0.05, u) + quick * this.dt : 0, m = e > most ? most / e : 1;
         f.tx += ex * m; f.tz += ez * m;
         f.x = f.fx + (f.tx - f.fx) * u; f.z = f.fz + (f.tz - f.fz) * u;
         // in a spin the foot does not fall behind by more than the hip can turn
         const turn = round(wyaw[i] - f.yaw), left = turn * (1 - Math.min(1, this.dt * 16));
         f.yaw += turn - Math.max(-LAG, Math.min(LAG, left));
         const dx = hx[i] - f.x, dz = hz[i] - f.z, d = Math.hypot(dx, dz), over = d - p.far;
-        if (over > 0) { f.x += (dx / d) * over; f.z += (dz / d) * over; if (!this.stands && Math.abs(this.speed) > 1) f.t = Math.min(f.t, TRAIL); }
+        if (over > 0) { const pull = Math.max(Math.min(over, haul), over - SPLITS * k) / d; f.x += dx * pull; f.z += dz * pull; if (!this.stands && Math.abs(this.speed) > 1) f.t = Math.min(f.t, TRAIL); }
         if (!this.stands || feet[1 - i].mode === 'down') f.lift = Math.min(f.high, f.lift + 0.7 * k * this.dt);
-        p.y = Math.max(p.y, f.lift * Math.sin(Math.PI * f.t) ** 0.8);
+        // toes that point down would brush over the ground
+        p.y = Math.max(p.y, (f.lift + ((feet[1 - i].mode === 'down' ? 0.05 : 0.015) * k * Math.min(30, Math.max(0, p.pitch))) / 30) * Math.sin(Math.PI * f.t) ** 0.8);
         p.pitch += 16 * Math.sin(Math.PI * Math.min(1, f.t * 1.25));
         if (f.t >= 1) f.mode = 'down';
       } else if (f.mode === 'down' && !this.stands) {
         const dx = wx[i] - f.x, dz = wz[i] - f.z, d = Math.hypot(dx, dz), over = d - SKID * k;
-        if (over > 0) { f.x += (dx / d) * over; f.z += (dz / d) * over; this.scrape += over; }
+        if (over > 0) { const pull = Math.max(Math.min(over, haul), over - SPLITS * k); f.x += (dx / d) * pull; f.z += (dz / d) * pull; this.scrape += pull; }
       }
       const x = f.x - this.x, z = f.z - this.z;
       p.x = x * c - z * s; p.z = x * s + z * c; p.yaw += (round(f.yaw - this.yaw - p.yaw * D)) / D;

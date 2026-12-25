@@ -30,6 +30,6 @@ export function contactPoint(a: Box, b: Box): { x: number; y: number } {
 export const activeHits = (f: FighterState, def: FighterDef): { h: HitDef; i: number }[] =>
   f.state !== 'ATTACKING' || !f.move
     ? []
-    : def.moves[f.move].hits.map((h, i) => ({ h, i })).filter(({ h, i }) => f.mf >= h.at && f.mf < h.at + h.dur && !(f.hitMask & (1 << i)));
+    : def.moves[f.move].hits.map((h, i) => ({ h, i })).filter(({ h, i }) => f.mf >= h.at && f.mf < h.at + h.dur && !(f.hitMask & (1 << i)) && (!h.then || f.contact > 0));
 
 export const projectileBox = (p: Projectile, d: ProjectileDef): Box => ({ x0: p.x - d.w / 2, x1: p.x + d.w / 2, y0: p.y - d.h / 2, y1: p.y + d.h / 2 });

@@ -2,7 +2,7 @@ import { type Bench, render, type Room, sweep, type Vowel, VOWELS } from './synt
 
 export type SfxId =
   | 'hitLight' | 'hitHeavy' | 'hitEnergy' | 'hitFire' | 'hitWind' | 'hitShock' | 'hitMetal' | 'block' | 'armor' | 'whiffLight' | 'whiffHeavy'
-  | 'jump' | 'land' | 'fall' | 'dodge' | 'grab' | 'tech' | 'parry' | 'special' | 'spawn' | 'expire' | 'teleport' | 'heal' | 'buff' | 'noEnergy'
+  | 'jump' | 'land' | 'fall' | 'dodge' | 'grab' | 'tech' | 'parry' | 'special' | 'ultimate' | 'spawn' | 'expire' | 'teleport' | 'heal' | 'buff' | 'noEnergy'
   | 'ko' | 'cheer' | 'ooh' | 'uiMove' | 'uiConfirm' | 'uiBack' | 'uiError' | 'uiStart' | 'finisherStart' | 'finisherHit' | 'thunder' | 'cameraFlash'
   | 'gong' | 'tick' | 'whoosh' | 'combo';
 
@@ -172,6 +172,16 @@ export const SFX: Record<SfxId, Recipe> = {
       for (const [r, g] of [[1, 0.42], [1.5, 0.32], [2, 0.26]] as const) b.tone({ type: 'sawtooth', f: sweep(82 * r * f, 220 * r * f, 0.32), dur: 0.42, shape: 'swell', attack: 0.3, gain: g, lp: sweep(500, 4200, 0.32), q: 5, wet: 0.2 });
       b.noise({ dur: 0.4, gain: 0.45, shape: 'swell', attack: 0.3, bp: sweep(600, 4200, 0.34), q: 1.3, wet: 0.2 });
       b.tone({ f: sweep(120, 58, 0.2), dur: 0.42, gain: 0.4 });
+    },
+  },
+  // a stab that stops everything, then a swell that carries through the preparation up to the blow
+  ultimate: {
+    seconds: 2.6, variants: 1, level: 0.86, priority: 2, room: 'space', build(b) {
+      b.tone({ f: [[0, 150], [0.1, 62], [0.9, 38]], dur: 1, gain: 0.7, drive: 2.2 });
+      b.metal({ f: 196, ratios: PLATE, dur: 1.5, gain: 0.2, wet: 0.35 });
+      for (const f of [73.42, 110, 146.83]) b.ensemble(3, 11, { type: 'sawtooth', f, dur: 0.75, gain: 0.34, attack: 0.008, lp: [[0, 5200], [0.18, 1500], [0.7, 320]], q: 3, drive: 1.5, wet: 0.25 });
+      for (const [f, to] of [[73.42, 146.83], [110, 220], [146.83, 293.66]] as const) b.ensemble(2, 13, { type: 'sawtooth', f: [[0, f], [0.35, f], [1.2, to]], at: 0.12, dur: 1.3, attack: 1.1, shape: 'swell', gain: 0.26, lp: sweep(260, 5200, 1.2), q: 4, wet: 0.25 });
+      b.noise({ at: 0.1, dur: 1.25, gain: 0.5, shape: 'rise', bp: sweep(420, 6400, 1.2), q: 1.2, wet: 0.3 });
     },
   },
   spawn: {

@@ -64,6 +64,42 @@ test('pause stops the fight, the menu inside it works', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('skill lab: the moves of the effect lab run in the training, stop at their contact and give the fight back', async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press('Enter');
+  await page.getByTestId('menu').getByText('Training', { exact: true }).click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-arena').click();
+  await live(page);
+  await ready(page);
+  await page.getByTestId('open-lab').click();
+  const lab = page.getByTestId('skill-lab'), phase = page.getByTestId('lab-phase');
+  await expect(lab).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.hud')).toBeHidden(); await expect(page.getByTestId('training')).toBeHidden();
+  await expect(lab.locator('[data-move]')).toHaveCount(16);
+  // a key starts its move, and it runs through all three phases to the end
+  await page.keyboard.press('3');
+  await expect(page.getByTestId('lab-move')).toHaveText('Schwarzfels-Schlag');
+  await expect(phase).toHaveText('Kontakt'); await expect(phase).toHaveText('Bereit', { timeout: 30_000 });
+  // a button does the same; the picture of the contact stands still
+  await page.getByRole('button', { name: 'Regler' }).click({ trial: true });
+  if (!(await page.getByRole('button', { name: 'Kontaktbild halten' }).isVisible())) await page.getByRole('button', { name: 'Regler' }).click();
+  await page.getByRole('button', { name: 'Kontaktbild halten' }).click();
+  await lab.locator('[data-move=torDerEinheit]').click();
+  await expect(phase).toHaveText('Kontaktbild');
+  const still = await state(page); await page.waitForTimeout(400); expect((await state(page)).frame).toBe(still.frame);
+  await page.getByTestId('lab-pause').click();
+  await expect(phase).toHaveText('Bereit', { timeout: 30_000 });
+  // Escape leads back to the training, not to the pause menu, and the fighters obey again
+  await page.keyboard.press('Escape');
+  await expect(lab).toBeHidden(); await expect(page.getByTestId('pause-menu')).toBeHidden(); await expect(page.getByTestId('training')).toBeVisible();
+  await ready(page); const hp = (await state(page)).f[1].hp;
+  await page.keyboard.press('KeyK');
+  await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
+  expect(errors).toEqual([]);
+});
+
 test('training shows hit boxes and skeleton while the fight goes on', async ({ page }) => {
   const errors = await open(page);
   await page.keyboard.press('Enter');

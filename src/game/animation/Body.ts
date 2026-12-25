@@ -12,6 +12,8 @@ import { mirrorPose, P, POSE_SIZE, type Pose } from './pose';
 import type { PoseRig } from './PoseRig';
 import type { Zone } from './reflex';
 import { type Grip, type Lead, Slack } from './slack';
+import { Spring } from './springs';
+import { gripOf, HOLDS, type Hold, prepareThrow, type ThrowId, throwOf, throwWay } from './throws';
 import { type Obstacle, Tool } from './tool';
 
 export interface ViewTransform {
@@ -44,6 +46,7 @@ export interface BodyFrame {
 /** What the simulation says about a blow. */
 export interface Impact { x: number; y: number; dmg: number; heavy: boolean; level: HitLevel }
 
+const way = { on: 0, left: 0 };
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x); };
 const LIMBS: Limb[] = ['hand_l', 'hand_r', 'foot_l', 'foot_r'];
@@ -56,11 +59,15 @@ const HANDS: Partial<Record<FighterState['state'], Grip>> = {
 };
 const FEET: Partial<Record<FighterState['state'], Grip>> = { LAUNCHED: [15, 0.5, 1], KNOCKDOWN: [16, 0.6, 2], DEFEAT: [20, 0.8, 0], GRABBED: [14, 0.6, 1], JUMPING: [26, 0.8, 0] };
 /** metres the body may be away from a standing foot before it takes a step */
-const REACH: Partial<Record<FighterState['state'], number>> = { IDLE: 0.09, WALKING: 0.24, RUNNING: 0.3, ATTACKING: 0.17, HITSTUN: 0.12, BLOCKSTUN: 0.13, DIZZY: 0.16, VICTORY: 0.12, DODGING: 0.16 };
+const REACH: Partial<Record<FighterState['state'], number>> = { IDLE: 0.09, WALKING: 0.24, RUNNING: 0.3, ATTACKING: 0.17, HITSTUN: 0.12, BLOCKSTUN: 0.13, DIZZY: 0.13, VICTORY: 0.12, DODGING: 0.16 };
 /** states in which somebody stands, or is pushed back without leaving the ground */
 const STANDS: ReadonlySet<FighterState['state']> = new Set(['GETTING_UP', 'IDLE', 'CROUCHING', 'BLOCKING', 'HITSTUN', 'BLOCKSTUN', 'DIZZY']);
 /** distance between the middles of two heads, in metres, below which both lean back */
 const HEADS = 0.27;
+/** how far two who stand close to each other move out of one line, and at which distance */
+const LANE = { from: 1.3, over: 0.4, wide: 0.13 };
+/** metres a side step goes to the side */
+const ASIDE = 0.58;
 /** metres a fist or foot stays with the place it has hit when that is knocked away */
 const FOLLOW = 0.14;
 /** from this distance on a body is looked for, in metres */
@@ -69,7 +76,7 @@ const NEAR = 0.16;
 const PLACES: Record<Exclude<Spot, 'shin' | 'ankle'>, readonly [joint: string, up: number, front: number, depth: number]> = {
   face: ['head', -0.015, 0.03, 0.08], jaw: ['head', -0.055, 0.03, 0.07], chin: ['head', -0.09, 0.05, 0.03], chest: ['spine_03', 0.04, 0.03, 0.11], belly: ['spine_01', 0.06, 0.03, 0.11],
 };
-const p0 = new Vector3(), p1 = new Vector3(), low = new Vector3(), n = new Vector3(), dir = new Vector3(), q0 = new Quaternion();
+const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), way3 = new Vector3(), way4 = new Vector3(), way5 = new Vector3(), low = new Vector3(), n = new Vector3(), dir = new Vector3(), q0 = new Quaternion();
 const vectors = (): Record<Limb, Vector3> => ({ hand_l: new Vector3(), hand_r: new Vector3(), foot_l: new Vector3(), foot_r: new Vector3() });
 /** blows whose hand does not strike itself: the elbow or the shoulder does */
 const SHORT = new Set(['elbow', 'shoulder']);
@@ -82,9 +89,13 @@ export class Body implements Lead {
   readonly slack = new Slack();
   /** hammer, club or whatever else is swung with both hands */
   readonly tool = new Tool();
-  /** interpolated position on stage */
+  /** interpolated position on stage; `z`, towards the camera, only for side steps, the fight goes on along one line */
   x = 0;
   y = 0;
+  z = 0;
+  private readonly sideways = new Spring();
+  private lane = 0;
+  private readonly side: 1 | -1;
   readonly height: number;
   readonly eye: number;
   facing: 1 | -1;
@@ -93,7 +104,7 @@ export class Body implements Lead {
   private ends = vectors();
   private yaw: number;
   private group: Object3D;
-  private root: Object3D;
+  root: Object3D;
   private cfg: CharacterConfig;
   private def: FighterDef;
   /** the pose as it goes to the skeleton */
@@ -123,6 +134,9 @@ export class Body implements Lead {
   /** share by which the blow is kept short because the opponent is closer than it reaches, and metres the hips stay behind so that the leg has room to unfold */
   private short = 0;
   private room = 0;
+  /** metres the shoulder leans back because the fist has been stopped too close to it for the arm to bend that far */
+  private tight = 0;
+  private cramped = 0;
   /** metres by which somebody who strikes from above comes down further than the simulation says, so that fist or foot arrive */
   private sink = 0;
   /** landing on the opponent: how firmly both feet stand on the shoulders, 0..1, how far the body goes along to be above them, and how much deeper it has to come */
@@ -137,10 +151,22 @@ export class Body implements Lead {
   /** false until the body has been placed for the first time */
   private ready = false;
   private limb: Limb | null = null;
-  /** height at which the guard has to catch a blow, and how much it still does */
+  /** the line on which a blow comes to the guard: its height, how far it is to the left of the body, and how much the arms go there */
   private guardY = 0;
+  private guardX = 0;
   private guard = 0;
-  private hold = 0;
+  /** how far ahead of the hands of a guard a fist has been stopped by them; null while it is not */
+  private stay: number | null = null;
+  /** the throw this body takes part in, as thrower or as the one who is held, and how far it has got in frames */
+  private thrown: { id: ThrowId; held: boolean; t: number } | null = null;
+  private readonly role: { id: ThrowId; held: boolean; t: number } = { id: 'shove', held: false, t: 0 };
+  /** metres the throw takes the body away from its place in the fight, and what it was away when the hands closed */
+  private readonly off = { x: new Spring(), z: new Spring() };
+  private readonly was = { x: 0, z: 0 };
+  /** metres somebody who is struck gives way because the other one stands too close */
+  private crowded = 0;
+  /** how this figure throws */
+  readonly throws: ThrowId;
   /** the raised hand of a counter, and whoever holds a limb of this body */
   readonly catch = new Catch();
   private captor: Body | null = null;
@@ -158,9 +184,10 @@ export class Body implements Lead {
   /** `group` stands on the stage, `root` inside it is turned and holds the skeleton. */
   constructor(cfg: CharacterConfig, def: FighterDef, rig: PoseRig, height: number, side: 0 | 1, group: Object3D, root: Object3D) {
     this.anim = new Animator(cfg, def);
+    this.throws = throwOf(cfg.id);
     this.cfg = cfg; this.def = def;
     this.rig = rig; this.height = height; this.eye = height * 0.93; this.group = group; this.root = root;
-    this.facing = side ? -1 : 1;
+    this.facing = side ? -1 : 1; this.side = side ? -1 : 1;
     this.yaw = (this.facing * Math.PI) / 2;
     this.feet.scale = rig.scale;
     rig.lead = this;
@@ -179,25 +206,29 @@ export class Body implements Lead {
 
   update(i: BodyFrame) {
     const { cur: f, prev, alpha, df, dt, time } = i, xf = i.transform, { root, group, feet, slack, rig } = this;
-    const jump = this.moved || (xf.visible && !this.seen) || Math.abs(f.x - prev.x) > 0.5, a = i.freeze > 0 || jump ? 1 : alpha, was = this.x;
+    // whoever is taken hold of is at once where the hands want them; on the picture they are pulled there
+    const seized = f.state === 'GRABBED' && !i.scene, jump = this.moved || (xf.visible && !this.seen) || (Math.abs(f.x - prev.x) > 0.5 && !seized), a = i.freeze > 0 || jump || seized ? 1 : alpha, was = this.x;
     this.moved = false; this.seen = xf.visible;
     this.x = prev.x + (f.x - prev.x) * a;
     this.y = prev.y + (f.y - prev.y) * a;
     this.y -= Math.min(this.sink, this.y * 0.6);
     this.x += this.aside;
     this.comeDown(f, prev, jump, df > 0 ? dt : 0);
+    this.partner(f, i, was, jump, df > 0 ? dt : 0);
     this.passed = dt; this.f = f; this.foe = i.foe?.ready && !i.scene ? i.foe : null;
     if (f.facing !== this.facing) { this.facing = f.facing; this.anim.flip(); }
-    const want = (this.facing * Math.PI) / 2;
+    this.stepAside(f, a, jump || !!i.scene, df > 0 ? dt : 0);
+    // whoever stands beside the line of attack still faces the other one
+    const off = this.foe ? this.foe.z - this.z : 0, want = (this.facing * Math.PI) / 2 - this.facing * Math.atan2(off, Math.max(0.7, Math.abs(i.target.x - this.x)));
     this.yaw = jump ? want : damp(this.yaw, want, 17, dt);
-    if (jump) { feet.reset(); slack.reset(); rig.settle(); this.catch.drop(); }
+    if (jump) { feet.reset(); slack.reset(); rig.settle(); this.catch.drop(); for (const l of LIMBS) this.fix[l].set(0, 0, 0); }
 
-    const carries = !!this.foe && this.foe.perch > 0.5, shake = i.freeze > 0 && !carries && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN') ? Math.sin(time * 190) * Math.min(0.03, 0.007 * i.freeze) : 0;
+    const carries = !!this.foe && this.foe.perch > 0.5, shake = i.freeze > 0 && !carries && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN') ? Math.sin(time * 190) * Math.min(0.013, 0.004 * i.freeze) : 0;
     const dist = Math.max(0.5, Math.abs(i.target.x - this.x));
     const gaze = Math.max(-22, Math.min(22, (Math.atan2(this.eye + this.y - i.target.eye, dist) * 180) / Math.PI)) * 0.75;
-    const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, gaze });
+    const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, thrown: this.thrown, gaze, near: dist });
 
-    group.position.set(this.x + shake + xf.x, this.y + xf.y, xf.z);
+    group.position.set(this.x + shake + xf.x, this.y + xf.y, this.z + xf.z);
     root.rotation.set(0, this.yaw + xf.yaw, 0);
     root.position.set(0, 0, 0);
     if (xf.pitch) {
@@ -216,20 +247,27 @@ export class Body implements Lead {
     rig.floor = level ? -(this.y + xf.y) : -Infinity;
     rig.ground = plain ? feet : null;
     if (!plain) feet.reset();
-    feet.x = this.x + shake + xf.x; feet.z = xf.z; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
+    feet.x = this.x + shake + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
-    feet.reach = i.scene ? 0.12 : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
+    feet.reach = i.scene ? 0.12 : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && !f.side && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
+    feet.rush = !!m?.drive;
+    feet.others = i.foe && !i.scene && !this.thrown && this.y < 0.05 && i.foe.y < 0.05 && Math.abs(i.foe.x - this.x) < 1.5 ? i.foe.feet : null; feet.side = this.side;
+    feet.kicks = m && this.limb?.startsWith('foot') ? (this.limb === 'foot_r' ? 1 : 0) : -1;
     slack.at(root.matrixWorld); slack.dt = flow;
     const as = i.scene ? FLUNG[i.scene.clip] : f.state;
     slack.hands = (as && HANDS[as]) ?? CALM; slack.feet = (as && FEET[as]) ?? CALM; slack.most = as === 'LAUNCHED' || as === 'KNOCKDOWN' ? 0.45 : 0.28;
     this.strike(f, m, i, flow);
+    this.cover(f, i.dt);
 
     if (this.facing < 0) mirrorPose(this.shown, pose); else this.shown.set(pose);
     this.seize(m, i);
     this.giveWay(this.shown, jump);
     this.reachOut(this.shown);
     this.wield(m, f, i);
+    for (const l of LIMBS) this.extra[l].set(0, 0, 0);
     rig.apply(this.shown, dt);
+    // now that the joints are bent it shows whether something has got into the opponent after all: then once more, with the goals moved out
+    if (this.foe && this.touches(this.foe)) { slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt); }
     if (this.tool.k > 0) { const o = this.foe && Math.abs(this.foe.x - this.x) < 2.3 ? this.foe : null; this.tool.meet(this.grip(p1), root.matrixWorld, i.dt * 60, o && o.solid, o ? o.joint('neck_01', low) : low); }
     for (const s of SIDES) { slack.reached('hand', s, rig.arms[s].wrist, this.push[`hand_${s}`]); slack.reached('foot', s, rig.legs[s].ankle, this.push[`foot_${s}`]); }
     group.updateMatrixWorld(true);
@@ -239,6 +277,43 @@ export class Body implements Lead {
     }
     this.ready = true;
     if (flow > 0) for (const l of LIMBS) { this.joint(l, p0); this.speed[l].copy(p0).sub(this.ends[l]).divideScalar(flow); this.ends[l].copy(p0); }
+  }
+
+  /** A side step leaves the line of attack and comes back to it, faster out than back. */
+  private stepAside(f: FighterState, a: number, jump: boolean, dt: number) {
+    const s = this.sideways, t = f.sf - 1 + a, out = f.state === 'DODGING' && f.side && t < 19;
+    if (jump) s.reset(); else s.step(out ? f.side * ASIDE * this.rig.scale : 0, out ? 19 : 8.5, out ? 0.9 : 1, dt);
+    // both show their chests to the camera, so both have the same leg in front: close to each other these two would need the same place
+    const near = this.foe && !this.thrown && !this.catch.ready && !this.foe.catch.ready ? smooth((LANE.from - Math.abs(this.foe.x - this.x)) / LANE.over) : 0;
+    this.lane = jump ? near : damp(this.lane, near, 9, dt);
+    this.z = (Math.abs(s.x) < 1e-4 ? 0 : s.x) + this.off.z.x + this.side * LANE.wide * this.lane * this.rig.scale;
+  }
+
+  /** A throw moves both bodies away from their places in the fight. When the hands have let go, they come back to them while the one flies and the other straightens up. */
+  private partner(f: FighterState, i: BodyFrame, was: number, jump: boolean, dt: number) {
+    const { off, role: p } = this, foe = i.foe, held = f.state === 'GRABBED', runs = !i.scene && !jump && !!foe && (held || (f.state === 'ATTACKING' && f.move === 'throw')), began = this.thrown?.held === held;
+    if (jump) { off.x.reset(); off.z.reset(); }
+    // the simulation keeps whoever is held at arm's length and lets go of them a little further away: on the picture they do not jump there
+    if (held && runs && foe.f) this.x = foe.f.x + foe.f.facing * 0.62;
+    if (!runs) {
+      if (this.thrown?.held && !jump) { const flies = f.vx * 60; off.x.x = was + flies * dt - this.x; off.x.v = 0; }
+      this.thrown = null;
+      // whoever is struck from very close by gives way, so that there is room for two pairs of legs
+      const by = foe?.f?.state === 'ATTACKING' && foe.f.move ? foe.def.moves[foe.f.move].anim : null, hit = !i.scene && !jump && by && by !== 'powerup' && by !== 'throw' && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN');
+      if (foe && hit && this.ready) this.crowded = clamp(this.crowded + clamp((SHORT.has(by) ? 0.56 : 0.64) * this.rig.scale - Math.abs(foe.joint('pelvis', p0).x - this.joint('pelvis', p1).x), -0.03, 0.05), 0, 0.24);
+      else this.crowded = 0;
+      off.x.step(-f.facing * this.crowded, hit ? 24 : 8, 1, i.freeze > 0 && hit ? i.dt : dt); off.z.step(0, 8, 1, dt); this.x += off.x.x;
+      return;
+    }
+    if (!began) { prepareThrow(held ? foe.throws : this.throws, foe.anim.stance, this.anim.stance); this.was.x = was - this.x; this.was.z = off.z.x; }
+    p.id = held ? foe.throws : this.throws; p.held = held; p.t = Math.max(0, (held ? f.sf : f.mf) - 1 + (i.freeze > 0 ? 1 : i.alpha));
+    this.thrown = p;
+    throwWay(p.id, held, p.t, way);
+    // ahead of the thrower, who looks the other way than the one who is held
+    const k = smooth(p.t / 8), on = held ? -f.facing * (way.on - 0.62) : f.facing * way.on, x = this.was.x * (1 - k) + on * (held ? k : 1), z = this.was.z * (1 - k) - way.left * (held ? k : 1);
+    if (dt > 0) { off.x.v = clamp((x - off.x.x) / dt, -7, 7); off.z.v = clamp((z - off.z.x) / dt, -7, 7); }
+    off.x.x = x; off.z.x = z;
+    this.x += x;
   }
 
   /** Something swung with both hands leads them. */
@@ -287,20 +362,28 @@ export class Body implements Lead {
     p[P.hipZ] -= this.back * 0.35; p[P.spP] -= this.back * 62; p[P.hdP] += this.back * 24;
   }
 
+  /** The arms of a guard go to where the blow is coming and close around that line. */
+  private cover(f: FighterState, dt: number) {
+    const foe = this.foe, up = f.state === 'BLOCKING' || f.state === 'BLOCKSTUN';
+    if (!up || !foe || foe.home <= 0 || !foe.limb || foe.spot === 'shin' || foe.spot === 'ankle') return;
+    const to = p0.copy(foe.target).applyMatrix4(this.slack.inverse), fresh = this.guard <= 0;
+    this.guard = Math.max(this.guard, smooth(foe.home * 1.4));
+    this.guardY = fresh ? foe.target.y : damp(this.guardY, foe.target.y, 30, dt); this.guardX = fresh ? to.x : damp(this.guardX, to.x, 30, dt);
+  }
+
   /** Which limb strikes, how exactly it is led, and whether it is to reach the opponent. */
   private strike(f: FighterState, m: MoveDef | undefined, i: BodyFrame, flow: number) {
     const { slack } = this, mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : i.alpha));
     slack.firm.l = slack.firm.r = 0; this.limb = null; this.rig.striker = null;
     this.guard = Math.max(0, this.guard - flow * 5);
-    if (!m) { this.touch = Math.max(0, this.touch - flow * 9); this.touching = false; this.hold = 0; this.alight(null, 0, i); this.homeIn(null, 0, 0, i.dt); return; }
+    if (!m) { this.touch = Math.max(0, this.touch - flow * 9); this.touching = false; this.alight(null, 0, i); this.homeIn(null, 0, 0, i.dt); return; }
     const stroke = m.hits.length ? strokeOf(m, mf) : 0, main = strikingLimb(m, this.cfg), l = otherHand(m, stroke) ? OTHER[main] : main, limb = this.facing < 0 ? OTHER[l] : l, t = timing(m), firm = smooth((mf - t.s + 6) / 4) * (1 - smooth((mf - t.s - t.a) / 7));
     // two hands on one thing move as one
     slack.firm.l = limb === 'hand_l' || m.prop ? firm : 0; slack.firm.r = limb === 'hand_r' || m.prop ? firm : 0;
     if (limb.startsWith('hand') && mf < t.s + t.a + 6) this.rig.striker = limb.slice(-1) as Side;
     // feet that come down from above are not led along the stage
     if (m.kind !== 'throw' && !m.prop && !m.projectile && m.anim !== 'stomp') this.limb = limb;
-    this.hold = m.kind === 'throw' ? smooth(mf / 5) * (1 - smooth((mf - t.s) / 4)) : 0;
-    if (this.foe && (this.hold === 0 || mf < 1)) this.crossed = (this.joint('upperarm_l', p0).z < this.joint('upperarm_r', p1).z) !== (this.foe.joint('upperarm_l', p0).z < this.foe.joint('upperarm_r', p1).z);
+    if (this.foe && (m.kind !== 'throw' || mf < 1)) this.crossed = (this.joint('upperarm_l', p0).z < this.joint('upperarm_r', p1).z) !== (this.foe.joint('upperarm_l', p0).z < this.foe.joint('upperarm_r', p1).z);
     this.touch = this.touching && (i.freeze > 0 || mf < t.s + t.a + 2) ? Math.min(1, this.touch + i.dt * 26) : Math.max(0, this.touch - flow * 9);
     if (this.touch === 0) this.touching = false;
     this.alight(m, mf, i);
@@ -346,7 +429,7 @@ export class Body implements Lead {
       const size = this.rig.scale, foot = !!this.limb?.startsWith('foot'), rises = spot === 'chin', air = f.y > 0;
       this.spot = spot; this.kicks = foot; this.stopped = foe.catch.ready && spot !== 'shin' && spot !== 'ankle';
       this.high = foot && !this.stopped && spot !== 'shin' && spot !== 'ankle';
-      const straight = foot || rises, top = this.y + size * (foot ? 1.45 : rises ? 1.75 : 1.56), most = foot ? 0.16 : m.kind === 'light' ? 0.2 : 0.28, reach = reachOf(m) * size, drive = advance(m, h, mf, (foe.f.x - f.x) * facing);
+      const straight = foot || rises, top = this.y + size * (foot ? 1.45 : rises ? 1.75 : 1.56), most = foot ? 0.18 : m.kind === 'light' ? (SHORT.has(m.anim) ? 0.3 : 0.2) : 0.28, reach = reachOf(m) * size, drive = advance(m, h, mf, (foe.f.x - f.x) * facing);
       // metres that the arm or the leg does not reach by itself; upwards or downwards it does not get as far
       const lack = () => { const arm = 0.56 * size, off = straight ? 0 : Math.min(arm * 0.8, Math.abs(Math.min(this.target.y, top) - this.y - 1.28 * size)); return (this.target.x - this.x) * facing - drive - this.deep - reach + arm - Math.sqrt(arm * arm - off * off); };
       this.deep = this.stopped ? foe.offer(spot, this.x, this.target) : foe.part(spot, this.x, this.target);
@@ -365,7 +448,8 @@ export class Body implements Lead {
         way = foot ? clamp(this.lunge + miss * 0.4, 0, 0.16) : 0.2 * k;
       } else {
         this.target.y = Math.min(this.target.y, top);
-        const miss = lack(), back = 1 - smooth(late / 9);
+        // a guard is met before the body behind it: the attacker does not have to come as close
+        const miss = lack() - (foe.guards && !this.stopped && !foot ? 0.14 * size : 0), back = 1 - smooth(late / 9);
         way = clamp(miss, 0, most) * smooth((d + 7) / 7) * back;
         bent = clamp(-miss / reach, 0, 0.55) * smooth((d + 9) / 7) * back;
       }
@@ -403,6 +487,8 @@ export class Body implements Lead {
     const l = this.lunge;
     // with the opponent close by the hips stay behind and the trunk leans back. A kick from the crouch has the other leg in the way
     if (this.room > 0) { p[P.hipZ] -= this.room; p[P.spP] -= this.room * 45; }
+    this.tight = clamp(this.tight + clamp((this.limb && this.home > 0 ? this.cramped : -0.1) * 0.5, -1.4 * this.passed, 5.5 * this.passed), 0, 0.26); this.cramped = -0.1;
+    if (this.tight > 0) { p[P.hipZ] -= this.tight * 0.75; p[P.spP] -= this.tight * 60; }
     if (l < 0.002) return;
     if (this.kicks) { p[P.hipZ] += l * 0.95; p[P.spP] -= l * 24; return; }
     if (this.y > 0.02) { p[P.hipP] += l * 90; p[P.spP] += l * 40; return; }
@@ -413,26 +499,125 @@ export class Body implements Lead {
 
   // ---------------------------------------------------------------- the rig asks for the last word on every limb
   hand(s: Side, goal: Vector3) {
-    const { foe, guard, hold, facing } = this, limb: Limb = `hand_${s}`;
-    if (guard > 0) goal.y += clamp(this.guardY - this.y - goal.y, -0.22, 0.14) * smooth(guard);
-    this.slack.hand(s, goal);
-    if (this.arrested(goal, limb, 0.05)) return;
-    // an upright palm: the wrist is below and behind the place where it meets the blow
-    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, p1.copy(this.catch.at).add(p0.set(-0.045 * facing, -0.085, 0).multiplyScalar(this.rig.scale)), this.catch.reach); return; }
-    if (foe && hold > 0) {
-      // hands lie on the shoulders of whoever is held
-      goal.applyMatrix4(this.slack.place);
-      const to = foe.joint(`upperarm_${this.crossed ? (s === 'l' ? 'r' : 'l') : s}`, p0);
-      to.x -= facing * 0.07; to.y -= 0.05;
-      goal.lerp(to, hold).applyMatrix4(this.slack.inverse);
-      return;
+    const { foe, guard, thrown, facing } = this, limb: Limb = `hand_${s}`;
+    if (guard > 0) {
+      const k = smooth(guard), size = this.rig.scale;
+      // the wrists cross the line of the blow a little above it, so that it meets both forearms
+      goal.y += clamp(this.guardY - this.y + 0.05 * size - goal.y, -0.26 * size, 0.14 * size) * k;
+      goal.x += clamp(this.guardX + (s === 'l' ? 0.05 : -0.05) * size - goal.x, -0.16 * size, 0.16 * size) * k;
     }
-    this.meet(goal, limb, this.rig.limbs?.fist[s].r ?? 0.05);
+    this.slack.hand(s, goal);
+    if (this.arrested(goal, limb, 0.05)) { this.moveOut(goal, limb); return; }
+    // an upright palm: the wrist is below and behind the place where it meets the blow
+    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, p1.copy(this.catch.at).add(p0.set(-0.036 * facing, -0.078, 0).multiplyScalar(this.rig.scale)), this.catch.reach); return; }
+    if (foe && thrown && !thrown.held) {
+      const g = gripOf(thrown.id, (s === 'l') === facing > 0 ? 'l' : 'r', thrown.t);
+      if (g && g.k > 0) goal.applyMatrix4(this.slack.place).lerp(this.holdOn(foe, g.at, s, p0), g.k).applyMatrix4(this.slack.inverse);
+    }
+    const fist = this.rig.limbs?.fist[s].r ?? 0.05;
+    if (foe && thrown) this.push[limb].set(0, 0, 0); else this.meet(goal, limb, fist);
+    if (foe) this.keepOut(foe, goal, limb, fist * 0.85); else this.fix[limb].set(0, 0, 0);
+    if (this.limb === limb && !(this.f?.move && SHORT.has(this.def.moves[this.f.move].anim))) this.cramped = 0.3 * this.rig.scale - goal.distanceTo(this.rig.joint(`upperarm_${s}`));
+  }
+  /** What keeps this limb out of the opponent changes only as fast as somebody could move it, so that nothing jumps from one side of them to the other. */
+  private keepOut(foe: Body, goal: Vector3, limb: Limb, r: number) {
+    const fix = this.fix[limb], was = way4.copy(goal).applyMatrix4(this.slack.place);
+    this.stopAt(foe, goal, limb, r); this.moveOut(goal, limb);
+    const by = way5.copy(goal).applyMatrix4(this.slack.place).sub(was).sub(fix), l = by.length(), most = (this.limb === limb ? 24 : 13 + 1.2 * this.speed[limb].length()) * this.passed;
+    if (l > most && this.passed > 0) by.multiplyScalar(most / l);
+    fix.add(by); goal.copy(was).add(fix).applyMatrix4(this.slack.inverse);
+  }
+  private readonly fix = vectors();
+  /**
+   * No limb goes through the opponent: on its way from the shoulder or the hip it stops where it meets them, and from there it goes on
+   * along their surface as far as it gets towards its goal.
+   */
+  private stopAt(foe: Body, goal: Vector3, limb: Limb, r: number) {
+    const { trunk } = foe.rig;
+    if (!trunk || Math.abs(foe.x - this.x) > 1.7) return;
+    const { place, inverse } = this.slack, into = foe.slack.inverse, to = p2.copy(goal).applyMatrix4(place).add(this.tip[limb]).applyMatrix4(into), from = this.joint(`${limb.startsWith('hand') ? 'upperarm' : 'thigh'}_${limb.slice(-1)}`, low).applyMatrix4(into), long = from.distanceTo(to);
+    if (long < 0.02) return;
+    let t = 0, free = foe.gap(from, r);
+    // a shoulder or a hip that touches them already starts from their surface, otherwise the limb would come out on the far side
+    if (free < 0) { foe.pushOut(from, r); free = foe.gap(from, r); }
+    let out = free > -0.01;
+    for (let k = 0; k < 24; k++) {
+      if (out && free < 0.004) break;
+      if (t >= 1) return;
+      t = Math.min(1, t + Math.max(out ? 0.01 : 0.03, free * 0.95) / long);
+      free = foe.gap(way3.copy(from).lerp(to, t), r); out ||= free > 0.004;
+    }
+    const p = way3;
+    // a blow ends at the arms of a guard, it does not look for a way around them
+    if (!foe.guards || this.limb !== limb) { for (let k = 0; k < 4; k++) { p.lerp(to, 0.5); foe.pushOut(p, r); } foe.pushOut(p, r); }
+    goal.copy(p.applyMatrix4(foe.root.matrixWorld).sub(this.tip[limb])).applyMatrix4(inverse);
+  }
+  /** Metres by which a hand or a foot is moved because hand, forearm, shin or shoe were inside the opponent. */
+  private readonly extra = vectors();
+  private touches(foe: Body): boolean {
+    const { limbs, joints: { pos, turn } } = this.rig, into = foe.slack.inverse, k = this.rig.scale;
+    if (!limbs || !foe.rig.trunk || Math.abs(foe.x - this.x) > 1.7) return false;
+    let any = false;
+    const look = (limb: Limb, at: Vector3, r: number, share: number) => {
+      at.applyMatrix4(this.root.matrixWorld);
+      const q = p2.copy(at).applyMatrix4(into);
+      const arms = foe.guards && limb !== this.limb && limb !== this.caught;
+      if (foe.gap(q, r, arms) > -0.012) return;
+      foe.pushOut(q, r, arms);
+      q.applyMatrix4(foe.root.matrixWorld).sub(at);
+      // the shortest way out may lead through them to the far side: then it goes back to where the limb comes from
+      const back = this.joint(`${limb.startsWith('hand') ? 'upperarm' : 'thigh'}_${limb.slice(-1)}`, way4).sub(at);
+      if (q.dot(back) < 0) {
+        back.setLength(0.04); q.set(0, 0, 0);
+        for (let i = 0; i < 7; i++) { q.add(back); if (foe.gap(way5.copy(at).add(q).applyMatrix4(into), r, arms) > -0.012) break; }
+      }
+      // what strikes may press into them a little: it must not end in the air in front of them
+      q.multiplyScalar((limb === this.limb ? 0.78 : 1) / share);
+      if (q.lengthSq() > this.extra[limb].lengthSq()) { this.extra[limb].copy(q); any = true; }
+    };
+    for (const s of SIDES) {
+      const hand = `hand_${s}` as const, foot = `foot_${s}` as const, f = limbs.fist[s];
+      look(hand, p0.copy(f.c).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!), f.r * 0.85, 1);
+      for (const t of [0.4, 0.75]) look(hand, p0.copy(pos.get(`lowerarm_${s}`)!).lerp(pos.get(hand)!, t), 0.035 * k, 0.5 + t / 2);
+      // in a throw the legs go where it takes them, hooked into one another
+      if (this.caught !== foot && !this.thrown && this.perch <= 0 && !(this.rig.legs[s].free <= 0)) {
+        look(foot, p0.copy(pos.get(foot)!), 0.045 * k, 1); look(foot, p0.copy(pos.get(foot)!).lerp(pos.get(`ball_${s}`)!, 0.8), 0.035 * k, 1);
+        const sole = limbs.sole[s];
+        for (const [part, joint] of [[sole.foot, foot], [sole.toe, `ball_${s}`]] as const) for (const x of part) look(foot, p0.copy(x).applyQuaternion(turn.get(joint)!).add(pos.get(joint)!), 0, 1);
+        for (const t of [0.4, 0.75]) look(foot, p0.copy(pos.get(`calf_${s}`)!).lerp(pos.get(foot)!, t), 0.045 * k, 0.5 + t / 2);
+      }
+    }
+    return any;
+  }
+  private moveOut(goal: Vector3, limb: Limb) { const e = this.extra[limb]; if (e.lengthSq() > 0) goal.applyMatrix4(this.slack.place).add(e).applyMatrix4(this.slack.inverse); }
+  /** Are the arms up to stop a blow? */
+  private get guards(): boolean { return this.f?.state === 'BLOCKING' || this.f?.state === 'BLOCKSTUN'; }
+  /** Moves a ball that has got into this body to the nearest place outside, in the body's own space. */
+  private pushOut(p: Vector3, r: number, guards = this.guards) {
+    const { trunk, legs, arms } = this.rig, deep = trunk!.clear(p, r, n);
+    if (deep > 0) p.addScaledVector(n, deep);
+    for (const s of SIDES) {
+      for (const c of legs[s].solid) { const d = inCapsule(c, p, r, n); if (d > 0) p.addScaledVector(n, d); }
+      if (guards) for (const c of arms[s].solid) { const d = inCapsule(c, p, r, n); if (d > 0) p.addScaledVector(n, d); }
+    }
+  }
+  /** Where a hand that holds on to the opponent is. */
+  private holdOn(foe: Body, at: Hold, s: Side, out: Vector3): Vector3 {
+    const k = foe.rig.scale, [joint, wide, near, up] = HOLDS[at], mine = this.crossed ? (s === 'l' ? 'r' : 'l') : s;
+    if (at === 'hand') foe.joint(`hand_${foe.facing > 0 ? 'l' : 'r'}`, out);
+    else {
+      foe.joint(at === 'shoulder' ? `${joint}_${mine}` : joint, out);
+      if (wide) { foe.joint(`upperarm_${mine}`, p1).sub(foe.joint(`upperarm_${mine === 'l' ? 'r' : 'l'}`, p2)); out.addScaledVector(p1.normalize(), wide * k); }
+    }
+    this.joint('spine_03', p1).sub(out); p1.y = 0;
+    if (near) out.addScaledVector(p1.normalize(), near * k);
+    out.y += up * k;
+    return out;
   }
   foot(s: Side, ankle: Vector3, free: number) {
     this.slack.foot(s, ankle, free);
     if (this.perch > 0) this.take(ankle, `foot_${s}`, this.perches[s], this.perch);
-    else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0); else if (!this.arrested(ankle, `foot_${s}`, 0.055)) this.meet(ankle, `foot_${s}`, 0.055);
+    else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0); else if (!this.arrested(ankle, `foot_${s}`, 0.055)) { this.meet(ankle, `foot_${s}`, 0.055); if (this.foe && !this.thrown?.held) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); else this.fix[`foot_${s}`].set(0, 0, 0); }
   }
   /** Is this limb in the hand of the opponent? Then it is where that hand is. */
   private arrested(goal: Vector3, limb: Limb, r: number): boolean {
@@ -462,10 +647,15 @@ export class Body implements Lead {
       // what is in the way stops everything; once the blow has landed only the place it is meant for counts
       const wall = strikes && led > 0 && (this.touching || this.stopped) ? null : foe.ahead(at, dir, r, this.f?.state === 'LAUNCHED' ? -0.75 : -0.42, strikes && led === 0 && this.touch > 0 ? 0.24 : 0);
       if (led > 0) {
-        const mean = (target.x - at.x) * facing - this.deep - r, guards = foe.f?.state === 'BLOCKING' || foe.f?.state === 'BLOCKSTUN';
+        const mean = (target.x - at.x) * facing - this.deep - r, { guards } = foe;
         const there = clamp((this.stopped ? null : foe.ahead(at, dir, r, mean - (guards ? 0.34 : 0.16), mean + 0.2)) ?? mean, -0.9, 0.6) * led;
         now += wall !== null && wall < 0 ? Math.min(wall, there) : there;
       } else if (wall !== null) now += wall > 0 ? wall * this.touch : wall;
+      if (strikes) {
+        // once the arms of a guard have stopped it, it does not slip through between them while they give way
+        const arms = this.touching && foe.f?.state === 'BLOCKSTUN' && !this.stopped ? (foe.joint('hand_l', p1).x + foe.joint('hand_r', p2).x) / 2 : null, tip = at.x + facing * now;
+        if (arms === null) this.stay = null; else if (this.stay === null) this.stay = Math.min((tip - arms) * facing, 0.02 * size); else now = Math.min(now, (arms - at.x) * facing + this.stay);
+      }
     }
     // a blow stops where it meets something; other limbs are brushed aside, and all of them come back only as fast as they can follow
     now = strikes ? clamp(now, was - 16 * dt, was + 10 * dt) : clamp(now, was - 5 * dt, was + 2.6 * dt);
@@ -485,18 +675,20 @@ export class Body implements Lead {
     return null;
   }
   /** Distance of a ball to this body, in the body's own space. Beyond 16 centimetres it is only known to be more than that. */
-  private gap(q: Vector3, r: number): number {
-    const { rig, f } = this;
+  private gap(q: Vector3, r: number, arms = this.guards || this.catch.ready): number {
+    const { rig } = this;
     if (!rig.trunk || !rig.limbs) return NEAR;
     let least = Math.min(NEAR, rig.trunk.distance(q) - r);
     const look = (list: readonly Capsule[]) => { for (const c of list) least = Math.min(least, NEAR - inCapsule(c, q, r + NEAR, n)); };
     look(rig.legs.l.solid); look(rig.legs.r.solid);
     // hands that hang or gesticulate are pushed aside, those of a guard or a counter stop the blow
-    if (f?.state === 'BLOCKING' || f?.state === 'BLOCKSTUN' || this.catch.ready) { look(rig.arms.l.solid); look(rig.arms.r.solid); }
+    if (arms) { look(rig.arms.l.solid); look(rig.arms.r.solid); }
     return least;
   }
 
   // ---------------------------------------------------------------- events
+  /** the last blow this body has felt: place on the stage, direction and strength, and how many there have been */
+  readonly shove = { at: new Vector3(), dir: new Vector3(), power: 0, n: 0 };
   /** A blow has landed on this body. `by` is the body it came from; without one, or from far away, it was something thrown. */
   struck(e: Impact, by: Body | null) {
     // a blow that was led somewhere has hit there, everything else where the simulation says
@@ -507,14 +699,22 @@ export class Body implements Lead {
     if (by && by.perch > 0.3) dir.set(-this.facing * 0.15, -1, 0);
     else if (by && limb && Math.abs(by.x - this.x) < 2) { const s = by.speed[limb], l = s.length(); if (l > 1) dir.multiplyScalar(0.55).addScaledVector(s, 0.8 / l); }
     dir.normalize();
-    this.anim.onHit({ zone, power: clamp(0.22 + e.dmg / 125, 0.36, 1.45), x: -dir.z, y: dir.y, z: dir.x * this.facing }, e.heavy);
+    const power = clamp(0.22 + e.dmg / 125, 0.36, 1.45), { shove } = this;
+    shove.at.set(led ? by.target.x : e.x, y, led ? by.target.z : 0); shove.dir.copy(dir); shove.power = power; shove.n++;
+    this.anim.onHit({ zone, power, x: -dir.z, y: dir.y, z: dir.x * this.facing }, e.heavy, !!(by?.f?.move && by.def.moves[by.f.move]?.flash));
   }
   /** The guard has caught a blow. */
-  blocked(e: Pick<Impact, 'y' | 'heavy'>) { this.guard = 1; this.guardY = clamp(e.y * (this.height / 1.75), 0.7, this.height * 0.9); this.anim.onBlock(e.heavy ? 1.1 : 0.6); }
+  blocked(e: Pick<Impact, 'y' | 'heavy'>) { this.guard = 1; if (!(this.foe && this.foe.home > 0.3)) { this.guardY = clamp(e.y * (this.height / 1.75), 0.7, this.height * 0.9); this.guardX = 0; } this.anim.onBlock(e.heavy ? 1.15 : 0.6, clamp((this.guardY / this.height - 0.45) / 0.4)); }
   /** The raised hand has stopped a blow of `by`: it holds the fist or the foot. Returns the place on the stage. */
   catches(by: Body): Vector3 {
     const c = this.catch, m = by.f?.move ? by.def.moves[by.f.move] : undefined, limb = by.limb, swung = by.tool.k > 0;
-    if (limb) { by.joint(limb, p0).add(by.tip[limb]); p0.x += by.facing * 0.05; if (by.stopped) p0.lerp(c.at, by.home); } else if (swung) p0.copy(by.tool.touched ? by.tool.touch : c.at); else this.joint('spine_03', p0).x += this.facing * 0.3;
+    if (limb) {
+      by.joint(limb, p0).add(by.tip[limb]);
+      // where the hand waits for it, but no further away than arm or leg are long
+      const from = by.joint(`${limb.startsWith('hand') ? 'upperarm' : 'thigh'}_${limb.slice(-1)}`, p1), long = p0.distanceTo(from) - 0.02;
+      p0.x += by.facing * 0.035; if (by.stopped) p0.lerp(c.at, by.home);
+      if (p0.distanceTo(from) > long) p0.sub(from).setLength(long).add(from);
+    } else if (swung) p0.copy(by.tool.touched ? by.tool.touch : c.at); else this.joint('spine_03', p0).x += this.facing * 0.3;
     // legs that come along the ground cannot be held, and an elbow or a shoulder only for a moment
     const holds = limb && p0.y - this.y > 0.6 * this.rig.scale && !(m && SHORT.has(m.anim));
     if (holds) { c.close(p0); by.captor = this; by.caught = limb; } else c.at.copy(p0);

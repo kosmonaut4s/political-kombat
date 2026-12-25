@@ -1,0 +1,63 @@
+/* skill lab in the training: what is said about a move above, playing and the sixteen moves below, the knobs at the side, the stage free in the middle */
+[data-lab] > .hud { display: none; }
+.lab { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+.lab > * { position: absolute; pointer-events: auto; }
+.lab-head { top: calc(var(--safe-t) + 1rem); left: calc(var(--safe-l) + 1.3rem); width: min(27rem, 44vw); pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 14px rgb(0 0 0 / 0.85); }
+.lab-head .title { margin-block: 0.12em; font-size: clamp(1.5rem, 5vh, 2.7rem); }
+.lab-note { font-size: 0.92rem; line-height: 1.35; }
+.lab-top { top: calc(var(--safe-t) + 0.9rem); right: calc(var(--safe-r) + 1.1rem); align-items: center; }
+.lab-rate { padding-inline: 0.7em; font-size: 0.86rem; font-variant-numeric: tabular-nums; color: var(--color-mute); text-shadow: 0 1px 2px #000; }
+.lab .seg button[aria-pressed='false'], .lab .seg button:not([aria-pressed]) { color: var(--color-paper); background: rgb(35 39 48 / 0.9); }
+.lab .seg button:hover { filter: brightness(1.3); }
+
+.lab-dock { --gap: 1rem; inset: auto 0 0; display: grid; gap: 0.45rem; padding: 0.55rem calc(var(--safe-r) + var(--gap)) calc(var(--safe-b) + 0.7rem) calc(var(--safe-l) + var(--gap)); background: linear-gradient(180deg, rgb(8 9 12 / 0.6), rgb(8 9 12 / 0.92) 30%); }
+.lab-play { display: flex; align-items: center; gap: 1.2rem; }
+.lab-play .seg button { min-height: 36px; }
+.lab-line { flex: 1; display: flex; align-items: center; gap: 0.8rem; }
+.lab-line .label { min-width: 6.6em; font-size: 0.95rem; }
+.lab-line meter { flex: 1; height: 7px; appearance: none; background: #343944; border: 0; }
+.lab-line meter::-webkit-meter-bar { height: 7px; background: #343944; border: 0; border-radius: 0; }
+.lab-line meter::-webkit-meter-optimum-value { background: var(--color-gold); border-radius: 0; }
+.lab-line meter::-moz-meter-bar { background: var(--color-gold); border-radius: 0; }
+
+.lab-moves { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.lab-move { display: grid; align-content: center; gap: 0.12rem; min-height: 46px; padding: 0.2rem 0.5rem; overflow: hidden; font-family: var(--font-cond); font-weight: 600; font-size: clamp(0.8rem, 1.12vw, 1.06rem); line-height: 1.05; text-align: left; white-space: nowrap; text-overflow: ellipsis; background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 15%, #1c1f27), #14161c); border-top: 3px solid var(--hue); }
+.lab-move small { display: flex; align-items: center; gap: 0.45em; font-size: 0.74em; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-mute); }
+.lab-move kbd { display: inline-grid; place-items: center; min-width: 1.55em; height: 1.35em; font: inherit; color: #15171c; background: var(--hue); }
+.lab-move:hover { filter: brightness(1.35); }
+.lab-move[aria-pressed='true'] { color: #111318; background: var(--hue); }
+.lab-move[aria-pressed='true'] small { color: rgb(17 19 24 / 0.78); }
+.lab-move[aria-pressed='true'] kbd { background: #111318; color: var(--hue); }
+.lab-move:focus-visible { outline-offset: -3px; }
+
+.lab-knobs { top: calc(var(--safe-t) + 4.1rem); right: calc(var(--safe-r) + 1.1rem); bottom: calc(var(--safe-b) + 10.8rem); width: 19.5rem; padding: 0.2rem 0.9rem 0.9rem; background: rgb(13 15 20 / 0.86); border-top: 1px solid #5a5f6b; }
+.lab-knobs h3 { margin: 0.9rem 0 0.4rem; font-size: 0.86rem; color: var(--color-gold); }
+.lab-knobs .seg button { min-height: 34px; padding-inline: 0.65em; font-size: 0.88rem; letter-spacing: 0.02em; }
+.lab-knob { display: grid; grid-template-columns: 1fr auto; font-size: 0.94rem; }
+.lab-knob output { font-variant-numeric: tabular-nums; color: var(--color-mute); }
+.lab-knob .range { grid-column: 1 / -1; height: 26px; }
+
+/* upright: four columns of moves, which make room for the knobs, so that the stage stays free */
+@media (max-aspect-ratio: 11/10) {
+  .lab-head { width: auto; right: calc(var(--safe-r) + 1.3rem); top: calc(var(--safe-t) + 4rem); }
+  .lab-dock { --gap: 0.5rem; }
+  .lab-play { flex-direction: column; align-items: stretch; gap: 0.4rem; }
+  .lab-play .seg { flex-wrap: nowrap; } .lab-play .seg button { flex: 1 1 auto; min-height: 40px; padding-inline: 0.3em; font-size: clamp(0.74rem, 3.3vw, 1.05rem); letter-spacing: 0; }
+  .lab-moves { grid-template-columns: repeat(4, minmax(0, 1fr)); height: 13.2rem; }
+  .lab-move { font-size: clamp(0.68rem, 2.9vw, 1rem); padding-inline: 0.35rem; }
+  .lab-knobs { inset: auto calc(var(--safe-r) + 0.5rem) calc(var(--safe-b) + 0.7rem) calc(var(--safe-l) + 0.5rem); width: auto; height: 13.2rem; z-index: 1; background: rgb(13 15 20 / 0.97); }
+}
+/* phones held sideways: the play buttons go up beside the name, so that only two low rows cover the stage */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .lab-head { top: calc(var(--safe-t) + 0.35rem); left: calc(var(--safe-l) + 0.8rem); width: 30vw; }
+  .lab-head .label { font-size: 0.7rem; } .lab-head .title { font-size: 1.25rem; } .lab-note { display: none; }
+  .lab-top { top: calc(var(--safe-t) + 0.4rem); right: calc(var(--safe-r) + 0.6rem); } .lab-rate { display: none; }
+  .lab-play { position: fixed; top: calc(var(--safe-t) + 0.4rem); right: calc(var(--safe-r) + 8.9rem); flex-direction: column-reverse; align-items: stretch; gap: 0.2rem; }
+  .lab-play .seg, .lab-top.seg { flex-wrap: nowrap; } .lab-play .seg button, .lab-top button { min-height: 38px; padding-inline: 0.6em; font-size: 0.82rem; letter-spacing: 0.01em; }
+  .lab-line { padding: 0.12rem 0.5rem; background: rgb(8 9 12 / 0.66); } .lab-line .label { font-size: 0.74rem; min-width: 5.4em; }
+  .lab-dock { --gap: 0.5rem; padding-block: 0.3rem calc(var(--safe-b) + 0.35rem); }
+  .lab-moves { gap: 3px; }
+  .lab-move { min-height: 38px; padding: 0.1rem 0.35rem; font-size: clamp(0.62rem, 1.52vw, 0.86rem); border-top-width: 2px; }
+  .lab-knobs { top: calc(var(--safe-t) + 3.4rem); bottom: calc(var(--safe-b) + 6rem); right: calc(var(--safe-r) + 0.6rem); width: min(19rem, 44vw); }
+  .lab-knobs h3 { margin-top: 0.5rem; }
+}

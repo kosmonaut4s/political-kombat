@@ -1,6 +1,6 @@
 import {
   type BufferGeometry, BufferAttribute, BufferGeometry as Geometry, CircleGeometry, type Color, CustomBlending, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InstancedMesh,
-  InterleavedBufferAttribute, Matrix4, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector3,
+  InterleavedBufferAttribute, Matrix4, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, type PerspectiveCamera, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, type Texture, Vector3,
 } from 'three';
 import { markActor } from '@/game/rendering/PlanarReflection';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -19,8 +19,17 @@ export const jag = (i: number, j: number): number => { const v = Math.sin(i * 12
 /** Premultiplied, so one shader can add light and cover what is behind it at the same time. */
 const mixed = { transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, premultipliedAlpha: true } as const;
 
+export interface SheetOptions {
+  /** a thing instead of light: it covers what is behind it */
+  solid?: boolean;
+  /** print on its surface */
+  map?: Texture;
+  /** a translucent thing that still hides what is drawn behind it later on */
+  write?: boolean;
+}
+
 /** All instances of one shape, drawn with a single call. Filled anew for every picture. */
-class Sheets {
+export class Sheets {
   readonly mesh: Mesh;
   private n = 0;
   private data: Float32Array;
@@ -28,14 +37,14 @@ class Sheets {
   private geo = new InstancedBufferGeometry();
   private cap: number;
 
-  constructor(shape: BufferGeometry, cap: number, fragmentShader: string, order: number, solid = false) {
+  constructor(shape: BufferGeometry, cap: number, fragmentShader: string, order: number, o: SheetOptions = {}) {
     this.cap = cap; this.data = new Float32Array(cap * STRIDE);
     this.buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); this.buf.setUsage(DynamicDrawUsage);
     this.geo.index = shape.index;
     for (const k of ['position', 'uv', 'normal']) this.geo.setAttribute(k, shape.attributes[k]);
     for (const [i, k] of ['iR0', 'iR1', 'iR2', 'iCol', 'iPar', 'iExt'].entries()) this.geo.setAttribute(k, new InterleavedBufferAttribute(this.buf, 4, i * 4));
     this.geo.instanceCount = 0;
-    this.mesh = new Mesh(this.geo, new ShaderMaterial({ uniforms: { tN: { value: noiseTexture() } }, vertexShader: SHEET_VERT, fragmentShader, ...(solid ? { side: DoubleSide } : mixed) }));
+    this.mesh = new Mesh(this.geo, new ShaderMaterial({ uniforms: { tN: { value: noiseTexture() }, ...(o.map ? { tMap: { value: o.map } } : {}) }, vertexShader: SHEET_VERT, fragmentShader, ...(o.solid ? { side: DoubleSide } : mixed), ...(o.write ? { depthWrite: true } : {}), ...(o.map ? { defines: { PRINT: '' } } : {}) }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.mesh.visible = false;
   }
   draw(p: P3, q: Quaternion, sx: number, sy: number, sz: number, c: Color, a: number, time: number, seed: number, z = 0, w = 0, ext: readonly number[] = NONE) {
@@ -44,6 +53,13 @@ class Sheets {
     for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) d[o + i * 4 + k] = e[k * 4 + i];
     d[o + 12] = c.r; d[o + 13] = c.g; d[o + 14] = c.b; d[o + 15] = a; d[o + 16] = time; d[o + 17] = seed; d[o + 18] = z; d[o + 19] = w;
     for (let i = 0; i < 4; i++) d[o + 20 + i] = ext[i];
+  }
+  /** The same by its two edges instead of turn and size, for flat things that point anywhere. */
+  span(x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, c: Color, a: number) {
+    if (this.n >= this.cap || a < 0.005) return;
+    const d = this.data, o = this.n++ * STRIDE; d.fill(0, o, o + STRIDE);
+    d[o] = ax; d[o + 1] = bx; d[o + 3] = x; d[o + 4] = ay; d[o + 5] = by; d[o + 7] = y; d[o + 8] = az; d[o + 9] = bz; d[o + 11] = z;
+    d[o + 12] = c.r; d[o + 13] = c.g; d[o + 14] = c.b; d[o + 15] = a;
   }
   begin() { this.n = 0; }
   finish() {
@@ -122,12 +138,12 @@ class Rocks {
     }
     this.heat = new InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     g.setAttribute('aHeat', this.heat); g.computeVertexNormals();
-    const mat = new MeshStandardMaterial({ color: '#37343a', roughness: 0.82, metalness: 0.08, flatShading: true });
+    const mat = new MeshStandardMaterial({ color: '#1f1d22', roughness: 0.78, metalness: 0.1, flatShading: true });
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.tN = { value: noiseTexture() };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aHeat; varying vec4 vHeat; varying vec3 vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = aHeat; vRock = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vHeat; varying vec3 vRock; uniform sampler2D tN;')
-        .replace('#include <emissivemap_fragment>', 'vec4 rn = texture2D( tN, vRock.xy * 0.3 + vRock.z * vec2( 0.21, 0.17 ) + vHeat.a );\ndiffuseColor.rgb *= 0.45 + 1.0 * rn.b;\ntotalEmissiveRadiance += vHeat.rgb * ( 1.0 - smoothstep( 0.01, 0.15, rn.a ) ) * ( 0.4 + 2.6 * rn.r );');
+        .replace('#include <emissivemap_fragment>', 'vec4 rn = texture2D( tN, vRock.xy * 0.3 + vRock.z * vec2( 0.21, 0.17 ) + vHeat.a );\ndiffuseColor.rgb *= 0.45 + 1.0 * rn.b;\ntotalEmissiveRadiance += vHeat.rgb * ( 1.0 - smoothstep( 0.01, 0.17, rn.a ) ) * ( 0.6 + 3.4 * rn.r );');
     };
     mat.customProgramCacheKey = () => 'pk-rock';
     this.mesh = new InstancedMesh(g, mat, cap);
@@ -200,7 +216,7 @@ export class Kit {
   gain = 1;
   private plane = new PlaneGeometry(2, 2);
   private quad = { ring: this.sheet(this.plane, 40, RING, 26), glow: this.sheet(this.plane, 28, GLOW, 29), flame: this.sheet(new PlaneGeometry(1, 1), 14, FLAME, 27), burst: this.sheet(this.plane, 10, BURST, 28), crack: this.sheet(this.plane, 6, CRACK, 3), cone: this.sheet(new PlaneGeometry(1, 1), 4, CONE, 24) };
-  private body = { helix: this.sheet(helix(), 14, RIBBON, 25), shield: this.sheet(dome(), 6, SHIELD, 28), bubble: this.sheet(new SphereGeometry(1, 40, 24), 3, BUBBLE, 28), crystal: this.sheet(crystal(), 90, CRYSTAL, 21), leaf: this.sheet(leaf(), 80, LEAF, 0, true) };
+  private body = { helix: this.sheet(helix(), 14, RIBBON, 25), shield: this.sheet(dome(), 6, SHIELD, 28), bubble: this.sheet(new SphereGeometry(1, 40, 24), 3, BUBBLE, 28), crystal: this.sheet(crystal(), 90, CRYSTAL, 21), leaf: this.sheet(leaf(), 120, LEAF, 0, true) };
   private sheets = [...Object.values(this.quad), ...Object.values(this.body)];
   private strips: Strips;
   private rocks: Rocks;
@@ -208,12 +224,12 @@ export class Kit {
   constructor(q: QualityProfile) {
     this.density = Math.min(1.15, q.particles); this.layers = q.id === 'LOW' ? 2 : q.id === 'MEDIUM' ? 3 : 4;
     this.strips = new Strips(q.id === 'LOW' ? 700 : 1600, 27);
-    this.rocks = new Rocks(72, q.shadow > 0);
+    this.rocks = new Rocks(112, q.shadow > 0);
     for (const s of this.sheets) this.group.add(s.mesh);
     this.group.add(this.strips.mesh, this.rocks.mesh);
     markActor(this.group);
   }
-  private sheet(g: BufferGeometry, cap: number, frag: string, order: number, solid = false) { return new Sheets(g, cap, frag, order, solid); }
+  private sheet(g: BufferGeometry, cap: number, frag: string, order: number, solid = false) { return new Sheets(g, cap, frag, order, { solid }); }
 
   /** number of small parts for this quality level */
   count(n: number): number { return Math.max(1, Math.round(n * this.density)); }

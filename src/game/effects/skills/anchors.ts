@@ -30,6 +30,8 @@ export function limbEnd(body: Body, l: Limb, anim: string | undefined, armed: bo
   const limb = body.facing < 0 ? OPPOSITE[l] : l, s = limb.slice(-1);
   // whoever lands on somebody does so with both feet
   if (anim === 'stomp') { body.joint('foot_l', out).lerp(body.joint('foot_r', v), 0.5); out.y -= 0.07; return out; }
+  // arms that are thrown wide do not touch anybody, the light in front of the chest does
+  if (anim === 'powerup') { body.joint('spine_03', out).x += body.facing * 0.5; return out; }
   if (anim === 'shoulder') { body.joint(`upperarm_${s}`, out).x += body.facing * 0.08; return out; }
   if (armed && body.tool.k > 0 && limb.startsWith('hand')) return body.toolEnd(out);
   const hand = limb.startsWith('hand');

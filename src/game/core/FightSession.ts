@@ -6,11 +6,13 @@ import type { CameraFeel } from '@/game/camera/FightCamera';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter } from '@/game/characters/roster';
 import type { CharacterConfig } from '@/game/characters/types';
-import { cloneState, createMatch, step } from '@/game/combat/sim';
+import { cloneState, createMatch, perform, step } from '@/game/combat/sim';
 import { Btn, type MatchRules, type MatchState, type SimEnv, type SimEvent } from '@/game/combat/types';
+import { WORLD_IDS } from '@/game/effects/world/moves';
 import { input } from '@/game/input/InputManager';
 import { FightView } from '@/game/rendering/FightView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
+import { giveBack, lend, SkillLab } from './SkillLab';
 
 export type Control = 'human' | 'cpu' | 'dummy';
 export type DummyMode = 'stand' | 'crouch' | 'jump' | 'block' | 'cpu';
@@ -60,6 +62,9 @@ export class FightSession {
   private overFrames = 0;
   private held = 0;
   private disposed = false;
+  private calm = false;
+  /** Training: while it is open, the skill lab decides when the simulation takes a step. */
+  lab: SkillLab | null = null;
   /** last masks, shown by the input display in training */
   readonly inputs: [number, number] = [0, 0];
 
@@ -74,7 +79,7 @@ export class FightSession {
   }
 
   async load(o: SessionOptions): Promise<void> {
-    const { players, arena } = this.config;
+    const { players, arena } = this.config; this.calm = o.reducedMotion;
     this.view = await FightView.create(this.gr, {
       arena, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
       fighters: [{ cfg: this.configs[0], def: this.env.def[0], outfit: players[0].outfit }, { cfg: this.configs[1], def: this.env.def[1], outfit: players[1].outfit }],
@@ -90,6 +95,7 @@ export class FightSession {
     audio.music(this.view.meta.music, 0.8);
     this.view.onEvents([{ t: 'phase', phase: this.state.phase, round: 1 }], this.state);
     this.observer?.onFrame(this.state, [{ t: 'phase', phase: this.state.phase, round: 1 }]);
+    this.gr.onResize = () => { if (this.lab) this.lab.refresh(); else if (this.paused) this.redraw(); };
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -110,14 +116,39 @@ export class FightSession {
     this.observer?.onFrame(this.state, ev);
   }
 
+  /** `pocket`: a phone, which may be slower before the lab leaves anything out. */
+  async openLab(pocket: boolean): Promise<SkillLab | null> {
+    if (this.lab) return this.lab;
+    const { env, view } = this, { moves } = env.def[0], own = WORLD_IDS.map((id) => moves[lend(env.def[0], id)]);
+    const stage = await view.openLab([...own, ...own.flatMap((m) => (m.counterInto ? [moves[m.counterInto]] : []))]), { world } = view.skills;
+    if (this.disposed) return null;
+    const lab = new SkillLab({
+      env, quality: world.kit.level, state: () => this.state,
+      buttons: (s, i) => this.partner(s, i),
+      place: (x0, x1) => { this.reset(); const [a, b] = this.state.f; a.x = x0; b.x = x1; a.facing = x0 < x1 ? 1 : -1; b.facing = x0 < x1 ? -1 : 1; this.prev = cloneState(this.state); },
+      perform: (who, id) => { perform(this.state, who, id, env); this.react(this.state.events, this.state); },
+      step: (masks) => { this.advance(masks); return this.state.events; },
+      move: (alpha, frames, body, effect) => view.advance(this.prev, this.state, alpha, frames, body, effect),
+      tune: (t) => { world.tune(t); world.kit.use(t.quality, t.particles, t.light); },
+      picture: (p) => { stage.show(p, world.met(p.move)?.at); }, release: () => world.release(), cover: (below, right) => stage.cover(below, right),
+    }, this.calm, pocket);
+    this.lab = lab; lab.clear(); return lab;
+  }
+  /** Back to the training. */
+  closeLab() { if (!this.lab) return; this.lab = null; this.slow = 0; this.view.closeLab(); giveBack(this.env.def[0]); this.reset(); }
+
   private mask(i: 0 | 1, human: [number, number]): number {
     const p = this.config.players[i];
     if (p.control === 'human') return human[i];
     if (p.control === 'cpu' || this.dummy === 'cpu') return this.ai[i]!.next(this.state, i, this.env);
+    return this.partner(this.state, i);
+  }
+  /** What the training partner presses. */
+  private partner(s: MatchState, i: 0 | 1): number {
     switch (this.dummy) {
       case 'crouch': return Btn.DOWN;
-      case 'jump': return this.state.frame % 50 < 4 ? Btn.UP : 0;
-      case 'block': return Btn.BLOCK | (this.state.f[i ? 0 : 1].crouch ? Btn.DOWN : 0);
+      case 'jump': return s.frame % 50 < 4 ? Btn.UP : 0;
+      case 'block': return Btn.BLOCK | (s.f[i ? 0 : 1].crouch ? Btn.DOWN : 0);
       default: return 0;
     }
   }
@@ -129,6 +160,10 @@ export class FightSession {
     const s = this.state, pressed = human[0] | human[1], fresh = pressed & ~this.held;
     this.held = pressed;
     if ((s.phase === 'intro' && s.pf > 20 || s.phase === 'finisher' && s.pf > 45) && fresh & ATTACKS) masks[0] |= Btn.SKIP;
+    this.advance(masks);
+  }
+  private advance(masks: [number, number]) {
+    const s = this.state;
     this.inputs[0] = masks[0]; this.inputs[1] = masks[1];
     this.prev = cloneState(s);
     step(s, masks, this.env);
@@ -159,6 +194,7 @@ export class FightSession {
     const ms = Math.min(100, now - this.last);
     this.last = now;
     this.gr.tick(now);
+    if (this.lab) { this.lab.aspect = this.gr.aspect; if (this.lab.run(ms / 1000)) this.view.draw(); return; }
     let scale = 1;
     if (this.slow > 0) { this.slow -= ms / 1000; scale = this.slowScale + (1 - this.slowScale) * Math.max(0, 1 - this.slow * 5) ** 2; }
     const frames = (ms / FRAME) * scale;
@@ -169,11 +205,11 @@ export class FightSession {
     this.view.render(this.prev, this.state, this.acc, frames, (ms / 1000) * scale);
   };
 
-  /** Draws the current state once, for example after a resize while paused. */
+  /** Draws the current state once: a canvas that changes its size while the fight is paused is empty. */
   redraw() { this.view.render(this.prev, this.state, 1, 0, 0); }
 
   dispose() {
-    this.disposed = true;
+    this.disposed = true; this.gr.onResize = null;
     cancelAnimationFrame(this.raf);
     input.end();
     this.view?.dispose();

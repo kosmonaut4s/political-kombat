@@ -5,6 +5,7 @@ import { attackClip, sceneClip, type Timing } from '@/game/animation/clips';
 import { sampleAct } from '@/game/animation/life';
 import { loadMotion, motion, sampleMotion } from '@/game/animation/motion';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
+import { STANCES, stanceOf } from '@/game/animation/stances';
 import { CharacterModel, NEUTRAL_FACE, type Expression } from '@/game/characters/CharacterModel';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter } from '@/game/characters/roster';
@@ -51,19 +52,20 @@ async function shot(s: Shot): Promise<string> {
   for (const d of dots.splice(0)) d.removeFromParent();
   for (const [i, it] of s.items.entries()) {
     const base = getCharacter(it.id);
-    const c = it.model || it.look ? { ...base, model: it.model ?? base.model, look: { ...base.look, ...it.look } } : base;
+    const c = it.model || it.look ? { ...base, model: it.model ?? base.model, look: { ...base.look, ...it.look } as typeof base.look } : base;
     const k = `${it.id}#${i}#${it.model ?? ''}`;
     let m = cache.get(k);
     if (!m) { m = await CharacterModel.load(c, it.outfit ?? 0, PROFILES[s.quality ?? 'HIGH']); cache.set(k, m); }
     m.setOutfit(it.outfit ?? 0);
     if (it.pose) pose.set(it.pose);
+    else if (it.clip === 'guard') pose.set(STANCES[stanceOf(c)]);
     else if (it.act) { const m = motion(it.act)!; (m.kind === 'act' ? sampleAct : sampleMotion)(pose, m, it.f ?? 0); }
-    else if (it.anim) { const [st, a, r] = it.time ?? [10, 4, 16]; sampleClip(pose, attackClip(it.anim, c.stance, { s: st, a, r, T: st + a + r }), it.f ?? st); }
+    else if (it.anim) { const [st, a, r] = it.time ?? [10, 4, 16]; sampleClip(pose, attackClip(it.anim, stanceOf(c), { s: st, a, r, T: st + a + r }), it.f ?? st); }
     else if (it.move) {
       const mv = buildFighterDef(c).moves[it.move];
       const t: Timing = { s: mv.startup, a: mv.active, r: mv.recovery, T: mv.startup + mv.active + mv.recovery };
-      sampleClip(pose, attackClip(mv.anim, c.stance, t), it.f ?? mv.startup);
-    } else sampleClip(pose, sceneClip(it.clip ?? 'stand', c.stance), it.f ?? 0);
+      sampleClip(pose, attackClip(mv.anim, stanceOf(c), t), it.f ?? mv.startup);
+    } else sampleClip(pose, sceneClip(it.clip ?? 'stand', stanceOf(c)), it.f ?? 0);
     const { trunk } = m.rig;
     if (it.raw) { m.rig.trunk = null; m.rig.limits = false; }
     m.setPose(pose, !!it.mirror);

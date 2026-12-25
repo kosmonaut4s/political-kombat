@@ -5,10 +5,13 @@ import { FIGURES } from './figures';
 import { AZURE, block, riposte, rock, spiral } from './given';
 import { FLOOR } from './kit';
 import type { Anchors, Look } from './look';
+import { ULTIMATE_LOOKS } from './ultimates';
 import { Quaternion, Vector3 } from 'three';
 
-export const LOOKS: Record<LookId, Look> = { block, spiral, rock, riposte, ...FIGURES };
+export const LOOKS: Record<LookId, Look> = { block, spiral, rock, riposte, ...FIGURES, ...ULTIMATE_LOOKS };
 export const lookOf = (m: Pick<MoveDef, 'look'> | undefined): Look | undefined => (m?.look ? LOOKS[m.look] : undefined);
+/** The blow a counter ends in, also when the skill lab has lent it to somebody else. */
+export const isAnswer = (m: Pick<MoveDef, 'id'>): boolean => m.id.endsWith('answer');
 
 const mid = new Vector3(), at = new Vector3(), way = new Vector3(), Z = new Vector3(0, 0, 1), turn = new Quaternion(), RAGE = tint('#ff3a22', '#ffd0a0', '#7a0a18');
 

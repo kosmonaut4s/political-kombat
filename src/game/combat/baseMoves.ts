@@ -24,7 +24,7 @@ export const BASE_MOVES: Record<string, MoveDef> = Object.fromEntries(
     { id: 'jp', name: 'Sprungschlag', kind: 'air', anim: 'airpunch', startup: 6, active: 24, recovery: 30, hits: [hit(6, 24, { dmg: 62, box: box(0.05, 0.76, 0.74, 1.4), level: 'overhead', hitstun: 23, blockstun: 14, stop: 8, fx: 'heavy' })] },
     { id: 'jk', name: 'Sprungtritt', kind: 'air', anim: 'airkick', startup: 8, active: 22, recovery: 30, hits: [hit(8, 22, { dmg: 74, box: box(0.05, 0.68, 0.5, 1.05), level: 'overhead', hitstun: 25, blockstun: 15, push: 0.08, stop: 9, fx: 'heavy' })] },
     { id: 'grab', name: 'Griff', kind: 'grab', anim: 'grab', startup: 7, active: 3, recovery: 23, drive: [{ from: 2, to: 7, vx: 0.03 }], hits: [hit(7, 3, { dmg: 0, box: box(0.1, 0.62, 0.6, 1.6) })] },
-    { id: 'throw', name: 'Wurf', kind: 'throw', anim: 'throw', startup: 24, active: 1, recovery: 24, invuln: [0, 48], hits: [hit(24, 1, { dmg: 120, box: box(0, 1, 0, 2), push: 0.075, launch: 0.1, knockdown: true, stop: 10, fx: 'heavy' })] },
+    { id: 'throw', name: 'Wurf', kind: 'throw', anim: 'throw', startup: 44, active: 1, recovery: 20, invuln: [0, 64], hits: [hit(44, 1, { dmg: 120, box: box(0, 1, 0, 2), push: 0.075, launch: 0.1, knockdown: true, stop: 10, fx: 'heavy' })] },
     { id: 'counter', name: 'Konter', kind: 'counter', anim: 'counter', startup: 3, active: 18, recovery: 17, counterWindow: [3, 21], counterInto: 'riposte', hits: [] },
     { id: 'riposte', name: 'Riposte', kind: 'heavy', anim: 'palm', startup: 7, active: 4, recovery: 14, invuln: [0, 11], drive: [{ from: 1, to: 7, vx: 0.07 }], hits: [hit(7, 4, { dmg: 70, box: box(0.1, 1.24, 0.6, 1.7), hitstun: 40, push: 0.05, stop: 12, fx: 'shock' })] },
     // only the boss rule starts this one (sim.ts): a stamp whose shock wave can be blocked, dodged or jumped over
@@ -32,7 +32,7 @@ export const BASE_MOVES: Record<string, MoveDef> = Object.fromEntries(
   ] as MoveDef[]).map((m) => [m.id, m]),
 );
 
-export const TOKEN_MOVE: Record<Exclude<Token, 'SP' | 'CT'>, string> = {
+export const TOKEN_MOVE: Record<Exclude<Token, 'SP' | 'CT' | 'UL'>, string> = {
   LP: 'lp1', HP: 'hp', LK: 'lk', HK: 'hk', dLP: 'dlp', dHP: 'dhp', dLK: 'dlk', dHK: 'dhk', jP: 'jp', jK: 'jk', GR: 'grab',
 };
 

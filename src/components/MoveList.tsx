@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { CharacterConfig } from '@/game/characters/types';
+import { ultimate } from '@/game/characters/ultimates';
 import type { Token } from '@/game/combat/types';
 import { type Action, ACTION_LABEL, ACTION_SHORT, keyName, padName } from '@/game/input/actions';
 import { type Device, input } from '@/game/input/InputManager';
@@ -14,7 +15,7 @@ export function useKeyLabels(player: 0 | 1 = 0, device: Device = input.device) {
     return c.keys[player][a].length ? keyName(c.keys[player][a][0]) : '–';
   };
 }
-const TOKEN: Record<Token, Action[]> = { LP: ['lp'], HP: ['hp'], LK: ['lk'], HK: ['hk'], dLP: ['down', 'lp'], dHP: ['down', 'hp'], dLK: ['down', 'lk'], dHK: ['down', 'hk'], jP: ['up', 'hp'], jK: ['up', 'hk'], SP: ['special'], GR: ['grab'], CT: ['block'] };
+const TOKEN: Record<Token, Action[]> = { LP: ['lp'], HP: ['hp'], LK: ['lk'], HK: ['hk'], dLP: ['down', 'lp'], dHP: ['down', 'hp'], dLK: ['down', 'lk'], dHK: ['down', 'hk'], jP: ['up', 'hp'], jK: ['up', 'hk'], SP: ['special'], GR: ['grab'], CT: ['block'], UL: ['ultimate'] };
 
 const Key = ({ children }: { children: ReactNode }) => <kbd className="key">{children}</kbd>;
 const Row = ({ name, info, children, accent }: { name: string; info?: string; children: ReactNode; accent?: string }) => (
@@ -27,9 +28,10 @@ const Head = ({ children }: { children: string }) => <h3 className="title mt-5 m
 const plus = <span className="text-mute">+</span>, or = <span className="label px-0.5 text-[0.8rem] text-mute">oder</span>;
 
 export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player?: 0 | 1; device?: Device }) {
-  const k = useKeyLabels(player, device), combo = (a: Action[]) => a.map((x, i) => <span key={i} className="contents">{i > 0 && plus}<Key>{k(x)}</Key></span>);
+  const great = ultimate(c.id), k = useKeyLabels(player, device), combo = (a: Action[]) => a.map((x, i) => <span key={i} className="contents">{i > 0 && plus}<Key>{k(x)}</Key></span>);
   return (
     <div>
+      {great && <><Head>Ultimate</Head><ul><Row name={great.name} info={`${great.info ?? ''} · ${great.cost} Energie · geht auch als Ende einer Kombo`} accent="#f1bd4c">{device === 'touch' ? <Key>{k('ultimate')}</Key> : <><Key>{k('ultimate')}</Key>{or}{combo(['block', 'special'])}</>}</Row></ul></>}
       <Head>Spezialangriffe</Head>
       <ul>
         {c.specials.map((m, i) => <Row key={m.id} name={m.name} info={`${m.info ?? ''}${m.cost ? ` · ${m.cost} Energie` : ''}`} accent={c.accent}>{i === 1 ? <><Key>{k('left')}</Key>{or}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}
@@ -45,7 +47,7 @@ export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player
         <Row name="Blocken" info="Tiefe Treffer geduckt, Sprungangriffe stehend blocken"><Key>{k('block')}</Key></Row>
         <Row name="Kontern" info="Direkt vor dem Einschlag drücken">{combo(['block', 'lp'])}</Row>
         <Row name="Griff" info="Gegen Blocker. Eigener Griff im selben Moment löst ihn"><Key>{k('grab')}</Key></Row>
-        <Row name="Ausweichen" info="Kurz unverwundbar, mit Richtung"><Key>{k('dodge')}</Key></Row>
+        <Row name="Ausweichen" info="Kurz unverwundbar: vor, zurück oder mit hoch und runter zur Seite"><Key>{k('dodge')}</Key></Row>
         <Row name="Laufen" info="Richtung zum Gegner zweimal tippen und halten"><Key>{k('right')}</Key><Key>{k('right')}</Key></Row>
       </ul>
     </div>

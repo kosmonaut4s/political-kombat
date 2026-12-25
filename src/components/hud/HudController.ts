@@ -1,7 +1,8 @@
 import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
+import { ULT_COST } from '@/game/combat/constants';
 import { announce as speak } from '@/services/announcer';
 
-export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; training: boolean; boss?: [boolean, boolean]; reduced: boolean }
+export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; /** control for the ultimate */ great(player: 0 | 1): string; training: boolean; boss?: [boolean, boolean]; reduced: boolean }
 interface Banner { text: string; sub?: string; tone?: 'red' | 'gold' | 'paper'; ms: number; say?: string }
 
 /** Statistics of one match for the result screen. */
@@ -30,7 +31,7 @@ export class HudController {
     this.el.set('root', root);
   }
 
-  private set(id: string, prop: 'text' | 'show' | 'x' | 'cls' | 'x2', value: string) {
+  private set(id: string, prop: 'text' | 'show' | 'x' | 'cls' | 'x2' | 'ult', value: string) {
     const k = `${id}.${prop}`;
     if (this.cache.get(k) === value) return;
     this.cache.set(k, value);
@@ -39,6 +40,7 @@ export class HudController {
     if (prop === 'text') e.textContent = value;
     else if (prop === 'show') e.style.opacity = value;
     else if (prop === 'x' || prop === 'x2') e.style.transform = `scaleX(${value})`;
+    else if (prop === 'ult') e.dataset.ult = value;
     else e.dataset.state = value;
   }
 
@@ -52,7 +54,10 @@ export class HudController {
       this.set(`ghost${i}`, 'x2', this.ghost[i].toFixed(3));
       this.set(`hpbox${i}`, 'cls', hp < 0.25 ? 'low' : 'ok');
       this.set(`en${i}`, 'x', (f.energy / 100).toFixed(3));
-      this.set(`enbox${i}`, 'cls', f.energy >= 99.5 ? 'full' : 'ok');
+      const full = f.energy >= ULT_COST && !!this.info.defs[i].moves.ult;
+      this.set(`enbox${i}`, 'cls', full ? 'full' : 'ok');
+      this.set(`ready${i}`, 'show', full && this.info.human[i] ? '1' : '0');
+      if (full && this.info.human[i]) this.set(`readyKey${i}`, 'text', this.info.great(i));
       this.set(`side${i}`, 'cls', f.fury > 0 ? 'fury' : 'ok');
       this.set(`buffA${i}`, 'show', f.buffAtk > 0 || f.fury > 0 ? '1' : '0');
       this.set(`buffD${i}`, 'show', f.buffDef > 0 ? '1' : '0');
@@ -67,8 +72,9 @@ export class HudController {
     this.set('intro0', 'show', s.phase === 'intro' && s.pf > 8 && s.pf < 78 ? '1' : '0');
     this.set('intro1', 'show', s.phase === 'intro' && s.pf > 90 ? '1' : '0');
     const film = s.phase === 'intro' || s.phase === 'finisher';
-    this.set('film', 'cls', film ? 'on' : 'off');
+    this.set('film', 'cls', film || s.flash > 0 ? 'on' : 'off');
     this.set('root', 'cls', film ? 'film' : 'play');
+    this.set('root', 'ult', s.f[0].energy >= ULT_COST ? '1' : '0');
   }
 
   private event(e: SimEvent, s: MatchState) {
@@ -90,6 +96,7 @@ export class HudController {
       }
       case 'block': st.blocked[other(e.by)]++; break;
       case 'special': if (e.id !== 'fury') st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'ultimate': st.specials[e.who]++; this.great(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
       case 'combo': this.set(`comboT${e.who}`, 'text', e.name); this.toast(e.who, e.name); break;
       case 'fury': this.banner({ text: 'Krisensitzung!', sub: 'Letztes Drittel, volle Energie', tone: 'red', ms: 1250 }); this.pop(`hpbox${e.who}`); break;
       case 'parry': st.parries[e.who]++; this.toast(e.who, 'Gekontert!'); break;
@@ -133,6 +140,19 @@ export class HudController {
     e.getAnimations().forEach((a) => a.cancel());
     const from = i ? 30 : -30;
     e.animate([{ opacity: 0, transform: `translateX(${from}px)` }, { opacity: 1, transform: 'none', offset: 0.09 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 1500, easing: 'ease-out' });
+  }
+
+  /** Name of an ultimate, on the side of whoever does it. */
+  private great(i: 0 | 1, name: string) {
+    const box = this.el.get(`great${i}`), text = this.el.get(`greatN${i}`);
+    if (!box || !text || !name) return;
+    text.textContent = name; box.dataset.long = String(name.length > 14);
+    box.getAnimations().forEach((a) => a.cancel());
+    const from = i ? 60 : -60;
+    box.animate(this.info.reduced
+      ? [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]
+      : [{ opacity: 0, transform: `translateX(${from}%) skewX(${i ? 14 : -14}deg)` }, { opacity: 1, transform: 'none', offset: 0.1 }, { opacity: 1, transform: `translateX(${-from / 40}%)`, offset: 0.84 }, { opacity: 0, transform: `translateX(${-from / 6}%)` }], { duration: 1900, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    speak(name);
   }
 
   private banner(b: Banner) {

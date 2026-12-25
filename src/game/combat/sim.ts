@@ -22,17 +22,17 @@ export function createFighter(def: FighterDef, side: 0 | 1, hpRatio = 1, energy:
   const maxHp = Math.round(def.stats.maxHp * (boss ? C.BOSS_HP : 1));
   return {
     x: side === 0 ? -C.START_X : C.START_X, y: 0, vx: 0, vy: 0, facing: side === 0 ? 1 : -1,
-    state: 'IDLE', sf: 0, crouch: false, dir: 0, move: null, mf: 0, contact: 0, contactAt: 0, hitMask: 0,
+    state: 'IDLE', sf: 0, crouch: false, dir: 0, side: 0, move: null, mf: 0, contact: 0, contactAt: 0, hitMask: 0,
     hp: Math.max(1, Math.round(maxHp * hpRatio)), maxHp, energy, stun: 0, heavyHit: false,
     chain: '', chainTimer: 0, comboHits: 0, comboDmg: 0, juggle: 0, buffAtk: 0, buffDef: 0, fury: boss ? -1 : 0, lag: 0, prevInput: 0,
-    buf: BITS.map(() => NEVER), tapF: NEVER, dash: false,
+    buf: BITS.map(() => NEVER), great: false, tapF: NEVER, dash: false,
   };
 }
 
 export function createMatch(env: SimEnv, phase: Phase = 'intro'): MatchState {
   const hp = env.rules.startHp ?? [1, 1], boss = env.rules.boss;
   return {
-    frame: 0, phase, pf: 0, round: 1, wins: [0, 0], timer: env.rules.time * C.FPS, freeze: 0,
+    frame: 0, phase, pf: 0, round: 1, wins: [0, 0], timer: env.rules.time * C.FPS, freeze: 0, flash: 0, flashBy: 0,
     f: [createFighter(env.def[0], 0, hp[0], env.rules.startEnergy, boss?.[0]), createFighter(env.def[1], 1, hp[1], env.rules.startEnergy, boss?.[1])],
     proj: [], nextId: 1, winner: -1, roundWinner: -1, finisher: null, events: [],
   };
@@ -72,6 +72,9 @@ function readInput(f: FighterState, input: number, frozen: boolean) {
   const pressed = input & ~f.prevInput;
   const age = frozen ? 0 : 1; // hit-stop must not eat buffered inputs
   for (let i = 0; i < BITS.length; i++) f.buf[i] = pressed & BITS[i] ? 0 : Math.min(NEVER, f.buf[i] + age);
+  // both buttons need not come in the same picture, and the wish stays when they are let go before the fighter is free
+  if (pressed & Btn.SPECIAL) f.great = (input & Btn.BLOCK) !== 0;
+  else if (pressed & Btn.BLOCK && buffered(f, Btn.SPECIAL, 4)) f.great = true;
   const fwd = f.facing > 0 ? Btn.RIGHT : Btn.LEFT;
   if (!(input & fwd)) f.dash = false;
   else if (pressed & fwd && f.tapF < DOUBLE_TAP) f.dash = true;
@@ -83,6 +86,8 @@ const buffered = (f: FighterState, b: number, n = C.BUFFER): boolean => f.buf[bi
 const consume = (f: FighterState, b: number) => { f.buf[bitIndex(b)] = NEVER; };
 
 interface Request { token: Token; id: string; button: number }
+/** block + special = ultimate */
+const ultimate = (f: FighterState): boolean => f.great && buffered(f, Btn.SPECIAL);
 
 function requested(f: FighterState, input: number): Request | null {
   const down = (input & Btn.DOWN) !== 0;
@@ -92,6 +97,7 @@ function requested(f: FighterState, input: number): Request | null {
     if (buffered(f, Btn.HK) || buffered(f, Btn.LK)) return { token: 'jK', id: 'jk', button: buffered(f, Btn.HK) ? Btn.HK : Btn.LK };
     return null;
   }
+  if (ultimate(f)) return { token: 'UL', id: 'ult', button: Btn.SPECIAL };
   if (buffered(f, Btn.GRAB)) return { token: 'GR', id: 'grab', button: Btn.GRAB };
   if (buffered(f, Btn.SPECIAL)) return { token: 'SP', id: down ? 'sp2' : side ? 'sp1' : 'sp0', button: Btn.SPECIAL };
   const table: [number, Token, Token][] = [[Btn.HK, 'HK', 'dHK'], [Btn.HP, 'HP', 'dHP'], [Btn.LK, 'LK', 'dLK'], [Btn.LP, 'LP', 'dLP']];
@@ -116,8 +122,12 @@ function startMove(s: MatchState, i: 0 | 1, id: string, def: FighterDef) {
   f.vx = f.y > 0 ? f.vx : 0;
   if (m.cost) f.energy -= m.cost;
   s.events.push({ t: 'move', who: i, id });
-  if (m.kind === 'special') s.events.push({ t: 'special', who: i, id });
+  if (m.flash) { s.flash = m.flash; s.flashBy = i; s.events.push({ t: 'ultimate', who: i, id }); }
+  else if (m.kind === 'special') s.events.push({ t: 'special', who: i, id });
 }
+
+/** Starts a move without a button being pressed, whatever the fighter is doing. Only the skill lab does this; a fight goes by its inputs. */
+export function perform(s: MatchState, i: 0 | 1, id: string, env: SimEnv): void { s.events = []; startMove(s, i, id, env.def[i]); }
 
 /** Starts the requested move if energy and combo rules allow it. `cancel` = we are interrupting another move. */
 function tryMove(s: MatchState, i: 0 | 1, input: number, def: FighterDef, cancel: boolean): boolean {
@@ -135,11 +145,13 @@ function tryMove(s: MatchState, i: 0 | 1, input: number, def: FighterDef, cancel
     else if (req.token === 'LP') id = next.split(',').length % 2 === 0 ? 'lp2' : 'lp3';
     if (done && !done.ender && req.token === 'LP') id = 'lp3';
   } else if (cancel) {
-    // outside a route only a normal attack may be cancelled, and only into a special
+    // outside a route only a normal attack may be cancelled, and only into a special or the ultimate
     const kind = def.moves[f.move!].kind;
-    if (req.token !== 'SP' || (kind !== 'light' && kind !== 'heavy') || !f.contact) return false;
+    if ((req.token !== 'SP' && req.token !== 'UL') || (kind !== 'light' && kind !== 'heavy') || !f.contact) return false;
   }
   const m = def.moves[id];
+  // only one can have the floor
+  if (m.flash && s.flash > 0) return false;
   if (m.cost && f.energy < m.cost) {
     consume(f, req.button);
     s.events.push({ t: 'noenergy', who: i });
@@ -161,9 +173,11 @@ function faceOpponent(f: FighterState, o: FighterState) {
 function neutral(f: FighterState) {
   if (f.state !== 'IDLE') enter(f, 'IDLE');
   f.crouch = false;
-  f.dir = 0;
+  f.dir = f.side = 0;
   f.vx = 0;
 }
+/** Up or down alone turns a dodge into a side step. */
+const aside = (input: number): -1 | 0 | 1 => (input & (Btn.LEFT | Btn.RIGHT) ? 0 : input & Btn.UP ? -1 : input & Btn.DOWN ? 1 : 0);
 
 /** Neutral decision making: which state follows from the held and buffered buttons. */
 function control(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
@@ -184,11 +198,13 @@ function control(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
     consume(f, Btn.DODGE);
     enter(f, 'DODGING');
     f.crouch = false;
-    f.dir = input & fwd ? 1 : -1;
+    f.side = aside(input);
+    f.dir = f.side ? 0 : input & fwd ? 1 : -1;
+    if (f.side) consume(f, Btn.UP);
     s.events.push({ t: 'dodge', who: i });
     return;
   }
-  if (!(input & Btn.BLOCK) && tryMove(s, i, input, def, false)) return;
+  if ((!(input & Btn.BLOCK) || ultimate(f)) && tryMove(s, i, input, def, false)) return;
   if (input & Btn.BLOCK) {
     go('BLOCKING');
     f.crouch = (input & Btn.DOWN) !== 0;
@@ -261,6 +277,9 @@ function stepMove(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
   }
   if (m.kind === 'throw' && f.mf === C.THROW_HIT) resolveThrow(s, i, env);
 
+  // an ultimate that has met nobody is over at once
+  if (m.flash && f.contact === 0 && f.mf === m.hits[0].at + m.hits[0].dur) f.mf = m.startup + m.active;
+
   if (m.kind === 'air' || (m.leap && f.mf >= m.leap.at)) {
     if (f.y <= 0) land(s, i);
     return;
@@ -292,6 +311,7 @@ function flareUp(s: MatchState, i: 0 | 1, def: FighterDef): boolean {
   const f = s.f[i];
   if (f.fury >= 0 || s.phase !== 'fight' || f.hp <= 0 || f.hp > f.maxHp * C.FURY_AT || f.y > 0) return false;
   if (!isActionable(f.state) && f.state !== 'HITSTUN' && f.state !== 'BLOCKSTUN' && !(f.state === 'ATTACKING' && f.move !== 'throw')) return false;
+  if (s.f[other(i)].move === 'ult') return false;
   if (f.state !== 'ATTACKING') neutral(f);
   faceOpponent(f, s.f[other(i)]);
   f.fury = C.FURY_FRAMES;
@@ -329,6 +349,8 @@ function act(s: MatchState, i: 0 | 1, input: number, env: SimEnv) {
       break;
     case 'DODGING': {
       const t = f.sf;
+      // the direction may come a moment after the button
+      if (!f.side && t <= 4 && aside(input)) { f.side = aside(input); f.dir = 0; consume(f, Btn.UP); }
       f.vx = f.facing * f.dir * (t < 16 ? C.DODGE_VX : t < 21 ? C.DODGE_VX * 0.35 : 0);
       if (t >= C.DODGE_FRAMES) neutral(f);
       break;
@@ -467,11 +489,12 @@ function canBlock(f: FighterState, h: HitLike): boolean {
   return true;
 }
 
-function applyDamage(s: MatchState, by: 0 | 1, dmg: number, env: SimEnv) {
+/** `paid`: an ultimate has used up the bar and does not begin to fill it again. */
+function applyDamage(s: MatchState, by: 0 | 1, dmg: number, env: SimEnv, paid = false) {
   const v = s.f[other(by)];
   v.hp = Math.max(0, v.hp - dmg);
   const a = s.f[by];
-  a.energy = Math.min(C.ENERGY_MAX, a.energy + dmg * 0.11 * env.def[by].stats.energyGain);
+  if (!paid) a.energy = Math.min(C.ENERGY_MAX, a.energy + dmg * 0.11 * env.def[by].stats.energyGain);
   v.energy = Math.min(C.ENERGY_MAX, v.energy + dmg * 0.07 * env.def[other(by)].stats.energyGain);
 }
 
@@ -487,7 +510,7 @@ function resolve(s: MatchState, c: Contact, env: SimEnv) {
 
   // counter stance catches strikes (not grabs or projectiles)
   const vm = v.state === 'ATTACKING' && v.move ? vd.moves[v.move] : null;
-  if (vm?.counterWindow && inWindow(vm.counterWindow, v.mf) && !c.proj) {
+  if (vm?.counterWindow && inWindow(vm.counterWindow, v.mf) && !c.proj && !c.m.flash) {
     a.vx = 0;
     if (a.y > 0) { a.y = 0; a.vy = 0; }
     enter(a, 'HITSTUN');
@@ -523,17 +546,19 @@ function resolve(s: MatchState, c: Contact, env: SimEnv) {
   const wasCombo = isComboState(v.state);
   a.comboHits = wasCombo ? a.comboHits + 1 : 1;
   if (!wasCombo) a.comboDmg = 0;
-  const scale = Math.max(ad.stats.minScale, 1 - ad.stats.decay * (a.comboHits - 1));
+  const scale = Math.max(ad.stats.minScale, c.m.flash ? C.ULT_SCALE : 0, 1 - ad.stats.decay * (a.comboHits - 1));
   const punish = v.state === 'ATTACKING' && !wasCombo;
   let dmg = c.h.dmg * scale * ad.stats.dmgOut * vd.stats.dmgIn * (punish ? 1.12 : 1);
   if (a.buffAtk > 0) dmg *= C.BUFF_ATK;
   if (a.fury > 0) dmg *= C.FURY_ATK;
   if (v.buffDef > 0) dmg *= C.BUFF_DEF;
   dmg = Math.max(1, Math.round(dmg));
+  // nobody goes down before the last blow of an ultimate
+  if (c.m.flash && c.h !== c.m.hits[c.m.hits.length - 1]) dmg = Math.min(dmg, Math.max(0, v.hp - 1));
   if (c.m.drain) v.energy = Math.max(0, v.energy - c.m.drain);
 
-  const armored = vm && inWindow(vm.armor, v.mf) && v.hp > dmg;
-  applyDamage(s, c.by, dmg, env);
+  const armored = vm && inWindow(vm.armor, v.mf) && v.hp > dmg && !c.m.flash;
+  applyDamage(s, c.by, dmg, env, !!c.m.flash);
   a.comboDmg += dmg;
   if (armored) {
     s.freeze = Math.max(s.freeze, 5);
@@ -591,7 +616,8 @@ function strikes(s: MatchState, env: SimEnv) {
       const hurt = hurtboxes(v, env.def[other(i)]).map((b) => toWorld(b, v.x, v.y, v.facing)).find((b) => overlaps(hb, b));
       if (!hurt) continue;
       a.hitMask |= 1 << hi;
-      found.push({ by: i, h, m, ...contactPoint(hb, hurt) });
+      // what reaches across the stage meets the chest, not the middle of a box that is several metres long
+      found.push({ by: i, h, m, ...(m.flash ? { x: v.x - a.facing * 0.14, y: v.y + (v.state === 'LAUNCHED' ? 0.7 : v.crouch ? 0.8 : 1.2) } : contactPoint(hb, hurt)) });
       break;
     }
   }
@@ -652,7 +678,7 @@ function startRound(s: MatchState, env: SimEnv) {
   s.f = [createFighter(env.def[0], 0, hp[0], s.f[0].energy, boss?.[0]), createFighter(env.def[1], 1, hp[1], s.f[1].energy, boss?.[1])];
   s.proj = [];
   s.timer = env.rules.time * C.FPS;
-  s.freeze = 0;
+  s.freeze = s.flash = 0;
   s.roundWinner = -1;
 }
 
@@ -719,6 +745,8 @@ export function step(s: MatchState, inputs: readonly [number, number], env: SimE
   readInput(s.f[1], inputs[1], frozen);
   const skip = ((inputs[0] | inputs[1]) & Btn.SKIP) !== 0;
   if (frozen) { s.freeze--; return; }
+  // whoever has begun an ultimate has the floor: everybody else holds their breath, the clock too
+  if (s.flash > 0) { const f = s.f[s.flashBy]; s.flash--; f.sf++; f.mf++; return; }
   s.pf++;
 
   switch (s.phase) {

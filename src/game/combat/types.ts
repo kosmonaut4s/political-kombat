@@ -6,8 +6,8 @@ export const Btn = {
 } as const;
 export type BtnName = keyof typeof Btn;
 
-/** Tokens describe an input in a combo route: d = crouching, j = airborne, CT = successful counter. */
-export type Token = 'LP' | 'HP' | 'LK' | 'HK' | 'dLP' | 'dHP' | 'dLK' | 'dHK' | 'jP' | 'jK' | 'SP' | 'GR' | 'CT';
+/** Tokens describe an input in a combo route: d = crouching, j = airborne, CT = successful counter, UL = ultimate. */
+export type Token = 'LP' | 'HP' | 'LK' | 'HK' | 'dLP' | 'dHP' | 'dLK' | 'dHK' | 'jP' | 'jK' | 'SP' | 'GR' | 'CT' | 'UL';
 
 export type HitLevel = 'high' | 'mid' | 'low' | 'overhead';
 export type MoveKind = 'light' | 'heavy' | 'air' | 'special' | 'grab' | 'counter' | 'throw';
@@ -34,6 +34,8 @@ export interface HitDef {
   /** hit-stop frames */
   stop: number;
   fx: HitFx;
+  /** only follows when an earlier blow of the same attack has met somebody, hit or blocked */
+  then?: boolean;
 }
 
 export type PropId =
@@ -50,7 +52,9 @@ export type LookId =
   | 'flucht' | 'digital' | 'marsch' | 'appell' | 'lieferung' | 'drill' | 'zeiten' | 'monolog' | 'abspaltung' | 'widerspruch'
   | 'zunder' | 'bruch' | 'pointe' | 'zwischenruf' | 'akten' | 'kreuz' | 'studien' | 'welle' | 'salz' | 'labor'
   | 'scheinwerfer' | 'tanz' | 'mikro' | 'takt' | 'tisch' | 'puck' | 'gurt' | 'judo' | 'zoll' | 'abschlag'
-  | 'gold' | 'deal' | 'pumpe' | 'nullnummer' | 'fluegel';
+  | 'gold' | 'deal' | 'pumpe' | 'nullnummer' | 'fluegel' | 'ampelkrise' | 'zweitstimme'
+  | 'torDerEinheit' | 'bundesadler' | 'misstrauensvotum' | 'bundestagsbeben' | 'sondervermoegen' | 'koalitionsbruch' | 'neuwahlen' | 'artikelEins'
+  | 'grosseBuehne' | 'erdrutsch' | 'dealtornado';
 
 export interface ProjectileDef {
   prop: PropId;
@@ -101,6 +105,11 @@ export interface MoveDef {
   drain?: number;
   /** a ring runs over the ground with the first hit */
   shock?: boolean;
+  /**
+   * Ultimate: for this many frames after the start only the one who does it moves, everybody and everything else waits, the clock too.
+   * It cannot be caught by a counter and goes through armour, but it can be blocked and dodged.
+   */
+  flash?: number;
   /** held prop shown by the renderer while the move runs */
   prop?: PropId;
   fx?: HitFx;
@@ -131,6 +140,11 @@ export interface FighterState {
   crouch: boolean;
   /** walk or dodge direction relative to facing */
   dir: -1 | 0 | 1;
+  /**
+   * Side step instead of a dodge along the line: -1 away from the camera, 1 towards it. Only a picture: the fight goes on along one
+   * line, whoever steps aside keeps their place on it and cannot be hit for as long as in any other dodge.
+   */
+  side: -1 | 0 | 1;
   move: string | null;
   mf: number;
   /** 0 nothing yet, 1 hit, 2 blocked */
@@ -157,6 +171,8 @@ export interface FighterState {
   prevInput: number;
   /** frames since each button was pressed, indexed by bit */
   buf: number[];
+  /** the last press of the special button came together with the block button and asks for the ultimate */
+  great: boolean;
   /** frames since the last forward tap, for the double-tap run */
   tapF: number;
   dash: boolean;
@@ -177,6 +193,7 @@ export type SimEvent =
   | { t: 'whiff'; who: 0 | 1; heavy: boolean; kick: boolean }
   | { t: 'move'; who: 0 | 1; id: string }
   | { t: 'special'; who: 0 | 1; id: string }
+  | { t: 'ultimate'; who: 0 | 1; id: string }
   | { t: 'combo'; who: 0 | 1; name: string }
   | { t: 'parry'; who: 0 | 1 }
   | { t: 'tech' }
@@ -199,6 +216,9 @@ export interface MatchState {
   wins: [number, number];
   timer: number;
   freeze: number;
+  /** frames in which only `flashBy` moves, because an ultimate has just begun */
+  flash: number;
+  flashBy: 0 | 1;
   f: [FighterState, FighterState];
   proj: Projectile[];
   nextId: number;

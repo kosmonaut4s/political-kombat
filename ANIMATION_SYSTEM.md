@@ -109,24 +109,56 @@ Die Wucht kommt aus dem Schaden des Treffers. Ein Jab bewegt den Kopf, ein Haken
 
 `effects/skills` zeichnet alle Effekte aus wenigen, vorab angelegten Bausteinen (`kit.ts`: Ringe, Schilde, Wirbel, Blitze, Risse, Gestein, Blätter, Flammen). Nichts wird während eines Kampfes neu angelegt, die Zahl der Lampen ändert sich nie. Orte kommen in jedem Bild frisch von den Knochen (`anchors.ts`). Wird ein Angriff unterbrochen, endet sein Effekt mit ihm.
 
-Die vier gelieferten Effekte (`given.ts`):
+### Das Effektlabor V5 im Spiel
 
-| Effekt | Wo im Spiel | Ablauf |
-| --- | --- | --- |
-| Kanzlerblock | Scholz, ducken + Spezial | Energie an Händen und Armen, Schild vor der Brust, Schild gibt an der getroffenen Stelle nach, Druckwelle, Zerfall in Splitter und Funken |
-| Grüner Wirbel | Habeck, Spezial (Energiewende) | Windstreifen und Blätter um den Körper, der Wirbel löst sich zum Gegner, grüne Druckwelle, Gegner wird herumgerissen |
-| Schwarzfels-Schlag | Merz, Schlusswort | Gestein sammelt sich an der Faust und geht mit ihr, dunkle Spur, Splitter, Riss im Boden, Gegner fliegt |
-| Kanzler-Konter | Merkel, ducken + Spezial (Der ruhige Konter) | goldene Energie am ganzen Körper, Hand fängt den Schlag, Trefferpause, goldene Schockwelle, Kamerastoß |
+Die 16 Skills und Ultimates des gelieferten Effektlabors liegen in `effects/world`. Kennungen, Namen, Farben, Phasendauern, Trefferpausen und Kamerastöße stehen unverändert in `moves.ts`. Shader, Partikel, Requisiten und Abläufe wurden aus dem Labor nach TypeScript übertragen und Bild für Bild daneben verglichen (neun Zeitpunkte je Move).
 
-Farben, Abfolge und Größenverhältnisse stammen aus den gelieferten Dateien. Der Code ist neu geschrieben, weil die Vorlagen je Effekt eigene Objekte und Lampen anlegen und nichts von Knochen, Trefferpausen und Qualitätsstufen wissen.
+| Datei | Inhalt |
+| --- | --- |
+| `moves.ts` | die 16 Moves mit Zeiten und Gewicht, Qualitätsstufen des Labors |
+| `shaders.ts`, `shapes.ts`, `prints.ts` | Shader, Formen und Aufdrucke |
+| `props.ts`, `gate.ts` | Grundgesetz, Wahlurne, Tor |
+| `classics.ts`, `bund.ts`, `plenum.ts` | die Abläufe der 16 Moves |
+| `WorldKit.ts` | zeichnet alle Teile gleicher Form in einem Aufruf |
+| `Sequence.ts`, `WorldStage.ts` | Zeitablauf eines Effekts; bis zu sieben gleichzeitig, Abdunkeln und Kamerastoß |
 
-Die übrigen Spezialangriffe, Kombo-Enden und Schlussworte haben 71 eigene Zeichnungen in Farben und Themen ihrer Figur (`figures.ts`, zugeordnet über `look` in `characters/roster.ts`). Auch gewöhnliche Schläge, der Block und der normale Konter jeder Figur haben kleine eigene Effekte (`looks.ts`).
+Der Kampf gibt den Takt vor. Die Vorbereitung läuft mit dem Anlauf des Angriffs und sammelt sich an seiner Hand, der Kontakt beginnt mit dem bestätigten Treffer oder Block an der getroffenen Stelle, danach klingt der Effekt aus. Ohne Treffer gibt es keinen Kontakt.
 
-| Stufe | Effekt-Lagen | Partikel |
-| --- | --- | --- |
-| LOW | 2, ohne Bloom | 35 % |
-| MEDIUM | 3 | 60 % |
-| HIGH, ULTRA | 4 | 100 %, 140 % |
+| Move | Wo im Spiel |
+| --- | --- |
+| Kanzlerblock | Scholz, ducken + Spezial: gepanzerter Schulterstoß hinter dem Schild |
+| Grüner Wirbel | Habeck, Spezial (Energiewende): Geschoss mit zwei Treffern |
+| Schwarzfels-Schlag | Merz, ducken + Spezial (Wirtschaftshammer) und Schlusswort |
+| Kanzler-Konter | Merkel, ducken + Spezial (Der ruhige Konter) |
+| Aktenlawine | Gysi, ducken + Spezial (Aktenlage) |
+| Schuldenbremse | Lindner, Spezial: rutscht als Geschoss über den Boden |
+| Ampelkrise | Scholz, Kombo LP LP HP und Schlusswort Ampel-Aus |
+| Zweitstimme | Lindner, Kombo LP LK LP HP |
+| acht Ultimates | Ultimate der fünfzehn Figuren, siehe [COMBAT_SYSTEM.md](COMBAT_SYSTEM.md) |
+
+Abweichungen vom Labor und ihr Grund:
+
+* Das Spiel rechnet in hohem Kontrastumfang mit eigener Bildkurve. Alle Farben sind so umgerechnet, dass sie am Ende aussehen wie im Labor.
+* Rauschen kommt aus einer Textur statt aus dem Shader. Das spart auf Handys Rechenzeit.
+* Alle Teile gleicher Form werden in einem Aufruf gezeichnet, statt je Effekt eigene Objekte und Lampen anzulegen. Lampen teilen sich die ein bis zwei festen Lichter des Kampfes.
+* Effekte spiegeln sich mit der Blickrichtung. Große Requisiten bleiben in der Mitte stehen, wenn der Gegner wegfliegt. Die Wahlurne rückt hinter die Kämpfer, wenn sie dicht beieinander stehen.
+* Ein unterbrochener Effekt verlischt in 0,16 Sekunden, statt mit einem Schlag zu verschwinden.
+* Trump, Putin und Selenskyj haben eigene Aufdrucke und Farben, weil sie nicht im Bundestag sitzen.
+* Der Adler ist eine freie Lichtfigur und nicht das Wappen.
+
+**Skill-Labor.** Training → „Skill-Labor“ zeigt alle 16 Moves mit jeder Figur: Phasen einzeln oder am Stück, Kontaktbild halten, Zeitlupe, Regler für Tempo, Größe, Partikel und Trefferpause, Laborkamera, Trefferzonen und Skelett. Es ist keine Nachahmung. Der Angriff läuft in der echten Simulation, nur im Takt des Labors. Seine echten Trefferzonen entscheiden, ob er den stehenden, geduckten, springenden oder blockenden Gegner erreicht. Code: `core/SkillLab.ts`, `rendering/LabStage.ts`, `components/SkillLabPanel.tsx`.
+
+**Kosten** auf dem Entwicklungsrechner: 0,03 bis 0,13 ms Prozessorzeit je Bild, 7 bis 34 zusätzliche Zeichenaufrufe. Auf Handys nicht gemessen.
+
+### Übrige Effekte
+
+Die übrigen Spezialangriffe, Kombo-Enden und Schlussworte haben eigene Zeichnungen in Farben und Themen ihrer Figur (`figures.ts`, zugeordnet über `look` in `characters/roster.ts`). Auch gewöhnliche Schläge, der Block und der normale Konter jeder Figur haben kleine eigene Effekte (`looks.ts`).
+
+| Stufe | Effekt-Lagen | Partikel | Effektlabor |
+| --- | --- | --- | --- |
+| LOW | 2, ohne Bloom | 35 % | 30 %, 2 Lagen |
+| MEDIUM | 3 | 60 % | 61 %, 3 Lagen |
+| HIGH, ULTRA | 4 | 100 %, 140 % | 100 %, 4 Lagen |
 
 ## Debug-Ansicht
 

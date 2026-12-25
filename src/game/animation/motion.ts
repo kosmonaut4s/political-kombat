@@ -24,7 +24,7 @@ export interface Motion {
 }
 interface Library { scale: { length: number; angle: number }; clips: Record<string, Motion> }
 
-const ANGLES: ReadonlySet<number> = new Set([P.hipP, P.hipYaw, P.hipR, P.spP, P.spYaw, P.spR, P.hdP, P.hdYaw, P.hdR, P.lRoll, P.lWr, P.rRoll, P.rWr, P.lfP, P.lfYaw, P.rfP, P.rfYaw, P.rtP, P.rtR, P.rtYaw]);
+const ANGLES: ReadonlySet<number> = new Set([P.hipP, P.hipYaw, P.hipR, P.spP, P.spYaw, P.spR, P.hdP, P.hdYaw, P.hdR, P.lRoll, P.lWr, P.rRoll, P.rWr, P.lfP, P.lfYaw, P.rfP, P.rfYaw, P.rtP, P.rtR, P.rtYaw, P.lsUp, P.lsFw, P.rsUp, P.rsFw, P.chP, P.chYaw, P.chR]);
 export const isAngle = (i: number): boolean => ANGLES.has(i);
 export const wrap = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180;
 

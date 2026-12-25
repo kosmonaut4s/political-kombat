@@ -1,5 +1,6 @@
 import type { Quaternion, Vector3 } from 'three';
 import type { MoveDef } from '@/game/combat/types';
+import type { WorldEffect } from '../world/moves';
 import type { Brush, Tint, Track } from './brush';
 
 /** Where the body of a fighter is in this picture. Filled from the skeleton after it has been posed. */
@@ -95,6 +96,8 @@ export interface Look {
   tint?: Tint;
   cast?(b: Brush, c: Cast): void;
   flight?(b: Brush, f: Flight): void;
+  /** an effect of the supplied lab that goes along with the attack: preparation, contact and end */
+  world?: WorldEffect;
   /** `flight` replaces the prop instead of dressing it up */
   bare?: boolean;
   hit?(b: Brush, h: Burst): void;

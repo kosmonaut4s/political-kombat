@@ -145,7 +145,8 @@ export class FighterView {
     g.uHitC.value.copy(this.flashColor).multiplyScalar(this.flash * this.flash * 0.13);
     this.rim.setRGB(0, 0, 0);
     const beat = 0.75 + 0.25 * Math.sin(time * 9);
-    if (f.buffAtk > 0 || f.buffDef > 0) this.rim.copy(this.accent).multiplyScalar(1.1 * beat);
+    // an ultimate brings light enough of its own
+    if ((f.buffAtk > 0 || f.buffDef > 0) && !m?.flash) this.rim.copy(this.accent).multiplyScalar(1.1 * beat);
     const look = lookOf(m), own = look && (look.tint?.main ?? this.accent), guarded = !!m?.armor && mf >= m.armor[0] - 3 && mf <= m.armor[1], waits = m?.kind === 'counter' || !!m?.counterWindow;
     if (own && (guarded || waits)) this.rim.add(vRim.copy(own).multiplyScalar(waits ? 0.75 * beat : 1.1));
     else if (guarded) this.rim.setRGB(this.rim.r + 1.6, this.rim.g + 1.2, this.rim.b + 0.5);

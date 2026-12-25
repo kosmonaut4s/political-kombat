@@ -1,24 +1,27 @@
 import { Color, type FogExp2, Group, Scene, Vector3 } from 'three';
 import { identityTransform, type ViewTransform } from '@/game/animation/Body';
+import { type ThrowId, throwOf } from '@/game/animation/throws';
 import { getArena, loadArena } from '@/game/arenas';
 import type { ArenaId, ArenaInstance, ArenaMeta } from '@/game/arenas/types';
 import type { SfxId } from '@/game/audio/AudioManager';
 import { type CameraFeel, FightCamera, type Shot } from '@/game/camera/FightCamera';
 import type { CharacterConfig } from '@/game/characters/types';
-import type { FighterDef, MatchState, Phase, PropId, SimEvent } from '@/game/combat/types';
+import type { FighterDef, MatchState, MoveDef, Phase, PropId, SimEvent } from '@/game/combat/types';
 import { moveLength } from '@/game/combat/baseMoves';
 import { INTRO_SPLIT } from '@/game/combat/constants';
 import { Fx, FX_COLOR } from '@/game/effects/Fx';
 import { createProp, type PropInstance } from '@/game/effects/props';
 import { clamp, smooth, Track } from '@/game/effects/skills/brush';
 import type { Act, Look } from '@/game/effects/skills/look';
-import { blow, caught, LOOKS, lookOf, rage } from '@/game/effects/skills/looks';
+import { blow, caught, isAnswer, LOOKS, lookOf, rage } from '@/game/effects/skills/looks';
 import { type Actor, SkillFx } from '@/game/effects/skills/SkillFx';
 import { FighterView } from './FighterView';
 import { FinisherDirector, type Scene as ActScene } from './FinisherDirector';
+import { ForceOverlay } from './ForceOverlay';
 import type { GameRenderer } from './GameRenderer';
 import { Ghosts } from './Ghosts';
 import { HitboxOverlay } from './HitboxOverlay';
+import { LabStage } from './LabStage';
 import { PlanarReflection } from './PlanarReflection';
 import { defaultPost, type PostParams } from './PostPipeline';
 import type { QualityProfile } from './quality';
@@ -45,6 +48,11 @@ const FLIGHT: Partial<Record<PropId, { yaw: number; along?: boolean; spin?: numb
 const other = (i: 0 | 1): 0 | 1 => (i ? 0 : 1);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const point = new Vector3();
+/** How a throw is filmed: how far round towards the one who is thrown, height of the camera and of what it looks at, how far away. */
+const THROWN: Record<ThrowId, { yaw: number; high: number; look: number; far: number; roll: number }> = {
+  handshake: { yaw: 0.42, high: 1.2, look: 1.02, far: 3.1, roll: 0.02 }, reap: { yaw: -0.4, high: 0.72, look: 0.86, far: 3.3, roll: -0.05 }, whirl: { yaw: -0.3, high: 2, look: 0.82, far: 4.1, roll: 0.04 },
+  lift: { yaw: 0.34, high: 0.46, look: 1.34, far: 3.9, roll: -0.03 }, shove: { yaw: 0.46, high: 1.32, look: 1.06, far: 2.9, roll: 0.03 },
+};
 
 /** Everything visible in a fight. Reads simulation states and events, never writes them. */
 export class FightView {
@@ -82,8 +90,13 @@ export class FightView {
   private snap = true;
   private overAt = 0;
   private lastAura = 0;
+  /** who does an ultimate: the camera goes to them first and then far enough back for everything that grows there */
+  private great: { who: 0 | 1; t: number } | null = null;
+  private greatShot: Shot = { position: new Vector3(), target: new Vector3(), fov: 38 };
   private boxes: HitboxOverlay | null = null;
   private bones: RigOverlay | null = null;
+  private forces: ForceOverlay | null = null;
+  private lab: LabStage | null = null;
   /** how far each fighter has turned from the opponent towards the audience, 0..1 */
   private turn: [number, number] = [0, 0];
   /** hits of the last simulated frames; drawn once the striking limb has reached its new place */
@@ -112,7 +125,8 @@ export class FightView {
     this.actors = [this.actor(fighters[0]), this.actor(fighters[1])];
     const s = this.scene;
     s.environment = arena.environment; s.environmentIntensity = arena.envIntensity; s.background = arena.background; s.fog = arena.fog as FogExp2 | null;
-    s.add(arena.root, this.stage, this.fx.group, this.skills.kit.group);
+    for (const f of fighters) this.skills.prepare([...Object.values(f.def.moves).map(lookOf), ...f.cfg.finishers.map((x) => LOOKS[x.look])]);
+    s.add(arena.root, this.stage, this.fx.group, this.skills.kit.group, this.skills.world.kit.group);
     for (const f of fighters) f.addTo(s);
     this.ghosts = [this.doubles(fighters[0]), this.doubles(fighters[1])];
     const k = arena.key, q = gr.quality;
@@ -124,7 +138,7 @@ export class FightView {
     }
     arena.onSound = (id, gain, pan) => o.sound(id, gain, pan);
     this.camera.configure(arena.camera);
-    this.camera.feel = { ...o.feel, shake: o.feel.shake * (o.reducedMotion ? 0.25 : 1) };
+    this.camera.feel = { ...o.feel, shake: o.feel.shake * (o.reducedMotion ? 0.25 : 1) }; this.camera.calm = o.reducedMotion;
     this.basePost = { ...defaultPost(), ...arena.post };
     this.post = { ...this.basePost, center: this.basePost.center.clone(), flash: new Color(0, 0, 0) };
     for (const f of fighters) this.preload(f);
@@ -145,11 +159,14 @@ export class FightView {
 
   private async warmUp() {
     this.camera.update({ x: -1.35, y: 0, height: 1.8 }, { x: 1.35, y: 0, height: 1.8 }, this.gr.aspect, 0.016, true);
+    for (const t of this.skills.world.textures) this.gr.gl.initTexture(t);
     await this.gr.gl.compileAsync(this.scene, this.camera.cam);
   }
 
   get cinematic(): boolean { return this.director !== null; }
 
+  /** Which of the debug views are on. */
+  get overlays(): { boxes: boolean; bones: boolean; forces: boolean } { return { boxes: !!this.boxes, bones: !!this.bones, forces: !!this.forces }; }
   /** Shows the collision boxes (training). */
   showBoxes(on: boolean) {
     if (on && !this.boxes) { this.boxes = new HitboxOverlay(); this.scene.add(this.boxes.mesh); }
@@ -160,6 +177,23 @@ export class FightView {
     if (on && !this.bones) { this.bones = new RigOverlay(); this.scene.add(this.bones.mesh); }
     if (!on) { this.bones?.dispose(); this.bones = null; }
   }
+  /** Shows speed, way, centre of gravity, contact with the ground and the push of every blow (training). */
+  showForces(on: boolean) {
+    if (on && !this.forces) { this.forces = new ForceOverlay(); this.scene.add(this.forces.mesh); }
+    if (!on) { this.forces?.dispose(); this.forces = null; }
+  }
+
+  /** Gets ready what the skill lab needs on top of a fight: the things of attacks that are only borrowed, their prints and shaders. */
+  async openLab(moves: readonly MoveDef[]): Promise<LabStage> {
+    const { kit } = this.skills.world, there = new Set(kit.textures), lab = (this.lab = new LabStage(this.camera.cam));
+    this.skills.prepare(moves.map(lookOf), true);
+    for (const m of moves) if (m.projectile) createProp(m.projectile.prop, this.fighters[0].cfg.accent);
+    this.scene.add(lab.ring);
+    for (const t of kit.textures) if (!there.has(t)) this.gr.gl.initTexture(t);
+    await this.gr.gl.compileAsync(this.scene, this.camera.cam);
+    return lab;
+  }
+  closeLab() { this.lab?.dispose(); this.lab = null; this.skills.world.tune(null); this.skills.world.kit.use(); this.camera.setShot(null, true); }
 
   // ---------------------------------------------------------------- events
   /** Called once per simulated frame, before the picture is drawn. */
@@ -172,13 +206,13 @@ export class FightView {
           this.impacts.push({ e, dir: s.f[v].x >= s.f[e.by].x ? 1 : -1 });
           this.fighters[v].onHit(e, this.fighters[e.by], this.tone(e.by, e.move, FX_COLOR[e.fx]));
           if (s.f[v].buffDef > 0) this.skills.feel(v, e.x, e.y, this.actors[v]);
-          cam.shake(e.heavy ? 0.52 : 0.2);
+          cam.shake(e.heavy ? 0.36 : 0.1);
           if (e.heavy) { cam.punch(0.75); this.aberration = Math.max(this.aberration, 0.011 * soft); }
           this.excitement = Math.min(1, this.excitement + (e.heavy ? 0.22 : 0.06));
           if (e.heavy && Math.random() < 0.45) fx.papers(e.x, e.y, 3);
           break;
         }
-        case 'block': { const v = other(e.by); this.impacts.push({ e, dir: s.f[v].x >= s.f[e.by].x ? 1 : -1 }); this.fighters[v].onBlock({ y: e.y, heavy: e.fx !== 'light' }, this.fighters[e.by]); cam.shake(0.13); break; }
+        case 'block': { const v = other(e.by); this.impacts.push({ e, dir: s.f[v].x >= s.f[e.by].x ? 1 : -1 }); this.fighters[v].onBlock({ y: e.y, heavy: e.fx !== 'light' }, this.fighters[e.by]); cam.shake(0.07); break; }
         case 'armor': fx.block(e.x, e.y, s.f[e.who].facing * -1); this.skills.absorb(e.who, e.x, e.y, this.actors[e.who]); this.fighters[e.who].pulse('#ffd36a', 0.8); cam.shake(0.25); break;
         case 'parry': {
           // the light breaks loose where the hand has closed around the fist or the foot
@@ -192,6 +226,12 @@ export class FightView {
           const f = this.fighters[e.who], st = s.f[e.who];
           if (!lookOf(f.def.moves[e.id]) && e.id !== 'fury') { fx.sparkle(st.x, st.y + 1.1, f.cfg.accent, 14); fx.flash(f.cfg.accent, st.x, 1.3, 0.9, 9); }
           f.pulse(f.cfg.accent, 0.35);
+          break;
+        }
+        case 'ultimate': {
+          const f = this.fighters[e.who], x = s.f[e.who].x;
+          this.great = { who: e.who, t: 0 }; f.pulse(f.cfg.accent, 1); fx.flash(f.cfg.accent, x, 1.3, 1.1, 11); fx.dust(x, 1.4);
+          cam.punch(1); cam.shake(0.34); this.aberration = Math.max(this.aberration, 0.013 * soft); this.radial = Math.max(this.radial, 0.05 * soft); this.excitement = 1;
           break;
         }
         case 'jump': case 'land': case 'dodge': if (this.quality.particles > 0.4 || e.t === 'land') fx.dust(s.f[e.who].x, e.t === 'land' ? 0.7 : 0.45, e.t === 'dodge' ? -s.f[e.who].dir * s.f[e.who].facing : 0); break;
@@ -223,11 +263,14 @@ export class FightView {
 
   /** Colour of an attack: that of its look, or `plain` when it has none. */
   private tone(by: 0 | 1, move: string, plain: string): string { const f = this.fighters[by], l = lookOf(f.def.moves[move]); return l ? l.tint?.css ?? f.cfg.accent : plain; }
+  /** Does what this attack throws have an effect of its own? */
+  private dressedUp(by: 0 | 1, move: string): boolean { const l = lookOf(this.fighters[by].def.moves[move]); return !!(l?.flight || l?.world); }
   /** Does the attack that is running bring effects of its own? */
   private dressed(i: 0 | 1, s: MatchState): boolean { const f = s.f[i]; return f.state === 'ATTACKING' && !!f.move && !!lookOf(this.fighters[i].def.moves[f.move]); }
 
   private onPhase(p: Phase) {
     this.phase = p;
+    if (p === 'announce' || p === 'finisher' || p === 'over') this.great = null;
     if (p === 'announce') { this.camera.setShot(null); this.snap = this.snap || this.time > 1; this.clearShots(); this.skills.clear(); this.xf = [identityTransform(), identityTransform()]; for (const f of this.fighters) f.body.cut(); }
     if (p === 'over') {
       this.overAt = this.time;
@@ -271,7 +314,7 @@ export class FightView {
     if (way?.size) inst.object.scale.multiplyScalar(way.size);
     if (look?.bare) inst.object.visible = false; else this.stage.add(box);
     this.shots.set(id, { inst, box, spin: d.overTarget ? 0.6 : way?.spin ?? 0, ground: way?.foot === undefined ? undefined : way.foot * inst.object.scale.y });
-    if (look?.flight) return;
+    if (look?.flight || look?.world) return;
     this.fx.sparkle(p.x, p.y, f.cfg.accent, 8);
     this.fx.flash(f.cfg.accent, p.x, p.y, 0.8, 10);
   }
@@ -304,8 +347,8 @@ export class FightView {
    */
   render(prev: MatchState, cur: MatchState, alpha: number, df: number, dt: number) { this.advance(prev, cur, alpha, df, dt); this.draw(); }
 
-  /** Moves models, effects and camera without drawing. */
-  advance(prev: MatchState, cur: MatchState, alpha: number, df: number, dt: number) {
+  /** Moves models, effects and camera without drawing. `effect`: seconds for the effects, when they do not go as fast as the bodies (skill lab). */
+  advance(prev: MatchState, cur: MatchState, alpha: number, df: number, dt: number, effect = dt) {
     this.time += dt;
     const t = this.time, [A, B] = this.fighters;
     const pf = Math.max(0, cur.pf - 1 + (cur.freeze > 0 ? 1 : alpha)), frozen = cur.freeze > 0;
@@ -320,24 +363,27 @@ export class FightView {
       this.turn[i] += (goal - this.turn[i]) * (this.snap ? 1 : Math.min(1, dt * 6));
     }
     this.xf[0].yaw = this.turned(0); this.xf[1].yaw = this.turned(1);
-    for (const i of [0, 1] as const) {
+    // whoever is held moves first, so that the hands of the thrower are where they hold on to
+    for (const i of cur.f[0].move === 'throw' ? [1, 0] as const : [0, 1] as const) {
       const f = this.fighters[i], o = this.fighters[other(i)];
       let scene = null, face;
       if (cur.phase === 'intro') { const start = i ? INTRO_SPLIT - 12 : 4; scene = { clip: f.cfg.intro, frame: Math.max(0, pf - start) * 1.15 }; if (pf > start + 40) face = { angry: 0.7 }; }
       else if (this.director) { const isW = i === w; scene = isW ? this.director.winner : this.director.loser; face = isW ? this.director.winnerFace : this.director.loserFace; }
+      else if (cur.flash > 0 && i !== cur.flashBy) scene = this.watching(cur, i, alpha);
       else if (cur.phase === 'over' && this.after[i]) { const a = this.after[i]; scene = { clip: a.clip, frame: a.frame + (t - this.overAt) * 60 }; }
-      f.update({ prev: prev.f[i], cur: cur.f[i], alpha, df: frozen ? 0 : df, dt, time: t, freeze: cur.freeze, target: { x: o.x, eye: o.eye + o.y }, foe: o.body, scene, transform: this.xf[i], face });
+      f.update({ prev: prev.f[i], cur: cur.f[i], alpha: cur.flash > 0 && i !== cur.flashBy ? 1 : alpha, df: frozen ? 0 : df, dt, time: t, freeze: cur.freeze, target: { x: o.x, eye: o.eye + o.y }, foe: o.body, scene, transform: this.xf[i], face });
     }
 
     for (const { e, dir } of this.impacts) {
       let x = e.x, y = e.y;
       // the blow is seen on the near side of the body, where the fist or the tool is
-      if (this.fighters[e.by].strikePoint(cur.f[e.by], point)) { x = e.x + dir * Math.max(-0.4, Math.min(0.15, (point.x - e.x) * dir)); y = lerp(e.y, point.y, 0.92); }
+      if (!this.fighters[e.by].def.moves[e.move].flash && this.fighters[e.by].strikePoint(cur.f[e.by], point)) { x = e.x + dir * Math.max(-0.4, Math.min(0.15, (point.x - e.x) * dir)); y = lerp(e.y, point.y, 0.92); }
       const n = this.fighters[e.by].def.moves[e.move].hits.length, v = other(e.by);
       const look = this.skills.contact({ by: e.by, move: e.move, x, y, dir, blocked: e.t === 'block', heavy: e.t === 'hit' && e.heavy, css: FX_COLOR[e.fx], last: n < 2 || ((cur.f[e.by].hitMask >> (n - 1)) & 1) === 1 }, this.actors);
+      this.camera.kick(dir, e.t === 'block' ? 0.28 : e.heavy ? 1 : 0.42);
       if (e.t === 'hit') {
-        this.fx.hit(x, y, dir, e.heavy, this.tone(e.by, e.move, FX_COLOR[e.fx]), !!look?.hit); if (look) this.camera.shake(look.shake ?? 0.3); if (look?.punch) this.camera.punch(look.punch);
-        if (look?.twist) { const { reflex } = this.fighters[v].body.anim; reflex.kick('hipYaw', 330 * look.twist); reflex.kick('spYaw', 380 * look.twist); reflex.kick('hdYaw', 300 * look.twist); }
+        this.fx.hit(x, y, dir, e.heavy, this.tone(e.by, e.move, FX_COLOR[e.fx]), !!(look?.hit ?? look?.world)); if (look) this.camera.shake(look.shake ?? 0.3); if (look?.punch) this.camera.punch(look.punch);
+        if (look?.twist) this.fighters[v].body.anim.reflex.spin(330 * look.twist);
       } else { this.fx.block(x, y, dir); this.skills.guarded(x, y, dir, e.fx === 'light' ? 0.8 : 1.1, this.actors[v].at, this.actors[e.by].at); }
     }
     this.impacts.length = 0;
@@ -349,7 +395,7 @@ export class FightView {
       h.box.position.set(x, h.ground ?? y, 0);
       if (h.spin) h.inst.object.rotation.z -= p.dir * h.spin * dt;
       h.inst.update?.(t);
-      if (!lookOf(this.fighters[p.owner].def.moves[p.move])?.flight && Math.random() < dt * 45 * this.quality.particles) this.fx.particles.emit({ sprite: 'dot', x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.4, z: (Math.random() - 0.5) * 0.3, vx: -p.dir * 0.6, vy: 0.2, size: 0.06 + Math.random() * 0.1, grow: 0.1, life: 0.3 + Math.random() * 0.3, color: this.fighters[p.owner].cfg.accent, power: 2.4 });
+      if (!this.dressedUp(p.owner, p.move) && Math.random() < dt * 45 * this.quality.particles) this.fx.particles.emit({ sprite: 'dot', x: x + (Math.random() - 0.5) * 0.3, y: y + (Math.random() - 0.5) * 0.4, z: (Math.random() - 0.5) * 0.3, vx: -p.dir * 0.6, vy: 0.2, size: 0.06 + Math.random() * 0.1, grow: 0.1, life: 0.3 + Math.random() * 0.3, color: this.fighters[p.owner].cfg.accent, power: 2.4 });
     }
     if (t - this.lastAura > 0.09) {
       this.lastAura = t;
@@ -359,7 +405,7 @@ export class FightView {
     for (const i of [0, 1] as const) this.haunt(i, cur, alpha, frozen ? 0 : df, dt);
     // sparks hang in the air while a blow makes the picture stand still
     this.fx.update(frozen ? dt * 0.35 : dt);
-    this.boxes?.update(cur, [A.def, B.def]); this.bones?.update(this.fighters);
+    this.boxes?.update(cur, [A.def, B.def]); this.bones?.update(this.fighters); this.forces?.update(this.fighters, df > 0 || dt > 0 ? dt : 0);
 
     this.excitement += ((cur.phase === 'over' || cur.phase === 'finisher' ? 0.75 : 0.18) - this.excitement) * Math.min(1, dt * 0.7);
     const mid = (A.x + B.x) / 2;
@@ -369,7 +415,7 @@ export class FightView {
 
     this.frameCamera(cur, pf, dt);
     if (this.act && this.director) Object.assign(this.act, this.director.beat, { f: pf, dt });
-    this.skills.update(this.camera.cam, prev, cur, alpha, dt, this.actors, !this.director && (cur.phase === 'fight' || cur.phase === 'finish' || cur.phase === 'ko'), this.act && this.actLook ? { look: this.actLook, c: this.act } : null);
+    this.skills.update(this.camera.cam, prev, cur, alpha, effect, this.actors, !this.director && (cur.phase === 'fight' || cur.phase === 'finish' || cur.phase === 'ko'), this.act && this.actLook ? { look: this.actLook, c: this.act } : null);
     this.fx.flush();
     this.grade(cur, dt);
   }
@@ -391,6 +437,13 @@ export class FightView {
     this.left[i] = m ? f.mf : 0;
   }
 
+  /** What the other one does while an ultimate is prepared; in the simulation they stand still. Whoever is in the air or on the ground stays there. */
+  private watching(cur: MatchState, i: 0 | 1, alpha: number): ActScene | null {
+    const { state } = cur.f[i];
+    if (state === 'LAUNCHED' || state === 'KNOCKDOWN' || state === 'GETTING_UP' || cur.f[i].y > 0) return null;
+    return { clip: state === 'HITSTUN' ? 'reel' : 'brace', frame: Math.max(0, cur.f[cur.flashBy].mf - 1 + alpha) };
+  }
+
   private turned(i: 0 | 1): number {
     const spin = this.director && i === this.loserIndex ? this.director.loserXf.yaw : 0;
     return spin || -this.fighters[i].direction * this.turn[i] * 0.95;
@@ -407,6 +460,58 @@ export class FightView {
     return { position: s.p, target: s.t, fov };
   }
 
+  /** From below on whoever begins, then up and back until gate, eagle or tornado fit in; stays until the attack is over. */
+  private ultimateShot(cur: MatchState, dt: number): Shot | null {
+    const g = this.great;
+    if (!g) return null;
+    const f = cur.f[g.who], m = f.move ? this.fighters[g.who].def.moves[f.move] : undefined;
+    if (f.state !== 'ATTACKING' || !m?.flash || f.mf > m.startup + m.active + 8) { this.great = null; return null; }
+    g.t += dt;
+    const { position: p, target: t } = this.greatShot, v = this.fighters[g.who], side = v.direction, [A, B] = this.fighters, mid = Math.max(-5, Math.min(5, (A.x + B.x) / 2)), sep = Math.abs(A.x - B.x);
+    // measured in the frames of the attack, so that the view is open before anything big has grown
+    const u = f.mf / m.startup, k = this.o.reducedMotion ? 1 : smooth(0.24, 0.62, u), x = v.at.floor.x;
+    p.set(lerp(x + side * (1.3 - 0.35 * u), mid, k), lerp(0.62 + 0.3 * u, 2.05, k), lerp(2.25 - 0.3 * u, Math.max(5.9, 4.6 + sep * 0.62), k));
+    t.set(lerp(x + side * 0.16, mid, k), lerp(v.height * 0.7, 1.28, k), 0);
+    this.greatShot.fov = lerp(33, 39, k); this.greatShot.roll = side * 0.05 * (1 - k); this.greatShot.both = u > 0.9;
+    return this.greatShot;
+  }
+
+  /** Goes round two who are in a throw, as low or as high as it takes to see what happens. */
+  private throwShot(cur: MatchState): Shot | null {
+    const i = cur.f[1].move === 'throw' ? 1 : 0, by = cur.f[i];
+    if (by.move !== 'throw' || by.state !== 'ATTACKING' || by.mf > 54 || this.o.reducedMotion) return null;
+    const v = this.fighters[i], o = this.fighters[other(i)], t = THROWN[throwOf(v.cfg.id)], u = smooth(0, 44, by.mf), yaw = t.yaw * (0.55 + 0.65 * u) * v.direction, { position, target } = this.heldShot;
+    const x = (v.joint('pelvis', point).x + o.joint('pelvis', point).x) / 2;
+    position.set(x + Math.sin(yaw) * t.far, t.high, Math.cos(yaw) * t.far * (1 - 0.06 * u)); target.set(x, t.look, 0);
+    this.heldShot.fov = 35; this.heldShot.roll = t.roll * v.direction;
+    return this.heldShot;
+  }
+  private heldShot: Shot = { position: new Vector3(), target: new Vector3(), fov: 35, both: true };
+
+  /** The blow that decides a round: the camera goes down and round the two of them while time runs slowly. */
+  private lastBlow(cur: MatchState, pf: number): Shot | null {
+    if (cur.phase !== 'ko' || cur.roundWinner < 0 || this.o.reducedMotion || pf > 130) return null;
+    const w = this.fighters[cur.roundWinner as 0 | 1], [A, B] = this.fighters, u = smooth(0, 110, pf), x = Math.max(-5.4, Math.min(5.4, (A.x + B.x) / 2)), sep = Math.abs(A.x - B.x), far = Math.max(3.7, 2.6 + sep * 0.7), yaw = -w.direction * (0.12 + 0.4 * u), { position, target } = this.koShot;
+    position.set(x + Math.sin(yaw) * far, 0.95 - 0.4 * u, Math.cos(yaw) * far); target.set(x, 0.96 - 0.14 * u, 0);
+    this.koShot.roll = w.direction * 0.035 * u;
+    return this.koShot;
+  }
+  private koShot: Shot = { position: new Vector3(), target: new Vector3(), fov: 36, both: true };
+
+  /** Whoever does something special gets a little more of the picture; so does whoever can hardly stand any more. */
+  private leanTo(cur: MatchState) {
+    for (const i of [0, 1] as const) {
+      const f = cur.f[i], v = this.fighters[i], m = f.state === 'ATTACKING' && f.move ? v.def.moves[f.move] : undefined;
+      if (cur.phase === 'finish' && i === cur.roundWinner) this.camera.focus(this.fighters[other(i)].x, 0.55);
+      if (!m || m.flash || !(m.kind === 'special' || isAnswer(m))) continue;
+      const k = smooth(0, m.startup * 0.7, f.mf) * (1 - smooth(m.startup + 3, m.startup + m.active + 14, f.mf));
+      if (k > 0.02) { this.camera.focus(v.x, k); return; }
+    }
+  }
+
+  /** Height in CSS pixels that the controls take up at the lower edge of an upright screen. */
+  controls = 0;
+
   private frameCamera(cur: MatchState, pf: number, dt: number) {
     const cam = this.camera, [A, B] = this.fighters;
     if (cur.phase === 'intro') {
@@ -419,10 +524,14 @@ export class FightView {
       this.crouched += (low - this.crouched) * Math.min(1, dt * 2.5);
       const c = this.crouched;
       cam.setShot(cur.roundWinner < 0 ? null : this.portrait(v, v.direction, [1.25 - u * 0.75, 0.78 + u * 0.2, 2.85 - u * 0.35 + c * 2.6], [0.05, 0.62 - c * 0.62], 33));
-    } else if (!this.director && cur.phase !== 'finisher') cam.setShot(null);
-    const body = (v: FighterView) => ({ x: v.x, y: v.y, height: v.height });
+    } else if (this.lab?.view) cam.setShot(this.lab.view, true); else if (!this.director && cur.phase !== 'finisher') cam.setShot(this.ultimateShot(cur, dt) ?? this.throwShot(cur) ?? this.lastBlow(cur, pf));
+    if (!this.director && (cur.phase === 'fight' || cur.phase === 'finish')) this.leanTo(cur);
+    cam.cover = this.gr.aspect < 1 ? Math.min(0.4, this.controls / this.gr.height) : 0;
+    // somebody who is lifted above a head or thrown through the air is higher than their simulated feet and their height
+    const body = (v: FighterView) => { const h = v.joint('head', point), hx = h.x, hy = h.y, p = v.joint('pelvis', point), y = Math.max(hy, p.y + 0.1) + 0.2, lies = Math.max(0, Math.abs(hx - p.x) - 0.3); return { x: v.x, y: v.y, height: v.height, top: y > v.y + v.height + 0.12 ? y : v.y + v.height, wide: 0.42 + lies }; };
+    Object.assign(cam.jolt, this.skills.world.jolt);
     cam.update(body(A), body(B), this.gr.aspect, dt, this.snap);
-    this.snap = false;
+    this.snap = false; this.lab?.face();
   }
 
   private grade(cur: MatchState, dt: number) {
@@ -444,7 +553,7 @@ export class FightView {
   get activePhase(): Phase { return this.phase; }
 
   dispose() {
-    this.endFinisher(); this.clearShots(); this.showBoxes(false); this.showBones(false);
+    this.endFinisher(); this.clearShots(); this.showBoxes(false); this.showBones(false); this.showForces(false); this.lab?.dispose();
     for (const f of this.fighters) f.dispose();
     for (const g of this.ghosts) g?.dispose();
     this.skills.dispose(); this.fx.dispose(); this.arena.key.dispose(); this.arena.dispose(); this.refl?.dispose();

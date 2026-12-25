@@ -27,13 +27,16 @@ export const defaultSettings = (): Settings => ({
 export function sanitizeSettings(raw: unknown): Settings {
   const d = defaultSettings(), r = asObject(raw), g = asObject(r.graphics), a = asObject(r.audio), c = asObject(r.controls), t = asObject(r.touch), p = asObject(r.game);
   const keys = Array.isArray(c.keys) ? c.keys : [], pad = asObject(c.pad), spots = asObject(t.spots);
-  const keyMap = (v: unknown, base: KeyMap): KeyMap => { const o = asObject(v); return Object.fromEntries(ACTIONS.map((x) => [x, asStrings(o[x], base[x])])) as KeyMap; };
+  // an action that is newer than what was stored gets its standard key, unless the player has given that key to something else
+  const taken = new Set([...keys.map(asObject), pad].flatMap((o) => Object.values(o).flatMap((x): unknown[] => (Array.isArray(x) ? x : []))));
+  const free = <T,>(o: Record<string, unknown>, x: Action, base: T[]): T[] => (x in o || !Object.keys(o).length ? base : base.filter((k) => !taken.has(k)));
+  const keyMap = (v: unknown, base: KeyMap): KeyMap => { const o = asObject(v); return Object.fromEntries(ACTIONS.map((x) => [x, asStrings(o[x], free(o, x, base[x]))])) as KeyMap; };
   return {
     graphics: { quality: asOneOf(g.quality, QUALITIES, d.graphics.quality), showFps: asBool(g.showFps, false), shake: asNumber(g.shake, 1, 0, 1), punch: asNumber(g.punch, 1, 0, 1), distance: asNumber(g.distance, 1, 0.85, 1.3), reducedMotion: asBool(g.reducedMotion, d.graphics.reducedMotion) },
     audio: { master: asNumber(a.master, d.audio.master, 0, 1), music: asNumber(a.music, d.audio.music, 0, 1), sfx: asNumber(a.sfx, d.audio.sfx, 0, 1), voice: asNumber(a.voice, d.audio.voice, 0, 1), announcer: asBool(a.announcer, false) },
     controls: {
       keys: [keyMap(keys[0], d.controls.keys[0]), keyMap(keys[1], d.controls.keys[1])],
-      pad: Object.fromEntries(ACTIONS.map((x) => [x, Array.isArray(pad[x]) ? (pad[x] as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 20).slice(0, 3) : d.controls.pad[x]])) as PadMap,
+      pad: Object.fromEntries(ACTIONS.map((x) => [x, Array.isArray(pad[x]) ? (pad[x] as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 20).slice(0, 3) : free(pad, x, d.controls.pad[x])])) as PadMap,
       deadZone: asNumber(c.deadZone, d.controls.deadZone, 0.1, 0.9), vibration: asBool(c.vibration, true),
     },
     touch: {

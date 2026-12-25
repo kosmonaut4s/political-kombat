@@ -16,8 +16,14 @@ const RAISED = 0.68, TUCKED = 0.56;
 const SWING = 34;
 /** how far an elbow bends in a sleeve, in degrees */
 const FLEX = 143;
-/** How much the shoulder girdle follows the hand, which makes long punches read as full-body motion. */
-const GIRDLE = 0.28;
+/**
+ * What the shoulder girdle does by itself, in degrees. It goes forwards with a hand that is stretched out, and a little with one that
+ * reaches across the chest, back with one that is drawn behind the body, and it comes up under a raised arm: about a third of what an
+ * arm gains beyond the horizontal comes from there. `counter` is the share by which the other shoulder goes the opposite way.
+ */
+const GIRDLE = { reach: 27, across: 10, back: 16, up: 30, hang: 3, counter: 0.3 };
+/** how far it goes at most, forwards and back, up and down */
+const LIMIT = { ahead: 34, behind: 22, up: 38, down: 8 };
 /** A hand that is led around something moves at most this far in a picture at 60 per second: so many metres, and so many times the way the pose wants it to go. */
 const RUSH = { least: 0.05, times: 2 };
 /** Metres by which one hand has to be further ahead than the other before the arms change their order. */
@@ -40,9 +46,11 @@ const CLOTH = 0.006;
 
 interface Arm {
   s: Side; side: 1 | -1; o: number; limb: TwoBone; length: number; least: number;
-  clavicle: string; offset: Vector3; ahead: Vector3;
+  clavicle: string; offset: Vector3;
   /** where the pose wants the hand, where it is led to, and where the elbow should point */
   goal: Vector3; target: Vector3; pole: Vector3;
+  /** what the pose adds to the shoulder girdle, up and forwards, and what the other shoulder pulls it back, in degrees */
+  up: number; ahead: number; counter: number;
   girdle: Quaternion; shoulder: Vector3; elbow: Vector3; wrist: Vector3; fore: Quaternion; hand: Quaternion; palm: Vector3; tips: Vector3;
   swivel: Swivel; phi: number;
   /** turn of the hand about the forearm in radians */
@@ -86,7 +94,8 @@ export function holdBack(target: Vector3, shoulder: Vector3, chest: Quaternion, 
   d.divideScalar(l).applyQuaternion(chest.clone().invert());
   const { from, to } = HAND_BACK, back = -d.z;
   if (back <= from) return target;
-  const kept = from + (to - from) * (1 - Math.exp((from - back) / (to - from))), more = back - kept, x = d.x + side * more * 1.3, y = d.y - more * 0.25;
+  // a hand that is close to its own shoulder is not behind anything
+  const near = 1 - ramp(l / length, 0.3, 0.38), kept = back + (from + (to - from) * (1 - Math.exp((from - back) / (to - from))) - back) * (1 - near), more = back - kept, x = d.x + side * more * 1.3, y = d.y - more * 0.25;
   const r = Math.sqrt(1 - kept * kept) / Math.max(1e-6, Math.hypot(x, y)), u = Math.min(1, more / 0.25), far = l + Math.max(0, length * 0.94 - l) * u * u * (3 - 2 * u);
   return target.copy(d.set(x * r, y * r, -kept).multiplyScalar(far).applyQuaternion(chest)).add(shoulder);
 }
@@ -103,10 +112,11 @@ function saluting(shoulder: Vector3, hand: Vector3, other: { shoulder: Vector3; 
   if (l < length * 0.45 || fist >= 0.95 || Math.abs(wrist) >= 70) return 0;
   const up = steep(shoulder, hand), up2 = steep(other.shoulder, other.target), front = hand.clone().sub(shoulder).dot(new Vector3(0, 0, 1).applyQuaternion(chest)) / l;
   const both = ramp(up2, -6, 2) * ramp(up2 - up, -36, -20) * ramp(other.target.distanceTo(other.shoulder) / length, 0.5, 0.64);
-  return ramp(l / length, 0.45, 0.6) * ramp(up, -12, 2) * (1 - ramp(up, 76, 86)) * (1 - both) * (1 - ramp(fist, 0.7, 0.95)) * (1 - ramp(Math.abs(wrist), 50, 70)) * ramp(front, -0.45, -0.25);
+  return ramp(l / length, 0.3, 0.38) * ramp(up, -12, 2) * (1 - ramp(up, 76, 86)) * (1 - both) * (1 - ramp(fist, 0.7, 0.95)) * (1 - ramp(Math.abs(wrist), 50, 70)) * ramp(front, -0.45, -0.25);
 }
 
-const v = new Vector3(), n = new Vector3(), way = new Vector3(), sum = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), inverse = new Quaternion(), rest = new Vector3(), want = new Vector3(), bent = new Vector3(), at = new Vector3();
+const v = new Vector3(), n = new Vector3(), way = new Vector3(), sum = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), inverse = new Quaternion(), rest = new Vector3(), want = new Vector3(), bent = new Vector3(), at = new Vector3(), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
+let raised = 0;
 
 /** Shoulders, arms, hands and fingers: brings the hands to where the pose wants them and keeps the arms out of everything solid. */
 export class Arms {
@@ -143,7 +153,7 @@ export class Arms {
   private arm(s: Side): Arm {
     const j = this.j, side = s === 'l' ? 1 : -1, limb = j.pair(`upperarm_${s}`, `lowerarm_${s}`, `hand_${s}`, side, new Vector3(0, 0, 1)), offset = j.span(`clavicle_${s}`, limb.a), V = () => new Vector3();
     return {
-      s, side, o: s === 'l' ? P.lhX : P.rhX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), clavicle: `clavicle_${s}`, offset, ahead: offset.clone().normalize(),
+      s, side, o: s === 'l' ? P.lhX : P.rhX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), clavicle: `clavicle_${s}`, offset, up: 0, ahead: 0, counter: 0,
       goal: V(), target: V(), pole: V(), girdle: new Quaternion(), shoulder: V(), elbow: V(), wrist: V(), fore: new Quaternion(), hand: new Quaternion(), palm: V(), tips: V(),
       swivel: new Swivel(), phi: 0, roll: 0, last: V(), was: V(), meant: V(), known: false, solid: [capsule(), capsule(), capsule()],
     };
@@ -158,7 +168,10 @@ export class Arms {
    */
   solve(p: Pose, R: Quaternion, chest: Quaternion, around: Around | null, limits: boolean, dt: number, striker: Side | null, lead: Lead | null): void {
     const { l, r, j } = this, neck = j.pos.get('neck_01')!, upper = j.pos.get('spine_03')!;
+    inverse.copy(chest).invert();
     for (const a of [l, r]) {
+      const o = a === l ? P.lsUp : P.rsUp;
+      a.up = p[o]; a.ahead = p[o + 1]; a.counter = 0;
       j.place(a.clavicle, 'spine_03');
       a.goal.set(p[a.o], p[a.o + 1], p[a.o + 2]).multiplyScalar(this.scale).applyQuaternion(R).add(neck);
       lead?.hand(a.s, a.goal);
@@ -166,6 +179,9 @@ export class Arms {
       a.shoulder.copy(j.rest.get(a.limb.a)!).sub(j.rest.get('spine_03')!).applyQuaternion(chest).add(upper);
       elbowPole(p[a.o + 3], a.side, a.pole).applyQuaternion(R).normalize();
     }
+    // a shoulder that goes forwards takes the other one back
+    const one = this.follow(l), two = this.follow(r);
+    l.counter = GIRDLE.counter * Math.max(0, two - Math.max(0, one)); r.counter = GIRDLE.counter * Math.max(0, one - Math.max(0, two));
     if (!around || !limits) {
       for (const a of [l, r]) { this.girdle(a, chest); this.span(a, chest, limits, limits); a.phi = 0; this.bend(a, p); this.write(a, p); }
       return;
@@ -178,7 +194,6 @@ export class Arms {
     this.free(second, p, chest, around, first, dt);
     // no room left for the second arm: the first one moves as well
     if (this.press(second, around, first, true) > 0.012) { this.free(first, p, chest, around, second, 0, 2); if (this.press(second, around, first, true) > 0.006) this.free(second, p, chest, around, first, 0, 2); }
-    inverse.copy(chest).invert();
     this.calm(first, p, chest, around, null, dt); this.occupy(first, around);
     this.calm(second, p, chest, around, first, dt);
     for (const a of [first, second]) this.tuck(a, p, chest, a === l ? r : l);
@@ -259,13 +274,23 @@ export class Arms {
     this.again(a, p, chest);
   }
 
+  /** Degrees by which the shoulder goes forwards with its hand; how far up the hand is, 0..1, is left in `raised`. */
+  private follow(a: Arm): number {
+    const c = this.j.pos.get(a.clavicle)!;
+    want.copy(a.target).sub(c).applyQuaternion(inverse).sub(a.offset).divideScalar(a.length);
+    const far = Math.max(1e-4, want.length()), t = (want.y / far + 0.3) / 1.3, x = want.x * a.side;
+    raised = far < 0.2 ? 0 : t > 0 ? GIRDLE.up * t * t * (3 - 2 * t) * Math.min(1, far * 1.6) : 0;
+    raised -= GIRDLE.hang * Math.max(0, -want.y / far);
+    const reach = ramp(far, 0.5, 1.02), out = Math.min(1, far * 1.7);
+    return GIRDLE.reach * reach * Math.max(0, want.z / far) + GIRDLE.across * Math.max(0, -x / far) * out - GIRDLE.back * Math.max(0, -want.z / far) * out;
+  }
   /** The shoulder follows the hand. */
   private girdle(a: Arm, chest: Quaternion): void {
-    const c = this.j.pos.get(a.clavicle)!;
-    rest.copy(a.ahead).applyQuaternion(chest);
-    want.copy(a.target).sub(c).normalize().multiplyScalar(GIRDLE).add(rest).normalize();
-    a.girdle.setFromUnitVectors(rest, want).multiply(chest);
-    a.shoulder.copy(a.offset).applyQuaternion(a.girdle).add(c);
+    const ahead = this.follow(a) - a.counter + a.ahead, up = raised + a.up;
+    // both joints of the collar bone are at the breastbone: it swings round the upright axis of the chest and up and down
+    q.setFromAxisAngle(Y, -a.side * Math.min(LIMIT.ahead, Math.max(-LIMIT.behind, ahead)) * D).multiply(q2.setFromAxisAngle(Z, a.side * Math.min(LIMIT.up, Math.max(-LIMIT.down, up)) * D));
+    a.girdle.copy(chest).multiply(q);
+    a.shoulder.copy(a.offset).applyQuaternion(a.girdle).add(this.j.pos.get(a.clavicle)!);
   }
 
   private span(a: Arm, chest: Quaternion, limits: boolean, behind: boolean): void {
