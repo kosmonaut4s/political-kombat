@@ -16,8 +16,34 @@ const REACH = 1.4;
 
 const detail = (g: BufferGeometry) => g.userData.detail as Range[] | undefined;
 
-/** Adds the levels to every skin below `scene`. Where WebAssembly is missing or forbidden the figures simply keep all their triangles. */
+/**
+ * Where mouth and sleeves were cut open a few corners of the models have no normal at all. The graphics chip divides by its length, and the whole
+ * triangle has no colour any more: a black spot that comes and goes. Such a corner takes the direction of the faces around it, or of its neighbours.
+ */
+export function mendNormals(g: BufferGeometry): number {
+  const p = g.attributes.position, n = g.attributes.normal, index = g.index, lost = new Map<number, readonly [faces: Vector3, beside: Vector3]>();
+  if (!n || !index) return 0;
+  for (let i = 0; i < n.count; i++) if (n.getX(i) ** 2 + n.getY(i) ** 2 + n.getZ(i) ** 2 < 1e-3) lost.set(i, [new Vector3(), new Vector3()]);
+  if (!lost.size) return 0;
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), sum = new Vector3();
+  for (let t = 0; t < index.count; t += 3) {
+    const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+    if (!tri.some((i) => lost.has(i))) continue;
+    a.fromBufferAttribute(p, tri[0]); b.fromBufferAttribute(p, tri[1]).sub(a); c.fromBufferAttribute(p, tri[2]).sub(a); b.cross(c);
+    sum.set(0, 0, 0); for (const i of tri) sum.add(c.fromBufferAttribute(n, i));
+    for (const i of tri) { const l = lost.get(i); if (l) { l[0].add(b); l[1].add(sum); } }
+  }
+  for (const [i, [faces, beside]] of lost) {
+    const v = (faces.lengthSq() > 1e-16 ? faces : beside.lengthSq() > 1e-6 ? beside : faces.set(0, 0, 1)).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  n.needsUpdate = true;
+  return lost.size;
+}
+
+/** Mends the normals and adds the levels to every skin below `scene`. Where WebAssembly is missing or forbidden the figures simply keep all their triangles. */
 export async function refine(scene: Object3D): Promise<void> {
+  scene.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh) mendNormals((o as SkinnedMesh).geometry); });
   const { MeshoptSimplifier: tool } = await import('three/examples/jsm/libs/meshopt_simplifier.module.js');
   if (!tool.supported || !await tool.ready.then(() => true, () => false)) return;
   scene.traverse((o) => {

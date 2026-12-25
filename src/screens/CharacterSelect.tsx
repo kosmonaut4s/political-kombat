@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { marked } from '@/app/menuNav';
 import { MoveList } from '@/components/MoveList';
 import { StatBars } from '@/components/StatBars';
 import { BallotMark } from '@/components/ui/BallotMark';
@@ -31,9 +32,9 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
   const wasActive = useRef(false);
   return (
     <button
-      type="button" className="tile group" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} style={{ '--accent': c.accent } as React.CSSProperties}
+      type="button" className="tile group" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} data-autofocus={active ? '' : undefined} style={{ '--accent': c.accent } as React.CSSProperties}
       onPointerDown={() => { wasActive.current = active; }}
-      onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onHover(); }}
+      onFocus={(e) => { if (marked(e.currentTarget)) onHover(); }}
       // first tap shows the fighter, second tap (or Enter) confirms
       onClick={(e) => { if (e.detail === 0 || wasActive.current) onPick(); else onHover(); }}
     >
@@ -68,6 +69,9 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   useEffect(() => { if (ready) { const t = setTimeout(() => void view.current?.setFighter(0, a.id, a.outfit).catch(() => undefined), 110); return () => clearTimeout(t); } }, [ready, a.id, a.outfit, view]);
   useEffect(() => { if (ready) { const t = setTimeout(() => void view.current?.setFighter(1, showB ? b.id : null, b.outfit).catch(() => undefined), 110); return () => clearTimeout(t); } }, [ready, b.id, b.outfit, showB, view]);
   const drag = useRef<{ id: number; x: number; slot: 0 | 1 } | null>(null);
+
+  // whoever chooses with keys or a controller goes on from the opponent that is proposed, not from their own figure
+  useEffect(() => { const e = document.activeElement; if (e?.matches('.tile') && marked(e)) document.querySelector<HTMLElement>('.tile[data-active=true]')?.focus(); }, [step]);
 
   // ------------------------------------------------ actions
   const choose = useCallback((p: Pick) => setPicks((o) => (step ? [o[0], p] : [p, o[1]])), [step]);
@@ -110,7 +114,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     return (
       <div key={`${i}${x.id}`} className={`card pointer-events-none min-w-0 ${i ? 'ml-auto text-right' : ''}`} data-side={i} style={{ '--accent': x.accent } as React.CSSProperties}>
         {(i ? leaving : leaving || step === 1) && <span className="card-stamp label">Aufgestellt</span>}
-        <div className="title text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] drop-shadow-[0_2px_8px_#000]">{displayName(x, fictional)}</div>
+        <div className="title text-[clamp(1.15rem,min(3.4vw,7vh),3.4rem)] drop-shadow-[0_2px_8px_#000]">{displayName(x, fictional)}</div>
         <div className="label text-[clamp(0.75rem,1.9vh,1rem)]">{x.tagline}</div>
       </div>
     );

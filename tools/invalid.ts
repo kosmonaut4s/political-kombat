@@ -9,10 +9,13 @@ export interface InvalidPixels { total: number; size: string; guilty: Record<str
  */
 export function invalidPixels(gr: GameRenderer, scene?: Scene, camera?: Camera): InvalidPixels {
   const target = (gr as unknown as { post: { scene: WebGLRenderTarget } }).post.scene, data = new Uint16Array(target.width * target.height * 4);
+  let undefinedOnes = 0;
   const count = () => {
     gr.gl.readRenderTargetPixels(target, 0, 0, target.width, target.height, data);
-    let n = 0;
-    for (let i = 0; i < data.length; i += 4) if ((data[i] & 0x7c00) === 0x7c00 || (data[i + 1] & 0x7c00) === 0x7c00 || (data[i + 2] & 0x7c00) === 0x7c00) n++;
+    let n = 0; undefinedOnes = 0;
+    for (let i = 0; i < data.length; i += 4) if ((data[i] & 0x7c00) === 0x7c00 || (data[i + 1] & 0x7c00) === 0x7c00 || (data[i + 2] & 0x7c00) === 0x7c00) {
+      n++; if ((data[i] & 0x7fff) > 0x7c00 || (data[i + 1] & 0x7fff) > 0x7c00 || (data[i + 2] & 0x7fff) > 0x7c00) undefinedOnes++;
+    }
     return n;
   };
   const total = count(), guilty: Record<string, number> = {};
@@ -24,7 +27,7 @@ export function invalidPixels(gr: GameRenderer, scene?: Scene, camera?: Camera):
       m.layers.enable(0);
       gr.gl.setRenderTarget(target); gr.gl.clear(); gr.gl.render(scene, camera);
       const n = count(), mat = m.material as MeshStandardMaterial;
-      if (n) guilty[`${i} ${m.name || m.parent?.name || '-'} ${mat.name || mat.type} ${mat.customProgramCacheKey().slice(0, 60)}`] = n;
+      if (n) guilty[`${i} ${m.name || m.parent?.name || '-'} ${mat.name || mat.type} ${mat.customProgramCacheKey().slice(0, 60)}${undefinedOnes ? ' (not a number)' : ' (too bright)'}`] = n;
       m.layers.disable(0);
     }
     for (const m of all) m.layers.enable(0);

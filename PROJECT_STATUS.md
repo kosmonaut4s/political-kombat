@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 25. Dezember 2026, Version 0.4.0
+Stand: 25. Dezember 2026, Version 0.5.0
 
 ## Kurzfassung
 
@@ -18,14 +18,14 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Zusammenspiel | fünf Partnerwürfe, Deckung geht zum Schlag und gibt nach, Arme und Beine bleiben außerhalb des Gegners |
 | Körperphysik | Trefferstoß läuft durch Hüfte, Lende, Brust und Kopf, je nach Stelle, Richtung und Wucht, Ausfallschritte, geführter Sturz, nachschwingende Hände, Jacken und Haare |
 | Effekte | alle 16 Moves des gelieferten Effektlabors V5 und eigene Effekte für die übrigen Spezialangriffe, Kombo-Enden und Schlussworte, an Knochen und echte Treffer gebunden; Skill-Labor im Training |
-| Inszenierung | lebendiges 3D-Hauptmenü, Figurenvorstellung, Kampfeinstieg in vier Teilen, Finale mit Gewinner und Verlierer, alles überspringbar |
+| Inszenierung | lebendiges 3D-Hauptmenü, Figurenvorstellung, Kampfeinstieg in vier Teilen, Finale mit Gewinner und Verlierer, zwanzig Story-Szenen mit Untertiteln, alles überspringbar |
 | Kamera | Kampfkamera mit Gewicht, eigene Einstellungen für Würfe, Ultimates und den letzten Schlag, Tiefenunschärfe ab HOCH |
 | Debug-Ansicht | Trefferzonen, Skelett, Gelenke, Körpervolumen, IK-Ziele, Tempo, Schwerpunkt, Bodenkontakt und Trefferwucht im Training |
-| Arenen | Reichstag bei Unwetter, Plenarsaal, Kanzleramt, TV-Studio, Pressekonferenz, Regierungsviertel |
-| Modi | Einzeldebatte, Streitgespräch (zwei Personen), Wahlkampf, Parteitag, Dauersitzung, Story, Training |
+| Arenen | Regierungsviertel bei Unwetter, Plenarsaal, Kanzleramt, Brandenburger Tor, Talkshow-Studio, Pressezentrum |
+| Modi | Einzeldebatte, Streitgespräch (zwei Personen), Wahlkampf, Parteitag, Dauersitzung, Story mit 3D-Szenen vor und nach jedem Kampf, Training |
 | Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf, Detailstufen für Figuren |
 | Bedienung | Tasten und Gamepad frei belegbar, Touch-Knöpfe verschiebbar und skalierbar |
-| Ton | Musik, Geräusche, Publikum, Rufe aus eigener Synthese, getrennte Lautstärken |
+| Ton | Musik, Geräusche, Schritte nach Boden und Gewicht, Publikum, Rufe aus eigener Synthese, getrennte Lautstärken |
 | PWA | Installation, Offline-Start, Hinweis auf neue Fassungen |
 
 ## Geprüft
@@ -33,11 +33,11 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 606 von 606 |
+| Logiktests | 642 von 642 |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 25 von 25 |
+| Browser-Tests gegen den fertigen Build | 31 von 31 |
 | Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, Kampf per Touch, Installationsdaten und Offline-Start: 5 von 5 Tests gegen die echte Adresse |
-| Effekte in Firefox 162 und WebKitGTK 2.52 | in 0.3.0: alle 45 Spezialangriffe und zwei Schlussworte je Figur, ohne ungültige Bildpunkte und Fehlermeldungen. Für 0.4.0 noch nicht wiederholt |
+| Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen |
 | Balance, 18.900 Kämpfe Computer gegen Computer | Siegquoten 48 bis 52 % |
 | Boss-Regel, 1.440 Kämpfe bei gleicher Spielstärke | Bosse gewinnen 83 bis 86 % |
 
@@ -47,7 +47,6 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 
 | Punkt | Grund |
 | --- | --- |
-| Story als 3D-Szenen | in Arbeit; bis dahin erzählt der Text zwischen den Kämpfen |
 | Nachweis der Rechte an den fünfzehn Modellen | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
 | Online | braucht einen Server; Rollback-Kern und Nachrichtenformat sind vorbereitet und getestet |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |

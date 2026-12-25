@@ -2,7 +2,7 @@ import { BufferAttribute, Group, PerspectiveCamera, SkinnedMesh, SphereGeometry,
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildFighterDef } from '@/game/characters/derive';
-import { Detail, refine } from '@/game/characters/detail';
+import { Detail, mendNormals, refine } from '@/game/characters/detail';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { Bout, type BoutOptions } from '@/game/cinematic/Bout';
 import { ENTRIES } from '@/game/cinematic/Entrance';
@@ -256,6 +256,15 @@ describe('levels of detail', () => {
     expect(index.count).toBe(l[l.length - 1].start + l[l.length - 1].count);
     for (let i = 0; i < index.count; i++) if (index.getX(i) >= m.geometry.attributes.position.count) throw new Error(`corner ${i} does not exist`);
     await refine(scene); expect(m.geometry.index!.count, 'a second time changes nothing').toBe(index.count);
+  });
+  it('gives every corner without a direction the one of the faces around it, or of its neighbours', async () => {
+    const m = ball(), g = m.geometry, n = g.attributes.normal, p = g.attributes.position, away = (i: number) => new Vector3().fromBufferAttribute(p, i).normalize().dot(new Vector3().fromBufferAttribute(n, i));
+    // a corner in the open, and one all of whose faces have shrunk to a line
+    const open = 3000, shut = 4000; p.setXYZ(shut, p.getX(shut + 1), p.getY(shut + 1), p.getZ(shut + 1));
+    const index = [...g.index!.array], tris: number[] = []; for (let t = 0; t < index.length; t += 3) { const tri = index.slice(t, t + 3); if (!tri.includes(shut) || tri.includes(shut + 1)) tris.push(...tri); } g.setIndex(tris);
+    n.setXYZ(open, 0, 0, 0); n.setXYZ(shut, 0, 0, 0); expect(tris.filter((i) => i === shut).length).toBeGreaterThan(0);
+    const scene = new Group(); scene.add(m); await refine(scene);
+    expect(away(open)).toBeGreaterThan(0.99); expect(away(shut)).toBeGreaterThan(0.99); expect(mendNormals(g), 'nothing is left to mend').toBe(0);
   });
   it('shows everything close up, less from afar and never anything in between two lists', async () => {
     const m = ball(), scene = new Group(), pelvis = new Group(); scene.add(m); await refine(scene);

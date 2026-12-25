@@ -16,7 +16,7 @@ export function TitleScreen() {
   return (
     <main className="absolute inset-0 opening" data-testid="title">
       <Backdrop figures mood="title" />
-      <button type="button" data-sound="start" onClick={start} className="absolute inset-0 flex w-full flex-col items-start justify-end gap-5 pt-6 pr-[calc(var(--safe-r)+1.5rem)] pb-[calc(var(--safe-b)+1.6rem)] pl-[calc(var(--safe-l)+1.5rem)] text-left focus-visible:outline-none sm:pl-16">
+      <button type="button" data-sound="start" onClick={start} className="absolute inset-0 flex w-full flex-col items-start justify-end gap-5 pt-6 pr-[calc(var(--safe-r)+1.5rem)] pb-[calc(var(--safe-b)+1.6rem)] pl-[calc(var(--safe-l)+1.5rem)] text-left outline-none sm:pl-16">
         <Logo data-edge="" className="rise words drop-shadow-[0_6px_24px_rgb(0_0_0/0.7)]" />
         <span className="title blink text-[clamp(1.3rem,4.4vh,2.1rem)] text-paper">Tippen oder Taste drücken</span>
         <span className="words text-[0.85rem] leading-snug text-mute">

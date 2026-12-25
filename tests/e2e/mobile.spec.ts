@@ -46,3 +46,34 @@ test('phone: no page is wider than the screen', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
   }
 });
+
+test('phone: in the selection no name lies under a button, on small screens too', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').tap();
+  await page.getByTestId('confirm').tap();
+  await page.locator('[data-char=wagenknecht]').tap(); // the longest name
+  for (const [width, height] of [[640, 300], [640, 360], [667, 375], [844, 390], [360, 640], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700); // the names arrive with a short animation
+    const wrong = await page.evaluate(() => {
+      const root = document.querySelector('[data-testid=select]')!, buttons = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility()), out: string[] = [];
+      const over = (a: DOMRect, b: DOMRect) => a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
+      const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), range = document.createRange();
+      while (words.nextNode()) {
+        const n = words.currentNode, own = n.parentElement!, text = n.textContent!.trim(), box = own.closest('.sheet')?.getBoundingClientRect();
+        if (!text || !own.checkVisibility()) continue;
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) {
+          if (r.width < 2 || (box && (r.top >= box.bottom - 2 || r.bottom <= box.top + 2))) continue; // scrolled away
+          if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`„${text}“ ragt aus dem Bild`);
+          for (const b of buttons) if (!b.contains(n) && over(r, b.getBoundingClientRect())) out.push(`„${text}“ liegt unter „${b.textContent || b.title}“`);
+        }
+      }
+      const sheet = root.querySelector('.select-sheet')!.getBoundingClientRect();
+      for (const s of root.querySelectorAll('.swatch')) { const r = s.getBoundingClientRect(); if (r.top < sheet.top || r.bottom > sheet.bottom + 1) out.push('Outfits sind verdeckt'); }
+      return [...new Set(out)];
+    });
+    expect(wrong, `${width} × ${height}`).toEqual([]);
+  }
+});

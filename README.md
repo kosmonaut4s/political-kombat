@@ -1,6 +1,6 @@
 # POLITICAL KOMBAT
 
-Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen, Ultimates und Slapstick-Finishern. Menü, Kampfeinstieg und Finale laufen als 3D-Szenen in Echtzeit, ohne vorgerenderte Videos. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
+Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen, Ultimates und Slapstick-Finishern. Menü, Kampfeinstieg, Finale und Story laufen als 3D-Szenen in Echtzeit, ohne vorgerenderte Videos. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
 
 **Testfassung spielen:** <https://kosmonaut4s.github.io/political-kombat/>
 
@@ -39,7 +39,7 @@ Zum Testen auf dem Handy im selben WLAN zeigt `npm run dev` eine zweite Adresse 
 
 Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spezialangriffe liegen auf O, Richtung + O und ducken + O. Alle Tasten sind in den Einstellungen änderbar. Auf Touchgeräten erscheinen ein Steuerkreuz und zehn Knöpfe, deren Größe und Lage sich einstellen lassen.
 
-Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein Tipp auf das Bild. Das lebendige Hauptmenü lässt sich unter Einstellungen → Grafik abschalten.
+Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein Tipp auf das Bild. Story-Szenen haben eigene Knöpfe für Pause, Weiter und Überspringen. „Lebendiges Menü“ unter Einstellungen → Grafik schaltet die Szenen in Menü und Story ab, dann erscheinen Bild und Text.
 
 ## Spielmodi
 
@@ -50,7 +50,7 @@ Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein 
 | Wahlkampf | Arcade mit acht Kämpfen, am Ende warten die drei Bosse |
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
-| Story | „Das verschwundene Rednerpult“, zehn Kapitel, die letzten drei gegen die Bosse |
+| Story | „Das verschwundene Rednerpult“, zehn Kapitel mit 3D-Szenen vor und nach dem Kampf, die letzten drei gegen die Bosse |
 | Training | Debug-Ansicht mit Trefferzonen, Skelett, IK-Zielen und Kräften, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
 | Online | **nicht vorhanden**, nur technisch vorbereitet |
 

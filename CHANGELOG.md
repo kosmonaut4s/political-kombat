@@ -1,5 +1,44 @@
 # Änderungen
 
+## 0.5.0 – 25. Dezember 2026
+
+**Story in 3D**
+* Alle zehn Kapitel laufen vor und nach dem Kampf als 3D-Szenen, zusammen rund siebeneinhalb Minuten: mit den Figuren des Spiels, gut vierzig eigenen Requisiten, Kamerafahrten, Wetter und Untertiteln
+* Weiter, Pause und Überspringen sind jederzeit möglich. In einem verdeckten Tab hält die Szene an
+* Es erzählt nur eine Stimme aus dem Off, auf Wunsch über die Sprachausgabe des Geräts. Die dargestellten Personen sagen nichts
+* Im Hochformat rückt die Kamera selbst nach. Bei ruhiger Darstellung, Datensparmodus oder ohne Grafikchip bleibt die Textfassung
+* Nach einer Szene und bei einer Revanche beginnt der Kampf mit einem kurzen Gegenüberstehen statt mit dem ganzen Einzug
+
+**Bewegung**
+* Arme und Füße zittern nicht mehr von Bild zu Bild, die Hüfte sinkt und steigt fließend. Ursachen und Messwerte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md)
+* Hämmer treffen mit dem Kopf statt mit dem Stiel und schlagen danach auf den Boden. Eine Deckung hält sie auf
+* Requisiten verschwinden nicht mehr von einem Bild zum nächsten aus der Hand
+
+**Ton**
+* Schritte sind zu hören: auf trockenem Stein, nassem Stein und Hallenboden, lauter und tiefer bei schweren Figuren
+
+**Bild**
+* Treffer der großen Effekte blenden nicht mehr. Gesichter und Berührung bleiben zu sehen
+* Der Schild des Kanzlerblocks geht mit dem Körper mit
+* Fehlende Oberflächenrichtungen in allen fünfzehn Modellen werden beim Laden ergänzt. Vorher konnten am Mund einzelne schwarze Bildpunkte entstehen
+
+**Kleine Handys**
+* In der Auswahl verdeckt der rote Knopf den Namen des Gegners nicht mehr, im Hochformat sind Techniken und Outfits immer zu sehen
+* Das Hauptmenü passt auch dann ganz ins Bild, wenn der Browser seine Leisten behält. Die Kapitelliste zeigt die Sonderregeln vollständig
+
+**Controller**
+* Der erste Knopfdruck startet das Spiel. Vorher war ein zweiter nötig
+* Menüs, Auswahl und Ort zeigen immer, wo man steht, auch wenn vorher die Maus benutzt wurde
+* Nach der eigenen Figur springt die Markierung zum vorgeschlagenen Gegner. Das gilt auch für die Tastatur
+* Der Knopf, der das Finale überspringt, startet nicht gleich die Revanche
+* In den Einstellungen lassen sich jetzt auch A und B neu belegen. Vorher brach A die Belegung ab, und B verließ die Seite
+
+**Entwicklung**
+* Die Bewegungsprüfung misst jetzt auch Zittern und Sprünge der Hüfte
+* 642 Logiktests, 31 Browser-Tests, darunter drei mit nachgebildetem Controller
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig.
+
 ## 0.4.0 – 25. Dezember 2026
 
 Ursachen der steifen Bewegung, Messwerte vorher und nachher und offene Punkte stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).

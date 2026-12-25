@@ -60,7 +60,7 @@ export function MainMenu() {
   return (
     <main className="absolute inset-0 flex flex-col justify-between overflow-hidden pt-[calc(var(--safe-t)+1rem)] pr-[calc(var(--safe-r)+1.25rem)] pb-[calc(var(--safe-b)+0.8rem)] pl-[calc(var(--safe-l)+1.25rem)] sm:pl-14 low:pl-[calc(var(--safe-l)+1.25rem)] menu" data-testid="menu" data-opening={opening ?? undefined}>
       <Backdrop figures mood={mood} />
-      {opening && <button type="button" data-sound="none" className="absolute inset-0 z-10 cursor-default focus-visible:outline-none" autoFocus onClick={() => cinematics.skip()} data-testid="opening"><span className="label absolute right-[calc(var(--safe-r)+1.4rem)] bottom-[calc(var(--safe-b)+1.2rem)] text-[0.9rem] text-paper/75">Tippen zum Überspringen</span></button>}
+      {opening && <button type="button" data-sound="none" className="absolute inset-0 z-10 cursor-default outline-none" autoFocus onClick={() => cinematics.skip()} data-testid="opening"><span className="label absolute right-[calc(var(--safe-r)+1.4rem)] bottom-[calc(var(--safe-b)+1.2rem)] text-[0.9rem] text-paper/75">Tippen zum Überspringen</span></button>}
       {opening === 'title' && <Logo className="opening-logo" />}
       <div className="flex items-start justify-between gap-4" data-head="">
         <Logo key={opening ? 0 : 1} className="rise w-[min(21rem,46vw,52vh)]" />

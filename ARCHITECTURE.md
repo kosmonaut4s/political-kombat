@@ -28,12 +28,12 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/game/arenas` | sechs Arenen, je ein eigenes nachgeladenes Modul |
 | `src/game/rendering` | Renderer, Bildkette, Spiegelung, Qualitätsstufen, Finisher-Regie |
 | `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe, in `world` die 16 Moves des Effektlabors V5 |
-| `src/game/cinematic` | Szenen mit Figuren außerhalb des Kampfes: Menü, Figurenvorstellung, Kampfeinstieg, Finale |
+| `src/game/cinematic` | Szenen mit Figuren außerhalb des Kampfes: Menü, Figurenvorstellung, Kampfeinstieg, Finale, Story; in `things` die Requisiten der Story |
 | `src/game/camera` | Kampfkamera |
 | `src/game/audio` | Synthesizer, Musik, Effekte, Mischpult |
 | `src/game/input` | Tasten, Gamepads, Touch zu einer Bitmaske je Person |
 | `src/game/ai` | Computergegner (erzeugt nur Eingaben, kennt keine Sonderrechte) |
-| `src/game/modes` | Arcade, Turnier, Survival, Story |
+| `src/game/modes` | Arcade, Turnier, Survival, Story; `scenes.ts` ist das Drehbuch der Story-Szenen |
 | `src/game/net` | Rollback-Kern und Nachrichtenformat, noch ohne Verbindung |
 | `src/game/core` | `FightSession` verbindet alles zu einem Kampf, `SkillLab` lässt einzelne Moves in der echten Simulation laufen |
 | `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung, Bewegungsprüfung |
@@ -62,7 +62,7 @@ React zeichnet im Kampf nichts neu. Das HUD schreibt direkt in vorbereitete DOM-
 
 ## Szenen außerhalb des Kampfes
 
-Menü, Auswahl, Kampfeinstieg und Finale benutzen dieselben Figuren, dieselbe IK, dieselben Arenen und dieselbe Bildkette wie der Kampf. Nichts davon ist ein Video.
+Menü, Auswahl, Kampfeinstieg, Finale und Story benutzen dieselben Figuren, dieselbe IK, dieselben Arenen und dieselbe Bildkette wie der Kampf. Nichts davon ist ein Video.
 
 | Baustein | Datei | Aufgabe |
 | --- | --- | --- |
@@ -77,6 +77,12 @@ Menü, Auswahl, Kampfeinstieg und Finale benutzen dieselben Figuren, dieselbe IK
 | Figurenvorstellung | `cinematic/Presentation.ts` in `rendering/PreviewView.ts` | Auftritt und Bestätigung in der Auswahl |
 | Kampfeinstieg | `cinematic/Entrance.ts` | Ort, Auftritt beider, Blickduell, Kampfbeginn |
 | Finale | `cinematic/Finale.ts` | Gewinner, Verlierer, beide |
+| Drehbuch der Story | `modes/scenes.ts` | je Kapitel eine Szene vor und eine nach dem Kampf, als Liste von Absätzen: Kamera, Wege, Gesten, Requisiten, Licht, Klang. Der Text selbst steht in `modes/story.ts` |
+| Ablauf der Story-Szenen | `cinematic/Cutscene.ts` | spielt ein Drehbuch Absatz für Absatz; Weiter, Pause und Überspringen führen zum selben Stand der Bühne |
+| Untertitel und Erzähler | `cinematic/Dialogue.ts` | teilt den Text in Zeilen, bestimmt ihre Dauer und wartet auf die Sprachausgabe |
+| Requisiten | `cinematic/things` | im Programm gezeichnete Gegenstände, die sich öffnen, leuchten oder kippen können |
+| Anschluss an die Oberfläche | `hooks/useCutscene.ts`, `components/CutsceneView.tsx` | lädt die Szene, zeigt Untertitel und Knöpfe, entscheidet für die Textfassung, wenn keine Szene möglich ist |
+| Schritte | `cinematic/Steps.ts` | meldet jedes Aufsetzen eines Fußes mit Stärke und Boden an den Ton |
 
 Einstieg und Finale laufen in der Kampfszene selbst, nach den Bildern der Simulation. Deshalb gibt es keinen Schnitt zwischen Szene und Kampf. Das lebendige Menü schaltet sich ab bei reduzierter Bewegung, Datensparmodus, Software-Grafik oder in den Einstellungen; dann erscheint das bisherige Menübild. Im Hintergrund-Tab steht es still.
 

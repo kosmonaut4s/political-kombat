@@ -16,14 +16,10 @@
 | 12 | sechs ältere Figuren auf den Stand der neun neuen bringen | fertig, Herkunft der Modelle noch zu belegen |
 | 13 | Körpermechanik, Partnerbewegungen, Effektlabor V5, Ultimates | fertig |
 | 14 | Inszenierung: Hauptmenü, Figurenvorstellung, Kampfeinstieg, Finale | fertig |
-| 15 | Story als 3D-Szenen | in Arbeit |
+| 15 | Story als 3D-Szenen | fertig |
 | 16 | Online | offen, braucht einen Server |
 
-## Nächster Meilenstein: 0.5 „Story in 3D“
-
-Die zehn Kapitel laufen als Szenen mit den echten Figuren, Kamera, Untertiteln und Requisiten. Grundlage ist `src/game/cinematic`.
-
-## Danach: 0.6 „Läuft auf echten Geräten“
+## Nächster Meilenstein: 0.6 „Läuft auf echten Geräten“
 
 1. Prüfliste aus [TESTING.md](TESTING.md) auf mindestens einem iPhone, einem Android-Handy und einem PC mit Grafikkarte durchgehen.
 2. Gemessene Bildraten in die Geräte-Erkennung (`rendering/quality.ts`) einarbeiten.

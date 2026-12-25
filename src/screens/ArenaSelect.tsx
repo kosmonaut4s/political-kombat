@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { marked } from '@/app/menuNav';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Screen } from '@/components/ui/Screen';
 import { ARENAS, getArena } from '@/game/arenas';
@@ -23,7 +24,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
   const card = (id: ArenaChoice, name: string, i: number) => (
     <button
       key={id} type="button" className="arena-card slide" style={{ '--i': i } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
-      onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) setCur(id); }}
+      onFocus={(e) => { if (marked(e.currentTarget)) setCur(id); }}
       onClick={(e) => { if (cur === id && (e.detail === 0 || e.detail > 1)) confirm(); else setCur(id); }}
     >
       {id === 'random' ? <span className="grid size-full place-items-center bg-panel"><BallotMark on className="size-1/2 text-paper" /></span> : <img src={arenaUrl(id as ArenaId)} alt="" draggable={false} />}

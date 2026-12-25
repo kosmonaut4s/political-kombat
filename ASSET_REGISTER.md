@@ -51,9 +51,9 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Partikel und Treffer-Effekte | `src/game/effects` |
 | Effekte der Angriffe und Schlussworte | `src/game/effects/skills`, selbst geschrieben. Kanzlerblock, Grüner Wirbel, Schwarzfels-Schlag und Kanzler-Konter (`given.ts`) übernehmen Farben, Abfolge und Größen aus zwei Programmdateien, die der Projektinhaber am 24.12.2026 geliefert hat (`political-skills-world-vfx.mjs`, `political-vfx-primitives.mjs`). Die Dateien selbst liegen nicht im Repository |
 | 16 Skills und Ultimates | `src/game/effects/world`, nach TypeScript übertragen aus dem Effektlabor V5, das der Projektinhaber am 24.12.2026 geliefert hat (`political-*-vfx.mjs`, `political-ultimate-props.mjs`, Shader und Requisiten). Der Adler darin ist eine freie Lichtfigur, nicht das Bundeswappen. Die Dateien selbst liegen nicht im Repository |
-| Menü, Kampfeinstieg, Finale, Figurenvorstellung | `src/game/cinematic`, selbst geschrieben, in Echtzeit aus den Figuren und Arenen des Spiels |
-| Musik, Geräusche, Publikum, Rufe | `src/game/audio` (Synthese zur Laufzeit) |
-| Ansagen | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
+| Menü, Kampfeinstieg, Finale, Figurenvorstellung, Story-Szenen samt Requisiten | `src/game/cinematic`, `src/game/modes/scenes.ts`, selbst geschrieben, in Echtzeit aus den Figuren und Arenen des Spiels |
+| Musik, Geräusche, Schritte, Publikum, Rufe | `src/game/audio` (Synthese zur Laufzeit) |
+| Ansagen und Erzähler der Story | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
 
 ## Schrift und Software
 

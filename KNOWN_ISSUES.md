@@ -29,19 +29,22 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Aus nächster Nähe sieht man bei den sechs neuen Figuren kleine Fehler am Netz: gezackte Ränder unter weit gehobenen Armen, ausgefranste Kragenkanten beim Drehen des Kopfes, bei Pistorius ein Riss im Revers unter dem Unterarm.
 * Kleidung wird mit dem Körper verformt. Jackensaum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht. Kragen und Revers können bei extremen Posen durchdringen.
 * Arme und Hände drücken in einzelnen Bildern schneller Bewegungen rund fünf Zentimeter in Stoff oder Bauch, an der Achselfalte bis zu 9. Schläge und Tritte dringen im Augenblick des Treffers bis zu 15 cm in den Gegner ein, Würfe bis zu 29 cm auf der abgewandten Seite. Alle Werte stehen in [TESTING.md](TESTING.md).
-* Füße gleiten in schnellen Angriffen, beim Rennen und in Stürzen um bis zu siebeneinhalb Zentimeter je Bild. Im Stehen und Gehen stehen sie fest.
-* Nach einem Haken bleibt der Oberkörper noch 10 bis 15 Bilder verdreht, bevor er in die Deckung zurückkommt.
+* Füße gleiten in schnellen Angriffen, beim Rennen und in Stürzen um bis zu acht Zentimeter je Bild. Im Stehen und Gehen stehen sie fest.
+* An einzelnen Stellen springt ein Arm oder Bein noch für ein Bild um 5 bis 10 cm zur Seite, einmal um 14 cm: die Wade eines Geworfenen in dem Bild, in dem der Wurf ihn loslässt. Gezählt wurden 30 solche Stellen über alle Figuren.
+* Wer mit einem Hammer zuschlägt und dabei sehr dicht steht, wird bis zu 35 cm weiter hinten gezeichnet, als die Simulation rechnet. Sonst träfe der Stiel statt des Kopfes.
 * Kontert man einen Hammer oder Schläger, greift die Hand nicht danach. Der Konter zählt trotzdem.
 * Der Kampf läuft auf einer Linie. Zur Seite geht es nur mit dem Ausweichschritt (Ausweichen + hoch oder runter), und auch der ändert nur das Bild, nicht die Linie der Simulation. Freies Umkreisen wie in Tekken gibt es nicht.
 * Brillen und Schmuck bewegen sich nicht einzeln, Haare nur, wo sie lang sind.
 * Endet ein Kampf unentschieden, gibt es kein Finale, sondern nur eine kurze Pause vor dem Ergebnis.
-* Schritte sind nicht zu hören.
+* Die Story-Szenen sind für das Querformat gebaut. Im Hochformat rückt die Kamera nach, trotzdem kann jemand bis zu 1,6 Sekunden aus dem Bild geraten.
 * Ein Wechsel der Grafikstufe wirkt bei Schatten, Spiegelungen und Texturen erst im nächsten Kampf.
 
 ## Ton
 
 * Musik, Effekte und Rufe werden im Browser erzeugt. Während eines Kampfes liegen rund 72 MB Ton im Arbeitsspeicher. Auf älteren iPhones kann das knapp werden.
 * Der Stummschalter am iPhone schaltet vermutlich auch das Spiel stumm.
+* Ansagen und Erzähler der Story sprechen, wenn eingeschaltet, mit der Stimme des Geräts. Fehlt dort eine deutsche Stimme, bleibt der Erzähler stumm und es gibt nur Untertitel. Auf einem echten Gerät gehört wurde das noch nicht.
+* Schritte kennen nur drei Böden: Stein, nassen Stein und Hallenboden. Der rote Teppich am Kanzleramt klingt deshalb wie Stein.
 
 ## Geräte
 

@@ -18,6 +18,8 @@ interface Film {
   script?: string; script2?: string;
   /** edit the state before filming */
   setup?: { hp?: [number, number]; x?: [number, number]; energy?: number; wins?: [number, number]; phase?: MatchState['phase'] };
+  /** as with the setting „Ruhige Darstellung“ */
+  calm?: boolean;
   /** look for infinite pixels and pixels that are not a number in every picture */
   check?: boolean;
   /** collision boxes, skeleton and goals of hands and feet on top */
@@ -49,13 +51,13 @@ async function film(o: Film) {
   if (o.quality && gr.setting !== o.quality) gr.setQuality(o.quality);
   gr.resize(true);
   const ids = o.ids ?? ['merkel', 'merz'], outfits = o.outfits ?? [0, 0], c = o.control ?? ['cpu', 'cpu'];
-  const k = JSON.stringify([o.arena, ids, outfits, o.quality]); // the view does not depend on the rules
+  const k = JSON.stringify([o.arena, ids, outfits, o.quality, !!o.calm]); // the view does not depend on the rules
   const t0 = performance.now();
   const cfg: FightConfig = {
     arena: o.arena ?? 'regierungsviertel', seed: o.seed ?? 1, rules: { roundsToWin: o.rounds ?? 2, time: o.time ?? 99, finishers: o.finishers ?? true, boss: o.boss },
     players: [{ id: ids[0], outfit: outfits[0], control: c[0], skill: o.skill ?? 0.7 }, { id: ids[1], outfit: outfits[1], control: c[1], skill: o.skill ?? 0.7 }],
   };
-  if (k !== key || !session) { session?.dispose(); session = new FightSession(gr, cfg); await session.load({ feel: { shake: 1, punch: 1, distance: 1 }, reducedMotion: false }); key = k; }
+  if (k !== key || !session) { session?.dispose(); session = new FightSession(gr, cfg); await session.load({ feel: { shake: 1, punch: 1, distance: 1 }, reducedMotion: !!o.calm }); key = k; }
   else { const v = session.view; const s = new FightSession(gr, cfg); s.view = v; session = s; (v as unknown as { clearShots(): void }).clearShots(); v.skills.clear(); }
   const loadMs = Math.round(performance.now() - t0), s = session, st = s.state;
   s.view.onEvents([{ t: 'phase', phase: st.phase, round: 1 }], st);

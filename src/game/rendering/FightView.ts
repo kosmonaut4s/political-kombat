@@ -279,7 +279,7 @@ export class FightView {
   private onPhase(p: Phase) {
     this.phase = p;
     if (p === 'announce' || p === 'finisher' || p === 'over') this.great = null;
-    if (p === 'intro') this.entrance = null;
+    if (p === 'intro') this.entrance = this.finale = null;
     if (p === 'announce') {
       // an entrance that was played to its end leaves both exactly where they are now, and the camera swings back; one that was skipped is cut
       const flows = this.entrance?.over ?? false;

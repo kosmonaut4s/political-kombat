@@ -1,6 +1,6 @@
 # Bewegung, Körperphysik und Effekte
 
-Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler die Versionen 0.2.0 und 0.3.0 hatten, was sie verursacht hat und was offen ist. Quelle: `src/game/animation`, `src/game/characters/cloth.ts`, `src/game/effects/skills`.
+Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler die Versionen 0.2.0 bis 0.4.0 hatten, was sie verursacht hat und was offen ist. Quelle: `src/game/animation`, `src/game/characters/cloth.ts`, `src/game/effects/skills`.
 
 ## Reihenfolge eines Bildes
 
@@ -54,6 +54,44 @@ Beide Kämpfer wissen voneinander. Trifft im selben Bild etwas auf den anderen K
 
 Es gibt bewusst keine frei fallende Gliederpuppe. Stürze folgen aufgenommenen Bewegungen, Hände und Füße schwingen dabei als Massen nach, der Rumpf liegt auf dem Boden statt darin. Weil jede Masse an einer Feder zur Pose hängt und jede Gelenkgrenze weiter gilt, kann sich keine Figur verformen oder auseinanderfallen.
 
+### Requisiten
+
+Hammer, Schläger, Schranke und Brezel haben eine eigene Bahn (`tool.ts`), die Hände folgen ihr. Bei einem Hammer zählt der Kopf und nicht der Stiel: Zehn Punkte seines Kopfes werden gegen den Körper des Gegners und gegen den Boden gemessen. Stößt er an, hält seine Bahn dort an, bis der Weg wieder frei ist.
+
+* **Treffer:** Die Schlagfläche liegt im Bild des Treffers am Gegner an. Danach schlägt der Kopf auf den Boden, mit Staub, dumpfem Ton und einem kleinen Stoß der Kamera.
+* **Deckung:** Sie hält den Hammer auf und wirft ihn zurück.
+* **Zu dicht dran:** Wer den Hammer schwingt, wird bis zu 35 cm weiter hinten gezeichnet. Reichweite und Treffer der Simulation bleiben gleich.
+* **Am Ende** schrumpft die Requisite in der Hand, statt von einem Bild zum nächsten zu verschwinden.
+
+### Schritte
+
+`cinematic/Steps.ts` hört auf die gezeichneten Füße. Ein Schritt klingt in dem Bild, in dem der Fuß wirklich aufsetzt, und um so lauter, je schneller er herunterkommt. Wer steht, ist still. Es gibt drei Böden: trockener Stein, nasser Stein und der polierte Boden der Hallen. Schwere Körper klingen lauter und tiefer, hohe Absätze heller; beides wird am Modell der Figur gemessen. Das gilt im Kampf, beim Einzug, in der Auswahl, im Menü und in der Story.
+
+## Warum Arme und Füße in 0.4.0 zitterten
+
+In 0.4.0 sprangen einzelne Gelenke für ein Bild zur Seite und wieder zurück, vor allem im Treffer, beim Wurf und beim Aufrappeln. Außerdem sackte die Hüfte für einzelne Bilder ab, sobald ein Fuß aufsetzte. Die Ursachen:
+
+| Ursache | Änderung |
+| --- | --- |
+| Steckt ein Arm oder Bein im Gegner, wird das Bild ein zweites Mal gerechnet. Der zweite Durchgang begann beim Ergebnis des ersten | er beginnt dort, wo die Glieder vor dem Bild waren |
+| Zwei gleich gute Wege um einen Körper oder den anderen Arm, und jedes Bild war ein anderer der kürzere | wiederholtes Umkehren wird gedämpft, eine einzelne Wende bleibt frei |
+| Die Zehen richteten sich danach, wie der Fuß im Bild davor stand | sie richten sich nach dem jetzigen Stand |
+| Die zweite Hand am Hammer wich dem ersten Arm aus und ließ den Stiel los | sie bleibt am Stiel |
+| Die Hüfte folgte jedem aufsetzenden Fuß sofort | sie kommt mit dem Fuß herunter: höchstens 2,4 m/s abwärts und 1,5 m/s aufwärts |
+| Weiche Knie aus einem Kampf blieben bis in den nächsten | jeder Kampf beginnt ohne Rest |
+
+Gemessen mit allen fünfzehn Figuren in denselben Kampfsituationen, gegen Lindner oder Scholz. Gezählt sind Stellen, an denen ein Gelenk von einem Bild zum nächsten mindestens 3 cm hin und wieder zurück springt:
+
+| | 0.4.0 | 0.5.0 |
+| --- | --- | --- |
+| Stellen insgesamt | 263 | 84 |
+| davon ab 5 cm | 152 | 30 |
+| davon ab 8 cm | 80 | 3 |
+| davon ab 12 cm | 43 | 1 |
+| Hüfte fällt oder steigt um mehr als 4 cm je Bild | 244, bis 26,7 cm | 91, bis 4,5 cm |
+
+Die eine Stelle über 12 cm ist die Wade eines Geworfenen in dem Bild, in dem der Wurf ihn loslässt.
+
 ## Warum die Bewegung in 0.3.0 steif wirkte
 
 Version 0.3.0 war sauber, aber steif: Nichts steckte mehr ineinander, und trotzdem sah es nach abgespielten Posen aus. Vor der ersten Änderung wurden deshalb alle Situationen aus `tools/situations.json` gefilmt und die Körperteile einzeln vermessen. Das waren die Ursachen:
@@ -76,7 +114,7 @@ Die Situationen lassen sich jederzeit neu filmen: `npm run record -- <ordner>`.
 
 ### Bewegungen außerhalb des Kampfes
 
-Menü, Einstieg, Finale und Auswahl benutzen dieselben Körper, dieselbe IK und dieselben Aufnahmen. Dazu kamen 14 Aufnahmen: sechs Gangarten (schlendern, ausschreiten, wiegen, lässig, beschwingt, schwer) und acht Gesten (reden, argumentieren, warten, umsehen, lockern, winken, Schulterzucken, gähnen). Sieben Aufnahmen aus dem Boxen entfielen, weil die Grundschläge jetzt gezeichnet sind. Welche Figur wie geht, steht, grüßt und verliert, steht in `cinematic/manners.ts`.
+Menü, Einstieg, Finale und Auswahl benutzen dieselben Körper, dieselbe IK und dieselben Aufnahmen. Dazu kamen 14 Aufnahmen: sechs Gangarten (schlendern, ausschreiten, wiegen, lässig, beschwingt, schwer) und acht Gesten (reden, argumentieren, warten, umsehen, lockern, winken, Schulterzucken, gähnen). Sieben Aufnahmen aus dem Boxen entfielen, weil die Grundschläge jetzt gezeichnet sind. Welche Figur wie geht, steht, grüßt und verliert, steht in `cinematic/manners.ts`. Für die Story-Szenen gibt es drei Haltungen mehr: etwas tragen, etwas prüfen und sitzen.
 
 ## Gefundene Fehler in 0.2.0
 
@@ -184,6 +222,8 @@ Abweichungen vom Labor und ihr Grund:
 * Alle Teile gleicher Form werden in einem Aufruf gezeichnet, statt je Effekt eigene Objekte und Lampen anzulegen. Lampen teilen sich die ein bis zwei festen Lichter des Kampfes.
 * Effekte spiegeln sich mit der Blickrichtung. Große Requisiten bleiben in der Mitte stehen, wenn der Gegner wegfliegt. Die Wahlurne rückt hinter die Kämpfer, wenn sie dicht beieinander stehen.
 * Ein unterbrochener Effekt verlischt in 0,16 Sekunden, statt mit einem Schlag zu verschwinden.
+* Die Lampen der Treffer sind nach oben begrenzt, und die ersten Bilder eines Funkenstoßes sind gedämpft. Sonst liegt dort, wo alle Teilchen am selben Punkt beginnen, ein weißer Ball über Gesicht und Faust.
+* Schild, Ringe und Licht des Kanzlerblocks gehen beim Kontakt mit dem Körper mit, statt stehen zu bleiben.
 * Trump, Putin und Selenskyj haben eigene Aufdrucke und Farben, weil sie nicht im Bundestag sitzen.
 * Der Adler ist eine freie Lichtfigur und nicht das Wappen.
 
@@ -219,14 +259,13 @@ Training → „Trefferzonen“, „Skelett“ und „Kräfte“:
 
 ## Rechenzeit
 
-Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklungsrechner zusammen im Mittel 0,27 ms je Bild (0.3.0: 0,23 ms), in 99 von 100 Bildern unter 0,71 ms. Deshalb gibt es dafür keine abgespeckte Stufe: Auch bei fünffacher Rechenzeit auf einem Handy blieben rund 1,4 ms von 16,7. Auf echten Handys ist das nicht gemessen.
+Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklungsrechner zusammen im Mittel 0,29 ms je Bild (0.3.0: 0,23 ms), in 99 von 100 Bildern unter 0,78 ms. Deshalb gibt es dafür keine abgespeckte Stufe: Auch bei fünffacher Rechenzeit auf einem Handy blieben rund 1,5 ms von 16,7. Auf echten Handys ist das nicht gemessen.
 
 ## Offen
 
 * **Kleidung** wird mit dem Körper verformt. Saum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht.
 * **Einzelne Bilder:** Achselfalten werden gestaucht, Füße gleiten in schnellen Angriffen und Stürzen einige Zentimeter je Bild (Werte in [TESTING.md](TESTING.md)). In Bewegung fällt es kaum auf, im Standbild schon.
-* **Haken:** Nach dem Schlag bleibt der Oberkörper noch 10 bis 15 Bilder verdreht, bevor er in die Deckung zurückkommt.
+* **Haken:** Nach einem Treffer bleibt der Oberkörper 22 Bilder verdreht, davon 10 in der Trefferpause. Das gehört zu einem schweren Schlag und ist absichtlich so.
 * **Gerade Schläge:** Die Schulter schiebt weniger weit vor als bei Haken und Aufwärtshaken.
-* **Schrittgeräusche** gibt es nicht.
 * **Konter gegen Requisiten:** Die Hand fängt Fäuste und Füße. Nach einem Hammer oder Schläger greift sie nicht, der Konter zählt trotzdem.
 * **Echte Geräte:** Bildrate und Wärme auf Android und iPhone sind nicht gemessen.
