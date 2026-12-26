@@ -6,6 +6,7 @@ import { Rng } from '@/utils/random';
 import { ambient, bakeEnvironment, beam, Builder, canvasTexture, card, Disposer, glowing, haze, instances, plain, surface, trees, uplight } from './kit';
 import { arcBox, Assembly, bystanders, calmSpecular, drapedFlag, type Extra, flashField, glowField, horn, ledScreen, microphone, polar, RAD, slab, softbox, spotHead, truss, tvCamera } from './kitInterior';
 import type { ArenaFactory, ArenaInstance } from './types';
+import { tr } from '@/i18n';
 
 /** Stage and backdrop are curved around this point behind the camera. */
 const CZ = 8;
@@ -70,8 +71,8 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
 
   const sign = canvasTexture(d, 2048, 640, (c, w, h) => {
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(70,160,255,.9)';
-    c.fillStyle = '#fff'; c.shadowBlur = 34; c.font = `800 236px ${FONT}`; c.letterSpacing = '16px'; c.fillText('PRESSEKONFERENZ', w / 2 + 8, h * 0.58, w - 90); c.shadowBlur = 8; c.fillText('PRESSEKONFERENZ', w / 2 + 8, h * 0.58, w - 90);
-    c.shadowBlur = 14; c.fillStyle = '#a9d4ff'; c.font = `600 64px ${FONT}`; c.letterSpacing = '13px'; c.fillText('SAAL 1   ·   ALLE ANGABEN OHNE GEWÄHR', w / 2, h * 0.86, w - 260);
+    c.fillStyle = '#fff'; c.shadowBlur = 34; c.font = `800 236px ${FONT}`; c.letterSpacing = '16px'; c.fillText(tr('PRESSEKONFERENZ'), w / 2 + 8, h * 0.58, w - 90); c.shadowBlur = 8; c.fillText(tr('PRESSEKONFERENZ'), w / 2 + 8, h * 0.58, w - 90);
+    c.shadowBlur = 14; c.fillStyle = '#a9d4ff'; c.font = `600 64px ${FONT}`; c.letterSpacing = '13px'; c.fillText(tr('SAAL 1   ·   ALLE ANGABEN OHNE GEWÄHR'), w / 2, h * 0.86, w - 260);
     c.shadowBlur = 20; emblem(c, w / 2, h * 0.2, 1.55, '#ffffff', '#1a5fc0');
   });
   const signMat = glowing(d, '#f2f8ff', 1.25, sign); signMat.transparent = true; signMat.depthWrite = false;
@@ -81,7 +82,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
   // ---------------------------------------------------------------- lecterns with bouquets of microphones
   const tag = (text: string, color: string) => d.add(new MeshStandardMaterial({ roughness: 0.5, map: canvasTexture(d, 96, 80, (c, w, h) => { c.fillStyle = color; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `800 ${text.length > 4 ? 28 : 38}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 2); }) }));
   const tags = [tag('TV X', '#c8202c'), tag('K7', '#0f74c8'), tag('0815', '#23824a'), tag('RADIO', '#e08a00')];
-  const front = canvasTexture(d, 256, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1d57b4'); g.addColorStop(1, '#0a2350'); c.fillStyle = g; c.fillRect(0, 0, w, h); emblem(c, w / 2, h * 0.36, 1.5, '#e9f3ff', '#1a4fa4'); c.fillStyle = '#cfe4ff'; c.font = `700 25px ${FONT}`; c.textAlign = 'center'; c.letterSpacing = '4px'; c.fillText('KEINE FRAGEN', w / 2, h * 0.6); });
+  const front = canvasTexture(d, 256, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1d57b4'); g.addColorStop(1, '#0a2350'); c.fillStyle = g; c.fillRect(0, 0, w, h); emblem(c, w / 2, h * 0.36, 1.5, '#e9f3ff', '#1a4fa4'); c.fillStyle = '#cfe4ff'; c.font = `700 25px ${FONT}`; c.textAlign = 'center'; c.letterSpacing = '4px'; c.fillText(tr('KEINE FRAGEN'), w / 2, h * 0.6); });
   const frontMat = d.add(new MeshStandardMaterial({ map: front, emissiveMap: front, emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.3 }));
   const lectern = new Assembly();
   lectern.box(dark, 0.72, 0.045, 0.5).add(lacquer, slab(0.56, 1.02, 0.07, 0.04, 0.012), { y: 0.55, z: 0.12 }).box(dark, 0.36, 1.0, 0.2, { y: 0.04, z: -0.02 });
@@ -100,17 +101,17 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
       c.save(); c.translate(x, 122); c.scale(m, 1); c.beginPath(); c.arc(8, 0, 27, 0, 7); c.fill(); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#d8ebff'; c.lineWidth = 40; c.beginPath(); c.moveTo(0, 62); c.lineTo(-10, 128); c.stroke();
       c.lineWidth = 19; c.beginPath(); c.moveTo(10, 54); c.lineTo(46, 74); c.lineTo(84, 44); c.moveTo(-4, 60); c.lineTo(26, 92); c.lineTo(52, 66); c.moveTo(-14, 136); c.lineTo(20, 168); c.lineTo(8, 212); c.moveTo(-18, 136); c.lineTo(-44, 172); c.lineTo(-62, 212); c.stroke(); c.restore();
     }
-    c.fillStyle = '#d5202c'; c.fillRect(34, 28, 120, 46); c.fillStyle = '#fff'; c.font = `800 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('LIVE', 60, 53); c.font = `800 44px ${FONT}`; c.textAlign = 'right'; c.fillText('SACHLICHER DIALOG', w - 34, 54);
+    c.fillStyle = '#d5202c'; c.fillRect(34, 28, 120, 46); c.fillStyle = '#fff'; c.font = `800 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('LIVE', 60, 53); c.font = `800 44px ${FONT}`; c.textAlign = 'right'; c.fillText(tr('SACHLICHER DIALOG'), w - 34, 54);
   });
   const poll = canvasTexture(d, 768, 432, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#07142f'); g.addColorStop(1, '#0d2f6b'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#fff'; c.font = `800 50px ${FONT}`; c.textBaseline = 'middle'; c.fillText('BLITZUMFRAGE: WER GEWINNT?', 34, 52, w - 68);
+    c.fillStyle = '#fff'; c.font = `800 50px ${FONT}`; c.textBaseline = 'middle'; c.fillText(tr('BLITZUMFRAGE: WER GEWINNT?'), 34, 52, w - 68);
     for (const [i, [name, v, col]] of ([['Kämpfer 1', 50, '#2f8dff'], ['Kämpfer 2', 50, '#ff5a3c'], ['weiß nicht', 12, '#9fb2cc']] as const).entries()) {
       const y = 132 + i * 72; c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(250, y - 21, 390, 42); c.fillStyle = col; c.fillRect(250, y - 21, 7.4 * v, 42); c.fillStyle = '#e6f1ff'; c.font = `600 38px ${FONT}`; c.fillText(name, 34, y); c.fillText(`${v} %`, 658, y);
     }
   });
   const ticker = canvasTexture(d, 2048, 64, (c, w, h) => {
-    c.fillStyle = '#d5202c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `700 44px ${FONT}`; c.textBaseline = 'middle'; c.fillText('+++ STATEMENT VERZÖGERT SICH +++ NACHFRAGEN BITTE SCHRIFTLICH +++ ALLE ANGABEN OHNE GEWÄHR +++ DIES IST SATIRE ', 0, h / 2 + 2, w);
+    c.fillStyle = '#d5202c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `700 44px ${FONT}`; c.textBaseline = 'middle'; c.fillText(tr('+++ STATEMENT VERZÖGERT SICH +++ NACHFRAGEN BITTE SCHRIFTLICH +++ ALLE ANGABEN OHNE GEWÄHR +++ DIES IST SATIRE '), 0, h / 2 + 2, w);
   }, true);
   const screens = [[-6.45, live], [6.45, poll]].map(([x, map]) => {
     const s = ledScreen(d, map as typeof live, 3.8, 2.14, { power: 1.35, ticker, tickerHeight: 0.13, tickerRepeat: 0.42, speed: 0.035 }), px = x as number;

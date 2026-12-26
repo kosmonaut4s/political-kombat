@@ -8,6 +8,7 @@ import type { Reel } from '@/game/rendering/Reel';
 import { STORY } from '@/game/modes/story';
 import { narrator } from '@/services/announcer';
 import { fightFor, type Pick } from '@/store/run';
+import { tr } from '@/i18n';
 
 export interface Film { state: 'loading' | 'playing' | 'over'; /** what the narrator is saying */ line: string | null; paused: boolean }
 export interface FilmControls { next(): void; skip(): void; pause(on: boolean): void }
@@ -38,7 +39,7 @@ export function useCutscene(chapter: number, part: 'before' | 'after', hero: Pic
         // the rival wears what they will wear in the fight
         const rival = fightFor({ mode: 'story', chapter: n, won: false }, me, me, c.arena).players[1];
         const s = await Cutscene.open(gr, {
-          plan: SCENES[n][which], text: c[which], arena: c.arena, hero: me, rival, voice: narrator(), seed: 5 + n,
+          plan: SCENES[n][which], text: c[which].map((line) => tr(line)), arena: c.arena, hero: me, rival, voice: narrator(), seed: 5 + n,
           sound: (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain, pan, rate }),
         });
         if (gone) { s.dispose(); return; }

@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getLanguage, tr } from '@/i18n';
 
 export type Vec3 = [number, number, number];
 export interface PropInstance {
@@ -255,7 +256,8 @@ export const grunge = (repeat = 1): CanvasTexture => drawn(`grunge${repeat}`, 25
 
 export const FONT = 'Impact, "Arial Narrow", "Helvetica Neue Condensed", "Liberation Sans Narrow", "DejaVu Sans Condensed", sans-serif';
 /** Largest text that fits into the given width, centred. */
-export function label(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, size: number, o: { font?: string; weight?: number; stroke?: string; lw?: number; spacing?: number } = {}) {
+export function label(c: CanvasRenderingContext2D, raw: string, x: number, y: number, maxW: number, size: number, o: { font?: string; weight?: number; stroke?: string; lw?: number; spacing?: number } = {}) {
+  const text = tr(raw);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const set = (s: number) => { c.font = `${o.weight ?? 700} ${s}px ${o.font ?? FONT}`; };
   if ('letterSpacing' in c) c.letterSpacing = `${o.spacing ?? 0}px`;
@@ -354,10 +356,10 @@ export const glass = (color: ColorRepresentation = '#dfeeff', opacity = 0.24): M
 
 /** Printed or stamped sheet lying just above a surface. */
 export function sheet(key: string, w: number, h: number, px: [number, number], draw: Draw, o: { metal?: boolean; rough?: number; opaque?: boolean; emissive?: number } = {}): { geo: BufferGeometry; mat: MeshStandardMaterial } {
-  const map = drawn(`sheet:${key}`, px[0], px[1], draw);
+  const map = drawn(`sheet:${key}:${getLanguage()}`, px[0], px[1], draw);
   return {
     geo: new PlaneGeometry(w, h),
-    mat: cached(`sheet:${key}`, () => new MeshStandardMaterial({
+    mat: cached(`sheet:${key}:${getLanguage()}`, () => new MeshStandardMaterial({
       map, transparent: !o.opaque, alphaTest: o.opaque ? 0 : 0.02, roughness: o.rough ?? 0.6, metalness: o.metal ? 1 : 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       emissive: o.emissive ? '#ffffff' : '#000000', emissiveMap: o.emissive ? map : null, emissiveIntensity: o.emissive ?? 0,
     })),

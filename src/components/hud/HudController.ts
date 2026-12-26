@@ -1,6 +1,7 @@
 import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
 import { INTRO, ULT_COST } from '@/game/combat/constants';
 import { announce as speak } from '@/services/announcer';
+import { tr } from '@/i18n';
 
 export interface HudInfo { names: [string, string]; defs: [FighterDef, FighterDef]; accents: [string, string]; human: [boolean, boolean]; finisherNames: [string[], string[]]; /** controls for the three finishers */ hint(player: 0 | 1): [string, string, string]; /** control for the ultimate */ great(player: 0 | 1): string; training: boolean; boss?: [boolean, boolean]; reduced: boolean }
 interface Banner { text: string; sub?: string; tone?: 'red' | 'gold' | 'paper'; ms: number; say?: string }
@@ -77,7 +78,7 @@ export class HudController {
     this.set('place', 'cls', shown(12, INTRO.first - 8));
     const wins = (i: 0 | 1) => (s.phase === 'over' && s.roundWinner === i && s.pf > WON.from && s.pf < WON.to ? 'on' : 'off'), either = (a: string, b: string) => (a === 'on' || b === 'on' ? 'on' : 'off');
     this.set('intro0', 'cls', either(shown(INTRO.first + NAMED, INTRO.second - 8), wins(0))); this.set('intro1', 'cls', either(shown(INTRO.second + NAMED, INTRO.stare - 8), wins(1)));
-    for (const i of [0, 1] as const) { if (wins(i) === 'on') this.say(`won${i}`, `${this.info.names[i]} gewinnt`); else if (s.phase === 'intro' && s.pf > [INTRO.first, INTRO.second][i] + NAMED && s.pf < [INTRO.second, INTRO.stare][i] - 8) this.say(`name${i}`, this.info.names[i]); }
+    for (const i of [0, 1] as const) { if (wins(i) === 'on') this.say(`won${i}`, tr('{name} gewinnt', { name: this.info.names[i] })); else if (s.phase === 'intro' && s.pf > [INTRO.first, INTRO.second][i] + NAMED && s.pf < [INTRO.second, INTRO.stare][i] - 8) this.say(`name${i}`, this.info.names[i]); }
     this.set('skip', 'cls', either(shown(40, INTRO.end - 30), s.phase === 'over' && s.pf > 40 && s.pf < 150 ? 'on' : 'off'));
     const film = s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over';
     this.set('film', 'cls', film || s.flash > 0 ? 'on' : 'off');
@@ -96,7 +97,7 @@ export class HudController {
           c.hits = v.comboHits; c.until = s.frame + 75;
           this.set(`combo${e.by}`, 'show', '1');
           this.set(`comboN${e.by}`, 'text', String(v.comboHits));
-          this.set(`comboD${e.by}`, 'text', `${Math.round(v.comboDmg)} Schaden`);
+          this.set(`comboD${e.by}`, 'text', tr('{n} Schaden', { n: Math.round(v.comboDmg) }));
           this.pop(`comboN${e.by}`);
         } else if (c.hits === 0) this.set(`comboT${e.by}`, 'text', '');
         if (e.counter) this.toast(e.by, 'Zwischenruf!');
@@ -105,7 +106,7 @@ export class HudController {
       case 'block': st.blocked[other(e.by)]++; break;
       case 'special': if (e.id !== 'fury') st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
       case 'ultimate': st.specials[e.who]++; this.great(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
-      case 'combo': this.set(`comboT${e.who}`, 'text', e.name); this.toast(e.who, e.name); break;
+      case 'combo': this.set(`comboT${e.who}`, 'text', tr(e.name)); this.toast(e.who, e.name); break;
       case 'fury': this.banner({ text: 'Krisensitzung!', sub: 'Letztes Drittel, volle Energie', tone: 'red', ms: 1250 }); this.pop(`hpbox${e.who}`); break;
       case 'parry': st.parries[e.who]++; this.toast(e.who, 'Gekontert!'); break;
       case 'tech': this.toast(0, 'Griff gelöst'); this.toast(1, 'Griff gelöst'); break;
@@ -126,13 +127,13 @@ export class HudController {
     if (p !== 'finish') this.set('prompt', 'show', '0');
     if (p === 'announce' && !this.info.training) {
       const last = s.wins[0] > 0 && s.wins[1] > 0;
-      this.banner({ text: last ? 'Stichwahl' : `Runde ${s.round}`, sub: this.info.boss?.some(Boolean) ? 'Bosskampf' : undefined, ms: 950, tone: 'paper' });
+      this.banner({ text: last ? 'Stichwahl' : tr('Runde {n}', { n: s.round }), sub: this.info.boss?.some(Boolean) ? 'Bosskampf' : undefined, ms: 950, tone: 'paper' });
       this.timers.push(window.setTimeout(() => this.banner({ text: 'Debatte eröffnet!', tone: 'red', ms: 900 }), 1000));
     }
     if (p === 'finish') {
       const w = s.winner as 0 | 1;
       this.banner({ text: 'Schlusswort!', tone: 'red', ms: 1500 });
-      if (this.info.human[w]) { this.info.hint(w).forEach((key, i) => { const name = this.info.finisherNames[w][i] ?? ''; this.set(`finKey${i}`, 'text', name && key); this.set(`finName${i}`, 'text', name); }); this.timers.push(window.setTimeout(() => this.set('prompt', 'show', '1'), 700)); }
+      if (this.info.human[w]) { this.info.hint(w).forEach((key, i) => { const name = this.info.finisherNames[w][i] ?? ''; this.set(`finKey${i}`, 'text', name && key); this.set(`finName${i}`, 'text', tr(name)); }); this.timers.push(window.setTimeout(() => this.set('prompt', 'show', '1'), 700)); }
     }
     if (p === 'ko' && s.roundWinner === -1) this.banner({ text: 'Patt', sub: 'Keine Mehrheit', tone: 'paper', ms: 2000 });
   }
@@ -148,7 +149,7 @@ export class HudController {
   private toast(i: 0 | 1, text: string) {
     const e = this.el.get(`toast${i}`);
     if (!e || !text) return;
-    e.textContent = text;
+    e.textContent = tr(text);
     e.getAnimations().forEach((a) => a.cancel());
     const from = i ? 30 : -30;
     e.animate([{ opacity: 0, transform: `translateX(${from}px)` }, { opacity: 1, transform: 'none', offset: 0.09 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 1500, easing: 'ease-out' });
@@ -158,20 +159,20 @@ export class HudController {
   private great(i: 0 | 1, name: string) {
     const box = this.el.get(`great${i}`), text = this.el.get(`greatN${i}`);
     if (!box || !text || !name) return;
-    text.textContent = name; box.dataset.long = String(name.length > 14);
+    const shown = tr(name); text.textContent = shown; box.dataset.long = String(shown.length > 14);
     box.getAnimations().forEach((a) => a.cancel());
     const from = i ? 60 : -60;
     box.animate(this.info.reduced
       ? [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]
       : [{ opacity: 0, transform: `translateX(${from}%) skewX(${i ? 14 : -14}deg)` }, { opacity: 1, transform: 'none', offset: 0.1 }, { opacity: 1, transform: `translateX(${-from / 40}%)`, offset: 0.84 }, { opacity: 0, transform: `translateX(${-from / 6}%)` }], { duration: 1900, easing: 'cubic-bezier(.2,.8,.3,1)' });
-    speak(name);
+    speak(shown);
   }
 
   private banner(b: Banner) {
     const box = this.el.get('banner'), text = this.el.get('bannerText'), sub = this.el.get('bannerSub');
     if (!box || !text || !sub) return;
-    text.textContent = b.text; sub.textContent = b.sub ?? '';
-    box.dataset.tone = b.tone ?? 'paper'; box.dataset.long = String(b.text.length > 12);
+    text.textContent = tr(b.text); sub.textContent = b.sub ? tr(b.sub) : '';
+    box.dataset.tone = b.tone ?? 'paper'; box.dataset.long = String(tr(b.text).length > 12);
     box.getAnimations().forEach((a) => a.cancel());
     box.animate(this.info.reduced
       ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]

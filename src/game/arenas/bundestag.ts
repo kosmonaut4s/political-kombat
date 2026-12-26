@@ -6,6 +6,7 @@ import { Rng } from '@/utils/random';
 import { ambient, bakeEnvironment, Builder, canvasTexture, card, crowd, Disposer, glow, glowing, haze, instances, plain, surface, uplight } from './kit';
 import { arcBox, armchair, Assembly, calmSpecular, drapedFlag, horn, ledScreen, lightShafts, microphone, polar, slab, upholstery } from './kitInterior';
 import type { ArenaFactory, ArenaInstance } from './types';
+import { tr } from '@/i18n';
 
 /** All rows, benches and walls of the hall are concentric around this point in front of the fighters. */
 const CZ = 1;
@@ -175,8 +176,8 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
 
   const board = (title: string, lines: string[], accent: string) => canvasTexture(d, 768, 432, (c, w, h) => {
     c.fillStyle = '#0a1020'; c.fillRect(0, 0, w, h); c.fillStyle = accent; c.fillRect(0, 0, w, 92);
-    c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = '700 54px "Arial Narrow", Arial, sans-serif'; c.fillText(title, 34, 50);
-    for (const [i, l] of lines.entries()) { const [big, text] = l.startsWith('#') ? [true, l.slice(1)] : [false, l]; c.font = big ? '700 150px "Arial Narrow", Arial, sans-serif' : '500 45px "Arial Narrow", Arial, sans-serif'; c.fillStyle = big ? '#ffb84a' : '#cfdcff'; c.fillText(text, 34, big ? 212 : (lines[0].startsWith('#') ? 270 : 156) + i * 68); }
+    c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = '700 54px "Arial Narrow", Arial, sans-serif'; c.fillText(tr(title), 34, 50);
+    for (const [i, l] of lines.entries()) { const [big, text] = l.startsWith('#') ? [true, l.slice(1)] : [false, l]; c.font = big ? '700 150px "Arial Narrow", Arial, sans-serif' : '500 45px "Arial Narrow", Arial, sans-serif'; c.fillStyle = big ? '#ffb84a' : '#cfdcff'; c.fillText(tr(text), 34, big ? 212 : (lines[0].startsWith('#') ? 270 : 156) + i * 68); }
   });
   const screens = [
     { x: -6.55, map: board('REDEZEIT', ['#00:00', 'abgelaufen – bitte fortfahren'], '#39418f') },

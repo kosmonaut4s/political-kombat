@@ -1,5 +1,6 @@
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import type { P3 } from '../skills/kit';
+import { tr } from '@/i18n';
 
 /** The two large props of the effect lab: the Basic Law, which opens, and the ballot box with a lid and a real slot. */
 const PI = Math.PI, unit = (x: number) => Math.max(0, Math.min(1, x));
@@ -62,7 +63,7 @@ const foil = (c: Ink) => gradient(c, 0, 60, 710, 820, '#a9581c', '#ffe993', '#ff
 function rule(c: Ink, color: Fill, width: number, ...pts: number[]) { c.beginPath(); for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.strokeStyle = color; c.lineWidth = width; c.stroke(); }
 function dot(c: Ink, x: number, y: number, r: number, fill: Fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 2 * PI); c.fill(); }
 function frame(c: Ink, x: number, y: number, w: number, h: number, r: number, color: Fill, weight: number, fill?: Fill) { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } c.lineWidth = weight; c.strokeStyle = color; c.stroke(); }
-function type(c: Ink, text: string, x: number, y: number, px: number, width: number, ink: Fill, face = 'Georgia, "Times New Roman", serif') { c.font = `bold ${px}px ${face}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; c.fillText(text, x, y, width); }
+function type(c: Ink, text: string, x: number, y: number, px: number, width: number, ink: Fill, face = 'Georgia, "Times New Roman", serif') { c.font = `bold ${px}px ${face}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; c.fillText(tr(text), x, y, width); }
 function star(c: Ink, x: number, y: number, size: number, fill: Fill, points = 4) { c.beginPath(); for (let i = 0; i < points * 2; i++) { const r = i % 2 ? size * 0.32 : size, a = (PI * i) / points; c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); c.fillStyle = fill; c.fill(); }
 function tooling(c: Ink, ink: Fill, accent: string) {
   frame(c, 36, 36, 696, 828, 8, ink, 8); frame(c, 51, 51, 666, 798, 6, ink, 3);

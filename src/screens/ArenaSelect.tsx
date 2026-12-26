@@ -8,10 +8,11 @@ import type { ArenaId } from '@/game/arenas/types';
 import { useMusic } from '@/hooks/useMusic';
 import { arenaUrl } from '@/services/media';
 import { type ArenaChoice, useRun } from '@/store/run';
+import { useT } from '@/hooks/useT';
 
 /** Choice of the arena before a fight, or the gallery of the main menu with `browse`. */
 export function ArenaSelect({ browse = false }: { browse?: boolean }) {
-  const go = useNavigate(), run = useRun(), [cur, setCur] = useState<ArenaChoice>(run.arena);
+  const go = useNavigate(), run = useRun(), [cur, setCur] = useState<ArenaChoice>(run.arena), t = useT();
   const shown = cur === 'random' ? null : getArena(cur);
   useMusic('select');
   const confirm = () => {
@@ -28,7 +29,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
       onClick={(e) => { if (cur === id && (e.detail === 0 || e.detail > 1)) confirm(); else setCur(id); }}
     >
       {id === 'random' ? <span className="grid size-full place-items-center bg-panel"><BallotMark on className="size-1/2 text-paper" /></span> : <img src={arenaUrl(id as ArenaId)} alt="" draggable={false} />}
-      <span className="title">{name}</span>
+      <span className="title">{t(name)}</span>
     </button>
   );
   return (
@@ -39,13 +40,13 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
       </div>
       <div className="scroll flex min-h-0 flex-1 flex-col justify-end gap-3 px-4 pb-4 sm:px-8" data-testid="arena-select">
         <div className="mt-auto max-w-2xl">
-          <h2 className="title text-[clamp(1.6rem,min(9vh,9.4vw),4.4rem)] text-white drop-shadow-[0_3px_12px_#000]">{shown?.name ?? 'Losverfahren'}</h2>
-          <p className="label text-[1rem]" style={{ color: shown?.accent ?? '#dba945' }}>{shown ? `${shown.place} · ${shown.light}` : 'Der Zufall entscheidet'}</p>
-          <p className="max-w-xl leading-snug text-paper/90">{shown?.description ?? 'Einer der sechs Orte wird gezogen, sobald der Kampf beginnt.'}</p>
+          <h2 className="title text-[clamp(1.6rem,min(9vh,9.4vw),4.4rem)] text-white drop-shadow-[0_3px_12px_#000]">{shown ? t(shown.name) : t('Losverfahren')}</h2>
+          <p className="label text-[1rem]" style={{ color: shown?.accent ?? '#dba945' }}>{shown ? `${t(shown.place)} · ${t(shown.light)}` : t('Der Zufall entscheidet')}</p>
+          <p className="max-w-xl leading-snug text-paper/90">{shown ? t(shown.description) : t('Einer der sechs Orte wird gezogen, sobald der Kampf beginnt.')}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="arena-cards">{ARENAS.map((a, i) => card(a.id, a.name, i))}{card('random', 'Zufall', 6)}</div>
-          <button type="button" className="btn btn-red" data-sound="start" onClick={confirm} data-testid="confirm-arena">{browse ? 'Hier kämpfen' : 'Kampf beginnen'}</button>
+          <button type="button" className="btn btn-red" data-sound="start" onClick={confirm} data-testid="confirm-arena">{t(browse ? 'Hier kämpfen' : 'Kampf beginnen')}</button>
         </div>
       </div>
     </Screen>

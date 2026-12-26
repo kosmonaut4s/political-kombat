@@ -7,10 +7,11 @@ import { startMenuNav } from './menuNav';
 import { mountStage } from './stage';
 import { startUiSounds } from './uiSound';
 import { UpdateNotice } from './UpdateNotice';
+import { useT } from '@/hooks/useT';
 
 /** Holds the one canvas of the game; every screen is drawn above it. */
 export function App() {
-  const canvas = useRef<HTMLCanvasElement>(null), sound = useSettings((s) => s.audio), calm = useSettings((s) => s.graphics.reducedMotion), controls = useSettings((s) => s.controls);
+  const canvas = useRef<HTMLCanvasElement>(null), sound = useSettings((s) => s.audio), calm = useSettings((s) => s.graphics.reducedMotion), controls = useSettings((s) => s.controls), language = useSettings((s) => s.general.language), t = useT();
   useEffect(() => {
     mountStage(canvas.current!);
     startUiSounds();
@@ -19,6 +20,7 @@ export function App() {
     for (const t of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(t, unlock, { once: true, capture: true });
   }, []);
   useEffect(() => { audio.setVolumes(sound); }, [sound]);
+  useEffect(() => { document.documentElement.lang = language; document.title = t('POLITICAL KOMBAT – satirisches 3D-Kampfspiel'); }, [language, t]);
   useEffect(() => { input.keys = controls.keys; input.pad = controls.pad; input.deadZone = controls.deadZone; input.vibration = controls.vibration; }, [controls]);
   return (
     <div className={`absolute inset-0 isolate overflow-hidden ${calm ? 'calm' : ''}`}>

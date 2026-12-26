@@ -1,4 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import { tr } from '@/i18n';
 
 /** What is printed on the things of the effect lab: paper, coins, notes, the board. Drawn once while the fight loads. */
 type Ink = CanvasRenderingContext2D;
@@ -14,14 +15,14 @@ function print(w: number, h: number, sharp: number, paint: (c: Ink, w: number, h
 /** Urgent motion, or a ballot paper with an empty circle. */
 export const paper = (ballot: boolean, sharp: number) => print(384, 512, sharp, (c, w, h) => {
   c.fillStyle = '#fcf8ed'; c.fillRect(0, 0, w, h); c.fillStyle = '#142a48'; c.fillRect(20, 15, 344, 8);
-  c.font = `bold 38px ${SANS}`; c.fillText(ballot ? 'WAHLZETTEL' : 'EILANTRAG', 24, 70); c.fillRect(22, 87, 340, 3);
+  c.font = `bold 38px ${SANS}`; c.fillText(tr(ballot ? 'WAHLZETTEL' : 'EILANTRAG'), 24, 70); c.fillRect(22, 87, 340, 3);
   for (const [i, f] of ['#13161c', '#cf2923', '#f2b72d'].entries()) { c.fillStyle = f; c.fillRect(24 + i * 112, 100, 112, 10); }
   if (ballot) {
     c.strokeStyle = '#151c39'; c.lineWidth = 7; c.beginPath(); c.arc(192, 264, 118, 0, TAU); c.stroke();
-    c.font = `bold 39px ${SANS}`; c.textAlign = 'center'; c.fillStyle = '#1c2541'; c.fillText('ZWEITSTIMME', 192, 462);
+    c.font = `bold 39px ${SANS}`; c.textAlign = 'center'; c.fillStyle = '#1c2541'; c.fillText(tr('ZWEITSTIMME'), 192, 462);
   } else {
     for (let i = 0; i < 15; i++) { c.fillStyle = i % 5 ? '#798596' : '#2f4162'; c.fillRect(23, 136 + i * 21, 190 + (i * 71) % 140, i % 5 ? 6 : 10); }
-    c.translate(184, 302); c.rotate(-0.34); c.strokeStyle = '#ba2017'; c.lineWidth = 8; c.strokeRect(-128, -50, 256, 98); c.fillStyle = '#b21b17'; c.font = `900 53px ${SANS}`; c.textAlign = 'center'; c.fillText('EILT!', 0, 21);
+    c.translate(184, 302); c.rotate(-0.34); c.strokeStyle = '#ba2017'; c.lineWidth = 8; c.strokeRect(-128, -50, 256, 98); c.fillStyle = '#b21b17'; c.font = `900 53px ${SANS}`; c.textAlign = 'center'; c.fillText(tr('EILT!'), 0, 21);
   }
 });
 
@@ -37,8 +38,8 @@ export const disc = (sharp: number) => print(512, 512, sharp, (c) => {
 export const board = (landslide: boolean, sharp: number) => print(1024, 288, sharp, (c, w, h) => {
   const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#303c58'); bg.addColorStop(1, '#070c1c'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
   c.strokeStyle = '#ebbf72'; c.lineWidth = 9; c.strokeRect(6, 6, w - 12, h - 12); c.strokeStyle = '#61748f'; c.lineWidth = 3; c.strokeRect(20, 20, w - 40, h - 40);
-  c.fillStyle = '#f9e7bd'; c.font = `900 60px ${SANS}`; c.textAlign = 'center'; c.fillText(landslide ? 'ABSTIMMUNG' : 'MISSTRAUENSVOTUM', w / 2, 81); c.fillStyle = '#9fafc3'; c.fillRect(57, 100, w - 114, 3);
-  c.textAlign = 'left'; c.fillStyle = '#ff5065'; c.font = `900 65px ${SANS}`; c.fillText(landslide ? 'JA' : 'NEIN', 55, 208); c.textAlign = 'right'; c.fillStyle = landslide ? '#ff5065' : '#76d7ca'; c.fillText(landslide ? 'JA!' : 'JA', w - 55, 208);
+  c.fillStyle = '#f9e7bd'; c.font = `900 60px ${SANS}`; c.textAlign = 'center'; c.fillText(tr(landslide ? 'ABSTIMMUNG' : 'MISSTRAUENSVOTUM'), w / 2, 81); c.fillStyle = '#9fafc3'; c.fillRect(57, 100, w - 114, 3);
+  c.textAlign = 'left'; c.fillStyle = '#ff5065'; c.font = `900 65px ${SANS}`; c.fillText(tr(landslide ? 'JA' : 'NEIN'), 55, 208); c.textAlign = 'right'; c.fillStyle = landslide ? '#ff5065' : '#76d7ca'; c.fillText(tr(landslide ? 'JA!' : 'JA'), w - 55, 208);
 });
 
 /** A note of one billion. It never looks like real money. */
@@ -47,13 +48,13 @@ export const money = (label: string, gilt: boolean, sharp: number) => print(512,
   c.fillStyle = ground; c.fillRect(0, 0, w, h); c.strokeStyle = line; c.lineWidth = 3;
   for (let i = 0; i < 30; i++) { c.beginPath(); c.ellipse(w * 0.3, h * 0.5, 186, 55, 0.22 * i, 0, TAU); c.stroke(); }
   c.fillStyle = bar; c.fillRect(421, 0, 21, h); c.strokeStyle = ink; c.lineWidth = 11; c.strokeRect(9, 9, w - 18, h - 18);
-  c.fillStyle = ink; c.font = `900 118px ${SANS}`; c.fillText('1', 32, 142); c.font = `bold 70px ${SANS}`; c.fillText('MRD.', 116, 140); c.font = `bold 31px ${SANS}`; c.fillText(label, 31, 208, 372);
+  c.fillStyle = ink; c.font = `900 118px ${SANS}`; c.fillText('1', 32, 142); c.font = `bold 70px ${SANS}`; c.fillText(tr('MRD.'), 116, 140); c.font = `bold 31px ${SANS}`; c.fillText(tr(label), 31, 208, 372);
   c.fillStyle = '#cba444'; c.fillRect(455, 18, 27, 218);
 });
 
 /** Slip that has already been marked. */
 export const slip = (sharp: number) => print(192, 256, sharp, (c, w, h) => {
-  c.fillStyle = '#fff8e8'; c.fillRect(0, 0, w, h); c.fillStyle = '#12264d'; c.fillRect(14, 14, w - 28, 12); c.font = `900 35px ${SANS}`; c.fillText('STIMME', 21, 71);
+  c.fillStyle = '#fff8e8'; c.fillRect(0, 0, w, h); c.fillStyle = '#12264d'; c.fillRect(14, 14, w - 28, 12); c.font = `900 35px ${SANS}`; c.fillText(tr('STIMME'), 21, 71);
   c.strokeStyle = '#172b5a'; c.lineWidth = 6; c.beginPath(); c.arc(96, 151, 54, 0, TAU); c.stroke();
   c.strokeStyle = '#da263e'; c.lineWidth = 12; c.beginPath(); c.moveTo(54, 116); c.lineTo(129, 189); c.moveTo(126, 116); c.lineTo(54, 185); c.stroke();
   for (const [i, f] of ['#14243d', '#df233d', '#f7b730'].entries()) { c.fillStyle = f; c.fillRect(17 + i * 53, 223, 53, 13); }

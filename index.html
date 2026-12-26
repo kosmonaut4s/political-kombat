@@ -20,8 +20,8 @@
     <style>html,body{margin:0;background:#08090c;color:#ebe4d3}#boot{position:fixed;inset:0;display:grid;place-items:center;font:600 14px/1.4 system-ui,sans-serif;letter-spacing:.2em;color:#8b8f98}</style>
   </head>
   <body>
-    <div id="root"><div id="boot">LADEN …</div></div>
-    <noscript>POLITICAL KOMBAT benötigt JavaScript.</noscript>
+    <div id="root"><div id="boot">LADEN …</div><script>try{var s=JSON.parse(localStorage.getItem("political-kombat/settings/1")||"{}");if(s.general&&s.general.language==="en"){document.documentElement.lang="en";document.title="POLITICAL KOMBAT – satirical 3D fighting game";document.getElementById("boot").textContent="LOADING …"}}catch(e){}</script></div>
+    <noscript>POLITICAL KOMBAT benötigt JavaScript. / POLITICAL KOMBAT needs JavaScript.</noscript>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

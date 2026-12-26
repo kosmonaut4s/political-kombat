@@ -12,11 +12,12 @@ import { StoryScreen } from '@/screens/StoryScreen';
 import { TitleScreen } from '@/screens/TitleScreen';
 import { App } from './App';
 import { isEmbedded } from './platform';
+import { useT } from '@/hooks/useT';
 
 function Crash() {
-  const e = useRouteError();
+  const e = useRouteError(), t = useT();
   return (
-    <div className="grid h-full place-items-center p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">Die Sitzung wurde unterbrochen</h1><p className="mt-3 leading-relaxed text-paper/85">{e instanceof Error ? e.message : 'Unbekannter Fehler'}</p><button type="button" className="btn btn-red mt-5" onClick={() => location.reload()}>Neu laden</button></div></div>
+    <div className="grid h-full place-items-center p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">{t('Die Sitzung wurde unterbrochen')}</h1><p className="mt-3 leading-relaxed text-paper/85">{e instanceof Error ? e.message : t('Unbekannter Fehler')}</p><button type="button" className="btn btn-red mt-5" onClick={() => location.reload()}>{t('Neu laden')}</button></div></div>
   );
 }
 

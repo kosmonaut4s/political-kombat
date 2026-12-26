@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.5.4 – 26. Dezember 2026
+
+Das Spiel spricht jetzt auch Englisch. In den Einstellungen steht oben „Sprache / Language“ mit Deutsch und English; Deutsch bleibt die Voreinstellung, bestehende Einstellungen und Spielstände bleiben gültig.
+
+Übersetzt sind Menüs, Modi, alle fünfzehn Figuren mit Titeln, Sprüchen, Beschreibungen, Spezialangriffen, Kombos und Schlussworten, die Arenen, alle Einstellungen, Kampfansagen und Einblendungen, Pause, Ergebnis, Training, Technikliste, Online-Bildschirm, Abspann und die ganze Geschichte „Das verschwundene Rednerpult“ („The Missing Lectern“, alle zehn Kapitel) samt Ansage. Auch die Beschriftungen in den 3D-Szenen wechseln mit, ab dem nächsten Kampf. Eigennamen und der Schriftzug „DEM DEUTSCHEN VOLKE“ bleiben, wie sie sind.
+
+712 Logiktests, darunter neue Tests, dass jeder übersetzbare Text eine englische Fassung hat und alte Einstellungen ohne Sprache auf Deutsch zurückfallen.
+
 ## 0.5.3 – 25. Dezember 2026
 
 Nachbesserung: Fünf unabhängige Prüfer haben 0.5.2 noch einmal durchgesehen, dazu kamen eigene Messungen. Das wurde gefunden, und das ist behoben.

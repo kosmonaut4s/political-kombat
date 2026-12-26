@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 25. Dezember 2026, Version 0.5.3 (Zwischenversion: Funde einer unabhängigen Durchsicht von 0.5.2 behoben)
+Stand: 26. Dezember 2026, Version 0.5.4 (englische Fassung wählbar, Deutsch bleibt Voreinstellung)
 
 ## Kurzfassung
 
