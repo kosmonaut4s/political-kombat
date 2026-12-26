@@ -9,7 +9,9 @@ import type { ArenaId } from '@/game/arenas/types';
 export const PROTOCOL = 2;
 /** inputs repeated in each packet, so that single lost packets do no harm */
 export const REDUNDANCY = 12;
-const MAX_FRAME = 60 * 60 * 30, INPUT_BITS = 0x0fff;
+const MAX_FRAME = 60 * 60 * 30;
+/** 13 input bits: the 12 buttons plus Btn.SKIP (4096), which skips intro/finisher cinematics. */
+const INPUT_BITS = 0x1fff;
 
 /** Fixed rules for online fights, so both sides simulate the same match. */
 export const ONLINE_RULES = { roundsToWin: 2, time: 99, finishers: true } as const;

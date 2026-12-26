@@ -136,7 +136,8 @@ describe('validateMessage lobby/fight messages', () => {
   });
 
   it('validates input bounds', () => {
-    const good = { t: 'input', from: 0, masks: [0, 4095], ack: -1 };
+    // 4112 = LP|SKIP (intro skip), 8191 = all 13 bits; 8192 is out of range.
+    const good = { t: 'input', from: 0, masks: [0, 4112, 8191], ack: -1 };
     assert.equal(validateMessage(good).ok, true);
     assert.equal(validateMessage({ ...good, from: 108000, ack: 108000 }).ok, true);
     for (const badInput of [
@@ -145,7 +146,7 @@ describe('validateMessage lobby/fight messages', () => {
       { ...good, ack: -2 },
       { ...good, masks: [] },
       { ...good, masks: Array(13).fill(0) },
-      { ...good, masks: [4096] },
+      { ...good, masks: [8192] },
       { ...good, masks: [-1] },
       { ...good, masks: [1.5] },
       { ...good, masks: 'x' },

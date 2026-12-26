@@ -153,8 +153,12 @@ describe('integration', () => {
     assert.deepEqual(startHost.rules, { roundsToWin: 2, time: 99, finishers: true });
 
     // Input and check are relayed to the peer only, never echoed back.
-    host.send({ t: 'input', from: 120, masks: [1, 2, 4095], ack: 118 });
-    assert.deepEqual(await guest.waitType('input'), { t: 'input', from: 120, masks: [1, 2, 4095], ack: 118 });
+    // 4112 = LP|SKIP: pressing attack to skip the intro must relay, not
+    // count as a bad message (regression: it closed the connection).
+    for (let i = 0; i < 6; i += 1) host.send({ t: 'input', from: 120 + i, masks: [4112], ack: 118 });
+    for (let i = 0; i < 6; i += 1) {
+      assert.deepEqual(await guest.waitType('input'), { t: 'input', from: 120 + i, masks: [4112], ack: 118 });
+    }
     guest.send({ t: 'check', frame: 600, hash: 3735928559 });
     assert.deepEqual(await host.waitType('check'), { t: 'check', frame: 600, hash: 3735928559 });
     await delay(100);

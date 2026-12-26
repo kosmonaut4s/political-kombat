@@ -55,10 +55,12 @@ describe('rollback', () => {
 describe('protocol', () => {
   it('accepts valid messages', () => {
     expect(parseMessage('{"t":"input","from":4,"masks":[1,16],"ack":2}', known)).toEqual({ t: 'input', from: 4, masks: [1, 16], ack: 2 });
+    // 4112 = LP|SKIP: skipping the intro is a legal input, not a bad message
+    expect(parseMessage('{"t":"input","from":4,"masks":[4112],"ack":2}', known)).toEqual({ t: 'input', from: 4, masks: [4112], ack: 2 });
     expect(parseMessage('{"t":"hello","protocol":1,"build":"0.1.0","fighter":"merkel","outfit":1,"extra":true}', known)).toEqual({ t: 'hello', protocol: 1, build: '0.1.0', fighter: 'merkel', outfit: 1 });
   });
   it.each([
-    'kein json', '[]', 'null', '{"t":"nope"}', '{"t":"input","from":-1,"masks":[1],"ack":0}', '{"t":"input","from":1,"masks":[4096],"ack":0}', '{"t":"input","from":1,"masks":["1"],"ack":0}',
+    'kein json', '[]', 'null', '{"t":"nope"}', '{"t":"input","from":-1,"masks":[1],"ack":0}', '{"t":"input","from":1,"masks":[8192],"ack":0}', '{"t":"input","from":1,"masks":["1"],"ack":0}',
     `{"t":"input","from":1,"masks":[${Array(REDUNDANCY + 1).fill(0)}],"ack":0}`, '{"t":"hello","protocol":1,"build":"0.1.0","fighter":"__proto__","outfit":0}', '{"t":"start","seed":1,"arena":"../x","side":0}', '{"t":"check","frame":1.5,"hash":1}', `"${'x'.repeat(600)}"`,
   ])('rejects %s', (raw) => { expect(parseMessage(raw, known)).toBeNull(); });
 });

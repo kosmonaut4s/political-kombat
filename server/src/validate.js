@@ -16,7 +16,7 @@ export const DEFAULT_ARENA = 'regierungsviertel';
 
 export const MAX_FRAME = 108000; // 30 minutes at 60 fps
 export const MAX_MASKS = 12;
-export const MAX_MASK = 4095; // 12 input bits
+export const MAX_MASK = 8191; // 13 input bits: 12 buttons + SKIP (4096) for intro/finisher skip
 export const MAX_PAYLOAD_BYTES = 1024;
 
 const FIGHTER_RE = /^[\w-]{1,24}$/;

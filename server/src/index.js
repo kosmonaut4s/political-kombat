@@ -22,7 +22,7 @@ import {
 } from './validate.js';
 import { RoomManager } from './rooms.js';
 
-const INPUT_PER_SECOND = 90;
+const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
 const MAX_BAD_MESSAGES = 5; // close the connection on the 5th bad message
 const MAX_RATE_ABUSE = 5; // close after 5 over-limit non-input messages
@@ -260,10 +260,12 @@ export function createGameServer(options = {}) {
   // Heartbeat: ping every 30 s, terminate sockets that missed the last pong.
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
+      // Two missed pongs before terminating: a phone busy loading fight
+      // assets must not be dropped for one slow heartbeat round.
       if (ws.pkState && ws.pkState.alive === false) {
-        ws.terminate();
-        continue;
-      }
+        ws.pkState.missed = (ws.pkState.missed ?? 0) + 1;
+        if (ws.pkState.missed >= 2) { ws.terminate(); continue; }
+      } else if (ws.pkState) ws.pkState.missed = 0;
       if (ws.pkState) ws.pkState.alive = false;
       try {
         ws.ping();

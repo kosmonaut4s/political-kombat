@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OnlineClient } from '@/game/net/OnlineClient';
 import { ONLINE_RULES, parseServerMessage } from '@/game/net/protocol';
+import { createBufferedTransport } from '@/game/net/transport';
 
 const known = { fighters: ['merkel', 'merz'], arenas: ['regierungsviertel', 'bundestag'] };
 
@@ -41,6 +42,34 @@ class FakeSocket {
   open() { this.readyState = 1; this.onopen?.(); }
   emit(data: string) { this.onmessage?.({ data }); }
 }
+
+describe('input masks', () => {
+  it('accepts the SKIP bit (intro/finisher skip) and rejects wider masks', () => {
+    // 4112 = LP|SKIP, 8191 = all 13 bits
+    expect(parseServerMessage('{"t":"input","from":10,"masks":[0,4112,8191],"ack":9}', known))
+      .toMatchObject({ t: 'input', masks: [0, 4112, 8191] });
+    expect(parseServerMessage('{"t":"input","from":10,"masks":[8192],"ack":9}', known)).toBeNull();
+  });
+});
+
+describe('buffered transport', () => {
+  it('replays inputs that arrived before the fight session listened', () => {
+    const transport = createBufferedTransport(() => {}, () => {});
+    transport.receiveInput(0, [16], -1);
+    transport.receiveInput(1, [4112], 0);
+    transport.receiveCheck(0, 123);
+    const inputs: unknown[] = [], checks: unknown[] = [];
+    transport.onInput = (from, masks, ack) => inputs.push([from, masks, ack]);
+    transport.onCheck = (frame, hash) => checks.push([frame, hash]);
+    expect(inputs).toEqual([[0, [16], -1], [1, [4112], 0]]);
+    expect(checks).toEqual([[0, 123]]);
+    transport.receiveInput(2, [0], 1);
+    expect(inputs).toHaveLength(3);
+    transport.reset();
+    transport.receiveInput(3, [0], 2);
+    expect(inputs).toHaveLength(3); // reset forgets handlers and buffer
+  });
+});
 
 describe('online client', () => {
   it('connects, validates messages and measures ping', async () => {
