@@ -1,0 +1,196 @@
+// Field-by-field validation of everything a client sends. The network is
+// untrusted: validateMessage returns a clean copy containing only the known
+// fields of a known message type, or an error describing why it was rejected.
+
+export const PROTOCOL = 2;
+
+export const ARENAS = [
+  'regierungsviertel',
+  'bundestag',
+  'kanzleramt',
+  'brandenburg',
+  'tvstudio',
+  'presse',
+];
+export const DEFAULT_ARENA = 'regierungsviertel';
+
+export const MAX_FRAME = 108000; // 30 minutes at 60 fps
+export const MAX_MASKS = 12;
+export const MAX_MASK = 4095; // 12 input bits
+export const MAX_PAYLOAD_BYTES = 1024;
+
+const FIGHTER_RE = /^[\w-]{1,24}$/;
+// Same "word" pattern the client uses for the build string
+// (src/game/net/protocol.ts in the game repo).
+const BUILD_RE = /^[\w.-]{1,24}$/;
+// Room-code alphabet: no 0/O, 1/I/L, so codes survive being read aloud.
+export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const CODE_LENGTH = 6;
+const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
+
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const isBool = (v) => typeof v === 'boolean';
+
+/**
+ * Trims, strips markup characters (<>&) and control characters, caps the
+ * length at 20, and falls back to "Spieler" when nothing is left.
+ * Returns null when the value is not a string at all.
+ */
+export function sanitizeName(value) {
+  if (typeof value !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const cleaned = value.replace(/[<>&\u0000-\u001f\u007f]/g, '').trim().slice(0, 20).trim();
+  return cleaned.length > 0 ? cleaned : 'Spieler';
+}
+
+/** "ab-cd 23" -> "ABCD23". Returns null for non-strings. */
+export function normalizeCode(value) {
+  if (typeof value !== 'string') return null;
+  return value.replace(/[\s-]/g, '').toUpperCase();
+}
+
+export function isValidCode(code) {
+  return typeof code === 'string' && CODE_RE.test(code);
+}
+
+const bad = (message) => ({ ok: false, code: 'bad-message', message });
+const ok = (msg) => ({ ok: true, msg });
+
+// Shared by create/join. Returns { fields } or { error }.
+function validatePlayerFields(m) {
+  if (m.protocol !== PROTOCOL) {
+    return {
+      error: {
+        ok: false,
+        code: 'version',
+        message: `Unsupported protocol version; server speaks ${PROTOCOL}.`,
+      },
+    };
+  }
+  const name = sanitizeName(m.name);
+  if (name === null) return { error: bad('name must be a string') };
+  if (typeof m.fighter !== 'string' || !FIGHTER_RE.test(m.fighter)) {
+    return { error: bad('fighter must match ^[\\w-]{1,24}$') };
+  }
+  if (!isInt(m.outfit, 0, 7)) return { error: bad('outfit must be an integer 0..7') };
+  if (typeof m.build !== 'string' || !BUILD_RE.test(m.build)) {
+    return { error: bad('build must be a word of at most 24 characters') };
+  }
+  return { fields: { name, fighter: m.fighter, outfit: m.outfit, build: m.build, protocol: m.protocol } };
+}
+
+/**
+ * Validates one already-parsed JSON value.
+ * Returns { ok: true, msg } with a clean copy, or
+ * { ok: false, code, message } where code is one of the protocol error codes.
+ */
+export function validateMessage(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return bad('message must be a JSON object');
+  }
+  const m = value;
+  switch (m.t) {
+    case 'create': {
+      const { fields, error } = validatePlayerFields(m);
+      return error ?? ok({ t: 'create', ...fields });
+    }
+    case 'join': {
+      const { fields, error } = validatePlayerFields(m);
+      if (error) return error;
+      const code = normalizeCode(m.code);
+      if (code === null || code.length > 32) return bad('code must be a string');
+      // A malformed code is reported as room-not-found by the caller: from the
+      // player's side, a mistyped code and an unknown code are the same thing.
+      return ok({ t: 'join', code, ...fields });
+    }
+    case 'pick': {
+      if (typeof m.fighter !== 'string' || !FIGHTER_RE.test(m.fighter)) {
+        return bad('fighter must match ^[\\w-]{1,24}$');
+      }
+      if (!isInt(m.outfit, 0, 7)) return bad('outfit must be an integer 0..7');
+      return ok({ t: 'pick', fighter: m.fighter, outfit: m.outfit });
+    }
+    case 'arena': {
+      if (typeof m.arena !== 'string' || !ARENAS.includes(m.arena)) {
+        return bad(`arena must be one of: ${ARENAS.join(', ')}`);
+      }
+      return ok({ t: 'arena', arena: m.arena });
+    }
+    case 'ready': {
+      if (!isBool(m.ready)) return bad('ready must be a boolean');
+      return ok({ t: 'ready', ready: m.ready });
+    }
+    case 'input': {
+      if (!isInt(m.from, 0, MAX_FRAME)) return bad(`from must be an integer 0..${MAX_FRAME}`);
+      if (!isInt(m.ack, -1, MAX_FRAME)) return bad(`ack must be an integer -1..${MAX_FRAME}`);
+      if (!Array.isArray(m.masks) || m.masks.length < 1 || m.masks.length > MAX_MASKS) {
+        return bad(`masks must be an array of 1..${MAX_MASKS} integers`);
+      }
+      if (!m.masks.every((v) => isInt(v, 0, MAX_MASK))) {
+        return bad(`each mask must be an integer 0..${MAX_MASK}`);
+      }
+      return ok({ t: 'input', from: m.from, masks: [...m.masks], ack: m.ack });
+    }
+    case 'check': {
+      if (!isInt(m.frame, 0, MAX_FRAME)) return bad(`frame must be an integer 0..${MAX_FRAME}`);
+      if (!isInt(m.hash, 0, 0xffffffff)) return bad('hash must be a uint32');
+      return ok({ t: 'check', frame: m.frame, hash: m.hash });
+    }
+    case 'rematch': {
+      if (!isBool(m.accept)) return bad('accept must be a boolean');
+      return ok({ t: 'rematch', accept: m.accept });
+    }
+    case 'leave':
+      return ok({ t: 'leave' });
+    case 'ping': {
+      if (typeof m.at !== 'number' || !Number.isFinite(m.at)) {
+        return bad('at must be a finite number');
+      }
+      return ok({ t: 'ping', at: m.at });
+    }
+    default:
+      return bad('unknown message type');
+  }
+}
+
+/**
+ * Origin check for the WebSocket upgrade.
+ * allowedOrigins: array of exact origins, or null/empty to allow everything
+ * (development default). A missing Origin (non-browser client) is only
+ * allowed when an allowlist is set if allowNoOrigin is true.
+ */
+export function isOriginAllowed(origin, allowedOrigins, allowNoOrigin = false) {
+  if (!allowedOrigins || allowedOrigins.length === 0) return true;
+  if (!origin) return allowNoOrigin === true;
+  return allowedOrigins.includes(origin);
+}
+
+export function parseAllowedOrigins(envValue) {
+  if (!envValue) return null;
+  const list = envValue.split(',').map((s) => s.trim()).filter(Boolean);
+  return list.length > 0 ? list : null;
+}
+
+/**
+ * Simple token bucket. Capacity equals the per-second rate, so a client may
+ * burst up to one second's worth of messages but not sustain more.
+ */
+export class RateLimiter {
+  constructor(perSecond, now = Date.now()) {
+    this.capacity = perSecond;
+    this.refillPerMs = perSecond / 1000;
+    this.tokens = perSecond;
+    this.lastRefill = now;
+  }
+
+  tryConsume(now = Date.now()) {
+    const elapsed = Math.max(0, now - this.lastRefill);
+    this.tokens = Math.min(this.capacity, this.tokens + elapsed * this.refillPerMs);
+    this.lastRefill = now;
+    if (this.tokens >= 1) {
+      this.tokens -= 1;
+      return true;
+    }
+    return false;
+  }
+}

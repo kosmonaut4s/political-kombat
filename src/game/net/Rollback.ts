@@ -19,6 +19,8 @@ export class Rollback {
   confirmed = -1;
   /** statistics */
   rewinds = 0;
+  /** masks of the newest simulated frame, for the input display */
+  last: [number, number] = [0, 0];
   private env: SimEnv;
   private side: 0 | 1;
   private delay: number;
@@ -39,7 +41,8 @@ export class Rollback {
     this.saved[f % RING] = cloneState(this.state);
     const theirs = this.guess(f), mine = this.local.get(f) ?? 0;
     this.used.set(f, theirs);
-    step(this.state, this.side === 0 ? [mine, theirs] : [theirs, mine], this.env);
+    this.last = this.side === 0 ? [mine, theirs] : [theirs, mine];
+    step(this.state, this.last, this.env);
   }
 
   /** False while the other side is too far behind; the caller then skips a frame. */

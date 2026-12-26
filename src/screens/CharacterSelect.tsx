@@ -17,7 +17,7 @@ import { type ModeId, type Pick, useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 
-const TITLE: Record<ModeId, string> = { versus: 'Einzeldebatte', duel: 'Streitgespräch', arcade: 'Wahlkampf', survival: 'Dauersitzung', tournament: 'Parteitag', story: 'Story Mode', training: 'Training' };
+const TITLE: Record<ModeId, string> = { versus: 'Einzeldebatte', duel: 'Streitgespräch', arcade: 'Wahlkampf', survival: 'Dauersitzung', tournament: 'Parteitag', story: 'Story Mode', training: 'Training', online: 'Online' };
 const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1, 'Kanzleramt']] as const;
 const PAIR: readonly ModeId[] = ['versus', 'duel', 'training'];
 /** Milliseconds the last chosen figure has the stage to itself before the screen changes. */

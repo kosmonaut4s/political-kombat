@@ -9,12 +9,12 @@ import { advanceTournament, createTournament, opponentOf, type Tournament } from
 import { Rng } from '@/utils/random';
 import { useSettings } from './settings';
 
-export type ModeId = 'versus' | 'duel' | 'arcade' | 'survival' | 'tournament' | 'story' | 'training';
+export type ModeId = 'versus' | 'duel' | 'arcade' | 'survival' | 'tournament' | 'story' | 'training' | 'online';
 export interface Pick { id: string; outfit: number }
 export type ArenaChoice = ArenaId | 'random';
 
 export type Run =
-  | { mode: 'versus' | 'duel' | 'training' }
+  | { mode: 'versus' | 'duel' | 'training' | 'online' }
   | { mode: 'arcade'; seed: number; stages: ArcadeStage[]; stage: number; losses: number }
   | { mode: 'survival'; seed: number; won: number; health: number; over: boolean }
   | { mode: 'tournament'; cup: Tournament }
@@ -32,6 +32,8 @@ interface RunStore {
   setArena(a: ArenaChoice): void;
   /** starts a versus or training fight, or the first fight of a longer mode; `met`: a scene of the story has just introduced both */
   begin(chapter?: number, met?: boolean): void;
+  /** Starts an online private-room fight whose config both peers agreed on through the relay. */
+  beginOnline(fight: FightConfig): void;
   /** Enters the result of the finished fight into the running mode. */
   finish(won: boolean, wins: [number, number], health: number): void;
   /** prepares the next (or the repeated) fight */
@@ -53,6 +55,7 @@ function plan(run: Run, p1: Pick, p2: Pick, arena: ArenaChoice): FightConfig {
   const cpu = (id: string, skill: number, control: Control = 'cpu') => ({ id, outfit: id === p1.id ? (p1.outfit ? 0 : 1) : 0, control, skill });
   const me = { ...p1, control: 'human' as const, skill: 0 };
   switch (run.mode) {
+    case 'online': return { arena: place, seed, rules, players: [me, { ...p2, control: 'remote', skill: 0 }] };
     case 'duel': return { arena: place, seed, rules, players: [me, { ...p2, control: 'human', skill: 0 }] };
     case 'versus': return { arena: place, seed, rules, players: [me, { ...p2, control: 'cpu', skill: g.difficulty }] };
     case 'training': return { arena: place, seed, skipIntro: true, rules: { roundsToWin: 99, time: 0, finishers: false, training: { infiniteEnergy: true, regen: true } }, players: [me, { ...p2, control: 'dummy', skill: g.difficulty }] };
@@ -84,6 +87,7 @@ export const useRun = create<RunStore>()((set, get) => ({
           : mode === 'story' ? { mode, chapter, won: false } : { mode };
     set({ run, fight: { ...fightFor(run, p1, p2, arena), met } });
   },
+  beginOnline: (fight) => set({ mode: 'online', run: { mode: 'online' }, fight }),
   finish: (won, wins, health) => {
     const { run } = get();
     if (!run) return;

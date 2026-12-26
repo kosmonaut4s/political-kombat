@@ -26,6 +26,7 @@ import { STORY } from '@/game/modes/story';
 import { ROUND_NAMES } from '@/game/modes/tournament';
 import { SettingsPanel } from '@/screens/SettingsScreen';
 import { useProgress } from '@/store/progress';
+import { useOnline } from '@/store/online';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
@@ -48,7 +49,8 @@ function Fight({ config }: { config: FightConfig }) {
   const hud = useRef<HTMLDivElement>(null), feed = useRef<TrainingFeed | null>(null), fps = useRef<HTMLDivElement>(null);
   const chars = useMemo(() => [getCharacter(config.players[0].id), getCharacter(config.players[1].id)] as [ReturnType<typeof getCharacter>, ReturnType<typeof getCharacter>], [config]);
   const names: [string, string] = [t(hudName(chars[0], settings.game.fictional)), t(hudName(chars[1], settings.game.fictional))];
-  const training = !!config.rules.training, duel = config.players[1].control === 'human', arena = getArena(config.arena), touch = device === 'touch';
+  const training = !!config.rules.training, duel = config.players[1].control === 'human', online = !!config.online, arena = getArena(config.arena), touch = device === 'touch';
+  const onlineState = useOnline();
   const key0 = useKeyLabels(0, device), key1 = useKeyLabels(1, device === 'touch' ? 'keyboard' : device);
   // read by the controller while the fight is running, always with the current key bindings
   const hint = useRef<(p: 0 | 1) => [string, string, string]>(() => ['', '', '']), great = useRef<(p: 0 | 1) => string>(() => '');
@@ -86,7 +88,8 @@ function Fight({ config }: { config: FightConfig }) {
             const won = st.winner === 0, h = st.f[0].hp / st.f[0].maxHp, p = useProgress.getState();
             input.listening = false;
             enableMenuNav(true);
-            if (!duel && !training) p.recordFight({ won, finisher: won && ctrl!.stats.finisher, combo: ctrl!.stats.best[0] });
+            if (!duel && !training && !online) p.recordFight({ won, finisher: won && ctrl!.stats.finisher, combo: ctrl!.stats.best[0] });
+            if (online) useOnline.getState().fightOver();
             const r = useRun.getState();
             r.finish(won, st.wins, h);
             const now = useRun.getState().run;
@@ -108,28 +111,28 @@ function Fight({ config }: { config: FightConfig }) {
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStatus('error'); } }
     })();
     return () => { gone = true; exposeFight(null); ctrl?.dispose(); live?.dispose(); showStage(false); enableMenuNav(true); audio.setIntensity(0); audio.duck(1, 0.1); setSession(null); };
-  }, [config, chars, duel, training]);
+  }, [config, chars, duel, training, online]);
 
   // ------------------------------------------------ pause
-  const paused = overlay !== 'none' && status === 'live';
+  const menuOpen = overlay !== 'none' && status === 'live', paused = menuOpen && !online;
   // layout effects: the keys must work from the first picture on, and never for two screens at once
   useLayoutEffect(() => {
     if (!session || status !== 'live') return;
     session.setPaused(paused);
-    // the skill lab is a panel with buttons and keys of its own
-    input.listening = !paused && !lab;
-    enableMenuNav(paused || !!lab);
-  }, [paused, session, status, lab]);
+    // the skill lab is a panel with buttons and keys of its own; online the fight runs on behind the menu
+    input.listening = !menuOpen && !lab;
+    enableMenuNav(menuOpen || !!lab);
+  }, [paused, menuOpen, session, status, lab]);
   const openLab = async () => { if (!session || labBusy) return; setLabBusy(true); try { setLab(await session.openLab(isTouch())); } finally { setLabBusy(false); } };
   const closeLab = useCallback(() => { session?.closeLab(); setLab(null); }, [session]);
   useLayoutEffect(() => {
     if (status !== 'live' || lab) return;
-    const pause = () => setOverlay((o) => (o === 'none' ? 'menu' : o)), hidden = () => { if (document.hidden) pause(); };
+    const pause = () => setOverlay((o) => (o === 'none' ? 'menu' : o)), hidden = () => { if (document.hidden && !online) pause(); };
     input.onPause = pause;
     input.onDevice = (d) => setDevice((old) => (d === 'keyboard' && old === 'touch' && isTouch() ? old : d));
     document.addEventListener('visibilitychange', hidden);
     return () => { input.onPause = null; input.onDevice = null; document.removeEventListener('visibilitychange', hidden); };
-  }, [status, lab]);
+  }, [status, lab, online]);
   useLayoutEffect(() => { if (overlay === 'menu') { setBack(() => setOverlay('none')); return () => setBack(null); } }, [overlay]);
   useEffect(() => { input.keys = settings.controls.keys; input.pad = settings.controls.pad; input.deadZone = settings.controls.deadZone; input.vibration = settings.controls.vibration; input.rebuild(); }, [settings.controls]);
 
@@ -140,9 +143,11 @@ function Fight({ config }: { config: FightConfig }) {
   useEffect(() => { if (session) session.view.controls = touch && status === 'live' ? touchHeight(settings.touch.spots) * settings.touch.scale : 0; }, [session, touch, status, settings.touch]);
 
   // ------------------------------------------------ after the fight
-  const mode = run.run?.mode, leave = useCallback(() => { useRun.setState({ run: null, fight: null }); void go('/menue'); }, [go]);
+  const mode = run.run?.mode, leave = useCallback(() => { if (online) useOnline.getState().leave(); useRun.setState({ run: null, fight: null }); void go('/menue'); }, [go, online]);
   const won = result?.winner === 0;
-  const actions = mode === 'story'
+  const actions = online
+    ? <><button type="button" className="btn btn-red" data-autofocus="" disabled={onlineState.rematchMe} onClick={() => onlineState.rematch()}>{onlineState.rematchMe ? t('Warte auf die andere Person …') : onlineState.rematchPeer ? t('Revanche annehmen') : t('Revanche')}</button></>
+    : mode === 'story'
     ? won ? <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void go('/story')}>{t('Weiter')}</button> : <><button type="button" className="btn btn-red" data-autofocus="" onClick={() => run.next()}>{t('Noch einmal')}</button><button type="button" className="btn" onClick={() => { useRun.setState({ run: null }); void go('/story');}} >{t('Kapitel')}</button></>
     : mode === 'arcade' || mode === 'survival' || mode === 'tournament'
       ? <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void go('/plan')} data-testid="to-plan">{t('Weiter')}</button>
@@ -150,9 +155,11 @@ function Fight({ config }: { config: FightConfig }) {
 
   return (
     <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={status} data-lab={lab ? '' : undefined}>
-      <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : (config.players[0].control === 'human' ? key0 : key1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={[duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
+      <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : (config.players[0].control === 'human' ? key0 : key1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={online ? [onlineState.players[0]?.name ?? '', onlineState.players[1]?.name ?? ''] : [duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
-      {touch && status === 'live' && !paused && !lab && <TouchControls cinema={cinema} />}
+      {touch && status === 'live' && !menuOpen && !lab && <TouchControls cinema={cinema} />}
+      {online && status === 'live' && onlineState.stalled && onlineState.status !== 'peer-left' && <div className="absolute left-1/2 top-[22%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2" role="status">{t('Warte auf Verbindung …')}</div>}
+      {online && onlineState.desync && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
       {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} />}
       {status === 'live' && session && lab && <SkillLabPanel session={session} lab={lab} fictional={settings.game.fictional} onClose={closeLab} />}
       {status === 'live' && !paused && !lab && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
@@ -161,15 +168,24 @@ function Fight({ config }: { config: FightConfig }) {
       {status === 'error' && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">{t('Der Kampf konnte nicht starten')}</h1><p className="mt-3 leading-relaxed">{t(error)}</p><div className="mt-5 flex gap-3"><button type="button" className="btn btn-red" onClick={() => run.next()}>{t('Erneut versuchen')}</button><button type="button" className="btn" onClick={leave}>{t('Zum Menü')}</button></div></div></div>}
       {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={title} onCover={cover}>{actions}<button type="button" className="btn" onClick={leave}>{t('Hauptmenü')}</button></Results>}
 
-      {paused && overlay === 'menu' && (
+      {menuOpen && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">
           <div className="grid w-[min(24rem,88vw)] gap-2">
             <h1 className="title metal mb-1 text-center text-[clamp(2rem,10vh,4rem)]">{t('Unterbrechung')}</h1>
             <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={() => setOverlay('none')}>{t('Weiter')}</button>
-            <button type="button" className="btn" onClick={() => setOverlay('moves')}>{t('Techniken')}</button>
-            <button type="button" className="btn" onClick={() => setOverlay('settings')}>{t('Einstellungen')}</button>
-            {!['arcade', 'survival', 'tournament'].includes(mode ?? '') && <button type="button" className="btn" onClick={() => run.next()}>{t('Neu starten')}</button>}
+            {!online && <button type="button" className="btn" onClick={() => setOverlay('moves')}>{t('Techniken')}</button>}
+            {!online && <button type="button" className="btn" onClick={() => setOverlay('settings')}>{t('Einstellungen')}</button>}
+            {!online && !['arcade', 'survival', 'tournament'].includes(mode ?? '') && <button type="button" className="btn" onClick={() => run.next()}>{t('Neu starten')}</button>}
             <button type="button" className="btn" onClick={leave}>{t('Kampf verlassen')}</button>
+          </div>
+        </div>
+      )}
+      {online && onlineState.status === 'peer-left' && status !== 'over' && (
+        <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="">
+          <div className="grid w-[min(24rem,88vw)] gap-3 text-center">
+            <h1 className="title metal text-[clamp(1.6rem,8vh,3rem)]">{t('Verbindung verloren')}</h1>
+            <p>{t('Die andere Person hat den Raum verlassen.')}</p>
+            <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={leave}>{t('Hauptmenü')}</button>
           </div>
         </div>
       )}
