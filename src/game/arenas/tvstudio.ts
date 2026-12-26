@@ -5,6 +5,7 @@ import { Rng } from '@/utils/random';
 import { ambient, bakeEnvironment, Builder, canvasTexture, card, crowd, Disposer, glow, glowing, haze, instances, plain, surface } from './kit';
 import { beams, calmFloor, curtain, glossy, lampHousing, merged, patch, people, plate, strut, truss } from './kitCity';
 import type { ArenaFactory, ArenaInstance } from './types';
+import { tr } from '@/i18n';
 
 const MAGENTA = '#ff2f8e', CYAN = '#22d3ff';
 const R = 17, CZ = 3.4; // the LED wall is part of a cylinder around (0, CZ)
@@ -104,13 +105,13 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
     c.fillStyle = '#ff2f8e'; c.fillRect(24, 14, 14, h - 28); c.fillStyle = '#22d3ff'; c.fillRect(w - 60, 14, 14, h - 28);
     c.fillStyle = '#ffffff'; c.textBaseline = 'middle'; c.textAlign = 'center';
     c.font = '900 118px "Arial Black", "Arial", sans-serif'; c.letterSpacing = '-2px';
-    c.fillText('DAS LETZTE WORT', w / 2 - 6, h / 2 - 20, w - 130);
-    c.font = '700 32px Arial, sans-serif'; c.letterSpacing = '9px'; c.fillStyle = '#ffd0e6'; c.fillText('DIE TALKSHOW OHNE REDEZEITBEGRENZUNG', w / 2, h - 46, w - 170);
+    c.fillText(tr('DAS LETZTE WORT'), w / 2 - 6, h / 2 - 20, w - 130);
+    c.font = '700 32px Arial, sans-serif'; c.letterSpacing = '9px'; c.fillStyle = '#ffd0e6'; c.fillText(tr('DIE TALKSHOW OHNE REDEZEITBEGRENZUNG'), w / 2, h - 46, w - 170);
     c.restore();
   });
   const ticker = canvasTexture(d, 2048, 32, (c, w, h) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '700 23px Arial, sans-serif'; c.textBaseline = 'middle'; c.letterSpacing = '1px';
-    const text = 'LIVE AUF PK TV  +++  GÄSTE UNEINIG, OB SIE SICH UNEINIG SIND  +++  FAKTENCHECK FOLGT NACH DER NÄCHSTEN RUNDE  +++  STUDIOBODEN BLEIBT NEUTRAL  +++  SATIRE  +++  ';
+    const text = tr('LIVE AUF PK TV  +++  GÄSTE UNEINIG, OB SIE SICH UNEINIG SIND  +++  FAKTENCHECK FOLGT NACH DER NÄCHSTEN RUNDE  +++  STUDIOBODEN BLEIBT NEUTRAL  +++  SATIRE  +++  ');
     let x = 0; const m = c.measureText(text).width; c.save(); c.scale(w / Math.max(w, m) , 1); while (x < Math.max(w, m)) { c.fillText(text, x, h / 2 + 1); x += m; } c.restore();
   }, true);
   title.wrapS = title.wrapT = ClampToEdgeWrapping;

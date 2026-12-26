@@ -4,6 +4,8 @@ import { Btn, type SimEvent } from '@/game/combat/types';
 import { moveLength } from '@/game/combat/baseMoves';
 import { Choice } from '@/components/ui/fields';
 import { useSettings } from '@/store/settings';
+import { useT } from '@/hooks/useT';
+import { tr } from '@/i18n';
 
 export const DUMMY: readonly (readonly [DummyMode, string])[] = [['stand', 'Steht'], ['crouch', 'Duckt'], ['jump', 'Springt'], ['block', 'Blockt'], ['cpu', 'Kämpft']];
 const ARROWS: Record<number, string> = { 0: '·', 1: '←', 2: '→', 4: '↑', 5: '↖', 6: '↗', 8: '↓', 9: '↙', 10: '↘' };
@@ -20,7 +22,7 @@ export type TrainingFeed = { onFrame(session: FightSession, events: SimEvent[]):
 /** Dummy behaviour, collision boxes, skeleton, the way to the skill lab, frame data and input history. */
 export function TrainingPanel({ session, feed, onLab, busy }: { session: FightSession; feed: RefObject<TrainingFeed | null>; onLab: () => void; /** the lab is being loaded */ busy: boolean }) {
   const [dummy, setDummy] = useState<DummyMode>(session.dummy), [boxes, setBoxes] = useState(session.view.overlays.boxes), [bones, setBones] = useState(session.view.overlays.bones), [forces, setForces] = useState(session.view.overlays.forces), [open, setOpen] = useState(true);
-  const data = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), inputs = useSettings((s) => s.game.inputDisplay);
+  const data = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), inputs = useSettings((s) => s.game.inputDisplay), t = useT();
   useEffect(() => {
     let last = 0, lines: string[] = [], dmg = 0;
     feed.current = {
@@ -28,9 +30,9 @@ export function TrainingPanel({ session, feed, onLab, busy }: { session: FightSe
         for (const e of events) {
           if (e.t === 'move' && e.who === 0) {
             const m = s.env.def[0].moves[e.id];
-            if (m && data.current) { dmg = 0; data.current.textContent = `${m.name}: ${m.startup} Anlauf · ${m.active} aktiv · ${m.recovery} Erholung · ${moveLength(m)} gesamt`; }
+            if (m && data.current) { dmg = 0; data.current.textContent = tr('{name}: {startup} Anlauf · {active} aktiv · {recovery} Erholung · {total} gesamt', { name: tr(m.name), startup: m.startup, active: m.active, recovery: m.recovery, total: moveLength(m) }); }
           }
-          if (e.t === 'hit' && e.by === 0 && data.current) { dmg += e.dmg; const base = data.current.textContent?.split(' — ')[0] ?? ''; data.current.textContent = `${base} — ${Math.round(dmg)} Schaden`; }
+          if (e.t === 'hit' && e.by === 0 && data.current) { dmg += e.dmg; const base = data.current.textContent?.split(' — ')[0] ?? ''; data.current.textContent = tr('{base} — {n} Schaden', { base, n: Math.round(dmg) }); }
         }
         const m = s.inputs[0];
         if (m !== last && log.current) {
@@ -48,12 +50,12 @@ export function TrainingPanel({ session, feed, onLab, busy }: { session: FightSe
         {open ? (
           <div className="tuning flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
             <Choice label="Verhalten des Gegners" value={dummy} options={DUMMY} onChange={(v) => { setDummy(v); session.dummy = v; }} />
-            <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>Trefferzonen</button><button type="button" aria-pressed={bones} onClick={() => { session.view.showBones(!bones); setBones(!bones); }}>Skelett</button><button type="button" aria-pressed={forces} onClick={() => { session.view.showForces(!forces); setForces(!forces); }}>Kräfte</button><button type="button" onClick={onLab} disabled={busy} data-testid="open-lab">{busy ? 'Lädt …' : 'Skill-Labor'}</button><button type="button" onClick={() => session.reset()}>Zurücksetzen</button><button type="button" aria-label="Leiste einklappen" onClick={() => setOpen(false)}>×</button></div>
+            <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>{t('Trefferzonen')}</button><button type="button" aria-pressed={bones} onClick={() => { session.view.showBones(!bones); setBones(!bones); }}>{t('Skelett')}</button><button type="button" aria-pressed={forces} onClick={() => { session.view.showForces(!forces); setForces(!forces); }}>{t('Kräfte')}</button><button type="button" onClick={onLab} disabled={busy} data-testid="open-lab">{t(busy ? 'Lädt …' : 'Skill-Labor')}</button><button type="button" onClick={() => session.reset()}>{t('Zurücksetzen')}</button><button type="button" aria-label={t('Leiste einklappen')} onClick={() => setOpen(false)}>×</button></div>
           </div>
-        ) : <button type="button" className="label bg-ink/70 px-4 py-2 text-[0.95rem]" onClick={() => setOpen(true)}>Training einstellen</button>}
+        ) : <button type="button" className="label bg-ink/70 px-4 py-2 text-[0.95rem]" onClick={() => setOpen(true)}>{t('Training einstellen')}</button>}
         {(boxes || bones || forces) && (
           <ul className="label pointer-events-none! flex max-w-3xl flex-wrap justify-center gap-x-3 bg-ink/70 px-3 py-1 text-[0.8rem] text-paper/90 low:fixed low:bottom-[calc(var(--safe-b)+0.25rem)] low:left-1/2 low:w-[41vw] low:-translate-x-1/2 low:gap-x-2 low:px-1 low:text-[0.66rem]" data-testid="debug-key">
-            {[...(boxes ? BOX_KEY : []), ...(bones ? RIG_KEY : []), ...(forces ? FORCE_KEY : [])].map(([c, n]) => <li key={n} className="flex items-center gap-1.5"><span className="h-0.5 w-3.5" style={{ background: c }} />{n}</li>)}
+            {[...(boxes ? BOX_KEY : []), ...(bones ? RIG_KEY : []), ...(forces ? FORCE_KEY : [])].map(([c, n]) => <li key={n} className="flex items-center gap-1.5"><span className="h-0.5 w-3.5" style={{ background: c }} />{t(n)}</li>)}
           </ul>
         )}
         <div ref={data} className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-paper/90 empty:hidden low:px-2 low:py-0.5 low:text-[0.74rem]" />

@@ -15,6 +15,7 @@ import { usePreview } from '@/hooks/usePreview';
 import { portraitUrl } from '@/services/media';
 import { type ModeId, type Pick, useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
+import { useT } from '@/hooks/useT';
 
 const TITLE: Record<ModeId, string> = { versus: 'Einzeldebatte', duel: 'Streitgespräch', arcade: 'Wahlkampf', survival: 'Dauersitzung', tournament: 'Parteitag', story: 'Story Mode', training: 'Training' };
 const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1, 'Kanzleramt']] as const;
@@ -49,7 +50,7 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
 
 /** Selection of one or two fighters. With `browse` it is the candidate list of the main menu. */
 export function CharacterSelect({ browse = false }: { browse?: boolean }) {
-  const go = useNavigate(), run = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), patch = useSettings((s) => s.patch);
+  const go = useNavigate(), run = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), patch = useSettings((s) => s.patch), t = useT();
   const mode = run.mode, pair = !browse && PAIR.includes(mode), wide = useMedia('(min-aspect-ratio: 11/10)');
   const [step, setStep] = useState<0 | 1>(0), [picks, setPicks] = useState<[Pick, Pick]>([run.p1, run.p2]), [moves, setMoves] = useState(false);
   const { view, ready, error, busy } = usePreview(), [leaving, setLeaving] = useState(false), leave = useRef<{ timer: number; go: () => void } | null>(null);
@@ -113,38 +114,38 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     const x = getCharacter(picks[i].id);
     return (
       <div key={`${i}${x.id}`} className={`card pointer-events-none min-w-0 ${i ? 'ml-auto text-right' : ''}`} data-side={i} style={{ '--accent': x.accent } as React.CSSProperties}>
-        {(i ? leaving : leaving || step === 1) && <span className="card-stamp label">Aufgestellt</span>}
-        <div className="title text-[clamp(1.15rem,min(3.4vw,7vh),3.4rem)] drop-shadow-[0_2px_8px_#000]">{displayName(x, fictional)}</div>
-        <div className="label text-[clamp(0.75rem,1.9vh,1rem)]">{x.tagline}</div>
+        {(i ? leaving : leaving || step === 1) && <span className="card-stamp label">{t('Aufgestellt')}</span>}
+        <div className="title text-[clamp(1.15rem,min(3.4vw,7vh),3.4rem)] drop-shadow-[0_2px_8px_#000]">{t(displayName(x, fictional))}</div>
+        <div className="label text-[clamp(0.75rem,1.9vh,1rem)]">{t(x.tagline)}</div>
       </div>
     );
   };
   const grid = (
-    <div className="tiles" role="group" aria-label="Kandidaten">
-      {GRID.map((x) => <Tile key={x.id} c={x} name={hudName(x, fictional)} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
+    <div className="tiles" role="group" aria-label={t('Kandidaten')}>
+      {GRID.map((x) => <Tile key={x.id} c={x} name={t(hudName(x, fictional))} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
     </div>
   );
   const outfits = (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Outfit">
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Outfit')}>
       {c.outfits.map((o, i) => (
-        <button key={o.id} type="button" aria-label={o.name} title={o.name} aria-pressed={i === now.outfit} onClick={() => choose({ id: now.id, outfit: i })} className="swatch" style={{ background: `linear-gradient(115deg, ${o.jacket} 0 58%, ${o.tie ?? o.shirt} 58% 72%, ${o.trousers} 72%)` }} />
+        <button key={o.id} type="button" aria-label={t(o.name)} title={t(o.name)} aria-pressed={i === now.outfit} onClick={() => choose({ id: now.id, outfit: i })} className="swatch" style={{ background: `linear-gradient(115deg, ${o.jacket} 0 58%, ${o.tie ?? o.shirt} 58% 72%, ${o.trousers} 72%)` }} />
       ))}
-      <span className="label ml-1 text-[0.95rem] text-mute low:hidden">{c.outfits[now.outfit]?.name}</span>
+      <span className="label ml-1 text-[0.95rem] text-mute low:hidden">{c.outfits[now.outfit] ? t(c.outfits[now.outfit].name) : ''}</span>
     </div>
   );
   const sheet = (
     <div className="sheet select-sheet scroll flex min-h-0 flex-col gap-2.5 p-3 sm:p-4" style={{ borderTopColor: c.accent }}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 low:justify-start"><span className="title text-[1.35rem]">{c.style}</span><button type="button" className="label min-h-8 text-[0.95rem] text-gold underline underline-offset-4" onClick={() => setMoves(true)}>Techniken</button></div>
-      <p className="select-text2 leading-snug text-paper/85">{c.description}{c.boss && <span className="mt-1 block text-[0.92rem] text-gold">Als Computergegner mit Bossregel: 15 % mehr Gesundheit und eine Wutphase pro Runde. Selbst gespielt gelten für alle dieselben Regeln.</span>}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 low:justify-start"><span className="title text-[1.35rem]">{t(c.style)}</span><button type="button" className="label min-h-8 text-[0.95rem] text-gold underline underline-offset-4" onClick={() => setMoves(true)}>{t('Techniken')}</button></div>
+      <p className="select-text2 leading-snug text-paper/85">{t(c.description)}{c.boss && <span className="mt-1 block text-[0.92rem] text-gold">{t('Als Computergegner mit Bossregel: 15 % mehr Gesundheit und eine Wutphase pro Runde. Selbst gespielt gelten für alle dieselben Regeln.')}</span>}</p>
       <StatBars stats={c.stats} accent={c.accent} />
-      <ul className="select-specials label grid gap-x-4 text-[0.95rem] sm:grid-cols-3">{c.specials.map((s) => <li key={s.id} className="border-l-[3px] py-0.5 pl-2 leading-tight" style={{ borderColor: c.accent }}>{s.name}</li>)}</ul>
+      <ul className="select-specials label grid gap-x-4 text-[0.95rem] sm:grid-cols-3">{c.specials.map((s) => <li key={s.id} className="border-l-[3px] py-0.5 pl-2 leading-tight" style={{ borderColor: c.accent }}>{t(s.name)}</li>)}</ul>
       {outfits}
     </div>
   );
   const footer = (
     <div className="select-foot flex flex-col gap-2">
-      {mode === 'versus' && step === 1 && !browse && <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="label text-[0.95rem] text-mute low:hidden">Stärke</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
-      <button type="button" className="btn btn-red w-full" onClick={confirm} data-testid="confirm">{browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Aufstellen'}</button>
+      {mode === 'versus' && step === 1 && !browse && <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="label text-[0.95rem] text-mute low:hidden">{t('Stärke')}</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
+      <button type="button" className="btn btn-red w-full" onClick={confirm} data-testid="confirm">{t(browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Aufstellen')}</button>
     </div>
   );
 
@@ -156,12 +157,12 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
     >
       <Screen title={browse ? 'Character Select' : TITLE[mode]} sub={browse ? 'Kandidatenliste' : who} onBack={back}>
-        {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{error} Die Auswahl funktioniert trotzdem.</p>}
+        {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{error} {t('Die Auswahl funktioniert trotzdem.')}</p>}
         {wide && pair ? (
           <div className="grid min-h-0 flex-1 grid-cols-[1fr_minmax(20rem,44%)_1fr] low:grid-cols-[1fr_60%_1fr] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
             <div className="min-w-0">{busy[0] && <Spinner />}{caption(0)}</div>
             <div className="flex max-h-full min-h-0 flex-col gap-2 self-center">{grid}{sheet}{footer}</div>
-            <div className="min-w-0">{step === 1 ? <>{busy[1] && <Spinner right />}{caption(1)}</> : <div className="title text-right text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] text-paper/20">{mode === 'training' ? 'Partner' : 'Gegner'} offen</div>}</div>
+            <div className="min-w-0">{step === 1 ? <>{busy[1] && <Spinner right />}{caption(1)}</> : <div className="title text-right text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] text-paper/20">{t('{who} offen', { who: t(mode === 'training' ? 'Partner' : 'Gegner') })}</div>}</div>
           </div>
         ) : wide ? (
           <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.6fr)_minmax(24rem,1fr)] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
@@ -180,4 +181,4 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     </div>
   );
 }
-const Spinner = ({ right = false }: { right?: boolean }) => <div className={`label blink mb-2 text-[0.9rem] text-mute ${right ? 'text-right' : ''}`}>Wird aufgerufen …</div>;
+function Spinner({ right = false }: { right?: boolean }) { const t = useT(); return <div className={`label blink mb-2 text-[0.9rem] text-mute ${right ? 'text-right' : ''}`}>{t('Wird aufgerufen …')}</div>; }

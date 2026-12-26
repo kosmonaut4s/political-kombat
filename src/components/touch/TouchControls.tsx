@@ -4,6 +4,7 @@ import { ACTION_BIT, ACTION_SHORT } from '@/game/input/actions';
 import { input } from '@/game/input/InputManager';
 import { TOUCH_ACTION, TOUCH_IDS, TOUCH_SIZE, type TouchId } from '@/game/input/touchLayout';
 import { useSettings } from '@/store/settings';
+import { useT } from '@/hooks/useT';
 
 type Button = Exclude<TouchId, 'pad'>;
 const BUTTONS = TOUCH_IDS.filter((t): t is Button => t !== 'pad');
@@ -15,7 +16,7 @@ const KIND: Partial<Record<Button, string>> = { hp: 'heavy', hk: 'heavy', specia
  * says so the buttons are hidden and a tap anywhere skips the scene.
  */
 export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema?: () => boolean }) {
-  const root = useRef<HTMLDivElement>(null), touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch);
+  const root = useRef<HTMLDivElement>(null), touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), t = useT();
 
   useEffect(() => {
     const el = root.current!;
@@ -94,7 +95,7 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
   return (
     <div ref={root} className="touch" data-edit={edit} data-testid="touch-controls">
       <div className="tpad" data-id="pad" style={at('pad')}><i /><i /><i /><i /><b data-stick /></div>
-      {BUTTONS.map((b) => <div key={b} className="tbtn" data-id={b} data-kind={KIND[b]} style={at(b)}>{ACTION_SHORT[TOUCH_ACTION[b]]}</div>)}
+      {BUTTONS.map((b) => <div key={b} className="tbtn" data-id={b} data-kind={KIND[b]} style={at(b)}>{t(ACTION_SHORT[TOUCH_ACTION[b]])}</div>)}
     </div>
   );
 }

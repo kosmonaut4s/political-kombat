@@ -15,6 +15,7 @@ import { arenaUrl, portraitUrl } from '@/services/media';
 import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
+import { useT } from '@/hooks/useT';
 
 const Face = ({ id, className = 'size-14' }: { id: string; className?: string }) => {
   const c = getCharacter(id);
@@ -25,6 +26,7 @@ const BossTag = () => <b className="mr-2 bg-signal px-1.5 text-white">Boss</b>;
 
 /** Poster of the next pairing, or of the player alone once the mode is over. */
 function Poster({ me, foe, arena, name, label }: { me: string; foe: string | null; arena: ArenaId; name(id: string): string; label: string }) {
+  const t = useT();
   return (
     <aside className="slide relative isolate min-h-[13rem] overflow-hidden border-b-4 border-signal md:h-full md:min-h-0 low:h-full low:min-h-0" style={{ '--i': 3 } as React.CSSProperties}>
       <img src={arenaUrl(arena)} alt="" className="absolute inset-0 -z-20 size-full object-cover" />
@@ -32,8 +34,8 @@ function Poster({ me, foe, arena, name, label }: { me: string; foe: string | nul
       <img src={portraitUrl(me)} alt="" className={`absolute bottom-0 -z-10 h-[92%] -scale-x-100 object-contain object-bottom ${foe ? 'left-[-5%] w-[62%]' : 'inset-x-0 w-full'}`} />
       {foe && <img src={portraitUrl(foe)} alt="" className="absolute right-[-5%] bottom-0 -z-10 h-[92%] w-[62%] object-contain object-bottom" />}
       <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,transparent,rgb(8_9_12/0.92)_38%)] px-5 pt-10 pb-3 text-center">
-        <div className="title flex flex-wrap items-baseline justify-center gap-x-[0.4em] text-[clamp(1.15rem,min(4.6vh,3.1vw),2.4rem)] max-md:text-[1.7rem] low:text-[1.3rem]"><span>{name(me)}</span>{foe && <><span className="text-[0.62em] text-signal">gegen</span><span>{name(foe)}</span></>}</div>
-        <div className="label text-[0.92rem] text-gold">{foe && isBoss(foe) && <BossTag />}{label}</div>
+        <div className="title flex flex-wrap items-baseline justify-center gap-x-[0.4em] text-[clamp(1.15rem,min(4.6vh,3.1vw),2.4rem)] max-md:text-[1.7rem] low:text-[1.3rem]"><span>{name(me)}</span>{foe && <><span className="text-[0.62em] text-signal">{t('gegen')}</span><span>{name(foe)}</span></>}</div>
+        <div className="label text-[0.92rem] text-gold">{foe && isBoss(foe) && <BossTag />}{t(label)}</div>
       </div>
     </aside>
   );
@@ -41,17 +43,17 @@ function Poster({ me, foe, arena, name, label }: { me: string; foe: string | nul
 
 /** Stage plan between the fights of the longer modes. */
 export function PlanScreen() {
-  const go = useNavigate(), { run, p1, next } = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), record = useProgress((s) => s.survival.best);
+  const go = useNavigate(), { run, p1, next } = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), record = useProgress((s) => s.survival.best), t = useT();
   useMusic('select');
   const leave = useCallback(() => void go('/kampf'), [go]);
   if (!run || !(run.mode === 'arcade' || run.mode === 'survival' || run.mode === 'tournament')) return <Navigate to="/kampf" replace />;
-  const name = (id: string) => hudName(getCharacter(id), fictional), start = () => { next(); void go('/live'); };
+  const name = (id: string) => t(hudName(getCharacter(id), fictional)), start = () => { next(); void go('/live'); };
   const again = () => { useRun.getState().begin(); void go('/live'); };
   const done = run.mode === 'arcade' ? run.stage >= ARCADE_STAGES : run.mode === 'survival' ? run.over : run.cup.out || isChampion(run.cup);
   const heading = run.mode === 'arcade' ? 'Wahlkampf' : run.mode === 'survival' ? 'Dauersitzung' : 'Parteitag';
-  const sub = run.mode === 'arcade' ? (done ? `${name(p1.id)} hat alle acht Kämpfe gewonnen` : `Station ${run.stage + 1} von ${ARCADE_STAGES}`)
-    : run.mode === 'survival' ? (done ? `Nach ${run.won} ${run.won === 1 ? 'Sieg' : 'Siegen'} ist Schluss. Rekord: ${record}` : `${run.won} ${run.won === 1 ? 'Sieg' : 'Siege'} · Rekord ${record}`)
-      : isChampion(run.cup) ? `${name(p1.id)} gewinnt das Turnier` : run.cup.out ? 'Ausgeschieden' : ROUND_NAMES[run.cup.round];
+  const sub = run.mode === 'arcade' ? (done ? t('{name} hat alle acht Kämpfe gewonnen', { name: name(p1.id) }) : t('Station {n} von {total}', { n: run.stage + 1, total: ARCADE_STAGES }))
+    : run.mode === 'survival' ? (done ? t(run.won === 1 ? 'Nach {n} Sieg ist Schluss. Rekord: {record}' : 'Nach {n} Siegen ist Schluss. Rekord: {record}', { n: run.won, record }) : t(run.won === 1 ? '{n} Sieg · Rekord {record}' : '{n} Siege · Rekord {record}', { n: run.won, record }))
+      : isChampion(run.cup) ? t('{name} gewinnt das Turnier', { name: name(p1.id) }) : run.cup.out ? t('Ausgeschieden') : t(ROUND_NAMES[run.cup.round]);
 
   const last = run.mode === 'survival' ? survivalFight(p1.id, difficulty, run.seed, run.won) : null;
   const foe = done ? null : run.mode === 'arcade' ? run.stages[run.stage].opponent : last ? last.opponent : run.mode === 'tournament' ? opponentOf(run.cup) : null;
@@ -80,7 +82,7 @@ export function PlanScreen() {
               return (
                 <li key={s.opponent} ref={state === 'now' ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} className="slab slide flex items-center gap-4 pr-6" style={{ '--i': i, opacity: state === 'open' ? 0.62 : 1, boxShadow: state === 'now' ? 'inset 0 -4px 0 #d3222f' : undefined } as React.CSSProperties}>
                   <Face id={s.opponent} className="ml-1 h-[clamp(2.9rem,8.6vh,4.6rem)] w-[clamp(2.9rem,8.6vh,4.6rem)]" />
-                  <span className="min-w-0 flex-1"><span className="label block truncate text-[0.84rem] text-mute">{isBoss(s.opponent) && <BossTag />}{i + 1}. {s.title} · {getArena(s.arena).name}</span><span className="title block text-[clamp(1.2rem,3.4vh,1.7rem)]">{name(s.opponent)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="label block truncate text-[0.84rem] text-mute">{isBoss(s.opponent) && <BossTag />}{i + 1}. {t(s.title)} · {t(getArena(s.arena).name)}</span><span className="title block text-[clamp(1.2rem,3.4vh,1.7rem)]">{name(s.opponent)}</span></span>
                   <BallotMark on={state === 'won'} className="size-8" />
                 </li>
               );
@@ -89,28 +91,28 @@ export function PlanScreen() {
         )}
         {run.mode === 'survival' && (
           <div className="sheet p-5 low:p-3">
-            <div className="flex items-center gap-4"><Face id={p1.id} className="size-24 low:size-14" /><div><div className="title text-3xl">{name(p1.id)}</div><div className="label text-mute">{run.won} {run.won === 1 ? 'Gegner' : 'Gegner'} besiegt</div></div></div>
-            {!done && <><div className="label mt-4 text-[0.95rem]">Gesundheit zum nächsten Kampf: {Math.round(run.health * 100)} %</div><div className="mt-1 h-4 -skew-x-[20deg] bg-edge"><div className="h-full bg-gold" style={{ width: `${run.health * 100}%` }} /></div><p className="mt-3 text-[0.95rem] text-mute">Nach jedem Sieg kommen 20 Prozent zurück. Die Gegner werden stärker.</p></>}
-            <div className="label mt-4 border-t border-edge pt-3 text-gold">Rekord: {record} {record === 1 ? 'Sieg' : 'Siege'}</div>
+            <div className="flex items-center gap-4"><Face id={p1.id} className="size-24 low:size-14" /><div><div className="title text-3xl">{name(p1.id)}</div><div className="label text-mute">{t('{n} Gegner besiegt', { n: run.won })}</div></div></div>
+            {!done && <><div className="label mt-4 text-[0.95rem]">{t('Gesundheit zum nächsten Kampf: {n} %', { n: Math.round(run.health * 100) })}</div><div className="mt-1 h-4 -skew-x-[20deg] bg-edge"><div className="h-full bg-gold" style={{ width: `${run.health * 100}%` }} /></div><p className="mt-3 text-[0.95rem] text-mute">{t('Nach jedem Sieg kommen 20 Prozent zurück. Die Gegner werden stärker.')}</p></>}
+            <div className="label mt-4 border-t border-edge pt-3 text-gold">{t(record === 1 ? 'Rekord: {n} Sieg' : 'Rekord: {n} Siege', { n: record })}</div>
           </div>
         )}
         {run.mode === 'tournament' && (
           <div className="grid gap-4 py-1 md:grid-cols-3 low:grid-cols-3">
             {ROUND_NAMES.map((r, k) => (
               <section key={r} className={`flex flex-col justify-around gap-3 low:justify-start low:gap-1.5 ${k === Math.min(run.cup.round, 2) ? 'max-md:-order-1 low:order-none!' : ''}`}>
-                <h2 className="label text-[0.95rem] text-gold low:flex low:items-baseline low:gap-2">{r}<span className="block truncate text-[0.82rem] text-mute">{getArena(run.cup.arenas[k]).name}</span></h2>
+                <h2 className="label text-[0.95rem] text-gold low:flex low:items-baseline low:gap-2">{t(r)}<span className="block truncate text-[0.82rem] text-mute">{t(getArena(run.cup.arenas[k]).name)}</span></h2>
                 {run.cup.rounds[k] ? run.cup.rounds[k].map(row) : Array.from({ length: 4 >> k }, (_, i) => <div key={i} className="slab h-20 opacity-40 low:h-12" />)}
               </section>
             ))}
-            <p className="text-[0.88rem] text-mute max-md:order-last md:col-span-3 low:col-span-3">Die übrigen Begegnungen kämpfen zwei Computergegner wirklich aus, nur ohne Bild.</p>
+            <p className="text-[0.88rem] text-mute max-md:order-last md:col-span-3 low:col-span-3">{t('Die übrigen Begegnungen kämpfen zwei Computergegner wirklich aus, nur ohne Bild.')}</p>
           </div>
         )}
         </div>
-        <div className={`order-1 min-h-0 md:order-2 md:pb-1 low:order-2 low:pb-1 ${run.mode === 'tournament' ? 'low:hidden' : ''}`}><Poster me={p1.id} foe={foe} arena={arena} name={name} label={foe ? getArena(arena).name : won ? (run.mode === 'arcade' ? 'Absolute Mehrheit' : 'Turniersieg') : run.mode === 'survival' ? `${run.won} ${run.won === 1 ? 'Sieg' : 'Siege'} am Stück` : 'Bis zum nächsten Parteitag'} /></div>
+        <div className={`order-1 min-h-0 md:order-2 md:pb-1 low:order-2 low:pb-1 ${run.mode === 'tournament' ? 'low:hidden' : ''}`}><Poster me={p1.id} foe={foe} arena={arena} name={name} label={foe ? getArena(arena).name : won ? (run.mode === 'arcade' ? 'Absolute Mehrheit' : 'Turniersieg') : run.mode === 'survival' ? t(run.won === 1 ? '{n} Sieg am Stück' : '{n} Siege am Stück', { n: run.won }) : 'Bis zum nächsten Parteitag'} /></div>
       </div>
       <footer className="flex flex-wrap gap-3 px-4 py-3 sm:px-10">
-        {done ? <><button type="button" className="btn btn-red" data-autofocus="" onClick={again}>Noch einmal</button><button type="button" className="btn" onClick={leave}>Zur Übersicht</button></>
-          : <button type="button" className="btn btn-red" data-sound="start" data-autofocus="" onClick={start} data-testid="next-fight">{run.mode === 'arcade' && run.losses > 0 ? 'Erneut antreten' : 'Zum Kampf'}</button>}
+        {done ? <><button type="button" className="btn btn-red" data-autofocus="" onClick={again}>{t('Noch einmal')}</button><button type="button" className="btn" onClick={leave}>{t('Zur Übersicht')}</button></>
+          : <button type="button" className="btn btn-red" data-sound="start" data-autofocus="" onClick={start} data-testid="next-fight">{t(run.mode === 'arcade' && run.losses > 0 ? 'Erneut antreten' : 'Zum Kampf')}</button>}
       </footer>
     </Screen>
   );

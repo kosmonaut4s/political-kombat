@@ -3,8 +3,10 @@ import { type Action, ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, type KeyMap, type PadM
 import { DEFAULT_TOUCH, TOUCH_IDS, type TouchId, type TouchSpot } from '@/game/input/touchLayout';
 import type { QualitySetting } from '@/game/rendering/quality';
 import { asBool, asNumber, asObject, asOneOf, asStrings, readJson, writeJson } from '@/services/storage';
+import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 
 export interface Settings {
+  general: { language: Language };
   graphics: { quality: QualitySetting; showFps: boolean; shake: number; punch: number; distance: number; reducedMotion: boolean; liveMenu: LiveMenuSetting };
   audio: { master: number; music: number; sfx: number; voice: number; announcer: boolean };
   controls: { keys: [KeyMap, KeyMap]; pad: PadMap; deadZone: number; vibration: boolean };
@@ -18,6 +20,7 @@ export const QUALITIES: readonly QualitySetting[] = ['AUTO', 'LOW', 'MEDIUM', 'H
 
 const prefersCalm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const defaultSettings = (): Settings => ({
+  general: { language: 'de' },
   graphics: { quality: 'AUTO', showFps: false, shake: 1, punch: 1, distance: 1, reducedMotion: prefersCalm(), liveMenu: 'AUTO' },
   audio: { master: 0.85, music: 0.65, sfx: 0.9, voice: 0.8, announcer: false },
   controls: { keys: structuredClone(DEFAULT_KEYS), pad: structuredClone(DEFAULT_PAD), deadZone: 0.42, vibration: true },
@@ -27,13 +30,14 @@ export const defaultSettings = (): Settings => ({
 
 /** Rebuilds a complete, valid settings object from whatever was stored. */
 export function sanitizeSettings(raw: unknown): Settings {
-  const d = defaultSettings(), r = asObject(raw), g = asObject(r.graphics), a = asObject(r.audio), c = asObject(r.controls), t = asObject(r.touch), p = asObject(r.game);
+  const d = defaultSettings(), r = asObject(raw), n = asObject(r.general), g = asObject(r.graphics), a = asObject(r.audio), c = asObject(r.controls), t = asObject(r.touch), p = asObject(r.game);
   const keys = Array.isArray(c.keys) ? c.keys : [], pad = asObject(c.pad), spots = asObject(t.spots);
   // an action that is newer than what was stored gets its standard key, unless the player has given that key to something else
   const taken = new Set([...keys.map(asObject), pad].flatMap((o) => Object.values(o).flatMap((x): unknown[] => (Array.isArray(x) ? x : []))));
   const free = <T,>(o: Record<string, unknown>, x: Action, base: T[]): T[] => (x in o || !Object.keys(o).length ? base : base.filter((k) => !taken.has(k)));
   const keyMap = (v: unknown, base: KeyMap): KeyMap => { const o = asObject(v); return Object.fromEntries(ACTIONS.map((x) => [x, asStrings(o[x], free(o, x, base[x]))])) as KeyMap; };
   return {
+    general: { language: asOneOf(n.language, LANGUAGES, 'de') },
     graphics: { quality: asOneOf(g.quality, QUALITIES, d.graphics.quality), showFps: asBool(g.showFps, false), shake: asNumber(g.shake, 1, 0, 1), punch: asNumber(g.punch, 1, 0, 1), distance: asNumber(g.distance, 1, 0.85, 1.3), reducedMotion: asBool(g.reducedMotion, d.graphics.reducedMotion), liveMenu: asOneOf(g.liveMenu, ['AUTO', 'ON', 'OFF'] as const, 'AUTO') },
     audio: { master: asNumber(a.master, d.audio.master, 0, 1), music: asNumber(a.music, d.audio.music, 0, 1), sfx: asNumber(a.sfx, d.audio.sfx, 0, 1), voice: asNumber(a.voice, d.audio.voice, 0, 1), announcer: asBool(a.announcer, false) },
     controls: {
@@ -58,7 +62,7 @@ interface SettingsStore extends Settings {
   bindPad(action: Action, button: number): void;
   reset(section: keyof Settings): void;
 }
-const pickData = (s: Settings): Settings => ({ graphics: s.graphics, audio: s.audio, controls: s.controls, touch: s.touch, game: s.game });
+const pickData = (s: Settings): Settings => ({ general: s.general, graphics: s.graphics, audio: s.audio, controls: s.controls, touch: s.touch, game: s.game });
 
 export const useSettings = create<SettingsStore>()((set, get) => ({
   ...sanitizeSettings(readJson(KEY)),
@@ -78,4 +82,5 @@ export const useSettings = create<SettingsStore>()((set, get) => ({
   },
   reset: (section) => set({ [section]: defaultSettings()[section] } as Partial<Settings>),
 }));
-useSettings.subscribe((s) => writeJson(KEY, pickData(s)));
+setLanguage(useSettings.getState().general.language);
+useSettings.subscribe((s) => { setLanguage(s.general.language); writeJson(KEY, pickData(s)); });

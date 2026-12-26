@@ -13,6 +13,8 @@ import { useMedia } from '@/hooks/useMedia';
 import { useMusic } from '@/hooks/useMusic';
 import { useProgress } from '@/store/progress';
 import { type LiveMenuSetting, useSettings } from '@/store/settings';
+import { useT } from '@/hooks/useT';
+import type { Language } from '@/i18n';
 
 const TABS = [['graphics', 'Grafik'], ['audio', 'Ton'], ['controls', 'Steuerung'], ['touch', 'Touch'], ['game', 'Spielregeln']] as const;
 type Tab = (typeof TABS)[number][0];
@@ -22,12 +24,13 @@ const LEVELS = [[0.1, 'Ortsverein'], [0.45, 'Landtag'], [0.75, 'Bundestag'], [1,
 
 /** All settings; also shown inside the pause menu. */
 export function SettingsPanel() {
-  const [tab, setTab] = useState<Tab>('graphics'), s = useSettings();
+  const [tab, setTab] = useState<Tab>('graphics'), s = useSettings(), t = useT();
   return (
     <div>
-      <div className="seg mb-3" role="tablist" aria-label="Bereich">{TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
+      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English']] as const} onChange={(language: Language) => s.patch('general', { language })} /></Field>
+      <div className="seg my-3" role="tablist" aria-label={t('Bereich')}>{TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(name)}</button>)}</div>
       {tab === 'graphics' && <Graphics />}{tab === 'audio' && <Sound />}{tab === 'controls' && <Controls />}{tab === 'touch' && <Touch />}{tab === 'game' && <Rules />}
-      <button type="button" className="btn mt-5" onClick={() => s.reset(tab)}>Bereich zurücksetzen</button>
+      <button type="button" className="btn mt-5" onClick={() => s.reset(tab)}>{t('Bereich zurücksetzen')}</button>
     </div>
   );
 }
@@ -63,7 +66,7 @@ const pressed = () => new Set(gamepads().flatMap((g) => g.buttons.flatMap((b, i)
 /** `held`: what was down already when the field was opened. It counts again once it has been let go. */
 interface Capture { kind: 'key' | 'pad'; player: 0 | 1; action: Action; held: Set<string> }
 function Controls() {
-  const c = useSettings((s) => s.controls), { patch, bindKey, bindPad } = useSettings.getState(), [wait, setWait] = useState<Capture | null>(null), [, relabel] = useState(0);
+  const c = useSettings((s) => s.controls), { patch, bindKey, bindPad } = useSettings.getState(), [wait, setWait] = useState<Capture | null>(null), [, relabel] = useState(0), t = useT();
   useEffect(() => { void loadKeyboardLayout().then(() => relabel(1)); }, []);
   useEffect(() => {
     if (!wait) return;
@@ -85,15 +88,15 @@ function Controls() {
   }, [wait, bindKey, bindPad]);
   const cell = (kind: 'key' | 'pad', player: 0 | 1, action: Action, text: string) => {
     const on = wait?.kind === kind && wait.player === player && wait.action === action;
-    return <button type="button" className={`min-h-10 w-full px-2 ${on ? 'bg-signal text-white' : 'bg-[#232730] hover:bg-[#30353f]'}`} data-capture={on ? '' : undefined} aria-label={`${ACTION_LABEL[action]}, ${kind === 'pad' ? 'Gamepad' : `Tastatur ${player + 1}`}: ${text}`} onClick={() => setWait(on ? null : { kind, player, action, held: pressed() })}>{on ? (kind === 'pad' ? 'Knopf drücken' : 'Taste drücken') : text}</button>;
+    return <button type="button" className={`min-h-10 w-full px-2 ${on ? 'bg-signal text-white' : 'bg-[#232730] hover:bg-[#30353f]'}`} data-capture={on ? '' : undefined} aria-label={`${t(ACTION_LABEL[action])}, ${kind === 'pad' ? 'Gamepad' : t('Tastatur {n}', { n: player + 1 })}: ${text}`} onClick={() => setWait(on ? null : { kind, player, action, held: pressed() })}>{on ? t(kind === 'pad' ? 'Knopf drücken' : 'Taste drücken') : text}</button>;
   };
   return (
     <>
-      <p className="mb-3 text-[0.95rem] text-mute">Feld anklicken und die neue Taste drücken. Gamepads werden erkannt, sobald ein Knopf gedrückt wurde.</p>
+      <p className="mb-3 text-[0.95rem] text-mute">{t('Feld anklicken und die neue Taste drücken. Gamepads werden erkannt, sobald ein Knopf gedrückt wurde.')}</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-[0.95rem]">
-          <thead><tr className="label text-left text-mute"><th className="font-semibold">Aktion</th><th>Tastatur 1</th><th>Tastatur 2</th><th>Gamepad</th></tr></thead>
-          <tbody>{ACTIONS.map((a) => <tr key={a}><td className="pr-3 font-semibold">{ACTION_LABEL[a]}</td><td>{cell('key', 0, a, c.keys[0][a].map(keyName).join(' / ') || '–')}</td><td>{cell('key', 1, a, c.keys[1][a].map(keyName).join(' / ') || '–')}</td><td>{cell('pad', 0, a, c.pad[a].map(padName).join(' / ') || '–')}</td></tr>)}</tbody>
+          <thead><tr className="label text-left text-mute"><th className="font-semibold">{t('Aktion')}</th><th>{t('Tastatur 1')}</th><th>{t('Tastatur 2')}</th><th>Gamepad</th></tr></thead>
+          <tbody>{ACTIONS.map((a) => <tr key={a}><td className="pr-3 font-semibold">{t(ACTION_LABEL[a])}</td><td>{cell('key', 0, a, c.keys[0][a].map((k) => t(keyName(k))).join(' / ') || '–')}</td><td>{cell('key', 1, a, c.keys[1][a].map((k) => t(keyName(k))).join(' / ') || '–')}</td><td>{cell('pad', 0, a, c.pad[a].map((b) => t(padName(b))).join(' / ') || '–')}</td></tr>)}</tbody>
         </table>
       </div>
       <Field label="Totzone der Sticks"><Range label="Totzone" min={0.1} max={0.9} value={c.deadZone} onChange={(deadZone) => patch('controls', { deadZone })} /></Field>
@@ -102,18 +105,18 @@ function Controls() {
   );
 }
 function Touch() {
-  const t = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), [edit, setEdit] = useState(false);
+  const touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), [edit, setEdit] = useState(false), t = useT();
   return (
     <>
-      <Field label="Größe"><Range label="Größe der Knöpfe" min={0.7} max={1.4} value={t.scale} onChange={(scale) => patch('touch', { scale })} /></Field>
-      <Field label="Deckkraft"><Range label="Deckkraft" min={0.15} max={1} value={t.opacity} onChange={(opacity) => patch('touch', { opacity })} /></Field>
-      <Field label="Anordnung" hint="Jeden Knopf mit dem Finger dorthin ziehen, wo er hinsoll."><button type="button" className="btn" onClick={() => setEdit(true)}>Anordnung ändern</button></Field>
-      {edit && <div className="fixed inset-0 z-50" data-modal=""><TouchControls edit /><button type="button" className="btn btn-red absolute top-4 left-1/2 -translate-x-1/2" onClick={() => setEdit(false)}>Fertig</button></div>}
+      <Field label="Größe"><Range label="Größe der Knöpfe" min={0.7} max={1.4} value={touch.scale} onChange={(scale) => patch('touch', { scale })} /></Field>
+      <Field label="Deckkraft"><Range label="Deckkraft" min={0.15} max={1} value={touch.opacity} onChange={(opacity) => patch('touch', { opacity })} /></Field>
+      <Field label="Anordnung" hint="Jeden Knopf mit dem Finger dorthin ziehen, wo er hinsoll."><button type="button" className="btn" onClick={() => setEdit(true)}>{t('Anordnung ändern')}</button></Field>
+      {edit && <div className="fixed inset-0 z-50" data-modal=""><TouchControls edit /><button type="button" className="btn btn-red absolute top-4 left-1/2 -translate-x-1/2" onClick={() => setEdit(false)}>{t('Fertig')}</button></div>}
     </>
   );
 }
 function Rules() {
-  const g = useSettings((s) => s.game), patch = useSettings((s) => s.patch), set = (c: Partial<typeof g>) => patch('game', c), clear = useProgress((s) => s.clear), [sure, setSure] = useState(false);
+  const g = useSettings((s) => s.game), patch = useSettings((s) => s.patch), set = (c: Partial<typeof g>) => patch('game', c), clear = useProgress((s) => s.clear), [sure, setSure] = useState(false), t = useT();
   return (
     <>
       <Field label="Rundensiege zum Gewinn"><Choice label="Rundensiege" value={g.rounds} options={[[1, '1'], [2, '2'], [3, '3']] as const} onChange={(rounds) => set({ rounds })} /></Field>
@@ -122,7 +125,7 @@ function Rules() {
       <Field label="Schlussworte" hint="Slapstick-Finisher nach dem letzten Rundensieg. Jeder Angriffsknopf überspringt sie."><Toggle label="Schlussworte" value={g.finishers} onChange={(finishers) => set({ finishers })} /></Field>
       <Field label="Erfundene Namen" hint="Zeigt Bezeichnungen wie „Der Schweiger“ statt der Namen."><Toggle label="Erfundene Namen" value={g.fictional} onChange={(fictional) => set({ fictional })} /></Field>
       <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
-      <Field label="Spielstand" hint="Rekorde, Kapitel und Siege in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) clear(); setSure(!sure); }}>{sure ? 'Wirklich löschen' : 'Spielstand löschen'}</button></Field>
+      <Field label="Spielstand" hint="Rekorde, Kapitel und Siege in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) clear(); setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
     </>
   );
 }

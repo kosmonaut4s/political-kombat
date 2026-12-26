@@ -2,6 +2,7 @@ import { type Material, Mesh, type MeshStandardMaterial, type MeshStandardMateri
 import { Builder, canvasTexture, Disposer, plain, surface } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
 import type { Theatre } from '../Theatre';
+import { tr } from '@/i18n';
 
 /** Something made for a scene. Its origin stands on the ground, its front looks towards +z, and it is as large as the real thing. */
 export interface Thing {
@@ -83,12 +84,12 @@ export const all = (...o: Object3D[]): Group => { const g = new Group(); g.add(.
 const SANS = '"Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 export interface Type { size: number; color?: string; weight?: number; align?: CanvasTextAlign; /** no wider than this */ max?: number; font?: string }
 /** One printed line; `y` is the middle of its capitals. */
-export function print(c: CanvasRenderingContext2D, text: string, x: number, y: number, o: Type) {
+export function print(c: CanvasRenderingContext2D, raw: string, x: number, y: number, o: Type) { const text = tr(raw);
   c.font = `${o.weight ?? 700} ${o.size}px ${o.font ?? SANS}`; c.fillStyle = o.color ?? '#1a1a1c'; c.textAlign = o.align ?? 'center'; c.textBaseline = 'alphabetic';
   c.fillText(text, x, y + o.size * 0.35, o.max);
 }
 /** The same with a felt pen: no letter stands quite like the one before, whatever fonts there are on the device. */
-export function scrawl(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, tilt = -0.03, max = Infinity) {
+export function scrawl(c: CanvasRenderingContext2D, raw: string, x: number, y: number, size: number, color: string, tilt = -0.03, max = Infinity) { const text = tr(raw);
   c.save(); c.translate(x, y); c.rotate(tilt); c.font = `italic 700 ${size}px "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", ${SANS}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   const wide = c.measureText(text).width * 1.04; c.scale(Math.min(1, max / wide), 1); let at = -wide / 2, n = text.length * 7;
   for (const ch of text) {
