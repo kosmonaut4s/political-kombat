@@ -124,6 +124,7 @@ function Rules() {
       <Field label="Stärke des Computers"><Choice label="Stärke" value={LEVELS.reduce((a, b) => (Math.abs(b[0] - g.difficulty) < Math.abs(a[0] - g.difficulty) ? b : a))[0]} options={LEVELS} onChange={(difficulty) => set({ difficulty })} /></Field>
       <Field label="Schlussworte" hint="Slapstick-Finisher nach dem letzten Rundensieg. Jeder Angriffsknopf überspringt sie."><Toggle label="Schlussworte" value={g.finishers} onChange={(finishers) => set({ finishers })} /></Field>
       <Field label="Erfundene Namen" hint="Zeigt Bezeichnungen wie „Der Schweiger“ statt der Namen."><Toggle label="Erfundene Namen" value={g.fictional} onChange={(fictional) => set({ fictional })} /></Field>
+      <Field label="Kombo-Hinweise im Kampf" hint="Kleine, durchsichtige Leiste mit den Kombos deiner Figur, während du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
       <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
       <Field label="Spielstand" hint="Rekorde, Kapitel und Siege in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) clear(); setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
     </>
