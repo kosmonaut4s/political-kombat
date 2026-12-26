@@ -20,7 +20,7 @@ const ITEMS: readonly { to: string; name: string; sub: string; mood: Mood }[] = 
   { to: '/training', name: 'Training', sub: 'Klausurtagung mit Trefferzonen', mood: 'training' },
   { to: '/kandidaten', name: 'Character Select', sub: 'Kandidatenliste, Outfits, Techniken', mood: 'fighters' },
   { to: '/orte', name: 'Arena Select', sub: 'Sechs Tagungsorte', mood: 'arenas' },
-  { to: '/online', name: 'Online', sub: 'Noch nicht verfügbar', mood: 'quiet' },
+  { to: '/online', name: 'Online', sub: 'Privater Raum mit Code', mood: 'quiet' },
   { to: '/einstellungen', name: 'Settings', sub: 'Grafik, Ton, Steuerung', mood: 'quiet' },
 ];
 

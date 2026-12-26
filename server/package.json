@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"description":"WebSocket relay server for Political Kombat private-room online multiplayer","engines":{"node":">=22"},"name":"political-kombat-online-server","private":true,"scripts":{"start":"node src/index.js","test":"node --test"},"type":"module","version":"0.1.0"}

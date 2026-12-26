@@ -1,0 +1,50 @@
+# Fly.io config for the Political Kombat relay server.
+#
+# This is a SEPARATE Fly app, "political-kombat-online", used only for this
+# WebSocket server. Do not reuse the existing "political-kombat" Fly app:
+# the game itself stays on GitHub Pages, and that app's GitHub deployment
+# from the repo's main branch must not be repurposed for the game hosting.
+# If the existing app were used for this server instead, the root fly.toml /
+# auto-deploy from main would have to point at server/, which risks breaking
+# the game deploys. A separate app avoids that entirely: deploys of this
+# server happen from this folder (fly deploy), game deploys stay untouched.
+# (Fly app names are globally unique; if "political-kombat-online" turns out
+# to be taken by someone else, `fly launch --no-deploy` will offer another
+# name — update the app name below to match.)
+#
+# min_machines_running = 1 keeps one machine always on, so the first player
+# never waits for a cold start (a stopped machine takes seconds to wake,
+# which feels broken when creating a room). The trade-off: that machine runs
+# — and costs money — around the clock, even with nobody playing. Set it to
+# 0 (and auto_stop_machines back to "stop") if you would rather save the
+# money and accept cold starts.
+
+app = "political-kombat-online"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  # Set the real game origin(s) as a secret instead of committing them here:
+  #   fly secrets set ALLOWED_ORIGINS="https://pk.pixelmine.online"
+  # ALLOWED_ORIGINS = "https://pk.pixelmine.online"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
