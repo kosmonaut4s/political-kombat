@@ -1,5 +1,6 @@
 import { cinematics } from './liveMenu';
 import { isEmbedded } from './platform';
+import { throttledCheck } from './updateCheck';
 
 /*
  * How a new version gets onto a device that already has one. The service worker keeps a complete copy of the game, so an old version stays whole
@@ -38,15 +39,24 @@ export function startPwa() {
   sw.addEventListener('controllerchange', () => { if (applying) location.reload(); else if (returning) offer(() => { reloadOnce(); }); });
 
   const register = async () => {
-    const reg = await sw.register('./sw.js', { scope: './' });
+    // updateViaCache 'none': the worker script itself is always fetched fresh,
+    // so an update check can never be answered by an HTTP-cached old script
+    const reg = await sw.register('./sw.js', { scope: './', updateViaCache: 'none' });
     const look = () => { if (reg.waiting && sw.controller) offer(() => { applying = true; reg.waiting?.postMessage({ type: 'SKIP_WAITING' }); }); };
     reg.addEventListener('updatefound', () => { const next = reg.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') look(); }); });
     look();
-    const again = () => { if (navigator.onLine && !document.hidden) void reg.update().catch(() => undefined); };
+    // Ask at once, not in an hour: an installed copy that is opened after an
+    // update must find it on this open, not keep playing the old version.
+    // The throttle keeps opening/focusing/returning from asking in a stream;
+    // applying what is found still waits for a calm screen (UpdateNotice).
+    const check = throttledCheck(() => { void reg.update().catch(() => undefined); });
+    const again = () => { if (navigator.onLine && !document.hidden) check(); };
+    again();
     setInterval(again, HOUR);
     // a game that is kept open on a phone is hardly ever loaded anew, only looked at again
-    let seen = Date.now();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seen > HOUR / 6) { seen = Date.now(); again(); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
+    addEventListener('focus', again);
+    addEventListener('online', again);
   };
   // On the first visit the copy for later waits until the living menu is there: both come over the same line, and only one of them is looked at.
   const first = async () => { for (let i = 0; i < 60 && (i < 3 || cinematics.busy); i++) await new Promise((r) => setTimeout(r, 400)); };

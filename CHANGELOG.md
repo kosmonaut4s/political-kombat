@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.2 – 26. Dezember 2026
+
+Die installierte Fassung (PWA) fragt jetzt sofort beim Öffnen nach einer neuen Version, statt erst nach einer Stunde — vorher spielte sie nach einem Update weiter die alte Fassung, während der Link im Browser schon die neue zeigte. Gefragt wird auch beim Zurückkommen in die App, beim Fokussieren und wenn das Netz wieder da ist, höchstens einmal pro Minute; übernommen wird die neue Fassung weiterhin nur auf ruhigen Bildschirmen (Titel/Menü), nie mitten im Kampf oder im Online-Raum. Das Worker-Skript wird für die Prüfung immer frisch geladen, nicht aus dem HTTP-Cache.
+
 ## 0.6.1 – 26. Dezember 2026
 
 Online-Reparatur: Wer im Intro eine Angriffstaste drückte, um die Einleitung zu überspringen, wurde vom Vermittlungsserver getrennt („Verbindung verloren“), obwohl niemand den Raum verlassen hatte. Die Eingabemaske trägt jetzt auch das Überspringen-Bit (13 statt 12 Bit) auf beiden Seiten. Eingaben, die ankommen, bevor der Kampf auf dem langsameren Gerät geladen ist, werden gepuffert statt verworfen; der Server erlaubt mehr Eingabepakete pro Sekunde (120-Hz-Bildschirme, Aufholstöße) und trennt erst nach zwei verpassten Heartbeats.
