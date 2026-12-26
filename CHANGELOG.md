@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.3 – 26. Dezember 2026
+
+Kombo-Hinweise im Kampf: Eine kleine, durchsichtige Leiste am unteren Rand zeigt während der Runde die Kombos der eigenen Figur mit den Tasten des gerade benutzten Geräts (Tastatur, Touch oder Gamepad) und das Ultimate, das bei voller Energie als „Bereit“ aufleuchtet. Sie fängt keine Eingaben ab, liegt über den Touch-Knöpfen, verschwindet bei Intro, Schlusswort, Pause und Ergebnis und lässt sich mit dem × an der Leiste oder in den Einstellungen („Kombo-Hinweise im Kampf“) aus- und wieder einschalten; die Wahl bleibt gespeichert. Online zeigt sie die eigene Figur, im Duell Person 1.
+
 ## 0.6.2 – 26. Dezember 2026
 
 Die installierte Fassung (PWA) fragt jetzt sofort beim Öffnen nach einer neuen Version, statt erst nach einer Stunde — vorher spielte sie nach einem Update weiter die alte Fassung, während der Link im Browser schon die neue zeigte. Gefragt wird auch beim Zurückkommen in die App, beim Fokussieren und wenn das Netz wieder da ist, höchstens einmal pro Minute; übernommen wird die neue Fassung weiterhin nur auf ruhigen Bildschirmen (Titel/Menü), nie mitten im Kampf oder im Online-Raum. Das Worker-Skript wird für die Prüfung immer frisch geladen, nicht aus dem HTTP-Cache.

@@ -9,6 +9,9 @@ import { Hud } from '@/components/hud/Hud';
 import { HudController, type MatchStats } from '@/components/hud/HudController';
 import { LoadingCard } from '@/components/LoadingCard';
 import { MoveList, useKeyLabels } from '@/components/MoveList';
+import { ComboHints, comboHintsVisible } from '@/components/ComboHints';
+import type { Phase } from '@/game/combat/types';
+import { ULT_COST } from '@/game/combat/constants';
 import { Results } from '@/components/Results';
 import { SkillLabPanel } from '@/components/SkillLabPanel';
 import { TouchControls } from '@/components/touch/TouchControls';
@@ -46,11 +49,13 @@ function Fight({ config }: { config: FightConfig }) {
   const [status, setStatus] = useState<Status>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [overlay, setOverlay] = useState<Overlay>('none'), [result, setResult] = useState<Result | null>(null);
   const [session, setSession] = useState<FightSession | null>(null), [device, setDevice] = useState<Device>(isTouch() ? 'touch' : input.device);
   const [lab, setLab] = useState<SkillLab | null>(null), [labBusy, setLabBusy] = useState(false);
+  const [phase, setPhase] = useState<Phase | null>(null), [ultReady, setUltReady] = useState(false);
   const hud = useRef<HTMLDivElement>(null), feed = useRef<TrainingFeed | null>(null), fps = useRef<HTMLDivElement>(null);
   const chars = useMemo(() => [getCharacter(config.players[0].id), getCharacter(config.players[1].id)] as [ReturnType<typeof getCharacter>, ReturnType<typeof getCharacter>], [config]);
   const names: [string, string] = [t(hudName(chars[0], settings.game.fictional)), t(hudName(chars[1], settings.game.fictional))];
   const training = !!config.rules.training, duel = config.players[1].control === 'human', online = !!config.online, arena = getArena(config.arena), touch = device === 'touch';
   const onlineState = useOnline();
+  const localSide = (config.online ? config.online.side : Math.max(0, config.players.findIndex((p) => p.control === 'human'))) as 0 | 1;
   const key0 = useKeyLabels(0, device), key1 = useKeyLabels(1, device === 'touch' ? 'keyboard' : device);
   // read by the controller while the fight is running, always with the current key bindings
   const hint = useRef<(p: 0 | 1) => [string, string, string]>(() => ['', '', '']), great = useRef<(p: 0 | 1) => string>(() => '');
@@ -80,6 +85,8 @@ function Fight({ config }: { config: FightConfig }) {
         });
         s.observer = {
           onFrame: (st, ev) => {
+            setPhase((old) => (old === st.phase ? old : st.phase));
+            setUltReady((old) => { const ready = st.f[localSide].energy >= ULT_COST; return old === ready ? old : ready; });
             ctrl!.update(st, ev);
             feed.current?.onFrame(s, ev);
             if (fps.current && st.frame % 30 === 0) { const f = gr.frameStats(); fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k`; }
@@ -111,7 +118,7 @@ function Fight({ config }: { config: FightConfig }) {
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStatus('error'); } }
     })();
     return () => { gone = true; exposeFight(null); ctrl?.dispose(); live?.dispose(); showStage(false); enableMenuNav(true); audio.setIntensity(0); audio.duck(1, 0.1); setSession(null); };
-  }, [config, chars, duel, training, online]);
+  }, [config, chars, duel, training, online, localSide]);
 
   // ------------------------------------------------ pause
   const menuOpen = overlay !== 'none' && status === 'live', paused = menuOpen && !online;
@@ -158,6 +165,12 @@ function Fight({ config }: { config: FightConfig }) {
       <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : (config.players[0].control === 'human' ? key0 : key1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={online ? [onlineState.players[0]?.name ?? '', onlineState.players[1]?.name ?? ''] : [duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       {touch && status === 'live' && !menuOpen && !lab && <TouchControls cinema={cinema} />}
+      {comboHintsVisible({ enabled: settings.game.comboHints, status, phase, menuOpen, lab: !!lab }) && (
+        <ComboHints c={chars[localSide]} device={device} ultimateReady={ultReady} bottom={touch ? touchHeight(settings.touch.spots) * settings.touch.scale + 6 : 8} onHide={() => settings.patch('game', { comboHints: false })} />
+      )}
+      {!settings.game.comboHints && status === 'live' && !menuOpen && !lab && (phase === 'fight' || phase === 'announce') && (
+        <button type="button" className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink/45 px-2.5 py-1 text-[11px] text-white/75 backdrop-blur-[2px]" style={{ bottom: `calc(var(--safe-b) + ${touch ? touchHeight(settings.touch.spots) * settings.touch.scale + 6 : 8}px)` }} aria-label={t('Kombo-Hinweise einblenden')} onClick={() => settings.patch('game', { comboHints: true })}>{t('Kombos')}</button>
+      )}
       {online && status === 'live' && onlineState.stalled && onlineState.status !== 'peer-left' && <div className="absolute left-1/2 top-[22%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2" role="status">{t('Warte auf Verbindung …')}</div>}
       {online && onlineState.desync && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
       {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} />}

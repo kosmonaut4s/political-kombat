@@ -16,7 +16,7 @@ export function useKeyLabels(player: 0 | 1 = 0, device: Device = input.device) {
     return c.keys[player][a].length ? t(keyName(c.keys[player][a][0])) : '–';
   };
 }
-const TOKEN: Record<Token, Action[]> = { LP: ['lp'], HP: ['hp'], LK: ['lk'], HK: ['hk'], dLP: ['down', 'lp'], dHP: ['down', 'hp'], dLK: ['down', 'lk'], dHK: ['down', 'hk'], jP: ['up', 'hp'], jK: ['up', 'hk'], SP: ['special'], GR: ['grab'], CT: ['block'], UL: ['ultimate'] };
+export const TOKEN_KEYS: Record<Token, Action[]> = { LP: ['lp'], HP: ['hp'], LK: ['lk'], HK: ['hk'], dLP: ['down', 'lp'], dHP: ['down', 'hp'], dLK: ['down', 'lk'], dHK: ['down', 'hk'], jP: ['up', 'hp'], jK: ['up', 'hk'], SP: ['special'], GR: ['grab'], CT: ['block'], UL: ['ultimate'] };
 
 const Key = ({ children }: { children: ReactNode }) => <kbd className="key">{children}</kbd>;
 function Row({ name, info, children, accent }: { name: string; info?: string; children: ReactNode; accent?: string }) { const t = useT(); return (
@@ -39,7 +39,7 @@ export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player
         {c.specials.map((m, i) => <Row key={m.id} name={m.name} info={m.cost ? t('{info} · {cost} Energie', { info: t(m.info ?? ''), cost: m.cost }) : t(m.info ?? '')} accent={c.accent}>{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}
       </ul>
       <Head>Kombos</Head>
-      <ul>{c.combos.map((r) => <Row key={r.id} name={r.name} accent={c.accent}>{r.seq.map((t, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-mute">›</span>}{combo(TOKEN[t])}</span>)}</Row>)}</ul>
+      <ul>{c.combos.map((r) => <Row key={r.id} name={r.name} accent={c.accent}>{r.seq.map((t, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-mute">›</span>}{combo(TOKEN_KEYS[t])}</span>)}</Row>)}</ul>
       <Head>Schlussworte</Head>
       <p className="text-[0.9rem] leading-snug text-mute">{t('Nach dem letzten Rundensieg, solange der Gegner taumelt.')}</p>
       <ul>{c.finishers.map((f, i) => <Row key={f.id} name={f.name} accent="#d3222f">{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}</ul>
