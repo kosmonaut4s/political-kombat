@@ -3,7 +3,7 @@ import type { ArenaId } from '@/game/arenas/types';
 import type { FightConfig } from '@/game/core/FightSession';
 import { onlineClient, onlineUrl } from '@/game/net/OnlineClient';
 import { ONLINE_RULES, PROTOCOL, type RoomPlayer, type ServerMessage } from '@/game/net/protocol';
-import type { NetTransport } from '@/game/net/transport';
+import { createBufferedTransport, type NetTransport } from '@/game/net/transport';
 import { useRun } from './run';
 
 export type OnlineStatus = 'idle' | 'connecting' | 'lobby' | 'fight' | 'over' | 'peer-left' | 'error';
@@ -39,12 +39,10 @@ const NAME_KEY = 'political-kombat/online-name';
 const storedName = () => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } };
 
 /** Fight-time transport on top of the shared connection; FightSession fills the handlers. */
-export const onlineTransport: NetTransport = {
-  onInput: null,
-  onCheck: null,
-  sendInput: (from, masks, ack) => { onlineClient.send({ t: 'input', from, masks, ack }); },
-  sendCheck: (frame, hash) => { onlineClient.send({ t: 'check', frame, hash }); },
-};
+export const onlineTransport: NetTransport = createBufferedTransport(
+  (from, masks, ack) => { onlineClient.send({ t: 'input', from, masks, ack }); },
+  (frame, hash) => { onlineClient.send({ t: 'check', frame, hash }); },
+);
 
 function fightConfig(m: Extract<ServerMessage, { t: 'start' }>): FightConfig {
   return {
@@ -74,8 +72,8 @@ export const useOnline = create<OnlineStore>()((set, get) => {
         set({ status: 'fight', side: m.side, arena: m.arena, rematchMe: false, rematchPeer: false, desync: false, stalled: false, starts: get().starts + 1 });
         useRun.getState().beginOnline(fightConfig(m));
         break;
-      case 'input': onlineTransport.onInput?.(m.from, m.masks, m.ack); break;
-      case 'check': onlineTransport.onCheck?.(m.frame, m.hash); break;
+      case 'input': onlineTransport.receiveInput(m.from, m.masks, m.ack); break;
+      case 'check': onlineTransport.receiveCheck(m.frame, m.hash); break;
       case 'rematch': set({ rematchPeer: m.accept }); break;
       case 'peer-left':
         if (get().status === 'fight' || get().status === 'over' || get().status === 'lobby') set({ status: 'peer-left' });
@@ -141,8 +139,7 @@ export const useOnline = create<OnlineStore>()((set, get) => {
     leave: () => {
       onlineClient.send({ t: 'leave' });
       onlineClient.close();
-      onlineTransport.onInput = null;
-      onlineTransport.onCheck = null;
+      onlineTransport.reset();
       set({ status: 'idle', code: '', players: [null, null], error: null, rematchMe: false, rematchPeer: false, desync: false, stalled: false });
     },
     fightOver: () => { if (get().status === 'fight') set({ status: 'over' }); },

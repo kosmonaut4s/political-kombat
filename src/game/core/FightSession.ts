@@ -75,6 +75,7 @@ export class FightSession {
   private disposed = false;
   private calm = false;
   private rollback: Rollback | null = null;
+  private netHandlers: { onInput: NetTransport['onInput']; onCheck: NetTransport['onCheck'] } | null = null;
   private lastCheck = -1;
   private stalled = false;
   /** Training: while it is open, the skill lab decides when the simulation takes a step. */
@@ -96,11 +97,14 @@ export class FightSession {
       this.rollback = new Rollback(this.state, this.env, net.side);
       this.state = this.rollback.state;
       this.prev = cloneState(this.state);
-      net.transport.onInput = (from, masks) => { this.rollback?.receive(from, masks); if (this.rollback) this.state = this.rollback.state; };
-      net.transport.onCheck = (frame, hash) => {
+      const onInput = (from: number, masks: number[]) => { this.rollback?.receive(from, masks); if (this.rollback) this.state = this.rollback.state; };
+      const onCheck = (frame: number, hash: number) => {
         const mine = this.rollback?.checksum(frame);
         if (mine !== null && mine !== undefined && mine !== hash) net.onDesync?.();
       };
+      this.netHandlers = { onInput, onCheck };
+      net.transport.onInput = onInput;
+      net.transport.onCheck = onCheck;
     }
   }
 
@@ -272,7 +276,11 @@ export class FightSession {
 
   dispose() {
     this.disposed = true; this.gr.onResize = null;
-    if (this.config.online) { this.config.online.transport.onInput = null; this.config.online.transport.onCheck = null; }
+    if (this.config.online && this.netHandlers) {
+      const t = this.config.online.transport;
+      if (t.onInput === this.netHandlers.onInput) t.onInput = null;
+      if (t.onCheck === this.netHandlers.onCheck) t.onCheck = null;
+    }
     cancelAnimationFrame(this.raf);
     input.end();
     this.view?.dispose();

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1 – 26. Dezember 2026
+
+Online-Reparatur: Wer im Intro eine Angriffstaste drückte, um die Einleitung zu überspringen, wurde vom Vermittlungsserver getrennt („Verbindung verloren“), obwohl niemand den Raum verlassen hatte. Die Eingabemaske trägt jetzt auch das Überspringen-Bit (13 statt 12 Bit) auf beiden Seiten. Eingaben, die ankommen, bevor der Kampf auf dem langsameren Gerät geladen ist, werden gepuffert statt verworfen; der Server erlaubt mehr Eingabepakete pro Sekunde (120-Hz-Bildschirme, Aufholstöße) und trennt erst nach zwei verpassten Heartbeats.
+
 ## 0.6.0 – 26. Dezember 2026
 
 Online-Debatten im privaten Raum: Eine Person erstellt einen Raum und schickt den sechsstelligen Code oder den Link, beide wählen ihre Figur, die Gastgeberin oder der Gastgeber wählt den Tagungsort, beide drücken „Bereit“ — dann läuft die Debatte auf beiden Geräten gleichzeitig, mit Rollback-Netcode über einen kleinen Vermittlungsserver (Ordner `server/`, gedacht für Fly.io). Feste Regeln: zwei Rundensiege, 99 Sekunden, Schlussworte an; Pause gibt es online nicht, Revanche nur, wenn beide zustimmen. Der Server zählt keine Ergebnisse und speichert nichts; ohne eingetragene Serveradresse (`VITE_ONLINE_URL`) sagt der Online-Bildschirm ehrlich, dass noch keiner eingetragen ist.
