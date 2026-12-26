@@ -53,10 +53,12 @@ test('settings are stored and a key can be changed', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('online is openly marked as missing', async ({ page }) => {
+test('online offers a private room with a code', async ({ page }) => {
   await open(page);
   await page.evaluate(() => { location.hash = '#/online'; });
-  await expect(page.getByText('Online-Kämpfe gibt es in dieser Version nicht', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Raum erstellen' })).toBeVisible();
+  await expect(page.getByLabel('Raumcode')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Beitreten' })).toBeVisible();
 });
 
 test('an unknown address and broken storage do no harm', async ({ page }) => {
