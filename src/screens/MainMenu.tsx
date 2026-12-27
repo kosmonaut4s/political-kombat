@@ -44,7 +44,7 @@ function useHeld(on: boolean, ms: number): boolean {
 
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
-  const [full, setFull] = useState(false), [sel, setSel] = useState(0), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
+  const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
   // a layout effect: the menu must not flash up before the opening
@@ -71,9 +71,10 @@ export function MainMenu() {
         </div>
       </div>
       <StageCaption mood={mood} />
-      <nav key={opening ? 'later' : 'now'} className="menu-nav" aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
+      <div className="menu-readout" aria-hidden="true"><span>{String(sel + 1).padStart(2, '0')} / 07</span></div>
+      <nav key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {ITEMS.map((m, i) => (
-          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={sel === i ? 'slide menu-row menu-row-sel' : 'slide menu-row'} style={{ '--i': i } as React.CSSProperties} onClick={() => open(m.to)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
+          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => { setPress(i); window.setTimeout(() => open(m.to), 160); }} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
         ))}

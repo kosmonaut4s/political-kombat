@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.15
+
+- Hauptmenü-Leiste nach Meshy-HUD-Prototyp veredelt: Hitze-Spur folgt der Auswahl, 01/07-Anzeige, Einschlag-Ring beim Bestätigen, Intro-Lichtlauf.
+
 ## 0.6.14 – 27. Dezember 2026
 
 Hauptmenü-Leiste nahtlos neu aufgebaut: Der gewählte Punkt füllt seine Zelle jetzt vollständig rot aus, ohne schwarze Dreiecke an schrägen Kanten; die goldenen Linien oben und unten laufen gerade und durchgehend über die ganze Leiste, die Trennlinien sind gleichmäßig und der Text sitzt mittig.
