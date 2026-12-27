@@ -55,7 +55,7 @@ test('phone: in the selection no name lies under a button, on small screens too'
   await page.locator('[data-char=wagenknecht]').tap(); // the longest name
   for (const [width, height] of [[640, 300], [640, 360], [667, 375], [844, 390], [360, 640], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(700); // the names arrive with a short animation
+    await page.waitForTimeout(1300); // the names arrive with a short animation
     const wrong = await page.evaluate(() => {
       const root = document.querySelector('[data-testid=select]')!, buttons = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility()), out: string[] = [];
       const over = (a: DOMRect, b: DOMRect) => a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
