@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.7.1
+
+- Feedback im Spiel (Hinzufügen/Entfernen/Fehler/Like, ohne Konto) und Admin-Bereich unter #/admin: Feedback lesen/löschen, Ankündigung, Wartungshinweis und Feedback-Schalter ändern. Server-Auth über Fly-Secret, Daten persistent auf Fly-Volume (Einrichtung: ADMIN.md).
+- Preview unter /preview/ (noindex) aus dem preview-Branch, Hauptspiel bleibt stabil.
+- Stil aller Bildschirme an Hauptmenü angeglichen (Carbon/Gold/Rot, Vorlage-Schrift).
+- CI: Browser-Shard-Logs und Artefakte bei Fehlern sichern.
+
 ## 0.7.0
 
 - Story-Charakter-Editor: Beim ersten Story-Einstieg eigene Figur erstellen (weibliche/männliche Vorlage, Gesicht, Frisur und Haarfarbe, Haut, Kleidung und Farben, Name), mit drehbarer 3D-Vorschau und Nahaufnahme. Die Figur wird im Browser gespeichert, erscheint in Story-Zwischenszenen, Kämpfen und HUD und kann jederzeit bearbeitet werden. Kapitel-Fortschritt bleibt unverändert, andere Modi bleiben getrennt. MakeHuman/MPFB-Assets CC0 (siehe ASSET_REGISTER).
