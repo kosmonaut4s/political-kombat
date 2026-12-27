@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.5 – 27. Dezember 2026
+
+Herkunft der Figurenmodelle dokumentiert: Der Projektinhaber hat angegeben, die fünfzehn 3D-Modelle selbst mit KI-Unterstützung erstellt zu haben; Porträts sind Aufnahmen dieser Modelle. Eingetragen in LEGAL.md, ASSET_REGISTER.md und unter „Hinweise und Quellen“. Offen bleibt, welches KI-Werkzeug es war und was dessen Bedingungen erlauben; an den Rechten der dargestellten Personen ändert die eigene Erstellung nichts.
+
 ## 0.6.4 – 27. Dezember 2026
 
 Kombo-Hinweise jetzt wirklich kompakt: Statt der breiten Leiste (die auf dem Handy im Querformat oben über den Gesundheitsbalken lag) steht unten in der Mitte zwischen Steuerkreuz und Knöpfen eine einzige kleine Zeile, höchstens 45 % der Bildschirmbreite, die alle vier Sekunden zwischen den Kombos der eigenen Figur wechselt; bei voller Energie zeigt sie das Ultimate als „Bereit“. Aus- und einschalten geht weiter mit dem ×, dem „Kombos“-Knopf und in den Einstellungen („Kombo-Hinweise im Kampf“), die Wahl bleibt gespeichert.

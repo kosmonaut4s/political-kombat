@@ -26,7 +26,7 @@ export function CreditsScreen() {
           <H>Altershinweis</H>
           <p>{t('Slapstick-Kämpfe ohne Blut und ohne Kriegswaffen. Eine amtliche Altersfreigabe (USK/IARC) liegt nicht vor; Eltern entscheiden selbst, ob das Spiel für ihre Kinder geeignet ist.')}</p>
           <H>3D-Figuren</H>
-          <p>{t('Alle fünfzehn Figuren beruhen auf 3D-Modellen des Projektinhabers, die für das Spiel umgebaut, neu texturiert und mit Gelenken versehen wurden. Bei Lindner lag nur die Form vor, die Farben sind selbst gemalt.')}</p>
+          <p>{t('Alle fünfzehn Figuren beruhen auf 3D-Modellen, die der Projektinhaber selbst mit KI-Unterstützung erstellt hat; sie wurden für das Spiel umgebaut, neu texturiert und mit Gelenken versehen. Bei Lindner lag nur die Form vor, die Farben sind selbst gemalt. Porträts sind Aufnahmen dieser Modelle aus dem Spiel.')}</p>
           <p className="mt-2">{t('Die Hände aller Figuren beruhen auf dem Handmodell der Godot XR Tools von Miodrag Sejic, genannt DigitalN8m4r3 (CC0).')}</p>
           <H>Bewegungen</H>
           <p>{t('Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.')}</p>
