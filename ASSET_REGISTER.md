@@ -101,3 +101,5 @@ Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md`
 | Markenprüfung „Political Kombat“ | nicht erfolgt |
 | Lizenz des eigenen Codes | nicht festgelegt, bis dahin alle Rechte vorbehalten |
 | Von Hand gefertigte Figurenmodelle | nicht vorhanden |
+
+- Meshy HUD prototype (political-kombat-hud.html, Papa's Meshy project, 2026-12-27): menu bar effects adapted (heat trail, readout, press impact, intro sweep); no prototype code/assets copied verbatim.
