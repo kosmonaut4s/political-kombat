@@ -45,6 +45,19 @@
   Hinweisweg für Rechteinhaber (Prüfung/Entfernung bei begründeten Hinweisen).
 - Altershinweis ergänzt: Slapstick ohne Blut, keine amtliche USK/IARC-Freigabe.
 
+## In 0.6.6 ergänzt
+
+- **Legal Notice** (DE/EN) unter „Hinweise und Quellen“: unabhängiges,
+  fiktives satirisches Spiel; Figuren als fiktionalisierte, KI-generierte
+  3D-Darstellungen öffentlicher Personen; alle Kämpfe/Szenarien fiktiv; keine
+  realen Ereignisse, kein angedeutetes tatsächliches Verhalten, keine
+  zugeschriebenen fiktiven Aussagen/Handlungen; keine Verbindung zu
+  Politikern, Parteien, Institutionen oder Organisationen und keine
+  Unterstützung/Sponsoring durch sie; keine Absicht zu verleumden, zu bedrohen
+  oder falsch darzustellen; Kontext politischer Parodie und Satire.
+  Der Hinweis **verdeutlicht den satirischen Kontext, ist aber keine Garantie**
+  und ersetzt keine anwaltliche Prüfung (siehe Risiken unten).
+
 ## Risiken, die bleiben
 
 1. **Persönlichkeits-/Bildnisrecht** (§§ 22, 23 KUG, Art. 1/2 GG) und

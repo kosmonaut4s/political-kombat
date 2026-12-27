@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.6 – 27. Dezember 2026
+
+Rechtlicher Hinweis (Legal Notice) unter „Hinweise und Quellen“ ergänzt, deutsch und englisch: unabhängiges fiktives satirisches Spiel, fiktionalisierte KI-generierte 3D-Darstellungen öffentlicher Personen, alle Kämpfe und Szenarien fiktiv, keine realen Ereignisse und keine zugeschriebenen Aussagen oder Handlungen, keine Verbindung zu oder Unterstützung durch Politiker, Parteien, Institutionen oder Organisationen, keine Verleumdungs-, Bedrohungs- oder Falschdarstellungsabsicht, Kontext politischer Parodie und Satire. In LEGAL.md vermerkt: Der Hinweis verdeutlicht den Kontext, ist aber keine Garantie.
+
 ## 0.6.5 – 27. Dezember 2026
 
 Herkunft der Figurenmodelle dokumentiert: Der Projektinhaber hat angegeben, die fünfzehn 3D-Modelle selbst mit KI-Unterstützung erstellt zu haben; Porträts sind Aufnahmen dieser Modelle. Eingetragen in LEGAL.md, ASSET_REGISTER.md und unter „Hinweise und Quellen“. Offen bleibt, welches KI-Werkzeug es war und was dessen Bedingungen erlauben; an den Rechten der dargestellten Personen ändert die eigene Erstellung nichts.
