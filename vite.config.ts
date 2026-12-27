@@ -50,7 +50,8 @@ for (const e of readdirSync(fileURLToPath(new URL('./brand/assets', import.meta.
   const rel = relative(fileURLToPath(new URL('./brand', import.meta.url)), join(e.parentPath, e.name)).split(sep).join('/');
   const key = rel.replace(/\.b64(\.\d{3})?$/, '');
   const prev = brandFiles[key];
-  brandFiles[key] = prev ? [...(Array.isArray(prev) ? prev : [prev]), `brand/${rel}`].sort() : `brand/${rel}`;
+  const all = [...(Array.isArray(prev) ? prev : prev ? [prev] : []), `brand/${rel}`].sort();
+  brandFiles[key] = all.some((f) => f.endsWith('.b64')) ? all.find((f) => f.endsWith('.b64'))! : all;
 }
 const brandData = (path: string) => Buffer.from((Array.isArray(brandFiles[path]) ? brandFiles[path] as string[] : [brandFiles[path] as string]).map((f) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join(''), 'base64');
 for (const path of Object.keys(brandFiles)) if (path.startsWith('assets/')) revisions[path] = short(brandData(path));

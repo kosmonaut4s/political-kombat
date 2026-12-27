@@ -91,7 +91,7 @@ describe('assets', () => {
   // Story-Editor-Assets liegen als Base64 unter brand/assets/** (Connector kann keine Binärdateien pushen)
   const brandList = (dir: string): string[] => readdirSync(new URL(`../../brand/${dir}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? brandList(`${dir}/${e.name}`) : [`${dir}/${e.name.replace(/\.b64(\.\d{3})?$/, '')}`]));
   const files = [...new Set([...list('assets'), ...brandList('assets')])];
-  const bytes = (f: string) => { if (existsSync(asset(f))) return readFileSync(asset(f)); const parts = readdirSync(new URL(`../../brand/${f.split('/').slice(0, -1).join('/')}`, import.meta.url)).filter((n) => n.startsWith(`${f.split('/').at(-1)}.b64`)).sort(); return Buffer.from(parts.map((n) => readFileSync(new URL(`../../brand/${f.split('/').slice(0, -1).join('/')}/${n}`, import.meta.url), 'utf8')).join(''), 'base64'); };
+  const bytes = (f: string) => { if (existsSync(asset(f))) return readFileSync(asset(f)); const all = readdirSync(new URL(`../../brand/${f.split('/').slice(0, -1).join('/')}`, import.meta.url)).filter((n) => n.startsWith(`${f.split('/').at(-1)}.b64`)).sort(); const parts = all.some((n) => n.endsWith('.b64')) ? all.filter((n) => n.endsWith('.b64')) : all; return Buffer.from(parts.map((n) => readFileSync(new URL(`../../brand/${f.split('/').slice(0, -1).join('/')}/${n}`, import.meta.url), 'utf8')).join(''), 'base64'); };
   const avatarModels = BODIES.flatMap((body) => FACES.map((_, face) => avatarConfig({ ...DEFAULT_AVATAR, body, face }).model));
   const avatarTextures = new Set([
     'brow_eyebrow001', 'eye_brown', 'lashes', 'teeth', 'shoes', 'fabric_normal',

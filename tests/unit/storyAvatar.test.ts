@@ -41,7 +41,7 @@ describe('story avatar', () => {
   it('delivers skinned meshes for all real hair and clothing choices on each face', () => {
     for (const body of BODIES) for (let face = 0; face < FACES.length; face++) {
       const model = avatarConfig({ ...DEFAULT_AVATAR, body, face }).model;
-      const dir = model.split('/').slice(0, -1).join('/'), parts = readdirSync(new URL(`../../brand/${dir}`, import.meta.url)).filter((n) => n.startsWith(`${model.split('/').at(-1)}.b64`)).sort(); const raw = Buffer.from(parts.map((n) => readFileSync(new URL(`../../brand/${dir}/${n}`, import.meta.url), 'utf8')).join(''), 'base64');
+      const dir = model.split('/').slice(0, -1).join('/'), all = readdirSync(new URL(`../../brand/${dir}`, import.meta.url)).filter((n) => n.startsWith(`${model.split('/').at(-1)}.b64`)).sort(), parts = all.some((n) => n.endsWith('.b64')) ? all.filter((n) => n.endsWith('.b64')) : all; const raw = Buffer.from(parts.map((n) => readFileSync(new URL(`../../brand/${dir}/${n}`, import.meta.url), 'utf8')).join(''), 'base64');
       const doc = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12)).toString()) as { nodes: { name: string; skin?: number }[] };
       const names = doc.nodes.filter((n) => n.skin === 0).map((n) => n.name);
       expect(names).toEqual(expect.arrayContaining(['m_skin','m_shoes', ...[0,1,2,3,4].map((i) => `m_hair_${i}`), ...[0,1,2].map((i) => `m_suit_${i}`)]));
