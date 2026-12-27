@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.10 – 27. Dezember 2026
+
+Hauptmenü jetzt 1:1 nach der genehmigten Vorlage: links eine fast schwarze Tafel mit tiefrotem Verlauf, Glühen und scharfer schräger Kante als eigenes Grafik-Asset, darüber das Logo groß. Die Menüpunkte sind große, fette, kursive weiße Schrift mit goldener Schrägkante auf dunklen schrägen Bändern — ohne TOP-Nummern, ohne Unterzeilen, ohne Kreise. Der gewählte Punkt ist ein breites, hellrotes schräges Banner mit goldenem Pfeil und wandert mit Maus, Tastatur und Gamepad mit. Rechts bleibt die lebendige Bühne mit den animierten Politikern frei. Fußzeile klein unten links in der Tafel, Geräte-Hinweise unten rechts. Auf dem Handy bleibt alles kompakt bedienbar.
+
 ## 0.6.9 – 27. Dezember 2026
 
 Knopf-Erklärungen überall, passend zum Gerät: Eine kleine Zeile unten erklärt Navigieren, Auswählen und Zurück (in Fenstern Schließen, in der Pause auch Pause) mit den Tasten des Geräts, das zuletzt benutzt wurde — Tippen/Wischen auf dem Handy, Enter/Esc/Pfeile an der Tastatur, A/B/Stick am Gamepad. Sie steht im Hauptmenü, auf allen Unterseiten (Figuren, Orte, Einstellungen, Online, Story, Training, Hinweise), in Fenstern und im Pausenmenü und wechselt sofort mit, wenn man z. B. vom Controller zur Tastatur wechselt; auch der Startbildschirm nennt die passende Taste. Deutsch und Englisch. Am Spiel und am Online-Modus ändert sich nichts.

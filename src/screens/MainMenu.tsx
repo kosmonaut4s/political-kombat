@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import { cinematics, useLiveMenu } from '@/app/liveMenu';
 import { canFullscreen, toggleFullscreen } from '@/app/platform';
 import { Backdrop } from '@/components/ui/Backdrop';
-import { BallotMark } from '@/components/ui/BallotMark';
 import { Icon } from '@/components/ui/Icons';
 import { HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
@@ -45,7 +44,7 @@ function useHeld(on: boolean, ms: number): boolean {
 
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
-  const [full, setFull] = useState(false), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
+  const [full, setFull] = useState(false), [sel, setSel] = useState(0), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
   // a layout effect: the menu must not flash up before the opening
@@ -72,21 +71,20 @@ export function MainMenu() {
         </div>
       </div>
       <StageCaption mood={mood} />
-      <nav key={opening ? 'later' : 'now'} className="scroll agenda my-2" aria-label={t('Hauptmenü')} data-edge="" onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
+      <nav key={opening ? 'later' : 'now'} className="agenda menu-nav" aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {ITEMS.map((m, i) => (
-          <button key={m.to} type="button" className={i === 0 ? 'agenda-row slide agenda-first' : 'agenda-row slide'} style={{ '--i': i } as React.CSSProperties} onClick={() => open(m.to)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') want(m.mood); }} onFocus={() => want(m.mood, true)} data-autofocus={i ? undefined : ''}>
-            <span className="label text-right text-[0.86rem] text-mute">{t('TOP {n}', { n: i + 1 })}</span>
-            <span className="min-w-0"><span className="title name block">{m.name}</span><span className="label block truncate text-[0.86rem] text-mute"><span className="low:hidden">{t(m.sub)}</span><span className="hidden low:inline">{t('TOP {n}', { n: i + 1 })}</span></span></span>
-            <BallotMark className="mr-1 size-[clamp(1.5rem,4.6vh,2.4rem)]" />
+          <button key={m.to} type="button" aria-label={`${m.name} – ${t(m.sub)}`} className={sel === i ? 'agenda-row slide menu-row menu-row-sel' : 'agenda-row slide menu-row'} style={{ '--i': i } as React.CSSProperties} onClick={() => open(m.to)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
+            <span className="menu-arrow" aria-hidden="true" />
+            <span className="title name">{m.name}</span>
           </button>
         ))}
       </nav>
-      <footer className="flex flex-wrap items-center gap-x-5 text-[0.82rem] text-mute">
+      <footer className="menu-footer">
         <span>{t('Fiktive politische Satire')}</span>
         <button type="button" className="min-h-9 underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
         <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
-        <HintBar className="ml-auto" />
       </footer>
+      <HintBar className="menu-hints" />
     </main>
   );
 }
