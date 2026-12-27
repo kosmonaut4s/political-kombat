@@ -55,7 +55,7 @@ button, input, select { font: inherit; color: inherit; }
 .veil { animation: appear 0.9s ease-out backwards; transition: opacity 0.7s; }
 .veil[data-off] { opacity: 0; }
 [data-opening] > :not([data-testid='opening'], .opening-logo, [aria-hidden]) { visibility: hidden; }
-.opening-logo { position: absolute; left: calc(var(--safe-l) + 5vw); top: 50%; width: min(41vw, 40rem, 92vh); translate: 0 -50%; animation: stamp 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; filter: drop-shadow(0 8px 34px rgb(0 0 0 / 0.85)); }
+.opening-logo { position: absolute; left: calc(var(--safe-l) + 5vw); top: 50%; width: min(30vw, 24rem, 72vh); translate: 0 -50%; animation: stamp 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; filter: drop-shadow(0 8px 34px rgb(0 0 0 / 0.85)); }
 @media (max-aspect-ratio: 11/10) { .opening-logo { left: 8vw; top: 71%; width: 84vw; } }
 /* lower third of the stage */
 .caption { position: absolute; right: calc(var(--safe-r) + 2.2rem); bottom: calc(var(--safe-b) + 2.4rem); max-width: 48vw; padding: 0.3rem 1.1rem 0.4rem 0; text-align: right; border-right: 5px solid var(--accent); pointer-events: none; animation: slide-left 0.45s ease-out backwards; filter: drop-shadow(0 2px 10px rgb(0 0 0 / 0.85)); }
