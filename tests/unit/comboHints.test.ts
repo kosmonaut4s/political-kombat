@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comboHintsVisible } from '@/components/ComboHints';
+import { comboHintIndex, comboHintsVisible } from '@/components/ComboHints';
 import { defaultSettings, sanitizeSettings } from '@/store/settings';
 
 const base = { enabled: true, status: 'live', phase: 'fight' as const, menuOpen: false, lab: false };
@@ -19,6 +19,11 @@ describe('combo hints strip', () => {
     expect(comboHintsVisible({ ...base, enabled: false })).toBe(false);
     expect(comboHintsVisible({ ...base, menuOpen: true })).toBe(false);
     expect(comboHintsVisible({ ...base, lab: true })).toBe(false);
+  });
+  it('rotates one hint at a time and pins a ready ultimate', () => {
+    expect([0, 1, 2, 3, 4].map((n) => comboHintIndex(n, 4, false))).toEqual([0, 1, 2, 3, 0]);
+    expect(comboHintIndex(0, 4, true)).toBe(3);
+    expect(comboHintIndex(7, 0, false)).toBe(0);
   });
   it('is on by default and old settings without it fall back to on', () => {
     expect(defaultSettings().game.comboHints).toBe(true);

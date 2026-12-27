@@ -17,8 +17,14 @@ export function CreditsScreen() {
           <p>{t('POLITICAL KOMBAT ist ein fiktives, satirisches Spiel. Handlungen, Texte, Technik-Namen und Spielwerte sind frei erfunden und bewerten keine reale Person. Keine Zeile im Spiel ist ein Zitat. Es gibt keine Tonaufnahmen und keine nachgeahmten Stimmen realer Personen; alle Rufe im Kampf sind synthetische Laute ohne Worte.')}</p>
           <p className="mt-2">{t('Die Darstellung ist Slapstick. Niemand blutet, und nach jedem Schlusswort stehen alle wieder auf. In den Einstellungen lassen sich statt der Namen erfundene Bezeichnungen anzeigen.')}</p>
           <p className="mt-2">{t('Das Projekt steht in keiner Verbindung zu den dargestellten Personen, zu Parteien, Behörden, Sendern oder anderen Spielen.')}</p>
+          <p className="mt-2">{t('Die Figuren sind Karikaturen öffentlicher Personen. Keine dargestellte Person, Partei oder Behörde hat dieses Spiel geprüft, freigegeben oder unterstützt es; eine Verbindung zu ihnen besteht nicht. Das Spiel ist kostenlos und enthält keine Werbung, keine Käufe und keine Spendenaufrufe.')}</p>
           <H>Datenschutz</H>
-          <p>{t('Das Spiel überträgt keine Daten an uns. Einstellungen und Spielstände liegen nur in diesem Browser und lassen sich in den Einstellungen löschen.')}</p>
+          <p>{t('Das Spiel enthält keine Werbung, keine Analyse- oder Tracking-Dienste und keine Konten. Einstellungen, Spielstände und der selbst gewählte Online-Name liegen nur im lokalen Speicher dieses Browsers und lassen sich in den Einstellungen löschen.')}</p>
+          <p className="mt-2">{t('Nur für Online-Kämpfe verbindet sich das Spiel mit einem Vermittlungsserver (Fly.io, Frankfurt). Übertragen werden der selbst gewählte Name, die gewählte Figur und Arena sowie die Tasteneingaben des Kampfes; der Server speichert nichts dauerhaft und kennt keine Ergebnisse. Wie jeder Server sieht er die IP-Adresse der Verbindung; der Hosting-Anbieter (GitHub Pages) und Fly.io können Zugriffe technisch protokollieren.')}</p>
+          <H>Impressum und Kontakt</H>
+          <p>{t('Verantwortlich für dieses nicht-kommerzielle Fan- und Satireprojekt: [Name, Anschrift und E-Mail werden vom Projektinhaber eingetragen]. Hinweise zu Rechten an Darstellungen bitte an diese Kontaktadresse; begründete Hinweise werden geprüft und beanstandete Inhalte gegebenenfalls entfernt.')}</p>
+          <H>Altershinweis</H>
+          <p>{t('Slapstick-Kämpfe ohne Blut und ohne Kriegswaffen. Eine amtliche Altersfreigabe (USK/IARC) liegt nicht vor; Eltern entscheiden selbst, ob das Spiel für ihre Kinder geeignet ist.')}</p>
           <H>3D-Figuren</H>
           <p>{t('Alle fünfzehn Figuren beruhen auf 3D-Modellen des Projektinhabers, die für das Spiel umgebaut, neu texturiert und mit Gelenken versehen wurden. Bei Lindner lag nur die Form vor, die Farben sind selbst gemalt.')}</p>
           <p className="mt-2">{t('Die Hände aller Figuren beruhen auf dem Handmodell der Godot XR Tools von Miodrag Sejic, genannt DigitalN8m4r3 (CC0).')}</p>

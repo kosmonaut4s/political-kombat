@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { CharacterConfig } from '@/game/characters/types';
 import { ultimate } from '@/game/characters/ultimates';
 import type { Phase } from '@/game/combat/types';
@@ -6,46 +7,55 @@ import type { Device } from '@/game/input/InputManager';
 import { useT } from '@/hooks/useT';
 import { TOKEN_KEYS, useKeyLabels } from './MoveList';
 
-/** The hint strip only lives while a round is actually being fought — never over intro, finisher or results. */
+/** The hint only lives while a round is actually being fought — never over intro, finisher or results. */
 export function comboHintsVisible(o: { enabled: boolean; status: string; phase: Phase | null; menuOpen: boolean; lab: boolean }): boolean {
   return o.enabled && o.status === 'live' && !o.menuOpen && !o.lab && (o.phase === 'fight' || o.phase === 'announce');
 }
 
-const Key = ({ children }: { children: string }) => <kbd className="key" style={{ minWidth: '1.7em', height: '1.6em', padding: '0 0.35em', fontSize: '0.92em' }}>{children}</kbd>;
+/** Which hint is on show: one at a time, rotating; a ready ultimate takes the slot at once. */
+export function comboHintIndex(tick: number, count: number, ultimateReady: boolean): number {
+  if (count <= 0) return 0;
+  if (ultimateReady) return count - 1;
+  return ((tick % count) + count) % count;
+}
+
+const Key = ({ children }: { children: string }) => <kbd className="key" style={{ minWidth: '1.55em', height: '1.45em', padding: '0 0.3em', fontSize: '0.9em' }}>{children}</kbd>;
 
 /**
- * A small, translucent strip with the local fighter's combo routes, so the combinations are
- * visible while playing without opening the move list. It never takes pointer input except
- * for its own hide button, sits above the touch controls, and can be switched off for good
- * in the settings (game.comboHints).
+ * One compact combo hint at a time, rotating every four seconds, in a single tiny line at the
+ * bottom centre — between the touch pad (bottom left) and the touch buttons (bottom right), so
+ * it covers neither the health bars nor the controls. At most 45% of the screen width, never
+ * takes pointer input except for its own hide button, and can be switched off for good in the
+ * settings (game.comboHints). A ready ultimate replaces the rotation until it is spent.
  */
-export function ComboHints({ c, device, ultimateReady, bottom, onHide }: { c: CharacterConfig; device: Device; ultimateReady: boolean; bottom: number; onHide: () => void }) {
+export function ComboHints({ c, device, ultimateReady, onHide }: { c: CharacterConfig; device: Device; ultimateReady: boolean; onHide: () => void }) {
   const t = useT(), k = useKeyLabels(0, device), great = ultimate(c.id);
+  const items = [...c.combos.slice(0, 3).map((r) => ({ id: r.id, name: r.name, seq: r.seq.map((tok) => TOKEN_KEYS[tok]), ult: false })),
+    ...(great ? [{ id: 'ultimate', name: great.name, seq: [['ultimate'] as Action[]], ult: true }] : [])];
+  const [tick, setTick] = useState(0);
+  useEffect(() => { setTick(0); }, [c.id]);
+  useEffect(() => {
+    if (ultimateReady || items.length < 2) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), 4000);
+    return () => window.clearInterval(id);
+  }, [ultimateReady, items.length]);
+  const at = comboHintIndex(tick, items.length, ultimateReady), item = items[at];
+  if (!item) return null;
   const seq = (actions: Action[]) => actions.map((a, i) => <span key={i} className="flex items-center gap-0.5">{i > 0 && <span className="text-white/50">+</span>}<Key>{k(a)}</Key></span>);
   return (
     <div
       data-testid="combo-hints"
-      className="pointer-events-none absolute left-1/2 z-10 w-max max-w-[min(94vw,46rem)] -translate-x-1/2 rounded bg-ink/55 px-2.5 py-1.5 text-[11px] leading-tight text-white/90 backdrop-blur-[2px] sm:text-xs"
-      style={{ bottom: `calc(var(--safe-b) + ${bottom}px)` }}
+      className="pointer-events-none absolute bottom-[calc(var(--safe-b)+6px)] left-1/2 z-10 w-max max-w-[min(45vw,26rem)] -translate-x-1/2 overflow-hidden rounded-full bg-ink/50 px-2.5 py-1 text-[11px] leading-tight text-white/90 backdrop-blur-[2px]"
       aria-label={t('Kombo-Hinweise')}
     >
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        {c.combos.slice(0, 3).map((r) => (
-          <span key={r.id} className="flex items-center gap-1 whitespace-nowrap">
-            <span className="font-semibold" style={{ color: c.accent }}>{t(r.name)}</span>
-            {r.seq.map((tok, i) => <span key={i} className="flex items-center gap-0.5">{i > 0 && <span className="text-white/50">›</span>}{seq(TOKEN_KEYS[tok])}</span>)}
-          </span>
-        ))}
-        {great && (
-          <span className={`flex items-center gap-1 whitespace-nowrap ${ultimateReady ? 'text-gold' : 'text-white/60'}`}>
-            <span className="font-semibold">{t(great.name)}</span>
-            {seq(['ultimate'])}
-            {ultimateReady && <span className="label">{t('Bereit')}</span>}
-          </span>
-        )}
+      <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+        <span className={`truncate font-semibold ${item.ult && ultimateReady ? 'text-gold' : ''}`} style={item.ult ? undefined : { color: c.accent }}>{t(item.name)}</span>
+        {item.seq.map((actions, i) => <span key={i} className="flex shrink-0 items-center gap-0.5">{i > 0 && <span className="text-white/50">›</span>}{seq(actions)}</span>)}
+        {item.ult && ultimateReady && <span className="label shrink-0 text-gold">{t('Bereit')}</span>}
+        <span className="ml-0.5 flex shrink-0 gap-0.5" aria-hidden="true">{items.map((x, i) => <span key={x.id} className={`h-1 w-1 rounded-full ${i === at ? 'bg-white/85' : 'bg-white/30'}`} />)}</span>
         <button
           type="button"
-          className="pointer-events-auto ml-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/15 text-white/85"
+          className="pointer-events-auto ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white/15 text-[10px] text-white/85"
           aria-label={t('Kombo-Hinweise ausblenden')}
           title={t('Kombo-Hinweise ausblenden')}
           onClick={onHide}

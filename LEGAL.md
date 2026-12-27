@@ -1,0 +1,83 @@
+# Rechtliche Prüfung (Audit, 27. Dezember 2026)
+
+> **Keine Rechtsberatung.** Diese Übersicht wurde ohne Anwalt erstellt und kann nicht
+> feststellen, dass das Spiel „legal“ ist. Sie listet, was geprüft wurde, was in
+> Ordnung scheint, welche Risiken bleiben und was der Projektinhaber entscheiden muss.
+> Positionierung des Projekts: **kostenlos, nur zum Spaß, keine Monetarisierung**
+> (keine Werbung, keine Käufe, keine Spenden) — das senkt das Risiko deutlich,
+> beseitigt es aber nicht.
+
+## In Ordnung / bereits vorhanden
+
+- **Satire-Hinweis** auf dem Titelbildschirm, im Hauptmenü und unter
+  „Hinweise und Quellen“ (`/impressum`): fiktive politische Satire, Figuren als
+  Karikaturen, keine Zitate, keine echten Stimmen, keine Verbindung zu Parteien,
+  Ämtern oder dargestellten Personen, keine Freigabe/Unterstützung durch sie.
+- **Erfundene Namen** als Schalter in den Einstellungen (Standard: echte Namen).
+- **Keine Monetarisierung**: kein Shop, keine Werbung, keine Spenden, keine
+  Analyse-/Tracking-Dienste, keine Konten (im Code geprüft).
+- **Darstellungsgrenzen** (siehe KNOWN_ISSUES.md): Slapstick ohne Blut, kein Krieg,
+  keine Uniformen/Waffen, keine erfundenen Zitate, nichts Herabwürdigendes;
+  Bundesadler/Sternenkreis bewusst nicht übernommen; keine Parteilogos im Code
+  gefunden (nur eigenes „PK TV“-Zeichen, Flaggen als Dekoration).
+- **Musik/SFX**: selbst erzeugt, keine Aufnahmen fremder Stimmen (ASSET_REGISTER.md).
+- **Schrift/Software**: Barlow (SIL OFL 1.1), three.js/React/Router/Zustand/
+  Tailwind/Workbox (MIT), Lizenztexte werden mit ausgeliefert.
+- **Hände**: CC0 (Godot XR Tools). **Bewegungen**: CMU-Mocap, laut README frei
+  nutzbar; gewünschter Quellenhinweis steht im Spiel.
+- **Online-Server**: speichert nichts dauerhaft, kennt keine Ergebnisse, loggt nur
+  Start/Shutdown (keine Namen/IPs im eigenen Log).
+
+## In 0.6.4 verbessert
+
+- Datenschutztext korrigiert: Er behauptete „überträgt keine Daten“ — seit dem
+  Online-Modus stimmt das nicht mehr. Jetzt ehrlich beschrieben: lokaler Speicher
+  (Einstellungen, Spielstände, Online-Name), Vermittlungsserver Fly.io Frankfurt
+  (Name, Figur, Arena, Eingaben, IP-Adresse technisch sichtbar), mögliche
+  Zugriffsprotokolle von GitHub Pages und Fly.io, kein Tracking.
+- Satire-Text ergänzt: Karikaturen, keine Prüfung/Freigabe/Unterstützung,
+  kostenlos, keine Werbung/Käufe/Spenden.
+- Neuer Abschnitt „Impressum und Kontakt“ mit **Platzhalter** (siehe unten) und
+  Hinweisweg für Rechteinhaber (Prüfung/Entfernung bei begründeten Hinweisen).
+- Altershinweis ergänzt: Slapstick ohne Blut, keine amtliche USK/IARC-Freigabe.
+
+## Risiken, die bleiben
+
+1. **Persönlichkeits-/Bildnisrecht** (§§ 22, 23 KUG, Art. 1/2 GG) und
+   **Namensrecht** (§ 12 BGB): erkennbare lebende Personen mit echten Namen.
+   Politische Satire ist weit geschützt, aber jeder Fall wird einzeln abgewogen;
+   § 51a UrhG (Parodie/Karikatur) regelt Urheberrechte an Werken und gibt für
+   sich **kein** Recht an Gesichtern oder Identität. Ein Disclaimer allein
+   schützt nicht. Nicht-kommerziell + Karikatur + keine Herabwürdigung hilft.
+2. **Ausländisches Recht** für Trump, Putin, Selenskyj (z. B. US Right of
+   Publicity — vor allem bei kommerzieller Nutzung relevant; aktuell keine).
+3. **Herkunft der 15 gelieferten 3D-Modelle ist unbelegt** (ASSET_REGISTER.md,
+   „Offene Punkte“): Wer hat sie womit erstellt, ist Bearbeitung/Veröffentlichung
+   erlaubt? Porträts sind Screenshots der eigenen Modelle, also gleiches Risiko.
+   **Bis das belegt ist, ist das der größte offene Punkt.** Modelle wurden nicht
+   entfernt — Entscheidung des Projektinhabers.
+4. **Marke „Political Kombat“** klingt an „Mortal Kombat“ (Warner Bros.) an;
+   keine Markenprüfung erfolgt. Gestaltung/Symbol sind eigenständig.
+5. **Plattformregeln** (App-Stores, CrazyGames u. ä.) sind oft strenger als das
+   Gesetz; eine Entfernung nach Beschwerde ist wahrscheinlicher als ein Prozess.
+6. **Impressum**: DDG § 5 verlangt Anbieterkennzeichnung für
+   „geschäftsmäßige“ Telemedien; ob ein rein privates, kostenloses Projekt
+   darunter fällt, ist Auslegungssache — sobald das Angebot öffentlich und
+   dauerhaft ist, ist ein Impressum der sichere Weg. Es fehlt noch (Platzhalter).
+7. **Altersfreigabe**: Für Stores/kommerzielle Angebote wäre USK/IARC nötig;
+   für die eigene Website gibt es keine Pflicht, aber den Hinweis (jetzt da).
+
+## Entscheidungen / Aufgaben des Projektinhabers
+
+- [ ] **Impressum ausfüllen**: Name, ladungsfähige Anschrift und E-Mail in
+      `src/screens/CreditsScreen.tsx` (Platzhalter) eintragen — oder bewusst
+      darauf verzichten und das Risiko tragen. Keine privaten Daten wurden
+      ohne Rückfrage veröffentlicht.
+- [ ] **Herkunft der 3D-Modelle belegen** (Ersteller, Werkzeug, Nutzungsrecht)
+      und in ASSET_REGISTER.md eintragen.
+- [ ] Optional: **erfundene Namen als Standard** einschalten (senkt Namensrecht-
+      Risiko, ändert aber den Charakter des Spiels) — aktuell nur Schalter.
+- [ ] Vor jeder **Monetarisierung** (Werbung, Käufe, Spenden, Stores, Merch):
+      anwaltliche Prüfung (Medienrecht) und ggf. Figuren/Namen anpassen.
+- [ ] Bei einer **Beschwerde/Abmahnung**: nicht ignorieren, Inhalt ggf. schnell
+      entfernen und Rat einholen.
