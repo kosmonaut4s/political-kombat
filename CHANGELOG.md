@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.19
+
+- Weiße Glanz-/Sweep-Animation aus der Menüleiste vollständig entfernt (kein weißer Lauf über dem gewählten Punkt, kein Intro-Sweep); rotes Glühen und Auswahlspur bleiben dezent.
+
 ## 0.6.18
 
 - Hauptmenü-Schrift an die Meshy-Vorlage angepasst (Arial Narrow/Bahnschrift SemiCondensed, 850, italic, enge Laufweite) und jeder Menütext horizontal und vertikal exakt in seiner Platte zentriert, auch CHARACTER SELECT; Spaltenbreiten wie in der Vorlage.
