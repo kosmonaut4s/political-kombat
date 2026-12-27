@@ -25,6 +25,10 @@
   Tailwind/Workbox (MIT), Lizenztexte werden mit ausgeliefert.
 - **Hände**: CC0 (Godot XR Tools). **Bewegungen**: CMU-Mocap, laut README frei
   nutzbar; gewünschter Quellenhinweis steht im Spiel.
+- **Herkunft der 3D-Modelle**: Der Projektinhaber hat am 27. Dezember 2026 angegeben,
+  die fünfzehn Figurenmodelle selbst mit KI-Unterstützung erstellt zu haben;
+  Porträts sind Screenshots dieser Modelle (ASSET_REGISTER.md). Welches KI-Werkzeug
+  und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
 - **Online-Server**: speichert nichts dauerhaft, kennt keine Ergebnisse, loggt nur
   Start/Shutdown (keine Namen/IPs im eigenen Log).
 
@@ -51,11 +55,12 @@
    schützt nicht. Nicht-kommerziell + Karikatur + keine Herabwürdigung hilft.
 2. **Ausländisches Recht** für Trump, Putin, Selenskyj (z. B. US Right of
    Publicity — vor allem bei kommerzieller Nutzung relevant; aktuell keine).
-3. **Herkunft der 15 gelieferten 3D-Modelle ist unbelegt** (ASSET_REGISTER.md,
-   „Offene Punkte“): Wer hat sie womit erstellt, ist Bearbeitung/Veröffentlichung
-   erlaubt? Porträts sind Screenshots der eigenen Modelle, also gleiches Risiko.
-   **Bis das belegt ist, ist das der größte offene Punkt.** Modelle wurden nicht
-   entfernt — Entscheidung des Projektinhabers.
+3. **KI-Werkzeug der Modelle undokumentiert**: Die Modelle stammen nach Angabe
+   des Projektinhabers (27. Dezember 2026) von ihm selbst, erstellt mit
+   KI-Unterstützung; Porträts sind Screenshots dieser Modelle. Nicht dokumentiert
+   ist, welches Werkzeug es war und ob dessen Bedingungen die Nutzung (vor allem
+   eine spätere kommerzielle) erlauben. Das Persönlichkeits-/Bildnisrecht der
+   dargestellten Personen (Punkt 1) ändert die eigene Erstellung nicht.
 4. **Marke „Political Kombat“** klingt an „Mortal Kombat“ (Warner Bros.) an;
    keine Markenprüfung erfolgt. Gestaltung/Symbol sind eigenständig.
 5. **Plattformregeln** (App-Stores, CrazyGames u. ä.) sind oft strenger als das
@@ -73,8 +78,9 @@
       `src/screens/CreditsScreen.tsx` (Platzhalter) eintragen — oder bewusst
       darauf verzichten und das Risiko tragen. Keine privaten Daten wurden
       ohne Rückfrage veröffentlicht.
-- [ ] **Herkunft der 3D-Modelle belegen** (Ersteller, Werkzeug, Nutzungsrecht)
-      und in ASSET_REGISTER.md eintragen.
+- [x] **Herkunft der 3D-Modelle**: Projektinhaber, selbst erstellt mit
+      KI-Unterstützung (Angabe vom 27. Dezember 2026), in ASSET_REGISTER.md
+      eingetragen. Offen bleibt nur: welches KI-Werkzeug, dessen Bedingungen.
 - [ ] Optional: **erfundene Namen als Standard** einschalten (senkt Namensrecht-
       Risiko, ändert aber den Charakter des Spiels) — aktuell nur Schalter.
 - [ ] Vor jeder **Monetarisierung** (Werbung, Käufe, Spenden, Stores, Merch):
