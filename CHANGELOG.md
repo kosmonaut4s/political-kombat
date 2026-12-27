@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.14 – 27. Dezember 2026
+
+Hauptmenü-Leiste nahtlos neu aufgebaut: Der gewählte Punkt füllt seine Zelle jetzt vollständig rot aus, ohne schwarze Dreiecke an schrägen Kanten; die goldenen Linien oben und unten laufen gerade und durchgehend über die ganze Leiste, die Trennlinien sind gleichmäßig und der Text sitzt mittig.
+
 ## 0.6.13 – 27. Dezember 2026
 
 Hauptmenü: Das Logo ist jetzt ein kleines breites Banner oben links in der Ecke, die ganze Bühne mit allen Politikern bleibt frei sichtbar und niemand wird verdeckt; Ton- und Vollbild-Knöpfe sitzen oben rechts. Die Menüleiste unten ist wie in der Vorlage abgestimmt: dunkle gebürstete Carbon-Textur, goldene Kanten mit Glow, goldene Trennlinien, der gewählte Punkt als rotes Banner mit wanderndem Glanz und leichtem Anheben — lückenlos, ohne Überlauf, auf PC und Handy. Navigation repariert: Links/rechts mit Tastatur oder Controller bleibt jetzt immer in der Menüleiste und springt am Ende auf die andere Seite, statt in „Hinweise und Quellen“ zu rutschen; die Fußzeile erreicht man nur mit Runter, mit Hoch geht es zurück in die Leiste.
