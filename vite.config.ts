@@ -26,7 +26,7 @@ let outDir = 'dist';
 const stamp = (): Plugin => ({
   name: 'stamp-assets', apply: 'build',
   configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
-  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (!path.startsWith('assets/ui/logo')) renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
+  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (!path.startsWith('assets/ui/logo') && path !== 'assets/audio/fight-impact.wav') renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
 });
 
 
@@ -42,23 +42,25 @@ const brandFiles: Record<string, string> = {
   'icons/maskable-512.png': 'brand/maskable-512.png.b64',
   'icons/apple-touch-icon.png': 'brand/apple-touch-icon.png.b64',
   'icons/favicon-32.png': 'brand/favicon-32.png.b64',
+  'assets/audio/fight-impact.wav': 'brand/fight-impact.wav.b64',
 };
 const brandData = (path: string) => Buffer.from(readFileSync(new URL(`./${brandFiles[path]}`, import.meta.url), 'utf8'), 'base64');
 revisions['assets/ui/logo.png'] = short(brandData('assets/ui/logo.png'));
 revisions['assets/ui/logo-wide.png'] = short(brandData('assets/ui/logo-wide.png'));
+revisions['assets/audio/fight-impact.wav'] = short(brandData('assets/audio/fight-impact.wav'));
 const emitBrand = (): Plugin => ({
   name: 'emit-brand',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '').split('?')[0].replace(/^\//, '');
       if (!(path in brandFiles)) return next();
-      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Content-Type', path.endsWith('.wav') ? 'audio/wav' : 'image/png');
       res.end(brandData(path));
     });
   },
   writeBundle() {
     for (const path of Object.keys(brandFiles)) {
-      const target = path.startsWith('assets/ui/logo') ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
+      const target = path.startsWith('assets/ui/logo') || path.startsWith('assets/audio/') ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
       mkdirSync(join(target, '..'), { recursive: true });
       writeFileSync(target, brandData(path));
     }
