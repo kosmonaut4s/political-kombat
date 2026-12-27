@@ -1,4 +1,4 @@
-import { useDevice } from '@/app/device';
+import { useDevice, type PadKind } from '@/app/device';
 import type { Device } from '@/game/input/InputManager';
 import { useT } from '@/hooks/useT';
 
@@ -16,13 +16,41 @@ export const HINT_LABEL: Record<Hint, string> = {
   navigate: 'Navigieren', confirm: 'Auswählen', back: 'Zurück', close: 'Schließen', pause: 'Pause', change: 'Ändern',
 };
 
+/** The face of a gamepad button: round, with the letter/symbol and colour of its family. */
+export interface PadFace { text: string; color: string }
+export const PAD_FACES: Record<PadKind, Record<'confirm' | 'back' | 'x' | 'y', PadFace>> = {
+  xbox: {
+    confirm: { text: 'A', color: '#52b043' }, back: { text: 'B', color: '#e81123' },
+    x: { text: 'X', color: '#0078d7' }, y: { text: 'Y', color: '#ffb900' },
+  },
+  playstation: {
+    confirm: { text: '✕', color: '#5b8def' }, back: { text: '○', color: '#e5484d' },
+    x: { text: '□', color: '#e77fb1' }, y: { text: '△', color: '#3fae6a' },
+  },
+  generic: {
+    confirm: { text: 'A', color: '#8a8f98' }, back: { text: 'B', color: '#8a8f98' },
+    x: { text: 'X', color: '#8a8f98' }, y: { text: 'Y', color: '#8a8f98' },
+  },
+};
+
+/** One button face as it looks on the device in use: round and coloured on a pad, a square keycap on PC, a tap sign on touch. */
+export function HintButton({ hint }: { hint: Hint }) {
+  const device = useDevice((s) => s.device), pad = useDevice((s) => s.pad), t = useT();
+  if (device === 'gamepad' && (hint === 'confirm' || hint === 'back' || hint === 'close')) {
+    const face = PAD_FACES[pad][hint === 'confirm' ? 'confirm' : 'back'];
+    return <kbd className="pad-btn" style={{ '--pad': face.color } as React.CSSProperties}>{face.text}</kbd>;
+  }
+  if (device === 'touch') return <kbd className="key key-touch">{t(HINT_KEYS[hint].touch)}</kbd>;
+  return <kbd className="key">{t(HINT_KEYS[hint][device])}</kbd>;
+}
+
 /** One small line explaining the buttons of the device last used; switches live with the device. */
 export function HintBar({ hints = ['navigate', 'confirm', 'back'], className = '' }: { hints?: Hint[]; className?: string }) {
-  const device = useDevice((s) => s.device), t = useT();
+  const device = useDevice((s) => s.device), pad = useDevice((s) => s.pad), t = useT();
   return (
-    <div className={`hintbar ${className}`} data-testid="hintbar" data-device={device} aria-hidden="true">
+    <div className={`hintbar ${className}`} data-testid="hintbar" data-device={device} data-pad={device === 'gamepad' ? pad : undefined} aria-hidden="true">
       {hints.map((h) => (
-        <span key={h} className="hint"><kbd className="key">{t(HINT_KEYS[h][device])}</kbd>{t(HINT_LABEL[h])}</span>
+        <span key={h} className="hint"><HintButton hint={h} />{t(HINT_LABEL[h])}</span>
       ))}
     </div>
   );

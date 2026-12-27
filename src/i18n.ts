@@ -26,6 +26,7 @@ const EN: Record<string, string> = {
   'Tippen zum Starten': 'Tap to start',
   'Enter drücken zum Starten': 'Press Enter to start',
   'A / ✕ drücken zum Starten': 'Press A / ✕ to start',
+  'drücken zum Starten': 'press to start',
   'Navigieren': 'Navigate',
   'Ändern': 'Change',
   'Auswählen': 'Select',

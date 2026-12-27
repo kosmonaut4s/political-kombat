@@ -48,15 +48,15 @@ export const menuCast = (q: QualityId): string[] => ORDER.filter((id) => LEVEL.i
 const RING: Spot = { x: 1.02, z: -3.5 }, DRILL: Spot = { x: -5.55, z: -1.5 }, STAND: Spot = { x: 7.2, z: -2.9 };
 
 const SHOTS: Readonly<Record<Mood, Framing>> = {
-  title: { at: [0.1, 1.1, 0.7], yaw: -10, pitch: 1, wide: 3.3, high: 2.2, fov: 28, up: { at: [0.04, 1.05, 0.7], yaw: -4, wide: 2.95 } },
-  home: { at: [0.36, 0.98, 0.7], yaw: -4, pitch: 3, wide: 3.62, high: 2.1, fov: 30, up: { at: [0.04, 0.98, 0.7], yaw: 0, wide: 2.95, high: 2.05 } },
+  title: { at: [0.1, 1.05, 0.2], yaw: -8, pitch: 2, wide: 5.4, high: 2.7, fov: 32, up: { at: [0.04, 1.0, 0.2], yaw: -4, wide: 3.4, high: 2.4 } },
+  home: { at: [0.2, 1.0, 0.1], yaw: -5, pitch: 3, wide: 5.6, high: 2.75, fov: 33, up: { at: [0.04, 0.98, 0.1], yaw: 0, wide: 3.4, high: 2.4 } },
   // the camera stands behind the three in front here and must not get any closer to them
   fight: { at: [RING.x, 0.98, RING.z], yaw: -10, pitch: 2, wide: 3.2, high: 2.1, fov: 46, reach: 3.35, up: { wide: 2.6 } },
   story: { at: [STAND.x + 0.3, 0.85, STAND.z + 0.2], yaw: 24, pitch: -1.5, wide: 3.3, high: 2.2, fov: 38, up: { at: [STAND.x, 0.95, STAND.z + 0.2], wide: 2.7, pitch: 1 } },
   training: { at: [DRILL.x, 0.98, DRILL.z], yaw: -20, pitch: 6, wide: 3.6, high: 2.2, fov: 36, up: { wide: 2.7 } },
-  fighters: { at: [0, 1.05, 1.15], yaw: 10, pitch: 2, wide: 1.7, high: 1.95, fov: 26 },
+  fighters: { at: [0, 1.05, 0.6], yaw: 8, pitch: 2, wide: 2.6, high: 2.3, fov: 30 },
   arenas: { at: [0, 2.7, -7], yaw: 7, pitch: 1.6, wide: 13, high: 6.4, fov: 46, up: { at: [0, 3.4, -9], wide: 9.5, high: 8, fov: 52 } },
-  quiet: { at: [0.35, 1.05, 0], yaw: 8, pitch: 4.5, wide: 6.4, high: 2.6, fov: 30, up: { at: [0, 1.1, 0], wide: 4.2 } },
+  quiet: { at: [0.2, 1.05, -0.4], yaw: 6, pitch: 4, wide: 7.2, high: 2.9, fov: 33, up: { at: [0, 1.1, -0.4], wide: 4.6 } },
 };
 const AIR: Readonly<Record<Mood, Partial<Weather>>> = {
   title: { light: 0.3, beams: 0.15, smoke: 0.7, crowd: 0.05 },
@@ -307,12 +307,12 @@ export class MenuStage {
   /** One after the other gets the attention: the camera goes there, they turn to it and show what they are like. */
   private present() {
     const th = this.theatre, l = ['trump', 'putin', 'zelensky', 'merkel', 'soeder', 'lindner', 'weidel', 'habeck', 'baerbock', 'pistorius'].map((id) => th.who(id)).filter((x): x is Performer => !!x && !x.engaged);
-    const f = l[this.parade++ % l.length], h = HOMES[f.id], yaw = f.id === 'trump' ? 10 : h.x < 0.6 ? -28 : 30, shot: Framing = { at: [f.x, f.eye * 0.62, f.z], yaw, pitch: 1.5, wide: 1.8, high: f.eye * 1.2, fov: 27, up: { wide: 1.5 } };
+    const f = l[this.parade++ % l.length], h = HOMES[f.id], yaw = f.id === 'trump' ? 10 : h.x < 0.6 ? -28 : 30, shot: Framing = { at: [f.x, f.eye * 0.62, f.z], yaw, pitch: 1.5, wide: 2.3, high: f.eye * 1.35, fov: 30, up: { wide: 1.9 } };
     this.ride(shot, 1.9);
     th.booked.add(f); f.gaze = th.idle.audience;
     if (Math.abs(h.heading) > 0.5) f.turn((yaw / 180) * Math.PI * 0.7);
     this.later(0.75, () => {
-      if (this.mood === 'fighters') { this.feature(f.id); th.director.go({ ...shot, at: [f.x, f.eye * 0.7, f.z], yaw: yaw * 0.7, wide: 1.5, high: f.eye * 0.98, up: { wide: 1.25 } }, { firm: 0.8 }); }
+      if (this.mood === 'fighters') { this.feature(f.id); th.director.go({ ...shot, at: [f.x, f.eye * 0.7, f.z], yaw: yaw * 0.7, wide: 2.0, high: f.eye * 1.15, up: { wide: 1.7 } }, { firm: 0.8 }); }
       const back = () => { f.turn(h.heading); th.booked.delete(f); };
       if (this.mood === 'fighters' && !f.walking && !f.engaged) f.play(th.rng.pick(f.manner.present), { rounds: 2, then: back }); else back();
     });
@@ -344,7 +344,7 @@ export class MenuStage {
       );
     } else cues.push({ at: 0, run: () => { th.env.weather = { ...CALM, light: 0.05, beams: 0.2 }; th.env.snap(); d.go({ ...SHOTS.home, wide: 7.2, high: 3.2, pitch: 7, yaw: 12 }, { cut: true }); } }, { at: 0.35, passing: true, run: () => this.sound('gong', 0.6) });
     cues.push(
-      { at, run: () => { th.env.weather = { ...CALM }; this.ride({ at: [0, 1.32, 1.15], yaw: -4, pitch: 0.5, wide: 1.5, high: 1.3, fov: 27, up: { wide: 1.25 } }, k ? 1.75 : 2.2); t.gaze = th.idle.audience; } },
+      { at, run: () => { th.env.weather = { ...CALM }; this.ride({ at: [0, 1.15, 0.55], yaw: -4, pitch: 1, wide: 3.1, high: 2.2, fov: 30, up: { wide: 2.2, high: 2.0 } }, k ? 1.75 : 2.2); t.gaze = th.idle.audience; } },
       { at: at + 0.9, run: () => { t.play('point'); } },
       { at: at + 1.45, run: () => { o.title(); } }, { at: at + 1.45, passing: true, run: () => { this.sound('finisherHit', 0.5); th.director.shake(0.35); } },
       { at: at + 3.2, run: () => { d.go(SHOTS.home, { firm: 1.3 }); } },

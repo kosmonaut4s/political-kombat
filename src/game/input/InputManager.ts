@@ -22,6 +22,8 @@ export class InputManager {
   listening = true;
   onPause: (() => void) | null = null;
   onDevice: ((d: Device) => void) | null = null;
+  /** id of the gamepad last used, so the hints can show its button faces */
+  onPad: ((id: string) => void) | null = null;
 
   private lookup = new Map<string, { player: 0 | 1; action: Action }[]>();
   private held = new Set<string>();
@@ -99,7 +101,7 @@ export class InputManager {
       if (pause && !this.padPause[slot]) this.onPause?.();
       this.padPause[slot] = pause;
       const fresh = m & ~this.padDown[slot];
-      if (fresh) { this.latched[player] |= fresh; this.use('gamepad'); }
+      if (fresh) { this.latched[player] |= fresh; this.use('gamepad'); this.onPad?.(g.id); }
       this.padDown[slot] = m;
       this.combined[player] |= m;
     }
