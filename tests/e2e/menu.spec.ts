@@ -14,10 +14,10 @@ test('every menu entry opens a working page and leads back', async ({ page }) =>
   await page.keyboard.press('Enter');
   const menu = page.getByTestId('menu');
   await expect(menu).toBeVisible();
-  const names = await menu.locator('.agenda-row .title').allInnerTexts();
+  const names = await menu.locator('.menu-row .title').allInnerTexts();
   expect(names.length).toBeGreaterThanOrEqual(7);
   for (const [i, name] of names.entries()) {
-    await menu.locator('.agenda-row').nth(i).click();
+    await menu.locator('.menu-row').nth(i).click();
     await expect(menu, name).toBeHidden();
     await page.getByRole('button', { name: /zurück/i }).first().click();
     await expect(menu, name).toBeVisible();
@@ -29,9 +29,9 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   await open(page);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeVisible();
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   const second = await page.evaluate(() => document.activeElement?.textContent);
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(() => document.activeElement?.textContent)).not.toBe(second);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeHidden();

@@ -4,7 +4,7 @@ import { finish, finishAtOnce, live, open, ready, state, wound } from './helpers
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
   await page.keyboard.press('Enter');
-  await page.getByTestId('menu').locator('.agenda-row').first().click();
+  await page.getByTestId('menu').locator('.menu-row').first().click();
   await page.getByText('Einzeldebatte').click();
   await page.locator('[data-char=habeck]').click();
   await page.getByTestId('confirm').click();
