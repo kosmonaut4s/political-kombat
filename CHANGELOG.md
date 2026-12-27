@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.12 – 27. Dezember 2026
+
+Hauptmenü 2.0 nach der neu genehmigten Vorlage, einfacher und ohne Tafel: Die lebendige Bühne mit allen animierten Politikern ist jetzt voll sichtbar und wird von nichts verdeckt. Das Logo steht mittig oben, darunter die Politiker als Reihe, und ganz unten eine schmale dunkle Menüleiste mit goldener Linie — alle Punkte in einer Reihe (Fight rot hervorgehoben), darunter klein Fußzeile und Geräte-Hinweise unten rechts. Auswahl wandert mit Maus, Tastatur (links/rechts und oben/unten) und Gamepad mit; Eröffnung, Stimmungswechsel, Sprachen und Knopf-Erklärungen bleiben. Auf dem Handy wird die Leiste kompakt, hochkant zweispaltig.
+
 ## 0.6.11 – 27. Dezember 2026
 
 Hauptmenü näher an der Vorlage: Die Tafel links ist jetzt fast schwarz, tiefrot nur noch als Glühen und Kante, die Menübänder dunkler — hellrot ist nur der gewählte Punkt. Die Bühne dahinter ist weiter gefasst: Die Politiker stehen als Gruppe rechts neben der Tafel wie in der Vorlage, keine riesige unscharfe Nahaufnahme mehr; Eröffnung und Stimmungswechsel bleiben. Die Knopf-Erklärungen sehen jetzt aus wie die echten Knöpfe: am Xbox-Controller rund und farbig (A grün, B rot, X blau, Y gelb), an PlayStation rund mit ✕ ○ □ △, am PC eckige Tastenkappen, am Handy schlichte Tipp-Zeichen — überall und auf dem Startbildschirm, mit sofortigem Wechsel beim Gerätewechsel.
