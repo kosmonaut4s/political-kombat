@@ -64,18 +64,16 @@ export function MainMenu() {
       {opening && <button type="button" data-sound="none" className="absolute inset-0 z-10 cursor-default outline-none" autoFocus onClick={() => cinematics.skip()} data-testid="opening"><span className="label absolute right-[calc(var(--safe-r)+1.4rem)] bottom-[calc(var(--safe-b)+1.2rem)] text-[0.9rem] text-paper/75">{t('Tippen zum Überspringen')}</span></button>}
       {opening === 'title' && <Logo className="opening-logo" />}
       <div className="menu-head" data-head="">
-        <div className="menu-corner menu-corner-l">
-          <button type="button" className="icon-btn" aria-label={t(muted ? 'Ton einschalten' : 'Ton ausschalten')} onClick={() => patch('audio', { master: muted ? 0.85 : 0 })}><Icon name={muted ? 'mute' : 'sound'} /></button>
-        </div>
-        <Logo key={opening ? 0 : 1} className="rise menu-logo" />
+        <Logo key={opening ? 0 : 1} wide className="rise menu-logo" />
         <div className="menu-corner menu-corner-r">
-          {canFullscreen() && <button type="button" className="icon-btn" aria-label={t('Vollbild umschalten')} onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}
+          <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t(muted ? 'Ton einschalten' : 'Ton ausschalten')} onClick={() => patch('audio', { master: muted ? 0.85 : 0 })}><Icon name={muted ? 'mute' : 'sound'} /></button>
+          {canFullscreen() && <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t('Vollbild umschalten')} onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}
         </div>
       </div>
       <StageCaption mood={mood} />
       <nav key={opening ? 'later' : 'now'} className="menu-nav" aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {ITEMS.map((m, i) => (
-          <button key={m.to} type="button" aria-label={`${m.name} – ${t(m.sub)}`} className={sel === i ? 'slide menu-row menu-row-sel' : 'slide menu-row'} style={{ '--i': i } as React.CSSProperties} onClick={() => open(m.to)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
+          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={sel === i ? 'slide menu-row menu-row-sel' : 'slide menu-row'} style={{ '--i': i } as React.CSSProperties} onClick={() => open(m.to)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
         ))}
@@ -83,7 +81,7 @@ export function MainMenu() {
       <div className="menu-under">
         <footer className="menu-footer">
           <span>{t('Fiktive politische Satire')}</span>
-          <button type="button" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
+          <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
         </footer>
         <HintBar className="menu-hints" />

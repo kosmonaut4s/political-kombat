@@ -22,10 +22,28 @@ const visible = (e: HTMLElement) => { const r = e.getBoundingClientRect(); retur
 
 const controls = () => [...scope().querySelectorAll<HTMLElement>(SELECTOR)].filter(visible);
 
+
+/** Index of the next control in the same marked line, wrapping at the ends; -1 when the line holds nothing else. Left/right inside a line never leaves it. */
+export function lineNext(count: number, index: number, dx: number): number {
+  if (count < 2 || index < 0) return -1;
+  return (index + (dx > 0 ? 1 : -1) + count) % count;
+}
+
 export function moveFocus(dx: number, dy: number): boolean {
   const all = controls(), cur = document.activeElement as HTMLElement | null;
   if (!all.length) return false;
   if (!cur || !all.includes(cur)) { (all.find((e) => e.dataset.autofocus !== undefined) ?? all[0]).focus(); return true; }
+  // a marked line (the menu bar) is walked left/right on its own, wrapping at the ends;
+  // the footer below it is reached by pressing down, never sideways
+  const line = dx ? cur.dataset.navLine : undefined;
+  if (line) {
+    const peers = all.filter((e) => e.dataset.navLine === line);
+    const next = lineNext(peers.length, peers.indexOf(cur), dx);
+    if (next < 0) return false;
+    peers[next].focus();
+    peers[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
+  }
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best: HTMLElement | null = null, score = Infinity;
   for (const e of all) {

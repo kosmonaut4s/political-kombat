@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.13 – 27. Dezember 2026
+
+Hauptmenü: Das Logo ist jetzt ein kleines breites Banner oben links in der Ecke, die ganze Bühne mit allen Politikern bleibt frei sichtbar und niemand wird verdeckt; Ton- und Vollbild-Knöpfe sitzen oben rechts. Die Menüleiste unten ist wie in der Vorlage abgestimmt: dunkle gebürstete Carbon-Textur, goldene Kanten mit Glow, goldene Trennlinien, der gewählte Punkt als rotes Banner mit wanderndem Glanz und leichtem Anheben — lückenlos, ohne Überlauf, auf PC und Handy. Navigation repariert: Links/rechts mit Tastatur oder Controller bleibt jetzt immer in der Menüleiste und springt am Ende auf die andere Seite, statt in „Hinweise und Quellen“ zu rutschen; die Fußzeile erreicht man nur mit Runter, mit Hoch geht es zurück in die Leiste.
+
 ## 0.6.12 – 27. Dezember 2026
 
 Hauptmenü 2.0 nach der neu genehmigten Vorlage, einfacher und ohne Tafel: Die lebendige Bühne mit allen animierten Politikern ist jetzt voll sichtbar und wird von nichts verdeckt. Das Logo steht mittig oben, darunter die Politiker als Reihe, und ganz unten eine schmale dunkle Menüleiste mit goldener Linie — alle Punkte in einer Reihe (Fight rot hervorgehoben), darunter klein Fußzeile und Geräte-Hinweise unten rechts. Auswahl wandert mit Maus, Tastatur (links/rechts und oben/unten) und Gamepad mit; Eröffnung, Stimmungswechsel, Sprachen und Knopf-Erklärungen bleiben. Auf dem Handy wird die Leiste kompakt, hochkant zweispaltig.
