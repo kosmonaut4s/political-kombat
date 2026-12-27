@@ -34,7 +34,7 @@ const stamp = (): Plugin => ({
  * Logo und App-Symbol liegen als Base64-Text in brand/, weil der GitHub-Connector keine Binärdateien pushen kann.
  * Der Build erzeugt daraus die echten PNGs; im Dev-Server beantwortet die Middleware dieselben Adressen.
  */
-const brandFiles: Record<string, string> = {
+const brandFiles: Record<string, string | string[]> = {
   'assets/ui/logo.png': 'brand/logo.png.b64',
   'assets/ui/logo-wide.png': 'brand/logo-wide.png.b64',
   'icons/icon-192.png': 'brand/icon-192.png.b64',
@@ -46,11 +46,14 @@ const brandFiles: Record<string, string> = {
 };
 // Story-Editor-Assets (GLB/Texturen) liegen ebenfalls als Base64 unter brand/assets/** und werden wie public/assets gehasht ausgeliefert.
 for (const e of readdirSync(fileURLToPath(new URL('./brand/assets', import.meta.url)), { recursive: true, withFileTypes: true })) {
-  if (!e.isFile() || !e.name.endsWith('.b64')) continue;
+  if (!e.isFile() || !/\.b64(\.\d{3})?$/.test(e.name)) continue;
   const rel = relative(fileURLToPath(new URL('./brand', import.meta.url)), join(e.parentPath, e.name)).split(sep).join('/');
-  brandFiles[rel.replace(/\.b64$/, '')] = `brand/${rel}`;
+  const key = rel.replace(/\.b64(\.\d{3})?$/, '');
+  const prev = brandFiles[key];
+  const all = [...(Array.isArray(prev) ? prev : prev ? [prev] : []), `brand/${rel}`].sort();
+  brandFiles[key] = all.some((f) => f.endsWith('.b64')) ? all.find((f) => f.endsWith('.b64'))! : all;
 }
-const brandData = (path: string) => Buffer.from(readFileSync(new URL(`./${brandFiles[path]}`, import.meta.url), 'utf8'), 'base64');
+const brandData = (path: string) => Buffer.from((Array.isArray(brandFiles[path]) ? brandFiles[path] as string[] : [brandFiles[path] as string]).map((f) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join(''), 'base64');
 for (const path of Object.keys(brandFiles)) if (path.startsWith('assets/')) revisions[path] = short(brandData(path));
 const emitBrand = (): Plugin => ({
   name: 'emit-brand',
@@ -73,6 +76,7 @@ const emitBrand = (): Plugin => ({
 
 /** The part of the service worker that Workbox does not generate. It is written by hand and lies beside it, with its hash in the name as well. */
 const takeover = readFileSync(new URL('./src/worker/takeover.js', import.meta.url), 'utf8'), takeoverName = `takeover.${short(takeover)}.js`;
+const previewNoindex = (): Plugin => ({ name: 'preview-noindex', apply: 'build', transformIndexHtml: (html) => process.env.VITE_PREVIEW ? html.replace('</head>', '<meta name="robots" content="noindex,nofollow" /></head>') : html });
 const worker = (): Plugin => ({ name: 'emit-takeover', apply: 'build', generateBundle() { this.emitFile({ type: 'asset', fileName: takeoverName, source: takeover }); } });
 
 export default defineConfig(({ command }) => ({
@@ -88,7 +92,7 @@ export default defineConfig(({ command }) => ({
       output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three/ }, { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|zustand|scheduler)[\\/]/ }] } },
     },
   },
-  plugins: [
+  plugins: [previewNoindex(), 
     react(),
     tailwindcss(),
     stamp(),

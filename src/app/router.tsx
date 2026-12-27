@@ -10,6 +10,8 @@ import { PlanScreen } from '@/screens/PlanScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { StoryScreen } from '@/screens/StoryScreen';
 import { TitleScreen } from '@/screens/TitleScreen';
+import { FeedbackScreen } from '@/screens/FeedbackScreen';
+import { AdminScreen } from '@/screens/AdminScreen';
 import { App } from './App';
 import { isEmbedded } from './platform';
 import { useT } from '@/hooks/useT';
@@ -38,6 +40,8 @@ const routes: RouteObject[] = [{
     { path: '/online', element: <OnlineScreen /> },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
+    { path: '/feedback', element: <FeedbackScreen /> },
+    { path: '/admin', element: <AdminScreen /> },
     { path: '*', element: <Navigate to="/" replace /> },
   ],
 }];

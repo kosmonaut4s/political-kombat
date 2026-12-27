@@ -407,3 +407,15 @@ button, input, select { font: inherit; color: inherit; }
   .card > .title { font-size: clamp(1rem, 5.2vw, 1.5rem); overflow-wrap: anywhere; }
 }
 @media (max-height: 480px), (max-aspect-ratio: 11/10) { .card > .title, .card > .label:last-child, .card::before { animation: none; } }
+
+/* style harmonization: every screen in main-menu language (carbon/gold/red, Vorlage font) */
+.title, .label { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; }
+.sheet { background: linear-gradient(180deg, rgb(20 22 28/.96), rgb(10 11 15/.97)); border: 1px solid rgb(243 199 95/.35); border-top: 2px solid rgb(243 199 95/.7); box-shadow: 0 18px 50px rgb(0 0 0/.55); }
+.agenda-row { background: linear-gradient(180deg, rgb(24 26 33/.92), rgb(12 13 18/.94)); border: 1px solid rgb(243 199 95/.22); }
+.agenda-row:hover, .agenda-row:focus-visible, .agenda-row[aria-selected='true'] { border-color: rgb(243 199 95/.8); background: linear-gradient(180deg, rgb(122 16 24/.92), rgb(74 8 14/.95)); }
+.btn { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed',sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; }
+.seg button[aria-pressed='true'] { background: linear-gradient(180deg,#b91c28,#7a1018); color: #fff9ec; }
+.arena-card { border: 1px solid rgb(243 199 95/.3); }
+.arena-card:hover, .arena-card:focus-visible { border-color: rgb(243 199 95/.9); }
+input, textarea, select { border: 1px solid rgb(243 199 95/.3); }
+input:focus, textarea:focus, select:focus { border-color: rgb(243 199 95/.9); outline: none; }

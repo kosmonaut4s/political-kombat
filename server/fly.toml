@@ -27,6 +27,7 @@ primary_region = "fra"
 
 [env]
   PORT = "8080"
+  DATA_DIR = "/data"
   # Set the real game origin(s) as a secret instead of committing them here:
   #   fly secrets set ALLOWED_ORIGINS="https://pk.pixelmine.online"
   # ALLOWED_ORIGINS = "https://pk.pixelmine.online"
@@ -48,3 +49,7 @@ primary_region = "fra"
 [[vm]]
   size = "shared-cpu-1x"
   memory = "256mb"
+
+[mounts]
+  source = "pk_data"
+  destination = "/data"
