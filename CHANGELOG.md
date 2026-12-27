@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.11 – 27. Dezember 2026
+
+Hauptmenü näher an der Vorlage: Die Tafel links ist jetzt fast schwarz, tiefrot nur noch als Glühen und Kante, die Menübänder dunkler — hellrot ist nur der gewählte Punkt. Die Bühne dahinter ist weiter gefasst: Die Politiker stehen als Gruppe rechts neben der Tafel wie in der Vorlage, keine riesige unscharfe Nahaufnahme mehr; Eröffnung und Stimmungswechsel bleiben. Die Knopf-Erklärungen sehen jetzt aus wie die echten Knöpfe: am Xbox-Controller rund und farbig (A grün, B rot, X blau, Y gelb), an PlayStation rund mit ✕ ○ □ △, am PC eckige Tastenkappen, am Handy schlichte Tipp-Zeichen — überall und auf dem Startbildschirm, mit sofortigem Wechsel beim Gerätewechsel.
+
 ## 0.6.10 – 27. Dezember 2026
 
 Hauptmenü jetzt 1:1 nach der genehmigten Vorlage: links eine fast schwarze Tafel mit tiefrotem Verlauf, Glühen und scharfer schräger Kante als eigenes Grafik-Asset, darüber das Logo groß. Die Menüpunkte sind große, fette, kursive weiße Schrift mit goldener Schrägkante auf dunklen schrägen Bändern — ohne TOP-Nummern, ohne Unterzeilen, ohne Kreise. Der gewählte Punkt ist ein breites, hellrotes schräges Banner mit goldenem Pfeil und wandert mit Maus, Tastatur und Gamepad mit. Rechts bleibt die lebendige Bühne mit den animierten Politikern frei. Fußzeile klein unten links in der Tafel, Geräte-Hinweise unten rechts. Auf dem Handy bleibt alles kompakt bedienbar.

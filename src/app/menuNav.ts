@@ -1,5 +1,5 @@
 import { gamepads } from '@/game/input/gamepads';
-import { noteDevice } from './device';
+import { noteGamepad } from './device';
 
 /** Arrow keys and gamepads move the focus between controls; Enter/A activates, Escape/B goes back. */
 const SELECTOR = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]';
@@ -63,15 +63,15 @@ export function startMenuNav() {
   let raf = 0, held = 0, since = 0, repeat = 0, deaf = 0;
   const poll = (now: number) => {
     raf = requestAnimationFrame(poll);
-    let m = 0;
+    let m = 0, padId = '';
     for (const g of gamepads()) {
       const b = (i: number) => g.buttons[i]?.pressed, [x = 0, y = 0] = g.axes;
-      if (b(12) || y < -0.6) m |= 1; if (b(13) || y > 0.6) m |= 2; if (b(14) || x < -0.6) m |= 4; if (b(15) || x > 0.6) m |= 8; if (b(0)) m |= 16; if (b(1)) m |= 32; if (g.buttons.some((k) => k.pressed)) m |= 64;
+      if (b(12) || y < -0.6) m |= 1; if (b(13) || y > 0.6) m |= 2; if (b(14) || x < -0.6) m |= 4; if (b(15) || x > 0.6) m |= 8; if (b(0)) m |= 16; if (b(1)) m |= 32; if (g.buttons.some((k) => k.pressed)) { m |= 64; padId = g.id; }
     }
     const fresh = m & ~held, dirs = m & 15;
     if (m !== held) { since = now; repeat = 0; }
     held = m;
-    if (m) { noteDevice('gamepad'); if (!root.hasAttribute(PAD)) root.setAttribute(PAD, ''); }
+    if (m) { if (padId) noteGamepad(padId); if (!root.hasAttribute(PAD)) root.setAttribute(PAD, ''); }
     // a field of the settings that waits for a button takes it for itself
     if (!enabled || (m && document.querySelector('[data-capture]'))) return;
     let el = document.activeElement as HTMLElement | null;
