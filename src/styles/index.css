@@ -166,6 +166,10 @@ button, input, select { font: inherit; color: inherit; }
 .seg button[aria-pressed='true'] { background: var(--color-paper); color: #15171c; }
 /* training on a phone: one row, so that the heads of the fighters stay in view */
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) { .tuning { flex-wrap: nowrap; gap: 3px; padding: 3px; } .tuning .seg { flex-wrap: nowrap; } .tuning .seg button { padding-inline: 0.55em; font-size: 0.82rem; letter-spacing: 0.02em; } }
+.hintbar { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; font-size: 0.82rem; color: var(--color-mute); pointer-events: none; }
+.hintbar .hint { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.hintbar .key { font-size: 0.85em; }
+@media (max-height: 480px) { .hintbar { font-size: 0.75rem; gap: 0.25rem 0.7rem; } }
 .key { display: inline-grid; place-items: center; min-width: 2em; height: 1.85em; padding: 0 0.5em; font-family: var(--font-cond); font-weight: 600; font-size: 0.95em; line-height: 1; background: linear-gradient(180deg, #f1ecdf, #bfbab0); color: #15171c; border-bottom: 3px solid #75726a; }
 
 /* ---------------------------------------------------------------- motion */

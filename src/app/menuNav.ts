@@ -1,4 +1,5 @@
 import { gamepads } from '@/game/input/gamepads';
+import { noteDevice } from './device';
 
 /** Arrow keys and gamepads move the focus between controls; Enter/A activates, Escape/B goes back. */
 const SELECTOR = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]';
@@ -70,7 +71,7 @@ export function startMenuNav() {
     const fresh = m & ~held, dirs = m & 15;
     if (m !== held) { since = now; repeat = 0; }
     held = m;
-    if (m && !root.hasAttribute(PAD)) root.setAttribute(PAD, '');
+    if (m) { noteDevice('gamepad'); if (!root.hasAttribute(PAD)) root.setAttribute(PAD, ''); }
     // a field of the settings that waits for a button takes it for itself
     if (!enabled || (m && document.querySelector('[data-capture]'))) return;
     let el = document.activeElement as HTMLElement | null;

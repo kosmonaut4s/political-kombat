@@ -5,6 +5,7 @@ import { canFullscreen, toggleFullscreen } from '@/app/platform';
 import { Backdrop } from '@/components/ui/Backdrop';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Icon } from '@/components/ui/Icons';
+import { HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
 import { StageCaption } from '@/components/ui/StageCaption';
 import type { Mood } from '@/game/cinematic/MenuStage';
@@ -84,6 +85,7 @@ export function MainMenu() {
         <span>{t('Fiktive politische Satire')}</span>
         <button type="button" className="min-h-9 underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
         <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
+        <HintBar className="ml-auto" />
       </footer>
     </main>
   );

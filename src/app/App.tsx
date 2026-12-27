@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { audio } from '@/game/audio/AudioManager';
 import { input } from '@/game/input/InputManager';
 import { useSettings } from '@/store/settings';
+import { startDeviceWatch } from './device';
 import { startMenuNav } from './menuNav';
 import { mountStage } from './stage';
 import { startUiSounds } from './uiSound';
@@ -16,6 +17,7 @@ export function App() {
     mountStage(canvas.current!);
     startUiSounds();
     startMenuNav();
+    startDeviceWatch();
     const unlock = () => void audio.unlock();
     for (const t of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(t, unlock, { once: true, capture: true });
   }, []);
