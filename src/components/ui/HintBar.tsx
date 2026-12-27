@@ -1,6 +1,8 @@
 import { useDevice, type PadKind } from '@/app/device';
 import type { Device } from '@/game/input/InputManager';
 import { useT } from '@/hooks/useT';
+import stickUrl from '@/assets/menu/stick.svg';
+import dpadUrl from '@/assets/menu/dpad.svg';
 
 export type Hint = 'navigate' | 'confirm' | 'back' | 'close' | 'pause' | 'change';
 /** What the button is called on each device; the bindings are the ones menuNav/InputManager really use. */
@@ -40,6 +42,10 @@ export function HintButton({ hint }: { hint: Hint }) {
     const face = PAD_FACES[pad][hint === 'confirm' ? 'confirm' : 'back'];
     return <kbd className="pad-btn" style={{ '--pad': face.color } as React.CSSProperties}>{face.text}</kbd>;
   }
+  if (device === 'gamepad' && (hint === 'navigate' || hint === 'change')) return (
+    <span className="pad-glyphs"><img src={stickUrl} alt="" draggable={false} /><img src={dpadUrl} alt="" draggable={false} /></span>
+  );
+  if (device === 'gamepad' && hint === 'pause') return <kbd className="pad-start">≡</kbd>;
   if (device === 'touch') return <kbd className="key key-touch">{t(HINT_KEYS[hint].touch)}</kbd>;
   return <kbd className="key">{t(HINT_KEYS[hint][device])}</kbd>;
 }
