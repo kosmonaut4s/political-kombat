@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.21
+
+- Opening-Overlay wieder sichtbar und klickbar: Die Menü-2.0-Regel machte aus dem absoluten Overlay ein relatives Element mit Höhe 0, dadurch fielen die Browser-Tests (Stage, PWA, Story, Mobile) aus. Character Select auf kleinen Bildschirmen entzerrt (Banner über dem Raster statt darüber, keine Namen unter Knöpfen, Outfits sichtbar).
+
 ## 0.6.20
 
 - Character Select an Hauptmenü-Stil und Vorlage angeglichen: kleines breites Logo oben links, rotes schräges Titel-Banner oben mittig, 5×3-Porträt-Raster mit Namensplatten, P1-/P2- und BOSS-Markierungen, goldene Auswahlkante, Info-Panel mit Name, Spruch, echten Stat-Balken, Spezialtechniken, Outfit-Farben und Techniken (T), unten Aktionsleiste FIGHT/BACK/RANDOM (R)/SELECT mit Geräte-Hinweisen. Vorlage-Schrift, Carbon/Gold/Rot, keine weiße Animation, zentrierter Text. Alle Modi (Paar, Training, Online-Vorbereitung, Story), Navigation und Sprachen bleiben.
