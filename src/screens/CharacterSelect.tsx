@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router';
 import { marked } from '@/app/menuNav';
 import { MoveList } from '@/components/MoveList';
 import { StatBars } from '@/components/StatBars';
-import { BallotMark } from '@/components/ui/BallotMark';
 import { Choice } from '@/components/ui/fields';
 import { Modal } from '@/components/ui/Modal';
-import { Screen } from '@/components/ui/Screen';
+import { HintBar } from '@/components/ui/HintBar';
+import { Logo } from '@/components/ui/Logo';
+import { useBack } from '@/hooks/useBack';
 import { displayName, getCharacter, hudName, ROSTER } from '@/game/characters/roster';
 import type { CharacterConfig } from '@/game/characters/types';
 import { useMedia } from '@/hooks/useMedia';
@@ -42,8 +43,8 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
       <img src={portraitUrl(c.id)} alt="" loading="eager" draggable={false} />
       <span className="title">{name}</span>
       {c.boss && <b className="tile-boss label">Boss</b>}
-      {marks.p1 && <i className="tile-mark left-1 text-signal"><BallotMark on className="size-full" /></i>}
-      {marks.p2 && <i className="tile-mark right-1 text-gold"><BallotMark on className="size-full" /></i>}
+      {marks.p1 && <b className="tile-tag tile-p1">P1</b>}
+      {marks.p2 && <b className="tile-tag tile-p2">P2</b>}
     </button>
   );
 }
@@ -109,6 +110,12 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     void go(browse || mode === 'training' ? '/menue' : mode === 'story' ? '/story' : '/kampf');
   }, [step, go, mode, browse, view]);
 
+  useBack(back);
+  const random = useCallback(() => { const pool = ROSTER.filter((x) => x.id !== now.id); highlight(pool[Math.floor(Math.random() * pool.length)].id); }, [now.id, step, picks, leaving]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && !moves) { if (e.code === 'KeyR') random(); if (e.code === 'KeyT') setMoves(true); } };
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, [random, moves]);
   const human = mode === 'duel', who = !pair ? 'Deine Wahl' : step === 0 ? (human ? 'Person 1 wählt' : 'Deine Wahl') : human ? 'Person 2 wählt' : mode === 'training' ? 'Trainingspartner' : 'Gegner';
   const caption = (i: 0 | 1) => {
     const x = getCharacter(picks[i].id);
@@ -134,8 +141,9 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     </div>
   );
   const sheet = (
-    <div className="sheet select-sheet scroll flex min-h-0 flex-col gap-2.5 p-3 sm:p-4" style={{ borderTopColor: c.accent }}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 low:justify-start"><span className="title text-[1.35rem]">{t(c.style)}</span><button type="button" className="label min-h-8 text-[0.95rem] text-gold underline underline-offset-4" onClick={() => setMoves(true)}>{t('Techniken')}</button></div>
+    <div className="sheet select-sheet select-info scroll flex min-h-0 flex-col gap-2.5 p-3 sm:p-4" style={{ borderTopColor: c.accent }}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 low:justify-start"><span className="title select-name">{t(displayName(c, fictional))}</span><button type="button" className="label min-h-8 text-[0.95rem] text-gold underline underline-offset-4" onClick={() => setMoves(true)}>{t('Techniken')} <kbd className="select-kbd">T</kbd></button></div>
+      <p className="select-quote">{t(c.tagline)} · {t(c.style)}</p>
       <p className="select-text2 leading-snug text-paper/85">{t(c.description)}{c.boss && <span className="mt-1 block text-[0.92rem] text-gold">{t('Als Computergegner mit Bossregel: 15 % mehr Gesundheit und eine Wutphase pro Runde. Selbst gespielt gelten für alle dieselben Regeln.')}</span>}</p>
       <StatBars stats={c.stats} accent={c.accent} />
       <ul className="select-specials label grid gap-x-4 text-[0.95rem] sm:grid-cols-3">{c.specials.map((s) => <li key={s.id} className="border-l-[3px] py-0.5 pl-2 leading-tight" style={{ borderColor: c.accent }}>{t(s.name)}</li>)}</ul>
@@ -143,9 +151,15 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     </div>
   );
   const footer = (
-    <div className="select-foot flex flex-col gap-2">
-      {mode === 'versus' && step === 1 && !browse && <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="label text-[0.95rem] text-mute low:hidden">{t('Stärke')}</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
-      <button type="button" className="btn btn-red w-full" onClick={confirm} data-testid="confirm">{t(browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Aufstellen')}</button>
+    <div className="select-foot">
+      {mode === 'versus' && step === 1 && !browse && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1"><span className="label text-[0.95rem] text-mute low:hidden">{t('Stärke')}</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
+      <div className="select-actions" role="group" aria-label={t('Auswählen')}>
+        <button type="button" className="select-act select-act-fight" onClick={confirm} data-testid="confirm"><span>{t(browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Fight')}</span></button>
+        <button type="button" className="select-act" onClick={back}><kbd className="select-kbd">Esc</kbd><span>{t('Zurück')}</span></button>
+        <button type="button" className="select-act" onClick={random}><kbd className="select-kbd">R</kbd><span>{t('Zufall')}</span></button>
+        <button type="button" className="select-act" onClick={confirm}><span>{t('Auswählen')}</span></button>
+      </div>
+      <HintBar className="select-hints" />
     </div>
   );
 
@@ -156,27 +170,33 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
       onPointerMove={(e) => { const d = drag.current; if (d?.id === e.pointerId) { view.current?.rotate(d.slot, e.clientX - d.x); d.x = e.clientX; } }}
       onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
     >
-      <Screen title={browse ? 'Character Select' : TITLE[mode]} sub={browse ? 'Kandidatenliste' : who} onBack={back}>
+      <div className="select-screen absolute inset-0 flex flex-col pt-[var(--safe-t)] pr-[var(--safe-r)] pb-[var(--safe-b)] pl-[var(--safe-l)]">
+        <header className="select-head">
+          <Logo wide className="select-logo" />
+          <h1 className="select-banner"><span>{t(browse ? 'Character Select' : TITLE[mode])}</span></h1>
+          <p className="select-who label">{t(browse ? 'Kandidatenliste' : who)}</p>
+        </header>
         {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{error} {t('Die Auswahl funktioniert trotzdem.')}</p>}
         {wide && pair ? (
           <div className="grid min-h-0 flex-1 grid-cols-[1fr_minmax(20rem,44%)_1fr] low:grid-cols-[1fr_60%_1fr] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
             <div className="min-w-0">{busy[0] && <Spinner />}{caption(0)}</div>
-            <div className="flex max-h-full min-h-0 flex-col gap-2 self-center">{grid}{sheet}{footer}</div>
+            <div className="flex max-h-full min-h-0 flex-col gap-2 self-center">{grid}{sheet}</div>
             <div className="min-w-0">{step === 1 ? <>{busy[1] && <Spinner right />}{caption(1)}</> : <div className="title text-right text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] text-paper/20">{t('{who} offen', { who: t(mode === 'training' ? 'Partner' : 'Gegner') })}</div>}</div>
           </div>
         ) : wide ? (
           <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.6fr)_minmax(24rem,1fr)] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
             <div className="min-w-0">{busy[0] && <Spinner />}{caption(0)}</div>
-            <div className="flex max-h-full min-h-0 flex-col gap-2 self-center">{grid}{sheet}{footer}</div>
+            <div className="flex max-h-full min-h-0 flex-col gap-2 self-center">{grid}{sheet}</div>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 px-3 pb-3">
             <div className={`flex items-end justify-between gap-3 ${showB ? 'pt-[33vh]' : 'pt-[38vh]'}`}>{caption(0)}{pair && step === 1 && caption(1)}</div>
             {grid}
-            {sheet}{footer}
+            {sheet}
           </div>
         )}
-      </Screen>
+        {footer}
+      </div>
       {moves && <Modal title={displayName(c, fictional)} onClose={() => setMoves(false)}><MoveList c={c} player={human && step === 1 ? 1 : 0} /></Modal>}
     </div>
   );
