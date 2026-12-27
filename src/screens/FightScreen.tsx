@@ -18,6 +18,8 @@ import { TouchControls } from '@/components/touch/TouchControls';
 import { touchHeight } from '@/game/input/touchLayout';
 import { type TrainingFeed, TrainingPanel } from '@/components/TrainingPanel';
 import { Icon } from '@/components/ui/Icons';
+import { noteDevice } from '@/app/device';
+import { HintBar } from '@/components/ui/HintBar';
 import { Modal } from '@/components/ui/Modal';
 import { getArena } from '@/game/arenas';
 import { audio } from '@/game/audio/AudioManager';
@@ -136,7 +138,7 @@ function Fight({ config }: { config: FightConfig }) {
     if (status !== 'live' || lab) return;
     const pause = () => setOverlay((o) => (o === 'none' ? 'menu' : o)), hidden = () => { if (document.hidden && !online) pause(); };
     input.onPause = pause;
-    input.onDevice = (d) => setDevice((old) => (d === 'keyboard' && old === 'touch' && isTouch() ? old : d));
+    input.onDevice = (d) => { noteDevice(d); setDevice((old) => (d === 'keyboard' && old === 'touch' && isTouch() ? old : d)); };
     document.addEventListener('visibilitychange', hidden);
     return () => { input.onPause = null; input.onDevice = null; document.removeEventListener('visibilitychange', hidden); };
   }, [status, lab, online]);
@@ -190,6 +192,7 @@ function Fight({ config }: { config: FightConfig }) {
             {!online && <button type="button" className="btn" onClick={() => setOverlay('settings')}>{t('Einstellungen')}</button>}
             {!online && !['arcade', 'survival', 'tournament'].includes(mode ?? '') && <button type="button" className="btn" onClick={() => run.next()}>{t('Neu starten')}</button>}
             <button type="button" className="btn" onClick={leave}>{t('Kampf verlassen')}</button>
+            <HintBar hints={['navigate', 'confirm', 'pause']} className="justify-center pt-1" />
           </div>
         </div>
       )}

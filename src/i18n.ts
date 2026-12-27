@@ -23,6 +23,15 @@ export const tr = (text: string, values?: Record<string, string | number>): stri
 const EN: Record<string, string> = {
   // ------------------------------------------------------------ title, menu, modes
   'Tippen oder Taste drücken': 'Tap or press a key',
+  'Tippen zum Starten': 'Tap to start',
+  'Enter drücken zum Starten': 'Press Enter to start',
+  'A / ✕ drücken zum Starten': 'Press A / ✕ to start',
+  'Navigieren': 'Navigate',
+  'Ändern': 'Change',
+  'Auswählen': 'Select',
+  'Wischen': 'Swipe',
+  'Stick / Steuerkreuz': 'Stick / D-pad',
+  'Stick ← →': 'Stick ← →',
   'Fiktive politische Satire. Alle Handlungen, Texte und Spielwerte sind frei erfunden; die Figuren sind Karikaturen und machen keine Aussagen im Namen realer Personen. Keine Verbindung zu Parteien, Ämtern oder den dargestellten Personen.':
     'Fictional political satire. All actions, texts and game values are invented; the figures are caricatures and make no statements on behalf of real people. No connection to parties, offices or the people depicted.',
   'Duell, Wahlkampf, Turnier, Dauersitzung': 'Duel, campaign, tournament, marathon session',

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useBack } from '@/hooks/useBack';
 import { useT } from '@/hooks/useT';
+import { HintBar } from './HintBar';
 import { Icon } from './Icons';
 
 interface Props { title: string; sub?: string; onBack: () => void; children: ReactNode; aside?: ReactNode; className?: string }
@@ -20,6 +21,7 @@ export function Screen({ title, sub, onBack, children, aside, className = '' }: 
         {aside}
       </header>
       {children}
+      <footer className="flex justify-center px-4 pb-2 pt-1"><HintBar /></footer>
     </div>
   );
 }
