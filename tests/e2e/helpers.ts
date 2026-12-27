@@ -17,6 +17,8 @@ export async function open(page: Page, settings: Record<string, unknown> = {}, a
   // what the game itself has to say belongs into the report of a test that fails
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
+  // Scene-only tests use a profile that has already finished the first-entry editor.
+  if (at.shows === 'story') await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', '{"entered":true}'); });
   await page.goto(`./?debug${at.path}`);
   await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;

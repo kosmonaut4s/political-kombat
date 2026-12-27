@@ -4,7 +4,7 @@ import { finish, finishAtOnce, live, open, ready, state, wound } from './helpers
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
   await page.keyboard.press('Enter');
-  await page.getByTestId('menu').locator('.menu-row').first().click();
+  await page.getByTestId('menu').locator('.agenda-row').first().click();
   await page.getByText('Einzeldebatte').click();
   await page.locator('[data-char=habeck]').click();
   await page.getByTestId('confirm').click();
@@ -153,6 +153,7 @@ test('arcade: win, next station, defeat, try again', async ({ page }) => {
 test('story: the next chapter opens after a win', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { location.hash = '#/story'; });
+  await page.getByTestId('story-avatar-confirm').click({ timeout: 60_000 });
   const rows = page.getByTestId('story').locator('.agenda-row');
   await expect(rows.nth(1)).toBeDisabled();
   await rows.first().click();

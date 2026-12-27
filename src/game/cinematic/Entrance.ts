@@ -24,6 +24,7 @@ interface Entry {
 
 /** Everybody comes in differently. Gait, pose and face belong to the figure anyway, see MANNERS and the roster. */
 export const ENTRIES: Readonly<Record<string, Entry>> = {
+  storyhero: { meeting: 'orbit', from: 52, air: 'glow' },
   merkel: { meeting: 'front', from: 55, air: 'raute' },
   scholz: { meeting: 'orbit', from: 42, air: 'fog' },
   merz: { meeting: 'rise', from: 62, air: 'sparks', open: 62 },

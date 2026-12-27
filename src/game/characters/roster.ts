@@ -1,4 +1,6 @@
 import type { CharacterConfig, Outfit } from './types';
+import { avatarConfig, STORY_HERO } from './storyAvatar';
+import { useStoryAvatar } from '@/store/storyAvatar';
 import { answer, boost, drop, ender, heal, rising, rush, shot, slam, spin, stance, stomp, swing, vanish } from './specials';
 
 const suit = (id: string, name: string, jacket: string, trousers: string, shirt: string, tie: string | null, shoes = '#16110f'): Outfit => ({ id, name, jacket, trousers, shirt, tie, shoes });
@@ -371,10 +373,11 @@ export const BOSS_IDS = ROSTER.filter((c) => c.boss).map((c) => c.id);
 const byId = new Map(ROSTER.map((c) => [c.id, c]));
 
 export function getCharacter(id: string): CharacterConfig {
+  if (id === STORY_HERO) return avatarConfig(useStoryAvatar.getState().avatar);
   const c = byId.get(id);
   if (!c) throw new Error(`Unknown character "${id}"`);
   return c;
 }
 
 export const displayName = (c: CharacterConfig, fictional: boolean): string => (fictional ? c.alias : c.name);
-export const hudName = (c: CharacterConfig, fictional: boolean): string => (fictional ? c.alias.replace(/^(Der|Die) /, '') : c.shortName);
+export const hudName = (c: CharacterConfig, fictional: boolean): string => (fictional && c.id !== STORY_HERO ? c.alias.replace(/^(Der|Die) /, '') : c.shortName);

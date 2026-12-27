@@ -17,7 +17,6 @@ export interface Chapter {
 }
 
 export const STORY_TITLE = 'Das verschwundene Rednerpult';
-export const STORY_HERO = 'pistorius';
 
 export const STORY: Chapter[] = [
   {

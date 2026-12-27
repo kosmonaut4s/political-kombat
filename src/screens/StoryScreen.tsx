@@ -1,18 +1,19 @@
 import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { cinematics } from '@/app/liveMenu';
 import { CutsceneView } from '@/components/CutsceneView';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Icon } from '@/components/ui/Icons';
 import { Screen } from '@/components/ui/Screen';
 import { getArena } from '@/game/arenas';
-import { getCharacter, hudName } from '@/game/characters/roster';
+import { STORY_HERO, avatarName } from '@/game/characters/storyAvatar';
 import { isBoss } from '@/game/modes/opponents';
 import { STORY, STORY_TITLE } from '@/game/modes/story';
 import { useMusic } from '@/hooks/useMusic';
 import { arenaUrl, portraitUrl } from '@/services/media';
 import { useProgress } from '@/store/progress';
-import { useRun } from '@/store/run';
+import { STORY_PICK, useRun } from '@/store/run';
+import { useStoryAvatar } from '@/store/storyAvatar';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 
@@ -23,10 +24,15 @@ const rule = (c: (typeof STORY)[number]): string | undefined => c.twist?.label ?
  * are told in scenes; otherwise, and with calm display, the same text is there to be read.
  */
 export function StoryScreen() {
-  const go = useNavigate(), run = useRun(), done = useProgress((s) => s.story), fictional = useSettings((s) => s.game.fictional), t = useT();
+  const entered = useStoryAvatar((s) => s.entered);
+  return entered ? <StoryChapters /> : <Navigate to="/story/figur" replace />;
+}
+
+function StoryChapters() {
+  const go = useNavigate(), run = useRun(), done = useProgress((s) => s.story), avatar = useStoryAvatar((s) => s.avatar), t = useT();
   const after = run.run?.mode === 'story' && run.run.won ? run.run.chapter : null;
   const [cur, setCur] = useState(after ?? Math.min(done, STORY.length - 1)), [part, setPart] = useState<'list' | 'before' | 'after'>(after === null ? 'list' : 'after');
-  const c = STORY[cur], hero = getCharacter(run.p1.id), last = cur === STORY.length - 1;
+  const c = STORY[cur], last = cur === STORY.length - 1;
   const calm = useSettings((s) => s.graphics.reducedMotion), [film, setFilm] = useState(() => cinematics.allowed), noFilm = useCallback(() => setFilm(false), []), filmed = film && !calm && part !== 'list';
   useMusic('story');
   const back = useCallback(() => { if (part === 'list') void go('/menue'); else { useRun.setState({ run: null }); setPart('list'); } }, [go, part]);
@@ -35,7 +41,7 @@ export function StoryScreen() {
   const onward = part === 'before' ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} data-sound="start" onClick={fight} data-testid="story-fight">{t('Zum Kampf')}</button>
     : last ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={back}>{t('Sitzung schließen')}</button>
       : <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={() => { useRun.setState({ run: null }); setCur(cur + 1); setPart('before'); }}>{t('Nächstes Kapitel')}</button>;
-  if (filmed) return <CutsceneView key={`${cur}-${part}`} chapter={cur} part={part} hero={run.p1} onBack={back} onFail={noFilm}>{part === 'before' && rule(c) && <p className="label rule">{t(rule(c)!)}</p>}{onward}</CutsceneView>;
+  if (filmed) return <CutsceneView key={`${cur}-${part}`} chapter={cur} part={part} hero={STORY_PICK} onBack={back} onFail={noFilm}>{part === 'before' && rule(c) && <p className="label rule">{t(rule(c)!)}</p>}{onward}</CutsceneView>;
   return (
     <Screen title={part === 'list' ? STORY_TITLE : c.title} sub={part === 'list' ? 'Ein Fall in zehn Kapiteln' : part === 'after' ? t('Kapitel {n} · abgeschlossen', { n: cur + 1 }) : t('Kapitel {n} von {total} · {arena}', { n: cur + 1, total: STORY.length, arena: t(getArena(c.arena).name) })} onBack={back}>
       <div className="absolute inset-0 -z-10 overflow-hidden bg-ink" aria-hidden="true"><img key={c.arena} src={arenaUrl(c.arena)} alt="" className="drift size-full object-cover" /><div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_9_12/0.95),rgb(8_9_12/0.72)_55%,rgb(8_9_12/0.35))]" /></div>
@@ -56,9 +62,9 @@ export function StoryScreen() {
             })}
           </ol>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <img src={portraitUrl(hero.id)} alt="" className="size-14 object-cover object-top" style={{ background: hero.accent }} />
-            <div><div className="label text-[0.88rem] text-mute">{t('Du ermittelst als')}</div><div className="title text-2xl">{t(hudName(hero, fictional))}</div></div>
-            <button type="button" className="btn" onClick={() => { run.setMode('story'); void go('/auswahl'); }}>{t('Figur wechseln')}</button>
+            <img src={portraitUrl(STORY_HERO)} alt="" className="size-14 border border-edge object-cover object-top" />
+            <div><div className="label text-[0.88rem] text-mute">{t('Du ermittelst als')}</div><div className="title break-all text-2xl" data-testid="story-hero-name">{avatarName(avatar)}</div></div>
+            <button type="button" className="btn" onClick={() => void go('/story/figur')}>{t('Figur bearbeiten')}</button>
           </div>
         </div>
       ) : (
