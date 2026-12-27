@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.7 – 27. Dezember 2026
+
+Neues Logo und neues App-Symbol, vom Projektinhaber aus je drei Entwürfen ausgewählt: Im Spiel steht jetzt eine goldene Faust, die eine rote Sprechblase mit Parlamentsgebäude sprengt, über dem Schriftzug „POLITICAL KOMBAT“ (Titelbildschirm, Eröffnung und Hauptmenü). Das App-Symbol ist ein goldenes P und rotes K mit gelbem Blitz auf Schwarz — als PWA-Symbol (192/512, maskable), Apple-Touch-Symbol und Favicon. Beide Bilder sind KI-generiert (27.12.2026, siehe ASSET_REGISTER.md); das bisherige Wahlzettel-Kreuz-Logo ist ersetzt. Keine Änderung am Spiel selbst.
+
 ## 0.6.6 – 27. Dezember 2026
 
 Rechtlicher Hinweis (Legal Notice) unter „Hinweise und Quellen“ ergänzt, deutsch und englisch: unabhängiges fiktives satirisches Spiel, fiktionalisierte KI-generierte 3D-Darstellungen öffentlicher Personen, alle Kämpfe und Szenarien fiktiv, keine realen Ereignisse und keine zugeschriebenen Aussagen oder Handlungen, keine Verbindung zu oder Unterstützung durch Politiker, Parteien, Institutionen oder Organisationen, keine Verleumdungs-, Bedrohungs- oder Falschdarstellungsabsicht, Kontext politischer Parodie und Satire. In LEGAL.md vermerkt: Der Hinweis verdeutlicht den Kontext, ist aber keine Garantie.

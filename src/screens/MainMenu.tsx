@@ -64,7 +64,7 @@ export function MainMenu() {
       {opening && <button type="button" data-sound="none" className="absolute inset-0 z-10 cursor-default outline-none" autoFocus onClick={() => cinematics.skip()} data-testid="opening"><span className="label absolute right-[calc(var(--safe-r)+1.4rem)] bottom-[calc(var(--safe-b)+1.2rem)] text-[0.9rem] text-paper/75">{t('Tippen zum Überspringen')}</span></button>}
       {opening === 'title' && <Logo className="opening-logo" />}
       <div className="flex items-start justify-between gap-4" data-head="">
-        <Logo key={opening ? 0 : 1} className="rise w-[min(21rem,46vw,52vh)]" />
+        <Logo key={opening ? 0 : 1} className="rise w-[min(11.5rem,34vw,34vh)]" />
         <div className="flex gap-2">
           <button type="button" className="icon-btn" aria-label={t(muted ? 'Ton einschalten' : 'Ton ausschalten')} onClick={() => patch('audio', { master: muted ? 0.85 : 0 })}><Icon name={muted ? 'mute' : 'sound'} /></button>
           {canFullscreen() && <button type="button" className="icon-btn" aria-label={t('Vollbild umschalten')} onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}

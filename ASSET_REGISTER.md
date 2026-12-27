@@ -62,7 +62,8 @@ Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 | Dateien | Herkunft | Lizenz |
 | --- | --- | --- |
 | `assets/ui/*` (Porträts, Arenen, Titelbild, Figurengruppen `cast_bosses` und `cast_group`) | Aufnahmen aus dem eigenen Spiel, `npm run assets:previews` | eigener Inhalt, abgebildete Figuren wie oben |
-| `icons/*` | selbst gezeichnet, `tools/render-icons.mjs` | eigener Inhalt |
+| `brand/logo.png.b64` (Build erzeugt `assets/ui/logo.<hash>.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldene Faust, rote Sprechblase mit Parlamentsgebäude, Schriftzug „POLITICAL KOMBAT“); als transparent ausgeschnittenes PNG (ohne Hintergrund) im Spiel eingesetzt | eigener Inhalt, KI-Werkzeug und dessen Bedingungen wie bei den Figurenmodellen noch zu dokumentieren |
+| `brand/icon-*.png.b64` (Build erzeugt `icons/*.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldenes P, rotes K, gelber Blitz auf Schwarz); weiße Ecken schwarz gefüllt, daraus 192/512/maskable/Apple-Touch/Favicon erzeugt. Ersetzt die selbst gezeichneten Symbole aus `tools/render-icons.mjs` | eigener Inhalt, KI-Werkzeug wie oben |
 
 Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung, Spezialangriffe, Effekte und Seitenaufbau. Sie sind weder im Spiel noch im Repository enthalten.
 

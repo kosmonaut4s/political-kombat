@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, renameSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -26,7 +26,41 @@ let outDir = 'dist';
 const stamp = (): Plugin => ({
   name: 'stamp-assets', apply: 'build',
   configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
-  writeBundle() { for (const [path, hash] of Object.entries(revisions)) renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
+  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (path !== 'assets/ui/logo.png') renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
+});
+
+
+/**
+ * Logo und App-Symbol liegen als Base64-Text in brand/, weil der GitHub-Connector keine Binärdateien pushen kann.
+ * Der Build erzeugt daraus die echten PNGs; im Dev-Server beantwortet die Middleware dieselben Adressen.
+ */
+const brandFiles: Record<string, string> = {
+  'assets/ui/logo.png': 'brand/logo.png.b64',
+  'icons/icon-192.png': 'brand/icon-192.png.b64',
+  'icons/icon-512.png': 'brand/icon-512.png.b64',
+  'icons/maskable-512.png': 'brand/maskable-512.png.b64',
+  'icons/apple-touch-icon.png': 'brand/apple-touch-icon.png.b64',
+  'icons/favicon-32.png': 'brand/favicon-32.png.b64',
+};
+const brandData = (path: string) => Buffer.from(readFileSync(new URL(`./${brandFiles[path]}`, import.meta.url), 'utf8'), 'base64');
+revisions['assets/ui/logo.png'] = short(brandData('assets/ui/logo.png'));
+const emitBrand = (): Plugin => ({
+  name: 'emit-brand',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = (req.url ?? '').split('?')[0].replace(/^\//, '');
+      if (!(path in brandFiles)) return next();
+      res.setHeader('Content-Type', 'image/png');
+      res.end(brandData(path));
+    });
+  },
+  writeBundle() {
+    for (const path of Object.keys(brandFiles)) {
+      const target = path === 'assets/ui/logo.png' ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
+      mkdirSync(join(target, '..'), { recursive: true });
+      writeFileSync(target, brandData(path));
+    }
+  },
 });
 
 /** The part of the service worker that Workbox does not generate. It is written by hand and lies beside it, with its hash in the name as well. */
@@ -50,6 +84,7 @@ export default defineConfig(({ command }) => ({
     react(),
     tailwindcss(),
     stamp(),
+    emitBrand(),
     worker(),
     VitePWA({
       // the page registers the worker itself: src/app/pwa.ts
@@ -59,7 +94,7 @@ export default defineConfig(({ command }) => ({
       workbox: {
         importScripts: [`./${takeoverName}`],
         // App shell, pictures and movements are kept as a whole per version; models, textures and sounds are kept once they have been used.
-        globPatterns: ['**/*.{js,css,html,webmanifest,woff2}', 'icons/*.png', 'assets/ui/*.webp', 'assets/motion/*'],
+        globPatterns: ['**/*.{js,css,html,webmanifest,woff2}', 'icons/*.png', 'assets/ui/*.{webp,png}', 'assets/motion/*'],
         globIgnores: ['sw.js', 'workbox-*.js', takeoverName],
         // What has no hash in its name is compared by content. The plugin takes everything in assets/ for hashed, whatever it is called.
         dontCacheBustURLsMatching: /\.[0-9a-f]{8}\.\w+$|-[\w-]{8}\.(?:js|css|woff2)$/,
