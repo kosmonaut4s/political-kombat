@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { film, finish, live, open, ready, state } from './helpers';
 
 /** Buttons of a controller with the standard mapping. */
-const A = 0, B = 1, Y = 3, RT = 7, START = 9, UP = 12, DOWN = 13, RIGHT = 15;
+const A = 0, B = 1, Y = 3, RT = 7, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 interface Held { set(button: number, on: boolean): void; stick(x: number, y: number): void }
 /** A controller that only the test holds. As in every browser it is not there before something on it has been pressed. */
 const plug = (page: Page) => page.addInitScript(() => {
@@ -22,17 +22,17 @@ const press = (page: Page, ...buttons: number[]) => page.evaluate(async (list) =
 
 test('gamepad: from the title through both selections into a fight, pause and rematch', async ({ page }) => {
   await plug(page);
-  const errors = await open(page), rows = page.locator('.agenda-row');
+  const errors = await open(page), rows = page.locator('.menu-row'), modeRows = page.locator('.agenda-row');
   // somebody who has used the mouse until now sees where they are as well
   await page.mouse.move(400, 300);
   await press(page, START);
   await expect(page.getByTestId('menu')).toBeVisible();
   await expect(rows.first()).toBeFocused();
-  await press(page, DOWN); await expect(rows.nth(1)).toBeFocused();
-  await press(page, UP); await expect(rows.first()).toBeFocused();
+  await press(page, RIGHT); await expect(rows.nth(1)).toBeFocused();
+  await press(page, LEFT); await expect(rows.first()).toBeFocused();
   await page.waitForTimeout(400); await press(page, A);
   await expect(page.getByText('Einzeldebatte')).toBeVisible();
-  await expect(rows.first()).toBeFocused();
+  await expect(modeRows.first()).toBeFocused();
   await page.waitForTimeout(400); await press(page, A);
   // the cursor stands on the figure that is proposed, and whoever it moves to is shown at once
   const select = page.getByTestId('select'), chosen = page.locator('.tile[data-active=true]');
@@ -112,11 +112,11 @@ test('gamepad: a button is given another task with the controller itself, B and 
 
 test('gamepad: whoever knows the way does not have to wait for the menu', async ({ page }) => {
   await plug(page);
-  const errors = await open(page), rows = page.locator('.agenda-row');
+  const errors = await open(page), rows = page.locator('.menu-row');
   await press(page, START);
   await expect(rows.first()).toBeVisible();
   // off the marked entry and back to it, and in at once
-  await press(page, DOWN, UP, A);
+  await press(page, RIGHT, LEFT, A);
   await expect(page.getByText('Einzeldebatte')).toBeVisible();
   await press(page, DOWN, UP, A);
   await expect(page.getByTestId('select')).toBeVisible();
