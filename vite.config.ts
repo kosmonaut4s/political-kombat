@@ -26,7 +26,7 @@ let outDir = 'dist';
 const stamp = (): Plugin => ({
   name: 'stamp-assets', apply: 'build',
   configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
-  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (path !== 'assets/ui/logo.png') renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
+  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (!path.startsWith('assets/ui/logo')) renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
 });
 
 
@@ -36,6 +36,7 @@ const stamp = (): Plugin => ({
  */
 const brandFiles: Record<string, string> = {
   'assets/ui/logo.png': 'brand/logo.png.b64',
+  'assets/ui/logo-wide.png': 'brand/logo-wide.png.b64',
   'icons/icon-192.png': 'brand/icon-192.png.b64',
   'icons/icon-512.png': 'brand/icon-512.png.b64',
   'icons/maskable-512.png': 'brand/maskable-512.png.b64',
@@ -44,6 +45,7 @@ const brandFiles: Record<string, string> = {
 };
 const brandData = (path: string) => Buffer.from(readFileSync(new URL(`./${brandFiles[path]}`, import.meta.url), 'utf8'), 'base64');
 revisions['assets/ui/logo.png'] = short(brandData('assets/ui/logo.png'));
+revisions['assets/ui/logo-wide.png'] = short(brandData('assets/ui/logo-wide.png'));
 const emitBrand = (): Plugin => ({
   name: 'emit-brand',
   configureServer(server) {
@@ -56,7 +58,7 @@ const emitBrand = (): Plugin => ({
   },
   writeBundle() {
     for (const path of Object.keys(brandFiles)) {
-      const target = path === 'assets/ui/logo.png' ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
+      const target = path.startsWith('assets/ui/logo') ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
       mkdirSync(join(target, '..'), { recursive: true });
       writeFileSync(target, brandData(path));
     }
