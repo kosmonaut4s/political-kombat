@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.8 – 27. Dezember 2026
+
+Hauptmenü neu gestaltet passend zum neuen Logo: Links steht eine dunkle, rot-schwarze schräge Tafel mit dem Logo groß oben und dem Menü darunter — „Fight“ rot-gold hervorgehoben, die übrigen Punkte weiß mit roter Akzentkante. Rechts bleibt die lebendige Bühne mit den animierten Politikern frei sichtbar und wird nicht verdeckt. Auf dem Handy (quer und hochkant) rutschen Logo und Menü kompakt zusammen, die Szene bleibt sichtbar. Eröffnung, Stimmungswechsel beim Darüberfahren, Sprachen (Deutsch/English), Ton-/Vollbild-Knöpfe und Fußzeile mit Version und Hinweisen bleiben unverändert; am Spiel und am Online-Modus ändert sich nichts.
+
 ## 0.6.7 – 27. Dezember 2026
 
 Neues Logo und neues App-Symbol, vom Projektinhaber aus je drei Entwürfen ausgewählt: Im Spiel steht jetzt eine goldene Faust, die eine rote Sprechblase mit Parlamentsgebäude sprengt, über dem Schriftzug „POLITICAL KOMBAT“ (Titelbildschirm, Eröffnung und Hauptmenü). Das App-Symbol ist ein goldenes P und rotes K mit gelbem Blitz auf Schwarz — als PWA-Symbol (192/512, maskable), Apple-Touch-Symbol und Favicon. Beide Bilder sind KI-generiert (27.12.2026, siehe ASSET_REGISTER.md); das bisherige Wahlzettel-Kreuz-Logo ist ersetzt. Keine Änderung am Spiel selbst.
