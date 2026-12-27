@@ -4,6 +4,7 @@ import type { Control, FightConfig } from '@/game/core/FightSession';
 import { type ArcadeStage, arcadeStages } from '@/game/modes/arcade';
 import { bossRule, isBoss, randomArena } from '@/game/modes/opponents';
 import { STORY } from '@/game/modes/story';
+import { STORY_HERO } from '@/game/characters/storyAvatar';
 import { survivalFight, survivalHealth } from '@/game/modes/survival';
 import { advanceTournament, createTournament, opponentOf, type Tournament } from '@/game/modes/tournament';
 import { Rng } from '@/utils/random';
@@ -11,6 +12,7 @@ import { useSettings } from './settings';
 
 export type ModeId = 'versus' | 'duel' | 'arcade' | 'survival' | 'tournament' | 'story' | 'training' | 'online';
 export interface Pick { id: string; outfit: number }
+export const STORY_PICK: Pick = { id: STORY_HERO, outfit: 0 };
 export type ArenaChoice = ArenaId | 'random';
 
 export type Run =
@@ -85,7 +87,7 @@ export const useRun = create<RunStore>()((set, get) => ({
       : mode === 'survival' ? { mode, seed, won: 0, health: 1, over: false }
         : mode === 'tournament' ? { mode, cup: createTournament(p1.id, d, seed) }
           : mode === 'story' ? { mode, chapter, won: false } : { mode };
-    set({ run, fight: { ...fightFor(run, p1, p2, arena), met } });
+    set({ run, fight: { ...fightFor(run, run.mode === 'story' ? STORY_PICK : p1, p2, arena), met } });
   },
   beginOnline: (fight) => set({ mode: 'online', run: { mode: 'online' }, fight }),
   finish: (won, wins, health) => {
@@ -99,7 +101,7 @@ export const useRun = create<RunStore>()((set, get) => ({
   next: () => {
     const { run, p1, p2, arena, fight: last } = get(); if (!run) return;
     // whoever meets again at once has been introduced already
-    const fight = fightFor(run, p1, p2, arena), met = !!last && last.arena === fight.arena && last.players.every((p, i) => p.id === fight.players[i].id);
+    const fight = fightFor(run, run.mode === 'story' ? STORY_PICK : p1, p2, arena), met = !!last && last.arena === fight.arena && last.players.every((p, i) => p.id === fight.players[i].id);
     set({ fight: { ...fight, met } });
   },
 }));

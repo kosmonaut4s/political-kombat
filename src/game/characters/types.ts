@@ -23,6 +23,9 @@ export interface CharacterLook {
   browColor: string;
   hair: string | null;
   hairColor: string;
+  /** Modular mesh indices for the fictional story avatar. Undefined keeps all meshes. */
+  cut?: number;
+  hairPart?: number;
   glasses?: { texture: string; color: string };
   /** short cropped hair made of fur shells (built into the model) */
   crop?: boolean;

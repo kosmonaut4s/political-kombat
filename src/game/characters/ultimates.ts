@@ -16,6 +16,7 @@ const BALLOT = { move: 'neuwahlen', name: 'Neuwahlen', info: 'Die Wahlurne geht 
 const DIGNITY = { move: 'artikelEins', name: 'Artikel 1', info: 'Das Grundgesetz schlägt auf: Eine goldene Kuppel wirft alle in der Nähe zurück und schützt fünf Sekunden lang', fx: 'energy' } as const;
 
 export const ULTIMATES: Record<string, Ultimate> = {
+  storyhero: DIGNITY,
   merkel: GATE, scholz: BALLOT, merz: VOTE, habeck: DIGNITY, soeder: EAGLE, weidel: QUAKE, baerbock: EAGLE, lindner: SPLIT, pistorius: FUND, wagenknecht: BALLOT, gysi: QUAKE, lauterbach: FUND,
   zelensky: { ...GATE, name: 'Große Bühne', info: 'Vorhang auf: Ein Bühnentor in Blau und Gelb entlädt sich mit allen Scheinwerfern', look: 'grosseBuehne' },
   putin: { ...VOTE, name: 'Erdrutschsieg', info: 'Eine Abstimmung mit zwei Antworten: Ja und Ja. Die Stimmen schlagen wie Meteore ein', look: 'erdrutsch' },

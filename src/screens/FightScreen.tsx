@@ -24,6 +24,7 @@ import { Modal } from '@/components/ui/Modal';
 import { getArena } from '@/game/arenas';
 import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName } from '@/game/characters/roster';
+import { STORY_HERO } from '@/game/characters/storyAvatar';
 import type { FightConfig, FightSession } from '@/game/core/FightSession';
 import type { SkillLab } from '@/game/core/SkillLab';
 import { type Device, input } from '@/game/input/InputManager';
@@ -54,7 +55,7 @@ function Fight({ config }: { config: FightConfig }) {
   const [phase, setPhase] = useState<Phase | null>(null), [ultReady, setUltReady] = useState(false);
   const hud = useRef<HTMLDivElement>(null), feed = useRef<TrainingFeed | null>(null), fps = useRef<HTMLDivElement>(null);
   const chars = useMemo(() => [getCharacter(config.players[0].id), getCharacter(config.players[1].id)] as [ReturnType<typeof getCharacter>, ReturnType<typeof getCharacter>], [config]);
-  const names: [string, string] = [t(hudName(chars[0], settings.game.fictional)), t(hudName(chars[1], settings.game.fictional))];
+  const names: [string, string] = [chars[0].id === STORY_HERO ? chars[0].name : t(hudName(chars[0], settings.game.fictional)), t(hudName(chars[1], settings.game.fictional))];
   const training = !!config.rules.training, duel = config.players[1].control === 'human', online = !!config.online, arena = getArena(config.arena), touch = device === 'touch';
   const onlineState = useOnline();
   const localSide = (config.online ? config.online.side : Math.max(0, config.players.findIndex((p) => p.control === 'human'))) as 0 | 1;
@@ -82,7 +83,7 @@ function Fight({ config }: { config: FightConfig }) {
         await s.load({ feel: { shake: g.graphics.shake, punch: g.graphics.punch, distance: g.graphics.distance }, reducedMotion: g.graphics.reducedMotion, onProgress: (r) => { if (!gone) setProgress(r); } });
         if (gone) return;
         ctrl = new HudController(hud.current!, {
-          names: [tr(hudName(chars[0], g.game.fictional)), tr(hudName(chars[1], g.game.fictional))], defs: s.env.def, accents: [chars[0].accent, chars[1].accent], boss: config.rules.boss, human: [config.players[0].control === 'human', config.players[1].control === 'human'],
+          names: [chars[0].id === STORY_HERO ? chars[0].name : tr(hudName(chars[0], g.game.fictional)), tr(hudName(chars[1], g.game.fictional))], defs: s.env.def, accents: [chars[0].accent, chars[1].accent], boss: config.rules.boss, human: [config.players[0].control === 'human', config.players[1].control === 'human'],
           finisherNames: [chars[0].finishers.map((f) => f.name), chars[1].finishers.map((f) => f.name)], hint: (p) => hint.current(p), great: (p) => great.current(p), training, reduced: g.graphics.reducedMotion,
         });
         s.observer = {

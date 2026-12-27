@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.0
+
+- Story-Charakter-Editor: Beim ersten Story-Einstieg eigene Figur erstellen (weibliche/männliche Vorlage, Gesicht, Frisur und Haarfarbe, Haut, Kleidung und Farben, Name), mit drehbarer 3D-Vorschau und Nahaufnahme. Die Figur wird im Browser gespeichert, erscheint in Story-Zwischenszenen, Kämpfen und HUD und kann jederzeit bearbeitet werden. Kapitel-Fortschritt bleibt unverändert, andere Modi bleiben getrennt. MakeHuman/MPFB-Assets CC0 (siehe ASSET_REGISTER).
+
 ## 0.6.22
 
 - Character Select auf kleinen Bildschirmen ohne Namens-Animation (kein Flackern/Überlappen mehr in den Browser-Tests).

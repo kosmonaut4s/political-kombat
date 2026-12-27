@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -26,7 +26,7 @@ let outDir = 'dist';
 const stamp = (): Plugin => ({
   name: 'stamp-assets', apply: 'build',
   configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
-  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (!path.startsWith('assets/ui/logo') && path !== 'assets/audio/fight-impact.wav') renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
+  writeBundle() { for (const [path, hash] of Object.entries(revisions)) if (existsSync(join(outDir, path))) renameSync(join(outDir, path), join(outDir, path.replace(/(\.\w+)$/, `.${hash}$1`))); },
 });
 
 
@@ -44,23 +44,27 @@ const brandFiles: Record<string, string> = {
   'icons/favicon-32.png': 'brand/favicon-32.png.b64',
   'assets/audio/fight-impact.wav': 'brand/fight-impact.wav.b64',
 };
+// Story-Editor-Assets (GLB/Texturen) liegen ebenfalls als Base64 unter brand/assets/** und werden wie public/assets gehasht ausgeliefert.
+for (const e of readdirSync(fileURLToPath(new URL('./brand/assets', import.meta.url)), { recursive: true, withFileTypes: true })) {
+  if (!e.isFile() || !e.name.endsWith('.b64')) continue;
+  const rel = relative(fileURLToPath(new URL('./brand', import.meta.url)), join(e.parentPath, e.name)).split(sep).join('/');
+  brandFiles[rel.replace(/\.b64$/, '')] = `brand/${rel}`;
+}
 const brandData = (path: string) => Buffer.from(readFileSync(new URL(`./${brandFiles[path]}`, import.meta.url), 'utf8'), 'base64');
-revisions['assets/ui/logo.png'] = short(brandData('assets/ui/logo.png'));
-revisions['assets/ui/logo-wide.png'] = short(brandData('assets/ui/logo-wide.png'));
-revisions['assets/audio/fight-impact.wav'] = short(brandData('assets/audio/fight-impact.wav'));
+for (const path of Object.keys(brandFiles)) if (path.startsWith('assets/')) revisions[path] = short(brandData(path));
 const emitBrand = (): Plugin => ({
   name: 'emit-brand',
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '').split('?')[0].replace(/^\//, '');
       if (!(path in brandFiles)) return next();
-      res.setHeader('Content-Type', path.endsWith('.wav') ? 'audio/wav' : 'image/png');
+      res.setHeader('Content-Type', path.endsWith('.wav') ? 'audio/wav' : path.endsWith('.glb') ? 'model/gltf-binary' : path.endsWith('.webp') ? 'image/webp' : 'image/png');
       res.end(brandData(path));
     });
   },
   writeBundle() {
     for (const path of Object.keys(brandFiles)) {
-      const target = path.startsWith('assets/ui/logo') || path.startsWith('assets/audio/') ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
+      const target = path.startsWith('assets/') ? join(outDir, path.replace(/(\.\w+)$/, `.${revisions[path]}$1`)) : join(outDir, path);
       mkdirSync(join(target, '..'), { recursive: true });
       writeFileSync(target, brandData(path));
     }

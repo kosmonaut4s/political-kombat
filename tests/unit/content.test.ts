@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ARENAS } from '@/game/arenas';
 import { buildFighterDef } from '@/game/characters/derive';
 import { BOSS_IDS, ROSTER, STAT_BUDGET } from '@/game/characters/roster';
+import { avatarConfig, BODIES, CUTS, DEFAULT_AVATAR, FACES, HAIR, SKIN_COLORS } from '@/game/characters/storyAvatar';
 import { moveLength } from '@/game/combat/baseMoves';
 import { STORY } from '@/game/modes/story';
 import { widthOf } from '@/game/engine/assets';
@@ -87,24 +88,39 @@ describe('arenas and story', () => {
 
 describe('assets', () => {
   const list = (dir: string): string[] => readdirSync(asset(dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
-  const files = list('assets');
+  // Story-Editor-Assets liegen als Base64 unter brand/assets/** (Connector kann keine Binärdateien pushen)
+  const brandList = (dir: string): string[] => readdirSync(new URL(`../../brand/${dir}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? brandList(`${dir}/${e.name}`) : [`${dir}/${e.name.replace(/\.b64$/, '')}`]));
+  const files = [...list('assets'), ...brandList('assets')];
+  const bytes = (f: string) => existsSync(asset(f)) ? readFileSync(asset(f)) : Buffer.from(readFileSync(new URL(`../../brand/${f}.b64`, import.meta.url), 'utf8'), 'base64');
+  const avatarModels = BODIES.flatMap((body) => FACES.map((_, face) => avatarConfig({ ...DEFAULT_AVATAR, body, face }).model));
+  const avatarTextures = new Set([
+    'brow_eyebrow001', 'eye_brown', 'lashes', 'teeth', 'shoes', 'fabric_normal',
+    ...BODIES.flatMap((body) => SKIN_COLORS.map((_, skin) => `skin_${avatarConfig({ ...DEFAULT_AVATAR, body, skin }).look.skin}`)),
+    ...HAIR.filter(Boolean).map((h) => `hair_${h}`),
+    ...CUTS.flatMap((_, i) => ['suit_mask', 'suit_detail'].map((name) => `${name}${i ? `_${i}` : ''}`)),
+  ].map((n) => `assets/textures/${n}.webp`));
+  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f);
   it('every file is listed in the asset register', () => {
     const doc = readFileSync(new URL('../../ASSET_REGISTER.md', import.meta.url), 'utf8');
-    const missing = files.filter((f) => ![f, `${f.split('/').slice(0, -1).join('/')}/*`].some((k) => doc.includes(k)));
+    const globs = [...doc.matchAll(/`(assets\/[^`]*\*[^`]*)`/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`));
+    const missing = files.filter((f) => !doc.includes(f) && !globs.some((p) => p.test(f)));
     expect(missing).toEqual([]);
   });
   it('knows the width of every picture from its first bytes', () => {
-    const wide = (f: string) => widthOf(readFileSync(asset(f)).subarray(0, 32));
-    for (const f of files.filter((x) => x.endsWith('.webp') && x.startsWith('assets/textures/'))) expect([512, 1024, 2048], f).toContain(wide(f));
+    const wide = (f: string) => widthOf(bytes(f).subarray(0, 32));
+    for (const f of files.filter((x) => x.endsWith('.webp') && x.startsWith('assets/textures/'))) expect(storyAsset(f) ? [64, 128, 256, 512, 1024, 2048] : [512, 1024, 2048], f).toContain(wide(f));
     expect(wide('assets/ui/portrait_merz.webp')).toBe(640);
     const head = (kind: string, at: number, bytes: number[]) => { const b = Buffer.alloc(32); b.write(`RIFF....WEBP${kind}`, 'latin1'); b.set(bytes, at); return widthOf(b); };
     expect([head('VP8 ', 26, [0, 4]), head('VP8L', 21, [255, 193, 255, 0]), head('VP8X', 24, [255, 7, 0]), head('ANIM', 24, [255, 7, 0])]).toEqual([1024, 512, 2048, 0]);
   });
   it('stays small enough for a phone connection', () => {
-    const size = (l: string[]) => l.reduce((s, f) => s + statSync(asset(f)).size, 0) / 1e6;
+    const size = (l: string[]) => l.reduce((s, f) => s + bytes(f).length, 0) / 1e6;
     // everything together; a fight only loads its two figures and one arena. The last seven of them are sounds and coarser triangles, which every
     // phone had to work out for itself before, right when the menu was to move
-    expect(size(files)).toBeLessThan(40);
+    expect(size(files.filter((f) => !storyAsset(f)))).toBeLessThan(40);
+    // The optional editor does not load all variants. Limit its total footprint and each selectable GLB.
+    expect(size(files.filter(storyAsset))).toBeLessThan(15);
+    for (const f of avatarModels) expect(size([f]), f).toBeLessThan(2.1);
     expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(5.5);
     for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.3);
     expect(size(files.filter((f) => f.startsWith('assets/textures/env/')))).toBeLessThan(3);
@@ -112,8 +128,9 @@ describe('assets', () => {
   it('contains no figure and no texture that the game does not use', () => {
     const look = ROSTER.map((c) => JSON.stringify(c.look)).join(), src = readdirSync(new URL('../../src/game', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(new URL(`../../src/game/${f}`, import.meta.url), 'utf8')).join();
     const used = (f: string) => { const n = f.split('/').at(-1)!.replace(/\.webp$/, ''), bare = n.replace(/^(skin|eye|brow|hair|x)_/, '').replace(/_[cmnr]$/, ''); return n.startsWith('sculpt_') ? ROSTER.some((c) => n.startsWith(`sculpt_${c.id}_`)) : look.includes(bare) || src.includes(n) || src.includes(bare); };
-    expect(files.filter((f) => f.startsWith('assets/textures/') && !used(f))).toEqual([]);
-    expect(files.filter((f) => f.endsWith('.glb')).sort()).toEqual([...ROSTER.map((c) => c.model), 'assets/characters/hands.glb'].sort());
+    expect(files.filter((f) => f.startsWith('assets/textures/') && !avatarTextures.has(f) && !used(f))).toEqual([]);
+    for (const f of avatarTextures) expect(files, f).toContain(f);
+    expect(files.filter((f) => f.endsWith('.glb')).sort()).toEqual([...ROSTER.map((c) => c.model), ...avatarModels, 'assets/characters/hands.glb'].sort());
   });
   it('the manifest points to existing icons', () => {
     const m = JSON.parse(readFileSync(asset('manifest.webmanifest'), 'utf8')) as { icons: { src: string; sizes: string }[] };

@@ -4,6 +4,15 @@ Jede ausgelieferte Datei unter `public/assets` steht hier mit Herkunft und Lizen
 
 **Grundregel:** keine Fotos, keine Scans, keine Musik Dritter, keine Aufnahmen oder Nachahmungen echter Stimmen. Fremdes Material kommt nur mit bekannter Herkunft ins Spiel; was davon noch zu belegen ist, steht unter „Offene Punkte“.
 
+## Fiktive Story-Figuren
+
+| Dateien | Herkunft und Bearbeitung | Lizenz |
+| --- | --- | --- |
+| `assets/story/*` | Sechs original kombinierte erwachsene Gesichter mit austauschbaren Haaren und Kleidungsnetzen, auf Basis von MakeHuman/MPFB; Vorlagenbilder aus diesen Figuren gerendert, `plenum.webp` aus der vorhandenen Arena-Vorschau `arena_bundestag.webp`, `profile.svg` als eigene Fallback-Grafik | MakeHuman-Daten CC0 1.0; Spielgrafiken wie unten |
+| `assets/textures/skin_young_*.webp`, `assets/textures/hair_*.webp`, `assets/textures/eye_brown.webp`, `assets/textures/brow_eyebrow001.webp`, `assets/textures/lashes.webp`, `assets/textures/teeth.webp`, `assets/textures/shoes.webp`, `assets/textures/suit_*.webp`, `assets/textures/fabric_normal.webp` | MakeHuman/MPFB-Texturen, für Farben, Materialmasken und vorhandenen Spielshader aufbereitet | CC0 1.0 bzw. im Spiel prozedural erzeugt |
+
+Die Modelldaten und Quellenstände stehen in [tools/characters/story/README.md](tools/characters/story/README.md). Keine Figuren aus dem normalen Roster dienen als Modellvorlage.
+
 ## Figuren
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |

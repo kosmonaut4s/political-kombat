@@ -38,7 +38,16 @@ export class CharacterModel {
       const [gltf, mats, hands] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail), 'iris' in look ? loadHands() : null]);
       // the model itself gets them, so all figures made of it share them
       if (hands && 'iris' in look) { wearHands(gltf.scene, hands, look.hands); if (look.watch) wearWatch(gltf.scene, look.watch); }
-      return new CharacterModel(config, SkeletonUtils.clone(gltf.scene), mats, n);
+      const scene = SkeletonUtils.clone(gltf.scene);
+      if (!('iris' in look) && look.cut !== undefined) {
+        const unused: Object3D[] = [];
+        scene.traverse((m) => {
+          const hair = /^m_hair_(\d+)$/.exec(m.name), garment = /^m_(?:suit|skin)_(\d+)$/.exec(m.name);
+          if ((hair && Number(hair[1]) !== look.hairPart) || (garment && Number(garment[1]) !== look.cut)) unused.push(m);
+        });
+        for (const m of unused) m.removeFromParent();
+      }
+      return new CharacterModel(config, scene, mats, n);
     } catch (e) { releaseModel(config.model); throw e; }
   }
 

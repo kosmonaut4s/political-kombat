@@ -1,0 +1,59 @@
+import { asObject, asOneOf } from '@/services/storage';
+import { rising, rush, spin } from './specials';
+import type { CharacterConfig, CharacterLook } from './types';
+
+export const STORY_HERO = 'storyhero';
+export const BODIES = ['male', 'female'] as const;
+export const FACES = ['Oval', 'Markant', 'Rund'] as const;
+export const HAIR = ['short01', 'short04', 'afro01', 'bob01', 'ponytail01', null] as const;
+export const HAIR_NAMES = ['Kurz', 'Seitenscheitel', 'Afro', 'Bob', 'Pferdeschwanz', 'Rasiert'] as const;
+export const CUTS = ['Anzug', 'Freizeit', 'Sport'] as const;
+export const HAIR_COLORS = [['Schwarz', '#282223'], ['Braun', '#69432b'], ['Kupfer', '#a54e29'], ['Blond', '#d5b079'], ['Silber', '#d8d5d1']] as const;
+export const SKIN_COLORS = [
+  { label: 'Porzellan', map: 'caucasian', tint: '#ffffff' },
+  { label: 'Beige', map: 'caucasian', tint: '#e1b59d' },
+  { label: 'Goldbraun', map: 'asian', tint: '#efcfaf' },
+  { label: 'Kupferbraun', map: 'african', tint: '#fff3e9' },
+  { label: 'Tiefbraun', map: 'african', tint: '#bd9580' },
+] as const;
+export const OUTFIT_COLORS = [['Bordeaux', '#782839'], ['Nachtblau', '#344768'], ['Graphit', '#4e515a'], ['Sand', '#ad8f6e'], ['Oliv', '#576044'], ['Petrol', '#347279']] as const;
+export const NAME_MAX = 22;
+
+export interface StoryAvatar {
+  body: typeof BODIES[number]; name: string; face: number; hair: number;
+  hairColor: number; skin: number; cut: number; outfitColor: number;
+}
+export const DEFAULT_AVATAR: StoryAvatar = { body: 'male', name: 'Alex', face: 0, hair: 0, hairColor: 1, skin: 0, cut: 0, outfitColor: 0 };
+const idx = (v: unknown, n: number, fallback: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? v : fallback;
+export function sanitizeAvatar(value: unknown): StoryAvatar {
+  const v = asObject(value), d = DEFAULT_AVATAR;
+  return {
+    body: asOneOf(v.body, BODIES, d.body),
+    name: typeof v.name === 'string' ? [...v.name.replace(/[\p{Cc}\p{Cf}]/gu, '')].slice(0, NAME_MAX).join('') : d.name,
+    face: idx(v.face, FACES.length, d.face), hair: idx(v.hair, HAIR.length, d.hair),
+    hairColor: idx(v.hairColor, HAIR_COLORS.length, d.hairColor), skin: idx(v.skin, SKIN_COLORS.length, d.skin),
+    cut: idx(v.cut, CUTS.length, d.cut), outfitColor: idx(v.outfitColor, OUTFIT_COLORS.length, d.outfitColor),
+  };
+}
+export const avatarName = (a: StoryAvatar) => a.name.trim() || DEFAULT_AVATAR.name;
+export const appearance = (a: StoryAvatar) => [a.body, a.face, a.hair, a.hairColor, a.skin, a.cut, a.outfitColor].join(':');
+
+export function avatarConfig(a: StoryAvatar): CharacterConfig & { look: CharacterLook } {
+  const name = avatarName(a), skin = SKIN_COLORS[a.skin], hairColor = HAIR_COLORS[a.hairColor][1], [color, jacket] = OUTFIT_COLORS[a.outfitColor];
+  return {
+    id: STORY_HERO, name, shortName: name, alias: name, tagline: 'Auf eigener Spur', style: 'Ausgewogen',
+    description: 'Deine fiktive Hauptfigur im Fall um das verschwundene Rednerpult.',
+    accent: '#da343c', accent2: '#621725', model: `assets/story/${a.body}-${a.face}.glb`, voice: a.body === 'male' ? 118 : 210,
+    look: { skin: `young_${skin.map}_${a.body}`, skinTint: skin.tint, eyes: 'brown', brows: 'eyebrow001', browColor: hairColor, hair: HAIR[a.hair], hairColor, cut: a.cut, hairPart: a.hair },
+    outfits: [{ id: `${a.cut}-${a.outfitColor}`, name: color, jacket, trousers: a.cut === 1 ? '#374252' : '#25262a', shirt: '#e6dfd0', tie: null, shoes: '#25201e' }],
+    stats: { health: 6, speed: 6, attackSpeed: 6, defense: 6, strength: 6, combo: 6, energy: 5, recovery: 5 },
+    specials: [
+      rush({ slot: 0, name: 'Vorstoß', info: 'Ein schneller Schulterstoß', cost: 24, fx: 'heavy', look: 'block', dmg: 96, anim: 'shoulder' }),
+      spin({ slot: 1, name: 'Drehtritt', info: 'Ein weiter Rundumtritt', cost: 23, fx: 'wind', look: 'spiral', dmg: 106 }),
+      rising({ slot: 2, name: 'Aufwärtshaken', info: 'Hebt die Gegenseite in die Luft', cost: 24, fx: 'shock', look: 'riposte', dmg: 110 }),
+    ],
+    combos: [],
+    finishers: [{ id: 'schlusspunkt', name: 'Schlusspunkt', kind: 'blast', color: '#e9af58', look: 'urknall' }],
+    stance: 'guard', temper: 'steady', intro: 'fistup', victory: 'cheer', defeat: 'kneel',
+  };
+}

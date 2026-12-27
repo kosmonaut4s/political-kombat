@@ -14,8 +14,9 @@ interface SuitUniforms {
  * same two textures. The tie pattern (dots, lozenges) is computed in the shader.
  */
 async function suitMaterial(look: CharacterLook, outfit: Outfit, hem: ClothUniforms): Promise<{ mat: MeshStandardMaterial; uniforms: SuitUniforms }> {
+  const cut = look.cut ? `_${look.cut}` : '';
   const [detail, mask, weave] = await Promise.all([
-    loadTexture('suit_detail'), loadTexture('suit_mask', { srgb: false }), loadTexture('fabric_normal', { srgb: false, repeat: 46 }),
+    loadTexture(`suit_detail${cut}`), loadTexture(`suit_mask${cut}`, { srgb: false }), loadTexture('fabric_normal', { srgb: false, repeat: 46 }),
   ]);
   const mat = new MeshStandardMaterial({ map: detail, normalMap: weave, normalScale: new Vector2(0.32, 0.32), roughness: 0.78, metalness: 0, side: DoubleSide });
   const uniforms: SuitUniforms = {
