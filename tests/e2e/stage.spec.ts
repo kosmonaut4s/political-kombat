@@ -33,6 +33,8 @@ test('living menu: opening, answers to every entry, and it makes room for a figh
   await expect(page.getByText('Ein Pult fehlt')).toBeVisible();
   // the preview of the selection needs the picture for itself, afterwards the menu goes on
   await page.getByRole('button', { name: /Character Select/ }).click();
+  // regression: after the opening remounts the nav, a click must still navigate
+  await expect.poll(() => page.evaluate(() => location.hash), up).toBe('#/kandidaten');
   await expect.poll(() => mood(page), up).toBeNull();
   await page.getByRole('button', { name: /zurück/i }).first().click();
   await expect.poll(() => mood(page), up).not.toBeNull();

@@ -62,16 +62,17 @@ export function MainMenu() {
   };
   const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), activating = useRef(false), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
   useEffect(() => { fxRef.current?.transfer(prevSel.current, sel); prevSel.current = sel; }, [sel]);
-  // The 3D HUD announces a confirmed item as kombat:activate; here it meets the real actions.
-  useEffect(() => {
-    const nav = navRef.current; if (!nav) return;
-    const onActivate = (e: Event) => {
-      const id = (e as CustomEvent<{ id: string }>).detail?.id;
-      const i = ITEMS.findIndex((m) => m.id === id);
-      if (i < 0 || activating.current) return;
-      activating.current = true;
-      setSel(i); setPress(i); fxRef.current?.press(i);
-      if (id === 'fight') {
+  // A confirmed item meets the real actions here. Buttons call this directly, so
+  // navigation never depends on an event listener surviving the opening remount;
+  // kombat:activate is still honoured for the 3D HUD contract.
+  const activate = useCallback((id: string) => {
+    const i = ITEMS.findIndex((m) => m.id === id);
+    if (i < 0 || activating.current) return;
+    activating.current = true;
+    setSel(i); setPress(i);
+    try { fxRef.current?.press(i); } catch { /* effects never block navigation */ }
+    if (id === 'fight') {
+      try {
         const now = performance.now();
         if (now - lastSound.current >= 80 && audio.master > 0 && audio.sfx > 0) {
           lastSound.current = now;
@@ -81,14 +82,26 @@ export function MainMenu() {
           snd.currentTime = 0;
           void snd.play().catch(() => { /* a refused sound never blocks the fight */ });
         }
-      }
-      // FIGHT keeps the stage until the shockwave has played out; the rest move at once.
-      window.setTimeout(() => open(ITEMS[i].to), id === 'fight' && !reduced ? 720 : 160);
+      } catch { /* sound never blocks navigation */ }
+    }
+    // FIGHT keeps the stage until the shockwave has played out; the rest move at once.
+    // The safety timer guarantees navigation even if the first attempt throws.
+    let navigated = false;
+    const navigate = () => {
+      if (navigated) return;
+      navigated = true;
+      try { open(ITEMS[i].to); } catch { activating.current = false; setPress(-1); }
     };
+    window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160);
+    window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audio.master, audio.sfx, reduced, go, setMode]);
+  useEffect(() => {
+    const nav = navRef.current; if (!nav) return;
+    const onActivate = (e: Event) => activate((e as CustomEvent<{ id: string }>).detail?.id ?? '');
     nav.addEventListener('kombat:activate', onActivate);
     return () => nav.removeEventListener('kombat:activate', onActivate);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audio.master, audio.sfx, reduced]);
+  }, [activate, opening]);
   return (
     <main className="absolute inset-0 flex flex-col overflow-hidden pt-[calc(var(--safe-t)+0.6rem)] pr-[calc(var(--safe-r)+1.25rem)] pb-[calc(var(--safe-b)+0.55rem)] pl-[calc(var(--safe-l)+1.25rem)] menu" data-testid="menu" data-opening={opening ?? undefined}>
       <Backdrop figures mood={mood} />
@@ -104,7 +117,7 @@ export function MainMenu() {
       <StageCaption mood={mood} />
       <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {ITEMS.map((m, i) => (
-          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={(e) => { e.currentTarget.dispatchEvent(new CustomEvent('kombat:activate', { bubbles: true, detail: { id: m.id, label: m.name } })); }} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
+          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => activate(m.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
         ))}

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.17
+
+- Hauptmenü repariert: Ein Klick/Tipp auf den gewählten Punkt öffnet den Modus wieder zuverlässig (Maus, Touch, Tastatur, Gamepad). Ursache war ein Event-Listener auf dem alten Menü-Element nach dem Opening; die Aktivierung läuft jetzt direkt, Effekte/Sound können die Navigation nie blockieren, FIGHT-Einschlag spielt weiterhin aus.
+
 ## 0.6.16
 
 - Echtes 3D-Menü aus dem Meshy-HUD-Prototyp integriert: extrudierte schräge Platten hinter den Menüpunkten (Three.js des Projekts), Intro-Lauf, Auswahl-Hitzespur, FIGHT-Druckwelle mit Ringen, Flares und Funken plus Einschlag-Sound (WAV). Bestätigung läuft über das Event `kombat:activate` auf die vorhandenen Modi; FIGHT wechselt erst nach dem Einschlag, der Sound startet nur einmal und respektiert Ton-Einstellungen. Ohne WebGL2 bleibt die CSS-Leiste. 01/07-Anzeige entfernt.
