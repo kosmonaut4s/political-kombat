@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.6.4 – 27. Dezember 2026
+
+Kombo-Hinweise jetzt wirklich kompakt: Statt der breiten Leiste (die auf dem Handy im Querformat oben über den Gesundheitsbalken lag) steht unten in der Mitte zwischen Steuerkreuz und Knöpfen eine einzige kleine Zeile, höchstens 45 % der Bildschirmbreite, die alle vier Sekunden zwischen den Kombos der eigenen Figur wechselt; bei voller Energie zeigt sie das Ultimate als „Bereit“. Aus- und einschalten geht weiter mit dem ×, dem „Kombos“-Knopf und in den Einstellungen („Kombo-Hinweise im Kampf“), die Wahl bleibt gespeichert.
+
+Rechtliche Hinweise ehrlicher und vollständiger: Der Datenschutztext beschreibt jetzt auch den Online-Vermittlungsserver (Name, Figur, Eingaben, IP-Adresse technisch sichtbar, keine Speicherung, kein Tracking), der Satire-Hinweis sagt ausdrücklich, dass niemand das Spiel geprüft oder freigegeben hat und dass es kostenlos ohne Werbung, Käufe und Spenden ist. Neu sind ein Impressum-Abschnitt mit Platzhalter für die Angaben des Projektinhabers samt Kontaktweg für Rechtehinweise und ein Altershinweis. Die Prüfung steht in LEGAL.md; sie ist keine Rechtsberatung.
+
 ## 0.6.3 – 26. Dezember 2026
 
 Kombo-Hinweise im Kampf: Eine kleine, durchsichtige Leiste am unteren Rand zeigt während der Runde die Kombos der eigenen Figur mit den Tasten des gerade benutzten Geräts (Tastatur, Touch oder Gamepad) und das Ultimate, das bei voller Energie als „Bereit“ aufleuchtet. Sie fängt keine Eingaben ab, liegt über den Touch-Knöpfen, verschwindet bei Intro, Schlusswort, Pause und Ergebnis und lässt sich mit dem × an der Leiste oder in den Einstellungen („Kombo-Hinweise im Kampf“) aus- und wieder einschalten; die Wahl bleibt gespeichert. Online zeigt sie die eigene Figur, im Duell Person 1.

@@ -166,10 +166,10 @@ function Fight({ config }: { config: FightConfig }) {
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       {touch && status === 'live' && !menuOpen && !lab && <TouchControls cinema={cinema} />}
       {comboHintsVisible({ enabled: settings.game.comboHints, status, phase, menuOpen, lab: !!lab }) && (
-        <ComboHints c={chars[localSide]} device={device} ultimateReady={ultReady} bottom={touch ? touchHeight(settings.touch.spots) * settings.touch.scale + 6 : 8} onHide={() => settings.patch('game', { comboHints: false })} />
+        <ComboHints c={chars[localSide]} device={device} ultimateReady={ultReady} onHide={() => settings.patch('game', { comboHints: false })} />
       )}
       {!settings.game.comboHints && status === 'live' && !menuOpen && !lab && (phase === 'fight' || phase === 'announce') && (
-        <button type="button" className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink/45 px-2.5 py-1 text-[11px] text-white/75 backdrop-blur-[2px]" style={{ bottom: `calc(var(--safe-b) + ${touch ? touchHeight(settings.touch.spots) * settings.touch.scale + 6 : 8}px)` }} aria-label={t('Kombo-Hinweise einblenden')} onClick={() => settings.patch('game', { comboHints: true })}>{t('Kombos')}</button>
+        <button type="button" className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink/45 px-2.5 py-1 text-[11px] text-white/75 backdrop-blur-[2px]" style={{ bottom: 'calc(var(--safe-b) + 6px)' }} aria-label={t('Kombo-Hinweise einblenden')} onClick={() => settings.patch('game', { comboHints: true })}>{t('Kombos')}</button>
       )}
       {online && status === 'live' && onlineState.stalled && onlineState.status !== 'peer-left' && <div className="absolute left-1/2 top-[22%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2" role="status">{t('Warte auf Verbindung …')}</div>}
       {online && onlineState.desync && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
