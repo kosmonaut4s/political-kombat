@@ -6,6 +6,8 @@ import { Backdrop } from '@/components/ui/Backdrop';
 import { Icon } from '@/components/ui/Icons';
 import { HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
+import { MenuHud, type MenuHudFx } from '@/components/ui/MenuHud';
+import { assetUrl } from '@/services/assetUrl';
 import { StageCaption } from '@/components/ui/StageCaption';
 import type { Mood } from '@/game/cinematic/MenuStage';
 import { useBack } from '@/hooks/useBack';
@@ -14,14 +16,14 @@ import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 
-const ITEMS: readonly { to: string; name: string; sub: string; mood: Mood }[] = [
-  { to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
-  { to: '/story', name: 'Story Mode', sub: 'Das verschwundene Rednerpult', mood: 'story' },
-  { to: '/training', name: 'Training', sub: 'Klausurtagung mit Trefferzonen', mood: 'training' },
-  { to: '/kandidaten', name: 'Character Select', sub: 'Kandidatenliste, Outfits, Techniken', mood: 'fighters' },
-  { to: '/orte', name: 'Arena Select', sub: 'Sechs Tagungsorte', mood: 'arenas' },
-  { to: '/online', name: 'Online', sub: 'Privater Raum mit Code', mood: 'quiet' },
-  { to: '/einstellungen', name: 'Settings', sub: 'Grafik, Ton, Steuerung', mood: 'quiet' },
+const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
+  { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
+  { id: 'story', to: '/story', name: 'Story Mode', sub: 'Das verschwundene Rednerpult', mood: 'story' },
+  { id: 'training', to: '/training', name: 'Training', sub: 'Klausurtagung mit Trefferzonen', mood: 'training' },
+  { id: 'characters', to: '/kandidaten', name: 'Character Select', sub: 'Kandidatenliste, Outfits, Techniken', mood: 'fighters' },
+  { id: 'arenas', to: '/orte', name: 'Arena Select', sub: 'Sechs Tagungsorte', mood: 'arenas' },
+  { id: 'online', to: '/online', name: 'Online', sub: 'Privater Raum mit Code', mood: 'quiet' },
+  { id: 'settings', to: '/einstellungen', name: 'Settings', sub: 'Grafik, Ton, Steuerung', mood: 'quiet' },
 ];
 
 /** What the pointer or the focus rests on decides what the stage shows. A quick sweep across the list sets nothing off, and neither does the focus a screen begins with. */
@@ -43,7 +45,7 @@ function useHeld(on: boolean, ms: number): boolean {
 }
 
 export function MainMenu() {
-  const go = useNavigate(), audio = useSettings((s) => s.audio), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
+  const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
@@ -58,6 +60,35 @@ export function MainMenu() {
   const open = (to: string) => {
     if (to === '/training') { setMode('training'); void go('/auswahl'); } else void go(to);
   };
+  const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), activating = useRef(false), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
+  useEffect(() => { fxRef.current?.transfer(prevSel.current, sel); prevSel.current = sel; }, [sel]);
+  // The 3D HUD announces a confirmed item as kombat:activate; here it meets the real actions.
+  useEffect(() => {
+    const nav = navRef.current; if (!nav) return;
+    const onActivate = (e: Event) => {
+      const id = (e as CustomEvent<{ id: string }>).detail?.id;
+      const i = ITEMS.findIndex((m) => m.id === id);
+      if (i < 0 || activating.current) return;
+      activating.current = true;
+      setSel(i); setPress(i); fxRef.current?.press(i);
+      if (id === 'fight') {
+        const now = performance.now();
+        if (now - lastSound.current >= 80 && audio.master > 0 && audio.sfx > 0) {
+          lastSound.current = now;
+          soundRef.current ??= new Audio(assetUrl('assets/audio/fight-impact.wav'));
+          const snd = soundRef.current;
+          snd.volume = Math.min(1, 0.78 * audio.master * audio.sfx);
+          snd.currentTime = 0;
+          void snd.play().catch(() => { /* a refused sound never blocks the fight */ });
+        }
+      }
+      // FIGHT keeps the stage until the shockwave has played out; the rest move at once.
+      window.setTimeout(() => open(ITEMS[i].to), id === 'fight' && !reduced ? 720 : 160);
+    };
+    nav.addEventListener('kombat:activate', onActivate);
+    return () => nav.removeEventListener('kombat:activate', onActivate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audio.master, audio.sfx, reduced]);
   return (
     <main className="absolute inset-0 flex flex-col overflow-hidden pt-[calc(var(--safe-t)+0.6rem)] pr-[calc(var(--safe-r)+1.25rem)] pb-[calc(var(--safe-b)+0.55rem)] pl-[calc(var(--safe-l)+1.25rem)] menu" data-testid="menu" data-opening={opening ?? undefined}>
       <Backdrop figures mood={mood} />
@@ -71,13 +102,13 @@ export function MainMenu() {
         </div>
       </div>
       <StageCaption mood={mood} />
-      <div className="menu-readout" aria-hidden="true"><span>{String(sel + 1).padStart(2, '0')} / 07</span></div>
-      <nav key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
+      <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {ITEMS.map((m, i) => (
-          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => { setPress(i); window.setTimeout(() => open(m.to), 160); }} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
+          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={(e) => { e.currentTarget.dispatchEvent(new CustomEvent('kombat:activate', { bubbles: true, detail: { id: m.id, label: m.name } })); }} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
         ))}
+        <MenuHud navRef={navRef} sel={sel} reduced={reduced} fxRef={fxRef} />
       </nav>
       <div className="menu-under">
         <footer className="menu-footer">

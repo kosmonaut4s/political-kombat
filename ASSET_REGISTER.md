@@ -102,4 +102,5 @@ Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md`
 | Lizenz des eigenen Codes | nicht festgelegt, bis dahin alle Rechte vorbehalten |
 | Von Hand gefertigte Figurenmodelle | nicht vorhanden |
 
-- Meshy HUD prototype (political-kombat-hud.html, Papa's Meshy project, 2026-12-27): menu bar effects adapted (heat trail, readout, press impact, intro sweep); no prototype code/assets copied verbatim.
+- Meshy HUD prototype (political-kombat-hud.html/.css/.mjs, Papa's Meshy project, 2026-12-27): 0.6.15 adapted its effects; 0.6.16 integrates its 3D geometry/intro/trail/shockwave/sparks, rebuilt in TypeScript on the project's three.js 0.188 (uploaded three.core.js/three.module.js not vendored; three.js is MIT, see LICENSE.bin). Demo title/status/replay button omitted.
+- fight-impact.wav (Meshy HUD prototype, Papa supplied 2026-12-27): FIGHT confirm impact sound, stored as brand/fight-impact.wav.b64, emitted hashed as assets/audio/fight-impact.<hash>.wav.
