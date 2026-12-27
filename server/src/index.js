@@ -21,6 +21,7 @@ import {
   validateMessage,
 } from './validate.js';
 import { RoomManager } from './rooms.js';
+import { FeedbackStore, createFeedbackHandler } from './feedback.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
@@ -54,7 +55,9 @@ export function createGameServer(options = {}) {
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
 
-  const httpServer = createServer((req, res) => {
+  const feedback = createFeedbackHandler({ store: options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null), env: options.env ?? process.env });
+  const httpServer = createServer(async (req, res) => {
+    if (await feedback(req, res, allowedOrigins)) return;
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
