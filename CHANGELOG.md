@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.18
+
+- Hauptmenü-Schrift an die Meshy-Vorlage angepasst (Arial Narrow/Bahnschrift SemiCondensed, 850, italic, enge Laufweite) und jeder Menütext horizontal und vertikal exakt in seiner Platte zentriert, auch CHARACTER SELECT; Spaltenbreiten wie in der Vorlage.
+
 ## 0.6.17
 
 - Hauptmenü repariert: Ein Klick/Tipp auf den gewählten Punkt öffnet den Modus wieder zuverlässig (Maus, Touch, Tastatur, Gamepad). Ursache war ein Event-Listener auf dem alten Menü-Element nach dem Opening; die Aktivierung läuft jetzt direkt, Effekte/Sound können die Navigation nie blockieren, FIGHT-Einschlag spielt weiterhin aus.
