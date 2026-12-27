@@ -406,3 +406,4 @@ button, input, select { font: inherit; color: inherit; }
   .card { max-width: 46vw; }
   .card > .title { font-size: clamp(1rem, 5.2vw, 1.5rem); overflow-wrap: anywhere; }
 }
+@media (max-height: 480px), (max-aspect-ratio: 11/10) { .card > .title, .card > .label:last-child, .card::before { animation: none; } }

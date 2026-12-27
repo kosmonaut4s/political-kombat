@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.22
+
+- Character Select auf kleinen Bildschirmen ohne Namens-Animation (kein Flackern/Überlappen mehr in den Browser-Tests).
+
 ## 0.6.21
 
 - Opening-Overlay wieder sichtbar und klickbar: Die Menü-2.0-Regel machte aus dem absoluten Overlay ein relatives Element mit Höhe 0, dadurch fielen die Browser-Tests (Stage, PWA, Story, Mobile) aus. Character Select auf kleinen Bildschirmen entzerrt (Banner über dem Raster statt darüber, keine Namen unter Knöpfen, Outfits sichtbar).
