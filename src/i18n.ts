@@ -23,6 +23,16 @@ export const tr = (text: string, values?: Record<string, string | number>): stri
 const EN: Record<string, string> = {
   // ------------------------------------------------------------ title, menu, modes
   'Tippen oder Taste drücken': 'Tap or press a key',
+  'Was soll dazu, was weg?': 'What should be added, what removed?', 'Hinzufügen': 'Add', 'Entfernen': 'Remove', 'Fehler': 'Bug', 'Gefällt mir': 'Like',
+  'Feedback ist gerade ausgeschaltet.': 'Feedback is currently switched off.', 'Danke!': 'Thank you!', 'Deine Nachricht ist angekommen.': 'Your message arrived.',
+  'Kategorie': 'Category', 'Schreib kurz, was Du meinst …': 'Briefly write what you mean …', 'Nachricht': 'Message',
+  'Ohne Konto und ohne Namen. Bitte keine persönlichen Daten.': 'No account, no name. Please no personal data.',
+  'Senden fehlgeschlagen. Bitte später erneut versuchen.': 'Sending failed. Please try again later.', 'Senden': 'Send',
+  'Nur für den Spielbetreiber': 'Game operator only', 'Passwort': 'Password', 'Anmelden': 'Log in', 'Abmelden': 'Log out',
+  'Falsches Passwort oder Admin nicht eingerichtet.': 'Wrong password or admin not set up.', 'Anmeldung abgelaufen.': 'Login expired.',
+  'Spieleinstellungen': 'Game settings', 'Ankündigung im Hauptmenü': 'Main-menu announcement', 'Wartungshinweis': 'Maintenance note',
+  'Feedback eingeschaltet': 'Feedback enabled', 'Speichern': 'Save', 'Gespeichert.': 'Saved.', 'Speichern fehlgeschlagen.': 'Saving failed.',
+  'Noch kein Feedback.': 'No feedback yet.', 'Löschen': 'Delete',
   'Tippen zum Starten': 'Tap to start',
   'Enter drücken zum Starten': 'Press Enter to start',
   'A / ✕ drücken zum Starten': 'Press A / ✕ to start',

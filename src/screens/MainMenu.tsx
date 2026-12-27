@@ -15,6 +15,7 @@ import { useMusic } from '@/hooks/useMusic';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
+import { fetchConfig } from '@/services/feedback';
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
@@ -47,6 +48,8 @@ function useHeld(on: boolean, ms: number): boolean {
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
+  const [announce, setAnnounce] = useState('');
+  useEffect(() => { void fetchConfig().then((c) => setAnnounce(c?.maintenance || c?.announcement || '')); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
   // a layout effect: the menu must not flash up before the opening
@@ -125,7 +128,8 @@ export function MainMenu() {
       </nav>
       <div className="menu-under">
         <footer className="menu-footer">
-          <span>{t('Fiktive politische Satire')}</span>
+          <span>{announce || t('Fiktive politische Satire')}</span>
+          <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
         </footer>
