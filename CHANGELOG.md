@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.20
+
+- Character Select an Hauptmenü-Stil und Vorlage angeglichen: kleines breites Logo oben links, rotes schräges Titel-Banner oben mittig, 5×3-Porträt-Raster mit Namensplatten, P1-/P2- und BOSS-Markierungen, goldene Auswahlkante, Info-Panel mit Name, Spruch, echten Stat-Balken, Spezialtechniken, Outfit-Farben und Techniken (T), unten Aktionsleiste FIGHT/BACK/RANDOM (R)/SELECT mit Geräte-Hinweisen. Vorlage-Schrift, Carbon/Gold/Rot, keine weiße Animation, zentrierter Text. Alle Modi (Paar, Training, Online-Vorbereitung, Story), Navigation und Sprachen bleiben.
+
 ## 0.6.19
 
 - Weiße Glanz-/Sweep-Animation aus der Menüleiste vollständig entfernt (kein weißer Lauf über dem gewählten Punkt, kein Intro-Sweep); rotes Glühen und Auswahlspur bleiben dezent.
