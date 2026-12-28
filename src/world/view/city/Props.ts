@@ -2,13 +2,14 @@ import { Group, type Material, Mesh, type Object3D, type PerspectiveCamera, Plan
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import type { Chunk } from '../../core/chunk';
-import { furniture, makeSolid } from './PropsFurniture';
+import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
 import { ball, copies, type Kind, lookOf, Near, STEP, type Things, thingsOf } from './PropsNear';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
+import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
 
-interface Piece { things: Things; far: Mesh[] }
+interface Piece { things: Things; /** glows of the lamps in backyards */ yards: number[]; far: Mesh[] }
 
 /**
  * Trees, lamps, benches and everything else that stands about. A chunk holds a plain version of what can be seen from afar: pictures of its trees,
@@ -47,16 +48,25 @@ export class Props implements Layer {
     put(['lit'], t.chain, t.lamp, { to: 130, wide: 6 }, true).mesh.renderOrder = 12;
     for (const [kind, to] of [['lantern', PLAIN], ['whip', PLAIN], ['signal', PLAIN], ['mast', PLAIN], ['flagpole', PLAIN], ['column', 600]] as const) put([kind], g[kind], solid, { to, shade, wide: 3 }, true);
     put(['bollard'], g.bollard, solid, { to: far * 0.75, most: 512, ...(fine ? { shade } : {}) }); put(['bench'], g.bench, solid, { to: far, shade });
-    if (fine) { put(['uplit'], new PlaneGeometry(2, 2), t.pool, { to: 120, wide: 4.5, most: 512 }, true).mesh.renderOrder = 11; put(['lid'], g.lid, solid, { to: 50 }); put(['lid'], l.puffs, l.steam, { to: 90, wide: 3 }).mesh.renderOrder = 13; put(['lantern', 'whip'], l.hood, l.cone, { to: PLAIN, wide: 4.5 }).mesh.renderOrder = 14; }
+    if (fine) { put(['uplit', 'fungi'], new PlaneGeometry(2, 2), t.pool, { to: 120, wide: 4.5, most: 512 }, true).mesh.renderOrder = 11; put(['lid'], g.lid, solid, { to: 50 }); put(['lid'], l.puffs, l.steam, { to: 90, wide: 3 }).mesh.renderOrder = 13; put(['lantern', 'whip'], l.hood, l.cone, { to: PLAIN, wide: 4.5 }).mesh.renderOrder = 14; }
+    if (fine) {
+      const g = leftovers();
+      put(['vending'], g.vending, solid, { to: far, shade, wide: 3 }, true); put(['site'], g.site, solid, { to: far, shade, wide: 4 }, true); put(['noentry'], g.noentry, solid, { to: far, wide: 2 }, true);
+      put(['bins'], g.bins, solid, { to: far * 0.7, shade, wide: 3 }); put(['scooter'], g.scooter, solid, { to: 50 }); put(['fungi'], g.fungi, solid, { to: 46 }); put(['fungi'], l.flies, l.fly, { to: 85, wide: 5 }).mesh.renderOrder = 14;
+    }
     for (const p of this.pieces.values()) this.plain(p);
     this.last.x = NaN;
   }
 
-  add(c: Chunk, key: string) { const p: Piece = { things: thingsOf(c), far: [] }; this.pieces.set(key, p); this.plain(p); this.last.x = NaN; }
+  add(c: Chunk, key: string) {
+    const { glows, light } = yardsOf(c), p: Piece = { things: thingsOf(c), yards: glows, far: [] };
+    if (glows.length) this.s.glow.add({ ...c, city: { ...c.city!, a: { ...c.city!.a, glow: light } } });
+    this.pieces.set(key, p); this.plain(p); this.last.x = NaN;
+  }
   /** What of a chunk is seen from afar. */
   private plain(p: Piece) {
-    const { things: t, far } = p, { trees, lights, own } = this, posts = new Float32Array([...t.lantern, ...t.whip, ...t.signal, ...t.mast, ...t.flagpole]);
-    for (const [list, shape, mat, above] of [[t.tree, trees.far, trees.picture, 26], [posts, lights.post, lights.stick, 9], [halosOf(t), lights.quad, lights.halo, 1]] as const) {
+    const { things: t, yards, far } = p, { trees, lights, own } = this, posts = new Float32Array([...t.lantern, ...t.whip, ...t.signal, ...t.mast, ...t.flagpole]);
+    for (const [list, shape, mat, above] of [[t.tree, trees.far, trees.picture, 26], [posts, lights.post, lights.stick, 9], [new Float32Array([...halosOf(t), ...yards]), lights.quad, lights.halo, 1]] as const) {
       if (!list.length) continue;
       const { geometry } = copies(shape.clone(), list), m = new Mesh(geometry, mat);
       geometry.boundingSphere = ball(list, above); m.onBeforeRender = (_r, _s, lens) => { own.uMirror.value = lens === own.lens ? 0 : 1; };

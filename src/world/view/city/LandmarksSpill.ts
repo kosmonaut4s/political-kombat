@@ -2,6 +2,8 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, ShaderMaterial } fro
 import type { Disposer } from '@/game/arenas/kit';
 import { GATE } from '../../city/places';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
+import { type Festival, FESTIVAL_GROUND } from './LandmarksFestival';
+import { uStill } from './shared';
 
 /** Squares of the ground (every five metres) around the gate that its floodlights reach. */
 const FROM = [24, 1], TO = [43, 20];
@@ -19,15 +21,18 @@ export function spill({ cx, cz, heights }: Chunk): BufferGeometry {
   return g;
 }
 
-/** Warm pools before every column, more of it inside the passages, and what comes out of the two houses. */
-export const spillLook = (d: Disposer): ShaderMaterial => d.add(new ShaderMaterial({
+/** Warm pools before every column, more of it inside the passages, and what comes out of the two houses. During the festival they have its colours. */
+export const spillLook = (d: Disposer, { gate, on }: Festival): ShaderMaterial => d.add(new ShaderMaterial({
+  uniforms: { uNow: gate, uFest: on, uStill },
   transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   vertexShader: 'varying vec2 vP; varying float vFar; void main(){ vP = uv; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vFar = -p.z; gl_Position = projectionMatrix * p; }',
   fragmentShader: `varying vec2 vP; varying float vFar;
+    ${FESTIVAL_GROUND}
     float outside( vec2 p, vec2 size ){ return length( max( abs( p ) - size, 0.0 ) ); }
     void main(){
       float gate = outside( vP, vec2( 15.0, 5.0 ) ), pools = 0.7 + 0.3 * cos( ( abs( vP.x ) - 3.715 ) * 1.095 );
       float l = exp( - gate * 0.42 ) * mix( 1.0, pools, smoothstep( 0.0, 1.5, gate ) ) + 0.35 * exp( - gate * 0.13 );
       l += 0.55 * exp( - outside( vec2( abs( vP.x ) - 25.6, vP.y - 14.0 ), vec2( 5.0, 8.6 ) ) * 0.55 );
-      gl_FragColor = vec4( vec3( 0.3, 0.135, 0.045 ) * l * exp( - vFar * vFar * 0.0000044 ), 1.0 ); }`,
+      vec3 c = vec3( 1.0, 0.45, 0.15 ) * ( 1.0 - uFest ); for ( int i = 0; i < 2; i ++ ) if ( uNow[ i ].z * uFest > 0.001 ) c += thrown( int( uNow[ i ].x + 0.5 ), uNow[ i ].y, vP ) * uNow[ i ].z * uFest;
+      gl_FragColor = vec4( 0.3 * c * l * exp( - vFar * vFar * 0.0000044 ), 1.0 ); }`,
 }));

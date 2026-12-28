@@ -63,7 +63,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         if ( vKind == 0 && gate ) c = c * 0.4 + vec3( 0.75, 0.4, 0.15 ) * side * exp( - mod( vAt.y - 16.0, 17.0 ) / 12.0 ) * ( vAt.y < 16.0 ? 0.12 : 0.8 );
         else if ( vKind == 0 && vAt.x < 1800.0 ) c *= 0.55;
         else if ( vKind == 2 ) c = mix( vec3( 0.62, 0.05, 0.06 ), vec3( 0.55, 0.52, 0.58 ), step( 0.5, fract( vAt.y / 19.0 ) ) ) * ( 0.3 + 0.5 * side );
-        else if ( vKind == 3 ) c = vec3( 0.02, 0.13, 0.14 ) * ( 0.2 + side * side ) + vec3( 0.0, 0.2, 0.28 ) * pow( 1.0 - abs( n.x ), 3.0 );
+        else if ( vKind == 3 ) c = vec3( 0.02, 0.13, 0.14 ) * ( 0.2 + side * side ) + vec3( 0.0, 0.2, 0.28 ) * pow( max( 1.0 - abs( n.x ), 0.0 ), 3.0 );
         else if ( vKind == 4 ) c = vec3( 0.2, 0.2, 0.32 ) * ( 0.25 + side ) + vec3( 0.35, 0.1, 0.4 ) * max( 0.0, - n.y ) + 0.25 * pow( max( 0.0, dot( n, normalize( vec3( -0.7, 0.55, 0.45 ) ) ) ), 12.0 );
         else if ( vKind == 5 ) c = vec3( 1.0, 0.56, 0.2 ) * vLit.z;
         else if ( vKind == 6 ) c = vec3( 0.02, 0.62, 1.0 ) * vLit.z;

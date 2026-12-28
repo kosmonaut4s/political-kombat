@@ -1,14 +1,17 @@
 import { AdditiveBlending, type BufferGeometry, Group, type Material, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { glowField } from '@/game/arenas/kitCity';
-import { BOARDS, GATE, type Place, REICHSTAG } from '../../city/places';
+import { BOARDS, CHANCELLERY, GATE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
 import { far, farLook } from './LandmarksFar';
+import { Festival } from './LandmarksFestival';
 import { gate } from './LandmarksGate';
-import { landmarkLook } from './LandmarksLook';
+import { landmarkLook, weather } from './LandmarksLook';
+import { chancellery, signalTower, warMemorial } from './LandmarksPlain';
 import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksReichstag';
 import { spill, spillLook } from './LandmarksSpill';
+import { MAST, mast, tent, tentLook } from './LandmarksTent';
 import type { Frame, Layer, Shared } from './shared';
 
 const at = ({ x, z, turn }: Place, a: number, y: number, b: number): [number, number, number] => [x + Math.cos(turn) * a + Math.sin(turn) * b, y, z - Math.sin(turn) * a + Math.cos(turn) * b];
@@ -26,9 +29,13 @@ export class Landmarks implements Layer {
   private readonly root = new Group();
   private readonly eye = { value: new Vector3() };
   private readonly look;
+  /** the same stone for the two buildings on which the festival of lights plays */
+  private readonly shown;
+  private readonly festival: Festival;
   private readonly glass;
   private readonly cloth;
   private readonly warm;
+  private readonly sails;
   private readonly horizon: Mesh;
   /** what is loaded, and how to get rid of it */
   private readonly there = new Map<string, { c: Chunk; group: Group; d: Disposer }>();
@@ -41,7 +48,8 @@ export class Landmarks implements Layer {
     const { d, root } = this;
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
-    this.look = landmarkLook(d, s); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d); this.sharpen();
+    const stone = weather(d); this.festival = new Festival(d, s); root.add(this.festival.flying);
+    this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
     this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye)); this.horizon.frustumCulled = false; root.add(this.horizon);
     root.add(glowField(d, [
       ...[-12.3, -6.6, 0, 6.6, 12.3].map((a) => ({ at: at(GATE, a, 4.2, 0), color: '#ff9a3c', size: a ? 11 : 14, power: 0.2 })),
@@ -55,7 +63,7 @@ export class Landmarks implements Layer {
     let g = this.models.get(name); if (!g) this.models.set(name, g = make(this.fine));
     return g;
   }
-  private sharpen() { this.look.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; this.look.needsUpdate = true; }
+  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
 
   quality(s: Shared) {
     const fine = s.q.id !== 'LOW';
@@ -70,14 +78,18 @@ export class Landmarks implements Layer {
   add(c: Chunk, key: string) {
     const group = new Group(), d = new Disposer(), put = (g: BufferGeometry, m: Material, p: Place, y = 0, shade = false) => { const o = new Mesh(d.add(g), m); o.position.set(p.x, y, p.z); o.rotation.y = p.turn; o.castShadow = o.receiveShadow = shade; group.add(o); return o; };
     if (within(c, GATE)) {
-      put(this.model('gate', gate), this.look, GATE, 0, true);
+      put(this.model('gate', gate), this.shown.gate, GATE, 0, true);
       this.spilt = [put(spill(c), this.warm, { x: 0, z: 0, turn: 0 })];
     }
     if (within(c, REICHSTAG)) {
-      put(this.model('reichstag', reichstag), this.look, REICHSTAG, 0, true); put(this.model('glass', domeGlass), this.glass, REICHSTAG).renderOrder = 2; put(this.model('flags', flags), this.cloth, REICHSTAG);
+      put(this.model('reichstag', reichstag), this.shown.house, REICHSTAG, 0, true); put(this.model('glass', domeGlass), this.glass, REICHSTAG).renderOrder = 2; put(this.model('flags', flags), this.cloth, REICHSTAG);
       const map = canvasTexture(d, 1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '700 50px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DEM DEUTSCHEN VOLKE', w / 2, h / 2 + 2, w - 40); });
       put(new PlaneGeometry(24, 1.5).translate(0.14, 25.95, 49.03), d.add(new MeshBasicMaterial({ map, color: '#ffc27a', transparent: true, depthWrite: false, blending: AdditiveBlending })), REICHSTAG);
     }
+    if (within(c, WAR_MEMORIAL)) put(this.model('war memorial', warMemorial), this.look, WAR_MEMORIAL, 0, true);
+    if (within(c, CHANCELLERY)) put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true);
+    if (within(c, SIGNAL_TOWER)) put(this.model('signal tower', signalTower), this.look, SIGNAL_TOWER, 0, true);
+    if (within(c, MAST)) { put(this.model('tent', tent), this.sails, MAST, 0); put(this.model('mast', mast), this.look, MAST); }
     for (const b of BOARDS) if (within(c, b)) {
       const quiet = isQuiet(b), y = groundAt(c, b.x, b.z);
       put(this.model(quiet ? 'plain stele' : 'stele', () => stele(quiet)), this.look, b, y, true); put(this.model('screen', screen), screenLook(d, b), b, y);
@@ -89,7 +101,7 @@ export class Landmarks implements Layer {
     t.d.dispose(); t.group.removeFromParent(); this.there.delete(key);
     if (within(t.c, GATE)) this.spilt = [];
   }
-  update({ lens }: Frame) { this.eye.value.copy(lens.position); }
+  update(f: Frame) { this.eye.value.copy(f.lens.position); this.festival.update(f); }
   /** The light on the ground lies in the mirror itself. */
   hidden() { return this.spilt; }
   dispose() {

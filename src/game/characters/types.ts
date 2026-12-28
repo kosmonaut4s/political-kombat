@@ -64,6 +64,9 @@ export interface SculptLook {
   hands: HandLook;
 }
 
+/** Figure whose file brings its own materials along (public/assets/heroes, tools/characters/heroes). */
+export interface OwnLook { own: true; glasses?: undefined }
+
 /** Fictional gameplay values from 1 to 10. They do not rate the real people. */
 export interface CharacterStats {
   health: number;
@@ -106,7 +109,7 @@ export interface CharacterConfig {
   accent: string;
   accent2: string;
   model: string;
-  look: CharacterLook | SculptLook;
+  look: CharacterLook | SculptLook | OwnLook;
   outfits: Outfit[];
   stats: CharacterStats;
   /** neutral, forward/back, down */

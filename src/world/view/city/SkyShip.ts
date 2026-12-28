@@ -1,7 +1,8 @@
-import { BoxGeometry, type BufferGeometry, type Color, CylinderGeometry, Float32BufferAttribute, LatheGeometry, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2 } from 'three';
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2 } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { merged, plate } from '@/game/arenas/kitCity';
 import type { QualityProfile } from '@/game/rendering/quality';
+import type { Shared } from './shared';
 
 /** One line each, at most so long that it fits into a row of the picture. */
 const NEWS = [
@@ -15,14 +16,14 @@ const NEWS = [
   'IHRE MEINUNG IST UNS WICHTIG. BITTE BLEIBEN SIE IN DER LEITUNG',
 ];
 const LONG = 96, THICK = 12.5, ROW = 64;
-/** The round it flies between the park behind the gate and Potsdamer Platz: middle, half of its width and length, height, and radians per second. It never comes near the memorial. */
-const ROUND = { x: -450, z: 720, rx: 190, rz: 330, y: 172, turn: 0.034 };
+/** The round it flies high over the park: middle, half of its width and length, height, and radians per second. It stays more than 400 metres away from the memorial and is dark for whoever stands there; whoever starts before the gate sees it pass the moon. */
+const ROUND = { x: -800, z: 380, rx: 160, rz: 360, y: 276, turn: 0.03 }, LARGE = 1.5;
 
 /** An airship with news from the administration on both sides. */
 export class SkyShip {
   readonly mesh: Mesh;
 
-  constructor(d: Disposer, uTime: { value: number }, uHaze: { value: Color }) {
+  constructor(d: Disposer, { uTime, uCalm, uHaze }: Shared['uniforms']) {
     const paint = (g: BufferGeometry, k: number) => g.setAttribute('uv', new Float32BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 2 }, (_, i) => (i % 2 ? 0 : k)), 2));
     // nose towards +x
     const hull = new LatheGeometry(Array.from({ length: 23 }, (_, i) => { const t = 1 - i / 22; return new Vector2(THICK * Math.max(0, Math.sin(Math.PI * t ** 0.86)) ** 0.62, (0.5 - t) * LONG); }), 28).rotateZ(-Math.PI / 2);
@@ -35,11 +36,11 @@ export class SkyShip {
     });
     news.minFilter = LinearMipmapLinearFilter;
     this.mesh = new Mesh(d.add(merged([paint(hull, 0), ...fins, ...cabin, ...engines])), d.add(new ShaderMaterial({
-      uniforms: { uTime, uHaze, uNews: { value: news } },
+      uniforms: { uTime, uCalm, uHaze, uNews: { value: news } },
       vertexShader: 'varying vec3 vAt, vN, vTo; varying float vPart; void main() { vAt = position; vPart = uv.x; vN = mat3( modelMatrix ) * normal; vec4 p = modelMatrix * vec4( position, 1.0 ); vTo = p.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: /* glsl */`varying vec3 vAt, vN, vTo; varying float vPart; uniform sampler2D uNews; uniform float uTime; uniform vec3 uHaze;
+      fragmentShader: /* glsl */`varying vec3 vAt, vN, vTo; varying float vPart; uniform sampler2D uNews; uniform float uTime, uCalm; uniform vec3 uHaze;
         void main() {
-          vec3 n = normalize( vN ), v = normalize( vTo ); float d = length( vTo ), rim = pow( 1.0 - abs( dot( n, v ) ), 3.0 );
+          vec3 n = normalize( vN ), v = normalize( vTo ); float d = length( vTo ), rim = pow( max( 0.0, 1.0 - abs( dot( n, v ) ) ), 3.0 );
           // lit by the city from below and by the moon from the west
           vec3 c = vec3( 0.1, 0.1, 0.14 ) * ( vec3( 0.5, 0.12, 0.42 ) * ( 0.5 - 0.5 * n.y ) * 1.2 + vec3( 0.2, 0.25, 0.5 ) * max( 0.0, dot( n, vec3( -0.7, 0.5, 0.45 ) ) ) ) + vec3( 0.06, 0.05, 0.13 ) * rim, light = vec3( 0.0 );
           if ( vPart < 0.5 ) {
@@ -61,14 +62,15 @@ export class SkyShip {
           } else if ( vPart > 2.5 ) light = vec3( 0.1, 0.8, 1.4 );
           else if ( vPart > 1.5 && abs( n.y ) < 0.5 ) light = vec3( 1.0, 0.6, 0.28 ) * 1.1 * step( 0.18, fract( vAt.x * 0.62 ) );
           float clear = exp( - d * d * 0.8e-6 );
-          gl_FragColor = vec4( mix( uHaze * 1.6, c, clear ) + light * exp( - d * 0.0007 ), 1.0 );
+          gl_FragColor = vec4( mix( uHaze * 1.6, c, clear ) + light * exp( - d * 0.0007 ) * ( 1.0 - uCalm ), 1.0 );
         }`,
     })));
+    this.mesh.scale.setScalar(LARGE);
   }
   /** Level of the picture: the letters are the same everywhere, only how sharp they are from the side changes. */
   quality(q: QualityProfile) { const m = this.mesh.material as ShaderMaterial, t = m.uniforms.uNews.value as { anisotropy: number; needsUpdate: boolean }; if (t.anisotropy !== q.anisotropy) { t.anisotropy = q.anisotropy; t.needsUpdate = true; } }
   update(time: number) {
-    const { x, z, rx, rz, y, turn } = ROUND, a = time * turn - 2.6, c = Math.cos(a), s = Math.sin(a);
+    const { x, z, rx, rz, y, turn } = ROUND, a = time * turn + 0.45, c = Math.cos(a), s = Math.sin(a);
     this.mesh.position.set(x + c * rx, y + Math.sin(time * 0.11) * 3, z + s * rz); this.mesh.rotation.y = Math.atan2(-c * rz, -s * rx);
   }
 }

@@ -14,7 +14,7 @@ import { WORLD_IDS } from '@/game/effects/world/moves';
 import { input } from '@/game/input/InputManager';
 import { Rollback } from '@/game/net/Rollback';
 import type { NetTransport } from '@/game/net/transport';
-import { FightView } from '@/game/rendering/FightView';
+import { type FightHost, FightView } from '@/game/rendering/FightView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { giveBack, lend, SkillLab } from './SkillLab';
 
@@ -40,7 +40,7 @@ export interface FightObserver {
   onFrame(s: MatchState, events: SimEvent[]): void;
   onOver(s: MatchState): void;
 }
-export interface SessionOptions { feel: CameraFeel; reducedMotion: boolean; onProgress?(ratio: number, label: string): void }
+export interface SessionOptions { feel: CameraFeel; reducedMotion: boolean; /** the fight takes place in this world instead of its arena */ host?: FightHost; onProgress?(ratio: number, label: string): void }
 
 const FRAME = 1000 / 60;
 const ATTACKS = Btn.LP | Btn.HP | Btn.LK | Btn.HK | Btn.SPECIAL | Btn.GRAB;
@@ -59,6 +59,8 @@ export class FightSession {
   observer: FightObserver | null = null;
   view!: FightView;
   paused = false;
+  /** how fast the fight runs, 1 = as it should; slow motion of the admin cheats, never online */
+  pace = 1;
   private prev: MatchState;
   private ai: (AiController | null)[];
   private gr: GameRenderer;
@@ -80,6 +82,8 @@ export class FightSession {
   private stalled = false;
   /** Training: while it is open, the skill lab decides when the simulation takes a step. */
   lab: SkillLab | null = null;
+  /** Presses the buttons of the human player until it gives null (a demonstration); never asked in an online fight. */
+  script: ((s: MatchState, who: 0 | 1) => number | null) | null = null;
   /** last masks, shown by the input display in training */
   readonly inputs: [number, number] = [0, 0];
 
@@ -112,7 +116,7 @@ export class FightSession {
     const { players, arena } = this.config; this.calm = o.reducedMotion;
     audio.voices(this.configs.map((c) => c.voice)); audio.prepare(getArena(arena).music);
     this.view = await FightView.create(this.gr, {
-      arena, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
+      arena, host: o.host, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
       fighters: [{ cfg: this.configs[0], def: this.env.def[0], outfit: players[0].outfit }, { cfg: this.configs[1], def: this.env.def[1], outfit: players[1].outfit }],
       sound: (id, gain, pan, rate) => audio.play(id, { gain, pan, rate }),
     });
@@ -171,7 +175,15 @@ export class FightSession {
 
   private mask(i: 0 | 1, human: [number, number]): number {
     const p = this.config.players[i];
-    if (p.control === 'human') return human[i];
+    if (p.control === 'human') {
+      // when two of them play it is the first one
+      if (this.script && (i === 0 || this.config.players[0].control !== 'human')) {
+        const buttons = this.script(this.state, i);
+        if (buttons !== null) return buttons;
+        this.script = null;
+      }
+      return human[i];
+    }
     if (p.control === 'cpu' || this.dummy === 'cpu') return this.ai[i]!.next(this.state, i, this.env);
     return this.partner(this.state, i);
   }
@@ -257,12 +269,13 @@ export class FightSession {
     this.work = performance.now() - from;
   };
   private picture(now: number) {
-    const ms = Math.min(100, now - this.last);
+    // a picture that began before the pause ended is older than its end, and going back in time leaves the camera without a place
+    const ms = Math.max(0, Math.min(100, now - this.last));
     this.last = now;
     if (this.lab) { this.lab.aspect = this.gr.aspect; if (this.lab.run(ms / 1000)) this.view.draw(); return; }
-    let scale = 1;
+    let scale = this.pace;
     if (this.config.online) scale = 1; // both machines must advance at the same rate
-    else if (this.slow > 0) { this.slow -= ms / 1000; scale = this.slowScale + (1 - this.slowScale) * Math.max(0, 1 - this.slow * 5) ** 2; }
+    else if (this.slow > 0) { this.slow -= ms / 1000; scale *= this.slowScale + (1 - this.slowScale) * Math.max(0, 1 - this.slow * 5) ** 2; }
     const frames = (ms / FRAME) * scale;
     this.acc += frames;
     let n = 0;
@@ -275,14 +288,15 @@ export class FightSession {
   redraw() { this.view.render(this.prev, this.state, 1, 0, 0); }
 
   dispose() {
-    this.disposed = true; this.gr.onResize = null;
+    this.disposed = true;
     if (this.config.online && this.netHandlers) {
       const t = this.config.online.transport;
       if (t.onInput === this.netHandlers.onInput) t.onInput = null;
       if (t.onCheck === this.netHandlers.onCheck) t.onCheck = null;
     }
     cancelAnimationFrame(this.raf);
-    input.end();
+    // one that has never started has taken neither of them, and somebody else may have them by now
+    if (this.raf) { this.gr.onResize = null; input.end(); }
     this.view?.dispose();
   }
 }

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { translate } from '@/i18n';
 import { ARENAS } from '@/game/arenas';
@@ -6,10 +7,14 @@ import { ULTIMATES } from '@/game/characters/ultimates';
 import { WORLD_MOVES } from '@/game/effects/world/moves';
 import { STORY, STORY_TITLE } from '@/game/modes/story';
 import { defaultSettings, sanitizeSettings } from '@/store/settings';
+import { RESULTS } from '@/world/cinema/results';
+import { ARRIVAL, FINALE, meeting, SIGHTS } from '@/world/cinema/scenes';
+import { BOARDS } from '@/world/city/places';
+import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
 /** Display text that is the same word in English. */
-const SAME = new Set(['Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
+const SAME = new Set(['Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'ZWEITSTIMME', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
 
 describe('language setting', () => {
   it('defaults to German, also for settings stored before the language existed', () => {
@@ -62,5 +67,15 @@ describe('English coverage of the game data', () => {
     check('arena', ARENAS.flatMap((a) => [a.name, a.place, a.description, a.light]));
     check('story', [STORY_TITLE, ...STORY.flatMap((c) => [c.title, c.twist?.label, ...c.before, ...c.after])]);
     check('lab', Object.values(WORLD_MOVES).flatMap((m) => [m.title, m.note]));
+    check('rivals', [CALM_TEXT, ...[PARTNER, ...RIVALS].map((r) => r.why)]);
+  });
+  it('films and famous places of Berlin', () => {
+    check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id))].flatMap((s) => s.text));
+    check('result', Object.values(RESULTS).flatMap((r) => [r.won, r.lost]));
+    check('board', BOARDS.flatMap((b) => [b.title, b.text]));
+  });
+  it('everything the interface says', () => {
+    const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));
+    for (const f of files) check(f, [...readFileSync(`src/${f}`, 'utf8').matchAll(/\btr?\(\s*'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1].replace(/\\'/g, "'")));
   });
 });

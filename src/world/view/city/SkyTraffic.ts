@@ -1,14 +1,18 @@
-import { AdditiveBlending, BoxGeometry, type BufferGeometry, CatmullRomCurve3, CircleGeometry, type Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, CatmullRomCurve3, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, MathUtils, Mesh, ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { merged } from '@/game/arenas/kitCity';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { Rng } from '@/utils/random';
-import type { Frame } from './shared';
+import { NEON } from '../../city/format';
+import { paintLook, writing } from './CarsLook';
+import { bodies } from './CarsShape';
+import { KIND } from './CarsTraffic';
+import { type Frame, type Shared, uStill } from './shared';
 import { NEON_GLSL } from './SkyDome';
+import { Copies, flight, FLYER, LAMP_GLSL, LYING_GLSL, SkyDrones } from './SkyDrones';
 
 type P3 = [number, number, number];
-/** A way through the air: metres per second, metres between two of them, metres to the right of the middle. A ring is flown one way only. */
-interface Lane { way: P3[]; speed: number; gap: number; side: number; drones?: boolean; ring?: boolean }
+/** A way through the air: metres per second, metres between two of them, metres to the right of the middle. A ring is flown one way only. Drones have stops: a share of the way, and how many metres they sink there. */
+interface Lane { way: P3[]; speed: number; gap: number; side: number; drones?: readonly number[]; stops?: readonly (readonly [at: number, sink: number])[]; ring?: boolean }
 
 /**
  * The lanes follow the streets below them. Over the memorial for the murdered Jews of Europe (x -200..70, z 485..645) nobody flies: the lane along
@@ -27,162 +31,165 @@ const LANES: readonly Lane[] = [
   // the fast ones: from Potsdamer Platz to the main station, and along the Spree
   { way: [[-60, 126, 2200], [-171, 126, 1050], [-480, 124, -100], [-645, 126, -678], [-820, 134, -1700]], speed: 38, gap: 105, side: 9 },
   { way: [[-2300, 78, -160], [-1000, 74, -110], [-560, 74, -330], [-120, 74, -110], [500, 74, -205], [2300, 84, -420]], speed: 24, gap: 100, side: 8 },
-  // parcels
-  { way: [[-1100, 29, 386], [-82, 30, 305], [500, 29, 258], [900, 29, 226]], speed: 8, gap: 58, side: 17, drones: true },
-  { way: [[-470, 30, -15], [-265, 30, -15], [-258, 30, 185], [-470, 30, 195]], speed: 7, gap: 64, side: 0, drones: true, ring: true },
-  { way: [[-50, 42, 988], [-10, 42, 1030], [-50, 42, 1072], [-92, 42, 1030]], speed: 6, gap: 44, side: 0, drones: true, ring: true },
+  // drones: along Unter den Linden with a delivery on Pariser Platz, around the lawn before the Reichstag, around Leipziger Platz
+  { way: [[-1100, 29, 386], [-82, 30, 305], [500, 29, 258], [900, 29, 226]], speed: 8, gap: 58, side: 17, drones: [FLYER.parcel, FLYER.film, FLYER.parcel, FLYER.sign], stops: [[0.34, 0], [0.527, 16], [0.68, 0], [0.84, 0]] },
+  { way: [[-470, 30, -15], [-265, 30, -15], [-258, 30, 185], [-470, 30, 195]], speed: 7, gap: 64, side: 0, drones: [FLYER.parcel, FLYER.film, FLYER.sign], stops: [[0.12, 17], [0.62, 0]], ring: true },
+  { way: [[-50, 42, 988], [-10, 42, 1030], [-50, 42, 1072], [-92, 42, 1030]], speed: 6, gap: 44, side: 0, drones: [FLYER.film, FLYER.parcel], stops: [[0.25, 0], [0.75, 0]], ring: true },
 ];
 
-const CAR = 0, DRONE = 1, BEACON = 2;
-/** Bodies are only drawn this near, and at most so many of them; further away there are only lights. They shrink on the last metres. */
+/** Bodies of cars are only drawn this near, and at most so many of them; further away there are only lights. They come and go on the last metres. */
 const NEAR = 340, BODIES = 64, LAST = 60;
-interface Flyer { path: Float32Array; length: number; speed: number; from: number; side: number; ring: boolean; rise: number }
+/** Dark paint, so that the city shows in it; the first is that of the taxis. */
+const PAINT = [[0.46, 0.39, 0.25], [0.05, 0.035, 0.12], [0.02, 0.07, 0.09], [0.11, 0.012, 0.03], [0.02, 0.022, 0.035], [0.13, 0.14, 0.17]] as const;
+/** Everything along a way is metres for a car and seconds for a drone, see `flight`. */
+interface Flyer { path: Float32Array; length: number; speed: number; from: number; side: number; ring: boolean; rise: number; kind: number }
 
-/** Which part of the body it is goes into u, and what it belongs to into v. */
-const part = (g: BufferGeometry, paint: number, kind: number): BufferGeometry => { const n = g.attributes.position.count; return g.setAttribute('uv', new Float32BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => (i % 2 ? kind : paint)), 2)); };
-/** A box with a smaller upper side that is moved to the back. */
-function wedge(w: number, h: number, l: number, top: number, long: number, back: number): BufferGeometry {
-  const g = new BoxGeometry(w, h, l), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * top, p.getY(i), p.getZ(i) * long - back);
-  g.computeVertexNormals();
-  return g;
-}
-/** The dark bodies of both kinds in one, looking along +z. The shader leaves out what is not meant. */
-function bodies(): BufferGeometry {
-  const out = [part(wedge(1.9, 0.5, 4.7, 0.94, 0.9, 0.1), 0, CAR), part(wedge(1.94, 0.3, 4.3, 0.98, 1.06, 0).rotateZ(Math.PI).translate(0, -0.38, 0), 3, CAR), part(wedge(1.6, 0.52, 2.7, 0.72, 0.5, 0.25).translate(0, 0.5, -0.25), 1, CAR), part(new CircleGeometry(0.3, 8).rotateX(Math.PI / 2).translate(0, -0.545, 0), 2, CAR), part(new BoxGeometry(1.7, 0.07, 0.06).translate(0, 0.08, -2.36), 4, CAR)];
-  for (const x of [-1, 1]) { out.push(part(wedge(0.07, 0.5, 0.8, 1, 0.5, 0.2).translate(x * 0.86, 0.45, -1.9), 3, CAR)); out.push(part(new BoxGeometry(0.05, 0.05, 1.7).translate(x * 0.95, -0.36, 0), 2, CAR), part(new BoxGeometry(0.42, 0.09, 0.08).translate(x * 0.6, -0.04, 2.32), 7, CAR)); for (const z of [-1.5, 1.45]) out.push(part(new CylinderGeometry(0.44, 0.36, 0.34, 6, 1, true).translate(x * 1.06, -0.36, z), 3, CAR), part(new CircleGeometry(0.29, 7).rotateX(Math.PI / 2).translate(x * 1.06, -0.46, z), 2, CAR)); }
-  out.push(part(wedge(0.8, 0.34, 1.1, 0.7, 0.7, 0).translate(0, 0.1, 0), 0, DRONE), part(new BoxGeometry(0.8, 0.6, 0.8).translate(0, -0.45, 0), 5, DRONE), part(new BoxGeometry(0.82, 0.08, 0.82).translate(0, -0.42, 0), 2, DRONE));
-  for (const a of [0.7, 2.44]) out.push(part(new BoxGeometry(0.1, 0.08, 3).rotateY(a).translate(0, 0.16, 0), 3, DRONE));
-  for (const x of [-0.97, 0.97]) for (const z of [-1.15, 1.15]) out.push(part(new CylinderGeometry(0.07, 0.07, 0.2, 3, 1, true).translate(x, 0.24, z), 3, DRONE), part(new CircleGeometry(0.62, 8).rotateX(Math.PI / 2).translate(x, 0.33, z), 6, DRONE));
-  return merged(out);
+/** Seconds before and after now that say where a drone is pushed, and how many of its places that are. */
+const PUSH = 0.8, AWAY = 8;
+const A = new Float64Array(3), B = new Float64Array(3), C = new Float64Array(3);
+/** Place number k of n on a way; k need not be a whole number. */
+function place(path: Float32Array, n: number, ring: boolean, k: number, out: Float64Array) {
+  k = ring ? ((k % n) + n) % n : Math.max(0, Math.min(n, k)); const i = Math.min(n - 1, Math.floor(k)), t = k - i, j = i * 3;
+  for (let q = 0; q < 3; q++) out[q] = path[j + q] + (path[j + 3 + q] - path[j + q]) * t;
 }
 
-/** Hover cars and parcel drones over the streets, and the red lamps on top of the towers. Close ones have a body, all of them lights and a trail. */
+/** Hover cars and drones over the streets, and the red lamps on top of the towers. Close ones have a body, all of them lights. */
 export class SkyTraffic {
-  readonly lights: Mesh; readonly bodies: Mesh;
+  readonly lights: Mesh; readonly bodies = new Group();
   private readonly flyers: Flyer[] = [];
   private readonly at: Float32Array; private readonly go: Float32Array; private readonly look: Float32Array;
-  private readonly nearAt = new Float32Array(BODIES * 4); private readonly nearGo = new Float32Array(BODIES * 3); private readonly nearLook = new Float32Array(BODIES * 4);
-  private readonly changed: InstancedBufferAttribute[]; private readonly changedNear: InstancedBufferAttribute[];
-  private readonly flying = new InstancedBufferGeometry(); private readonly near = new InstancedBufferGeometry();
+  private readonly changed: InstancedBufferAttribute[];
+  private readonly flying = new InstancedBufferGeometry(); private readonly cars: Copies; private readonly drones: SkyDrones; private readonly paint: ShaderMaterial;
   private count = 0; private most = BODIES; private reach = NEAR;
 
-  constructor(d: Disposer, uTime: { value: number }, uHaze: { value: Color }, private readonly beacons: P3[]) {
-    const rng = new Rng(1237), flyers: { f: Flyer; look: number[] }[] = [];
-    for (const { way, speed, gap, side, drones, ring = false } of LANES) {
-      const curve = new CatmullRomCurve3(way.map((p) => new Vector3(...p)), ring, 'centripetal'), length = curve.getLength(), n = Math.ceil(length / 14), path = new Float32Array(curve.getSpacedPoints(n).flatMap((p) => p.toArray()));
-      for (const dir of ring ? [1] : [1, -1]) for (let s = 0; s < length - gap * 0.5; s += gap) flyers.push({
-        f: { path, length, speed: speed * dir, from: s + rng.range(-0.28, 0.28) * gap, side: side + rng.range(-0.8, 0.8), ring, rise: (dir > 0 ? 0 : 3.2) + rng.range(-1, 1) },
-        look: [drones ? DRONE : CAR, drones ? rng.range(0.9, 1.3) : rng.chance(0.14) ? rng.range(1.5, 1.9) : rng.range(0.9, 1.15), rng.pick(drones ? [1, 4, 4] : [0, 0, 1, 1, 2, 3]), rng.next()],
-      });
+  constructor(d: Disposer, uniforms: Shared['uniforms'], private readonly beacons: P3[]) {
+    const { uTime, uCalm } = uniforms, rng = new Rng(1237), flyers: { f: Flyer; look: number[] }[] = [];
+    for (const { way, speed, gap, side, drones, stops = [], ring = false } of LANES) {
+      const curve = new CatmullRomCurve3(way.map((p) => new Vector3(...p)), ring, 'centripetal'), metres = curve.getLength();
+      const { path, seconds: length } = drones ? flight(curve, speed, ring, stops) : { path: new Float32Array(curve.getSpacedPoints(Math.ceil(metres / 14)).flatMap((p) => p.toArray())), seconds: metres };
+      // drones wait at their stops, so none may come too soon after another, not even where the way begins again
+      const each = drones ? metres / Math.round(metres / gap) : gap;
+      for (const dir of ring ? [1] : [1, -1]) for (let s = 0; s < metres - each * 0.5; s += each) {
+        const kind = drones ? rng.pick(drones) : FLYER.car, from = ((s + (drones ? rng.range(-0.1, 0.1) : rng.range(-0.28, 0.28)) * each) / metres) * length;
+        flyers.push({ f: { path, length, speed: (drones ? 1 : speed) * dir, from, side: side + rng.range(-0.8, 0.8), ring, rise: (dir > 0 ? 0 : 3.2) + rng.range(-1, 1), kind }, look: [kind, drones ? rng.range(0.94, 1.06) : 1, drones ? rng.int(3) : rng.pick([0, 0, 1, 1, 2, 3]), rng.next()] });
+      }
     }
     // mixed, so that a level with fewer of them simply takes the first ones
     for (let i = flyers.length - 1; i > 0; i--) { const k = rng.int(i + 1); [flyers[i], flyers[k]] = [flyers[k], flyers[i]]; }
     this.flyers = flyers.map((f) => f.f);
     const b = beacons.length, n = b + flyers.length;
-    this.at = new Float32Array(n * 4); this.go = new Float32Array(n * 3);
-    this.look = new Float32Array([...beacons.flatMap(() => [BEACON, 1, 5, rng.next()]), ...flyers.flatMap((f) => f.look)]);
-    for (const [i, p] of beacons.entries()) this.at.set([...p, 1], i * 4);
-    const moving = (g: InstancedBufferGeometry, at: Float32Array, go: Float32Array, look: Float32Array) => {
-      const list = [new InstancedBufferAttribute(at, 4), new InstancedBufferAttribute(go, 3), new InstancedBufferAttribute(look, 4)];
-      for (const [k, name] of ['aAt', 'aGo', 'aLook'].entries()) g.setAttribute(name, list[k].setUsage(DynamicDrawUsage));
-      d.add(g); return list;
-    };
-    this.changed = moving(this.flying, this.at, this.go, this.look).slice(0, 2); this.changedNear = moving(this.near, this.nearAt, this.nearGo, this.nearLook);
-    const body = d.add(bodies());
-    for (const name of ['position', 'normal', 'uv']) this.near.setAttribute(name, body.attributes[name]);
-    this.bodies = new Mesh(this.near, d.add(new ShaderMaterial({
-      uniforms: { uHaze }, side: DoubleSide,
-      vertexShader: /* glsl */`attribute vec4 aAt, aLook; attribute vec3 aGo; varying vec3 vN, vTo; varying vec2 vPaint; varying vec3 vHue; ${NEON_GLSL}
-        void main() {
-          vPaint = vec2( uv.x, aLook.w ); vHue = NEON[ int( aLook.z + 0.5 ) ];
-          vec3 r = normalize( cross( vec3( 0.0, 1.0, 0.0 ), aGo ) ), u = cross( aGo, r );
-          vec4 p = modelMatrix * vec4( aAt.xyz + ( r * position.x + u * position.y + aGo * position.z ) * aLook.y * aAt.w, 1.0 );
-          vN = r * normal.x + u * normal.y + aGo * normal.z; vTo = p.xyz - cameraPosition;
-          gl_Position = abs( uv.y - aLook.x ) > 0.5 ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * p;
-        }`,
-      fragmentShader: /* glsl */`varying vec3 vN, vTo; varying vec2 vPaint; varying vec3 vHue; uniform vec3 uHaze;
-        void main() {
-          vec3 n = normalize( vN ), v = normalize( vTo ); if ( dot( n, v ) > 0.0 ) n = - n;
-          float rim = pow( 1.0 - max( 0.0, - dot( n, v ) ), 3.0 ), d = length( vTo );
-          vec3 paint = mix( vec3( 0.045, 0.05, 0.07 ), vHue * 0.12, step( 0.6, vPaint.y ) ), around = mix( vec3( 0.75, 0.24, 0.6 ), vec3( 0.16, 0.22, 0.5 ), 0.5 + 0.5 * n.y ), c = paint * around + around * rim * 0.12;
-          if ( vPaint.x > 6.5 ) c = vec3( 1.6, 1.8, 2.2 );
-          else if ( vPaint.x > 5.5 ) c = vec3( 0.05, 0.06, 0.09 );
-          else if ( vPaint.x > 4.5 ) c = vec3( 0.2, 0.13, 0.07 ) * around;
-          else if ( vPaint.x > 3.5 ) c = vec3( 1.7, 0.05, 0.08 );
-          else if ( vPaint.x > 2.5 ) c = vec3( 0.02 ) * around + around * rim * 0.05;
-          else if ( vPaint.x > 1.5 ) c = vHue * 1.7;
-          else if ( vPaint.x > 0.5 ) c = vec3( 0.01, 0.012, 0.02 ) + vec3( 0.2, 0.3, 0.55 ) * rim + vec3( 0.12, 0.07, 0.03 ) * step( 0.5, fract( vPaint.y * 9.0 ) );
-          gl_FragColor = vec4( mix( uHaze, c, exp( - d * d * 4.41e-6 ) ), 1.0 );
-        }` })));
-    // lamp in front, lamp behind, trail, glow below; the number of the part is in z
+    this.at = new Float32Array(n * 4); this.go = new Float32Array(n * 4);
+    this.look = new Float32Array([...beacons.flatMap(() => [FLYER.beacon, 1, 5, rng.next()]), ...flyers.flatMap((f) => f.look)]);
+    for (const [i, p] of beacons.entries()) { this.at.set([...p, 1], i * 4); this.go[i * 4 + 2] = 1; }
+    const list = [this.at, this.go, this.look].map((a) => new InstancedBufferAttribute(a, 4)); d.add(this.flying);
+    for (const [k, name] of ['aAt', 'aGo', 'aLook'].entries()) this.flying.setAttribute(name, list[k].setUsage(DynamicDrawUsage));
+    this.changed = list.slice(0, 2);
+
+    // the same body and paint as in the streets below; the look only asks for the uniforms
+    const [{ shape }, ...rest] = bodies(); for (const o of rest) o.shape.dispose();
+    this.paint = d.add(paintLook({ uniforms } as Shared, writing(d))); this.cars = new Copies(d, shape, this.paint, ['iAt', 'iTilt', 'iPaint', 'iNeon'], BODIES);
+    this.drones = new SkyDrones(d, uniforms); this.bodies.add(this.cars.mesh, ...this.drones.meshes);
+
+    // four squares, the number is in z. A car: lamp in front, lamp behind, trail, glow below. A drone: left, right, search light, behind.
     const quads = new Float32Array([0, 1, 2, 3].flatMap((k) => [-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k]));
     this.flying.setAttribute('position', new Float32BufferAttribute(quads, 3)); this.flying.setIndex([0, 1, 2, 3].flatMap((k) => [0, 1, 2, 0, 2, 3].map((i) => i + k * 4)));
     this.lights = new Mesh(this.flying, d.add(new ShaderMaterial({
-      uniforms: { uTime }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-      vertexShader: /* glsl */`attribute vec4 aAt, aLook; attribute vec3 aGo; varying vec2 vUv; varying vec3 vC; varying float vTrail; uniform float uTime; ${NEON_GLSL}
+      uniforms: { uTime, uCalm, uStill }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      vertexShader: /* glsl */`attribute vec4 aAt, aGo, aLook; varying vec2 vUv; varying vec3 vC; varying float vTrail; uniform float uTime, uCalm, uStill; ${NEON_GLSL} ${LYING_GLSL} ${LAMP_GLSL}
         void main() {
-          int part = int( position.z + 0.5 ); bool drone = aLook.x > 0.5, beacon = aLook.x > 1.5;
+          int part = int( position.z + 0.5 ), kind = int( aLook.x + 0.5 ); bool drone = kind > ${FLYER.car} && kind < ${FLYER.beacon};
           vUv = position.xy; vTrail = part == 2 ? 1.0 : 0.0;
-          vec3 hue = NEON[ int( aLook.z + 0.5 ) ], at = ( modelMatrix * vec4( aAt.xyz, 1.0 ) ).xyz, to = cameraPosition - at; float far = length( to ), s = aLook.y; to /= far;
-          float ahead = dot( aGo, to ), size = 0.0; vC = vec3( 0.0 );
-          if ( beacon ) {
+          vec3 hue = NEON[ int( aLook.z + 0.5 ) ], way = aGo.xyz, at = ( modelMatrix * vec4( aAt.xyz, 1.0 ) ).xyz, to = cameraPosition - at; float far = length( to ), s = aLook.y; to /= far;
+          float ahead = dot( way, to ), size = 0.0, close = smoothstep( 8.0, 60.0, far ), least = 0.0034; vC = vec3( 0.0 );
+          vec4 p; bool ribbon = false;
+          if ( kind == ${FLYER.beacon} ) {
             if ( part == 1 ) { size = 3.0 + far * 0.004; vC = vec3( 1.5, 0.05, 0.07 ) * smoothstep( 0.1, 0.9, 0.5 + 0.5 * sin( uTime * 1.7 + aLook.w * 6.3 ) ); }
-          } else if ( part == 0 ) { at += aGo * 2.35 * s; size = drone ? 0.5 : 1.15; vC = vec3( 1.15, 1.3, 1.6 ) * ( 0.05 + 1.35 * smoothstep( 0.05, 1.0, ahead ) ) * ( drone ? 0.5 : 1.0 ); }
-          else if ( part == 1 ) {
-            at -= aGo * ( drone ? 0.0 : 2.4 * s ) + vec3( 0.0, drone ? -0.4 : 0.0, 0.0 ); size = drone ? 0.55 : 1.0;
-            vC = drone ? mix( vec3( 0.1, 1.5, 0.5 ), vec3( 1.6, 0.06, 0.05 ), step( 0.5, aLook.w ) ) * step( 0.8, fract( uTime * 0.9 + aLook.w * 7.0 ) ) : vec3( 1.7, 0.045, 0.09 ) * ( 0.05 + 1.1 * smoothstep( 0.0, 0.9, - ahead ) );
-          } else if ( part == 3 ) { at.y -= 0.6 * s; size = drone ? 1.3 : 2.7; vC = hue * ( drone ? 0.3 : 0.26 ) * smoothstep( -0.25, 0.5, - to.y ); }
-          vec4 p;
-          if ( part == 2 && ! drone ) {
+          } else if ( drone ) {
+            // small and quiet: a point on each side as on an aeroplane, mostly for whoever stands on that side, and one behind that flashes twice
+            int k = kind == ${FLYER.film} ? 1 : 0; mat3 m = lying( aGo ); least = 0.0023;
+            if ( part != 2 ) {
+              float x = part == 0 ? 1.0 : -1.0, t = fract( uTime * 0.72 + aLook.w * 7.0 ), flash = mix( step( t, 0.05 ) + step( 0.12, t ) * step( t, 0.17 ), 0.2, uStill ); size = k == 1 ? 0.035 : 0.15;
+              at += m * ( part == 3 ? TAIL[ k ] : SIDE[ k ] * vec3( x, 1.0, 1.0 ) ) * s * aAt.w;
+              vC = part == 3 ? vec3( 1.8, 1.95, 2.3 ) * flash : ( part == 0 ? vec3( 1.5, 0.04, 0.04 ) : vec3( 0.04, 1.15, 0.34 ) ) * ( 0.2 + 0.8 * smoothstep( -0.45, 0.25, dot( m[ 0 ] * x, to ) ) );
+            } else if ( kind != ${FLYER.sign} && fract( aLook.w * 5.7 ) < 0.6 && far < 260.0 ) {
+              // the search light: a cone in the damp air that wanders a little
+              float along = 0.5 - 0.5 * position.x, turn = uTime * 0.35 + aLook.w * 40.0; vec3 down = normalize( vec3( 0.0, -1.0, 0.0 ) + way * ( 0.3 + 0.2 * sin( turn ) ) + m[ 0 ] * 0.28 * cos( turn * 0.7 ) );
+              at += m * ( k == 1 ? vec3( 0.0, -0.03, 0.06 ) : vec3( 0.0, -0.09, 0.24 ) ) * s; to = normalize( cameraPosition - at );
+              vTrail = ( k == 1 ? 0.012 : 0.035 ) + along * ( k == 1 ? 1.0 : 2.1 ); vUv.y *= vTrail;
+              at += down * along * ( k == 1 ? 7.0 : 13.0 ) + normalize( cross( down, to ) + vec3( 0.0, 0.0, 1e-4 ) ) * vUv.y; ribbon = true;
+              vC = vec3( 0.55, 0.72, 1.0 ) * 0.11 * ( 1.0 - along ) * ( 1.0 - along ) * ( 1.0 - smoothstep( 180.0, 260.0, far ) );
+            }
+          } else if ( part == 0 ) { at += way * 2.35 * s - vec3( 0.0, 0.14, 0.0 ); size = mix( 0.6, 1.15, close ); vC = vec3( 1.15, 1.3, 1.6 ) * mix( 0.32, 1.0, close ) * ( 0.05 + 1.35 * smoothstep( 0.05, 1.0, ahead ) ); }
+          else if ( part == 1 ) { at -= way * 2.4 * s; size = mix( 0.7, 1.0, close ); vC = vec3( 1.7, 0.045, 0.09 ) * mix( 0.4, 1.0, close ) * ( 0.05 + 1.1 * smoothstep( 0.0, 0.9, - ahead ) ); }
+          else if ( part == 3 ) { at.y -= 0.75 * s; size = 2.7; vC = hue * ( 0.24 + 0.03 * sin( uTime * 31.0 + aLook.w * 90.0 ) * ( 1.0 - uStill ) ) * smoothstep( -0.25, 0.5, - to.y ); }
+          else {
             // a ribbon that turns its flat side to the eye
-            float along = 0.5 - 0.5 * position.x, wide = max( 0.3 * s, far * 0.0013 ); vec3 side = normalize( cross( aGo, to ) + vec3( 0.0, 1e-4, 0.0 ) );
-            at += - aGo * ( 2.4 * s + along * 8.0 ) + side * position.y * wide;
+            float along = 0.5 - 0.5 * position.x, wide = max( 0.3 * s, far * 0.0013 ); vec3 side = normalize( cross( way, to ) + vec3( 0.0, 1e-4, 0.0 ) );
+            at += - way * ( 2.4 * s + along * 8.0 ) + side * position.y * wide; ribbon = true;
             vC = mix( vec3( 1.3, 0.05, 0.12 ), hue, smoothstep( 0.0, 0.7, along ) ) * ( 1.0 - along ) * ( 1.0 - along ) * 0.42 * ( 0.3 * s / wide );
-            p = viewMatrix * vec4( at, 1.0 );
-          } else {
-            // a lamp far away is never smaller than two pixels, or it would twinkle, and gives off the same light
-            float least = max( size * s, far * 0.0034 ); vC *= mix( 1.0, size * s / max( least, 1e-3 ), 0.8 );
-            p = viewMatrix * vec4( at, 1.0 ); p.xy += position.xy * least; p.z += 0.3;
           }
-          vC *= aAt.w * exp( - far * 0.0013 ) * smoothstep( 1.0, 6.0, far );
+          p = viewMatrix * vec4( at, 1.0 );
+          if ( ! ribbon ) {
+            // a lamp far away is never smaller than two pixels, or it would twinkle, and gives off the same light
+            float wide = max( size * s, far * least ); vC *= mix( 1.0, size * s / max( wide, 1e-3 ), 0.8 ); vTrail = 0.0;
+            p.xy += position.xy * wide; p.z += drone ? 0.06 : 0.3;
+          }
+          vC *= aAt.w * ( 1.0 - uCalm ) * exp( - far * 0.0013 ) * ( drone ? smoothstep( 0.4, 1.6, far ) : smoothstep( 1.0, 6.0, far ) );
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: /* glsl */`varying vec2 vUv; varying vec3 vC; varying float vTrail;
         void main() {
-          float r = length( vUv ), a = vTrail > 0.5 ? ( 1.0 - abs( vUv.y ) ) : pow( max( 0.0, 1.0 - r ), 2.6 ) * 0.8 + 1.3 * exp( - r * r * 34.0 );
+          float r = length( vUv ), x = vTrail > 1e-3 ? max( 0.0, 1.0 - abs( vUv.y / vTrail ) ) : 0.0, a = vTrail > 1e-3 ? x * x * ( 3.0 - 2.0 * x ) : pow( max( 0.0, 1.0 - r ), 2.6 ) * 0.8 + 1.3 * exp( - r * r * 34.0 );
           gl_FragColor = vec4( vC * a, 1.0 );
         }` })));
-    this.lights.renderOrder = 16;
-    for (const m of [this.lights, this.bodies]) m.frustumCulled = false;
+    this.lights.renderOrder = 16; this.lights.frustumCulled = false;
   }
 
   quality(q: QualityProfile) {
     this.count = Math.round(this.flyers.length * Math.min(1, q.density)); this.most = Math.round(BODIES * Math.min(1, q.density));
-    this.flying.instanceCount = this.beacons.length + this.count;
+    this.flying.instanceCount = this.beacons.length + this.count; this.drones.quality(q);
+    if (q.detail === 'DETAIL' in this.paint.defines) return;
+    this.paint.defines = q.detail ? { DETAIL: 1 } : {}; this.paint.needsUpdate = true;
   }
 
-  update({ time, lens }: Frame) {
-    const { flyers, at, go, look, nearAt, nearGo, nearLook, count, most, reach } = this, b = this.beacons.length, { x: ex, y: ey, z: ez } = lens.position;
+  update({ time, x: px, y: py, z: pz, lens }: Frame) {
+    const { flyers, at, go, look, cars, drones, count, most, reach } = this, b = this.beacons.length, { x: ex, y: ey, z: ez } = lens.position;
     let near = 0;
     for (let i = 0; i < count; i++) {
-      const { path, length, speed, from, side, ring, rise } = flyers[i], n = path.length / 3 - 1, s = (((from + speed * time) % length) + length) % length, k = (s / length) * n, j = Math.min(n - 1, Math.floor(k)) * 3, m = Math.min(j + 3, n * 3 - 3), t = k - j / 3, dir = Math.sign(speed);
+      const f = flyers[i], { path, length, speed, from, side, ring, rise, kind } = f, o = (b + i) * 4, n = path.length / 3 - 1, s = (((from + speed * time) % length) + length) % length, k = (s / length) * n;
+      if (kind) { this.fly(f, i, k, time, o); at[o + 3] = ring ? 1 : Math.min(1, s / 20, (length - s) / 20); drones.offer(b + i, Math.hypot(at[o] - ex, at[o + 1] - ey, at[o + 2] - ez)); continue; }
+      const j = Math.min(n - 1, Math.floor(k)) * 3, m = Math.min(j + 3, n * 3 - 3), t = k - j / 3, dir = Math.sign(speed);
       // the direction changes along with the place, so that nobody turns by jerks
       let dx = (path[j + 3] - path[j]) * (1 - t) + (path[m + 3] - path[m]) * t, dy = (path[j + 4] - path[j + 1]) * (1 - t) + (path[m + 4] - path[m + 1]) * t, dz = (path[j + 5] - path[j + 2]) * (1 - t) + (path[m + 5] - path[m + 2]) * t;
       const l = dir / Math.hypot(dx, dy, dz); dx *= l; dy *= l; dz *= l;
-      const o = (b + i) * 4, g = (b + i) * 3, x = path[j] + (path[j + 3] - path[j]) * t - dz * side, y = path[j + 1] + (path[j + 4] - path[j + 1]) * t + rise + Math.sin(time * 0.7 + i) * 0.25, z = path[j + 2] + (path[j + 5] - path[j + 2]) * t + dx * side;
+      const x = path[j] + (path[j + 3] - path[j]) * t - dz * side, y = path[j + 1] + (path[j + 4] - path[j + 1]) * t + rise + Math.sin(time * 0.7 + i) * 0.25, z = path[j + 2] + (path[j + 5] - path[j + 2]) * t + dx * side;
       // they come out of the haze and go back into it
-      const there = ring ? 1 : Math.min(1, s / 150, (length - s) / 150), far = Math.hypot(x - ex, y - ey, z - ez);
-      at[o] = x; at[o + 1] = y; at[o + 2] = z; at[o + 3] = there; go[g] = dx; go[g + 1] = dy; go[g + 2] = dz;
+      const there = Math.min(1, s / 150, (length - s) / 150), far = Math.hypot(x - ex, y - ey, z - ez);
+      at[o] = x; at[o + 1] = y; at[o + 2] = z; at[o + 3] = there; go[o] = dx; go[o + 1] = dy; go[o + 2] = dz;
       if (near < most && far < reach) {
-        for (let q = 0; q < 4; q++) { nearAt[near * 4 + q] = at[o + q]; nearLook[near * 4 + q] = look[o + q]; if (q < 3) nearGo[near * 3 + q] = go[g + q]; }
-        nearAt[near * 4 + 3] *= Math.min(1, (reach - far) / LAST); near++;
+        // into the bend, by what the next two pieces of the way turn
+        const q = Math.min(m + 3, n * 3 - 3), a = length / n, bx = path[m + 3] - path[m], bz = path[m + 5] - path[m + 2], bend = (bx * (path[j + 5] - path[j + 2]) - bz * (path[j + 3] - path[j])) * (1 - t) + ((path[q + 3] - path[q]) * bz - (path[q + 5] - path[q + 2]) * bx) * t;
+        const { data } = cars, c = near++ * 16, seed = look[o + 3], taxi = seed < 0.22, paint = PAINT[taxi ? 0 : 1 + Math.floor(seed * 4.99)], neon = NEON[taxi ? 3 : look[o + 2]];
+        data[c] = x; data[c + 1] = y - 0.6; data[c + 2] = z; data[c + 3] = Math.atan2(dx, dz); data[c + 4] = Math.asin(dy); data[c + 5] = MathUtils.clamp((dir * bend * speed * speed) / (a * a * a * 9.81), -0.5, 0.5) + Math.sin(time * 0.8 + i) * 0.02;
+        data[c + 6] = there * Math.min(1, (reach - far) / LAST); data[c + 7] = seed; data[c + 11] = taxi ? KIND.taxi : KIND.sedan; data[c + 15] = 2.15;
+        for (let h = 0; h < 3; h++) { data[c + 8 + h] = paint[h]; data[c + 12 + h] = neon[h] * 0.17; }
       }
     }
-    this.near.instanceCount = near;
+    cars.show(near); drones.send(at, go, look, px, py, pz);
     // in a crowd the circle gets smaller before the places run out, so that nobody comes out of nothing
     this.reach = Math.max(LAST, Math.min(NEAR, reach + (near > most * 0.92 ? -4 : near < most * 0.8 ? 1 : 0)));
     for (const a of this.changed) a.needsUpdate = true;
-    for (const a of this.changedNear) a.needsUpdate = true;
+  }
+
+  /** Where a drone is and how it lies in the air. It leans to where it is pushed: forwards when it speeds up, back when it brakes, into every bend. The wind and small corrections come on top. */
+  private fly({ path, speed, side, ring, rise }: Flyer, i: number, k: number, time: number, o: number) {
+    const { at, go } = this, n = path.length / 3 - 1, own = i * 2.4; place(path, n, ring, k - AWAY * speed, A); place(path, n, ring, k, B); place(path, n, ring, k + AWAY * speed, C);
+    const vx = (C[0] - A[0]) / (2 * PUSH), vz = (C[2] - A[2]) / (2 * PUSH), v = Math.hypot(vx, vz) || 1, tx = vx / v, tz = vz / v, ax = (C[0] - 2 * B[0] + A[0]) / (PUSH * PUSH), az = (C[2] - 2 * B[2] + A[2]) / (PUSH * PUSH);
+    const sway = Math.sin(time * 0.9 + own), drift = Math.cos(time * 0.63 + own * 2), jerk = Math.max(0, Math.sin(time * 1.35 + own * 3) - 0.93) * 14;
+    // whoever waits looks around
+    const turn = 0.05 * drift + (1 - Math.min(1, v / 3)) * 0.6 * Math.sin(time * 0.4 + own), c = Math.cos(turn), s = Math.sin(turn), fx = tx * c + tz * s, fz = tz * c - tx * s;
+    const lean = MathUtils.clamp((ax * fx + az * fz) * 0.13 + v * 0.014 + sway * 0.028 + jerk * 0.06, -0.42, 0.42), roll = MathUtils.clamp((ax * fz - az * fx) * 0.13 + drift * 0.04 - jerk * 0.05, -0.42, 0.42);
+    at[o] = B[0] - tz * side + sway * 0.14; at[o + 1] = B[1] + rise + Math.sin(time * 0.7 + i) * 0.16 + jerk * 0.05; at[o + 2] = B[2] + tx * side + drift * 0.14;
+    go[o] = fx * Math.cos(lean); go[o + 1] = -Math.sin(lean); go[o + 2] = fz * Math.cos(lean); go[o + 3] = roll;
   }
 }

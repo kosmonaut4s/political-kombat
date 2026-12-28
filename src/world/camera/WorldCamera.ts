@@ -15,7 +15,7 @@ export class WorldCamera {
   perspective: Perspective = 'third';
   /** where it looks: 0 to +z, a quarter turn to +x; and up in radians */
   yaw = 0;
-  pitch = -0.2;
+  pitch = 0.04;
   private dist = BACK;
 
   /** The figure can be seen; from its own eyes and from right behind the head it is left out. */

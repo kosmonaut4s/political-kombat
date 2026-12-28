@@ -2,8 +2,8 @@
  * Last step on the way to a figure: everything the game would otherwise have to work out on every device whenever the figure is loaded, while a menu or
  * a film stands still for it.
  *
- *   npm run assets:figures                 all figures of the game
- *   npm run assets:figures -- merz trump
+ *   npm run assets:figures                 all figures of the game, those of public/assets/heroes too
+ *   npm run assets:figures -- merz viktoria
  *
  * Levels of detail: a sculpted figure has about 40,000 triangles; from across the square most of them are smaller than a pixel. Every level is a list of
  * triangles over the same corners. `indices` of the model stays the full list, so other programs see the whole figure; the coarser ones are further
@@ -11,7 +11,8 @@
  * Measures: how thick trunk, arms and legs are, so that no limb goes through another; `extras.measures` of the scene.
  * Can be run again at any time: what is there already is replaced.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MeshoptSimplifier as tool } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
@@ -110,17 +111,23 @@ function refine(id, file) {
 }
 
 /** With the same code as the tests and the game. */
-function measure(id, file, openFigure, look) {
-  const { measures } = openFigure({ model: `${id}.glb`, look }, true).rig, g = open(file);
+function measure(c, file, openFigure) {
+  const { measures } = openFigure(c, true).rig, g = open(file);
   g.doc.scenes[0].extras = { ...g.doc.scenes[0].extras, measures };
   save(file, g);
-  console.log(`${id}: ${measures.trunk.sections.length} sections of the trunk, ${JSON.stringify(measures).length} characters`);
+  console.log(`${c.id}: ${measures.trunk.sections.length} sections of the trunk, ${JSON.stringify(measures).length} characters`);
 }
 
-const root = fileURLToPath(new URL('../..', import.meta.url)), home = join(root, 'public/assets/characters'), named = process.argv.slice(2);
+const root = fileURLToPath(new URL('../..', import.meta.url)), named = process.argv.slice(2);
 await tool.ready;
-const vite = await createServer({ root, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+// only turns TypeScript into JavaScript. With a cache of its own: in the usual one it would throw away the packages that a running development server delivers from there
+const vite = await createServer({ root, logLevel: 'error', appType: 'custom', cacheDir: join(tmpdir(), 'political-kombat-figures'), server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
 try {
-  const { openFigure } = await vite.ssrLoadModule('/tests/unit/figure.ts'), { CHARACTER_IDS, getCharacter } = await vite.ssrLoadModule('/src/game/characters/roster.ts');
-  for (const id of readdirSync(home).map((n) => n.replace(/\.glb$/, '')).filter((n) => CHARACTER_IDS.includes(n) && (!named.length || named.includes(n)))) { const file = join(home, `${id}.glb`); refine(id, file); measure(id, file, openFigure, getCharacter(id).look); }
+  const { openFigure } = await vite.ssrLoadModule('/tests/unit/figure.ts'), { ROSTER } = await vite.ssrLoadModule('/src/game/characters/roster.ts'), { HEROES, heroConfig } = await vite.ssrLoadModule('/src/game/characters/heroes/index.ts');
+  const all = [...ROSTER, ...HEROES.map(heroConfig)], strange = named.filter((id) => !all.some((c) => c.id === id));
+  if (strange.length) throw new Error(`nobody is called ${strange.join(', ')}`);
+  for (const c of all.filter(({ id }) => !named.length || named.includes(id))) {
+    const file = join(root, 'public', c.model);
+    if (existsSync(file)) { refine(c.id, file); measure(c, file, openFigure); } else console.log(`${c.id}: ${c.model} is not there yet`);
+  }
 } finally { await vite.close(); }

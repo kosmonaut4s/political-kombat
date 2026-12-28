@@ -8,7 +8,9 @@ import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { STANCES, stanceOf } from '@/game/animation/stances';
 import { CharacterModel, NEUTRAL_FACE, type Expression } from '@/game/characters/CharacterModel';
 import { buildFighterDef } from '@/game/characters/derive';
+import { HEROES } from '@/game/characters/heroes';
 import { getCharacter } from '@/game/characters/roster';
+import { avatarConfig, DEFAULT_AVATAR } from '@/game/characters/storyAvatar';
 import type { CharacterLook, SculptLook } from '@/game/characters/types';
 import { PROFILES, type QualityId } from '@/game/rendering/quality';
 
@@ -51,7 +53,8 @@ async function shot(s: Shot): Promise<string> {
   holder.clear();
   for (const d of dots.splice(0)) d.removeFromParent();
   for (const [i, it] of s.items.entries()) {
-    const base = getCharacter(it.id);
+    // a finished hero by its own name, whoever is saved as the own figure
+    const base = HEROES.some((h) => h.id === it.id) ? avatarConfig({ ...DEFAULT_AVATAR, hero: it.id }) : getCharacter(it.id);
     const c = it.model || it.look ? { ...base, model: it.model ?? base.model, look: { ...base.look, ...it.look } as typeof base.look } : base;
     const k = `${it.id}#${i}#${it.model ?? ''}`;
     let m = cache.get(k);
@@ -75,7 +78,8 @@ async function shot(s: Shot): Promise<string> {
     m.root.position.set(it.x ?? 0, it.y ?? 0, it.z ?? 0);
     m.root.rotation.y = it.ry ?? 0;
     holder.add(m.root);
-    m.root.updateWorldMatrix(true, true);
+    // the skins as well: from them comes the sphere that decides whether a figure is in the picture at all
+    m.root.updateMatrixWorld(true);
     m.updateMotion(new Vector3(...(it.focus ?? s.cam)), 0, 0, 0);
     if (it.sway) m.cloth.set(...it.sway);
     for (const [x, y, z, color] of it.dots ?? []) { const d = new Mesh(new SphereGeometry(0.007, 8, 6), new MeshBasicMaterial({ color: color ?? '#ff2040', depthTest: false })); d.position.set(x, y, z); d.renderOrder = 9; dots.push(d); m.root.add(d); }

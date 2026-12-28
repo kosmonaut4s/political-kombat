@@ -4,17 +4,25 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, inflateRawSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
 import { CALM, KIND, LAMP, LEVEL, MEMORIAL, NEON, pack, PROP, SIGN, SURF, TREE, WIDE } from '../../src/world/city/format.ts';
+import { doorsteps, kept, level as flatten } from './level.mjs';
+import { stelae } from './memorial.mjs';
 import { cache, CHUNK, draw, EAST, features, layers, lines, local, NORTH, points, Raster, TUNNEL } from './picture.mjs';
 
 const CELLS = 50;
 const AREA = { x0: -1000, z0: -500, x1: 500, z1: 1250 }, EDGE = 60; // metres around it that are looked at as well
-const out = fileURLToPath(new URL('../../public/assets/world/', import.meta.url));
+/** `node tools/world/build.mjs <folder>` writes there instead, to look at the result before anybody plays on it. */
+const out = process.argv[2] ? `${resolve(process.argv[2])}/` : fileURLToPath(new URL('../../public/assets/world/', import.meta.url));
 /** Instead of these there is a model of our own: the Brandenburg Gate with its two houses and their colonnades. */
 const REPLACED = new Set(['DEBE01YYK0001xqy', 'DEBE01YYK0000APP', 'DEBE01YYK00008CG', 'DEBE01YYK0001xjG', 'DEBE01YYK0001yVz']);
+/** The field of the memorial is in the data as one low plate, on which the stelae stand; in reality its ground sinks. */
+const FIELD = 'DEBE00YYGu00005X';
+/** Hotel Adlon was measured with half of its height: edge of the roof and its top, metres above the ground, and how far the slope between them goes back. */
+const ADLON = { id: 'DEBE01YYK00006ot', eaves: 22, top: 27, back: 3.2 };
 const toMemorial = (x, z) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
 const QUIET = /botschaft|ministerium|bundes|landtag|abgeordnetenhaus|bundesrat|\bdom\b|kirche|kathedrale|gedenk|denkmal|synagoge|vertretung/i;
 
@@ -149,11 +157,13 @@ const whole = new Raster(AREA.x0 - EDGE, AREA.z0 - EDGE, AREA.x1 - AREA.x0 + 2 *
 const { street, walk, river, park, strips, decks } = layers();
 const onStreet = whole.fill(whole.fill(whole.mask(), walk), street, 2), inWater = whole.fill(whole.mask(), river), onDeck = whole.fill(whole.mask(), decks);
 
+const found = houses.flatMap((f) => [...readBuildings(f)]), outline = (b) => b.parts.flatMap((p) => p.Ground.map((g) => g.map((r) => r.map(([x, , z]) => [x, z])))), firm = (b) => b.kind <= KIND.culture;
 /** Height of what somebody can stand on, for every metre: the ground, bridges between their ends, and next to water the height of its bank. */
 const stand = new Float32Array(whole.w * whole.h), level = new Map();
 {
   const { w, h } = whole, dry = whole.mask(), bridge = [];
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { stand[k] = raw(EAST + whole.x + i, NORTH - whole.z - j - 1); dry[k] = inWater[k] ? 0 : 1; if (inWater[k] && onDeck[k]) bridge.push(k); }
+  flatten(whole, stand, onStreet, whole.fill(whole.mask(), park), inWater, whole.fill(whole.mask(), found.filter(firm).flatMap(outline)));
   const sorted = Array.from(stand.filter((_, k) => inWater[k] && !onDeck[k])).sort((a, b) => a - b); level.set('all', sorted[Math.floor(sorted.length / 2)]);
   const natural = stand.slice();
   for (let j = 2; j < h - 2; j++) for (let i = 2; i < w - 2; i++) { // a bank is as high as the ground behind it
@@ -164,10 +174,26 @@ const stand = new Float32Array(whole.w * whole.h), level = new Map();
   const near = whole.nearest(dry, true).from; for (const k of bridge) stand[k] = stand[near[k]];
   const isBridge = whole.mask(); for (const k of bridge) isBridge[k] = 1;
   for (let n = 0; n < 3000; n++) for (const k of n % 2 ? bridge : bridge.toReversed()) { let s = 0, c = 0; for (const q of [k - 1, k + 1, k - w, k + w]) if (dry[q] || isBridge[q]) { s += stand[q]; c++; } if (c) stand[k] += (s / c - stand[k]) * 1.6; }
-  const firm = dry.map((v, k) => (v || isBridge[k] ? 1 : 0)), { d, from } = whole.nearest(firm, true);
-  for (let k = 0; k < stand.length; k++) if (!firm[k]) stand[k] = d[k] < 100 ? stand[from[k]] : level.get('all') - 1.5;
+  const solid = dry.map((v, k) => (v || isBridge[k] ? 1 : 0)), { d, from } = whole.nearest(solid, true);
+  for (let k = 0; k < stand.length; k++) if (!solid[k]) stand[k] = d[k] < 100 ? stand[from[k]] : level.get('all') - 1.5;
   told(`Boden, Wasser auf ${(level.get('all') + LEVEL).toFixed(2)} m über dem Meer, ${bridge.length} m² Brücken`);
 }
+/** The same outline further in. A corner that would run far away stays near. */
+const inset = (r, d) => { const s = Math.sign(ringArea(r)); return r.map(([x, z], i) => { const [ax, az] = r.at(i - 1), [bx, bz] = r[(i + 1) % r.length], l = Math.hypot(x - ax, z - az), m = Math.hypot(bx - x, bz - z), ux = (-(z - az) / l) * s, uz = ((x - ax) / l) * s, vx = (-(bz - z) / m) * s, vz = ((bx - x) / m) * s, k = d / Math.max(0.5, 1 + ux * vx + uz * vz); return [x + (ux + vx) * k, z + (uz + vz) * k]; }); };
+/** Walls and a roof with steep sides on an outline. */
+function mansard(ground, low, { eaves, top, back }) {
+  const ring = ground.map(([x, , z]) => [x, z]); if (ringArea(ring) > 0) ring.reverse(); // the other way round the walls would look inwards
+  const roof = inset(ring, back), y = low + eaves, high = low + top, side = (a, b, ya, yb) => ring.map((_, i) => { const k = (i + 1) % ring.length; return [[[a[i][0], ya, a[i][1]], [a[k][0], ya, a[k][1]], [b[k][0], yb, b[k][1]], [b[i][0], yb, b[i][1]]]]; });
+  return { Ground: [[ground]], Wall: side(ring, ring, low, y), Roof: [...side(ring, roof, y, high), [roof.map(([x, z]) => [x, high, z])]] };
+}
+const every = found.flatMap((b) => {
+  if (b.id === ADLON.id) { const [part] = b.parts, g = part.Ground[0][0]; b.parts = [{ ...part, ...mansard(g, g[0][1], ADLON) }]; }
+  if (!firm(b) || kept(b.x, b.z)) return [b];
+  // a long house on a slope stands in steps: each of its parts is a house of its own and has its doors where the ground is
+  const levels = b.parts.flatMap((p) => p.Ground.flatMap((g) => g[0].map(([x, , z]) => whole.at(stand, x, z))));
+  return Math.max(...levels) - Math.min(...levels) < 1.4 ? [b] : b.parts.map((p, step) => ({ ...b, parts: [p], step }));
+});
+doorsteps(whole, stand, every.filter(firm).map(outline), onStreet, inWater);
 /** Every river and pond has one level all over, also under its bridges: that of most of its surface, but not above its lowest banks. */
 const pool = new Int32Array(whole.w * whole.h), levels = [0];
 for (let k = 0; k < pool.length; k++) if (inWater[k] && !pool[k]) {
@@ -204,10 +230,11 @@ function solid(ring, base, top, kind) {
 }
 let count = 0;
 const originals = {}, plan = [];
-function building({ id, code, name, x, z, parts, kind }) {
+function building({ id, code, name, x, z, parts, kind, step = 0 }) {
   for (const p of parts) for (const g of p.Ground) plan.push({ rings: g.map((r) => r.map((q) => [q[0], q[2]])), high: Math.max(...p.Roof.flatMap((f) => f[0].map((q) => q[1]))) - g[0][0][1], kind });
   if (REPLACED.has(id)) { originals[id] = parts; return; }
-  const c = at(x, z), ox = c.cx * CHUNK, oz = c.cz * CHUNK, seed = hash(id), rnd = random(seed), n = c.kind.a.length, foot = Math.min(...parts.flatMap((p) => p.Ground.flatMap((g) => g[0].map((q) => q[1])))), high = Math.max(...parts.flatMap((p) => p.Roof.flatMap((g) => g[0].map((q) => q[1]))));
+  if (id === FIELD) return;
+  const c = at(x, z), ox = c.cx * CHUNK, oz = c.cz * CHUNK, seed = hash(id), rnd = random(seed + step), n = c.kind.a.length, foot = Math.min(...parts.flatMap((p) => p.Ground.flatMap((g) => g[0].map((q) => q[1])))), high = Math.max(...parts.flatMap((p) => p.Roof.flatMap((g) => g[0].map((q) => q[1]))));
   count++; c.kind.put(kind); c.code.put(Number(code.slice(-4)) || 0); c.base.put(cm(foot)); c.top.put(cm(high)); c.seed.put(seed & 0xffff);
   const draw = (rings) => {
     const nor = [0, 0, 0], r = rings[0]; r.forEach((b, i) => { const a = r.at(i - 1); nor[0] += (a[1] - b[1]) * (a[2] + b[2]); nor[1] += (a[2] - b[2]) * (a[0] + b[0]); nor[2] += (a[0] - b[0]) * (a[1] + b[1]); });
@@ -244,7 +271,8 @@ function building({ id, code, name, x, z, parts, kind }) {
   }
 }
 const lights = [], wanted = [];
-for (const f of houses) for (const b of readBuildings(f)) building(b);
+stelae(every.filter((b) => b.kind === KIND.memorial && b.id !== FIELD && toMemorial(b.x, b.z) === 0 && b.x > -110), ground);
+every.forEach(building);
 { // only now it is known what stands where: no sign behind the wall of a neighbour or on top of another one, the large ones first
   const built = whole.fill(whole.mask(), plan.map((p) => p.rings)), taken = [], order = [SIGN.holo, SIGN.wall, SIGN.band, SIGN.blade];
   for (const s of wanted.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))) {

@@ -1,8 +1,9 @@
 import { CanvasTexture, NoColorSpace, RepeatWrapping } from 'three';
 
 /**
- * The writing on the signs, all on one canvas. It holds no colours but what shines: red is the first tube, green the second, blue marks letters
- * that flicker; a dark red letter is broken. The colour comes from the sign, so one drawing serves in every hue.
+ * The writing on the signs, all on one canvas. It holds no colours but what shines: red is the first tube, green the second; a dark red letter is
+ * broken. Blue says when: a share of it is the turn in which a tube lights up, as much as there is of the other marks a letter that flickers. The
+ * colour comes from the sign, so one drawing serves in every hue.
  */
 type Ctx = CanvasRenderingContext2D;
 /** Place on the picture, in parts of it, and what it measures there. */
@@ -13,6 +14,8 @@ export const LOOK = { tube: 0, box: 1, lamps: 2 } as const;
 /** Size of the canvas, before it is made smaller for weak devices, and the dark gap around each drawing that keeps its glow to itself. */
 export const SHEET = { w: 2048, h: 4096 };
 const GAP = 14, ONE = '#f00', TWO = '#0f0', FLICKER = '#f0f', BROKEN = '#300';
+/** `t` from 0 to 1: a red tube that joins in at that moment, or a green one that a running light passes then. */
+const joins = (t: number) => `rgb(255,0,${Math.round(255 * (0.1 + 0.7 * t))})`, passes = (t: number) => `rgb(0,255,${Math.round(255 * (0.1 + 0.7 * t))})`;
 
 /** One stroke per tube on a grid of 4 by 6: pairs of x and y, strokes parted by blanks. Rounded they are neon, on the grid they are pixels. */
 const GLYPHS: Record<string, string> = {
@@ -72,17 +75,19 @@ const FACES = {
 } satisfies Record<string, Face>;
 type FaceId = keyof typeof FACES;
 
-/** `^` before a letter: it flickers. `~`: it has gone out. */
+/** `^` before a letter: it flickers. `~`: it has gone out. `*` before the text: its letters light up one after the other. `»` is an arrow in a running light. */
 function write(c: Ctx, face: Face, text: string, x: number, y: number, cap: number, ink: string, gap = 0): number {
-  let look = ink;
-  for (const ch of text) {
-    if (ch === '^') { look = FLICKER; continue; } if (ch === '~') { look = BROKEN; continue; }
+  const slowly = text.startsWith('*'), all = [...text.replace(/[\^~*]/g, '')].length; let look = ink, n = 0, arrow = 0;
+  for (let ch of text) {
+    if (ch === '*') continue; if (ch === '^') { look = FLICKER; continue; } if (ch === '~') { look = BROKEN; continue; }
+    if (ch === '»') { ch = '>'; look = passes((arrow++ % 4) / 4); } else if (slowly) look = joins(n / all);
+    n++;
     if (ch !== ' ') face.put(c, ch, x, y, cap, look);
     x += face.wide(c, ch, cap) + gap; look = ink;
   }
   return x;
 }
-const length = (c: Ctx, face: Face, text: string, cap: number) => [...text.replace(/[\^~]/g, '')].reduce((s, ch) => s + face.wide(c, ch, cap), 0);
+const length = (c: Ctx, face: Face, text: string, cap: number) => [...text.replace(/[\^~*]/g, '').replaceAll('»', '>')].reduce((s, ch) => s + face.wide(c, ch, cap), 0);
 
 /** Drawn with a pen in a square of 24 by 24. */
 const ICONS: Record<string, string> = {
@@ -94,8 +99,15 @@ const ICONS: Record<string, string> = {
   cross: 'M9 2h6v7h7v6h-7v7H9v-7H2V9h7z', bottle: 'M10 1h4v7c3 2 3 3 3 5v10H7V13c0-2 0-3 3-5z M7 14h10 M7 19h10', eye: 'M1 12c5-9 17-9 22 0-5 9-17 9-22 0z M12 8.500a3.500 3.500 0 1 0 .1 0z', clock: 'M12 2a10 10 0 1 0 .1 0z M12 6v6l4 3', flower: 'M12 8a3 3 0 1 0 .1 0z M12 7.500c-5-8 5-8 0 0 M15.500 11c8-5 8 5 0 0 M12 14.500c5 8-5 8 0 0 M8.500 11c-8 5-8-5 0 0 M12 16v7',
   file: 'M5 2h10l4 4v16H5z M8 10h8 M8 14h8 M8 18h5', glass: 'M2 3h20L12 14z M12 14v7 M7 22h10 M8 8h8', record: 'M12 1a11 11 0 1 0 .1 0z M12 9a3 3 0 1 0 .1 0z M12 5a7 7 0 0 1 7 7', moon: 'M14 2a10 10 0 1 0 8 14A9 9 0 0 1 14 2z', fax: 'M3 10h18v11H3z M7 10V2h10v8 M7 14h5 M7 17h5 M17 14v3', arrow: 'M2 12h18 M13 4l8 8-8 8', coin: 'M12 2a10 10 0 1 0 .1 0z M16 8c-3-3-8-1-8 4s5 7 8 4 M6 10.500h6 M6 13.500h6',
 };
+/** What is filled up again and again: the inside of the glass, the cup, the bowl. */
+const FILLS: Record<string, string> = {
+  beer: 'M5 8h10v13H5z', bottle: 'M7 13c0-1 0-2 1-3h8c1 1 1 2 1 3v10H7z', cup: 'M4 9h12v6c0 4-2 6-6 6s-6-2-6-6z', glass: 'M5 6h14l-7 8z', bowl: 'M2 11h20c0 6-4 10-10 10S2 17 2 11z', coin: 'M12 2a10 10 0 1 0 .1 0z', record: 'M12 1a11 11 0 1 0 .1 0z', tower: 'M12 8a3.200 3.200 0 1 0 .1 0z',
+};
 function icon(c: Ctx, name: string, x: number, y: number, size: number, ink: string) {
-  c.save(); c.translate(x, y); c.scale(size / 24, size / 24); c.lineWidth = 2.1; c.strokeStyle = ink; c.stroke(new Path2D(ICONS[name])); c.restore();
+  const path = new Path2D(ICONS[name]);
+  c.save(); c.translate(x, y); c.scale(size / 24, size / 24);
+  if (FILLS[name]) { const g = c.createLinearGradient(0, 22, 0, 6); g.addColorStop(0, joins(0)); g.addColorStop(1, joins(0.9)); c.fillStyle = g; c.fill(new Path2D(FILLS[name])); c.lineWidth = 4.6; c.strokeStyle = '#000'; c.stroke(path); }
+  c.lineWidth = 2.1; c.strokeStyle = ink; c.stroke(path); c.restore();
 }
 
 /** What a house has at its corner: a word for the blade, its picture, and two shops that go with it: letters, name, second line. */
@@ -104,17 +116,17 @@ const TRADES: [string, string, Shop, Shop][] = [
   ['CURRY', 'wurst', ['twin', 'CURRY 24/7'], ['bold', 'WURST-WENDE', 'JETZT 100 % KONZEPT']],
   ['SPÄTI', 'bottle', ['tube', 'SPÄTI 300^0'], ['script', 'Späti Unendlich', 'ÖFFNET SPÄTER, SCHLIESST NIE']],
   ['AMT', 'stamp', ['lamps', 'BÜRGERAMT +++ NÄCHSTER TERMIN: 14.03.2094 +++ BITTE PÜNKTLICH +++ '], ['stencil', 'AMT FÜR NEULAND', 'ANTRÄGE BITTE FAXEN']],
-  ['KEBAP', 'doener', ['tube', 'KEBAP KART^ELL'], ['bold', 'DÖNERPREISBREMSE', 'QUIETSCHT, WIRKT ABER NICHT']],
+  ['KEBAP', 'doener', ['tube', '»» KEBAP KART^ELL'], ['bold', 'DÖNERPREISBREMSE', 'QUIETSCHT, WIRKT ABER NICHT']],
   ['BAR', 'glass', ['script', 'Zur stillen Reform'], ['edge', 'BAR ODER KARTE', 'NUR BAR. KEINE KARTE.']],
-  ['BIER', 'beer', ['twin', 'STAMM^TISCH 4.0'], ['script', 'Zum faulen Kompromiss', 'MEINUNG VOM FASS']],
-  ['KAFFEE', 'cup', ['script', 'Kaffee & Koalition', 'GETRENNTE RECHNUNGEN'], ['tube', 'MILCHSCHAUMRAT', 'TAGT TÄGLICH']],
+  ['BIER', 'beer', ['twin', '*STAMMTISCH 4.0'], ['script', 'Zum faulen Kompromiss', 'MEINUNG VOM FASS']],
+  ['KAFFEE', 'cup', ['script', 'Kaffee & Koalition', 'GETRENNTE RECHNUNGEN'], ['tube', '*MILCHSCHAUMRAT', 'TAGT TÄGLICH']],
   ['ANTRAG', 'file', ['stencil', 'FORMULAR 27B/6', 'NUR MIT FORMULAR 27B/5'], ['pixel', 'ANTRAG AUF ANTRAG', 'DREIFACHER DURCHSCHLAG']],
   ['HOTEL', 'moon', ['tube', 'HOTEL WARTE~SCHLEIFE'], ['script', 'Hotel zur Vertagung', 'ZIMMER FREI AB NÄCHSTER WAHL']],
   ['ROLLER', 'scooter', ['edge', 'ROLLERFRIEDHOF', 'ABSTELLEN ERLAUBT, QUER AUCH'], ['lamps', 'FLUGTAXI > ABFLUG IN KÜRZE > SEIT 2019 > BITTE NEHMEN SIE DEN BUS > ']],
   ['WLAN', 'waves', ['tube', 'WLAN NUR FÜR MITGLIEDER'], ['bold', 'GLASFASER BALD!', 'SEIT 2009']],
   ['STEUER', 'coin', ['twin', 'STEUERPARA^DIES', '(GESCHLOSSEN)'], ['stencil', 'STEUERSAUNA', 'SCHWITZEN AB DEM ERSTEN EURO']],
   ['MUSEUM', 'cone', ['bold', 'SCHLAGLOCH-MUSEUM', 'EINTRITT AUF EIGENE GEFAHR'], ['pixel', 'FUNKTURM DER STILLE', 'DAUERAUSSTELLUNG FUNKLOCH']],
-  ['KLUB', 'record', ['edge', 'TECHNOKRATIE', 'EINLASS NACH AKTENLAGE'], ['tube', 'KLUB DER ENTHALTUNG', 'HEUTE: EHER NICHT']],
+  ['KLUB', 'record', ['edge', 'TECHNOKRATIE', 'EINLASS NACH AKTENLAGE'], ['tube', '*KLUB DER ENTHALTUNG', 'HEUTE: EHER NICHT']],
   ['BÄR', 'bear', ['script', 'Zum müden Bären'], ['twin', 'BÄRENDIENST', 'FACHBETRIEB SEIT GESTERN']],
   ['FAX', 'fax', ['pixel', 'FAX-FACHGESCHÄFT', 'ZUKUNFT SEIT 1987'], ['stencil', 'DIGITALPAKT 9', 'WIR DRUCKEN DAS INTERNET AUS']],
   ['MIETE', 'key', ['lamps', '1 ZIMMER, KEIN BAD, KEIN ZIMMER > 1.900 KALT > 412 BEWERBER VOR IHNEN > '], ['edge', 'MIETE? GERN!', 'WOHNUNG LEIDER NICHT']],
@@ -131,9 +143,27 @@ const TRADES: [string, string, Shop, Shop][] = [
   ['TURM', 'tower', ['tube', 'SENDESCHLU~SS'], ['bold', 'TURMBLICK-IMBISS', 'BLICK 4,90 · TURM 7,50']],
   ['BLUMEN', 'flower', ['script', 'Blühende Behörden'], ['edge', 'BLUMEN & BUSSGELD', 'STRÄUSSE AB 35 EURO']],
   ['AKTEN', 'law', ['stencil', 'AKTENREINIGUNG', 'SCHWÄRZEN IN 24 STUNDEN'], ['tube', 'PARAGRAFENREITER', 'UNTERRICHT & VERLEIH']],
-  ['LICHT', 'arrow', ['pixel', 'UMLEITUNG', 'SIE HABEN IHR ZIEL VERFEHLT'], ['twin', 'SCHILDER~WALD', 'WIR SCHILDERN ALLES']],
+  ['LICHT', 'arrow', ['pixel', 'UMLEITUNG »»»»', 'SIE HABEN IHR ZIEL VERFEHLT'], ['twin', 'SCHILDER~WALD', 'WIR SCHILDERN ALLES']],
   ['24 H', 'cup', ['lamps', '24 STUNDEN GEÖFFNET > MO-FR 9 BIS 12 UHR > AUSSER MITTWOCH > UND FREITAG > '], ['bold', 'KANTINE KONSENS', 'EIN GERICHT, KEINE WAHL']],
+  ['BROT', 'bowl', ['tube', '*KRUSTE & KRITIK'], ['bold', 'BACKSTAGE-BÄCKEREI', 'BRÖTCHEN NUR MIT TERMIN']],
+  ['TAXI', 'arrow', ['tube', 'TAXI »»»»', 'RUFT ZURÜCK'], ['twin', '*WENDEKREIS', 'WIR KEHREN UM']],
+  ['KINO', 'eye', ['twin', '*LICHTSPIELE', 'HEUTE: DER HAUSHALT, TEIL 9'], ['edge', 'ABSPANN', 'FÄNGT GLEICH AN']],
+  ['SAUNA', 'waves', ['tube', '*DAMPFPLAUDEREI', 'AUFGUSS ALLE FÜNF MINUTEN'], ['script', 'Heiße Luft', 'FEINKOST & VERLEIH']],
+  ['BUCH', 'law', ['pixel', 'KLEINGEDRUCKTES', 'ANTIQUARIAT FÜR FUSSNOTEN'], ['tube', '*ZWISCHENZEILEN']],
+  ['TANZ', 'record', ['twin', '*EIERTANZ', 'KURSE FÜR ALLE EBENEN'], ['tube', 'WALZER RÜCK^WÄRTS']],
+  ['LOTTO', 'coin', ['tube', '*NIETENPARADIES', 'JEDES LOS VERLIERT GERECHT'], ['bold', 'GLÜCK AUF ANTRAG', 'ZIEHUNG VERSCHOBEN']],
+  ['EIS', 'glass', ['script', 'Eiszeit', 'KUGEL 3,80 · HALBE KUGEL 3,70'], ['tube', '*KALTE PROGRESSION']],
+  ['LAMPE', 'moon', ['tube', '*LEUCHTENDES BEISPIEL', 'LAMPEN & LEITBILDER'], ['pixel', 'DUNKELKAMMER', 'ENERGIE SPAREN MIT STIL']],
+  ['REISE', 'arrow', ['tube', '»»» WEIT WEG »»»', 'EINFACHE FAHRT, KEINE RÜCKFRAGEN'], ['script', 'Dienstreisen', 'ERGEBNISOFFEN UND MIT FRÜHSTÜCK']],
+  ['MARKT', 'cup', ['tube', '*ALLES MUSS RAUS', 'AUSSER DER CHEF'], ['stencil', 'VORRATSKAMMER', 'NUDELN NUR GEGEN AUSWEIS']],
+  ['IDEEN', 'chip', ['pixel', 'IDEENWERKSTATT', 'WEGEN IDEENMANGEL GESCHLOSSEN'], ['twin', '*GEISTESBLITZ', 'BLITZABLEITER IM ANGEBOT']],
+  ['PARKEN', 'arrow', ['tube', 'PARKHAUS »»»', 'BESETZT SEIT 1994'], ['edge', 'LÜCKENSUCHER', 'WIR FINDEN AUCH KEINE']],
+  ['SEKT', 'bottle', ['script', 'Richtfest', 'FEIERN VOR DER FERTIGSTELLUNG'], ['tube', '*PRICKELNDE BILANZ']],
+  ['RUHE', 'moon', ['tube', '*NACHTRUHE', 'BITTE LEISE LEUCHTEN'], ['twin', 'SCHLAFMÜTZEN', 'AUCH FÜR GREMIEN']],
+  ['RECHT', 'law', ['stencil', 'EINSPRUCHSVOLL', 'WIDERSPRÜCHE NACH MASS'], ['tube', '»»» ABLAGE P »»»', 'RUND UND GEDULDIG']],
 ];
+/** How many trades there are. The sheet has a blade for each of them and two bands, the second names after all the first. */
+export const KINDS = TRADES.length;
 
 /** To be read from close by, beside the entrances. */
 const NOTICES: [string, string, string][] = [
@@ -148,18 +178,22 @@ const RINGS = ['BERLIN BRUMMT · ALLES WIRD GUT, NUR SPÄTER · BÄRENSTARK VERT
 /** The narrow letters come with the app, but only once somebody asks for them; before that they would be drawn in another font. */
 export const lettersReady = (): Promise<unknown> => document.fonts.load(narrow(24));
 
+/** Gives out room on a canvas: on the first shelf that is high enough and has some left, so large things have to come first, else on a new one below. */
+export function shelves(W: number, H: number, gap: number): (w: number, h: number) => Cell & { x: number; y: number } {
+  const all: { x: number; y: number; h: number }[] = []; let end = gap;
+  return (w, h) => {
+    let s = all.find((r) => r.h >= h && r.x + w + gap <= W);
+    if (!s) { s = { x: gap, y: end, h }; all.push(s); end += h + gap; if (end > H) throw new Error('Das Bild der Schilder ist zu klein.'); }
+    const x = s.x, y = s.y; s.x += w + gap;
+    return { x, y, w, h, u: x / W, v: 1 - (y + h) / H, du: w / W, dv: h / H };
+  };
+}
+
 /** Draws everything once. `k` is the size of the canvas in parts of the largest. */
 export function drawArt(k: number, anisotropy: number): Art {
   const el = document.createElement('canvas'), c = el.getContext('2d', { alpha: false })!, { w: W, h: H } = SHEET;
   el.width = W * k; el.height = H * k; c.scale(k, k); c.lineCap = c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
-  const shelves: { x: number; y: number; h: number }[] = []; let end = GAP;
-  /** Room for one drawing: on the first shelf that is high enough and has some left, else on a new one below. */
-  const room = (w: number, h: number): Cell & { x: number; y: number } => {
-    let s = shelves.find((r) => r.h >= h && r.h < h * 1.5 && r.x + w + GAP <= W);
-    if (!s) { s = { x: GAP, y: end, h }; shelves.push(s); end += h + GAP; if (end > H) throw new Error('Das Bild der Schilder ist zu klein.'); }
-    const x = s.x, y = s.y; s.x += w + GAP;
-    return { x, y, w, h, u: x / W, v: 1 - (y + h) / H, du: w / W, dv: h / H };
-  };
+  const room = shelves(W, H, GAP);
   const HIGH = 64;
   const bands = [2, 3].flatMap((i) => TRADES.map((t) => ({ sign: t[i] as Shop, pic: t[1] }))).map(({ sign: [id, name, sub], pic }) => {
     const face: Face = FACES[id];
@@ -181,18 +215,20 @@ export function drawArt(k: number, anisotropy: number): Art {
     return { ...at, look: box ? LOOK.box : LOOK.tube };
   });
   // short words stand letter by letter, long ones run down the wall
-  const blades = TRADES.map(([word, pic], i) => {
-    const n = word.length, over = /[ÄÖÜ]/.test(word), face: Face = [FACES.tube, FACES.twin, FACES.edge, FACES.pixel][i % 4], wide = 84;
+  const blades: Cell[] = [], long = (i: number) => TRADES[i][0].length, blade = (i: number): Cell => {
+    const [word, pic] = TRADES[i], n = word.length, over = /[ÄÖÜ]/.test(word), face: Face = [FACES.tube, FACES.twin, FACES.edge, FACES.pixel][i % 4], wide = 80;
     if (n > 5) {
-      const cap = 50, l = length(c, face, word, cap), at = room(wide, wide + 12 + l);
+      const cap = 48 * Math.min(1, 330 / length(c, face, word, 48)), l = length(c, face, word, cap), at = room(wide, wide + 12 + l);
       icon(c, pic, at.x + 4, at.y + 2, wide - 8, TWO); c.save(); c.translate(at.x + wide / 2 - cap / 2 - (over ? 6 : 0), at.y + wide + 12); c.rotate(Math.PI / 2); write(c, face, word, 0, 0, cap, ONE); c.restore();
       return at;
     }
-    const cap = over ? 42 : 50, step = 72, at = room(wide, wide + 6 + n * step);
+    const cap = over ? 41 : 48, step = 68, at = room(wide, wide + 6 + n * step);
     icon(c, pic, at.x + 4, at.y + 2, wide - 8, TWO);
     [...word].forEach((ch, j) => face.put(c, ch, at.x + (wide - face.wide(c, ch, cap) + cap * 0.26) / 2, at.y + wide + 6 + j * step + (step + cap) / 2 + (over ? 8 : 3), cap, j === n - 1 && i % 5 === 3 ? FLICKER : ONE));
     return at;
-  });
+  };
+  // the longest first, so that all find room on the same shelves
+  for (const i of TRADES.map((_, k) => k).sort((p, q) => (long(q) > 5 ? 4.5 : long(q)) - (long(p) > 5 ? 4.5 : long(p)))) blades[i] = blade(i);
   const notices = NOTICES.map(([head, text, pic]) => {
     const at = room(186, 262), cap = Math.min(23, (23 * 170) / length(c, FACES.bold, head, 23));
     c.fillStyle = TWO; c.fillRect(at.x, at.y, at.w, 40); icon(c, pic, at.x + at.w / 2 - 22, at.y + 48, 44, ONE);

@@ -1,9 +1,9 @@
 import { CityView } from '../view/city/CityView';
 import type { WorldOptions } from '../WorldSession';
 import { CITY_START } from './places';
-import { openCity } from './source';
+import { type Plan, openCity } from './source';
 
-export async function openPlace(): Promise<Pick<WorldOptions, 'source' | 'start' | 'view'>> {
+export async function openPlace(): Promise<Pick<WorldOptions, 'source' | 'start' | 'view'> & { /** for the maps */ plan(): Promise<Plan> }> {
   const city = await openCity();
-  return { source: city.source, start: CITY_START, view: (gr) => new CityView(gr, city) };
+  return { source: city.source, plan: city.plan, start: CITY_START, view: (gr) => new CityView(gr, city) };
 }

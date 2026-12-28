@@ -12,6 +12,7 @@ Das Projekt zeigt erkennbare lebende Personen in einer erfundenen, satirischen H
 6. **Hoheitszeichen.** Bundesadler und Sternenkreis wurden bewusst nicht übernommen. Im Plenarsaal hängt ein eigener, müder Vogel, der Sternenkreis eines Spezialangriffs ist verändert. Die Flaggen der Bundesrepublik und der EU sind als Dekoration zu sehen.
 7. **Altersfreigabe.** Gewalt ist Slapstick ohne Blut. Für App-Stores und kommerzielle Angebote ist dennoch eine Einstufung nötig (IARC, USK).
 8. **Impressum und Datenschutzerklärung** fehlen und sind für ein öffentliches Angebot in Deutschland meist Pflicht. Das Spiel sendet Besuche, gestartete Kämpfe, eine zufällige Browser-Kennung und Feedback an den eigenen Server; beide Hosting-Anbieter können Zugriffe protokollieren. Unter „Hinweise und Quellen“ steht dazu ein Text, im Impressum fehlen noch Name und Anschrift.
+9. **Fremde freie Teile.** Die Passanten (Microsoft Rocketbox Avatar Library, MIT) und Haare und Stiefel an drei der sechs Helden (Sammlungen der MakeHuman Community, CC BY) verlangen, dass ihre Urheber genannt werden. Die Texte dazu liegen neben den Dateien und werden mit ausgeliefert (`assets/people/LICENSE.txt`, `assets/heroes/CREDITS.txt`), im Spiel selbst steht davon nichts. Ob das genügt, ist nicht geprüft. Nicht belegt ist auch, wie die Hautbilder und Kleidungsteile dieser fremden Modelle entstanden sind (siehe „Offene Punkte“ in [ASSET_REGISTER.md](ASSET_REGISTER.md)).
 
 Vorbereitete Ausweichlösung: Fantasienamen sind ein Schalter in den Einstellungen, Modelle und Porträts sind je Figur austauschbar (siehe [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md)). Für alle zwölf deutschen Figuren lassen sich die früheren, frei lizenzierten Körper jederzeit neu erzeugen.
 
@@ -23,14 +24,104 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * „BlackRock-Strike“ heißt „Schwarzfels-Schlag“, weil der Name eine geschützte Firmenmarke ist.
 * Statt des Drachen-Emblems gibt es ein eigenes Zeichen, weil der Drache im Kreis zu „Mortal Kombat“ gehört.
 
-## World Engine (Testfläche unter `#/berlin`)
+## Offene Welt (im Hauptmenü „Berlin“, Adresse `#/berlin`; Testfläche unter `#/berlin/test`)
 
-* Die Umgebung ist erfunden. Echte Berliner Daten, Menüeintrag, Mitspieler und Figuren am Weg fehlen noch.
+Stand vom Abend des 28. Dezember 2026. Wo eine Zahl steht, stammt sie aus dem Bericht dessen, der das Stück gebaut oder geprüft hat, gemessen auf einem einzigen, schnellen Rechner.
+
+### Welt
+
+* Eine gemeinsame Welt gibt es noch nicht: Alle Figuren der offenen Welt stehen nur auf dem eigenen Gerät, wer sie öffnet, ist allein darin.
+* Der Menüpunkt „Berlin“ hat keinen Schalter. Sobald dieser Stand veröffentlicht ist, sehen ihn alle.
+* Innenräume fehlen. Außerhalb der 1,5 × 1,75 km endet die Stadt.
+* Jeder Besuch beginnt am Pariser Platz, der Standort wird nicht gespeichert. Die Wege sind lang: Die kürzeste Runde zu allen fünfzehn Gegnern, die ein Prüfer fand, misst rund 4,3 km Luftlinie. An einen Ort springen kann nur der Admin.
+* Straßen und Stadtmöbel stammen aus einer Befahrung von 2014. Was danach gebaut wurde, fehlt oder steht anders. Parkwege im Tiergarten sind in den Daten nur zum Teil enthalten.
+* Unterführungen, Tunnel, U-Bahn-Eingänge und Treppen im Freien fehlen: Das Gelände hat je Stelle nur eine Höhe.
 * Füße passen sich einem Hang nicht an, sie stehen dort zum Teil in der Luft oder im Boden.
 * Mit eigenen Augen (Taste V) ist der eigene Körper nicht zu sehen.
+* Durch Gegner, Bänke, Poller, Automaten, Müllbehälter und Baustellen geht man hindurch. An den Imbissständen sind Wagen, Neonschild, Deichsel, Aufsteller und Tische fest, nicht aber die Markise mit ihren Streben und die Lichterketten.
 * Die Tasten der Welt sind fest und stehen nicht in der Tastenbelegung. Auf Controllern ohne Standardbelegung dreht der rechte Stick die Kamera nicht.
-* Wer in eine Grube gerät, die auf allen Seiten steiler als 50 Grad ist, kommt nicht wieder heraus. Auf der Testfläche gibt es keine.
-* Auf echten Handys und mit echten Controllern ist die Welt noch nicht ausprobiert.
+* Wer in eine Grube gerät, die auf allen Seiten steiler als 50 Grad ist, kommt nicht wieder heraus. Auf der Testfläche gibt es keine; die Grube an der Behrenstraße ist zugeschüttet.
+
+### Boden und Häuser
+
+* Der Boden neben den Straßen ist gegenüber der Vermessung geglättet (siehe [ASSET_REGISTER.md](ASSET_REGISTER.md)). Die Höhe des Hotels Adlon und die Höhe der Stelen ohne glaubhaften Messwert sind geschätzt, nicht gemessen.
+* Einzelne Hausfronten stehen noch 0,7 bis 1,0 m über oder unter dem Boden davor, vor allem lange Häuser an Straßen, die zu einer Brücke ansteigen, und die Nordseite des Marie-Elisabeth-Lüders-Hauses. Die Ansicht gibt jedem Haus nur eine Bodenhöhe. Der Test dazu lässt bis zu 1,1 m zu und sieht Türen, die näher als etwa 45 m am Wasser liegen, nicht an.
+* Zwischen den Stelen des Mahnmals ist das Bild in HIGH fast schwarz.
+* Im Hof des Sony Centers haben die Läden Schaufenster, aber keine Schilder.
+* Am Potsdamer Platz ziehen helle und farbige Lichtflecken über die Fahrbahn. Vermutet werden die Lichter der Schwebeautos, nachgesehen hat es niemand.
+* Hinter den Pfeilern des Sowjetischen Ehrenmals stieg in einem Bild des Abends ein orangefarbener Lichtstrahl auf. Welche Ebene ihn zeichnet, ist nicht geklärt.
+* Am Reichstag liegt das Lichterfest nur auf Vorhalle, Giebel und Türmen, nicht auf der Hauptwand.
+
+### Passanten und Straßenleben
+
+* Passanten überqueren keine Straße, jeder bleibt auf seiner Insel aus Gehweg. Auch das Publikum eines Straßenkampfs steht nicht auf der Fahrbahn: Neben einem Bordstein ist der Halbkreis abgeschnitten.
+* In LOW sind höchstens zwölf Passanten unterwegs, in MEDIUM 24, in HIGH 44 und in ULTRA 60. Mancher Blick bleibt deshalb leer: Ihr Erbauer sah in HIGH auf dem Rasen vor dem Reichstag und in LOW am Potsdamer Platz niemanden.
+* Mit eigenen Augen (Taste V) können neue Passanten ab 70 m Entfernung im Blickfeld erscheinen.
+* Tauben fliegen nur vor der Spielfigur auf, nicht vor Autos und nicht vor einem Straßenkampf. Tauben und Lieferroboter weichen Passanten nicht aus.
+* Am Haar der Passanten zeigen sich in HIGH aus zweieinhalb Metern dünne helle Linien an den Rändern und einzelne Lücken zwischen den Strähnen. Die Ursache ist nicht belegt.
+* Kleinigkeiten an den Modellen: Der Helm des Bauarbeiters ist einfarbig gelb, eine Frau hat aus nächster Nähe ein winziges schwarzes Dreieck im Haar, beim Trinken wird der Becher nur gehalten, und Frauen telefonieren mit der Bewegung der Männer.
+* An den Ständen kreuzt die Lichterkette von vorn die Zeile unter dem Neonschild. Am Dönerstand am Potsdamer Platz sinken die Tischfüße bis zu 14 cm in den Boden.
+
+### Straßenkampf
+
+* Ein Straßenkampf braucht ebenen, freien Boden. In engen Gassen und am Hang heißt es deshalb: „Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.“
+* Bänke und Poller meidet die Platzsuche, wo es geht, schließt sie aber nicht aus. Sie können im Bild eines Kampfes stehen.
+* Auf hochkant gehaltenen Handys sieht die Kampfkamera an engen Stellen bis zu 93 Grad weit, mit „Kamera weit“ bis zu 107. Beide Figuren bleiben gleich groß, die Umgebung wirkt gedehnt. Beim Schlusswort steht der Verlierer dort am linken Bildrand.
+* Im Querformat eines Handys verdeckt die Karte der Herausforderung beide Figuren.
+* Die Lichtringe am Boden gehen im Kampf von der Mitte zwischen beiden aus, nicht von den Füßen.
+* Geschosse und Requisiten eines Kampfes fehlen im einfachen Spiegelbild der Straße und bekommen kein Straßenlicht.
+* Wer auf dem Pariser Platz gewinnt und nach Süden schaut, hat das Feuerwerk zum Sieg im Rücken: Zum Mahnmal hin steigt nichts auf.
+* Die Spielstärke der eigenen Figur mit allen Kombos wurde nicht gemessen. Vorher hatte sie keine eigenen Kombos, in der Story ist sie also stärker als bisher.
+* Bis zum späten Abend des 28. Dezember wurde der Boden im Umkreis von rund 14 m um die Figur nach einem Straßenkampf für ein bis zwei Sekunden schwarz. Ein Prüfer sah es nach zwei ganzen Straßenkämpfen, am Rechner und im nachgebildeten Handy hochkant; ein Erbauer sah den nahen Boden am Pariser Platz zweimal schwarz werden und bleiben, als er die Figur per Skript in kleinen Sprüngen versetzte. Als Ursache nennt der Prüfer die Lichtringe unter den Schritten (`StreetsSteps.ts`, `StreetsShader.ts`): Hielt die Welt mitten im Lauf an, bekam ein gemerkter Schritt keinen gültigen Ort. Seine Korrektur steht jetzt im Code. Er hat sie vorher nur im eigenen Browser ausprobiert; nach dem Einbau hat niemand nachgesehen.
+
+### Helden
+
+* Die sechs Helden gibt es nur als eigene Figur in Berlin und in der Story. In der Figurenauswahl der anderen Modi stehen sie nicht.
+* Balduin Bär: Sein Erbauer hat ihn im Studio und beim Gehen und Rennen in Berlin angesehen. Nicht ausprobiert sind ein echter Kampf, seine Spezialangriffe, ein Film mit ihm, der Blick mit eigenen Augen, niedrigere Grafikstufen und Handys. Hebt er den linken Arm, rutscht die Schulterplatte hinter die Schulter. Die Hände wirken noch recht menschlich. Die Fellbüschel haben keine gröberen Stufen für die Ferne und kosten in jeder Entfernung gleich viel.
+* Die Auswahl hat ihr Erbauer im laufenden Spiel mit den echten Modellen ausprobiert, in Berlin und in der Story. Handys waren dabei im Browser nachgebildet, der Controller simuliert; auf Englisch und in 1920 × 1080 hat er sie nicht angesehen.
+* Viktoria: Ihr Erbauer hat sie in Berlin in HIGH an Standbildern vom Stehen, Gehen und Rennen angesehen. Nicht ausprobiert sind beide Arme ganz erhoben, ein Sprung, ein echter Kampf, ein Film, niedrigere Grafikstufen, Handys und die gröberen Stufen aus der Ferne. In Berlin wirken Rüstung und Haar eher wie braune Bronze als wie Gold. Aus der Nähe ist der Haaransatz eine harte Zackenlinie, die Schwungfedern schneiden leicht ineinander und unterbrechen dort die Lichtlinien der Flügel, und vorn am kurzen Rock liegen kleine dunkle Flecken. Ihr Bild in der Auswahl ist älter als das letzte Modell.
+* Gräfin Nox: Ihr Erbauer hat sie nur an Standbildern angesehen, in Berlin und in einzelnen Kampfhaltungen. Nicht gesehen sind sie in Bewegung, also auch das Schwingen des Mantels, ein echter Kampf, ein Film, die Story, die Auswahl, niedrigere Grafikstufen und Handys. Beim schnellen Rennen und in der Hocke kommt der hintere Unterschenkel durch den Mantel, im Liegen stehen dessen vordere Ecken steif in die Luft.
+* Zu Nyra, Ignaz Glut und Kai 9 lag am 28. Dezember bis 23:44 Uhr noch kein Bericht ihrer Erbauer vor. Die Modelle liegen im Spiel. An den Porträts fielen auf: bei Nyra ein gezackter Bruch in der Jacke unter dem rechten Arm und eine Haarsträhne, die durch die Jacke geht, bei Gräfin Nox spitze Zacken an den Spitzenmanschetten.
+* Wer einen Helden wählt, bekommt als Stil wieder „Alle Kombos“, weil ein anderer Stil die Angriffe des Helden ersetzen würde.
+* Die Karte „Eigene Figur“ zeigt einen grauen Umriss, bis der Story-Editor einmal geöffnet wurde. Auf einem hochkant gehaltenen Handy schneidet ihr Bild die Stirn ab.
+* Acht Spezialangriffe der Helden zeigen vor dem Treffer keinen Effekt, nicht einmal die Luftspur eines gewöhnlichen Schlags.
+* Ignaz Glut kann am Bildrand verschwinden, während Hörner oder Schweif noch zu sehen sein müssten: Die Kugel, die über die Sichtbarkeit entscheidet, ist kleiner als er. Im Spiel gesehen hat das niemand.
+* Die Helden werden für das Spielen ohne Netz nicht zwischengespeichert.
+
+### Karten, Filme und Cheats
+
+* Auf der großen Karte lassen sich die Gesichter der Gegner nicht antippen, eine Karte mit Text haben nur die Orte. Auf einem hochkant gehaltenen Handy kann die Legende den Namen eines Orts am unteren Rand verdecken, bis die Karte verschoben wird.
+* Filme in der Stadt: Die Kamera weicht Wänden aus, aber nicht Masten und Stadtmöbeln. Bei Putin steht aus einer Richtung ein bis zwei Sekunden lang ein Mast vor ihm. Die Schlussfilme von Scholz, Baerbock, Merz, Habeck und Lindner gleichen einander, weil sie nichts mitbringen.
+* In den Filmen der Spielmodi zeigt die Kopfzeile auf hochkant gehaltenen Handys nur den Modus, nicht den Titel der Szene.
+* Admin-Cheats: Beim Fliegen durch Häuser rückt die Kamera an den Kopf und sieht durch Wände. Mit zehnfachem Tempo kommt man zu Fuß durch sehr dünne Dinge. Eine eigene Flughaltung gibt es nicht. Auf dem Zeltdach des Sony Centers steht man auf der alten vermessenen Form statt auf den gezeichneten Segeln. Spielen zwei Personen, wirken Cheats und Vorführungen nur für die erste.
+* Zwei Kombos (LP, LK, LP, HP und HP, LK, HP) treffen nur am Rand der Bühne vollständig. Die Vorführung schiebt den Gegner deshalb erst dorthin; bewegt er sich oder schlägt er zurück, kann sie misslingen.
+
+### Ruhige Darstellung
+
+* „Ruhige Darstellung“ erreicht in der Stadt nicht alles: Die holografischen Schilder flackern weiter, Laser und Suchscheinwerfer bewegen sich wie sonst, Plakate behalten ein schwaches Flackern, Tauben fliegen in gewohntem Tempo auf, und an den Fenstern laufen Tropfen. Angesehen wurde die ruhige Fassung nur an Standbildern.
+
+### Grafikstufen und Leistung
+
+* In LOW fehlen Einzelheiten: Automaten, Baustellen, Lichtkegel der Autos, die Lichtsäule über dem Bären, Rauch und Lichtschein des Feuerwerks. Das Lichterfest zeigt dort drei der sechs Bilder. Ringe von Tropfen in den Pfützen und das Wasser am Bordstein gibt es nur in HIGH und ULTRA.
+* Echte Spiegelungen in den Fenstern gibt es nur in HIGH und ULTRA. Schaufenster sind auch in MEDIUM schlicht, und in MEDIUM spiegeln die Pfützen das Feuerwerk nicht.
+* In den Fensterspiegelungen fehlen Bäume, Autos, Passanten, Feuerwerk, Drohnen, der Reichstag und die Bilder der Lichtwände. Das Brandenburger Tor ist darin immer derselbe warme Schein.
+* Das Licht eines Feuerwerks wirft keinen Schatten: Ein Schlag hinter einem Haus hellt auch Wände auf, die dunkel bleiben müssten.
+* Autos berühren sich an Kreuzungen gelegentlich und warten dort bis zu drei Minuten. In einigen engen Nebenstraßen fahren keine.
+* Beim ersten Besuch steht die Seite still, während die Stadt ihr erstes Bild aufbaut: auf dem Rechner des Prüfers 3,6 bis 5,4 Sekunden. Ein Wechsel der Grafikstufe hielt das Spiel beim ersten Mal 2 bis 3 Sekunden an, gemessen vor einer Korrektur an den Lichtern der Stadt und danach nicht mehr; mit der Einstellung AUTO kann das mitten im Spaziergang geschehen.
+* Beim Nachladen dicht bebauter Teilstücke kann auf langsamen Geräten ein Bild ausfallen.
+* In der Konsole des Browsers erscheint gelegentlich 12 bis 36 Mal hintereinander die Warnung „glGetProgramiv: Program object expected“. Im Bild war davon nichts zu sehen, die Ursache ist nicht gefunden.
+
+### Nicht geprüft
+
+* Geprüft wurde die offene Welt bisher nur auf einem einzigen Rechner in Chrome, nicht auf echten Handys, nicht mit echten Controllern, nicht in Safari und nicht in Firefox. Handy und Controller wurden im Browser nachgebildet.
+* Vieles vom Abend des 28. Dezember wurde nur in HIGH angesehen. Das Lichterfest hat kein Bild in MEDIUM und ULTRA, Bodenlicht und Fensterspiegelungen wurden in LOW und MEDIUM vor den letzten Änderungen angesehen. Die Passanten hat ihr Erbauer in LOW, MEDIUM und HIGH angesehen, in ULTRA nicht.
+* Nur an Standbildern beurteilt, nicht in Bewegung: die Fensterspiegelungen beim Vorbeigehen, die Übergänge des Lichterfests, der Rasen am Reichstag und die Bewegungsschleifen der Passanten beim Tanzen, Jubeln, Klatschen und Reden.
+* Nur im Logiktest, nicht im Browser gesehen: das Ausweichen und Stolpern der Passanten, der Bogen der Lieferroboter um die Spielfigur und die Wandsicherung der Filmkamera.
+* Schatten: Gemeldet war, dass Schatten beim Gehen flackern. Die Schattenkarte des Mondlichts folgte der Spielfigur in Schritten von zwei Metern, jetzt folgt sie in ganzen Punkten ihrer Karte. Belegt ist die Besserung nicht wie verlangt: Es gibt einen Lauf nach der Änderung an einem Stand in HIGH, kein Vorher und Nachher und nichts in MEDIUM. LOW hat keine Schattenkarte, dort liegt nur ein dunkler Fleck unter jedem Stand. Dunkle Streifen unter dem Tresen, die ein Handyfoto zeigte, ließen sich nicht mehr nachstellen; ihre Ursache ist eine Vermutung.
+* Imbissstände: Ihr Erbauer ist im Browser in drei der acht Stände hineingelaufen, die anderen fünf sind nur im Logiktest geprüft. Nicht angesehen sind die Kamera um einen Stand, ein Straßenkampf direkt daneben und LOW und MEDIUM.
+* Drohnen über der Stadt: Sie stehen im Code, ein Bericht dazu lag am späten Abend des 28. Dezember nicht vor.
+* Nicht geprüft ist, ob das Punktraster, mit dem Autos nahe dem Holocaust-Mahnmal ausgeblendet werden, wie gewollt aussieht.
+* Nicht ausprobiert: das Feuerwerk nach einem wirklich gewonnenen Straßenkampf (im Code steht der Aufruf), das Publikum bei einem Film in der Stadt, das Finale nach fünfzehn echten Siegen (nur mit vorbereitetem Spielstand) und ein langer Aufenthalt in der Stadt. Markisen unter Schriftbändern werden jetzt weggelassen; das ist nur im Code geändert und auf keinem Bild nachgesehen.
 
 ## Darstellung
 
@@ -68,6 +159,8 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Der Stummschalter am iPhone schaltet vermutlich auch das Spiel stumm.
 * Ansagen und Erzähler der Story sprechen, wenn eingeschaltet, mit der Stimme des Geräts. Fehlt dort eine deutsche Stimme, bleibt der Erzähler stumm und es gibt nur Untertitel. Auf einem echten Gerät gehört wurde das noch nicht.
 * Schritte kennen nur drei Böden: Stein, nassen Stein und Hallenboden. Der rote Teppich am Kanzleramt klingt deshalb wie Stein.
+* Den Klang der Stadt in Berlin hat noch niemand gehört. Pegel, Übergänge und die Stille an den Gedenkorten hat sein Erbauer gemessen, nicht abgehört. Nicht in einer Mischung gemessen sind Spree, Neon und Lichtwände, Stand, Bahnhof, Sirene, Rotor und Tauben. Vorbeifahrende Schwebeautos wurden nur mit einem ausgedachten Auto getestet. Die Nähte der Schleifen sind nach dem Umwandeln in MP3 nicht noch einmal gemessen.
+* Die Geräusche der Stadt sind im Rechner erzeugt, keine Aufnahmen. Wo die drei Bahnhöfe zu hören sind, ist nach der Karte geschätzt.
 
 ## Geräte
 

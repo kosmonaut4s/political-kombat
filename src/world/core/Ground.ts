@@ -74,6 +74,16 @@ export class Ground {
     }
   }
 
+  /** Benches and bollards closer than `r`, as x and z in the world. */
+  low(x: number, z: number, r: number): [x: number, z: number][] {
+    const out: [number, number][] = [];
+    for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) {
+      const low = this.pieces.get(keyOf(cx, cz))?.chunk.low ?? [];
+      for (let i = 0; i < low.length; i += 2) { const u = low[i] + cx * CHUNK, v = low[i + 1] + cz * CHUNK; if (Math.hypot(u - x, v - z) < r) out.push([u, v]); }
+    }
+    return out;
+  }
+
   /** Is there room for a ball at this place? */
   clear(x: number, y: number, z: number, r: number): boolean {
     const h = this.height(x, z);

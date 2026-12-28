@@ -1,0 +1,126 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useDevice } from '@/app/device';
+import { useT } from '@/hooks/useT';
+import { hudName, getCharacter } from '@/game/characters/roster';
+import { useScenes } from '@/store/scenes';
+import { useSettings } from '@/store/settings';
+import type { Rival } from '@/world/fight/rivalList';
+import type { Atlas } from '@/world/plan/Atlas';
+import { face } from '@/world/plan/faces';
+import { LargeMap } from '@/world/plan/LargeMap';
+import { MapInput } from '@/world/plan/MapInput';
+import { ARROW, type Mark, MARKS } from '@/world/plan/marks';
+import { roundLength, toScreen } from '@/world/plan/sight';
+import { blocksOf, type Spot, spread } from '@/world/plan/spread';
+import type { WorldSession } from '@/world/WorldSession';
+
+const KEYS = {
+  keyboard: [['W A S D', 'Verschieben'], ['Mausrad', 'Zoom'], ['M', 'Schließen']],
+  gamepad: [['L', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['Y / △', 'Zu mir'], ['B / ○', 'Schließen']],
+} as const;
+const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläche'], ['house', 'Gebäude nach Höhe'], ['place', 'Bekannter Ort']] as const;
+/** Pixels from the middle within which a controller chooses a place, and pixels for a metre from which on one is really seen. */
+const REACH = 110, CLOSE = 1.5;
+
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** for admins: puts the player there */ onJump?(place: string): void }
+
+/** The large map over the world. What is drawn is in `LargeMap`; here are the places, which are buttons, and everything around them. */
+export function WorldMap({ atlas, world, where, rivals, onClose, onJump }: Props) {
+  const t = useT(), device = useDevice((s) => s.device), calm = useSettings((s) => s.graphics.reducedMotion), fictional = useSettings((s) => s.game.fictional), beaten = useScenes((s) => s.beaten);
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null);
+  // asked before anything of this is on the page, which takes the focus away from what lies below
+  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null);
+  // a controller presses the button of the place it has chosen by choosing it again
+  const again = useRef<(m: Mark) => boolean>(() => false);
+  useLayoutEffect(() => { again.current = (m) => { if (m !== at || !onJump) return false; onJump(m.id); return true; }; }, [at, onJump]);
+  const home = () => map.current?.fly(world.mover.x, world.mover.z), choose = (m: Mark) => { setAt(m); map.current?.fly(m.x, m.z, Math.max(CLOSE, map.current.now.zoom)); };
+
+  useEffect(() => {
+    const el = box.current!, input = new MapInput(el, {
+      close: onClose, tap: () => setAt(null), home: () => map.current?.fly(world.mover.x, world.mover.z),
+      pick: () => {
+        const m = map.current, near = m && MARKS.map((p) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
+        if (m && !(near && again.current(near))) setAt(near ?? null);
+      },
+    });
+    let last = performance.now(), raf = requestAnimationFrame(function loop(now) {
+      raf = requestAnimationFrame(loop);
+      input.map = map.current; input.poll(Math.max(0, Math.min(0.05, (now - last) / 1000))); last = now;
+      map.current?.frame(now);
+    });
+    el.focus({ preventScroll: true });
+    return () => { cancelAnimationFrame(raf); input.dispose(); old?.focus({ preventScroll: true }); };
+  }, [world, onClose, old]);
+
+  // as a layout effect it ends together with the elements it moves; a plain one would let another picture come in between
+  useLayoutEffect(() => {
+    if (!atlas) return;
+    const el = canvas.current!, { x, z } = world.mover, signs = [...places.current!.children] as HTMLElement[], faces = [...people.current!.children] as HTMLElement[];
+    // both are read once: asking a page for sizes in every picture costs a lot
+    const titles = signs.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; }), who = rivals.map((r, i) => ({ x: r.x, z: r.z, wide: (faces[i].lastElementChild as HTMLElement).offsetWidth }));
+    /** the name of a place moves out of the way when somebody stands right where it is */
+    const isUp = (p: Mark, zoom: number) => Math.abs(x - p.x) * zoom < 78 && (z - p.z) * zoom > 12 && (z - p.z) * zoom < 64;
+    const lay = (zoom: number): Spot[] => spread(who, [{ x, z, left: 16, right: 16, up: 16, down: 16 }, ...MARKS.flatMap((p, i) => {
+      const { w, h } = titles[i], up = isUp(p, zoom);
+      return [{ x: p.x, z: p.z, left: 21, right: 21, up: 21, down: 21 }, { x: p.x, z: p.z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }];
+    })], zoom);
+    const m = map.current = new LargeMap(el, atlas, x, z, calm, (zoom) => blocksOf(who, lay(zoom), zoom));
+    let laid = 0;
+    m.onMove = () => {
+      const put = (e: HTMLElement, x: number, z: number) => { const [px, py] = toScreen(m.now, m.size, x, z); e.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; };
+      MARKS.forEach((p, i) => { put(signs[i], p.x, p.z); signs[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
+      if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
+      rivals.forEach((r, i) => put(faces[i], r.x, r.z)); put(me.current!, x, z);
+      const long = roundLength(m.now.zoom, 150), bar = scale.current!;
+      bar.style.width = `${long * m.now.zoom}px`; bar.textContent = `${long} m`;
+    };
+    const sized = new ResizeObserver(() => { if (el.clientWidth) m.resize(el.clientWidth, el.clientHeight); });
+    sized.observe(el);
+    return () => { sized.disconnect(); m.dispose(); map.current = null; };
+  }, [atlas, world, rivals, calm]);
+
+  return (
+    <div ref={box} className="map" role="dialog" aria-modal="true" aria-label={t('Karte')} tabIndex={-1} data-testid="world-map" data-ready={!!atlas}>
+      <canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin-Mitte, Norden ist oben')} />
+      {atlas ? <>
+        <div ref={people} className="map-places">{rivals.map((r) => <span key={r.id} className="map-rival" data-rival={r.id} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></span>)}</div>
+        <div ref={places} className="map-places">
+          {MARKS.map((m) => (
+            // whoever goes from place to place with the keyboard sees where they are
+            <button key={m.id} type="button" className="map-place" data-calm={m.calm || undefined} data-place={m.id} aria-pressed={at === m} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
+              <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg></i><span>{t(m.title)}</span>
+            </button>
+          ))}
+        </div>
+        <div ref={me} className="map-me" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ rotate: `${Math.PI - world.mover.heading}rad` }}><path d={ARROW} /></svg></div>
+        {device === 'gamepad' && <div className="map-aim" aria-hidden="true" />}
+      </> : <p className="map-wait title" role="status">{t('Die Karte wird geladen')}</p>}
+      <div className="map-shade" />
+
+      <header className="map-head"><p className="label">{t('Berlin-Mitte')}</p><h2 className="title">{where ?? t('Karte')}</h2></header>
+      <button type="button" className="icon-btn map-close" data-sound="back" data-testid="map-close" aria-label={t('Schließen')} onClick={onClose}><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 5 19 19 M19 5 5 19" /></svg></button>
+
+      {at && <section className="map-card" data-calm={at.calm || undefined} data-testid="map-card" aria-live="polite">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={at.icon} /></svg><div><h3 className="title">{t(at.title)}</h3><p>{t(at.text)}</p>{onJump && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
+      </section>}
+
+      <div className="map-tools">
+        <svg viewBox="0 0 48 48" className="map-north" role="img" aria-label={t('Norden ist oben')}><circle cx="24" cy="24" r="21" /><path d="M24 15l5 9.5h-10z" /><path d="M24 40l5-15.500h-10z" /><text x="24" y="12.500">N</text></svg>
+        <button type="button" className="icon-btn" aria-label={t('Vergrößern')} onClick={() => map.current?.zoom(1.7)}>+</button>
+        <button type="button" className="icon-btn" aria-label={t('Verkleinern')} onClick={() => map.current?.zoom(1 / 1.7)}>−</button>
+        <button type="button" className="btn" onClick={home}>{t('Zu mir')}</button>
+      </div>
+      <footer className="map-foot">
+        <div><span ref={scale} className="map-scale" />
+          <ul className="map-legend label" aria-label={t('Legende')}>
+            <li><svg viewBox="0 0 24 24" className="map-you"><path d={ARROW} /></svg>{t('Du')}</li>
+            {rivals.length > 0 && <li><i data-what="rival" />{t('Gegner')}</li>}
+            {rivals.length > 1 && <li><i data-what="beaten" />{t('Besiegt: {n} von {all}', { n: beaten.length, all: rivals.length })}</li>}
+            {LEGEND.map(([what, name]) => <li key={what}><i data-what={what} />{t(name)}</li>)}
+          </ul>
+        </div>
+        {device !== 'touch' && <ul className="map-keys">{KEYS[device].map(([key, does]) => <li key={does} className="label"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}</ul>}
+      </footer>
+    </div>
+  );
+}

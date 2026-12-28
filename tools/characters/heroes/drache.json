@@ -1,0 +1,16 @@
+{
+  "macro": {"gender": 1, "age": 0.55, "muscle": 0.95, "weight": 0.6, "height": 0.6, "proportions": 0.75},
+  "detail": {
+    "head/head-square": 0.35, "head/head-scale-horiz": 0.25, "forehead/forehead-trans": -0.7,
+    "eyebrows/eyebrows-trans": 0.6, "eyes/eye-corner2": 0.8, "eyes/eye-scale": 0.55,
+    "nose/nose-scale-depth": -0.7, "nose/nose-scale-horiz": 0.9, "nose/nose-flaring": 0.7, "nose/nose-nostrils-angle": 0.6, "nose/nose-width1": 0.8,
+    "cheek/cheek-bones": 1, "cheek/cheek-inner": -0.6, "cheek/cheek-volume": -0.5,
+    "mouth/mouth-scale-horiz": 0.9, "mouth/mouth-upperlip-volume": -1, "mouth/mouth-lowerlip-volume": -0.9,
+    "chin/chin-width": 0.7, "chin/chin-prominent": 0.5, "chin/chin-bones": 0.8, "ears/ear-scale": -1,
+    "neck/neck-scale-horiz": 0.8, "neck/neck-scale-depth": 0.6,
+    "torso/torso-vshape": 0.6, "torso/torso-scale-horiz": 0.3, "torso/torso-muscle-dorsi": 0.6, "torso/torso-muscle-pectoral": 0.4,
+    "legs/upperleg-muscle": 0.5, "legs/lowerleg-muscle": 0.6, "arms/upperarm-shoulder-muscle": 0.7, "arms/lowerarm-muscle": 0.6, "hands/hand-scale": 0.35,
+    "feet/foot-scale": 0.45, "feet/foot-scale-horiz": 0.9
+  },
+  "skin": "young_caucasian_male", "eyes": "brown", "parts": []
+}

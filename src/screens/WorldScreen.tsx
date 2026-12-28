@@ -1,91 +1,243 @@
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { useAdmin } from '@/app/admin';
 import { exposeWorld } from '@/app/debug';
 import { useDevice } from '@/app/device';
 import { cinematics } from '@/app/liveMenu';
 import { enableMenuNav } from '@/app/menuNav';
 import { getRenderer, showStage } from '@/app/stage';
+import { CheatPanel } from '@/components/cheats/CheatPanel';
+import { HeroDialog, HeroFace } from '@/components/heroes/HeroPick';
 import { Icon } from '@/components/ui/Icons';
-import { avatarConfig } from '@/game/characters/storyAvatar';
+import '@/components/world/map.css';
+import { MiniMap } from '@/components/world/MiniMap';
+import { WorldMap } from '@/components/world/WorldMap';
+import { WorldCheats } from '@/components/world-cheats/WorldCheats';
+import { FilmWait } from '@/components/FilmFrame';
+import { CityFilmView } from '@/components/world-cinema/CityFilmView';
+import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
+import { getCharacter, hudName } from '@/game/characters/roster';
+import { avatarConfig, STORY_HERO } from '@/game/characters/storyAvatar';
+import type { CharacterConfig } from '@/game/characters/types';
+import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { useBack } from '@/hooks/useBack';
 import { useMusic } from '@/hooks/useMusic';
 import { useT } from '@/hooks/useT';
+import { tr } from '@/i18n';
+import { portraitUrl } from '@/services/media';
+import { type Cheats, useCheats } from '@/store/cheats';
+import { STORY_PICK } from '@/store/run';
+import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { useStoryAvatar } from '@/store/storyAvatar';
+import type { CityScene } from '@/world/cinema/CityFilm';
+import { ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
+import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
-import type { WorldSession } from '@/world/WorldSession';
+import { CALM_TEXT, PARTNER, type Rival, RIVALS } from '@/world/fight/rivalList';
+import { Rivals } from '@/world/fight/Rivals';
+import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
+import { Atlas } from '@/world/plan/Atlas';
+import { MARKS } from '@/world/plan/marks';
+import type { Near, WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
-  keyboard: [['W A S D', 'Gehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['V', 'Perspektive'], ['Esc', 'Zurück']],
-  gamepad: [['L', 'Gehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['Y / △', 'Perspektive'], ['Start', 'Zurück']],
+  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['V', 'Perspektive'], ['M', 'Karte'], ['Esc', 'Zurück']],
+  gamepad: [['L', 'Gehen'], ['R', 'Umsehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['Y / △', 'Perspektive'], ['View / Share', 'Karte'], ['Start', 'Zurück']],
 } as const;
+/** instead of jumping, for whoever flies */
+const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [['A / ✕', 'Steigen'], ['B / ○', 'Sinken']] } as const;
 /** two buttons fit next to each other on a phone that is held upright */
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
+/** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
+const TALK = 3, FRONT = 2.2, ROOM = 2, ABOVE = 2;
+/** The direction of a fight in which the nearest famous place is behind it. */
+const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
 
-/** Berlin, and under /berlin/test the plain area on which the engine is tried. No menu leads here yet. */
+/** Whoever wants calm pictures gets no films, as in the story. */
+const filmed = () => cinematics.allowed && !useSettings.getState().graphics.reducedMotion;
+/** What a touch screen cannot show on buttons. */
+const DRAG = 'Links ziehen: gehen, weiter ziehen: rennen. Rechts ziehen: umsehen.';
+/** What all of this is about, said once after the arrival. */
+const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das letzte Wort.';
+
+/** Berlin, and under /berlin/test the plain area on which the engine is tried. */
 export function WorldScreen() {
   const go = useNavigate(), test = useParams().place === 'test', t = useT(), device = useDevice((s) => s.device), showFps = useSettings((s) => s.graphics.showFps);
   const area = useRef<HTMLDivElement>(null), fps = useRef<HTMLDivElement>(null), world = useRef<WorldSession | null>(null);
-  const [ready, setReady] = useState(false), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | null>(null), [read, setRead] = useState<Thing | null>(null);
+  const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
+  /** `maps`: there are some here; `atlas`: and they are ready */
+  const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [where, setWhere] = useState<string | null>(null);
+  const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
+  const beaten = useScenes((s) => s.beaten.length), stranger = useScenes((s) => !s.met.length);
+  const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
+  /** a film that is shown in the city, with whom, and what comes after it */
+  const [film, setFilm] = useState<{ gr: GameRenderer; scene: CityScene; spot: Spot; then(seen: boolean): void; rival?: string } | null>(null), [rolling, setRolling] = useState(false), chip = useRef<GameRenderer | null>(null);
+  /** Who one wants to be: asked for before the first visit, when the world waits for the `answer`, and whenever somebody wants to be somebody else. */
+  const [asks, setAsks] = useState<'first' | 'again' | null>(null), answer = useRef<((hero?: string) => void) | null>(null), ask = useCallback(() => { setRead(null); setAsks('again'); }, []), shut = useCallback(() => setAsks(null), []), me = avatarConfig(useStoryAvatar((s) => s.avatar));
+  /** only what the map has stopped goes on when it is closed */
+  const shown = useRef(false), show = useCallback((on: boolean) => { if (shown.current === on) return; shown.current = on; world.current?.hold(on); setOpen(on); }, []), openMap = useCallback(() => show(true), [show]), closeMap = useCallback(() => show(false), [show]);
   const leave = useCallback(() => { void go('/menue', { replace: true }); }, [go]);
-  useMusic(null, 'plaza'); useBack(leave);
+  useMusic(null, test ? 'plaza' : 'none'); useBack(asks === 'again' ? shut : leave);
+  useEffect(() => { reading.current = !!read; }, [read]);
+  useEffect(() => { if (!note) return; const n = window.setTimeout(() => setNote(null), 5000); return () => clearTimeout(n); }, [note]);
+  /** The plain area has no films. One that could not be shown has not been `seen` and comes again. */
+  const play = useCallback((scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string) => {
+    if (test || !chip.current) return;
+    if (!filmed()) { then(true); return; }
+    world.current?.listen(false); setRolling(false); setFilm({ gr: chip.current, scene, spot, then, rival });
+  }, [test]);
+  const challenge = useCallback((rival: Rival) => {
+    const w = world.current;
+    if (!w) return;
+    const x = (w.mover.x + rival.x) / 2, z = (w.mover.z + rival.z) / 2, spot = findSpot(w.ground, x, z, scenic(x, z)) ?? findSpot(w.ground, rival.x, rival.z, scenic(rival.x, rival.z));
+    if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.'); return; }
+    setNote(null); setRead(null); w.listen(false); setDuel({ rival, spot });
+    const { met, mark } = useScenes.getState();
+    if (!met.includes(rival.id)) play(meeting(rival.id), spot, (seen) => { if (seen) mark({ met: [...met, rival.id] }); }, rival.id);
+  }, [play]);
+  const walkOn = useCallback(() => {
+    const w = world.current, { beaten, finale, mark } = useScenes.getState();
+    w?.listen(true); setDuel(null);
+    // it ends where it began
+    if (w && !test && !finale && filmed() && beaten.length === RIVALS.length) void w.jumpTo(CITY_START.x, CITY_START.z, CITY_START.heading).then((there) => { if (there) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); }); }, () => {});
+  }, [play, test]);
 
   useEffect(() => {
-    let gone = false, end = () => {};
+    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, nobody = () => {}, picked: string | undefined;
+    const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
+    const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     cinematics.close();
     void (async () => {
+      if (hero instanceof Promise) { hero.catch(() => undefined); setAsks('first'); }
       try {
-        const [gr, { WorldSession }, place] = await Promise.all([getRenderer(), import('@/world/WorldSession'), (test ? import('@/world/stream/testPlace') : import('@/world/city/cityPlace')).then((m) => m.openPlace())]);
+        const [gr, { WorldSession }, place] = await Promise.all([getRenderer(), import('@/world/WorldSession'), test ? import('@/world/stream/testPlace').then(async (m) => ({ ...(await m.openPlace()), plan: null })) : import('@/world/city/cityPlace').then((m) => m.openPlace())]);
         if (gone) return;
+        chip.current = gr;
         const giveBack = gr.lend();
         gr.onQuality = null; gr.onResize = null; gr.onLost = (lost) => showStage(!lost);
         end = () => { gr.onQuality = gr.onLost = null; giveBack(); };
         gr.resize(true);
-        const s = await WorldSession.open(gr, {
-          hero: avatarConfig(useStoryAvatar.getState().avatar), ...place, area: area.current!,
-          onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => setRead((old) => (old ? null : at)), onLeave: leave,
+        // without a plan the world is there all the same, only without maps
+        if (place.plan) void place.plan().then((p) => Atlas.open(p, () => !gone)).then((a) => { if (gone) a?.dispose(); else setAtlas(plan = a); }).catch(() => { noMap = true; if (!gone) { setMaps(false); show(false); } });
+        const s: WorldSession = await WorldSession.open(gr, {
+          hero, ...place, area: area.current!,
+          near: () => {
+            const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
+            return r ? { title: tr('{name} herausfordern', { name: tr(hudName(getCharacter(r.id), useSettings.getState().game.fictional)) }), use: () => challenge(r) } : null;
+          },
+          onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
+            const sight = SIGHTS[at.id.replace('berlin-', '')];
+            if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
+          }, onMap: () => { if (!noMap) openMap(); }, onFigure: ask,
+          // what lies over the world is closed first
+          onLeave: () => { if (useCheats.getState().open) useCheats.getState().set({ open: false }); else leave(); },
         });
         if (gone) { s.dispose(); return; }
+        // only whoever could be loaded is remembered
+        if (first) useStoryAvatar.getState().choose(picked);
         gr.onQuality = (q) => s.quality(q);
-        world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setReady(true);
+        people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
+        world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s);
+        const { arrived, beaten: all, finale, mark } = useScenes.getState();
+        if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
+        // whoever closed the page or opened the map right after the last win still gets it
+        else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
     })();
-    return () => { gone = true; exposeWorld(null); enableMenuNav(true); showStage(false); world.current?.dispose(); world.current = null; end(); };
-  }, [leave, test]);
+    return () => { gone = true; nobody(); answer.current = null; setAsks(null); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+  }, [leave, test, show, openMap, challenge, play, ask]);
   useEffect(() => {
     if (!ready || !showFps) return;
     const n = window.setInterval(() => { const f = world.current?.stats(); if (f && fps.current) fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k`; }, 500);
     return () => clearInterval(n);
   }, [ready, showFps]);
 
+  useEffect(() => {
+    if (!ready || !admin) return;
+    const give = ({ fly, speed, leap }: Cheats) => { ready.cheats = { fly, speed, leap }; }, stop = useCheats.subscribe(give);
+    give(useCheats.getState()); ready.onCheats = () => useCheats.getState().set({ open: true });
+    return () => { stop(); ready.onCheats = null; };
+  }, [ready, admin]);
+  /** A controller is for the panel while it is open, and the world waits. This ends in the same step in which a card or a film comes, before that one asks for the buttons. */
+  const steers = panel && admin && device === 'gamepad' && !duel && !film && !asks;
+  useLayoutEffect(() => {
+    if (!ready || !steers) return;
+    ready.listen(false); enableMenuNav(true);
+    return () => { enableMenuNav(false); ready.listen(true); };
+  }, [ready, steers]);
+  useLayoutEffect(() => {
+    if (!ready || !asks) return;
+    ready.listen(false); enableMenuNav(true);
+    return () => { enableMenuNav(false); ready.listen(true); };
+  }, [ready, asks]);
+  const choose = async (hero?: string) => {
+    if (answer.current) { answer.current(hero); answer.current = null; setAsks(null); return; }
+    const { avatar, choose } = useStoryAvatar.getState();
+    if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
+    choose(hero); setAsks(null);
+  };
+  // a mouse that is caught cannot reach the panel
+  useEffect(() => { if (panel && document.pointerLockElement) document.exitPointerLock(); }, [panel]);
+  /** in front of the board of a famous place, looking at it */
+  const jump = (place: string) => {
+    const b = BOARDS.find((e) => e.id === place)!, s = Math.sin(b.turn), c = Math.cos(b.turn);
+    setNote('Der Ort wird geladen.');
+    void ready?.jumpTo(b.x + s * 1.6, b.z + c * 1.6, b.turn + Math.PI).then((there) => { setNote(null); if (there) closeMap(); }, () => setNote('Der Ort ließ sich nicht laden.'));
+  };
+  /** puts somebody in front of the player, or beside or behind them where a wall or a board is too near */
+  const call = (id: string) => {
+    const { mover: { x, z, heading }, ground } = ready!, y = (ground.height(x, z) ?? 0) + 1;
+    const ways = [0, 1, -1, Math.PI].map((a) => { const s = Math.sin(heading + a), c = Math.cos(heading + a), d = ground.sweep(x, y, z, s, 0, c, FRONT, 0.3); return { d, x: x + s * d, z: z + c * d, heading: heading + a + Math.PI }; }), at = ways.find((w) => w.d >= ROOM) ?? ways[0];
+    rivals!.call(id, at.x, at.z, at.heading); challenge({ ...RIVALS.find((r) => r.id === id)!, ...at });
+  };
+
+  // while the map is open nobody moves
+  const people = useMemo(() => (open && rivals ? rivals.places : []), [open, rivals]);
   // a second finger never makes a click while the first one walks
   const act = () => world.current?.give('use'), USE = { onClick: act, onPointerDown: (e: PointerEvent) => { if (!e.isPrimary) act(); } };
   const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? 'X / □' : 'E';
   return (
     <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : ready ? 'live' : 'loading'}>
       <div ref={area} className="absolute inset-0 touch-none" />
-      {!ready && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error ?? 'Die Welt wird aufgebaut')}</p>{error && <button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button>}</div></div>}
-      {ready && <>
-        <header className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex items-center gap-3">
+      {/* nobody sees the world before the film that leads into it */}
+      {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
+        : (!ready || (film?.scene === ARRIVAL && !rolling)) && <FilmWait arena="brandenburg" label={t('Offene Welt')} title={test ? 'Testfläche' : 'Berlin-Mitte'} />}
+      {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
+      {/* what lies under the large map cannot be reached with the keyboard */}
+      {ready && <div className="contents" inert={open || !!duel || !!film || !!asks} style={{ visibility: duel || film ? 'hidden' : undefined }}>
+        <header className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex items-center gap-3 portrait:max-w-52 portrait:flex-wrap">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>
-          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{t(test ? 'Testfläche' : 'Berlin-Mitte')}</span>
+          <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
+          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{test ? t('Testfläche') : t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })}</span>
         </header>
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4" aria-live="polite">
+        {/* the hints below take two rows on a narrow screen */}
+        <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? '' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
-            : thing && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{t('{thing} ansehen', { thing: t(thing.title) })}</button>}
+            : thing ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{'use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) })}</button>
+              : touch && stranger && <p className="label max-w-[88vw] bg-ink/80 px-3 py-1 text-center text-[0.95rem]">{t(DRAG)}</p>}
         </div>
+        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} where={where} onWhere={setWhere} onOpen={openMap} />}
         {touch ? (
           <div className="absolute right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)] flex gap-3">
             <button type="button" className="btn" style={THUMB} onPointerDown={() => world.current?.give('view')}>{t('Perspektive')}</button>
-            <button type="button" className="btn btn-red" style={THUMB} onPointerDown={() => world.current?.give('jump')}>{t('Springen')}</button>
+            {flies ? ([['▼', 'Sinken', -1], ['▲', 'Steigen', 1]] as const).map(([sign, does, up]) => <button key={does} type="button" className="btn btn-red" style={THUMB} aria-label={t(does)} onPointerDown={(e) => ready.climb(up, e.pointerId)}>{sign}</button>)
+              : <button type="button" className="btn btn-red" style={THUMB} onPointerDown={() => world.current?.give('jump')}>{t('Springen')}</button>}
           </div>
         ) : (
           <ul className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+0.9rem)] flex flex-wrap justify-center gap-x-5 gap-y-1">
-            {KEYS[device].map(([key, does]) => <li key={does} className="label flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}
+            {KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : maps || k[1] !== 'Karte' ? [k] : [])).map(([key, does]) => <li key={does} className="label flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}
           </ul>
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
-      </>}
+      </div>}
+      {ready && admin && !open && !duel && !film && !asks && <CheatPanel><WorldCheats {...(!test && { onJump: jump, onCall: call, onClear: () => rivals?.clear() })} /></CheatPanel>}
+      {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} />}
+      {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
+      {ready && rivals && duel && !film && <StreetFightScreen {...duel} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
+      {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
+      {/* upright it goes below the small map, across it stays between the count and the map */}
+      {note && <p className="label absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:max-w-[54vw]" role="alert">{t(note)}</p>}
     </div>
   );
 }

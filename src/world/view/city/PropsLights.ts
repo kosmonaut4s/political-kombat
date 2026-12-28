@@ -10,10 +10,10 @@ import { GLOW_GLSL, type Shared } from './shared';
 export const PLAIN = 58;
 const CLEAR_GLSL = 'float clear() { return exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ); }';
 
-export interface Lights { post: BufferGeometry; stick: ShaderMaterial; quad: BufferGeometry; halo: ShaderMaterial; hood: BufferGeometry; cone: ShaderMaterial; puffs: BufferGeometry; steam: ShaderMaterial }
+export interface Lights { post: BufferGeometry; stick: ShaderMaterial; quad: BufferGeometry; halo: ShaderMaterial; hood: BufferGeometry; cone: ShaderMaterial; puffs: BufferGeometry; steam: ShaderMaterial; flies: BufferGeometry; fly: ShaderMaterial }
 
 export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
-  const { uTime, uGlow } = s.uniforms, numbered = (g: BufferGeometry, i: number) => { g.setAttribute('aPart', new Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1)); return g; }, join = (l: BufferGeometry[]) => { const g = mergeGeometries(l); for (const p of l) p.dispose(); return g; };
+  const { uTime, uGlow, uCalm } = s.uniforms, numbered = (g: BufferGeometry, i: number) => { g.setAttribute('aPart', new Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1)); return g; }, join = (l: BufferGeometry[]) => { const g = mergeGeometries(l); for (const p of l) p.dispose(); return g; };
   const add = { transparent: true, depthWrite: false, blending: AdditiveBlending, fog: true } as const;
 
   // stick, arm and head of every post in one shape; the shader puts them together as its kind needs them
@@ -96,7 +96,7 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
         vec3 at = aAt.xyz + vec3( sin( a ) * 0.12 + vLife * vLife * 1.1, 0.1 + vLife * ( 3.2 + own * 1.4 ), cos( a ) * 0.12 + vLife * vLife * 0.5 );
         vec4 mvPosition = modelViewMatrix * vec4( at, 1.0 ); float r = a + vLife * 0.9, size = 0.3 + vLife * 1.6;
         mvPosition.xy += mat2( cos( r ), sin( r ), - sin( r ), cos( r ) ) * position.xy * 2.0 * size;
-        vUv = position.xy * 2.0; vC = vec3( 0.17, 0.14, 0.32 ) + glowAt( aAt.xz ) * 0.55 + vec3( 1.1, 0.38, 0.06 ) * pow( 1.0 - vLife, 5.0 ); vA = smoothstep( 0.0, 0.12, vLife ) * pow( 1.0 - vLife, 1.3 ) * 0.5 * smoothstep( 1.0, 5.0, - mvPosition.z );
+        vUv = position.xy * 2.0; vC = vec3( 0.17, 0.14, 0.32 ) + glowAt( aAt.xz ) * 0.55 + vec3( 1.1, 0.38, 0.06 ) * pow( max( 1.0 - vLife, 0.0 ), 5.0 ); vA = smoothstep( 0.0, 0.12, vLife ) * pow( max( 1.0 - vLife, 0.0 ), 1.3 ) * 0.5 * smoothstep( 1.0, 5.0, - mvPosition.z );
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
@@ -105,11 +105,32 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
       #include <fog_pars_fragment>
       void main() {
         vec2 p = vUv * 3.1 + vLife * 2.0; float r = length( vUv ), n = sin( p.x * 1.7 + sin( p.y * 2.3 ) ) * sin( p.y * 1.9 + sin( p.x * 1.6 + 2.0 ) ) * 0.5 + 0.5;
-        gl_FragColor = vec4( vC, vA * smoothstep( 1.0, 0.1, r + n * 0.35 ) );
+        gl_FragColor = vec4( vC, vA * ( 1.0 - smoothstep( 0.1, 1.0, r + n * 0.35 ) ) );
         #include <fog_fragment>
       }`,
   }));
-  return { post, stick, quad: new PlaneGeometry(1, 1), halo, hood: new CylinderGeometry(0.05, 1, 1, 32, 1, true).translate(0, -0.5, 0), cone, puffs: join(Array.from({ length: 6 }, (_, i) => numbered(new PlaneGeometry(1, 1), i))), steam };
+  // fireflies above the mushrooms: each wanders on a loop of its own and lights up now and then
+  const fly = d.add(new ShaderMaterial({
+    ...add, uniforms: { uTime, uCalm, ...fog() },
+    vertexShader: /* glsl */`
+      attribute vec4 aAt, aBy; attribute float aPart; uniform float uTime, uCalm; varying vec2 vUv; varying vec3 vC;
+      #include <fog_pars_vertex>
+      void main() {
+        float own = fract( aPart * 0.618 + aAt.w * 3.1 ), t = uTime * ( 0.24 + 0.2 * own ) + own * 50.0;
+        vec3 at = aAt.xyz + vec3( sin( t ) * ( 1.2 + 2.6 * own ), 0.45 + 2.3 * own * own + 0.35 * sin( t * 1.7 ), sin( t * 0.77 + own * 9.0 ) * 3.4 );
+        vec4 mvPosition = modelViewMatrix * vec4( at, 1.0 ); float need = - mvPosition.z * 0.0045, size = max( 0.055, need );
+        mvPosition.xy += position.xy * 2.0 * size; vUv = position.xy * 2.0;
+        vC = mix( vec3( 1.5, 2.1, 0.3 ), vec3( 0.2, 2.0, 1.6 ), step( 0.6, own ) ) * pow( max( 0.5 + 0.5 * sin( uTime * ( 0.7 + own ) + own * 60.0 ), 0.0 ), 3.0 ) * min( 1.0, 0.055 / size + 0.3 ) * ( 1.0 - uCalm );
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; varying vec3 vC;
+      #include <fog_pars_fragment>
+      ${CLEAR_GLSL}
+      void main() { float r = dot( vUv, vUv ); gl_FragColor = vec4( vC * max( 0.0, exp( - r * 4.5 ) - 0.011 ) * clear(), 1.0 ); }`,
+  }));
+  return { flies: join(Array.from({ length: 12 }, (_, i) => numbered(new PlaneGeometry(1, 1), i))), fly, post, stick, quad: new PlaneGeometry(1, 1), halo, hood: new CylinderGeometry(0.05, 1, 1, 32, 1, true).translate(0, -0.5, 0), cone, puffs: join(Array.from({ length: 6 }, (_, i) => numbered(new PlaneGeometry(1, 1), i))), steam };
 }
 
 /** The glows of all lamps of a chunk. */

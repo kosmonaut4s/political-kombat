@@ -69,7 +69,12 @@ export function loadModel(path: string): Promise<GLTF> {
 function dropModel(path: string) {
   const e = models.get(path)!;
   models.delete(path);
-  e.gltf.then((g) => g.scene.traverse((o) => (o as Mesh).geometry?.dispose()), () => { /* never arrived */ });
+  e.gltf.then((g) => g.scene.traverse((o) => {
+    const { geometry, material } = o as Mesh;
+    geometry?.dispose();
+    // figures with their own look bring their pictures along
+    if (material) for (const v of [material].flat().flatMap((m) => Object.values(m))) if (v instanceof Texture) v.dispose();
+  }), () => { /* never arrived */ });
 }
 export function releaseModel(path: string) {
   const e = models.get(path);

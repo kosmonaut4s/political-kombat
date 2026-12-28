@@ -159,7 +159,7 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
       #else
       float d = distance( aAt.xz, uAt ), gone = smoothstep( SWAP, REACH, d );
       #endif
-      float far = smoothstep( CLOSE * 0.62, CLOSE, d ), size = CARD * pow( aBy.y * aBy.y * aBy.x, 0.3333 ) * mix( 1.0, GROW, far ) * clamp( ( mix( 1.1, FEW, far ) * ( 1.0 - gone ) - aRank.x ) * 12.0, 0.0, 1.0 );
+      float far = smoothstep( CLOSE * 0.62, CLOSE, d ), size = CARD * pow( max( aBy.y * aBy.y * aBy.x, 0.0 ), 0.3333 ) * mix( 1.0, GROW, far ) * clamp( ( mix( 1.1, FEW, far ) * ( 1.0 - gone ) - aRank.x ) * 12.0, 0.0, 1.0 );
       // the last leaves draw back into the picture that takes over from them
       vec3 p = grown( mix( position, vec3( 0.0, 0.45, 0.0 ), gone * 0.5 ) ), n = turned( normal ), e = turned( aEdge );
       e += cross( e, n ) * 0.12 * sin( uTime * 1.7 + position.x * 20.0 + aAt.z ) + n * 0.1 * sin( uTime * 2.3 + position.z * 17.0 + aAt.x );
@@ -242,7 +242,7 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
       float d = distance( aAt.xz, uAt ), flip = fract( aAt.w * 3.7 ) > 0.5 ? 1.0 : -1.0;
       vec2 to = normalize( cameraPosition.xz - aAt.xz ); vTo = vec3( to.x, 0.0, to.y ); vRight = vec3( to.y, 0.0, -to.x );
       // the cards of a slender tree are wide for it
-      float wide = aBy.y * ( 0.95 + CARD * GROW * pow( aBy.x / aBy.y, 0.3333 ) ) / ( 0.95 + CARD * 1.494 );
+      float wide = aBy.y * ( 0.95 + CARD * GROW * pow( max( aBy.x / aBy.y, 0.0 ), 0.3333 ) ) / ( 0.95 + CARD * 1.494 );
       vec3 p = vRight * position.x * wide * ${FRAME.toFixed(2)}; p.y = position.y * aBy.x * ${TALL.toFixed(2)};
       vH = p.y; vHue = fract( aAt.w * 5.3 ) - 0.5; vGlow = glowAt( aAt.xz + p.xz + vTo.xz * 2.0 ); vUp = accent( p.y, vTo * 0.6 + vRight * position.x * 0.6 - vec3( 0.0, 0.2, 0.0 ) );
       p += vRight * 0.18 * smoothstep( 2.0, 18.0, p.y ) * sin( uTime * 0.9 + aAt.x * 0.11 );

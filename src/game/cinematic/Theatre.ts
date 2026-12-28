@@ -23,7 +23,10 @@ export interface TheatreOptions {
   seed?: number;
   /** middle and half width of the ground on which figures cast shadows */
   shade?: { x: number; z: number; half: number };
+  host?: TheatreHost;
 }
+/** Somewhere else than in an arena: its place is taken by `arena`, light and mirror are those of the world the host draws the scene into. */
+export interface TheatreHost { arena: ArenaInstance; draw(t: Theatre): void }
 
 /** Largest texture of a figure that is only seen from afar. */
 const FAR_TEXTURE = 512;
@@ -66,17 +69,19 @@ export class Theatre {
   private refl: PlanarReflection | null;
   private sound: Sound;
   private steps: Steps;
+  private host?: TheatreHost;
 
   static async open(gr: GameRenderer, o: TheatreOptions): Promise<Theatre> {
-    const q = gr.quality, refl = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
-    const arena = await loadArena(o.arena, { renderer: gr.gl, q, reflection: refl });
+    const q = gr.quality, { host } = o, refl = q.reflection && !host ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
+    const arena = host?.arena ?? await loadArena(o.arena, { renderer: gr.gl, q, reflection: refl });
     const t = new Theatre(gr, q, o, arena, refl, await EnvironmentController.create(arena, o.arena, q));
-    await gr.prepare(t.scene, t.director.cam);
+    // a host compiles everything with the lights of its own world
+    if (!host) await gr.prepare(t.scene, t.director.cam);
     return t;
   }
 
   private constructor(gr: GameRenderer, q: QualityProfile, o: TheatreOptions, arena: ArenaInstance, refl: PlanarReflection | null, env: EnvironmentController) {
-    this.gr = gr; this.q = q; this.arena = arena; this.refl = refl; this.env = env; this.blocks = [...env.blocks];
+    this.gr = gr; this.q = q; this.arena = arena; this.refl = refl; this.env = env; this.host = o.host; this.blocks = [...env.blocks];
     this.rng = new Rng(o.seed ?? 1); this.idle = new IdleController(this.rng);
     this.fx = new Fx(q, getArena(o.arena).wet);
     this.director = new CameraDirector(o.first); this.director.calm = o.calm ?? false;
@@ -104,6 +109,7 @@ export class Theatre {
     if (this.gone) { p.dispose(); return p; }
     await this.gr.upload(p.view.model.textures);
     if (this.gone) { p.dispose(); return p; }
+    if (this.host) return p;
     const wings = new Scene();
     p.addTo(wings);
     // lit by the same lights: only then are these the programs the stage will ask for
@@ -150,8 +156,9 @@ export class Theatre {
   }
 
   draw() {
-    const { gr, post } = this;
+    const { gr, post, host } = this;
     post.fade = 1 - (1 - this.fade) * (1 - this.director.veil);
+    if (host) { host.draw(this); return; }
     // a dark stage is dark all over, the sky included
     post.exposure = this.basePost.exposure * (0.3 + 0.7 * Math.min(1, this.env.light * 1.7));
     post.blur = this.blur; post.focus = this.director.focus;

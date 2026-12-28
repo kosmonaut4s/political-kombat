@@ -1,0 +1,100 @@
+/* both maps of the open world: neon on dark violet, in the frame of the game */
+/* the font of the game itself: Windows answers "Arial Narrow" in these weights with the wide Arial Black */
+.mini .label, .map .label, .map .title { font-family: var(--font-cond); }
+.mini, .map { --cyan: #22cdf5; --pink: #ff3ea5; --night: #0b0718; --quiet: #b4b6bd; }
+.mini { position: absolute; top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); width: clamp(7rem, 29.2vmin, 13.2rem); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+.mini-map { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; pointer-events: auto; touch-action: manipulation; }
+.mini-map::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgb(11 7 24 / 0.8); box-shadow: 0 0 26px rgb(34 205 245 / 0.28), 0 10px 30px rgb(0 0 0 / 0.6); }
+.mini-map canvas { position: relative; display: block; width: 100%; height: 100%; }
+.mini-map .key { position: absolute; right: 0; bottom: 0; font-size: 0.8rem; }
+.mini-map:is(:focus-visible, [data-pad] :focus) { outline-offset: 0; }
+@media (hover: hover) { .mini-map:hover { filter: brightness(1.2); } }
+.mini-where { width: max-content; max-width: min(17rem, 46vw); margin-top: 0.4rem; padding: 0.22rem 0.6rem 0.26rem 0.9rem; font-size: clamp(0.92rem, 2.5vmin, 1.15rem); letter-spacing: 0.05em; text-align: right; color: #eaf7ff; background: linear-gradient(90deg, rgb(255 62 165 / 0.22), rgb(11 7 24 / 0.86) 40%); border-right: 3px solid var(--pink); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }
+
+.map { position: absolute; inset: 0; z-index: 30; overflow: clip; touch-action: none; cursor: grab; background: #07050f; outline: none; animation: map-open 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.map:active { cursor: grabbing; }
+.map:is(:focus-visible, [data-pad] :focus) { outline: none; }
+@keyframes map-open { from { opacity: 0; clip-path: inset(14% 10%); } to { clip-path: inset(0); } }
+.map-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 50% 50%, transparent 58%, rgb(7 5 15 / 0.72)), linear-gradient(180deg, rgb(7 5 15 / 0.7), transparent 7rem), linear-gradient(0deg, rgb(7 5 15 / 0.75), transparent 6rem); box-shadow: inset 0 0 0 1px rgb(34 205 245 / 0.25); }
+.map-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.8rem; }
+
+.map-places { position: absolute; inset: 0; pointer-events: none; }
+.map-place { position: absolute; top: -22px; left: -65px; width: 130px; display: grid; justify-items: center; gap: 1px; pointer-events: none; cursor: pointer; }
+.map-place i, .map-place span { pointer-events: auto; }
+.map-place i { display: grid; place-items: center; width: 44px; height: 44px; filter: drop-shadow(0 0 7px rgb(255 62 165 / 0.75)); }
+.map-place i::before { content: ''; grid-area: 1 / 1; width: 29px; height: 29px; rotate: 45deg; background: linear-gradient(135deg, #3a0f3d, #14081f); border: 2px solid var(--pink); transition: scale 0.15s; }
+.map-place svg { grid-area: 1 / 1; width: 20px; height: 20px; z-index: 1; fill: #fff; }
+.map-place span { font-family: var(--font-cond); font-weight: 600; font-size: 0.98rem; line-height: 1.05; letter-spacing: 0.02em; text-align: center; text-wrap: balance; color: #fff; text-shadow: 0 0 3px #0b0718, 0 0 3px #0b0718, 0 1px 4px #0b0718, 0 0 8px #0b0718; }
+.map-place[data-up] span { order: -1; }
+.map-place[data-up] { translate: 0 -100%; margin-top: 45px; }
+.map-place:is(:hover, :focus-visible, [aria-pressed='true']) i::before { scale: 1.18; border-color: #ffd76a; }
+.map-place:focus-visible { outline: none; }
+/* the memorial is a quiet place, here too */
+.map-place[data-calm] i { filter: none; }
+.map-place[data-calm] i::before { rotate: 0deg; width: 28px; height: 28px; background: #26272d; border: 1px solid #8b8d96; }
+.map-place[data-calm] svg { fill: var(--quiet); }
+.map-place[data-calm] span { color: #d4d5da; }
+.map-place[data-calm]:is(:hover, :focus-visible, [aria-pressed='true']) i::before { scale: 1; border-color: #fff; }
+
+/* an opponent: the face with a name beside it */
+.map-rival { position: absolute; top: -17px; left: -17px; height: 34px; display: flex; align-items: center; gap: 5px; transition: translate 0.15s; font: 600 0.92rem/1.2 var(--font-cond); color: #ffb3ad; white-space: nowrap; text-shadow: 0 0 3px #0b0718, 0 0 3px #0b0718, 0 1px 4px #0b0718; }
+.map-rival canvas { display: block; width: 34px; height: 34px; filter: drop-shadow(0 0 5px rgb(255 59 48 / 0.7)); }
+.map-rival b { font-weight: inherit; }
+.map-rival[data-side='left'] { flex-direction: row-reverse; left: auto; right: calc(100% - 17px); }
+.map-rival[data-side='none'] b { opacity: 0; }
+.map-rival[data-beaten] { color: #9fe8bf; }
+.map-legend :is([data-what='rival'], [data-what='beaten']) { width: 11px; height: 11px; border-radius: 50%; background: #ff3b30; border: 2px solid #0b0718; }
+.map-legend [data-what='beaten'] { background: #3ddc84; }
+.map-me { position: absolute; top: -17px; left: -17px; width: 34px; height: 34px; pointer-events: none; }
+.map-me svg { position: relative; width: 100%; height: 100%; fill: #ffd76a; stroke: #0b0718; stroke-width: 2; paint-order: stroke; filter: drop-shadow(0 0 6px rgb(255 215 106 / 0.8)); }
+.map-me::before { content: ''; position: absolute; inset: -12px; border: 2px solid #ffd76a; border-radius: 50%; animation: map-here 2s ease-out infinite; }
+@keyframes map-here { from { scale: 0.45; opacity: 0.9; } to { scale: 1.25; opacity: 0; } }
+.map-aim { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; translate: -50% -50%; pointer-events: none; border: 2px solid #fff; border-radius: 50%; opacity: 0.85; mask: conic-gradient(#000 12%, transparent 0 13%, transparent 25%, #000 0 37%, transparent 0 50%, #000 0 62%, transparent 0 75%, #000 0 87%, transparent 0); }
+
+.map-head { position: absolute; top: calc(var(--safe-t) + 0.75rem); left: calc(var(--safe-l) + 1rem); max-width: calc(100% - 6rem); padding: 0.1rem 2.5rem 0.2rem 0.8rem; border-left: 4px solid var(--pink); background: linear-gradient(90deg, rgb(11 7 24 / 0.9) 45%, transparent); pointer-events: none; text-shadow: 0 2px 8px #07050f; }
+.map-head .label { font-size: 1rem; color: var(--cyan); }
+.map-head .title { margin-top: 0.1rem; font-size: clamp(1.6rem, 5vmin, 2.6rem); color: #fff; }
+.map-close { position: absolute; top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); }
+.map .icon-btn { background: rgb(11 7 24 / 0.88); border-color: rgb(34 205 245 / 0.55); font-size: 1.7rem; line-height: 1; }
+.map-card { position: absolute; top: calc(var(--safe-t) + 5.4rem); left: calc(var(--safe-l) + 1rem); width: min(22rem, calc(100% - 2rem - var(--safe-l) - var(--safe-r))); display: flex; gap: 0.9rem; padding: 0.9rem 1.1rem 1rem; background: linear-gradient(150deg, rgb(52 14 58 / 0.95), rgb(11 7 24 / 0.96) 55%); border: 1px solid rgb(255 62 165 / 0.6); border-left: 4px solid var(--pink); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
+.map-card svg { flex: none; width: 34px; height: 34px; fill: #ffd3ee; }
+.map-card .title { font-size: 1.55rem; line-height: 1; color: #fff; }
+.map-card p { margin-top: 0.4rem; line-height: 1.35; }
+.map-card[data-calm] { background: rgb(24 25 30 / 0.97); border-color: #5b5d66; clip-path: none; }
+.map-card[data-calm] svg { fill: var(--quiet); }
+.map-card[data-calm] .title { font-style: normal; text-transform: none; letter-spacing: 0; }
+
+.map-tools { position: absolute; right: calc(var(--safe-r) + 0.75rem); bottom: calc(var(--safe-b) + 1rem); display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; pointer-events: none; }
+.map-tools > button { pointer-events: auto; }
+.map-tools .btn { font-size: 1.05rem; padding-inline: 1.3em; }
+.map-north { width: 44px; height: 44px; margin-bottom: 0.2rem; fill: var(--cyan); }
+.map-north circle { fill: rgb(11 7 24 / 0.8); stroke: rgb(34 205 245 / 0.55); }
+.map-north path + path { fill: #4b5a7a; }
+.map-north text { font: 800 12px var(--font-cond); text-anchor: middle; fill: #ffd76a; }
+.map-foot { position: absolute; left: calc(var(--safe-l) + 1rem); right: calc(var(--safe-r) + 8.5rem); bottom: calc(var(--safe-b) + 1rem); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.6rem 2rem; pointer-events: none; }
+.map-legend, .map-keys { padding: 0.45rem 0.8rem; background: rgb(11 7 24 / 0.93); border: 1px solid rgb(34 205 245 / 0.28); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
+.map-scale { display: block; background: rgb(11 7 24 / 0.72); margin-bottom: 0.6rem; padding-bottom: 2px; font-family: var(--font-cond); font-weight: 600; font-size: 0.85rem; line-height: 1.2; text-align: center; border: solid #eaf7ff; border-width: 0 2px 2px; }
+.map-legend, .map-keys { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.95rem; }
+.map-legend { letter-spacing: 0.04em; text-transform: none; }
+.map-legend li, .map-keys li { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
+.map-legend i { width: 22px; height: 11px; }
+.map-legend [data-what='road'] { background: #1a1840; border: solid var(--cyan); border-width: 1.5px 0; }
+.map-legend [data-what='water'] { background: #0a3f86; border: 1px solid #2f9dff; }
+.map-legend [data-what='green'] { background: #0f3a39; border: 1px solid #1c6a5a; }
+.map-legend [data-what='place'] { width: 11px; margin-inline: 3px; rotate: 45deg; background: #3a0f3d; border: 2px solid var(--pink); }
+.map-legend [data-what='house'] { width: 40px; background: linear-gradient(90deg, #2a1b4e, #623594, #d25fcf); border: 1px solid #e23b9c; }
+.map-you { width: 15px; height: 15px; fill: #ffd76a; }
+@media (max-height: 480px), (max-width: 520px) {
+  .map-card { top: calc(var(--safe-t) + 4.7rem); padding: 0.7rem 0.9rem; }
+  .map-legend { gap: 0.15rem 0.8rem; font-size: 0.82rem; }
+  .map-scale { margin-bottom: 0.35rem; }
+}
+/* the text stays beside the place in the middle; on an upright phone the legend takes the whole width and the buttons go above it */
+/* on a phone that lies on its side it is a column at the edge: the opponents in the south would be under it otherwise */
+@media (max-height: 480px) { .map-card { width: min(22rem, 40vw); } .map-legend { display: grid; width: max-content; } .map:has(.map-card) .map-legend { display: none; } }
+@media (max-width: 520px) { .map-legend { display: grid; grid-template-columns: auto auto; width: max-content; } .map-foot { right: calc(var(--safe-r) + 0.75rem); } .map-tools { bottom: calc(var(--safe-b) + 6.2rem); } }
+.calm .map, .calm .map-me::before { animation: none; }
+.calm .map-rival { transition: none; }
+.calm .map-me::before { scale: 0.9; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .map, .map-me::before { animation: none; } }

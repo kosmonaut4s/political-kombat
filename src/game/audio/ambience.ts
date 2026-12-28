@@ -17,7 +17,7 @@ export interface Scene {
 const OVERLAP = 1.5;
 
 /** Steady noise bed; the filter wanders slowly so that wind and rain breathe. */
-function bed(b: Bench, dur: number, o: { colour: 'white' | 'pink' | 'brown'; gain: number; low: number; high: number; q?: number; hp?: number; step?: number }) {
+export function bed(b: Bench, dur: number, o: { colour: 'white' | 'pink' | 'brown'; gain: number; low: number; high: number; q?: number; hp?: number; step?: number }) {
   for (const pan of [-0.75, 0.75]) {
     const f: [number, number][] = [];
     for (let t = 0; t < dur; t += o.step ?? 1.4) f.push([t, b.rng.range(o.low, o.high)]);
@@ -27,7 +27,7 @@ function bed(b: Bench, dur: number, o: { colour: 'white' | 'pink' | 'brown'; gai
 }
 
 /** Unintelligible crowd: random syllables of artificial voices, no words and no recordings. */
-function murmur(b: Bench, dur: number, o: { voices: number; gain: number; wet: number; top?: number }) {
+export function murmur(b: Bench, dur: number, o: { voices: number; gain: number; wet: number; top?: number }) {
   const { ctx, rng: r } = b;
   for (let v = 0; v < o.voices; v++) {
     const osc = ctx.createOscillator(), formant = ctx.createBiquadFilter(), lid = ctx.createBiquadFilter(), env = ctx.createGain();

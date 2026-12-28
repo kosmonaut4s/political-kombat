@@ -2,12 +2,11 @@ import { BufferAttribute, BufferGeometry, CircleGeometry, DataTexture, Group, ty
 import { PROP, SURF } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { groundMesh } from '../chunkMesh';
-import type { Frame, Layer, Shared } from './shared';
+import { type Frame, type Layer, type Shared, uStill } from './shared';
 import { borderMaterial, groundMaterial, type Level, plainMaterial, type Uniforms, wallMaterial, waterMaterial } from './StreetsShader';
+import { Wake } from './StreetsSteps';
 import { fineTexture } from './StreetsTexture';
 
-/** Height of the Spree. What was measured differs by half a metre from piece to piece, and a river has no steps; only basins that lie clearly higher keep their own level. */
-const RIVER = -3.1, BASIN = 1.3;
 /** Height of a railing and metres between its posts. */
 const RAIL = 1.05, POST = 1.6;
 /** The surveyed area, and metres from which on its border can be seen. */
@@ -28,9 +27,10 @@ export class Streets implements Layer {
   private level: Level | null = null;
   private water!: ShaderMaterial;
   private wall!: Material;
+  private readonly wake = new Wake();
 
   constructor({ world, uniforms }: Shared) {
-    this.u = { ...uniforms, uFine: { value: null }, uFloor: { value: 0 }, uMe: { value: new Vector3() }, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
+    this.u = { ...uniforms, uFine: { value: null }, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
     this.border = new Mesh(borderGeometry(), borderMaterial(this.u));
     this.border.visible = false; this.border.renderOrder = 12;
     this.plain.renderOrder = 2; this.plain.frustumCulled = false;
@@ -58,7 +58,7 @@ export class Streets implements Layer {
     for (let i = 0, g = n, w = 2 * n, l = 3 * n; i < n; i++, g++, w++, l++) all[i] = s[i] | (s[g] << 8) | (s[w] << 16) | (s[l] << 24);
     const px = new Uint8Array(all.buffer); crossings(px, a.props);
     const surf = new DataTexture(px, SURF, SURF, RGBAFormat); surf.magFilter = LinearFilter; surf.minFilter = LinearMipmapLinearFilter; surf.generateMipmaps = true; surf.anisotropy = 4; surf.needsUpdate = true;
-    const ground = new Mesh(groundMesh(c), groundMaterial(this.level!, this.u, { value: surf })), level = city.water === null ? null : Math.abs(city.water - RIVER) < BASIN ? RIVER : city.water, p: Piece = { surf, ground, water: null, wall: null };
+    const ground = new Mesh(groundMesh(c), groundMaterial(this.level!, this.u, { value: surf })), level = city.water, p: Piece = { surf, ground, water: null, wall: null };
     // drawn after the houses, so that nothing is worked out that they hide
     ground.receiveShadow = true; ground.renderOrder = 1;
     if (level !== null) {
@@ -77,7 +77,8 @@ export class Streets implements Layer {
     this.pieces.delete(key);
   }
 
-  update({ x, y, z, floor }: Frame) {
+  update(f: Frame) {
+    const { x, y, z, floor } = f; this.wake.update(f);
     this.u.uFloor.value = floor; (this.u.uMe.value as Vector3).set(x, y + 1.2, z); this.plain.position.set(x, floor - 1.5, z);
     this.border.visible = Math.min(x - AREA.x0, AREA.x1 - x, z - AREA.z0, AREA.z1 - z) < NEAR;
   }
@@ -94,9 +95,10 @@ export class Streets implements Layer {
  * Crossings of light. Traffic lights stand where people cross, and the shortest way over the road is the one straight across. Marked as grass
  * within the road, which exists nowhere else; there the distance to the middle of the road becomes the one from the kerb, for the bars.
  */
-function crossings(px: Uint8Array, props: ArrayLike<number>) {
+export function crossings(px: Uint8Array, props: ArrayLike<number>) {
   // in samples, of which two are a metre
   const at = (x: number, z: number, plane: number) => { const i = Math.round(x), j = Math.round(z); return i < 0 || j < 0 || i >= SURF || j >= SURF ? 0 : px[(j * SURF + i) * 4 + plane]; };
+  const taken = new Set<number>();
   for (let k = 0; k < props.length; k += 5) {
     if (props[k + 4] !== PROP.signal) continue;
     const x = props[k] / 50, z = props[k + 2] / 50; let least = 52, from = 0, dx = 0, dz = 0;
@@ -108,11 +110,17 @@ function crossings(px: Uint8Array, props: ArrayLike<number>) {
     }
     // two masts at one crossing are enough for one
     if (least === 52 || at(x + dx * (from + least / 2), z + dz * (from + least / 2), 1) === 255) continue;
-    for (let s = from - 1; s <= from + least + 1; s += 0.5) for (let t = -5; t <= 5; t += 0.5) {
-      const i = Math.round(x + dx * s - dz * t), j = Math.round(z + dz * s + dx * t), o = (j * SURF + i) * 4;
+    // the distance across, and 256 more where people walk. What belongs to another crossing stays as it is, with a gap between them: mixed, the bars of both would melt into waves.
+    const mine = new Map<number, number>(), around: number[] = []; let walked = 0, lost = 0;
+    for (let s = from - 1; s <= from + least + 1; s += 0.5) for (let t = -7; t <= 7; t += 0.5) {
+      const i = Math.round(x + dx * s - dz * t), j = Math.round(z + dz * s + dx * t), o = (j * SURF + i) * 4, walk = Math.abs(t) <= 3.5;
       if (i < 0 || j < 0 || i >= SURF || j >= SURF) continue;
-      px[o + 3] = Math.max(0, ((i - x) * dx + (j - z) * dz - from + 2) * 4); if (Math.abs(t) <= 3.5 && px[o] > 132) px[o + 1] = 255;
+      if (walk) walked++; if (taken.has(o)) { if (walk) lost++; continue; }
+      around.push(o); if (Math.abs(t) <= 5) mine.set(o, Math.max(0, Math.floor(((i - x) * dx + (j - z) * dz - from + 2) * 4)) | ((mine.get(o) ?? 0) & 256) | (walk && px[o] > 132 ? 256 : 0));
     }
+    if (lost > walked * 0.3) continue; // too little would be left of it
+    for (const o of around) taken.add(o);
+    for (const [o, v] of mine) { px[o + 3] = v & 255; if (v & 256) px[o + 1] = 255; }
   }
 }
 

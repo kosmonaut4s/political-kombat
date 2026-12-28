@@ -87,6 +87,7 @@
   .hud-face { display: none; }
   .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; }
   .hud-combo { top: 22%; } .hud-toast { top: 15%; }
+  .hud-banner .title { font-size: min(9em, 9.4vw); }
 }
 /* small screens: the upper right corner belongs to the pause button and, on touch devices, to the attack buttons */
 @media (max-height: 700px), (orientation: portrait) {

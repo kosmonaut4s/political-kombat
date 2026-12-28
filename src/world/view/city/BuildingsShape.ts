@@ -1,23 +1,26 @@
 import { BufferAttribute, BufferGeometry } from 'three';
-import { type Arrays, KIND, SURF, WIDE } from '../../city/format';
+import { type Arrays, KIND, MEMORIAL, SIGN, SURF, WIDE } from '../../city/format';
+import { REICHSTAG, REPLACED, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import type { CityData } from '../../city/source';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 
-/** What a house is made of. The tables here and in BuildingsShader have one line for each. */
-export const LOOK = { old: 0, stone: 1, brick: 2, slab: 3, glass: 4, office: 5, state: 6, modern: 7, plain: 8, memorial: 9, canopy: 10 } as const;
+/** What a house is made of. The tables here and in BuildingsShader have one line for each. The palace is the Reichstag: for the shader a `state` with windows of its own. */
+export const LOOK = { old: 0, stone: 1, brick: 2, slab: 3, glass: 4, office: 5, state: 6, modern: 7, plain: 8, memorial: 9, canopy: 10, palace: 11 } as const;
 type Look = (typeof LOOK)[keyof typeof LOOK];
-/** For each look: width of a bay, height of a storey, width and height of a window; height of the ground floor, depth of the reveal, height of the sill, share of lit windows. */
+/** For each look: width of a bay, height of a storey, width and height of a window; height of the ground floor, depth of the reveal, height of the sill, share of lit windows; more than 1: all of them, in the same warm light. */
 export const FORM: readonly (readonly [number, number, number, number, number, number, number, number])[] = [
   [2.7, 3.9, 1.2, 2.25, 4.6, 0.28, 0.75, 0.3], [3.1, 3.7, 1.55, 2.4, 4.8, 0.4, 0.55, 0.32], [2.5, 3.6, 1.4, 2.1, 4.8, 0.3, 0.7, 0.34], [3.4, 3, 2, 1.45, 3.9, 0.16, 0.9, 0.34], [1.5, 3.6, 1.42, 2.95, 4.9, 0.1, 0.32, 0.36],
-  [2.7, 3.6, 2.15, 2.5, 4.7, 0.42, 0.5, 0.36], [3.9, 4.6, 1.6, 3, 5.2, 0.5, 0.8, 0.24], [3.6, 3.7, 3.05, 2.95, 4.6, 0.35, 0.35, 0.36], [6, 4.5, 2.2, 0.9, 4.2, 0.12, 2.6, 0.12], [9, 9, 0, 0, 9, 0, 0, 0], [1.5, 3.6, 1.42, 2.95, 4.9, 0.1, 0.32, 0.36],
+  [2.7, 3.6, 2.15, 2.5, 4.7, 0.42, 0.5, 0.36], [3.9, 4.6, 1.6, 3, 5.2, 0.5, 0.8, 0.24], [3.6, 3.7, 3.05, 2.95, 4.6, 0.35, 0.35, 0.36], [6, 4.5, 2.2, 0.9, 4.2, 0.12, 2.6, 0.12], [9, 9, 0, 0, 9, 0, 0, 0], [1.5, 3.6, 1.42, 2.95, 4.9, 0.1, 0.32, 0.36], [6.2, 8.3, 2.5, 5.4, 6.2, 0.7, 1.4, 5],
 ];
 /** Bits of a wall: it looks at a street, it has no windows, nothing around it may shine or advertise, it is an added part and not a wall at all. */
 export const FRONT = 1, BLIND = 2, QUIET = 4, PART = 8;
 /** What an added part is made of; stored in place of the width of a wall. */
-export const MATTER = { trim: 0, metal: 1, awning: 2, balcony: 3 } as const;
+export const MATTER = { trim: 0, metal: 1, awning: 2, balcony: 3, glow: 4, plant: 5 } as const;
+/** Small lights: five numbers each, x, y, z, which one of these, and how large. Red ones warn aircraft and blink, the others hang on cables. */
+export const BULB = { red: 0, warm: 1, cyan: 2, pink: 3 } as const, BULB_SIZE = 5;
 
-/** The tent above the court of the Sony Center. */
-export const TENT = { x: -391, z: 1000, r: 72, high: 40 };
+/** The tent above the court of the Sony Center; its model is in LandmarksTent. */
+const TENT = { x: -391, z: 1000, r: 72, high: 40 };
 
 /** Houses everybody knows: x, z and what they are made of. Red brick, glass, clay and glass, two of pale stone, and the two cubes above the station. */
 const KNOWN: readonly [number, number, Look][] = [[-287, 1110, LOOK.brick], [-280, 1032, LOOK.glass], [-257, 1147, LOOK.glass], [-198, 949, LOOK.stone], [-265, 947, LOOK.stone], [-204, 1138, LOOK.glass], [-218, 1014, LOOK.glass], [45, 392, LOOK.glass]];
@@ -28,7 +31,9 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
   if (kind === KIND.memorial) return LOOK.memorial;
   if (kind === KIND.canopy) return x > -245 && x < -140 && z > -30 && z < 110 ? LOOK.state : LOOK.canopy; // the porch of the Reichstag counts as a canopy
   for (const [kx, kz, l] of KNOWN) if (Math.hypot(kx - x, kz - z) < 16) return l;
+  if (Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < 20) return LOOK.state; // its terrace is of stone
   if (kind === KIND.other) return LOOK.plain;
+  if (Math.hypot(x - REICHSTAG.x, z - REICHSTAG.z) < 20) return LOOK.palace;
   if (kind === KIND.state || kind === KIND.culture) return z < -20 && x < 120 ? LOOK.modern : LOOK.state;
   if (Math.hypot(x - TENT.x, z - TENT.z) < 105) return LOOK.glass;
   if (z > 860 && x < -60) return pick([0.42, LOOK.glass], [0.14, LOOK.brick], [0.18, LOOK.stone]);
@@ -37,13 +42,15 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
   if (kind !== KIND.commerce) return x > -60 && x < 190 && z > 470 && z < 900 ? pick([0.8, LOOK.slab], [0.1, LOOK.stone]) : pick([0.5, LOOK.old], [0.2, LOOK.slab], [0.12, LOOK.brick]);
   return pick([0.24, LOOK.old], [0.2, LOOK.stone], [0.1, LOOK.brick], [0.18, LOOK.glass]);
 }
-const quietAt = (x: number, z: number) => Math.hypot(Math.max(-200 - x, 0, x - 70), Math.max(485 - z, 0, z - 645)) < 110;
+/** Metres to the memorial for the murdered Jews of Europe, 0 in it. */
+export const toMemorial = (x: number, z: number) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
+const quietAt = (x: number, z: number) => toMemorial(x, z) < 110 || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet;
 /** Three numbers from 0 to 1 that make each house a little different, the same here and in the shader. */
 const traits = (seed: number) => [(seed & 31) / 31, ((seed >> 5) & 31) / 31, ((seed >> 10) & 31) / 31] as const;
 /** A number from 0 to 1 that is always the same for the same two. */
 const chance = (a: number, b: number) => { let t = Math.imul(a ^ (b * 0x9e3779b1), 0x85ebca6b); t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 
-interface House { foot: number; high: number; seed: number; look: Look; bits: number; /** a sheet that is seen from both sides, without walls below it */ tent?: boolean }
+interface House { foot: number; high: number; seed: number; look: Look; bits: number; /** a model of our own stands in its place */ gone?: boolean }
 /** The lower left corner of a wall, the direction along it and the one it looks at. */
 interface Place { x: number; z: number; tx: number; tz: number; nx: number; nz: number }
 
@@ -96,28 +103,31 @@ class Corners {
   }
 }
 
-/** Cornices, balconies, awnings, machines and pipes in front of a wall whose upper edge runs from a to b. */
-function dress(out: Corners, p: Place, h: House, wide: number, a: number, b: number, eaves: number, low: number, blind: boolean, front: boolean, id: number, fine: boolean) {
+/** Cornices, balconies, awnings, machines and pipes in front of a wall whose upper edge runs from a to b. None of them comes in the way of the signs on it. */
+function dress(out: Corners, p: Place, h: House, wide: number, a: number, b: number, eaves: number, low: number, blind: boolean, front: boolean, id: number, fine: boolean, signs: readonly Hung[]) {
   const { look, foot, seed } = h, [s, t] = traits(seed), top = foot + eaves, quiet = (h.bits & QUIET) > 0, f = FORM[look];
   if (look === LOOK.plain || eaves < 4) return;
-  const classic = look === LOOK.old || look === LOOK.stone || look === LOOK.state;
+  const classic = look === LOOK.old || look === LOOK.stone || look === LOOK.state || look === LOOK.palace;
   if (b - a > 1.2) {
     if (classic) { out.box(p, h, MATTER.trim, ALL, a - 0.5, b + 0.5, top - 0.24, top + 0.04, -0.3, 0.5); if (fine && b - a > 3) out.box(p, h, MATTER.trim, HANGS, a - 0.24, b + 0.24, top - 0.56, top - 0.24, 0, 0.24); }
     else out.box(p, h, look === LOOK.glass ? MATTER.metal : MATTER.trim, ALL, a - 0.1, b + 0.1, top - 0.3, top + 0.1, -0.3, 0.1);
   }
   const ground = f[4] * (0.94 + 0.12 * t), storey = f[1] * (0.95 + 0.11 * s), n = Math.max(1, Math.floor(wide / (f[0] * (0.88 + 0.3 * t)) + 0.4)), bay = wide / n, floors = Math.floor((eaves - ground - 0.7) / storey), shops = front && low < 1.5 && look <= LOOK.office && wide > 4;
-  if (classic && low < 1.5 && eaves > 9 && wide > 3) out.box(p, h, MATTER.trim, ALL, -0.12, wide + 0.12, foot + ground - 0.2, foot + ground + 0.08, 0, 0.14);
+  if (classic && low < 1.5 && eaves > 9) out.box(p, h, MATTER.trim, ALL, -0.12, wide + 0.12, foot + ground - 0.2, foot + ground + 0.08, 0, 0.14);
   if (blind || look > LOOK.office || wide < 3) return;
-  const any = (k: number) => chance(seed ^ (id << 8), k);
+  const any = (k: number) => chance(seed ^ (id << 8), k), hides = (blade: boolean, x0: number, x1: number, y0 = -Infinity, y1 = Infinity) => signs.some((g) => g.blade === blade && x0 < g.x1 && x1 > g.x0 && y0 < g.y1 && y1 > g.y0);
   if (shops && look <= LOOK.slab) { // awnings above some of the shops
     const m = Math.max(1, Math.floor(wide / 5.2 + 0.5)), k = wide / m;
-    for (let i = 0; i < m; i++) if (any(i) < 0.3) out.box(p, h, MATTER.awning, ALL, i * k + 0.35, (i + 1) * k - 0.35, foot + 2.95, foot + 3.12, 0.02, 1.35, 0.55);
+    for (let i = 0; i < m; i++) if (any(i) < 0.3 && !hides(false, i * k, (i + 1) * k)) out.box(p, h, MATTER.awning, ALL, i * k + 0.35, (i + 1) * k - 0.35, foot + 2.95, foot + 3.12, 0.02, 1.35, 0.55);
   }
   const from = Math.max(0, Math.ceil((low - ground) / storey));
   if (look === LOOK.slab || (look === LOOK.old && t > 0.35) || (look === LOOK.brick && t > 0.6)) { // columns of balconies
-    const every = look === LOOK.slab ? 2 : 3, first = Math.floor(s * every), w = Math.min(bay - 0.3, 2.9);
-    if (wide > 7) for (let c = first; c < n; c += every) for (let l = Math.max(from, 0); l < floors; l++) out.box(p, h, MATTER.balcony, HANGS, (c + 0.5) * bay - w / 2, (c + 0.5) * bay + w / 2, foot + ground + l * storey - 0.14, foot + ground + l * storey + 0.98, 0, look === LOOK.slab ? 1.35 : 1.05);
+    const every = look === LOOK.slab ? 2 : 3, first = Math.floor(s * every), w = Math.min(bay - 0.3, 2.9), free = (c: number, l: number) => { const y = foot + ground + l * storey; return !hides(true, (c + 0.5) * bay - w / 2 - 1.2, (c + 0.5) * bay + w / 2 + 1.2, y - 0.4, y + 1.6); };
+    if (wide > 7) for (let c = first; c < n; c += every) for (let l = from; l < floors; l++) if (free(c, l)) out.box(p, h, MATTER.balcony, HANGS, (c + 0.5) * bay - w / 2, (c + 0.5) * bay + w / 2, foot + ground + l * storey - 0.14, foot + ground + l * storey + 0.98, 0, look === LOOK.slab ? 1.35 : 1.05);
+    if (fine && wide > 7) for (let c = first, k = 700; c < n; c += every) for (let l = from; l < floors; l++, k++) if (any(k) < 0.24 && free(c, l)) { const y = foot + ground + l * storey, x = (c + 0.5) * bay, out0 = look === LOOK.slab ? 1.35 : 1.05; out.box(p, h, MATTER.plant, HANGS, x - w * (0.25 + 0.2 * any(k + 1)), x + w * 0.42, y + 0.55, y + 1.2 + 0.3 * any(k + 2), out0 - 0.12, out0 + 0.16); }
   }
+  // gardens on flat roofs that hang over the edge
+  if (fine && (look === LOOK.slab || look === LOOK.office || look === LOOK.modern) && b - a > 6 && any(5) < 0.55) for (let x = a + 0.5, k = 900; x < b - 1.5; k += 2) { const l = Math.min(b - 0.4 - x, 1.4 + 2.6 * any(k)); if (any(k + 1) < 0.6) out.box(p, h, MATTER.plant, ALL, x, x + l, top - 0.25 - 0.9 * any(k + 3), top + 0.35 + 0.6 * any(k + 4), -0.7, 0.16); x += l + 0.3; }
   if (fine && look === LOOK.glass && t > 0.45 && wide > 6 && eaves > 14) for (let c = 0; c <= n; c += 2) out.box(p, h, MATTER.metal, ENDS, c * bay - 0.05, c * bay + 0.05, foot + Math.max(low, ground), top - 0.3, 0, 0.32); // fins
   if (quiet || !fine || look >= LOOK.glass) return;
   // what the future has added: cooling machines below windows, and a duct up to the roof
@@ -125,16 +135,29 @@ function dress(out: Corners, p: Place, h: House, wide: number, a: number, b: num
   if (wide > 9 && any(3) < 0.4) { const x = any(4) < 0.5 ? 0.45 : wide - 0.45; out.box(p, h, MATTER.metal, ENDS, x - 0.17, x + 0.17, foot + Math.max(low, 0), top - 0.6, 0.05, 0.36); }
 }
 
-/** The houses of a piece, seen from its middle, and the places of the red lights on the highest of them. Without `fine` the small things are left out. */
-export function housesOf(c: Chunk, fine: boolean): { geometry: BufferGeometry; beacons: number[] } {
-  const { a } = c.city!, { pos, u, b, n, idx } = a, count = b.length, out = new Corners(count, idx), ox = (c.cx + 0.5) * CHUNK, oz = (c.cz + 0.5) * CHUNK, half = CHUNK / 2, houses: House[] = [], beacons: number[] = [];
+/** A sign on a wall: from where to where along it, its lowest and highest point, and whether it sticks out. */
+interface Hung { x0: number; x1: number; y0: number; y1: number; blade: boolean }
+/** The signs of a piece that hang on one wall or so close beside it, even around a corner, that a balcony would reach them. */
+function hungOn(p: Place, wide: number, s: ArrayLike<number>): Hung[] {
+  const l: Hung[] = [];
+  for (let o = 0; o < s.length; o += 9) {
+    const type = s[o + 6]; if (type !== SIGN.band && type !== SIGN.blade) continue;
+    const dx = s[o] / 100 - CHUNK / 2 - p.x, dz = s[o + 2] / 100 - CHUNK / 2 - p.z, out = dx * p.nx + dz * p.nz, x = dx * p.tx + dz * p.tz, blade = type === SIGN.blade, half = blade ? 0.15 : s[o + 4] / 200, high = s[o + 5] / 200;
+    if (out > -4 && out < 4 && x > -4.5 && x < wide + 4.5 && ((blade && out > -1.5) || Math.sin(s[o + 3] / 1e4) * p.nx + Math.cos(s[o + 3] / 1e4) * p.nz > 0.95)) l.push({ x0: x - half, x1: x + half, y0: s[o + 1] / 100 - high, y1: s[o + 1] / 100 + high, blade });
+  }
+  return l;
+}
+
+/** The houses of a piece, seen from its middle, and the small lights on and between them, see BULB. Without `fine` the small things are left out. */
+export function housesOf(c: Chunk, fine: boolean): { geometry: BufferGeometry; bulbs: number[] } {
+  const { a } = c.city!, { pos, u, b, n, idx, signs } = a, count = b.length, out = new Corners(count, idx), ox = (c.cx + 0.5) * CHUNK, oz = (c.cz + 0.5) * CHUNK, half = CHUNK / 2, houses: House[] = [], bulbs: number[] = [], fronts: Front[] = [];
   const step = CHUNK / CELLS, near = (v: number) => Math.min(CELLS, Math.max(0, Math.round((v + half) / step))), level = (x: number, z: number) => c.heights[near(z) * (CELLS + 1) + near(x)];
   const road = (x: number, z: number) => { const i = Math.round((x + half) * 2), j = Math.round((z + half) * 2); return i < 0 || j < 0 || i >= SURF || j >= SURF || a.surf[j * SURF + i] > 128; };
   for (let s = 0; s < count;) { // cellars reach below the street, so the foot of a house is where the ground around it is
     const h = b[s]; let e = s, sum = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (; e < count && b[e] === h; e++) { const x = pos[e * 3] / WIDE, z = pos[e * 3 + 2] / WIDE; sum += level(x, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const x = ox + (x0 + x1) / 2, z = oz + (z0 + z1) / 2, base = a.base[h] / 100, top = a.top[h] / 100, foot = Math.max(base, Math.min(top, sum / (e - s)));
-    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, tent: a.kind[h] === KIND.canopy && top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r };
+    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, gone: a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
     s = e;
   }
   const place: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, turned = new Float32Array(houses.length * 2);
@@ -153,50 +176,91 @@ export function housesOf(c: Chunk, fine: boolean): { geometry: BufferGeometry; b
     if (!up) {
       const x = sx / (e - s) / WIDE, z = sz / (e - s) / WIDE, dx = nx / l, dz = nz / l;
       for (let d = 3; d <= 24 && !(bits & FRONT); d += 3) if (road(x + dx * d, z + dz * d)) bits |= FRONT;
+      // the court below the tent is a street as well: what looks to its middle
+      const ax = TENT.x - 9 - ox - x, az = TENT.z - 4 - oz - z, away = Math.hypot(ax, az); if (away < 62 && ax * dx + az * dz > away * 0.4) bits |= FRONT;
       if (h.look <= LOOK.slab && h.high < 26 && high - second > WIDE * 0.8 && (h.seed ^ s) % 5 < 3) bits |= BLIND; // a wall below a gable that the next house was to be built against
-      if (h.look <= LOOK.plain && wide > 100 && Math.abs(ny) < 13) {
+      if ((h.look <= LOOK.plain || h.look === LOOK.palace) && wide > 100 && Math.abs(ny) < 13) {
         let from = Infinity, to = 0; for (let v = s; v < e; v++) if (pos[v * 3 + 1] > high - WIDE * 0.3) { from = Math.min(from, u[v]); to = Math.max(to, u[v]); }
         Object.assign(place, { tx: dz, tz: -dx, nx: dx, nz: dz, x: pos[q] / WIDE - (dz * u[s]) / 100, z: pos[q + 2] / WIDE + (dx * u[s]) / 100 });
         turned[b[s] * 2] = dx; turned[b[s] * 2 + 1] = dz;
-        dress(out, place, h, wide / 100, from / 100, to / 100, eaves, under, (bits & BLIND) > 0, (bits & FRONT) > 0, s, fine);
+        dress(out, place, h, wide / 100, from / 100, to / 100, eaves, under, (bits & BLIND) > 0, (bits & FRONT) > 0, s, fine, hungOn(place, wide / 100, signs));
+        if (fine && bits & FRONT && under < 1.5 && eaves > 7) fronts.push({ ...place, wide: wide / 100, eaves, h });
       }
     }
     for (let v = s; v < e; v++) { const p = v * 3; out.set(v, pos[p] / WIDE, pos[p + 1] / WIDE, pos[p + 2] / WIDE, nx, ny, nz, u[v], wide, eaves * 100, under * 100, bits, h); }
     s = e;
   }
-  equip(out, a, houses, turned, beacons);
-  return { geometry: out.done(), beacons };
+  equip(out, a, houses, turned, bulbs, ox, oz, fine);
+  cables(out, fronts, bulbs, (x, z) => road(x, z) && toMemorial(ox + x, oz + z) > 75);
+  return { geometry: out.done(), bulbs };
 }
 
-/** Machines, stairs, chimneys and aerials on the roofs, and a place for a red light on each corner of the high ones. */
-function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[], turned: Float32Array, beacons: number[]) {
-  const p: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 };
+interface Front extends Place { wide: number; eaves: number; h: House }
+/** Cables with small lights from one side of a narrow street to the other, where two fronts look at each other. `may` says whether one may hang above a place. */
+export function cables(out: Pick<Corners, 'put' | 'tri'>, fronts: readonly Front[], bulbs: number[], may: (x: number, z: number) => boolean) {
+  const PARTS = 8;
+  for (const [i, a] of fronts.entries()) {
+    if (a.nx < 0 || (a.nx === 0 && a.nz < 0)) continue; // the other side finds this one
+    for (let s = 3 + 5 * chance(a.h.seed, i), k = 0; s < a.wide - 1; s += 12 + 9 * chance(a.h.seed, i * 31 + k), k++) {
+      const x = a.x + a.tx * s, z = a.z + a.tz * s; let far = 25, to: Front | null = null;
+      for (const b of fronts) {
+        const turn = a.nx * b.nx + a.nz * b.nz; if (turn > -0.94) continue;
+        const d = ((b.x - x) * b.nx + (b.z - z) * b.nz) / turn, along = (x + a.nx * d - b.x) * b.tx + (z + a.nz * d - b.z) * b.tz;
+        if (d > 0 && d < far && along > 0.5 && along < b.wide - 0.5) { far = d; to = b; }
+      }
+      if (!to || far < 7 || !may(x + (a.nx * far) / 2, z + (a.nz * far) / 2)) continue;
+      const own = chance(a.h.seed + k, i + 9), up = (f: Front) => f.h.foot + Math.min(f.eaves - 0.8, 6.2 + 3.5 * own), ya = up(a), yb = up(to), sag = far * 0.06, y = (t: number) => ya + (yb - ya) * t - sag * 4 * t * (1 - t), bits = a.h.bits | PART;
+      let last = -1;
+      for (let j = 0; j <= PARTS; j++) {
+        const t = j / PARTS, v = [0, 0.03].map((e) => out.put(x + a.nx * far * t, y(t) + e, z + a.nz * far * t, a.tx * 127, 0, a.tz * 127, 0, MATTER.metal, 0, 0, bits, a.h))[0];
+        if (last >= 0) { out.tri(last, last + 1, v); out.tri(v, last + 1, v + 1); out.tri(last, v, last + 1); out.tri(v, v + 1, last + 1); }
+        last = v;
+      }
+      const n = Math.floor(far / 0.8); for (let j = 1; j < n; j++) { const t = j / n; bulbs.push(x + a.nx * far * t, y(t) - 0.06, z + a.nz * far * t, own < 0.55 ? BULB.warm : j % 2 ? BULB.cyan : BULB.pink, 0.2); }
+    }
+  }
+}
+
+/** Machines, stairs, chimneys, gardens and aerials on the roofs, and a place for a red light on each corner of the high ones. */
+function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[], turned: Float32Array, bulbs: number[], ox: number, oz: number, fine: boolean) {
+  const p: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, red = (x: number, y: number, z: number, size: number) => { if (toMemorial(ox + x, oz + z) > 75) bulbs.push(x, y, z, BULB.red, size); }; let corners = 0;
   for (let t = 0; t < idx.length; t += 3) {
     const i = idx[t] * 3, j = idx[t + 1] * 3, k = idx[t + 2] * 3, h = houses[b[idx[t]]];
-    if (h.tent) { if (n[i + 1] > 40) out.tri(idx[t], idx[t + 2], idx[t + 1]); else out.drop(t); }
+    if (h.gone) out.drop(t);
     if (n[i + 1] < 122 || h.look > LOOK.plain) continue;
     const ax = (pos[j] - pos[i]) / WIDE, az = (pos[j + 2] - pos[i + 2]) / WIDE, bx = (pos[k] - pos[i]) / WIDE, bz = (pos[k + 2] - pos[i + 2]) / WIDE, area = Math.abs(ax * bz - az * bx) / 2, any = (v: number) => chance(h.seed + t, v), y = pos[i + 1] / WIDE;
-    if (h.high > 45 && y > h.foot + h.high - 3 && area > 8 && any(9) < 0.6 && beacons.length < 36) beacons.push(pos[i] / WIDE, y + 0.6, pos[i + 2] / WIDE);
+    if (h.high > 45 && y > h.foot + h.high - 3 && area > 8 && any(9) < 0.6 && corners < 12) { corners++; red(pos[i] / WIDE, y + 0.6, pos[i + 2] / WIDE, 1); }
     if (area < 14 || y < h.foot + 6) continue;
     const nx = turned[b[idx[t]] * 2], nz = turned[b[idx[t]] * 2 + 1] || (nx ? 0 : 1), size = Math.min(4.5, Math.sqrt(area) * 0.3), old = h.look <= LOOK.stone;
     Object.assign(p, { x: (pos[i] + pos[j] + pos[k]) / 3 / WIDE, z: (pos[i + 2] + pos[j + 2] + pos[k + 2]) / 3 / WIDE, tx: nz, tz: -nx, nx, nz });
+    if (Math.hypot(ox + p.x - TENT.x, oz + p.z - TENT.z) < 62) continue; // no room below the tent
     const w = size * (0.35 + 0.3 * any(1)), d = size * (0.3 + 0.25 * any(2)), up = old ? 1.6 + any(3) : 1.1 + 1.6 * any(3);
     if (any(0) < 0.75) out.box(p, h, old ? MATTER.trim : MATTER.metal, ALL, -w, w, y - 0.1, y + up, -d, d);
-    if (any(4) < 0.22) { const r = 0.05, high = 3 + 6 * any(5); out.box(p, h, MATTER.metal, ENDS, w + 0.5, w + 0.5 + r * 2, y - 0.1, y + high, -r, r); out.box(p, h, MATTER.metal, HANGS, w - 0.1, w + 1.2, y + high * 0.8, y + high * 0.8 + 0.06, -r, r); }
+    if (fine && h.look >= LOOK.slab && h.look !== LOOK.plain && area > 24 && any(8) < 0.5) for (let e = 0; e < 3; e++) { const x = (any(20 + e) - 0.5) * size * 2.6, l = 0.6 + 1.3 * any(30 + e), o = (e - 1) * (d + 1.1); if (Math.abs(o) > d || Math.abs(x) - l > w) out.box(p, h, MATTER.plant, ALL, x - l, x + l, y - 0.1, y + 0.5 + 0.8 * any(40 + e), o - 0.45, o + 0.45); }
+    if (h.high > 24 && area > 40 && any(6) < 0.35) { // a mast with rings of light
+      const high = 7 + 9 * any(7), x = -w - 0.8; out.box(p, h, MATTER.metal, ENDS, x - 0.08, x + 0.08, y - 0.1, y + high, -0.08, 0.08);
+      for (const t of [0.45, 0.7, 0.9]) out.box(p, h, h.bits & QUIET ? MATTER.metal : MATTER.glow, HANGS, x - 0.16, x + 0.16, y + high * t, y + high * t + 0.12, -0.16, 0.16);
+      red(p.x + p.tx * x, y + high + 0.2, p.z + p.tz * x, 0.7);
+    }
+    if (any(4) < 0.22) { const r = 0.05, high = 3 + 6 * any(5); if (h.high > 18) red(p.x + p.tx * (w + 0.55), y + high + 0.1, p.z + p.tz * (w + 0.55), 0.45); out.box(p, h, MATTER.metal, ENDS, w + 0.5, w + 0.5 + r * 2, y - 0.1, y + high, -r, r); out.box(p, h, MATTER.metal, HANGS, w - 0.1, w + 1.2, y + high * 0.8, y + high * 0.8 + 0.06, -r, r); }
   }
 }
 
 /** The plain blocks of the horizon, dressed like the houses they stand for, and where in the index the ones of each piece are. */
-export function blocksOf({ parts, a: { pos, seed, idx } }: Awaited<ReturnType<CityData['far']>>): { geometry: BufferGeometry; parts: Map<string, [number, number]> } {
+export function blocksOf({ parts, a: { pos, seed, idx, kind, foot: feet } }: Awaited<ReturnType<CityData['far']>>): { geometry: BufferGeometry; parts: Map<string, [number, number]> } {
   const out = new Corners(0, []), list = new Map<string, [number, number]>(), put = (v: number, nx: number, ny: number, nz: number, u: number, wide: number, h: House) => out.put(pos[v * 3] / 10, pos[v * 3 + 1] / 10, pos[v * 3 + 2] / 10, nx, ny, nz, u, wide, h.high * 100, 0, h.bits | FRONT, h);
   for (const [key, [start, count]] of Object.entries(parts)) {
+    // a house can be several bodies: like the near one it is judged by the middle of all of them and by the highest
+    const boxes = new Map<number, number[]>(), id = (v: number) => seed[v] * 65536 + feet[v];
+    for (let i = start; i < start + count; i++) { const v = idx[i], k = id(v), x = pos[v * 3] / 10, y = pos[v * 3 + 1] / 10, z = pos[v * 3 + 2] / 10, o = boxes.get(k); if (!o) boxes.set(k, [x, x, z, z, y, v]); else { o[0] = Math.min(o[0], x); o[1] = Math.max(o[1], x); o[2] = Math.min(o[2], z); o[3] = Math.max(o[3], z); o[4] = Math.max(o[4], y); } }
+    const whole = new Map([...boxes].map(([k, [x0, x1, z0, z1, top, v]]): [number, House] => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2, foot = feet[v] / 10, high = top - foot; return [k, { foot, high, seed: seed[v], look: lookOf(kind[v], seed[v], high, x, z), bits: quietAt(x, z) ? QUIET : 0 }]; }));
     const from = out.indices; let h: House = { foot: 0, high: 0, seed: 0, look: LOOK.plain, bits: 0 }, block = -1;
     for (let i = start; i < start + count;) {
-      const p = idx[i], q = idx[i + 1], r = idx[i + 2], foot = pos[p * 3 + 1] / 10;
+      const p = idx[i], q = idx[i + 1], r = idx[i + 2];
       if (pos[p * 3 + 1] === pos[q * 3 + 1]) { const v = put(p, 0, 127, 0, 0, 0, h); put(q, 0, 127, 0, 0, 0, h); put(r, 0, 127, 0, 0, 0, h); out.tri(v, v + 1, v + 2); i += 3; continue; }
       const x = pos[p * 3] / 10, z = pos[p * 3 + 2] / 10, dx = pos[r * 3] / 10 - x, dz = pos[r * 3 + 2] / 10 - z, l = Math.hypot(dx, dz) || 1, nx = (dz / l) * 127, nz = (-dx / l) * 127;
       // a new block begins where the corners do not go on from the last wall
-      if (p !== block) { const high = pos[q * 3 + 1] / 10 - foot, s = seed[p]; h = { foot, high, seed: s, look: lookOf(z < 150 && x < 110 ? KIND.state : s % 3 ? KIND.commerce : KIND.homeAndShop, s, high, x, z), bits: quietAt(x, z) ? QUIET : 0 }; }
+      if (p !== block) h = whole.get(id(p))!;
       block = r; const v = put(r, nx, 0, nz, 0, l * 100, h); put(p, nx, 0, nz, l * 100, l * 100, h); put(q, nx, 0, nz, l * 100, l * 100, h); put(r + q - p, nx, 0, nz, 0, l * 100, h); out.tri(v, v + 1, v + 2); out.tri(v, v + 2, v + 3); i += 6;
     }
     list.set(key, [from, out.indices - from]);

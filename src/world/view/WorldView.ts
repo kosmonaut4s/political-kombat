@@ -1,6 +1,6 @@
 import { Color, DataTexture, DirectionalLight, Fog, Group, HemisphereLight, LinearMipmapLinearFilter, LinearFilter, Mesh, MeshStandardMaterial, type PerspectiveCamera, RepeatWrapping, Scene, SRGBColorSpace } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
-import { defaultPost } from '@/game/rendering/PostPipeline';
+import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
 import { CHUNK, type Chunk, keyOf } from '../core/chunk';
 import type { Keeper } from '../stream/Chunks';
@@ -65,11 +65,11 @@ export class WorldView implements Keeper {
     g.removeFromParent(); this.pieces.delete(key);
   }
 
-  draw(lens: PerspectiveCamera, x: number, y: number, z: number, _floor: number, time: number) {
+  draw(lens: PerspectiveCamera, x: number, y: number, z: number, _floor: number, time: number, _dt?: number, post?: (own: PostParams) => PostParams) {
     const { gr, sun } = this, at = (v: number) => Math.round(v / FOLLOW) * FOLLOW;
     sun.target.position.set(at(x), at(y), at(z)); sun.position.copy(sun.target.position); sun.position.x += 38; sun.position.y += 62; sun.position.z += 30;
     if (lens.aspect !== gr.aspect || lens.far !== this.fog.far + 20) { lens.aspect = gr.aspect; lens.far = this.fog.far + 20; lens.updateProjectionMatrix(); }
-    gr.beginFrame(); gr.render(this.scene, lens, this.post, time);
+    gr.beginFrame(); gr.render(this.scene, lens, post ? post(this.post) : this.post, time);
   }
 
   dispose() {

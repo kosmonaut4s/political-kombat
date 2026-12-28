@@ -149,6 +149,38 @@ Neue Posen und Aufnahmen laufen automatisch durch diese Prüfung.
 2. `MOCAP_DIR=<Ordner> node tools/motion/convert.mjs --only <name>` lädt und überträgt ihn.
 3. Im Entwicklungsserver mit `tools/studio.html` ansehen, dann `npm run check:motion -- <figur>` und `npm test`.
 
+## Fertige Helden
+
+Statt der selbst gebauten Figur kann man in Berlin, in den Straßenkämpfen und in der Story einen fertigen Helden spielen: Viktoria, Nyra (`elfe`), Balduin Bär (`baer`), Gräfin Nox (`vampir`), Ignaz Glut (`drache`) und Kai 9 (`cyborg`). Alle sind erfunden.
+
+* **Eintrag:** `src/game/characters/heroes/<id>.ts` mit Werten (Summe `STAT_BUDGET`), drei Fähigkeiten, Schlussangriff, Haltung und Gesten.
+* **Im Spiel** bleibt es die eigene Figur: `avatarConfig` gibt jedem Helden die Kennung `storyhero`, damit Story, Straßen und Filme ihn finden. Der Spielstand merkt sich nur `hero`; die selbst gebaute Figur bleibt daneben erhalten, unbekannte Namen werden übergangen.
+* **Modell:** `public/assets/heroes/<id>.glb` bringt seine Materialien mit (`own.ts`) und wird erst geladen, wenn jemand den Helden wählt.
+
+### Vertrag für die Modelldatei
+
+| Was | Regel |
+| --- | --- |
+| Skelett | genau die 53 Knochen der Spielfiguren an den Stellen aus `base.glb`, ohne Drehung und Skalierung. Meter, y nach oben, Blick nach +z, Sohlen auf 0 |
+| Eigene Knochen | für Flügel, Schweif, Ohren: Name `x_…`, an einem der 53 befestigt, Eigenschaft `swing` = Grad um x, y und z, Sekunden je Schwingung, Versatz 0 bis 1 |
+| Netze | höchstens 9, Name `m_…`, je genau ein Material, höchstens vier Gewichte je Ecke |
+| Namen mit Wirkung | `m_skin`: Licht scheint durch. `m_eyes`, `m_brows`, `m_lashes`, `m_teeth`: kein Schatten. `m_hair…` hängt und schwingt, `m_suit…` schwingt am Saum. `m_x_…` gehört nicht zum Körper, Arme und Beine weichen ihm nicht aus |
+| Stoff | `_SWAY` je Ecke: 0 fest bis 1 frei |
+| Gesicht | Formen `angry`, `pain`, `smile`, `blink`, `open`; ohne `blink` und `open` geht es nicht |
+| Material | Farbe, Relief, Metall und Rauheit, Leuchten bis Stärke 4. Alpha `MASK` für Haar und Federn, `BLEND` nur für Brauen und Wimpern. Kein Glas, kein Klarlack, kein Schillern. Metall mit Rauheit 0,18 bis 0,5, sonst wird es nachts schwarz |
+| Hände | fünf Finger, damit Fäuste und Gesten stimmen; Krallen dürfen darauf sitzen |
+| Größe | höchstens 45.000 Dreiecke, Bilder bis 1024 × 1024 (die Haut 2048), 3 MB je Datei und 18 MB zusammen |
+
+### Von der Beschreibung zur Datei
+
+1. `python tools/characters/heroes/base.py <id>` baut aus `<id>.json` (Körpermaße, Haut, übernommene Teile) den Körper `base.glb`. Die Quellen liegen nicht im Repository; ihren Ordner nennt `PK_HEROES` oder die Datei `.work` neben dem Skript.
+2. `tools/characters/heroes/<id>.py` baut Gewand, Rüstung, Haar und alle Bilder und schreibt `<id>_raw.glb`. Der Aufruf steht oben in jedem Skript; meist läuft es in Blender, der Drache braucht nur Python.
+3. `python tools/characters/heroes/pack.py <roh.glb> public/assets/heroes/<id>.glb` bringt die Datei in die Form des Spiels und prüft den Vertrag. Bei `WRONG:` wurde nichts geschrieben.
+4. `npm run assets:figures -- <id>` rechnet Detailstufen und Körpermaße hinein. Ohne diesen Schritt schlägt der Test fehl.
+5. In `tools/studio.html` ansehen, dann `npm test`: `heroes.test.ts` prüft Werte, Vertrag, Sohlen und Hände.
+
+**Noch ein Held:** Eintrag schreiben und in `HEROES` (`heroes/index.ts`) aufnehmen, die fünf Schritte gehen, mit `npm run assets:previews -- hero_<id>` das Bild für die Auswahl aufnehmen, Herkunft in [ASSET_REGISTER.md](ASSET_REGISTER.md) eintragen. Teile unter CC BY gehören zusätzlich in `public/assets/heroes/CREDITS.txt`.
+
 ## Neue Figur oder Ersatz eines Abbilds
 
 1. Modell erzeugen: ein fertiges 3D-Modell durch [tools/characters/sculpt](tools/characters/sculpt/README.md) schicken. Ohne Vorlage geht auch der frühere Weg über `tools/characters/roster.json` und `build_characters.py`.

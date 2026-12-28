@@ -111,7 +111,7 @@ function stage(): BufferGeometry {
 export const SIGHT = 300;
 // of the matrix of an instance: middle and turn | radius, height, distance of the wall, kind of figure | hue, seed
 const SHARE = /* glsl */`
-uniform float uTime; uniform vec3 uNeon[ 6 ];
+uniform float uTime, uCalm; uniform vec3 uNeon[ 6 ];
 flat varying vec3 vA, vB; varying float vFade; flat varying float vSeed;
 float dice( float n ) { return fract( sin( n * 91.345 ) * 47453.5453 ); }
 mat3 about( float a ) { float c = cos( a ), s = sin( a ); return mat3( c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c ); }
@@ -119,8 +119,8 @@ vec4 stand( vec3 p ) {
   vec4 what = instanceMatrix[ 2 ]; vSeed = what.y;
   vA = uNeon[ int( what.x ) ]; vB = uNeon[ int( what.x ) == 1 ? 0 : 1 ];
   vec4 mv = modelViewMatrix * vec4( instanceMatrix[ 0 ].xyz + about( instanceMatrix[ 0 ].w ) * p, 1.0 );
-  // haze swallows light that is only added; now and then the picture stutters
-  vFade = exp( - fogDensity * fogDensity * mv.z * mv.z ) * ( 0.9 + 0.1 * dice( floor( uTime * 24.0 ) + vSeed * 7.0 ) ) * ( 1.0 - 0.6 * step( 0.985, dice( floor( uTime * 9.0 ) + vSeed * 31.0 ) ) ) * smoothstep( ${SIGHT}.0, ${SIGHT - 70}.0, length( ( modelViewMatrix * vec4( instanceMatrix[ 0 ].xyz, 1.0 ) ).xyz ) );
+  // haze swallows light that is only added; now and then the picture stutters; nobody at the memorial sees any of it
+  vFade = ( 1.0 - uCalm ) * exp( - fogDensity * fogDensity * mv.z * mv.z ) * ( 0.9 + 0.1 * dice( floor( uTime * 24.0 ) + vSeed * 7.0 ) ) * ( 1.0 - 0.6 * step( 0.985, dice( floor( uTime * 9.0 ) + vSeed * 31.0 ) ) ) * ( 1.0 - smoothstep( ${SIGHT - 70}.0, ${SIGHT}.0, length( ( modelViewMatrix * vec4( instanceMatrix[ 0 ].xyz, 1.0 ) ).xyz ) ) );
   return mv;
 }`;
 const FIGURE_V = /* glsl */`uniform float fogDensity; ${SHARE}
@@ -140,8 +140,8 @@ const FIGURE_F = /* glsl */`uniform float uTime; flat varying vec3 vA, vB; varyi
 void main() {
   vec3 n = normalize( vN ); float edge = 1.0 - abs( dot( n, normalize( vE ) ) ), rim = edge * edge * edge * mix( 0.22, 1.0, smoothstep( 0.45, 0.8, length( vN ) ) );
   // lines of equal height, as a scanner sees them; far away they melt into one tone
-  float y = vP.y * 30.0 - uTime * 0.8, wide = fwidth( y ), lines = mix( smoothstep( 0.32 + wide, 0.32 - wide, abs( fract( y ) - 0.5 ) * 2.0 ), 0.32, smoothstep( 0.35, 0.9, wide ) );
-  float sweep = fract( vP.y * 0.5 - uTime * 0.17 + vSeed ); sweep = pow( sweep, 14.0 );
+  float y = vP.y * 30.0 - uTime * 0.8, wide = fwidth( y ) + 1e-4, lines = mix( 1.0 - smoothstep( 0.32 - wide, 0.32 + wide, abs( fract( y ) - 0.5 ) * 2.0 ), 0.32, smoothstep( 0.35, 0.9, wide ) );
+  float sweep = fract( vP.y * 0.5 - uTime * 0.17 + vSeed ); sweep = pow( max( sweep, 0.0 ), 14.0 );
   vec3 c = vA * ( rim * 1.7 + lines * ( 0.16 + 0.5 * edge ) + 0.035 ) + vB * ( pow( max( n.x * 0.8 + n.y * 0.5, 0.0 ), 3.0 ) * 0.6 + sweep * ( 0.3 + lines ) ) + vec3( rim * rim * 0.5 );
   gl_FragColor = vec4( c * vFade * smoothstep( -1.02, -0.6, vP.y ), 1.0 );
 }`;
@@ -169,7 +169,7 @@ flat varying vec3 vA, vB; varying float vFade; flat varying float vSeed; varying
 void main() {
   vec3 c = vec3( 0.0 ); float scan = 0.82 + 0.18 * sin( vP.y * 38.0 - uTime * 5.0 );
   if ( vPart < 3.5 ) {
-    float line = smoothstep( 0.07, 0.03, min( vUv.y, 1.0 - vUv.y ) );
+    float line = 1.0 - smoothstep( 0.03, 0.07, min( vUv.y, 1.0 - vUv.y ) );
     if ( vRow < 0.0 ) c = vB * ( step( 0.72, fract( vUv.x * 60.0 ) ) * step( 0.25, fract( vUv.x * 6.0 ) ) * 0.7 );
     // whoever looks at the inside of a ring sees no letters: they would be the wrong way round
     else if ( gl_FrontFacing ) { float t = texture2D( uMap, vec2( vUv.x, vRow + vUv.y * uRow ) ).r; c = vA * ( smoothstep( 0.25, 0.7, t ) * 1.6 + 0.07 ) + vec3( smoothstep( 0.6, 1.0, t ) * 0.16 ) + vB * line * 0.7; }
@@ -179,13 +179,13 @@ void main() {
     if ( gl_FrontFacing ) {
       vec3 t = texture2D( uMap, uPanel.xy + vUv * uPanel.zw ).rgb; vec2 d = ( vUv - vec2( 0.05, 0.27 ) ) / vec2( 0.9, 0.49 );
       c = vB * smoothstep( 0.25, 0.7, t.g ) * 1.7 + vA * ( smoothstep( 0.25, 0.7, t.r ) * 1.9 + 0.1 );
-      float place = floor( d.x * 5.0 ), number = floor( 20000.0 + vSeed * 60000.0 + uTime * 0.7 ), digit = mod( floor( number / pow( 10.0, 4.0 - place ) + 0.0001 ), 10.0 );
+      float place = floor( d.x * 5.0 ), number = floor( 20000.0 + vSeed * 60000.0 + uTime * 0.7 ), digit = mod( floor( number / pow( abs( 10.0 ), 4.0 - place ) + 0.0001 ), 10.0 );
       vec2 uv = uDigits.xy + vec2( ( digit + clamp( ( fract( d.x * 5.0 ) - 0.08 ) * 1.02, 0.0, 1.0 ) ) / 10.0, d.y ) * uDigits.zw;
       if ( all( greaterThan( d, vec2( 0.0 ) ) ) && all( lessThan( d, vec2( 1.0 ) ) ) ) { float on = smoothstep( 0.3, 0.7, textureLod( uMap, uv, 0.0 ).r ); c += ( vA * 1.7 + 0.14 ) * on; }
     } else c = vA * 0.05;
     c *= scan;
   } else if ( vPart < 6.5 ) { vec2 q = vUv * 2.0 - 1.0; float g = max( 0.0, 1.0 - dot( q, q ) ); c = vA * g * g * 0.085; }
-  else { float r = length( vUv * 2.0 - 1.0 ); c = r > 1.0 ? vec3( 0.0 ) : vA * ( 0.03 + 0.35 * smoothstep( 0.86, 1.0, r ) + 0.3 * smoothstep( 0.06, 0.0, abs( fract( r * 4.0 - uTime * 0.25 ) - 0.5 ) ) * r ); }
+  else { float r = length( vUv * 2.0 - 1.0 ); c = r > 1.0 ? vec3( 0.0 ) : vA * ( 0.03 + 0.35 * smoothstep( 0.86, 1.0, r ) + 0.3 * ( 1.0 - smoothstep( 0.0, 0.06, abs( fract( r * 4.0 - uTime * 0.25 ) - 0.5 ) ) ) * r ); }
   gl_FragColor = vec4( c * vFade, 1.0 );
 }`;
 

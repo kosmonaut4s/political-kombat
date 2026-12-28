@@ -12,7 +12,7 @@ import type { Weather } from './environment';
 import { CALM } from './environment';
 import type { Gait } from './manners';
 import type { Performer } from './Performer';
-import { Theatre } from './Theatre';
+import { Theatre, type TheatreHost } from './Theatre';
 import { type Thing, type ThingId, THINGS, Workshop } from './things';
 import { type Cue, ease, Timeline } from './Timeline';
 import { MathUtils, Quaternion, Vector3 } from 'three';
@@ -92,6 +92,8 @@ export interface CutsceneOptions {
   voice?: Voice | null;
   calm?: boolean;
   seed?: number;
+  /** plays it somewhere else than in the arena, which then only says how steps sound and whether shoes are wet */
+  host?: TheatreHost;
 }
 
 const RAD = Math.PI / 180;
@@ -135,7 +137,7 @@ export class Cutscene {
 
   static async open(gr: GameRenderer, o: CutsceneOptions): Promise<Cutscene> {
     await loadMotion();
-    const first = Cutscene.first(o.plan), shop = await Workshop.open(gr.quality), theatre = await Theatre.open(gr, { arena: o.arena, first, calm: o.calm, sound: o.sound, seed: o.seed ?? 5, shade: o.plan.shade });
+    const first = Cutscene.first(o.plan), shop = await Workshop.open(gr.quality), theatre = await Theatre.open(gr, { arena: o.arena, first, calm: o.calm, sound: o.sound, seed: o.seed ?? 5, shade: o.plan.shade, host: o.host });
     const c = new Cutscene(theatre, shop, o);
     try {
       await Promise.all((['hero', 'rival'] as const).map(async (role) => {
@@ -143,7 +145,7 @@ export class Cutscene {
         if (at) { const p = await theatre.hire(o[role].id, role === 'hero' ? 0 : 1, { outfit: o[role].outfit }); c.cast[role] = theatre.enter(p); theatre.booked.add(p); c.stand(role, at); p.visible = !at.hidden; }
       }));
       c.furnish();
-      await gr.prepare(theatre.scene, theatre.director.cam);
+      if (!o.host) await gr.prepare(theatre.scene, theatre.director.cam);
     } catch (e) { c.dispose(); throw e; }
     c.begin(0);
     return c;

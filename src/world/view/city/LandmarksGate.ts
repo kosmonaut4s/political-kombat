@@ -32,7 +32,7 @@ function ring(s: Shape, w: number, d: number, y: number, h: number, x = 0, z = 0
 
 /** The Brandenburg Gate with its two houses and the Quadriga, its front to +z, its middle at x = z = 0 and its height that of the world. */
 export function gate(fine: boolean): BufferGeometry {
-  const s = new Shape(), { across, row, plinth, wall, y: [, low, under], steps, house, roofs, under: eaves, small, posts } = GATE_PLAN, rng = new Rng(1791);
+  const s = new Shape(), { across, row, plinth, wall, y: [, low, under, roof], stage, steps, house, roofs, under: eaves, small, posts } = GATE_PLAN, rng = new Rng(1791);
   const GROUND = 0.9, FAR = 8.5;
 
   // ---------------------------------------------------------------- columns, walls and passages
@@ -73,14 +73,14 @@ export function gate(fine: boolean): BufferGeometry {
   s.as('stone', 13, 6, 3).slab(16.12, 5.68, 17.3, 17.52).slab(16.7, 6.24, 17.62, 17.98).slab(16.86, 6.4, 17.98, 18.14).slab(16.3, 5.86, 17.5, 17.64);
 
   // ---------------------------------------------------------------- attica with steps, and what is on it
-  s.as('stone', 18.1, 3.2, 3).slab(15.4, 5.15, 18.1, 18.5).slab(15, 4.8, 18.5, 20.3).slab(15.3, 5.1, 20.3, 20.62);
+  s.as('stone', 18.1, 3.2, 3).slab(15.4, 5.15, 18.1, 18.5).slab(15, 4.8, 18.5, 20.3).slab(15.3, 5.1, 20.3, roof);
   for (const e of [-1, 1]) {
     s.as('stone', 18.3, 3, 3.6).slab(8.4, 0.12, 18.5, 20.3, 0, e * 4.86);
     for (const x of [-11.8, 11.8]) s.slab(2.6, 0.07, 18.85, 20.0, x, e * 4.83);
     s.as('relief', 18.3, 3, 3).slab(7.7, 0.03, 18.68, 20.16, 0, e * 4.99);
     if (fine) { s.as('relief', 18.3, 3, 4.6); figures(s, rng, -7.3, 7.4, 18.72, 1.38, e * 5.02, 0.52); }
   }
-  s.as('stone', 20.4, 1.6, 2.6).slab(10.4, 4.6, 20.62, 20.92).slab(8.4, 4.2, 20.92, 21.22).slab(5.1, 3.7, 21.22, 21.75).slab(4.85, 3.5, 21.75, 21.95);
+  s.as('stone', 20.4, 1.6, 2.6); stage.forEach(([w, d, h], k) => s.slab(w, d, k ? stage[k - 1][2] : roof, h));
   const chariot = s.count; s.as('copper', 21, 5, 4); quadriga(s, fine); s.move(chariot, m.makeScale(1.08, 1.08, 1.08).premultiply(t.makeTranslation(0, 21.95, 0.1)));
 
   // ---------------------------------------------------------------- the houses to the left and to the right

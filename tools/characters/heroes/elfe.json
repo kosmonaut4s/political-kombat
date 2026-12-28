@@ -1,0 +1,17 @@
+{
+  "macro": {"gender": 0, "age": 0.52, "muscle": 0.62, "weight": 0.4, "height": 0.5, "proportions": 0.85, "cupsize": 0.4, "firmness": 0.75},
+  "detail": {
+    "head/head-oval": 0.4, "head/head-invertedtriangular": 0.45, "head/head-fat": -0.2, "head/head-scale-horiz": -0.3,
+    "cheek/cheek-bones": 0.8, "cheek/cheek-volume": -0.25, "cheek/cheek-inner": -0.3, "cheek/cheek-trans": 0.3,
+    "chin/chin-width": -0.55, "chin/chin-height": -0.2, "chin/chin-bones": -0.35, "chin/chin-jaw-drop": -0.1, "chin/chin-triangle": 0.25, "chin/chin-prominent": 0.1,
+    "nose/nose-scale-horiz": -0.45, "nose/nose-scale-vert": -0.25, "nose/nose-scale-depth": -0.2, "nose/nose-greek": -0.3, "nose/nose-point-width": -0.4, "nose/nose-point": 0.25, "nose/nose-hump": -0.1, "nose/nose-flaring": -0.3, "nose/nose-volume": -0.2,
+    "mouth/mouth-upperlip-volume": 0.4, "mouth/mouth-lowerlip-volume": 0.45, "mouth/mouth-cupidsbow": 0.4, "mouth/mouth-angles": 0.12,
+    "eyes/eye-scale": 0.45, "eyes/eye-height2": 0.15, "eyes/eye-corner2": 0.7, "eyes/eye-corner1": -0.2, "eyes/eye-eyefold-angle": 0.3,
+    "eyebrows/eyebrows-angle": 0.6, "eyebrows/eyebrows-trans": 0.2,
+    "neck/neck-scale-horiz": -0.2, "neck/neck-scale-depth": -0.15, "neck/neck-scale-vert": 0.35,
+    "ears/ear-shape-pointed": 1, "ears/ear-scale": 0.2, "ears/ear-wing": 0.5, "ears/ear-rot": -1,
+    "legs/upperlegs-height": 0.25, "legs/lowerlegs-height": 0.25
+  },
+  "eyebrows": "eyebrow010", "skin": "young_caucasian_female2", "eyes": "blue",
+  "parts": [["hair", "hair02/elvs_hazel_hair", false], ["suit", "male_casualsuit05", false], ["boots", "shoes03/mindfront_shoes_biker_boots_female", false]]
+}

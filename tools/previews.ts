@@ -9,6 +9,7 @@ import { patch, POSE_SIZE, type PosePatch, sampleClip } from '@/game/animation/p
 import { loadArena } from '@/game/arenas';
 import type { ArenaId, ArenaInstance } from '@/game/arenas/types';
 import { CharacterModel, type Expression, NEUTRAL_FACE } from '@/game/characters/CharacterModel';
+import { HEROES, heroConfig } from '@/game/characters/heroes';
 import { getCharacter } from '@/game/characters/roster';
 import { GameRenderer } from '@/game/rendering/GameRenderer';
 import { markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
@@ -64,7 +65,7 @@ function openStudio() {
   return studio;
 }
 async function portrait(p: Portrait): Promise<string> {
-  const { gl, scene, cam } = openStudio(), k = p.scale ?? 2, cfg = getCharacter(p.id), m = await CharacterModel.load(cfg, 0, PROFILES.ULTRA);
+  const { gl, scene, cam } = openStudio(), k = p.scale ?? 2, hero = HEROES.find((h) => h.id === p.id), m = await CharacterModel.load(hero ? heroConfig(hero) : getCharacter(p.id), 0, PROFILES.ULTRA);
   apply(m, p);
   m.root.rotation.y = p.ry ?? 0.42;
   scene.add(m.root);

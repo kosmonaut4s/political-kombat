@@ -8,6 +8,7 @@ import { Cloth, hangHair, hangJacket } from './cloth';
 import { Detail } from './detail';
 import { loadHands, wearHands } from './hands';
 import { createMaterials, type MaterialSet } from './materials';
+import { Swing, ownMaterials } from './own';
 import { createSculptMaterials, SculptEyes, type SculptInfo, type SculptSet } from './sculpt';
 import type { CharacterConfig } from './types';
 import { wearWatch } from './watch';
@@ -31,15 +32,17 @@ export class CharacterModel {
   private bones = new Map<string, Bone>();
   private mirrored: Pose = new Float32Array(POSE_SIZE);
   private outfit: number;
+  /** wings, tails and ears that move by themselves */
+  private swing: Swing | null;
 
   static async load(config: CharacterConfig, outfit: number, q: QualityProfile): Promise<CharacterModel> {
     const n = outfit % config.outfits.length, o = config.outfits[n], look = config.look;
     try {
-      const [gltf, mats, hands] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : createMaterials(look, o, q.detail), 'iris' in look ? loadHands() : null]);
+      const [gltf, mats, hands] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : 'own' in look ? null : createMaterials(look, o, q.detail), 'iris' in look ? loadHands() : null]);
       // the model itself gets them, so all figures made of it share them
       if (hands && 'iris' in look) { wearHands(gltf.scene, hands, look.hands); if (look.watch) wearWatch(gltf.scene, look.watch); }
       const scene = SkeletonUtils.clone(gltf.scene);
-      if (!('iris' in look) && look.cut !== undefined) {
+      if ('cut' in look && look.cut !== undefined) {
         const unused: Object3D[] = [];
         scene.traverse((m) => {
           const hair = /^m_hair_(\d+)$/.exec(m.name), garment = /^m_(?:suit|skin)_(\d+)$/.exec(m.name);
@@ -47,7 +50,7 @@ export class CharacterModel {
         });
         for (const m of unused) m.removeFromParent();
       }
-      return new CharacterModel(config, scene, mats, n);
+      return new CharacterModel(config, scene, mats ?? ownMaterials(scene), n);
     } catch (e) { releaseModel(config.model); throw e; }
   }
 
@@ -66,7 +69,7 @@ export class CharacterModel {
       if (!m.isSkinnedMesh) return;
       const name = o.name.replace(/^m_/, '').replace(/_\d+$/, '');
       body.push(m);
-      const mat = mats.byName[name];
+      const mat = mats.byName[o.name] ?? mats.byName[name];
       if (mat) m.material = mat;
       m.castShadow = !['brows', 'lashes', 'eyes', 'teeth', 'stubble', 'crop', 'glasses'].includes(name);
       m.receiveShadow = true;
@@ -78,12 +81,14 @@ export class CharacterModel {
     this.height = height;
     this.rig = new PoseRig(scene, height, bind);
     const known = scene.userData.measures as Measures | undefined, trunk = body.filter((m) => !/^m_(hands|watch)$/.test(m.name));
-    if (known) this.rig.know(known); else this.rig.measure(trunk);
+    // wings, horns and capes (m_x_…) are no part of the body that arms and legs keep out of
+    if (known) this.rig.know(known); else this.rig.measure(trunk.filter((m) => !m.name.startsWith('m_x_')));
     this.rig.arms.fingers.vary([...config.id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7));
     const y = (name: string) => bind.get(name)!.elements[13];
     for (const m of trunk) if (/^m_suit/.test(m.name)) hangJacket(m, y('pelvis') + 0.07); else if (/^m_hair/.test(m.name)) hangHair(m.geometry, y('neck_01'));
     this.detail = new Detail(body);
     this.cloth = new Cloth(trunk, (name) => this.bone(name), bind, mats.cloth.hem, mats.cloth.hair);
+    this.swing = Swing.of(this.bones.values(), this.bone('pelvis'));
     if (info) this.eyes = new SculptEyes((mats as SculptSet).uniforms, info, this.bone('head'), bind);
   }
 
@@ -111,6 +116,7 @@ export class CharacterModel {
   updateMotion(target: Vector3, driftX: number, driftY: number, dt: number, floor?: number) {
     this.eyes?.look(target, driftX, driftY);
     this.cloth.step(dt, floor);
+    this.swing?.step(dt);
     this.detail.follow(this.bone('pelvis'));
   }
 

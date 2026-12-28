@@ -1,0 +1,85 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readCity } from '@/world/city/City';
+import { SURF, unpack } from '@/world/city/format';
+import { placesIn } from '@/world/city/places';
+import type { Plan } from '@/world/city/source';
+import { CHUNK, type Chunk, chunkOf } from '@/world/core/chunk';
+import { CAR, crown, postsOf } from '@/world/view/city/CarsPosts';
+import { avoid, KEEP, POST, type Roads, survey, toMemorial, type Track } from '@/world/view/city/CarsRoads';
+import { KIND, MODELS, type Pose, Traffic } from '@/world/view/city/CarsTraffic';
+
+const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(DIR + file))).buffer;
+const list = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string>; map: string };
+const chunks = new Map<string, Chunk>(), posts: number[] = [], lights: number[] = [];
+let roads: Roads, before: Float32Array[], lanes: Track[];
+
+beforeAll(() => {
+  const { info, arrays } = unpack(open(list.map)), look = survey({ ...(info as Omit<Plan, 'a'>), a: arrays });
+  let r = look.next(); while (!r.done) r = look.next();
+  roads = r.value; before = roads.tracks.map((t) => t.p.slice()); lanes = roads.tracks.filter((t) => t.node < 0);
+  for (const [key, file] of Object.entries(list.chunks)) { const c = readCity(open(file), placesIn), found = postsOf(c); chunks.set(key, c); avoid(roads, found.posts); posts.push(...found.posts); lights.push(...found.lights); }
+}, 60_000);
+
+/** Every point of some tracks. */
+const points = (tracks: readonly Track[]) => tracks.flatMap((t) => Array.from({ length: t.p.length / 2 }, (_, i) => ({ t, i, x: t.p[i * 2], z: t.p[i * 2 + 1] })));
+/** How far inside the road a place lies in the data of the ground: 128 is its border. */
+const road = (x: number, z: number) => {
+  const c = chunks.get(`${chunkOf(x)}_${chunkOf(z)}`); if (!c) return null;
+  return c.city!.a.surf[Math.round((z - c.cz * CHUNK) * 2) * SURF + Math.round((x - c.cx * CHUNK) * 2)];
+};
+
+describe('the lanes of the cars', () => {
+  it('lead through the whole city, over the surface of its roads', () => {
+    expect(lanes.length).toBeGreaterThan(200); expect(lanes.reduce((a, t) => a + t.length, 0)).toBeGreaterThan(30_000); expect(roads.entries.length).toBeGreaterThan(20);
+    const seen = points(lanes).flatMap(({ x, z }) => { const v = road(x, z); return v === null ? [] : [v]; });
+    expect(seen.length).toBeGreaterThan(10_000); expect(seen.filter((v) => v >= 128).length / seen.length).toBeGreaterThan(0.95);
+  });
+  it('keep away from the memorial, from the Gate and from Pariser Platz', () => {
+    const all = points(roads.tracks); expect(all.filter(({ x, z }) => toMemorial(x, z) < KEEP)).toHaveLength(0); expect(all.filter(({ x, z }) => x > -98 && x < 56 && z > 219 && z < 366)).toHaveLength(0);
+  });
+  it('are joined without gaps, and nobody gets stuck where one of them ends', () => {
+    for (const t of roads.tracks) {
+      for (const n of t.next) { const { p } = roads.tracks[n]; expect(Math.hypot(p[0] - t.p[t.p.length - 2], p[1] - t.p[t.p.length - 1])).toBeLessThan(0.6); }
+      if (t.big && t.next.length) expect(t.next.some((n) => roads.tracks[n].big)).toBe(true);
+      if (!t.next.length) expect(t.node).toBe(-1);
+    }
+  });
+  it('bend around trunks, lamps and traffic lights', () => {
+    const hits = (tracks: readonly (ArrayLike<number>)[]) => {
+      const grid = new Map<number, number[]>(), key = (x: number, z: number) => Math.floor(x / 8) * 1000 + Math.floor(z / 8); let n = 0;
+      for (let o = 0; o < posts.length; o += POST) { const k = key(posts[o], posts[o + 1]), l = grid.get(k); if (l) l.push(o); else grid.set(k, [o]); }
+      tracks.forEach((p, id) => { if (roads.tracks[id].shut) return; for (let i = 0; i < p.length; i += 2) for (let a = -8; a <= 8; a += 8) for (let b = -8; b <= 8; b += 8) for (const o of grid.get(key(p[i] + a, p[i + 1] + b)) ?? []) if (Math.hypot(posts[o] - p[i], posts[o + 1] - p[i + 1]) < CAR.half + 0.1) n++; });
+      return n;
+    };
+    expect(hits(before)).toBeGreaterThan(10); expect(hits(roads.tracks.map((t) => t.p))).toBe(0);
+  });
+  it('know how wide a crown is where a car passes', () => { expect(crown(12, 4, 0, 6, 8)).toBeCloseTo(4, 0); expect(crown(5, 2, 0, 9, 11)).toBe(0); });
+});
+
+describe('the traffic', () => {
+  it('flows for minutes: nobody touches anybody, waits for ever or drives too fast, and buses only go where they fit', () => {
+    const traffic = new Traffic(roads, 540), pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }), at = Array.from({ length: 540 }, pose);
+    for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]);
+    let touched = 0, looked = 0, moved = 0;
+    for (let s = 0; s < 240 * 30; s++) {
+      traffic.step(1 / 30, s / 30); if (s % 60) continue;
+      const near = new Map<number, number[]>();
+      for (let c = 0; c < 540; c++) {
+        if (traffic.track[c] < 0) continue;
+        const p = at[c]; traffic.pose(c, () => 0, 2, p); looked++; moved += traffic.speed[c]; expect(traffic.speed[c]).toBeLessThan(17);
+        // higher than anybody jumps, whatever it does up there
+        expect(p.y).toBeGreaterThan(3.6); expect(p.y).toBeLessThan(4.6);
+        if (traffic.kind[c] === KIND.bus) expect(roads.tracks[traffic.track[c]].big).toBe(true);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of near.get(Math.floor(p.x / 14 + a) * 1000 + Math.floor(p.z / 14 + b)) ?? []) {
+          const q = at[o], l = MODELS[traffic.kind[c]].long / 2 - 1, m = MODELS[traffic.kind[o]].long / 2 - 1; let d = Infinity;
+          for (let u = -1; u <= 1; u += 0.5) for (let v = -1; v <= 1; v += 0.5) d = Math.min(d, Math.hypot(p.x + Math.sin(p.yaw) * l * u - q.x - Math.sin(q.yaw) * m * v, p.z + Math.cos(p.yaw) * l * u - q.z - Math.cos(q.yaw) * m * v));
+          if (d < 1.6) touched++;
+        }
+        const k = Math.floor(p.x / 14) * 1000 + Math.floor(p.z / 14), l = near.get(k); if (l) l.push(c); else near.set(k, [c]);
+      }
+    }
+    expect(touched / looked).toBeLessThan(0.002); expect((moved / looked) * 3.6).toBeGreaterThan(17); expect(Math.max(...traffic.wait)).toBeLessThan(200);
+  }, 60_000);
+});

@@ -1,6 +1,7 @@
 import { asObject, asOneOf } from '@/services/storage';
+import { HEROES, heroConfig } from './heroes';
 import { rising, rush, spin } from './specials';
-import type { CharacterConfig, CharacterLook } from './types';
+import type { CharacterConfig } from './types';
 
 export const STORY_HERO = 'storyhero';
 export const BODIES = ['male', 'female'] as const;
@@ -22,6 +23,8 @@ export const NAME_MAX = 22;
 export interface StoryAvatar {
   body: typeof BODIES[number]; name: string; face: number; hair: number;
   hairColor: number; skin: number; cut: number; outfitColor: number;
+  /** a finished hero (heroes/) instead of the figure put together from the choices above */
+  hero?: string;
 }
 export const DEFAULT_AVATAR: StoryAvatar = { body: 'male', name: 'Alex', face: 0, hair: 0, hairColor: 1, skin: 0, cut: 0, outfitColor: 0 };
 const idx = (v: unknown, n: number, fallback: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? v : fallback;
@@ -33,12 +36,16 @@ export function sanitizeAvatar(value: unknown): StoryAvatar {
     face: idx(v.face, FACES.length, d.face), hair: idx(v.hair, HAIR.length, d.hair),
     hairColor: idx(v.hairColor, HAIR_COLORS.length, d.hairColor), skin: idx(v.skin, SKIN_COLORS.length, d.skin),
     cut: idx(v.cut, CUTS.length, d.cut), outfitColor: idx(v.outfitColor, OUTFIT_COLORS.length, d.outfitColor),
+    ...(HEROES.some((h) => h.id === v.hero) && { hero: v.hero as string }),
   };
 }
-export const avatarName = (a: StoryAvatar) => a.name.trim() || DEFAULT_AVATAR.name;
-export const appearance = (a: StoryAvatar) => [a.body, a.face, a.hair, a.hairColor, a.skin, a.cut, a.outfitColor].join(':');
+const heroOf = (a: StoryAvatar) => HEROES.find((h) => h.id === a.hero);
+export const avatarName = (a: StoryAvatar) => heroOf(a)?.name ?? (a.name.trim() || DEFAULT_AVATAR.name);
+export const appearance = (a: StoryAvatar) => a.hero ? `hero:${a.hero}` : [a.body, a.face, a.hair, a.hairColor, a.skin, a.cut, a.outfitColor].join(':');
 
-export function avatarConfig(a: StoryAvatar): CharacterConfig & { look: CharacterLook } {
+export function avatarConfig(a: StoryAvatar): CharacterConfig {
+  const hero = heroOf(a);
+  if (hero) return { ...heroConfig(hero), id: STORY_HERO };
   const name = avatarName(a), skin = SKIN_COLORS[a.skin], hairColor = HAIR_COLORS[a.hairColor][1], [color, jacket] = OUTFIT_COLORS[a.outfitColor];
   return {
     id: STORY_HERO, name, shortName: name, alias: name, tagline: 'Auf eigener Spur', style: 'Ausgewogen',
@@ -52,7 +59,7 @@ export function avatarConfig(a: StoryAvatar): CharacterConfig & { look: Characte
       spin({ slot: 1, name: 'Drehtritt', info: 'Ein weiter Rundumtritt', cost: 23, fx: 'wind', look: 'spiral', dmg: 106 }),
       rising({ slot: 2, name: 'Aufwärtshaken', info: 'Hebt die Gegenseite in die Luft', cost: 24, fx: 'shock', look: 'riposte', dmg: 110 }),
     ],
-    combos: [],
+    combos: [], // come with the style, see styles.ts
     finishers: [{ id: 'schlusspunkt', name: 'Schlusspunkt', kind: 'blast', color: '#e9af58', look: 'urknall' }],
     stance: 'guard', temper: 'steady', intro: 'fistup', victory: 'cheer', defeat: 'kneel',
   };

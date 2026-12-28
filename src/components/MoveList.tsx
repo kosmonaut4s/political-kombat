@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { Choice } from '@/components/ui/fields';
+import { hudName } from '@/game/characters/roster';
+import { STORY_HERO } from '@/game/characters/storyAvatar';
+import { owners } from '@/game/characters/styles';
 import type { CharacterConfig } from '@/game/characters/types';
 import { ultimate } from '@/game/characters/ultimates';
 import type { Token } from '@/game/combat/types';
@@ -29,7 +33,12 @@ function Head({ children }: { children: string }) { const t = useT(); return <h3
 const plus = <span className="text-mute">+</span>;
 function Or() { const t = useT(); return <span className="label px-0.5 text-[0.8rem] text-mute">{t('oder')}</span>; }
 
-export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player?: 0 | 1; device?: Device }) {
+/** How a combo begins; only asked for when there are many of them. */
+const BEGINS = { all: /^/, punch: /^[LH]P/, kick: /^[LH]K/, low: /^d/ };
+
+/** `onShow`: somebody is there to demonstrate a combo, as in the training. */
+export function MoveList({ c, player = 0, device, onShow }: { c: CharacterConfig; player?: 0 | 1; device?: Device; onShow?: (seq: readonly Token[]) => void }) {
+  const [begins, setBegins] = useState<keyof typeof BEGINS>('all'), fictional = useSettings((s) => s.game.fictional), own = c.id === STORY_HERO;
   const great = ultimate(c.id), k = useKeyLabels(player, device), t = useT(), combo = (a: Action[]) => a.map((x, i) => <span key={i} className="contents">{i > 0 && plus}<Key>{k(x)}</Key></span>);
   return (
     <div>
@@ -38,11 +47,7 @@ export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player
       <ul>
         {c.specials.map((m, i) => <Row key={m.id} name={m.name} info={m.cost ? t('{info} · {cost} Energie', { info: t(m.info ?? ''), cost: m.cost }) : t(m.info ?? '')} accent={c.accent}>{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}
       </ul>
-      <Head>Kombos</Head>
-      <ul>{c.combos.map((r) => <Row key={r.id} name={r.name} accent={c.accent}>{r.seq.map((t, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-mute">›</span>}{combo(TOKEN_KEYS[t])}</span>)}</Row>)}</ul>
-      <Head>Schlussworte</Head>
-      <p className="text-[0.9rem] leading-snug text-mute">{t('Nach dem letzten Rundensieg, solange der Gegner taumelt.')}</p>
-      <ul>{c.finishers.map((f, i) => <Row key={f.id} name={f.name} accent="#d3222f">{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}</ul>
+      {/* before the combos: the own figure has thirty of them, and nobody finds what lies below */}
       <Head>Grundlagen</Head>
       <ul>
         {(['lp', 'hp', 'lk', 'hk'] as const).map((a) => <Row key={a} name={ACTION_LABEL[a]} info={a === 'hp' ? 'Geduckt: Aufwärtshaken, wirft in die Luft' : a === 'hk' ? 'Geduckt: Fußfeger, wirft um' : undefined}><Key>{k(a)}</Key></Row>)}
@@ -52,6 +57,17 @@ export function MoveList({ c, player = 0, device }: { c: CharacterConfig; player
         <Row name="Ausweichen" info="Kurz unverwundbar: vor, zurück oder mit hoch und runter zur Seite"><Key>{k('dodge')}</Key></Row>
         <Row name="Laufen" info="Richtung zum Gegner zweimal tippen und halten"><Key>{k('right')}</Key><Key>{k('right')}</Key></Row>
       </ul>
+      <Head>Kombos</Head>
+      {c.combos.length > 6 && <Choice value={begins} onChange={setBegins} label="Beginnt mit" options={[['all', 'Alle'], ['punch', 'Schlag'], ['kick', 'Tritt'], ['low', 'Geduckt']]} />}
+      <ul>{c.combos.filter((r) => BEGINS[begins].test(r.seq[0])).map((r) => (
+        <Row key={r.id} name={r.name} info={own ? t('Von {who}', { who: owners(r).map((x) => t(hudName(x, fictional))).join(', ') }) : undefined} accent={c.accent}>
+          {r.seq.map((x, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-mute">›</span>}{combo(TOKEN_KEYS[x])}</span>)}
+          {onShow && <button type="button" className="btn ml-2" aria-label={`${t('Vorführen')}: ${t(r.name)}`} onClick={() => onShow(r.seq)}>{t('Vorführen')}</button>}
+        </Row>
+      ))}</ul>
+      <Head>Schlussworte</Head>
+      <p className="text-[0.9rem] leading-snug text-mute">{t('Nach dem letzten Rundensieg, solange der Gegner taumelt.')}</p>
+      <ul>{c.finishers.map((f, i) => <Row key={f.id} name={f.name} accent="#d3222f">{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}</ul>
     </div>
   );
 }

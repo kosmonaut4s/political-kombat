@@ -19,18 +19,20 @@
 ## Was sich im Spiel ändert
 
 - Der erste Story-Einstieg führt zum 3D-Editor. Zwei fiktive erwachsene Körpervorlagen, je drei Gesichtsvorlagen, fünf separate Haarmodelle plus rasierter Kopf, drei Kleidungsmodelle, Farbpaletten und ein frei wählbarer Name. Ziehen oder Pfeiltasten-Schaltflächen drehen das Modell; **Nahaufnahme** zeigt das Gesicht.
-- Nach **Story starten** führt der Story-Einstieg direkt zu den Kapiteln. **Figur bearbeiten** öffnet den Editor erneut. Die Figur erscheint in den vorhandenen Zwischenszenen und Kämpfen und erhält ein beim Bearbeiten gerendertes HUD-Porträt.
-- Der Charakter wird automatisch im Browserprofil unter `political-kombat/story-avatar/1` gespeichert; `political-kombat/progress/1` bleibt unverändert. Fortschritt und Figur sind an den Browser und die Origin gebunden. Ein lokaler Server hat keinen Zugriff auf Spielstände der öffentlichen Website.
-- Der bestehende Kader, die Gegner der Kapitel und alle anderen Modi bleiben getrennt. Kein eigener Avatar im Onlineroster.
+- Über den Reglern des Editors steht seit dem 28.12.2026 eine Reihe von Karten: sechs fertige Helden und **Eigene Figur**. Mit einem Helden entfallen Vorlage, Name und alle Regler; die Vorschau zeigt den Helden, und die zusammengestellte Figur bleibt gespeichert. Dieselbe Auswahl erscheint in der offenen Welt (`#/berlin`) beim ersten Besuch und dort über den Knopf **Figur**.
+- Nach **Story starten** führt der Story-Einstieg direkt zu den Kapiteln. **Figur bearbeiten** öffnet den Editor erneut. Die Figur erscheint in den vorhandenen Zwischenszenen und Kämpfen und erhält ein beim Bearbeiten gerendertes HUD-Porträt. Für einen Helden wird keines gerendert: Sein Porträt erwartet das Spiel unter `assets/ui/hero_<id>.webp` und zeigt ohne die Datei das Platzhalterbild.
+- Der Charakter wird automatisch im Browserprofil unter `political-kombat/story-avatar/1` gespeichert; `political-kombat/progress/1` bleibt unverändert. Fortschritt und Figur sind an den Browser und die Origin gebunden. Ein lokaler Server hat keinen Zugriff auf Spielstände der öffentlichen Website. Das Profil enthält jetzt auch den gewählten Helden (`hero` in der Figur) und `chosen`, ob schon gewählt wurde; ältere Profile ohne diese Felder bleiben gültig.
+- Der bestehende Kader, die Gegner der Kapitel und alle anderen Modi bleiben getrennt. Kein eigener Avatar im Onlineroster. Eine Ausnahme ist die offene Welt: Die Figur geht durch Berlin und kämpft dort die Straßenkämpfe.
 
 ## Für Claude oder weitere Integration
 
 Gib das ZIP und dieses Dokument weiter. Aufgabe: „Dieses Story-Editor-Änderungspaket auf die genannte Basis anwenden, lokale Build-/Tests ausführen und meine bestehenden Anpassungen an anderen Modi erhalten. Nichts veröffentlichen.“
 
 - `src/screens/StoryEditor.tsx` und `src/styles/story-editor.css`: Editor und Navigation; Route `/story/figur`.
-- `src/game/characters/storyAvatar.ts`, `src/store/storyAvatar.ts`: Presets, Eingabevalidierung, lokales Profil, Konfigurationsadapter.
+- `src/game/characters/storyAvatar.ts`, `src/store/storyAvatar.ts`: Presets, Eingabevalidierung, lokales Profil, Konfigurationsadapter. Ist `hero` gesetzt, liefert `avatarConfig` statt der zusammengestellten Figur den Helden aus `src/game/characters/heroes`; `choose` im Speicher setzt oder löscht ihn.
+- `src/components/heroes/HeroPick.tsx`: die Auswahl der Helden, im Editor über den Reglern und als Dialog (`HeroDialog`) in der offenen Welt. Einzelheiten in [ARCHITECTURE.md](ARCHITECTURE.md), „Eigene Figur und fertige Helden“.
 - `src/game/rendering/StoryPreview.ts`, `src/game/characters/CharacterModel.ts`: gemeinsame Bühne und Auswahl der gewichteten Teile. `public/assets/story/` und die neuen Texturen werden beim Build normal gehasht. Nur die jeweils benutzte Gesichts-GLB wird angefordert.
-- `src/screens/StoryScreen.tsx`, `src/store/run.ts`: Avatar nur für Story-Szenen und Story-Kämpfe, nicht `p1` der normalen Auswahl.
+- `src/screens/StoryScreen.tsx`, `src/store/run.ts`: Avatar für Story-Szenen und Story-Kämpfe, nicht `p1` der normalen Auswahl. Außerhalb der Story benutzt ihn nur die offene Welt (`src/screens/WorldScreen.tsx`, `src/components/world-fight/StreetFightScreen.tsx`).
 - Asset-Quellen stehen in `ASSET_REGISTER.md` und `tools/characters/story/README.md`.
 
 ### Prüfungen

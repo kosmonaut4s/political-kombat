@@ -3,16 +3,21 @@ import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
 import { Steps } from '@/game/cinematic/Steps';
+import { pruneModels } from '@/game/engine/assets';
 import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
+import type { PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
 import { Walker } from './actor/Walker';
 import { WorldCamera } from './camera/WorldCamera';
-import type { Thing } from './core/chunk';
+import { chunkOf, keyOf, type Thing } from './core/chunk';
+import { fly, land, standing } from './core/fly';
 import { Ground } from './core/Ground';
 import { createMover, floor, type Mover, STEP_SECONDS } from './core/mover';
 import { Trace } from './core/Trace';
 import { type Command, WorldInput } from './input/WorldInput';
+import type { Stage } from './people/crowd';
+import { CitySound, type Fleet } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
 
@@ -23,25 +28,48 @@ export interface View extends Keeper {
   /** metres around the player that have to be loaded */
   readonly sight: Readonly<Record<QualityId, number>>;
   quality(q: QualityProfile): void;
-  /** `floor` is the height of what the player is above */
-  draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number): void;
+  /** keeps a place free of passers-by, for a fight or a film, until it gets null */
+  stage?(at: Stage | null): void;
+  /** somebody has won here */
+  celebrate?(x: number, z: number): void;
+  /** what the sound of the city listens to, in a picture that has it */
+  readonly people?: { readonly crowd: { readonly people: readonly { x: number; z: number }[] } };
+  readonly cars?: { readonly traffic: Fleet | null };
+  readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
+  /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
+  draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams): void;
   dispose(): void;
 }
 
+/** Somebody or something beside the player that is no part of the loaded world, and what the button of a thing does with it. `title` is all that the button says. */
+export interface Near { title: string; use(): void }
+/** What moves in the world besides the player. */
+export interface Extra { update(dt: number, x: number, z: number): void }
+
 export interface WorldOptions {
-  hero: CharacterConfig;
+  /** everything else is fetched while somebody still thinks about who they are */
+  hero: CharacterConfig | Promise<CharacterConfig>;
   source: Source;
   view(gr: GameRenderer): View;
   start: { x: number; z: number; heading: number };
   /** what the mouse and the fingers are used on */
   area: HTMLElement;
-  onThing(t: Thing | null): void;
+  onThing(t: Thing | Near | null): void;
   onUse(t: Thing): void;
+  /** asked in every picture; what it gives comes before every thing */
+  near?(): Near | null;
+  onMap(): void;
+  /** somebody wants to be somebody else */
+  onFigure(): void;
   onLeave(): void;
 }
 
 /** Metres within which something can be used. */
 const REACH = 1.9;
+/** How much stronger a jump is with the cheat: onto the roof of the Brandenburg Gate. */
+const LEAP = 5;
+/** Metres above the ground from which on somebody is over the city and no longer on something that stands in it. */
+const OVER = 5;
 
 /**
  * Runs the open world: walking in fixed steps of a sixtieth of a second, the figure, the camera and the pieces of the world around it. It has a
@@ -50,34 +78,51 @@ const REACH = 1.9;
 export class WorldSession {
   readonly ground = new Ground();
   readonly camera = new WorldCamera();
+  /** silent where there is no city */
+  readonly sound: CitySound;
   readonly mover: Mover;
   readonly chunks: Chunks;
-  private readonly view: View;
+  readonly view: View;
+  /** set by the screen, for admins only */
+  cheats = { fly: false, speed: 1, leap: false };
+  /** a controller asks for their panel; also set by the screen, for admins only */
+  onCheats: (() => void) | null = null;
+  readonly extras: Extra[] = [];
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
   private input: WorldInput | null = null;
   private readonly steps = new Steps('stepStone', (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain: gain * 0.7, pan, rate }));
   private walker!: Walker;
   private readonly trace: Trace;
-  private thing: Thing | null = null;
+  private thing: Thing | Near | null = null;
+  /** the last jump that was asked for; whoever opens or closes something over the world does not want it any more */
+  private jump = 0;
+  /** the same for the last figure */
+  private change = 0;
+  private flew = false;
   private raf = 0;
   private last = 0;
   private work = 0;
   private acc = 0;
-  private time = 0;
+  private clock = 0;
   private gone = false;
+  private still = false;
+  /** called after every picture, for what lies over it and moves with it */
+  onFrame: ((now: number) => void) | null = null;
 
   private constructor(private readonly gr: GameRenderer, private readonly o: WorldOptions) {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
-    this.view = o.view(gr);
-    this.chunks = new Chunks(o.source, [this.ground, this.view], this.view.sight[gr.quality.id]);
+    const view = this.view = o.view(gr);
+    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null });
+    if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
+    this.chunks = new Chunks(o.source, [this.ground, this.view, this.sound], this.view.sight[gr.quality.id]);
   }
 
   /** Builds the world around the start. Whatever goes wrong on the way, nothing of it is left behind. */
   static async open(gr: GameRenderer, o: WorldOptions): Promise<WorldSession> {
     const s = new WorldSession(gr, o);
     try {
-      const figure = FighterView.load(o.hero, buildFighterDef(o.hero), 0, 0, gr.quality).then((v) => { if (s.gone) v.dispose(); else s.walker = new Walker(v).addTo(s.view.world); });
+      const figure = Promise.resolve(o.hero).then((hero) => FighterView.load(hero, buildFighterDef(hero), 0, 0, gr.quality)).then((v) => { if (s.gone) v.dispose(); else s.walker = new Walker(v).addTo(s.view.world); });
       await Promise.all([figure, s.chunks.first(o.start.x, o.start.z)]);
       s.mover.y = s.ground.height(o.start.x, o.start.z)!; s.trace.reset();
       return s;
@@ -89,17 +134,63 @@ export class WorldSession {
     this.input = new WorldInput(this.o.area); this.input.onCommand = (c) => this.command(c);
     this.picture(0, 0); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
   }
+  /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
+  hold(on: boolean) {
+    this.jump++; this.change++;
+    if (!this.input || on === this.still) return;
+    this.still = on; this.input.mute(on); cancelAnimationFrame(this.raf);
+    if (!on) { this.last = performance.now(); this.raf = requestAnimationFrame(this.loop); }
+  }
+  /** While a card lies over the world it goes on, but hears nobody. */
+  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on); }
+  /** Nothing of the world runs, is drawn or listens until `resume`: somebody else has the picture. */
+  pause() { this.hold(true); }
+  /** Goes on, if wanted somewhere else, as soon as there is ground to stand on. */
+  async resume(at?: { x: number; z: number; heading: number }): Promise<void> {
+    try { if (at) await this.jumpTo(at.x, at.z, at.heading); } finally { this.hold(false); }
+  }
+  /** Seconds the world has been running. */
+  get time() { return this.clock; }
+  /** The own figure with its shadow. There is none any more when a film ends because the world has ended. */
+  figure(visible: boolean) { const { parent } = this.walker.view.group; if (parent) parent.visible = visible; }
+  /** Puts the player on the nearest free place there, once its ground is loaded; false if nobody waits for it any more. Fails where there is none; the player then stays where they are. */
+  async jumpTo(x: number, z: number, heading = this.mover.heading): Promise<boolean> {
+    const mine = ++this.jump;
+    if (!this.ground.has(keyOf(chunkOf(x), chunkOf(z)))) await this.chunks.first(x, z);
+    if (this.gone || mine !== this.jump) return false;
+    // from here on nothing may wait: the next picture would forget the piece again, which is far away from where the player still is
+    const at = standing(this.ground, x, z);
+    if (!at) throw new Error('Dort ist kein Platz.');
+    Object.assign(this.mover, at, { vx: 0, vy: 0, vz: 0, heading, grounded: true }); this.camera.yaw = heading; this.trace.reset(); this.acc = 0;
+    return true;
+  }
+  /** Somebody else goes on from here, as soon as their figure is there; false if nobody waits for it any more. Fails where it cannot be loaded; the old one then stays. */
+  async dress(hero: CharacterConfig): Promise<boolean> {
+    const mine = ++this.change, wanted = () => !this.gone && mine === this.change, v = await FighterView.load(hero, buildFighterDef(hero), 0, 0, this.gr.quality);
+    if (wanted()) await this.gr.upload(v.model.textures);
+    if (!wanted()) { v.dispose(); return false; }
+    const old = this.walker;
+    this.figure(false); this.walker = new Walker(v).addTo(this.view.world);
+    // the city only looks for new figures to light when it sees another number of them than before
+    this.advance(0); old.dispose(); pruneModels([]);
+    return true;
+  }
+  climb(up: number, finger: number) { this.input?.climb(up, finger); }
   stats() { return this.gr.frameStats(); }
   give(c: Command) { this.input?.give(c); }
   quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; }
 
   private command(c: Exclude<Command, 'jump'>) {
-    if (c === 'view') this.camera.swap(); else if (c === 'leave') this.o.onLeave(); else if (this.thing) this.o.onUse(this.thing);
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
   private step(input: WorldInput) {
-    const { yaw } = this.camera, { right, ahead, run, jump } = input.intent(), s = Math.sin(yaw), c = Math.cos(yaw);
-    this.trace.step({ x: s * ahead - c * right, z: c * ahead + s * right, run, jump }, this.ground);
+    const { yaw } = this.camera, { right, ahead, up, run, jump } = input.intent(), s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
+    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
+    // nobody climbs stairs in the air: the picture is always where the body is
+    if (cheats.fly) { this.trace.reset(); fly(this.mover, { ...wish, up }, this.ground); this.flew = true; return; }
+    if (this.flew) { this.flew = false; land(this.mover, this.ground); this.trace.reset(); }
+    this.trace.step(wish, this.ground);
   }
 
   private loop = (now: number) => {
@@ -108,7 +199,7 @@ export class WorldSession {
     // the time of a picture can lie before the moment in which it was asked for, and a figure cannot go back in time
     const from = performance.now(), dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
     this.last = now;
-    this.advance(dt);
+    this.advance(dt); this.onFrame?.(now);
     this.work = performance.now() - from;
   };
 
@@ -121,8 +212,8 @@ export class WorldSession {
     this.acc += dt / STEP_SECONDS;
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6) this.step(input); this.acc--; }
-    this.time += dt;
-    this.chunks.update(this.mover.x, this.mover.z, this.time * 1000);
+    this.clock += dt;
+    this.chunks.update(this.mover.x, this.mover.z, this.clock * 1000);
     this.picture(dt, this.acc);
   }
 
@@ -131,15 +222,19 @@ export class WorldSession {
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body);
     this.steps.hear(walker.view);
-    const t = ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH);
-    if (t !== this.thing) { this.thing = t; this.o.onThing(t); }
-    this.view.draw(camera.lens, x, y, z, below, this.time, dt);
+    for (const e of this.extras) e.update(dt, m.x, m.z);
+    this.sound.update(dt, m.x, m.z, camera.yaw);
+    const t = this.o.near?.() ?? ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH), other = t?.title !== this.thing?.title;
+    this.thing = t; if (other) this.o.onThing(t);
+    // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
+    const low = ground.height(x, z) ?? below;
+    this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.clock, dt);
   }
 
   dispose() {
     if (this.gone) return;
     this.gone = true;
-    cancelAnimationFrame(this.raf);
-    this.input?.dispose(); this.input = null; this.chunks.dispose(); this.walker?.dispose(); this.view.dispose();
+    cancelAnimationFrame(this.raf); this.onFrame = null;
+    this.input?.dispose(); this.input = null; this.chunks.dispose(); this.walker?.dispose(); this.sound.dispose(); this.view.dispose();
   }
 }

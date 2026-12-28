@@ -1,4 +1,5 @@
 import { type Place, renderAmbience, SCENES } from './ambience';
+import { CITY, CITY_IDS, renderCity } from './city';
 import { renderInstrument } from './instruments';
 import { compile, OPENING } from './Sequencer';
 import { renderSfx, SFX, SFX_IDS } from './sfx';
@@ -18,6 +19,8 @@ export function inventory(voices: readonly number[]): Piece[] {
   // The menu is heard first of all, while everything else is still on its way: what its music begins with lies in files of its own, 300 KB instead of 1.8 MB.
   for (const id of ['menu', ...Object.keys(TRACKS)] as MusicId[]) for (const s of compile(TRACKS[id]).samples) add({ key: s.key, pack: `${id === 'menu' && !s.layer && s.first < OPENING ? 'title' : 'music'}_${s.inst.toLowerCase()}`, render: () => renderInstrument(s.inst, s.zone, s.variant) });
   for (const id of Object.keys(SCENES) as Place[]) add({ key: `place/${id}`, pack: `place_${id}`, loop: true, render: () => renderAmbience(id) });
+  // each in a file of its own: most of them are only fetched where they are heard
+  for (const id of CITY_IDS) for (let v = 0; v < CITY[id].variants; v++) add({ key: `city/${id}/${v}`, pack: `city_${id}`, loop: CITY[id].loop, render: () => renderCity(id, v) });
   for (const hz of voices) for (const kind of EFFORT_KINDS) for (let v = 0; v < effortVariants(kind); v++) add({ key: `${kind}:${hz}/${v}`, pack: `voice_${hz}`, render: () => renderEffort(hz, kind, v) });
   return [...all.values()];
 }

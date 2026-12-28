@@ -1,4 +1,5 @@
 import { CHUNK, chunkOf, type Solid, type Thing } from '../core/chunk';
+import { STALLS } from './stalls';
 
 /** A model of our own: its middle, and where its front looks to (a quarter turn is +x). Its own x runs along the front, its z out of it. */
 export interface Place { x: number; z: number; turn: number }
@@ -8,7 +9,9 @@ export const GATE_PLAN = {
   /** middles of the columns along the front, and how far their two rows are from the middle; half a plinth, a column and a wall behind them */
   across: [-15.17, -9.46, -3.715, 3.715, 9.46, 15.17], row: 4.72, plinth: 1.02, column: 0.9, wall: { w: 0.75, d: 3.75 },
   /** ground, plinth, underside and top of the beam */
-  y: [0.9, 1.2, 14.4, 20.65],
+  y: [0.9, 1.2, 14.4, 20.62],
+  /** the steps on it that the Quadriga stands on: half their width and depth, and their height */
+  stage: [[10.4, 4.6, 20.92], [8.4, 4.2, 21.22], [5.1, 3.7, 21.75], [4.85, 3.5, 21.95]],
   /** one of the two houses, the other one is its mirror image: rooms between columns, on two steps, half the width and depth and the middle of each */
   steps: [[8, 5.35, 24.3, 0, 1.15], [5.55, 9.3, 25.6, 14, 1.15], [7.75, 5, 24.3, 0, 1.4], [5.2, 9, 25.6, 14, 1.4]], house: [3.17, 6.7, 25.6, 14.28], roofs: [[8.05, 5.05, 24.3, 0], [5.2, 9, 25.6, 14]], under: 8.95, ridge: 11.9,
   small: 0.45, posts: [...[0, 1, 2, 3, 4, 5].map((k) => [21.1 + 1.8 * k, 22.3]), ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((k) => [[21.1, 22.3 - 2.05 * k], [30.1, 22.3 - 2.05 * k]]), ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => [17 + 2.07 * k, -4.3]), ...[-2.15, 0, 2.15, 4.3].map((z) => [31.49, z]), [17, 4.3], [19.07, 4.3]],
@@ -16,6 +19,18 @@ export const GATE_PLAN = {
 /** The Reichstag looks to the west. The house itself is in the official data, only its porch, its steps and what is on the roof are not. */
 export const REICHSTAG: Place = { x: -187.5, z: 40.2, turn: -1.6023 };
 export const REICHSTAG_PLAN = { posts: [-13.6, -8.16, -2.72, 2.72, 8.16, 13.6], row: 47.5, pedestal: 1.35, /** height of the porch, half its width, from the wall to the first step */ floor: 3.7, w: 16.5, from: 43, to: 67.5, steps: 11, tread: 0.75, foot: 0.8 } as const;
+/** The Soviet War Memorial looks to Straße des 17. Juni. Its roof is part of a circle in the official data, which do not say what holds it up. Around it nothing shines or advertises. */
+export const WAR_MEMORIAL: Place = { x: -473.4, z: 252.4, turn: 0.077 };
+export const WAR_PLAN = { /** radius of the curve, and how far along it (radians, to both sides) the pillars stand */ r: 33.2, pillars: [0.125, 0.228, 0.331, 0.434, 0.537], w: 0.62, d: 1.7, /** ground, underside and top of the beam, top of the pillar in the middle and half its width */ y: [2.9, 9.4, 10.72, 13], middle: 1.5, quiet: 70, /** stairs from the street up to the terrace: half their width, where they begin, how many and how deep, foot and top */ stairs: { w: 9, from: 47.5, edge: 48.9, count: 6, tread: 0.42, foot: 0.65, top: 2.11 } } as const;
+/** For each of its stairs: how far it reaches and how high it is. */
+export const warSteps = () => { const { edge, count, tread, foot, top } = WAR_PLAN.stairs; return Array.from({ length: count }, (_, k) => ({ to: edge + (count - 1 - k) * tread, high: foot + ((top - foot) * (k + 1)) / count })); };
+/** The front of the Chancellery on the court of honour, before the wall of the official data, and the free pillars before that: how far along the front, and how high. */
+export const CHANCELLERY: Place = { x: -626.3, z: -143.55, turn: 1.5457 };
+export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 31.5], [20.5, 27]], out: 4.2, w: 0.75, ground: 0.9 } as const;
+/** The first traffic lights of Berlin, a tower with five corners. The data have its body, not its looks. */
+export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
+/** Roofs of the official data in whose place we have models of our own: the middle of each. */
+export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
 export const CITY_START = { x: -22, z: 296, heading: GATE.turn - Math.PI };
 
 /** Boards beside famous places: x, z, where the writing looks to, title and text. */
@@ -47,6 +62,7 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
     for (const b of [-row, row]) SOLIDS.push(box(GATE, plinth, plinth, a, b, -2, low), post(GATE, column, a, b, -2, under));
   }
   SOLIDS.push(box(GATE, 16, 5.6, 0, 0, under, top));
+  for (const [w, d, h] of GATE_PLAN.stage) SOLIDS.push(box(GATE, w, d, 0, 0, under, h));
   for (const s of [-1, 1]) {
     for (const [w, d, a, b, h] of steps) SOLIDS.push(box(GATE, w, d, s * a, b, -2, h));
     for (const [w, d, a, b] of roofs) SOLIDS.push(box(GATE, w, d, s * a, b, eaves, ridge));
@@ -56,12 +72,45 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
   const r = REICHSTAG_PLAN;
   for (let k = 0; k < r.steps; k++) { const to = r.to + (r.steps - 1 - k) * r.tread; SOLIDS.push(box(REICHSTAG, r.w, (to - r.from) / 2, 0, (to + r.from) / 2, -2, r.foot + ((r.floor - r.foot) * (k + 1)) / r.steps)); }
   for (const a of r.posts) SOLIDS.push(box(REICHSTAG, r.pedestal, r.pedestal, a, r.row, -2, 27.7));
+  const w = WAR_PLAN, c = CHANCELLERY_PLAN;
+  for (const q of w.pillars.flatMap((v) => [-v, v])) SOLIDS.push(box({ x: WAR_MEMORIAL.x + Math.sin(WAR_MEMORIAL.turn) * w.r, z: WAR_MEMORIAL.z + Math.cos(WAR_MEMORIAL.turn) * w.r, turn: WAR_MEMORIAL.turn - q }, w.w, w.d, 0, -w.r, 0, w.y[1]));
+  SOLIDS.push(box(WAR_MEMORIAL, w.middle, w.middle, 0, 0, 0, w.y[3]));
+  for (const { to, high } of warSteps()) SOLIDS.push(box(WAR_MEMORIAL, w.stairs.w, (to - w.stairs.from) / 2, 0, (to + w.stairs.from) / 2, -1, high));
+  for (const [a, h] of c.pillars) SOLIDS.push(box(CHANCELLERY, c.w, c.w, a, c.out, -2, h));
+  SOLIDS.push(box(CHANCELLERY, 24, 1, 0, 0.9, -2, 37.6));
 }
 
-export function placesIn(cx: number, cz: number): { solids: Solid[]; things: Thing[] } {
+/**
+ * What of a stall has a body, in its own metres as LifeStalls.ts draws it: half the width and depth, the middle along the counter and out of it, and
+ * heights above its ground. The awning is none of it: one stands at the counter below it.
+ */
+export const STALL_PLAN = {
+  /** the van with its counter, from the ground to the roof; and the neon on it, which a camera would fly through */
+  van: [1.63, 1.17, 0, 0.22, 2.6], sign: [1.75, 0.2, 0, 0.565, 2.6, 3.58],
+  /** the tow bar with its leg, and the board on the pavement: low, so that a fight keeps away from them as well */
+  bar: [0.38, 0.05, -2.01, 0, 0.5], board: [0.3, 0.22, -1.35, 2.5, 0.9],
+  /** the tables to stand at: where, how wide, their top, and the mast for the bulbs */
+  tables: [[-2.45, 2.5], [2.45, 2.7]], table: [0.36, 1.12, 2.75],
+} as const;
+/** Everything of a stall that is in the way, on ground that is `y` high. */
+export function stallSolids(s: Place, y: number): Solid[] {
+  const { van, sign, bar, board, tables, table: [r, top, mast] } = STALL_PLAN;
+  return [
+    box(s, van[0], van[1], van[2], van[3], y - 2, y + van[4]), box(s, sign[0], sign[1], sign[2], sign[3], y + sign[4], y + sign[5]),
+    ...[bar, board].map(([w, d, a, b, h]) => box(s, w, d, a, b, y - 2, y + h)),
+    // a camera gets past the mast but not through the table, and nobody climbs onto it: the bulbs hang there
+    ...tables.flatMap(([a, b]) => [post(s, r, a, b, y - 2, y + top), post(s, r, a, b, y - 2, y + mast, true)]),
+  ];
+}
+
+/** `high`: the ground at a place in the world, which only the piece itself knows. `low` as in a chunk. */
+export function placesIn(cx: number, cz: number, high: (x: number, z: number) => number = () => Y): { solids: Solid[]; things: Thing[]; low: number[] } {
   const x0 = cx * CHUNK, z0 = cz * CHUNK, touches = (s: Solid) => s.ring.some((v, i) => i % 2 === 0 && chunkOf(v) === cx && chunkOf(s.ring[i + 1]) === cz);
+  // a stall at the edge is in both pieces
+  const near = STALLS.filter((s) => Math.abs(s.x - x0 - CHUNK / 2) < CHUNK / 2 + 5 && Math.abs(s.z - z0 - CHUNK / 2) < CHUNK / 2 + 5);
   return {
-    solids: SOLIDS.filter(touches).map((s) => ({ ...s, ring: s.ring.map((v, i) => v - (i % 2 ? z0 : x0)) })),
+    solids: [...SOLIDS, ...near.flatMap((s) => stallSolids(s, high(s.x, s.z)))].filter(touches).map((s) => ({ ...s, ring: s.ring.map((v, i) => v - (i % 2 ? z0 : x0)) })),
+    low: near.flatMap((s) => [STALL_PLAN.bar, STALL_PLAN.board].map(([, , a, b]) => shape(s, [[a, b]], 0, 0).ring)).filter(([x, z]) => chunkOf(x) === cx && chunkOf(z) === cz).flatMap(([x, z]) => [x - x0, z - z0]),
     things: BOARDS.filter((b) => chunkOf(b.x) === cx && chunkOf(b.z) === cz).map(({ id, x, z, title, text }) => ({ id: `berlin-${id}`, x, y: Y, z, title, text })),
   };
 }

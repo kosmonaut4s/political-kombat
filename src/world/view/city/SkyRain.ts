@@ -6,7 +6,7 @@ import { type Frame, GLOW_GLSL, type Shared } from './shared';
 
 /** Metres of the box around the eyes in which drops are drawn, and of the square around the player with splashes. */
 const BOX = [26, 15, 26] as const, SQUARE = 20;
-const MOST = { drops: 1500, rings: 110 };
+const MOST = { drops: 1700, rings: 330 };
 
 /** A light rain. The drops and splashes belong to places in the world: whoever walks passes them, and what is left behind comes back in front. */
 export class SkyRain {
@@ -33,7 +33,7 @@ export class SkyRain {
           vec3 mv = mat3( viewMatrix ) * p, vv = normalize( mat3( viewMatrix ) * v ), side = normalize( cross( vv, mv ) );
           // never thinner than a pixel, or it would flicker; what is wider than it should be is weaker for it
           float far = length( mv ), thin = 0.0035, wide = max( thin, far * 0.0011 );
-          vC = ( vec3( 0.15, 0.18, 0.31 ) + light * 0.6 ) * ( thin / wide ) * smoothstep( 0.8, 3.0, far ) * ( 1.0 - smoothstep( 0.7, 1.0, max( e.x, max( e.y, e.z ) ) ) );
+          vC = ( vec3( 0.15, 0.18, 0.32 ) + light * 1.25 ) * ( thin / wide ) * smoothstep( 0.8, 3.0, far ) * ( 1.0 - smoothstep( 0.7, 1.0, max( e.x, max( e.y, e.z ) ) ) );
           gl_Position = projectionMatrix * vec4( mv + vv * position.y * ( 0.09 + 0.12 * aSeed.w ) + side * position.x * wide, 1.0 );
         }`, 'varying vec2 vUv; varying vec3 vC; void main() { gl_FragColor = vec4( vC * ( 1.0 - abs( vUv.x ) ) * ( 1.0 - vUv.y * vUv.y ), 1.0 ); }'),
       make(MOST.rings, /* glsl */`${GLOW_GLSL}
@@ -43,9 +43,9 @@ export class SkyRain {
           vUv = position.xy;
           float turn = uTime / ( 0.3 + 0.25 * aSeed.w ) + aSeed.z * 7.0, n = floor( turn ); vAge = turn - n;
           vec2 at = mod( fract( aSeed.xy + n * vec2( 0.7549, 0.5698 ) ) * S - uAt.xz, S ) - S * 0.5;
-          vC = ( vec3( 0.1, 0.12, 0.2 ) + min( glowAt( at + uAt.xz ), vec3( 1.5 ) ) * 0.5 ) * ( 1.0 - vAge ) * ( 1.0 - smoothstep( 0.6, 1.0, length( at ) / S * 2.0 ) );
-          gl_Position = projectionMatrix * viewMatrix * vec4( vec3( at.x + uAt.x, 0.015, at.y + uAt.z ) + vec3( position.x, 0.0, position.y ) * ( 0.02 + ( 0.04 + 0.04 * aSeed.w ) * sqrt( vAge ) ), 1.0 );
-        }`, 'varying vec2 vUv; varying vec3 vC; varying float vAge; void main() { float r = length( vUv ), o = ( r - 0.78 ) * 6.0; gl_FragColor = vec4( vC * ( exp( - o * o ) + 1.6 * exp( - r * r * 30.0 ) * ( 1.0 - vAge ) ), 1.0 ); }'),
+          vC = pavedAt( at + uAt.xz ) * ( vec3( 0.1, 0.12, 0.21 ) + min( glowAt( at + uAt.xz ), vec3( 1.5 ) ) * 0.55 ) * ( 1.0 - vAge ) * ( 1.0 - vAge * 0.4 ) * ( 1.0 - smoothstep( 0.6, 1.0, length( at ) / S * 2.0 ) );
+          gl_Position = projectionMatrix * viewMatrix * vec4( vec3( at.x + uAt.x, 0.015, at.y + uAt.z ) + vec3( position.x, 0.0, position.y ) * ( 0.02 + ( 0.04 + 0.08 * aSeed.w * aSeed.w ) * sqrt( vAge ) ), 1.0 );
+        }`, 'varying vec2 vUv; varying vec3 vC; varying float vAge; void main() { float r = length( vUv ), w = max( 0.05, fwidth( r ) * 0.9 ), o = ( r - 0.84 ) / w, i = ( r - 0.5 ) / w; gl_FragColor = vec4( vC * ( ( exp( - o * o ) + 0.3 * exp( - i * i ) * vAge ) * min( 1.0, 0.075 / w ) + 1.3 * exp( - r * r * 40.0 ) * ( 1.0 - vAge ) * ( 1.0 - vAge ) ), 1.0 ); }'),
     ];
   }
   quality(q: QualityProfile) { for (const [i, n] of [MOST.drops, MOST.rings].entries()) (this.meshes[i].geometry as InstancedBufferGeometry).instanceCount = Math.round(n * Math.min(1, q.particles * q.particles * 1.4)); }

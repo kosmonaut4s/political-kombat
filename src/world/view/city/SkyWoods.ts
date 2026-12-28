@@ -1,4 +1,4 @@
-import { type Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { shared } from '@/game/rendering/shared';
 import { Rng } from '@/utils/random';
@@ -22,7 +22,7 @@ const crowns = (d: Disposer) => canvasTexture(d, 1024, 256, (c, w, h) => {
 });
 
 /** The Tiergarten goes on behind the border in the west: rows of trees that turn to whoever looks at them. */
-export function woods(d: Disposer, uHaze: { value: Color }): Mesh {
+export function woods(d: Disposer): Mesh {
   const rng = new Rng(77), at: number[] = [], size: number[] = [];
   for (let off = 6, gap = 6.5; off < 1250; off += gap * 1.6, gap *= 1.11) for (let z = 30; z < 950; z += gap * rng.range(0.7, 1.4)) {
     const x = X0 - off - rng.next() * gap, h = rng.range(14, 23);
@@ -34,7 +34,7 @@ export function woods(d: Disposer, uHaze: { value: Color }): Mesh {
   g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv); g.instanceCount = at.length / 3;
   g.setAttribute('aAt', new InstancedBufferAttribute(new Float32Array(at), 3)); g.setAttribute('aSize', new InstancedBufferAttribute(new Float32Array(size), 4));
   const m = new Mesh(g, d.add(new ShaderMaterial({
-    uniforms: { uHaze, uMap: { value: map }, uMsaa: shared.uMsaa }, side: DoubleSide, alphaToCoverage: true,
+    uniforms: { uMap: { value: map }, uMsaa: shared.uMsaa }, side: DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */`attribute vec3 aAt; attribute vec4 aSize; varying vec2 vUv; varying vec3 vTo; varying float vHigh, vSeed;
       void main() {
         vec3 p = ( modelMatrix * vec4( aAt, 1.0 ) ).xyz; vec2 to = normalize( cameraPosition.xz - p.xz );

@@ -1,26 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { live, open } from './helpers';
-
-/** The part of the open world that is reachable with ?debug in the address. */
-interface World {
-  mover: { x: number; y: number; z: number; vx: number; vz: number; heading: number; grounded: boolean };
-  camera: { perspective: string; yaw: number; body: boolean; lens: { near: number; position: { x: number; y: number; z: number } } };
-  ground: { clear(x: number, y: number, z: number, r: number): boolean };
-  chunks: { count: number };
-  walker: { view: { joint(n: string): { x: number; y: number; z: number } } };
-  gr: { before: number; quality: { id: string }; apply(id: string): void; gl: { info: { memory: { geometries: number; textures: number } } } };
-  advance(dt: number): void;
-}
-type Win = { __world?: World | null };
-const world = (page: Page) => page.evaluate(() => {
-  const w = (window as unknown as Win).__world!, m = w.mover, p = w.camera.lens.position, hip = w.walker.view.joint('pelvis');
-  return { x: m.x, y: m.y, z: m.z, speed: Math.hypot(m.vx, m.vz), grounded: m.grounded, view: w.camera.perspective, body: w.camera.body, chunks: w.chunks.count, room: w.ground.clear(p.x, p.y, p.z, w.camera.lens.near), hip: Number.isFinite(hip.x + hip.y + hip.z) };
-});
-const put = (page: Page, x: number, z: number, yaw: number) => page.evaluate(([x, z, yaw]) => {
-  const w = (window as unknown as Win).__world!;
-  Object.assign(w.mover, { x, y: 0, z, vx: 0, vy: 0, vz: 0, heading: yaw, grounded: true }); w.camera.yaw = yaw;
-}, [x, z, yaw] as const);
-const ready = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+import { expect, test } from '@playwright/test';
+import { live, open, put, type Win, world, worldLive as ready } from './helpers';
 
 test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and changes the view', async ({ page }) => {
   const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' });
@@ -90,6 +69,8 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
   for (let visit = 0; visit < 3; visit++) {
     await ready(page);
     await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 }).toBeGreaterThan(3);
+    // the opponent comes after the ground
+    await expect.poll(async () => (await world(page)).people, { timeout: 60_000 }).toBe(1);
     seen.push(await page.evaluate(async () => {
       const w = (window as unknown as Win).__world!;
       for (let i = 0; i < 12; i++) { w.advance(1 / 60); await new Promise((r) => { setTimeout(r, 0); }); }
@@ -110,5 +91,73 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
   await page.getByTestId('confirm').click(); await page.getByTestId('confirm').click();
   await page.getByTestId('confirm-arena').click();
   await live(page);
+  expect(errors).toEqual([]);
+});
+
+test('Berlin: M opens the large map, nobody walks meanwhile, and Escape closes the map only', async ({ page }) => {
+  test.slow();
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('world-map');
+  await ready(page);
+  await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(page.getByTestId('world-where')).toHaveText('Pariser Platz');
+  await page.keyboard.down('KeyW');
+  await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 }).toBeGreaterThan(1);
+  await page.keyboard.press('KeyM');
+  await expect(map).toHaveAttribute('data-ready', 'true');
+  await expect(map).toBeFocused();
+  await expect(map.getByRole('heading', { name: 'Pariser Platz' })).toBeVisible();
+  const at = await world(page), gate = map.getByRole('button', { name: 'Brandenburger Tor' }), there = async () => (await gate.boundingBox())!.x;
+  // before its first picture nothing on the map is where it belongs
+  await expect.poll(there).toBeGreaterThan(0);
+  const x = await there();
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyD'); await expect.poll(there).toBeLessThan(x - 60); await page.keyboard.up('KeyD');
+  await map.getByRole('button', { name: 'Zu mir' }).click();
+  await gate.click();
+  await expect(page.getByTestId('map-card')).toContainText('Langhans');
+  expect(await world(page)).toMatchObject({ x: at.x, z: at.z });
+  await page.keyboard.press('Escape');
+  await expect(map).toBeHidden();
+  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live');
+  const after = await world(page);
+  expect(Math.hypot(after.x - at.x, after.z - at.z)).toBeLessThan(0.5);
+  // the test area has no plan
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/berlin/test'; });
+  await ready(page);
+  await page.keyboard.press('KeyM');
+  await page.waitForTimeout(500);
+  await expect(map).toBeHidden(); await expect(page.getByTestId('mini-map')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('Berlin: the real city is there, one can walk through the gate, and all of it goes away again', async ({ page }) => {
+  test.slow();
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), seen: unknown[] = [];
+  for (let visit = 0; visit < 3; visit++) {
+    await ready(page);
+    // the opponents come one after the other, with the lowest quality two of them
+    await expect.poll(async () => (await world(page)).people, { timeout: 60_000 }).toBe(2);
+    let before = -1;
+    await expect.poll(async () => { const { chunks } = await world(page), same = chunks === before; before = chunks; return same && chunks > 3; }, { timeout: 60_000, intervals: [1500] }).toBe(true);
+    seen.push(await page.evaluate(async () => {
+      const w = (window as unknown as Win).__world!;
+      for (let i = 0; i < 6; i++) { w.advance(1 / 60); await new Promise((r) => { setTimeout(r, 0); }); }
+      const { geometries, textures } = w.gr.gl.info.memory;
+      return { chunks: w.chunks.count, geometries, textures };
+    }));
+    if (visit === 2) {
+      await put(page, -70, 301.7, -Math.PI / 2);
+      await page.keyboard.down('KeyW');
+      await expect.poll(async () => (await world(page)).x, { timeout: 90_000 }).toBeLessThan(-94);
+      await page.keyboard.up('KeyW');
+      expect((await world(page)).room).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('menu')).toBeVisible();
+    if (visit < 2) await page.evaluate(() => { location.hash = '#/berlin'; });
+  }
+  expect(seen[2]).toEqual(seen[1]);
   expect(errors).toEqual([]);
 });

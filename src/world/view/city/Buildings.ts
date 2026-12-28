@@ -1,9 +1,11 @@
-import { AdditiveBlending, BufferGeometry, type DataTexture, Float32BufferAttribute, Group, Mesh, type MeshLambertMaterial, Points, ShaderMaterial } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, type DataTexture, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial } from 'three';
 import type { CityData } from '../../city/source';
 import { CHUNK, type Chunk } from '../../core/chunk';
+import { Surroundings } from './BuildingsMirror';
 import { houseMaterial } from './BuildingsShader';
-import { blocksOf, housesOf } from './BuildingsShape';
-import type { Layer, Shared } from './shared';
+import { NEON } from '../../city/format';
+import { blocksOf, BULB_SIZE, housesOf } from './BuildingsShape';
+import type { Frame, Layer, Shared } from './shared';
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {
@@ -11,20 +13,26 @@ export class Buildings implements Layer {
   private readonly root = new Group();
   private readonly material: MeshLambertMaterial;
   private readonly texture: DataTexture;
-  /** red lights that keep aircraft away from the towers */
-  private readonly red: ShaderMaterial;
+  /** red lights that keep aircraft away from the towers, and the small ones on the cables across the streets */
+  private readonly lamps: ShaderMaterial;
   private horizon: { mesh: Mesh; all: Uint16Array | Uint32Array; parts: Map<string, [number, number]> } | null = null;
+  /** what the glass shows */
+  private readonly around: Surroundings;
   private gone = false;
   private fine = true;
 
   constructor(s: Shared, city: CityData) {
     this.root.userData.layer = true; s.world.add(this.root);
-    ({ material: this.material, texture: this.texture } = houseMaterial(s)); this.quality(s);
-    this.red = new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: s.uniforms.uTime },
-      vertexShader: `uniform float uTime; varying float vOn;
-        void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * p; gl_PointSize = clamp( 1500.0 / - p.z, 7.0, 34.0 ); vOn = ( 0.25 + 0.75 * smoothstep( -0.2, 0.7, sin( uTime * 1.7 + position.y ) ) ) * exp( p.z * 0.0011 ); }`,
-      fragmentShader: 'varying float vOn; void main() { float d = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vec3( 2.6, 0.09, 0.05 ) * vOn * ( exp( - d * d * 9.0 ) + 0.9 * smoothstep( 0.28, 0.12, d ) ) * smoothstep( 1.0, 0.7, d ), 1.0 ); }',
+    this.around = new Surroundings(s, this.root); ({ material: this.material, texture: this.texture } = houseMaterial(s, this.around.uniforms)); this.quality(s);
+    this.lamps = new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uHue: { value: [new Color(2.6, 0.09, 0.05), new Color(2.3, 1.15, 0.36), new Color(...NEON[1]).multiplyScalar(2.4), new Color(...NEON[0]).multiplyScalar(2.4)] } },
+      vertexShader: `attribute vec2 aBulb; uniform float uTime, uCalm; uniform vec3 uHue[ 4 ]; varying vec3 vC;
+        void main() {
+          vec4 p = modelViewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * p; bool red = aBulb.x < 0.5;
+          float want = 1500.0 * aBulb.y / - p.z, size = clamp( want, red ? 7.0 * sqrt( aBulb.y ) : 3.0, 34.0 ), t = uTime * 1.7 + position.y;
+          gl_PointSize = size; vC = uHue[ int( aBulb.x + 0.5 ) ] * ( 1.0 - uCalm ) * exp( p.z * ( red ? 0.0011 : 0.004 ) ) * ( red ? 0.25 + 0.75 * smoothstep( -0.2, 0.7, sin( t ) ) : min( 1.0, want / size + 0.15 ) * ( 0.85 + 0.15 * sin( t * 0.7 + position.x * 3.0 ) ) );
+        }`,
+      fragmentShader: 'varying vec3 vC; void main() { float d = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC * ( exp( - d * d * 9.0 ) + 0.9 * ( 1.0 - smoothstep( 0.12, 0.28, d ) ) ) * ( 1.0 - smoothstep( 0.7, 1.0, d ) ), 1.0 ); }',
     });
     city.far().then((far) => {
       if (this.gone) return;
@@ -42,25 +50,27 @@ export class Buildings implements Layer {
   }
 
   quality({ q }: Shared) {
+    this.around.active = q.detail;
     const level = q.detail ? 'ROOMS' : q.id === 'LOW' ? 'PLAIN' : 'FRAMES', fine = q.id !== 'LOW';
     if (fine !== this.fine) { this.fine = fine; for (const [key, { c }] of [...this.pieces]) { this.remove(key); this.add(c, key); } }
     if (this.material.defines && level in this.material.defines) return;
     this.material.defines = { [level]: '' }; this.material.needsUpdate = true;
   }
   add(c: Chunk, key: string) {
-    const { geometry, beacons } = housesOf(c, this.fine), m = new Mesh(geometry, this.material);
-    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c });
-    if (beacons.length) m.add(new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(beacons, 3)), this.red));
+    const { geometry, bulbs } = housesOf(c, this.fine), m = new Mesh(geometry, this.material);
+    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c }); this.around.add(c, key, m);
+    if (bulbs.length) { const all = new InterleavedBuffer(new Float32Array(bulbs), BULB_SIZE); m.add(new Points(new BufferGeometry().setAttribute('position', new InterleavedBufferAttribute(all, 3, 0)).setAttribute('aBulb', new InterleavedBufferAttribute(all, 2, 3)), this.lamps)); }
     this.outline();
   }
   remove(key: string) {
     const m = this.pieces.get(key)?.m; if (!m) return;
     m.geometry.dispose(); for (const o of m.children) (o as Points).geometry.dispose();
-    m.removeFromParent(); this.pieces.delete(key); this.outline();
+    m.removeFromParent(); this.pieces.delete(key); this.around.remove(key); this.outline();
   }
+  update(f: Frame) { this.around.update(f); }
   dispose() {
     this.gone = true;
     for (const k of [...this.pieces.keys()]) this.remove(k);
-    this.horizon?.mesh.geometry.dispose(); this.material.dispose(); this.texture.dispose(); this.red.dispose(); this.root.removeFromParent();
+    this.horizon?.mesh.geometry.dispose(); this.material.dispose(); this.texture.dispose(); this.lamps.dispose(); this.around.dispose(); this.root.removeFromParent();
   }
 }

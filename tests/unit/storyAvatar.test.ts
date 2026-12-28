@@ -1,15 +1,18 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { buildFighterDef } from '@/game/characters/derive';
+import { HEROES } from '@/game/characters/heroes';
 import { CHARACTER_IDS, STAT_BUDGET, getCharacter, hudName } from '@/game/characters/roster';
-import { appearance, avatarConfig, BODIES, DEFAULT_AVATAR, FACES, NAME_MAX, sanitizeAvatar, STORY_HERO } from '@/game/characters/storyAvatar';
+import { appearance, avatarConfig, avatarName, BODIES, DEFAULT_AVATAR, FACES, NAME_MAX, sanitizeAvatar, STORY_HERO } from '@/game/characters/storyAvatar';
 import { STORY } from '@/game/modes/story';
+import { portraitUrl, standInUrl } from '@/services/media';
 import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { sanitizeProfile, useStoryAvatar } from '@/store/storyAvatar';
+import { useStyle } from '@/store/style';
 
 const original = useRun.getInitialState();
-afterEach(() => { useRun.setState(original, true); useStoryAvatar.setState(useStoryAvatar.getInitialState(), true); });
+afterEach(() => { useRun.setState(original, true); useStoryAvatar.setState(useStoryAvatar.getInitialState(), true); useStyle.setState(useStyle.getInitialState(), true); vi.unstubAllGlobals(); });
 
 describe('story avatar', () => {
   it('accepts only known presets and strips control characters from names', () => {
@@ -22,6 +25,25 @@ describe('story avatar', () => {
     expect(sanitizeProfile({ entered: true, picture: { key, url } }).picture?.url).toBe(url);
     expect(sanitizeProfile({ picture: { key, url: 'https://example.org/picture.webp' } }).picture).toBeNull();
     expect(sanitizeProfile({ avatar: { skin: 2 }, picture: { key, url } }).picture).toBeNull();
+  });
+  it('asks everybody once who they are, also with a profile from before there were heroes', () => {
+    expect(sanitizeProfile({ entered: true, avatar: { name: 'Mika' } })).toMatchObject({ entered: true, chosen: false, avatar: { name: 'Mika' } });
+    expect(sanitizeProfile({ chosen: 'yes' }).chosen).toBe(false); expect(sanitizeProfile({ chosen: true }).chosen).toBe(true);
+    useStoryAvatar.getState().choose(); expect(useStoryAvatar.getState()).toMatchObject({ chosen: true, entered: false }); expect(useStoryAvatar.getState().avatar.hero).toBeUndefined();
+  });
+  it('is a hero with their own name, portrait and abilities, and keeps what belongs to the own figure', () => {
+    vi.stubGlobal('document', { baseURI: 'http://localhost/' });
+    const { update, setPicture, choose } = useStoryAvatar.getState(), url = 'data:image/webp;base64,dGVzdA=='; expect(portraitUrl(STORY_HERO)).toBe(standInUrl());
+    update({ name: 'Mika', face: 1 }); setPicture(appearance(useStoryAvatar.getState().avatar), url); expect(portraitUrl(STORY_HERO)).toBe(url);
+    for (const h of HEROES) {
+      useStyle.getState().setStyle('scholz'); choose(h.id);
+      const { avatar } = useStoryAvatar.getState(), c = getCharacter(STORY_HERO);
+      expect([avatarName(avatar), hudName(c, true), portraitUrl(STORY_HERO)]).toEqual([h.name, h.name, expect.stringMatching(`assets/ui/hero_${h.id}(\\.\\w+)?\\.webp$`)]);
+      expect(c.specials.map((m) => m.name)).toEqual(h.specials.map((m) => m.name));
+    }
+    choose('nobody'); expect(useStoryAvatar.getState().avatar.hero).toBeUndefined();
+    expect(avatarName(useStoryAvatar.getState().avatar)).toBe('Mika'); expect(portraitUrl(STORY_HERO)).toBe(url);
+    choose('elfe'); update({ skin: 3 }); expect(useStoryAvatar.getState().picture).toBeNull();
   });
   it('uses the new fighter for every chapter and rematches, with unchanged opponents, stats budget and ordinary picks', () => {
     const s = useRun.getState(), done = useProgress.getState().story;

@@ -1,15 +1,15 @@
 import {
-  BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
+  BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { strut } from '@/game/arenas/kitCity';
 import { NEON } from '../../city/format';
 import { HEAD, ROUND } from './PropsNear';
-import { GLOW_GLSL, type Shared } from './shared';
+import { GLOW_GLSL, type Shared, uStill } from './shared';
 
 /** What a part of a thing does when it is dark: nothing, or one of these. The fragment shader below has the same numbers. */
-const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13 } as const;
+const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19 } as const;
 type Rgb = readonly [number, number, number];
 const IRON: Rgb = [0.035, 0.05, 0.052], STEEL: Rgb = [0.12, 0.13, 0.15], DARK: Rgb = [0.012, 0.013, 0.017], WOOD: Rgb = [0.13, 0.065, 0.035], STONE: Rgb = [0.11, 0.11, 0.125], YELLOW: Rgb = [0.45, 0.24, 0.01];
 
@@ -69,6 +69,68 @@ export function furniture(fine: boolean) {
   };
 }
 
+/** What stands at walls and lies about, only where there is time to draw it. */
+export function leftovers() {
+  const WHITE: Rgb = [0.5, 0.5, 0.52], RED: Rgb = [0.42, 0.02, 0.02], plane = (w: number, h: number, x: number, y: number, z: number) => new PlaneGeometry(w, h).translate(x, y, z), rail = (x: number, y: number, z: number, long: number) => Array.from({ length: 8 }, (_, i) => part(box(long / 8, 0.17, 0.03, x + (i - 3.5) * (long / 8), y, z), i % 2 ? WHITE : RED));
+  const vending = [
+    part(box(0.96, 1.86, 0.66, 0, 1, 0.34), STEEL), part(box(0.8, 0.1, 0.5, 0, 0.05, 0.34), DARK), part(plane(0.84, 1.62, 0, 1.04, 0.675), DARK, GLOWS.front),
+    ...[-0.455, 0.455].map((x) => part(box(0.03, 1.74, 0.03, x, 1.03, 0.68), DARK, GLOWS.cyan)), part(box(0.94, 0.03, 0.03, 0, 1.9, 0.68), DARK, GLOWS.magenta),
+  ];
+  const bins = ([[-0.66, [0.02, 0.07, 0.24], GLOWS.cyan], [0, [0.4, 0.25, 0.01], GLOWS.deep], [0.66, [0.02, 0.13, 0.05], GLOWS.lime]] as const).flatMap(([x, color, glow]) => [
+    part(new CylinderGeometry(0.4, 0.33, 0.98, 4, 1).rotateY(Math.PI / 4).translate(x, 0.55, 0.36), color), part(box(0.6, 0.06, 0.62, 0, 0, 0).rotateX(0.12).translate(x, 1.09, 0.36), color), part(box(0.34, 0.035, 0.02, x, 0.86, 0.645), DARK, glow),
+    part(new CylinderGeometry(0.08, 0.08, 0.05, 8).rotateZ(Math.PI / 2).translate(x - 0.22, 0.08, 0.12), DARK), part(new CylinderGeometry(0.08, 0.08, 0.05, 8).rotateZ(Math.PI / 2).translate(x + 0.22, 0.08, 0.12), DARK),
+  ]);
+  const site = [
+    ...rail(0, 0.98, 0.82, 2.4), ...rail(0, 0.5, 0.82, 2.4), ...[-1.05, 1.05].flatMap((x) => [part(box(0.05, 1.12, 0.05, x, 0.6, 0.79), STEEL), part(box(0.24, 0.07, 0.5, x, 0.035, 0.72), DARK), part(new CylinderGeometry(0.085, 0.085, 0.07, 12).rotateX(Math.PI / 2).translate(x, 1.24, 0.82), DARK, GLOWS.warn), part(box(0.1, 0.06, 0.09, x, 1.13, 0.82), YELLOW)]),
+    ...[-0.6, 0.6].map((x) => part(box(0.05, 2.2, 0.05, x, 1.1, 0.12), STEEL)), part(box(1.56, 1, 0.03, 0, 1.76, 0.16), DARK), part(plane(1.5, 0.94, 0, 1.76, 0.18), DARK, GLOWS.board),
+    ...[-0.5, 0.35].flatMap((x, i) => [part(new ConeGeometry(0.13, 0.46, 9).translate(x, 0.25, 0.42 + i * 0.1), [0.5, 0.12, 0.01]), part(box(0.32, 0.03, 0.32, x, 0.015, 0.42 + i * 0.1), DARK), part(pipe(0.075, 0.098, 0.1, 0.22, 9, true).translate(x, 0, 0.42 + i * 0.1), WHITE)]),
+    part(new SphereGeometry(0.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.8, 0.8, 0.45).translate(0.1, 0, 0.32), [0.1, 0.075, 0.05]),
+  ];
+  const scooter = whole([
+    part(box(0.17, 0.05, 0.62, 0, 0.15, -0.02), DARK), part(box(0.175, 0.018, 0.58, 0, 0.12, -0.02), DARK, GLOWS.magenta), ...[-0.44, 0.44].map((z) => part(new CylinderGeometry(0.115, 0.115, 0.05, 12).rotateZ(Math.PI / 2).translate(0, 0.115, z), DARK)),
+    part(strut([0, 0.13, 0.44], [0, 1.1, 0.3], 0.028, 0.024, 6), STEEL), part(strut([-0.25, 1.1, 0.3], [0.25, 1.1, 0.3], 0.017, 0.017, 5), DARK), part(new SphereGeometry(0.04, 7, 5).translate(0, 1.0, 0.35), DARK, GLOWS.white), part(box(0.06, 0.02, 0.09, 0, 0.27, -0.42), DARK, GLOWS.blink),
+  ]).rotateZ(1.36).translate(0.5, 0.13, 0);
+  const noentry = [
+    part(new RingGeometry(0.31, 0.355, 32).translate(0, 1.55, 0), [1, 0.04, 0.05], GLOWS.holo), part(new RingGeometry(0, 0.29, 32).translate(0, 1.55, 0), [0.5, 0.012, 0.03], GLOWS.holo),
+    // the bar on both sides: a red disc without it is a balloon
+    ...[-0.012, 0.012].map((z) => part(plane(0.44, 0.11, 0, 1.55, z), [0.75, 0.85, 1], GLOWS.holo)),
+  ];
+  const fungi = [
+    ...([[0, 0, 0.3, 0.13], [0.2, 0.1, 0.2, 0.09], [-0.17, 0.14, 0.24, 0.1], [0.08, -0.22, 0.15, 0.08], [-0.25, -0.12, 0.13, 0.07], [0.33, -0.1, 0.1, 0.055], [0.02, 0.32, 0.12, 0.06]] as const).flatMap(([x, z, h, r]) => [
+      part(new CylinderGeometry(r * 0.17, r * 0.3, h, 5, 1, true).translate(x, h / 2, z), [0.16, 0.17, 0.2]), part(new SphereGeometry(r, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1).translate(x, h, z), DARK, GLOWS.fungus), part(new RingGeometry(r * 0.2, r, 9).rotateX(Math.PI / 2).translate(x, h + 0.002, z), DARK, GLOWS.fungus),
+    ]),
+    ...Array.from({ length: 9 }, (_, i) => { const a = i * 2.4, l = 0.34 + (i % 3) * 0.1; return part(new ConeGeometry(0.035, l, 3).translate(0, l / 2, 0).rotateX(0.5 + (i % 4) * 0.14).rotateY(a).translate(Math.sin(a) * 0.28, 0, Math.cos(a) * 0.28), [0.07, 0.4, 0.3]); }),
+  ];
+  return { vending: whole(vending), bins: whole(bins), site: whole(site), scooter, noentry: whole(noentry), fungi: whole(fungi).scale(1.35, 1.35, 1.35) };
+}
+
+/** What stands on the boards of the building sites, and what the machines sell. */
+const BOARDS: readonly (readonly [string, string, string])[] = [['BAUENDE:', '2071', 'Vorläufig. Wie immer.'], ['HIER ENTSTEHT', 'EINE BAUSTELLE', 'Bauzeit: ja'], ['UMLEITUNG', 'DER UMLEITUNG', 'Bitte folgen Sie sich selbst'], ['WIR BAUEN', 'FÜR SIE', 'Fragen Sie nicht, was']];
+const GOODS: readonly (readonly [string, string, number])[] = [['FORMULARE', 'Alle Größen. Keins passt.', 1], ['TERMINE', 'ausverkauft bis 2081', 0], ['GEDULD', '2,50 je Dose', 4], ['STEMPEL', 'heiß und fettig', 3]];
+/** Four boards in the upper row, the fronts of four machines in the lower one. */
+function boards(d: Disposer, size: number): Texture {
+  const css = (hue: number, k = 1) => `rgb(${NEON[hue].map((v) => Math.round(255 * Math.min(1, Math.pow(v, 0.4545) * k))).join(',')})`;
+  return canvasTexture(d, size, size / 2, (c, w, h) => {
+    const s = w / 4; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const line = (text: string, x: number, y: number, px: number, most: number) => { c.font = `900 ${px}px ${FONT}`; const k = Math.min(1, most / c.measureText(text).width); c.save(); c.translate(x, y); c.scale(k, 1); c.fillText(text, 0, 0); c.restore(); };
+    BOARDS.forEach(([top, big, small], i) => {
+      c.save(); c.translate(i * s, 0); c.scale(s / 150, s / 94); // units of a centimetre
+      c.fillStyle = '#e8a200'; c.fillRect(0, 0, 150, 94); c.fillStyle = '#0a0a0e'; c.fillRect(4, 14, 142, 66);
+      for (let x = -10; x < 160; x += 16) for (const y of [0, 82]) { c.beginPath(); c.moveTo(x, y + 12); c.lineTo(x + 8, y + 12); c.lineTo(x + 16, y); c.lineTo(x + 8, y); c.fill(); }
+      c.fillStyle = '#ffb21f'; line(top, 75, 26, 15, 130); c.fillStyle = '#fff3d6'; line(big, 75, 46, 27, 132); c.fillStyle = '#ffb21f'; line(small, 75, 69, 10, 130); c.restore();
+    });
+    GOODS.forEach(([name, small, hue], i) => {
+      c.save(); c.translate(i * s, h / 2); c.scale(s / 84, s / 162);
+      const g = c.createLinearGradient(0, 0, 0, 162); g.addColorStop(0, css(hue, 0.5)); g.addColorStop(0.3, '#070912'); g.addColorStop(1, css(hue, 0.22)); c.fillStyle = g; c.fillRect(0, 0, 84, 162);
+      c.fillStyle = '#ffffff'; line(name, 42, 15, 15, 74); c.fillStyle = css(hue, 1.3); line(small, 42, 28, 7, 74);
+      // shelves with goods and a slot below them
+      for (let r = 0; r < 5; r++) for (let q = 0; q < 6; q++) { const x = 7 + q * 9.6, y = 38 + r * 17, k = (r * 7 + q * 3 + i * 5) % 6; c.fillStyle = css((hue + k) % 6, 0.62 + 0.1 * k); if (k % 3) c.fillRect(x, y + 3, 7.4, 10); else { c.beginPath(); c.arc(x + 3.7, y + 8, 4, 0, 7); c.fill(); } c.fillStyle = '#c9d6ff'; c.fillRect(x - 1, y + 13.6, 9.6, 1); }
+      c.fillStyle = css(hue); c.fillRect(68, 42, 10, 16); c.fillStyle = '#0a0d18'; for (let k = 0; k < 6; k++) c.fillRect(69.5 + (k % 2) * 4, 44 + Math.floor(k / 2) * 4.5, 3, 3);
+      c.fillStyle = '#020308'; c.fillRect(10, 130, 54, 20); c.strokeStyle = css(hue); c.lineWidth = 1.2; c.strokeRect(10, 130, 54, 20); c.restore();
+    });
+  }, true);
+}
+
 const POSTERS: readonly [string, string, number][] = [
   ['Bürgeramt', 'Nächster freier Termin: März 2081', 1], ['Bitte eine Nummer ziehen', 'Für die Nummer.', 0], ['Digital jetzt!', 'Antrag bitte per Fax', 4],
   ['Der Flughafen ist fertig', 'Der Weg dorthin nicht', 3], ['Koalition sucht Mehrheit', 'Zuschriften anonym', 1], ['Rücktritt', 'Jetzt auch in bequemen Raten', 0],
@@ -118,27 +180,27 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
       .replace('#include <begin_vertex>', 'vec3 transformed = turned( position ) + aAt.xyz;');
   };
   shade.onBeforeCompile = place; shade.customProgramCacheKey = () => 'props-shade';
-  const tPoster = { value: posters(d, s.q.texture) };
+  const tPoster = { value: posters(d, s.q.texture) }, tBoard = { value: s.q.density > 0.5 ? boards(d, s.q.texture) : null };
   solid.customProgramCacheKey = () => 'props-solid';
   solid.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, tPoster }); place(sh);
+    Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uStill, tPoster, tBoard }); place(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; uniform sampler2D tPoster; uniform float uTime;
+      varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
       ${GLOW_GLSL} ${SIGNAL_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
       {
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         totalEmissiveRadiance += diffuseColor.rgb * glowAt( vSpot.xz + wn.xz * 0.8 ) * ( 0.62 - 0.3 * wn.y ) / ( 1.0 + vHigh * vHigh * 0.05 );
         float k = floor( vGlow + 0.5 ), calm = vOwn.z; vec3 light = vec3( 0.0 ), on = signal( vOwn.w );
-        if ( k == 1.0 ) { float f = fract( vFace.x * 6.0 ), e = min( f, 1.0 - f ); light = mix( vec3( 1.25, 2.0, 2.6 ), vec3( 0.75, 0.62, 0.42 ), calm ) * smoothstep( 0.05, 0.1, e ) * smoothstep( 0.0, 0.08, vFace.y ) * ( 0.45 + 0.75 * exp( - pow( ( vFace.y - 0.5 ) * 2.6, 2.0 ) - pow( ( f - 0.5 ) * 2.2, 2.0 ) ) ); }
+        if ( k == 1.0 ) { float f = fract( vFace.x * 6.0 ), e = min( f, 1.0 - f ); light = mix( vec3( 1.25, 2.0, 2.6 ), vec3( 0.75, 0.62, 0.42 ), calm ) * smoothstep( 0.05, 0.1, e ) * smoothstep( 0.0, 0.08, vFace.y ) * ( 0.45 + 0.75 * exp( - pow( abs( ( vFace.y - 0.5 ) * 2.6 ), 2.0 ) - pow( abs( ( f - 0.5 ) * 2.2 ), 2.0 ) ) ); }
         else if ( k == 2.0 ) light = mix( vec3( 1.1, 2.1, 2.8 ), vec3( 0.95, 0.8, 0.56 ), calm ) * step( wn.y, 0.0 );
         else if ( k == 3.0 ) light = vec3( 3.2, 0.1, 0.05 ) * on.r;
         else if ( k == 4.0 ) light = vec3( 3.0, 1.05, 0.04 ) * on.g;
         else if ( k == 5.0 ) light = vec3( 0.08, 2.7, 1.1 ) * on.b;
         else if ( k == 6.0 && calm < 0.5 ) {
           vec2 at = vec2( vFace.x + uTime * 0.012 + vOwn.w, ( floor( vOwn.w * ${ROWS}.0 ) + vFace.y ) / ${ROWS}.0 );
-          float slip = step( 0.985, fract( sin( floor( vFace.y * 24.0 ) * 12.9 + floor( uTime * 7.0 ) * 78.2 ) * 43758.5 ) ); at.x += slip * 0.012;
+          float slip = ( 1.0 - uStill ) * step( 0.985, fract( sin( floor( vFace.y * 24.0 ) * 12.9 + floor( uTime * 7.0 ) * 78.2 ) * 43758.5 ) ); at.x += slip * 0.012;
           light = texture2D( tPoster, at ).rgb * 1.25 * ( 0.86 + 0.14 * sin( vFace.y * 420.0 - uTime * 6.0 ) ) * ( 0.94 + 0.06 * sin( uTime * 13.0 + vOwn.w * 9.0 ) );
         }
         else if ( k == 7.0 ) light = vec3( 0.03, 0.8, 1.1 ) * ( 1.0 - calm );
@@ -148,6 +210,12 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
         else if ( k == 11.0 ) light = vec3( 2.6, 0.05, 0.05 ) * step( 0.86, fract( uTime * 0.5 + vOwn.w ) ) * ( 1.0 - calm );
         else if ( k == 12.0 ) light = vec3( 1.1, 0.04, 0.5 ) * ( 1.0 - calm );
         else if ( k == 13.0 ) light = vec3( 1.9, 0.62, 0.07 );
+        // a sign made of light: lines that wander upwards with gaps between them
+        else if ( k == 14.0 ) { if ( fract( vHigh * 26.0 - uTime * 0.35 ) > 0.74 ) discard; light = diffuseColor.rgb * 2.3 * ( 0.82 + 0.18 * sin( uTime * 1.9 + vOwn.w * 40.0 ) ); }
+        else if ( k == 15.0 ) light = ( vOwn.w < 3.5 ? vec3( 0.06, 0.75, 1.1 ) : vOwn.w < 4.5 ? vec3( 0.42, 0.16, 1.5 ) : vec3( 1.2, 0.1, 0.75 ) ) * ( wn.y < -0.5 ? 1.5 : 0.35 + 0.7 * pow( max( 1.0 - abs( wn.y ), 0.0 ), 2.0 ) ) * ( 0.75 + 0.25 * sin( uTime * 0.8 + vSpot.x * 3.0 ) );
+        else if ( k == 16.0 || k == 17.0 ) light = texture2D( tBoard, vec2( floor( fract( vOwn.w * 7.0 ) * 4.0 ) + vFace.x, vFace.y + 17.0 - k ) / vec2( 4.0, 2.0 ) ).rgb * ( k == 16.0 ? 0.62 : 1.35 );
+        else if ( k == 18.0 ) light = vec3( 3.2, 1.15, 0.04 ) * ( 0.12 + 0.88 * smoothstep( 0.1, 0.8, sin( uTime * 4.4 + vOwn.w * 9.0 + sign( vFace.x - 0.5 ) ) ) );
+        else if ( k == 19.0 ) light = vec3( 0.2, 1.6, 0.4 );
         totalEmissiveRadiance += light;
       }`);
   };

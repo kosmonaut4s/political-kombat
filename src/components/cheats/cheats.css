@@ -1,0 +1,27 @@
+/* admin cheats: the button lies opposite the pause button, the panel at the lower edge like the dock of the skill lab, so that the fight is seen above it */
+.cheat-open { position: absolute; left: calc(var(--safe-l) + 0.8rem); top: calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem)); z-index: 20; display: flex; align-items: center; gap: 0.4rem; min-width: 44px; height: 44px; padding-inline: 0.55rem; font-family: var(--font-cond); font-weight: 600; font-size: 0.86rem; letter-spacing: 0.05em; text-transform: uppercase; background: rgb(18 20 26 / 0.8); border: 1px solid #3b404c; }
+.cheat-open[data-on] { border-color: var(--color-gold); color: var(--color-gold); }
+.cheats { position: absolute; inset: auto 0 0; z-index: 20; display: flex; flex-direction: column; max-height: 44%; padding: 0.4rem calc(var(--safe-r) + 0.8rem) 0 calc(var(--safe-l) + 0.8rem); background: rgb(10 12 16 / 0.94); border-top: 2px solid var(--color-gold); }
+.cheats-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding-bottom: 0.4rem; }
+.cheats-head p { flex: 1; min-width: 0; font-size: 0.86rem; line-height: 1.25; color: var(--color-mute); }
+.cheats-body { display: grid; grid-auto-rows: max-content; align-content: start; gap: 0.3rem; min-height: 0; padding-bottom: calc(var(--safe-b) + 0.7rem); }
+.cheats h3 { margin: 0.35rem 0 0.1rem; font-size: 0.86rem; color: var(--color-gold); }
+.cheats-line { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; }
+.cheats .seg button { min-width: 44px; min-height: 44px; }
+.cheats .seg button:not([aria-pressed='true']) { color: var(--color-paper); }
+.cheats button:disabled { opacity: 0.45; }
+.cheats-combos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: 4px; }
+.cheats-combos button { display: grid; align-content: center; min-height: 44px; padding: 0.25rem 0.6rem; text-align: left; line-height: 1.15; background: #232730; border-left: 3px solid var(--accent); }
+.cheats-combos small { font-size: 0.8rem; color: var(--color-mute); }
+.cheats-combos button[aria-pressed='true'] { background: var(--color-gold); color: #15171c; }
+.cheats-combos button[aria-pressed='true'] small { color: #15171c; }
+@media (max-aspect-ratio: 11/10) { .cheats-combos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cheats .seg button { padding-inline: 0.75em; } }
+/* on a phone the styles are one line to be pushed sideways, so that the combos are not far below */
+@media (max-aspect-ratio: 11/10), (max-height: 480px) { .cheats-body.scroll { touch-action: pan-x pan-y; } .cheats-styles { overflow-x: auto; scrollbar-width: thin; } .cheats-styles .seg { flex-wrap: nowrap; } .cheats-styles .seg button { flex: none; } }
+/* phones: what is written about the own hits moves out from under the button, as on the other side */
+@media (orientation: portrait), (max-height: 480px) { .hud:has(~ .cheat-open) :is(.hud-combo, .hud-toast)[data-side='0'] { left: calc(var(--safe-l) + 5.4rem); } }
+/* held sideways every line counts */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .cheats { max-height: 50%; padding-top: 0.2rem; } .cheats-head { flex-wrap: nowrap; padding-bottom: 0.2rem; } .cheats-head p { font-size: 0.78rem; }
+  .cheats .seg button { padding-inline: 0.65em; font-size: 0.86rem; letter-spacing: 0.02em; }
+}

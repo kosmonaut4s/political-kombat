@@ -1,5 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
+import { cinematics } from '@/app/liveMenu';
+import { FilmFrame, FilmWait } from '@/components/FilmFrame';
 import { Backdrop } from '@/components/ui/Backdrop';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Screen } from '@/components/ui/Screen';
@@ -7,15 +9,18 @@ import { getArena } from '@/game/arenas';
 import { getCharacter, hudName } from '@/game/characters/roster';
 import type { ArenaId } from '@/game/arenas/types';
 import { ARCADE_STAGES } from '@/game/modes/arcade';
+import { type ModeFilm, modeFilm } from '@/game/modes/modeScenes';
 import { survivalFight } from '@/game/modes/survival';
 import { isBoss } from '@/game/modes/opponents';
 import { isChampion, opponentOf, ROUND_NAMES, type Tie } from '@/game/modes/tournament';
+import { useCutscene } from '@/hooks/useCutscene';
 import { useMusic } from '@/hooks/useMusic';
 import { arenaUrl, portraitUrl } from '@/services/media';
 import { useProgress } from '@/store/progress';
-import { useRun } from '@/store/run';
+import { type Run, useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
+import { tr } from '@/i18n';
 
 const Face = ({ id, className = 'size-14' }: { id: string; className?: string }) => {
   const c = getCharacter(id);
@@ -41,8 +46,38 @@ function Poster({ me, foe, arena, name, label }: { me: string; foe: string | nul
   );
 }
 
-/** Stage plan between the fights of the longer modes. */
+const headingOf = (run: Run) => (run.mode === 'arcade' ? 'Wahlkampf' : run.mode === 'survival' ? 'Dauersitzung' : 'Parteitag');
+
+/** The film that has begun last: each is shown once, however often one comes back to this screen. A run does not outlive the page, so neither has this to. */
+let shown = '';
+/** What there is to be seen before the plan. As in the story there is no film with calm display. */
+function waiting(): ModeFilm | null {
+  const { run, p1 } = useRun.getState(), { game, graphics } = useSettings.getState();
+  const film = run && cinematics.allowed && !graphics.reducedMotion ? modeFilm(run, p1.id, (id) => tr(hudName(getCharacter(id), game.fictional))) : null;
+  return film && film.event !== shown ? film : null;
+}
+
 export function PlanScreen() {
+  const [film, setFilm] = useState(waiting), over = useCallback(() => setFilm(null), []);
+  return film ? <Prelude film={film} onDone={over} /> : <Plan />;
+}
+
+/** A film in front of the plan. However it ends, and also when there is no stage for it, the plan is what follows. */
+function Prelude({ film, onDone }: { film: ModeFilm; onDone: () => void }) {
+  const { run, p1 } = useRun.getState(), t = useT(), mode = t(headingOf(run!));
+  const reel = useCutscene(() => ({
+    plan: film.plan, text: film.text.map(([line, values]) => tr(line, values)), arena: film.arena, hero: p1,
+    // nobody meets themselves in these modes, so the other one wears their first outfit here and in the fight
+    rival: { id: film.rival ?? p1.id, outfit: 0 },
+  }), onDone);
+  useMusic('story');
+  useEffect(() => { shown = film.event; }, [film]);
+  useEffect(() => { if (reel.state === 'over') onDone(); }, [reel.state, onDone]);
+  return <FilmFrame film={reel} onBack={onDone} head={reel.state !== 'loading' && <p className="label">{mode} <span className="text-mute">{t(film.title)}</span></p>} wait={<FilmWait arena={film.arena} label={mode} title={film.title} />} />;
+}
+
+/** Stage plan between the fights of the longer modes. */
+function Plan() {
   const go = useNavigate(), { run, p1, next } = useRun(), fictional = useSettings((s) => s.game.fictional), difficulty = useSettings((s) => s.game.difficulty), record = useProgress((s) => s.survival.best), t = useT();
   useMusic('select');
   const leave = useCallback(() => void go('/kampf'), [go]);
@@ -50,7 +85,6 @@ export function PlanScreen() {
   const name = (id: string) => t(hudName(getCharacter(id), fictional)), start = () => { next(); void go('/live'); };
   const again = () => { useRun.getState().begin(); void go('/live'); };
   const done = run.mode === 'arcade' ? run.stage >= ARCADE_STAGES : run.mode === 'survival' ? run.over : run.cup.out || isChampion(run.cup);
-  const heading = run.mode === 'arcade' ? 'Wahlkampf' : run.mode === 'survival' ? 'Dauersitzung' : 'Parteitag';
   const sub = run.mode === 'arcade' ? (done ? t('{name} hat alle acht Kämpfe gewonnen', { name: name(p1.id) }) : t('Station {n} von {total}', { n: run.stage + 1, total: ARCADE_STAGES }))
     : run.mode === 'survival' ? (done ? t(run.won === 1 ? 'Nach {n} Sieg ist Schluss. Rekord: {record}' : 'Nach {n} Siegen ist Schluss. Rekord: {record}', { n: run.won, record }) : t(run.won === 1 ? '{n} Sieg · Rekord {record}' : '{n} Siege · Rekord {record}', { n: run.won, record }))
       : isChampion(run.cup) ? t('{name} gewinnt das Turnier', { name: name(p1.id) }) : run.cup.out ? t('Ausgeschieden') : t(ROUND_NAMES[run.cup.round]);
@@ -71,7 +105,7 @@ export function PlanScreen() {
     );
   };
   return (
-    <Screen title={heading} sub={sub} onBack={leave}>
+    <Screen title={headingOf(run)} sub={sub} onBack={leave}>
       <Backdrop dim />
       <div className={`scroll grid min-h-0 flex-1 content-start gap-x-8 gap-y-4 px-4 md:content-stretch sm:px-10 md:grid-rows-1 low:grid-rows-1 low:content-stretch ${run.mode === 'tournament' ? 'md:grid-cols-[minmax(0,1.9fr)_minmax(15rem,1fr)] low:grid-cols-1!' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] low:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]'}`} data-testid="plan">
         <div className="scroll order-2 min-h-0 md:order-1 low:order-1">

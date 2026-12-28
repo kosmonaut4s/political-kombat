@@ -1,4 +1,5 @@
 import { type AmbienceId, type Place, renderAmbience, SCENES } from './ambience';
+import { CITY, type CityId, renderCity } from './city';
 import { renderInstrument } from './instruments';
 import { Mixer, type Volumes } from './Mixer';
 import { compile, OPENING, type SampleNeed, type Score, TrackPlayer } from './Sequencer';
@@ -39,6 +40,17 @@ interface Sample { users: Map<MusicId, SampleNeed>; ready: Promise<void> }
 interface Voice { src: AudioBufferSourceNode; gain: GainNode }
 interface Scenery { id: Place; cut: Cut | null }
 
+/** What somebody needs who mixes the sounds of a place on their own, like those of the open city. */
+export interface Desk {
+  ctx: BaseAudioContext;
+  /** the way of the ambience: it follows the same slider and gives way to whatever has to be heard */
+  out: AudioNode;
+  /** All variants of a sound of the city. Whoever asks keeps them: here nothing of them stays in memory. */
+  city(id: CityId): Promise<Cut[]>;
+  /** those of an effect of the game that are there already */
+  sfx(id: SfxId): readonly Cut[];
+}
+
 /**
  * The only door between the game and WebAudio. Before `unlock()` and without WebAudio every method
  * is a harmless no-op; wanted music and ambience are remembered and start with the unlock.
@@ -69,7 +81,11 @@ export class AudioManager {
   private wantedAmbience: AmbienceId = 'none';
   private loop: (Voice & { id: Place; next: number }) | null = null;
 
+  private place: Desk | null = null;
+
   get ready(): boolean { return this.ctx?.state === 'running'; }
+  /** Only there while something can be heard. */
+  get desk(): Desk | null { return this.ready ? this.place : null; }
 
   /** Must be called from a user gesture. Safe to call again at any time. */
   async unlock(): Promise<void> {
@@ -89,6 +105,7 @@ export class AudioManager {
     silence.connect(ctx.destination);
     silence.start();
     this.mixer = new Mixer(ctx, this.volumes);
+    this.place = { ctx, out: this.mixer.ambience, city: (id) => this.city(id), sfx: (id) => this.take(id).cuts };
     // a phone call or a trip to the home screen interrupts the context; the next touch brings it back
     for (const g of GESTURES) addEventListener(g, () => void this.wake(), { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx.suspend(); else void this.wake(); });
@@ -299,6 +316,12 @@ export class AudioManager {
     src.connect(gain).connect(this.mixer!.ambience);
     src.start(t, from + Math.random() * seconds);
     this.loop = { id, src, gain, next: t + 1 };
+  }
+
+  private async city(id: CityId): Promise<Cut[]> {
+    const cuts = await Promise.all(Array.from({ length: CITY[id].variants }, (_, v) => new Promise<Cut>((take) => { void this.fetch(`city/${id}/${v}`, () => RANK.ambience, () => renderCity(id, v), take); })));
+    this.stock.drop((name) => name === `city_${id}`);
+    return cuts;
   }
 
   private tick() {

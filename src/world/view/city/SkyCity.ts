@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, type Color, Mesh, ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { NEON_GLSL, SKY_GLSL } from './SkyDome';
@@ -93,7 +93,7 @@ function landmarks(w: Walls, beacons: P3[]) {
 }
 
 /** The city goes on behind the border of what was surveyed: one mesh of dark silhouettes that stays where it is while the player walks. */
-export function skyCity(d: Disposer, uTime: { value: number }, uHaze: { value: Color }): { mesh: Mesh; beacons: P3[] } {
+export function skyCity(d: Disposer, { uTime, uCalm }: { uTime: { value: number }; uCalm: { value: number } }): { mesh: Mesh; beacons: P3[] } {
   const w = new Walls(), beacons: P3[] = [], far = 3200, low = -1.6;
   buildings(w, beacons); landmarks(w, beacons);
   // the ground out there
@@ -101,7 +101,7 @@ export function skyCity(d: Disposer, uTime: { value: number }, uHaze: { value: C
   const g = d.add(new BufferGeometry()), set = (name: string, l: number[], n: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(l), n));
   set('position', w.pos, 3); set('aFace', w.face, 4); set('aLook', w.look, 4); g.setIndex(w.idx);
   const mesh = new Mesh(g, d.add(new ShaderMaterial({
-    uniforms: { uTime, uHaze },
+    uniforms: { uTime, uCalm },
     vertexShader: /* glsl */`attribute vec4 aFace, aLook; varying vec4 vFace; flat varying vec4 vLook; varying vec3 vTo; varying float vHigh;
       void main() {
         vFace = aFace; vLook = aLook; vHigh = position.y; vTo = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
@@ -110,7 +110,7 @@ export function skyCity(d: Disposer, uTime: { value: number }, uHaze: { value: C
         if ( gl_Position.w > 2400.0 ) gl_Position.z = min( gl_Position.z, gl_Position.w * ( 0.9999968 + ( gl_Position.w - 2400.0 ) * 1.6e-9 ) );
       }`,
     fragmentShader: /* glsl */`${SKY_GLSL}
-      varying vec4 vFace; flat varying vec4 vLook; varying vec3 vTo; varying float vHigh; uniform float uTime;
+      varying vec4 vFace; flat varying vec4 vLook; varying vec3 vTo; varying float vHigh; uniform float uTime, uCalm;
       ${NEON_GLSL}
       float hash( vec2 p ) { vec3 q = fract( p.xyx * vec3( 0.1031, 0.103, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       /** share of a pixel of the width w that lies between a and b */
@@ -138,7 +138,7 @@ export function skyCity(d: Disposer, uTime: { value: number }, uHaze: { value: C
         if ( vLook.z >= 0.0 && vLook.y >= 0.0 ) {
           float line = span( at.y, px.y, vFace.w - 2.6, vFace.w - 1.4 ) + step( 0.45, seed ) * ( span( at.x, px.x, 0.0, 0.7 ) + span( at.x, px.x, vFace.z - 0.7, vFace.z ) ) * step( vFace.w * 0.3, at.y );
           line += step( seed, 0.25 ) * span( fract( at.y / 19.0 ) * 19.0, px.y, 0.0, 0.7 );
-          light += NEON[ hue ] * min( line, 1.0 ) * 1.5;
+          light += NEON[ hue ] * min( line, 1.0 ) * 1.5 * ( 1.0 - uCalm );
         }
         if ( vLook.y < 0.0 ) light = NEON[ hue ] * - vLook.y;
         // shops along the street

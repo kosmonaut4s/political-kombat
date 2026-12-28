@@ -672,5 +672,121 @@
     }
    }
   ]
+ },
+ "hero_viktoria": {
+  "id": "viktoria",
+  "w": 640,
+  "h": 800,
+  "ry": 0.34,
+  "span": 0.95,
+  "top": 0.05,
+  "clip": "stand",
+  "face": {
+   "angry": 0.45
+  }
+ },
+ "hero_elfe": {
+  "id": "elfe",
+  "w": 640,
+  "h": 800,
+  "ry": 0.42,
+  "span": 0.9,
+  "top": 0.04,
+  "clip": "sleeves",
+  "f": 40,
+  "face": {
+   "angry": 0.45
+  }
+ },
+ "hero_baer": {
+  "id": "baer",
+  "w": 640,
+  "h": 800,
+  "ry": 0.34,
+  "span": 1.1,
+  "top": 0.04,
+  "clip": "guard",
+  "pose": {
+   "lhY": -0.2,
+   "lhX": 0.13,
+   "lhZ": 0.34,
+   "rhY": -0.2,
+   "rhX": -0.13,
+   "rhZ": 0.26,
+   "hdP": 3
+  },
+  "face": {
+   "angry": 0.45
+  }
+ },
+ "hero_vampir": {
+  "id": "vampir",
+  "w": 640,
+  "h": 800,
+  "ry": 0.34,
+  "span": 0.95,
+  "top": 0.1,
+  "clip": "fold",
+  "f": 60,
+  "face": {
+   "angry": 0.45
+  }
+ },
+ "hero_drache": {
+  "id": "drache",
+  "w": 640,
+  "h": 800,
+  "ry": 0.34,
+  "span": 1.06,
+  "top": 0.13,
+  "clip": "guard",
+  "pose": {
+   "lhY": -0.2,
+   "lhX": 0.13,
+   "lhZ": 0.34,
+   "rhY": -0.2,
+   "rhX": -0.13,
+   "rhZ": 0.26,
+   "hdP": 3
+  },
+  "face": {
+   "angry": 0.45
+  }
+ },
+ "hero_cyborg": {
+  "id": "cyborg",
+  "w": 640,
+  "h": 800,
+  "ry": 0.34,
+  "span": 0.92,
+  "top": 0.04,
+  "clip": "stand",
+  "pose": {
+   "hipY": -0.03,
+   "hipYaw": -34,
+   "spP": 6,
+   "hdP": 3,
+   "hdYaw": 0,
+   "lhX": 0.13,
+   "lhY": -0.2,
+   "lhZ": 0.34,
+   "lEl": 0,
+   "lFist": 1,
+   "rhX": -0.13,
+   "rhY": -0.2,
+   "rhZ": 0.26,
+   "rEl": 0,
+   "rFist": 1,
+   "chP": 0,
+   "chYaw": 0,
+   "chR": 0,
+   "lsUp": 0,
+   "lsFw": 0,
+   "rsUp": 0,
+   "rsFw": 0
+  },
+  "face": {
+   "angry": 0.45
+  }
  }
 }

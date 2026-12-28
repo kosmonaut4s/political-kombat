@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { open, SETTINGS_KEY } from './helpers';
+import { open, SETTINGS_KEY, worldLive } from './helpers';
 
 test('title shows the satire notice and leads into the menu', async ({ page }) => {
   const errors = await open(page);
@@ -15,8 +15,9 @@ test('every menu entry opens a working page and leads back', async ({ page }) =>
   const menu = page.getByTestId('menu');
   await expect(menu).toBeVisible();
   const names = await menu.locator('.menu-row .title').allInnerTexts();
-  expect(names.length).toBeGreaterThanOrEqual(7);
+  expect(names).toEqual(['FIGHT', 'BERLIN', 'STORY MODE', 'TRAINING', 'CHARACTER SELECT', 'ARENA SELECT', 'ONLINE', 'SETTINGS']);
   for (const [i, name] of names.entries()) {
+    if (name === 'BERLIN') continue; // the test below
     await menu.locator('.menu-row').nth(i).click();
     await expect(menu, name).toBeHidden();
     await page.getByRole('button', { name: /zurück/i }).first().click();
@@ -33,6 +34,8 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   const second = await page.evaluate(() => document.activeElement?.textContent);
   await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(() => document.activeElement?.textContent)).not.toBe(second);
+  await page.keyboard.press('ArrowRight');
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Story Mode');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeHidden();
   // the editor of the story is loaded first, and there is no way back from a page that is not there yet
@@ -92,4 +95,25 @@ test('a short PC window keeps Hinweise, satire notice and hints in the footer', 
   await expect(page.getByText('Fiktive politische Satire')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hinweise und Quellen' })).toBeVisible();
   await expect(page.locator('.menu-hints')).toBeVisible();
+});
+
+test('Berlin opens from the menu, and there is a way back at every moment', async ({ page }) => {
+  test.slow();
+  let come = () => {};
+  const held = new Promise<void>((r) => { come = r; }), errors = await open(page), menu = page.getByTestId('menu'), berlin = menu.getByRole('button', { name: /^Berlin/ }), hash = () => page.evaluate(() => location.hash);
+  await page.route(/WorldScreen/, async (r) => { await held; await r.continue().catch(() => undefined); });
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  // right after the choice, and while the page of Berlin is still on its way
+  for (const wait of [0, 600]) {
+    await berlin.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(wait); await page.keyboard.press('Escape');
+    await page.waitForTimeout(900);
+    await expect(menu).toBeVisible(); expect(await hash()).toBe('#/menue');
+  }
+  come();
+  await page.waitForTimeout(900); expect(await hash()).toBe('#/menue');
+  // while the city is being built, and from inside it
+  await berlin.click(); await expect(page.getByTestId('world')).toBeVisible(); await page.keyboard.press('Escape'); await expect(menu).toBeVisible();
+  await berlin.click(); await worldLive(page); await page.getByRole('button', { name: 'Zurück' }).first().click(); await expect(menu).toBeVisible();
+  expect(errors).toEqual([]);
 });

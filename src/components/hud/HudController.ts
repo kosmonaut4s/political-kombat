@@ -173,6 +173,10 @@ export class HudController {
     if (!box || !text || !sub) return;
     text.textContent = tr(b.text); sub.textContent = b.sub ? tr(b.sub) : '';
     box.dataset.tone = b.tone ?? 'paper'; box.dataset.long = String(tr(b.text).length > 12);
+    // no word may be wider than the screen, whatever the language and the name of the closing word
+    text.style.fontSize = '';
+    const wide = text.offsetWidth / box.clientWidth;
+    if (wide > 1) text.style.fontSize = `${parseFloat(getComputedStyle(text).fontSize) / wide}px`;
     box.getAnimations().forEach((a) => a.cancel());
     box.animate(this.info.reduced
       ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]

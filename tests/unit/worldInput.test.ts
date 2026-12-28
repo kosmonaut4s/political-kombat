@@ -32,11 +32,43 @@ describe('input in the open world', () => {
   it('jumps once for every press', () => {
     key('keydown', 'Space'); key('keydown', 'Space', { repeat: true }); expect(input.intent().jump).toBe(true); expect(input.intent().jump).toBe(false);
   });
+  it('rises and sinks for as long as a key, a button of a controller or a finger is down', () => {
+    key('keydown', 'Space'); input.intent(); expect(input.intent()).toMatchObject({ up: 1, jump: false }); key('keyup', 'Space'); expect(input.intent().up).toBe(0);
+    key('keydown', 'KeyC'); expect(input.intent().up).toBe(-1); key('keyup', 'KeyC');
+    pads = [pad('standard', [0, 0, 0, 0], [1])]; input.poll(0.1); expect(input.intent().up).toBe(-1); pads = []; input.poll(0.1); expect(input.intent().up).toBe(0);
+    // another finger that is lifted changes nothing
+    input.climb(1, 7); send(page, 'pointerup', { pointerType: 'touch', pointerId: 8 }); expect(input.intent().up).toBe(1); send(page, 'pointerup', { pointerType: 'touch', pointerId: 7 }); expect(input.intent().up).toBe(0);
+  });
   it('has no menu of the browser over the game', () => { expect(send(area, 'contextmenu').defaultPrevented).toBe(true); });
   it('looks around with the right stick, but not with the pedals of a device that nobody knows', () => {
     pads = [pad('standard', [0, -1, 0.9, 0])]; expect(input.poll(0.1).yaw).toBeLessThan(-0.1); expect(input.intent().ahead).toBeGreaterThan(0.9);
     pads = [pad('standard', [0, 0, 0, 0])]; expect(Math.abs(input.poll(0.1).yaw)).toBe(0);
     pads = [pad('', [0, -1, 0, -1, -1, 0])]; expect(Math.abs(input.poll(0.1).pitch)).toBe(0); expect(input.intent().ahead).toBeGreaterThan(0.9);
+  });
+  it('asks for the map with M and with the button of a controller, once for every press', () => {
+    const asked = vi.fn(); input.onCommand = asked;
+    key('keydown', 'KeyM'); key('keydown', 'KeyM', { repeat: true }); expect(asked.mock.calls).toEqual([['map']]);
+    pads = [pad('standard', [0, 0, 0, 0], [8])]; input.poll(0.1); input.poll(0.1); expect(asked.mock.calls).toEqual([['map'], ['map']]);
+    pads = [pad('standard', [0, 0, 0, 0], [4])]; input.poll(0.1); input.poll(0.1); expect(asked.mock.calls.slice(2)).toEqual([['cheats']]);
+  });
+  it('leaves the space bar to a button in a panel that lies over the world', () => {
+    const space = (type: string, panel: boolean) => { const e = Object.assign(new Event(type, { cancelable: true }), { code: 'Space', key: ' ' }); Object.defineProperty(e, 'target', { value: { closest: () => (panel ? {} : null) } }); page.dispatchEvent(e); return e.defaultPrevented; };
+    // browsers press a button when the key is let go
+    expect([space('keydown', true), space('keyup', true)]).toEqual([false, false]); expect(input.intent()).toMatchObject({ jump: false, up: 0 });
+    expect(space('keydown', false)).toBe(true); expect(input.intent()).toMatchObject({ jump: true, up: 1 });
+    // and one that was held before the panel got the focus is let go as well
+    space('keyup', true); expect(input.intent().up).toBe(0);
+  });
+  it('steers nothing while the map is open, and starts afterwards with nothing held', () => {
+    const asked = vi.fn(); input.onCommand = asked;
+    key('keydown', 'KeyW'); key('keydown', 'Space'); send(area, 'pointerdown', { pointerType: 'mouse', button: 0, pointerId: 1 }); send(page, 'pointermove', { pointerType: 'mouse', pointerId: 1, movementX: 40, movementY: 9 });
+    input.mute(true); expect(input.intent()).toEqual({ right: 0, ahead: 0, up: 0, jump: false, run: false });
+    pads = [pad('standard', [0, -1, 1, 0], [1, 7])];
+    expect(key('keydown', 'KeyD').defaultPrevented).toBe(false); key('keydown', 'Escape'); send(page, 'pointermove', { pointerType: 'mouse', pointerId: 1, movementX: 40, movementY: 9 });
+    expect(input.poll(0.1)).toEqual({ yaw: 0, pitch: 0 }); expect(input.intent()).toEqual({ right: 0, ahead: 0, up: 0, jump: false, run: false });
+    // the button that has closed the map is still held and must not leave the world as well
+    pads = [pad('standard', [0, 0, 0, 0], [1])]; input.mute(false); expect(Math.abs(input.poll(0.1).yaw)).toBe(0); expect(asked).not.toHaveBeenCalled(); expect(input.intent().ahead).toBe(0);
+    key('keydown', 'KeyW'); expect(input.intent().ahead).toBe(1);
   });
   it('is gone when it is put away', () => { input.dispose(); expect(key('keydown', 'KeyW').defaultPrevented).toBe(false); expect(input.intent().ahead).toBe(0); });
 });

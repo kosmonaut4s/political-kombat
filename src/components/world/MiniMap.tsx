@@ -1,0 +1,37 @@
+import { type PointerEvent, useEffect, useRef } from 'react';
+import { useDevice } from '@/app/device';
+import { useT } from '@/hooks/useT';
+import { useScenes } from '@/store/scenes';
+import type { Rivals } from '@/world/fight/Rivals';
+import type { Atlas } from '@/world/plan/Atlas';
+import { MiniMap as Drawing } from '@/world/plan/MiniMap';
+import { Whereabouts } from '@/world/plan/Whereabouts';
+import type { WorldSession } from '@/world/WorldSession';
+
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; where: string | null; onWhere(name: string | null): void; onOpen(): void }
+
+/** The map in the corner. The world draws it along with its own pictures, so it stands still whenever the world does. */
+export function MiniMap({ atlas, world, rivals, where, onWhere, onOpen }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard');
+  useEffect(() => {
+    if (!atlas) return;
+    const el = canvas.current!, map = new Drawing(el, atlas), place = new Whereabouts(atlas.streets), sized = new ResizeObserver(() => map.resize(el.clientWidth));
+    let asked = -Infinity;
+    sized.observe(el);
+    world.onFrame = (now) => {
+      const { x, z, heading } = world.mover;
+      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten);
+      if (now - asked > 250) { asked = now; onWhere(place.at(x, z)); }
+    };
+    return () => { world.onFrame = null; sized.disconnect(); map.dispose(); };
+  }, [atlas, world, rivals, onWhere]);
+  return (
+    <div className="mini">
+      {/* a second finger never makes a click while the first one walks */}
+      <button type="button" className="mini-map" data-testid="mini-map" data-ready={!!atlas} aria-label={t('Karte öffnen')} onClick={onOpen} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onOpen(); }}>
+        <canvas ref={canvas} />{keys && <kbd className="key">M</kbd>}
+      </button>
+      {where && <p className="mini-where label" data-testid="world-where">{where}</p>}
+    </div>
+  );
+}

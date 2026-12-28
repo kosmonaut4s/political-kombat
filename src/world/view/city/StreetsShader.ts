@@ -1,11 +1,14 @@
-import { AdditiveBlending, Color, DoubleSide, type IUniform, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial } from 'three';
-import { NEON, SURF } from '../../city/format';
+import { AdditiveBlending, Color, DoubleSide, type IUniform, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, ShaderMaterial } from 'three';
+import { MEMORIAL, NEON, SURF } from '../../city/format';
+import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
+import { TENT_GLSL } from './LandmarksTent';
 import { GLOW_GLSL } from './shared';
+import { STEPS } from './StreetsSteps';
 import { FINE, TRACE_REACH } from './StreetsTexture';
 
 /** 0: phones, without anything that costs much per pixel. 1: the mirror only shows the figures. 2: it shows the city. */
 export type Level = 0 | 1 | 2;
-export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uFloor' | 'uMe' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
+export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
 
 const vec = (c: readonly number[]) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`, layer = ([l, tile]: readonly [number, number]) => `${l}.0, 1.0 / ${tile.toFixed(2)}`;
 
@@ -20,10 +23,12 @@ float cover( float d, float f ) { return clamp( d / f + 0.5, 0.0, 1.0 ); }
 /** a line of half the width w; thinner than a pixel it gets darker instead of breaking up */
 float line( float d, float w, float f ) { return clamp( ( w - abs( d ) ) / f + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * w / f ); }
 vec2 hash2( vec2 c ) { return fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
-/** 0 around the memorial and on the streets beside it, where nothing shines that has no reason to */
-float loud( vec2 p ) { vec2 d = max( vec2( -200.0, 485.0 ) - p, p - vec2( 70.0, 645.0 ) ); return smoothstep( 14.0, 36.0, max( d.x, d.y ) ); }
+/** 0 up to 60 metres around the memorial and at the graves of the Soviet one, where nothing shines that has no reason to */
+float loud( vec2 p ) { return smoothstep( 60.0, 95.0, length( max( max( vec2( ${MEMORIAL.x0}.0, ${MEMORIAL.z0}.0 ) - p, p - vec2( ${MEMORIAL.x1}.0, ${MEMORIAL.z1}.0 ) ), 0.0 ) ) ) * smoothstep( 40.0, ${WAR_PLAN.quiet}.0, distance( p, vec2( ${WAR_MEMORIAL.x}, ${WAR_MEMORIAL.z} ) ) ); }
 /** lights that run along something, u in metres */
 float comet( float u, float gap ) { return exp( -9.0 * fract( u / gap ) ); }
+/** squares where the rain stands: Pariser Platz and Potsdamer Platz */
+float flooded( vec2 p ) { return max( ( 1.0 - smoothstep( 35.0, 75.0, distance( p, vec2( -25.0, 298.0 ) ) ) ), ( 1.0 - smoothstep( 60.0, 110.0, distance( p, vec2( -175.0, 1045.0 ) ) ) ) ); }
 ${GLOW_GLSL}
 /** what a wet surface shows where there is no mirror image: haze, and the lamps behind it drawn out towards the viewer */
 vec3 city( vec2 p, vec3 eye, float reach ) {
@@ -35,13 +40,16 @@ vec3 city( vec2 p, vec3 eye, float reach ) {
   #endif
   return fogColor * ( 1.9 - 1.2 * eye.y ) + g * 0.55;
 }
+${TENT_GLSL}
 #if LEVEL > 0
 varying vec4 vMir; uniform sampler2D tRefl; uniform float uReflLod;
+/** a single invalid pixel would fill a whole square of the smaller levels */
+vec4 image( vec2 at, float lod ) { return clamp( textureLod( tRefl, at, lod ), 0.0, 60.0 ); }
 /** the mirror image, drawn out upwards and downwards the rougher the ground is; alpha fades it out at the edges of the picture */
-vec4 mirror( vec2 push, float rough ) {
-  vec2 at = vMir.xy / vMir.w + push; float lod = 0.4 + rough * uReflLod, st = 0.003 + rough * 0.045;
-  vec4 c = textureLod( tRefl, at, lod ) * 0.24;
-  for ( int i = 1; i < 4; i ++ ) { vec2 o = vec2( 0.0, st * float( i ) * ( 0.8 + 0.2 * float( i ) ) ); c += ( textureLod( tRefl, at + o, lod ) + textureLod( tRefl, at - o, lod ) ) * ( 0.26 - 0.066 * float( i ) ); }
+vec4 mirror( vec2 at, float rough ) {
+  float lod = rough * ( uReflLod + 3.0 ), st = rough * 0.075;
+  vec4 c = image( at, lod ) * 0.24;
+  for ( int i = 1; i < 4; i ++ ) { vec2 o = vec2( 0.0, st * float( i ) * ( 0.8 + 0.2 * float( i ) ) ); c += ( image( at + o, lod ) + image( at - o, lod ) ) * ( 0.26 - 0.066 * float( i ) ); }
   return vec4( c.rgb, smoothstep( -0.02, 0.05, at.y ) * ( 1.0 - smoothstep( 0.95, 1.02, at.y ) ) );
 }
 #endif`;
@@ -67,32 +75,77 @@ const GROUND = /* glsl */`
 // metres from the eye, and from the kerb, within which the edges of a road are worked out properly
 #define FINE_AT ( LEVEL > 0 ? 70.0 : 32.0 )
 #define FINE_TO ( LEVEL > 0 ? 4.6 : 1.5 )
+#if LEVEL > 0
+const float KERB[ 6 ] = float[ 6 ]( 0.2075, 0.3916, 0.3217, 0.2052, 0.042, -0.168 );
+#else
+const float KERB[ 3 ] = float[ 3 ]( 0.4, 0.4, 0.2 );
+#endif
 varying vec3 vP; varying vec2 vAt;
-vec3 gAlb, gEmit; vec2 gN; float gRough, gFar;
+vec3 gAlb, gEmit; vec2 gN, gWave; float gRough, gFar;
+uniform vec4 uSteps[ ${STEPS} ]; uniform vec3 uMe; uniform float uStill;
+/** the two squares with light in their joints, and where the waves come from that wander over them: the Brandenburg Gate and the middle of Potsdamer Platz */
+float art( vec2 p, out vec2 heart ) {
+  vec2 a = abs( p - vec2( 0.0, 300.0 ) ) - vec2( 76.0, 46.0 ), b = abs( p - vec2( -190.0, 1045.0 ) ) - vec2( 72.0, 66.0 ); heart = p.y < 700.0 ? vec2( -92.0, 297.0 ) : vec2( -190.0, 1045.0 );
+  return 1.0 - smoothstep( 0.0, 7.0, min( max( a.x, a.y ), max( b.x, b.y ) ) );
+}
+#if LEVEL > 1
+/** Drops that fall into standing water: the slope of the rings around them. One for each square and turn, not in all of them. */
+vec2 drops( vec2 p, float size, float beat ) {
+  vec2 c = floor( p / size ); float t = uTime / beat + hash2( c ).x * 9.0, n = floor( t ), age = t - n; vec2 h = hash2( c + n * 17.3 ), d = p / size - c - 0.3 - 0.4 * h;
+  float r = length( d ) + 0.001, x = ( r - age * 0.29 ) * 40.0;
+  return d / r * sin( x ) * exp( - x * x * 0.07 ) * ( 1.0 - age ) * step( 0.35, h.x );
+}
+#endif
+/** Light that is awake here. x: the front of a wave, y: what glows on behind it. It runs along the joints of the slabs, which lie turned, so a ring is a little square; \`late\` holds it back, for every stone a little longer or shorter. */
+vec2 awake( vec2 p, vec2 heart, float late ) {
+  vec2 w = vec2( 0.0 );
+  if ( distance( p, uMe.xz ) < 14.0 ) for ( int i = 0; i < ${STEPS}; i ++ ) {
+    vec4 s = uSteps[ i ]; float age = ( uTime - s.z ) / ( 1.2 + 0.4 * s.w );
+    if ( age < 0.0 || age > 1.0 ) continue;
+    vec2 d = abs( mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * ( p - s.xy ) ); float rest = 1.0 - age, behind = 3.2 * s.w * ( 1.0 - rest * rest * rest ) - mix( length( d ), d.x + d.y, 0.22 ) - late, power = s.w * rest * rest;
+    w += power * vec2( exp( - behind * behind * mix( 22.0, 3.0, uStill ) ), step( 0.0, behind ) * exp( - max( behind, 0.0 ) * 1.5 ) );
+  }
+  // now and then the square breathes by itself
+  float swell = mod( uTime * 3.4 - distance( p, heart ) + 2.6 * sin( p.y * 0.13 + p.x * 0.07 ) + 1.4 * sin( p.y * 0.31 ) - late * 2.0 + 5.0, 74.0 ) - 5.0;
+  return ( w + vec2( 0.32 * exp( - swell * swell * 0.7 ), 0.3 * smoothstep( -1.5, 1.5, swell ) * exp( - max( swell, 0.0 ) * 0.4 ) ) ) * ( 1.0 - 0.5 * uStill );
+}
 void ground() {
   vec2 p = vP.xz; gDx = dFdx( p ); gDy = dFdy( p ); gFar = length( vViewPosition );
   vec4 d = metres( texture2D( uSurf, ( vAt * 2.0 + 0.5 ) / ${SURF}.0 ) );
   #if LEVEL > 0
   if ( gFar < FINE_AT ) d = mix( smoothed( vAt ), d, smoothstep( 45.0, 70.0, gFar ) );
   #endif
-  // which side of the road this is. The edge was measured in steps of a quarter of a metre: the mean along it makes a straight line of them again
+  // Which side of the road this is. The distance is stored in steps of an eighth of a metre, and a kerb that is almost parallel to the picture jumps
+  // by one every few metres. A parabola through what lies up to three and a half metres along it makes a line of that, also where the kerb bends.
   vec2 g = vec2( 0.0, 1.0 ); float firm = 1.0;
   if ( abs( d.r ) < FINE_TO && gFar < FINE_AT * 2.0 ) {
     g = vec2( plain( vAt + vec2( 1.2, 0.0 ) ).r - plain( vAt - vec2( 1.2, 0.0 ) ).r, plain( vAt + vec2( 0.0, 1.2 ) ).r - plain( vAt - vec2( 0.0, 1.2 ) ).r ); firm = length( g ); g /= max( firm, 0.01 );
     // small in the middle of something narrow, which has no sides
     firm = smoothstep( 0.9, 1.7, firm );
-    vec2 t = vec2( - g.y, g.x ); float even = ( d.r + plain( vAt + t * 0.8 ).r + plain( vAt - t * 0.8 ).r + plain( vAt + t * 1.6 ).r + plain( vAt - t * 1.6 ).r ) / 5.0;
+    vec2 t = vec2( - g.y, g.x ); float even = d.r * KERB[ 0 ];
+    // each pair lies a little to both sides as well: that cancels out, but the steps are others there
+    for ( int i = 1; i < KERB.length(); i ++ ) { vec2 o = t * float( i ) * 0.7 + g * ( i % 2 == 1 ? 0.31 : -0.53 ); even += ( plain( vAt + o ).r + plain( vAt - o ).r ) * 0.5 * KERB[ i ]; }
+    even -= d.r; even = d.r + even / ( 1.0 + 9.0 * even * even );
     d.r = mix( d.r, even, firm * ( 1.0 - smoothstep( FINE_TO * 0.8, FINE_TO, abs( d.r ) ) ) * ( 1.0 - smoothstep( FINE_AT * 0.65, FINE_AT, gFar ) ) );
   }
-  float hue = smoothstep( -0.12, 0.12, dot( g, vec2( 0.6, 0.8 ) ) ), along = abs( g.x ) > abs( g.y ) ? vP.z : -vP.x;
+  float hue = smoothstep( -0.4, 0.4, dot( g, vec2( 0.6, 0.8 ) ) ), along = abs( g.x ) > abs( g.y ) ? vP.z : -vP.x;
   vec4 f = max( fwidth( d ), vec4( 0.004 ) );
   if ( d.b > 0.18 ) discard;
   // the streets of the old town are turned by five degrees and a half, and so are its slabs
   vec2 r = mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * p; vec2 fr = fwidth( r ); float pix = max( fr.x, fr.y ), q = loud( p );
   vec4 big = fine( p, 0.0, 1.0 / 71.0 ), mid = fine( p.yx, 0.0, 1.0 / 17.0 );
-  vec3 light = glowAt( p );
-  float road = cover( d.r, f.r ), lawn = cover( d.g + ( mid.a - 0.5 ) * 0.35, f.g ) * ( 1.0 - road ), pool = 0.0, high = 0.5;
-  gAlb = gEmit = vec3( 0.0 ); gN = vec2( 0.0 ); gRough = 0.5;
+  vec3 light = glowAt( p ) + tentAt( p, uTime ) * 0.9;
+  float flood = flooded( p ), road = cover( d.r, f.r ), lawn = cover( d.g + ( mid.a - 0.5 ) * 0.35, f.g ) * ( 1.0 - road ), pool = 0.0, high = 0.5;
+  gAlb = gEmit = vec3( 0.0 ); gN = gWave = vec2( 0.0 ); gRough = 0.5;
+
+  // Light sleeps in the ground of the two squares, in the joints of the stones and in the grains of the asphalt. Every step wakes it, and it runs away from the foot.
+  vec2 heart, wake = vec2( 0.0 ), slot = vec2( r.x + 0.5 * mod( floor( r.y ), 2.0 ), r.y ), own = hash2( floor( slot ) ); float lit = lawn < 1.0 ? art( p, heart ) * q : 0.0; vec3 shine = vec3( 0.0 );
+  if ( lit > 0.0 ) {
+    wake = awake( p, heart, ( own.x - 0.5 ) * 0.5 * ( 1.0 - road ) ) * lit;
+    // two colours of the neon, one for the front and one for what stays behind it, with a tinge of whatever shines near by
+    vec3 near = light / ( max( light.r, max( light.g, light.b ) ) + 0.05 ), rose = mix( PINK, vec3( 0.42, 0.08, 1.0 ), 0.4 ); float turn = smoothstep( 0.35, 0.65, big.r ); near *= near;
+    shine = mix( mix( CYAN, rose, turn ), near, 0.3 ) * wake.x + mix( mix( rose, CYAN, turn ), near, 0.3 ) * wake.y * 0.3;
+  }
 
   vec3 side = mix( PINK, CYAN, hue ) * ( 1.0 - 0.75 * smoothstep( 50.0, 220.0, gFar ) );
 
@@ -102,7 +155,7 @@ void ground() {
     // places where the road was mended
     vec2 c = floor( r / 9.0 ), h = hash2( c ), e = abs( r - ( c + 0.35 + 0.3 * h ) * 9.0 ) - vec2( 0.7 + 2.0 * h.y, 0.5 + 1.2 * h.x ); float mend = max( e.x, e.y );
     if ( h.x > 0.55 ) { alb *= mix( 1.0, 0.55, cover( -mend, pix ) ); rough -= 0.1 * cover( -mend, pix ); alb *= 1.0 - 0.6 * line( mend, 0.025, pix ); }
-    pool = smoothstep( 0.66, 0.84, big.r * 0.45 + mid.r * 0.55 + 0.14 * exp( -d.r * 1.3 ) + 0.05 * ( 0.5 - a.a ) );
+    pool = smoothstep( 0.66, 0.84, big.r * 0.45 + mid.r * 0.55 + 0.14 * exp( -d.r * 1.3 ) + 0.05 * ( 0.5 - a.a ) + 0.17 * flood );
     // paint in the middle, and between the lanes of a wide road
     float bar = 0.0;
     if ( d.a + d.r > 2.7 && gFar < FINE_AT * 2.0 && d.g < -1.0 && ( d.a < 0.7 || ( LEVEL > 0 && abs( d.r - 3.4 ) < 0.4 ) ) ) {
@@ -120,8 +173,16 @@ void ground() {
     float worn = smoothstep( 0.2, 0.5, a.b * 0.5 + fine( p, 0.0, 1.0 / 5.0 ).a * 0.6 ); bar = max( bar, walk * beam * 0.7 ) * worn;
     alb = mix( alb, vec3( 0.34, 0.35, 0.38 ), bar * 0.8 ); rough = mix( rough, 0.42, bar ); pool *= 1.0 - 0.6 * bar;
     emit += bar * vec3( 0.05, 0.06, 0.08 ) + walk * beam * q * mix( CYAN, vec3( 0.5, 0.8, 1.0 ), 0.35 ) * ( 0.22 + 0.5 * smoothstep( 0.8, 1.0, sin( along * 0.9 + d.a * 1.1 - uTime * 2.2 ) ) );
-    // light along the kerb
-    float rim = d.r - 0.34; emit += side * q * firm * ( line( rim, 0.024, f.r ) * ( 1.5 + 5.0 * comet( along + uTime * 11.0, 64.0 ) ) + exp( -abs( rim ) * 4.5 ) * 0.05 );
+    emit += shine * mix( 1.8 * smoothstep( 0.6, 1.0, a.b ), 0.17, smoothstep( 0.003, 0.012, pix ) );
+    #if LEVEL > 1
+    // rain runs off along the kerb, and its light glints on it
+    if ( d.r < 0.8 && gFar < 40.0 ) {
+      float gutter = ( 1.0 - smoothstep( 0.06, 0.34, d.r + 0.16 * ( mid.a - 0.5 ) ) ) * firm * ( 1.0 - smoothstep( 20.0, 40.0, gFar ) ); vec2 u = vec2( along * 0.4 - uTime * 0.36, d.r * 2.6 ), flow = vec2( fine( u, 0.0, 1.0 / 2.6 ).a, fine( u + vec2( 0.1 * uTime, 1.7 ), 0.0, 1.0 / 1.9 ).a ) - 0.5;
+      pool = max( pool, gutter ); gWave += flow * gutter * 0.3; emit += side * q * gutter * ( 0.05 + 0.1 * smoothstep( -0.1, 0.8, flow.x + flow.y ) );
+    }
+    #endif
+    // what the light in the kerb throws on the wet road
+    emit += side * q * firm * exp( -d.r * 3.2 ) * 0.075;
     alb *= 0.45 + 0.55 * smoothstep( 0.0, 0.16, d.r );
     gAlb += alb * road; gRough = mix( gRough, rough, road ); gN += ( a.rg - 0.5 ) * 0.42 * road; gEmit += emit * road;
   }
@@ -139,30 +200,56 @@ void ground() {
     alb *= mix( 1.0, 0.5, open * cover( 0.3 - band, pix ) );
     // the kerb is a long stone of its own
     float kerb = cover( d.r + 0.3, f.r ); alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.6 + 0.4 * mid.a ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.015, f.r ) ) * ( 1.0 - 0.7 * line( fract( along ) - 0.5, 0.012, pix ) ), kerb ); rough = mix( rough, 0.3, kerb );
-    emit += side * q * kerb * exp( d.r * 7.0 ) * 0.12;
-    pool = max( pool, smoothstep( 0.74, 0.88, big.r * 0.6 + mid.g * 0.4 + 0.12 * ( 0.6 - a.a ) ) * ( 1.0 - kerb ) );
+    // a thin tube of light in a groove of the kerb, with a slow swell that runs along it
+    float rim = d.r + 0.15, tube = q * firm; alb *= 1.0 - 0.75 * line( rim, 0.035, f.r ) * tube;
+    emit += side * tube * ( line( rim, 0.011, f.r ) * ( 2.6 + 3.2 * comet( along + uTime * 9.0, 72.0 ) ) + exp( -abs( rim ) * 9.0 ) * 0.09 );
+    pool = max( pool, smoothstep( 0.74, 0.88, big.r * 0.6 + mid.g * 0.4 + 0.12 * ( 0.6 - a.a ) + 0.2 * flood ) * ( 1.0 - kerb ) );
+    if ( lit > 0.0 && kerb < 1.0 ) {
+      vec2 e = 0.5 - abs( fract( slot ) - 0.5 ); float gap = min( e.x, e.y );
+      // slabs of a metre, or the seams of the small stones, which from afar are only a shimmer
+      float seam = mix( mix( 1.0 - smoothstep( 0.1, 0.6, a.a ), 0.2, smoothstep( 0.008, 0.03, pix ) ) * 0.55, line( gap, 0.0065, max( pix, 0.004 ) ), slab );
+      vec3 glow = seam * ( shine * 4.8 + 0.03 * lit * CYAN + wake.x * wake.x * 0.5 );
+      #if LEVEL > 0
+      // it lights the stones from their edges, and where joints meet a point stays awake a little longer
+      glow += shine * slab * ( 0.22 * exp( - gap * 7.0 ) * ( 0.3 + a.b ) + 7.0 * step( 0.5, own.y ) * ( 1.0 - smoothstep( 0.012, 0.022 + pix, max( e.x, e.y ) ) ) );
+      #endif
+      emit += glow * ( 1.0 - kerb );
+    }
     // traces of light in the joints, here and there; on a square everywhere
     float some = max( smoothstep( 0.62, 0.72, big.g ), open * 0.8 ) * ( 1.0 - kerb ) * q * smoothstep( 0.4, 0.8, -d.r );
     if ( some > 0.0 ) {
-      vec4 t = fine( r, ${layer(FINE.trace)} ); float w = t.a * ${TRACE_REACH.toFixed(2)}, thin = max( abs( t.r - 0.5 ) * ${(TRACE_REACH * 2).toFixed(2)}, w - 0.05 ), on = comet( t.g * 9.0 - uTime * 1.6 + t.b * 40.0, 14.0 );
+      vec4 t = fine( r, ${layer(FINE.trace)} ); float w = t.a * ${TRACE_REACH.toFixed(2)}, thin = max( abs( t.r - 0.5 ) * ${(TRACE_REACH * 2).toFixed(2)}, w - 0.05 ), on = comet( t.g * 9.0 - uTime * 1.6 + t.b * 40.0, 14.0 ) + wake.x * 0.9 + wake.y * 0.35;
       vec3 tint = mix( CYAN, mix( PINK, vec3( 0.42, 0.08, 1.0 ), 0.5 ), step( 0.62, t.b ) );
-      emit += tint * some * ( line( thin, 0.007, max( pix, 0.005 ) ) * ( 0.55 + 6.0 * on ) + exp( -w * 11.0 ) * ( 0.02 + 0.16 * on ) * ( 1.0 - smoothstep( 0.2, ${TRACE_REACH.toFixed(2)}, w ) ) );
+      emit += tint * some * ( line( thin, 0.007, max( pix, 0.005 ) ) * ( 0.55 - 0.3 * lit + 6.0 * on ) + exp( -w * 11.0 ) * ( 0.02 + 0.16 * on ) * ( 1.0 - smoothstep( 0.2, ${TRACE_REACH.toFixed(2)}, w ) ) );
     }
+    // paths in a park: moss that glows along both edges, in waves
+    float path = q * ( 1.0 - smoothstep( -11.0, -7.0, d.r ) ) * smoothstep( -2.6, -0.1, d.g ) * step( d.b, -1.0 );
+    emit += path * TEAL * ( line( d.g + 0.12, 0.024, f.g ) * ( 0.5 + 1.2 * mid.b ) + 0.16 * exp( d.g * 1.7 ) ) * ( 0.65 + 0.35 * sin( p.x * 0.31 + p.y * 0.23 - uTime * 0.7 ) );
     gAlb += alb * walk; gRough = mix( gRough, rough, walk ); gN += ( a.rg - 0.5 ) * ( 0.9 - 0.4 * slab ) * ( 1.0 - kerb ) * walk; gEmit += emit * walk; high = a.a;
   }
   if ( lawn > 0.0 ) {
+    // Blades finer than a pixel would twinkle with every step of the camera: a little softer than sharp, and from afar only what they give together.
+    gDx *= 1.7; gDy *= 1.7; float near = 1.0 - smoothstep( 0.004, 0.014, pix );
     vec4 a = fine( p, ${layer(FINE.grass)} ); float bare = smoothstep( 0.6, 0.85, big.r );
-    vec3 alb = mix( vec3( 0.016, 0.034, 0.02 ), vec3( 0.034, 0.029, 0.024 ), bare ) * ( 0.2 + 1.5 * a.b ) * ( 0.4 + 0.6 * big.g + 0.6 * mid.r );
+    vec3 alb = mix( vec3( 0.016, 0.034, 0.02 ), vec3( 0.034, 0.029, 0.024 ), bare ) * mix( 0.95, 0.2 + 1.5 * a.b, 0.4 + 0.6 * near ) * ( 0.4 + 0.6 * big.g + 0.6 * mid.r );
     // it shines a little by itself, in waves that walk over the lawn
-    float wave = 0.5 + 0.5 * sin( p.x * 0.11 + p.y * 0.07 + big.g * 9.0 - uTime * 0.5 ), tip = smoothstep( 0.55, 0.95, a.a );
-    gEmit += lawn * q * TEAL * ( 1.0 - bare ) * ( tip * ( 0.004 + 0.07 * wave * wave * smoothstep( 0.5, 0.95, mid.g ) ) + 0.7 * smoothstep( 0.965, 0.99, mid.b ) * smoothstep( 0.8, 1.0, a.a ) * wave );
-    gAlb += alb * lawn; gRough = mix( gRough, 0.85, lawn ); gN += ( a.rg - 0.5 ) * 1.3 * lawn; pool *= 1.0 - lawn;
+    float wave = 0.5 + 0.5 * sin( p.x * 0.11 + p.y * 0.07 + big.g * 9.0 - uTime * 0.5 ), tip = pow( max( smoothstep( 0.3, 1.0, a.a ), 0.0 ), 1.6 ) * ( 0.55 + 0.45 * mid.g );
+    // deep in a park more of it, and flowers of light in drifts
+    float park = ( 1.0 - smoothstep( -13.0, -5.0, d.r ) ), drift = smoothstep( 0.55, 0.9, mid.r * 0.6 + big.b * 0.4 );
+    gEmit += lawn * q * TEAL * ( 1.0 - 0.8 * bare ) * ( tip * ( 0.004 + ( 0.07 + 0.12 * park ) * wave * wave * smoothstep( 0.5 - 0.25 * park, 0.95, mid.g ) + 0.03 * park ) + 0.7 * smoothstep( 0.965, 0.99, mid.b ) * mix( 0.05, smoothstep( 0.8, 1.0, a.a ), near ) * wave );
+    // moonlight and the glow of the sky on the grass, so that the woods are dim and not black, and moss that creeps from the paths into the lawn
+    gEmit += lawn * park * alb * vec3( 0.3, 1.0, 1.15 ) * ( 0.8 + 1.2 * drift ) + lawn * q * park * TEAL * exp( - max( d.g, 0.0 ) * 1.1 ) * ( 0.03 + 0.05 * a.b + 0.04 * tip );
+    gEmit += lawn * q * park * drift * mix( 0.03, smoothstep( 0.86, 0.97, a.a ), near ) * mix( vec3( 0.05, 0.55, 1.0 ), vec3( 0.75, 0.12, 1.0 ), smoothstep( 0.4, 0.6, big.r ) ) * ( 0.35 + 0.65 * wave );
+    gAlb += alb * lawn; gRough = mix( gRough, 0.85, lawn ); gN += ( a.rg - 0.5 ) * ( 0.35 + 0.95 * near ) * lawn; pool *= 1.0 - lawn;
   }
   // the edge above the water is covered with a stone
   float bank = cover( d.b + 0.35, f.b ); gAlb = mix( gAlb, vec3( 0.13 ), bank ); gRough = mix( gRough, 0.36, bank ); pool *= 1.0 - bank;
   // water in the joints and over everything that lies deep enough
   gRough = mix( gRough, 0.16, ( 1.0 - lawn ) * ( 1.0 - smoothstep( 0.2, 0.5, high ) ) * 0.7 );
-  gAlb *= 1.0 - 0.55 * pool; gN *= 1.0 - pool; gRough = mix( gRough, 0.035, pool );
+  #if LEVEL > 1
+  if ( pool > 0.1 && gFar < 16.0 ) gWave += ( drops( p, 0.52, 0.9 ) + drops( p.yx + 3.7, 0.37, 0.7 ) ) * 0.3 * pool * ( 1.0 - smoothstep( 7.0, 16.0, gFar ) );
+  #endif
+  gAlb *= 1.0 - 0.55 * pool; gN *= 1.0 - pool; gRough = mix( gRough, 0.012, pool );
   gEmit += gAlb * light * 1.7;
   #if LEVEL == 0
   // the sky that the better levels get from their environment map
@@ -172,15 +259,27 @@ void ground() {
 
 const SHEEN = /* glsl */`
 {
-  vec3 eye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ); vec3 up = normalize( vec3( gN.x, 1.0, gN.y ) );
-  float shine = ( 0.04 + 0.96 * pow( 1.0 - saturate( dot( up, eye ) ), 4.0 ) ) * pow( 1.0 - gRough, 2.0 ) * 1.3;
+  vec3 eye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ); vec3 up = normalize( vec3( gN.x + gWave.x, 1.0, gN.y + gWave.y ) );
+  float shine = ( 0.04 + 0.96 * pow( 1.0 - saturate( dot( up, eye ) ), 4.0 ) ) * pow( 1.0 - saturate( gRough ), 2.0 ) * 1.3;
   vec3 seen = city( vP.xz, eye, 5.0 + gFar * 0.35 );
+  // Where no houses are in the mirror, on phones and on ground that lies higher or lower than the feet, still water would show nothing but bright sky and haze
+  // around the lamps, as pale as spilt milk.
+  float still = LEVEL > 1 ? max( 0.75, 1.0 - smoothstep( 0.02, 0.2, gRough ) ) : 1.0 - smoothstep( 0.02, 0.2, gRough ); seen = ( seen - fogColor * ( 1.9 - 1.2 * eye.y ) * 0.7 * still ) * ( 1.0 - 0.45 * still );
   #if LEVEL > 0
   // the mirror lies where the player stands: a slope of more than a few in a hundred would show something wrong
-  vec4 m = mirror( ( viewMatrix * vec4( up.x, 0.0, up.z, 0.0 ) ).xz * vec2( 0.05, 0.09 ), gRough ); m.a *= 1.0 - smoothstep( 0.025, 0.08, abs( vP.y - uFloor ) / max( gFar, 1.0 ) );
+  vec2 at = vMir.xy / vMir.w + ( viewMatrix * vec4( up.x, 0.0, up.z, 0.0 ) ).xz * vec2( 0.05, 0.09 ); vec4 m = mirror( at, gRough ); m.a *= 1.0 - smoothstep( 0.025, 0.08, abs( vP.y - uFloor ) / max( gFar, 1.0 ) );
+  #if LEVEL > 1
+  // signs and lamps are drawn out to long soft streaks, as on every wet street; many of them together stay coloured and never turn into a white sheet
+  vec3 streak = vec3( 0.0 ); for ( int i = 1; i < 5; i ++ ) { vec2 o = vec2( 0.0, 0.026 * float( i ) + 0.004 * float( i * i ) ); streak += max( image( at + o, 2.8 ).rgb + image( at - o, 2.8 ).rgb - 2.4, 0.0 ) * ( 0.5 - 0.1 * float( i ) ); }
+  m.rgb += streak * 0.2 / ( 1.0 + 0.6 * ( streak.r + streak.g + streak.b ) );
+  #endif
   seen = mix( seen, LEVEL > 1 ? m.rgb : seen + m.rgb, m.a );
   #endif
   outgoingLight += seen * shine;
+  #if LEVEL > 0
+  // The moon is in the mirror already. A second time, as the highlight of a lamp, it would lie on wet stone as a white patch of several metres.
+  outgoingLight -= reflectedLight.directSpecular - lamps;
+  #endif
 }
 #include <opaque_fragment>`;
 
@@ -195,6 +294,8 @@ export function groundMaterial(level: Level, u: Uniforms, surf: IUniform): MeshS
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max( gRough, 0.12 );')
       .replace('#include <normal_fragment_maps>', level ? 'normal = normalize( normal + ( viewMatrix * vec4( gN.x, 0.0, gN.y, 0.0 ) ).xyz );' : '')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
+      // what shines on the ground before the moon is counted
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', 'vec3 lamps = reflectedLight.directSpecular;\n#if ( NUM_DIR_LIGHTS > 0 )'))
       .replace('#include <opaque_fragment>', SHEEN);
   };
   mat.customProgramCacheKey = () => `pk-ground-${level}`;
@@ -208,7 +309,7 @@ export const waterMaterial = (level: Level, u: Uniforms) => new ShaderMaterial({
   uniforms: { ...u, uSurf: { value: null }, fogColor: { value: new Color() }, fogDensity: { value: 0 } }, fog: true,
   vertexShader: `attribute float aOpen; varying float vOpen, vFogDepth; varying vec3 vEye; ${VERTEX(level).pars}
     void main() { ${VERTEX(level).main} vOpen = aOpen; vEye = cameraPosition - ( modelMatrix * vec4( position, 1.0 ) ).xyz; ${PROJECT} vFogDepth = -mvPosition.z; }`,
-  fragmentShader: `uniform vec3 fogColor; uniform float fogDensity; varying float vOpen, vFogDepth; varying vec3 vEye; varying vec3 vP; varying vec2 vAt;
+  fragmentShader: `uniform vec3 fogColor; uniform float fogDensity; varying float vOpen, vFogDepth; varying vec3 vEye; varying vec3 vP; varying vec2 vAt; uniform mat4 uReflMatrix;
     #define saturate( a ) clamp( a, 0.0, 1.0 )
     ${COMMON(level)}${SURFACE}
     void main() {
@@ -216,12 +317,22 @@ export const waterMaterial = (level: Level, u: Uniforms) => new ShaderMaterial({
       if ( vOpen < 0.5 && bank > 0.4 ) discard;
       float far = length( vEye ); vec3 eye = vEye / far;
       vec2 n = fine( p + vec2( 0.5, 0.2 ) * uTime, 1.0, 1.0 / 23.0 ).rg + fine( p.yx - vec2( 0.3, 0.45 ) * uTime, 1.0, 1.0 / 9.0 ).rg - 1.0;
-      vec3 up = normalize( vec3( n.x * 0.35, 1.0, n.y * 0.35 ) ); float shine = 0.03 + 0.97 * pow( 1.0 - saturate( dot( up, eye ) ), 4.0 );
-      vec3 seen = city( p + n * 5.0, eye, 16.0 );
+      // more than real water would show from above: the river carries the light of the city
+      vec3 up = normalize( vec3( n.x * 0.3, 1.0, n.y * 0.3 ) ); float shine = 0.2 + 0.55 * pow( 1.0 - saturate( dot( up, eye ) ), 3.0 );
+      // where the ray that leaves the water passes the lamps and signs behind it; the waves draw them out to long streaks
+      float flat2 = max( length( eye.xz ), 0.02 ), slope = max( eye.y / flat2, 0.035 ); vec2 dir = -eye.xz / flat2, over = vec2( -dir.y, dir.x ) * n.x * 7.0;
+      vec3 streak = vec3( 0.0 ); float high = 1.6 + n.y * 1.4;
+      for ( int i = 0; i < ( LEVEL > 0 ? 6 : 3 ); i ++ ) { streak += glowAt( p + over + dir * min( high / slope, 150.0 ) ); high *= LEVEL > 0 ? 1.62 : 2.6; }
+      // many lamps together stay coloured and never turn into a white sheet
+      streak *= LEVEL > 0 ? 0.36 : 0.4; float sum = dot( streak, vec3( 0.3, 0.5, 0.2 ) ); streak = max( mix( vec3( sum ), streak, 1.7 ), 0.0 ) / ( 1.0 + 1.5 * sum );
+      vec3 seen = fogColor * ( 1.5 - 0.9 * eye.y );
       #if LEVEL > 0
-      vec4 m = mirror( ( viewMatrix * vec4( up.x, 0.0, up.z, 0.0 ) ).xz * vec2( 0.16, 0.34 ), 0.24 ); seen = mix( seen, LEVEL > 1 ? m.rgb : seen + m.rgb, m.a );
+      // The mirror lies at the feet of the player and the river below them: look up what stands some 40 metres behind this place instead of the place itself.
+      vec3 far3 = vec3( p.x, vP.y - uFloor, p.y ) + vec3( dir.x, slope, dir.y ) * 40.0; vec4 q4 = uReflMatrix * vec4( far3, 1.0 );
+      vec4 m = mirror( q4.xy / max( q4.w, 0.01 ) + n * vec2( 0.012, 0.035 ), 0.12 ); seen = mix( seen, LEVEL > 1 ? m.rgb * 1.15 : seen + m.rgb, m.a );
       #endif
-      vec3 c = vec3( 0.002, 0.007, 0.014 ) + glowAt( p ) * vec3( 0.01, 0.03, 0.035 ) + seen * shine * 0.95;
+      seen += streak; float glint = smoothstep( 0.62, 0.8, fine( p * 1.7 + n * 0.8 - uTime * 0.22, 0.0, 1.0 / 6.0 ).b * 0.6 + n.x * 0.5 + 0.25 );
+      vec3 c = vec3( 0.002, 0.009, 0.018 ) + glowAt( p ) * vec3( 0.03, 0.07, 0.08 ) + seen * shine * ( 0.85 + 1.1 * glint );
       // light that dances where the water touches the wall
       c += loud( p ) * CYAN * 0.12 * exp( min( bank, 0.0 ) * 1.6 ) * smoothstep( 0.05, 0.3, n.x + n.y );
       gl_FragColor = vec4( mix( c, fogColor, 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ) ), 1.0 );
@@ -268,7 +379,7 @@ export const borderMaterial = (u: Uniforms) => new ShaderMaterial({
       // hexagons: the nearer one of two shifted nets
       vec2 q = vWall / 1.15, s = vec2( 1.0, 1.7320508 ), a = mod( q, s ) - s * 0.5, b = mod( q - s * 0.5, s ) - s * 0.5, h = dot( a, a ) < dot( b, b ) ? a : b, id = q - h, t = abs( h );
       float e = 0.5 - max( t.x, dot( t, vec2( 0.5, 0.8660254 ) ) ), w = max( fwidth( q.x ), fwidth( q.y ) ), rnd = fract( sin( dot( floor( id * 2.0 + 0.5 ), vec2( 12.99, 78.23 ) ) ) * 43758.5 );
-      float net = clamp( ( 0.02 - e ) / w + 0.5, 0.0, 1.0 ) * min( 1.0, 0.04 / w ), ring = exp( -6.0 * abs( fract( d * 0.09 - uTime * 0.35 ) - 0.5 ) ), cell = pow( 0.5 + 0.5 * sin( uTime * ( 0.6 + rnd ) + rnd * 40.0 ), 6.0 );
+      float net = clamp( ( 0.02 - e ) / w + 0.5, 0.0, 1.0 ) * min( 1.0, 0.04 / w ), ring = exp( -6.0 * abs( fract( d * 0.09 - uTime * 0.35 ) - 0.5 ) ), cell = pow( max( 0.5 + 0.5 * sin( uTime * ( 0.6 + rnd ) + rnd * 40.0 ), 0.0 ), 6.0 );
       vec3 c = mix( CYAN, PINK, smoothstep( 1.0, 9.0, vP.y - uMe.y + 2.0 * rnd ) );
       gl_FragColor = vec4( c * near * near * 0.6 * ( net * ( 0.5 + 1.6 * ring ) + 0.05 + 0.16 * cell * smoothstep( 0.0, 0.2, e ) + 0.5 * exp( -40.0 * e * e ) * ring * 0.3 ), 1.0 );
     }`,

@@ -1,14 +1,19 @@
 import { gamepads } from '@/game/input/gamepads';
 
-/** What is wanted at the moment: to the right, ahead (both -1 to 1), and how. */
-export interface Intent { right: number; ahead: number; run: boolean; jump: boolean }
-export type Command = 'jump' | 'use' | 'view' | 'leave';
+/** What is wanted at the moment: to the right, ahead and, for whoever can fly, up (all -1 to 1), and how. */
+export interface Intent { right: number; ahead: number; up: number; run: boolean; jump: boolean }
+export type Command = 'jump' | 'use' | 'view' | 'map' | 'figure' | 'leave' | 'cheats';
 
-const MOVES: Readonly<Record<string, readonly [right: number, ahead: number]>> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', Escape: 'leave' };
-const PAD: readonly (readonly [button: number, does: Command])[] = [[0, 'jump'], [2, 'use'], [3, 'view'], [9, 'leave']];
+export const MOVES: Readonly<Record<string, readonly [right: number, ahead: number]>> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyC: 'figure', Escape: 'leave' };
+const PAD: readonly (readonly [button: number, does: Command])[] = [[0, 'jump'], [2, 'use'], [3, 'view'], [4, 'cheats'], [5, 'figure'], [8, 'map'], [9, 'leave']];
 /** Radians for a pixel of the mouse and of a finger, and in a second with the stick; pixels a finger moves for full speed; share of a stick that is nothing. */
 const MOUSE = 0.0023, FINGER = 0.0055, STICK = 2.8, SWAY = 56, DEAD = 0.16;
+
+/** A stick without the part in its middle that is nothing. */
+export const stick = (x = 0, y = 0): [number, number] => { const r = Math.hypot(x, y), k = Math.max(0, r - DEAD) / (1 - DEAD) / (r || 1); return [x * k, y * k]; };
+/** The buttons that are down at the moment, on whichever controller. */
+export const heldButtons = (): Set<number> => new Set(gamepads().flatMap((g) => g.buttons.flatMap((b, i) => (b.pressed ? [i] : []))));
 
 /**
  * Mouse, keyboard, controller and fingers in the open world. The fight has an input of its own, which knows buttons only; walking and looking
@@ -23,7 +28,10 @@ export class WorldInput {
   private drag = false;
   private walk: { id: number; x: number; y: number; right: number; ahead: number } | null = null;
   private look: { id: number; x: number; y: number } | null = null;
+  private lift: { id: number; up: number } | null = null;
   private pressed = new Set<number>();
+  private deaf = false;
+  private caught = false;
   private off = new AbortController();
 
   constructor(private readonly area: HTMLElement) {
@@ -34,31 +42,48 @@ export class WorldInput {
     area.addEventListener('pointerdown', (e) => this.down(e), on); addEventListener('pointermove', (e) => this.move(e), on);
     for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, (e) => this.up(e), on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); }, on);
+    // the mouse is caught some time after it has been asked for: meanwhile something may have come to lie over the world
+    document.addEventListener('pointerlockchange', () => { if (this.deaf && document.pointerLockElement === this.area) { this.caught = true; document.exitPointerLock(); } }, on);
   }
 
   give(c: Command) { if (c === 'jump') this.jump = true; else this.onCommand?.(c); }
-  release() { this.held.clear(); this.jump = this.drag = false; this.walk = this.look = null; }
+  /** A finger on one of the buttons for flying, up (1) or down (-1), until it is lifted. */
+  climb(up: number, id: number) { if (!this.deaf) this.lift = { id, up }; }
+  release() { this.held.clear(); this.jump = this.drag = false; this.walk = this.look = this.lift = null; }
+
+  /** While something lies over the world nothing here is meant for it. Whatever is held at that moment is let go, and a button that is still held afterwards has not been pressed again. */
+  mute(on: boolean) {
+    if (on === this.deaf) return;
+    this.release(); this.deaf = on; this.yaw = this.pitch = this.stick.right = this.stick.ahead = this.stick.up = 0; this.stick.run = false; this.pressed = heldButtons();
+    if (on) { this.caught = document.pointerLockElement === this.area; if (this.caught) document.exitPointerLock(); } else if (this.caught) this.catch();
+  }
 
   private key(e: KeyboardEvent, down: boolean) {
+    if (this.deaf) return;
     // a key that is let go is let go, whatever else is held; and while Cmd is held a Mac does not tell about the others
     if (!down && e.key === 'Meta') this.held.clear();
     if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
     const c = COMMANDS[e.code], shift = e.code.startsWith('Shift');
     if (!c && !shift && !MOVES[e.code]) return;
-    e.preventDefault(); // a button that has the focus is not meant
+    // a button that has the focus is not meant, except in a panel that lies over the world; it is pressed when the key is let go
+    const theirs = c === 'jump' && !!(e.target as Element | null)?.closest?.('[data-modal]');
+    if (!theirs) e.preventDefault();
     if (!down) { this.held.delete(e.code); return; }
-    if (c && !e.repeat) this.give(c); else if (!c) this.held.add(e.code);
+    if (theirs) return;
+    this.held.add(e.code); if (c && !e.repeat) this.give(c);
   }
+  /** Where the mouse cannot be caught it turns the view while it is held. */
+  private catch() { try { void Promise.resolve(this.area.requestPointerLock()).catch(() => undefined); } catch { /* not offered */ } }
   private down(e: PointerEvent) {
+    if (this.deaf) return;
     if (e.pointerType !== 'touch') {
       if (e.button) return;
-      this.drag = true;
-      // where the mouse cannot be caught it turns the view while it is held
-      try { void Promise.resolve(this.area.requestPointerLock()).catch(() => undefined); } catch { /* not offered */ }
+      this.drag = true; this.catch();
     } else if (e.clientX < innerWidth * 0.45 && !this.walk) this.walk = { id: e.pointerId, x: e.clientX, y: e.clientY, right: 0, ahead: 0 };
     else if (!this.look) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
   private move(e: PointerEvent) {
+    if (this.deaf) return;
     const { walk, look } = this;
     if (e.pointerId === walk?.id) { walk.right = (e.clientX - walk.x) / SWAY; walk.ahead = (walk.y - e.clientY) / SWAY; } else if (e.pointerId === look?.id) {
       this.yaw -= (e.clientX - look.x) * FINGER; this.pitch -= (e.clientY - look.y) * FINGER; look.x = e.clientX; look.y = e.clientY;
@@ -68,16 +93,18 @@ export class WorldInput {
       this.yaw -= leap(e.movementX) * MOUSE; this.pitch -= leap(e.movementY) * MOUSE;
     }
   }
-  private up(e: PointerEvent) { if (e.pointerId === this.walk?.id) this.walk = null; else if (e.pointerId === this.look?.id) this.look = null; else if (e.pointerType !== 'touch') this.drag = false; }
+  private up(e: PointerEvent) { if (e.pointerId === this.walk?.id) this.walk = null; else if (e.pointerId === this.look?.id) this.look = null; else if (e.pointerId === this.lift?.id) this.lift = null; else if (e.pointerType !== 'touch') this.drag = false; }
 
   /** To be called once in every picture: controllers have no events. Returns how far the view has been turned since the last time. */
   poll(dt: number): { yaw: number; pitch: number } {
-    this.stick.right = this.stick.ahead = 0; this.stick.run = false;
+    this.stick.right = this.stick.ahead = this.stick.up = 0; this.stick.run = false;
+    if (this.deaf) return { yaw: 0, pitch: 0 };
     const now = new Set<number>();
     for (const g of gamepads()) {
       // only a known device tells what its other axes are; elsewhere they can be pedals, which rest at -1
-      const [x = 0, y = 0, right = 0, down = 0] = g.axes, [u, v] = g.mapping === 'standard' ? [right, down] : [0, 0], live = (a: number, b: number) => Math.max(0, Math.hypot(a, b) - DEAD) / (1 - DEAD) / (Math.hypot(a, b) || 1), k = live(x, y), l = live(u, v);
-      this.stick.right += x * k; this.stick.ahead -= y * k; this.yaw -= u * l * STICK * dt; this.pitch -= v * l * STICK * 0.7 * dt;
+      const [x, y] = stick(g.axes[0], g.axes[1]), [u, v] = g.mapping === 'standard' ? stick(g.axes[2], g.axes[3]) : [0, 0];
+      this.stick.right += x; this.stick.ahead -= y; this.yaw -= u * STICK * dt; this.pitch -= v * STICK * 0.7 * dt;
+      this.stick.up += Number(!!g.buttons[0]?.pressed) - Number(!!g.buttons[1]?.pressed);
       if (g.buttons[7]?.pressed || g.buttons[10]?.pressed) this.stick.run = true;
       for (const [b, c] of PAD) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
     }
@@ -86,7 +113,7 @@ export class WorldInput {
     this.yaw = this.pitch = 0;
     return turned;
   }
-  private readonly stick = { right: 0, ahead: 0, run: false };
+  private readonly stick = { right: 0, ahead: 0, up: 0, run: false };
 
   /** For the next step. A jump is only given once, and never lost between two steps. */
   intent(): Intent {
@@ -94,7 +121,8 @@ export class WorldInput {
     for (const k of this.held) { const m = MOVES[k]; if (m) { right += m[0]; ahead += m[1]; } }
     const jump = this.jump, far = this.walk ? Math.hypot(this.walk.right, this.walk.ahead) > 1.25 : false;
     this.jump = false;
-    return { right, ahead, jump, run: this.stick.run || far || this.held.has('ShiftLeft') || this.held.has('ShiftRight') };
+    const up = this.stick.up + (this.lift?.up ?? 0) + Number(this.held.has('Space')) - Number(this.held.has('KeyC'));
+    return { right, ahead, up, jump, run: this.stick.run || far || this.held.has('ShiftLeft') || this.held.has('ShiftRight') };
   }
 
   dispose() { this.off.abort(); this.release(); if (document.pointerLockElement === this.area) document.exitPointerLock(); }

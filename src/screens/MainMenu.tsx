@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useNavigation } from 'react-router';
 import { cinematics, useLiveMenu } from '@/app/liveMenu';
 import { canFullscreen, toggleFullscreen } from '@/app/platform';
 import { Backdrop } from '@/components/ui/Backdrop';
@@ -20,6 +20,7 @@ import { LOGO_TAPS_NEEDED, nextLogoTapCount } from '@/app/logoTap';
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
+  { id: 'berlin', to: '/berlin', name: 'Berlin', sub: 'Nachtspaziergang mit fünfzehn Gegnern', mood: 'arenas' },
   { id: 'story', to: '/story', name: 'Story Mode', sub: 'Das verschwundene Rednerpult', mood: 'story' },
   { id: 'training', to: '/training', name: 'Training', sub: 'Klausurtagung mit Trefferzonen', mood: 'training' },
   { id: 'characters', to: '/kandidaten', name: 'Character Select', sub: 'Kandidatenliste, Outfits, Techniken', mood: 'fighters' },
@@ -27,17 +28,18 @@ const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood:
   { id: 'online', to: '/online', name: 'Online', sub: 'Privater Raum mit Code', mood: 'quiet' },
   { id: 'settings', to: '/einstellungen', name: 'Settings', sub: 'Grafik, Ton, Steuerung', mood: 'quiet' },
 ];
+type Item = (typeof ITEMS)[number];
 
 /** What the pointer or the focus rests on decides what the stage shows. A quick sweep across the list sets nothing off, and neither does the focus a screen begins with. */
-function useMood(): [Mood, (m: Mood | null, focus?: boolean) => void] {
-  const [mood, set] = useState<Mood>('home'), timer = useRef(0), born = useRef(0);
+function useShown(): [Item | null, (m: Item | null, focus?: boolean) => void] {
+  const [shown, set] = useState<Item | null>(null), timer = useRef(0), born = useRef(0);
   useEffect(() => { born.current = performance.now(); return () => clearTimeout(timer.current); }, []);
-  const want = useCallback((m: Mood | null, focus = false) => {
+  const want = useCallback((m: Item | null, focus = false) => {
     if (focus && (!born.current || performance.now() - born.current < 500)) return;
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => set(m ?? 'home'), m ? 170 : 2400);
+    timer.current = window.setTimeout(() => set(m), m ? 170 : 2400);
   }, []);
-  return [mood, want];
+  return [shown, want];
 }
 /** True once `on` has held for `ms`. */
 function useHeld(on: boolean, ms: number): boolean {
@@ -48,11 +50,14 @@ function useHeld(on: boolean, ms: number): boolean {
 
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
-  const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
+  const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
   useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled !== false && !sessionStorage.getItem('pk-visit')) { sessionStorage.setItem('pk-visit', '1'); sendStat('visit'); } }); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
-  useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
+  /** What was chosen is taken back: the blow of its plate takes a moment, and Berlin has to be fetched after that. */
+  const activating = useRef(false), timers = useRef<number[]>([]), callOff = useCallback(() => { timers.current.forEach(clearTimeout); activating.current = false; setPress(-1); }, []);
+  useEffect(() => callOff, [callOff]);
+  useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else if (activating.current || waiting) { callOff(); void go('/menue', { replace: true }); } else void go('/'); }, [go, waiting, callOff]));
   // a layout effect: the menu must not flash up before the opening
   useLayoutEffect(() => { cinematics.open(); }, []);
   useEffect(() => {
@@ -72,7 +77,7 @@ export function MainMenu() {
   const open = (to: string) => {
     if (to === '/training') { setMode('training'); void go('/auswahl'); } else void go(to);
   };
-  const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), activating = useRef(false), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
+  const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
   useEffect(() => { fxRef.current?.transfer(prevSel.current, sel); prevSel.current = sel; }, [sel]);
   // A confirmed item meets the real actions here. Buttons call this directly, so
   // navigation never depends on an event listener surviving the opening remount;
@@ -105,8 +110,10 @@ export function MainMenu() {
       navigated = true;
       try { open(ITEMS[i].to); } catch { activating.current = false; setPress(-1); }
     };
-    window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160);
-    window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600);
+    timers.current = [
+      window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160),
+      window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600),
+    ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig]);
   useEffect(() => {
@@ -127,10 +134,11 @@ export function MainMenu() {
           {canFullscreen() && <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t('Vollbild umschalten')} onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}
         </div>
       </div>
-      <StageCaption mood={mood} />
-      <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
+      {/* the arena in front of the Reichstag stands in for the open world, but is not what it is called */}
+      {shown?.id !== 'berlin' ? <StageCaption mood={mood} /> : live && <div className="caption" style={{ '--accent': 'var(--color-signal)' } as React.CSSProperties} aria-hidden="true"><span className="title metal block">{t('Berlin-Mitte')}</span><span className="label block">{t(shown.sub)}</span></div>}
+      <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel, '--n': ITEMS.length } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {ITEMS.map((m, i) => (
-          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => activate(m.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m.mood); } }} onFocus={() => { setSel(i); want(m.mood, true); }} data-autofocus={i ? undefined : ''}>
+          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => activate(m.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m); } }} onFocus={() => { setSel(i); want(m, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
         ))}

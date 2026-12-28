@@ -32,6 +32,18 @@ Bis 0.5.1 stammten die Hände aus einem Körper des MakeHuman-Teams über [Human
 
 Einordnung der Modelle: **satirische Karikaturen**, keine lizenzierten Abbilder. Rechte an der Abbildung der Personen sind nicht eingeholt (siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
 
+## Fertige Helden
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `assets/heroes/*` – `viktoria`, `baer`, `drache` (3 GLB) | erfundene Figuren. Körper, Haut, Augen und Zähne: MakeHuman-Team, Quellen wie unter „Nicht mehr ausgeliefert“ | Körper CC0 1.0; alles Übrige eigener Inhalt | Körper geformt und vereinfacht; Gewand, Rüstung, Haar, Flügel, Fell, Schuppen, Hörner, Schweif und Bilder selbst gebaut und gemalt (`tools/characters/heroes/<id>.py`) |
+| `assets/heroes/*` – `elfe` (1 GLB) | Körper und Anzug wie oben; Haar `elvs_hazel_hair` von Elvaerwyn, Stiefel `mindfront_shoes_biker_boots_female` von Mindfront | Körper und Anzug CC0 1.0; **Haar und Stiefel CC BY** | wie oben; Teile angepasst und neu gefärbt, Schaltkreise und Leuchten selbst gemalt |
+| `assets/heroes/*` – `vampir` (1 GLB) | Körper wie oben; Haar `elvs_50s_updo` von Elvaerwyn, Stiefel `punkduck_riding_boots` von punkduck, Handschuhe `toigo_gloves_medium` von Margaret Toigo | Körper und Handschuhe CC0 1.0; **Haar und Stiefel CC BY** | wie oben; Mantel, Weste, Spitze und Schmuck selbst gebaut |
+| `assets/heroes/*` – `cyborg` (1 GLB) | Körper wie oben; Haar `elvs_maxwell_hair` von Elvaerwyn, Stiefel `mindfront_shoes_biker_boots_male` und Haut `mindfront_aksel_skin` von Mindfront, Hose `cortu_cargo_pants` von Cortu | Körper, Haut und Hose CC0 1.0; **Haar und Stiefel CC BY** | wie oben; Maschinenteile und Mantel selbst gebaut |
+| `assets/heroes/CREDITS.txt` | Nennung der Urheber mit Titel, Lizenz, Adresse und Änderungen, wie CC BY es verlangt | eigener Text | muss bei jedem neuen Teil unter CC BY ergänzt werden |
+
+Die Teile stammen aus den Sammlungen der [MakeHuman Community](https://files.makehumancommunity.org/asset_packs/) (`hair02`, `shoes03`, `gloves01`, `skins02`), geladen am 28.12.2026. In den Dateien der Stiefel steht „CC BY 4.0“, in denen von Elvaerwyn „CC BY“ ohne Version.
+
 ## Texturen
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
@@ -64,13 +76,15 @@ Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/audio/*` (58 MP3: Instrumente der Musik, Geräusche, Orte, Rufe) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
+| `assets/audio/*` (74 MP3: Instrumente der Musik, Geräusche, Orte, Rufe und 16 Klänge der Stadt, `city_*.mp3`) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`, die Klänge der Stadt in `src/game/audio/city.ts`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
+
+Die 16 Klänge der Stadt sind Wind, Regen auf Stein und auf Laub, ferner Verkehr, Menschenmenge, Wasser, Neon, Imbiss, Rotor, ein vorbeifahrendes Auto, Sirene, Straßenbahn, eine Bahnhofsdurchsage, Tauben, der Knall eines Feuerwerks und sein Knistern. Auch die Durchsage ist errechnet und keine aufgenommene Stimme. Ihre Dateien entstanden am 28.12.2026 nach Angabe des Erbauers mit denselben Schritten wie im Werkzeug, aber über die laufende Seite; `npm run assets:sounds` selbst lief dafür nicht.
 
 ## Menübilder und Symbole
 
 | Dateien | Herkunft | Lizenz |
 | --- | --- | --- |
-| `assets/ui/*` (Porträts, Arenen, Titelbild, Figurengruppen `cast_bosses` und `cast_group`) | Aufnahmen aus dem eigenen Spiel, `npm run assets:previews` | eigener Inhalt, abgebildete Figuren wie oben |
+| `assets/ui/*` (Porträts, Arenen, Titelbild, Figurengruppen `cast_bosses` und `cast_group`, Bilder der fertigen Helden `hero_*`) | Aufnahmen aus dem eigenen Spiel, `npm run assets:previews` | eigener Inhalt, abgebildete Figuren wie oben. Die Bilder der Helden zeigen bei `elfe`, `vampir` und `cyborg` auch Haar und Stiefel unter CC BY; ihre Urheber stehen in `assets/heroes/CREDITS.txt` |
 | `brand/logo.png.b64` (Build erzeugt `assets/ui/logo.<hash>.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldene Faust, rote Sprechblase mit Parlamentsgebäude, Schriftzug „POLITICAL KOMBAT“); als transparent ausgeschnittenes PNG (ohne Hintergrund) im Spiel eingesetzt | eigener Inhalt, KI-Werkzeug und dessen Bedingungen wie bei den Figurenmodellen noch zu dokumentieren |
 | `brand/logo-wide.png.b64` (Build erzeugt `assets/ui/logo-wide.<hash>.png`) | KI-generiert am 27.12.2026, breite Banner-Fassung des Logos (Parlament und goldene Faust links, Schriftzug in einer Zeile); schwarz ausgeschnitten als transparentes PNG, kleines Eck-Logo im Hauptmenü | eigener Inhalt, KI-Werkzeug wie oben |
 | `brand/icon-*.png.b64` (Build erzeugt `icons/*.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldenes P, rotes K, gelber Blitz auf Schwarz); weiße Ecken schwarz gefüllt, daraus 192/512/maskable/Apple-Touch/Favicon erzeugt. Ersetzt die selbst gezeichneten Symbole aus `tools/render-icons.mjs` | eigener Inhalt, KI-Werkzeug wie oben |
@@ -94,8 +108,27 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 
 | Bestandteil | Herkunft und Lizenz |
 | --- | --- |
-| Weltstücke unter `public/assets/world` (Gebäude, Gelände, Straßen, Wasser, Bäume, Laternen, Stadtmöbel) | Geoportal Berlin (gdi.berlin.de): 3D-Gebäudemodelle LoD2, Geländemodell DGM1, Straßenbefahrung 2014, Baumbestand, öffentliche Beleuchtung, Gewässerkarte, Grünanlagen, Detailnetz, Reale Nutzung 2021. Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), keine Pflicht zur Namensnennung. Abgerufen am 28.12.2026, umgewandelt mit `tools/world/build.mjs` |
-| Fassaden, Neonschilder, Hologramme, Himmel, Wahrzeichen | `src/world/view/city`, selbst geschrieben; keine Marken, keine fremden Bilder |
+| Weltstücke unter `public/assets/world` (`assets/world/*.bin` und `assets/world/manifest.json`: Gebäude, Gelände, Straßen, Wasser, Bäume, Laternen, Stadtmöbel) | Geoportal Berlin (gdi.berlin.de): 3D-Gebäudemodelle LoD2, Geländemodell DGM1, Straßenbefahrung 2014, Baumbestand, öffentliche Beleuchtung, Gewässerkarte, Grünanlagen, Detailnetz, Reale Nutzung 2021. Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), keine Pflicht zur Namensnennung. Abgerufen am 28.12.2026, umgewandelt mit `tools/world/build.mjs` und gegenüber den amtlichen Daten verändert, siehe unten |
+| Fassaden, Neonschilder, Hologramme, Himmel, Wahrzeichen, Lichterfest am Brandenburger Tor und am Reichstag, Feuerwerk, Autos, Drohnen, Imbissstände, Tauben, Lieferroboter und Fuchs | `src/world/view/city`, selbst geschrieben; keine Marken, keine fremden Bilder. Die Passanten sind fremde Modelle und stehen in der nächsten Tabelle |
+
+**Abweichungen von den amtlichen Daten.** Die Weltstücke geben die Vermessung nicht unverändert wieder. Geändert am 28.12.2026:
+
+| Was | Wie | Wo im Werkzeug |
+| --- | --- | --- |
+| Boden neben den Straßen | Die Vermessung enthält auch Erdhaufen, Baugruben und die Treppen von Bahnhöfen. Was zwischen den Straßen liegt, ist ungefähr auf deren Höhe gebracht. In Parks geben die Wege die Höhe vor, und der Boden darf umso weiter davon abweichen, je tiefer er im Park liegt. Unverändert bleiben niedrige Ufer, die Tunnelrampe, die Auffahrt am Reichstag, die Terrasse des sowjetischen Ehrenmals, das Stelenfeld und das Brandenburger Tor | `tools/world/level.mjs` (`level`) |
+| Brücken | Straßen laufen über niedrigen Ufern als Brücken weiter, statt ins Flussbett abzusinken | `tools/world/level.mjs`, `tools/world/build.mjs` |
+| Boden an den Häusern | Der Boden kommt an jeder Hauswand bis an deren Fuß herauf oder hinunter; ein langes Haus am Hang ist in Stufen geteilt, jeder Teil ist ein eigenes Haus | `tools/world/level.mjs` (`doorsteps`), `tools/world/build.mjs` |
+| Stelenfeld des Denkmals für die ermordeten Juden Europas | Die eine flache Platte, auf der die Stelen in den Daten stehen, ist weggelassen; der Boden senkt sich wie vermessen. Etwa die Hälfte der Stelen hat in den Daten keine eigene Höhe, sondern runde drei Meter, einige die eines Baums darüber. Glaubhafte Messwerte bleiben, die übrigen Höhen sind aus den Nachbarn geschätzt: am Rand niedrig, zur Mitte hin höher, höchstens 4,7 m | `tools/world/memorial.mjs`, `tools/world/build.mjs` |
+| Hotel Adlon | In den Daten nur halb so hoch wie gebaut; jetzt Traufe bei 22 m und Mansarddach bis 27 m, von Hand gesetzt und nicht vermessen | `tools/world/build.mjs` (`ADLON`) |
+| Brandenburger Tor mit seinen beiden Torhäusern | Fünf Gebäude der Daten sind weggelassen, an ihrer Stelle steht ein eigenes Modell | `tools/world/build.mjs` (`REPLACED`), `src/world/view/city` |
+
+Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern sich mit jedem Bau; welche gelten, steht in `assets/world/manifest.json`.
+
+## Passanten der Stadt
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `assets/people/*` (13 Personen `.glb`, Bewegungen `moves_f.bin` und `moves_m.bin`, `LICENSE.txt`) | Microsoft Rocketbox Avatar Library, github.com/microsoft/Microsoft-Rocketbox, Stand 0943055db6ec570bcef9f2c8b41c9e5467c808f9; erfundene Personen, keine realen | MIT, Copyright (c) 2020 Microsoft; Lizenztext liegt als `assets/people/LICENSE.txt` bei | Dreiecke und Knochen verringert, Bilder zu einem je Person gepackt, Herstellername auf einer Jacke übermalt, Helm einfarbig, Bewegungen gekürzt und zur Schleife geschlossen; Vorlagen und Änderungen im Einzelnen in `tools/people/README.md` |
 
 ## Schrift und Software
 
@@ -117,6 +150,8 @@ Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md`
 | Markenprüfung „Political Kombat“ | nicht erfolgt |
 | Lizenz des eigenen Codes | nicht festgelegt, bis dahin alle Rechte vorbehalten |
 | Von Hand gefertigte Figurenmodelle | nicht vorhanden |
+| Grundregel „keine Fotos, keine Scans“ bei fremden Hautbildern und Kleidungsteilen | nicht geprüft für die Passanten (Rocketbox) und für die Teile der MakeHuman Community an den Helden: Wie deren Bilder entstanden sind, ist im Repository nicht belegt. `tools/characters/heroes/viktoria.py` nennt das Hautbild von MakeHuman selbst eine Fotografie, von der es Poren, Lippen und Nägel übernimmt. Die Regel ist daran zu messen oder genauer zu fassen |
+| Nennung der Urheber fremder Teile (CC BY an drei Helden, MIT bei den Passanten) | `assets/heroes/CREDITS.txt` und `assets/people/LICENSE.txt` liegen neben den Dateien und werden mit ausgeliefert. Das Spiel selbst zeigt die Namen nirgends an, im Quelltext unter `src` kommt keiner der Urheber unter CC BY vor; ob die beiliegenden Dateien genügen, ist nicht geprüft |
 
 - Meshy HUD prototype (political-kombat-hud.html/.css/.mjs, Papa's Meshy project, 2026-12-27): 0.6.15 adapted its effects; 0.6.16 integrates its 3D geometry/intro/trail/shockwave/sparks, rebuilt in TypeScript on the project's three.js 0.188 (uploaded three.core.js/three.module.js not vendored; three.js is MIT, see LICENSE.bin). Demo title/status/replay button omitted.
 - fight-impact.wav (Meshy HUD prototype, Papa supplied 2026-12-27): FIGHT confirm impact sound, stored as brand/fight-impact.wav.b64, emitted hashed as assets/audio/fight-impact.<hash>.wav.

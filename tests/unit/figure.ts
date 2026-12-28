@@ -10,7 +10,7 @@ interface Gltf {
   meshes: { primitives: { attributes: Record<'POSITION' | 'NORMAL' | 'JOINTS_0' | 'WEIGHTS_0', number> & { _SWAY?: number }; indices: number }[] }[];
   skins: { joints: number[]; inverseBindMatrices: number }[];
   accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number; sparse?: { count: number; indices: { bufferView: number }; values: { bufferView: number } } }[];
-  bufferViews: { byteOffset?: number }[];
+  bufferViews: { byteOffset?: number; byteStride?: number }[];
   scenes: { extras?: { height?: number; measures?: Measures } }[];
 }
 
@@ -33,7 +33,7 @@ export function openHands(): HandSource {
 
 /** Skeleton, skin and body volume of a figure, read straight from its model file: everything that moves, without a browser. `anew`: measured from the skin instead of taken from the file. */
 export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = false): Figure {
-  const file = readFileSync(new URL(`../../public/assets/characters/${c.model.split('/').pop()}`, import.meta.url));
+  const file = readFileSync(new URL(`../../public/${c.model}`, import.meta.url));
   const size = file.readUInt32LE(12), doc = JSON.parse(file.toString('utf8', 20, 20 + size)) as Gltf, start = 28 + size;
   const bytes = (i: number, length: number) => { const a = doc.accessors[i], at = start + (doc.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0); return file.buffer.slice(file.byteOffset + at, file.byteOffset + at + a.count * length); };
   const joints = new Set(doc.skins[0].joints), nodes = doc.nodes.map((n, i) => { const o = joints.has(i) ? new Bone() : new Object3D(); o.name = n.name; o.position.set(...(n.translation ?? [0, 0, 0])); return o; });
@@ -53,14 +53,15 @@ export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = fa
     if (sway?.sparse) {
       const { count, indices: i, values } = sway.sparse, from = (v: number) => file.byteOffset + start + (doc.bufferViews[v].byteOffset ?? 0), at = new Uint16Array(file.buffer.slice(from(i.bufferView), from(i.bufferView) + count * 2)), some = new Uint8Array(file.buffer, from(values.bufferView), count), all = new Uint8Array(sway.count);
       at.forEach((k, j) => { all[k] = some[j]; }); g.setAttribute('_sway', new BufferAttribute(all, 1, true));
-    } else if (sway) g.setAttribute('_sway', new BufferAttribute(new Uint8Array(bytes(a._SWAY!, 1)), 1, true));
+    } else if (sway) { const step = doc.bufferViews[sway.bufferView].byteStride ?? 1; g.setAttribute('_sway', new BufferAttribute(new Uint8Array(bytes(a._SWAY!, step)).filter((_, i) => i % step === 0), 1, true)); }
     const mesh = new SkinnedMesh(g); mesh.name = n.name; mesh.bind(skeleton, new Matrix4()); return mesh;
   });
   root.add(...meshes);
   const hands = 'iris' in c.look ? wearHands(root, openHands(), c.look.hands) : null, watch = 'iris' in c.look && c.look.watch ? wearWatch(root, c.look.watch) : null;
   const height = [...doc.nodes, ...doc.scenes].map((x) => x.extras?.height).find((h) => typeof h === 'number') ?? 1.75, rig = new PoseRig(root, height, bind);
   const known = doc.scenes[0].extras?.measures;
-  if (known && !anew) rig.know(known); else rig.measure(meshes);
+  // wings, horns and capes are no part of the body, see CharacterModel.ts
+  if (known && !anew) rig.know(known); else rig.measure(meshes.filter((m) => !m.name.startsWith('m_x_')));
   if (hands) meshes.push(hands);
   return { rig, root, meshes, watch, height };
 }

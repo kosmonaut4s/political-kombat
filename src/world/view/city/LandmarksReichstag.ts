@@ -74,9 +74,9 @@ export function glassLook(d: Disposer, s: Shared): ShaderMaterial {
     vertexShader: `varying vec2 vP; varying vec3 vN, vV; varying float vFar;
       void main(){ vP = vec2( uv.x * ${(24 / (Math.PI * 2 * R)).toFixed(6)}, ( position.y - ${FOOT.toFixed(1)} ) / ${(TOP - FOOT).toFixed(1)} ); vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = -p.xyz; vFar = -p.z; gl_Position = projectionMatrix * p; }`,
     fragmentShader: `varying vec2 vP; varying vec3 vN, vV; varying float vFar; uniform float uTime, fogDensity;
-      float line( float x, float w ){ float f = fwidth( x ), d = abs( fract( x + 0.5 ) - 0.5 ); return ( 1.0 - smoothstep( w, w + f * 1.4, d ) ) * min( 1.0, ( w * 2.0 + f ) / ( f * 2.0 ) ); }
+      float line( float x, float w ){ float f = fwidth( x ) + 1e-5, d = abs( fract( x + 0.5 ) - 0.5 ); return ( 1.0 - smoothstep( w, w + f * 1.4, d ) ) * min( 1.0, ( w * 2.0 + f ) / ( f * 2.0 ) ); }
       void main(){
-        float rim = pow( 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), 2.0 ), rib = line( vP.x, 0.035 ), ring = line( vP.y * 14.0, 0.05 ), climb = fract( vP.y * 0.8 - uTime * 0.07 );
+        float rim = pow( max( 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), 0.0 ), 2.0 ), rib = line( vP.x, 0.035 ), ring = line( vP.y * 14.0, 0.05 ), climb = fract( vP.y * 0.8 - uTime * 0.07 );
         float wave = smoothstep( 0.8, 1.0, climb ) * step( climb, 0.995 );
         vec3 c = vec3( 0.1, 0.5, 0.62 ) * ( 0.05 + 0.5 * rim ) + vec3( 0.45, 0.9, 1.0 ) * ( rib * 0.46 + ring * 0.27 ) * ( 0.75 + 0.9 * wave ) + vec3( 0.7, 0.85, 0.8 ) * 0.16 * exp( - vP.y * 2.6 );
         gl_FragColor = vec4( c * exp( - fogDensity * fogDensity * vFar * vFar ), 1.0 ); }`,

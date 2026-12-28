@@ -30,8 +30,11 @@ import type { QualityProfile } from './quality';
 import { RigOverlay } from './RigOverlay';
 
 export interface ViewFighter { cfg: CharacterConfig; def: FighterDef; outfit: number }
+/** Somebody else's world in which a fight takes place instead of an arena. The fight goes on calculating around its own origin; only the picture is drawn there. */
+export interface FightHost { arena: ArenaInstance; meta: ArenaMeta; draw(view: FightView): void }
 export interface FightViewOptions {
   arena: ArenaId;
+  host?: FightHost;
   fighters: [ViewFighter, ViewFighter];
   feel: CameraFeel;
   /** softens flashes and shaking (accessibility) */
@@ -70,7 +73,7 @@ export class FightView {
   private gr: GameRenderer;
   private o: FightViewOptions;
   private refl: PlanarReflection | null;
-  private post: PostParams;
+  readonly post: PostParams;
   private basePost: PostParams;
   private stage = new Group();
   private shots = new Map<number, Shown>();
@@ -110,12 +113,12 @@ export class FightView {
   private impacts: { e: Extract<SimEvent, { t: 'hit' | 'block' }>; dir: 1 | -1 }[] = [];
 
   static async create(gr: GameRenderer, o: FightViewOptions): Promise<FightView> {
-    const q = gr.quality, meta = getArena(o.arena);
-    const refl = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
+    const q = gr.quality, meta = o.host?.meta ?? getArena(o.arena);
+    const refl = q.reflection && !o.host ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
     let done = 0;
     const step = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { o.progress?.(++done / 4, label); return v; });
     const [arena, a, b] = await Promise.all([
-      step(loadArena(o.arena, { renderer: gr.gl, q, reflection: refl }), meta.name),
+      step(o.host ? Promise.resolve(o.host.arena) : loadArena(o.arena, { renderer: gr.gl, q, reflection: refl }), meta.name),
       step(FighterView.load(o.fighters[0].cfg, o.fighters[0].def, o.fighters[0].outfit, 0, q), o.fighters[0].cfg.shortName),
       step(FighterView.load(o.fighters[1].cfg, o.fighters[1].def, o.fighters[1].outfit, 1, q), o.fighters[1].cfg.shortName),
     ]);
@@ -169,7 +172,8 @@ export class FightView {
     for (const f of this.fighters) f.body.anim.warm();
     this.camera.update({ x: -1.35, y: 0, height: 1.8 }, { x: 1.35, y: 0, height: 1.8 }, this.gr.aspect, 0.016, true);
     for (const t of this.skills.world.textures) this.gr.gl.initTexture(t);
-    await this.gr.prepare(this.scene, this.camera.cam);
+    // a host compiles it with the lights of its own world
+    if (!this.o.host) await this.gr.prepare(this.scene, this.camera.cam);
   }
 
   get cinematic(): boolean { return this.director !== null; }
@@ -448,6 +452,7 @@ export class FightView {
   }
 
   draw() {
+    if (this.o.host) { this.o.host.draw(this); return; }
     this.gr.beginFrame();
     this.refl?.render(this.gr.gl, this.scene, this.camera.cam, this.arena.floor);
     this.gr.render(this.scene, this.camera.cam, this.post, this.time);

@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, type Matrix4, Vector3 } from 'three';
 
 /** What a part is made of. The shader in LandmarksLook.ts knows the same numbers. */
-export const LOOK = { stone: 0, shaft: 1, relief: 2, copper: 3, roof: 4, lamp: 5, line: 6, gold: 7, white: 8 } as const;
+export const LOOK = { stone: 0, shaft: 1, relief: 2, copper: 3, roof: 4, lamp: 5, line: 6, gold: 7, white: 8, pale: 9, green: 10 } as const;
 export type Look = keyof typeof LOOK;
 type P3 = readonly [number, number, number];
 /** One ring of a body: its middle, half its width (to the side) and half its height (upright to the way it goes). */

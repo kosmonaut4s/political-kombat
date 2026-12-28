@@ -10,18 +10,29 @@ interface LiveFight {
 }
 
 export const SETTINGS_KEY = 'political-kombat/settings/1';
+/** The only login that is good for the admin. */
+const ADMIN = 'e2e-admin';
 /** The game asks its server for announcements and counts visits. The tests answer themselves, so that no server has to run and none is counted. */
-const server = (page: Page) => page.route('http://localhost:8080/**', (r) => r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
-/** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there. */
-export async function open(page: Page, settings: Record<string, unknown> = {}, at = { path: '', shows: 'title' }) {
+const server = (page: Page) => page.route('http://localhost:8080/**', (r) => r.fulfill({ json: r.request().headers().authorization === `Bearer ${ADMIN}` ? { ok: true } : {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
+/** Somebody whose browser remembers a login; with any other `token` than that of the admin it is not worth anything. */
+export const login = (page: Page, token = ADMIN) => page.addInitScript((t) => sessionStorage.setItem('pk-admin', t), token);
+/** The fights that the game reports to its server, from now on. */
+export function reported(page: Page) {
+  const fights: string[] = [];
+  page.on('request', (r) => { const sent = r.url().endsWith('/stats') && r.postData(); if (sent && sent.includes('"fight"')) fights.push(sent); });
+  return fights;
+}
+/** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there; `first`: nobody has been to Berlin yet, so its films are shown. */
+export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean } = { path: '', shows: 'title' }) {
   const errors: string[] = [];
   await server(page);
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
   // what the game itself has to say belongs into the report of a test that fails
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
-  // Scene-only tests use a profile that has already finished the first-entry editor.
-  if (at.shows === 'story') await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', '{"entered":true}'); });
+  // Scene-only tests use a profile that has already finished the first-entry editor, and nobody is asked in front of Berlin who they want to be.
+  await page.addInitScript((entered) => { if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered, chosen: true })); }, at.shows === 'story');
+  if (!at.first) await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/scenes/1')) localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); });
   await page.goto(`./?debug${at.path}`);
   await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;
@@ -74,3 +85,28 @@ export async function finishAtOnce(page: Page, who: 0 | 1) {
   await expect.poll(async () => (await film(page)).pf, { timeout: 30_000 }).toBeGreaterThan(22);
   await page.keyboard.press('KeyJ');
 }
+
+/** The part of the open world that is reachable with ?debug in the address. */
+export interface World {
+  mover: { x: number; y: number; z: number; vx: number; vz: number; heading: number; grounded: boolean };
+  camera: { perspective: string; yaw: number; body: boolean; lens: { near: number; position: { x: number; y: number; z: number } } };
+  ground: { clear(x: number, y: number, z: number, r: number): boolean; height(x: number, z: number): number | null };
+  chunks: { count: number };
+  walker: { view: { joint(n: string): { x: number; y: number; z: number } } };
+  gr: { before: number; quality: { id: string }; apply(id: string): void; gl: { info: { memory: { geometries: number; textures: number } } } };
+  time: number;
+  /** the opponents: where all of them are, and who of them can be challenged at a place */
+  extras: { places: readonly { id: string; x: number; z: number }[]; nearest(x: number, z: number, reach: number): unknown }[];
+  advance(dt: number): void;
+}
+export type Win = { __world?: World | null };
+export const world = (page: Page) => page.evaluate(() => {
+  const w = (window as unknown as Win).__world!, m = w.mover, p = w.camera.lens.position, hip = w.walker.view.joint('pelvis'), [rivals] = w.extras;
+  return { x: m.x, y: m.y, z: m.z, speed: Math.hypot(m.vx, m.vz), grounded: m.grounded, above: m.y - w.ground.height(m.x, m.z)!, time: w.time, view: w.camera.perspective, body: w.camera.body, chunks: w.chunks.count, people: rivals.places.filter((r) => rivals.nearest(r.x, r.z, 0.1)).length, room: w.ground.clear(p.x, p.y, p.z, w.camera.lens.near), hip: Number.isFinite(hip.x + hip.y + hip.z) };
+});
+export const put = (page: Page, x: number, z: number, yaw: number) => page.evaluate(([x, z, yaw]) => {
+  const w = (window as unknown as Win).__world!;
+  Object.assign(w.mover, { x, y: w.ground.height(x, z), z, vx: 0, vy: 0, vz: 0, heading: yaw, grounded: true }); w.camera.yaw = yaw;
+}, [x, z, yaw] as const);
+export const worldLive = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+export const streetLive = (page: Page) => expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });

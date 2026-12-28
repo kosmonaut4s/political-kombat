@@ -26,6 +26,8 @@ export interface Chunk {
   heights: Float32Array;
   solids: readonly Solid[];
   things: readonly Thing[];
+  /** x and z in turn, seen from the corner: benches and bollards. Nobody runs into them, but they are in the way of a fight. */
+  low?: readonly number[];
   /** what the picture of a real piece of the city is made of */
   city?: City;
 }

@@ -1,0 +1,12 @@
+{
+  "macro": {"gender": 1, "age": 0.6, "muscle": 1, "weight": 1, "height": 0.74, "proportions": 0.35, "cupsize": 0.3, "firmness": 0.5},
+  "detail": {
+    "legs/lowerlegs-height": -1.2, "legs/upperlegs-height": -1,
+    "neck/neck-scale-horiz": 1, "neck/neck-scale-depth": 0.8, "neck/neck-scale-vert": -0.6,
+    "torso/torso-scale-horiz": 1, "torso/torso-scale-depth": 0.5, "torso/torso-vshape": 0.4,
+    "arms/upperarm-shoulder-muscle": 0.8, "arms/lowerarm-fat": 0.6, "arms/lowerarm-muscle": 0.6,
+    "hands/hand-scale": 1.5, "hands/hand-fingers-diameter": 2, "hands/hand-fingers-length": -0.4,
+    "feet/foot-scale": 0.7, "feet/foot-scale-horiz": 0.8
+  },
+  "eyebrows": "eyebrow001", "skin": "middleage_caucasian_male", "eyes": "brown", "parts": []
+}

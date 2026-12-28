@@ -1,0 +1,94 @@
+import { type BufferGeometry, ConeGeometry, CylinderGeometry, DoubleSide, PlaneGeometry, ShaderMaterial, SphereGeometry, type Texture } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Disposer } from '@/game/arenas/kit';
+import { Rng } from '@/utils/random';
+import { CELLS } from './LifeArt';
+import type { Terrain } from './LifePigeons';
+import { box, type Copies, copies, EACH, fog, part, type Rgb, SOLID_FRAGMENT, SOLID_PLACE, SOLID_VERTEX, whole } from './LifeShape';
+import { type Shared, uStill } from './shared';
+
+const G = { none: 0, face: 1, text: 2, strip: 3, lamp: 4, flag: 5, beacon: 6 } as const, WHEEL = 1;
+/** As high as a knee, with six wheels, a flag so that nobody falls over it, and a face. */
+function robot(fine: boolean): BufferGeometry {
+  const SHELL: Rgb = [0.5, 0.52, 0.55], DARK: Rgb = [0.014, 0.015, 0.02], GREY: Rgb = [0.12, 0.125, 0.14], RED: Rgb = [0.75, 0.13, 0.01], n = fine ? 10 : 7, side = (s: number) => new PlaneGeometry(0.4, 0.125).rotateY((s * Math.PI) / 2).translate(s * 0.232, 0.345, -0.02);
+  return whole([
+    part(new RoundedBoxGeometry(0.46, 0.27, 0.64, fine ? 2 : 1, 0.075).translate(0, 0.33, 0), SHELL), part(new RoundedBoxGeometry(0.43, 0.09, 0.58, fine ? 2 : 1, 0.04).translate(0, 0.475, -0.01), GREY), part(box(0.4, 0.09, 0.5, 0, 0.18, 0), DARK), part(box(0.47, 0.016, 0.56, 0, 0.222, 0), DARK, G.strip),
+    part(new RoundedBoxGeometry(0.36, 0.17, 0.05, 1, 0.02).translate(0, 0.375, 0.31), DARK), part(new PlaneGeometry(0.33, 0.14).translate(0, 0.375, 0.337), DARK, G.face), ...[-0.15, 0.15].map((x) => part(new CylinderGeometry(0.022, 0.022, 0.03, 8).rotateX(Math.PI / 2).translate(x, 0.255, 0.318), DARK, G.lamp)),
+    part(side(1), SHELL, G.text), part(side(-1), SHELL, G.text), part(new CylinderGeometry(0.006, 0.008, 0.72, 4).translate(-0.17, 0.82, -0.25), GREY), part(new ConeGeometry(0.075, 0.24, 3, 1).rotateZ(-Math.PI / 2).scale(1, 1, 0.05).translate(-0.04, 1.09, -0.25), RED, G.flag), part(new SphereGeometry(0.018, 7, 5).translate(-0.17, 1.19, -0.25), DARK, G.beacon),
+    ...[-0.21, 0, 0.21].flatMap((z) => [-1, 1].flatMap((s) => [part(new CylinderGeometry(0.088, 0.088, 0.065, n).rotateZ(Math.PI / 2).translate(s * 0.215, 0.088, z), DARK, 0, WHEEL), part(new CylinderGeometry(0.045, 0.045, 0.072, 6).rotateZ(Math.PI / 2).translate(s * 0.215, 0.088, z), GREY, 0, WHEEL)])),
+  ]);
+}
+
+/** Metres a second, metres from which it wants to see who that is, seconds it looks and seconds it has had enough of it, and where it is forgotten. */
+const PACE = 0.95, GREET = 2.7, STARE = 2.9, BORED = 14, LOST = 66;
+interface Robot { x: number; y: number; z: number; yaw: number; to: number; /** metres until it looks for a new way */ way: number; speed: number; tilt: number; mood: number; stare: number; bored: number; gone: number; there: boolean }
+const nearest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** They roll along the pavement, stop before the player, look up, wait, and drive around. Knows nothing of pictures. */
+export class Robots {
+  readonly all: Robot[];
+  private readonly rng: Rng;
+  constructor(count: number, seed = 11) { const r = this.rng = new Rng(seed); this.all = Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0, yaw: r.next() * 6.283, to: 0, way: 0, speed: 0, tilt: 0, mood: 0, stare: 0, bored: 0, gone: 0, there: false })); }
+
+  /** How far it could go in a direction, up to six metres. */
+  private room(t: Terrain, x: number, z: number, a: number): number { let d = 0; while (d < 6 && t.free(x + Math.sin(a) * (d + 0.75), z + Math.cos(a) * (d + 0.75), 0.55)) d += 0.75; return d; }
+  update(dt: number, t: Terrain, px: number, pz: number) {
+    const r = this.rng;
+    for (const b of this.all) {
+      const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
+      if (!b.there || d > LOST) {
+        const a = r.next() * 6.283, far = (b.there ? 28 : 9) + r.next() * 24, x = px + Math.sin(a) * far, z = pz + Math.cos(a) * far, y = t.free(x, z, 0.9) ? t.height(x, z) : null;
+        b.there = y !== null; if (y !== null) Object.assign(b, { x, y, z, way: 0, stare: 0, bored: 0, speed: 0, yaw: r.next() * 6.283 });
+        continue;
+      }
+      if (b.stare > 0) { b.stare -= dt; b.to = Math.atan2(dx, dz); if (b.stare <= 0) { b.bored = BORED; b.way = 0; } } else if (d < GREET && b.bored <= 0) b.stare = STARE;
+      b.bored -= dt; const look = b.stare > 0;
+      if (!look && b.way <= 0) {
+        // straight on if that is possible, or else the way that turns least; around whoever stands before it
+        let best = 0, most = -1; for (let i = 0; i < 9; i++) { const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.62 + (r.next() - 0.5) * 0.3, a = b.yaw + turn, far = this.room(t, b.x, b.z, a), blocked = d < 4 && Math.cos(a - Math.atan2(dx, dz)) > 0.75 ? 5 : 0, v = far - Math.abs(turn) * 1.1 - blocked; if (v > most) { most = v; best = a; b.way = Math.max(0.4, far * 0.8); } }
+        b.to = best;
+      }
+      const turn = nearest(b.to - b.yaw); b.yaw += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.2);
+      const go = look || Math.abs(turn) > 0.5 || (d < 0.95 && Math.cos(b.yaw - Math.atan2(dx, dz)) > 0.3) ? 0 : PACE; b.speed += (go - b.speed) * Math.min(1, dt * 5); const step = b.speed * dt; b.way -= Math.max(step, look ? 0 : dt * 0.06); b.gone += step;
+      b.x += Math.sin(b.yaw) * step; b.z += Math.cos(b.yaw) * step; b.y = t.height(b.x, b.z) ?? b.y;
+      b.tilt += ((look && Math.abs(turn) < 0.6 ? 0.34 : 0) - b.tilt) * Math.min(1, dt * 5); b.mood += ((look ? 1 : 0) - b.mood) * Math.min(1, dt * 7);
+    }
+  }
+  /** x, y, z and turn, then how much it looks at somebody, how far it leans back, a number of its own and the metres it has rolled. */
+  write(out: Float32Array): number { let n = 0; this.all.forEach((b, i) => { if (b.there) out.set([b.x, b.y, b.z, b.yaw, b.mood, b.tilt, i * 0.29, b.gone % 1000], n++ * EACH); }); return n; }
+}
+
+export function makeRobots(d: Disposer, s: Shared, art: Texture, fine: boolean, most: number): Copies {
+  const { uTime, uGlow, uHaze } = s.uniforms, [u, v, w, h] = CELLS.parcel;
+  return copies(d.add(robot(fine)), d.add(new ShaderMaterial({
+    uniforms: { uTime, uGlow, uHaze, uStill, tArt: { value: art }, ...fog() }, fog: true, side: DoubleSide,
+    vertexShader: /* glsl */`${SOLID_VERTEX}
+      void main() {
+        vec3 p = position, n = normal;
+        if ( aWhat.y < 0.5 ) {
+          // it leans back on its last pair of wheels, and trembles a little on the stones
+          float a = aBy.y, c = cos( a ), s = sin( a ); p.yz = mat2( c, - s, s, c ) * ( p.yz - vec2( 0.09, -0.21 ) ) + vec2( 0.09, -0.21 ); n.yz = mat2( c, - s, s, c ) * n.yz;
+          p.y += sin( aBy.w * 21.0 ) * 0.004; if ( aWhat.x == ${G.flag}.0 || p.y > 0.7 ) p.x += sin( uTime * 5.0 + aBy.z * 20.0 + p.x * 14.0 ) * 0.02 * smoothstep( 0.6, 1.2, p.y );
+        }
+        ${SOLID_PLACE}
+      }`,
+    fragmentShader: /* glsl */`uniform sampler2D tArt; ${SOLID_FRAGMENT}
+      void main() {
+        vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ), c = lit( vC, n, 0.8 ); float k = floor( vWhat.x + 0.5 ), mood = vOwn.x, own = vOwn.z;
+        if ( k == ${G.face}.0 ) {
+          // two eyes of light: they blink, and get big and round for whoever they look up to
+          vec2 q = ( vUv - vec2( 0.5, 0.48 + 0.12 * mood ) ) * vec2( 2.36, 1.0 ); float shut = smoothstep( 0.9, 0.96, abs( sin( uTime * 0.63 + own * 17.0 ) ) ) * ( 1.0 - 0.7 * mood ), wide = mix( 0.15, 0.24, mood );
+          q.x += ( 1.0 - mood ) * 0.1 * sin( uTime * 0.7 + own * 9.0 ); q.x = abs( q.x ) - 0.46; vec2 e = q / vec2( wide, mix( 0.27, 0.3, mood ) * ( 1.0 - 0.9 * shut ) ); float r = dot( e * e, e * e );
+          float eye = 1.0 - smoothstep( 0.7, 1.15, r ), glint = mood * ( 1.0 - smoothstep( 0.02, 0.05, dot( q - vec2( 0.05, 0.1 ), q - vec2( 0.05, 0.1 ) ) * 6.0 ) );
+          c = vec3( 0.002, 0.01, 0.02 ) + c * 0.3 + mix( vec3( 0.12, 1.5, 2.3 ), vec3( 0.5, 2.3, 2.6 ), mood ) * eye * ( 0.8 + 0.2 * sin( vUv.y * 170.0 ) ) + glint * 2.0;
+        }
+        else if ( k == ${G.text}.0 ) { vec3 t = texture2D( tArt, vec2( ${u.toFixed(4)}, ${v.toFixed(4)} ) + vUv * vec2( ${w.toFixed(4)}, ${h.toFixed(4)} ) ).rgb; c = lit( t * 0.7, n, 0.6 ) + t * 0.12; }
+        else if ( k == ${G.strip}.0 ) c = mix( vec3( 1.9, 0.5, 0.03 ), vec3( 0.1, 1.5, 1.9 ), mood ) * ( 0.75 + 0.25 * sin( uTime * 3.0 + own * 9.0 ) );
+        else if ( k == ${G.lamp}.0 ) c = vec3( 2.6, 2.4, 2.0 );
+        else if ( k == ${G.flag}.0 ) c += vC * 0.5;
+        else if ( k == ${G.beacon}.0 ) c = vec3( 3.0, 0.5, 0.04 ) * ( 0.25 + 0.75 * mix( smoothstep( 0.2, 0.9, sin( uTime * 4.0 + own * 9.0 ) ), 0.5, uStill ) );
+        gl_FragColor = vec4( c, 1.0 );
+        #include <fog_fragment>
+      }`,
+  })), most);
+}

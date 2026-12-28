@@ -1,0 +1,40 @@
+import { useDevice } from '@/app/device';
+import { useKeyLabels } from '@/components/MoveList';
+import { HintButton } from '@/components/ui/HintBar';
+import type { Style } from '@/game/characters/styles';
+import { displayName, getCharacter } from '@/game/characters/roster';
+import { ACTION_LABEL } from '@/game/input/actions';
+import { useT } from '@/hooks/useT';
+import { useScenes } from '@/store/scenes';
+import { useSettings } from '@/store/settings';
+import type { Rival } from '@/world/fight/rivalList';
+import { Card } from './Card';
+
+interface Props { rival: Rival; styles: readonly Style[]; /** the id of the chosen style */ value: string; onChange(id: string): void; onFight(): void; onLeave(): void }
+const MOST = 5;
+
+/** Who stands there, how strong they are and with which style one wants to fight. */
+export function ChallengeCard({ rival, styles, value, onChange, onFight, onLeave }: Props) {
+  const t = useT(), fictional = useSettings((s) => s.game.fictional), device = useDevice((s) => s.device), keys = device !== 'touch', key = useKeyLabels(0, device), first = useScenes((s) => !s.beaten.length), stars = 1 + Math.round(rival.skill * (MOST - 1));
+  const at = Math.max(0, styles.findIndex((s) => s.id === value)), turn = (by: number) => onChange(styles[(at + by + styles.length) % styles.length].id);
+  return (
+    <Card id="challenge" fighter={rival.id} title={displayName(getCharacter(rival.id), fictional)} onBack={onLeave} actions={<>
+      <button type="button" className="btn btn-red" data-autofocus="" data-sound="start" data-testid="challenge-fight" onClick={onFight}>{keys && <HintButton hint="confirm" />}{t('Kämpfen')}</button>
+      <button type="button" className="btn" data-sound="back" data-testid="challenge-leave" onClick={onLeave}>{keys && <HintButton hint="back" />}{t('Weitergehen')}</button>
+    </>} choice={
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label={t('Dein Stil')}>
+        <span className="label text-[0.9rem] text-mute">{t('Dein Stil')}</span>
+        <span className="flex items-center gap-2">
+          <button type="button" className="icon-btn" aria-label={t('Vorheriger Stil')} onClick={() => turn(-1)}>‹</button>
+          <output className="label w-40 text-center text-[1.05rem] whitespace-nowrap" data-testid="challenge-style">{t(styles[at].name)}</output>
+          <button type="button" className="icon-btn" aria-label={t('Nächster Stil')} onClick={() => turn(1)}>›</button>
+        </span>
+      </div>
+    }>
+      <p className="text-[1.15rem] tracking-[0.15em] text-gold" role="img" aria-label={t('Stärke {n} von 5', { n: stars })}>{'★'.repeat(stars)}<span className="opacity-25">{'★'.repeat(MOST - stars)}</span></p>
+      <p className="mt-1 leading-snug">{t(rival.why)}</p>
+      {/* on a phone the buttons say it themselves */}
+      {keys && first && <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.88rem] text-mute" data-testid="challenge-keys">{(['lp', 'hp', 'lk', 'hk', 'block'] as const).map((a) => <span key={a} className="whitespace-nowrap"><kbd className="key">{key(a)}</kbd> {t(ACTION_LABEL[a])}</span>)}</p>}
+    </Card>
+  );
+}

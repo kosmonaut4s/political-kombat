@@ -204,7 +204,7 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
       introSweep.visible = !minimal && entrance > 0 && entrance < 1;
       if (introSweep.visible) {
         const u = entrance * entrance * (3 - 2 * entrance);
-        const p = plates[Math.min(6, Math.floor(u * 7))];
+        const p = plates[Math.min(plates.length - 1, Math.floor(u * plates.length))];
         introSweep.position.set(u * W, p.y + p.h * .5, 16);
         introSweep.scale.set(Math.min(200, W * .40), 8, 1);
         introSweep.material.opacity = Math.sin(entrance * Math.PI) * .9;
@@ -281,7 +281,8 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
     };
     fxRef.current = fx;
     const observer = new ResizeObserver(layout);
-    observer.observe(nav); observer.observe(canvas);
+    // the columns are as wide as their labels, and those change when a font arrives late
+    for (const e of [nav, canvas, ...buttons]) observer.observe(e);
     const onLost = (e: Event) => { e.preventDefault(); lost = true; nav.classList.remove('menu-hud-on'); };
     const onRestored = () => { lost = false; nav.classList.add('menu-hud-on'); layout(); };
     canvas.addEventListener('webglcontextlost', onLost);

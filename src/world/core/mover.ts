@@ -11,7 +11,7 @@ export interface Mover {
   grounded: boolean;
 }
 /** What somebody wants: a direction in the world, of length 0 to 1. */
-export interface Wish { x: number; z: number; run: boolean; jump: boolean }
+export interface Wish { x: number; z: number; run: boolean; jump: boolean; /** cheats: how many times as fast on the ground, and off it with a jump */ speed?: number; leap?: number }
 
 export const STEP_SECONDS = 1 / 60;
 export const BODY = { radius: 0.3, height: 1.85, /** what the feet climb without a jump */ step: 0.4 };
@@ -23,7 +23,7 @@ const SKIN = 1e-3;
 const INNER = BODY.radius - 2 * SKIN;
 
 export const createMover = (x: number, y: number, z: number, heading = 0): Mover => ({ x, y, z, vx: 0, vy: 0, vz: 0, heading, grounded: true });
-const round = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+export const round = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The highest place to stand on for feet that are at `y`: the ground, or the top of something they can step on. */
 export function floor(g: Ground, x: number, y: number, z: number): number | null {
@@ -40,13 +40,13 @@ const steep = (g: Ground, x: number, z: number): boolean => {
 
 /** One step of a sixtieth of a second. The same start and the same wish always lead to the same end. */
 export function move(m: Mover, w: Wish, g: Ground): void {
-  const dt = STEP_SECONDS, size = Math.hypot(w.x, w.z), k = size > 1 ? 1 / size : 1, top = w.run ? SPEED.run : SPEED.walk;
-  const dx = w.x * k * top - m.vx, dz = w.z * k * top - m.vz, off = Math.hypot(dx, dz), most = (m.grounded ? (size > 0.01 ? PUSH : BRAKE) : size > 0.01 ? AIR : 0) * dt, part = off > most ? most / off : 1;
+  const dt = STEP_SECONDS, size = Math.hypot(w.x, w.z), k = size > 1 ? 1 / size : 1, pace = w.speed ?? 1, top = (w.run ? SPEED.run : SPEED.walk) * pace;
+  const dx = w.x * k * top - m.vx, dz = w.z * k * top - m.vz, off = Math.hypot(dx, dz), most = (m.grounded ? (size > 0.01 ? PUSH : BRAKE) : size > 0.01 ? AIR : 0) * pace * dt, part = off > most ? most / off : 1;
   m.vx += dx * part; m.vz += dz * part;
   if (size > 0.01) { const d = round(Math.atan2(w.x, w.z) - m.heading), t = TURN * dt; m.heading = round(m.heading + Math.max(-t, Math.min(t, d))); }
 
   // nobody finds a hold for a jump on ground that is too steep to climb
-  if (m.grounded && w.jump && !(steep(g, m.x, m.z) && m.y < g.height(m.x, m.z)! + SKIN)) { m.vy = JUMP; m.grounded = false; }
+  if (m.grounded && w.jump && !(steep(g, m.x, m.z) && m.y < g.height(m.x, m.z)! + SKIN)) { m.vy = JUMP * (w.leap ?? 1); m.grounded = false; }
 
   // --- up and down, below whatever is overhead
   if (!m.grounded) {

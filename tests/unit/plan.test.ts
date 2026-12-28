@@ -1,0 +1,106 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { translate } from '@/i18n';
+import { unpack } from '@/world/city/format';
+import type { Plan } from '@/world/city/source';
+import { MARKS } from '@/world/plan/marks';
+import { join, type Label, place, readNames } from '@/world/plan/names';
+import { approach, atRim, limit, roundLength, type Sight, toScreen, toWorld, zoomAt } from '@/world/plan/sight';
+import { type Person, spread } from '@/world/plan/spread';
+import { Whereabouts } from '@/world/plan/Whereabouts';
+import { RIVALS } from '@/world/fight/rivalList';
+import { BOARDS } from '@/world/city/places';
+
+const DIR = 'public/assets/world/', { map } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { map: string };
+const plan = unpack(new Uint8Array(gunzipSync(readFileSync(DIR + map))).buffer).info as unknown as Omit<Plan, 'a'>, area = plan.area;
+
+describe('the street somebody is in', () => {
+  const cross = () => new Whereabouts({ Lang: [[-200, 0, 200, 0]], Quer: [[0, -200, 0, 200]] });
+  it('keeps its name for whoever only crosses another one, and changes it for whoever turns', () => {
+    const w = cross(), seen = new Set<string | null>();
+    for (let x = -60; x <= 60; x += 0.5) seen.add(w.at(x, 6));
+    expect([...seen]).toEqual(['Lang']);
+    for (let z = 6; z <= 60; z += 0.5) w.at(0, z);
+    expect(w.name).toBe('Quer');
+  });
+  it('does not flicker when somebody stands between two of them', () => {
+    const w = cross(), first = w.at(10, 10.2);
+    for (let i = 0; i < 40; i++) expect(w.at(10 + (i % 2) * 0.4, 10.2 - (i % 2) * 0.4)).toBe(first);
+  });
+  it('has no name far away from everything', () => { expect(cross().at(120, 120)).toBeNull(); });
+  it('knows the real places', () => {
+    const at = (x: number, z: number) => new Whereabouts(plan.streets).at(x, z);
+    expect(at(-23, 296)).toBe('Pariser Platz'); expect(at(-190, 1000)).toBe('Potsdamer Platz'); expect(at(-420, 560)).toBe('Ahornsteig'); expect(at(-188.7, 1029.1)).toBe('Potsdamer Platz');
+    // the stelae are no street
+    expect(at(-17, 562)).toBeNull();
+  });
+});
+
+describe('the view of the large map', () => {
+  const size = { w: 1280, h: 720 }, s: Sight = { x: 40, z: 300, zoom: 1.2 };
+  it('finds the same place on the screen and in the city', () => {
+    expect(toScreen(s, size, 40, 300)).toEqual([640, 360]);
+    const [x, z] = toWorld(s, size, 100, 650), [px, py] = toScreen(s, size, x, z);
+    expect(px).toBeCloseTo(100); expect(py).toBeCloseTo(650);
+  });
+  it('comes closer to what lies under the pointer', () => {
+    const [x, z] = toWorld(s, size, 900, 200), near = zoomAt(s, size, area, 2, 900, 200), half = approach(s, near, 0.4);
+    expect(near.zoom).toBeCloseTo(2.4);
+    for (const v of [near, half]) { const [px, py] = toScreen(v, size, x, z); expect(px).toBeCloseTo(900); expect(py).toBeCloseTo(200); }
+  });
+  it('ends at a limit on both sides and never loses the city, whatever the screen', () => {
+    for (const screen of [size, { w: 375, h: 812 }, { w: 812, h: 375 }, { w: 5120, h: 1440 }]) {
+      const all = limit({ x: 9e4, z: -9e4, zoom: 0 }, screen, area), close = limit({ x: 9e4, z: -9e4, zoom: 99 }, screen, area);
+      expect((area.x1 - area.x0) * all.zoom).toBeLessThanOrEqual(screen.w); expect((area.z1 - area.z0) * all.zoom).toBeLessThanOrEqual(screen.h); expect(close.zoom).toBe(7);
+      for (const v of [all, close]) for (const [x, z] of [[v.x, v.z]]) { expect(x).toBeGreaterThan(area.x0); expect(x).toBeLessThan(area.x1); expect(z).toBeGreaterThan(area.z0); expect(z).toBeLessThan(area.z1); }
+    }
+  });
+  it('has a scale of a round length that fits', () => { expect(roundLength(1.15, 150)).toBe(100); expect(roundLength(7, 150)).toBe(20); expect(roundLength(0.2, 150)).toBe(500); });
+});
+
+it('shows on the mini map what is near where it is, and the rest at the rim in its direction', () => {
+  expect(atRim(3, 4, 10)).toEqual({ x: 3, y: 4, far: false });
+  const p = atRim(-300, 400, 10); expect(p.far).toBe(true); expect(p.x).toBeCloseTo(-6); expect(p.y).toBeCloseTo(8);
+});
+
+describe('names on the large map', () => {
+  it('puts the pieces of a street together, whichever way they run', () => {
+    expect(join([[0, 0, 10, 0], [30, 0, 20, 0], [10, 0, 20, 0]]).map((l) => l.length / 2)).toEqual([4]);
+  });
+  it('can be read, do not lie over each other, and there are more of them close by', () => {
+    const names = readNames(plan.streets, area), counts: number[] = [];
+    for (const zoom of [0.5, 1.15, 3]) {
+      const steps = place(names, area, zoom, ({ text }) => [...text].map((_, i) => (i + 1) * 0.46), []); let r = steps.next();
+      while (!r.done) r = steps.next();
+      const list: Label[] = r.value, dots = list.flatMap((l, who) => l.at.flatMap((_, i) => (i % 3 ? [] : [{ who, x: l.at[i] * zoom, y: l.at[i + 1] * zoom, r: l.size / 2 }])));
+      for (const { text, at } of list) expect(at[at.length - 3] - at[0] - (at[at.length - 2] - at[1]) * 0.08, text).toBeGreaterThan(0);
+      expect(dots.filter((a, i) => dots.some((b, k) => k > i && a.who !== b.who && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r))).toEqual([]);
+      counts.push(new Set(list.map((l) => l.text)).size);
+    }
+    expect(counts[0]).toBeGreaterThan(8); expect(counts[1]).toBeGreaterThan(counts[0]); expect(counts[2]).toBeGreaterThan(counts[1]);
+  });
+});
+
+it('has every famous place inside the plan, in English too, and the memorial without any show', () => {
+  for (const m of MARKS) {
+    expect(m.x > area.x0 && m.x < area.x1 && m.z > area.z0 && m.z < area.z1, m.id).toBe(true);
+    expect(translate(m.text, 'en'), m.id).not.toBe(m.text); expect(m.icon).toMatch(/^M/);
+  }
+  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial']);
+});
+
+describe('the opponents on the large map', () => {
+  const people: Person[] = RIVALS.map((r) => ({ x: r.x, z: r.z, wide: 56 })), blocks = [{ x: -22, z: 296, left: 16, right: 16, up: 16, down: 16 }, ...BOARDS.map((b) => ({ x: b.x, z: b.z, left: 45, right: 45, up: 21, down: 45 }))];
+  it('do not lie on each other, on a place or on the own arrow, and their names cover nothing', () => {
+    for (const zoom of [0.22, 0.3, 0.4, 0.5, 0.7, 0.9, 1.15, 2, 4, 7]) {
+      const at = spread(people, blocks, zoom).map((s, i) => ({ ...s, x: people[i].x * zoom + s.dx, y: people[i].z * zoom + s.dy }));
+      const faces = at.map((a) => ({ x0: a.x - 17, x1: a.x + 17, y0: a.y - 17, y1: a.y + 17 })), names = at.flatMap((a) => (a.side ? [{ x0: a.side === 'right' ? a.x + 22 : a.x - 78, x1: a.side === 'right' ? a.x + 78 : a.x - 22, y0: a.y - 9, y1: a.y + 9 }] : [])), fixed = blocks.map((b) => ({ x0: b.x * zoom - b.left, x1: b.x * zoom + b.right, y0: b.z * zoom - b.up, y1: b.z * zoom + b.down }));
+      const over = (a: typeof faces[number], b: typeof faces[number]) => a.x0 < b.x1 - 0.1 && a.x1 > b.x0 + 0.1 && a.y0 < b.y1 - 0.1 && a.y1 > b.y0 + 0.1;
+      at.forEach((a, i) => { for (const b of at.slice(0, i)) expect(Math.hypot(a.x - b.x, a.y - b.y), `${zoom}`).toBeGreaterThan(34); });
+      for (const f of faces) for (const b of fixed) expect(over(f, b), `${zoom}`).toBe(false);
+      names.forEach((n, i) => { for (const b of [...faces, ...fixed, ...names.slice(0, i)]) expect(over(n, b), `${zoom}`).toBe(false); });
+    }
+  });
+  it('are where they really stand as soon as there is room', () => { for (const s of spread(people, [], 7)) expect(Math.hypot(s.dx, s.dy)).toBeLessThan(1); });
+});

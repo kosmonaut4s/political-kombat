@@ -40,4 +40,17 @@ describe('shader maths is defined on every graphics driver', () => {
     expect(all.length).toBeGreaterThan(40);
     expect(all.filter((c) => Number(c.list[0]) >= Number(c.list[1])).map((c) => c.at)).toEqual([]);
   });
+  it('smoothstep() keeps that order where names stand in the edges', () => {
+    // what the names stand for is not known here, so all of them get a few values between 0 and 1; edges that cannot be worked out like this are left alone
+    const gl = { max: Math.max, min: Math.min, abs: Math.abs, floor: Math.floor, sqrt: Math.sqrt, exp: Math.exp, fract: (x: number) => x - Math.floor(x), fwidth: () => 0.01, mix: (x: number, y: number, t: number) => x + (y - x) * t, clamp: (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x)) };
+    const edge = (e: string, v: number): number => {
+      const code = e.replace(/(?<![\w.])[A-Za-z_][\w.]*(?!\w*\s*\()/g, String(v));
+      if (/[^\w\s.,()+*/-]/.test(code)) return NaN;
+      try { return Number(Function(...Object.keys(gl), `return ${code}`)(...Object.values(gl))); } catch { return NaN; }
+    };
+    const all = [...calls('smoothstep')].filter((c) => c.list.length === 3 && c.list.slice(0, 2).some((e) => Number.isNaN(Number(e)))), known = all.filter((c) => Number.isFinite(edge(c.list[0], 0.5) + edge(c.list[1], 0.5)));
+    expect(known.length).toBeGreaterThan(20);
+    // the wrong way round for every value: that is no matter of what the names stand for
+    expect(known.filter((c) => [0.05, 0.2, 0.5, 0.9].every((v) => edge(c.list[0], v) > edge(c.list[1], v))).map((c) => c.at)).toEqual([]);
+  });
 });

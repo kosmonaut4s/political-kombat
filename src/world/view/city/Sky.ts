@@ -1,8 +1,8 @@
 import { Color, Group, Vector3 } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import { beams } from '@/game/arenas/kitCity';
-import { HAZE } from './CityView';
-import type { Frame, Layer, Shared } from './shared';
+import { useSettings } from '@/store/settings';
+import { type Frame, type Layer, type Shared, uStill } from './shared';
 import { skyCity } from './SkyCity';
 import { dome } from './SkyDome';
 import { SkyRain } from './SkyRain';
@@ -10,23 +10,30 @@ import { SkyShip } from './SkyShip';
 import { SkyTraffic } from './SkyTraffic';
 import { woods } from './SkyWoods';
 
-/** Search lights behind the border: where they stand, and their colour. */
-const SEARCH: readonly (readonly [number, number, string])[] = [[820, -20, '#7fd4ff'], [-420, -900, '#b9a6ff'], [-760, 1560, '#ff7ad0'], [900, 1300, '#9fb4ff'], [-1500, 1080, '#8ff0ff'], [420, -860, '#ff8ad8'], [180, 1720, '#a4b8ff'], [-1450, -420, '#c79bff'], [1150, 420, '#ffb48a']];
+/**
+ * Search lights: where they stand, how high, their colour and how strong they are. Most of them are behind the border, some on roofs around the
+ * Reichstag and Potsdamer Platz. Those are coloured, few, lean far over and never stop: columns of white light side by side stood over other rallies.
+ */
+const SEARCH: readonly (readonly [number, number, number, string, number])[] = [
+  [-219.4, 38, -18.2, '#4fd8ff', 0.15], [-276, 104, 1034, '#ff4fc0', 0.24], [-223, 38, 97.6, '#ff58c4', 0.13], [-249, 75, 1149, '#46e6ff', 0.2], [820, 4, -20, '#7fd4ff', 0.13], [-420, 4, -900, '#b9a6ff', 0.13], [-760, 4, 1560, '#ff7ad0', 0.13], [900, 4, 1300, '#9fb4ff', 0.13],
+  [-654, 37, -144, '#ffa04a', 0.18], [-240, 74, 965, '#9a6bff', 0.22], [-1500, 4, 1080, '#8ff0ff', 0.13], [420, 4, -860, '#ff8ad8', 0.13], [180, 4, 1720, '#a4b8ff', 0.13], [-1450, 4, -420, '#c79bff', 0.13], [1150, 4, 420, '#ffb48a', 0.13],
+];
 
 /** The sky over the city, the rest of the city below it, and what falls or flies there. */
 export class Sky implements Layer {
   private readonly d = new Disposer();
   private readonly root = new Group();
   private readonly dome; private readonly rain; private readonly traffic; private readonly ship; private readonly search;
-  private readonly colors = SEARCH.map(([, , c]) => new Color(c));
+  private readonly colors = SEARCH.map(([, , , c]) => new Color(c));
   private readonly dir = new Vector3();
   private readonly off;
+  private readonly calm;
 
   constructor(s: Shared) {
-    const { d, root } = this, { uTime } = s.uniforms, uHaze = { value: new Color(HAZE) }, city = skyCity(d, uTime, uHaze);
-    this.dome = dome(d, uTime, uHaze); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, uTime, uHaze, city.beacons); this.ship = new SkyShip(d, uTime, uHaze); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
-    root.add(this.dome.mesh, city.mesh, woods(d, uHaze), this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, ...this.rain.meshes);
-    root.userData.layer = true; s.world.add(root);
+    const { d, root } = this, { uniforms } = s, city = skyCity(d, uniforms);
+    this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, uniforms, city.beacons); this.ship = new SkyShip(d, uniforms); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
+    root.add(this.dome.mesh, city.mesh, woods(d), this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, ...this.rain.meshes);
+    this.calm = uniforms.uCalm; root.userData.layer = true; s.world.add(root);
     this.off = [this.search.mesh, this.traffic.bodies, ...this.rain.meshes];
   }
 
@@ -36,12 +43,13 @@ export class Sky implements Layer {
   }
 
   update(f: Frame) {
-    const { search, dir, colors } = this;
+    const { search, dir, colors, calm } = this;
+    uStill.value = useSettings.getState().graphics.reducedMotion ? 1 : 0;
     for (let i = 0; i < search.mesh.count; i++) {
-      const t = f.time * (0.07 + i * 0.006) + i * 2.1, lean = 0.42 + 0.3 * Math.sin(t * 1.3), turn = i * 1.7 + Math.sin(t) * 1.3;
-      search.aim(i, [SEARCH[i][0], 4, SEARCH[i][1]], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], 0.13);
+      const t = f.time * (0.07 + i * 0.006) + i * 2.1, lean = 0.5 + 0.3 * Math.sin(t * 1.3), turn = i * 1.7 + Math.sin(t) * 1.3, [x, y, z, , power] = SEARCH[i];
+      search.aim(i, [x, y, z], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], power * (1 - calm.value));
     }
-    search.commit(); this.rain.update(f); this.traffic.update(f); this.ship.update(f.time);
+    search.commit(); this.dome.update(f.time); this.rain.update(f); this.traffic.update(f); this.ship.update(f.time);
   }
 
   /** The mirror on the streets does without what is too small or too faint to be seen in it. */

@@ -1,0 +1,31 @@
+Fertige Helden (*.glb in diesem Ordner): fremde Teile und ihre Urheber
+
+Unter CC BY (Creative Commons Namensnennung, https://creativecommons.org/licenses/by/4.0/)
+Ohne Gewähr, wie dort beschrieben. Die Urheber haben dieses Spiel weder geprüft noch unterstützen sie es.
+
+  elfe.glb     "elvs_hazel_hair" von Elvaerwyn, Haar
+               geändert: an den Kopf angepasst, neu gefärbt, leuchtende Strähnen, schwingt mit
+  elfe.glb     "mindfront_shoes_biker_boots_female" von Mindfront (Schweden), Stiefel
+               geändert: angepasst, vereinfacht, neu gefärbt, mit der Kleidung zu einem Netz verbunden
+  vampir.glb   "elvs_50s_updo" von Elvaerwyn, Haar
+               geändert: an den Kopf angepasst, neu gefärbt
+  vampir.glb   "punkduck_riding_boots" von punkduck, Stiefel
+               geändert: angepasst, neu gefärbt, mit Handschuhen und Schmuck zu einem Netz verbunden
+  cyborg.glb   "elvs_maxwell_hair" von Elvaerwyn, Haar
+               geändert: an den Kopf angepasst, zugeschnitten, neu gefärbt
+  cyborg.glb   "mindfront_shoes_biker_boots_male" von Mindfront (Schweden), Stiefel
+               geändert: angepasst, vereinfacht, neu gefärbt
+
+  Quelle: Sammlungen der MakeHuman Community
+  Haar      https://files.makehumancommunity.org/asset_packs/hair02/hair02_ccby.zip
+  Stiefel   https://files.makehumancommunity.org/asset_packs/shoes03/shoes03_ccby.zip
+  In den Dateien der Stiefel steht "CC BY 4.0", in denen von Elvaerwyn "CC BY" ohne Version.
+
+Unter CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), hier freiwillig genannt
+
+  alle         Körper, je nach Figur mit Haut, Augen, Zähnen, Brauen und Wimpern: MakeHuman-Team
+  elfe.glb     Anzug "male_casualsuit05": MakeHuman-Team
+  vampir.glb   Handschuhe "toigo_gloves_medium": Margaret Toigo
+  cyborg.glb   Haut "mindfront_aksel_skin": Mindfront; Hose "cortu_cargo_pants": Cortu
+
+Alles Übrige (Flügel, Hörner, Schuppen, Fell, Rüstungen, Mäntel, Maschinenteile, Bilder) ist für dieses Spiel gemacht.

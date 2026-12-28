@@ -47,8 +47,8 @@ Hosting des Spiels: GitHub Pages, jeder Push auf main geht live
 |---|---|---|
 | 1 | Struktur, Abhängigkeiten | Vite 8, TypeScript 6, React 19, React Router 8 (Hash-Routen), Zustand 5, Tailwind 4, Three.js 0.188. 1.040 Dateien, rund 49.000 Codezeilen. Keine Physik-Bibliothek, kein React Three Fiber. |
 | 2 | Three.js, WebGL | Ein `GameRenderer` mit eigener Nachbearbeitung (HDR, MSAA, Bloom, Grading) und vier Qualitätsstufen plus AUTO. WebGL2, kein WebGPU. |
-| 3 | TypeScript-Architektur | `src/game` importiert weder React noch Screens. Einziger Store-Zugriff: `roster.ts` liest den Avatar-Store. Dazu kommen kleine Helfer aus `src/services` und `src/i18n.ts`. Der Kampfkern hat gar keine externen Importe. |
-| 4 | React-UI | 16 Routen und eine Auffang-Route, 7 Menüpunkte, Deutsch und Englisch. React ist fast vollständig aus der Bildschleife heraus. |
+| 3 | TypeScript-Architektur | `src/game` importiert weder React noch Screens. Einziger Store-Zugriff: `roster.ts` liest den Avatar-Store. Dazu kommen kleine Helfer aus `src/services` und `src/i18n.ts`. Der Kampfkern hat gar keine externen Importe. **Seit dem Audit:** `roster.ts` liest auch den Kampfstil, `characters/styles.ts` die Einstellungen und `core/cheats.ts` den Speicher der Admin-Cheats. |
+| 4 | React-UI | 16 Routen und eine Auffang-Route, 7 Menüpunkte, Deutsch und Englisch. React ist fast vollständig aus der Bildschleife heraus. **Seit dem Audit:** Mit `/berlin` sind es 17 Routen, mit dem Eintrag „Berlin“ im Hauptmenü 8 Menüpunkte. |
 | 5 | Fighting Engine | Deterministische Simulation, 2 Figuren auf einer Linie, 60 Hz, 13-Bit-Eingabemasken. |
 | 6 | Figuren, GLB | 15 Roster-Figuren (33.000 bis 38.000 Dreiecke, aus der Nähe bis zu 14.432 je Hand zusätzlich, 4 LOD-Stufen für den Körper) und ein Avatar-Editor mit 16.200 Kombinationen (CC0-Material). |
 | 7 | Animation, Kollision, Physik | Eigene Posen-Pipeline mit IK. 57 Mocap-Clips. Kollision nur zwischen Kämpfern, keine mit der Umgebung. |

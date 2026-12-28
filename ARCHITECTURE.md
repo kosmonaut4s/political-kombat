@@ -11,39 +11,39 @@ Eingaben ──► Simulation ──► Darstellung und Ton
  Touch, KI)    kein Browser)
 ```
 
-Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inputs, env)`. Sie kennt weder Uhrzeit noch Zufall noch Browser. Gleiche Eingaben ergeben immer denselben Kampf. Darauf bauen Tests, Balance-Messung, Turnier-Ergebnisse und ein späterer Rollback-Netcode auf.
+Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inputs, env)`. Sie kennt weder Uhrzeit noch Zufall noch Browser. Gleiche Eingaben ergeben immer denselben Kampf. Darauf bauen Tests, Balance-Messung, Turnier-Ergebnisse und der Rollback der Online-Kämpfe auf.
 
 ## Ordner
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad, `liveMenu.ts` für das lebendige Menü |
+| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad, `liveMenu.ts` für das lebendige Menü, `admin.ts` sagt, wem die Admin-Cheats angeboten werden |
 | `src/screens` | eine Datei je Bildschirm |
-| `src/components` | HUD, Touch-Steuerung, Bedienelemente |
-| `src/store` | Zustand-Speicher: Einstellungen, Fortschritt, laufender Modus |
+| `src/components` | HUD, Touch-Steuerung, Bedienelemente, Rahmen der Filme; in `world` die Karten der offenen Welt, in `world-fight` Herausforderung, Straßenkampf und Ergebnis, in `world-cinema` ihre Filme, in `heroes` die Wahl der eigenen Figur, in `cheats` und `world-cheats` die Admin-Cheats |
+| `src/store` | Zustand-Speicher: Einstellungen, Fortschritt, laufender Modus, eigene Figur (`storyAvatar.ts`), Kampfstil, gesehene Szenen, Admin-Cheats |
 | `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
 | `src/worker` | Übernahme durch eine neue Fassung im Service Worker |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
-| `src/game/characters` | Figurendaten, Modell, Hände (`hands.ts`), Materialien, Detailstufen (`detail.ts`), Ultimates |
+| `src/game/characters` | Figurendaten, Modell, Hände (`hands.ts`), Materialien, Detailstufen (`detail.ts`), Ultimates, Kampfstile der eigenen Figur (`styles.ts`), fertige Helden (`heroes`), Materialien und schwingende Zusatzknochen mitgebrachter Modelle (`own.ts`) |
 | `src/game/animation` | aufgenommene und gezeichnete Bewegungen, Gang und Lauf (`locomotion.ts`), Übergänge, Trefferreaktionen, IK, Finger (`fingers.ts`), Selbstkollision, Bodenkontakt |
 | `src/game/arenas` | sechs Arenen, je ein eigenes nachgeladenes Modul |
 | `src/game/rendering` | Renderer, Bildkette, Spiegelung, Qualitätsstufen, Finisher-Regie |
 | `src/game/effects` | Partikel, Requisiten, in `skills` die Effekte aller Angriffe, in `world` die 16 Moves des Effektlabors V5 |
 | `src/game/cinematic` | Szenen mit Figuren außerhalb des Kampfes: Menü, Figurenvorstellung, Kampfeinstieg, Finale, Story; in `things` die Requisiten der Story |
 | `src/game/camera` | Kampfkamera |
-| `src/game/audio` | Rezepte aller Klänge, fertige Klangdateien (`Stock.ts`), Musik, Mischpult |
+| `src/game/audio` | Rezepte aller Klänge, die der Stadt in `city.ts`, fertige Klangdateien (`Stock.ts`), Musik, Mischpult |
 | `src/game/input` | Tasten, Gamepads, Touch zu einer Bitmaske je Person |
 | `src/game/ai` | Computergegner (erzeugt nur Eingaben, kennt keine Sonderrechte) |
-| `src/game/modes` | Arcade, Turnier, Survival, Story; `scenes.ts` ist das Drehbuch der Story-Szenen |
-| `src/game/net` | Rollback-Kern und Nachrichtenformat, noch ohne Verbindung |
-| `src/game/core` | `FightSession` verbindet alles zu einem Kampf, `SkillLab` lässt einzelne Moves in der echten Simulation laufen |
+| `src/game/modes` | Arcade, Turnier, Survival, Story; `scenes.ts` ist das Drehbuch der Story-Szenen, `modeScenes.ts` das der kurzen Filme in den anderen Modi |
+| `src/game/net` | Rollback-Kern, Nachrichtenformat und Verbindung zum Server |
+| `src/game/core` | `FightSession` verbindet alles zu einem Kampf, `SkillLab` lässt einzelne Moves in der echten Simulation laufen, `ComboPlayer` führt Kombos vor, `cheats.ts` lässt die Admin-Cheats auf einen Kampf wirken |
 | `src/world` | World Engine der offenen Welt, siehe unten. Der Kampf kennt sie nicht |
-| `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung, Bewegungsprüfung |
+| `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Weltdaten von Berlin (`world`), Passanten (`people`), fertige Helden (`characters/heroes`); Balance-Messung, Bewegungsprüfung |
 
 ## Ein Bild des Kampfes
 
 1. `FightSession` sammelt die vergangene Zeit und führt so viele Simulationsschritte zu je 1/60 s aus, wie hineinpassen.
-2. Jeder Schritt bekommt zwei Bitmasken: Mensch, KI, Trainingspartner oder später ein Netzwerkgegner.
+2. Jeder Schritt bekommt zwei Bitmasken: Mensch, KI, Trainingspartner, Netzwerkgegner oder die Vorführung einer Kombo.
 3. Die Simulation meldet Ereignisse (`hit`, `block`, `special` …). Kamera, Effekte, HUD und Ton reagieren nur darauf.
 4. Gezeichnet wird zwischen den letzten beiden Zuständen interpoliert, deshalb läuft das Bild auch bei 120 Hz glatt und bei 30 FPS mit gleicher Spielgeschwindigkeit.
 
@@ -64,13 +64,13 @@ React zeichnet im Kampf nichts neu. Das HUD schreibt direkt in vorbereitete DOM-
 
 ## Szenen außerhalb des Kampfes
 
-Menü, Auswahl, Kampfeinstieg, Finale und Story benutzen dieselben Figuren, dieselbe IK, dieselben Arenen und dieselbe Bildkette wie der Kampf. Nichts davon ist ein Video.
+Menü, Auswahl, Kampfeinstieg, Finale, Story und die kurzen Filme der anderen Modi benutzen dieselben Figuren, dieselbe IK, dieselben Arenen und dieselbe Bildkette wie der Kampf. Nichts davon ist ein Video.
 
 | Baustein | Datei | Aufgabe |
 | --- | --- | --- |
 | Verwaltung | `app/liveMenu.ts` | öffnet und schließt die Bühne, ruhender Tab, Sparmodus, Umschalten je Menüpunkt |
-| Takt | `rendering/Reel.ts`, `pace.ts` | zeigt Menü und Story-Szenen in gleichmäßigem Takt, siehe „Gleichmäßiger Takt“ |
-| Bühne | `cinematic/Theatre.ts` | Arena, Licht, Effekte, Figuren und Kamera einer Szene |
+| Takt | `rendering/Reel.ts`, `pace.ts` | zeigt Menü und Filme in gleichmäßigem Takt, siehe „Gleichmäßiger Takt“ |
+| Bühne | `cinematic/Theatre.ts` | Arena, Licht, Effekte, Figuren und Kamera einer Szene. Mit einem `TheatreHost` spielt sie statt in einer Arena in der offenen Welt |
 | Hauptmenü und Begegnungen | `cinematic/MenuStage.ts`, `Bout.ts` | Eröffnung, eine Szene je Menüpunkt, Schlagabtausch aus der echten Simulation |
 | Figur auf der Bühne | `cinematic/Performer.ts` | gehen, sich drehen, ausweichen, blicken, Gesten |
 | Eigenleben | `cinematic/idle.ts`, `manners.ts` | was jede Figur tut, wenn sie nichts zu tun hat |
@@ -81,10 +81,11 @@ Menü, Auswahl, Kampfeinstieg, Finale und Story benutzen dieselben Figuren, dies
 | Kampfeinstieg | `cinematic/Entrance.ts` | Ort, Auftritt beider, Blickduell, Kampfbeginn |
 | Finale | `cinematic/Finale.ts` | Gewinner, Verlierer, beide |
 | Drehbuch der Story | `modes/scenes.ts` | je Kapitel eine Szene vor und eine nach dem Kampf, als Liste von Absätzen: Kamera, Wege, Gesten, Requisiten, Licht, Klang. Der Text selbst steht in `modes/story.ts` |
-| Ablauf der Story-Szenen | `cinematic/Cutscene.ts` | spielt ein Drehbuch Absatz für Absatz; Weiter, Pause und Überspringen führen zum selben Stand der Bühne |
+| Drehbuch der anderen Modi | `modes/modeScenes.ts` | Filme im selben Format: Beginn, die letzten drei Gegner und Wahlabend in Arcade, Eröffnung und Sieg im Turnier, Ende in Survival. `PlanScreen` zeigt jeden einmal je Durchgang und mit „Ruhiger Darstellung“ keinen |
+| Ablauf der Drehbücher | `cinematic/Cutscene.ts` | spielt ein Drehbuch Absatz für Absatz; Weiter, Pause und Überspringen führen zum selben Stand der Bühne |
 | Untertitel und Erzähler | `cinematic/Dialogue.ts` | teilt den Text in Zeilen, bestimmt ihre Dauer und wartet auf die Sprachausgabe |
 | Requisiten | `cinematic/things` | im Programm gezeichnete Gegenstände, die sich öffnen, leuchten oder kippen können |
-| Anschluss an die Oberfläche | `hooks/useCutscene.ts`, `components/CutsceneView.tsx` | lädt die Szene, zeigt Untertitel und Knöpfe, entscheidet für die Textfassung, wenn keine Szene möglich ist |
+| Anschluss an die Oberfläche | `hooks/useCutscene.ts`, `components/FilmFrame.tsx` | lädt die Szene, zeigt Untertitel und Knöpfe. Ist keine Szene möglich, zeigt die Story ihren Text, die anderen Modi gehen gleich weiter |
 | Schritte | `cinematic/Steps.ts` | meldet jedes Aufsetzen eines Fußes mit Stärke und Boden an den Ton |
 
 Einstieg und Finale laufen in der Kampfszene selbst, nach den Bildern der Simulation. Deshalb gibt es keinen Schnitt zwischen Szene und Kampf. Das lebendige Menü schaltet sich ab bei reduzierter Bewegung, Datensparmodus, Software-Grafik oder in den Einstellungen; dann erscheint das bisherige Menübild. Im Hintergrund-Tab steht es still.
@@ -97,7 +98,7 @@ Damit während einer Szene nichts anderes den Prozessor belegt, kommt fertig aus
 
 | Was | Wo | Erzeugt mit |
 | --- | --- | --- |
-| Klänge | `assets/audio`, 58 MP3 | `npm run assets:sounds` |
+| Klänge | `assets/audio`, 74 MP3 | `npm run assets:sounds` |
 | Detailstufen und Körpermaße der Figuren | in der GLB-Datei der Figur | `npm run assets:figures` |
 
 Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei Tests melden, wenn Rezepte oder Modelle neuer sind als die Dateien.
@@ -106,9 +107,37 @@ Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei T
 
 `camera/FightCamera.ts` führt Standort, Blickpunkt und Öffnung an gedämpften Federn. Sie rechnet mit den gezeichneten Körpern, nicht mit den Positionen der Simulation, deshalb bleibt auch jemand im Bild, der hochgehoben wird. Stöße kommen aus Treffern und klingen ab. `FightView` gibt Einstellungen für Würfe, Ultimates und den letzten Schlag vor; die Kamera fährt dorthin und zurück, ohne zu springen. Im Hochformat rückt das Bild über die Touch-Knöpfe.
 
+## Kampfstile und Kombos
+
+Die eigene Story-Figur kämpft in einem Stil (`characters/styles.ts`). „Alle Kombos“ enthält jede Tastenfolge des Spiels einmal. Jeder andere Stil ist genau das, was eine der fünfzehn Figuren kann: Spezialangriffe, Konter, Kombos und Ultimate. Körper, Werte und Schlusswort bleiben die eigenen. Gewählt wird der Stil vor einem Straßenkampf und im Feld der Admin-Cheats; `store/style.ts` merkt ihn sich auf dem Gerät. Er gilt überall, wo die Story-Figur kämpft, ein laufender Kampf behält seinen.
+
+`core/ComboPlayer.ts` führt eine Kombo vor. Er drückt Knöpfe wie ein Mensch: geht heran und gibt den nächsten Knopf, sobald der Schlag davor getroffen hat. Er liest nur den Zustand des Kampfes, darum bringen ihn Zeitlupe und Trefferpausen nicht aus dem Takt. Beginnt eine Kombo mit einem Konter, braucht er einen Gegner, der zuschlägt. `FightSession.script` gibt ihm die Knöpfe der Person vor dem Gerät und danach wieder her, nie in einem Online-Kampf.
+
+## Eigene Figur und fertige Helden
+
+Die eigene Figur geht durch Berlin, kämpft die Straßenkämpfe und spielt die Story. Sie ist entweder im Editor zusammengestellt (`#/story/figur`) oder einer der sechs fertigen Helden aus `characters/heroes`: Viktoria, Nyra, Balduin Bär, Gräfin Nox, Ignaz Glut und Kai 9. Für das Spiel ist sie in beiden Fällen dieselbe Figur mit der Kennung `storyhero`: `avatarConfig` in `characters/storyAvatar.ts` macht aus der Wahl eine gewöhnliche `CharacterConfig`.
+
+* **Daten.** Ein Held ist eine Datei in `characters/heroes` mit Name, Beschreibung, Werten (dieselbe Punktzahl wie alle), drei Spezialangriffen, Finisher und Haltung (`types.ts`). `heroConfig` in `index.ts` ergänzt das Modell `assets/heroes/<id>.glb` und `look: { own: true }`. Kombos kommen wie bei der selbst gebauten Figur aus dem Kampfstil.
+* **Modell.** Mit `look.own` baut `CharacterModel` keine Materialien, sondern nimmt die des Modells (`ownMaterials` in `own.ts`). Jede Figur bekommt Kopien, damit Treffer- und Kantenlicht ihr eigenes bleiben; die Bilder darin gehören dem Modell und werden geteilt. Knochen mit der Eigenschaft `swing` (Grad um x, y und z, Sekunden, Phase) bewegt `Swing` von selbst: Flügel, Schweife und Ohren schwingen im Stand langsam und umso schneller und weiter, je schneller sich die Figur bewegt.
+* **Werkzeuge.** `tools/characters/heroes/base.py <id>` liest `<id>.json` und baut den Körper: einen CC0-Körper von MakeHuman mit Kleidung, Haaren und Zusatzteilen aus Asset-Paketen der MakeHuman-Community, auf dem Skelett des Spiels. Je Held gibt es ein Blender-Skript `<id>.py`, das die rohe GLB-Datei schreibt. `pack.py <roh.glb> public/assets/heroes/<id>.glb` bringt sie in die Form des Spiels und prüft den Vertrag; stimmt etwas nicht, schreibt es nichts. Danach folgt `npm run assets:figures -- <id>`. Die Quellen liegen in einem Arbeitsordner außerhalb des Repositorys, den die Umgebungsvariable `PK_HEROES` oder die Datei `.work` neben den Skripten nennt.
+* **Vertrag.** `tests/unit/heroes.test.ts` verlangt von jeder Datei in `public/assets/heroes`: zuerst das Skelett des Spiels, Zusatzknochen mit Namen `x_…`, höchstens neun Teile mit Namen `m_…` und je einem Material, zusammen höchstens 45.000 Dreiecke und 3 MB, keine eigenen Bewegungen, die Gesichtsformen `blink` und `open`, Bilder als WebP mit höchstens 2048 Pixeln Breite, davon höchstens eines breiter als 1024, eine Körpergröße zwischen 1,4 und 2,3 m sowie die Detailstufen und Körpermaße aus `npm run assets:figures`.
+* **Stand am 28.12.2026.** Für alle sechs Helden liegen Modell (`public/assets/heroes/<id>.glb`) und Porträt (`assets/ui/hero_<id>.webp`) vor. Fertig gemeldet sind bisher Balduin Bär und Viktoria: Den Bären hat sein Bauteam im Studio und in Berlin beim Gehen, Laufen und Stehen angesehen, Viktoria ihres in Berlin auf HIGH an Standbildern vom Stehen, Gehen und Rennen; ein Kampf, die Spezialangriffe, ein Film, niedrige Qualitätsstufen und Telefone sind bei beiden nicht geprüft, beim Bären auch nicht der Blick aus eigenen Augen. Auch Gräfin Nox ist fertig gemeldet, angesehen nur an Standbildern. Zu Nyra, Ignaz Glut und Kai 9 lag bis 23:44 Uhr kein Bericht ihrer Bauteams vor. Vertrag und Bauweg stehen ausführlicher in [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md), „Fertige Helden“.
+* **Wahl.** `components/heroes/HeroPick.tsx` zeigt alle Helden und die selbst gebaute Figur als Karten, dazu Beschreibung, Kampfstil, Spezialangriffe und Werte der gewählten. In Berlin fragt `HeroDialog` beim ersten Besuch, wer man ist, und über den Knopf „Figur“ (Taste C, am Controller RB / R1) jederzeit neu. `WorldSession.dress` tauscht die Figur, ohne die Welt neu zu laden; lässt sich die neue nicht laden, bleibt die alte. Im Story-Editor steht dieselbe Auswahl über den Reglern, mit einem Helden entfallen sie.
+* **Speicher.** `store/storyAvatar.ts` merkt sich die Wahl im Feld `hero` der Figur und in `chosen`, ob schon gefragt wurde. Die selbst gebaute Figur bleibt daneben erhalten. Wer einen Helden wählt, kämpft zunächst im Stil „Alle Kombos“ mit dessen eigenen Spezialangriffen; ein anderer Stil ersetzt sie wie bei der selbst gebauten Figur.
+
+## Admin-Cheats
+
+Im Kampf: unverwundbar, volle Energie, mehr Schaden, Zeitlupe, Leben auffüllen, Gegner K. o. und sein Verhalten, dazu jede Kombo zum Zusehen. In der offenen Welt: fliegen, Supersprung, Tempo, zu bekannten Orten springen, Gegner herbeirufen.
+
+* **Wer:** `app/admin.ts` bietet sie beim Entwickeln immer an, im veröffentlichten Spiel nur nach einer Anmeldung, die der Server bestätigt hat.
+* **Wie:** Die Regeln wissen nichts davon. `core/cheats.ts` ändert die Werte der Figuren in dieser einen Sitzung und schreibt zwischen zwei Schritten in den Zustand; `end` stellt alles zurück.
+* **Was zählt:** Hat ein Cheat auf einen Kampf gewirkt, zählt der nicht: kein Fortschritt, kein Rekord, keine Statistik. In Arcade, Turnier und Survival gilt das auch für die folgenden Kämpfe desselben Durchgangs.
+* **Online:** gibt es sie nicht.
+* **Dauer:** Nichts davon wird gespeichert, nach dem Neuladen ist alles aus.
+
 ## Darstellung
 
-* Ein Canvas für Kampf, Menüszene und Story. Das Hauptmenü zeichnet seine Platten in einem zweiten, kleinen (`MenuHud.tsx`), deshalb wird Three.js schon beim Start geladen. Titel und Menü erscheinen sofort mit einem Bild, die 3D-Szene blendet darüber ein, sobald sie bereit ist.
+* Ein Canvas für Kampf, Menüszene, Filme und offene Welt. Das Hauptmenü zeichnet seine Platten in einem zweiten, kleinen (`MenuHud.tsx`), deshalb wird Three.js schon beim Start geladen. Titel und Menü erscheinen sofort mit einem Bild, die 3D-Szene blendet darüber ein, sobald sie bereit ist.
 * WebGL 2, HDR-Zwischenbild mit MSAA → Tiefenunschärfe (ab HIGH, nur in Szenen) → Bloom → eine Abschlussstufe (Farbkorrektur, Vignette, Unschärfe bei schweren Treffern, Körnung).
 * Spiegelnde Böden über eine zweite, kleinere Kamera (`PlanarReflection`).
 * Figuren haben Detailstufen nach Größe im Bild. Im Kampf spart das ein Drittel der Dreiecke, im Menü mit dreizehn Figuren rund drei Viertel, ohne sichtbaren Unterschied.
@@ -138,7 +167,7 @@ Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei T
 
 `src/game/net/Rollback.ts` sagt die Eingaben der Gegenseite voraus, spult bei falscher Vorhersage zurück und rechnet neu. `protocol.ts` prüft jede Nachricht Feld für Feld. Beides ist mit simulierter Verzögerung und Paketverlust getestet (`tests/unit/net.test.ts`).
 
-Der Server in `server/` vermittelt private Räume mit Code und reicht Eingaben weiter, siehe [ONLINE.md](ONLINE.md). Er rechnet den Kampf nicht nach, Ergebnisse gelten deshalb nicht als gesichert. Anmeldung, Datenbank und Wiederverbinden fehlen.
+Der Server in `server/` vermittelt private Räume mit Code und reicht Eingaben weiter, siehe [ONLINE.md](ONLINE.md). Er rechnet den Kampf nicht nach, Ergebnisse gelten deshalb nicht als gesichert. Anmelden kann sich nur der Admin ([ADMIN.md](ADMIN.md)). Konten für Spieler, eine Datenbank und Wiederverbinden fehlen.
 
 ## Sicherheit
 
@@ -148,20 +177,81 @@ Der Server in `server/` vermittelt private Räume mit Code und reicht Eingaben w
 
 ## World Engine
 
-Bisher gibt es eine erfundene Testfläche aus neun Teilstücken (`stream/testArea.ts`), erreichbar unter `#/berlin`. Ein Menüeintrag und echte Berliner Daten fehlen noch.
+`#/berlin` zeigt die Berliner Mitte aus amtlichen Daten, 1,5 × 1,75 km zwischen Kanzleramt, Friedrichstadt und Potsdamer Platz, als Cyber-Stadt bei Nacht. Im Hauptmenü führt der Eintrag „Berlin“ dorthin. Alle fünfzehn Figuren stehen darin und lassen sich zum Straßenkampf herausfordern, dazu kommen zwei Karten und kurze Filme. Auf den Gehwegen sind Passanten unterwegs, es gibt Imbissstände, Tauben, Lieferroboter und einen Fuchs, und die Stadt hat ihren eigenen Klang. Wer man dort ist, wählt man beim ersten Besuch, siehe „Eigene Figur und fertige Helden“. `#/berlin/test` zeigt eine erfundene Testfläche aus neun Teilstücken (`stream/testArea.ts`), auf der die Engine geprüft wird, mit einem Übungsgegner, ohne Karten, Filme, Passanten und Klang der Stadt.
 
 | Datei | Aufgabe |
 | --- | --- |
 | `core/chunk.ts` | Koordinaten und Format eines Teilstücks: 250 × 250 m, Höhenraster mit 5 m, Körper als Grundriss mit Unter- und Oberkante. Einheit Meter, +x Osten, +z Süden, Nullpunkt in ETRS89 / UTM 33N |
 | `core/Ground.ts`, `core/mover.ts` | Boden, Wände, Bewegung in Schritten von 1/60 s. Ohne Three.js und ohne Browser, damit ein Server dieselbe Rechnung benutzen kann. ESLint erzwingt das |
+| `core/fly.ts` | Fliegen der Admin-Cheats; `standing` sucht für jeden, der versetzt wird, den nächsten freien Platz |
 | `core/Trace.ts` | wo das Bild die Figur zwischen zwei Schritten zeigt, auf Treppen gleitend |
 | `stream/Chunks.ts` | lädt rund um die Figur nach und vergisst, was weit weg ist |
 | `camera/WorldCamera.ts` | Third Person und eigene Augen. Sie tastet ihren Weg ab und bleibt vor Wänden stehen |
 | `input/WorldInput.ts` | Tastatur, Maus, Controller, Finger. Eigene Eingabe, weil der Kampf nur Knöpfe kennt |
 | `actor/Walker.ts` | setzt eine `FighterView` in die Welt |
-| `view` | Netze der Teilstücke, Licht, Dunst |
-| `WorldSession.ts` | Ablauf je Bild, Auf- und Abbau |
+| `view/WorldView.ts` | schlichtes Bild der Testfläche |
+| `view/city` | Bild von Berlin: `CityView` hält Licht, Dunst und Spiegel, alles andere sind Ebenen, siehe unten |
+| `city` | Berlin als Daten: Format (`format.ts`), Umwandlung in Teilstücke (`City.ts`, ohne Browser), Laden samt Stadtplan (`source.ts`), Orte und eigene Bauwerke (`places.ts`), Imbissstände (`stalls.ts`) |
+| `plan` | kleine und große Karte: Umrisse (`Atlas.ts`), Bedienung, Straßennamen, bekannte Orte, Gesichter |
+| `fight` | wer wo steht (`rivalList.ts`), die Figuren dazu (`Rivals.ts`), Platz für einen Kampf (`spot.ts`), der Kampf in der Stadt (`StreetFight.ts`) |
+| `cinema` | Filme in der Stadt: Drehbücher (`meetings.ts`, `results.ts`, `sights.ts`), ihr Verzeichnis (`scenes.ts`), kurze Wörter für ihre Schreibweise (`shots.ts`) und Ablauf (`CityFilm.ts`) |
+| `people` | Passanten ohne Bild: wer es ist und was er kann (`cast.ts`), was alle tun (`crowd.ts`), wo man gehen kann (`routes.ts`), was sie im Vorbeigehen sagen (`remarks.ts`) |
+| `sound` | Klang der Stadt: `Surroundings.ts` sagt, was an einem Ort zu hören ist, `CitySound.ts` spielt es |
+| `WorldSession.ts` | Ablauf je Bild, Auf- und Abbau, Anhalten für Karte, Kampf und Film, Wechsel der Figur (`dress`), Klang der Stadt |
 
 **Figuren auf Bodenhöhe.** Der Körper rechnet mit einem Boden bei Höhe 0. `Walker` lässt ihn dabei und hebt danach die ganze Figur an ihren Platz. Darum musste an Körper, Beinen und Effekten des Kampfs nichts geändert werden. Der Preis: Füße passen sich einem Hang nicht an.
 
-**Ein Renderer.** Die Welt leiht sich den gemeinsamen `GameRenderer` mit `lend()` und gibt ihn beim Verlassen zurück. Vor `start()` zeichnet sie nichts.
+**Berliner Daten.** `node tools/world/build.mjs` holt die Rohdaten vom Geoportal Berlin nach `tools/world/.cache` (rund 120 MB, nicht im Repository) und schreibt daraus `public/assets/world`: 42 Teilstücke, den Horizont (`far`), den Stadtplan (`map`) und das Verzeichnis `manifest.json`, zusammen rund 5,5 MB, gepackt mit gzip. Der Name jeder Datei enthält ihren Hash, darum darf der Browser sie dauerhaft behalten; nur das Verzeichnis fragt er jedes Mal neu ab. Ein Teilstück enthält Höhen, Häuser mit Dachform, Grundrisse als Hindernisse, Straße, Grün und Wasser als Abstandsfelder, das Licht am Boden sowie Bäume, Laternen und Schilder. Der Stadtplan enthält Umrisse von Grün, Wasser, Wegen, Straßen und Häusern und die Straßen mit Namen; Karten und Verkehr benutzen ihn. Alles steht an der vermessenen Stelle, die Höhen sind um 34 m verschoben. Neu bauen muss nur, wer das Werkzeug oder `format.ts` ändert.
+
+**Ebener Boden.** Die Vermessung hat auch Erdhaufen, Baugruben und Bahnhofstreppen erfasst. `tools/world/level.mjs` nimmt sie heraus: Aus den Fahrbahnen, in Parks aus den Wegen, bestimmt es die Höhe der Straße und bringt alles daneben bis auf eine kleine Abweichung auf diese Höhe; Straßen laufen über niedrigen Ufern als Brücken weiter. Unverändert bleiben niedrige Ufer und, als `KEEP` eingetragen, die Tunnelrampe, die Auffahrt des Reichstags, die Terrasse des Sowjetischen Ehrenmals, das Stelenfeld und das Tor. `doorsteps` führt den Boden neben jedem Haus an dessen Fuß heran. `tools/world/memorial.mjs` gibt den Stelen des Mahnmals ihre Höhe: Etwa die Hälfte hat in den Daten keine eigene, sie richten sich nach den gemessenen Nachbarn. Am Rand ist eine Stele höchstens 0,45 m hoch, mit jedem Meter nach innen 0,15 m mehr und nie über 4,7 m. Die Platte, die in den Daten über dem ganzen Feld liegt, lässt `build.mjs` weg, damit der Boden dort sinkt, und das Hotel Adlon bekommt eine Traufe bei 22 m und ein Dach bis 27 m, weil es mit halber Höhe vermessen ist. An diesen Stellen weichen die Weltdaten also von den amtlichen ab. `node tools/world/build.mjs <Ordner>` schreibt einen Probebau in einen anderen Ordner. `tests/unit/cityGround.test.ts` prüft Haufen, Gruben, Türschwellen und Stelen an den Teilstücken; mit `WORLD=<Ordner>` sieht es sich einen Probebau an, mit `LIST=1` nennt es die schlechtesten Stellen.
+
+**Ebenen der Stadt.** Jede Art von Ding im Bild ist eine Ebene:
+
+| Ebene | Dateien in `view/city` | Inhalt |
+| --- | --- | --- |
+| Himmel | `Sky*` | Wolken, Mond, Wetterleuchten, Regen, Suchlichter, Luftschiff, die übrige Stadt und Wälder in der Ferne; `SkyTraffic.ts` lässt Schwebeautos und Drohnen über den Straßen fliegen, um das Mahnmal herum, und setzt die roten Lampen auf die Türme; ihre Formen stehen in `SkyDrones.ts`: Schwebeauto, Paketdrohne, eine kleine Drohne mit Kamera und eine mit Leuchtbanner |
+| Boden | `Streets*` | Fahrbahn, Gehweg, Rasen, Wasser, Pfützen, leuchtende Bordsteine und Zebrastreifen; `StreetsSteps.ts` merkt sich die letzten acht Schritte, auf die der Boden von Pariser und Potsdamer Platz mit Ringen aus Licht antwortet |
+| Häuser | `Buildings*` | Häuser mit Dachform, am Horizont einfache Blöcke; `BuildingsMirror.ts` zeigt ab HIGH die echte Umgebung im Glas, siehe „Fenster“ |
+| Schilder | `Signs*` | Leuchtschriften, Ausleger, Hologramme |
+| Lichtwände | `Media*` | Wände aus Lampen mit laufendem Programm, Laufbänder um Türme |
+| Stadtmöbel | `Props*` | Bäume, Laternen, Bänke, Ampeln, Automaten, Baustellen, aus der Nähe genauer; `PropsYards.ts` hängt farbige Lampen in Höfe, in denen die Vermessung keine Laterne und kein Laden ein Schild hat |
+| Wahrzeichen | `Landmarks*` | Brandenburger Tor mit Quadriga, Reichstag, Tafeln an bekannten Orten, Fernsehturm, Siegessäule und Dom; in `LandmarksPlain.ts` Sowjetisches Ehrenmal, Front des Kanzleramts und der alte Ampelturm, in `LandmarksTent.ts` das Zeltdach über dem Hof des Sony Centers, in `LandmarksFestival.ts` das Lichterfest |
+| Verkehr | `Cars*` | schwebende Autos über den echten Straßen, die Spuren berechnet `CarsRoads.ts` aus dem Stadtplan; `CarsTraffic.ts` lässt sie Abstand halten, vor Kurven bremsen und an roten Ampeln warten |
+| Schau | `Show*` | Bären-Hologramm am Potsdamer Platz, Drohnen am Reichstag, Laser auf Dächern |
+| Feuerwerk | `Fireworks*` | eine Schau hinter dem Tor und ein paar Raketen für einen gewonnenen Straßenkampf |
+| Straßenleben | `Life*` | Imbissstände, Tauben, Lieferroboter, ein Fuchs |
+| Passanten | `People*` | zeichnet, was `people/crowd.ts` vorgibt |
+| Luft | `Air*` | Dunst, Staub, Lichtschächte und das Licht auf den Figuren |
+
+Eine neue Ebene ist eine Klasse mit der Schnittstelle `Layer` aus `shared.ts`, eingetragen in der Liste in `CityView`. `Shared` gibt ihr Renderer, Qualitätsstufe, gemeinsame Uniforms, Spiegel und das Licht am Boden. `add` und `remove` melden jedes Teilstück, `update` jedes Bild mit Zeit, Ort und Kamera (`Frame`), `quality` eine neue Stufe; `hidden` nennt, was nicht in den Spiegel gehört, `dispose` gibt alles zurück. Drei Regeln gelten für alle:
+
+* Alles hängt mit Weltkoordinaten in `shared.world`. Eine `Group` braucht dort `userData.layer = true`, sonst hält `CityView` sie für eine Figur.
+* Höhen im Shader kommen aus Attributen, nicht aus `modelMatrix`: Beim Zeichnen wird die ganze Welt so weit gesenkt, dass der Boden unter der Figur bei 0 liegt.
+* Neon, Werbung und Schau bleiben mindestens 60 m vom Mahnmal weg. Was man von dort aus sehen könnte, wird mit `1 - uCalm` gedämpft.
+* Was blitzt, zuckt oder hetzt, richtet sich nach `uStill` aus `shared.ts`, siehe „Ruhige Darstellung“.
+
+**Mahnmal.** Um das Denkmal für die ermordeten Juden Europas gibt es keine Leuchtschilder, keine Werbung, keinen Verkehr, keine Kämpfe und nur ruhiges Licht; seine Tafel ist eine schlichte dunkle Stele. Die Fläche steht als `MEMORIAL` in `city/format.ts`, Werkzeug, Ebenen und Gegner richten sich danach. `uCalm` ist bis 20 m Abstand 1 und ab 90 m 0. Auf den Karten ist der Ort grau, einen Film gibt es dort nicht. Was in den Straßen lebt, bleibt 60 m entfernt (`QUIET` in `Life.ts`), Passanten gehen dort nur vereinzelt und still vorbei, vom Klang der Stadt bleiben Wind und Regen, das Lichterfest am Tor ist für jemanden am Mahnmal aus, und kein Feuerwerk platzt näher als 250 m. Um das Sowjetische Ehrenmal (`WAR_MEMORIAL` und `WAR_PLAN.quiet` in `city/places.ts`) gelten 70 m: kein Straßenleben, keine lauten Passanten, kein Lichterfest, kein Stern des Feuerwerks, nur Wind und Regen.
+
+**Ruhige Darstellung.** `Sky` liest in jedem Bild die Einstellung „Ruhige Darstellung“ und setzt `uStill` (in `shared.ts`) auf 1 oder 0. Die Ebenen richten sich danach: kein Wetterleuchten, das Lichterfest läuft mit 40 % des Tempos, vom Feuerwerk bleiben wenige langsame goldene Weiden, die Drohnen wechseln ihre Figur nicht, der Bär brüllt nicht, und Passanten fotografieren ohne Blitz. Filme zeigt die Stadt mit dieser Einstellung keine. `uCalm` ist etwas anderes: die Nähe zum Mahnmal.
+
+**Schatten.** Die Schatten der Stadt wirft der Mond in `CityView`, auf den Stufen, die eine Schattenkarte vorsehen. Die Karte folgt der Figur nur in ganzen Punkten ihrer selbst, quer zum Licht; mit jedem anderen Schritt schwimmen die Kanten, und Muster wandern über den Boden, während man geht. Passanten haben zusätzlich einen kleinen Schatten unter jedem Fuß (`PeopleLook.ts`), das Straßenleben dunkle Flecken am Boden (`LifeSprites.ts`). LOW hat keine Schattenkarte; dort ist der weiche Fleck unter einem Stand sein einziger Schatten. Das Bauteam hat das ruhige Mitgehen am 28.12.2026 in einem Lauf am Kaffeestand auf HIGH gesehen. Ein Vergleich vorher und nachher an mehreren Orten fehlt, LOW, MEDIUM und ULTRA sind nicht angesehen.
+
+**Fenster.** Ab HIGH zeigt das Glas der Häuser die echte Umgebung. `Surroundings` in `BuildingsMirror.ts` nimmt sie als Würfel aus sechs kleinen Bildern auf, vier Meter über der Kamera: die Häuser, den Himmel und das Licht auf der Straße. Laternen, Schilder und Lichtwände stehen darin als schlichte Lichtflecke an ihrem Ort, weil die echten weglassen, was hinter der Kamera liegt. Gezeichnet wird höchstens eine Seite in jedem zweiten Bild. Einen neuen Würfel gibt es nach fünf Metern oder vier Sekunden, alter und neuer blenden ineinander. `opposite` misst aus den Grundrissen, wie weit die Häuser gegenüber entfernt sind, damit die Spiegelung zur Breite der Straße passt. LOW und MEDIUM bekommen keinen Würfel.
+
+**Lichterfest und Feuerwerk.** `LandmarksFestival.ts` bespielt das Brandenburger Tor mit sechs Bildern, die ineinander übergehen (`program`). Der Shader rechnet sie aus den Koordinaten des Modells, darum liegen sie genau auf der Architektur. Der Reichstag und die Stufe LOW bekommen die drei Bilder, die nur Licht auf Stein sind. `LandmarksSpill.ts` gibt dem Boden vor dem Tor die Farben des laufenden Bildes. `Fireworks.ts` zeigt etwa alle zwei Minuten eine Schau hinter dem Tor und nach einem gewonnenen Straßenkampf einige Raketen (`celebrate`). Der Grafikchip bewegt alle Sterne aus 24 Zahlen je Rakete (`FireworksLook.ts`). `allowed` hält jeden Knall 250 m vom Mahnmal und jeden Stern 70 m vom Sowjetischen Ehrenmal fern, und ab `uCalm` 0,2 ist der Himmel leer.
+
+**Passanten.** `people/cast.ts` nennt die dreizehn Leute der Stadt, ihre 34 Knochen und ihre achtzehn Bewegungen mit Dauer und Weg. Modelle und Bewegungen liegen in `public/assets/people` und stammen aus der Microsoft Rocketbox Avatar Library (MIT-Lizenz); `tools/people` hat sie umgewandelt, Quelle, Änderungen und Bauschritte stehen in `tools/people/README.md`. `people/crowd.ts` bestimmt, wer um den Spieler herum unterwegs ist und was er tut. Es kennt kein Bild, darum lässt sich eine Stunde davon in einer Sekunde prüfen. `people/routes.ts` rechnet für jedes Quadrat von 25 m einmal aus, wo man gehen kann, und schlägt danach nur noch nach. Die Ebene `People*` zeichnet alle, die gleich aussehen, mit einem Netz und lässt den Grafikchip sie bewegen: `PeopleBake.ts` legt die Bewegungen als Tabelle ab, `PeopleLook.ts` enthält Körper, Schatten am Boden und Schirm. Je Stufe sind es höchstens 12, 24, 44 oder 60 Leute. Wer kommt oder geht, wird über ein Punktraster ein- und ausgeblendet (`thin` in `PeopleLook.ts`). `crowd.ts` hält die Zahl `there` bei allen, die ganz da sind, genau auf 1; solange sie darunter schwankte, zeigten alle Passanten helle Einzelpunkte. Ein Bauteam hat das am 28.12.2026 auf HIGH und LOW nachgemessen, nicht bei Pixelverhältnis 1,25 und nicht an der eigenen Figur oder einem Gegner; ein Unit-Test dafür fehlt. `CityView.stage` hält einen Platz für Kampf oder Film frei; mit `cheer` kommen Zuschauer und stellen sich im Halbkreis hinter die beiden.
+
+**Stände und Straßenleben.** `city/stalls.ts` nennt acht Imbissstände mit Ort, Blickrichtung und Art (Currywurst, Döner, Kaffee): am Pariser Platz, Unter den Linden, am Reichstag, am Potsdamer Platz und im Hof des Sony Centers. `LifeStalls.ts` zeichnet sie, `LifeArt.ts` ihre Schriften. Ihr Licht schreibt `Life` in dasselbe Bodenlicht wie die Laternen (`GlowMap`), darum liegt es auf dem nassen Pflaster und auf denen, die anstehen. Die Stände sind feste Körper, man geht nicht durch sie hindurch: `stallSolids` in `city/places.ts` macht nach den Maßen in `STALL_PLAN` den Wagen mit seiner Theke, die Leuchtschrift darüber, die Deichsel, die Tafel auf dem Gehweg und die beiden Stehtische mit ihrem Mast zu Hindernissen, und `placesIn` gibt sie jedem Teilstück mit, das sie berühren. Das Vordach gehört nicht dazu, darunter steht man an der Theke. Deichsel und Tafel stehen außerdem als niedrige Hindernisse im Teilstück (`low`), damit auch ein Kampf Abstand hält. `people/routes.ts` hält Passanten davon fern. `tests/unit/cityStalls.test.ts` läuft von allen Seiten gegen jeden Stand und sieht nach, ob Platz für Kämpfe, Ankunft, Kartensprünge und Filme bleibt. Im laufenden Spiel ist das Bauteam am 28.12.2026 in drei der acht Stände hineingelaufen; nicht angesehen sind die Kamera um einen Stand, ein Straßenkampf direkt daneben sowie LOW und MEDIUM. Zum Bild der Stadt passen die Stände als Wagen aus dunklen Platten mit Neonröhre und leuchtendem Vordach in der Farbe ihrer Art; hinter der Theke steht ein Verkäufer aus Licht im Kegel eines Projektors. `LifePigeons.ts`, `LifeRobots.ts` und `LifeFox.ts` enthalten jeweils das Verhalten ohne Bild (`Flocks`, `Robots`, `Fox`) und das Netz dazu: Tauben fliegen als Schwarm auf, wenn jemand zu nahe kommt, Lieferroboter rollen über den Gehweg und halten vor dem Spieler, der Fuchs zeigt sich im Park.
+
+**Klang der Stadt.** `WorldSession` legt eine `CitySound` an und gibt ihr den Boden, die Passanten (`view.people.crowd.people`) und die Autos (`view.cars.traffic`). Wie Boden und Bild bekommt sie jedes Teilstück gemeldet, dazu in jedem Bild Ort und Blickrichtung (`update`). Zehnmal in der Sekunde fragt sie `Surroundings`, was dort zu hören ist: Aus den Daten der Teilstücke, den Ständen, den Bahnhöfen und den Passanten ergibt sich, wie laut Neon, Lichtwände, Wasser, Straße, Stand und Menge sind und von welcher Seite sie kommen. `Surroundings` macht selbst keinen Ton, darum kann ein Test durch Berlin gehen und fragen. Darunter liegen Wind, Regen und ferner Verkehr. Ein Auto, das vorbeifährt, ist neben dem Hörer am lautesten und wechselt dabei die Seite; vom nächsten Passanten hört man die Schritte. Mehr als vierzehn Stimmen spielt sie nie zugleich. `Fireworks.onBurst` meldet jeden Knall mit Entfernung und Größe; zu hören ist er später als zu sehen (`burst`). Im Straßenkampf lässt `StreetFightScreen` das Publikum murmeln und rufen (`cheer`). Ruft niemand mehr `update`, etwa bei offener Karte, verklingt alles von selbst. Die sechzehn Klänge sind Rezepte in `game/audio/city.ts` und liegen wie die anderen als MP3 bereit. Auf der Testfläche bleibt `CitySound` stumm, weil dort kein Teilstück Stadtdaten hat; `WorldScreen` schaltet stattdessen den Klang des Platzes ein.
+
+**Karten.** `plan/Atlas.ts` macht aus dem Stadtplan einmal Umrisse, mit denen beide Karten malen. Die kleine zeigt 120 m nach jeder Seite und dreht sich mit dem Blick. Sie verschiebt nur ein fertig gemaltes Bild und läuft im Takt der Welt (`onFrame`). Die große (Taste M) liegt als Dialog darüber: Norden oben, Maßstab, Legende, bekannte Orte als Knöpfe. Solange sie offen ist, steht die Welt still (`hold`). Beide zeigen die Gegner mit ihrem Gesicht, das `faces.ts` aus dem Porträt schneidet, besiegte dunkel mit grünem Haken. Fehlt der Stadtplan, bleibt die Stadt begehbar, nur ohne Karten und Verkehr.
+
+**Gegner.** `rivalList.ts` sagt, wo jede der fünfzehn Figuren steht, wie stark sie ist und warum sie dort ist. `Rivals` lädt eine Figur, sobald der Spieler auf 60 m heran ist, und gibt sie ab 80 m wieder frei. Höchstens drei sind gleichzeitig da, in LOW zwei. Wer den Spieler nah vor sich hat, dreht sich zu ihm.
+
+**Straßenkampf.** Ein normaler Kampf mit der eigenen Figur, also der selbst gebauten oder einem fertigen Helden, eine Runde ohne Zeitlimit. `findSpot` sucht dafür im Umkreis von sechs Metern um die Mitte zwischen beiden den besten freien Platz auf gleichmäßigem, höchstens leicht geneigtem Boden, frei auch zur Kamera hin; am liebsten so, dass der nächste bekannte Ort hinter dem Kampf liegt. Statt einer Arena bekommt `FightSession` einen `FightHost` (in `rendering/FightView.ts`). Der Kampf rechnet weiter um seinen eigenen Ursprung mit dem Boden auf Höhe 0. Nur während ein Bild gezeichnet wird, hängt seine Szene gedreht und geneigt an ihrem Platz in der Welt, danach kommt sie wieder heraus. Licht, Luft und Spiegel sind die der Stadt; Regeln, Kleidung und Effekte merken davon nichts. Shader, die `viewMatrix` direkt benutzen, und die gezeichneten Augen stellt die Funktion `own` in `StreetFight.ts` an die richtige Stelle; mit `characters/own.ts` hat sie nichts zu tun. Steht eine Wand oder ein Baum im Weg, rückt die Kamera näher und sieht weiter. Zu Beginn meldet `openStreetFight` der Stadt eine Bühne (`view.stage` mit `cheer`): Passanten räumen den Platz und stellen sich als Publikum auf, `CitySound.cheer` lässt es murmeln und rufen. Nach einem Sieg ruft `StreetFightScreen` `view.celebrate`, und das Feuerwerk antwortet. Danach stehen beide in der Stadt, wo der Kampf sie gelassen hat.
+
+**Filme in der Stadt.** `openCityFilm` spielt ein Drehbuch im Format der Story auf dem Pflaster und hängt wie der Kampf nur beim Zeichnen in der Welt. Steht eine Wand im Weg, rückt die Kamera näher und nimmt einen weiteren Winkel. `scenes.ts` nennt alle: Ankunft, für jede Figur die erste Begegnung und den Ausgang nach Sieg und Niederlage, vier bekannte Orte und ein Finale, wenn alle fünfzehn besiegt sind. Ankunft, Begegnungen und Finale gibt es je einmal, das merkt sich `store/scenes.ts` auf dem Gerät. `CityFilmView` zeigt einen Film und ruft am Ende genau einmal `onDone`, auch nach dem Überspringen, bei einem Fehler und auf Geräten ohne Szenen.
+
+**Ein Renderer.** Die Welt leiht sich den gemeinsamen `GameRenderer` mit `lend()` und gibt ihn beim Verlassen zurück. Vor `start()` zeichnet sie nichts, und zwischen `pause()` und `resume()` gehört das Bild dem Kampf oder dem Film.

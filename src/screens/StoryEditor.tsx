@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { useNavigate } from 'react-router';
 import { cinematics } from '@/app/liveMenu';
 import { getRenderer, showStage } from '@/app/stage';
+import { HeroPick } from '@/components/heroes/HeroPick';
 import { Icon } from '@/components/ui/Icons';
 import { appearance, avatarConfig, avatarName, CUTS, DEFAULT_AVATAR, FACES, HAIR_COLORS, HAIR_NAMES, NAME_MAX, OUTFIT_COLORS, SKIN_COLORS, type StoryAvatar } from '@/game/characters/storyAvatar';
 import type { StoryPreview } from '@/game/rendering/StoryPreview';
@@ -39,7 +40,7 @@ function Palette({ label, colors, index, change }: { label: string; colors: read
 
 export function StoryEditor() {
   const go = useNavigate(), t = useT();
-  const { avatar, entered, saved, enter, update, setPicture } = useStoryAvatar();
+  const { avatar, entered, saved, choose, enter, update, setPicture } = useStoryAvatar();
   const calm = useSettings((s) => s.graphics.reducedMotion);
   const viewport = useRef<HTMLDivElement>(null), view = useRef<StoryPreview | null>(null), drag = useRef<{ id: number; x: number } | null>(null);
   const [ready, setReady] = useState(false), [settled, setSettled] = useState(''), [failed, setFailed] = useState(false), [retry, setRetry] = useState(0), [close, setClose] = useState(false);
@@ -71,10 +72,11 @@ export function StoryEditor() {
     const timer = window.setTimeout(async () => {
       try {
         // Cosmetic controls drive loads, typing a name does not.
-        const config = avatarConfig(useStoryAvatar.getState().avatar);
-        await v.dress(config);
+        const { avatar } = useStoryAvatar.getState();
+        await v.dress(avatarConfig(avatar));
         if (live) {
-          try { setPicture(look, v.portrait()); } catch { /* the preview works without a saved portrait */ }
+          // a hero brings one along
+          if (!avatar.hero) try { setPicture(look, v.portrait()); } catch { /* the preview works without a saved portrait */ }
           setSettled(look); setFailed(false);
         }
       } catch { if (live) setFailed(true); }
@@ -121,6 +123,8 @@ export function StoryEditor() {
       <section className="se-panel" aria-labelledby="se-title">
         <header className="se-header"><h1 id="se-title" className="title">{t('Deine Figur')}</h1><p className="label">{t('Das verschwundene Rednerpult')}</p></header>
         <div className="se-controls scroll">
+          <div className="heroes-in"><HeroPick value={avatar.hero} onChange={choose} /></div>
+          {!avatar.hero && <>
           <div className="se-template-box" role="group" aria-label={t('Vorlage wählen')}>
             <div className="label">{t('Vorlage wählen')}</div>
             <div className="se-templates">{(['male', 'female'] as const).map((body, i) => <button type="button" key={body} data-autofocus={body === avatar.body ? '' : undefined} aria-pressed={body === avatar.body} onClick={() => template(body)}>
@@ -135,6 +139,7 @@ export function StoryEditor() {
           <Palette label="Hautton" colors={SKIN_SWATCHES} index={avatar.skin} change={(skin) => update({ skin })} />
           <Cycle label="Outfit" names={CUTS} index={avatar.cut} change={(cut) => update({ cut })} />
           <Palette label="Outfit-Farbe" colors={OUTFIT_COLORS} index={avatar.outfitColor} change={(outfitColor) => update({ outfitColor })} />
+          </>}
         </div>
         <footer className="se-footer">
           <button type="button" className="se-start title" data-testid="story-avatar-confirm" data-sound="start" disabled={busy && !failed} onClick={start}>{t(entered ? 'Zur Kapitelliste' : 'Story starten')} <span aria-hidden="true">›</span></button>
