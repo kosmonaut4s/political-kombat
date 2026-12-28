@@ -17,6 +17,9 @@ const MAX_ITEMS = 1000;
 const SAVE_EVERY_MS = 5000;
 const MAX_BODY = 16_384;
 const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+/** The privacy text of the game promises that nobody can tell any more after so many days who was there on which of them. */
+const KEEP_DAYS = 60;
 const SWEEP_MS = 5 * 60_000;
 const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -45,7 +48,21 @@ class TooLong extends Error {}
  * The address a request comes from. Fly's proxy writes its header itself; X-Forwarded-For begins with whatever the caller has put there,
  * so everybody could look like somebody else in every request.
  */
-export const caller = (req, env = process.env) => (env.FLY_APP_NAME && req.headers['fly-client-ip']) || req.socket.remoteAddress || '?';
+export const caller = (req, env = process.env) => networkOf((env.FLY_APP_NAME && req.headers['fly-client-ip']) || req.socket.remoteAddress || '?');
+
+/**
+ * What everybody is counted by. With IPv6 a connection has a whole network of addresses (a /64) and could come with a new one in every
+ * request, so only the network counts. An IPv4 address in the spelling of IPv6 is an IPv4 address.
+ */
+export function networkOf(address) {
+  if (!address.includes(':')) return address;
+  const hex = (a, b) => ((Number(a) << 8) | Number(b)).toString(16);
+  const [head, tail] = address.split('%')[0].replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_, a, b, c, d) => `${hex(a, b)}:${hex(c, d)}`).split('::');
+  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : [];
+  const g = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right].map((x) => parseInt(x, 16) || 0);
+  if (g[5] === 0xffff && !g.slice(0, 5).some(Boolean)) return [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join('.');
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64`;
+}
 
 export class FeedbackStore {
   constructor(dir) {
@@ -78,8 +95,8 @@ export class FeedbackStore {
   saveSoon() {
     if (this.file && !this.timer) { this.timer = setTimeout(() => this.save(), SAVE_EVERY_MS); this.timer.unref(); }
   }
-  /** Writes what is still waiting; for the end of the program. */
-  flush() { if (this.timer) this.save(); }
+  /** Writes what is still waiting, or could not be written before; for the end of the program. */
+  flush() { if (this.timer || this.failed) this.save(); }
   /** null when there is no room left */
   add(item) {
     const all = this.data.items;
@@ -130,14 +147,19 @@ export class FeedbackStore {
       if (!this.known.has(hash) && this.known.size < MAX_UNIQUE) { this.known.add(hash); st.uniqueHashes.push(hash); }
       if (this.known.has(hash) && !st.days[day].uniqueHashes.includes(hash)) st.days[day].uniqueHashes.push(hash);
     }
-    const keys = Object.keys(st.days).sort();
-    for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete st.days[k];
+    this.prune(nowMs);
     this.saveSoon(); return true;
+  }
+  /** Forgets the days that are older than promised. Goes by the calendar and is asked for regularly, so that it also happens when nobody comes or nothing is counted any more. */
+  prune(nowMs = Date.now()) {
+    const { days } = this.data.stats, first = dayKey(nowMs - (KEEP_DAYS - 1) * DAY), old = Object.keys(days).filter((k) => k < first);
+    for (const k of old) delete days[k];
+    if (old.length) this.saveSoon();
   }
   /** Admin view: totals + unique visitors (today / last 7 days / all time), hashes never leave the server. */
   publicStats(nowMs = Date.now()) {
     const st = this.data.stats;
-    const last7 = Array.from({ length: 7 }, (_, i) => dayKey(nowMs - i * 86400000));
+    const last7 = Array.from({ length: 7 }, (_, i) => dayKey(nowMs - i * DAY));
     const sum = (keys, field) => keys.reduce((n, k) => n + (st.days[k]?.[field] || 0), 0);
     const uniqueIn = (keys) => new Set(keys.flatMap((k) => st.days[k]?.uniqueHashes || [])).size;
     const days = {};
@@ -150,13 +172,14 @@ export class FeedbackStore {
   }
 }
 
-export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = '0.3.0' } = {}) {
+export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = '0.3.1' } = {}) {
   const ready = Boolean(env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD);
   // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
   const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
   const hits = new Map(); // ip -> timestamps (feedback + login)
   // addresses are only there against misuse: an hour after the last request nothing of them is left, whether anybody comes by or not
-  const sweep = () => { const t = now(); for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); };
+  const sweep = () => { const t = now(); for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); store.prune(t); if (store.failed) store.save(); };
+  sweep();
   setInterval(sweep, SWEEP_MS).unref();
   const limited = (ip, max) => {
     const t = now();

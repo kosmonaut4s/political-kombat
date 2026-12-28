@@ -38,7 +38,7 @@ curl http://localhost:8080/health
 | ----------------- | ------- | ------- |
 | `PORT`            | `8080`  | Port to listen on (host is always `0.0.0.0`). |
 | `ALLOWED_ORIGINS` | unset   | Comma-separated exact origins allowed to open a WebSocket, e.g. `https://pk.pixelmine.online`. Unset means **allow all origins** — fine for local development, not for production. |
-| `DATA_DIR`        | unset   | Folder for `feedback.json` (messages, admin settings, counters). `fly.toml` sets it to the volume `/data`. Unset, or when the folder cannot be written, everything stays in memory and is gone after a restart; `/admin/status` then says so in `storage`. |
+| `DATA_DIR`        | unset   | Folder for `feedback.json` (messages, admin settings, counters). `fly.toml` sets it to the volume `/data`. Unset: everything stays in memory and is gone after a restart. When the folder can no longer be written, the server goes on, tries again every five minutes and when it ends; a restart before that brings back what was written last. `/admin/status` says which of the two it is in `storage`. |
 | `ADMIN_PASSWORD`  | unset   | Password of the admin page, or `ADMIN_PASSWORD_HASH` (`salt:hex`, scrypt) in its place. Only ever as a Fly secret. Unset: nobody can log in. |
 | `ADMIN_SECRET`    | random  | Signs the log-in tokens. Unset means a new one at every start, which ends all sessions. |
 | `ALLOW_NO_ORIGIN` | unset   | Set to `1` to also accept connections without an `Origin` header (non-browser clients, e.g. tests or a native build) when `ALLOWED_ORIGINS` is set. Browsers always send an origin, so leave this unset in production unless you know you need it. |
@@ -95,6 +95,7 @@ messages. Rate limits per connection: `input` 180/sec (excess dropped
 silently), everything else 20/sec (excess → `error` `rate`, repeated abuse
 closes the connection). Per address: at most 40 open connections (the next one
 is closed with 1008) and 30 wrong room codes a minute (then `error` `rate`).
+With IPv6 "address" means the /64 network, which is what one line gets.
 
 Client → server:
 

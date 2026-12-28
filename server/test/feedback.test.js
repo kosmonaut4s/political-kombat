@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FeedbackStore, createFeedbackHandler } from '../src/feedback.js';
+import { FeedbackStore, createFeedbackHandler, networkOf } from '../src/feedback.js';
 import { createGameServer } from '../src/index.js';
 
 async function withServer(fn) {
@@ -102,7 +102,16 @@ describe('feedback/admin under attack', () => {
     await withGame({ env: { ...env, FLY_APP_NAME: 'x' } }, async (port) => {
       for (let i = 0; i < 14; i++) assert.equal((await post(port, '/admin/login', { password: 'no' }, { 'fly-client-ip': `10.0.1.${i}` })).status, 401);
       for (let i = 0; i < 14; i++) assert.equal((await post(port, '/admin/login', { password: 'no' }, { 'fly-client-ip': '10.0.2.1' })).status, i < 10 ? 401 : 429);
+      // one connection has a whole network of IPv6 addresses, the neighbour has another one
+      for (let i = 0; i < 14; i++) assert.equal((await post(port, '/admin/login', { password: 'no' }, { 'fly-client-ip': `2001:db8:1:2::${i.toString(16)}` })).status, i < 10 ? 401 : 429);
+      assert.equal((await post(port, '/admin/login', { password: 'no' }, { 'fly-client-ip': '2001:db8:1:3::1' })).status, 401);
     });
+  });
+  it('takes all spellings of an address for the same one', () => {
+    for (const a of ['2001:db8::1', '2001:0db8:0000:0000:ffff:1:2:3', '2001:DB8:0:0:1::', '2001:db8::5%eth0']) assert.equal(networkOf(a), '2001:db8:0:0::/64', a);
+    for (const a of ['192.0.2.7', '::ffff:192.0.2.7', '::FFFF:c000:0207', '0:0:0:0:0:ffff:192.0.2.7']) assert.equal(networkOf(a), '192.0.2.7', a);
+    assert.notEqual(networkOf('2001:db8:0:1::1'), networkOf('2001:db8:0:2::1'));
+    assert.equal(networkOf('::1'), '0:0:0:0::/64'); assert.equal(networkOf('?'), '?');
   });
   it('goes on when nothing can be written', async () => {
     // a file where the folder should be: not even root can write into that
@@ -113,6 +122,12 @@ describe('feedback/admin under attack', () => {
       assert.equal((await post(port, '/stats', { event: 'visit', visitor: 'visitor-token-aaaa-1111' })).status, 200);
       server.feedbackStore.flush();
       assert.ok(store.failed); assert.equal(store.data.items.length, 1); assert.equal(await raw(port, '/health'), 200);
+      const { token } = await (await post(port, '/admin/login', { password: 'test-pw' })).json();
+      const kept = async () => (await (await fetch(`http://127.0.0.1:${port}/admin/status`, { headers: { authorization: `Bearer ${token}` } })).json()).storage;
+      assert.equal(await kept(), 'failed', 'the admin page warns because of this');
+      // the disk is all right again, and the program ends before anybody writes anything new
+      rmSync(blocked); server.feedbackStore.flush();
+      assert.equal(await kept(), 'disk'); assert.equal(new FeedbackStore(blocked).data.items[0].text, 'Knopf kaputt');
     });
     rmSync(dir, { recursive: true });
   });
@@ -126,6 +141,32 @@ describe('feedback/admin under attack', () => {
     assert.equal(again.data.items.length, 1); assert.equal(again.publicStats().visits, 3); assert.equal(again.publicStats().uniqueVisitors, 2);
     again.count('visit', '', Date.now(), 'visitor-token-bbbb-2222'); assert.equal(again.publicStats().uniqueVisitors, 2);
     rmSync(dir, { recursive: true });
+  });
+  it('knows after sixty days no longer who was there on which day, even if nobody comes or nothing is counted any more', () => {
+    const DAY = 86_400_000, day = (n) => Date.UTC(2026, 0, 1) + n * DAY, days = (store) => Object.keys(store.data.stats.days).sort();
+    // one visit a week: what counts is the calendar, not how many days had visitors
+    const store = new FeedbackStore(null);
+    for (let n = 0; n <= 210; n += 7) store.count('visit', '', day(n), 'visitor-token-aaaa-1111');
+    assert.deepEqual(days(store), [154, 161, 168, 175, 182, 189, 196, 203, 210].map((n) => new Date(day(n)).toISOString().slice(0, 10)));
+    // exactly sixty of them when somebody comes every day
+    const busy = new FeedbackStore(null);
+    for (let n = 0; n < 100; n++) busy.count('visit', '', day(n), 'visitor-token-aaaa-1111');
+    assert.equal(days(busy).length, 60);
+    // the operator has switched the statistics off, and the server is started again months later
+    store.setConfig({ statsEnabled: false });
+    createFeedbackHandler({ store, env: {}, now: () => day(250) });
+    assert.deepEqual(days(store), ['2026-07-16', '2026-07-23', '2026-07-30']);
+    createFeedbackHandler({ store, env: {}, now: () => day(400) });
+    assert.deepEqual(days(store), []);
+    assert.equal(store.data.stats.visits, 31, 'the totals stay');
+  });
+  it('forgets them while it is running, too', async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const store = new FeedbackStore(null); let now = Date.UTC(2026, 0, 1);
+    store.count('visit', '', now, 'visitor-token-aaaa-1111');
+    createFeedbackHandler({ store, env: {}, now: () => now });
+    now += 59 * 86_400_000; t.mock.timers.tick(5 * 60_000); assert.equal(Object.keys(store.data.stats.days).length, 1);
+    now += 86_400_000; t.mock.timers.tick(5 * 60_000); assert.equal(Object.keys(store.data.stats.days).length, 0);
   });
   it('refuses what is too long and counts only fighters there are', async () => {
     await withGame({}, async (port, { feedbackStore }) => {
