@@ -7,7 +7,8 @@ import { join } from 'node:path';
 export const CATEGORIES = ['add', 'remove', 'bug', 'like'];
 const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
 export const STATUSES = ['new', 'doing', 'done'];
-const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, fighters: {}, days: {} });
+const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, fighters: {}, days: {}, uniqueHashes: [] });
+const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 export function hashPassword(password, salt = randomUUID()) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
@@ -32,10 +33,11 @@ export class FeedbackStore {
   constructor(dir) {
     this.dir = dir || null;
     this.file = dir ? join(dir, 'feedback.json') : null;
-    this.data = { items: [], config: { ...DEFAULT_CONFIG }, stats: emptyStats() };
+    this.data = { items: [], config: { ...DEFAULT_CONFIG }, stats: emptyStats(), statsSalt: '' };
     if (this.file && existsSync(this.file)) {
-      try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config }, stats: { ...emptyStats(), ...d.stats } }; } catch { /* keep defaults */ }
+      try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config }, stats: { ...emptyStats(), ...d.stats }, statsSalt: typeof d.statsSalt === 'string' ? d.statsSalt : '' }; } catch { /* keep defaults */ }
     }
+    if (!Array.isArray(this.data.stats.uniqueHashes)) this.data.stats.uniqueHashes = [];
   }
   save() {
     if (!this.file) return;
@@ -66,18 +68,40 @@ export class FeedbackStore {
     if (typeof patch.reply === 'string') { item.reply = patch.reply.slice(0, 1000); item.replyAt = new Date().toISOString(); }
     this.save(); return item;
   }
-  count(event, fighter, nowMs = Date.now()) {
+  count(event, fighter, nowMs = Date.now(), visitorToken = '') {
     const st = this.data.stats;
     if (event === 'visit') st.visits += 1;
     else if (event === 'fight') { st.fights += 1; if (fighter) st.fighters[fighter] = (st.fighters[fighter] || 0) + 1; }
     else if (event === 'onlineRoom') st.onlineRooms += 1;
     else return false;
-    const day = new Date(nowMs).toISOString().slice(0, 10);
-    st.days[day] = st.days[day] || { visits: 0, fights: 0, onlineRooms: 0 };
+    const day = dayKey(nowMs);
+    st.days[day] = st.days[day] || { visits: 0, fights: 0, onlineRooms: 0, uniqueHashes: [] };
+    if (!Array.isArray(st.days[day].uniqueHashes)) st.days[day].uniqueHashes = [];
     st.days[day][event === 'visit' ? 'visits' : event === 'fight' ? 'fights' : 'onlineRooms'] += 1;
+    // Unique visitors: only a salted hash of the random browser token is kept.
+    if (event === 'visit' && /^[A-Za-z0-9-]{16,64}$/.test(visitorToken)) {
+      if (!this.data.statsSalt) this.data.statsSalt = randomUUID() + randomUUID();
+      const hash = createHmac('sha256', this.data.statsSalt).update(visitorToken).digest('hex');
+      if (!st.uniqueHashes.includes(hash)) st.uniqueHashes.push(hash);
+      if (!st.days[day].uniqueHashes.includes(hash)) st.days[day].uniqueHashes.push(hash);
+    }
     const keys = Object.keys(st.days).sort();
     for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete st.days[k];
     this.save(); return true;
+  }
+  /** Admin view: totals + unique visitors (today / last 7 days / all time), hashes never leave the server. */
+  publicStats(nowMs = Date.now()) {
+    const st = this.data.stats;
+    const last7 = Array.from({ length: 7 }, (_, i) => dayKey(nowMs - i * 86400000));
+    const sum = (keys, field) => keys.reduce((n, k) => n + (st.days[k]?.[field] || 0), 0);
+    const uniqueIn = (keys) => new Set(keys.flatMap((k) => st.days[k]?.uniqueHashes || [])).size;
+    const days = {};
+    for (const [k, v] of Object.entries(st.days)) days[k] = { visits: v.visits || 0, fights: v.fights || 0, onlineRooms: v.onlineRooms || 0, uniqueVisitors: (v.uniqueHashes || []).length };
+    return {
+      visits: st.visits, fights: st.fights, onlineRooms: st.onlineRooms, fighters: st.fighters, days,
+      visitsToday: sum([dayKey(nowMs)], 'visits'), visits7d: sum(last7, 'visits'),
+      uniqueVisitors: st.uniqueHashes.length, uniqueToday: uniqueIn([dayKey(nowMs)]), unique7d: uniqueIn(last7),
+    };
   }
 }
 
@@ -125,7 +149,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       const b = await body(req);
       const fighter = typeof b?.fighter === 'string' && /^[a-z0-9-]{1,40}$/.test(b.fighter) ? b.fighter : '';
       if (!b || !['visit', 'fight'].includes(b.event)) { json(res, 400, { ok: false }); return true; }
-      store.count(b.event, fighter, now());
+      store.count(b.event, fighter, now(), typeof b.visitor === 'string' ? b.visitor : '');
       json(res, 200, { ok: true }); return true;
     }
     if (url.startsWith('/feedback/') && req.method === 'GET') {
@@ -163,14 +187,14 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       }
       if (url === '/admin/config' && req.method === 'GET') { json(res, 200, { config: store.data.config }); return true; }
       if (url === '/admin/config' && req.method === 'PUT') { json(res, 200, { ok: true, config: store.setConfig(await body(req) || {}) }); return true; }
-      if (url === '/admin/stats' && req.method === 'GET') { json(res, 200, { stats: store.data.stats }); return true; }
+      if (url === '/admin/stats' && req.method === 'GET') { json(res, 200, { stats: store.publicStats(now()) }); return true; }
       if (url === '/admin/status' && req.method === 'GET') {
         json(res, 200, { ok: true, serverVersion, uptimeSeconds: Math.floor((now() - startedAt) / 1000), rooms: getRooms(), feedback: store.data.items.length, feedbackNew: store.data.items.filter((i) => (i.status || 'new') === 'new').length, now: new Date(now()).toISOString() });
         return true;
       }
       if (url === '/admin/export' && req.method === 'GET') {
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="political-kombat-backup.json"' });
-        res.end(JSON.stringify({ exportedAt: new Date(now()).toISOString(), items: store.data.items, config: store.data.config, stats: store.data.stats }, null, 2));
+        res.end(JSON.stringify({ exportedAt: new Date(now()).toISOString(), items: store.data.items, config: store.data.config, stats: store.publicStats(now()) }, null, 2));
         return true;
       }
     }

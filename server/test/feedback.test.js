@@ -31,7 +31,9 @@ describe('feedback/admin', () => {
       const post = (path, body, token) => fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
       let r = await post('/feedback', { category: 'bug', text: 'Knopf kaputt' });
       const { id } = await r.json(); assert.ok(id);
-      r = await post('/stats', { event: 'visit' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'visit', visitor: 'visitor-token-aaaa-1111' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'visit', visitor: 'visitor-token-aaaa-1111' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'visit', visitor: 'visitor-token-bbbb-2222' }); assert.equal(r.status, 200);
       r = await post('/stats', { event: 'fight', fighter: 'merkel' }); assert.equal(r.status, 200);
       r = await post('/stats', { event: 'nope' }); assert.equal(r.status, 400);
       r = await post('/admin/login', { password: 'test-pw' });
@@ -41,7 +43,11 @@ describe('feedback/admin', () => {
       r = await fetch(`${base}/feedback/${id}`);
       const mine = await r.json(); assert.equal(mine.status, 'doing'); assert.equal(mine.reply, 'Schauen wir uns an!');
       r = await fetch(`${base}/admin/stats`, { headers: { authorization: `Bearer ${token}` } });
-      const { stats } = await r.json(); assert.equal(stats.visits, 1); assert.equal(stats.fights, 1); assert.equal(stats.fighters.merkel, 1);
+      const { stats } = await r.json(); assert.equal(stats.visits, 3); assert.equal(stats.fights, 1); assert.equal(stats.fighters.merkel, 1);
+      assert.equal(stats.uniqueVisitors, 2); assert.equal(stats.uniqueToday, 2); assert.equal(stats.unique7d, 2);
+      assert.equal(stats.visitsToday, 3); assert.equal(stats.visits7d, 3);
+      assert.ok(!JSON.stringify(stats).includes('visitor-token'), 'raw token must not be exposed');
+      assert.ok(!('uniqueHashes' in stats), 'hashes must not leave the server');
       r = await fetch(`${base}/admin/status`, { headers: { authorization: `Bearer ${token}` } });
       assert.equal((await r.json()).feedbackNew, 0);
       const future = new Date(Date.now() + 86400000).toISOString();
