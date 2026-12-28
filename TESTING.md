@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 878 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 879 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
 | Online | `npm test` | Teil der Logiktests (`net.test.ts`, `duel.test.ts`, `online.test.ts`): zwei Rechner spielen ganze Kämpfe über ein nachgebildetes Netz mit Verzögerung, Verlust und spätem Laden. Jedes Ereignis kommt auf beiden Seiten genau einmal an, beide zählen dasselbe, niemand läuft davon |
 | Server | `cd server && npm test` | 70 Tests: Räume, Prüfung jeder Nachricht, Grenzen, Anmeldung und ihre Sperre, Feedback, Zählung, Schreiben auf ein volles oder gesperrtes Laufwerk, ungültige Adressen |
 | Sprache | `npm test` | Teil der Logiktests (`i18n.test.ts`, `signs.test.ts`): kein deutscher Rest in Technikliste, Fantasienamen und Aufschriften der englischen Fassung |
@@ -84,6 +84,7 @@ Für 0.8.4, die Figuren jeweils mit derselben Kamera neben dem Stand davor:
 * Anhalten: 855 Stopps aller fünfzehn Figuren aus Gehen, Rennen und schnellem Hin und Her gemessen, einer als Bildfolge angesehen
 * alle zwanzig Story-Szenen hochkant gemessen: höchstens 0,30 Sekunden ist jemand aus dem Bild, im Format 3:4 höchstens 0,37
 * Auswahl mit 100 bis 200 % Schriftgröße in vier Größen, mit Tasten und Mausrad. Wischen auf einem echten Bildschirm ist nicht geprüft
+* Impressum mit den Angaben des Projektinhabers am Bildschirm, hochkant und quer, deutsch und englisch. Eine fremde Kopie des Projekts baut weiter den Platzhalter ein
 
 Für 0.8.3:
 

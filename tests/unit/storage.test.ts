@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { imprintLines, mailIn } from '@/app/imprint';
 import { Btn } from '@/game/combat/types';
@@ -161,6 +162,15 @@ describe('the imprint that is handed in with the build', () => {
   it('finds the address to write to', () => {
     expect(mailIn('E-Mail: kontakt@example.org')).toBe('kontakt@example.org'); expect(mailIn('erika.m+spiel@mail.example.org.')).toBe('erika.m+spiel@mail.example.org');
     for (const none of ['Musterweg 1', 'c/o @home', '12345 Musterstadt']) expect(mailIn(none)).toBeUndefined();
+  });
+});
+
+describe('the imprint of the public page', () => {
+  it('has name, street, town and an address to write to, and goes to nobody else who builds this project', () => {
+    const lines = imprintLines(new TextDecoder().decode(Uint8Array.from(atob(readFileSync('.github/impressum.b64', 'utf8').trim()), (c) => c.charCodeAt(0))));
+    expect(lines).toHaveLength(4); expect(lines[0]).toMatch(/^\p{L}+ \p{L}+/u); expect(lines[1]).toMatch(/^\p{L}.* \d+/u); expect(lines[2]).toMatch(/^\d{5} \p{L}/u); expect(mailIn(lines[3])).toBe(lines[3]);
+    const uses = readFileSync('.github/workflows/deploy.yml', 'utf8').split('\n').filter((l) => !l.trim().startsWith('#') && l.includes('impressum.b64'));
+    expect(uses).toHaveLength(1); expect(uses[0]).toContain('[ "$GITHUB_REPOSITORY" = kosmonaut4s/political-kombat ]');
   });
 });
 

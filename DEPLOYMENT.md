@@ -52,13 +52,17 @@ Spiel und Server müssen nicht gleichzeitig wechseln. Welche Fassungen miteinand
 
 ## Impressum
 
-Name, Anschrift und E-Mail stehen nicht im Quelltext, denn aus der Geschichte eines öffentlichen Projekts bekommt man sie nie wieder heraus. Sie kommen beim Bauen aus einem zweiten Secret:
+Name, Anschrift und E-Mail hat der Projektinhaber am 29. Dezember 2026 für die öffentliche Seite angegeben. Sie liegen in `.github/impressum.b64`, eine Angabe je Zeile, und kommen beim Bauen auf GitHub ins Spiel. Dort stehen sie unter „Hinweise und Quellen“, die E-Mail-Adresse zum Anklicken.
+
+Die Datei ist kodiert (Base64), nicht verschlüsselt. Eine Suche nach Name oder Adresse soll nicht in dieses Projekt führen, geheim sind die Angaben dadurch nicht. Kopien des Projekts und Builds auf dem eigenen Rechner bekommen sie nicht, damit dort niemand Falsches als verantwortlich genannt wird; sie zeigen einen Platzhalter.
+
+Ändert sich etwas, ist ein Secret der bessere Weg, denn aus der Geschichte eines öffentlichen Projekts bekommt man nichts wieder heraus. Es hat Vorrang vor der Datei:
 
 1. Auf GitHub: Settings → Secrets and variables → Actions → „New repository secret“, Name `IMPRESSUM`.
 2. Als Wert je Zeile eine Angabe: Name, Straße, Postleitzahl und Ort, E-Mail.
 3. Die Seite neu ausliefern: Actions → „Prüfen und veröffentlichen“ → „Run workflow“.
 
-Danach steht alles unter „Hinweise und Quellen“ im Spiel, die E-Mail-Adresse zum Anklicken. Auf der Seite ist es dann natürlich öffentlich. Wer selbst baut, setzt dafür die Umgebungsvariable `VITE_IMPRINT`.
+Wer selbst baut, setzt dafür die Umgebungsvariable `VITE_IMPRINT`.
 
 ## Aktualisierung bei Spielern
 

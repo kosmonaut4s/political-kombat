@@ -4,6 +4,8 @@
 
 Die Reste aus `KNOWN_ISSUES.md`, soweit sie sich hier beheben ließen: Kleidung der eigenen Story-Figur, Stellen an den Figuren, die aus der Nähe auffielen, Anhalten und Kontern, verlorene Grafik.
 
+Nachtrag vom 29. Dezember 2026: Unter „Hinweise und Quellen“ steht jetzt das Impressum mit Name, Anschrift und E-Mail statt des Platzhalters.
+
 **Eigene Figur der Story**
 * Die Löcher in der Kleidung sind zu. In der Achsel klaffte eine gefaltete Tasche, beim weiblichen Körper bei allen drei Outfits, die Hose drang durch den Jackensaum, und der Schlitz hinten im Jackett stand offen
 * Haut, die unter dem Stoff niemand sieht, ist weg und kann nicht mehr durchkommen. Im offenen Hemdkragen reicht sie jetzt bis unter den Stoff; vorher sah man an der Spitze des Ausschnitts ins Dunkle

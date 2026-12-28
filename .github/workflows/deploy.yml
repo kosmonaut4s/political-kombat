@@ -29,10 +29,14 @@ jobs:
       # the relay for online fights and messages; it goes online on its own (server.yml), but it is tested here with everything else
       - run: npm ci && npm test
         working-directory: server
-      # name and address for the imprint; without the secret the placeholder stays (DEPLOYMENT.md)
-      - run: npm run build
+      # Name and address for the imprint: the secret, or else what the owner has given for the public page (DEPLOYMENT.md). A copy of this project must not name somebody who has
+      # nothing to do with it, so it gets the file only here. Not through GITHUB_ENV: every later step would print it into the public log.
+      - name: Build
+        run: |
+          if [ -z "$IMPRESSUM" ] && [ "$GITHUB_REPOSITORY" = kosmonaut4s/political-kombat ]; then IMPRESSUM=$(base64 -d .github/impressum.b64); fi
+          VITE_IMPRINT=$IMPRESSUM npm run build
         env:
-          VITE_IMPRINT: ${{ secrets.IMPRESSUM }}
+          IMPRESSUM: ${{ secrets.IMPRESSUM }}
       - uses: actions/upload-artifact@v7
         with:
           name: dist

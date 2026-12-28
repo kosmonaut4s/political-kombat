@@ -38,10 +38,10 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 878 von 878 bestanden, dazu 70 von 70 am Server |
+| Logiktests | 879 von 879 bestanden, dazu 70 von 70 am Server |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
 | Browser-Tests gegen den fertigen Build | 71 von 71 bestanden |
-| Öffentliche Testfassung 0.8.3 unter <https://pk.pixelmine.online/> | Kampf mit Tastatur bis zur Revanche, Kampf per Touch, Auswahl und Installationsdaten bestanden. Je Start wird genau ein Besuch gemeldet, im Browser bleibt davon nichts. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server |
+| Öffentliche Testfassung 0.8.4 unter <https://pk.pixelmine.online/> | Kampf mit Tastatur bis zur Revanche, Kampf per Touch, Auswahl, Trainingsleiste auf dem Handy, Editor der Story-Figur und Installationsdaten bestanden, dazu Kampf und Auswahl nach verlorener Grafik. Je Start wird genau ein Besuch gemeldet, im Browser bleibt davon nichts. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server, auf beiden mit demselben Ergebnis |
 | Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu fünf ganze Kämpfe mit zwei echten Browserseiten, einer davon mit dem Server von 0.7.9 |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen (0.5.0). Mit den neuen Händen noch einmal als Stichprobe: acht Figuren mit je drei Spezialangriffen und zwei Schlussworten, ohne ungültige Bildpunkte und ohne Meldungen |
@@ -56,7 +56,6 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 | --- | --- |
 | Nachweis der Rechte an Modellen, Logo, Menüvorlage und Einschlagklang | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
 | Suche nach Gegnern und Rangliste | bräuchten Konten und einen Server, der Kämpfe nachrechnet |
-| Impressum | die Angaben kann nur der Projektinhaber liefern; eingetragen werden sie als Secret, siehe [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Neuer Server (0.3.2) bei Fly.io | braucht einmalig einen Schlüssel des Projektinhabers, siehe [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | Messwerte echter Geräte | in der Entwicklungsumgebung nicht vorhanden |

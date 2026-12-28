@@ -91,7 +91,8 @@
   Für die kurze Verarbeitung der IP-Adresse kommt das berechtigte Interesse infrage (Art. 6
   Abs. 1 Buchst. f DSGVO). Wer ganz sichergehen will, schaltet „Statistik“ im Admin-Bereich
   aus.
-- **Impressum** kommt beim Bauen aus einem Secret und steht damit nicht im Quelltext.
+- **Impressum** kommt beim Bauen dazu, aus einem Secret oder seit dem 29. Dezember 2026 aus
+  einer eigenen Datei, siehe DEPLOYMENT.md, „Impressum“.
 
 ## Risiken, die bleiben
 
@@ -116,8 +117,8 @@
 6. **Impressum**: § 18 Abs. 1 MStV verlangt Name und Anschrift von allen Angeboten,
    die nicht nur persönlichen oder familiären Zwecken dienen, und das trifft eine
    öffentliche Seite. § 5 DDG verlangt für geschäftsmäßige Dienste auch die
-   E-Mail-Adresse. Ein Postfach reicht nach dem Leitfaden der Medienanstalten nicht. Es fehlt noch (Platzhalter), der
-   Platz dafür ist vorbereitet (DEPLOYMENT.md).
+   E-Mail-Adresse. Ein Postfach reicht nach dem Leitfaden der Medienanstalten nicht. Name, Anschrift und
+   E-Mail stehen seit dem 29. Dezember 2026 im Spiel. Ändern sie sich, muss das Impressum mit.
 7. **Altersfreigabe**: Für Stores/kommerzielle Angebote wäre USK/IARC nötig;
    für die eigene Website gibt es keine Pflicht, aber den Hinweis (jetzt da).
 
@@ -127,10 +128,8 @@
       Hashes auf dem Server verschwinden erst, wenn dort Fassung 0.3.2 läuft.
 - [ ] **Server 0.3.2 ausliefern**: einmal den Schlüssel hinterlegen, siehe
       DEPLOYMENT.md, „Server für Online, Feedback und Admin“.
-- [ ] **Impressum ausfüllen**: Name, ladungsfähige Anschrift und E-Mail als Secret
-      `IMPRESSUM` eintragen, siehe DEPLOYMENT.md, „Impressum“ — oder bewusst darauf
-      verzichten und das Risiko tragen. Keine privaten Daten wurden ohne Rückfrage
-      veröffentlicht, und im Quelltext stehen sie auch danach nicht.
+- [x] **Impressum ausfüllen**: Der Projektinhaber hat Name, Anschrift und E-Mail am
+      29. Dezember 2026 angegeben und der Veröffentlichung im Projekt zugestimmt.
 - [x] **Herkunft der 3D-Modelle**: Projektinhaber, selbst erstellt mit
       KI-Unterstützung (Angabe vom 27. Dezember 2026), in ASSET_REGISTER.md
       eingetragen. Offen bleibt nur: welches KI-Werkzeug, dessen Bedingungen.
