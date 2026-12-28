@@ -12,24 +12,17 @@
 | 8 | Arcade, Turnier, Survival, Story, Training, Bosskämpfe | fertig |
 | 9 | Ton | fertig, Klangurteil steht aus |
 | 10 | PWA, Tests, Veröffentlichung | fertig |
-| 11 | Prüfung auf echten Geräten | **offen**, nach 0.6.0 |
+| 11 | Prüfung auf echten Geräten | **offen**, als Nächstes |
 | 12 | sechs ältere Figuren auf den Stand der neun neuen bringen | fertig, Herkunft der Modelle noch zu belegen |
 | 13 | Körpermechanik, Partnerbewegungen, Effektlabor V5, Ultimates | fertig |
 | 14 | Inszenierung: Hauptmenü, Figurenvorstellung, Kampfeinstieg, Finale | fertig |
 | 15 | Story als 3D-Szenen | fertig |
 | 16 | Gehen und Laufen, Schultern und Ärmel, neue Hände, Griffe, Kampfhaltungen, Schläge, Leute im Hintergrund (0.5.2 und 0.5.3) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
-| 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen (0.6.0) | **in Arbeit** |
-| 18 | Online | offen, braucht einen Server |
+| 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen (0.8.0) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
+| 18 | Online: privater Raum mit Code | fertig (Grundlage 0.6.0, überarbeitet in 0.8.0). Suche nach Gegnern und Rangliste offen |
+| 19 | Englische Fassung, eigene Story-Figur, neues Hauptmenü, Feedback und Admin-Bereich (0.5.4 bis 0.7.9) | fertig, Fehler daraus in 0.8.0 behoben |
 
-## Nächster Meilenstein: 0.6.0 „Körpersprache“
-
-1. Verschränkte Arme, Hände an der Hüfte und Merkels Raute liegen wirklich am Körper an.
-2. Jede der fünfzehn Figuren ruht auf ihre eigene Art, in Menü, Auswahl, Einzug, Story und nach dem Kampf.
-3. Hände umfassen Requisiten dort, wo der Griff ist (mit 0.5.3 erledigt).
-
-Fertig, wenn alle fünfzehn Figuren von vorn, von der Seite, schräg und ganz im Bild angesehen sind und die Bewegungsprüfung ohne höhere Grenzen durchläuft.
-
-## Danach: 0.7 „Läuft auf echten Geräten“
+## Nächster Meilenstein: 0.9 „Läuft auf echten Geräten“
 
 1. Prüfliste aus [TESTING.md](TESTING.md) auf mindestens einem iPhone, einem Android-Handy und einem PC mit Grafikkarte durchgehen.
 2. Gemessene Bildraten in die Geräte-Erkennung (`rendering/quality.ts`) einarbeiten.
@@ -40,8 +33,7 @@ Fertig, wenn ein Kampf auf einem drei Jahre alten Mittelklasse-Handy durchgehend
 
 ## Später
 
-| Fassung | Ziel | Abhängigkeit |
-| --- | --- | --- |
-| 0.8 | Online-Duell mit privater Einladung | Server für die Vermittlung, Budget, Datenschutzerklärung |
-| 0.9 | Rangliste und Zuschauen | Server-Prüfung der Kämpfe, Konten |
-| 1.0 | öffentliche Veröffentlichung | Rechtsprüfung, Markenname, Altersfreigabe, Impressum |
+| Ziel | Abhängigkeit |
+| --- | --- |
+| Rangliste, Suche nach Gegnern, Zuschauen | Nachrechnen der Kämpfe auf dem Server, Konten, Datenschutzerklärung dafür |
+| 1.0, öffentliche Veröffentlichung | Rechtsprüfung, Markenname, Altersfreigabe, Impressum, Nachweis der Rechte an Modellen, Klang und Logo |

@@ -1,5 +1,98 @@
 # Änderungen
 
+## 0.8.0 – 28. Dezember 2026
+
+„Körpersprache“: Hände liegen wirklich am Körper, und jede Figur steht auf ihre eigene Art. Dazu sind die Fehler behoben, die sich zwischen 0.5.4 und 0.7.9 eingeschlichen hatten, vor allem im Online-Modus. Ursachen und Messwerte zu den Bewegungen stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md), der Aufbau des Online-Modus in [ONLINE.md](ONLINE.md).
+
+**Hände am eigenen Körper**
+* Verschränkte Arme, Merkels Raute, Hände an der Hüfte, vor dem Bauch und auf dem Rücken, eine Hand am anderen Handgelenk, am Jackenknopf oder an der Manschette: Handfläche und Finger liegen am Stoff oder an der anderen Hand an. Vorher waren diese Haltungen für alle gleich gezeichnet, und Hände schwebten bis zu 5 cm davor oder steckten so tief darin
+* Jede Haltung ist an der Haut der Figur ausprobiert, die sie zeigt, Finger für Finger und für beide Blickrichtungen
+* Die Hände machen jeden Atemzug und jede Drehung des Körpers mit und rutschen nicht mehr über den Stoff
+* Auf dem Weg dorthin gehen sie um Bauch und Brust herum. Vorher tauchten sie im Einzug bis zu 12 cm in den Rumpf
+* Der Daumen geht beim Schließen der Hand nicht mehr durch die anderen Finger
+
+**Ruhehaltungen**
+* Alle fünfzehn Figuren haben einen eigenen Stand. Ein Bein trägt, das andere ist locker, Becken und Schultern stehen gegeneinander. Vorher standen alle gleich da, mit gebeugten Knien und vorgebeugt
+* Arme hängen locker am Körper, links und rechts verschieden. Die Oberarme standen vorher 18 bis 45° ab, jetzt 12 bis 23°. Kein Finger steckt mehr in Jacke oder Hose
+* Statt fast überall verschränkter Arme gibt es zwei bis drei Ruhehaltungen je Figur, passend zu ihr. Dazu kommen Trumps Ziehharmonika, Gysis erklärende Hand, Habecks Nachdenken und Merz’ Gesprächshand
+* Wer lange steht, verlagert das Gewicht, atmet in Brust und Schultern und bewegt Finger und Handgelenke ein wenig, nie im gleichen Takt wie andere
+* Der Wechsel von einer Haltung in die nächste ist ruhiger, und im Einzug springt keine Hand mehr
+* Wer gewonnen hat, steht nach dem Jubel in der eigenen Haltung, statt ohne Ende weiterzujubeln
+
+**Figuren und Bewegung**
+* Habecks Bart zieht sich nicht mehr wie Kaugummi nach unten, wenn er den Kopf hebt, und der braune Fleck an seinem rechten Kiefer hat jetzt Stoppeln. Sein Kinn hing zu einem Teil am Brustkorb, ein Fehler seit 0.2.0. Selenskyjs Kinn hatte ihn in klein
+* Kragen und Revers von Merz, Putin, Scholz, Söder, Trump und Weidel haben saubere Kanten statt weißer Zacken und Sprenkel
+* An Hals und Hemdkragen von neun Figuren öffneten sich haarfeine dunkle Risse, sobald sich der Kopf bewegte, am deutlichsten bei Söder, Putin und Trump. Sie sind geschlossen
+* Unter den Achseln ist die alte Falte zwischen Ärmel und Jacke nicht mehr als ausgefranste dunkle Kante zu sehen, bei allen fünfzehn Figuren
+* Lindners Ärmelenden sind geschlossen, helle Linien und Punkte an Putins Hose und Ärmel sind weg
+* Merkels Handgelenke sind in Faust und Deckung gerade
+* Die Beine von Geworfenen flattern nicht mehr
+* Ein gefangener Tritt liegt in der Hand, statt darin zu stecken
+* Im Hauptmenü lehnt sich niemand mehr schief mit der Hand über dem Kopf
+* Porträts und Gruppenbilder sind mit den neuen Händen und Haltungen neu gerendert
+* Wer das Hauptmenü nach wenigen Sekunden verließ, sah danach manchmal eine Figur mit schwarzen Händen. Behoben
+
+**Online**
+* Kein Treffer, Spezialangriff oder Schlusswort geht mehr verloren. Schon bei 40 ms Verzögerung fehlten auf einem Gerät drei von vier Ansagen
+* Beide warten aufeinander, bis alles geladen ist, und bleiben dann gleichauf. Vorher lief das schnellere Gerät den ganzen Kampf zehn Bilder voraus
+* Beide Seiten zeigen dieselbe Ergebnistabelle
+* Geht die andere Person während der Siegerszene, bekommt man das eigene Ergebnis trotzdem. „Revanche“ wartet nicht mehr auf jemanden, der fort ist
+* Der Zurück-Knopf des Browsers beendet den Kampf für beide, statt die andere Person ohne Ende warten zu lassen
+* Wer dem Raum beitritt, sieht die richtigen Tasten, und die Ultimate-Taste leuchtet nach der eigenen Energie
+* Verschiedene Spielfassungen werden vor dem Kampf erkannt
+* Erfundene Namen gelten auch im Raum, die Seite passt auf Handys im Hochformat
+
+**Server** (wirkt erst nach `fly deploy`, siehe [ADMIN.md](ADMIN.md))
+* Ein einzelner Aufruf mit ungültiger Adresse beendet ihn nicht mehr
+* Die Sperre nach zehn falschen Passwörtern lässt sich nicht mehr umgehen
+* Er kommt mit einem frischen, vollen oder schreibgeschützten Laufwerk zurecht
+* Leere „Gefällt mir“ verdrängen keine Nachrichten mehr
+* Obergrenzen für Verbindungen, falsche Raumcodes, Besucher- und Figurenlisten
+
+**Bedienung**
+* Nach 16 Besuchen im Hauptmenü blieben Auswahl und Kampf weiß. Behoben
+* Im Textfeld bewegen Pfeiltasten den Schreibcursor, statt woandershin zu springen
+* Wer nach „Fight“ gleich etwas anderes wählt, landet auch dort
+* Nach der Zufallstaste R bestätigt Enter die gewürfelte Figur
+* In der Auswahl ist auf jedem Bildschirm das ganze Gesicht zu sehen. Vorher lag die Leiste mit dem Namen darüber, auf dem Handy quer über Augen und Mund, und im Hochformat wurden die Kacheln unten dunkel
+* In der Auswahl sind lange Namen vollständig zu lesen, das rote Band verdeckt keinen Kopf mehr, und „Techniken“ ist auch auf niedrigen Bildschirmen da
+* Auf Handys und Tablets stehen in der Auswahl keine Tastennamen mehr
+* Kombo-Hinweise liegen auf dem Handy nicht mehr unter den Knöpfen
+* „Hauptmenü“ nach einem Kampf führt ins Hauptmenü, nicht in die Moduswahl
+* Ein Geschoss bleibt nach einem K. o. nicht mehr in der Luft hängen
+* Eine Richtung am Controller zählt auch dann, wenn sie genau in dem Augenblick kommt, in dem ein neuer Bildschirm erscheint
+
+**Story**
+* Die eigene Figur hat drei Kombos, vorher keine
+* Sie steht locker da, statt mit gebeugten Knien und Armen auf den Kampf zu warten, auch auf den Vorlagen im Editor
+* Die Story lässt sich wieder ohne Verbindung spielen
+* Der Editor zeigt auf quer gehaltenen Handys, dass es mehr als Vorlage und Name zu wählen gibt
+* Lange Namen bleiben im Bild, zusammengesetzte Zeichen und Emojis bleiben ganz
+* Die Frisur „Afro“ ist nicht mehr wählbar, weil ihr Modell voller Löcher ist
+* In Kapitel 4 bleibt Söders Kopf beim Lachen im Bild, in Kapitel 5 überstrahlen die Scheinwerfer Weidels Gesicht und Hände nicht mehr
+
+**Datenschutz, Feedback und Admin**
+* Der Datenschutztext sagt, was wirklich übertragen und gespeichert wird
+* Neu in den Einstellungen: „Alle Daten löschen“. Angekündigt war es schon
+* Der Satire-Hinweis bleibt auch bei einer Ankündigung und auf quer gehaltenen Handys stehen
+* Admin: Zeiten gelten in der eigenen Ortszeit, Löschen fragt nach, lange Nachrichten bleiben in ihrem Kasten, halb Geschriebenes geht nicht mehr verloren
+
+**Sprache, Start und Bau**
+* Englisch: Grundschläge, Grundkombos, Fantasienamen, Aufschriften in der Story und einige Menüzeilen waren noch deutsch
+* Vor dem Titelbild lädt das Spiel nur noch halb so viel Programm: 0,7 statt 1,5 MB, ungepackt
+* Der Bau dauert Sekunden statt anderthalb Minuten
+* Auf GitHub laufen jetzt auch die Servertests bei jedem Stand
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig. 840 Logiktests, 65 Servertests, 49 Browser-Tests.
+
+## 0.7.9 – 28. Dezember 2026
+
+- „Hinweise und Quellen“ steht auch in der Fußzeile auf dem Handy.
+
+## 0.7.8 – 28. Dezember 2026
+
+- „Hinweise und Quellen“ steht am PC wieder in der Fußzeile des Hauptmenüs.
+
 ## 0.7.7
 
 - Admin-Statistik: Besuche und eindeutige Besucher jeweils heute / 7 Tage / gesamt. Zufällige anonyme Browser-Kennung, Server speichert nur einen gesalzenen Hash; Datenschutztext DE/EN angepasst.
@@ -28,9 +121,8 @@
 ## 0.7.1
 
 - Feedback im Spiel (Hinzufügen/Entfernen/Fehler/Like, ohne Konto) und Admin-Bereich unter #/admin: Feedback lesen/löschen, Ankündigung, Wartungshinweis und Feedback-Schalter ändern. Server-Auth über Fly-Secret, Daten persistent auf Fly-Volume (Einrichtung: ADMIN.md).
-- Preview unter /preview/ (noindex) aus dem preview-Branch, Hauptspiel bleibt stabil.
 - Stil aller Bildschirme an Hauptmenü angeglichen (Carbon/Gold/Rot, Vorlage-Schrift).
-- CI: Browser-Shard-Logs und Artefakte bei Fehlern sichern.
+- Geplant, aber nicht eingerichtet: eine Vorschau unter /preview/ und das Sichern der Testprotokolle auf GitHub.
 
 ## 0.7.0
 
@@ -38,7 +130,7 @@
 
 ## 0.6.22
 
-- Character Select auf kleinen Bildschirmen ohne Namens-Animation (kein Flackern/Überlappen mehr in den Browser-Tests).
+- Character Select auf kleinen Bildschirmen ohne Namens-Animation (kein Flackern/Überlappen mehr). Die Browser-Tests auf GitHub blieben bis 0.7.9 rot.
 
 ## 0.6.21
 

@@ -4,36 +4,44 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 705 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 840 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
+| Online | `npm test` | Teil der Logiktests (`net.test.ts`, `duel.test.ts`, `online.test.ts`): zwei Rechner spielen ganze Kämpfe über ein nachgebildetes Netz mit Verzögerung, Verlust und spätem Laden. Jedes Ereignis kommt auf beiden Seiten genau einmal an, beide zählen dasselbe, niemand läuft davon |
+| Server | `cd server && npm test` | 65 Tests: Räume, Prüfung jeder Nachricht, Grenzen, Anmeldung und ihre Sperre, Feedback, Zählung, Schreiben auf ein volles oder gesperrtes Laufwerk, ungültige Adressen |
+| Sprache | `npm test` | Teil der Logiktests (`i18n.test.ts`, `signs.test.ts`): kein deutscher Rest in Technikliste, Fantasienamen und Aufschriften der englischen Fassung |
+| Start | `npm test` | Teil der Logiktests (`entry.test.ts`): kein fester Weg von der Startdatei zur 3D-Bibliothek |
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
 | Kamera | `npm test` | Teil der Logiktests: beide Kämpfer bleiben in jeder Lage im Bild, auch im Hochformat und über den Touch-Knöpfen |
 | Inszenierung | `npm test` | Teil der Logiktests: Gangarten, Wege ohne Zusammenstoß, Kamerafahrten, Kampfeinstieg, Finale und Figurenvorstellung; Überspringen führt zum selben Endzustand |
 | Story | `npm test` | Teil der Logiktests: zu jedem Absatz gibt es eine Szene, die Untertitel sagen jedes Wort; jede Szene endet gleich, ob angesehen, geblättert oder übersprungen; die Kamera steckt nie im Boden oder in einem Kopf; im Hochformat verschwindet niemand länger als zwei Sekunden aus dem Bild |
 | Schritte | `npm test` | Teil der Logiktests: ein Klang je Aufsetzen, Stille im Stand, lauter und tiefer bei schweren Körpern |
 | Skill-Labor | `npm test` | Teil der Logiktests: alle 16 Moves des Effektlabors mit Phasen, Trefferpause und echten Trefferzonen |
+| Haut und Bindung | `npm test` | Teil der Logiktests (`rig.test.ts`), rechnet mit den echten GLB-Dateien: Jedes Kinn bleibt am Kopf, und Netzpunkte, die an derselben Stelle liegen, hängen an denselben Knochen. So kann kein Riss aufgehen |
 | Armhaltung | `npm test` | Teil der Logiktests, rechnet mit den echten GLB-Dateien: Aufnahmen vollständig und ohne Sprung am Schleifenende, keine Pose wie ein verbotener Gruß (24 Blickrichtungen) |
 | Hände | `npm test` | Teil der Logiktests (`hands.test.ts`), misst an der echten Haut: natürliche Proportionen an allen fünfzehn Figuren; elf Stellungen der Hand und alle Wechsel dazwischen, langsam und schnell, ohne dass ein Finger mehr als 3 mm im anderen steckt; nie ganz still, nie ganz gleich |
+| Hände am Körper | `npm test` | Teil der Logiktests (`touch.test.ts`), misst an der echten Haut: Jede Figur kann jede Haltung, die sie im Spiel zeigt, nach links und nach rechts gewandt. Zwischen Hand und Körper bleiben höchstens 4 mm Luft, keine Hand drückt tiefer als 3 mm ein, beim Atmen, Drehen und Verlagern des Gewichts 5 mm |
+| Ruhehaltungen | `npm test` | Teil der Logiktests (`stands.test.ts`): Alle fünfzehn Stände sind verschieden, ein Bein trägt, die Arme hängen, links und rechts sind nicht gleich; in 38 Sekunden Stehen steht niemand ganz still und keine Hand ruckt; sprechende Hände bleiben vor dem Bauch und berühren nichts |
 | Hintergrundleute | `npm test` | Teil der Logiktests (`people.test.ts`): Hände in der richtigen Größe mit einzelnen Fingern, Arme, die ihre Länge behalten, nie ein einzelner gestreckter erhobener Arm, keine Hand im eigenen Körper |
 | Kontakt | `npm test` | Teil der Logiktests: Jeder Treffer der Simulation berührt im Bild den Körper des Gegners, der Konter hält Faust oder Fuß fest, Baerbock landet auf den Schultern, Hämmer treffen mit dem Kopf, schlagen auf den Boden und werden von einer Deckung aufgehalten |
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 35 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist |
+| Browser | `npm run build && npm run test:e2e` | 49 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Texteingabe mit Pfeiltasten, Verlassen des Menüs während „Fight“, „Alle Daten löschen“, Admin-Seite. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
-Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät, eine Online-Wertung gibt es nicht.
+Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät. Wer online so eingreift, bringt den eigenen Kampf durcheinander; eine Rangliste, die darunter leiden könnte, gibt es nicht.
 
 ## Bewegungsprüfung
 
-`npm run check:motion` rechnet ohne Browser. Jede der fünfzehn Figuren spielt alle Clips einzeln und in Kämpfen gegen einen anderen, darunter Stehen, Gehen, Rennen, Springen, Ducken, Ausweichen, Seitenschritt, Blocken, alle Schläge, Tritte, Würfe, Spezialangriffe und Ultimates, Treffer, Stürze und Aufstehen. Dazu kommen Auftritt, K. o. durch leichten und schweren Treffer mit Siegerpose und jedes Schlusswort. Gemessen wird auf dem Netz, das auch gezeichnet wird. Liegt ein Wert über seiner Grenze, nennt der Befehl Figur, Bewegung und Bild und endet mit einem Fehler. GitHub führt ihn bei jedem Stand aus.
+`npm run check:motion` rechnet ohne Browser. Seit 0.8.0 misst er jede Bewegung in dem Tempo, in dem das Spiel sie zeigt, und Niederlagen nur bei den Figuren, die sie zeigen. Jede der fünfzehn Figuren spielt alle Clips einzeln und in Kämpfen gegen einen anderen, darunter Stehen, Gehen, Rennen, Springen, Ducken, Ausweichen, Seitenschritt, Blocken, alle Schläge, Tritte, Würfe, Spezialangriffe und Ultimates, Treffer, Stürze und Aufstehen. Dazu kommen Auftritt, K. o. durch leichten und schweren Treffer mit Siegerpose und jedes Schlusswort. Gemessen wird auf dem Netz, das auch gezeichnet wird. Liegt ein Wert über seiner Grenze, nennt der Befehl Figur, Bewegung und Bild und endet mit einem Fehler. GitHub führt ihn bei jedem Stand aus.
 
 | Nr. | Situation | Messung | schlechtester Wert / Grenze |
 | --- | --- | --- | --- |
-| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 3,7 / 4,5 cm |
-| | | Oberarm im Rumpf (Achselfalte) | 8,3 / 8,5 cm |
+| 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 4,4 / 4,5 cm |
+| | | Oberarm im Rumpf (Achselfalte) | 8,2 / 8,5 cm |
 | | | dasselbe, wenn die Deckung den Schlag stoppt | 4,1 / 10 cm |
-| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 3,9 / 5,5 · 4,2 / 5 · 4,6 / 5 · 3,2 / 6,5 cm |
-| | | verdeckter Teil der Hand | 24 / 25 %, im anderen Arm 21 / 35 % |
+| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 4,1 / 5 · 4,1 / 5 · 3,7 / 6,5 cm |
+| | | Hand in der anderen Hand | 2,4 / 3 cm |
+| | | verdeckter Teil der Hand | 24 / 25 %, im anderen Arm 27 / 35 % |
 | 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 5,0 / 6,5 · 4,3 / 5,5 · 6,8 / 8 cm |
 | 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 5,8 / 6,5 cm |
 | 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 83 / 88° |
@@ -43,12 +51,12 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | Umdrehen nach dem Vorbeitauchen | 7,1 / 8 cm je Bild |
 | | | Angriff, Rennen, Treffer, Sturz | 8,0 / 9,5 cm je Bild |
 | | | beide Füße über dem Boden, ohne zu springen | 7,7 / 8 cm |
-| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 39,4 / 46 cm je Bild |
-| | | Auftritt und Siegerpose | 24,5 / 30 cm je Bild |
-| | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 7,9 / 10 cm |
+| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 39,6 / 46 cm je Bild |
+| | | Auftritt und Siegerpose | 21,6 / 30 cm je Bild |
+| | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 8,5 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23,1 / 25 · 14,7 / 16 cm je Bild |
 | 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 11,5 / 15 cm |
-| | | Spezialangriff, Landung auf den Schultern | 16,2 / 20 cm |
+| | | Spezialangriff, Landung auf den Schultern | 16,1 / 20 cm |
 | | | Vorbeitauchen am Gegner | 12,8 / 18 cm |
 | | | Wurf (Körper an Körper) | 27,7 / 30 cm |
 | 9 | Effekte lösen sich von den Figuren | `tests/unit/skills.test.ts` | 116 Tests |
@@ -57,13 +65,23 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | Zeit bis zum Ausfallschritt, auf einem Bein | 24 / 36 · 13 / 20 Bilder |
 | | | dasselbe benommen vor einem Schlusswort | 54 / 60 · 45 / 52 Bilder |
 
-Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt. Das Vorbeitauchen am Gegner hat eigene Grenzen, weil Berührung dabei dazugehört. „Auf einem Bein“ zählt jetzt jeden Fuß einzeln, vorher galten auch mehrere Schritte nacheinander als einer; die Grenze sank deshalb von 38 auf 20 Bilder. In 0.5.2 blieben alle Grenzen, wie sie waren. Beim liegenden Körper zählen Jackenschöße und lange Haare aber nicht mehr mit, weil der Shader sie auf den Boden legt (`uGround` in `cloth.ts`). Der Wert ist deshalb nicht mit den 6,3 cm aus 0.5.1 vergleichbar, und das Ausbreiten selbst misst die Prüfung nicht.
+Version 0.3.0 hatte zehn Situationen; „Kämpfer dringen ineinander ein“ kam in 0.4.0 dazu. Einige Grenzen sind seitdem höher, weil Schläge weiter ausholen und Körper sich berühren: Oberarm an der Deckung 10 statt 8,5 cm, Hand im Kopf 5 statt 4, liegender Körper 6,5 statt 6, benommener Ausfallschritt 60 statt 52 Bilder. In 0.5.0 kamen die beiden Messungen für Zittern und Hüfte dazu; die Grenze für den Unterschenkel stieg von 6 auf 6,5 cm, weil die Hüfte jetzt langsamer sinkt. Das Vorbeitauchen am Gegner hat eigene Grenzen, weil Berührung dabei dazugehört. „Auf einem Bein“ zählt jetzt jeden Fuß einzeln, vorher galten auch mehrere Schritte nacheinander als einer; die Grenze sank deshalb von 38 auf 20 Bilder. In 0.5.2 blieben alle Grenzen, wie sie waren. Beim liegenden Körper zählen Jackenschöße und lange Haare aber nicht mehr mit, weil der Shader sie auf den Boden legt (`uGround` in `cloth.ts`). Der Wert ist deshalb nicht mit den 6,3 cm aus 0.5.1 vergleichbar, und das Ausbreiten selbst misst die Prüfung nicht. Auch in 0.8.0 ist keine Grenze gestiegen.
 
 Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutigen schlechtesten Wert, an der Achselfalte und dort, wo ein Unterarm am Bein vorbeigeht, nur ein bis zwei Millimeter. Sie verhindern also Rückschritte und sind kein Beweis dafür, dass jede Bewegung schön aussieht.
 
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
 ## Von Hand geprüft
+
+Für 0.8.0, auf Bildern aus dem Spiel selbst:
+
+* alle fünfzehn Figuren in jeder ihrer Ruhehaltungen: von vorn, schräg, von der Seite und in voller Größe, dazu beide Hände aus der Nähe
+* Einzug, Sieg und Niederlage aller fünfzehn Figuren mit der Kamera des Spiels
+* alle zwanzig Story-Szenen mit der eigenen Figur, je zwölf Bilder. Zwei Fehler dabei gefunden und behoben: Bildausschnitt in Kapitel 4, Scheinwerfer in Kapitel 5
+* ein Story-Kampf mit den drei Kombos der eigenen Figur und einem Namen von 22 Zeichen bis zur Ergebnistafel
+* die eigene Figur im lockeren Stand mit mehreren Körpern und aus mehreren Richtungen, dazu die Vorlagen im Editor
+* alle fünfzehn Porträts, beide Gruppenbilder, Habecks Kinn und Hals aus sechs Richtungen vorher und nachher, die Kragen von Lindner, Merkel, Merz, Putin, Scholz, Söder, Trump und Weidel
+* Hauptmenü am Bildschirm und auf dem Handy quer; Auswahl in acht Größen von 360×640 bis 1920×1080, dazu in WebKitGTK 2.52 (drei Größen) und Firefox 162 (eine Größe); Editor, Einstellungen, Admin, Impressum, Feedback und Online am Bildschirm sowie auf dem Handy quer und hochkant
 
 Für 0.5.3, auf Bildern aus dem Spiel selbst:
 

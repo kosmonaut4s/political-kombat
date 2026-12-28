@@ -4,7 +4,7 @@ Wie aus einem Zustand der Simulation ein Bild wird, welche Fehler die Versionen 
 
 ## Reihenfolge eines Bildes
 
-Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen schreibt: `PoseRig.apply`. Alles davor verändert nur die Pose (62 Zahlen) oder die Ziele von Händen und Füßen.
+Animation und Physik ziehen nicht gegeneinander, weil genau eine Stelle Knochen schreibt: `PoseRig.apply`. Alles davor verändert nur die Pose (68 Zahlen) oder die Ziele von Händen und Füßen.
 
 | Schritt | Baustein | Aufgabe |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Gemessen über drei Sekunden im lockeren Stand, Mittel aller fünfzehn Figuren, 
 | Hand weiter vorn | 11,6 cm | 20,7 cm | 11,5 cm |
 | Ellbogen gebeugt | 9° | 20° | 23° |
 
-Der erste Versuch holte die Arme nur seitlich heran und ließ sie dafür vorn stehen. Aufgefallen ist das erst auf Bildern vom Einzug. Die Werte stammen aus 0.5.0, vor den neuen Schultern und Händen. Seitdem stehen die Oberarme im lockeren Stand wieder weiter ab, siehe „Offen“.
+Der erste Versuch holte die Arme nur seitlich heran und ließ sie dafür vorn stehen. Aufgefallen ist das erst auf Bildern vom Einzug. Die Werte stammen aus 0.5.0, vor den neuen Schultern und Händen. Seit 0.8.0 hat jede Figur einen eigenen Stand mit eigenen Winkeln, siehe „Ruhehaltungen“.
 
 ### Kontrollierter Sturz
 
@@ -245,7 +245,7 @@ Wie die Hände an die Figuren kommen, steht in [CHARACTER_SYSTEM.md](CHARACTER_S
 
 ### Was eine Pose über die Hände sagt
 
-Eine Pose hat 62 Zahlen, bis 0.5.1 waren es 49. Neu sind je Hand fünf Werte:
+Eine Pose hat 68 Zahlen, bis 0.5.1 waren es 49. Dazugekommen sind je Hand fünf Werte und neun dafür, wie die Hände am eigenen Körper liegen:
 
 | Wert | Bedeutung |
 | --- | --- |
@@ -255,7 +255,7 @@ Eine Pose hat 62 Zahlen, bis 0.5.1 waren es 49. Neu sind je Hand fünf Werte:
 | `lFan`, `rFan` | gespreizt |
 | `lPinch`, `rPinch` | Daumen und Zeigefinger halten etwas Kleines |
 | `lGrip`, `rGrip` | die Hand umfasst einen Griff |
-| `tch1` bis `tch3` | wie weit die Arme am eigenen Körper anliegen. Vorbereitet für 0.6.0, noch ohne Wirkung |
+| `tFold`, `tRaute`, `tClasp`, `tWrist`, `tHips`, `tHip`, `tWaist`, `tBack`, `tCuff` | wie weit eine der neun Haltungen gilt, in denen Hände am eigenen Körper liegen: 0 bis 1, unter 0 gespiegelt. Siehe „Hände am eigenen Körper“ |
 
 ### Von der Handform zum Finger
 
@@ -272,6 +272,52 @@ Damit Gelenke beim Beugen voll bleiben, hat jede Hand 13 zusätzliche Hilfsknoch
 `tests/unit/hands.test.ts` prüft die Proportionen an allen fünfzehn Figuren. Mit Scholz und Weidel wechselt der Test zwischen elf Stellungen der Hand, langsam und schnell, und misst an der Haut, wie tief ein Finger im anderen steckt: höchstens 2,8 mm, beim Daumen auf dem Zeigefinger 3 mm. So viel gibt auch echte Haut nach.
 
 Für die Selbstkollision zählt jetzt die Form der Hand. Eine Faust endet, wo sie am dicksten ist, eine flache Hand an den Fingerspitzen. Vorher galt für beide dieselbe Kugel.
+
+## Hände am eigenen Körper
+
+Verschränkte Arme, Raute, Hände an der Hüfte: Solche Haltungen kann man nicht zeichnen. Eine Pose misst vom Hals aus, und jede Figur ist anders gebaut. Was bei der einen aufliegt, schwebt bei der anderen oder steckt in der Jacke. Deshalb probiert ein Werkzeug an der echten Haut jeder Figur aus, wie Arm und Finger liegen müssen, und schreibt das Ergebnis auf.
+
+| Ursache | Änderung |
+| --- | --- |
+| Eine gezeichnete Haltung für alle Figuren: Mal blieb zwischen Hand und Stoff ein Spalt von 5 cm, mal steckte die Hand 5 cm darin | eigene Zahlen je Figur in `touch.json`, für beide Blickrichtungen getrennt, weil keine Jacke links und rechts gleich ist |
+| Die Hände hingen am Hals. Sobald sich Brust oder Hüfte bewegten, rutschten sie über den Stoff, und die Raute ging auf | Das Handgelenk hängt am Rumpf wie ein Punkt seiner Haut und macht jeden Atemzug und jeden Gewichtswechsel mit |
+| Die Finger standen in einer der acht Handformen, egal, worauf sie lagen | 22 Winkel je Hand, einzeln an das angepasst, was die Finger berühren |
+| Die Selbstkollision schob anliegende Arme wieder weg | Ein Arm, der aufliegt, wird nicht mehr verschoben, der andere weicht ihm aus |
+
+Neun Haltungen gibt es. Welche davon eine Figur zeigt, ergibt sich aus `MANNERS`, ihrem Auftritt und den Story-Szenen:
+
+| Haltung | Was die Hände tun | Wer sie zeigt |
+| --- | --- | --- |
+| `fold` | verschränkte Arme: eine Hand auf dem anderen Oberarm, die andere unter dem Arm an den Rippen | Söder, Weidel, Lindner, Wagenknecht, Lauterbach, Selenskyj, Putin |
+| `raute` | Fingerspitzen und Daumen aneinander | Merkel |
+| `clasp` | Hände locker vor dem Bauch ineinandergelegt | Merkel, Gysi, Selenskyj |
+| `wrist` | eine Hand hält das andere Handgelenk | Scholz, Weidel, Lauterbach, Putin |
+| `hips` | beide Hände an der Hüfte, nicht ganz gleich | Merz, Söder, Weidel, Lindner |
+| `hip` | eine Hand an der Hüfte | Baerbock |
+| `waist` | eine Hand am Jackenknopf | Merz |
+| `back` | Hände auf dem Rücken | Pistorius |
+| `cuff` | Daumen und Zeigefinger richten die Manschette | Lindner |
+
+In der Pose steht nur, **wie weit** eine Haltung gilt, von 0 bis 1 (`tFold`, `tRaute` und so weiter), unter 0 gespiegelt. `Touch.read` rechnet daraus in jedem Bild Handgelenk, Handdrehung, Ellbogen, Schulter und alle Finger aus. Auf dem Weg dorthin mischt sich beides, deshalb gibt es keinen Sprung.
+
+**Der Weg dorthin.** Zwischen „liegt auf“ und „liegt nicht auf“ wurde eine Hand zuerst geradlinig überblendet und tauchte dabei im Einzug bis zu 12 cm in den Rumpf. Jetzt führt dieselbe Prüfung, die freie Arme aus dem Körper hält, sie um Bauch und Brust herum (`reach` in `arms.ts`); kurz vor dem Ziel zählt sie immer weniger. Beim Verschränken nimmt der untere Arm zuerst seinen Platz ein, der obere weicht nach vorn aus. In allen fünfzehn Auftritten steckt keine Hand mehr als 4 cm im Rumpf.
+
+**Werkzeug:** `npm run assets:touch` bewegt die Figur mit demselben Code wie das Spiel und misst an ihrer Haut. Es legt den Arm zuerst grob hin, sucht dann von mehreren Stellen aus die beste Lage, danach Finger für Finger, und lässt zum Schluss beide Arme sich aneinander gewöhnen. Ohne Angabe rechnet es nur, was wirklich vorkommt (23 Haltungen), mit `--all` alle neun für jede Figur. Nach jeder Änderung am Netz einer Figur muss es noch einmal laufen, sonst meldet sich `tests/unit/touch.test.ts`: Zwischen Finger und Stoff dürfen höchstens 4 mm Luft sein, und keine Hand darf tiefer als 3 mm eindrücken, beim Atmen und Drehen 5 mm.
+
+## Ruhehaltungen
+
+| Ursache | Änderung |
+| --- | --- |
+| Alle fünfzehn standen gleich da: beide Beine gleich belastet, Knie gebeugt, Oberkörper vorgebeugt | eigener Stand je Figur (`stands.ts`): ein Bein trägt und ist fast gestreckt, das andere ist locker, das Becken kippt, die Schultern gleichen es aus |
+| Die Oberarme standen 18 bis 45° vom Körper ab | 12 bis 23°, an der Haut jeder Figur eingemessen, links und rechts verschieden |
+| Beim Atmen hoben sich die Hüften, und beide Knie knickten mit | Der Atem sitzt in Rippen und Schultern |
+| Wer lange stand, wiederholte eine kurze Schleife | Das Gewicht wandert von Zeit zu Zeit aufs andere Bein, die Arme kommen etwas später nach, Finger und Handgelenke bewegen sich wenig und nie gleich |
+| Fast alle verschränkten im Menü die Arme | zwei bis drei Ruhehaltungen je Figur in `MANNERS`, dazu vier Gesten im Gespräch (`gestures.ts`): Trumps Ziehharmonika, Gysis erklärende Hand, Habecks Nachdenken, eine Gesprächshand für Merz |
+| Der Gewinner jubelte hinter dem Ergebnis ohne Ende | Nach gut drei Sekunden steht er in seiner eigenen Haltung und zeigt den Jubel später noch einmal |
+
+Szenen sind weiter auf **einem** gemeinsamen Stand gezeichnet (`STAND`). `stands()` trägt sie auf den Stand der Figur über: Was eine Szene am Rumpf ändert, kommt zu deren eigener Haltung hinzu, und Hände oder Füße, die eine Szene in Ruhe lässt, bleiben dort, wo die Figur sie hat. Eine neue Szene muss deshalb nur einmal gezeichnet werden.
+
+In eine Ruhehaltung geht niemand hastig: Der Weg dorthin läuft mit 70 % des Tempos, und der Übergang zwischen zwei Ruhehaltungen klingt fünfmal so langsam aus wie nach einem Treffer. `tests/unit/stands.test.ts` prüft, dass sich alle fünfzehn Stände unterscheiden, die Winkel stimmen und in 38 Sekunden Stehen keine Hand ruckt.
 
 ## Kampfhaltungen
 
@@ -480,8 +526,6 @@ Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklung
 
 ## Offen
 
-* **Kontakt mit dem eigenen Körper:** Verschränkte Arme, Hände an der Hüfte und Merkels Raute sind gezeichnet, nicht angelegt. Hand und Stoff treffen sich deshalb nicht genau. Kommt mit 0.6.0.
-* **Lockerer Stand:** Die Oberarme stehen noch zu weit vom Körper ab, und alle Figuren ruhen fast gleich. Eigene Ruhehaltungen kommen mit 0.6.0.
 * **Kleidung** wird mit dem Körper verformt. Saum und lange Haare schwingen nach, eine vollständige Stoffsimulation gibt es nicht.
 * **Einzelne Bilder:** Achselfalten werden gestaucht, Füße gleiten in schnellen Angriffen und Stürzen einige Zentimeter je Bild (Werte in [TESTING.md](TESTING.md)). In Bewegung fällt es kaum auf, im Standbild schon.
 * **Haken:** Nach einem Treffer bleibt der Oberkörper 22 Bilder verdreht, davon 10 in der Trefferpause. Das gehört zu einem schweren Schlag und ist absichtlich so.

@@ -15,7 +15,8 @@
   Ämtern oder dargestellten Personen, keine Freigabe/Unterstützung durch sie.
 - **Erfundene Namen** als Schalter in den Einstellungen (Standard: echte Namen).
 - **Keine Monetarisierung**: kein Shop, keine Werbung, keine Spenden, keine
-  Analyse-/Tracking-Dienste, keine Konten (im Code geprüft).
+  Analysedienste Dritter, keine Konten (im Code geprüft). Eine eigene Zählung
+  der Besuche gibt es seit 0.7.2, siehe „Entscheidungen“.
 - **Darstellungsgrenzen** (siehe KNOWN_ISSUES.md): Slapstick ohne Blut, kein Krieg,
   keine Uniformen/Waffen, keine erfundenen Zitate, nichts Herabwürdigendes;
   Bundesadler/Sternenkreis bewusst nicht übernommen; keine Parteilogos im Code
@@ -29,8 +30,10 @@
   die fünfzehn Figurenmodelle selbst mit KI-Unterstützung erstellt zu haben;
   Porträts sind Screenshots dieser Modelle (ASSET_REGISTER.md). Welches KI-Werkzeug
   und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
-- **Online-Server**: speichert nichts dauerhaft, kennt keine Ergebnisse, loggt nur
-  Start/Shutdown (keine Namen/IPs im eigenen Log).
+- **Online-Server**: speichert keine Namen, Eingaben oder Ergebnisse von Kämpfen und
+  schreibt keine IP-Adressen ins eigene Log. Dauerhaft gespeichert werden seit 0.7.1
+  Feedback-Nachrichten (bis sie gelöscht werden), Zähler und gesalzene Hashes der
+  Besucherkennung (je Tag 60 Tage, für die Gesamtzahl ohne Frist).
 
 ## In 0.6.4 verbessert
 
@@ -38,7 +41,8 @@
   Online-Modus stimmt das nicht mehr. Jetzt ehrlich beschrieben: lokaler Speicher
   (Einstellungen, Spielstände, Online-Name), Vermittlungsserver Fly.io Frankfurt
   (Name, Figur, Arena, Eingaben, IP-Adresse technisch sichtbar), mögliche
-  Zugriffsprotokolle von GitHub Pages und Fly.io, kein Tracking.
+  Zugriffsprotokolle von GitHub Pages und Fly.io. Das dort genannte „kein Tracking“
+  gilt seit der Besucherzählung (0.7.2, 0.7.7) nicht mehr uneingeschränkt.
 - Satire-Text ergänzt: Karikaturen, keine Prüfung/Freigabe/Unterstützung,
   kostenlos, keine Werbung/Käufe/Spenden.
 - Neuer Abschnitt „Impressum und Kontakt“ mit **Platzhalter** (siehe unten) und
@@ -57,6 +61,16 @@
   oder falsch darzustellen; Kontext politischer Parodie und Satire.
   Der Hinweis **verdeutlicht den satirischen Kontext, ist aber keine Garantie**
   und ersetzt keine anwaltliche Prüfung (siehe Risiken unten).
+
+## In 0.8.0 berichtigt
+
+- Der Datenschutztext nannte den Server nur für Online-Kämpfe. Tatsächlich fragt ihn
+  schon das Hauptmenü ab und zählt den Besuch. Jetzt steht dort, was wann übertragen,
+  was gespeichert und wann es gelöscht wird.
+- „Alle Daten löschen“ in den Einstellungen war angekündigt, aber nicht vorhanden.
+- Der rechtliche Hinweis nimmt die eigene Figur der Story aus: Sie zeigt niemanden.
+- Einschlagklang, Vorlage der Menüleiste, Logo und App-Symbol stehen jetzt mit ihrer
+  offenen Herkunft in ASSET_REGISTER.md.
 
 ## Risiken, die bleiben
 
@@ -87,6 +101,13 @@
 
 ## Entscheidungen / Aufgaben des Projektinhabers
 
+- [ ] **Besucherkennung**: Für „eindeutige Besucher“ legt das Spiel eine zufällige
+      Kennung im Browser ab (`pk-visitor`). Zum Spielen ist sie nicht nötig. Für so
+      etwas verlangt § 25 TDDDG in der Regel eine Einwilligung, und die holt das Spiel
+      nicht ein. Sofort und ohne neue Fassung hilft der Schalter „Statistik“ im
+      Admin-Bereich: Ist er aus, legt das Spiel bei neuen Besuchen keine Kennung mehr
+      an und zählt nichts. Auf Dauer bleibt die Wahl, die Kennung wegzulassen und nur
+      Besuche zu zählen oder vorher zu fragen.
 - [ ] **Impressum ausfüllen**: Name, ladungsfähige Anschrift und E-Mail in
       `src/screens/CreditsScreen.tsx` (Platzhalter) eintragen — oder bewusst
       darauf verzichten und das Risiko tragen. Keine privaten Daten wurden

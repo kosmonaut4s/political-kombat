@@ -1,8 +1,8 @@
 # POLITICAL KOMBAT
 
-Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen, Ultimates und Slapstick-Finishern. Menü, Kampfeinstieg, Finale und Story laufen als 3D-Szenen in Echtzeit, ohne vorgerenderte Videos. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
+Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen, Ultimates und Slapstick-Finishern. Menü, Kampfeinstieg, Finale und Story laufen als 3D-Szenen in Echtzeit, ohne vorgerenderte Videos. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad, auf Deutsch oder Englisch.
 
-**Testfassung spielen:** <https://kosmonaut4s.github.io/political-kombat/>
+**Testfassung spielen:** <https://pk.pixelmine.online/>
 
 > **Fiktion und Satire.** Alle Handlungen, Werte und Texte im Spiel sind erfunden. Niemand der dargestellten Personen hat an dem Spiel mitgewirkt, ihm zugestimmt oder die gezeigten Dinge gesagt oder getan. Es gibt keine nachgemachten Stimmen, keine Fotos und keine Zitate. In den Einstellungen lassen sich alle Namen durch Fantasienamen ersetzen. Vor einer öffentlichen oder kommerziellen Verbreitung bitte den Abschnitt „Rechtliches“ in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lesen.
 
@@ -50,9 +50,9 @@ Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein 
 | Wahlkampf | Arcade mit acht Kämpfen, am Ende warten die drei Bosse |
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
-| Story | „Das verschwundene Rednerpult“, zehn Kapitel mit 3D-Szenen vor und nach dem Kampf, die letzten drei gegen die Bosse |
+| Story | „Das verschwundene Rednerpult“, zehn Kapitel mit 3D-Szenen vor und nach dem Kampf, die letzten drei gegen die Bosse. Gespielt wird mit einer eigenen, erfundenen Figur aus dem Editor |
 | Training | Debug-Ansicht mit Trefferzonen, Skelett, IK-Zielen und Kräften, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
-| Online | **nicht vorhanden**, nur technisch vorbereitet |
+| Online | privater Raum mit Code: zwei Personen an zwei Geräten, ohne Konto. Keine Suche nach Unbekannten, keine Rangliste |
 
 ## Befehle
 
@@ -63,14 +63,15 @@ Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein 
 | `npm run test:e2e` | Browser-Tests gegen den fertigen Build (vorher `npm run build`) |
 | `npm run check:motion` | misst alle Bewegungen aller Figuren und vergleicht sie mit Grenzwerten, mit `-- habeck` nur eine Figur |
 | `npm run record -- <ordner>` | filmt feste Kampfsituationen als Bildfolgen, zum Vergleich zweier Fassungen |
+| `cd server && npm test` | Tests des kleinen Servers für Online-Räume, Feedback und Admin-Bereich |
 | `npm run balance` | misst die Stärke aller Figuren gegeneinander, mit `-- 40 0.7 boss` die Boss-Regel |
 | `npm run assets:figures` | rechnet Detailstufen und Körpermaße in die Figurendateien, nach jeder Änderung an einem Modell |
+| `npm run assets:touch` | legt die Hände jeder Figur an ihren Körper an (verschränkte Arme, Raute, Hände an der Hüfte und andere), nach jeder Änderung an einem Modell |
 | `npm run assets:sounds` | rechnet alle Klänge neu, nach jeder Änderung an den Rezepten in `src/game/audio` (braucht `ffmpeg`) |
 | `npm run assets:previews` | erzeugt Porträts und Arena-Bilder neu |
-| `npm run assets:icons` | erzeugt die App-Symbole neu |
 
 Wie ein 3D-Modell zur Spielfigur wird, steht in [tools/characters/sculpt](tools/characters/sculpt/README.md).
 
 ## Dokumentation
 
-[PROJECT_STATUS](PROJECT_STATUS.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) · [COMBAT_SYSTEM](COMBAT_SYSTEM.md) · [CHARACTER_SYSTEM](CHARACTER_SYSTEM.md) · [ANIMATION_SYSTEM](ANIMATION_SYSTEM.md) · [ASSET_REGISTER](ASSET_REGISTER.md) · [TESTING](TESTING.md) · [DEPLOYMENT](DEPLOYMENT.md) · [KNOWN_ISSUES](KNOWN_ISSUES.md) · [CHANGELOG](CHANGELOG.md)
+[PROJECT_STATUS](PROJECT_STATUS.md) · [ARCHITECTURE](ARCHITECTURE.md) · [DEVELOPMENT_PLAN](DEVELOPMENT_PLAN.md) · [COMBAT_SYSTEM](COMBAT_SYSTEM.md) · [CHARACTER_SYSTEM](CHARACTER_SYSTEM.md) · [ANIMATION_SYSTEM](ANIMATION_SYSTEM.md) · [ASSET_REGISTER](ASSET_REGISTER.md) · [TESTING](TESTING.md) · [DEPLOYMENT](DEPLOYMENT.md) · [KNOWN_ISSUES](KNOWN_ISSUES.md) · [CHANGELOG](CHANGELOG.md) · [ONLINE](ONLINE.md) · [ADMIN](ADMIN.md) · [LEGAL](LEGAL.md) · [server](server/README.md)

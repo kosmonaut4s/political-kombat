@@ -1,12 +1,19 @@
 # Veröffentlichung
 
-Das Spiel besteht nur aus statischen Dateien. `npm run build` schreibt sie nach `dist/`. Alle Pfade sind relativ, deshalb läuft das Spiel auf einer eigenen Domain genauso wie in einem Unterordner. Nötig ist HTTPS, sonst funktionieren Installation und Offline-Start nicht.
+Das Spiel selbst besteht nur aus statischen Dateien, `npm run build` schreibt sie nach `dist/`. Online-Räume, Feedback und Admin-Bereich brauchen zusätzlich den kleinen Server aus `server/`, siehe unten; ohne ihn läuft alles andere weiter. Alle Pfade sind relativ, deshalb läuft das Spiel auf einer eigenen Domain genauso wie in einem Unterordner. Nötig ist HTTPS, sonst funktionieren Installation und Offline-Start nicht.
 
 ## GitHub Pages
 
-`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main`, sobald alles außer den langsameren Browser-Tests bestanden ist.
+`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Servertests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main`, sobald alles außer den langsameren Browser-Tests bestanden ist.
 
-Eingerichtet seit dem 24. Dezember 2026: <https://kosmonaut4s.github.io/political-kombat/>
+Eingerichtet seit dem 24. Dezember 2026, seit dem 27. Dezember unter der eigenen Adresse <https://pk.pixelmine.online/>. Die frühere Adresse <https://kosmonaut4s.github.io/political-kombat/> leitet dorthin weiter.
+
+Für den Browser ist die neue Adresse eine andere Seite:
+
+* Spielstände und Einstellungen von der alten Adresse wandern nicht mit.
+* Wer das Spiel vorher installiert hat, behält die alte Fassung. Eine App aktualisiert sich nicht über eine Weiterleitung. Abhilfe: alte App löschen, neue Adresse öffnen und von dort neu installieren.
+
+Zieht das Spiel noch einmal um, gehören `og:url` und `og:image` in `index.html` und `ALLOWED_ORIGINS` am Server angepasst.
 
 Für eine Kopie des Repositorys einmalig nötig: dort unter **Settings → Pages → Build and deployment → Source** den Eintrag **GitHub Actions** wählen. Bei kostenlosen Konten muss das Repository dafür öffentlich sein.
 
@@ -27,6 +34,12 @@ Empfohlene Zwischenspeicherung:
 | `assets` (jeder Name enthält eine Prüfsumme des Inhalts), `takeover.*.js`, `workbox-*.js` | `public, max-age=31536000, immutable` |
 
 GitHub Pages erlaubt keine eigenen Kopfzeilen; dort gilt pauschal eine Zwischenspeicherung von zehn Minuten.
+
+## Server für Online, Feedback und Admin
+
+Er läuft getrennt vom Spiel bei Fly.io (`political-kombat-online`) und geht **nicht** mit einem Push online, sondern nur von Hand: `cd server`, dann `fly deploy`. Die Tests laufen auf GitHub bei jedem Stand mit. Einrichtung: [ONLINE.md](ONLINE.md) und [ADMIN.md](ADMIN.md), Aufbau: [server/README.md](server/README.md).
+
+Spiel und Server müssen nicht gleichzeitig wechseln. Welche Fassungen miteinander spielen können, entscheidet ein Fingerabdruck der Kampfregeln, den beide Geräte melden.
 
 ## Aktualisierung bei Spielern
 

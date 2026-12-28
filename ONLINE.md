@@ -15,6 +15,21 @@ never counts a result.
    Fixed rules: 2 round wins, 99 seconds, finishers on. No pause online.
 5. After the fight both can accept a rematch; leaving or disconnecting ends the room.
 
+## What keeps both sides together (since 0.8.0)
+
+- **Common start.** Nobody calculates a single frame before both have loaded. Until
+  then a card says that the other person is awaited, with a button to leave.
+- **Pace.** The side that is ahead runs up to 10 % slower until both are level again.
+- **Ledger** (`src/game/net/Ledger.ts`). The simulation guesses the other person's input
+  and calculates again when the guess was wrong. Every hit, special or closing word is
+  shown exactly once, whichever calculation it comes from. A knock-out, a new phase and
+  a finisher are only shown once the inputs of both sides are there. The result table
+  counts final frames only, so both sides read the same numbers.
+- **Rules.** Both report a fingerprint of everything the simulation computes with. If it
+  differs, the room says so before the fight.
+- **Decided is decided.** When one side leaves after the last blow, the other one still
+  gets the winner scene and the result.
+
 ## Run locally
 
 ```sh
@@ -41,6 +56,9 @@ fly secrets set ALLOWED_ORIGINS=https://pk.pixelmine.online
 curl https://political-kombat-online.fly.dev/health
 ```
 
+Pushing to `main` does not deploy the relay. Every change in `server/` needs its own
+`fly deploy`; [ADMIN.md](ADMIN.md) says what the current version brings.
+
 `server/fly.toml` already points at the right port and region (Frankfurt, for
 low ping in Germany). It keeps **one small machine always running**
 (`min_machines_running = 1`, auto-stop off) so creating a room never waits for
@@ -58,8 +76,9 @@ GitHub Actions variable or local `.env`) only to override that default.
 - Relay only: results are not verified by the server, so no rankings yet.
   A modified client can only spoil its own match; checksum mismatches are shown.
 - No reconnect: a dropped connection ends the room.
-- Rollback hides roughly up to ~150 ms of latency well (10 frames); beyond
-  that the fight visibly waits. Frankfurt keeps German players far below that.
+- Rollback covers 10 frames (167 ms) one way. In a simulated network with 200 ms one
+  way no hit was lost and nothing stood still, but at most 21 of about 280 hits and
+  blocks were shown that did not happen. Frankfurt keeps German players far below that.
 - No spectators, no public matchmaking, no accounts — those are later phases.
 
 ## Reconciling with the Fly-generated files (inspected 2026-12-26)
