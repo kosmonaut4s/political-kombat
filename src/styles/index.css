@@ -136,8 +136,9 @@ button, input, select { font: inherit; color: inherit; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) and (pointer: coarse) {
   /* only a real touch phone gets the quiet footer; a short PC window keeps
-     the satire notice, Hinweise und Quellen and the button hints */
-  .menu-footer .menu-satire, .menu-footer .menu-legal { display: none; }
+     the satire notice and the button hints. Hinweise und Quellen stays
+     visible everywhere, next to Feedback and the version. */
+  .menu-footer .menu-satire { display: none; }
   .menu .menu-hints { display: none; }
 }
 .opening { --free: 35%; }
