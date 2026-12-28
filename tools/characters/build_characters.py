@@ -473,7 +473,7 @@ def shared_textures():
     S = 1024
     src = Image.open(f"{D}/proxies/clothes/male_elegantsuit01.webp").convert("RGB").resize((S, S), Image.LANCZOS)
     a = np.asarray(src).astype(float); lum = a.mean(2)
-    mask = np.zeros((S, S, 3), "u1"); mask[: int(S * .465)] = (255, 0, 0); mask[int(S * .72):, int(S * .755):] = (255, 0, 0)
+    mask = np.zeros((S, S, 3), "u1"); mask[: int(S * .465)] = (255, 0, 0); mask[int(S * .70):, int(S * .755):] = (255, 0, 0)  # the right sleeve begins at .715
     k = S / 1400
     im = Image.fromarray(mask); dr = ImageDraw.Draw(im)
     dr.rectangle([455 * k, 145 * k, 512 * k, 645 * k], fill=(0, 255, 0)); dr.rectangle([512 * k, 450 * k, 552 * k, 532 * k], fill=(0, 255, 0))
