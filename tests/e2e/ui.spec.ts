@@ -74,7 +74,8 @@ test('coming back to the menu twenty times leaves the picture of the game alive'
   });
   await open(page);
   await menu(page);
-  const alive = () => page.evaluate(() => (window as unknown as { __gl: WebGL2RenderingContext[] }).__gl.map((c) => !c.isContextLost()));
+  // whichever has loaded first comes first, the bar of the menu or the game: only the class of the canvas tells them apart
+  const alive = () => page.evaluate(() => (window as unknown as { __gl: WebGL2RenderingContext[] }).__gl.map((c) => ({ bar: (c.canvas as HTMLCanvasElement).classList.contains('menu-hud-canvas'), lives: !c.isContextLost() })));
   await expect.poll(async () => (await alive()).length).toBeGreaterThan(1);
   for (let i = 0; i < 20; i++) {
     await page.evaluate(() => { location.hash = '#/einstellungen'; });
@@ -82,10 +83,10 @@ test('coming back to the menu twenty times leaves the picture of the game alive'
     await page.evaluate(() => { location.hash = '#/menue'; });
     await expect(page.locator('.menu-hud-canvas')).toHaveCount(1);
   }
-  const all = await alive();
-  expect(all.length, 'jeder Besuch legt eine eigene Leinwand an').toBeGreaterThan(18);
-  expect(all[0], 'die Leinwand des Spiels').toBe(true);
-  expect(all.filter(Boolean).length, 'was danach noch lebt').toBeLessThanOrEqual(2);
+  const all = await alive(), bars = all.filter((c) => c.bar);
+  expect(bars.length, 'jeder Besuch legt eine eigene Leinwand an').toBeGreaterThan(18);
+  expect(bars.filter((c) => c.lives).length, 'die Leinwände früherer Besuche sind freigegeben').toBeLessThanOrEqual(1);
+  expect(all.filter((c) => !c.bar), 'die Leinwand des Spiels').toEqual([{ bar: false, lives: true }]);
 });
 
 test('an announcement does not take the place of the satire notice', async ({ page }) => {
