@@ -148,15 +148,22 @@ const ATTACKS: Record<string, ClipFn | Blow> = {
   },
   // the rear leg swings round the outside, the body turns with it on the ball of the other foot and comes out in front again
   sweep: from(CROUCH, (t) => {
-    const low: PosePatch = { hipY: -0.52, spP: 28, spYaw: -18, lfX: 0.05, lfZ: 0.05, lfYaw: 50, lfP: 34, lKn: 0.3, lhX: 0.32, lhY: -0.3, lhZ: 0.16, lFist: 0.3, lEl: 0.7, rhX: -0.36, rhY: -0.26, rhZ: 0.06, rEl: 0.8 };
+    // the ball of the left foot stays below the hips, around which the body turns: with the foot beside them it would have to run round in a circle and scrape
+    const pivot = (yaw: number, heel: number): PosePatch => {
+      const h = (yaw * Math.PI) / 180, p = (heel * Math.PI) / 180, back = 0.13 * Math.cos(p) - 0.1 * Math.sin(p);
+      return { lfX: -back * Math.sin(h), lfZ: CROUCH.hipZ! - back * Math.cos(h), lfYaw: yaw, lfP: heel, lKn: 0.3 };
+    };
+    // the toes of the leg that swings point where its knee does
+    const low: PosePatch = { hipY: -0.52, spP: 28, spYaw: -18, ...pivot(50, 34), rfYaw: 20, lhX: 0.32, lhY: -0.3, lhZ: 0.16, lFist: 0.3, lEl: 0.7, rhX: -0.36, rhY: -0.26, rhZ: 0.06, rEl: 0.8 };
     return [
       [0, {}],
-      [t.s * 0.42, { hipY: -0.5, hipYaw: -52, spP: 32, lfX: 0.08, lfZ: 0.12, lfP: 10, rfX: -0.34, rfY: 0.05, rfZ: -0.36, rfP: 26, lhX: 0.2, lhY: -0.22, lhZ: 0.26, rhX: -0.24, rhY: -0.2, rhZ: 0.1 }, 'out'],
-      [t.s * 0.72, { ...low, hipYaw: 8, lfYaw: 20, rfX: -0.68, rfY: 0.07, rfZ: 0.24, rfP: 26, rKn: -1 }, 'lin'],
+      [t.s * 0.42, { hipY: -0.5, hipYaw: -52, spP: 32, ...pivot(18, 10), rfX: -0.34, rfY: 0.05, rfZ: -0.36, rfP: 26, rfYaw: -8, lhX: 0.2, lhY: -0.22, lhZ: 0.26, rhX: -0.24, rhY: -0.2, rhZ: 0.1 }, 'out'],
+      [t.s * 0.72, { ...low, hipYaw: 8, ...pivot(20, 34), rfX: -0.68, rfY: 0.07, rfZ: 0.24, rfP: 26, rKn: -1 }, 'lin'],
       [t.s, { ...low, hipYaw: 62, rfX: 0.0, rfY: 0.06, rfZ: 0.98, rfP: 30, rKn: -1.5 }, 'lin'],
       [t.s + t.a, { ...low, hipYaw: 74, rtYaw: 62, rfX: 0.06, rfY: 0.06, rfZ: 0.94, rfP: 30, rKn: -1.5 }, 'lin'],
-      [t.s + t.a + t.r * 0.42, { ...low, hipYaw: 20, spYaw: 0, rtYaw: 290, lfYaw: 14, lfP: 24, rfX: -0.2, rfY: 0.07, rfZ: 0.36, rfP: 20, rKn: 0 }, 'lin'],
-      [t.s + t.a + t.r * 0.66, { hipY: -0.46, rtYaw: 356, rfY: 0.03, rfZ: -0.14 }, 'out'],
+      [t.s + t.a + t.r * 0.42, { ...low, hipYaw: 20, spYaw: 0, rtYaw: 290, ...pivot(14, 24), rfX: -0.2, rfY: 0.07, rfZ: 0.36, rfP: 20, rfYaw: 0, rKn: 0 }, 'lin'],
+      // the right foot comes down before the left one is set in front again
+      [t.s + t.a + t.r * 0.64, { hipY: -0.46, rtYaw: 356, ...pivot(18, 14), rfZ: -0.2 }, 'out'],
       [t.T, { rtYaw: 360 }],
     ];
   }),
