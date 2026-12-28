@@ -15,7 +15,7 @@ import { useMusic } from '@/hooks/useMusic';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
-import { fetchConfig } from '@/services/feedback';
+import { fetchConfig, sendStat, type GameConfig } from '@/services/feedback';
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
@@ -48,8 +48,8 @@ function useHeld(on: boolean, ms: number): boolean {
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
-  const [announce, setAnnounce] = useState('');
-  useEffect(() => { void fetchConfig().then((c) => setAnnounce(c?.maintenance || c?.announcement || '')); }, []);
+  const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
+  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled !== false && !sessionStorage.getItem('pk-visit')) { sessionStorage.setItem('pk-visit', '1'); sendStat('visit'); } }); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
   // a layout effect: the menu must not flash up before the opening
@@ -71,6 +71,7 @@ export function MainMenu() {
   const activate = useCallback((id: string) => {
     const i = ITEMS.findIndex((m) => m.id === id);
     if (i < 0 || activating.current) return;
+    if (id === 'online' && gameConfig && !gameConfig.onlineEnabled) { setAnnounce(gameConfig.maintenance || t('Online ist gerade ausgeschaltet.')); return; }
     activating.current = true;
     setSel(i); setPress(i);
     try { fxRef.current?.press(i); } catch { /* effects never block navigation */ }
@@ -98,7 +99,7 @@ export function MainMenu() {
     window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160);
     window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audio.master, audio.sfx, reduced, go, setMode]);
+  }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig]);
   useEffect(() => {
     const nav = navRef.current; if (!nav) return;
     const onActivate = (e: Event) => activate((e as CustomEvent<{ id: string }>).detail?.id ?? '');

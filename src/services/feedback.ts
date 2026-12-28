@@ -1,20 +1,47 @@
 import { onlineUrl } from '@/game/net/OnlineClient';
 
-export interface GameConfig { announcement: string; feedbackEnabled: boolean; maintenance: string }
-export interface FeedbackItem { id: string; category: string; text: string; lang: string; version: string; at: string }
+export interface GameConfig {
+  announcement: string; announcementFrom: string; announcementUntil: string;
+  feedbackEnabled: boolean; maintenance: string; onlineEnabled: boolean; statsEnabled: boolean;
+}
+export const DEFAULT_CONFIG: GameConfig = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
+export type FeedbackStatus = 'new' | 'doing' | 'done';
+export interface FeedbackItem { id: string; category: string; text: string; lang: string; version: string; at: string; status?: FeedbackStatus; reply?: string; replyAt?: string }
+export interface GameStats { visits: number; fights: number; onlineRooms: number; fighters: Record<string, number>; days: Record<string, { visits: number; fights: number; onlineRooms: number }> }
+export interface AdminStatus { ok: boolean; serverVersion: string; uptimeSeconds: number; rooms: number; feedback: number; feedbackNew: number; now: string }
 
 const httpBase = () => onlineUrl().replace(/^ws/, 'http');
 async function call(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${httpBase()}${path}`, { ...init, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
 }
 export async function fetchConfig(): Promise<GameConfig | null> {
-  try { const r = await call('/config'); return r.ok ? await r.json() as GameConfig : null; } catch { return null; }
+  try { const r = await call('/config'); return r.ok ? { ...DEFAULT_CONFIG, ...(await r.json() as Partial<GameConfig>) } : null; } catch { return null; }
+}
+/** Privacy-friendly aggregate counters only: no identifiers, no cookies. */
+export function sendStat(event: 'visit' | 'fight', fighter = ''): void {
+  try {
+    void fetch(`${httpBase()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter }), keepalive: true }).catch(() => undefined);
+  } catch { /* statistics never block the game */ }
+}
+const RECEIPTS = 'pk-feedback-receipts';
+export function feedbackReceipts(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(RECEIPTS) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
 }
 export async function sendFeedback(category: string, text: string, lang: string): Promise<boolean> {
   try {
     const r = await call('/feedback', { method: 'POST', body: JSON.stringify({ category, text, lang, version: __APP_VERSION__, website: '' }) });
-    return r.ok;
+    if (!r.ok) return false;
+    const { id } = await r.json() as { id?: string };
+    if (id) { try { localStorage.setItem(RECEIPTS, JSON.stringify([id, ...feedbackReceipts()].slice(0, 20))); } catch { /* receipt is a bonus */ } }
+    return true;
   } catch { return false; }
+}
+export async function myFeedback(): Promise<FeedbackItem[]> {
+  const out: FeedbackItem[] = [];
+  for (const id of feedbackReceipts()) {
+    try { const r = await call(`/feedback/${encodeURIComponent(id)}`); if (r.ok) out.push(await r.json() as FeedbackItem); } catch { /* offline */ }
+  }
+  return out;
 }
 export async function adminLogin(password: string): Promise<string | null> {
   try {
@@ -30,6 +57,28 @@ export async function adminFeedback(token: string): Promise<FeedbackItem[] | nul
 export async function adminDelete(token: string, id: string): Promise<boolean> {
   try { return (await call(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'DELETE', headers: auth(token) })).ok; } catch { return false; }
 }
+export async function adminUpdateFeedback(token: string, id: string, patch: { status?: FeedbackStatus; reply?: string }): Promise<boolean> {
+  try { return (await call(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'PUT', headers: auth(token), body: JSON.stringify(patch) })).ok; } catch { return false; }
+}
+export async function adminFullConfig(token: string): Promise<GameConfig | null> {
+  try { const r = await call('/admin/config', { headers: auth(token) }); return r.ok ? { ...DEFAULT_CONFIG, ...(await r.json() as { config: Partial<GameConfig> }).config } : null; } catch { return null; }
+}
 export async function adminConfig(token: string, config: GameConfig): Promise<boolean> {
   try { return (await call('/admin/config', { method: 'PUT', headers: auth(token), body: JSON.stringify(config) })).ok; } catch { return false; }
+}
+export async function adminStats(token: string): Promise<GameStats | null> {
+  try { const r = await call('/admin/stats', { headers: auth(token) }); return r.ok ? (await r.json() as { stats: GameStats }).stats : null; } catch { return null; }
+}
+export async function adminStatus(token: string): Promise<AdminStatus | null> {
+  try { const r = await call('/admin/status', { headers: auth(token) }); return r.ok ? await r.json() as AdminStatus : null; } catch { return null; }
+}
+export async function adminExport(token: string): Promise<boolean> {
+  try {
+    const r = await call('/admin/export', { headers: auth(token) });
+    if (!r.ok) return false;
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a'); a.href = url; a.download = 'political-kombat-backup.json'; a.click();
+    URL.revokeObjectURL(url);
+    return true;
+  } catch { return false; }
 }

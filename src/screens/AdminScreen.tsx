@@ -2,18 +2,26 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
 import { useT } from '@/hooks/useT';
-import { adminConfig, adminDelete, adminFeedback, adminLogin, fetchConfig, type FeedbackItem, type GameConfig } from '@/services/feedback';
+import {
+  adminConfig, adminDelete, adminExport, adminFeedback, adminFullConfig, adminLogin, adminStats, adminStatus,
+  adminUpdateFeedback, DEFAULT_CONFIG, type AdminStatus, type FeedbackItem, type FeedbackStatus, type GameConfig, type GameStats,
+} from '@/services/feedback';
+
+const STATUS: [FeedbackStatus, string][] = [['new', 'Neu'], ['doing', 'In Arbeit'], ['done', 'Erledigt']];
 
 export function AdminScreen() {
   const nav = useNavigate(), t = useT();
   const [password, setPassword] = useState(''), [token, setToken] = useState(() => sessionStorage.getItem('pk-admin') ?? '');
-  const [items, setItems] = useState<FeedbackItem[]>([]), [config, setConfig] = useState<GameConfig>({ announcement: '', feedbackEnabled: true, maintenance: '' });
-  const [msg, setMsg] = useState('');
+  const [items, setItems] = useState<FeedbackItem[]>([]), [config, setConfig] = useState<GameConfig>(DEFAULT_CONFIG);
+  const [stats, setStats] = useState<GameStats | null>(null), [status, setStatus] = useState<AdminStatus | null>(null);
+  const [replies, setReplies] = useState<Record<string, string>>({}), [msg, setMsg] = useState('');
   const load = async (tok: string) => {
     const list = await adminFeedback(tok);
     if (list === null) { setToken(''); sessionStorage.removeItem('pk-admin'); setMsg(t('Anmeldung abgelaufen.')); return; }
     setItems(list);
-    const c = await fetchConfig(); if (c) setConfig(c);
+    const [c, st, su] = await Promise.all([adminFullConfig(tok), adminStats(tok), adminStatus(tok)]);
+    if (c) setConfig(c);
+    setStats(st); setStatus(su);
   };
   useEffect(() => { if (token) void load(token); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const login = async () => {
@@ -21,6 +29,13 @@ export function AdminScreen() {
     if (!tok) { setMsg(t('Falsches Passwort oder Admin nicht eingerichtet.')); return; }
     sessionStorage.setItem('pk-admin', tok); setToken(tok); setMsg(''); await load(tok);
   };
+  const patchItem = async (id: string, patch: { status?: FeedbackStatus; reply?: string }) => {
+    if (await adminUpdateFeedback(token, id, patch)) { setMsg(t('Gespeichert.')); await load(token); }
+    else setMsg(t('Speichern fehlgeschlagen.'));
+  };
+  const topFighters = stats ? Object.entries(stats.fighters).sort((a, b) => b[1] - a[1]).slice(0, 8) : [];
+  const days = stats ? Object.entries(stats.days).sort().slice(-7) : [];
+  const local = (iso: string) => (iso ? iso.slice(0, 16) : '');
   return (
     <Screen title="Admin" sub="Nur für den Spielbetreiber" onBack={() => void nav('/menue')}>
       <div className="scroll mx-auto w-full max-w-3xl px-4 pb-6">
@@ -34,12 +49,31 @@ export function AdminScreen() {
         ) : (
           <>
             <div className="sheet p-5">
+              <h2 className="title text-2xl">{t('Statistik')}</h2>
+              {stats ? (
+                <>
+                  <p className="mt-2">{t('Besuche')}: <b>{stats.visits}</b> · {t('Kämpfe')}: <b>{stats.fights}</b> · {t('Online-Räume')}: <b>{stats.onlineRooms}</b></p>
+                  {topFighters.length > 0 && <p className="mt-2">{t('Beliebteste Figuren')}: {topFighters.map(([id, n]) => `${id} (${n})`).join(', ')}</p>}
+                  {days.length > 0 && <p className="mt-2 text-sm text-mute">{days.map(([d, v]) => `${d}: ${v.visits}/${v.fights}/${v.onlineRooms}`).join(' · ')}</p>}
+                </>
+              ) : <p className="mt-2 text-mute">{t('Noch keine Statistik.')}</p>}
+              {status && <p className="mt-3 text-sm text-mute">{t('Spielversion')} {__APP_VERSION__} · Server {status.serverVersion} · {t('Online-Räume')}: {status.rooms} · Feedback: {status.feedback} ({status.feedbackNew} {t('Neu')}) · Uptime {Math.floor(status.uptimeSeconds / 60)} min</p>}
+              <button type="button" className="btn mt-4" onClick={() => void adminExport(token).then((ok) => setMsg(ok ? t('Gespeichert.') : t('Speichern fehlgeschlagen.')))}>{t('Backup herunterladen')}</button>
+              <button type="button" className="btn ml-3 mt-4" onClick={() => void load(token)}>{t('Aktualisieren')}</button>
+            </div>
+            <div className="sheet mt-4 p-5">
               <h2 className="title text-2xl">{t('Spieleinstellungen')}</h2>
               <label className="label mt-4 block">{t('Ankündigung im Hauptmenü')}</label>
               <input className="mt-1 w-full bg-ink/70 p-3" maxLength={280} value={config.announcement} onChange={(e) => setConfig({ ...config, announcement: e.target.value })} />
+              <div className="mt-2 flex flex-wrap gap-3">
+                <label className="label">{t('Ankündigung ab')}<input type="datetime-local" className="mt-1 block bg-ink/70 p-2" value={local(config.announcementFrom)} onChange={(e) => setConfig({ ...config, announcementFrom: e.target.value })} /></label>
+                <label className="label">{t('Ankündigung bis')}<input type="datetime-local" className="mt-1 block bg-ink/70 p-2" value={local(config.announcementUntil)} onChange={(e) => setConfig({ ...config, announcementUntil: e.target.value })} /></label>
+              </div>
               <label className="label mt-4 block">{t('Wartungshinweis')}</label>
               <input className="mt-1 w-full bg-ink/70 p-3" maxLength={280} value={config.maintenance} onChange={(e) => setConfig({ ...config, maintenance: e.target.value })} />
-              <label className="mt-4 flex items-center gap-3"><input type="checkbox" checked={config.feedbackEnabled} onChange={(e) => setConfig({ ...config, feedbackEnabled: e.target.checked })} />{t('Feedback eingeschaltet')}</label>
+              {([['feedbackEnabled', 'Feedback eingeschaltet'], ['onlineEnabled', 'Online eingeschaltet'], ['statsEnabled', 'Statistik eingeschaltet']] as const).map(([key, label]) => (
+                <label key={key} className="mt-3 flex items-center gap-3"><input type="checkbox" checked={config[key]} onChange={(e) => setConfig({ ...config, [key]: e.target.checked })} />{t(label)}</label>
+              ))}
               <button type="button" className="btn btn-red mt-4" onClick={() => void adminConfig(token, config).then((ok) => setMsg(ok ? t('Gespeichert.') : t('Speichern fehlgeschlagen.')))}>{t('Speichern')}</button>
               <button type="button" className="btn ml-3 mt-4" onClick={() => { sessionStorage.removeItem('pk-admin'); setToken(''); }}>{t('Abmelden')}</button>
               {msg && <p className="mt-2">{msg}</p>}
@@ -49,9 +83,17 @@ export function AdminScreen() {
               {items.length === 0 && <p className="mt-2 text-mute">{t('Noch kein Feedback.')}</p>}
               {items.map((i) => (
                 <div key={i.id} className="mt-3 border-t border-edge pt-3">
-                  <p className="label text-gold">{i.category} · {new Date(i.at).toLocaleString()} · v{i.version}</p>
+                  <p className="label text-gold">{i.category} · {new Date(i.at).toLocaleString()} · v{i.version} · {t(STATUS.find(([s]) => s === (i.status ?? 'new'))?.[1] ?? 'Neu')}</p>
                   <p className="mt-1 whitespace-pre-wrap">{i.text || '❤️'}</p>
-                  <button type="button" className="btn mt-2" onClick={() => void adminDelete(token, i.id).then(() => load(token))}>{t('Löschen')}</button>
+                  {i.reply && <p className="mt-2 border-l-2 border-gold pl-3">{i.reply}</p>}
+                  <div className="seg mt-2" role="tablist" aria-label={t('Status')}>
+                    {STATUS.map(([s, label]) => (
+                      <button key={s} type="button" role="tab" aria-selected={(i.status ?? 'new') === s} aria-pressed={(i.status ?? 'new') === s} onClick={() => void patchItem(i.id, { status: s })}>{t(label)}</button>
+                    ))}
+                  </div>
+                  <textarea className="mt-2 w-full bg-ink/70 p-3" rows={2} maxLength={1000} placeholder={t('Antwort an den Spieler …')} value={replies[i.id] ?? i.reply ?? ''} onChange={(e) => setReplies({ ...replies, [i.id]: e.target.value })} />
+                  <button type="button" className="btn btn-red mt-2" onClick={() => void patchItem(i.id, { reply: replies[i.id] ?? i.reply ?? '' })}>{t('Antwort speichern')}</button>
+                  <button type="button" className="btn ml-3 mt-2" onClick={() => void adminDelete(token, i.id).then(() => load(token))}>{t('Löschen')}</button>
                 </div>
               ))}
             </div>

@@ -55,7 +55,8 @@ export function createGameServer(options = {}) {
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
 
-  const feedback = createFeedbackHandler({ store: options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null), env: options.env ?? process.env });
+  const feedbackStore = options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null);
+  const feedback = createFeedbackHandler({ store: feedbackStore, env: options.env ?? process.env, getRooms: () => rooms.size });
   const httpServer = createServer(async (req, res) => {
     if (await feedback(req, res, allowedOrigins)) return;
     if (req.method === 'GET' && req.url === '/health') {
@@ -155,6 +156,7 @@ export function createGameServer(options = {}) {
       case 'create': {
         const r = rooms.create(playerId, msg);
         if (!r.ok) return fail(r);
+        if (feedbackStore.data.config.statsEnabled) feedbackStore.count('onlineRoom');
         broadcastRoom(r.room);
         return;
       }

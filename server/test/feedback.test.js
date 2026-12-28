@@ -26,4 +26,32 @@ describe('feedback/admin', () => {
       r = await fetch(`${base}/config`); assert.equal((await r.json()).announcement, 'Neu!');
     });
   });
+  it('stats, status/reply, scheduling, toggles, export', async () => {
+    await withServer(async (base) => {
+      const post = (path, body, token) => fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+      let r = await post('/feedback', { category: 'bug', text: 'Knopf kaputt' });
+      const { id } = await r.json(); assert.ok(id);
+      r = await post('/stats', { event: 'visit' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'fight', fighter: 'merkel' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'nope' }); assert.equal(r.status, 400);
+      r = await post('/admin/login', { password: 'test-pw' });
+      const { token } = await r.json();
+      r = await fetch(`${base}/admin/feedback/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ status: 'doing', reply: 'Schauen wir uns an!' }) });
+      assert.equal(r.status, 200);
+      r = await fetch(`${base}/feedback/${id}`);
+      const mine = await r.json(); assert.equal(mine.status, 'doing'); assert.equal(mine.reply, 'Schauen wir uns an!');
+      r = await fetch(`${base}/admin/stats`, { headers: { authorization: `Bearer ${token}` } });
+      const { stats } = await r.json(); assert.equal(stats.visits, 1); assert.equal(stats.fights, 1); assert.equal(stats.fighters.merkel, 1);
+      r = await fetch(`${base}/admin/status`, { headers: { authorization: `Bearer ${token}` } });
+      assert.equal((await r.json()).feedbackNew, 0);
+      const future = new Date(Date.now() + 86400000).toISOString();
+      r = await fetch(`${base}/admin/config`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ announcement: 'Morgen!', announcementFrom: future, onlineEnabled: false }) });
+      assert.equal(r.status, 200);
+      r = await fetch(`${base}/config`); const cfg = await r.json();
+      assert.equal(cfg.announcement, ''); assert.equal(cfg.onlineEnabled, false);
+      r = await fetch(`${base}/admin/export`, { headers: { authorization: `Bearer ${token}` } });
+      assert.match(r.headers.get('content-disposition'), /backup/);
+      assert.equal((await r.json()).items.length, 1);
+    });
+  });
 });

@@ -37,6 +37,7 @@ import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
+import { sendStat } from '@/services/feedback';
 
 type Status = 'loading' | 'live' | 'over' | 'error';
 type Overlay = 'none' | 'menu' | 'moves' | 'settings';
@@ -62,6 +63,7 @@ function Fight({ config }: { config: FightConfig }) {
   const key0 = useKeyLabels(0, device), key1 = useKeyLabels(1, device === 'touch' ? 'keyboard' : device);
   // read by the controller while the fight is running, always with the current key bindings
   const hint = useRef<(p: 0 | 1) => [string, string, string]>(() => ['', '', '']), great = useRef<(p: 0 | 1) => string>(() => '');
+  useEffect(() => { if (!config.rules.training) { sendStat('fight', config.players.find((p) => p.control === 'human')?.id ?? ''); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { great.current = (p) => (p ? key1 : key0)('ultimate'); hint.current = (p) => { const k = p ? key1 : key0; return [k('special'), `${k('left')}/${k('right')} + ${k('special')}`, `${k('down')} + ${k('special')}`]; }; });
 
   // fixed when the fight begins, because the result already moves the mode on to its next stage
