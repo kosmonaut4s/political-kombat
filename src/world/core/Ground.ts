@@ -1,0 +1,101 @@
+import { CELLS, CHUNK, type Chunk, chunkOf, keyOf, type Solid, type Thing } from './chunk';
+
+const SIDE = CHUNK / CELLS;
+/** Distance to the outline of a solid, negative inside, and the way out of it. */
+interface Edge { d: number; nx: number; nz: number }
+const edge: Edge = { d: 0, nx: 0, nz: 0 };
+
+function toRing(ring: readonly number[], x: number, z: number): Edge {
+  let best = Infinity, bx = 0, bz = 0, inside = false, ex = 0, ez = 0;
+  for (let i = 0, n = ring.length, j = n - 2; i < n; j = i, i += 2) {
+    const ax = ring[j], az = ring[j + 1], dx = ring[i] - ax, dz = ring[i + 1] - az;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), px = ax + dx * u, pz = az + dz * u, d = (x - px) ** 2 + (z - pz) ** 2;
+    if (d < best) { best = d; bx = px; bz = pz; ex = dz; ez = -dx; }
+    if (az > z !== az + dz > z && x < ax + (dx * (z - az)) / dz) inside = !inside;
+  }
+  edge.d = Math.sqrt(best);
+  if (edge.d > 1e-6) { const s = (inside ? -1 : 1) / edge.d; edge.nx = (x - bx) * s; edge.nz = (z - bz) * s; } else {
+    // exactly on the outline: at a right angle to it, to the side that is outside
+    const l = Math.hypot(ex, ez) || 1, turn = area(ring) > 0 ? 1 : -1;
+    edge.nx = (ex / l) * turn; edge.nz = (ez / l) * turn;
+  }
+  if (inside) edge.d = -edge.d;
+  return edge;
+}
+/** Twice the area; positive when the corners go round from x towards z. */
+const area = (r: readonly number[]): number => { let a = 0; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a; };
+
+interface Piece { chunk: Chunk; boxes: Float32Array }
+
+/** All of the world that is loaded, as something to stand on and to run into. Knows nothing of pictures, so that a server can use it as well. */
+export class Ground {
+  private readonly pieces = new Map<string, Piece>();
+
+  add(chunk: Chunk): void {
+    const boxes = new Float32Array(chunk.solids.length * 4);
+    chunk.solids.forEach(({ ring }, i) => {
+      const xs = ring.filter((_, k) => k % 2 === 0), zs = ring.filter((_, k) => k % 2 === 1);
+      boxes.set([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], i * 4);
+    });
+    this.pieces.set(keyOf(chunk.cx, chunk.cz), { chunk, boxes });
+  }
+  remove(key: string): void { this.pieces.delete(key); }
+  has(key: string): boolean { return this.pieces.has(key); }
+
+  /** Height of the ground; null where nothing is loaded or the world ends. The two halves of a square are flat, exactly as they are drawn. */
+  height(x: number, z: number): number | null {
+    const cx = chunkOf(x), cz = chunkOf(z), c = this.pieces.get(keyOf(cx, cz))?.chunk;
+    if (!c) return null;
+    const u = (x - cx * CHUNK) / SIDE, v = (z - cz * CHUNK) / SIDE, i = Math.min(CELLS - 1, Math.floor(u)), j = Math.min(CELLS - 1, Math.floor(v)), a = u - i, b = v - j, n = CELLS + 1, at = j * n + i, h = c.heights;
+    const nw = h[at], ne = h[at + 1], sw = h[at + n], se = h[at + n + 1];
+    return a + b <= 1 ? nw + (ne - nw) * a + (sw - nw) * b : se + (sw - se) * (1 - a) + (ne - se) * (1 - b);
+  }
+
+  /** Calls `fn` for every solid whose outline is closer than `r`. The edge is only valid during the call. */
+  near(x: number, z: number, r: number, fn: (s: Solid, e: Readonly<Edge>) => void): void {
+    // shortcut: every solid of a chunk is looked at; above some 500 of them or on a server they need a grid
+    for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) {
+      const p = this.pieces.get(keyOf(cx, cz));
+      if (!p) continue;
+      const lx = x - cx * CHUNK, lz = z - cz * CHUNK, { boxes: b, chunk: { solids } } = p;
+      for (let i = 0, k = 0; i < solids.length; i++, k += 4) {
+        if (lx < b[k] - r || lz < b[k + 1] - r || lx > b[k + 2] + r || lz > b[k + 3] + r) continue;
+        const e = toRing(solids[i].ring, lx, lz);
+        if (e.d < r) fn(solids[i], e);
+      }
+    }
+  }
+
+  /** Is there room for a ball at this place? */
+  clear(x: number, y: number, z: number, r: number): boolean {
+    const h = this.height(x, z);
+    if (h === null || y < h + r) return false;
+    let free = true;
+    this.near(x, z, r, (s) => { if (y > s.base - r && y < s.top + r) free = false; });
+    return free;
+  }
+
+  /** How far a ball gets from one place in a direction (of length 1) before it meets something, up to `most` metres. */
+  sweep(x: number, y: number, z: number, dx: number, dy: number, dz: number, most: number, r: number): number {
+    const free = (t: number) => this.clear(x + dx * t, y + dy * t, z + dz * t, r), pace = Math.min(0.1, r);
+    let t = 0;
+    while (t < most) {
+      const next = Math.min(most, t + pace);
+      if (!free(next)) { let a = t, b = next; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (free(m)) a = m; else b = m; } return a; }
+      t = next;
+    }
+    return most;
+  }
+
+  /** What is within reach of somebody who stands here and looks in the direction `heading`; the nearest one counts. */
+  thing(x: number, y: number, z: number, heading: number, reach: number): Thing | null {
+    let best: Thing | null = null, least = reach;
+    for (let cx = chunkOf(x - reach); cx <= chunkOf(x + reach); cx++) for (let cz = chunkOf(z - reach); cz <= chunkOf(z + reach); cz++) {
+      for (const t of this.pieces.get(keyOf(cx, cz))?.chunk.things ?? []) {
+        const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz);
+        if (d < least && Math.abs(t.y - y) < 2 && dx * Math.sin(heading) + dz * Math.cos(heading) > d * 0.3) { best = t; least = d; }
+      }
+    }
+    return best;
+  }
+}

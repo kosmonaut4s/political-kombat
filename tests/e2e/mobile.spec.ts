@@ -112,3 +112,21 @@ test('phone: footer stays compact but keeps Feedback, Hinweise and version', asy
   await expect(page.getByText(/Version 0\./)).toBeVisible();
   await expect(page.locator('.menu-hints')).toBeHidden();
 });
+
+test('phone: in the open world the left thumb walks, the right one looks around, and there are buttons for the rest', async ({ page }) => {
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' });
+  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+  const read = () => page.evaluate(() => { const w = (window as unknown as { __world: { mover: { z: number; y: number; vz: number }; camera: { yaw: number; perspective: string } } }).__world; return { z: w.mover.z, y: w.mover.y, yaw: w.camera.yaw, view: w.camera.perspective }; });
+  const before = await read(), cdp = await page.context().newCDPSession(page), { width, height } = page.viewportSize()!, touch = (type: string, ...points: [number, number, number][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+  const l: [number, number] = [width * 0.2, height * 0.6], r: [number, number] = [width * 0.7, height * 0.4];
+  await touch('touchStart', [1, ...l]); await touch('touchMove', [1, l[0], l[1] - 60]);
+  await expect.poll(async () => before.z - (await read()).z, { timeout: 30_000 }).toBeGreaterThan(0.8);
+  await touch('touchStart', [1, l[0], l[1] - 60], [2, ...r]); await touch('touchMove', [1, l[0], l[1] - 60], [2, r[0] - 80, r[1]]);
+  await expect.poll(async () => (await read()).yaw - before.yaw).toBeGreaterThan(0.3);
+  await touch('touchEnd');
+  await page.getByRole('button', { name: 'Perspektive' }).tap();
+  await expect.poll(async () => (await read()).view).toBe('first');
+  await page.getByRole('button', { name: 'Zurück' }).tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});

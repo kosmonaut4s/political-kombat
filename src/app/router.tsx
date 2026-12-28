@@ -23,6 +23,8 @@ function Crash() {
   );
 }
 
+const LOADING = <div className="absolute inset-0 grid place-items-center bg-ink"><span className="label">…</span></div>;
+
 const routes: RouteObject[] = [{
   element: <App />, errorElement: <Crash />,
   children: [
@@ -36,8 +38,9 @@ const routes: RouteObject[] = [{
     { path: '/plan', element: <PlanScreen /> },
     { path: '/live', element: <FightScreen /> },
     { path: '/story', element: <StoryScreen /> },
-    { path: '/story/figur', hydrateFallbackElement: <div className="absolute inset-0 grid place-items-center bg-ink"><span className="label">…</span></div>, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
+    { path: '/story/figur', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
     { path: '/online', element: <OnlineScreen /> },
+    { path: '/berlin', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },

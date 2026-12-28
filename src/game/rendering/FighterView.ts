@@ -1,4 +1,4 @@
-import { Color, Group, Matrix4, type Object3D, Quaternion, type Scene, Vector3 } from 'three';
+import { Color, Group, Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import { otherHand, strokeOf } from '@/game/animation/aim';
 import { type Limb, strikingLimb } from '@/game/animation/Animator';
 import { Body, type BodyFrame, type Impact } from '@/game/animation/Body';
@@ -61,7 +61,7 @@ export class FighterView {
     this.at = anchors(this.body.facing, model.height);
   }
 
-  addTo(scene: Scene) { scene.add(this.group, this.shadow.mesh); }
+  addTo(scene: Object3D) { scene.add(this.group, this.shadow.mesh); }
 
   /** Props are mounted in a palm frame: y runs from the little finger to the index finger, z along the fingers. */
   private makeGrips() {

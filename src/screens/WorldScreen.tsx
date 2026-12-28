@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { exposeWorld } from '@/app/debug';
+import { useDevice } from '@/app/device';
+import { cinematics } from '@/app/liveMenu';
+import { enableMenuNav } from '@/app/menuNav';
+import { getRenderer, showStage } from '@/app/stage';
+import { Icon } from '@/components/ui/Icons';
+import { avatarConfig } from '@/game/characters/storyAvatar';
+import { useBack } from '@/hooks/useBack';
+import { useMusic } from '@/hooks/useMusic';
+import { useT } from '@/hooks/useT';
+import { useSettings } from '@/store/settings';
+import { useStoryAvatar } from '@/store/storyAvatar';
+import type { Thing } from '@/world/core/chunk';
+import type { WorldSession } from '@/world/WorldSession';
+
+const KEYS = {
+  keyboard: [['W A S D', 'Gehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['V', 'Perspektive'], ['Esc', 'Zurück']],
+  gamepad: [['L', 'Gehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['Y / △', 'Perspektive'], ['Start', 'Zurück']],
+} as const;
+
+/** The open world. Until there is a Berlin to walk through it shows the area on which the engine is tried, and no menu leads here yet. */
+export function WorldScreen() {
+  const go = useNavigate(), t = useT(), device = useDevice((s) => s.device), showFps = useSettings((s) => s.graphics.showFps);
+  const area = useRef<HTMLDivElement>(null), fps = useRef<HTMLDivElement>(null), world = useRef<WorldSession | null>(null);
+  const [ready, setReady] = useState(false), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | null>(null), [read, setRead] = useState<Thing | null>(null);
+  const leave = useCallback(() => { void go('/menue', { replace: true }); }, [go]);
+  useMusic(null, 'plaza'); useBack(leave);
+
+  useEffect(() => {
+    let gone = false, end = () => {};
+    cinematics.close();
+    void (async () => {
+      try {
+        const [gr, { WorldSession }, { TEST_START, testChunk }] = await Promise.all([getRenderer(), import('@/world/WorldSession'), import('@/world/stream/testArea')]);
+        if (gone) return;
+        const giveBack = gr.lend();
+        gr.onQuality = null; gr.onResize = null; gr.onLost = (lost) => showStage(!lost);
+        end = () => { gr.onQuality = gr.onLost = null; giveBack(); };
+        gr.resize(true);
+        const s = await WorldSession.open(gr, {
+          hero: avatarConfig(useStoryAvatar.getState().avatar), source: testChunk, start: TEST_START, area: area.current!,
+          onThing: (at) => { setThing(at); if (!at) setRead(null); }, onUse: (at) => setRead((old) => (old ? null : at)), onLeave: leave,
+        });
+        if (gone) { s.dispose(); return; }
+        gr.onQuality = (q) => s.quality(q);
+        world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setReady(true);
+      } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
+    })();
+    return () => { gone = true; exposeWorld(null); enableMenuNav(true); showStage(false); world.current?.dispose(); world.current = null; end(); };
+  }, [leave]);
+  useEffect(() => {
+    if (!ready || !showFps) return;
+    const n = window.setInterval(() => { const f = world.current?.stats(); if (f && fps.current) fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k`; }, 500);
+    return () => clearInterval(n);
+  }, [ready, showFps]);
+
+  const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? 'X / □' : 'E';
+  return (
+    <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : ready ? 'live' : 'loading'}>
+      <div ref={area} className="absolute inset-0 touch-none" />
+      {!ready && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error ?? 'Die Welt wird aufgebaut')}</p>{error && <button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button>}</div></div>}
+      {ready && <>
+        <header className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex items-center gap-3">
+          <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>
+          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{t('Testfläche')}</span>
+        </header>
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4" aria-live="polite">
+          {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p></div>
+            : thing && <button type="button" className="btn pointer-events-auto" data-testid="world-use" onClick={() => world.current?.give('use')}>{use && <kbd className="key mr-2">{use}</kbd>}{t('{thing} ansehen', { thing: t(thing.title) })}</button>}
+        </div>
+        {touch ? (
+          <div className="absolute right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)] flex gap-3">
+            <button type="button" className="btn" onPointerDown={() => world.current?.give('view')}>{t('Perspektive')}</button>
+            <button type="button" className="btn btn-red" onPointerDown={() => world.current?.give('jump')}>{t('Springen')}</button>
+          </div>
+        ) : (
+          <ul className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+0.9rem)] flex flex-wrap justify-center gap-x-5 gap-y-1">
+            {KEYS[device].map(([key, does]) => <li key={does} className="label flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}
+          </ul>
+        )}
+        {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
+      </>}
+    </div>
+  );
+}
