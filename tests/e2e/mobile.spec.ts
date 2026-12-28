@@ -77,3 +77,23 @@ test('phone: in the selection no name lies under a button, on small screens too'
     expect(wrong, `${width} × ${height}`).toEqual([]);
   }
 });
+
+test('phone: main menu labels fit inside their slanted plates', async ({ page }) => {
+  await page.setViewportSize({ width: 915, height: 412 });
+  await open(page);
+  await page.getByTestId('title').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await page.waitForTimeout(600);
+  const out = await page.evaluate(() => {
+    const bad: string[] = [], range = document.createRange();
+    for (const b of document.querySelectorAll('.menu-row')) {
+      const name = b.querySelector('.name')!, br = b.getBoundingClientRect();
+      range.selectNodeContents(name);
+      const r = range.getBoundingClientRect();
+      // 10px clear of each plate edge, so the slant cannot cut the text
+      if (r.left < br.left + 10 || r.right > br.right - 10) bad.push(`${name.textContent}: ${Math.round(r.left - br.left)}..${Math.round(br.right - r.right)}`);
+    }
+    return bad;
+  });
+  expect(out).toEqual([]);
+});

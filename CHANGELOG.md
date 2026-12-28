@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.5
+
+- Hauptmenü Handy: Beschriftungen passen wieder in die schrägen Platten (Seitenabstand, etwas kleinere, weiterhin fette Schrift, breitere Spalten für lange Namen).
+
 ## 0.7.4
 
 - Hauptmenü auf dem Handy (Querformat): schlankere Menüleiste, größere und fettere Beschriftungen, kleinere Eck-Buttons, ruhigere Fußzeile (nur Feedback und Version, keine Hinweis-Pillen). PC-Ansicht unverändert.
