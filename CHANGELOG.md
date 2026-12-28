@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.3
+
+- Versteckter Admin-Zugang aus dem Hauptmenü: fünf schnelle Tipper/Klicks auf das Logo oben links öffnen #/admin (ohne sichtbaren Hinweis, Zähler startet nach einer Pause neu; mit Tastatur/Gamepad über den Logo-Fokus und Enter/A).
+
 ## 0.7.2
 
 - Admin-Ausbau: anonyme Statistik (Besuche, Kämpfe, Online-Räume, beliebteste Figuren, Tageswerte), Feedback-Status (Neu/In Arbeit/Erledigt) mit Antwort an den Spieler (im Spiel unter „Deine Nachrichten“ sichtbar), Ankündigung mit Zeitplan (ab/bis), Schalter für Feedback/Online/Statistik, Spiel- und Server-Version mit Status, Backup-Export als JSON.

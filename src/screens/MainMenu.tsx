@@ -16,6 +16,7 @@ import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 import { fetchConfig, sendStat, type GameConfig } from '@/services/feedback';
+import { LOGO_TAPS_NEEDED, nextLogoTapCount } from '@/app/logoTap';
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
@@ -60,6 +61,14 @@ export function MainMenu() {
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [opening]);
+  // Hidden operator entry, no visible hint: five quick taps (or Enter/Space
+  // presses while the logo has focus) open Admin; a pause restarts the count.
+  const logoTaps = useRef({ count: 0, last: 0 });
+  const tapLogo = () => {
+    const now = performance.now();
+    logoTaps.current = { count: nextLogoTapCount(logoTaps.current.count, logoTaps.current.last, now), last: now };
+    if (logoTaps.current.count >= LOGO_TAPS_NEEDED) { logoTaps.current = { count: 0, last: 0 }; void go('/admin'); }
+  };
   const open = (to: string) => {
     if (to === '/training') { setMode('training'); void go('/auswahl'); } else void go(to);
   };
@@ -112,7 +121,7 @@ export function MainMenu() {
       {opening && <button type="button" data-sound="none" className="absolute inset-0 z-10 cursor-default outline-none" autoFocus onClick={() => cinematics.skip()} data-testid="opening"><span className="label absolute right-[calc(var(--safe-r)+1.4rem)] bottom-[calc(var(--safe-b)+1.2rem)] text-[0.9rem] text-paper/75">{t('Tippen zum Überspringen')}</span></button>}
       {opening === 'title' && <Logo className="opening-logo" />}
       <div className="menu-head" data-head="">
-        <Logo key={opening ? 0 : 1} wide className="rise menu-logo" />
+        <button key={opening ? 0 : 1} type="button" className="menu-logo-btn" data-sound="none" aria-label="Political Kombat" data-testid="menu-logo" onClick={tapLogo}><Logo wide className="rise menu-logo" /></button>
         <div className="menu-corner menu-corner-r">
           <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t(muted ? 'Ton einschalten' : 'Ton ausschalten')} onClick={() => patch('audio', { master: muted ? 0.85 : 0 })}><Icon name={muted ? 'mute' : 'sound'} /></button>
           {canFullscreen() && <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t('Vollbild umschalten')} onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}
