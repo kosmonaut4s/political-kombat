@@ -7,7 +7,11 @@ export interface GameConfig {
 export const DEFAULT_CONFIG: GameConfig = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
 export type FeedbackStatus = 'new' | 'doing' | 'done';
 export interface FeedbackItem { id: string; category: string; text: string; lang: string; version: string; at: string; status?: FeedbackStatus; reply?: string; replyAt?: string }
-export interface GameStats { visits: number; fights: number; onlineRooms: number; fighters: Record<string, number>; days: Record<string, { visits: number; fights: number; onlineRooms: number }> }
+export interface GameStats {
+  visits: number; fights: number; onlineRooms: number; fighters: Record<string, number>;
+  days: Record<string, { visits: number; fights: number; onlineRooms: number; uniqueVisitors?: number }>;
+  visitsToday?: number; visits7d?: number; uniqueVisitors?: number; uniqueToday?: number; unique7d?: number;
+}
 export interface AdminStatus { ok: boolean; serverVersion: string; uptimeSeconds: number; rooms: number; feedback: number; feedbackNew: number; now: string }
 
 const httpBase = () => onlineUrl().replace(/^ws/, 'http');
@@ -17,10 +21,24 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
 export async function fetchConfig(): Promise<GameConfig | null> {
   try { const r = await call('/config'); return r.ok ? { ...DEFAULT_CONFIG, ...(await r.json() as Partial<GameConfig>) } : null; } catch { return null; }
 }
-/** Privacy-friendly aggregate counters only: no identifiers, no cookies. */
+const VISITOR = 'pk-visitor';
+/** Random anonymous token so the server can count unique visitors (it stores only a salted hash). */
+function visitorToken(): string {
+  try {
+    let v = localStorage.getItem(VISITOR) ?? '';
+    if (!/^[A-Za-z0-9-]{16,64}$/.test(v)) {
+      v = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
+        : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(VISITOR, v);
+    }
+    return v;
+  } catch { return ''; }
+}
+/** Privacy-friendly counters; a visit carries the anonymous token, nothing else identifying. */
 export function sendStat(event: 'visit' | 'fight', fighter = ''): void {
   try {
-    void fetch(`${httpBase()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter }), keepalive: true }).catch(() => undefined);
+    const visitor = event === 'visit' ? visitorToken() : '';
+    void fetch(`${httpBase()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter, visitor }), keepalive: true }).catch(() => undefined);
   } catch { /* statistics never block the game */ }
 }
 const RECEIPTS = 'pk-feedback-receipts';

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.7
+
+- Admin-Statistik: Besuche und eindeutige Besucher jeweils heute / 7 Tage / gesamt. Zufällige anonyme Browser-Kennung, Server speichert nur einen gesalzenen Hash; Datenschutztext DE/EN angepasst.
+
 ## 0.7.6
 
 - Hauptmenü: Beschriftungen sitzen jetzt genau mittig in ihren schrägen Platten. Die 3D-Platten wurden während der Einfahr-Animation vermessen und blieben dadurch 26px links von den Texten stehen.
