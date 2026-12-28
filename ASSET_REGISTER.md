@@ -90,6 +90,13 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Musik (Ablauf), Mischung und Hall; jeder Klang auch dann, wenn seine Datei nicht ankommt | `src/game/audio` |
 | Ansagen und Erzähler der Story | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
 
+## Geodaten von Berlin
+
+| Bestandteil | Herkunft und Lizenz |
+| --- | --- |
+| Weltstücke unter `public/assets/world` (Gebäude, Gelände, Straßen, Wasser, Bäume, Laternen, Stadtmöbel) | Geoportal Berlin (gdi.berlin.de): 3D-Gebäudemodelle LoD2, Geländemodell DGM1, Straßenbefahrung 2014, Baumbestand, öffentliche Beleuchtung, Gewässerkarte, Grünanlagen, Detailnetz, Reale Nutzung 2021. Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), keine Pflicht zur Namensnennung. Abgerufen am 28.12.2026, umgewandelt mit `tools/world/build.mjs` |
+| Fassaden, Neonschilder, Hologramme, Himmel, Wahrzeichen | `src/world/view/city`, selbst geschrieben; keine Marken, keine fremden Bilder |
+
 ## Schrift und Software
 
 | Bestandteil | Lizenz |

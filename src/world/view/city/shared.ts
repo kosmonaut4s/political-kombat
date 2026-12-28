@@ -10,7 +10,7 @@ export interface Shared {
   gr: GameRenderer;
   /** put everything in here, in coordinates of the world. The whole group is moved up and down so that the ground below the player is at 0, so heights in a shader have to come from attributes and not from modelMatrix. */
   world: Object3D;
-  uniforms: { uTime: { value: number }; uGlow: { value: Texture } };
+  uniforms: { uTime: { value: number }; uGlow: { value: Texture }; /** 1 at the memorial, 0 from some 90 m away: whatever puts on a show in the sky fades out for somebody who stands there */ uCalm: { value: number } };
   q: QualityProfile;
   /** mirror image at the height of the ground below the player, null where there is none */
   reflection: PlanarReflection | null;

@@ -7,16 +7,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { fileURLToPath } from 'node:url';
 import { gzipSync, inflateRawSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
-import { CALM, KIND, LAMP, LEVEL, NEON, pack, PROP, SIGN, SURF, TREE, WIDE } from '../../src/world/city/format.ts';
-import { cache, CHUNK, draw, EAST, layers, lines, NORTH, points, Raster } from './picture.mjs';
+import { CALM, KIND, LAMP, LEVEL, MEMORIAL, NEON, pack, PROP, SIGN, SURF, TREE, WIDE } from '../../src/world/city/format.ts';
+import { cache, CHUNK, draw, EAST, features, layers, lines, local, NORTH, points, Raster, TUNNEL } from './picture.mjs';
 
 const CELLS = 50;
 const AREA = { x0: -1000, z0: -500, x1: 500, z1: 1250 }, EDGE = 60; // metres around it that are looked at as well
 const out = fileURLToPath(new URL('../../public/assets/world/', import.meta.url));
 /** Instead of these there is a model of our own: the Brandenburg Gate with its two houses and their colonnades. */
 const REPLACED = new Set(['DEBE01YYK0001xqy', 'DEBE01YYK0000APP', 'DEBE01YYK00008CG', 'DEBE01YYK0001xjG', 'DEBE01YYK0001yVz']);
-/** The memorial to the murdered Jews of Europe. Nothing shines or advertises in or around it. */
-const MEMORIAL = { x0: -200, z0: 485, x1: 70, z1: 645 };
 const toMemorial = (x, z) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
 const QUIET = /botschaft|ministerium|bundes|landtag|abgeordnetenhaus|bundesrat|\bdom\b|kirche|kathedrale|gedenk|denkmal|synagoge|vertretung/i;
 
@@ -50,7 +48,7 @@ function unzip(name) {
 // ------------------------------------------------------------------ outlines
 /** Lines between what is above and below zero in a picture, put together to chains. */
 function contours(a, w, h, x0, z0, size) {
-  const next = new Map(), key = (p) => `${Math.round(p[0] * 1000)},${Math.round(p[1] * 1000)}`, at = (i, j) => a[j * w + i];
+  const next = new Map(), key = (p) => `${Math.round(p[0] * 1000)},${Math.round(p[1] * 1000)}`, at = (i, j) => (Math.abs(a[j * w + i]) < 0.02 ? -0.02 : a[j * w + i]); // exactly on a corner several ends would become one, and the chain would lose a piece
   const cut = (i, j, k, l) => { const u = at(i, j), v = at(k, l), t = u / (u - v); return [x0 + (i + (k - i) * t) * size, z0 + (j + (l - j) * t) * size]; };
   for (let j = 0; j + 1 < h; j++) for (let i = 0; i + 1 < w; i++) {
     const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], s = c.map(([p, q]) => at(p, q) > 0), ins = [], outs = [];
@@ -73,6 +71,9 @@ function simple(l, most) {
   for (let i = 1; i < l.length - 1; i++) { const [x, z] = l[i], d = len < 1e-6 ? Math.hypot(x - ax, z - az) : Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / len; if (d > far) { far = d; k = i; } }
   return far <= most ? [l[0], l.at(-1)] : [...simple(l.slice(0, k + 1), most).slice(0, -1), ...simple(l.slice(k), most)];
 }
+
+/** No piece of a line longer than the squares of the ground: between its ends it could lie far above or below it. */
+const short = (l) => l.flatMap((b, i) => { if (!i) return [b]; const a = l[i - 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n]); });
 
 // ------------------------------------------------------------------ small things
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -145,7 +146,7 @@ const relief = new Map(grounds.map((f) => {
 told(`${relief.size} Kacheln Gelände`);
 const raw = (e, n) => relief.get(`${Math.floor(e / 2000) * 2}_${Math.floor(n / 2000) * 2}`)?.[(n % 2000) * 2000 + (e % 2000)] ?? 0;
 const whole = new Raster(AREA.x0 - EDGE, AREA.z0 - EDGE, AREA.x1 - AREA.x0 + 2 * EDGE, AREA.z1 - AREA.z0 + 2 * EDGE, 1);
-const { street, walk, river, decks } = layers();
+const { street, walk, river, park, strips, decks } = layers();
 const onStreet = whole.fill(whole.fill(whole.mask(), walk), street, 2), inWater = whole.fill(whole.mask(), river), onDeck = whole.fill(whole.mask(), decks);
 
 /** Height of what somebody can stand on, for every metre: the ground, bridges between their ends, and next to water the height of its bank. */
@@ -167,8 +168,18 @@ const stand = new Float32Array(whole.w * whole.h), level = new Map();
   for (let k = 0; k < stand.length; k++) if (!firm[k]) stand[k] = d[k] < 100 ? stand[from[k]] : level.get('all') - 1.5;
   told(`Boden, Wasser auf ${(level.get('all') + LEVEL).toFixed(2)} m über dem Meer, ${bridge.length} m² Brücken`);
 }
-/** The level of the pond or river that is here. */
-const waterAt = (x, z) => { const l = []; for (let b = -8; b <= 8; b += 2) for (let a = -8; a <= 8; a += 2) { const px = x + a, pz = z + b; if (whole.at(inWater, px, pz) && !whole.at(onDeck, px, pz)) l.push(raw(Math.floor(EAST + px), Math.floor(NORTH - pz))); } l.sort((a, b) => a - b); return l.length ? l[Math.floor(l.length / 2)] : level.get('all'); };
+/** Every river and pond has one level all over, also under its bridges: that of most of its surface, but not above its lowest banks. */
+const pool = new Int32Array(whole.w * whole.h), levels = [0];
+for (let k = 0; k < pool.length; k++) if (inWater[k] && !pool[k]) {
+  const open = [k], surface = [], banks = [], n = levels.length; pool[k] = n;
+  for (let q = open.pop(); q !== undefined; q = open.pop()) {
+    if (!onDeck[q]) surface.push(raw(EAST + whole.x + (q % whole.w), NORTH - whole.z - Math.floor(q / whole.w) - 1));
+    for (const p of [q - 1, q + 1, q - whole.w, q + whole.w]) if (inWater[p]) { if (!pool[p]) { pool[p] = n; open.push(p); } } else if (p >= 0 && p < stand.length) banks.push(stand[p]);
+  }
+  const part = (l, t) => (l.length ? l.sort((a, b) => a - b)[Math.floor((l.length - 1) * t)] : Infinity);
+  levels.push(Math.min(part(surface, 0.5), part(banks, 0.05) - 0.15));
+}
+const waterAt = (x, z) => levels[whole.at(pool, x, z)] || level.get('all');
 const side = CHUNK / CELLS, node = (x, z) => (whole.at(stand, x - 0.5, z - 0.5) + whole.at(stand, x + 0.5, z - 0.5) + whole.at(stand, x - 0.5, z + 0.5) + whole.at(stand, x + 0.5, z + 0.5)) / 4;
 /** Exactly as in Ground.height. */
 function ground(x, z) {
@@ -192,8 +203,9 @@ function solid(ring, base, top, kind) {
   }
 }
 let count = 0;
-const originals = {};
+const originals = {}, plan = [];
 function building({ id, code, name, x, z, parts, kind }) {
+  for (const p of parts) for (const g of p.Ground) plan.push({ rings: g.map((r) => r.map((q) => [q[0], q[2]])), high: Math.max(...p.Roof.flatMap((f) => f[0].map((q) => q[1]))) - g[0][0][1], kind });
   if (REPLACED.has(id)) { originals[id] = parts; return; }
   const c = at(x, z), ox = c.cx * CHUNK, oz = c.cz * CHUNK, seed = hash(id), rnd = random(seed), n = c.kind.a.length, foot = Math.min(...parts.flatMap((p) => p.Ground.flatMap((g) => g[0].map((q) => q[1])))), high = Math.max(...parts.flatMap((p) => p.Roof.flatMap((g) => g[0].map((q) => q[1]))));
   count++; c.kind.put(kind); c.code.put(Number(code.slice(-4)) || 0); c.base.put(cm(foot)); c.top.put(cm(high)); c.seed.put(seed & 0xffff);
@@ -210,7 +222,7 @@ function building({ id, code, name, x, z, parts, kind }) {
     return { nor, along, width: Math.max(...r.map(u)) - least, low: Math.min(...r.map((p) => p[1])), high: Math.max(...r.map((p) => p[1])), eaves: r.map((p) => p[1]).sort((a, b) => b - a)[Math.min(1, r.length - 1)], x: r.reduce((s, p) => s + p[0], 0) / r.length, z: r.reduce((s, p) => s + p[2], 0) / r.length };
   };
   const quiet = QUIET.test(name) || kind === KIND.state || kind === KIND.memorial || kind === KIND.canopy || kind === KIND.other || toMemorial(x, z) < 110;
-  let band = rnd() < (kind === KIND.home ? 0.12 : 0.75), blade = rnd() < (kind === KIND.home ? 0.12 : 0.6), holo = rnd() < 0.7;
+  let band = rnd() < (kind === KIND.home ? 0.2 : 0.95), blade = rnd() < (kind === KIND.home ? 0.2 : 0.9), holo = rnd() < 0.75;
   for (const p of parts) {
     const outline = p.Ground.map((g) => g.map((r) => r.map((q) => [q[0], q[2]]))), size = Math.abs(ringArea(outline[0][0])), roofLow = Math.min(...p.Roof.flatMap((g) => g[0].map((q) => q[1]))), roofHigh = Math.max(...p.Roof.flatMap((g) => g[0].map((q) => q[1])));
     const low = Math.min(...p.Ground.flatMap((g) => g[0].map((q) => q[1]))), open = kind === KIND.canopy && (2 * size) / around(outline[0][0]) > 1.5 && roofLow - low > 2.5, under = roofLow - 0.45;
@@ -221,17 +233,29 @@ function building({ id, code, name, x, z, parts, kind }) {
       if (!w || quiet || w.width < 5 || Math.abs(w.nor[1]) > 0.1 || w.low > ground(x, z) + 3) continue;
       const nx = w.nor[0], nz = w.nor[2], front = [2, 5].every((d) => whole.at(onStreet, w.x + nx * d, w.z + nz * d) > 0), floor = ground(w.x + nx, w.z + nz), tall = w.eaves - floor, turn = Math.round(Math.atan2(nx, nz) * 1e4);
       if (!front || tall < 5) continue;
-      const hue = Math.floor(rnd() * NEON.length), slot = Math.floor(rnd() * 64), post = (type, sx, y, sz, wide, highS, off) => { const o = at(sx, sz); if (o) { o.signs.put(cm(sx - o.cx * CHUNK), cm(y), cm(sz - o.cz * CHUNK), turn, cm(wide), cm(highS), type, slot, hue); lights.push({ x: sx + nx * off, z: sz + nz * off, c: NEON[hue], p: type === SIGN.holo ? 1.5 : 0.9, r: type === SIGN.holo ? 13 : 6 }); } };
-      if (band) { const wide = Math.min(w.width * 0.7, 9); post(SIGN.band, w.x + nx * 0.12, floor + 3.7, w.z + nz * 0.12, wide, Math.min(0.95, wide / 5), 2.5); band = rnd() < 0.35; }
-      if (blade && tall > 11) { const s = (rnd() < 0.5 ? -1 : 1) * (w.width / 2 - 0.8), hs = Math.min(tall - 6.5, 4 + rnd() * 4); post(SIGN.blade, w.x + w.along[0] * s + nx * 0.85, floor + 5 + hs / 2, w.z + w.along[1] * s + nz * 0.85, 1.3, hs, 2); blade = rnd() < 0.3; }
-      if (holo && tall > 24 && w.width > 13) { const wide = Math.min(w.width * 0.6, 16), hs = Math.min(wide * 1.4, tall * 0.5); post(SIGN.holo, w.x + nx * 0.7, floor + tall * 0.62, w.z + nz * 0.7, wide, hs, 6); holo = rnd() < 0.3; }
+      const hue = Math.floor(rnd() * NEON.length), slot = Math.floor(rnd() * 64), post = (type, sx, y, sz, wide, tallS, off) => { wanted.push({ type, x: sx, y, z: sz, turn, wide, tall: tallS, slot, hue, nx, nz, off }); };
+      if (band) { const wide = Math.min(w.width * 0.7, 9); post(SIGN.band, w.x + nx * 0.12, floor + 3.7, w.z + nz * 0.12, wide, Math.min(0.95, wide / 5), 2.5); band = rnd() < 0.8; }
+      if (blade && tall > 11) { const s = (rnd() < 0.5 ? -1 : 1) * (w.width / 2 - 0.8), hs = Math.min(tall - 6.5, 4 + rnd() * 4); post(SIGN.blade, w.x + w.along[0] * s + nx * 0.85, floor + 5 + hs / 2, w.z + w.along[1] * s + nz * 0.85, 1.3, hs, 2); blade = rnd() < 0.65; }
+      if (kind !== KIND.home && tall > 14 && w.width > 15 && rnd() < 0.6) { const wide = Math.min(w.width * 0.72, 24), hs = Math.min((tall - 7) * 0.8, wide * 0.9, 26); post(SIGN.wall, w.x + nx * 0.35, floor + 6.5 + hs / 2, w.z + nz * 0.35, wide, hs, 7); }
+      if (holo && tall > 24 && w.width > 13) { const wide = Math.min(w.width * 0.6, 16), hs = Math.min(wide * 1.4, tall * 0.5); post(SIGN.holo, w.x + nx * 0.7, floor + tall * 0.62, w.z + nz * 0.7, wide, hs, 6); holo = rnd() < 0.45; }
     }
     for (const g of outline) solid(keyhole(g), open ? under : Math.min(low, foot) - 1, roofHigh, kind === KIND.memorial ? 2 : 0);
     if (kind !== KIND.memorial && kind !== KIND.canopy && roofHigh - low > 9 && size > 60) c.far.push({ ring: simple([...outline[0][0], outline[0][0][0]], 1.2).slice(0, -1), low, high: roofHigh, n });
   }
 }
-const lights = [];
+const lights = [], wanted = [];
 for (const f of houses) for (const b of readBuildings(f)) building(b);
+{ // only now it is known what stands where: no sign behind the wall of a neighbour or on top of another one, the large ones first
+  const built = whole.fill(whole.mask(), plan.map((p) => p.rings)), taken = [], order = [SIGN.holo, SIGN.wall, SIGN.band, SIGN.blade];
+  for (const s of wanted.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))) {
+    const half = s.type === SIGN.blade ? 0.8 : s.wide / 2, o = at(s.x, s.z), big = s.type === SIGN.wall || s.type === SIGN.holo;
+    if (!o || [-0.8, 0, 0.8].some((t) => whole.at(built, s.x + s.nz * half * t + s.nx * 1.3, s.z - s.nx * half * t + s.nz * 1.3))) continue;
+    if (taken.some((t) => { const d = Math.hypot(t.x - s.x, t.z - s.z); return (big && t.big && d < (t.type === s.type ? 42 : 24)) || (d < half + t.half + 0.5 && Math.abs(t.y - s.y) < (t.tall + s.tall) / 2 + 0.3); })) continue;
+    taken.push({ ...s, half, big }); const [p, r] = s.type === SIGN.wall ? [2.2, 17] : s.type === SIGN.holo ? [1.5, 13] : [0.9, 6];
+    o.signs.put(cm(s.x - o.cx * CHUNK), cm(s.y), cm(s.z - o.cz * CHUNK), s.turn, cm(s.wide), cm(s.tall), s.type, s.slot, s.hue); lights.push({ x: s.x + s.nx * s.off, z: s.z + s.nz * s.off, c: NEON[s.hue], p, r });
+  }
+  told(`Schilder: ${Object.entries(SIGN).map(([n, t]) => `${n} ${taken.filter((s) => s.type === t).length}`).join(', ')}`);
+}
 told(`${count} Gebäude, ${lights.length} Leuchtreklamen`);
 
 for (const { x, z, p } of points('beleuchtung')) { const c = at(x, z); if (!c || /Ausser|Demont/.test(p.status) || /Schalt|Boden/.test(p.leuchtentyp)) continue; const calm = toMemorial(x, z) < 60, road = whole.at(onStreet, x, z) > 0; const tall = /Ausleger|ausleger/.test(p.leuchtentyp) ? 1 : 0; c.lamps.put(cm(x - c.cx * CHUNK), cm(ground(x, z)), cm(z - c.cz * CHUNK), Math.round(((90 - (p.rotation ?? 0)) * Math.PI / 180) * 1e4) % 31416, tall, calm ? 1 : 0); lights.push({ x, z, c: calm ? CALM : LAMP, p: calm ? 0.55 : road ? 0.95 : 0.6, r: tall ? 13 : 9 }); }
@@ -241,8 +265,8 @@ const prop = (x, z, kind, turn = 0) => { const c = at(x, z); if (c) c.props.put(
 for (const [n, k] of [['av_poller', PROP.bollard], ['ag_werbesaeule', PROP.column], ['am_fahnenmast', PROP.flagpole], ['at_mast_lsa', PROP.signal], ['as_mast', PROP.mast]]) for (const { x, z } of points(n)) prop(x, z, k);
 for (const l of lines('bj_sitzbank')) { const a = l[0], b = l.at(-1); prop((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, PROP.bench, Math.atan2(-(b[1] - a[1]), b[0] - a[0])); }
 
-/** Banks and the edges of bridges: a wall down to the water (or a hand's breadth of a deck), and a railing that nobody gets over. */
-rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
+/** Banks and the edges of bridges: a wall down to the water (or a hand's breadth of a deck), and a railing. What stops somebody there is higher than what is seen, because a jump and a step together reach 1.4 m. */
+mkdirSync(out, { recursive: true });
 const manifest = { format: 1, made: new Date().toISOString().slice(0, 10), licence: 'dl-de/zero-2-0', source: 'Geoportal Berlin', chunks: {} };
 const store = (name, info, arrays) => { const z = gzipSync(pack(info, arrays), { level: 9 }), file = `${name}.${createHash('sha256').update(z).digest('hex').slice(0, 8)}.bin`; writeFileSync(out + file, z); return [file, z.length]; };
 const pictures = await draw([...chunks.values()].map(({ cx, cz }) => [cx, cz]), lights);
@@ -253,7 +277,7 @@ for (const c of chunks.values()) {
   const water = waterD.some((v) => v > 0) ? waterAt(...(() => { let k = 0; waterD.forEach((v, i) => { if (v > waterD[k]) k = i; }); return [ox + (k % SURF) / 2, oz + Math.floor(k / SURF) / 2]; })()) : null;
   if (water !== null) {
     const edge = (a, b, railing) => { const drop = railing && whole.at(inWater, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) && whole.at(onDeck, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2), ha = ground(...a), hb = ground(...b); c.skirts.put(cm(a[0] - ox), cm(a[1] - oz), cm(b[0] - ox), cm(b[1] - oz), cm(ha), cm(hb), drop ? cm(Math.min(ha, hb) - 1.2) : cm(water - 0.6), railing ? 1 : 0); };
-    for (const l of contours(waterD, SURF, SURF, ox, oz, 0.5)) { const s = simple(l, 0.2); for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.05) continue; edge(a, b, true); railings += d; const nx = ((b[1] - a[1]) / d) * 0.12, nz = (-(b[0] - a[0]) / d) * 0.12, base = Math.min(ground(...a), ground(...b)); solid([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], water - 1, base + 1.15, 1); } }
+    for (const l of contours(waterD, SURF, SURF, ox, oz, 0.5)) { const s = short(simple(l, 0.2)); for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.05) continue; edge(a, b, true); railings += d; const nx = ((b[1] - a[1]) / d) * 0.12, nz = (-(b[0] - a[0]) / d) * 0.12, high = Math.max(ground(...a), ground(...b)); solid([[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]], water - 1, high + 2.6, 1); } }
   }
   const n = CELLS + 1, heights = new Int16Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) heights[j * n + i] = cm(node(ox + i * side, oz + j * side));
   const vertices = c.pos.a.length / 3, [file, size] = store(`${cx}_${cz}`, { cx, cz, water }, {
@@ -263,21 +287,31 @@ for (const c of chunks.values()) {
   manifest.chunks[`${cx}_${cz}`] = file; bytes += size; c.size = size; c.triangles = c.idx.length / 3;
 }
 { // the same houses as plain blocks for the horizon, tenths of a metre, one piece after the other
-  const pos = new List(Int16Array), idx = [], parts = {}, seed = new List(Uint16Array);
+  const pos = new List(Int16Array), idx = [], parts = {}, seed = new List(Uint16Array), kind = new List(Uint8Array), foot = new List(Int16Array);
   for (const [key, c] of chunks) {
     const start = idx.length;
     for (const { ring, low, high, n } of c.far) {
       if (ring.length < 3) continue;
       const r = ringArea(ring) < 0 ? ring.slice().reverse() : ring, v = pos.a.length / 3, s = c.seed.a[n];
-      for (const y of [low, high]) for (const [x, z] of r) { pos.put(Math.round(x * 10), Math.round(y * 10), Math.round(z * 10)); seed.put(s); }
+      for (const y of [low, high]) for (const [x, z] of r) { pos.put(Math.round(x * 10), Math.round(y * 10), Math.round(z * 10)); seed.put(s); kind.put(c.kind.a[n]); foot.put(Math.round(low * 10)); }
       r.forEach((_, i) => { const k = (i + 1) % r.length, a = v + i, b = v + k; idx.push(a, a + r.length, b, b, a + r.length, b + r.length); });
       for (const t of ShapeUtils.triangulateShape(r.map((p) => new Vector2(...p)), [])) { const [a, b, d] = t.map((i) => r[i]), up = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 0; idx.push(...(up ? t : [t[0], t[2], t[1]]).map((i) => v + r.length + i)); }
     }
     parts[key] = [start, idx.length - start];
   }
-  const [file, size] = store('far', { parts }, { pos: pos.done(), seed: seed.done(), idx: Uint32Array.from(idx) }); manifest.far = file; bytes += size; told(`Horizont: ${idx.length / 3} Dreiecke, ${(size / 1024).toFixed(0)} KB`);
+  const [file, size] = store('far', { parts }, { pos: pos.done(), seed: seed.done(), kind: kind.done(), foot: foot.done(), idx: Uint32Array.from(idx) }); manifest.far = file; bytes += size; told(`Horizont: ${idx.length / 3} Dreiecke, ${(size / 1024).toFixed(0)} KB`);
+}
+{ // the plan for both maps: outlines in tenths of a metre, layer after layer in the order in which they are painted, holes the other way round so that areas may overlap, and the streets with their names
+  const pts = new List(Int16Array), rings = new List(Uint32Array), shapes = new List(Uint32Array), high = new List(Uint8Array), kinds = new List(Uint8Array), parts = {}, streets = {}, tenth = (v) => Math.round(v * 10);
+  const inside = ([x, z]) => x > AREA.x0 - EDGE && x < AREA.x1 + EDGE && z > AREA.z0 - EDGE && z < AREA.z1 + EDGE;
+  const put = (polygon, most) => { for (const [k, r] of polygon.entries()) { const s = simple([...r, r[0]], most).slice(0, -1); if (s.length < 3) { if (!k) return false; continue; } if (ringArea(s) > 0 === k > 0) s.reverse(); for (const [x, z] of s) pts.put(tenth(Math.max(-3000, Math.min(3000, x))), tenth(Math.max(-3000, Math.min(3000, z)))); rings.put(pts.a.length / 2); } shapes.put(rings.a.length); return true; };
+  for (const [name, list] of Object.entries({ green: park, water: river, walk: [...walk, ...strips], road: street })) { const from = shapes.a.length; for (const p of list) if (p[0].some(inside)) put(p, 0.3); parts[name] = [from, shapes.a.length]; }
+  parts.house = [shapes.a.length, 0]; for (const { rings: r, high: h, kind } of plan) if (put(r, kind === KIND.memorial ? 0.05 : 0.4)) { high.put(Math.max(0, Math.min(255, Math.round(h)))); kinds.put(kind); } parts.house[1] = shapes.a.length;
+  for (const { geometry: g, properties: { strassenname: name } } of features('c_strassenabschnitte')) if (g && name && !TUNNEL.test(name) && !/^(Zufahrt|Verbindungsweg|Ostumfahrung)/.test(name)) for (const c of g.type === 'LineString' ? [g.coordinates] : g.coordinates) { const l = local(c); if (l.some(inside)) (streets[name] ??= []).push(simple(l, 0.5).flat().map((v) => Math.round(v * 10) / 10)); }
+  const [file, size] = store('map', { area: AREA, parts, streets }, { pts: pts.done(), rings: rings.done(), shapes: shapes.done(), high: high.done(), kinds: kinds.done() }); manifest.map = file; bytes += size; told(`Karte: ${shapes.a.length} Flächen, ${pts.a.length / 2} Punkte, ${Object.keys(streets).length} Straßen, ${(size / 1024).toFixed(0)} KB`);
 }
 writeFileSync(`${out}manifest.json`, `${JSON.stringify(manifest, null, 1)}\n`);
+for (const f of readdirSync(out)) if (f.endsWith('.bin') && f !== manifest.far && f !== manifest.map && !Object.values(manifest.chunks).includes(f)) rmSync(out + f);
 writeFileSync(`${cache}gate.json`, JSON.stringify(originals));
 const all = [...chunks.values()], worst = (f) => { const c = all.toSorted((a, b) => f(b) - f(a))[0]; return `${Math.round(f(c))} (${c.cx}_${c.cz})`; };
 told(`${readdirSync(out).length} Dateien, ${(bytes / 1048576).toFixed(2)} MB. Größtes Stück ${worst((c) => c.size / 1024)} KB, meiste Dreiecke ${worst((c) => c.triangles)}, meiste Körper ${worst((c) => c.ringEnd.a.length)}, Bäume ${worst((c) => c.trees.a.length / 6)}, Geländer ${Math.round(railings)} m`);

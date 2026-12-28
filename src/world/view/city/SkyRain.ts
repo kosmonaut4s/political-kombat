@@ -1,0 +1,53 @@
+import { AdditiveBlending, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import type { Disposer } from '@/game/arenas/kit';
+import type { QualityProfile } from '@/game/rendering/quality';
+import { Rng } from '@/utils/random';
+import { type Frame, GLOW_GLSL, type Shared } from './shared';
+
+/** Metres of the box around the eyes in which drops are drawn, and of the square around the player with splashes. */
+const BOX = [26, 15, 26] as const, SQUARE = 20;
+const MOST = { drops: 1500, rings: 110 };
+
+/** A light rain. The drops and splashes belong to places in the world: whoever walks passes them, and what is left behind comes back in front. */
+export class SkyRain {
+  readonly meshes: Mesh[];
+  private readonly uAt = { value: new Vector3() };
+
+  constructor(d: Disposer, { uniforms: { uTime, uGlow } }: Shared) {
+    const rng = new Rng(8), quad = d.add(new PlaneGeometry(2, 2)), uniforms = { uTime, uGlow, uAt: this.uAt };
+    const make = (n: number, vertexShader: string, fragmentShader: string) => {
+      const g = d.add(new InstancedBufferGeometry());
+      g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('aSeed', new InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => rng.next()), 4));
+      const m = new Mesh(g, d.add(new ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, vertexShader, fragmentShader })));
+      m.frustumCulled = false; m.renderOrder = 20;
+      return m;
+    };
+    this.meshes = [
+      make(MOST.drops, /* glsl */`${GLOW_GLSL}
+        attribute vec4 aSeed; varying vec2 vUv; varying vec3 vC; uniform float uTime; uniform vec3 uAt;
+        const vec3 BOX = vec3( ${BOX.map((v) => v.toFixed(1)).join(', ')} );
+        void main() {
+          vUv = position.xy;
+          vec3 v = vec3( 0.9, -9.5, 0.5 ) * ( 0.85 + 0.4 * aSeed.w ), eye = cameraPosition + vec3( 0.0, uAt.y, 0.0 ), p = mod( aSeed.xyz * BOX + v * uTime - eye, BOX ) - BOX * 0.5;
+          vec3 e = abs( p / BOX ) * 2.0, light = min( glowAt( p.xz + eye.xz ), vec3( 1.5 ) );
+          vec3 mv = mat3( viewMatrix ) * p, vv = normalize( mat3( viewMatrix ) * v ), side = normalize( cross( vv, mv ) );
+          // never thinner than a pixel, or it would flicker; what is wider than it should be is weaker for it
+          float far = length( mv ), thin = 0.0035, wide = max( thin, far * 0.0011 );
+          vC = ( vec3( 0.15, 0.18, 0.31 ) + light * 0.6 ) * ( thin / wide ) * smoothstep( 0.8, 3.0, far ) * ( 1.0 - smoothstep( 0.7, 1.0, max( e.x, max( e.y, e.z ) ) ) );
+          gl_Position = projectionMatrix * vec4( mv + vv * position.y * ( 0.09 + 0.12 * aSeed.w ) + side * position.x * wide, 1.0 );
+        }`, 'varying vec2 vUv; varying vec3 vC; void main() { gl_FragColor = vec4( vC * ( 1.0 - abs( vUv.x ) ) * ( 1.0 - vUv.y * vUv.y ), 1.0 ); }'),
+      make(MOST.rings, /* glsl */`${GLOW_GLSL}
+        attribute vec4 aSeed; varying vec2 vUv; varying vec3 vC; varying float vAge; uniform float uTime; uniform vec3 uAt;
+        const float S = ${SQUARE.toFixed(1)};
+        void main() {
+          vUv = position.xy;
+          float turn = uTime / ( 0.3 + 0.25 * aSeed.w ) + aSeed.z * 7.0, n = floor( turn ); vAge = turn - n;
+          vec2 at = mod( fract( aSeed.xy + n * vec2( 0.7549, 0.5698 ) ) * S - uAt.xz, S ) - S * 0.5;
+          vC = ( vec3( 0.1, 0.12, 0.2 ) + min( glowAt( at + uAt.xz ), vec3( 1.5 ) ) * 0.5 ) * ( 1.0 - vAge ) * ( 1.0 - smoothstep( 0.6, 1.0, length( at ) / S * 2.0 ) );
+          gl_Position = projectionMatrix * viewMatrix * vec4( vec3( at.x + uAt.x, 0.015, at.y + uAt.z ) + vec3( position.x, 0.0, position.y ) * ( 0.02 + ( 0.04 + 0.04 * aSeed.w ) * sqrt( vAge ) ), 1.0 );
+        }`, 'varying vec2 vUv; varying vec3 vC; varying float vAge; void main() { float r = length( vUv ), o = ( r - 0.78 ) * 6.0; gl_FragColor = vec4( vC * ( exp( - o * o ) + 1.6 * exp( - r * r * 30.0 ) * ( 1.0 - vAge ) ), 1.0 ); }'),
+    ];
+  }
+  quality(q: QualityProfile) { for (const [i, n] of [MOST.drops, MOST.rings].entries()) (this.meshes[i].geometry as InstancedBufferGeometry).instanceCount = Math.round(n * Math.min(1, q.particles * q.particles * 1.4)); }
+  update({ x, z, floor }: Frame) { this.uAt.value.set(x, floor, z); }
+}

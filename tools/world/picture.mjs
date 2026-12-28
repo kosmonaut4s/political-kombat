@@ -10,12 +10,14 @@ import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../src/world/city/format.ts
 
 export const EAST = 390_000, NORTH = 5_820_000, CHUNK = 250;
 export const cache = fileURLToPath(new URL('./.cache/', import.meta.url));
-const features = (n) => JSON.parse(readFileSync(`${cache}wfs/${n}.json`, 'utf8')).features;
-const local = (c) => c.map(([e, n]) => [e - EAST, NORTH - n]);
+export const features = (n) => JSON.parse(readFileSync(`${cache}wfs/${n}.json`, 'utf8')).features;
+export const local = (c) => c.map(([e, n]) => [e - EAST, NORTH - n]);
 /** Polygons of a layer as lists of rings. */
 export const areas = (n, keep = () => true) => features(n).filter((f) => f.geometry && keep(f.properties)).flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)).map((p) => p.map(local));
 export const lines = (n, keep = () => true) => features(n).filter((f) => f.geometry && keep(f.properties)).flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates)).map(local);
 export const points = (n) => features(n).filter((f) => f.geometry).map((f) => { const c = f.geometry.type === 'Point' ? f.geometry.coordinates : f.geometry.coordinates[0]; return { x: c[0] - EAST, z: NORTH - c[1], p: f.properties }; });
+/** Roads below the ground, which the city lists with all the others. */
+export const TUNNEL = /tunnel|tierg |VSZ/i;
 /** What the ground is made of, as polygons. */
 export function layers() {
   const street = ['cm_fahrbahn', 'ck_parkflaeche'].flatMap((n) => areas(n)), walk = ['cl_gehweg', 'ci_oeffentlicher_platz', 'ch_radweg', 'by_gehwegueberfahrt', 'cf_trennstreifen'].flatMap((n) => areas(n));
@@ -23,7 +25,7 @@ export function layers() {
   /** A foot bridge is only known as a line; it becomes a strip. */
   const strips = lines('b_bauwerke', (p) => /BR/.test(p.bauwerksart)).flatMap((l) => l.slice(1).map((b, i) => { const a = l[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = ((b[1] - a[1]) / d) * 2.5, nz = (-(b[0] - a[0]) / d) * 2.5; return [[[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]]; }));
   const decks = [...street, ...walk, ...strips];
-  return { street, walk, river, park, decks, middle: lines('c_strassenabschnitte', (p) => /[GFB]/.test(p.strassenklasse)) };
+  return { street, walk, river, park, strips, decks, middle: lines('c_strassenabschnitte', (p) => /[GFB]/.test(p.strassenklasse) && !TUNNEL.test(p.strassenname)) };
 }
 
 // ------------------------------------------------------------------ rasters
@@ -71,10 +73,10 @@ export class Raster {
 }
 
 function picture(cx, cz, { street, walk, river, park, decks, middle }, lights) {
-  const ox = cx * CHUNK, oz = cz * CHUNK, M = 16, R = 0.25, near = new Raster(ox - M, oz - M, (CHUNK + 2 * M) / R, (CHUNK + 2 * M) / R, R);
+  const ox = cx * CHUNK, oz = cz * CHUNK, M = 16, R = 0.125, near = new Raster(ox - M, oz - M, (CHUNK + 2 * M) / R, (CHUNK + 2 * M) / R, R);
   const walkMask = near.fill(near.mask(), walk), road = near.fill(near.mask(), street), wet = near.fill(near.mask(), river), deck = near.fill(near.mask(), decks), green = near.fill(near.mask(), park);
   for (let i = 0; i < road.length; i++) { if (walkMask[i]) road[i] = 0; if (walkMask[i] || road[i]) green[i] = 0; if (deck[i]) wet[i] = 0; if (wet[i]) green[i] = 0; }
-  const nodes = (mask) => { const s = near.signed(mask), o = new Float32Array(SURF * SURF), w = near.w; for (let j = 0; j < SURF; j++) for (let i = 0; i < SURF; i++) { const k = (M / R + j * 2) * w + M / R + i * 2; o[j * SURF + i] = (s[k] + s[k - 1] + s[k - w] + s[k - w - 1]) / 4; } return o; };
+  const nodes = (mask) => { const s = near.signed(mask), o = new Float32Array(SURF * SURF), w = near.w, n = 0.5 / R; for (let j = 0; j < SURF; j++) for (let i = 0; i < SURF; i++) { const k = (M / R + j * n) * w + M / R + i * n; let v = 0; for (let b = -n; b < n; b++) for (let a = -n; a < n; a++) v += s[k + b * w + a]; o[j * SURF + i] = v / (4 * n * n); } return o; }; // the mean of a metre: single cells would make every slanting kerb a staircase
   const code = (a) => Uint8Array.from(a, (v) => Math.max(0, Math.min(255, Math.round(128 + v * SURF_STEP)))), roadD = nodes(road), waterD = nodes(wet), lane = new Uint8Array(SURF * SURF).fill(255);
   const seg = middle.flatMap((l) => l.slice(1).map((b, i) => [...l[i], ...b])).filter(([ax, az, bx, bz]) => Math.max(ax, bx) > ox - 30 && Math.min(ax, bx) < ox + CHUNK + 30 && Math.max(az, bz) > oz - 30 && Math.min(az, bz) < oz + CHUNK + 30);
   for (let j = 0, k = 0; j < SURF; j++) for (let i = 0; i < SURF; i++, k++) if (roadD[k] > -1) { const x = ox + i / 2, z = oz + j / 2; let d = 1e9; for (const [ax, az, bx, bz] of seg) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } lane[k] = Math.min(255, Math.round(Math.sqrt(d) * SURF_STEP)); }

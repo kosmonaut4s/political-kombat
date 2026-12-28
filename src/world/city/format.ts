@@ -40,8 +40,12 @@ export const GLOW_MOST = 4;
 export const NEON: readonly (readonly [number, number, number])[] = [[1, 0.04, 0.42], [0.02, 0.72, 1], [0.42, 0.08, 1], [1, 0.36, 0.03], [0.1, 1, 0.42], [1, 0.05, 0.06]];
 export const LAMP: readonly [number, number, number] = [0.5, 0.78, 1], CALM: readonly [number, number, number] = [0.72, 0.7, 0.66];
 
+/** The memorial to the murdered Jews of Europe. Nothing shines or advertises in or around it. */
+export const MEMORIAL = { x0: -200, z0: 485, x1: 70, z1: 645 };
+
 /** What a building is used for, from the code in the official data. */
 export const KIND = { home: 0, homeAndShop: 1, commerce: 2, state: 3, culture: 4, memorial: 5, canopy: 6, other: 7 } as const;
-export const SIGN = { band: 0, blade: 1, holo: 2 } as const;
+/** Over the entrance, out of the wall, a hologram before it, and a wall of lamps. */
+export const SIGN = { band: 0, blade: 1, holo: 2, wall: 3 } as const;
 export const PROP = { bollard: 0, bench: 1, column: 2, flagpole: 3, signal: 4, mast: 5 } as const;
 export const TREE = { round: 0, oval: 1, slim: 2, conifer: 3 } as const;

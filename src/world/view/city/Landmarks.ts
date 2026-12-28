@@ -1,7 +1,100 @@
-import type { Layer, Shared } from './shared';
+import { AdditiveBlending, type BufferGeometry, Group, type Material, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
+import { canvasTexture, Disposer } from '@/game/arenas/kit';
+import { glowField } from '@/game/arenas/kitCity';
+import { BOARDS, GATE, type Place, REICHSTAG } from '../../city/places';
+import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
+import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
+import { far, farLook } from './LandmarksFar';
+import { gate } from './LandmarksGate';
+import { landmarkLook } from './LandmarksLook';
+import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksReichstag';
+import { spill, spillLook } from './LandmarksSpill';
+import type { Frame, Layer, Shared } from './shared';
+
+const at = ({ x, z, turn }: Place, a: number, y: number, b: number): [number, number, number] => [x + Math.cos(turn) * a + Math.sin(turn) * b, y, z - Math.sin(turn) * a + Math.cos(turn) * b];
+const within = ({ cx, cz }: Chunk, p: { x: number; z: number }) => chunkOf(p.x) === cx && chunkOf(p.z) === cz;
+
+/** Height of the ground as in Ground.height, for a place in this piece. */
+function groundAt({ cx, cz, heights: h }: Chunk, x: number, z: number): number {
+  const u = ((x - cx * CHUNK) * CELLS) / CHUNK, v = ((z - cz * CHUNK) * CELLS) / CHUNK, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, n = CELLS + 1, k = j * n + i;
+  return a + b <= 1 ? h[k] + (h[k + 1] - h[k]) * a + (h[k + n] - h[k]) * b : h[k + n + 1] + (h[k + n] - h[k + n + 1]) * (1 - a) + (h[k + 1] - h[k + n + 1]) * (1 - b);
+}
 
 /** Models of our own for the places everybody knows. */
 export class Landmarks implements Layer {
-  constructor(_s: Shared) {}
-  dispose() {}
+  private readonly d = new Disposer();
+  private readonly root = new Group();
+  private readonly eye = { value: new Vector3() };
+  private readonly look;
+  private readonly glass;
+  private readonly cloth;
+  private readonly warm;
+  private readonly horizon: Mesh;
+  /** what is loaded, and how to get rid of it */
+  private readonly there = new Map<string, { c: Chunk; group: Group; d: Disposer }>();
+  /** Models that were made once. Their place on the graphics chip goes with their piece of the city, the numbers stay: making them takes longer than a picture may. */
+  private readonly models = new Map<string, BufferGeometry>();
+  private spilt: Object3D[] = [];
+  private fine: boolean;
+
+  constructor(s: Shared) {
+    const { d, root } = this;
+    root.userData.layer = true; s.world.add(root);
+    this.fine = s.q.id !== 'LOW';
+    this.look = landmarkLook(d, s); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d); this.sharpen();
+    this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye)); this.horizon.frustumCulled = false; root.add(this.horizon);
+    root.add(glowField(d, [
+      ...[-12.3, -6.6, 0, 6.6, 12.3].map((a) => ({ at: at(GATE, a, 4.2, 0), color: '#ff9a3c', size: a ? 11 : 14, power: 0.2 })),
+      ...[-25.6, 25.6].map((a) => ({ at: at(GATE, a, 4.6, 24), color: '#ff9a3c', size: 17, power: 0.09 })),
+      { at: at(GATE, 0, 25, -4), color: '#37b6ff', size: 30, power: 0.17 },
+      { at: at(REICHSTAG, 0, 38, 0), color: '#6fdcff', size: 84, power: 0.2 }, { at: at(REICHSTAG, 0, 10, 50), color: '#ffa04a', size: 38, power: 0.11 },
+    ]));
+  }
+
+  private model(name: string, make: (fine: boolean) => BufferGeometry): BufferGeometry {
+    let g = this.models.get(name); if (!g) this.models.set(name, g = make(this.fine));
+    return g;
+  }
+  private sharpen() { this.look.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; this.look.needsUpdate = true; }
+
+  quality(s: Shared) {
+    const fine = s.q.id !== 'LOW';
+    if (fine === this.fine) return;
+    this.fine = fine; this.sharpen();
+    const all = [...this.there]; for (const [key] of all) this.remove(key);
+    for (const g of this.models.values()) g.dispose(); this.models.clear();
+    this.horizon.geometry = this.model('far', far);
+    for (const [key, { c }] of all) this.add(c, key);
+  }
+
+  add(c: Chunk, key: string) {
+    const group = new Group(), d = new Disposer(), put = (g: BufferGeometry, m: Material, p: Place, y = 0, shade = false) => { const o = new Mesh(d.add(g), m); o.position.set(p.x, y, p.z); o.rotation.y = p.turn; o.castShadow = o.receiveShadow = shade; group.add(o); return o; };
+    if (within(c, GATE)) {
+      put(this.model('gate', gate), this.look, GATE, 0, true);
+      this.spilt = [put(spill(c), this.warm, { x: 0, z: 0, turn: 0 })];
+    }
+    if (within(c, REICHSTAG)) {
+      put(this.model('reichstag', reichstag), this.look, REICHSTAG, 0, true); put(this.model('glass', domeGlass), this.glass, REICHSTAG).renderOrder = 2; put(this.model('flags', flags), this.cloth, REICHSTAG);
+      const map = canvasTexture(d, 1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '700 50px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DEM DEUTSCHEN VOLKE', w / 2, h / 2 + 2, w - 40); });
+      put(new PlaneGeometry(24, 1.5).translate(0.14, 25.95, 49.03), d.add(new MeshBasicMaterial({ map, color: '#ffc27a', transparent: true, depthWrite: false, blending: AdditiveBlending })), REICHSTAG);
+    }
+    for (const b of BOARDS) if (within(c, b)) {
+      const quiet = isQuiet(b), y = groundAt(c, b.x, b.z);
+      put(this.model(quiet ? 'plain stele' : 'stele', () => stele(quiet)), this.look, b, y, true); put(this.model('screen', screen), screenLook(d, b), b, y);
+    }
+    if (group.children.length) { this.root.add(group); this.there.set(key, { c, group, d }); }
+  }
+  remove(key: string) {
+    const t = this.there.get(key); if (!t) return;
+    t.d.dispose(); t.group.removeFromParent(); this.there.delete(key);
+    if (within(t.c, GATE)) this.spilt = [];
+  }
+  update({ lens }: Frame) { this.eye.value.copy(lens.position); }
+  /** The light on the ground lies in the mirror itself. */
+  hidden() { return this.spilt; }
+  dispose() {
+    for (const key of [...this.there.keys()]) this.remove(key);
+    for (const g of this.models.values()) g.dispose();
+    this.d.dispose(); this.root.removeFromParent();
+  }
 }

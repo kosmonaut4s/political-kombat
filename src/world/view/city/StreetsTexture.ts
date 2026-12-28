@@ -1,0 +1,100 @@
+import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three';
+import { Rng } from '@/utils/random';
+
+/** What lies in which layer of the picture, and how many metres one tile of it covers. */
+export const FINE = { cloud: [0, 1], tar: [1, 1.2], mosaic: [2, 1.5], slab: [3, 4], grass: [4, 1.7], trace: [5, 16] } as const;
+/** Metres that the distance to a trace of light reaches. */
+export const TRACE_REACH = 0.3;
+
+/** Soft noise that repeats itself, stretched so that a threshold says how much of the ground is above it. */
+function cloud(N: number, seed: number, first: number, octaves: number, gain = 0.5): Float32Array {
+  const AREA = N * N, out = new Float32Array(AREA), rng = new Rng(seed), left = new Uint16Array(N), right = new Uint16Array(N), part = new Float32Array(N);
+  for (let o = 0, n = first, power = 1; o < octaves; o++, n *= 2, power *= gain) {
+    const table = Float32Array.from({ length: n * n }, () => rng.next() * power);
+    for (let x = 0; x < N; x++) { const u = (x / N) * n, i = Math.floor(u), f = u - i; left[x] = i; right[x] = (i + 1) % n; part[x] = f * f * (3 - 2 * f); }
+    for (let y = 0, k = 0; y < N; y++) for (let x = 0, a = left[y] * n, b = right[y] * n, t = part[y]; x < N; x++, k++) {
+      const i = left[x], q = right[x], s = part[x], p = table[a + i] + (table[a + q] - table[a + i]) * s; out[k] += p + (table[b + i] + (table[b + q] - table[b + i]) * s - p) * t;
+    }
+  }
+  let mean = 0, wide = 0;
+  for (let k = 0; k < AREA; k++) mean += out[k] / AREA;
+  for (let k = 0; k < AREA; k++) wide += (out[k] - mean) ** 2 / AREA;
+  // the curve turns the bell of the noise into something close to an even share for every value
+  const steep = -1.7 / Math.sqrt(wide);
+  for (let k = 0; k < AREA; k++) out[k] = 1 / (1 + Math.exp((out[k] - mean) * steep));
+  return out;
+}
+
+/** The fine structure of all kinds of ground in one picture: normal in red and green, brightness in blue, height in alpha. The clouds and the traces of light have a meaning of their own. `N` texels along a side, a power of two. */
+export function fineTexture(N: number): DataArrayTexture {
+  const AREA = N * N, wrap = (i: number) => i & (N - 1), px = new Uint8Array(AREA * 4 * 6), soft = cloud(N, 1, 4, 6), wide = cloud(N, 2, 4, 5), grain = cloud(N, 3, 128, 2), rough = cloud(N, 4, 32, 3, 0.6), blades = cloud(N, 5, 64, 2, 0.9);
+  /** `steep` is how much a full step of the height tilts the surface between two texels. */
+  const relief = (layer: number, height: Float32Array, tone: Float32Array, steep: number) => {
+    for (let y = 0, k = 0, o = layer * AREA * 4; y < N; y++) for (let x = 0; x < N; x++, k++, o += 4) {
+      px[o] = 128 + Math.max(-1, Math.min(1, (height[y * N + wrap(x - 1)] - height[y * N + wrap(x + 1)]) * steep)) * 127;
+      px[o + 1] = 128 + Math.max(-1, Math.min(1, (height[wrap(y - 1) * N + x] - height[wrap(y + 1) * N + x]) * steep)) * 127;
+      px[o + 2] = Math.min(1, tone[k]) * 255; px[o + 3] = height[k] * 255;
+    }
+  };
+  for (let k = 0, o = 0; k < AREA; k++, o += 4) { px[o] = soft[k] * 255; px[o + 1] = wide[k] * 255; px[o + 2] = grain[k] * 255; px[o + 3] = rough[k] * 255; }
+  const height = new Float32Array(AREA), tone = new Float32Array(AREA), rng = new Rng(11);
+
+  for (let k = 0; k < AREA; k++) { const g = grain[k]; height[k] = g * 0.8 + rough[k] * 0.2; tone[k] = 0.4 + 0.2 * rough[k] + (g > 0.94 ? 0.4 : 0); }
+  relief(FINE.tar[0], height, tone, 0.55);
+
+  // small stones, set by hand: every one a little out of line, with its own grey
+  const n = 24, sx = new Float32Array(n * n), sy = new Float32Array(n * n), grey = new Float32Array(n * n);
+  for (let i = 0; i < n * n; i++) { sx[i] = 0.5 + rng.range(-0.17, 0.17); sy[i] = 0.5 + rng.range(-0.17, 0.17); grey[i] = rng.chance(0.12) ? 0.95 : rng.range(0.4, 0.72); }
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) {
+    // the rows run in shallow bows
+    const v = (y / N) * n + 0.5 * Math.sin((x / N) * Math.PI * 4), j = Math.floor(v), u0 = (x / N) * n;
+    let a = 9, b = 9, id = 0;
+    for (let q = j - 1; q <= j + 1; q++) {
+      const row = (q + n) % n, u = u0 + (row & 1) * 0.5, i = Math.floor(u);
+      for (let p = i - 1; p <= i + 1; p++) { const c = row * n + ((p + n) % n), dx = Math.abs(u - p - sx[c]), dy = Math.abs(v - q - sy[c]), d = Math.max(dx, dy) * 0.7 + Math.sqrt(dx * dx + dy * dy) * 0.3; if (d < a) { b = a; a = d; id = c; } else if (d < b) b = d; }
+    }
+    const edge = Math.min(1, (b - a) / 0.3); height[k] = edge * (2 - edge) * (0.9 + 0.1 * grain[k]); tone[k] = (0.25 + 0.75 * Math.min(1, edge * 2)) * grey[id] * (0.85 + 0.3 * rough[k]);
+  }
+  relief(FINE.mosaic[0], height, tone, 1.6);
+
+  // slabs of a metre, each row moved by half of one
+  const stone = Float32Array.from({ length: 16 }, () => rng.range(0.5, 0.86));
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) {
+    const v = (y / N) * 4, j = Math.floor(v), u = (x / N) * 4 + (j & 1) * 0.5, i = Math.floor(u) & 3, edge = Math.min(u - Math.floor(u), Math.floor(u) + 1 - u, v - j, j + 1 - v), flat = Math.min(1, edge / 0.02);
+    height[k] = flat * (0.94 + 0.06 * grain[k]); tone[k] = (0.3 + 0.7 * flat) * stone[j * 4 + i] * (0.8 + 0.25 * rough[k] + 0.2 * grain[k]);
+  }
+  relief(FINE.slab[0], height, tone, 1.1);
+
+  for (let k = 0; k < AREA; k++) { height[k] = blades[k]; tone[k] = 0.15 + 0.85 * blades[k] * (0.5 + 0.5 * rough[k]); }
+  relief(FINE.grass[0], height, tone, 1.8);
+
+  traces(N, px.subarray(FINE.trace[0] * AREA * 4), new Rng(29));
+  const t = new DataArrayTexture(px, N, N, 6);
+  t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
+/** Lines like those of a circuit board, along the joints of the slabs: the distance to the next one with the side on which it lies, so that it runs straight through zero, how far along it a place is, which one it is, and the distance without a side. */
+function traces(N: number, px: Uint8Array, rng: Rng) {
+  const AREA = N * N, wrap = (i: number) => i & (N - 1), M = FINE.trace[1], taken = new Uint8Array(M * M), best = new Float32Array(AREA).fill(TRACE_REACH), per = N / M, reach = Math.ceil(TRACE_REACH * per);
+  const TURN = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], spot = (x: number, y: number) => (((y % M) + M) % M) * M + (((x % M) + M) % M);
+  for (let k = 0; k < AREA; k++) px[k * 4] = px[k * 4 + 3] = 255;
+  for (let line = 0; line < 26; line++) {
+    let x = rng.int(M), y = rng.int(M), dir = rng.int(4) * 2;
+    const path: number[][] = [];
+    for (let part = 0; part < 5 && !taken[spot(x, y)]; part++) {
+      for (let i = part % 2 ? 1 + rng.int(2) : 2 + rng.int(4); i > 0 && !taken[spot(x, y)]; i--) { taken[spot(x, y)] = 1; path.push([x, y]); x += TURN[dir][0]; y += TURN[dir][1]; }
+      dir = (dir + (rng.chance(0.5) ? 1 : 7)) & 7;
+    }
+    if (path.length < 4) { for (const [a, b] of path) taken[spot(a, b)] = 0; continue; }
+    const id = 40 + rng.int(200), put = (X: number, Y: number, signed: number, along: number, over = false) => { const k = wrap(Y) * N + wrap(X), d = Math.abs(signed); if (over || d < best[k]) { best[k] = d; px[k * 4] = 127.5 + (signed / TRACE_REACH) * 127; px[k * 4 + 3] = (d / TRACE_REACH) * 255; px[k * 4 + 1] = along * 255; px[k * 4 + 2] = id; } };
+    for (let s = 1; s < path.length; s++) {
+      const [ax, ay] = path[s - 1], [bx, by] = path[s], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+      for (let Y = Math.min(ay, by) * per - reach; Y <= Math.max(ay, by) * per + reach; Y++) for (let X = Math.min(ax, bx) * per - reach; X <= Math.max(ax, bx) * per + reach; X++) {
+        const qx = X / per - ax, qy = Y / per - ay, t = Math.max(0, Math.min(1, (qx * dx + qy * dy) / l)); put(X, Y, Math.sqrt((qx - dx * t) ** 2 + (qy - dy * t) ** 2) * (qx * dy > qy * dx ? 1 : -1), (s - 1 + t) / path.length);
+      }
+    }
+    // a ring at both ends, with nothing in it
+    for (const [e, along] of [[path[0], 0], [path[path.length - 1], 1]] as const) for (let Y = -reach; Y <= reach; Y++) for (let X = -reach; X <= reach; X++) { const d = Math.hypot(X, Y) / per - 0.11; put(e[0] * per + X, e[1] * per + Y, d, along, d < 0); }
+  }
+}

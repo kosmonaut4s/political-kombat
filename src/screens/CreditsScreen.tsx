@@ -36,6 +36,8 @@ export function CreditsScreen() {
           <p className="mt-2" lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
           <H>Eigene Inhalte</H>
           <p>{t('Arenen, Requisiten, Texturen, Effekte, Musik und Geräusche werden vom Programmcode dieses Projekts erzeugt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.')}</p>
+          <H>Berlin</H>
+          <p>{t('Gebäude, Gelände, Straßen, Wasser, Bäume und Laternen der offenen Welt stammen aus amtlichen Daten des Geoportals Berlin (Datenlizenz Deutschland – Zero – Version 2.0) und wurden für das Spiel umgewandelt. Fassaden, Schilder und Licht sind erfunden.')}</p>
           <H>Software und Schrift</H>
           <p>{t('three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby (SIL Open Font License 1.1).')}</p>
           {import.meta.env.PROD && <p className="mt-2"><a className="underline underline-offset-4" href="licenses.md" target="_blank" rel="noreferrer">{t('Lizenztexte der verwendeten Software')}</a></p>}

@@ -1,7 +1,81 @@
-import type { Layer, Shared } from './shared';
+import { Group, type Material, Mesh, type Object3D, type PerspectiveCamera, PlaneGeometry } from 'three';
+import { Disposer } from '@/game/arenas/kit';
+import type { QualityId } from '@/game/rendering/quality';
+import type { Chunk } from '../../core/chunk';
+import { furniture, makeSolid } from './PropsFurniture';
+import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
+import { ball, copies, type Kind, lookOf, Near, STEP, type Things, thingsOf } from './PropsNear';
+import { makeTrees, type Own, type Trees } from './PropsTrees';
+import type { Frame, Layer, Shared } from './shared';
 
-/** Trees, lamps, benches and everything else that stands about. */
+interface Piece { things: Things; far: Mesh[] }
+
+/**
+ * Trees, lamps, benches and everything else that stands about. A chunk holds a plain version of what can be seen from afar: pictures of its trees,
+ * sticks and glows. Around the player the same things are drawn once more in all detail, and there the shaders leave the plain ones out.
+ */
 export class Props implements Layer {
-  constructor(_s: Shared) {}
-  dispose() {}
+  private readonly pieces = new Map<string, Piece>();
+  private readonly root = new Group();
+  private readonly own: Own & { lens: PerspectiveCamera | null } = { uAt: { value: { x: 0, y: 0 } }, uMirror: { value: 0 }, lens: null };
+  private d = new Disposer();
+  private level: QualityId | null = null;
+  private trees!: Trees;
+  private lights!: Lights;
+  private near: Near[] = [];
+  private unseen: Object3D[] = [];
+  /** where it was last looked what is near; NaN when that has to be done again */
+  private readonly last = { x: NaN, z: NaN };
+
+  constructor(private readonly s: Shared) {
+    this.root.userData.layer = true; s.world.add(this.root);
+    s.gr.canvas.addEventListener('webglcontextrestored', this.again);
+  }
+  /** The pictures of the trees are painted by the graphics chip and are lost together with its memory. */
+  private readonly again = () => { this.level = null; this.quality(); };
+
+  quality() {
+    const { s, own, root } = this, { q } = s;
+    if (this.level === q.id) return;
+    this.level = q.id; this.clear();
+    const d = this.d = new Disposer(), fine = q.density > 0.5, close = 10 + 14 * q.density, reach = 24 + 44 * q.density, far = 40 + 60 * q.density;
+    const t = this.trees = makeTrees(d, s, own, close, reach), l = this.lights = makeLights(d, s, own), { solid, shade } = makeSolid(d, s), g = furniture(fine);
+    const put = (kinds: Kind[], shape: ConstructorParameters<typeof Near>[1], mat: Material, o: ConstructorParameters<typeof Near>[3], mirrored = false) => { const n = new Near(kinds, shape, mat, o); d.add(n.mesh.geometry); root.add(n.mesh); this.near.push(n); if (!mirrored) this.unseen.push(n.mesh); return n; };
+    put(['tree'], t.near, t.leaf, { to: close, wide: 7, shade: t.leafShade });
+    put(['tree'], t.middle, t.leaf, { from: close, to: reach, wide: 7, most: 512 });
+    put(['tree'], t.wood, t.bark, { to: reach, wide: 7, most: 512, shade: t.barkShade });
+    put(['lit'], t.chain, t.lamp, { to: 130, wide: 6 }, true).mesh.renderOrder = 12;
+    for (const [kind, to] of [['lantern', PLAIN], ['whip', PLAIN], ['signal', PLAIN], ['mast', PLAIN], ['flagpole', PLAIN], ['column', 600]] as const) put([kind], g[kind], solid, { to, shade, wide: 3 }, true);
+    put(['bollard'], g.bollard, solid, { to: far * 0.75, most: 512, ...(fine ? { shade } : {}) }); put(['bench'], g.bench, solid, { to: far, shade });
+    if (fine) { put(['uplit'], new PlaneGeometry(2, 2), t.pool, { to: 120, wide: 4.5, most: 512 }, true).mesh.renderOrder = 11; put(['lid'], g.lid, solid, { to: 50 }); put(['lid'], l.puffs, l.steam, { to: 90, wide: 3 }).mesh.renderOrder = 13; put(['lantern', 'whip'], l.hood, l.cone, { to: PLAIN, wide: 4.5 }).mesh.renderOrder = 14; }
+    for (const p of this.pieces.values()) this.plain(p);
+    this.last.x = NaN;
+  }
+
+  add(c: Chunk, key: string) { const p: Piece = { things: thingsOf(c), far: [] }; this.pieces.set(key, p); this.plain(p); this.last.x = NaN; }
+  /** What of a chunk is seen from afar. */
+  private plain(p: Piece) {
+    const { things: t, far } = p, { trees, lights, own } = this, posts = new Float32Array([...t.lantern, ...t.whip, ...t.signal, ...t.mast, ...t.flagpole]);
+    for (const [list, shape, mat, above] of [[t.tree, trees.far, trees.picture, 26], [posts, lights.post, lights.stick, 9], [halosOf(t), lights.quad, lights.halo, 1]] as const) {
+      if (!list.length) continue;
+      const { geometry } = copies(shape.clone(), list), m = new Mesh(geometry, mat);
+      geometry.boundingSphere = ball(list, above); m.onBeforeRender = (_r, _s, lens) => { own.uMirror.value = lens === own.lens ? 0 : 1; };
+      if (mat === lights.halo) m.renderOrder = 15;
+      this.root.add(m); far.push(m);
+    }
+  }
+  private bare(p: Piece) { for (const m of p.far) { m.geometry.dispose(); m.removeFromParent(); } p.far.length = 0; }
+  remove(key: string) { const p = this.pieces.get(key); if (p) { this.bare(p); this.pieces.delete(key); this.last.x = NaN; } }
+
+  update({ x, z, lens }: Frame) {
+    const { own, last } = this;
+    own.lens = lens; own.uAt.value.x = x; own.uAt.value.y = z;
+    if (!(Math.hypot(x - last.x, z - last.z) < STEP)) { last.x = x; last.z = z; const all = [...this.pieces.values()].map((p) => p.things); for (const n of this.near) n.pick(all, x, z); }
+    const look = lookOf(lens, x, z);
+    for (const n of this.near) n.show(look);
+  }
+  hidden() { return this.unseen; }
+
+  private clear() { for (const p of this.pieces.values()) this.bare(p); for (const n of this.near) n.mesh.removeFromParent(); this.near = []; this.unseen = []; this.d.dispose(); }
+  dispose() { this.clear(); this.pieces.clear(); this.s.gr.canvas.removeEventListener('webglcontextrestored', this.again); this.root.removeFromParent(); }
 }

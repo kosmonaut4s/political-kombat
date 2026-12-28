@@ -1,15 +1,20 @@
-import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, type PerspectiveCamera, PointLight, Scene } from 'three';
+import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type PerspectiveCamera, PointLight, Scene } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
+import { MEMORIAL } from '../../city/format';
 import type { CityData } from '../../city/source';
 import { type Chunk, keyOf } from '../../core/chunk';
 import type { View } from '../../WorldSession';
+import { Air } from './Air';
 import { Buildings } from './Buildings';
+import { Cars } from './Cars';
 import { Landmarks } from './Landmarks';
+import { Media } from './Media';
 import { Props } from './Props';
 import { type Frame, GlowMap, type Layer, type Shared } from './shared';
+import { Show } from './Show';
 import { Signs } from './Signs';
 import { Sky } from './Sky';
 import { Streets } from './Streets';
@@ -18,7 +23,7 @@ import { Streets } from './Streets';
 const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 180, MEDIUM: 260, HIGH: 380, ULTRA: 520 };
 const HORIZON = 2600, SHADE = 34, FOLLOW = 2;
 /** Colour of the haze, which is also that of the sky just above the roofs. */
-export const HAZE = '#150b2e';
+export const HAZE = '#22124a';
 
 /** Berlin at night, some decades from now: the light, the haze and the layers that everything else is made of. */
 export class CityView implements View {
@@ -39,9 +44,9 @@ export class CityView implements View {
     Object.assign(moon.shadow.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 1, far: 190 });
     moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03;
     world.add(moon, moon.target, new HemisphereLight('#93a4e6', '#6a4478', 2.1), this.near);
-    this.shared = { gr, world, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture } }, q: gr.quality, reflection: null };
+    this.shared = { gr, world, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 } }, q: gr.quality, reflection: null };
     this.mirror(gr.quality);
-    this.layers = [this.glow, new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Props(this.shared), new Landmarks(this.shared)];
+    this.layers = [this.glow, new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), new Props(this.shared), new Landmarks(this.shared), new Cars(this.shared, city), new Show(this.shared), new Air(this.shared)];
     this.quality(gr.quality);
   }
 
@@ -66,6 +71,7 @@ export class CityView implements View {
     // the figure is put in by the session; the cheap mirror only shows what is marked
     if (this.marked !== world.children.length) { this.marked = world.children.length; for (const o of world.children) if (o.type === 'Group' && !o.userData.layer) markActor(o); }
     shared.uniforms.uTime.value = time;
+    const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - MathUtils.smoothstep(away, 20, 90);
     moon.target.position.set(at(x), at(floor), at(z)); moon.position.copy(moon.target.position); moon.position.x -= 46; moon.position.y += 78; moon.position.z += 40;
     const g = this.glow.at(x, z, [0, 0, 0]), power = Math.max(...g, 0.02);
     near.color.setRGB(g[0] / power, g[1] / power, g[2] / power); near.intensity = 5 * Math.sqrt(power); near.position.set(x, y + 2.7, z);
@@ -74,8 +80,9 @@ export class CityView implements View {
     // everything is lowered so that the ground here is at 0: that is where the mirror lies
     const high = lens.position.y;
     world.position.y = -floor; lens.position.y = high - floor; lens.updateMatrixWorld();
+    gr.beginFrame();
     if (shared.reflection) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
-    gr.beginFrame(); gr.render(scene, lens, this.post, time);
+    gr.render(scene, lens, this.post, time);
     lens.position.y = high; lens.updateMatrixWorld();
   }
 

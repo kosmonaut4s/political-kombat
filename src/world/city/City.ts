@@ -11,7 +11,7 @@ export function readCity(data: ArrayBuffer, things: (cx: number, cz: number) => 
   const { info, arrays: a } = unpack(data), { cx, cz, water } = info as { cx: number; cz: number; water: number | null }, extra = things(cx, cz), solids: Solid[] = [];
   let from = 0;
   a.ringEnd.forEach((end, i) => {
-    solids.push({ ring: Array.from(a.ring.subarray(from, end), (v) => v / WIDE + CHUNK / 2), base: a.solidBase[i] / 100, top: a.solidTop[i] / 100, kind: a.solidKind[i] }); from = end;
+    solids.push({ ring: Array.from(a.ring.subarray(from, end), (v) => v / WIDE + CHUNK / 2), base: a.solidBase[i] / 100, top: a.solidTop[i] / 100, kind: a.solidKind[i], thin: a.solidKind[i] === 1 }); from = end;
   });
   for (let i = 0; i < a.trees.length; i += 6) { const y = a.trees[i + 1] / 100; solids.push(post(a.trees[i] / 100, a.trees[i + 2] / 100, 0.1 + a.trees[i + 3] / 1000, y - 1, y + 4)); }
   for (let i = 0; i < a.lamps.length; i += 6) { const y = a.lamps[i + 1] / 100; solids.push(post(a.lamps[i] / 100, a.lamps[i + 2] / 100, 0.1, y - 1, y + 5)); }
