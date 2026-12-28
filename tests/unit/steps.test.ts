@@ -3,6 +3,7 @@ import { ARENAS } from '@/game/arenas';
 import { SFX } from '@/game/audio/sfx';
 import { CHARACTER_IDS } from '@/game/characters/roster';
 import { Steps } from '@/game/cinematic/Steps';
+import { Btn } from '@/game/combat/types';
 import { Double, endings, Puppet, readMotion, REELS, Stage } from './stage';
 
 interface Step { frame: number; gain: number; rate: number }
@@ -55,5 +56,30 @@ describe('steps are heard', () => {
     for (const near of [1, 0.4, 0.05]) steps.hear(v, near);
     expect(got).toHaveLength(2);
     expect(got[1]).toBeCloseTo(got[0] * 0.4);
+  });
+});
+
+/** Centimetres the hips dip after somebody has let go of the stick: below where they were in the last picture of the gait and below where they stay afterwards. */
+function dip(id: string, foe: string, gap: number, script: [number, number][]): number {
+  const p = new Puppet(id), st = new Stage(p, new Puppet(foe), gap), a = script.flatMap(([m, n]) => Array<number>(n).fill(m)), h: number[] = [];
+  for (let i = 0; i < a.length + 70; i++) { st.tick(a[i] ?? 0, 0); h.push(p.joint('pelvis').y * 100); }
+  const n = a.length, up = Math.min(h[n - 1], ...h.slice(n + 38));
+  return up - Math.min(...h.slice(n, n + 36));
+}
+
+/** Stops in which the hips went down farthest before they were carried on over the front foot. */
+const STOPS: [string, string, number, [number, number][]][] = [
+  ['lindner', 'putin', 5.3, [[0, 25], [Btn.RIGHT, 2], [0, 3], [Btn.RIGHT, 28]]],
+  ['weidel', 'putin', 5.2, [[0, 25], [Btn.RIGHT, 23]]],
+  ['lauterbach', 'putin', 5.2, [[0, 25], [Btn.RIGHT, 32]]],
+  ['lindner', 'putin', 4.6, [[0, 25], [Btn.RIGHT, 12], [Btn.LEFT, 12], [Btn.RIGHT, 14]]],
+];
+
+describe('whoever stops', () => {
+  beforeAll(() => { readMotion(); });
+
+  // the foot that has just come down far ahead waits for the other one: the hips have to go on over it, not down to it
+  it('does not go down on the knees for the foot that stands ahead', () => {
+    for (const [id, foe, gap, script] of STOPS) expect(dip(id, foe, gap, script), `${id} ${script.length > 2 ? 'run' : 'walk'} ${script.at(-1)![1]}`).toBeLessThan(3.6);
   });
 });

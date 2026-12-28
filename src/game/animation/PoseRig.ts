@@ -34,12 +34,14 @@ const TRUNK = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'] 
 const NECK = 0.45;
 /** how fast the hips come down when a foot does not reach the ground, and up again, in metres per second */
 const SINK = 2.4, RISE = 1.2;
+/** how fast the hips move over the foot that carries somebody who has just stopped, and back again, as a share per second of what is missing */
+const OVER = 30, BACK = 7;
 
 const v1 = new Vector3(), e = new Euler(), q2 = new Quaternion(), q3 = new Quaternion(), q4 = new Quaternion();
 const euler = (p: number, y: number, r: number, out = new Quaternion()): Quaternion => out.setFromEuler(e.set(p * D, y * D, r * D, 'YXZ'));
 
 /** Keeps the feet where they stand in the arena while the body moves above them. */
-export interface Ground { hold(l: Step, r: Step): void; release(l: Step, r: Step): void }
+export interface Ground { /** somebody has just stopped and is still putting their feet in place */ readonly halts: boolean; hold(l: Step, r: Step): void; release(l: Step, r: Step): void }
 
 /** What has been measured of a figure's body. */
 export interface Measures { trunk: TrunkData; limbs: LimbsData }
@@ -73,6 +75,9 @@ export class PoseRig {
   private sunk = 0;
   private before = 0;
   private known = false;
+  /** metres by which the hips stay over a foot that stands far ahead or behind after a sudden stop, and the same before the present picture */
+  private readonly over = { x: 0, z: 0 };
+  private readonly overBefore = { x: 0, z: 0 };
 
   /** `bind` holds the model-space matrices of the pose the mesh was sculpted in; only figures with extra bones need it. */
   constructor(root: Object3D, height: number, bind?: ReadonlyMap<string, Matrix4>) {
@@ -131,7 +136,7 @@ export class PoseRig {
   turn(name: string, out: Quaternion): Quaternion { return out.copy(this.joints.turn.get(name)!); }
 
   /** Forgets the last picture: after a cut or a change of sides the limbs start afresh. */
-  settle() { this.arms.settle(); this.legs.settle(); this.known = false; }
+  settle() { this.arms.settle(); this.legs.settle(); this.known = false; this.over.x = this.over.z = 0; }
 
   /** `dt` is the time since the last picture in seconds; without it the pose stands on its own. `again`: the same picture once more, with other goals. */
   apply(p: Pose, dt = 0, again = false) {
@@ -144,10 +149,14 @@ export class PoseRig {
     const hip = new Vector3(p[P.hipX] * k, this.hipRest.y + p[P.hipY] * k, p[P.hipZ] * k + this.hipRest.z), lift = p[P.rtY] * k;
     const qPel = R.clone().multiply(euler(p[P.hipP], p[P.hipYaw], p[P.hipR])), pelvis = j.pos.get('pelvis')!;
 
+    const { over, overBefore } = this;
+    if (again) Object.assign(over, overBefore); else Object.assign(overBefore, over);
+    if (solid) { hip.x += over.x; hip.z += over.z; }
     legs.read(p, R, hip, qPel, lift);
     if (this.ground && solid) { if (legs.tilt < STAND) this.ground.hold(legs.l.step, legs.r.step); else this.ground.release(legs.l.step, legs.r.step); }
     legs.aim(floor, solid ? this.lead : null);
     pelvis.copy(hip); pelvis.y += lift;
+    if (solid && dt > 0) { const to = legs.ahead(this.ground?.halts && legs.tilt < STAND ? 1 : 0), far = Math.hypot(to.x, to.z), k = 1 - Math.exp(-(far > 0 ? OVER : BACK) * dt); if (far > 0) { over.x += to.x * k; over.z += to.z * k; } else { over.x -= over.x * k; over.z -= over.z * k; } }
     // only somebody who stands is held by their feet
     const stands = legs.tilt < STAND && floor > -0.004;
     if (!again) this.before = this.sunk;

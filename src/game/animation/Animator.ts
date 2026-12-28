@@ -41,6 +41,8 @@ const CALM = 46;
 const LAYING = { rest: 60, scene: 44 } as const;
 /** The states in which somebody goes in a recorded gait. */
 const GOES = new Set<string>(['WALKING', 'RUNNING']);
+/** The states in which somebody stands still who has just come walking or running, and the speed in metres a second that their hips keep of that at most. */
+const HALTS = new Set<string>(['IDLE', 'BLOCKING', 'CROUCHING']), HALT = 3.4;
 /** Steps of a fight: how much shorter they are backwards, how much of the way up and down between two of them is left with the guard up, and how much longer than usual they get at most in a run. */
 const BACKWARDS = 0.86, RISE = 0.6, LONGEST = 1.04;
 const HELD: Record<Limb, string> = { hand_l: 'heldArmL', hand_r: 'heldArmR', foot_l: 'heldLegL', foot_r: 'heldLegR' };
@@ -125,6 +127,8 @@ export class Animator {
   /** the way the walk goes, -1 back .. 1 on */
   private course = 1;
   private lastX: number | null = null;
+  /** metres a second towards the front in a walk or a run; whoever has only just started has not got that much to stop yet */
+  private pacing = 0;
   private falling = 0;
   private turned = false;
   private hitClip = 'hitHigh';
@@ -225,6 +229,9 @@ export class Animator {
       if (i.scene.attack) { sampleClip(out, attackClip(i.scene.clip, st, i.scene.attack), i.scene.frame); guardLife(out, this.cfg.temper, this.clock(i.time), 0.4); } else if (i.scene.way !== undefined) this.gait(out, i.scene, fresh, i.time); else this.perform(out, i.scene.clip, i.scene.frame, i.time);
     } else this.stateTarget(out, i, sf, mf, moved);
 
+    // the simulation stops within one frame, a body does not
+    if (fresh && went && !this.paces && !i.scene && HALTS.has(f.state)) this.reflex.halt(clamp(this.pacing, -HALT, HALT) * (this.pacing > 0 ? smooth((i.near - 0.84) / 0.4) : 1));
+    if (df > 0) this.pacing = this.paces && !i.scene ? this.pacing + ((moved / df) * 60 * f.facing - this.pacing) * (1 - Math.exp(-0.15 * df)) : 0;
     // the ground catches whoever comes down on their feet
     if (f.y > 0) this.falling = Math.max(0, -f.vy * 60);
     else if (this.falling > 0) { if (!i.scene && !['LAUNCHED', 'KNOCKDOWN', 'DEFEAT', 'GRABBED'].includes(f.state)) this.reflex.land(Math.min(9, this.falling)); this.falling = 0; }

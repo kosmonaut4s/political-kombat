@@ -188,15 +188,16 @@ Am fertigen Bild gemessen:
 | Fuß rutscht beim Gehen, Zehen beim Abdrücken | 1,1 cm je Bild | 1,2 cm je Bild |
 | Schritte nach dem Anhalten | 3 bis 5 | meist 2, höchstens 4 |
 | Hüfte sinkt beim Losgehen und Gehen zu tief | bis 11,6 cm | bis 3,4 cm |
-| Hüfte sinkt beim Anhalten zu tief | nicht gemessen | bis 5,4 cm, nach schnellem Hin und Her einmal 8,7 cm |
+| Hüfte sinkt beim Anhalten zu tief | nicht gemessen | bis 9,3 cm, nach 0.8.3 noch bis 3,7 cm (855 Stopps aller Figuren) |
 
 ### Losgehen und Anhalten
 
-Eine Aufnahme weiß nicht, wie die Figur gerade steht. Drei Dinge verbinden beides:
+Eine Aufnahme weiß nicht, wie die Figur gerade steht. Vier Dinge verbinden beides:
 
 1. **Losgehen:** `stride` sucht unter 48 Bildern der Gangart das, dessen Beine den jetzigen am ähnlichsten sind. Ein stehender Fuß zählt dabei am meisten.
 2. **Mitgehen:** Die ersten Schritte nach dem Stehen sind kürzer als die der Aufnahme, und ein stehender Fuß wird nicht verschoben. `footing.ts` meldet deshalb, wie weit der stehende Fuß hinter dem der Aufnahme liegt (`lag`). `keepUp` lässt die Gangart so lange schneller oder langsamer laufen, bis beide übereinstimmen.
 3. **Anhalten:** Ist beim Anhalten ein Fuß in der Luft, geht er sofort dorthin herunter, wo er in der Kampfhaltung stehen soll. Danach steht die Figur. Auf diesem letzten Weg zieht die Hüfte nicht an ihm, auch wenn das Bein kurz zu kurz ist: Sonst ginge der Fuß ein Bild lang zurück und im nächsten wieder vor.
+4. **Ausrollen:** Der Kampf hält in einem Bild an, ein Körper nicht. Der vordere Fuß steht dann oft weit voraus und muss warten, bis der andere fast unten ist. Früher ging die Hüfte in dieser Zeit zu ihm hinunter. Jetzt behält sie etwas Schwung (`reflex.halt`) und schiebt sich über den stehenden Fuß (`legs.ahead`, `over` in `PoseRig.ts`), das Bein darf dabei so gestreckt sein wie im Gehen (`halts` in `footing.ts`). Sobald beide Füße stehen, geht sie weich zurück. Die Stelle der Figur im Kampf ändert sich nicht.
 
 Das gilt nur, wenn jemand wirklich stehen bleibt. Wer aus dem Gehen oder Rennen zuschlägt, zutritt oder von den Füßen gerissen wird, nimmt seine Beine mit dem übrigen Körper in die neue Bewegung mit (`inertia.plant` in `Animator.ts`, `falls` in `footing.ts`). In 0.5.2 galt das Absetzen auch dann, und ein Fuß oder Knie sprang in einem einzigen Bild an seinen neuen Platz.
 

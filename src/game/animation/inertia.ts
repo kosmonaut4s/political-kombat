@@ -3,6 +3,8 @@ import { mirrorPose, P, type Pose, POSE_SIZE } from './pose';
 
 /** Overshoot that a movement may carry over into the next one: metres and degrees. */
 const CARRY = { length: 0.05, angle: 11 };
+/** Metres the hips of somebody who stops go on downwards at most. */
+const DOWN = 0.006;
 /** Where hands start in a pose: x, y, z from the neck. */
 const HANDS = [P.lhX, P.rhX];
 /** Shapes of the hands, elbows and knees that point somewhere: numbers without speed. */
@@ -43,8 +45,8 @@ export class Inertia {
     HANDS.forEach((h, n) => { this.far[n] = Math.hypot(this.off[h], this.off[h + 2]); });
   }
 
-  /** Somebody stops in the middle of a walk: where the feet are to stand counts at once, footing.ts takes them there in as few steps as it can. None of them goes up any further, both come down. */
-  plant(): void { for (const c of [P.lfX, P.lfZ, P.rfX, P.rfZ]) this.off[c] = this.vel[c] = 0; for (const c of [P.lfY, P.rfY]) this.vel[c] = Math.min(0, this.vel[c], -0.25 * this.w * this.off[c]); }
+  /** Somebody stops in the middle of a walk: where the feet are to stand counts at once, footing.ts takes them there in as few steps as it can. None of them goes up any further, both come down, and hips that were on their way down between two steps do not go on into the knees. */
+  plant(): void { for (const c of [P.lfX, P.lfZ, P.rfX, P.rfZ]) this.off[c] = this.vel[c] = 0; for (const c of [P.lfY, P.rfY]) this.vel[c] = Math.min(0, this.vel[c], -0.25 * this.w * this.off[c]); this.vel[P.hipY] = Math.max(this.vel[P.hipY], -DOWN * this.w * Math.E); }
 
   /** On its way from behind the back to the front a hand goes round the body: it keeps the distance that both ends have. */
   private round(h: number, n: number, side: number, target: Pose, now: Float32Array): void {

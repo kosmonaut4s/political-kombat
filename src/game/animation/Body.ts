@@ -308,7 +308,7 @@ export class Body implements Lead {
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
     if (i.scene) this.stroll(feet, jump, dt); else this.trod.known = false;
     feet.paces = this.anim.paces; feet.falls = !i.scene && (f.state === 'LAUNCHED' || f.state === 'KNOCKDOWN');
-    const leisure = !!i.scene && !i.scene.attack && !FLUNG[i.scene.clip], tall = feet.paces ? STRIDE : leisure ? UPRIGHT : SOFT;
+    const leisure = !!i.scene && !i.scene.attack && !FLUNG[i.scene.clip], tall = feet.paces || feet.halts ? STRIDE : leisure ? UPRIGHT : SOFT;
     rig.arms.swing = leisure ? SWING.leisure : SWING.fight;
     rig.legs.soft = jump ? tall : rig.legs.soft + (tall - rig.legs.soft) * Math.min(1, dt * (feet.paces ? 18 : 7));
     feet.reach = i.scene ? (i.scene.way === undefined ? 0.12 : 0.28) : REACH[f.state] ?? 0.12; feet.stands = !i.scene && (STANDS.has(f.state) || (f.state === 'DODGING' && !f.side && Math.abs(feet.speed) < 0.5) || (!!m && !m.drive && !m.leap && (!!m.projectile || !m.hits.length)));
