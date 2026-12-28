@@ -231,8 +231,9 @@ test('with larger letters set in the browser every value of a candidate can be r
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${size}px`);
     const sheet = page.locator('.select-sheet'); await sheet.evaluate((e) => { e.scrollTop = 0; });
-    const where = `${width} × ${height}, ${size} px`, first = await look();
-    expect(first.out, where).toEqual([]);
+    const where = `${width} × ${height}, ${size} px`;
+    await expect.poll(async () => (await look()).out, where).toEqual([]); // turned to its side, the page is arranged anew a moment later
+    const first = await look();
     if (height === 390) continue; // a phone held sideways has room for the name and the outfits only, at any size
     // where the tiles and the sheet stand side by side with the figures, nothing has to be scrolled
     if (width > height) { expect(first.rows, where).toEqual(Array(8).fill(true)); continue; }
@@ -280,9 +281,8 @@ test('a dialog stays on the screen, and its text can be read to the end with the
   await page.keyboard.press('KeyT');
   const dialog = page.getByRole('dialog'), list = dialog.locator('.scroll'), left = () => list.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop);
   await expect(dialog).toBeVisible();
-  await page.waitForTimeout(400);
-  const frame = (await dialog.locator('.sheet').boundingBox())!;
-  expect(frame.y).toBeGreaterThanOrEqual(0); expect(frame.y + frame.height).toBeLessThanOrEqual(576);
+  // it glides in from below; what counts is where it stays
+  await expect.poll(async () => { const f = (await dialog.locator('.sheet').boundingBox())!; return f.y >= 0 && f.y + f.height <= 576; }).toBe(true);
   expect(await left()).toBeGreaterThan(100);
   const start = await left();
   await page.keyboard.press('ArrowDown');
@@ -295,6 +295,7 @@ test('a dialog stays on the screen, and its text can be read to the end with the
   await expect(dialog).toHaveCount(0);
   // where a text stands between two controls it is shown before the next one is reached
   await page.evaluate(() => { location.hash = '#/impressum'; });
+  await expect(page.getByTestId('select')).toHaveCount(0); // its list goes by the same name
   const text = page.locator('.scroll');
   await expect(text).toBeVisible();
   const { at, end, height } = await leaf(text, 'ArrowDown');
