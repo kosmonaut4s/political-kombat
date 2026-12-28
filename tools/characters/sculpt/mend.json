@@ -14,6 +14,8 @@
   {"name": "back of the collar", "view": {"yaw": 180, "pitch": 30, "at": [12, 1405, -30], "mm": 170}, "area": [[-84, -56], [-58, -30], [-46, -21], [-20, -24.5], [0, -23], [12, -18], [21, -8], [29, 3], [40, 13], [50, 17], [60, 12], [84, -4], [84, -44], [40, -46], [10, -53], [-30, -56], [-60, -56]], "like": [0, -70], "around": 9, "tint": 0.72, "soft": 3, "slack": 6}
 ],
 "weidel": [
-  {"name": "white tip at the right pocket flap", "view": {"yaw": -20, "pitch": 0, "at": [-35, 1006, -69], "mm": 60}, "area": [[-9, 6], [6, 3], [9, -3], [2, -4], [-9, -1]], "soft": 0.5, "slack": 4, "rims": false}
+  {"name": "white tip at the right pocket flap", "view": {"yaw": -20, "pitch": 0, "at": [-35, 1006, -69], "mm": 60}, "area": [[-9, 6], [6, 3], [9, -3], [2, -4], [-9, -1]], "soft": 0.5, "slack": 4, "rims": false},
+  {"name": "folds on the left sleeve, in front", "view": {"yaw": 60, "pitch": 0, "at": [130, 1290, -400], "mm": 300}, "area": [[-72, 66], [16, 66], [60, -150], [-52, -150], [-62, -12], [-80, 4]], "lean": 11, "soft": 14},
+  {"name": "folds on the left sleeve, outside", "view": {"yaw": 135, "pitch": 0, "at": [130, 1290, -400], "mm": 300}, "area": [[-80, 66], [58, 66], [52, -20], [44, -150], [-66, -150], [-66, -20], [-84, 4]], "lean": 14, "soft": 14}
 ]
 }

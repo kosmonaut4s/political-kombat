@@ -12,6 +12,7 @@ ahead as in the game, false as in the file. A repair:
   "all"     everything in the area is painted anew, from what lies around it, or, with "like": [x, y], in the colour and relief around that place
   "tint"    how light the new colour is, as a share of that of the place in "like"
   "stain"   only what differs by so much from the calm colour around it
+  "lean"    softens the relief in the area and nothing else: no fold leans the surface by more than so many degrees, small ones stay nearly as they are, colour and mask do not change
   "flat"    the surface itself becomes smooth in the area: corners and what they hang on go over evenly from rim to rim
   "rims"    false corrects the texels around the islands of this figure only next to what has been painted, a number also so many millimetres around that on the body, see rims(): everywhere, it puts a grey
             stripe onto the edge of Weidel's white collar and dark ones across Pistorius' white cuffs
@@ -143,7 +144,10 @@ def repair(k, o, look=None):
     i = near[((q > lo) & (q < hi)).all(1)]; N = normalize(k.mix(k.N[view.up], i)); i = i[view.seen(P[i], N, o.get('slack', 1.2))]
     # what lies just around a corner belongs to it as well: a groove behind a collar is seen as soon as somebody else looks at it
     p = Patch(k, i, view.up); q = view.flat(p.P); d = inside(area, q); cover = np.clip(d / max(o.get('soft', 2.0), 1e-3), 0, 1); within = d > 0; lab = rgb2lab(p.get('c')[None] / 255)[0]; n = len(i); L0 = p.lap(); weight = np.array([.6, 1.1, 1.1]); tone = lambda at: np.median(lab[np.linalg.norm(q - np.array(at), axis=1) < o.get('around', 4)], 0)
-    if 'line' in o:
+    if 'lean' in o:
+        y, x = k.y[i], k.x[i]; a = k.im['n'][y, x] / 127.5 - 1; m = np.linalg.norm(a[:, :2], axis=1); m = np.maximum(m, 1e-6); now = np.arcsin(np.clip(m / np.maximum(np.linalg.norm(a, axis=1), 1e-6), 0, 1)); top = np.radians(o['lean']); then = now + (top * np.tanh(now / top) - now) * cover; xy = a[:, :2] * (np.sin(then) / m)[:, None]; bad = within
+        k.im['n'][y[bad], x[bad]] = ((np.c_[xy, np.cos(then)] + 1) * 127.5)[bad]; k.done['n'][y[bad], x[bad]] = True
+    elif 'line' in o:
         u = beside(o['line'], q); side = u > 0; ref = [np.mean([tone(x) for x in o[s]], 0) for s in 'ab']; dist = np.stack([np.min([np.linalg.norm((lab - tone(x)) * weight, axis=1) for x in o[s]], 0) for s in 'ab'], 1); mine = np.where(side, dist[:, 0], dist[:, 1]); other = np.where(side, dist[:, 1], dist[:, 0]); bad = within & ((np.abs(u) < o.get('band', 1.5)) | (mine > np.minimum(o.get('far', 14), 99)) | (other < mine))
         bad = p.grow(bad, o.get('grow', 1.0)) & within; same = side[p.e[:, 0]] == side[p.e[:, 1]]; L = p.lap(same); wide = np.maximum(0.7, p.size(k) * 0.9) if hasattr(p, 'size') else 0.7; share = np.clip(0.5 + u / wide, 0, 1); sides = [(side, share), (~side, 1 - share)]
         for nm in 'cnm':
