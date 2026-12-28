@@ -5,7 +5,8 @@ Usage: mend.py <id,id,...|all> [folder with models and pictures] [folder for the
        mend.py show <id> <picture.png> <view as json> [folder with models and pictures] [name of a repair]   the same view with a grid, to find the numbers
 
 A view: {"yaw": 0 from the front, 90 from the figure's left, "pitch": from above, "at": [x, y, z] in millimetres of the file, "mm": how wide}; "up": true shows neck and head looking straight
-ahead as in the game, false as in the file. A repair:
+ahead as in the game, false as in the file; "look": [[x, y, z], [x, y, z]] turns neck and head by these degrees around these axes, so that a gap opens as in one of
+their postures. A repair:
   "area"    outline of what may change; "soft" millimetres over which it fades out inside of it
   "line"    parts the area: `left` of it (seen along its points) lies one stuff, right of it the other; "a", "b": places in the view where both are clean, their colour says what is on the wrong side
   "band"    so many millimetres on both sides of the line are painted anew in any case; "far": how far a colour may be from that of its side before it counts as a stain
@@ -13,7 +14,8 @@ ahead as in the game, false as in the file. A repair:
   "tint"    how light the new colour is, as a share of that of the place in "like"
   "stain"   only what differs by so much from the calm colour around it
   "lean"    softens the relief in the area and nothing else: no fold leans the surface by more than so many degrees, small ones stay nearly as they are, colour and mask do not change
-  "flat"    the surface itself becomes smooth in the area: corners and what they hang on go over evenly from rim to rim
+  "flat"    the surface itself becomes smooth in the area: corners and what they hang on go over evenly from rim to rim; "piece": [x, y] moves only the piece of
+            cloth seen there, so that it comes up to the one it is sewn to; "fade" millimetres inside of the outline it goes over into what stays
   "rims"    false corrects the texels around the islands of this figure only next to what has been painted, a number also so many millimetres around that on the body, see rims(): everywhere, it puts a grey
             stripe onto the edge of Weidel's white collar and dark ones across Pistorius' white cuffs
   "crease"  how dark the line itself is, 0 to 1
@@ -52,16 +54,18 @@ class Skin:
         s.idx, b = raster(s.U, s.T, SIZE, SIZE); s.y, s.x = np.nonzero(s.idx >= 0); b = b[s.y, s.x].astype(float); s.b = np.concatenate([1 - b.sum(1, keepdims=True), b], 1); s.t = s.idx[s.y, s.x]; s.no = np.full((SIZE, SIZE), -1); s.no[s.y, s.x] = np.arange(len(s.y))
         s.isle = connected_components(coo_matrix((np.ones(2 * len(s.T)), (np.r_[s.T[:, 0], s.T[:, 1]], np.r_[s.T[:, 1], s.T[:, 2]])), shape=(len(s.U),) * 2), directed=False)[1]
     def load(s):
-        f = s.f; look = LOOK.get(s.who) or s.straight(); s.V = {False: f.V * 1000, True: f.turned(look) * 1000}; s.N = {}
-        for k, V in s.V.items(): c = np.cross(V[f.F[:, 1]] - V[f.F[:, 0]], V[f.F[:, 2]] - V[f.F[:, 0]]); m = np.zeros_like(V); [np.add.at(m, f.F[:, i], c) for i in range(3)]; s.N[k] = normalize(m)
-        s.ray = {k: Ray(V, f.F) for k, V in s.V.items()}
+        f = s.f; look = LOOK.get(s.who) or s.straight(); s.poses = {False: None, True: look, **{p: p for p in getattr(s, 'poses', {}) if isinstance(p, tuple)}}; s.V, s.N, s.ray = {}, {}, {}; [s.pose(k, p) for k, p in s.poses.items()]
+    def pose(s, k, look):
+        f = s.f; V = s.V[k] = (f.V if look is None else f.turned(look)) * 1000; s.poses[k] = look; c = np.cross(V[f.F[:, 1]] - V[f.F[:, 0]], V[f.F[:, 2]] - V[f.F[:, 0]]); m = np.zeros_like(V); [np.add.at(m, f.F[:, i], c) for i in range(3)]; s.N[k] = normalize(m); s.ray[k] = Ray(V, f.F)
     def straight(s): return ((0, 0, 0), (0, 0, 0))
     def mix(s, a, k=slice(None)): return (a[s.f.F[s.t[k]]] * s.b[k][..., None]).sum(1)
 
 
 class View:
     def __init__(s, k, v):
-        a, p = np.radians(v['yaw']), np.radians(v.get('pitch', 0)); s.k, s.up = k, v.get('up', True); s.out = np.array([np.sin(a) * np.cos(p), np.sin(p), np.cos(a) * np.cos(p)]); s.r = np.array([np.cos(a), 0, -np.sin(a)]); s.u = np.cross(s.out, s.r); s.at = np.array(v['at'], float); s.mm = v['mm']
+        a, p = np.radians(v['yaw']), np.radians(v.get('pitch', 0)); s.k, s.up = k, v.get('up', True)
+        if 'look' in v: s.up = tuple(map(tuple, v['look'])); s.up in k.V or k.pose(s.up, s.up)
+        s.out = np.array([np.sin(a) * np.cos(p), np.sin(p), np.cos(a) * np.cos(p)]); s.r = np.array([np.cos(a), 0, -np.sin(a)]); s.u = np.cross(s.out, s.r); s.at = np.array(v['at'], float); s.mm = v['mm']
     def flat(s, P): return np.stack([(P - s.at) @ s.r, (P - s.at) @ s.u], 1)
     def seen(s, P, N, slack=1.2):
         """which places nothing hides from this side; the inside of a cloth does not count"""
@@ -119,8 +123,10 @@ class Patch:
 
 def go_on(s, v, known, area, L):
     """what is known goes on evenly over an area; pieces that touch nothing known take the mean of it"""
-    area = area & ~known; k, r = np.nonzero(area)[0], np.nonzero(known)[0]; out = v.copy(); eps = 1e-4; usual = np.median(v[known], 0)
-    out[k] = splu((L[k][:, k] + eps * identity(len(k))).tocsc()).solve(-(L[k][:, r] @ v[r]) + eps * usual[None]); return out
+    area = area & ~known; k, r = np.nonzero(area)[0], np.nonzero(known)[0]; out = v.copy(); eps = 1e-4; usual = np.median(v[known], 0); K, R = L[k][:, k], L[k][:, r]
+    # neighbours that are neither known nor asked for have no say; counted as black they darkened every seam between two stuffs
+    K = K - diags(np.asarray(K.sum(1)).ravel() + np.asarray(R.sum(1)).ravel())
+    out[k] = splu((K + eps * identity(len(k))).tocsc()).solve(-(R @ v[r]) + eps * usual[None]); return out
 
 
 def grain(k, p, area, donor, q):
@@ -175,9 +181,13 @@ def base(p, v, known, L, mm): f = p.soft(mm, L); return f(v * known[:, None]) / 
 def flat(k, o):
     """a crumpled place of the surface becomes smooth, together with what it hangs on"""
     f = k.f; view = View(k, o['view']); V = k.V[view.up]; near = np.nonzero(np.linalg.norm(V - view.at, axis=1) < np.abs(np.array(o['flat'])).max() * 1.5 + 60)[0]; d = np.full(len(V), -9.0); d[near] = inside(o['flat'], view.flat(V[near])); deep = (V - view.at) @ view.out; free = (d > 0) & (deep > o.get('deep', [-15, 15])[0]) & (deep < o.get('deep', [-15, 15])[1])
+    if 'piece' in o:
+        x, y = o['piece']; t = k.ray[view.up].cast((view.at + x * view.r + y * view.u + view.out * 400)[None], -view.out[None])[0][0]; mine = k.isle == k.isle[k.T[t, 0]]; free &= np.bincount(f.at[mine], minlength=len(V)) == np.bincount(f.at, minlength=len(V))
     e = np.unique(np.sort(np.concatenate([f.F[:, [0, 1]], f.F[:, [1, 2]], f.F[:, [2, 0]]]), 1), axis=0); n = len(V); A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(n, n)).tocsr(); L = (diags(np.asarray(A.sum(1)).ravel()) - A).tocsr(); L2 = (L @ L).tocsr() if o.get('round') else L; i, r = np.nonzero(free)[0], np.nonzero(~free)[0]; lu = splu(L2[i][:, i].tocsc()); old = f.V.copy()
     # smooth in the pose the repair looks at; back to the file by the shares, which become even as well
-    W = f.W.copy(); W[i] = np.clip(splu(L[i][:, i].tocsc()).solve(-(L[i][:, r] @ W[r])), 0, None); W[i] /= W[i].sum(1, keepdims=True); f.V[i] = lu.solve(-(L2[i][:, r] @ f.V[r])); f.W = W; f.trunk = 1 - W[:, f.head] - W[:, f.neck]; k.moved = getattr(k, 'moved', np.zeros(n, bool)) | free; k.load(); return len(i), np.linalg.norm(f.V - old, axis=1).max() * 1000
+    W = f.W.copy(); W[i] = np.clip(splu(L[i][:, i].tocsc()).solve(-(L[i][:, r] @ W[r])), 0, None); W[i] /= W[i].sum(1, keepdims=True); f.V[i] = lu.solve(-(L2[i][:, r] @ f.V[r]))
+    if 'fade' in o: s = np.clip(d[i] / o['fade'], 0, 1)[:, None]; s = s * s * (3 - 2 * s); f.V[i] = old[i] + (f.V[i] - old[i]) * s; W[i] = f.W[i] + (W[i] - f.W[i]) * s
+    f.W = W; f.trunk = 1 - W[:, f.head] - W[:, f.neck]; k.moved = getattr(k, 'moved', np.zeros(n, bool)) | free; k.load(); return len(i), np.linalg.norm(f.V - old, axis=1).max() * 1000
 
 
 def rims(k, everywhere=True):
