@@ -88,5 +88,4 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 ## Entwicklung
 
 * `npm audit` meldet mittelschwere Hinweise in Abhängigkeiten der PWA-Werkzeuge (Workbox). Sie betreffen nur den Build, nicht das ausgelieferte Spiel.
-* Im Ordner `brand/assets` liegen zwanzig Dateien doppelt, einmal ganz und einmal in Stücken, zusammen 19 MB. Der Build nimmt die ganzen, die 391 Stücke braucht niemand. Das macht das Repository größer, nicht das Spiel.
 * Wer das Spiel vor dem 27. Dezember 2026 installiert hat, behält die alte Fassung, weil sich die Adresse geändert hat (siehe [DEPLOYMENT.md](DEPLOYMENT.md)).
