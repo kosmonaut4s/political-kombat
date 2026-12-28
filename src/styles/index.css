@@ -1,4 +1,5 @@
-@import 'tailwindcss';
+/* only src is searched for class names, the figures and sounds beside it cost a minute and a half */
+@import 'tailwindcss' source('..');
 @import '@fontsource/barlow/latin-400.css';
 @import '@fontsource/barlow/latin-600.css';
 @import '@fontsource/barlow-condensed/latin-600.css';
@@ -381,7 +382,8 @@ button, input, select { font: inherit; color: inherit; }
   .card-stamp { font-size: 0.85rem; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
-  .tile .title { font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
+  /* the font of the game itself: Windows answers "Arial Narrow" in this weight with the wide Arial Black */
+  .tile .title { font-family: var(--font-cond); font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
   .select-sheet { flex-wrap: wrap; }
   .swatch { width: 30px; height: 20px; }
 }
@@ -418,7 +420,9 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-aspect-ratio: 11/10) { .select-head { min-height: 6.2rem; } .select-banner { top: 3.4rem; } }
 @media (max-aspect-ratio: 11/10) { .select-head { min-height: 5.6rem; } .select-banner { top: 3rem; } .select-sheet { min-height: 9rem; } }
 @media (max-aspect-ratio: 11/10) {
-  .tile .title { font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
+  /* the font of the game itself: Windows answers "Arial Narrow" in this weight with the wide Arial Black */
+  .tile .title { font-family: var(--font-cond); font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
+  .title.select-name { font-family: var(--font-cond); }
   .card { max-width: 46vw; }
   .card > .title { font-size: clamp(1rem, 5.2vw, 1.5rem); overflow-wrap: anywhere; }
 }

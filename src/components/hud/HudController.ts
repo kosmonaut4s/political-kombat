@@ -91,13 +91,13 @@ export class HudController {
     switch (e.t) {
       case 'hit': {
         st.damage[e.by] += e.dmg; st.hits[e.by]++;
-        const v = s.f[other(e.by)], c = this.combo[e.by];
-        if (v.comboHits > 1) {
-          st.best[e.by] = Math.max(st.best[e.by], v.comboHits);
-          c.hits = v.comboHits; c.until = s.frame + 75;
+        const a = s.f[e.by], c = this.combo[e.by];
+        if (a.comboHits > 1) {
+          st.best[e.by] = Math.max(st.best[e.by], a.comboHits);
+          c.hits = a.comboHits; c.until = s.frame + 75;
           this.set(`combo${e.by}`, 'show', '1');
-          this.set(`comboN${e.by}`, 'text', String(v.comboHits));
-          this.set(`comboD${e.by}`, 'text', tr('{n} Schaden', { n: Math.round(v.comboDmg) }));
+          this.set(`comboN${e.by}`, 'text', String(a.comboHits));
+          this.set(`comboD${e.by}`, 'text', tr('{n} Schaden', { n: Math.round(a.comboDmg) }));
           this.pop(`comboN${e.by}`);
         } else if (c.hits === 0) this.set(`comboT${e.by}`, 'text', '');
         if (e.counter) this.toast(e.by, 'Zwischenruf!');
