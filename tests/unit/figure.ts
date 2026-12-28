@@ -6,7 +6,7 @@ import type { CharacterConfig } from '@/game/characters/types';
 import { wearWatch } from '@/game/characters/watch';
 
 interface Gltf {
-  nodes: { name: string; translation?: [number, number, number]; children?: number[]; mesh?: number; extras?: { height?: number } }[];
+  nodes: { name: string; translation?: [number, number, number]; children?: number[]; mesh?: number; extras?: { height?: number; face?: { frame: number[] } } }[];
   meshes: { primitives: { attributes: Record<'POSITION' | 'NORMAL' | 'JOINTS_0' | 'WEIGHTS_0', number> & { _SWAY?: number }; indices: number }[] }[];
   skins: { joints: number[]; inverseBindMatrices: number }[];
   accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number; sparse?: { count: number; indices: { bufferView: number }; values: { bufferView: number } } }[];
@@ -14,7 +14,7 @@ interface Gltf {
   scenes: { extras?: { height?: number; measures?: Measures } }[];
 }
 
-export interface Figure { rig: PoseRig; root: Object3D; /** the body, its hands last */ meshes: SkinnedMesh[]; watch: SkinnedMesh | null; height: number }
+export interface Figure { rig: PoseRig; root: Object3D; /** the body, its hands last */ meshes: SkinnedMesh[]; watch: SkinnedMesh | null; height: number; /** three rows of four that turn the bind pose into millimetres of the face: x to its left, y up, z out of it, from a point between the eyes */ face: number[] | null }
 
 let source: HandSource | null = null;
 /** The hands as they are stored, without the loader of the browser. */
@@ -62,6 +62,6 @@ export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = fa
   const known = doc.scenes[0].extras?.measures;
   if (known && !anew) rig.know(known); else rig.measure(meshes);
   if (hands) meshes.push(hands);
-  return { rig, root, meshes, watch, height };
+  return { rig, root, meshes, watch, height, face: doc.nodes.find((n) => n.extras?.face)?.extras!.face!.frame ?? null };
 }
 export const loadFigure = (c: CharacterConfig): PoseRig => openFigure(c).rig;

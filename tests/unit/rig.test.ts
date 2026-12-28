@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Quaternion, Vector3 } from 'three';
+import { Bone, Matrix4, Quaternion, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { timing } from '@/game/animation/Animator';
 import { attackClip, SCENE_ANIMS, sceneClip } from '@/game/animation/clips';
@@ -13,7 +13,7 @@ import { ROSTER } from '@/game/characters/roster';
 import type { CharacterConfig } from '@/game/characters/types';
 import { lend } from '@/game/core/SkillLab';
 import { WORLD_IDS } from '@/game/effects/world/moves';
-import { loadFigure } from './figure';
+import { loadFigure, openFigure } from './figure';
 
 const file = (n: string) => readFileSync(new URL(`../../public/assets/motion/${n}`, import.meta.url));
 const index = JSON.parse(file('motion.json').toString()) as { scale: { length: number; angle: number }; clips: Record<string, Motion> };
@@ -93,6 +93,26 @@ describe('arms of the figures', () => {
       expect(new Set(parts.map((p) => p.bone)).size, c.id).toBe(6);
       for (const p of parts) { expect(p.width, `${c.id} ${p.bone}`).toBeGreaterThan(0.025); expect(p.width, `${c.id} ${p.bone}`).toBeLessThan(0.34); expect(p.front, `${c.id} ${p.bone}`).toBeGreaterThan(p.back); }
     }
+  });
+
+  it('every chin stays on its head when the figure looks up or down', () => {
+    // a chin that hangs on the chest by a third is drawn out like chewing gum: it happened to a grey beard above a black shirt
+    const at = new Vector3(), firm = new Vector3(), q = new Vector3(), m = new Matrix4(), side = new Vector3(1, 0, 0), stray: Record<string, number> = {};
+    for (const c of ROSTER) {
+      const { root, meshes, face: f } = openFigure(c), neck = root.getObjectByName('neck_01') as Bone, head = root.getObjectByName('head') as Bone; let worst = 0, seen = 0;
+      const skins = meshes.filter((x) => x.name === 'm_body' || x.name === 'm_face'), chin = skins.map((x) => { const { position: p, skinIndex: j, skinWeight: w } = x.geometry.attributes, top = x.skeleton.bones.indexOf(head), list: number[] = [];
+        // what follows the head less than that is cloth or throat
+        const share = (i: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (j.getComponent(i, k) === top ? w.getComponent(i, k) : 0), 0);
+        for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i); const [a, b, d] = [0, 4, 8].map((r) => f![r] * q.x + f![r + 1] * q.y + f![r + 2] * q.z + f![r + 3]); if (b > -128 && b < -95 && d > -8 && Math.abs(a) < 40 && share(i) > 0.15) list.push(i); }
+        return list; });
+      for (const deg of [-20, 20]) {
+        neck.quaternion.setFromAxisAngle(side, deg * 0.4 / D); head.quaternion.setFromAxisAngle(side, deg * 0.6 / D); root.updateMatrixWorld(true);
+        skins.forEach((x, k) => { const { bones, boneInverses } = x.skeleton; m.multiplyMatrices(head.matrixWorld, boneInverses[bones.indexOf(head)]);
+          for (const i of chin[k]) { x.applyBoneTransform(i, at.fromBufferAttribute(x.geometry.attributes.position, i)); firm.fromBufferAttribute(x.geometry.attributes.position, i).applyMatrix4(m); worst = Math.max(worst, at.distanceTo(firm) * 1000); seen++; } });
+      }
+      expect(seen, c.id).toBeGreaterThan(40); stray[c.id] = Math.round(worst * 10) / 10;
+    }
+    expect(Object.entries(stray).filter(([, mm]) => mm > 12), JSON.stringify(stray)).toEqual([]);
   });
 
   it('fingertips that touch stay together in front of any belly', () => {

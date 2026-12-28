@@ -40,6 +40,8 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 14 | `sleeves.py <id,id,…\|all> [bare] [sleeves]` | Ärmelenden: zerrissener Stoff am Handgelenk weg, der Ärmel dort enger, neuer Saum mit Futter und Hemdmanschette (oder Bündchen), passend zu den neuen Händen. Wo der Stoff weit hinauf zerrissen ist (`TORN`, Lindner), folgt der Schnitt genau der Kante des neuen Stoffs, der alte reicht an steilen Stellen weiter darunter und die Kante ist nach innen umgeschlagen; sonst klaffen dort Schlitze, durch die man die Manschette oder ins Dunkle sieht |
 | 15 | `binding.py <id,id,…\|all> [sleeves] [bound]` | entspannen, trennen, binden, siehe „Schultern“ |
 | 15c | `seam.py <id,id,…\|all> [sleeves] [Ordner]` | nimmt unter den Achseln aus Relief und Farbe, was von der alten Falte zwischen Ärmel und Jacke geblieben ist, siehe „Schultern“; bei den Figuren in `LIGHT` (Putin) außerdem helle Haarlinien und Punkte im dunklen Stoff. Ändert nur zwei Texturen, die GLB-Datei nicht. Einmal nach jedem neuen `export.py`, nach Schritt 15 |
+| 12c | `collar.py <id,id,…> [Ordner] [Ergebnisse]` | saubere Kanten zwischen Hals, Hemdkragen und Revers auch dort, wo man erst beim Drehen des Kopfes hinsieht. Arbeitet auf den fertigen Bildern, ein zweiter Lauf findet nichts mehr |
+| 15d | `chin.py <id,id,…> [Ordner] [Ergebnisse]` | hängt ein bärtiges Kinn an den Kopf, siehe „Bart über dunklem Hemd“; `chin.py check all` misst alle Figuren, `chin.py paint habeck` malt neu, was der gesenkte Kopf verdeckt hat |
 | 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
@@ -87,6 +89,12 @@ Dunkel bleibt es in der Achsel trotzdem: Zwischen Arm und Rumpf ist jetzt wirkli
 `girdle.py` enthält dieselben Formeln und Zahlen für das Schlüsselbein wie `GIRDLE` und `LIMIT` in `src/game/animation/arms.ts`. Wer sie dort ändert, muss sie hier nachziehen und Schritt 15 für alle Figuren wiederholen.
 
 Zum Ansehen ohne Texturen: `relax.py <ids> <bild.jpg>` zeigt die Figur vorher und entspannt, `armpit.py <ids> <bild.jpg>` Ärmel und Jacke einzeln rund um die Achsel.
+
+## Bart über dunklem Hemd
+
+`skin.py` sucht den Stoff nach der Farbe. Graue Stoppeln direkt über einem schwarzen Hemd hielt es für Stoff: Die Unterseite von Habecks Kinn hing deshalb bis zur Hälfte am Brustkorb, bei Selenskyj ein kleineres Stück. In der Datei ist der Kopf gesenkt, da fällt es nicht auf. Sobald die Figur geradeaus schaut, zog sich der Bart zu einem langen Lappen, bei Habeck um 4 cm. `chin.py` gibt das Kinn ganz dem Kopf und lässt die Anteile von dort zur Kehle gleichmäßig in das übergehen, was ringsum schon stimmt. `check` sagt für jede Figur, wie weit sich das Kinn vom Kopf löst, wenn er sich um 20° hebt oder senkt: vorher 30,0 mm bei Habeck und 12,1 mm bei Selenskyj, jetzt 0; bei den übrigen dreizehn höchstens 4,3 mm. `tests/unit/rig.test.ts` prüft es bei jedem Stand.
+
+Wo der Kiefer in Habecks Vorlage auf der Schulter lag, hatte das Bild einen glatten braunen Fleck ohne Stoppeln, und Haut und Hemd liefen in langen Zacken ineinander. `paint` setzt dort Farbe aus der Umgebung und Stoppeln von einer sauberen Stelle der linken Wange ein und zieht eine glatte Kante zum Hemd.
 
 ## Hinweise je Figur
 
