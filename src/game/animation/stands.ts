@@ -56,6 +56,8 @@ const OWN: Record<string, Ease> = {
   putin: { on: 'l', pose: { hipX: 0.022, hipY: 0.008, hipP: 0, hipYaw: -9, hipR: 2.5, spP: -2, spYaw: 4, spR: -3, chP: -2, hdP: 4, hdYaw: -3, hdR: -1.5, lfX: 0.105, lfZ: -0.015, lfYaw: 18, rfX: -0.12, rfZ: 0.045, rfYaw: -22, lhX: 0.279, lhY: -0.547, lhZ: 0.13, lEl: -0.07, lRoll: -4, lWr: -10, lSide: 0, lFist: 0.44, rhX: -0.24, rhY: -0.577, rhZ: 0.118, rEl: -0.46, rRoll: -20, rWr: -9, rSide: 4, rFist: 0.36 } },
   // planted, shoulders ready
   zelensky: { on: 'l', pose: { hipX: 0.036, hipY: 0.008, hipP: 2, hipYaw: -13, hipR: 4.5, spP: -3, spYaw: 6, spR: -5, chP: -1, hdP: 1, hdYaw: -4, hdR: -1, lfX: 0.12, lfZ: -0.03, lfYaw: 14, rfX: -0.125, rfZ: 0.06, rfYaw: -20, rKn: 0.05, lhX: 0.278, lhY: -0.563, lhZ: 0.12, lEl: -0.19, lRoll: -2, lWr: -7, lSide: -2, lFist: 0.5, rhX: -0.261, rhY: -0.573, rhZ: 0.078, rEl: -0.36, rRoll: -10, rWr: -6, rSide: 5, rFist: 0.42 } },
+  // whoever has no stance of their own, that is the figure of the story: even and open; longer arms than the others, for a man's body and a woman's
+  guard: { on: 'l', pose: { hipX: 0.03, hipY: 0.008, hipP: 0, hipYaw: -10, hipR: 3.8, spP: -2, spYaw: 5, spR: -4.4, chP: -1, hdP: 1, hdYaw: -3, hdR: -1.2, lfX: 0.1, lfZ: -0.02, lfYaw: 11, rfX: -0.11, rfZ: 0.06, rfYaw: -19, lhX: 0.306, lhY: -0.587, lhZ: 0.105, lEl: -0.31, lRoll: -50, lWr: -4, lSide: -2, lFist: 0.36, rhX: -0.285, rhY: -0.583, rhZ: 0.118, rEl: -0.3, rRoll: -44, rWr: -6, rSide: 1, rFist: 0.3 } },
 };
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2;

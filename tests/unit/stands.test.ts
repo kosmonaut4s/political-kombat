@@ -5,7 +5,8 @@ import { SCENE_ANIMS } from '@/game/animation/clips';
 import { GESTURES } from '@/game/animation/gestures';
 import type { Side } from '@/game/animation/joints';
 import { makePose, P } from '@/game/animation/pose';
-import { carries, RESTS, standOf } from '@/game/animation/stands';
+import { stanceOf } from '@/game/animation/stances';
+import { carries, RESTS, STAND, standOf } from '@/game/animation/stands';
 import { buildFighterDef } from '@/game/characters/derive';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { MANNERS, restsOf } from '@/game/cinematic/manners';
@@ -40,6 +41,11 @@ describe('how the figures stand', () => {
       const turned = keys.reduce((n, c) => n + Math.abs(a[P[c]] - b[P[c]]), 0), moved = spots.reduce((n, c) => n + Math.abs(a[P[c]] - b[P[c]]), 0);
       expect(turned, `${CHARACTER_IDS[i]} und ${CHARACTER_IDS[k]}: Grad`).toBeGreaterThan(20); expect(moved, `${CHARACTER_IDS[i]} und ${CHARACTER_IDS[k]}: Meter`).toBeGreaterThan(0.08);
     }
+  });
+
+  it('the figure of the story has a stand of its own as well', () => {
+    const own = standOf(stanceOf(getCharacter('storyhero'))), n = (['lhX', 'rhX', 'lRoll', 'rRoll', 'hipR', 'rfYaw'] as const).filter((k) => own[k] !== STAND[k]).length;
+    expect(n).toBe(6);
   });
 
   it.each(EACH)('%s stands on one leg with arms that hang, and both sides differ', (id) => {
