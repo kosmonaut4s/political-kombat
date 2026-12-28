@@ -153,3 +153,19 @@ test('graphics: online the match goes on for both while one of them has no pictu
   expect(errors).toEqual([[], []]);
   await other.context().close();
 });
+
+test('graphics: whoever gets no new canvas either is told so and can leave the fight', async ({ page }) => {
+  await open(page); const notice = page.getByTestId('lost-picture');
+  await training(page);
+  await lose(page);
+  await page.evaluate(() => { const old = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) { return kind.startsWith('webgl') ? null : (old as (...a: unknown[]) => unknown).call(this, kind, ...more); } as typeof old; });
+  const again = notice.getByRole('button', { name: 'Bild neu aufbauen' });
+  await expect(again).toBeFocused({ timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  await expect(notice).toContainText('Der Browser gibt die Grafik noch nicht frei.');
+  await page.keyboard.press('ArrowDown');
+  await expect(notice.getByRole('button', { name: 'Kampf verlassen' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});

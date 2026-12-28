@@ -231,7 +231,7 @@ function Fight({ config }: { config: FightConfig }) {
           </div>
         </div>
       )}
-      {(stuck || !menuOpen) && <LostPicture modal note={online ? 'Der Kampf läuft weiter.' : status === 'live' ? 'Der Kampf ist angehalten.' : ''} className="absolute left-1/2 top-[34%] z-30 -translate-x-1/2" />}
+      {(stuck || !menuOpen) && <LostPicture modal leave={leave} note={online ? 'Der Kampf läuft weiter.' : status === 'live' ? 'Der Kampf ist angehalten.' : ''} className="absolute left-1/2 top-[34%] z-30 -translate-x-1/2" />}
       {paused && overlay === 'moves' && <Modal title={names[0]} onClose={() => setOverlay('menu')}><MoveList c={chars[0]} device={device} /></Modal>}
       {paused && overlay === 'settings' && <Modal title="Einstellungen" wide onClose={() => setOverlay('menu')}><p className="mb-3 text-[0.9rem] text-mute">{t('Schatten, Spiegelungen und Texturen wechseln erst beim nächsten Kampf.')}</p><SettingsPanel /></Modal>}
     </main>
