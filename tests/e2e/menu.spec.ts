@@ -81,3 +81,13 @@ test('an unknown address and broken storage do no harm', async ({ page }) => {
   await expect(page.getByTestId('title').or(page.getByTestId('menu'))).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a short PC window keeps Hinweise, satire notice and hints in the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 480 });
+  await open(page);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await expect(page.getByText('Fiktive politische Satire')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hinweise und Quellen' })).toBeVisible();
+  await expect(page.locator('.menu-hints')).toBeVisible();
+});
