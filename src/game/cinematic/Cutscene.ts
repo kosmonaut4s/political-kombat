@@ -283,11 +283,13 @@ export class Cutscene {
    */
   private narrow(f: Framing): Partial<Framing> {
     const yaw = f.yaw * RAD, far = (FURTHER * Math.max(f.wide / 3.55, f.high / 1.51)) / Math.tan((f.fov * RAD) / 2), least = f.wide * NARROW;
+    // what a wide screen really shows: where the height decides, it is more than the shot asks for, and whoever stands there belongs to it as well
+    const seen = Math.max(f.wide, (f.high * 16) / 9 / (1 - BARS.top - BARS.bottom));
     let wide = least;
     for (const role of ['hero', 'rival'] as const) {
       const p = this.cast[role]; if (!p?.visible) continue;
       const x = p.x - f.at[0], z = p.z - f.at[2], near = far - x * Math.sin(yaw) - z * Math.cos(yaw), off = (Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw)) * far) / Math.max(0.5, near);
-      wide = Math.max(wide, least + (Math.min(1.12 * f.wide, 2 * off + 0.64) - least) * (1 - MathUtils.smoothstep((2 * off) / f.wide, 0.86, 1.08)));
+      wide = Math.max(wide, least + (Math.min(1.12 * seen, Math.max(2 * off + 0.64, 2.24 * off)) - least) * (1 - MathUtils.smoothstep((2 * off) / seen, 0.78, 1.04)));
     }
     return { wide, reach: far };
   }
