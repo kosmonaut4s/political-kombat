@@ -31,6 +31,7 @@ export class CharacterModel {
   private bones = new Map<string, Bone>();
   private mirrored: Pose = new Float32Array(POSE_SIZE);
   private outfit: number;
+  private gone = false;
 
   static async load(config: CharacterConfig, outfit: number, q: QualityProfile): Promise<CharacterModel> {
     const n = outfit % config.outfits.length, o = config.outfits[n], look = config.look;
@@ -116,7 +117,10 @@ export class CharacterModel {
 
   bone(name: string): Bone { return this.bones.get(name)!; }
 
+  /** Once is enough: what it shares with others is counted, and a second time would be taken from them. */
   dispose() {
+    if (this.gone) return;
+    this.gone = true;
     this.root.removeFromParent();
     for (const m of Object.values(this.mats.byName)) m.dispose();
     for (const t of this.mats.textures) releaseTexture(t);
