@@ -70,6 +70,9 @@ export class Performer {
   private restFrom = 0;
   /** frames it takes to get into that */
   private restWay = 0;
+  /** what the last picture showed instead of the rest, and which picture of it */
+  private away: string | null = null;
+  private awayAt = 0;
   private walkOrder: WalkOrder | null = null;
   private leg = 0;
   /** what has been walked, in metres of usual steps, and how long the present ones are as a share of those */
@@ -106,7 +109,7 @@ export class Performer {
 
   /** Puts the figure somewhere at once, without a way there. */
   place(x: number, z: number, heading = 0): this {
-    this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.walkOrder = null; this.goal = null; this.act = null; this.engaged = null;
+    this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.walkOrder = null; this.goal = null; this.act = null; this.engaged = null; this.away = null;
     this.view.body.cut();
     return this;
   }
@@ -117,12 +120,18 @@ export class Performer {
   /** Shows a gesture once; `seconds` overrides how long it takes, `from` skips its beginning. */
   play(id: string, o: { seconds?: number; from?: number; rounds?: number; then?: () => void } = {}): this {
     if (!canPlay(id)) { o.then?.(); return this; }
-    const from = o.from ?? 0;
-    this.act = { id, t: from, length: o.seconds ? from + o.seconds : gestureLength(id, this.view.body.anim.stance, o.rounds), then: o.then };
+    // whoever stands like that already goes on with it, instead of letting go and beginning anew
+    const same = id === this.rest && this.away === null, from = same ? this.resting(this.time) / 60 : o.from ?? 0;
+    this.act = { id, t: from, length: o.seconds ? from + o.seconds : gestureLength(id, this.view.body.anim.stance, o.rounds) + (same ? from : 0), then: o.then };
     return this;
   }
   /** What to stand in from now on. */
-  settle(id: string): void { if (id !== this.rest && canPlay(id)) { this.rest = id; this.restFrom = this.time; this.restWay = wayInto(id, this.view.body.anim.stance); } }
+  settle(id: string): void { if (id !== this.rest && canPlay(id)) { this.rest = id; this.restAt(0); } }
+  /** The rest is at this picture now. */
+  private restAt(frame: number): void {
+    const way = (this.restWay = wayInto(this.rest, this.view.body.anim.stance));
+    this.restFrom = this.time - (frame < way ? frame / LEISURE : frame + way * (1 / LEISURE - 1)) / 60;
+  }
   /** Picture of the rest at this time: slower on the way into it, afterwards the hands talk at their usual speed. */
   private resting(time: number): number { const f = (time - this.restFrom) * 60, slow = f * LEISURE; return slow < this.restWay ? slow : f - this.restWay * (1 / LEISURE - 1); }
   /** Forgets every order; a walk ends where it is. */
@@ -196,13 +205,15 @@ export class Performer {
     if (e) {
       xf.yaw = 0;
       v.update({ prev: e.prev, cur: e.cur, alpha: e.alpha, df: e.df, dt, time, freeze: e.freeze, target: { x: e.foeX, eye: e.foeEye, z: xf.z }, foe: e.foe, scene: null, transform: xf });
-      this.x = v.x + xf.x; this.z = xf.z; this.heading = (v.direction * Math.PI) / 2; this.speed = 0;
+      this.x = v.x + xf.x; this.z = xf.z; this.heading = (v.direction * Math.PI) / 2; this.speed = 0; this.away = 'fight';
       return;
     }
     this.steer(dt, others, blocks); this.apart(others, dt);
     if (this.act) { this.act.t += dt; if (this.act.t >= this.act.length) { const { then } = this.act; this.act = null; then?.(); } }
     const { act, idle: f } = this, moving = !!this.walkOrder && (this.left(this.walkOrder) > NEARLY || this.speed > 0.5);
     f.sf = this.beat ?? Math.floor(time * 60) % 100000;
+    // back from a walk or a gesture the arms take the same way into the rest as ever
+    if (!moving && !act && !this.guard) { if (this.away !== null) this.restAt(this.away === this.rest ? this.awayAt : 0); this.away = null; } else { this.away = moving ? 'walk' : act?.id ?? 'guard'; this.awayAt = act ? act.t * 60 : 0; }
     const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way, step: this.pace, arms: this.walkOrder!.arms } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: this.resting(time) };
     if (!moving && !this.walkOrder) this.way = 0;
     xf.x = this.x - f.x; xf.z = this.z; xf.yaw = round(this.heading - (v.direction * Math.PI) / 2); xf.visible = this.visible;

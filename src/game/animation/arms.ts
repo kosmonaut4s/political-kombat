@@ -40,6 +40,8 @@ const RUSH = { fight: { least: 0.07, times: 2, rubs: 0.003 }, leisure: { least: 
 const DETOUR = 0.14, SQUEEZE = 0.02;
 /** An arm that lies on the body was put there with care, the measure for everything else is too rough for that: from here on it counts less, and there not at all any more. */
 const SETTLE = [0.6, 0.95] as const;
+/** Of two arms that cross the upper one makes room for longer, it comes down on the other last of all; and less the nearer (metres) both are to changing places. */
+const LANDS = [0.8, 0.985] as const, CLEAR = 0.06;
 /** Metres by which one hand has to be further ahead than the other before the arms change their order. */
 const EVEN = 0.05;
 
@@ -257,7 +259,7 @@ export class Arms {
     }
     this.touch.read(p);
     let first = this.first(chest, striker), second = first === l ? r : l;
-    const lies = (a: Arm) => this.touch[a.s].k > 0.999;
+    const lies = (a: Arm) => this.touch[a.s].sure > 0.999;
     // an arm that lies somewhere has been tried out there, it needs no way around anything; the one that is held by the other hand has to be there first
     if (lies(second) && (!lies(first) || this.touch[first.s].holds)) [first, second] = [second, first];
     const loose = [first, second].filter((a) => !lies(a));
@@ -298,10 +300,18 @@ export class Arms {
     a.shoulder.copy(a.offset).applyQuaternion(a.girdle).add(this.j.pos.get(a.clavicle)!);
     if (part) { a.target.copy(a.wrist).lerp(t.wrist, t.k); a.hand.slerp(t.hand, t.k); } else { a.target.copy(t.wrist); a.hand.copy(t.hand); }
     this.reach(a, around);
+    if (around) this.yields(a, a === this.l ? this.r : this.l, around);
+  }
+  /** In the first part of its way to where it lies an arm keeps clear of the other one, as long as that is still free. As soon as both are on their way `part` sees to it. */
+  private yields(a: Arm, foe: Arm, around: Around): void {
+    const w = (1 - ramp(this.touch[foe.s].k, 0, 0.1)) * (1 - ramp(this.touch[a.s].k, 0.3, 0.6));
+    if (w <= 0) return;
+    this.occupy(foe, around);
+    for (let i = 0; i < 2 && this.press(a, around, foe, true) > 0.004; i++) { a.target.copy(a.wrist).addScaledVector(sum, w); this.reach(a, around); }
   }
   /** Bends an arm for a hand that is turned already, and with `around` leads it out of the body. */
   private reach(a: Arm, around: Around | null): void {
-    const { limb, swivel: w } = a, gives = around ? 1 - ramp(this.touch[a.s].k, SETTLE[0], SETTLE[1]) : 0;
+    const { limb, swivel: w } = a, gives = around ? 1 - ramp(this.touch[a.s].sure, SETTLE[0], SETTLE[1]) : 0;
     a.phi = 0;
     for (let i = 0; ; i++) {
       w.set(a.shoulder, a.target, limb.l1, limb.l2, a.least, a.length * 0.997, a.pole); w.at(0, a.elbow); a.wrist.copy(w.end);
@@ -317,12 +327,12 @@ export class Arms {
   }
   /** While crossed arms close or open, the upper one makes room for the other: always to the front, whatever is nearer, so that it cannot jump from one side to the other. */
   private part(chest: Quaternion, around: Around): void {
-    const { l, r, touch } = this, k = Math.min(touch.l.k, touch.r.k);
+    const { l, r, touch } = this, k = Math.min(touch.l.sure, touch.r.sure);
     if (k <= 0 || k > 0.999) return;
-    const ahead = way.set(0, 0, 1).applyQuaternion(chest), over = v.copy(touch.l.wrist).sub(touch.r.wrist).dot(ahead) > 0 ? l : r, under = over === l ? r : l;
+    const ahead = way.set(0, 0, 1).applyQuaternion(chest), far = v.copy(touch.l.wrist).sub(touch.r.wrist).dot(ahead), over = far > 0 ? l : r, under = over === l ? r : l;
     this.occupy(under, around);
     for (let i = 0; i < 2; i++) {
-      const deep = this.press(over, around, under, true) * (1 - ramp(k, SETTLE[0], SETTLE[1]));
+      const deep = this.press(over, around, under, true) * (1 - ramp(k, LANDS[0], LANDS[1])) * ramp(Math.abs(far), 0, CLEAR);
       if (deep < 0.002) return;
       over.target.copy(over.wrist).addScaledVector(way.set(0, 0, 1).applyQuaternion(chest), deep); this.reach(over, around);
     }

@@ -58,14 +58,23 @@ export function laysOf(id: string): Lays {
   return l;
 }
 
-/** Where an arm should lie in this picture, in the space of the figure: `k` 0 not at all, 1 completely. `holds`: how, and with which `part` of it, it hangs on the other arm, as long as nobody knows where that one is. */
-export interface Rest { k: number; wrist: Vector3; hand: Quaternion; elbow: Vector3; up: number; ahead: number; fingers: Float32Array; holds: Lay | null; part: number }
+/**
+ * Where an arm should lie in this picture, in the space of the figure: `k` 0 not at all, 1 completely; `sure`: how much of that belongs to one place alone,
+ * less on the way from one place to another. `holds`: how, and with which `part` of it, it hangs on the other arm, as long as nobody knows where that one is.
+ */
+export interface Rest { k: number; sure: number; wrist: Vector3; hand: Quaternion; elbow: Vector3; up: number; ahead: number; fingers: Float32Array; holds: Lay | null; part: number }
 export interface Forearm { elbow: Vector3; wrist: Vector3; fore: Quaternion; roll: number }
 
 const v = new Vector3(), turn = new Quaternion(), sum = new Quaternion(), end = new Quaternion();
 /** How the end of a forearm is turned: the skin there goes along with the hand. */
 export const endOf = (a: Forearm, out: Quaternion): Quaternion => out.setFromAxisAngle(v.copy(a.wrist).sub(a.elbow).normalize(), a.roll).multiply(a.fore);
 const add = (out: Quaternion, x: Quaternion, w: number) => { const k = out.dot(x) < 0 ? -w : w; out.set(out.x + x.x * k, out.y + x.y * k, out.z + x.z * k, out.w + x.w * k); };
+
+/** Which hand lies on top of the other arm or hand, as somebody has it who looks to the right: it comes last and goes first, otherwise the two would go through each other. */
+const TOP: Partial<Record<TouchId, Side>> = { fold: 'l', clasp: 'r', wrist: 'r', back: 'r', cuff: 'r' };
+/** The share of the way by which one hand is ahead of the other, and how far one of them is when the pose says `x` for both. */
+const LEAD = 0.35;
+const staged = (x: number, top: boolean) => { const t = Math.min(1, Math.max(0, (top ? x - LEAD : x) / (1 - LEAD))); return t * (0.5 + t * (1.5 - t)); };
 
 /** Reads from a pose how much the arms lie where, and works out the places on the trunk as it is now. */
 export class Touch {
@@ -77,7 +86,7 @@ export class Touch {
   private across: Record<Side, Vector3>;
 
   constructor(j: Joints) {
-    const none = (): Rest => ({ k: 0, wrist: new Vector3(), hand: new Quaternion(), elbow: new Vector3(), up: 0, ahead: 0, fingers: new Float32Array(GRASP), holds: null, part: 0 });
+    const none = (): Rest => ({ k: 0, sure: 0, wrist: new Vector3(), hand: new Quaternion(), elbow: new Vector3(), up: 0, ahead: 0, fingers: new Float32Array(GRASP), holds: null, part: 0 });
     this.l = none(); this.r = none(); this.across = { l: j.rest.get('lowerarm_r')!, r: j.rest.get('lowerarm_l')! };
     this.bones = TRUNK.map((n) => ({ rest: j.rest.get(n)!, pos: j.pos.get(n)!, turn: j.turn.get(n)! }));
   }
@@ -85,11 +94,14 @@ export class Touch {
   read(p: Pose): void {
     for (const s of SIDES) {
       const o = this[s];
-      o.k = 0; o.holds = null;
+      o.k = o.sure = 0; o.holds = null;
       for (const id of IDS) {
-        const c = p[TOUCHES[id]], w = Math.abs(c), arms = w > 1e-3 ? this.lays[id] : undefined, lay = c > 0 ? arms?.[s] : arms?.m?.[s];
-        if (lay) this.mix(o, lay, w);
+        const c = p[TOUCHES[id]], x = Math.abs(c), arms = x > 1e-3 ? this.lays[id] : undefined, lay = c > 0 ? arms?.[s] : arms?.m?.[s];
+        if (!lay) continue;
+        const w = TOP[id] ? staged(x, (TOP[id] === s) === c > 0) : x;
+        if (w > 0) { this.mix(o, lay, w); o.sure = Math.max(o.sure, w); }
       }
+      o.sure /= Math.max(1, o.k);
       if (o.k > 0 && !o.holds) this.level(o);
     }
   }

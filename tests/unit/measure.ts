@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { timing } from '@/game/animation/Animator';
+import { SWING } from '@/game/animation/arms';
 import { inCapsule } from '@/game/animation/limbs';
 import { attackClip, SCENE_ANIMS, sceneClip } from '@/game/animation/clips';
 import { DANCES, sampleAct, STAND_IN } from '@/game/animation/life';
@@ -7,6 +8,7 @@ import { type Motion, motion, motionLength, sampleMotion } from '@/game/animatio
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { stanceOf } from '@/game/animation/stances';
 import { laysOf, TOUCHES } from '@/game/animation/touch';
+import { MANNERS } from '@/game/cinematic/manners';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter, ROSTER } from '@/game/characters/roster';
 import type { Overlap, Side } from './flesh';
@@ -58,8 +60,10 @@ function joints(p: Puppet, w: Worst, where: string, frame: number) {
   }
 }
 
-/** Entrances and poses at the end of a fight, with what stands in for them. */
-const scenes = (l: readonly { intro: string; victory: string; defeat: string }[]) => new Set(l.flatMap((c) => [c.intro, c.victory, c.defeat]).flatMap((id) => [id, STAND_IN[id] ?? id]));
+/** Entrances, poses at the end of a fight and how somebody takes a defeat, with what stands in for them. */
+const scenes = (l: readonly { id: string; intro: string; victory: string; defeat: string }[]) => new Set(l.flatMap((c) => [c.intro, c.victory, c.defeat, MANNERS[c.id].beaten]).flatMap((id) => [id, STAND_IN[id] ?? id]));
+/** What the fight itself plays, see `Animator.base`: there the arms move at its pace. Everything else is played on the stage, at leisure. */
+const FOUGHT = /^(hit|held|block)[A-Z]|^(storm|crouch|grabbed|knockdown|getup|collapse|run|rugpull|slip|rise|drunk)$/;
 /** Plays every clip this figure uses on its own: drawn scenes, attacks and recordings. Hands lie on something only where it was tried out, see touch.ts. */
 export function measureClips(p: Puppet, every = 2): Finding[] {
   const cfg = getCharacter(p.id), def = buildFighterDef(cfg), w = new Worst(p.id), pose = new Float32Array(POSE_SIZE), { rig, root } = p.figure;
@@ -74,7 +78,10 @@ export function measureClips(p: Puppet, every = 2): Finding[] {
   for (const id of Object.keys(DANCES).filter(used)) list.push([`dance ${id}`, 4.5, (t) => DANCES[id](pose, t), true]);
   for (const id of ACTS.filter(used)) { const m = motion(id) as Motion | undefined; if (m) list.push([`act ${id}`, motionLength(m), (t) => (m.kind === 'act' ? sampleAct(pose, m, t) : sampleMotion(pose, m, t)), m.kind === 'act']); }
   for (const [where, length, at, stands] of list) {
-    rig.settle(); let tips = 0;
+    const [kind, id] = where.split(' ');
+    // as Body has it; without this a clip would go on at the pace, and with the grip, of whatever was measured before it
+    rig.arms.swing = kind === 'move' || FOUGHT.test(id) ? SWING.fight : SWING.leisure; rig.settle(); let tips = 0;
+    for (const s of SIDES) Object.assign(rig.arms.grasp[s], { k: 0, join: 0, flat: false, rise: 0 });
     for (let t = 0, n = 0; t < length; t += 1 / 60, n++) {
       at(t); rig.apply(pose, 1 / 60);
       if (n % every) continue;

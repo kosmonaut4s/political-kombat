@@ -37,6 +37,8 @@ const FELLED = new Set<string>(['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED'
 const BRIEF = new Set(['s:brace', 's:reel']);
 /** Frames in which somebody goes over from one way of standing about to another: nobody hurries with that. */
 const CALM = 46;
+/** A hand that has to find its place on the body, or leaves it, takes more time: from one rest to another, and into and out of any other scene. */
+const LAYING = { rest: 60, scene: 44 } as const;
 /** The states in which somebody goes in a recorded gait. */
 const GOES = new Set<string>(['WALKING', 'RUNNING']);
 /** Steps of a fight: how much shorter they are backwards, how much of the way up and down between two of them is left with the guard up, and how much longer than usual they get at most in a run. */
@@ -110,6 +112,7 @@ export class Animator {
   private key = '';
   private lastSf = 0;
   private lastMf = 0;
+  private lastFrame = 0;
   /** the legs that walk */
   stature: Stature = { scale: 1, leg: 0.8, hip: 0.795, heels: false };
   /** the legs follow a recorded gait, which says itself when a foot stands */
@@ -186,15 +189,18 @@ export class Animator {
   update(i: AnimatorInput): Pose {
     const { f, df } = i, out = this.target, st = this.stance;
     const key = i.scene ? `s:${i.scene.clip}` : `${f.state}:${f.move ?? ''}`;
-    const fresh = key !== this.key || (!i.scene && f.sf < this.lastSf && f.state !== 'IDLE');
+    // a scene that is played once more from the start is a new one as well
+    const again = !!i.scene && i.scene.way === undefined && i.scene.frame < this.lastFrame - 1;
+    const fresh = key !== this.key || again || (!i.scene && f.sf < this.lastSf && f.state !== 'IDLE');
     let settle = 0;
     if (i.thrown?.held) this.held = i.thrown.id;
     if (fresh) {
       if (this.state !== f.state) this.before = this.state;
       if (GOES.has(f.state) && !GOES.has(this.state)) this.walk = this.stride(f.state === 'RUNNING' ? this.runs : this.walks, f.dir);
       const scene = i.scene || this.key.startsWith('s:');
+      const lays = key.slice(2) in TOUCHES || this.key.slice(2) in TOUCHES;
       const legsUp = this.fall.clip === 'slip' && (f.state === 'KNOCKDOWN' || (f.state === 'DEFEAT' && this.state !== 'DIZZY'));
-      settle = i.scene && FLUNG[i.scene.clip] ? 9 : BRIEF.has(this.key) || BRIEF.has(key) ? 9 : i.scene && RESTS.has(i.scene.clip) && RESTS.has(this.key.slice(2)) ? CALM : scene ? 28 : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : f.state === 'LAUNCHED' && this.state === 'GRABBED' ? 14 : SETTLE[f.state] ?? 8;
+      settle = i.scene && FLUNG[i.scene.clip] ? 9 : BRIEF.has(this.key) || BRIEF.has(key) ? 9 : i.scene && RESTS.has(i.scene.clip) && RESTS.has(this.key.slice(2)) ? (lays ? LAYING.rest : CALM) : scene ? (lays ? LAYING.scene : 28) : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : f.state === 'LAUNCHED' && this.state === 'GRABBED' ? 14 : SETTLE[f.state] ?? 8;
       if (f.state === 'HITSTUN') this.stunLen = Math.max(8, f.stun + f.sf);
       if (f.state === 'LAUNCHED') this.takeOff(f);
       if (f.state === 'KNOCKDOWN') { this.risen = 0; if (this.state === 'LAUNCHED') this.reflex.nod(260); }
@@ -204,7 +210,7 @@ export class Animator {
     }
     // an attack that breaks off skips what would have come
     if (!fresh && !i.scene && f.state === 'ATTACKING' && f.mf > this.lastMf + 12) this.restart = 12;
-    this.lastSf = f.sf; this.lastMf = f.mf;
+    this.lastSf = f.sf; this.lastMf = f.mf; this.lastFrame = i.scene?.frame ?? 0;
     const hurt = !i.scene && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN'), passed = clamp((i.time - this.lastTime) * 60, 0, 4);
     this.lastTime = i.time;
     if (fresh || !hurt) this.ahead = 0;
