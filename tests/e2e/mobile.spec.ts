@@ -133,3 +133,21 @@ test('phone: footer stays compact but keeps Feedback, Hinweise and version', asy
   await expect(page.getByText(/Version 0\./)).toBeVisible();
   await expect(page.locator('.menu-hints')).toBeHidden();
 });
+
+test('phone held sideways: the editor of the story figure shows that there is more to choose', async ({ page }) => {
+  await open(page, { graphics: { quality: 'LOW', reducedMotion: true } }, { path: '#/story', shows: 'story-editor' });
+  for (const [width, height] of [[844, 390], [740, 340]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('.se-controls')!.getBoundingClientRect(), rows = [...document.querySelectorAll('.se-controls > .se-row')].map((e) => e.getBoundingClientRect());
+      return { whole: rows.filter((r) => r.bottom <= box.bottom).length, cut: rows.some((r) => r.top < box.bottom && r.bottom > box.bottom) || rows.at(-1)!.bottom <= box.bottom, start: document.querySelector('.se-start')!.getBoundingClientRect().bottom <= innerHeight };
+    });
+    expect(seen.whole, `${width} × ${height}: Zeilen unter Vorlage und Name`).toBeGreaterThanOrEqual(2);
+    expect(seen.start, `${width} × ${height}: Startknopf im Bild`).toBe(true);
+  }
+  // the last row can be reached
+  await page.locator('.se-controls > .se-row').last().scrollIntoViewIfNeeded();
+  await page.getByRole('group', { name: 'Outfit-Farbe' }).getByRole('button', { name: 'Petrol' }).click();
+  await expect(page.getByRole('group', { name: 'Outfit-Farbe' }).getByRole('button', { name: 'Petrol' })).toHaveAttribute('aria-pressed', 'true');
+});

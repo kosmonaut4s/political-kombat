@@ -35,6 +35,8 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   expect(await page.evaluate(() => document.activeElement?.textContent)).not.toBe(second);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeHidden();
+  // a page that is still loading does not hear the key
+  await expect(page.getByRole('button', { name: /zurück/i }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('menu')).toBeVisible();
 });

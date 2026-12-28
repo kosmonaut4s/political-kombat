@@ -78,7 +78,7 @@ export function MainMenu() {
   };
   const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), activating = useRef(false), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
   useEffect(() => { fxRef.current?.transfer(prevSel.current, sel); prevSel.current = sel; }, [sel]);
-  // whoever has left the menu meanwhile is not pulled out of the next screen
+  // whoever has chosen something else meanwhile is not pulled out of it
   const timers = useRef<number[]>([]);
   useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = []; }, []);
   // A confirmed item meets the real actions here. Buttons call this directly, so
@@ -107,8 +107,10 @@ export function MainMenu() {
     // FIGHT keeps the stage until the shockwave has played out; the rest move at once.
     // The safety timer guarantees navigation even if the first attempt throws.
     let navigated = false;
+    const from = location.href;
     const navigate = () => {
-      if (navigated) return;
+      // the address changes at once, the menu itself goes only when the next screen has been drawn: on a slow machine that takes longer than this timer
+      if (navigated || location.href !== from) return;
       navigated = true;
       try { open(ITEMS[i].to); } catch { activating.current = false; setPress(-1); }
     };

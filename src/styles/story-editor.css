@@ -74,4 +74,17 @@
   .se-header { padding:.55rem .9rem .4rem; }
   .se-header p { margin-top:.25rem; }
 }
-@media(max-height:530px) and (min-aspect-ratio:1/1) { .se-nav { min-height:33px; } .se-nav button { padding:.33rem .55rem; } .se-header { padding:.5rem 1.2rem .38rem; } .se-header h1 { font-size:1.75rem; } .se-header p { margin-top:.22rem; } .se-start { min-height:36px; } }
+@media(max-height:530px) and (min-aspect-ratio:1/1) {
+  .se-page { padding-bottom:max(.4rem,var(--safe-b)); }
+  .se-nav { min-height:33px; } .se-nav button { padding:.33rem .55rem; }
+  .se-layout { padding-top:.4rem; }
+  .se-header { padding:.35rem 1.2rem .25rem; } .se-header h1 { font-size:1.35rem; }
+  .se-header p, .se-note[data-saved=true], .se-template-box > .label { display:none; }
+  /* the templates become plain buttons: at this height the names would cover the faces anyway */
+  .se-templates { margin:0 0 .3rem; } .se-templates button { height:32px; } .se-templates img { display:none; }
+  .se-templates span { inset:0; display:grid; place-items:center; padding:0; background:none; }
+  .se-row { min-height:34px; margin-top:.18rem; }
+  /* the lower edge fades out, so it shows that there is more below */
+  .se-controls { padding-top:.35rem; padding-bottom:20px; mask-image:linear-gradient(#000 calc(100% - 22px),#0003); }
+  .se-start { min-height:34px; font-size:1.3rem; } .se-footer { padding-block:.3rem .35rem; }
+}

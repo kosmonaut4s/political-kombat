@@ -50,9 +50,9 @@ export class HudController {
     else e.dataset.state = value;
   }
 
-  /** `sure`: online, the frames that have become final. Only they count for the statistics, so that both sides read the same numbers. */
-  update(s: MatchState, events: SimEvent[], sure: readonly Settled[] = [{ state: s, events }]) {
-    for (const q of sure) for (const e of q.events) this.tally(e, q.state);
+  /** `sure`: online, the frames that have become final. Only they count for the statistics, so that both sides read the same numbers. It has to be named even where there is no such thing: left out by accident, nobody would notice. */
+  update(s: MatchState, events: SimEvent[], sure: readonly Settled[] | undefined) {
+    for (const q of sure ?? [{ state: s, events }]) for (const e of q.events) this.tally(e, q.state);
     for (const e of events) this.event(e, s);
     for (const i of [0, 1] as const) {
       const f = s.f[i], hp = f.hp / f.maxHp;

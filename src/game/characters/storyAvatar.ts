@@ -1,5 +1,5 @@
 import { asObject, asOneOf } from '@/services/storage';
-import { rising, rush, spin } from './specials';
+import { ender, rising, rush, spin } from './specials';
 import type { CharacterConfig, CharacterLook } from './types';
 
 export const STORY_HERO = 'storyhero';
@@ -7,6 +7,8 @@ export const BODIES = ['male', 'female'] as const;
 export const FACES = ['Oval', 'Markant', 'Rund'] as const;
 export const HAIR = ['short01', 'short04', 'afro01', 'bob01', 'ponytail01', null] as const;
 export const HAIR_NAMES = ['Kurz', 'Seitenscheitel', 'Afro', 'Bob', 'Pferdeschwanz', 'Rasiert'] as const;
+/** What the editor offers. The afro lies on the head like a cap full of holes and stays out until there is a usable model; the numbers of the others are stored with the figures and must not move. */
+export const HAIR_OFFERED = [0, 1, 3, 4, 5] as const;
 export const CUTS = ['Anzug', 'Freizeit', 'Sport'] as const;
 export const HAIR_COLORS = [['Schwarz', '#282223'], ['Braun', '#69432b'], ['Kupfer', '#a54e29'], ['Blond', '#d5b079'], ['Silber', '#d8d5d1']] as const;
 export const SKIN_COLORS = [
@@ -25,17 +27,20 @@ export interface StoryAvatar {
 }
 export const DEFAULT_AVATAR: StoryAvatar = { body: 'male', name: 'Alex', face: 0, hair: 0, hairColor: 1, skin: 0, cut: 0, outfitColor: 0 };
 const idx = (v: unknown, n: number, fallback: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? v : fallback;
+/** Joins two signs to one: part of many emojis and of Persian or Hindi names. All other invisible signs are taken out, some of them turn the writing direction around. */
+const JOINER = /[\u200c\u200d]/g;
+const visible = (name: string) => name.replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === '\u200c' || c === '\u200d' ? c : ''));
 export function sanitizeAvatar(value: unknown): StoryAvatar {
   const v = asObject(value), d = DEFAULT_AVATAR;
   return {
     body: asOneOf(v.body, BODIES, d.body),
-    name: typeof v.name === 'string' ? [...v.name.replace(/[\p{Cc}\p{Cf}]/gu, '')].slice(0, NAME_MAX).join('') : d.name,
-    face: idx(v.face, FACES.length, d.face), hair: idx(v.hair, HAIR.length, d.hair),
+    name: typeof v.name === 'string' ? [...visible(v.name)].slice(0, NAME_MAX).join('') : d.name,
+    face: idx(v.face, FACES.length, d.face), hair: asOneOf(v.hair, HAIR_OFFERED, d.hair as 0),
     hairColor: idx(v.hairColor, HAIR_COLORS.length, d.hairColor), skin: idx(v.skin, SKIN_COLORS.length, d.skin),
     cut: idx(v.cut, CUTS.length, d.cut), outfitColor: idx(v.outfitColor, OUTFIT_COLORS.length, d.outfitColor),
   };
 }
-export const avatarName = (a: StoryAvatar) => a.name.trim() || DEFAULT_AVATAR.name;
+export const avatarName = (a: StoryAvatar) => (a.name.replace(JOINER, '').trim() ? a.name.trim() : DEFAULT_AVATAR.name);
 export const appearance = (a: StoryAvatar) => [a.body, a.face, a.hair, a.hairColor, a.skin, a.cut, a.outfitColor].join(':');
 
 export function avatarConfig(a: StoryAvatar): CharacterConfig & { look: CharacterLook } {
@@ -52,7 +57,11 @@ export function avatarConfig(a: StoryAvatar): CharacterConfig & { look: Characte
       spin({ slot: 1, name: 'Drehtritt', info: 'Ein weiter Rundumtritt', cost: 23, fx: 'wind', look: 'spiral', dmg: 106 }),
       rising({ slot: 2, name: 'Aufwärtshaken', info: 'Hebt die Gegenseite in die Luft', cost: 24, fx: 'shock', look: 'riposte', dmg: 110 }),
     ],
-    combos: [],
+    combos: [
+      { id: 'v1', name: 'Wortmeldung', seq: ['LP', 'LP', 'HP'], ender: ender('v1', 'Wortmeldung', 'hook', { dmg: 88, look: 'splitter' }) },
+      { id: 'v2', name: 'Spurensuche', seq: ['LP', 'LK', 'HP'], ender: ender('v2', 'Spurensuche', 'uppercut', { dmg: 86, launch: 0.165, look: 'kalkuel' }) },
+      { id: 'v3', name: 'Kurzer Dienstweg', seq: ['LK', 'LP', 'HK'] },
+    ],
     finishers: [{ id: 'schlusspunkt', name: 'Schlusspunkt', kind: 'blast', color: '#e9af58', look: 'urknall' }],
     stance: 'guard', temper: 'steady', intro: 'fistup', victory: 'cheer', defeat: 'kneel',
   };

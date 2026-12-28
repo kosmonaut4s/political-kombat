@@ -94,10 +94,10 @@ function Fight({ config }: { config: FightConfig }) {
           finisherNames: [chars[0].finishers.map((f) => f.name), chars[1].finishers.map((f) => f.name)], hint: (p) => hint.current(p), great: (p) => great.current(p), training, reduced: g.graphics.reducedMotion,
         });
         s.observer = {
-          onFrame: (st, ev) => {
+          onFrame: (st, ev, sure) => {
             setPhase((old) => (old === st.phase ? old : st.phase));
             setUltReady((old) => { const ready = st.f[localSide].energy >= ULT_COST; return old === ready ? old : ready; });
-            ctrl!.update(st, ev);
+            ctrl!.update(st, ev, sure);
             feed.current?.onFrame(s, ev);
             if (fps.current && st.frame % 30 === 0) { const f = gr.frameStats(); fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k`; }
           },

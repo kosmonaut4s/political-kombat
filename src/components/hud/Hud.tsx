@@ -47,7 +47,7 @@ export function Hud({ place, skip, ref, chars, names, rounds, free, touch, label
       {([0, 1] as const).map((i) => <div key={i} className="hud-toast title" data-side={i} data-hud={`toast${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties} />)}
       {([0, 1] as const).map((i) => (
         <div key={i} className="hud-intro" data-side={i} data-hud={`intro${i}`} data-state="off" style={{ '--accent': chars[i].accent } as React.CSSProperties}>
-          <div className="title metal">{names[i]}</div><div className="label">{boss[i] && <b className="hud-bosstag">Boss</b>}{t(chars[i].tagline)}</div>
+          <div className="title metal" style={{ '--len': names[i].length } as React.CSSProperties}>{names[i]}</div><div className="label">{boss[i] && <b className="hud-bosstag">Boss</b>}{t(chars[i].tagline)}</div>
         </div>
       ))}
       <div className="hud-place" data-hud="place" data-state="off"><div className="title metal">{t(place.name)}</div><div className="label">{t(place.place)}</div></div>
