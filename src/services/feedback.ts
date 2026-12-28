@@ -10,7 +10,7 @@ export interface FeedbackItem { id: string; category: string; text: string; lang
 export interface GameStats {
   visits: number; fights: number; onlineRooms: number; fighters: Record<string, number>;
   days: Record<string, { visits: number; fights: number; onlineRooms: number; uniqueVisitors?: number }>;
-  visitsToday?: number; visits7d?: number; uniqueVisitors?: number; uniqueToday?: number; unique7d?: number;
+  likes?: number; visitsToday?: number; visits7d?: number; uniqueVisitors?: number; uniqueToday?: number; unique7d?: number;
 }
 export interface AdminStatus { ok: boolean; serverVersion: string; uptimeSeconds: number; rooms: number; feedback: number; feedbackNew: number; now: string }
 

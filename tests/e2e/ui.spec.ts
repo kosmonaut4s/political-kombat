@@ -24,12 +24,17 @@ test('arrow keys stay in the field somebody is writing in', async ({ page }) => 
   await expect(code).not.toBeFocused();
 });
 
-test('whoever has left the menu is not pulled into the fight', async ({ page }) => {
+test('whoever has left the menu is not pulled into the fight, not even while the next page is still loading', async ({ page }) => {
   await open(page);
   await menu(page);
-  await page.evaluate(() => { document.querySelector<HTMLElement>('.menu-row')!.click(); location.hash = '#/feedback'; });
+  // the editor is loaded when it is needed; here it takes longer than the shockwave after the click on Fight
+  await page.route(/StoryEditor/, async (r) => { await new Promise((done) => setTimeout(done, 1300)); await r.continue(); });
+  await page.evaluate(() => { document.querySelector<HTMLElement>('.menu-row')!.click(); location.hash = '#/story/figur'; });
   await page.waitForTimeout(900);
-  expect(await page.evaluate(() => location.hash)).toBe('#/feedback');
+  await expect(page.getByTestId('menu'), 'das Menü wartet noch auf die Seite').toBeVisible();
+  await expect(page.getByTestId('story-editor')).toBeVisible();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => location.hash)).toBe('#/story/figur');
 });
 
 test('a figure chosen at random with the key is the one that Enter confirms', async ({ page }) => {
@@ -89,4 +94,51 @@ test('an announcement does not take the place of the satire notice', async ({ pa
   await menu(page);
   await expect(page.getByText('Heute Abend Turnier')).toBeVisible();
   await expect(page.getByText('Fiktive politische Satire')).toBeVisible();
+});
+
+test('everything the game keeps in the browser can be deleted', async ({ page }) => {
+  await open(page);
+  await menu(page);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('pk-visitor'))).not.toBeNull();
+  await page.evaluate(() => { localStorage.setItem('political-kombat/online-name', 'Anna'); localStorage.setItem('fremd', '1'); location.hash = '#/einstellungen'; });
+  await page.getByRole('button', { name: 'Alle Daten löschen' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('political-kombat/online-name')), 'erst nach der Rückfrage').toBe('Anna');
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Wirklich löschen' }).click()]);
+  // the settings are written again by the test itself, before the page starts; the opening of the menu has not been played with reduced motion
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^(political-kombat\/|pk-)/.test(k)).sort())).toEqual(['political-kombat/settings/1']);
+  expect(await page.evaluate(() => localStorage.getItem('fremd'))).toBe('1');
+});
+
+test('admin: long messages stay in their place, deleting asks first, times go out in UTC', async ({ page }) => {
+  await open(page);
+  const sent: { method: string; path: string; body: string | null }[] = [];
+  await page.route(/^http:\/\/localhost:8080\/admin\//, async (r) => {
+    const q = r.request(), path = new URL(q.url()).pathname, head = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
+    if (q.method() === 'OPTIONS') { await r.fulfill({ status: 204, headers: head }); return; }
+    if (q.method() !== 'GET') sent.push({ method: q.method(), path, body: q.postData() });
+    const json = path === '/admin/login' ? { ok: true, token: '1.x' }
+      : path === '/admin/feedback' ? { items: [{ id: 'a', category: 'bug', text: 'W'.repeat(1000), lang: 'de', version: '0', at: '2026-12-28T10:00:00Z', status: 'new' }, { id: 'b', category: 'add', text: 'z\n'.repeat(500), lang: 'de', version: '0', at: '2026-12-28T10:00:00Z', status: 'new' }] }
+      : path === '/admin/config' ? { config: { announcement: 'x', announcementFrom: '2026-12-28T09:00:00.000Z', announcementUntil: '' } } : { ok: true, stats: { visits: 1, fights: 1, onlineRooms: 0, likes: 7, fighters: {}, days: {} } };
+    await r.fulfill({ status: 200, headers: head, json });
+  });
+  await page.evaluate(() => { location.hash = '#/admin'; });
+  await page.getByLabel(/passwort/i).fill('x');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByText('Feedback (2)')).toBeVisible();
+  expect(await page.evaluate(() => { const s = [...document.querySelectorAll<HTMLElement>('.scroll')].find((e) => e.textContent!.includes('Feedback (2)'))!; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('p.whitespace-pre-wrap')].map((e) => e.offsetHeight <= 240))).toEqual([true, true]);
+  // what somebody is just writing into the form is still there after a message has been deleted
+  await page.locator('input[maxlength="280"]').first().fill('Halb getippt');
+  const del = page.getByRole('button', { name: 'Löschen', exact: true });
+  await del.first().click();
+  expect(sent.filter((q) => q.method === 'DELETE')).toEqual([]);
+  await page.getByRole('button', { name: 'Wirklich löschen' }).click();
+  await expect.poll(() => sent.filter((q) => q.method === 'DELETE').map((q) => q.path)).toEqual(['/admin/feedback/a']);
+  await page.waitForTimeout(300);
+  await expect(page.locator('input[maxlength="280"]').first()).toHaveValue('Halb getippt');
+  const from = page.getByLabel('Ankündigung ab');
+  expect(await from.inputValue()).toBe(await page.evaluate(() => { const d = new Date('2026-12-28T09:00:00Z'); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }));
+  await from.fill('2026-12-31T20:15');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(() => sent.filter((q) => q.path === '/admin/config').map((q) => (JSON.parse(q.body!) as { announcementFrom: string }).announcementFrom)).toEqual([await page.evaluate(() => new Date('2026-12-31T20:15').toISOString())]);
 });

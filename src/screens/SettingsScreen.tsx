@@ -11,6 +11,7 @@ import type { QualitySetting } from '@/game/rendering/quality';
 import { announce, announcerAvailable } from '@/services/announcer';
 import { useMedia } from '@/hooks/useMedia';
 import { useMusic } from '@/hooks/useMusic';
+import { eraseAll } from '@/services/storage';
 import { useProgress } from '@/store/progress';
 import { type LiveMenuSetting, useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
@@ -131,13 +132,19 @@ function Rules() {
   );
 }
 
+/** Only on the page of the settings, not in the pause menu: the game starts anew afterwards. */
+function Erase() {
+  const [sure, setSure] = useState(false), t = useT();
+  return <Field label="Alle Daten" hint="Löscht Einstellungen, Spielstand, Story-Figur, Online-Name, die Kennung der Besucherzählung und den Zugang zu Deinen Nachrichten aus diesem Browser. Das Spiel startet danach neu."><button type="button" className="btn" onClick={() => { if (!sure) { setSure(true); return; } eraseAll(); location.reload(); }}>{t(sure ? 'Wirklich löschen' : 'Alle Daten löschen')}</button></Field>;
+}
+
 export function SettingsScreen() {
   const go = useNavigate(), narrow = useMedia('(max-width: 640px)');
   useMusic('menu');
   return (
     <Screen title="Settings" sub="Geschäftsordnung" onBack={useCallback(() => void go('/menue'), [go])}>
       <Backdrop dim mood="quiet" />
-      <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14"><div className={`sheet max-w-4xl ${narrow ? 'p-3' : 'p-6'}`}><SettingsPanel /></div></div>
+      <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14"><div className={`sheet max-w-4xl ${narrow ? 'p-3' : 'p-6'}`}><SettingsPanel /><div className="mt-6 border-t border-edge pt-2"><Erase /></div></div></div>
     </Screen>
   );
 }

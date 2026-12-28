@@ -38,6 +38,9 @@ curl http://localhost:8080/health
 | ----------------- | ------- | ------- |
 | `PORT`            | `8080`  | Port to listen on (host is always `0.0.0.0`). |
 | `ALLOWED_ORIGINS` | unset   | Comma-separated exact origins allowed to open a WebSocket, e.g. `https://pk.pixelmine.online`. Unset means **allow all origins** — fine for local development, not for production. |
+| `DATA_DIR`        | unset   | Folder for `feedback.json` (messages, admin settings, counters). `fly.toml` sets it to the volume `/data`. Unset, or when the folder cannot be written, everything stays in memory and is gone after a restart; `/admin/status` then says so in `storage`. |
+| `ADMIN_PASSWORD`  | unset   | Password of the admin page, or `ADMIN_PASSWORD_HASH` (`salt:hex`, scrypt) in its place. Only ever as a Fly secret. Unset: nobody can log in. |
+| `ADMIN_SECRET`    | random  | Signs the log-in tokens. Unset means a new one at every start, which ends all sessions. |
 | `ALLOW_NO_ORIGIN` | unset   | Set to `1` to also accept connections without an `Origin` header (non-browser clients, e.g. tests or a native build) when `ALLOWED_ORIGINS` is set. Browsers always send an origin, so leave this unset in production unless you know you need it. |
 
 ## Deploy on Fly.io
@@ -90,7 +93,8 @@ Every client message is validated field by field; unknown or malformed
 messages get an `error` reply, and the connection is closed after 5 bad
 messages. Rate limits per connection: `input` 180/sec (excess dropped
 silently), everything else 20/sec (excess → `error` `rate`, repeated abuse
-closes the connection).
+closes the connection). Per address: at most 40 open connections (the next one
+is closed with 1008) and 30 wrong room codes a minute (then `error` `rate`).
 
 Client → server:
 
@@ -112,6 +116,12 @@ Client → server:
 capped at 20 characters, and defaults to `Spieler` when empty. `fighter`
 must match `^[\w-]{1,24}$` (the client validates against the real roster),
 `outfit` is an integer 0–7, `build` a word of at most 24 characters.
+
+`build` ends in `-` and eight hex digits, a fingerprint of everything the
+simulation computes with. When both players send one and they differ, `join`
+is answered with `error` `version`: two versions with different rules would
+show each side a different fight. Clients without a fingerprint (up to 0.7.9)
+are let in as before.
 
 Server → client:
 
@@ -145,5 +155,26 @@ socket every 30 seconds and terminates unresponsive ones.
   a non-browser client and create/join rooms if they know a code. Room codes
   (6 chars from a 31-character alphabet) are the only access control for a
   private room; treat them like a shared password for the match.
-- There are no accounts and no stored data: rooms exist only in memory and
-  vanish on restart.
+- There are no accounts. Rooms exist only in memory and vanish on restart;
+  names, inputs and results of fights are never stored.
+- What is stored lies in `DATA_DIR/feedback.json`: messages until the operator
+  deletes them, the settings of the admin page, counters, and salted hashes of
+  random visitor tokens (by day for 60 days, for the total without a limit).
+- IP addresses are only kept in memory, against misuse, and are gone a little
+  over an hour after the last request. Behind Fly's proxy the server believes
+  `Fly-Client-IP` and nothing else: `X-Forwarded-For` begins with whatever the
+  caller has written there.
+- The container starts as root only to hand a fresh volume over to the user
+  `node`, and goes on as `node`.
+
+## Messages, settings, counters (HTTP)
+
+| Path | Purpose |
+| ---- | ------- |
+| `GET /config` | announcement, maintenance note and switches for the main menu |
+| `POST /feedback`, `GET /feedback/:id` | leave a message, look for the reply to one's own. At most 1000 messages are kept: done ones make room, open ones never do (then `503` `full`). A like without text only raises a counter |
+| `POST /stats` | `visit` or `fight` |
+| `POST /admin/login` | ten attempts per address and hour, then `429` |
+| `/admin/feedback`, `/admin/config`, `/admin/stats`, `/admin/status`, `/admin/export` | the admin page, only with a token from the log-in (`Authorization: Bearer …`) |
+
+How to set this up is described in [ADMIN.md](../ADMIN.md) (German).

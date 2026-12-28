@@ -65,6 +65,7 @@ Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
 | `assets/audio/*` (58 MP3: Instrumente der Musik, Geräusche, Orte, Rufe) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
+| `brand/fight-impact.wav.b64` (Build erzeugt `assets/audio/fight-impact.<hash>.wav`), Einschlag nach dem Druck auf „Fight“ | am 27.12.2026 vom Projektinhaber zusammen mit dem Prototyp der Menüleiste geliefert | nicht dokumentiert, siehe „Offene Punkte“ | keine |
 
 ## Menübilder und Symbole
 
@@ -73,7 +74,7 @@ Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 | `assets/ui/*` (Porträts, Arenen, Titelbild, Figurengruppen `cast_bosses` und `cast_group`) | Aufnahmen aus dem eigenen Spiel, `npm run assets:previews` | eigener Inhalt, abgebildete Figuren wie oben |
 | `brand/logo.png.b64` (Build erzeugt `assets/ui/logo.<hash>.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldene Faust, rote Sprechblase mit Parlamentsgebäude, Schriftzug „POLITICAL KOMBAT“); als transparent ausgeschnittenes PNG (ohne Hintergrund) im Spiel eingesetzt | eigener Inhalt, KI-Werkzeug und dessen Bedingungen wie bei den Figurenmodellen noch zu dokumentieren |
 | `brand/logo-wide.png.b64` (Build erzeugt `assets/ui/logo-wide.<hash>.png`) | KI-generiert am 27.12.2026, breite Banner-Fassung des Logos (Parlament und goldene Faust links, Schriftzug in einer Zeile); schwarz ausgeschnitten als transparentes PNG, kleines Eck-Logo im Hauptmenü | eigener Inhalt, KI-Werkzeug wie oben |
-| `brand/icon-*.png.b64` (Build erzeugt `icons/*.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldenes P, rotes K, gelber Blitz auf Schwarz); weiße Ecken schwarz gefüllt, daraus 192/512/maskable/Apple-Touch/Favicon erzeugt. Ersetzt die selbst gezeichneten Symbole aus `tools/render-icons.mjs` | eigener Inhalt, KI-Werkzeug wie oben |
+| `brand/icon-*.png.b64` (Build erzeugt `icons/*.png`) | KI-generiert am 27.12.2026, vom Projektinhaber aus drei Entwürfen ausgewählt (goldenes P, rotes K, gelber Blitz auf Schwarz); weiße Ecken schwarz gefüllt, daraus 192/512/maskable/Apple-Touch/Favicon erzeugt. Ersetzt die bis 0.5.3 selbst gezeichneten Symbole | eigener Inhalt, KI-Werkzeug wie oben |
 
 Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung, Spezialangriffe, Effekte und Seitenaufbau. Sie sind weder im Spiel noch im Repository enthalten.
 
@@ -87,6 +88,7 @@ Die vom Projektinhaber geschickten Bilder dienten nur als Vorlage für Kleidung,
 | Effekte der Angriffe und Schlussworte | `src/game/effects/skills`, selbst geschrieben. Kanzlerblock, Grüner Wirbel, Schwarzfels-Schlag und Kanzler-Konter (`given.ts`) übernehmen Farben, Abfolge und Größen aus zwei Programmdateien, die der Projektinhaber am 24.12.2026 geliefert hat (`political-skills-world-vfx.mjs`, `political-vfx-primitives.mjs`). Die Dateien selbst liegen nicht im Repository |
 | 16 Skills und Ultimates | `src/game/effects/world`, nach TypeScript übertragen aus dem Effektlabor V5, das der Projektinhaber am 24.12.2026 geliefert hat (`political-*-vfx.mjs`, `political-ultimate-props.mjs`, Shader und Requisiten). Der Adler darin ist eine freie Lichtfigur, nicht das Bundeswappen. Die Dateien selbst liegen nicht im Repository |
 | Menü, Kampfeinstieg, Finale, Figurenvorstellung, Story-Szenen samt Requisiten | `src/game/cinematic`, `src/game/modes/scenes.ts`, selbst geschrieben, in Echtzeit aus den Figuren und Arenen des Spiels |
+| 3D-Menüleiste samt Einblendung, Lichtspur, Schockwelle und Funken | `src/components/ui/MenuHud.tsx`, nach TypeScript übertragen aus einem Prototyp, den der Projektinhaber am 27.12.2026 geliefert hat (`political-kombat-hud.html`, `.css`, `.mjs`, aus seinem Meshy-Projekt). Titel, Statuszeile und Wiederholknopf daraus wurden nicht übernommen, ebenso wenig die mitgelieferten three.js-Dateien: Das Spiel nutzt seine eigene three-Fassung (MIT) |
 | Musik (Ablauf), Mischung und Hall; jeder Klang auch dann, wenn seine Datei nicht ankommt | `src/game/audio` |
 | Ansagen und Erzähler der Story | Sprachausgabe des Geräts, sofern eingeschaltet; keine Stimme einer realen Person |
 
@@ -105,11 +107,10 @@ Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md`
 | --- | --- |
 | KI-Werkzeug der fünfzehn 3D-Modelle (Ersteller: Projektinhaber selbst, mit KI-Unterstützung, Angabe 27.12.2026) | Werkzeug und dessen Nutzungsbedingungen (v. a. kommerziell) noch zu dokumentieren |
 | Urheber der gelieferten Effekt-Dateien | vom Projektinhaber zu bestätigen |
+| Einschlagklang `fight-impact.wav` und Prototyp der Menüleiste (Meshy) | woher der Klang stammt und was die Bedingungen von Meshy erlauben, ist vom Projektinhaber zu belegen |
+| KI-Werkzeug von Logo und App-Symbol | Werkzeug und Nutzungsbedingungen noch zu dokumentieren |
 | Recht am eigenen Bild und Namensrecht der fünfzehn Personen, bei dreien auch nach ausländischem Recht | nicht geklärt |
 | Bedingungen der Bewegungsdaten | vor einer Vermarktung mit dem aktuellen Text auf mocap.cs.cmu.edu abgleichen |
 | Markenprüfung „Political Kombat“ | nicht erfolgt |
 | Lizenz des eigenen Codes | nicht festgelegt, bis dahin alle Rechte vorbehalten |
 | Von Hand gefertigte Figurenmodelle | nicht vorhanden |
-
-- Meshy HUD prototype (political-kombat-hud.html/.css/.mjs, Papa's Meshy project, 2026-12-27): 0.6.15 adapted its effects; 0.6.16 integrates its 3D geometry/intro/trail/shockwave/sparks, rebuilt in TypeScript on the project's three.js 0.188 (uploaded three.core.js/three.module.js not vendored; three.js is MIT, see LICENSE.bin). Demo title/status/replay button omitted.
-- fight-impact.wav (Meshy HUD prototype, Papa supplied 2026-12-27): FIGHT confirm impact sound, stored as brand/fight-impact.wav.b64, emitted hashed as assets/audio/fight-impact.<hash>.wav.

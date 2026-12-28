@@ -8,13 +8,16 @@ import { FIGHTERS } from './validate.js';
 export const CATEGORIES = ['add', 'remove', 'bug', 'like'];
 const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
 export const STATUSES = ['new', 'doing', 'done'];
-const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, fighters: {}, days: {}, uniqueHashes: [] });
+const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, likes: 0, fighters: {}, days: {}, uniqueHashes: [] });
 /** The visitors of all time are remembered up to this many, so that nobody can fill the disk with invented ones. */
 const MAX_UNIQUE = 200_000;
+/** Messages that are kept. When there are more, those that are done make room; one that is still waiting for an answer never does. */
+const MAX_ITEMS = 1000;
 /** Counters are written to disk at most this often, everything else at once. */
 const SAVE_EVERY_MS = 5000;
 const MAX_BODY = 16_384;
 const HOUR = 3600_000;
+const SWEEP_MS = 5 * 60_000;
 const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 export function hashPassword(password, salt = randomUUID()) {
@@ -77,7 +80,18 @@ export class FeedbackStore {
   }
   /** Writes what is still waiting; for the end of the program. */
   flush() { if (this.timer) this.save(); }
-  add(item) { this.data.items.unshift(item); this.data.items = this.data.items.slice(0, 1000); this.save(); return item; }
+  /** null when there is no room left */
+  add(item) {
+    const all = this.data.items;
+    if (all.length >= MAX_ITEMS) {
+      const old = all.findLastIndex((i) => i.status === 'done' || !i.text);
+      if (old < 0) return null;
+      all.splice(old, 1);
+    }
+    all.unshift(item); this.save(); return item;
+  }
+  /** A heart without a word needs no answer. As messages, a thousand of them would push out everything people have written. */
+  like() { this.data.stats.likes += 1; this.saveSoon(); }
   remove(id) { const n = this.data.items.length; this.data.items = this.data.items.filter((i) => i.id !== id); this.save(); return this.data.items.length < n; }
   setConfig(patch) {
     const c = this.data.config;
@@ -129,7 +143,7 @@ export class FeedbackStore {
     const days = {};
     for (const [k, v] of Object.entries(st.days)) days[k] = { visits: v.visits || 0, fights: v.fights || 0, onlineRooms: v.onlineRooms || 0, uniqueVisitors: (v.uniqueHashes || []).length };
     return {
-      visits: st.visits, fights: st.fights, onlineRooms: st.onlineRooms, fighters: st.fighters, days,
+      visits: st.visits, fights: st.fights, onlineRooms: st.onlineRooms, likes: st.likes, fighters: st.fighters, days,
       visitsToday: sum([dayKey(nowMs)], 'visits'), visits7d: sum(last7, 'visits'),
       uniqueVisitors: st.uniqueHashes.length, uniqueToday: uniqueIn([dayKey(nowMs)]), unique7d: uniqueIn(last7),
     };
@@ -141,10 +155,11 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
   // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
   const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
   const hits = new Map(); // ip -> timestamps (feedback + login)
-  let swept = now();
+  // addresses are only there against misuse: an hour after the last request nothing of them is left, whether anybody comes by or not
+  const sweep = () => { const t = now(); for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); };
+  setInterval(sweep, SWEEP_MS).unref();
   const limited = (ip, max) => {
     const t = now();
-    if (t - swept > HOUR) { swept = t; for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); }
     const list = (hits.get(ip) || []).filter((x) => t - x < HOUR), over = list.length >= max;
     if (!over) list.push(t);
     hits.set(ip, list);
@@ -213,9 +228,11 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       const b = await body(req);
       if (!b || b.website) { json(res, 200, { ok: true }); return true; } // honeypot: silent drop
       const category = CATEGORIES.includes(b.category) ? b.category : null;
-      const text = String(b.text || '').trim().slice(0, 1000);
+      const text = String(b.text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
       if (!category || (category !== 'like' && text.length < 3)) { json(res, 400, { ok: false, error: 'invalid' }); return true; }
+      if (!text) { store.like(); json(res, 201, { ok: true, status: 'new' }); return true; }
       const item = store.add({ id: randomUUID(), category, text, lang: b.lang === 'en' ? 'en' : 'de', version: String(b.version || '').slice(0, 20), at: new Date(now()).toISOString(), status: 'new', reply: '' });
+      if (!item) { json(res, 503, { ok: false, error: 'full' }); return true; }
       json(res, 201, { ok: true, id: item.id, status: 'new' }); return true;
     }
     if (url === '/admin/login' && req.method === 'POST') {

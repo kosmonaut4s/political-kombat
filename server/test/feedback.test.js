@@ -85,6 +85,7 @@ describe('feedback/admin under attack', () => {
 
   it('answers odd paths instead of ending', async () => {
     await withGame({}, async (port) => {
+      assert.equal((await post(port, '/feedback', { category: 'bug', text: 'Knopf kaputt' })).status, 201); // only with a message to compare to is the address taken apart
       for (const path of ['//', '///', '/feedback/%', '/feedback/%E0%A4%A', '/?x=//', '/admin/feedback/%']) assert.ok([401, 404].includes(await raw(port, path)), path);
       const { token } = await (await post(port, '/admin/login', { password: 'test-pw' })).json();
       for (const method of ['DELETE', 'PUT']) assert.ok((await fetch(`http://127.0.0.1:${port}/admin/feedback/%`, { method, headers: { authorization: `Bearer ${token}` }, body: method === 'PUT' ? '{}' : undefined })).status < 500);
@@ -132,6 +133,21 @@ describe('feedback/admin under attack', () => {
       for (const fighter of ['constructor', '__proto__', 'nobody', 'merkel', 'storyhero']) assert.equal((await post(port, '/stats', { event: 'fight', fighter })).status, 200);
       assert.deepEqual({ ...feedbackStore.data.stats.fighters }, { merkel: 1, storyhero: 1 }); assert.equal(feedbackStore.data.stats.fights, 5);
       for (const body of ['null', '[]', '"x"', '{']) assert.ok((await post(port, '/admin/login', body)).status === 401, body);
+    });
+  });
+  it('hearts without a word are counted, and no number of them pushes a message out', async () => {
+    await withGame({}, async (port, { feedbackStore: store }) => {
+      const { id } = await (await post(port, '/feedback', { category: 'bug', text: 'Knopf kaputt\r\n\r\n\r\n\r\n\r\nwirklich' })).json();
+      const r = await post(port, '/feedback', { category: 'like', text: '  ' });
+      assert.equal(r.status, 201); assert.equal((await r.json()).id, undefined);
+      assert.equal(store.publicStats().likes, 1); assert.deepEqual(store.data.items.map((i) => i.text), ['Knopf kaputt\n\nwirklich']);
+      assert.equal((await post(port, '/feedback', { category: 'like', text: 'Der Einzug!' })).status, 201); assert.equal(store.data.items.length, 2);
+      // full: nothing that waits for an answer is given up
+      while (store.data.items.length < 1000) store.data.items.unshift({ id: `x${store.data.items.length}`, category: 'add', text: 'mehr', status: 'new' });
+      assert.equal((await post(port, '/feedback', { category: 'bug', text: 'eins zu viel' })).status, 503);
+      store.update('x500', { status: 'done' });
+      assert.equal((await post(port, '/feedback', { category: 'bug', text: 'passt wieder' })).status, 201);
+      assert.equal(store.data.items.length, 1000); assert.ok(store.data.items.some((i) => i.id === id)); assert.ok(!store.data.items.some((i) => i.id === 'x500'));
     });
   });
   it('does not sign with the password', async () => {

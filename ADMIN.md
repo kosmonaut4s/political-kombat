@@ -1,11 +1,11 @@
-# Feedback & Admin — Einrichtung (einmalig, nur Papa)
+# Feedback & Admin — Einrichtung (einmalig, durch den Projektinhaber)
 
 Spiel: Feedback im Hauptmenü-Footer, Admin unter `https://pk.pixelmine.online/#/admin`
 oder versteckt aus dem Hauptmenü: fünfmal schnell auf das Logo oben links tippen/klicken.
 Server: bestehende Fly-App `political-kombat-online` (Relay), neue Endpunkte
 `/feedback`, `/config`, `/admin/*`. Daten liegen persistent auf einem Fly-Volume.
 
-## Was Papa einmalig tun muss (Passwort nie in Chat/Code)
+## Einmalig zu tun (Passwort nie in Chat/Code)
 1. Volume anlegen (Frankfurt, wie die App):
    `fly volumes create pk_data --region fra --size 1 --app political-kombat-online`
 2. Admin-Passwort als Fly-Secret setzen (eigenes, starkes Passwort wählen):
@@ -23,3 +23,16 @@ Backup: `fly ssh console --app political-kombat-online -C "cat /data/feedback.js
 Statistik (anonyme Summen), Feedback-Status und Antworten, Ankündigungs-Zeitplan,
 Schalter (Feedback/Online/Statistik), Server-Status und Backup-Export im Admin.
 Server neu deployen: im Ordner `server/` `fly deploy --app political-kombat-online`.
+
+## Server 0.3.0 (Spielversion 0.8.0)
+Der Server geht nicht mit dem Spiel online, sondern nur mit `fly deploy`. Bis dahin läuft
+die alte Fassung weiter; das neue Spiel versteht beide. Die neue behebt:
+- Ein einzelner Aufruf mit einer ungültigen Adresse (`//`, `/feedback/%`) beendete den Server und damit alle Online-Kämpfe.
+- Die Sperre nach zehn falschen Passwörtern ließ sich mit einer erfundenen Absenderadresse umgehen.
+- Auf einem frischen Volume durfte der Server nicht schreiben und brach bei der ersten Zählung ab.
+- Tausend leere „Gefällt mir“ löschten alle echten Nachrichten. Sie werden jetzt nur gezählt.
+- Zwei Spielfassungen mit verschiedenen Kampfregeln ließen sich verbinden.
+
+Nach dem Deploy meldet `#/admin` „Server 0.3.0“. Alle Anmeldungen sind danach einmal beendet, wenn
+`ADMIN_SECRET` nicht gesetzt ist. Nachrichten und Zähler bleiben erhalten. Zeiten der Ankündigung
+gelten ab Spielversion 0.8.0 in der eigenen Ortszeit; vorher eingetragene bitte einmal nachsehen.

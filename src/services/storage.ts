@@ -6,6 +6,13 @@ export function writeJson(key: string, value: unknown): boolean {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
+/** Everything the game has put down in this browser, whichever part of it did. The files kept for playing offline stay: they say nothing about anybody. */
+export function eraseAll(): void {
+  for (const open of [() => localStorage, () => sessionStorage]) {
+    try { const s = open(); for (const k of Array.from({ length: s.length }, (_, i) => s.key(i) ?? '')) if (/^(?:political-kombat\/|pk-)/.test(k)) s.removeItem(k); } catch { /* denied: then there is nothing in it either */ }
+  }
+}
+
 // Stored data is input like any other: every field is checked before it is used.
 type Obj = Record<string, unknown>;
 export const asObject = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});

@@ -3,6 +3,8 @@ import { Btn } from '@/game/combat/types';
 import { ACTIONS } from '@/game/input/actions';
 import { InputManager } from '@/game/input/InputManager';
 import { TOUCH_IDS } from '@/game/input/touchLayout';
+import { toLocal, toUtc } from '@/services/localTime';
+import { eraseAll } from '@/services/storage';
 import { sanitizeProgress } from '@/store/progress';
 import { defaultSettings, sanitizeSettings, useSettings } from '@/store/settings';
 
@@ -83,6 +85,29 @@ describe('keys that share a button of the simulation', () => {
     m.setTouch(Btn.BLOCK); m.poll(); m.setTouch(U); expect(m.poll()[0]).toBe(U); m.setTouch(Btn.BLOCK); expect(m.poll()[0]).toBe(Btn.BLOCK); m.setTouch(0); expect(m.poll()[0]).toBe(0);
   });
   it('a menu over the fight gets no presses through', () => { m.listening = false; key('keydown', 'KeyE'); m.listening = true; expect(m.poll()).toEqual([0, 0]); });
+});
+
+describe('erasing everything', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const box = (first: Record<string, string>) => { const m = new Map(Object.entries(first)); return { m, get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, removeItem: (k: string) => { m.delete(k); } }; };
+  it('takes out every entry of the game and nothing of anybody else', () => {
+    const local = box({ 'political-kombat/settings/1': '{}', other: '1', 'political-kombat/progress/1': '{}', 'political-kombat/story-avatar/1': '{}', 'political-kombat/online-name': 'Anna', 'pk-visitor': 'x', 'pk-feedback-receipts': '[]', 'pkw-app': '1' }), session = box({ 'pk-visit': '1', 'pk-admin': 'x', 'political-kombat/reloaded': '1' });
+    vi.stubGlobal('localStorage', local); vi.stubGlobal('sessionStorage', session);
+    eraseAll();
+    expect([...local.m.keys()]).toEqual(['other', 'pkw-app']); expect(session.m.size).toBe(0);
+  });
+  it('does no harm where storage is denied', () => {
+    vi.stubGlobal('localStorage', undefined); vi.stubGlobal('sessionStorage', undefined);
+    expect(eraseAll).not.toThrow();
+  });
+});
+
+describe('times of an announcement', () => {
+  it('go out in UTC and come back as they were entered, in summer and in winter', () => {
+    for (const entered of ['2026-12-28T10:00', '2026-07-01T00:30']) { expect(toUtc(entered)).toBe(new Date(entered).toISOString()); expect(toLocal(toUtc(entered))).toBe(entered); }
+    expect(toUtc('')).toBe(''); expect(toLocal('')).toBe('');
+  });
+  it('without a zone are read the way the server has always read them', () => { expect(toUtc(toLocal('2026-12-28T10:00'))).toBe('2026-12-28T10:00:00.000Z'); });
 });
 
 describe('stored progress', () => {
