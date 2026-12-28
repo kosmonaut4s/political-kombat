@@ -100,3 +100,14 @@ test('phone: main menu labels fit inside their slanted plates', async ({ page })
   });
   expect(out).toEqual([]);
 });
+
+test('phone: footer stays minimal, without Hinweise, satire notice or hints', async ({ page }) => {
+  await page.setViewportSize({ width: 915, height: 412 });
+  await open(page);
+  await page.getByTestId('title').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Feedback' })).toBeVisible();
+  await expect(page.getByText('Fiktive politische Satire')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hinweise und Quellen' })).toBeHidden();
+  await expect(page.locator('.menu-hints')).toBeHidden();
+});
