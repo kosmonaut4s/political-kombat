@@ -83,7 +83,7 @@ test('phone: main menu labels fit inside their slanted plates', async ({ page })
   await open(page);
   await page.getByTestId('title').tap();
   await expect(page.getByTestId('menu')).toBeVisible();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1600); // slide-in and HUD intro finished
   const out = await page.evaluate(() => {
     const bad: string[] = [], range = document.createRange();
     for (const b of document.querySelectorAll('.menu-row')) {
@@ -92,6 +92,9 @@ test('phone: main menu labels fit inside their slanted plates', async ({ page })
       const r = range.getBoundingClientRect();
       // 10px clear of each plate edge, so the slant cannot cut the text
       if (r.left < br.left + 10 || r.right > br.right - 10) bad.push(`${name.textContent}: ${Math.round(r.left - br.left)}..${Math.round(br.right - r.right)}`);
+      // and exactly centred in its plate, not pushed to the right
+      const off = (r.left + r.width / 2) - (br.left + br.width / 2);
+      if (Math.abs(off) > 2) bad.push(`${name.textContent}: Mitte ${Math.round(off)}px daneben`);
     }
     return bad;
   });
