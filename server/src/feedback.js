@@ -1,13 +1,20 @@
 // Feedback + admin: server-side auth, persistent JSON storage on a Fly volume.
 // Secrets come only from env (ADMIN_PASSWORD / ADMIN_PASSWORD_HASH, ADMIN_SECRET).
-import { createHmac, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FIGHTERS } from './validate.js';
 
 export const CATEGORIES = ['add', 'remove', 'bug', 'like'];
 const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
 export const STATUSES = ['new', 'doing', 'done'];
 const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, fighters: {}, days: {}, uniqueHashes: [] });
+/** The visitors of all time are remembered up to this many, so that nobody can fill the disk with invented ones. */
+const MAX_UNIQUE = 200_000;
+/** Counters are written to disk at most this often, everything else at once. */
+const SAVE_EVERY_MS = 5000;
+const MAX_BODY = 16_384;
+const HOUR = 3600_000;
 const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 export function hashPassword(password, salt = randomUUID()) {
@@ -29,6 +36,8 @@ function passwordOk(password, env) {
   return false;
 }
 
+class TooLong extends Error {}
+
 export class FeedbackStore {
   constructor(dir) {
     this.dir = dir || null;
@@ -38,14 +47,30 @@ export class FeedbackStore {
       try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config }, stats: { ...emptyStats(), ...d.stats }, statsSalt: typeof d.statsSalt === 'string' ? d.statsSalt : '' }; } catch { /* keep defaults */ }
     }
     if (!Array.isArray(this.data.stats.uniqueHashes)) this.data.stats.uniqueHashes = [];
+    this.known = new Set(this.data.stats.uniqueHashes);
+    this.timer = null;
+    /** null, or why the last attempt to write failed: a full or read-only disk must not take the online fights down with it */
+    this.failed = null;
   }
   save() {
+    clearTimeout(this.timer); this.timer = null;
     if (!this.file) return;
-    mkdirSync(this.dir, { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.data));
-    renameSync(tmp, this.file);
+    try {
+      mkdirSync(this.dir, { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      writeFileSync(tmp, JSON.stringify(this.data));
+      renameSync(tmp, this.file);
+      this.failed = null;
+    } catch (e) {
+      if (!this.failed) console.error(`feedback: ${this.file} cannot be written, everything stays in memory:`, e.message);
+      this.failed = e.message;
+    }
   }
+  saveSoon() {
+    if (this.file && !this.timer) { this.timer = setTimeout(() => this.save(), SAVE_EVERY_MS); this.timer.unref(); }
+  }
+  /** Writes what is still waiting; for the end of the program. */
+  flush() { if (this.timer) this.save(); }
   add(item) { this.data.items.unshift(item); this.data.items = this.data.items.slice(0, 1000); this.save(); return item; }
   remove(id) { const n = this.data.items.length; this.data.items = this.data.items.filter((i) => i.id !== id); this.save(); return this.data.items.length < n; }
   setConfig(patch) {
@@ -71,7 +96,7 @@ export class FeedbackStore {
   count(event, fighter, nowMs = Date.now(), visitorToken = '') {
     const st = this.data.stats;
     if (event === 'visit') st.visits += 1;
-    else if (event === 'fight') { st.fights += 1; if (fighter) st.fighters[fighter] = (st.fighters[fighter] || 0) + 1; }
+    else if (event === 'fight') { st.fights += 1; if (FIGHTERS.includes(fighter)) st.fighters[fighter] = (st.fighters[fighter] || 0) + 1; }
     else if (event === 'onlineRoom') st.onlineRooms += 1;
     else return false;
     const day = dayKey(nowMs);
@@ -82,12 +107,12 @@ export class FeedbackStore {
     if (event === 'visit' && /^[A-Za-z0-9-]{16,64}$/.test(visitorToken)) {
       if (!this.data.statsSalt) this.data.statsSalt = randomUUID() + randomUUID();
       const hash = createHmac('sha256', this.data.statsSalt).update(visitorToken).digest('hex');
-      if (!st.uniqueHashes.includes(hash)) st.uniqueHashes.push(hash);
-      if (!st.days[day].uniqueHashes.includes(hash)) st.days[day].uniqueHashes.push(hash);
+      if (!this.known.has(hash) && this.known.size < MAX_UNIQUE) { this.known.add(hash); st.uniqueHashes.push(hash); }
+      if (this.known.has(hash) && !st.days[day].uniqueHashes.includes(hash)) st.days[day].uniqueHashes.push(hash);
     }
     const keys = Object.keys(st.days).sort();
     for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete st.days[k];
-    this.save(); return true;
+    this.saveSoon(); return true;
   }
   /** Admin view: totals + unique visitors (today / last 7 days / all time), hashes never leave the server. */
   publicStats(nowMs = Date.now()) {
@@ -105,17 +130,25 @@ export class FeedbackStore {
   }
 }
 
-export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = '0.2.0' } = {}) {
-  const secret = env.ADMIN_SECRET || env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD || '';
+export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = '0.3.0' } = {}) {
+  const ready = Boolean(env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD);
+  // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
+  const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
+  // Fly's proxy writes this header itself. X-Forwarded-For begins with whatever the caller has put there, so everybody could look like somebody else in every request
+  const caller = (req) => (env.FLY_APP_NAME && req.headers['fly-client-ip']) || req.socket.remoteAddress || '?';
   const hits = new Map(); // ip -> timestamps (feedback + login)
+  let swept = now();
   const limited = (ip, max) => {
-    const t = now(), list = (hits.get(ip) || []).filter((x) => t - x < 3600_000);
-    list.push(t); hits.set(ip, list);
-    return list.length > max;
+    const t = now();
+    if (t - swept > HOUR) { swept = t; for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); }
+    const list = (hits.get(ip) || []).filter((x) => t - x < HOUR), over = list.length >= max;
+    if (!over) list.push(t);
+    hits.set(ip, list);
+    return over;
   };
   const sign = (exp) => createHmac('sha256', secret).update(String(exp)).digest('hex');
   const authed = (req) => {
-    if (!secret) return false;
+    if (!ready) return false;
     const [exp, sig] = String(req.headers.authorization || '').replace(/^Bearer /, '').split('.');
     if (!exp || !sig || Number(exp) < now()) return false;
     const a = Buffer.from(sig), b = Buffer.from(sign(exp));
@@ -130,30 +163,42 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     }
   };
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
-  const body = (req) => new Promise((resolve) => {
-    let raw = ''; req.on('data', (c) => { raw += c; if (raw.length > 16384) req.destroy(); });
-    req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve(null); } });
-    req.on('error', () => resolve(null));
+  /** The JSON of a request, null when it is none. Whatever is longer than allowed ends in a `TooLong`. */
+  const body = (req) => new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > MAX_BODY) { raw = ''; req.pause(); reject(new TooLong()); } });
+    req.on('end', () => { try { const v = JSON.parse(raw || '{}'); resolve(v && typeof v === 'object' ? v : null); } catch { resolve(null); } });
+    req.on('error', () => resolve(null)); req.on('close', () => resolve(null));
   });
+  const idIn = (path) => { try { return decodeURIComponent(path); } catch { return ''; } };
 
   return async function handle(req, res, allowedOrigins) {
-    const url = new URL(req.url, 'http://x').pathname;
+    // not `new URL`: that throws for paths like "//"
+    const url = (req.url || '/').split('?')[0];
+    try { return await answer(req, res, allowedOrigins, url); } catch (e) {
+      if (!(e instanceof TooLong)) console.error('feedback:', e);
+      if (res.headersSent) res.end(); else { res.setHeader('connection', 'close'); json(res, e instanceof TooLong ? 413 : 500, { ok: false }); }
+      return true;
+    }
+  };
+
+  async function answer(req, res, allowedOrigins, url) {
     if (!['/feedback', '/config', '/stats', '/admin/login', '/admin/feedback', '/admin/config', '/admin/stats', '/admin/status', '/admin/export'].includes(url) && !url.startsWith('/admin/feedback/') && !url.startsWith('/feedback/')) return false;
     cors(req, res, allowedOrigins);
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
-    const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress || '?';
+    const ip = caller(req);
     if (url === '/config' && req.method === 'GET') { json(res, 200, store.publicConfig(now())); return true; }
     if (url === '/stats' && req.method === 'POST') {
       if (!store.data.config.statsEnabled) { json(res, 403, { ok: false, error: 'disabled' }); return true; }
       if (limited(`stats:${ip}`, 120)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
       const b = await body(req);
-      const fighter = typeof b?.fighter === 'string' && /^[a-z0-9-]{1,40}$/.test(b.fighter) ? b.fighter : '';
+      const fighter = typeof b?.fighter === 'string' ? b.fighter : '';
       if (!b || !['visit', 'fight'].includes(b.event)) { json(res, 400, { ok: false }); return true; }
       store.count(b.event, fighter, now(), typeof b.visitor === 'string' ? b.visitor : '');
       json(res, 200, { ok: true }); return true;
     }
     if (url.startsWith('/feedback/') && req.method === 'GET') {
-      const item = store.data.items.find((i) => i.id === decodeURIComponent(url.slice(10)));
+      const item = store.data.items.find((i) => i.id === idIn(url.slice(10)));
       if (!item) { json(res, 404, { ok: false }); return true; }
       json(res, 200, { id: item.id, category: item.category, text: item.text, at: item.at, status: item.status || 'new', reply: item.reply || '', replyAt: item.replyAt || '' });
       return true;
@@ -170,7 +215,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       json(res, 201, { ok: true, id: item.id, status: 'new' }); return true;
     }
     if (url === '/admin/login' && req.method === 'POST') {
-      if (!secret) { json(res, 503, { ok: false, error: 'not-configured' }); return true; }
+      if (!ready) { json(res, 503, { ok: false, error: 'not-configured' }); return true; }
       if (limited(`login:${ip}`, 10)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
       const b = await body(req);
       if (!passwordOk(b?.password, env)) { json(res, 401, { ok: false }); return true; }
@@ -180,16 +225,16 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     if (url.startsWith('/admin/')) {
       if (!authed(req)) { json(res, 401, { ok: false }); return true; }
       if (url === '/admin/feedback' && req.method === 'GET') { json(res, 200, { items: store.data.items }); return true; }
-      if (url.startsWith('/admin/feedback/') && req.method === 'DELETE') { json(res, 200, { ok: store.remove(decodeURIComponent(url.slice(16))) }); return true; }
+      if (url.startsWith('/admin/feedback/') && req.method === 'DELETE') { json(res, 200, { ok: store.remove(idIn(url.slice(16))) }); return true; }
       if (url.startsWith('/admin/feedback/') && req.method === 'PUT') {
-        const item = store.update(decodeURIComponent(url.slice(16)), await body(req) || {});
+        const item = store.update(idIn(url.slice(16)), await body(req) || {});
         json(res, item ? 200 : 404, item ? { ok: true, item } : { ok: false }); return true;
       }
       if (url === '/admin/config' && req.method === 'GET') { json(res, 200, { config: store.data.config }); return true; }
       if (url === '/admin/config' && req.method === 'PUT') { json(res, 200, { ok: true, config: store.setConfig(await body(req) || {}) }); return true; }
       if (url === '/admin/stats' && req.method === 'GET') { json(res, 200, { stats: store.publicStats(now()) }); return true; }
       if (url === '/admin/status' && req.method === 'GET') {
-        json(res, 200, { ok: true, serverVersion, uptimeSeconds: Math.floor((now() - startedAt) / 1000), rooms: getRooms(), feedback: store.data.items.length, feedbackNew: store.data.items.filter((i) => (i.status || 'new') === 'new').length, now: new Date(now()).toISOString() });
+        json(res, 200, { ok: true, serverVersion, uptimeSeconds: Math.floor((now() - startedAt) / 1000), rooms: getRooms(), storage: store.failed ? 'failed' : store.file ? 'disk' : 'memory', feedback: store.data.items.length, feedbackNew: store.data.items.filter((i) => (i.status || 'new') === 'new').length, now: new Date(now()).toISOString() });
         return true;
       }
       if (url === '/admin/export' && req.method === 'GET') {
@@ -199,5 +244,5 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       }
     }
     json(res, 404, { ok: false }); return true;
-  };
+  }
 }

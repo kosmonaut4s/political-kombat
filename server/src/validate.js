@@ -13,6 +13,10 @@ export const ARENAS = [
   'presse',
 ];
 export const DEFAULT_ARENA = 'regierungsviertel';
+/** Everybody the statistics count fights for: the roster of the game and the player's own figure of the story mode. */
+export const FIGHTERS = [
+  'merkel', 'scholz', 'merz', 'habeck', 'soeder', 'weidel', 'baerbock', 'lindner', 'pistorius', 'wagenknecht', 'gysi', 'lauterbach', 'zelensky', 'putin', 'trump', 'storyhero',
+];
 
 export const MAX_FRAME = 108000; // 30 minutes at 60 fps
 export const MAX_MASKS = 12;

@@ -88,7 +88,7 @@ Notes:
 JSON messages over one WebSocket per player. Max payload 1024 bytes.
 Every client message is validated field by field; unknown or malformed
 messages get an `error` reply, and the connection is closed after 5 bad
-messages. Rate limits per connection: `input` 90/sec (excess dropped
+messages. Rate limits per connection: `input` 180/sec (excess dropped
 silently), everything else 20/sec (excess → `error` `rate`, repeated abuse
 closes the connection).
 

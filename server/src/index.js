@@ -11,6 +11,8 @@
 
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { chownSync, mkdirSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
@@ -58,7 +60,7 @@ export function createGameServer(options = {}) {
   const feedbackStore = options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null);
   const feedback = createFeedbackHandler({ store: feedbackStore, env: options.env ?? process.env, getRooms: () => rooms.size });
   const httpServer = createServer(async (req, res) => {
-    if (await feedback(req, res, allowedOrigins)) return;
+    if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
@@ -299,6 +301,7 @@ export function createGameServer(options = {}) {
     httpServer,
     wss,
     rooms,
+    feedbackStore,
     listen(port = 8080, host = '0.0.0.0') {
       return new Promise((resolve, reject) => {
         httpServer.once('error', reject);
@@ -311,6 +314,7 @@ export function createGameServer(options = {}) {
     close() {
       clearInterval(heartbeat);
       clearInterval(cleanup);
+      feedbackStore.flush();
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {
         wss.close(() => httpServer.close(() => resolve()));
@@ -319,7 +323,24 @@ export function createGameServer(options = {}) {
   };
 }
 
+/**
+ * A fresh Fly volume belongs to root, and an ordinary user cannot write to it. So the container starts as root, hands the data folder over
+ * and goes on as `node` (uid 1000) before it listens to anybody.
+ */
+function leaveRoot(dir, uid = 1000, gid = 1000) {
+  if (process.getuid?.() !== 0) return;
+  if (dir) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      chownSync(dir, uid, gid);
+      for (const f of readdirSync(dir)) if (f.startsWith('feedback.json')) chownSync(join(dir, f), uid, gid);
+    } catch (e) { console.error('data folder:', e.message); }
+  }
+  process.setgroups([gid]); process.setgid(gid); process.setuid(uid);
+}
+
 async function main() {
+  leaveRoot(process.env.DATA_DIR);
   const port = Number(process.env.PORT ?? 8080);
   const server = createGameServer({
     allowedOrigins: parseAllowedOrigins(process.env.ALLOWED_ORIGINS),
