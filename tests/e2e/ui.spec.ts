@@ -209,6 +209,45 @@ test('nothing of a candidate is cut off in the windows people really have, and t
   await check('Wahl des Gegners');
 });
 
+test('with larger letters set in the browser every value of a candidate can be read, with the wheel and with the keys', async ({ page }) => {
+  await open(page);
+  await menu(page);
+  const cdp = await page.context().newCDPSession(page);
+  /** Which rows of the sheet are whole on the screen, and what lies over something else. */
+  const look = () => page.evaluate(() => {
+    const box = (q: string) => document.querySelector(q)!.getBoundingClientRect(), sheet = box('.select-sheet'), out: string[] = [];
+    if (box('.select-banner').bottom > box('.tiles').top + 1) out.push('die Kacheln liegen auf dem Titel');
+    if (box('.tiles').bottom > sheet.top + 1) out.push('das Blatt liegt auf den Kacheln');
+    if (sheet.bottom > box('.select-foot').top + 1) out.push('das Blatt liegt auf den Knöpfen');
+    for (const e of document.querySelectorAll('.card, .tiles, .select-foot .seg button')) { const r = e.getBoundingClientRect(); if (r.left < -1 || r.right > innerWidth + 1 || r.top < 0) out.push(`${e.textContent} ragt hinaus`); }
+    return { out, rows: [...document.querySelectorAll('.select-sheet dl > div')].map((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= sheet.top - 1 && r.bottom <= sheet.bottom + 1; }) };
+  });
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').click();
+  await page.getByTestId('confirm').click();
+  await expect(page.getByTestId('select')).toHaveAttribute('data-step', '1');
+  for (const [width, height, sizes] of [[1024, 576, [16, 20, 24, 32]], [1280, 720, [20, 24, 32]], [844, 390, [16, 24, 32]], [390, 844, [16, 20, 24, 32]]] as const) for (const size of sizes) {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${size}px`);
+    const sheet = page.locator('.select-sheet'); await sheet.evaluate((e) => { e.scrollTop = 0; });
+    const where = `${width} × ${height}, ${size} px`, first = await look();
+    expect(first.out, where).toEqual([]);
+    if (height === 390) continue; // a phone held sideways has room for the name and the outfits only, at any size
+    // where the tiles and the sheet stand side by side with the figures, nothing has to be scrolled
+    if (width > height) { expect(first.rows, where).toEqual(Array(8).fill(true)); continue; }
+    // from the tile down to the buttons: on the way everything has been on the screen
+    const seen = first.rows;
+    await page.locator('.tile[data-active=true]').focus();
+    for (let n = 0; n < 40 && !(await page.evaluate(() => !!document.activeElement?.closest('.select-foot'))); n++) { await page.keyboard.press('ArrowDown'); (await look()).rows.forEach((r, i) => { seen[i] ||= r; }); }
+    expect(seen, `${where}, Tasten`).toEqual(Array(8).fill(true));
+    expect(await sheet.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop), `${where}, Ende des Blatts`).toBeLessThanOrEqual(1);
+    await sheet.evaluate((e) => { e.scrollTop = 0; });
+    await sheet.hover(); await page.mouse.wheel(0, 3000);
+    await expect.poll(() => sheet.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop), `${where}, Rad`).toBeLessThanOrEqual(1);
+  }
+});
+
 for (const language of ['de', 'en']) test(`the same with invented names and the wider letters of many computers (${language})`, async ({ page }) => {
   await open(page, { general: { language }, game: { fictional: true } });
   await menu(page);

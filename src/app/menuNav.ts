@@ -84,7 +84,9 @@ export function moveFocus(dx: number, dy: number): boolean {
   }
   if (!best) return dy !== 0 && scrollOn(cur, dy);
   // text that lies between here and the next control is shown before it is skipped
-  const list = dy ? best.closest('.scroll') : null, b = best.getBoundingClientRect(), v = list?.getBoundingClientRect();
+  const around = dy ? cur.closest('.scroll') : null, list = dy ? best.closest('.scroll') : null, b = best.getBoundingClientRect(), v = list?.getBoundingClientRect();
+  // the way out of a list leads past its end: below the last control there may be something to read only
+  if (around && around !== list && rest(around, dy) > 1) return scrollOn(cur, dy);
   if (v && (dy > 0 ? b.top - v.bottom : v.top - b.bottom) > v.height * 0.3) return scrollOn(best, dy);
   best.focus();
   best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
