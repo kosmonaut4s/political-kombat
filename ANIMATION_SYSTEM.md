@@ -95,7 +95,7 @@ Hammer, Schläger, Schranke und Brezel haben eine eigene Bahn (`tool.ts`), die H
 
 * **Treffer:** Die Schlagfläche liegt im Bild des Treffers am Gegner an. Danach schlägt der Kopf auf den Boden, mit Staub, dumpfem Ton und einem kleinen Stoß der Kamera.
 * **Deckung:** Sie hält den Hammer auf und wirft ihn zurück.
-* **Zu dicht dran:** Wer den Hammer schwingt, wird bis zu 35 cm weiter hinten gezeichnet. Reichweite und Treffer der Simulation bleiben gleich.
+* **Zu dicht dran:** Wer den Hammer schwingt, fasst ihn bis zu 14 cm näher am Kopf und wird bis zu 14 cm weiter hinten gezeichnet. Reichweite und Treffer der Simulation bleiben gleich.
 * **Am Ende** schrumpft die Requisite in der Hand, statt von einem Bild zum nächsten zu verschwinden.
 
 ### Griffe

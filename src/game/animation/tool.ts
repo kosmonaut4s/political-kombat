@@ -58,8 +58,8 @@ export const BARREL: readonly (readonly [along: number, shaft: number, aside: nu
 ];
 /** metres ahead of the neck that two fists around a shaft need in front of the chest */
 const ROOM = 0.27;
-/** metres by which arms and hips can hold a blow back, and by which whoever swings a hammer stays further away than the fight says */
-const BACK = 0.44, APART = 0.35;
+/** metres by which arms and hips can hold a blow back, by which the hands move up the shaft of a hammer for somebody who stands close, and by which whoever swings one stays further away than the fight says */
+const BACK = 0.44, SLIDE = 0.14, APART = 0.14;
 /** how far something may be pressed into a body before it gives way, in metres: an edge that only slides along it does not count */
 const GIVE = 0.025;
 /** and how far a blow goes into the cloth before it lies still: whoever is hit moves away in the same picture */
@@ -110,6 +110,8 @@ export class Tool {
   get wide(): boolean { return !!this.tool?.wide; }
   /** from the grip to what strikes: the far end, or the middle of a head that lies across the shaft */
   strikes = 0;
+  /** metres by which the hands hold it closer to its head */
+  slid = 0;
   /** how much further away from the opponent there would be room for this blow, in metres */
   apart = 0;
   /** place on the stage where it met the opponent in this attack */
@@ -147,14 +149,16 @@ export class Tool {
   private from = new Vector3();
   private back = -1;
   private gap = 0;
+  /** how far up the hands were when the blow landed */
+  private choked = 0;
 
   /** Starts or continues an attack. `frame` is the frame of the attack, `facing` the direction of the figure; `still`: the picture stands still because the blow has landed. */
   begin(anim: string, prop: PropId | undefined, tag: string, t: Timing, frame: number, facing: 1 | -1, frames: number, still: boolean): boolean {
     const swing = prop ? SWINGS[anim] : undefined, tool = prop ? TOOLS[prop] : undefined;
     if (!swing || !tool || !prop) { this.end(); return false; }
-    if (tag !== this.tag || frame < this.seen - 1.5) { this.tag = tag; this.early = 0; this.keys = swing.way(t); this.hands = swing.hands?.(t) ?? null; this.f = this.held = frame; this.stuck = this.touched = this.landed = this.fresh = false; this.back = -1; this.gap = 0; }
-    this.swing = swing; this.tool = tool; this.t = t; this.side = facing; this.length = this.strikes = heldLength(prop); this.half = this.thick = 0;
-    const { head, scale, position } = HELD[prop]!; if (head) { this.strikes = position[1] + head[0] * scale; this.half = head[1] * scale; this.thick = head[2] * scale; }
+    if (tag !== this.tag || frame < this.seen - 1.5) { this.tag = tag; this.early = 0; this.keys = swing.way(t); this.hands = swing.hands?.(t) ?? null; this.f = this.held = frame; this.stuck = this.touched = this.landed = this.fresh = false; this.back = -1; this.gap = this.slid = 0; }
+    this.swing = swing; this.tool = tool; this.t = t; this.side = facing; this.length = this.strikes = heldLength(prop) - this.slid; this.half = this.thick = 0;
+    const { head, scale, position } = HELD[prop]!; if (head) { this.strikes = position[1] + head[0] * scale - this.slid; this.half = head[1] * scale; this.thick = head[2] * scale; }
     // a blow that has landed goes the last bit until it touches, although the picture stands still; afterwards the clock catches up with it
     this.seen = frame; this.early = still && !this.touched ? Math.min(3, this.early + frames * 0.75) : Math.max(0, this.early - (still ? 0 : frames));
     this.want = frame += this.early;
@@ -174,7 +178,12 @@ export class Tool {
     // whoever stands close gets a shorter blow: arms and hips stay back
     const w = smooth((this.want - t.s + 8) / 7) * (1 - smooth((this.want - t.s - t.a - 5) / 8)), c = this.keys.find((k) => k[0] >= t.s)!;
     // a head across the shaft lands on its face while the shaft still points up steeply, everything else with the shaft
-    const far = this.thick > 0 ? this.strikes * 0.57 + this.half * 0.82 : this.length * s.near * Math.max(0.3, c[3]), miss = room !== null && s.near > 0 ? room - (s.front ?? 0) - far - s.hand * scale : 0;
+    const far = this.thick > 0 ? (this.strikes + this.slid) * 0.57 + this.half * 0.82 : this.length * s.near * Math.max(0.3, c[3]), short = room !== null && s.near > 0 ? room - (s.front ?? 0) - far - s.hand * scale : 0;
+    // the hands move up the shaft while it is lifted. After the blow they slide back along it while the head goes on to the ground, or when a guard has thrown it back
+    const was = this.slid; if (this.want < t.s) this.choked = clamp((-BACK * 0.9 - short) / 0.57, 0, SLIDE) * smooth((this.want - 2) / 9);
+    const up = this.thick > 0 ? this.choked * (1 - smooth(this.back >= 0 ? (this.want - this.back) / 9 : (this.f - t.s - 0.3) / (t.a - 1))) : 0;
+    this.slid += clamp(up - was, -0.05 * frames, 0.05 * frames); this.strikes -= this.slid - was; this.length -= this.slid - was;
+    const miss = short + this.slid * 0.57;
     this.apart = this.thick > 0 ? clamp(-BACK - miss, 0, APART) * smooth((this.want - 4) / 9) * (1 - smooth((this.want - t.s - t.a - 2) / 9)) : 0;
     this.gap += (clamp(miss + back, -0.6, 0.2) - this.gap) * Math.min(1, 0.35 * Math.max(frames, 0.2));
     const main = this.side < 0 ? P.lhX : P.rhX, other = this.side < 0 ? P.rhX : P.lhX, d = (this.gap * w) / scale;

@@ -39,14 +39,15 @@ function between(a: Puppet, b: Puppet, m: MoveDef, limb: Limb, facing: number): 
   for (const t of [0.7, 0.85, 1]) d = Math.min(d, b.body.solid(a.joint(`calf_${s}`, p).lerp(a.joint(limb, q), t), 0.045 * k));
   return d;
 }
-/** The head of a hammer as it is drawn: metres to the body of the opponent, and from its lowest edge to the ground. */
-function hammer(a: Puppet, b: Puppet): { body: number; ground: number } {
-  const { dir, go, half, thick } = a.body.tool, place = a.turned.matrixWorld, mid = a.body.toolEnd(new Vector3()), up = dir.clone().transformDirection(place), face = go.clone().transformDirection(place), side = new Vector3().crossVectors(up, face);
+/** The head of a hammer as it is drawn: metres to the body of the opponent, and from its lowest edge to the ground; and what is seen of its shaft between fist and head. */
+function hammer(a: Puppet, b: Puppet): { body: number; ground: number; shaft: number } {
+  const { dir, go, half, thick, strikes } = a.body.tool, place = a.turned.matrixWorld, mid = a.body.toolEnd(new Vector3()), up = dir.clone().transformDirection(place), face = go.clone().transformDirection(place), side = new Vector3().crossVectors(up, face);
   const spot = (u: number, v: number, w: number) => p.copy(mid).addScaledVector(face, u * half).addScaledVector(up, v * thick).addScaledVector(side, w * thick);
   let body = Infinity, ground = Infinity;
   for (const [u, v, w, r] of BARREL) body = Math.min(body, b.body.solid(spot(u, v, w), r));
   for (const u of [-1, 1]) for (let i = 0; i < 12; i++) ground = Math.min(ground, spot(u, Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)).y);
-  return { body, ground };
+  let shaft = Infinity; for (let l = 0.05; l < strikes - thick; l += 0.04) shaft = Math.min(shaft, b.body.solid(p.copy(mid).addScaledVector(up, l - strikes), 0.02));
+  return { body, ground, shaft };
 }
 /** Plays the keys of both and calls back in every frame. */
 function play(st: Stage, mine: Keys, theirs: Keys, see: (r: ReturnType<Stage['tick']>) => void) {
@@ -123,8 +124,9 @@ describe('blows land where the picture shows them', () => {
   it.each([['merz', 'scholz'], ['merz', 'soeder'], ['habeck', 'scholz'], ['habeck', 'merkel']])('the hammer of %s meets %s with its head and goes on into the ground, a guard holds it', (one, two) => {
     for (const gap of [0.85, 1.1, 1.4, 1.7]) for (const guard of [0, BLOCK]) {
       const a = new Puppet(one), b = new Puppet(two), st = new Stage(a, b, gap), what = `gap ${gap}, ${guard ? 'guard' : 'hit'}`, after: ReturnType<typeof hammer>[] = [];
-      let met = false, touched = false, stop = 0;
+      let met = false, touched = false, stop = 0, shift = 0;
       play(st, [[0, 1], [SPECIAL | DOWN, 3], [0, 70]], [[guard, 74]], (r) => {
+        shift = Math.max(shift, Math.abs(a.body.x - r.s.f[0].x));
         const landed = r.events.some((e) => (e.t === 'hit' || e.t === 'block') && e.by === 0);
         if (landed) { met = true; touched = a.body.tool.touched; }
         if (!met || a.body.tool.k < 0.99) return;
@@ -136,6 +138,8 @@ describe('blows land where the picture shows them', () => {
       expect(after[0].body * 100, `${what}: from the body in the picture of the hit, cm`).toBeLessThan(8);
       expect(Math.abs(still[still.length >> 1]), `${what}: from the body while the picture stands still, cm`).toBeLessThan(4);
       expect(still[0], `${what}: inside the body while the picture stands still, cm`).toBeGreaterThan(-8);
+      expect(Math.min(...after.slice(0, stop).map((x) => x.shaft)) * 100, `${what}: the shaft does not hit, cm`).toBeGreaterThan(-1);
+      expect(shift * 100, `${what}: drawn further away than the fight says, cm`).toBeLessThan(15);
       const low = Math.min(...after.map((x) => x.ground)) * 100;
       if (guard) expect(low, `${what}: held above the ground, cm`).toBeGreaterThan(50); else { expect(low, `${what}: down on the ground, cm`).toBeLessThan(2); expect(low, `${what}: not through the ground, cm`).toBeGreaterThan(-7); }
     }
