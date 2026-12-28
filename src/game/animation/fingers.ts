@@ -129,7 +129,7 @@ export class Fingers {
   private time = 0;
   private keptTime = 0;
   /** hands that touch something, how much, and what their fingers do there; set before every picture */
-  readonly touch: Record<Side, { k: number; grasp: Grasp }> = { l: { k: 0, grasp: SHAPES.loose }, r: { k: 0, grasp: SHAPES.loose } };
+  readonly touch: Record<Side, { k: number; grasp: ArrayLike<number> }> = { l: { k: 0, grasp: SHAPES.loose }, r: { k: 0, grasp: SHAPES.loose } };
 
   constructor(j: Joints) {
     this.j = j;

@@ -6,6 +6,7 @@ import { DANCES, sampleAct, STAND_IN } from '@/game/animation/life';
 import { type Motion, motion, motionLength, sampleMotion } from '@/game/animation/motion';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { stanceOf } from '@/game/animation/stances';
+import { laysOf, TOUCHES } from '@/game/animation/touch';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter, ROSTER } from '@/game/characters/roster';
 import type { Overlap, Side } from './flesh';
@@ -59,7 +60,7 @@ function joints(p: Puppet, w: Worst, where: string, frame: number) {
 
 /** Entrances and poses at the end of a fight, with what stands in for them. */
 const scenes = (l: readonly { intro: string; victory: string; defeat: string }[]) => new Set(l.flatMap((c) => [c.intro, c.victory, c.defeat]).flatMap((id) => [id, STAND_IN[id] ?? id]));
-/** Plays every clip this figure uses on its own: drawn scenes, attacks and recordings. */
+/** Plays every clip this figure uses on its own: drawn scenes, attacks and recordings. Hands lie on something only where it was tried out, see touch.ts. */
 export function measureClips(p: Puppet, every = 2): Finding[] {
   const cfg = getCharacter(p.id), def = buildFighterDef(cfg), w = new Worst(p.id), pose = new Float32Array(POSE_SIZE), { rig, root } = p.figure;
   // no stage, no opponent: the movement alone
@@ -67,7 +68,7 @@ export function measureClips(p: Puppet, every = 2): Finding[] {
   for (const g of [p.group, p.turned]) { g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); }
   p.group.updateMatrixWorld(true);
   const list: [string, number, (t: number) => void, stands?: boolean][] = [];
-  const own = scenes([cfg]), all = scenes(ROSTER), used = (id: string) => own.has(id) || !all.has(id);
+  const own = scenes([cfg]), all = scenes(ROSTER), used = (id: string) => (id in TOUCHES ? id in laysOf(p.id) : own.has(id) || !all.has(id));
   for (const id of SCENE_ANIMS.filter(used)) { const clip = sceneClip(id, stanceOf(cfg)); list.push([`scene ${id}`, clip[clip.length - 1].f / 60 + 0.05, (t) => sampleClip(pose, clip, t * 60)]); }
   for (const m of Object.values(def.moves)) { const T = timing(m), clip = attackClip(m.anim, stanceOf(cfg), T); list.push([`move ${m.id} ${m.anim}`, T.T / 60, (t) => sampleClip(pose, clip, t * 60)]); }
   for (const id of Object.keys(DANCES).filter(used)) list.push([`dance ${id}`, 4.5, (t) => DANCES[id](pose, t), true]);

@@ -1,5 +1,5 @@
 import { type Ease, type Key, P, patch, type Pose, type PosePatch, sampleClip } from './pose';
-import { NEUTRAL, STANCES } from './stances';
+import { basis, NEUTRAL } from './stances';
 
 /**
  * Throws are played by two: thrower and held one run on the same clock, from the moment the hands close (0) to the one in which
@@ -189,7 +189,7 @@ const act = (p: PosePatch): PosePatch => (Object.keys(p).length ? { ...NEUTRAL, 
 function keys(id: ThrowId, held: boolean, stance: string): Key[] {
   const name = `${id}|${held}|${stance}`;
   let k = cache.get(name);
-  if (!k) { k = (held ? THROWS[id].held : THROWS[id].by).map(([f, p, ease]) => ({ f, pose: patch(STANCES[stance], act(p)), ease })); cache.set(name, k); }
+  if (!k) { k = (held ? THROWS[id].held : THROWS[id].by).map(([f, p, ease]) => ({ f, pose: patch(basis(stance), act(p)), ease })); cache.set(name, k); }
   return k;
 }
 /** Works both sides out before they are needed. */

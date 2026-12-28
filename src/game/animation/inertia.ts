@@ -6,7 +6,7 @@ const CARRY = { length: 0.05, angle: 11 };
 /** Where hands start in a pose: x, y, z from the neck. */
 const HANDS = [P.lhX, P.rhX];
 /** Shapes of the hands, elbows and knees that point somewhere: numbers without speed. */
-const PLAIN: ReadonlySet<number> = new Set([P.lFist, P.rFist, P.lEl, P.rEl, P.lKn, P.rKn, P.lOpen, P.lFan, P.lPinch, P.lGrip, P.rOpen, P.rFan, P.rPinch, P.rGrip, P.tch1, P.tch2, P.tch3]);
+const PLAIN: ReadonlySet<number> = new Set([P.lFist, P.rFist, P.lEl, P.rEl, P.lKn, P.rKn, P.lOpen, P.lFan, P.lPinch, P.lGrip, P.rOpen, P.rFan, P.rPinch, P.rGrip, P.tFold, P.tRaute, P.tClasp, P.tWrist, P.tHips, P.tHip, P.tWaist, P.tBack, P.tCuff]);
 
 /**
  * Inertial blending. When a new movement begins, the difference to what the picture showed is kept together with its speed and dies

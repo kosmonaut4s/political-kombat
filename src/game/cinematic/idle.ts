@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Rng } from '@/utils/random';
 import type { Performer } from './Performer';
 
-interface Mind { settle: number; fidget: number; glance: number; last: string }
+interface Mind { settle: number; fidget: number; glance: number; last: string; met: boolean }
 
 /**
  * Keeps figures alive who have nothing to do: every now and then somebody shifts into another way of standing, straightens a tie or
@@ -22,14 +22,14 @@ export class IdleController {
 
   private mind(p: Performer, t: number): Mind {
     let m = this.minds.get(p);
-    if (!m) { const r = this.rng; this.minds.set(p, m = { settle: t + r.range(4, 16), fidget: t + r.range(1.5, 11), glance: t + r.range(0, 2.5), last: '' }); }
+    if (!m) { const r = this.rng; this.minds.set(p, m = { settle: t + r.range(4, 16), fidget: t + r.range(1.5, 11), glance: t + r.range(0, 2.5), last: '', met: false }); }
     return m;
   }
   forget(p: Performer) { this.minds.delete(p); }
 
-  /** The clip nobody else shows at the moment and that was not seen for a while; undefined when there is none. */
+  /** The clip nobody else shows at the moment and that was not seen for a while; undefined when there is none. Everybody just stands in a way of their own. */
   private pick(list: readonly string[], all: readonly Performer[], me: Performer, t: number, rest: number): string | undefined {
-    const free = list.filter((c) => !all.some((q) => q !== me && (q.playing ?? q.rest) === c) && t - (this.shown.get(c) ?? -99) > rest);
+    const free = list.filter((c) => c !== me.rest && (c === 'stand' || !all.some((q) => q !== me && (q.playing ?? q.rest) === c)) && t - (this.shown.get(c) ?? -99) > rest);
     return free.length ? this.rng.pick(free) : undefined;
   }
 
@@ -42,7 +42,9 @@ export class IdleController {
       const m = this.mind(p, t);
       if (t > m.glance) { p.gaze = this.regard(p, all); m.glance = t + (p.gaze ? r.range(1.6, 5.5) : r.range(1, 2.6)); }
       if (calm.has(p) || !p.free || p.guard) { if (t > m.fidget) m.fidget = t + r.range(2, 5); continue; }
-      if (t > m.settle) { const c = this.pick(p.manner.rest, all, p, t, 0); if (c) p.settle(c); m.settle = t + r.range(9, 22); }
+      // two who come together with their arms crossed: one of them has another way of standing
+      if (!m.met) { m.met = true; if (p.rest !== 'stand' && all.some((q) => q !== p && q.visible && (q.playing ?? q.rest) === p.rest)) m.settle = t; }
+      if (t > m.settle) { const c = this.pick(p.rests, all, p, t, 0); if (c) p.settle(c); m.settle = t + r.range(9, 22); }
       if (t > m.fidget) {
         m.fidget = t + r.range(6, 15) / Math.max(0.2, this.zest);
         const c = gestures < most && r.chance(this.zest) ? this.pick(p.manner.fidget, all, p, t, 9) : undefined;

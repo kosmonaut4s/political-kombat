@@ -15,20 +15,24 @@ export class Catch {
   grip = 0;
   /** where hand and blow touch, on the stage */
   readonly at = new Vector3();
+  /** the same one picture ago */
+  readonly was = new Vector3();
   private from = new Vector3();
   private give = 0;
   private drawn = 0;
 
   /** The blow has been stopped at `at`. */
-  close(at: Vector3) { this.at.copy(at); this.from.copy(at); this.grip = 1; this.give = this.drawn = 0; }
+  close(at: Vector3) { this.at.copy(at); this.was.copy(at); this.from.copy(at); this.grip = 1; this.give = this.drawn = 0; }
   drop() { this.ready = false; this.reach = this.grip = 0; }
+  /** How far the fingers have closed around it, 0..1: that takes them a moment. */
+  get fingers(): number { return this.grip * this.give; }
 
   /**
    * `m` is the attack this body is in, at frame `mf`; `still` means that the picture stands still for the contact. `coming` tells how close
    * the blow is, 0..1, `low` whether it is caught below the chest.
    */
   step(m: MoveDef | undefined, mf: number, still: boolean, coming: number, facing: number, low: boolean, scale: number, dt: number) {
-    const w = m?.counterWindow;
+    const w = m?.counterWindow; this.was.copy(this.at);
     this.ready = !!w && mf >= w[0] - 1 && mf <= w[1] + 0.5;
     if (this.grip > 0) {
       const s = m?.startup ?? 0;

@@ -165,18 +165,32 @@ def ends(who, out):
             new[k][y, x] = np.where(a > 0, new[k][y, x] * (1 - a) + c * a, new[k][y, x])
         report.append(f'{s}: {bad.sum() * FINE * 0.31 / 100:.1f} cm2, brightness {np.percentile(before, 2):.0f}..{np.percentile(before, 98):.0f} became {np.percentile(after, 2):.0f}..{np.percentile(after, 98):.0f}, cloth {np.median(light(own[..., :3])):.0f}')
     if all('nothing' in r for r in report): print(who, '; '.join(report), flush=True); return
-    # face and hair are meshes of their own that share the pictures
-    every = np.concatenate([(g.read(p['attributes']['TEXCOORD_0'])[:, :2].astype(float) / 65535)[g.read(p['indices']).reshape(-1, 3).astype(int)] for m in g.js['meshes'] for p in m['primitives'] if 'TEXCOORD_0' in p['attributes']])
+    print(who, '; '.join(report + store(g, who, out, im, new, near)), flush=True)
+
+
+def taken(g, size):
+    """which texels any triangle uses; face and hair are meshes of their own that share the pictures"""
+    used = np.zeros((size, size), np.uint8); every = np.concatenate([(g.read(p['attributes']['TEXCOORD_0'])[:, :2].astype(float) / 65535)[g.read(p['indices']).reshape(-1, 3).astype(int)] for m in g.js['meshes'] for p in m['primitives'] if 'TEXCOORD_0' in p['attributes']])
+    for q in np.int32(np.round((every * size - 0.5) * 16)): cv2.fillConvexPoly(used, q, 1, cv2.LINE_8, 4)
+    return used > 0
+
+
+def store(g, who, out, im, new, near, grow=np.inf):
+    """writes the pictures `new`, which differ from `im` at the places `near`; no file gets more than `grow` times as big as it is"""
+    report = []
     for k, v in im.items():
         # what no triangle uses shines in from the side when the picture gets smaller: there the cloth goes on
-        size = len(v); used = np.zeros((size, size), np.uint8)
-        for q in np.int32(np.round((every * size - 0.5) * 16)): cv2.fillConvexPoly(used, q, 1, cv2.LINE_8, 4)
-        used = used > 0; dist, (iy, ix) = distance_transform_edt(~used, return_indices=True); m = ~used & (dist < 28 * size / 2048) & near[k][iy, ix]; new[k][m] = new[k][iy[m], ix[m]]
-        same = (new[k] == v).all(-1); path = f'{out}/sculpt_{who}_{k}.webp'; Image.fromarray(np.clip(new[k] + 0.5, 0, 255).astype(np.uint8)).save(path, quality=QUALITY[k], method=6)
+        size = len(v); used = taken(g, size); dist, (iy, ix) = distance_transform_edt(~used, return_indices=True); m = ~used & (dist < 28 * size / 2048) & near[k][iy, ix]; new[k][m] = new[k][iy[m], ix[m]]
+        same = (new[k] == v).all(-1); path = f'{out}/sculpt_{who}_{k}.webp'; most = os.path.getsize(f'{T}/sculpt_{who}_{k}.webp') * grow; quality = QUALITY[k]
+        while True:
+            Image.fromarray(np.clip(new[k] + 0.5, 0, 255).astype(np.uint8)).save(path, quality=quality, method=6)
+            if os.path.getsize(path) <= most or quality < 60: break
+            quality -= 4
         back = np.asarray(Image.open(path).convert('RGB')).astype(np.float32); report.append(f'{k} {os.path.getsize(path) // 1024} KB, elsewhere off by {np.abs(back - v)[same].mean():.2f}')
-    print(who, '; '.join(report), flush=True)
+    return report
 
 
-if sys.argv[1] == 'ends':
-    for who in which(sys.argv[2], f'{T}/../characters'): ends(who, sys.argv[3] if len(sys.argv) > 3 else T)
-else: lines(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else T)
+if __name__ == '__main__':
+    if sys.argv[1] == 'ends':
+        for who in which(sys.argv[2], f'{T}/../characters'): ends(who, sys.argv[3] if len(sys.argv) > 3 else T)
+    else: lines(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else T)

@@ -187,7 +187,7 @@ export class Cutscene {
     if (!p.gaze) this.gaze(role, role === 'hero' ? 'rival' : 'hero');
   }
   /** `present`, `taunt`, `beaten` and `own` stand for what this figure does then, whoever it is. */
-  private own(p: Performer, id: string): string { return id === 'present' ? p.manner.present[0] : id === 'taunt' ? p.manner.taunt : id === 'beaten' ? p.manner.beaten : id === 'own' ? p.manner.rest[0] : id; }
+  private own(p: Performer, id: string): string { return id === 'present' ? p.manner.present[0] : id === 'taunt' ? p.manner.taunt : id === 'beaten' ? p.manner.beaten : id === 'own' ? p.rests[0] : id; }
   private gaze(role: Role, at: Role | 'camera' | V3 | null) { const p = this.cast[role]!; p.gaze = at === null ? null : at === 'camera' ? this.theatre.idle.audience : typeof at === 'string' ? this.cast[at] ?? null : new Vector3(...at); }
 
   // ---------------------------------------------------------------- one paragraph after the other

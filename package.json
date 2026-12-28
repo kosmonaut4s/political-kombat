@@ -19,6 +19,7 @@
     "assets:icons": "node tools/render-icons.mjs",
     "assets:sounds": "node tools/render-sounds.mjs",
     "assets:figures": "node tools/characters/finish.mjs",
+    "assets:touch": "node tools/characters/touch.mjs",
     "check:motion": "node tools/check-motion.mjs",
     "record": "node tools/record.mjs",
     "balance": "node tools/balance.mjs"

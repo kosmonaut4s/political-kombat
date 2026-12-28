@@ -6,7 +6,7 @@ import { Detail, readLevels, setLevels } from '@/game/characters/detail';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { Bout, type BoutOptions } from '@/game/cinematic/Bout';
 import { ENTRIES } from '@/game/cinematic/Entrance';
-import { canPlay, MANNERS } from '@/game/cinematic/manners';
+import { canPlay, MANNERS, restsOf } from '@/game/cinematic/manners';
 import { type Block, Performer, round } from '@/game/cinematic/Performer';
 import { Presentation } from '@/game/cinematic/Presentation';
 import { Timeline } from '@/game/cinematic/Timeline';
@@ -161,6 +161,16 @@ describe('finale', () => {
     for (const i of [0, 1] as const) st.p[i].joint('head', last[i]);
     st.tick(0, 0); for (const i of [0, 1] as const) expect(st.p[i].joint('head', now).distanceTo(last[i])).toBeLessThan(0.05);
   });
+  it('behind the result the winner stops cheering, stands about in a way of their own and shows it once more later', () => {
+    const st = finish('soeder', 'lindner'), shown: string[] = [], hand = new Vector3(), was = new Vector3(); let fast = 0;
+    for (let f = 0; f < 300; f++) st.tick(0, 0);
+    st.finale!.skip();
+    for (let f = 0; f < 1500; f++) {
+      st.tick(0, 0); const c = st.finale!.scene[0]?.clip ?? 'cheers'; if (shown[shown.length - 1] !== c) shown.push(c);
+      st.p[0].joint('hand_l', hand); if (f) fast = Math.max(fast, hand.distanceTo(was)); was.copy(hand);
+    }
+    const [first, second] = restsOf('soeder'); expect(shown).toEqual(['cheers', first, 'cheers', second]); expect(fast, 'Meter von Bild zu Bild').toBeLessThan(0.12);
+  });
   it('does not look for somebody who has fallen through the floor', () => {
     const trap = getCharacter('gysi').finishers.findIndex((f) => f.kind === 'trapdoor'); expect(trap).toBeGreaterThanOrEqual(0);
     for (const [index, cuts] of [[trap, 0], [trap ? 0 : 1, 2]]) {
@@ -173,7 +183,7 @@ describe('finale', () => {
 
 describe('performers', () => {
   it('everybody has gestures that exist', () => {
-    for (const id of CHARACTER_IDS) { const m = MANNERS[id]; expect(m, id).toBeDefined(); for (const a of [...m.rest, ...m.fidget, ...m.present, m.taunt]) expect(canPlay(a), `${id}: ${a}`).toBe(true); expect(motion(m.gait)?.dist, `${id}: ${m.gait}`).toBeGreaterThan(0); }
+    for (const id of CHARACTER_IDS) { const m = MANNERS[id]; expect(m, id).toBeDefined(); for (const a of [...restsOf(id), ...m.fidget, ...m.present, m.taunt]) expect(canPlay(a), `${id}: ${a}`).toBe(true); expect(restsOf(id).length, id).toBeGreaterThan(0); expect(motion(m.gait)?.dist, `${id}: ${m.gait}`).toBeGreaterThan(0); }
   });
 
   it.each(CHARACTER_IDS.map((id) => [id]))('%s walks to a place, stops there and turns as told, with feet that stay where they are put', (id) => {

@@ -3,10 +3,13 @@ import { moveLength } from '@/game/combat/baseMoves';
 import { DODGE_FRAMES, GRAVITY, JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterDef, FighterState, MoveDef, StateId } from '@/game/combat/types';
 import { Attention, type Look } from './attention';
-import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing } from './clips';
+import { airPose, attackClip, crouchPose, lyingPose, sceneClip, STANCES, standPose, type Timing, UPRIGHT_ANIMS } from './clips';
 import { closeUp, habit, march, sizeOf, slip, type Stature, step, stepAt } from './locomotion';
 import { rhythm, stanceOf } from './stances';
+import { GESTURES } from './gestures';
+import { atEase, RESTS } from './stands';
 import { Inertia } from './inertia';
+import { TOUCHES } from './touch';
 import { DANCES, guardLife, sampleAct, STAND_IN, standLife, tire } from './life';
 import { isAngle, type Motion, motion, motionLength, onMotion, sampleMotion, speedOf, wrap } from './motion';
 import { lerpPose, P, type Pose, POSE_SIZE, sampleClip } from './pose';
@@ -32,6 +35,8 @@ export const FLUNG: Readonly<Record<string, 'LAUNCHED' | 'KNOCKDOWN'>> = { throw
 const FELLED = new Set<string>(['KNOCKDOWN', 'LAUNCHED', 'GETTING_UP', 'GRABBED']);
 /** Scenes in the middle of a fight: whoever plays them has to be ready again at once. */
 const BRIEF = new Set(['s:brace', 's:reel']);
+/** Frames in which somebody goes over from one way of standing about to another: nobody hurries with that. */
+const CALM = 46;
 /** The states in which somebody goes in a recorded gait. */
 const GOES = new Set<string>(['WALKING', 'RUNNING']);
 /** Steps of a fight: how much shorter they are backwards, how much of the way up and down between two of them is left with the guard up, and how much longer than usual they get at most in a run. */
@@ -173,6 +178,8 @@ export class Animator {
   /** The guard has caught a blow. */
   onBlock(power: number, high: number) { this.reflex.guard(power, high); }
 
+  /** Has been knocked into the air by a blow, not let go of by somebody who throws. */
+  get flung(): boolean { return this.state === 'LAUNCHED' && this.before !== 'GRABBED'; }
   /** How somebody who has lost is down: on the back, on the face or on their knees. */
   get down(): 'back' | 'front' | 'knees' { return this.before === 'DIZZY' ? 'front' : FELLED.has(this.before) ? 'back' : 'knees'; }
 
@@ -187,7 +194,7 @@ export class Animator {
       if (GOES.has(f.state) && !GOES.has(this.state)) this.walk = this.stride(f.state === 'RUNNING' ? this.runs : this.walks, f.dir);
       const scene = i.scene || this.key.startsWith('s:');
       const legsUp = this.fall.clip === 'slip' && (f.state === 'KNOCKDOWN' || (f.state === 'DEFEAT' && this.state !== 'DIZZY'));
-      settle = i.scene && FLUNG[i.scene.clip] ? 9 : BRIEF.has(this.key) || BRIEF.has(key) ? 9 : scene ? 28 : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : f.state === 'LAUNCHED' && this.state === 'GRABBED' ? 14 : SETTLE[f.state] ?? 8;
+      settle = i.scene && FLUNG[i.scene.clip] ? 9 : BRIEF.has(this.key) || BRIEF.has(key) ? 9 : i.scene && RESTS.has(i.scene.clip) && RESTS.has(this.key.slice(2)) ? CALM : scene ? 28 : legsUp ? 20 : f.state === 'ATTACKING' ? clamp((this.def.moves[f.move!]?.startup ?? 6) * 0.8, 3, 10) : f.state === 'LAUNCHED' && this.state === 'GRABBED' ? 14 : SETTLE[f.state] ?? 8;
       if (f.state === 'HITSTUN') this.stunLen = Math.max(8, f.stun + f.sf);
       if (f.state === 'LAUNCHED') this.takeOff(f);
       if (f.state === 'KNOCKDOWN') { this.risen = 0; if (this.state === 'LAUNCHED') this.reflex.nod(260); }
@@ -223,8 +230,8 @@ export class Animator {
     this.attention.apply(out, i.look, this.flow / 60);
 
     if (this.anew) this.inertia.reset(out); else if (fresh || this.turned || this.restart) this.inertia.start(out, fresh ? settle : this.restart || 14);
-    // whoever stops puts the feet down where the new pose has them; in a blow, a kick or a fall they come along with the rest of the body
-    if (fresh && went && !this.paces && (i.scene || !(f.state === 'ATTACKING' || FELLED.has(f.state)))) this.inertia.plant();
+    // whoever stops puts the feet down where the new pose has them; in a kick or a fall they come along with the rest of the body
+    if (fresh && went && !this.paces && (i.scene || !((f.state === 'ATTACKING' && /k$/.test(f.move ?? '')) || FELLED.has(f.state)))) this.inertia.plant();
     this.anew = this.turned = false; this.restart = 0;
     return this.inertia.step(out, this.flow);
   }
@@ -236,26 +243,29 @@ export class Animator {
   private perform(p: Pose, id: string, frame: number, time: number) {
     if (id === 'thrown') { this.hurl(p, frame / 100); return; }
     if (id === 'fallen') { this.lie(p, frame); return; }
-    const m = motion(id), dance = DANCES[id];
+    // hands that lie on something are tried out for every figure, no recording fits them all
+    const m = id in TOUCHES ? undefined : motion(id), dance = DANCES[id];
     if (dance) { dance(p, frame / 60); return; }
     if (m?.kind === 'act') { sampleAct(p, m, frame / 60); return; }
     const clip = STAND_IN[id] ?? id, down = clip === 'knockdown' || clip === 'collapse';
     // legs that stick out of the floor never stop kicking
-    sampleClip(p, sceneClip(clip, this.stance), clip === 'stuck' ? 60 * Math.abs(((frame / 60 + 1) % 2) - 1) : frame);
-    // hands that hold on to each other or to the other arm hang on the neck here and not on the chest: with the usual sway they would slide apart
-    const tied = clip === 'fold' || clip === 'raute';
-    standLife(p, this.clock(time), tied || down || clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9, tied ? 0.9 : undefined);
+    const keys = sceneClip(clip, this.stance), there = keys[keys.length - 1].f;
+    sampleClip(p, keys, clip === 'stuck' ? 60 * Math.abs(((frame / 60 + 1) % 2) - 1) : frame);
+    if (frame > there) GESTURES[clip]?.(p, (frame - there) / 60);
+    if (UPRIGHT_ANIMS.has(clip) && clip !== 'flail' && clip !== 'stuck') atEase(p, this.stance, this.clock(time), frame / 60); else standLife(p, this.clock(time), down || clip === 'flail' || clip === 'stuck' ? 0.3 : 0.9);
     if (down) tire(p, this.clock(time), 0.35);
   }
 
   /** An ordinary walk, `way` metres after its first step. It begins with the picture of the recording that is closest to how the legs stand now. */
   private gait(p: Pose, { clip: id, way = 0, step: s = 1, arms }: Play, fresh: boolean, time: number) {
     const m = motion(id);
-    if (!m?.dist) { sampleClip(p, sceneClip('stand', this.stance), 0); standLife(p, this.clock(time), 0.9); return; }
+    if (!m?.dist) { sampleClip(p, sceneClip('stand', this.stance), 0); atEase(p, this.stance, this.clock(time), 0); return; }
     if (fresh) this.walk = this.stride(id); else this.walk += this.keepUp(m.dist * sizeOf(this.stature) * s, this.flow, 0.01) + 1;
     this.paces = true;
     step(p, m, (this.walk + way / m.dist) % 1, this.stature, s);
-    p[P.lFist] = p[P.rFist] = m.fist ?? 0.35;
+    // fingers that nobody thinks about: not the same on both sides, and a little behind the swing of the arm
+    const fist = m.fist ?? 0.35, swing = Math.sin(((this.walk + way / m.dist) % 1) * Math.PI * 2);
+    p[P.lFist] = fist - 0.04 + 0.045 * swing; p[P.rFist] = fist + 0.05 - 0.045 * swing; p[P.lWr] += 2 + 3 * swing; p[P.rWr] += 1 - 3 * swing;
     if (!arms) return;
     // the trunk turns less when nothing swings against the legs
     const k = sceneClip(arms, this.stance), hold = k[k.length - 1].pose;
@@ -488,6 +498,8 @@ export class Animator {
     if (!m) { p.set(STANCES[this.stance]); guardLife(p, this.cfg.temper, this.clock(i.time), 0.35); return; }
     const s = this.goOn(m, moved * f.facing, f, i.df, 1, LONGEST);
     step(p, m, this.walk, this.stature, s);
-    p[P.lFist] = p[P.rFist] = 0.5;
+    // hands that run along are half closed, and never both alike
+    const swing = Math.sin(this.walk * Math.PI * 2);
+    p[P.lFist] = 0.46 + 0.05 * swing; p[P.rFist] = 0.53 - 0.05 * swing; p[P.lWr] += 4 * swing; p[P.rWr] -= 4 * swing;
   }
 }

@@ -10,7 +10,10 @@ import { createFighter } from '@/game/combat/sim';
 import type { FighterState } from '@/game/combat/types';
 import { FighterView } from '@/game/rendering/FighterView';
 import type { QualityProfile } from '@/game/rendering/quality';
-import { type Gait, canPlay, gestureLength, type Manner, MANNERS } from './manners';
+import { type Gait, canPlay, gestureLength, type Manner, MANNERS, restsOf, wayInto } from './manners';
+
+/** Nobody hurries to fold their arms when nothing is going on: how fast somebody goes over to another way of standing about. */
+const LEISURE = 0.7;
 
 export interface Spot { x: number; z: number }
 /** Something round that stands on the ground and has to be walked round. */
@@ -65,6 +68,8 @@ export class Performer {
   /** the beat of the stance; a fight that follows goes on in the same one */
   beat: number | null = null;
   private restFrom = 0;
+  /** frames it takes to get into that */
+  private restWay = 0;
   private walkOrder: WalkOrder | null = null;
   private leg = 0;
   /** what has been walked, in metres of usual steps, and how long the present ones are as a share of those */
@@ -84,11 +89,13 @@ export class Performer {
   /** `origin`: where the simulation believes the figure to be. With the place of a fight that follows, that one takes over without a seam. */
   constructor(view: FighterView, side: 0 | 1, origin = 0) {
     this.view = view; this.cfg = view.cfg; this.side = side; this.manner = MANNERS[view.cfg.id];
-    this.rest = this.manner.rest[0];
+    this.rest = this.rests[0];
     this.idle = createFighter(view.def, side); this.idle.x = origin;
   }
 
   get id(): string { return this.cfg.id; }
+  /** How this figure stands about when nothing is going on, the first is the usual one. */
+  get rests(): readonly string[] { return restsOf(this.cfg.id); }
   get walking(): boolean { return this.walkOrder !== null; }
   get playing(): string | null { return this.act?.id ?? null; }
   /** Has nothing to do at the moment and may be given something. */
@@ -115,7 +122,9 @@ export class Performer {
     return this;
   }
   /** What to stand in from now on. */
-  settle(id: string): void { if (id !== this.rest && canPlay(id)) { this.rest = id; this.restFrom = this.time; } }
+  settle(id: string): void { if (id !== this.rest && canPlay(id)) { this.rest = id; this.restFrom = this.time; this.restWay = wayInto(id, this.view.body.anim.stance); } }
+  /** Picture of the rest at this time: slower on the way into it, afterwards the hands talk at their usual speed. */
+  private resting(time: number): number { const f = (time - this.restFrom) * 60, slow = f * LEISURE; return slow < this.restWay ? slow : f - this.restWay * (1 / LEISURE - 1); }
   /** Forgets every order; a walk ends where it is. */
   stop(): this { this.walkOrder = null; this.act = null; this.goal = null; return this; }
 
@@ -194,7 +203,7 @@ export class Performer {
     if (this.act) { this.act.t += dt; if (this.act.t >= this.act.length) { const { then } = this.act; this.act = null; then?.(); } }
     const { act, idle: f } = this, moving = !!this.walkOrder && (this.left(this.walkOrder) > NEARLY || this.speed > 0.5);
     f.sf = this.beat ?? Math.floor(time * 60) % 100000;
-    const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way, step: this.pace, arms: this.walkOrder!.arms } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: (time - this.restFrom) * 60 };
+    const scene = moving ? { clip: this.walkOrder!.gait ?? this.manner.gait, frame: 0, way: this.way, step: this.pace, arms: this.walkOrder!.arms } : act ? { clip: act.id, frame: act.t * 60 } : this.guard ? null : { clip: this.rest, frame: this.resting(time) };
     if (!moving && !this.walkOrder) this.way = 0;
     xf.x = this.x - f.x; xf.z = this.z; xf.yaw = round(this.heading - (v.direction * Math.PI) / 2); xf.visible = this.visible;
     const g = this.gaze, to = g instanceof Performer ? g.head(at) : g ?? at.set(this.x + Math.sin(this.heading) * 4, this.eye, this.z + Math.cos(this.heading) * 4);

@@ -18,6 +18,7 @@ import { type Grip, type Lead, Slack } from './slack';
 import { Spring, Steady } from './springs';
 import { gripOf, HOLDS, type Hold, prepareThrow, type ThrowId, throwOf, throwWay } from './throws';
 import { type Obstacle, Tool } from './tool';
+import { laysOf } from './touch';
 
 export interface ViewTransform {
   /** added to the simulated position */
@@ -93,6 +94,17 @@ const PLACES: Record<Exclude<Spot, 'shin' | 'ankle'>, readonly [joint: string, u
   face: ['head', -0.015, 0.03, 0.08], jaw: ['head', -0.055, 0.03, 0.07], chin: ['head', -0.09, 0.05, 0.03], chest: ['spine_03', 0.04, 0.03, 0.11], belly: ['spine_01', 0.06, 0.03, 0.11],
 };
 const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), way3 = new Vector3(), way4 = new Vector3(), way5 = new Vector3(), swung = new Vector3(), low = new Vector3(), n = new Vector3(), dir = new Vector3(), q0 = new Quaternion();
+/**
+ * A foot in a hand, in its unposed axes, for somebody who looks to the right: where the palm looks, which way across the shoe the fingers go on, how far
+ * before that edge the middle of the palm lies, in metres, and how far along the foot, in shares of the way from ankle to ball. A high kick is taken at the
+ * side of the shoe, where the fingers close around the edge of the sole; a low one is stopped by the flat hand on the ball of the foot, clear of the heel.
+ * Both times the palm lies along the forearm, and the wrist stays straight.
+ */
+const CAUGHT = { high: { look: [1, 0, 0], on: [0, -1], edge: 0, along: 0.5 }, low: { look: [-0.49, 0.85, -0.2], on: [-0.866, -0.5], edge: 0.05, along: 1 } } as const;
+/** half the height of a shoe at its waist, how round its edges are, and what a palm keeps away from it: always, and until the fingers close; in metres */
+const SHOE = { half: 0.04, round: 0.015, skin: 0.008, open: 0.02 };
+/** height above the ground up to which a kick is caught as a low one, for a body of normal size; in metres */
+const LOW = 1.15;
 const TURN = Math.PI * 2, ACROSS = new Vector3(1, 0, 0);
 /** radians per second a body turns round at most, and how much longer the way past the camera may be */
 const SPIN = 34, LONG = 4.2;
@@ -205,6 +217,11 @@ export class Body implements Lead {
   readonly throws: ThrowId;
   /** the raised hand of a counter, and whoever holds a limb of this body */
   readonly catch = new Catch();
+  /** where the palm that catches a kick looked in the last picture, on the stage, and whether that kick is a low one */
+  private readonly faced = new Vector3();
+  private low = false;
+  /** time of the picture this body has been moved for */
+  private now = 0;
   private captor: Body | null = null;
   /** from the wrist or ankle that is held to the end of the fist or foot */
   private readonly bound = new Vector3();
@@ -223,7 +240,7 @@ export class Body implements Lead {
   constructor(cfg: CharacterConfig, def: FighterDef, rig: PoseRig, height: number, side: 0 | 1, group: Object3D, root: Object3D) {
     this.anim = new Animator(cfg, def);
     this.throws = throwOf(cfg.id);
-    this.cfg = cfg; this.def = def;
+    this.cfg = cfg; this.def = def; rig.arms.touch.lays = laysOf(cfg.id);
     this.rig = rig; this.height = height; this.eye = height * 0.93; this.group = group; this.root = root;
     this.facing = side ? -1 : 1; this.side = side ? -1 : 1;
     this.yaw = (this.facing * Math.PI) / 2;
@@ -244,6 +261,7 @@ export class Body implements Lead {
 
   update(i: BodyFrame) {
     const { cur: f, prev, alpha, df, dt, time } = i, xf = i.transform, { root, group, feet, slack, rig } = this;
+    this.now = time;
     // whoever is taken hold of is at once where the hands want them; on the picture they are pulled there
     const seized = f.state === 'GRABBED' && !i.scene, jump = this.moved || (xf.visible && !this.seen) || (Math.abs(f.x - prev.x) > 0.5 && !seized), a = i.freeze > 0 || jump || seized ? 1 : alpha, was = this.x;
     this.moved = false; this.seen = xf.visible;
@@ -446,6 +464,8 @@ export class Body implements Lead {
       if (g.at === 'push' || g.at === 'hand') this.lay(this.foe, s, g.at, g.k);
       this.lies ||= g.at === 'push' || g.at === 'hand' || g.at === 'sleeve';
     }
+    const kick = this.foe && (this.foe.captor === this ? this.foe.caught : this.catch.ready && this.foe.stopped ? this.foe.limb : null);
+    if (this.catch.reach > 0 && kick?.startsWith('foot')) { this.clasp(this.foe!, kick, this.catch.reach); this.lies = true; }
     const alone = single > 0 && tool.k <= 0 ? HELD[m!.prop!]! : undefined;
     if (alone?.way) {
       const { dir: to } = grasp[facing < 0 ? 'l' : 'r'], tip = (alone.tips ?? 0) * clamp(this.shown[P.hdP] / -30);
@@ -460,6 +480,26 @@ export class Body implements Lead {
     const to = this.rig.arms.grasp[s];
     if (at === 'push') foe.front(to.dir).negate(); else foe.palmar(foe.facing > 0 ? 'l' : 'r', to.dir).negate();
     to.dir.transformDirection(this.slack.inverse); to.k = k; to.flat = true; to.rise = at === 'push' ? 0.5 : 0;
+  }
+  /** The palm turns to the shoe of a kick that it catches. */
+  private clasp(foe: Body, limb: Limb, k: number) {
+    const to = this.rig.arms.grasp[this.facing < 0 ? 'r' : 'l'], [x, y, z] = (this.low ? CAUGHT.low : CAUGHT.high).look;
+    n.set(x * this.facing, y, z).applyQuaternion(foe.rig.joints.turn.get(limb)!).transformDirection(foe.root.matrixWorld); to.dir.copy(n);
+    // whoever is moved after this body has not turned their foot yet: it goes on turning as it did, until it is held
+    const on = foe.now < this.now && this.faced.lengthSq() > 0 ? (1 - this.catch.fingers) ** 2 : 0; to.dir.multiplyScalar(1 + on).addScaledVector(this.faced, -on).normalize(); this.faced.copy(n);
+    to.dir.transformDirection(this.slack.inverse); to.k = k; to.flat = true; to.rise = 0;
+  }
+  /** Where the hand of `by` holds this foot, seen from its ankle on the stage: at the waist of the shoe, `clear` metres away from it. */
+  private shoe(limb: Limb, out: Vector3, by: Body, clear: number): Vector3 {
+    const { joints: { rest, turn }, scale, limbs } = this.rig, { look, on, edge, along } = by.low ? CAUGHT.low : CAUGHT.high, s = limb === 'foot_l' ? 'l' : 'r', z = (rest.get(`ball_${s}`)!.z - rest.get(limb)!.z) * along;
+    // the sole there, from edge to edge
+    let y = 0, l = 0, r = 0, heel = 0, l1 = 0, r1 = 0, ball = 0;
+    for (const p of limbs?.sole[s].foot ?? []) { y = Math.min(y, p.y); if (p.z < 0) { l = Math.min(l, p.x); r = Math.max(r, p.x); heel = p.z; } else { l1 = Math.min(l1, p.x); r1 = Math.max(r1, p.x); ball = p.z; } }
+    const u = clamp((z - heel) / Math.max(1e-3, ball - heel)); l += (l1 - l) * u; r += (r1 - r) * u;
+    // towards the fingers almost to the edge, against the look of the palm out to the surface
+    const round = SHOE.round * scale, wide = Math.max(0, (r - l) / 2 - round), high = SHOE.half * scale - round, far = wide * Math.abs(on[0]) + high * Math.abs(on[1]) + round - edge * scale, off = wide * Math.abs(look[0]) + high * Math.abs(look[1]) + round + SHOE.skin + clear;
+    out.set((l + r) / 2 + (on[0] * far - look[0] * off) * by.facing, y + SHOE.half * scale + on[1] * far - look[1] * off, z);
+    const long = out.length(); return out.applyQuaternion(turn.get(limb)!).transformDirection(this.root.matrixWorld).multiplyScalar(long);
   }
   /** Where a palm looks, on the stage. */
   private palmar(s: Side, out: Vector3): Vector3 { return out.copy(this.rig.arms.fingers.axis(s, 'back')).negate().applyQuaternion(this.rig.joints.turn.get(`hand_${s}`)!).transformDirection(this.root.matrixWorld); }
@@ -497,9 +537,14 @@ export class Body implements Lead {
   /** The raised hand of a counter: is a blow on its way to it, and what does it do with what it has caught. */
   private seize(m: MoveDef | undefined, i: BodyFrame) {
     const { catch: c, foe, facing } = this, mf = Math.max(0, (this.f?.mf ?? 0) - 1 + (i.freeze > 0 ? 1 : i.alpha)), scale = this.rig.scale;
+    if (c.grip <= 0) this.low = c.at.y - this.y < LOW * scale;
     c.step(m, mf, i.freeze > 0, foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt);
-    // the fingers close around it, as far as an arm or a shin lets them
-    if (c.grip > 0) { const o = facing < 0 ? P.rSide - P.lSide : 0, fist = facing < 0 ? P.rFist : P.lFist; this.shown[fist] += (0.3 - this.shown[fist]) * c.grip; this.shown[P.lGrip + o] = Math.max(this.shown[P.lGrip + o], 0.42 * c.grip); }
+    // the fingers close around it, as far as an arm or a shoe lets them; on a sole they stay almost flat
+    if (c.grip > 0) {
+      const o = facing < 0 ? P.rSide - P.lSide : 0, fist = facing < 0 ? P.rFist : P.lFist, foot = foe?.captor === this && !!foe.caught?.startsWith('foot'), flat = foot && this.low;
+      this.shown[fist] += ((flat ? 0.15 : 0.3) - this.shown[fist]) * c.fingers; const x = (flat ? P.lOpen : P.lGrip) + o; if (!foot || flat) this.shown[x] = Math.max(this.shown[x], (flat ? 1 : 0.42) * c.fingers);
+    }
+    if (c.reach <= 0) this.faced.set(0, 0, 0);
     if (this.captor && this.captor.catch.grip <= 0) { this.captor = null; this.caught = null; }
   }
 
@@ -587,7 +632,9 @@ export class Body implements Lead {
       const straight = foot || rises, top = this.y + size * (foot ? 1.45 : rises ? 1.75 : 1.56), most = foot ? 0.18 : m.kind === 'light' ? (SHORT.has(m.anim) ? 0.3 : 0.2) : 0.28, reach = reachOf(m) * size, drive = advance(m, h, mf, (foe.f.x - f.x) * facing);
       // metres that the arm or the leg does not reach by itself; upwards or downwards it does not get as far
       const lack = () => { const arm = 0.56 * size, off = straight ? 0 : Math.min(arm * 0.8, Math.abs(Math.min(this.target.y, top) - this.y - 1.28 * size)); return (this.target.x - this.x) * facing - drive - this.deep - reach + arm - Math.sqrt(arm * arm - off * off); };
-      this.deep = this.stopped ? foe.offer(spot, this.x, this.target) : foe.part(spot, this.x, this.target);
+      this.deep = this.stopped ? foe.offer(spot, this.x, this.target, foot) : foe.part(spot, this.x, this.target);
+      // the ankle is led there, and the hand takes the foot by its shoe
+      if (this.stopped && foot && foe.catch.grip <= 0) foe.catch.at.add(this.shoe(this.limb!, p0, foe, SHOE.open)).sub(this.tip[this.limb!]);
       // nobody strikes far above their own shoulders: whoever is too tall or too far away gets it on the chest
       const over = air || straight || this.stopped ? 0 : smooth(Math.max((this.target.y - top) / (0.05 * size), (lack() - most) / 0.06));
       if (over > 0) { this.deep += (foe.part('chest', this.x, low) - this.deep) * over; this.target.lerp(low, over); }
@@ -617,9 +664,10 @@ export class Body implements Lead {
     this.room += clamp((this.high && f && f.y <= 0.02 ? Math.min(0.17, this.short * 0.65) : 0) - this.room, -2.6 * dt, 5.2 * dt);
   }
   /** The raised hand of a counter waits for a blow in front of the part it is meant for, as far as the arm is long enough. Returns 0: there is nothing in front of a palm. */
-  private offer(spot: Spot, from: number, out: Vector3): number {
+  private offer(spot: Spot, from: number, out: Vector3, kick: boolean): number {
     const k = this.rig.scale, deep = this.part(spot, from, out), s = this.joint(`upperarm_${this.facing < 0 ? 'r' : 'l'}`, p0);
-    out.x += this.facing * (deep + 0.17 * k); out.y = clamp(out.y, this.y + 0.84 * k, this.y + 1.58 * k); out.z += (s.z - out.z) * 0.5;
+    // the hand under a low kick needs room in front of the belly
+    out.x += this.facing * (deep + (kick ? out.y - this.y < LOW * k ? 0.32 : 0.24 : 0.17) * k); out.y = clamp(out.y, this.y + 0.84 * k, this.y + 1.58 * k); out.z += (s.z - out.z) * 0.5;
     const off = p1.copy(out).sub(s), most = 0.5 * k;
     if (off.length() > most) out.copy(s).add(off.setLength(most));
     if (this.catch.grip <= 0) this.catch.at.copy(out);
@@ -793,8 +841,11 @@ export class Body implements Lead {
   private arrested(goal: Vector3, limb: Limb, r: number): boolean {
     const by = this.captor;
     if (!by || this.caught !== limb) return false;
-    // the direction of the forearm answers to every step of the wrist: half of each answer, or a stretched arm trembles in the hand that holds it
-    p1.copy(by.catch.at).sub(this.bound.lerp(this.tip[limb], 0.5)); p1.x += by.facing * r;
+    // the direction of the forearm answers to every step of the wrist: half of each answer, or a stretched arm trembles in the hand that holds it;
+    // a foot is still turning when the fingers begin to close, and would go into that hand
+    const foot = limb.startsWith('foot'), { at, was, fingers } = by.catch;
+    p1.copy(at); if (by.now < this.now) p1.multiplyScalar(2).sub(was);
+    p1.sub(this.bound.lerp(foot ? this.shoe(limb, p2, by, SHOE.open * (1 - fingers)) : this.tip[limb], foot ? 1 - 0.5 * fingers : 0.5)); if (!foot) p1.x += by.facing * r;
     this.take(goal, limb, p1, by.catch.grip);
     return true;
   }
@@ -829,8 +880,8 @@ export class Body implements Lead {
       }
     }
     // a blow stops where it meets something; other limbs are brushed aside, and all of them come back only as fast as they can follow.
-    // the feet of somebody who is knocked into the air fly up faster than that
-    now = strikes ? clamp(now, was - 24 * dt, was + 20 * dt) : clamp(now, was - (this.f?.state === 'LAUNCHED' ? 14 : 5) * dt, was + 2.6 * dt);
+    // the feet of somebody who is knocked into the air fly up faster than that; whoever is thrown is that close anyway, and the knees would flap
+    now = strikes ? clamp(now, was - 24 * dt, was + 20 * dt) : clamp(now, was - (this.anim.flung ? 14 : 5) * dt, was + 2.6 * dt);
     push.x = facing * now;
     if (dt > 0) { const { at: old, push: calm } = this.steady[limb]; push.copy(calm.step(p1.copy(push).sub(old), 0.01, this.touch > 0.8 ? 0.6 : 1.4).add(old)); }
     if (push.lengthSq() > 1e-8) goal.applyMatrix4(this.slack.place).add(push).applyMatrix4(this.slack.inverse);
@@ -882,15 +933,16 @@ export class Body implements Lead {
   catches(by: Body): Vector3 {
     const c = this.catch, m = by.f?.move ? by.def.moves[by.f.move] : undefined, limb = by.limb, swung = by.tool.k > 0;
     if (limb) {
-      by.joint(limb, p0).add(by.tip[limb]);
+      const foot = limb.startsWith('foot'), at = foot ? by.shoe(limb, p2, this, SHOE.open) : by.tip[limb];
+      by.bound.copy(at); by.joint(limb, p0).add(at);
       // where the hand waits for it, but no further away than arm or leg are long
       const from = by.joint(`${limb.startsWith('hand') ? 'upperarm' : 'thigh'}_${limb.slice(-1)}`, p1), long = p0.distanceTo(from) - 0.02;
-      p0.x += by.facing * 0.035; if (by.stopped) p0.lerp(c.at, by.home);
+      if (!foot) p0.x += by.facing * 0.035; if (by.stopped) p0.lerp(c.at, by.home);
       if (p0.distanceTo(from) > long) p0.sub(from).setLength(long).add(from);
     } else if (swung) p0.copy(by.tool.touched ? by.tool.touch : c.at); else this.joint('spine_03', p0).x += this.facing * 0.3;
     // legs that come along the ground cannot be held, and an elbow or a shoulder only for a moment
     const holds = limb && p0.y - this.y > 0.6 * this.rig.scale && !(m && SHORT.has(m.anim));
-    if (holds) { c.close(p0); by.captor = this; by.caught = limb; by.bound.copy(by.tip[limb]); } else c.at.copy(p0);
+    if (holds) { c.close(p0); by.captor = this; by.caught = limb; } else c.at.copy(p0);
     const drawn = holds ? (by.facing < 0 ? OTHER[limb] : limb) : null;
     by.anim.onCaught(drawn);
     return c.at;

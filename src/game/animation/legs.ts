@@ -13,7 +13,7 @@ const FLEX = 148;
  * Share of the length from which a leg resists being stretched: the hips come down before the knee snaps straight. Fighters keep their
  * knees soft; people who only stand about have legs that are all but straight, and in every step there is a moment in which one is.
  */
-export const SOFT = 0.965, UPRIGHT = 0.991, STRIDE = 0.9985;
+export const SOFT = 0.965, UPRIGHT = 0.9965, STRIDE = 0.9985;
 /** metres a body sinks at most to reach a foot that stands too far away; from there on the foot has to follow */
 const SAG = 0.07;
 /** how fast a knee may swing around the line from hip to ankle, in radians per second */

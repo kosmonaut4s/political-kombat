@@ -5,6 +5,7 @@ import { type Capsule, capsule, inCapsule, type Limbs, tube } from './limbs';
 import { P, type Pose } from './pose';
 import type { Lead } from './slack';
 import { Steady } from './springs';
+import { Touch } from './touch';
 import type { Trunk } from './trunk';
 
 const D = Math.PI / 180;
@@ -30,10 +31,15 @@ const FLEX = 143;
 const GIRDLE = { reach: 27, across: 10, back: 16, up: 30, hang: 3, counter: 0.3 };
 /** how far it goes at most, forwards and back, up and down */
 const LIMIT = { ahead: 34, behind: 22, up: 38, down: 8 };
-/** A hand that is led around something moves at most this far in a picture at 60 per second: so many metres, and so many times the way the pose wants it to go. */
-const RUSH = { least: 0.07, times: 2 };
+/**
+ * A hand that is led around something moves at most this far in a picture at 60 per second: so many metres, and so many times the way the pose wants it to go.
+ * People at their leisure rather brush against their own sleeve, `rubs` metres deep for a moment, than have a hand jump around it.
+ */
+const RUSH = { fight: { least: 0.07, times: 2, rubs: 0.003 }, leisure: { least: 0.02, times: 1.5, rubs: 0.04 } };
 /** metres a hand may end up away from its goal before the short way behind the other arm is tried as well, and how deep it may be in something there */
 const DETOUR = 0.14, SQUEEZE = 0.02;
+/** An arm that lies on the body was put there with care, the measure for everything else is too rough for that: from here on it counts less, and there not at all any more. */
+const SETTLE = [0.6, 0.95] as const;
 /** Metres by which one hand has to be further ahead than the other before the arms change their order. */
 const EVEN = 0.05;
 
@@ -151,6 +157,10 @@ function saluting(shoulder: Vector3, hand: Vector3, other: { shoulder: Vector3; 
   return ramp(l / length, 0.3, 0.38) * ramp(up, -12, 2) * (1 - ramp(up, 76, 86)) * (1 - both) * (1 - ramp(fist, 0.7, 0.95)) * (1 - ramp(Math.abs(wrist), 50, 70)) * ramp(front, -0.45, -0.25);
 }
 
+/** Turn of the collar bone. Both of its joints are at the breastbone: it swings round the upright axis of the chest and up and down. */
+const collar = (a: { side: number }, up: number, ahead: number, out: Quaternion): Quaternion =>
+  out.setFromAxisAngle(Y, -a.side * Math.min(LIMIT.ahead, Math.max(-LIMIT.behind, ahead)) * D).multiply(q2.setFromAxisAngle(Z, a.side * Math.min(LIMIT.up, Math.max(-LIMIT.down, up)) * D));
+
 /** places of a hand that are checked, and how many metres its palm gives way */
 const PLACES = ['palm', 'joint', 'tip'] as const, SKIN = 0.004;
 
@@ -164,6 +174,8 @@ export class Arms {
   private j: Joints;
   private scale: number;
   readonly fingers: Fingers;
+  /** arms that lie on the body or on each other: they are put there instead of being kept away */
+  readonly touch: Touch;
   /** what a hand turns about when it bends towards its palm and towards its thumb */
   private hinge = {} as Record<Side, { bend: Vector3; tilt: Vector3 }>;
   /** the end of the sleeve, the skin inside of it and the skin between it and the hand */
@@ -187,7 +199,7 @@ export class Arms {
   constructor(j: Joints, scale: number) {
     this.j = j; this.scale = scale;
     this.l = this.arm('l'); this.r = this.arm('r');
-    this.fingers = new Fingers(j);
+    this.fingers = new Fingers(j); this.touch = new Touch(j);
     for (const s of SIDES) {
       const out = s === 'l' ? 1 : -1, thumb = this.fingers.axis(s, 'thumb');
       this.hinge[s] = { bend: thumb.clone().multiplyScalar(-out), tilt: this.fingers.axis(s, 'back').multiplyScalar(-out) };
@@ -243,27 +255,76 @@ export class Arms {
       for (const a of [l, r]) { this.girdle(a, chest); this.span(a, chest, limits, limits); a.phi = 0; this.bend(a, p); this.write(a, p, dt); }
       return;
     }
-    const first = this.first(chest, striker), second = first === l ? r : l;
-    for (const a of [first, second]) {
+    this.touch.read(p);
+    let first = this.first(chest, striker), second = first === l ? r : l;
+    const lies = (a: Arm) => this.touch[a.s].k > 0.999;
+    // an arm that lies somewhere has been tried out there, it needs no way around anything; the one that is held by the other hand has to be there first
+    if (lies(second) && (!lies(first) || this.touch[first.s].holds)) [first, second] = [second, first];
+    const loose = [first, second].filter((a) => !lies(a));
+    for (const a of loose) {
       holdBack(a.target, a.shoulder, chest, a.side, a.length);
       // it is as long as it is, whoever it belongs to, and whoever is broad does not hold it further away from themselves
       if (a.hang > 0) { a.target.sub(a.shoulder); a.target.multiplyScalar(1 + ((a.drawn * a.length) / Math.max(1e-6, a.target.length()) - 1) * a.hang).add(a.shoulder); }
       around.trunk.widen(a.target, v, 1 - a.hang);
     }
     const shoulders = { l: { shoulder: l.shoulder.clone(), target: l.target.clone() }, r: { shoulder: r.shoulder.clone(), target: r.target.clone() } };
-    for (const a of [first, second]) this.lower(a, p, chest, shoulders[a.s === 'l' ? 'r' : 'l']);
-    this.free(first, p, chest, around, null, dt);
-    if (this.grasp[second.s].join > 0) { this.girdle(second, chest); this.span(second, chest, true, true); second.phi = 0; this.bend(second, p); this.join(second, first, p, chest, 5, true); this.occupy(first, around); }
-    this.free(second, p, chest, around, first, dt);
+    for (const a of loose) this.lower(a, p, chest, shoulders[a.s === 'l' ? 'r' : 'l']);
+    if (loose.length === 2) this.free(first, p, chest, around, null, dt); else { this.lie(first, chest); this.occupy(first, around); }
+    if (loose.length === 2 && this.grasp[second.s].join > 0) { this.girdle(second, chest); this.span(second, chest, true, true); second.phi = 0; this.bend(second, p); this.join(second, first, p, chest, 5, true); this.occupy(first, around); }
+    if (loose.length) this.free(second, p, chest, around, first, dt); else this.lie(second, chest);
     // no room left for the second arm: the first one moves as well
-    if (this.press(second, around, first, true) > 0.012) { this.free(first, p, chest, around, second, 0, 2); if (this.press(second, around, first, true) > 0.006) this.free(second, p, chest, around, first, 0, 2); }
-    this.calm(first, p, chest, around, null, dt); this.occupy(first, around);
-    this.calm(second, p, chest, around, first, dt);
-    this.tuck(first, p, chest, second); this.join(second, first, p, chest, 8); this.tuck(second, p, chest, first);
+    if (loose.length === 2) {
+      if (this.press(second, around, first, true) > 0.012) { this.free(first, p, chest, around, second, 0, 2); if (this.press(second, around, first, true) > 0.006) this.free(second, p, chest, around, first, 0, 2); }
+      this.calm(first, p, chest, around, null, dt); this.occupy(first, around);
+    }
+    if (loose.length) this.calm(second, p, chest, around, first, dt);
+    for (const a of loose) { if (a === second) this.join(second, first, p, chest, 8); this.tuck(a, p, chest, a === first ? second : first); }
+    if (this.touch[first.s].holds) [first, second] = [second, first];
     for (const a of [first, second]) {
       a.was.copy(a.wrist).sub(upper).applyQuaternion(inverse); a.meant.copy(a.goal).sub(upper).applyQuaternion(inverse);
       if (a.swivel.radius > 0.012 * this.scale) { a.last.copy(a.swivel.side(a.phi, v)).applyQuaternion(inverse); a.known = true; }
-      this.write(a, p, dt);
+      if (this.touch[a.s].k > 0 && !lies(a)) this.lie(a, chest, around);
+    }
+    this.part(chest, around);
+    for (const a of [first, second]) { const { k, fingers } = this.touch[a.s]; Object.assign(this.fingers.touch[a.s], { k, grasp: fingers }); this.write(a, p, dt); }
+  }
+  /** Puts an arm where it lies on something, or on the way there from where it would be without. On that way it goes `around` the body instead of straight through it. */
+  private lie(a: Arm, chest: Quaternion, around: Around | null = null): void {
+    this.touch.hold(a.s, a === this.l ? this.r : this.l);
+    const t = this.touch[a.s], w = a.swivel, part = t.k <= 0.999;
+    if (part) a.pole.copy(w.side(a.phi, v)).lerp(t.elbow, t.k); else a.pole.copy(t.elbow);
+    collar(a, t.up, t.ahead, q);
+    a.girdle.slerp(q.premultiply(chest), part ? t.k : 1);
+    a.shoulder.copy(a.offset).applyQuaternion(a.girdle).add(this.j.pos.get(a.clavicle)!);
+    if (part) { a.target.copy(a.wrist).lerp(t.wrist, t.k); a.hand.slerp(t.hand, t.k); } else { a.target.copy(t.wrist); a.hand.copy(t.hand); }
+    this.reach(a, around);
+  }
+  /** Bends an arm for a hand that is turned already, and with `around` leads it out of the body. */
+  private reach(a: Arm, around: Around | null): void {
+    const { limb, swivel: w } = a, gives = around ? 1 - ramp(this.touch[a.s].k, SETTLE[0], SETTLE[1]) : 0;
+    a.phi = 0;
+    for (let i = 0; ; i++) {
+      w.set(a.shoulder, a.target, limb.l1, limb.l2, a.least, a.length * 0.997, a.pole); w.at(0, a.elbow); a.wrist.copy(w.end);
+      for (const k of PLACES) a[k].copy(a.room[k]).applyQuaternion(a.hand).add(a.wrist);
+      if (gives === 0 || i === 3 || this.press(a, around!, null) < 0.005) break;
+      a.target.copy(a.wrist).addScaledVector(sum, gives);
+    }
+    const line = at.copy(a.wrist).sub(a.elbow);
+    frame(a.fore, line, v.copy(w.u).negate()).multiply(limb.restB); line.normalize();
+    // how much of that is a turn of the forearm
+    q.copy(a.hand).multiply(q2.copy(a.fore).invert());
+    a.roll = turnBy(2 * Math.atan2(q.x * line.x + q.y * line.y + q.z * line.z, q.w));
+  }
+  /** While crossed arms close or open, the upper one makes room for the other: always to the front, whatever is nearer, so that it cannot jump from one side to the other. */
+  private part(chest: Quaternion, around: Around): void {
+    const { l, r, touch } = this, k = Math.min(touch.l.k, touch.r.k);
+    if (k <= 0 || k > 0.999) return;
+    const ahead = way.set(0, 0, 1).applyQuaternion(chest), over = v.copy(touch.l.wrist).sub(touch.r.wrist).dot(ahead) > 0 ? l : r, under = over === l ? r : l;
+    this.occupy(under, around);
+    for (let i = 0; i < 2; i++) {
+      const deep = this.press(over, around, under, true) * (1 - ramp(k, SETTLE[0], SETTLE[1]));
+      if (deep < 0.002) return;
+      over.target.copy(over.wrist).addScaledVector(way.set(0, 0, 1).applyQuaternion(chest), deep); this.reach(over, around);
     }
   }
 
@@ -343,14 +404,14 @@ export class Arms {
   private calm(a: Arm, p: Pose, chest: Quaternion, around: Around, foe: Arm | null, dt: number): void {
     if (!a.known || dt <= 0) return;
     // measured from the chest: the shoulder follows the hand, it is no measure for where that should go
-    const upper = this.j.pos.get('spine_03')!, most = (RUSH.least * this.scale + RUSH.times * v.copy(a.goal).sub(upper).applyQuaternion(inverse).distanceTo(a.meant)) * Math.max(1, dt * 60);
+    const upper = this.j.pos.get('spine_03')!, { least, times, rubs } = this.swing === SWING.leisure ? RUSH.leisure : RUSH.fight, most = (least * this.scale + times * v.copy(a.goal).sub(upper).applyQuaternion(inverse).distanceTo(a.meant)) * Math.max(1, dt * 60);
     way.copy(a.was).applyQuaternion(chest).add(upper);
     const far = way.distanceTo(a.wrist);
     if (far <= most) return;
     a.target.copy(way.lerp(a.wrist, most / far));
     this.again(a, p, chest);
     // the straight way may lead through the body
-    for (let i = 0; i < 2 && this.press(a, around, foe) >= 0.003; i++) { a.target.copy(a.wrist).add(sum); this.again(a, p, chest); }
+    for (let i = 0; i < 2 && this.press(a, around, foe) >= rubs; i++) { a.target.copy(a.wrist).add(sum); this.again(a, p, chest); }
   }
   /**
    * Brings the grip of the second hand on a shaft to its place beside that of the first one. Where the arm is too short for that a hand that is
@@ -407,10 +468,8 @@ export class Arms {
   }
   /** The shoulder follows the hand. */
   private girdle(a: Arm, chest: Quaternion): void {
-    const ahead = this.follow(a) - a.counter + a.ahead, up = raised + a.up;
-    // both joints of the collar bone are at the breastbone: it swings round the upright axis of the chest and up and down
-    q.setFromAxisAngle(Y, -a.side * Math.min(LIMIT.ahead, Math.max(-LIMIT.behind, ahead)) * D).multiply(q2.setFromAxisAngle(Z, a.side * Math.min(LIMIT.up, Math.max(-LIMIT.down, up)) * D));
-    a.girdle.copy(chest).multiply(q);
+    const ahead = this.follow(a) - a.counter + a.ahead;
+    a.girdle.copy(chest).multiply(collar(a, raised + a.up, ahead, q));
     a.shoulder.copy(a.offset).applyQuaternion(a.girdle).add(this.j.pos.get(a.clavicle)!);
   }
 
