@@ -15,7 +15,7 @@ import type { Phase } from '@/game/combat/types';
 import { ULT_COST } from '@/game/combat/constants';
 import { Results } from '@/components/Results';
 import { TouchControls } from '@/components/touch/TouchControls';
-import { freeCorner, touchHeight, touchScale } from '@/game/input/touchLayout';
+import { freeCorner, touchHeight, touchLength, touchScale } from '@/game/input/touchLayout';
 import { type TrainingFeed, TrainingPanel } from '@/components/TrainingPanel';
 import { Icon } from '@/components/ui/Icons';
 import { noteDevice, noteGamepad } from '@/app/device';
@@ -198,7 +198,7 @@ function Fight({ config }: { config: FightConfig }) {
       )}
       {online && status === 'live' && onlineState.stalled && !cutOff && !alone && <div className="absolute left-1/2 top-[22%] z-20 grid -translate-x-1/2 gap-2 bg-ink/80 px-4 py-2 text-center"><span role="status">{t('Warte auf Verbindung …')}</span>{late && <button type="button" className="btn" onClick={leave}>{t('Kampf verlassen')}</button>}</div>}
       {online && onlineState.desync && !cutOff && !alone && status === 'live' && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
-      {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} folded={touch && (low || narrow)} />}
+      {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} folded={touch && (low || narrow)} reach={touch ? touchLength(touchHeight(settings.touch.spots), settings.touch) : '0px'} />}
       {status === 'live' && session && lab && <Suspense fallback={null}><SkillLabPanel session={session} lab={lab} fictional={settings.game.fictional} onClose={closeLab} /></Suspense>}
       {status === 'live' && !paused && !lab && <button type="button" className={`icon-btn absolute z-20 opacity-80 ${corner === 'left' ? 'left-[calc(var(--safe-l)+0.8rem)]' : 'right-[calc(var(--safe-r)+0.8rem)]'}`} style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
 

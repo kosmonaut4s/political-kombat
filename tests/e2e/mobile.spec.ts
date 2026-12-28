@@ -151,7 +151,7 @@ test('phone: the buttons can be arranged for either hand, and stay where they we
   expect(errors).toEqual([]);
 });
 
-test('phone: the bar of the training opens when asked for and lies on no button before that', async ({ page }) => {
+test('phone: the bar of the training opens when asked for and lies on no button, neither before nor after', async ({ page }) => {
   const errors = await open(page), cdp = await page.context().newCDPSession(page);
   await page.getByTestId('title').tap();
   await expect(page.getByTestId('menu')).toBeVisible();
@@ -163,7 +163,7 @@ test('phone: the bar of the training opens when asked for and lies on no button 
   await ready(page, 2.6);
   const unfold = page.getByRole('button', { name: 'Training einstellen' }), fold = page.getByRole('button', { name: 'Leiste einklappen' });
   // with a notch and in a browser with its bars, on smaller and older phones, and upright
-  for (const [width, height, side, low] of [[844, 340, 47, 21], [740, 304, 0, 0], [667, 375, 0, 0], [640, 360, 0, 0], [568, 320, 0, 0], [390, 844, 0, 0], [320, 568, 0, 0]]) {
+  for (const [width, height, side, low] of [[844, 340, 47, 21], [740, 304, 0, 0], [667, 375, 0, 0], [640, 360, 0, 0], [568, 320, 0, 0], [667, 290, 0, 0], [390, 844, 0, 0], [320, 568, 0, 0]]) {
     const what = `${width} × ${height}`;
     await page.setViewportSize({ width, height });
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom: low } });
@@ -175,8 +175,10 @@ test('phone: the bar of the training opens when asked for and lies on no button 
     await expect(page.locator('.touch [data-id=special]'), what).toHaveAttribute('data-on', 'true');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(page.getByTestId('pause-menu'), what).toBeHidden();
-    // open: all of it is on the screen and can be hit, beside the pause and, on a phone held sideways, in a single row
+    // open, it leaves every button of the fight free as well, however low the screen is
     await unfold.tap();
+    expect(await covered(page), `${what}, geöffnet`).toEqual([]);
+    // open: all of it is on the screen and can be hit, beside the pause and, on a phone held sideways, in a single row
     expect(await page.evaluate(() => {
       const bar = document.querySelector('.tuning')!, pause = document.querySelector('[data-testid=pause]')!.getBoundingClientRect(), box = bar.getBoundingClientRect(), out: string[] = [];
       if (box.left < 0 || box.right > innerWidth || (box.left < pause.right && box.right > pause.left && box.top < pause.bottom && box.bottom > pause.top)) out.push(`${box.left} … ${box.right}`);

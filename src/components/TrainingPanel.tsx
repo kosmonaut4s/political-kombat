@@ -20,7 +20,7 @@ const FORCE_KEY: readonly (readonly [string, string])[] = [['#4dffbf', 'Geschwin
 export type TrainingFeed = { onFrame(session: FightSession, events: SimEvent[]): void };
 
 /** Dummy behaviour, collision boxes, skeleton, the way to the skill lab, frame data and input history. */
-export function TrainingPanel({ session, feed, onLab, busy, folded }: { session: FightSession; feed: RefObject<TrainingFeed | null>; onLab: () => void; /** the lab is being loaded */ busy: boolean; /** a phone: the bar takes the room of the fight, so it only opens when asked for */ folded: boolean }) {
+export function TrainingPanel({ session, feed, onLab, busy, folded, reach }: { session: FightSession; feed: RefObject<TrainingFeed | null>; onLab: () => void; /** the lab is being loaded */ busy: boolean; /** a phone: the bar takes the room of the fight, so it only opens when asked for */ folded: boolean; /** how high the touch buttons reach up from the lower edge, as CSS */ reach: string }) {
   const [dummy, setDummy] = useState<DummyMode>(session.dummy), [boxes, setBoxes] = useState(session.view.overlays.boxes), [bones, setBones] = useState(session.view.overlays.bones), [forces, setForces] = useState(session.view.overlays.forces), [open, setOpen] = useState(!folded);
   const data = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), inputs = useSettings((s) => s.game.inputDisplay), t = useT();
   useEffect(() => {
@@ -46,7 +46,7 @@ export function TrainingPanel({ session, feed, onLab, busy, folded }: { session:
   }, [feed]);
   return (
     <>
-      <div className="training pointer-events-none absolute z-10 flex flex-col items-center gap-1.5" data-testid="training">
+      <div className="training pointer-events-none absolute z-10 flex flex-col items-center gap-1.5" data-testid="training" data-open={open} style={{ '--reach': reach } as React.CSSProperties}>
         {open ? (
           <div className="@container flex w-full justify-center"><div className="tuning pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
             <Choice label="Verhalten des Gegners" value={dummy} options={DUMMY} onChange={(v) => { setDummy(v); session.dummy = v; }} />

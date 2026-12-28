@@ -221,8 +221,10 @@ button, input, select { font: inherit; color: inherit; }
 /* on a phone held sideways it is a single row as wide as the screen allows, so that the heads of the fighters and the attack buttons stay free */
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
   .training { left: calc(var(--safe-l) + 0.25rem); } [data-pause='left'] .training { left: calc(var(--safe-l) + 4rem); right: calc(var(--safe-r) + 0.25rem); }
+  /* open, it moves up as far as the highest of the attack buttons needs it, on the lowest screens onto the names and the bars of energy: those can wait until it is folded in again, "SPEZIAL" and the jump cannot */
+  .training { --row: clamp(32px, 10.6vh, 40px); } .training[data-open='true'] { top: calc(var(--safe-t) + max(2px, min(clamp(4.4rem, 16vh, 8.4rem), 100% - var(--safe-t) - var(--safe-b) - var(--reach) - var(--row) - 10px))); } .training .tuning { background: rgb(8 9 12 / 0.92); }
   .tuning { flex-wrap: nowrap; gap: 3px; padding: 3px; font-size: min(0.82rem, (100cqw - 4.2rem) / 47); } .tuning .seg { flex-wrap: nowrap; }
-  .tuning .seg button { min-width: 28px; min-height: clamp(32px, 10.6vh, 40px); padding-inline: 0.55em; font-size: 1em; letter-spacing: 0.02em; }
+  .tuning .seg button { min-width: 28px; min-height: var(--row); padding-inline: 0.55em; font-size: 1em; letter-spacing: 0.02em; }
 }
 .hintbar { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; font-size: 0.82rem; color: var(--color-mute); pointer-events: none; }
 .hintbar .hint { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
