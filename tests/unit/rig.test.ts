@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Bone, Matrix4, Quaternion, Vector3 } from 'three';
+import { Bone, type BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { timing } from '@/game/animation/Animator';
 import { attackClip, SCENE_ANIMS, sceneClip } from '@/game/animation/clips';
@@ -130,6 +130,20 @@ describe('arms of the figures', () => {
       expect(seams, c.id).toBeGreaterThan(1000); open[c.id] = torn.size;
     }
     expect(Object.entries(open).filter(([, n]) => n), JSON.stringify(open)).toEqual([]);
+  });
+
+  it('there is no hollow behind an eye', () => {
+    // the drawn eye hides it, a closed lid does not: one of the sculpts had a pit of three centimetres there, dark at every blink
+    const deep: Record<string, number> = {}, q = new Vector3();
+    for (const c of ROSTER) {
+      const { meshes, face: f, eyes } = openFigure(c); let worst = -Infinity;
+      for (const { geometry: g } of meshes.filter((m) => m.name === 'm_body' || m.name === 'm_face')) for (const i of g.index!.array) {
+        q.fromBufferAttribute(g.attributes.position as BufferAttribute, i); const [x, y, z] = [0, 4, 8].map((r) => f![r] * q.x + f![r + 1] * q.y + f![r + 2] * q.z + f![r + 3]);
+        for (const { center: [a, b, d], half } of eyes) if (Math.abs(x - a) < half && Math.abs(y - b) < 10 && z > d - 60) worst = Math.max(worst, d - z);
+      }
+      expect(eyes, c.id).toHaveLength(2); expect(worst, c.id).toBeGreaterThan(-10); deep[c.id] = Math.round(worst * 10) / 10;
+    }
+    expect(Object.entries(deep).filter(([, mm]) => mm > 12), JSON.stringify(deep)).toEqual([]);
   });
 
   it('fingertips that touch stay together in front of any belly', () => {

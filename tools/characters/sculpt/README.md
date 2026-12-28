@@ -43,6 +43,8 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 12c | `collar.py <id,id,…> [Ordner] [Ergebnisse]` | saubere Kanten zwischen Hals, Hemdkragen und Revers auch dort, wo man erst beim Drehen des Kopfes hinsieht. Arbeitet auf den fertigen Bildern, ein zweiter Lauf findet nichts mehr |
 | 15d | `chin.py <id,id,…> [Ordner] [Ergebnisse]` | hängt ein bärtiges Kinn an den Kopf, siehe „Bart über dunklem Hemd“; `chin.py check all` misst alle Figuren, `chin.py paint habeck` malt neu, was der gesenkte Kopf verdeckt hat |
 | 15e | `weld.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt haarfeine Risse: Wo eine Insel der Textur oder das Kopfstück endet, ist jeder Netzpunkt je Seite einmal gespeichert. Hingen die Seiten an verschiedenen Knochen, klaffte die Haut bei jeder Bewegung. Alle Punkte an einer Stelle bekommen dieselben Gewichte. Nach jedem Schritt, der bindet (15, 15d); `weld.py check all` zählt nur |
+| 15f | `neckline.py <id,id,…\|all> [Ordner] [Ergebnisse]` | glatte Linien zwischen Hals, Hemd und Jacke, siehe „Hals und Kragen“. Ändert das Netz und alle drei Texturen. **Je Figur nur einmal**, danach 15e und 16 |
+| 15g | `sockets.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt eine hohle Augenhöhle: Bei Pistorius war die Vorlage hinter der rechten Pupille offen, 3 cm tief. Augen und Lider malt der Shader von vorn auf die Haut, also auch auf den Grund des Lochs. `sockets.py check all` misst nur. Danach 16 |
 | 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
@@ -65,7 +67,8 @@ node worn.mjs               # 2 s
 python3 -I sleeves.py all   # 5 s je Figur
 python3 -I binding.py all   # etwa 1 Minute je Figur
 cp $SCULPT_WORK/bound/*.glb ../../../public/assets/characters/ && npm --prefix ../../.. run assets:figures
-python3 -I chin.py habeck,zelensky && python3 -I weld.py all && npm --prefix ../../.. run assets:figures   # Kinn und Risse, 15d und 15e
+python3 -I chin.py habeck,zelensky && python3 -I weld.py all   # Kinn und Risse, 15d und 15e
+python3 -I neckline.py all && python3 -I sockets.py pistorius && python3 -I weld.py all && npm --prefix ../../.. run assets:figures   # Hals, Kragen und Auge, 15f und 15g, rund 1 Minute je Figur
 # nur wenn die Bilder frisch aus export.py kommen, sonst sind sie schon übermalt:
 # python3 -I cracks.py ends all && python3 -I seam.py all
 ```
@@ -97,6 +100,14 @@ Zum Ansehen ohne Texturen: `relax.py <ids> <bild.jpg>` zeigt die Figur vorher un
 `skin.py` sucht den Stoff nach der Farbe. Graue Stoppeln direkt über einem schwarzen Hemd hielt es für Stoff: Die Unterseite von Habecks Kinn hing deshalb bis zur Hälfte am Brustkorb, bei Selenskyj ein kleineres Stück. In der Datei ist der Kopf gesenkt, da fällt es nicht auf. Sobald die Figur geradeaus schaut, zog sich der Bart zu einem langen Lappen, bei Habeck um 4 cm. `chin.py` gibt das Kinn ganz dem Kopf und lässt die Anteile von dort zur Kehle gleichmäßig in das übergehen, was ringsum schon stimmt. `check` sagt für jede Figur, wie weit sich das Kinn vom Kopf löst, wenn er sich um 20° hebt oder senkt: vorher 30,0 mm bei Habeck und 12,1 mm bei Selenskyj, jetzt 0; bei den übrigen dreizehn höchstens 4,3 mm. `tests/unit/rig.test.ts` prüft es bei jedem Stand.
 
 Wo der Kiefer in Habecks Vorlage auf der Schulter lag, hatte das Bild einen glatten braunen Fleck ohne Stoppeln, und Haut und Hemd liefen in langen Zacken ineinander. `paint` setzt dort Farbe aus der Umgebung und Stoppeln von einer sauberen Stelle der linken Wange ein und zieht eine glatte Kante zum Hemd.
+
+## Hals und Kragen
+
+In den Vorlagen ist der Kopf gesenkt und zur Seite gedreht. Haut und Hemdkragen liegen dort eng aufeinander, und genauso eng liegt das Bild auf dem Netz. Schaut die Figur geradeaus, zieht sich der Streifen auseinander: Ein Bildpunkt war dann bis zu 10 mm lang und lag schräg über der Kante. Was man mit solchen Punkten malt, bekommt Zacken, egal wie sauber die Linie gedacht ist. `collar.py` konnte sie nur weicher machen.
+
+`neckline.py` schneidet den Streifen aus dem Bild und gibt ihm an einer freien Stelle einen eigenen Platz, mit gleichmäßigen Punkten von 0,6 bis 0,8 mm. Dann legt es zwei glatte Linien auf die Oberfläche, eine zwischen Haut und Stoff, eine zwischen Hemd und Jacke, und malt neu, was auf der falschen Seite steht oder fleckig ist. Wer unter der Jacke nichts trägt, das man am Hals sieht, bekommt nur eine Linie. Kehle, Krawatte, Haare und Bart bleiben unberührt. Alte Netzpunkte behalten ihre Nummern, neue kommen hinten an. Was nur für einzelne Figuren gilt, steht oben im Programm, etwa Merkels Halskette (`ABOVE`) oder Habecks abstehender Kragen (`LOOSE`): Innen ist er so dunkel wie das Haar, das darauf liegt. Ohne den Hinweis hält das Programm ihn für Haar und malt dazwischen Haut.
+
+Das Programm braucht Netz und Texturen im selben Stand und darf nicht über sein eigenes Ergebnis laufen. Ausgangsstand für alle fünfzehn ist der Commit `4eaebed` (Version 0.8.0). Wer die Schritte 13 bis 15 wiederholt, holt auch die Texturen von dort, sonst passen sie nicht zum Netz.
 
 ## Hinweise je Figur
 

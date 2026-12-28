@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.8.1 – 28. Dezember 2026
+
+* Hals, Hemdkragen und Jacke haben bei allen fünfzehn Figuren glatte Kanten. Aus der Nähe waren sie ausgefranst wie Fell, am deutlichsten bei Söder, Merz, Habeck, Trump und Gysi
+* Helle und dunkle Flecken am Hals sind weg, etwa bei Merkel, Merz, Söder und Lauterbach
+* Geschlossene Lider sind glatt. Bei jedem Blinzeln und am Boden zeichnete sich bei allen das modellierte Auge samt Pupille darunter ab
+* Pistorius’ rechtes Auge ist nicht mehr hohl. Bei jedem Lidschlag sah man durch ein Loch in den Kopf, bei offenem Auge einen grauen Fleck neben der Iris
+* Porträts und Gruppenbilder sind neu gerendert
+
+Ursache am Hals: In den Vorlagen ist der Kopf gesenkt, Haut und Kragen liegen eng aufeinander, und genauso eng war dort das Bild auf dem Netz. Schaut die Figur geradeaus, war ein Bildpunkt bis zu 10 mm lang und lag schräg über der Kante. Der Streifen hat jetzt einen eigenen Platz im Bild, jeder Bildpunkt misst 0,6 bis 0,8 mm. Bei den Lidern war es das Hautrelief, das der Shader unter dem Lid nicht abschaltete, bei Pistorius ein Loch in der Vorlage, 3 cm tief. Kleine Reste stehen in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
 ## 0.8.0 – 28. Dezember 2026
 
 „Körpersprache“: Hände liegen wirklich am Körper, und jede Figur steht auf ihre eigene Art. Dazu sind die Fehler behoben, die sich zwischen 0.5.4 und 0.7.9 eingeschlichen hatten, vor allem im Online-Modus. Ursachen und Messwerte zu den Bewegungen stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md), der Aufbau des Online-Modus in [ONLINE.md](ONLINE.md).

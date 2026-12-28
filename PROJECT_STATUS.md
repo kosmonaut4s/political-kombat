@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 28. Dezember 2026, Version 0.8.0 „Körpersprache“
+Stand: 28. Dezember 2026, Version 0.8.1
 
 ## Kurzfassung
 

@@ -53,7 +53,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | beide Füße über dem Boden, ohne zu springen | 7,7 / 8 cm |
 | 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 39,6 / 46 cm je Bild |
 | | | Auftritt und Siegerpose | 21,6 / 30 cm je Bild |
-| | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 8,5 / 10 cm |
+| | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 7,7 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23,1 / 25 · 14,7 / 16 cm je Bild |
 | 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 11,5 / 15 cm |
 | | | Spezialangriff, Landung auf den Schultern | 16,1 / 20 cm |
@@ -72,6 +72,13 @@ Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutig
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
 ## Von Hand geprüft
+
+Für 0.8.1, auf Bildern aus dem Spiel selbst:
+
+* Hals und Kragen aller fünfzehn Figuren groß aus sechs Richtungen, jeweils neben dem Stand davor
+* alle fünfzehn Gesichter mit halb und ganz geschlossenen Augen vorher und nachher, außerdem mit offenen: Da sind vierzehn auf den Bildpunkt gleich geblieben, bei Pistorius ist nur der graue Fleck neben der Iris weg
+* die Lider auf LOW, MEDIUM und ULTRA an Pistorius, Weidel und Merkel
+* alle fünfzehn Porträts und beide Gruppenbilder
 
 Für 0.8.0, auf Bildern aus dem Spiel selbst:
 
@@ -145,7 +152,7 @@ Der allererste Besuch, bei dem noch nichts auf dem Gerät liegt, wurde über ein
 
 ## Zeichenaufwand
 
-Dreiecke und Zeichenaufrufe je Bild, gemessen mit `tools/fight.html` und `tools/menu.html` in Bildgröße eines quer gehaltenen Handys (915×412 Punkte, MEDIUM mit 1,5-facher Auflösung). Das sagt, was ein Gerät zeichnen muss, nicht wie schnell es das schafft. Die Werte stammen aus 0.5.0. Die neuen Hände und die Hände der Hintergrundleute sind darin noch nicht enthalten.
+Dreiecke und Zeichenaufrufe je Bild, gemessen mit `tools/fight.html` und `tools/menu.html` in Bildgröße eines quer gehaltenen Handys (915×412 Punkte, MEDIUM mit 1,5-facher Auflösung). Das sagt, was ein Gerät zeichnen muss, nicht wie schnell es das schafft. Die Werte stammen aus 0.5.0. Die neuen Hände und die Hände der Hintergrundleute sind darin noch nicht enthalten. Seit 0.8.1 haben die drei gröberen Detailstufen der Körper im Schnitt 3, 8 und 17 % mehr Dreiecke, weil der Streifen am Hals eigene Ränder im Bild hat; die feinste ist praktisch gleich geblieben.
 
 | Szene | MEDIUM | LOW |
 |---|---|---|
