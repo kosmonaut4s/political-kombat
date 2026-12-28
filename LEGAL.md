@@ -29,8 +29,9 @@
   die fünfzehn Figurenmodelle selbst mit KI-Unterstützung erstellt zu haben;
   Porträts sind Screenshots dieser Modelle (ASSET_REGISTER.md). Welches KI-Werkzeug
   und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
-- **Online-Server**: speichert nichts dauerhaft, kennt keine Ergebnisse, loggt nur
-  Start/Shutdown (keine Namen/IPs im eigenen Log).
+- **Online-Server**: speichert von Kämpfen nichts dauerhaft und kennt keine Ergebnisse.
+  Dauerhaft gespeichert werden Feedback, Admin-Einstellungen und Statistik (Summen und
+  gesalzene Hashes einer zufälligen Browser-Kennung). Keine Namen/IPs im eigenen Log.
 
 ## In 0.6.4 verbessert
 

@@ -107,7 +107,7 @@ Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei T
 
 ## Darstellung
 
-* Ein Canvas für die ganze App. Three.js wird erst geladen, wenn ein Bildschirm es braucht. Titel und Menü erscheinen sofort mit einem Bild, die 3D-Szene blendet darüber ein, sobald sie bereit ist.
+* Ein Canvas für Kampf, Menüszene und Story. Das Hauptmenü zeichnet seine Platten in einem zweiten, kleinen (`MenuHud.tsx`), deshalb wird Three.js schon beim Start geladen. Titel und Menü erscheinen sofort mit einem Bild, die 3D-Szene blendet darüber ein, sobald sie bereit ist.
 * WebGL 2, HDR-Zwischenbild mit MSAA → Tiefenunschärfe (ab HIGH, nur in Szenen) → Bloom → eine Abschlussstufe (Farbkorrektur, Vignette, Unschärfe bei schweren Treffern, Körnung).
 * Spiegelnde Böden über eine zweite, kleinere Kamera (`PlanarReflection`).
 * Figuren haben Detailstufen nach Größe im Bild. Im Kampf spart das ein Drittel der Dreiecke, im Menü mit dreizehn Figuren rund drei Viertel, ohne sichtbaren Unterschied.
@@ -131,16 +131,16 @@ Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei T
 | Rapier als Physik | eigene Trefferzonen und Bewegung, Körperphysik mit Federn und Massen in der Darstellung | Der Kampf läuft auf einer Linie mit Rechtecken. Rapier brächte rund 2 MB WebAssembly und Fließkomma-Eigenheiten, die Rollback erschweren. Eine freie Gliederpuppe würde außerdem gegen die Animation arbeiten. |
 | React Three Fiber | Three.js direkt | Die Kampfschleife soll unabhängig von React laufen. |
 | Umgebungsverdeckung (SSAO) | Kontaktschatten und gebackene Verdunkelung | SSAO kostet auf Handys zu viel und passt nicht zum verwendeten MSAA-Zwischenbild. |
-| Server mit Fastify und PostgreSQL | nur Vorbereitung im Client | Der Prototyp soll ohne Server laufen. Ein leerer Server wäre eine Attrappe. |
+| Server mit Fastify und PostgreSQL | kleiner Node-Server mit `ws` und einer JSON-Datei (`server/`) | Für private Räume, Feedback und Statistik reicht das. Konten oder eine Wirtschaft brauchen eine Datenbank. |
 
-## Vorbereitung für Online
+## Online
 
-`src/game/net/Rollback.ts` sagt die Eingaben der Gegenseite voraus, spult bei falscher Vorhersage zurück und rechnet neu. `protocol.ts` prüft jede Nachricht Feld für Feld. Beides ist mit simulierter Verzögerung und Paketverlust getestet (`tests/unit/net.test.ts`) und in keinem Menü als Spielmodus verfügbar.
+`src/game/net/Rollback.ts` sagt die Eingaben der Gegenseite voraus, spult bei falscher Vorhersage zurück und rechnet neu. `protocol.ts` prüft jede Nachricht Feld für Feld. Beides ist mit simulierter Verzögerung und Paketverlust getestet (`tests/unit/net.test.ts`).
 
-Für einen echten Online-Modus fehlen: Vermittlungsserver (WebSocket oder WebRTC), Anmeldung, Begrenzung der Anfragen, Nachrechnen des Kampfes auf dem Server, Datenbank.
+Der Server in `server/` vermittelt private Räume mit Code und reicht Eingaben weiter, siehe [ONLINE.md](ONLINE.md). Er rechnet den Kampf nicht nach, Ergebnisse gelten deshalb nicht als gesichert. Anmeldung, Datenbank und Wiederverbinden fehlen.
 
 ## Sicherheit
 
-* Es gibt keinen Server, keine Konten, keine Schlüssel und keine Übertragung persönlicher Daten. Gespeichert wird nur lokal im Browser: Einstellungen und Spielfortschritt.
+* Es gibt keine Konten und keine Schlüssel im Code. Einstellungen und Spielfortschritt liegen nur lokal im Browser. An den Server gehen Besuche, gestartete Kämpfe, eine zufällige Browser-Kennung, Feedback und bei Online-Kämpfen Name, Figur und Eingaben.
 * Gelesene Speicherwerte gelten als fremde Eingabe und werden vollständig geprüft (`src/services/storage.ts`).
 * Es wird kein HTML aus Daten zusammengesetzt.

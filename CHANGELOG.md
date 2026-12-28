@@ -1,5 +1,22 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Der Kombo-Zähler zeigt und speichert jetzt die Kombo der Figur, die trifft.
+- Figurenauswahl auf kleinen Bildschirmen: Lange Namen passen wieder in ihre Kacheln.
+- Online: Zwei verschiedene Spielversionen können keinen Raum mehr teilen, das Spiel sagt es vorher.
+- Server 0.3.0: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt.
+- Datenschutztext berichtigt: was sich wo löschen lässt und was der Server speichert.
+- Entwicklung: Browser-Tests laufen ohne Server und sind Bedingung für die Veröffentlichung, Server-Tests laufen mit, der Build braucht unter Windows eine statt neunzig Sekunden.
+
+## 0.7.9
+
+- Hinweise und Quellen auch in der Handy-Fußzeile.
+
+## 0.7.8
+
+- Hinweise und Quellen am PC wieder in der Fußzeile.
+
 ## 0.7.7
 
 - Admin-Statistik: Besuche und eindeutige Besucher jeweils heute / 7 Tage / gesamt. Zufällige anonyme Browser-Kennung, Server speichert nur einen gesalzenen Hash; Datenschutztext DE/EN angepasst.
@@ -28,7 +45,7 @@
 ## 0.7.1
 
 - Feedback im Spiel (Hinzufügen/Entfernen/Fehler/Like, ohne Konto) und Admin-Bereich unter #/admin: Feedback lesen/löschen, Ankündigung, Wartungshinweis und Feedback-Schalter ändern. Server-Auth über Fly-Secret, Daten persistent auf Fly-Volume (Einrichtung: ADMIN.md).
-- Preview unter /preview/ (noindex) aus dem preview-Branch, Hauptspiel bleibt stabil.
+- Preview unter /preview/ (noindex) aus dem preview-Branch, Hauptspiel bleibt stabil. (Inzwischen nicht mehr vorhanden.)
 - Stil aller Bildschirme an Hauptmenü angeglichen (Carbon/Gold/Rot, Vorlage-Schrift).
 - CI: Browser-Shard-Logs und Artefakte bei Fehlern sichern.
 

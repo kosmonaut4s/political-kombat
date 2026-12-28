@@ -19,7 +19,7 @@
 | 15 | Story als 3D-Szenen | fertig |
 | 16 | Gehen und Laufen, Schultern und Ärmel, neue Hände, Griffe, Kampfhaltungen, Schläge, Leute im Hintergrund (0.5.2 und 0.5.3) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen (0.6.0) | **in Arbeit** |
-| 18 | Online | offen, braucht einen Server |
+| 18 | Online | private Räume fertig (0.6.0), Online-Welt siehe [Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md) |
 
 ## Nächster Meilenstein: 0.6.0 „Körpersprache“
 

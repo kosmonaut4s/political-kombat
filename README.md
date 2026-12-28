@@ -52,7 +52,7 @@ Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein 
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
 | Story | „Das verschwundene Rednerpult“, zehn Kapitel mit 3D-Szenen vor und nach dem Kampf, die letzten drei gegen die Bosse |
 | Training | Debug-Ansicht mit Trefferzonen, Skelett, IK-Zielen und Kräften, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
-| Online | **nicht vorhanden**, nur technisch vorbereitet |
+| Online | privater Raum für zwei Personen mit Code, siehe [ONLINE.md](ONLINE.md) |
 
 ## Befehle
 

@@ -1,10 +1,10 @@
 # Projektstatus
 
-Stand: 26. Dezember 2026, Version 0.5.4 (englische Fassung wählbar, Deutsch bleibt Voreinstellung)
+Stand: 28. Dezember 2026, Version 0.7.9. Die Tabellen unten beschreiben im Wesentlichen 0.5.4, spätere Änderungen stehen im [CHANGELOG](CHANGELOG.md). Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
 
 ## Kurzfassung
 
-Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunter drei Bosse, sechs Arenen, sieben Spielmodi, Tastatur, Gamepad und Touch. Es wurde im Browser auf einem Rechner ohne Grafikkarte geprüft. **Auf echten Handys und mit echten Grafikkarten lief es noch nicht.** Einen Online-Modus gibt es nicht.
+Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunter drei Bosse, sechs Arenen, sieben Spielmodi, Tastatur, Gamepad und Touch. Es wurde im Browser auf einem Rechner ohne Grafikkarte geprüft. **Auf echten Handys und mit echten Grafikkarten lief es noch nicht.** Online gibt es private Räume für zwei Personen.
 
 ## Fertig
 
@@ -52,7 +52,7 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 | Hände, die den eigenen Körper wirklich berühren (verschränkte Arme, Hände an der Hüfte, Raute) | in Arbeit für 0.6.0 |
 | eigene Ruhehaltung für jede Figur | in Arbeit für 0.6.0 |
 | Nachweis der Rechte an den fünfzehn Modellen | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
-| Online | braucht einen Server; Rollback-Kern und Nachrichtenformat sind vorbereitet und getestet |
+| Online-Welt | Konten, Datenbank und Weltserver fehlen; private Räume laufen |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | Messwerte echter Geräte | in der Entwicklungsumgebung nicht vorhanden |
 

@@ -11,7 +11,7 @@ Das Projekt zeigt erkennbare lebende Personen in einer erfundenen, satirischen H
 5. **Marken.** „Political Kombat“ lehnt sich im Klang an „Mortal Kombat“ an, eine Marke von Warner Bros. Vor einer Veröffentlichung unter diesem Namen, vor allem in App-Stores, sollte eine Markenprüfung stattfinden oder ein eigener Name gewählt werden. Schriftzug, Symbol und Gestaltung sind eigenständig.
 6. **Hoheitszeichen.** Bundesadler und Sternenkreis wurden bewusst nicht übernommen. Im Plenarsaal hängt ein eigener, müder Vogel, der Sternenkreis eines Spezialangriffs ist verändert. Die Flaggen der Bundesrepublik und der EU sind als Dekoration zu sehen.
 7. **Altersfreigabe.** Gewalt ist Slapstick ohne Blut. Für App-Stores und kommerzielle Angebote ist dennoch eine Einstufung nötig (IARC, USK).
-8. **Impressum und Datenschutzerklärung** fehlen und sind für ein öffentliches Angebot in Deutschland meist Pflicht. Das Spiel überträgt selbst keine Daten; der Hosting-Anbieter protokolliert Zugriffe.
+8. **Impressum und Datenschutzerklärung** fehlen und sind für ein öffentliches Angebot in Deutschland meist Pflicht. Das Spiel sendet Besuche, gestartete Kämpfe, eine zufällige Browser-Kennung und Feedback an den eigenen Server; beide Hosting-Anbieter können Zugriffe protokollieren. Unter „Hinweise und Quellen“ steht dazu ein Text, im Impressum fehlen noch Name und Anschrift.
 
 Vorbereitete Ausweichlösung: Fantasienamen sind ein Schalter in den Einstellungen, Modelle und Porträts sind je Figur austauschbar (siehe [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md)). Für alle zwölf deutschen Figuren lassen sich die früheren, frei lizenzierten Körper jederzeit neu erzeugen.
 
@@ -69,4 +69,4 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 ## Entwicklung
 
 * `npm audit` meldet mittelschwere Hinweise in Abhängigkeiten der PWA-Werkzeuge (Workbox). Sie betreffen nur den Build, nicht das ausgelieferte Spiel.
-* Kein Online-Modus.
+* Online gibt es nur private Räume für zwei Personen, ohne Konten und ohne Wiederverbinden nach einem Abbruch.
