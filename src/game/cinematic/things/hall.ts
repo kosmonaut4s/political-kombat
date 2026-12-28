@@ -2,6 +2,7 @@ import { AdditiveBlending, type BufferGeometry, type CanvasTexture, CapsuleGeome
 import type { Builder } from '@/game/arenas/kit';
 import { merged, plate } from '@/game/arenas/kitCity';
 import { arcBox, Assembly, microphone, slab } from '@/game/arenas/kitInterior';
+import { tr } from '@/i18n';
 import { all, old, type Paint, print, scrawl, set, type ThingMaker, type Workshop } from './workshop';
 
 const RAD = Math.PI / 180, H = Math.PI / 2;
@@ -134,7 +135,7 @@ const HUES = ['#31527a', '#7a2f33', '#3f6b52', '#c9c2b2', '#5b4a78', '#a8702c', 
 /** Studies, numbered on their backs, 26 of them from number 36 on. `set(1)` pulls out what sticks between number 48 and number 49. */
 export const studies: ThingMaker = (w) => {
   const n = 26, first = 36, th = 0.046, g = new Group(), spines = w.picture(512, 1664, (c, a, h) => {
-    for (let i = 0; i < n; i++) { const y = h - (i + 1) * (h / n), hh = h / n, light = i % 8 === 3 || i % 8 === 7; c.fillStyle = HUES[i % 8]; c.fillRect(0, y, a, hh); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(0, y + hh - 3, a, 3); print(c, `STUDIE ${first + i}`, a * 0.07, y + hh * 0.5, { size: hh * 0.66, weight: 800, align: 'left', color: light ? '#20242a' : '#f3efe4' }); print(c, ['vorläufig', 'ergänzt', 'Entwurf', 'Teil 2 von 9'][i % 4], a * 0.93, y + hh * 0.5, { size: hh * 0.4, weight: 500, align: 'right', color: light ? '#4a4f57' : '#cfc9ba' }); }
+    for (let i = 0; i < n; i++) { const y = h - (i + 1) * (h / n), hh = h / n, light = i % 8 === 3 || i % 8 === 7; c.fillStyle = HUES[i % 8]; c.fillRect(0, y, a, hh); c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(0, y + hh - 3, a, 3); print(c, tr('STUDIE {n}', { n: first + i }), a * 0.07, y + hh * 0.5, { size: hh * 0.66, weight: 800, align: 'left', color: light ? '#20242a' : '#f3efe4' }); print(c, ['vorläufig', 'ergänzt', 'Entwurf', 'Teil 2 von 9'][i % 4], a * 0.93, y + hh * 0.5, { size: hh * 0.4, weight: 500, align: 'right', color: light ? '#4a4f57' : '#cfc9ba' }); }
   });
   const back = w.d.add(w.paint('white').clone()); back.map = spines; back.color.set('#ffffff'); back.needsUpdate = true;
   const covers = HUES.map((h) => { const m = w.d.add(w.paint('white').clone()); m.color.set(h); return m; });

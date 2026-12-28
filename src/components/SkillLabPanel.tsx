@@ -67,7 +67,7 @@ export function SkillLabPanel({ session, lab, fictional, onClose }: { session: F
         <p className="label text-mute">{t('Skill-Labor')}{lab.selected && ` · ${t(MOVES.find(([, id]) => id === lab.id)![2])}`}</p>
         <h2 className="title" style={{ color: lab.selected ? move.color : undefined }} data-testid="lab-move">{lab.selected ? t(move.title) : t('Kein Move aktiv')}</h2>
         <p className="lab-note">{lab.selected ? t(move.note) : t('Unten einen Move wählen oder seine Taste drücken.')}</p>
-        {lab.selected && <p className="lab-note text-mute">{t('Im Kampf: {owners}', { owners: owners.map(({ who, name }) => `${t(hudName(getCharacter(who), fictional))}${name === move.title ? '' : ` („${t(name)}“)`}`).join(', ') })}</p>}
+        {lab.selected && <p className="lab-note text-mute">{t('Im Kampf: {owners}', { owners: owners.map(({ who, name }) => `${hudName(getCharacter(who), fictional, t)}${name === move.title ? '' : ` („${t(name)}“)`}`).join(', ') })}</p>}
       </header>
 
       <div className="lab-top seg">

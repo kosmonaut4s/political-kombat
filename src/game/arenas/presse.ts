@@ -107,7 +107,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
     const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#07142f'); g.addColorStop(1, '#0d2f6b'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = '#fff'; c.font = `800 50px ${FONT}`; c.textBaseline = 'middle'; c.fillText(tr('BLITZUMFRAGE: WER GEWINNT?'), 34, 52, w - 68);
     for (const [i, [name, v, col]] of ([['Kämpfer 1', 50, '#2f8dff'], ['Kämpfer 2', 50, '#ff5a3c'], ['weiß nicht', 12, '#9fb2cc']] as const).entries()) {
-      const y = 132 + i * 72; c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(250, y - 21, 390, 42); c.fillStyle = col; c.fillRect(250, y - 21, 7.4 * v, 42); c.fillStyle = '#e6f1ff'; c.font = `600 38px ${FONT}`; c.fillText(name, 34, y); c.fillText(`${v} %`, 658, y);
+      const y = 132 + i * 72; c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(250, y - 21, 390, 42); c.fillStyle = col; c.fillRect(250, y - 21, 7.4 * v, 42); c.fillStyle = '#e6f1ff'; c.font = `600 38px ${FONT}`; c.fillText(tr(name), 34, y); c.fillText(`${v} %`, 658, y);
     }
   });
   const ticker = canvasTexture(d, 2048, 64, (c, w, h) => {

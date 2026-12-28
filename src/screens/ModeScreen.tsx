@@ -19,7 +19,7 @@ export function ModeScreen() {
     { id: 'duel', name: 'Streitgespräch', sub: 'Zwei Personen an einem Gerät', info: 'Tastatur geteilt oder Gamepads' },
     { id: 'arcade', name: 'Wahlkampf', sub: 'Arcade: fünf Kämpfe, danach drei Bosse', info: runs ? t('{n}-mal gewonnen', { n: runs }) : t('Noch nicht gewonnen') },
     { id: 'tournament', name: 'Parteitag', sub: 'Turnier: acht Kandidaten, drei Runden', info: p.tournaments ? t('{n}-mal gewonnen', { n: p.tournaments }) : t('Noch nicht gewonnen') },
-    { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, jeder fünfte Gegner ist ein Boss', info: best.best ? (best.by ? t('Rekord: {n} Siege mit {name}', { n: best.best, name: t(hudName(getCharacter(best.by), fictional)) }) : t('Rekord: {n} Siege', { n: best.best })) : t('Noch kein Rekord') },
+    { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, jeder fünfte Gegner ist ein Boss', info: best.best ? (best.by ? t('Rekord: {n} Siege mit {name}', { n: best.best, name: hudName(getCharacter(best.by), fictional, t) }) : t('Rekord: {n} Siege', { n: best.best })) : t('Noch kein Rekord') },
   ];
   return (
     <Screen title="Fight" sub="Wie soll debattiert werden?" className="modes" onBack={useCallback(() => void go('/menue'), [go])}>

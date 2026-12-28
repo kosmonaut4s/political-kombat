@@ -380,4 +380,5 @@ export function getCharacter(id: string): CharacterConfig {
 }
 
 export const displayName = (c: CharacterConfig, fictional: boolean): string => (fictional ? c.alias : c.name);
-export const hudName = (c: CharacterConfig, fictional: boolean): string => (fictional && c.id !== STORY_HERO ? c.alias.replace(/^(Der|Die) /, '') : c.shortName);
+/** The name for tight places. `t` translates; it has to come before the article is dropped, because the dictionary knows the invented names with it. What a player has typed in is never translated. */
+export const hudName = (c: CharacterConfig, fictional: boolean, t: (text: string) => string = (s) => s): string => (c.id === STORY_HERO ? c.shortName : fictional ? t(c.alias).replace(/^(Der|Die|The) /, '') : t(c.shortName));

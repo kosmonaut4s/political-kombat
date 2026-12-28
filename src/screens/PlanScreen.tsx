@@ -47,7 +47,7 @@ export function PlanScreen() {
   useMusic('select');
   const leave = useCallback(() => void go('/kampf'), [go]);
   if (!run || !(run.mode === 'arcade' || run.mode === 'survival' || run.mode === 'tournament')) return <Navigate to="/kampf" replace />;
-  const name = (id: string) => t(hudName(getCharacter(id), fictional)), start = () => { next(); void go('/live'); };
+  const name = (id: string) => hudName(getCharacter(id), fictional, t), start = () => { next(); void go('/live'); };
   const again = () => { useRun.getState().begin(); void go('/live'); };
   const done = run.mode === 'arcade' ? run.stage >= ARCADE_STAGES : run.mode === 'survival' ? run.over : run.cup.out || isChampion(run.cup);
   const heading = run.mode === 'arcade' ? 'Wahlkampf' : run.mode === 'survival' ? 'Dauersitzung' : 'Parteitag';

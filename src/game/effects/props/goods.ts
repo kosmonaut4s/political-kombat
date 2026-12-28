@@ -5,6 +5,7 @@ import {
 import {
   cached, drawn, ellipse, embossed, extrude, glow, group, grunge, hole, label, type Maker, matte, merge, mesh, metal, paint, part, place, plank, poly, rbox, reseed, rnd, roundRect, sheet, solid, surf, surface, tint, tube, type Vec3,
 } from './kit';
+import { getLanguage } from '@/i18n';
 
 const TAU = Math.PI * 2, H = Math.PI / 2;
 const lathe = (pts: [number, number][], seg = 24) => new LatheGeometry(pts.map(([r, y]) => new Vector2(Math.max(r, 1e-4), y)), seg);
@@ -201,7 +202,7 @@ export const brake = (): Maker => {
     object: group(
       mesh(all, solid('plain', accent)),
       mesh(ember, glow('ember', new Color('#ff3c06'), { power: 3.4, additive: true, opacity: 1, double: true, rough: 1, base: '#000000', pulse: '0.8 + 0.2 * sin( uT * 11.0 + atan( vGlow.y, vGlow.x ) * 5.0 )' }), false),
-      mesh(print, cached('bremse', () => { const m = word.mat.clone(); m.color.set('#0b0c0f'); return m; }), false),
+      mesh(print, cached(`bremse:${getLanguage()}`, () => { const m = word.mat.clone(); m.color.set('#0b0c0f'); return m; }), false),
     ),
   });
 };

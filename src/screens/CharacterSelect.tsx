@@ -129,7 +129,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   };
   const grid = (
     <div className="tiles" role="group" aria-label={t('Kandidaten')}>
-      {GRID.map((x) => <Tile key={x.id} c={x} name={t(hudName(x, fictional))} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
+      {GRID.map((x) => <Tile key={x.id} c={x} name={hudName(x, fictional, t)} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
     </div>
   );
   const outfits = (
