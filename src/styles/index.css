@@ -155,7 +155,7 @@ button, input, select { font: inherit; color: inherit; }
   .cast::before { inset: -50% -12%; }
   .cast img { --w: min(100cqw, 60vh); }
   .bosses { top: 0; }
-  .group { mask-image: linear-gradient(#000 74%, transparent); }
+  .cast .group { mask-image: linear-gradient(#000 74%, transparent); }
   .menu .cast { height: 54vw; }
   .menu .cast .group { display: none; }
   .opening .words { width: min(38rem, 84vw); }
@@ -243,20 +243,21 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- selection */
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.tile { position: relative; container-type: inline-size; aspect-ratio: 5 / 4; overflow: hidden; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 62%, #14161b), #14161b 78%); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
-.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; filter: saturate(0.72) brightness(0.78); transition: filter 0.15s, transform 0.2s; }
-.tile .title { position: absolute; inset: auto 0 0 0; padding: 0.9em 0.3em max(0.28em, 5px); font-size: min(clamp(0.72rem, min(1.25vw, 2.6vh), 1.15rem), 16.5cqw); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 62%); white-space: nowrap; }
+/* the name is a plate under the face: the portrait is as tall as the room above the plate allows, chin (at 42 % of the picture) just over its edge */
+.tile { --name: min(clamp(0.72rem, min(1.25vw, 2.6vh), 1.15rem), 16.5cqw); --plate: calc(var(--name) * 1.27 + 6px); position: relative; container-type: inline-size; aspect-ratio: 5 / 4; overflow: hidden; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 62%, #14161b), #14161b 78%); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+.tile img { position: absolute; top: 0; left: 50%; width: auto; max-width: none; aspect-ratio: 4 / 5; height: clamp(70cqw, calc((100% - var(--plate)) / 0.385), 125cqw); translate: -50% -3.5%; transform-origin: 50% 0; filter: saturate(0.72) brightness(0.78); transition: filter 0.15s, transform 0.2s; }
+.tile .title { position: absolute; inset: auto 0 0 0; padding: 0.22em 0.3em 5px; font-size: var(--name); line-height: 1.05; text-align: center; white-space: nowrap; }
 .tile[data-active='true'] img { filter: none; transform: scale(1.06); }
 @media (hover: hover) { .tile:hover img { filter: none; transform: scale(1.06); } }
 .tile[data-active='true']::after, .tile:is(:focus-visible, [data-pad] :focus)::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; border-bottom-width: 5px; }
 .tile:is(:focus-visible, [data-pad] :focus) { outline: none; }
 .tile[data-boss] { background: linear-gradient(165deg, color-mix(in srgb, var(--color-signal) 78%, var(--accent)), #1c0a0e 78%); }
-.tile[data-boss] .title { background: linear-gradient(180deg, transparent, rgb(74 8 16 / 0.94) 62%); }
-.tile-boss { position: absolute; top: 0; right: 0; padding: 0.05em 0.7em 0.12em 0.9em; font-size: clamp(0.58rem, min(0.95vw, 2vh), 0.86rem); color: #fff; background: var(--color-signal); clip-path: polygon(0 0, 100% 0, 100% 100%, 14% 100%); }
+.tile[data-boss] .title { background: linear-gradient(180deg, rgb(74 8 16 / 0.7), rgb(74 8 16 / 0.95) 50%); }
+.tile-boss { position: absolute; top: 0; right: 0; padding: 0.05em 0.7em 0.12em 0.9em; font-size: min(clamp(0.58rem, min(0.95vw, 2vh), 0.86rem), 11cqw); color: #fff; background: var(--color-signal); clip-path: polygon(0 0, 100% 0, 100% 100%, 14% 100%); }
 .tile-boss ~ .tile-mark.right-1 { top: 1.35rem; }
 .tile-mark { position: absolute; top: 4px; width: 1.7rem; height: 1.7rem; background: rgb(8 9 12 / 0.65); border-radius: 50%; }
 .tile-mark .ballot path { stroke: currentColor; }
-@media (max-aspect-ratio: 11/10) { .tile { aspect-ratio: 1; } .tile .title { font-size: min(clamp(0.6rem, 2.45vw, 1.15rem), 16.5cqw); padding-inline: 0; } }
+@media (max-aspect-ratio: 11/10) { .tile { --name: min(clamp(0.6rem, 2.45vw, 1.15rem), 16.5cqw); aspect-ratio: 1; } .tile .title { padding-inline: 0; } }
 /* name of a candidate: a bar in their colour runs across and leaves it behind; whoever is chosen gets a stamp */
 .card { position: relative; width: fit-content; max-width: 100%; color: #fff; --from: 0% 50%; --to: 100% 50%; }
 .card[data-side='1'] { --from: 100% 50%; --to: 0% 50%; }
@@ -349,9 +350,10 @@ button, input, select { font: inherit; color: inherit; }
 .select-who { margin-left: auto; padding-top: 0.6rem; color: rgb(235 228 211 / .8); text-shadow: 0 2px 8px #000; }
 .tile { border: 1px solid rgb(243 199 95 / .35); }
 .tile[data-active='true']::after, .tile:is(:focus-visible, [data-pad] :focus)::after { border: 3px solid #ffd76a; border-bottom-width: 5px; box-shadow: inset 0 0 24px rgb(255 120 40 / .55), 0 0 18px rgb(255 90 40 / .65); }
-.tile .title { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; background: linear-gradient(180deg, transparent, rgb(5 6 9 / .95) 55%); border-top: 1px solid rgb(243 199 95 / .4); }
+.tile .title { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; background: linear-gradient(180deg, rgb(5 6 9 / .65), rgb(5 6 9 / .95) 50%); border-top: 1px solid rgb(243 199 95 / .4); }
 .tile-tag { position: absolute; top: 0; z-index: 2; padding: 0.05em 0.7em 0.12em; font-family: 'Arial Narrow','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; color: #fff; }
 @media (max-height: 480px), (max-aspect-ratio: 11/10) { .tile-tag { font-size: min(1em, 12cqw); } .tile-tag.tile-p1 { padding-left: 11px; } } /* on small tiles the mark would cover the name */
+@media (max-height: 480px), (max-width: 520px) { .tile:is([data-active='true'], :focus-visible, [data-pad] :focus)::after { border-width: 2px 2px 4px; } }
 .tile-p1 { left: 0; background: var(--color-signal); clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%); }
 .tile-p2 { right: 0; background: #b8860b; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
 .tile-boss { z-index: 2; text-transform: uppercase; font-style: italic; }
@@ -359,6 +361,7 @@ button, input, select { font: inherit; color: inherit; }
 .select-name { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; text-transform: uppercase; font-size: clamp(1.2rem, 2.4vw, 1.9rem); color: #fff9ec; }
 .select-quote { color: rgb(235 228 211 / .85); font-style: italic; }
 .select-kbd { display: inline-grid; place-items: center; min-width: 1.7em; padding: 0.08em 0.35em; border: 1px solid rgb(243 199 95 / .6); background: rgb(255 255 255 / .08); color: #f8ebdf; font: inherit; font-size: .82em; }
+@media (hover: none) and (pointer: coarse) { .select-kbd { display: none; } } /* no keyboard, no key caps */
 .select-foot { padding: 0.35rem 1.25rem calc(var(--safe-b) + 0.4rem); }
 .select-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; background: repeating-linear-gradient(115deg, rgb(255 255 255 / .035) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgb(38 40 48 / .94), rgb(10 11 15 / .97) 55%, rgb(20 21 27 / .95)); border-top: 2px solid #f3c75f; border-bottom: 2px solid #dba945; box-shadow: 0 -4px 26px rgb(243 199 95 / .2); }
 .select-act { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6em; min-height: clamp(46px, 5vw, 68px); padding: 6px 4px; text-align: center; color: #f8ebdf; font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',sans-serif; font-size: clamp(.8rem, min(1.7vw,3.4vh), 1.4rem); font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; text-shadow: 0 2px 2px rgb(0 0 0 / .73); }
@@ -387,7 +390,8 @@ button, input, select { font: inherit; color: inherit; }
   .card-stamp { font-size: 0.85rem; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
-  .tile .title { font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
+  .tile { --name: 0.6rem; }
+  .tile .title { padding-inline: 0; }
   .select-sheet { flex-wrap: wrap; }
   .swatch { width: 30px; height: 20px; }
 }
@@ -417,6 +421,7 @@ button, input, select { font: inherit; color: inherit; }
   .select-sheet { min-height: 10rem; }
   .tile { aspect-ratio: 2 / 1; }
 }
+@media (max-aspect-ratio: 11/10) and (min-height: 700px) { .tile { aspect-ratio: 3 / 2; } }
 /* banner sits in reserved head space, never over the portrait grid */
 .select-head { min-height: clamp(3.8rem, 10vh, 5.4rem); }
 .select-banner { top: 0.4rem; }
@@ -424,7 +429,6 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-aspect-ratio: 11/10) { .select-head { min-height: 6.2rem; } .select-banner { top: 3.4rem; } }
 @media (max-aspect-ratio: 11/10) { .select-head { min-height: 5.6rem; } .select-banner { top: 3rem; } .select-sheet { min-height: 9rem; } }
 @media (max-aspect-ratio: 11/10) {
-  .tile .title { font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
   .card { max-width: 46vw; }
   .card > .title { font-size: clamp(1rem, 5.2vw, 1.5rem); overflow-wrap: anywhere; }
 }
