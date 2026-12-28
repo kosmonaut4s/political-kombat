@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* 41 MB of pictures and models as text: looking for class names in there took 87 of the 92 seconds of a build */
+@source not "../../brand";
 @import '@fontsource/barlow/latin-400.css';
 @import '@fontsource/barlow/latin-600.css';
 @import '@fontsource/barlow-condensed/latin-600.css';
