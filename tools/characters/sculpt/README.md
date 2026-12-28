@@ -45,6 +45,7 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 15e | `weld.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt haarfeine Risse: Wo eine Insel der Textur oder das Kopfstück endet, ist jeder Netzpunkt je Seite einmal gespeichert. Hingen die Seiten an verschiedenen Knochen, klaffte die Haut bei jeder Bewegung. Alle Punkte an einer Stelle bekommen dieselben Gewichte. Nach jedem Schritt, der bindet (15, 15d); `weld.py check all` zählt nur |
 | 15f | `neckline.py <id,id,…\|all> [Ordner] [Ergebnisse]` | glatte Linien zwischen Hals, Hemd und Jacke, siehe „Hals und Kragen“. Ändert das Netz und alle drei Texturen. **Je Figur nur einmal**, danach 15e und 16 |
 | 15g | `sockets.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt eine hohle Augenhöhle: Bei Pistorius war die Vorlage hinter der rechten Pupille offen, 3 cm tief. Augen und Lider malt der Shader von vorn auf die Haut, also auch auf den Grund des Lochs. `sockets.py check all` misst nur. Danach 16 |
+| 15h | `gutter.py <id,id,…\|all> [Ordner] [Ergebnisse]` | nimmt helle Zickzacklinien aus dem Stoff, siehe „Helle Linien im Stoff“. Ändert nur die Maske `_m.webp`, kein Netz. `gutter.py check all` misst nur |
 | 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
@@ -71,6 +72,7 @@ python3 -I chin.py habeck,zelensky && python3 -I weld.py all   # Kinn und Risse,
 python3 -I neckline.py all && python3 -I sockets.py pistorius && python3 -I weld.py all && npm --prefix ../../.. run assets:figures   # Hals, Kragen und Auge, 15f und 15g, rund 1 Minute je Figur
 # nur wenn die Bilder frisch aus export.py kommen, sonst sind sie schon übermalt:
 # python3 -I cracks.py ends all && python3 -I seam.py all
+# und immer, wenn eine Maske neu geschrieben wurde: python3 -I gutter.py all
 ```
 
 Die Schritte 14 und 15 gehen von erhobenen Fäusten aus, der Haltung der gelieferten Modelle. Für eine Figur, die sie schon hinter sich hat, sind sie nicht gedacht: immer wieder bei `bare` anfangen.
@@ -108,6 +110,10 @@ In den Vorlagen ist der Kopf gesenkt und zur Seite gedreht. Haut und Hemdkragen 
 `neckline.py` schneidet den Streifen aus dem Bild und gibt ihm an einer freien Stelle einen eigenen Platz, mit gleichmäßigen Punkten von 0,6 bis 0,8 mm. Dann legt es zwei glatte Linien auf die Oberfläche, eine zwischen Haut und Stoff, eine zwischen Hemd und Jacke, und malt neu, was auf der falschen Seite steht oder fleckig ist. Wer unter der Jacke nichts trägt, das man am Hals sieht, bekommt nur eine Linie. Kehle, Krawatte, Haare und Bart bleiben unberührt. Alte Netzpunkte behalten ihre Nummern, neue kommen hinten an. Was nur für einzelne Figuren gilt, steht oben im Programm, etwa Merkels Halskette (`ABOVE`) oder Habecks abstehender Kragen (`LOOSE`): Innen ist er so dunkel wie das Haar, das darauf liegt. Ohne den Hinweis hält das Programm ihn für Haar und malt dazwischen Haut.
 
 Das Programm braucht Netz und Texturen im selben Stand und darf nicht über sein eigenes Ergebnis laufen. Ausgangsstand für alle fünfzehn ist der Commit `4eaebed` (Version 0.8.0). Wer die Schritte 13 bis 15 wiederholt, holt auch die Texturen von dort, sonst passen sie nicht zum Netz.
+
+## Helle Linien im Stoff
+
+Die Maske sagt dem Shader, was Jacke ist (Rot) und wie rau sie ist. Bei neun Figuren war sie zwischen den Inseln der Textur schwarz. Beim Verkleinern, beim Speichern als WebP und in den Mipmaps mischte sich dieses Schwarz in die letzten Punkte jeder Insel. Dort galt Stoff nur noch halb als Stoff und glänzte: Jede Inselgrenze lief als helle Zickzacklinie über Rücken, Ärmel und Beine, am deutlichsten an der Achsel. `gutter.py` nimmt für die Punkte am Rand, was die nächsten gesunden Punkte auf der Oberfläche sagen, auch über die Grenze hinweg, und füllt den Raum zwischen den Inseln mit dem nächsten Rand. `check` nennt, wie viel Prozent des Stoffs am Rand verloren sind. Was nach dem Lauf übrig bleibt (5 bis 13 %), sind echte Grenzen zwischen Jacke, Hemd und Haut.
 
 ## Hinweise je Figur
 
