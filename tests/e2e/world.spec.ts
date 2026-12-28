@@ -23,7 +23,7 @@ const put = (page: Page, x: number, z: number, yaw: number) => page.evaluate(([x
 const ready = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
 
 test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and changes the view', async ({ page }) => {
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' });
+  const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' });
   await ready(page);
   await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 }).toBeGreaterThan(3);
   const start = await world(page);
@@ -71,7 +71,7 @@ test('world: whoever leaves while it is still loading keeps their keys, and noth
   let come = () => {};
   const held = new Promise<void>((r) => { come = r; });
   await page.route('**/*.glb*', async (r) => { await held; await r.continue().catch(() => undefined); });
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), taken = () => page.evaluate(() => !window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', cancelable: true })));
+  const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' }), taken = () => page.evaluate(() => !window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', cancelable: true })));
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('WorldSession')))).toBe(true);
   await page.waitForTimeout(500);
   await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'loading');
@@ -86,7 +86,7 @@ test('world: whoever leaves while it is still loading keeps their keys, and noth
 });
 
 test('world: it gives back what it has used, and a fight runs afterwards as before', async ({ page }) => {
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), seen: unknown[] = [];
+  const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' }), seen: unknown[] = [];
   for (let visit = 0; visit < 3; visit++) {
     await ready(page);
     await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 }).toBeGreaterThan(3);
@@ -102,7 +102,7 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('menu')).toBeVisible();
     await expect.poll(() => gr.evaluate((g) => [g.quality.id, g.before >= 0])).toEqual(['LOW', true]);
-    if (visit < 2) await page.evaluate(() => { location.hash = '#/berlin'; });
+    if (visit < 2) await page.evaluate(() => { location.hash = '#/berlin/test'; });
   }
   expect(seen[2]).toEqual(seen[1]);
   await page.getByTestId('menu').getByText('Fight', { exact: true }).click();

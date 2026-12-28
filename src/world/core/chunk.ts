@@ -1,3 +1,5 @@
+import type { City } from '../city/City';
+
 /**
  * The world is made of square pieces that are loaded on their own. x runs to the east, z to the south and y up, all in metres. The origin is a
  * point in the middle of Berlin in the official grid (EPSG:25833), so that surveyed data only has to be shifted.
@@ -11,10 +13,10 @@ export const chunkOf = (v: number): number => Math.floor(v / CHUNK);
 export const keyOf = (cx: number, cz: number): string => `${cx}_${cz}`;
 
 /**
- * Something with upright walls and a flat top: a house, a wall, a step. Its corners are x and z in turn, seen from the corner of its chunk, and
- * it lies completely within that chunk. `base` is above the ground where there is a way through below.
+ * Something with upright walls and a flat top: a house, a wall, a step. Its corners are x and z in turn, seen from the corner of its chunk. What
+ * reaches into other chunks is in each of them. `base` is above the ground where there is a way through below.
  */
-export interface Solid { ring: readonly number[]; base: number; top: number; /** look of it, for the picture only */ kind?: number }
+export interface Solid { ring: readonly number[]; base: number; top: number; /** look of it, for the picture only */ kind?: number; /** a trunk or a post: in the way of a body, but not of a camera */ thin?: boolean }
 /** Something that can be used by whoever stands in front of it. Unlike a corner of a solid its place is one in the world. */
 export interface Thing { id: string; x: number; y: number; z: number; title: string; text: string }
 export interface Chunk {
@@ -24,4 +26,6 @@ export interface Chunk {
   heights: Float32Array;
   solids: readonly Solid[];
   things: readonly Thing[];
+  /** what the picture of a real piece of the city is made of */
+  city?: City;
 }

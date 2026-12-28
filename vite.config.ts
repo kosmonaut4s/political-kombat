@@ -118,6 +118,12 @@ export default defineConfig(({ command }) => ({
         clientsClaim: true,
         runtimeCaching: [
           {
+            // the pieces of the city have their hash in their names and would push everything else out of the cache above
+            urlPattern: ({ url }) => /\/assets\/world\/.*\.bin$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pk-world', expiration: { maxEntries: 160, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
+          },
+          {
             urlPattern: ({ url }) => /\/assets\/(characters|textures|audio)\//.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'pk-files', expiration: { maxEntries: 220, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },

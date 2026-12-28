@@ -46,7 +46,7 @@ describe('a world that cannot be opened', () => {
     for (const [figure, chunk] of [[0, 20], [20, 0]]) {
       const dispose = vi.fn(), after = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
       vi.spyOn(FighterView, 'load').mockImplementation(async () => { await after(figure); return { dispose, def: buildFighterDef(getCharacter('merz')), addTo: () => undefined } as unknown as FighterView; });
-      const o = { hero: getCharacter('merz'), start: { x: 0, z: 0, heading: 0 }, source: async () => { await after(chunk); throw new Error('no network'); } } as unknown as Parameters<typeof WorldSession.open>[1];
+      const o = { hero: getCharacter('merz'), start: { x: 0, z: 0, heading: 0 }, source: async () => { await after(chunk); throw new Error('no network'); }, view: () => ({ world: { add: () => undefined }, sight: { LOW: 200 }, dispose: () => undefined }) } as unknown as Parameters<typeof WorldSession.open>[1];
       await expect(WorldSession.open({ quality: PROFILES.LOW } as unknown as GameRenderer, o)).rejects.toThrow('no network');
       await after(40); expect(dispose).toHaveBeenCalledTimes(1);
     }

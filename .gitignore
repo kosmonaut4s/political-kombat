@@ -17,3 +17,4 @@ __pycache__/
 tools/motion/.cache/
 tools/characters/sculpt/work/
 tools/characters/hands/work/
+tools/world/.cache/

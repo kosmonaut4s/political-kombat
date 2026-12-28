@@ -40,7 +40,7 @@ const routes: RouteObject[] = [{
     { path: '/story', element: <StoryScreen /> },
     { path: '/story/figur', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
     { path: '/online', element: <OnlineScreen /> },
-    { path: '/berlin', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
+    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },

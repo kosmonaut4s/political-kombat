@@ -114,7 +114,7 @@ test('phone: footer stays compact but keeps Feedback, Hinweise and version', asy
 });
 
 test('phone: in the open world the left thumb walks, the right one looks around, and there are buttons for the rest', async ({ page }) => {
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' });
+  const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' });
   await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
   const read = () => page.evaluate(() => { const w = (window as unknown as { __world: { mover: { z: number; y: number; vz: number }; camera: { yaw: number; perspective: string } } }).__world; return { z: w.mover.z, y: w.mover.y, yaw: w.camera.yaw, view: w.camera.perspective }; });
   const before = await read(), cdp = await page.context().newCDPSession(page), { width, height } = page.viewportSize()!, touch = (type: string, ...points: [number, number, number][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });

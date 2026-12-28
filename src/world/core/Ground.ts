@@ -25,19 +25,24 @@ function toRing(ring: readonly number[], x: number, z: number): Edge {
 /** Twice the area; positive when the corners go round from x towards z. */
 const area = (r: readonly number[]): number => { let a = 0; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a; };
 
-interface Piece { chunk: Chunk; boxes: Float32Array }
+/** Squares of a chunk, each with a list of the solids that touch it: a street of real houses has many hundreds. */
+const NET = 25, MESH = CHUNK / NET, net = (v: number) => Math.max(0, Math.min(NET - 1, Math.floor(v / MESH)));
+interface Piece { chunk: Chunk; boxes: Float32Array; net: (number[] | undefined)[]; /** the last search that has met each solid */ met: Uint32Array }
 
 /** All of the world that is loaded, as something to stand on and to run into. Knows nothing of pictures, so that a server can use it as well. */
 export class Ground {
   private readonly pieces = new Map<string, Piece>();
+  private search = 0;
 
   add(chunk: Chunk): void {
-    const boxes = new Float32Array(chunk.solids.length * 4);
+    const boxes = new Float32Array(chunk.solids.length * 4), squares: Piece['net'] = new Array<number[] | undefined>(NET * NET);
     chunk.solids.forEach(({ ring }, i) => {
       const xs = ring.filter((_, k) => k % 2 === 0), zs = ring.filter((_, k) => k % 2 === 1);
-      boxes.set([Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], i * 4);
+      const [x0, z0, x1, z1] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+      boxes.set([x0, z0, x1, z1], i * 4);
+      for (let b = net(z0); b <= net(z1); b++) for (let a = net(x0); a <= net(x1); a++) (squares[b * NET + a] ??= []).push(i);
     });
-    this.pieces.set(keyOf(chunk.cx, chunk.cz), { chunk, boxes });
+    this.pieces.set(keyOf(chunk.cx, chunk.cz), { chunk, boxes, net: squares, met: new Uint32Array(chunk.solids.length) });
   }
   remove(key: string): void { this.pieces.delete(key); }
   has(key: string): boolean { return this.pieces.has(key); }
@@ -53,12 +58,15 @@ export class Ground {
 
   /** Calls `fn` for every solid whose outline is closer than `r`. The edge is only valid during the call. */
   near(x: number, z: number, r: number, fn: (s: Solid, e: Readonly<Edge>) => void): void {
-    // shortcut: every solid of a chunk is looked at; above some 500 of them or on a server they need a grid
+    const search = ++this.search;
     for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) {
       const p = this.pieces.get(keyOf(cx, cz));
       if (!p) continue;
-      const lx = x - cx * CHUNK, lz = z - cz * CHUNK, { boxes: b, chunk: { solids } } = p;
-      for (let i = 0, k = 0; i < solids.length; i++, k += 4) {
+      const lx = x - cx * CHUNK, lz = z - cz * CHUNK, { boxes: b, met, chunk: { solids } } = p;
+      for (let v = net(lz - r); v <= net(lz + r); v++) for (let u = net(lx - r); u <= net(lx + r); u++) for (const i of p.net[v * NET + u] ?? []) {
+        const k = i * 4;
+        if (met[i] === search) continue;
+        met[i] = search;
         if (lx < b[k] - r || lz < b[k + 1] - r || lx > b[k + 2] + r || lz > b[k + 3] + r) continue;
         const e = toRing(solids[i].ring, lx, lz);
         if (e.d < r) fn(solids[i], e);
@@ -71,7 +79,7 @@ export class Ground {
     const h = this.height(x, z);
     if (h === null || y < h + r) return false;
     let free = true;
-    this.near(x, z, r, (s) => { if (y > s.base - r && y < s.top + r) free = false; });
+    this.near(x, z, r, (s) => { if (!s.thin && y > s.base - r && y < s.top + r) free = false; });
     return free;
   }
 

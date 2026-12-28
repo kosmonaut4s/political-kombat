@@ -1,0 +1,62 @@
+import { DataTexture, LinearFilter, type Object3D, type PerspectiveCamera, RGBAFormat, type Texture } from 'three';
+import type { GameRenderer } from '@/game/rendering/GameRenderer';
+import type { PlanarReflection } from '@/game/rendering/PlanarReflection';
+import type { QualityProfile } from '@/game/rendering/quality';
+import { GLOW, GLOW_MOST } from '../../city/format';
+import { CHUNK, type Chunk } from '../../core/chunk';
+
+/** What every layer may use. The uniforms are shared objects: a material that takes them over is always up to date. */
+export interface Shared {
+  gr: GameRenderer;
+  /** put everything in here, in coordinates of the world. The whole group is moved up and down so that the ground below the player is at 0, so heights in a shader have to come from attributes and not from modelMatrix. */
+  world: Object3D;
+  uniforms: { uTime: { value: number }; uGlow: { value: Texture } };
+  q: QualityProfile;
+  /** mirror image at the height of the ground below the player, null where there is none */
+  reflection: PlanarReflection | null;
+}
+export interface Frame { time: number; dt: number; x: number; y: number; z: number; floor: number; lens: PerspectiveCamera }
+
+/** One kind of thing in the picture of the city: the streets, the houses, the sky. Gives back what it has taken from the graphics chip. */
+export interface Layer {
+  add?(c: Chunk, key: string): void;
+  remove?(key: string): void;
+  /** called whenever the level changes; the pieces that are there stay */
+  quality?(s: Shared): void;
+  update?(f: Frame): void;
+  /** objects that must not be drawn into the mirror image, above all the mirror itself */
+  hidden?(): Object3D[];
+  dispose(): void;
+}
+
+const TILES = 8, SIZE = GLOW * TILES;
+/** For a shader: the light of lamps and neon that falls on a place on the ground, x and z in metres. Needs the uniform `uGlow`. */
+export const GLOW_GLSL = /* glsl */`
+uniform sampler2D uGlow;
+vec3 glowAt( vec2 p ) {
+  vec2 c = floor( p / ${CHUNK}.0 ), uv = ( mod( c, ${TILES}.0 ) * ${GLOW}.0 + 0.5 + ( p - c * ${CHUNK}.0 ) / 2.0 ) / ${SIZE}.0;
+  vec3 g = texture2D( uGlow, uv ).rgb;
+  return g * g * ${GLOW_MOST}.0;
+}`;
+
+/** The light on the ground of all pieces that are loaded, in one picture that repeats itself every two kilometres. */
+export class GlowMap implements Layer {
+  private readonly data = new Uint8Array(SIZE * SIZE * 4);
+  readonly texture = new DataTexture(this.data, SIZE, SIZE, RGBAFormat);
+  constructor() { this.texture.magFilter = this.texture.minFilter = LinearFilter; this.texture.needsUpdate = true; }
+
+  add(c: Chunk) {
+    const g = c.city?.a.glow;
+    if (!g) return;
+    const ox = (((c.cx % TILES) + TILES) % TILES) * GLOW, oz = (((c.cz % TILES) + TILES) % TILES) * GLOW, n = GLOW * GLOW;
+    for (let j = 0, k = 0; j < GLOW; j++) for (let i = 0, o = ((oz + j) * SIZE + ox) * 4; i < GLOW; i++, k++, o += 4) { this.data[o] = g[k]; this.data[o + 1] = g[n + k]; this.data[o + 2] = g[2 * n + k]; this.data[o + 3] = 255; }
+    this.texture.needsUpdate = true;
+  }
+  /** The same as in the shader, for lights that follow somebody. */
+  at(x: number, z: number, out: [number, number, number]): [number, number, number] {
+    const wrap = (v: number) => { const c = Math.floor(v / CHUNK); return (((c % TILES) + TILES) % TILES) * GLOW + Math.round((v - c * CHUNK) / 2); }, o = (wrap(z) * SIZE + wrap(x)) * 4;
+    for (let i = 0; i < 3; i++) { const v = this.data[o + i] / 255; out[i] = v * v * GLOW_MOST; }
+    return out;
+  }
+  dispose() { this.texture.dispose(); }
+}
