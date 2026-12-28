@@ -47,6 +47,7 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 15g | `sockets.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt eine hohle Augenhöhle: Bei Pistorius war die Vorlage hinter der rechten Pupille offen, 3 cm tief. Augen und Lider malt der Shader von vorn auf die Haut, also auch auf den Grund des Lochs. `sockets.py check all` misst nur. Danach 16 |
 | 15h | `gutter.py <id,id,…\|all> [Ordner] [Ergebnisse]` | nimmt helle Zickzacklinien aus dem Stoff, siehe „Helle Linien im Stoff“. Ändert nur die Maske `_m.webp`, kein Netz. `gutter.py check all` misst nur |
 | 15i | `eyeball.py <id,id,…\|all> [Ordner] [Ergebnisse]` | rundet, was in der Öffnung eines Auges liegt. Wo die Vorlage dort eine Stufe hat, verschwand die halbe Iris von der Seite hinter einer geraden Kante (Pistorius rechts). Die Punkte wandern nur entlang der Blickrichtung von vorn, dort ändert sich also nichts. Bisher für die acht Figuren Weidel, Baerbock, Lindner, Pistorius, Wagenknecht, Gysi, Lauterbach und Selenskyj angewendet. `eyeball.py check all` misst nur. Danach 16 |
+| 15j | `touchup.py <id,id,…> [Ordner] [Ergebnisse]` | bessert einzelne Stellen an Merz und Söder aus (Krawattenknoten, Halsausschnitt, Fleck am Gürtel), siehe „Einzelne Stellen ausbessern“. `touchup.py show <id> …` zeigt eine Stelle mit Maßgitter |
 | 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 | 17 | `mend.py <id,id,…\|all> [Ordner] [Ergebnisse]` | kleine Ausbesserungen von Hand, einzeln aufgelistet in `mend.json`: Flecken, helle Risse und unsaubere Stofflinien in Farbe, Relief und Maske, zerknitterte Stellen auch im Netz. `mend.py show <id> <bild.png> '<Blick>'` zeigt eine Stelle mit Millimeterraster, daraus stammen die Zahlen. Immer von den Bildern der Version 0.8.2 (Commit 22292b5) und den Modellen nach 15h ausgehen, damit jedes Bild nur einmal neu gespeichert wird. Danach 16. `all` meint nur die Figuren aus `mend.json`. Nicht ungesehen auf andere Figuren anwenden: Die Randkorrektur am Ende legte Weidel einen grauen Streifen an den weißen Kragen, bei ihr wirkt sie deshalb nur neben den ausgebesserten Stellen (`"rims": false`) |
 
@@ -144,3 +145,11 @@ Alle Farben dieser Figur sind also selbst gewählt und gemalt, geliefert ist nur
 2. Eintrag in `src/game/characters/roster.ts` mit `look: { iris, second, hands }` anlegen; den Hautton für `hands` misst `../hands/tone.py`.
 3. Schritte 13 bis 16 ausführen und das Ergebnis mit `tools/studio.html` im Entwicklungsserver von allen Seiten ansehen. Welche Figur Hemd, Strick oder einen zerrissenen Ärmel trägt, steht oben in `sleeves.py`.
 4. `npm run assets:previews portrait_<id>` für das Porträt, danach Herkunft im Asset-Register eintragen.
+
+## Einzelne Stellen ausbessern
+
+`touchup.py` (Schritt 15j) liest die Umrisse aus `touchup.json`. Alle Angaben sind Millimeter ab dem Halsgelenk, gesehen aus der Richtung `from` (Drehung, Neigung).
+* `even`: Dreiecke mit weit gezogenen Bildpunkten (Krawattenknoten: bis 4,3 mm je Bildpunkt) bekommen einen neuen Platz im Bild mit etwa 0,6 mm.
+* `smooth`: glättet das Netz im Umriss. `paint`: malt Haut, Hemd, Jacke oder Krawatte aus der Umgebung neu; `fill` nimmt nur einen Fleck heraus.
+* **Nur einmal je Figur anwenden**, immer auf den Stand vor Schritt 15j (Commit 4123565), nie auf das eigene Ergebnis. Danach `npm run assets:figures -- <id>`.
+* Der Umriss trifft auch Stoff, der bis 4 mm dahinter liegt. Zu lange Umrisse färben deshalb verdeckte Lagen, die man von der Seite sieht. Also immer aus mehreren Richtungen ansehen.
