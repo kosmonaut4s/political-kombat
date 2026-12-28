@@ -31,7 +31,7 @@ import { STORY } from '@/game/modes/story';
 import { ROUND_NAMES } from '@/game/modes/tournament';
 import { SettingsPanel } from '@/screens/SettingsScreen';
 import { useProgress } from '@/store/progress';
-import { useOnline } from '@/store/online';
+import { ONLINE_ERRORS, useOnline } from '@/store/online';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
@@ -47,7 +47,9 @@ interface Result { wins: [number, number]; winner: number; stats: MatchStats }
 
 export function FightScreen() {
   const fight = useRun((s) => s.fight);
-  return fight ? <Fight key={fight.seed} config={fight} /> : <Navigate to="/kampf" replace />;
+  // only who comes here without a fight is sent on; who leaves one is already on the way to the menu
+  const [lost] = useState(() => !useRun.getState().fight);
+  return fight ? <Fight key={fight.seed} config={fight} /> : lost ? <Navigate to="/kampf" replace /> : null;
 }
 
 function Fight({ config }: { config: FightConfig }) {
@@ -62,11 +64,12 @@ function Fight({ config }: { config: FightConfig }) {
   const training = !!config.rules.training, duel = config.players[1].control === 'human', online = !!config.online, arena = getArena(config.arena), touch = device === 'touch';
   const onlineState = useOnline();
   const localSide = (config.online ? config.online.side : Math.max(0, config.players.findIndex((p) => p.control === 'human'))) as 0 | 1;
-  const key0 = useKeyLabels(0, device), key1 = useKeyLabels(1, device === 'touch' ? 'keyboard' : device);
+  // online everybody sits at a device of their own and uses the first set of keys, whichever side they are on
+  const key0 = useKeyLabels(0, device), key1 = useKeyLabels(1, device === 'touch' ? 'keyboard' : device), keysOf = (p: 0 | 1) => (p && !online ? key1 : key0);
   // read by the controller while the fight is running, always with the current key bindings
   const hint = useRef<(p: 0 | 1) => [string, string, string]>(() => ['', '', '']), great = useRef<(p: 0 | 1) => string>(() => '');
   useEffect(() => { if (!config.rules.training) { sendStat('fight', config.players.find((p) => p.control === 'human')?.id ?? ''); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { great.current = (p) => (p ? key1 : key0)('ultimate'); hint.current = (p) => { const k = p ? key1 : key0; return [k('special'), `${k('left')}/${k('right')} + ${k('special')}`, `${k('down')} + ${k('special')}`]; }; });
+  useEffect(() => { great.current = (p) => keysOf(p)('ultimate'); hint.current = (p) => { const k = keysOf(p); return [k('special'), `${k('left')}/${k('right')} + ${k('special')}`, `${k('down')} + ${k('special')}`]; }; });
 
   // fixed when the fight begins, because the result already moves the mode on to its next stage
   const [title] = useState(() => { const r = run.run; return r?.mode === 'arcade' ? r.stages[r.stage]?.title : r?.mode === 'tournament' ? ROUND_NAMES[r.cup.round] : r?.mode === 'story' ? STORY[r.chapter].title : r?.mode === 'survival' ? tr('Gegner {n}', { n: r.won + 1 }) : training ? 'Training' : undefined; });
@@ -127,6 +130,13 @@ function Fight({ config }: { config: FightConfig }) {
     return () => { gone = true; exposeFight(null); ctrl?.dispose(); live?.dispose(); showStage(false); enableMenuNav(true); audio.setIntensity(0); audio.duck(1, 0.1); setSession(null); };
   }, [config, chars, duel, training, online, localSide]);
 
+  // ------------------------------------------------ the other side, online
+  const waiting = online && status === 'live' && !onlineState.met, silent = waiting || (online && onlineState.stalled), [late, setLate] = useState(false), [alone, setAlone] = useState(false);
+  useEffect(() => { if (!silent) return; const id = setTimeout(() => setLate(true), 8000); return () => { clearTimeout(id); setLate(false); }; }, [silent]);
+  // whoever has already won or lost sees the end, even if the other one does not wait for it
+  useLayoutEffect(() => { if (online && onlineState.status === 'peer-left' && session?.goOnAlone()) setAlone(true); }, [online, onlineState.status, session]);
+  const cutOff = online && status !== 'over' && (onlineState.error === 'version' || (onlineState.status === 'peer-left' && !alone));
+
   // ------------------------------------------------ pause
   const menuOpen = overlay !== 'none' && status === 'live', paused = menuOpen && !online;
   // layout effects: the keys must work from the first picture on, and never for two screens at once
@@ -134,9 +144,9 @@ function Fight({ config }: { config: FightConfig }) {
     if (!session || status !== 'live') return;
     session.setPaused(paused);
     // the skill lab is a panel with buttons and keys of its own; online the fight runs on behind the menu
-    input.listening = !menuOpen && !lab;
-    enableMenuNav(menuOpen || !!lab);
-  }, [paused, menuOpen, session, status, lab]);
+    input.listening = !menuOpen && !lab && !cutOff;
+    enableMenuNav(menuOpen || !!lab || cutOff);
+  }, [paused, menuOpen, session, status, lab, cutOff]);
   const openLab = async () => { if (!session || labBusy) return; setLabBusy(true); try { setLab(await session.openLab(isTouch())); } finally { setLabBusy(false); } };
   const closeLab = useCallback(() => { session?.closeLab(); setLab(null); }, [session]);
   useLayoutEffect(() => {
@@ -161,7 +171,9 @@ function Fight({ config }: { config: FightConfig }) {
   const mode = run.run?.mode, leave = useCallback(() => { if (online) useOnline.getState().leave(); useRun.setState({ run: null, fight: null }); void go('/menue'); }, [go, online]);
   const won = result?.winner === 0;
   const actions = online
-    ? <><button type="button" className="btn btn-red" data-autofocus="" disabled={onlineState.rematchMe} onClick={() => onlineState.rematch()}>{onlineState.rematchMe ? t('Warte auf die andere Person …') : onlineState.rematchPeer ? t('Revanche annehmen') : t('Revanche')}</button></>
+    ? onlineState.status === 'peer-left'
+      ? <p className="self-center text-paper/80" role="status">{t(onlineState.error ? ONLINE_ERRORS[onlineState.error] : 'Die andere Person hat den Raum verlassen.')}</p>
+      : <button type="button" className="btn btn-red" data-autofocus="" disabled={onlineState.rematchMe} onClick={() => onlineState.rematch()}>{onlineState.rematchMe ? t('Warte auf die andere Person …') : onlineState.rematchPeer ? t('Revanche annehmen') : t('Revanche')}</button>
     : mode === 'story'
     ? won ? <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void go('/story')}>{t('Weiter')}</button> : <><button type="button" className="btn btn-red" data-autofocus="" onClick={() => run.next()}>{t('Noch einmal')}</button><button type="button" className="btn" onClick={() => { useRun.setState({ run: null }); void go('/story');}} >{t('Kapitel')}</button></>
     : mode === 'arcade' || mode === 'survival' || mode === 'tournament'
@@ -169,23 +181,23 @@ function Fight({ config }: { config: FightConfig }) {
       : <><button type="button" className="btn btn-red" data-autofocus="" data-sound="start" onClick={() => run.next()} data-testid="rematch">{t('Revanche')}</button><button type="button" className="btn" onClick={() => void go('/auswahl')}>{t('Andere Figuren')}</button><button type="button" className="btn" onClick={() => void go('/ort')}>{t('Anderer Ort')}</button></>;
 
   return (
-    <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={status} data-lab={lab ? '' : undefined}>
-      <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : (config.players[0].control === 'human' ? key0 : key1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={online ? [onlineState.players[0]?.name ?? '', onlineState.players[1]?.name ?? ''] : [duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
+    <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={waiting ? 'loading' : status} data-lab={lab ? '' : undefined}>
+      <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : keysOf(config.players[0].control === 'human' ? 0 : 1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={online ? [onlineState.players[0]?.name ?? '', onlineState.players[1]?.name ?? ''] : [duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       {touch && status === 'live' && !menuOpen && !lab && <TouchControls cinema={cinema} />}
       {comboHintsVisible({ enabled: settings.game.comboHints, status, phase, menuOpen, lab: !!lab }) && (
         <ComboHints c={chars[localSide]} device={device} ultimateReady={ultReady} onHide={() => settings.patch('game', { comboHints: false })} />
       )}
-      {!settings.game.comboHints && status === 'live' && !menuOpen && !lab && (phase === 'fight' || phase === 'announce') && (
+      {!settings.game.comboHints && !touch && status === 'live' && !menuOpen && !lab && (phase === 'fight' || phase === 'announce') && (
         <button type="button" className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink/45 px-2.5 py-1 text-[11px] text-white/75 backdrop-blur-[2px]" style={{ bottom: 'calc(var(--safe-b) + 6px)' }} aria-label={t('Kombo-Hinweise einblenden')} onClick={() => settings.patch('game', { comboHints: true })}>{t('Kombos')}</button>
       )}
-      {online && status === 'live' && onlineState.stalled && onlineState.status !== 'peer-left' && <div className="absolute left-1/2 top-[22%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2" role="status">{t('Warte auf Verbindung …')}</div>}
-      {online && onlineState.desync && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
+      {online && status === 'live' && onlineState.stalled && !cutOff && !alone && <div className="absolute left-1/2 top-[22%] z-20 grid -translate-x-1/2 gap-2 bg-ink/80 px-4 py-2 text-center"><span role="status">{t('Warte auf Verbindung …')}</span>{late && <button type="button" className="btn" onClick={leave}>{t('Kampf verlassen')}</button>}</div>}
+      {online && onlineState.desync && !cutOff && !alone && status === 'live' && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
       {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} />}
       {status === 'live' && session && lab && <Suspense fallback={null}><SkillLabPanel session={session} lab={lab} fictional={settings.game.fictional} onClose={closeLab} /></Suspense>}
       {status === 'live' && !paused && !lab && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
 
-      {status === 'loading' && <LoadingCard chars={chars} names={names} arena={arena} progress={progress} title={title} boss={config.rules.boss?.[1]} />}
+      {(status === 'loading' || waiting) && <LoadingCard chars={chars} names={names} arena={arena} progress={waiting ? 1 : progress} title={title} boss={config.rules.boss?.[1]} note={waiting ? 'Warte auf die andere Person …' : undefined}>{waiting && late && <button type="button" className="btn mt-2" onClick={leave}>{t('Kampf verlassen')}</button>}</LoadingCard>}
       {status === 'error' && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">{t('Der Kampf konnte nicht starten')}</h1><p className="mt-3 leading-relaxed">{t(error)}</p><div className="mt-5 flex gap-3"><button type="button" className="btn btn-red" onClick={() => run.next()}>{t('Erneut versuchen')}</button><button type="button" className="btn" onClick={leave}>{t('Zum Menü')}</button></div></div></div>}
       {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={title} onCover={cover}>{actions}<button type="button" className="btn" onClick={leave}>{t('Hauptmenü')}</button></Results>}
 
@@ -193,6 +205,7 @@ function Fight({ config }: { config: FightConfig }) {
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">
           <div className="grid w-[min(24rem,88vw)] gap-2">
             <h1 className="title metal mb-1 text-center text-[clamp(2rem,10vh,4rem)]">{t('Unterbrechung')}</h1>
+            {online && <p className="text-center text-paper/80">{t('Der Kampf läuft weiter.')}</p>}
             <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={() => setOverlay('none')}>{t('Weiter')}</button>
             {!online && <button type="button" className="btn" onClick={() => setOverlay('moves')}>{t('Techniken')}</button>}
             {!online && <button type="button" className="btn" onClick={() => setOverlay('settings')}>{t('Einstellungen')}</button>}
@@ -202,11 +215,11 @@ function Fight({ config }: { config: FightConfig }) {
           </div>
         </div>
       )}
-      {online && onlineState.status === 'peer-left' && status !== 'over' && (
+      {cutOff && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="">
           <div className="grid w-[min(24rem,88vw)] gap-3 text-center">
-            <h1 className="title metal text-[clamp(1.6rem,8vh,3rem)]">{t('Verbindung verloren')}</h1>
-            <p>{t('Die andere Person hat den Raum verlassen.')}</p>
+            <h1 className="title metal text-[clamp(1.6rem,8vh,3rem)]">{t(onlineState.error === 'version' ? 'Verschiedene Versionen' : 'Verbindung verloren')}</h1>
+            <p>{t(onlineState.error ? ONLINE_ERRORS[onlineState.error] : 'Die andere Person hat den Raum verlassen.')}</p>
             <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={leave}>{t('Hauptmenü')}</button>
           </div>
         </div>

@@ -1033,6 +1033,8 @@ const EN: Record<string, string> = {
   "Warte auf die andere Person …": "Waiting for the other person …",
   "Revanche annehmen": "Accept rematch",
   "Warte auf Verbindung …": "Waiting for connection …",
+  "Der Kampf läuft weiter.": "The fight goes on.",
+  "Verschiedene Versionen": "Different versions",
   "Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.": "The devices are out of sync. Please create a new room.",
   "Verbindung verloren": "Connection lost",
   "Story-Modus": "Story Mode",

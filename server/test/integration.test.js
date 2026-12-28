@@ -289,4 +289,34 @@ describe('integration', () => {
     client.send({ t: 'ping', at: 1 });
     assert.deepEqual(await client.waitType('pong'), { t: 'pong', at: 1 });
   });
+
+  it('closes what one address opens beyond the limit, and lets it in again afterwards', async (t) => {
+    const { connect } = await startServer(t);
+    const all = [];
+    for (let i = 0; i < 40; i += 1) all.push(await connect());
+    const extra = await connect();
+    assert.equal(await extra.closed, 1008);
+    all[0].send({ t: 'ping', at: 7 });
+    assert.deepEqual(await all[0].waitType('pong'), { t: 'pong', at: 7 });
+    all[1].ws.close();
+    await all[1].closed;
+    await new Promise((r) => { setTimeout(r, 50); });
+    const next = await connect();
+    next.send({ t: 'ping', at: 8 });
+    assert.deepEqual(await next.waitType('pong'), { t: 'pong', at: 8 });
+  });
+
+  it('stops somebody who tries out room codes', async (t) => {
+    const { connect } = await startServer(t);
+    const answers = [];
+    // a new connection every ten attempts, so that the limit per connection is not what stops them
+    for (let c = 0; c < 4; c += 1) {
+      const client = await connect();
+      for (let i = 0; i < 10; i += 1) client.send({ t: 'join', code: 'AAAAAA', ...player('X', 'merz', 0) });
+      for (let i = 0; i < 10; i += 1) answers.push((await client.waitType('error')).code);
+      client.ws.close();
+    }
+    assert.deepEqual(answers.slice(0, 30), Array(30).fill('room-not-found'));
+    assert.deepEqual(answers.slice(30), Array(10).fill('rate'));
+  });
 });

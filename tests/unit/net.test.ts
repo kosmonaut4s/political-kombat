@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AiController } from '@/game/ai/AiController';
 import { cloneState, createMatch, hashState, step } from '@/game/combat/sim';
+import { Btn, type SimEvent } from '@/game/combat/types';
 import { parseMessage, REDUNDANCY } from '@/game/net/protocol';
-import { MAX_ROLLBACK, Rollback } from '@/game/net/Rollback';
+import { Ledger } from '@/game/net/Ledger';
+import { MAX_ROLLBACK, RING, Rollback } from '@/game/net/Rollback';
+import { buildWord, rulesStamp } from '@/game/net/stamp';
 import { Rng } from '@/utils/random';
-import { envOf } from './helpers';
+import { envOf, fight } from './helpers';
 
 const known = { fighters: ['merkel', 'scholz'], arenas: ['bundestag'] };
 
@@ -49,6 +52,77 @@ describe('rollback', () => {
     let n = 0;
     while (p.advance(0) && n < 100) n++;
     expect(p.frame - p.confirmed).toBe(MAX_ROLLBACK + 1);
+  });
+});
+
+describe('what is told about a past that can change', () => {
+  /** Both stand in front of each other, side 1 has one point of health left, and side 0 strikes while nothing is heard of the other one. */
+  function lastBlow() {
+    const env = envOf(), s = fight(env); s.f[1].hp = 1; s.wins = [1, 0];
+    const rb = new Rollback(s, env, 0), ledger = new Ledger(), told: SimEvent[] = [], ask = () => { const { news, sure } = ledger.read(rb); told.push(...news); return sure; };
+    for (let f = 0; f < 11; f++) { rb.advance(f === 0 ? Btn.LP : 0); ask(); }
+    return { rb, told, ask };
+  }
+  const kinds = (told: SimEvent[]) => told.map((e) => (e.t === 'phase' ? e.phase : e.t));
+  it('a defeat that is only guessed is kept back until it is certain', () => {
+    const { rb, told, ask } = lastBlow();
+    expect(rb.state.phase, 'the guess: the blow has landed').toBe('finish');
+    expect(kinds(told)).toContain('hit');
+    expect(kinds(told)).not.toContain('ko'); expect(kinds(told)).not.toContain('finish');
+    rb.receive(2, Array<number>(10).fill(0)); rb.advance(0); ask();
+    expect(kinds(told).filter((k) => k === 'ko' || k === 'finish')).toEqual(['ko', 'finish']);
+  });
+  it('and never told when the other side has blocked after all', () => {
+    const { rb, told, ask } = lastBlow();
+    rb.receive(2, Array<number>(10).fill(Btn.BLOCK)); rb.advance(0); const sure = ask();
+    expect(rb.state.phase).toBe('fight');
+    expect(kinds(told)).toContain('block');
+    expect(kinds(told)).not.toContain('ko');
+    expect(sure.flatMap((q) => kinds(q.events))).not.toContain('hit');
+  });
+  it('nothing is told twice when a correction only moves it', () => {
+    const env = envOf(), rb = new Rollback(fight(env), env, 0), ledger = new Ledger(), told: SimEvent[] = [];
+    for (let f = 0; f < 60; f++) {
+      if (f > 8) rb.receive(f - 7, [f % 9 < 4 ? Btn.LEFT : 0]);
+      rb.advance(f === 3 ? Btn.LP : 0); told.push(...ledger.read(rb).news);
+    }
+    expect(rb.rewinds).toBeGreaterThan(5);
+    expect(told.filter((e) => e.t === 'move')).toHaveLength(1);
+    expect(told.filter((e) => e.t === 'whiff' || e.t === 'hit').length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('the end of a match', () => {
+  it('is reached alone when the other side is no longer heard', () => {
+    const { peers } = connect(200, 2, 0, 0, 5), rb = peers[0];
+    rb.alone();
+    for (let i = 0; i < RING * 3; i++) expect(rb.advance(0)).toBe(true);
+    const at = rb.state.frame;
+    rb.receive(rb.frame - 5, [Btn.HP, Btn.HP, Btn.HP]);
+    expect(rb.state.frame).toBe(at);
+    expect(rb.checksum(rb.confirmed), 'no comparison with somebody who is gone').toBeNull();
+  });
+  it('nobody has to be waited for once it is over', () => {
+    const env = envOf(), s = createMatch(env, 'over'), rb = new Rollback(s, env, 1);
+    rb.receive(0, [0, 0, 0]);
+    expect(rb.solo).toBe(true);
+    for (let i = 0; i < 100; i++) expect(rb.advance(0)).toBe(true);
+  });
+  it('a straggler of the match before does not count as the other side being there', () => {
+    const env = envOf(), rb = new Rollback(createMatch(env, 'intro'), env, 0);
+    rb.receive(5400, [0, 0, 0], 5400);
+    expect(rb.met).toBe(false);
+    rb.receive(0, [0, 0], 1);
+    expect(rb.met).toBe(true);
+  });
+});
+
+describe('versions', () => {
+  it('the fingerprint of the rules is a word the server takes', () => {
+    expect(rulesStamp()).toBe(rulesStamp());
+    expect(buildWord('0.8.0')).toMatch(/^0\.8\.0-[0-9a-f]{8}$/);
+    expect(buildWord('10.20.30-beta.12345678').length).toBeLessThanOrEqual(24);
+    expect(buildWord('10.20.30-beta.12345678').slice(-9)).toBe(buildWord('0.8.0').slice(-9));
   });
 });
 

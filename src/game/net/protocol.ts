@@ -10,6 +10,8 @@ export const PROTOCOL = 2;
 /** inputs repeated in each packet, so that single lost packets do no harm */
 export const REDUNDANCY = 12;
 const MAX_FRAME = 60 * 60 * 30;
+/** A `check` for this frame, which no fight ever reaches, carries the fingerprint of the rules (`stamp.ts`); versions that do not know it take no notice. */
+export const STAMP_FRAME = MAX_FRAME;
 /** 13 input bits: the 12 buttons plus Btn.SKIP (4096), which skips intro/finisher cinematics. */
 const INPUT_BITS = 0x1fff;
 

@@ -29,6 +29,8 @@ export class OnlineClient {
   rtt: number | null = null;
   private ws: WebSocket | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  /** gives up when nobody answers; belongs to one attempt and must not cut off the next one */
+  private patience: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
   private factory: SocketFactory;
 
@@ -42,9 +44,9 @@ export class OnlineClient {
     return new Promise((resolve, reject) => {
       const ws = this.factory(url);
       this.ws = ws;
-      const timer = setTimeout(() => { reject(new Error('timeout')); this.close(); }, 10000);
+      this.patience = setTimeout(() => { reject(new Error('timeout')); this.close(); }, 10000);
       ws.onopen = () => {
-        clearTimeout(timer);
+        clearTimeout(this.patience);
         this.pingTimer = setInterval(() => this.send({ t: 'ping', at: performance.now() }), 3000);
         this.send({ t: 'ping', at: performance.now() });
         resolve();
@@ -56,8 +58,8 @@ export class OnlineClient {
         if (m.t === 'pong') { this.rtt = Math.max(0, Math.round(performance.now() - m.at)); return; }
         this.onMessage?.(m);
       };
-      ws.onerror = () => { clearTimeout(timer); if (!this.closed) { this.closed = true; reject(new Error('error')); this.onClose?.('error'); } };
-      ws.onclose = () => { clearTimeout(timer); if (!this.closed) { this.closed = true; reject(new Error('closed')); this.onClose?.('closed'); } };
+      ws.onerror = () => { clearTimeout(this.patience); if (!this.closed) { this.closed = true; reject(new Error('error')); this.onClose?.('error'); } };
+      ws.onclose = () => { clearTimeout(this.patience); if (!this.closed) { this.closed = true; reject(new Error('closed')); this.onClose?.('closed'); } };
     });
   }
 
@@ -69,6 +71,7 @@ export class OnlineClient {
 
   close() {
     this.closed = true;
+    clearTimeout(this.patience);
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
     const ws = this.ws;

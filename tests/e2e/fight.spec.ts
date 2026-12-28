@@ -4,7 +4,7 @@ import { finish, finishAtOnce, live, open, ready, state, wound } from './helpers
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
   await page.keyboard.press('Enter');
-  await page.getByTestId('menu').locator('.agenda-row').first().click();
+  await page.getByTestId('menu').locator('.menu-row').first().click();
   await page.getByText('Einzeldebatte').click();
   await page.locator('[data-char=habeck]').click();
   await page.getByTestId('confirm').click();
@@ -40,6 +40,11 @@ test('character select, arena select, fight with the keyboard, result and rematc
   await page.getByTestId('rematch').click();
   await live(page);
   expect((await state(page)).wins).toEqual([0, 0]);
+  // whoever leaves the fight is in the main menu, not in the choice of modes
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Kampf verlassen' }).click();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  expect(await page.evaluate(() => location.hash)).toBe('#/menue');
   expect(errors).toEqual([]);
 });
 

@@ -40,7 +40,7 @@ export interface FightViewOptions {
   progress?(ratio: number, label: string): void;
 }
 
-interface Shown { inst: PropInstance; box: Group; spin: number; ground?: number }
+interface Shown { /** fighter and attack it comes from */ from: string; inst: PropInstance; box: Group; spin: number; ground?: number }
 /** How a prop travels: turned out of the flight direction (radians), modelled `along` +x instead of facing the viewer, tumbling, `foot`: its lowest point when it slides over the ground. */
 const FLIGHT: Partial<Record<PropId, { yaw: number; along?: boolean; spin?: number; size?: number; foot?: number }>> = {
   soundwave: { yaw: -0.35, along: true }, wave: { yaw: -0.35, along: true }, longtable: { yaw: -0.1, along: true, size: 1.2, foot: 0.17 }, puck: { yaw: 0 },
@@ -328,7 +328,7 @@ export class FightView {
     box.rotation.y = way?.along && p.dir < 0 ? Math.PI - yaw : p.dir * yaw;
     if (way?.size) inst.object.scale.multiplyScalar(way.size);
     if (look?.bare) inst.object.visible = false; else this.stage.add(box);
-    this.shots.set(id, { inst, box, spin: d.overTarget ? 0.6 : way?.spin ?? 0, ground: way?.foot === undefined ? undefined : way.foot * inst.object.scale.y });
+    this.shots.set(id, { inst, box, from: `${p.owner}/${p.move}`, spin: d.overTarget ? 0.6 : way?.spin ?? 0, ground: way?.foot === undefined ? undefined : way.foot * inst.object.scale.y });
     if (look?.flight || look?.world) return;
     this.fx.sparkle(p.x, p.y, f.cfg.accent, 8);
     this.fx.flash(f.cfg.accent, p.x, p.y, 0.8, 10);
@@ -415,7 +415,10 @@ export class FightView {
     }
     this.impacts.length = 0;
 
+    // online the past can be corrected: then something was never thrown, or its number belongs to something else. And what is in the air when a round ends does not stay there
+    for (const [id, h] of this.shots) { const p = cur.proj.find((q) => q.id === id); if (!p || h.from !== `${p.owner}/${p.move}`) this.expire(id, h.box.position.x, h.box.position.y); }
     for (const p of cur.proj) {
+      if (!this.shots.has(p.id)) this.spawn(p.id, cur);
       const h = this.shots.get(p.id);
       if (!h) continue;
       const q = prev.proj.find((r) => r.id === p.id) ?? p, x = lerp(q.x, p.x, alpha), y = lerp(q.y, p.y, alpha);

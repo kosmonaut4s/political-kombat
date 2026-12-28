@@ -12,7 +12,10 @@ import { cloneState, createMatch, perform, step } from '@/game/combat/sim';
 import { Btn, type MatchRules, type MatchState, type SimEnv, type SimEvent } from '@/game/combat/types';
 import { WORLD_IDS } from '@/game/effects/world/moves';
 import { input } from '@/game/input/InputManager';
+import { Ledger, type Settled } from '@/game/net/Ledger';
+import { STAMP_FRAME } from '@/game/net/protocol';
 import { Rollback } from '@/game/net/Rollback';
+import { rulesStamp } from '@/game/net/stamp';
 import type { NetTransport } from '@/game/net/transport';
 import { FightView } from '@/game/rendering/FightView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -20,7 +23,16 @@ import { giveBack, lend, SkillLab } from './SkillLab';
 
 export type Control = 'human' | 'cpu' | 'dummy' | 'remote';
 /** Online private-room fight: this machine plays `side`, the peer's inputs arrive over the transport. */
-export interface OnlineConfig { side: 0 | 1; transport: NetTransport; onDesync?: () => void; onStall?: (stalled: boolean) => void }
+export interface OnlineConfig {
+  side: 0 | 1; transport: NetTransport;
+  /** both have loaded the match and it begins */
+  onMeet?: () => void;
+  /** the other side calculates with other values */
+  onVersion?: () => void;
+  onDesync?: () => void;
+  /** nothing has moved for a while because the other side cannot be heard */
+  onStall?: (stalled: boolean) => void;
+}
 export type DummyMode = 'stand' | 'crouch' | 'jump' | 'block' | 'cpu';
 
 export interface FightPlayer { id: string; outfit: number; control: Control; /** CPU strength 0..1 */ skill: number }
@@ -37,12 +49,15 @@ export interface FightConfig {
 }
 /** Receives every simulated frame. Implementations write to the DOM directly, React is not involved. */
 export interface FightObserver {
-  onFrame(s: MatchState, events: SimEvent[]): void;
+  /** `sure`: only online, where the past can still change: the frames that have become final, for everything that counts */
+  onFrame(s: MatchState, events: SimEvent[], sure?: readonly Settled[]): void;
   onOver(s: MatchState): void;
 }
 export interface SessionOptions { feel: CameraFeel; reducedMotion: boolean; onProgress?(ratio: number, label: string): void }
 
 const FRAME = 1000 / 60;
+/** milliseconds without a single step after which the player is told what the match is waiting for */
+const STALL = 500;
 const ATTACKS = Btn.LP | Btn.HP | Btn.LK | Btn.HK | Btn.SPECIAL | Btn.GRAB;
 
 /**
@@ -76,7 +91,13 @@ export class FightSession {
   private calm = false;
   private rollback: Rollback | null = null;
   private netHandlers: { onInput: NetTransport['onInput']; onCheck: NetTransport['onCheck'] } | null = null;
+  private ledger = new Ledger();
   private lastCheck = -1;
+  private begun = false;
+  private waits = false;
+  private knocks = 0;
+  /** milliseconds since the last step of an online fight */
+  private still = 0;
   private stalled = false;
   /** Training: while it is open, the skill lab decides when the simulation takes a step. */
   lab: SkillLab | null = null;
@@ -97,8 +118,9 @@ export class FightSession {
       this.rollback = new Rollback(this.state, this.env, net.side);
       this.state = this.rollback.state;
       this.prev = cloneState(this.state);
-      const onInput = (from: number, masks: number[]) => { this.rollback?.receive(from, masks); if (this.rollback) this.state = this.rollback.state; };
+      const onInput = (from: number, masks: number[], ack: number) => { this.rollback?.receive(from, masks, ack); if (this.rollback) this.state = this.rollback.state; };
       const onCheck = (frame: number, hash: number) => {
+        if (frame === STAMP_FRAME) { if (hash !== rulesStamp()) net.onVersion?.(); return; }
         const mine = this.rollback?.checksum(frame);
         if (mine !== null && mine !== undefined && mine !== hash) net.onDesync?.();
       };
@@ -186,8 +208,9 @@ export class FightSession {
   }
 
   /** Advances exactly one frame. Public so that tests can drive a session without a display loop. */
-  tick(human: [number, number] = input.poll()): boolean {
-    if (this.config.online && this.rollback) return this.tickOnline(human[0]);
+  tick(human?: [number, number]): boolean {
+    if (this.config.online && this.rollback) return this.tickOnline(human);
+    human ??= input.poll();
     const masks: [number, number] = [this.mask(0, human), this.mask(1, human)];
     // any fresh attack button skips cinematics
     const s = this.state, pressed = human[0] | human[1], fresh = pressed & ~this.held;
@@ -198,19 +221,21 @@ export class FightSession {
     return true;
   }
   /** One online frame: local input into the rollback core, packet out, newest state to picture and sound. */
-  private tickOnline(local: number): boolean {
+  private tickOnline(human?: [number, number]): boolean {
     const net = this.config.online!, rb = this.rollback!;
-    let mask = local;
+    // whoever has loaded faster would otherwise be ahead of the other one for the whole match; until both are there, each knocks ten times a second
+    if (!rb.met) { if (this.knocks++ % 6 === 0) this.send(); return false; }
+    if (!this.begun) { this.begun = true; net.transport.sendCheck(STAMP_FRAME, rulesStamp()); net.onMeet?.(); }
+    // waiting for the other side it goes on saying what it knows. The buttons are not read, so that no press is lost
+    if (!rb.ready) { if (this.knocks++ % 3 === 0) this.send(); return false; }
+    let mask = (human ?? input.poll())[0];
     const s = this.state, fresh = mask & ~this.held;
     this.held = mask;
     if ((s.phase === 'intro' && s.pf > 20 || s.phase === 'finisher' && s.pf > 45) && fresh & ATTACKS) mask |= Btn.SKIP;
+    if (s.phase === 'over' && s.pf > 20 && fresh & ATTACKS) this.view.finale?.skip();
     this.prev = cloneState(this.state);
-    const advanced = rb.advance(mask);
-    // send even while stalled: the redundancy window is how the peer catches up
-    const packet = rb.packet();
-    net.transport.sendInput(packet.from, packet.masks, rb.confirmed);
-    if (advanced !== !this.stalled) { this.stalled = !advanced; net.onStall?.(this.stalled); }
-    if (!advanced) return false;
+    rb.advance(mask);
+    this.send();
     this.state = rb.state;
     this.inputs[0] = rb.last[0]; this.inputs[1] = rb.last[1];
     const checkFrame = rb.confirmed - (rb.confirmed % 30);
@@ -218,8 +243,16 @@ export class FightSession {
       const hash = rb.checksum(checkFrame);
       if (hash !== null) { this.lastCheck = checkFrame; net.transport.sendCheck(checkFrame, hash); }
     }
-    this.react(this.state.events, this.state);
+    const { news, sure } = this.ledger.read(rb);
+    this.react(news, this.state, sure);
     return true;
+  }
+  private send() { const { from, masks } = this.rollback!.packet(); this.config.online!.transport.sendInput(from, masks, this.rollback!.confirmed); }
+  /** Online: the other side is gone. A match that is decided is played to its end without it; false when it is still open. */
+  goOnAlone(): boolean {
+    const rb = this.rollback;
+    if (!rb || rb.sure.winner < 0) return false;
+    rb.alone(); return true;
   }
   private advance(masks: [number, number]) {
     const s = this.state;
@@ -229,20 +262,22 @@ export class FightSession {
     this.react(s.events, s);
   }
 
-  private react(events: SimEvent[], s: MatchState) {
+  private react(events: SimEvent[], s: MatchState, sure?: readonly Settled[]) {
+    // online everybody sits at a machine of their own, with the first controller
+    const side = this.config.online?.side, pad = (i: 0 | 1, strength: number, ms: number) => { if (side === undefined) input.rumble(i, strength, ms); else if (side === i) input.rumble(0, strength, ms); };
     this.view.onEvents(events, s);
     playFightSounds(events, s, { hz: [this.configs[0].voice, this.configs[1].voice], def: this.env.def });
     for (const e of events) {
       if (e.t === 'ko') { this.slow = 0.95; this.slowScale = 0.24; }
       else if (e.t === 'parry') { this.slow = 0.2; this.slowScale = 0.35; }
       else if (e.t === 'phase' && e.phase === 'announce' && s.round > 1) audio.music(this.view.meta.music, 0.6);
-      if (e.t === 'hit') { const v = e.by ? 0 : 1; input.rumble(v, e.heavy ? 0.9 : 0.4, e.heavy ? 180 : 70); if (e.heavy) input.rumble(e.by, 0.4, 90); }
+      if (e.t === 'hit') { pad(e.by ? 0 : 1, e.heavy ? 0.9 : 0.4, e.heavy ? 180 : 70); if (e.heavy) pad(e.by, 0.4, 90); }
     }
     if (s.frame % 20 === 0) {
       const low = Math.min(s.f[0].hp / s.f[0].maxHp, s.f[1].hp / s.f[1].maxHp);
       audio.setIntensity(s.phase === 'fight' ? Math.min(1, 0.25 + (1 - low) * 0.75) : 0.5);
     }
-    this.observer?.onFrame(s, events);
+    this.observer?.onFrame(s, events, sure);
     // the result comes when the winner and the loser have had their picture
     if (s.phase === 'over' && !this.over && (this.view.finale ? this.view.finale.over : ++this.overFrames > 150)) { this.over = true; this.observer?.onOver(s); }
   }
@@ -261,13 +296,19 @@ export class FightSession {
     this.last = now;
     if (this.lab) { this.lab.aspect = this.gr.aspect; if (this.lab.run(ms / 1000)) this.view.draw(); return; }
     let scale = 1;
-    if (this.config.online) scale = 1; // both machines must advance at the same rate
+    if (this.rollback) scale = this.rollback.pace; // no slow motion: both machines must show the same moment
     else if (this.slow > 0) { this.slow -= ms / 1000; scale = this.slowScale + (1 - this.slowScale) * Math.max(0, 1 - this.slow * 5) ** 2; }
     const frames = (ms / FRAME) * scale;
-    this.acc += frames;
+    // while there is nothing to go on with, the picture stays on the newest moment, and the time that passes is not made up for
+    this.acc = this.waits ? 1 : this.acc + frames;
+    this.waits = false;
     let n = 0;
-    while (this.acc >= 1 && n < 6) { if (!this.tick()) { this.acc = Math.min(this.acc, 1); break; } this.acc--; n++; }
-    if (this.acc >= 1) this.acc = 0; // hopelessly slow device: drop time instead of spiralling
+    while (this.acc >= 1 && n < 6) { if (!this.tick()) { this.waits = true; this.acc = 1; break; } this.acc--; n++; }
+    if (this.acc >= 1 && !this.waits) this.acc = 0; // hopelessly slow device: drop time instead of spiralling
+    if (this.begun) {
+      this.still = n ? 0 : this.still + ms;
+      if (this.still > STALL !== this.stalled) { this.stalled = !this.stalled; this.config.online!.onStall?.(this.stalled); }
+    }
     this.view.render(this.prev, this.state, this.acc, frames, (ms / 1000) * scale);
   }
 

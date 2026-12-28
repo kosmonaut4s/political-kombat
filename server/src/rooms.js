@@ -24,6 +24,9 @@ export function generateSeed() {
 
 const err = (code, message) => ({ ok: false, code, message });
 
+/** "0.8.0-1a2b3c4d": the fingerprint of the rules a client calculates with. Versions before 0.8.0 do not send one. */
+const rulesOf = (build) => /-([0-9a-f]{8})$/.exec(build ?? '')?.[1] ?? null;
+
 function makePlayer(id, { name, fighter, outfit, build }) {
   return { id, name, fighter, outfit, build, ready: false, connected: true, rematch: false };
 }
@@ -92,6 +95,9 @@ export class RoomManager {
     if (room.players[0] !== null && room.players[1] !== null) {
       return err('room-full', 'that room already has two players');
     }
+    // two clients that calculate differently would drift apart within a round
+    const [mine, theirs] = [fields.build, room.players.find((p) => p !== null)?.build].map(rulesOf);
+    if (mine && theirs && mine !== theirs) return err('version', 'both players need the same version of the game');
     // The creator is always side 0 and a room only exists while its creator
     // is in it, so the free slot is side 1; findIndex keeps this honest even
     // if that ever changes.

@@ -38,6 +38,12 @@ function passwordOk(password, env) {
 
 class TooLong extends Error {}
 
+/**
+ * The address a request comes from. Fly's proxy writes its header itself; X-Forwarded-For begins with whatever the caller has put there,
+ * so everybody could look like somebody else in every request.
+ */
+export const caller = (req, env = process.env) => (env.FLY_APP_NAME && req.headers['fly-client-ip']) || req.socket.remoteAddress || '?';
+
 export class FeedbackStore {
   constructor(dir) {
     this.dir = dir || null;
@@ -134,8 +140,6 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
   const ready = Boolean(env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD);
   // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
   const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
-  // Fly's proxy writes this header itself. X-Forwarded-For begins with whatever the caller has put there, so everybody could look like somebody else in every request
-  const caller = (req) => (env.FLY_APP_NAME && req.headers['fly-client-ip']) || req.socket.remoteAddress || '?';
   const hits = new Map(); // ip -> timestamps (feedback + login)
   let swept = now();
   const limited = (ip, max) => {
@@ -186,7 +190,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     if (!['/feedback', '/config', '/stats', '/admin/login', '/admin/feedback', '/admin/config', '/admin/stats', '/admin/status', '/admin/export'].includes(url) && !url.startsWith('/admin/feedback/') && !url.startsWith('/feedback/')) return false;
     cors(req, res, allowedOrigins);
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
-    const ip = caller(req);
+    const ip = caller(req, env);
     if (url === '/config' && req.method === 'GET') { json(res, 200, store.publicConfig(now())); return true; }
     if (url === '/stats' && req.method === 'POST') {
       if (!store.data.config.statsEnabled) { json(res, 403, { ok: false, error: 'disabled' }); return true; }

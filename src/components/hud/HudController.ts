@@ -1,5 +1,6 @@
 import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
 import { INTRO, ULT_COST } from '@/game/combat/constants';
+import type { Settled } from '@/game/net/Ledger';
 import { announce as speak } from '@/services/announcer';
 import { tr } from '@/i18n';
 
@@ -49,7 +50,9 @@ export class HudController {
     else e.dataset.state = value;
   }
 
-  update(s: MatchState, events: SimEvent[]) {
+  /** `sure`: online, the frames that have become final. Only they count for the statistics, so that both sides read the same numbers. */
+  update(s: MatchState, events: SimEvent[], sure: readonly Settled[] = [{ state: s, events }]) {
+    for (const q of sure) for (const e of q.events) this.tally(e, q.state);
     for (const e of events) this.event(e, s);
     for (const i of [0, 1] as const) {
       const f = s.f[i], hp = f.hp / f.maxHp;
@@ -83,17 +86,29 @@ export class HudController {
     const film = s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over';
     this.set('film', 'cls', film || s.flash > 0 ? 'on' : 'off');
     this.set('root', 'cls', film ? 'film' : 'play');
-    this.set('root', 'ult', s.f[0].energy >= ULT_COST ? '1' : '0');
+    // the button on a touch screen belongs to whoever sits in front of it
+    this.set('root', 'ult', s.f[this.info.human[0] || !this.info.human[1] ? 0 : 1].energy >= ULT_COST ? '1' : '0');
+  }
+
+  private tally(e: SimEvent, s: MatchState) {
+    const st = this.stats;
+    switch (e.t) {
+      case 'hit': st.damage[e.by] += e.dmg; st.hits[e.by]++; { const n = s.f[other(e.by)].comboHits; if (n > 1) st.best[e.by] = Math.max(st.best[e.by], n); } break;
+      case 'block': st.blocked[other(e.by)]++; break;
+      case 'special': if (e.id !== 'fury') st.specials[e.who]++; break;
+      case 'ultimate': st.specials[e.who]++; break;
+      case 'parry': st.parries[e.who]++; break;
+      case 'ko': st.perfect ||= e.perfect; break;
+      case 'finisher': st.finisher = true; break;
+      default: break;
+    }
   }
 
   private event(e: SimEvent, s: MatchState) {
-    const st = this.stats;
     switch (e.t) {
       case 'hit': {
-        st.damage[e.by] += e.dmg; st.hits[e.by]++;
         const v = s.f[other(e.by)], c = this.combo[e.by];
         if (v.comboHits > 1) {
-          st.best[e.by] = Math.max(st.best[e.by], v.comboHits);
           c.hits = v.comboHits; c.until = s.frame + 75;
           this.set(`combo${e.by}`, 'show', '1');
           this.set(`comboN${e.by}`, 'text', String(v.comboHits));
@@ -103,22 +118,20 @@ export class HudController {
         if (e.counter) this.toast(e.by, 'Zwischenruf!');
         break;
       }
-      case 'block': st.blocked[other(e.by)]++; break;
-      case 'special': if (e.id !== 'fury') st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
-      case 'ultimate': st.specials[e.who]++; this.great(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'special': this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'ultimate': this.great(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
       case 'combo': this.set(`comboT${e.who}`, 'text', tr(e.name)); this.toast(e.who, e.name); break;
       case 'fury': this.banner({ text: 'Krisensitzung!', sub: 'Letztes Drittel, volle Energie', tone: 'red', ms: 1250 }); this.pop(`hpbox${e.who}`); break;
-      case 'parry': st.parries[e.who]++; this.toast(e.who, 'Gekontert!'); break;
+      case 'parry': this.toast(e.who, 'Gekontert!'); break;
       case 'tech': this.toast(0, 'Griff gelöst'); this.toast(1, 'Griff gelöst'); break;
       case 'noenergy': if (this.info.human[e.who]) { this.toast(e.who, 'Zu wenig Energie'); this.pop(`enbox${e.who}`); } break;
       case 'phase': this.phase(e.phase, s); break;
       case 'ko': {
-        st.perfect ||= e.perfect;
         const timeout = s.f[e.who].hp > 0;
         this.banner(timeout ? { text: 'Redezeit abgelaufen', tone: 'gold', ms: 2100 } : e.perfect ? { text: 'Einstimmig!', sub: 'Ohne Gegenstimme', tone: 'gold', ms: 2200 } : { text: 'Abgewählt!', tone: 'red', ms: 2000 });
         break;
       }
-      case 'finisher': st.finisher = true; this.clearBanner(); this.banner({ text: this.info.finisherNames[e.by][e.index] ?? '', sub: 'Schlusswort', tone: 'red', ms: 1500, say: '' }); break;
+      case 'finisher': this.clearBanner(); this.banner({ text: this.info.finisherNames[e.by][e.index] ?? '', sub: 'Schlusswort', tone: 'red', ms: 1500, say: '' }); break;
       default: break;
     }
   }

@@ -23,12 +23,14 @@ import {
   validateMessage,
 } from './validate.js';
 import { RoomManager } from './rooms.js';
-import { FeedbackStore, createFeedbackHandler } from './feedback.js';
+import { FeedbackStore, caller, createFeedbackHandler } from './feedback.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
 const MAX_BAD_MESSAGES = 5; // close the connection on the 5th bad message
 const MAX_RATE_ABUSE = 5; // close after 5 over-limit non-input messages
+const MAX_PER_ADDRESS = 40; // open connections; a whole class behind one router still fits
+const MAX_WRONG_CODES = 30; // per address and minute, against guessing room codes
 const HEARTBEAT_MS = 30_000;
 const CLEANUP_MS = 30_000;
 
@@ -56,9 +58,12 @@ export function createGameServer(options = {}) {
   const allowedOrigins = options.allowedOrigins ?? null;
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
+  const env = options.env ?? process.env;
+  const connections = new Map(); // address -> open connections
+  const wrongCodes = new Map(); // address -> { n, until }
 
   const feedbackStore = options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null);
-  const feedback = createFeedbackHandler({ store: feedbackStore, env: options.env ?? process.env, getRooms: () => rooms.size });
+  const feedback = createFeedbackHandler({ store: feedbackStore, env, getRooms: () => rooms.size });
   const httpServer = createServer(async (req, res) => {
     if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
@@ -163,8 +168,16 @@ export function createGameServer(options = {}) {
         return;
       }
       case 'join': {
+        const tries = wrongCodes.get(state.address);
+        if (tries && tries.until > Date.now() && tries.n >= MAX_WRONG_CODES) return fail({ code: 'rate', message: 'too many wrong codes' });
         const r = rooms.join(playerId, msg.code, msg);
-        if (!r.ok) return fail(r);
+        if (!r.ok) {
+          if (r.code === 'room-not-found') {
+            if (tries && tries.until > Date.now()) tries.n += 1;
+            else wrongCodes.set(state.address, { n: 1, until: Date.now() + 60_000 });
+          }
+          return fail(r);
+        }
         broadcastRoom(r.room);
         return;
       }
@@ -234,9 +247,18 @@ export function createGameServer(options = {}) {
     }
   }
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     const playerId = randomUUID();
+    const address = caller(req, env);
+    const open = (connections.get(address) ?? 0) + 1;
+    connections.set(address, open);
+    ws.once('close', () => {
+      const left = connections.get(address) - 1;
+      if (left > 0) connections.set(address, left); else connections.delete(address);
+    });
+    if (open > MAX_PER_ADDRESS) { ws.on('error', () => {}); ws.close(1008, 'too many connections'); return; }
     const state = {
+      address,
       badMessages: 0,
       rateAbuse: 0,
       inputLimiter: new RateLimiter(INPUT_PER_SECOND),
@@ -286,6 +308,7 @@ export function createGameServer(options = {}) {
   // Idle cleanup: lobby rooms after 10 min without activity, fight rooms
   // after 60 min. Both sockets are closed; no peer-left, nobody "left".
   const cleanup = setInterval(() => {
+    for (const [address, tries] of wrongCodes) if (tries.until <= Date.now()) wrongCodes.delete(address);
     for (const room of rooms.cleanupIdle()) {
       for (const player of room.players) {
         if (player !== null) {

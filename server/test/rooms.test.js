@@ -255,3 +255,18 @@ describe('leave and idle cleanup', () => {
     assert.equal(rooms.cleanupIdle(now()).length, 1);
   });
 });
+
+describe('versions', () => {
+  const as = (build) => ({ ...guest, build });
+  it('turns away a guest whose game calculates differently', () => {
+    const rooms = new RoomManager(), { room } = rooms.create('host-id', { ...host, build: '0.8.0-1a2b3c4d' });
+    const r = rooms.join('guest-id', room.code, as('0.9.0-99999999'));
+    assert.deepEqual([r.ok, r.code], [false, 'version']);
+    // and the room is still there for somebody else
+    assert.equal(rooms.join('guest-id', room.code, as('0.8.1-1a2b3c4d')).ok, true);
+  });
+  it('lets older versions in that do not send a fingerprint', () => {
+    const rooms = new RoomManager(), { room } = rooms.create('host-id', { ...host, build: '0.7.9' });
+    assert.equal(rooms.join('guest-id', room.code, as('0.8.0-1a2b3c4d')).ok, true);
+  });
+});
