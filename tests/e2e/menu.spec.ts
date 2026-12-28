@@ -39,6 +39,18 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   await expect(page.getByTestId('menu')).toBeVisible();
 });
 
+test('five quick taps on the menu logo open the hidden admin', async ({ page }) => {
+  await open(page);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  const logo = page.getByTestId('menu-logo');
+  for (let i = 0; i < 4; i++) await logo.click();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await logo.click();
+  await expect(page.getByLabel(/passwort/i)).toBeVisible();
+  expect(page.url()).toContain('#/admin');
+});
+
 test('settings are stored and a key can be changed', async ({ page }) => {
   const errors = await open(page);
   await page.evaluate(() => { location.hash = '#/einstellungen'; });

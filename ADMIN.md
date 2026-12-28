@@ -1,6 +1,7 @@
 # Feedback & Admin — Einrichtung (einmalig, nur Papa)
 
-Spiel: Feedback im Hauptmenü-Footer, Admin unter `https://pk.pixelmine.online/#/admin`.
+Spiel: Feedback im Hauptmenü-Footer, Admin unter `https://pk.pixelmine.online/#/admin`
+oder versteckt aus dem Hauptmenü: fünfmal schnell auf das Logo oben links tippen/klicken.
 Server: bestehende Fly-App `political-kombat-online` (Relay), neue Endpunkte
 `/feedback`, `/config`, `/admin/*`. Daten liegen persistent auf einem Fly-Volume.
 
