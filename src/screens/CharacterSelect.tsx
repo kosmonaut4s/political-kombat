@@ -175,7 +175,6 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
         <button type="button" className="select-act select-act-fight" onClick={confirm} data-testid="confirm"><span>{t(browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Fight')}</span></button>
         <button type="button" className="select-act" onClick={back}><kbd className="select-kbd">Esc</kbd><span>{t('Zurück')}</span></button>
         <button type="button" className="select-act" onClick={random}><kbd className="select-kbd">R</kbd><span>{t('Zufall')}</span></button>
-        <button type="button" className="select-act" onClick={confirm}><span>{t('Auswählen')}</span></button>
       </div>
       <HintBar className="select-hints" hints={touch ? undefined : HINTS} />
     </div>

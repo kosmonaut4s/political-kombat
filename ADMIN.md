@@ -11,7 +11,7 @@ Server: bestehende Fly-App `political-kombat-online` (Relay), neue Endpunkte
 2. Admin-Passwort als Fly-Secret setzen (eigenes, starkes Passwort wählen):
    `fly secrets set ADMIN_PASSWORD="DEIN_PASSWORT" --app political-kombat-online`
    Optional zusätzlich: `fly secrets set ADMIN_SECRET="<zufälliger langer Text>" --app political-kombat-online`
-3. Server deployen: im Ordner `server/` ausführen: `fly deploy --app political-kombat-online`
+3. Server ausliefern: über GitHub oder von Hand, beides steht in [DEPLOYMENT.md](DEPLOYMENT.md).
 4. Prüfen: `curl https://political-kombat-online.fly.dev/config`
    und im Spiel `#/admin` anmelden, Test-Feedback senden, im Admin sehen.
 
@@ -22,21 +22,27 @@ Backup: `fly ssh console --app political-kombat-online -C "cat /data/feedback.js
 ## Admin-Ausbau (0.7.2)
 Statistik (anonyme Summen), Feedback-Status und Antworten, Ankündigungs-Zeitplan,
 Schalter (Feedback/Online/Statistik), Server-Status und Backup-Export im Admin.
-Server neu deployen: im Ordner `server/` `fly deploy --app political-kombat-online`.
 
-## Server 0.3.1 (Spielversion 0.8.2)
-Der Server geht nicht mit dem Spiel online, sondern nur mit `fly deploy`. Bis dahin läuft
-die alte Fassung weiter; das neue Spiel versteht beide. Die neue behebt:
+## Server 0.3.2 (Spielversion 0.8.3)
+Der Server geht getrennt vom Spiel online ([DEPLOYMENT.md](DEPLOYMENT.md)). Bis dahin läuft
+die alte Fassung weiter; das neue Spiel versteht beide. Neu in 0.3.2:
+- Besucher werden ohne Kennung im Browser gezählt, jeder einmal am Tag. Woran der Server sie erkennt, liegt nur
+  im Arbeitsspeicher und verfällt um Mitternacht (UTC). Die gespeicherten Hashes früherer Besucher werden beim
+  ersten Start zu reinen Zahlen und dann gelöscht. „Insgesamt“ ist seitdem die Summe der Tage.
+- Der ältere Server zählt mit dem neuen Spiel nur Besuche, bei „Besucher“ bleibt es bis zur Auslieferung bei 0.
+- `/health` nennt die Fassung. So lässt sich von außen sehen, welche läuft.
+
+Schon in 0.3.1 behoben:
 - Ein einzelner Aufruf mit einer ungültigen Adresse (`//`, `/feedback/%`) beendete den Server und damit alle Online-Kämpfe.
 - Die Sperre nach zehn falschen Passwörtern ließ sich mit einer erfundenen Absenderadresse umgehen, bei IPv6 auch
   ohne Trick: Ein Anschluss hat dort Milliarden Adressen. Gezählt wird jetzt je Anschluss (/64).
 - Auf einem frischen Volume durfte der Server nicht schreiben und brach bei der ersten Zählung ab.
 - War das Volume voll, ging Neues still verloren. Jetzt warnt `#/admin`, und der Server versucht es alle fünf
   Minuten und beim Herunterfahren noch einmal.
-- Die Hashes der Tagesbesucher fallen nach 60 Tagen weg, auch wenn die Statistik aus ist und niemand kommt.
+- Die Zahlen einzelner Tage fallen nach 60 Tagen weg, auch wenn die Statistik aus ist und niemand kommt.
 - Tausend leere „Gefällt mir“ löschten alle echten Nachrichten. Sie werden jetzt nur gezählt.
 - Zwei Spielfassungen mit verschiedenen Kampfregeln ließen sich verbinden.
 
-Nach dem Deploy meldet `#/admin` „Server 0.3.1“. Alle Anmeldungen sind danach einmal beendet, wenn
+Nach der Auslieferung meldet `#/admin` „Server 0.3.2“. Alle Anmeldungen sind danach einmal beendet, wenn
 `ADMIN_SECRET` nicht gesetzt ist. Nachrichten und Zähler bleiben erhalten. Zeiten der Ankündigung
 gelten ab Spielversion 0.8.0 in der eigenen Ortszeit; vorher eingetragene bitte einmal nachsehen.

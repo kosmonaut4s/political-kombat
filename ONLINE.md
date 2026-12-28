@@ -57,8 +57,10 @@ fly secrets set ALLOWED_ORIGINS=https://pk.pixelmine.online
 curl https://political-kombat-online.fly.dev/health
 ```
 
-Pushing to `main` does not deploy the relay. Every change in `server/` needs its own
-`fly deploy`; [ADMIN.md](ADMIN.md) says what the current version brings.
+After that, pushing a change in `server/` to `main` deploys the relay by itself, provided the
+repository has the secret `FLY_API_TOKEN` ([DEPLOYMENT.md](DEPLOYMENT.md)); without it the old
+version keeps running until somebody runs `fly deploy` again. [ADMIN.md](ADMIN.md) says what the
+current version brings.
 
 `server/fly.toml` already points at the right port and region (Frankfurt, for
 low ping in Germany). It keeps **one small machine always running**

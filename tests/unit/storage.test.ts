@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { imprintLines, mailIn } from '@/app/imprint';
 import { Btn } from '@/game/combat/types';
 import { ACTIONS } from '@/game/input/actions';
 import { InputManager } from '@/game/input/InputManager';
 import { DEFAULT_TOUCH, TOUCH_IDS } from '@/game/input/touchLayout';
 import { toLocal, toUtc } from '@/services/localTime';
-import { eraseAll } from '@/services/storage';
+import { dropVisitorToken, eraseAll } from '@/services/storage';
 import { sanitizeProgress } from '@/store/progress';
 import { defaultSettings, sanitizeSettings, useSettings } from '@/store/settings';
 
@@ -140,9 +141,26 @@ describe('erasing everything', () => {
     eraseAll();
     expect([...local.m.keys()]).toEqual(['other', 'pkw-app']); expect(session.m.size).toBe(0);
   });
+  it('the token older versions have given every visitor goes by itself, and nothing else with it', () => {
+    const local = box({ 'pk-visitor': 'x', 'pk-feedback-receipts': '[]', 'political-kombat/progress/1': '{}' }), session = box({ 'pk-visit': '1', 'pk-admin': 'x' });
+    vi.stubGlobal('localStorage', local); vi.stubGlobal('sessionStorage', session);
+    dropVisitorToken();
+    expect([...local.m.keys()]).toEqual(['pk-feedback-receipts', 'political-kombat/progress/1']); expect([...session.m.keys()]).toEqual(['pk-admin']);
+  });
   it('does no harm where storage is denied', () => {
     vi.stubGlobal('localStorage', undefined); vi.stubGlobal('sessionStorage', undefined);
-    expect(eraseAll).not.toThrow();
+    expect(eraseAll).not.toThrow(); expect(dropVisitorToken).not.toThrow();
+  });
+});
+
+describe('the imprint that is handed in with the build', () => {
+  it('is taken line by line, however it was typed, and without it the notice stays that it is missing', () => {
+    expect(imprintLines('  Erika Mustermann\r\n\r\nMusterweg 1 | Hof\n12345 Musterstadt\nE-Mail: kontakt@example.org\n')).toEqual(['Erika Mustermann', 'Musterweg 1 | Hof', '12345 Musterstadt', 'E-Mail: kontakt@example.org']);
+    for (const none of [undefined, '', ' \n ', 7]) expect(imprintLines(none)).toEqual([]);
+  });
+  it('finds the address to write to', () => {
+    expect(mailIn('E-Mail: kontakt@example.org')).toBe('kontakt@example.org'); expect(mailIn('erika.m+spiel@mail.example.org.')).toBe('erika.m+spiel@mail.example.org');
+    for (const none of ['Musterweg 1', 'c/o @home', '12345 Musterstadt']) expect(mailIn(none)).toBeUndefined();
   });
 });
 

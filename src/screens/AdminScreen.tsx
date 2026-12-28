@@ -83,10 +83,10 @@ export function AdminScreen() {
               {stats ? (
                 <>
                   <p className="mt-2">{t('Besuche')}: {t('Heute')} <b>{stats.visitsToday ?? 0}</b> · {t('7 Tage')} <b>{stats.visits7d ?? 0}</b> · {t('Insgesamt')} <b>{stats.visits}</b></p>
-                  <p className="mt-2">{t('Eindeutige Besucher')}: {t('Heute')} <b>{stats.uniqueToday ?? 0}</b> · {t('7 Tage')} <b>{stats.unique7d ?? 0}</b> · {t('Insgesamt')} <b>{stats.uniqueVisitors ?? 0}</b></p>
+                  <p className="mt-2">{t('Besucher (je Tag einmal gezählt)')}: {t('Heute')} <b>{stats.uniqueToday ?? 0}</b> · {t('7 Tage')} <b>{stats.unique7d ?? 0}</b> · {t('Insgesamt')} <b>{stats.uniqueVisitors ?? 0}</b></p>
                   <p className="mt-2">{t('Kämpfe')}: <b>{stats.fights}</b> · {t('Online-Räume')}: <b>{stats.onlineRooms}</b> · {t('Gefällt mir')}: <b>{stats.likes ?? 0}</b></p>
                   {topFighters.length > 0 && <p className="mt-2">{t('Beliebteste Figuren')}: {topFighters.map(([id, n]) => `${id} (${n})`).join(', ')}</p>}
-                  {days.length > 0 && <p className="mt-2 text-sm text-mute">{days.map(([d, v]) => `${d}: ${v.visits} (${v.uniqueVisitors ?? 0} ${t('Eindeutige Besucher')})/${v.fights}/${v.onlineRooms}`).join(' · ')}</p>}
+                  {days.length > 0 && <p className="mt-2 text-sm text-mute">{days.map(([d, v]) => `${d}: ${v.visits} (${v.uniqueVisitors ?? 0} ${t('Besucher')})/${v.fights}/${v.onlineRooms}`).join(' · ')}</p>}
                 </>
               ) : <p className="mt-2 text-mute">{t('Noch keine Statistik.')}</p>}
               {status && <p className="mt-3 text-sm text-mute">{t('Spielversion')} {__APP_VERSION__} · Server {status.serverVersion} · {t('Online-Räume')}: {status.rooms} · Feedback: {status.feedback} ({status.feedbackNew} {t('Neu')}) · Uptime {Math.floor(status.uptimeSeconds / 60)} min</p>}

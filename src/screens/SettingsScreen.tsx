@@ -143,7 +143,7 @@ function Rules() {
 /** Only on the page of the settings, not in the pause menu: the game starts anew afterwards. */
 function Erase() {
   const [sure, setSure] = useState(false), t = useT();
-  return <Field label="Alle Daten" hint="Löscht Einstellungen, Spielstand, Story-Figur, Online-Name, die Kennung der Besucherzählung und den Zugang zu Deinen Nachrichten aus diesem Browser. Das Spiel startet danach neu."><button type="button" className="btn" onClick={() => { if (!sure) { setSure(true); return; } eraseAll(); location.reload(); }}>{t(sure ? 'Wirklich löschen' : 'Alle Daten löschen')}</button></Field>;
+  return <Field label="Alle Daten" hint="Löscht Einstellungen, Spielstand, Story-Figur, Online-Name und den Zugang zu Deinen Nachrichten aus diesem Browser. Das Spiel startet danach neu."><button type="button" className="btn" onClick={() => { if (!sure) { setSure(true); return; } eraseAll(); location.reload(); }}>{t(sure ? 'Wirklich löschen' : 'Alle Daten löschen')}</button></Field>;
 }
 
 export function SettingsScreen() {

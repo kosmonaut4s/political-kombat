@@ -157,8 +157,8 @@ Getestet ist das mit nachgebildeter Verzögerung, Paketverlust, spätem Laden un
 
 ## Sicherheit
 
-* Es gibt keine Konten. Lokal im Browser liegen Einstellungen, Spielfortschritt, die eigene Story-Figur, der Online-Name, die Nummern eigener Nachrichten und eine zufällige Besucherkennung. „Alle Daten löschen“ in den Einstellungen entfernt alles davon.
-* Der Server bekommt beim Öffnen des Menüs die Besucherkennung, beim Kampf die gewählte Figur, online Name, Figur und Eingaben, dazu Nachrichten aus dem Feedback. Was davon wie lange bleibt, steht im Spiel unter „Hinweise und Quellen“ und in [server/README.md](server/README.md).
+* Es gibt keine Konten. Lokal im Browser liegen Einstellungen, Spielfortschritt, die eigene Story-Figur, der Online-Name, und die Nummern eigener Nachrichten. „Alle Daten löschen“ in den Einstellungen entfernt alles davon.
+* Der Server erfährt beim Öffnen des Menüs, dass jemand da ist, beim Kampf die gewählte Figur, online Name, Figur und Eingaben, dazu Nachrichten aus dem Feedback. Was davon wie lange bleibt, steht im Spiel unter „Hinweise und Quellen“ und in [server/README.md](server/README.md).
 * Passwörter und Schlüssel liegen nur als Geheimnisse beim Anbieter des Servers, nie im Code oder im Browser. Der Browser des Admins bekommt eine befristete Anmeldung.
 * Gelesene Speicherwerte und alle Nachrichten aus dem Netz gelten als fremde Eingabe und werden vollständig geprüft (`src/services/storage.ts`, `net/protocol.ts`, `server/src/validate.js`).
 * Es wird kein HTML aus Daten zusammengesetzt.

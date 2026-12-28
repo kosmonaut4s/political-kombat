@@ -26,10 +26,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      # the relay for online fights and messages; it goes online by hand (server/README.md), but it is tested here with everything else
+      # the relay for online fights and messages; it goes online on its own (server.yml), but it is tested here with everything else
       - run: npm ci && npm test
         working-directory: server
+      # name and address for the imprint; without the secret the placeholder stays (DEPLOYMENT.md)
       - run: npm run build
+        env:
+          VITE_IMPRINT: ${{ secrets.IMPRESSUM }}
       - uses: actions/upload-artifact@v7
         with:
           name: dist

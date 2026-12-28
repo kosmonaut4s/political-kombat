@@ -25,26 +25,16 @@ async function call(path: string, init?: RequestInit): Promise<Response> {
 export async function fetchConfig(): Promise<GameConfig | null> {
   try { const r = await call('/config'); return r.ok ? { ...DEFAULT_CONFIG, ...(await r.json() as Partial<GameConfig>) } : null; } catch { return null; }
 }
-const VISITOR = 'pk-visitor';
-/** Random anonymous token so the server can count unique visitors (it stores only a salted hash). */
-function visitorToken(): string {
+/** Counters without a trace: nothing is kept in the browser for them. Who has already been here on a day is something the server tells from the connection, and forgets with the day (`isNew` in server/src/feedback.js). */
+function sendStat(event: 'visit' | 'fight', fighter = ''): void {
   try {
-    let v = localStorage.getItem(VISITOR) ?? '';
-    if (!/^[A-Za-z0-9-]{16,64}$/.test(v)) {
-      v = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
-        : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-      localStorage.setItem(VISITOR, v);
-    }
-    return v;
-  } catch { return ''; }
-}
-/** Privacy-friendly counters; a visit carries the anonymous token, nothing else identifying. */
-export function sendStat(event: 'visit' | 'fight', fighter = ''): void {
-  try {
-    const visitor = event === 'visit' ? visitorToken() : '';
-    void fetch(`${httpBase()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter, visitor }), keepalive: true }).catch(() => undefined);
+    void fetch(`${httpBase()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter }), keepalive: true }).catch(() => undefined);
   } catch { /* statistics never block the game */ }
 }
+let visited = false;
+/** A visit is one start of the game, however often the menu is opened. */
+export function countVisit(): void { if (!visited) { visited = true; sendStat('visit'); } }
+export function countFight(fighter: string): void { sendStat('fight', fighter); }
 const RECEIPTS = 'pk-feedback-receipts';
 export function feedbackReceipts(): string[] {
   try { const v = JSON.parse(localStorage.getItem(RECEIPTS) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }

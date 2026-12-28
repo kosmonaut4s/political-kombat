@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 28. Dezember 2026, Version 0.8.2
+Stand: 28. Dezember 2026, Version 0.8.3
 
 ## Kurzfassung
 
@@ -38,9 +38,9 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 864 von 864 bestanden, dazu 68 von 68 am Server |
+| Logiktests | 867 von 867 bestanden, dazu 70 von 70 am Server |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 64 von 64 bestanden |
+| Browser-Tests gegen den fertigen Build | 65 von 65 bestanden |
 | Öffentliche Testfassung 0.8.2 unter <https://pk.pixelmine.online/> | elf Browser-Tests bestanden: Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Story-Figur, Grafikspeicher der Auswahl, Installationsdaten und Offline-Start. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server |
 | Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu fünf ganze Kämpfe mit zwei echten Browserseiten, einer davon mit dem Server von 0.7.9 |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
@@ -56,7 +56,8 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 | --- | --- |
 | Nachweis der Rechte an Modellen, Logo, Menüvorlage und Einschlagklang | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
 | Suche nach Gegnern und Rangliste | bräuchten Konten und einen Server, der Kämpfe nachrechnet |
-| Impressum | die Angaben kann nur der Projektinhaber liefern, siehe [LEGAL.md](LEGAL.md) |
+| Impressum | die Angaben kann nur der Projektinhaber liefern; eingetragen werden sie als Secret, siehe [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Neuer Server (0.3.2) bei Fly.io | braucht einmalig einen Schlüssel des Projektinhabers, siehe [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | Messwerte echter Geräte | in der Entwicklungsumgebung nicht vorhanden |
 

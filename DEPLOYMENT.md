@@ -37,9 +37,28 @@ GitHub Pages erlaubt keine eigenen Kopfzeilen; dort gilt pauschal eine Zwischens
 
 ## Server für Online, Feedback und Admin
 
-Er läuft getrennt vom Spiel bei Fly.io (`political-kombat-online`) und geht **nicht** mit einem Push online, sondern nur von Hand: `cd server`, dann `fly deploy`. Die Tests laufen auf GitHub bei jedem Stand mit. Einrichtung: [ONLINE.md](ONLINE.md) und [ADMIN.md](ADMIN.md), Aufbau: [server/README.md](server/README.md).
+Er läuft getrennt vom Spiel bei Fly.io (`political-kombat-online`). Ausgeliefert wird er vom Ablauf „Server prüfen und ausliefern“ (`.github/workflows/server.yml`): bei jedem Push auf `main`, der etwas in `server/` ändert, oder von Hand unter Actions → „Server prüfen und ausliefern“ → „Run workflow“. Er führt erst die Tests aus, liefert dann aus und fragt zum Schluss von außen nach, ob die neue Fassung antwortet.
+
+Dafür braucht er einmalig einen Schlüssel. Ohne ihn meldet er „Server nicht aktualisiert“, und die alte Fassung läuft weiter.
+
+1. Schlüssel anlegen, der nur diese eine App ausliefern darf und nach einem Jahr abläuft: `fly tokens create deploy --app political-kombat-online --expiry 8760h`
+2. Die ganze Ausgabe kopieren, auch „FlyV1“ und das Leerzeichen am Anfang.
+3. Auf GitHub im Projekt: Settings → Secrets and variables → Actions → „New repository secret“, Name `FLY_API_TOKEN`, Ausgabe einfügen. Der Schlüssel gehört nur dorthin, nicht in den Quelltext und nicht in einen Chat.
+4. Den Ablauf einmal starten (Actions → „Server prüfen und ausliefern“ → „Run workflow“).
+
+Von Hand geht es weiterhin: `cd server`, dann `fly deploy --app political-kombat-online`. Welche Fassung läuft, zeigt <https://political-kombat-online.fly.dev/health>; steht dort keine `version`, ist es eine vor 0.3.2. Einrichtung: [ONLINE.md](ONLINE.md) und [ADMIN.md](ADMIN.md), Aufbau: [server/README.md](server/README.md).
 
 Spiel und Server müssen nicht gleichzeitig wechseln. Welche Fassungen miteinander spielen können, entscheidet ein Fingerabdruck der Kampfregeln, den beide Geräte melden.
+
+## Impressum
+
+Name, Anschrift und E-Mail stehen nicht im Quelltext, denn aus der Geschichte eines öffentlichen Projekts bekommt man sie nie wieder heraus. Sie kommen beim Bauen aus einem zweiten Secret:
+
+1. Auf GitHub: Settings → Secrets and variables → Actions → „New repository secret“, Name `IMPRESSUM`.
+2. Als Wert je Zeile eine Angabe: Name, Straße, Postleitzahl und Ort, E-Mail.
+3. Die Seite neu ausliefern: Actions → „Prüfen und veröffentlichen“ → „Run workflow“.
+
+Danach steht alles unter „Hinweise und Quellen“ im Spiel, die E-Mail-Adresse zum Anklicken. Auf der Seite ist es dann natürlich öffentlich. Wer selbst baut, setzt dafür die Umgebungsvariable `VITE_IMPRINT`.
 
 ## Aktualisierung bei Spielern
 

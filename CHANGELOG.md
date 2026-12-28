@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.8.3 – 28. Dezember 2026
+
+Aufräumen: Die Zählung der Besucher kommt ohne Spur im Browser aus, der Server lässt sich über GitHub ausliefern, und Name und Anschrift müssen nicht in den Quelltext.
+
+**Datenschutz**
+* Das Spiel legt für die Zählung nichts mehr im Browser ab. Die Kennung aus 0.7.7 bis 0.8.2 löscht es beim Start, auch wenn gerade nichts gezählt wird
+* Wer an einem Tag mehrmals kommt, zählt trotzdem nur einmal. Das erkennt der Server an IP-Adresse und Browserkennung, umgerechnet mit einem zufälligen Schlüssel. Schlüssel und Ergebnis liegen nur im Arbeitsspeicher und verfallen um Mitternacht (UTC). Dafür braucht es den Server 0.3.2; der ältere zählt bis dahin nur noch Besuche
+* Aus den gespeicherten Hashes früherer Besucher macht Server 0.3.2 beim ersten Start reine Zahlen und löscht sie
+* Im Admin-Bereich steht jetzt „Besucher (je Tag einmal gezählt)“ statt „Eindeutige Besucher“, denn über Tage hinweg wird niemand mehr wiedererkannt. Als Besuch zählt jeder Start des Spiels, auch nach einem Neuladen
+* Name und Anschrift für das Impressum kommen beim Bauen aus dem Secret `IMPRESSUM` und bleiben damit aus dem öffentlichen Quelltext heraus. Solange es fehlt, steht dort weiter der Platzhalter
+
+**Auswahl**
+* Der Knopf „Auswählen“ ist weg. Er tat dasselbe wie der rote daneben
+
+**Server und Entwicklung**
+* Änderungen am Server gehen bei jedem Push von selbst online, sobald der Schlüssel `FLY_API_TOKEN` hinterlegt ist ([DEPLOYMENT.md](DEPLOYMENT.md)). Danach fragt der Ablauf von außen nach, ob wirklich die neue Fassung antwortet. Fehlt der Schlüssel, sagt er das, und der alte Server läuft weiter
+* `/health` nennt die Fassung des Servers
+* 391 doppelte Dateistücke in `brand/assets` entfernt (19 MB)
+* `npm audit` meldet nichts mehr: Der Build nimmt eine neuere Fassung von `glob`
+
 ## 0.8.2 – 28. Dezember 2026
 
 Nachlese: Texte und Fenster, die nicht auf den Bildschirm passten, ein Schlusswort-Film, der hängen blieb, und die Funde einer Gegenprüfung von 0.8.0 und 0.8.1.

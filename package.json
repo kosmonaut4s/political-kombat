@@ -1,6 +1,6 @@
 {
   "name": "political-kombat",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -52,5 +52,10 @@
     "vitest": "^5.1.2",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.17"
+    }
   }
 }

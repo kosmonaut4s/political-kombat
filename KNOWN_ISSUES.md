@@ -11,7 +11,7 @@ Das Projekt zeigt erkennbare lebende Personen in einer erfundenen, satirischen H
 5. **Marken.** „Political Kombat“ lehnt sich im Klang an „Mortal Kombat“ an, eine Marke von Warner Bros. Vor einer Veröffentlichung unter diesem Namen, vor allem in App-Stores, sollte eine Markenprüfung stattfinden oder ein eigener Name gewählt werden. Schriftzug, Symbol und Gestaltung sind eigenständig.
 6. **Hoheitszeichen.** Bundesadler und Sternenkreis wurden bewusst nicht übernommen. Im Plenarsaal hängt ein eigener, müder Vogel, der Sternenkreis eines Spezialangriffs ist verändert. Die Flaggen der Bundesrepublik und der EU sind als Dekoration zu sehen.
 7. **Altersfreigabe.** Gewalt ist Slapstick ohne Blut. Für App-Stores und kommerzielle Angebote ist dennoch eine Einstufung nötig (IARC, USK).
-8. **Impressum und Datenschutz.** Im Spiel steht ein Platzhalter statt eines Impressums. Der Datenschutztext beschreibt seit 0.8.0, was wirklich übertragen und gespeichert wird, ist aber nicht anwaltlich geprüft. Für „eindeutige Besucher“ legt das Spiel eine zufällige Kennung im Browser ab, ohne zu fragen; das ist nach § 25 TDDDG in der Regel einwilligungspflichtig. Beides ist eine Entscheidung des Projektinhabers, siehe [LEGAL.md](LEGAL.md).
+8. **Impressum und Datenschutz.** Solange das Secret `IMPRESSUM` fehlt, steht im Spiel ein Platzhalter statt eines Impressums; wie es eingetragen wird, steht in [DEPLOYMENT.md](DEPLOYMENT.md). Der Datenschutztext beschreibt, was wirklich übertragen und gespeichert wird, ist aber nicht anwaltlich geprüft. Die Zählung der Besucher legt seit 0.8.3 nichts mehr im Browser ab. Dass sie so ohne Einwilligung auskommt, ist vertretbar, aber nicht gesichert ([LEGAL.md](LEGAL.md)).
 
 Vorbereitete Ausweichlösung: Fantasienamen sind ein Schalter in den Einstellungen, Modelle und Porträts sind je Figur austauschbar (siehe [CHARACTER_SYSTEM.md](CHARACTER_SYSTEM.md)). Für alle zwölf deutschen Figuren lassen sich die früheren, frei lizenzierten Körper jederzeit neu erzeugen.
 
@@ -67,7 +67,7 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Nur private Räume mit Code. Keine Suche nach Unbekannten, keine Rangliste, kein Zuschauen, kein Wiederverbinden nach einem Abbruch.
 * Der Server rechnet den Kampf nicht nach. Ein verändertes Programm kann den eigenen Kampf verderben; beide Seiten sehen dann, dass die Stände auseinanderlaufen.
 * Bei 200 ms Verzögerung je Richtung werden höchstens 21 von rund 280 Treffern und Blocks kurz gezeigt und wieder zurückgenommen, bei 40 ms höchstens zwei. Verloren geht keiner, und ein K. o. wird nie falsch gemeldet.
-* Der Server geht nicht mit dem Spiel online, sondern nur von Hand ([ADMIN.md](ADMIN.md)).
+* Der Server geht nur von selbst online, wenn bei GitHub ein Schlüssel dafür hinterlegt ist ([DEPLOYMENT.md](DEPLOYMENT.md)). Solange er fehlt, läuft die Fassung weiter, die zuletzt von Hand ausgeliefert wurde. Bis Server 0.3.2 läuft, gibt es in der Statistik nur Besuche, keine Besucher.
 
 ## Ton
 
@@ -87,5 +87,4 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 
 ## Entwicklung
 
-* `npm audit` meldet mittelschwere Hinweise in Abhängigkeiten der PWA-Werkzeuge (Workbox). Sie betreffen nur den Build, nicht das ausgelieferte Spiel.
 * Wer das Spiel vor dem 27. Dezember 2026 installiert hat, behält die alte Fassung, weil sich die Adresse geändert hat (siehe [DEPLOYMENT.md](DEPLOYMENT.md)).

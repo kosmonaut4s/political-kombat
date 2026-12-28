@@ -23,7 +23,7 @@ import {
   validateMessage,
 } from './validate.js';
 import { RoomManager } from './rooms.js';
-import { FeedbackStore, caller, createFeedbackHandler } from './feedback.js';
+import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
@@ -68,7 +68,7 @@ export function createGameServer(options = {}) {
     if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+      res.end(JSON.stringify({ ok: true, rooms: rooms.size, version: SERVER_VERSION })); // the version tells whether a deploy has arrived
       return;
     }
     res.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'no-store' });

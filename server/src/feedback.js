@@ -8,9 +8,11 @@ import { FIGHTERS } from './validate.js';
 export const CATEGORIES = ['add', 'remove', 'bug', 'like'];
 const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
 export const STATUSES = ['new', 'doing', 'done'];
-const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, likes: 0, fighters: {}, days: {}, uniqueHashes: [] });
-/** The visitors of all time are remembered up to this many, so that nobody can fill the disk with invented ones. */
-const MAX_UNIQUE = 200_000;
+/** `visitors`: everybody once a day, added up. */
+const emptyStats = () => ({ visits: 0, visitors: 0, fights: 0, onlineRooms: 0, likes: 0, fighters: {}, days: {} });
+const emptyDay = () => ({ visits: 0, visitors: 0, fights: 0, onlineRooms: 0 });
+/** The visitors of a day are told apart up to this many, so that nobody can fill the memory with invented ones. */
+const MAX_VISITORS = 200_000;
 /** Messages that are kept. When there are more, those that are done make room; one that is still waiting for an answer never does. */
 const MAX_ITEMS = 1000;
 /** Counters are written to disk at most this often, everything else at once. */
@@ -18,10 +20,12 @@ const SAVE_EVERY_MS = 5000;
 const MAX_BODY = 16_384;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
-/** The privacy text of the game promises that nobody can tell any more after so many days who was there on which of them. */
+/** The numbers of single days are there for a look back at the last weeks, the totals stay. */
 const KEEP_DAYS = 60;
 const SWEEP_MS = 5 * 60_000;
 const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** The version the admin page and /health name; the one place for it is package.json. */
+export const SERVER_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 export function hashPassword(password, salt = randomUUID()) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
@@ -68,15 +72,27 @@ export class FeedbackStore {
   constructor(dir) {
     this.dir = dir || null;
     this.file = dir ? join(dir, 'feedback.json') : null;
-    this.data = { items: [], config: { ...DEFAULT_CONFIG }, stats: emptyStats(), statsSalt: '' };
+    this.data = { items: [], config: { ...DEFAULT_CONFIG }, stats: emptyStats() };
     if (this.file && existsSync(this.file)) {
-      try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config }, stats: { ...emptyStats(), ...d.stats }, statsSalt: typeof d.statsSalt === 'string' ? d.statsSalt : '' }; } catch { /* keep defaults */ }
+      try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config }, stats: { ...emptyStats(), ...d.stats } }; } catch { /* keep defaults */ }
     }
-    if (!Array.isArray(this.data.stats.uniqueHashes)) this.data.stats.uniqueHashes = [];
-    this.known = new Set(this.data.stats.uniqueHashes);
     this.timer = null;
     /** null, or why the last attempt to write failed: a full or read-only disk must not take the online fights down with it */
     this.failed = null;
+    /** Who has been here today, see `isNew`. Never part of `data`, so it never gets to the disk. */
+    this.today = null;
+    if (this.dropTokens()) this.save();
+  }
+  /**
+   * Until 0.3.1 every browser had a token of its own, and the file kept a hash of each. What they were for stays as numbers; they
+   * themselves go, and with them the salt. True when there was something to throw away.
+   */
+  dropTokens() {
+    const { stats } = this.data, days = Object.values(stats.days ??= {}).filter((d) => d && typeof d === 'object'), had = (o) => 'uniqueHashes' in o;
+    if (!had(stats) && !days.some(had)) return false;
+    for (const d of days) if (had(d)) { d.visitors = (d.visitors || 0) + (d.uniqueHashes?.length || 0); delete d.uniqueHashes; }
+    stats.visitors = days.reduce((n, d) => n + (d.visitors || 0), 0); delete stats.uniqueHashes;
+    return true;
   }
   save() {
     clearTimeout(this.timer); this.timer = null;
@@ -130,49 +146,53 @@ export class FeedbackStore {
     if (typeof patch.reply === 'string') { item.reply = patch.reply.slice(0, 1000); item.replyAt = new Date().toISOString(); }
     this.save(); return item;
   }
-  count(event, fighter, nowMs = Date.now(), visitorToken = '') {
+  /**
+   * True when somebody comes for the first time on that day. `who` (address and browser) is only looked at in the form of a fingerprint
+   * with a random key. Key and fingerprints are nowhere but in memory, and with the day they are gone: from then on nobody can tell who
+   * was there, not even with the address in hand. The browser keeps nothing for it, so there is nothing to ask the visitor for.
+   */
+  isNew(day, who) {
+    if (this.today?.day !== day) this.today = { day, key: randomBytes(32), seen: new Set() };
+    const { key, seen } = this.today, mark = createHmac('sha256', key).update(who).digest('base64');
+    if (seen.has(mark) || seen.size >= MAX_VISITORS) return false;
+    seen.add(mark); return true;
+  }
+  count(event, fighter, nowMs = Date.now(), who = '') {
     const st = this.data.stats;
     if (event === 'visit') st.visits += 1;
     else if (event === 'fight') { st.fights += 1; if (FIGHTERS.includes(fighter)) st.fighters[fighter] = (st.fighters[fighter] || 0) + 1; }
     else if (event === 'onlineRoom') st.onlineRooms += 1;
     else return false;
     const day = dayKey(nowMs);
-    st.days[day] = st.days[day] || { visits: 0, fights: 0, onlineRooms: 0, uniqueHashes: [] };
-    if (!Array.isArray(st.days[day].uniqueHashes)) st.days[day].uniqueHashes = [];
-    st.days[day][event === 'visit' ? 'visits' : event === 'fight' ? 'fights' : 'onlineRooms'] += 1;
-    // Unique visitors: only a salted hash of the random browser token is kept.
-    if (event === 'visit' && /^[A-Za-z0-9-]{16,64}$/.test(visitorToken)) {
-      if (!this.data.statsSalt) this.data.statsSalt = randomUUID() + randomUUID();
-      const hash = createHmac('sha256', this.data.statsSalt).update(visitorToken).digest('hex');
-      if (!this.known.has(hash) && this.known.size < MAX_UNIQUE) { this.known.add(hash); st.uniqueHashes.push(hash); }
-      if (this.known.has(hash) && !st.days[day].uniqueHashes.includes(hash)) st.days[day].uniqueHashes.push(hash);
-    }
+    const d = (st.days[day] ??= emptyDay());
+    d[event === 'visit' ? 'visits' : event === 'fight' ? 'fights' : 'onlineRooms'] += 1;
+    if (event === 'visit' && who && this.isNew(day, who)) { st.visitors += 1; d.visitors = (d.visitors || 0) + 1; }
     this.prune(nowMs);
     this.saveSoon(); return true;
   }
-  /** Forgets the days that are older than promised. Goes by the calendar and is asked for regularly, so that it also happens when nobody comes or nothing is counted any more. */
+  /** Forgets who was here yesterday, and the numbers of days long ago. Goes by the calendar and is asked for regularly, so that it also happens when nobody comes or nothing is counted any more. */
   prune(nowMs = Date.now()) {
+    if (this.today && this.today.day !== dayKey(nowMs)) this.today = null;
     const { days } = this.data.stats, first = dayKey(nowMs - (KEEP_DAYS - 1) * DAY), old = Object.keys(days).filter((k) => k < first);
     for (const k of old) delete days[k];
     if (old.length) this.saveSoon();
   }
-  /** Admin view: totals + unique visitors (today / last 7 days / all time), hashes never leave the server. */
+  /** Admin view: totals, and visitors (everybody once a day) of today, of the last seven days and of all time. The names of the fields are those of the older versions, so that game and server fit together in any order. */
   publicStats(nowMs = Date.now()) {
     const st = this.data.stats;
     const last7 = Array.from({ length: 7 }, (_, i) => dayKey(nowMs - i * DAY));
     const sum = (keys, field) => keys.reduce((n, k) => n + (st.days[k]?.[field] || 0), 0);
-    const uniqueIn = (keys) => new Set(keys.flatMap((k) => st.days[k]?.uniqueHashes || [])).size;
     const days = {};
-    for (const [k, v] of Object.entries(st.days)) days[k] = { visits: v.visits || 0, fights: v.fights || 0, onlineRooms: v.onlineRooms || 0, uniqueVisitors: (v.uniqueHashes || []).length };
+    for (const [k, v] of Object.entries(st.days)) days[k] = { visits: v.visits || 0, fights: v.fights || 0, onlineRooms: v.onlineRooms || 0, uniqueVisitors: v.visitors || 0 };
     return {
       visits: st.visits, fights: st.fights, onlineRooms: st.onlineRooms, likes: st.likes, fighters: st.fighters, days,
       visitsToday: sum([dayKey(nowMs)], 'visits'), visits7d: sum(last7, 'visits'),
-      uniqueVisitors: st.uniqueHashes.length, uniqueToday: uniqueIn([dayKey(nowMs)]), unique7d: uniqueIn(last7),
+      uniqueVisitors: st.visitors, uniqueToday: sum([dayKey(nowMs)], 'visitors'), unique7d: sum(last7, 'visitors'),
     };
   }
 }
 
-export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = '0.3.1' } = {}) {
+export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = SERVER_VERSION } = {}) {
   const ready = Boolean(env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD);
   // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
   const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
@@ -236,7 +256,8 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       const b = await body(req);
       const fighter = typeof b?.fighter === 'string' ? b.fighter : '';
       if (!b || !['visit', 'fight'].includes(b.event)) { json(res, 400, { ok: false }); return true; }
-      store.count(b.event, fighter, now(), typeof b.visitor === 'string' ? b.visitor : '');
+      // what older versions of the game send along as `visitor` is not looked at any more
+      store.count(b.event, fighter, now(), `${ip} ${req.headers['user-agent'] || ''}`);
       json(res, 200, { ok: true }); return true;
     }
     if (url.startsWith('/feedback/') && req.method === 'GET') {

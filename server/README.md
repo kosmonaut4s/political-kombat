@@ -29,7 +29,8 @@ Health check:
 
 ```sh
 curl http://localhost:8080/health
-# {"ok":true,"rooms":0}
+# {"ok":true,"rooms":0,"version":"0.3.2"}
+node smoke.mjs http://localhost:8080   # the version in this folder, and does it answer? Used after every deploy
 ```
 
 ## Configuration (environment variables)
@@ -61,8 +62,11 @@ fly launch --no-deploy   # creates the political-kombat-online app; keep the exi
 fly secrets set ALLOWED_ORIGINS="https://pk.pixelmine.online"
 fly deploy
 curl https://political-kombat-online.fly.dev/health
-# {"ok":true,"rooms":0}
+# {"ok":true,"rooms":0,"version":"0.3.2"}
 ```
+
+Once the app exists, `.github/workflows/server.yml` deploys every change in this folder that reaches
+`main`. It needs the repository secret `FLY_API_TOKEN` ([DEPLOYMENT.md](../DEPLOYMENT.md)).
 
 (Fly app names are globally unique. If `political-kombat-online` turns out
 to be taken by someone else, `fly launch` will offer another name — update
@@ -159,8 +163,10 @@ socket every 30 seconds and terminates unresponsive ones.
 - There are no accounts. Rooms exist only in memory and vanish on restart;
   names, inputs and results of fights are never stored.
 - What is stored lies in `DATA_DIR/feedback.json`: messages until the operator
-  deletes them, the settings of the admin page, counters, and salted hashes of
-  random visitor tokens (by day for 60 days, for the total without a limit).
+  deletes them, the settings of the admin page, and counters (by day for 60 days).
+- Whoever comes twice on one day is counted once. The server tells that from the
+  address and the browser of a request, hashed with a random key of that day. Key
+  and hashes are only in memory and are gone at midnight (UTC) or with a restart.
 - IP addresses are only kept in memory, against misuse, and are gone a little
   over an hour after the last request. Behind Fly's proxy the server believes
   `Fly-Client-IP` and nothing else: `X-Forwarded-For` begins with whatever the

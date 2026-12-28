@@ -15,7 +15,7 @@ import { useMusic } from '@/hooks/useMusic';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
-import { fetchConfig, sendStat, type GameConfig } from '@/services/feedback';
+import { fetchConfig, countVisit, type GameConfig } from '@/services/feedback';
 import { LOGO_TAPS_NEEDED, nextLogoTapCount } from '@/app/logoTap';
 
 /** Brings the whole 3D library with it, so it comes after the menu. Without it the bar is drawn by the style sheet. */
@@ -54,7 +54,7 @@ export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [mood, want] = useMood(), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
-  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled && !sessionStorage.getItem('pk-visit')) { sessionStorage.setItem('pk-visit', '1'); sendStat('visit'); } }); }, []);
+  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled) countVisit(); }); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else void go('/'); }, [go]));
   // a layout effect: the menu must not flash up before the opening

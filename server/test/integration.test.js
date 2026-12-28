@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
+import { SERVER_VERSION } from '../src/feedback.js';
 import { createGameServer } from '../src/index.js';
 import { PROTOCOL, isValidCode } from '../src/validate.js';
 
@@ -91,7 +92,7 @@ describe('integration', () => {
 
     // Health before any room exists.
     let health = await (await fetch(`${httpUrl}/health`)).json();
-    assert.deepEqual(health, { ok: true, rooms: 0 });
+    assert.deepEqual(health, { ok: true, rooms: 0, version: SERVER_VERSION });
 
     // Create: host is side 0, alone in the lobby, default arena.
     host.send({ t: 'create', ...player('Host', 'merz', 0) });
@@ -114,7 +115,7 @@ describe('integration', () => {
     assert.equal(guestRoom.players[1].connected, true);
 
     health = await (await fetch(`${httpUrl}/health`)).json();
-    assert.deepEqual(health, { ok: true, rooms: 1 });
+    assert.deepEqual(health, { ok: true, rooms: 1, version: SERVER_VERSION });
 
     // Pick updates both lobby views.
     guest.send({ t: 'pick', fighter: 'scholz', outfit: 3 });
@@ -187,7 +188,7 @@ describe('integration', () => {
     assert.deepEqual(await host.waitType('peer-left'), { t: 'peer-left' });
     await host.closed;
     health = await (await fetch(`${httpUrl}/health`)).json();
-    assert.deepEqual(health, { ok: true, rooms: 0 });
+    assert.deepEqual(health, { ok: true, rooms: 0, version: SERVER_VERSION });
   });
 
   it('reports room-not-found, version and bad messages without closing early', async (t) => {

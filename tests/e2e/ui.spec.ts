@@ -200,6 +200,7 @@ test('nothing of a candidate is cut off in the windows people really have, and t
   };
   await page.evaluate(() => { location.hash = '#/kandidaten'; });
   await expect(page.getByTestId('select')).toBeVisible();
+  await expect(page.locator('.select-actions button'), 'jeder Knopf tut etwas anderes').toHaveText([/^Mit dieser Figur kämpfen$/, /Zurück$/, /Zufall$/]);
   await check('Kandidatenliste');
   await page.evaluate(() => { location.hash = '#/kampf'; });
   await page.getByText('Einzeldebatte').click();
@@ -317,11 +318,28 @@ test('an announcement does not take the place of the satire notice', async ({ pa
   await expect(page.getByText('Fiktive politische Satire')).toBeVisible();
 });
 
+test('a visit is counted once per start and leaves nothing in the browser, not even what older versions have left', async ({ page }) => {
+  // the first page of the tab only: what comes afterwards has to stay away
+  await page.addInitScript(() => { if (!sessionStorage.getItem('seen')) { sessionStorage.setItem('seen', '1'); localStorage.setItem('pk-visitor', '8c5d6a1e-0000-4000-8000-000000000000'); sessionStorage.setItem('pk-visit', '1'); } });
+  const sent: unknown[] = [], left = () => page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => k.startsWith('pk-')));
+  page.on('request', (r) => { if (r.url().endsWith('/stats') && r.method() === 'POST') sent.push(r.postDataJSON()); });
+  await open(page);
+  expect(await left(), 'gelöscht, bevor irgendetwas gezählt wird').toEqual([]);
+  await menu(page);
+  await expect.poll(() => sent.length).toBe(1);
+  await page.evaluate(() => { location.hash = '#/einstellungen'; });
+  await expect(page.getByTestId('menu')).toBeHidden();
+  const asked = page.waitForResponse(/\/config$/);
+  await page.evaluate(() => { location.hash = '#/menue'; });
+  await asked; await expect(page.getByTestId('menu')).toBeVisible();
+  expect(sent, 'wer das Menü noch einmal öffnet, kommt nicht noch einmal').toEqual([{ event: 'visit', fighter: '' }]);
+  expect(await left()).toEqual([]);
+});
+
 test('everything the game keeps in the browser can be deleted', async ({ page }) => {
   await open(page);
   await menu(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('pk-visitor'))).not.toBeNull();
-  await page.evaluate(() => { localStorage.setItem('political-kombat/online-name', 'Anna'); localStorage.setItem('fremd', '1'); location.hash = '#/einstellungen'; });
+  await page.evaluate(() => { localStorage.setItem('political-kombat/online-name', 'Anna'); localStorage.setItem('pk-feedback-receipts', '["x"]'); localStorage.setItem('fremd', '1'); location.hash = '#/einstellungen'; });
   await page.getByRole('button', { name: 'Alle Daten löschen' }).click();
   expect(await page.evaluate(() => localStorage.getItem('political-kombat/online-name')), 'erst nach der Rückfrage').toBe('Anna');
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Wirklich löschen' }).click()]);
@@ -341,7 +359,7 @@ async function adminServer(page: Page) {
     if (q.method() !== 'GET') at.sent.push({ method: q.method(), path, body: q.postData() });
     if (q.method() === 'PUT' && path === '/admin/config') Object.assign(at.config, JSON.parse(q.postData()!));
     const json = path === '/admin/login' ? { ok: true, token: '1.x' }
-      : path === '/admin/status' ? { ok: true, serverVersion: '0.3.1', uptimeSeconds: 60, rooms: 0, storage: at.storage, feedback: 2, feedbackNew: 2, now: '2026-12-28T10:00:00Z' }
+      : path === '/admin/status' ? { ok: true, serverVersion: '0.3.2', uptimeSeconds: 60, rooms: 0, storage: at.storage, feedback: 2, feedbackNew: 2, now: '2026-12-28T10:00:00Z' }
       : path === '/admin/feedback' ? { items: [{ id: 'a', category: 'bug', text: 'W'.repeat(1000), lang: 'de', version: '0', at: '2026-12-28T10:00:00Z', status: 'new' }, { id: 'b', category: 'add', text: 'z\n'.repeat(500), lang: 'de', version: '0', at: '2026-12-28T10:00:00Z', status: 'new' }] }
       : path === '/admin/config' ? { config: { ...at.config } } : { ok: true, stats: { visits: 1, fights: 1, onlineRooms: 0, likes: 7, fighters: {}, days: {} } };
     // a slow answer carries what was true when it was asked for

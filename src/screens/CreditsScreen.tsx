@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
+import { IMPRINT, mailIn } from '@/app/imprint';
 import { Backdrop } from '@/components/ui/Backdrop';
 import { Screen } from '@/components/ui/Screen';
 import { useT } from '@/hooks/useT';
@@ -22,12 +23,20 @@ export function CreditsScreen() {
           <p>{t('POLITICAL KOMBAT ist ein unabhängiges, fiktives satirisches Videospiel, geschaffen zur Unterhaltung und zum künstlerischen Ausdruck. Alle spielbaren Figuren außer der eigenen Figur der Story sind fiktionalisierte, KI-generierte 3D-Darstellungen öffentlicher Personen. Alle Kämpfe, Animationen, Interaktionen und Spielszenarien sind vollständig fiktiv. Das Spiel stellt keine realen Ereignisse dar, deutet kein tatsächliches Verhalten an und schreibt den dargestellten Personen keine fiktiven Aussagen oder Handlungen zu. Kein Politiker, keine politische Partei, keine staatliche Institution und keine Organisation ist mit diesem Projekt verbunden, unterstützt es oder sponsert es. Das Spiel soll niemanden verleumden, bedrohen oder falsch darstellen. Alle Inhalte stehen im Zusammenhang politischer Parodie und Satire.')}</p>
           <H>Datenschutz</H>
           <p>{t('Das Spiel enthält keine Werbung, keine Dienste Dritter zur Auswertung und keine Konten. Einstellungen, Spielstände, die eigene Story-Figur und der selbst gewählte Online-Name liegen nur im lokalen Speicher dieses Browsers. „Alle Daten löschen“ in den Einstellungen entfernt sie, ebenso alles andere, was hier beschrieben ist und in diesem Browser liegt.')}</p>
-          <p className="mt-2">{t('Beim Öffnen des Hauptmenüs fragt das Spiel den eigenen Server (Fly.io, Frankfurt) nach Ankündigungen und zählt den Besuch. Gezählt werden außerdem gestartete Kämpfe mit der gewählten Figur und erstellte Online-Räume. Damit auch eindeutige Besucher gezählt werden können, legt der Browser dafür eine zufällige Kennung an. Der Server speichert davon nur einen gesalzenen Hash: für die Gesamtzahl ohne Frist, nach Tagen geordnet 60 Tage lang.')}</p>
+          <p className="mt-2">{t('Beim Öffnen des Hauptmenüs fragt das Spiel den eigenen Server (Fly.io, Frankfurt) nach Ankündigungen und zählt den Besuch. Gezählt werden außerdem gestartete Kämpfe mit der gewählten Figur und erstellte Online-Räume. Im Browser wird dafür nichts gespeichert. Damit niemand am selben Tag doppelt zählt, bildet der Server aus der IP-Adresse und der Browserkennung, die jede Anfrage mitbringt, mit einem zufälligen Schlüssel einen Prüfwert. Beides liegt nur im Arbeitsspeicher und wird um Mitternacht (UTC) verworfen. Übrig bleibt die Zahl. Eine Kennung aus älteren Fassungen löscht das Spiel beim Start.')}</p>
           <p className="mt-2">{t('Feedback wird ohne Konto und ohne Namen gespeichert, mit Text, Kategorie, Sprache, Spielversion und Zeit, bis der Betreiber es löscht. So ist eine Antwort möglich; sie ist nur in diesem Browser sichtbar.')}</p>
           <p className="mt-2">{t('Für Online-Kämpfe vermittelt derselbe Server den selbst gewählten Namen, die gewählte Figur und Arena sowie die Tasteneingaben an die Gegenseite. Davon speichert er nichts, Ergebnisse kennt er nicht. Wie jeder Server sieht er die IP-Adresse der Verbindung; zur Abwehr von Missbrauch hält er sie nach der letzten Anfrage noch gut eine Stunde im Arbeitsspeicher. GitHub Pages, wo das Spiel liegt, und Fly.io können Zugriffe technisch protokollieren.')}</p>
           <p className="mt-2">{t('Wer wissen möchte, was gespeichert ist, oder eine Löschung wünscht, wendet sich an die Adresse unter „Impressum und Kontakt“ oder schreibt über „Feedback“. Beschwerden nimmt auch jede Datenschutzbehörde entgegen.')}</p>
           <H>Impressum und Kontakt</H>
-          <p>{t('Verantwortlich für dieses nicht-kommerzielle Fan- und Satireprojekt: [Name, Anschrift und E-Mail werden vom Projektinhaber eingetragen]. Hinweise zu Rechten an Darstellungen bitte an diese Kontaktadresse und, solange sie fehlt, über „Feedback“ im Hauptmenü; begründete Hinweise werden geprüft und beanstandete Inhalte gegebenenfalls entfernt.')}</p>
+          {IMPRINT.length > 0 ? (
+            <>
+              <p>{t('Verantwortlich für dieses nicht-kommerzielle Fan- und Satireprojekt:')}</p>
+              <address className="mt-2 not-italic" translate="no">
+                {IMPRINT.map((line) => <span key={line} className="block wrap-anywhere">{mailIn(line) ? <a className="underline underline-offset-4" href={`mailto:${mailIn(line)}`}>{line}</a> : line}</span>)}
+              </address>
+              <p className="mt-2">{t('Hinweise zu Rechten an Darstellungen bitte an diese Kontaktadresse; begründete Hinweise werden geprüft und beanstandete Inhalte gegebenenfalls entfernt.')}</p>
+            </>
+          ) : <p>{t('Verantwortlich für dieses nicht-kommerzielle Fan- und Satireprojekt: [Name, Anschrift und E-Mail werden vom Projektinhaber eingetragen]. Hinweise zu Rechten an Darstellungen bitte an diese Kontaktadresse und, solange sie fehlt, über „Feedback“ im Hauptmenü; begründete Hinweise werden geprüft und beanstandete Inhalte gegebenenfalls entfernt.')}</p>}
           <H>Altershinweis</H>
           <p>{t('Slapstick-Kämpfe ohne Blut und ohne Kriegswaffen. Eine amtliche Altersfreigabe (USK/IARC) liegt nicht vor; Eltern entscheiden selbst, ob das Spiel für ihre Kinder geeignet ist.')}</p>
           <H>3D-Figuren</H>

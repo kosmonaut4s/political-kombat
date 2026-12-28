@@ -4,9 +4,9 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 864 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 867 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
 | Online | `npm test` | Teil der Logiktests (`net.test.ts`, `duel.test.ts`, `online.test.ts`): zwei Rechner spielen ganze Kämpfe über ein nachgebildetes Netz mit Verzögerung, Verlust und spätem Laden. Jedes Ereignis kommt auf beiden Seiten genau einmal an, beide zählen dasselbe, niemand läuft davon |
-| Server | `cd server && npm test` | 68 Tests: Räume, Prüfung jeder Nachricht, Grenzen, Anmeldung und ihre Sperre, Feedback, Zählung, Schreiben auf ein volles oder gesperrtes Laufwerk, ungültige Adressen |
+| Server | `cd server && npm test` | 70 Tests: Räume, Prüfung jeder Nachricht, Grenzen, Anmeldung und ihre Sperre, Feedback, Zählung, Schreiben auf ein volles oder gesperrtes Laufwerk, ungültige Adressen |
 | Sprache | `npm test` | Teil der Logiktests (`i18n.test.ts`, `signs.test.ts`): kein deutscher Rest in Technikliste, Fantasienamen und Aufschriften der englischen Fassung |
 | Start | `npm test` | Teil der Logiktests (`entry.test.ts`): kein fester Weg von der Startdatei zur 3D-Bibliothek |
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
@@ -25,7 +25,7 @@
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 64 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Auswahl ohne Maus (Outfit, Techniken, Escape, Tab), Texteingabe und Antworten auf Feedback mit Pfeiltasten, Verlassen des Menüs während „Fight“, „Alle Daten löschen“, Admin-Seite, auch wenn der Server ausfällt oder nicht schreiben kann. Dazu, ob alles auf den Bildschirm passt: das Blatt der Auswahl in vielen Fenstergrößen, auch hochkant, Namen, Ansagen, Schlussworte und Turnierplan mit einer breiteren Schrift, Umlautpunkte in Überschriften, Fenster samt Scrollen mit Rad, Tasten und Controller, Logo, Pause und Touch-Knöpfe auf schmalen Handys, die Leiste im Training, lange Namen neben der Uhr und im Skill-Labor, Köpfe unter dem Titel der Auswahl. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
+| Browser | `npm run build && npm run test:e2e` | 65 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Auswahl ohne Maus (Outfit, Techniken, Escape, Tab), Texteingabe und Antworten auf Feedback mit Pfeiltasten, Verlassen des Menüs während „Fight“, Besuche zählen ohne Spur im Browser, „Alle Daten löschen“, Admin-Seite, auch wenn der Server ausfällt oder nicht schreiben kann. Dazu, ob alles auf den Bildschirm passt: das Blatt der Auswahl in vielen Fenstergrößen, auch hochkant, Namen, Ansagen, Schlussworte und Turnierplan mit einer breiteren Schrift, Umlautpunkte in Überschriften, Fenster samt Scrollen mit Rad, Tasten und Controller, Logo, Pause und Touch-Knöpfe auf schmalen Handys, die Leiste im Training, lange Namen neben der Uhr und im Skill-Labor, Köpfe unter dem Titel der Auswahl. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die breitere Schrift ist die eigene des Spiels, für den Test auf 128 % gedehnt und als „Arial Narrow“ angemeldet. So breit ist Arial Narrow auf Macs und auf Rechnern mit Office, und die Überschriften nehmen sie, wo es sie gibt. Im Spiel misst `src/app/letters.ts` beim Start, wie breit die Schrift des Geräts wirklich ist.
@@ -74,6 +74,16 @@ Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutig
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
 ## Von Hand geprüft
+
+Für 0.8.3:
+
+* Auswahl mit drei statt vier Knöpfen in fünf Größen, vom kleinen Handy quer und hochkant bis 1366 × 768
+* Impressum mit erfundenen Angaben und mit dem Platzhalter, am Bildschirm und hochkant. Ohne die Angaben steht auch nichts davon im Build
+* Statistik im Admin-Bereich mit einem nachgebildeten Server
+* die Nachfrage nach dem Ausliefern (`server/smoke.mjs`) an einem Server dieser Fassung, am noch laufenden älteren und an einer Adresse ohne Server: Sie meldet das Richtige und schlägt in den beiden letzten Fällen fehl
+* der Build mit den neueren Paketen neben dem mit den alten: alle Dateien gleich bis auf die Reihenfolge einer Liste in `sw.js`
+
+Das Ausliefern des Servers über GitHub selbst ist ungeprüft, dafür fehlt der Schlüssel ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 Für 0.8.2:
 

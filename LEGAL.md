@@ -32,8 +32,8 @@
   und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
 - **Online-Server**: speichert keine Namen, Eingaben oder Ergebnisse von Kämpfen und
   schreibt keine IP-Adressen ins eigene Log. Dauerhaft gespeichert werden seit 0.7.1
-  Feedback-Nachrichten (bis sie gelöscht werden), Zähler und gesalzene Hashes der
-  Besucherkennung (je Tag 60 Tage, für die Gesamtzahl ohne Frist).
+  Feedback-Nachrichten (bis sie gelöscht werden) und Zähler, nach Tagen geordnet 60 Tage
+  lang. Hashes einzelner Besucher gibt es ab Server 0.3.2 nicht mehr.
 
 ## In 0.6.4 verbessert
 
@@ -72,6 +72,27 @@
 - Einschlagklang, Vorlage der Menüleiste, Logo und App-Symbol stehen jetzt mit ihrer
   offenen Herkunft in ASSET_REGISTER.md.
 
+## In 0.8.3 geändert
+
+- **Besucherzählung ohne Kennung im Browser.** Bis 0.8.2 legte das Spiel eine zufällige
+  Kennung ab. Zum Spielen war sie nicht nötig, und dafür verlangt § 25 TDDDG in der Regel
+  eine Einwilligung. Jetzt speichert es für die Zählung nichts mehr und löscht die alte
+  Kennung beim Start. Der Server bildet aus IP-Adresse und Browserkennung (User-Agent), die
+  jede Anfrage ohnehin mitbringt, mit einem zufälligen Tagesschlüssel einen Prüfwert.
+  Schlüssel und Prüfwerte liegen nur im Arbeitsspeicher und verfallen um Mitternacht (UTC),
+  bei einem Neustart sofort. Gespeichert wird nur die Zahl.
+- Dass es so ohne Einwilligung geht, ist vertretbar, aber **nicht gesichert und nicht
+  anwaltlich geprüft**. Dafür spricht die [Bundesbeauftragte für den
+  Datenschutz](https://www.bfdi.bund.de/DE/Fachthemen/Inhalte/Telemedien/Matomo.html): Wer nur
+  auswertet, was beim Abruf ohnehin beim Server ankommt, fällt nach ihrer Darstellung nicht
+  unter das TDDDG. Strenger ist der [Europäische
+  Datenschutzausschuss](https://www.edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf)
+  (Leitlinien 2/2023, Abs. 43 und 55): Auch IP-Adresse und User-Agent können darunterfallen.
+  Für die kurze Verarbeitung der IP-Adresse kommt das berechtigte Interesse infrage (Art. 6
+  Abs. 1 Buchst. f DSGVO). Wer ganz sichergehen will, schaltet „Statistik“ im Admin-Bereich
+  aus.
+- **Impressum** kommt beim Bauen aus einem Secret und steht damit nicht im Quelltext.
+
 ## Risiken, die bleiben
 
 1. **Persönlichkeits-/Bildnisrecht** (§§ 22, 23 KUG, Art. 1/2 GG) und
@@ -92,26 +113,24 @@
    keine Markenprüfung erfolgt. Gestaltung/Symbol sind eigenständig.
 5. **Plattformregeln** (App-Stores, CrazyGames u. ä.) sind oft strenger als das
    Gesetz; eine Entfernung nach Beschwerde ist wahrscheinlicher als ein Prozess.
-6. **Impressum**: DDG § 5 verlangt Anbieterkennzeichnung für
-   „geschäftsmäßige“ Telemedien; ob ein rein privates, kostenloses Projekt
-   darunter fällt, ist Auslegungssache — sobald das Angebot öffentlich und
-   dauerhaft ist, ist ein Impressum der sichere Weg. Es fehlt noch (Platzhalter).
+6. **Impressum**: § 18 Abs. 1 MStV verlangt Name und Anschrift von allen Angeboten,
+   die nicht nur persönlichen oder familiären Zwecken dienen, und das trifft eine
+   öffentliche Seite. § 5 DDG verlangt für geschäftsmäßige Dienste auch die
+   E-Mail-Adresse. Ein Postfach reicht nach dem Leitfaden der Medienanstalten nicht. Es fehlt noch (Platzhalter), der
+   Platz dafür ist vorbereitet (DEPLOYMENT.md).
 7. **Altersfreigabe**: Für Stores/kommerzielle Angebote wäre USK/IARC nötig;
    für die eigene Website gibt es keine Pflicht, aber den Hinweis (jetzt da).
 
 ## Entscheidungen / Aufgaben des Projektinhabers
 
-- [ ] **Besucherkennung**: Für „eindeutige Besucher“ legt das Spiel eine zufällige
-      Kennung im Browser ab (`pk-visitor`). Zum Spielen ist sie nicht nötig. Für so
-      etwas verlangt § 25 TDDDG in der Regel eine Einwilligung, und die holt das Spiel
-      nicht ein. Sofort und ohne neue Fassung hilft der Schalter „Statistik“ im
-      Admin-Bereich: Ist er aus, legt das Spiel bei neuen Besuchen keine Kennung mehr
-      an und zählt nichts. Auf Dauer bleibt die Wahl, die Kennung wegzulassen und nur
-      Besuche zu zählen oder vorher zu fragen.
-- [ ] **Impressum ausfüllen**: Name, ladungsfähige Anschrift und E-Mail in
-      `src/screens/CreditsScreen.tsx` (Platzhalter) eintragen — oder bewusst
-      darauf verzichten und das Risiko tragen. Keine privaten Daten wurden
-      ohne Rückfrage veröffentlicht.
+- [x] **Besucherkennung**: entfällt seit 0.8.3, siehe „In 0.8.3 geändert“. Die alten
+      Hashes auf dem Server verschwinden erst, wenn dort Fassung 0.3.2 läuft.
+- [ ] **Server 0.3.2 ausliefern**: einmal den Schlüssel hinterlegen, siehe
+      DEPLOYMENT.md, „Server für Online, Feedback und Admin“.
+- [ ] **Impressum ausfüllen**: Name, ladungsfähige Anschrift und E-Mail als Secret
+      `IMPRESSUM` eintragen, siehe DEPLOYMENT.md, „Impressum“ — oder bewusst darauf
+      verzichten und das Risiko tragen. Keine privaten Daten wurden ohne Rückfrage
+      veröffentlicht, und im Quelltext stehen sie auch danach nicht.
 - [x] **Herkunft der 3D-Modelle**: Projektinhaber, selbst erstellt mit
       KI-Unterstützung (Angabe vom 27. Dezember 2026), in ASSET_REGISTER.md
       eingetragen. Offen bleibt nur: welches KI-Werkzeug, dessen Bedingungen.

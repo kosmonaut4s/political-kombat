@@ -13,6 +13,11 @@ export function eraseAll(): void {
   }
 }
 
+/** Older versions gave every browser a token for the count of visitors. Nothing needs it any more, so it goes with the first start, even where nothing is counted. */
+export function dropVisitorToken(): void {
+  for (const [open, key] of [[() => localStorage, 'pk-visitor'], [() => sessionStorage, 'pk-visit']] as const) { try { open().removeItem(key); } catch { /* denied: then there is nothing in it either */ } }
+}
+
 // Stored data is input like any other: every field is checked before it is used.
 type Obj = Record<string, unknown>;
 export const asObject = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});

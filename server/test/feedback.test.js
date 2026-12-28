@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -34,12 +34,12 @@ describe('feedback/admin', () => {
   });
   it('stats, status/reply, scheduling, toggles, export', async () => {
     await withServer(async (base) => {
-      const post = (path, body, token) => fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+      const post = (path, body, browser = 'Firefox') => fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': browser }, body: JSON.stringify(body) });
       let r = await post('/feedback', { category: 'bug', text: 'Knopf kaputt' });
       const { id } = await r.json(); assert.ok(id);
-      r = await post('/stats', { event: 'visit', visitor: 'visitor-token-aaaa-1111' }); assert.equal(r.status, 200);
-      r = await post('/stats', { event: 'visit', visitor: 'visitor-token-aaaa-1111' }); assert.equal(r.status, 200);
-      r = await post('/stats', { event: 'visit', visitor: 'visitor-token-bbbb-2222' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'visit' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'visit', visitor: 'token-of-an-older-game' }); assert.equal(r.status, 200);
+      r = await post('/stats', { event: 'visit' }, 'Safari'); assert.equal(r.status, 200);
       r = await post('/stats', { event: 'fight', fighter: 'merkel' }); assert.equal(r.status, 200);
       r = await post('/stats', { event: 'nope' }); assert.equal(r.status, 400);
       r = await post('/admin/login', { password: 'test-pw' });
@@ -52,8 +52,6 @@ describe('feedback/admin', () => {
       const { stats } = await r.json(); assert.equal(stats.visits, 3); assert.equal(stats.fights, 1); assert.equal(stats.fighters.merkel, 1);
       assert.equal(stats.uniqueVisitors, 2); assert.equal(stats.uniqueToday, 2); assert.equal(stats.unique7d, 2);
       assert.equal(stats.visitsToday, 3); assert.equal(stats.visits7d, 3);
-      assert.ok(!JSON.stringify(stats).includes('visitor-token'), 'raw token must not be exposed');
-      assert.ok(!('uniqueHashes' in stats), 'hashes must not leave the server');
       r = await fetch(`${base}/admin/status`, { headers: { authorization: `Bearer ${token}` } });
       assert.equal((await r.json()).feedbackNew, 0);
       const future = new Date(Date.now() + 86400000).toISOString();
@@ -119,7 +117,7 @@ describe('feedback/admin under attack', () => {
     const store = new FeedbackStore(blocked);
     await withGame({ feedbackStore: store }, async (port, server) => {
       assert.equal((await post(port, '/feedback', { category: 'bug', text: 'Knopf kaputt' })).status, 201);
-      assert.equal((await post(port, '/stats', { event: 'visit', visitor: 'visitor-token-aaaa-1111' })).status, 200);
+      assert.equal((await post(port, '/stats', { event: 'visit' })).status, 200);
       server.feedbackStore.flush();
       assert.ok(store.failed); assert.equal(store.data.items.length, 1); assert.equal(await raw(port, '/health'), 200);
       const { token } = await (await post(port, '/admin/login', { password: 'test-pw' })).json();
@@ -135,22 +133,53 @@ describe('feedback/admin under attack', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pk-'));
     await withGame({ feedbackStore: new FeedbackStore(dir) }, async (port) => {
       await post(port, '/feedback', { category: 'bug', text: 'Knopf kaputt' });
-      for (const visitor of ['visitor-token-aaaa-1111', 'visitor-token-aaaa-1111', 'visitor-token-bbbb-2222']) await post(port, '/stats', { event: 'visit', visitor });
+      for (const browser of ['Firefox', 'Firefox', 'Safari']) await post(port, '/stats', { event: 'visit' }, { 'user-agent': browser });
     });
     const again = new FeedbackStore(dir);
     assert.equal(again.data.items.length, 1); assert.equal(again.publicStats().visits, 3); assert.equal(again.publicStats().uniqueVisitors, 2);
-    again.count('visit', '', Date.now(), 'visitor-token-bbbb-2222'); assert.equal(again.publicStats().uniqueVisitors, 2);
     rmSync(dir, { recursive: true });
   });
-  it('knows after sixty days no longer who was there on which day, even if nobody comes or nothing is counted any more', () => {
+  it('tells the visitors of a day apart and keeps nothing about them', async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const dir = mkdtempSync(join(tmpdir(), 'pk-')), store = new FeedbackStore(dir), noon = Date.UTC(2026, 11, 28, 12), HOUR = 3_600_000; let now = noon;
+    createFeedbackHandler({ store, env: {}, now: () => now });
+    for (const who of ['192.0.2.7 Firefox', '192.0.2.7 Firefox', '192.0.2.7 Safari', '192.0.2.8 Firefox', '192.0.2.7 Firefox']) store.count('visit', '', now, who);
+    const { key, seen } = store.today; assert.equal(seen.size, 3);
+    assert.deepEqual([store.publicStats(now).visits, store.publicStats(now).uniqueToday], [5, 3]);
+    // neither address nor browser nor anything made of them gets to the disk or to the admin page
+    store.save();
+    for (const text of [readFileSync(join(dir, 'feedback.json'), 'utf8'), JSON.stringify(store.publicStats(now))]) for (const x of ['192.0.2', 'Firefox', ...seen]) assert.ok(!text.includes(x), x);
+    // the day is over: gone, although nobody has come since
+    now = noon + 12 * HOUR; t.mock.timers.tick(5 * 60_000); assert.equal(store.today, null);
+    // the next day everybody counts anew, and nothing connects the two days
+    store.count('visit', '', now, '192.0.2.7 Firefox');
+    assert.notDeepEqual(store.today.key, key); assert.ok(![...store.today.seen].some((x) => seen.has(x)));
+    const s = store.publicStats(now); assert.deepEqual([s.uniqueToday, s.unique7d, s.uniqueVisitors, s.days['2026-12-28'].uniqueVisitors], [1, 4, 4, 3]);
+    rmSync(dir, { recursive: true });
+  });
+  it('throws away the tokens older versions have collected and keeps what they were counted for', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pk-')), file = join(dir, 'feedback.json'), hash = (c) => c.repeat(64);
+    writeFileSync(file, JSON.stringify({
+      items: [{ id: 'x', category: 'bug', text: 'Knopf kaputt' }], config: { announcement: 'Hallo' }, statsSalt: 'salz',
+      stats: { visits: 9, fights: 4, onlineRooms: 1, likes: 2, fighters: { merz: 4 }, uniqueHashes: [hash('a'), hash('b')], days: { '2026-12-27': { visits: 5, fights: 3, onlineRooms: 0, uniqueHashes: [hash('a'), hash('b')] }, '2026-12-28': { visits: 4, fights: 1, onlineRooms: 1, uniqueHashes: [hash('a')] } } },
+    }));
+    const store = new FeedbackStore(dir), s = store.publicStats(Date.UTC(2026, 11, 28, 12));
+    assert.deepEqual([s.visits, s.uniqueVisitors, s.uniqueToday, s.unique7d, s.fights, s.likes], [9, 3, 1, 3, 4, 2]);
+    // from the disk they go at once, not only when somebody writes the next message
+    const text = readFileSync(file, 'utf8'); for (const x of ['uniqueHashes', 'salz', hash('a'), hash('b')]) assert.ok(!text.includes(x), x);
+    assert.ok(text.includes('Knopf kaputt') && text.includes('Hallo'));
+    assert.deepEqual(new FeedbackStore(dir).publicStats(Date.UTC(2026, 11, 28, 12)), s, 'a second start changes nothing');
+    rmSync(dir, { recursive: true });
+  });
+  it('keeps the numbers of single days for sixty days, even if nobody comes or nothing is counted any more', () => {
     const DAY = 86_400_000, day = (n) => Date.UTC(2026, 0, 1) + n * DAY, days = (store) => Object.keys(store.data.stats.days).sort();
     // one visit a week: what counts is the calendar, not how many days had visitors
     const store = new FeedbackStore(null);
-    for (let n = 0; n <= 210; n += 7) store.count('visit', '', day(n), 'visitor-token-aaaa-1111');
+    for (let n = 0; n <= 210; n += 7) store.count('visit', '', day(n), '192.0.2.7 Firefox');
     assert.deepEqual(days(store), [154, 161, 168, 175, 182, 189, 196, 203, 210].map((n) => new Date(day(n)).toISOString().slice(0, 10)));
     // exactly sixty of them when somebody comes every day
     const busy = new FeedbackStore(null);
-    for (let n = 0; n < 100; n++) busy.count('visit', '', day(n), 'visitor-token-aaaa-1111');
+    for (let n = 0; n < 100; n++) busy.count('visit', '', day(n), '192.0.2.7 Firefox');
     assert.equal(days(busy).length, 60);
     // the operator has switched the statistics off, and the server is started again months later
     store.setConfig({ statsEnabled: false });
@@ -163,7 +192,7 @@ describe('feedback/admin under attack', () => {
   it('forgets them while it is running, too', async (t) => {
     t.mock.timers.enable({ apis: ['setInterval'] });
     const store = new FeedbackStore(null); let now = Date.UTC(2026, 0, 1);
-    store.count('visit', '', now, 'visitor-token-aaaa-1111');
+    store.count('visit', '', now, '192.0.2.7 Firefox');
     createFeedbackHandler({ store, env: {}, now: () => now });
     now += 59 * 86_400_000; t.mock.timers.tick(5 * 60_000); assert.equal(Object.keys(store.data.stats.days).length, 1);
     now += 86_400_000; t.mock.timers.tick(5 * 60_000); assert.equal(Object.keys(store.data.stats.days).length, 0);
