@@ -13,6 +13,7 @@ ahead as in the game, false as in the file. A repair:
   "tint"    how light the new colour is, as a share of that of the place in "like"
   "stain"   only what differs by so much from the calm colour around it
   "flat"    the surface itself becomes smooth in the area: corners and what they hang on go over evenly from rim to rim
+  "rims"    false corrects the texels around the islands of this figure only next to what has been painted, see rims(): everywhere, it puts a grey stripe onto the edge of Weidel's white collar
   "crease"  how dark the line itself is, 0 to 1
 Pictures are stored once, after all repairs, so nothing is lost by several steps. They start from the pictures of version 0.8.2 (commit 22292b5); running it over its own results changes little but
 loses quality with every run.
@@ -174,9 +175,10 @@ def flat(k, o):
     W = f.W.copy(); W[i] = np.clip(splu(L[i][:, i].tocsc()).solve(-(L[i][:, r] @ W[r])), 0, None); W[i] /= W[i].sum(1, keepdims=True); f.V[i] = lu.solve(-(L2[i][:, r] @ f.V[r])); f.W = W; f.trunk = 1 - W[:, f.head] - W[:, f.neck]; k.moved = getattr(k, 'moved', np.zeros(n, bool)) | free; k.load(); return len(i), np.linalg.norm(f.V - old, axis=1).max() * 1000
 
 
-def rims(k):
+def rims(k, everywhere=True):
     """Texels just outside of an island show in its triangles as well, and thin triangles own no texel at all. Where such a texel carries the colour of another island, a light or dark dot
     or line stands on the seam. It takes the colour of its own island."""
+    was = None if everywhere else {q: (v.copy(), k.done[q].copy(), distance_transform_edt(~k.done[q]) < 4) for q, v in k.im.items()}
     n = SIZE; S = 4; best = np.full((n, n), 9.0, np.float32); want = np.full((n, n), -1); F = k.isle[k.T[:, 0]]; order = np.argsort(F, kind='stable'); cuts = np.searchsorted(F[order], np.unique(F)); own = np.full((n, n), -1); own[k.y, k.x] = F[k.t]; lost, told = 0, []; tree = cKDTree(k.mix(k.V[False]))
     for a, b in zip(cuts, np.r_[cuts[1:], len(F)]):
         q = k.U[k.T[order[a:b]]] * n; i = F[order[a]]; lo = np.maximum(np.floor(q.min((0, 1))).astype(int) - 6, 0); hi = np.minimum(np.ceil(q.max((0, 1))).astype(int) + 6, n); w, h = hi - lo; m = np.zeros((h * S, w * S), np.uint8); z = np.round((q - lo) * S - 0.5).astype(np.int32)
@@ -192,6 +194,7 @@ def rims(k):
         c = v[k.y, k.x]; far = lambda a, b: np.where((a >= 0) & (b >= 0), np.abs(c[a] - c[b]).max(1), np.nan); a, b, both = far(i, inner), far(i, across), far(inner, across); m = (a > 40) & (b > 40) & (both < 0.6 * np.minimum(a, b)); m[np.isnan(both)] = False; v[k.y[i[m]], k.x[i[m]]] = c[inner[m]]; k.done[q][k.y[i[m]], k.x[i[m]]] = True; told.append(f'{q} {m.sum()} stained')
     y, x = np.nonzero(want >= 0); sy, sx = np.divmod(want[y, x], n)
     for q, v in k.im.items(): off = np.abs(v[y, x] - v[sy, sx]).max(1) > 12; v[y[off], x[off]] = v[sy[off], sx[off]]; k.done[q][y[off], x[off]] = True; told.append(f'{q} {off.sum()}')
+    if was: [(k.im[q].__setitem__(~by, v[~by]), k.done[q].__setitem__(~by, d[~by])) for q, (v, d, by) in was.items()]; told = ['only next to the painted places']
     return f'{len(y)} texels around the islands, of another colour: {", ".join(told)}' + (f', {lost} islands without a texel' if lost else '')
 
 
@@ -232,4 +235,4 @@ if __name__ == '__main__':
     if sys.argv[1] == 'show': show(sys.argv[2], sys.argv[3], json.loads(sys.argv[4]), sys.argv[5] if len(sys.argv) > 5 else ASSETS, sys.argv[6] if len(sys.argv) > 6 else None); sys.exit()
     src = sys.argv[2] if len(sys.argv) > 2 else ASSETS; out = sys.argv[3] if len(sys.argv) > 3 else src
     for who in which(sys.argv[1], f'{src}/characters') if sys.argv[1] != 'all' else list(REPAIRS):
-        t = time.time(); k = Skin(who, src); k.more = GROW; print(who); [print(f'  {o["name"]}: {step(k, o)}', flush=True) for o in REPAIRS[who]]; print('  rims:', rims(k)); print('  ', store(k, src, out), f'{time.time() - t:.0f} s', flush=True)
+        t = time.time(); k = Skin(who, src); k.more = GROW; print(who); [print(f'  {o["name"]}: {step(k, o)}', flush=True) for o in REPAIRS[who]]; print('  rims:', rims(k, all(o.get('rims', True) for o in REPAIRS[who]))); print('  ', store(k, src, out), f'{time.time() - t:.0f} s', flush=True)
