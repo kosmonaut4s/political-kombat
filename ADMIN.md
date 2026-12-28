@@ -17,3 +17,8 @@ Server: bestehende Fly-App `political-kombat-online` (Relay), neue Endpunkte
 Ohne Schritt 1–3 bleibt Feedback/Admin inaktiv (Spiel läuft normal weiter,
 Feedback-Senden zeigt einen Fehler, Admin-Login meldet „nicht eingerichtet“).
 Backup: `fly ssh console --app political-kombat-online -C "cat /data/feedback.json"`.
+
+## Admin-Ausbau (0.7.2)
+Statistik (anonyme Summen), Feedback-Status und Antworten, Ankündigungs-Zeitplan,
+Schalter (Feedback/Online/Statistik), Server-Status und Backup-Export im Admin.
+Server neu deployen: im Ordner `server/` `fly deploy --app political-kombat-online`.

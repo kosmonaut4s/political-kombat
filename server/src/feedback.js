@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 
 export const CATEGORIES = ['add', 'remove', 'bug', 'like'];
-const DEFAULT_CONFIG = { announcement: '', feedbackEnabled: true, maintenance: '' };
+const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
+export const STATUSES = ['new', 'doing', 'done'];
+const emptyStats = () => ({ visits: 0, fights: 0, onlineRooms: 0, fighters: {}, days: {} });
 
 export function hashPassword(password, salt = randomUUID()) {
   return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
@@ -30,9 +32,9 @@ export class FeedbackStore {
   constructor(dir) {
     this.dir = dir || null;
     this.file = dir ? join(dir, 'feedback.json') : null;
-    this.data = { items: [], config: { ...DEFAULT_CONFIG } };
+    this.data = { items: [], config: { ...DEFAULT_CONFIG }, stats: emptyStats() };
     if (this.file && existsSync(this.file)) {
-      try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config } }; } catch { /* keep defaults */ }
+      try { const d = JSON.parse(readFileSync(this.file, 'utf8')); if (Array.isArray(d.items)) this.data = { items: d.items, config: { ...DEFAULT_CONFIG, ...d.config }, stats: { ...emptyStats(), ...d.stats } }; } catch { /* keep defaults */ }
     }
   }
   save() {
@@ -46,14 +48,40 @@ export class FeedbackStore {
   remove(id) { const n = this.data.items.length; this.data.items = this.data.items.filter((i) => i.id !== id); this.save(); return this.data.items.length < n; }
   setConfig(patch) {
     const c = this.data.config;
-    if (typeof patch.announcement === 'string') c.announcement = patch.announcement.slice(0, 280);
-    if (typeof patch.maintenance === 'string') c.maintenance = patch.maintenance.slice(0, 280);
-    if (typeof patch.feedbackEnabled === 'boolean') c.feedbackEnabled = patch.feedbackEnabled;
+    for (const k of ['announcement', 'maintenance']) if (typeof patch[k] === 'string') c[k] = patch[k].slice(0, 280);
+    for (const k of ['announcementFrom', 'announcementUntil']) if (typeof patch[k] === 'string') c[k] = patch[k].slice(0, 40);
+    for (const k of ['feedbackEnabled', 'onlineEnabled', 'statsEnabled']) if (typeof patch[k] === 'boolean') c[k] = patch[k];
     this.save(); return c;
+  }
+  publicConfig(nowMs = Date.now()) {
+    const c = { ...this.data.config };
+    const from = Date.parse(c.announcementFrom), until = Date.parse(c.announcementUntil);
+    if ((Number.isFinite(from) && nowMs < from) || (Number.isFinite(until) && nowMs > until)) c.announcement = '';
+    return c;
+  }
+  update(id, patch) {
+    const item = this.data.items.find((i) => i.id === id);
+    if (!item) return null;
+    if (STATUSES.includes(patch.status)) item.status = patch.status;
+    if (typeof patch.reply === 'string') { item.reply = patch.reply.slice(0, 1000); item.replyAt = new Date().toISOString(); }
+    this.save(); return item;
+  }
+  count(event, fighter, nowMs = Date.now()) {
+    const st = this.data.stats;
+    if (event === 'visit') st.visits += 1;
+    else if (event === 'fight') { st.fights += 1; if (fighter) st.fighters[fighter] = (st.fighters[fighter] || 0) + 1; }
+    else if (event === 'onlineRoom') st.onlineRooms += 1;
+    else return false;
+    const day = new Date(nowMs).toISOString().slice(0, 10);
+    st.days[day] = st.days[day] || { visits: 0, fights: 0, onlineRooms: 0 };
+    st.days[day][event === 'visit' ? 'visits' : event === 'fight' ? 'fights' : 'onlineRooms'] += 1;
+    const keys = Object.keys(st.days).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete st.days[k];
+    this.save(); return true;
   }
 }
 
-export function createFeedbackHandler({ store, env = process.env, now = () => Date.now() } = {}) {
+export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = '0.2.0' } = {}) {
   const secret = env.ADMIN_SECRET || env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD || '';
   const hits = new Map(); // ip -> timestamps (feedback + login)
   const limited = (ip, max) => {
@@ -86,11 +114,26 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
 
   return async function handle(req, res, allowedOrigins) {
     const url = new URL(req.url, 'http://x').pathname;
-    if (!['/feedback', '/config', '/admin/login', '/admin/feedback', '/admin/config'].includes(url) && !url.startsWith('/admin/feedback/')) return false;
+    if (!['/feedback', '/config', '/stats', '/admin/login', '/admin/feedback', '/admin/config', '/admin/stats', '/admin/status', '/admin/export'].includes(url) && !url.startsWith('/admin/feedback/') && !url.startsWith('/feedback/')) return false;
     cors(req, res, allowedOrigins);
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
     const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress || '?';
-    if (url === '/config' && req.method === 'GET') { json(res, 200, store.data.config); return true; }
+    if (url === '/config' && req.method === 'GET') { json(res, 200, store.publicConfig(now())); return true; }
+    if (url === '/stats' && req.method === 'POST') {
+      if (!store.data.config.statsEnabled) { json(res, 403, { ok: false, error: 'disabled' }); return true; }
+      if (limited(`stats:${ip}`, 120)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
+      const b = await body(req);
+      const fighter = typeof b?.fighter === 'string' && /^[a-z0-9-]{1,40}$/.test(b.fighter) ? b.fighter : '';
+      if (!b || !['visit', 'fight'].includes(b.event)) { json(res, 400, { ok: false }); return true; }
+      store.count(b.event, fighter, now());
+      json(res, 200, { ok: true }); return true;
+    }
+    if (url.startsWith('/feedback/') && req.method === 'GET') {
+      const item = store.data.items.find((i) => i.id === decodeURIComponent(url.slice(10)));
+      if (!item) { json(res, 404, { ok: false }); return true; }
+      json(res, 200, { id: item.id, category: item.category, text: item.text, at: item.at, status: item.status || 'new', reply: item.reply || '', replyAt: item.replyAt || '' });
+      return true;
+    }
     if (url === '/feedback' && req.method === 'POST') {
       if (!store.data.config.feedbackEnabled) { json(res, 403, { ok: false, error: 'disabled' }); return true; }
       if (limited(ip, 10)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
@@ -99,8 +142,8 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       const category = CATEGORIES.includes(b.category) ? b.category : null;
       const text = String(b.text || '').trim().slice(0, 1000);
       if (!category || (category !== 'like' && text.length < 3)) { json(res, 400, { ok: false, error: 'invalid' }); return true; }
-      store.add({ id: randomUUID(), category, text, lang: b.lang === 'en' ? 'en' : 'de', version: String(b.version || '').slice(0, 20), at: new Date(now()).toISOString() });
-      json(res, 201, { ok: true }); return true;
+      const item = store.add({ id: randomUUID(), category, text, lang: b.lang === 'en' ? 'en' : 'de', version: String(b.version || '').slice(0, 20), at: new Date(now()).toISOString(), status: 'new', reply: '' });
+      json(res, 201, { ok: true, id: item.id, status: 'new' }); return true;
     }
     if (url === '/admin/login' && req.method === 'POST') {
       if (!secret) { json(res, 503, { ok: false, error: 'not-configured' }); return true; }
@@ -114,7 +157,22 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       if (!authed(req)) { json(res, 401, { ok: false }); return true; }
       if (url === '/admin/feedback' && req.method === 'GET') { json(res, 200, { items: store.data.items }); return true; }
       if (url.startsWith('/admin/feedback/') && req.method === 'DELETE') { json(res, 200, { ok: store.remove(decodeURIComponent(url.slice(16))) }); return true; }
+      if (url.startsWith('/admin/feedback/') && req.method === 'PUT') {
+        const item = store.update(decodeURIComponent(url.slice(16)), await body(req) || {});
+        json(res, item ? 200 : 404, item ? { ok: true, item } : { ok: false }); return true;
+      }
+      if (url === '/admin/config' && req.method === 'GET') { json(res, 200, { config: store.data.config }); return true; }
       if (url === '/admin/config' && req.method === 'PUT') { json(res, 200, { ok: true, config: store.setConfig(await body(req) || {}) }); return true; }
+      if (url === '/admin/stats' && req.method === 'GET') { json(res, 200, { stats: store.data.stats }); return true; }
+      if (url === '/admin/status' && req.method === 'GET') {
+        json(res, 200, { ok: true, serverVersion, uptimeSeconds: Math.floor((now() - startedAt) / 1000), rooms: getRooms(), feedback: store.data.items.length, feedbackNew: store.data.items.filter((i) => (i.status || 'new') === 'new').length, now: new Date(now()).toISOString() });
+        return true;
+      }
+      if (url === '/admin/export' && req.method === 'GET') {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="political-kombat-backup.json"' });
+        res.end(JSON.stringify({ exportedAt: new Date(now()).toISOString(), items: store.data.items, config: store.data.config, stats: store.data.stats }, null, 2));
+        return true;
+      }
     }
     json(res, 404, { ok: false }); return true;
   };

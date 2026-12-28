@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.7.2
+
+- Admin-Ausbau: anonyme Statistik (Besuche, Kämpfe, Online-Räume, beliebteste Figuren, Tageswerte), Feedback-Status (Neu/In Arbeit/Erledigt) mit Antwort an den Spieler (im Spiel unter „Deine Nachrichten“ sichtbar), Ankündigung mit Zeitplan (ab/bis), Schalter für Feedback/Online/Statistik, Spiel- und Server-Version mit Status, Backup-Export als JSON.
+- Datenschutztext um die anonyme Zählung und Feedback-Antworten ergänzt (DE/EN).
+
 ## 0.7.1
 
 - Feedback im Spiel (Hinzufügen/Entfernen/Fehler/Like, ohne Konto) und Admin-Bereich unter #/admin: Feedback lesen/löschen, Ankündigung, Wartungshinweis und Feedback-Schalter ändern. Server-Auth über Fly-Secret, Daten persistent auf Fly-Volume (Einrichtung: ADMIN.md).

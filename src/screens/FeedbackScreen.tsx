@@ -3,14 +3,15 @@ import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
 import { useT } from '@/hooks/useT';
 import { getLanguage } from '@/i18n';
-import { fetchConfig, sendFeedback } from '@/services/feedback';
+import { fetchConfig, myFeedback, sendFeedback, type FeedbackItem } from '@/services/feedback';
 
 const CATS = [['add', 'Hinzufügen'], ['remove', 'Entfernen'], ['bug', 'Fehler'], ['like', 'Gefällt mir']] as const;
 
 export function FeedbackScreen() {
   const nav = useNavigate(), t = useT();
   const [cat, setCat] = useState<string>('add'), [text, setText] = useState(''), [state, setState] = useState<'idle' | 'busy' | 'done' | 'error' | 'off'>('idle');
-  useEffect(() => { void fetchConfig().then((c) => { if (c && !c.feedbackEnabled) setState('off'); }); }, []);
+  const [mine, setMine] = useState<FeedbackItem[]>([]);
+  useEffect(() => { void fetchConfig().then((c) => { if (c && !c.feedbackEnabled) setState('off'); }); void myFeedback().then(setMine); }, []);
   const submit = async () => {
     setState('busy');
     setState(await sendFeedback(cat, text, getLanguage()) ? 'done' : 'error');
@@ -31,6 +32,18 @@ export function FeedbackScreen() {
               <button type="button" className="btn btn-red mt-4" disabled={state === 'busy' || (cat !== 'like' && text.trim().length < 3)} onClick={() => void submit()}>{t('Senden')}</button>
             </>}
         </div>
+        {mine.length > 0 && (
+          <div className="sheet mt-4 p-5">
+            <h2 className="title text-2xl">{t('Deine Nachrichten')}</h2>
+            {mine.map((i) => (
+              <div key={i.id} className="mt-3 border-t border-edge pt-3">
+                <p className="label text-gold">{new Date(i.at).toLocaleString()} · {t(i.status === 'done' ? 'Erledigt' : i.status === 'doing' ? 'In Arbeit' : 'Neu')}</p>
+                <p className="mt-1 whitespace-pre-wrap">{i.text || '❤️'}</p>
+                {i.reply && <p className="mt-2 border-l-2 border-gold pl-3"><b>{t('Antwort')}:</b> {i.reply}</p>}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Screen>
   );
