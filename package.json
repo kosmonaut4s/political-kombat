@@ -16,7 +16,6 @@
     "test:e2e": "playwright test --trace off",
     "check": "npm run lint && npm run test && npm run build",
     "assets:previews": "node tools/render-previews.mjs",
-    "assets:icons": "node tools/render-icons.mjs",
     "assets:sounds": "node tools/render-sounds.mjs",
     "assets:figures": "node tools/characters/finish.mjs",
     "assets:touch": "node tools/characters/touch.mjs",

@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # the relay for online fights and messages; it goes online by hand (server/README.md), but it is tested here with everything else
+      - run: npm ci && npm test
+        working-directory: server
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with:
