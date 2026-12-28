@@ -13,7 +13,7 @@ ahead as in the game, false as in the file. A repair:
   "tint"    how light the new colour is, as a share of that of the place in "like"
   "stain"   only what differs by so much from the calm colour around it
   "flat"    the surface itself becomes smooth in the area: corners and what they hang on go over evenly from rim to rim
-  "rims"    false corrects the texels around the islands of this figure only next to what has been painted, see rims(): everywhere, it puts a grey stripe onto the edge of Weidel's white collar
+  "rims"    false corrects the texels around the islands of this figure only next to what has been painted, see rims(): everywhere, it puts a grey stripe onto the edge of Weidel's white collar and dark ones across Pistorius' white cuffs
   "crease"  how dark the line itself is, 0 to 1
 Pictures are stored once, after all repairs, so nothing is lost by several steps. They start from the pictures of version 0.8.2 (commit 22292b5); running it over its own results changes little but
 loses quality with every run.
