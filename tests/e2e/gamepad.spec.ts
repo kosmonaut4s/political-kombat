@@ -113,10 +113,16 @@ test('gamepad: a button is given another task with the controller itself, B and 
 test('gamepad: whoever knows the way does not have to wait for the menu', async ({ page }) => {
   await plug(page);
   const errors = await open(page), rows = page.locator('.menu-row');
+  // a direction that is pressed in the very picture in which the menu appears is not lost
+  await page.evaluate((b) => {
+    const pad = (window as unknown as { __pad: Held }).__pad, later = (n: number, f: () => void): void => { requestAnimationFrame(() => (n > 1 ? later(n - 1, f) : f())); };
+    new MutationObserver((_, o) => { if (document.querySelector('.menu-row')) { o.disconnect(); pad.set(b, true); later(2, () => pad.set(b, false)); } }).observe(document.body, { childList: true, subtree: true });
+  }, RIGHT);
   await press(page, START);
-  await expect(rows.first()).toBeVisible();
-  // off the marked entry and back to it, and in at once
-  await press(page, RIGHT, LEFT, A);
+  await expect(rows.nth(1)).toBeFocused();
+  await page.waitForFunction(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(navigator.getGamepads()[0]?.buttons.every((b) => !b.pressed)))); }));
+  // back to the first entry, and in at once
+  await press(page, LEFT, A);
   await expect(page.getByText('Einzeldebatte')).toBeVisible();
   await press(page, DOWN, UP, A);
   await expect(page.getByTestId('select')).toBeVisible();

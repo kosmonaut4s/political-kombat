@@ -98,7 +98,8 @@ export function startMenuNav() {
     const fresh = m & ~held, dirs = m & 15;
     if (m !== held) { since = now; repeat = 0; }
     held = m;
-    if (m) { if (padId) noteGamepad(padId); if (!root.hasAttribute(PAD)) root.setAttribute(PAD, ''); }
+    const known = root.hasAttribute(PAD);
+    if (m) { if (padId) noteGamepad(padId); if (!known) root.setAttribute(PAD, ''); }
     // a field of the settings that waits for a button takes it for itself
     if (!enabled || (m && document.querySelector('[data-capture]'))) return;
     let el = document.activeElement as HTMLElement | null;
@@ -108,7 +109,8 @@ export function startMenuNav() {
       // a title that only waits for somebody takes any button
       if (fresh & 64 && all.length === 1) { all[0].click(); return; }
       el = all.find((e) => e.dataset.autofocus !== undefined) ?? null;
-      if (el) { el.focus(); deaf = now + CALM; if (fresh & 32) back?.(); return; }
+      // a direction pressed in the very picture in which a screen appears counts; who has only just taken the controller is merely shown where they are
+      if (el) { el.focus(); deaf = now + CALM; if (fresh & 32) back?.(); if (!known || !(fresh & 15) || fresh & 32) return; }
     }
     if (!m) return;
     // whoever moves on has seen where they are
