@@ -38,6 +38,9 @@ curl http://localhost:8080/health
 | ----------------- | ------- | ------- |
 | `PORT`            | `8080`  | Port to listen on (host is always `0.0.0.0`). |
 | `ALLOWED_ORIGINS` | unset   | Comma-separated exact origins allowed to open a WebSocket, e.g. `https://pk.pixelmine.online`. Unset means **allow all origins** — fine for local development, not for production. |
+| `DATA_DIR`        | unset   | Folder for feedback, settings and statistics (`feedback.json`). Unset means they are kept in memory only. |
+| `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH` | unset | Password of the admin page. Without one the admin page is closed. |
+| `ADMIN_SECRET`    | random  | Signs admin logins. Unset means a login lasts until the server restarts. |
 | `ALLOW_NO_ORIGIN` | unset   | Set to `1` to also accept connections without an `Origin` header (non-browser clients, e.g. tests or a native build) when `ALLOWED_ORIGINS` is set. Browsers always send an origin, so leave this unset in production unless you know you need it. |
 
 ## Deploy on Fly.io
@@ -88,16 +91,17 @@ Notes:
 JSON messages over one WebSocket per player. Max payload 1024 bytes.
 Every client message is validated field by field; unknown or malformed
 messages get an `error` reply, and the connection is closed after 5 bad
-messages. Rate limits per connection: `input` 90/sec (excess dropped
+messages. Rate limits per connection: `input` 180/sec (excess dropped
 silently), everything else 20/sec (excess → `error` `rate`, repeated abuse
-closes the connection).
+closes the connection). At most 500 connections in total and 40 per address;
+a connection that is in no room after a minute is closed.
 
 Client → server:
 
 | Message | Fields | Notes |
 | ------- | ------ | ----- |
 | `create` | `name, fighter, outfit, build, protocol` | Creates a room, sender becomes host (side 0). |
-| `join` | `code, name, fighter, outfit, build, protocol` | Code is case-insensitive; spaces/dashes are ignored. Joiner is side 1. |
+| `join` | `code, name, fighter, outfit, build, protocol` | Code is case-insensitive; spaces/dashes are ignored. Joiner is side 1. `build` must equal the host's, otherwise `error` `version`. |
 | `pick` | `fighter, outfit` | Lobby only; resets the sender's `ready`. |
 | `arena` | `arena` | Lobby only, host only. One of `regierungsviertel`, `bundestag`, `kanzleramt`, `brandenburg`, `tvstudio`, `presse`. |
 | `ready` | `ready` (boolean) | Lobby only. Both ready → `start`. |
@@ -145,5 +149,6 @@ socket every 30 seconds and terminates unresponsive ones.
   a non-browser client and create/join rooms if they know a code. Room codes
   (6 chars from a 31-character alphabet) are the only access control for a
   private room; treat them like a shared password for the match.
-- There are no accounts and no stored data: rooms exist only in memory and
-  vanish on restart.
+- There are no accounts. Rooms exist only in memory and vanish on restart.
+  Feedback, admin settings and statistics (totals and salted hashes of a
+  random visitor id) are stored in `DATA_DIR`.

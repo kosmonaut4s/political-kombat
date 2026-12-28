@@ -21,7 +21,7 @@ import {
   validateMessage,
 } from './validate.js';
 import { RoomManager } from './rooms.js';
-import { FeedbackStore, createFeedbackHandler } from './feedback.js';
+import { FeedbackStore, clientIp, createFeedbackHandler } from './feedback.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
@@ -29,6 +29,9 @@ const MAX_BAD_MESSAGES = 5; // close the connection on the 5th bad message
 const MAX_RATE_ABUSE = 5; // close after 5 over-limit non-input messages
 const HEARTBEAT_MS = 30_000;
 const CLEANUP_MS = 30_000;
+const MAX_CONNECTIONS = 500; // 256 MB machine
+const MAX_PER_IP = 40; // a school class behind one address still fits
+const ROOMLESS_MS = 60_000; // the game creates or joins a room right after connecting
 
 function send(ws, msg) {
   if (ws.readyState === WebSocket.OPEN) {
@@ -46,19 +49,29 @@ function sendError(ws, code, message) {
 
 /**
  * Creates (but does not listen) the HTTP + WebSocket server.
- * Options: allowedOrigins (array|null), allowNoOrigin, heartbeatMs,
- * cleanupMs, roomManager — the last three exist so tests can drive time.
+ * Options: allowedOrigins (array|null), allowNoOrigin, and for tests
+ * heartbeatMs, cleanupMs, roomlessMs, maxConnections, maxPerIp, roomManager,
+ * feedbackStore, env.
  */
 export function createGameServer(options = {}) {
   const rooms = options.roomManager ?? new RoomManager();
   const allowedOrigins = options.allowedOrigins ?? null;
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
+  const perIp = new Map(); // address -> open connections
+  const env = options.env ?? process.env;
 
   const feedbackStore = options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null);
-  const feedback = createFeedbackHandler({ store: feedbackStore, env: options.env ?? process.env, getRooms: () => rooms.size });
+  const feedback = createFeedbackHandler({ store: feedbackStore, env, getRooms: () => rooms.size });
   const httpServer = createServer(async (req, res) => {
-    if (await feedback(req, res, allowedOrigins)) return;
+    try {
+      if (await feedback(req, res, allowedOrigins)) return;
+    } catch (error) {
+      console.error(`request failed: ${error.message}`);
+      if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ok: false }));
+      return;
+    }
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
@@ -71,9 +84,11 @@ export function createGameServer(options = {}) {
   const wss = new WebSocketServer({
     server: httpServer,
     maxPayload: MAX_PAYLOAD_BYTES,
-    verifyClient: ({ origin }, done) => {
-      if (isOriginAllowed(origin, allowedOrigins, allowNoOrigin)) done(true);
-      else done(false, 403, 'Forbidden origin');
+    verifyClient: ({ origin, req }, done) => {
+      if (!isOriginAllowed(origin, allowedOrigins, allowNoOrigin)) done(false, 403, 'Forbidden origin');
+      else if (wss.clients.size >= (options.maxConnections ?? MAX_CONNECTIONS)) done(false, 503, 'Server full');
+      else if ((perIp.get(clientIp(req, env)) ?? 0) >= (options.maxPerIp ?? MAX_PER_IP)) done(false, 429, 'Too many connections');
+      else done(true);
     },
   });
 
@@ -232,9 +247,13 @@ export function createGameServer(options = {}) {
     }
   }
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     const playerId = randomUUID();
+    const ip = clientIp(req, env);
+    perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
     const state = {
+      playerId,
+      since: Date.now(),
       badMessages: 0,
       rateAbuse: 0,
       inputLimiter: new RateLimiter(INPUT_PER_SECOND),
@@ -252,6 +271,8 @@ export function createGameServer(options = {}) {
     });
     const onGone = () => {
       sockets.delete(playerId);
+      const left = perIp.get(ip) - 1;
+      if (left > 0) perIp.set(ip, left); else perIp.delete(ip);
       const r = rooms.leave(playerId);
       if (r.ok) notifyPeerLeft(r.peer);
     };
@@ -265,6 +286,7 @@ export function createGameServer(options = {}) {
   // Heartbeat: ping every 30 s, terminate sockets that missed the last pong.
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
+      if (ws.pkState && !rooms.roomOf(ws.pkState.playerId) && Date.now() - ws.pkState.since > (options.roomlessMs ?? ROOMLESS_MS)) { ws.close(1001, 'no room'); continue; }
       // Two missed pongs before terminating: a phone busy loading fight
       // assets must not be dropped for one slow heartbeat round.
       if (ws.pkState && ws.pkState.alive === false) {

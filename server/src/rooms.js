@@ -92,6 +92,10 @@ export class RoomManager {
     if (room.players[0] !== null && room.players[1] !== null) {
       return err('room-full', 'that room already has two players');
     }
+    // Two versions of the game may calculate the same fight differently.
+    if (room.players.some((p) => p !== null && p.build !== fields.build)) {
+      return err('version', 'the host plays another version of the game');
+    }
     // The creator is always side 0 and a room only exists while its creator
     // is in it, so the free slot is side 1; findIndex keeps this honest even
     // if that ever changes.

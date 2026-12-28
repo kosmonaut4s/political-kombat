@@ -101,6 +101,12 @@ describe('create/join', () => {
     assert.equal(third.code, 'room-full');
   });
 
+  it('rejects a guest whose game has another version, and the place stays free', () => {
+    const { rooms, code } = managerWithRoom();
+    assert.equal(rooms.join('old-id', code, { ...guest, build: '0.5.3' }).code, 'version');
+    assert.equal(rooms.join('guest-id', code, guest).ok, true);
+  });
+
   it('rejects create/join while already in a room', () => {
     const { rooms, code } = managerWithRoom();
     assert.equal(rooms.create('host-id', host).code, 'bad-message');
