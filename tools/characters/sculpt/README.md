@@ -151,5 +151,5 @@ Alle Farben dieser Figur sind also selbst gewählt und gemalt, geliefert ist nur
 `touchup.py` (Schritt 15j) liest die Umrisse aus `touchup.json`. Alle Angaben sind Millimeter ab dem Halsgelenk, gesehen aus der Richtung `from` (Drehung, Neigung).
 * `even`: Dreiecke mit weit gezogenen Bildpunkten (Krawattenknoten: bis 4,3 mm je Bildpunkt) bekommen einen neuen Platz im Bild mit etwa 0,6 mm.
 * `smooth`: glättet das Netz im Umriss. `paint`: malt Haut, Hemd, Jacke oder Krawatte aus der Umgebung neu; `fill` nimmt nur einen Fleck heraus.
-* **Nur einmal je Figur anwenden**, immer auf den Stand vor Schritt 15j (Commit 4123565), nie auf das eigene Ergebnis. Danach `npm run assets:figures -- <id>`.
+* **Nur einmal je Figur anwenden**, immer auf den Stand vor Schritt 15j (Commit d7d7826), nie auf das eigene Ergebnis. Danach `npm run assets:figures -- <id>`.
 * Der Umriss trifft auch Stoff, der bis 4 mm dahinter liegt. Zu lange Umrisse färben deshalb verdeckte Lagen, die man von der Seite sieht. Also immer aus mehreren Richtungen ansehen.

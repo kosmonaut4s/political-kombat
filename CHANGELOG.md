@@ -1,5 +1,36 @@
 # Änderungen
 
+## 0.8.4 – 28. Dezember 2026
+
+Die Reste aus `KNOWN_ISSUES.md`, soweit sie sich hier beheben ließen: Kleidung der eigenen Story-Figur, Stellen an den Figuren, die aus der Nähe auffielen, Anhalten und Kontern, verlorene Grafik.
+
+**Eigene Figur der Story**
+* Die Löcher in der Kleidung sind zu. In der Achsel klaffte eine gefaltete Tasche, beim weiblichen Körper bei allen drei Outfits, die Hose drang durch den Jackensaum, und der Schlitz hinten im Jackett stand offen
+* Haut, die unter dem Stoff niemand sieht, ist weg und kann nicht mehr durchkommen. Im offenen Hemdkragen reicht sie jetzt bis unter den Stoff; vorher sah man an der Spitze des Ausschnitts ins Dunkle
+* Der Ansatz des rechten Ärmels hat beim Anzug die Farbe der Jacke, nicht mehr die der Hose
+
+**Figuren aus der Nähe**
+* Bei Merkel, Scholz, Merz, Habeck, Söder, Putin und Trump liefen helle Zickzacklinien durch den Stoff, vor allem an Achsel, Rücken und Ärmel. Sie sind weg
+* Merz und Söder: Krawattenknoten, Hemdkante und Halsausschnitt sind sauber gezeichnet, Merz’ Kragenecke ist nicht mehr kantig, und der helle Fleck hinten an Söders Taille ist weg
+* Pistorius: Der helle Riss am Revers ist weg, und seine rechte Iris endet von der Seite nicht mehr an einer geraden Kante
+* Baerbock: Der Halsausschnitt ist glatter, der Jackenkragen hat hinten die Farbe der Jacke, und die hellen Splitter dort sind verschwunden
+* Weidel: Die weiße Spitze an der rechten Taschenklappe ist weg
+* Die Augen von acht Figuren sind innen gerundet. Die Iris sieht dadurch auch von der Seite runder aus, am deutlichsten bei Pistorius und Baerbock
+
+**Bewegung**
+* Wer aus dem Gehen oder Rennen stehen bleibt, sackt nicht mehr in die Knie. Die Hüfte rollt über den vorderen Fuß aus und sinkt höchstens 3,7 statt 9,3 cm
+* Der Konter hält jetzt auch Hammer, Brezel, Schranke und Golfschläger fest. Vorher griff die Hand nicht danach
+* Wer aus nächster Nähe mit dem Hammer zuschlägt, greift kürzer am Stiel und steht nur noch bis zu 14 statt 35 cm weiter hinten, als die Kampflogik rechnet
+
+**Grafik**
+* Nimmt der Browser der Seite die Grafikkarte weg, wie es Handys tun, wenn eine andere App nach vorn kommt, blieb das Bild im Kampf und in der Auswahl schwarz. Jetzt hält der Kampf an, sagt warum und geht im selben Bild weiter, sobald die Grafik wieder da ist. Kommt sie nach vier Sekunden nicht zurück, stellt ein Knopf das Bild neu her. Online läuft der Kampf dabei weiter
+
+**Auswahl, Story und Training**
+* Wer im Browser eine größere Schrift eingestellt hat (bis 200 %), sieht in der Auswahl wieder alle Werte einer Figur oder kann zu ihnen blättern
+* Die Pfeiltasten zeigen eine Liste erst bis zum Ende, bevor sie sie verlassen
+* Story im Hochformat: Auf dem Handy ist niemand mehr länger als 0,3 Sekunden aus dem Bild. Vorher waren es bis zu 1,6
+* Training auf niedrigen, quer gehaltenen Handys: Die geöffnete Leiste liegt nicht mehr auf den Angriffsknöpfen
+
 ## 0.8.3 – 28. Dezember 2026
 
 Aufräumen: Die Zählung der Besucher kommt ohne Spur im Browser aus, der Server lässt sich über GitHub ausliefern, und Name und Anschrift müssen nicht in den Quelltext.

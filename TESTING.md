@@ -4,15 +4,16 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 867 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 878 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
 | Online | `npm test` | Teil der Logiktests (`net.test.ts`, `duel.test.ts`, `online.test.ts`): zwei Rechner spielen ganze Kämpfe über ein nachgebildetes Netz mit Verzögerung, Verlust und spätem Laden. Jedes Ereignis kommt auf beiden Seiten genau einmal an, beide zählen dasselbe, niemand läuft davon |
 | Server | `cd server && npm test` | 70 Tests: Räume, Prüfung jeder Nachricht, Grenzen, Anmeldung und ihre Sperre, Feedback, Zählung, Schreiben auf ein volles oder gesperrtes Laufwerk, ungültige Adressen |
 | Sprache | `npm test` | Teil der Logiktests (`i18n.test.ts`, `signs.test.ts`): kein deutscher Rest in Technikliste, Fantasienamen und Aufschriften der englischen Fassung |
 | Start | `npm test` | Teil der Logiktests (`entry.test.ts`): kein fester Weg von der Startdatei zur 3D-Bibliothek |
+| Kleidung der Story-Figur | `npm test` | Teil der Logiktests (`storyClothes.test.ts`), rechnet mit den echten GLB-Dateien, beide Körper, alle Kleidungsstücke: keine Tasche in der Achsel, keine Hose vor dem Jackensaum beim Gehen, keine Haut vor dem Ärmel, und im offenen Kragen fehlt keine |
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
 | Kamera | `npm test` | Teil der Logiktests: beide Kämpfer bleiben in jeder Lage im Bild, auch im Hochformat und über den Touch-Knöpfen |
 | Inszenierung | `npm test` | Teil der Logiktests: Gangarten, Wege ohne Zusammenstoß, Kamerafahrten, Kampfeinstieg, Finale und Figurenvorstellung; Überspringen führt zum selben Endzustand |
-| Story | `npm test` | Teil der Logiktests: zu jedem Absatz gibt es eine Szene, die Untertitel sagen jedes Wort; jede Szene endet gleich, ob angesehen, geblättert oder übersprungen; die Kamera steckt nie im Boden oder in einem Kopf; im Hochformat verschwindet niemand länger als zwei Sekunden aus dem Bild |
+| Story | `npm test` | Teil der Logiktests: zu jedem Absatz gibt es eine Szene, die Untertitel sagen jedes Wort; jede Szene endet gleich, ob angesehen, geblättert oder übersprungen; die Kamera steckt nie im Boden oder in einem Kopf; im Hochformat ist niemand länger als 0,45 Sekunden aus dem Bild |
 | Schritte | `npm test` | Teil der Logiktests: ein Klang je Aufsetzen, Stille im Stand, lauter und tiefer bei schweren Körpern |
 | Skill-Labor | `npm test` | Teil der Logiktests: alle 16 Moves des Effektlabors mit Phasen, Trefferpause und echten Trefferzonen |
 | Haut und Bindung | `npm test` | Teil der Logiktests (`rig.test.ts`), rechnet mit den echten GLB-Dateien: Jedes Kinn bleibt am Kopf, und Netzpunkte, die an derselben Stelle liegen, hängen an denselben Knochen. So kann kein Riss aufgehen |
@@ -25,7 +26,7 @@
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 65 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Auswahl ohne Maus (Outfit, Techniken, Escape, Tab), Texteingabe und Antworten auf Feedback mit Pfeiltasten, Verlassen des Menüs während „Fight“, Besuche zählen ohne Spur im Browser, „Alle Daten löschen“, Admin-Seite, auch wenn der Server ausfällt oder nicht schreiben kann. Dazu, ob alles auf den Bildschirm passt: das Blatt der Auswahl in vielen Fenstergrößen, auch hochkant, Namen, Ansagen, Schlussworte und Turnierplan mit einer breiteren Schrift, Umlautpunkte in Überschriften, Fenster samt Scrollen mit Rad, Tasten und Controller, Logo, Pause und Touch-Knöpfe auf schmalen Handys, die Leiste im Training, lange Namen neben der Uhr und im Skill-Labor, Köpfe unter dem Titel der Auswahl. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
+| Browser | `npm run build && npm run test:e2e` | 71 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Auswahl ohne Maus (Outfit, Techniken, Escape, Tab), Texteingabe und Antworten auf Feedback mit Pfeiltasten, Verlassen des Menüs während „Fight“, Besuche zählen ohne Spur im Browser, „Alle Daten löschen“, Admin-Seite, auch wenn der Server ausfällt oder nicht schreiben kann, und eine Grafikkarte, die der Browser wegnimmt: Kampf und Auswahl gehen danach dort weiter, wo sie waren, mit demselben Bild und ohne mehr Speicher zu belegen. Dazu, ob alles auf den Bildschirm passt: das Blatt der Auswahl in vielen Fenstergrößen, auch hochkant und mit einer Schrift bis 200 %, Namen, Ansagen, Schlussworte und Turnierplan mit einer breiteren Schrift, Umlautpunkte in Überschriften, Fenster samt Scrollen mit Rad, Tasten und Controller, Logo, Pause und Touch-Knöpfe auf schmalen Handys, die Leiste im Training, lange Namen neben der Uhr und im Skill-Labor, Köpfe unter dem Titel der Auswahl. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die breitere Schrift ist die eigene des Spiels, für den Test auf 128 % gedehnt und als „Arial Narrow“ angemeldet. So breit ist Arial Narrow auf Macs und auf Rechnern mit Office, und die Überschriften nehmen sie, wo es sie gibt. Im Spiel misst `src/app/letters.ts` beim Start, wie breit die Schrift des Geräts wirklich ist.
@@ -62,7 +63,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | Vorbeitauchen am Gegner | 12,8 / 18 cm |
 | | | Wurf (Körper an Körper) | 27,7 / 30 cm |
 | 9 | Effekte lösen sich von den Figuren | `tests/unit/skills.test.ts` | 119 Tests |
-| 10 | Treffer passen nicht zur Trefferzone | `tests/unit/contact.test.ts` | 25 Tests |
+| 10 | Treffer passen nicht zur Trefferzone | `tests/unit/contact.test.ts` | 30 Tests |
 | 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 18,7 / 23 cm |
 | | | Zeit bis zum Ausfallschritt, auf einem Bein | 24 / 36 · 13 / 20 Bilder |
 | | | dasselbe benommen vor einem Schlusswort | 54 / 60 · 45 / 52 Bilder |
@@ -74,6 +75,15 @@ Alle Grenzen stehen in `tests/unit/limits.ts`. Sie liegen knapp über dem heutig
 Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet: ohne Fußverankerung, ohne Beintrennung, ohne Rumpfmaß, ohne Bodenhöhe, ohne Übergang, mit freien Knien und ohne Ausfallschritt. Jedes Mal meldete sie die passende Situation. Dasselbe gilt für die Effekt-Tests mit fünf eingebauten Fehlern.
 
 ## Von Hand geprüft
+
+Für 0.8.4, die Figuren jeweils mit derselben Kamera neben dem Stand davor:
+
+* die sieben Figuren mit den Zickzacklinien von vorn, von hinten, von der Seite und an der Taille; die Köpfe aller fünfzehn
+* Krawattenknoten und Kragen von Merz und Söder aus vier Richtungen im Stand und in der Kampfhaltung, Revers von Pistorius, Hals und Kragen von Baerbock aus sechs Richtungen, Weidels Taschenklappe
+* die Story-Figur mit beiden Körpern im Gehen und in der Kampfhaltung: Achsel, Jackensaum, Ärmel, Kragen, Knöchel
+* Anhalten: 855 Stopps aller fünfzehn Figuren aus Gehen, Rennen und schnellem Hin und Her gemessen, einer als Bildfolge angesehen
+* alle zwanzig Story-Szenen hochkant gemessen: höchstens 0,30 Sekunden ist jemand aus dem Bild, im Format 3:4 höchstens 0,37
+* Auswahl mit 100 bis 200 % Schriftgröße in vier Größen, mit Tasten und Mausrad. Wischen auf einem echten Bildschirm ist nicht geprüft
 
 Für 0.8.3:
 

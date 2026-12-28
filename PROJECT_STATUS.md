@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 28. Dezember 2026, Version 0.8.3
+Stand: 28. Dezember 2026, Version 0.8.4
 
 ## Kurzfassung
 
@@ -28,7 +28,7 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Online | privater Raum mit Code, Rollback mit gemeinsamem Start und Tempo, Revanche; beide Seiten sehen denselben Kampf und dieselbe Ergebnistabelle |
 | Rückmeldungen | Feedback im Spiel mit Antwort, Admin-Bereich mit Ankündigung, Wartungshinweis, Schaltern und Zählung |
 | Sprachen | Deutsch und Englisch, umschaltbar |
-| Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf, Detailstufen für Figuren |
+| Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf, Detailstufen für Figuren; das Bild kommt von selbst zurück, wenn der Browser die Grafikkarte wegnimmt |
 | Bedienung | Tasten und Gamepad frei belegbar, Touch-Knöpfe verschiebbar und skalierbar |
 | Ton | Musik, Geräusche, Schritte nach Boden und Gewicht, Publikum, Rufe aus eigener Synthese, getrennte Lautstärken |
 | PWA | Installation, Offline-Start, selbsttätiger Wechsel auf neue Fassungen im Menü, nie im Kampf |
@@ -38,10 +38,10 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 867 von 867 bestanden, dazu 70 von 70 am Server |
+| Logiktests | 878 von 878 bestanden, dazu 70 von 70 am Server |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 65 von 65 bestanden |
-| Öffentliche Testfassung 0.8.2 unter <https://pk.pixelmine.online/> | elf Browser-Tests bestanden: Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Story-Figur, Grafikspeicher der Auswahl, Installationsdaten und Offline-Start. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server |
+| Browser-Tests gegen den fertigen Build | 71 von 71 bestanden |
+| Öffentliche Testfassung 0.8.3 unter <https://pk.pixelmine.online/> | Kampf mit Tastatur bis zur Revanche, Kampf per Touch, Auswahl und Installationsdaten bestanden. Je Start wird genau ein Besuch gemeldet, im Browser bleibt davon nichts. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server |
 | Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu fünf ganze Kämpfe mit zwei echten Browserseiten, einer davon mit dem Server von 0.7.9 |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen (0.5.0). Mit den neuen Händen noch einmal als Stichprobe: acht Figuren mit je drei Spezialangriffen und zwei Schlussworten, ohne ungültige Bildpunkte und ohne Meldungen |
