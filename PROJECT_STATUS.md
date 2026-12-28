@@ -41,8 +41,8 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Logiktests | 864 von 864 bestanden, dazu 68 von 68 am Server |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
 | Browser-Tests gegen den fertigen Build | 64 von 64 bestanden |
-| Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Installationsdaten und Offline-Start: folgt nach der Veröffentlichung |
-| Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu drei ganze Kämpfe mit zwei echten Browserseiten |
+| Öffentliche Testfassung 0.8.2 unter <https://pk.pixelmine.online/> | elf Browser-Tests bestanden: Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Story-Figur, Grafikspeicher der Auswahl, Installationsdaten und Offline-Start. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server |
+| Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu fünf ganze Kämpfe mit zwei echten Browserseiten, einer davon mit dem Server von 0.7.9 |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen (0.5.0). Mit den neuen Händen noch einmal als Stichprobe: acht Figuren mit je drei Spezialangriffen und zwei Schlussworten, ohne ungültige Bildpunkte und ohne Meldungen |
 | Balance, 18.900 Kämpfe Computer gegen Computer | Siegquoten 48 bis 52 % |

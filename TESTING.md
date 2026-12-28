@@ -131,7 +131,7 @@ Die 14 festen Situationen wurden für 0.5.0 noch einmal vollständig gefilmt und
 
 Für 0.3.0 dazu: alle Spezialangriffe, Kombo-Enden und Schlussworte als Bildfolgen neben ihrer Vorlage, die vier gelieferten Effekte mit Treffer und Gegenwehr, Kontakt aller Grundangriffe bei großen und kleinen Gegnern, Aufstehen, Rückstoß, Sturz und Landung in allen sechs Arten von Schlussworten, Titel und Hauptmenü in sechs Fenstergrößen, Debug-Ansicht auf Desktop und Handy.
 
-Die öffentliche Testfassung 0.5.0 wurde in Chromium unter ihrer echten Adresse geprüft: ein Kampf mit Tastatur, einer per Touch, einer mit nachgebildetem Controller samt Revanche, eine Story-Szene und die Tastenbelegung mit dem Controller, Installationsdaten, Menü und Kampf ohne Verbindung.
+Die öffentliche Testfassung 0.8.2 wurde in Chromium unter ihrer echten Adresse geprüft: ein Kampf mit Tastatur, einer per Touch, einer mit nachgebildetem Controller samt Revanche, eine Story-Szene, die eigene Figur und die Tastenbelegung mit dem Controller, der Grafikspeicher der Auswahl, Installationsdaten, Menü und Kampf ohne Verbindung. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server, am Ende mit gleicher Ergebnistabelle auf beiden.
 
 Außerdem in WebKitGTK 2.52 (gleiche Browserfamilie wie Safari, aber nicht Safari selbst) und Firefox 162:
 
