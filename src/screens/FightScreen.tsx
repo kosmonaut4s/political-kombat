@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { exposeFight } from '@/app/debug';
-import { enableMenuNav, setBack } from '@/app/menuNav';
+import { ems, roomFor } from '@/app/letters';
+import { addBack, enableMenuNav } from '@/app/menuNav';
 import { isTouch } from '@/app/platform';
 import { cinematics } from '@/app/liveMenu';
 import { getRenderer, showStage } from '@/app/stage';
@@ -14,7 +15,7 @@ import type { Phase } from '@/game/combat/types';
 import { ULT_COST } from '@/game/combat/constants';
 import { Results } from '@/components/Results';
 import { TouchControls } from '@/components/touch/TouchControls';
-import { touchHeight } from '@/game/input/touchLayout';
+import { freeCorner, touchHeight, touchScale } from '@/game/input/touchLayout';
 import { type TrainingFeed, TrainingPanel } from '@/components/TrainingPanel';
 import { Icon } from '@/components/ui/Icons';
 import { noteDevice, noteGamepad } from '@/app/device';
@@ -34,6 +35,7 @@ import { useProgress } from '@/store/progress';
 import { ONLINE_ERRORS, useOnline } from '@/store/online';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
+import { useMedia } from '@/hooks/useMedia';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
 import { sendStat } from '@/services/feedback';
@@ -158,14 +160,17 @@ function Fight({ config }: { config: FightConfig }) {
     document.addEventListener('visibilitychange', hidden);
     return () => { input.onPause = null; input.onDevice = null; input.onPad = null; document.removeEventListener('visibilitychange', hidden); };
   }, [status, lab, online]);
-  useLayoutEffect(() => { if (overlay === 'menu') { setBack(() => setOverlay('none')); return () => setBack(null); } }, [overlay]);
+  useLayoutEffect(() => { if (overlay === 'menu') return addBack({ fn: () => setOverlay('none') }); }, [overlay]);
   useEffect(() => { input.keys = settings.controls.keys; input.pad = settings.controls.pad; input.deadZone = settings.controls.deadZone; input.vibration = settings.controls.vibration; input.rebuild(); }, [settings.controls]);
 
   const cover = useCallback((share: number) => { if (session) session.view.sheet = share; }, [session]);
   const cinema = useCallback(() => ['intro', 'finisher', 'over'].includes(session?.state.phase ?? ''), [session]);
 
   // on an upright screen the fight is shown above the buttons
-  useEffect(() => { if (session) session.view.controls = touch && status === 'live' ? touchHeight(settings.touch.spots) * settings.touch.scale : 0; }, [session, touch, status, settings.touch]);
+  useEffect(() => { if (session) session.view.controls = touch && status === 'live' ? touchHeight(settings.touch.spots) * touchScale(settings.touch, Math.min(innerWidth, innerHeight)) : 0; }, [session, touch, status, settings.touch]);
+
+  // a phone held sideways is so low that the attack buttons reach up to the corner with the pause: it moves over to the cross
+  const low = useMedia('(max-height: 480px) and (min-aspect-ratio: 11/10)'), narrow = useMedia('(max-width: 480px)'), corner = touch && low ? freeCorner(settings.touch.spots, 64 / settings.touch.scale) : 'right';
 
   // ------------------------------------------------ after the fight
   const mode = run.run?.mode, leave = useCallback(() => { if (online) useOnline.getState().leave(); useRun.setState({ run: null, fight: null }); void go('/menue'); }, [go, online]);
@@ -181,7 +186,7 @@ function Fight({ config }: { config: FightConfig }) {
       : <><button type="button" className="btn btn-red" data-autofocus="" data-sound="start" onClick={() => run.next()} data-testid="rematch">{t('Revanche')}</button><button type="button" className="btn" onClick={() => void go('/auswahl')}>{t('Andere Figuren')}</button><button type="button" className="btn" onClick={() => void go('/ort')}>{t('Anderer Ort')}</button></>;
 
   return (
-    <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={waiting ? 'loading' : status} data-lab={lab ? '' : undefined}>
+    <main className="absolute inset-0 overflow-hidden" data-testid="fight" data-status={waiting ? 'loading' : status} data-lab={lab ? '' : undefined} data-pause={corner}>
       <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : keysOf(config.players[0].control === 'human' ? 0 : 1)('lp')} chars={chars} names={names} rounds={training ? 0 : config.rules.roundsToWin} free={config.rules.time === 0} touch={touch} labels={online ? [onlineState.players[0]?.name ?? '', onlineState.players[1]?.name ?? ''] : [duel ? 'Person 1' : '', duel ? 'Person 2' : training ? 'Partner' : 'Computer']} boss={config.rules.boss} />
       {settings.graphics.showFps && <div ref={fps} className="absolute bottom-[calc(var(--safe-b)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       {touch && status === 'live' && !menuOpen && !lab && <TouchControls cinema={cinema} />}
@@ -193,9 +198,9 @@ function Fight({ config }: { config: FightConfig }) {
       )}
       {online && status === 'live' && onlineState.stalled && !cutOff && !alone && <div className="absolute left-1/2 top-[22%] z-20 grid -translate-x-1/2 gap-2 bg-ink/80 px-4 py-2 text-center"><span role="status">{t('Warte auf Verbindung …')}</span>{late && <button type="button" className="btn" onClick={leave}>{t('Kampf verlassen')}</button>}</div>}
       {online && onlineState.desync && !cutOff && !alone && status === 'live' && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
-      {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} />}
+      {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} folded={touch && (low || narrow)} />}
       {status === 'live' && session && lab && <Suspense fallback={null}><SkillLabPanel session={session} lab={lab} fictional={settings.game.fictional} onClose={closeLab} /></Suspense>}
-      {status === 'live' && !paused && !lab && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
+      {status === 'live' && !paused && !lab && <button type="button" className={`icon-btn absolute z-20 opacity-80 ${corner === 'left' ? 'left-[calc(var(--safe-l)+0.8rem)]' : 'right-[calc(var(--safe-r)+0.8rem)]'}`} style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
 
       {(status === 'loading' || waiting) && <LoadingCard chars={chars} names={names} arena={arena} progress={waiting ? 1 : progress} title={title} boss={config.rules.boss?.[1]} note={waiting ? 'Warte auf die andere Person …' : undefined}>{waiting && late && <button type="button" className="btn mt-2" onClick={leave}>{t('Kampf verlassen')}</button>}</LoadingCard>}
       {status === 'error' && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">{t('Der Kampf konnte nicht starten')}</h1><p className="mt-3 leading-relaxed">{t(error)}</p><div className="mt-5 flex gap-3"><button type="button" className="btn btn-red" onClick={() => run.next()}>{t('Erneut versuchen')}</button><button type="button" className="btn" onClick={leave}>{t('Zum Menü')}</button></div></div></div>}
@@ -203,8 +208,8 @@ function Fight({ config }: { config: FightConfig }) {
 
       {menuOpen && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">
-          <div className="grid w-[min(24rem,88vw)] gap-2">
-            <h1 className="title metal mb-1 text-center text-[clamp(2rem,10vh,4rem)]">{t('Unterbrechung')}</h1>
+          <div className="grid w-[min(24rem,88vw)] grid-cols-[minmax(0,1fr)] gap-2">
+            <h1 className="title metal mb-[calc(0.25rem-0.14em)]! text-center" style={{ fontSize: `min(4rem, max(2rem, 10vh), ${roomFor(ems(t('Unterbrechung'), 0.01), 'min(24rem, 88vw)')})` }}>{t('Unterbrechung')}</h1>
             {online && <p className="text-center text-paper/80">{t('Der Kampf läuft weiter.')}</p>}
             <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={() => setOverlay('none')}>{t('Weiter')}</button>
             {!online && <button type="button" className="btn" onClick={() => setOverlay('moves')}>{t('Techniken')}</button>}
@@ -217,7 +222,7 @@ function Fight({ config }: { config: FightConfig }) {
       )}
       {cutOff && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="">
-          <div className="grid w-[min(24rem,88vw)] gap-3 text-center">
+          <div className="grid w-[min(24rem,88vw)] grid-cols-[minmax(0,1fr)] gap-3 text-center">
             <h1 className="title metal text-[clamp(1.6rem,8vh,3rem)]">{t(onlineState.error === 'version' ? 'Verschiedene Versionen' : 'Verbindung verloren')}</h1>
             <p>{t(onlineState.error ? ONLINE_ERRORS[onlineState.error] : 'Die andere Person hat den Raum verlassen.')}</p>
             <button type="button" className="btn btn-red" data-autofocus="" autoFocus onClick={leave}>{t('Hauptmenü')}</button>

@@ -2,6 +2,7 @@ import { type Quaternion, type Scene, Vector3 } from 'three';
 import { type Body, identityTransform } from '@/game/animation/Body';
 import { sizeOf, stepAt } from '@/game/animation/locomotion';
 import { motion, speedOf } from '@/game/animation/motion';
+import { RESTS } from '@/game/animation/stands';
 import type { Expression } from '@/game/characters/CharacterModel';
 import { buildFighterDef } from '@/game/characters/derive';
 import { getCharacter } from '@/game/characters/roster';
@@ -129,7 +130,8 @@ export class Performer {
   settle(id: string): void { if (id !== this.rest && canPlay(id)) { this.rest = id; this.restAt(0); } }
   /** The rest is at this picture now. */
   private restAt(frame: number): void {
-    const way = (this.restWay = wayInto(this.rest, this.view.body.anim.stance));
+    // only a way of standing is taken up at leisure: somebody who is beaten comes round at the speed of the scene
+    const way = (this.restWay = RESTS.has(this.rest) ? wayInto(this.rest, this.view.body.anim.stance) : 0);
     this.restFrom = this.time - (frame < way ? frame / LEISURE : frame + way * (1 / LEISURE - 1)) / 60;
   }
   /** Picture of the rest at this time: slower on the way into it, afterwards the hands talk at their usual speed. */

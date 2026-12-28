@@ -24,6 +24,8 @@ export interface FinisherContext {
   strike(x: number, y: number, k: number): void;
 }
 
+/** From this frame on nothing new happens: whoever has lost lies, sticks or is gone for good, and the winner has turned to the audience. */
+const SETTLED = 282;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (f: number, a: number, b: number) => clamp((f - a) / (b - a));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -80,6 +82,13 @@ export class FinisherDirector {
     this.prop?.update?.(this.time);
     for (const o of this.orbiters) o.update?.(this.time);
     this.last = f;
+  }
+
+  /** The film is over. When it has been cut short, both are at once where it would have left them, without the noise it makes on the way there; the answer is true then. */
+  end(): boolean {
+    if (this.last >= SETTLED) return false;
+    this.last = SETTLED; this[this.def.kind](SETTLED, 0);
+    return true;
   }
 
   private bang(x: number, y: number, k: number) {

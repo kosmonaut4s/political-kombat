@@ -51,6 +51,8 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Brillen und Schmuck bewegen sich nicht einzeln, Haare nur, wo sie lang sind.
 * Endet ein Kampf unentschieden, gibt es kein Finale, sondern nur eine kurze Pause vor dem Ergebnis.
 * Die Story-Szenen sind für das Querformat gebaut. Im Hochformat rückt die Kamera nach, trotzdem kann jemand bis zu 1,6 Sekunden aus dem Bild geraten.
+* Überschriften und Knöpfe nehmen die schmale Schrift des Rechners, wenn es eine gibt: Arial Narrow auf Macs und mit Office, Bahnschrift unter Windows. Das Spiel misst beim Start, wie breit sie ist, und richtet Namen und Ansagen danach. Geprüft ist das mit einer Schrift so breit wie Arial Narrow und mit 4 % Zugabe. Bahnschrift selbst lag nicht vor. In sehr kleinen Fenstern, etwa 800 × 500 Punkte, werden lange erfundene Namen in der Auswahl getrennt oder gekürzt.
+* Wer im Browser eine Schriftgröße von 150 % einstellt, sieht in einem Fenster von 1024 × 576 Punkten bei der Wahl des Gegners die unterste Zeile der Werte nicht. Der Zoom des Browsers macht keine Probleme.
 * Ein Wechsel der Grafikstufe wirkt bei Schatten, Spiegelungen und Texturen erst im nächsten Kampf.
 * Verliert der Browser im Kampf oder in der Auswahl den Zugriff auf die Grafikkarte, bleibt das Bild schwarz. Nur Menü und Story weichen dann auf Bild und Text aus. Abhilfe: Seite neu laden.
 
@@ -80,6 +82,8 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Nicht auf echten Geräten geprüft (siehe [TESTING.md](TESTING.md)). Das gilt auch für das behobene Ruckeln im Menü: nachgewiesen ist es auf einem Rechner ohne Grafikkarte mit gedrosseltem Prozessor. Wie viele Bildpunkte die Grafik eines bestimmten Handys schafft, lässt sich so nicht messen.
 * iPhones erlauben Webseiten keinen Vollbildmodus. Abhilfe: zum Startbildschirm hinzufügen.
 * Das Querformat lässt sich nur unter Android erzwingen. Im Hochformat ist das Spiel spielbar, aber eng.
+* Ist das Bild auf einem quer gehaltenen Handy niedriger als etwa 335 Punkte, liegt die geöffnete Leiste im Training auf „SPEZIAL“ und Springen, bis man sie wieder einklappt.
+* Wer Touch-Knöpfe bis 0.8.1 auf einem hochkant gehaltenen Handy links neben das Steuerkreuz gelegt hat, muss sie einmal neu hinziehen.
 
 ## Entwicklung
 

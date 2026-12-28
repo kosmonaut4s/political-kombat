@@ -96,11 +96,13 @@ export class Finale {
     if (to === 'rest' && this.part !== 'rest') { this.back = frame; this.from.p.copy(this.shot.position); this.from.t.copy(this.shot.target); this.from.fov = this.shot.fov; this.from.blur = this.blur; }
     this.part = to;
 
-    for (const i of [0, 1] as const) { const a = this.after[i]; this.scene[i] = a && { clip: a.clip, frame: a.frame + frame }; }
+    for (const i of [0, 1] as const) { const a = this.after[i]; this.scene[i] = a && { ...a, frame: a.frame + frame }; }
     if (reaction && frame >= cues.stir) { this.scene[l] = { clip: reaction, frame: frame - cues.stir }; this.face[l] = FACES[reaction]; }
 
     const n = to === 'rest' ? Math.floor((frame - this.back - AFTER.soon) / AFTER.round) : -1, u = frame - this.back - AFTER.soon - n * AFTER.round;
-    if (n >= 0 && u < AFTER.round - AFTER.again) this.scene[w] = { clip: this.rests[n % this.rests.length], frame: u };
+    // whoever stands like that already goes on with it, instead of letting go and beginning anew
+    const rest = this.rests[Math.max(0, n) % this.rests.length];
+    if (n >= 0 && u < AFTER.round - AFTER.again && rest !== (this.after[w]?.clip ?? this.views[w].cfg.victory)) this.scene[w] = { clip: rest, frame: u };
 
     const v = this.views[w], k = to === 'winner' ? 1 : to === 'both' ? 0.7 : to === 'rest' ? 0.35 : 0.15;
     this.excitement = to === 'loser' ? 0.45 : to === 'winner' ? 1 : 0.8;

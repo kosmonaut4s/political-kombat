@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { finish, finishAtOnce, live, open, ready, state, wound } from './helpers';
+import { film, finish, finishAtOnce, live, open, ready, state, wideFont, wound } from './helpers';
 
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
@@ -84,6 +84,19 @@ test('skill lab: the moves of the effect lab run in the training, stop at their 
   await expect(lab).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.hud')).toBeHidden(); await expect(page.getByTestId('training')).toBeHidden();
   await expect(lab.locator('[data-move]')).toHaveCount(16);
+  // on the smallest phones every name stays in its button, and the heading does not lie under the buttons beside it
+  const size = page.viewportSize()!;
+  for (const [width, height] of [[568, 320], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => {
+      const ink = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); }, out: string[] = [];
+      for (const e of document.querySelectorAll('[data-move]')) { const b = e.getBoundingClientRect(), i = ink(e); if (i.right > b.right || i.bottom > b.bottom + 1) out.push(`${e.textContent} ist angeschnitten`); }
+      const head = ink(document.querySelector('[data-testid=lab-move]')!), play = document.querySelector('.lab-play')!.getBoundingClientRect();
+      if (head.right > play.left && head.left < play.right && head.bottom > play.top && head.top < play.bottom) out.push('die Überschrift liegt unter den Knöpfen');
+      return out;
+    }), `${width} × ${height}`).toEqual([]);
+  }
+  await page.setViewportSize(size);
   // a key starts its move, and it runs through all three phases to the end
   await page.keyboard.press('3');
   await expect(page.getByTestId('lab-move')).toHaveText('Schwarzfels-Schlag');
@@ -97,6 +110,9 @@ test('skill lab: the moves of the effect lab run in the training, stop at their 
   const still = await state(page); await page.waitForTimeout(400); expect((await state(page)).frame).toBe(still.frame);
   await page.getByTestId('lab-pause').click();
   await expect(phase).toHaveText('Bereit', { timeout: 30_000 });
+  // both buttons for the lengths of the phases can be reached with the arrow keys
+  await page.getByRole('button', { name: 'Zeiten im Kampf' }).focus(); await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('button', { name: 'Zeiten des Labors' })).toBeFocused();
   // Escape leads back to the training, not to the pause menu, and the fighters obey again
   await page.keyboard.press('Escape');
   await expect(lab).toBeHidden(); await expect(page.getByTestId('pause-menu')).toBeHidden(); await expect(page.getByTestId('training')).toBeVisible();
@@ -129,6 +145,12 @@ test('training shows hit boxes and skeleton while the fight goes on', async ({ p
   await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
   await boxes.click(); await bones.click();
   await expect(key).toBeHidden();
+  // on a small phone the bar needs two rows, and its last button must not end up under the one for the pause
+  for (const [width, height] of [[667, 375], [568, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => [...document.querySelectorAll('.tuning button')].flatMap((b) => { const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(hit) && r.left >= 0 && r.right <= innerWidth ? [] : [`${b.textContent}: ${hit?.closest('button')?.getAttribute('aria-label') ?? 'nichts'}`]; })), `${width} × ${height}`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1024, height: 576 });
   const { frame } = await state(page);
   await expect.poll(async () => (await state(page)).frame).toBeGreaterThan(frame);
   expect(errors).toEqual([]);
@@ -192,5 +214,47 @@ test('a boss is marked, tears loose once in the last third and can be beaten', a
   expect((await state(page)).f[1].energy).toBeGreaterThan(50);
   await finishAtOnce(page, 0);
   await expect(page.getByTestId('results')).toContainText('Mehrheit für Gysi');
+  expect(errors).toEqual([]);
+});
+
+test('the longest closing word stays on the screen, and nothing of the display is left over when the result is there', async ({ page }) => {
+  const errors = await open(page);
+  await wideFont(page);
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').click();
+  // a click on the figure that is already chosen would confirm it
+  await expect(page.locator('.tile[data-active=true]')).toHaveAttribute('data-char', 'merkel');
+  await page.getByTestId('confirm').click();
+  await expect(page.getByTestId('select')).toHaveAttribute('data-step', '1');
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-arena').click();
+  await live(page);
+  await ready(page);
+  // the time runs out and somebody has more left: that is said, although nobody has fallen
+  const words = page.locator('[data-hud=bannerText]');
+  await page.evaluate(() => { const { state } = (window as unknown as { __fight: { state: { timer: number; f: { hp: number }[] } } }).__fight; state.f[1].hp -= 50; state.timer = 2; });
+  await expect(words).toHaveText('Redezeit abgelaufen');
+  // the last round is won, and the key is pressed as soon as the loser sways: SPECIAL and RIGHT is the second of the three
+  const phase = await page.evaluate(() => {
+    const s = (window as unknown as { __fight: { state: { phase: string; wins: number[]; f: { x: number; hp: number; facing: number; state: string }[] }; config: { players: { control: string }[] }; tick(m: [number, number]): void } }).__fight, c = s.config.players, old = c.map((x) => x.control), [a, b] = s.state.f;
+    c[0].control = c[1].control = 'human';
+    for (let n = 0; s.state.phase !== 'finish' && n < 9000; n++) { if (s.state.phase === 'fight') { b.hp = Math.min(b.hp, 1); if (Math.abs(a.x - b.x) > 1) b.x = a.x + a.facing * 0.8; } s.tick([s.state.phase === 'fight' && n % 16 < 2 ? 16 : 0, 0]); }
+    for (let n = 0; s.state.phase === 'finish' && n < 200; n++) s.tick([s.state.f[1].state === 'DIZZY' ? 1024 + 2 : 0, 0]);
+    c.forEach((x, i) => { x.control = old[i]; });
+    return s.state.phase;
+  });
+  expect(phase).toBe('finisher');
+  await expect(words).toHaveText('Endgültiger Kanzler-Konter');
+  const seen = await words.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return [b.left, innerWidth - b.right]; });
+  expect(Math.min(...seen)).toBeGreaterThanOrEqual(0);
+  await page.waitForFunction(() => { const s = (window as unknown as { __fight: { state: { phase: string; pf: number } } }).__fight.state; return s.phase === 'finisher' && s.pf > 75; });
+  const strength = (name: string) => page.evaluate((name) => [...document.querySelectorAll(name)].map((e) => Number(getComputedStyle(e).opacity)), name);
+  expect(await strength('.hud-prompt')).toEqual([0]);
+  // on to the film with the winner, at the point where their name and the hint how to leave are shown
+  await page.evaluate(() => { const s = (window as unknown as { __fight: { state: { phase: string; pf: number }; tick(m: [number, number]): void } }).__fight; for (let n = 0; n < 600 && (s.state.phase !== 'over' || s.state.pf < 60); n++) s.tick([0, 0]); });
+  expect(await film(page)).toMatchObject({ phase: 'over', finale: true });
+  await page.keyboard.press('KeyJ');
+  await expect(page.getByTestId('results')).toBeVisible();
+  await expect.poll(() => strength('.hud-intro, .hud-skip, .hud-prompt')).toEqual([0, 0, 0, 0]);
   expect(errors).toEqual([]);
 });

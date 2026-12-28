@@ -12,7 +12,11 @@ export interface GameStats {
   days: Record<string, { visits: number; fights: number; onlineRooms: number; uniqueVisitors?: number }>;
   likes?: number; visitsToday?: number; visits7d?: number; uniqueVisitors?: number; uniqueToday?: number; unique7d?: number;
 }
-export interface AdminStatus { ok: boolean; serverVersion: string; uptimeSeconds: number; rooms: number; feedback: number; feedbackNew: number; now: string }
+export interface AdminStatus {
+  ok: boolean; serverVersion: string; uptimeSeconds: number; rooms: number; feedback: number; feedbackNew: number; now: string;
+  /** Where the server keeps its file. `memory`: it has no folder for it and forgets everything with the next restart. `failed`: the last attempt to write went wrong, a restart brings back what was written before. */
+  storage?: 'disk' | 'memory' | 'failed';
+}
 
 const httpBase = () => onlineUrl().replace(/^ws/, 'http');
 async function call(path: string, init?: RequestInit): Promise<Response> {
@@ -69,8 +73,9 @@ export async function adminLogin(password: string): Promise<string | null> {
   } catch { return null; }
 }
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
-export async function adminFeedback(token: string): Promise<FeedbackItem[] | null> {
-  try { const r = await call('/admin/feedback', { headers: auth(token) }); return r.ok ? (await r.json() as { items: FeedbackItem[] }).items : null; } catch { return null; }
+/** null: the login has ended. undefined: the server did not answer, or not properly; that says nothing about the login. */
+export async function adminFeedback(token: string): Promise<FeedbackItem[] | null | undefined> {
+  try { const r = await call('/admin/feedback', { headers: auth(token) }); return r.ok ? (await r.json() as { items: FeedbackItem[] }).items : r.status === 401 ? null : undefined; } catch { return undefined; }
 }
 export async function adminDelete(token: string, id: string): Promise<boolean> {
   try { return (await call(`/admin/feedback/${encodeURIComponent(id)}`, { method: 'DELETE', headers: auth(token) })).ok; } catch { return false; }
@@ -81,8 +86,9 @@ export async function adminUpdateFeedback(token: string, id: string, patch: { st
 export async function adminFullConfig(token: string): Promise<GameConfig | null> {
   try { const r = await call('/admin/config', { headers: auth(token) }); return r.ok ? { ...DEFAULT_CONFIG, ...(await r.json() as { config: Partial<GameConfig> }).config } : null; } catch { return null; }
 }
-export async function adminConfig(token: string, config: GameConfig): Promise<boolean> {
-  try { return (await call('/admin/config', { method: 'PUT', headers: auth(token), body: JSON.stringify(config) })).ok; } catch { return false; }
+/** Only the fields that are to change; the server leaves the others alone. */
+export async function adminConfig(token: string, change: Partial<GameConfig>): Promise<boolean> {
+  try { return (await call('/admin/config', { method: 'PUT', headers: auth(token), body: JSON.stringify(change) })).ok; } catch { return false; }
 }
 export async function adminStats(token: string): Promise<GameStats | null> {
   try { const r = await call('/admin/stats', { headers: auth(token) }); return r.ok ? (await r.json() as { stats: GameStats }).stats : null; } catch { return null; }

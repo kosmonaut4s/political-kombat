@@ -80,6 +80,43 @@ describe('what is told about a past that can change', () => {
     expect(kinds(told)).not.toContain('ko');
     expect(sure.flatMap((q) => kinds(q.events))).not.toContain('hit');
   });
+  it('which finisher it is, is only told once the direction is known that chooses it', () => {
+    const env = envOf('merkel', 'trump'), wrong: string[] = []; let cases = 0;
+    const start = () => { const s = fight(env); s.wins = [0, 1]; s.f[0].hp = 1; return s; };
+    // the winner jumps, asks for the finisher before the feet are back on the ground, and shows which one a moment later
+    for (const dir of [Btn.DOWN, Btn.LEFT]) for (const after of [1, 3]) for (let k = 90; k < 108; k++) {
+      const keys = (f: number) => (f >= 3 && f < 6 ? Btn.LP : 0) | (f >= 60 && f < 63 ? Btn.UP : 0) | (f >= k && f < k + 6 ? Btn.SPECIAL : 0) | (f >= k + after && f < k + after + 12 ? dir : 0);
+      const real = start(), rb = new Rollback(start(), env, 0), ledger = new Ledger(), told: number[] = [], shown: string[] = []; let truth = -1;
+      for (let f = 0; f < 200; f++) {
+        step(real, [0, keys(f)], env); for (const e of real.events) if (e.t === 'finisher') truth = e.index;
+        const last = f - 4, from = Math.max(0, last - REDUNDANCY + 1); if (last >= 0) rb.receive(from, Array.from({ length: last - from + 1 }, (_, i) => keys(from + i)));
+        rb.advance(0); for (const e of ledger.read(rb).news) if (e.t === 'finisher') told.push(e.index); else if (e.t === 'phase') shown.push(e.phase);
+      }
+      if (truth < 0) continue;
+      cases++;
+      if (told.length !== 1 || told[0] !== truth || shown.filter((p) => p === 'finisher').length !== 1) wrong.push(`${k}+${after}: ${told.join('/')} statt ${truth}`);
+    }
+    expect(cases).toBeGreaterThan(30);
+    expect(wrong).toEqual([]);
+  });
+  it("one's own finisher begins in the very picture in which it is asked for, however late the line is", () => {
+    const env = envOf('merkel', 'trump'), late: string[] = [];
+    for (const lag of [2, 5, 9]) for (const [index, dir] of [0, Btn.LEFT, Btn.DOWN].entries()) {
+      const s = fight(env); s.wins = [1, 0]; s.f[1].hp = 1;
+      const rb = new Rollback(s, env, 0), ledger = new Ledger(), told: string[] = [];
+      // whoever has lost hammers on all the buttons; that changes nothing any more
+      const theirs = (f: number) => (f < 60 ? 0 : f % 3 ? Btn.SPECIAL | Btn.RIGHT : Btn.HP | Btn.UP);
+      for (let f = 0; f < 200; f++) {
+        const last = f - lag, from = Math.max(0, last - REDUNDANCY + 1); if (last >= 0) rb.receive(from, Array.from({ length: last - from + 1 }, (_, i) => theirs(from + i)));
+        rb.advance((f >= 3 && f < 6 ? Btn.LP : 0) | (f >= 110 && f < 116 ? Btn.SPECIAL | dir : 0));
+        const now = rb.state.events.find((e) => e.t === 'finisher'); if (now) told.push(`soll ${f}/${index}`);
+        for (const e of ledger.read(rb).news) if (e.t === 'finisher') told.push(`ist ${f}/${e.index}`); else if (e.t === 'phase' && e.phase === 'finisher') told.push(`Phase ${f}`);
+      }
+      const at = told[0]?.match(/\d+/)?.[0];
+      if (told.join() !== `soll ${at}/${index},ist ${at}/${index},Phase ${at}`) late.push(`${lag} Bilder: ${told.join(', ') || 'nichts'}`);
+    }
+    expect(late).toEqual([]);
+  });
   it('nothing is told twice when a correction only moves it', () => {
     const env = envOf(), rb = new Rollback(fight(env), env, 0), ledger = new Ledger(), told: SimEvent[] = [];
     for (let f = 0; f < 60; f++) {

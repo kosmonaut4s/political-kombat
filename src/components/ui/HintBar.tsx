@@ -4,7 +4,7 @@ import { useT } from '@/hooks/useT';
 import stickUrl from '@/assets/menu/stick.svg';
 import dpadUrl from '@/assets/menu/dpad.svg';
 
-export type Hint = 'navigate' | 'confirm' | 'back' | 'close' | 'pause' | 'change';
+export type Hint = 'navigate' | 'confirm' | 'back' | 'close' | 'pause' | 'change' | 'outfit' | 'moves';
 /** What the button is called on each device; the bindings are the ones menuNav/InputManager really use. */
 export const HINT_KEYS: Record<Hint, Record<Device, string>> = {
   navigate: { touch: 'Wischen', keyboard: '↑ ↓ ← →', gamepad: 'Stick / Steuerkreuz' },
@@ -13,9 +13,11 @@ export const HINT_KEYS: Record<Hint, Record<Device, string>> = {
   close: { touch: '←', keyboard: 'Esc', gamepad: 'B / ○' },
   pause: { touch: 'II', keyboard: 'Esc', gamepad: 'Start' },
   change: { touch: 'Wischen', keyboard: '← →', gamepad: 'Stick ← →' },
+  outfit: { touch: 'Tippen', keyboard: 'O', gamepad: 'Y / △' },
+  moves: { touch: 'Tippen', keyboard: 'T', gamepad: 'X / □' },
 };
 export const HINT_LABEL: Record<Hint, string> = {
-  navigate: 'Navigieren', confirm: 'Auswählen', back: 'Zurück', close: 'Schließen', pause: 'Pause', change: 'Ändern',
+  navigate: 'Navigieren', confirm: 'Auswählen', back: 'Zurück', close: 'Schließen', pause: 'Pause', change: 'Ändern', outfit: 'Outfit', moves: 'Techniken',
 };
 
 /** The face of a gamepad button: round, with the letter/symbol and colour of its family. */
@@ -35,11 +37,13 @@ export const PAD_FACES: Record<PadKind, Record<'confirm' | 'back' | 'x' | 'y', P
   },
 };
 
+const FACES: Partial<Record<Hint, 'confirm' | 'back' | 'x' | 'y'>> = { confirm: 'confirm', back: 'back', close: 'back', outfit: 'y', moves: 'x' };
+
 /** One button face as it looks on the device in use: round and coloured on a pad, a square keycap on PC, a tap sign on touch. */
 export function HintButton({ hint }: { hint: Hint }) {
-  const device = useDevice((s) => s.device), pad = useDevice((s) => s.pad), t = useT();
-  if (device === 'gamepad' && (hint === 'confirm' || hint === 'back' || hint === 'close')) {
-    const face = PAD_FACES[pad][hint === 'confirm' ? 'confirm' : 'back'];
+  const device = useDevice((s) => s.device), pad = useDevice((s) => s.pad), t = useT(), button = FACES[hint];
+  if (device === 'gamepad' && button) {
+    const face = PAD_FACES[pad][button];
     return <kbd className="pad-btn" style={{ '--pad': face.color } as React.CSSProperties}>{face.text}</kbd>;
   }
   if (device === 'gamepad' && (hint === 'navigate' || hint === 'change')) return (

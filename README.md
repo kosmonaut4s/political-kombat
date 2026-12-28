@@ -39,6 +39,8 @@ Zum Testen auf dem Handy im selben WLAN zeigt `npm run dev` eine zweite Adresse 
 
 Rennen: zweimal kurz nach vorn. Konter: Blocken + leichter Schlag. Die drei Spezialangriffe liegen auf O, Richtung + O und ducken + O. Alle Tasten sind in den Einstellungen änderbar. Auf Touchgeräten erscheinen ein Steuerkreuz und zehn Knöpfe, deren Größe und Lage sich einstellen lassen.
 
+In der Auswahl: Enter oder A bestätigt, R lost eine Figur aus, O oder Y wechselt das Outfit, T oder X zeigt die Techniken, Esc oder B geht zurück.
+
 Kampfeinstieg, Schlusswort und Finale überspringt jeder Angriffsknopf oder ein Tipp auf das Bild. Story-Szenen haben eigene Knöpfe für Pause, Weiter und Überspringen. „Lebendiges Menü“ unter Einstellungen → Grafik schaltet die Szenen in Menü und Story ab, dann erscheinen Bild und Text.
 
 ## Spielmodi

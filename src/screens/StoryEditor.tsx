@@ -127,7 +127,7 @@ export function StoryEditor() {
               <img src={assetUrl(`assets/story/template-${body}.webp`)} alt="" />
               <span className="label">{t(i ? 'Weiblich' : 'Männlich')}</span>
             </button>)}</div>
-            <label className="se-row se-name"><span className="label">{t('Name')}</span><input data-testid="avatar-name" type="text" data-capture="" value={avatar.name} maxLength={NAME_MAX} placeholder={DEFAULT_AVATAR.name} onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') e.currentTarget.blur(); }} onChange={(e) => update({ name: e.target.value })} /></label>
+            <label className="se-row se-name"><span className="label">{t('Name')}</span><input data-testid="avatar-name" type="text" value={avatar.name} maxLength={NAME_MAX} placeholder={DEFAULT_AVATAR.name} onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } /* ends the writing, not the page */ }} onChange={(e) => update({ name: e.target.value })} /></label>
           </div>
           <Cycle label="Gesicht" names={FACES} index={avatar.face} change={(face) => update({ face })} />
           <Cycle label="Frisur" names={HAIR_OFFERED.map((i) => HAIR_NAMES[i])} index={HAIR_OFFERED.findIndex((i) => i === avatar.hair)} change={(i) => update({ hair: HAIR_OFFERED[i] })} />

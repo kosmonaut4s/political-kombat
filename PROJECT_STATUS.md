@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 28. Dezember 2026, Version 0.8.1
+Stand: 28. Dezember 2026, Version 0.8.2
 
 ## Kurzfassung
 
@@ -38,9 +38,9 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 840 von 840 bestanden, dazu 65 von 65 am Server |
+| Logiktests | 864 von 864 bestanden, dazu 68 von 68 am Server |
 | Bewegungsprüfung, elf Situationen, 15 Figuren | 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 49 von 49 bestanden |
+| Browser-Tests gegen den fertigen Build | 64 von 64 bestanden |
 | Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Installationsdaten und Offline-Start: folgt nach der Veröffentlichung |
 | Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu drei ganze Kämpfe mit zwei echten Browserseiten |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |

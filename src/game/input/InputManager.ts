@@ -4,6 +4,7 @@ import { gamepads } from './gamepads';
 
 export type Device = 'keyboard' | 'gamepad' | 'touch';
 const HORIZONTAL = Btn.LEFT | Btn.RIGHT;
+const isDown = (g: Gamepad, b: number): boolean => !!g.buttons[b] && (g.buttons[b].pressed || g.buttons[b].value > 0.5);
 
 /**
  * Collects keyboard, gamepads and touch into one button mask per player. Presses are latched, so a tap
@@ -19,12 +20,19 @@ export class InputManager {
   /** last device a human used; decides which hints the UI shows */
   device: Device = 'keyboard';
   /** false while a menu lies over the fight: keys then belong to the menu */
-  listening = true;
+  get listening() { return this.hears; }
+  set listening(on: boolean) {
+    // the button that has closed the menu is still down when the fight goes on, and counts for it only after it has been let go. Menus know no others than these four; a direction or the block that is held goes on
+    if (on && !this.hears) this.spent = gamepads().slice(0, 4).map((g) => new Set([0, 1, 2, 3].filter((b) => isDown(g, b))));
+    this.hears = on;
+  }
   onPause: (() => void) | null = null;
   onDevice: ((d: Device) => void) | null = null;
   /** id of the gamepad last used, so the hints can show its button faces */
   onPad: ((id: string) => void) | null = null;
 
+  private hears = true;
+  private spent: Set<number>[] = [];
   private lookup = new Map<string, { player: 0 | 1; action: Action }[]>();
   private held = new Set<string>();
   private down: [number, number] = [0, 0];
@@ -68,7 +76,8 @@ export class InputManager {
     if (on) this.held.add(e.code); else this.held.delete(e.code);
     if (on) this.use('keyboard');
     for (const h of hit) {
-      if (h.action === 'pause') { if (on) this.onPause?.(); continue; }
+      // held down it neither opens the pause again that it has just closed nor the other way round
+      if (h.action === 'pause') { if (on && !e.repeat) this.onPause?.(); continue; }
       if (on) this.latched[h.player] |= ACTION_BIT[h.action];
       // some actions share a button of the simulation, so a key that is let go must not take away what another one still holds
       this.down[h.player] = this.holding(h.player);
@@ -88,18 +97,15 @@ export class InputManager {
   }
 
   private pads() {
-    let n = 0;
-    for (const g of gamepads().slice(0, 4)) {
-      const slot = n++, player = this.soloPads ? 0 : ((slot + this.firstPad) % 2) as 0 | 1;
+    for (const [slot, g] of gamepads().slice(0, 4).entries()) {
+      const player = this.soloPads ? 0 : ((slot + this.firstPad) % 2) as 0 | 1;
       let m = 0;
-      const pressed = (a: Action) => this.pad[a].some((b) => g.buttons[b] && (g.buttons[b].pressed || g.buttons[b].value > 0.5));
-      for (const a of ACTIONS) if (a !== 'pause' && pressed(a)) m |= ACTION_BIT[a];
+      const spent = this.spent[slot]; if (spent) for (const b of spent) if (!isDown(g, b)) spent.delete(b);
+      for (const a of ACTIONS) if (a !== 'pause' && this.presses(g, a, spent)) m |= ACTION_BIT[a];
       const [x = 0, y = 0] = g.axes;
       if (x < -this.deadZone) m |= Btn.LEFT; else if (x > this.deadZone) m |= Btn.RIGHT;
       if (y < -0.6) m |= Btn.UP; else if (y > 0.5) m |= Btn.DOWN;
-      const pause = pressed('pause');
-      if (pause && !this.padPause[slot]) this.onPause?.();
-      this.padPause[slot] = pause;
+      this.askPause(slot, g);
       const fresh = m & ~this.padDown[slot];
       if (fresh) { this.latched[player] |= fresh; this.use('gamepad'); this.onPad?.(g.id); }
       this.padDown[slot] = m;
@@ -107,6 +113,14 @@ export class InputManager {
     }
   }
   private combined: [number, number] = [0, 0];
+  private presses(g: Gamepad, a: Action, spent?: Set<number>): boolean { return this.pad[a].some((b) => isDown(g, b) && !spent?.has(b)); }
+  private askPause(slot: number, g: Gamepad) { const on = this.presses(g, 'pause'); if (on && !this.padPause[slot]) this.onPause?.(); this.padPause[slot] = on; }
+
+  /**
+   * For the time a fight stands still and waits for the other side. The keyboard reports by itself, a controller has to be asked: for the pause,
+   * and for everything else, which is kept until the fight goes on. A tap that is over by then counts as well, as it does on the keyboard.
+   */
+  wait() { if (this.active && this.listening) this.pads(); }
 
   /** One mask per player for the next simulation frame. */
   poll(): [number, number] {

@@ -224,10 +224,10 @@ export class FightSession {
   private tickOnline(human?: [number, number]): boolean {
     const net = this.config.online!, rb = this.rollback!;
     // whoever has loaded faster would otherwise be ahead of the other one for the whole match; until both are there, each knocks ten times a second
-    if (!rb.met) { if (this.knocks++ % 6 === 0) this.send(); return false; }
+    if (!rb.met) { input.wait(); if (this.knocks++ % 6 === 0) this.send(); return false; }
     if (!this.begun) { this.begun = true; net.transport.sendCheck(STAMP_FRAME, rulesStamp()); net.onMeet?.(); }
-    // waiting for the other side it goes on saying what it knows. The buttons are not read, so that no press is lost
-    if (!rb.ready) { if (this.knocks++ % 3 === 0) this.send(); return false; }
+    // waiting for the other side it goes on saying what it knows. What is pressed meanwhile is kept for the first frame afterwards, and the way out stays open
+    if (!rb.ready) { input.wait(); if (this.knocks++ % 3 === 0) this.send(); return false; }
     let mask = (human ?? input.poll())[0];
     const s = this.state, fresh = mask & ~this.held;
     this.held = mask;

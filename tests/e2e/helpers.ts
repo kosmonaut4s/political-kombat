@@ -27,6 +27,16 @@ export async function open(page: Page, settings: Record<string, unknown> = {}, a
   await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;
 }
+/**
+ * Titles, labels and buttons take a font of the computer before the one that comes with the game: on a Mac and wherever Office is installed that is Arial Narrow,
+ * whose letters are up to 28 % wider. It is not to be had on the computers the tests run on, so the font of the game stands in for it, drawn that much wider.
+ */
+export const wideFont = (page: Page) => page.evaluate(async () => {
+  const css = [...document.styleSheets].flatMap((s) => [...s.cssRules].filter((r) => r instanceof CSSFontFaceRule && r.cssText.includes('Barlow Condensed')).map((r) => r.cssText.replace(/"?Barlow Condensed"?/, '"Arial Narrow"').replace('{', '{ size-adjust: 128%;').replace(/url\("(?!data:|https?:)/g, `url("${new URL('.', s.href ?? location.href).href}`)));
+  if (css.length < 3) throw new Error('the font of the game was not found');
+  document.head.append(Object.assign(document.createElement('style'), { textContent: css.join('\n') }));
+  await Promise.all(['600 20px "Arial Narrow"', 'italic 700 20px "Arial Narrow"', 'italic 800 20px "Arial Narrow"'].map((f) => document.fonts.load(f)));
+});
 export const live = (page: Page) => expect(page.getByTestId('fight')).toHaveAttribute('data-status', 'live', { timeout: process.env.CI ? 120_000 : 60_000 });
 
 /** Reads values from the running fight. */

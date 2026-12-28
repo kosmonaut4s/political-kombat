@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Btn } from '@/game/combat/types';
 import { ACTION_BIT, ACTION_SHORT } from '@/game/input/actions';
 import { input } from '@/game/input/InputManager';
-import { TOUCH_ACTION, TOUCH_IDS, TOUCH_SIZE, type TouchId } from '@/game/input/touchLayout';
+import { onLeft, spotAt, TOUCH_ACTION, TOUCH_IDS, TOUCH_SIZE, touchLength, touchScale, type TouchId } from '@/game/input/touchLayout';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 
@@ -25,6 +25,8 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
     const fingers = new Map<number, { x: number; y: number; pad: boolean; skip?: boolean; drag?: { id: TouchId; dx: number; dy: number } }>();
     let boxes = new Map<TouchId, { x: number; y: number; r: number }>();
     const measure = () => { boxes = new Map([['pad', pad] as const, ...btns].map(([id, e]) => { const r = e.getBoundingClientRect(); return [id, { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }]; })); };
+    /** What lies nearest to a finger, and how far away it is, measured in its own radius: up to 1 the finger is on it. */
+    const nearest = <T extends TouchId>(x: number, y: number, ids: readonly T[]) => ids.map((id) => { const b = boxes.get(id)!; return { id, d: Math.hypot(x - b.x, y - b.y) / b.r }; }).reduce((a, b) => (b.d < a.d ? b : a));
 
     const apply = () => {
       let mask = 0, sx = 0, sy = 0;
@@ -40,9 +42,8 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
             if (a > 33 && a < 147) mask |= Btn.UP; if (a < -28 && a > -152) mask |= Btn.DOWN;
           }
         } else {
-          let best: Button | null = null, bd = 1.32;
-          for (const b of BUTTONS) { const q = boxes.get(b)!, d = Math.hypot(f.x - q.x, f.y - q.y) / q.r; if (d < bd) { bd = d; best = b; } }
-          if (best) { on.add(best); mask |= ACTION_BIT[TOUCH_ACTION[best]]; }
+          const b = nearest(f.x, f.y, BUTTONS);
+          if (b.d < 1.32) { on.add(b.id); mask |= ACTION_BIT[TOUCH_ACTION[b.id]]; }
         }
       }
       stick.style.transform = `translate(${sx * 82}%, ${sy * 82}%)`;
@@ -56,12 +57,14 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
       measure();
       try { el.setPointerCapture(e.pointerId); } catch { /* synthetic events have no active pointer */ }
       if (edit) {
-        for (const [id, b] of boxes) if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r * 1.15) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: false, drag: { id, dx: b.x - e.clientX, dy: b.y - e.clientY } }); return; }
+        const { id, d } = nearest(e.clientX, e.clientY, TOUCH_IDS), b = boxes.get(id)!;
+        if (d < 1.15) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: false, drag: { id, dx: b.x - e.clientX, dy: b.y - e.clientY } });
         return;
       }
       if (cinema?.()) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: false, skip: true }); apply(); return; }
-      const p = boxes.get('pad')!;
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r * 1.45 });
+      // the cross may be missed by a little, but not at the expense of a button that is hit
+      const pad = nearest(e.clientX, e.clientY, ['pad']).d, b = nearest(e.clientX, e.clientY, BUTTONS).d;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: pad < 1.45 && (b > 1 || pad < b) });
       apply();
     };
     const move = (e: PointerEvent) => {
@@ -70,9 +73,13 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
       e.preventDefault();
       f.x = e.clientX; f.y = e.clientY;
       if (f.drag) {
-        const r = el.getBoundingClientRect(), { scale, spots } = useSettings.getState().touch, { id } = f.drag, half = (TOUCH_SIZE[id] / 2) * scale;
-        const px = Math.min(r.width - half, Math.max(half, f.x + f.drag.dx - r.left)), py = Math.min(r.height - half, Math.max(half, f.y + f.drag.dy - r.top));
-        patch('touch', { spots: { ...spots, [id]: { x: Math.round((id === 'pad' ? px : r.width - px) / scale), y: Math.round((r.height - py) / scale) } } });
+        const r = el.firstElementChild!.getBoundingClientRect(), { id, dx, dy } = f.drag, layout = { ...useSettings.getState().touch };
+        // where the button lies decides how much room there is, and with it the size of all of them: a few steps until both fit together
+        for (let i = 0; i < 5; i++) {
+          const scale = touchScale(layout, innerWidth), half = (TOUCH_SIZE[id] / 2) * scale, within = (v: number, max: number) => Math.min(max - half, Math.max(half, v));
+          layout.spots = { ...layout.spots, [id]: spotAt(within(f.x + dx - r.left, r.width), within(r.bottom - f.y - dy, r.height), r.width, scale) };
+        }
+        patch('touch', { spots: layout.spots });
       } else apply();
     };
     const up = (e: PointerEvent) => { if (fingers.delete(e.pointerId) && !edit) apply(); };
@@ -89,13 +96,15 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
   }, [edit, patch, cinema]);
 
   const at = (id: TouchId): React.CSSProperties => {
-    const p = touch.spots[id], d = TOUCH_SIZE[id] * touch.scale, y = `calc(${p.y * touch.scale}px + var(--safe-b))`;
-    return { width: d, height: d, bottom: y, opacity: edit ? 1 : touch.opacity, fontSize: d * (id === 'special' || id === 'ultimate' || id === 'block' || id === 'grab' || id === 'dodge' ? 0.25 : 0.36), ...(id === 'pad' ? { left: `calc(${p.x * touch.scale}px + var(--safe-l))` } : { right: `calc(${p.x * touch.scale}px + var(--safe-r))` }) };
+    const p = touch.spots[id], left = onLeft(id, p), long = (px: number) => touchLength(px, touch), d = long(TOUCH_SIZE[id]), inside = (px: number) => `min(${long(px)}, 100% - ${d} / 2)`;
+    return { width: d, height: d, bottom: inside(p.y), [left ? 'left' : 'right']: inside(p.x), transform: `translate(${left ? -50 : 50}%, 50%)`, opacity: edit ? 1 : touch.opacity, fontSize: long(TOUCH_SIZE[id] * (id === 'special' || id === 'ultimate' || id === 'block' || id === 'grab' || id === 'dodge' ? 0.25 : 0.36)) };
   };
   return (
     <div ref={root} className="touch" data-edit={edit} data-testid="touch-controls">
-      <div className="tpad" data-id="pad" style={at('pad')}><i /><i /><i /><i /><b data-stick /></div>
-      {BUTTONS.map((b) => <div key={b} className="tbtn" data-id={b} data-kind={KIND[b]} style={at(b)}>{t(ACTION_SHORT[TOUCH_ACTION[b]])}</div>)}
+      <div className="touch-area">
+        <div className="tpad" data-id="pad" style={at('pad')}><i /><i /><i /><i /><b data-stick /></div>
+        {BUTTONS.map((b) => <div key={b} className="tbtn" data-id={b} data-kind={KIND[b]} style={at(b)}>{t(ACTION_SHORT[TOUCH_ACTION[b]])}</div>)}
+      </div>
     </div>
   );
 }

@@ -5,7 +5,7 @@
 .hud-face { width: 4.7em; height: 4.7em; object-fit: cover; object-position: 50% 12%; background: linear-gradient(160deg, var(--accent), #0c0e13 75%); clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); }
 .hud-side[data-side='1'] .hud-face { clip-path: polygon(0 0, 100% 0, 100% 100%, 16% 100%); }
 .hud-side[data-side='0'] .hud-face { transform: scaleX(-1); clip-path: polygon(0 0, 100% 0, 100% 100%, 16% 100%); }
-.hud-stack { flex: 1; min-width: 0; }
+.hud-stack { flex: 1; min-width: 0; container-type: inline-size; }
 .hud-hp { position: relative; height: 1.75em; background: linear-gradient(180deg, #d9dbe0, #6a6e78 45%, #b9bcc4 52%, #4b4f59); clip-path: polygon(0 0, 100% 0, calc(100% - 1em) 100%, 0 100%); }
 .hud-side[data-side='1'] .hud-hp { clip-path: polygon(0 0, 100% 0, 100% 100%, 1em 100%); }
 .hud-hp::before { content: ''; position: absolute; inset: 3px; background: #15171c; clip-path: inherit; }
@@ -24,9 +24,10 @@
 @keyframes fury { to { filter: brightness(1.75) saturate(1.25); } }
 .hud-row { display: flex; align-items: center; gap: 0.7em; margin-top: 0.28em; }
 .hud-side[data-side='1'] .hud-row { flex-direction: row-reverse; }
-.hud-name { font-size: 1.62em; text-shadow: 0 1px 0 #000, 0 0 10px rgb(0 0 0 / 0.8); white-space: nowrap; }
-.hud-label { font-size: 0.86em; color: #d9d4c6; text-shadow: 0 1px 2px #000; }
-.hud-marks { display: flex; gap: 0.25em; margin-inline: auto 0; }
+/* a long name becomes smaller before it pushes the marks of the rounds under the clock; what somebody calls themselves online is shortened if need be */
+.hud-name { flex: none; font-size: clamp(0.8em, (100cqw - (var(--marks) + var(--tag)) * 1em) / (var(--ems) * var(--title-em, 1)), 1.62em); text-shadow: 0 1px 0 #000, 0 0 10px rgb(0 0 0 / 0.8); white-space: nowrap; }
+.hud-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86em; color: #d9d4c6; text-shadow: 0 1px 2px #000; }
+.hud-marks { display: flex; flex: none; gap: 0.25em; margin-inline: auto 0; }
 .hud-side[data-side='1'] .hud-marks { margin-inline: 0 auto; }
 .hud-win { display: block; width: 1.55em; height: 1.55em; color: #f1ede1; filter: drop-shadow(0 1px 2px #000); }
 .hud-win[data-state='on'] .ballot path { stroke-dashoffset: 0; stroke: #ff3441; stroke-width: 7; }
@@ -66,6 +67,8 @@
 .hud-film::before { top: 0; transform: translateY(-101%); } .hud-film::after { bottom: 0; transform: translateY(101%); }
 .hud-film[data-state='on']::before, .hud-film[data-state='on']::after { transform: none; }
 [data-status='over'] .hud-film[data-state='on']::before { transform: translateY(-101%); } [data-status='over'] .hud-film[data-state='on']::after { transform: translateY(101%); }
+/* the film with the winner was cut short: their name and the hint how to do that do not shine through beside the result */
+[data-status='over'] .hud-intro, [data-status='over'] .hud-skip { opacity: 0; }
 
 .hud-great { position: absolute; bottom: 13%; opacity: 0; max-width: 78%; padding: 0.35em 2.2em 0.5em; color: #fff; background: linear-gradient(90deg, #0b0d12 10%, color-mix(in srgb, var(--accent) 62%, #0b0d12) 82%, transparent); border-block: 2px solid #f1bd4c; }
 .hud-great .label { font-size: 1.15em; letter-spacing: 0.34em; color: #f1bd4c; } .hud-great .title { font-size: min(5.2em, 8.4vw); line-height: 1; white-space: nowrap; filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.6)); }
@@ -74,10 +77,11 @@
 .hud[data-touch='true'] .hud-great { bottom: auto; top: 27%; }
 
 .hud-banner { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; opacity: 0; padding-bottom: 6%; text-align: center; }
-.hud-banner .title { font-size: min(9em, 15vw); padding: 0 0.16em; color: #fff; filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.65)) drop-shadow(0 0 24px rgb(0 0 0 / 0.55)); }
+/* larger than its line, as with `.metal`: the dots of Ä and Ö would be cut off otherwise */
+.hud-banner .title { font-size: min(9em, 15vw, 92vw / (var(--word, 1) * var(--title-em, 1))); padding: 0.24em 0.16em 0.14em; margin-block: -0.24em -0.14em; color: #fff; filter: drop-shadow(0 4px 0 rgb(0 0 0 / 0.65)) drop-shadow(0 0 24px rgb(0 0 0 / 0.55)); }
 .hud-banner .label { font-size: 1.7em; letter-spacing: 0.22em; text-shadow: 0 2px 6px #000; }
-.hud-banner[data-tone='red'] .title { background: linear-gradient(180deg, #ffdcd4 6%, #ff5a52 38%, #b30f1e 56%, #ff3e47 90%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hud-banner[data-tone='gold'] .title { background: linear-gradient(180deg, #fff6d8 6%, #f1bd4c 40%, #96600f 56%, #f0b13b 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hud-banner[data-tone='red'] .title { background: linear-gradient(180deg, #ffdcd4 6%, #ff5a52 38%, #b30f1e 56%, #ff3e47 90%) content-box repeat-x, linear-gradient(180deg, #ffdcd4 50%, #ff3e47 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hud-banner[data-tone='gold'] .title { background: linear-gradient(180deg, #fff6d8 6%, #f1bd4c 40%, #96600f 56%, #f0b13b 92%) content-box repeat-x, linear-gradient(180deg, #fff6d8 50%, #f0b13b 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hud-prompt { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto; align-items: center; gap: 0.35em 0.8em; padding: 0.6em 1.2em; font-size: 1.15em; white-space: nowrap; background: rgb(8 9 12 / 0.84); border-block: 2px solid var(--color-signal); transition: opacity 0.2s; }
 .hud-prompt :empty { display: none; }
 .hud[data-touch='true'] .hud-prompt { bottom: auto; top: 26%; }
@@ -85,9 +89,14 @@
 @media (orientation: portrait) {
   .hud { --u: clamp(8px, 2.05vw, 18px); }
   .hud-face { display: none; }
-  .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; }
+  .hud-label { display: none; } .hud-side[data-boss]:not([data-long]) .hud-label { display: inline; }
+  .hud-side:not([data-boss]) .hud-row, .hud-side[data-long] .hud-row { --tag: 0 !important; }
   .hud-combo { top: 22%; } .hud-toast { top: 15%; }
 }
+/* a phone held sideways: the pause button has moved to the left */
+[data-pause='left'] .hud-combo[data-side='0'], [data-pause='left'] .hud-toast[data-side='0'], [data-pause='left'] .hud-great[data-side='0'] { left: calc(var(--safe-l) + 4.3rem); }
+[data-pause='left'] .hud-great[data-side='0'] { padding-left: 1.8em; }
+[data-pause='left'] .hud-toast[data-side='0'] { padding-left: 1.1em; clip-path: polygon(0.9em 0, 100% 0, calc(100% - 0.9em) 100%, 0 100%); }
 /* small screens: the upper right corner belongs to the pause button and, on touch devices, to the attack buttons */
 @media (max-height: 700px), (orientation: portrait) {
   .hud-toast[data-side='1'] { right: calc(var(--safe-r) + 4.3rem); padding-right: 1.1em; clip-path: polygon(0.9em 0, 100% 0, calc(100% - 0.9em) 100%, 0 100%); }
@@ -96,21 +105,24 @@
   .hud[data-touch='true'] .hud-combo[data-side='1'] { top: calc(23% + 2.9em); right: calc(var(--safe-r) + 4.3rem); }
   .hud[data-touch='true'] .hud-combo[data-side='1'] b { font-size: 3.8em; }
   .hud[data-touch='true'] .hud-combo[data-side='1'] .label { display: none; }
-  .hud-banner[data-long='true'] .title { font-size: min(9em, 9.4vw); white-space: nowrap; }
+  .hud-banner[data-long='true'] .title { font-size: min(9em, 9.4vw, 92vw / (var(--len, 1) * var(--title-em, 1))); white-space: nowrap; }
 }
-@media (max-height: 460px) { .hud-label { display: none; } .hud-side[data-boss] .hud-label { display: inline; } .hud-bars { inset-block-start: calc(var(--safe-t) + 0.6em); } }
+@media (max-height: 460px), (max-width: 660px) and (orientation: landscape) { .hud-label { display: none; } .hud-side:not([data-boss]) .hud-row { --tag: 0 !important; } .hud-side[data-boss] .hud-label { display: inline; } }
+@media (max-height: 460px) { .hud-bars { inset-block-start: calc(var(--safe-t) + 0.6em); } }
 
 /* ---------------------------------------------------------------- touch controls */
 .touch { position: absolute; inset: 0; touch-action: none; transition: opacity 0.25s; }
+/* the part of the screen that neither a notch nor a round corner takes away: all places are counted from its corners */
+.touch-area { position: absolute; inset: 0 var(--safe-r) var(--safe-b) var(--safe-l); }
 .hud[data-state='film'] ~ .touch { opacity: 0; } /* introduction and closing word: a tap anywhere skips */
 .touch[data-edit='true'] { background: rgb(8 9 12 / 0.55); }
-.tbtn { position: absolute; display: grid; place-items: center; border-radius: 50%; transform: translate(50%, 50%); font-family: var(--font-cond); font-weight: 800; font-style: italic; line-height: 1; color: #fff; background: radial-gradient(circle at 50% 28%, rgb(86 92 106 / 0.85), rgb(20 22 28 / 0.85) 72%); border: 2px solid rgb(235 228 211 / 0.65); }
+.tbtn { position: absolute; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-cond); font-weight: 800; font-style: italic; line-height: 1; color: #fff; background: radial-gradient(circle at 50% 28%, rgb(86 92 106 / 0.85), rgb(20 22 28 / 0.85) 72%); border: 2px solid rgb(235 228 211 / 0.65); }
 .tbtn[data-kind='heavy'] { border-color: #ff5a52; } .tbtn[data-kind='special'] { border-color: #f1bd4c; background: radial-gradient(circle at 50% 28%, rgb(190 134 34 / 0.9), rgb(66 42 6 / 0.9) 74%); }
 /* asleep until the energy is full */
 .tbtn[data-kind='ultimate'] { border-color: #6d727d; color: #a9adb6; filter: saturate(0.4) brightness(0.75); transition: filter 0.2s; }
 .hud[data-ult='1'] ~ .touch .tbtn[data-kind='ultimate'], .touch[data-edit='true'] .tbtn[data-kind='ultimate'] { border-color: #fff0c0; color: #1a1406; background: radial-gradient(circle at 50% 28%, #ffe59a, #c88a1c 70%); filter: none; box-shadow: 0 0 16px 3px rgb(255 205 96 / 0.7); }
 .tbtn[data-on='true'] { background: radial-gradient(circle at 50% 35%, #fff, #c9c2b0); color: #14161b; }
-.tpad { position: absolute; border-radius: 50%; transform: translate(-50%, 50%); background: radial-gradient(circle, rgb(20 22 28 / 0.55) 30%, rgb(20 22 28 / 0.3)); border: 2px solid rgb(235 228 211 / 0.45); }
+.tpad { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgb(20 22 28 / 0.55) 30%, rgb(20 22 28 / 0.3)); border: 2px solid rgb(235 228 211 / 0.45); }
 .tpad i { position: absolute; width: 24%; height: 24%; background: rgb(235 228 211 / 0.75); clip-path: polygon(50% 12%, 92% 82%, 8% 82%); }
 .tpad i[data-on='true'] { background: #ff4b4b; }
 .tpad i:nth-child(1) { left: 38%; top: 5%; } .tpad i:nth-child(2) { left: 38%; bottom: 5%; transform: rotate(180deg); } .tpad i:nth-child(3) { left: 5%; top: 38%; transform: rotate(-90deg); } .tpad i:nth-child(4) { right: 5%; top: 38%; transform: rotate(90deg); }

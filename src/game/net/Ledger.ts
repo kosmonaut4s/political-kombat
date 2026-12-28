@@ -7,10 +7,13 @@ export interface Settled { state: MatchState; events: SimEvent[] }
 /** So many frames an event may move when the past is corrected and still be the same one. */
 const SHIFT = 12;
 
-/** What ends a round is only told once it is certain: nobody wants to read that they have lost and then go on fighting. */
+/**
+ * What ends a round is only told once it is certain: nobody wants to read that they have lost and then go on fighting. The same goes for
+ * the finisher of the other side: which of the three it is depends on the direction held in one frame, and its scene cannot be exchanged.
+ */
 function grave(e: SimEvent, before: Phase): boolean {
-  if (e.t === 'phase') return e.phase === 'ko' || e.phase === 'finish' || (e.phase === 'over' && before === 'finish');
-  return e.t === 'ko' || e.t === 'fury';
+  if (e.t === 'phase') return e.phase === 'ko' || e.phase === 'finish' || e.phase === 'finisher' || (e.phase === 'over' && before === 'finish');
+  return e.t === 'ko' || e.t === 'fury' || e.t === 'finisher';
 }
 
 /** Two events with the same name are the same one, even if place, damage or the number of a projectile have changed. */
@@ -46,8 +49,10 @@ export class Ledger {
     this.lost = this.lost.filter((l) => l.f > rb.frame - RING);
     for (let f = this.settled + 1; f < rb.frame; f++) {
       const s = rb.after(f), gone = [...(this.told.get(f) ?? [])], still: string[] = [];
+      // after the knock-out only the winner's buttons count: where they are pressed on this machine, the finisher is certain at once and need not wait for the line
+      const own = s.finisher?.by === rb.side && rb.sure.phase === 'finish';
       for (const e of s.events) {
-        if (f > end && grave(e, rb.before(f).phase)) continue;
+        if (f > end && !own && grave(e, rb.before(f).phase)) continue;
         const name = nameOf(e, s), i = gone.indexOf(name);
         if (i < 0) open.push({ f, e, name }); else { gone.splice(i, 1); still.push(name); }
       }

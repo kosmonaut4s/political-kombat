@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Btn } from '@/game/combat/types';
 import { ACTIONS } from '@/game/input/actions';
 import { InputManager } from '@/game/input/InputManager';
-import { TOUCH_IDS } from '@/game/input/touchLayout';
+import { DEFAULT_TOUCH, TOUCH_IDS } from '@/game/input/touchLayout';
 import { toLocal, toUtc } from '@/services/localTime';
 import { eraseAll } from '@/services/storage';
 import { sanitizeProgress } from '@/store/progress';
@@ -18,7 +18,7 @@ describe('stored settings', () => {
     expect(s.audio).toMatchObject({ master: 0, music: 0.2 });
     expect(s.game).toMatchObject({ rounds: 2, time: 45, difficulty: defaultSettings().game.difficulty });
     expect(s.touch.scale).toBe(1.4);
-    expect(s.touch.spots.lp).toEqual({ x: 200, y: 600 });
+    expect(s.touch.spots.lp).toEqual({ x: 200, y: 4000 });
   });
   it('drops unknown fields', () => { expect(JSON.stringify(sanitizeSettings({ evil: 1, game: { cheat: true } }))).not.toMatch(/evil|cheat/); });
   it('survives a round trip', () => { const s = defaultSettings(); expect(sanitizeSettings(JSON.parse(JSON.stringify(s)))).toEqual(s); });
@@ -53,12 +53,23 @@ describe('key bindings', () => {
     const c = defaultSettings().controls; c.keys[0].ultimate = [];
     expect(sanitizeSettings({ controls: JSON.parse(JSON.stringify(c)) }).controls.keys[0].ultimate).toEqual([]);
   });
+  it('touch buttons that an older version stored on the other half of the screen belong to the corner there', () => {
+    const wide = 844, spots = (f: (x: number) => object) => Object.fromEntries(TOUCH_IDS.map((id) => [id, { ...f(DEFAULT_TOUCH[id].x), y: DEFAULT_TOUCH[id].y }]));
+    // the left hand has the buttons: all of them counted from the edge that is far away
+    const old = sanitizeSettings({ touch: { scale: 1, spots: spots((x) => ({ x: wide - x })) } }, wide).touch.spots;
+    for (const id of TOUCH_IDS) expect(old[id], id).toEqual({ ...DEFAULT_TOUCH[id], left: id !== 'pad' });
+    // stored again they stay as they are, on whatever screen
+    for (const w of [390, 667, 1366]) expect(sanitizeSettings({ touch: { spots: old } }, w).touch.spots).toEqual(old);
+    // the usual places never move, however large the buttons are and however small the screen, nor does what was only shifted a little
+    for (const w of [0, 480, 568, 844]) for (const scale of [0.7, 1, 1.4]) expect(sanitizeSettings({ touch: { scale, spots: spots((x) => ({ x })) } }, w).touch.spots).toEqual(DEFAULT_TOUCH);
+    expect(sanitizeSettings({ touch: { spots: { block: { x: 260, y: 80 } } } }, wide).touch.spots.block).toEqual({ x: 260, y: 80 });
+  });
   it('has a place for every touch button', () => { expect(Object.keys(defaultSettings().touch.spots).sort()).toEqual([...TOUCH_IDS].sort()); });
 });
 
 describe('keys that share a button of the simulation', () => {
   let bus: EventTarget, m: InputManager;
-  const key = (type: 'keydown' | 'keyup', code: string) => bus.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code, ctrlKey: false, metaKey: false }));
+  const key = (type: 'keydown' | 'keyup', code: string, repeat = false) => bus.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code, repeat, ctrlKey: false, metaKey: false }));
   beforeEach(() => {
     bus = new EventTarget();
     vi.stubGlobal('addEventListener', bus.addEventListener.bind(bus)); vi.stubGlobal('removeEventListener', bus.removeEventListener.bind(bus));
@@ -83,6 +94,39 @@ describe('keys that share a button of the simulation', () => {
   it('the second player has a key of their own, and touch works beside it', () => {
     key('keydown', 'Numpad9'); expect(m.poll()).toEqual([0, U]); key('keyup', 'Numpad9');
     m.setTouch(Btn.BLOCK); m.poll(); m.setTouch(U); expect(m.poll()[0]).toBe(U); m.setTouch(Btn.BLOCK); expect(m.poll()[0]).toBe(Btn.BLOCK); m.setTouch(0); expect(m.poll()[0]).toBe(0);
+  });
+  it('while a fight waits for the other side a controller can open the pause, once for every press, and no other press is lost', () => {
+    const up = { pressed: false, value: 0 }, on = { pressed: true, value: 1 }, buttons = Array.from({ length: 17 }, () => up);
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, id: 'Test', axes: [0, 0], buttons }, null, null, null] });
+    let paused = 0; m.onPause = () => { paused++; };
+    const [start] = m.pad.pause, [strike] = m.pad.lp;
+    for (let i = 0; i < 3; i++) m.wait();
+    expect(paused).toBe(0);
+    buttons[start] = on; for (let i = 0; i < 3; i++) m.wait(); expect(paused).toBe(1);
+    buttons[start] = up; m.wait(); buttons[start] = on; m.wait(); expect(paused).toBe(2); expect(m.poll()).toEqual([0, 0]); expect(paused, 'the fight goes on with the button still down').toBe(2);
+    // what is pressed during the wait belongs to the first picture afterwards
+    buttons[start] = up; buttons[strike] = on; key('keydown', 'KeyL'); for (let i = 0; i < 3; i++) m.wait();
+    expect(m.poll()[0]).toBe(Btn.LP | Btn.BLOCK);
+    // even one that is over before the fight goes on
+    key('keyup', 'KeyL'); buttons[strike] = up; m.poll(); buttons[strike] = on; m.wait(); buttons[strike] = up; m.wait();
+    expect(m.poll()[0]).toBe(Btn.LP); expect(m.poll()[0]).toBe(0);
+    m.listening = false; buttons[start] = on; m.wait(); expect(paused, 'the menu has it now').toBe(2);
+  });
+  it('the button that closes the menu does not strike as well, while a direction and the block that are held go on', () => {
+    const up = { pressed: false, value: 0 }, on = { pressed: true, value: 1 }, buttons = Array.from({ length: 17 }, () => up), axes = [0, 0];
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, id: 'Test', axes, buttons }, null, null, null] });
+    const [kick] = m.pad.hk, [strike] = m.pad.lp, [guard] = m.pad.block;
+    m.listening = false; buttons[kick] = buttons[guard] = on; axes[0] = -1; m.listening = true;
+    for (let i = 0; i < 3; i++) expect(m.poll()[0]).toBe(Btn.LEFT | Btn.BLOCK);
+    // everything else counts at once, and the button itself as soon as it has been let go
+    buttons[guard] = up; buttons[strike] = on; expect(m.poll()[0]).toBe(Btn.LEFT | Btn.LP); buttons[strike] = up;
+    buttons[kick] = up; expect(m.poll()[0]).toBe(Btn.LEFT); buttons[kick] = on; expect(m.poll()[0]).toBe(Btn.LEFT | Btn.HK);
+  });
+  it('the key of the pause only counts when it goes down, not while it is held', () => {
+    let paused = 0; m.onPause = () => { paused++; };
+    // Escape has just closed the menu and is still down
+    m.listening = false; m.listening = true; key('keydown', 'Escape', true); key('keydown', 'Escape', true); expect(paused).toBe(0);
+    key('keyup', 'Escape'); key('keydown', 'Escape'); expect(paused).toBe(1);
   });
   it('a menu over the fight gets no presses through', () => { m.listening = false; key('keydown', 'KeyE'); m.listening = true; expect(m.poll()).toEqual([0, 0]); });
 });

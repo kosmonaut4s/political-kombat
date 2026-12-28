@@ -17,7 +17,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad, `liveMenu.ts` für das lebendige Menü |
+| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad (`menuNav.ts`), Maß der Buchstaben, damit Namen in ihre Kästen passen (`letters.ts`), `liveMenu.ts` für das lebendige Menü |
 | `src/screens` | eine Datei je Bildschirm |
 | `src/components` | HUD, Touch-Steuerung, Bedienelemente |
 | `src/store` | Zustand-Speicher: Einstellungen, Fortschritt, laufender Modus |

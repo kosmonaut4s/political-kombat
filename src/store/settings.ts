@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { type Action, ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, type KeyMap, type PadMap } from '@/game/input/actions';
-import { DEFAULT_TOUCH, TOUCH_IDS, type TouchId, type TouchSpot } from '@/game/input/touchLayout';
+import { DEFAULT_TOUCH, toCorner, TOUCH_IDS, type TouchId, type TouchSpot } from '@/game/input/touchLayout';
 import type { QualitySetting } from '@/game/rendering/quality';
 import { asBool, asNumber, asObject, asOneOf, asStrings, readJson, writeJson } from '@/services/storage';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
@@ -28,10 +28,13 @@ export const defaultSettings = (): Settings => ({
   game: { finishers: true, fictional: false, rounds: 2, time: 99, difficulty: 0.45, inputDisplay: true, comboHints: true },
 });
 
+/** The long side of the screen: phones are meant to be held sideways. */
+const longSide = () => (typeof innerWidth === 'undefined' ? 0 : Math.max(innerWidth, innerHeight));
+
 /** Rebuilds a complete, valid settings object from whatever was stored. */
-export function sanitizeSettings(raw: unknown): Settings {
+export function sanitizeSettings(raw: unknown, wide = longSide()): Settings {
   const d = defaultSettings(), r = asObject(raw), n = asObject(r.general), g = asObject(r.graphics), a = asObject(r.audio), c = asObject(r.controls), t = asObject(r.touch), p = asObject(r.game);
-  const keys = Array.isArray(c.keys) ? c.keys : [], pad = asObject(c.pad), spots = asObject(t.spots);
+  const keys = Array.isArray(c.keys) ? c.keys : [], pad = asObject(c.pad), spots = asObject(t.spots), scale = asNumber(t.scale, 1, 0.7, 1.4);
   // an action that is newer than what was stored gets its standard key, unless the player has given that key to something else
   const taken = new Set([...keys.map(asObject), pad].flatMap((o) => Object.values(o).flatMap((x): unknown[] => (Array.isArray(x) ? x : []))));
   const free = <T,>(o: Record<string, unknown>, x: Action, base: T[]): T[] => (x in o || !Object.keys(o).length ? base : base.filter((k) => !taken.has(k)));
@@ -46,8 +49,8 @@ export function sanitizeSettings(raw: unknown): Settings {
       deadZone: asNumber(c.deadZone, d.controls.deadZone, 0.1, 0.9), vibration: asBool(c.vibration, true),
     },
     touch: {
-      scale: asNumber(t.scale, 1, 0.7, 1.4), opacity: asNumber(t.opacity, d.touch.opacity, 0.15, 1),
-      spots: Object.fromEntries(TOUCH_IDS.map((id) => { const s = asObject(spots[id]), b = DEFAULT_TOUCH[id]; return [id, { x: asNumber(s.x, b.x, 0, 700), y: asNumber(s.y, b.y, 0, 600) }]; })) as Record<TouchId, TouchSpot>,
+      scale, opacity: asNumber(t.opacity, d.touch.opacity, 0.15, 1),
+      spots: Object.fromEntries(TOUCH_IDS.map((id) => { const s = asObject(spots[id]), b = DEFAULT_TOUCH[id]; return [id, toCorner(id, { x: asNumber(s.x, b.x, 0, 4000), y: asNumber(s.y, b.y, 0, 4000), ...(typeof s.left === 'boolean' && { left: s.left }) }, scale, wide)]; })) as Record<TouchId, TouchSpot>,
     },
     game: {
       finishers: asBool(p.finishers, true), fictional: asBool(p.fictional, false), rounds: asOneOf(p.rounds, [1, 2, 3] as const, 2), time: asOneOf(p.time, [0, 45, 60, 99] as const, 99),

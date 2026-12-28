@@ -4,7 +4,7 @@ import { ultimate } from '@/game/characters/ultimates';
 import type { Phase } from '@/game/combat/types';
 import type { Action } from '@/game/input/actions';
 import type { Device } from '@/game/input/InputManager';
-import { touchGap, touchHeight } from '@/game/input/touchLayout';
+import { touchGap, touchHeight, touchLength } from '@/game/input/touchLayout';
 import { useMedia } from '@/hooks/useMedia';
 import { useT } from '@/hooks/useT';
 import { useSettings } from '@/store/settings';
@@ -28,11 +28,11 @@ const Key = ({ children }: { children: string }) => <kbd className="key" style={
 const LINE = 34;
 /** Out of the way of the thumbs, wherever the player has put the controls: above all of them on a phone held upright, in the gap between them on one held sideways. */
 function usePlace(touching: boolean): React.CSSProperties {
-  const { spots, scale } = useSettings((s) => s.touch), upright = useMedia('(orientation: portrait)'), edge = 'calc(var(--safe-b) + 6px)';
+  const layout = useSettings((s) => s.touch), { spots, scale } = layout, upright = useMedia('(orientation: portrait)'), edge = 'calc(var(--safe-b) + 6px)';
   if (!touching) return { left: '27.5%', right: '27.5%', bottom: edge };
-  if (upright) return { left: 8, right: 8, bottom: `calc(var(--safe-b) + ${Math.round(touchHeight(spots) * scale) + 8}px)` };
+  if (upright) return { left: 8, right: 8, bottom: `calc(var(--safe-b) + ${touchLength(touchHeight(spots), layout)} + 8px)` };
   const gap = touchGap(spots, LINE / scale);
-  return { left: `calc(var(--safe-l) + ${Math.round(gap.left * scale) + 6}px)`, right: `calc(var(--safe-r) + ${Math.round(gap.right * scale) + 6}px)`, bottom: edge };
+  return { left: `calc(var(--safe-l) + ${touchLength(gap.left, layout)} + 6px)`, right: `calc(var(--safe-r) + ${touchLength(gap.right, layout)} + 6px)`, bottom: edge };
 }
 
 /**

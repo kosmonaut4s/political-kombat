@@ -61,7 +61,7 @@ export function MainMenu() {
   useLayoutEffect(() => { cinematics.open(); }, []);
   useEffect(() => {
     if (!opening) return;
-    const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); e.stopPropagation(); cinematics.skip(); } };
+    const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) cinematics.skip(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [opening]);

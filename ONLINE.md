@@ -23,8 +23,9 @@ never counts a result.
 - **Ledger** (`src/game/net/Ledger.ts`). The simulation guesses the other person's input
   and calculates again when the guess was wrong. Every hit, special or closing word is
   shown exactly once, whichever calculation it comes from. A knock-out, a new phase and
-  a finisher are only shown once the inputs of both sides are there. The result table
-  counts final frames only, so both sides read the same numbers.
+  a finisher are only shown once the inputs of both sides are there. The winner's own
+  finisher begins at once: after the knock-out only the winner's buttons count. The
+  result table counts final frames only, so both sides read the same numbers.
 - **Rules.** Both report a fingerprint of everything the simulation computes with. If it
   differs, the room says so before the fight.
 - **Decided is decided.** When one side leaves after the last blow, the other one still

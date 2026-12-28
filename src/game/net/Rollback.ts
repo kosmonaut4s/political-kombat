@@ -29,8 +29,9 @@ export class Rollback {
   rewinds = 0;
   /** masks of the newest simulated frame, for the input display */
   last: [number, number] = [0, 0];
+  /** which of the two fighters is played on this machine */
+  readonly side: 0 | 1;
   private env: SimEnv;
-  private side: 0 | 1;
   private delay: number;
   private saved: (MatchState | null)[] = Array<MatchState | null>(RING).fill(null);
   private local = new Map<number, number>();

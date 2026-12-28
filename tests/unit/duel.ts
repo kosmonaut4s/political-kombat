@@ -34,7 +34,7 @@ export function fakeClock(): Clock {
   return clock;
 }
 /** What the buttons of the machine that is running say. */
-export const hands: { poll: () => [number, number]; polls: number } = { poll: () => [0, 0], polls: 0 };
+export const hands: { poll: () => [number, number]; polls: number; /** how often they were asked while the fight stood still */ pauses: number } = { poll: () => [0, 0], polls: 0, pauses: 0 };
 
 /** Lets both play until the match is over. The computer sits at both machines and only sees what its own one shows. */
 export async function duel(clock: Clock, { latency, jitter = 0, hz = [60, 60], late = 0, seed = 1, chars = ['merkel', 'lindner'], until }: Line) {

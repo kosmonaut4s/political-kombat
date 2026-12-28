@@ -291,8 +291,9 @@ export class FightView {
     if (p === 'over') {
       this.finale = null;
       if (this.director) {
-        const d = this.director, i = this.loserIndex;
-        this.xf[i] = { ...d.loserXf }; this.xf[other(i)] = { ...d.winnerXf };
+        const d = this.director, i = this.loserIndex, w = other(i);
+        if (d.end()) { this.turn[w] = d.turn; for (const f of this.fighters) f.body.cut(); }
+        this.xf[i] = { ...d.loserXf }; this.xf[w] = { ...d.winnerXf };
         this.after = i ? [d.winner, d.loser] : [d.loser, d.winner];
         this.endFinisher();
       } else this.after = [null, null];

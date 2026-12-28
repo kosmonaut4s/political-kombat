@@ -5,7 +5,7 @@ import { duel, fakeClock, hands, type Told } from './duel';
 
 vi.mock('@/game/rendering/FightView', () => ({ FightView: class { static create() { return Promise.resolve(new this()); } meta = { ambience: '', music: '' }; finale = null; onEvents() { } render() { } dispose() { } } }));
 vi.mock('@/game/audio/AudioManager', () => ({ audio: new Proxy({}, { get: () => () => { } }) }));
-vi.mock('@/game/input/InputManager', () => ({ input: { poll: () => { hands.polls++; return hands.poll(); }, start() { }, end() { }, release() { }, rumble() { } } }));
+vi.mock('@/game/input/InputManager', () => ({ input: { poll: () => { hands.polls++; return hands.poll(); }, wait: () => { hands.pauses++; }, start() { }, end() { }, release() { }, rumble() { } } }));
 vi.mock('@/game/core/SkillLab', () => ({ SkillLab: class { }, lend: () => 0, giveBack: () => { } }));
 
 const clock = fakeClock();
@@ -66,11 +66,11 @@ describe('two machines', () => {
     expect(sides[0].stalls).toEqual([]);
   }, 30_000);
 
-  it('one that is open is not: it stops, says so after half a second, and no button that was pressed meanwhile is lost', async () => {
-    let left = 0, polls = 0, noted = 0;
+  it('one that is open is not: it stops, says so after half a second, no button that was pressed meanwhile is lost, and a controller can still open the pause', async () => {
+    let left = 0, polls = 0, noted = 0, pauses = 0;
     const { sides } = await duel(clock, { latency: 40, seed: 2, until: ([a, b], now) => {
       if (!left && a.session.state.phase === 'fight' && a.session.state.pf > 100) { left = now; b.gone = true; expect(a.session.goOnAlone()).toBe(false); }
-      if (left && !polls && now > left + 400) { polls = hands.polls; expect(a.stalls).toEqual([]); }
+      if (left && !polls && now > left + 400) { polls = hands.polls; pauses = hands.pauses; expect(a.stalls).toEqual([]); }
       if (a.stalls.length && !noted) noted = now;
       return left > 0 && now > left + 3000;
     } });
@@ -78,6 +78,14 @@ describe('two machines', () => {
     expect(noted - left).toBeGreaterThan(450);
     expect(noted - left).toBeLessThan(900);
     expect(hands.polls).toBe(polls);
+    expect(hands.pauses - pauses, 'once in every picture').toBeGreaterThan(140);
+  }, 30_000);
+
+  it('whoever waits for the other one to load can leave with a controller as well', async () => {
+    hands.pauses = 0; let before = 0;
+    await duel(clock, { latency: 20, late: 2000, seed: 1, until: ([a], now) => { if (a.met < 0) before = hands.pauses; return now > 2500; } });
+    expect(before).toBeGreaterThan(100);
+    expect(hands.pauses - before, 'not any more once both are there').toBeLessThan(10);
   }, 30_000);
 
   it('notices at once when the other side calculates with other values', async () => {

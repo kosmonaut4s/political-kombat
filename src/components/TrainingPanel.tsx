@@ -20,8 +20,8 @@ const FORCE_KEY: readonly (readonly [string, string])[] = [['#4dffbf', 'Geschwin
 export type TrainingFeed = { onFrame(session: FightSession, events: SimEvent[]): void };
 
 /** Dummy behaviour, collision boxes, skeleton, the way to the skill lab, frame data and input history. */
-export function TrainingPanel({ session, feed, onLab, busy }: { session: FightSession; feed: RefObject<TrainingFeed | null>; onLab: () => void; /** the lab is being loaded */ busy: boolean }) {
-  const [dummy, setDummy] = useState<DummyMode>(session.dummy), [boxes, setBoxes] = useState(session.view.overlays.boxes), [bones, setBones] = useState(session.view.overlays.bones), [forces, setForces] = useState(session.view.overlays.forces), [open, setOpen] = useState(true);
+export function TrainingPanel({ session, feed, onLab, busy, folded }: { session: FightSession; feed: RefObject<TrainingFeed | null>; onLab: () => void; /** the lab is being loaded */ busy: boolean; /** a phone: the bar takes the room of the fight, so it only opens when asked for */ folded: boolean }) {
+  const [dummy, setDummy] = useState<DummyMode>(session.dummy), [boxes, setBoxes] = useState(session.view.overlays.boxes), [bones, setBones] = useState(session.view.overlays.bones), [forces, setForces] = useState(session.view.overlays.forces), [open, setOpen] = useState(!folded);
   const data = useRef<HTMLDivElement>(null), log = useRef<HTMLDivElement>(null), inputs = useSettings((s) => s.game.inputDisplay), t = useT();
   useEffect(() => {
     let last = 0, lines: string[] = [], dmg = 0;
@@ -46,21 +46,21 @@ export function TrainingPanel({ session, feed, onLab, busy }: { session: FightSe
   }, [feed]);
   return (
     <>
-      <div className="pointer-events-none absolute inset-x-16 top-[clamp(4.4rem,16vh,8.4rem)] z-10 flex flex-col items-center gap-1.5 *:pointer-events-auto" data-testid="training">
+      <div className="training pointer-events-none absolute z-10 flex flex-col items-center gap-1.5" data-testid="training">
         {open ? (
-          <div className="tuning flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
+          <div className="@container flex w-full justify-center"><div className="tuning pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 bg-ink/70 p-1.5">
             <Choice label="Verhalten des Gegners" value={dummy} options={DUMMY} onChange={(v) => { setDummy(v); session.dummy = v; }} />
-            <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>{t('Trefferzonen')}</button><button type="button" aria-pressed={bones} onClick={() => { session.view.showBones(!bones); setBones(!bones); }}>{t('Skelett')}</button><button type="button" aria-pressed={forces} onClick={() => { session.view.showForces(!forces); setForces(!forces); }}>{t('Kräfte')}</button><button type="button" onClick={onLab} disabled={busy} data-testid="open-lab">{t(busy ? 'Lädt …' : 'Skill-Labor')}</button><button type="button" onClick={() => session.reset()}>{t('Zurücksetzen')}</button><button type="button" aria-label={t('Leiste einklappen')} onClick={() => setOpen(false)}>×</button></div>
-          </div>
-        ) : <button type="button" className="label bg-ink/70 px-4 py-2 text-[0.95rem]" onClick={() => setOpen(true)}>{t('Training einstellen')}</button>}
+            <div className="seg"><button type="button" aria-pressed={boxes} onClick={() => { session.view.showBoxes(!boxes); setBoxes(!boxes); }}>{t('Trefferzonen')}</button><button type="button" aria-pressed={bones} onClick={() => { session.view.showBones(!bones); setBones(!bones); }}>{t('Skelett')}</button><button type="button" aria-pressed={forces} onClick={() => { session.view.showForces(!forces); setForces(!forces); }}>{t('Kräfte')}</button><button type="button" onClick={onLab} disabled={busy} data-testid="open-lab">{t(busy ? 'Lädt …' : 'Skill-Labor')}</button><button type="button" onClick={() => session.reset()}>{t('Zurücksetzen')}</button><button type="button" aria-label={t('Leiste einklappen')} onClick={() => setOpen(false)}><span className="text-[1.5em] leading-none">×</span></button></div>
+          </div></div>
+        ) : <button type="button" className="label pointer-events-auto bg-ink/70 px-4 py-2 text-[0.95rem]" onClick={() => setOpen(true)}>{t('Training einstellen')}</button>}
         {(boxes || bones || forces) && (
-          <ul className="label pointer-events-none! flex max-w-3xl flex-wrap justify-center gap-x-3 bg-ink/70 px-3 py-1 text-[0.8rem] text-paper/90 low:fixed low:bottom-[calc(var(--safe-b)+0.25rem)] low:left-1/2 low:w-[41vw] low:-translate-x-1/2 low:gap-x-2 low:px-1 low:text-[0.66rem]" data-testid="debug-key">
+          <ul className="label flex max-w-3xl flex-wrap justify-center gap-x-3 bg-ink/70 px-3 py-1 text-[0.8rem] text-paper/90 low:fixed low:bottom-[calc(var(--safe-b)+0.25rem)] low:left-1/2 low:w-[41vw] low:-translate-x-1/2 low:gap-x-2 low:px-1 low:text-[0.66rem]" data-testid="debug-key">
             {[...(boxes ? BOX_KEY : []), ...(bones ? RIG_KEY : []), ...(forces ? FORCE_KEY : [])].map(([c, n]) => <li key={n} className="flex items-center gap-1.5"><span className="h-0.5 w-3.5" style={{ background: c }} />{t(n)}</li>)}
           </ul>
         )}
         <div ref={data} className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-paper/90 empty:hidden low:px-2 low:py-0.5 low:text-[0.74rem]" />
       </div>
-      {inputs && <div ref={log} className="label pointer-events-none absolute top-[34%] left-[calc(var(--safe-l)+1.2rem)] text-[1.05rem] leading-[1.35] whitespace-pre text-paper/90 [text-shadow:0_1px_3px_#000]" />}
+      {inputs && <div ref={log} className="training-inputs label pointer-events-none absolute left-[calc(var(--safe-l)+1.2rem)] text-[1.05rem] leading-[1.35] whitespace-pre text-paper/90 [text-shadow:0_1px_3px_#000]" />}
     </>
   );
 }

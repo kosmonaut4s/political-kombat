@@ -1,5 +1,67 @@
 # Änderungen
 
+## 0.8.2 – 28. Dezember 2026
+
+Nachlese: Texte und Fenster, die nicht auf den Bildschirm passten, ein Schlusswort-Film, der hängen blieb, und die Funde einer Gegenprüfung von 0.8.0 und 0.8.1.
+
+**Texte und Fenster**
+* In der Auswahl ist das Blatt mit Outfits, Techniken und Werten in jedem Fenster im Querformat ganz zu sehen. Vorher war es in fast jedem normalen Fenster unten abgeschnitten, bei 1366 × 650 Punkten bei allen fünfzehn Figuren
+* Auf hochkant gehaltenen Handys stehen Outfits und alle acht Werte sofort da, auf Tablets das ganze Blatt. Vorher war auf dem Handy mehr als die Hälfte verdeckt. Den Rest scrollt man, auf sehr kleinen Handys (320 Punkte breit) auch noch einen Teil der Werte
+* Die Kacheln bleiben beim Wechseln der Figur an ihrem Platz und stoßen nicht mehr an den Titel
+* Hält man das Handy hochkant, ist in der Auswahl auch bei den Größten der ganze Kopf zu sehen. Bei Merz, Söder und Trump lag die Stirn hinter dem Titel
+* Auf Macs und auf Rechnern mit Office nimmt das Spiel eine Schrift, die rund ein Viertel breiter ist als die eigene. Namen, Ansagen, Listen und Knöpfe passen jetzt auch damit. Vorher ragte etwa „Endgültiger Kanzler-Konter“ auf beiden Seiten aus dem Bild, auf dem Handy sogar mit der eigenen Schrift
+* „Techniken“ und „Einstellungen“ bleiben im Kampf auf dem Bildschirm und lassen sich scrollen. Bei 650 Punkten Höhe war mehr als die Hälfte nicht zu erreichen
+* Pause und Fenster passen auf hochkant gehaltene Handys. Die Knöpfe liefen rechts bis zu 60 Punkte aus dem Bild, und in den Einstellungen war die Spalte für den Controller nicht zu erreichen
+* Das Logo des Startbildschirms ist auf quer gehaltenen Handys ganz zu sehen. Oben fehlten bis zu 114 Punkte
+* Texte und Listen ohne Knöpfe lassen sich auch mit Pfeiltasten und Controller bis zum Ende lesen
+* Umlaute behalten in Überschriften und Ansagen ihre Punkte. Aus „Mehrheit für“ wurde oft „Mehrheit fur“
+* Im Plan von Wahlkampf, Parteitag und Dauersitzung passen alle Namen in ihre Kästen, und Orte werden nicht mehr abgekürzt. Im Turnierplan fehlten auf Tablets auch bei echten Namen die letzten Buchstaben. Auf sehr kleinen Handys lag das Plakat ein Stück über der Liste
+* Die Leiste im Training ist auf Handys zugeklappt, bis man sie braucht, und passt dann neben den Pausenknopf. Der lag auf kleinen Handys auf dem Knopf, der sie einklappt
+* Lange Namen schieben im Kampf die Zeichen für gewonnene Runden nicht mehr unter die Uhr
+* Im Skill-Labor sind auch auf den kleinsten Handys alle Namen ganz zu lesen
+* Die Felder für die Outfits sind auf quer gehaltenen Handys 32 × 24 statt 26 × 18 Punkte groß
+* Die Ankündigung im Hauptmenü hat einen dunklen Grund und bleibt vor den Figuren lesbar
+
+**Kampf**
+* Wer den Film eines Schlussworts früh überspringt, bekommt das Ende, das er auch sonst gehabt hätte. Vorher blieb bei sechs Schlussworten das Bild stehen oder wurde schwarz, bei den übrigen hing der Verlierer danach in der Luft oder blieb platt gedrückt. Bei „Schwarzfels-Schlag“ und „Ampel-Aus“ stand außerdem der Effekt weiter neben dem Sieger
+* Neben dem Ergebnis stehen keine Reste des Siegerfilms mehr
+* Der Hinweis auf das Schlusswort kommt nicht mehr mitten in dessen Film, und „Debatte eröffnet!“ geht nicht mehr verloren, wenn man im selben Augenblick Pause macht
+* Läuft die Zeit ab, steht da jetzt „Redezeit abgelaufen“. Bisher endete die Runde ohne ein Wort
+* Wer in seiner Ruhehaltung jubelt, lässt sie danach nicht mehr los, um sie neu einzunehmen. Verlierer kommen wieder im richtigen Tempo zu sich
+
+**Online**
+* Auf dem Gerät des Verlierers lief in seltenen Fällen der Film eines anderen Schlussworts als beim Gewinner
+* Während der Kampf auf die andere Person wartet, öffnet auch der Controller das Menü, und ein kurzer Druck in dieser Zeit zählt danach
+
+**Eingaben**
+* In der Auswahl wechselt O das Outfit, am Controller Y (△). X (□) zeigt dort die Techniken. Mit Pfeiltasten und Controller war das Outfit im Querformat bei sechs Figuren gar nicht zu erreichen
+* Escape und B führen aus der Auswahl auch dann zurück, wenn vorher „Techniken“ offen war
+* In Safari ist auch nach einem Mausklick zu sehen, wo die Pfeiltasten stehen. In der Auswahl wechseln sie die Figur wieder, und Enter bestätigt sie
+* Tab bleibt in dem Fenster, das offen ist. Vorher wechselte es dahinter die Figur
+* Auf quer gehaltenen Handys sitzt der Pausenknopf jetzt oben links, bei einer Anordnung für die linke Hand oben rechts. Im Browser mit seinen Leisten lag er bisher auf „SPEZIAL“, und wer dessen Mitte traf, machte Pause
+* Auf schmalen Handys lösen Block, Griff und Dash nicht mehr das Steuerkreuz aus
+* Die Touch-Knöpfe lassen sich auch für die linke Hand anordnen und bleiben, wo man sie hinzieht. Bisher verschwand beim Drehen des Handys, was auf der anderen Seite lag, und auf Handys mit Kerbe sprang der Knopf vom Finger weg. Schon gespeicherte Anordnungen werden umgerechnet
+* Tippen neben ein Fenster schließt es nur. Auf Handys und Tablets drückte es auch den Knopf darunter, zum Beispiel „Aufstellen“
+* Wer die Pause am Controller mit A oder B schließt, tritt danach nicht mehr ungewollt zu
+* Gehaltenes Escape schaltet die Pause nicht mehr ständig an und aus
+* Aus dem Nachrichtenfeld im Feedback führen die Pfeiltasten weiter zu „Senden“ und zu den Antworten
+* Escape beendet beim Anordnen der Touch-Knöpfe nur das Anordnen und verlässt nicht mehr die Einstellungen. Danach geht es mit den Pfeiltasten an derselben Stelle weiter
+* Eine Taste direkt nach dem Öffnen der Auswahl geht nicht mehr verloren
+* Im Story-Editor lässt sich das Namensfeld mit dem Controller wieder verlassen, und Escape beendet dort nur das Schreiben
+
+**Admin**
+* Kommen die Einstellungen nicht an, erscheint kein leeres Formular mehr. Wer das speicherte, überschrieb die echten
+* Eine einzelne verlorene Antwort meldet niemanden mehr ab. Ist die Anmeldung wirklich abgelaufen, steht das da, und halb Geschriebenes ist nach dem Anmelden noch da
+* Kann der Server nicht schreiben, warnt die Seite, statt „Gespeichert.“ zu melden
+* „Speichern“ schickt nur, was geändert wurde. Bisher ging verloren, was inzwischen auf einem anderen Gerät gespeichert worden war
+* Halb Getipptes übersteht „Aktualisieren“ und Antworten, die verspätet eintreffen
+* Nach dem Abmelden steht das Passwort nicht mehr im Feld
+
+**Server** (wirkt erst nach `fly deploy`, siehe [ADMIN.md](ADMIN.md))
+* Die Sperre nach zehn falschen Passwörtern gilt jetzt auch für Anschlüsse mit IPv6. In 0.8.0 stand hier, sie lasse sich nicht mehr umgehen; das stimmte nur für IPv4
+* Hashes der Tagesbesucher fallen nach 60 Tagen auch dann weg, wenn die Statistik aus ist
+* Nach einem Fehler beim Schreiben versucht er es wieder, statt bis zur nächsten Änderung zu warten
+
 ## 0.8.1 – 28. Dezember 2026
 
 * Hals, Hemdkragen und Jacke haben bei allen fünfzehn Figuren glatte Kanten. Aus der Nähe waren sie ausgefranst wie Fell, am deutlichsten bei Söder, Merz, Habeck, Trump und Gysi

@@ -21,7 +21,7 @@
 .lab-line meter::-moz-meter-bar { background: var(--color-gold); border-radius: 0; }
 
 .lab-moves { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
-.lab-move { display: grid; align-content: center; gap: 0.12rem; min-height: 46px; padding: 0.2rem 0.5rem; overflow: hidden; font-family: var(--font-cond); font-weight: 600; font-size: clamp(0.8rem, 1.12vw, 1.06rem); line-height: 1.05; text-align: left; white-space: nowrap; text-overflow: ellipsis; background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 15%, #1c1f27), #14161c); border-top: 3px solid var(--hue); }
+.lab-move { display: grid; align-content: center; gap: 0.12rem; min-height: 46px; padding: 0.2rem 0.5rem; overflow: hidden; font-family: var(--font-cond); font-weight: 600; font-size: clamp(0.8rem, 1.12vw, 1.06rem); line-height: 1.05; text-align: left; background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 15%, #1c1f27), #14161c); border-top: 3px solid var(--hue); }
 .lab-move small { display: flex; align-items: center; gap: 0.45em; font-size: 0.74em; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-mute); }
 .lab-move kbd { display: inline-grid; place-items: center; min-width: 1.55em; height: 1.35em; font: inherit; color: #15171c; background: var(--hue); }
 .lab-move:hover { filter: brightness(1.35); }
@@ -44,7 +44,7 @@
   .lab-play { flex-direction: column; align-items: stretch; gap: 0.4rem; }
   .lab-play .seg { flex-wrap: nowrap; } .lab-play .seg button { flex: 1 1 auto; min-height: 40px; padding-inline: 0.3em; font-size: clamp(0.74rem, 3.3vw, 1.05rem); letter-spacing: 0; }
   .lab-moves { grid-template-columns: repeat(4, minmax(0, 1fr)); height: 13.2rem; }
-  .lab-move { font-size: clamp(0.68rem, 2.9vw, 1rem); padding-inline: 0.35rem; }
+  .lab-move { font-size: clamp(0.64rem, 2.9vw, 1rem); padding-inline: 0.35rem; }
   .lab-knobs { inset: auto calc(var(--safe-r) + 0.5rem) calc(var(--safe-b) + 0.7rem) calc(var(--safe-l) + 0.5rem); width: auto; height: 13.2rem; z-index: 1; background: rgb(13 15 20 / 0.97); }
 }
 /* phones held sideways: the play buttons go up beside the name, so that only two low rows cover the stage */
@@ -53,11 +53,13 @@
   .lab-head .label { font-size: 0.7rem; } .lab-head .title { font-size: 1.25rem; } .lab-note { display: none; }
   .lab-top { top: calc(var(--safe-t) + 0.4rem); right: calc(var(--safe-r) + 0.6rem); } .lab-rate { display: none; }
   .lab-play { position: fixed; top: calc(var(--safe-t) + 0.4rem); right: calc(var(--safe-r) + 8.9rem); flex-direction: column-reverse; align-items: stretch; gap: 0.2rem; }
-  .lab-play .seg, .lab-top.seg { flex-wrap: nowrap; } .lab-play .seg button, .lab-top button { min-height: 38px; padding-inline: 0.6em; font-size: 0.82rem; letter-spacing: 0.01em; }
+  .lab-play .seg, .lab-top.seg { flex-wrap: nowrap; } .lab-play .seg button, .lab-top button { min-width: 2rem; min-height: 38px; padding-inline: 0.6em; font-size: 0.82rem; letter-spacing: 0.01em; }
   .lab-line { padding: 0.12rem 0.5rem; background: rgb(8 9 12 / 0.66); } .lab-line .label { font-size: 0.74rem; min-width: 5.4em; }
   .lab-dock { --gap: 0.5rem; padding-block: 0.3rem calc(var(--safe-b) + 0.35rem); }
   .lab-moves { gap: 3px; }
-  .lab-move { min-height: 38px; padding: 0.1rem 0.35rem; font-size: clamp(0.62rem, 1.52vw, 0.86rem); border-top-width: 2px; }
+  .lab-move { min-height: 38px; padding: 0.1rem 0.3rem; font-size: clamp(0.58rem, 1.52vw, 0.86rem); border-top-width: 2px; }
   .lab-knobs { top: calc(var(--safe-t) + 3.4rem); bottom: calc(var(--safe-b) + 6rem); right: calc(var(--safe-r) + 0.6rem); width: min(19rem, 44vw); }
   .lab-knobs h3 { margin-top: 0.5rem; }
 }
+/* on the smallest phones there is no room for the name beside the play buttons: it stands below them */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) and (max-width: 620px) { .lab-head { top: calc(var(--safe-t) + 4.6rem); width: 60vw; } }
