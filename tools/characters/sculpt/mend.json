@@ -1,6 +1,6 @@
 {
 "pistorius": [
-  {"name": "light tear below the lapel", "view": {"yaw": 20, "pitch": 0, "at": [36, 1115, 40], "mm": 100}, "area": [[4, -16], [8, -16], [14, -22], [15, -26], [10, -25], [5, -20]], "soft": 1, "rims": false},
+  {"name": "light tear below the lapel", "view": {"yaw": 20, "pitch": 0, "at": [36, 1115, 40], "mm": 100}, "area": [[4, -16], [8, -16], [14, -22], [15, -26], [10, -25], [5, -20]], "soft": 1, "rims": 90},
   {"name": "edge across the lapel", "view": {"yaw": 20, "pitch": 0, "at": [36, 1115, 40], "mm": 100}, "area": [[-10, 9], [5, 9], [9, -4], [2, -6], [-7, 3]], "soft": 3},
   {"name": "light dot on the waistcoat", "view": {"yaw": 20, "pitch": 0, "at": [36, 1115, 40], "mm": 100}, "area": [[17, -11], [26, -11], [26, -19], [17, -19]], "soft": 2}
 ],
