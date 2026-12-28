@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { exposeFight } from '@/app/debug';
 import { enableMenuNav, setBack } from '@/app/menuNav';
@@ -13,7 +13,6 @@ import { ComboHints, comboHintsVisible } from '@/components/ComboHints';
 import type { Phase } from '@/game/combat/types';
 import { ULT_COST } from '@/game/combat/constants';
 import { Results } from '@/components/Results';
-import { SkillLabPanel } from '@/components/SkillLabPanel';
 import { TouchControls } from '@/components/touch/TouchControls';
 import { touchHeight } from '@/game/input/touchLayout';
 import { type TrainingFeed, TrainingPanel } from '@/components/TrainingPanel';
@@ -38,6 +37,9 @@ import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
 import { sendStat } from '@/services/feedback';
+
+/** Knows all effects and with them the whole 3D library: not a thing to load before the title. */
+const SkillLabPanel = lazy(() => import('@/components/SkillLabPanel').then((m) => ({ default: m.SkillLabPanel })));
 
 type Status = 'loading' | 'live' | 'over' | 'error';
 type Overlay = 'none' | 'menu' | 'moves' | 'settings';
@@ -180,7 +182,7 @@ function Fight({ config }: { config: FightConfig }) {
       {online && status === 'live' && onlineState.stalled && onlineState.status !== 'peer-left' && <div className="absolute left-1/2 top-[22%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2" role="status">{t('Warte auf Verbindung …')}</div>}
       {online && onlineState.desync && <div className="absolute left-1/2 top-[30%] z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-signal" role="alert">{t('Die Geräte sind nicht mehr synchron. Bitte Raum neu erstellen.')}</div>}
       {status === 'live' && session && training && !paused && !lab && <TrainingPanel session={session} feed={feed} onLab={() => void openLab()} busy={labBusy} />}
-      {status === 'live' && session && lab && <SkillLabPanel session={session} lab={lab} fictional={settings.game.fictional} onClose={closeLab} />}
+      {status === 'live' && session && lab && <Suspense fallback={null}><SkillLabPanel session={session} lab={lab} fictional={settings.game.fictional} onClose={closeLab} /></Suspense>}
       {status === 'live' && !paused && !lab && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
 
       {status === 'loading' && <LoadingCard chars={chars} names={names} arena={arena} progress={progress} title={title} boss={config.rules.boss?.[1]} />}
