@@ -43,6 +43,7 @@ Nachlese: Texte und Fenster, die nicht auf den Bildschirm passten, ein Schlusswo
 * Die Touch-Knöpfe lassen sich auch für die linke Hand anordnen und bleiben, wo man sie hinzieht. Bisher verschwand beim Drehen des Handys, was auf der anderen Seite lag, und auf Handys mit Kerbe sprang der Knopf vom Finger weg. Schon gespeicherte Anordnungen werden umgerechnet
 * Tippen neben ein Fenster schließt es nur. Auf Handys und Tablets drückte es auch den Knopf darunter, zum Beispiel „Aufstellen“
 * Wer die Pause am Controller mit A oder B schließt, tritt danach nicht mehr ungewollt zu
+* Drückt man am Controller direkt nach dem Schließen eines Fensters den nächsten Knopf, zählt er immer. Bisher ging er ab und zu verloren
 * Gehaltenes Escape schaltet die Pause nicht mehr ständig an und aus
 * Aus dem Nachrichtenfeld im Feedback führen die Pfeiltasten weiter zu „Senden“ und zu den Antworten
 * Escape beendet beim Anordnen der Touch-Knöpfe nur das Anordnen und verlässt nicht mehr die Einstellungen. Danach geht es mit den Pfeiltasten an derselben Stelle weiter

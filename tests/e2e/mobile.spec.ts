@@ -45,8 +45,8 @@ test('phone: a fight with touch buttons, several fingers at once', async ({ page
   const held = page.viewportSize()!;
   for (const [width, height] of [[844, 390], [640, 300], [390, 844], [360, 640]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(300);
-    expect(await page.evaluate(() => {
+    // it moves as soon as the page has noticed the turn, which takes a while on a slow computer
+    await expect.poll(() => page.evaluate(() => {
       const line = document.querySelector('[data-testid=combo-hints]')!.getBoundingClientRect(), out: string[] = [];
       if (line.left < 0 || line.right > innerWidth || line.width < 90) out.push(`von ${line.left} bis ${line.right}`);
       for (const e of document.querySelectorAll<HTMLElement>('.touch [data-id]')) {
@@ -55,7 +55,7 @@ test('phone: a fight with touch buttons, several fingers at once', async ({ page
         if (near < b.width / 2) out.push(e.dataset.id!);
       }
       return out;
-    }), `${width} × ${height}`).toEqual([]);
+    }), { message: `${width} × ${height}` }).toEqual([]);
 
     // nothing lies on top of a button: in the browser, whose own bars leave little height, a tap on "Spezial" opened the pause
     expect(await covered(page), `${width} × ${height}`).toEqual([]);

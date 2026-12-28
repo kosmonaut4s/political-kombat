@@ -252,7 +252,8 @@ test('the longest closing word stays on the screen, and nothing of the display i
   expect(await strength('.hud-prompt')).toEqual([0]);
   // on to the film with the winner, at the point where their name and the hint how to leave are shown
   await page.evaluate(() => { const s = (window as unknown as { __fight: { state: { phase: string; pf: number }; tick(m: [number, number]): void } }).__fight; for (let n = 0; n < 600 && (s.state.phase !== 'over' || s.state.pf < 60); n++) s.tick([0, 0]); });
-  expect(await film(page)).toMatchObject({ phase: 'over', finale: true });
+  // it begins with the next picture that is drawn
+  await expect.poll(() => film(page)).toMatchObject({ phase: 'over', finale: true });
   await page.keyboard.press('KeyJ');
   await expect(page.getByTestId('results')).toBeVisible();
   await expect.poll(() => strength('.hud-intro, .hud-skip, .hud-prompt')).toEqual([0, 0, 0, 0]);

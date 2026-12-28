@@ -276,7 +276,8 @@ test('headings keep the dots of their umlauts, with the font of the game and wit
         line.style.cssText = 'display:inline-block;width:1px;height:0'; e.append(line);
         const style = getComputedStyle(e); await document.fonts.load(`italic 800 100px ${style.fontFamily}`); pen.font = `italic 800 100px ${style.fontFamily}`;
         const base = line.getBoundingClientRect().bottom, box = e.getBoundingClientRect(), m = pen.measureText('ÄÖÜ,');
-        if (style.backgroundClip !== 'text' && style.webkitBackgroundClip !== 'text') out.push(`${what}: nicht aus einem Verlauf geschnitten`);
+        // one value for each of the two gradients, or a single one for both: that depends on the browser
+        if (!/^text(, text)*$/.test(style.backgroundClip || style.webkitBackgroundClip)) out.push(`${what}: nicht aus einem Verlauf geschnitten`);
         if (base - m.actualBoundingBoxAscent < box.top - 0.5) out.push(`${what}: oben fehlen ${Math.round(box.top - base + m.actualBoundingBoxAscent)} %`);
         if (base + m.actualBoundingBoxDescent > box.bottom + 0.5) out.push(`${what}: unten fehlen ${Math.round(base + m.actualBoundingBoxDescent - box.bottom)} %`);
       }

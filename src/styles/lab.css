@@ -62,4 +62,7 @@
   .lab-knobs h3 { margin-top: 0.5rem; }
 }
 /* on the smallest phones there is no room for the name beside the play buttons: it stands below them */
-@media (max-height: 480px) and (min-aspect-ratio: 11/10) and (max-width: 620px) { .lab-head { top: calc(var(--safe-t) + 4.6rem); width: 60vw; } }
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) and (max-width: 620px) {
+  .lab-head { top: calc(var(--safe-t) + 4.6rem); width: 60vw; }
+  .lab-move { padding-inline: 0.2rem; } /* the longest name needs it where letters are rounded to whole pixels */
+}

@@ -30,7 +30,7 @@
 
 Die breitere Schrift ist die eigene des Spiels, für den Test auf 128 % gedehnt und als „Arial Narrow“ angemeldet. So breit ist Arial Narrow auf Macs und auf Rechnern mit Office, und die Überschriften nehmen sie, wo es sie gibt. Im Spiel misst `src/app/letters.ts` beim Start, wie breit die Schrift des Geräts wirklich ist.
 
-Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät. Wer online so eingreift, bringt den eigenen Kampf durcheinander; eine Rangliste, die darunter leiden könnte, gibt es nicht.
+Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. 0.8.2 wurde mit zwei Fassungen geprüft: mit Chrome 159 und mit Chrome 153, das Playwright lädt und das auch auf GitHub läuft. Dort werden die Buchstaben auf ganze Bildpunkte gerundet, Texte sind deshalb mal etwas breiter, mal etwas schmaler. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät. Wer online so eingreift, bringt den eigenen Kampf durcheinander; eine Rangliste, die darunter leiden könnte, gibt es nicht.
 
 ## Bewegungsprüfung
 

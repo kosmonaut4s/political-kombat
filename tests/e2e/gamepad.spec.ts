@@ -47,7 +47,9 @@ test('gamepad: from the title through both selections into a fight, pause and re
   const outfit = page.locator('.swatch[aria-pressed=true]'), worn = await outfit.getAttribute('aria-label'), who = await chosen.getAttribute('data-char');
   await press(page, Y); await expect(outfit).not.toHaveAttribute('aria-label', worn!); await expect(chosen).toHaveAttribute('data-char', who!);
   await press(page, X); await expect(page.getByRole('dialog')).toBeVisible();
-  await press(page, B); await expect(page.getByRole('dialog')).toBeHidden(); await expect(chosen).toBeFocused();
+  // the figure has the focus again in the very step in which the window goes: in a picture between the two the menu would take the next button for a first touch and pass over it
+  const back = page.evaluate(() => new Promise<boolean>((done) => { new MutationObserver((_, o) => { if (!document.querySelector('[role=dialog]')) { o.disconnect(); done(!!document.activeElement?.matches('.tile[data-active=true]')); } }).observe(document.body, { childList: true, subtree: true }); }));
+  await press(page, B); await expect(page.getByRole('dialog')).toBeHidden(); expect(await back).toBe(true);
   await press(page, A);
   await expect(select).toHaveAttribute('data-step', '1');
   await expect(chosen).toBeFocused();
