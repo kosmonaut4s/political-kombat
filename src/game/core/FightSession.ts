@@ -292,7 +292,8 @@ export class FightSession {
     this.work = performance.now() - from;
   };
   private picture(now: number) {
-    const ms = Math.min(100, now - this.last);
+    // a picture can have been announced before the moment at which the fight began or went on, when much was to be done in between: time never runs backwards
+    const ms = Math.min(100, Math.max(0, now - this.last));
     this.last = now;
     if (this.lab) { this.lab.aspect = this.gr.aspect; if (this.lab.run(ms / 1000)) this.view.draw(); return; }
     let scale = 1;

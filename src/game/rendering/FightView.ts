@@ -452,7 +452,8 @@ export class FightView {
   }
 
   draw() {
-    this.gr.beginFrame();
+    if (this.gr.lost) return;
+    this.gr.beginFrame(this.scene);
     this.refl?.render(this.gr.gl, this.scene, this.camera.cam, this.arena.floor);
     this.gr.render(this.scene, this.camera.cam, this.post, this.time);
   }

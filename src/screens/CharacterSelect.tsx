@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useDevice } from '@/app/device';
 import { ems, longestWord, roomFor } from '@/app/letters';
 import { marked, setExtra } from '@/app/menuNav';
+import { LostPicture } from '@/components/LostPicture';
 import { MoveList } from '@/components/MoveList';
 import { StatBars } from '@/components/StatBars';
 import { Choice } from '@/components/ui/fields';
@@ -144,6 +145,8 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
       </div>
     );
   };
+  // the choice works without a picture as well
+  const gone = <LostPicture note="Die Auswahl funktioniert trotzdem." className="mb-2" />;
   const grid = (
     <div className="tiles" role="group" aria-label={t('Kandidaten')}>
       {GRID.map((x) => <Tile key={x.id} c={x} name={hudName(x, fictional, t)} active={now.id === x.id} marks={{ p1: picks[0].id === x.id, p2: pair && step === 1 && picks[1].id === x.id }} onHover={() => highlight(x.id)} onPick={() => { if (now.id === x.id) confirm(); else highlight(x.id); }} />)}
@@ -196,18 +199,18 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
         {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{error} {t('Die Auswahl funktioniert trotzdem.')}</p>}
         {wide && pair ? (
           <div className="grid min-h-0 flex-1 grid-cols-[1fr_minmax(20rem,44%)_1fr] low:grid-cols-[1fr_60%_1fr] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
-            <div className="@container min-w-0">{busy[0] && <Spinner />}{caption(0)}</div>
+            <div className="@container min-w-0">{gone}{busy[0] && <Spinner />}{caption(0)}</div>
             <div className="select-column">{grid}<div className="select-room">{sheet}</div></div>
             <div className="@container min-w-0">{step === 1 ? <>{busy[1] && <Spinner right />}{caption(1)}</> : <div className="title text-right text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] text-paper/20">{t('{who} offen', { who: t(mode === 'training' ? 'Partner' : 'Gegner') })}</div>}</div>
           </div>
         ) : wide ? (
           <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.6fr)_minmax(24rem,1fr)] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
-            <div className="@container min-w-0">{busy[0] && <Spinner />}{caption(0)}</div>
+            <div className="@container min-w-0">{gone}{busy[0] && <Spinner />}{caption(0)}</div>
             <div className="select-column">{grid}<div className="select-room">{sheet}</div></div>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 px-3 pb-3">
-            <div className="select-air" style={{ '--air': showB ? '33vh' : '38vh' } as React.CSSProperties} />
+            <div className="select-air" style={{ '--air': showB ? '33vh' : '38vh' } as React.CSSProperties}>{gone}</div>
             <div className="flex items-end justify-between gap-3">{caption(0)}{pair && step === 1 && caption(1)}</div>
             {grid}
             {sheet}

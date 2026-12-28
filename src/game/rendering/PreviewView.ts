@@ -1,4 +1,4 @@
-import { AmbientLight, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, Vector3, type WebGLRenderTarget } from 'three';
+import { AmbientLight, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3 } from 'three';
 import { getCharacter } from '@/game/characters/roster';
 import type { Sound } from '@/game/cinematic/Bout';
 import { IdleController } from '@/game/cinematic/idle';
@@ -8,6 +8,7 @@ import { Steps } from '@/game/cinematic/Steps';
 import { Fx } from '@/game/effects/Fx';
 import { pruneModels } from '@/game/engine/assets';
 import { Rng } from '@/utils/random';
+import { bake, type BakedLight } from './baked';
 import type { GameRenderer } from './GameRenderer';
 import { defaultPost } from './PostPipeline';
 
@@ -38,7 +39,7 @@ export class PreviewView {
   private fog = new Fog('#04050a', 1, 10);
   private o: { sound: Sound; calm: boolean };
   private steps: Steps;
-  private env: WebGLRenderTarget;
+  private env: BakedLight;
   private wall: ShaderMaterial;
   private key: DirectionalLight;
   private rims: [DirectionalLight, DirectionalLight];
@@ -57,10 +58,7 @@ export class PreviewView {
     const card = (color: string, power: number, w: number, h: number, x: number, y: number, z: number) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 1, 0); room.add(m); };
     room.background = new Color('#0b0d12');
     card('#fff1df', 7, 5, 3, 3, 5, 5); card('#6f8fc8', 3, 3, 6, -7, 2, 1); card('#c8784a', 2.4, 3, 6, 7, 2, -1); card('#20242e', 1, 30, 30, 0, -4, 0);
-    const gen = new PMREMGenerator(gr.gl);
-    this.env = gen.fromScene(room, 0.03);
-    gen.dispose();
-    room.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); } });
+    this.env = bake(gr.gl, room, 0.03);
     s.environment = this.env.texture; s.environmentIntensity = 1.05;
     this.key = new DirectionalLight('#fff0dd', 3.6);
     this.rims = [new DirectionalLight('#5a8dff', 5), new DirectionalLight('#ff8a4a', 5)];
@@ -128,7 +126,7 @@ export class PreviewView {
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(0.1, (now - this.last) / 1000), from = performance.now();
+    const dt = Math.min(0.1, Math.max(0, now - this.last) / 1000), from = performance.now();
     this.last = now;
     this.gr.tick(now, this.work);
     this.render(dt);
@@ -187,7 +185,7 @@ export class PreviewView {
     k.position.set(0.6, 3.6, 6.2); k.target.position.set(0, 0.9, 0);
     Object.assign(k.shadow.camera, { left: -wide - 1, right: wide + 1, top: 3, bottom: -2, near: 0.5, far: 14 }); k.shadow.camera.updateProjectionMatrix();
     this.fx.update(dt); this.fx.flush();
-    this.gr.beginFrame();
+    this.gr.beginFrame(this.scene);
     this.gr.render(this.scene, c, { ...defaultPost(), vignette: 0.4, exposure: 1.08 }, t);
   }
 

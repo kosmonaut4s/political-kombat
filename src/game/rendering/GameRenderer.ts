@@ -1,5 +1,6 @@
 import { NoToneMapping, type Object3D, PCFShadowMap, type PerspectiveCamera, SRGBColorSpace, type Scene, type Texture, WebGLRenderer } from 'three';
 import { setTextureLimits } from '@/game/engine/assets';
+import { bakeAgain, current, forgetBaked } from './baked';
 import { defaultPost, type PostParams, PostPipeline } from './PostPipeline';
 import { shared } from './shared';
 import { detectQuality, isSoftware, lowerQuality, PROFILES, type QualityId, type QualityProfile, type QualitySetting } from './quality';
@@ -8,12 +9,17 @@ export interface FrameStats { fps: number; scale: number; quality: QualityId; tr
 
 /**
  * Owns the single WebGL context of the app. All screens (menu, selection, fight) draw through it, so
- * switching screens never recreates the context.
+ * switching screens never recreates the context. Browsers may take it away at any time, phones do so when
+ * another app comes to the front; the scenes stay, and what they need is sent to the chip once more.
  */
 export class GameRenderer {
-  readonly canvas: HTMLCanvasElement;
-  readonly gl: WebGLRenderer;
-  readonly post: PostPipeline;
+  canvas!: HTMLCanvasElement;
+  gl!: WebGLRenderer;
+  post!: PostPipeline;
+  /** The graphics chip has taken the picture away: nothing can be drawn until it gives it back, or until `revive`. */
+  lost = false;
+  /** Everybody who wants to know when that happens and when it is over; `onLost` belongs to whoever draws at the moment. */
+  readonly watchers = new Set<(lost: boolean) => void>();
   quality: QualityProfile;
   setting: QualitySetting = 'AUTO';
   /** called after the active profile changed; scenes rebuild what depends on it */
@@ -23,7 +29,7 @@ export class GameRenderer {
   onResize: (() => void) | null = null;
   private width = 1;
   /** the processor paints; far too slow for anything that nobody has asked for */
-  readonly software: boolean;
+  software: boolean;
   /** height of the picture in CSS pixels */
   height = 1;
   private dynamic = 1;
@@ -38,28 +44,63 @@ export class GameRenderer {
   private stats: FrameStats = { fps: 60, scale: 1, quality: 'LOW', triangles: 0, calls: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
-    this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, alpha: false });
-    this.gl.toneMapping = NoToneMapping;
-    this.gl.outputColorSpace = SRGBColorSpace;
-    this.gl.shadowMap.type = PCFShadowMap;
-    this.gl.info.autoReset = false;
-    this.post = new PostPipeline(this.gl);
+    this.begin(canvas);
     this.quality = PROFILES[detectQuality(this.gl)];
     this.software = isSoftware(this.gl);
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onLost?.(true); });
-    canvas.addEventListener('webglcontextrestored', () => { this.resize(true); this.onLost?.(false); });
+    this.apply(this.quality.id);
+  }
+
+  private ears: AbortController | null = null;
+  /** Throws where there is no graphics chip to be had; then everything is as it was before. */
+  private begin(canvas: HTMLCanvasElement) {
+    const gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, alpha: false });
+    this.canvas = canvas; this.gl = gl;
+    gl.toneMapping = NoToneMapping;
+    gl.outputColorSpace = SRGBColorSpace;
+    gl.shadowMap.type = PCFShadowMap;
+    gl.info.autoReset = false;
+    this.post = new PostPipeline(gl);
+    this.ears?.abort(); const { signal } = this.ears = new AbortController();
+    // without preventDefault the browser never gives the picture back
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lose(); }, { signal });
+    canvas.addEventListener('webglcontextrestored', () => this.recover(), { signal });
+    this.resizeObserver?.disconnect();
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.resize());
       this.resizeObserver.observe(canvas);
     }
-    this.apply(this.quality.id);
+  }
+
+  private tell() { this.onLost?.(this.lost); for (const w of [...this.watchers]) w(this.lost); }
+  private lose() {
+    if (this.lost) return;
+    this.lost = true;
+    // let go of now, while that costs nothing: afterwards these things belong to a chip that is not there any more
+    forgetBaked(); this.post.dispose();
+    this.tell();
+  }
+  /** The chip is back and empty. Models, pictures and shaders go there again when they are drawn next. */
+  private recover() {
+    this.lost = false;
+    this.frameTimes = []; this.work = []; this.cooldown = 1; this.last = 0;
+    this.software = isSoftware(this.gl);
+    bakeAgain(this.gl);
+    // a browser that has given up on the chip lets the processor paint
+    if (this.setting === 'AUTO' && this.software && this.quality.id !== 'LOW') this.apply('LOW'); else this.apply(this.quality.id);
+    this.tell();
+  }
+  /** Goes on with another canvas, which has to be on the page already, where the browser does not give the picture back. Whatever has been drawn so far can be drawn there as well. */
+  revive(canvas: HTMLCanvasElement) {
+    const { gl } = this;
+    this.lose(); this.begin(canvas);
+    gl.dispose();
+    this.recover();
   }
 
   setQuality(s: QualitySetting) {
     this.setting = s;
     this.dynamic = 1; this.before = 0;
-    this.apply(s === 'AUTO' ? detectQuality(this.gl) : s);
+    this.apply(s !== 'AUTO' ? s : this.lost ? this.quality.id : detectQuality(this.gl));
   }
 
   private apply(id: QualityId) {
@@ -76,6 +117,7 @@ export class GameRenderer {
   get aspect(): number { return this.width / this.height; }
 
   resize(force = false) {
+    if (this.lost) return;
     const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight);
     if (!force && w === this.width && h === this.height) return;
     this.width = w;
@@ -150,15 +192,17 @@ export class GameRenderer {
    */
   async upload(textures: Iterable<Texture>) { for (const t of textures) { await new Promise((r) => setTimeout(r, 20)); if (t.image) this.gl.initTexture(t); } }
 
-  beginFrame() { this.gl.info.reset(); }
+  beginFrame(scene?: Scene) { this.gl.info.reset(); if (scene) scene.environment = current(scene.environment); }
 
   render(scene: Scene, camera: PerspectiveCamera, post: PostParams = defaultPost(), time = 0) {
+    if (this.lost) return;
     this.post.render(scene, camera, post, time, this.aspect);
     this.stats.triangles = this.gl.info.render.triangles;
     this.stats.calls = this.gl.info.render.calls;
   }
 
   dispose() {
+    this.ears?.abort();
     this.resizeObserver?.disconnect();
     this.post.dispose();
     this.gl.dispose();

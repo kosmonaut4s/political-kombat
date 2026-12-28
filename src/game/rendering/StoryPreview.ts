@@ -81,7 +81,7 @@ export class StoryPreview {
     cam.position.set(0, y + (close ? 0.02 : 0.13), Math.max(0.8, dist)); this.aim.set(0, y, 0); cam.lookAt(this.aim);
     cam.setViewOffset(host.width, host.height, portrait ? 0 : host.left + host.width / 2 - (r.left + r.width / 2), portrait ? 0 : host.top + host.height / 2 - (r.top + r.height / 2), host.width, host.height);
     if (who) { who.heading = portrait ? 0.08 : this.angle; who.update(dt, this.time, [who]); }
-    gr.beginFrame(); gr.render(this.scene, cam, this.post, this.time);
+    gr.beginFrame(this.scene); gr.render(this.scene, cam, this.post, this.time);
   }
 
   portrait(): string {

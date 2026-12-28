@@ -1,9 +1,10 @@
 import {
   AdditiveBlending, BackSide, BoxGeometry, type BufferGeometry, CanvasTexture, Color, type ColorRepresentation, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute,
-  InstancedBufferGeometry, InstancedMesh, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type MeshStandardMaterialParameters, NormalBlending, Object3D, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, type Texture, Vector2, Vector3, type WebGLRenderer,
+  InstancedBufferGeometry, InstancedMesh, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type MeshStandardMaterialParameters, NormalBlending, Object3D, PlaneGeometry, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, type Texture, Vector2, Vector3, type WebGLRenderer,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loadTexture, releaseTexture } from '@/game/engine/assets';
+import { bake } from '@/game/rendering/baked';
 import { Rng } from '@/utils/random';
 import { outline, SEATED, spectator, STANDING } from './kitPeople';
 
@@ -166,23 +167,17 @@ export function skyDome(d: Disposer, map: Texture, gain = 1, turn = 0): Sky {
   return { mesh, uniforms };
 }
 
-/** Bakes image-based lighting from a small stand-in scene (sky plus bright cards). */
+/** Bakes image-based lighting from a small stand-in scene (sky plus bright cards), whose shapes and materials belong to it alone. */
 export function bakeEnvironment(d: Disposer, r: WebGLRenderer, fill: (s: Scene) => void): Texture {
   const s = new Scene();
   fill(s);
-  const gen = new PMREMGenerator(r);
-  const rt = gen.fromScene(s, 0.02, 0.1, 200);
-  gen.dispose();
-  s.traverse((o) => { const x = o as Mesh; if (x.isMesh && x.userData.temporary) { x.geometry.dispose(); (x.material as Material).dispose(); } });
-  d.add(rt);
-  return rt.texture;
+  return d.add(bake(r, s, 0.02, 200)).texture;
 }
 /** Bright rectangle for `bakeEnvironment`, facing the origin. */
 export function card(color: ColorRepresentation, power: number, w: number, h: number, x: number, y: number, z: number): Mesh {
   const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: DoubleSide }));
   m.position.set(x, y, z);
   m.lookAt(0, 1, 0);
-  m.userData.temporary = true;
   return m;
 }
 

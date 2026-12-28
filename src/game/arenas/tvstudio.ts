@@ -227,7 +227,7 @@ export const create: ArenaFactory = async ({ renderer, q, reflection }) => {
 
   const environment = bakeEnvironment(d, renderer, (s) => {
     const shellM = new Mesh(new SphereGeometry(40, 16, 10), d.add(new ShaderMaterial({ side: 1, vertexShader: 'varying float vY; void main(){ vY = normalize( position ).y; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying float vY; void main(){ gl_FragColor = vec4( mix( vec3( 0.03, 0.025, 0.045 ), vec3( 0.12, 0.11, 0.17 ), smoothstep( -0.3, 0.9, vY ) ), 1.0 ); }' })));
-    shellM.userData.temporary = true; s.add(shellM);
+    s.add(shellM);
     s.add(card(MAGENTA, 6, 9, 6, -9, 4, -12), card(CYAN, 5, 9, 6, 9, 4, -12), card('#ffffff', 10, 6, 1.4, 0, 9, 3), card('#ffffff', 6, 2, 3, -9, 5, 9), card('#ffb0d4', 4, 5, 2, 9, 7, 6));
   });
 

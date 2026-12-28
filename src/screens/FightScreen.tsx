@@ -5,10 +5,11 @@ import { ems, roomFor } from '@/app/letters';
 import { addBack, enableMenuNav } from '@/app/menuNav';
 import { isTouch } from '@/app/platform';
 import { cinematics } from '@/app/liveMenu';
-import { getRenderer, showStage } from '@/app/stage';
+import { getRenderer, showStage, useStage } from '@/app/stage';
 import { Hud } from '@/components/hud/Hud';
 import { HudController, type MatchStats } from '@/components/hud/HudController';
 import { LoadingCard } from '@/components/LoadingCard';
+import { LostPicture } from '@/components/LostPicture';
 import { MoveList, useKeyLabels } from '@/components/MoveList';
 import { ComboHints, comboHintsVisible } from '@/components/ComboHints';
 import type { Phase } from '@/game/combat/types';
@@ -140,15 +141,16 @@ function Fight({ config }: { config: FightConfig }) {
   const cutOff = online && status !== 'over' && (onlineState.error === 'version' || (onlineState.status === 'peer-left' && !alone));
 
   // ------------------------------------------------ pause
-  const menuOpen = overlay !== 'none' && status === 'live', paused = menuOpen && !online;
+  // without a picture nobody can fight; online the other side can, so there the match goes on
+  const { lost: dark, late: stuck } = useStage(), menuOpen = overlay !== 'none' && status === 'live', paused = (menuOpen || dark) && !online;
   // layout effects: the keys must work from the first picture on, and never for two screens at once
   useLayoutEffect(() => {
     if (!session || status !== 'live') return;
     session.setPaused(paused);
     // the skill lab is a panel with buttons and keys of its own; online the fight runs on behind the menu
-    input.listening = !menuOpen && !lab && !cutOff;
-    enableMenuNav(menuOpen || !!lab || cutOff);
-  }, [paused, menuOpen, session, status, lab, cutOff]);
+    input.listening = !menuOpen && !lab && !cutOff && !stuck;
+    enableMenuNav(menuOpen || !!lab || cutOff || stuck);
+  }, [paused, menuOpen, session, status, lab, cutOff, stuck]);
   const openLab = async () => { if (!session || labBusy) return; setLabBusy(true); try { setLab(await session.openLab(isTouch())); } finally { setLabBusy(false); } };
   const closeLab = useCallback(() => { session?.closeLab(); setLab(null); }, [session]);
   useLayoutEffect(() => {
@@ -229,6 +231,7 @@ function Fight({ config }: { config: FightConfig }) {
           </div>
         </div>
       )}
+      {(stuck || !menuOpen) && <LostPicture modal note={online ? 'Der Kampf läuft weiter.' : status === 'live' ? 'Der Kampf ist angehalten.' : ''} className="absolute left-1/2 top-[34%] z-30 -translate-x-1/2" />}
       {paused && overlay === 'moves' && <Modal title={names[0]} onClose={() => setOverlay('menu')}><MoveList c={chars[0]} device={device} /></Modal>}
       {paused && overlay === 'settings' && <Modal title="Einstellungen" wide onClose={() => setOverlay('menu')}><p className="mb-3 text-[0.9rem] text-mute">{t('Schatten, Spiegelungen und Texturen wechseln erst beim nächsten Kampf.')}</p><SettingsPanel /></Modal>}
     </main>

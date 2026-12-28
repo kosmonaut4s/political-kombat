@@ -151,11 +151,12 @@ export class Theatre {
 
   draw() {
     const { gr, post } = this;
+    if (gr.lost) return;
     post.fade = 1 - (1 - this.fade) * (1 - this.director.veil);
     // a dark stage is dark all over, the sky included
     post.exposure = this.basePost.exposure * (0.3 + 0.7 * Math.min(1, this.env.light * 1.7));
     post.blur = this.blur; post.focus = this.director.focus;
-    gr.beginFrame();
+    gr.beginFrame(this.scene);
     this.refl?.render(gr.gl, this.scene, this.director.cam, this.arena.floor);
     gr.render(this.scene, this.director.cam, post, this.time);
   }
