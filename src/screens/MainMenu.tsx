@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { cinematics, useLiveMenu } from '@/app/liveMenu';
 import { canFullscreen, toggleFullscreen } from '@/app/platform';
@@ -6,7 +6,7 @@ import { Backdrop } from '@/components/ui/Backdrop';
 import { Icon } from '@/components/ui/Icons';
 import { HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
-import { MenuHud, type MenuHudFx } from '@/components/ui/MenuHud';
+import type { MenuHudFx } from '@/components/ui/MenuHud';
 import { assetUrl } from '@/services/assetUrl';
 import { StageCaption } from '@/components/ui/StageCaption';
 import type { Mood } from '@/game/cinematic/MenuStage';
@@ -17,6 +17,10 @@ import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 import { fetchConfig, sendStat, type GameConfig } from '@/services/feedback';
 import { LOGO_TAPS_NEEDED, nextLogoTapCount } from '@/app/logoTap';
+
+/** Brings the whole 3D library with it, so it comes after the menu. Without it the bar is drawn by the style sheet. */
+const plain = { default: () => null };
+const MenuHud = lazy(() => import('@/components/ui/MenuHud').then((m) => (m?.MenuHud ? { default: m.MenuHud } : plain), () => plain));
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
@@ -134,7 +138,7 @@ export function MainMenu() {
             <span className="title name">{m.name}</span>
           </button>
         ))}
-        <MenuHud navRef={navRef} sel={sel} reduced={reduced} fxRef={fxRef} />
+        {!opening && <Suspense fallback={null}><MenuHud navRef={navRef} sel={sel} reduced={reduced} fxRef={fxRef} /></Suspense>}
       </nav>
       <div className="menu-under">
         <footer className="menu-footer">

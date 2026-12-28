@@ -2,13 +2,16 @@ import { useEffect, useRef } from 'react';
 import * as T from 'three';
 
 /**
- * The 3D menu bar from Papa's Meshy HUD prototype (political-kombat-hud.mjs,
+ * The 3D menu bar after a supplied prototype (political-kombat-hud.mjs,
  * 2026-12-27), rebuilt on the project's own three.js: extruded slanted
  * plates behind the real buttons, intro sweep, selection heat trail, and
  * the FIGHT shockwave with rings, flares and sparks. The buttons stay real
  * DOM buttons (mouse, touch, keyboard, gamepad, screen readers); this
  * canvas only paints behind/above them and never takes input. Without
- * WebGL2 it stays empty and the CSS bar underneath carries the menu.
+ * WebGL2 there is none and the CSS bar underneath carries the menu.
+ *
+ * This file brings three.js with it: import it lazily, or the title has to
+ * wait for the whole 3D library.
  */
 export interface MenuHudFx { press(i: number): void; transfer(from: number, to: number): void; schedule(): void }
 
@@ -63,17 +66,20 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
   reduced: boolean;
   fxRef: React.RefObject<MenuHudFx | null>;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const state = useRef({ sel, reduced });
   state.current = { sel, reduced };
 
   useEffect(() => {
-    const canvas = canvasRef.current, nav = navRef.current;
-    if (!canvas || !nav) return;
+    const nav = navRef.current;
+    if (!nav) return;
     const buttons = [...nav.querySelectorAll<HTMLButtonElement>('.menu-row')];
     if (!buttons.length) return;
+    // a canvas of its own each time: one whose context has been given back can never be drawn on again
+    const canvas = document.createElement('canvas');
+    canvas.className = 'menu-hud-canvas'; canvas.setAttribute('aria-hidden', 'true');
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
     if (!gl) return; // CSS bar carries the menu
+    nav.append(canvas);
     nav.classList.add('menu-hud-on');
     const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
     renderer.outputColorSpace = T.SRGBColorSpace; renderer.setClearColor(0, 0);
@@ -135,7 +141,7 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
       const s = new C(); pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return s;
     };
     function layout() {
-      const r = canvas!.getBoundingClientRect(); W = r.width; H = r.height;
+      const r = canvas.getBoundingClientRect(); W = r.width; H = r.height;
       if (W < 1 || H < 1) return;
       renderer.setPixelRatio(Math.min(1.6, devicePixelRatio || 1));
       renderer.setSize(W, H, false); camera.right = W; camera.bottom = -H; camera.updateProjectionMatrix();
@@ -144,8 +150,8 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
         // in with a -26px transform, and a rect measured mid-animation would
         // park every plate 26px left of its label for good (0.7.5 phone menu)
         const p = plates[i];
-        p.x = b.offsetLeft - canvas!.offsetLeft + b.offsetWidth / 2;
-        p.y = -(b.offsetTop - canvas!.offsetTop + b.offsetHeight / 2);
+        p.x = b.offsetLeft - canvas.offsetLeft + b.offsetWidth / 2;
+        p.y = -(b.offsetTop - canvas.offsetTop + b.offsetHeight / 2);
         p.w = b.offsetWidth; p.h = b.offsetHeight;
         const s = path(corners(p.w - 2.4, p.h - 2.4), T.Shape);
         const e = path(corners(p.w - 2, p.h - 2), T.Shape); e.holes.push(path(corners(p.w - 2, p.h - 2, 1.4).reverse(), T.Path));
@@ -303,11 +309,13 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
       });
       [darkMap, hotMap, rimMap, glintMap].forEach((t) => t.dispose());
       renderer.dispose();
+      // browsers allow only a few contexts at a time, and every visit to the menu takes one
+      renderer.forceContextLoss(); canvas.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { fxRef.current?.schedule(); }, [sel, reduced, fxRef]);
 
-  return <canvas ref={canvasRef} className="menu-hud-canvas" aria-hidden="true" />;
+  return null;
 }
