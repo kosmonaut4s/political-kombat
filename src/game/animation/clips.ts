@@ -193,9 +193,9 @@ const ATTACKS: Record<string, ClipFn | Blow> = {
       [t.T, {}],
     ];
   },
+  // it begins in the middle of a guard: by way of the stance the hips would go forward for one picture and back again
   counter: (t) => [
-    [0, {}],
-    [t.s, { hipYaw: -58, hipZ: -0.08, hipY: -0.12, spP: 2, lhX: 0.02, lhY: 0.0, lhZ: 0.46, lEl: 0.3, lRoll: -20, lWr: -62, lFist: 0, rhX: -0.2, rhY: -0.34, rhZ: 0.06, rEl: 0.35, rRoll: -60, rFist: 0, hdP: 2 }, 'out'],
+    [0, { hipYaw: -58, hipZ: -0.08, hipY: -0.12, spP: 2, lhX: 0.02, lhY: 0.0, lhZ: 0.46, lEl: 0.3, lRoll: -20, lWr: -62, lFist: 0, rhX: -0.2, rhY: -0.34, rhZ: 0.06, rEl: 0.35, rRoll: -60, rFist: 0, hdP: 2 }],
     [t.s + t.a, { hipYaw: -60, hipZ: -0.09, hipY: -0.13, spP: 1, lhX: 0.03, lhY: 0.02, lhZ: 0.45, lEl: 0.3, lRoll: -20, lWr: -62, lFist: 0, rhX: -0.2, rhY: -0.34, rhZ: 0.05, rEl: 0.35, rRoll: -60, rFist: 0, hdP: 2 }],
     [t.T, {}],
   ],

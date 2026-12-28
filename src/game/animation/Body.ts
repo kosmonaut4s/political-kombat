@@ -288,7 +288,9 @@ export class Body implements Lead {
     this.anim.lag = feet.lag / rig.scale;
     const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, thrown: this.thrown, gaze, near: dist, look: i.look === undefined ? null : this.regard(i, i.look) });
 
-    group.position.set(this.x + shake + xf.x, this.y + xf.y, this.z + xf.z);
+    // the stop shakes the picture of somebody who has been kicked, not the place where the other one feels them: the bent leg that lies there would throw its knee about
+    const kicked = !!this.foe?.limb?.startsWith('foot'), felt = kicked ? 0 : shake;
+    group.position.set(this.x + felt + xf.x, this.y + xf.y, this.z + xf.z);
     root.rotation.set(0, this.yaw + xf.yaw, 0);
     root.position.set(0, 0, 0);
     if (xf.pitch) {
@@ -307,7 +309,7 @@ export class Body implements Lead {
     rig.floor = level ? -(this.y + xf.y) : -Infinity;
     rig.ground = plain ? feet : null;
     if (!plain) feet.reset();
-    feet.x = this.x + shake + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
+    feet.x = this.x + felt + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
     if (i.scene) this.stroll(feet, jump, dt); else this.trod.known = false;
     feet.paces = this.anim.paces; feet.falls = !i.scene && (f.state === 'LAUNCHED' || f.state === 'KNOCKDOWN');
@@ -353,7 +355,8 @@ export class Body implements Lead {
       }
     }
     for (const s of SIDES) { slack.reached('hand', s, rig.arms[s].wrist, this.push[`hand_${s}`]); slack.reached('foot', s, rig.legs[s].ankle, this.push[`foot_${s}`]); }
-    group.updateMatrixWorld(true);
+    group.position.x += shake - felt; group.updateMatrixWorld(true);
+    if (kicked) root.matrixWorld.copy(slack.place);
     for (const s of SIDES) {
       this.tip[`hand_${s}`].copy(this.joint(`hand_${s}`, p0)).sub(this.joint(`lowerarm_${s}`, p1)).setLength(0.075 * rig.scale);
       this.tip[`foot_${s}`].copy(this.joint(`foot_${s}`, p0)).sub(this.joint(`calf_${s}`, p1)).setLength(0.06 * rig.scale);

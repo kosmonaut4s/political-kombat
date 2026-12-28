@@ -18,4 +18,12 @@ describe('legs in a blow', () => {
   it('the leg of a sweep comes round without a kink', () => {
     for (const id of ['soeder', 'habeck']) expect(worst('quiver', [id, 'merkel'], 'dhk', (f) => /calf|foot/.test(f.part ?? '')), id).toBeLessThan(3);
   });
+  // the counter used to begin with the stance although it always comes out of a guard, and the hips went there and back in two pictures
+  it('hips and trunk go straight from the guard into a counter', () => {
+    for (const [id, foe] of [['weidel', 'wagenknecht'], ['putin', 'merz'], ['wagenknecht', 'putin']] as const) expect(worst('quiver', [id, foe], 'parry', (f) => f.figure === foe && f.where.endsWith('counter')), foe).toBeLessThan(2);
+  });
+  // the body it lies against shakes while the picture stands still, and a bent knee makes several centimetres out of one
+  it('a leg that has landed does not throw its knee about', () => {
+    for (const [id, foe] of [['zelensky', 'scholz'], ['lauterbach', 'merkel']] as const) expect(worst('quiver', [id, foe], 'hits lk', (f) => f.figure === id && f.where.endsWith('lk')), id).toBeLessThan(4.3);
+  });
 });
