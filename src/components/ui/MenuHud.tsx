@@ -140,8 +140,13 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
       renderer.setPixelRatio(Math.min(1.6, devicePixelRatio || 1));
       renderer.setSize(W, H, false); camera.right = W; camera.bottom = -H; camera.updateProjectionMatrix();
       buttons.forEach((b, i) => {
-        const d = b.getBoundingClientRect(), p = plates[i];
-        p.x = d.left - r.left + d.width / 2; p.y = -(d.top - r.top + d.height / 2); p.w = d.width; p.h = d.height;
+        // offset* (layout box), not getBoundingClientRect: the buttons slide
+        // in with a -26px transform, and a rect measured mid-animation would
+        // park every plate 26px left of its label for good (0.7.5 phone menu)
+        const p = plates[i];
+        p.x = b.offsetLeft - canvas!.offsetLeft + b.offsetWidth / 2;
+        p.y = -(b.offsetTop - canvas!.offsetTop + b.offsetHeight / 2);
+        p.w = b.offsetWidth; p.h = b.offsetHeight;
         const s = path(corners(p.w - 2.4, p.h - 2.4), T.Shape);
         const e = path(corners(p.w - 2, p.h - 2), T.Shape); e.holes.push(path(corners(p.w - 2, p.h - 2, 1.4).reverse(), T.Path));
         const body = new T.ExtrudeGeometry(s, { depth: 4, bevelThickness: 1, bevelSize: 1, bevelSegments: 1, steps: 1 });
@@ -282,8 +287,10 @@ export function MenuHud({ navRef, sel, reduced, fxRef }: {
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
     layout();
+    const settle = setTimeout(layout, 900); // once the slide-in has finished
     return () => {
       disposed = true; fxRef.current = null;
+      clearTimeout(settle);
       observer.disconnect();
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);

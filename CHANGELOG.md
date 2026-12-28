@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.6
+
+- Hauptmenü: Beschriftungen sitzen jetzt genau mittig in ihren schrägen Platten. Die 3D-Platten wurden während der Einfahr-Animation vermessen und blieben dadurch 26px links von den Texten stehen.
+
 ## 0.7.5
 
 - Hauptmenü Handy: Beschriftungen passen wieder in die schrägen Platten (Seitenabstand, etwas kleinere, weiterhin fette Schrift, breitere Spalten für lange Namen).
