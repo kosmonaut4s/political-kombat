@@ -133,7 +133,7 @@ export const floods: ThingMaker = (w) => {
   const glass = w.d.add(w.paint('white').clone()); glass.emissive.set('#ffe2b4'); glass.emissiveIntensity = 5;
   for (const [x, z] of spots) { const f = new Group(), p = w.mesh(new PlaneGeometry(0.25, 0.15), glass, false); f.add(set(p, 0, 0.215, 0.115, -0.45)); set(f, x, 0, z, 0, Math.atan2(-x, -z)); g.add(f); }
   g.add(set4.mesh); let k = 1;
-  return { object: g, set: (v) => { k = v; glass.emissiveIntensity = 5 * v; }, update(_, __, stage) { for (const [i, [x, z]] of spots.entries()) set4.aim(i, [x * 0.97, 0.24, z * 0.97], dir.set(-x, 1.15, -z).normalize(), warm, 0.3 * k); set4.commit(); stage.fx.lamp(warm, g.position.x, 2.0, g.position.z + 1.9, 15 * k); } };
+  return { object: g, set: (v) => { k = v; glass.emissiveIntensity = 5 * v; }, update(_, __, stage) { for (const [i, [x, z]] of spots.entries()) set4.aim(i, [x * 0.97, 0.24, z * 0.97], dir.set(-x, 1.15, -z).normalize(), warm, 0.3 * k); set4.commit(); /* from well in front: whoever steps between the lamps and what they shine at must not burn out */ stage.fx.lamp(warm, g.position.x, 2.6, g.position.z + 5, 46 * k); } };
 };
 
 /** What the wind takes along: hats, and signs that say who is responsible. `set` is how much of a storm it is. */

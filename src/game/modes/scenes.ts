@@ -147,7 +147,7 @@ const delivery: ScenePlan = {
     ] },
     { rest: 2.8, cues: [
       show(0, 'rival'), walk(0, 'rival', [[3.4, -4.4], [1.35, -2.7]], -46), look(0, 'rival', 'camera'), ride(0, 4.9, cam([2.6, 1.1, -4.4], -8, 4, 4.8, 2.6), cam([1.7, 1.15, -3.4], 6, 4, 3.4, 2.2)),
-      ride(4.9, 2.8, cam([0, -0.06, 0], 10, 2, 1.25, 0.85, { of: 'rival' }), cam([0, -0.04, 0], 2, 2, 1.0, 0.7, { of: 'rival' })), smile(4.9, 'rival', 0.8), act(5.3, 'rival', 'laugh', { seconds: 2.6 }),
+      ride(4.9, 2.8, cam([0, -0.24, 0], 10, 2, 1.7, 1.2, { of: 'rival' }), cam([0, -0.28, 0], 2, 2, 1.55, 1.1, { of: 'rival' })), smile(4.9, 'rival', 0.8), act(5.3, 'rival', 'laugh', { seconds: 2.6 }),
       walk(5.6, 'hero', [[-1.05, -2.1]], 70), look(7.8, 'rival', 'hero'), ride(7.7, 4.6, cam([0.1, 1.1, -2.6], -18, 5, 5.2, 2.6), cam([0.1, 1.15, -2.6], -6, 4, 4.0, 2.3)), act(8.9, 'rival', 'strong', { seconds: 2.4 }),
     ] },
   ],
