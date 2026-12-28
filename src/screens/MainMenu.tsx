@@ -138,9 +138,9 @@ export function MainMenu() {
       </nav>
       <div className="menu-under">
         <footer className="menu-footer">
-          <span>{announce || t('Fiktive politische Satire')}</span>
+          <span className={announce ? 'menu-announce' : 'menu-satire'}>{announce || t('Fiktive politische Satire')}</span>
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
-          <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
+          <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
         </footer>
         <HintBar className="menu-hints" />

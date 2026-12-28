@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.4
+
+- Hauptmenü auf dem Handy (Querformat): schlankere Menüleiste, größere und fettere Beschriftungen, kleinere Eck-Buttons, ruhigere Fußzeile (nur Feedback und Version, keine Hinweis-Pillen). PC-Ansicht unverändert.
+
 ## 0.7.3
 
 - Versteckter Admin-Zugang aus dem Hauptmenü: fünf schnelle Tipper/Klicks auf das Logo oben links öffnen #/admin (ohne sichtbaren Hinweis, Zähler startet nach einer Pause neu; mit Tastatur/Gamepad über den Logo-Fokus und Enter/A).
