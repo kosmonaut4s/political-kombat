@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELLS, CHUNK, type Chunk, fromGrid, type Solid } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
-import { BODY, createMover, move, type Mover, SPEED, type Wish } from '@/world/core/mover';
+import { BODY, createMover, floor, move, type Mover, SPEED, type Wish } from '@/world/core/mover';
 import { Trace } from '@/world/core/Trace';
 import { TEST_START, testChunk, testHeight } from '@/world/stream/testArea';
 
@@ -115,6 +115,25 @@ describe('up and down', () => {
     expect(top).toBeLessThan(14);
     const mild = place([], (x) => x * 0.5), m = createMover(100, 50, 120); move(m, JUMP, mild); expect(m.vy).toBeGreaterThan(5);
   });
+  it('whoever has come to the foot of a steep hill can go back, wherever it lies', () => {
+    const fall = (v: number) => (v > 125 ? (v - 125) * 2.4 : (125 - v) * 0.1);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i < 12; i++) {
+      const g = place([], (x, z) => 60 + fall(dx ? (dx > 0 ? x : 250 - x) : dz > 0 ? z : 250 - z)), m = createMover(125 - dx * (6 + i * 0.013), 0, 125 - dz * (6 + i * 0.013)); m.y = g.height(m.x, m.z)!;
+      run(g, m, go(dx, dz, i % 2 > 0), 6); const x = m.x, z = m.z;
+      expect(Math.abs((m.x - 125) * dx + (m.z - 125) * dz)).toBeLessThan(0.4);
+      run(g, m, go(-dx, -dz), 2); expect(Math.hypot(m.x - x, m.z - z), `${dx} ${dz} ${i}`).toBeGreaterThan(3);
+    }
+  });
+  it('nobody is thrown through a wall who jumps in a narrow corner below a low ceiling', () => {
+    const turned = (x: number, z: number, w: number, d: number, a: number, top: number): Solid => ({ ring: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([p, q]) => [x + (p * Math.cos(a) - q * Math.sin(a)) / 2, z + (p * Math.sin(a) + q * Math.cos(a)) / 2]), base: 0, top });
+    let most = 0;
+    for (const a of [0.6, 0.785, 0.9]) for (let i = 0; i < 60; i++) {
+      const g = place([box(120, 120, 14, 10, 8, 2.3), box(120, 115.2, 14, 0.4, 2.3), turned(120.4, 116.5, 2, 1.4, a, 0.7)]), m = createMover(117 + (i % 10) * 0.7, 0, 119 + Math.floor(i / 10) * 0.4);
+      let was = { ...m };
+      for (let n = 0; n < 360; n++) { const t = i * 0.7 + Math.floor(n / 40) * 2.1; move(m, { x: Math.sin(t) * 0.6 + (120.4 - m.x) * 0.5, z: -1 + Math.cos(t) * 0.5, run: i % 2 > 0, jump: true }, g); most = Math.max(most, Math.hypot(m.x - was.x, m.z - was.z)); was = { ...m }; }
+    }
+    expect(most).toBeLessThan(SPEED.run / 60 + 0.05);
+  });
   it('whoever would have to stand up into a beam stays in front of it', () => {
     // a step, and a slope, below a beam that leaves room for somebody who stands lower
     const beam = box(120, 112, 6, 4, 4, 1.95), ways = [place([beam, box(120, 111, 6, 6, 0.2)]), place([box(120, 112, 6, 4, 14, 12.1)], (_, z) => Math.max(10, 10 + (116 - z) * 0.1))];
@@ -157,6 +176,21 @@ describe('the picture between two steps', () => {
       for (let i = 1; i < f.length; i++) { const d = (f[i].shown - f[i - 1].shown) * sign; expect(d).toBeGreaterThan(-1e-6); expect(d).toBeLessThan(0.09); }
       expect(f.at(-1)!.shown).toBeCloseTo(sign > 0 ? 1.8 : 0, 2);
     }
+  });
+  it('does not leap either when somebody jumps onto something or comes down on stairs', () => {
+    const g = place([...Array.from({ length: 5 }, (_, i) => box(120, 118 - i * 0.6, 4, 0.6, 0.3 * (i + 1))), box(120, 111.3, 4, 8, 1.8), box(130, 116, 4, 4, 0.9)]);
+    let most = 0, off = 0;
+    for (const fast of [false, true]) for (const [x, z, dir] of [[130, 121.5, -1], [120, 121, -1], [120, 113.5, 1]]) for (let at = 0; at < 90; at++) {
+      const m = createMover(x, floor(g, x, 2, z)!, z), t = new Trace(m); let was = m.y;
+      for (let n = 0; n < 260; n++) {
+        t.step({ x: 0, z: dir, run: fast, jump: n === at }, g);
+        const { shown, y } = t.at(1, 1 / 60), own = m.grounded ? 0 : m.vy / 60, rise = shown - was;
+        // what the own speed does not explain
+        most = Math.max(most, rise - Math.max(0, own), own - rise - (m.grounded ? 0.16 : 0)); off = Math.max(off, Math.abs(shown - y)); was = shown;
+      }
+      expect(Math.abs(was - m.y)).toBeLessThan(0.06);
+    }
+    expect(most).toBeLessThan(0.15); expect(off).toBeLessThan(0.75);
   });
   it('stays on the ground of a slope, however steep it is and however fast somebody runs down', () => {
     const f = film(place([], (x) => 300 - x * 2.4), createMover(60, 156, 120), go(1, 0, true), 3);

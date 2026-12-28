@@ -23,6 +23,15 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * „BlackRock-Strike“ heißt „Schwarzfels-Schlag“, weil der Name eine geschützte Firmenmarke ist.
 * Statt des Drachen-Emblems gibt es ein eigenes Zeichen, weil der Drache im Kreis zu „Mortal Kombat“ gehört.
 
+## World Engine (Testfläche unter `#/berlin`)
+
+* Die Umgebung ist erfunden. Echte Berliner Daten, Menüeintrag, Mitspieler und Figuren am Weg fehlen noch.
+* Füße passen sich einem Hang nicht an, sie stehen dort zum Teil in der Luft oder im Boden.
+* Mit eigenen Augen (Taste V) ist der eigene Körper nicht zu sehen.
+* Die Tasten der Welt sind fest und stehen nicht in der Tastenbelegung. Auf Controllern ohne Standardbelegung dreht der rechte Stick die Kamera nicht.
+* Wer in eine Grube gerät, die auf allen Seiten steiler als 50 Grad ist, kommt nicht wieder heraus. Auf der Testfläche gibt es keine.
+* Auf echten Handys und mit echten Controllern ist die Welt noch nicht ausprobiert.
+
 ## Darstellung
 
 * Verschränkte Arme, Hände an der Hüfte und Merkels Raute sind gezeichnete Haltungen, die für alle Figuren gleich sind: Mal bleibt zwischen Hand und Stoff ein Spalt, mal drückt die Hand bis zu 5 cm hinein. Wagenknechts linke Hand schwebt bei verschränkten Armen rund 5 cm vor dem anderen Arm. Eine Anpassung je Figur kommt mit 0.6.0.

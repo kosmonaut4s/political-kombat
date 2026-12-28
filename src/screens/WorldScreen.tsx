@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { exposeWorld } from '@/app/debug';
 import { useDevice } from '@/app/device';
@@ -37,14 +37,9 @@ export function WorldScreen() {
       try {
         const [gr, { WorldSession }, { TEST_START, testChunk }] = await Promise.all([getRenderer(), import('@/world/WorldSession'), import('@/world/stream/testArea')]);
         if (gone) return;
-        const giveBack = gr.lend(), had = gr.quality.id;
+        const giveBack = gr.lend();
         gr.onQuality = null; gr.onResize = null; gr.onLost = (lost) => showStage(!lost);
-        end = () => {
-          gr.onQuality = gr.onLost = null;
-          // if the world was too much for the device, a fight is not for that
-          if (gr.setting === 'AUTO' && gr.quality.id !== had) gr.setQuality('AUTO');
-          giveBack();
-        };
+        end = () => { gr.onQuality = gr.onLost = null; giveBack(); };
         gr.resize(true);
         const s = await WorldSession.open(gr, {
           hero: avatarConfig(useStoryAvatar.getState().avatar), source: testChunk, start: TEST_START, area: area.current!,
@@ -63,6 +58,8 @@ export function WorldScreen() {
     return () => clearInterval(n);
   }, [ready, showFps]);
 
+  // a second finger never makes a click while the first one walks
+  const act = () => world.current?.give('use'), USE = { onClick: act, onPointerDown: (e: PointerEvent) => { if (!e.isPrimary) act(); } };
   const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? 'X / □' : 'E';
   return (
     <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : ready ? 'live' : 'loading'}>
@@ -74,8 +71,8 @@ export function WorldScreen() {
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{t('Testfläche')}</span>
         </header>
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4" aria-live="polite">
-          {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} onClick={() => world.current?.give('use')}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
-            : thing && <button type="button" className="btn pointer-events-auto" data-testid="world-use" onClick={() => world.current?.give('use')}>{use && <kbd className="key">{use}</kbd>}{t('{thing} ansehen', { thing: t(thing.title) })}</button>}
+          {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
+            : thing && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{t('{thing} ansehen', { thing: t(thing.title) })}</button>}
         </div>
         {touch ? (
           <div className="absolute right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)] flex gap-3">

@@ -3,8 +3,8 @@ import type { Ground } from '../core/Ground';
 import { SPEED } from '../core/mover';
 
 export type Perspective = 'third' | 'first';
-/** Room the camera needs on every side: more than its near plane, which is as wide as the picture, and less than a body needs, so that there is always some around a head. */
-const ROOM = 0.25, NEAR = 0.1;
+/** Room the camera needs on every side: less than a body, so that there is always some around a head. The near plane is so close that its corners stay within it, even over a steep slope and in the widest picture. */
+const ROOM = 0.25, NEAR = 0.05;
 /** Metres behind somebody who stands, and more for whoever runs; height of the point it turns round; and closer than this the own body is in the way. */
 const BACK = 3.3, FAST = 0.9, PIVOT = 1.55, CLOSE = 0.9;
 const UP = { third: [-1.25, 0.75], first: [-1.45, 1.45] } as const;

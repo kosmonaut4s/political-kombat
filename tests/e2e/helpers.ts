@@ -33,6 +33,8 @@ export const state = (page: Page) => page.evaluate(() => {
   const s = (window as unknown as { __fight: LiveFight }).__fight.state;
   return { phase: s.phase, frame: s.frame, wins: [...s.wins], round: s.round, f: s.f.map((x) => ({ x: x.x, y: x.y, hp: x.hp, energy: x.energy, state: x.state })) };
 });
+/** Waits for a blow that lands. Looks at every picture: a partner in the training has healed a second later. */
+export const hurt = (page: Page, before: number) => page.waitForFunction((hp) => (window as unknown as { __fight: LiveFight }).__fight.state.f[1].hp < hp, before);
 /** Which film is running before or after the fight, and for how many frames its phase has lasted. */
 export const film = (page: Page) => page.evaluate(() => { const s = (window as unknown as { __fight: LiveFight }).__fight; return { entrance: !!s.view.entrance, finale: !!s.view.finale, phase: s.state.phase, pf: s.state.pf }; });
 /** Skips the entrance and puts both fighters next to each other. */

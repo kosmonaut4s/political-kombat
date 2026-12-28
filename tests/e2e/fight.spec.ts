@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { finish, finishAtOnce, live, open, ready, state, wound } from './helpers';
+import { finish, finishAtOnce, hurt, live, open, ready, state, wound } from './helpers';
 
 test('character select, arena select, fight with the keyboard, result and rematch', async ({ page }) => {
   const errors = await open(page);
@@ -97,7 +97,7 @@ test('skill lab: the moves of the effect lab run in the training, stop at their 
   await expect(lab).toBeHidden(); await expect(page.getByTestId('pause-menu')).toBeHidden(); await expect(page.getByTestId('training')).toBeVisible();
   await ready(page); const hp = (await state(page)).f[1].hp;
   await page.keyboard.press('KeyK');
-  await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
+  await hurt(page, hp);
   expect(errors).toEqual([]);
 });
 
@@ -121,7 +121,7 @@ test('training shows hit boxes and skeleton while the fight goes on', async ({ p
   // both views follow a blow that lands
   const hp = (await state(page)).f[1].hp;
   await page.keyboard.press('KeyK');
-  await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
+  await hurt(page, hp);
   await boxes.click(); await bones.click();
   await expect(key).toBeHidden();
   const { frame } = await state(page);

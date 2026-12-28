@@ -29,6 +29,8 @@ export class WorldInput {
   constructor(private readonly area: HTMLElement) {
     const { signal } = this.off, on = { signal };
     addEventListener('keydown', (e) => this.key(e, true), on); addEventListener('keyup', (e) => this.key(e, false), on); addEventListener('blur', () => this.release(), on);
+    // while the menu of the browser is open nobody hears that a key is let go
+    area.addEventListener('contextmenu', (e) => e.preventDefault(), on);
     area.addEventListener('pointerdown', (e) => this.down(e), on); addEventListener('pointermove', (e) => this.move(e), on);
     for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, (e) => this.up(e), on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); }, on);
@@ -73,7 +75,8 @@ export class WorldInput {
     this.stick.right = this.stick.ahead = 0; this.stick.run = false;
     const now = new Set<number>();
     for (const g of gamepads()) {
-      const [x = 0, y = 0, u = 0, v = 0] = g.axes, live = (a: number, b: number) => Math.max(0, Math.hypot(a, b) - DEAD) / (1 - DEAD) / (Math.hypot(a, b) || 1), k = live(x, y), l = live(u, v);
+      // only a known device tells what its other axes are; elsewhere they can be pedals, which rest at -1
+      const [x = 0, y = 0, right = 0, down = 0] = g.axes, [u, v] = g.mapping === 'standard' ? [right, down] : [0, 0], live = (a: number, b: number) => Math.max(0, Math.hypot(a, b) - DEAD) / (1 - DEAD) / (Math.hypot(a, b) || 1), k = live(x, y), l = live(u, v);
       this.stick.right += x * k; this.stick.ahead -= y * k; this.yaw -= u * l * STICK * dt; this.pitch -= v * l * STICK * 0.7 * dt;
       if (g.buttons[7]?.pressed || g.buttons[10]?.pressed) this.stick.run = true;
       for (const [b, c] of PAD) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }

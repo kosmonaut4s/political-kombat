@@ -94,11 +94,15 @@ export class GameRenderer {
   set scale(v: number) { if (v !== this.dynamic) { this.dynamic = v; this.resize(true); } }
   /**
    * A crowded scene that is only decoration finds its own resolution, see Pace. The function that comes back restores the one the fights had: what
-   * the menu could not afford says nothing about two fighters.
+   * the menu could not afford says nothing about two fighters. The same goes for the quality and for what the monitor has learned, unless somebody
+   * has chosen another setting in the meantime.
    */
   lend(): () => void {
-    const had = this.dynamic;
-    return () => { this.frameTimes = []; this.work = []; this.cooldown = 0; this.scale = had; };
+    const { dynamic, before, goodFor, quality, setting } = this;
+    return () => {
+      if (this.setting === setting) { if (this.quality !== quality) this.apply(quality.id); this.before = before; this.goodFor = goodFor; }
+      this.frameTimes = []; this.work = []; this.cooldown = 0; this.scale = dynamic;
+    };
   }
 
   /** Feeds the frame-rate monitor of the fight and the selection. Call once per displayed frame; `work` is how long the processor was busy with the last one. */

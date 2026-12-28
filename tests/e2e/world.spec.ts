@@ -8,7 +8,7 @@ interface World {
   ground: { clear(x: number, y: number, z: number, r: number): boolean };
   chunks: { count: number };
   walker: { view: { joint(n: string): { x: number; y: number; z: number } } };
-  gr: { gl: { info: { memory: { geometries: number; textures: number } } } };
+  gr: { before: number; quality: { id: string }; apply(id: string): void; gl: { info: { memory: { geometries: number; textures: number } } } };
   advance(dt: number): void;
 }
 type Win = { __world?: World | null };
@@ -62,7 +62,8 @@ test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and
   await expect.poll(async () => (await world(page)).view).toBe('first');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('menu')).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as Win).__world ?? null)).toBeNull();
+  // the next page is there a moment before the last one has been put away
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__world ?? null)).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -95,8 +96,12 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
       const { geometries, textures } = w.gr.gl.info.memory;
       return { geometries, textures };
     }));
+    // what the world finds out about the device is not true of a fight
+    const gr = await page.evaluateHandle(() => (window as unknown as Win).__world!.gr);
+    if (visit === 2) await gr.evaluate((g) => { g.apply('MEDIUM'); g.before = -1; });
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('menu')).toBeVisible();
+    await expect.poll(() => gr.evaluate((g) => [g.quality.id, g.before >= 0])).toEqual(['LOW', true]);
     if (visit < 2) await page.evaluate(() => { location.hash = '#/berlin'; });
   }
   expect(seen[2]).toEqual(seen[1]);

@@ -92,6 +92,15 @@ describe('the camera', () => {
       }
     }
   });
+  it('sees no gap in the ground on a steep hill, with a picture as wide as on a phone', async () => {
+    const g = await area(), corner = new Vector3();
+    for (let i = 0; i < 60; i++) for (let j = 0; j < 24; j++) for (const pitch of [-1.1, -0.2, 0.6]) {
+      const x = 324 + (i % 12) * 2, z = 62 + Math.floor(i / 12) * 6, y = g.height(x, z)!, c = new WorldCamera();
+      c.lens.aspect = 2.17; c.lens.updateProjectionMatrix(); c.yaw = j * 0.262; c.pitch = pitch;
+      c.update(1, x, y, z, y, 1.65, 0, g); c.lens.updateMatrixWorld();
+      for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { corner.set(u, v, -1).unproject(c.lens); expect(corner.y - g.height(corner.x, corner.z)!, `${x} ${z} ${c.yaw} ${pitch}`).toBeGreaterThan(0); }
+    }
+  });
   it('does not go through a low ceiling when the picture is above the feet for a moment', () => {
     const g = new Ground(), c = new WorldCamera();
     g.add({ cx: 0, cz: 0, heights: new Float32Array(51 * 51), things: [], solids: [{ ring: [90, 90, 110, 90, 110, 110, 90, 110], base: 1.95, top: 3 }] });

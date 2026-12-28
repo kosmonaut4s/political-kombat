@@ -63,8 +63,8 @@ export class WorldSession {
   static async open(gr: GameRenderer, o: WorldOptions): Promise<WorldSession> {
     const s = new WorldSession(gr, o);
     try {
-      const [figure] = await Promise.all([FighterView.load(o.hero, buildFighterDef(o.hero), 0, 0, gr.quality).then((v) => { if (s.gone) v.dispose(); return v; }), s.chunks.first(o.start.x, o.start.z)]);
-      s.walker = new Walker(figure).addTo(s.view.scene);
+      const figure = FighterView.load(o.hero, buildFighterDef(o.hero), 0, 0, gr.quality).then((v) => { if (s.gone) v.dispose(); else s.walker = new Walker(v).addTo(s.view.scene); });
+      await Promise.all([figure, s.chunks.first(o.start.x, o.start.z)]);
       s.mover.y = s.ground.height(o.start.x, o.start.z)!; s.trace.reset();
       return s;
     } catch (e) { s.dispose(); throw e; }

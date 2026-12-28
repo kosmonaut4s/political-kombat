@@ -18,7 +18,7 @@ test('the menu works without a connection after the first visit', async ({ page,
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(async () => { const names = await caches.keys(); let n = 0; for (const k of names) n += (await (await caches.open(k)).keys()).length; return n; }), { timeout: 30_000 }).toBeGreaterThan(30);
   await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await controlled(page);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId('title')).toBeVisible();
@@ -29,7 +29,7 @@ test('the menu works without a connection after the first visit', async ({ page,
 test('fighters and an arena that were loaded once also work without a connection', async ({ page, context }) => {
   await open(page);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await controlled(page);
   const fight = async () => {
     await page.keyboard.press('Enter');
     await page.getByTestId('menu').getByText('Training', { exact: true }).click();
@@ -69,7 +69,9 @@ async function deploy() {
   await new Promise<void>((ok) => server.listen(0, 'localhost', ok));
   return { state, changed: sw1 !== sw2, url: `http://localhost:${(server.address() as AddressInfo).port}/`, close() { server.closeAllConnections(); server.close(); } };
 }
-const controlled = (page: Page) => expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller).catch(() => false)).toBe(true);
+/** The copy for later waits until the living menu is loaded, for up to 24 seconds, and is fetched only then. */
+const PATIENT = { timeout: 60_000 };
+const controlled = (page: Page) => expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller).catch(() => false), PATIENT).toBe(true);
 /** Marks the page that is open; the mark is gone once it has been loaded anew. */
 const mark = (page: Page) => page.evaluate(() => { (window as unknown as { old: boolean }).old = true; });
 const marked = (page: Page) => page.evaluate(() => 'old' in window).catch(() => true);
@@ -104,7 +106,7 @@ test('a new version loads by itself in the menu, but not while something is chos
     // where the notice was is remembered beyond the moment it is there
     await page.evaluate(() => { new MutationObserver(() => { const b = document.querySelector('.sheet[role=status]')?.getBoundingClientRect(); if (b) sessionStorage.setItem('box', JSON.stringify([b.left / innerWidth, b.top / innerHeight, b.right / innerWidth, b.bottom / innerHeight])); }).observe(document.body, { childList: true, subtree: true }); });
     await page.goBack();
-    await expect.poll(() => marked(page)).toBe(false);
+    await expect.poll(() => marked(page), PATIENT).toBe(false);
     await expect(page.getByTestId('menu')).toBeVisible();
     const [left, top, right, bottom] = JSON.parse(await page.evaluate(() => sessionStorage.getItem('box') ?? '[]')) as number[];
     expect(left).toBeGreaterThan(0.5); expect(top).toBeGreaterThan(0.5); expect(right).toBeLessThanOrEqual(1); expect(bottom).toBeLessThanOrEqual(1);

@@ -1,0 +1,54 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FighterView } from '@/game/rendering/FighterView';
+import type { GameRenderer } from '@/game/rendering/GameRenderer';
+import { PROFILES } from '@/game/rendering/quality';
+import { buildFighterDef } from '@/game/characters/derive';
+import { getCharacter } from '@/game/characters/roster';
+import { WorldInput } from '@/world/input/WorldInput';
+import { WorldSession } from '@/world/WorldSession';
+
+const page = new EventTarget(), area = Object.assign(new EventTarget(), { requestPointerLock: () => undefined });
+let pads: unknown[] = [], input: WorldInput;
+const send = (to: EventTarget, type: string, more: object = {}) => { const e = Object.assign(new Event(type, { cancelable: true }), more); to.dispatchEvent(e); return e; };
+const key = (type: 'keydown' | 'keyup', code: string, more: object = {}) => send(page, type, { code, key: code, ...more });
+const pad = (mapping: string, axes: number[], pressed: number[] = []) => ({ connected: true, mapping, axes, id: 'pad', index: 0, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })) });
+
+beforeEach(() => {
+  for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent'] as const) vi.stubGlobal(k, page[k].bind(page));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false, pointerLockElement: null })); vi.stubGlobal('innerWidth', 1000); vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  vi.stubGlobal('navigator', { getGamepads: () => pads });
+  pads = []; input = new WorldInput(area as unknown as HTMLElement);
+});
+afterEach(() => { input.dispose(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('input in the open world', () => {
+  it('lets go of a key whatever else is held, and of all of them when the page loses the focus', () => {
+    key('keydown', 'KeyW'); expect(input.intent().ahead).toBe(1);
+    key('keyup', 'KeyW', { ctrlKey: true }); expect(input.intent().ahead).toBe(0);
+    key('keydown', 'KeyD'); key('keydown', 'ShiftLeft'); expect(input.intent()).toMatchObject({ right: 1, run: true });
+    send(page, 'blur'); expect(input.intent()).toMatchObject({ right: 0, run: false });
+    expect(key('keydown', 'KeyS', { ctrlKey: true }).defaultPrevented).toBe(false); expect(input.intent().ahead).toBe(0);
+  });
+  it('jumps once for every press', () => {
+    key('keydown', 'Space'); key('keydown', 'Space', { repeat: true }); expect(input.intent().jump).toBe(true); expect(input.intent().jump).toBe(false);
+  });
+  it('has no menu of the browser over the game', () => { expect(send(area, 'contextmenu').defaultPrevented).toBe(true); });
+  it('looks around with the right stick, but not with the pedals of a device that nobody knows', () => {
+    pads = [pad('standard', [0, -1, 0.9, 0])]; expect(input.poll(0.1).yaw).toBeLessThan(-0.1); expect(input.intent().ahead).toBeGreaterThan(0.9);
+    pads = [pad('standard', [0, 0, 0, 0])]; expect(Math.abs(input.poll(0.1).yaw)).toBe(0);
+    pads = [pad('', [0, -1, 0, -1, -1, 0])]; expect(Math.abs(input.poll(0.1).pitch)).toBe(0); expect(input.intent().ahead).toBeGreaterThan(0.9);
+  });
+  it('is gone when it is put away', () => { input.dispose(); expect(key('keydown', 'KeyW').defaultPrevented).toBe(false); expect(input.intent().ahead).toBe(0); });
+});
+
+describe('a world that cannot be opened', () => {
+  it('gives the figure back, whether it came before or after the failure', async () => {
+    for (const [figure, chunk] of [[0, 20], [20, 0]]) {
+      const dispose = vi.fn(), after = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+      vi.spyOn(FighterView, 'load').mockImplementation(async () => { await after(figure); return { dispose, def: buildFighterDef(getCharacter('merz')), addTo: () => undefined } as unknown as FighterView; });
+      const o = { hero: getCharacter('merz'), start: { x: 0, z: 0, heading: 0 }, source: async () => { await after(chunk); throw new Error('no network'); } } as unknown as Parameters<typeof WorldSession.open>[1];
+      await expect(WorldSession.open({ quality: PROFILES.LOW } as unknown as GameRenderer, o)).rejects.toThrow('no network');
+      await after(40); expect(dispose).toHaveBeenCalledTimes(1);
+    }
+  });
+});

@@ -19,6 +19,8 @@ export const SPEED = { walk: 1.9, run: 5 };
 /** metres a second squared; radians a second; and the steepest ground that can be climbed, as rise by distance, in whatever direction somebody goes */
 const PUSH = 16, BRAKE = 22, AIR = 5, GRAVITY = 18, JUMP = 6, TURN = 11, FALL = 45, STEEP = 1.2;
 const SKIN = 1e-3;
+/** What is closer than this is below somebody or in their way. Both must ask for the same distance: otherwise there is a place beside a box that is free, and in which the box is already the floor. */
+const INNER = BODY.radius - 2 * SKIN;
 
 export const createMover = (x: number, y: number, z: number, heading = 0): Mover => ({ x, y, z, vx: 0, vy: 0, vz: 0, heading, grounded: true });
 const round = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -26,12 +28,13 @@ const round = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** The highest place to stand on for feet that are at `y`: the ground, or the top of something they can step on. */
 export function floor(g: Ground, x: number, y: number, z: number): number | null {
   let h = g.height(x, z);
-  if (h !== null) g.near(x, z, BODY.radius - SKIN, (s) => { if (s.top <= y + BODY.step && s.top > h!) h = s.top; });
+  if (h !== null) g.near(x, z, INNER, (s) => { if (s.top <= y + BODY.step && s.top > h!) h = s.top; });
   return h;
 }
 
+/** Of the very triangle somebody stands on: whoever looks further ahead takes the foot of a hill for the hill. */
 const steep = (g: Ground, x: number, z: number): boolean => {
-  const d = 0.1, h = g.height(x, z)!;
+  const d = 1e-6, h = g.height(x, z)!;
   return Math.hypot((g.height(x + d, z) ?? h) - h, (g.height(x, z + d) ?? h) - h) > STEEP * d;
 };
 
@@ -74,7 +77,7 @@ export function move(m: Mover, w: Wish, g: Ground): void {
     // whoever steps up there needs the room above that place, not above the present one
     const feet = Math.max(m.y, floor(g, px, m.y, pz)!);
     let free = true;
-    g.near(px, pz, BODY.radius - 2 * SKIN, (s) => { if (s.top > m.y + BODY.step && s.base < feet + BODY.height - SKIN) free = false; });
+    g.near(px, pz, INNER, (s) => { if (s.top > m.y + BODY.step && s.base < feet + BODY.height - SKIN) free = false; });
     return free;
   };
   // at the edge of the world, at a slope and in a corner that is too narrow it goes on along one axis or not at all
