@@ -38,7 +38,9 @@ export class WorldInput {
   release() { this.held.clear(); this.jump = this.drag = false; this.walk = this.look = null; }
 
   private key(e: KeyboardEvent, down: boolean) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement) return;
+    // a key that is let go is let go, whatever else is held; and while Cmd is held a Mac does not tell about the others
+    if (!down && e.key === 'Meta') this.held.clear();
+    if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
     const c = COMMANDS[e.code], shift = e.code.startsWith('Shift');
     if (!c && !shift && !MOVES[e.code]) return;
     e.preventDefault(); // a button that has the focus is not meant

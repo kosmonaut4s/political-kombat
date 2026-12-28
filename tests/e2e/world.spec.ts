@@ -34,6 +34,10 @@ test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and
   await page.keyboard.down('ShiftLeft');
   await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 }).toBeGreaterThan(4.5);
   await page.keyboard.up('ShiftLeft');
+  // a key that is let go while Ctrl is held is let go
+  await page.keyboard.down('Control'); await page.keyboard.up('KeyW'); await page.keyboard.up('Control');
+  await expect.poll(async () => (await world(page)).speed).toBe(0);
+  await page.keyboard.down('KeyW');
 
   // up the stairs and against the wall at their end
   await put(page, 160, 122, Math.PI);
@@ -52,11 +56,31 @@ test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and
   await expect(page.getByTestId('world-use')).toBeVisible();
   await page.keyboard.press('KeyE');
   await expect(page.getByTestId('world-text')).toContainText('World Engine');
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('world-text')).toBeHidden();
   await page.keyboard.press('KeyV');
   await expect.poll(async () => (await world(page)).view).toBe('first');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as Win).__world ?? null)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('world: whoever leaves while it is still loading keeps their keys, and nothing of it turns up later', async ({ page }) => {
+  let come = () => {};
+  const held = new Promise<void>((r) => { come = r; });
+  await page.route('**/*.glb*', async (r) => { await held; await r.continue().catch(() => undefined); });
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), taken = () => page.evaluate(() => !window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', cancelable: true })));
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('WorldSession')))).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'loading');
+  expect(await taken()).toBe(false);
+  await page.evaluate(() => { location.hash = '#/online'; });
+  await expect(page.getByTestId('world')).toBeHidden();
+  come();
+  await page.waitForTimeout(2500);
+  expect(await taken()).toBe(false);
+  expect(await page.evaluate(() => [location.hash, (window as unknown as Win).__world ?? null])).toEqual(['#/online', null]);
   expect(errors).toEqual([]);
 });
 

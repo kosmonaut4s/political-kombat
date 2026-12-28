@@ -37,6 +37,7 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/game/modes` | Arcade, Turnier, Survival, Story; `scenes.ts` ist das Drehbuch der Story-Szenen |
 | `src/game/net` | Rollback-Kern und Nachrichtenformat, noch ohne Verbindung |
 | `src/game/core` | `FightSession` verbindet alles zu einem Kampf, `SkillLab` lässt einzelne Moves in der echten Simulation laufen |
+| `src/world` | World Engine der offenen Welt, siehe unten. Der Kampf kennt sie nicht |
 | `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Balance-Messung, Bewegungsprüfung |
 
 ## Ein Bild des Kampfes
@@ -144,3 +145,23 @@ Der Server in `server/` vermittelt private Räume mit Code und reicht Eingaben w
 * Es gibt keine Konten und keine Schlüssel im Code. Einstellungen und Spielfortschritt liegen nur lokal im Browser. An den Server gehen Besuche, gestartete Kämpfe, eine zufällige Browser-Kennung, Feedback und bei Online-Kämpfen Name, Figur und Eingaben.
 * Gelesene Speicherwerte gelten als fremde Eingabe und werden vollständig geprüft (`src/services/storage.ts`).
 * Es wird kein HTML aus Daten zusammengesetzt.
+
+## World Engine
+
+Bisher gibt es eine erfundene Testfläche aus neun Teilstücken (`stream/testArea.ts`), erreichbar unter `#/berlin`. Ein Menüeintrag und echte Berliner Daten fehlen noch.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `core/chunk.ts` | Koordinaten und Format eines Teilstücks: 250 × 250 m, Höhenraster mit 5 m, Körper als Grundriss mit Unter- und Oberkante. Einheit Meter, +x Osten, +z Süden, Nullpunkt in ETRS89 / UTM 33N |
+| `core/Ground.ts`, `core/mover.ts` | Boden, Wände, Bewegung in Schritten von 1/60 s. Ohne Three.js und ohne Browser, damit ein Server dieselbe Rechnung benutzen kann. ESLint erzwingt das |
+| `core/Trace.ts` | wo das Bild die Figur zwischen zwei Schritten zeigt, auf Treppen gleitend |
+| `stream/Chunks.ts` | lädt rund um die Figur nach und vergisst, was weit weg ist |
+| `camera/WorldCamera.ts` | Third Person und eigene Augen. Sie tastet ihren Weg ab und bleibt vor Wänden stehen |
+| `input/WorldInput.ts` | Tastatur, Maus, Controller, Finger. Eigene Eingabe, weil der Kampf nur Knöpfe kennt |
+| `actor/Walker.ts` | setzt eine `FighterView` in die Welt |
+| `view` | Netze der Teilstücke, Licht, Dunst |
+| `WorldSession.ts` | Ablauf je Bild, Auf- und Abbau |
+
+**Figuren auf Bodenhöhe.** Der Körper rechnet mit einem Boden bei Höhe 0. `Walker` lässt ihn dabei und hebt danach die ganze Figur an ihren Platz. Darum musste an Körper, Beinen und Effekten des Kampfs nichts geändert werden. Der Preis: Füße passen sich einem Hang nicht an.
+
+**Ein Renderer.** Die Welt leiht sich den gemeinsamen `GameRenderer` mit `lend()` und gibt ihn beim Verlassen zurück. Vor `start()` zeichnet sie nichts.

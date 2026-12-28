@@ -124,6 +124,11 @@ test('phone: in the open world the left thumb walks, the right one looks around,
   await touch('touchStart', [1, l[0], l[1] - 60], [2, ...r]); await touch('touchMove', [1, l[0], l[1] - 60], [2, r[0] - 80, r[1]]);
   await expect.poll(async () => (await read()).yaw - before.yaw).toBeGreaterThan(0.3);
   await touch('touchEnd');
+  await page.evaluate(() => { Object.assign((window as unknown as { __world: { mover: object } }).__world.mover, { x: 128.2, z: 143.4, vx: 0, vz: 0, heading: Math.PI }); });
+  await page.getByTestId('world-use').tap();
+  await expect(page.getByTestId('world-text')).toBeVisible();
+  await page.getByRole('button', { name: 'Schließen' }).tap();
+  await expect(page.getByTestId('world-text')).toBeHidden();
   await page.getByRole('button', { name: 'Perspektive' }).tap();
   await expect.poll(async () => (await read()).view).toBe('first');
   await page.getByRole('button', { name: 'Zurück' }).tap();

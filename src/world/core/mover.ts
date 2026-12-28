@@ -42,7 +42,8 @@ export function move(m: Mover, w: Wish, g: Ground): void {
   m.vx += dx * part; m.vz += dz * part;
   if (size > 0.01) { const d = round(Math.atan2(w.x, w.z) - m.heading), t = TURN * dt; m.heading = round(m.heading + Math.max(-t, Math.min(t, d))); }
 
-  if (m.grounded && w.jump) { m.vy = JUMP; m.grounded = false; }
+  // nobody finds a hold for a jump on ground that is too steep to climb
+  if (m.grounded && w.jump && !(steep(g, m.x, m.z) && m.y < g.height(m.x, m.z)! + SKIN)) { m.vy = JUMP; m.grounded = false; }
 
   // --- up and down, below whatever is overhead
   if (!m.grounded) {
@@ -70,13 +71,17 @@ export function move(m: Mover, w: Wish, g: Ground): void {
     const h = g.height(px, pz);
     if (h === null) return false;
     if (h > m.y && steep(g, px, pz)) return false;
+    // whoever steps up there needs the room above that place, not above the present one
+    const feet = Math.max(m.y, floor(g, px, m.y, pz)!);
     let free = true;
-    g.near(px, pz, BODY.radius - 2 * SKIN, (s) => { if (s.top > m.y + BODY.step && s.base < m.y + BODY.height - SKIN) free = false; });
+    g.near(px, pz, BODY.radius - 2 * SKIN, (s) => { if (s.top > m.y + BODY.step && s.base < feet + BODY.height - SKIN) free = false; });
     return free;
   };
   // at the edge of the world, at a slope and in a corner that is too narrow it goes on along one axis or not at all
   if (!passable(x, z)) {
-    if (passable(x, z0)) { z = z0; m.vz = 0; } else if (passable(x0, z)) { x = x0; m.vx = 0; } else if (passable(x0, z0) || g.height(x, z) === null) { x = x0; z = z0; m.vx = m.vz = 0; }
+    // between two walls that both nearly touch somebody, being pushed out of one leads into the other. From where they are they still get along them
+    const x1 = x0 + m.vx * dt, z1 = z0 + m.vz * dt;
+    if (passable(x1, z1)) { x = x1; z = z1; } else if (passable(x, z0)) { z = z0; m.vz = 0; } else if (passable(x0, z)) { x = x0; m.vx = 0; } else if (passable(x0, z0) || g.height(x, z) === null) { x = x0; z = z0; m.vx = m.vz = 0; }
   }
   m.x = x; m.z = z;
 

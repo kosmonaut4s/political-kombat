@@ -475,6 +475,7 @@ Jeder Schritt ist ein eigener Zweig und endet mit TypeScript-Prüfung, Build, Te
 2. `src/world/core`: Koordinaten, Bewegung, Schwerkraft, Sprung, Kollision. Mit Unit-Tests, ohne Three.js.
 3. `src/world/input` und `src/world/camera`: Maus, Third Person, First Person mit Taste V, Kamera-Kollision.
 4. Bodenhöhe für Figuren: `Body.ts`, `legs.ts`, `FighterView.ts`, `Fx.ts`. **Heikel:** Bei Höhe 0 muss das Ergebnis exakt gleich bleiben.
+   - **Anders umgesetzt:** Die Figur rechnet weiter auf Höhe 0 und wird danach als Ganzes angehoben (`src/world/actor/Walker.ts`). Am Kampf ändert sich dadurch nichts, die folgenden drei Punkte entfallen. Offen bleibt das Anpassen der Füße an Hänge.
    - Die Grenzwerte der Bewegungsprüfung reichen als Nachweis nicht, sie lassen kleine Verschlechterungen zu. Stattdessen `npm run check:motion -- --json` vor und nach der Änderung sortiert vergleichen. Kein Wert darf abweichen.
    - `FighterView.ts` und `Fx.ts` sind darin nicht enthalten und brauchen einen eigenen Test.
    - Die Bodenhöhe bekommt ein eigenes Feld mit Vorgabe 0. Das vorhandene `transform.y` schaltet schon ab 1 mm das Fußaufsetzen ab.

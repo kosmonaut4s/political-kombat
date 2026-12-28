@@ -19,6 +19,8 @@ const KEYS = {
   keyboard: [['W A S D', 'Gehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['V', 'Perspektive'], ['Esc', 'Zurück']],
   gamepad: [['L', 'Gehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['Y / △', 'Perspektive'], ['Start', 'Zurück']],
 } as const;
+/** two buttons fit next to each other on a phone that is held upright */
+const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 
 /** The open world. Until there is a Berlin to walk through it shows the area on which the engine is tried, and no menu leads here yet. */
 export function WorldScreen() {
@@ -35,13 +37,18 @@ export function WorldScreen() {
       try {
         const [gr, { WorldSession }, { TEST_START, testChunk }] = await Promise.all([getRenderer(), import('@/world/WorldSession'), import('@/world/stream/testArea')]);
         if (gone) return;
-        const giveBack = gr.lend();
+        const giveBack = gr.lend(), had = gr.quality.id;
         gr.onQuality = null; gr.onResize = null; gr.onLost = (lost) => showStage(!lost);
-        end = () => { gr.onQuality = gr.onLost = null; giveBack(); };
+        end = () => {
+          gr.onQuality = gr.onLost = null;
+          // if the world was too much for the device, a fight is not for that
+          if (gr.setting === 'AUTO' && gr.quality.id !== had) gr.setQuality('AUTO');
+          giveBack();
+        };
         gr.resize(true);
         const s = await WorldSession.open(gr, {
           hero: avatarConfig(useStoryAvatar.getState().avatar), source: testChunk, start: TEST_START, area: area.current!,
-          onThing: (at) => { setThing(at); if (!at) setRead(null); }, onUse: (at) => setRead((old) => (old ? null : at)), onLeave: leave,
+          onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => setRead((old) => (old ? null : at)), onLeave: leave,
         });
         if (gone) { s.dispose(); return; }
         gr.onQuality = (q) => s.quality(q);
@@ -67,13 +74,13 @@ export function WorldScreen() {
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{t('Testfläche')}</span>
         </header>
         <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4" aria-live="polite">
-          {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p></div>
-            : thing && <button type="button" className="btn pointer-events-auto" data-testid="world-use" onClick={() => world.current?.give('use')}>{use && <kbd className="key mr-2">{use}</kbd>}{t('{thing} ansehen', { thing: t(thing.title) })}</button>}
+          {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} onClick={() => world.current?.give('use')}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
+            : thing && <button type="button" className="btn pointer-events-auto" data-testid="world-use" onClick={() => world.current?.give('use')}>{use && <kbd className="key">{use}</kbd>}{t('{thing} ansehen', { thing: t(thing.title) })}</button>}
         </div>
         {touch ? (
           <div className="absolute right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)] flex gap-3">
-            <button type="button" className="btn" onPointerDown={() => world.current?.give('view')}>{t('Perspektive')}</button>
-            <button type="button" className="btn btn-red" onPointerDown={() => world.current?.give('jump')}>{t('Springen')}</button>
+            <button type="button" className="btn" style={THUMB} onPointerDown={() => world.current?.give('view')}>{t('Perspektive')}</button>
+            <button type="button" className="btn btn-red" style={THUMB} onPointerDown={() => world.current?.give('jump')}>{t('Springen')}</button>
           </div>
         ) : (
           <ul className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+0.9rem)] flex flex-wrap justify-center gap-x-5 gap-y-1">

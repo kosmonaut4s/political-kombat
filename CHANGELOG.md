@@ -7,6 +7,7 @@
 - Online: Zwei verschiedene Spielversionen können keinen Raum mehr teilen, das Spiel sagt es vorher.
 - Server 0.3.0: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt.
 - Datenschutztext berichtigt: was sich wo löschen lässt und was der Server speichert.
+- World Engine (Vorstufe der Berlin Online World): erste begehbare Testfläche unter `#/berlin`, noch ohne Menüeintrag und ohne echte Berliner Daten.
 - Entwicklung: Browser-Tests laufen ohne Server und sind Bedingung für die Veröffentlichung, Server-Tests laufen mit, der Build braucht unter Windows eine statt neunzig Sekunden.
 
 ## 0.7.9
