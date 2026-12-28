@@ -2,7 +2,16 @@ import { gamepads } from '@/game/input/gamepads';
 import { noteGamepad } from './device';
 
 /** Arrow keys and gamepads move the focus between controls; Enter/A activates, Escape/B goes back. */
-const SELECTOR = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]';
+const SELECTOR = 'button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]';
+/** Fields in which the left and right arrow move the cursor. */
+const TYPED = ['text', 'search', 'email', 'password', 'url', 'tel'];
+/** Fields that need all four arrows themselves: up and down change the line or the value. */
+const WHOLE = ['date', 'time', 'datetime-local', 'number'];
+/** Does the arrow key belong to the field it is pressed in? */
+export function keepsArrow(e: { tagName: string; type?: string }, sideways: boolean): boolean {
+  if (e.tagName === 'TEXTAREA') return true;
+  return e.tagName === 'INPUT' && (WHOLE.includes(e.type ?? '') || (sideways && (e.type === 'range' || TYPED.includes(e.type ?? 'text'))));
+}
 let back: (() => void) | null = null;
 let enabled = true;
 let stop: (() => void) | null = null;
@@ -67,10 +76,10 @@ export function startMenuNav() {
   if (stop) return;
   const onKey = (e: KeyboardEvent) => {
     if (!enabled || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target as HTMLElement, range = t instanceof HTMLInputElement && t.type === 'range';
+    const t = e.target as HTMLElement;
     if (t.dataset?.capture !== undefined) return;
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (dir) { if (range && dir[0]) return; if (moveFocus(dir[0], dir[1])) e.preventDefault(); return; }
+    if (dir) { if (keepsArrow(t as HTMLInputElement, dir[0] !== 0)) return; if (moveFocus(dir[0], dir[1])) e.preventDefault(); return; }
     if (e.key === 'Escape' && back) { e.preventDefault(); back(); }
   };
   // whoever takes the mouse or the keyboard again gets their own marks back

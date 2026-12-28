@@ -78,6 +78,9 @@ export function MainMenu() {
   };
   const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), activating = useRef(false), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
   useEffect(() => { fxRef.current?.transfer(prevSel.current, sel); prevSel.current = sel; }, [sel]);
+  // whoever has left the menu meanwhile is not pulled out of the next screen
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = []; }, []);
   // A confirmed item meets the real actions here. Buttons call this directly, so
   // navigation never depends on an event listener surviving the opening remount;
   // kombat:activate is still honoured for the 3D HUD contract.
@@ -109,8 +112,10 @@ export function MainMenu() {
       navigated = true;
       try { open(ITEMS[i].to); } catch { activating.current = false; setPress(-1); }
     };
-    window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160);
-    window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600);
+    timers.current = [
+      window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160),
+      window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600),
+    ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig]);
   useEffect(() => {
@@ -142,7 +147,8 @@ export function MainMenu() {
       </nav>
       <div className="menu-under">
         <footer className="menu-footer">
-          <span className={announce ? 'menu-announce' : 'menu-satire'}>{announce || t('Fiktive politische Satire')}</span>
+          <span className="menu-satire"><span>{t('Fiktive politische Satire')}</span><b>{t('Satire')}</b></span>
+          {announce && <span className="menu-announce">{announce}</span>}
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
           <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>

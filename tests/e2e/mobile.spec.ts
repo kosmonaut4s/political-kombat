@@ -32,6 +32,25 @@ test('phone: a fight with touch buttons, several fingers at once', async ({ page
   await touch('touchStart', [pad, { ...(await at('hp')), id: 2 }]);
   await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
   await touch('touchEnd', []);
+
+  // the line with the combos lies in nobody's way, however the phone is held
+  await expect(page.getByTestId('combo-hints')).toBeVisible();
+  const held = page.viewportSize()!;
+  for (const [width, height] of [[844, 390], [640, 300], [390, 844], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => {
+      const line = document.querySelector('[data-testid=combo-hints]')!.getBoundingClientRect(), out: string[] = [];
+      if (line.left < 0 || line.right > innerWidth || line.width < 90) out.push(`von ${line.left} bis ${line.right}`);
+      for (const e of document.querySelectorAll<HTMLElement>('.touch [data-id]')) {
+        const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        const near = Math.hypot(x - Math.max(line.left, Math.min(x, line.right)), y - Math.max(line.top, Math.min(y, line.bottom)));
+        if (near < b.width / 2) out.push(e.dataset.id!);
+      }
+      return out;
+    }), `${width} × ${height}`).toEqual([]);
+  }
+  await page.setViewportSize(held);
   expect(await page.evaluate(() => [scrollX, scrollY, visualViewport?.scale])).toEqual([0, 0, 1]);
   await page.getByTestId('pause').tap();
   await expect(page.getByTestId('pause-menu')).toBeVisible();
@@ -55,7 +74,8 @@ test('phone: in the selection no name lies under a button, on small screens too'
   await page.locator('[data-char=wagenknecht]').tap(); // the longest name
   for (const [width, height] of [[640, 300], [640, 360], [667, 375], [844, 390], [360, 640], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(1300); // the names arrive with a short animation
+    await page.waitForTimeout(700); // the names arrive with a short animation
+    await expect(page.getByRole('button', { name: /^Techniken/ }), `${width} × ${height}`).toBeVisible();
     const wrong = await page.evaluate(() => {
       const root = document.querySelector('[data-testid=select]')!, buttons = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility()), out: string[] = [];
       const over = (a: DOMRect, b: DOMRect) => a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
@@ -108,6 +128,7 @@ test('phone: footer stays compact but keeps Feedback, Hinweise and version', asy
   await expect(page.getByTestId('menu')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Feedback' })).toBeVisible();
   await expect(page.getByText('Fiktive politische Satire')).toBeHidden();
+  await expect(page.getByText('Satire', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hinweise und Quellen' })).toBeVisible();
   await expect(page.getByText(/Version 0\./)).toBeVisible();
   await expect(page.locator('.menu-hints')).toBeHidden();

@@ -62,8 +62,9 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   const [a, b] = picks, showB = pair && step === 1;
   useEffect(() => {
     if (!ready || !view.current) return;
-    // on low screens the figures shrink until the tallest head stays below the title
-    const fit = (x: [number, number], feet: number, size: number) => ({ x, feet, size: Math.min(size, ((1 - feet) / 2 - (wide ? 68 : 80) / innerHeight) * 1.03) });
+    // on low screens the figures shrink until the tallest head stays below the title. Held upright they stand under it, side by side they stand left and right of it
+    const title = wide ? 68 : Math.max(80, (document.querySelector('.select-banner')?.getBoundingClientRect().bottom ?? 0) + 8);
+    const fit = (x: [number, number], feet: number, size: number) => ({ x, feet, size: Math.min(size, ((1 - feet) / 2 - title / innerHeight) * 1.03) });
     view.current.layout = wide
       ? pair ? fit([-0.68, 0.68], -0.74, 0.75) : fit([-0.6, 3], -0.78, 0.78)
       : showB ? fit([-0.48, 0.48], 0.12, 0.37) : fit([0, 5], 0.02, 0.42);
@@ -74,6 +75,9 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
 
   // whoever chooses with keys or a controller goes on from the opponent that is proposed, not from their own figure
   useEffect(() => { const e = document.activeElement; if (e?.matches('.tile') && marked(e)) document.querySelector<HTMLElement>('.tile[data-active=true]')?.focus(); }, [step]);
+
+  // the choice has moved on without the focus (random): it follows, or Enter would bring the old figure back
+  useEffect(() => { if (document.activeElement?.matches('.tile')) document.querySelector<HTMLElement>('.tile[data-active=true]')?.focus({ preventScroll: true }); }, [now.id]);
 
   // ------------------------------------------------ actions
   const choose = useCallback((p: Pick) => setPicks((o) => (step ? [o[0], p] : [p, o[1]])), [step]);

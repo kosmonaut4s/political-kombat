@@ -9,6 +9,9 @@ interface LiveFight {
   tick(masks: [number, number]): void;
 }
 
+/** The server for online fights and messages does not run here. The menu asks it for news and counts the visit, so the test answers in its place: a page without an answer would be reported as a fault. */
+export const serverless = (page: Page, config: Record<string, unknown> = {}) => page.route(/^http:\/\/localhost:8080\/(config|stats)$/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }, json: r.request().url().endsWith('/config') ? { announcement: '', maintenance: '', feedbackEnabled: true, onlineEnabled: true, statsEnabled: true, ...config } : { ok: true } }));
+
 export const SETTINGS_KEY = 'political-kombat/settings/1';
 /** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there. */
 export async function open(page: Page, settings: Record<string, unknown> = {}, at = { path: '', shows: 'title' }) {
@@ -19,6 +22,7 @@ export async function open(page: Page, settings: Record<string, unknown> = {}, a
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
   // Scene-only tests use a profile that has already finished the first-entry editor.
   if (at.shows === 'story') await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', '{"entered":true}'); });
+  await serverless(page);
   await page.goto(`./?debug${at.path}`);
   await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;
