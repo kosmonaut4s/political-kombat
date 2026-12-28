@@ -138,6 +138,8 @@ export class FighterView {
     const mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : alpha));
     let prop: PropId | null = null;
     if (m?.prop && mf > 3 && mf < putAway(m)) prop = m.prop;
+    // what the other one has caught is still in their hands
+    if (this.body.tool.caught && this.body.captor) prop = this.body.tool.prop;
     const floating = !!m && floats(m);
     this.showProp(prop, floating, dt, time);
     this.anchor(m, mf, prop);

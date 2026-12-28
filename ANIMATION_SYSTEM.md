@@ -96,6 +96,7 @@ Hammer, Schläger, Schranke und Brezel haben eine eigene Bahn (`tool.ts`), die H
 * **Treffer:** Die Schlagfläche liegt im Bild des Treffers am Gegner an. Danach schlägt der Kopf auf den Boden, mit Staub, dumpfem Ton und einem kleinen Stoß der Kamera.
 * **Deckung:** Sie hält den Hammer auf und wirft ihn zurück.
 * **Zu dicht dran:** Wer den Hammer schwingt, fasst ihn bis zu 14 cm näher am Kopf und wird bis zu 14 cm weiter hinten gezeichnet. Reichweite und Treffer der Simulation bleiben gleich.
+* **Konter:** Die erhobene Hand sucht auf der Bahn der Requisite die Stelle, an der sie sie aufhalten kann (`Tool.offer`): die Schlagfläche eines Hammers, sonst eine Stelle am Schaft. Beide halten die Requisite während der Trefferpause fest. Wer zugeschlagen hat, folgt mit beiden Händen (`carry`, `yield`), dann nimmt die Hand sie zur Seite und lässt los.
 * **Am Ende** schrumpft die Requisite in der Hand, statt von einem Bild zum nächsten zu verschwinden.
 
 ### Griffe
@@ -531,5 +532,4 @@ Bewegung, IK, Physik und Kollision **beider** Figuren kosten auf dem Entwicklung
 * **Einzelne Bilder:** Achselfalten werden gestaucht, Füße gleiten in schnellen Angriffen und Stürzen einige Zentimeter je Bild (Werte in [TESTING.md](TESTING.md)). In Bewegung fällt es kaum auf, im Standbild schon.
 * **Haken:** Nach einem Treffer bleibt der Oberkörper 22 Bilder verdreht, davon 10 in der Trefferpause. Das gehört zu einem schweren Schlag und ist absichtlich so.
 * **Gerade Schläge:** Die Schulter schiebt weniger weit vor als bei Haken und Aufwärtshaken.
-* **Konter gegen Requisiten:** Die Hand fängt Fäuste und Füße. Nach einem Hammer oder Schläger greift sie nicht, der Konter zählt trotzdem.
 * **Echte Geräte:** Bildrate und Wärme auf Android und iPhone sind nicht gemessen.

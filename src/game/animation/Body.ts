@@ -93,7 +93,7 @@ const PALMS = 0.2;
 const PLACES: Record<Exclude<Spot, 'shin' | 'ankle'>, readonly [joint: string, up: number, front: number, depth: number]> = {
   face: ['head', -0.015, 0.03, 0.08], jaw: ['head', -0.055, 0.03, 0.07], chin: ['head', -0.09, 0.05, 0.03], chest: ['spine_03', 0.04, 0.03, 0.11], belly: ['spine_01', 0.06, 0.03, 0.11],
 };
-const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), way3 = new Vector3(), way4 = new Vector3(), way5 = new Vector3(), swung = new Vector3(), low = new Vector3(), n = new Vector3(), dir = new Vector3(), q0 = new Quaternion();
+const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), way3 = new Vector3(), way4 = new Vector3(), way5 = new Vector3(), p3 = new Vector3(), swung = new Vector3(), low = new Vector3(), n = new Vector3(), dir = new Vector3(), q0 = new Quaternion();
 /**
  * A foot in a hand, in its unposed axes, for somebody who looks to the right: where the palm looks, which way across the shoe the fingers go on, how far
  * before that edge the middle of the palm lies, in metres, and how far along the foot, in shares of the way from ankle to ball. A high kick is taken at the
@@ -222,7 +222,10 @@ export class Body implements Lead {
   private low = false;
   /** time of the picture this body has been moved for */
   private now = 0;
-  private captor: Body | null = null;
+  captor: Body | null = null;
+  private readonly left = new Vector3();
+  /** what is swung with both hands and meets the raised hand */
+  private stems: Tool | null = null;
   /** from the wrist or ankle that is held to the end of the fist or foot */
   private readonly bound = new Vector3();
   caught: Limb | null = null;
@@ -332,7 +335,12 @@ export class Body implements Lead {
     // now that the joints are bent it shows whether something has got into the opponent after all: then once more, with the goals moved out
     // and a palm that has hold of somebody lies there the way the hand is turned now, not the way it was
     if (this.foe && (this.touches(this.foe) || this.lies)) { this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true); }
-    if (this.tool.k > 0) {
+    if (this.tool.caught) for (let n = 0; n < 3 && this.tool.k > 0; n++) {
+      // the hand may not have got quite to where it was meant to be, the tool lies against it all the same. And it stays where that hand has let go of it until it is gone
+      if (this.captor?.stems) { const { catch: { at, was }, stems } = this.captor, s = this.captor.facing < 0 ? 'r' : 'l'; if (stems.flat) this.captor.palm(s, this.left); else this.captor.grip(this.left, s); if (this.captor.now < this.now) this.left.add(at).sub(was); }
+      this.tool.yield(this.shown, rig.scale, this.grip(p1), root.matrixWorld, this.left);
+      this.along(); this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true);
+    } else if (this.tool.k > 0) {
       // a blow that has knocked somebody away lies against them while the picture stands still, then it goes on down
       const o = this.foe && Math.abs(this.foe.x - this.x) < 2.3 ? this.foe : null, flung = this.tool.touched && o?.f?.state === 'LAUNCHED';
       const solid = !o || (flung && i.freeze <= 0) ? null : flung ? o.torso : o.solid;
@@ -427,7 +435,7 @@ export class Body implements Lead {
       const by = foe?.f?.state === 'ATTACKING' && foe.f.move ? foe.def.moves[foe.f.move].anim : null, hit = !i.scene && !jump && by && by !== 'powerup' && by !== 'throw' && (f.state === 'HITSTUN' || f.state === 'LAUNCHED' || f.state === 'BLOCKSTUN');
       if (foe && hit && this.ready) this.crowded = clamp(this.crowded + clamp((SHORT.has(by) ? 0.56 : 0.64) * this.rig.scale - Math.abs(foe.joint('pelvis', p0).x - this.joint('pelvis', p1).x), -0.03, 0.05), 0, 0.24);
       else this.crowded = 0;
-      off.x.step(-f.facing * (this.crowded + this.tool.apart), hit ? 24 : this.tool.apart > 0 ? 15 : 8, 1, i.freeze > 0 && hit ? i.dt : dt); off.z.step(0, 8, 1, dt); this.x += off.x.x;
+      off.x.step(-f.facing * (this.crowded + this.tool.apart + this.tool.recoil), hit ? 24 : this.tool.apart > 0 ? 15 : 8, 1, i.freeze > 0 && hit ? i.dt : dt); off.z.step(0, 8, 1, dt); this.x += off.x.x;
       return;
     }
     if (!began) { prepareThrow(held ? foe.throws : this.throws, foe.anim.stance, this.anim.stance); this.was.x = was - this.x; this.was.z = off.z.x; }
@@ -446,6 +454,8 @@ export class Body implements Lead {
     const { tool, rig: { arms: { grasp }, scale }, facing } = this, mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : i.alpha)), frames = i.dt * 60, back = -this.off.x.x * facing;
     const dist = this.foe ? Math.abs(this.foe.x - this.x) - back : 0, hit = m?.hits[0];
     if (m && tool.begin(m.anim, m.prop, `${m.id}${f.chain}`, timing(m), mf, facing, frames, i.freeze > 0 && this.touching)) tool.lead(this.shown, scale, this.foe ? dist - (hit ? advance(m, hit, mf, dist) : 0) : null, frames, back);
+    // a tool that has been caught stays in the hands of whoever swung it until the other one lets go of it
+    else if (tool.caught && tool.k > 0) tool.carry(this.shown, scale, this.captor?.catch.grip ?? 0, frames);
     else tool.end();
     // what is held in one hand has no way of its own: the fingers only close around it
     const single = m?.prop && HELD[m.prop] && !floats(m) ? smooth(mf / 5) * (1 - smooth((mf - putAway(m)) / 7)) : 0;
@@ -465,6 +475,8 @@ export class Body implements Lead {
       this.lies ||= g.at === 'push' || g.at === 'hand' || g.at === 'sleeve';
     }
     const kick = this.foe && (this.foe.captor === this ? this.foe.caught : this.catch.ready && this.foe.stopped ? this.foe.limb : null);
+    this.stems = null;
+    if (this.catch.reach > 0 && this.foe && (this.foe.captor === this ? this.foe.tool.caught : this.catch.ready && this.foe.tool.due > 0)) this.stem(this.foe.tool, this.catch.reach);
     if (this.catch.reach > 0 && kick?.startsWith('foot')) { this.clasp(this.foe!, kick, this.catch.reach); this.lies = true; }
     const alone = single > 0 && tool.k <= 0 ? HELD[m!.prop!]! : undefined;
     if (alone?.way) {
@@ -480,6 +492,13 @@ export class Body implements Lead {
     const to = this.rig.arms.grasp[s];
     if (at === 'push') foe.front(to.dir).negate(); else foe.palmar(foe.facing > 0 ? 'l' : 'r', to.dir).negate();
     to.dir.transformDirection(this.slack.inverse); to.k = k; to.flat = true; to.rise = at === 'push' ? 0.5 : 0;
+  }
+  /** The palm turns to the face of a hammer or to a pole, and a fist to a thin shaft. */
+  private stem(tool: Tool, k: number) {
+    this.stems = tool;
+    const to = this.rig.arms.grasp[this.facing < 0 ? 'r' : 'l']; to.flat = tool.flat; to.rise = 0; to.k = k;
+    if (tool.flat) to.dir.copy(tool.coming).negate(); else to.dir.copy(tool.lies);
+    to.dir.transformDirection(this.slack.inverse); this.lies ||= tool.flat;
   }
   /** The palm turns to the shoe of a kick that it catches. */
   private clasp(foe: Body, limb: Limb, k: number) {
@@ -514,8 +533,8 @@ export class Body implements Lead {
     return out.copy(fingers.axis(s, 'along')).multiplyScalar(80 * size).addScaledVector(fingers.axis(s, 'back'), -deep * size).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!).applyMatrix4(this.root.matrixWorld);
   }
   /** Where the fist closes around something that is held, on the stage. */
-  private grip(out: Vector3): Vector3 {
-    const { joints: { pos, turn }, arms: { fingers } } = this.rig, s = this.facing < 0 ? 'l' : 'r', hand = `hand_${s}`;
+  private grip(out: Vector3, s: Side = this.facing < 0 ? 'l' : 'r'): Vector3 {
+    const { joints: { pos, turn }, arms: { fingers } } = this.rig, hand = `hand_${s}`;
     return out.fromArray(fingers.rest(s).hold as number[]).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!).applyMatrix4(this.root.matrixWorld);
   }
   /** What strikes of something that is swung with both hands, on the stage: its far end or the middle of its head. */
@@ -538,14 +557,28 @@ export class Body implements Lead {
   private seize(m: MoveDef | undefined, i: BodyFrame) {
     const { catch: c, foe, facing } = this, mf = Math.max(0, (this.f?.mf ?? 0) - 1 + (i.freeze > 0 ? 1 : i.alpha)), scale = this.rig.scale;
     if (c.grip <= 0) this.low = c.at.y - this.y < LOW * scale;
-    c.step(m, mf, i.freeze > 0, foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt);
+    const swung = foe?.captor === this ? foe.tool.caught : c.grip <= 0 && this.awaits(foe);
+    c.step(m, mf, i.freeze > 0, swung ? foe!.tool.due : foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt, swung ? 0.36 : undefined, swung && (c.at.x - this.joint(`upperarm_${facing < 0 ? 'r' : 'l'}`, p0).x) * facing < 0.1 * scale);
     // the fingers close around it, as far as an arm or a shoe lets them; on a sole they stay almost flat
     if (c.grip > 0) {
-      const o = facing < 0 ? P.rSide - P.lSide : 0, fist = facing < 0 ? P.rFist : P.lFist, foot = foe?.captor === this && !!foe.caught?.startsWith('foot'), flat = foot && this.low;
+      const o = facing < 0 ? P.rSide - P.lSide : 0, fist = facing < 0 ? P.rFist : P.lFist, foot = foe?.captor === this && !!foe.caught?.startsWith('foot'), flat = swung ? foe!.tool.flat : foot && this.low;
       this.shown[fist] += ((flat ? 0.15 : 0.3) - this.shown[fist]) * c.fingers; const x = (flat ? P.lOpen : P.lGrip) + o; if (!foot || flat) this.shown[x] = Math.max(this.shown[x], (flat ? 1 : 0.42) * c.fingers);
     }
     if (c.reach <= 0) this.faced.set(0, 0, 0);
     if (this.captor && this.captor.catch.grip <= 0) { this.captor = null; this.caught = null; }
+  }
+
+  /** Is something on its way that is swung with both hands? Then the hand goes to where it can stop it. */
+  private awaits(foe: Body | undefined | null): boolean {
+    const f = foe?.f, m = f?.state === 'ATTACKING' && f.move ? foe!.def.moves[f.move] : undefined;
+    if (!foe || !f || !m || !this.f || !this.catch.ready || foe.tool.due <= 0 || !m.hits.length || !willMeet(f, m, m.hits[0], f.mf, this.f, this.def, 0.1)) return false;
+    this.halt(foe); return true;
+  }
+  /** Finds the place where the raised hand meets the tool of `by`. */
+  private halt(by: Body) {
+    const k = this.rig.scale, s = this.joint(`upperarm_${this.facing < 0 ? 'r' : 'l'}`, way4), to = way5.copy(s);
+    to.x += this.facing * 0.44 * k; to.y += 0.04 * k; to.z += (this.joint('neck_01', p0).z - s.z) * 0.5;
+    by.tool.offer(by.grip(p3), by.root.matrixWorld, s, to, 0.5 * k, this.torso, this.catch.at);
   }
 
   /** Two heads never share one place: whoever is that close to the other one leans back, both by the same amount. */
@@ -556,6 +589,9 @@ export class Body implements Lead {
       const a = this.joint('head', p0), b = foe.joint('head', p1), aside = Math.hypot(a.y - b.y, a.z - b.z), room = Math.sqrt(Math.max(0, r * r - aside * aside));
       if (room > 0) miss = room - (b.x - a.x) * this.facing;
     }
+    // they lean away from the end of what they have stopped
+    const over = this.catch.grip > 0 && foe?.tool.caught ? 0.02 - foe.tool.beside(foe.grip(p2), foe.root.matrixWorld, this.torso) : -1;
+    if (over > miss) miss = Math.min(over, this.back < 0.16 ? 0.12 : 0);
     // what is missing now is missing although the head has already been moved by `back`
     this.back = jump ? 0 : clamp(this.back + clamp(miss * 0.4, -0.015, 0.05), 0, 0.26);
     if (this.back <= 0) return;
@@ -715,7 +751,7 @@ export class Body implements Lead {
     if (at.x < least) goal.addScaledVector(p0.set(s === 'l' ? 1 : -1, 0, 0).applyQuaternion(q0), least - at.x);
     if (this.arrested(goal, limb, 0.042)) { this.moveOut(goal, limb); return; }
     // the middle of the palm meets the blow, the wrist is where the hand as it is turned puts it
-    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, this.palm(s, p1).negate().add(this.joint(limb, p0)).add(this.catch.at), this.catch.reach); return; }
+    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, (this.stems && !this.stems.flat ? this.grip(p1, s) : this.palm(s, p1)).negate().add(this.joint(limb, p0)).add(this.catch.at), this.catch.reach); return; }
     if (foe && thrown && !thrown.held) {
       const g = this.gripOf(s);
       if (g && g.k > 0) goal.applyMatrix4(this.slack.place).lerp(this.holdOn(foe, g.at, s, p0), g.k).applyMatrix4(this.slack.inverse);
@@ -939,10 +975,10 @@ export class Body implements Lead {
       const from = by.joint(`${limb.startsWith('hand') ? 'upperarm' : 'thigh'}_${limb.slice(-1)}`, p1), long = p0.distanceTo(from) - 0.02;
       if (!foot) p0.x += by.facing * 0.035; if (by.stopped) p0.lerp(c.at, by.home);
       if (p0.distanceTo(from) > long) p0.sub(from).setLength(long).add(from);
-    } else if (swung) p0.copy(by.tool.touched ? by.tool.touch : c.at); else this.joint('spine_03', p0).x += this.facing * 0.3;
+    } else if (swung) { this.halt(by); p0.copy(c.at); by.tool.seized(by.shown); } else this.joint('spine_03', p0).x += this.facing * 0.3;
     // legs that come along the ground cannot be held, and an elbow or a shoulder only for a moment
     const holds = limb && p0.y - this.y > 0.6 * this.rig.scale && !(m && SHORT.has(m.anim));
-    if (holds) { c.close(p0); by.captor = this; by.caught = limb; } else c.at.copy(p0);
+    if (holds || swung) { c.close(p0); by.captor = this; by.caught = limb; } else c.at.copy(p0);
     const drawn = holds ? (by.facing < 0 ? OTHER[limb] : limb) : null;
     by.anim.onCaught(drawn);
     return c.at;

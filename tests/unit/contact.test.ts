@@ -5,13 +5,14 @@ import { type Limb, strikingLimb } from '@/game/animation/Animator';
 import { BARREL } from '@/game/animation/tool';
 import { getCharacter } from '@/game/characters/roster';
 import { Btn, type MoveDef } from '@/game/combat/types';
+import { saluteLike } from './salute';
 import { Puppet, readMotion, Stage } from './stage';
 
 /**
  * Hits have to be seen where they are counted: whenever the simulation says that a blow has landed, the fist, the foot or the tool
  * on the picture touches the body of the opponent, whatever size the two of them have and however far apart they stand.
  */
-const { LP, HP, LK, HK, DOWN, UP, RIGHT, SPECIAL, BLOCK } = Btn;
+const { LP, HP, LK, HK, DOWN, UP, LEFT, RIGHT, SPECIAL, BLOCK } = Btn;
 type Keys = [mask: number, frames: number][];
 const OTHER: Record<Limb, Limb> = { hand_l: 'hand_r', hand_r: 'hand_l', foot_l: 'foot_r', foot_r: 'foot_l' };
 const p = new Vector3(), q = new Vector3();
@@ -175,6 +176,34 @@ describe('blows land where the picture shows them', () => {
       });
       expect(step, `gap ${gap}: hips, metres per picture`).toBeLessThan(0.24);
       expect(sole, `gap ${gap}: lower shoe above the floor after landing`).toBeLessThan(0.02);
+    }
+  });
+
+  // two hammers, a pretzel, a barrier and a golf club; from both sides
+  it.each([['merz', DOWN, 'scholz'], ['habeck', DOWN, 'merkel'], ['soeder', RIGHT, 'gysi'], ['trump', 0, 'merkel'], ['trump', RIGHT, 'soeder']] as const)('the hand of a counter stops what %s swings (%i) at %s', (one, dir, two) => {
+    for (const gap of [0.85, 1.1, 1.4]) for (const me of [0, 1] as const) {
+      const a = new Puppet(one), b = new Puppet(two), st = me ? new Stage(b, a, gap) : new Stage(a, b, gap), s = me ? 'l' : 'r', what = `gap ${gap}, ${me ? 'from the right' : 'from the left'}`, rig = b.figure.rig;
+      const tip = rig.joints.rest.get(`middle_03_${s}`)!.clone().sub(rig.joints.rest.get(`hand_${s}`)!), still: number[] = [], up = new Vector3(), go = new Vector3(), palm = new Vector3();
+      let since = -1, held = 0;
+      for (let i = 0; i < 70; i++) {
+        const f = st.s.f[me], m = f.move ? st.env.def[me].moves[f.move] : null, mine = i > 0 && i < 4 ? SPECIAL | (me && dir === RIGHT ? LEFT : dir) : 0, due = m ? f.mf - m.startup : -99, theirs = due < -9 ? 0 : due < -7 ? BLOCK : BLOCK | LP;
+        const r = me ? st.tick(theirs, mine) : st.tick(mine, theirs);
+        if (r.events.some((e) => e.t === 'parry')) since = 0; else if (since >= 0) since++;
+        if (b.body.catch.reach > 0) expect(saluteLike(rig, b.body['shown'], s, tip), `${what}: arm of the counter, picture ${i}`).toBe(0);
+        if (since < 0 || since > 13) continue;
+        const { tool } = a.body; if (tool.k > 0.99) held++;
+        // the blow goes the last bit in the first pictures after it has been stopped
+        if (since < 4 || tool.k <= 0) continue;
+        const place = a.body.root.matrixWorld; up.copy(tool.dir).transformDirection(place); go.copy(tool.go).transformDirection(place);
+        if (tool.flat) b.body['palm'](s, palm); else b.body['grip'](palm, s);
+        p.copy(palm).sub(a.body.toolEnd(q));
+        // in front of the face of a head and not beside it, or at the surface of a shaft
+        if (tool.thick > 0) { const off = p.dot(go) - tool.half; still.push(Math.hypot(off, Math.max(0, p.addScaledVector(go, -off - tool.half).length() - tool.thick)) * 100); }
+        else { p.addScaledVector(up, -Math.min(0, p.dot(up))); still.push(Math.abs(p.length() - (tool.flat ? tool.radius : 0)) * 100); }
+      }
+      expect(since, `${what}: caught`).toBeGreaterThan(0);
+      expect(held, `${what}: pictures of the pause in which both have hold of it`).toBeGreaterThan(12);
+      expect(Math.max(...still), `${what}: from the palm to what it stops, cm`).toBeLessThan(3);
     }
   });
 
