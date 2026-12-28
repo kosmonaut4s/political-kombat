@@ -21,6 +21,8 @@
 | Browser | `npm run build && npm run test:e2e` | 35 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
+Der Online-Server hat eigene Tests: `cd server`, einmal `npm ci`, dann `npm test`. Die Browser-Tests brauchen keinen laufenden Server, seine Antworten sind nachgebildet. Fehlt der Browser von Playwright, nehmen sie mit `PW_CHANNEL=chrome` das installierte Chrome.
+
 Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfen Abläufe, nicht die Bildrate. Mit `?debug` in der Adresse sind der laufende Kampf unter `window.__fight`, das Menü unter `window.__menu` und die Auswahl unter `window.__preview` erreichbar; nur so können die Tests eine Partie schnell zu Ende spielen. Das betrifft nur das eigene Gerät, eine Online-Wertung gibt es nicht.
 
 ## Bewegungsprüfung

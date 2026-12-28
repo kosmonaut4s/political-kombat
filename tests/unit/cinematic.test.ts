@@ -44,7 +44,7 @@ describe('timeline', () => {
 /** A figure of the unit tests in the place of the one that needs a graphics card. */
 const actor = (id: string, side: 0 | 1 = 0) => { const p = new Puppet(id), def = buildFighterDef(getCharacter(id)); p.enter({ def: [def, def], rules: { roundsToWin: 1, time: 0, finishers: false } }, side); return new Performer(new Double(p, def).view, side); };
 
-const slides: string[] = []; afterAll(() => writeFileSync(process.env.SLIDES ?? '/dev/null', slides.join('\n')));
+const slides: string[] = []; afterAll(() => { if (process.env.SLIDES) writeFileSync(process.env.SLIDES, slides.join('\n')); });
 describe('entrance', () => {
   const inPicture = new Vector3(), cam = new PerspectiveCamera(31, 16 / 9, 0.05, 100);
   it('everybody has one, and what they tell the opponent is not what they have just shown the audience', () => {

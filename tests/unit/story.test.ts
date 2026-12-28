@@ -48,7 +48,7 @@ vi.mock('@/game/animation/motion', async (original) => ({ ...(await original<obj
 
 beforeAll(readMotion);
 beforeEach(() => { Boards.shape = 16 / 9; });
-const notes: string[] = []; afterAll(() => writeFileSync(process.env.STORY_NOTES ?? '/dev/null', notes.join('\n')));
+const notes: string[] = []; afterAll(() => { if (process.env.STORY_NOTES) writeFileSync(process.env.STORY_NOTES, notes.join('\n')); });
 
 const HERO = 'pistorius', PARTS = ['before', 'after'] as const, ALL = STORY.flatMap((c, n) => PARTS.map((part) => [`Kapitel ${n + 1} ${part === 'before' ? 'vorher' : 'nachher'}`, n, part, c.opponent] as const));
 const open = (n: number, part: (typeof PARTS)[number], hero = HERO, voice: Voice | null = null) => Cutscene.open({ quality: PROFILES.LOW, prepare: () => Promise.resolve() } as unknown as GameRenderer, {

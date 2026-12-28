@@ -4,7 +4,7 @@ Das Spiel besteht nur aus statischen Dateien. `npm run build` schreibt sie nach 
 
 ## GitHub Pages
 
-`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main`, sobald alles außer den langsameren Browser-Tests bestanden ist.
+`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Server-Tests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main` erst, wenn alles davon bestanden ist.
 
 Eingerichtet seit dem 24. Dezember 2026: <https://kosmonaut4s.github.io/political-kombat/>
 

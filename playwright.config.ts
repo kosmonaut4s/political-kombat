@@ -13,6 +13,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/`,
     locale: 'de-DE',
+    channel: process.env.PW_CHANNEL, // PW_CHANNEL=chrome takes the installed Chrome instead of Playwright's own browser
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
   },
   projects: [

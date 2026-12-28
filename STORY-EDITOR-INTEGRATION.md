@@ -35,5 +35,5 @@ Gib das ZIP und dieses Dokument weiter. Aufgabe: „Dieses Story-Editor-Änderun
 
 ### Prüfungen
 
-- `npm run typecheck`, `npm test`, `npm run build`. Unter Windows erwarten zwei bestehende Report-Hooks einen `/dev/null`-Ersatz; vor `npm test` in PowerShell setzen: `$env:SLIDES="$env:TEMP/pk-slides.txt"; $env:STORY_NOTES="$env:TEMP/pk-story-notes.txt"`.
+- `npm run typecheck`, `npm test`, `npm run build`.
 - Browsertest mit installiertem Playwright-Browser: `npm run test:e2e -- --project=desktop story-avatar.spec.ts story.spec.ts`. Tests verwenden getrennte Browserprofile.

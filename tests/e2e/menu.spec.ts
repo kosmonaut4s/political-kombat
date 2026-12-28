@@ -58,8 +58,8 @@ test('settings are stored and a key can be changed', async ({ page }) => {
   await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).graphics.quality, SETTINGS_KEY)).toBe('HIGH');
   await page.getByRole('tab', { name: 'Steuerung' }).click();
   await page.getByRole('button', { name: /^Spezial.*Tastatur 1: O$/ }).click();
-  await page.keyboard.press('KeyZ');
-  await expect(page.getByRole('button', { name: /^Spezial.*Tastatur 1: Z$/ })).toBeVisible();
+  await page.keyboard.press('KeyB'); // the same letter on German and English keyboards
+  await expect(page.getByRole('button', { name: /^Spezial.*Tastatur 1: B$/ })).toBeVisible();
   await page.reload();
   expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).graphics.quality, SETTINGS_KEY)).toBe('HIGH');
   expect(errors).toEqual([]);

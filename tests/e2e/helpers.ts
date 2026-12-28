@@ -10,9 +10,12 @@ interface LiveFight {
 }
 
 export const SETTINGS_KEY = 'political-kombat/settings/1';
+/** The game asks its server for announcements and counts visits. The tests answer themselves, so that no server has to run and none is counted. */
+const server = (page: Page) => page.route('http://localhost:8080/**', (r) => r.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
 /** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there. */
 export async function open(page: Page, settings: Record<string, unknown> = {}, at = { path: '', shows: 'title' }) {
   const errors: string[] = [];
+  await server(page);
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
   // what the game itself has to say belongs into the report of a test that fails
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
