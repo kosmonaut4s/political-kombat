@@ -1,7 +1,8 @@
 """Step 15h: takes the pale lines out of the cloth. The mask of the first nine figures is black between the islands of the picture. Along every border of an island the last texels are
 mixed with that black, by scaling and by the coding of the picture, and the graphics card mixes in more of it the smaller the figure is drawn. There the cloth no longer counted as
 cloth: it shone, and every border was to be seen as a pale zigzag on back, sleeves and legs, most of all where they meet at the armpit.
-The texels next to a border take what the nearest sound ones on the surface say, across the border too, and rather from those of the same colour; between the islands the mask goes on.
+The texels next to a border take what the nearest sound ones on the surface say, across the border too, and rather from those of the same colour, but never less cloth than they had;
+between the islands the mask goes on.
 Only the mask changes. A second run changes next to nothing.
 
 Usage: gutter.py <id,id,...|all> [folder with models and pictures] [folder for the masks]      (the figures of the game without them)
@@ -36,7 +37,9 @@ def clean(g, mask, colour):
     """the mask without black at the borders"""
     size = len(mask); y, x, uv, P, N = surface(g, size); full = np.zeros((size, size), bool); full[y, x] = True; deep = distance_transform_edt(np.pad(full, 1))[1:-1, 1:-1][y, x]; rim = deep <= RIM; tone = bilinear(colour, uv); old = mask[y, x].astype(float); new = old.copy()
     good = np.nonzero(~rim)[0]; bad = np.nonzero(rim)[0]; tree = cKDTree(P[good]); d, i = tree.query(P[bad], 24, workers=-1); i = good[i]
-    w = np.exp(-((d - d[:, :1]) / NEAR) ** 2 - (np.linalg.norm(tone[i] - tone[bad, None], axis=2) / SAME) ** 2 / 2) * ((N[i] * N[bad, None]).sum(2) > 0.2) + 1e-9 * np.exp(-d / NEAR); new[bad] = (old[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+    w = np.exp(-((d - d[:, :1]) / NEAR) ** 2 - (np.linalg.norm(tone[i] - tone[bad, None], axis=2) / SAME) ** 2 / 2) * ((N[i] * N[bad, None]).sum(2) > 0.2) + 1e-9 * np.exp(-d / NEAR); take = (old[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+    # black only ever takes cloth away. Where the neighbours know of less cloth than there was, they are not of this cloth: on the narrow edge of a lapel the shirt lies nearest, and the edge shone
+    cloth = lambda v: np.maximum(v[:, 0], v[:, 2]); keep = cloth(take) < cloth(old[bad]) - 6; new[bad] = np.where(keep[:, None], old[bad], take)
     out = mask.astype(np.float32).copy(); out[y, x] = new; used = full | taken(g, size); edge = np.zeros_like(full); edge[y, x] = True; _, (iy, ix) = distance_transform_edt(~edge, return_indices=True); hole = ~edge; out[hole] = out[iy[hole], ix[hole]]; return out, bad.size, used
 
 
