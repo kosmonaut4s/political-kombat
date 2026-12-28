@@ -42,6 +42,7 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 15c | `seam.py <id,id,…\|all> [sleeves] [Ordner]` | nimmt unter den Achseln aus Relief und Farbe, was von der alten Falte zwischen Ärmel und Jacke geblieben ist, siehe „Schultern“; bei den Figuren in `LIGHT` (Putin) außerdem helle Haarlinien und Punkte im dunklen Stoff. Ändert nur zwei Texturen, die GLB-Datei nicht. Einmal nach jedem neuen `export.py`, nach Schritt 15 |
 | 12c | `collar.py <id,id,…> [Ordner] [Ergebnisse]` | saubere Kanten zwischen Hals, Hemdkragen und Revers auch dort, wo man erst beim Drehen des Kopfes hinsieht. Arbeitet auf den fertigen Bildern, ein zweiter Lauf findet nichts mehr |
 | 15d | `chin.py <id,id,…> [Ordner] [Ergebnisse]` | hängt ein bärtiges Kinn an den Kopf, siehe „Bart über dunklem Hemd“; `chin.py check all` misst alle Figuren, `chin.py paint habeck` malt neu, was der gesenkte Kopf verdeckt hat |
+| 15e | `weld.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt haarfeine Risse: Wo eine Insel der Textur oder das Kopfstück endet, ist jeder Netzpunkt je Seite einmal gespeichert. Hingen die Seiten an verschiedenen Knochen, klaffte die Haut bei jeder Bewegung. Alle Punkte an einer Stelle bekommen dieselben Gewichte. Nach jedem Schritt, der bindet (15, 15d); `weld.py check all` zählt nur |
 | 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
@@ -64,6 +65,7 @@ node worn.mjs               # 2 s
 python3 -I sleeves.py all   # 5 s je Figur
 python3 -I binding.py all   # etwa 1 Minute je Figur
 cp $SCULPT_WORK/bound/*.glb ../../../public/assets/characters/ && npm --prefix ../../.. run assets:figures
+python3 -I chin.py habeck,zelensky && python3 -I weld.py all && npm --prefix ../../.. run assets:figures   # Kinn und Risse, 15d und 15e
 # nur wenn die Bilder frisch aus export.py kommen, sonst sind sie schon übermalt:
 # python3 -I cracks.py ends all && python3 -I seam.py all
 ```

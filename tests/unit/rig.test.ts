@@ -115,6 +115,23 @@ describe('arms of the figures', () => {
     expect(Object.entries(stray).filter(([, mm]) => mm > 12), JSON.stringify(stray)).toEqual([]);
   });
 
+  it('the skin has no cracks: whatever lies on one spot goes along with the same bones', () => {
+    // where a texture island or the head piece ends, a corner is stored once for every side; when only one of them is bound anew, a dark hairline opens there as soon as the head moves
+    const open: Record<string, number> = {};
+    for (const c of ROSTER) {
+      const spots = new Map<string, string>(), torn = new Set<string>(); let seams = 0;
+      for (const { geometry: g } of openFigure(c).meshes.filter((m) => m.name === 'm_body' || m.name === 'm_face')) {
+        const { position: p, skinIndex: j, skinWeight: w } = g.attributes;
+        for (let i = 0; i < p.count; i++) {
+          const spot = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 2e4)).join(), held = [0, 1, 2, 3].filter((k) => w.getComponent(i, k) > 0).map((k) => `${j.getComponent(i, k)}:${w.getComponent(i, k).toFixed(4)}`).sort().join(), other = spots.get(spot);
+          if (other === undefined) spots.set(spot, held); else { seams++; if (other !== held) torn.add(spot); }
+        }
+      }
+      expect(seams, c.id).toBeGreaterThan(1000); open[c.id] = torn.size;
+    }
+    expect(Object.entries(open).filter(([, n]) => n), JSON.stringify(open)).toEqual([]);
+  });
+
   it('fingertips that touch stay together in front of any belly', () => {
     const clip = sceneClip('raute', 'guard');
     for (const c of ROSTER) {
