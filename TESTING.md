@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Typen | `npm run typecheck` | TypeScript im strengen Modus für App, Tests und Werkzeuge |
 | Regeln | `npm run lint` | ESLint mit React-Hooks-Regeln |
-| Logik | `npm test` | 879 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
+| Logik | `npm test` | 888 Tests: Kampfregeln, Kombos, Ultimates, Runden, Schlusswort, Boss-Regel, KI, Modi, Figurendaten, Speicherprüfung, gemeinsam benutzte Bilder, Rollback, Rechenausdrücke in Shadern |
 | Online | `npm test` | Teil der Logiktests (`net.test.ts`, `duel.test.ts`, `online.test.ts`): zwei Rechner spielen ganze Kämpfe über ein nachgebildetes Netz mit Verzögerung, Verlust und spätem Laden. Jedes Ereignis kommt auf beiden Seiten genau einmal an, beide zählen dasselbe, niemand läuft davon |
 | Server | `cd server && npm test` | 70 Tests: Räume, Prüfung jeder Nachricht, Grenzen, Anmeldung und ihre Sperre, Feedback, Zählung, Schreiben auf ein volles oder gesperrtes Laufwerk, ungültige Adressen |
 | Sprache | `npm test` | Teil der Logiktests (`i18n.test.ts`, `signs.test.ts`): kein deutscher Rest in Technikliste, Fantasienamen und Aufschriften der englischen Fassung |
@@ -26,7 +26,7 @@
 | Effekte | `npm test` | Teil der Logiktests: Alle Effekte hängen an den Knochen, wandern mit der Figur, enden bei Unterbrechung und sind auch in LOW zu sehen; Ablauf der gelieferten Effekte |
 | Bewegung | `npm run check:motion` | misst alle Bewegungen aller Figuren auf der sichtbaren Haut und vergleicht mit Grenzwerten, siehe unten. Dauer rund zwei Minuten |
 | Bildfolgen | `npm run record -- <ordner>` | filmt 14 feste Kampfsituationen immer mit denselben Eingaben, um zwei Fassungen nebeneinander zu legen |
-| Browser | `npm run build && npm run test:e2e` | 71 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Auswahl ohne Maus (Outfit, Techniken, Escape, Tab), Texteingabe und Antworten auf Feedback mit Pfeiltasten, Verlassen des Menüs während „Fight“, Besuche zählen ohne Spur im Browser, „Alle Daten löschen“, Admin-Seite, auch wenn der Server ausfällt oder nicht schreiben kann, und eine Grafikkarte, die der Browser wegnimmt: Kampf und Auswahl gehen danach dort weiter, wo sie waren, mit demselben Bild und ohne mehr Speicher zu belegen. Dazu, ob alles auf den Bildschirm passt: das Blatt der Auswahl in vielen Fenstergrößen, auch hochkant und mit einer Schrift bis 200 %, Namen, Ansagen, Schlussworte und Turnierplan mit einer breiteren Schrift, Umlautpunkte in Überschriften, Fenster samt Scrollen mit Rad, Tasten und Controller, Logo, Pause und Touch-Knöpfe auf schmalen Handys, die Leiste im Training, lange Namen neben der Uhr und im Skill-Labor, Köpfe unter dem Titel der Auswahl. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
+| Browser | `npm run build && npm run test:e2e` | 78 Tests am Produktions-Build in Chromium: Titel und lebendiges Menü, ruhiges Menü bei reduzierter Bewegung, Tastatur, nachgebildeter Controller vom Titel bis zur Revanche, in der Story und beim Belegen der Knöpfe, Auswahl, Kampfeinstieg und Finale samt Überspringen, Kampf, Pause, Training mit Debug-Ansicht, Skill-Labor, Arcade, Story mit Szenen und als Text, Bosskampf, Touch mit mehreren Fingern, Auswahl auf kleinen Handys, Auswahl ohne wachsenden Grafikspeicher, Offline-Start, selbsttätiger Wechsel auf eine neue Fassung im Menü, Ablösung einer Fassung bis 0.5.0 ohne Antippen, kein Neuladen, solange gewählt oder gespielt wird oder die Seite zu beschäftigt zum Antworten ist, Editor der Story-Figur, Auswahl ohne Maus (Outfit, Techniken, Escape, Tab), Texteingabe und Antworten auf Feedback mit Pfeiltasten, Verlassen des Menüs während „Fight“, Besuche zählen ohne Spur im Browser, „Alle Daten löschen“, Admin-Seite, auch wenn der Server ausfällt oder nicht schreiben kann, und eine Grafikkarte, die der Browser wegnimmt: Kampf und Auswahl gehen danach dort weiter, wo sie waren, mit demselben Bild und ohne mehr Speicher zu belegen. Ebenso eine Grafikstufe, die mitten im Kampf gewechselt wird oder sich nicht laden lässt. Dazu, ob alles auf den Bildschirm passt: das Blatt der Auswahl in vielen Fenstergrößen, auch hochkant und mit einer Schrift bis 200 %, Namen, Ansagen, Schlussworte und Turnierplan mit einer breiteren Schrift, Umlautpunkte in Überschriften, Fenster samt Scrollen mit Rad, Tasten und Controller, Logo, Pause und Touch-Knöpfe auf schmalen Handys, die Leiste im Training, lange Namen neben der Uhr und im Skill-Labor, Köpfe unter dem Titel der Auswahl. Die Anfragen des Menüs an den Server beantwortet dabei der Test |
 | Balance | `npm run balance -- 40 0.7` | Siegquoten aller Paarungen, mit `boss` am Ende die Boss-Regel |
 
 Die breitere Schrift ist die eigene des Spiels, für den Test auf 128 % gedehnt und als „Arial Narrow“ angemeldet. So breit ist Arial Narrow auf Macs und auf Rechnern mit Office, und die Überschriften nehmen sie, wo es sie gibt. Im Spiel misst `src/app/letters.ts` beim Start, wie breit die Schrift des Geräts wirklich ist.
@@ -41,22 +41,23 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | --- | --- | --- | --- |
 | 1 | Arm durchdringt den Torso | Unterarm im Rumpf | 4,4 / 4,5 cm |
 | | | Oberarm im Rumpf (Achselfalte) | 8,2 / 8,5 cm |
-| | | dasselbe, wenn die Deckung den Schlag stoppt | 4,1 / 10 cm |
-| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 4,1 / 5 · 4,1 / 5 · 3,7 / 6,5 cm |
+| | | dasselbe, wenn die Deckung den Schlag stoppt | 5,8 / 10 cm |
+| 2 | Hand verschwindet im Körper | Hand im Rumpf, Kopf, Arm, Bein | 4,5 / 5,5 · 4,1 / 5 · 4,1 / 5 · 3,5 / 6,5 cm |
 | | | Hand in der anderen Hand | 2,4 / 3 cm |
 | | | verdeckter Teil der Hand | 24 / 25 %, im anderen Arm 27 / 35 % |
-| 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 5,0 / 6,5 · 4,3 / 5,5 · 6,8 / 8 cm |
+| 3 | Beine durchdringen sich | Unterschenkel, Fuß, Oberschenkel | 4,8 / 6,5 · 4,3 / 5,5 · 5,9 / 8 cm |
 | 4 | Fuß sinkt in den Boden | Sohle, liegender Körper | 2,3 / 3 · 5,8 / 6,5 cm |
-| 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 83 / 88° |
+| 5 | Knie bewegen sich unnatürlich | Beugung, Abweichung von der Fußrichtung | 148 / 149° · 75 / 88° |
 | 6 | Füße gleiten | Stehen, Ducken, Blocken, Springen | 0,4 / 1 cm je Bild |
 | | | Gehen (Zehen beim Abdrücken) | 1,2 / 1,6 cm je Bild |
 | | | Stehen dicht am Gegner, Ausweichen | 5,7 / 6 cm je Bild |
 | | | Umdrehen nach dem Vorbeitauchen | 7,1 / 8 cm je Bild |
-| | | Angriff, Rennen, Treffer, Sturz | 8,0 / 9,5 cm je Bild |
-| | | beide Füße über dem Boden, ohne zu springen | 7,7 / 8 cm |
-| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 39,6 / 46 cm je Bild |
+| | | Fußfeger, Drehung auf dem Ballen | 1,9 / 5 cm je Bild |
+| | | Angriff, Rennen, Treffer, Sturz | 7,2 / 9,5 cm je Bild |
+| | | beide Füße über dem Boden, ohne zu springen | 7,6 / 8 cm |
+| 7 | Körperteile springen beim Wechsel | ohne Treffer, Angriff, Treffer und Sturz | 30,9 / 36 · 58,5 / 75 · 38,8 / 46 cm je Bild |
 | | | Auftritt und Siegerpose | 21,6 / 30 cm je Bild |
-| | | hin und wieder zurück (Zittern): Angriff, sonst | 7,3 / 12 · 7,7 / 10 cm |
+| | | hin und wieder zurück (Zittern): Angriff, sonst | 8,2 / 12 · 8,1 / 10 cm |
 | | | Hüfte: Absprung und Sturz, sonst | 23,1 / 25 · 14,7 / 16 cm je Bild |
 | 8 | Kämpfer dringen ineinander ein | Schlag, Tritt, Block, Konter | 11,5 / 15 cm |
 | | | Spezialangriff, Landung auf den Schultern | 16,1 / 20 cm |
@@ -64,7 +65,7 @@ Die Browser-Tests rechnen die Grafik auf dem Prozessor (SwiftShader). Sie prüfe
 | | | Wurf (Körper an Körper) | 27,7 / 30 cm |
 | 9 | Effekte lösen sich von den Figuren | `tests/unit/skills.test.ts` | 119 Tests |
 | 10 | Treffer passen nicht zur Trefferzone | `tests/unit/contact.test.ts` | 30 Tests |
-| 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 18,7 / 23 cm |
+| 11 | Gleichgewicht beim Rückstoß | Schwerpunkt neben den Füßen | 15,1 / 23 cm |
 | | | Zeit bis zum Ausfallschritt, auf einem Bein | 24 / 36 · 13 / 20 Bilder |
 | | | dasselbe benommen vor einem Schlusswort | 54 / 60 · 45 / 52 Bilder |
 
@@ -76,13 +77,21 @@ Dass die Prüfung anschlägt, wurde mit absichtlich eingebauten Fehlern getestet
 
 ## Von Hand geprüft
 
+Für 0.8.5, Figuren und Bewegungen jeweils neben dem Stand davor:
+
+* Kragen, Hals, Achseln und Ärmel der acht geänderten Figuren aus der Nähe, von vorn, von den Seiten und von hinten, im Stand und in der Kampfhaltung. Ein dunkler Strich auf Lindners Kragen, der dabei neu hinzugekommen war, ist wieder weg
+* Grafikstufe in der Pause gewechselt: hin und zurück, viermal schnell hintereinander, mit langsamen und mit fehlenden Dateien, mit nachgebildetem Controller, beim Neustart und beim Verlassen, und mit einer Grafikkarte, die währenddessen verloren geht. Danach stimmen Helligkeit, Schatten und Spiegelung mit einem Bild ohne Störung überein
+* Konter gegen beide Hämmer, Brezel, Schranke und Golfschläger, gegen sieben Gegner, auf vier Entfernungen und von beiden Seiten, gemessen und als Bildfolgen; dazu gefangene Tritte, Fußfeger und 660 Treffer aus dem Laufen
+* Auswahl in neun Handy- und Tabletgrößen mit 100 und 200 % Schriftgröße; der eingeklappte Knopf „Training einstellen“ in zehn Größen mit sechs Anordnungen der Touch-Knöpfe
+* Musik: ein Ablauf vom Menü über alle sechs Arenen bis zum Ergebnis ohne Browser nachgerechnet, auch mit abgebrochenen Downloads. Es fehlt kein Ton, und nach jedem Kampf liegt wieder gleich viel im Speicher. Angehört hat das niemand
+
 Für 0.8.4, die Figuren jeweils mit derselben Kamera neben dem Stand davor:
 
 * die sieben Figuren mit den Zickzacklinien von vorn, von hinten, von der Seite und an der Taille; die Köpfe aller fünfzehn
 * Krawattenknoten und Kragen von Merz und Söder aus vier Richtungen im Stand und in der Kampfhaltung, Revers von Pistorius, Hals und Kragen von Baerbock aus sechs Richtungen, Weidels Taschenklappe
 * die Story-Figur mit beiden Körpern im Gehen und in der Kampfhaltung: Achsel, Jackensaum, Ärmel, Kragen, Knöchel
 * Anhalten: 855 Stopps aller fünfzehn Figuren aus Gehen, Rennen und schnellem Hin und Her gemessen, einer als Bildfolge angesehen
-* alle zwanzig Story-Szenen hochkant gemessen: höchstens 0,30 Sekunden ist jemand aus dem Bild, im Format 3:4 höchstens 0,37
+* alle zwanzig Story-Szenen hochkant gemessen: höchstens 0,30 Sekunden ist jemand aus dem Bild, im Format 3:4 höchstens 0,37. Das gilt für alle, die im Querformat deutlich zu sehen sind
 * Auswahl mit 100 bis 200 % Schriftgröße in vier Größen, mit Tasten und Mausrad. Wischen auf einem echten Bildschirm ist nicht geprüft
 * Impressum mit den Angaben des Projektinhabers am Bildschirm, hochkant und quer, deutsch und englisch. Eine fremde Kopie des Projekts baut weiter den Platzhalter ein
 
