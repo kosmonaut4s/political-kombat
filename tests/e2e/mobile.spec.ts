@@ -304,13 +304,22 @@ test('phone: in the selection no name lies under a button, on small screens too'
         }
       }
       const list = root.querySelector('.select-sheet')!, sheet = list.getBoundingClientRect();
-      // the values are there without scrolling wherever they are shown at all, and on a tablet everything is
+      // all eight values are there without scrolling, except on the very lowest screens, and on a tablet everything is
+      const values = [...root.querySelectorAll('.select-sheet dl > div')].filter((s) => s.checkVisibility());
+      if (values.length !== (innerHeight === 300 ? 0 : 8)) out.push(`${values.length} Werte zu sehen`);
+      if (values.some((v) => [...v.children].some((c) => c.scrollWidth > c.clientWidth + 1) || v.getBoundingClientRect().right > sheet.right)) out.push('Werte ragen hinaus');
       for (const s of root.querySelectorAll('.select-sheet dd')) if (s.checkVisibility() && s.getBoundingClientRect().bottom > sheet.bottom) out.push('Werte sind verdeckt');
       if (innerWidth > 800 && innerHeight > innerWidth && list.scrollHeight > list.clientHeight + 1) out.push('das Blatt ist abgeschnitten');
       for (const s of root.querySelectorAll('.swatch')) { const r = s.getBoundingClientRect(); if (r.top < sheet.top || r.bottom > sheet.bottom + 1 || r.right > sheet.right - 4) out.push('Outfits sind verdeckt'); if (r.width < 24 || r.height < 24) out.push(`Outfit ist nur ${r.width} × ${r.height} groß`); }
       return [...new Set(out)];
     });
     expect(wrong, `${width} × ${height}`).toEqual([]);
+    // where the sheet has no room for them they head the list of the moves
+    if (height !== 300) continue;
+    await page.getByRole('button', { name: /^Techniken/ }).tap();
+    await expect(page.getByRole('dialog').locator('dd').first()).toBeInViewport();
+    await expect(page.getByRole('dialog').locator('dd')).toHaveCount(8);
+    await page.getByRole('button', { name: 'Schließen' }).tap();
   }
 });
 

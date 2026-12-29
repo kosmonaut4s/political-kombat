@@ -171,9 +171,10 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
       {outfits}
     </div>
   );
+  const rival = mode === 'versus' && step === 1 && !browse;
   const footer = (
     <div className="select-foot">
-      {mode === 'versus' && step === 1 && !browse && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1"><span className="label text-[0.95rem] text-mute low:hidden">{t('Stärke')}</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
+      {rival && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1"><span className="label text-[0.95rem] text-mute low:hidden">{t('Stärke')}</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
       <div className="select-actions" role="group" aria-label={t('Auswählen')}>
         <button type="button" className="select-act select-act-fight" onClick={confirm} data-testid="confirm"><span>{t(browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Fight')}</span></button>
         <button type="button" className="select-act" onClick={back}><kbd className="select-kbd">Esc</kbd><span>{t('Zurück')}</span></button>
@@ -200,7 +201,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
         {wide && pair ? (
           <div className="grid min-h-0 flex-1 grid-cols-[1fr_minmax(20rem,44%)_1fr] low:grid-cols-[1fr_60%_1fr] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
             <div className="@container min-w-0">{gone}{busy[0] && <Spinner />}{caption(0)}</div>
-            <div className="select-column">{grid}<div className="select-room">{sheet}</div></div>
+            <div className="select-column" data-rival={rival || undefined}>{grid}<div className="select-room">{sheet}</div></div>
             <div className="@container min-w-0">{step === 1 ? <>{busy[1] && <Spinner right />}{caption(1)}</> : <div className="title text-right text-[clamp(1.3rem,min(3.4vw,7vh),3.4rem)] text-paper/20">{t('{who} offen', { who: t(mode === 'training' ? 'Partner' : 'Gegner') })}</div>}</div>
           </div>
         ) : wide ? (
@@ -218,7 +219,8 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
         )}
         {footer}
       </div>
-      {moves && <Modal title={displayName(c, fictional)} onClose={() => setMoves(false)}><MoveList c={c} player={human && step === 1 ? 1 : 0} /></Modal>}
+      {/* on the lowest screens and with very large letters the sheet has no room for the values: they head the list of the moves then */}
+      {moves && <Modal title={displayName(c, fictional)} onClose={() => setMoves(false)}>{!document.querySelector('.select-sheet dl')?.getClientRects().length && <div className="mb-4"><StatBars stats={c.stats} accent={c.accent} /></div>}<MoveList c={c} player={human && step === 1 ? 1 : 0} /></Modal>}
     </div>
   );
 }
