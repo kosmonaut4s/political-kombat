@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { finishAtOnce, live, open, worldLive } from './helpers';
+import { finishAtOnce, live, open, worldLive, SLOW } from './helpers';
 
 /** Where the game has kept what somebody has reached since its first version, on the live site as here. */
-const KEY = 'political-kombat/progress/1', built = { timeout: process.env.CI ? 120_000 : 60_000 }, ON = { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' } };
+const KEY = 'political-kombat/progress/1', built = { timeout: 60_000 * SLOW }, ON = { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' } };
 /** Progress as the game itself writes it down, with so many chapters of the story done. */
 const saved = (story: number) => ({ fights: story + 4, wins: story, finishers: 2, combo: 7, tournaments: 0, story, arcade: { merz: 1 }, survival: { best: 3, by: 'scholz' } });
 const keep = (page: Page, story: number) => page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify(saved(story))] as const);
@@ -31,7 +31,7 @@ test('unlock: the tenth fight of the story, really won, opens Berlin', async ({ 
   await onward.first().click();
   await expect(page.getByTestId('world')).toBeVisible(); expect(await hash(page)).toBe('#/berlin');
   // whoever arrives for the first time is shown a film; it ends, and the city is there to walk in
-  await expect(view).toHaveAttribute('data-state', 'playing', { timeout: 90_000 });
+  await expect(view).toHaveAttribute('data-state', 'playing', { timeout: 90_000 * SLOW });
   await page.keyboard.press('Escape');
   await expect(view).toHaveCount(0);
   await worldLive(page);

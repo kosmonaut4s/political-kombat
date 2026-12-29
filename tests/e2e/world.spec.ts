@@ -1,17 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { live, open, put, type Win, world, worldLive as ready } from './helpers';
+import { live, open, put, type Win, world, worldLive as ready, SLOW } from './helpers';
 
 test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and changes the view', async ({ page }) => {
   const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' });
   await ready(page);
-  await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 }).toBeGreaterThan(3);
+  await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 * SLOW }).toBeGreaterThan(3);
   const start = await world(page);
   expect(start.hip).toBe(true);
 
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => start.z - (await world(page)).z, { timeout: 30_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => start.z - (await world(page)).z, { timeout: 30_000 * SLOW }).toBeGreaterThan(1);
   await page.keyboard.down('ShiftLeft');
-  await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 }).toBeGreaterThan(4.5);
+  await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 * SLOW }).toBeGreaterThan(4.5);
   await page.keyboard.up('ShiftLeft');
   // a key that is let go while Ctrl is held is let go
   await page.keyboard.down('Control'); await page.keyboard.up('KeyW'); await page.keyboard.up('Control');
@@ -20,7 +20,7 @@ test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and
 
   // up the stairs and against the wall at their end
   await put(page, 160, 122, Math.PI);
-  await expect.poll(async () => (await world(page)).y, { timeout: 60_000 }).toBeGreaterThan(0.8);
+  await expect.poll(async () => (await world(page)).y, { timeout: 60_000 * SLOW }).toBeGreaterThan(0.8);
   await page.keyboard.up('KeyW');
   await expect.poll(async () => (await world(page)).speed).toBe(0);
   const up = await world(page);
@@ -68,9 +68,9 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
   const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' }), seen: unknown[] = [];
   for (let visit = 0; visit < 3; visit++) {
     await ready(page);
-    await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 }).toBeGreaterThan(3);
+    await expect.poll(async () => (await world(page)).chunks, { timeout: 30_000 * SLOW }).toBeGreaterThan(3);
     // the opponent comes after the ground
-    await expect.poll(async () => (await world(page)).people, { timeout: 60_000 }).toBe(1);
+    await expect.poll(async () => (await world(page)).people, { timeout: 60_000 * SLOW }).toBe(1);
     seen.push(await page.evaluate(async () => {
       const w = (window as unknown as Win).__world!;
       for (let i = 0; i < 12; i++) { w.advance(1 / 60); await new Promise((r) => { setTimeout(r, 0); }); }
@@ -98,10 +98,10 @@ test('Berlin: M opens the large map, nobody walks meanwhile, and Escape closes t
   test.slow();
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('world-map');
   await ready(page);
-  await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
   await expect(page.getByTestId('world-where')).toHaveText('Pariser Platz');
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 * SLOW }).toBeGreaterThan(1);
   await page.keyboard.press('KeyM');
   await expect(map).toHaveAttribute('data-ready', 'true');
   await expect(map).toBeFocused();
@@ -138,9 +138,9 @@ test('Berlin: the real city is there, one can walk through the gate, and all of 
   for (let visit = 0; visit < 3; visit++) {
     await ready(page);
     // the opponents come one after the other, with the lowest quality two of them
-    await expect.poll(async () => (await world(page)).people, { timeout: 60_000 }).toBe(2);
+    await expect.poll(async () => (await world(page)).people, { timeout: 60_000 * SLOW }).toBe(2);
     let before = -1;
-    await expect.poll(async () => { const { chunks } = await world(page), same = chunks === before; before = chunks; return same && chunks > 3; }, { timeout: 60_000, intervals: [1500] }).toBe(true);
+    await expect.poll(async () => { const { chunks } = await world(page), same = chunks === before; before = chunks; return same && chunks > 3; }, { timeout: 60_000 * SLOW, intervals: [1500] }).toBe(true);
     seen.push(await page.evaluate(async () => {
       const w = (window as unknown as Win).__world!;
       for (let i = 0; i < 6; i++) { w.advance(1 / 60); await new Promise((r) => { setTimeout(r, 0); }); }
@@ -151,7 +151,7 @@ test('Berlin: the real city is there, one can walk through the gate, and all of 
       await put(page, -70, 301.7, -Math.PI / 2);
       // running: without a graphics card a picture takes so long that the world loses time, and walking took longer than the test may wait
       await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
-      await expect.poll(async () => (await world(page)).x, { timeout: 150_000 }).toBeLessThan(-94);
+      await expect.poll(async () => (await world(page)).x, { timeout: 150_000 * SLOW }).toBeLessThan(-94);
       await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
       expect((await world(page)).room).toBe(true);
     }

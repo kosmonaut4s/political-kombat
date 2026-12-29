@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { finish, live, login, open, ready, reported, state, streetLive, type Win, world, worldLive } from './helpers';
+import { finish, live, login, open, ready, reported, state, streetLive, type Win, world, worldLive, SLOW } from './helpers';
 
 const BERLIN = { path: '#/berlin', shows: 'world' };
 /** Pixels for a metre on the large map, and by how many pixels the worst of the opponents on it is not where they stand in the city; faces that would cover each other are moved aside after that. */
@@ -32,9 +32,9 @@ test('Berlin: a visitor finds fifteen opponents on both maps, but no cheats, nei
   await login(page, 'guessed');
   const asked = page.waitForResponse('**/admin/status'), errors = await open(page, {}, BERLIN), map = page.getByTestId('world-map'), cheats = page.locator('.cheat-open, .cheats, [data-testid=map-jump]');
   await worldLive(page); await asked;
-  await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
   // three of them stand around the start
-  await expect.poll(() => faces(page), { timeout: 30_000 }).toBeGreaterThan(150);
+  await expect.poll(() => faces(page), { timeout: 30_000 * SLOW }).toBeGreaterThan(150);
   await page.keyboard.press('Backquote');
   await page.keyboard.press('KeyM');
   await expect(map).toHaveAttribute('data-ready', 'true');
@@ -79,21 +79,21 @@ test('Berlin: the admin flies, jumps to a famous place and has somebody come, an
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await page.keyboard.down('Space');
-  await expect.poll(above, { timeout: 60_000 }).toBeGreaterThan(15);
+  await expect.poll(above, { timeout: 60_000 * SLOW }).toBeGreaterThan(15);
   await page.keyboard.up('Space');
   await page.keyboard.down('KeyC');
-  await expect.poll(above, { timeout: 60_000 }).toBeLessThan(0.1);
+  await expect.poll(above, { timeout: 60_000 * SLOW }).toBeLessThan(0.1);
   await page.keyboard.up('KeyC');
 
   await button.click();
   await panel.locator('[data-jump=reichstag]').click();
-  await expect.poll(async () => { const { x, z } = await world(page); return Math.hypot(x + 262, z - 58); }, { timeout: 60_000 }).toBeLessThan(4);
+  await expect.poll(async () => { const { x, z } = await world(page); return Math.hypot(x + 262, z - 58); }, { timeout: 60_000 * SLOW }).toBeLessThan(4);
   await panel.getByRole('button', { name: 'Alles aus' }).click();
   await expect(panel.getByRole('button', { name: 'Fliegen' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('world-use')).toHaveText(/Reichstagsgebäude ansehen/);
 
   await panel.locator('[data-call=gysi]').click();
-  await expect(page.getByTestId('challenge')).toContainText('Gregor Gysi', { timeout: 60_000 });
+  await expect(page.getByTestId('challenge')).toContainText('Gregor Gysi', { timeout: 60_000 * SLOW });
   await page.getByTestId('challenge-fight').click();
   await streetLive(page);
   await ready(page);
@@ -105,7 +105,7 @@ test('Berlin: the admin flies, jumps to a famous place and has somebody come, an
   await panel.getByRole('button', { name: 'Gegner K.o.' }).click();
   await expect.poll(async () => (await state(page)).phase).not.toBe('fight');
   await finish(page, 0);
-  await expect(page.getByTestId('street-result')).toContainText('Gewonnen', { timeout: 60_000 });
+  await expect(page.getByTestId('street-result')).toContainText('Gewonnen', { timeout: 60_000 * SLOW });
   await expect(page.getByTestId('street-result')).toContainText('Zählt nicht: Admin-Cheats');
   // the finished story that has opened Berlin is still all there is, as it was written: no fight was counted
   expect([fights, await page.evaluate(() => localStorage.getItem('political-kombat/progress/1'))]).toEqual([[], '{"story":10}']);
@@ -158,11 +158,11 @@ test('combos: in the story the own figure has every combo there is or those of a
   expect((await offered()).filter((name) => all.some((r) => r.name === name))).toEqual(own);
   await wumms.click();
   await expect(wumms).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.hud-toast[data-side="0"]')).toHaveText('Doppel-Wumms', { timeout: 30_000 });
-  await expect(wumms).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+  await expect(page.locator('.hud-toast[data-side="0"]')).toHaveText('Doppel-Wumms', { timeout: 30_000 * SLOW });
+  await expect(wumms).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 * SLOW });
   expect((await state(page)).f[1].hp).toBeLessThan(hp);
   await finish(page, 0);
-  await expect(page.getByTestId('results')).toContainText('Zählt nicht: Admin-Cheats', { timeout: 60_000 });
+  await expect(page.getByTestId('results')).toContainText('Zählt nicht: Admin-Cheats', { timeout: 60_000 * SLOW });
   expect(fights).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
+/** How much longer the city may take on GitHub: its machines have no graphics card, and one is much slower than the next. */
+export const SLOW = process.env.CI ? 3 : 1;
+
 /** The part of the running fight that is reachable with ?debug in the address. */
 interface LiveFight {
   state: { phase: string; frame: number; round: number; wins: number[]; pf: number; f: { x: number; y: number; hp: number; maxHp: number; energy: number; facing: number; state: string }[] };

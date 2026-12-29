@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { finish, hurt, open, put, ready, reported, state, streetLive, type Win, world, worldLive } from './helpers';
+import { finish, hurt, open, put, ready, reported, state, streetLive, type Win, world, worldLive, SLOW } from './helpers';
 
 /** What the graphics chip keeps: the same after every fight, or something is left over. */
 const kept = (page: Page) => page.evaluate(async () => {
@@ -15,7 +15,7 @@ async function walks(page: Page) {
   expect(await page.evaluate(() => [(window as unknown as { __fight?: unknown }).__fight ?? null, document.querySelectorAll('.hud, [data-modal]').length])).toEqual([null, 0]);
   const from = await world(page);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => { const at = await world(page); return Math.hypot(at.x - from.x, at.z - from.z); }, { timeout: 30_000 }).toBeGreaterThan(0.3);
+  await expect.poll(async () => { const at = await world(page); return Math.hypot(at.x - from.x, at.z - from.z); }, { timeout: 30_000 * SLOW }).toBeGreaterThan(0.3);
   await page.keyboard.up('KeyW');
 }
 
@@ -24,14 +24,14 @@ test('street fight: somebody is challenged, beaten, and asked for more, and afte
   const fights = reported(page), errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' }), use = page.getByTestId('world-use'), card = page.getByTestId('challenge'), result = page.getByTestId('street-result'), pause = page.getByTestId('pause-menu');
   await worldLive(page);
   await put(page, 114.4, 148, -Math.PI / 2);
-  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 });
+  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 * SLOW });
   await page.keyboard.press('KeyE');
   await expect(card).toContainText('Olaf Scholz');
   await expect(page.getByTestId('challenge-fight')).toBeFocused();
   // behind the card the world goes on, but nobody walks
   const at = await world(page);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await world(page)).time - at.time, { timeout: 30_000 }).toBeGreaterThan(0.4);
+  await expect.poll(async () => (await world(page)).time - at.time, { timeout: 30_000 * SLOW }).toBeGreaterThan(0.4);
   await page.keyboard.up('KeyW');
   expect(await world(page)).toMatchObject({ x: at.x, z: at.z });
   // Escape only means the card, and whoever has walked on can come back
@@ -59,7 +59,7 @@ test('street fight: somebody is challenged, beaten, and asked for more, and afte
   await page.keyboard.press('Escape');
   await expect(pause).toBeHidden();
   await finish(page, 0);
-  await expect(result).toContainText('Gewonnen', { timeout: 60_000 });
+  await expect(result).toContainText('Gewonnen', { timeout: 60_000 * SLOW });
   expect(await progress(page)).toMatchObject({ fights: 1, wins: 1 });
   expect(fights).toHaveLength(1);
 
@@ -77,11 +77,11 @@ test('street fight: somebody is challenged, beaten, and asked for more, and afte
   await page.getByTestId('challenge-fight').click();
   await streetLive(page);
   await finish(page, 0);
-  await expect(result).toBeVisible({ timeout: 60_000 });
+  await expect(result).toBeVisible({ timeout: 60_000 * SLOW });
   await page.keyboard.press('Enter');
   await walks(page);
   // whoever has lost needs a moment on their knees
-  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 });
+  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 * SLOW });
   expect(await kept(page)).toEqual(first);
   expect(await progress(page)).toMatchObject({ fights: 2, wins: 2 });
   await page.keyboard.press('Escape');
@@ -93,9 +93,9 @@ test('films: the first visit to Berlin, the first challenge, a famous place and 
   test.slow();
   const errors = await open(page, { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' } }, { path: '#/berlin', shows: 'world', first: true });
   const film = page.getByTestId('cutscene'), use = page.getByTestId('world-use'), card = page.getByTestId('challenge'), seen = () => page.evaluate(() => JSON.parse(localStorage.getItem('political-kombat/scenes/1') ?? '{}') as Record<string, unknown>);
-  const plays = () => expect(film).toHaveAttribute('data-state', 'playing', { timeout: 90_000 });
+  const plays = () => expect(film).toHaveAttribute('data-state', 'playing', { timeout: 90_000 * SLOW });
   await plays();
-  await expect(page.locator('.film-line')).not.toBeEmpty({ timeout: 30_000 });
+  await expect(page.locator('.film-line')).not.toBeEmpty({ timeout: 30_000 * SLOW });
   await page.keyboard.press('Escape');
   await expect(film).toHaveCount(0);
   // Escape has only ended the film, not the visit
@@ -120,7 +120,7 @@ test('films: the first visit to Berlin, the first challenge, a famous place and 
   // wherever he stands today
   const him = await page.evaluate(() => (window as unknown as Win).__world!.extras[0].places.find((r) => r.id === 'scholz')!);
   await put(page, him.x + 2.2, him.z, -Math.PI / 2);
-  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 });
+  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 * SLOW });
   await page.keyboard.press('KeyE');
   await plays();
   await expect(card).toHaveCount(0);
@@ -130,7 +130,7 @@ test('films: the first visit to Berlin, the first challenge, a famous place and 
   await expect(card).toContainText('Olaf Scholz');
   await page.getByTestId('challenge-leave').click();
   await expect(card).toHaveCount(0);
-  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 });
+  await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 * SLOW });
   await page.keyboard.press('KeyE');
   await expect(card.or(film)).toBeVisible();
   expect(await film.count()).toBe(0);
