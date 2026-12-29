@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.17.0 – 29. Dezember 2026
+
+* **Der Sieger in 3D:** Über jedem bewerteten Ort schwebt groß das Emoji, das dort gerade vorn liegt, mit einer eigenen Lichtshow in seinen Farben. Überholt ein anderes, wechselt die Figur für alle
+
 ## 0.16.1 – 29. Dezember 2026
 
 * **Taxi für alle sichtbar:** Ruft jemand ein Cyber-Taxi, sehen alle in der Nähe, wie sich der Roboter verwandelt, wie das Taxi wartet, abhebt und landet und wie wieder ein Roboter daraus wird. Durch ein fremdes Taxi läuft niemand mehr hindurch
