@@ -66,9 +66,10 @@ const ALONG = [0.7, 1, 0.55] as const;
 /** What a bent wrist does to relaxed fingers through their sinews, as shares of its angle: bent back it bends them, bent down it stretches them. */
 const SINEW = { back: 0.3, down: 0.2 };
 
-/** Parts of the fingers the thumb can run into, and its own: half their thickness at both ends and how far their middle lies below the bone there, in millimetres. */
+/** Parts of the fingers, all of which the thumb can run into, and its own: half their thickness at both ends and how far their middle lies below the bone there, in millimetres. */
 const THICK = {
-  index: [[15, 10.7, 1.1, 3.3], [10.4, 9.5, 5.1, 4.7], [9.2, 6.7, 3.7, 2.4]], middle: [null, [10.4, 9.1, 4.3, 4.2], [8.7, 6.8, 3.4, 1.2]], ring: [null, [9.6, 8.3, 3.5, 3.9], [8.3, 6.4, 2.8, -0.2]],
+  index: [[15, 10.7, 1.1, 3.3], [10.4, 9.5, 5.1, 4.7], [9.2, 6.7, 3.7, 2.4]], middle: [[14.3, 10.2, 1.2, 3.9], [10.4, 9.1, 4.3, 4.2], [8.7, 6.8, 3.4, 1.2]], ring: [[13.5, 9.5, 1.6, 2.8], [9.6, 8.3, 3.5, 3.9], [8.3, 6.4, 2.8, -0.2]],
+  pinky: [[10.1, 7.8, -1, 2.2], [7.3, 6.5, 3.7, 2.3], [6.4, 4.1, 1.6, -2]],
   thumb: [null, [12.6, 10.2, 0, -1.5], [10.4, 7.4, -1.4, 0.6]],
 } as const;
 /** Millimetres of flesh that give way before the thumb does, and how the thumb lifts while the index finger passes below it. */
@@ -110,12 +111,12 @@ interface Finger {
   lie: Quaternion[];
   /** share of the hollow of the palm this finger takes part in, and the first joint seen from the middle of that turn */
   hollow: number; root: Vector3;
-  /** for the thumb and its neighbours: the first joint in the axes of the hand, the lengths of the bones, and the parts as rounded bodies */
+  /** the first joint in the axes of the hand, the lengths of the bones, and the parts as rounded bodies */
   from: Vector3; length: number[]; parts: (Part | null)[];
 }
 interface Part { a: Vector3; b: Vector3; ra: number; rb: number }
 interface HandState {
-  s: Side; rest: HandRest; frame: Quaternion; back: Quaternion; fingers: Finger[]; palm: Bone | null; cupAt: Vector3; cupAxis: Vector3;
+  s: Side; rest: HandRest; frame: Quaternion; back: Quaternion; fingers: Finger[]; palm: Bone | null; cupAt: Vector3; cupAxis: Vector3; /** `cupAt` in the axes of the hand */ pivot: Vector3;
   now: Float32Array; want: Float32Array; kept: Float32Array; bias: Float32Array; shown: Float32Array;
   known: boolean; keptKnown: boolean; phase: number;
   /** place of the palm in the last picture and how fast the hand moves towards its palm, in metres a second */
@@ -129,7 +130,7 @@ export class Fingers {
   private time = 0;
   private keptTime = 0;
   /** hands that touch something, how much, and what their fingers do there; set before every picture */
-  readonly touch: Record<Side, { k: number; grasp: Grasp }> = { l: { k: 0, grasp: SHAPES.loose }, r: { k: 0, grasp: SHAPES.loose } };
+  readonly touch: Record<Side, { k: number; grasp: ArrayLike<number> }> = { l: { k: 0, grasp: SHAPES.loose }, r: { k: 0, grasp: SHAPES.loose } };
 
   constructor(j: Joints) {
     this.j = j;
@@ -138,16 +139,16 @@ export class Fingers {
 
   private hand(s: Side): HandState {
     const { j } = this, rest = (j.bones.get(`hand_${s}`)!.userData.rest as HandRest | undefined) ?? restOf(j, s), frame = new Quaternion().fromArray(rest.frame as number[]), back = frame.clone().invert();
-    const cupAt = new Vector3().fromArray(rest.cup.at as number[]), wrist = j.rest.get(`hand_${s}`)!;
+    const cupAt = new Vector3().fromArray(rest.cup.at as number[]), wrist = j.rest.get(`hand_${s}`)!, pivot = cupAt.clone(); if (s === 'r') pivot.x = -pivot.x; pivot.applyQuaternion(back);
     const fingers = DIGITS.map((name, i): Finger => {
       const own = (n: string) => j.bones.get(`${name}_${n}_${s}`), halves = ([['h1', 0], ['h2', 1], ['h3', 2]] as const).flatMap(([n, k]) => { const bone = own(n); return bone ? [{ bone, k }] : []; });
-      const bones = [1, 2, 3].map((k) => own(`0${k}`)!), from = bones[0].position.clone(), thick = (THICK as Partial<Record<Digit, readonly (readonly number[] | null)[]>>)[name];
+      const bones = [1, 2, 3].map((k) => own(`0${k}`)!), from = bones[0].position.clone(), thick: readonly (readonly number[] | null)[] = THICK[name];
       if (s === 'r') from.x = -from.x;
       from.applyQuaternion(back);
-      return { name, at: i * 4, bones, halves, from, length: [bones[1].position.length(), bones[2].position.length(), rest.tip[name]], parts: (thick ?? []).map((t) => t && { a: new Vector3(), b: new Vector3(), ra: t[0] * rest.size, rb: t[1] * rest.size }), lie: rest.turn[name].map((t) => new Quaternion().fromArray(t as number[]).invert()), hollow: name === 'pinky' ? 1 : name === 'ring' ? 0.5 : 0, root: j.rest.get(`${name}_01_${s}`)!.clone().sub(wrist).sub(cupAt) };
+      return { name, at: i * 4, bones, halves, from, length: [bones[1].position.length(), bones[2].position.length(), rest.tip[name]], parts: thick.map((t) => t && { a: new Vector3(), b: new Vector3(), ra: t[0] * rest.size, rb: t[1] * rest.size }), lie: rest.turn[name].map((t) => new Quaternion().fromArray(t as number[]).invert()), hollow: name === 'pinky' ? 1 : name === 'ring' ? 0.5 : 0, root: j.rest.get(`${name}_01_${s}`)!.clone().sub(wrist).sub(cupAt) };
     });
     const a = () => new Float32Array(GRASP);
-    return { s, rest, frame, back, fingers, palm: j.bones.get(`palm_h_${s}`) ?? null, cupAt, cupAxis: new Vector3().fromArray(rest.cup.axis as number[]), now: a(), want: a(), kept: a(), bias: a(), shown: a(), known: false, keptKnown: false, phase: s === 'l' ? 0 : 41.7, was: new Vector3(), drag: 0, keptWas: new Vector3(), keptDrag: 0 };
+    return { s, rest, frame, back, fingers, palm: j.bones.get(`palm_h_${s}`) ?? null, cupAt, cupAxis: new Vector3().fromArray(rest.cup.axis as number[]), pivot, now: a(), want: a(), kept: a(), bias: a(), shown: a(), known: false, keptKnown: false, phase: s === 'l' ? 0 : 41.7, was: new Vector3(), drag: 0, keptWas: new Vector3(), keptDrag: 0 };
   }
 
   rest(s: Side): HandRest { return this.hands[s].rest; }
@@ -170,7 +171,7 @@ export class Fingers {
     }
   }
 
-  settle(): void { this.hands.l.known = this.hands.r.known = false; }
+  settle(): void { this.hands.l.known = this.hands.r.known = false; this.time = 0; }
   keep(): void { this.keptTime = this.time; for (const h of [this.hands.l, this.hands.r]) { h.kept.set(h.now); h.keptKnown = h.known; h.keptWas.copy(h.was); h.keptDrag = h.drag; } }
   back(): void { this.time = this.keptTime; for (const h of [this.hands.l, this.hands.r]) { h.now.set(h.kept); h.known = h.keptKnown; h.was.copy(h.keptWas); h.drag = h.keptDrag; } }
   /** Call once for every picture, before the hands. */
@@ -205,9 +206,10 @@ export class Fingers {
   }
 
   /** The parts of a finger for the given angles, in the axes of the hand. */
-  private lay(f: Finger, g: Float32Array, size: number): void {
-    const i = f.at, thumb = f.name === 'thumb', want = aim(qa, g[i], g[i + 1], thumb ? g[i + 2] : NAILS[f.name]), k0 = thumb ? 2 : 1, thick = THICK[f.name as keyof typeof THICK];
+  private lay(h: HandState, f: Finger, g: Float32Array): void {
+    const { size } = h.rest, i = f.at, thumb = f.name === 'thumb', want = aim(qa, g[i], g[i + 1], thumb ? g[i + 2] : NAILS[f.name]), k0 = thumb ? 2 : 1, thick = THICK[f.name];
     va.copy(f.from);
+    if (f.hollow > 0) { qd.setFromAxisAngle(h.cupAxis, g[CUP] * D * f.hollow); va.sub(h.pivot).applyQuaternion(qd).add(h.pivot); want.premultiply(qd); }
     for (let k = 0; k < 3; k++) {
       if (k > 0) want.multiply(qd.setFromAxisAngle(Z, -g[i + k0 + k] * D));
       const q = f.parts[k], x = vb.copy(X).applyQuaternion(want), t = thick[k];
@@ -220,17 +222,25 @@ export class Fingers {
   }
   /** The thumb gives way to the other fingers instead of going through them, and lets the index finger pass when it stretches out of a fist. */
   private makeWay(h: HandState, g: Float32Array): void {
-    const { size } = h.rest, [index, middle, ring] = h.fingers, thumb = h.fingers[4];
+    const { size } = h.rest, others = h.fingers.slice(0, 4), thumb = h.fingers[4];
     if (g[1] + g[2] < 45 && Math.max(g[5] + g[6], g[9] + g[10]) < 60) return;
     const u = clamp1((g[1] + g[2] - 20) / 150), lift = Math.min(1, 5.2 * u * (1 - u)) * clamp1((g[5] + g[6] - 158) / 24);
     if (lift > 0) for (let i = 0; i < 5; i++) g[THUMB + i] += LIFT[i] * lift;
-    this.lay(index, g, size); this.lay(middle, g, size); this.lay(ring, g, size);
-    for (let round = 0; round < 12; round++) {
-      this.lay(thumb, g, size);
+    for (const f of others) this.lay(h, f, g);
+    const t0 = g[THUMB], t1 = g[THUMB + 1];
+    for (let round = 0, wait = 0; ; round++) {
+      // a thumb that finds no way out from between the others is still inside a hand that closes: they wait for it
+      if (round === 12) {
+        if (++wait > 6) return;
+        round = 0; g[THUMB] = t0; g[THUMB + 1] = t1;
+        for (let f = 1; f < 4; f++) for (let k = 1; k < 4; k++) g[f * 4 + k] *= 0.86;
+        for (const f of others) this.lay(h, f, g);
+      }
+      this.lay(h, thumb, g);
       let most = 0.15 * size, away = 0, down = 0;
       for (let k = 1; k < 3; k++) {
         const t = thumb.parts[k]!;
-        for (const f of [index, middle, ring]) for (const q of f.parts) {
+        for (const f of others) for (const q of f.parts) {
           if (!q) continue;
           const need = -gap(t, q, vb, vc) - GIVE * size;
           if (need <= most) continue;

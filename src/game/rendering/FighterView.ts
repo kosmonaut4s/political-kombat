@@ -119,6 +119,8 @@ export class FighterView {
       if (h.box.parent !== g) g.add(h.box);
       // a tool with a way of its own is only carried by the hand
       if (tool.k > 0) h.box.quaternion.copy(g.getWorldQuaternion(qa)).invert().multiply(this.model.root.getWorldQuaternion(qb)).multiply(tool.turn); else if (id) h.box.quaternion.identity();
+      // hands that hold it closer to its head: the shaft comes out further on their other side
+      if (tool.k > 0 || id) h.box.position.set(0, tool.k > 0 ? -tool.slid : 0, 0).applyQuaternion(h.box.quaternion);
     } else {
       if (h.box.parent !== this.group) this.group.add(h.box);
       h.box.position.set(this.direction * 0.62, 1.2 + Math.sin(time * 3) * 0.03, 0.12);
@@ -136,6 +138,8 @@ export class FighterView {
     const mf = Math.max(0, f.mf - 1 + (i.freeze > 0 ? 1 : alpha));
     let prop: PropId | null = null;
     if (m?.prop && mf > 3 && mf < putAway(m)) prop = m.prop;
+    // what the other one has caught is still in their hands
+    if (this.body.tool.caught && this.body.captor) prop = this.body.tool.prop;
     const floating = !!m && floats(m);
     this.showProp(prop, floating, dt, time);
     this.anchor(m, mf, prop);

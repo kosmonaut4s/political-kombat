@@ -15,13 +15,13 @@ export const P = {
   lsUp: 42, lsFw: 43, rsUp: 44, rsFw: 45, chP: 46, chYaw: 47, chR: 48,
   // the hand: bent towards the thumb in degrees, then how much it is stretched flat, spread, pinches with two fingers, holds a handle; 0..1
   lSide: 49, lOpen: 50, lFan: 51, lPinch: 52, lGrip: 53, rSide: 54, rOpen: 55, rFan: 56, rPinch: 57, rGrip: 58,
-  // how far the arms have settled on the body the way this figure does it: prepared for 0.6.0, without effect so far; 0..1
-  tch1: 59, tch2: 60, tch3: 61,
+  // how far the hands have settled where this figure puts them, on the body or on each other: 0..1, below 0 with left and right exchanged; see touch.ts
+  tFold: 59, tRaute: 60, tClasp: 61, tWrist: 62, tHips: 63, tHip: 64, tWaist: 65, tBack: 66, tCuff: 67,
 } as const;
 export type PoseKey = keyof typeof P;
 export type PosePatch = Partial<Record<PoseKey, number>>;
 export type Pose = Float32Array;
-export const POSE_SIZE = 62;
+export const POSE_SIZE = 68;
 
 export const patch = (base: Pose, p: PosePatch): Pose => {
   const out = base.slice();
@@ -35,7 +35,7 @@ export function lerpPose(out: Pose, a: Pose, b: Pose, t: number): Pose {
   return out;
 }
 
-const NEGATE = new Set<number>([P.hipX, P.hipYaw, P.hipR, P.spYaw, P.spR, P.hdYaw, P.hdR, P.rtR, P.rtYaw, P.chYaw, P.chR]);
+const NEGATE = new Set<number>([P.hipX, P.hipYaw, P.hipR, P.spYaw, P.spR, P.hdYaw, P.hdR, P.rtR, P.rtYaw, P.chYaw, P.chR, P.tFold, P.tRaute, P.tClasp, P.tWrist, P.tHips, P.tHip, P.tWaist, P.tBack, P.tCuff]);
 /** Swap left and right so that the fighter on the other side also shows their chest to the camera. */
 export function mirrorPose(out: Pose, p: Pose): Pose {
   for (let i = 0; i < 12; i++) out[i] = NEGATE.has(i) ? -p[i] : p[i];

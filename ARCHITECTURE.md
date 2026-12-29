@@ -11,17 +11,17 @@ Eingaben ──► Simulation ──► Darstellung und Ton
  Touch, KI)    kein Browser)
 ```
 
-Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inputs, env)`. Sie kennt weder Uhrzeit noch Zufall noch Browser. Gleiche Eingaben ergeben immer denselben Kampf. Darauf bauen Tests, Balance-Messung, Turnier-Ergebnisse und der Rollback der Online-Kämpfe auf.
+Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inputs, env)`. Sie kennt weder Uhrzeit noch Zufall noch Browser. Gleiche Eingaben ergeben immer denselben Kampf. Darauf bauen Tests, Balance-Messung, Turnier-Ergebnisse und der Online-Modus auf. Sie benutzt nur Grundrechenarten, weil Browser bei Funktionen wie `Math.sin` in der letzten Stelle voneinander abweichen dürfen.
 
 ## Ordner
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad, `liveMenu.ts` für das lebendige Menü, `admin.ts` sagt, wem die Admin-Cheats angeboten werden |
+| `src/app` | Start, Routen, PWA, Menünavigation mit Tastatur und Gamepad (`menuNav.ts`), Maß der Buchstaben, damit Namen in ihre Kästen passen (`letters.ts`), `liveMenu.ts` für das lebendige Menü, `admin.ts` sagt, wem die Admin-Cheats angeboten werden |
 | `src/screens` | eine Datei je Bildschirm |
 | `src/components` | HUD, Touch-Steuerung, Bedienelemente, Rahmen der Filme; in `world` die Karten der offenen Welt, in `world-fight` Herausforderung, Straßenkampf und Ergebnis, in `world-cinema` ihre Filme, in `heroes` die Wahl der eigenen Figur, in `cheats` und `world-cheats` die Admin-Cheats |
 | `src/store` | Zustand-Speicher: Einstellungen, Fortschritt, laufender Modus, eigene Figur (`storyAvatar.ts`), Kampfstil, gesehene Szenen, Admin-Cheats |
-| `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage |
+| `src/services` | Speicher mit Prüfung, Asset-Adressen, Ansage, Feedback und Zählung, Ortszeit |
 | `src/worker` | Übernahme durch eine neue Fassung im Service Worker |
 | `src/game/combat` | Simulation: Zustände, Angriffe, Treffer, Runden |
 | `src/game/characters` | Figurendaten, Modell, Hände (`hands.ts`), Materialien, Detailstufen (`detail.ts`), Ultimates, Kampfstile der eigenen Figur (`styles.ts`), fertige Helden (`heroes`), Materialien und schwingende Zusatzknochen mitgebrachter Modelle (`own.ts`) |
@@ -35,15 +35,17 @@ Die **Simulation** (`src/game/combat`) ist eine reine Funktion `step(state, inpu
 | `src/game/input` | Tasten, Gamepads, Touch zu einer Bitmaske je Person |
 | `src/game/ai` | Computergegner (erzeugt nur Eingaben, kennt keine Sonderrechte) |
 | `src/game/modes` | Arcade, Turnier, Survival, Story; `scenes.ts` ist das Drehbuch der Story-Szenen, `modeScenes.ts` das der kurzen Filme in den anderen Modi |
-| `src/game/net` | Rollback-Kern, Nachrichtenformat und Verbindung zum Server |
+| `src/game/net` | Online-Kampf: Rollback, bestätigte Ereignisse, Vergleich der Kampfregeln, Nachrichtenformat, Verbindung |
 | `src/game/core` | `FightSession` verbindet alles zu einem Kampf, `SkillLab` lässt einzelne Moves in der echten Simulation laufen, `ComboPlayer` führt Kombos vor, `cheats.ts` lässt die Admin-Cheats auf einen Kampf wirken |
 | `src/world` | World Engine der offenen Welt, siehe unten. Der Kampf kennt sie nicht |
+| `server` | kleiner Server für Online-Räume, Feedback und Admin-Bereich, eigenes Paket mit eigenen Tests, siehe [server/README.md](server/README.md) |
+| `brand` | Logo, App-Symbol, Einschlagklang, Modelle und Texturen der Story-Figur als Text (Base64); der Build macht daraus wieder gewöhnliche Dateien |
 | `tools` | Erzeugung von Figuren, Bewegungen, Texturen, Bildern; Weltdaten von Berlin (`world`), Passanten (`people`), fertige Helden (`characters/heroes`); Balance-Messung, Bewegungsprüfung |
 
 ## Ein Bild des Kampfes
 
 1. `FightSession` sammelt die vergangene Zeit und führt so viele Simulationsschritte zu je 1/60 s aus, wie hineinpassen.
-2. Jeder Schritt bekommt zwei Bitmasken: Mensch, KI, Trainingspartner, Netzwerkgegner oder die Vorführung einer Kombo.
+2. Jeder Schritt bekommt zwei Bitmasken: Mensch, KI, Trainingspartner, die Person am anderen Gerät oder die Vorführung einer Kombo.
 3. Die Simulation meldet Ereignisse (`hit`, `block`, `special` …). Kamera, Effekte, HUD und Ton reagieren nur darauf.
 4. Gezeichnet wird zwischen den letzten beiden Zuständen interpoliert, deshalb läuft das Bild auch bei 120 Hz glatt und bei 30 FPS mit gleicher Spielgeschwindigkeit.
 
@@ -56,7 +58,7 @@ Simulation      Aufnahme/Clip,  Ziel des Schlags, Füße am Boden,              
                 Übergang        Requisite         Selbstkollision
 ```
 
-Alle Bewegungen liegen im selben Format vor, 62 Zahlen je Pose: Ziele für Hände und Füße, Form der Hände, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie. Knochen schreibt allein `PoseRig.apply`; Kleidung und Effekte lesen danach die fertigen Knochen. Einzelheiten stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
+Alle Bewegungen liegen im selben Format vor, 68 Zahlen je Pose: Ziele für Hände und Füße, Form der Hände, wie weit sie am eigenen Körper anliegen, Winkel für Rumpf und Kopf. Dadurch passen Aufnahme und Zeichnung zusammen und jede Bewegung passt auf jede Körpergröße. Die Animation liest den Zustand nur und verändert ihn nie. Knochen schreibt allein `PoseRig.apply`; Kleidung und Effekte lesen danach die fertigen Knochen. Einzelheiten stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md).
 
 Nach einem Schlusswort spielt die Regie (`rendering/FinisherDirector.ts`) ihre letzte Szene weiter, bis das Finale übernimmt.
 
@@ -141,8 +143,9 @@ Im Kampf: unverwundbar, volle Energie, mehr Schaden, Zeitlupe, Leben auffüllen,
 * WebGL 2, HDR-Zwischenbild mit MSAA → Tiefenunschärfe (ab HIGH, nur in Szenen) → Bloom → eine Abschlussstufe (Farbkorrektur, Vignette, Unschärfe bei schweren Treffern, Körnung).
 * Spiegelnde Böden über eine zweite, kleinere Kamera (`PlanarReflection`).
 * Figuren haben Detailstufen nach Größe im Bild. Im Kampf spart das ein Drittel der Dreiecke, im Menü mit dreizehn Figuren rund drei Viertel, ohne sichtbaren Unterschied.
-* Three.js gibt Grafikspeicher nur frei, wenn man es ausdrücklich verlangt. `engine/assets.ts` zählt deshalb, wie viele Figuren ein Modell oder eine Textur benutzen, und löscht mit der letzten. Bei einem Renderziel muss das Ziel selbst freigegeben werden, nicht nur seine Textur.
+* Three.js gibt Grafikspeicher nur frei, wenn man es ausdrücklich verlangt. `engine/assets.ts` zählt deshalb, wie viele Figuren ein Modell oder eine Textur benutzen, und löscht mit der letzten. Die Bilder der Hände teilen sich alle. Eine Figur meldet sich deshalb genau einmal ab, auch wenn zwei Stellen sie wegschicken (`CharacterModel.dispose`); sonst fehlt einer in der Zählung, und jemand anderes steht mit schwarzen Händen da. Bei einem Renderziel muss das Ziel selbst freigegeben werden, nicht nur seine Textur.
 * `GameRenderer.prepare` übersetzt alle Shader vor dem ersten Bild und kommt auch dann zurück, wenn der Grafikkontext beim Laden verloren geht.
+* Der Browser darf die Grafik jederzeit wegnehmen; Handys tun das, wenn eine andere App nach vorn kommt. `GameRenderer` meldet das über `watchers`, zeichnet solange nichts und füllt den Grafikspeicher danach neu. Modelle, Bilder und Shader schickt Three.js von selbst noch einmal. Nur das Umgebungslicht entsteht auf der Grafikkarte selbst, deshalb behält `rendering/baked.ts` seine kleinen Lichtszenen und rechnet es neu. Der Kampf hält an und geht im selben Bild weiter, online läuft er weiter. Kommt die Grafik nach vier Sekunden nicht zurück, bietet `components/LostPicture.tsx` einen Knopf an: `reviveStage` in `app/stage.ts` setzt eine neue Leinwand ein, Szene und Spielstand bleiben.
 * `rendering/ForceOverlay.ts` und die Skelettansicht zeichnen die Debug-Ansicht.
 * `AUTO` schätzt die Stufe anhand von GPU und Gerät, misst danach die Bildrate und senkt erst die Auflösung, dann die Stufe.
 
@@ -161,18 +164,34 @@ Im Kampf: unverwundbar, volle Energie, mehr Schaden, Zeitlupe, Leben auffüllen,
 | Rapier als Physik | eigene Trefferzonen und Bewegung, Körperphysik mit Federn und Massen in der Darstellung | Der Kampf läuft auf einer Linie mit Rechtecken. Rapier brächte rund 2 MB WebAssembly und Fließkomma-Eigenheiten, die Rollback erschweren. Eine freie Gliederpuppe würde außerdem gegen die Animation arbeiten. |
 | React Three Fiber | Three.js direkt | Die Kampfschleife soll unabhängig von React laufen. |
 | Umgebungsverdeckung (SSAO) | Kontaktschatten und gebackene Verdunkelung | SSAO kostet auf Handys zu viel und passt nicht zum verwendeten MSAA-Zwischenbild. |
-| Server mit Fastify und PostgreSQL | kleiner Node-Server mit `ws` und einer JSON-Datei (`server/`) | Für private Räume, Feedback und Statistik reicht das. Konten oder eine Wirtschaft brauchen eine Datenbank. |
+| Server mit Fastify und PostgreSQL | kleiner Vermittler mit `ws`, ohne Datenbank | Den Kampf rechnen beide Geräte selbst, der Server reicht nur Eingaben weiter. Feedback und Zähler passen in eine Datei. Konten oder eine Wirtschaft brauchen eine Datenbank. |
 
 ## Online
 
-`src/game/net/Rollback.ts` sagt die Eingaben der Gegenseite voraus, spult bei falscher Vorhersage zurück und rechnet neu. `protocol.ts` prüft jede Nachricht Feld für Feld. Beides ist mit simulierter Verzögerung und Paketverlust getestet (`tests/unit/net.test.ts`).
+Beide Geräte rechnen denselben Kampf. Übertragen werden nur Tastenmasken und Prüfsummen, der Server leitet sie weiter und kennt kein Ergebnis. Er vermittelt private Räume mit Code, siehe [ONLINE.md](ONLINE.md). Anmelden kann sich nur der Admin ([ADMIN.md](ADMIN.md)).
 
-Der Server in `server/` vermittelt private Räume mit Code und reicht Eingaben weiter, siehe [ONLINE.md](ONLINE.md). Er rechnet den Kampf nicht nach, Ergebnisse gelten deshalb nicht als gesichert. Anmelden kann sich nur der Admin ([ADMIN.md](ADMIN.md)). Konten für Spieler, eine Datenbank und Wiederverbinden fehlen.
+```
+Tasten hier ──► Rollback ──► Simulation ──► Ledger ──► Bild, Ton, Ergebnis
+Tasten dort ──► (Netz)        (geraten, bei Bedarf neu gerechnet)
+```
+
+| Baustein | Datei | Aufgabe |
+| --- | --- | --- |
+| Rollback | `net/Rollback.ts` | rät die Eingaben der Gegenseite, spult bei falschem Raten bis zu zehn Bilder zurück und rechnet neu |
+| Gemeinsamer Start | `net/Rollback.ts` | niemand rechnet los, bevor beide geladen haben |
+| Tempo | `net/Rollback.ts`, `core/FightSession.ts` | die vorauseilende Seite läuft bis zu 10 % langsamer, bis beide gleich weit sind |
+| Ereignisse | `net/Ledger.ts` | meldet jeden Treffer genau einmal, egal wie oft er neu gerechnet wird. K. o., Phasenwechsel und Schlusswort erst, wenn beide Eingaben da sind. Die Statistik zählt nur endgültige Bilder |
+| Gleiche Regeln | `net/stamp.ts` | Fingerabdruck von allem, womit die Simulation rechnet; der Server lässt nur gleiche zusammen, das Gegenüber prüft ihn noch einmal |
+| Verbindung | `net/transport.ts`, `net/protocol.ts`, `store/online.ts` | Raum, Verbindung, Prüfung jeder Nachricht Feld für Feld |
+
+Getestet ist das mit nachgebildeter Verzögerung, Paketverlust, spätem Laden und verschieden schnellen Bildschirmen (`tests/unit/net.test.ts`, `duel.test.ts`, `online.test.ts`). Es fehlen: Suche nach unbekannten Gegnern, Wiederverbinden nach einem Abbruch, Nachrechnen auf dem Server und damit jede Art von Rangliste.
 
 ## Sicherheit
 
-* Es gibt keine Konten und keine Schlüssel im Code. Einstellungen und Spielfortschritt liegen nur lokal im Browser. An den Server gehen Besuche, gestartete Kämpfe, eine zufällige Browser-Kennung, Feedback und bei Online-Kämpfen Name, Figur und Eingaben.
-* Gelesene Speicherwerte gelten als fremde Eingabe und werden vollständig geprüft (`src/services/storage.ts`).
+* Es gibt keine Konten. Lokal im Browser liegen Einstellungen, Spielfortschritt, die eigene Story-Figur, der Online-Name, und die Nummern eigener Nachrichten. „Alle Daten löschen“ in den Einstellungen entfernt alles davon.
+* Der Server erfährt beim Öffnen des Menüs, dass jemand da ist, beim Kampf die gewählte Figur, online Name, Figur und Eingaben, dazu Nachrichten aus dem Feedback. Was davon wie lange bleibt, steht im Spiel unter „Hinweise und Quellen“ und in [server/README.md](server/README.md).
+* Passwörter und Schlüssel liegen nur als Geheimnisse beim Anbieter des Servers, nie im Code oder im Browser. Der Browser des Admins bekommt eine befristete Anmeldung.
+* Gelesene Speicherwerte und alle Nachrichten aus dem Netz gelten als fremde Eingabe und werden vollständig geprüft (`src/services/storage.ts`, `net/protocol.ts`, `server/src/validate.js`).
 * Es wird kein HTML aus Daten zusammengesetzt.
 
 ## World Engine

@@ -100,6 +100,8 @@ export class Footing {
   side = 1;
   kicks = -1;
   private paced = false;
+  /** somebody has stopped in the middle of a walk and is still putting their feet where they are going to stand */
+  halts = false;
   private fresh = true;
   private trod = 0;
   private flew = false;
@@ -107,7 +109,7 @@ export class Footing {
   private ran = 0;
 
   /** Forgets where the feet were: after a cut or a teleport. */
-  reset(): void { this.fresh = true; this.trod = 0; }
+  reset(): void { this.fresh = true; this.trod = 0; this.halts = false; }
   /** How hard a foot was put down since somebody asked last, 0..1; 0 when none was. Both feet at once after a jump do not count. */
   footfall(): number { const k = this.trod; this.trod = 0; return k; }
   private tread(k: number): void { if (!this.flew) this.trod = Math.max(this.trod, Math.min(1, k + Math.hypot(this.speed, this.drift) * 0.13)); }
@@ -170,11 +172,11 @@ export class Footing {
       return;
     }
     const fade = Math.exp(-13 * this.dt), stops = this.paced && !this.paces && !this.airborne && !this.falls;
-    away[0] = away[1] = gone[0] = gone[1] = 0; this.paced = this.paces;
+    away[0] = away[1] = gone[0] = gone[1] = 0; this.paced = this.paces; if (stops) this.halts = true;
     for (const i of [0, 1]) {
       const f = feet[i];
-      // whoever stops in the middle of a step puts that foot down where it is going to stand; it is up already, and has stopped along with the body
-      if (stops && f.mode === 'air') { f.vx -= this.ran - this.speed; this.begin(f, i, Math.hypot(wx[i] - f.x, wz[i] - f.z)); f.lift = f.high *= 0.6; f.since = 0; f.lands = true; continue; }
+      // whoever stops in the middle of a step puts that foot down where it is going to stand; it is up already, and what it had of the speed of the body is gone
+      if (stops && f.mode === 'air') { const lost = this.ran - this.speed; f.vx -= f.vx * lost > 0 ? Math.sign(lost) * Math.min(Math.abs(lost), Math.abs(f.vx)) : 0; this.begin(f, i, Math.hypot(wx[i] - f.x, wz[i] - f.z)); f.lift = f.high *= 0.6; f.since = 0; f.lands = true; continue; }
       const up = this.airborne || !(f.lands && f.mode === 'step' && !this.paces && i !== this.kicks) && steps[i].y > (f.mode === 'air' ? (this.paces ? HEEL : TOUCH) : this.paces ? TIP : LEAVE) * k;
       if (up) {
         const x = f.x, z = f.z;
@@ -202,7 +204,7 @@ export class Footing {
     for (const i of lead(0) >= lead(1) ? [0, 1] : [1, 0]) {
       const f = feet[i], o = feet[1 - i];
       if (f.mode !== 'down' || this.dt === 0) continue;
-      const alone = (this.stands && o.mode === 'air') || (o.mode === 'step' && o.t < 0.7);
+      const alone = (this.stands && o.mode === 'air') || (o.mode === 'step' && o.t < (o.lands ? 0.6 : 0.7));
       // out of reach of the leg: it has to come along at once, unless that would be a step on the spot or it is about to be lifted anyway; otherwise it waits until the other one stands
       const helps = !this.paces && gone[i] > 0 && (away[i] > AWAY * k || Math.hypot(hx[i] - wx[i], hz[i] - wz[i]) - steps[i].far < gone[i] - NEARER * k);
       if (!helps && (alone && this.stands || away[i] <= (alone ? HOP : this.reach) * k)) continue;
@@ -239,6 +241,7 @@ export class Footing {
       const x = f.x - this.x, z = f.z - this.z;
       p.onX = p.x; p.onZ = p.z; p.x = x * c - z * s; p.z = x * s + z * c; p.onX -= p.x; p.onZ -= p.z; p.yaw += (round(f.yaw - this.yaw - p.yaw * D)) / D;
     }
+    if (this.paces || this.airborne || this.falls || (this.l.mode === 'down' && this.r.mode === 'down')) this.halts = false;
     if (this.dt > 0) { this.flew = this.airborne; this.ran = this.speed; }
     const f = this.l.mode !== 'down' ? this.r : this.r.mode !== 'down' || this.l.stood < this.r.stood ? this.l : this.r;
     this.lag = this.paces && f.mode === 'down' ? (f === this.l ? l : r).onZ : 0;

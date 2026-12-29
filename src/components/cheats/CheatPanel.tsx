@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useAdmin } from '@/app/admin';
 import { useDevice } from '@/app/device';
-import { setBack } from '@/app/menuNav';
+import { addBack } from '@/app/menuNav';
 import { TOKEN_KEYS, useKeyLabels } from '@/components/MoveList';
 import { DUMMY } from '@/components/TrainingPanel';
 import { Choice } from '@/components/ui/fields';
@@ -44,8 +44,8 @@ function Panel({ session, onStyle, children }: Props) {
   useLayoutEffect(() => {
     // whoever closes the panel is at its button again, unless something else has taken the focus
     if (!open) { if (was.current && document.activeElement === document.body) button.current!.focus({ preventScroll: true }); return; }
-    was.current = true; setBack(close); box.current!.querySelector('button')!.focus({ preventScroll: true });
-    return () => setBack(null);
+    was.current = true; box.current!.querySelector('button')!.focus({ preventScroll: true });
+    return addBack({ fn: close });
   }, [open, close]);
   // the picture moves up out from under the panel
   useLayoutEffect(() => {

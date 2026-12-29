@@ -15,11 +15,11 @@ export function ModeScreen() {
   useMusic('menu');
   const runs = Object.values(p.arcade).reduce((a, b) => a + b, 0), best = p.survival;
   const modes: { id: ModeId; name: string; sub: string; info: string }[] = [
-    { id: 'versus', name: 'Einzeldebatte', sub: 'Gegen den Computer', info: 'Beide Seiten, Ort und Stärke frei wählen' },
-    { id: 'duel', name: 'Streitgespräch', sub: 'Zwei Personen an einem Gerät', info: 'Tastatur geteilt oder Gamepads' },
+    { id: 'versus', name: 'Einzeldebatte', sub: 'Gegen den Computer', info: t('Beide Seiten, Ort und Stärke frei wählen') },
+    { id: 'duel', name: 'Streitgespräch', sub: 'Zwei Personen an einem Gerät', info: t('Tastatur geteilt oder Gamepads') },
     { id: 'arcade', name: 'Wahlkampf', sub: 'Arcade: fünf Kämpfe, danach drei Bosse', info: runs ? t('{n}-mal gewonnen', { n: runs }) : t('Noch nicht gewonnen') },
     { id: 'tournament', name: 'Parteitag', sub: 'Turnier: acht Kandidaten, drei Runden', info: p.tournaments ? t('{n}-mal gewonnen', { n: p.tournaments }) : t('Noch nicht gewonnen') },
-    { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, jeder fünfte Gegner ist ein Boss', info: best.best ? (best.by ? t('Rekord: {n} Siege mit {name}', { n: best.best, name: t(hudName(getCharacter(best.by), fictional)) }) : t('Rekord: {n} Siege', { n: best.best })) : t('Noch kein Rekord') },
+    { id: 'survival', name: 'Dauersitzung', sub: 'Survival: ein Balken, jeder fünfte Gegner ist ein Boss', info: best.best ? (best.by ? t('Rekord: {n} Siege mit {name}', { n: best.best, name: hudName(getCharacter(best.by), fictional, t) }) : t('Rekord: {n} Siege', { n: best.best })) : t('Noch kein Rekord') },
   ];
   return (
     <Screen title="Fight" sub="Wie soll debattiert werden?" className="modes" onBack={useCallback(() => void go('/menue'), [go])}>

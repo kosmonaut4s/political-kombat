@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { translate } from '@/i18n';
 import { ARENAS } from '@/game/arenas';
-import { ROSTER } from '@/game/characters/roster';
+import { BASE_MOVES, BASE_ROUTES } from '@/game/combat/baseMoves';
+import { hudName, ROSTER } from '@/game/characters/roster';
 import { ULTIMATES } from '@/game/characters/ultimates';
 import { WORLD_MOVES } from '@/game/effects/world/moves';
 import { STORY, STORY_TITLE } from '@/game/modes/story';
@@ -14,7 +15,7 @@ import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
 /** Display text that is the same word in English. */
-const SAME = new Set(['Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'ZWEITSTIMME', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
+const SAME = new Set(['Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
 
 describe('language setting', () => {
   it('defaults to German, also for settings stored before the language existed', () => {
@@ -60,6 +61,17 @@ describe('English coverage of the game data', () => {
       check(c.id, c.specials.flatMap((m) => [m.name, m.info]));
       check(c.id, c.combos.map((m) => m.name));
       check(c.id, c.finishers.map((m) => m.name));
+    }
+  });
+  it('moves and strings that every fighter has', () => {
+    check('move', Object.values(BASE_MOVES).map((m) => m.name));
+    check('route', BASE_ROUTES.map((r) => r.name));
+  });
+  it('invented names in tight places lose their article, in both languages', () => {
+    for (const c of ROSTER) {
+      expect(hudName(c, true), c.id).not.toMatch(/^(Der|Die) /);
+      expect(hudName(c, true, en), c.id).toBe(en(c.alias).replace(/^The /, ''));
+      expect(hudName(c, false, en), c.id).toBe(en(c.shortName));
     }
   });
   it('ultimates, arenas, story and lab moves', () => {

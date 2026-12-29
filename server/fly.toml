@@ -7,7 +7,8 @@
 # If the existing app were used for this server instead, the root fly.toml /
 # auto-deploy from main would have to point at server/, which risks breaking
 # the game deploys. A separate app avoids that entirely: deploys of this
-# server happen from this folder (fly deploy), game deploys stay untouched.
+# server happen from this folder (.github/workflows/server.yml, or fly deploy by
+# hand), game deploys stay untouched.
 # (Fly app names are globally unique; if "political-kombat-online" turns out
 # to be taken by someone else, `fly launch --no-deploy` will offer another
 # name — update the app name below to match.)

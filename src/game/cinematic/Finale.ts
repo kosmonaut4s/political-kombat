@@ -7,7 +7,7 @@ import type { Scene } from '@/game/rendering/FinisherDirector';
 import { type Air, breathe, burst, rain } from './airs';
 import type { Sound } from './Bout';
 import { ENTRIES } from './Entrance';
-import { MANNERS } from './manners';
+import { MANNERS, restsOf } from './manners';
 import { ease } from './Timeline';
 
 /** Whose picture it is. `rest` is the one behind the result, which may stay for as long as somebody likes to read. */
@@ -16,6 +16,8 @@ type Part = 'winner' | 'loser' | 'both' | 'rest';
 const PLAIN = { stir: 112, loser: 150, both: 252, end: 320 }, FINISHED = { stir: 62, loser: 98, both: 196, end: 258 };
 /** frames in which the camera comes back from both to the winner */
 const HOME = 70;
+/** Frames behind the result: nobody cheers without end. After `soon` the winner stands about in a way of their own, and at the end of every `round` they show it once more for `again`. */
+const AFTER = { soon: 200, round: 900, again: 260 };
 
 /** What they look like while they make something of it. */
 const FACES: Readonly<Record<string, Partial<Expression>>> = {
@@ -54,6 +56,7 @@ export class Finale {
   private sound: Sound;
   private calm: boolean;
   private part: Part = 'winner';
+  private rests: readonly string[];
   private frame = 0;
   /** frames that somebody did not want to see */
   private lead = 0;
@@ -66,7 +69,7 @@ export class Finale {
   /** `after`: what both were doing when a finisher ended. `seen`: has it left anything of the loser? */
   constructor(views: readonly [FighterView, FighterView], o: { winner: 0 | 1; after: readonly [Scene | null, Scene | null]; seen: boolean; fx: Fx; sound: Sound; calm: boolean }) {
     this.views = views; this.w = o.winner; this.l = o.winner ? 0 : 1; this.after = o.after; this.fx = o.fx; this.sound = o.sound; this.calm = o.calm;
-    this.air = ENTRIES[views[this.w].cfg.id].air; this.x = views[this.w].x;
+    this.air = ENTRIES[views[this.w].cfg.id].air; this.x = views[this.w].x; this.rests = restsOf(views[this.w].cfg.id);
     this.cues = o.seen ? (o.after[0] ?? o.after[1] ? FINISHED : PLAIN) : { stir: Infinity, loser: 170, both: 170, end: 170 };
   }
 
@@ -93,8 +96,13 @@ export class Finale {
     if (to === 'rest' && this.part !== 'rest') { this.back = frame; this.from.p.copy(this.shot.position); this.from.t.copy(this.shot.target); this.from.fov = this.shot.fov; this.from.blur = this.blur; }
     this.part = to;
 
-    for (const i of [0, 1] as const) { const a = this.after[i]; this.scene[i] = a && { clip: a.clip, frame: a.frame + frame }; }
+    for (const i of [0, 1] as const) { const a = this.after[i]; this.scene[i] = a && { ...a, frame: a.frame + frame }; }
     if (reaction && frame >= cues.stir) { this.scene[l] = { clip: reaction, frame: frame - cues.stir }; this.face[l] = FACES[reaction]; }
+
+    const n = to === 'rest' ? Math.floor((frame - this.back - AFTER.soon) / AFTER.round) : -1, u = frame - this.back - AFTER.soon - n * AFTER.round;
+    // whoever stands like that already goes on with it, instead of letting go and beginning anew
+    const rest = this.rests[Math.max(0, n) % this.rests.length];
+    if (n >= 0 && u < AFTER.round - AFTER.again && rest !== (this.after[w]?.clip ?? this.views[w].cfg.victory)) this.scene[w] = { clip: rest, frame: u };
 
     const v = this.views[w], k = to === 'winner' ? 1 : to === 'both' ? 0.7 : to === 'rest' ? 0.35 : 0.15;
     this.excitement = to === 'loser' ? 0.45 : to === 'winner' ? 1 : 0.8;

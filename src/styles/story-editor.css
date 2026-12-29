@@ -21,6 +21,8 @@
 .se-stage-caption strong { display:block; overflow-wrap:anywhere; font-size:clamp(1.4rem,3.4vw,3.2rem); }
 .se-orbit { position:absolute; right:0; bottom:0; display:flex; flex-wrap:wrap; gap:4px; align-items:center; cursor:default; border:1px solid var(--se-line); padding:4px; background:#0b0e15e8; }
 .se-orbit span { padding:0 .55rem; font-size:.77rem; color:#f0deca; }
+/* without the hint the buttons stay in one row and off the name above them */
+@media(max-width:720px) { .se-orbit span { display:none; } }
 .se-orbit button { background:#eee2cd15; min-height:35px; padding:.3rem .6rem; font-family:var(--font-cond); font-weight:600; }
 .se-orbit .se-orbit-arrow { min-width:37px; font-size:1rem; }
 .se-orbit button:hover,.se-orbit button[aria-pressed=true] { background:#ab3934; }
@@ -52,7 +54,7 @@
 .se-value strong { font-family:var(--font-cond); font-size:1.1rem; font-weight:600; }
 .se-value small { color:#aca698; font-size:.7rem; }
 .se-swatches { display:flex; gap:clamp(3px,.42vw,8px); justify-content:flex-end; padding-right:3px; }
-.se-swatch { flex:1; min-width:17px; max-width:38px; height:clamp(22px,3.6vh,32px); background:var(--swatch); border:1px solid #ffffff48; border-radius:3px; position:relative; }
+.se-swatch { flex:1; min-width:17px; max-width:38px; height:clamp(24px,3.6vh,32px); background:var(--swatch); border:1px solid #ffffff48; border-radius:3px; position:relative; }
 .se-swatch[aria-pressed=true] { border-color:#ff916d; box-shadow:0 0 7px 1px #ff401e, inset 0 0 6px #0003; }
 .se-swatch[aria-pressed=true]::after { position:absolute; content:'✓'; text-shadow:0 1px 4px #000,0 0 4px #000; inset:0; display:grid; place-items:center; font-size:.91rem; font-weight:800; }
 .se-footer { flex:none; padding:clamp(.48rem,1.45vh,1rem) clamp(.9rem,1.8vw,1.65rem) .34rem; }
@@ -74,4 +76,17 @@
   .se-header { padding:.55rem .9rem .4rem; }
   .se-header p { margin-top:.25rem; }
 }
-@media(max-height:530px) and (min-aspect-ratio:1/1) { .se-nav { min-height:33px; } .se-nav button { padding:.33rem .55rem; } .se-header { padding:.5rem 1.2rem .38rem; } .se-header h1 { font-size:1.75rem; } .se-header p { margin-top:.22rem; } .se-start { min-height:36px; } }
+@media(max-height:530px) and (min-aspect-ratio:1/1) {
+  .se-page { padding-bottom:max(.4rem,var(--safe-b)); }
+  .se-nav { min-height:33px; } .se-nav button { padding:.33rem .55rem; }
+  .se-layout { padding-top:.4rem; }
+  .se-header { padding:.35rem 1.2rem .25rem; } .se-header h1 { font-size:1.35rem; }
+  .se-header p, .se-note[data-saved=true], .se-template-box > .label { display:none; }
+  /* the templates become plain buttons: at this height the names would cover the faces anyway */
+  .se-templates { margin:0 0 .3rem; } .se-templates button { height:32px; } .se-templates img { display:none; }
+  .se-templates span { inset:0; display:grid; place-items:center; padding:0; background:none; }
+  .se-row { min-height:34px; margin-top:.18rem; }
+  /* the lower edge fades out, so it shows that there is more below */
+  .se-controls { padding-top:.35rem; padding-bottom:20px; mask-image:linear-gradient(#000 calc(100% - 22px),#0003); }
+  .se-start { min-height:34px; font-size:1.3rem; } .se-footer { padding-block:.3rem .35rem; }
+}

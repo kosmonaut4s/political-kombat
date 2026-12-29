@@ -123,6 +123,10 @@ export class Stage {
     } else if (s.phase === 'announce') { scene[0] = scene[1] = null; this.xf = [identityTransform(), identityTransform()]; }
     else if (s.phase === 'over' && s.roundWinner >= 0) {
       const by = s.roundWinner as 0 | 1, k = 1 - (1 - 0.1) ** (s.pf + 1);
+      if (d && !this.finale && d.end()) {
+        for (const { body } of this.p) body.cut();
+        scene[l] = d.loser && { ...d.loser }; scene[w] = { ...d.winner }; Object.assign(xf[l], d.loserXf); Object.assign(xf[w], d.winnerXf);
+      }
       this.finale ??= new Finale([this.views[0].view, this.views[1].view], { winner: by, after: [scene[0], scene[1]], seen: xf[by ? 0 : 1].visible, fx: silent, sound: () => {}, calm: false });
       this.finale.act(s.pf); this.scene = [...this.finale.scene]; xf[by].yaw = -s.f[by].facing * 0.95 * (d ? 1 : k);
     }

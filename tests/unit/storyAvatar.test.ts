@@ -3,7 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { buildFighterDef } from '@/game/characters/derive';
 import { HEROES } from '@/game/characters/heroes';
 import { CHARACTER_IDS, STAT_BUDGET, getCharacter, hudName } from '@/game/characters/roster';
-import { appearance, avatarConfig, avatarName, BODIES, DEFAULT_AVATAR, FACES, NAME_MAX, sanitizeAvatar, STORY_HERO } from '@/game/characters/storyAvatar';
+import { appearance, avatarConfig, avatarName, BODIES, DEFAULT_AVATAR, FACES, HAIR_NAMES, HAIR_OFFERED, NAME_MAX, sanitizeAvatar, STORY_HERO } from '@/game/characters/storyAvatar';
+import { translate } from '@/i18n';
+import { lookOf } from '@/game/effects/skills/looks';
 import { STORY } from '@/game/modes/story';
 import { portraitUrl, standInUrl } from '@/services/media';
 import { useProgress } from '@/store/progress';
@@ -19,6 +21,30 @@ describe('story avatar', () => {
     const avatar = sanitizeAvatar({ body: '../../x', face: -1, hair: 1.2, skin: NaN, cut: 999, hairColor: 4, outfitColor: '1', name: '\u202e' + 'A'.repeat(40) });
     expect(avatar).toEqual({ ...DEFAULT_AVATAR, hairColor: 4, name: 'A'.repeat(NAME_MAX) });
     expect(avatarConfig(sanitizeAvatar({ name: '  ' })).name).toBe('Alex');
+  });
+  it('keeps emojis and scripts whose signs are joined by an invisible one, and turns nothing around', () => {
+    const pilot = '\u{1F469}\u200d\u{1F680}';
+    expect(sanitizeAvatar({ name: pilot }).name).toBe(pilot);
+    expect(sanitizeAvatar({ name: '\u202eAda\u2066\ufeff' }).name).toBe('Ada');
+    expect(avatarConfig(sanitizeAvatar({ name: '\u200d \u200c' })).name).toBe('Alex');
+  });
+  it('does not offer the hair that is full of holes, and a figure stored with it gets another', () => {
+    expect(HAIR_OFFERED.map((i) => HAIR_NAMES[i])).not.toContain('Afro');
+    expect(sanitizeAvatar({ hair: 2 }).hair).toBe(DEFAULT_AVATAR.hair);
+    for (const i of HAIR_OFFERED) expect(sanitizeAvatar({ hair: i }).hair).toBe(i);
+  });
+  it('has combos like everybody else, named in both languages and with something to see', () => {
+    const c = avatarConfig(DEFAULT_AVATAR), def = buildFighterDef(c);
+    expect(c.combos.length).toBeGreaterThanOrEqual(3);
+    for (const r of c.combos) {
+      expect(def.routes[c.combos.indexOf(r)]).toBe(r);
+      expect(translate(r.name, 'en')).not.toBe(r.name);
+      if (r.ender) { expect(def.moves[r.ender.id]).toBeDefined(); expect(lookOf(r.ender)?.hit).toBeDefined(); }
+    }
+  });
+  it('is kept for playing offline, wherever its model lies', () => {
+    const rule = /urlPattern: .*?(\/\\\/assets.*\/)\.test/.exec(readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8'))![1];
+    expect(new RegExp(rule.slice(1, -1)).test(`/${avatarConfig(DEFAULT_AVATAR).model}`)).toBe(true);
   });
   it('only restores a compatible local portrait', () => {
     const key = appearance(DEFAULT_AVATAR), url = 'data:image/webp;base64,dGVzdA==';

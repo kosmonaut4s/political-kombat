@@ -1,0 +1,52 @@
+name: Server prüfen und ausliefern
+
+# The relay for online fights, messages and the admin page runs on Fly.io and not on GitHub Pages, so it goes online on its own: whenever
+# something in server/ changes, or by hand (Actions -> this workflow -> Run workflow).
+# It needs a key that may do nothing but deploy this one app, saved as the secret FLY_API_TOKEN of the repository. DEPLOYMENT.md says how.
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one after the other, and none is broken off half way
+concurrency:
+  group: server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci && npm test
+      # Only the steps that need the key get to see it.
+      - id: key
+        name: Ist der Schlüssel hinterlegt?
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -n "$FLY_API_TOKEN" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "::warning title=Server nicht aktualisiert::Das Secret FLY_API_TOKEN fehlt. Bis es eingetragen ist, läuft die alte Fassung des Servers weiter. Wie es geht, steht in DEPLOYMENT.md."
+      # not a tag, which can be moved: the exact state that was looked at (1.6)
+      - if: steps.key.outputs.there == 'yes'
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1
+      # --ha=false: the two players of a room have to meet on the same machine, so there is only ever one
+      - if: steps.key.outputs.there == 'yes'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --ha=false --app political-kombat-online
+      - if: steps.key.outputs.there == 'yes'
+        name: Antwortet die neue Fassung?
+        run: node smoke.mjs https://political-kombat-online.fly.dev

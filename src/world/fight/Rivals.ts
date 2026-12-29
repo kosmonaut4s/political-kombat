@@ -52,7 +52,7 @@ class Figure {
 
   constructor(readonly view: FighterView, root: Object3D, heading: number) {
     this.state = createFighter(view.def, 0); this.state.x = 0; this.heading = heading;
-    this.name = sign(tr(hudName(view.cfg, useSettings.getState().game.fictional)), view.cfg.accent);
+    this.name = sign(hudName(view.cfg, useSettings.getState().game.fictional, tr), view.cfg.accent);
     view.addTo(this.lift); this.visible = false; root.add(this.lift, this.name);
   }
   set visible(on: boolean) { this.lift.visible = this.name.visible = on; }

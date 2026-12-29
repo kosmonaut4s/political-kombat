@@ -71,7 +71,9 @@ export class SkillFx {
     for (const a of this.absorbed) a[3] += step;
     this.fly(prev, cur, frozen ? 1 : alpha, step, actors);
     if (act?.look.act) { const { trail, a } = act.c; trail.push(a.hand.x, a.hand.y, a.hand.z, kit.clock); act.look.act(brush, act.c); dim = Math.max(dim, (act.look.dim?.[0] ?? 0.2) * act.c.p * (act.c.since < 0 ? 1 : 0)); }
-    if (act?.look.world) { this.finale ??= this.world.take(actors[0].at === act.c.a ? 0 : 1, { ...act.look.world, tip: false }, act.look.world.size ?? 1.25); this.finale.s.prepare(act.c.p); } else this.finale = null;
+    if (act?.look.world) { this.finale ??= this.world.take(actors[0].at === act.c.a ? 0 : 1, { ...act.look.world, tip: false }, act.look.world.size ?? 1.25); this.finale.s.prepare(act.c.p); }
+    // cut short before the blow: what was gathering for it goes with the film, otherwise it would stay at the winner's side for good
+    else { this.finale?.s.cut(); this.finale = null; }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const { b, look, landed } = this.bursts[i];
       // a flash is over at once even though the blow makes the picture stand still

@@ -31,6 +31,13 @@ class Glb:
         if 'sparse' not in a: v = np.zeros((len(y), s.read(at['_SWAY']).shape[1]), 'u1'); v[:, 0] = y; s.put(at['_SWAY'], v); return
         i = np.nonzero(y)[0]; p = a['sparse']; v = np.zeros((len(i), len(s.views[p['values']['bufferView']]) // p['count']), 'u1'); v[:, 0] = y[i]; p['count'] = len(i)
         s.views[p['indices']['bufferView']] = i.astype('<u2').tobytes(); s.views[p['values']['bufferView']] = v.tobytes(); a['count'] = len(y)
+    def lengthen(s, i, src):
+        """further corners at the end of an accessor that names only those that differ from nothing, each like the corner in `src`"""
+        a = s.js['accessors'][i]; n = a['count']; a['count'] = n + len(src)
+        if 'sparse' not in a: z = s.read(i); s.put(i, np.concatenate([z[:n], z[src]])); return
+        p = a['sparse']; k, v = p['indices']['bufferView'], p['values']['bufferView']; ix = np.frombuffer(s.views[k], TYPE[p['indices']['componentType']]); val = np.frombuffer(s.views[v], 'u1').reshape(len(ix), -1)
+        at = np.full(n, -1); at[ix.astype(int)] = np.arange(len(ix)); m = np.nonzero(at[src] >= 0)[0]; p['count'] = len(ix) + len(m)
+        s.views[k] = np.concatenate([ix, (m + n).astype(ix.dtype)]).tobytes(); s.views[v] = np.concatenate([val, val[at[src[m]]]]).tobytes()
     def put_corners(s, at, P, N, U, J, W):
         """places, normals, texture coordinates, bones and their shares (out of 255)"""
         old = s.read(at['NORMAL']); n = np.zeros((len(P), old.shape[1]), old.dtype); n[:, :3] = np.round(np.clip(N, -1, 1) * 127); s.put(at['POSITION'], P.astype('<f4'))

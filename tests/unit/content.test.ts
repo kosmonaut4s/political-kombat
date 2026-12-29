@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ARENAS } from '@/game/arenas';
 import { buildFighterDef } from '@/game/characters/derive';
 import { HEROES, heroConfig } from '@/game/characters/heroes';
-import { BOSS_IDS, ROSTER, STAT_BUDGET } from '@/game/characters/roster';
-import { avatarConfig, BODIES, CUTS, DEFAULT_AVATAR, FACES, HAIR, SKIN_COLORS } from '@/game/characters/storyAvatar';
+import { BOSS_IDS, CHARACTER_IDS, ROSTER, STAT_BUDGET } from '@/game/characters/roster';
+import { avatarConfig, BODIES, CUTS, DEFAULT_AVATAR, FACES, HAIR, SKIN_COLORS, STORY_HERO } from '@/game/characters/storyAvatar';
 import { moveLength } from '@/game/combat/baseMoves';
 import { STORY } from '@/game/modes/story';
 import { widthOf } from '@/game/engine/assets';
@@ -146,9 +146,15 @@ describe('assets', () => {
     // a rotation of four numbers for every bone and the place of the hips, two bytes each
     for (const sex of ['f', 'm'] as const) expect(bytes(`assets/people/moves_${sex}.bin`).length, sex).toBe(Object.values(MOVES[sex]).reduce((s, m) => s + m.frames, 0) * (BONES.length * 8 + 6));
   });
+  it('the server counts fights of every figure there is', () => {
+    const known = /export const FIGHTERS = \[([^\]]+)\]/.exec(readFileSync(new URL('../../server/src/validate.js', import.meta.url), 'utf8'))![1];
+    for (const id of [...CHARACTER_IDS, STORY_HERO]) expect(known, id).toContain(`'${id}'`);
+  });
   it('the manifest points to existing icons', () => {
     const m = JSON.parse(readFileSync(asset('manifest.webmanifest'), 'utf8')) as { icons: { src: string; sizes: string }[] };
     expect(m.icons.map((i) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
-    for (const i of m.icons) expect(existsSync(asset(i.src)), i.src).toBe(true);
+    // logo and icons lie as text in brand/, the build makes the pictures from them
+    const config = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
+    for (const i of m.icons) { const from = new RegExp(`'${i.src.slice(2)}': '(.+?)'`).exec(config); expect(from, i.src).not.toBeNull(); expect(existsSync(new URL(`../../${from![1]}`, import.meta.url)), i.src).toBe(true); }
   });
 });

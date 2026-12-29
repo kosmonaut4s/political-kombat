@@ -6,22 +6,25 @@ import { stanceOf } from '@/game/animation/stances';
 import { sampleAct } from '@/game/animation/life';
 import { loadMotion, motion, sampleMotion } from '@/game/animation/motion';
 import { patch, POSE_SIZE, type PosePatch, sampleClip } from '@/game/animation/pose';
+import { laysOf } from '@/game/animation/touch';
 import { loadArena } from '@/game/arenas';
 import type { ArenaId, ArenaInstance } from '@/game/arenas/types';
 import { CharacterModel, type Expression, NEUTRAL_FACE } from '@/game/characters/CharacterModel';
 import { HEROES, heroConfig } from '@/game/characters/heroes';
 import { getCharacter } from '@/game/characters/roster';
+import { DEFAULT_AVATAR, type StoryAvatar } from '@/game/characters/storyAvatar';
 import { GameRenderer } from '@/game/rendering/GameRenderer';
 import { markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost } from '@/game/rendering/PostPipeline';
 import { PROFILES } from '@/game/rendering/quality';
+import { useStoryAvatar } from '@/store/storyAvatar';
 
 /** `clip` is a drawn scene, `act` a recording (f in seconds) */
 interface Actor { id: string; outfit?: number; size?: number; clip?: string; act?: string; f?: number; x?: number; z?: number; ry?: number; mirror?: boolean; face?: Partial<Expression>; pose?: PosePatch }
 interface Light { color: string; power: number; from: [number, number, number] }
 interface Picture { arena: ArenaId; w: number; h: number; scale?: number; t?: number; quality?: 'HIGH' | 'ULTRA'; cam: [number, number, number]; at: [number, number, number]; fov: number; focus?: number; actors?: Actor[]; /** share of the width by which the scene is moved to the right */ shift?: number; exposure?: number; q?: number; lights?: Light[] }
 /** Huge figure in the clouds behind the buildings, `size` metres high. */
-interface Portrait { id: string; w: number; h: number; scale?: number; clip?: string; act?: string; f?: number; ry?: number; span?: number; top?: number; x?: number; face?: Partial<Expression>; q?: number; pose?: PosePatch }
+interface Portrait { id: string; /** what the figure of the story looks like */ avatar?: Partial<StoryAvatar>; w: number; h: number; scale?: number; clip?: string; act?: string; f?: number; ry?: number; span?: number; top?: number; x?: number; face?: Partial<Expression>; q?: number; pose?: PosePatch }
 
 /** Several figures on a transparent ground, to be put together with a background on the page. `fade` lets them end in smoke, `glow` is how much of the fire around them they take on. */
 interface Cast { w: number; h: number; scale?: number; cam: [number, number, number]; at: [number, number, number]; fov: number; actors: Actor[]; lights: Light[]; ambient?: number; exposure?: number; fade?: [from: number, to: number]; glow?: number; q?: number }
@@ -33,6 +36,8 @@ function apply(m: CharacterModel, a: Pick<Actor, 'clip' | 'act' | 'f' | 'mirror'
   else if (a.clip === 'guard') pose.set(STANCES[stanceOf(m.config)]);
   else sampleClip(pose, sceneClip(a.clip ?? 'stand', stanceOf(m.config)), a.f ?? 0);
   if (a.pose) pose.set(patch(pose, a.pose));
+  // in the game the body does this
+  m.rig.arms.touch.lays = laysOf(m.config.id);
   m.setPose(pose, !!a.mirror);
   m.setFace({ ...NEUTRAL_FACE, ...a.face });
 }
@@ -65,6 +70,7 @@ function openStudio() {
   return studio;
 }
 async function portrait(p: Portrait): Promise<string> {
+  if (p.avatar) useStoryAvatar.setState({ avatar: { ...DEFAULT_AVATAR, ...p.avatar } });
   const { gl, scene, cam } = openStudio(), k = p.scale ?? 2, hero = HEROES.find((h) => h.id === p.id), m = await CharacterModel.load(hero ? heroConfig(hero) : getCharacter(p.id), 0, PROFILES.ULTRA);
   apply(m, p);
   m.root.rotation.y = p.ry ?? 0.42;

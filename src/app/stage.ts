@@ -1,3 +1,4 @@
+import { create } from 'zustand';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { useSettings } from '@/store/settings';
 
@@ -8,6 +9,28 @@ import { useSettings } from '@/store/settings';
 let canvas: HTMLCanvasElement | null = null;
 let pending: Promise<GameRenderer> | null = null;
 let active: GameRenderer | null = null;
+
+/** What has become of the picture: `lost` while the graphics chip has taken it away, `late` when it has not come back by itself, `refused` when a new canvas was of no use either. */
+export const useStage = create<{ lost: boolean; late: boolean; refused: boolean }>()(() => ({ lost: false, late: false, refused: false }));
+/** Milliseconds after which nobody has to go on waiting. The browser usually gives the picture back within one second. */
+const PATIENCE = 4000;
+let patience = 0;
+function watchStage(lost: boolean) {
+  clearTimeout(patience);
+  // browsers paint a canvas that has lost its picture white; what lies below it is dark. It keeps its size, so nothing is measured anew
+  if (canvas) canvas.style.clipPath = lost ? 'inset(50%)' : '';
+  useStage.setState({ lost, late: false, refused: false });
+  // in the background a browser gives nothing back, the time only counts while somebody is looking
+  const wait = () => { patience = window.setTimeout(() => { if (document.hidden) wait(); else useStage.setState({ late: true }); }, PATIENCE); };
+  if (lost) wait();
+}
+/** Puts a new canvas in the place of the one that has lost its picture. Everything that was on it goes on where it was. */
+export function reviveStage() {
+  if (!canvas || !active) return;
+  const old = canvas, fresh = old.cloneNode() as HTMLCanvasElement;
+  old.replaceWith(fresh); canvas = fresh;
+  try { active.revive(fresh); } catch (e) { console.warn('Die Grafik lässt sich nicht neu starten.', e); fresh.replaceWith(old); canvas = old; useStage.setState({ refused: true }); }
+}
 
 export function mountStage(el: HTMLCanvasElement) { canvas = el; }
 export const currentRenderer = (): GameRenderer | null => active;
@@ -26,6 +49,7 @@ export function getRenderer(): Promise<GameRenderer> {
     let quality = gr.setting;
     useSettings.subscribe((s) => { if (s.graphics.quality !== quality) { quality = s.graphics.quality; gr.setQuality(quality); } });
     active = gr;
+    gr.watchers.add(watchStage);
     return gr;
   })();
   pending.catch(() => { pending = null; });

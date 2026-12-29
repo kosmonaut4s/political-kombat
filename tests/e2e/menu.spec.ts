@@ -39,7 +39,8 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeHidden();
   // the editor of the story is loaded first, and there is no way back from a page that is not there yet
-  await expect(page.getByRole('button', { name: 'Zurück' }).first()).toBeVisible();
+  // a page that is still loading does not hear the key
+  await expect(page.getByRole('button', { name: /zurück/i }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('menu')).toBeVisible();
 });

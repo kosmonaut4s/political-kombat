@@ -136,6 +136,8 @@ export class Reflex {
     this.kick('hipZ', (-1 - 0.6 * low) * power); this.kick('hipY', -0.95 * power);
     this.push(CHEST, (-260 * high + 220 * low) * power, 120 * power); this.push(LOINS, (-120 * high + 260 * low) * power, 70 * power); this.push(HEAD, 160 * power);
   }
+  /** Somebody stops from one picture to the next. The hips go on for a moment at `v` metres a second, over the foot that is in front already, and come back. */
+  halt(v: number): void { this.kick('hipZ', v); }
   /** `v` is the speed at touchdown in metres per second. */
   land(v: number): void {
     this.kick('hipY', -0.62 * v); this.push(LOINS, 24 * v); this.push(CHEST, 34 * v); this.push(PELVIS, 8 * v); this.push(HEAD, 26 * v);

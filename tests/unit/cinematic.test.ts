@@ -6,7 +6,7 @@ import { Detail, readLevels, setLevels } from '@/game/characters/detail';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { Bout, type BoutOptions } from '@/game/cinematic/Bout';
 import { ENTRIES } from '@/game/cinematic/Entrance';
-import { canPlay, MANNERS } from '@/game/cinematic/manners';
+import { canPlay, MANNERS, restsOf } from '@/game/cinematic/manners';
 import { type Block, Performer, round } from '@/game/cinematic/Performer';
 import { Presentation } from '@/game/cinematic/Presentation';
 import { Timeline } from '@/game/cinematic/Timeline';
@@ -161,6 +161,52 @@ describe('finale', () => {
     for (const i of [0, 1] as const) st.p[i].joint('head', last[i]);
     st.tick(0, 0); for (const i of [0, 1] as const) expect(st.p[i].joint('head', now).distanceTo(last[i])).toBeLessThan(0.05);
   });
+  it('behind the result the winner stops cheering, stands about in a way of their own and shows it once more later', () => {
+    const st = finish('soeder', 'lindner'), shown: string[] = [], hand = new Vector3(), was = new Vector3(); let fast = 0;
+    for (let f = 0; f < 300; f++) st.tick(0, 0);
+    st.finale!.skip();
+    for (let f = 0; f < 1500; f++) {
+      st.tick(0, 0); const c = st.finale!.scene[0]?.clip ?? 'cheers'; if (shown[shown.length - 1] !== c) shown.push(c);
+      st.p[0].joint('hand_l', hand); if (f) fast = Math.max(fast, hand.distanceTo(was)); was.copy(hand);
+    }
+    const [first, second] = restsOf('soeder'); expect(shown).toEqual(['cheers', first, 'cheers', second]); expect(fast, 'Meter von Bild zu Bild').toBeLessThan(0.12);
+  });
+  it.each([['wagenknecht'], ['merkel']])('behind the result %s, who has won in the way they stand about in, just keeps standing like that', (id) => {
+    const st = finish(id, 'habeck'), hands = [new Vector3(), new Vector3()], chest = new Vector3(), from = [new Vector3(), new Vector3()], shown = new Set<string>(); let moved = 0;
+    expect(restsOf(id)[0]).toBe(getCharacter(id).victory);
+    for (let f = 0; f < 420; f++) st.tick(0, 0);
+    st.finale!.skip();
+    for (let f = 0; f < 700; f++) {
+      st.tick(0, 0); shown.add(st.finale!.scene[0]?.clip ?? '');
+      st.p[0].joint('spine_03', chest);
+      for (const [i, s] of (['l', 'r'] as const).entries()) { st.p[0].joint(`hand_${s}`, hands[i]).sub(chest); if (!f) from[i].copy(hands[i]); moved = Math.max(moved, hands[i].distanceTo(from[i])); }
+    }
+    expect([...shown]).toEqual(['']); expect(moved, 'metres between hands and chest').toBeLessThan(0.05);
+  });
+  it.each(['blast', 'smash', 'drop', 'launch', 'whirl', 'trapdoor'])('the film of a closing word (%s) that somebody cuts short leaves both where it would have left them anyway', (kind) => {
+    const id = CHARACTER_IDS.find((c) => getCharacter(c).finishers.some((f) => f.kind === kind))!, index = getCharacter(id).finishers.findIndex((f) => f.kind === kind), pair = [new Puppet(id), new Puppet(id === 'merz' ? 'scholz' : 'merz')] as const;
+    const end = (cut: number, on = 50) => {
+      const st = new Stage(pair[0], pair[1], 0.9, undefined, 'finisher'), how = Btn.SPECIAL | [0, Btn.RIGHT, Btn.DOWN][index]; let f = 0;
+      for (; st.s.phase !== 'finisher' && f < 400; f++) st.tick(f < 2 ? Btn.HP : f % 40 < 3 && f > 60 ? how : 0, 0);
+      while (st.s.phase === 'finisher') st.tick(st.s.pf === cut ? Btn.SKIP : 0, 0);
+      expect(st.s.phase).toBe('over');
+      let shown = st.tick(0, 0); for (f = 0; f < on; f++) shown = st.tick(0, 0);
+      const hands = (['l', 'r'] as const).flatMap((s) => st.p[0].joint(`hand_${s}`, new Vector3()).sub(st.p[0].joint('spine_03', new Vector3())).toArray());
+      const at = (i: 0 | 1) => { const { x, y, sx, sy, visible } = shown.xf[i], p = st.p[i].joint('pelvis', new Vector3()); return { clip: shown.scene[i]?.clip, visible, hands, place: visible ? [x, y, sx, sy, p.y] : [] }; };
+      return [at(0), at(1)];
+    };
+    const whole = end(-1); expect(whole[0].clip).toBe(getCharacter(id).victory);
+    for (const cut of [46, 70, 98, 125, 155, 180, 215, 250, 281]) for (const [i, a] of end(cut).entries()) {
+      const b = whole[i], what = `${i ? 'verliert' : 'gewinnt'}, gekürzt bei Bild ${cut}`;
+      expect({ clip: a.clip, visible: a.visible }, what).toEqual({ clip: b.clip, visible: b.visible });
+      // where they are and how tall; the hips breathe
+      for (const [k, v] of a.place.entries()) expect(Math.abs(v - b.place[k]), `${what}, Maß ${k}`).toBeLessThan(k === 4 ? 0.06 : 0.01);
+    }
+    // and behind the result the winner stands about in a way of their own, not in the last pose of the film
+    const late = end(-1, 720)[0], soon = end(50, 720)[0];
+    expect(soon.clip).toBe(late.clip);
+    for (const [k, v] of soon.hands.entries()) expect(Math.abs(v - late.hands[k]), `Hände hinter dem Ergebnis, Maß ${k}`).toBeLessThan(0.05);
+  });
   it('does not look for somebody who has fallen through the floor', () => {
     const trap = getCharacter('gysi').finishers.findIndex((f) => f.kind === 'trapdoor'); expect(trap).toBeGreaterThanOrEqual(0);
     for (const [index, cuts] of [[trap, 0], [trap ? 0 : 1, 2]]) {
@@ -173,7 +219,7 @@ describe('finale', () => {
 
 describe('performers', () => {
   it('everybody has gestures that exist', () => {
-    for (const id of CHARACTER_IDS) { const m = MANNERS[id]; expect(m, id).toBeDefined(); for (const a of [...m.rest, ...m.fidget, ...m.present, m.taunt]) expect(canPlay(a), `${id}: ${a}`).toBe(true); expect(motion(m.gait)?.dist, `${id}: ${m.gait}`).toBeGreaterThan(0); }
+    for (const id of CHARACTER_IDS) { const m = MANNERS[id]; expect(m, id).toBeDefined(); for (const a of [...restsOf(id), ...m.fidget, ...m.present, m.taunt]) expect(canPlay(a), `${id}: ${a}`).toBe(true); expect(restsOf(id).length, id).toBeGreaterThan(0); expect(motion(m.gait)?.dist, `${id}: ${m.gait}`).toBeGreaterThan(0); }
   });
 
   it.each(CHARACTER_IDS.map((id) => [id]))('%s walks to a place, stops there and turns as told, with feet that stay where they are put', (id) => {
@@ -208,6 +254,16 @@ describe('performers', () => {
     }
     expect(done).toBe(true); expect(near).toBeGreaterThan(0.52); expect(thing).toBeGreaterThan(0.78);
     expect(Math.hypot(b.x + 1, b.z - 0.05), 'who stands does not have to move').toBeLessThan(0.03);
+  });
+
+  it('takes up another way of standing at leisure, but comes round after a defeat at the speed of the scene', () => {
+    for (const [id, how, speed] of [['soeder', 'fold', 0.7], ['soeder', MANNERS.soeder.beaten, 1], ['habeck', MANNERS.habeck.beaten, 1]] as const) {
+      const a = actor(id).place(0, 0); for (let i = 0; i < 30; i++) a.update(1 / 60, i / 60, [a]);
+      a.settle(how); const body = a.view as unknown as Double;
+      for (let i = 30; i < 80; i++) a.update(1 / 60, i / 60, [a]);
+      expect((body.told!.scene as { clip: string }).clip).toBe(how);
+      expect((body.told!.scene as { frame: number }).frame / 50, `${id}: ${how}`).toBeCloseTo(speed, 1);
+    }
   });
 
   it('plays a gesture once and says when it is over', () => {

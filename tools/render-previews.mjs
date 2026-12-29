@@ -3,6 +3,7 @@
  *   npm run assets:previews            all pictures
  *   npm run assets:previews -- keyart arena_presse portrait_merz hero_elfe
  * With PREVIEW_URL=http://localhost:5173 it uses the dev server that is running already instead of starting one of its own, with PW_CHANNEL=chrome the installed Chrome.
+ * The two templates of the story figure lie as text in brand/ like everything that belongs to it.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +28,11 @@ try {
   await page.goto(`${base}/tools/previews.html`);
   await page.waitForFunction(() => window.previewsReady, null, { timeout: 60_000 });
   for (const n of names) {
-    const s = shots[n], kind = /^(portrait|hero)_/.test(n) ? 'portrait' : n.startsWith('cast_') ? 'cast' : 'picture';
+    const s = shots[n], kind = /^(portrait|hero|template)_/.test(n) ? 'portrait' : n.startsWith('cast_') ? 'cast' : 'picture';
     const url = await page.evaluate(([k, x]) => window[k](x), [kind, s]);
     const data = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
     if (!url.startsWith('data:image/webp') || data.length < 4000) throw new Error(`${n}: leeres Bild`);
-    writeFileSync(`${out}${n}.webp`, data);
+    if (n.startsWith('template_') && !process.env.PREVIEW_OUT) writeFileSync(`${root}brand/assets/story/${n.replace('_', '-')}.webp.b64`, data.toString('base64')); else writeFileSync(`${out}${n}.webp`, data);
     console.log(`${n}.webp ${s.w}×${s.h} ${Math.round(data.length / 1024)} KB`);
   }
 } finally { await browser.close(); await server?.close(); }

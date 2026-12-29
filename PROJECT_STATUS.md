@@ -1,10 +1,10 @@
 # Projektstatus
 
-Stand: 28. Dezember 2026, Version 0.7.9. Die Tabellen unten beschreiben im Wesentlichen 0.5.4, spätere Änderungen stehen im [CHANGELOG](CHANGELOG.md). Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
+Stand: 28. Dezember 2026, Version 0.8.4. Kurzfassung und Tabelle „Fertig“ beschreiben diese Fassung; was mit der offenen Welt Berlin dazugekommen ist, steht im [CHANGELOG](CHANGELOG.md) unter „Unveröffentlicht“. Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
 
 ## Kurzfassung
 
-Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunter drei Bosse, sechs Arenen, sieben Spielmodi, Tastatur, Gamepad und Touch. Es wurde im Browser auf einem Rechner ohne Grafikkarte geprüft. **Auf echten Handys und mit echten Grafikkarten lief es noch nicht.** Online gibt es private Räume für zwei Personen.
+Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunter drei Bosse, sechs Arenen, acht Spielmodi, Tastatur, Gamepad und Touch, auf Deutsch und Englisch. Es wurde im Browser auf einem Rechner ohne Grafikkarte geprüft. **Auf echten Handys und mit echten Grafikkarten wurde es dabei nicht gemessen.** Zwei Personen können über einen privaten Raum mit Code gegeneinander antreten.
 
 ## Fertig
 
@@ -14,6 +14,7 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Figuren | 15 Figuren, 45 Spezialangriffe, 15 Ultimates, 31 Schlussworte, eigene Haltung, Gangart, Gesten, Auftritt, Sieg und Niederlage |
 | Modelle | alle fünfzehn Figuren aus gelieferten 3D-Modellen, mit Mimik, Blick und umfärbbarer Kleidung; Lindners Farben selbst gemalt; Schultern neu an das Skelett gebunden, Ärmel bis kurz unter die Achsel von der Jacke getrennt, neue Ärmelenden |
 | Hände | ein fein modelliertes Handpaar für alle, nach einer CC0-Vorlage, in Größe, Breite, Hautton und Alter an die Figur angepasst; jeder Finger einzeln beweglich, acht Handformen; die Hände umfassen Requisiten, Ärmel und Revers |
+| Körpersprache | jede Figur hat ihren eigenen Stand und zwei bis drei Ruhehaltungen: verschränkte Arme, Raute, Hände an der Hüfte, auf dem Rücken oder vor dem Bauch, eine Hand am Handgelenk oder an der Manschette. Hände und Finger liegen dabei am eigenen Körper an, an der Haut jeder Figur eingemessen |
 | Bosse | Trump, Putin und Selenskyj mit mehr Lebensenergie und einem Wutausbruch je Runde, wenn der Computer sie spielt; auch selbst spielbar |
 | Bewegung | 57 Aufnahmen echter Menschen, darunter 20 Gang- und Laufarten, und gezeichnete Schläge, Kraft aus Bein, Hüfte, Rumpf und Schulter, IK für Hände und Füße, Selbstkollision, Gelenkgrenzen, Füße am Boden, Übergänge mit Trägheit |
 | Zusammenspiel | fünf Partnerwürfe, Deckung geht zum Schlag und gibt nach, Arme und Beine bleiben außerhalb des Gegners |
@@ -23,8 +24,11 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Kamera | Kampfkamera mit Gewicht, eigene Einstellungen für Würfe, Ultimates und den letzten Schlag, Tiefenunschärfe ab HOCH |
 | Debug-Ansicht | Trefferzonen, Skelett, Gelenke, Körpervolumen, IK-Ziele, Tempo, Schwerpunkt, Bodenkontakt und Trefferwucht im Training |
 | Arenen | Regierungsviertel bei Unwetter, Plenarsaal, Kanzleramt, Brandenburger Tor, Talkshow-Studio, Pressezentrum |
-| Modi | Einzeldebatte, Streitgespräch (zwei Personen), Wahlkampf, Parteitag, Dauersitzung, Story mit 3D-Szenen vor und nach jedem Kampf, Training |
-| Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf, Detailstufen für Figuren |
+| Modi | Einzeldebatte, Streitgespräch (zwei Personen), Wahlkampf, Parteitag, Dauersitzung, Story mit eigener Figur und 3D-Szenen vor und nach jedem Kampf, Training, Online |
+| Online | privater Raum mit Code, Rollback mit gemeinsamem Start und Tempo, Revanche; beide Seiten sehen denselben Kampf und dieselbe Ergebnistabelle |
+| Rückmeldungen | Feedback im Spiel mit Antwort, Admin-Bereich mit Ankündigung, Wartungshinweis, Schaltern und Zählung |
+| Sprachen | Deutsch und Englisch, umschaltbar |
+| Darstellung | vier Qualitätsstufen und Automatik, Wechsel auch im laufenden Kampf, Detailstufen für Figuren; das Bild kommt von selbst zurück, wenn der Browser die Grafikkarte wegnimmt |
 | Bedienung | Tasten und Gamepad frei belegbar, Touch-Knöpfe verschiebbar und skalierbar |
 | Ton | Musik, Geräusche, Schritte nach Boden und Gewicht, Publikum, Rufe aus eigener Synthese, getrennte Lautstärken |
 | PWA | Installation, Offline-Start, selbsttätiger Wechsel auf neue Fassungen im Menü, nie im Kampf |
@@ -34,10 +38,11 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 790 von 790 bestanden |
-| Bewegungsprüfung, elf Situationen, 15 Figuren | 136.495 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md) |
-| Browser-Tests gegen den fertigen Build | 44 von 44 bestanden |
-| Öffentliche Testfassung auf GitHub Pages | Kampf mit Tastatur, per Touch und mit nachgebildetem Controller, Story-Szene, Installationsdaten und Offline-Start: zuletzt 10 von 10 Tests gegen die echte Adresse (0.5.2), nach jeder Veröffentlichung neu |
+| Logiktests | 1364 von 1364 bestanden, am Server 83 von 83 |
+| Bewegungsprüfung, elf Situationen, 15 Figuren | In 0.8.4 waren es 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md). Nach der Zusammenführung mit Berlin noch nicht neu gemessen |
+| Browser-Tests gegen den fertigen Build | 88 Tests. Nach der Zusammenführung mit Berlin noch nicht gelaufen; davor bestanden 71 von 71 in 0.8.4 und 44 von 44 im Zweig mit Berlin |
+| Öffentliche Testfassung 0.8.4 unter <https://pk.pixelmine.online/> | Kampf mit Tastatur bis zur Revanche, Kampf per Touch, Auswahl, Trainingsleiste auf dem Handy, Editor der Story-Figur und Installationsdaten bestanden, dazu Kampf und Auswahl nach verlorener Grafik. Je Start wird genau ein Besuch gemeldet, im Browser bleibt davon nichts. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server, auf beiden mit demselben Ergebnis |
+| Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu fünf ganze Kämpfe mit zwei echten Browserseiten, einer davon mit dem Server von 0.7.9 |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen (0.5.0). Mit den neuen Händen noch einmal als Stichprobe: acht Figuren mit je drei Spezialangriffen und zwei Schlussworten, ohne ungültige Bildpunkte und ohne Meldungen |
 | Balance, 18.900 Kämpfe Computer gegen Computer | Siegquoten 48 bis 52 % |
@@ -49,13 +54,13 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 
 | Punkt | Grund |
 | --- | --- |
-| Hände, die den eigenen Körper wirklich berühren (verschränkte Arme, Hände an der Hüfte, Raute) | in Arbeit für 0.6.0 |
-| eigene Ruhehaltung für jede Figur | in Arbeit für 0.6.0 |
-| Nachweis der Rechte an den fünfzehn Modellen | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
+| Nachweis der Rechte an Modellen, Logo, Menüvorlage und Einschlagklang | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
+| Suche nach Gegnern und Rangliste | bräuchten Konten und einen Server, der Kämpfe nachrechnet |
 | Online-Welt | Konten, Datenbank und Weltserver fehlen; private Räume laufen |
+| Neuer Server (0.3.2) bei Fly.io | braucht einmalig einen Schlüssel des Projektinhabers, siehe [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | Messwerte echter Geräte | in der Entwicklungsumgebung nicht vorhanden |
 
 ## Als Nächstes
 
-Version 0.6.0 fertigstellen: Arme und Hände mit echtem Kontakt zum eigenen Körper, eigene Ruhehaltungen. Danach die Prüfliste für echte Geräte aus [TESTING.md](TESTING.md) durchgehen und die Bildraten in die Geräte-Erkennung einarbeiten. Weitere Schritte: [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).
+Die Prüfliste für echte Geräte aus [TESTING.md](TESTING.md) durchgehen und die Bildraten in die Geräte-Erkennung einarbeiten. Weitere Schritte: [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md).

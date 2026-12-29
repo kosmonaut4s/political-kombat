@@ -1,5 +1,7 @@
+import { ems, longestWord } from '@/app/letters';
 import type { FighterDef, MatchState, SimEvent } from '@/game/combat/types';
 import { INTRO, ULT_COST } from '@/game/combat/constants';
+import type { Settled } from '@/game/net/Ledger';
 import { announce as speak } from '@/services/announcer';
 import { tr } from '@/i18n';
 
@@ -27,7 +29,8 @@ export class HudController {
   private cache = new Map<string, string>();
   private ghost: [number, number] = [1, 1];
   private combo: [{ hits: number; until: number }, { hits: number; until: number }] = [{ hits: 0, until: 0 }, { hits: 0, until: 0 }];
-  private timers: number[] = [];
+  /** the round that has been opened with an announcement */
+  private opened = 0;
 
   constructor(root: HTMLElement, info: HudInfo) {
     this.root = root;
@@ -49,7 +52,9 @@ export class HudController {
     else e.dataset.state = value;
   }
 
-  update(s: MatchState, events: SimEvent[]) {
+  /** `sure`: online, the frames that have become final. Only they count for the statistics, so that both sides read the same numbers. It has to be named even where there is no such thing: left out by accident, nobody would notice. */
+  update(s: MatchState, events: SimEvent[], sure: readonly Settled[] | undefined) {
+    for (const q of sure ?? [{ state: s, events }]) for (const e of q.events) this.tally(e, q.state);
     for (const e of events) this.event(e, s);
     for (const i of [0, 1] as const) {
       const f = s.f[i], hp = f.hp / f.maxHp;
@@ -82,18 +87,33 @@ export class HudController {
     this.set('skip', 'cls', either(shown(40, INTRO.end - 30), s.phase === 'over' && s.pf > 40 && s.pf < 150 ? 'on' : 'off'));
     const film = s.phase === 'intro' || s.phase === 'finisher' || s.phase === 'over';
     this.set('film', 'cls', film || s.flash > 0 ? 'on' : 'off');
+    // counted in frames of the fight and not by the clock: a pause in between would swallow the announcement, and the hint would come to somebody who has long pressed the key
+    if (s.phase === 'announce' && s.pf >= 60 && this.opened !== s.round && !this.info.training) { this.opened = s.round; this.banner({ text: 'Debatte eröffnet!', tone: 'red', ms: 900 }); }
+    this.set('prompt', 'show', s.phase === 'finish' && s.pf > 42 && this.info.human[s.winner as 0 | 1] ? '1' : '0');
     this.set('root', 'cls', film ? 'film' : 'play');
-    this.set('root', 'ult', s.f[0].energy >= ULT_COST ? '1' : '0');
+    // the button on a touch screen belongs to whoever sits in front of it
+    this.set('root', 'ult', s.f[this.info.human[0] || !this.info.human[1] ? 0 : 1].energy >= ULT_COST ? '1' : '0');
+  }
+
+  private tally(e: SimEvent, s: MatchState) {
+    const st = this.stats;
+    switch (e.t) {
+      case 'hit': st.damage[e.by] += e.dmg; st.hits[e.by]++; { const n = s.f[e.by].comboHits; if (n > 1) st.best[e.by] = Math.max(st.best[e.by], n); } break;
+      case 'block': st.blocked[other(e.by)]++; break;
+      case 'special': if (e.id !== 'fury') st.specials[e.who]++; break;
+      case 'ultimate': st.specials[e.who]++; break;
+      case 'parry': st.parries[e.who]++; break;
+      case 'ko': st.perfect ||= e.perfect; break;
+      case 'finisher': st.finisher = true; break;
+      default: break;
+    }
   }
 
   private event(e: SimEvent, s: MatchState) {
-    const st = this.stats;
     switch (e.t) {
       case 'hit': {
-        st.damage[e.by] += e.dmg; st.hits[e.by]++;
         const a = s.f[e.by], c = this.combo[e.by];
         if (a.comboHits > 1) {
-          st.best[e.by] = Math.max(st.best[e.by], a.comboHits);
           c.hits = a.comboHits; c.until = s.frame + 75;
           this.set(`combo${e.by}`, 'show', '1');
           this.set(`comboN${e.by}`, 'text', String(a.comboHits));
@@ -103,39 +123,33 @@ export class HudController {
         if (e.counter) this.toast(e.by, 'Zwischenruf!');
         break;
       }
-      case 'block': st.blocked[other(e.by)]++; break;
-      case 'special': if (e.id !== 'fury') st.specials[e.who]++; this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
-      case 'ultimate': st.specials[e.who]++; this.great(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'special': this.toast(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
+      case 'ultimate': this.great(e.who, this.info.defs[e.who].moves[e.id]?.name ?? ''); break;
       case 'combo': this.set(`comboT${e.who}`, 'text', tr(e.name)); this.toast(e.who, e.name); break;
       case 'fury': this.banner({ text: 'Krisensitzung!', sub: 'Letztes Drittel, volle Energie', tone: 'red', ms: 1250 }); this.pop(`hpbox${e.who}`); break;
-      case 'parry': st.parries[e.who]++; this.toast(e.who, 'Gekontert!'); break;
+      case 'parry': this.toast(e.who, 'Gekontert!'); break;
       case 'tech': this.toast(0, 'Griff gelöst'); this.toast(1, 'Griff gelöst'); break;
       case 'noenergy': if (this.info.human[e.who]) { this.toast(e.who, 'Zu wenig Energie'); this.pop(`enbox${e.who}`); } break;
       case 'phase': this.phase(e.phase, s); break;
-      case 'ko': {
-        st.perfect ||= e.perfect;
-        const timeout = s.f[e.who].hp > 0;
-        this.banner(timeout ? { text: 'Redezeit abgelaufen', tone: 'gold', ms: 2100 } : e.perfect ? { text: 'Einstimmig!', sub: 'Ohne Gegenstimme', tone: 'gold', ms: 2200 } : { text: 'Abgewählt!', tone: 'red', ms: 2000 });
-        break;
-      }
-      case 'finisher': st.finisher = true; this.clearBanner(); this.banner({ text: this.info.finisherNames[e.by][e.index] ?? '', sub: 'Schlusswort', tone: 'red', ms: 1500, say: '' }); break;
+      case 'ko': this.banner(e.perfect ? { text: 'Einstimmig!', sub: 'Ohne Gegenstimme', tone: 'gold', ms: 2200 } : { text: 'Abgewählt!', tone: 'red', ms: 2000 }); break;
+      case 'finisher': this.clearBanner(); this.banner({ text: this.info.finisherNames[e.by][e.index] ?? '', sub: 'Schlusswort', tone: 'red', ms: 1500, say: '' }); break;
       default: break;
     }
   }
 
   private phase(p: MatchState['phase'], s: MatchState) {
-    if (p !== 'finish') this.set('prompt', 'show', '0');
     if (p === 'announce' && !this.info.training) {
       const last = s.wins[0] > 0 && s.wins[1] > 0;
       this.banner({ text: last ? 'Stichwahl' : tr('Runde {n}', { n: s.round }), sub: this.info.boss?.some(Boolean) ? 'Bosskampf' : undefined, ms: 950, tone: 'paper' });
-      this.timers.push(window.setTimeout(() => this.banner({ text: 'Debatte eröffnet!', tone: 'red', ms: 900 }), 1000));
     }
     if (p === 'finish') {
       const w = s.winner as 0 | 1;
       this.banner({ text: 'Schlusswort!', tone: 'red', ms: 1500 });
-      if (this.info.human[w]) { this.info.hint(w).forEach((key, i) => { const name = this.info.finisherNames[w][i] ?? ''; this.set(`finKey${i}`, 'text', name && key); this.set(`finName${i}`, 'text', tr(name)); }); this.timers.push(window.setTimeout(() => this.set('prompt', 'show', '1'), 700)); }
+      if (this.info.human[w]) this.info.hint(w).forEach((key, i) => { const name = this.info.finisherNames[w][i] ?? ''; this.set(`finKey${i}`, 'text', name && key); this.set(`finName${i}`, 'text', tr(name)); });
     }
     if (p === 'ko' && s.roundWinner === -1) this.banner({ text: 'Patt', sub: 'Keine Mehrheit', tone: 'paper', ms: 2000 });
+    // the round is over although nobody has fallen
+    if (p === 'ko' && s.roundWinner >= 0 && s.f[other(s.roundWinner as 0 | 1)].hp > 0) this.banner({ text: 'Redezeit abgelaufen', tone: 'gold', ms: 2100 });
   }
 
   /** The announcer says something once. */
@@ -171,12 +185,10 @@ export class HudController {
   private banner(b: Banner) {
     const box = this.el.get('banner'), text = this.el.get('bannerText'), sub = this.el.get('bannerSub');
     if (!box || !text || !sub) return;
-    text.textContent = tr(b.text); sub.textContent = b.sub ? tr(b.sub) : '';
-    box.dataset.tone = b.tone ?? 'paper'; box.dataset.long = String(tr(b.text).length > 12);
-    // no word may be wider than the screen, whatever the language and the name of the closing word
-    text.style.fontSize = '';
-    const wide = text.offsetWidth / box.clientWidth;
-    if (wide > 1) text.style.fontSize = `${parseFloat(getComputedStyle(text).fontSize) / wide}px`;
+    const shown = tr(b.text); text.textContent = shown; sub.textContent = b.sub ? tr(b.sub) : '';
+    box.dataset.tone = b.tone ?? 'paper'; box.dataset.long = String(shown.length > 12);
+    // how long the text is on one line, and its longest word: it is written smaller before it runs off the screen
+    box.style.setProperty('--len', String(ems(shown))); box.style.setProperty('--word', String(longestWord(shown)));
     box.getAnimations().forEach((a) => a.cancel());
     box.animate(this.info.reduced
       ? [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }]
@@ -185,6 +197,6 @@ export class HudController {
   }
   private clearBanner() { this.el.get('banner')?.getAnimations().forEach((a) => a.cancel()); }
 
-  reset() { this.said.clear(); this.stats = emptyStats(); this.ghost = [1, 1]; }
-  dispose() { for (const t of this.timers) clearTimeout(t); this.root.removeAttribute('data-ready'); }
+  reset() { this.said.clear(); this.stats = emptyStats(); this.ghost = [1, 1]; this.opened = 0; }
+  dispose() { this.root.removeAttribute('data-ready'); }
 }

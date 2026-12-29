@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useNavigation } from 'react-router';
 import { cinematics, useLiveMenu } from '@/app/liveMenu';
 import { canFullscreen, toggleFullscreen } from '@/app/platform';
@@ -6,7 +6,7 @@ import { Backdrop } from '@/components/ui/Backdrop';
 import { Icon } from '@/components/ui/Icons';
 import { HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
-import { MenuHud, type MenuHudFx } from '@/components/ui/MenuHud';
+import type { MenuHudFx } from '@/components/ui/MenuHud';
 import { assetUrl } from '@/services/assetUrl';
 import { StageCaption } from '@/components/ui/StageCaption';
 import type { Mood } from '@/game/cinematic/MenuStage';
@@ -15,8 +15,12 @@ import { useMusic } from '@/hooks/useMusic';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
-import { fetchConfig, sendStat, type GameConfig } from '@/services/feedback';
+import { fetchConfig, countVisit, type GameConfig } from '@/services/feedback';
 import { LOGO_TAPS_NEEDED, nextLogoTapCount } from '@/app/logoTap';
+
+/** Brings the whole 3D library with it, so it comes after the menu. Without it the bar is drawn by the style sheet. */
+const plain = { default: () => null };
+const MenuHud = lazy(() => import('@/components/ui/MenuHud').then((m) => (m?.MenuHud ? { default: m.MenuHud } : plain), () => plain));
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
@@ -52,17 +56,18 @@ export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
-  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled !== false && !sessionStorage.getItem('pk-visit')) { sessionStorage.setItem('pk-visit', '1'); sendStat('visit'); } }); }, []);
+  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled) countVisit(); }); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   /** What was chosen is taken back: the blow of its plate takes a moment, and Berlin has to be fetched after that. */
-  const activating = useRef(false), timers = useRef<number[]>([]), callOff = useCallback(() => { timers.current.forEach(clearTimeout); activating.current = false; setPress(-1); }, []);
+  const activating = useRef(false), timers = useRef<number[]>([]), callOff = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; activating.current = false; setPress(-1); }, []);
+  // whoever has chosen something else meanwhile is not pulled out of it
   useEffect(() => callOff, [callOff]);
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else if (activating.current || waiting) { callOff(); void go('/menue', { replace: true }); } else void go('/'); }, [go, waiting, callOff]));
   // a layout effect: the menu must not flash up before the opening
   useLayoutEffect(() => { cinematics.open(); }, []);
   useEffect(() => {
     if (!opening) return;
-    const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); e.stopPropagation(); cinematics.skip(); } };
+    const key = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key !== 'Tab') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) cinematics.skip(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [opening]);
@@ -105,8 +110,10 @@ export function MainMenu() {
     // FIGHT keeps the stage until the shockwave has played out; the rest move at once.
     // The safety timer guarantees navigation even if the first attempt throws.
     let navigated = false;
+    const from = location.href;
     const navigate = () => {
-      if (navigated) return;
+      // the address changes at once, the menu itself goes only when the next screen has been drawn: on a slow machine that takes longer than this timer
+      if (navigated || location.href !== from) return;
       navigated = true;
       try { open(ITEMS[i].to); } catch { activating.current = false; setPress(-1); }
     };
@@ -142,11 +149,12 @@ export function MainMenu() {
             <span className="title name">{m.name}</span>
           </button>
         ))}
-        <MenuHud navRef={navRef} sel={sel} reduced={reduced} fxRef={fxRef} />
+        {!opening && <Suspense fallback={null}><MenuHud navRef={navRef} sel={sel} reduced={reduced} fxRef={fxRef} /></Suspense>}
       </nav>
       <div className="menu-under">
         <footer className="menu-footer">
-          <span className={announce ? 'menu-announce' : 'menu-satire'}>{announce || t('Fiktive politische Satire')}</span>
+          <span className="menu-satire"><span>{t('Fiktive politische Satire')}</span><b>{t('Satire')}</b></span>
+          {announce && <span className="menu-announce">{announce}</span>}
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
           <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>

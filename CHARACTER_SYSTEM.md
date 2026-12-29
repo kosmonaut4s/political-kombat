@@ -16,7 +16,7 @@ Jede Figur ist ein Eintrag in `src/game/characters/roster.ts`. Die Kampf-Engine 
 | `finishers` | zwei bis drei Schlussworte |
 | `stance`, `intro`, `victory`, `defeat` | Haltung und Szenen |
 | `temper` | Temperament der Deckung: ruhig, fest, federnd, unruhig |
-| `MANNERS` in `cinematic/manners.ts` | Gangart, Haltung in Ruhe, Gesten, Verhalten nach einer Niederlage, Gesichtsausdruck |
+| `MANNERS` in `cinematic/manners.ts` | Gangart, zwei bis drei Ruhehaltungen, Gesten, Verhalten nach einer Niederlage, Gesichtsausdruck |
 | `voice` | Grundton der synthetischen Rufe in Hertz, keine Nachahmung einer echten Stimme |
 
 Die Werte sind reine Spielwerte. Weil alle dieselbe Summe haben, wird niemand politisch bewertet. Ein Test prüft das.
@@ -42,6 +42,10 @@ Die Werte sind reine Spielwerte. Weil alle dieselbe Summe haben, wird niemand po
 | **Wolodymyr Selenskyj** | Der Bühnenprofi | Boss · Tempo | Scheinwerfer, Tanzturnier, Mikrofonwurf | Konzertflügel, Rampenlicht |
 
 Alle drei Bosse sind von Anfang an spielbar, dann aber ohne Boss-Regel. Ihre Angriffe spielen auf Golf, Judo, Eishockey, Showbühne und lange Tische an. Krieg, Kriegswaffen und Uniformen kommen nicht vor.
+
+### Die eigene Figur der Story
+
+Die Story spielt man mit einer sechzehnten, erfundenen Figur. Sie entsteht im Editor (`#/story/figur`) aus zwei Körpern, je drei Gesichtern, fünf Frisuren, drei Outfits und einigen Farben. `storyAvatar.ts` macht daraus einen gewöhnlichen Figureneintrag mit der Kennung `storyhero`: Schulterstoß, Drehtritt, Aufwärtshaken, drei Kombos und ein Schlusswort. Sie steht nicht in `roster.ts`, deshalb gibt es sie nur in der Story, nicht online und nicht in den anderen Modi. Ihre Modelle kommen aus MakeHuman-Formdaten (CC0) und haben mit den fünfzehn Modellen nichts zu tun, siehe [tools/characters/story](tools/characters/story/README.md).
 
 ## Modelle
 
@@ -118,7 +122,7 @@ Das sind übliche Verhältnisse für die Spielfiguren und keine Messungen an den
 * **Getrennte Ärmel:** Bei Merkel, Scholz, Merz, Trump, Putin, Selenskyj und Lindner waren Ärmel und Jacke auf beiden Seiten zusammengewachsen, bei Söder, Habeck, Weidel und Lauterbach mindestens links. Sie sind unter der Achsel getrennt, die Innenseiten haben eigenen Stoff. Bei Baerbock, Wagenknecht, Pistorius und Gysi waren sie schon getrennt.
 * **Ärmelenden:** neuer Saum mit Futter bei allen. Darunter eine Hemdmanschette bei Scholz, Merz, Habeck, Söder, Weidel, Putin, Trump, Lindner, Gysi, Lauterbach und Pistorius, ein Strickbündchen bei Selenskyj, ein glatter Ärmel bei Merkel, Baerbock und Wagenknecht.
 
-Die Hände entstehen in [tools/characters/hands](tools/characters/hands/README.md), Ärmel und Schultern in [tools/characters/sculpt](tools/characters/sculpt/README.md); der Ablauf steht jeweils in der README. Danach muss immer `npm run assets:figures` laufen: Es rechnet Detailstufen und Körpermaße neu in die Figurendateien. Ein Test meldet, wenn das vergessen wurde.
+Die Hände entstehen in [tools/characters/hands](tools/characters/hands/README.md), Ärmel und Schultern in [tools/characters/sculpt](tools/characters/sculpt/README.md); der Ablauf steht jeweils in der README. Danach muss immer `npm run assets:figures` laufen: Es rechnet Detailstufen und Körpermaße neu in die Figurendateien. Hat sich das Netz geändert, kommt danach `npm run assets:touch -- <id>` und legt die Hände dieser Figur neu an ihren Körper an. Tests melden, wenn eins von beiden vergessen wurde.
 
 **Früherer Weg:** Bis Version 0.3 waren Baerbock, Wagenknecht, Pistorius, Gysi, Lauterbach und Lindner parametrische MakeHuman-Körper (CC0). Dieser Weg bleibt als Ersatz erhalten, falls ein geliefertes Modell nicht verwendet werden darf: `tools/characters/build_characters.py` baut Figur und Texturen aus `roster.json`, `src/game/characters/materials.ts` stellt sie dar, sobald `look` die Felder von `CharacterLook` enthält. Die alten Werte für `look` und die fertigen Dateien stehen im Commit `61d7c2b`.
 
@@ -185,7 +189,7 @@ Statt der selbst gebauten Figur kann man in Berlin, in den Straßenkämpfen und 
 
 1. Modell erzeugen: ein fertiges 3D-Modell durch [tools/characters/sculpt](tools/characters/sculpt/README.md) schicken. Ohne Vorlage geht auch der frühere Weg über `tools/characters/roster.json` und `build_characters.py`.
 2. Eintrag in `roster.ts` schreiben, mit `look.hands`: Handlänge rund 10,2 bis 10,7 % der Körpergröße.
-3. `npm run assets:figures -- <id>` und `npm run assets:previews -- portrait_<id>` ausführen.
+3. `npm run assets:figures -- <id>`, dann `npm run assets:touch -- <id>` und `npm run assets:previews -- portrait_<id>` ausführen. Dazu gehören ein eigener Stand in `animation/stands.ts` und Ruhehaltungen in `cinematic/manners.ts`.
 4. `npm test` prüft Summe der Werte, Dateien, Angriffe, Kombos, Hände und Armhaltungen, `npm run check:motion` alle Bewegungen am neuen Körper. `npm run balance` zeigt die Stärke.
 5. Herkunft und Lizenz in [ASSET_REGISTER.md](ASSET_REGISTER.md) eintragen.
 

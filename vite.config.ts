@@ -116,17 +116,19 @@ export default defineConfig(({ command }) => ({
         cleanupOutdatedCaches: true,
         // the very first visit is controlled at once, so what is played then is also there offline
         clientsClaim: true,
+        // Should a preview ever lie beside the game under /preview/, it is a page of its own: without this line the game's worker would answer there with the game.
+        navigateFallbackDenylist: [/\/preview\//],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /\/assets\/(characters|story|textures|audio)\//.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pk-files', expiration: { maxEntries: 220, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
+          },
           {
             // the pieces of the city have their hash in their names and would push everything else out of the cache above
             urlPattern: ({ url }) => /\/assets\/world\/.*\.bin$/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'pk-world', expiration: { maxEntries: 160, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
-          },
-          {
-            urlPattern: ({ url }) => /\/assets\/(characters|textures|audio)\//.test(url.pathname),
-            handler: 'CacheFirst',
-            options: { cacheName: 'pk-files', expiration: { maxEntries: 220, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
           },
         ],
       },

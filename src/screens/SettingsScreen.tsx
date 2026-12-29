@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { TouchControls } from '@/components/touch/TouchControls';
 import { Backdrop } from '@/components/ui/Backdrop';
@@ -9,8 +9,11 @@ import { type Action, ACTION_LABEL, ACTIONS, keyName, loadKeyboardLayout, padNam
 import { gamepads } from '@/game/input/gamepads';
 import type { QualitySetting } from '@/game/rendering/quality';
 import { announce, announcerAvailable } from '@/services/announcer';
+import { useBack } from '@/hooks/useBack';
+import { useFocus } from '@/hooks/useFocus';
 import { useMedia } from '@/hooks/useMedia';
 import { useMusic } from '@/hooks/useMusic';
+import { eraseAll } from '@/services/storage';
 import { useProgress } from '@/store/progress';
 import { type LiveMenuSetting, useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
@@ -104,6 +107,12 @@ function Controls() {
     </>
   );
 }
+/** The arrangement of the buttons, over the whole screen. Going back ends it and leaves the settings below it open. */
+function Arrange({ onDone }: { onDone: () => void }) {
+  const t = useT(), box = useRef<HTMLDivElement>(null);
+  useBack(onDone); useFocus(box);
+  return <div ref={box} className="fixed inset-0 z-50" data-modal=""><TouchControls edit /><button type="button" className="btn btn-red absolute top-4 left-1/2 -translate-x-1/2" onClick={onDone}>{t('Fertig')}</button></div>;
+}
 function Touch() {
   const touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), [edit, setEdit] = useState(false), t = useT();
   return (
@@ -111,7 +120,7 @@ function Touch() {
       <Field label="Größe"><Range label="Größe der Knöpfe" min={0.7} max={1.4} value={touch.scale} onChange={(scale) => patch('touch', { scale })} /></Field>
       <Field label="Deckkraft"><Range label="Deckkraft" min={0.15} max={1} value={touch.opacity} onChange={(opacity) => patch('touch', { opacity })} /></Field>
       <Field label="Anordnung" hint="Jeden Knopf mit dem Finger dorthin ziehen, wo er hinsoll."><button type="button" className="btn" onClick={() => setEdit(true)}>{t('Anordnung ändern')}</button></Field>
-      {edit && <div className="fixed inset-0 z-50" data-modal=""><TouchControls edit /><button type="button" className="btn btn-red absolute top-4 left-1/2 -translate-x-1/2" onClick={() => setEdit(false)}>{t('Fertig')}</button></div>}
+      {edit && <Arrange onDone={() => setEdit(false)} />}
     </>
   );
 }
@@ -124,11 +133,17 @@ function Rules() {
       <Field label="Stärke des Computers"><Choice label="Stärke" value={LEVELS.reduce((a, b) => (Math.abs(b[0] - g.difficulty) < Math.abs(a[0] - g.difficulty) ? b : a))[0]} options={LEVELS} onChange={(difficulty) => set({ difficulty })} /></Field>
       <Field label="Schlussworte" hint="Slapstick-Finisher nach dem letzten Rundensieg. Jeder Angriffsknopf überspringt sie."><Toggle label="Schlussworte" value={g.finishers} onChange={(finishers) => set({ finishers })} /></Field>
       <Field label="Erfundene Namen" hint="Zeigt Bezeichnungen wie „Der Schweiger“ statt der Namen."><Toggle label="Erfundene Namen" value={g.fictional} onChange={(fictional) => set({ fictional })} /></Field>
-      <Field label="Kombo-Hinweise im Kampf" hint="Eine kleine Zeile unten in der Mitte zeigt abwechselnd die Kombos deiner Figur, während du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
+      <Field label="Kombo-Hinweise im Kampf" hint="Eine kleine Zeile im unteren Teil des Bildes zeigt abwechselnd die Kombos deiner Figur, während du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
       <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
       <Field label="Spielstand" hint="Rekorde, Kapitel und Siege in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) clear(); setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
     </>
   );
+}
+
+/** Only on the page of the settings, not in the pause menu: the game starts anew afterwards. */
+function Erase() {
+  const [sure, setSure] = useState(false), t = useT();
+  return <Field label="Alle Daten" hint="Löscht Einstellungen, Spielstand, Story-Figur, Online-Name und den Zugang zu Deinen Nachrichten aus diesem Browser. Das Spiel startet danach neu."><button type="button" className="btn" onClick={() => { if (!sure) { setSure(true); return; } eraseAll(); location.reload(); }}>{t(sure ? 'Wirklich löschen' : 'Alle Daten löschen')}</button></Field>;
 }
 
 export function SettingsScreen() {
@@ -137,7 +152,7 @@ export function SettingsScreen() {
   return (
     <Screen title="Settings" sub="Geschäftsordnung" onBack={useCallback(() => void go('/menue'), [go])}>
       <Backdrop dim mood="quiet" />
-      <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14"><div className={`sheet max-w-4xl ${narrow ? 'p-3' : 'p-6'}`}><SettingsPanel /></div></div>
+      <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14"><div className={`sheet max-w-4xl ${narrow ? 'p-3' : 'p-6'}`}><SettingsPanel /><div className="mt-6 border-t border-edge pt-2"><Erase /></div></div></div>
     </Screen>
   );
 }

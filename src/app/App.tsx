@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { audio } from '@/game/audio/AudioManager';
 import { input } from '@/game/input/InputManager';
+import { useOnline } from '@/store/online';
 import { useSettings } from '@/store/settings';
 import { startDeviceWatch } from './device';
 import { startMenuNav } from './menuNav';
@@ -21,6 +22,9 @@ export function App() {
     const unlock = () => void audio.unlock();
     for (const t of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(t, unlock, { once: true, capture: true });
   }, []);
+  // the Back key leaves an online room like every button does
+  const { pathname } = useLocation();
+  useEffect(() => { useOnline.getState().visit(pathname); }, [pathname]);
   useEffect(() => { audio.setVolumes(sound); }, [sound]);
   useEffect(() => { document.documentElement.lang = language; document.title = t('POLITICAL KOMBAT – satirisches 3D-Kampfspiel'); }, [language, t]);
   useEffect(() => { input.keys = controls.keys; input.pad = controls.pad; input.deadZone = controls.deadZone; input.vibration = controls.vibration; }, [controls]);

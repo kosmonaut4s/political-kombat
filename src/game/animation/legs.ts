@@ -13,9 +13,11 @@ const FLEX = 148;
  * Share of the length from which a leg resists being stretched: the hips come down before the knee snaps straight. Fighters keep their
  * knees soft; people who only stand about have legs that are all but straight, and in every step there is a moment in which one is.
  */
-export const SOFT = 0.965, UPRIGHT = 0.991, STRIDE = 0.9985;
+export const SOFT = 0.965, UPRIGHT = 0.9965, STRIDE = 0.9985;
 /** metres a body sinks at most to reach a foot that stands too far away; from there on the foot has to follow */
 const SAG = 0.07;
+/** metres the hips of somebody who has just stopped come down for a foot that stands too far away, before they rather go over it */
+const GIVE = 0.005;
 /** how fast a knee may swing around the line from hip to ankle, in radians per second */
 const SWING = 30;
 /** how far a knee may point past the toes, in radians */
@@ -43,7 +45,7 @@ export interface Step {
 interface Leg {
   s: Side; side: 1 | -1; o: number; limb: TwoBone; length: number; least: number; most: number;
   step: Step;
-  ankle: Vector3; goal: Vector3; knee: Vector3; hip: Vector3; turn: Quaternion; flat: Quaternion; pole: Vector3; free: number; bent: number; /** direction and tilt as in the pose */ yaw: number; pitch: number;
+  ankle: Vector3; goal: Vector3; knee: Vector3; hip: Vector3; turn: Quaternion; flat: Quaternion; pole: Vector3; free: number; bent: number; /** height of the hip above the ground before anything pulls it down */ high: number; /** direction and tilt as in the pose */ yaw: number; pitch: number;
   swivel: Swivel; phi: number; last: Vector3; known: boolean; swing: Steady; /** the last two before the present picture */ kept: { last: Vector3; known: boolean };
   /** the leg as an obstacle */
   solid: [thigh: Capsule, shin: Capsule, foot: Capsule];
@@ -84,7 +86,7 @@ export class Legs {
     const limb = this.j.pair(`thigh_${s}`, `calf_${s}`, `foot_${s}`, s === 'l' ? 1 : -1, new Vector3(0, 0, -1)), V = () => new Vector3();
     return {
       s, side: limb.side, o: s === 'l' ? P.lfX : P.rfX, limb, length: limb.l1 + limb.l2, least: span(limb.l1, limb.l2, FLEX), most: limb.l1 + limb.l2, step: { x: 0, y: 0, least: 0, air: 0, done: 0, onX: 0, onZ: 0, z: 0, yaw: 0, pitch: 0, hx: 0, hz: 0, far: 1 },
-      ankle: V(), goal: V(), knee: V(), hip: V(), turn: new Quaternion(), flat: new Quaternion(), pole: V(), free: 0, bent: 0, yaw: 0, pitch: 0, swivel: new Swivel(), phi: 0, last: V(), known: false, swing: new Steady(), kept: { last: V(), known: false }, solid: [capsule(), capsule(), capsule()],
+      ankle: V(), goal: V(), knee: V(), hip: V(), turn: new Quaternion(), flat: new Quaternion(), pole: V(), free: 0, bent: 0, high: 0, yaw: 0, pitch: 0, swivel: new Swivel(), phi: 0, last: V(), known: false, swing: new Steady(), kept: { last: V(), known: false }, solid: [capsule(), capsule(), capsule()],
     };
   }
 
@@ -126,7 +128,7 @@ export class Legs {
       step.x = ankle.x - Math.sin(h) * ahead; step.z = ankle.z - Math.cos(h) * ahead;
       g.yaw = step.yaw; g.pitch = pitch;
       const j = at.copy(this.j.rest.get(g.limb.a)!).sub(this.j.rest.get('pelvis')!).applyQuaternion(turn).add(hip), tall = j.y + lift - SAG * k - ankle.y, most = g.length * SOFT;
-      step.hx = j.x; step.hz = j.z; step.far = Math.sqrt(Math.max(0.01, most * most - tall * tall));
+      step.hx = j.x; step.hz = j.z; g.high = j.y + lift; step.far = Math.sqrt(Math.max(0.01, most * most - tall * tall));
     }
   }
   /**
@@ -174,6 +176,18 @@ export class Legs {
     return y;
   }
   private toes(g: Leg): Quaternion { return tq.setFromAxisAngle(X, -Math.min(62, Math.max(0, g.step.pitch)) * D * Math.max(0, g.bent)); }
+
+  /** What is missing between the hips and a place from which a standing foot is reached without going down on the knees; nothing if `k` is 0. */
+  ahead(k: number): { x: number; z: number } {
+    const to = this.miss; to.x = to.z = 0;
+    if (k > 0) for (const g of [this.l, this.r]) {
+      if (g.free > 0 || g.step.air > 0) continue;
+      const { step } = g, x = g.ankle.x - step.hx, z = g.ankle.z - step.hz, d = Math.hypot(x, z), most = g.length * this.soft, tall = g.high - g.ankle.y - GIVE * this.scale, over = d - Math.sqrt(Math.max(0, most * most - tall * tall));
+      if (over > 0) { to.x += (x / d) * over; to.z += (z / d) * over; }
+    }
+    return to;
+  }
+  private readonly miss = { x: 0, z: 0 };
 
   /** see SOFT and UPRIGHT */
   soft = SOFT;

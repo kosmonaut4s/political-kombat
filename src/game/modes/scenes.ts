@@ -147,7 +147,7 @@ const delivery: ScenePlan = {
     ] },
     { rest: 2.8, cues: [
       show(0, 'rival'), walk(0, 'rival', [[3.4, -4.4], [1.35, -2.7]], -46), look(0, 'rival', 'camera'), ride(0, 4.9, cam([2.6, 1.1, -4.4], -8, 4, 4.8, 2.6), cam([1.7, 1.15, -3.4], 6, 4, 3.4, 2.2)),
-      ride(4.9, 2.8, cam([0, -0.06, 0], 10, 2, 1.25, 0.85, { of: 'rival' }), cam([0, -0.04, 0], 2, 2, 1.0, 0.7, { of: 'rival' })), smile(4.9, 'rival', 0.8), act(5.3, 'rival', 'laugh', { seconds: 2.6 }),
+      ride(4.9, 2.8, cam([0, -0.24, 0], 10, 2, 1.7, 1.2, { of: 'rival' }), cam([0, -0.28, 0], 2, 2, 1.55, 1.1, { of: 'rival' })), smile(4.9, 'rival', 0.8), act(5.3, 'rival', 'laugh', { seconds: 2.6 }),
       walk(5.6, 'hero', [[-1.05, -2.1]], 70), look(7.8, 'rival', 'hero'), ride(7.7, 4.6, cam([0.1, 1.1, -2.6], -18, 5, 5.2, 2.6), cam([0.1, 1.15, -2.6], -6, 4, 4.0, 2.3)), act(8.9, 'rival', 'strong', { seconds: 2.4 }),
     ] },
   ],
@@ -204,7 +204,7 @@ const headwind: ScenePlan = {
     ] },
     { rest: 2.8, cues: [
       thing(0, 'rod', { shown: true }), show(0, 'rival'), look(0, 'rival', 'camera'), ride(0, 4.4, cam([1.5, 1.15, -2.6], -26, 4, 4.4, 2.6), cam([1.6, 1.2, -2.6], -8, 4, 3.2, 2.5)), air(0, 'papers', -4, -2.6, 12, 0.5),
-      look(4.4, 'rival', [2.2, 2.2, -2.6]), ride(4.4, 3, cam([1.95, 1.55, -2.7], 16, 0, 2.2, 1.7, { up: { wide: 1.75 } }), cam([2.05, 1.95, -2.7], 4, 0, 1.5, 1.0, { up: { at: [2.32, 1.9, -2.7], wide: 1.32 } })), thing(4.9, 'rod', { k: 1 }, 1.5, 'out'), sound(6.3, 'uiConfirm', 0.7), ...thunder(6.9, 0.5),
+      look(4.4, 'rival', [2.2, 2.2, -2.6]), ride(4.4, 3, cam([1.95, 1.55, -2.7], 16, 0, 2.2, 1.7, { up: { wide: 2 } }), cam([2.05, 1.95, -2.7], 4, 0, 1.5, 1.0, { up: { at: [2.05, 1.9, -2.7], wide: 1.95 } })), thing(4.9, 'rod', { k: 1 }, 1.5, 'out'), sound(6.3, 'uiConfirm', 0.7), ...thunder(6.9, 0.5),
       walk(4.6, 'hero', [[-1.1, -1.9]], 70), look(7.6, 'rival', 'hero'), ride(7.4, 4.6, cam([0.4, 1.15, -2.5], -20, 5, 5.0, 2.6), cam([0.35, 1.2, -2.5], -7, 4, 4.0, 2.4)), act(8.8, 'rival', 'strong', { seconds: 2.4 }),
     ] },
   ],

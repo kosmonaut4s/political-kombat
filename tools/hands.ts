@@ -7,7 +7,7 @@ import { PROFILES, type QualityId } from '@/game/rendering/quality';
 
 /** Where the camera looks: at a joint or at a point above the feet; angles in degrees around the figure, 0 is in front of it. */
 interface View { at: string | [number, number, number]; yaw: number; pitch?: number; dist: number; shift?: [number, number, number]; /** in the frame of the hand: from the back of the hand, the palm, the thumb or the little finger */ from?: 'back' | 'palm' | 'thumb' | 'little' | 'tips'; /** metres towards the fingertips, negative towards the elbow */ along?: number }
-interface Job { ids: string[]; /** ways to stand; every one gets a row of its own */ clips: string[]; seconds?: number; frame?: number; guard?: boolean; views: View[]; w: number; h: number; fov?: number; quality?: QualityId; heading?: number; bg?: string; /** bones that are turned by hand after everything else, as Euler angles in degrees; `flat` straightens all fingers */ turn?: Record<string, [number, number, number]>; flat?: boolean; /** meshes that are not drawn, so a hand can be seen from behind the body */ hide?: string[]; /** to find out where a mark comes from: no shadows, no relief, only the mesh */ without?: ('shadow' | 'relief' | 'picture')[] }
+interface Job { ids: string[]; /** ways to stand; every one gets a row of its own */ clips: string[]; seconds?: number; /** every row goes on where the one above has stopped instead of starting anew: shows the way from one posture to the next */ flow?: boolean; frame?: number; guard?: boolean; views: View[]; w: number; h: number; fov?: number; quality?: QualityId; heading?: number; /** -1: the way they stand when they look to the left */ facing?: 1 | -1; bg?: string; /** bones that are turned by hand after everything else, as Euler angles in degrees; `flat` straightens all fingers */ turn?: Record<string, [number, number, number]>; flat?: boolean; /** meshes that are not drawn, so a hand can be seen from behind the body */ hide?: string[]; /** to find out where a mark comes from: no shadows, no relief, only the mesh */ without?: ('shadow' | 'relief' | 'picture')[] }
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const gl = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -53,8 +53,8 @@ async function hands(o: Job): Promise<{ url: string; info: string[] }> {
   gl.setPixelRatio(1); gl.setSize(o.w, o.h); camera.aspect = o.w / o.h;
   let row = 0;
   for (const id of o.ids) for (const clip of o.clips) {
-    const f = await actor(id, o.quality ?? 'HIGH'), heading = o.heading ?? 0, [name, sec] = clip.split('@'), rest = name === 'rest' ? f.manner.rest[0] : name;
-    f.addTo(scene); f.place(0, 0, heading); f.guard = !!o.guard || name === 'guard'; f.settle(rest); f.gaze = new Vector3(Math.sin(heading) * 4, f.eye, Math.cos(heading) * 4);
+    const f = await actor(id, o.quality ?? 'HIGH'), heading = o.heading ?? 0, [name, sec] = clip.split('@'), rest = name === 'rest' ? f.rests[0] : name;
+    f.addTo(scene); if (!o.flow || row === 0) f.place(0, 0, heading); (f as unknown as { idle: { facing: number } }).idle.facing = o.facing ?? 1; f.guard = !!o.guard || name === 'guard'; f.settle(rest); f.gaze = new Vector3(Math.sin(heading) * 4, f.eye, Math.cos(heading) * 4);
     const until = clock + (sec ? +sec : o.seconds ?? 2.5);
     for (; clock < until; clock += 1 / 60) f.update(1 / 60, clock, []);
     if (o.flat) for (const s of 'lr') for (const n of ['index', 'middle', 'ring', 'pinky', 'thumb']) for (const k of [1, 2, 3]) f.view.model.bone(`${n}_0${k}_${s}`).quaternion.identity();

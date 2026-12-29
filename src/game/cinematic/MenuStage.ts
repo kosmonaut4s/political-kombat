@@ -240,7 +240,7 @@ export class MenuStage {
     for (const [i, f] of both.entries()) {
       f.guard = false;
       const h = HOMES[f.id], c = place === DRILL || place === RING ? h : { x: f.x, z: f.z, heading: f.heading };
-      f.play(i === talker ? r.pick([f.manner.taunt, 'limber', 'shrug']) : r.pick(['adjust', 'limber', 'lookout']), { then: () => { f.walk({ path: [c], heading: c.heading, then: () => { th.booked.delete(f); } }); } });
+      f.play(i === talker ? r.pick([f.manner.taunt, 'limber', 'shrug']) : r.pick(['adjust', 'limber']), { then: () => { f.walk({ path: [c], heading: c.heading, then: () => { th.booked.delete(f); } }); } });
     }
   }
 
@@ -253,7 +253,7 @@ export class MenuStage {
     const pairs: [Performer, Performer][] = [];
     for (const a of l) for (const b of l) if (a !== b && Math.hypot(a.x - b.x, a.z - b.z) < 2.4) pairs.push([a, b]);
     if (!pairs.length) return false;
-    const [a, b] = r.pick(pairs), ha = a.heading, hb = b.heading, say = r.pick(['talk', 'argue', 'shrug']);
+    const [a, b] = r.pick(pairs), ha = a.heading, hb = b.heading, say = r.pick(['talk', 'argue', 'converse', 'expound']);
     for (const [f, o] of [[a, b], [b, a]] as const) { th.booked.add(f); f.gaze = o; const to = Math.atan2(o.x - f.x, o.z - f.z), d = Math.atan2(Math.sin(to - f.heading), Math.cos(to - f.heading)); f.turn(f.heading + Math.max(-1, Math.min(1, d * 0.75))); }
     this.later(0.9, () => a.play(say, { then: () => { b.play(r.pick(['shrug', 'adjust', 'laugh']), { then: () => { a.turn(ha); b.turn(hb); th.booked.delete(a); th.booked.delete(b); } }); } }));
     return true;
@@ -301,7 +301,7 @@ export class MenuStage {
     h.gaze = p.set(STAND.x, 0.25, STAND.z).clone();
     const at = r.pick([{ x: STAND.x + 1.25, z: STAND.z + 0.75, heading: -2.1 }, { x: STAND.x - 1.2, z: STAND.z + 0.55, heading: 1.95 }, { x: STAND.x + 0.35, z: STAND.z - 1.35, heading: 0.1 }]);
     const path = Math.hypot(at.x - h.x, at.z - h.z) > 1.7 ? [{ x: (at.x + h.x) / 2 + (h.z < STAND.z ? 1.3 : 0.2), z: Math.max(at.z, h.z) + 0.75 }, at] : [at];
-    h.walk({ path, heading: at.heading, then: () => h.play(r.pick(['lookout', 'shrug', 'wait']), { seconds: 3.2, then: () => th.booked.delete(h) }) });
+    h.walk({ path, heading: at.heading, then: () => h.play(r.pick(['shrug', 'ponder']), { seconds: 3.2, then: () => th.booked.delete(h) }) });
   }
 
   /** One after the other gets the attention: the camera goes there, they turn to it and show what they are like. */

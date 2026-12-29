@@ -6,7 +6,7 @@ import type { CharacterConfig } from '@/game/characters/types';
 import { wearWatch } from '@/game/characters/watch';
 
 interface Gltf {
-  nodes: { name: string; translation?: [number, number, number]; children?: number[]; mesh?: number; extras?: { height?: number } }[];
+  nodes: { name: string; translation?: [number, number, number]; children?: number[]; mesh?: number; extras?: { height?: number; face?: { frame: number[]; eyes?: Record<string, Eye> } } }[];
   meshes: { primitives: { attributes: Record<'POSITION' | 'NORMAL' | 'JOINTS_0' | 'WEIGHTS_0', number> & { _SWAY?: number }; indices: number }[] }[];
   skins: { joints: number[]; inverseBindMatrices: number }[];
   accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number; sparse?: { count: number; indices: { bufferView: number }; values: { bufferView: number } } }[];
@@ -14,7 +14,8 @@ interface Gltf {
   scenes: { extras?: { height?: number; measures?: Measures } }[];
 }
 
-export interface Figure { rig: PoseRig; root: Object3D; /** the body, its hands last */ meshes: SkinnedMesh[]; watch: SkinnedMesh | null; height: number }
+export interface Eye { /** its middle and half its width, in millimetres of the face */ center: [number, number, number]; half: number }
+export interface Figure { rig: PoseRig; root: Object3D; /** the body, its hands last */ meshes: SkinnedMesh[]; watch: SkinnedMesh | null; height: number; /** three rows of four that turn the bind pose into millimetres of the face: x to its left, y up, z out of it, from a point between the eyes */ face: number[] | null; eyes: Eye[] }
 
 let source: HandSource | null = null;
 /** The hands as they are stored, without the loader of the browser. */
@@ -31,9 +32,11 @@ export function openHands(): HandSource {
   return source = { geometry: g, levels: primitives.map((p) => read(p.indices).array), info: doc.nodes[0].extras };
 }
 
+/** The figures of the roster and the heroes lie in public/, those of the story as text in brand/. */
+const readModel = (model: string): Buffer => (model.startsWith('assets/story/') ? Buffer.from(readFileSync(new URL(`../../brand/${model}.b64`, import.meta.url), 'utf8'), 'base64') : readFileSync(new URL(`../../public/${model}`, import.meta.url)));
 /** Skeleton, skin and body volume of a figure, read straight from its model file: everything that moves, without a browser. `anew`: measured from the skin instead of taken from the file. */
 export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = false): Figure {
-  const file = readFileSync(new URL(`../../public/${c.model}`, import.meta.url));
+  const file = readModel(c.model);
   const size = file.readUInt32LE(12), doc = JSON.parse(file.toString('utf8', 20, 20 + size)) as Gltf, start = 28 + size;
   const bytes = (i: number, length: number) => { const a = doc.accessors[i], at = start + (doc.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0); return file.buffer.slice(file.byteOffset + at, file.byteOffset + at + a.count * length); };
   const joints = new Set(doc.skins[0].joints), nodes = doc.nodes.map((n, i) => { const o = joints.has(i) ? new Bone() : new Object3D(); o.name = n.name; o.position.set(...(n.translation ?? [0, 0, 0])); return o; });
@@ -45,7 +48,7 @@ export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = fa
     const { attributes: a, indices } = doc.meshes[n.mesh!].primitives[0], g = new BufferGeometry(), wide = doc.accessors[indices].componentType === 5125;
     g.setIndex(new BufferAttribute(wide ? new Uint32Array(bytes(indices, 4)) : new Uint16Array(bytes(indices, 2)), 1));
     g.setAttribute('position', new BufferAttribute(new Float32Array(bytes(a.POSITION, 12)), 3));
-    g.setAttribute('normal', new BufferAttribute(new Int8Array(bytes(a.NORMAL, 4)), 4, true));
+    g.setAttribute('normal', doc.accessors[a.NORMAL].componentType === 5126 ? new BufferAttribute(new Float32Array(bytes(a.NORMAL, 12)), 3) : new BufferAttribute(new Int8Array(bytes(a.NORMAL, 4)), 4, true));
     g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(bytes(a.JOINTS_0, 4)), 4));
     g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(bytes(a.WEIGHTS_0, 4)), 4, true));
     // how freely every corner hangs; most of them do not and are left out of the file
@@ -63,6 +66,7 @@ export function openFigure(c: Pick<CharacterConfig, 'model' | 'look'>, anew = fa
   // wings, horns and capes are no part of the body, see CharacterModel.ts
   if (known && !anew) rig.know(known); else rig.measure(meshes.filter((m) => !m.name.startsWith('m_x_')));
   if (hands) meshes.push(hands);
-  return { rig, root, meshes, watch, height };
+  const face = doc.nodes.find((n) => n.extras?.face)?.extras!.face;
+  return { rig, root, meshes, watch, height, face: face?.frame ?? null, eyes: Object.values(face?.eyes ?? {}) };
 }
 export const loadFigure = (c: CharacterConfig): PoseRig => openFigure(c).rig;

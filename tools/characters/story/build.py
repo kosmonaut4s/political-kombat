@@ -14,6 +14,7 @@ from scipy.sparse.csgraph import connected_components
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+import repair as clothes
 import build_characters as mh  # expects HumanGenWeb and vrm-avatar-maker paths in argv
 
 HAIR = ['short01', 'short04', 'afro01', 'bob01', 'ponytail01']
@@ -118,7 +119,8 @@ def build(body, face):
     doc['buffers'][0]['byteLength'] = len(binary)
     meta = json.dumps(doc, separators=(',', ':'), allow_nan=False).encode()
     meta += b' ' * (-len(meta) % 4)
-    filename.write_bytes(struct.pack('<5I', 0x46546C67, 2, 28 + len(meta) + len(binary), len(meta), 0x4E4F534A) + meta + struct.pack('<2I', len(binary), 0x004E4942) + binary)
+    raw = struct.pack('<5I', 0x46546C67, 2, 28 + len(meta) + len(binary), len(meta), 0x4E4F534A) + meta + struct.pack('<2I', len(binary), 0x004E4942) + binary
+    filename.write_bytes(raw if os.environ.get('STORY_RAW') else clothes.repair(raw))
 
 
 def textures():

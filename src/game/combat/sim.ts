@@ -50,13 +50,14 @@ export function cloneState(s: MatchState): MatchState {
   };
 }
 
-/** FNV-1a over the serialised state, used to detect desyncs. Events are derived data and excluded. */
-export function hashState(s: MatchState): number {
-  const str = JSON.stringify({ ...s, events: 0 });
+/** FNV-1a, 32 bits. */
+export function hashText(text: string): number {
   let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193);
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return h >>> 0;
 }
+/** Checksum of a match, used to detect desyncs. Events are derived data and excluded. */
+export function hashState(s: MatchState): number { return hashText(JSON.stringify({ ...s, events: 0 })); }
 
 const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);

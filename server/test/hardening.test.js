@@ -91,16 +91,14 @@ describe('hardening', () => {
     assert.equal((await post('/feedback', body, { origin: 'https://pk.example' })).status, 201);
   });
 
-  it('limits connections in total and per address, and frees the place again', async (t) => {
-    const { ws } = await start(t, { maxConnections: 3, maxPerIp: 2 });
+  // per address it is different: the connection beyond the limit gets in and is closed with 1008, see integration.test.js
+  it('limits connections in total, and frees the place again', async (t) => {
+    const { ws } = await start(t, { maxConnections: 2 });
     const a = await open(ws); await open(ws);
-    await assert.rejects(open(ws), /429/);
+    await assert.rejects(open(ws), /503/);
     a.close(); await new Promise((r) => a.once('close', r));
     let again; for (let i = 0; i < 20 && !again; i += 1) again = await open(ws).catch(() => new Promise((r) => setTimeout(r, 25)));
     assert.ok(again);
-    const all = await start(t, { maxConnections: 1, maxPerIp: 9 });
-    await open(all.ws);
-    await assert.rejects(open(all.ws), /503/);
   });
 
   it('closes a connection that never enters a room, and leaves a waiting host alone', async (t) => {
@@ -127,6 +125,7 @@ describe('stored data', () => {
       writeFileSync(join(dir, 'feedback.json'), damaged);
       const store = new FeedbackStore(dir);
       store.count('visit');
+      store.flush(); // counters are written a little later, this writes them now
       const kept = readdirSync(dir).find((n) => n.startsWith('feedback.json.damaged-'));
       assert.ok(kept, damaged);
       assert.equal(readFileSync(join(dir, kept), 'utf8'), damaged);
@@ -140,17 +139,18 @@ describe('stored data', () => {
     mkdirSync(file); // reading fails, whatever the platform
     const store = new FeedbackStore(dir);
     store.count('visit');
+    store.flush();
     assert.ok(existsSync(file) || readdirSync(dir).some((n) => n.startsWith('feedback.json.damaged-')));
   });
 
   it('statistics stay small, whatever is sent', () => {
-    const store = new FeedbackStore(null, { maxVisitors: 5, maxVisitorsPerDay: 3, maxFighters: 2 });
+    const store = new FeedbackStore(null);
     for (let i = 0; i < 9; i += 1) { store.count('visit', '', Date.now(), `visitor-token-000${i}`); store.count('fight', `figur-${i}`); }
-    store.count('fight', 'figur-0'); store.count('fight', 'constructor');
+    store.count('fight', 'merz'); store.count('fight', 'constructor');
     const { stats } = store.data;
     assert.equal(stats.visits, 9); assert.equal(stats.fights, 11);
-    assert.equal(Object.values(stats.days)[0].uniqueHashes.length, 3);
-    assert.equal(stats.uniqueHashes.length, 5);
-    assert.deepEqual(stats.fighters, { 'figur-0': 2, 'figur-1': 1 });
+    // visitors are a number and nothing else, and only fighters there are get a counter
+    assert.equal(stats.visitors, 9); assert.ok(!JSON.stringify(store.data).includes('visitor-token'));
+    assert.deepEqual(stats.fighters, { merz: 1 });
   });
 });

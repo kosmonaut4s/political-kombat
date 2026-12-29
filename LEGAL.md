@@ -15,7 +15,8 @@
   Ämtern oder dargestellten Personen, keine Freigabe/Unterstützung durch sie.
 - **Erfundene Namen** als Schalter in den Einstellungen (Standard: echte Namen).
 - **Keine Monetarisierung**: kein Shop, keine Werbung, keine Spenden, keine
-  Analyse-/Tracking-Dienste, keine Konten (im Code geprüft).
+  Analysedienste Dritter, keine Konten (im Code geprüft). Eine eigene Zählung
+  der Besuche gibt es seit 0.7.2, siehe „Entscheidungen“.
 - **Darstellungsgrenzen** (siehe KNOWN_ISSUES.md): Slapstick ohne Blut, kein Krieg,
   keine Uniformen/Waffen, keine erfundenen Zitate, nichts Herabwürdigendes;
   Bundesadler/Sternenkreis bewusst nicht übernommen; keine Parteilogos im Code
@@ -29,9 +30,10 @@
   die fünfzehn Figurenmodelle selbst mit KI-Unterstützung erstellt zu haben;
   Porträts sind Screenshots dieser Modelle (ASSET_REGISTER.md). Welches KI-Werkzeug
   und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
-- **Online-Server**: speichert von Kämpfen nichts dauerhaft und kennt keine Ergebnisse.
-  Dauerhaft gespeichert werden Feedback, Admin-Einstellungen und Statistik (Summen und
-  gesalzene Hashes einer zufälligen Browser-Kennung). Keine Namen/IPs im eigenen Log.
+- **Online-Server**: speichert keine Namen, Eingaben oder Ergebnisse von Kämpfen und
+  schreibt keine IP-Adressen ins eigene Log. Dauerhaft gespeichert werden seit 0.7.1
+  Feedback-Nachrichten (bis sie gelöscht werden), Admin-Einstellungen und Zähler, nach
+  Tagen geordnet 60 Tage lang. Hashes einzelner Besucher gibt es ab Server 0.3.2 nicht mehr.
 
 ## In 0.6.4 verbessert
 
@@ -39,7 +41,8 @@
   Online-Modus stimmt das nicht mehr. Jetzt ehrlich beschrieben: lokaler Speicher
   (Einstellungen, Spielstände, Online-Name), Vermittlungsserver Fly.io Frankfurt
   (Name, Figur, Arena, Eingaben, IP-Adresse technisch sichtbar), mögliche
-  Zugriffsprotokolle von GitHub Pages und Fly.io, kein Tracking.
+  Zugriffsprotokolle von GitHub Pages und Fly.io. Das dort genannte „kein Tracking“
+  gilt seit der Besucherzählung (0.7.2, 0.7.7) nicht mehr uneingeschränkt.
 - Satire-Text ergänzt: Karikaturen, keine Prüfung/Freigabe/Unterstützung,
   kostenlos, keine Werbung/Käufe/Spenden.
 - Neuer Abschnitt „Impressum und Kontakt“ mit **Platzhalter** (siehe unten) und
@@ -58,6 +61,38 @@
   oder falsch darzustellen; Kontext politischer Parodie und Satire.
   Der Hinweis **verdeutlicht den satirischen Kontext, ist aber keine Garantie**
   und ersetzt keine anwaltliche Prüfung (siehe Risiken unten).
+
+## In 0.8.0 berichtigt
+
+- Der Datenschutztext nannte den Server nur für Online-Kämpfe. Tatsächlich fragt ihn
+  schon das Hauptmenü ab und zählt den Besuch. Jetzt steht dort, was wann übertragen,
+  was gespeichert und wann es gelöscht wird.
+- „Alle Daten löschen“ in den Einstellungen war angekündigt, aber nicht vorhanden.
+- Der rechtliche Hinweis nimmt die eigene Figur der Story aus: Sie zeigt niemanden.
+- Einschlagklang, Vorlage der Menüleiste, Logo und App-Symbol stehen jetzt mit ihrer
+  offenen Herkunft in ASSET_REGISTER.md.
+
+## In 0.8.3 geändert
+
+- **Besucherzählung ohne Kennung im Browser.** Bis 0.8.2 legte das Spiel eine zufällige
+  Kennung ab. Zum Spielen war sie nicht nötig, und dafür verlangt § 25 TDDDG in der Regel
+  eine Einwilligung. Jetzt speichert es für die Zählung nichts mehr und löscht die alte
+  Kennung beim Start. Der Server bildet aus IP-Adresse und Browserkennung (User-Agent), die
+  jede Anfrage ohnehin mitbringt, mit einem zufälligen Tagesschlüssel einen Prüfwert.
+  Schlüssel und Prüfwerte liegen nur im Arbeitsspeicher und verfallen um Mitternacht (UTC),
+  bei einem Neustart sofort. Gespeichert wird nur die Zahl.
+- Dass es so ohne Einwilligung geht, ist vertretbar, aber **nicht gesichert und nicht
+  anwaltlich geprüft**. Dafür spricht die [Bundesbeauftragte für den
+  Datenschutz](https://www.bfdi.bund.de/DE/Fachthemen/Inhalte/Telemedien/Matomo.html): Wer nur
+  auswertet, was beim Abruf ohnehin beim Server ankommt, fällt nach ihrer Darstellung nicht
+  unter das TDDDG. Strenger ist der [Europäische
+  Datenschutzausschuss](https://www.edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf)
+  (Leitlinien 2/2023, Abs. 43 und 55): Auch IP-Adresse und User-Agent können darunterfallen.
+  Für die kurze Verarbeitung der IP-Adresse kommt das berechtigte Interesse infrage (Art. 6
+  Abs. 1 Buchst. f DSGVO). Wer ganz sichergehen will, schaltet „Statistik“ im Admin-Bereich
+  aus.
+- **Impressum** kommt beim Bauen dazu, aus einem Secret oder seit dem 29. Dezember 2026 aus
+  einer eigenen Datei, siehe DEPLOYMENT.md, „Impressum“.
 
 ## Risiken, die bleiben
 
@@ -79,19 +114,22 @@
    keine Markenprüfung erfolgt. Gestaltung/Symbol sind eigenständig.
 5. **Plattformregeln** (App-Stores, CrazyGames u. ä.) sind oft strenger als das
    Gesetz; eine Entfernung nach Beschwerde ist wahrscheinlicher als ein Prozess.
-6. **Impressum**: DDG § 5 verlangt Anbieterkennzeichnung für
-   „geschäftsmäßige“ Telemedien; ob ein rein privates, kostenloses Projekt
-   darunter fällt, ist Auslegungssache — sobald das Angebot öffentlich und
-   dauerhaft ist, ist ein Impressum der sichere Weg. Es fehlt noch (Platzhalter).
+6. **Impressum**: § 18 Abs. 1 MStV verlangt Name und Anschrift von allen Angeboten,
+   die nicht nur persönlichen oder familiären Zwecken dienen, und das trifft eine
+   öffentliche Seite. § 5 DDG verlangt für geschäftsmäßige Dienste auch die
+   E-Mail-Adresse. Ein Postfach reicht nach dem Leitfaden der Medienanstalten nicht. Name, Anschrift und
+   E-Mail stehen seit dem 29. Dezember 2026 im Spiel. Ändern sie sich, muss das Impressum mit.
 7. **Altersfreigabe**: Für Stores/kommerzielle Angebote wäre USK/IARC nötig;
    für die eigene Website gibt es keine Pflicht, aber den Hinweis (jetzt da).
 
 ## Entscheidungen / Aufgaben des Projektinhabers
 
-- [ ] **Impressum ausfüllen**: Name, ladungsfähige Anschrift und E-Mail in
-      `src/screens/CreditsScreen.tsx` (Platzhalter) eintragen — oder bewusst
-      darauf verzichten und das Risiko tragen. Keine privaten Daten wurden
-      ohne Rückfrage veröffentlicht.
+- [x] **Besucherkennung**: entfällt seit 0.8.3, siehe „In 0.8.3 geändert“. Die alten
+      Hashes auf dem Server verschwinden erst, wenn dort Fassung 0.3.2 läuft.
+- [ ] **Server 0.3.2 ausliefern**: einmal den Schlüssel hinterlegen, siehe
+      DEPLOYMENT.md, „Server für Online, Feedback und Admin“.
+- [x] **Impressum ausfüllen**: Der Projektinhaber hat Name, Anschrift und E-Mail am
+      29. Dezember 2026 angegeben und der Veröffentlichung im Projekt zugestimmt.
 - [x] **Herkunft der 3D-Modelle**: Projektinhaber, selbst erstellt mit
       KI-Unterstützung (Angabe vom 27. Dezember 2026), in ASSET_REGISTER.md
       eingetragen. Offen bleibt nur: welches KI-Werkzeug, dessen Bedingungen.

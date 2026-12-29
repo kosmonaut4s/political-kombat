@@ -34,12 +34,22 @@ Diese Werkzeuge machen aus einem unbeweglichen, texturierten GLB-Modell eine spi
 | 10 | `edges.py <id>` | saubere Ränder zwischen Haut, Hemd, Jacke und Krawatte |
 | 11 | `morphs.py <id>` | wütend, Schmerz, Lächeln, Mund offen |
 | 12 | `export.py <id>` | GLB und drei WebP-Texturen (`OUT_C`, `OUT_T` lenken sie um), noch mit den Platzhaltern an den Handgelenken und in der Haltung des Modells; Brille und langes Haar als eigene Netze `m_glasses` und `m_hair` am Kopf. Die sechs Modelle der zweiten Lieferung werden enger gepackt (WebP 82/62/70 statt 86/78/82, Stoffbewegung nur für die schwingenden Punkte), damit alle fünfzehn zusammen klein bleiben. Wird eine Figur größer als 2,06 MB, sinkt die Qualität in kleinen Schritten weiter |
-| 12b | `cracks.py <id> [Ordner]` | nur wo das gelieferte Modell einen Riss in Farbe und Relief hat (Merz, linker Ärmel): übermalt ihn in allen drei Texturen entlang der Linien, die oben im Programm stehen. Nach jedem neuen `export.py` wiederholen, weil es die Texturen neu schreibt. `cracks.py ends <id,id,…\|all> [Ordner]` kommt nach Schritt 14: rollt die Ärmelenden flach ab und übermalt, was die alte Hemdmanschette als hellen Rand auf dem Stoff über dem neuen Saum hinterlassen hat, dazu schwarz gefüllte Löcher (`SPOTS` oben im Programm). Liest die GLB-Dateien nur; echte Lücken im Netz (Lindners rechter Ärmel) bleiben |
+| 12b | `cracks.py <id> [Ordner]` | nur wo das gelieferte Modell einen Riss in Farbe und Relief hat (Merz, linker Ärmel): übermalt ihn in allen drei Texturen entlang der Linien, die oben im Programm stehen. Nach jedem neuen `export.py` wiederholen, weil es die Texturen neu schreibt. `cracks.py ends <id,id,…\|all> [Ordner]` kommt nach Schritt 14: rollt die Ärmelenden flach ab und übermalt, was die alte Hemdmanschette als hellen Rand auf dem Stoff über dem neuen Saum hinterlassen hat, dazu schwarz gefüllte Löcher (`SPOTS` oben im Programm). Liest die GLB-Dateien nur |
 | 13 | `../hands/strip.py <id>.glb bare/<id>.glb` | alte Hände heraus, alles andere bleibt Bit für Bit gleich |
 | 13b | `node worn.mjs [<id> …]` | die neuen Hände, wie das Spiel sie der Figur ansetzt, nach `worn/`. Die Figur muss dafür in `roster.ts` stehen und in `public/assets/characters` liegen |
-| 14 | `sleeves.py <id,id,…\|all> [bare] [sleeves]` | Ärmelenden: zerrissener Stoff am Handgelenk weg, der Ärmel dort enger, neuer Saum mit Futter und Hemdmanschette (oder Bündchen), passend zu den neuen Händen |
+| 14 | `sleeves.py <id,id,…\|all> [bare] [sleeves]` | Ärmelenden: zerrissener Stoff am Handgelenk weg, der Ärmel dort enger, neuer Saum mit Futter und Hemdmanschette (oder Bündchen), passend zu den neuen Händen. Wo der Stoff weit hinauf zerrissen ist (`TORN`, Lindner), folgt der Schnitt genau der Kante des neuen Stoffs, der alte reicht an steilen Stellen weiter darunter und die Kante ist nach innen umgeschlagen; sonst klaffen dort Schlitze, durch die man die Manschette oder ins Dunkle sieht |
 | 15 | `binding.py <id,id,…\|all> [sleeves] [bound]` | entspannen, trennen, binden, siehe „Schultern“ |
+| 15c | `seam.py <id,id,…\|all> [sleeves] [Ordner]` | nimmt unter den Achseln aus Relief und Farbe, was von der alten Falte zwischen Ärmel und Jacke geblieben ist, siehe „Schultern“; bei den Figuren in `LIGHT` (Putin) außerdem helle Haarlinien und Punkte im dunklen Stoff. Ändert nur zwei Texturen, die GLB-Datei nicht. Einmal nach jedem neuen `export.py`, nach Schritt 15 |
+| 12c | `collar.py <id,id,…> [Ordner] [Ergebnisse]` | saubere Kanten zwischen Hals, Hemdkragen und Revers auch dort, wo man erst beim Drehen des Kopfes hinsieht. Arbeitet auf den fertigen Bildern, ein zweiter Lauf findet nichts mehr |
+| 15d | `chin.py <id,id,…> [Ordner] [Ergebnisse]` | hängt ein bärtiges Kinn an den Kopf, siehe „Bart über dunklem Hemd“; `chin.py check all` misst alle Figuren, `chin.py paint habeck` malt neu, was der gesenkte Kopf verdeckt hat |
+| 15e | `weld.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt haarfeine Risse: Wo eine Insel der Textur oder das Kopfstück endet, ist jeder Netzpunkt je Seite einmal gespeichert. Hingen die Seiten an verschiedenen Knochen, klaffte die Haut bei jeder Bewegung. Alle Punkte an einer Stelle bekommen dieselben Gewichte. Nach jedem Schritt, der bindet (15, 15d); `weld.py check all` zählt nur |
+| 15f | `neckline.py <id,id,…\|all> [Ordner] [Ergebnisse]` | glatte Linien zwischen Hals, Hemd und Jacke, siehe „Hals und Kragen“. Ändert das Netz und alle drei Texturen. **Je Figur nur einmal**, danach 15e und 16 |
+| 15g | `sockets.py <id,id,…\|all> [Ordner] [Ergebnisse]` | schließt eine hohle Augenhöhle: Bei Pistorius war die Vorlage hinter der rechten Pupille offen, 3 cm tief. Augen und Lider malt der Shader von vorn auf die Haut, also auch auf den Grund des Lochs. `sockets.py check all` misst nur. Danach 16 |
+| 15h | `gutter.py <id,id,…\|all> [Ordner] [Ergebnisse]` | nimmt helle Zickzacklinien aus dem Stoff, siehe „Helle Linien im Stoff“. Ändert nur die Maske `_m.webp`, kein Netz. `gutter.py check all` misst nur |
+| 15i | `eyeball.py <id,id,…\|all> [Ordner] [Ergebnisse]` | rundet, was in der Öffnung eines Auges liegt. Wo die Vorlage dort eine Stufe hat, verschwand die halbe Iris von der Seite hinter einer geraden Kante (Pistorius rechts). Die Punkte wandern nur entlang der Blickrichtung von vorn, dort ändert sich also nichts. Bisher für die acht Figuren Weidel, Baerbock, Lindner, Pistorius, Wagenknecht, Gysi, Lauterbach und Selenskyj angewendet. `eyeball.py check all` misst nur. Danach 16 |
+| 15j | `touchup.py <id,id,…> [Ordner] [Ergebnisse]` | bessert einzelne Stellen an Merz und Söder aus (Krawattenknoten, Halsausschnitt, Fleck am Gürtel), siehe „Einzelne Stellen ausbessern“. `touchup.py show <id> …` zeigt eine Stelle mit Maßgitter |
 | 16 | `npm run assets:figures -- <id>` | Detailstufen und Körpermaße in der GLB-Datei, damit sie nicht jedes Gerät beim Laden ausrechnen muss; auch nach jeder späteren Änderung am Netz |
+| 17 | `mend.py <id,id,…\|all> [Ordner] [Ergebnisse]` | kleine Ausbesserungen von Hand, einzeln aufgelistet in `mend.json`: Flecken, helle Risse und unsaubere Stofflinien in Farbe, Relief und Maske, zerknitterte Stellen auch im Netz. `mend.py show <id> <bild.png> '<Blick>'` zeigt eine Stelle mit Millimeterraster, daraus stammen die Zahlen. Immer von den Bildern der Version 0.8.2 (Commit 22292b5) und den Modellen nach 15h ausgehen, damit jedes Bild nur einmal neu gespeichert wird. Danach 16. `all` meint nur die Figuren aus `mend.json`. Nicht ungesehen auf andere Figuren anwenden: Die Randkorrektur am Ende legte Weidel einen grauen Streifen an den weißen Kragen, bei ihr wirkt sie deshalb nur neben den ausgebesserten Stellen (`"rims": false`) |
 
 Die Schritte 3c, 3d, 3e und 6b gelten für die sechs Modelle der zweiten Lieferung (Baerbock, Wagenknecht, Lindner, Gysi, Lauterbach, Pistorius). Die ersten neun laufen ohne sie durch und bleiben dadurch unverändert.
 
@@ -61,11 +71,18 @@ node worn.mjs               # 2 s
 python3 -I sleeves.py all   # 5 s je Figur
 python3 -I binding.py all   # etwa 1 Minute je Figur
 cp $SCULPT_WORK/bound/*.glb ../../../public/assets/characters/ && npm --prefix ../../.. run assets:figures
+python3 -I chin.py habeck,zelensky && python3 -I weld.py all   # Kinn und Risse, 15d und 15e
+python3 -I neckline.py all && python3 -I sockets.py pistorius && python3 -I weld.py all && npm --prefix ../../.. run assets:figures   # Hals, Kragen und Auge, 15f und 15g, rund 1 Minute je Figur
+# nur wenn die Bilder frisch aus export.py kommen, sonst sind sie schon übermalt:
+# python3 -I cracks.py ends all && python3 -I seam.py all
+# und immer, wenn eine Maske neu geschrieben wurde: python3 -I gutter.py all
 ```
 
 Die Schritte 14 und 15 gehen von erhobenen Fäusten aus, der Haltung der gelieferten Modelle. Für eine Figur, die sie schon hinter sich hat, sind sie nicht gedacht: immer wieder bei `bare` anfangen.
 
-Am 25.12.2026 mit diesen Programmen nachgerechnet: Schritt 13 bis 16 für alle fünfzehn Figuren. Am Ende stand jedes Mal Byte für Byte die Datei, die im Spiel liegt. Das gilt mit den Handdaten von damals; mit frischen aus `worn.mjs` weichen einzelne Punkte am Ärmelsaum um höchstens 0,2 Mikrometer ab. Danach wurde Schritt 15 geändert (Armloch bei 8,5 cm, siehe unten) und mit Schritt 16 für alle fünfzehn neu gerechnet, ausgehend von denselben Dateien aus Schritt 14; bei Baerbock, Gysi und Trump ergab ein zweiter Lauf von Schritt 15 Byte für Byte dieselbe Datei.
+Am 25.12.2026 mit diesen Programmen nachgerechnet: Schritt 13 bis 16 für alle fünfzehn Figuren. Am Ende stand jedes Mal Byte für Byte die Datei, die im Spiel liegt. Das gilt mit den Handdaten von damals; mit frischen aus `worn.mjs` weichen einzelne Punkte am Ärmelsaum um höchstens 0,2 Mikrometer ab. Danach wurde Schritt 15 geändert (Armloch bei 8,5 cm, siehe unten) und mit Schritt 16 für alle fünfzehn neu gerechnet, ausgehend von denselben Dateien aus Schritt 14; bei Baerbock, Gysi und Trump ergab ein zweiter Lauf von Schritt 15 Byte für Byte dieselbe Datei. Am 26.12.2026 lief Schritt 15 und 16 nach den Änderungen an `sleeves.py` und `armpit.py` noch einmal für alle fünfzehn: Vierzehn Dateien kamen Byte für Byte gleich heraus, nur Lindner ist neu.
+
+Die Schritte 14 und 15 suchen in den Bildern der Figur nach ruhigen Stellen für den neuen Stoff. Seit `cracks.py ends` und `seam.py` darüber gegangen sind, finden sie zum Teil andere, gleich gute Stellen: Netz und Gewichte bleiben gleich, einige Texturkoordinaten des neuen Stoffs nicht. Wer die Dateien Byte für Byte wiederholen will, legt für diese beiden Schritte die Bilder aus dem Commit `834cbbf` hin. Nur Merz’ Ärmel stammen von einem noch älteren Bild, Schritt 14 trifft sie auf 0,2 mm genau.
 
 ## Schultern
 
@@ -75,9 +92,31 @@ Die Modelle kamen mit erhobenen Fäusten. Auf ein Skelett in dieser Haltung gebu
 2. **Trennen** (`armpit.py`): Wo Ärmel und Jacke unter der Achsel zusammengewachsen sind, wird entlang der Falte geschnitten, bis 8,5 cm unter das Schultergelenk (`TOP`, für 1,75 m Größe). Mit 12 cm hing der Stoff dazwischen unter jedem gehobenen Arm wie ein Flügel. Innenseite des Ärmels und Seite der Jacke bekommen neuen Stoff von einer möglichst großen ruhigen Stelle daneben, damit das Gewebe erkennbar bleibt. Das Ergebnis bleibt in `relaxed/` liegen, bis sich die Figur oder eines der Programme ändert.
 3. **Binden**: Für zwölf Haltungen des Arms zeigt der elastische Stoff, wie die Schulter mitgehen müsste. Die Gewichte von Rumpf, Schlüsselbein, Hilfsknochen und Arm werden so gewählt, dass sie dem am nächsten kommen. Tief in der Achsel richten sich die Normalen nach den Haltungen, in denen man sie sieht (`facing`), sonst leuchtet dort bei gehobenem Arm ein Streifen. Die linken Schulterpolster von Wagenknecht und Lauterbach stehen in der Vorlage weiter vor als die rechten und werden vorher herangeholt (`PAD`), sonst sehen sie bei verschränkten Armen aus wie Puffärmel.
 
+Danach stört noch, was in den Bildern steht. Relief und Farbe zeigen unter der Achsel weiter die Falte, in der Ärmel und Jacke eins waren: fingerbreit, steil und dunkel. Solange die Arme hingen, sah das niemand. Jetzt läuft sie am Rand des neuen Stoffs entlang und stand unter jedem gehobenen Arm als ausgefranste, dunkel gekerbte Kante. `seam.py` nimmt sie heraus. Je näher am Schnitt, desto flacher muss das Relief sein (2,5 Grad am Schnitt, frei ab 4,5 cm) und desto näher muss die Farbe an der des neuen Stoffs liegen; was schon in diesen Grenzen liegt, bleibt, wie es ist. Gewebe und Falten der Jacke weiter weg ändern sich nicht. Keine Bilddatei wird dadurch mehr als 8 % größer, die meisten werden kleiner.
+
+Dunkel bleibt es in der Achsel trotzdem: Zwischen Arm und Rumpf ist jetzt wirklich Luft, und dorthin kommt kein Licht. Das ist kein Loch im Netz.
+
 `girdle.py` enthält dieselben Formeln und Zahlen für das Schlüsselbein wie `GIRDLE` und `LIMIT` in `src/game/animation/arms.ts`. Wer sie dort ändert, muss sie hier nachziehen und Schritt 15 für alle Figuren wiederholen.
 
 Zum Ansehen ohne Texturen: `relax.py <ids> <bild.jpg>` zeigt die Figur vorher und entspannt, `armpit.py <ids> <bild.jpg>` Ärmel und Jacke einzeln rund um die Achsel.
+
+## Bart über dunklem Hemd
+
+`skin.py` sucht den Stoff nach der Farbe. Graue Stoppeln direkt über einem schwarzen Hemd hielt es für Stoff: Die Unterseite von Habecks Kinn hing deshalb bis zur Hälfte am Brustkorb, bei Selenskyj ein kleineres Stück. In der Datei ist der Kopf gesenkt, da fällt es nicht auf. Sobald die Figur geradeaus schaut, zog sich der Bart zu einem langen Lappen, bei Habeck um 4 cm. `chin.py` gibt das Kinn ganz dem Kopf und lässt die Anteile von dort zur Kehle gleichmäßig in das übergehen, was ringsum schon stimmt. `check` sagt für jede Figur, wie weit sich das Kinn vom Kopf löst, wenn er sich um 20° hebt oder senkt: vorher 30,0 mm bei Habeck und 12,1 mm bei Selenskyj, jetzt 0; bei den übrigen dreizehn höchstens 4,3 mm. `tests/unit/rig.test.ts` prüft es bei jedem Stand.
+
+Wo der Kiefer in Habecks Vorlage auf der Schulter lag, hatte das Bild einen glatten braunen Fleck ohne Stoppeln, und Haut und Hemd liefen in langen Zacken ineinander. `paint` setzt dort Farbe aus der Umgebung und Stoppeln von einer sauberen Stelle der linken Wange ein und zieht eine glatte Kante zum Hemd.
+
+## Hals und Kragen
+
+In den Vorlagen ist der Kopf gesenkt und zur Seite gedreht. Haut und Hemdkragen liegen dort eng aufeinander, und genauso eng liegt das Bild auf dem Netz. Schaut die Figur geradeaus, zieht sich der Streifen auseinander: Ein Bildpunkt war dann bis zu 10 mm lang und lag schräg über der Kante. Was man mit solchen Punkten malt, bekommt Zacken, egal wie sauber die Linie gedacht ist. `collar.py` konnte sie nur weicher machen.
+
+`neckline.py` schneidet den Streifen aus dem Bild und gibt ihm an einer freien Stelle einen eigenen Platz, mit gleichmäßigen Punkten von 0,6 bis 0,8 mm. Dann legt es zwei glatte Linien auf die Oberfläche, eine zwischen Haut und Stoff, eine zwischen Hemd und Jacke, und malt neu, was auf der falschen Seite steht oder fleckig ist. Wer unter der Jacke nichts trägt, das man am Hals sieht, bekommt nur eine Linie. Kehle, Krawatte, Haare und Bart bleiben unberührt. Alte Netzpunkte behalten ihre Nummern, neue kommen hinten an. Was nur für einzelne Figuren gilt, steht oben im Programm, etwa Merkels Halskette (`ABOVE`) oder Habecks abstehender Kragen (`LOOSE`): Innen ist er so dunkel wie das Haar, das darauf liegt. Ohne den Hinweis hält das Programm ihn für Haar und malt dazwischen Haut.
+
+Das Programm braucht Netz und Texturen im selben Stand und darf nicht über sein eigenes Ergebnis laufen. Ausgangsstand für alle fünfzehn ist der Commit `4eaebed` (Version 0.8.0). Wer die Schritte 13 bis 15 wiederholt, holt auch die Texturen von dort, sonst passen sie nicht zum Netz.
+
+## Helle Linien im Stoff
+
+Die Maske sagt dem Shader, was Jacke ist (Rot) und wie rau sie ist. Bei neun Figuren war sie zwischen den Inseln der Textur schwarz. Beim Verkleinern, beim Speichern als WebP und in den Mipmaps mischte sich dieses Schwarz in die letzten Punkte jeder Insel. Dort galt Stoff nur noch halb als Stoff und glänzte: Jede Inselgrenze lief als helle Zickzacklinie über Rücken, Ärmel und Beine, am deutlichsten an der Achsel. `gutter.py` nimmt für die Punkte am Rand, was die nächsten gesunden Punkte auf der Oberfläche sagen, auch über die Grenze hinweg, und füllt den Raum zwischen den Inseln mit dem nächsten Rand. `check` nennt, wie viel Prozent des Stoffs am Rand verloren sind. Was nach dem Lauf übrig bleibt (5 bis 13 %), sind echte Grenzen zwischen Jacke, Hemd und Haut.
 
 ## Hinweise je Figur
 
@@ -106,3 +145,11 @@ Alle Farben dieser Figur sind also selbst gewählt und gemalt, geliefert ist nur
 2. Eintrag in `src/game/characters/roster.ts` mit `look: { iris, second, hands }` anlegen; den Hautton für `hands` misst `../hands/tone.py`.
 3. Schritte 13 bis 16 ausführen und das Ergebnis mit `tools/studio.html` im Entwicklungsserver von allen Seiten ansehen. Welche Figur Hemd, Strick oder einen zerrissenen Ärmel trägt, steht oben in `sleeves.py`.
 4. `npm run assets:previews portrait_<id>` für das Porträt, danach Herkunft im Asset-Register eintragen.
+
+## Einzelne Stellen ausbessern
+
+`touchup.py` (Schritt 15j) liest die Umrisse aus `touchup.json`. Alle Angaben sind Millimeter ab dem Halsgelenk, gesehen aus der Richtung `from` (Drehung, Neigung).
+* `even`: Dreiecke mit weit gezogenen Bildpunkten (Krawattenknoten: bis 4,3 mm je Bildpunkt) bekommen einen neuen Platz im Bild mit etwa 0,6 mm.
+* `smooth`: glättet das Netz im Umriss. `paint`: malt Haut, Hemd, Jacke oder Krawatte aus der Umgebung neu; `fill` nimmt nur einen Fleck heraus.
+* **Nur einmal je Figur anwenden**, immer auf den Stand vor Schritt 15j (Commit d7d7826), nie auf das eigene Ergebnis. Danach `npm run assets:figures -- <id>`.
+* Der Umriss trifft auch Stoff, der bis 4 mm dahinter liegt. Zu lange Umrisse färben deshalb verdeckte Lagen, die man von der Seite sieht. Also immer aus mehreren Richtungen ansehen.

@@ -34,7 +34,8 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------------------------------------------------------------- type */
 .title { font-family: var(--font-cond); font-weight: 800; font-style: italic; text-transform: uppercase; line-height: 0.92; letter-spacing: 0.005em; }
 .label { font-family: var(--font-cond); font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; line-height: 1.15; }
-.metal { background: linear-gradient(180deg, #fffdf6 4%, #d8d6cf 38%, #8d8f96 52%, #e9e6dc 60%, #a9abb1 96%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.12em; }
+/* Letters cut out of a gradient show only inside their box, and a line of 0.92 is lower than the dots of Ä, Ö and Ü: the box is larger than the line by this much without taking up more room, and out there the letters keep the first and the last colour. */
+.metal { --over: 0.24em; --under: 0.14em; padding: var(--over) 0.12em var(--under) 0; margin-block: calc(-1 * var(--over)) calc(-1 * var(--under)); background: linear-gradient(180deg, #fffdf6 4%, #d8d6cf 38%, #8d8f96 52%, #e9e6dc 60%, #a9abb1 96%) content-box repeat-x, linear-gradient(180deg, #fffdf6 50%, #a9abb1 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ---------------------------------------------------------------- surfaces */
 .slab { position: relative; background: linear-gradient(180deg, #1a1d24, #101218); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
@@ -69,7 +70,7 @@ button, input, select { font: inherit; color: inherit; }
 .cast::before { content: ''; position: absolute; inset: 0 -12% 0 -10%; background: radial-gradient(40% 34% at 50% 26%, rgb(255 104 40 / 0.3), transparent), radial-gradient(56% 34% at 50% 70%, rgb(14 7 8 / 0.86), rgb(26 10 9 / 0.5) 60%, transparent); }
 .cast img { --w: min(100cqw, 128cqh); position: absolute; left: 50%; translate: -50% 0; max-width: none; height: auto; }
 .bosses { top: max(2cqh, (100cqh - var(--w) * 0.8) * 0.45); width: var(--w); animation: looming 9s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-.group { bottom: 0; width: calc(var(--w) * 0.8); }
+.cast .group { bottom: 0; width: calc(var(--w) * 0.8); }
 /* main menu 2.0, after the approved mockup: no panel, full stage, logo top-centre, slim bar at the bottom */
 .menu { --free: 0%; }
 .menu > :not([aria-hidden], [data-testid='opening'], .opening-logo) { position: relative; z-index: 1; }
@@ -111,7 +112,12 @@ button, input, select { font: inherit; color: inherit; }
 .menu-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 1rem; font-size: 0.78rem; color: rgb(235 228 211 / 0.66); text-shadow: 0 2px 8px rgb(0 0 0 / 0.9); }
 .menu-footer button { min-height: 1.6rem; }
 .menu-footer button:hover { color: #fff; }
+/* news from the operator run across the figures, so they bring their own ground */
+.menu-announce { max-width: 100%; padding: 0.15em 0.6em 0.25em; color: var(--color-paper); background: rgb(8 9 12 / 0.74); text-shadow: none; }
+/* always says what this is; where there is little room in one word */
+.menu-satire b { display: none; font-weight: inherit; }
 .menu-hints { flex: none; }
+.menu .menu-hints[data-device='touch'] { display: none; }
 @media (max-aspect-ratio: 11/10) {
   .menu-logo { width: min(13rem, 56vw, 20vh); }
   .menu .caption { position: static; margin: auto 0 0.4rem; }
@@ -139,7 +145,7 @@ button, input, select { font: inherit; color: inherit; }
   /* only a real touch phone gets the quiet footer; a short PC window keeps
      the satire notice and the button hints. Hinweise und Quellen stays
      visible everywhere, next to Feedback and the version. */
-  .menu-footer .menu-satire { display: none; }
+  .menu-satire span { display: none; } .menu-satire b { display: inline; }
   .menu .menu-hints { display: none; }
 }
 .opening { --free: 35%; }
@@ -151,7 +157,7 @@ button, input, select { font: inherit; color: inherit; }
   .cast::before { inset: -50% -12%; }
   .cast img { --w: min(100cqw, 60vh); }
   .bosses { top: 0; }
-  .group { mask-image: linear-gradient(#000 74%, transparent); }
+  .cast .group { mask-image: linear-gradient(#000 74%, transparent); }
   .menu .cast { height: 54vw; }
   .menu .cast .group { display: none; }
   .opening .words { width: min(38rem, 84vw); }
@@ -177,13 +183,13 @@ button, input, select { font: inherit; color: inherit; }
 /* agenda: the main menu is a list of agenda items, chosen with a ballot mark */
 .agenda { display: grid; }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) { .agenda { grid-template-columns: 1fr 1fr; column-gap: 2.2rem; } }
-.agenda-row { position: relative; display: grid; grid-template-columns: 3.1rem 1fr auto; align-items: center; gap: 0.9rem; padding: 0.42rem 1rem 0.42rem 0; text-align: left; border-top: 1px solid rgb(235 228 211 / 0.16); }
+.agenda-row { position: relative; display: grid; grid-template-columns: 3.5rem 1fr auto; align-items: center; gap: 0.9rem; padding: 0.42rem 1rem 0.42rem 0; text-align: left; border-top: 1px solid rgb(235 228 211 / 0.16); }
+.agenda-row > .label { white-space: nowrap; }
 .agenda-row:last-child { border-bottom: 1px solid rgb(235 228 211 / 0.16); }
 .agenda-row .name { font-size: clamp(1.45rem, 4.1vh, 2.5rem); transition: transform 0.16s ease-out, color 0.16s; }
 @media (max-height: 480px) and (max-width: 760px) and (min-aspect-ratio: 11/10) {
   .agenda { column-gap: 1.2rem; }
   .agenda-row { grid-template-columns: 2.9rem 1fr auto; gap: 0.6rem; padding-block: 0.26rem; }
-  .agenda-row > .label { white-space: nowrap; }
   .agenda-row .name { font-size: 1.28rem; white-space: nowrap; }
 }
 .agenda-row:is(:focus-visible, [data-pad] :focus) .name { transform: translateX(10px); color: #fff; }
@@ -207,8 +213,18 @@ button, input, select { font: inherit; color: inherit; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .seg button { min-height: 40px; padding: 0 1em; background: #232730; font-family: var(--font-cond); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-mute); }
 .seg button[aria-pressed='true'] { background: var(--color-paper); color: #15171c; }
-/* training on a phone: one row, so that the heads of the fighters stay in view */
-@media (max-height: 480px) and (min-aspect-ratio: 11/10) { .tuning { flex-wrap: nowrap; gap: 3px; padding: 3px; } .tuning .seg { flex-wrap: nowrap; } .tuning .seg button { padding-inline: 0.55em; font-size: 0.82rem; letter-spacing: 0.02em; } }
+/* training: the bar beside the button for the pause, on whichever side that is */
+.training { top: calc(var(--safe-t) + clamp(4.4rem, 16vh, 8.4rem)); left: calc(var(--safe-l) + 4rem); right: calc(var(--safe-r) + 4rem); }
+.training-inputs { top: max(34%, var(--safe-t) + 7.6rem); }
+@media (max-width: 480px) { .training { left: calc(var(--safe-l) + 0.5rem); } }
+/* on a phone held sideways it is a single row as wide as the screen allows, so that the heads of the fighters and the attack buttons stay free */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .training { left: calc(var(--safe-l) + 0.25rem); } [data-pause='left'] .training { left: calc(var(--safe-l) + 4rem); right: calc(var(--safe-r) + 0.25rem); }
+  /* open, it moves up as far as the highest of the attack buttons needs it, on the lowest screens onto the names and the bars of energy: those can wait until it is folded in again, "SPEZIAL" and the jump cannot */
+  .training { --row: clamp(32px, 10.6vh, 40px); } .training[data-open='true'] { top: calc(var(--safe-t) + max(2px, min(clamp(4.4rem, 16vh, 8.4rem), 100% - var(--safe-t) - var(--safe-b) - var(--reach) - var(--row) - 10px))); } .training .tuning { background: rgb(8 9 12 / 0.92); }
+  .tuning { flex-wrap: nowrap; gap: 3px; padding: 3px; font-size: min(0.82rem, (100cqw - 4.2rem) / 47); } .tuning .seg { flex-wrap: nowrap; }
+  .tuning .seg button { min-width: 28px; min-height: var(--row); padding-inline: 0.55em; font-size: 1em; letter-spacing: 0.02em; }
+}
 .hintbar { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; font-size: 0.82rem; color: var(--color-mute); pointer-events: none; }
 .hintbar .hint { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
 .hintbar .key { font-size: 0.85em; }
@@ -239,20 +255,22 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- selection */
 .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.tile { position: relative; container-type: inline-size; aspect-ratio: 5 / 4; overflow: hidden; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 62%, #14161b), #14161b 78%); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
-.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; filter: saturate(0.72) brightness(0.78); transition: filter 0.15s, transform 0.2s; }
-.tile .title { position: absolute; inset: auto 0 0 0; padding: 0.9em 0.3em max(0.28em, 5px); font-size: min(clamp(0.72rem, min(1.25vw, 2.6vh), 1.15rem), 16.5cqw); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 62%); white-space: nowrap; }
+/* the name is a plate under the face: the portrait is as tall as the room above the plate allows, chin (at 42 % of the picture) just over its edge. --ems is how long the name is: a long made-up one ("Golfplatzbesitzer") is written smaller instead of being cut off, and on two lines where it could not be read any more */
+.tile { --size: clamp(0.72rem, min(1.25vw, 2.6vh, 3cqh), 1.15rem); --name: max(8px, min(var(--size), 16.5cqw, (100cqw - 12px) / (var(--ems, 6) * var(--title-em, 1)))); --plate: calc(var(--name) * 1.27 + 6px); position: relative; container-type: inline-size; aspect-ratio: 5 / 4; overflow: hidden; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 62%, #14161b), #14161b 78%); clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+.tile img { position: absolute; top: 0; left: 50%; width: auto; max-width: none; aspect-ratio: 4 / 5; height: clamp(70cqw, calc((100% - var(--plate)) / 0.385), 125cqw); translate: -50% -3.5%; transform-origin: 50% 0; filter: saturate(0.72) brightness(0.78); transition: filter 0.15s, transform 0.2s; }
+.tile .title { position: absolute; inset: auto 0 0 0; padding: 0.22em 8px 5px 4px; font-size: var(--name); line-height: 1.05; text-align: center; text-wrap: balance; hyphens: auto; }
 .tile[data-active='true'] img { filter: none; transform: scale(1.06); }
 @media (hover: hover) { .tile:hover img { filter: none; transform: scale(1.06); } }
 .tile[data-active='true']::after, .tile:is(:focus-visible, [data-pad] :focus)::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; border-bottom-width: 5px; }
 .tile:is(:focus-visible, [data-pad] :focus) { outline: none; }
 .tile[data-boss] { background: linear-gradient(165deg, color-mix(in srgb, var(--color-signal) 78%, var(--accent)), #1c0a0e 78%); }
-.tile[data-boss] .title { background: linear-gradient(180deg, transparent, rgb(74 8 16 / 0.94) 62%); }
-.tile-boss { position: absolute; top: 0; right: 0; padding: 0.05em 0.7em 0.12em 0.9em; font-size: clamp(0.58rem, min(0.95vw, 2vh), 0.86rem); color: #fff; background: var(--color-signal); clip-path: polygon(0 0, 100% 0, 100% 100%, 14% 100%); }
+.tile[data-boss] .title { background: linear-gradient(180deg, rgb(74 8 16 / 0.7), rgb(74 8 16 / 0.95) 50%); }
+.tile-boss { position: absolute; top: 0; right: 0; padding: 0.05em 0.7em 0.12em 0.9em; font-size: min(clamp(0.58rem, min(0.95vw, 2vh), 0.86rem), 11cqw); color: #fff; background: var(--color-signal); clip-path: polygon(0 0, 100% 0, 100% 100%, 14% 100%); }
 .tile-boss ~ .tile-mark.right-1 { top: 1.35rem; }
+.tile:has(.tile-p2) .tile-boss { display: none; } /* both sit in the same corner */
 .tile-mark { position: absolute; top: 4px; width: 1.7rem; height: 1.7rem; background: rgb(8 9 12 / 0.65); border-radius: 50%; }
 .tile-mark .ballot path { stroke: currentColor; }
-@media (max-aspect-ratio: 11/10) { .tile { aspect-ratio: 1; } .tile .title { font-size: min(clamp(0.6rem, 2.45vw, 1.15rem), 16.5cqw); padding-inline: 0; } }
+@media (max-aspect-ratio: 11/10) { .tile { --size: clamp(0.6rem, 2.45vw, 1.15rem); aspect-ratio: 1; } }
 /* name of a candidate: a bar in their colour runs across and leaves it behind; whoever is chosen gets a stamp */
 .card { position: relative; width: fit-content; max-width: 100%; color: #fff; --from: 0% 50%; --to: 100% 50%; }
 .card[data-side='1'] { --from: 100% 50%; --to: 0% 50%; }
@@ -270,8 +288,69 @@ button, input, select { font: inherit; color: inherit; }
 .swatch { width: 46px; height: 32px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); opacity: 0.65; }
 .swatch[aria-pressed='true'] { opacity: 1; box-shadow: inset 0 0 0 3px #fff; }
 .swatch:is(:focus-visible, [data-pad] :focus) { opacity: 1; outline: none; box-shadow: inset 0 0 0 3px var(--color-gold); }
-@media (max-height: 800px) and (min-aspect-ratio: 11/10) { .tile { aspect-ratio: 16 / 10; } }
-@media (max-height: 620px) { .select-text2, .select-specials { display: none; } .select-sheet { padding: 0.55rem 0.8rem; gap: 0.45rem; } .tile { aspect-ratio: 16 / 9; } }
+/* Side by side, the tiles and the sheet share a column that knows how much room there is. The tiles are as tall as the sheet allows; the sheet moves together where that is not enough, then leaves out what matters least, and at last the tiles give way as well, so that it is never cut off.
+   Its height is the same for every candidate, so that the tiles keep their place under the mouse. --full: everything, --near: the outfits beside the motto, --tight: beside the name, --least: name, outfits and values */
+.select-column { display: flex; flex-direction: column; align-self: center; gap: 8px; min-height: 0; max-height: 100%; }
+.select-room { display: contents; }
+@media (min-height: 480.1px) and (min-aspect-ratio: 11/10) {
+  .select-column { container: column / size; align-self: stretch; justify-content: center; }
+  .select-column > * { --full: 24rem; --near: 21rem; --tight: 18.3rem; --least: 9.3rem; }
+  .select-column .tiles { flex: none; }
+  .select-column .tile { --w: calc((100cqw - 20px) / 5); --rest: calc(100cqh - 18px); aspect-ratio: auto; height: min(var(--w) / 1.25, max(34px, min(max(var(--w) / 2, 2.9rem), (var(--rest) - var(--least)) / 3), (var(--rest) - var(--full)) / 3, min(var(--w) / 1.5, (var(--rest) - var(--near)) / 3), min(var(--w) / 1.8, (var(--rest) - var(--tight)) / 3))); }
+  .select-room { container: room / size; display: block; flex: 0 1 var(--full); }
+  .select-room .select-sheet { --sw: 46px; --sg: 8px; --large: clamp(1.2rem, 2.4vw, 1.9rem); --beside: 10.9rem; display: grid; grid-template: 'name name' auto 'motto motto' auto 'text text' 1fr 'stats stats' auto 'moves moves' auto 'dress dress' auto / minmax(0, 1fr) auto; align-items: center; height: 100%; min-height: 0; max-height: none; padding-inline: 0.75rem; }
+  /* the name and the moves are as large as the room for them allows: --beside is what stands next to the name, --ems, --moves and --words are how long they are */
+  .select-room .select-name { font-size: max(0.6rem, min(var(--large), (100cqw - var(--beside)) / (var(--ems, 10) * var(--title-em, 1)))); }
+  .select-room .select-specials { grid-template-columns: repeat(3, auto); justify-content: space-between; font-size: min(0.95rem, (100cqw - 5.9rem) / (var(--moves, 30) * var(--label-em, 1))); white-space: nowrap; }
+  .select-room .select-dress { gap: var(--sg); } .select-room .swatch { width: var(--sw); }
+  .select-sheet > div:first-child { grid-area: name; } .select-quote { grid-area: motto; } .select-text2 { grid-area: text; align-self: start; } .select-sheet > dl { grid-area: stats; } .select-specials { grid-area: moves; } .select-dress { grid-area: dress; }
+}
+@container column (31.125rem <= width < 42rem) { .select-column > * { --full: 20.3rem; --near: 17.2rem; --tight: 14.5rem; --least: 8.1rem; } }
+@container column (width >= 42rem) { .select-column > * { --full: 17.6rem; --near: 14.6rem; --tight: 11.9rem; --least: 6.8rem; } }
+@container room (width >= 42rem) { .select-room .select-sheet > dl { grid-template-columns: repeat(4, minmax(0, 14rem)); justify-content: space-between; } }
+/* the outfits move up beside the motto */
+@container room ((width < 31.125rem) and (height < 24rem)) or ((31.125rem <= width < 42rem) and (height < 20.3rem)) or ((width >= 42rem) and (height < 17.6rem)) {
+  .select-room .select-sheet { grid-template: 'name name' auto 'motto dress' auto 'text text' 1fr 'stats stats' auto 'moves moves' auto / minmax(0, 1fr) auto; row-gap: 0.5rem; padding: 0.75rem; }
+  .select-room .select-quote { font-size: 0.88rem; line-height: 1.2; }
+  .select-room .select-dress .label { display: none; }
+}
+/* the motto goes, the outfits stand beside the name */
+@container room ((width < 31.125rem) and (height < 21rem)) or ((31.125rem <= width < 42rem) and (height < 17.2rem)) or ((width >= 42rem) and (height < 14.6rem)) {
+  .select-room .select-sheet { --beside: calc(var(--outfits, 3) * (var(--sw) + var(--sg)) + 8.9rem); grid-template: 'name dress' auto 'text text' 1fr 'stats stats' auto 'moves moves' auto / minmax(0, 1fr) auto; row-gap: 0.45rem; }
+  .select-room .select-sheet > div:first-child { flex-wrap: nowrap; justify-content: flex-start; column-gap: 0.9rem; }
+  .select-room .select-name { min-width: 0; margin-block: -0.24em -0.14em; padding: 0.24em 0.12em 0.14em 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .select-room :is(.select-quote, .select-kbd) { display: none; }
+}
+/* then the rule for bosses, the text, the moves (they are behind "Techniken" as well) */
+@container room ((width < 31.125rem) and (height < 18.3rem)) or ((31.125rem <= width < 42rem) and (height < 14.5rem)) or ((width >= 42rem) and (height < 11.9rem)) { .select-room .select-rule { display: none; } }
+@container room ((width < 31.125rem) and (height < 15.5rem)) or ((31.125rem <= width < 42rem) and (height < 13rem)) or ((width >= 42rem) and (height < 10.4rem)) {
+  .select-room .select-sheet { grid-template: 'name dress' auto 'stats stats' 1fr 'moves moves' auto / minmax(0, 1fr) auto; }
+  .select-room .select-text2 { display: none; }
+}
+@container room ((width < 31.125rem) and (height < 12.5rem)) or ((31.125rem <= width < 42rem) and (height < 10rem)) or ((width >= 42rem) and (height < 8.7rem)) {
+  .select-room .select-sheet { grid-template: 'name dress' auto 'stats stats' 1fr / minmax(0, 1fr) auto; }
+  .select-room .select-specials { display: none; }
+}
+/* narrow windows */
+@container room (width < 31.125rem) { .select-room .select-specials { font-size: min(0.8rem, (100cqw - 5.1rem) / (var(--words, 20) * var(--label-em, 1))); column-gap: 0.6rem; white-space: normal; } }
+@container room (width < 31.125rem) and (height < 21rem) { .select-room .select-sheet { --sw: 34px; --sg: 6px; --large: 1.35rem; } }
+/* very narrow ones: beside the outfits next to nothing would be left for the name, they get a line of their own */
+@container column (width < 25.5rem) { .select-column > * { --near: 24rem; --tight: 20.5rem; --least: 11.6rem; } }
+@container room (width < 25.5rem) { .select-room .select-sheet > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; } }
+@container room (width < 25.5rem) and (10.35rem <= height < 24rem) {
+  .select-room .select-sheet { --beside: 8.9rem; grid-template: 'name' auto 'dress' auto 'text' 1fr 'stats' auto 'moves' auto / 100%; row-gap: 0.45rem; }
+  .select-room :is(.select-quote, .select-kbd, .select-rule) { display: none; }
+}
+@container room (width < 25.5rem) and (10.35rem <= height < 20.5rem) {
+  .select-room .select-sheet { grid-template: 'name' auto 'dress' auto 'stats' 1fr 'moves' auto / 100%; }
+  .select-room .select-text2 { display: none; }
+}
+@container room (width < 25.5rem) and (10.35rem <= height < 15.1rem) {
+  .select-room .select-sheet { grid-template: 'name' auto 'dress' auto 'stats' 1fr / 100%; }
+  .select-room .select-specials { display: none; }
+}
+@container room (width < 25.5rem) and (10.35rem <= height < 11.6rem) { .select-room .select-sheet { row-gap: 0.3rem; padding-block: 0.45rem; } .select-room .swatch { height: 26px; } }
+@media (max-height: 480px), (max-height: 620px) and (max-aspect-ratio: 11/10) { .select-text2, .select-specials { display: none; } .select-sheet { padding: 0.55rem 0.8rem; gap: 0.45rem; } .tile { aspect-ratio: 16 / 9; } }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
   .tiles { gap: 4px; }
   .tile { aspect-ratio: auto; height: clamp(2.15rem, 11vh, 3.4rem); }
@@ -286,7 +365,7 @@ button, input, select { font: inherit; color: inherit; }
 /* loading card: side by side, on upright screens one above the other */
 .vs-half { position: absolute; overflow: hidden; }
 .vs-half img { position: absolute; bottom: 0; height: 92%; max-width: none; }
-.vs-mark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: clamp(4rem, min(24vh, 30vw), 12rem); filter: drop-shadow(0 6px 20px #000); }
+.vs-mark { position: absolute; top: 50%; left: 50%; padding-block: 0; margin-block: 0; transform: translate(-50%, -50%); font-size: clamp(4rem, min(24vh, 30vw), 12rem); filter: drop-shadow(0 6px 20px #000); }
 @media (min-aspect-ratio: 11/10) {
   .vs-half { inset-block: 0; width: 56%; }
   .vs-half[data-side='0'] { left: 0; clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); } .vs-half[data-side='0'] img { left: 4%; }
@@ -297,17 +376,18 @@ button, input, select { font: inherit; color: inherit; }
   .vs-half[data-side='0'] { top: 0; clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%); } .vs-half[data-side='0'] img { left: -6%; }
   .vs-half[data-side='1'] { top: 39.5%; clip-path: polygon(0 16%, 100% 0, 100% 100%, 0 100%); } .vs-half[data-side='1'] img { right: -6%; }
   .vs-mark { top: 43.2%; }
-  /* style, moves and outfits share the first line and are always there; the rest follows where there is room for it */
+  /* moves and outfits share the first line, for the name stands right above the tiles. Below them the values are always there; the rest follows where there is room for it */
   .select-sheet { flex-flow: row wrap; align-items: center; min-height: 3.2rem; padding-block: 0.4rem; }
   .select-sheet > div:first-child { flex: 1 1 auto; justify-content: flex-start; } .select-sheet > div:last-child { flex: none; }
-  .select-sheet > p, .select-sheet > dl, .select-sheet > ul { order: 1; flex: 0 0 100%; }
+  .select-sheet .select-name { display: none; }
+  .select-sheet > p, .select-sheet > dl, .select-sheet > ul { order: 1; flex: 0 0 100%; } .select-sheet > p { order: 2; } .select-sheet > ul { order: 3; }
   .select-foot .seg { flex-wrap: nowrap; width: 100%; }
   .select-foot .seg button { flex: 1; padding-inline: 0.2em; font-size: clamp(0.72rem, 3.4vw, 1.05rem); }
 }
 .arena-cards { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(6.2rem, 11.5vw, 11rem); gap: 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 3px; }
 .arena-card { position: relative; aspect-ratio: 16 / 10; overflow: hidden; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); background: #14161b; }
 .arena-card img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.7) saturate(0.75); transition: filter 0.15s; }
-.arena-card .title { position: absolute; inset: auto 0 0 0; padding: 0.8em 0.7em 0.35em; font-size: clamp(0.68rem, 1.1vw, 1.05rem); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 65%); }
+.arena-card .title { position: absolute; inset: auto 0 0 0; padding: 0.8em 0.3em 0.35em; font-size: clamp(min(0.68rem, 0.6rem / var(--title-em, 1)), 1.1vw, 1.05rem); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 65%); }
 .arena-card[aria-pressed='true'] img { filter: none; }
 @media (hover: hover) { .arena-card:hover img { filter: none; } }
 .arena-card[aria-pressed='true']::after, .arena-card:is(:focus-visible, [data-pad] :focus)::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; }
@@ -341,27 +421,30 @@ button, input, select { font: inherit; color: inherit; }
 .select-head { position: relative; display: flex; align-items: flex-start; gap: 1rem; padding: 0.7rem 1.25rem 0.2rem; }
 .select-logo { width: min(13rem, 30vw, 22vh); filter: drop-shadow(0 10px 26px rgb(0 0 0 / .9)); }
 .select-banner { position: absolute; left: 50%; top: 0.55rem; translate: -50% 0; min-width: min(34rem, 52vw); padding: 0.35em 2.2em 0.42em; text-align: center; clip-path: polygon(1.4em 0, 100% 0, calc(100% - 1.4em) 100%, 0 100%); background: repeating-linear-gradient(115deg, rgb(255 255 255 / .05) 0 2px, transparent 2px 7px), radial-gradient(ellipse 90% 130% at 50% 0%, rgb(255 92 92 / .55), transparent 62%), linear-gradient(180deg, #e81123, #a30417 55%, #5f020c); box-shadow: inset 0 3px 0 #ffe28a, inset 0 -2px 0 #dba945; }
-.select-banner span { display: block; text-align: center; color: #fff9ec; font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed',system-ui,sans-serif; font-size: clamp(1.1rem, min(3.2vw,5.5vh), 2.4rem); font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; text-shadow: 0 2px 2px rgb(0 0 0 / .73); white-space: nowrap; }
+.select-banner span { display: block; text-align: center; color: #fff9ec; font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; font-size: clamp(1.1rem, min(3.2vw,5.5vh), 2.4rem); font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; text-shadow: 0 2px 2px rgb(0 0 0 / .73); white-space: nowrap; }
 .select-who { margin-left: auto; padding-top: 0.6rem; color: rgb(235 228 211 / .8); text-shadow: 0 2px 8px #000; }
 .tile { border: 1px solid rgb(243 199 95 / .35); }
 .tile[data-active='true']::after, .tile:is(:focus-visible, [data-pad] :focus)::after { border: 3px solid #ffd76a; border-bottom-width: 5px; box-shadow: inset 0 0 24px rgb(255 120 40 / .55), 0 0 18px rgb(255 90 40 / .65); }
-.tile .title { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed',system-ui,sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; background: linear-gradient(180deg, transparent, rgb(5 6 9 / .95) 55%); border-top: 1px solid rgb(243 199 95 / .4); }
-.tile-tag { position: absolute; top: 0; z-index: 2; padding: 0.05em 0.7em 0.12em; font-family: 'Arial Narrow',sans-serif; font-weight: 850; font-style: italic; color: #fff; }
+.tile .title { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; background: linear-gradient(180deg, rgb(5 6 9 / .65), rgb(5 6 9 / .95) 50%); border-top: 1px solid rgb(243 199 95 / .4); }
+.tile-tag { position: absolute; top: 0; z-index: 2; padding: 0.05em 0.7em 0.12em; font-family: 'Arial Narrow','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; color: #fff; }
+.tile-tag { font-size: min(1em, 12cqw); } .tile-tag.tile-p1 { padding-left: 11px; } /* on small tiles the mark would cover the name */
+@media (max-height: 480px), (max-width: 520px) { .tile:is([data-active='true'], :focus-visible, [data-pad] :focus)::after { border-width: 2px 2px 4px; } }
 .tile-p1 { left: 0; background: var(--color-signal); clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%); }
 .tile-p2 { right: 0; background: #b8860b; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
 .tile-boss { z-index: 2; text-transform: uppercase; font-style: italic; }
 .select-info { background: repeating-linear-gradient(115deg, rgb(255 255 255 / .03) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgb(24 27 34 / .96), rgb(10 11 15 / .97)); border: 1px solid rgb(243 199 95 / .45); border-top: 2px solid #f3c75f; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 14px) 100%, 0 100%); }
-.select-name { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed',sans-serif; font-weight: 850; font-style: italic; text-transform: uppercase; font-size: clamp(1.2rem, 2.4vw, 1.9rem); color: #fff9ec; }
+.select-name { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; text-transform: uppercase; font-size: clamp(1.2rem, 2.4vw, 1.9rem); color: #fff9ec; }
 .select-quote { color: rgb(235 228 211 / .85); font-style: italic; }
 .select-kbd { display: inline-grid; place-items: center; min-width: 1.7em; padding: 0.08em 0.35em; border: 1px solid rgb(243 199 95 / .6); background: rgb(255 255 255 / .08); color: #f8ebdf; font: inherit; font-size: .82em; }
+@media (hover: none) and (pointer: coarse) { .select-kbd { display: none; } } /* no keyboard, no key caps */
 .select-foot { padding: 0.35rem 1.25rem calc(var(--safe-b) + 0.4rem); }
-.select-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; background: repeating-linear-gradient(115deg, rgb(255 255 255 / .035) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgb(38 40 48 / .94), rgb(10 11 15 / .97) 55%, rgb(20 21 27 / .95)); border-top: 2px solid #f3c75f; border-bottom: 2px solid #dba945; box-shadow: 0 -4px 26px rgb(243 199 95 / .2); }
-.select-act { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6em; min-height: clamp(46px, 5vw, 68px); padding: 6px 4px; text-align: center; color: #f8ebdf; font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed',sans-serif; font-size: clamp(.8rem, min(1.7vw,3.4vh), 1.4rem); font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; text-shadow: 0 2px 2px rgb(0 0 0 / .73); }
+.select-actions { display: grid; grid-template-columns: 1.6fr 1fr 1fr; background: repeating-linear-gradient(115deg, rgb(255 255 255 / .035) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgb(38 40 48 / .94), rgb(10 11 15 / .97) 55%, rgb(20 21 27 / .95)); border-top: 2px solid #f3c75f; border-bottom: 2px solid #dba945; box-shadow: 0 -4px 26px rgb(243 199 95 / .2); }
+.select-act { position: relative; display: flex; align-items: center; justify-content: center; gap: 0.6em; min-height: clamp(46px, 5vw, 68px); padding: 6px 4px; text-align: center; color: #f8ebdf; font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',sans-serif; font-size: clamp(.8rem, min(1.7vw,3.4vh), 1.4rem); font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; text-shadow: 0 2px 2px rgb(0 0 0 / .73); }
 .select-act + .select-act::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: linear-gradient(180deg, rgb(243 199 95 / .65), rgb(243 199 95 / .28) 50%, rgb(243 199 95 / .65)); }
 .select-act-fight { background: repeating-linear-gradient(115deg, rgb(255 255 255 / .05) 0 2px, transparent 2px 7px), radial-gradient(ellipse 90% 130% at 50% 0%, rgb(255 92 92 / .6), transparent 62%), linear-gradient(180deg, #e81123, #b00518 45%, #6d020d); box-shadow: inset 0 3px 0 #ffe28a, inset 0 -2px 0 #dba945, inset 0 0 26px rgb(255 20 45 / .5); color: #fff9ec; }
 .select-act:is(:focus-visible, [data-pad] :focus) { outline: 2px solid #ffd76a; outline-offset: -2px; }
 .select-hints { justify-content: flex-end; margin-top: 0.3rem; }
-@media (max-aspect-ratio: 11/10) { .select-banner { min-width: 62vw; top: 3.2rem; } .select-logo { width: min(10rem, 44vw); } .select-actions { grid-template-columns: 1fr 1fr; } .select-act:nth-child(n+3) { box-shadow: inset 0 1px 0 rgb(243 199 95 / .35); } }
+@media (max-aspect-ratio: 11/10) { .select-banner { min-width: 62vw; top: 3.2rem; } .select-logo { width: min(10rem, 44vw); } }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
   .select-head { padding: 0.25rem 0.8rem 0; }
   .select-logo { width: min(8rem, 24vw, 14vh); }
@@ -382,17 +465,25 @@ button, input, select { font: inherit; color: inherit; }
   .card-stamp { font-size: 0.85rem; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .tile { --size: 0.6rem; }
   /* the font of the game itself: Windows answers "Arial Narrow" in this weight with the wide Arial Black */
-  .tile .title { font-family: var(--font-cond); font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
+  .tile .title { font-family: var(--font-cond); }
   .select-sheet { flex-wrap: wrap; }
   .swatch { width: 30px; height: 20px; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
   .select-head { min-height: 2.5rem; }
   .select-sheet { flex-wrap: nowrap; overflow: hidden; }
-  .select-sheet .label:has(.select-kbd) { display: none; }
+  .select-sheet .select-kbd { display: none; }
   .select-name { font-size: 1rem; white-space: nowrap; }
-  .swatch { width: 26px; height: 18px; }
+  .swatch { width: 32px; height: 24px; }
+}
+/* name, moves and outfits share one line here: the name gives way to the others, and where next to nothing would be left for it, it only stands beside the figure */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) {
+  .select-column { container: column / inline-size; }
+  .select-sheet > div { flex: none; }
+  .select-sheet .select-name { font-size: min(clamp(1.05rem, 2.5vw, 1.35rem), (100cqw - var(--outfits, 3) * 40px - var(--tech, 6) * 0.95rem * var(--label-em, 1) - 2.2rem) / (var(--ems, 10) * var(--title-em, 1))); }
+  @container column (width < 23rem) { .select-sheet .select-name { display: none; } }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) { .select-head { min-height: 0; } }
 @media (max-height: 380px) and (min-aspect-ratio: 11/10) { .select-banner { display: none; } }
@@ -402,7 +493,6 @@ button, input, select { font: inherit; color: inherit; }
   .tile { aspect-ratio: 5 / 3; }
 }
 @media (max-aspect-ratio: 11/10) {
-  .select-actions { grid-template-columns: 1.3fr 1fr 1fr 1fr; }
   .select-act { min-height: 42px; font-size: 0.78rem; }
   .select-act .select-kbd { display: none; }
   .select-hints { display: none; }
@@ -413,27 +503,77 @@ button, input, select { font: inherit; color: inherit; }
   .select-sheet { min-height: 10rem; }
   .tile { aspect-ratio: 2 / 1; }
 }
+@media (max-aspect-ratio: 11/10) and (min-height: 700px) { .tile { aspect-ratio: 3 / 2; } }
+@media (max-aspect-ratio: 11/10) and (min-width: 640px) { .tile { aspect-ratio: 16 / 9; } }
 /* banner sits in reserved head space, never over the portrait grid */
 .select-head { min-height: clamp(3.8rem, 10vh, 5.4rem); }
 .select-banner { top: 0.4rem; }
+@media (min-height: 480.1px) and (max-height: 800px) and (min-aspect-ratio: 11/10) { .select-banner span { line-height: 1.2; } } /* on low windows it reached into the tiles */
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) { .select-head { min-height: 0; } }
 @media (max-aspect-ratio: 11/10) { .select-head { min-height: 6.2rem; } .select-banner { top: 3.4rem; } }
 @media (max-aspect-ratio: 11/10) { .select-head { min-height: 5.6rem; } .select-banner { top: 3rem; } .select-sheet { min-height: 9rem; } }
+/* the figures stand above the names. A tablet has room for them and for the whole sheet; in a low window it is the air around them that goes first, then the end of the sheet, which can be scrolled */
+.select-air { flex: 0 0 var(--air); }
+@media (max-aspect-ratio: 11/10) and (min-width: 560px) {
+  .select-screen > div:nth-of-type(1) { padding-top: 0 !important; }
+  .select-air { flex: 0 1000 calc(var(--air) + 6vh); }
+  .select-sheet { flex-basis: 19.1rem; }
+}
+@media (max-aspect-ratio: 11/10) and (min-width: 640px) { .select-sheet { flex-basis: 16.2rem; } }
+@media (max-aspect-ratio: 11/10) and (min-width: 720px) { .select-sheet { flex-basis: 13.6rem; } }
+@media (max-aspect-ratio: 11/10) and (min-width: 560px) and (max-height: 760px), (max-aspect-ratio: 11/10) and (max-height: 480px) { .select-sheet { min-height: 6.5rem; } .tile { aspect-ratio: 2 / 1; } }
 @media (max-aspect-ratio: 11/10) {
   /* the font of the game itself: Windows answers "Arial Narrow" in this weight with the wide Arial Black */
-  .tile .title { font-family: var(--font-cond); font-size: 0.6rem; padding-inline: 0; letter-spacing: -0.02em; }
+  .tile .title { font-family: var(--font-cond); }
   .title.select-name { font-family: var(--font-cond); }
   .card { max-width: 46vw; }
+  .card:only-child { max-width: 72vw; }
   .card > .title { font-size: clamp(1rem, 5.2vw, 1.5rem); overflow-wrap: anywhere; }
 }
 @media (max-height: 480px), (max-aspect-ratio: 11/10) { .card > .title, .card > .label:last-child, .card::before { animation: none; } }
+/* Letters set larger in the browser: --spacing and rem grow with them, and the air, the title and the hints took the room the values need. In these queries px is the window and em the letters of the browser:
+   at the usual 16 px the two limits exclude each other, so nothing here applies. The names and values stay large; what frames them keeps the size it has at 100 %, and what still does not fit is scrolled */
+@media (min-height: 480.1px) and (max-height: 30em) and (min-aspect-ratio: 11/10) {
+  .select-screen { --spacing: 4px; }
+  .select-head { min-height: max(60px, 10vh); padding: 10px 20px 3px; }
+  .select-banner { top: 6px; font-size: 15px; }
+  .select-foot { padding: 5px 20px 6px; }
+  .select-hints { flex-wrap: nowrap; gap: 5px 1.5vw; margin-top: 4px; font-size: min(0.82rem, 1.55vw); }
+  .select-screen .card > .label { font-size: min(1rem, 1.7vw); }
+  .select-screen .card-stamp { font-size: min(1.9rem, 2vw); }
+  .select-screen .blink { font-size: min(0.9rem, 1.6vw); }
+  .select-screen .tile-boss, .select-screen .tile-tag { font-size: 11px; }
+  .select-room .select-sheet { padding-block: 9px; }
+}
+@media (min-height: 360.1px) and (max-height: 480px) and (max-height: 22.5em) and (min-aspect-ratio: 11/10) {
+  .select-screen { --spacing: 4px; }
+  .select-head { padding: 4px 13px 0; } .select-banner { font-size: 15px; } .select-banner span { font-size: 4.5vh; }
+  .select-foot { padding: 3px 13px calc(var(--safe-b) + 4px); }
+  .select-screen .tile { height: 11vh; }
+  .select-screen .card > .title { font-size: 2.6vw; }
+  .select-screen .card > .label { font-size: min(0.72rem, 1.75vw); }
+  .select-screen > .grid:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 0.45fr) minmax(0, 1fr); }
+  .select-screen .tile-boss, .select-screen .tile-tag { font-size: 10px; }
+  .select-screen .card-stamp { font-size: min(0.85rem, 2vw); }
+  .select-screen .blink { font-size: min(0.9rem, 1.75vw); }
+}
+@media (min-width: 360.1px) and (max-width: 22.5em) and (max-aspect-ratio: 11/10) {
+  .select-screen { --spacing: 4px; }
+  .select-head { min-height: 90px; padding: 11px 20px 3px; } .select-banner { top: 48px; font-size: 15px; } .select-banner span { font-size: 5.6vw; }
+  .select-foot { padding-inline: 20px; }
+  .select-foot .seg button { padding-inline: 0.1em; font-size: min(0.72rem, 3.9vw); }
+  .select-air { flex-shrink: 1000; }
+  .select-screen .card > .title { font-size: 5.2vw; }
+  .select-screen .card > .label { font-size: min(1rem, 4.4vw); }
+  .select-screen .card-stamp { font-size: min(1rem, 5vw); }
+}
 
 /* style harmonization: every screen in main-menu language (carbon/gold/red, Vorlage font) */
 .title, .label { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; }
 .sheet { background: linear-gradient(180deg, rgb(20 22 28/.96), rgb(10 11 15/.97)); border: 1px solid rgb(243 199 95/.35); border-top: 2px solid rgb(243 199 95/.7); box-shadow: 0 18px 50px rgb(0 0 0/.55); }
 .agenda-row { background: linear-gradient(180deg, rgb(24 26 33/.92), rgb(12 13 18/.94)); border: 1px solid rgb(243 199 95/.22); }
 .agenda-row:hover, .agenda-row:focus-visible, .agenda-row[aria-selected='true'] { border-color: rgb(243 199 95/.8); background: linear-gradient(180deg, rgb(122 16 24/.92), rgb(74 8 14/.95)); }
-.btn { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed',sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; }
+.btn { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; }
 .seg button[aria-pressed='true'] { background: linear-gradient(180deg,#b91c28,#7a1018); color: #fff9ec; }
 .arena-card { border: 1px solid rgb(243 199 95/.3); }
 .arena-card:hover, .arena-card:focus-visible { border-color: rgb(243 199 95/.9); }

@@ -27,7 +27,7 @@ export function FeedbackScreen() {
                 {CATS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={cat === id} aria-pressed={cat === id} onClick={() => setCat(id)}>{id === 'like' ? '❤️ ' : ''}{t(name)}</button>)}
               </div>
               <textarea className="mt-4 w-full bg-ink/70 p-3" rows={5} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Schreib kurz, was Du meinst …')} aria-label={t('Nachricht')} />
-              <p className="mt-2 text-sm text-mute">{t('Ohne Konto und ohne Namen. Bitte keine persönlichen Daten.')}</p>
+              <p className="mt-2 text-sm text-mute">{t('Ohne Konto und ohne Namen. Bitte keine persönlichen Daten.')} {t('Gespeichert werden Text, Kategorie, Sprache, Spielversion und Zeit, bis der Betreiber die Nachricht löscht.')}</p>
               {state === 'error' && <p className="mt-2 text-signal">{t('Senden fehlgeschlagen. Bitte später erneut versuchen.')}</p>}
               <button type="button" className="btn btn-red mt-4" disabled={state === 'busy' || (cat !== 'like' && text.trim().length < 3)} onClick={() => void submit()}>{t('Senden')}</button>
             </>}
@@ -38,8 +38,8 @@ export function FeedbackScreen() {
             {mine.map((i) => (
               <div key={i.id} className="mt-3 border-t border-edge pt-3">
                 <p className="label text-gold">{new Date(i.at).toLocaleString()} · {t(i.status === 'done' ? 'Erledigt' : i.status === 'doing' ? 'In Arbeit' : 'Neu')}</p>
-                <p className="mt-1 whitespace-pre-wrap">{i.text || '❤️'}</p>
-                {i.reply && <p className="mt-2 border-l-2 border-gold pl-3"><b>{t('Antwort')}:</b> {i.reply}</p>}
+                <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{i.text || '❤️'}</p>
+                {i.reply && <p className="mt-2 border-l-2 border-gold pl-3 whitespace-pre-wrap wrap-anywhere"><b>{t('Antwort')}:</b> {i.reply}</p>}
               </div>
             ))}
           </div>

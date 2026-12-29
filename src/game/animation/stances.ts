@@ -1,5 +1,5 @@
 import type { CharacterConfig } from '@/game/characters/types';
-import { makePose, P, type Pose, type PosePatch } from './pose';
+import { makePose, P, patch, type Pose, type PosePatch } from './pose';
 
 /** The four schools of fighting, and the stance every figure has made out of its own. */
 export type StanceId = 'guard' | 'palm' | 'loose' | 'low';
@@ -117,6 +117,10 @@ export const STANCES: Record<string, Pose> = {
   guard: makePose(GUARD), palm: makePose(PALM), loose: makePose(LOOSE), low: makePose(LOW),
   ...Object.fromEntries(Object.entries(OWN).map(([id, o]) => [id, makePose(o.pose)])),
 };
+/** The same stances with straight wrists: hands that are held at a slant for a lozenge are not in a fist, a guard or a fall. */
+const STRAIGHT: Record<string, Pose> = Object.fromEntries(Object.entries(STANCES).map(([id, p]) => [id, patch(p, { lSide: 0, rSide: 0 })]));
+/** What a clip is drawn on: what it leaves out stays as it is in the stance. */
+export const basis = (stance: string, id = ''): Pose => (id === 'raute' ? STANCES : STRAIGHT)[stance];
 /** Name of the stance a figure fights in: its own, or the one of its school. */
 export const stanceOf = (c: Pick<CharacterConfig, 'id' | 'stance'>): string => (c.id in OWN ? c.id : c.stance);
 

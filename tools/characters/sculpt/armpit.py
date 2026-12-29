@@ -44,6 +44,9 @@ def loops(P, F, a, u, h):
             todo.discard(x); y = next((y for y in nxt.get(x, []) if y in todo or y == way[0]), None)
             if y is None or y == way[0]: break
             way.append(y); x = y
+        # a line that began on a sliver beside it comes back to its second or third point: closed all the same
+        i = next((way.index(q) for q in nxt.get(x, []) if q in way[1:4]), 0) if y is None else 0
+        if i: way, y = way[i:], way[i]
         out.append((np.array([at[e] for e in way]), y is not None))
     return out
 

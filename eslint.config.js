@@ -13,6 +13,6 @@ export default tseslint.config(
   // the game knows nothing of its menus, and the rules of a fight or of walking know nothing of graphics either: they also have to run on a server
   { files: ['src/{game,world}/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: UI }] } },
   { files: ['src/game/combat/**/*.ts', 'src/world/core/**/*.ts'], rules: { 'no-restricted-imports': ['error', { patterns: [...UI, 'three', 'three/*', '@/store/*', '@/services/*'] }] } },
-  { files: ['tools/**/*.mjs', 'tests/**/*.ts', '*.config.{js,ts}', 'server/**/*.js'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['tools/**/*.mjs', 'tests/**/*.ts', '*.config.{js,ts}', 'server/**/*.{js,mjs}'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }], '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }], 'no-empty': ['error', { allowEmptyCatch: true }] } },
 );

@@ -1,6 +1,6 @@
 {
   "name": "political-kombat",
-  "version": "0.7.9",
+  "version": "0.8.4",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,9 +16,9 @@
     "test:e2e": "playwright test --trace off",
     "check": "npm run lint && npm run test && npm run build",
     "assets:previews": "node tools/render-previews.mjs",
-    "assets:icons": "node tools/render-icons.mjs",
     "assets:sounds": "node tools/render-sounds.mjs",
     "assets:figures": "node tools/characters/finish.mjs",
+    "assets:touch": "node tools/characters/touch.mjs",
     "check:motion": "node tools/check-motion.mjs",
     "record": "node tools/record.mjs",
     "balance": "node tools/balance.mjs"
@@ -52,5 +52,10 @@
     "vitest": "^5.1.2",
     "workbox-build": "^7.4.1",
     "workbox-window": "^7.4.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.17"
+    }
   }
 }

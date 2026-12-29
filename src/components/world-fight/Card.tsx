@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
-import { enableMenuNav, setBack } from '@/app/menuNav';
+import { addBack, enableMenuNav } from '@/app/menuNav';
 import { getCharacter } from '@/game/characters/roster';
 import { useT } from '@/hooks/useT';
 import { portraitUrl } from '@/services/media';
@@ -16,11 +16,11 @@ export function Card({ id, fighter, grey, title, onBack, children, choice, actio
       // the world would hear the same key after the card is gone, and leave
       e.preventDefault(); e.stopImmediatePropagation();
       if (!e.repeat) back.current();
-    };
-    enableMenuNav(true); setBack(() => back.current()); addEventListener('keydown', key, true);
+    }, stop = addBack({ fn: () => back.current() });
+    enableMenuNav(true); addEventListener('keydown', key, true);
     // with a controller the menus choose the first button, and do not listen to it for a moment: it may still be pressed from the fight
     if (document.documentElement.hasAttribute('data-pad')) old?.blur(); else box.current!.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
-    return () => { enableMenuNav(false); setBack(null); removeEventListener('keydown', key, true); };
+    return () => { enableMenuNav(false); stop(); removeEventListener('keydown', key, true); };
   }, []);
   return (
     <div className="absolute inset-0 z-40 grid items-end justify-items-center bg-[linear-gradient(180deg,transparent,rgb(8_9_12/0.8)_75%)] p-3 pb-[calc(var(--safe-b)+0.8rem)]" data-modal="" data-testid={id} role="dialog" aria-modal="true" aria-label={t(title)}>

@@ -75,14 +75,15 @@ describe('hands', () => {
 
   it('bend every finger for itself and never put one into another, whatever they change into and how fast', () => {
     const f = openFigure(ROSTER.find((c) => c.id === 'scholz')!), g = openFigure(ROSTER.find((c) => c.id === 'weidel')!), names = Object.keys(SHAPES) as (keyof typeof SHAPES)[];
-    const all: [number, string][] = [];
+    const all: [number, string][] = []; let turn = 0;
     for (const fig of [f, g]) for (const s of SIDES) {
       const parts = partsOf(fig, s), p = stand();
       for (const n of names) { fig.rig.settle(); fig.rig.apply(set(p, s, SHAPES[n]), 0); const [d, who] = pressed(fig, parts, s); all.push([d, `${n} ${s} ${who}`]); }
       if (fig === g && s === 'r') continue;
-      for (const a of names) for (const b of names) if (a !== b) for (const frames of [3, 10]) {
+      for (const a of names) for (const b of names) if (a !== b) for (const frames of [3, 10]) for (let n = a === 'pinch' && b === 'point' ? 24 : 1; n > 0; n--) {
         const from = set(stand(), s, SHAPES[a]), to = set(stand(), s, SHAPES[b]);
-        fig.rig.settle(); for (let i = 0; i < 3; i++) fig.rig.apply(from, 1 / 60);
+        // fingers are never quite still: every change begins at another moment of that, and the one in which the hand closes around the thumb at many
+        fig.rig.settle(); fig.rig.arms.fingers.tick((turn++ * 1.37) % 60); for (let i = 0; i < 3; i++) fig.rig.apply(from, 1 / 60);
         for (let i = 1; i <= 26; i++) {
           const k = Math.min(1, i / frames), e = k * k * (3 - 2 * k);
           for (let c = 0; c < p.length; c++) p[c] = from[c] + (to[c] - from[c]) * e;

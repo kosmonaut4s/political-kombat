@@ -1,10 +1,11 @@
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { ultimate, ULTIMATES } from '@/game/characters/ultimates';
 import { Btn, type MatchState } from '@/game/combat/types';
 import { AZURE, GOLD, GREEN, LAVA } from '@/game/effects/skills/given';
-import type { Anchors } from '@/game/effects/skills/look';
+import { Track } from '@/game/effects/skills/brush';
+import type { Act, Anchors } from '@/game/effects/skills/look';
 import { LOOKS, lookOf } from '@/game/effects/skills/looks';
 import { WORLD_IDS, WORLD_MOVES, type WorldMoveId } from '@/game/effects/world/moves';
 import { rng } from '@/game/effects/skills/noise';
@@ -258,6 +259,22 @@ describe('the eight skills of the effect lab', () => {
       if (met >= 0) cross = Math.max(cross, things(burst, 'block').length);
     }, { gap: 0.95 });
     expect(paper).toBeGreaterThan(5); expect(met).toBeGreaterThan(0); expect(cross, 'strokes of the cross').toBe(2);
+  });
+});
+
+describe('the closing words', () => {
+  const films = CHARACTER_IDS.map(getCharacter).flatMap((c) => c.finishers.filter((f) => LOOKS[f.look].world).map((f) => [c.id, f.name, f.look] as const));
+  it('some of them gather an effect of the lab', () => { expect(films.length).toBeGreaterThan(1); });
+  it.each(films)('%s, %s: cut short before the blow, the film takes along what was gathering for it', (id, _name, look) => {
+    const st = new Stage(puppet(id), puppet(FOE(id)), 2), e = new Easel(st), now = st.tick(0, 0), camera = new PerspectiveCamera(30, 16 / 9), { world } = e.skills;
+    e.paint(now);
+    const [me, foe] = e.actors, c: Act = { a: me.at, foe: foe.at, c: GOLD, dir: 1, p: 0, since: -999, x: 0, f: 0, dt: 1 / 60, trail: new Track() };
+    const show = (pictures: number, film: boolean) => { for (let i = 0; i < pictures; i++) { if (film) { c.f++; c.p = Math.min(1, c.f / 92); c.since = c.f - 92; } e.marks = []; e.skills.update(camera, now.s, now.s, 1, 1 / 60, e.actors, false, film ? { look: LOOKS[look], c } : null); } return e.marks.filter((m) => m.lab).length; };
+    expect(show(70, true), 'it gathers').toBeGreaterThan(0);
+    show(15, false); expect(show(1, false), 'left at the side of the winner').toBe(0); expect(world.busy).toBe(false);
+    // a blow that has landed dies away in its own time
+    c.f = 0; show(92, true); e.skills.strike(LOOKS[look], foe.at.chest.x, foe.at.chest.y, 1, 1, '#ffffff', foe.at, me.at); show(2, true);
+    show(15, false); expect(show(1, false), 'the blow is still seen').toBeGreaterThan(0); show(240, false); expect(world.busy).toBe(false);
   });
 });
 

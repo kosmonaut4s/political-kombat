@@ -4,7 +4,7 @@
   "w": 640,
   "h": 800,
   "ry": 0.3,
-  "x": 0.03,
+  "x": 0.0,
   "span": 0.97,
   "top": 0.045,
   "face": {
@@ -44,7 +44,7 @@
   "w": 640,
   "h": 800,
   "ry": 0.34,
-  "x": 0.04,
+  "x": 0.065,
   "span": 0.95,
   "top": 0.05,
   "face": {
@@ -65,7 +65,7 @@
   },
   "clip": "sleeves",
   "f": 40,
-  "x": 0.05
+  "x": 0.02
  },
  "portrait_baerbock": {
   "id": "baerbock",
@@ -101,7 +101,8 @@
    "lsFw": 0,
    "rsUp": 0,
    "rsFw": 0
-  }
+  },
+  "x": 0.045
  },
  "portrait_weidel": {
   "id": "weidel",
@@ -150,7 +151,7 @@
   "w": 640,
   "h": 800,
   "ry": 0.34,
-  "x": 0.03,
+  "x": 0.0,
   "span": 0.95,
   "top": 0.04,
   "face": {
@@ -164,7 +165,7 @@
   "w": 640,
   "h": 800,
   "ry": 0.34,
-  "x": 0.02,
+  "x": 0.0,
   "span": 0.94,
   "top": 0.04,
   "face": {
@@ -241,7 +242,8 @@
    "lsFw": 0,
    "rsUp": 0,
    "rsFw": 0
-  }
+  },
+  "x": -0.035
  },
  "portrait_lauterbach": {
   "id": "lauterbach",
@@ -254,7 +256,8 @@
    "angry": 0.45
   },
   "clip": "adjust",
-  "f": 22
+  "f": 22,
+  "x": 0.07
  },
  "portrait_zelensky": {
   "id": "zelensky",
@@ -296,7 +299,7 @@
   "w": 640,
   "h": 800,
   "ry": -0.18,
-  "x": 0.02,
+  "x": -0.01,
   "span": 0.95,
   "top": 0.06,
   "face": {
@@ -304,6 +307,40 @@
   },
   "clip": "point",
   "f": 60
+ },
+ "template_male": {
+  "id": "storyhero",
+  "avatar": {
+   "body": "male"
+  },
+  "w": 320,
+  "h": 400,
+  "ry": 0.3,
+  "span": 0.8,
+  "top": 0.1,
+  "face": {
+   "smile": 0.25
+  },
+  "clip": "stand",
+  "x": 0.03
+ },
+ "template_female": {
+  "id": "storyhero",
+  "avatar": {
+   "body": "female",
+   "hair": 4,
+   "outfitColor": 1
+  },
+  "w": 320,
+  "h": 400,
+  "ry": 0.3,
+  "span": 0.8,
+  "top": 0.1,
+  "face": {
+   "smile": 0.25
+  },
+  "clip": "stand",
+  "x": 0.03
  },
  "arena_regierungsviertel": {
   "arena": "regierungsviertel",

@@ -9,7 +9,7 @@ describe('server messages', () => {
   it('accepts room and start', () => {
     const room = parseServerMessage(JSON.stringify({
       t: 'room', code: 'ABC123', side: 1, arena: 'bundestag',
-      players: [{ name: 'Papa', fighter: 'merkel', outfit: 0, ready: true, connected: true }, null],
+      players: [{ name: 'Anna', fighter: 'merkel', outfit: 0, ready: true, connected: true }, null],
     }), known);
     expect(room).toMatchObject({ t: 'room', code: 'ABC123', side: 1 });
     const start = parseServerMessage(JSON.stringify({
@@ -102,5 +102,21 @@ describe('online client', () => {
     fake.onerror?.();
     expect(onClose).toHaveBeenCalledTimes(1);
     client.close();
+  });
+  it('an attempt that was given up does not cut off the next one', async () => {
+    vi.useFakeTimers();
+    try {
+      const sockets: FakeSocket[] = [], client = new OnlineClient(() => { const s = new FakeSocket(); sockets.push(s); return s as unknown as WebSocket; });
+      const onClose = vi.fn(); client.onClose = onClose;
+      void client.connect('ws://example.invalid').catch(() => { });
+      vi.advanceTimersByTime(3000);
+      client.close();
+      const second = client.connect('ws://example.invalid');
+      sockets[1].open(); await second;
+      vi.advanceTimersByTime(12_000);
+      expect(sockets[1].readyState).toBe(1);
+      expect(onClose).not.toHaveBeenCalled();
+      client.close();
+    } finally { vi.useRealTimers(); }
   });
 });

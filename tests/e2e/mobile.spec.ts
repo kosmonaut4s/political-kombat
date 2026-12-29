@@ -1,5 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { entered, entrance, finish, hurt, live, open, put, ready, state, streetLive, world, worldLive } from './helpers';
+
+/** The touch buttons on whose middle, or halfway to the edge, something else lies. */
+const covered = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.touch [data-id]')].flatMap((e) => {
+  const b = e.getBoundingClientRect(), at = (dx: number, dy: number) => document.elementFromPoint(b.left + b.width * (0.5 + dx), b.top + b.height * (0.5 + dy));
+  const other = [[0, 0], [0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]].map(([x, y]) => at(x, y)).find((o) => !o?.closest('.touch'));
+  return other === undefined ? [] : [`${e.dataset.id}: ${other?.closest('button')?.getAttribute('aria-label') ?? other?.className ?? 'outside'}`];
+}));
 
 test('phone: a fight with touch buttons, several fingers at once', async ({ page }) => {
   const errors = await open(page);
@@ -32,10 +39,221 @@ test('phone: a fight with touch buttons, several fingers at once', async ({ page
   await touch('touchStart', [pad, { ...(await at('hp')), id: 2 }]);
   await expect.poll(async () => (await state(page)).f[1].hp).toBeLessThan(hp);
   await touch('touchEnd', []);
+
+  // the line with the combos lies in nobody's way, however the phone is held
+  await expect(page.getByTestId('combo-hints')).toBeVisible();
+  const held = page.viewportSize()!;
+  for (const [width, height] of [[844, 390], [640, 300], [390, 844], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    // it moves as soon as the page has noticed the turn, which takes a while on a slow computer
+    await expect.poll(() => page.evaluate(() => {
+      const line = document.querySelector('[data-testid=combo-hints]')!.getBoundingClientRect(), out: string[] = [];
+      if (line.left < 0 || line.right > innerWidth || line.width < 90) out.push(`von ${line.left} bis ${line.right}`);
+      for (const e of document.querySelectorAll<HTMLElement>('.touch [data-id]')) {
+        const b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        const near = Math.hypot(x - Math.max(line.left, Math.min(x, line.right)), y - Math.max(line.top, Math.min(y, line.bottom)));
+        if (near < b.width / 2) out.push(e.dataset.id!);
+      }
+      return out;
+    }), { message: `${width} × ${height}` }).toEqual([]);
+
+    // nothing lies on top of a button: in the browser, whose own bars leave little height, a tap on "Spezial" opened the pause
+    expect(await covered(page), `${width} × ${height}`).toEqual([]);
+
+    // every button answers with itself, also at the edge that faces the cross, and the cross with its arrow: on narrow phones they lay on each other
+    expect(await page.evaluate(() => {
+      const layer = document.querySelector<HTMLElement>('.touch')!, out: string[] = [];
+      const press = (e: Element, dx: number) => {
+        const b = e.getBoundingClientRect(), at = { pointerId: 9, clientX: b.left + b.width * (0.5 + dx), clientY: b.top + b.height / 2, bubbles: true, cancelable: true };
+        layer.dispatchEvent(new PointerEvent('pointerdown', at));
+        const on = [...layer.querySelectorAll<HTMLElement>('.tbtn[data-on=true]')].map((x) => x.dataset.id).join(), right = layer.querySelectorAll<HTMLElement>('.tpad i')[3].dataset.on === 'true';
+        layer.dispatchEvent(new PointerEvent('pointerup', at));
+        return { on, right };
+      };
+      for (const b of layer.querySelectorAll<HTMLElement>('.tbtn')) for (const dx of [0, -0.4]) { const { on } = press(b, dx); if (on !== b.dataset.id) out.push(`${b.dataset.id} bei ${dx}: ${on || 'nichts'}`); }
+      const cross = press(layer.querySelector('.tpad')!, 0.45);
+      if (cross.on || !cross.right) out.push(`Steuerkreuz rechts: ${cross.on || 'nichts'}`);
+      return out;
+    }), `${width} × ${height}`).toEqual([]);
+  }
+  await page.setViewportSize(held);
   expect(await page.evaluate(() => [scrollX, scrollY, visualViewport?.scale])).toEqual([0, 0, 1]);
   await page.getByTestId('pause').tap();
   await expect(page.getByTestId('pause-menu')).toBeVisible();
+  // the menu and its dialogs stay between the edges of a narrow phone, the wide table of the keys too: only its list moves sideways
+  const outside = () => page.evaluate(() => [...[...document.querySelectorAll('[data-modal]')].at(-1)!.querySelectorAll('.title, .sheet, button')].filter((e) => { const b = e.getBoundingClientRect(); return !e.closest('.overflow-x-auto') && e.checkVisibility() && (b.left < 0 || b.right > innerWidth); }).map((e) => e.textContent!.slice(0, 30)));
+  const narrow = async (what: string) => { for (const [width, height] of [[390, 844], [360, 640]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); expect(await outside(), `${what}, ${width} × ${height}`).toEqual([]); } };
+  await narrow('Pause');
+  await page.getByRole('button', { name: 'Einstellungen' }).tap();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Steuerung' }).tap();
+  await narrow('Einstellungen');
+  expect(await page.locator('[role=dialog] .overflow-x-auto').evaluate((e) => e.scrollWidth > e.clientWidth && e.getBoundingClientRect().right <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('phone: the buttons can be arranged for either hand, and stay where they were put when the phone is turned', async ({ page }) => {
+  const errors = await open(page), cdp = await page.context().newCDPSession(page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ ...at, id: 1 }] : [] });
+  const spots = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.touch [data-id]')].map((e) => { const b = e.getBoundingClientRect(); return [e.dataset.id!, { x: b.left + b.width / 2, y: b.top + b.height / 2, size: b.width }]; })));
+  const drag = async (id: string, to: { x: number; y: number }) => {
+    const from = (await spots())[id];
+    await touch('touchStart', from);
+    for (let i = 1; i <= 12; i++) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 });
+    await touch('touchEnd');
+    await expect.poll(async () => { const now = (await spots())[id]; return Math.hypot(now.x - to.x, now.y - to.y); }, id).toBeLessThan(2);
+  };
+  const editor = async () => {
+    await page.getByRole('tab', { name: 'Touch' }).tap();
+    await page.getByRole('button', { name: 'Anordnung ändern' }).tap();
+    await expect(page.locator('.tpad')).toBeVisible();
+  };
+  await page.getByTestId('title').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/einstellungen'; });
+  await editor();
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await spots()).pad.y).toBeGreaterThan(height - 200);
+    const before = await spots();
+    // into the free corner beside the cross: that made all of them shrink to dots
+    await drag('dodge', { x: 27, y: height - 27 });
+    const after = await spots();
+    for (const id of Object.keys(before)) expect(after[id].size, `${id}, ${width} × ${height}`).toBeCloseTo(before[id].size, 0);
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await spots()).dodge.x).toBeLessThan(32);
+
+  // the cross for the right hand, the buttons for the left one
+  const old = await spots();
+  await drag('pad', { x: 844 - 92, y: 390 - 96 });
+  for (const id of ['lp', 'hp', 'lk', 'hk', 'block', 'special', 'ultimate', 'grab', 'up']) await drag(id, { x: 844 - old[id].x, y: old[id].y });
+  await drag('dodge', { x: 192, y: 390 - 26 });
+  await page.reload();
+  await editor();
+  for (const [width, height] of [[844, 390], [390, 844], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await spots()).pad.x).toBeGreaterThan(width / 2);
+    const now = await spots(), { pad, ...buttons } = now;
+    for (const [id, b] of Object.entries(buttons)) {
+      expect(b.x - b.size / 2, `${id}, ${width} × ${height}`).toBeGreaterThanOrEqual(0);
+      expect(Math.hypot(b.x - pad.x, b.y - pad.y) - (b.size + pad.size) / 2, `${id} beside the cross, ${width} × ${height}`).toBeGreaterThan(0);
+    }
+    expect(now.hk.x, `${width} × ${height}`).toBeLessThan(width / 4);
+  }
+
+  // a notch takes a strip away at both sides: the finger stays on what it moves
+  await page.setViewportSize({ width: 844, height: 390 });
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
+  await expect.poll(async () => (await spots()).pad.x).toBeLessThan(844 - 92 - 40);
+  await drag('lp', { x: 300, y: 200 });
+  await drag('pad', { x: 560, y: 250 });
+  await page.getByRole('button', { name: 'Fertig' }).tap();
+  await expect(page.locator('.tpad')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('phone: the bar of the training opens when asked for and lies on no button, neither before nor after', async ({ page }) => {
+  const errors = await open(page), cdp = await page.context().newCDPSession(page);
+  await page.getByTestId('title').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await page.locator('.menu-row').filter({ hasText: 'Training' }).tap();
+  await page.getByTestId('confirm').tap();
+  await page.getByTestId('confirm').tap();
+  await page.getByTestId('confirm-arena').tap();
+  await live(page);
+  await ready(page, 2.6);
+  const unfold = page.getByRole('button', { name: 'Training einstellen' }), fold = page.getByRole('button', { name: 'Leiste einklappen' });
+  // with a notch and in a browser with its bars, on smaller and older phones, and upright
+  for (const [width, height, side, low] of [[844, 340, 47, 21], [740, 304, 0, 0], [667, 375, 0, 0], [640, 360, 0, 0], [568, 320, 0, 0], [667, 290, 0, 0], [390, 844, 0, 0], [320, 568, 0, 0]]) {
+    const what = `${width} × ${height}`;
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom: low } });
+    await expect(unfold).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await covered(page), what).toEqual([]);
+    const b = (await page.locator('.touch [data-id=special]').boundingBox())!, at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await expect(page.locator('.touch [data-id=special]'), what).toHaveAttribute('data-on', 'true');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.getByTestId('pause-menu'), what).toBeHidden();
+    // open, it leaves every button of the fight free as well, however low the screen is
+    await unfold.tap();
+    expect(await covered(page), `${what}, geöffnet`).toEqual([]);
+    // open: all of it is on the screen and can be hit, beside the pause and, on a phone held sideways, in a single row
+    expect(await page.evaluate(() => {
+      const bar = document.querySelector('.tuning')!, pause = document.querySelector('[data-testid=pause]')!.getBoundingClientRect(), box = bar.getBoundingClientRect(), out: string[] = [];
+      if (box.left < 0 || box.right > innerWidth || (box.left < pause.right && box.right > pause.left && box.top < pause.bottom && box.bottom > pause.top)) out.push(`${box.left} … ${box.right}`);
+      if (innerWidth > innerHeight && box.height > 50) out.push(`${box.height} high`);
+      for (const e of bar.querySelectorAll('button')) {
+        const r = e.getBoundingClientRect();
+        if (r.width < 24 || r.height < 24 || e.scrollWidth > e.clientWidth || [0.1, 0.5, 0.9].some((k) => !e.contains(document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2)))) out.push(e.textContent!);
+      }
+      return out;
+    }), what).toEqual([]);
+    await fold.tap();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('phone: long names do not push the marks of the rounds under the clock', async ({ page }) => {
+  await open(page, { general: { language: 'en' }, game: { fictional: true } });
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.locator('.agenda-row').first().tap();
+  for (const id of ['habeck', 'trump']) { await page.locator(`[data-char=${id}]`).tap(); await page.getByTestId('confirm').tap(); }
+  await page.getByTestId('confirm-arena').tap();
+  await live(page);
+  await expect(page.locator('.hud-side[data-boss] .hud-name')).toHaveText('Golf Course Owner');
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [640, 300], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => {
+      const clock = document.querySelector('.hud-time')!.getBoundingClientRect(), out: string[] = [];
+      for (const side of document.querySelectorAll('.hud-side')) {
+        const [name, marks, row] = ['.hud-name', '.hud-marks', '.hud-row'].map((s) => side.querySelector(s)!.getBoundingClientRect()), who = side.querySelector('.hud-name')!.textContent;
+        if (marks.left < clock.right && marks.right > clock.left) out.push(`${who}: die Zeichen der Runden liegen unter der Uhr`);
+        if (name.left < row.left - 1 || name.right > row.right + 1) out.push(`${who}: der Name ragt aus der Zeile`);
+      }
+      return out;
+    }), `${width} × ${height}`).toEqual([]);
+  }
+});
+
+test('phone: a tap beside a window only closes it', async ({ page }) => {
+  await open(page);
+  await page.getByTestId('title').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte').tap();
+  const select = page.getByTestId('select'), dialog = page.getByRole('dialog');
+  await expect(select).toBeVisible();
+  // the buttons for the next step reach out from under the window at its left and right
+  for (const [width, height] of [[844, 390], [1180, 820]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: 'Techniken' }).tap();
+    await expect(dialog).toBeVisible();
+    const beside = await page.evaluate(() => {
+      const sheet = document.querySelector('[role=dialog] > .sheet')!.getBoundingClientRect(), b = document.querySelector('[data-testid=confirm]')!.getBoundingClientRect(), all = [...document.querySelectorAll('.select-foot button')].map((e) => e.getBoundingClientRect());
+      const under = [b, ...all].map((r) => ({ x: r.left < sheet.left - 24 ? r.left + 12 : r.right - 12, y: r.top + r.height / 2 })).find((p) => p.x < sheet.left - 6 || p.x > sheet.right + 6);
+      return under && { ...under, onWindow: document.elementFromPoint(under.x, under.y) === document.querySelector('[role=dialog]') };
+    });
+    expect(beside, `${width} × ${height}`).toMatchObject({ onWindow: true });
+    await page.touchscreen.tap(beside!.x, beside!.y);
+    await expect(dialog).toBeHidden();
+    await page.waitForTimeout(400);
+    await expect(select).toHaveAttribute('data-step', '0');
+  }
+});
+
+test('phone: the whole logo is on the screen, however the phone is held', async ({ page }) => {
+  await open(page);
+  for (const [width, height] of [[844, 390], [667, 375], [740, 360], [667, 331], [390, 844], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const seen = await page.evaluate(() => {
+      const [logo, start, words] = [...document.querySelectorAll('[data-testid=title] button > *')].map((e) => e.getBoundingClientRect());
+      return { inside: logo.top >= 0 && logo.left >= 0 && logo.right <= innerWidth, large: Math.min(logo.width, logo.height), order: logo.bottom <= start.top && start.bottom <= words.top && words.bottom <= innerHeight };
+    });
+    expect(seen, `${width} × ${height}`).toMatchObject({ inside: true, order: true });
+    expect(seen.large, `${width} × ${height}`).toBeGreaterThan(150);
+  }
 });
 
 test('phone: no page is wider than the screen', async ({ page }) => {
@@ -51,11 +269,26 @@ test('phone: in the selection no name lies under a button, on small screens too'
   await open(page);
   await page.evaluate(() => { location.hash = '#/kampf'; });
   await page.getByText('Einzeldebatte').tap();
+  // held upright, even the tallest has their whole head below the title, alone and beside an opponent
+  const free = () => page.evaluate(() => {
+    interface Point { setY(y: number): Point; project(c: unknown): Point; y: number }
+    const { cam, slots: [{ show }] } = (window as unknown as { __preview: { cam: unknown; slots: { show: { who: { cfg: { id: string }; view: { height: number; group: { position: { clone(): Point } } } } } | null }[] } }).__preview;
+    if (show?.who.cfg.id !== 'merz') return null;
+    return Math.round((1 - show.who.view.group.position.clone().setY(show.who.view.height).project(cam).y) / 2 * innerHeight - document.querySelector('.select-banner')!.getBoundingClientRect().bottom);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-char=merz]').tap();
+  await expect.poll(free).toBeGreaterThan(4);
   await page.getByTestId('confirm').tap();
+  await expect(page.getByTestId('select')).toHaveAttribute('data-step', '1');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.waitForTimeout(600); // the picture gives way slowly
+  await expect.poll(free).toBeGreaterThan(4);
   await page.locator('[data-char=wagenknecht]').tap(); // the longest name
-  for (const [width, height] of [[640, 300], [640, 360], [667, 375], [844, 390], [360, 640], [390, 844]]) {
+  for (const [width, height] of [[568, 320], [640, 300], [640, 360], [667, 375], [844, 390], [360, 640], [390, 844], [820, 1180]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(1300); // the names arrive with a short animation
+    await page.waitForTimeout(700); // the names arrive with a short animation
+    await expect(page.getByRole('button', { name: /^Techniken/ }), `${width} × ${height}`).toBeVisible();
     const wrong = await page.evaluate(() => {
       const root = document.querySelector('[data-testid=select]')!, buttons = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility()), out: string[] = [];
       const over = (a: DOMRect, b: DOMRect) => a.left < b.right - 2 && a.right > b.left + 2 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
@@ -70,8 +303,11 @@ test('phone: in the selection no name lies under a button, on small screens too'
           for (const b of buttons) if (!b.contains(n) && over(r, b.getBoundingClientRect())) out.push(`„${text}“ liegt unter „${b.textContent || b.title}“`);
         }
       }
-      const sheet = root.querySelector('.select-sheet')!.getBoundingClientRect();
-      for (const s of root.querySelectorAll('.swatch')) { const r = s.getBoundingClientRect(); if (r.top < sheet.top || r.bottom > sheet.bottom + 1) out.push('Outfits sind verdeckt'); }
+      const list = root.querySelector('.select-sheet')!, sheet = list.getBoundingClientRect();
+      // the values are there without scrolling wherever they are shown at all, and on a tablet everything is
+      for (const s of root.querySelectorAll('.select-sheet dd')) if (s.checkVisibility() && s.getBoundingClientRect().bottom > sheet.bottom) out.push('Werte sind verdeckt');
+      if (innerWidth > 800 && innerHeight > innerWidth && list.scrollHeight > list.clientHeight + 1) out.push('das Blatt ist abgeschnitten');
+      for (const s of root.querySelectorAll('.swatch')) { const r = s.getBoundingClientRect(); if (r.top < sheet.top || r.bottom > sheet.bottom + 1 || r.right > sheet.right - 4) out.push('Outfits sind verdeckt'); if (r.width < 24 || r.height < 24) out.push(`Outfit ist nur ${r.width} × ${r.height} groß`); }
       return [...new Set(out)];
     });
     expect(wrong, `${width} × ${height}`).toEqual([]);
@@ -108,6 +344,7 @@ test('phone: footer stays compact but keeps Feedback, Hinweise and version', asy
   await expect(page.getByTestId('menu')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Feedback' })).toBeVisible();
   await expect(page.getByText('Fiktive politische Satire')).toBeHidden();
+  await expect(page.getByText('Satire', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hinweise und Quellen' })).toBeVisible();
   await expect(page.getByText(/Version 0\./)).toBeVisible();
   await expect(page.locator('.menu-hints')).toBeHidden();
@@ -203,4 +440,22 @@ test('phone: a street fight from the challenge to the walk afterwards, with noth
   await page.getByRole('button', { name: 'Zurück' }).tap();
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('phone held sideways: the editor of the story figure shows that there is more to choose', async ({ page }) => {
+  await open(page, { graphics: { quality: 'LOW', reducedMotion: true } }, { path: '#/story', shows: 'story-editor' });
+  for (const [width, height] of [[844, 390], [740, 340]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('.se-controls')!.getBoundingClientRect(), rows = [...document.querySelectorAll('.se-controls > .se-row')].map((e) => e.getBoundingClientRect());
+      return { whole: rows.filter((r) => r.bottom <= box.bottom).length, cut: rows.some((r) => r.top < box.bottom && r.bottom > box.bottom) || rows.at(-1)!.bottom <= box.bottom, start: document.querySelector('.se-start')!.getBoundingClientRect().bottom <= innerHeight };
+    });
+    expect(seen.whole, `${width} × ${height}: Zeilen unter Vorlage und Name`).toBeGreaterThanOrEqual(2);
+    expect(seen.start, `${width} × ${height}: Startknopf im Bild`).toBe(true);
+  }
+  // the last row can be reached
+  await page.locator('.se-controls > .se-row').last().scrollIntoViewIfNeeded();
+  await page.getByRole('group', { name: 'Outfit-Farbe' }).getByRole('button', { name: 'Petrol' }).click();
+  await expect(page.getByRole('group', { name: 'Outfit-Farbe' }).getByRole('button', { name: 'Petrol' })).toHaveAttribute('aria-pressed', 'true');
 });

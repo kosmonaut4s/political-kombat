@@ -32,7 +32,7 @@ export interface SculptUniforms {
 const EYE_GLSL = /* glsl */ `
   uniform vec4 uEyeC[ 2 ], uEyeU[ 2 ], uEyeL[ 2 ]; uniform vec4 uGaze; uniform vec3 uLid, uIris; uniform float uLash; uniform mat3 uFaceWorld;
   varying vec3 vFace;
-  vec4 pkEye = vec4( 0.0 ); // normal in the face frame, coverage
+  vec4 pkEye = vec4( 0.0 ); float pkWet = 0.0; // normal in the face frame with its share; how much of it is the eye itself
   void pkDrawEyes( inout vec3 col ) {
     for ( int i = 0; i < 2; i ++ ) {
       vec4 C = uEyeC[ i ], U = uEyeU[ i ], L = uEyeL[ i ];
@@ -41,7 +41,7 @@ const EYE_GLSL = /* glsl */ `
       float y = p.y - C.w * p.x, b = max( 0.0, 1.0 - p.x * p.x ), aa = fwidth( p.y ) * 0.8 + 0.006;
       float open = b * ( U.x + U.y * p.x + U.z * p.x * p.x ), low = b * ( L.x + L.y * p.x + L.z * p.x * p.x );
       open += b * 0.09 * uLid.z;
-      low += ( open - low ) * 0.24 * uLid.y;
+      float under = low; low += ( open - low ) * 0.24 * uLid.y;
       float up = mix( open - ( open - low ) * 0.24 * uLid.y, low + 0.015, uLid.x );
       float inside = smoothstep( - aa, aa, up - y ) * smoothstep( - aa, aa, y - low ) * step( abs( p.x ), 1.0 );
       if ( inside > 0.0 ) {
@@ -63,14 +63,17 @@ const EYE_GLSL = /* glsl */ `
         e += vec3( 0.55 ) * ( 1.0 - smoothstep( 0.55, 1.05, length( mm - ic * 0.55 - vec2( 1.5, C.z * 0.5 * ( U.x + L.x ) + 1.9 ) ) ) );
         col = mix( col, e, inside );
         vec3 n = vec3( mm / 12.5, 0.0 ); n.xy += d / L.w * 0.16 * ( 1.0 - smoothstep( 0.8, 1.05, r ) ); n.z = sqrt( max( 0.1, 1.0 - dot( n.xy, n.xy ) ) );
-        pkEye = vec4( normalize( n ), inside );
+        pkEye = vec4( normalize( n ), inside ); pkWet = inside;
       }
+      // a lid is as round as the eye under it; the relief of the skin still shows the eye of the model there
+      float lid = smoothstep( 0.0, 0.14, open - y ) * smoothstep( 0.0, 0.14, y - under ) * ( 1.0 - inside );
+      if ( lid > pkEye.w ) { vec3 n = vec3( ( vFace.xy - C.xy ) / 16.0, 0.0 ); n.z = sqrt( max( 0.1, 1.0 - dot( n.xy, n.xy ) ) ); pkEye = vec4( normalize( n ), lid ); }
       // lash lines and the crease of the open lid
       float edge = 1.0 - smoothstep( 0.92, 1.12, abs( p.x ) );
       float lash = ( 1.0 - smoothstep( 0.0, 0.055 * uLash + aa, abs( y - up - 0.02 ) ) ) * edge;
-      float under = ( 1.0 - smoothstep( 0.0, 0.03 + aa, abs( y - low + 0.012 ) ) ) * edge * 0.38;
+      float rim = ( 1.0 - smoothstep( 0.0, 0.03 + aa, abs( y - low + 0.012 ) ) ) * edge * 0.38;
       float fold = ( 1.0 - smoothstep( 0.02, 0.10, abs( y - open - 0.17 * sqrt( b ) ) ) ) * edge * 0.30 * ( 1.0 - uLid.x );
-      col *= 1.0 - 0.86 * lash; col *= 1.0 - under; col *= 1.0 - fold * vec3( 0.7, 0.85, 0.9 );
+      col *= 1.0 - 0.86 * lash; col *= 1.0 - rim; col *= 1.0 - fold * vec3( 0.7, 0.85, 0.9 );
     }
   }`;
 
@@ -92,7 +95,7 @@ function sculptMaterial(maps: { map: MeshStandardMaterial['map']; normal: MeshSt
         ${face ? 'pkDrawEyes( diffuseColor.rgb );' : ''}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp( pkMask.g * 1.02, 0.22, 1.0 );
         roughnessFactor = max( roughnessFactor, 0.8 * pkMask.r ); // the modelled cloth is as shiny as leather
-        ${face ? 'roughnessFactor = mix( roughnessFactor, 0.09, pkEye.w );' : ''}`)
+        ${face ? 'roughnessFactor = mix( roughnessFactor, 0.09, pkWet );' : ''}`)
       // Under a raised arm the cloth is stretched far and turns other than its bones do. Where it is much wider than in the delivered pose, or
       // folded over, and the normal it carries along looks away from it, the surface itself decides; without this, stains of light and dark
       // appear in the armpit.

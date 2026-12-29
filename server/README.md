@@ -29,7 +29,8 @@ Health check:
 
 ```sh
 curl http://localhost:8080/health
-# {"ok":true,"rooms":0}
+# {"ok":true,"rooms":0,"version":"0.3.2"}
+node smoke.mjs http://localhost:8080   # the version in this folder, and does it answer? Used after every deploy
 ```
 
 ## Configuration (environment variables)
@@ -38,9 +39,9 @@ curl http://localhost:8080/health
 | ----------------- | ------- | ------- |
 | `PORT`            | `8080`  | Port to listen on (host is always `0.0.0.0`). |
 | `ALLOWED_ORIGINS` | unset   | Comma-separated exact origins allowed to open a WebSocket, e.g. `https://pk.pixelmine.online`. Unset means **allow all origins** — fine for local development, not for production. |
-| `DATA_DIR`        | unset   | Folder for feedback, settings and statistics (`feedback.json`). Unset means they are kept in memory only. |
-| `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH` | unset | Password of the admin page. Without one the admin page is closed. |
-| `ADMIN_SECRET`    | random  | Signs admin logins. Unset means a login lasts until the server restarts. |
+| `DATA_DIR`        | unset   | Folder for `feedback.json` (messages, admin settings, counters). `fly.toml` sets it to the volume `/data`. Unset: everything stays in memory and is gone after a restart. When the folder can no longer be written, the server goes on, tries again every five minutes and when it ends; a restart before that brings back what was written last. `/admin/status` says which of the two it is in `storage`. A `feedback.json` that cannot be read is not overwritten: the server starts empty and keeps it next to the new one as `feedback.json.damaged-<time>`. |
+| `ADMIN_PASSWORD`  | unset   | Password of the admin page, or `ADMIN_PASSWORD_HASH` (`salt:hex`, scrypt) in its place. Only ever as a Fly secret. Unset: nobody can log in. |
+| `ADMIN_SECRET`    | random  | Signs the log-in tokens. Unset means a new one at every start, which ends all sessions. |
 | `ALLOW_NO_ORIGIN` | unset   | Set to `1` to also accept connections without an `Origin` header (non-browser clients, e.g. tests or a native build) when `ALLOWED_ORIGINS` is set. Browsers always send an origin, so leave this unset in production unless you know you need it. |
 
 ## Deploy on Fly.io
@@ -61,8 +62,11 @@ fly launch --no-deploy   # creates the political-kombat-online app; keep the exi
 fly secrets set ALLOWED_ORIGINS="https://pk.pixelmine.online"
 fly deploy
 curl https://political-kombat-online.fly.dev/health
-# {"ok":true,"rooms":0}
+# {"ok":true,"rooms":0,"version":"0.3.2"}
 ```
+
+Once the app exists, `.github/workflows/server.yml` deploys every change in this folder that reaches
+`main`. It needs the repository secret `FLY_API_TOKEN` ([DEPLOYMENT.md](../DEPLOYMENT.md)).
 
 (Fly app names are globally unique. If `political-kombat-online` turns out
 to be taken by someone else, `fly launch` will offer another name — update
@@ -93,15 +97,19 @@ Every client message is validated field by field; unknown or malformed
 messages get an `error` reply, and the connection is closed after 5 bad
 messages. Rate limits per connection: `input` 180/sec (excess dropped
 silently), everything else 20/sec (excess → `error` `rate`, repeated abuse
-closes the connection). At most 500 connections in total and 40 per address;
-a connection that is in no room after a minute is closed.
+closes the connection). Per address: at most 40 open connections (the next one
+is closed with 1008) and 30 wrong room codes a minute (then `error` `rate`).
+With IPv6 "address" means the /64 network, which is what one line gets.
+In total: at most 500 connections (the next one is refused at the handshake
+with `503`), and a connection that is in no room a minute after it was opened
+is closed with 1001.
 
 Client → server:
 
 | Message | Fields | Notes |
 | ------- | ------ | ----- |
 | `create` | `name, fighter, outfit, build, protocol` | Creates a room, sender becomes host (side 0). |
-| `join` | `code, name, fighter, outfit, build, protocol` | Code is case-insensitive; spaces/dashes are ignored. Joiner is side 1. `build` must equal the host's, otherwise `error` `version`. |
+| `join` | `code, name, fighter, outfit, build, protocol` | Code is case-insensitive; spaces/dashes are ignored. Joiner is side 1. |
 | `pick` | `fighter, outfit` | Lobby only; resets the sender's `ready`. |
 | `arena` | `arena` | Lobby only, host only. One of `regierungsviertel`, `bundestag`, `kanzleramt`, `brandenburg`, `tvstudio`, `presse`. |
 | `ready` | `ready` (boolean) | Lobby only. Both ready → `start`. |
@@ -116,6 +124,12 @@ Client → server:
 capped at 20 characters, and defaults to `Spieler` when empty. `fighter`
 must match `^[\w-]{1,24}$` (the client validates against the real roster),
 `outfit` is an integer 0–7, `build` a word of at most 24 characters.
+
+`build` ends in `-` and eight hex digits, a fingerprint of everything the
+simulation computes with. When both players send one and they differ, `join`
+is answered with `error` `version`: two versions with different rules would
+show each side a different fight. Clients without a fingerprint (up to 0.7.9)
+are let in as before.
 
 Server → client:
 
@@ -149,6 +163,31 @@ socket every 30 seconds and terminates unresponsive ones.
   a non-browser client and create/join rooms if they know a code. Room codes
   (6 chars from a 31-character alphabet) are the only access control for a
   private room; treat them like a shared password for the match.
-- There are no accounts. Rooms exist only in memory and vanish on restart.
-  Feedback, admin settings and statistics (totals and salted hashes of a
-  random visitor id) are stored in `DATA_DIR`.
+- There are no accounts. Rooms exist only in memory and vanish on restart;
+  names, inputs and results of fights are never stored.
+- What is stored lies in `DATA_DIR/feedback.json`: messages until the operator
+  deletes them, the settings of the admin page, and counters (by day for 60 days).
+- Whoever comes twice on one day is counted once. The server tells that from the
+  address and the browser of a request, hashed with a random key of that day. Key
+  and hashes are only in memory and are gone at midnight (UTC) or with a restart.
+- IP addresses are only kept in memory, against misuse, and are gone a little
+  over an hour after the last request. Behind Fly's proxy the server believes
+  `Fly-Client-IP` and nothing else: `X-Forwarded-For` begins with whatever the
+  caller has written there.
+- The container starts as root only to hand a fresh volume over to the user
+  `node`, and goes on as `node`.
+
+## Messages, settings, counters (HTTP)
+
+| Path | Purpose |
+| ---- | ------- |
+| `GET /config` | announcement, maintenance note and switches for the main menu |
+| `POST /feedback`, `GET /feedback/:id` | leave a message, look for the reply to one's own. At most 1000 messages are kept: done ones make room, open ones never do (then `503` `full`). A like without text only raises a counter |
+| `POST /stats` | `visit` or `fight` |
+| `POST /admin/login` | ten attempts per address and hour, a hundred from all addresses together, then `429` |
+| `/admin/feedback`, `/admin/config`, `/admin/stats`, `/admin/status`, `/admin/export` | the admin page, only with a token from the log-in (`Authorization: Bearer …`) |
+
+When `ALLOWED_ORIGINS` is set, anything but a `GET` that comes with another
+`Origin` is answered with `403` `origin`.
+
+How to set this up is described in [ADMIN.md](../ADMIN.md) (German).

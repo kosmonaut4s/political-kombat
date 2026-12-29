@@ -186,17 +186,20 @@ def shape(who, o, cloth, uv):
             if len(k): x_ = max(ts[k0 + k[0]] - 6 * mm, -82 * mm); up.append((round(np.degrees(ph[i])), round(x_ / mm))); low[i] = min(low[i], x_)
         if up: print(f"  {who} {s}: cut higher where it is torn: " + ' '.join(f'{a}:{b}' for a, b in up))
         low = np.array([low[(np.arange(i - 3, i + 4)) % len(ph)].min() for i in range(len(ph))]); low = np.minimum(smooth(low, 7), low + 1.5 * mm)
+        if who in TORN: low = np.interp(ph, PH, at36(low, ph), period=2 * np.pi)  # the new cloth has no corners in between
         c = np.where((r > 0.9 * np.where(np.isfinite(skin), skin, A['wrist'])) & ~bad, r, np.nan)
         on = np.array([np.nanmedian(c[i, max(k - 2, 0):k + 3]) if np.isfinite(c[i, max(k - 2, 0):k + 3]).any() else np.nan for i, k in enumerate(idx(low))]); on = fill(on, ph)
         from_ = np.array([on[(np.arange(i - 6, i + 7)) % len(ph)].max() for i in range(len(ph))]); shut = np.array([from_[(np.arange(i - 6, i + 7)) % len(ph)].min() for i in range(len(ph))])
         on = smooth(np.maximum(shut, on), 4)
+        # how far the old cloth goes on below the new one. Where it is cut out steeply the two would hardly overlap across the line, and gaps open between them
+        steep = np.abs(np.roll(low, -1) - np.roll(low, 1)) / (2 * (ph[1] - ph[0]) * on) if who in TORN else np.zeros(len(ph)); lap = (2 + 1.5 * np.minimum(steep, 1)) * mm * np.sqrt(1 + steep ** 2)
         # how wide the sleeve is at its end: as at its old end, where the vent stood open as beside it
         end = np.minimum(h, top) - 2.5 * mm
         wide = np.array([np.nanmedian(c[i, max(k - 4, 0):k + 1]) if np.isfinite(c[i, max(k - 4, 0):k + 1]).any() else np.nan for i, k in enumerate(idx(end))]); wide = fill(wide, ph)
         wide = 0.5 * smooth(wide, 16) + 0.5 * smooth(np.median(np.stack([np.roll(wide, j) for j in range(-4, 5)]), 0), 10)
         sk = np.array([np.nanmedian(skin[i, idx(np.array([-22 * mm]))[0] - 10:idx(np.array([-22 * mm]))[0] + 10]) for i in range(len(ph))]); sk = smooth(fill(sk, ph), 12)
         wide = np.maximum(wide, sk + (9 if kind == 'shirt' else 6) * mm)
-        A.update(kind=kind, top=top, low=low, on=on, wide=wide, sk=sk, shirt=top + 13 * mm if kind == 'shirt' else None)
+        A.update(kind=kind, top=top, low=low, lap=lap, lip=who in TORN, on=on, wide=wide, sk=sk, shirt=top + 13 * mm if kind == 'shirt' else None)
         inside = lambda at: smooth(fill(np.array([np.nanmin(c[i, max(k - 3, 0):k + 4]) if np.isfinite(c[i, max(k - 3, 0):k + 4]).any() else np.nan for i, k in enumerate(idx(np.minimum(at, low)))]), ph), 6)
         A['up26'], A['up12'] = np.minimum(inside(top - 26 * mm), wide) - 1.6 * mm, np.minimum(np.where(top - 12 * mm < low, inside(top - 12 * mm), on + (wide - on) * np.clip((top - 12 * mm - low) / (top - low), 0, 1)), wide) - 1.6 * mm
         gap = np.maximum(wide - 4.2 * mm, sk + 3.5 * mm); A['cuff'] = smooth(np.clip(0.45 * (sk + 5.5 * mm) + 0.55 * gap, sk + 4 * mm, gap), 18)
@@ -211,6 +214,7 @@ def rows(A, mm):
     if A['kind'] == 'knit':
         body = [(low, on + 0.35 * mm), (low + 0.8 * mm, on + 0.9 * mm)] + [(low + L * k, on + 0.9 * mm + (wide - on) * ease(k)) for k in (0.35, 0.7)] + \
                [(top - 1.4 * mm, wide + 0.9 * mm), (top - 0.4 * mm, wide + 0.4 * mm), (top, wide - 0.8 * mm), (top - 0.4 * mm, wide - 2 * mm)]
+    if A['lip']: body = [(low - 0.3 * mm, on - 3 * mm)] + body  # its upper edge turns in: where it stands off the old cloth, no gap opens below it
     parts.append(('cloth', body)); inner = top - 1.2 * mm, wide - 1.9 * mm
     if A['kind'] == 'shirt':
         end, cu = g(A['shirt']), g(A['cuff'])
@@ -224,12 +228,20 @@ def rows(A, mm):
     return parts
 
 
-def cut(o):
+def crossing(P, i, j, f, arms):
+    """where the edge between two corners meets the line, which may be bent between them; f is the answer for a straight one"""
+    A = min(arms, key=lambda A: np.linalg.norm(P[i] - A['frame'][0])); wr, ax, a, b = A['frame']; x = np.linspace(0, 1, 33); d = P[i] + (P[j] - P[i]) * x[:, None] - wr; t = d @ ax; fl = d - t[:, None] * ax
+    an = np.arctan2(fl @ b, fl @ a) % (2 * np.pi); h = t - np.interp(an, A['ph'], A['low'] + A['lap'], period=2 * np.pi); k = np.nonzero((h[:-1] > 0) != (h[1:] > 0))[0]
+    if not len(k): return f
+    k = k[np.abs(x[k] - f).argmin()]; return x[k] + (x[k + 1] - x[k]) * h[k] / (h[k] - h[k + 1])
+
+
+def cut(o, bent):
     """takes the old ends off along the line where the new cloth begins"""
     P, F, mm = o['P'], o['F'], o['mm']; n = len(P); g = np.full(n, -1.0); N = o['N']; gone = np.zeros(n, bool)
     for s, A in o['arms'].items():
         wr, ax, a, b = A['frame']; d = P - wr; t = d @ ax; fl = d - t[:, None] * ax; rad = np.linalg.norm(fl, axis=1); an = np.arctan2(fl @ b, fl @ a) % (2 * np.pi)
-        near = A['arm'] & (np.linalg.norm(d, axis=1) < 0.17); line = np.interp(an, A['ph'], A['low'], period=2 * np.pi) + 2 * mm; g = np.where(near, (t - line), g)
+        near = A['arm'] & (np.linalg.norm(d, axis=1) < 0.17); line = np.interp(an, A['ph'], A['low'], period=2 * np.pi) + np.interp(an, A['ph'], A['lap'], period=2 * np.pi); g = np.where(near, (t - line), g)
         # what lies inside the sleeve: old linings
         i = np.round(an / (2 * np.pi) * len(A['ph'])).astype(int) % len(A['ph']); k = np.clip(np.round((t - A['ts'][0]) / (A['ts'][1] - A['ts'][0])).astype(int), 0, len(A['ts']) - 1)
         out = A['r'][i, k]; inside = near & (t > line - 40 * mm) & (rad < np.where(np.isfinite(out), out, A['wrist'] * 1.3) - 6 * mm) & ((N * fl).sum(1) < 0.3 * rad)
@@ -237,7 +249,7 @@ def cut(o):
     up = g[F] > 0; k = up.sum(1); full = F[(k == 0) & ~gone[F].all(1)]; cross = F[((k == 1) | (k == 2)) & ~gone[F].all(1)]; add = []; new = []; memo = {}
     def mid(i, j):
         key = (min(i, j), max(i, j))
-        if key not in memo: memo[key] = n + len(add); i, j = key; f = g[i] / (g[i] - g[j]); add.append((i, j, f))
+        if key not in memo: memo[key] = n + len(add); i, j = key; f = g[i] / (g[i] - g[j]); add.append((i, j, crossing(P, i, j, f, o['arms'].values()) if bent else f))
         return memo[key]
     for t in cross:
         t = list(t); u = [g[i] > 0 for i in t]; k = sum(u)
@@ -253,13 +265,14 @@ def sew(o, V, N):
     V, N, mm = V.copy(), N.copy(), o['mm']
     for A in o['arms'].values():
         wr, ax, a, b = A['frame']; d = V - wr; t = d @ ax; fl = d - t[:, None] * ax; rad = np.maximum(np.linalg.norm(fl, axis=1), 1e-6); an = np.arctan2(fl @ b, fl @ a) % (2 * np.pi)
-        g = lambda x: np.interp(an, A['ph'], x, period=2 * np.pi); line, on = g(A['low']) + 2 * mm, g(A['on']); w = np.clip(1 - (line - t) / (16 * mm), 0, 1)
+        g = lambda x: np.interp(an, A['ph'], x, period=2 * np.pi); low, lap, on = g(A['low']), g(A['lap']), g(A['on']); line = low + lap; w = np.clip(1 - (low + 2 * mm - t) / (16 * mm), 0, 1)
         w = w * w * (3 - 2 * w) * ((np.linalg.norm(d, axis=1) < 0.17) & (t < line + 9 * mm) & (rad > 0.5 * on) & (rad < 1.6 * on))
         i = np.round(an / (2 * np.pi) * len(A['ph'])).astype(int) % len(A['ph'])
         k = np.clip(np.round((np.minimum(t, line - 1 * mm) - A['ts'][0]) / (A['ts'][1] - A['ts'][0])).astype(int), 0, len(A['ts']) - 1)
         shell = np.nanmax(np.stack([A['r'][(i + x) % len(A['ph']), k] for x in (-1, 0, 1)]), 0); shell = np.where(np.isfinite(shell), shell, 0)
         lining = (rad < shell - 6 * mm) | ((N * fl).sum(1) < -0.35 * rad) & (rad < shell - 3 * mm)
-        to = np.where(lining, np.minimum(rad, on - 2.2 * mm), on + 0.15 * mm); V += fl * ((to - rad) / rad * w)[:, None]; out = fl / rad[:, None]
+        deep = np.where(lap > 2.01 * mm, np.clip((t - low) / lap, 0, 1), 0) * 0.6 * mm  # a long way below the new cloth: not a hair's breadth from it
+        to = np.where(lining, np.minimum(rad, on - 2.2 * mm), on + 0.15 * mm - deep); V += fl * ((to - rad) / rad * w)[:, None]; out = fl / rad[:, None]
         wrong = ((N * out).sum(1) < -0.2) & ~lining
         N = np.where((~lining & (w > 0))[:, None], normalize(np.where(wrong[:, None], out, N) * (1 - 0.7 * w[:, None]) + out * (0.7 * w[:, None])), N)
     return V, N
@@ -271,7 +284,7 @@ def dress(who, path, out):
     for s in 'lr': o['arms'][s].update({k: before[s][k] for k in ('h', 'end', 'wrist')})
     cloth = Cloth(who, uv[o['F']]); shape(who, o, cloth, uv); n = len(o['P']); names = o['names']
     sway = g.sway(at, n)
-    F, add = cut(o); I = np.array([a[0] for a in add], int); K = np.array([a[1] for a in add], int); f = np.array([a[2] for a in add])[:, None]; mix = lambda a: a[I] * (1 - f) + a[K] * f
+    F, add = cut(o, who in TORN); I = np.array([a[0] for a in add], int); K = np.array([a[1] for a in add], int); f = np.array([a[2] for a in add])[:, None]; mix = lambda a: a[I] * (1 - f) + a[K] * f
     dense = np.zeros((n, len(names))); np.add.at(dense, (np.repeat(np.arange(n), 4), o['J'].ravel()), o['w'].ravel())
     arm = np.logical_or.reduce([A['arm'] for A in o['arms'].values()]); P = [o['P'].copy(), mix(o['P'])]; N = [o['N'].copy(), normalize(mix(o['N']))]
     P[0][arm], N[0][arm] = sew(o, P[0][arm], N[0][arm]); P[1], N[1] = sew(o, P[1], N[1]); U = [uv, mix(uv)]; W = [dense, mix(dense)]
@@ -294,6 +307,7 @@ def dress(who, path, out):
         if want is not None: spots['shirt'] = cloth.spot(*want, 6); spots['inside'] = cloth.spot(want[0] * 0.5, want[1], 4)
         for name, rw in rows(A, mm):
             v, nr, fa = grid(rw, A['frame']); m = len(rw); middle, half, _, _, _ = spots[name]
+            if name == 'cloth' and A['lip']: nr[0] = nr[1] = grid(rw[1:], A['frame'])[1][0]  # lit as if it were not there
             u = np.stack(np.broadcast_arrays(np.abs(np.arange(COL + 1) / COL * 2 - 1)[None] * 2 - 1, (np.linspace(-1, 1, m))[:, None]), -1) * half + middle
             P.append(v.reshape(-1, 3)); N.append(nr.reshape(-1, 3)); U.append(u.reshape(-1, 2)); W.append(np.tile(A['ww'], (m * (COL + 1), 1)))
             if Y is not None: Y.append(np.zeros(m * (COL + 1)))

@@ -11,6 +11,8 @@
 
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { chownSync, mkdirSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
@@ -21,16 +23,17 @@ import {
   validateMessage,
 } from './validate.js';
 import { RoomManager } from './rooms.js';
-import { FeedbackStore, clientIp, createFeedbackHandler } from './feedback.js';
+import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
 const MAX_BAD_MESSAGES = 5; // close the connection on the 5th bad message
 const MAX_RATE_ABUSE = 5; // close after 5 over-limit non-input messages
+const MAX_PER_ADDRESS = 40; // open connections; a whole class behind one router still fits
+const MAX_WRONG_CODES = 30; // per address and minute, against guessing room codes
 const HEARTBEAT_MS = 30_000;
 const CLEANUP_MS = 30_000;
 const MAX_CONNECTIONS = 500; // 256 MB machine
-const MAX_PER_IP = 40; // a school class behind one address still fits
 const ROOMLESS_MS = 60_000; // the game creates or joins a room right after connecting
 
 function send(ws, msg) {
@@ -50,7 +53,7 @@ function sendError(ws, code, message) {
 /**
  * Creates (but does not listen) the HTTP + WebSocket server.
  * Options: allowedOrigins (array|null), allowNoOrigin, and for tests
- * heartbeatMs, cleanupMs, roomlessMs, maxConnections, maxPerIp, roomManager,
+ * heartbeatMs, cleanupMs, roomlessMs, maxConnections, roomManager,
  * feedbackStore, env.
  */
 export function createGameServer(options = {}) {
@@ -58,23 +61,17 @@ export function createGameServer(options = {}) {
   const allowedOrigins = options.allowedOrigins ?? null;
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
-  const perIp = new Map(); // address -> open connections
   const env = options.env ?? process.env;
+  const connections = new Map(); // address -> open connections
+  const wrongCodes = new Map(); // address -> { n, until }
 
   const feedbackStore = options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null);
   const feedback = createFeedbackHandler({ store: feedbackStore, env, getRooms: () => rooms.size });
   const httpServer = createServer(async (req, res) => {
-    try {
-      if (await feedback(req, res, allowedOrigins)) return;
-    } catch (error) {
-      console.error(`request failed: ${error.message}`);
-      if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ ok: false }));
-      return;
-    }
+    if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+      res.end(JSON.stringify({ ok: true, rooms: rooms.size, version: SERVER_VERSION })); // the version tells whether a deploy has arrived
       return;
     }
     res.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -84,10 +81,9 @@ export function createGameServer(options = {}) {
   const wss = new WebSocketServer({
     server: httpServer,
     maxPayload: MAX_PAYLOAD_BYTES,
-    verifyClient: ({ origin, req }, done) => {
+    verifyClient: ({ origin }, done) => {
       if (!isOriginAllowed(origin, allowedOrigins, allowNoOrigin)) done(false, 403, 'Forbidden origin');
       else if (wss.clients.size >= (options.maxConnections ?? MAX_CONNECTIONS)) done(false, 503, 'Server full');
-      else if ((perIp.get(clientIp(req, env)) ?? 0) >= (options.maxPerIp ?? MAX_PER_IP)) done(false, 429, 'Too many connections');
       else done(true);
     },
   });
@@ -176,8 +172,16 @@ export function createGameServer(options = {}) {
         return;
       }
       case 'join': {
+        const tries = wrongCodes.get(state.address);
+        if (tries && tries.until > Date.now() && tries.n >= MAX_WRONG_CODES) return fail({ code: 'rate', message: 'too many wrong codes' });
         const r = rooms.join(playerId, msg.code, msg);
-        if (!r.ok) return fail(r);
+        if (!r.ok) {
+          if (r.code === 'room-not-found') {
+            if (tries && tries.until > Date.now()) tries.n += 1;
+            else wrongCodes.set(state.address, { n: 1, until: Date.now() + 60_000 });
+          }
+          return fail(r);
+        }
         broadcastRoom(r.room);
         return;
       }
@@ -249,9 +253,16 @@ export function createGameServer(options = {}) {
 
   wss.on('connection', (ws, req) => {
     const playerId = randomUUID();
-    const ip = clientIp(req, env);
-    perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
+    const address = caller(req, env);
+    const open = (connections.get(address) ?? 0) + 1;
+    connections.set(address, open);
+    ws.once('close', () => {
+      const left = connections.get(address) - 1;
+      if (left > 0) connections.set(address, left); else connections.delete(address);
+    });
+    if (open > MAX_PER_ADDRESS) { ws.on('error', () => {}); ws.close(1008, 'too many connections'); return; }
     const state = {
+      address,
       playerId,
       since: Date.now(),
       badMessages: 0,
@@ -271,8 +282,6 @@ export function createGameServer(options = {}) {
     });
     const onGone = () => {
       sockets.delete(playerId);
-      const left = perIp.get(ip) - 1;
-      if (left > 0) perIp.set(ip, left); else perIp.delete(ip);
       const r = rooms.leave(playerId);
       if (r.ok) notifyPeerLeft(r.peer);
     };
@@ -306,6 +315,7 @@ export function createGameServer(options = {}) {
   // Idle cleanup: lobby rooms after 10 min without activity, fight rooms
   // after 60 min. Both sockets are closed; no peer-left, nobody "left".
   const cleanup = setInterval(() => {
+    for (const [address, tries] of wrongCodes) if (tries.until <= Date.now()) wrongCodes.delete(address);
     for (const room of rooms.cleanupIdle()) {
       for (const player of room.players) {
         if (player !== null) {
@@ -321,6 +331,7 @@ export function createGameServer(options = {}) {
     httpServer,
     wss,
     rooms,
+    feedbackStore,
     listen(port = 8080, host = '0.0.0.0') {
       return new Promise((resolve, reject) => {
         httpServer.once('error', reject);
@@ -333,6 +344,7 @@ export function createGameServer(options = {}) {
     close() {
       clearInterval(heartbeat);
       clearInterval(cleanup);
+      feedbackStore.flush();
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {
         wss.close(() => httpServer.close(() => resolve()));
@@ -341,7 +353,24 @@ export function createGameServer(options = {}) {
   };
 }
 
+/**
+ * A fresh Fly volume belongs to root, and an ordinary user cannot write to it. So the container starts as root, hands the data folder over
+ * and goes on as `node` (uid 1000) before it listens to anybody.
+ */
+function leaveRoot(dir, uid = 1000, gid = 1000) {
+  if (process.getuid?.() !== 0) return;
+  if (dir) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      chownSync(dir, uid, gid);
+      for (const f of readdirSync(dir)) if (f.startsWith('feedback.json')) chownSync(join(dir, f), uid, gid);
+    } catch (e) { console.error('data folder:', e.message); }
+  }
+  process.setgroups([gid]); process.setgid(gid); process.setuid(uid);
+}
+
 async function main() {
+  leaveRoot(process.env.DATA_DIR);
   const port = Number(process.env.PORT ?? 8080);
   const server = createGameServer({
     allowedOrigins: parseAllowedOrigins(process.env.ALLOWED_ORIGINS),

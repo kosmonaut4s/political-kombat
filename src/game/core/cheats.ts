@@ -48,7 +48,7 @@ export class FightCheats {
     this.stats = s.env.def[this.me].stats; this.phase = s.state.phase;
     this.usual = { dmgIn: this.stats.dmgIn, dmgOut: this.stats.dmgOut, control: players[this.them].control };
     const inner = this.observer = s.observer;
-    this.watch = s.observer = { onFrame: (st, ev) => { this.act(st); inner?.onFrame(st, ev); }, onOver: (st) => inner?.onOver(st) };
+    this.watch = s.observer = { onFrame: (st, ev, sure) => { this.act(st); inner?.onFrame(st, ev, sure); }, onOver: (st) => inner?.onOver(st) };
     this.stop = useCheats.subscribe(() => this.apply());
     this.apply();
   }

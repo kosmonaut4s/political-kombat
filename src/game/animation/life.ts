@@ -14,7 +14,7 @@ const TEMPER: Record<Temper, { pace: number; layers: [clip: string, gain: number
 };
 
 /** Drawn scenes shown instead of recorded acts when the motion library could not be loaded. */
-export const STAND_IN: Record<string, string> = { robot: 'adjust', cheer: 'arms', salsa: 'fistup', twist: 'fistup', chicken: 'arms', laugh: 'arms', hips: 'fold', strong: 'fold', chest: 'arms', explain: 'point', drunk: 'stand' };
+export const STAND_IN: Record<string, string> = { robot: 'adjust', cheer: 'arms', salsa: 'fistup', twist: 'fistup', chicken: 'arms', laugh: 'arms', strong: 'fold', chest: 'arms', explain: 'point', drunk: 'stand' };
 
 const FOLDED: [index: number, value: number][] = [
   [P.lhX, -0.11], [P.lhY, -0.25], [P.lhZ, 0.25], [P.lEl, 0.85], [P.rhX, 0.11], [P.rhY, -0.045], [P.rhZ, 0.31], [P.rEl, 0.9],

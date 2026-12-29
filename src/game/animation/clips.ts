@@ -1,7 +1,8 @@
 import { bake, type Drawn, type Timing } from './kinetics';
 import { onMotion } from './motion';
 import { type Ease, type Key, P, patch, type Pose, POSE_SIZE, type PosePatch, sampleClip } from './pose';
-import { NEUTRAL, STANCES, type StanceId } from './stances';
+import { basis, NEUTRAL, STANCES, type StanceId } from './stances';
+import { onStand, STAND, stands } from './stands';
 import { recordedStrike } from './strikes';
 
 export { STANCES, type StanceId, type Timing };
@@ -19,13 +20,16 @@ const AIR: PosePatch = {
   hipY: 0, spP: 16, hipP: 6, hdP: 8, lhX: 0.22, lhY: -0.1, lhZ: 0.3, rhX: -0.22, rhY: -0.12, rhZ: 0.22, lWr: 0, lFist: 1,
   lfX: 0.09, lfY: 0.4, lfZ: 0.14, lfP: 25, rfX: -0.11, rfY: 0.3, rfZ: -0.22, rfP: 35,
 };
-/** Relaxed upright posture, used by intros, victories and menus. */
-const STAND: PosePatch = {
-  ...NEUTRAL,
-  hipY: 0.014, hipZ: 0, hipP: 0, hipYaw: -18, spP: -2, spYaw: 6, hdP: 0, hdYaw: -6,
-  lhX: 0.16, lhY: -0.572, lhZ: 0.045, lEl: 0, lRoll: 0, lWr: 0, lFist: 0.35, rhX: -0.19, rhY: -0.575, rhZ: 0.03, rEl: 0, rRoll: 0, rWr: 0, rFist: 0.35,
-  lfX: 0.12, lfY: 0, lfZ: 0.06, lfP: 0, lfYaw: 10, lKn: 0, rfX: -0.12, rfY: 0, rfZ: -0.05, rfP: 0, rfYaw: -24, rKn: 0,
-};
+/** From here the hands settle on the body or on each other. */
+const RAUTE: PosePatch = { spP: -1, lhX: 0.12, lhY: -0.36, lhZ: 0.24, rhX: -0.12, rhY: -0.36, rhZ: 0.24, lEl: 1, rEl: 1, lRoll: 32, rRoll: 32, lWr: 45, rWr: 45, lFist: 0.05, rFist: 0.05 };
+const FOLD: PosePatch = { hipYaw: -24, spP: -5, hdP: 3, lhX: -0.12, lhY: -0.203, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.313, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 95, rWr: 22 };
+const CLASP: PosePatch = { spP: -1, lhX: 0.13, lhY: -0.42, lhZ: 0.24, lEl: 0.4, lRoll: -30, lFist: 0.25, rhX: -0.13, rhY: -0.41, rhZ: 0.27, rEl: 0.4, rRoll: -30, rFist: 0.15 };
+const WRIST: PosePatch = { spP: -1, lhX: 0.08, lhY: -0.5, lhZ: 0.2, lEl: 0.5, lRoll: -50, lFist: 0.3, rhX: -0.12, rhY: -0.45, rhZ: 0.26, rEl: 0.5, rRoll: -50, rFist: 0.15 };
+const HIPS: PosePatch = { spP: -3, lhX: 0.31, lhY: -0.44, lhZ: 0.02, lEl: 0.9, lRoll: -20, lWr: -30, lFist: 0.15, rhX: -0.31, rhY: -0.44, rhZ: 0.02, rEl: 0.9, rRoll: -20, rWr: -30, rFist: 0.15 };
+const HIP: PosePatch = { spP: -2, lhX: 0.31, lhY: -0.44, lhZ: 0.02, lEl: 0.9, lRoll: -20, lWr: -30, lFist: 0.15 };
+const WAIST: PosePatch = { spP: -1, rhX: -0.13, rhY: -0.37, rhZ: 0.25, rEl: 0.5, rRoll: -30, rFist: 0.3 };
+const BACK: PosePatch = { spP: -4, lhX: 0.2, lhY: -0.47, lhZ: -0.2, lEl: 0, lRoll: -80, lFist: 0.3, rhX: -0.2, rhY: -0.47, rhZ: -0.22, rEl: 0, rRoll: -80, rFist: 0.3 };
+const CUFF: PosePatch = { spP: -1, hdP: 6, lhX: 0.03, lhY: -0.35, lhZ: 0.28, lEl: 0.4, lRoll: -50, lFist: 0.4, rhX: -0.1, rhY: -0.3, rhZ: 0.36, rEl: 0.5, rRoll: -40, rFist: 0.3 };
 const LYING: PosePatch = {
   ...NEUTRAL,
   rtP: -90, hipY: -0.815, hipP: 0, hipYaw: 0, spP: 4, spYaw: 0, hdP: -6, hdYaw: 25,
@@ -668,7 +672,8 @@ const SCENES: Record<string, Spec[]> = {
   ],
   kneel: [[0, {}], [22, { ...KNEEL, spP: 12, hdP: 14 }, 'io'], [50, KNEEL]],
   // intros and victories
-  raute: [[0, STAND], [14, STAND], [38, { ...STAND, spP: -1, lhX: 0.12, lhY: -0.36, lhZ: 0.24, rhX: -0.12, rhY: -0.36, rhZ: 0.24, lEl: 1, rEl: 1, lRoll: 32, rRoll: 32, lWr: 45, rWr: 45, lFist: 0.05, rFist: 0.05 }]],
+// hands that lie on something: where exactly is up to the figure, see touch.ts. What is drawn here is the place from which they settle there
+  raute: [[0, STAND], [14, STAND], [30, { ...STAND, ...RAUTE }], [44, { ...STAND, ...RAUTE, tRaute: 1 }]],
   adjust: [[0, STAND], [22, { ...STAND, rhX: -0.02, rhY: -0.16, rhZ: 0.17, rEl: 0.8, rFist: 0.6, lhX: 0.05, lhY: -0.34, lhZ: 0.2, lEl: 0.6, lFist: 0.5, hdP: 8 }], [44, { ...STAND, rhX: -0.02, rhY: -0.12, rhZ: 0.16, rEl: 0.85, rFist: 0.6, lhX: 0.05, lhY: -0.36, lhZ: 0.2, lEl: 0.6, lFist: 0.5, hdP: -4, hdR: 6 }], [62, { ...STAND, rhX: -0.02, rhY: -0.16, rhZ: 0.17, rEl: 0.8, rFist: 0.6, lhX: 0.05, lhY: -0.34, lhZ: 0.2, lEl: 0.6, lFist: 0.5, hdR: -6 }], [88, STAND]],
   point: [[0, STAND], [26, { ...STAND, rhX: -0.26, rhY: -0.1, rhZ: 0.02, rEl: 0.6, rFist: 2 }], [40, { ...STAND, hipYaw: 4, spYaw: 14, spP: 6, rhX: -0.02, rhY: 0.0, rhZ: 0.7, rEl: 0.3, rRoll: 35, rFist: 2 }, 'in'], [92, { ...STAND, hipYaw: 4, spYaw: 14, spP: 6, rhX: -0.02, rhY: 0.01, rhZ: 0.69, rEl: 0.3, rRoll: 35, rFist: 2 }]],
   // one sleeve after the other: the hand takes hold on top of the other forearm and pushes towards the elbow
@@ -683,15 +688,22 @@ const SCENES: Record<string, Spec[]> = {
   ],
   arms: [[0, STAND], [28, { ...STAND, spP: 6, lhX: 0.2, lhY: -0.4, lhZ: 0.2, rhX: -0.2, rhY: -0.4, rhZ: 0.2 }], [48, { ...STAND, hipYaw: -6, spP: -14, hdP: -10, lhX: 0.6, lhY: -0.1, lhZ: 0.12, lEl: 0.6, lRoll: -70, lFist: 0.05, rhX: -0.6, rhY: -0.1, rhZ: 0.12, rEl: 0.6, rRoll: -70, rFist: 0.05 }, 'out'], [92, { ...STAND, hipYaw: -6, spP: -15, hdP: -12, lhX: 0.6, lhY: -0.06, lhZ: 0.12, lEl: 0.6, lRoll: -70, lFist: 0.05, rhX: -0.6, rhY: -0.06, rhZ: 0.12, rEl: 0.6, rRoll: -70, rFist: 0.05 }]],
   salute: [[0, STAND], [30, { ...STAND, hipYaw: -6, spP: -5, lfX: 0.05, rfX: -0.05, lfZ: 0, rfZ: 0 }], [42, { ...STAND, hipYaw: -6, spP: -5, lfX: 0.05, rfX: -0.05, lfZ: 0, rfZ: 0, rhX: -0.22, rhY: 0.12, rhZ: 0.06, rEl: 0.5, rFist: 0, rRoll: 80, rWr: -12 }, 'in'], [90, { ...STAND, hipYaw: -6, spP: -5, lfX: 0.05, rfX: -0.05, lfZ: 0, rfZ: 0, rhX: -0.22, rhY: 0.12, rhZ: 0.06, rEl: 0.5, rFist: 0, rRoll: 80, rWr: -12 }]],
-  // arms crossed: the left forearm lies in front, its hand on the other arm, and the right hand holds the left elbow from below
-  fold: [
-    [0, STAND],
-    [16, { ...STAND, hipYaw: -20, lhX: 0.12, lhY: -0.3, lhZ: 0.34, lEl: 0.5, lFist: 0.2, rhX: -0.12, rhY: -0.34, rhZ: 0.28, rEl: 0.5, rFist: 0.35 }],
-    [36, { ...STAND, hipYaw: -24, spP: -4, hdP: 4, lhX: -0.12, lhY: -0.206, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.316, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 100, rWr: -4 }, 'io'],
-    [90, { ...STAND, hipYaw: -24, spP: -6, hdP: 2, hdR: 4, lhX: -0.12, lhY: -0.2, lhZ: 0.32, lEl: 0.25, lFist: 0.35, lRoll: 6, lWr: 27, rhX: 0.02, rhY: -0.31, rhZ: 0.23, rEl: 0.5, rFist: 0.55, rRoll: 100, rWr: -4 }],
-  ],
+  // arms crossed: the left forearm lies in front with its hand on the other arm, the right hand is tucked in at the left one
+  fold: [[0, STAND], [18, { ...STAND, hipYaw: -20, lhX: 0.13, lhY: -0.27, lhZ: 0.35, rhX: -0.05, rhY: -0.42, rhZ: 0.24, rEl: 0.2, lEl: 0.5, lFist: 0.2, rFist: 0.35 }], [34, { ...STAND, ...FOLD, lhX: -0.06, lhY: -0.17, lhZ: 0.37, rhX: 0.07, rhY: -0.35, rhZ: 0.21, rEl: 0.3, tFold: 0.15 }], [52, { ...STAND, ...FOLD, tFold: 1 }], [90, { ...STAND, ...FOLD, hdR: 4, tFold: 1 }]],
+  clasp: [[0, STAND], [22, { ...STAND, ...CLASP }], [38, { ...STAND, ...CLASP, tClasp: 1 }]],
+  wrist: [[0, STAND], [20, { ...STAND, ...WRIST }], [36, { ...STAND, ...WRIST, tWrist: 1 }]],
+  hips: [[0, STAND], [22, { ...STAND, ...HIPS }], [40, { ...STAND, ...HIPS, tHips: 1 }]],
+  hip: [[0, STAND], [18, { ...STAND, ...HIP }], [34, { ...STAND, ...HIP, tHip: 1 }]],
+  waist: [[0, STAND], [20, { ...STAND, ...WAIST }], [36, { ...STAND, ...WAIST, tWaist: 1 }]],
+  back: [[0, STAND], [18, { ...STAND, ...BACK }], [38, { ...STAND, ...BACK, tBack: 1 }]],
+  cuff: [[0, STAND], [20, { ...STAND, ...CUFF }], [36, { ...STAND, ...CUFF, tCuff: 1 }]],
   fistup: [[0, STAND], [22, { ...STAND, hipY: -0.08, spP: 14, rhX: -0.2, rhY: -0.4, rhZ: 0.14, rFist: 1 }], [34, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }, 'in'], [60, { ...STAND, spP: -8, hdP: -6, rhX: -0.16, rhY: 0.36, rhZ: 0.16, rEl: 0.5, rFist: 1 }], [90, { ...STAND, spP: -10, hdP: -8, rhX: -0.16, rhY: 0.42, rhZ: 0.14, rEl: 0.5, rFist: 1 }]],
   stand: [[0, STAND]],
+  // hands that talk or think, without touching anything: here only where they are held, what they do is in gestures.ts
+  converse: [[0, STAND], [10, STAND], [36, { ...STAND, rhX: -0.235, rhY: -0.32, rhZ: 0.25, rEl: 0.12, rRoll: 28, rWr: -2, rFist: 0.24 }, 'io']],
+  accordion: [[0, STAND], [10, STAND], [38, { ...STAND, lhX: 0.215, lhY: -0.315, lhZ: 0.26, lEl: 0.2, lRoll: 12, lWr: -4, lFist: 0.12, lOpen: 0.2, lFan: 0.22, rhX: -0.205, rhY: -0.3, rhZ: 0.265, rEl: 0.22, rRoll: 16, rWr: -5, rFist: 0.14, rOpen: 0.16, rFan: 0.2 }, 'io']],
+  expound: [[0, STAND], [10, STAND], [38, { ...STAND, lhX: 0.2, lhY: -0.355, lhZ: 0.23, lEl: 0.12, lRoll: 40, lWr: -3, lFist: 0.26, rhX: -0.19, rhY: -0.29, rhZ: 0.27, rEl: 0.18, rRoll: 20, rWr: -4, rFist: 0.22 }, 'io']],
+  ponder: [[0, STAND], [10, STAND], [44, { ...STAND, hdP: 13, hdYaw: 9, hdR: -4, spP: 4, lhX: 0.105, lhY: -0.325, lhZ: 0.235, lEl: 0.22, lRoll: 4, lWr: 2, lFist: 0.32 }, 'io']],
   // for the story: a pile on both forearms that is higher than the one who carries it, the trunk leans back against it
   carry: [[0, STAND], [22, { ...STAND, hipYaw: 0, hipP: -2, spP: -6, hdP: -8, lhX: 0.14, lhY: -0.36, lhZ: 0.32, lEl: 0.3, lRoll: 105, lWr: -6, lFist: 0.15, rhX: -0.14, rhY: -0.36, rhZ: 0.32, rEl: 0.3, rRoll: 105, rWr: -6, rFist: 0.15 }]],
   // something small between two fingers is held up to the light and turned, the other hand holds the elbow
@@ -757,7 +769,7 @@ export function attackClip(id: string, stance: string, t: Timing): Key[] {
   if (!k) {
     const a = ATTACKS[id];
     if (!a) throw new Error(`Unknown attack animation "${id}"`);
-    k = typeof a === 'function' ? a(t).map(([f, p, ease]) => ({ f, pose: patch(STANCES[stance], p), ease })) : bake(beats(a, STANCES[stance], t), t, a.mass ?? 0.6);
+    k = typeof a === 'function' ? a(t).map(([f, p, ease]) => ({ f, pose: patch(basis(stance, id), p), ease })) : bake(beats(a, basis(stance, id), t), t, a.mass ?? 0.6);
     k = recordedStrike(id, k, t) ?? (typeof a === 'function' ? chain(k, t) : k);
     cache.set(key, k);
   }
@@ -770,7 +782,7 @@ export function sceneClip(id: string, stance: string): Key[] {
   if (!k) {
     const spec = SCENES[id];
     if (!spec) throw new Error(`Unknown animation "${id}"`);
-    k = spec.map(([f, p, ease]) => ({ f, pose: patch(STANCES[stance], p), ease }));
+    k = spec.map(([f, p, ease]) => ({ f, pose: stands(patch(basis(stance, id), p), p, stance), ease }));
     cache.set(key, k);
   }
   return k;
@@ -778,7 +790,9 @@ export function sceneClip(id: string, stance: string): Key[] {
 
 export const ATTACK_ANIMS = Object.keys(ATTACKS);
 export const SCENE_ANIMS = Object.keys(SCENES);
-export const airPose = (stance: string): Pose => patch(STANCES[stance], AIR);
-export const crouchPose = (stance: string): Pose => patch(STANCES[stance], CROUCH);
-export const lyingPose = (stance: string): Pose => patch(STANCES[stance], LYING);
-export const standPose = (stance: string): Pose => patch(STANCES[stance], STAND);
+/** Drawn scenes of somebody who stands about, not of one who fights or falls. */
+export const UPRIGHT_ANIMS: ReadonlySet<string> = new Set(SCENE_ANIMS.filter((id) => onStand(SCENES[id][0][1])));
+export const airPose = (stance: string): Pose => patch(basis(stance), AIR);
+export const crouchPose = (stance: string): Pose => patch(basis(stance), CROUCH);
+export const lyingPose = (stance: string): Pose => patch(basis(stance), LYING);
+export const standPose = (stance: string): Pose => stands(patch(basis(stance), STAND), STAND, stance);

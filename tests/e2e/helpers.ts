@@ -9,11 +9,14 @@ interface LiveFight {
   tick(masks: [number, number]): void;
 }
 
+/** The server for online fights and messages does not run here. The menu asks it for news and counts the visit, so the test answers in its place: a page without an answer would be reported as a fault. */
+export const serverless = (page: Page, config: Record<string, unknown> = {}) => page.route(/^http:\/\/localhost:8080\/(config|stats)$/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }, json: r.request().url().endsWith('/config') ? { announcement: '', maintenance: '', feedbackEnabled: true, onlineEnabled: true, statsEnabled: true, ...config } : { ok: true } }));
+
 export const SETTINGS_KEY = 'political-kombat/settings/1';
 /** The only login that is good for the admin. */
 const ADMIN = 'e2e-admin';
-/** The game asks its server for announcements and counts visits. The tests answer themselves, so that no server has to run and none is counted. */
-const server = (page: Page) => page.route('http://localhost:8080/**', (r) => r.fulfill({ json: r.request().headers().authorization === `Bearer ${ADMIN}` ? { ok: true } : {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
+/** Whether a login is that of the admin is a question for the server as well. Nothing else is answered here: an answer that a test has prepared before the game opens would not be heard any more. */
+const server = (page: Page) => page.route('http://localhost:8080/admin/status', (r) => r.fulfill({ json: r.request().headers().authorization === `Bearer ${ADMIN}` ? { ok: true } : {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
 /** Somebody whose browser remembers a login; with any other `token` than that of the admin it is not worth anything. */
 export const login = (page: Page, token = ADMIN) => page.addInitScript((t) => sessionStorage.setItem('pk-admin', t), token);
 /** The fights that the game reports to its server, from now on. */
@@ -31,12 +34,28 @@ export async function open(page: Page, settings: Record<string, unknown> = {}, a
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
   // Scene-only tests use a profile that has already finished the first-entry editor, and nobody is asked in front of Berlin who they want to be.
-  await page.addInitScript((entered) => { if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered, chosen: true })); }, at.shows === 'story');
-  if (!at.first) await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/scenes/1')) localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); });
+  // Only the first page of a tab is given it ('e2e-profile' is no key of the game): what somebody has deleted in the settings is not there again after the restart.
+  await page.addInitScript(([entered, arrived]) => {
+    if (sessionStorage.getItem('e2e-profile')) return;
+    sessionStorage.setItem('e2e-profile', '1');
+    if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered, chosen: true }));
+    if (arrived && !localStorage.getItem('political-kombat/scenes/1')) localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}');
+  }, [at.shows === 'story', !at.first] as const);
+  await serverless(page);
   await page.goto(`./?debug${at.path}`);
   await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;
 }
+/**
+ * Titles, labels and buttons take a font of the computer before the one that comes with the game: on a Mac and wherever Office is installed that is Arial Narrow,
+ * whose letters are up to 28 % wider. It is not to be had on the computers the tests run on, so the font of the game stands in for it, drawn that much wider.
+ */
+export const wideFont = (page: Page) => page.evaluate(async () => {
+  const css = [...document.styleSheets].flatMap((s) => [...s.cssRules].filter((r) => r instanceof CSSFontFaceRule && r.cssText.includes('Barlow Condensed')).map((r) => r.cssText.replace(/"?Barlow Condensed"?/, '"Arial Narrow"').replace('{', '{ size-adjust: 128%;').replace(/url\("(?!data:|https?:)/g, `url("${new URL('.', s.href ?? location.href).href}`)));
+  if (css.length < 3) throw new Error('the font of the game was not found');
+  document.head.append(Object.assign(document.createElement('style'), { textContent: css.join('\n') }));
+  await Promise.all(['600 20px "Arial Narrow"', 'italic 700 20px "Arial Narrow"', 'italic 800 20px "Arial Narrow"'].map((f) => document.fonts.load(f)));
+});
 export const live = (page: Page) => expect(page.getByTestId('fight')).toHaveAttribute('data-status', 'live', { timeout: process.env.CI ? 120_000 : 60_000 });
 
 /** Reads values from the running fight. */

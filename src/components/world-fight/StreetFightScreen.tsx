@@ -3,7 +3,7 @@ import { useAdmin } from '@/app/admin';
 import { exposeFight } from '@/app/debug';
 import { noteDevice, noteGamepad, useDevice } from '@/app/device';
 import { cinematics } from '@/app/liveMenu';
-import { enableMenuNav, setBack } from '@/app/menuNav';
+import { addBack, enableMenuNav } from '@/app/menuNav';
 import { getRenderer } from '@/app/stage';
 import { CheatPanel } from '@/components/cheats/CheatPanel';
 import { ComboHints, comboHintsVisible } from '@/components/ComboHints';
@@ -24,11 +24,11 @@ import { ULT_COST } from '@/game/combat/constants';
 import type { Phase } from '@/game/combat/types';
 import type { FightConfig, FightSession } from '@/game/core/FightSession';
 import { input } from '@/game/input/InputManager';
-import { touchHeight } from '@/game/input/touchLayout';
+import { touchHeight, touchScale } from '@/game/input/touchLayout';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
-import { sendStat } from '@/services/feedback';
+import { countFight } from '@/services/feedback';
 import { useCheats } from '@/store/cheats';
 import { useProgress } from '@/store/progress';
 import { STORY_PICK } from '@/store/run';
@@ -77,7 +77,7 @@ function Bout({ world, rivals, rival, spot, films, seen, onEnd, onAgain }: Props
   const [gr, setGr] = useState<GameRenderer | null>(null), [film, setFilm] = useState<CityScene | null>(null), [rolling, setRolling] = useState(false);
   const hud = useRef<HTMLDivElement>(null), fight = useRef<StreetFight | null>(null), places = useRef<ReturnType<StreetFight['close']> | null>(null);
   const chars = useMemo(() => [getCharacter(STORY_HERO), getCharacter(rival.id)] as [ReturnType<typeof getCharacter>, ReturnType<typeof getCharacter>], [rival]);
-  const names: [string, string] = [chars[0].name, t(hudName(chars[1], settings.game.fictional))], arena = getArena(ARENA), live = stage === 'live', paused = live && overlay !== 'none';
+  const names: [string, string] = [chars[0].name, hudName(chars[1], settings.game.fictional, t)], arena = getArena(ARENA), live = stage === 'live', paused = live && overlay !== 'none';
   // read by the controller while the fight is running, always with the current key bindings
   const key = useKeyLabels(0, device), label = useRef(key);
   useEffect(() => { label.current = key; });
@@ -100,16 +100,16 @@ function Bout({ world, rivals, rival, spot, films, seen, onEnd, onAgain }: Props
         const s = f.session, k = label;
         fight.current = f;
         ctrl = new HudController(hud.current!, {
-          names: [chars[0].name, tr(hudName(chars[1], game.fictional))], defs: s.env.def, accents: [chars[0].accent, chars[1].accent], human: [true, false], finisherNames: [chars[0].finishers.map((e) => e.name), chars[1].finishers.map((e) => e.name)],
+          names: [chars[0].name, hudName(chars[1], game.fictional, tr)], defs: s.env.def, accents: [chars[0].accent, chars[1].accent], human: [true, false], finisherNames: [chars[0].finishers.map((e) => e.name), chars[1].finishers.map((e) => e.name)],
           hint: () => [k.current('special'), `${k.current('left')}/${k.current('right')} + ${k.current('special')}`, `${k.current('down')} + ${k.current('special')}`], great: () => k.current('ultimate'), training: false, reduced: g.reducedMotion,
         });
         s.observer = {
-          onFrame: (st, ev) => { setPhase(st.phase); setGreat(st.f[0].energy >= ULT_COST); ctrl!.update(st, ev); },
+          onFrame: (st, ev, sure) => { setPhase(st.phase); setGreat(st.f[0].energy >= ULT_COST); ctrl!.update(st, ev, sure); },
           onOver: (st) => {
             const won = st.winner === 0, { stats } = ctrl!, cheated = useCheats.getState().used;
             input.listening = false; if (won) world.view.celebrate?.(spot.x, spot.z);
             if (!cheated && won && films) useScenes.getState().mark({ beaten: [...useScenes.getState().beaten, rival.id] });
-            if (!cheated) { sendStat('fight', STORY_HERO); useProgress.getState().recordFight({ won, finisher: won && stats.finisher, combo: stats.best[0] }); }
+            if (!cheated) { countFight(STORY_HERO); useProgress.getState().recordFight({ won, finisher: won && stats.finisher, combo: stats.best[0] }); }
             setResult({ winner: st.winner, best: stats.best[0], cheated }); 
             // without a film the two stay in the picture
             const shows = films && cinematics.allowed && !g.reducedMotion && st.winner >= 0 && !seen.current.includes(st.winner);
@@ -156,7 +156,7 @@ function Bout({ world, rivals, rival, spot, films, seen, onEnd, onAgain }: Props
     });
   }, [stage, world, rivals, rival, lost, onEnd]);
   const leave = useCallback(() => { setOverlay('none'); setStage('leaving'); }, []);
-  useLayoutEffect(() => { if (stage !== 'error') return; enableMenuNav(true); setBack(leave); return () => setBack(null); }, [stage, leave]);
+  useLayoutEffect(() => { if (stage !== 'error') return; enableMenuNav(true); return addBack({ fn: leave }); }, [stage, leave]);
 
   // layout effects: the keys must work from the first picture on, and never for two screens at once
   useLayoutEffect(() => {
@@ -172,10 +172,10 @@ function Bout({ world, rivals, rival, spot, films, seen, onEnd, onAgain }: Props
     document.addEventListener('visibilitychange', hidden);
     return () => { input.onPause = input.onPad = input.onDevice = null; document.removeEventListener('visibilitychange', hidden); };
   }, [live]);
-  useLayoutEffect(() => { if (overlay === 'menu') { setBack(() => setOverlay('none')); return () => setBack(null); } }, [overlay]);
+  useLayoutEffect(() => { if (overlay === 'menu') return addBack({ fn: () => setOverlay('none') }); }, [overlay]);
   useEffect(() => { Object.assign(input, settings.controls); input.rebuild(); }, [settings.controls]);
   // on an upright screen the fight is shown above the buttons
-  useEffect(() => { if (session) session.view.controls = touch && live ? touchHeight(settings.touch.spots) * settings.touch.scale : 0; }, [session, touch, live, settings.touch]);
+  useEffect(() => { if (session) session.view.controls = touch && live ? touchHeight(settings.touch.spots) * touchScale(settings.touch, Math.min(innerWidth, innerHeight)) : 0; }, [session, touch, live, settings.touch]);
   const cinema = useCallback(() => ['finisher', 'over'].includes(session?.state.phase ?? ''), [session]);
 
   return (

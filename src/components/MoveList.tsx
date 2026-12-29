@@ -57,10 +57,10 @@ export function MoveList({ c, player = 0, device, onShow }: { c: CharacterConfig
         <Row name="Ausweichen" info="Kurz unverwundbar: vor, zurück oder mit hoch und runter zur Seite"><Key>{k('dodge')}</Key></Row>
         <Row name="Laufen" info="Richtung zum Gegner zweimal tippen und halten"><Key>{k('right')}</Key><Key>{k('right')}</Key></Row>
       </ul>
-      <Head>Kombos</Head>
+      {c.combos.length > 0 && <Head>Kombos</Head>}
       {c.combos.length > 6 && <Choice value={begins} onChange={setBegins} label="Beginnt mit" options={[['all', 'Alle'], ['punch', 'Schlag'], ['kick', 'Tritt'], ['low', 'Geduckt']]} />}
       <ul>{c.combos.filter((r) => BEGINS[begins].test(r.seq[0])).map((r) => (
-        <Row key={r.id} name={r.name} info={own ? t('Von {who}', { who: owners(r).map((x) => t(hudName(x, fictional))).join(', ') }) : undefined} accent={c.accent}>
+        <Row key={r.id} name={r.name} info={own ? t('Von {who}', { who: owners(r).map((x) => hudName(x, fictional, t)).join(', ') }) : undefined} accent={c.accent}>
           {r.seq.map((x, i) => <span key={i} className="flex items-center gap-1">{i > 0 && <span className="text-mute">›</span>}{combo(TOKEN_KEYS[x])}</span>)}
           {onShow && <button type="button" className="btn ml-2" aria-label={`${t('Vorführen')}: ${t(r.name)}`} onClick={() => onShow(r.seq)}>{t('Vorführen')}</button>}
         </Row>

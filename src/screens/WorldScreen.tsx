@@ -124,7 +124,7 @@ export function WorldScreen() {
           hero, ...place, area: area.current!,
           near: () => {
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
-            return r ? { title: tr('{name} herausfordern', { name: tr(hudName(getCharacter(r.id), useSettings.getState().game.fictional)) }), use: () => challenge(r) } : null;
+            return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
           },
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];

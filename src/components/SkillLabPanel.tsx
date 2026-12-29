@@ -1,11 +1,11 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { setBack } from '@/app/menuNav';
 import { DUMMY } from '@/components/TrainingPanel';
 import { Choice } from '@/components/ui/fields';
 import { getCharacter, hudName } from '@/game/characters/roster';
 import type { DummyMode, FightSession } from '@/game/core/FightSession';
 import { bearers, LAB_KEYS, LAB_RANGES, LAB_SETS, type LabQuality, type LabValues, type SkillLab } from '@/game/core/SkillLab';
 import { WORLD_MOVES } from '@/game/effects/world/moves';
+import { useBack } from '@/hooks/useBack';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
 
@@ -42,7 +42,7 @@ export function SkillLabPanel({ session, lab, fictional, onClose }: { session: F
     };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, [lab]);
-  useEffect(() => { setBack(onClose); return () => setBack(null); }, [onClose]);
+  useBack(onClose);
   // the picture moves out from under dock and knobs
   useLayoutEffect(() => {
     const d = dock.current!, measure = () => { const k = knobs.current; lab.cover(d.offsetHeight / innerHeight, k && k.offsetWidth < innerWidth * 0.4 ? k.offsetWidth / innerWidth : 0); }, o = new ResizeObserver(measure);
@@ -67,7 +67,7 @@ export function SkillLabPanel({ session, lab, fictional, onClose }: { session: F
         <p className="label text-mute">{t('Skill-Labor')}{lab.selected && ` · ${t(MOVES.find(([, id]) => id === lab.id)![2])}`}</p>
         <h2 className="title" style={{ color: lab.selected ? move.color : undefined }} data-testid="lab-move">{lab.selected ? t(move.title) : t('Kein Move aktiv')}</h2>
         <p className="lab-note">{lab.selected ? t(move.note) : t('Unten einen Move wählen oder seine Taste drücken.')}</p>
-        {lab.selected && <p className="lab-note text-mute">{t('Im Kampf: {owners}', { owners: owners.map(({ who, name }) => `${t(hudName(getCharacter(who), fictional))}${name === move.title ? '' : ` („${t(name)}“)`}`).join(', ') })}</p>}
+        {lab.selected && <p className="lab-note text-mute">{t('Im Kampf: {owners}', { owners: owners.map(({ who, name }) => `${hudName(getCharacter(who), fictional, t)}${name === move.title ? '' : ` („${t(name)}“)`}`).join(', ') })}</p>}
       </header>
 
       <div className="lab-top seg">
@@ -92,7 +92,7 @@ export function SkillLabPanel({ session, lab, fictional, onClose }: { session: F
           {KNOBS.map(knob)}
           <h3 className="label">{t('Phasendauer')}</h3>
           {TIMES.map(knob)}
-          <div className="seg"><button type="button" onClick={() => { lab.preset(); lab.touch(); }}>{t('Zeiten des Labors')}</button><button type="button" onClick={() => lab.fightTimes()}>{t('Zeiten im Kampf')}</button></div>
+          <div className="seg"><button type="button" data-nav-line="times" onClick={() => { lab.preset(); lab.touch(); }}>{t('Zeiten des Labors')}</button><button type="button" data-nav-line="times" onClick={() => lab.fightTimes()}>{t('Zeiten im Kampf')}</button></div>
         </aside>
       )}
 

@@ -4,7 +4,7 @@ import { cinematics } from '@/app/liveMenu';
 import { getRenderer, showStage } from '@/app/stage';
 import { HeroPick } from '@/components/heroes/HeroPick';
 import { Icon } from '@/components/ui/Icons';
-import { appearance, avatarConfig, avatarName, CUTS, DEFAULT_AVATAR, FACES, HAIR_COLORS, HAIR_NAMES, NAME_MAX, OUTFIT_COLORS, SKIN_COLORS, type StoryAvatar } from '@/game/characters/storyAvatar';
+import { appearance, avatarConfig, avatarName, CUTS, DEFAULT_AVATAR, FACES, HAIR_COLORS, HAIR_NAMES, HAIR_OFFERED, NAME_MAX, OUTFIT_COLORS, SKIN_COLORS, type StoryAvatar } from '@/game/characters/storyAvatar';
 import type { StoryPreview } from '@/game/rendering/StoryPreview';
 import { useBack } from '@/hooks/useBack';
 import { useMusic } from '@/hooks/useMusic';
@@ -131,10 +131,10 @@ export function StoryEditor() {
               <img src={assetUrl(`assets/story/template-${body}.webp`)} alt="" />
               <span className="label">{t(i ? 'Weiblich' : 'Männlich')}</span>
             </button>)}</div>
-            <label className="se-row se-name"><span className="label">{t('Name')}</span><input data-testid="avatar-name" type="text" data-capture="" value={avatar.name} maxLength={NAME_MAX} placeholder={DEFAULT_AVATAR.name} onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') e.currentTarget.blur(); }} onChange={(e) => update({ name: e.target.value })} /></label>
+            <label className="se-row se-name"><span className="label">{t('Name')}</span><input data-testid="avatar-name" type="text" value={avatar.name} maxLength={NAME_MAX} placeholder={DEFAULT_AVATAR.name} onKeyDown={(e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } /* ends the writing, not the page */ }} onChange={(e) => update({ name: e.target.value })} /></label>
           </div>
           <Cycle label="Gesicht" names={FACES} index={avatar.face} change={(face) => update({ face })} />
-          <Cycle label="Frisur" names={HAIR_NAMES} index={avatar.hair} change={(hair) => update({ hair })} />
+          <Cycle label="Frisur" names={HAIR_OFFERED.map((i) => HAIR_NAMES[i])} index={HAIR_OFFERED.findIndex((i) => i === avatar.hair)} change={(i) => update({ hair: HAIR_OFFERED[i] })} />
           <Palette label="Haarfarbe" colors={HAIR_COLORS} index={avatar.hairColor} change={(hairColor) => update({ hairColor })} />
           <Palette label="Hautton" colors={SKIN_SWATCHES} index={avatar.skin} change={(skin) => update({ skin })} />
           <Cycle label="Outfit" names={CUTS} index={avatar.cut} change={(cut) => update({ cut })} />
@@ -143,7 +143,7 @@ export function StoryEditor() {
         </div>
         <footer className="se-footer">
           <button type="button" className="se-start title" data-testid="story-avatar-confirm" data-sound="start" disabled={busy && !failed} onClick={start}>{t(entered ? 'Zur Kapitelliste' : 'Story starten')} <span aria-hidden="true">›</span></button>
-          <p role="status" className="se-note">{t(saved ? 'Änderungen werden lokal gespeichert.' : 'Speichern nicht möglich. Die Figur gilt nur für diese Sitzung.')}</p>
+          <p role="status" className="se-note" data-saved={saved}>{t(saved ? 'Änderungen werden lokal gespeichert.' : 'Speichern nicht möglich. Die Figur gilt nur für diese Sitzung.')}</p>
         </footer>
       </section>
     </div>

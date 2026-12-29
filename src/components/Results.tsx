@@ -19,7 +19,7 @@ export function Results({ chars, names, wins, winner, stats, note, onCover, chil
     <div className="absolute inset-0 z-30 flex items-end justify-center bg-[linear-gradient(180deg,transparent_10%,rgb(8_9_12/0.9)_70%)] p-3 pb-[calc(var(--safe-b)+0.8rem)] sm:p-6" data-modal="" data-testid="results">
       <div ref={sheet} className="sheet rise scroll max-h-full w-full max-w-4xl px-4 py-4 sm:px-7">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6">
-          <h2 className="title metal text-[clamp(1.7rem,7vh,3.2rem)]">{winner < 0 || winner > 1 ? t('Keine Mehrheit') : t('Mehrheit für {name}', { name: names[winner] })}</h2>
+          <h2 className="title metal min-w-0 wrap-anywhere text-[clamp(1.7rem,7vh,3.2rem)]">{winner < 0 || winner > 1 ? t('Keine Mehrheit') : t('Mehrheit für {name}', { name: names[winner] })}</h2>
           <span className="title text-[clamp(1.7rem,7vh,3.2rem)] tabular-nums">{wins[0]} : {wins[1]}</span>
         </div>
         <p className="label text-[0.95rem] text-gold">{[stats.finisher ? t('Mit Schlusswort') : '', stats.perfect ? t('Eine Runde einstimmig') : '', note ? t(note) : ''].filter(Boolean).join(' · ') || t('Vorläufiges amtliches Endergebnis')}</p>

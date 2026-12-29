@@ -3,10 +3,7 @@
 ## Unveröffentlicht
 
 - Der Kombo-Zähler zeigt und speichert jetzt die Kombo der Figur, die trifft.
-- Figurenauswahl auf kleinen Bildschirmen: Lange Namen passen wieder in ihre Kacheln.
-- Online: Zwei verschiedene Spielversionen können keinen Raum mehr teilen, das Spiel sagt es vorher.
-- Server 0.3.0: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt.
-- Datenschutztext berichtigt: was sich wo löschen lässt und was der Server speichert.
+- Server: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt.
 - Offene Welt, Vorstufe der Berlin Online World: Die Berliner Mitte aus amtlichen Vermessungsdaten ist begehbar, bei Nacht im Cyber-Stil: Neon, Lichtwände, schwebende Autos, Regen, ein Bären-Hologramm am Potsdamer Platz und Drohnen am Reichstag. Im Hauptmenü steht dafür der neue Punkt „Berlin“ gleich nach „Fight“, die Adresse ist `#/berlin`. Am Holocaust-Mahnmal gibt es kein Neon, keine Werbung, keinen Verkehr und keine Kämpfe; auch am Sowjetischen Ehrenmal bleiben Neon, Lichtschau und der Klang der Stadt aus. Noch ohne Mitspieler. Die Testfläche der Engine liegt unter `#/berlin/test`.
 - Passanten: Durch Berlin gehen Leute, allein, zu zweit und in Gruppen. Sie bleiben stehen und reden, fotografieren das Brandenburger Tor, den Reichstag, das Kanzleramt und den alten Verkehrsturm, stehen an den Ständen an, weichen aus und sagen im Vorbeigehen kurze Sätze. Manche tragen leuchtende Regenschirme, andere schauen aufs Telefon. Bei einem Straßenkampf stellen sie sich als Publikum im Halbkreis auf. An den Gedenkorten gehen nur wenige still vorbei. Die dreizehn Personen stammen aus der freien Microsoft Rocketbox Avatar Library (siehe ASSET_REGISTER.md).
 - Stände und Straßenleben: Acht Stände für Currywurst, Döner und Kaffee stehen am Pariser Platz, Unter den Linden, am Reichstag, am Potsdamer Platz und am Sony Center, als dunkle Wagen mit Neonröhre und Neonschild, einer Markise mit Leuchtstreifen, Preistafel, Dampf und einem Hologramm als Verkäufer. Wagen, Tische und Aufsteller sind fest; unter der Markise steht man am Tresen. Dazu Tauben, die auffliegen, wenn man näher kommt, Lieferroboter auf dem Gehweg und ein Fuchs im Tiergarten und vor dem Reichstag.
@@ -21,7 +18,7 @@
 - Straßenkampf: Alle fünfzehn Figuren stehen in der Stadt und lassen sich herausfordern. Gekämpft wird mit der eigenen Figur oder einem der neuen Helden an Ort und Stelle, eine Runde ohne Zeitlimit.
 - Sechs neue Helden für Berlin und die Story, statt der selbst gestalteten Figur: die Siegesgöttin Viktoria, die Elfe Nyra, Balduin Bär, die Vampirin Gräfin Nox, der Drache Ignaz Glut und der Cyborg Kai 9, jeder mit drei eigenen Spezialangriffen und einem Schlusswort. Gewählt wird beim ersten Besuch in Berlin („Wer bist du?“), später über den Knopf „Figur“ (Taste C, am Controller RB / R1) und in der Story unter „Figur bearbeiten“. Die selbst gestaltete Figur bleibt wählbar.
 - Karten für Berlin: eine kleine, die sich mit dem Blick dreht, und eine große (Taste M) mit bekannten Orten, Straßennamen und den Gesichtern der Gegner. Wer besiegt ist, trägt einen Haken.
-- Kampfstile für die eigene Figur: „Alle Kombos“ oder genau das Können einer der fünfzehn Figuren. Bisher hatte sie keine eigenen Kombos. Lange Listen unter „Techniken“ lassen sich danach filtern, womit eine Kombo beginnt, und im Training führt „Vorführen“ jede Kombo vor.
+- Kampfstile für die eigene Figur: „Alle Kombos“ oder genau das Können einer der fünfzehn Figuren. Bisher hatte sie drei Kombos. Lange Listen unter „Techniken“ lassen sich danach filtern, womit eine Kombo beginnt, und im Training führt „Vorführen“ jede Kombo vor.
 - Kurze Filme: in Berlin bei der Ankunft, bei der ersten Begegnung, nach einem Straßenkampf (bei einer Revanche mit gleichem Ausgang nicht noch einmal), an bekannten Orten und wenn alle besiegt sind; dazu in Arcade (Beginn, letzte drei Gegner, Ende), im Turnier (Beginn, Sieg) und in Survival (Ende). Alle lassen sich überspringen.
 - Admin-Cheats für Kampf und offene Welt, etwa Unverwundbarkeit, Zeitlupe, Fliegen und jede Kombo zum Zusehen. Nur für den Admin, nie in Online-Kämpfen; ein so gewonnener Kampf zählt nicht.
 - Straßenkampf, Kombos, Cheats und Karten nach einer Prüfung nachgebessert: Blitz, Unschärfe und das Grau beim K.o. wirken auch auf der Straße. Die Kampfkamera rückt vor Wänden, Bäumen und Masten näher, statt hineinzugeraten. „Techniken“ beginnt mit den Grundlagen. Nach einer Niederlage liegt „Revanche“ auf der Bestätigungstaste. In Berlin steht, wie man geht und sich umsieht und wie viele Gegner besiegt sind. Auf der großen Karte rücken Namen von den Gesichtern der Gegner ab. Wer das Fliegen in einem Haus beendet, steht auf dessen Dach.
@@ -30,13 +27,224 @@
 - Hauptmenü: Wer gleich nach der Wahl eines Punkts Esc oder B drückt, bleibt im Menü. Vorher öffnete sich der gewählte Punkt einen Moment später trotzdem.
 - Entwicklung: Browser-Tests laufen ohne Server und sind Bedingung für die Veröffentlichung, Server-Tests laufen mit, der Build braucht unter Windows eine statt neunzig Sekunden.
 
-## 0.7.9
+## 0.8.4 – 28. Dezember 2026
 
-- Hinweise und Quellen auch in der Handy-Fußzeile.
+Die Reste aus `KNOWN_ISSUES.md`, soweit sie sich hier beheben ließen: Kleidung der eigenen Story-Figur, Stellen an den Figuren, die aus der Nähe auffielen, Anhalten und Kontern, verlorene Grafik.
 
-## 0.7.8
+Nachtrag vom 29. Dezember 2026: Unter „Hinweise und Quellen“ steht jetzt das Impressum mit Name, Anschrift und E-Mail statt des Platzhalters.
 
-- Hinweise und Quellen am PC wieder in der Fußzeile.
+**Eigene Figur der Story**
+* Die Löcher in der Kleidung sind zu. In der Achsel klaffte eine gefaltete Tasche, beim weiblichen Körper bei allen drei Outfits, die Hose drang durch den Jackensaum, und der Schlitz hinten im Jackett stand offen
+* Haut, die unter dem Stoff niemand sieht, ist weg und kann nicht mehr durchkommen. Im offenen Hemdkragen reicht sie jetzt bis unter den Stoff; vorher sah man an der Spitze des Ausschnitts ins Dunkle
+* Der Ansatz des rechten Ärmels hat beim Anzug die Farbe der Jacke, nicht mehr die der Hose
+
+**Figuren aus der Nähe**
+* Bei Merkel, Scholz, Merz, Habeck, Söder, Putin und Trump liefen helle Zickzacklinien durch den Stoff, vor allem an Achsel, Rücken und Ärmel. Sie sind weg
+* Merz und Söder: Krawattenknoten, Hemdkante und Halsausschnitt sind sauber gezeichnet, Merz’ Kragenecke ist nicht mehr kantig, und der helle Fleck hinten an Söders Taille ist weg
+* Pistorius: Der helle Riss am Revers ist weg, und seine rechte Iris endet von der Seite nicht mehr an einer geraden Kante
+* Baerbock: Der Halsausschnitt ist glatter, der Jackenkragen hat hinten die Farbe der Jacke, und die hellen Splitter dort sind verschwunden
+* Weidel: Die weiße Spitze an der rechten Taschenklappe ist weg
+* Die Augen von acht Figuren sind innen gerundet. Die Iris sieht dadurch auch von der Seite runder aus, am deutlichsten bei Pistorius und Baerbock
+
+**Bewegung**
+* Wer aus dem Gehen oder Rennen stehen bleibt, sackt nicht mehr in die Knie. Die Hüfte rollt über den vorderen Fuß aus und sinkt höchstens 3,7 statt 9,3 cm
+* Der Konter hält jetzt auch Hammer, Brezel, Schranke und Golfschläger fest. Vorher griff die Hand nicht danach
+* Wer aus nächster Nähe mit dem Hammer zuschlägt, greift kürzer am Stiel und steht nur noch bis zu 14 statt 35 cm weiter hinten, als die Kampflogik rechnet
+
+**Grafik**
+* Nimmt der Browser der Seite die Grafikkarte weg, wie es Handys tun, wenn eine andere App nach vorn kommt, blieb das Bild im Kampf und in der Auswahl schwarz. Jetzt hält der Kampf an, sagt warum und geht im selben Bild weiter, sobald die Grafik wieder da ist. Kommt sie nach vier Sekunden nicht zurück, stellt ein Knopf das Bild neu her. Online läuft der Kampf dabei weiter
+
+**Auswahl, Story und Training**
+* Wer im Browser eine größere Schrift eingestellt hat (bis 200 %), sieht in der Auswahl wieder alle Werte einer Figur oder kann zu ihnen blättern
+* Die Pfeiltasten zeigen eine Liste erst bis zum Ende, bevor sie sie verlassen
+* Story im Hochformat: Auf dem Handy ist niemand mehr länger als 0,3 Sekunden aus dem Bild. Vorher waren es bis zu 1,6
+* Training auf niedrigen, quer gehaltenen Handys: Die geöffnete Leiste liegt nicht mehr auf den Angriffsknöpfen
+
+## 0.8.3 – 28. Dezember 2026
+
+Aufräumen: Die Zählung der Besucher kommt ohne Spur im Browser aus, der Server lässt sich über GitHub ausliefern, und Name und Anschrift müssen nicht in den Quelltext.
+
+**Datenschutz**
+* Das Spiel legt für die Zählung nichts mehr im Browser ab. Die Kennung aus 0.7.7 bis 0.8.2 löscht es beim Start, auch wenn gerade nichts gezählt wird
+* Wer an einem Tag mehrmals kommt, zählt trotzdem nur einmal. Das erkennt der Server an IP-Adresse und Browserkennung, umgerechnet mit einem zufälligen Schlüssel. Schlüssel und Ergebnis liegen nur im Arbeitsspeicher und verfallen um Mitternacht (UTC). Dafür braucht es den Server 0.3.2; der ältere zählt bis dahin nur noch Besuche
+* Aus den gespeicherten Hashes früherer Besucher macht Server 0.3.2 beim ersten Start reine Zahlen und löscht sie
+* Im Admin-Bereich steht jetzt „Besucher (je Tag einmal gezählt)“ statt „Eindeutige Besucher“, denn über Tage hinweg wird niemand mehr wiedererkannt. Als Besuch zählt jeder Start des Spiels, auch nach einem Neuladen
+* Name und Anschrift für das Impressum kommen beim Bauen aus dem Secret `IMPRESSUM` und bleiben damit aus dem öffentlichen Quelltext heraus. Solange es fehlt, steht dort weiter der Platzhalter
+
+**Auswahl**
+* Der Knopf „Auswählen“ ist weg. Er tat dasselbe wie der rote daneben
+
+**Server und Entwicklung**
+* Änderungen am Server gehen bei jedem Push von selbst online, sobald der Schlüssel `FLY_API_TOKEN` hinterlegt ist ([DEPLOYMENT.md](DEPLOYMENT.md)). Danach fragt der Ablauf von außen nach, ob wirklich die neue Fassung antwortet. Fehlt der Schlüssel, sagt er das, und der alte Server läuft weiter
+* `/health` nennt die Fassung des Servers
+* 391 doppelte Dateistücke in `brand/assets` entfernt (19 MB)
+* `npm audit` meldet nichts mehr: Der Build nimmt eine neuere Fassung von `glob`
+
+## 0.8.2 – 28. Dezember 2026
+
+Nachlese: Texte und Fenster, die nicht auf den Bildschirm passten, ein Schlusswort-Film, der hängen blieb, und die Funde einer Gegenprüfung von 0.8.0 und 0.8.1.
+
+**Texte und Fenster**
+* In der Auswahl ist das Blatt mit Outfits, Techniken und Werten in jedem Fenster im Querformat ganz zu sehen. Vorher war es in fast jedem normalen Fenster unten abgeschnitten, bei 1366 × 650 Punkten bei allen fünfzehn Figuren
+* Auf hochkant gehaltenen Handys stehen Outfits und alle acht Werte sofort da, auf Tablets das ganze Blatt. Vorher war auf dem Handy mehr als die Hälfte verdeckt. Den Rest scrollt man, auf sehr kleinen Handys (320 Punkte breit) auch noch einen Teil der Werte
+* Die Kacheln bleiben beim Wechseln der Figur an ihrem Platz und stoßen nicht mehr an den Titel
+* Hält man das Handy hochkant, ist in der Auswahl auch bei den Größten der ganze Kopf zu sehen. Bei Merz, Söder und Trump lag die Stirn hinter dem Titel
+* Auf Macs und auf Rechnern mit Office nimmt das Spiel eine Schrift, die rund ein Viertel breiter ist als die eigene. Namen, Ansagen, Listen und Knöpfe passen jetzt auch damit. Vorher ragte etwa „Endgültiger Kanzler-Konter“ auf beiden Seiten aus dem Bild, auf dem Handy sogar mit der eigenen Schrift
+* „Techniken“ und „Einstellungen“ bleiben im Kampf auf dem Bildschirm und lassen sich scrollen. Bei 650 Punkten Höhe war mehr als die Hälfte nicht zu erreichen
+* Pause und Fenster passen auf hochkant gehaltene Handys. Die Knöpfe liefen rechts bis zu 60 Punkte aus dem Bild, und in den Einstellungen war die Spalte für den Controller nicht zu erreichen
+* Das Logo des Startbildschirms ist auf quer gehaltenen Handys ganz zu sehen. Oben fehlten bis zu 114 Punkte
+* Texte und Listen ohne Knöpfe lassen sich auch mit Pfeiltasten und Controller bis zum Ende lesen
+* Umlaute behalten in Überschriften und Ansagen ihre Punkte. Aus „Mehrheit für“ wurde oft „Mehrheit fur“
+* Im Plan von Wahlkampf, Parteitag und Dauersitzung passen alle Namen in ihre Kästen, und Orte werden nicht mehr abgekürzt. Im Turnierplan fehlten auf Tablets auch bei echten Namen die letzten Buchstaben. Auf sehr kleinen Handys lag das Plakat ein Stück über der Liste
+* Die Leiste im Training ist auf Handys zugeklappt, bis man sie braucht, und passt dann neben den Pausenknopf. Der lag auf kleinen Handys auf dem Knopf, der sie einklappt
+* Lange Namen schieben im Kampf die Zeichen für gewonnene Runden nicht mehr unter die Uhr
+* Im Skill-Labor sind auch auf den kleinsten Handys alle Namen ganz zu lesen
+* Die Felder für die Outfits sind auf quer gehaltenen Handys 32 × 24 statt 26 × 18 Punkte groß
+* Die Ankündigung im Hauptmenü hat einen dunklen Grund und bleibt vor den Figuren lesbar
+
+**Kampf**
+* Wer den Film eines Schlussworts früh überspringt, bekommt das Ende, das er auch sonst gehabt hätte. Vorher blieb bei sechs Schlussworten das Bild stehen oder wurde schwarz, bei den übrigen hing der Verlierer danach in der Luft oder blieb platt gedrückt. Bei „Schwarzfels-Schlag“ und „Ampel-Aus“ stand außerdem der Effekt weiter neben dem Sieger
+* Neben dem Ergebnis stehen keine Reste des Siegerfilms mehr
+* Der Hinweis auf das Schlusswort kommt nicht mehr mitten in dessen Film, und „Debatte eröffnet!“ geht nicht mehr verloren, wenn man im selben Augenblick Pause macht
+* Läuft die Zeit ab, steht da jetzt „Redezeit abgelaufen“. Bisher endete die Runde ohne ein Wort
+* Wer in seiner Ruhehaltung jubelt, lässt sie danach nicht mehr los, um sie neu einzunehmen. Verlierer kommen wieder im richtigen Tempo zu sich
+
+**Online**
+* Auf dem Gerät des Verlierers lief in seltenen Fällen der Film eines anderen Schlussworts als beim Gewinner
+* Während der Kampf auf die andere Person wartet, öffnet auch der Controller das Menü, und ein kurzer Druck in dieser Zeit zählt danach
+
+**Eingaben**
+* In der Auswahl wechselt O das Outfit, am Controller Y (△). X (□) zeigt dort die Techniken. Mit Pfeiltasten und Controller war das Outfit im Querformat bei sechs Figuren gar nicht zu erreichen
+* Escape und B führen aus der Auswahl auch dann zurück, wenn vorher „Techniken“ offen war
+* In Safari ist auch nach einem Mausklick zu sehen, wo die Pfeiltasten stehen. In der Auswahl wechseln sie die Figur wieder, und Enter bestätigt sie
+* Tab bleibt in dem Fenster, das offen ist. Vorher wechselte es dahinter die Figur
+* Auf quer gehaltenen Handys sitzt der Pausenknopf jetzt oben links, bei einer Anordnung für die linke Hand oben rechts. Im Browser mit seinen Leisten lag er bisher auf „SPEZIAL“, und wer dessen Mitte traf, machte Pause
+* Auf schmalen Handys lösen Block, Griff und Dash nicht mehr das Steuerkreuz aus
+* Die Touch-Knöpfe lassen sich auch für die linke Hand anordnen und bleiben, wo man sie hinzieht. Bisher verschwand beim Drehen des Handys, was auf der anderen Seite lag, und auf Handys mit Kerbe sprang der Knopf vom Finger weg. Schon gespeicherte Anordnungen werden umgerechnet
+* Tippen neben ein Fenster schließt es nur. Auf Handys und Tablets drückte es auch den Knopf darunter, zum Beispiel „Aufstellen“
+* Wer die Pause am Controller mit A oder B schließt, tritt danach nicht mehr ungewollt zu
+* Drückt man am Controller direkt nach dem Schließen eines Fensters den nächsten Knopf, zählt er immer. Bisher ging er ab und zu verloren
+* Gehaltenes Escape schaltet die Pause nicht mehr ständig an und aus
+* Aus dem Nachrichtenfeld im Feedback führen die Pfeiltasten weiter zu „Senden“ und zu den Antworten
+* Escape beendet beim Anordnen der Touch-Knöpfe nur das Anordnen und verlässt nicht mehr die Einstellungen. Danach geht es mit den Pfeiltasten an derselben Stelle weiter
+* Eine Taste direkt nach dem Öffnen der Auswahl geht nicht mehr verloren
+* Im Story-Editor lässt sich das Namensfeld mit dem Controller wieder verlassen, und Escape beendet dort nur das Schreiben
+
+**Admin**
+* Kommen die Einstellungen nicht an, erscheint kein leeres Formular mehr. Wer das speicherte, überschrieb die echten
+* Eine einzelne verlorene Antwort meldet niemanden mehr ab. Ist die Anmeldung wirklich abgelaufen, steht das da, und halb Geschriebenes ist nach dem Anmelden noch da
+* Kann der Server nicht schreiben, warnt die Seite, statt „Gespeichert.“ zu melden
+* „Speichern“ schickt nur, was geändert wurde. Bisher ging verloren, was inzwischen auf einem anderen Gerät gespeichert worden war
+* Halb Getipptes übersteht „Aktualisieren“ und Antworten, die verspätet eintreffen
+* Nach dem Abmelden steht das Passwort nicht mehr im Feld
+
+**Server** (wirkt erst nach `fly deploy`, siehe [ADMIN.md](ADMIN.md))
+* Die Sperre nach zehn falschen Passwörtern gilt jetzt auch für Anschlüsse mit IPv6. In 0.8.0 stand hier, sie lasse sich nicht mehr umgehen; das stimmte nur für IPv4
+* Hashes der Tagesbesucher fallen nach 60 Tagen auch dann weg, wenn die Statistik aus ist
+* Nach einem Fehler beim Schreiben versucht er es wieder, statt bis zur nächsten Änderung zu warten
+
+## 0.8.1 – 28. Dezember 2026
+
+* Hals, Hemdkragen und Jacke haben bei allen fünfzehn Figuren glatte Kanten. Aus der Nähe waren sie ausgefranst wie Fell, am deutlichsten bei Söder, Merz, Habeck, Trump und Gysi
+* Helle und dunkle Flecken am Hals sind weg, etwa bei Merkel, Merz, Söder und Lauterbach
+* Geschlossene Lider sind glatt. Bei jedem Blinzeln und am Boden zeichnete sich bei allen das modellierte Auge samt Pupille darunter ab
+* Pistorius’ rechtes Auge ist nicht mehr hohl. Bei jedem Lidschlag sah man durch ein Loch in den Kopf, bei offenem Auge einen grauen Fleck neben der Iris
+* Porträts und Gruppenbilder sind neu gerendert
+
+Ursache am Hals: In den Vorlagen ist der Kopf gesenkt, Haut und Kragen liegen eng aufeinander, und genauso eng war dort das Bild auf dem Netz. Schaut die Figur geradeaus, war ein Bildpunkt bis zu 10 mm lang und lag schräg über der Kante. Der Streifen hat jetzt einen eigenen Platz im Bild, jeder Bildpunkt misst 0,6 bis 0,8 mm. Bei den Lidern war es das Hautrelief, das der Shader unter dem Lid nicht abschaltete, bei Pistorius ein Loch in der Vorlage, 3 cm tief. Kleine Reste stehen in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## 0.8.0 – 28. Dezember 2026
+
+„Körpersprache“: Hände liegen wirklich am Körper, und jede Figur steht auf ihre eigene Art. Dazu sind die Fehler behoben, die sich zwischen 0.5.4 und 0.7.9 eingeschlichen hatten, vor allem im Online-Modus. Ursachen und Messwerte zu den Bewegungen stehen in [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md), der Aufbau des Online-Modus in [ONLINE.md](ONLINE.md).
+
+**Hände am eigenen Körper**
+* Verschränkte Arme, Merkels Raute, Hände an der Hüfte, vor dem Bauch und auf dem Rücken, eine Hand am anderen Handgelenk, am Jackenknopf oder an der Manschette: Handfläche und Finger liegen am Stoff oder an der anderen Hand an. Vorher waren diese Haltungen für alle gleich gezeichnet, und Hände schwebten bis zu 5 cm davor oder steckten so tief darin
+* Jede Haltung ist an der Haut der Figur ausprobiert, die sie zeigt, Finger für Finger und für beide Blickrichtungen
+* Die Hände machen jeden Atemzug und jede Drehung des Körpers mit und rutschen nicht mehr über den Stoff
+* Auf dem Weg dorthin gehen sie um Bauch und Brust herum. Vorher tauchten sie im Einzug bis zu 12 cm in den Rumpf
+* Der Daumen geht beim Schließen der Hand nicht mehr durch die anderen Finger
+
+**Ruhehaltungen**
+* Alle fünfzehn Figuren haben einen eigenen Stand. Ein Bein trägt, das andere ist locker, Becken und Schultern stehen gegeneinander. Vorher standen alle gleich da, mit gebeugten Knien und vorgebeugt
+* Arme hängen locker am Körper, links und rechts verschieden. Die Oberarme standen vorher 18 bis 45° ab, jetzt 12 bis 23°. Kein Finger steckt mehr in Jacke oder Hose
+* Statt fast überall verschränkter Arme gibt es zwei bis drei Ruhehaltungen je Figur, passend zu ihr. Dazu kommen Trumps Ziehharmonika, Gysis erklärende Hand, Habecks Nachdenken und Merz’ Gesprächshand
+* Wer lange steht, verlagert das Gewicht, atmet in Brust und Schultern und bewegt Finger und Handgelenke ein wenig, nie im gleichen Takt wie andere
+* Der Wechsel von einer Haltung in die nächste ist ruhiger, und im Einzug springt keine Hand mehr
+* Wer gewonnen hat, steht nach dem Jubel in der eigenen Haltung, statt ohne Ende weiterzujubeln
+
+**Figuren und Bewegung**
+* Habecks Bart zieht sich nicht mehr wie Kaugummi nach unten, wenn er den Kopf hebt, und der braune Fleck an seinem rechten Kiefer hat jetzt Stoppeln. Sein Kinn hing zu einem Teil am Brustkorb, ein Fehler seit 0.2.0. Selenskyjs Kinn hatte ihn in klein
+* Kragen und Revers von Merz, Putin, Scholz, Söder, Trump und Weidel haben saubere Kanten statt weißer Zacken und Sprenkel
+* An Hals und Hemdkragen von neun Figuren öffneten sich haarfeine dunkle Risse, sobald sich der Kopf bewegte, am deutlichsten bei Söder, Putin und Trump. Sie sind geschlossen
+* Unter den Achseln ist die alte Falte zwischen Ärmel und Jacke nicht mehr als ausgefranste dunkle Kante zu sehen, bei allen fünfzehn Figuren
+* Lindners Ärmelenden sind geschlossen, helle Linien und Punkte an Putins Hose und Ärmel sind weg
+* Merkels Handgelenke sind in Faust und Deckung gerade
+* Die Beine von Geworfenen flattern nicht mehr
+* Ein gefangener Tritt liegt in der Hand, statt darin zu stecken
+* Im Hauptmenü lehnt sich niemand mehr schief mit der Hand über dem Kopf
+* Porträts und Gruppenbilder sind mit den neuen Händen und Haltungen neu gerendert
+* Wer das Hauptmenü nach wenigen Sekunden verließ, sah danach manchmal eine Figur mit schwarzen Händen. Behoben
+
+**Online**
+* Kein Treffer, Spezialangriff oder Schlusswort geht mehr verloren. Schon bei 40 ms Verzögerung fehlten auf einem Gerät drei von vier Ansagen
+* Beide warten aufeinander, bis alles geladen ist, und bleiben dann gleichauf. Vorher lief das schnellere Gerät den ganzen Kampf zehn Bilder voraus
+* Beide Seiten zeigen dieselbe Ergebnistabelle
+* Geht die andere Person während der Siegerszene, bekommt man das eigene Ergebnis trotzdem. „Revanche“ wartet nicht mehr auf jemanden, der fort ist
+* Der Zurück-Knopf des Browsers beendet den Kampf für beide, statt die andere Person ohne Ende warten zu lassen
+* Wer dem Raum beitritt, sieht die richtigen Tasten, und die Ultimate-Taste leuchtet nach der eigenen Energie
+* Verschiedene Spielfassungen werden vor dem Kampf erkannt
+* Erfundene Namen gelten auch im Raum, die Seite passt auf Handys im Hochformat
+
+**Server** (wirkt erst nach `fly deploy`, siehe [ADMIN.md](ADMIN.md))
+* Ein einzelner Aufruf mit ungültiger Adresse beendet ihn nicht mehr
+* Die Sperre nach zehn falschen Passwörtern lässt sich nicht mehr umgehen
+* Er kommt mit einem frischen, vollen oder schreibgeschützten Laufwerk zurecht
+* Leere „Gefällt mir“ verdrängen keine Nachrichten mehr
+* Obergrenzen für Verbindungen, falsche Raumcodes, Besucher- und Figurenlisten
+
+**Bedienung**
+* Nach 16 Besuchen im Hauptmenü blieben Auswahl und Kampf weiß. Behoben
+* Im Textfeld bewegen Pfeiltasten den Schreibcursor, statt woandershin zu springen
+* Wer nach „Fight“ gleich etwas anderes wählt, landet auch dort
+* Nach der Zufallstaste R bestätigt Enter die gewürfelte Figur
+* In der Auswahl ist auf jedem Bildschirm das ganze Gesicht zu sehen. Vorher lag die Leiste mit dem Namen darüber, auf dem Handy quer über Augen und Mund, und im Hochformat wurden die Kacheln unten dunkel
+* In der Auswahl sind lange Namen vollständig zu lesen, das rote Band verdeckt keinen Kopf mehr, und „Techniken“ ist auch auf niedrigen Bildschirmen da
+* Auf Handys und Tablets stehen in der Auswahl keine Tastennamen mehr
+* Kombo-Hinweise liegen auf dem Handy nicht mehr unter den Knöpfen
+* „Hauptmenü“ nach einem Kampf führt ins Hauptmenü, nicht in die Moduswahl
+* Ein Geschoss bleibt nach einem K. o. nicht mehr in der Luft hängen
+* Eine Richtung am Controller zählt auch dann, wenn sie genau in dem Augenblick kommt, in dem ein neuer Bildschirm erscheint
+
+**Story**
+* Die eigene Figur hat drei Kombos, vorher keine
+* Sie steht locker da, statt mit gebeugten Knien und Armen auf den Kampf zu warten, auch auf den Vorlagen im Editor
+* Die Story lässt sich wieder ohne Verbindung spielen
+* Der Editor zeigt auf quer gehaltenen Handys, dass es mehr als Vorlage und Name zu wählen gibt
+* Lange Namen bleiben im Bild, zusammengesetzte Zeichen und Emojis bleiben ganz
+* Die Frisur „Afro“ ist nicht mehr wählbar, weil ihr Modell voller Löcher ist
+* In Kapitel 4 bleibt Söders Kopf beim Lachen im Bild, in Kapitel 5 überstrahlen die Scheinwerfer Weidels Gesicht und Hände nicht mehr
+
+**Datenschutz, Feedback und Admin**
+* Der Datenschutztext sagt, was wirklich übertragen und gespeichert wird
+* Neu in den Einstellungen: „Alle Daten löschen“. Angekündigt war es schon
+* Der Satire-Hinweis bleibt auch bei einer Ankündigung und auf quer gehaltenen Handys stehen
+* Admin: Zeiten gelten in der eigenen Ortszeit, Löschen fragt nach, lange Nachrichten bleiben in ihrem Kasten, halb Geschriebenes geht nicht mehr verloren
+
+**Sprache, Start und Bau**
+* Englisch: Grundschläge, Grundkombos, Fantasienamen, Aufschriften in der Story und einige Menüzeilen waren noch deutsch
+* Vor dem Titelbild lädt das Spiel nur noch halb so viel Programm: 0,7 statt 1,5 MB, ungepackt
+* Der Bau dauert Sekunden statt anderthalb Minuten
+* Auf GitHub laufen jetzt auch die Servertests bei jedem Stand
+
+Spielstände und Einstellungen aus früheren Fassungen bleiben gültig. 840 Logiktests, 65 Servertests, 49 Browser-Tests.
+
+## 0.7.9 – 28. Dezember 2026
+
+- „Hinweise und Quellen“ steht auch in der Fußzeile auf dem Handy.
+
+## 0.7.8 – 28. Dezember 2026
+
+- „Hinweise und Quellen“ steht am PC wieder in der Fußzeile des Hauptmenüs.
 
 ## 0.7.7
 
@@ -66,9 +274,8 @@
 ## 0.7.1
 
 - Feedback im Spiel (Hinzufügen/Entfernen/Fehler/Like, ohne Konto) und Admin-Bereich unter #/admin: Feedback lesen/löschen, Ankündigung, Wartungshinweis und Feedback-Schalter ändern. Server-Auth über Fly-Secret, Daten persistent auf Fly-Volume (Einrichtung: ADMIN.md).
-- Preview unter /preview/ (noindex) aus dem preview-Branch, Hauptspiel bleibt stabil. (Inzwischen nicht mehr vorhanden.)
 - Stil aller Bildschirme an Hauptmenü angeglichen (Carbon/Gold/Rot, Vorlage-Schrift).
-- CI: Browser-Shard-Logs und Artefakte bei Fehlern sichern.
+- Geplant, aber nicht eingerichtet: eine Vorschau unter /preview/ und das Sichern der Testprotokolle auf GitHub.
 
 ## 0.7.0
 
@@ -76,7 +283,7 @@
 
 ## 0.6.22
 
-- Character Select auf kleinen Bildschirmen ohne Namens-Animation (kein Flackern/Überlappen mehr in den Browser-Tests).
+- Character Select auf kleinen Bildschirmen ohne Namens-Animation (kein Flackern/Überlappen mehr). Die Browser-Tests auf GitHub blieben bis 0.7.9 rot.
 
 ## 0.6.21
 
