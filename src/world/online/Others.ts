@@ -65,6 +65,8 @@ export class Others implements Extra {
   act: () => Play | null = () => null;
   /** a fighter of the city is in a fight of somebody else, or is back */
   onRival: ((id: string, away: boolean) => void) | null = null;
+  /** the server is new enough for fights and for what floats over the places */
+  get tells(): boolean { return this.acts; }
   private acts = false; private did: Play | null = null; private rounds = 0; private staged: Bout | null = null;
   /** the own number, once the server has said that it passes on the people in the streets */
   private self = 0; private street = 0; private beasts = 0;
