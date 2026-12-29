@@ -147,6 +147,8 @@ export function startMenuNav() {
     if (!el && byPad()) {
       const all = controls();
       // a title that only waits for somebody takes any button
+      // a wait that only offers the way back is not left by any button, only by the one for back
+      if (all.length === 1 && all[0].dataset.sound === 'back') { if (fresh & 32) back?.(); return; }
       if (fresh & 64 && all.length === 1) { all[0].click(); return; }
       el = all.find((e) => e.dataset.autofocus !== undefined) ?? null;
       // a direction pressed in the very picture in which a screen appears counts; who has only just taken the controller is merely shown where they are

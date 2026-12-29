@@ -92,7 +92,7 @@ export class Performer {
   }
   /** `origin`: where the simulation believes the figure to be. With the place of a fight that follows, that one takes over without a seam. */
   constructor(view: FighterView, side: 0 | 1, origin = 0) {
-    this.view = view; this.cfg = view.cfg; this.side = side; this.manner = MANNERS[view.cfg.id];
+    this.view = view; this.cfg = view.cfg; this.side = side; this.manner = { ...MANNERS[view.cfg.id], ...view.cfg.manner };
     this.rest = this.rests[0];
     this.idle = createFighter(view.def, side); this.idle.x = origin;
   }

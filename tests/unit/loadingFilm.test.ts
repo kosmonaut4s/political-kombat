@@ -62,9 +62,11 @@ describe('the film that fills the wait in front of Berlin', () => {
   it('counts the steps that are really done and invents nothing in between', () => {
     for (let done = 0; done <= STEPS.length; done++) {
       const { page } = film(0, done), bar = /<div class="loadfilm-steps"[^>]*>/.exec(page)![0];
-      expect(bar).toContain('role="progressbar"'); expect(bar).toContain(`aria-valuenow="${done}"`); expect(bar).toContain(`aria-valuemax="${STEPS.length}"`);
-      expect(page.match(/data-state="done"/g) ?? []).toHaveLength(done);
-      expect(page.match(/data-state="now"/g) ?? []).toHaveLength(done < STEPS.length ? 1 : 0);
+      expect(bar).toContain('role="progressbar"'); const at = Math.min(done, STEPS.length - 1);
+      expect(bar).toContain(`aria-valuenow="${at}"`); expect(bar).toContain(`aria-valuemax="${STEPS.length}"`);
+      // the film is gone when all is there; while it stays for the film of the arrival, the last step is still the current one
+      expect(page.match(/data-state="done"/g) ?? []).toHaveLength(at);
+      expect(page.match(/data-state="now"/g) ?? []).toHaveLength(1);
       vi.restoreAllMocks(); vi.unstubAllGlobals();
     }
   });

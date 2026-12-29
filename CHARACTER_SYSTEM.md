@@ -192,7 +192,7 @@ Die dritte Art neben Fantasy und Cyber ist der politische Zirkus. Im Eintrag ste
 Es sind erfundene Typen, keine wirklichen Personen: Gemeint ist immer eine Rolle im Betrieb, nie ein Mensch, und keine der Figuren darf einem ähnlich sehen. Zu den Regeln für alle Figuren (kein Krieg, keine Kriegswaffen, Slapstick ohne Blut) kommen für sie diese:
 
 * **Keine Uniform** und nichts, was wie eine aussieht: keine Schulterstücke, keine Orden, keine Tressen.
-* **Kein Gruß:** keine Armhaltung, die man für einen verbotenen Gruß halten könnte, also nie ein gestreckt erhobener Arm.
+* **Kein Gruß:** keine Armhaltung, die man für einen verbotenen Gruß halten könnte, also nie ein gestreckt erhobener Arm. Statt der erhobenen Faust, die jeder andere Held der Story zeigt, zeigen sie deshalb ihre eigenen Gesten (`manner` in `heroConfig`, `heroes/index.ts`). Als Geste taugen weder `fistup`, `point`, `salute` noch `wave`, auch nicht als Ersatz ohne die Aufnahmen (aus `explain` wird dann `point`), und als Finisher keine Falltür (`trapdoor`), deren Sieger mit gestrecktem Arm auf den Gegner zeigt. `tests/unit/heroes.test.ts` prüft das.
 * **Nichts zum Fürchten:** freundliche, alberne Zirkusleute, kein Horrorclown.
 * **Keine Partei** wird genannt, weder im Namen noch in Spruch, Beschreibung oder Angriff.
 

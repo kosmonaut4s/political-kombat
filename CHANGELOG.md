@@ -49,6 +49,7 @@ Berlin ist offen: Wer die zehn Kapitel der Story gewonnen hat, geht danach zu Fu
 * Nach „Weiter“ im Pausenmenü konnte das Bild für den Rest des Kampfes schwarz bleiben. Behoben
 * Hochkant gehaltene Handys: Das Pausenmenü und „SCHLUSSWORT!“ passen auf den Bildschirm, auf dem Titelbild steht „Tippen“ nur noch einmal
 * Hauptmenü: Wer gleich nach der Wahl eines Punkts Esc oder B drückt, bleibt im Menü. Vorher öffnete sich der gewählte Punkt einen Moment später trotzdem
+* Am Controller führt auf Wartebildschirmen nur noch B zurück; vorher warf jeder Knopf ins Menü
 * Der Story-Editor lässt sich auch mit einem Controller bedienen, solange die eigene Figur gewählt ist; vorher reagierte das Steuerkreuz dort nicht. Lange Namen brechen nicht mehr mitten im Wort um
 
 **Admin, Server und Entwicklung**

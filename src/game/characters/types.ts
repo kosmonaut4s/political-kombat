@@ -125,6 +125,8 @@ export interface CharacterConfig {
   intro: string;
   victory: string;
   defeat: string;
+  /** what it shows instead of what MANNERS says for its id: when all eyes are on it, and at the opponent before the first bell */
+  manner?: { present: readonly string[]; taunt: string };
   /** Base frequency (Hz) of the synthesised effort sounds. Never a voice clone. */
   voice: number;
 }

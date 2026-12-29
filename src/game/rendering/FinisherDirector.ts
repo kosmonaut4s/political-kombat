@@ -1,4 +1,4 @@
-import { AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry, ShaderMaterial, type SkinnedMesh, Vector3 } from 'three';
 import type { Timing } from '@/game/animation/clips';
 import type { SfxId } from '@/game/audio/AudioManager';
 import type { FightCamera, Shot } from '@/game/camera/FightCamera';
@@ -56,11 +56,24 @@ export class FinisherDirector {
   private c: FinisherContext;
   private dir: 1 | -1;
   private time = 0;
+  /** 1, or by how much the pictures of the winner step back, because ears, horns or a hat end well above the height of its body */
+  private tall = 1;
 
   constructor(def: FinisherDef, c: FinisherContext) {
     this.def = def;
     this.c = c;
     this.dir = c.loserX >= c.winnerX ? 1 : -1;
+    // the height of a figure ends at its skull; where its model ends, only its meshes say, and they stand next to the stage
+    let top = Infinity;
+    c.group.parent?.traverse((o) => {
+      if (o.userData.height !== c.winnerHeight) return;
+      let y = 0;
+      o.traverse((m) => { const p = (m as SkinnedMesh).isSkinnedMesh && (m as SkinnedMesh).geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) y = Math.max(y, p.getY(i)); });
+      // of two figures of the same height the lower one counts: for a winner of ordinary height nothing changes, whoever it beats
+      top = Math.min(top, y);
+    });
+    // hair ends within 4 %, and for it nothing changes; anything more is shown like the hair of a politician, which ends at 95 % of the height
+    if (top < Infinity && top > c.winnerHeight * 1.04) this.tall = (top / c.winnerHeight) * 1.05;
     c.sound('finisherStart');
   }
 
@@ -68,8 +81,8 @@ export class FinisherDirector {
   private cue(f: number, at: number) { return this.last < at && f >= at; }
   /** Shot in stage coordinates mirrored so that the winner is always on the left of the composition. */
   private shot(o: 'w' | 'l' | 'm', p: [number, number, number], t: [number, number, number], fov: number, roll = 0): Shot {
-    const c = this.c, x = o === 'w' ? c.winnerX + this.winnerXf.x : o === 'l' ? c.loserX : (c.winnerX + c.loserX) / 2, d = this.dir;
-    return { position: new Vector3(x + d * p[0], p[1], p[2]), target: new Vector3(x + d * t[0], t[1], t[2]), fov, roll: roll * d };
+    const c = this.c, x = o === 'w' ? c.winnerX + this.winnerXf.x : o === 'l' ? c.loserX : (c.winnerX + c.loserX) / 2, d = this.dir, k = o === 'w' ? this.tall : 1;
+    return { position: new Vector3(x + d * p[0] * k, p[1] * k, p[2] * k), target: new Vector3(x + d * t[0] * k, t[1] * k, t[2] * k), fov, roll: roll * d };
   }
   private cam(f: number, from: number, s: Shot) { this.c.camera.setShot(s, this.cue(f, from) || from === 0 ? this.last < from : false); }
 

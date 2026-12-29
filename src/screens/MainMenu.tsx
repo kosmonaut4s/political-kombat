@@ -65,6 +65,9 @@ export function MainMenu() {
   const activating = useRef(false), timers = useRef<number[]>([]), callOff = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; activating.current = false; setPress(-1); }, []);
   // whoever has chosen something else meanwhile is not pulled out of it
   useEffect(() => callOff, [callOff]);
+  // the plate stays down while what was chosen is still fetched; a way that ended here without leaving gives it back
+  const fetching = useRef(false);
+  useEffect(() => { if (fetching.current && !waiting) callOff(); fetching.current = waiting; }, [waiting, callOff]);
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else if (activating.current || waiting) { callOff(); void go('/menue', { replace: true }); } else void go('/'); }, [go, waiting, callOff]));
   // a layout effect: the menu must not flash up before the opening
   useLayoutEffect(() => { cinematics.open(); }, []);
@@ -122,7 +125,7 @@ export function MainMenu() {
     };
     timers.current = [
       window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160),
-      window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600),
+      window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current && !fetching.current) { activating.current = false; setPress(-1); } }, 1600),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig, items]);

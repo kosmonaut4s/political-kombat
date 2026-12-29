@@ -127,6 +127,11 @@ test('Berlin stays locked until the story is done, and then Story Mode is its do
   await expect(door).toHaveAttribute('aria-label', 'Story Mode – Das verschwundene Rednerpult'); await expect(chapters).toHaveCount(0);
   await door.click();
   await expect(list).toBeVisible(); expect(await hash()).toBe('#/story'); await expect(locked).toHaveCount(0);
+  // the locked address does not stay behind: Back leads to where one was and not into the lock again
+  await page.evaluate(() => { location.hash = '#/berlin'; });
+  await expect(locked).toBeVisible();
+  await page.goBack();
+  await expect(locked).toHaveCount(0); expect(await hash()).toBe('#/story');
 
   // the tenth chapter is done: the chapters lead on into the city, and so does the door, which leaves the chapters to a link in the footer
   await page.evaluate(() => localStorage.setItem('political-kombat/progress/1', '{"story":10}'));

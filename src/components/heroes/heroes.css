@@ -59,3 +59,10 @@
   .heroes-sheet .heroes-row { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, max-content); } .heroes-sheet .hero { max-height: 100%; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .hero-facts h3 { font-size: 1.4rem; } }
+/* the editor on a phone held sideways: one low line to push along, the own figure first, so that the controls below stay in sight */
+@media (max-height: 530px) and (min-aspect-ratio: 1/1) {
+  .heroes-in { margin-bottom: 0.2rem; }
+  .heroes-in .heroes-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58px; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+  .heroes-in .hero { aspect-ratio: auto; height: 44px; } .heroes-in .hero-kind { display: none; }
+  .heroes-in .hero[data-hero='own'] { order: -1; }
+}

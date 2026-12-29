@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { film, finish, live, open, ready, state } from './helpers';
+import { film, finish, live, open, ready, state, worldLive } from './helpers';
 
 /** Buttons of a controller with the standard mapping. */
 const A = 0, B = 1, X = 2, Y = 3, RT = 7, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
@@ -170,5 +170,14 @@ test('gamepad: whoever knows the way does not have to wait for the menu', async 
   await expect(page.getByTestId('select')).toBeVisible();
   await press(page, RIGHT, A);
   await expect(page.getByTestId('select')).toHaveAttribute('data-step', '1');
+  expect(errors).toEqual([]);
+});
+
+test('gamepad: the film in front of Berlin is not left by a button that was meant for the menu', async ({ page }) => {
+  await plug(page);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' });
+  // the only control there is the way back, and only B takes it
+  await press(page, A, A, RIGHT, A);
+  await worldLive(page); expect(await page.evaluate(() => location.hash)).toBe('#/berlin');
   expect(errors).toEqual([]);
 });

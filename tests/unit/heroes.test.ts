@@ -11,6 +11,7 @@ import { buildFighterDef } from '@/game/characters/derive';
 import { type Hero, HEROES } from '@/game/characters/heroes';
 import { STAT_BUDGET } from '@/game/characters/roster';
 import { appearance, avatarConfig, DEFAULT_AVATAR, sanitizeAvatar, STORY_HERO } from '@/game/characters/storyAvatar';
+import { MANNERS } from '@/game/cinematic/manners';
 import { moveLength } from '@/game/combat/baseMoves';
 import { LOOKS, lookOf } from '@/game/effects/skills/looks';
 import { widthOf } from '@/game/engine/assets';
@@ -47,6 +48,15 @@ describe('heroes', () => {
     expect(HEROES.filter((h) => h.fantasy).length).toBeGreaterThanOrEqual(3);
     // the choice writes one kind above a card: who is of the circus is not of fantasy as well
     expect(HEROES.filter((h) => h.circus && h.fantasy).map((h) => h.id)).toEqual([]);
+  });
+  it('of the circus do not hold one arm out straight', () => {
+    // CHARACTER_SYSTEM.md, the circus figures. Nothing they show does it, with the recordings or with what is drawn in their place: not their own gestures,
+    // not what they show in place of the raised fist of every story hero, and not the winner of their finisher, who points when the floor opens
+    for (const h of HEROES.filter((x) => x.circus)) {
+      const c = figure(h), m = { ...MANNERS[c.id], ...c.manner };
+      expect(c.manner, h.id).toBeDefined(); expect(h.finisher.kind, h.id).not.toBe('trapdoor');
+      for (const g of [c.intro, c.victory, c.defeat, ...m.rest, ...m.fidget, ...m.present, m.taunt]) for (const shown of [g, STAND_IN[g] ?? g]) expect(['salute', 'fistup', 'point', 'wave'], `${h.id}: ${g}`).not.toContain(shown);
+    }
   });
   it.each(each)('%s is complete and fair', (_id, h) => {
     expect(h.id).toMatch(/^[a-z]+$/);
