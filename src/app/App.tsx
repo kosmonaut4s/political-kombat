@@ -26,6 +26,8 @@ export function App() {
     startDeviceWatch();
     const unlock = () => void audio.unlock();
     for (const t of ['pointerup', 'keydown', 'touchend'] as const) addEventListener(t, unlock, { once: true, capture: true });
+    // the right mouse button belongs to the game; in a field for text its menu pastes and corrects
+    addEventListener('contextmenu', (e) => { if (!(e.target as Element).closest('input, textarea')) e.preventDefault(); });
   }, []);
   // the Back key leaves an online room like every button does
   const { pathname } = useLocation();

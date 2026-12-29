@@ -77,6 +77,11 @@ test('online offers a private room with a code', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Beitreten' })).toBeVisible();
 });
 
+test('the right mouse button opens no menu of the browser, except where somebody writes', async ({ page }) => {
+  await open(page);
+  expect(await page.evaluate(() => ['button', 'canvas', 'input', 'textarea'].map((tag) => { const e = document.body.appendChild(document.createElement(tag)); return !e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); }))).toEqual([true, true, false, false]);
+});
+
 test('an unknown address and broken storage do no harm', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('political-kombat/settings/1', '{"graphics":'); localStorage.setItem('political-kombat/progress/1', '[7,"x"]'); });
   const errors: string[] = [];

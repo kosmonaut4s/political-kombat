@@ -3,6 +3,7 @@
 ## 0.17.0 – 29. Dezember 2026
 
 * **Der Sieger in 3D:** Vor jedem bewerteten Gebäude schwebt groß das Emoji, das dort gerade vorn liegt, mit einer eigenen Lichtshow in seinen Farben. Überholt ein anderes, wechselt die Figur für alle
+* **Rechte Maustaste:** Im Spiel klappt kein Menü des Browsers mehr auf. Nur in Textfeldern bleibt es, zum Einfügen
 
 ## 0.16.1 – 29. Dezember 2026
 
