@@ -51,6 +51,8 @@ export class Walker {
   private roll = 0;
 
   constructor(readonly view: FighterView) { this.state = createFighter(view.def, 0); this.state.x = 0; view.addTo(this.lift); }
+  /** The figure comes back from somewhere else. */
+  home() { this.view.addTo(this.lift); }
   addTo(o: Object3D): this { o.add(this.lift); return this; }
 
   private gait(dt: number, { speed, hurry }: Placed): string | null {

@@ -1,3 +1,4 @@
+import type { CharacterConfig } from '@/game/characters/types';
 import { type Hero, heroConfig, HEROES } from '@/game/characters/heroes';
 import { CHARACTER_IDS } from '@/game/characters/roster';
 import { avatarConfig, CUTS, FACES, HAIR_OFFERED, HAIR_COLORS, OUTFIT_COLORS, SKIN_COLORS, sanitizeAvatar, STREET_FOE, type StoryAvatar, streetFoe } from '@/game/characters/storyAvatar';
@@ -48,16 +49,22 @@ export const heroOf = (own: number, mine?: string): Hero => one(HEROES.filter((h
 
 /** Fills the place of the opponent: with an ordinary figure, or with `hero`, who knows every combo and a great move. */
 export function foe(p: Who, hero?: Hero): void {
-  const { own } = p, config = hero ? styled(heroConfig(hero), 'alle') : { ...styled(avatarConfig(lookOf(p)), one(CHARACTER_IDS, own, 12)), tagline: 'Zufällig vorbeigekommen' };
-  streetFoe.config = { ...config, id: STREET_FOE }; streetFoe.hero = hero?.id;
+  const { own } = p, look = lookOf(p), style = hero ? 'alle' : one(CHARACTER_IDS, own, 12), config = hero ? styled(heroConfig(hero), style) : { ...styled(avatarConfig(look), style), tagline: 'Zufällig vorbeigekommen' };
+  streetFoe.config = { ...config, id: STREET_FOE }; streetFoe.hero = hero?.id; streetFoe.look = JSON.stringify({ ...look, hero: hero?.id, style });
   // a great move is looked up by the id of the figure
   if (hero) ULTIMATES[STREET_FOE] = ULTIMATES[one(CHARACTER_IDS, own, 13)]; else delete ULTIMATES[STREET_FOE];
 }
-/** Fills it with another player, exactly as the game does on their own machine: a figure and its style. `look` comes from the network. */
-export function rivalPlayer(look: string): void {
+function read(look: string) {
   let v: unknown = null;
   try { v = JSON.parse(look); } catch { /* then it is the ordinary figure */ }
   const style = knownStyle(asObject(v).style), avatar = sanitizeAvatar(v);
-  streetFoe.config = { ...styled(avatarConfig(avatar), style), id: STREET_FOE, tagline: 'Auch nur zu Besuch' }; streetFoe.hero = avatar.hero;
+  return { avatar, style, config: styled(avatarConfig(avatar), style) };
+}
+/** The figure and the moves of somebody, from what the network says of them. shortcut: their great move is that of the local player, whose id it shares; give everybody an id of their own when it matters. */
+export const configOf = (look: string): CharacterConfig => read(look).config;
+/** Fills it with another player, exactly as the game does on their own machine: a figure and its style. `look` comes from the network. */
+export function rivalPlayer(look: string): void {
+  const { avatar, style, config } = read(look);
+  streetFoe.look = look; streetFoe.config = { ...config, id: STREET_FOE, tagline: 'Auch nur zu Besuch' }; streetFoe.hero = avatar.hero;
   ULTIMATES[STREET_FOE] = ULTIMATES[style];
 }

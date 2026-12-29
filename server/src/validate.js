@@ -74,6 +74,11 @@ export const MAX_LOOK = 400;
 /** Up to 44 people of 20 letters each, see people/share.ts of the game. The server only passes them on. */
 const PEOPLE_RE = /^(?:[A-Za-z0-9+/]{20}){1,44}$/;
 const LIFE_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const WORD_RE = /^[\w-]{0,24}$/;
+const isWord = (v) => typeof v === 'string' && WORD_RE.test(v);
+const isList = (v, n, most) => Array.isArray(v) && v.length === n && v.every((e) => typeof e === 'number' && Number.isFinite(e) && Math.abs(e) <= most);
+const isScene = (v) => v === null || (Array.isArray(v) && v.length === 2 && isWord(v[0]) && isList([v[1]], 1, 9999));
+const isTwo = (v, is) => Array.isArray(v) && v.length === 2 && v.every(is);
 const isCoordinate = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 5000;
 
 const bad = (message) => ({ ok: false, code: 'bad-message', message });
@@ -184,6 +189,14 @@ export function validateMessage(value) {
       return ok({ t: 'quit' });
     case 'life':
       return isCoordinate(m.x) && isCoordinate(m.z) && typeof m.all === 'string' && m.all.length <= 900 && LIFE_RE.test(m.all) ? ok({ t: 'life', x: m.x, z: m.z, all: m.all }) : bad('life must be x, z and creatures');
+    case 'act':
+      return m.act === null || (Array.isArray(m.act) && isWord(m.act[0]) && [3, 7].includes(m.act.length) && isList(m.act.slice(1), m.act.length - 1, 9999)) ? ok({ t: 'act', act: m.act }) : bad('act must be null or [clip, frame, runs, timing?]');
+    case 'bout': {
+      const { at, f, m: moves, s, foe, who } = m;
+      if (at === null) return ok({ t: 'bout', at });
+      return isList(at, 5, 5000) && isTwo(f, (r) => isList(r, 16, 9999)) && isTwo(moves, isWord) && isTwo(s, isScene) && (foe === undefined || (typeof foe === 'string' && foe.length <= 400)) && (who === undefined || isInt(who, 1, 1e9))
+        ? ok({ t: 'bout', at, f, m: moves, s, ...(foe !== undefined && { foe }), ...(who !== undefined && { who }) }) : bad('bout must be at, f, m, s, foe? and who?');
+    }
     case 'kerb': {
       const { take, leave } = m;
       if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && take[0] >= 1 && take[0] <= 3 && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');

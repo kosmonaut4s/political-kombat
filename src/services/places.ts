@@ -21,6 +21,8 @@ async function ask<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, t
 }
 interface At { place: string; name: string; x: number; z: number }
 export const readPlace = (token: string, place: string) => ask<Opinion>('GET', `/places?place=${encodeURIComponent(place)}`, token);
+/** The reactions to every place, for everybody. */
+export const readMoods = async (): Promise<{ place: string; x: number; z: number; votes: Votes }[] | null> => { const r = await ask<{ places: { place: string; x: number; z: number; votes: Votes }[] }>('GET', '/places/all', ''); return typeof r === 'string' || !Array.isArray(r.places) ? null : r.places; };
 export const votePlace = (token: string, at: At, mood: Mood | null) => ask<Opinion>('PUT', '/places/vote', token, { ...at, mood });
 export const sendIdea = (token: string, idea: At & { heading: number; text: string }) => ask<Opinion>('POST', '/places/idea', token, idea);
 export const dropIdea = (token: string, id: string) => ask<Opinion>('DELETE', `/places/idea/${encodeURIComponent(id)}`, token);

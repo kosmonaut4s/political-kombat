@@ -6,7 +6,7 @@ import { TooLong, caller, cors, createLimiter, json, readBody } from './feedback
 export const MOODS = ['like', 'dislike', 'love', 'laugh', 'fire', 'wow'];
 /** Ideas of one player that are not done yet, and those that are done and still kept for them. */
 export const MAX_IDEAS = 5, KEPT_DONE = 10;
-const MAX_VOTES_EACH = 2000, MAX_IDEAS_ALL = 20_000, SHOWN_PLACES = 100;
+const MAX_VOTES_EACH = 2000, MAX_IDEAS_ALL = 20_000, SHOWN_PLACES = 100, FLOATING = 1000, FRESH_MS = 3000;
 const STATUSES = ['new', 'doing', 'done'];
 /** A famous place, a building by its middle, or a square of the city by its number. */
 const KEY_RE = /^(?:[a-z]{3,20}|[bp]:-?\d{1,4}:-?\d{1,4})$/;
@@ -33,6 +33,11 @@ export class PlaceStore {
     this.db.prepare('INSERT INTO vote (place, profile, mood, name, x, z, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (place, profile) DO UPDATE SET mood = excluded.mood, at = excluded.at').run(place, profile, mood, name, x, z, now);
     return true;
   }
+  /** What floats over the city for everybody: the place where somebody was the first to say something, and how often each reaction was given. */
+  floating() {
+    const votes = new Map(); for (const { place, mood, n } of this.db.prepare('SELECT place, mood, count(*) AS n FROM vote GROUP BY place, mood').all()) votes.set(place, { ...votes.get(place), [mood]: n });
+    return this.db.prepare('SELECT place, x, z, min(at) AS first, count(*) AS n FROM vote GROUP BY place ORDER BY n DESC LIMIT ?').all(FLOATING).map(({ place, x, z }) => ({ place, x, z, votes: votes.get(place) }));
+  }
   ideas(profile) { return this.db.prepare('SELECT id, text, name, x, z, heading, at, status, reply FROM idea WHERE profile = ? ORDER BY at DESC, rowid DESC').all(profile); }
   /** An error, or null. */
   add(profile, { text, name, x, z, heading }, now) {
@@ -55,6 +60,7 @@ export class PlaceStore {
 
 /** `authed(req)`: whether the admin asks. `profiles` null: the disk could not be used. */
 export function createPlacesHandler({ profiles, authed, env = process.env, now = () => Date.now() }) {
+  let floating = { at: -Infinity, places: [] };
   const { limited } = createLimiter(now), store = profiles && new PlaceStore(profiles);
   return async function handle(req, res, allowedOrigins) {
     const [url, query] = (req.url || '/').split('?');
@@ -84,6 +90,8 @@ export function createPlacesHandler({ profiles, authed, env = process.env, now =
       no(404, 'unknown'); return;
     }
     if (limited(`all:${caller(req, env)}`, 3000)) { no(429, 'rate'); return; }
+    // for everybody, also without a profile; it says nothing about who has voted
+    if (at === 'GET /places/all') { if (now() - floating.at > FRESH_MS) floating = { at: now(), places: store.floating() }; json(res, 200, { ok: true, places: floating.places }); return; }
     const token = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization || '')?.[1], me = token && profiles.byToken(token);
     if (!me) { no(401, 'token'); return; }
     const say = (place) => json(res, 200, { ok: true, ...(place && { votes: store.votes(place), mine: store.mine(place, me.id) }), ideas: store.ideas(me.id) });

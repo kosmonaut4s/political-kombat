@@ -122,6 +122,18 @@ it('city: whoever is near hears of the people in the streets, and nobody else do
   a.say({ t: 'crowd', x: 1, z: 2, all }); const m = await b.hear((m) => m.t === 'crowd'); assert.deepEqual([m.x, m.z, m.all], [1, 2, all]); assert.equal(far, false);
 });
 
+it('city: whoever is near sees blows and fights, and only what a fight can be is passed on', async (t) => {
+  const row = Array(16).fill(0), bout = { t: 'bout', at: [1, 0, 2, 0.5, 0], f: [row, row], m: ['lp1', ''], s: [null, ['cheer', 3]], foe: 'scholz' }, act = { t: 'act', act: ['jab', 4, 1, 5, 3, 9, 17] };
+  for (const good of [bout, act, { t: 'act', act: null }, { t: 'bout', at: null }]) assert.deepEqual(validateMessage(good), { ok: true, msg: good });
+  for (const bad of [{ act: ['jab'] }, { act: ['<b>', 1, 1] }, { act: ['jab', NaN, 1] }, {}]) assert.equal(validateMessage({ t: 'act', ...bad }).ok, false);
+  for (const bad of [{ at: [1] }, { f: [row] }, { f: [row, row.slice(1)] }, { m: ['a b', ''] }, { s: [null, ['x', 'y']] }, { foe: 'x'.repeat(401) }, { who: -1 }]) assert.equal(validateMessage({ ...bout, ...bad }).ok, false);
+  const join = await start(t), [a, b] = [await join(), await join()];
+  a.say(act); assert.equal((await a.hear((m) => m.t === 'error')).code, 'not-in-city');
+  for (const [p, x] of [[a, 0], [b, 50]]) { p.say(enter('P')); assert.equal((await p.hear((m) => m.t === 'city')).acts, 1); p.say({ t: 'at', at: [x, 0, 0, 0, 0, 1] }); }
+  await a.hear((m) => m.t === 'at'); a.say({ ...bout, more: 1 }); const { from, ...got } = await b.hear((m) => m.t === 'bout'); assert.deepEqual(got, bout); assert.ok(from);
+  a.say(act); assert.deepEqual((await b.hear((m) => m.t === 'act')).act, act.act);
+});
+
 it('city: a vehicle that somebody takes and leaves stands there for everybody, also for whoever comes later', async (t) => {
   for (const bad of [{ take: [4, 0, 0] }, { take: [1, 'a', 0] }, { leave: [1, 2, 3] }, { leave: [1, 2, 3, NaN] }, {}]) assert.equal(validateMessage({ t: 'kerb', ...bad }).ok, false);
   const join = await start(t), a = await join(), b = await join(), kerb = (m) => m.t === 'kerb';

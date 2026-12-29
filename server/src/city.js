@@ -88,9 +88,9 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`: this server passes on the people in the streets; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights; an older one would close the line. */
   people(playerId) {
-    return { t: 'city', crowd: 1, now: Date.now(), you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, now: Date.now(), you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

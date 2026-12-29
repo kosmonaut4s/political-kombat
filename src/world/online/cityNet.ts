@@ -1,5 +1,7 @@
 import { onlineUrl } from '@/game/net/OnlineClient';
+import type { Play } from '@/game/animation/Animator';
 import type { Moved, Moving, Ride } from '../play/seat';
+import { ROW, type Row, type Standing } from './Bout';
 import { parseServerMessage, PROTOCOL, type ServerMessage } from '@/game/net/protocol';
 
 /** What somebody sits on or in, by the number it has in a message. The server lets 0 to 9 through; whoever does not know a number sees somebody on foot. */
@@ -8,11 +10,14 @@ export type Riding = typeof RIDES[number];
 /** Where somebody is: metres, radians, metres a second. */
 export interface At { x: number; y: number; z: number; heading: number; speed: number; grounded: boolean; ride?: Riding }
 export interface Fellow { id: number; name: string; /** StoryAvatar as JSON; whoever reads it has to check it */ look: string }
+/** What the body of somebody does instead of walking; `runs`: it goes on by itself. */
+export interface Act { play: Play; runs: boolean }
+export const actMessage = (a: Act | null): object => { const k = a?.play.attack; return { t: 'act', act: a && [a.play.clip, Math.round(Math.max(0, Math.min(9999, a.play.frame)) * 10) / 10, a.runs ? 1 : 0, ...(k ? [k.s, k.a, k.r, k.T] : [])] }; };
 /** What somebody says about a duel: they ask, or it comes to nothing. `wait`: one has only just asked. */
 const SAYS = ['ask', 'no', 'gone', 'version', 'wait'] as const;
 export type Say = typeof SAYS[number];
 export interface Match { t: 'match'; seed: number; side: 0 | 1; /** number of the other one */ foe: number; look: string }
-export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number } | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
+export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** and what they do in a fight */ acts?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number } | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'act'; from: number; act: Act | null } | { t: 'bout'; from: number; now: Standing | null } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
 
 /** The vehicles that stand about, by the number they have in RIDES. */
@@ -24,13 +29,14 @@ export const kerbMessage = (m: Moving): object => (m.do === 'take' ? { t: 'kerb'
 export const cityUrl = (): string => (import.meta.env.DEV ? `ws://${location.hostname}:8080` : onlineUrl());
 
 const MOST = 20, num = (v: unknown, most: number): v is number => typeof v === 'number' && Math.abs(v) <= most, id = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+const word = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{0,24}$/.test(v);
 /** What the server says about the city, or null for everything else. Nothing that comes from the network is believed. */
 export function readCity(raw: unknown): CityMessage | null {
-  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; x?: unknown; z?: unknown; now?: unknown } | null;
+  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown } | null;
   try { m = JSON.parse(String(raw)) as typeof m; } catch { return null; }
   if (m?.t === 'city' && id(m.you) && Array.isArray(m.people) && m.people.length <= MOST) {
     const people = m.people as Partial<Fellow>[];
-    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}) } : null;
+    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(m.acts === 1 ? { acts: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}) } : null;
   }
   if (m?.t === 'at' && Array.isArray(m.all) && m.all.length <= MOST) {
     const all = m.all as unknown[][];
@@ -43,6 +49,18 @@ export function readCity(raw: unknown): CityMessage | null {
     return { t: 'kerb', all: all.map(([k, x, z, ...at]) => ({ kind: KERBS[k]!, x, z, at: at.length ? new Float32Array([...at, 1, 1, 0, 0.5]) : null })) };
   }
   if (m?.t === 'crowd' || m?.t === 'life') return id(m.from) && num(m.x, 5000) && num(m.z, 5000) && typeof m.all === 'string' && m.all.length <= 900 ? { t: m.t, from: m.from, x: m.x, z: m.z, all: m.all } : null;
+  if (m?.t === 'act' && id(m.from)) {
+    if (m.act === null) return { t: 'act', from: m.from, act: null };
+    if (!Array.isArray(m.act) || !word(m.act[0]) || (m.act.length !== 3 && m.act.length !== 7) || !m.act.slice(1).every((v) => num(v, 9999))) return null;
+    const [clip, frame, runs, s, a, r, T] = m.act as [string, ...number[]];
+    return { t: 'act', from: m.from, act: { play: { clip, frame, ...(m.act.length === 7 && { attack: { s, a, r, T } }) }, runs: runs === 1 } };
+  }
+  if (m?.t === 'bout' && id(m.from)) {
+    if (m.at === null) return { t: 'bout', from: m.from, now: null };
+    const list = (v: unknown, n: number, most: number) => Array.isArray(v) && v.length === n && v.every((e) => num(e, most)), two = (v: unknown, is: (e: unknown) => boolean) => Array.isArray(v) && v.length === 2 && v.every(is);
+    if (!list(m.at, 5, 5000) || !two(m.f, (r) => list(r, ROW, 9999)) || !two(m.m, word) || !two(m.s, (s) => s === null || (Array.isArray(s) && s.length === 2 && word(s[0]) && num(s[1], 9999)))) return null;
+    return { t: 'bout', from: m.from, now: { at: m.at as number[], f: m.f as [Row, Row], m: m.m as Standing['m'], s: m.s as Standing['s'], ...(typeof m.foe === 'string' && m.foe.length <= 400 && { foe: m.foe }), ...(id(m.who) && { who: m.who }) } };
+  }
   if (m?.t === 'duel') return id(m.from) && SAYS.includes(m.say as Say) ? { t: 'duel', from: m.from, say: m.say as Say } : null;
   if (m?.t === 'match') return Number.isInteger(m.seed) && num(m.seed, 0xffffffff) && m.seed >= 0 && (m.side === 0 || m.side === 1) && id(m.foe) && typeof m.look === 'string' && m.look.length <= 400 ? { t: 'match', seed: m.seed, side: m.side, foe: m.foe, look: m.look } : null;
   const fight = m && parseServerMessage(String(raw), { fighters: [], arenas: [] });
@@ -50,7 +68,8 @@ export function readCity(raw: unknown): CityMessage | null {
 }
 
 /** Milliseconds everybody else is shown behind the time they are really in, so that the next place is already known; and from which on somebody has stood still in between. */
-const BEHIND = 250, PAUSE = 350, STEP = 100;
+export const BEHIND = 250;
+const PAUSE = 350, STEP = 100;
 /** Milliseconds between two messages that the line has held back and lets go together. */
 const BURST = 30;
 /** Metres nobody makes between two messages that come in time. */

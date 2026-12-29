@@ -33,7 +33,8 @@ export function PlaceCard({ at, me, onClose }: { at: Located; me: { x: number; z
     if (!token || busy) return;
     const next = opinion?.mine === mood ? null : mood;
     if (next) { audio.play('combo'); setBurst((b) => ({ mood, n: (b?.n ?? 0) + 1 })); }
-    void send(votePlace(token, place, next));
+    // it floats where somebody stands who says it: the middle of a house is not to be seen
+    void send(votePlace(token, { ...place, x: me.x, z: me.z }, next));
   };
   const tell = async () => { if (token && !busy && text.trim().length > 2 && await send(sendIdea(token, { ...place, ...me, text }), 'Danke! Deine Idee ist beim Entwickler angekommen.')) { setText(''); audio.play('buff'); } };
   const ideas = opinion?.ideas ?? [], open = ideas.filter((i) => i.status !== 'done').length, all = Object.values(opinion?.votes ?? {}).reduce((a, b) => a + b, 0);

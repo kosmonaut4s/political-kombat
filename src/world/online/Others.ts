@@ -1,6 +1,9 @@
 import type { Object3D, Sprite } from 'three';
 import { buildFighterDef } from '@/game/characters/derive';
-import { avatarConfig, avatarName, sanitizeAvatar, type StoryAvatar } from '@/game/characters/storyAvatar';
+import { avatarName, type StoryAvatar } from '@/game/characters/storyAvatar';
+import type { MatchState } from '@/game/combat/types';
+import type { Play } from '@/game/animation/Animator';
+import { audio } from '@/game/audio/AudioManager';
 import { pruneModels } from '@/game/engine/assets';
 import { buildWord } from '@/game/net/stamp';
 import { createBufferedTransport, type NetTransport } from '@/game/net/transport';
@@ -12,12 +15,15 @@ import { Walker } from '../actor/Walker';
 import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
-import { nearMemorial } from '../fight/spot';
+import { nearMemorial, type Spot } from '../fight/spot';
 import type { Cab, Lent } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
-import { type CityMessage, CityLink, kerbMessage, type Match, type Riding, type Say, Track } from './cityNet';
+import { configOf } from '../fight/passerby';
+import { GUARD } from '../fight/moves';
+import { Bout, foeOf, rowOf, sceneOf, spotRow, type Standing } from './Bout';
+import { type Act, actMessage, BEHIND, type CityMessage, CityLink, kerbMessage, type Match, type Riding, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
 const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19 };
@@ -27,8 +33,10 @@ const SEES = 80, KEEPS = 8, NAMED = 40;
 const TELLS = 0.1, LOOK = 0.25;
 /** Seconds between two messages about the people around the player, and metres from the player at which somebody else sees none of them any more. */
 const STREETS = 0.2, EARS = 200;
+/** Every how many pictures of a fight the others hear of it, and with every how many of those of the opponent; metres from which one can watch, and hears a blow. */
+const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; readonly cab: Cab }
+interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar) => JSON.stringify({ ...a, style: useStyle.getState().style });
 const card = (a: StoryAvatar, nick: string) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a), build: buildWord(__APP_VERSION__) });
@@ -52,7 +60,12 @@ export class Others implements Extra {
   private tell = 0;
   /** what the player sits on or in just now, and the city that has the same for the others */
   mine: () => Riding = () => null;
-  view: Pick<View, 'props' | 'cars' | 'people' | 'life'> | null = null;
+  view: Pick<View, 'props' | 'cars' | 'people' | 'life' | 'stage'> | null = null;
+  /** what the body of the player does in a fight in the street */
+  act: () => Play | null = () => null;
+  /** a fighter of the city is in a fight of somebody else, or is back */
+  onRival: ((id: string, away: boolean) => void) | null = null;
+  private acts = false; private did: Play | null = null; private rounds = 0; private staged: Bout | null = null;
   /** the own number, once the server has said that it passes on the people in the streets */
   private self = 0; private street = 0; private beasts = 0;
   /** The time of the server in milliseconds, whenever it is heard; null without one. */
@@ -79,7 +92,7 @@ export class Others implements Extra {
   nearest(r: number): { id: number; name: string; x: number; z: number; asks: boolean } | null {
     const { asked } = this, waits = asked && asked.until > performance.now() ? asked.id : 0;
     let best: Other | null = null;
-    for (const o of this.all.values()) if (o.track.last?.ride !== 'taxi' && (o.id === waits ? o.d < r * 4 : o.d < r)) if (!best || (best.id !== waits && (o.id === waits || o.d < best.d))) best = o;
+    for (const o of this.all.values()) if (!o.bout && o.track.last?.ride !== 'taxi' && (o.id === waits ? o.d < r * 4 : o.d < r)) if (!best || (best.id !== waits && (o.id === waits || o.d < best.d))) best = o;
     const at = best?.track.last;
     return best && at ? { id: best.id, name: best.name, x: at.x, z: at.z, asks: best.id === waits } : null;
   }
@@ -89,24 +102,26 @@ export class Others implements Extra {
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.acts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
     if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
     if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
+    if (m.t === 'act') { const o = this.all.get(m.from); if (o) { o.acts.push({ t: performance.now(), act: m.act }); if (o.acts.length > 40) o.acts.shift(); } return; }
+    if (m.t === 'bout') { const o = this.all.get(m.from); if (o) this.bout(o, m.now); return; }
     if (m.t === 'kerb') { this.view?.props?.moved(m.all); return; }
     if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
     if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
-    this.self = m.crowd ? m.you : 0; if (m.now !== undefined) this.onTime?.(m.now);
+    this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; if (m.now !== undefined) this.onTime?.(m.now);
     if (this.self && this.view?.props) this.view.props.onMove = (what) => this.link?.send(kerbMessage(what));
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
       if (id === m.you) continue;
       const o = this.all.get(id);
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0 } });
+      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0 }, acts: [], bout: null });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
@@ -122,7 +137,8 @@ export class Others implements Extra {
       const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.mine() }, text = JSON.stringify(at);
       if (text !== this.told) { this.told = text; this.link?.move(at); }
     }
-    const now = performance.now(), cabs: Cab[] = [];
+    this.show();
+    const now = performance.now(), cabs: Cab[] = [], busy = new Set([...this.all.values()].flatMap((o) => (o.bout?.live && o.bout.who) || []));
     for (const o of this.all.values()) {
       const at = o.track.at(now), flies = at?.ride === 'taxi';
       o.d = at ? Math.hypot(at.x - x, at.z - z) : Infinity;
@@ -131,7 +147,14 @@ export class Others implements Extra {
       o.cab.solid = Math.max(0, Math.min(1, o.cab.solid + (flies ? dt : -dt) * 2));
       if (o.cab.solid > 0 && !this.hidden) cabs.push(o.cab);
       if (!o.walker || !o.sign || !at) continue;
-      const on = o.awake && !this.hidden, k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
+      if (o.bout?.over) this.part(o);
+      if (o.bout?.live && !this.hidden) {
+        o.d = Math.hypot(o.bout.spot.x - x, o.bout.spot.z - z);
+        // a figure of another version may not know what it is told
+        try { o.bout.update(dt, this.time, o.d, o.sign); } catch (e) { console.warn('Ein fremder Kampf ließ sich nicht zeigen.', e); this.part(o); }
+        continue;
+      }
+      const on = o.awake && !this.hidden && !busy.has(o.id), k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
       view.group.parent!.visible = on && !flies; o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
       const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
       if (o.lent && o.lent.kind !== ride) { o.lent.end(); o.lent = null; }
@@ -139,16 +162,73 @@ export class Others implements Extra {
       o.sign.position.set(at.x, at.y + (flies ? 2.4 : view.height + 0.2), at.z); o.sign.scale.set(SIGN * k * (o.sign.userData.wide as number), SIGN * k, 1);
       if (flies) continue;
       if (ride) o.lent ??= this.view?.props?.lend(ride) ?? null;
-      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true, at.ride ? { clip: at.ride, frame: 0 } : null, true);
+      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true, at.ride ? { clip: at.ride, frame: 0 } : this.does(o, now), true);
       const { walker } = o; o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m));
     }
     if (this.view?.cars) this.view.cars.cabs = cabs;
+    // the people make room for the nearest fight and look on
+    const next = [...this.all.values()].filter((o) => o.bout?.live && o.d < SEES).sort((a, b) => a.d - b.d)[0]?.bout ?? null;
+    if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true }); }
     this.streets(dt, x, z);
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children;
     this.children = length;
     if ((this.look -= dt) <= 0 && still) { this.look = LOOK; this.change(); }
   }
+
+  /** The others see every blow: a new one at once, and how it goes on with the next message. */
+  private show() {
+    if (!this.acts) return;
+    const play = this.act(), { did } = this, fresh = play?.clip !== did?.clip || (!!play && !!did && play.frame < did.frame);
+    if (fresh || (play && this.tell === TELLS)) this.link?.send(actMessage(play && { play, runs: play !== GUARD }));
+    this.did = play && { ...play };
+  }
+  private does(o: Other, now: number): Play | null {
+    const { acts } = o, t = now - BEHIND;
+    while (acts.length > 1 && acts[1].t <= t) { const a = acts.shift()!, b = acts[0]; if (b.act?.play.attack && (a.act?.play.clip !== b.act.play.clip || b.act.play.frame < a.act.play.frame) && b.act.runs && o.d < HEARS) audio.play('whoosh', { gain: 0.5 * (1 - o.d / HEARS) }); }
+    const [a, b] = acts; if (!a?.act || a.t > t) return null;
+    // whoever has not been heard of for a while does not go on hitting
+    if (!b && t - a.t > 1000) return null;
+    const { play, runs } = a.act, next = b?.act?.play, k = b ? (t - a.t) / (b.t - a.t) : 0;
+    return { ...play, frame: next?.clip === play.clip && next.frame >= play.frame ? play.frame + (next.frame - play.frame) * k : play.frame + (runs ? (t - a.t) * 0.06 : 0) };
+  }
+
+  /** The fight of the player as it stands, for everybody near; null when it is over. `foe`: a fighter of the game or a look, `who`: the player it is. */
+  fight(now: { spot: Spot; state: MatchState; plays: readonly [Play | null, Play | null]; foe: string; who?: number } | null) {
+    if (!this.acts) return;
+    if (!now) { if (this.rounds) this.link?.send({ t: 'bout', at: null }); this.rounds = 0; return; }
+    const n = this.rounds++, { spot, state: { f }, plays, foe, who } = now; if (n % FIGHT) return;
+    this.link?.send({ t: 'bout', at: spotRow(spot), f: f.map(rowOf), m: f.map((e) => e.move ?? ''), s: plays.map(sceneOf), ...(n % (FIGHT * FOE) === 0 && { foe, who }) });
+  }
+  /** Somebody else fights. Whoever has no figure here yet is looked at again with the next message that names the opponent. */
+  private bout(o: Other, now: Standing | null) {
+    if (!now) { this.part(o); return; }
+    if (o.bout) { o.bout.hear(now); return; }
+    if (now.foe !== undefined && o.awake && !this.hidden && !this.busy && o.d < SEES) void this.join(o, now, now.foe);
+  }
+  private async join(o: Other, now: Standing, name: string) {
+    const { gr, root } = this, c = foeOf(name), w = o.walker; if (!c || !w) return;
+    const b = o.bout = new Bout(root, now, now.who, name.startsWith('{') ? null : name), here = () => !this.gone && o.bout === b;
+    this.busy = true;
+    try {
+      const v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality);
+      if (here()) await gr.upload(v.model.textures);
+      if (!here()) { v.dispose(); return; }
+      b.enter(v, now.who === undefined ? undefined : this.all.get(now.who)?.name); await new Promise((yes) => requestAnimationFrame(() => requestAnimationFrame(yes)));
+      if (here()) await warm(gr, b.place);
+      if (!here()) return;
+      o.lent?.end(); o.lent = null; b.begin(w.view); if (b.rival) this.onRival?.(b.rival, true);
+    } catch (e) { console.warn('Ein fremder Kampf ließ sich nicht laden.', e); if (here()) this.part(o); } finally { this.busy = false; }
+  }
+  private part(o: Other) {
+    const b = o.bout; if (!b) return;
+    const { live } = b; o.bout = null; b.end(); o.acts.length = 0;
+    if (live) { o.walker?.home(); if (b.rival) this.onRival?.(b.rival, false); }
+    if (this.staged === b) { this.staged = null; this.view?.stage?.(null); }
+    pruneModels([]);
+  }
+  /** The nearest fight of somebody else that can be watched from here. */
+  arena(): Bout | null { let best: Other | null = null; for (const o of this.all.values()) if (o.bout?.live && o.d < WATCH && o.d < (best?.d ?? Infinity)) best = o; return best?.bout ?? null; }
 
   /** Everybody sees the same people in the streets: whoever is near hears of those who belong to this player. */
   private streets(dt: number, x: number, z: number) {
@@ -173,7 +253,7 @@ export class Others implements Extra {
     const { gr, root } = this, { look } = o;
     this.busy = true;
     try {
-      const c = avatarConfig(sanitizeAvatar(JSON.parse(look))), v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality), wanted = () => !this.gone && this.all.get(o.id) === o && o.look === look;
+      const c = configOf(look), v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality), wanted = () => !this.gone && this.all.get(o.id) === o && o.look === look;
       if (wanted()) await gr.upload(v.model.textures);
       if (!wanted()) { v.dispose(); return; }
       const w = o.walker = new Walker(v).addTo(root), lift = v.group.parent!;
@@ -185,6 +265,7 @@ export class Others implements Extra {
     } catch (e) { console.warn('Eine Figur ließ sich nicht laden.', e); o.look = ''; } finally { this.busy = false; }
   }
   private drop(o: Other) {
+    this.part(o);
     o.lent?.end(); o.lent = null;
     if (!o.walker) return;
     o.walker.dispose(); o.walker = null; o.awake = false;
@@ -193,8 +274,8 @@ export class Others implements Extra {
   }
 
   /** Everybody out of the picture, while a film or a fight is played in it. */
-  hide(on: boolean) { this.hidden = on; if (!on) return; if (this.view?.cars) this.view.cars.cabs = []; for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
+  hide(on: boolean) { this.hidden = on; if (!on) return; for (const o of this.all.values()) this.part(o); if (this.view?.cars) this.view.cars.cabs = []; for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
-  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
+  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
 }

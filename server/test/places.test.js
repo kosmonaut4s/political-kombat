@@ -19,6 +19,8 @@ it('places: everybody has one reaction for each place and can change it or take 
   await vote(a, 'like'); await vote(a, 'fire'); assert.deepEqual((await vote(b, 'fire')).votes, { fire: 2 });
   assert.deepEqual((await vote(a, 'like', 'reichstag')).votes, { like: 1 });
   const r = await ask('GET', '/places?place=b:10:-20', a); assert.equal(r.mine, 'fire'); assert.deepEqual(r.votes, { fire: 2 });
+  // everybody sees them, also without a profile, and nothing of who it was
+  const all = await ask('GET', '/places/all', null); assert.deepEqual(all.places, [{ place: 'b:10:-20', x: 10, z: -20, votes: { fire: 2 } }, { place: 'reichstag', x: 10, z: -20, votes: { like: 1 } }]);
   assert.deepEqual((await vote(a, null)).votes, { fire: 1 });
   for (const bad of [{ mood: 'poo' }, { place: '<b>' }, { place: 'b:1' }, { x: 'a' }, { z: 6000 }]) assert.equal((await ask('PUT', '/places/vote', a, { ...AT, place: 'gate', mood: 'like', ...bad })).status, 400);
   assert.equal((await vote(null, 'like')).status, 401); assert.equal((await vote('x'.repeat(43), 'like')).status, 401);

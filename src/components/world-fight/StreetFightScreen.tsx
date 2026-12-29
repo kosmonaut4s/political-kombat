@@ -18,7 +18,7 @@ import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { getArena } from '@/game/arenas';
 import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName } from '@/game/characters/roster';
-import { STORY_HERO, STREET_FOE } from '@/game/characters/storyAvatar';
+import { STORY_HERO, STREET_FOE, streetFoe } from '@/game/characters/storyAvatar';
 import { styles } from '@/game/characters/styles';
 import { ULT_COST } from '@/game/combat/constants';
 import type { Phase } from '@/game/combat/types';
@@ -52,8 +52,8 @@ import { ResultCard } from './ResultCard';
 
 export interface Challenge { rival: Rival; spot: Spot; /** the opponent is somebody from the street */ passer?: Passer; /** the opponent is another player */ net?: Net }
 /** `side`: which of the two one is, on both machines the same. */
-export interface Net { others: Others; seed: number; side: 0 | 1; name: string }
-interface Props extends Challenge { /** hears nobody while this is shown */ world: WorldSession; rivals: Rivals; /** a short film shows how it ended */ films: boolean; /** the world goes on */ onEnd(): void }
+export interface Net { others: Others; seed: number; side: 0 | 1; name: string; /** public number of the other one */ foe: number }
+interface Props extends Challenge { /** see the fight as well */ others: Others | null; /** hears nobody while this is shown */ world: WorldSession; rivals: Rivals; /** a short film shows how it ended */ films: boolean; /** the world goes on */ onEnd(): void }
 /** `closing` leads to the film and from there to `over`, `leaving` to `back`. */
 type Stage = 'loading' | 'live' | 'closing' | 'film' | 'over' | 'error' | 'leaving' | 'back';
 
@@ -82,7 +82,7 @@ export function StreetFightScreen(p: Props) {
   return bout ? <Bout key={bout} {...p} seen={seen} onAgain={again} /> : <ChallengeCard rival={p.rival} passer={passer} costs={p.films} styles={styles()} value={style} onChange={setStyle} onFight={again} onLeave={p.onEnd} />;
 }
 
-function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, onEnd, onAgain }: Props & { /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
+function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, seen, onEnd, onAgain }: Props & { /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
   const t = useT(), settings = useSettings(), device = useDevice((s) => s.device), touch = device === 'touch', admin = useAdmin() && !net, side = net?.side ?? 0, films = filmed && !net, cheating = useCheats((s) => s.open) && admin;
   const [stage, setStage] = useState<Stage>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [session, setSession] = useState<FightSession | null>(null);
   const [overlay, setOverlay] = useState<'none' | 'menu' | 'moves'>('none'), [phase, setPhase] = useState<Phase | null>(null), [great, setGreat] = useState(false), [result, setResult] = useState<{ winner: number; best: number; cheated: boolean; credits?: number } | null>(null);
@@ -122,7 +122,10 @@ function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, on
           hint: () => [k.current('special'), `${k.current('left')}/${k.current('right')} + ${k.current('special')}`, `${k.current('down')} + ${k.current('special')}`], great: () => k.current('ultimate'), training: false, reduced: g.reducedMotion, boss: [false, !!passer?.masked],
         });
         s.observer = {
-          onFrame: (st, ev, sure) => { setPhase(st.phase); setGreat(st.f[side].energy >= ULT_COST); ctrl!.update(st, ev, sure); },
+          onFrame: (st, ev, sure) => {
+            // of two players one is enough to tell of it
+            if (!side) others?.fight({ spot, state: st, plays: s.view.plays, foe: rival.id === STREET_FOE ? streetFoe.look ?? '{}' : rival.id, who: net?.foe });
+            setPhase(st.phase); setGreat(st.f[side].energy >= ULT_COST); ctrl!.update(st, ev, sure); },
           onOver: (st) => {
             const won = st.winner === side, winner = st.winner < 0 ? st.winner : won ? 0 : 1, { stats } = ctrl!, cheated = useCheats.getState().used;
             input.listening = false; if (won) world.view.celebrate?.(spot.x, spot.z);
@@ -143,13 +146,13 @@ function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, on
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStage('error'); } }
     })();
     return () => {
-      gone = true; exposeFight(null); ctrl?.dispose(); setSession(null); useCheats.getState().set({ used });
+      gone = true; others?.fight(null); exposeFight(null); ctrl?.dispose(); setSession(null); useCheats.getState().set({ used });
       // the city only looks for new figures to light when it sees another number of them than before
       if (fight.current) { fight.current.close(); fight.current = null; world.advance(0); }
       // the city has its own sound around the player (CitySound); only the test area has that of the square
       world.sound.cheer(false); audio.setIntensity(0); audio.duck(1, 0.1); audio.ambience(filmed ? 'none' : 'plaza'); audio.music(null, 0.8);
     };
-  }, [world, rivals, rival, spot, passer, settle, films, filmed, seen, chars, net, side]);
+  }, [world, rivals, rival, spot, passer, settle, films, filmed, seen, chars, net, side, others]);
 
   // the other one has left, or the line is broken: what is decided is played to its end, everything else is over
   useEffect(() => { if (!net) return; net.others.onLeft = () => setCut('Die andere Person ist nicht mehr da. Der Kampf zählt nicht.'); return () => { net.others.onLeft = null; }; }, [net]);

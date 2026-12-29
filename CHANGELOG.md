@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.16.0 – 29. Dezember 2026
+
+* **Orte bewerten:** Mit **B** oder dem Knopf 👍💡 gibst du jedem Gebäude und jedem Platz in Berlin eine Reaktion. Der aktuelle Stand schwebt dort für alle sichtbar in der Luft
+* **Deine Ideen für Berlin:** Hinterlasse an jedem Ort, was man dort bauen könnte, bis zu fünf offene Ideen. Sie kommen mit dem Ort beim Entwickler an, und du siehst, was daraus wird
+* **Kämpfe der anderen:** Prügelt sich jemand auf der Straße oder kämpft gegen einen Gegner oder einen anderen Spieler, sehen es alle in der Nähe, mit Namen und Lebensbalken
+* **Zuschauen:** Neben einem fremden Kampf bringt dich **E** mitten ins Publikum. Wer losläuft, schaut nicht mehr zu
+
 ## 0.15.0 – 29. Dezember 2026
 
 * **Ein Berlin für alle:** Wer online zusammen durch die Stadt geht, sieht dieselben Passanten an denselben Stellen. Wird jemand umgehauen, fällt er bei allen. Auf schwachen Geräten sind es weniger, aber dieselben

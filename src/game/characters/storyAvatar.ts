@@ -6,7 +6,7 @@ import type { CharacterConfig } from './types';
 export const STORY_HERO = 'storyhero';
 /** Whoever is met in the street and fights: one place that is filled anew for each of them, see world/fight/passerby.ts. `hero`: who is behind the mask. */
 export const STREET_FOE = 'streetfoe';
-export const streetFoe: { config: CharacterConfig | null; hero?: string } = { config: null };
+export const streetFoe: { config: CharacterConfig | null; hero?: string; /** the same as JSON, for whoever watches from another machine */ look?: string } = { config: null };
 export const BODIES = ['male', 'female'] as const;
 export const FACES = ['Oval', 'Markant', 'Rund'] as const;
 export const HAIR = ['short01', 'short04', 'afro01', 'bob01', 'ponytail01', null] as const;

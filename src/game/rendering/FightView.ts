@@ -1,3 +1,4 @@
+import type { Play } from '../animation/Animator';
 import { Color, type FogExp2, Group, Scene, Vector3 } from 'three';
 import { identityTransform, type ViewTransform } from '@/game/animation/Body';
 import { type ThrowId, throwOf } from '@/game/animation/throws';
@@ -213,6 +214,8 @@ export class FightView {
     if (!this.o.host) await this.gr.prepare(this.scene, this.camera.cam);
   }
 
+  /** What both play instead of what the fight says, for whoever watches from another machine. */
+  get plays(): [Play | null, Play | null] { const d = this.director, i = this.loserIndex; return d ? (i ? [d.winner, d.loser] : [d.loser, d.winner]) : this.finale?.scene ?? [null, null]; }
   get cinematic(): boolean { return this.director !== null; }
 
   /** Which of the debug views are on. */

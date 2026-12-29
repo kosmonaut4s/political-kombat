@@ -66,6 +66,8 @@ import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
+import { Moods } from '@/world/view/Moods';
+import { MOODS, readMoods } from '@/services/places';
 import { Atlas } from '@/world/plan/Atlas';
 import { type Located, locate } from '@/world/plan/locate';
 import { MARKS } from '@/world/plan/marks';
@@ -204,6 +206,11 @@ export function WorldScreen() {
           if (!useWallet.getState().spend(price)) { setNote('Dafür reichen deine Credits nicht.'); return; }
           store.add(energy); audio.play('combo'); setNote(`${tr(TASTES[tastes][Math.floor(Math.random() * TASTES[tastes].length)])} ${tr('Energie +{n}', { n: energy })}`);
         };
+        /** A fight of somebody else. Whoever walks on watches no longer. */
+        const arena = () => {
+          const b = fellows?.arena(); if (!b || s.seated || s.brawl?.active) return null;
+          return s.watch ? { title: tr('Nicht mehr zuschauen'), use: () => { s.watch = null; } } : { title: tr('Beim Kampf zuschauen'), use: () => { s.watch = (lens) => { if (!b.live) return false; b.film(lens, s.ground); return true; }; } };
+        };
         /** What stands in the street: to eat, to sit on, to ride. */
         const offer = () => {
           const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
@@ -241,7 +248,7 @@ export function WorldScreen() {
             } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
           },
-          also: () => (test ? null : offer()) ?? meets.current?.prompt() ?? null,
+          also: () => (test ? null : offer()) ?? meets.current?.prompt() ?? arena(),
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];
             if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
@@ -257,18 +264,18 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? null; fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
             setNote(tr(SAID[say], { name }));
             if (say === 'ask') { audio.play('combo'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); }
           };
-          others.onMatch = ({ seed, side, look }, name) => {
+          others.onMatch = ({ seed, side, look, foe }, name) => {
             // whoever has begun something else meanwhile does not come
             if (covered.current || !stage) { others.quit(); return; }
             s.rise(); rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
-            setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name } });
+            setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name, foe } });
           };
         }
         const { people: folk } = s.view;
@@ -337,6 +344,16 @@ export function WorldScreen() {
   };
   useEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || menu || cut || riding; }, [open, duel, film, asks, talk, rate, menu, cut, riding]);
   useEffect(() => { street.current = where; }, [where]);
+  // the reactions of everybody float in the city; a new one of one's own as soon as the card is closed
+  const linked = online !== null, rating = !!rate;
+  useEffect(() => {
+    if (!ready || test || !linked || rating) return;
+    const m = new Moods(ready.ground); let gone = false;
+    ready.view.world.add(m.group); ready.extras.push(m);
+    const ask = () => void readMoods().then((all) => { if (all && !gone) m.set(all.map(({ votes, ...at }) => ({ ...at, faces: MOODS.map(([mood, face]) => [face, votes[mood] ?? 0] as const) }))); });
+    ask(); const n = window.setInterval(ask, 15_000);
+    return () => { gone = true; clearInterval(n); ready.extras.splice(ready.extras.indexOf(m), 1); m.dispose(); };
+  }, [ready, test, linked, rating]);
   const openRate = useCallback(() => {
     if (!ready || test || covered.current) return;
     const { x, z, heading } = ready.mover; covered.current = true; ready.listen(false); setNote(null); setRead(null); setRate({ at: locate(ready.ground, x, z, heading, street.current), me: { x, z, heading } });
@@ -451,7 +468,7 @@ export function WorldScreen() {
       {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && <CheatPanel><WorldCheats {...(!test && { onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} fare={fly} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
-      {ready && rivals && duel && !film && <StreetFightScreen {...duel} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
+      {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
       {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {menu && ready && !error && <Modal title="Einstellungen" wide onClose={closeMenu}>

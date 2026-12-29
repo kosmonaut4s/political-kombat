@@ -112,6 +112,8 @@ export class WorldSession {
   /** a controller asks for their panel; also set by the screen, for admins only */
   onCheats: (() => void) | null = null;
   readonly extras: Extra[] = [];
+  /** somebody watches: this looks for them until it says no or they walk */
+  watch: ((lens: PerspectiveCamera) => boolean) | null = null;
   /** fights in the street, where there are people */
   brawl: Brawl | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
@@ -324,6 +326,7 @@ export class WorldSession {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), below = floor(ground, x, y, z) ?? y;
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
+    if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
     walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25), !!this.seat || undefined);
     if (this.seat && this.seat.kind !== 'bench') this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o));
     this.steps.hear(walker.view);

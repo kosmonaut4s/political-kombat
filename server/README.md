@@ -122,6 +122,8 @@ Client → server:
 | `duel` | `to` (number of somebody in the city), `say` (`ask`, `yes`, `no`), `look` | Asks for a fight or answers. Only within 12 m, one open question at a time, valid for 20 seconds. `yes` counts only for somebody who has asked. |
 | `quit` | — | Leaves the fight, stays in the city; the peer gets `peer-left`. |
 | `at` | `at`: `[x, y, z, heading, speed, grounded]` | Where somebody in the city is. Shares the limit of `input`. Error `not-in-city` before `city`. |
+| `act` | `act`: `[clip, frame, runs, s?, a?, r?, T?]` or null | What the body of somebody does in a fight in the street. Passed on with `from` to everybody within 220 m; only to a server that says `acts` in `city`. |
+| `bout` | `at`: `[x, y, z, yaw, tilt]` or null, `f`, `m`, `s`, `foe?`, `who?` | How a fight stands, for those who watch: both fighters, their moves and scenes. Passed on like `act`; the server decides nothing by it. |
 
 `create`/`join` with `protocol !== 2` are rejected with error code
 `version`. `name` is trimmed, stripped of `<>&` and control characters,
@@ -213,6 +215,7 @@ anything: nothing of real value or any ranking may be built on them.
 | `POST /stats` | `visit` or `fight` |
 | `POST /admin/login` | ten attempts per address and hour, then `429` |
 | `GET /places?place=…` | with the token of a profile: how many reactions a place has, the own one, and the own ideas |
+| `GET /places/all` | for everybody, without a profile: every place with its reactions, at most 3 seconds old |
 | `PUT /places/vote` | `{ place, mood, name, x, z }`; one for each place, `mood` null takes it back |
 | `POST /places/idea`, `DELETE /places/idea/<id>` | `{ text, name, x, z, heading }`; `409` `five` with five that are not done yet |
 | `/admin/places`, `/admin/places/<id>` | the mailbox of the admin: read all, `PUT` `{ status, reply }`, `DELETE` |
