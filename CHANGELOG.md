@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.14.0 – in Arbeit
+## 0.14.0 – 29. Dezember 2026
 
 * **Berlin auf Englisch:** Wer das Spiel auf Englisch stellt, liest jetzt auch in der Stadt Englisch: Ladenschilder, Leuchtwände, Plakate, Imbisse, Automaten, Baustellen, Drohnen und Fahrzeuge, mit eigenen Witzen. Straßennamen, Späti, Currywurst und Döner bleiben, wie sie sind
 * **Krassere Läden, Berlin:** Schaufenster haben ein Tor aus Licht, darüber läuft ein LED-Band mit Wellen, Pfeilen, Säulen oder Blöcken, und viele Eingänge haben ein leuchtendes Dach
