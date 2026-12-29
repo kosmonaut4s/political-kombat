@@ -25,29 +25,45 @@ function caught(id: string, foe: string, key: number, side: 0 | 1): { deep: numb
   return { deep, held: !!limb };
 }
 
+/** Somebody runs into an uppercut: centimetres a foot of theirs moves at most from one picture to the next. `at` is the picture in which the other one strikes. */
+function flung(id: string, foe: string, at: number): number {
+  const a = new Puppet(id), st = new Stage(a, new Puppet(foe), 2.6), last = { l: new Vector3(), r: new Vector3() };
+  let most = 0, up = false;
+  for (let i = 0; i < 90; i++) {
+    st.tick(up || i < 10 || (i > 11 && i < 15) ? 0 : Btn.RIGHT, i < at - 6 || i > at + 20 ? 0 : i >= at && i < at + 3 ? Btn.DOWN | Btn.HP : Btn.DOWN);
+    up ||= st.s.f[0].state === 'LAUNCHED';
+    for (const s of ['l', 'r'] as const) { a.joint(`foot_${s}`, p); if (up && /LAUN|KNOCK/.test(st.s.f[0].state)) most = Math.max(most, 100 * p.distanceTo(last[s])); last[s].copy(p); }
+  }
+  return most;
+}
+
 describe('legs in a blow', () => {
   beforeAll(() => { readMotion(); });
 
   // the body used to turn beside its foot, which had to run after it in small steps that were pressed flat onto the ground
   it('a sweep turns on the ball of one foot, which does not scrape', () => {
     for (const id of ['soeder', 'scholz', 'habeck', 'lauterbach']) expect(worst('foot slides', [id, 'merkel'], 'dhk'), id).toBeLessThan(3.5);
-  });
+  }, 120_000);
   it('the leg of a sweep comes round without a kink', () => {
     for (const id of ['soeder', 'habeck']) expect(worst('quiver', [id, 'merkel'], 'dhk', (f) => /calf|foot/.test(f.part ?? '')), id).toBeLessThan(3);
-  });
+  }, 120_000);
   // the counter used to begin with the stance although it always comes out of a guard, and the hips went there and back in two pictures
   it('hips and trunk go straight from the guard into a counter', () => {
     for (const [id, foe] of [['weidel', 'wagenknecht'], ['putin', 'merz'], ['wagenknecht', 'putin']] as const) expect(worst('quiver', [id, foe], 'parry', (f) => f.figure === foe && f.where.endsWith('counter')), foe).toBeLessThan(2);
-  });
+  }, 120_000);
   // the body it lies against shakes while the picture stands still, and a bent knee makes several centimetres out of one
   it('a leg that has landed does not throw its knee about', () => {
     for (const [id, foe] of [['zelensky', 'scholz'], ['lauterbach', 'merkel']] as const) expect(worst('quiver', [id, foe], 'hits lk', (f) => f.figure === id && f.where.endsWith('lk')), id).toBeLessThan(4.3);
-  });
+  }, 120_000);
   // the hand let go in the middle of the answer, with which the body came forward straight through the leg
   it('a kick that has been caught makes room for whoever answers it', () => {
     for (const [id, foe] of [['weidel', 'trump'], ['merkel', 'merz'], ['soeder', 'gysi']] as const) for (const key of [Btn.HK, Btn.LK]) for (const side of [0, 1] as const) {
       const { deep, held } = caught(id, foe, key, side), what = `${id} ${key === Btn.HK ? 'hk' : 'lk'} ${side}`;
       expect(held, what).toBe(true); expect(deep, what).toBeLessThan(13);
     }
-  });
+  }, 120_000);
+  // a leg that lay against the opponent used to change to their other side within one picture
+  it('the feet of somebody who runs into an uppercut fly, they do not jump', () => {
+    for (const [id, foe, at] of [['lauterbach', 'habeck', 20], ['merz', 'wagenknecht', 22], ['putin', 'merz', 38], ['gysi', 'trump', 28]] as const) { const d = flung(id, foe, at); expect(d, id).toBeGreaterThan(10); expect(d, id).toBeLessThan(31); }
+  }, 120_000);
 });

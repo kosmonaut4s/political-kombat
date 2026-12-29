@@ -85,6 +85,8 @@ const SHOVED: ReadonlySet<FighterState['state']> = new Set(['IDLE', 'WALKING', '
 const FOLLOW = 0.14;
 /** metres a limb that has got into somebody is moved out at most in one picture: what is deeper comes free with them */
 const OUT = 0.24;
+/** metres per second a foot of somebody who is knocked off their feet flies at most: it does not change to the other side of a body it lies against within one picture */
+const FLIES = 15;
 /** from this distance on a body is looked for, in metres */
 const NEAR = 0.16;
 /** how far fingers are bent that lie around something thick */
@@ -150,6 +152,8 @@ export class Body implements Lead {
   /** speed of hands and feet on the stage in metres per second */
   readonly speed = vectors();
   private ends = vectors();
+  /** where the feet were in the last picture, on the stage */
+  private readonly trail = { l: new Vector3(), r: new Vector3() };
   private yaw: number;
   private group: Object3D;
   root: Object3D;
@@ -361,6 +365,7 @@ export class Body implements Lead {
       this.tip[`hand_${s}`].copy(this.joint(`hand_${s}`, p0)).sub(this.joint(`lowerarm_${s}`, p1)).setLength(0.075 * rig.scale);
       this.tip[`foot_${s}`].copy(this.joint(`foot_${s}`, p0)).sub(this.joint(`calf_${s}`, p1)).setLength(0.06 * rig.scale);
     }
+    for (const s of SIDES) this.joint(`foot_${s}`, this.trail[s]);
     this.ready = true;
     if (flow > 0) for (const l of LIMBS) { this.joint(l, p0); this.speed[l].copy(p0).sub(this.ends[l]).divideScalar(flow); this.ends[l].copy(p0); }
   }
@@ -881,6 +886,10 @@ export class Body implements Lead {
     // whoever holds it comes forward with the answer: the leg makes room for their body, it does not go through it
     else if (this.arrested(ankle, `foot_${s}`, 0.055)) { if (this.foe && this.slips) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); }
     else { this.meet(ankle, `foot_${s}`, 0.055); if (this.foe && !this.thrown?.held) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); else this.fix[`foot_${s}`].set(0, 0, 0); }
+    if (free > 0 && this.anim.flung && this.ready && this.passed > 0) {
+      const to = p1.copy(ankle).applyMatrix4(this.slack.place).sub(this.trail[s]), most = FLIES * this.passed;
+      if (to.length() > most) ankle.copy(to.setLength(most).add(this.trail[s])).applyMatrix4(this.slack.inverse);
+    }
   }
   /** Is whoever holds a limb of this body coming closer already, or has their hand begun to open? */
   private get slips(): boolean { return !!this.captor && (this.captor.catch.grip < 1 || this.captor.catch.goes); }
