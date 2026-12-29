@@ -22,7 +22,7 @@
 | 18 | Online: privater Raum mit Code | fertig (Grundlage 0.6.0, überarbeitet in 0.8.0). Suche nach Gegnern und Rangliste offen, Online-Welt siehe [Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md) |
 | 19 | Englische Fassung, eigene Story-Figur, neues Hauptmenü, Feedback und Admin-Bereich (0.5.4 bis 0.7.9) | fertig, Fehler daraus in 0.8.0 behoben |
 | 20 | Offene Welt Berlin nach der Story, Straßenkämpfe, elf Helden (0.9.0) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
-| 21 | Berlin zu mehreren: einander sehen; Duelle mit Passanten, Credits (0.9.1) | umgesetzt; Kämpfe zwischen Spielern in der Stadt und Ausgeben der Credits offen |
+| 21 | Berlin zu mehreren: einander sehen; Duelle mit Passanten, Credits (0.9.1); Kämpfe zwischen Spielern, online oder offline (0.9.2) | umgesetzt; Ausgeben der Credits, Melden und Ausblenden von Spielern offen |
 
 ## Nächster Meilenstein: „Läuft auf echten Geräten“
 

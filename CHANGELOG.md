@@ -1,5 +1,23 @@
 # Änderungen
 
+## 0.9.2 – 29. Dezember 2026
+
+Kämpfe gegen andere Spieler mitten in Berlin, neue Musik und Geräusche, ein neuer Lauf.
+
+**Zusammen in Berlin**
+* Wer vor einem anderen Spieler steht, kann ihn herausfordern. Nimmt der andere innerhalb von 20 Sekunden an, kämpfen beide sofort auf dem Gehweg, mit ihrer eigenen Figur und ihrem Kampfstil: eine Runde, 99 Sekunden. Niemand muss annehmen, und an den Mahnmalen geht es nicht
+* Diese Kämpfe zählen noch für nichts: keine Credits, keine Statistik. Geht jemand mittendrin, ist der Kampf vorbei
+* Oben in Berlin und in den Einstellungen lässt sich umschalten: online mit anderen oder offline allein. Offline wird nichts gesendet
+
+**Musik und Geräusche**
+* Drei neue Kampfstücke: „Straßenwahlkampf“ für Kämpfe in der Stadt, „Maskenball“ für Bosse und Maskierte und „Krisensitzung“, wenn in Berlin einer der drei Bosse gegenübersteht: tickende Uhr, ferne Sirene, Trommeln
+* Unter den Geräuschen der Stadt läuft nachts leise „Nachtlinie“. An den Mahnmalen schweigt sie
+* Die bisherigen Stücke haben elektronische Bässe und Trommeln dazubekommen. Schläge, Blocks, Gong und Menü klingen neu
+
+**Bewegung und Licht**
+* Neue Laufbewegung mit aufrechtem Körper und richtiger Flugphase
+* Mondschatten laufen zum Rand hin weich aus. Vorher wanderte dort bei jedem Schritt eine harte Kante über die Wände
+
 ## 0.9.1 – 29. Dezember 2026
 
 Berlin wird lebendiger: Bis zu 20 Spieler sehen einander in der Stadt, und Passanten lassen sich zum Duell fordern.

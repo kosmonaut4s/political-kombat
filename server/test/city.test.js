@@ -61,3 +61,51 @@ it('puts nothing over somebody\'s head that strangers should not have to read', 
   for (const name of ['Alex', 'Jürgen', 'Gräfin Nox', 'Ignaz Glut', 'Isis', 'Анна', 'Tatjana Zimmer', 'Max 88']) assert.equal(publicName(name), name);
   assert.equal(validateMessage(enter('Hitler')).msg.name, 'Spieler');
 });
+
+/** Two who stand beside each other. */
+async function pair(t, builds = ['0.9.2-a', '0.9.2-a']) {
+  const join = await start(t), out = [];
+  for (const [i, build] of builds.entries()) {
+    const c = await join(); c.say({ ...enter(`P${i}`), build }); c.id = (await c.hear((m) => m.t === 'city')).you;
+    c.say({ t: 'at', at: [i * 2, 0, 0, 0, 0, 1] }); out.push(c);
+  }
+  await out[0].hear((m) => m.t === 'at');
+  return out;
+}
+
+it('duel: one asks, the other accepts, both get the same fight, and afterwards both are still in the city', async (t) => {
+  const [a, b] = await pair(t);
+  a.say({ t: 'duel', to: b.id, say: 'ask', look: '{"name":"A"}' });
+  assert.deepEqual(await b.hear((m) => m.t === 'duel'), { t: 'duel', from: a.id, say: 'ask' });
+  b.say({ t: 'duel', to: a.id, say: 'yes', look: '{"name":"B"}' });
+  const [ma, mb] = await Promise.all([a, b].map((c) => c.hear((m) => m.t === 'match')));
+  assert.equal(ma.seed, mb.seed);
+  assert.deepEqual([ma.side, ma.foe, ma.look, mb.side, mb.foe, mb.look], [0, b.id, '{"name":"B"}', 1, a.id, '{"name":"A"}']);
+  a.say({ t: 'input', from: 0, masks: [1], ack: -1 });
+  assert.deepEqual((await b.hear((m) => m.t === 'input')).masks, [1]);
+  a.say({ t: 'quit' }); await b.hear((m) => m.t === 'peer-left'); b.say({ t: 'quit' });
+  b.say({ t: 'at', at: [3, 0, 0, 0, 0, 1] }); assert.equal((await a.hear((m) => m.t === 'at')).all[0][1], 3);
+});
+
+it('duel: whoever loses the line in a fight does not take the other one out of the city', async (t) => {
+  const [a, b] = await pair(t);
+  a.say({ t: 'duel', to: b.id, say: 'ask', look: '{}' }); await b.hear((m) => m.t === 'duel');
+  b.say({ t: 'duel', to: a.id, say: 'yes', look: '{}' }); await b.hear((m) => m.t === 'match');
+  a.ws.terminate(); await b.hear((m) => m.t === 'peer-left');
+  assert.equal((await b.hear((m) => m.t === 'city' && m.people.length === 1)).you, b.id);
+});
+
+it('duel: nobody is forced, asked from afar, asked again and again, or fights with another version', async (t) => {
+  const [a, b] = await pair(t), say = async (c, m) => { c.say({ t: 'duel', look: '{}', ...m }); return (await c.hear((x) => x.t === 'duel')).say; };
+  assert.equal(await say(b, { to: a.id, say: 'yes' }), 'gone'); // nobody has asked
+  assert.equal(await say(a, { to: 999, say: 'ask' }), 'gone');
+  assert.equal(await say(a, { to: a.id, say: 'ask' }), 'gone');
+  a.say({ t: 'duel', to: b.id, say: 'ask', look: '{}' }); await b.hear((m) => m.t === 'duel');
+  b.say({ t: 'duel', to: a.id, say: 'no' }); assert.equal((await a.hear((m) => m.t === 'duel')).say, 'no');
+  assert.equal(await say(a, { to: b.id, say: 'ask' }), 'wait');
+  b.say({ t: 'at', at: [900, 0, 0, 0, 0, 1] }); await a.hear((m) => m.t === 'at' && m.all[0][1] === 900);
+  assert.equal(await say(b, { to: a.id, say: 'ask' }), 'gone');
+  const [c, d] = await pair(t, ['0.9.2-a', undefined]);
+  assert.equal(await say(c, { to: d.id, say: 'ask' }), 'version');
+  for (const bad of [{ to: 0, say: 'ask', look: '{}' }, { to: 1, say: 'now', look: '{}' }, { to: 1, say: 'ask' }, { to: 1, say: 'yes', look: 'x'.repeat(401) }]) assert.equal(validateMessage({ t: 'duel', ...bad }).ok, false);
+});

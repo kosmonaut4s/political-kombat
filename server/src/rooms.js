@@ -108,6 +108,16 @@ export class RoomManager {
     return { ok: true, room, side };
   }
 
+  /** Two people who have met in the city: a room without a lobby, the fight begins at once. */
+  duel(first, second) {
+    if (this.byPlayer.has(first) || this.byPlayer.has(second)) return err('bad-message', 'already in a room');
+    const at = this.now(), fields = { name: 'Spieler', fighter: 'storyhero', outfit: 0, build: null };
+    const room = { code: this.#uniqueCode(), arena: DEFAULT_ARENA, phase: 'lobby', players: [makePlayer(first, fields), makePlayer(second, fields)], createdAt: at, lastActivityAt: at, seed: null };
+    this.rooms.set(room.code, room);
+    this.byPlayer.set(first, room); this.byPlayer.set(second, room);
+    return { ok: true, room, seed: this.#startFight(room) };
+  }
+
   /** Lobby only. Changing fighter/outfit resets the player's own ready flag. */
   pick(playerId, { fighter, outfit }) {
     const found = this.#inRoom(playerId);

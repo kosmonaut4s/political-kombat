@@ -8,7 +8,7 @@
  */
 import type { InstrumentId } from './instruments';
 
-export type MusicId = 'menu' | 'select' | 'storm' | 'gate' | 'plenum' | 'chancellery' | 'studio' | 'press' | 'finisher' | 'victory' | 'story';
+export type MusicId = 'menu' | 'select' | 'storm' | 'gate' | 'plenum' | 'chancellery' | 'studio' | 'press' | 'finisher' | 'victory' | 'story' | 'street' | 'boss' | 'crisis' | 'berlin';
 
 export interface Part {
   inst: InstrumentId;
@@ -46,6 +46,14 @@ const all = (sections: string, pattern: string): Record<string, string> => Objec
 const HOLD = 'x---------------';
 const LAST_BAR = `.|.|.|.|.|.|.|${HOLD}`;
 const FIRST_BEAT = 'x|.|.|.|.|.|.|.';
+const FOUR = 'X...X...X...X...';
+/** The club under an orchestra: a straight kick and a bass that talks. The closer the fight, the more of it. */
+const pulse = (sections: string, low: string, kick = 0.42, bass = 0.38): Part[] => [
+  { inst: 'kickTech', kind: 'hit', gain: kick, play: all(sections, FOUR) },
+  { inst: 'acid', kind: 'arp', at: low, gain: bass, pan: -0.12, send: 0.08, vel: '9548647594586475', play: all(sections, '0.00.0l0.03.0.2.|0.00.0l0.02.3.1.') },
+  { inst: 'acid', kind: 'arp', at: low, gain: bass * 0.8, layer: 2, pan: 0.25, send: 0.15, vel: '4756495745764958', play: all(sections, '.3..3..5..3..2.3') },
+  { inst: 'hatOpen', kind: 'hit', gain: 0.24, layer: 1, pan: 0.15, play: all(sections, '..x...x...x...x.') },
+];
 
 export const TRACKS: Record<MusicId, Track> = {
   menu: {
@@ -64,6 +72,9 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'boom', kind: 'hit', gain: 0.25, send: 0.2, play: all('AB', 'X|.|.|.|x|.|.|.') },
       { inst: 'crash', kind: 'hit', gain: 0.347, send: 0.5, play: all('AB', FIRST_BEAT) },
       { inst: 'swell', kind: 'hit', gain: 0.209, send: 0.4, play: all('AB', LAST_BAR) },
+      { inst: 'pad', kind: 'chord', at: 'A3', gain: 0.4, send: 0.4, play: all('AB', HOLD) },
+      { inst: 'pluck', kind: 'arp', at: 'A4', near: true, gain: 0.13, pan: 0.35, send: 0.6, vel: '7435643574356435', play: all('AB', '0121021201210212') },
+      { inst: 'acid', kind: 'arp', at: 'D2', gain: 0.1, pan: -0.2, send: 0.2, vel: '7..5..6...5..6..', play: { B: '0..0..2...0..3..' } },
     ],
   },
   select: {
@@ -82,6 +93,7 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'taiko', kind: 'hit', gain: 0.294, send: 0.3, play: all('AB', 'X|.|.|....x...x.x.xxxx') },
       { inst: 'crash', kind: 'hit', gain: 0.313, send: 0.4, play: { B: FIRST_BEAT } },
       { inst: 'swell', kind: 'hit', gain: 0.191, send: 0.3, play: { A: LAST_BAR } },
+      ...pulse('AB', 'E2', 0.24, 0.3),
     ],
   },
   storm: {
@@ -105,6 +117,7 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'choir', kind: 'chord', at: 'C5', gain: 0.198, layer: 2, send: 0.6, play: all('AC', HOLD) },
       { inst: 'crash', kind: 'hit', gain: 0.403, send: 0.4, play: all('ACB', FIRST_BEAT) },
       { inst: 'swell', kind: 'hit', gain: 0.227, send: 0.3, play: all('ACB', LAST_BAR) },
+      ...pulse('ACB', 'C2'),
     ],
   },
   gate: {
@@ -128,6 +141,7 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'choir', kind: 'chord', at: 'A4', gain: 0.197, layer: 2, send: 0.6, play: { A: HOLD } },
       { inst: 'crash', kind: 'hit', gain: 0.403, send: 0.4, play: all('ABC', 'x|.|.|.|x|.|.|.') },
       { inst: 'swell', kind: 'hit', gain: 0.222, send: 0.3, play: all('ABC', LAST_BAR) },
+      ...pulse('ABC', 'C2', 0.38, 0.34),
     ],
   },
   plenum: {
@@ -149,6 +163,7 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'gavel', kind: 'hit', gain: 0.488, send: 0.45, pan: 0.1, play: { ...all('AB', '.|.|.|.|.|.|.|....X..X........'), C: '....X..X........|.|.|............X...|....X..X........|.|.|.' } },
       { inst: 'crash', kind: 'hit', gain: 0.331, send: 0.4, play: { B: FIRST_BEAT } },
       { inst: 'swell', kind: 'hit', gain: 0.2, send: 0.3, play: all('ABC', LAST_BAR) },
+      ...pulse('ABC', 'E2', 0.34, 0.32),
     ],
   },
   chancellery: {
@@ -171,6 +186,7 @@ export const TRACKS: Record<MusicId, Track> = {
         B: 'F#4:3 A4:3 D5:4 A4:6|G#4:3 B4:3 E5:4 B4:6|A4:3 C#5:3 F#5:4 C#5:6|G#4:3 C#5:3 E5:4 C#5:6|F#4:3 A4:3 D5:4 A4:6|G#4:3 B4:3 E5:4 B4:6|C#5:3 E5:3 A5:4 E5:6|B4:6 G#4:10' } },
       { inst: 'crash', kind: 'hit', gain: 0.339, send: 0.4, play: all('AB', FIRST_BEAT) },
       { inst: 'swell', kind: 'hit', gain: 0.2, send: 0.3, play: all('AB', LAST_BAR) },
+      ...pulse('AB', 'E2', 0.24, 0.34),
     ],
   },
   studio: {
@@ -194,6 +210,7 @@ export const TRACKS: Record<MusicId, Track> = {
         A: `${'B4:2 D5:1 E5:3 D5:2 B4:2 A4:2 G4:4|A4:2 B4:1 C#5:3 B4:2 A4:2 G4:2 E4:4|'.repeat(3)}E5:4 D5:2 B4:2 G4:4 E4:4|D#5:4 B4:4 A4:4 F#4:4`,
         B: 'G4:4 B4:4 E5:8|D5:6 B4:2 F#4:8|E4:4 G4:4 C5:8|B4:6 A4:2 F#4:8|G4:4 B4:4 E5:8|F#5:6 D5:2 B4:8|C5:4 E5:4 G5:8|F#5:4 D#5:4 B4:8' } },
       { inst: 'crash', kind: 'hit', gain: 0.291, send: 0.3, play: all('ABC', FIRST_BEAT) },
+      { inst: 'acid', kind: 'arp', at: 'E2', gain: 0.2, layer: 1, pan: 0.2, send: 0.1, vel: '9538647593586473', play: all('ABC', '..3..0..3.5..0.3') },
     ],
   },
   press: {
@@ -215,6 +232,7 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'brass', kind: 'chord', at: 'G3', gain: 0.143, layer: 2, send: 0.35, play: all('ABC', 'X-......X-....x-') },
       { inst: 'march', kind: 'hit', gain: 0.261, layer: 2, pan: 0.2, send: 0.2, play: all('ABC', 'x.oxo.oxx.oxoxox') },
       { inst: 'swell', kind: 'hit', gain: 0.199, send: 0.3, play: all('ABC', LAST_BAR) },
+      ...pulse('ABC', 'D2', 0.34, 0.3),
     ],
   },
   finisher: {
@@ -231,6 +249,8 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'sub', kind: 'arp', at: 'F1', gain: 0.245, play: { A: '0-----------....' } },
       { inst: 'crash', kind: 'hit', gain: 0.47, send: 0.4, play: { A: 'x|.|.|.' } },
       { inst: 'swell', kind: 'hit', gain: 0.285, send: 0.3, play: { A: `.|.|.|${HOLD}` } },
+      { inst: 'reese', kind: 'arp', at: 'C2', gain: 0.24, play: { A: '0---------------' } },
+      { inst: 'kickTech', kind: 'hit', gain: 0.3, play: { A: 'X.......X.......|X...X...X.x.X.xx' } },
     ],
   },
   victory: {
@@ -248,6 +268,8 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'horn', kind: 'line', gain: 0.591, send: 0.5, play: { L: 'F#4:6 G4:2 A4:8|D5:8 B4:8|B4:6 A4:2 G4:8|A4:8 C#5:8|D5:6 C#5:2 A4:8|B4:8 D5:8|G4:6 A4:2 B4:8|A4:16' } },
       { inst: 'kick', kind: 'hit', gain: 0.284, play: { L: 'x.......x.......' } },
       { inst: 'shaker', kind: 'hit', gain: 0.156, pan: 0.2, play: { L: 'oxoxoxoxoxoxoxox' } },
+      { inst: 'kickTech', kind: 'hit', gain: 0.22, play: { L: FOUR } },
+      { inst: 'pluck', kind: 'arp', at: 'A4', near: true, gain: 0.3, pan: 0.25, send: 0.4, vel: '9546745684567546', play: { L: '0121021201210212' } },
     ],
   },
   story: {
@@ -261,6 +283,94 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'strings', kind: 'chord', at: 'E4', gain: 0.202, send: 0.6, play: { A: `.|.|.|.|${HOLD}`, B: HOLD } },
       { inst: 'strings', kind: 'arp', at: 'E2', gain: 0.303, send: 0.4, play: all('AB', '0---------------') },
       { inst: 'bell', kind: 'arp', at: 'A5', near: true, gain: 0.136, send: 0.8, play: { B: '........1.....2.' } },
+    ],
+  },
+
+  // ------------------------------------------------ Berlin
+  street: {
+    title: 'Straßenwahlkampf', bpm: 136, gain: 1, form: 'ABCB',
+    chords: { A: 'Dm|Dm|Bb|C|Dm|Dm|Gm|A', B: 'Dm|F|C|Gm|Dm|F|Bb|A', C: 'Gm|Gm|Bb|Bb|Dm|Dm|A|A' },
+    parts: [
+      { inst: 'kickTech', kind: 'hit', gain: 0.56, play: { ...all('AB', `${`${FOUR}|`.repeat(7)}X...X...X..xX.xx`), C: `X.......X.......|.|X.......X.......|.|${FOUR}|${FOUR}|X.x.X.x.X.x.X.x.|XxxxXxxxXxxxXxxx` } },
+      { inst: 'clap', kind: 'hit', gain: 0.62, send: 0.25, play: { ...all('AB', '....x.......x...|....x.......x..o'), C: '....x.......x...' } },
+      { inst: 'hatOpen', kind: 'hit', gain: 0.56, pan: 0.15, play: all('AB', '..x...x...x...x.') },
+      { inst: 'hat', kind: 'hit', gain: 0.72, pan: -0.25, play: all('ABC', 'xoxxxoxxxoxxxoxo') },
+      { inst: 'gavel', kind: 'hit', gain: 0.42, pan: 0.2, send: 0.4, play: { ...all('AB', '.|.|.|......x..x......|.|.|.|....X..X..X.....'), C: '....X..X........|.' } },
+      { inst: 'acid', kind: 'arp', at: 'D2', gain: 0.4, send: 0.08, vel: '9458647594586479', play: { ...all('AB', '0.030.l0.0.30.2.|0.030.l0.3.50.3.'), C: '0..0..0...0..0..' } },
+      { inst: 'reese', kind: 'arp', at: 'D1', gain: 0.27, play: { ...all('AB', '0-------0-----2-'), C: '0---------------' } },
+      { inst: 'stab', kind: 'chord', at: 'A3', gain: 0.32, pan: -0.1, send: 0.35, play: { A: '...x..x.......x.|...x..x...x.....', B: 'x..x..x.........|......x...x..x..' } },
+      { inst: 'lead', kind: 'line', gain: 0.36, send: 0.4, play: { B: 'A4:3 D5:3 F5:4 E5:2 D5:4|C5:3 F5:3 A5:4 G5:2 F5:4|G5:6 E5:2 C5:8|Bb4:3 D5:3 G5:4 F5:6|A4:3 D5:3 F5:4 E5:2 D5:4|C5:3 F5:3 A5:4 C6:6|Bb5:6 A5:2 F5:8|E5:8 C#5:8' } },
+      { inst: 'horn', kind: 'line', gain: 0.4, send: 0.5, play: { C: 'D4:8 G4:8|Bb4:12 A4:4|F4:8 Bb4:8|D5:12 C5:4|A4:8 D5:8|F5:12 E5:4|E5:8 C#5:8|A4:16' } },
+      { inst: 'choir', kind: 'chord', at: 'A4', gain: 0.2, send: 0.6, play: { C: HOLD } },
+      { inst: 'pluck', kind: 'arp', at: 'A4', near: true, gain: 0.33, layer: 1, pan: 0.3, send: 0.4, vel: '9546745684567546', play: all('ABC', '0121021201210212') },
+      { inst: 'taiko', kind: 'hit', gain: 0.3, layer: 1, send: 0.3, play: all('ABC', 'X.....x...x..x..|X.....x...x.x.xx') },
+      { inst: 'brass', kind: 'chord', at: 'A3', gain: 0.16, layer: 2, send: 0.4, play: all('ABC', 'X-....X-......x-|....X-......X---') },
+      { inst: 'march', kind: 'hit', gain: 0.26, layer: 2, pan: 0.2, send: 0.2, play: all('ABC', 'x.oxo.oxx.oxoxox') },
+      { inst: 'crash', kind: 'hit', gain: 0.36, send: 0.4, play: all('ABC', FIRST_BEAT) },
+      { inst: 'swell', kind: 'hit', gain: 0.22, send: 0.3, play: all('ABC', LAST_BAR) },
+    ],
+  },
+  boss: {
+    title: 'Maskenball', bpm: 148, gain: 0.84, form: 'ABAC',
+    chords: { A: 'Em|Em|F|Em|Em|Em|F|B', B: 'Am|Em|F|B|Am|Em|F|B', C: 'Em|C|F|B|Em|C|F|B' },
+    parts: [
+      { inst: 'kickTech', kind: 'hit', gain: 0.58, play: all('ABC', `X..xX...X..xX...|X..xX...X..xX.x.|X..xX...X..xX...|X.x.X.x.X.xxXxXx`) },
+      { inst: 'anvil', kind: 'hit', gain: 0.34, pan: 0.25, send: 0.5, play: all('ABC', '....X.......X..x') },
+      { inst: 'taiko', kind: 'hit', gain: 0.36, send: 0.3, play: all('ABC', 'X..x..x.X..x..x.|X..x..x.X.x.xxxx') },
+      { inst: 'hat', kind: 'hit', gain: 0.66, pan: -0.2, play: all('ABC', 'x.xxx.xxx.xxx.xx') },
+      { inst: 'reese', kind: 'arp', at: 'E1', gain: 0.33, play: all('ABC', '0---0---0---0-l-') },
+      { inst: 'acid', kind: 'arp', at: 'E2', gain: 0.38, send: 0.1, vel: '9549649594596495', play: all('ABC', '0l00300l00300l03') },
+      { inst: 'choir', kind: 'chord', at: 'B4', gain: 0.26, send: 0.6, play: all('ABC', HOLD) },
+      { inst: 'bell', kind: 'arp', at: 'E5', near: true, gain: 0.15, pan: 0.35, send: 0.8, play: { A: '0...........2...|....1...........' } },
+      { inst: 'brass', kind: 'line', gain: 0.5, send: 0.45, play: {
+        B: 'E4:4 A4:4 C5:8|B4:6 G4:2 E4:8|C5:4 A4:4 F4:8|D#4:8 F#4:8|E4:4 A4:4 C5:4 E5:4|B4:8 G4:8|A4:6 C5:2 F5:8|D#5:8 B4:8',
+        C: 'E4:12 G4:4|E4:12 C4:4|F4:8 A4:8|B4:8 D#4:8|E4:4 G4:4 B4:8|C5:12 G4:4|A4:8 F4:8|B4:16' } },
+      { inst: 'stab', kind: 'chord', at: 'B3', gain: 0.32, layer: 1, pan: -0.15, send: 0.3, play: all('ABC', 'x..x..x...x..x..') },
+      { inst: 'strStac', kind: 'arp', at: 'B4', near: true, gain: 0.36, layer: 1, pan: 0.3, send: 0.35, vel: '8456745684567456', play: all('ABC', '0121012101210121') },
+      { inst: 'lead', kind: 'arp', at: 'E4', near: true, gain: 0.2, layer: 2, send: 0.4, play: all('ABC', '0-1-2-1-0-1-2---') },
+      { inst: 'march', kind: 'hit', gain: 0.3, layer: 2, pan: 0.15, send: 0.2, play: all('ABC', 'xoxxxoxxxoxxxxxx') },
+      { inst: 'crash', kind: 'hit', gain: 0.42, send: 0.4, play: all('ABC', 'x|.|.|.|x|.|.|.') },
+      { inst: 'swell', kind: 'hit', gain: 0.24, send: 0.3, play: all('ABC', LAST_BAR) },
+    ],
+  },
+  // the world holds its breath: a clock, a siren far away, and nobody at the table wants to be the first to blink
+  crisis: {
+    title: 'Krisensitzung', bpm: 126, gain: 0.95, form: 'ABAC',
+    chords: { A: 'Dm|Dm|Bb|Dm|Gm|Dm|Bb|A', B: 'Dm|Bb|Gm|A|Dm|F|Gm|A', C: 'Gm|Gm|Dm|Dm|Bb|Bb|A|A' },
+    parts: [
+      { inst: 'clock', kind: 'hit', gain: 0.5, pan: 0.3, send: 0.3, play: all('ABC', 'x...o...x...o...') },
+      { inst: 'siren', kind: 'arp', at: 'D4', gain: 0.3, pan: -0.3, send: 0.9, play: { A: '0---------------|.', C: '0---------------' } },
+      { inst: 'reese', kind: 'arp', at: 'D1', gain: 0.34, play: all('ABC', '0-----0-0-----l-') },
+      { inst: 'kickTech', kind: 'hit', gain: 0.5, play: { A: 'X.....X...X.....', B: FOUR, C: 'X.......X.......|X.......X...X.X.' } },
+      { inst: 'taiko', kind: 'hit', gain: 0.42, send: 0.35, play: { ...all('AB', 'X..x..x...x.x...|X..x..x...x.xxxx'), C: 'X.......x.......|X.......x...x.xx' } },
+      { inst: 'march', kind: 'hit', gain: 0.4, pan: 0.15, send: 0.3, play: { B: 'x.xxx.x.x.xxx.xx', C: 'o.ooo.o.o.ooo.oo' } },
+      { inst: 'strStac', kind: 'arp', at: 'D3', gain: 0.5, send: 0.3, vel: '9446944694469464', play: all('ABC', '00l0001000l00020') },
+      { inst: 'brass', kind: 'chord', at: 'D3', gain: 0.2, send: 0.5, play: { A: 'X-----------....|.|X-----------....|X---....X---....' } },
+      { inst: 'horn', kind: 'line', gain: 0.6, send: 0.55, play: { B: 'D4:12 Eb4:4|D4:8 Bb3:8|G4:12 A4:4|A4:8 C#4:8|D4:4 F4:4 A4:8|C5:12 A4:4|Bb4:8 G4:8|A4:16', C: 'D4:16|Eb4:8 D4:8|F4:16|D4:16|F4:8 D4:8|Bb4:16|A4:8 Bb4:8|C#5:16' } },
+      { inst: 'choir', kind: 'chord', at: 'D4', gain: 0.32, send: 0.7, play: all('BC', HOLD) },
+      { inst: 'acid', kind: 'arp', at: 'D2', gain: 0.3, layer: 1, pan: -0.15, send: 0.1, vel: '9457647594574867', play: all('ABC', '0.0l0.0.0.0l3.2.') },
+      { inst: 'anvil', kind: 'hit', gain: 0.3, layer: 1, pan: 0.3, send: 0.6, play: all('ABC', '....x.......x...') },
+      { inst: 'strStac', kind: 'arp', at: 'A4', near: true, gain: 0.36, layer: 2, pan: 0.3, send: 0.4, vel: '8456845684568456', play: all('ABC', '0120012001200120') },
+      { inst: 'boom', kind: 'hit', gain: 0.3, send: 0.3, play: all('ABC', 'X|.|.|.') },
+      { inst: 'crash', kind: 'hit', gain: 0.4, send: 0.5, play: all('BC', FIRST_BEAT) },
+      { inst: 'swell', kind: 'hit', gain: 0.24, send: 0.4, play: all('ABC', LAST_BAR) },
+    ],
+  },
+  // under the sounds of the city: it leaves room for them
+  berlin: {
+    title: 'Nachtlinie', bpm: 90, gain: 0.76, form: 'ABAC',
+    chords: { A: 'Am7|Fmaj7|Cmaj7|Em7|Am7|Fmaj7|Dm|Em7', B: 'Fmaj7|G|Am7|Am7|Fmaj7|G|Cmaj7|Em7', C: 'Dm|Am7|Fmaj7|G|Dm|Am7|Fmaj7|Em7' },
+    parts: [
+      { inst: 'pad', kind: 'chord', at: 'C4', gain: 0.62, send: 0.5, play: all('ABC', HOLD) },
+      { inst: 'sub', kind: 'arp', at: 'E1', gain: 0.24, play: all('ABC', '0-------....0---') },
+      { inst: 'epiano', kind: 'arp', at: 'E4', near: true, gain: 0.26, pan: -0.25, send: 0.5, vel: '7565654556656545', play: all('ABC', '0.....1...2.....|..2.......1...0.') },
+      { inst: 'pluck', kind: 'arp', at: 'C5', near: true, gain: 0.17, pan: 0.3, send: 0.6, vel: '6353635363536353', play: { B: '0.1.2.1.0.1.2.1.', C: '0.121.2.0.121.2.' } },
+      // Morse: BERLIN
+      { inst: 'blip', kind: 'arp', at: 'A5', gain: 0.045, pan: 0.45, send: 0.8, play: { A: '.|.|.|.|0--.0.0.0...0...|0.0--.0...0.0--.|0.0...0.0...0--.|0' } },
+      { inst: 'kick', kind: 'hit', gain: 0.24, play: { B: 'x.......x.......', C: 'x.....o.x.......' } },
+      { inst: 'rim', kind: 'hit', gain: 0.16, pan: 0.2, send: 0.4, play: all('BC', '....o.......o...') },
+      { inst: 'shaker', kind: 'hit', gain: 0.08, pan: -0.3, play: all('BC', 'o.x.o.x.o.x.o.x.') },
+      { inst: 'piano', kind: 'line', gain: 0.3, send: 0.6, pan: 0.1, play: { C: '_:4 A4:4 D5:4 F5:4|E5:8 C5:8|_:4 A4:4 C5:4 E5:4|D5:12 B4:4|_:4 A4:4 D5:4 F5:4|A5:6 G5:2 E5:8|_:4 C5:4 A4:8|B4:16' } },
     ],
   },
 };

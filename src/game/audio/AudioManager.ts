@@ -26,7 +26,7 @@ const LOOKAHEAD = 0.5;
 const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
 const ENDINGS: readonly MusicId[] = ['finisher', 'victory'];
 /** What can follow a track without a loading screen is prepared in advance. Arena tracks are not listed: they lead to an ending. */
-const FOLLOW_UPS: Partial<Record<MusicId, readonly MusicId[]>> = { menu: ['select'], select: ['menu'], story: [], finisher: ENDINGS, victory: ENDINGS };
+const FOLLOW_UPS: Partial<Record<MusicId, readonly MusicId[]>> = { menu: ['select'], select: ['menu'], story: [], berlin: ['street'], finisher: ENDINGS, victory: ENDINGS };
 /** Order of rendering, lower is earlier. Everything from BACKGROUND on is preparation. */
 const RANK = { asked: 0, interface: 1, opening: 2, fight: 3, music: 4, ambience: BACKGROUND, extras: BACKGROUND + 1, followUps: BACKGROUND + 2 } as const;
 

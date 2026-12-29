@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), out = `${root}public/assets/audio/`, table = `${root}src/game/audio/stock.json`, only = process.argv.slice(2);
 /** Quality of the encoder, 0 best to 9. What hisses needs the highest tones, which it leaves out first; those files are tiny. */
-const quality = (pack) => (/_(hat|hatopen|crash|swell|shaker|march|snare|clap|rim|shutter|gavel|anvil)$/.test(pack) ? 1 : /^(interface|fight)$/.test(pack) ? 4 : /^special$/.test(pack) ? 5 : 6);
+const quality = (pack) => (/_(hat|hatopen|crash|swell|shaker|march|snare|clap|rim|shutter|gavel|anvil)$/.test(pack) ? 1 : /^(interface|fight)$/.test(pack) ? 4 : /^special$/.test(pack) ? 5 : /_(reese|pad|siren)$/.test(pack) ? 8 : 6);
 
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: 0, hmr: false, watch: null } });

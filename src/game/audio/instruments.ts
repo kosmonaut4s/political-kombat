@@ -3,7 +3,8 @@ import { hz } from './theory';
 
 export type InstrumentId =
   | 'taiko' | 'tom' | 'boom' | 'kick' | 'snare' | 'march' | 'clap' | 'hat' | 'hatOpen' | 'shaker' | 'rim' | 'gavel' | 'shutter' | 'anvil' | 'crash' | 'swell'
-  | 'strings' | 'strStac' | 'brass' | 'horn' | 'choir' | 'sub' | 'bassSaw' | 'funkBass' | 'clav' | 'epiano' | 'pluck' | 'lead' | 'piano' | 'bell' | 'pizz' | 'marimba';
+  | 'strings' | 'strStac' | 'brass' | 'horn' | 'choir' | 'sub' | 'bassSaw' | 'funkBass' | 'clav' | 'epiano' | 'pluck' | 'lead' | 'piano' | 'bell' | 'pizz' | 'marimba'
+  | 'kickTech' | 'acid' | 'reese' | 'stab' | 'pad' | 'blip' | 'siren' | 'clock';
 
 interface Instrument {
   seconds: number;
@@ -121,6 +122,17 @@ export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
   epiano: { seconds: 2.6, stereo: true, pitched: true, peak: 0.75, release: 0.18, build(b, f) { b.tone({ f, dur: 2.5, gain: 0.9, fm: [1, 1.1, 0.9], pan: -0.15 }); b.tone({ f, detune: 5, dur: 2, gain: 0.4, pan: 0.3 }); b.tone({ f, dur: 0.6, gain: 0.28, fm: [14, 0.22, 0.09], pan: 0.1 }); } },
   pluck: { seconds: 0.6, stereo: true, pitched: true, peak: 0.75, build(b, f) { b.ensemble(3, 10, { type: 'sawtooth', f, dur: 0.55, gain: 1, attack: 0.002, lp: [[0, 7000], [0.06, 2500], [0.35, 700]], q: 5 }); } },
   lead: { seconds: 2.2, stereo: true, pitched: true, rms: 0.15, release: 0.1, build(b, f) { b.ensemble(3, 8, { type: 'sawtooth', f, dur: 2.1, gain: 0.8, attack: 0.012, shape: 'hold', release: 0.1, lp: [[0, 1500], [0.05, 4200], [0.6, 2800]], q: 4, vib: [5.6, 15, 0.25] }); b.tone({ type: 'square', f, dur: 2.1, gain: 0.25, attack: 0.012, shape: 'hold', release: 0.1, lp: 2200, vib: [5.6, 15, 0.25] }); } },
+
+  // ------------------------------------------------ the club under the parliament
+  kickTech: { seconds: 0.6, peak: 0.98, build(b) { b.tone({ f: [[0, 260], [0.018, 105], [0.09, 55], [0.4, 43]], dur: 0.5, gain: 1.1, drive: 3.2 }); b.noise({ dur: 0.012, gain: 0.5, hp: 2400, attack: 0.0003 }); b.noise({ dur: 0.06, gain: 0.35, bp: 900, q: 0.8, drive: 2 }); } },
+  acid: { seconds: 0.5, pitched: true, peak: 0.85, release: 0.04, build(b, f) { b.tone({ type: 'sawtooth', f, dur: 0.46, gain: 0.8, attack: 0.002, lp: [[0, Math.min(f * 26, 5200)], [0.07, f * 9], [0.4, f * 2.6]], q: 15, drive: 2.4 }); b.tone({ f, dur: 0.4, gain: 0.35, attack: 0.002 }); } },
+  reese: { dark: true, seconds: 3.8, stereo: true, pitched: true, rms: 0.2, release: 0.09, build(b, f) { b.ensemble(3, 17, { type: 'sawtooth', f, dur: 3.7, gain: 0.9, attack: 0.012, shape: 'hold', release: 0.1, lp: [[0, 500], [0.25, 1100], [3.6, 420]], q: 3, drive: 1.8 }); b.tone({ f, dur: 3.7, gain: 0.7, attack: 0.012, shape: 'hold', release: 0.1 }); } },
+  stab: { seconds: 0.7, stereo: true, pitched: true, peak: 0.75, release: 0.16, build(b, f) { b.ensemble(4, 14, { type: 'sawtooth', f, dur: 0.62, gain: 1, attack: 0.003, lp: [[0, 6500], [0.09, 2400], [0.5, 500]], q: 6, drive: 1.5 }); b.tone({ type: 'square', f: f / 2, dur: 0.4, gain: 0.25, attack: 0.003, lp: 1400 }); } },
+  pad: { dark: true, seconds: 4.2, stereo: true, pitched: true, rms: 0.11, release: 0.9, build(b, f) { b.ensemble(5, 11, { type: 'sawtooth', f, dur: 4.1, gain: 0.8, attack: 0.7, shape: 'hold', release: 0.6, lp: [[0, f * 1.6], [1.6, Math.min(f * 5, 1900)], [4, f * 2.2]], q: 1, vib: [0.7, 6, 0.4] }); b.tone({ type: 'triangle', f, dur: 4.1, gain: 0.45, attack: 0.5, shape: 'hold', release: 0.6 }); } },
+  blip: { seconds: 0.7, stereo: true, pitched: true, peak: 0.6, release: 0.03, build(b, f) { b.tone({ f, dur: 0.66, gain: 0.8, attack: 0.004, shape: 'hold', release: 0.03, fm: [2, 0.5, 0.2] }); b.tone({ f: f * 2, dur: 0.66, gain: 0.12, attack: 0.004, shape: 'hold', release: 0.03, pan: 0.3 }); } },
+  // far away behind the houses, more a howl of the wind than an alarm
+  siren: { dark: true, seconds: 4.2, stereo: true, pitched: true, rms: 0.1, release: 0.6, build(b, f) { b.ensemble(3, 9, { type: 'triangle', f: [[0, f * 0.75], [1.5, f], [2.6, f], [4.1, f * 0.75]], dur: 4.1, gain: 0.8, attack: 0.8, shape: 'hold', release: 0.8, lp: 1500, wet: 0.4 }); } },
+  clock: { seconds: 0.3, variants: 2, peak: 0.7, build(b) { b.tone({ f: 2093, dur: 0.05, gain: 0.7, fm: [1.41, 1.2, 0.02] }); b.tone({ type: 'triangle', f: 523, dur: 0.07, gain: 0.5, wet: 0.2 }); b.noise({ dur: 0.012, gain: 0.7, bp: 4200, q: 1.2, wet: 0.15 }); } },
 };
 
 const GRID = 3;

@@ -63,3 +63,37 @@ test('Berlin with others: they are counted and come and go, and a broken line le
   await expect(count).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Berlin with others: somebody asks for a fight, it is fought, and they leave; then alone', async ({ page }) => {
+  test.slow();
+  let say = (_: object) => {}, lines = 0, closed = 0; const duels: { to: number; say: string; look: string }[] = [];
+  manned.add(page);
+  await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => {
+    lines++; say = (m) => ws.send(JSON.stringify(m)); ws.onClose(() => { closed++; });
+    ws.onMessage((raw) => {
+      const m = JSON.parse(String(raw)) as { t: string; from: number; masks: number[]; to: number; say: string; look: string };
+      if (m.t === 'city') say({ t: 'city', you: 1, people: [{ id: 1, name: 'Ich', look: '{}' }, { id: 2, name: 'Gast', look: '{}' }] });
+      if (m.t === 'duel') { duels.push(m); say({ t: 'match', seed: 7, side: 1, foe: 2, look: '{"name":"Gast"}' }); }
+      // the other one stands there and presses nothing
+      if (m.t === 'input') say({ t: 'input', from: m.from, masks: m.masks.map(() => 0), ack: m.from + m.masks.length - 1 });
+    });
+  });
+  const errors = await berlin(page);
+  await expect(page.getByTestId('world-online')).toHaveText('Spieler hier: 2');
+  const { x, z } = await page.evaluate(() => { const { x, z } = (window as unknown as Win).__world!.mover; return { x, z }; });
+  say({ t: 'at', all: [[2, x + 1.2, 0, z, 0, 0, 1]] }); say({ t: 'duel', from: 2, say: 'ask' });
+  await expect(page.getByTestId('world-use')).toContainText('Kampf gegen Gast annehmen');
+  await page.getByTestId('world-use').click();
+  await expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+  expect(duels.map((d) => [d.to, d.say])).toEqual([[2, 'yes']]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fight?: { state: { frame: number } } }).__fight?.state.frame ?? 0), { timeout: 30_000 }).toBeGreaterThan(30);
+  say({ t: 'peer-left' });
+  await expect(page.getByRole('alert')).toContainText('Der Kampf zählt nicht.');
+  await page.getByRole('alert').getByRole('button').click();
+  await expect(page.getByTestId('street-fight')).toHaveCount(0);
+  await page.getByTestId('world-online').click();
+  await expect(page.getByTestId('world-online')).toHaveText('Offline: allein');
+  await expect.poll(() => closed).toBe(1);
+  await page.waitForTimeout(2500); expect(lines).toBe(1);
+  expect(errors).toEqual([]);
+});

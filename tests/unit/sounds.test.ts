@@ -6,6 +6,8 @@ import { packOf, Stock } from '@/game/audio/Stock';
 import table from '@/game/audio/stock.json';
 import { effortPitch } from '@/game/audio/voice';
 import { ROSTER } from '@/game/characters/roster';
+import { compile } from '@/game/audio/Sequencer';
+import { TRACKS } from '@/game/audio/tracks';
 
 const pieces = inventory(ROSTER.map((c) => effortPitch(c.voice))), packs = Object.entries(table.packs as Record<string, { rate: number; click: number; sounds: Record<string, number[]> }>);
 const file = (p: string) => new URL(`../../${p}`, import.meta.url);
@@ -26,6 +28,16 @@ describe('sounds that lie ready as files', () => {
       let end = p.click;
       for (const [key, [from, length]] of Object.entries(p.sounds)) { expect(from - end, `${name}: ${key}`).toBeGreaterThan(0.05 * p.rate); expect(length, key).toBeGreaterThan(0.02 * p.rate); end = from + length; }
     }
+  });
+});
+
+describe('scores', () => {
+  it.each(Object.entries(TRACKS))('%s: every note has a pitch, a length and a strength', (_, track) => {
+    const { events, loopStart, loopEnd } = compile(track);
+    expect(events.filter((e) => ![e.t, e.note, e.dur, e.vel].every(Number.isFinite) || e.dur <= 0 || e.vel <= 0 || e.vel > 1)).toEqual([]);
+    expect(events.some((e) => e.t >= loopStart && e.t < loopEnd)).toBe(true);
+    // a section that a part names but the track does not have would never be heard
+    for (const p of track.parts) for (const name of Object.keys(p.play)) expect(track.form, p.inst).toContain(name);
   });
 });
 

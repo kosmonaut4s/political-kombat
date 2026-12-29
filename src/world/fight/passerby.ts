@@ -1,8 +1,10 @@
 import { type Hero, heroConfig, HEROES } from '@/game/characters/heroes';
 import { CHARACTER_IDS } from '@/game/characters/roster';
-import { avatarConfig, CUTS, FACES, HAIR_OFFERED, HAIR_COLORS, OUTFIT_COLORS, SKIN_COLORS, STREET_FOE, type StoryAvatar, streetFoe } from '@/game/characters/storyAvatar';
+import { avatarConfig, CUTS, FACES, HAIR_OFFERED, HAIR_COLORS, OUTFIT_COLORS, SKIN_COLORS, sanitizeAvatar, STREET_FOE, type StoryAvatar, streetFoe } from '@/game/characters/storyAvatar';
 import { styled } from '@/game/characters/styles';
 import { ULTIMATES } from '@/game/characters/ultimates';
+import { asObject } from '@/services/storage';
+import { knownStyle } from '@/store/style';
 import { CAST } from '../people/cast';
 import type { Person } from '../people/crowd';
 import { quiet } from '../people/routes';
@@ -50,4 +52,12 @@ export function foe(p: Who, hero?: Hero): void {
   streetFoe.config = { ...config, id: STREET_FOE }; streetFoe.hero = hero?.id;
   // a great move is looked up by the id of the figure
   if (hero) ULTIMATES[STREET_FOE] = ULTIMATES[one(CHARACTER_IDS, own, 13)]; else delete ULTIMATES[STREET_FOE];
+}
+/** Fills it with another player, exactly as the game does on their own machine: a figure and its style. `look` comes from the network. */
+export function rivalPlayer(look: string): void {
+  let v: unknown = null;
+  try { v = JSON.parse(look); } catch { /* then it is the ordinary figure */ }
+  const style = knownStyle(asObject(v).style), avatar = sanitizeAvatar(v);
+  streetFoe.config = { ...styled(avatarConfig(avatar), style), id: STREET_FOE, tagline: 'Auch nur zu Besuch' }; streetFoe.hero = avatar.hero;
+  ULTIMATES[STREET_FOE] = ULTIMATES[style];
 }

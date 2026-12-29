@@ -19,7 +19,7 @@ import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
 import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName } from '@/game/characters/roster';
-import { avatarConfig, STORY_HERO } from '@/game/characters/storyAvatar';
+import { avatarConfig, STORY_HERO, STREET_FOE } from '@/game/characters/storyAvatar';
 import type { CharacterConfig } from '@/game/characters/types';
 import { fetchAhead } from '@/game/engine/assets';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -41,8 +41,9 @@ import type { Thing } from '@/world/core/chunk';
 import { Encounters } from '@/world/fight/Encounters';
 import { CALM_TEXT, PARTNER, type Passer, type Rival, RIVALS } from '@/world/fight/rivalList';
 import { Rivals } from '@/world/fight/Rivals';
+import { rivalPlayer } from '@/world/fight/passerby';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
-import { cityUrl } from '@/world/online/cityNet';
+import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
 import { Atlas } from '@/world/plan/Atlas';
 import { MARKS } from '@/world/plan/marks';
@@ -61,8 +62,14 @@ const TALK = 3, FRONT = 2.2, ROOM = 2, ABOVE = 2;
 /** The direction of a fight in which the nearest famous place is behind it. */
 const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
 
+/** What becomes of a question for a fight. */
+const SAID: Record<Say, string> = {
+  ask: '{name} fordert dich heraus! Nimm an oder geh einfach weiter.', no: '{name} kann gerade nicht.', gone: '{name} ist nicht mehr nah genug.',
+  version: 'Ihr spielt verschiedene Versionen. Bitte beide neu laden.', wait: 'Du hast gerade erst gefragt. Warte einen Moment.',
+};
 /** Whoever wants calm pictures gets no films, as in the story. */
 const filmed = () => cinematics.allowed && !useSettings.getState().graphics.reducedMotion;
+const NO_ROOM = 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.';
 /** What a touch screen cannot show on buttons. */
 const DRAG = 'Links ziehen: gehen, weiter ziehen: rennen. Rechts ziehen: umsehen.';
 /** What all of this is about, said once after the arrival. */
@@ -81,6 +88,7 @@ export function WorldScreen() {
   const beaten = useScenes((s) => s.beaten.length), stranger = useScenes((s) => !s.met.length);
   const credits = useWallet((s) => s.credits), meets = useRef<Encounters | null>(null), /** something lies over the world */ covered = useRef(false);
   const [others, setOthers] = useState<Others | null>(null), [online, setOnline] = useState<number | null>(null);
+  const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a film that is shown in the city, with whom, and what comes after it */
   const [film, setFilm] = useState<{ gr: GameRenderer; scene: CityScene; spot: Spot; then(seen: boolean): void; rival?: string } | null>(null), [rolling, setRolling] = useState(false), chip = useRef<GameRenderer | null>(null);
@@ -102,7 +110,7 @@ export function WorldScreen() {
     const w = world.current;
     if (!w) return false;
     const x = (w.mover.x + rival.x) / 2, z = (w.mover.z + rival.z) / 2, spot = findSpot(w.ground, x, z, scenic(x, z)) ?? findSpot(w.ground, rival.x, rival.z, scenic(rival.x, rival.z));
-    if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.'); return false; }
+    if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : NO_ROOM); return false; }
     // known at once, not only with the next picture of the screen
     covered.current = true;
     if (now) passer?.begin();
@@ -115,13 +123,13 @@ export function WorldScreen() {
   }, [play]);
   const walkOn = useCallback(() => {
     const w = world.current, { beaten, finale, mark } = useScenes.getState();
-    w?.listen(true); setDuel(null);
+    w?.listen(true); setDuel(null); if (duel?.net) { duel.net.others.quit(); return; }
     // it ends where it began
     if (w && !test && !finale && filmed() && beaten.length === RIVALS.length) void w.jumpTo(CITY_START.x, CITY_START.z, CITY_START.heading).then((there) => { if (there) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); }); }, () => {});
-  }, [play, test]);
+  }, [play, test, duel]);
 
   useEffect(() => {
-    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined;
+    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null;
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     // the film in front of the city does not just flash by
@@ -144,6 +152,12 @@ export function WorldScreen() {
           hero, ...place, area: area.current!,
           near: () => {
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
+            const o = fellows?.nearest(TALK);
+            if (o && (o.asks || !r)) return { title: tr(o.asks ? 'Kampf gegen {name} annehmen' : '{name} herausfordern', { name: o.name }), use: () => {
+              const mx = (x + o.x) / 2, mz = (z + o.z) / 2; stage = findSpot(s.ground, mx, mz, scenic(mx, mz));
+              if (!stage) { setNote(nearMemorial(mx, mz) ? CALM_TEXT : NO_ROOM); return; }
+              fellows!.ask(o.id, o.asks ? 'yes' : 'ask'); setNote(o.asks ? null : tr('Du hast {name} gefragt. Warte auf die Antwort.', { name: o.name }));
+            } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
           },
           also: () => meets.current?.prompt() ?? null,
@@ -162,7 +176,20 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.onCount = setOnline; s.extras.push(fellows); setOthers(fellows); }
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.onCount = setOnline; s.extras.push(fellows); setOthers(fellows);
+          const others = fellows;
+          others.onDuel = (name, say) => {
+            if (covered.current) return;
+            setNote(tr(SAID[say], { name }));
+            if (say === 'ask') { audio.play('combo'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); }
+          };
+          others.onMatch = ({ seed, side, look }, name) => {
+            // whoever has begun something else meanwhile does not come
+            if (covered.current || !stage) { others.quit(); return; }
+            rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
+            setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name } });
+          };
+        }
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
           busy: () => covered.current || reading.current || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters, mine: () => useStoryAvatar.getState().avatar.hero,
@@ -211,6 +238,7 @@ export function WorldScreen() {
     choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
   useEffect(() => { covered.current = open || !!duel || !!film || !!asks; }, [open, duel, film, asks]);
+  useEffect(() => { others?.connect(together); }, [others, together]);
   // a film or a fight has the place to itself
   useEffect(() => { others?.hide(!!duel || !!film); }, [others, duel, film]);
   // a mouse that is caught cannot reach the panel
@@ -249,7 +277,7 @@ export function WorldScreen() {
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{test ? t('Testfläche') : t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })}</span>
           {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-gold" data-testid="world-credits">{t('{n} Credits', { n: credits })}</span>}
-          {online !== null && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]" data-testid="world-online">{t('Spieler hier: {n}', { n: online })}</span>}
+          {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem]" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}>{!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : t('Spieler hier: {n}', { n: online })}</button>}
         </header>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? '' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">

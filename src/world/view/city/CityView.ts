@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type PerspectiveCamera, Scene, ShaderChunk, Vector3 } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
@@ -29,6 +29,9 @@ const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 180, MEDIUM: 260, HIGH
 const HORIZON = 2600, SHADE = 34;
 /** Where the moon stands above what it looks at, and the two directions across its light, which are those of its shadow map. */
 const MOON = new Vector3(-46, 78, 40), ACROSS = new Vector3().crossVectors(new Vector3(0, 1, 0), MOON).normalize(), UPWARD = new Vector3().crossVectors(MOON, ACROSS).normalize();
+// Beyond its map the moon throws no shadow, and the edge of the map, 34 m from the player, walked over the walls as a hard line with every step: now the shadows thin out over the last metres before it.
+// shortcut: one piece of the engine's shader is rewritten for every lit material, and a light asks for the fading with a negative radius, which otherwise only turns the pattern of its samples around; use the cascades of three's SunLight when the shadows shall reach further
+ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('directionalLightShadow.shadowIntensity,', 'directionalLightShadow.shadowIntensity * ( directionalLightShadow.shadowRadius < 0.0 ? 1.0 - smoothstep( 0.42, 0.5, max( abs( vDirectionalShadowCoord[ i ].x - 0.5 ), abs( vDirectionalShadowCoord[ i ].y - 0.5 ) ) ) : 1.0 ),');
 
 /** Berlin at night, some decades from now: the light, the haze and the layers that everything else is made of. */
 export class CityView implements View {
@@ -53,7 +56,7 @@ export class CityView implements View {
     const { scene, world, moon } = this;
     scene.background = this.fog.color; scene.fog = this.fog; scene.add(world);
     Object.assign(moon.shadow.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 1, far: 190 });
-    moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03;
+    moon.shadow.bias = -0.0004; moon.shadow.normalBias = 0.03; moon.shadow.radius = -1;
     const sky = new HemisphereLight('#93a4e6', '#6a4478', 2.1);
     // the cheap mirror sees one layer only: without its lights the number of lights would change twice in every picture, and all lit materials would be looked up anew
     for (const l of [moon, sky]) l.layers.enable(ACTOR_LAYER);

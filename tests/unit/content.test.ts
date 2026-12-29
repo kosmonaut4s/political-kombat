@@ -119,7 +119,8 @@ describe('assets', () => {
     const size = (l: string[]) => l.reduce((s, f) => s + bytes(f).length, 0) / 1e6;
     // everything together; a fight only loads its two figures and one arena. The last seven of them are sounds and coarser triangles, which every
     // phone had to work out for itself before, right when the menu was to move
-    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(40);
+    // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
+    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(7);
     // and so are those who walk there, on low levels only the first few
@@ -131,7 +132,7 @@ describe('assets', () => {
     // The optional editor does not load all variants. Limit its total footprint and each selectable GLB.
     expect(size(files.filter(storyAsset))).toBeLessThan(15);
     for (const f of avatarModels) expect(size([f]), f).toBeLessThan(2.1);
-    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(5.5);
+    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(6.5);
     for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.3);
     expect(size(files.filter((f) => f.startsWith('assets/textures/env/')))).toBeLessThan(3);
   });

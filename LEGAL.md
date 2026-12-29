@@ -31,7 +31,8 @@
   Porträts sind Screenshots dieser Modelle (ASSET_REGISTER.md). Welches KI-Werkzeug
   und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
 - **Berlin zu mehreren** (seit 0.9.1): Der Server gibt Name, Aussehen und Ort der Figur an alle weiter, die
-  gleichzeitig in der Stadt sind, und speichert nichts davon. Der Datenschutztext im Spiel nennt es.
+  gleichzeitig in der Stadt sind, und speichert nichts davon. Bei einem Kampf gibt er die Eingaben an die andere
+  Person weiter (seit 0.9.2). Der Datenschutztext im Spiel nennt es, und Berlin lässt sich offline spielen.
 - **Online-Server**: speichert keine Namen, Eingaben oder Ergebnisse von Kämpfen und
   schreibt keine IP-Adressen ins eigene Log. Dauerhaft gespeichert werden seit 0.7.1
   Feedback-Nachrichten (bis sie gelöscht werden), Admin-Einstellungen und Zähler, nach

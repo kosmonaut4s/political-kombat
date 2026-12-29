@@ -165,8 +165,19 @@ export function validateMessage(value) {
       if (name === null) return bad('name must be a string');
       // how somebody looks is only passed on; every client checks it before it uses it
       if (typeof m.look !== 'string' || m.look.length > MAX_LOOK) return bad(`look must be a string of at most ${MAX_LOOK} characters`);
-      return ok({ t: 'city', name, look: m.look });
+      // versions before 0.9.2 do not say what they calculate with: they can walk with the others, but not fight them
+      if (m.build !== undefined && (typeof m.build !== 'string' || !BUILD_RE.test(m.build))) return bad('build must be a word of at most 24 characters');
+      return ok({ t: 'city', name, look: m.look, build: m.build ?? null });
     }
+    case 'duel': {
+      if (!isInt(m.to, 1, Number.MAX_SAFE_INTEGER)) return bad('to must be the number of somebody in the city');
+      if (!['ask', 'yes', 'no'].includes(m.say)) return bad('say must be ask, yes or no');
+      if (m.say === 'no') return ok({ t: 'duel', to: m.to, say: 'no' });
+      if (typeof m.look !== 'string' || m.look.length > MAX_LOOK) return bad(`look must be a string of at most ${MAX_LOOK} characters`);
+      return ok({ t: 'duel', to: m.to, say: m.say, look: m.look });
+    }
+    case 'quit':
+      return ok({ t: 'quit' });
     case 'at':
       return isPlace(m.at) ? ok({ t: 'at', at: [...m.at] }) : bad('at must be [x, y, z, heading, speed, grounded]');
     case 'leave':

@@ -17,7 +17,7 @@ const ROOM = 0.25, LEAST = 0.3;
 const AUDIENCE = 5.5;
 
 /**
- * Prepares a normal fight that takes place on the pavement; music, sounds and wet shoes are those of the arena in `config`. The fight knows nothing of
+ * Prepares a normal fight that takes place on the pavement; sounds and wet shoes are those of the arena in `config`. The fight knows nothing of
  * the city: bones, cloth and effects are calculated around an origin with the ground at 0, and only while a picture is drawn does its scene hang in the
  * world, turned to its place. The world may run on while the figures are loaded; it has to be paused when `onProgress` says 1, because then the empty
  * place is drawn and the shaders are made. Once `wanted` says no nothing is drawn any more; `close` still has to be called.
@@ -47,7 +47,7 @@ export async function openStreetFight(gr: GameRenderer, world: { view: View; gro
     lens.near = cam.near; lens.view = cam.view; lens.aspect = cam.aspect; lens.updateProjectionMatrix();
   };
   const host: FightHost = {
-    meta: getArena(config.arena),
+    meta: { ...getArena(config.arena), music: 'street' },
     // light, air and mirror are those of the city: the lamp of the arena is not even in the scene. `post` is neutral, so that only the effects of the fight are left in it
     arena: { root: new Group(), floor: [], environment: new Texture(), envIntensity: 1, background: null, fog: null, key: new DirectionalLight(), keyOffset: [-3, 6, 5], post: { exposure: 1, saturation: 1, contrast: 0, vignette: 0 }, camera: { height: 1.05, look: 0, minDist: 4.5, fov: 33 }, onSound: null, update: (u) => { dt = u.dt; now += dt; mid = u.focusX; }, dispose: () => {} },
     draw: (view) => hang(view, () => {

@@ -2,16 +2,19 @@ import type { Object3D, Sprite } from 'three';
 import { buildFighterDef } from '@/game/characters/derive';
 import { avatarConfig, avatarName, sanitizeAvatar, type StoryAvatar } from '@/game/characters/storyAvatar';
 import { pruneModels } from '@/game/engine/assets';
+import { buildWord } from '@/game/net/stamp';
+import { createBufferedTransport, type NetTransport } from '@/game/net/transport';
 import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId } from '@/game/rendering/quality';
+import { useStyle } from '@/store/style';
 import { Walker } from '../actor/Walker';
 import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial } from '../fight/spot';
 import type { Extra } from '../WorldSession';
-import { type CityMessage, CityLink, Track } from './cityNet';
+import { type CityMessage, CityLink, type Match, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
 const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19 };
@@ -21,14 +24,25 @@ const SEES = 80, KEEPS = 8, NAMED = 40;
 const TELLS = 0.1, LOOK = 0.25;
 
 interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number }
-const card = (a: StoryAvatar) => ({ name: avatarName(a).slice(0, 20), look: JSON.stringify(a) });
+/** The style goes with the look: both together are what somebody fights with. */
+const lookOf = (a: StoryAvatar) => JSON.stringify({ ...a, style: useStyle.getState().style });
+const card = (a: StoryAvatar) => ({ name: avatarName(a).slice(0, 20), look: lookOf(a), build: buildWord(__APP_VERSION__) });
+/** Milliseconds a challenge can be accepted; the server waits just as long. */
+const ASKS = 20_000;
 
 /** Everybody else who walks through the city at the same moment. Nobody runs into them. */
 export class Others implements Extra {
   /** called when somebody comes or goes; null without a connection */
   onCount: ((n: number | null) => void) | null = null;
   private readonly all = new Map<number, Other>();
-  private readonly link: CityLink;
+  /** Somebody asks for a fight or says how it stands with one's own question. */
+  onDuel: ((name: string, say: Say) => void) | null = null;
+  onMatch: ((m: Match, name: string) => void) | null = null;
+  /** The other one of a fight is gone, or the line is. */
+  onLeft: (() => void) | null = null;
+  readonly transport: NetTransport = createBufferedTransport((from, masks, ack) => this.link?.send({ t: 'input', from, masks, ack }), (frame, hash) => this.link?.send({ t: 'check', frame, hash }));
+  private asked: { id: number; until: number } | null = null;
+  private link: CityLink | null = null;
   private time = 0;
   private tell = 0;
   private look = 0;
@@ -38,14 +52,36 @@ export class Others implements Extra {
   private hidden = false;
   private children = 0;
 
-  constructor(url: string, me: StoryAvatar, private readonly gr: GameRenderer, private readonly root: Object3D, private readonly ground: Ground, private readonly mover: Mover) {
-    this.link = new CityLink(url, card(me), (m) => this.hear(m));
+  constructor(private readonly url: string, private me: StoryAvatar, private readonly gr: GameRenderer, private readonly root: Object3D, private readonly ground: Ground, private readonly mover: Mover) {}
+  dress(me: StoryAvatar) { this.me = me; this.link?.dress(card(me)); }
+  /** With the others, or alone: then nothing is sent and nobody sees one. */
+  connect(on: boolean) {
+    if (on === !!this.link || this.gone) return;
+    if (on) { this.link = new CityLink(this.url, card(this.me), (m) => this.hear(m)); return; }
+    this.link!.close(); this.link = null; this.hear(null);
   }
-  dress(me: StoryAvatar) { this.link.dress(card(me)); }
+
+  /** Whoever stands in front of one, or has just asked: their question can be answered from a little further away. */
+  nearest(r: number): { id: number; name: string; x: number; z: number; asks: boolean } | null {
+    const { asked } = this, waits = asked && asked.until > performance.now() ? asked.id : 0;
+    let best: Other | null = null;
+    for (const o of this.all.values()) if (o.id === waits ? o.d < r * 4 : o.d < r) if (!best || (best.id !== waits && (o.id === waits || o.d < best.d))) best = o;
+    const at = best?.track.last;
+    return best && at ? { id: best.id, name: best.name, x: at.x, z: at.z, asks: best.id === waits } : null;
+  }
+  /** Asks for a fight, or takes up the question of somebody else. */
+  ask(id: number, say: 'ask' | 'yes') { this.transport.reset(); this.asked = null; this.link?.send({ t: 'duel', to: id, say, look: lookOf(this.me) }); }
+  /** The fight is over or has been left. */
+  quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.onCount?.(null); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
+    if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
+    if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
+    if (m.t === 'peer-left') { this.onLeft?.(); return; }
+    if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
+    if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
@@ -64,7 +100,7 @@ export class Others implements Extra {
     if ((this.tell -= dt) <= 0) {
       this.tell = TELLS;
       const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded }, text = JSON.stringify(at);
-      if (text !== this.told) { this.told = text; this.link.move(at); }
+      if (text !== this.told) { this.told = text; this.link?.move(at); }
     }
     const now = performance.now();
     for (const o of this.all.values()) {
@@ -115,5 +151,5 @@ export class Others implements Extra {
   hide(on: boolean) { this.hidden = on; if (on) for (const o of this.all.values()) if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
-  dispose() { if (this.gone) return; this.gone = true; this.onCount = null; this.link.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
+  dispose() { if (this.gone) return; this.gone = true; this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
 }

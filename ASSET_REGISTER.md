@@ -81,7 +81,7 @@ Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/audio/*` (74 MP3: Instrumente der Musik, Geräusche, Orte, Rufe und 16 Klänge der Stadt, `city_*.mp3`) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`, die Klänge der Stadt in `src/game/audio/city.ts`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
+| `assets/audio/*` (84 MP3: Instrumente der Musik, Geräusche, Orte, Rufe und 16 Klänge der Stadt, `city_*.mp3`) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`, die Klänge der Stadt in `src/game/audio/city.ts`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
 | `brand/fight-impact.wav.b64` (Build erzeugt `assets/audio/fight-impact.<hash>.wav`), Einschlag nach dem Druck auf „Fight“ | am 27.12.2026 vom Projektinhaber zusammen mit dem Prototyp der Menüleiste geliefert | nicht dokumentiert, siehe „Offene Punkte“ | keine |
 
 Die 16 Klänge der Stadt sind Wind, Regen auf Stein und auf Laub, ferner Verkehr, Menschenmenge, Wasser, Neon, Imbiss, Rotor, ein vorbeifahrendes Auto, Sirene, Straßenbahn, eine Bahnhofsdurchsage, Tauben, der Knall eines Feuerwerks und sein Knistern. Auch die Durchsage ist errechnet und keine aufgenommene Stimme. Ihre Dateien entstanden am 28.12.2026 nach Angabe des Erbauers mit denselben Schritten wie im Werkzeug, aber über die laufende Seite; `npm run assets:sounds` selbst lief dafür nicht.

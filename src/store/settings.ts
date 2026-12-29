@@ -11,7 +11,7 @@ export interface Settings {
   audio: { master: number; music: number; sfx: number; voice: number; announcer: boolean };
   controls: { keys: [KeyMap, KeyMap]; pad: PadMap; deadZone: number; vibration: boolean };
   touch: { scale: number; opacity: number; spots: Record<TouchId, TouchSpot> };
-  game: { finishers: boolean; fictional: boolean; rounds: 1 | 2 | 3; time: 0 | 45 | 60 | 99; difficulty: number; inputDisplay: boolean; comboHints: boolean; /** passers-by may come and challenge or attack */ encounters: boolean };
+  game: { finishers: boolean; fictional: boolean; rounds: 1 | 2 | 3; time: 0 | 45 | 60 | 99; difficulty: number; inputDisplay: boolean; comboHints: boolean; /** passers-by may come and challenge or attack */ encounters: boolean; /** other players are met in Berlin */ online: boolean };
 }
 /** Moving figures behind the menus: AUTO leaves them out where they would be too much for the device or the connection. */
 export type LiveMenuSetting = 'AUTO' | 'ON' | 'OFF';
@@ -25,7 +25,7 @@ export const defaultSettings = (): Settings => ({
   audio: { master: 0.85, music: 0.65, sfx: 0.9, voice: 0.8, announcer: false },
   controls: { keys: structuredClone(DEFAULT_KEYS), pad: structuredClone(DEFAULT_PAD), deadZone: 0.42, vibration: true },
   touch: { scale: 1, opacity: 0.62, spots: structuredClone(DEFAULT_TOUCH) },
-  game: { finishers: true, fictional: false, rounds: 2, time: 99, difficulty: 0.45, inputDisplay: true, comboHints: true, encounters: true },
+  game: { finishers: true, fictional: false, rounds: 2, time: 99, difficulty: 0.45, inputDisplay: true, comboHints: true, encounters: true, online: true },
 });
 
 /** The long side of the screen: phones are meant to be held sideways. */
@@ -54,7 +54,7 @@ export function sanitizeSettings(raw: unknown, wide = longSide()): Settings {
     },
     game: {
       finishers: asBool(p.finishers, true), fictional: asBool(p.fictional, false), rounds: asOneOf(p.rounds, [1, 2, 3] as const, 2), time: asOneOf(p.time, [0, 45, 60, 99] as const, 99),
-      difficulty: asNumber(p.difficulty, d.game.difficulty, 0, 1), inputDisplay: asBool(p.inputDisplay, true), comboHints: asBool(p.comboHints, true), encounters: asBool(p.encounters, true),
+      difficulty: asNumber(p.difficulty, d.game.difficulty, 0, 1), inputDisplay: asBool(p.inputDisplay, true), comboHints: asBool(p.comboHints, true), encounters: asBool(p.encounters, true), online: asBool(p.online, true),
     },
   };
 }

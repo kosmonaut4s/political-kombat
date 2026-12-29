@@ -46,7 +46,11 @@ function shod(rt, [ankle, toe]) {
  *   of the cycle a foot stands, low: degrees a knee is bent beyond what is usual, even: 0..1 how much alike left and right become, toe: degrees the
  *   feet point outwards, wide: metres between a foot and the middle, lean: degrees the trunk leans forwards, arms: gain of their swing, n: samples,
  *   ahead: metres by which the feet land further in front, air: metres a runner rises between two steps, bob: share of the rise and fall,
- *   heels: height of the ankle and way from there to the ball of the foot in shoes with heels }
+ *   heels: height of the ankle and way from there to the ball of the foot in shoes with heels,
+ *   for a run, and none of them does anything unless it is given: roll: how much further the foot rolls over its ball before it leaves, push: the
+ *   knee of the leg that stands goes through all of its give and its push however short the stance is, reach: how fast a foot comes back as it lands
+ *   (0.8 is usual, less throws it less far ahead), list: share of the tip of the pelvis to the side that stays there, sway: share of the way the
+ *   neck goes to the side of the hips that is left, hands: metres every hand is held further in, lower and further ahead }
  */
 export function tidy(poses, dist, worn, o) {
   const rt = o.heels ? shod(worn, o.heels) : worn, { P, V, Q } = rt, S = poses.length, N = o.n ?? 48, { isAngle } = rt, norm = o.run ? RUN : WALK;
@@ -86,10 +90,10 @@ export function tidy(poses, dist, worn, o) {
   const far = o.far ?? dist, front = (both('on') + both('end') + far * duty) / 2;
   const toe = o.toe ?? clamp(both('yaw'), 4, 9), wide = o.wide ?? clamp(both('x'), 0.055, 0.085), knee = clamp(both('kn'), -0.1, 0.25), up = clamp(far / 1.45, 0.75, 1.1);
   // on heels a foot comes down flatter
-  const stance = (v) => { const a = curve(norm.foot, v / duty, true); return a * (o.run ? 1 : a < 0 ? up * (o.heels ? 0.65 : 1) : mix(1, up, 0.6)); };
+  const stance = (v) => { const a = curve(norm.foot, v / duty, true); return a * (o.run ? (a > 0 ? o.roll ?? 1 : 1) : a < 0 ? up * (o.heels ? 0.65 : 1) : mix(1, up, 0.6)); };
   const step = Array.from({ length: N }, (_, i) => { const v = i / N, stands = v < duty; return { v, t: (v - duty) / (1 - duty), stands, z: front - far * v, pitch: stands ? stance(v) : 0, x: wide + clamp(pair('side', i), -0.02, 0.05) }; });
   // the ankle in the air: it goes on from what it did on the ground and arrives as fast as the ground passes; in between half of it is as recorded
-  { const ankle = (v) => front - far * (v > 0.9 ? v - 1 : v) + roll(stance(v > 0.9 ? 0 : v)), h = 0.01, a = ankle(duty), b = front + roll(stance(0)), va = ((a - ankle(duty - h)) / h) * (1 - duty), vb = -far * (1 - duty) * 0.8;
+  { const ankle = (v) => front - far * (v > 0.9 ? v - 1 : v) + roll(stance(v > 0.9 ? 0 : v)), h = 0.01, a = ankle(duty), b = front + roll(stance(0)), va = ((a - ankle(duty - h)) / h) * (1 - duty), vb = -far * (1 - duty) * (o.reach ?? 0.8);
     const rec = (v) => { const x = v * N, i = Math.floor(x); return mix(pair('z', i % N), pair('z', (i + 1) % N), x - i); }, from = rec(duty), to = rec(0.9999);
     for (const [i, q] of step.entries()) { if (q.stands) continue; const { t } = q, t2 = t * t, t3 = t2 * t, own = (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * va + (3 * t2 - 2 * t3) * b + (t3 - t2) * vb; q.z = mix(own, a + ((pair('z', i) - from) * (b - a)) / (to - from), 0.5 * smooth(t / 0.2) * smooth((1 - t) / 0.25)); } }
 
@@ -102,13 +106,21 @@ export function tidy(poses, dist, worn, o) {
   for (let c = 0; c < P.lfX; c++) { const r = soft(out.map((p) => p[c]), 0.016); out.forEach((p, i) => { p[c] = r[i]; }); }
   // nobody walks askew: what is left of a turn to one side goes
   for (const c of [P.hipYaw, P.spYaw, P.hdYaw, P.hipR, P.spR, P.hdR, P.hipX]) { const v = mean(out.map((p) => p[c])); for (const p of out) p[c] -= v; }
+  // the pelvis tips less to the side and the spine takes the rest, so that the shoulders stay as they were
+  if (o.list !== undefined) for (const p of out) { const r = p[P.hipR]; p[P.hipR] = r * o.list; p[P.spR] += r * (1 - o.list); }
+  // the neck stays over the hips: its sway to the side is `sway` times what the poses have, the roll of the spine pays for it
+  if (o.sway !== undefined) for (const p of out) {
+    const off = () => { rt.rig.apply(p); const l = rt.rig.joint('thigh_l'), r = rt.rig.joint('thigh_r'), n = rt.rig.joint('neck_01'); return n.x - (l.x + r.x) / 2; }, want = off() * o.sway;
+    for (let n = 0; n < 8; n++) { const e = off() - want; p[P.spR] += 0.5; const d = (off() - want - e) / 0.5; p[P.spR] -= 0.5; if (Math.abs(d) < 1e-7) break; p[P.spR] -= e / d; }
+  }
   const lean = mean(out.map((p) => p[P.hipP] + p[P.spP])), want = o.lean ?? (o.run ? lean : clamp(lean, 0.5, 4)); for (const p of out) { p[P.hipP] += (want - lean) * 0.35; p[P.spP] += (want - lean) * 0.65; }
   if (!o.run) { const tilt = mean(out.map((p) => p[P.hipP])), to = clamp(tilt, 0, 4); for (const p of out) { p[P.hipP] += to - tilt; p[P.spP] -= to - tilt; } }
   if (o.arms !== undefined) for (const h of [P.lhX, P.rhX]) for (const c of [0, 1, 2]) { const v = mean(out.map((p) => p[h + c])); for (const p of out) p[h + c] = v + (p[h + c] - v) * o.arms; }
+  if (o.hands) for (const [h, side] of [[P.lhX, 1], [P.rhX, -1]]) for (const p of out) { p[h] -= side * o.hands[0]; p[h + 1] -= o.hands[1]; p[h + 2] += o.hands[2]; }
 
   // --- the hips are as high as the leg that carries them holds them
   const { thigh, calf } = rt.len, reach = (deg) => Math.sqrt(thigh * thigh + calf * calf + 2 * thigh * calf * Math.cos(deg * D)), bendOf = (d) => Math.acos(clamp((d * d - thigh * thigh - calf * calf) / (2 * thigh * calf), -1, 1)) / D;
-  const load = o.run ? 1 : (clamp(3.5 + 8.5 * (o.speed ?? 1.4), 9, 23) - 5) / 13, usual = (v) => { const k = curve(norm.knee, v); return (v < 0.38 ? 5 + (k - 5) * load : k) + (o.low ?? 0) * (v < duty ? 1 : 1 - Math.sin((Math.PI * (v - duty)) / (1 - duty))); };
+  const load = o.run ? 1 : (clamp(3.5 + 8.5 * (o.speed ?? 1.4), 9, 23) - 5) / 13, usual = (v) => { const k = curve(norm.knee, o.push && v < duty ? (v * 0.3) / duty : v); return (v < 0.38 ? 5 + (k - 5) * load : k) + (o.low ?? 0) * (v < duty ? 1 : 1 - Math.sin((Math.PI * (v - duty)) / (1 - duty))); };
   const e = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], t = new Q(), hips = out.map((p) => { const q = new Q().setFromAxisAngle(e[1], p[P.hipYaw] * D).multiply(t.setFromAxisAngle(e[0], p[P.hipP] * D)).multiply(t.setFromAxisAngle(e[2], p[P.hipR] * D)); return ['l', 'r'].map((s) => rt.rest[`thigh_${s}`].clone().sub(rt.rest.pelvis).applyQuaternion(q)); });
   let ahead = o.ahead ?? 0, height;
   /** place of a hip in sample `i` of the cycle, as long as the pelvis is at rest height, and what its foot does in that moment */

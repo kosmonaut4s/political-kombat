@@ -87,6 +87,8 @@ export class CitySound {
     const desk = this.open(); if (!desk || around.empty) return;
     around.listen(x, z, this.o.people?.() ?? NOBODY);
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : 1 - around.calm;
+    // there is no music at a memorial
+    if (!this.o.desk) audio.music(this.busy > 0.5 ? 'berlin' : null, 3);
     const { street, busy } = this, { leaves, road, crowd, neon, screen, water, stall } = around, t = desk.ctx.currentTime, free = 1 - 0.65 * around.roof, g = street!.gain;
     g.cancelScheduledValues(t); g.setTargetAtTime(1, t, RISE); g.setTargetAtTime(0, t + HOLD, FALL);
     this.loop(desk, 'wind', 0.5 * free); this.loop(desk, 'rain', 0.85 * free * (1 - 0.5 * leaves)); this.loop(desk, 'leaves', 0.9 * free * leaves);

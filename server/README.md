@@ -118,7 +118,9 @@ Client → server:
 | `rematch` | `accept` (boolean) | After a fight started; relayed to the peer. Both accept → new `start` with a fresh seed. |
 | `leave` | — | Leaves and closes the room; the peer gets `peer-left`. |
 | `ping` | `at` (number) | Answered with `pong` carrying the same `at`. |
-| `city` | `protocol`, `name`, `look` (string, at most 400 characters) | Comes into Berlin, or changes name and look there. At most 20 people; error `city-full` otherwise. |
+| `city` | `protocol`, `name`, `look` (string, at most 400 characters), `build` (since 0.5.0) | Comes into Berlin, or changes name and look there. At most 20 people; error `city-full` otherwise. |
+| `duel` | `to` (number of somebody in the city), `say` (`ask`, `yes`, `no`), `look` | Asks for a fight or answers. Only within 12 m, one open question at a time, valid for 20 seconds. `yes` counts only for somebody who has asked. |
+| `quit` | — | Leaves the fight, stays in the city; the peer gets `peer-left`. |
 | `at` | `at`: `[x, y, z, heading, speed, grounded]` | Where somebody in the city is. Shares the limit of `input`. Error `not-in-city` before `city`. |
 
 `create`/`join` with `protocol !== 2` are rejected with error code
@@ -144,6 +146,8 @@ Server → client:
 | `error` | `code, message` | Codes: `room-not-found`, `room-full`, `bad-message`, `rate`, `version`, `not-in-room`. |
 | `pong` | `at` | Answer to `ping`. |
 | `city` | `you`, `people` (`id`, `name`, `look`) | Everybody in the city, whenever somebody comes, goes or changes. |
+| `duel` | `from`, `say` | `ask` or `no` from somebody else, or why a question of one's own comes to nothing: `no` (busy), `gone`, `wait`, `version`. |
+| `match` | `seed, side, foe, look` | Both want to fight: begins at once, then `input` and `check` as in a room. The sockets stay open afterwards. |
 | `at` | `all`: `[[id, x, y, z, heading, speed, grounded], …]` | Everybody else who has moved, at most ten times a second. |
 
 Room lifecycle: max 2 players, no spectators. A room dies when either player

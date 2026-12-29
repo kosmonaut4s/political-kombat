@@ -1,7 +1,7 @@
 import { AiController } from '@/game/ai/AiController';
 import { getArena } from '@/game/arenas';
 import type { ArenaId } from '@/game/arenas/types';
-import { audio } from '@/game/audio/AudioManager';
+import { audio, type MusicId } from '@/game/audio/AudioManager';
 import { playFightSounds } from '@/game/audio/fightAudio';
 import type { CameraFeel } from '@/game/camera/FightCamera';
 import { buildFighterDef } from '@/game/characters/derive';
@@ -101,6 +101,7 @@ export class FightSession {
   private begun = false;
   private waits = false;
   private knocks = 0;
+  private tune: MusicId = 'street';
   /** milliseconds since the last step of an online fight */
   private still = 0;
   private stalled = false;
@@ -139,7 +140,10 @@ export class FightSession {
 
   async load(o: SessionOptions): Promise<void> {
     const { players, arena } = this.config; this.calm = o.reducedMotion;
-    audio.voices(this.configs.map((c) => c.voice)); audio.prepare(getArena(arena).music);
+    audio.voices(this.configs.map((c) => c.voice));
+    // the three great ones have a tune of their own, and so has whoever was behind a mask
+    const boss = this.config.rules.boss?.some(Boolean), mighty = this.configs[1].boss && (boss || !!o.host);
+    audio.prepare(this.tune = mighty ? 'crisis' : boss ? 'boss' : (o.host?.meta ?? getArena(arena)).music);
     this.chosen = this.gr.chosen;
     this.view = await FightView.create(this.gr, {
       arena, host: o.host, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
@@ -153,7 +157,7 @@ export class FightSession {
     const humans = this.config.players.filter((p) => p.control === 'human').length;
     input.start(this.config.online ? true : humans < 2);
     audio.ambience(this.view.meta.ambience);
-    audio.music(this.view.meta.music, 0.8);
+    audio.music(this.tune, 0.8);
     this.view.onEvents([{ t: 'phase', phase: this.state.phase, round: 1 }], this.state);
     this.observer?.onFrame(this.state, [{ t: 'phase', phase: this.state.phase, round: 1 }]);
     this.gr.onResize = () => this.refresh();
@@ -307,7 +311,7 @@ export class FightSession {
     for (const e of events) {
       if (e.t === 'ko') { this.slow = 0.95; this.slowScale = 0.24; }
       else if (e.t === 'parry') { this.slow = 0.2; this.slowScale = 0.35; }
-      else if (e.t === 'phase' && e.phase === 'announce' && s.round > 1) audio.music(this.view.meta.music, 0.6);
+      else if (e.t === 'phase' && e.phase === 'announce' && s.round > 1) audio.music(this.tune, 0.6);
       if (e.t === 'hit') { pad(e.by ? 0 : 1, e.heavy ? 0.9 : 0.4, e.heavy ? 180 : 70); if (e.heavy) pad(e.by, 0.4, 90); }
     }
     if (s.frame % 20 === 0) {

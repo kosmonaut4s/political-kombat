@@ -28,6 +28,17 @@ function punch(b: Bench, o: { size: number; thump?: number; meat?: number; crack
   b.noise({ dur: 0.11 + 0.08 * s, gain: 1.15 * crack, bp: sweep((2700 - 800 * s) * f, (1300 - 400 * s) * f, 0.07), q: 0.9, attack: 0.0006, drive: 1.8, wet, pan: r.range(-0.15, 0.15) });
   b.noise({ dur: 0.17 + 0.18 * s, gain: 1.05 * meat, bp: sweep((680 - 180 * s) * f, (340 - 110 * s) * f, 0.12), q: 0.8, attack: 0.001, drive: 1.6, wet: wet * 0.7 });
   b.tone({ f: [[0, (240 - 40 * s) * f], [0.025 + 0.03 * s, (112 - 44 * s) * f], [0.16 + 0.2 * s, (80 - 34 * s) * f]], dur: 0.17 + 0.27 * s, gain: 0.85 * thump, drive: 1.3 + s * 0.7 });
+  // a torn edge of current and a knock in the middle, which a phone can play as well
+  b.tone({ type: 'sawtooth', f: sweep((620 - 220 * s) * f, (150 - 50 * s) * f, 0.05), dur: 0.09 + 0.08 * s, gain: 0.3 * crack, lp: sweep(3600, 700, 0.07), q: 4, drive: 2.6, wet: wet * 0.6 });
+  b.tone({ type: 'triangle', f: sweep((410 - 120 * s) * f, (190 - 50 * s) * f, 0.035), dur: 0.1 + 0.05 * s, gain: 0.45 * meat, drive: 1.6 });
+}
+
+/** Signal of the machine under the city: a note and its fifth, struck like glass and gone at once. */
+function signal(b: Bench, notes: readonly (readonly [f: number, at: number])[], o: { dur: number; gain: number; wet: number }) {
+  for (const [i, [f, at]] of notes.entries()) {
+    b.tone({ f, at, dur: o.dur, gain: o.gain, fm: [3, 1.1, 0.06], wet: o.wet, pan: i % 2 ? 0.2 : -0.2 });
+    b.tone({ type: 'sawtooth', f: f / 2, at, dur: o.dur * 0.6, gain: o.gain * 0.45, attack: 0.003, lp: [[0, f * 4], [0.12, f]], q: 5, wet: o.wet });
+  }
 }
 
 /** Exaggerated bone crunch: a handful of tiny breaks right after the contact. */
@@ -119,11 +130,12 @@ export const SFX: Record<SfxId, Recipe> = {
     },
   },
   block: {
-    seconds: 0.45, variants: 4, level: 0.55, priority: 2, build(b) {
+    seconds: 0.5, variants: 4, level: 0.55, priority: 2, build(b) {
       const f = b.rng.range(0.9, 1.12);
-      b.noise({ dur: 0.012, gain: 0.45, hp: 2200, attack: 0.0004 });
-      b.noise({ dur: 0.13, gain: 1.1, bp: sweep(980 * f, 480 * f, 0.06), q: 0.8, drive: 1.6, wet: 0.14 });
-      b.tone({ type: 'triangle', f: sweep(420 * f, 190 * f, 0.05), dur: 0.16, gain: 0.8, wet: 0.1 });
+      b.noise({ dur: 0.012, gain: 0.5, hp: 2200, attack: 0.0004 });
+      b.noise({ dur: 0.12, gain: 1, bp: sweep(980 * f, 480 * f, 0.06), q: 0.8, drive: 1.8, wet: 0.14 });
+      b.tone({ type: 'triangle', f: sweep(420 * f, 190 * f, 0.05), dur: 0.15, gain: 0.75, wet: 0.1 });
+      b.tone({ type: 'square', f: sweep(880 * f, 660 * f, 0.05), dur: 0.12, gain: 0.16, lp: 2600, fm: [1.41, 1.5, 0.05], wet: 0.25 });
     },
   },
   armor: {
@@ -173,9 +185,10 @@ export const SFX: Record<SfxId, Recipe> = {
   parry: {
     seconds: 1.6, variants: 2, level: 0.72, priority: 2, room: 'hall', build(b) {
       b.noise({ dur: 0.05, gain: 0.8, hp: 3200, wet: 0.2 });
-      b.metal({ f: 1244, ratios: [1, 1.498, 2.76, 4.1], dur: 1.15, gain: 0.5, wet: 0.35 });
-      b.tone({ f: sweep(230, 95, 0.08), dur: 0.24, gain: 0.4 });
-      b.noise({ dur: 0.4, gain: 0.25, shape: 'swell', bp: sweep(1200, 5200, 0.35), q: 1.6, wet: 0.3 });
+      b.metal({ f: 1174.66, ratios: [1, 1.498, 2.76, 4.1], dur: 1, gain: 0.42, wet: 0.35 });
+      signal(b, [[587.33, 0], [880, 0.05]], { dur: 0.6, gain: 0.34, wet: 0.35 });
+      b.tone({ f: sweep(230, 95, 0.08), dur: 0.24, gain: 0.45, drive: 1.5 });
+      b.noise({ dur: 0.4, gain: 0.25, shape: 'swell', bp: sweep(5200, 1200, 0.35), q: 1.6, wet: 0.3 });
     },
   },
 
@@ -183,9 +196,9 @@ export const SFX: Record<SfxId, Recipe> = {
   special: {
     seconds: 1.1, variants: 2, level: 0.62, priority: 2, room: 'hall', build(b) {
       const f = b.rng.range(0.96, 1.05);
-      for (const [r, g] of [[1, 0.42], [1.5, 0.32], [2, 0.26]] as const) b.tone({ type: 'sawtooth', f: sweep(82 * r * f, 220 * r * f, 0.32), dur: 0.42, shape: 'swell', attack: 0.3, gain: g, lp: sweep(500, 4200, 0.32), q: 5, wet: 0.2 });
-      b.noise({ dur: 0.4, gain: 0.45, shape: 'swell', attack: 0.3, bp: sweep(600, 4200, 0.34), q: 1.3, wet: 0.2 });
-      b.tone({ f: sweep(120, 58, 0.2), dur: 0.42, gain: 0.4 });
+      for (const [r, g] of [[1, 0.42], [1.5, 0.32], [2, 0.26]] as const) b.tone({ type: 'sawtooth', f: sweep(73.42 * r * f, 220 * r * f, 0.32), dur: 0.42, shape: 'swell', attack: 0.3, gain: g, lp: sweep(500, 5200, 0.32), q: 9, drive: 1.8, wet: 0.2 });
+      b.noise({ dur: 0.4, gain: 0.35, shape: 'swell', attack: 0.3, bp: sweep(600, 4200, 0.34), q: 1.3, am: [32, 0.6], wet: 0.2 });
+      b.tone({ at: 0.3, f: sweep(170, 52, 0.12), dur: 0.42, gain: 0.55, drive: 2 });
     },
   },
   // a stab that stops everything, then a swell that carries through the preparation up to the blow
@@ -224,17 +237,12 @@ export const SFX: Record<SfxId, Recipe> = {
   buff: {
     seconds: 1.4, variants: 1, level: 0.68, priority: 3, room: 'hall', build(b) {
       b.tone({ f: sweep(98, 55, 0.3), dur: 0.8, gain: 0.45, drive: 1.6 });
-      for (const [f, at] of [[146.83, 0], [220, 0.09], [293.66, 0.18]] as const) b.ensemble(3, 9, { type: 'sawtooth', f, at, dur: 0.95 - at, gain: 0.5, attack: 0.03, lp: [[0, 700], [0.16, 4200], [0.7, 900]], q: 4, wet: 0.2 });
-      b.noise({ dur: 0.5, gain: 0.3, shape: 'swell', attack: 0.3, bp: sweep(900, 5200, 0.4), q: 1.3, wet: 0.2 });
+      for (const [f, at] of [[146.83, 0], [220, 0.08], [293.66, 0.16], [440, 0.24]] as const) b.ensemble(3, 12, { type: 'sawtooth', f, at, dur: 1 - at, gain: 0.42, attack: 0.01, lp: [[0, 900], [0.12, 5200], [0.7, 900]], q: 7, drive: 1.4, wet: 0.2 });
+      b.noise({ dur: 0.5, gain: 0.25, shape: 'swell', attack: 0.3, bp: sweep(900, 5200, 0.4), q: 1.3, wet: 0.2 });
     },
   },
   noEnergy: { seconds: 0.35, variants: 1, level: 0.34, priority: 3, mono: true, build(b) { for (const at of [0, 0.11]) b.tone({ type: 'square', f: sweep(156, 132, 0.07), at, dur: 0.085, gain: 0.7, attack: 0.004, lp: 1100, shape: 'hold', release: 0.02 }); } },
-  combo: {
-    seconds: 1.2, variants: 1, level: 0.48, priority: 3, room: 'hall', build(b) {
-      for (const [f, at] of [[587.33, 0], [880, 0.07], [1174.66, 0.14]] as const) { b.tone({ f, at, type: 'triangle', dur: 0.6, gain: 0.34, wet: 0.25 }); b.tone({ f: f * 3.01, at, dur: 0.2, gain: 0.12, wet: 0.3 }); }
-      b.noise({ dur: 0.32, gain: 0.22, shape: 'swell', attack: 0.16, bp: sweep(2400, 7200, 0.28), q: 1.8, wet: 0.2 });
-    },
-  },
+  combo: { seconds: 1.2, variants: 1, level: 0.48, priority: 3, room: 'hall', build(b) { signal(b, [[587.33, 0], [698.46, 0.06], [880, 0.12], [1174.66, 0.18]], { dur: 0.45, gain: 0.34, wet: 0.25 }); b.noise({ dur: 0.32, gain: 0.2, shape: 'swell', attack: 0.16, bp: sweep(2400, 7200, 0.28), q: 1.8, wet: 0.2 }); } },
 
   // ------------------------------------------------ dramatic moments
   ko: {
@@ -266,13 +274,14 @@ export const SFX: Record<SfxId, Recipe> = {
       b.metal({ f: 98, ratios: GONG, dur: 2.6, gain: 0.13, wet: 0.3 });
     },
   },
+  // the bell with which a sitting is opened, a gavel, and the bass drops in
   gong: {
-    seconds: 4, variants: 1, level: 0.8, priority: 1, room: 'space', build(b) {
-      b.metal({ f: 104, ratios: GONG, dur: 3.4, gain: 0.42, attack: 0.006, wet: 0.2 });
-      b.metal({ f: 104.9, ratios: GONG.slice(2), dur: 2.8, gain: 0.3, attack: 0.09, wet: 0.25 });
-      b.noise({ dur: 0.09, gain: 0.7, bp: 900, q: 0.7 });
-      b.tone({ f: sweep(130, 60, 0.1), dur: 0.5, gain: 0.35 });
-      b.noise({ dur: 1.6, gain: 0.09, shape: 'swell', attack: 0.25, hp: 2600, wet: 0.3 });
+    seconds: 3.4, variants: 1, level: 0.84, priority: 1, room: 'space', build(b) {
+      for (const at of [0, 0.13]) b.metal({ f: 880, ratios: [1, 2.02, 2.74, 3.76, 5.1], at, dur: 1.9, gain: 0.3, wet: 0.3 });
+      b.tone({ at: 0.3, f: sweep(620, 440, 0.02), dur: 0.14, gain: 0.7, wet: 0.2 });
+      b.noise({ at: 0.3, dur: 0.06, gain: 0.8, bp: 1900, q: 0.9, drive: 1.6, wet: 0.25 });
+      b.tone({ at: 0.3, f: [[0, 190], [0.09, 60], [1.1, 34]], dur: 1.4, gain: 0.85, drive: 2.2 });
+      for (const f of [73.42, 110, 146.83]) b.ensemble(3, 13, { type: 'sawtooth', f, at: 0.3, dur: 1.2, gain: 0.26, attack: 0.006, lp: [[0, 5200], [0.25, 1300], [1.1, 260]], q: 5, drive: 1.6, wet: 0.25 });
     },
   },
   thunder: {
@@ -306,25 +315,26 @@ export const SFX: Record<SfxId, Recipe> = {
   whoosh: { seconds: 0.9, variants: 2, level: 0.42, priority: 1, build(b) { b.noise({ colour: 'pink', dur: 0.62, gain: 1, shape: 'swell', attack: 0.3, bp: [[0, 260], [0.3, 1900], [0.62, 300]], q: 1.5, pan: -0.5, wet: 0.14 }); b.noise({ at: 0.06, dur: 0.6, gain: 0.8, shape: 'swell', attack: 0.3, bp: [[0, 340], [0.3, 2600], [0.6, 420]], q: 1.7, pan: 0.5, wet: 0.14 }); b.noise({ colour: 'brown', dur: 0.6, gain: 0.3, shape: 'swell', attack: 0.3, lp: 260 }); } },
 
   // ------------------------------------------------ interface
-  uiMove: { seconds: 0.15, variants: 2, level: 0.32, priority: 0, mono: true, build(b) { b.tone({ f: sweep(1500, 1150, 0.02), dur: 0.08, gain: 0.6 }); b.noise({ dur: 0.026, gain: 0.8, bp: 4300, q: 1.1 }); b.tone({ f: 420, dur: 0.06, gain: 0.35 }); } },
+  uiMove: { seconds: 0.15, variants: 2, level: 0.3, priority: 0, mono: true, build(b) { const f = b.rng.pick([1174.66, 1318.51]); b.tone({ f, dur: 0.07, gain: 0.55, fm: [2, 0.8, 0.03] }); b.noise({ dur: 0.014, gain: 0.6, bp: 5200, q: 1.1 }); b.tone({ type: 'triangle', f: f / 4, dur: 0.05, gain: 0.4 }); } },
+  // a stamp comes down on paper, and the machine confirms it
   uiConfirm: {
-    seconds: 0.8, variants: 1, level: 0.46, priority: 0, build(b) {
-      b.noise({ dur: 0.05, gain: 0.6, bp: 2600, q: 1.2 });
-      b.tone({ f: sweep(170, 72, 0.07), dur: 0.24, gain: 0.6, drive: 1.5 });
-      for (const [f, at] of [[440, 0], [659.25, 0.045]] as const) { b.tone({ f, at, type: 'triangle', dur: 0.45, gain: 0.45, wet: 0.2 }); b.tone({ f: f * 2.76, at, dur: 0.16, gain: 0.14, wet: 0.2 }); }
+    seconds: 0.8, variants: 1, level: 0.48, priority: 0, build(b) {
+      b.noise({ dur: 0.07, gain: 0.8, bp: sweep(1500, 700, 0.05), q: 0.9, drive: 1.5 });
+      b.tone({ f: sweep(190, 66, 0.06), dur: 0.22, gain: 0.75, drive: 1.8 });
+      signal(b, [[587.33, 0.03], [880, 0.09]], { dur: 0.35, gain: 0.36, wet: 0.2 });
     },
   },
-  uiBack: { seconds: 0.5, variants: 1, level: 0.34, priority: 0, build(b) { b.noise({ dur: 0.03, gain: 0.45, bp: 1900, q: 1.2 }); b.tone({ type: 'triangle', f: 440, dur: 0.18, gain: 0.5, wet: 0.14 }); b.tone({ type: 'triangle', f: 293.66, at: 0.055, dur: 0.3, gain: 0.55, wet: 0.16 }); } },
-  uiError: { seconds: 0.45, variants: 1, level: 0.34, priority: 0, mono: true, build(b) { for (const at of [0, 0.13]) for (const f of [146.83, 155.56]) b.tone({ type: 'sawtooth', f, at, dur: 0.1, gain: 0.4, attack: 0.004, lp: 1300, shape: 'hold', release: 0.025 }); } },
+  uiBack: { seconds: 0.55, variants: 1, level: 0.36, priority: 0, build(b) { b.noise({ dur: 0.03, gain: 0.45, bp: 1900, q: 1.2 }); signal(b, [[587.33, 0], [440, 0.06]], { dur: 0.22, gain: 0.45, wet: 0.16 }); } },
+  uiError: { seconds: 0.5, variants: 1, level: 0.34, priority: 0, mono: true, build(b) { for (const at of [0, 0.14]) { b.tone({ type: 'sawtooth', f: 110, at, dur: 0.11, gain: 0.5, attack: 0.004, lp: 1500, q: 6, drive: 1.8, shape: 'hold', release: 0.025 }); b.tone({ type: 'square', f: 155.56, at, dur: 0.11, gain: 0.25, attack: 0.004, lp: 1100, shape: 'hold', release: 0.025 }); } } },
   uiStart: {
     seconds: 3, variants: 1, level: 0.88, priority: 0, room: 'space', build(b) {
-      punch(b, { size: 1, thump: 0.8, crack: 0.9, wet: 0.25 });
-      b.tone({ f: [[0, 98], [0.2, 46], [1.2, 34]], dur: 1.3, gain: 0.45, drive: 1.8 });
-      for (const f of [73.42, 146.83, 220, 293.66, 349.23]) b.ensemble(3, 8, { type: 'sawtooth', f, dur: 1.9, gain: 0.32, attack: 0.02, lp: [[0, 900], [0.1, 5000], [1.6, 520]], q: 3, wet: 0.25 });
-      b.metal({ f: 587.33, ratios: [1, 1.5, 2.52, 3.36], dur: 1.8, gain: 0.1, wet: 0.35 });
+      punch(b, { size: 1, thump: 0.9, crack: 0.9, wet: 0.25 });
+      b.tone({ f: [[0, 120], [0.15, 46], [1.4, 32]], dur: 1.5, gain: 0.6, drive: 2.2 });
+      for (const f of [73.42, 146.83, 220, 293.66, 349.23]) b.ensemble(3, 14, { type: 'sawtooth', f, dur: 1.9, gain: 0.32, attack: 0.008, lp: [[0, 1200], [0.08, 6500], [0.5, 2200], [1.6, 420]], q: 6, drive: 1.4, wet: 0.25 });
+      signal(b, [[587.33, 0.12], [880, 0.24], [1174.66, 0.36]], { dur: 0.9, gain: 0.14, wet: 0.4 });
     },
   },
-  tick: { seconds: 0.2, variants: 1, level: 0.6, priority: 1, mono: true, build(b) { b.tone({ f: sweep(1080, 940, 0.02), dur: 0.09, gain: 0.7 }); b.tone({ f: 2720, dur: 0.07, gain: 0.45 }); b.tone({ f: 4150, dur: 0.05, gain: 0.3 }); b.noise({ dur: 0.022, gain: 0.8, hp: 3200 }); } },
+  tick: { seconds: 0.25, variants: 1, level: 0.6, priority: 1, mono: true, build(b) { b.tone({ f: 1174.66, dur: 0.12, gain: 0.7, fm: [2, 1.4, 0.04] }); b.tone({ type: 'square', f: 293.66, dur: 0.07, gain: 0.3, lp: 1800 }); b.noise({ dur: 0.018, gain: 0.7, hp: 3200 }); } },
 
   // ------------------------------------------------ steps
   stepStone: { seconds: 0.24, variants: 5, level: 0.2, priority: 2, mono: true, build(b) { shoe(b, { grit: 0.3, wet: 0.05 }); } },

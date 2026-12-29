@@ -123,7 +123,8 @@ export function createGameServer(options = {}) {
     const peerWs = sockets.get(peer.id);
     if (peerWs) {
       send(peerWs, { t: 'peer-left' });
-      peerWs.close(1000, 'peer left');
+      // whoever has fought in the city walks on
+      if (!city.has(peer.id)) peerWs.close(1000, 'peer left');
     }
   }
 
@@ -254,6 +255,26 @@ export function createGameServer(options = {}) {
       }
       case 'at': {
         if (!city.move(playerId, msg.at)) fail({ code: 'not-in-city', message: 'enter the city first' });
+        return;
+      }
+      case 'duel': {
+        const r = city.duel(playerId, msg, (id) => rooms.roomOf(id) !== null);
+        if (!r) return;
+        const mine = city.all.get(playerId)?.id;
+        if (r.answer) { send(ws, { t: 'duel', from: msg.to, say: r.answer }); return; }
+        if (r.key) { const target = sockets.get(r.key); if (target) send(target, { t: 'duel', from: mine, say: r.say }); return; }
+        const [a, b] = r.pair, fight = rooms.duel(a.playerId, b.playerId);
+        if (!fight.ok) return fail(fight);
+        for (const [side, me, foe] of [[0, a, b], [1, b, a]]) {
+          const target = sockets.get(me.playerId);
+          if (target) send(target, { t: 'match', seed: fight.seed, side, foe: city.all.get(foe.playerId).id, look: foe.look });
+        }
+        return;
+      }
+      case 'quit': {
+        // the other one may have been faster
+        const r = rooms.leave(playerId);
+        if (r.ok) notifyPeerLeft(r.peer);
         return;
       }
       case 'leave': {
