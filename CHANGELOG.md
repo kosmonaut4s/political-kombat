@@ -30,7 +30,7 @@ Nachtrag vom 29. Dezember 2026: Unter „Hinweise und Quellen“ steht jetzt das
 **Auswahl, Story und Training**
 * Wer im Browser eine größere Schrift eingestellt hat (bis 200 %), sieht in der Auswahl wieder alle Werte einer Figur oder kann zu ihnen blättern
 * Die Pfeiltasten zeigen eine Liste erst bis zum Ende, bevor sie sie verlassen
-* Story im Hochformat: Auf dem Handy ist niemand mehr länger als 0,3 Sekunden aus dem Bild. Vorher waren es bis zu 1,6
+* Story im Hochformat: Die Kamera verliert die Figuren seltener. Wer im Querformat deutlich im Bild steht, fehlt auf dem Handy höchstens 0,3 Sekunden, vorher waren es bis zu 1,6. Wer dort nur am Rand steht, kann weiter bis zu 1,5 Sekunden fehlen
 * Training auf niedrigen, quer gehaltenen Handys: Die geöffnete Leiste liegt nicht mehr auf den Angriffsknöpfen
 
 ## 0.8.3 – 28. Dezember 2026

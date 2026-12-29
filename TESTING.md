@@ -13,7 +13,7 @@
 | Partner | `npm test` | Teil der Logiktests: Würfe halten den Gegner mit den Händen, Deckung trifft auf Schlag, Seitenschritt, Übergänge ohne Sprung |
 | Kamera | `npm test` | Teil der Logiktests: beide Kämpfer bleiben in jeder Lage im Bild, auch im Hochformat und über den Touch-Knöpfen |
 | Inszenierung | `npm test` | Teil der Logiktests: Gangarten, Wege ohne Zusammenstoß, Kamerafahrten, Kampfeinstieg, Finale und Figurenvorstellung; Überspringen führt zum selben Endzustand |
-| Story | `npm test` | Teil der Logiktests: zu jedem Absatz gibt es eine Szene, die Untertitel sagen jedes Wort; jede Szene endet gleich, ob angesehen, geblättert oder übersprungen; die Kamera steckt nie im Boden oder in einem Kopf; im Hochformat ist niemand länger als 0,45 Sekunden aus dem Bild |
+| Story | `npm test` | Teil der Logiktests: zu jedem Absatz gibt es eine Szene, die Untertitel sagen jedes Wort; jede Szene endet gleich, ob angesehen, geblättert oder übersprungen; die Kamera steckt nie im Boden oder in einem Kopf; wer im Querformat deutlich im Bild steht, ist im Hochformat nie länger als 0,45 Sekunden daraus verschwunden |
 | Schritte | `npm test` | Teil der Logiktests: ein Klang je Aufsetzen, Stille im Stand, lauter und tiefer bei schweren Körpern |
 | Skill-Labor | `npm test` | Teil der Logiktests: alle 16 Moves des Effektlabors mit Phasen, Trefferpause und echten Trefferzonen |
 | Haut und Bindung | `npm test` | Teil der Logiktests (`rig.test.ts`), rechnet mit den echten GLB-Dateien: Jedes Kinn bleibt am Kopf, und Netzpunkte, die an derselben Stelle liegen, hängen an denselben Knochen. So kann kein Riss aufgehen |

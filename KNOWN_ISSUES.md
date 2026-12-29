@@ -49,7 +49,7 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * Der Kampf läuft auf einer Linie. Zur Seite geht es nur mit dem Ausweichschritt (Ausweichen + hoch oder runter), und auch der ändert nur das Bild, nicht die Linie der Simulation. Freies Umkreisen wie in Tekken gibt es nicht.
 * Brillen und Schmuck bewegen sich nicht einzeln, Haare nur, wo sie lang sind.
 * Endet ein Kampf unentschieden, gibt es kein Finale, sondern nur eine kurze Pause vor dem Ergebnis.
-* Die Story-Szenen sind für das Querformat gebaut. Im Hochformat rückt die Kamera nach. Fährt sie los, kann jemand bis zu 0,3 Sekunden aus dem Bild sein, auf Tablets bis zu 0,4.
+* Die Story-Szenen sind für das Querformat gebaut. Im Hochformat rückt die Kamera nach. Fährt sie los, kann jemand bis zu 0,3 Sekunden aus dem Bild sein, auf Tablets bis zu 0,4. Das gilt für alle, die im Querformat deutlich zu sehen sind. Wer dort nur am Rand steht, kann im Hochformat bis zu 1,5 Sekunden fehlen.
 * Überschriften und Knöpfe nehmen die schmale Schrift des Rechners, wenn es eine gibt: Arial Narrow auf Macs und mit Office, Bahnschrift unter Windows. Das Spiel misst beim Start, wie breit sie ist, und richtet Namen und Ansagen danach. Geprüft ist das mit einer Schrift so breit wie Arial Narrow und mit 4 % Zugabe. Bahnschrift selbst lag nicht vor. In sehr kleinen Fenstern, etwa 800 × 500 Punkte, werden lange erfundene Namen in der Auswahl getrennt oder gekürzt.
 * Auf einem quer gehaltenen Handy zeigt die Auswahl nur Techniken und Outfits, die Werte der Figur nicht. Stellt man im Browser eine Schriftgröße von 200 % ein, brechen die Knöpfe im Hochformat auf mehrere Zeilen um.
 * Ein Wechsel der Grafikstufe wirkt bei Schatten, Spiegelungen und Texturen erst im nächsten Kampf.
