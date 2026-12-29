@@ -336,8 +336,8 @@ export class Body implements Lead {
     // and a palm that has hold of somebody lies there the way the hand is turned now, not the way it was
     if (this.foe && (this.touches(this.foe) || this.lies)) { this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true); }
     if (this.tool.caught) for (let n = 0; n < 3 && this.tool.k > 0; n++) {
-      // the hand may not have got quite to where it was meant to be, the tool lies against it all the same. And it stays where that hand has let go of it until it is gone
-      if (this.captor?.stems) { const { catch: { at, was }, stems } = this.captor, s = this.captor.facing < 0 ? 'r' : 'l'; if (stems.flat) this.captor.palm(s, this.left); else this.captor.grip(this.left, s); if (this.captor.now < this.now) this.left.add(at).sub(was); }
+      // the hand may not have got quite to where it was meant to be, the tool lies against it all the same. From where that hand lets go of it, it goes back to whoever swung it until it is gone
+      if (!this.tool.kept) { if (n === 0) this.left.x -= this.facing * 3.6 * dt; } else if (this.captor?.stems) { const { catch: { at, was }, stems } = this.captor, s = this.captor.facing < 0 ? 'r' : 'l'; if (stems.flat) this.captor.palm(s, this.left); else this.captor.grip(this.left, s); if (this.captor.now < this.now) this.left.add(at).sub(was); }
       this.tool.yield(this.shown, rig.scale, this.grip(p1), root.matrixWorld, this.left);
       this.along(); this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true);
     } else if (this.tool.k > 0) {
@@ -558,7 +558,7 @@ export class Body implements Lead {
     const { catch: c, foe, facing } = this, mf = Math.max(0, (this.f?.mf ?? 0) - 1 + (i.freeze > 0 ? 1 : i.alpha)), scale = this.rig.scale;
     if (c.grip <= 0) this.low = c.at.y - this.y < LOW * scale;
     const swung = foe?.captor === this ? foe.tool.caught : c.grip <= 0 && this.awaits(foe);
-    c.step(m, mf, i.freeze > 0, swung ? foe!.tool.due : foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt, swung ? 0.36 : undefined, swung && (c.at.x - this.joint(`upperarm_${facing < 0 ? 'r' : 'l'}`, p0).x) * facing < 0.1 * scale);
+    c.step(m, mf, i.freeze > 0, swung ? foe!.tool.due : foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt, swung);
     // the fingers close around it, as far as an arm or a shoe lets them; on a sole they stay almost flat
     if (c.grip > 0) {
       const o = facing < 0 ? P.rSide - P.lSide : 0, fist = facing < 0 ? P.rFist : P.lFist, foot = foe?.captor === this && !!foe.caught?.startsWith('foot'), flat = swung ? foe!.tool.flat : foot && this.low;
@@ -578,7 +578,8 @@ export class Body implements Lead {
   private halt(by: Body) {
     const k = this.rig.scale, s = this.joint(`upperarm_${this.facing < 0 ? 'r' : 'l'}`, way4), to = way5.copy(s);
     to.x += this.facing * 0.44 * k; to.y += 0.04 * k; to.z += (this.joint('neck_01', p0).z - s.z) * 0.5;
-    by.tool.offer(by.grip(p3), by.root.matrixWorld, s, to, 0.5 * k, this.torso, this.catch.at);
+    const face = this.joint('head', p0); face.y += 0.07 * k;
+    by.tool.offer(by.grip(p3), by.root.matrixWorld, s, to, 0.5 * k, this.torso, face, this.catch.at);
   }
 
   /** Two heads never share one place: whoever is that close to the other one leans back, both by the same amount. */

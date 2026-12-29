@@ -3,6 +3,7 @@ import { otherHand, strokeOf } from '@/game/animation/aim';
 import { type Limb, strikingLimb } from '@/game/animation/Animator';
 import { Body, type BodyFrame, type Impact } from '@/game/animation/Body';
 import { loadMotion } from '@/game/animation/motion';
+import { GONE, swell } from '@/game/animation/tool';
 import { CharacterModel, type Expression } from '@/game/characters/CharacterModel';
 import type { CharacterConfig } from '@/game/characters/types';
 import type { FighterDef, FighterState, MoveDef, PropId } from '@/game/combat/types';
@@ -108,11 +109,10 @@ export class FighterView {
     if (!this.shown) return;
     const h = this.held.get(this.shown)!;
     // nothing vanishes from one picture to the next: it shrinks in the hand
-    this.pop = Math.min(1, this.pop + (id ? dt : -dt) * 9);
+    this.pop = Math.min(1, this.pop + (id ? dt * 9 : -dt * (this.body.tool.caught ? 60 / GONE : 9)));
     if (this.pop <= 0 && !id) { h.box.visible = false; this.shown = null; return; }
-    const e = 1 + 1.7 * (this.pop - 1) ** 3 + 0.7 * (this.pop - 1) ** 2; // small overshoot
     h.box.visible = true;
-    h.box.scale.setScalar(Math.max(0.001, e));
+    h.box.scale.setScalar(swell(this.pop));
     h.inst.update?.(time);
     if (h.mount) {
       const g = this.direction < 0 ? this.grip.l : this.grip.r, { tool } = this.body;
@@ -139,7 +139,7 @@ export class FighterView {
     let prop: PropId | null = null;
     if (m?.prop && mf > 3 && mf < putAway(m)) prop = m.prop;
     // what the other one has caught is still in their hands
-    if (this.body.tool.caught && this.body.captor) prop = this.body.tool.prop;
+    if (this.body.tool.kept) prop = this.body.tool.prop;
     const floating = !!m && floats(m);
     this.showProp(prop, floating, dt, time);
     this.anchor(m, mf, prop);
