@@ -754,8 +754,10 @@ export class Body implements Lead {
     const at = this.outward(s, goal), k = this.rig.scale, least = !this.kept ? -Infinity : Math.min(meant, (STRAY.across + (STRAY.beside - STRAY.across) * smooth((at.y / k - STRAY.low) / (STRAY.high - STRAY.low))) * k);
     if (at.x < least) goal.addScaledVector(p0.set(s === 'l' ? 1 : -1, 0, 0).applyQuaternion(q0), least - at.x);
     if (this.arrested(goal, limb, 0.042)) { this.moveOut(goal, limb); return; }
+    // a hand that opens comes off the shoe before it goes back, or it would go through it
+    const off = foe?.captor === this && foe.caught?.startsWith('foot') ? (1 - this.catch.grip) * 0.07 * k : 0;
     // the middle of the palm meets the blow, the wrist is where the hand as it is turned puts it
-    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, (this.stems && !this.stems.flat ? this.grip(p1, s) : this.palm(s, p1)).negate().add(this.joint(limb, p0)).add(this.catch.at), this.catch.reach); return; }
+    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, (this.stems && !this.stems.flat ? this.grip(p1, s) : this.palm(s, p1)).negate().add(this.joint(limb, p0)).add(this.catch.at).addScaledVector(this.faced, -off), this.catch.reach); return; }
     if (foe && thrown && !thrown.held) {
       const g = this.gripOf(s);
       if (g && g.k > 0) goal.applyMatrix4(this.slack.place).lerp(this.holdOn(foe, g.at, s, p0), g.k).applyMatrix4(this.slack.inverse);
@@ -834,7 +836,7 @@ export class Body implements Lead {
       look(hand, p0.copy(f.c).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!), f.r * this.thick(s), 1);
       for (const t of [0.4, 0.75]) look(hand, p0.copy(pos.get(`lowerarm_${s}`)!).lerp(pos.get(hand)!, t), 0.035 * k, 0.5 + t / 2);
       // in a throw the legs go where it takes them, hooked into one another
-      if (this.caught !== foot && !this.thrown && this.perch <= 0 && !(this.rig.legs[s].free <= 0)) {
+      if ((this.caught !== foot || this.slips) && !this.thrown && this.perch <= 0 && !(this.rig.legs[s].free <= 0)) {
         look(foot, p0.copy(pos.get(foot)!), 0.045 * k, 1); look(foot, p0.copy(pos.get(foot)!).lerp(pos.get(`ball_${s}`)!, 0.8), 0.035 * k, 1);
         const sole = limbs.sole[s];
         for (const [part, joint] of [[sole.foot, foot], [sole.toe, `ball_${s}`]] as const) for (const x of part) look(foot, p0.copy(x).applyQuaternion(turn.get(joint)!).add(pos.get(joint)!), 0, 1);
@@ -875,8 +877,13 @@ export class Body implements Lead {
   foot(s: Side, ankle: Vector3, free: number) {
     this.slack.foot(s, ankle, free);
     if (this.perch > 0) this.take(ankle, `foot_${s}`, this.perches[s], this.perch);
-    else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0); else if (!this.arrested(ankle, `foot_${s}`, 0.055)) { this.meet(ankle, `foot_${s}`, 0.055); if (this.foe && !this.thrown?.held) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); else this.fix[`foot_${s}`].set(0, 0, 0); }
+    else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0);
+    // whoever holds it comes forward with the answer: the leg makes room for their body, it does not go through it
+    else if (this.arrested(ankle, `foot_${s}`, 0.055)) { if (this.foe && this.slips) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); }
+    else { this.meet(ankle, `foot_${s}`, 0.055); if (this.foe && !this.thrown?.held) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); else this.fix[`foot_${s}`].set(0, 0, 0); }
   }
+  /** Is whoever holds a limb of this body coming closer already, or has their hand begun to open? */
+  private get slips(): boolean { return !!this.captor && (this.captor.catch.grip < 1 || this.captor.catch.goes); }
   /** Is this limb in the hand of the opponent? Then it is where that hand is. */
   private arrested(goal: Vector3, limb: Limb, r: number): boolean {
     const by = this.captor;

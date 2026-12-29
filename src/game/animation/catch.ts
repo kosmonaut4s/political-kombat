@@ -27,6 +27,9 @@ export class Catch {
   /** How far the fingers have closed around it, 0..1: that takes them a moment. */
   get fingers(): number { return this.grip * this.give; }
 
+  /** Has the body begun to come forward past the hand? */
+  get goes(): boolean { return this.drawn > 0.35; }
+
   /**
    * `m` is the attack this body is in, at frame `mf`; `still` means that the picture stands still for the contact. `coming` tells how close
    * the blow is, 0..1, `low` whether it is caught below the chest, and `brief` that it is only stopped and let go of again: something long would be drawn through the body that follows.

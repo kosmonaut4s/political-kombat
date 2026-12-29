@@ -1,11 +1,28 @@
+import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Btn } from '@/game/combat/types';
 import { type Finding, measureLive } from './measure';
-import { Puppet, readMotion, REELS } from './stage';
+import { Puppet, readMotion, REELS, Stage } from './stage';
 
 /** The worst value of one measure for both figures of a reel; `seen` picks the places. */
 function worst(what: string, ids: [string, string], reel: string, seen: (f: Finding) => boolean = () => true): number {
   const all = measureLive([new Puppet(ids[0]), new Puppet(ids[1])], 1e6, REELS.filter((r) => r[0] === reel));
   return Math.max(0, ...all.filter((f) => f.what === what && seen(f)).map((f) => f.value));
+}
+
+const p = new Vector3(), q = new Vector3();
+/** A kick is caught by a counter and answered: how far its shin and foot get into whoever caught it, in centimetres, until the leg is back on the ground. `side` is where the one who kicks stands. */
+function caught(id: string, foe: string, key: number, side: 0 | 1): { deep: number; held: boolean } {
+  const a = new Puppet(id), b = new Puppet(foe), st = side ? new Stage(b, a, 0.95) : new Stage(a, b, 0.95);
+  let deep = 0, limb = '', since = -1;
+  for (let i = 0; i < 70; i++) {
+    const f = st.s.f[side], m = f.move ? st.env.def[side].moves[f.move] : null, due = m?.hits.length && f.state === 'ATTACKING' ? f.mf - m.hits[0].at : -99, kick = i > 0 && i < 4 ? key : 0, stop = since >= 0 || due < -8 ? 0 : due < -6 ? Btn.BLOCK : Btn.BLOCK | Btn.LP;
+    if ((side ? st.tick(stop, kick) : st.tick(kick, stop)).events.some((e) => e.t === 'parry')) { since = 0; limb = a.body.caught ?? ''; } else if (since >= 0) since++;
+    if (!limb || since < 3) continue;
+    a.joint(`calf_${limb.slice(-1)}`, p);
+    for (const t of [0.3, 0.5, 0.7, 0.9]) deep = Math.max(deep, -100 * b.body.solid(q.copy(p).lerp(a.joint(limb), t), 0.045));
+  }
+  return { deep, held: !!limb };
 }
 
 describe('legs in a blow', () => {
@@ -25,5 +42,12 @@ describe('legs in a blow', () => {
   // the body it lies against shakes while the picture stands still, and a bent knee makes several centimetres out of one
   it('a leg that has landed does not throw its knee about', () => {
     for (const [id, foe] of [['zelensky', 'scholz'], ['lauterbach', 'merkel']] as const) expect(worst('quiver', [id, foe], 'hits lk', (f) => f.figure === id && f.where.endsWith('lk')), id).toBeLessThan(4.3);
+  });
+  // the hand let go in the middle of the answer, with which the body came forward straight through the leg
+  it('a kick that has been caught makes room for whoever answers it', () => {
+    for (const [id, foe] of [['weidel', 'trump'], ['merkel', 'merz'], ['soeder', 'gysi']] as const) for (const key of [Btn.HK, Btn.LK]) for (const side of [0, 1] as const) {
+      const { deep, held } = caught(id, foe, key, side), what = `${id} ${key === Btn.HK ? 'hk' : 'lk'} ${side}`;
+      expect(held, what).toBe(true); expect(deep, what).toBeLessThan(13);
+    }
   });
 });
