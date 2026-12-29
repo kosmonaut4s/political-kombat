@@ -67,8 +67,8 @@ export function isValidCode(code) {
   return typeof code === 'string' && CODE_RE.test(code);
 }
 
-/** Where somebody in the city is: x, y, z, heading, speed, on the ground. */
-const isPlace = (a) => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite)
+/** Where somebody in the city is: x, y, z, heading, speed, on the ground, and what they ride, if anything. */
+const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 && isInt(a[6], 0, 9))) && a.every(Number.isFinite)
   && a.slice(0, 3).every((v) => Math.abs(v) <= 5000) && Math.abs(a[3]) <= 7 && a[4] >= 0 && a[4] <= 200 && (a[5] === 0 || a[5] === 1);
 export const MAX_LOOK = 400;
 
@@ -179,7 +179,7 @@ export function validateMessage(value) {
     case 'quit':
       return ok({ t: 'quit' });
     case 'at':
-      return isPlace(m.at) ? ok({ t: 'at', at: [...m.at] }) : bad('at must be [x, y, z, heading, speed, grounded]');
+      return isPlace(m.at) ? ok({ t: 'at', at: [...m.at] }) : bad('at must be [x, y, z, heading, speed, grounded, ride?]');
     case 'leave':
       return ok({ t: 'leave' });
     case 'ping': {

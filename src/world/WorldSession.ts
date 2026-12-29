@@ -25,7 +25,7 @@ import type { Brawl } from './fight/Brawl';
 import type { Taxi } from './guide/Taxi';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
-import { DRIVE, type Place, type Ride, type Seat, steer } from './play/seat';
+import { type Cab, DRIVE, type Lent, type Place, type Ride, type Seat, steer } from './play/seat';
 
 /** The picture of a world: the one of the city, or the plain one of the test area. */
 export interface View extends Keeper {
@@ -42,9 +42,9 @@ export interface View extends Keeper {
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[] };
-  readonly cars?: { readonly traffic: Fleet | null };
+  readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
-  readonly props?: { nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void };
+  readonly props?: { nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams): void;
@@ -62,6 +62,8 @@ export interface WorldOptions {
   source: Source;
   view(gr: GameRenderer): View;
   start: { x: number; z: number; heading: number };
+  /** where somebody would rather begin; where that is not possible any more, at the start */
+  last?: { x: number; z: number; heading: number } | null;
   /** the buttons of the fight, for those in the street */
   controls?: { keys: KeyMap; pad: PadMap };
   /** what the mouse and the fingers are used on */
@@ -151,8 +153,12 @@ export class WorldSession {
     const s = new WorldSession(gr, o);
     try {
       const figure = Promise.resolve(o.hero).then((hero) => FighterView.load(hero, buildFighterDef(hero), 0, 0, gr.quality)).then((v) => { if (s.gone) v.dispose(); else s.walker = new Walker(v).addTo(s.view.world); });
-      await Promise.all([figure, s.chunks.first(o.start.x, o.start.z)]);
-      s.mover.y = s.ground.height(o.start.x, o.start.z)!; s.trace.reset();
+      const begin = async () => {
+        if (o.last && await s.jumpTo(o.last.x, o.last.z, o.last.heading).catch(() => false)) return;
+        await s.chunks.first(o.start.x, o.start.z);
+        s.mover.y = s.ground.height(o.start.x, o.start.z)!; s.trace.reset();
+      };
+      await Promise.all([figure, begin()]);
       return s;
     } catch (e) { s.dispose(); throw e; }
   }

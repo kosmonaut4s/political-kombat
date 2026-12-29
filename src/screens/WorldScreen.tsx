@@ -40,6 +40,7 @@ import { type Cheats, useCheats } from '@/store/cheats';
 import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
 import { STORY_PICK } from '@/store/run';
+import { keepPlace, lastPlace } from '@/store/place';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { useProfile } from '@/store/profile';
@@ -104,6 +105,9 @@ const tired = (much: number): string => tr('Zu wenig Energie. Warte {n} Minuten,
 const NO_ROOM = 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.';
 /** What all of this is about, said once after the arrival. */
 const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das letzte Wort. Die kleinen Roboter kennen den Weg.';
+
+/** Seconds after which the place where somebody is gets put down again. */
+const KEEPS = 3;
 
 /** Berlin, and under /berlin/test the plain area on which the engine is tried. */
 export function WorldScreen() {
@@ -202,7 +206,7 @@ export function WorldScreen() {
           return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : 'Lenke wie beim Laufen. Rennen gibt Gas.'); } } };
         };
         const s: WorldSession = await WorldSession.open(gr, {
-          hero, ...place, area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
+          hero, ...place, last: !test && useScenes.getState().arrived ? lastPlace() : null, area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
           near: () => {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
@@ -246,7 +250,7 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; fellows.view = s.view; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -281,6 +285,8 @@ export function WorldScreen() {
           }, Date.now()));
         }
         s.onRest = () => useEnergy.getState().add(1); s.onQuiet = () => setNote('Hier ist ein Ort der Stille. Weiter geht es zu Fuß.');
+        // a page that is closed or falls over says nothing: the place is put down now and then
+        if (!test) { let wait = KEEPS; s.extras.push({ update: (dt) => { if ((wait -= dt) <= 0) { wait = KEEPS; keepPlace(s.mover); } } }); }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
@@ -288,7 +294,9 @@ export function WorldScreen() {
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
     })();
-    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    const put = () => { if (world.current && !test) keepPlace(world.current.mover); };
+    window.addEventListener('pagehide', put);
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, challenge, play, ask]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -343,7 +351,7 @@ export function WorldScreen() {
     const { taxi, robots } = ready.view.life, { x, z } = ready.mover, { who } = talk, film = filmed();
     endTalk(); setWay(null);
     taxi.onPhase = (p) => {
-      setCab(p); if (others) others.away = taxi.aboard;
+      setCab(p);
       if (p === 'form') { audio.play('buff'); if (film) ready.listen(false); }
       if (p === 'wait') { audio.play('land'); if (film) ready.listen(true); setNote('Dein Taxi steht bereit. Steig ein und zeig auf der Karte, wohin es gehen soll.'); }
       if (p === 'fly') audio.play('teleport');

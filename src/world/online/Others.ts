@@ -13,8 +13,9 @@ import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial } from '../fight/spot';
-import type { Extra } from '../WorldSession';
-import { type CityMessage, CityLink, type Match, type Say, Track } from './cityNet';
+import type { Cab, Lent } from '../play/seat';
+import type { Extra, View } from '../WorldSession';
+import { type CityMessage, CityLink, type Match, type Riding, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
 const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19 };
@@ -23,7 +24,7 @@ const SEES = 80, KEEPS = 8, NAMED = 40;
 /** Seconds between two messages about oneself, and between two looks at who is near. */
 const TELLS = 0.1, LOOK = 0.25;
 
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number }
+interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; readonly cab: Cab }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar) => JSON.stringify({ ...a, style: useStyle.getState().style });
 const card = (a: StoryAvatar, nick: string) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a), build: buildWord(__APP_VERSION__) });
@@ -45,8 +46,9 @@ export class Others implements Extra {
   private link: CityLink | null = null;
   private time = 0;
   private tell = 0;
-  /** nobody is told where the player is */
-  away = false;
+  /** what the player sits on or in just now, and the city that has the same for the others */
+  mine: () => Riding = () => null;
+  view: Pick<View, 'props' | 'cars'> | null = null;
   private look = 0;
   private told = '';
   private busy = false;
@@ -69,7 +71,7 @@ export class Others implements Extra {
   nearest(r: number): { id: number; name: string; x: number; z: number; asks: boolean } | null {
     const { asked } = this, waits = asked && asked.until > performance.now() ? asked.id : 0;
     let best: Other | null = null;
-    for (const o of this.all.values()) if (o.id === waits ? o.d < r * 4 : o.d < r) if (!best || (best.id !== waits && (o.id === waits || o.d < best.d))) best = o;
+    for (const o of this.all.values()) if (o.track.last?.ride !== 'taxi' && (o.id === waits ? o.d < r * 4 : o.d < r)) if (!best || (best.id !== waits && (o.id === waits || o.d < best.d))) best = o;
     const at = best?.track.last;
     return best && at ? { id: best.id, name: best.name, x: at.x, z: at.z, asks: best.id === waits } : null;
   }
@@ -91,7 +93,7 @@ export class Others implements Extra {
     for (const { id, name, look } of m.people) {
       if (id === m.you) continue;
       const o = this.all.get(id);
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity });
+      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0 } });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
@@ -101,23 +103,32 @@ export class Others implements Extra {
 
   update(dt: number, x: number, z: number) {
     this.time += dt;
-    // whoever sits in a taxi is seen again where it lands
-    if ((this.tell -= dt) <= 0 && !this.away) {
+    if ((this.tell -= dt) <= 0) {
       this.tell = TELLS;
-      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded }, text = JSON.stringify(at);
+      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.mine() }, text = JSON.stringify(at);
       if (text !== this.told) { this.told = text; this.link?.move(at); }
     }
-    const now = performance.now();
+    const now = performance.now(), cabs: Cab[] = [];
     for (const o of this.all.values()) {
-      const at = o.track.at(now);
+      const at = o.track.at(now), flies = at?.ride === 'taxi';
       o.d = at ? Math.hypot(at.x - x, at.z - z) : Infinity;
+      // it comes and goes in half a second, as nobody else sees the robot turn into it
+      if (at && flies) Object.assign(o.cab, { x: at.x, y: at.y, z: at.z, yaw: at.heading });
+      o.cab.solid = Math.max(0, Math.min(1, o.cab.solid + (flies ? dt : -dt) * 2));
+      if (o.cab.solid > 0 && !this.hidden) cabs.push(o.cab);
       if (!o.walker || !o.sign || !at) continue;
       const on = o.awake && !this.hidden, k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
-      view.group.parent!.visible = on; o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
+      view.group.parent!.visible = on && !flies; o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
+      const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
+      if (o.lent && o.lent.kind !== ride) { o.lent.end(); o.lent = null; }
       if (!on) continue;
-      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true);
-      o.sign.position.set(at.x, at.y + view.height + 0.2, at.z); o.sign.scale.set(SIGN * k * (o.sign.userData.wide as number), SIGN * k, 1);
+      o.sign.position.set(at.x, at.y + (flies ? 2.4 : view.height + 0.2), at.z); o.sign.scale.set(SIGN * k * (o.sign.userData.wide as number), SIGN * k, 1);
+      if (flies) continue;
+      if (ride) o.lent ??= this.view?.props?.lend(ride) ?? null;
+      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true, at.ride ? { clip: at.ride, frame: 0 } : null, true);
+      const { walker } = o; o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m));
     }
+    if (this.view?.cars) this.view.cars.cabs = cabs;
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children;
     this.children = length;
@@ -146,6 +157,7 @@ export class Others implements Extra {
     } catch (e) { console.warn('Eine Figur ließ sich nicht laden.', e); o.look = ''; } finally { this.busy = false; }
   }
   private drop(o: Other) {
+    o.lent?.end(); o.lent = null;
     if (!o.walker) return;
     o.walker.dispose(); o.walker = null; o.awake = false;
     if (o.sign) { o.sign.removeFromParent(); o.sign.material.map!.dispose(); o.sign.material.dispose(); o.sign = null; }
@@ -153,7 +165,7 @@ export class Others implements Extra {
   }
 
   /** Everybody out of the picture, while a film or a fight is played in it. */
-  hide(on: boolean) { this.hidden = on; if (on) for (const o of this.all.values()) if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; }
+  hide(on: boolean) { this.hidden = on; if (!on) return; if (this.view?.cars) this.view.cars.cabs = []; for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
   dispose() { if (this.gone) return; this.gone = true; this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }

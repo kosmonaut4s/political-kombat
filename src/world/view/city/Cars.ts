@@ -5,6 +5,7 @@ import type { QualityId } from '@/game/rendering/quality';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
 import type { CityData } from '../../city/source';
+import type { Cab } from '../../play/seat';
 import { type Chunk, chunkOf } from '../../core/chunk';
 import { lightLook, mat, matLook, paintLook, Relief, spriteIndices, sprites, writing } from './CarsLook';
 import { postsOf } from './CarsPosts';
@@ -17,7 +18,7 @@ import type { Frame, Layer, Shared } from './shared';
 /** Cars in the whole city, and how many of them are drawn at most and how far away, in metres. Within sight are 20 at the lowest level and about 100 at a high one. */
 const COUNT = 540, MOST: Readonly<Record<QualityId, number>> = { LOW: 24, MEDIUM: 56, HIGH: 120, ULTRA: 180 }, REACH: Readonly<Record<QualityId, number>> = { LOW: 170, MEDIUM: 245, HIGH: 365, ULTRA: 500 };
 /** Metres up to which a car is drawn with all its triangles, and how many at most. */
-const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32;
+const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32, /** taxis of players */ CABS = 20;
 /** Metres up to which a car shows in the mirror of the road and lights it up; numbers for each car; seconds in which one comes and goes; milliseconds of a picture that looking for the roads may take. */
 const NEAR = 220, EACH = 16, FADE = 1.4, SPARE = 2.5;
 
@@ -60,7 +61,9 @@ export class Cars implements Layer {
   private readonly paint: ShaderMaterial;
   private readonly here = new Set<number>();
   /** somebody's own car, which the traffic knows nothing of; `solid` is how much of it is there */
-  cab: { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number } | null = null;
+  cab: Cab | null = null;
+  /** the same for the other players */
+  cabs: readonly Cab[] = [];
   /** null until the roads are found; the sound of the city listens to where the cars are */
   traffic: Traffic | null = null;
   /** looks for the roads and then puts the cars on them, a little in every picture */
@@ -75,8 +78,8 @@ export class Cars implements Layer {
   constructor(s: Shared, city: CityData) {
     const { d, root } = this; this.relief = d.add(new Relief());
     this.paint = d.add(paintLook(s, writing(d)));
-    for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA + 1, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
-    this.mats = new Fleet(d, mat(), d.add(matLook(s, this.relief)), MOST.ULTRA + 1, 2); this.lights = new Fleet(d, sprites(), d.add(lightLook(s)), MOST.ULTRA + 1, 6);
+    for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA + CABS, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
+    this.mats = new Fleet(d, mat(), d.add(matLook(s, this.relief)), MOST.ULTRA + CABS, 2); this.lights = new Fleet(d, sprites(), d.add(lightLook(s)), MOST.ULTRA + CABS, 6);
     this.fleets.push(this.mats, this.lights); root.userData.layer = true; root.add(...this.fleets.map((f) => f.mesh)); s.world.add(root);
     this.quality(s); void this.dressUp(s).catch((e: unknown) => console.warn('Ohne Modelle bleiben die einfachen Autos', e));
     // without the plan there is no traffic, but still a city
@@ -89,7 +92,7 @@ export class Cars implements Layer {
     d.add(body); body.colorSpace = SRGBColorSpace; body.anisotropy = Math.min(4, s.q.anisotropy); await s.gr.upload([body]); if (this.gone) return;
     this.paint.uniforms.uBody.value = body;
     for (const f of new Set(this.of)) { this.fleets.splice(this.fleets.indexOf(f), 1); f.mesh.removeFromParent(); }
-    for (const { kind, near, far } of list) { this.of[kind] = new Fleet(d, far, this.paint, MOST.ULTRA + 1, 0); this.fine[kind] = new Fleet(d, near, this.paint, CLOSEST + 1, 0); for (const f of [this.of[kind], this.fine[kind]]) { this.fleets.push(f); root.add(f.mesh); } }
+    for (const { kind, near, far } of list) { this.of[kind] = new Fleet(d, far, this.paint, MOST.ULTRA + CABS, 0); this.fine[kind] = new Fleet(d, near, this.paint, CLOSEST + CABS, 0); for (const f of [this.of[kind], this.fine[kind]]) { this.fleets.push(f); root.add(f.mesh); } }
   }
   quality({ q }: Shared) {
     this.close = CLOSE[q.id]; this.most = MOST[q.id]; this.reach = REACH[q.id]; this.lights.geometry.setDrawRange(0, spriteIndices(q.id !== 'LOW'));
@@ -115,7 +118,7 @@ export class Cars implements Layer {
     for (let c = 0; c < COUNT; c++) { const paint = rng.pick(PAINT[kind[c]]), neon = NEON[rng.pick(TUBE[kind[c]])], shade = rng.range(0.85, 1.15); for (let i = 0; i < 3; i++) { this.colours[c * 6 + i] = paint[i] * shade; this.colours[c * 6 + 3 + i] = neon[i]; } }
   }
 
-  private own(c: NonNullable<Cars['cab']>, eye: Vector3) {
+  private own(c: Cab, eye: Vector3) {
     // nobody looks into it from inside
     const there = c.solid * Math.min(1, Math.max(0, Math.hypot(eye.x - c.x, eye.y - c.y - 0.8, eye.z - c.z) - 2.4)), [r, g, b] = NEON[1]; if (there <= 0.01) return;
     this.one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, 0.4, 0.03, 0.2, 0.26, KIND.taxi, r, g, b, 2]); (this.fine[KIND.taxi] ?? this.of[KIND.taxi]).put(this.one, true); this.lights.put(this.one, true); this.mats.put(this.one, true);
@@ -123,6 +126,7 @@ export class Cars implements Layer {
   update({ time, dt, x, z, lens }: Frame) {
     const { cab } = this, traffic = this.prepare(); for (const f of this.fleets) f.count = f.near = 0;
     if (cab && cab.solid > 0) this.own(cab, lens.position);
+    for (const c of this.cabs) this.own(c, lens.position);
     if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
     const { order, far, shown, spot, one, pose, reach, ahead, fleets, colours } = this, step = Math.min(dt, 0.1), eye = lens.position; let n = 0;
     traffic.step(step, time);

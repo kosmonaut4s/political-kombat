@@ -5,12 +5,14 @@ import type { Chunk } from '../../core/chunk';
 import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
-import type { Place, Ride, Seat } from '../../play/seat';
+import type { Lent, Place, Ride, Seat } from '../../play/seat';
 import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
+
+interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: Ride }
 
 const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
 
@@ -95,7 +97,7 @@ export class Props implements Layer {
   /** what has been ridden stays where it was left, the last few of them */
   private left: { kind: Ride; at: Float32Array }[] = [];
   private taken: { list: Float32Array; i: number } | null = null;
-  private ridden: { mesh: Mesh; at: Float32Array; send(): void; kind: Ride } | null = null;
+  private ridden: Led | null = null;
   private get lists(): Partial<Things>[] { return [...[...this.pieces.values()].map((p) => p.things), ...this.left.map(({ kind, at }) => ({ [kind]: at }))]; }
   nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending' } & Omit<Place, 'kind'> | null {
     const n = nearestOf(this.lists, kinds, x, z, reach); if (!n) return null;
@@ -103,10 +105,18 @@ export class Props implements Layer {
   }
   /** Takes the nearest one from where it stands. It can be led about from now on. */
   take(kind: Ride, x: number, z: number): boolean {
-    const n = nearestOf(this.lists, [kind], x, z, 0.5), like = this.near.find((e) => e.kinds[0] === kind); if (!n || !like) return false;
-    n.list[n.i + 1] += TAKEN; this.taken = n; this.last.x = NaN;
-    const { geometry, buffer } = copies(like.mesh.geometry, n.list.slice(n.i, n.i + EACH)), mesh = new Mesh(geometry, like.mesh.material); mesh.frustumCulled = false; mesh.castShadow = like.mesh.castShadow; mesh.customDepthMaterial = like.mesh.customDepthMaterial;
-    this.root.add(mesh); this.ridden = { mesh, kind, at: buffer.array as Float32Array, send: () => { buffer.needsUpdate = true; } }; return true;
+    const n = nearestOf(this.lists, [kind], x, z, 0.5), r = n && this.made(kind, n.list.slice(n.i, n.i + EACH)); if (!n || !r) return false;
+    n.list[n.i + 1] += TAKEN; this.taken = n; this.last.x = NaN; this.ridden = r; return true;
+  }
+  private made(kind: Ride, place: Float32Array): Led | null {
+    const like = this.near.find((e) => e.kinds[0] === kind); if (!like) return null;
+    const { geometry, buffer } = copies(like.mesh.geometry, place), mesh = new Mesh(geometry, like.mesh.material); mesh.frustumCulled = false; mesh.castShadow = like.mesh.castShadow; mesh.customDepthMaterial = like.mesh.customDepthMaterial;
+    this.root.add(mesh); return { mesh, kind, at: buffer.array as Float32Array, send: () => { buffer.needsUpdate = true; } };
+  }
+  /** One more of them, for somebody else who rides through the city; null until its shape is there. */
+  lend(kind: Ride): Lent | null {
+    const r = this.made(kind, new Float32Array([0, TAKEN, 0, 0, 1, 1, 0, 0.5])); if (!r) return null;
+    return { kind, lead: (x, y, z, turn, lean) => { r.at.set([x, y, z, turn]); r.send(); lean(r.mesh); }, end: () => r.mesh.removeFromParent() };
   }
   /** Where it is now; it leans with whoever sits on it. */
   lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn]); r.send(); lean(r.mesh); } }

@@ -28,11 +28,11 @@ async function start(t, options) {
 it('city: two see each other, hear where the other one is, and one leaves', async (t) => {
   const join = await start(t), a = await join(), b = await join();
   a.say(enter('Anna')); await a.hear((m) => m.t === 'city');
-  a.say({ t: 'at', at: [1, 2, 3, 0.5, 1.4, 1] });
+  a.say({ t: 'at', at: [1, 2, 3, 0.5, 1.4, 1, 3] });
   await new Promise((r) => setTimeout(r, 250)); // told to nobody: the next one has to be told all the same
   b.say(enter('<b>Bob'));
   const seen = await b.hear((m) => m.t === 'city' && m.people.length === 2), anna = seen.people.find((p) => p.name === 'Anna');
-  assert.deepEqual((await b.hear((m) => m.t === 'at')).all, [[anna.id, 1, 2, 3, 0.5, 1.4, 1]]);
+  assert.deepEqual((await b.hear((m) => m.t === 'at')).all, [[anna.id, 1, 2, 3, 0.5, 1.4, 1, 3]]);
   assert.equal((await a.hear((m) => m.t === 'city' && m.people.length === 2)).people.find((p) => p.id === seen.you).name, 'bBob');
   b.say({ t: 'at', at: [9, 0, 9, 0, 0, 1] });
   assert.deepEqual((await a.hear((m) => m.t === 'at')).all, [[seen.you, 9, 0, 9, 0, 0, 1]]);
@@ -50,7 +50,7 @@ it('city: twenty have room and no more, and a place becomes free again', async (
 });
 
 it('city: places nobody can be in are refused, and so is somebody who has not come in', async (t) => {
-  for (const at of [null, [1, 2], [1, 2, 3, 0, 0, 2], [1e9, 0, 0, 0, 0, 1], ['1', 0, 0, 0, 0, 1], [0, 0, 0, 0, -1, 1]]) assert.equal(validateMessage({ t: 'at', at }).ok, false, JSON.stringify(at));
+  for (const at of [null, [1, 2], [1, 2, 3, 0, 0, 2], [1e9, 0, 0, 0, 0, 1], ['1', 0, 0, 0, 0, 1], [0, 0, 0, 0, -1, 1], [0, 0, 0, 0, 0, 1, 10], [0, 0, 0, 0, 0, 1, '3'], [0, 0, 0, 0, 0, 1, 3, 0]]) assert.equal(validateMessage({ t: 'at', at }).ok, false, JSON.stringify(at));
   assert.equal(validateMessage({ ...enter('A'), look: 'x'.repeat(401) }).ok, false);
   const join = await start(t), c = await join(); c.say({ t: 'at', at: [0, 0, 0, 0, 0, 1] });
   assert.equal((await c.hear((m) => m.t === 'error')).code, 'not-in-city');

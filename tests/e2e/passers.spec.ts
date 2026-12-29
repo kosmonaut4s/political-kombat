@@ -52,6 +52,19 @@ test('passers-by: an attack asks nobody, and running from the fight costs as muc
   expect(errors).toEqual([]);
 });
 
+test('Berlin: whoever leaves it comes back to the place where they were', async ({ page }) => {
+  test.slow();
+  const errors = await berlin(page), here = () => page.evaluate(() => { const { x, z } = (window as unknown as Streets).__world.mover; return { x, z }; });
+  await put(page, 60, 300, 0);
+  const was = await here(); expect(was.x).toBeGreaterThan(50);
+  await page.evaluate(() => { location.hash = '#/menue'; });
+  await expect(page.getByTestId('world')).toHaveCount(0);
+  await page.evaluate(() => { location.hash = '#/berlin'; });
+  await worldLive(page);
+  const now = await here(); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
 test('Berlin with others: they are counted and come and go, and a broken line leaves one alone', async ({ page }) => {
   test.slow();
   const heard: { t: string; at?: number[] }[] = [];

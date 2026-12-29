@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.14.1 – 29. Dezember 2026
+
+* **Mitspieler fahren sichtbar:** Wer Motorrad, E-Bike oder E-Scooter fährt, im Cyber-Taxi fliegt oder auf einer Bank sitzt, wird von den anderen auch so gesehen. Im Taxi war man bisher für die anderen bis zur Landung verschwunden
+* **Keine Sprünge mehr:** Hakt die Verbindung kurz, fahren und laufen die anderen gleichmäßig weiter
+* **Weiter, wo du warst:** Wer Berlin verlässt und wiederkommt, steht an derselben Stelle
+
 ## 0.14.0 – 29. Dezember 2026
 
 * **Berlin auf Englisch:** Wer das Spiel auf Englisch stellt, liest jetzt auch in der Stadt Englisch: Ladenschilder, Leuchtwände, Plakate, Imbisse, Automaten, Baustellen, Drohnen und Fahrzeuge, mit eigenen Witzen. Straßennamen, Späti, Currywurst und Döner bleiben, wie sie sind

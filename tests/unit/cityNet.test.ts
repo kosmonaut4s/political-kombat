@@ -7,7 +7,8 @@ const at = (x: number, over = {}) => ({ x, y: 0, z: 0, heading: 0, speed: 1.5, g
 describe('everybody else in the city', () => {
   it('believes nothing that comes from the network', () => {
     expect(readCity('{"t":"city","you":1,"people":[{"id":1,"name":"A","look":"{}"}]}')).toEqual({ t: 'city', you: 1, people: [{ id: 1, name: 'A', look: '{}' }] });
-    expect(readCity('{"t":"at","all":[[2,1,2,3,0,1,1]]}')).toEqual({ t: 'at', all: [{ id: 2, x: 1, y: 2, z: 3, heading: 0, speed: 1, grounded: true }] });
+    expect(readCity('{"t":"at","all":[[2,1,2,3,0,1,1]]}')).toEqual({ t: 'at', all: [{ id: 2, x: 1, y: 2, z: 3, heading: 0, speed: 1, grounded: true, ride: null }] });
+    expect(['2', '5', '9', '"length"'].map((r) => { const m = readCity(`{"t":"at","all":[[2,1,2,3,0,1,1,${r}]]}`); return m?.t === 'at' && m.all[0].ride; })).toEqual(['bike', 'taxi', null, null]);
     for (const bad of ['', 'null', '[]', '{"t":"city","you":1,"people":[null]}', '{"t":"city","you":0,"people":[]}', '{"t":"at","all":[[2,1e9,2,3,0,1,1]]}', '{"t":"at","all":[[2,null,2,3,0,1,1]]}', '{"t":"at","all":[2]}', `{"t":"at","all":${JSON.stringify(Array(21).fill([2, 1, 2, 3, 0, 1, 1]))}}`]) expect(readCity(bad), bad).toBeNull();
   });
   it('fits into the messages of the server', () => {
@@ -20,6 +21,26 @@ describe('everybody else in the city', () => {
   it('stands still when nothing more comes, and starts again without a jump', () => {
     const t = new Track(); t.add(at(0), 0); expect(t.at(5000)).toMatchObject({ x: 0, speed: 0 });
     t.add(at(1), 10_000); expect(t.at(10_050)!.x).toBe(0); expect(t.at(10_200)!.x).toBeCloseTo(0.5); expect(t.at(10_300)!.x).toBe(1);
+  });
+  it('rides on evenly when the line has a gap, and does not run away when it stays silent', () => {
+    const t = new Track(), moto = (s: number) => at(17 * s, { speed: 17, ride: 'moto' as const }); for (let i = 0; i <= 5; i++) t.add(moto(i / 10), i * 100);
+    let was = t.at(500)!.x, most = 0;
+    for (let now = 516; now <= 1600; now += 16) { if (now >= 1100 && now < 1116) t.add(moto(1.1), 1100); if (now > 1116 && now % 100 < 16) t.add(moto(now / 1000), now); const { x } = t.at(now)!; most = Math.max(most, Math.abs(x - was)); was = x; }
+    expect(most).toBeLessThan(0.6);
+    expect(t.at(60_000)!.x).toBeLessThan(17 * 1.6 + 8);
+  });
+  it('what the line has held back and lets go together is ridden one after the other', () => {
+    const t = new Track(), moto = (now: number) => at((17 * now) / 1000, { speed: 17, ride: 'moto' as const }); let was = 0, most = 0;
+    for (let now = 0, sent = 0; now < 6000; now += 5) {
+      if (now % 2000 >= 500) for (; sent <= now; sent += 100) t.add(moto(sent), now);
+      const x = t.at(now)?.x; if (x === undefined) continue; if (now > 1000) most = Math.max(most, Math.abs(x - was)); was = x;
+    }
+    expect(most).toBeLessThan(0.5); expect(was).toBeGreaterThan(17 * 5.5);
+  });
+  it('a taxi flies on over a gap, and a ride that has come to a stand stays where it is', () => {
+    const t = new Track(); t.add(at(0, { speed: 0, ride: 'taxi' }), 0); t.add(at(4, { speed: 0, ride: 'taxi' }), 100); t.add(at(28, { speed: 0, ride: 'taxi' }), 700);
+    expect(t.at(650)!.x).toBeCloseTo(16); expect(t.at(650)!.ride).toBe('taxi');
+    const u = new Track(); u.add(at(0, { ride: 'moto' }), 0); u.add(at(1, { speed: 0, ride: 'moto' }), 100); expect(u.at(5000)!.x).toBe(1);
   });
   it('does not fly through the city when somebody jumps to another place, and turns the short way', () => {
     const t = new Track(); t.add(at(0), 0); t.add(at(500), 100); expect(t.at(100)!.x).toBe(500);
