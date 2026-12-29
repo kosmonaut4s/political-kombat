@@ -15,10 +15,22 @@ export function locate(ground: Ground, x: number, z: number, heading: number, st
   let at = { x, z }, key = `p:${Math.floor(x / SQUARE)}:${Math.floor(z / SQUARE)}`;
   const house = best && middle(ground, best, x, z);
   // shortcut: a house that is stored in several parts counts as several; joining them needs the number of the house in the data of the city
-  if (house) { at = house; key = `b:${Math.round(at.x)}:${Math.round(at.z)}`; }
+  if (house) { at = house; key = keyOf(at); }
   const far = (m: { x: number; z: number }) => Math.min(Math.hypot(m.x - x, m.z - z), Math.hypot(m.x - at.x, m.z - at.z)), mark = MARKS.reduce((a, b) => (far(b) < far(a) ? b : a));
   const famous = far(mark) < FAMOUS;
   return { key: famous ? mark.id : key, title: famous ? mark.title : street ?? 'Berlin', x: famous ? mark.x : at.x, z: famous ? mark.z : at.z, calm: calm(x, z) || (famous && mark.calm) };
+}
+const keyOf = (at: { x: number; z: number }) => `b:${Math.round(at.x)}:${Math.round(at.z)}`;
+/** The place `away` metres before the wall of a building that has been rated from `x`, `z`; for a famous place the nearest building there. Null where it was not about a building. */
+export function front(ground: Ground, key: string, x: number, z: number, away: number): { x: number; z: number } | null {
+  if (key.startsWith('p:')) return null;
+  const house = key.startsWith('b:'); let out: { x: number; z: number } | null = null, least = Infinity;
+  ground.near(x, z, NEAR, (s, e) => {
+    if (s.thin || s.top - s.base < TALL || e.d >= least || (house && s.kind !== 0)) return;
+    const { d, nx, nz } = e, at = house ? middle(ground, s, x, z) : null; if (house && (!at || keyOf(at) !== key)) return;
+    least = d; out = { x: x - nx * (d - away), z: z - nz * (d - away) };
+  });
+  return out;
 }
 /** The middle of its corners in the world, the same from every piece of the city it reaches into. */
 function middle(ground: Ground, s: Solid, x: number, z: number): { x: number; z: number } | null {

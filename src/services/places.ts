@@ -14,7 +14,7 @@ export type PlaceError = 'token' | 'five' | 'rate' | 'away';
 
 async function ask<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, token: string, body?: unknown): Promise<T | PlaceError> {
   try {
-    const r = await fetch(`${serverUrl()}${path}`, { method, signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const r = await fetch(`${serverUrl()}${path}`, { method, signal: AbortSignal.timeout(20_000), headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     if (r.ok) return await r.json() as T;
     return r.status === 401 ? 'token' : r.status === 409 ? 'five' : r.status === 429 ? 'rate' : 'away';
   } catch { return 'away'; }

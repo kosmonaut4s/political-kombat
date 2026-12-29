@@ -25,7 +25,7 @@ export class MoodShow {
       fragmentShader: /* glsl */`uniform vec3 uOne, uTwo; uniform float uTime; varying vec3 vC, vN, vE;
         void main() {
           vec3 n = normalize( vN ), e = normalize( vE ), l = normalize( vec3( -0.45, 0.75, 0.6 ) ); if ( dot( n, e ) < 0.0 ) n = - n;
-          float rim = pow( 1.0 - max( dot( n, e ), 0.0 ), 2.5 ), shine = pow( max( dot( n, normalize( l + e ) ), 0.0 ), 48.0 );
+          float rim = pow( max( 0.0, 1.0 - max( dot( n, e ), 0.0 ) ), 2.5 ), shine = pow( max( dot( n, normalize( l + e ) ), 0.0 ), 48.0 );
           vec3 c = vC * ( 0.34 + 0.85 * max( dot( n, l ), 0.0 ) + 0.16 * n.y ) + mix( uOne, uTwo, 0.5 + 0.5 * sin( uTime * 1.1 + n.x * 2.0 ) ) * rim * 1.3 + shine * 0.55;
           gl_FragColor = vec4( c, 1.0 );
         }` }));
@@ -49,9 +49,9 @@ export class MoodShow {
       fragmentShader: /* glsl */`uniform vec3 uOne, uTwo; uniform float uTime; varying vec2 vUv; varying vec3 vWhat; varying float vNear;
         void main() {
           float kind = vWhat.x, own = vWhat.y, r = length( vUv ), k = 0.0, mixed = 0.5 + 0.5 * sin( own * 40.0 );
-          if ( kind < 0.5 ) { float w = fract( r * 2.4 - uTime * 0.35 ); k = ( smoothstep( 0.8, 0.97, w ) * smoothstep( 1.0, 0.985, w ) * 0.55 + smoothstep( 0.05, 0.0, abs( r - 0.54 ) ) * 0.8 + 0.16 ) * smoothstep( 1.0, 0.55, r ); mixed = r; }
-          else if ( kind < 1.5 ) { float h = vUv.y * 0.5 + 0.5; k = ( 1.0 - vUv.x * vUv.x ) * pow( 1.0 - h, 1.6 ) * ( 0.38 + 0.12 * sin( uTime * 1.7 + own * 25.0 ) ); mixed = step( 0.5, fract( own * 4.0 + 0.01 ) ); }
-          else if ( kind < 2.5 ) k = smoothstep( 1.0, 0.0, r ) * vWhat.z * 1.6;
+          if ( kind < 0.5 ) { float w = fract( r * 2.4 - uTime * 0.35 ); k = ( smoothstep( 0.8, 0.97, w ) * ( 1.0 - smoothstep( 0.985, 1.0, w ) ) * 0.55 + ( 1.0 - smoothstep( 0.0, 0.05, abs( r - 0.54 ) ) ) * 0.8 + 0.16 ) * ( 1.0 - smoothstep( 0.55, 1.0, r ) ); mixed = r; }
+          else if ( kind < 1.5 ) { float h = vUv.y * 0.5 + 0.5; k = ( 1.0 - vUv.x * vUv.x ) * pow( max( 0.0, 1.0 - h ), 1.6 ) * ( 0.38 + 0.12 * sin( uTime * 1.7 + own * 25.0 ) ); mixed = step( 0.5, fract( own * 4.0 + 0.01 ) ); }
+          else if ( kind < 2.5 ) k = ( 1.0 - smoothstep( 0.0, 1.0, r ) ) * vWhat.z * 1.6;
           else k = pow( max( 0.0, 1.0 - r ), 2.2 ) * ( 0.34 + 0.06 * sin( uTime * 1.3 ) );
           gl_FragColor = vec4( mix( uOne, uTwo, mixed ) * k * vNear, 1.0 );
         }` }));
