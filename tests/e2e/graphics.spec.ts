@@ -1,5 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
-import { finishAtOnce, live, open, ready, serverless, state } from './helpers';
+import { finishAtOnce, live, manned, open, ready, serverless, state } from './helpers';
 
 interface Drawn { gl: { info: { memory: { geometries: number; textures: number } } }; canvas: HTMLCanvasElement; quality: { id: string } }
 interface Stage { __fight?: { gr: Drawn; redraw(): void; paused: boolean; view: { time: number; advance(prev: unknown, cur: unknown, alpha: number, df: number, dt: number): void }; prev: unknown; state: unknown } | null; __preview?: { gr: Drawn; render(dt: number): void; stop(): void } | null; __gpu?: WEBGL_lose_context }
@@ -201,7 +201,7 @@ test('graphics: a level that cannot be loaded leaves the fight as it is and says
 async function room(pages: Page[]) {
   const line: (WebSocketRoute | null)[] = [null, null], who: { name: string; fighter: string; outfit: number; ready: boolean; connected: boolean }[] = [];
   const tell = (i: number, m: object) => line[i]?.send(JSON.stringify(m)), rooms = () => { for (const i of [0, 1]) tell(i, { t: 'room', code: 'ABCDEF', side: i, arena: 'presse', players: [who[0] ?? null, who[1] ?? null] }); };
-  for (const [i, page] of pages.entries()) await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => {
+  for (const [i, page] of pages.entries()) { manned.add(page); await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => {
     line[i] = ws;
     ws.onMessage((raw) => {
       const m = JSON.parse(String(raw)) as { t: string; at?: number; name?: string; fighter?: string; outfit?: number };
@@ -210,7 +210,7 @@ async function room(pages: Page[]) {
       else if (m.t === 'ready') { who[i].ready = true; rooms(); if (who.length > 1 && who.every((p) => p.ready)) for (const k of [0, 1]) tell(k, { t: 'start', seed: 7, side: k, arena: 'presse', players: who.map(({ name, fighter, outfit }) => ({ name, fighter, outfit })), rules: { roundsToWin: 2, time: 99, finishers: true } }); }
       else if (m.t === 'input' || m.t === 'check') tell(1 - i, m);
     });
-  });
+  }); }
 }
 test('graphics: online the match goes on for both while one of them has no picture', async ({ page, browser }) => {
   test.setTimeout(process.env.CI ? 400_000 : 180_000);

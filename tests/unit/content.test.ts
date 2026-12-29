@@ -101,7 +101,7 @@ describe('assets', () => {
     ...HAIR.filter(Boolean).map((h) => `hair_${h}`),
     ...CUTS.flatMap((_, i) => ['suit_mask', 'suit_detail'].map((name) => `${name}${i ? `_${i}` : ''}`)),
   ].map((n) => `assets/textures/${n}.webp`));
-  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => f.startsWith('assets/world/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_');
+  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => /^assets\/(world|shops)\//.test(f), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_');
   it('every file is listed in the asset register', () => {
     const doc = readFileSync(new URL('../../ASSET_REGISTER.md', import.meta.url), 'utf8');
     const globs = [...doc.matchAll(/`(assets\/[^`]*\*[^`]*)`/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`));

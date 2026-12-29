@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.9.1 – 29. Dezember 2026
+
+Berlin wird lebendiger: Bis zu 20 Spieler sehen einander in der Stadt, und Passanten lassen sich zum Duell fordern.
+
+**Zusammen in Berlin**
+* Bis zu 20 Spieler gehen gleichzeitig durch dieselbe Stadt und sehen einander mit Figur, Name und grünem Punkt auf der kleinen Karte. Oben steht, wie viele gerade da sind. Gegeneinander kämpfen kann man dort noch nicht
+* Ist der Server nicht erreichbar oder die Stadt voll, geht man wie bisher allein
+* Der Name der eigenen Figur ist dort für Fremde zu lesen. Grobe Beleidigungen ersetzt der Server durch „Spieler“, und im Datenschutztext steht, was übertragen wird
+
+**Duelle mit Passanten**
+* Wer vor jemandem steht, kann ihn provozieren. Zwei von drei kämpfen, die anderen haben eine Ausrede. Hinter etwa jedem siebten steckt ein maskierter, viel stärkerer Gegner
+* Manche kommen von selbst und bitten um ein Duell, selten greift jemand nach einer Warnung an; wer rennt, entkommt. In den Einstellungen lässt sich das abschalten
+* Dafür gibt es Credits, Startguthaben 100. Sie liegen nur im eigenen Browser, haben keinen Geldwert, und ausgeben kann man sie noch nicht
+* An den Mahnmalen geschieht nichts davon
+
+**Die Stadt**
+* Abwechslungsreiche Fassaden mit eigenen Fenstern, Farben und Licht, dazu Wandbilder und Lichttürme
+* Hinter den Schaufenstern liegen zwölf richtige Läden mit Tiefe, vom Bäcker, Späti und Buchladen bis zur Spielhalle und zu den Androiden „Berater 2.0“. Am Denkmal bleiben die Fenster still
+* Über den Wiesen am Leipziger Platz formt ein Schwarm aus Lichtpunkten nacheinander §, €, JEIN und ein Herz, darunter tanzen Brunnen aus Licht
+
 ## 0.9.0 – 29. Dezember 2026
 
 Berlin ist offen: Wer die zehn Kapitel der Story gewonnen hat, geht danach zu Fuß durch die Berliner Mitte und kämpft auf der Straße. Dazu elf erfundene Helden, Karten, Filme und Kampfstile. Noch nicht dabei sind Mitspieler in der Stadt, Duelle mit Passanten und Credits zum Verdienen und Ausgeben.

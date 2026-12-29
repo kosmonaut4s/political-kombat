@@ -6,6 +6,7 @@ import { LT_FRAG, ltUniforms } from './BuildingsLight';
 import type { Surroundings } from './BuildingsMirror';
 import { BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, type Uniforms } from './BuildingsShape';
 import { WL_FRAG, WL_VERT, wlUniforms } from './BuildingsWalls';
+import { SH_FRAG, shUniforms } from './BuildingsShops';
 import { WN_FRAG, wnUniforms } from './BuildingsWindows';
 import { TENT_GLSL } from './LandmarksTent';
 import { GLOW_GLSL, type Shared } from './shared';
@@ -105,7 +106,7 @@ vec3 mirrored( vec3 p, vec3 r, float lod, vec3 street ) {
   return mix( street * 0.5 + vec3( 0.03, 0.02, 0.05 ), mix( vec3( 0.2, 0.065, 0.28 ), vec3( 0.018, 0.02, 0.085 ), smoothstep( 0.0, 0.62, r.y ) ), smoothstep( -0.3, 0.3, r.y ) );
   #endif
 }
-${PK_TYPES}${WL_FRAG}${WN_FRAG}${ART_FRAG}${LT_FRAG}
+${PK_TYPES}${WL_FRAG}${WN_FRAG}${ART_FRAG}${LT_FRAG}${SH_FRAG}
 /** Rain on a pane, p from its middle: drops that stand on it, and a few that run down and leave a track. The first two numbers bend what is seen in them, the third is how much of the pixel they cover. So many of the places for one are taken. */
 vec3 rain( vec2 p, float id, float high, float many ) {
   vec3 s = vec3( 0.0 );
@@ -281,6 +282,7 @@ const FRAG = /* glsl */`
         if ( door ) on = 1.15; else if ( shop ) on = max( on, 0.06 );
         float th = hash( group + 3.0 ); vec3 colour = wnTint( shop ? fract( own * 7.0 ) : vWall.w > 1.0 ? 0.6 : th );
         wnLit( F, W, gh, th, on, colour );
+        bool shown = shop && ! has( ${QUIET} ) && shThere(); if ( shown ) { on = 1.0; colour = vec3( 1.0 ); }
         // very few change: a television, a tube that is about to go
         if ( more > 0.95 && ! has( ${QUIET} ) ) on *= 0.62 + 0.38 * sin( uTime * ( 0.6 + own ) + own * 40.0 ) * sin( uTime * 0.37 + own * 9.0 );
         vec3 light = vec3( 0.62 ), from = street * 0.55 + vec3( 0.032, 0.028, 0.06 ), dark = from * 0.3; float off = shop ? 0.0 : 1.0 - min( on, 1.0 );
@@ -291,12 +293,17 @@ const FRAG = /* glsl */`
         #ifdef ROOMS
         if ( near > 0.0 ) {
           float n = shop ? 1.0 : wide, rw = bay * n; vec2 at = clamp( vec2( e.x + bay * 0.5 + ( shop ? 0.0 : mod( col, n ) * bay ), e.y + mid.y ), vec2( 0.02 ), vec2( rw, storey ) - 0.02 ), high = vec2( rw, shop ? 3.6 : storey - 0.25 );
-          if ( on > 0.02 ) light = mix( light, room( at, inside, high, shop ? 5.5 : 3.8, own, shop ), near );
+          if ( on > 0.02 && ! shown ) light = mix( light, room( at, inside, high, shop ? 5.5 : 3.8, own, shop ), near );
           if ( off > 0.0 ) dark = mix( dark, unlit( at, inside, high, 3.8, hash( vec3( floor( col / n ), level, seed ) ), from ), near );
         }
         #endif
         // curtains and blinds
         wnDrape( F, W, from, light, dark );
+        #ifdef PLAIN
+        if ( shown ) light = shShop( in2, vec2( 0.0 ), col, seed, size.x, px );
+        #else
+        if ( shown ) light = shShop( vec2( e.x, e.y + mid.y ), slide, col, seed, size.x, px );
+        #endif
         // weak from the front, strong at a flat angle, where both panes of a window add up; the front of a tower is coated and shows more
         float front = look == ${LOOK.glass} ? 0.15 : look == ${LOOK.modern} || look == ${LOOK.office} ? 0.1 : 0.07, fr = front + ( 1.0 - front ) * pow( max( 1.0 - vn, 0.0 ), 4.0 ), drop = 0.0, lip = 0.0;
         #ifdef ROOMS
@@ -375,7 +382,7 @@ function grain(): DataTexture {
 
 /** The one material of all houses, near and far. */
 export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { material: MeshLambertMaterial; texture: { dispose(): void } } {
-  const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms].map((make: (s: Shared) => Uniforms) => make(s));
+  const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
     uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },

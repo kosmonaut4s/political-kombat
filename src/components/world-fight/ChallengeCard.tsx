@@ -7,14 +7,24 @@ import { ACTION_LABEL } from '@/game/input/actions';
 import { useT } from '@/hooks/useT';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
-import type { Rival } from '@/world/fight/rivalList';
+import { stake, useWallet } from '@/store/wallet';
+import type { Passer, Rival } from '@/world/fight/rivalList';
 import { Card } from './Card';
 
-interface Props { rival: Rival; styles: readonly Style[]; /** the id of the chosen style */ value: string; onChange(id: string): void; onFight(): void; onLeave(): void }
+interface Props { rival: Rival; passer?: Passer; styles: readonly Style[]; /** the id of the chosen style */ value: string; onChange(id: string): void; onFight(): void; onLeave(): void }
 const MOST = 5;
 
+/** What a fight with a passer-by is about, and that nobody knows who is behind a face. A mask is not given away. */
+export function Stake({ passer }: { passer: Passer }) {
+  const t = useT(), n = useWallet((s) => s.credits), [win, loss] = stake(passer.how, false), [much, most] = stake(passer.how, true);
+  return <div className="mt-2 text-[0.92rem] leading-snug text-gold" data-testid="challenge-stake">
+    <p>{t('Sieg +{win}, Niederlage -{loss} Credits. Du hast {n}.', { win, loss, n })}</p>
+    {passer.how === 'provoked' && <p>{t('Risiko: Hinter jedem kann eine Maske stecken (+{win} / -{loss}).', { win: much, loss: most })}</p>}
+  </div>;
+}
+
 /** Who stands there, how strong they are and with which style one wants to fight. */
-export function ChallengeCard({ rival, styles, value, onChange, onFight, onLeave }: Props) {
+export function ChallengeCard({ rival, passer, styles, value, onChange, onFight, onLeave }: Props) {
   const t = useT(), fictional = useSettings((s) => s.game.fictional), device = useDevice((s) => s.device), keys = device !== 'touch', key = useKeyLabels(0, device), first = useScenes((s) => !s.beaten.length), stars = 1 + Math.round(rival.skill * (MOST - 1));
   const at = Math.max(0, styles.findIndex((s) => s.id === value)), turn = (by: number) => onChange(styles[(at + by + styles.length) % styles.length].id);
   return (
@@ -33,6 +43,7 @@ export function ChallengeCard({ rival, styles, value, onChange, onFight, onLeave
     }>
       <p className="text-[1.15rem] tracking-[0.15em] text-gold" role="img" aria-label={t('Stärke {n} von 5', { n: stars })}>{'★'.repeat(stars)}<span className="opacity-25">{'★'.repeat(MOST - stars)}</span></p>
       <p className="mt-1 leading-snug">{t(rival.why)}</p>
+      {passer && <Stake passer={passer} />}
       {/* on a phone the buttons say it themselves */}
       {keys && first && <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.88rem] text-mute" data-testid="challenge-keys">{(['lp', 'hp', 'lk', 'hk', 'block'] as const).map((a) => <span key={a} className="whitespace-nowrap"><kbd className="key">{key(a)}</kbd> {t(ACTION_LABEL[a])}</span>)}</p>}
     </Card>

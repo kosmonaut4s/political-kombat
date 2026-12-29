@@ -15,6 +15,8 @@ interface LiveFight {
 /** The server for online fights and messages does not run here. The menu asks it for news and counts the visit, so the test answers in its place: a page without an answer would be reported as a fault. */
 export const serverless = (page: Page, config: Record<string, unknown> = {}) => page.route(/^http:\/\/localhost:8080\/(config|stats)$/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }, json: r.request().url().endsWith('/config') ? { announcement: '', maintenance: '', feedbackEnabled: true, onlineEnabled: true, statsEnabled: true, ...config } : { ok: true } }));
 
+/** Pages on which a test plays the server of the online fights itself. */
+export const manned = new WeakSet<Page>();
 export const SETTINGS_KEY = 'political-kombat/settings/1';
 /** The only login that is good for the admin. */
 const ADMIN = 'e2e-admin';
@@ -36,10 +38,12 @@ export function reported(page: Page) {
 export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean; solved?: boolean } = { path: '', shows: 'title' }) {
   const errors: string[] = [];
   await server(page);
+  // whoever walks through Berlin is alone there; a test that has put somebody on the line before keeps them
+  if (!manned.has(page)) await page.routeWebSocket(/^ws:\/\/localhost:8080/, () => {});
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
   // what the game itself has to say belongs into the report of a test that fails
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning' && !/^(THREE|\[\.WebGL)/.test(m.text())) console.log(`[browser] ${m.text()}`); });
-  await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
+  await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, /* nobody comes of their own accord */ game: { encounters: false }, ...settings })] as const);
   // Scene-only tests use a profile that has already finished the first-entry editor, and nobody is asked in front of Berlin who they want to be.
   // Only the first page of a tab is given it ('e2e-profile' is no key of the game): what somebody has deleted in the settings is not there again after the restart.
   await page.addInitScript(([entered, arrived, solved]) => {

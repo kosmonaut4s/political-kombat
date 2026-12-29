@@ -16,7 +16,7 @@ import { Ground } from './core/Ground';
 import { createMover, floor, type Mover, STEP_SECONDS } from './core/mover';
 import { Trace } from './core/Trace';
 import { type Command, WorldInput } from './input/WorldInput';
-import type { Stage } from './people/crowd';
+import type { Crowd, Person, Stage } from './people/crowd';
 import { CitySound, type Fleet } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
@@ -33,7 +33,7 @@ export interface View extends Keeper {
   /** somebody has won here */
   celebrate?(x: number, z: number): void;
   /** what the sound of the city listens to, in a picture that has it */
-  readonly people?: { readonly crowd: { readonly people: readonly { x: number; z: number }[] } };
+  readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   readonly cars?: { readonly traffic: Fleet | null };
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
@@ -58,6 +58,8 @@ export interface WorldOptions {
   onUse(t: Thing): void;
   /** asked in every picture; what it gives comes before every thing */
   near?(): Near | null;
+  /** the same for what comes after every thing */
+  also?(): Near | null;
   onMap(): void;
   /** somebody wants to be somebody else */
   onFigure(): void;
@@ -224,7 +226,7 @@ export class WorldSession {
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);
-    const t = this.o.near?.() ?? ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH), other = t?.title !== this.thing?.title;
+    const t = this.o.near?.() ?? ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null, other = t?.title !== this.thing?.title;
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = ground.height(x, z) ?? below;

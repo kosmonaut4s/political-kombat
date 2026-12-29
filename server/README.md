@@ -118,6 +118,8 @@ Client → server:
 | `rematch` | `accept` (boolean) | After a fight started; relayed to the peer. Both accept → new `start` with a fresh seed. |
 | `leave` | — | Leaves and closes the room; the peer gets `peer-left`. |
 | `ping` | `at` (number) | Answered with `pong` carrying the same `at`. |
+| `city` | `protocol`, `name`, `look` (string, at most 400 characters) | Comes into Berlin, or changes name and look there. At most 20 people; error `city-full` otherwise. |
+| `at` | `at`: `[x, y, z, heading, speed, grounded]` | Where somebody in the city is. Shares the limit of `input`. Error `not-in-city` before `city`. |
 
 `create`/`join` with `protocol !== 2` are rejected with error code
 `version`. `name` is trimmed, stripped of `<>&` and control characters,
@@ -141,6 +143,8 @@ Server → client:
 | `peer-left` | — | The peer disconnected or left. The room is closed and both sockets are closed gracefully; the remaining client should leave the match/lobby. |
 | `error` | `code, message` | Codes: `room-not-found`, `room-full`, `bad-message`, `rate`, `version`, `not-in-room`. |
 | `pong` | `at` | Answer to `ping`. |
+| `city` | `you`, `people` (`id`, `name`, `look`) | Everybody in the city, whenever somebody comes, goes or changes. |
+| `at` | `all`: `[[id, x, y, z, heading, speed, grounded], …]` | Everybody else who has moved, at most ten times a second. |
 
 Room lifecycle: max 2 players, no spectators. A room dies when either player
 leaves or disconnects. Idle rooms are cleaned up after 10 minutes in the

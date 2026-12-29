@@ -54,3 +54,14 @@ export const BUMPED: readonly string[] = [
   'Ich stand hier zuerst. Mit Nummer.',
   'Einspruch!',
 ];
+
+/** What passers-by say when the player provokes them (an excuse, or yes), when they ask for a duel and are not heard, when they attack and miss, and where there is no room. */
+export const QUIPS: readonly string[] = ['Keine Zeit, mein Bus kommt.', 'Ich diskutiere nur schriftlich.', 'Dafür bin ich nicht zuständig.', 'Heute nicht, ich habe Rücken.', 'Nur mit Termin. Nächstes Jahr.', 'Da müsste ich erst einen Antrag stellen.', 'Ich bin im Feierabend.', 'Schönes Kostüm. Tschüss!', 'Mein Anwalt meldet sich. Vielleicht.', 'Streiten? Mit vollen Einkaufstüten?', 'Sie verwechseln mich. Hoffe ich.', 'Ich zähle bis drei und gehe. Drei.'];
+export const TAKES: readonly string[] = ['Das klären wir. Nach Geschäftsordnung.', 'Sie wollen Streit? Antrag angenommen.', 'Na gut. Aber ohne Redezeitbegrenzung.', 'Endlich hört mir mal jemand zu!', 'Ich war Kreismeister im Zwischenrufen.', 'Moment, ich stelle nur die Tasche ab.', 'Das sage ich jetzt auch mal mit Fäusten.', 'Darauf warte ich seit der letzten Wahl.'];
+export const OFFERS: readonly string[] = ['Sie da! Lust auf ein kleines Duell?', 'Ich fordere Sie heraus. Ganz höflich.', 'Zeit für eine Debatte mit Fäusten?', 'Mein Horoskop sagt: Heute gewinne ich.', 'Sie sehen aus, als könnten Sie verlieren.', 'Kurze Abstimmung: Sie gegen mich?', 'Ich brauche Bewegung. Sie auch?', 'Wetten, ich halte länger durch als Sie?'];
+export const LEFT: readonly string[] = ['Dann eben nicht.', 'Schade. Schönen Abend noch!', 'Ich notiere: vertagt.', 'Auch gut. Ich habe Zeit.'];
+export const WARNS: readonly string[] = ['He! Das war mein Parkplatz!', 'Sie haben vorgedrängelt! Ich habe es gesehen!', 'Sie! Sie schulden mir noch eine Antwort!', 'Stehen bleiben! Bürgersprechstunde!', 'Sie haben meinen Brief nie beantwortet!', 'Sie waren das mit dem Rednerpult!', 'Jetzt reicht es! Ich stelle einen Eilantrag!', 'Sie haben mich im Bus nicht gegrüßt!'];
+export const MISSED: readonly string[] = ['Sie laufen aber schnell!', 'Das hat ein Nachspiel. Schriftlich!', 'Puh. Ich nehme den Bus.', 'Wir sehen uns im Ausschuss!'];
+export const NO_ROOM: readonly string[] = ['Nicht hier. Zu eng.'];
+/** The line for the player when somebody is about to attack. */
+export const ALARM_TEXT = 'Achtung, Angriff! Renn weg oder stell dich.';

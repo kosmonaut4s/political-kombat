@@ -30,6 +30,8 @@
   die fünfzehn Figurenmodelle selbst mit KI-Unterstützung erstellt zu haben;
   Porträts sind Screenshots dieser Modelle (ASSET_REGISTER.md). Welches KI-Werkzeug
   und dessen Nutzungsbedingungen (v. a. kommerzielle Nutzung) sind nicht dokumentiert.
+- **Berlin zu mehreren** (seit 0.9.1): Der Server gibt Name, Aussehen und Ort der Figur an alle weiter, die
+  gleichzeitig in der Stadt sind, und speichert nichts davon. Der Datenschutztext im Spiel nennt es.
 - **Online-Server**: speichert keine Namen, Eingaben oder Ergebnisse von Kämpfen und
   schreibt keine IP-Adressen ins eigene Log. Dauerhaft gespeichert werden seit 0.7.1
   Feedback-Nachrichten (bis sie gelöscht werden), Admin-Einstellungen und Zähler, nach

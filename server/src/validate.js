@@ -47,6 +47,16 @@ export function sanitizeName(value) {
   return cleaned.length > 0 ? cleaned : 'Spieler';
 }
 
+/** What nobody has to read over a stranger's head. shortcut: a short list that can be got round, to be replaced by reporting and blocking once people can talk to each other. */
+const RUDE = /hitler|himmler|goebbels|siegheil|nsdap|holocaust|auschwitz|gaskammer|judensau|nigger|neger|kanake|faggot|schwuchtel|hurensohn|hurens|fotze|wichser|vergewaltig/;
+/** A name that everybody in the city can read. */
+export function publicName(value) {
+  const name = sanitizeName(value);
+  if (name === null) return null;
+  const read = name.normalize('NFKD').toLowerCase().replace(/[013457@$!]/g, (c) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' })[c]);
+  return RUDE.test(read.replace(/[^a-z]/g, '')) || /(^|[^a-z])nazi/.test(read) || /1488|https?:|www\./i.test(name) ? 'Spieler' : name;
+}
+
 /** "ab-cd 23" -> "ABCD23". Returns null for non-strings. */
 export function normalizeCode(value) {
   if (typeof value !== 'string') return null;
@@ -56,6 +66,11 @@ export function normalizeCode(value) {
 export function isValidCode(code) {
   return typeof code === 'string' && CODE_RE.test(code);
 }
+
+/** Where somebody in the city is: x, y, z, heading, speed, on the ground. */
+const isPlace = (a) => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite)
+  && a.slice(0, 3).every((v) => Math.abs(v) <= 5000) && Math.abs(a[3]) <= 7 && a[4] >= 0 && a[4] <= 200 && (a[5] === 0 || a[5] === 1);
+export const MAX_LOOK = 400;
 
 const bad = (message) => ({ ok: false, code: 'bad-message', message });
 const ok = (msg) => ({ ok: true, msg });
@@ -144,6 +159,16 @@ export function validateMessage(value) {
       if (!isBool(m.accept)) return bad('accept must be a boolean');
       return ok({ t: 'rematch', accept: m.accept });
     }
+    case 'city': {
+      if (m.protocol !== PROTOCOL) return { ok: false, code: 'version', message: `Unsupported protocol version; server speaks ${PROTOCOL}.` };
+      const name = publicName(m.name);
+      if (name === null) return bad('name must be a string');
+      // how somebody looks is only passed on; every client checks it before it uses it
+      if (typeof m.look !== 'string' || m.look.length > MAX_LOOK) return bad(`look must be a string of at most ${MAX_LOOK} characters`);
+      return ok({ t: 'city', name, look: m.look });
+    }
+    case 'at':
+      return isPlace(m.at) ? ok({ t: 'at', at: [...m.at] }) : bad('at must be [x, y, z, heading, speed, grounded]');
     case 'leave':
       return ok({ t: 'leave' });
     case 'ping': {

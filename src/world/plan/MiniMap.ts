@@ -29,8 +29,8 @@ export class MiniMap {
     this.tile = this.job = null; this.last = -Infinity;
   }
 
-  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already. */
-  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[]) {
+  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays. */
+  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = []) {
     if (this.ratio !== Math.min(devicePixelRatio, 3)) this.resize(this.r * 2);
     const { c, r, ratio } = this, rim = r - 11;
     if (time - this.last < EVERY || rim <= 0) return;
@@ -80,6 +80,10 @@ export class MiniMap {
       c.globalAlpha = at.far ? 0.85 : 1; c.drawImage(face(p.id, beaten.includes(p.id)), at.x - s, at.y - s, 2 * s, 2 * s);
     }
     c.globalAlpha = 1;
+    for (const p of fellows) {
+      const dx = (p.x - x) * zoom, dz = (p.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach);
+      c.fillStyle = '#5dffa9'; c.lineWidth = 2; c.strokeStyle = '#0b0818'; disc(at.x, at.y, at.far ? 3.5 : 5); c.fill(); c.stroke();
+    }
 
     const nx = sin * (rim + 2), ny = -cos * (rim + 2);
     c.fillStyle = '#0b0818'; disc(nx, ny, 8); c.fill(); c.lineWidth = 1.2; c.strokeStyle = NORTH; c.stroke();

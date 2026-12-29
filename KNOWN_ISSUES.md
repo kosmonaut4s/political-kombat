@@ -30,7 +30,9 @@ Stand vom Abend des 28. Dezember 2026. Wo eine Zahl steht, stammt sie aus dem Be
 
 ### Welt
 
-* Eine gemeinsame Welt gibt es noch nicht: Alle Figuren der offenen Welt stehen nur auf dem eigenen Gerät, wer sie öffnet, ist allein darin.
+* Berlin zu mehreren zeigt nur, wo die anderen gerade sind. Passanten, Gegner und Kämpfe laufen auf jedem Gerät für sich, und niemand kann in der Stadt gegen einen anderen Spieler antreten. Es gibt eine einzige Stadt mit 20 Plätzen; wer die Seite offen lässt, belegt einen davon. Den Ort meldet jedes Gerät selbst, der Server prüft ihn nur auf Form.
+* Der Filter für Namen ist eine kurze Liste und lässt sich umgehen. Melden oder Ausblenden einzelner Spieler gibt es noch nicht.
+* Credits liegen ungeschützt im Browser und lassen sich dort ändern. Bevor es etwas dafür gibt, gehören sie auf den Server.
 * Berlin ist bis zum zehnten Kapitel der Story gesperrt. Die Sperre liest den Spielstand im Browser und ist kein Schutz: Wer den Spielstand ändert, kommt hinein. Die Testfläche ist für alle offen, Admins kommen ohne Story in die Stadt. Für diese Ausnahme genügt im veröffentlichten Spiel eine im Tab gespeicherte Anmeldung, die der Server nicht bestätigt hat; die Cheats gibt es damit nicht.
 * Weg in die Stadt: Das zehnte Kapitel wurde in den Prüfungen nicht von Hand gespielt, der Kampf wurde über die Debug-Hilfe beendet. Nicht ausprobiert sind echte Handys, ein echter Controller, Safari, Firefox, ein Bildschirmleser und die beiden Admin-Knöpfe zur Story mit einer vom Server bestätigten Anmeldung.
 * „Spielstand löschen“ in den Einstellungen setzt auch die Story auf null und sperrt Berlin damit wieder. Die Filme der Stadt, die schon gesehen wurden, bleiben gesehen.
