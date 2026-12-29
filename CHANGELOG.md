@@ -1,12 +1,13 @@
 # Änderungen
 
-## 0.12.0 – in Arbeit
+## 0.12.0 – 29. Dezember 2026
 
 * **Neue Fahrzeuge, Berlin:** Taxi, Auto, Flugauto, Lieferwagen, Limousine, Ordnungsamt und Doppeldecker haben neue, viel feinere Modelle im Cyber-Look: dunkles Metall, Neonlinien, die über die Karosserie laufen, und Turbinen statt Rädern
 * **Robotaxi:** Der kleine Helfer verwandelt sich jetzt in ein rundum verglastes Robotaxi und behält dabei seine leuchtenden Augen
 * **Am Straßenrand:** Cyber-Motorräder und E-Bikes mit leuchtenden Reifen, dazu neue E-Scooter
+* **Behoben:** Wer direkt nach dem Losfliegen im Taxi noch einmal E drückte, hatte wieder die Karte vor sich und das Taxi blieb dahinter stehen
 
-## 0.11.1 – in Arbeit
+## 0.11.1 – 29. Dezember 2026
 
 * **Schatten, Berlin:** Passanten werfen jetzt echte Mondschatten statt nur eines dunklen Flecks unter den Füßen. Das Mondlicht am Boden ist heller, damit man sie und den eigenen Schatten auch sieht. Gilt ab Grafikstufe „Mittel“
 * **Rennen, Berlin:** Wer losrennt, anhält oder umdreht, geht nicht mehr für Sekundenbruchteile dazwischen. Die Füße zucken dabei weniger

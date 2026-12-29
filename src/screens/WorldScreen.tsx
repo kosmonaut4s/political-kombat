@@ -196,7 +196,10 @@ export function WorldScreen() {
               mark({ found: [...found, file.id] }); audio.play('combo'); covered.current = true; s.listen(false); setNote(null); setTalk({ file, win });
               const { lead } = life!.robots; if (lead && lead.x === file.x && lead.z === file.z) { life!.robots.dismiss(); setWay(null); }
             } };
-            if (!noMap && cab?.phase === 'wait' && Math.hypot(cab.x - x, cab.z - z) < BOARD) return { title: tr('Ins Taxi steigen'), use: () => { setNote(null); setAsking(true); openMap(); } };
+            if (!noMap && cab?.phase === 'wait' && Math.hypot(cab.x - x, cab.z - z) < BOARD) return { title: tr('Ins Taxi steigen'), use: () => {
+              // until the next picture this is still offered to somebody who has just taken off
+              if (cab.aboard) cab.hurry(); else { setNote(null); setAsking(true); openMap(); }
+            } };
             const o = fellows?.nearest(TALK), helper = r || o ? null : life?.robots.nearest(x, z, HELPER);
             if (helper) return life!.robots.lead?.who === helper ? { title: tr('Danke, ab hier allein'), use: () => { life!.robots.dismiss(); setWay(null); } }
               : { title: tr('Roboter fragen'), use: () => { life!.robots.talk(helper); covered.current = true; s.listen(false); setNote(null); setTalk({ who: helper }); } };

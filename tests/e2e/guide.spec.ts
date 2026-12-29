@@ -37,8 +37,9 @@ test('guide: a robot becomes a taxi and flies to a place that is chosen on the m
   const map = page.getByTestId('world-map'); await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW }); await expect(page.getByTestId('map-go')).toBeHidden();
   const box = (await map.boundingBox())!; await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.62); await expect(page.getByTestId('map-goal')).toBeVisible();
   const from = await page.evaluate(() => { const { x, z } = (window as unknown as W).__world.mover; return { x, z }; });
-  await page.getByTestId('map-go').click(); await expect(map).toBeHidden(); await expect(credits).toContainText('60'); await expect.poll(() => phase(page)).toBe('fly');
-  await page.keyboard.press('KeyE'); await expect.poll(() => phase(page), { timeout: 90_000 * SLOW }).toMatch(/back|none/);
+  // E in the same moment, before the next picture: the map stays closed and it hurries
+  await page.evaluate(() => { (document.querySelector('[data-testid=map-go]') as HTMLElement).click(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); });
+  await expect(map).toBeHidden(); await expect(credits).toContainText('60'); await expect.poll(() => phase(page), { timeout: 90_000 * SLOW }).toMatch(/back|none/);
   const to = await page.evaluate(() => { const { x, z } = (window as unknown as W).__world.mover; return { x, z }; }); expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeGreaterThan(25);
   // and it can be asked again
   await expect.poll(() => phase(page), { timeout: 60_000 * SLOW }).toBe('none');
