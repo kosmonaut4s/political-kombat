@@ -19,7 +19,7 @@ their postures. A repair:
             cloth seen there, so that it comes up to the one it is sewn to; "fade" millimetres inside of the outline it goes over into what stays
   "rims"    false corrects the texels around the islands of this figure only next to what has been painted, a number also so many millimetres around that on the body, see rims(): everywhere, it puts a grey
             stripe onto the edge of Weidel's white collar and dark ones across Pistorius' white cuffs
-  "crease"  how dark the line itself is, 0 to 1
+  "crease"  how dark the line itself is, 0 to 1; "dark": true darkens what is painted beside it as well, like the shadow of the edge
 Pictures are stored once, after all repairs, so nothing is lost by several steps. They start from the pictures of version 0.8.2 (commit 22292b5); running it over its own results changes little but
 loses quality with every run.
 """
@@ -122,11 +122,11 @@ class Patch:
         new = old + (v - old) * share[:, None]; m = share > 0.002; k.im[q][y[m], x[m]] = np.clip(new[m], 0, 255); k.done[q][y[m], x[m]] = True
 
 
-def go_on(s, v, known, area, L):
+def go_on(s, v, known, area, L, dark=False):
     """what is known goes on evenly over an area; pieces that touch nothing known take the mean of it"""
     area = area & ~known; k, r = np.nonzero(area)[0], np.nonzero(known)[0]; out = v.copy(); eps = 1e-4; usual = np.median(v[known], 0); K, R = L[k][:, k], L[k][:, r]
     # neighbours that are neither known nor asked for have no say; counted as black they darkened every seam between two stuffs
-    K = K - diags(np.asarray(K.sum(1)).ravel() + np.asarray(R.sum(1)).ravel())
+    if not dark: K = K - diags(np.asarray(K.sum(1)).ravel() + np.asarray(R.sum(1)).ravel())
     out[k] = splu((K + eps * identity(len(k))).tocsc()).solve(-(R @ v[r]) + eps * usual[None]); return out
 
 
@@ -162,7 +162,7 @@ def repair(k, o, look=None):
         for nm in 'cnm':
             v = p.get(nm); new = np.zeros_like(v)
             for si, (m, a) in enumerate(sides):
-                known = m & ~bad & ((mine < o.get('far', 14)) | ~within); z = go_on(p, base(p, v, known, L, 3.0), known, bad | (a > 0.001) & within, L0 if not same.any() else p.lap(m[p.e].all(1) | (~m[p.e] & bad[p.e]).any(1))); g = grain(k, p, bad & m, known, nm)
+                known = m & ~bad & ((mine < o.get('far', 14)) | ~within); z = go_on(p, base(p, v, known, L, 3.0), known, bad | (a > 0.001) & within, L0 if not same.any() else p.lap(m[p.e].all(1) | (~m[p.e] & bad[p.e]).any(1)), o.get('dark', False) and nm == 'c'); g = grain(k, p, bad & m, known, nm)
                 if nm == 'c': z = z * (1 - o.get('crease', 0.25) * np.exp(-np.abs(u) / 1.2))[:, None]
                 new += (z + g) * a[:, None]
             p.put(nm, new, np.where(bad, cover, 0))
