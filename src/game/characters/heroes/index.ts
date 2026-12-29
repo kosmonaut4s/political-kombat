@@ -23,4 +23,6 @@ export const heroConfig = (h: Hero): CharacterConfig => ({
   outfits: [{ id: 'eigen', name: 'Eigenes Gewand', jacket: h.accent, trousers: h.accent2, shirt: h.accent2, tie: null, shoes: h.accent2, native: true }],
   stats: h.stats, specials: h.specials, combos: [], /* come with the style, see styles.ts */ finishers: [h.finisher],
   stance: h.stance, temper: h.temper, intro: h.intro, victory: h.victory, defeat: h.defeat,
+  // of the circus nobody raises one arm (CHARACTER_SYSTEM.md): in place of the raised fist of every story hero they show their own gestures
+  ...(h.circus && { manner: { present: [h.victory, h.intro], taunt: h.victory } }),
 });
