@@ -21,7 +21,7 @@ const noises = new Map<Colour, AudioBuffer>();
 const curves = new Map<number, Float32Array<ArrayBuffer>>();
 const NOISE_RMS = 0.5;
 
-function noiseBuffer(colour: Colour): AudioBuffer {
+export function noiseBuffer(colour: Colour): AudioBuffer {
   let buf = noises.get(colour);
   if (buf) return buf;
   const n = RATE * 1.5, d = new Float32Array(n), rng = new Rng(colour.length * 977);

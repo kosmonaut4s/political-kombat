@@ -41,8 +41,7 @@ export function MissionsTab({ desk, city }: { desk: Desk; city?: City }) {
     if (!r.ok) { say(wrong(r)); setList((l) => l ?? []); return; }
     setList((l) => (page && l ? [...l, ...r.value.missions.filter((e) => !l.some((x) => x.id === e.id))] : r.value.missions)); setNext(r.value.next);
   }, [type, say]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (view === 'open') void load(); }, [load, view]);
   useEffect(() => { void loadMissions(); }, [view]);
   const act = async (path: string, body: Record<string, unknown>, good: string, then?: 'doing') => { const r = await desk.run(() => send(path, body) as Promise<Reply<object>>, good); await Promise.all([loadMissions(), load()]); if (r && then) setView(then); };
   if (draft) return <MissionForm draft={draft} desk={desk} city={city} onDone={() => { setView('made'); void loadMissions(); }} />;
@@ -56,7 +55,7 @@ export function MissionsTab({ desk, city }: { desk: Desk; city?: City }) {
       {view === 'open' && <>
         <div className="seg mt-2" role="group" aria-label={t('Art')}>{(['', ...Object.keys(KINDS)] as (MissionType | '')[]).map((k) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)}>{t(k ? KINDS[k].name : 'Alle Arten')}</button>)}</div>
         <ul className={grid}>{list === null ? none('Wird geladen …') : !list.length && none('Keine offenen Aufträge. Schreib selbst einen aus.')}
-          {list?.map((m) => <MissionCard key={m.id} m={m} city={city} desk={desk}>{!on(m) && <button type="button" className={`${SMALL} btn-red`} data-testid="mission-accept" onClick={() => void act('/missions/accept', { id: m.id }, 'Angenommen. Die Lichtsäulen zeigen Dir den Weg.', 'doing')}>{t('Annehmen')}</button>}</MissionCard>)}</ul>
+          {list?.map((m) => <MissionCard key={m.id} m={m} city={city} desk={desk}>{!city ? <span className="text-[0.92rem] text-mute">{t('Annehmen kannst Du in Berlin.')}</span> : !on(m) && <button type="button" className={`${SMALL} btn-red`} data-testid="mission-accept" onClick={() => void act('/missions/accept', { id: m.id }, 'Angenommen. Die Lichtsäulen zeigen Dir den Weg.', 'doing')}>{t('Annehmen')}</button>}</MissionCard>)}</ul>
         {next !== null && <button type="button" className={`${SMALL} mt-2`} onClick={() => void load(next)}>{t('Mehr zeigen')}</button>}
       </>}
       {view === 'doing' && <ul className={grid}>{!doing.length && none('Du hast noch keinen Auftrag angenommen.')}

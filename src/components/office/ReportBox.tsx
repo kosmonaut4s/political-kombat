@@ -12,7 +12,6 @@ interface Account { nick: string; account: { balance: number; gift: number; xp: 
 export function ReportBox({ token }: { token: string }) {
   const t = useT(), [all, setAll] = useState<Report[] | null>(null), [msg, setMsg] = useState(''), [sure, setSure] = useState(''), [notes, setNotes] = useState<Record<string, string>>({}), [nick, setNick] = useState(''), [account, setAccount] = useState<Account | null>(null);
   const load = useCallback(async () => { const r = await readReports(token); if (r.ok) setAll(r.value.reports); else setMsg(wrong(r)); }, [token]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
   const done = async (r: { ok: true } | Refusal, text: string) => { setMsg(r.ok ? t(text) : wrong(r)); await load(); };
   const look = async (name: string, before?: number) => {

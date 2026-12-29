@@ -22,15 +22,16 @@ export const SIGN = 1.3;
 const round = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A name as a neon sign. Its size is that at the largest distance; nearer it is drawn smaller. */
-export function sign(text: string, color: string): Sprite {
+export function sign(text: string, color: string, below?: string): Sprite {
   const el = document.createElement('canvas'), c = el.getContext('2d')!, font = "italic 800 88px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-  Object.assign(c, { font, letterSpacing: '5px' }); el.width = Math.ceil(c.measureText(text).width) + 72; el.height = 144; // which forgets all of it again
+  Object.assign(c, { font, letterSpacing: '5px' }); const wide = c.measureText(text).width, small = font.replace('88px', '46px'); c.font = small; el.width = Math.ceil(Math.max(wide, below ? c.measureText(below).width : 0)) + 72; el.height = below ? 200 : 144; // which forgets all of it again
   Object.assign(c, { font, letterSpacing: '5px', textAlign: 'center', textBaseline: 'middle', lineJoin: 'round', shadowColor: color, shadowBlur: 30, strokeStyle: '#0a0b12', lineWidth: 16, fillStyle: '#eef2ff' });
   // the glow lies around a dark edge: without it the bloom makes one bright spot of all letters
   for (let i = 0; i < 3; i++) c.strokeText(text, el.width / 2, 76);
   c.shadowBlur = 0; c.fillText(text, el.width / 2, 76);
+  if (below) { c.font = small; c.lineWidth = 12; c.fillStyle = '#ffd76a'; c.strokeText(below, el.width / 2, 162); c.fillText(below, el.width / 2, 162); }
   const map = new CanvasTexture(el), s = new Sprite(new SpriteMaterial({ map, depthWrite: false, fog: false, transparent: true }));
-  map.colorSpace = SRGBColorSpace; s.center.set(0.5, 0); s.userData.wide = el.width / el.height;
+  map.colorSpace = SRGBColorSpace; s.center.set(0.5, 0); s.userData.wide = el.width / el.height; s.userData.high = el.height / 144;
   return s;
 }
 

@@ -16,7 +16,7 @@ export type Tab = (typeof TABS)[number][0];
 
 /** Everything about credits and other players at one counter; in the city as a window, from the menus as a page. */
 export function Office({ tab, onTab, city }: { tab: Tab; onTab(tab: Tab): void; city?: City }) {
-  const t = useT(), go = useNavigate(), desk = useDesk(), { live, wallet } = useEconomy(), credits = useWallet((s) => s.credits), known = useProfile((s) => !!s.token && !s.problem), { say } = desk;
+  const t = useT(), go = useNavigate(), desk = useDesk(), { live, wallet } = useEconomy(), credits = useWallet((s) => s.credits), known = useProfile((s) => !!s.nick && !s.problem), { say } = desk;
   useEffect(() => { void refresh(); }, []);
   return (
     <div data-testid="office" data-live={live}>
@@ -25,7 +25,7 @@ export function Office({ tab, onTab, city }: { tab: Tab; onTab(tab: Tab): void; 
         <p className="label text-gold tabular-nums" data-testid="office-credits">{t('{n} Credits', { n: credits })}{live && wallet && <span className="text-mute"> · {t('Stufe {level}', { level: wallet.level })}</span>}</p>
       </div>
       {/* stays in sight however far down the button was */}
-      <p className={`sticky -top-4 z-10 my-2 px-3 py-1.5 sm:-top-5 ${desk.said || desk.busy ? 'bg-[#1b1f28] text-gold' : 'invisible'}`} role="status" data-testid="office-said">{desk.busy ? t('Einen Moment, bitte …') : desk.said || '…'}</p>
+      <div className="sticky -top-4 z-10 mb-3 sm:-top-5" role="status" data-testid="office-said">{(desk.said || desk.busy) && <p className="mt-3 bg-[#1b1f28] px-3 py-1.5 text-gold">{desk.busy ? t('Einen Moment, bitte …') : desk.said}</p>}</div>
       {live ? tab === 'shop' ? <ShopTab desk={desk} /> : tab === 'market' ? <MarketTab desk={desk} /> : tab === 'missions' ? <MissionsTab desk={desk} city={city} /> : tab === 'week' ? <WeekTab desk={desk} /> : <AccountTab desk={desk} city={city} />
         : <div className="max-w-xl" data-testid="office-closed">
           <p className="title text-2xl">{t(known ? 'Der Schalter ist gerade nicht besetzt' : 'Ohne Profil kein Schalter')}</p>

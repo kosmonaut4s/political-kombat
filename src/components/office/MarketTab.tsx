@@ -22,7 +22,6 @@ export function MarketTab({ desk }: { desk: Desk }) {
     if (!r.ok) { say(wrong(r)); setOffers((o) => o ?? []); return; }
     setOffers((o) => (page && o ? [...o, ...r.value.offers.filter((e) => !o.some((x) => x.id === e.id))] : r.value.offers)); setNext(r.value.next);
   }, [kind, item, sort, say]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
   const shown = (offers ?? []).filter((o) => !word || t(nameOf(items, o.item)).toLowerCase().includes(word)), free = things.filter((o) => !o.bound && items.find((i) => i.id === o.item)?.trade), what = items.find((i) => i.id === sell?.item);
   const again = async () => { await Promise.all([load(), loadShop()]); };

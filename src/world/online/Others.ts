@@ -11,7 +11,9 @@ import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId } from '@/game/rendering/quality';
 import { useStyle } from '@/store/style';
+import { tr } from '@/i18n';
 import { Walker } from '../actor/Walker';
+import { TITLES, withWorn, type Worn, wornOf } from '../actor/wear';
 import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
@@ -39,8 +41,8 @@ const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
 interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
 /** The style goes with the look: both together are what somebody fights with. */
-const lookOf = (a: StoryAvatar) => JSON.stringify({ ...a, style: useStyle.getState().style });
-const card = (a: StoryAvatar, nick: string) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a), build: buildWord(__APP_VERSION__) });
+const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
+const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
 /** Milliseconds a challenge can be accepted; the server waits just as long. */
 const ASKS = 20_000;
 
@@ -90,11 +92,14 @@ export class Others implements Extra {
   /** The login of the profile, or null after it has ended. */
   sign(token: string | null) { this.token = token; this.link?.sign(token); }
   follow(friend: string): boolean { return this.link?.follow(friend) ?? false; }
-  dress(me: StoryAvatar) { this.me = me; this.link?.dress(card(me, this.nick)); }
+  dress(me: StoryAvatar) { this.me = me; this.link?.dress(card(me, this.nick, this.worn)); }
+  private worn: Worn = {};
+  /** What the player has on of the things from the shop. */
+  wear(worn: Worn) { this.worn = worn; this.dress(this.me); }
   /** With the others, or alone: then nothing is sent and nobody sees one. */
   connect(on: boolean) {
     if (on === !!this.link || this.gone) return;
-    if (on) { this.link = new CityLink(this.url, card(this.me, this.nick), (m) => this.hear(m), this.token); return; }
+    if (on) { this.link = new CityLink(this.url, card(this.me, this.nick, this.worn), (m) => this.hear(m), this.token); return; }
     this.link!.close(); this.link = null; this.hear(null);
   }
 
@@ -108,10 +113,9 @@ export class Others implements Extra {
   }
   /** Everybody within so many metres, the nearest first. */
   around(r: number): { id: number; name: string }[] { return [...this.all.values()].filter((o) => o.d < r).sort((a, b) => a.d - b.d).map(({ id, name }) => ({ id, name })); }
-  has(name: string): boolean { return [...this.all.values()].some((o) => o.name.toLowerCase() === name.toLowerCase()); }
   mute(id: number) { const o = this.all.get(id); if (!o) return; Others.muted.add(o.name + o.look); this.leave(o); }
   /** Asks for a fight, or takes up the question of somebody else. */
-  ask(id: number, say: 'ask' | 'yes') { this.transport.reset(); this.asked = null; this.link?.send({ t: 'duel', to: id, say, look: lookOf(this.me) }); }
+  ask(id: number, say: 'ask' | 'yes') { this.transport.reset(); this.asked = null; this.link?.send({ t: 'duel', to: id, say, look: lookOf(this.me, {}) }); }
   /** The fight is over or has been left. */
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
@@ -179,7 +183,7 @@ export class Others implements Extra {
       const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
       if (o.lent && o.lent.kind !== ride) { o.lent.end(); o.lent = null; }
       if (!on) continue;
-      o.sign.position.set(at.x, at.y + (flies ? 2.4 : view.height + 0.2), at.z); o.sign.scale.set(SIGN * k * (o.sign.userData.wide as number), SIGN * k, 1);
+      o.sign.position.set(at.x, at.y + (flies ? 2.4 : view.height + 0.2), at.z); { const high = SIGN * k * (o.sign.userData.high as number); o.sign.scale.set(high * (o.sign.userData.wide as number), high, 1); }
       if (flies) continue;
       if (ride) o.lent ??= this.view?.props?.lend(ride) ?? null;
       o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true, at.ride ? { clip: at.ride, frame: 0 } : this.does(o, now), true);
@@ -276,8 +280,8 @@ export class Others implements Extra {
       const c = configOf(look), v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality), wanted = () => !this.gone && this.all.get(o.id) === o && o.look === look;
       if (wanted()) await gr.upload(v.model.textures);
       if (!wanted()) { v.dispose(); return; }
-      const w = o.walker = new Walker(v).addTo(root), lift = v.group.parent!;
-      o.sign = sign(o.name, c.accent); o.sign.visible = lift.visible = false; root.add(o.sign);
+      const worn = wornOf(look), w = o.walker = new Walker(v).wear(worn).addTo(root), lift = v.group.parent!;
+      o.sign = sign(o.name, c.accent, worn.title && tr(TITLES[worn.title])); o.sign.visible = lift.visible = false; root.add(o.sign);
       // the city puts its light on a figure with the next picture, and only then it is known what the graphics chip has to get ready
       await new Promise((yes) => requestAnimationFrame(() => requestAnimationFrame(yes)));
       if (o.walker === w) await warm(gr, lift);

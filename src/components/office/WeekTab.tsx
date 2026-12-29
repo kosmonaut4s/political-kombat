@@ -19,7 +19,6 @@ function Challenge({ w, desk, onDone }: { w: Week; desk: Desk; onDone(): void })
 export function WeekTab({ desk }: { desk: Desk }) {
   const t = useT(), { say } = desk, [all, setAll] = useState<{ now: Week; last: Week } | null>(null);
   const load = useCallback(async () => { const r = await read<{ now: Week; last: Week }>('/events'); if (r.ok) setAll(r.value); else say(wrong(r)); }, [say]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
   if (!all) return <p className="text-mute" data-testid="office-week">{t('Wird geladen …')}</p>;
   const { now, last } = all, open = !last.taken && last.done >= last.goal && last.mine >= last.least;

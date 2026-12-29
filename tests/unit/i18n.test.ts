@@ -13,6 +13,7 @@ import { defaultSettings, sanitizeSettings } from '@/store/settings';
 import { RESULTS } from '@/world/cinema/results';
 import { ARRIVAL, FINALE, meeting, SIGHTS } from '@/world/cinema/scenes';
 import { NEWS } from '@/world/city/news';
+import { EMOTES, EXTRAS, TITLES } from '@/world/actor/wear';
 import { heat, JOBS } from '@/world/guide/jobs';
 import { BOARDS } from '@/world/city/places';
 import { FILES, HELP } from '@/world/guide/guide';
@@ -92,6 +93,7 @@ describe('English coverage of the game data', () => {
     check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id))].flatMap((s) => s.text));
     check('result', Object.values(RESULTS).flatMap((r) => [r.won, r.lost]));
     check('board', BOARDS.flatMap((b) => [b.title, b.text]));
+    check('wear', [...EMOTES.map((e) => e.name), ...Object.values(EXTRAS).map((e) => e.name), ...Object.values(TITLES)]);
     check('job', [...Object.values(JOBS).flatMap((j) => [j.name, j.say]), ...[5, 10, 40, 90].map(heat)]);
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
   });

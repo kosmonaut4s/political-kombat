@@ -9,7 +9,9 @@ import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
+import type { Play } from '@/game/animation/Animator';
 import { Walker } from './actor/Walker';
+import type { Worn } from './actor/wear';
 import { WorldCamera } from './camera/WorldCamera';
 import { chunkOf, keyOf, type Thing } from './core/chunk';
 import { fly, land, standing } from './core/fly';
@@ -18,7 +20,7 @@ import { createMover, floor, type Mover, SPEED, STEP_SECONDS } from './core/move
 import { Trace } from './core/Trace';
 import { type Command, WorldInput } from './input/WorldInput';
 import type { Crowd, Person, Stage } from './people/crowd';
-import { CitySound, type Fleet } from './sound/CitySound';
+import { CitySound, type Fleet, type Vehicle } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
 import type { Brawl } from './fight/Brawl';
@@ -44,6 +46,8 @@ export interface View extends Keeper {
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
+  /** trams and boats, for the sound */
+  readonly vehicles?: readonly Vehicle[];
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
   readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
   /** others are here as well, and the time is the same for all of them */
@@ -153,7 +157,8 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null });
+    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => view.vehicles ?? [], ride: () => { const { seat } = this; return seat && seat.kind !== 'bench' ? { kind: seat.kind, speed: seat.speed } : null; } });
+    this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.view, this.sound], this.view.sight[gr.quality.id]);
   }
@@ -216,11 +221,18 @@ export class WorldSession {
     if (wanted()) await this.gr.upload(v.model.textures);
     if (!wanted()) { v.dispose(); return false; }
     const old = this.walker;
-    this.figure(false); this.walker = new Walker(v).addTo(this.view.world);
+    this.figure(false); this.walker = new Walker(v).wear(this.worn).addTo(this.view.world);
     // the city only looks for new figures to light when it sees another number of them than before
     this.advance(0); old.dispose(); pruneModels([]);
     return true;
   }
+  private worn: Worn = {};
+  /** The things from the shop that the player has on. */
+  wear(worn: Worn) { this.worn = worn; this.walker.wear(worn); }
+  private mime: { clip: string; t: number; seconds: number } | null = null;
+  /** The player waves, dances and so on, until they go on or it is over. */
+  emote(clip: string, seconds: number) { this.mime = { clip, t: 0, seconds }; }
+  get gesture(): Play | null { return this.mime && { clip: this.mime.clip, frame: this.mime.t * 60 }; }
   get seated(): Seat | null { return this.seat?.kind ?? null; }
   /** Sits down on a bench, or gets on something. */
   sit({ kind, x, y, z, turn }: Place): boolean {
@@ -246,7 +258,7 @@ export class WorldSession {
   hurry() { this.input?.toggleRun(); }
   get thumb(): WorldInput['thumb'] { return this.input?.thumb ?? { walk: null, hurry: false }; }
   give(c: Command) { this.input?.give(c); }
-  quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; }
+  quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
 
   private command(c: Exclude<Command, 'jump'>) {
     if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.cab?.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
@@ -327,7 +339,8 @@ export class WorldSession {
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
     if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25), !!this.seat || undefined);
+    if (this.mime && ((this.mime.t += dt) > this.mime.seconds || speed > 0.25 || !m.grounded || this.seat || this.brawl?.active)) this.mime = null;
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
     if (this.seat && this.seat.kind !== 'bench') this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o));
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);

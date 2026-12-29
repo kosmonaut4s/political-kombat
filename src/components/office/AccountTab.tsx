@@ -24,7 +24,6 @@ export function AccountTab({ desk, city }: { desk: Desk; city?: City }) {
   const t = useT(), { wallet: w } = useEconomy(), { say } = desk, [list, setList] = useState<Entry[]>([]), [next, setNext] = useState<number | null>(null), [hidden, setHidden] = useState<{ nick: string }[]>([]), [friend, setFriend] = useState(''), [report, setReport] = useState(0), [near, setNear] = useState(() => city?.near() ?? []);
   const load = useCallback(async (before?: number) => { const r = await read<{ list: Entry[]; next: number | null }>(`/wallet/history${before ? `?before=${before}` : ''}`); if (!r.ok) { say(wrong(r)); return; } setList((l) => (before ? [...l, ...r.value.list] : r.value.list)); setNext(r.value.next); }, [say]);
   const look = useCallback(async () => { const r = await read<{ hidden: { nick: string }[] }>('/community/hidden'); if (r.ok) setHidden(r.value.hidden); }, []);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); void look(); }, [load, look]);
   if (!w) return null;
   const base = 100 * (w.level - 1) ** 2;
