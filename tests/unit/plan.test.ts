@@ -82,12 +82,12 @@ describe('names on the large map', () => {
   });
 });
 
-it('has every famous place inside the plan, in English too, and the memorial without any show', () => {
+it('has every famous place inside the plan, in English too, and the memorials without any show', () => {
   for (const m of MARKS) {
     expect(m.x > area.x0 && m.x < area.x1 && m.z > area.z0 && m.z < area.z1, m.id).toBe(true);
     expect(translate(m.text, 'en'), m.id).not.toBe(m.text); expect(m.icon).toMatch(/^M/);
   }
-  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial']);
+  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial', 'bebelplatz', 'wache']);
 });
 
 describe('the opponents on the large map', () => {

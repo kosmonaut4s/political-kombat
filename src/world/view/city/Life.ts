@@ -2,7 +2,7 @@ import { Group, type Object3D } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../city/format';
-import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
+import { toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { STALLS } from '../../city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
@@ -34,7 +34,7 @@ export class Haunts implements Terrain, Woods {
   }
   /** Nothing stands within `r` metres, and nobody is to be left in peace here. */
   private open(x: number, z: number, r: number): boolean {
-    const h = this.height(x, z); if (h === null || toMemorial(x, z) < QUIET || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet) return false;
+    const h = this.height(x, z); if (h === null || toMemorial(x, z) < QUIET || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 0) return false;
     let free = true; this.ground.near(x, z, r, (s) => { if (s.base < h + 2.4 && s.top > h + 0.12) free = false; });
     return free;
   }

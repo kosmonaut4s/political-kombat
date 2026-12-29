@@ -1,13 +1,14 @@
 import { STAGE_HALF } from '@/game/combat/constants';
 import { MEMORIAL } from '../city/format';
+import { toStill } from '../city/places';
 import type { Ground } from '../core/Ground';
 
 /** A place for a fight: the middle of its stage on the ground. */
 export interface Spot { x: number; y: number; z: number; /** direction of the +x of the fight, as in three's rotation.y */ yaw: number; tilt: number }
 
-/** Metres round the memorial in which nobody fights. */
+/** Metres round the memorial in which nobody fights; the other quiet places have their own, see STILL. */
 const CALM = 60;
-export const nearMemorial = (x: number, z: number, more = 0): boolean => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)) < CALM + more;
+export const nearMemorial = (x: number, z: number, more = 0): boolean => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)) < CALM + more || toStill(x, z) < more;
 
 /** Metres from the player, and the middles that are tried at that distance; directions of the fight. */
 const RINGS = [[0, 1], [2, 6], [4, 8], [6, 12]] as const, TURNS = 16;

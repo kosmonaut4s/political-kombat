@@ -26,7 +26,7 @@ const VERT = /* glsl */`
   float wide = aWall.y * 0.01, bay = f.x * mix( 0.88, 1.18, b ), n = max( 1.0, floor( wide / bay + 0.4 ) ), k = wide / n;
   vGrid = vec4( k, f.y * mix( 0.95, 1.06, a ), min( f.z * mix( 0.88, 1.14, c ), k - ( look == ${LOOK.glass} ? 0.07 : 0.5 ) ) * 0.5, f.w * 0.5 );
   vWall = vec4( wide, aWall.z * 0.01, float( bits >> 4 ) * 0.1, g.w );
-  vHouse = vec4( a, b, aHouse.y * 0.01, look == ${LOOK.palace} ? ${LOOK.state}.0 : aHouse.w ); vForm = vec3( g.x * mix( 0.94, 1.06, b ), g.yz ); vBits = bits & 15;
+  vHouse = vec4( a, b, aHouse.y * 0.01, look >= ${LOOK.palace} ? ${LOOK.state}.0 : aHouse.w ); vForm = vec3( g.x * mix( 0.94, 1.06, b ), g.yz ); vBits = bits & 15;
   // four more numbers of the house from 0 to 1, which have nothing to do with a, b and c
   uint r = uint( s ) * 2654435761u; r ^= r >> 15; r *= 2246822519u; r ^= r >> 13; r *= 3266489917u; r ^= r >> 16;
   vRnd = vec4( r & 255u, ( r >> 8 ) & 255u, ( r >> 16 ) & 255u, r >> 24 ) / 255.0;

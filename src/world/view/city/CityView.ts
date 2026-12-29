@@ -4,6 +4,7 @@ import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/Plana
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
 import { MEMORIAL } from '../../city/format';
+import { toStill } from '../../city/places';
 import type { CityData } from '../../city/source';
 import { type Chunk, keyOf } from '../../core/chunk';
 import type { Stage } from '../../people/crowd';
@@ -93,7 +94,7 @@ export class CityView implements View {
     shared.uniforms.uTime.value = time;
     // the air glows in another colour on every side of the city
     lens.getWorldDirection(this.ahead); hazeOf(this.ahead.x, this.ahead.z, this.fog.color);
-    const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - MathUtils.smoothstep(away, 20, 90);
+    const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - Math.min(MathUtils.smoothstep(away, 20, 90), MathUtils.smoothstep(toStill(x, z), -10, 25));
     // the shadows follow by whole points of their map, across the light: with any other step every edge swims and patterns crawl over the ground while somebody walks
     const point = (2 * SHADE) / moon.shadow.mapSize.x, rest = (axis: Vector3) => { const v = x * axis.x + floor * axis.y + z * axis.z; return Math.round(v / point) * point - v; };
     moon.target.position.set(x, floor, z).addScaledVector(ACROSS, rest(ACROSS)).addScaledVector(UPWARD, rest(UPWARD)); moon.position.copy(moon.target.position).add(MOON);

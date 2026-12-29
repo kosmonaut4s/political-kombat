@@ -122,7 +122,7 @@ describe('assets', () => {
     // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
     expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
     // the city is only loaded by whoever goes there, piece by piece around the player
-    expect(size(files.filter(cityAsset))).toBeLessThan(7);
+    expect(size(files.filter(cityAsset))).toBeLessThan(12);
     // and so are those who walk there, on low levels only the first few
     expect(size(files.filter(peopleAsset))).toBeLessThan(7);
     // of the finished heroes only the one is loaded that somebody has chosen; their faces, some 60 kB each, come with the choice.

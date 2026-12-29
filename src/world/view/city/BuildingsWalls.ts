@@ -33,6 +33,11 @@ const TONES: Record<keyof typeof LOOK, Eight> = {
   // sheds and plant: concrete, grey render, zinc sheet, green sheet, bricks, rusty sheet, cream render, blue sheet
   plain: ['#5d6066', '#6d6a64', '#737a82', '#3f5a4c', '#7c4a3a', '#7a4f36', '#8d856f', '#48607a'],
   memorial: ['#4a4c50', '#505257', '#45474b', '#4d4f53', '#4a4c50', '#505257', '#45474b', '#4d4f53'], canopy: ['#3a3f4a', '#3a3f4a', '#343945', '#404552', '#3a3f4a', '#3a3f4a', '#343945', '#404552'],
+  // the baroque city: render in yellow, old rose, pale green, white, ochre, pink, apricot and grey-blue
+  baroque: ['#e2c36c', '#d99a90', '#b9c69a', '#ece4cf', '#d8a94a', '#dda3a0', '#e3b888', '#a9b8c6'],
+  // pale stone, a little yellow or grey, and a red sandstone
+  museum: ['#e0d3b4', '#cfc6b2', '#e6dcc2', '#bdb6a6', '#d8c496', '#c9c3b8', '#c08e70', '#ece6d6'],
+  church: ['#d6cdb8', '#c4bda9', '#dfd6c0', '#b8b0a0', '#d6cdb8', '#c4bda9', '#dfd6c0', '#b8b0a0'],
   palace: ['#b5a58a', '#b5a58a', '#b5a58a', '#b5a58a', '#b5a58a', '#b5a58a', '#b5a58a', '#b5a58a'],
 };
 
@@ -42,7 +47,7 @@ uniform vec3 uTones[ ${Object.keys(LOOK).length * 8} ];
 /** The colour of a house. own are the three numbers of the house that the old code uses, rnd four more, all from 0 to 1. */
 vec3 wlTone( int look, vec3 own, vec4 rnd ) {
   // the memorial, the roofs on posts and the parliament keep the colour they had. Every other house has one of the eight colours of its look, no two quite the same, and one that nobody has painted for long is darker.
-  bool kept = look >= ${LOOK.memorial};
+  bool kept = look >= ${LOOK.memorial} && look <= ${LOOK.palace};
   return uTones[ look * 8 + ( kept ? int( own.x * 3.999 ) : int( rnd.x * 7.999 ) ) ] * ( kept ? vec3( look == ${LOOK.memorial} ? 1.0 : mix( 0.42, 0.62, own.z ) ) : ( 0.93 + 0.14 * rnd.wyz ) * mix( 0.46, 0.36, rnd.z ) );
 }`;
 
@@ -183,6 +188,6 @@ void wlPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {}`
 /** The grading of the night (PostPipeline) makes a dark colour far stronger than it was mixed: what lies between its channels comes out more than twice as wide. So paint is mixed little more than half as strong as it is named above. */
 const paint = (hex: string): Color => { const c = new Color(hex), y = (0.3 * c.r + 0.5 * c.g + 0.2 * c.b) ** 0.4; return c.setRGB(c.r ** 0.6 * y, c.g ** 0.6 * y, c.b ** 0.6 * y); };
 /** The uniforms of this file. A picture among them is disposed of with the houses. The function may take the Shared of the city as its argument. */
-export const wlUniforms = (): Uniforms => ({ uTones: { value: (Object.keys(LOOK) as (keyof typeof LOOK)[]).flatMap((k) => TONES[k].map((c) => (LOOK[k] < LOOK.memorial ? paint(c) : new Color(c)))) } });
+export const wlUniforms = (): Uniforms => ({ uTones: { value: (Object.keys(LOOK) as (keyof typeof LOOK)[]).flatMap((k) => TONES[k].map((c) => (LOOK[k] < LOOK.memorial || LOOK[k] > LOOK.palace ? paint(c) : new Color(c)))) } });
 /** What this file adds to the shapes of the houses: more blind walls, boxes in front of walls. See Extra. */
 export const wlExtra: Extra = {};

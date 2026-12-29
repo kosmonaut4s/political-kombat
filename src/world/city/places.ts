@@ -31,15 +31,26 @@ export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 3
 export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** Roofs of the official data in whose place we have models of our own: the middle of each. */
 export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
+/** Churches and two more memorials: nobody shines, advertises, is loud or fights within `r` metres. The New Guard House, the memorial of the burning of the books, both domes and their churches, St. Hedwig, Friedrichswerder and the cathedral. */
+export const STILL: readonly { x: number; z: number; r: number }[] = [
+  { x: 1132, z: 152, r: 44 }, { x: 1020, z: 300, r: 30 }, { x: 893, z: 533, r: 38 }, { x: 911, z: 718, r: 38 }, { x: 1082, z: 386, r: 34 }, { x: 1261, z: 375, r: 36 }, { x: 1505, z: 26, r: 75 },
+];
+/** Metres to the nearest of them, less than 0 inside. */
+export const toStill = (x: number, z: number): number => STILL.reduce((d, s) => Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r), Infinity);
 export const CITY_START = { x: -22, z: 296, heading: GATE.turn - Math.PI };
 
-/** Boards beside famous places: x, z, where the writing looks to, title and text. */
-export const BOARDS: readonly { id: string; x: number; z: number; turn: number; title: string; text: string }[] = [
+/** Boards beside famous places: x, z, where the writing looks to, title and text. `calm`: a memorial, whose board does not shine and has no film. */
+export const BOARDS: readonly { id: string; x: number; z: number; turn: number; title: string; text: string; calm?: true }[] = [
   { id: 'gate', x: -34, z: 288.5, turn: 1.15, title: 'Brandenburger Tor', text: 'Erbaut 1788 bis 1791 von Carl Gotthard Langhans. Obendrauf die Quadriga, heute mit eigenem Stromanschluss.' },
   { id: 'reichstag', x: -262, z: 58, turn: -1.6, title: 'Reichstagsgebäude', text: 'Sitz des Deutschen Bundestages. Die Kuppel leuchtet, solange drinnen jemand redet. Also immer.' },
   { id: 'kanzleramt', x: -545, z: -140, turn: 1.57, title: 'Bundeskanzleramt', text: 'Hier wird regiert, vertagt und Kaffee gekocht.' },
   { id: 'potsdamer', x: -190, z: 1030, turn: 2.2, title: 'Potsdamer Platz', text: 'Einst der verkehrsreichste Platz Europas, dann Mauerstreifen, dann Baustelle, jetzt Zukunft.' },
-  { id: 'memorial', x: -118, z: 478, turn: Math.PI, title: 'Denkmal für die ermordeten Juden Europas', text: 'Entworfen von Peter Eisenman, eröffnet 2005. 2.711 Stelen erinnern an sechs Millionen ermordete Menschen. Ein Ort der Stille.' },
+  { id: 'memorial', calm: true, x: -118, z: 478, turn: Math.PI, title: 'Denkmal für die ermordeten Juden Europas', text: 'Entworfen von Peter Eisenman, eröffnet 2005. 2.711 Stelen erinnern an sechs Millionen ermordete Menschen. Ein Ort der Stille.' },
+  { id: 'friedrichstrasse', x: 649, z: -30, turn: 0, title: 'Bahnhof Friedrichstraße', text: 'Früher Grenzbahnhof mit Tränen zum Abschied, heute Umsteigebahnhof mit Tränen wegen der Anschlüsse.' },
+  { id: 'gendarmenmarkt', x: 938, z: 634, turn: Math.PI / 2, title: 'Gendarmenmarkt', text: 'Zwei Dome, ein Konzerthaus und fast keine Baustelle. Für Berliner Verhältnisse verdächtig fertig.' },
+  { id: 'museumsinsel', x: 1366, z: 88, turn: 0, title: 'Museumsinsel', text: 'Fünf Museen auf einer Insel, seit 1999 Welterbe. Saniert wird voraussichtlich, bis auch die Baugerüste ausgestellt werden.' },
+  { id: 'bebelplatz', calm: true, x: 1008, z: 285, turn: Math.PI, title: 'Bebelplatz', text: 'Hier verbrannten Nationalsozialisten am 10. Mai 1933 die Bücher verfemter Autorinnen und Autoren. Unter einer Glasplatte erinnern leere Regale daran, geschaffen von Micha Ullman.' },
+  { id: 'wache', calm: true, x: 1124, z: 180, turn: 0, title: 'Neue Wache', text: 'Erbaut von Karl Friedrich Schinkel, seit 1993 zentrale Gedenkstätte für die Opfer von Krieg und Gewaltherrschaft. In der Mitte steht die Skulptur Mutter mit totem Sohn nach Käthe Kollwitz.' },
 ];
 /** Half the width and depth of a board, and its height. */
 export const BOARD = { w: 0.42, d: 0.08, h: 2.15 };

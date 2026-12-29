@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, CircleGeometry, DataTexture, Group, type IUniform, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, RGBAFormat, type ShaderMaterial, Vector3 } from 'three';
-import { PROP, SURF } from '../../city/format';
+import { AREA, PROP, SURF } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { groundMesh } from '../chunkMesh';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
@@ -9,8 +9,8 @@ import { fineTexture } from './StreetsTexture';
 
 /** Height of a railing and metres between its posts. */
 const RAIL = 1.05, POST = 1.6;
-/** The surveyed area, and metres from which on its border can be seen. */
-const AREA = { x0: -1000, z0: -500, x1: 500, z1: 1250 }, NEAR = 25;
+/** Metres from which on the border of the surveyed area can be seen. */
+const NEAR = 25;
 
 interface Piece { surf: DataTexture; ground: Mesh; water: Mesh | null; wall: Mesh | null }
 

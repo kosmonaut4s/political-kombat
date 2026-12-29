@@ -1,5 +1,5 @@
 import { MEMORIAL, SIGN, SURF, SURF_LAYERS, SURF_STEP } from '../city/format';
-import { WAR_MEMORIAL, WAR_PLAN } from '../city/places';
+import { toStill, WAR_MEMORIAL, WAR_PLAN } from '../city/places';
 import { STALLS } from '../city/stalls';
 import { CHUNK, type Chunk, chunkOf, type Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
@@ -84,7 +84,7 @@ export class Surroundings {
     for (const h of this.all) h.sum();
     this.roof = 0; this.head = ear + 0.5; this.ground.near(x, z, 0.05, this.covers);
     const memorial = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)), war = Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z);
-    this.calm = 1 - Math.min(rise(memorial, QUIET, QUIET + BACK), rise(war, WAR_PLAN.quiet, WAR_PLAN.quiet + BACK));
+    this.calm = 1 - Math.min(rise(memorial, QUIET, QUIET + BACK), rise(war, WAR_PLAN.quiet, WAR_PLAN.quiet + BACK), rise(toStill(x, z), 0, BACK));
   }
   private readonly covers = (s: Solid, e: { readonly d: number }): void => { if (e.d < 0 && s.base > this.head) this.roof = 1; };
 

@@ -1,16 +1,17 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { type Arrays, KIND, MEMORIAL, SIGN, SURF, WIDE } from '../../city/format';
-import { REICHSTAG, REPLACED, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
+import { REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import type { CityData } from '../../city/source';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 
-/** What a house is made of. The tables here and in BuildingsShader have one line for each. The palace is the Reichstag: for the shader a `state` with windows of its own. */
-export const LOOK = { old: 0, stone: 1, brick: 2, slab: 3, glass: 4, office: 5, state: 6, modern: 7, plain: 8, memorial: 9, canopy: 10, palace: 11 } as const;
+/** What a house is made of. The tables here and in BuildingsShader have one line for each. The palace is the Reichstag: for the shader a `state` with windows of its own, and so are the last three with colours of their own as well. */
+export const LOOK = { old: 0, stone: 1, brick: 2, slab: 3, glass: 4, office: 5, state: 6, modern: 7, plain: 8, memorial: 9, canopy: 10, palace: 11, baroque: 12, museum: 13, church: 14 } as const;
 export type Look = (typeof LOOK)[keyof typeof LOOK];
 /** For each look: width of a bay, height of a storey, width and height of a window; height of the ground floor, depth of the reveal, height of the sill, share of lit windows; more than 1: all of them, in the same warm light. */
 export const FORM: readonly (readonly [number, number, number, number, number, number, number, number])[] = [
   [2.7, 3.9, 1.2, 2.25, 4.6, 0.28, 0.75, 0.3], [3.1, 3.7, 1.55, 2.4, 4.8, 0.4, 0.55, 0.32], [2.5, 3.6, 1.4, 2.1, 4.8, 0.3, 0.7, 0.34], [3.4, 3, 2, 1.45, 3.9, 0.16, 0.9, 0.34], [1.5, 3.6, 1.42, 2.95, 4.9, 0.1, 0.32, 0.36],
   [2.7, 3.6, 2.15, 2.5, 4.7, 0.42, 0.5, 0.36], [3.9, 4.6, 1.6, 3, 5.2, 0.5, 0.8, 0.24], [3.6, 3.7, 3.05, 2.95, 4.6, 0.35, 0.35, 0.36], [6, 4.5, 2.2, 0.9, 4.2, 0.12, 2.6, 0.12], [9, 9, 0, 0, 9, 0, 0, 0], [1.5, 3.6, 1.42, 2.95, 4.9, 0.1, 0.32, 0.36], [6.2, 8.3, 2.5, 5.4, 6.2, 0.7, 1.4, 5],
+  [3.3, 5.3, 1.35, 3.3, 5, 0.32, 0.9, 0.42], [4.8, 7.2, 1.7, 4.4, 6.4, 0.6, 1.5, 0.2], [6, 12, 2, 8.4, 4.6, 0.7, 2.2, 0.6],
 ];
 /** Bits of a wall: it looks at a street, it has no windows, nothing around it may shine or advertise, it is an added part and not a wall at all. */
 export const FRONT = 1, BLIND = 2, QUIET = 4, PART = 8;
@@ -26,8 +27,22 @@ export const BULB = { red: 0, warm: 1, cyan: 2, pink: 3 } as const, BULB_SIZE = 
 const TENT = { x: -391, z: 1000, r: 72, high: 40 };
 
 /** Houses everybody knows: x, z and what they are made of. Red brick, glass, clay and glass, two of pale stone, and the two cubes above the station. */
-const KNOWN: readonly [number, number, Look][] = [[-287, 1110, LOOK.brick], [-280, 1032, LOOK.glass], [-257, 1147, LOOK.glass], [-198, 949, LOOK.stone], [-265, 947, LOOK.stone], [-204, 1138, LOOK.glass], [-218, 1014, LOOK.glass], [45, 392, LOOK.glass]];
+const KNOWN: readonly [number, number, Look][] = [[-287, 1110, LOOK.brick], [-280, 1032, LOOK.glass], [-257, 1147, LOOK.glass], [-198, 949, LOOK.stone], [-265, 947, LOOK.stone], [-204, 1138, LOOK.glass], [-218, 1014, LOOK.glass], [45, 392, LOOK.glass],
+  // Unter den Linden: the arsenal, five palaces, the opera, the old library, the university, the theatre and the opera in Behrenstraße
+  ...([[1229, 130], [1181, 259], [1224, 236], [1287, 232], [944, 256], [900, 257], [972, 307], [1075, 287], [1004, 108], [1139, 54], [1105, 23], [538, 342]] as const).map(([x, z]): [number, number, Look] => [x, z, LOOK.baroque]),
+  // the Museum Island, the concert hall, the state library and the guard house
+  ...([[1360, -17], [1294, -96], [1208, -193], [1108, -272], [1320, -184], [868, 622], [864, 115], [1132, 147]] as const).map(([x, z]): [number, number, Look] => [x, z, LOOK.museum]),
+  ...([[911, 532], [926, 716], [874, 535], [897, 719], [1084, 388], [1511, 26]] as const).map(([x, z]): [number, number, Look] => [x, z, LOOK.church]),
+  [1261, 375, LOOK.brick], [833, -168, LOOK.brick], [1231, -86, LOOK.modern], [750, -16, LOOK.office], [703, -197, LOOK.old]];
 
+/** East of the ministries: shops of glass and stone along Friedrichstraße, slabs in Leipziger Straße, brick and plaster north of the Spree, stone around Gendarmenmarkt. */
+function eastOf(kind: number, high: number, x: number, z: number, pick: (...l: [number, Look][]) => Look): Look {
+  if (kind === KIND.state || kind === KIND.culture) return pick([0.4, LOOK.state], [0.25, LOOK.baroque], [0.2, LOOK.modern], [0.1, LOOK.brick]);
+  if (z > 850) return high > 45 ? LOOK.slab : pick([0.3, LOOK.slab], [0.2, LOOK.glass], [0.2, LOOK.old], [0.12, LOOK.brick]);
+  if (z < -200) return pick([0.38, LOOK.brick], [0.34, LOOK.old], [0.1, LOOK.glass], [0.08, LOOK.stone]);
+  if (x < 800) return pick([0.34, LOOK.glass], [0.26, LOOK.stone], [0.14, LOOK.old], [0.08, LOOK.brick]);
+  return pick([0.28, LOOK.stone], [0.26, LOOK.old], [0.16, LOOK.baroque], [0.12, LOOK.glass], [0.08, LOOK.brick]);
+}
 /** The official data say what a house is for and not what it looks like, so the quarter decides: sandstone around the gate, slabs in Wilhelmstraße, glass at Potsdamer Platz. */
 function lookOf(kind: number, seed: number, high: number, x: number, z: number): Look {
   const r = ((seed * 40503) & 0xffff) / 65536, pick = (...l: [number, Look][]) => { let s = 0; for (const [p, k] of l) if (r < (s += p)) return k; return LOOK.office; };
@@ -37,6 +52,7 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
   if (Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < 20) return LOOK.state; // its terrace is of stone
   if (kind === KIND.other) return LOOK.plain;
   if (Math.hypot(x - REICHSTAG.x, z - REICHSTAG.z) < 20) return LOOK.palace;
+  if (x > 500) return eastOf(kind, high, x, z, pick);
   if (kind === KIND.state || kind === KIND.culture) return z < -20 && x < 120 ? LOOK.modern : LOOK.state;
   if (Math.hypot(x - TENT.x, z - TENT.z) < 105) return LOOK.glass;
   if (z > 860 && x < -60) return pick([0.42, LOOK.glass], [0.14, LOOK.brick], [0.18, LOOK.stone]);
@@ -47,7 +63,7 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
 }
 /** Metres to the memorial for the murdered Jews of Europe, 0 in it. */
 export const toMemorial = (x: number, z: number) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
-const quietAt = (x: number, z: number) => toMemorial(x, z) < 110 || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet;
+const quietAt = (x: number, z: number) => toMemorial(x, z) < 110 || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 4;
 /** Three numbers from 0 to 1 that make each house a little different, the same here and in the shader. */
 const traits = (seed: number) => [(seed & 31) / 31, ((seed >> 5) & 31) / 31, ((seed >> 10) & 31) / 31] as const;
 /** A number from 0 to 1 that is always the same for the same two. */

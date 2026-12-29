@@ -25,7 +25,13 @@ const FIELD = 'DEBE00YYGu00005X';
 /** Hotel Adlon was measured with half of its height: edge of the roof and its top, metres above the ground, and how far the slope between them goes back. */
 const ADLON = { id: 'DEBE01YYK00006ot', eaves: 22, top: 27, back: 3.2 };
 const toMemorial = (x, z) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
-const QUIET = /botschaft|ministerium|bundes|landtag|abgeordnetenhaus|bundesrat|\bdom\b|kirche|kathedrale|gedenk|denkmal|synagoge|vertretung/i;
+const QUIET = /botschaft|ministerium|bundes|landtag|abgeordnetenhaus|bundesrat|\bdom\b|kirche|kathedrale|gedenk|denkmal|synagoge|vertretung|wache|museum|konzerthaus|zeughaus|universität zu|staatsoper|komische oper|staatsbibliothek/i;
+/** Houses whose middle lies behind the border, but which everybody sees from inside: the cathedral, the Humboldt Forum and the school beside it. */
+const BEYOND = new Set(['DEBE01YYK000000D', 'DEBE01AL5N30002e', 'DEBE01YYK000060j']);
+/** Metres: how high the Spree stands, and where the bed of all water is measured from. Fixed, so that the pieces that are there keep their names when the city grows. */
+const SPREE = -2.5899999141693115, BED = -2.4800000190734863;
+/** A porch that was measured with 71 m. */
+const WRONG = 'DEBE01YYK0001z6K';
 
 // ------------------------------------------------------------------ sources
 const LAYERS = {
@@ -138,7 +144,7 @@ function* readBuildings(file) {
     if (!parts.length) continue;
     const code = block.match(/<bldg:function>([^<]*)</)?.[1] ?? '', name = block.match(/<gml:name>([^<]*)</)?.[1] ?? '', all = parts.flatMap((p) => p.Ground.map((g) => g[0])).flat();
     const x = all.reduce((s, p) => s + p[0], 0) / all.length, z = all.reduce((s, p) => s + p[2], 0) / all.length;
-    if (x < AREA.x0 || z < AREA.z0 || x >= AREA.x1 || z >= AREA.z1) continue;
+    if (id === WRONG || x < AREA.x0 || z < AREA.z0 || (x >= AREA.x1 && !BEYOND.has(id)) || z >= AREA.z1) continue;
     yield { id, code, name, x, z, parts, kind: kindOf(code, x, z) };
   }
 }
@@ -165,7 +171,7 @@ const stand = new Float32Array(whole.w * whole.h), level = new Map();
   const { w, h } = whole, dry = whole.mask(), bridge = [];
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { stand[k] = raw(EAST + whole.x + i, NORTH - whole.z - j - 1); dry[k] = inWater[k] ? 0 : 1; if (inWater[k] && onDeck[k]) bridge.push(k); }
   flatten(whole, stand, onStreet, whole.fill(whole.mask(), park), inWater, whole.fill(whole.mask(), found.filter(firm).flatMap(outline)));
-  const sorted = Array.from(stand.filter((_, k) => inWater[k] && !onDeck[k])).sort((a, b) => a - b); level.set('all', sorted[Math.floor(sorted.length / 2)]);
+  level.set('all', BED);
   const natural = stand.slice();
   for (let j = 2; j < h - 2; j++) for (let i = 2; i < w - 2; i++) { // a bank is as high as the ground behind it
     const k = j * w + i; if (!dry[k]) continue;
@@ -204,7 +210,7 @@ for (let k = 0; k < pool.length; k++) if (inWater[k] && !pool[k]) {
     for (const p of [q - 1, q + 1, q - whole.w, q + whole.w]) if (inWater[p]) { if (!pool[p]) { pool[p] = n; open.push(p); } } else if (p >= 0 && p < stand.length) banks.push(stand[p]);
   }
   const part = (l, t) => (l.length ? l.sort((a, b) => a - b)[Math.floor((l.length - 1) * t)] : Infinity);
-  levels.push(Math.min(part(surface, 0.5), part(banks, 0.05) - 0.15));
+  levels.push(surface.length > 2e4 ? SPREE : Math.min(part(surface, 0.5), part(banks, 0.05) - 0.15));
 }
 const waterAt = (x, z) => levels[whole.at(pool, x, z)] || level.get('all');
 const side = CHUNK / CELLS, node = (x, z) => (whole.at(stand, x - 0.5, z - 0.5) + whole.at(stand, x + 0.5, z - 0.5) + whole.at(stand, x - 0.5, z + 0.5) + whole.at(stand, x + 0.5, z + 0.5)) / 4;
@@ -220,7 +226,7 @@ for (let cz = chunkOf(AREA.z0); cz * CHUNK < AREA.z1; cz++) for (let cx = chunkO
   cx, cz, pos: new List(Int16Array), u: new List(Uint16Array), b: new List(Uint16Array), n: new List(Int8Array), idx: [], kind: new List(Uint8Array), code: new List(Uint16Array), base: new List(Int16Array), top: new List(Int16Array), seed: new List(Uint16Array),
   ring: new List(Int16Array), ringEnd: new List(Uint32Array), solidBase: new List(Int16Array), solidTop: new List(Int16Array), solidKind: new List(Uint8Array), trees: new List(Int16Array), lamps: new List(Int16Array), props: new List(Int16Array), signs: new List(Int16Array), skirts: new List(Int16Array), far: [], light: [],
 });
-const at = (x, z) => chunks.get(`${chunkOf(x)}_${chunkOf(z)}`);
+const at = (x, z) => chunks.get(`${chunkOf(x)}_${chunkOf(z)}`), home = (x, z) => at(Math.min(x, AREA.x1 - 1), z);
 function solid(ring, base, top, kind) {
   const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
   for (let cx = chunkOf(Math.min(...xs)); cx <= chunkOf(Math.max(...xs)); cx++) for (let cz = chunkOf(Math.min(...zs)); cz <= chunkOf(Math.max(...zs)); cz++) {
@@ -235,7 +241,7 @@ function building({ id, code, name, x, z, parts, kind, step = 0 }) {
   for (const p of parts) for (const g of p.Ground) plan.push({ rings: g.map((r) => r.map((q) => [q[0], q[2]])), high: Math.max(...p.Roof.flatMap((f) => f[0].map((q) => q[1]))) - g[0][0][1], kind });
   if (REPLACED.has(id)) { originals[id] = parts; return; }
   if (id === FIELD) return;
-  const c = at(x, z), ox = c.cx * CHUNK, oz = c.cz * CHUNK, seed = hash(id), rnd = random(seed + step), n = c.kind.a.length, foot = Math.min(...parts.flatMap((p) => p.Ground.flatMap((g) => g[0].map((q) => q[1])))), high = Math.max(...parts.flatMap((p) => p.Roof.flatMap((g) => g[0].map((q) => q[1]))));
+  const c = home(x, z), ox = c.cx * CHUNK, oz = c.cz * CHUNK, seed = hash(id), rnd = random(seed + step), n = c.kind.a.length, foot = Math.min(...parts.flatMap((p) => p.Ground.flatMap((g) => g[0].map((q) => q[1])))), high = Math.max(...parts.flatMap((p) => p.Roof.flatMap((g) => g[0].map((q) => q[1]))));
   count++; c.kind.put(kind); c.code.put(Number(code.slice(-4)) || 0); c.base.put(cm(foot)); c.top.put(cm(high)); c.seed.put(seed & 0xffff);
   const draw = (rings) => {
     const nor = [0, 0, 0], r = rings[0]; r.forEach((b, i) => { const a = r.at(i - 1); nor[0] += (a[1] - b[1]) * (a[2] + b[2]); nor[1] += (a[2] - b[2]) * (a[0] + b[0]); nor[2] += (a[0] - b[0]) * (a[1] + b[1]); });

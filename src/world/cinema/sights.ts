@@ -23,6 +23,11 @@ export const ARRIVAL: CityScene = {
   ] },
 };
 
+/** From the hero up, until they are the smallest thing in the square before a house. */
+const upwards = (text: string, wide = 84): CityScene => ({ text: [text], plan: { cast: { hero: { at: [0, -19], heading: 180, rest: 'stand' } }, beats: [{ rest: 1, cues: [
+      walk(0.2, 'hero', [[0, -24]], 180), look(0, 'hero', [0, 20, -70]), ride(0, 3.4, cam([0.2, 1.4, -21], 20, 2, 5, 2.8, { fov: 45 }), cam([0, 1.6, -25], 8, 4, 6.4, 3.4, { fov: 45 })), ride(3.4, 6, cam([0, 1.6, -25], 8, 4, 6.4, 3.4, { fov: 45 }), cam([0, 14, -46], -5, 8, wide, wide * 0.6, { fov: 52, up: { wide: 46 } }), false), sound(3.4, 'whoosh', 0.35),
+    ] }] } });
+
 export const SIGHTS: Readonly<Record<string, { spot: Spot; scene: CityScene }>> = {
   // from the four horses down to the square
   gate: { spot: before(GATE, 34, 0.8), scene: {
@@ -38,13 +43,10 @@ export const SIGHTS: Readonly<Record<string, { spot: Spot; scene: CityScene }>> 
       ride(0, 4.4, cam([0, 42, -86], -46, 10, 40, 26, { fov: 45 }), cam([0, 41, -86], -14, 9, 44, 28, { fov: 45 })), ride(4.4, 5.8, cam([0, 41, -86], -14, 9, 44, 28, { fov: 45 }), cam([5, 27.5, -58], 34, -8, 104, 50, { fov: 55, up: { wide: 60, at: [4, 24, -56], pitch: 2 } }), false), sound(4.4, 'whoosh', 0.35), look(0, 'hero', [0, 40, -86]),
     ] }] },
   } },
-  // the other way round: from the hero up, until they are the smallest thing in the court
-  kanzleramt: { spot: { x: -560, y: 0.86, z: -138, yaw: Math.PI / 2, tilt: 0 }, scene: {
-    text: ['Hier wird regiert. Wenn das gerade nicht geht, wird vertagt. Kaffee gibt es in beiden Fällen.'],
-    plan: { cast: { hero: { at: [0, -19], heading: 180, rest: 'stand' } }, beats: [{ rest: 1, cues: [
-      walk(0.2, 'hero', [[0, -24]], 180), look(0, 'hero', [0, 20, -70]), ride(0, 3.4, cam([0.2, 1.4, -21], 20, 2, 5, 2.8, { fov: 45 }), cam([0, 1.6, -25], 8, 4, 6.4, 3.4, { fov: 45 })), ride(3.4, 6, cam([0, 1.6, -25], 8, 4, 6.4, 3.4, { fov: 45 }), cam([0, 14, -46], -5, 8, 84, 50, { fov: 52, up: { wide: 46 } }), false), sound(3.4, 'whoosh', 0.35),
-    ] }] },
-  } },
+  kanzleramt: { spot: { x: -560, y: 0.86, z: -138, yaw: Math.PI / 2, tilt: 0 }, scene: upwards('Hier wird regiert. Wenn das gerade nicht geht, wird vertagt. Kaffee gibt es in beiden Fällen.') },
+  friedrichstrasse: { spot: { x: 647, y: -0.57, z: -48, yaw: 0, tilt: 0 }, scene: upwards('Der Bahnhof Friedrichstraße. Hier fuhr man früher in eine andere Welt. Heute reicht dafür die Umleitung.') },
+  gendarmenmarkt: { spot: { x: 934, y: 0.426, z: 625, yaw: Math.PI / 2, tilt: 0 }, scene: upwards('Der Gendarmenmarkt. Links ein Dom, rechts ein Dom, dazwischen Musik. So harmonisch war noch keine Koalition.', 54) },
+  museumsinsel: { spot: { x: 1374, y: 1.2, z: 79, yaw: 0, tilt: 0 }, scene: upwards('Die Museumsinsel. Sechstausend Jahre Geschichte, und die Schlange vor der Kasse war von Anfang an dabei.') },
   // eye to eye with the bear, and then what it stands in
   potsdamer: { spot: { x: -165, y: 1.38, z: 1040, yaw: Math.atan2(-165 - BEAR.x, 1040 - BEAR.z), tilt: 0 }, scene: {
     text: ['Einst der verkehrsreichste Platz Europas, heute mit Bär. Er ist achtzig Meter hoch und sucht noch eine Wohnung.'],

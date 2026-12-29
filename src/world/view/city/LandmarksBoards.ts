@@ -4,8 +4,8 @@ import { BOARD, type BOARDS } from '../../city/places';
 import { Shape } from './LandmarksShape';
 
 type Board = (typeof BOARDS)[number];
-/** At the memorial nothing shines: a dark stele with small plain letters. */
-export const isQuiet = (b: Board): boolean => b.id === 'memorial';
+/** At a memorial nothing shines: a dark stele with small plain letters. */
+export const isQuiet = (b: Board): boolean => !!b.calm;
 const { w: W, d: D, h: H } = BOARD, SCREEN = { w: W * 2 - 0.12, h: 1.36, y: 1.3 };
 
 /** A slim stele with its front to +z, standing on y = 0. */

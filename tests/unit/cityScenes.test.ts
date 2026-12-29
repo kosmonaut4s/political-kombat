@@ -70,10 +70,10 @@ const eye = new Vector3();
 const head = (s: Cutscene, r: Role) => { const p = s.who(r), { cam } = s.theatre.director; if (!p?.visible) return null; const far = p.head(eye).distanceTo(cam.position); eye.project(cam); return eye.z < 1 ? { x: eye.x, y: eye.y, far } : null; };
 
 describe('what there is', () => {
-  it('has a meeting and both ends of a fight for everybody, and a sight for every board but the memorial', () => {
+  it('has a meeting and both ends of a fight for everybody, and a sight for every board but those of memorials', () => {
     expect([...IDS].sort()).toEqual([...CHARACTER_IDS].sort());
     for (const id of IDS) for (const s of [meeting(id), afterFight(id, true), afterFight(id, false)]) expect(s?.text.join(''), id).toBeTruthy();
-    expect(Object.keys(SIGHTS).sort()).toEqual(BOARDS.map((b) => b.id).filter((id) => id !== 'memorial').sort());
+    expect(Object.keys(SIGHTS).sort()).toEqual(BOARDS.filter((b) => !b.calm).map((b) => b.id).sort());
     const texts = ALL.flatMap(([, , s]) => s.text); expect(new Set(texts).size).toBe(texts.length);
     for (const r of RIVALS) expect(meeting(r.id).text.join(' '), r.id).not.toContain(r.why);
   });

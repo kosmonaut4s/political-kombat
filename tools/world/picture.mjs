@@ -6,12 +6,12 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../src/world/city/format.ts';
+import { AREA as OURS, GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../src/world/city/format.ts';
 
 export const EAST = 390_000, NORTH = 5_820_000, CHUNK = 250;
 export const cache = fileURLToPath(new URL('./.cache/', import.meta.url));
 /** `AREA=x0,z0,x1,z1` in the environment makes another area than ours, in metres and whole pieces. What depends on the area, the answers of the services and the Gate as it was measured, then lies in a folder of its own in the cache, so that ours stays what it is. */
-const given = process.env.AREA, [x0, z0, x1, z1] = given?.split(',').map(Number) ?? [-1000, -500, 500, 1250];
+const given = process.env.AREA, [x0, z0, x1, z1] = given?.split(',').map(Number) ?? [OURS.x0, OURS.z0, OURS.x1, OURS.z1];
 if (given !== undefined && !(/^-?\d+(,-?\d+){3}$/.test(given) && x0 < x1 && z0 < z1 && [x0, z0, x1, z1].every((v) => v % CHUNK === 0))) throw new Error(`AREA=${given}: x0,z0,x1,z1 in Metern erwartet, jedes ein Vielfaches von ${CHUNK}`);
 export const AREA = { x0, z0, x1, z1 }, own = given ? `area_${given}/` : '';
 export const features = (n) => JSON.parse(readFileSync(`${cache}${own}wfs/${n}.json`, 'utf8')).features;
@@ -28,6 +28,10 @@ export function layers() {
   const river = ['e_gew_gewaesser_fl', 'gew_becken'].flatMap((n) => areas(n)), park = [...areas('gruenanlagen'), ...areas('ce_gruenflaeche'), ...areas('c_reale_nutzung_2021', (p) => /^Park|^Wald|Friedhof|Kleing/.test(p.grz_name ?? ''))];
   /** A foot bridge is only known as a line; it becomes a strip. */
   const strips = lines('b_bauwerke', (p) => /BR/.test(p.bauwerksart)).flatMap((l) => l.slice(1).map((b, i) => { const a = l[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = ((b[1] - a[1]) / d) * 2.5, nz = (-(b[0] - a[0]) / d) * 2.5; return [[[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]]]; }));
+  /** What the survey of the streets lacks: the bed of the tram on two bridges, and both roads of Unter den Linden where the underground was built. */
+  const box = (a, b, c, d) => [[[a, b], [c, b], [c, d], [a, d]]], beside = ([[ax, az], [bx, bz]], from, to) => { const d = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / d, nz = (bx - ax) / d; return [[[ax + nx * from, az + nz * from], [bx + nx * from, bz + nz * from], [bx + nx * to, bz + nz * to], [ax + nx * to, az + nz * to]]]; };
+  street.push(box(622.5, -352, 629.5, -314), box(626, -314.5, 631.5, -299.5), box(1313, 176, 1336, 181));
+  for (const [a, b, c, d, south] of [[464, 254.5, 676, 238, 1], [676, 238, 804, 227, 1], [804, 227, 836, 224, 1], [836, 224, 952, 214, 0]]) for (const s of south ? [-1, 1] : [-1]) street.push(beside([[a, b], [c, d]], 9.5 * s, 21.5 * s));
   const decks = [...street, ...walk, ...strips];
   return { street, walk, river, park, strips, decks, middle: lines('c_strassenabschnitte', (p) => /[GFB]/.test(p.strassenklasse) && !TUNNEL.test(p.strassenname)) };
 }

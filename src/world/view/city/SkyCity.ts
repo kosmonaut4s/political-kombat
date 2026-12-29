@@ -1,16 +1,21 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
+import { AREA } from '../../city/format';
 import { NEON_GLSL, SKY_GLSL } from './SkyDome';
 
 type P3 = [number, number, number];
 /** Where the surveyed city ends. Nothing in here may stand inside of it. */
-export const X0 = -1000;
-const X1 = 500, Z0 = -500, Z1 = 1250;
+export const X0 = AREA.x0;
+const X1 = AREA.x1, Z0 = AREA.z0, Z1 = AREA.z1;
 /** Heights between which there can be eyes. */
 const LOW = -5, HIGH = 80;
 /** Streets and water that go on behind the border: a point, a direction, half of the width that stays free. */
-const OPEN: readonly (readonly [number, number, number, number, number])[] = [[500, 258, 1, -0.08, 34], [-1000, 378, 1, -0.08, 46], [500, 995, 1, -0.08, 17], [500, -205, 1, -0.2, 34], [470, 1250, 0.09, 1, 13], [430, -500, 0.09, 1, 13], [-100, 1250, 0.2, 1, 15], [-20, -500, 0.12, 1, 14]];
+const OPEN: readonly (readonly [number, number, number, number, number])[] = [
+  [-1000, 378, 1, -0.08, 46], [470, 1250, 0.09, 1, 13], [430, -500, 0.09, 1, 13], [-100, 1250, 0.2, 1, 15], [-20, -500, 0.12, 1, 14], [615, -500, 0.09, 1, 12], [1296, -500, 0.09, 1, 11], [753, 1250, 0.09, 1, 13], [1341, 1250, 0.09, 1, 12],
+  // in the east the street to Alexanderplatz, the two arms of the Spree and Leipziger Straße
+  [1500, 110, 1, -0.25, 22], [1500, -105, 0.45, 1, 45], [1500, 573, 1, 0.6, 26], [1500, 898, 1, -0.05, 24],
+];
 const free = (x: number, z: number, more: number) => OPEN.every(([ax, az, dx, dz, w]) => Math.abs((x - ax) * dz - (z - az) * dx) > (w + more) * Math.hypot(dx, dz));
 
 /** How a wall looks: size of a window, share of them with light (less than 0: the whole of it shines), colour of the neon or -1, and a number of its own. */
@@ -45,7 +50,7 @@ class Walls {
 
 /** Places with towers: middle, spread, number and heights. What is planned today stands there by then. */
 const TOWERS: readonly (readonly [number, number, number, number, number, number])[] = [
-  [2180, -480, 230, 15, 110, 250], [1250, 240, 330, 12, 55, 120], [-560, -1160, 330, 20, 80, 215], [420, -1120, 280, 12, 70, 150], [-330, 1800, 280, 18, 90, 225], [860, 1640, 330, 14, 70, 170], [-2300, 1250, 260, 17, 120, 260], [-1750, -520, 300, 10, 60, 130],
+  [2180, -480, 230, 15, 110, 250], [-560, -1160, 330, 20, 80, 215], [420, -1120, 280, 12, 70, 150], [-330, 1800, 280, 18, 90, 225], [860, 1640, 330, 14, 70, 170], [-2300, 1250, 260, 17, 120, 260], [-1750, -520, 300, 10, 60, 130],
 ];
 const DARK: Look = [0, 0, -1, 0.3];
 
@@ -81,8 +86,6 @@ function buildings(w: Walls, beacons: P3[]) {
 /** What everybody knows the silhouette of Berlin by, each at the place where it stands. The largest of them are in LandmarksFar.ts. */
 function landmarks(w: Walls, beacons: P3[]) {
   const glass = (lit: number, seed: number): Look => [3, lit, -1, seed];
-  // the two churches on Gendarmenmarkt
-  for (const z of [525, 655]) { w.box(935, z, 26, 26, -8, 22, 0.08, glass(0.2, 0.6), 0, 0); w.lathe(935, z, [[9, 22], [9, 44, glass(0.5, 0.6)], [9.6, 45], [8, 54], [3.4, 60], [2, 66], [0.3, 72]], 12); }
   // the tower of the Charité, and the hall of the main station between its two slabs
   w.box(-143, -800, 62, 20, -8, 82, 0.1, glass(0.5, 0.8)); beacons.push([-143, 85, -800]);
   for (const x of [-672, -618]) w.box(x, -678, 20, 170, -8, 44, 0.12, glass(0.6, x > -640 ? 0.35 : 0.75));

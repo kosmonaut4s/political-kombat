@@ -1,5 +1,5 @@
 import { MEMORIAL, SURF, SURF_STEP } from '../city/format';
-import { CITY_START, WAR_MEMORIAL, WAR_PLAN } from '../city/places';
+import { CITY_START, toStill, WAR_MEMORIAL, WAR_PLAN } from '../city/places';
 import { STALLS } from '../city/stalls';
 import { CELLS, CHUNK, type Chunk, chunkOf, keyOf } from '../core/chunk';
 import { RIVALS } from '../fight/rivalList';
@@ -30,9 +30,9 @@ for (const f of Object.values(NONE) as Float32Array[]) f.fill(NaN);
 const edge = new Float32Array(N * N), inside = new Uint8Array(N * N);
 const index = (tx: number, tz: number) => (tz + HALF) * WIDE + tx + HALF;
 
-/** The memorials: nobody is loud or shines there, see `MEMORIAL` and `WAR_MEMORIAL`. */
+/** The memorials: nobody is loud or shines there, see `MEMORIAL`, `WAR_MEMORIAL` and `STILL`. */
 export const quiet = (x: number, z: number, more = 0): boolean =>
-  Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)) < 40 + more || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet + more;
+  Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)) < 40 + more || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet + more || toStill(x, z) < more;
 
 /**
  * Where people can walk. What `Ground` finds out anew for every question is worked out here once for a square of 25 metres, when somebody first comes
