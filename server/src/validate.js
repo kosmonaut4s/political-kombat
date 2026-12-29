@@ -53,6 +53,11 @@ export function isValidCode(code) {
   return typeof code === 'string' && CODE_RE.test(code);
 }
 
+/** Where somebody in the city is: x, y, z, heading, speed, on the ground. */
+const isPlace = (a) => Array.isArray(a) && a.length === 6 && a.every(Number.isFinite)
+  && a.slice(0, 3).every((v) => Math.abs(v) <= 5000) && Math.abs(a[3]) <= 7 && a[4] >= 0 && a[4] <= 200 && (a[5] === 0 || a[5] === 1);
+export const MAX_LOOK = 400;
+
 const bad = (message) => ({ ok: false, code: 'bad-message', message });
 const ok = (msg) => ({ ok: true, msg });
 
@@ -140,6 +145,16 @@ export function validateMessage(value) {
       if (!isBool(m.accept)) return bad('accept must be a boolean');
       return ok({ t: 'rematch', accept: m.accept });
     }
+    case 'city': {
+      if (m.protocol !== PROTOCOL) return { ok: false, code: 'version', message: `Unsupported protocol version; server speaks ${PROTOCOL}.` };
+      const name = sanitizeName(m.name);
+      if (name === null) return bad('name must be a string');
+      // how somebody looks is only passed on; every client checks it before it uses it
+      if (typeof m.look !== 'string' || m.look.length > MAX_LOOK) return bad(`look must be a string of at most ${MAX_LOOK} characters`);
+      return ok({ t: 'city', name, look: m.look });
+    }
+    case 'at':
+      return isPlace(m.at) ? ok({ t: 'at', at: [...m.at] }) : bad('at must be [x, y, z, heading, speed, grounded]');
     case 'leave':
       return ok({ t: 'leave' });
     case 'ping': {

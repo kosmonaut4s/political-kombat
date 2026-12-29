@@ -20,6 +20,7 @@ import {
   parseAllowedOrigins,
   validateMessage,
 } from './validate.js';
+import { City } from './city.js';
 import { RoomManager } from './rooms.js';
 import { FeedbackStore, clientIp, createFeedbackHandler } from './feedback.js';
 
@@ -29,6 +30,7 @@ const MAX_BAD_MESSAGES = 5; // close the connection on the 5th bad message
 const MAX_RATE_ABUSE = 5; // close after 5 over-limit non-input messages
 const HEARTBEAT_MS = 30_000;
 const CLEANUP_MS = 30_000;
+const CITY_MS = 100; // how often everybody in Berlin hears where the others are
 const MAX_CONNECTIONS = 500; // 256 MB machine
 const MAX_PER_IP = 40; // a school class behind one address still fits
 const ROOMLESS_MS = 60_000; // the game creates or joins a room right after connecting
@@ -55,6 +57,7 @@ function sendError(ws, code, message) {
  */
 export function createGameServer(options = {}) {
   const rooms = options.roomManager ?? new RoomManager();
+  const city = new City(options.maxCity);
   const allowedOrigins = options.allowedOrigins ?? null;
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
@@ -110,6 +113,13 @@ export function createGameServer(options = {}) {
     });
   }
 
+  function broadcastCity() {
+    for (const id of city.all.keys()) {
+      const ws = sockets.get(id);
+      if (ws) send(ws, city.people(id));
+    }
+  }
+
   // The room is already deleted when this runs, so closing the peer's socket
   // cannot re-enter here through its own close handler.
   function notifyPeerLeft(peer) {
@@ -134,7 +144,7 @@ export function createGameServer(options = {}) {
     // input is dropped silently (a lost input packet is already harmless —
     // clients send redundant masks); excess anything else is an error, and
     // repeated abuse closes the connection.
-    if (type === 'input') {
+    if (type === 'input' || type === 'at') {
       if (!state.inputLimiter.tryConsume()) return;
     } else if (!state.otherLimiter.tryConsume()) {
       state.rateAbuse += 1;
@@ -230,6 +240,18 @@ export function createGameServer(options = {}) {
         if (r.started) broadcastStart(r.room, r.started.seed);
         return;
       }
+      case 'city': {
+        const known = city.has(playerId);
+        if (!city.enter(playerId, msg)) return fail({ code: 'city-full', message: 'the city is full' });
+        broadcastCity();
+        const places = city.places(playerId);
+        if (!known && places.all.length) send(ws, places);
+        return;
+      }
+      case 'at': {
+        if (!city.move(playerId, msg.at)) fail({ code: 'not-in-city', message: 'enter the city first' });
+        return;
+      }
       case 'leave': {
         const r = rooms.leave(playerId);
         if (!r.ok) return fail(r);
@@ -275,6 +297,7 @@ export function createGameServer(options = {}) {
       if (left > 0) perIp.set(ip, left); else perIp.delete(ip);
       const r = rooms.leave(playerId);
       if (r.ok) notifyPeerLeft(r.peer);
+      if (city.leave(playerId)) broadcastCity();
     };
     ws.on('close', onGone);
     ws.on('error', () => {
@@ -286,7 +309,7 @@ export function createGameServer(options = {}) {
   // Heartbeat: ping every 30 s, terminate sockets that missed the last pong.
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
-      if (ws.pkState && !rooms.roomOf(ws.pkState.playerId) && Date.now() - ws.pkState.since > (options.roomlessMs ?? ROOMLESS_MS)) { ws.close(1001, 'no room'); continue; }
+      if (ws.pkState && !rooms.roomOf(ws.pkState.playerId) && !city.has(ws.pkState.playerId) && Date.now() - ws.pkState.since > (options.roomlessMs ?? ROOMLESS_MS)) { ws.close(1001, 'no room'); continue; }
       // Two missed pongs before terminating: a phone busy loading fight
       // assets must not be dropped for one slow heartbeat round.
       if (ws.pkState && ws.pkState.alive === false) {
@@ -302,6 +325,14 @@ export function createGameServer(options = {}) {
     }
   }, options.heartbeatMs ?? HEARTBEAT_MS);
   heartbeat.unref();
+
+  const cityTick = setInterval(() => {
+    for (const [id, msg] of city.tick()) {
+      const ws = sockets.get(id);
+      if (ws) send(ws, msg);
+    }
+  }, CITY_MS);
+  cityTick.unref();
 
   // Idle cleanup: lobby rooms after 10 min without activity, fight rooms
   // after 60 min. Both sockets are closed; no peer-left, nobody "left".
@@ -333,6 +364,7 @@ export function createGameServer(options = {}) {
     close() {
       clearInterval(heartbeat);
       clearInterval(cleanup);
+      clearInterval(cityTick);
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {
         wss.close(() => httpServer.close(() => resolve()));

@@ -18,11 +18,11 @@ const AWARE = 12, NAMED = 30, COARSE = 25;
 /** Radians a second; seconds on the knees after a defeat, and between two looks at who is near; seconds until a figure that did not arrive is asked for again. */
 const TURN = 2.4, DOWN = 6, LOOK = 0.25, AGAIN = 20;
 /** Height of a name in metres, at the largest distance. */
-const SIGN = 1.3;
+export const SIGN = 1.3;
 const round = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A name as a neon sign. Its size is that at the largest distance; nearer it is drawn smaller. */
-function sign(text: string, color: string): Sprite {
+export function sign(text: string, color: string): Sprite {
   const el = document.createElement('canvas'), c = el.getContext('2d')!, font = "italic 800 88px 'Barlow Condensed', 'Arial Narrow', sans-serif";
   Object.assign(c, { font, letterSpacing: '5px' }); el.width = Math.ceil(c.measureText(text).width) + 72; el.height = 144; // which forgets all of it again
   Object.assign(c, { font, letterSpacing: '5px', textAlign: 'center', textBaseline: 'middle', lineJoin: 'round', shadowColor: color, shadowBlur: 30, strokeStyle: '#0a0b12', lineWidth: 16, fillStyle: '#eef2ff' });
@@ -32,6 +32,18 @@ function sign(text: string, color: string): Sprite {
   const map = new CanvasTexture(el), s = new Sprite(new SpriteMaterial({ map, depthWrite: false, fog: false, transparent: true }));
   map.colorSpace = SRGBColorSpace; s.center.set(0.5, 0); s.userData.wide = el.width / el.height;
   return s;
+}
+
+/** Has the graphics chip get everything ready for a figure that the city has already put its light on. */
+export async function warm(gr: GameRenderer, lift: Object3D): Promise<void> {
+  let top = lift;
+  while (top.parent) top = top.parent;
+  // the world is not drawn straight onto the screen, and other colours need other programs
+  const target = new WebGLRenderTarget(1, 1), old = gr.gl.getRenderTarget();
+  gr.gl.setRenderTarget(target);
+  const ready = gr.prepare(lift, new PerspectiveCamera(), top instanceof Scene ? top : undefined);
+  gr.gl.setRenderTarget(old); target.dispose();
+  await ready;
 }
 
 /** A figure that stands somewhere. `Walker` is for one that goes: the body is left believing that its floor is at height 0 here as well, and lifted afterwards. */
@@ -60,13 +72,7 @@ class Figure {
   /** To be called in every picture until it is awake. The city puts its light on a figure with the first one, and only then it is known what the graphics chip has to get ready. */
   wake(gr: GameRenderer) {
     if (++this.pictures !== 2) return;
-    let top: Object3D = this.lift;
-    while (top.parent) top = top.parent;
-    // the world is not drawn straight onto the screen, and other colours need other programs
-    const target = new WebGLRenderTarget(1, 1), old = gr.gl.getRenderTarget();
-    gr.gl.setRenderTarget(target);
-    void gr.prepare(this.lift, new PerspectiveCamera(), top instanceof Scene ? top : undefined).then(() => { this.awake = true; });
-    gr.gl.setRenderTarget(old); target.dispose();
+    void warm(gr, this.lift).then(() => { this.awake = true; });
   }
 
   /** `d`: metres to the player, who is at x and z. */

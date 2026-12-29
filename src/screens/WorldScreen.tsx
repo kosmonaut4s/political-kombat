@@ -38,6 +38,8 @@ import type { Thing } from '@/world/core/chunk';
 import { CALM_TEXT, PARTNER, type Rival, RIVALS } from '@/world/fight/rivalList';
 import { Rivals } from '@/world/fight/Rivals';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
+import { cityUrl } from '@/world/online/cityNet';
+import { Others } from '@/world/online/Others';
 import { Atlas } from '@/world/plan/Atlas';
 import { MARKS } from '@/world/plan/marks';
 import type { Near, WorldSession } from '@/world/WorldSession';
@@ -73,6 +75,7 @@ export function WorldScreen() {
   const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [where, setWhere] = useState<string | null>(null);
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
   const beaten = useScenes((s) => s.beaten.length), stranger = useScenes((s) => !s.met.length);
+  const [others, setOthers] = useState<Others | null>(null), [online, setOnline] = useState<number | null>(null);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a film that is shown in the city, with whom, and what comes after it */
   const [film, setFilm] = useState<{ gr: GameRenderer; scene: CityScene; spot: Spot; then(seen: boolean): void; rival?: string } | null>(null), [rolling, setRolling] = useState(false), chip = useRef<GameRenderer | null>(null);
@@ -107,7 +110,7 @@ export function WorldScreen() {
   }, [play, test]);
 
   useEffect(() => {
-    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, nobody = () => {}, picked: string | undefined;
+    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined;
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     // the film in front of the city does not just flash by
@@ -146,6 +149,8 @@ export function WorldScreen() {
         if (first) useStoryAvatar.getState().choose(picked);
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
+        const url = test ? null : cityUrl();
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.onCount = setOnline; s.extras.push(fellows); setOthers(fellows); }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
@@ -153,7 +158,7 @@ export function WorldScreen() {
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
     })();
-    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [leave, test, show, openMap, challenge, play, ask]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -183,8 +188,10 @@ export function WorldScreen() {
     if (answer.current) { answer.current(hero); answer.current = null; setAsks(null); return; }
     const { avatar, choose } = useStoryAvatar.getState();
     if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
-    choose(hero); setAsks(null);
+    choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
+  // a film or a fight has the place to itself
+  useEffect(() => { others?.hide(!!duel || !!film); }, [others, duel, film]);
   // a mouse that is caught cannot reach the panel
   useEffect(() => { if (panel && document.pointerLockElement) document.exitPointerLock(); }, [panel]);
   /** in front of the board of a famous place, looking at it */
@@ -218,6 +225,7 @@ export function WorldScreen() {
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{test ? t('Testfläche') : t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })}</span>
+          {online !== null && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]" data-testid="world-online">{t('Spieler hier: {n}', { n: online })}</span>}
         </header>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? '' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
@@ -225,7 +233,7 @@ export function WorldScreen() {
             : thing ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{'use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) })}</button>
               : touch && stranger && <p className="label max-w-[88vw] bg-ink/80 px-3 py-1 text-center text-[0.95rem]">{t(DRAG)}</p>}
         </div>
-        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} where={where} onWhere={setWhere} onOpen={openMap} />}
+        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} onOpen={openMap} />}
         {touch ? (
           <div className="absolute right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)] flex gap-3">
             <button type="button" className="btn" style={THUMB} onPointerDown={() => world.current?.give('view')}>{t('Perspektive')}</button>

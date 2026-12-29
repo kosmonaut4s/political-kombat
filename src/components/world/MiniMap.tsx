@@ -3,15 +3,16 @@ import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
 import { useScenes } from '@/store/scenes';
 import type { Rivals } from '@/world/fight/Rivals';
+import type { Others } from '@/world/online/Others';
 import type { Atlas } from '@/world/plan/Atlas';
 import { MiniMap as Drawing } from '@/world/plan/MiniMap';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import type { WorldSession } from '@/world/WorldSession';
 
-interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; where: string | null; onWhere(name: string | null): void; onOpen(): void }
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; others: Others | null; where: string | null; onWhere(name: string | null): void; onOpen(): void }
 
 /** The map in the corner. The world draws it along with its own pictures, so it stands still whenever the world does. */
-export function MiniMap({ atlas, world, rivals, where, onWhere, onOpen }: Props) {
+export function MiniMap({ atlas, world, rivals, others, where, onWhere, onOpen }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard');
   useEffect(() => {
     if (!atlas) return;
@@ -20,11 +21,11 @@ export function MiniMap({ atlas, world, rivals, where, onWhere, onOpen }: Props)
     sized.observe(el);
     world.onFrame = (now) => {
       const { x, z, heading } = world.mover;
-      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten);
+      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places);
       if (now - asked > 250) { asked = now; onWhere(place.at(x, z)); }
     };
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); };
-  }, [atlas, world, rivals, onWhere]);
+  }, [atlas, world, rivals, others, onWhere]);
   return (
     <div className="mini">
       {/* a second finger never makes a click while the first one walks */}

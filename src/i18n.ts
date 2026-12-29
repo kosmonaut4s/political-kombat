@@ -1438,7 +1438,7 @@ const EN: Record<string, string> = {
   'Die fertigen Helden sind erfunden. Ihre Körper beruhen auf Modellen des MakeHuman-Teams (CC0). Haare von Elvaerwyn und Stiefel von Mindfront und punkduck stehen unter CC BY und wurden für das Spiel verändert.': 'The finished heroes are invented. Their bodies are based on models by the MakeHuman team (CC0). Hair by Elvaerwyn and boots by Mindfront and punkduck are licensed under CC BY and were modified for this game.',
   'Die Zirkusfiguren unter ihnen sind Typen aus dem politischen Betrieb und stellen keine wirkliche Person dar.': 'The circus figures among them are types from political life and depict no real person.',
   'Urheber und Lizenzen der Heldenteile': 'Authors and licences of the hero parts',
-  'Besiegt: {n} von {all}': 'Beaten: {n} of {all}',
+  'Besiegt: {n} von {all}': 'Beaten: {n} of {all}', 'Spieler hier: {n}': 'Players here: {n}',
   'Maus': 'Mouse',
   'Umsehen': 'Look around',
   'Links ziehen: gehen, weiter ziehen: rennen. Rechts ziehen: umsehen.': 'Drag on the left to walk, further to run. Drag on the right to look around.',
