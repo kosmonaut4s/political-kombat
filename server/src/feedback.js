@@ -291,7 +291,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     }
     if (url === '/admin/login' && req.method === 'POST') {
       if (!ready) { json(res, 503, { ok: false, error: 'not-configured' }); return true; }
-      if (limited(`login:${ip}`, 10) || limited('login', 100)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
+      if (limited(`login:${ip}`, 10)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
       const b = await body(req);
       if (!passwordOk(b?.password, env)) { json(res, 401, { ok: false }); return true; }
       const exp = now() + 12 * 3600_000;

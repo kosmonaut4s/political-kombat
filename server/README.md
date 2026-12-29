@@ -184,7 +184,7 @@ socket every 30 seconds and terminates unresponsive ones.
 | `GET /config` | announcement, maintenance note and switches for the main menu |
 | `POST /feedback`, `GET /feedback/:id` | leave a message, look for the reply to one's own. At most 1000 messages are kept: done ones make room, open ones never do (then `503` `full`). A like without text only raises a counter |
 | `POST /stats` | `visit` or `fight` |
-| `POST /admin/login` | ten attempts per address and hour, a hundred from all addresses together, then `429` |
+| `POST /admin/login` | ten attempts per address and hour, then `429` |
 | `/admin/feedback`, `/admin/config`, `/admin/stats`, `/admin/status`, `/admin/export` | the admin page, only with a token from the log-in (`Authorization: Bearer …`) |
 
 When `ALLOWED_ORIGINS` is set, anything but a `GET` that comes with another

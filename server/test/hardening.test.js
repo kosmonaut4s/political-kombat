@@ -62,13 +62,15 @@ describe('hardening', () => {
     assert.deepEqual(codes, [...Array(10).fill(401), 429, 429]);
   });
 
-  it('on Fly every visitor has a limit of their own, and all logins share one', async (t) => {
+  it('on Fly every visitor has a limit of their own, and nobody can lock out the others', async (t) => {
     const { post } = await start(t, { env: { ADMIN_PASSWORD: 'test-pw', FLY_APP_NAME: 'relay' } });
     const login = async (ip) => (await post('/admin/login', { password: 'wrong' }, { 'fly-client-ip': ip })).status;
     for (let i = 0; i < 10; i += 1) assert.equal(await login('10.0.0.1'), 401);
     assert.equal(await login('10.0.0.1'), 429);
     for (let i = 0; i < 90; i += 1) assert.equal(await login(`10.0.1.${i}`), 401);
-    assert.equal(await login('10.0.2.1'), 429);
+    // more wrong guesses than any shared limit would take, and the right password still gets in from elsewhere
+    for (let i = 0; i < 20; i += 1) assert.equal(await login(`10.0.3.${i}`), 401);
+    assert.equal((await post('/admin/login', { password: 'test-pw' }, { 'fly-client-ip': '10.0.2.1' })).status, 200);
   });
 
   it('a token is not signed with the password', async (t) => {
