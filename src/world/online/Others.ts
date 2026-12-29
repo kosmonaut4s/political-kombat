@@ -26,7 +26,7 @@ const TELLS = 0.1, LOOK = 0.25;
 interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar) => JSON.stringify({ ...a, style: useStyle.getState().style });
-const card = (a: StoryAvatar) => ({ name: avatarName(a).slice(0, 20), look: lookOf(a), build: buildWord(__APP_VERSION__) });
+const card = (a: StoryAvatar, nick: string) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a), build: buildWord(__APP_VERSION__) });
 /** Milliseconds a challenge can be accepted; the server waits just as long. */
 const ASKS = 20_000;
 
@@ -55,11 +55,13 @@ export class Others implements Extra {
   private children = 0;
 
   constructor(private readonly url: string, private me: StoryAvatar, private readonly gr: GameRenderer, private readonly root: Object3D, private readonly ground: Ground, private readonly mover: Mover) {}
-  dress(me: StoryAvatar) { this.me = me; this.link?.dress(card(me)); }
+  /** what the others call the player; without it the name of the figure */
+  nick = '';
+  dress(me: StoryAvatar) { this.me = me; this.link?.dress(card(me, this.nick)); }
   /** With the others, or alone: then nothing is sent and nobody sees one. */
   connect(on: boolean) {
     if (on === !!this.link || this.gone) return;
-    if (on) { this.link = new CityLink(this.url, card(this.me), (m) => this.hear(m)); return; }
+    if (on) { this.link = new CityLink(this.url, card(this.me, this.nick), (m) => this.hear(m)); return; }
     this.link!.close(); this.link = null; this.hear(null);
   }
 

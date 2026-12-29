@@ -48,7 +48,7 @@ function passwordOk(password, env) {
   return false;
 }
 
-class TooLong extends Error {}
+export class TooLong extends Error {}
 
 /**
  * The address a request comes from. Fly's proxy writes its header itself; X-Forwarded-For begins with whatever the caller has put there,
@@ -200,15 +200,29 @@ export class FeedbackStore {
   }
 }
 
-export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = SERVER_VERSION } = {}) {
-  const ready = Boolean(env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD);
-  // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
-  const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
+export const cors = (req, res, allowedOrigins) => {
+  const origin = req.headers.origin;
+  if (origin && (!allowedOrigins || allowedOrigins.includes(origin))) {
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('access-control-allow-headers', 'content-type, authorization');
+    res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  }
+};
+export const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+/** The JSON of a request, null when it is none. Whatever is longer than allowed ends in a `TooLong`. */
+export const readBody = (req) => new Promise((resolve, reject) => {
+  let raw = '';
+  req.on('data', (c) => { raw += c; if (raw.length > MAX_BODY) { raw = ''; req.pause(); reject(new TooLong()); } });
+  req.on('end', () => { try { const v = JSON.parse(raw || '{}'); resolve(v && typeof v === 'object' ? v : null); } catch { resolve(null); } });
+  req.on('error', () => resolve(null)); req.on('close', () => resolve(null));
+});
+
+/** Counts what an address (or anything else) has asked for within the last hour. */
+export function createLimiter(now) {
   const hits = new Map(); // purpose and address -> times within the last hour, the most recently used key last
   // addresses are only there against misuse: an hour after the last request nothing of them is left, whether anybody comes by or not
-  const sweep = () => { const t = now(); for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); store.prune(t); if (store.failed) store.save(); };
-  sweep();
-  setInterval(sweep, SWEEP_MS).unref();
+  const forget = () => { const t = now(); for (const [k, v] of hits) if (t - v[v.length - 1] >= HOUR) hits.delete(k); };
+  setInterval(forget, SWEEP_MS).unref();
   const limited = (key, max) => {
     const t = now();
     const list = (hits.get(key) || []).filter((x) => t - x < HOUR), over = list.length >= max;
@@ -217,6 +231,17 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     if (hits.size > MAX_RATE_KEYS) hits.delete(hits.keys().next().value); // the one that was not used for the longest time makes room
     return over;
   };
+  return { limited, forget };
+}
+
+export function createFeedbackHandler({ store, env = process.env, now = () => Date.now(), getRooms = () => 0, startedAt = Date.now(), serverVersion = SERVER_VERSION } = {}) {
+  const ready = Boolean(env.ADMIN_PASSWORD_HASH || env.ADMIN_PASSWORD);
+  // never signed with the password itself: whoever got hold of a token could try out passwords on it at home. Without ADMIN_SECRET a restart ends all sessions
+  const secret = env.ADMIN_SECRET || randomBytes(32).toString('hex');
+  const { limited, forget } = createLimiter(now);
+  const sweep = () => { const t = now(); forget(); store.prune(t); if (store.failed) store.save(); };
+  sweep();
+  setInterval(sweep, SWEEP_MS).unref();
   const sign = (exp) => createHmac('sha256', secret).update(String(exp)).digest('hex');
   const authed = (req) => {
     if (!ready) return false;
@@ -225,22 +250,6 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     const a = Buffer.from(sig), b = Buffer.from(sign(exp));
     return a.length === b.length && timingSafeEqual(a, b);
   };
-  const cors = (req, res, allowedOrigins) => {
-    const origin = req.headers.origin;
-    if (origin && (!allowedOrigins || allowedOrigins.includes(origin))) {
-      res.setHeader('access-control-allow-origin', origin);
-      res.setHeader('access-control-allow-headers', 'content-type, authorization');
-      res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    }
-  };
-  const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
-  /** The JSON of a request, null when it is none. Whatever is longer than allowed ends in a `TooLong`. */
-  const body = (req) => new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > MAX_BODY) { raw = ''; req.pause(); reject(new TooLong()); } });
-    req.on('end', () => { try { const v = JSON.parse(raw || '{}'); resolve(v && typeof v === 'object' ? v : null); } catch { resolve(null); } });
-    req.on('error', () => resolve(null)); req.on('close', () => resolve(null));
-  });
   const idIn = (path) => { try { return decodeURIComponent(path); } catch { return ''; } };
 
   return async function handle(req, res, allowedOrigins) {
@@ -263,7 +272,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     if (url === '/stats' && req.method === 'POST') {
       if (!store.data.config.statsEnabled) { json(res, 403, { ok: false, error: 'disabled' }); return true; }
       if (limited(`stats:${ip}`, 120)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
-      const b = await body(req);
+      const b = await readBody(req);
       const fighter = typeof b?.fighter === 'string' ? b.fighter : '';
       if (!b || !['visit', 'fight'].includes(b.event)) { json(res, 400, { ok: false }); return true; }
       // what older versions of the game send along as `visitor` is not looked at any more
@@ -279,7 +288,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     if (url === '/feedback' && req.method === 'POST') {
       if (!store.data.config.feedbackEnabled) { json(res, 403, { ok: false, error: 'disabled' }); return true; }
       if (limited(`feedback:${ip}`, 10)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
-      const b = await body(req);
+      const b = await readBody(req);
       if (!b || b.website) { json(res, 200, { ok: true }); return true; } // honeypot: silent drop
       const category = CATEGORIES.includes(b.category) ? b.category : null;
       const text = String(b.text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
@@ -292,7 +301,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
     if (url === '/admin/login' && req.method === 'POST') {
       if (!ready) { json(res, 503, { ok: false, error: 'not-configured' }); return true; }
       if (limited(`login:${ip}`, 10)) { json(res, 429, { ok: false, error: 'rate' }); return true; }
-      const b = await body(req);
+      const b = await readBody(req);
       if (!passwordOk(b?.password, env)) { json(res, 401, { ok: false }); return true; }
       const exp = now() + 12 * 3600_000;
       json(res, 200, { ok: true, token: `${exp}.${sign(exp)}` }); return true;
@@ -302,11 +311,11 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       if (url === '/admin/feedback' && req.method === 'GET') { json(res, 200, { items: store.data.items }); return true; }
       if (url.startsWith('/admin/feedback/') && req.method === 'DELETE') { json(res, 200, { ok: store.remove(idIn(url.slice(16))) }); return true; }
       if (url.startsWith('/admin/feedback/') && req.method === 'PUT') {
-        const item = store.update(idIn(url.slice(16)), await body(req) || {});
+        const item = store.update(idIn(url.slice(16)), await readBody(req) || {});
         json(res, item ? 200 : 404, item ? { ok: true, item } : { ok: false }); return true;
       }
       if (url === '/admin/config' && req.method === 'GET') { json(res, 200, { config: store.data.config }); return true; }
-      if (url === '/admin/config' && req.method === 'PUT') { json(res, 200, { ok: true, config: store.setConfig(await body(req) || {}) }); return true; }
+      if (url === '/admin/config' && req.method === 'PUT') { json(res, 200, { ok: true, config: store.setConfig(await readBody(req) || {}) }); return true; }
       if (url === '/admin/stats' && req.method === 'GET') { json(res, 200, { stats: store.publicStats(now()) }); return true; }
       if (url === '/admin/status' && req.method === 'GET') {
         json(res, 200, { ok: true, serverVersion, uptimeSeconds: Math.floor((now() - startedAt) / 1000), rooms: getRooms(), storage: store.failed ? 'failed' : store.file ? 'disk' : 'memory', feedback: store.data.items.length, feedbackNew: store.data.items.filter((i) => (i.status || 'new') === 'new').length, now: new Date(now()).toISOString() });

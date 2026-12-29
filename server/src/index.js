@@ -25,6 +25,7 @@ import {
 import { City } from './city.js';
 import { RoomManager } from './rooms.js';
 import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
+import { ProfileStore, createProfileHandler } from './profiles.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
@@ -70,7 +71,11 @@ export function createGameServer(options = {}) {
 
   const feedbackStore = options.feedbackStore ?? new FeedbackStore(process.env.DATA_DIR || null);
   const feedback = createFeedbackHandler({ store: feedbackStore, env, getRooms: () => rooms.size });
+  let profileStore = options.profileStore ?? null;
+  try { profileStore ??= new ProfileStore(process.env.DATA_DIR || null); } catch (e) { console.error('profiles cannot be stored:', e.message); }
+  const profiles = createProfileHandler({ store: profileStore, env });
   const httpServer = createServer(async (req, res) => {
+    if (await profiles(req, res, allowedOrigins)) return;
     if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -400,7 +405,7 @@ export function createGameServer(options = {}) {
       clearInterval(cityTick);
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {
-        wss.close(() => httpServer.close(() => resolve()));
+        wss.close(() => httpServer.close(() => { profileStore?.close(); resolve(); }));
       });
     },
   };
@@ -416,7 +421,7 @@ function leaveRoot(dir, uid = 1000, gid = 1000) {
     try {
       mkdirSync(dir, { recursive: true });
       chownSync(dir, uid, gid);
-      for (const f of readdirSync(dir)) if (f.startsWith('feedback.json')) chownSync(join(dir, f), uid, gid);
+      for (const f of readdirSync(dir)) if (/^(feedback\.json|profiles\.db)/.test(f)) chownSync(join(dir, f), uid, gid);
     } catch (e) { console.error('data folder:', e.message); }
   }
   process.setgroups([gid]); process.setgid(gid); process.setuid(uid);

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { PLAYER } from './tests/e2e/helpers';
 
 const PORT = 4321; // not 4190: WebKit blocks that one
 /** Runs against the finished production build. Graphics are calculated by the processor, so everything takes longer than on a real device. */
@@ -13,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/`,
     locale: 'de-DE',
+    // nobody is asked for a name first; profile.spec.ts tests that
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: PLAYER.key, value: PLAYER.value }] }] },
     channel: process.env.PW_CHANNEL, // PW_CHANNEL=chrome takes the installed Chrome instead of Playwright's own browser
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
   },

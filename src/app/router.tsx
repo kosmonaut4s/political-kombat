@@ -7,6 +7,7 @@ import { MainMenu } from '@/screens/MainMenu';
 import { ModeScreen } from '@/screens/ModeScreen';
 import { OnlineScreen } from '@/screens/OnlineScreen';
 import { PlanScreen } from '@/screens/PlanScreen';
+import { ProfileScreen } from '@/screens/ProfileScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { StoryScreen } from '@/screens/StoryScreen';
 import { TitleScreen } from '@/screens/TitleScreen';
@@ -51,6 +52,7 @@ const routes: RouteObject[] = [{
     // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why, and the address does not stay behind for Back to fall into again. A login is taken at its word here: it only leads into the city, the cheats ask the server.
     { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: gate, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
+    { path: '/profil', element: <ProfileScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },
     { path: '/admin', element: <AdminScreen /> },

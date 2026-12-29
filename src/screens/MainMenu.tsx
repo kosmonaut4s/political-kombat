@@ -13,6 +13,7 @@ import type { Mood } from '@/game/cinematic/MenuStage';
 import { storyDone } from '@/game/modes/berlinGate';
 import { useBack } from '@/hooks/useBack';
 import { useMusic } from '@/hooks/useMusic';
+import { useProfile } from '@/store/profile';
 import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
@@ -61,7 +62,7 @@ export function MainMenu() {
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
   /** open for whoever has solved the case, or for everybody when the admin says so */
-  const solved = storyDone(useProgress((s) => s.story)) || !!gameConfig?.berlinFree, items = solved ? SOLVED : ITEMS, credits = useWallet((s) => s.credits);
+  const solved = storyDone(useProgress((s) => s.story)) || !!gameConfig?.berlinFree, items = solved ? SOLVED : ITEMS, credits = useWallet((s) => s.credits), nick = useProfile((s) => s.nick);
   useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled) countVisit(); }); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   /** What was chosen is taken back: the blow of its plate takes a moment, and Berlin has to be fetched after that. */
@@ -164,6 +165,7 @@ export function MainMenu() {
         <footer className="menu-footer">
           <span className="menu-satire"><span>{t('Fiktive politische Satire')}</span><b>{t('Satire')}</b></span>
           {announce && <span className="menu-announce">{announce}</span>}
+          <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" data-testid="menu-profile" onClick={() => void go('/profil')}>{t('Profil')}: {nick}</button>
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
           {solved && <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/story')}>{t('Kapitel der Story')}</button>}
           <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>

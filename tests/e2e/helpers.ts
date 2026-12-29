@@ -13,6 +13,9 @@ interface LiveFight {
 }
 
 /** The server for online fights and messages does not run here. The menu asks it for news and counts the visit, so the test answers in its place: a page without an answer would be reported as a fault. */
+/** A player with a profile, which the test answers for as the server would. */
+export const PLAYER = { key: 'political-kombat/profile/1', value: JSON.stringify({ nick: 'Testerin', token: 'e2e', password: false, rev: 1, dirty: false, problem: null }) };
+const profile = (page: Page) => page.route(/^http:\/\/localhost:8080\/profile/, (r) => r.fulfill({ json: { ok: true, nick: 'Testerin', password: false, rev: 1, save: {} }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } }));
 export const serverless = (page: Page, config: Record<string, unknown> = {}) => page.route(/^http:\/\/localhost:8080\/(config|stats)$/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }, json: r.request().url().endsWith('/config') ? { announcement: '', maintenance: '', feedbackEnabled: true, onlineEnabled: true, statsEnabled: true, ...config } : { ok: true } }));
 
 /** Pages on which a test plays the server of the online fights itself. */
@@ -37,7 +40,7 @@ export function reported(page: Page) {
  */
 export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean; solved?: boolean } = { path: '', shows: 'title' }) {
   const errors: string[] = [];
-  await server(page);
+  await server(page); await profile(page);
   // whoever walks through Berlin is alone there; a test that has put somebody on the line before keeps them
   if (!manned.has(page)) await page.routeWebSocket(/^ws:\/\/localhost:8080/, () => {});
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });

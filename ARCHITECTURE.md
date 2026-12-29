@@ -166,7 +166,7 @@ Im Kampf: unverwundbar, volle Energie, mehr Schaden, Zeitlupe, Leben auffüllen,
 | Rapier als Physik | eigene Trefferzonen und Bewegung, Körperphysik mit Federn und Massen in der Darstellung | Der Kampf läuft auf einer Linie mit Rechtecken. Rapier brächte rund 2 MB WebAssembly und Fließkomma-Eigenheiten, die Rollback erschweren. Eine freie Gliederpuppe würde außerdem gegen die Animation arbeiten. |
 | React Three Fiber | Three.js direkt | Die Kampfschleife soll unabhängig von React laufen. |
 | Umgebungsverdeckung (SSAO) | Kontaktschatten und gebackene Verdunkelung | SSAO kostet auf Handys zu viel und passt nicht zum verwendeten MSAA-Zwischenbild. |
-| Server mit Fastify und PostgreSQL | kleiner Vermittler mit `ws`, ohne Datenbank | Den Kampf rechnen beide Geräte selbst, der Server reicht nur Eingaben weiter. Feedback und Zähler passen in eine Datei. Konten oder eine Wirtschaft brauchen eine Datenbank. |
+| Server mit Fastify und PostgreSQL | kleiner Vermittler mit `ws`, für Spielerprofile SQLite aus Node | Den Kampf rechnen beide Geräte selbst, der Server reicht nur Eingaben weiter. Feedback und Zähler passen in eine Datei, Profile in eine SQLite-Datei daneben. Spielstände rechnet der Browser: Rangliste oder echte Wirtschaft brauchen vorher eine Prüfung auf dem Server. |
 
 ## Online
 

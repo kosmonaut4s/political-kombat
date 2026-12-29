@@ -4,7 +4,10 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { live, open } from './helpers';
+import { live, open, PLAYER } from './helpers';
+
+// these tests bring a server of their own, whose address knows no player yet
+test.beforeEach(({ page }) => page.addInitScript(({ key, value }) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, PLAYER));
 
 test('manifest and icons are delivered', async ({ page, request }) => {
   await page.goto('./');

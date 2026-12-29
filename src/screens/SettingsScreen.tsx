@@ -141,7 +141,7 @@ function Rules() {
       <Field label="Berlin mit anderen Spielern" hint="Aus: Du spielst Berlin offline und allein. Nichts wird gesendet, und niemand sieht dich."><Toggle label="Berlin mit anderen Spielern" value={g.online} onChange={(online) => set({ online })} /></Field>
       <Field label="Kombo-Hinweise im Kampf" hint="Eine kleine Zeile im unteren Teil des Bildes zeigt abwechselnd die Kombos deiner Figur, während du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
       <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
-      <Field label="Spielstand" hint="Rekorde, Kapitel, Siege und Credits in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) { clear(); useWallet.getState().reset(); useGuide.getState().reset(); useEnergy.getState().fill(); } setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
+      <Field label="Spielstand" hint="Rekorde, Kapitel, Siege und Credits, auch im Profil."><button type="button" className="btn" onClick={() => { if (sure) { clear(); useWallet.getState().reset(); useGuide.getState().reset(); useEnergy.getState().fill(); } setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
     </>
   );
 }
@@ -149,7 +149,7 @@ function Rules() {
 /** Only on the page of the settings, not in the pause menu: the game starts anew afterwards. */
 function Erase() {
   const [sure, setSure] = useState(false), t = useT();
-  return <Field label="Alle Daten" hint="Löscht Einstellungen, Spielstand, Story-Figur, Online-Name und den Zugang zu Deinen Nachrichten aus diesem Browser. Das Spiel startet danach neu."><button type="button" className="btn" onClick={() => { if (!sure) { setSure(true); return; } eraseAll(); location.reload(); }}>{t(sure ? 'Wirklich löschen' : 'Alle Daten löschen')}</button></Field>;
+  return <Field label="Alle Daten" hint="Löscht alles aus diesem Browser, auch den Zugang zu Deinem Profil und Deinen Nachrichten. Ein Profil ohne Passwort ist danach verloren. Vom Server löschst Du es unter „Profil“."><button type="button" className="btn" onClick={() => { if (!sure) { setSure(true); return; } eraseAll(); location.reload(); }}>{t(sure ? 'Wirklich löschen' : 'Alle Daten löschen')}</button></Field>;
 }
 
 export function SettingsScreen() {

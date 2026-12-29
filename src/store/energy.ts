@@ -8,7 +8,7 @@ export const ENERGY = { most: 100, minutes: 50, fight: 10, boss: 25, /** for eve
 const MS = (ENERGY.minutes * 60_000) / ENERGY.most;
 
 /** `energy` is what there was at the time `at`; since then it has grown. */
-interface Charge { energy: number; at: number }
+export interface Charge { energy: number; at: number }
 /** A clock that was set back does not make anybody wait longer. */
 export const sanitizeEnergy = (raw: unknown, now: number): Charge => { const r = asObject(raw); return { energy: asNumber(r.energy, ENERGY.most, 0, ENERGY.most), at: asNumber(r.at, now, 0, now) }; };
 export const energyAt = ({ energy, at }: Charge, now: number): number => Math.min(ENERGY.most, energy + Math.max(0, now - at) / MS);

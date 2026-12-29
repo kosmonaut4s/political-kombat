@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { audio } from '@/game/audio/AudioManager';
 import { input } from '@/game/input/InputManager';
+import { ProfileGate } from '@/screens/ProfileScreen';
 import { useOnline } from '@/store/online';
+import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
 import { startDeviceWatch } from './device';
 import { startMenuNav } from './menuNav';
@@ -10,6 +12,9 @@ import { mountStage } from './stage';
 import { startUiSounds } from './uiSound';
 import { UpdateNotice } from './UpdateNotice';
 import { useT } from '@/hooks/useT';
+
+/** What can be read without a name. */
+const OPEN: ReadonlySet<string> = new Set(['/', '/impressum', '/feedback', '/admin']);
 
 /** Holds the one canvas of the game; every screen is drawn above it. */
 export function App() {
@@ -24,6 +29,8 @@ export function App() {
   }, []);
   // the Back key leaves an online room like every button does
   const { pathname } = useLocation();
+  // nobody plays without a name; whoever has to give another one is not pulled out of a fight for it
+  const asks = useProfile((s) => (!s.nick && !OPEN.has(pathname)) || (!!s.problem && (pathname === '/menue' || pathname === '/profil')));
   useEffect(() => { useOnline.getState().visit(pathname); }, [pathname]);
   useEffect(() => { audio.setVolumes(sound); }, [sound]);
   useEffect(() => { document.documentElement.lang = language; document.title = t('POLITICAL KOMBAT – satirisches 3D-Kampfspiel'); }, [language, t]);
@@ -31,7 +38,7 @@ export function App() {
   return (
     <div className={`absolute inset-0 isolate overflow-hidden ${calm ? 'calm' : ''}`}>
       <canvas ref={canvas} className="absolute inset-0 -z-5 size-full" style={{ visibility: 'hidden', touchAction: 'none' }} />
-      <Outlet />
+      {asks ? <ProfileGate /> : <Outlet />}
       <UpdateNotice />
     </div>
   );

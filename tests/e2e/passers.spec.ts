@@ -35,8 +35,11 @@ test('passers-by: behind a face there is a mask, and whoever wins is paid once',
 test('passers-by: an attack asks nobody, and running from the fight costs as much as losing it', async ({ page }) => {
   test.slow();
   const errors = await berlin(page);
-  await send(page, 'attack');
-  await expect(page.getByText('Achtung, Angriff!')).toBeVisible();
+  // whoever does not get to the player in time gives up, as they should; then the next one comes
+  await expect(async () => {
+    if (!await page.getByTestId('street-fight').count()) { await send(page, 'attack'); await expect(page.getByText('Achtung, Angriff!')).toBeVisible(); }
+    await expect(page.getByTestId('street-fight')).toBeVisible({ timeout: 15_000 * SLOW });
+  }).toPass({ timeout: 80_000 * SLOW });
   await streetLive(page);
   await page.getByTestId('pause').click();
   await expect(page.getByText('Verlassen zählt als Niederlage: -10 Credits')).toBeVisible();

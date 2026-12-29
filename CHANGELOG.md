@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.11.0 – in Arbeit
+
+* **Spielerprofil:** Vor dem Spielen gibst du einen Nickname ein, mehr nicht. Unter ihm wird dein Spielstand im ganzen Spiel gespeichert: Kämpfe, Story, Figur, Stil, Credits, Energie und Berlin. Was du bisher in diesem Browser gespielt hast, kommt mit
+* **Passwort später:** Im Hauptmenü unter „Profil“ legst du ein Passwort fest oder änderst es und den Nickname. Mit Passwort kommst du auch auf anderen Geräten an deinen Spielstand
+* **Ein Name überall:** In Berlin und in privaten Räumen sehen dich andere unter deinem Nickname
+* Ist der Server nicht erreichbar, spielst du trotzdem. Das Profil folgt später
+
 ## 0.10.1 – 29. Dezember 2026
 
 * **Menü in Berlin:** Escape, Start und der Pfeil oben links werfen dich nicht mehr aus der Stadt. Sie öffnen die Einstellungen, dort geht es mit „Weiterspielen“ zurück oder mit „Berlin verlassen“ ins Hauptmenü

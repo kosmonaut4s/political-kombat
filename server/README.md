@@ -171,7 +171,7 @@ socket every 30 seconds and terminates unresponsive ones.
   a non-browser client and create/join rooms if they know a code. Room codes
   (6 chars from a 31-character alphabet) are the only access control for a
   private room; treat them like a shared password for the match.
-- There are no accounts. Rooms exist only in memory and vanish on restart;
+- Rooms exist only in memory and vanish on restart;
   names, inputs and results of fights are never stored.
 - What is stored lies in `DATA_DIR/feedback.json`: messages until the operator
   deletes them, the settings of the admin page, and counters (by day for 60 days).
@@ -184,6 +184,22 @@ socket every 30 seconds and terminates unresponsive ones.
   caller has written there.
 - The container starts as root only to hand a fresh volume over to the user
   `node`, and goes on as `node`.
+
+## Profiles (HTTP)
+
+A nickname, a password if somebody wants one, and the save of the whole game, in `DATA_DIR/profiles.db` (SQLite of Node, 22.13 or newer).
+The server keeps hashes of passwords (scrypt) and of tokens (SHA-256), nothing readable. Without a password only the browser that made the
+profile gets in. There is no e-mail address, so a forgotten password cannot be reset. Saves come from the browser and are not proof of
+anything: nothing of real value or any ranking may be built on them.
+
+| Path | Purpose |
+| ---- | ------- |
+| `POST /profile` | `{ nick, save }` makes a profile and gives a token; `409` `taken` |
+| `POST /profile/login` | `{ nick, password }`; 30 attempts per address and 100 per name in an hour |
+| `GET /profile`, `DELETE /profile` | with the token: read it, delete it at once |
+| `PUT /profile/save` | `{ save, rev }`; `409` with the newer save if another device was faster |
+| `PUT /profile/nick`, `PUT /profile/password` | change; a new password needs the `old` one and ends all other logins |
+| `POST /profile/logout` | only with a password set |
 
 ## Messages, settings, counters (HTTP)
 

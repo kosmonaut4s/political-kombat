@@ -58,7 +58,7 @@ Einzelheiten und die Liste des Ungeprüften stehen in [TESTING.md](TESTING.md).
 | --- | --- |
 | Nachweis der Rechte an Modellen, Logo, Menüvorlage und Einschlagklang | nur vom Projektinhaber zu klären, siehe [ASSET_REGISTER.md](ASSET_REGISTER.md) |
 | Suche nach Gegnern und Rangliste | bräuchten Konten und einen Server, der Kämpfe nachrechnet |
-| Online-Welt | Konten, Datenbank und Weltserver fehlen; private Räume laufen |
+| Online-Welt | Spielerprofile mit Nickname (Spielstand auf dem Server, Passwort freiwillig) ab 0.11.0; ein Weltserver, der Spielstände prüft, fehlt |
 | Neuer Server (0.3.2) bei Fly.io | braucht einmalig einen Schlüssel des Projektinhabers, siehe [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Rechtsprüfung | nur durch einen Anwalt möglich, siehe [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | Messwerte echter Geräte | in der Entwicklungsumgebung nicht vorhanden |

@@ -51,10 +51,7 @@ export function OnlineScreen() {
           {(online.status === 'idle' || online.status === 'error') && (
             <div className="grid grid-cols-1 gap-4">
               <p className="leading-relaxed text-paper/85">{t('Erstelle einen privaten Raum und schicke den Code an eine Person. Ihr wählt beide eure Figur, dann beginnt die Debatte auf beiden Geräten gleichzeitig.')}</p>
-              <label className="grid gap-1">
-                <span className="label text-mute">{t('Dein Name')}</span>
-                <input className="bg-[#232730] px-3 py-2 text-lg" value={online.name} maxLength={20} placeholder={t('Spieler')} onChange={(e) => online.setName(e.target.value)} />
-              </label>
+              <p><span className="label text-mute">{t('Dein Name')}: </span><b>{online.name}</b></p>
               <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void online.create()}>{t('Raum erstellen')}</button>
               <div className="flex items-center gap-3"><span className="h-px flex-1 bg-white/15" /><span className="label text-mute">{t('oder beitreten')}</span><span className="h-px flex-1 bg-white/15" /></div>
               <div className="flex flex-wrap gap-2">
