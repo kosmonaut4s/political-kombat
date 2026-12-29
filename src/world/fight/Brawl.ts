@@ -1,5 +1,6 @@
 import type { Play } from '@/game/animation/Animator';
 import type { SfxId } from '@/game/audio/sfx';
+import type { EffortKind } from '@/game/audio/voice';
 import { buildFighterDef } from '@/game/characters/derive';
 import { CHARACTER_IDS, getCharacter } from '@/game/characters/roster';
 import { moveLength } from '@/game/combat/baseMoves';
@@ -20,6 +21,8 @@ export interface BrawlHost {
   /** the moves and combos of the player, those of their style in every other fight */
   fighter(): FighterDef;
   sound(id: SfxId, gain?: number): void;
+  /** somebody makes an effort, is hit or goes down; null: the player */
+  cry?(p: Person | null, kind: EffortKind): void;
   /** somebody who has fought back lies on the ground; `tough`: one who had only looked harmless */
   won(tough: boolean): void;
   lost(): void;
@@ -123,7 +126,7 @@ export class Brawl implements Extra {
     // the body turns to whoever is meant: those who fight with the player first, wherever they stand
     const angry = this.front(STEP_UP, -1).filter((p) => this.foes.has(p)), p = this.target = this.front(STEP_UP, 0.1)[0] ?? angry[0] ?? null;
     if (p) mover.heading = Math.atan2(p.x - mover.x, p.z - mover.z);
-    this.host.sound('whoosh', move.kind === 'heavy' ? 0.8 : 0.5);
+    this.host.sound('whoosh', move.kind === 'heavy' ? 0.8 : 0.5); this.host.cry?.(null, move.kind === 'heavy' ? 'heavy' : 'light');
     // whoever sees it coming puts up their guard
     const f = p && this.foes.get(p);
     if (p && f && !f.move && f.stun <= 0 && f.block <= 0 && this.rng.chance(f.tough ? 0.55 : 0.1 + f.skill * 0.55)) { f.block = (move.startup + move.active) / 60 + 0.2; this.crowd.play(p, 'blockStand', f.block); }
@@ -183,11 +186,11 @@ export class Brawl implements Extra {
       // whoever is strong does not lose a combo over a light blow
       const heavy = h.fx !== 'light' || !!h.launch; if (f.tough && f.move && !heavy && f.hp > 0) continue;
       f.move = null; f.queue = [];
-      if (f.hp <= 0 || (!back && heavy)) { this.foes.delete(p); crowd.fell(p, FLOOR, false); away(2.4, 0.35); host.sound('fall'); if (back) host.won(f.tough); }
-      else if (h.launch || h.knockdown) { f.stun = 0.2; f.cool = this.rng.range(0.4, 0.9); if (back) crowd.fell(p, DOWN, true); else crowd.fell(p, FLOOR, false); away(2.4, 0.35); host.sound('fall'); }
+      if (f.hp <= 0 || (!back && heavy)) { this.foes.delete(p); crowd.fell(p, FLOOR, false); away(2.4, 0.35); host.sound('fall'); host.cry?.(p, 'ko'); if (back) host.won(f.tough); }
+      else if (h.launch || h.knockdown) { f.stun = 0.2; f.cool = this.rng.range(0.4, 0.9); if (back) crowd.fell(p, DOWN, true); else crowd.fell(p, FLOOR, false); away(2.4, 0.35); host.sound('fall'); host.cry?.(p, 'pain'); }
       else {
         const clip = flinch(h); f.stun = h.hitstun / 60; f.cool = Math.max(f.cool, f.stun + 0.12); if (!back) crowd.startle(p, mover.x, mover.z);
-        crowd.play(p, clip, Math.max(f.stun, secondsOf(clip))); away(heavy ? 2.6 : 1.2, 0.2);
+        crowd.play(p, clip, Math.max(f.stun, secondsOf(clip))); away(heavy ? 2.6 : 1.2, 0.2); host.cry?.(p, 'pain');
       }
     }
     if (any) {
@@ -234,14 +237,14 @@ export class Brawl implements Extra {
       f.move = null; f.queue = []; f.cool = this.rng.range(...COOL) * (f.tough ? 0.6 : 1.2 - f.skill * 0.5); this.turn = null;
     }
   }
-  private launch(p: Person, f: Foe) { const m = f.move = f.queue.shift()!; f.t = 0; f.met = false; this.crowd.play(p, m.anim as BlowClip, secondsOf(m.anim as BlowClip)); this.host.sound('whoosh', 0.35); }
+  private launch(p: Person, f: Foe) { const m = f.move = f.queue.shift()!; f.t = 0; f.met = false; this.crowd.play(p, m.anim as BlowClip, secondsOf(m.anim as BlowClip)); this.host.sound('whoosh', 0.35); this.host.cry?.(p, 'light'); }
 
   private suffer(f: Foe, h: HitDef, dx: number, dz: number) {
     const { host, world: { mover, ground } } = this, hurts = h.dmg * SUFFERS * (f.tough ? STRONG : 1); this.since = 0;
     // a blow pushes the player back, but into no wall
     const way = Math.min(0.12, ground.sweep(mover.x, mover.y + 1, mover.z, dx, 0, dz, 0.12, 0.3)); mover.x += dx * way; mover.z += dz * way;
     if (this.guards) { this.hp = Math.max(1, this.hp - hurts * GUARDED); host.sound('block'); return; }
-    this.hp -= hurts; this.still = (h.stop / 60) * 0.5; host.sound(h.fx === 'light' ? 'hitLight' : 'hitHeavy'); host.hurt();
+    this.hp -= hurts; this.still = (h.stop / 60) * 0.5; host.sound(h.fx === 'light' ? 'hitLight' : 'hitHeavy'); host.hurt(); host.cry?.(null, this.hp > 0 ? 'pain' : 'ko');
     this.move = null; this.wants = null; this.chain = '';
     if (this.hp > 0) { this.stun = Math.min(0.4, h.hitstun / 60); this.flinches = { clip: flinch(h), t: 0 }; return; }
     this.hp = 0; this.stun = 0; this.floor = KNOCKED; host.sound('fall'); host.lost(); this.leave();

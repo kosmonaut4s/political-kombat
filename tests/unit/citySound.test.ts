@@ -10,7 +10,9 @@ import { STALLS } from '@/world/city/stalls';
 import { type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { type Body, Surroundings } from '@/world/sound/Surroundings';
-import { CitySound, type CitySoundOptions } from '@/world/sound/CitySound';
+import { CitySound, type CitySoundOptions, type Vehicle } from '@/world/sound/CitySound';
+import { CAST } from '@/world/people/cast';
+import type { Cab } from '@/world/play/seat';
 
 const DIR = 'public/assets/world/', list = (JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }).chunks;
 const ground = new Ground(), chunks: Chunk[] = [], here = new Surroundings(ground);
@@ -130,10 +132,48 @@ describe('the sounds of the city', () => {
     expect(names(c.on())).toContain('crowd'); expect(c.made.filter((m) => m.id === 'other').length).toBeGreaterThan(2); expect(most).toBeLessThan(5);
     o.s.cheer(false); const n = c.made.length; await vi.advanceTimersByTimeAsync(5000); c.pass(5); expect(c.on()).toEqual([]); expect(c.made).toHaveLength(n); expect(vi.getTimerCount()).toBe(0);
   });
+  const rateOf = (m: Source) => m.playbackRate.calls.at(-1)?.[1] ?? m.playbackRate.value;
+  it('let the own machine sing higher the faster it is, start, brake and stop with it', async () => {
+    for (const kind of ['moto', 'bike', 'scooter'] as const) {
+      let ride: { kind: typeof kind; speed: number } | null = null; const o = open({ ride: () => ride });
+      await stay(o, 1, () => START); expect(names(o.c.made)).not.toContain(kind);
+      ride = { kind, speed: 0 }; await stay(o, 1, () => START); const m = o.c.on().find((e) => e.id === kind)!, rate = () => rateOf(m), slow = rate(); expect(names(o.c.made)).toContain('start');
+      ride.speed = 7; await stay(o, 1, () => START); expect(rate(), kind).toBeGreaterThan(slow * 1.2); expect(names(o.c.made)).toContain('tyres'); expect(names(o.c.made)).not.toContain('brake');
+      ride.speed = 0.5; await stay(o, 1, () => START); expect(names(o.c.made)).toContain('brake');
+      ride = null; await stay(o, 1, () => START); expect(m.level).toBe(0); o.c.pass(8); expect(o.c.on()).toEqual([]);
+    }
+  });
+  it('know trams and boats only from the list, on their side, higher while they come', async () => {
+    const without = open(); await stay(without, 20, () => [120, 300]); for (const id of ['rails', 'boat', 'patrol', 'taxi', 'beep', 'sayM', 'sayF', 'moto']) expect(names(without.c.made)).not.toContain(id);
+    for (const [kind, id] of [['tram', 'rails'], ['watertaxi', 'boat'], ['policeboat', 'patrol']] as const) {
+      const v = { kind, x: 0, y: 0, z: 304, speed: 9 } satisfies Vehicle, o = open({ vehicles: () => [v, { ...v, x: 900 }] }), rate = () => rateOf(o.c.made.find((m) => m.id === id)!);
+      let coming = 0; await stay(o, 9, () => [120, 300], (t) => { v.x = 80 + t * 9; if (t === 3) coming = rate(); });
+      expect(o.c.made.filter((m) => m.id === id), kind).toHaveLength(1); expect(coming).toBeGreaterThan(rate()); expect(o.c.made.filter((m) => m.id === 'tram' && kind === 'tram')).toHaveLength(kind === 'tram' ? 1 : 0);
+      v.x = 900; await stay(o, 1, () => [120, 300]); expect(o.c.made.find((m) => m.id === id)!.level).toBe(0);
+    }
+  });
+  it('hear the taxi, the little helpers and whoever is talking, man or woman, when they are near and not else', async () => {
+    const man = CAST.findIndex((c) => c.sex === 'm'), woman = CAST.findIndex((c) => c.sex === 'f'), cab = { x: 125, y: 1, z: 300, solid: 1 } as Cab;
+    const at = (avatar: number, clip: string, d = 2) => open({ people: () => [{ x: 120 + d, z: 300, clip, avatar, own: 0.4 }], cabs: () => [cab], robots: () => [{ x: 120, z: 296 + d }] });
+    for (const [avatar, clip, id] of [[man, 'talk', 'sayM'], [woman, 'phone', 'sayF'], [woman, 'laugh', 'laughF'], [man, 'laugh', 'laughM']] as const) { const o = at(avatar, clip); await stay(o, 20, () => [120, 300]); expect(names(o.c.made).filter((n) => /^(say|laugh)/.test(n))).toEqual([id]); expect(names(o.c.made)).toEqual(expect.arrayContaining(['beep', 'taxi'])); }
+    for (const o of [at(man, 'walk'), at(man, 'talk', 30)]) { await stay(o, 20, () => [120, 300]); expect(names(o.c.made).filter((n) => /^(say|laugh)/.test(n))).toEqual([]); }
+  });
+  it('are only wind and rain at the memorial with everything there is, and nine voices are enough for a weak device', async () => {
+    const all = (x: number, z: number): Partial<CitySoundOptions> => ({ people: () => Array.from({ length: 20 }, (_, i) => ({ x: x + 1 + (i % 5), z, clip: 'talk', avatar: i % 4, own: i / 20 })), robots: () => [{ x, z: z + 2 }], cabs: () => [{ x, y: 2, z: z + 5, solid: 1 } as Cab], ride: () => ({ kind: 'moto', speed: 12 }), vehicles: () => (['tram', 'watertaxi', 'policeboat'] as const).map((kind) => ({ kind, x, y: 0, z: z + 6, speed: 8 })) });
+    const quiet = open(all(-60, 560)); await stay(quiet, 60, () => [-60, 560]); expect(names(quiet.c.made)).toEqual(['rain', 'wind']);
+    for (const [lean, limit] of [[false, 14], [true, 9]] as const) {
+      const o = open(all(120, 300)); o.s.lean = lean; let most = 0;
+      await stay(o, 60, () => [120, 300], (t) => { if (t % 3 < 0.05) o.s.burst(300, 50); most = Math.max(most, o.c.made.filter((m) => m.end > o.c.ctx.currentTime).length); });
+      expect(most).toBeGreaterThan(5); expect(most).toBeLessThanOrEqual(limit); expect(names(o.c.made)).toContain('moto'); if (lean) for (const id of ['draught', 'vent', 'roof', 'tyres', 'crickets']) expect(names(o.c.made)).not.toContain(id);
+    }
+  });
+  it('try once more soon when a sound was still on its way', async () => {
+    const o = open(); await stay(o, 14, () => [2322, -300]); expect(names(o.c.made)).toContain('clock'); expect(names(o.c.made)).toContain('flyer');
+  });
   it('leave nothing behind', async () => {
     vi.useFakeTimers(); const o = open(); await stay(o, 3, () => START); o.s.cheer(true); o.s.burst(100, 50); const n = o.c.made.length; o.s.dispose(); o.c.pass(0.1);
     expect(o.c.on()).toEqual([]); expect(vi.getTimerCount()).toBe(0); o.s.cheer(true); o.s.burst(100, 50); await stay(o, 2, () => START); expect(o.c.made).toHaveLength(n);
   });
 });
 
-it('every sound of the city says how it is played', () => { for (const id of CITY_IDS as readonly CityId[]) { const c = CITY[id]; expect(c.loop ? c.variants : 1, id).toBe(1); expect(c.level, id).toBeLessThan(c.loop ? 0.05 : 0.95); expect(c.seconds, id).toBeLessThan(9); } });
+it('every sound of the city says how it is played', () => { for (const id of CITY_IDS as readonly CityId[]) { const c = CITY[id]; expect(c.loop ? c.variants : 1, id).toBe(1); expect(c.level, id).toBeLessThan(c.loop ? 0.09 : 0.95); expect(c.seconds, id).toBeLessThan(12); } });

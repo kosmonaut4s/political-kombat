@@ -1,4 +1,5 @@
 import { asObject, asOneOf } from '@/services/storage';
+import { STREET } from '@/game/audio/voice';
 import { HEROES, heroConfig } from './heroes';
 import { ender, rising, rush, spin } from './specials';
 import type { CharacterConfig } from './types';
@@ -58,7 +59,7 @@ export function avatarConfig(a: StoryAvatar): CharacterConfig {
   return {
     id: STORY_HERO, name, shortName: name, alias: name, tagline: 'Auf eigener Spur', style: 'Ausgewogen',
     description: 'Deine fiktive Hauptfigur im Fall um das verschwundene Rednerpult.',
-    accent: '#da343c', accent2: '#621725', model: `assets/story/${a.body}-${a.face}.glb`, voice: a.body === 'male' ? 118 : 210,
+    accent: '#da343c', accent2: '#621725', model: `assets/story/${a.body}-${a.face}.glb`, voice: a.body === 'male' ? STREET.m[0] : STREET.f[0],
     look: { skin: `young_${skin.map}_${a.body}`, skinTint: skin.tint, eyes: 'brown', brows: 'eyebrow001', browColor: hairColor, hair: HAIR[a.hair], hairColor, cut: a.cut, hairPart: a.hair },
     outfits: [{ id: `${a.cut}-${a.outfitColor}`, name: color, jacket, trousers: a.cut === 1 ? '#374252' : '#25262a', shirt: '#e6dfd0', tie: null, shoes: '#25201e' }],
     stats: { health: 6, speed: 6, attackSpeed: 6, defense: 6, strength: 6, combo: 6, energy: 5, recovery: 5 },
