@@ -144,6 +144,7 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
 | `assets/cars/*` (`cars.glb` mit sieben Fahrzeugen und drei Zweirädern, `cars.webp` mit ihren Oberflächen) | acht Modelle von mint.gg und eines von grab3d.com, geladen am 29.12.2026; ohne Markennamen. Grab3D nennt für viele seiner Modelle einen KI-Entwurf als Anfang, Mint macht keine Angabe | CC0 1.0, auch gewerblich und ohne Nennung; Marken- und Patentrechte sind nicht umfasst | Maße, Form und Farben geändert, Dreiecke verringert; Vorlagen und Änderungen im Einzelnen in `tools/cars/README.md` |
+| `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
 
 ## Schrift und Software
 

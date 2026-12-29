@@ -121,7 +121,7 @@ export class Props implements Layer {
   /** Takes the nearest one from where it stands. It can be led about from now on. */
   take(kind: Ride, x: number, z: number): boolean {
     const n = nearestOf(this.lists, [kind], x, z, 0.5), r = n && this.made(kind, n.list.slice(n.i, n.i + EACH)); if (!n || !r) return false;
-const [key, m] = [...this.away].find(([, { at }]) => at === n.list) ?? [homeOf(kind, n.list[n.i], n.list[n.i + 2]), { kind, x: n.list[n.i], z: n.list[n.i + 2], at: null }];
+    const [key, m] = [...this.away].find(([, { at }]) => at === n.list) ?? [homeOf(kind, n.list[n.i], n.list[n.i + 2]), { kind, x: n.list[n.i], z: n.list[n.i + 2], at: null }];
     m.at = null; this.away.delete(key); this.away.set(key, m); this.taken = key; this.ridden = r; this.tidy(); this.onMove?.({ do: 'take', kind, x: m.x, z: m.z }); return true;
   }
   private made(kind: Ride, place: Float32Array): Led | null {
