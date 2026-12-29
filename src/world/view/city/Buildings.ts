@@ -1,18 +1,25 @@
-import { AdditiveBlending, BufferGeometry, Color, type DataTexture, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial } from 'three';
 import type { CityData } from '../../city/source';
 import { CHUNK, type Chunk } from '../../core/chunk';
+import { artExtra } from './BuildingsArt';
+import { ltExtra } from './BuildingsLight';
 import { Surroundings } from './BuildingsMirror';
 import { houseMaterial } from './BuildingsShader';
 import { NEON } from '../../city/format';
 import { blocksOf, BULB_SIZE, housesOf } from './BuildingsShape';
+import { wlExtra } from './BuildingsWalls';
+import { wnExtra } from './BuildingsWindows';
 import type { Frame, Layer, Shared } from './shared';
+
+/** What the files of the builders add to the shapes. */
+const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra];
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {
   private readonly pieces = new Map<string, { m: Mesh; c: Chunk }>();
   private readonly root = new Group();
   private readonly material: MeshLambertMaterial;
-  private readonly texture: DataTexture;
+  private readonly texture: { dispose(): void };
   /** red lights that keep aircraft away from the towers, and the small ones on the cables across the streets */
   private readonly lamps: ShaderMaterial;
   private horizon: { mesh: Mesh; all: Uint16Array | Uint32Array; parts: Map<string, [number, number]> } | null = null;
@@ -57,7 +64,7 @@ export class Buildings implements Layer {
     this.material.defines = { [level]: '' }; this.material.needsUpdate = true;
   }
   add(c: Chunk, key: string) {
-    const { geometry, bulbs } = housesOf(c, this.fine), m = new Mesh(geometry, this.material);
+    const { geometry, bulbs } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
     m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c }); this.around.add(c, key, m);
     if (bulbs.length) { const all = new InterleavedBuffer(new Float32Array(bulbs), BULB_SIZE); m.add(new Points(new BufferGeometry().setAttribute('position', new InterleavedBufferAttribute(all, 3, 0)).setAttribute('aBulb', new InterleavedBufferAttribute(all, 2, 3)), this.lamps)); }
     this.outline();

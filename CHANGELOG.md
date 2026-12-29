@@ -1,31 +1,61 @@
 # Änderungen
 
-## Unveröffentlicht
+## 0.9.0 – 29. Dezember 2026
 
-- Der Kombo-Zähler zeigt und speichert jetzt die Kombo der Figur, die trifft.
-- Server: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt.
-- Offene Welt, Vorstufe der Berlin Online World: Die Berliner Mitte aus amtlichen Vermessungsdaten ist begehbar, bei Nacht im Cyber-Stil: Neon, Lichtwände, schwebende Autos, Regen, ein Bären-Hologramm am Potsdamer Platz und Drohnen am Reichstag. Im Hauptmenü steht dafür der neue Punkt „Berlin“ gleich nach „Fight“, die Adresse ist `#/berlin`. Am Holocaust-Mahnmal gibt es kein Neon, keine Werbung, keinen Verkehr und keine Kämpfe; auch am Sowjetischen Ehrenmal bleiben Neon, Lichtschau und der Klang der Stadt aus. Noch ohne Mitspieler. Die Testfläche der Engine liegt unter `#/berlin/test`.
-- Passanten: Durch Berlin gehen Leute, allein, zu zweit und in Gruppen. Sie bleiben stehen und reden, fotografieren das Brandenburger Tor, den Reichstag, das Kanzleramt und den alten Verkehrsturm, stehen an den Ständen an, weichen aus und sagen im Vorbeigehen kurze Sätze. Manche tragen leuchtende Regenschirme, andere schauen aufs Telefon. Bei einem Straßenkampf stellen sie sich als Publikum im Halbkreis auf. An den Gedenkorten gehen nur wenige still vorbei. Die dreizehn Personen stammen aus der freien Microsoft Rocketbox Avatar Library (siehe ASSET_REGISTER.md).
-- Stände und Straßenleben: Acht Stände für Currywurst, Döner und Kaffee stehen am Pariser Platz, Unter den Linden, am Reichstag, am Potsdamer Platz und am Sony Center, als dunkle Wagen mit Neonröhre und Neonschild, einer Markise mit Leuchtstreifen, Preistafel, Dampf und einem Hologramm als Verkäufer. Wagen, Tische und Aufsteller sind fest; unter der Markise steht man am Tresen. Dazu Tauben, die auffliegen, wenn man näher kommt, Lieferroboter auf dem Gehweg und ein Fuchs im Tiergarten und vor dem Reichstag.
-- Klang der Stadt: Berlin hat eigene Geräusche, die sich nach der Umgebung richten: Wind, Regen auf Stein und auf Laub, ferner Verkehr, Stimmen, die Spree, Neon, das Brutzeln der Stände, vorbeiziehende Schwebeautos, Sirene, Straßenbahnglocke, Bahnhofsdurchsage, Tauben und das Feuerwerk mit Verzögerung und Echo. Beim Straßenkampf raunt und ruft das Publikum. An den Gedenkorten bleiben nur Wind und Regen.
-- Lichterfest und Feuerwerk: Auf dem Brandenburger Tor wechseln sechs Lichtbilder, am Reichstag drei ruhigere. Hinter dem Tor steigt etwa alle zwei Minuten ein Feuerwerk auf, mit fünf Arten von Feuerwerkskörpern, und nach einem gewonnenen Straßenkampf gibt es eine eigene Salve. Wer am Holocaust-Mahnmal steht, sieht weder Lichtschau noch Feuerwerk.
-- Licht unter den Füßen: Auf dem Pariser Platz und dem Potsdamer Platz zieht jeder Schritt einen Lichtring durch die Fugen des Pflasters, größer beim Rennen und nach einem Sprung.
-- Ebener Boden: Die Geländedaten sind neben den Straßen geglättet. Die elf Meter tiefe Grube an der Behrenstraße, die Erdhaufen am Pariser Platz, Unter den Linden und am Spreeufer und die Löcher am Potsdamer Platz sind weg, zwei Brücken liegen nicht mehr im Flussbett, Gehwege schließen an die Häuser an und das Hotel Adlon hat seine Höhe. Das Stelenfeld des Holocaust-Mahnmals ist begehbar: Der Boden senkt sich, die Stelen beginnen am Rand niedrig und werden nach innen höher.
-- Fenster spiegeln die Stadt: In HIGH und ULTRA zeigt das Glas die wirkliche Umgebung statt einer gemalten Skyline, mit den erleuchteten Fenstern gegenüber, dem Himmel und dem Licht der Straße. Dunkle Fenster sind Zimmer mit Decke, Möbeln und Vorhängen. LOW und MEDIUM zeigen einen weichen Verlauf vom Himmel zum Straßenlicht.
-- Drohnen über der Stadt: Auf festen Routen fliegen Paketdrohnen, kleine Kameradrohnen und Drohnen mit einem Leuchtband.
-- Bekannte Orte nachgebessert: Das Sowjetische Ehrenmal, die Ostseite des Kanzleramts, das Zeltdach des Sony Centers und der alte Verkehrsturm am Potsdamer Platz haben eigene Modelle, dunkle Höfe haben Lampen.
-- „Ruhige Darstellung“ gilt jetzt auch in Berlin: kein Wetterleuchten, langsamere Lichtwände und Lichtbilder, ein ruhiger Bär, nur ruhiges Feuerwerk und keine Filme in der Stadt.
-- Straßenkampf: Alle fünfzehn Figuren stehen in der Stadt und lassen sich herausfordern. Gekämpft wird mit der eigenen Figur oder einem der neuen Helden an Ort und Stelle, eine Runde ohne Zeitlimit.
-- Sechs neue Helden für Berlin und die Story, statt der selbst gestalteten Figur: die Siegesgöttin Viktoria, die Elfe Nyra, Balduin Bär, die Vampirin Gräfin Nox, der Drache Ignaz Glut und der Cyborg Kai 9, jeder mit drei eigenen Spezialangriffen und einem Schlusswort. Gewählt wird beim ersten Besuch in Berlin („Wer bist du?“), später über den Knopf „Figur“ (Taste C, am Controller RB / R1) und in der Story unter „Figur bearbeiten“. Die selbst gestaltete Figur bleibt wählbar.
-- Karten für Berlin: eine kleine, die sich mit dem Blick dreht, und eine große (Taste M) mit bekannten Orten, Straßennamen und den Gesichtern der Gegner. Wer besiegt ist, trägt einen Haken.
-- Kampfstile für die eigene Figur: „Alle Kombos“ oder genau das Können einer der fünfzehn Figuren. Bisher hatte sie drei Kombos. Lange Listen unter „Techniken“ lassen sich danach filtern, womit eine Kombo beginnt, und im Training führt „Vorführen“ jede Kombo vor.
-- Kurze Filme: in Berlin bei der Ankunft, bei der ersten Begegnung, nach einem Straßenkampf (bei einer Revanche mit gleichem Ausgang nicht noch einmal), an bekannten Orten und wenn alle besiegt sind; dazu in Arcade (Beginn, letzte drei Gegner, Ende), im Turnier (Beginn, Sieg) und in Survival (Ende). Alle lassen sich überspringen.
-- Admin-Cheats für Kampf und offene Welt, etwa Unverwundbarkeit, Zeitlupe, Fliegen und jede Kombo zum Zusehen. Nur für den Admin, nie in Online-Kämpfen; ein so gewonnener Kampf zählt nicht.
-- Straßenkampf, Kombos, Cheats und Karten nach einer Prüfung nachgebessert: Blitz, Unschärfe und das Grau beim K.o. wirken auch auf der Straße. Die Kampfkamera rückt vor Wänden, Bäumen und Masten näher, statt hineinzugeraten. „Techniken“ beginnt mit den Grundlagen. Nach einer Niederlage liegt „Revanche“ auf der Bestätigungstaste. In Berlin steht, wie man geht und sich umsieht und wie viele Gegner besiegt sind. Auf der großen Karte rücken Namen von den Gesichtern der Gegner ab. Wer das Fliegen in einem Haus beendet, steht auf dessen Dach.
-- Nach „Weiter“ im Pausenmenü konnte das Bild für den Rest des Kampfes schwarz bleiben. Behoben.
-- Hochkant gehaltene Handys: Das Pausenmenü und „SCHLUSSWORT!“ passen auf den Bildschirm, auf dem Titelbild steht „Tippen“ nur noch einmal.
-- Hauptmenü: Wer gleich nach der Wahl eines Punkts Esc oder B drückt, bleibt im Menü. Vorher öffnete sich der gewählte Punkt einen Moment später trotzdem.
-- Entwicklung: Browser-Tests laufen ohne Server und sind Bedingung für die Veröffentlichung, Server-Tests laufen mit, der Build braucht unter Windows eine statt neunzig Sekunden.
+Berlin ist offen: Wer die zehn Kapitel der Story gewonnen hat, geht danach zu Fuß durch die Berliner Mitte und kämpft auf der Straße. Dazu elf erfundene Helden, Karten, Filme und Kampfstile. Noch nicht dabei sind Mitspieler in der Stadt, Duelle mit Passanten und Credits zum Verdienen und Ausgeben.
+
+**Der Weg nach Berlin**
+* Nach dem zehnten Kapitel führt der Knopf „Nach Berlin“ in die Stadt. Von da an geht es im Hauptmenü über „Story Mode“ direkt dorthin, die Kapitel stehen unten unter „Kapitel der Story“
+* Wer die Story schon in einer früheren Fassung durchgespielt hat, kommt sofort hinein, solange der Spielstand noch im Browser liegt
+* Wer zu früh kommt, landet bei der Story und erfährt, was noch fehlt
+* Während die Stadt lädt, läuft ein kleiner Film mit drei Bildern aus Berlin und zeigt, wie weit es ist
+
+**Die Stadt**
+* Die Berliner Mitte aus amtlichen Vermessungsdaten, bei Nacht im Cyber-Stil: Neon, Lichtwände, schwebende Autos, Regen, ein Bären-Hologramm am Potsdamer Platz und Drohnen am Reichstag und auf festen Routen über den Straßen
+* Das Brandenburger Tor, das Sowjetische Ehrenmal, das Kanzleramt, das Zeltdach des Sony Centers und der alte Verkehrsturm haben eigene Modelle
+* Auf dem Brandenburger Tor wechseln sechs Lichtbilder, am Reichstag drei ruhigere. Hinter dem Tor steigt etwa alle zwei Minuten ein Feuerwerk auf, und nach einem gewonnenen Straßenkampf gibt es eine eigene Salve
+* In HIGH und ULTRA spiegeln die Fenster die wirkliche Umgebung, dunkle Fenster zeigen Zimmer mit Möbeln und Vorhängen. In LOW und MEDIUM ist es ein weicher Verlauf
+* Auf dem Pariser Platz und dem Potsdamer Platz zieht jeder Schritt einen Lichtring durch die Fugen des Pflasters
+* Der Boden neben den Straßen ist geglättet: keine Baugruben und Erdhaufen, Brücken liegen über dem Wasser, Gehwege schließen an die Häuser an
+* Am Holocaust-Mahnmal gibt es kein Neon, keine Werbung, keinen Verkehr und keine Kämpfe, und wer dort steht, sieht weder Lichtschau noch Feuerwerk. Das Stelenfeld ist begehbar. Auch am Sowjetischen Ehrenmal bleiben Neon, Lichtschau und der Klang der Stadt aus
+* „Ruhige Darstellung“ gilt auch hier: kein Wetterleuchten, langsamere Lichtwände und Lichtbilder, ein ruhiger Bär, nur ruhiges Feuerwerk und keine Filme in der Stadt
+
+**Leben auf der Straße**
+* Passanten gehen allein, zu zweit und in Gruppen, reden, fotografieren, stehen an den Ständen an, weichen aus und sagen im Vorbeigehen kurze Sätze. Bei einem Straßenkampf stellen sie sich als Publikum im Halbkreis auf. An den Gedenkorten gehen nur wenige still vorbei. Die dreizehn Personen stammen aus der freien Microsoft Rocketbox Avatar Library ([ASSET_REGISTER.md](ASSET_REGISTER.md))
+* Acht Stände für Currywurst, Döner und Kaffee, mit Dampf, Neonschild und einem Hologramm als Verkäufer
+* Tauben, die auffliegen, wenn man näher kommt, Lieferroboter auf dem Gehweg und ein Fuchs im Tiergarten und vor dem Reichstag
+* Die Stadt klingt nach dem, was gerade in der Nähe ist: Wind, Regen, Verkehr, Stimmen, die Spree, Stände, Schwebeautos, Sirene, Straßenbahnglocke, Bahnhofsdurchsage und Feuerwerk mit Echo. An den Gedenkorten bleiben nur Wind und Regen
+
+**Straßenkampf**
+* Alle fünfzehn Politikerinnen und Politiker stehen in der Stadt und lassen sich herausfordern. Gekämpft wird an Ort und Stelle, eine Runde ohne Zeitlimit
+* Die Kampfkamera rückt vor Wänden, Bäumen und Masten näher, statt hineinzugeraten. Nach einer Niederlage liegt „Revanche“ auf der Bestätigungstaste
+* Zwei Karten: eine kleine, die sich mit dem Blick dreht, und eine große (Taste M) mit bekannten Orten, Straßennamen und den Gesichtern der Gegner. Wer besiegt ist, trägt einen Haken
+
+**Elf Helden**
+* Sechs aus Fantasy und Cyber: die Siegesgöttin Viktoria, die Elfe Nyra, Balduin Bär, die Vampirin Gräfin Nox, der Drache Ignaz Glut und der Cyborg Kai 9
+* Fünf aus dem politischen Zirkus: Direktor Drehtür, Fanny Farbenspiel, Marionetta Linientreu, Lutz Luftikus und Pierrot Sprechzettel. Sie sind erfundene Typen des politischen Betriebs und keine wirklichen Personen; ihre Namen, Sprüche und Angriffe sind die Witze
+* Jeder hat drei eigene Spezialangriffe und ein Schlusswort. Gewählt wird beim ersten Besuch in Berlin („Wer bist du?“), später über den Knopf „Figur“ (Taste C, am Controller RB / R1) und in der Story unter „Figur bearbeiten“. Die selbst gestaltete Figur bleibt wählbar
+
+**Kampfstile und Kombos**
+* Die eigene Figur kämpft mit „Alle Kombos“ oder genau mit dem Können einer der fünfzehn Figuren. Bisher hatte sie drei Kombos
+* „Techniken“ beginnt mit den Grundlagen, und lange Listen lassen sich danach filtern, womit eine Kombo beginnt. Im Training führt „Vorführen“ jede Kombo vor
+* Der Kombo-Zähler zeigt und speichert jetzt die Kombo der Figur, die trifft
+
+**Filme**
+* In Berlin bei der Ankunft, bei der ersten Begegnung, nach einem Straßenkampf (bei einer Revanche mit gleichem Ausgang nicht noch einmal), an bekannten Orten und wenn alle besiegt sind
+* In Arcade zu Beginn, vor den letzten drei Gegnern und am Ende, im Turnier zu Beginn und nach dem Sieg, in Survival am Ende. Alle lassen sich überspringen
+
+**Menü und Bedienung**
+* Nach „Weiter“ im Pausenmenü konnte das Bild für den Rest des Kampfes schwarz bleiben. Behoben
+* Hochkant gehaltene Handys: Das Pausenmenü und „SCHLUSSWORT!“ passen auf den Bildschirm, auf dem Titelbild steht „Tippen“ nur noch einmal
+* Hauptmenü: Wer gleich nach der Wahl eines Punkts Esc oder B drückt, bleibt im Menü. Vorher öffnete sich der gewählte Punkt einen Moment später trotzdem
+* Der Story-Editor lässt sich auch mit einem Controller bedienen, solange die eigene Figur gewählt ist; vorher reagierte das Steuerkreuz dort nicht. Lange Namen brechen nicht mehr mitten im Wort um
+
+**Admin, Server und Entwicklung**
+* Admin-Cheats für Kampf und offene Welt, etwa Unverwundbarkeit, Zeitlupe, Fliegen und jede Kombo zum Zusehen. Nur für den Admin, nie in Online-Kämpfen; ein so gewonnener Kampf zählt nicht
+* „Hinweise und Quellen“ nennt die Urheber der freien Teile an Helden und Passanten und die Herkunft der Stadtdaten
+* Server: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt
+* Browser-Tests laufen ohne Server und sind Bedingung für die Veröffentlichung, Server-Tests laufen mit, der Build braucht unter Windows eine statt neunzig Sekunden. Die Testfläche der Engine liegt unter `#/berlin/test`
 
 ## 0.8.4 – 28. Dezember 2026
 

@@ -21,8 +21,9 @@
 | 17 | Kontakt der Arme und Hände mit dem eigenen Körper, eigene Ruhehaltungen (0.8.0) | umgesetzt, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 | 18 | Online: privater Raum mit Code | fertig (Grundlage 0.6.0, überarbeitet in 0.8.0). Suche nach Gegnern und Rangliste offen, Online-Welt siehe [Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md) |
 | 19 | Englische Fassung, eigene Story-Figur, neues Hauptmenü, Feedback und Admin-Bereich (0.5.4 bis 0.7.9) | fertig, Fehler daraus in 0.8.0 behoben |
+| 20 | Offene Welt Berlin nach der Story, Straßenkämpfe, elf Helden (0.9.0) | umgesetzt für eine Person, offene Punkte in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) |
 
-## Nächster Meilenstein: 0.9 „Läuft auf echten Geräten“
+## Nächster Meilenstein: „Läuft auf echten Geräten“
 
 1. Prüfliste aus [TESTING.md](TESTING.md) auf mindestens einem iPhone, einem Android-Handy und einem PC mit Grafikkarte durchgehen.
 2. Gemessene Bildraten in die Geräte-Erkennung (`rendering/quality.ts`) einarbeiten.

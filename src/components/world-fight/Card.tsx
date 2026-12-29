@@ -4,6 +4,8 @@ import { getCharacter } from '@/game/characters/roster';
 import { useT } from '@/hooks/useT';
 import { portraitUrl } from '@/services/media';
 
+/** milliseconds for which a card that has just come does not go away again: Escape or B that was meant for the film before it, a moment late or pressed twice, must not walk on before anybody has seen the card */
+const CALM = 350;
 interface Props { id: string; fighter: string; /** without colour */ grey?: boolean; title: string; /** Escape, or B on a controller */ onBack(): void; children: ReactNode; /** what can be chosen, above the buttons */ choice?: ReactNode; actions: ReactNode }
 
 /** A card with a portrait over the world, at the bottom, so that the two it is about can be seen above it. While it is there keyboard and controller are for its buttons, so whatever runs behind it has to be muted. The button with `data-autofocus` is the first one. */
@@ -11,12 +13,12 @@ export function Card({ id, fighter, grey, title, onBack, children, choice, actio
   const box = useRef<HTMLElement>(null), back = useRef(onBack), t = useT();
   useEffect(() => { back.current = onBack; });
   useLayoutEffect(() => {
-    const old = document.activeElement as HTMLElement | null, key = (e: KeyboardEvent) => {
+    const old = document.activeElement as HTMLElement | null, since = performance.now(), leave = () => { if (performance.now() - since > CALM) back.current(); }, key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       // the world would hear the same key after the card is gone, and leave
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!e.repeat) back.current();
-    }, stop = addBack({ fn: () => back.current() });
+      if (!e.repeat) leave();
+    }, stop = addBack({ fn: leave });
     enableMenuNav(true); addEventListener('keydown', key, true);
     // with a controller the menus choose the first button, and do not listen to it for a moment: it may still be pressed from the fight
     if (document.documentElement.hasAttribute('data-pad')) old?.blur(); else box.current!.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });

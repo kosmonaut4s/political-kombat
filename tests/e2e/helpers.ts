@@ -25,8 +25,12 @@ export function reported(page: Page) {
   page.on('request', (r) => { const sent = r.url().endsWith('/stats') && r.postData(); if (sent && sent.includes('"fight"')) fights.push(sent); });
   return fights;
 }
-/** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there; `first`: nobody has been to Berlin yet, so its films are shown. */
-export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean } = { path: '', shows: 'title' }) {
+/**
+ * Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there;
+ * `first`: nobody has been to Berlin yet, so its films are shown; `solved`: all ten chapters of the story are done, which opens Berlin. Whoever begins in
+ * the city has done so unless it says otherwise; the test area is open to everybody.
+ */
+export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean; solved?: boolean } = { path: '', shows: 'title' }) {
   const errors: string[] = [];
   await server(page);
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
@@ -35,12 +39,13 @@ export async function open(page: Page, settings: Record<string, unknown> = {}, a
   await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SETTINGS_KEY, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0.2 }, ...settings })] as const);
   // Scene-only tests use a profile that has already finished the first-entry editor, and nobody is asked in front of Berlin who they want to be.
   // Only the first page of a tab is given it ('e2e-profile' is no key of the game): what somebody has deleted in the settings is not there again after the restart.
-  await page.addInitScript(([entered, arrived]) => {
+  await page.addInitScript(([entered, arrived, solved]) => {
     if (sessionStorage.getItem('e2e-profile')) return;
     sessionStorage.setItem('e2e-profile', '1');
     if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered, chosen: true }));
     if (arrived && !localStorage.getItem('political-kombat/scenes/1')) localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}');
-  }, [at.shows === 'story', !at.first] as const);
+    if (solved && !localStorage.getItem('political-kombat/progress/1')) localStorage.setItem('political-kombat/progress/1', '{"story":10}');
+  }, [at.shows === 'story', !at.first, at.solved ?? at.path === '#/berlin'] as const);
   await serverless(page);
   await page.goto(`./?debug${at.path}`);
   await expect(page.getByTestId(at.shows)).toBeVisible();

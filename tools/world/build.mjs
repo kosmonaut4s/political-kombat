@@ -11,12 +11,13 @@ import { ShapeUtils, Vector2 } from 'three';
 import { CALM, KIND, LAMP, LEVEL, MEMORIAL, NEON, pack, PROP, SIGN, SURF, TREE, WIDE } from '../../src/world/city/format.ts';
 import { doorsteps, kept, level as flatten } from './level.mjs';
 import { stelae } from './memorial.mjs';
-import { cache, CHUNK, draw, EAST, features, layers, lines, local, NORTH, points, Raster, TUNNEL } from './picture.mjs';
+import { AREA, cache, CHUNK, draw, EAST, features, layers, lines, local, NORTH, own, points, Raster, TUNNEL } from './picture.mjs';
 
 const CELLS = 50;
-const AREA = { x0: -1000, z0: -500, x1: 500, z1: 1250 }, EDGE = 60; // metres around it that are looked at as well
-/** `node tools/world/build.mjs <folder>` writes there instead, to look at the result before anybody plays on it. */
+const EDGE = 60; // metres around the area that are looked at as well
+/** `node tools/world/build.mjs <folder>` writes there instead, to look at the result before anybody plays on it. `AREA=x0,z0,x1,z1` makes another area than ours, see picture.mjs. */
 const out = process.argv[2] ? `${resolve(process.argv[2])}/` : fileURLToPath(new URL('../../public/assets/world/', import.meta.url));
+if (own && !process.argv[2]) throw new Error('AREA nur zusammen mit einem Ordner: was gespielt wird, bleibt unser Gebiet'); // the game knows only ours
 /** Instead of these there is a model of our own: the Brandenburg Gate with its two houses and their colonnades. */
 const REPLACED = new Set(['DEBE01YYK0001xqy', 'DEBE01YYK0000APP', 'DEBE01YYK00008CG', 'DEBE01YYK0001xjG', 'DEBE01YYK0001yVz']);
 /** The field of the memorial is in the data as one low plate, on which the stelae stand; in reality its ground sinks. */
@@ -40,11 +41,11 @@ async function get(url, file) {
 const tiles = (step, name) => { const l = []; for (let e = Math.floor((EAST + AREA.x0 - EDGE) / 1000 / step) * step; e * 1000 < EAST + AREA.x1 + EDGE; e += step) for (let n = Math.floor((NORTH - AREA.z1 - EDGE) / 1000 / step) * step; n * 1000 < NORTH - AREA.z0 + EDGE; n += step) l.push(name(e, n)); return l; };
 const houses = tiles(1, (e, n) => `LoD2_${e}_${n}.zip`), grounds = tiles(2, (e, n) => `DGM1_${e}_${n}.zip`);
 async function fetchAll() {
-  mkdirSync(`${cache}wfs`, { recursive: true });
+  mkdirSync(`${cache}${own}wfs`, { recursive: true });
   const box = [EAST + AREA.x0 - 100, NORTH - AREA.z1 - 100, EAST + AREA.x1 + 100, NORTH - AREA.z0 + 100].join(','), crs = 'urn:ogc:def:crs:EPSG::25833', jobs = [];
   for (const f of houses) jobs.push([`https://gdi.berlin.de/data/a_lod2/atom/${f}`, f]);
   for (const f of grounds) jobs.push([`https://gdi.berlin.de/data/dgm1/atom/${f}`, f]);
-  for (const [service, names] of Object.entries(LAYERS)) for (const n of names) jobs.push([`https://gdi.berlin.de/services/wfs/${service}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${service}:${n}&bbox=${box},${crs}&srsName=${crs}&outputFormat=application/json`, `wfs/${n}.json`]);
+  for (const [service, names] of Object.entries(LAYERS)) for (const n of names) jobs.push([`https://gdi.berlin.de/services/wfs/${service}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${service}:${n}&bbox=${box},${crs}&srsName=${crs}&outputFormat=application/json`, `${own}wfs/${n}.json`]);
   await Promise.all(Array.from({ length: 5 }, async () => { for (let j; (j = jobs.pop());) await get(...j); }));
 }
 /** The only file in a zip archive. */
@@ -340,6 +341,6 @@ for (const c of chunks.values()) {
 }
 writeFileSync(`${out}manifest.json`, `${JSON.stringify(manifest, null, 1)}\n`);
 for (const f of readdirSync(out)) if (f.endsWith('.bin') && f !== manifest.far && f !== manifest.map && !Object.values(manifest.chunks).includes(f)) rmSync(out + f);
-writeFileSync(`${cache}gate.json`, JSON.stringify(originals));
+writeFileSync(`${cache}${own}gate.json`, JSON.stringify(originals));
 const all = [...chunks.values()], worst = (f) => { const c = all.toSorted((a, b) => f(b) - f(a))[0]; return `${Math.round(f(c))} (${c.cx}_${c.cz})`; };
 told(`${readdirSync(out).length} Dateien, ${(bytes / 1048576).toFixed(2)} MB. Größtes Stück ${worst((c) => c.size / 1024)} KB, meiste Dreiecke ${worst((c) => c.triangles)}, meiste Körper ${worst((c) => c.ringEnd.a.length)}, Bäume ${worst((c) => c.trees.a.length / 6)}, Geländer ${Math.round(railings)} m`);

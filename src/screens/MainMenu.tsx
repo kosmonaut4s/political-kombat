@@ -10,8 +10,10 @@ import type { MenuHudFx } from '@/components/ui/MenuHud';
 import { assetUrl } from '@/services/assetUrl';
 import { StageCaption } from '@/components/ui/StageCaption';
 import type { Mood } from '@/game/cinematic/MenuStage';
+import { storyDone } from '@/game/modes/berlinGate';
 import { useBack } from '@/hooks/useBack';
 import { useMusic } from '@/hooks/useMusic';
+import { useProgress } from '@/store/progress';
 import { useRun } from '@/store/run';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
@@ -24,7 +26,6 @@ const MenuHud = lazy(() => import('@/components/ui/MenuHud').then((m) => (m?.Men
 
 const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood: Mood }[] = [
   { id: 'fight', to: '/kampf', name: 'Fight', sub: 'Duell, Wahlkampf, Turnier, Dauersitzung', mood: 'fight' },
-  { id: 'berlin', to: '/berlin', name: 'Berlin', sub: 'Nachtspaziergang mit fünfzehn Gegnern', mood: 'arenas' },
   { id: 'story', to: '/story', name: 'Story Mode', sub: 'Das verschwundene Rednerpult', mood: 'story' },
   { id: 'training', to: '/training', name: 'Training', sub: 'Klausurtagung mit Trefferzonen', mood: 'training' },
   { id: 'characters', to: '/kandidaten', name: 'Character Select', sub: 'Kandidatenliste, Outfits, Techniken', mood: 'fighters' },
@@ -33,6 +34,8 @@ const ITEMS: readonly { id: string; to: string; name: string; sub: string; mood:
   { id: 'settings', to: '/einstellungen', name: 'Settings', sub: 'Grafik, Ton, Steuerung', mood: 'quiet' },
 ];
 type Item = (typeof ITEMS)[number];
+/** Whoever has solved the case goes on in the city, through the same door. */
+const SOLVED: readonly Item[] = ITEMS.map((m): Item => (m.id === 'story' ? { ...m, to: '/berlin', sub: 'Nachtspaziergang mit fünfzehn Gegnern', mood: 'arenas' } : m));
 
 /** What the pointer or the focus rests on decides what the stage shows. A quick sweep across the list sets nothing off, and neither does the focus a screen begins with. */
 function useShown(): [Item | null, (m: Item | null, focus?: boolean) => void] {
@@ -53,7 +56,7 @@ function useHeld(on: boolean, ms: number): boolean {
 }
 
 export function MainMenu() {
-  const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
+  const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT(), solved = storyDone(useProgress((s) => s.story)), items = solved ? SOLVED : ITEMS;
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
   useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled) countVisit(); }); }, []);
@@ -88,7 +91,7 @@ export function MainMenu() {
   // navigation never depends on an event listener surviving the opening remount;
   // kombat:activate is still honoured for the 3D HUD contract.
   const activate = useCallback((id: string) => {
-    const i = ITEMS.findIndex((m) => m.id === id);
+    const i = items.findIndex((m) => m.id === id);
     if (i < 0 || activating.current) return;
     if (id === 'online' && gameConfig && !gameConfig.onlineEnabled) { setAnnounce(gameConfig.maintenance || t('Online ist gerade ausgeschaltet.')); return; }
     activating.current = true;
@@ -115,14 +118,14 @@ export function MainMenu() {
       // the address changes at once, the menu itself goes only when the next screen has been drawn: on a slow machine that takes longer than this timer
       if (navigated || location.href !== from) return;
       navigated = true;
-      try { open(ITEMS[i].to); } catch { activating.current = false; setPress(-1); }
+      try { open(items[i].to); } catch { activating.current = false; setPress(-1); }
     };
     timers.current = [
       window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160),
       window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig]);
+  }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig, items]);
   useEffect(() => {
     const nav = navRef.current; if (!nav) return;
     const onActivate = (e: Event) => activate((e as CustomEvent<{ id: string }>).detail?.id ?? '');
@@ -142,9 +145,9 @@ export function MainMenu() {
         </div>
       </div>
       {/* the arena in front of the Reichstag stands in for the open world, but is not what it is called */}
-      {shown?.id !== 'berlin' ? <StageCaption mood={mood} /> : live && <div className="caption" style={{ '--accent': 'var(--color-signal)' } as React.CSSProperties} aria-hidden="true"><span className="title metal block">{t('Berlin-Mitte')}</span><span className="label block">{t(shown.sub)}</span></div>}
-      <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel, '--n': ITEMS.length } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
-        {ITEMS.map((m, i) => (
+      {shown?.to !== '/berlin' ? <StageCaption mood={mood} /> : live && <div className="caption" style={{ '--accent': 'var(--color-signal)' } as React.CSSProperties} aria-hidden="true"><span className="title metal block">{t('Berlin-Mitte')}</span><span className="label block">{t(shown.sub)}</span></div>}
+      <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel, '--n': items.length } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
+        {items.map((m, i) => (
           <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => activate(m.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m); } }} onFocus={() => { setSel(i); want(m, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
@@ -156,6 +159,7 @@ export function MainMenu() {
           <span className="menu-satire"><span>{t('Fiktive politische Satire')}</span><b>{t('Satire')}</b></span>
           {announce && <span className="menu-announce">{announce}</span>}
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
+          {solved && <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/story')}>{t('Kapitel der Story')}</button>}
           <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
         </footer>

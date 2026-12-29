@@ -12,7 +12,7 @@ import { toMemorial } from '@/world/view/city/BuildingsShape';
 import { Haunts } from '@/world/view/city/Life';
 import { Fox } from '@/world/view/city/LifeFox';
 import { Flocks } from '@/world/view/city/LifePigeons';
-import { Robots } from '@/world/view/city/LifeRobots';
+import { CLEAR, Robots } from '@/world/view/city/LifeRobots';
 import { EACH } from '@/world/view/city/LifeShape';
 import { TABLES } from '@/world/view/city/LifeStalls';
 
@@ -77,6 +77,11 @@ describe('delivery robots', () => {
     const r = new Robots(1), [b] = r.all; live(4, (dt) => r.update(dt, haunts, 0, 296)); expect(b.there).toBe(true);
     const x = b.x + Math.sin(b.yaw) * 2.2, z = b.z + Math.cos(b.yaw) * 2.2, gone = b.gone; live(1.6, (dt) => r.update(dt, haunts, x, z)); expect(b.mood).toBeGreaterThan(0.9); expect(b.tilt).toBeGreaterThan(0.3); expect(b.gone - gone).toBeLessThan(0.6);
     let near = 9; live(9, (dt) => { r.update(dt, haunts, x, z); near = Math.min(near, Math.hypot(b.x - x, b.z - z)); }); expect(b.mood).toBeLessThan(0.1); expect(b.gone - gone).toBeGreaterThan(2); expect(near).toBeGreaterThan(0.45);
+  });
+  it('are not around a fight on the pavement, and do not roll into it', () => {
+    const r = new Robots(4), fight = { x: 0, z: 296 }; live(20, (dt) => r.update(dt, haunts, 0, 296)); expect(r.all.some((b) => b.there && Math.hypot(b.x, b.z - 296) < CLEAR)).toBe(true);
+    let seen = 0, inside = 0; live(300, (dt) => { r.update(dt, haunts, 0, 296, fight); for (const b of r.all) if (b.there) { seen++; if (Math.hypot(b.x - fight.x, b.z - fight.z) <= CLEAR) inside++; } });
+    expect(seen).toBeGreaterThan(18000); expect(inside).toBe(0);
   });
 });
 

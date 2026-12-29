@@ -107,10 +107,19 @@ test('Berlin: the admin flies, jumps to a famous place and has somebody come, an
   await finish(page, 0);
   await expect(page.getByTestId('street-result')).toContainText('Gewonnen', { timeout: 60_000 });
   await expect(page.getByTestId('street-result')).toContainText('Zählt nicht: Admin-Cheats');
-  expect([fights, await page.evaluate(() => localStorage.getItem('political-kombat/progress/1'))]).toEqual([[], null]);
+  // the finished story that has opened Berlin is still all there is, as it was written: no fight was counted
+  expect([fights, await page.evaluate(() => localStorage.getItem('political-kombat/progress/1'))]).toEqual([[], '{"story":10}']);
   await page.getByTestId('result-next').click();
   await expect(page.getByTestId('street-fight')).toHaveCount(0);
   await expect(button).toBeVisible();
+
+  // the story is set back and finished from the panel, to try how Berlin opens; set back, the film of the arrival comes again as well
+  const kept = () => page.evaluate(() => [JSON.parse(localStorage.getItem('political-kombat/progress/1')!).story, JSON.parse(localStorage.getItem('political-kombat/scenes/1')!).arrived]);
+  await button.click();
+  await panel.getByRole('button', { name: 'Story zurücksetzen' }).click();
+  await expect.poll(kept).toEqual([0, false]);
+  await panel.getByRole('button', { name: 'Story abschließen' }).click();
+  await expect.poll(kept).toEqual([10, false]);
   expect(errors).toEqual([]);
 });
 

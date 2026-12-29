@@ -45,6 +45,7 @@ export class CityView implements View {
   private readonly ahead = new Vector3();
   readonly people: People;
   readonly fireworks: Fireworks;
+  private readonly life: Life;
   readonly cars: Cars;
   private marked = 0;
 
@@ -58,8 +59,8 @@ export class CityView implements View {
     for (const l of [moon, sky]) l.layers.enable(ACTOR_LAYER);
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, q: gr.quality, reflection: null };
-    this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.cars = new Cars(this.shared, city);
-    this.layers = [this.glow, new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), new Props(this.shared), new Landmarks(this.shared), this.cars, new Show(this.shared), this.fireworks, new Life(this.shared), this.people, this.air];
+    this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city);
+    this.layers = [this.glow, new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), new Props(this.shared), new Landmarks(this.shared), this.cars, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 
@@ -76,7 +77,7 @@ export class CityView implements View {
     for (const l of this.layers) l.quality?.(shared);
   }
 
-  stage(at: Stage | null) { this.people.crowd.stage = at; }
+  stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
   add(c: Chunk) { for (const l of this.layers) l.add?.(c, keyOf(c.cx, c.cz)); }

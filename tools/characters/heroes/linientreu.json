@@ -1,0 +1,14 @@
+{
+  "macro": {"gender": 0, "age": 0.5, "muscle": 0.4, "weight": 0.36, "height": 0.45, "proportions": 0.8, "cupsize": 0.04, "firmness": 0.8},
+  "detail": {
+    "head/head-oval": 0.3, "head/head-fat": 0.25,
+    "cheek/cheek-volume": 0.45, "cheek/cheek-bones": 0.2,
+    "chin/chin-width": -0.4, "chin/chin-height": -0.25, "chin/chin-bones": -0.3,
+    "nose/nose-scale-horiz": -0.5, "nose/nose-scale-vert": -0.35, "nose/nose-scale-depth": -0.3, "nose/nose-point": 0.3, "nose/nose-flaring": -0.3,
+    "mouth/mouth-scale-horiz": -0.45, "mouth/mouth-upperlip-volume": 0.5, "mouth/mouth-lowerlip-volume": 0.5, "mouth/mouth-cupidsbow": 0.6, "mouth/mouth-angles": 0.15,
+    "eyes/eye-scale": 0.6, "eyes/eye-height2": 0.2, "eyebrows/eyebrows-trans": 0.35,
+    "ears/ear-scale": -0.5, "neck/neck-scale-horiz": -0.35, "neck/neck-scale-vert": 0.25
+  },
+  "eyebrows": "eyebrow010", "skin": "young_caucasian_female2", "eyes": "blue",
+  "parts": [["shoes", "shoes01/cortu_t-bar", false]]
+}

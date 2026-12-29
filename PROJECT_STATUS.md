@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 28. Dezember 2026, Version 0.8.4. Kurzfassung und Tabelle „Fertig“ beschreiben diese Fassung; was mit der offenen Welt Berlin dazugekommen ist, steht im [CHANGELOG](CHANGELOG.md) unter „Unveröffentlicht“. Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
+Stand: 29. Dezember 2026, Version 0.9.0. Dazugekommen ist Berlin als offene Welt nach den zehn Kapiteln der Story, mit Straßenkämpfen und elf erfundenen Helden; Einzelheiten stehen im [CHANGELOG](CHANGELOG.md) unter 0.9.0, die Grenzen in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Die Zahlen unter „Geprüft“ stammen aus den Ständen davor. Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
 
 ## Kurzfassung
 
@@ -25,6 +25,8 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Debug-Ansicht | Trefferzonen, Skelett, Gelenke, Körpervolumen, IK-Ziele, Tempo, Schwerpunkt, Bodenkontakt und Trefferwucht im Training |
 | Arenen | Regierungsviertel bei Unwetter, Plenarsaal, Kanzleramt, Brandenburger Tor, Talkshow-Studio, Pressezentrum |
 | Modi | Einzeldebatte, Streitgespräch (zwei Personen), Wahlkampf, Parteitag, Dauersitzung, Story mit eigener Figur und 3D-Szenen vor und nach jedem Kampf, Training, Online |
+| Offene Welt | Berlin-Mitte bei Nacht, offen nach dem zehnten Kapitel der Story: Straßenkämpfe gegen alle fünfzehn Figuren, Passanten, Karten, Filme, bisher nur für eine Person |
+| Helden | elf erfundene Helden für Berlin und die Story, sechs aus Fantasy und Cyber, fünf aus dem politischen Zirkus |
 | Online | privater Raum mit Code, Rollback mit gemeinsamem Start und Tempo, Revanche; beide Seiten sehen denselben Kampf und dieselbe Ergebnistabelle |
 | Rückmeldungen | Feedback im Spiel mit Antwort, Admin-Bereich mit Ankündigung, Wartungshinweis, Schaltern und Zählung |
 | Sprachen | Deutsch und Englisch, umschaltbar |

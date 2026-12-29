@@ -326,13 +326,13 @@ p = co(hair); low = p[:, 2].min(); sway = np.clip((NECK[2] - p[:, 2]) / (NECK[2]
 # ---------------- things that are laid around the body
 def tree_of(*obs): v, f = [], []; [(f.extend([tuple(i + len(v) for i in p.vertices) for p in o.data.polygons]), v.extend([Vector(x) for x in co(o)])) for o in obs]; return bvhtree.BVHTree.FromPolygons(v, f)
 def band(name, on, middle, z, high, off, thick, n=40, arc=(-180, 180), even=2, inside=False, calm=0, shut=False):
-    """a strip around something: `z` and `high` may depend on the angle (0 = in front, 90 = her left); `shut` lets its edges run on to what it lies around"""
-    closed = arc[1] - arc[0] >= 360; A = np.linspace(*arc, n, endpoint=not closed); zs = np.array([z(a) if callable(z) else z for a in A]); hs = np.array([high(a) if callable(high) else high for a in A]); R, under = [], []
+    """a strip around something: `z` and `high` may depend on the angle (0 = in front, 90 = her left)"""
+    closed = arc[1] - arc[0] >= 360; A = np.linspace(*arc, n, endpoint=not closed); zs = np.array([z(a) if callable(z) else z for a in A]); hs = np.array([high(a) if callable(high) else high for a in A]); R, bare = [], []
     for k in (-.5, -.25, 0, .25, .5):
         r = []
         for a, zz, h in zip(A, zs, hs):
             d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0)); c = Vector((*middle, zz + h * k)); hit = on.ray_cast(c, d, .3) if inside else on.ray_cast(c + d * .6, -d, .6); r.append((hit[0] - c).dot(d) if hit[0] else np.nan)
-        r = np.array(r); r = np.where(np.isnan(r), np.nanmean(r), r); under.append(r)
+        r = np.array(r); r = np.where(np.isnan(r), np.nanmean(r), r); bare.append(r)
         for _ in range(even): q = np.pad(r, 1, 'wrap' if closed else 'edge'); r = np.maximum(r, (q[:-2] + q[1:-1] * 2 + q[2:]) / 4)
         for _ in range(calm): q = np.pad(r, 1, 'edge'); r = (q[:-2] + q[1:-1] * 2 + q[2:]) / 4
         R.append(r + off)
@@ -340,7 +340,7 @@ def band(name, on, middle, z, high, off, thick, n=40, arc=(-180, 180), even=2, i
     D_ = np.stack([np.sin(np.radians(A)), -np.cos(np.radians(A)), 0 * A], 1); M = np.array([*middle, 0]); ring = lambda r, k, t: M + D_ * (r + t)[:, None] + np.stack([0 * A, 0 * A, zs + hs * k], 1)
     b = min(.0015, thick * .4); mix = lambda k: R[0] + (R[1] - R[0]) * (k + .5); e = b / hs.mean()
     rows = [ring(mix(-.5), -.5, -off), ring(mix(-.5), -.5, thick - b), ring(mix(-.5 + e), -.5 + e, thick), ring(mix(.5 - e), .5 - e, thick), ring(mix(.5), .5, thick - b), ring(mix(.5), .5, -off)]
-    if shut: rows[0], rows[-1] = (ring(np.minimum(mix(k) - off, under[i] - .004), k, 0) for i, k in ((0, -.5), (-1, .5)))
+    if shut: rows[0], rows[-1] = (ring(np.minimum(mix(k) - off, bare[i] - .004), k, 0) for i, k in ((0, -.5), (-1, .5)))
     m = len(A); V = np.concatenate(rows); last = m if closed else m - 1; F = [(r * m + i, r * m + (i + 1) % m, (r + 1) * m + (i + 1) % m, (r + 1) * m + i) for r in range(len(rows) - 1) for i in range(last)]
     if not closed: F += [tuple(r * m for r in range(len(rows)))[::-1], tuple(r * m + m - 1 for r in range(len(rows)))]
     return new(name, V, F)
@@ -350,12 +350,7 @@ def box(name, at, size, bevel, turn=0.0):
 def ringlet(name, at, axis, R, r, n=16, m=7):
     z = Vector(axis).normalized(); x = z.orthogonal().normalized(); y = z.cross(x); V = [Vector(at) + (x * math.cos(a) + y * math.sin(a)) * (R + r * math.cos(b)) + z * r * math.sin(b) for a in np.linspace(0, 2 * np.pi, n, endpoint=False) for b in np.linspace(0, 2 * np.pi, m, endpoint=False)]
     return new(name, V, [(i * m + j, (i + 1) % n * m + j, (i + 1) % n * m + (j + 1) % m, i * m + (j + 1) % m) for i in range(n) for j in range(m)])
-# her jaw is narrow: the teeth of the base would show in the corners of the closed mouth
-t = ob('teeth'); q = co(t); mid = np.array([0, q[:, 1].max(), q[:, 2].mean()])
-for d in [t.data.vertices] + [k.data for k in (t.data.shape_keys.key_blocks if t.data.shape_keys else [])]:
-    a = np.empty(q.size); d.foreach_get('co', a); d.foreach_set('co', (mid + (a.reshape(-1, 3) - mid) * (.84, .95, .95)).ravel())
-t.data.update()
-
+# behind, the trousers end lower than in front: the belt sinks with them, and its edges run on to the body, so that nobody looks into it
 WAIST, LEGS = tree_of(trousers, top), tree_of(trousers); straps = []
 belt = band('belt', WAIST, (0, PELVIS[1]), lambda a: PELVIS[2] + .062 - .012 * math.sin(math.radians(a)) - .013 * max(-math.cos(math.radians(a)), 0) ** 2, .034, .003, .005, 44, calm=10, shut=True); weigh(belt, near(trousers, co(belt))); straps.append(belt)
 def leg_at(s, z): a, b = BONE[f'thigh_{s}'], BONE[f'calf_{s}']; return (a + (b - a) * (a[2] - z) / (a[2] - b[2]))[:2]

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, type BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
+  BoxGeometry, type BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
@@ -9,7 +9,7 @@ import { HEAD, ROUND } from './PropsNear';
 import { GLOW_GLSL, type Shared, uStill } from './shared';
 
 /** What a part of a thing does when it is dark: nothing, or one of these. The fragment shader below has the same numbers. */
-const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19 } as const;
+const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20 } as const;
 type Rgb = readonly [number, number, number];
 const IRON: Rgb = [0.035, 0.05, 0.052], STEEL: Rgb = [0.12, 0.13, 0.15], DARK: Rgb = [0.012, 0.013, 0.017], WOOD: Rgb = [0.13, 0.065, 0.035], STONE: Rgb = [0.11, 0.11, 0.125], YELLOW: Rgb = [0.45, 0.24, 0.01];
 
@@ -65,7 +65,12 @@ export function furniture(fine: boolean) {
     lantern: whole(lantern), whip: whole(whip), bench: whole(bench), column: whole(column), signal: whole(signal), mast: whole(mast),
     bollard: whole([part(lathe([[0.075, -0.1], [0.07, 0.62], [0.082, 0.64], [0.082, 0.7], [0.066, 0.72], [0.066, 0.8], [0.04, 0.86], [0, 0.87]], fine ? 9 : 6), IRON), part(pipe(0.084, 0.084, 0.03, 0.655, fine ? 9 : 6, true), DARK, GLOWS.cyan)]),
     flagpole: whole([part(pipe(0.03, 0.06, 9.1, -0.1, 7), STEEL), part(pipe(0.12, 0.14, 0.2, -0.1, 8), STEEL), part(new SphereGeometry(0.07, 8, 6).translate(0, 9.04, 0), STEEL, GLOWS.white)]),
-    lid: whole([part(new CylinderGeometry(0.3, 0.32, 0.03, 16), STEEL), part(new RingGeometry(0.31, 0.36, 24).rotateX(-Math.PI / 2).translate(0, 0.004, 0), DARK, GLOWS.deep), part(new RingGeometry(0.36, 0.43, 24).rotateX(-Math.PI / 2).translate(0, 0.006, 0), IRON)]),
+    // a grate over a shaft: an iron collar, bars across the hole, and the glow at the bottom that is seen between them
+    lid: whole([
+      part(pipe(0.43, 0.49, 0.082, -0.06, 24, true), IRON), part(new RingGeometry(0.36, 0.43, 24).rotateX(-Math.PI / 2).translate(0, 0.022, 0), IRON), part(pipe(0.36, 0.36, 0.02, 0.002, 24, true), DARK),
+      part(new CircleGeometry(0.36, 20).rotateX(-Math.PI / 2).translate(0, 0.002, 0), DARK, GLOWS.grate),
+      ...[-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((x) => part(box(0.03, 0.018, 2 * Math.sqrt(0.1296 - x * x), x, 0.011, 0), IRON)), ...[-0.17, 0, 0.17].map((z) => part(box(2 * Math.sqrt(0.1296 - z * z), 0.016, 0.026, 0, 0.01, z), IRON)),
+    ]),
   };
 }
 
@@ -216,6 +221,8 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
         else if ( k == 16.0 || k == 17.0 ) light = texture2D( tBoard, vec2( floor( fract( vOwn.w * 7.0 ) * 4.0 ) + vFace.x, vFace.y + 17.0 - k ) / vec2( 4.0, 2.0 ) ).rgb * ( k == 16.0 ? 0.62 : 1.35 );
         else if ( k == 18.0 ) light = vec3( 3.2, 1.15, 0.04 ) * ( 0.12 + 0.88 * smoothstep( 0.1, 0.8, sin( uTime * 4.4 + vOwn.w * 9.0 + sign( vFace.x - 0.5 ) ) ) );
         else if ( k == 19.0 ) light = vec3( 0.2, 1.6, 0.4 );
+        // the bottom of a shaft below a grate: the light is strongest in the middle and breathes
+        else if ( k == 20.0 ) { float r = length( vFace - 0.5 ) * 2.0; light = vec3( 1.25, 0.36, 0.045 ) * ( 0.06 + 0.94 * exp( - r * r * 3.2 ) ) * ( 0.6 + 0.22 * sin( uTime * 1.3 + vOwn.w * 40.0 ) + 0.1 * sin( uTime * 3.7 + vOwn.w * 17.0 ) ); }
         totalEmissiveRadiance += light;
       }`);
   };

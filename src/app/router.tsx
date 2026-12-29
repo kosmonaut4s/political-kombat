@@ -1,4 +1,4 @@
-import { createHashRouter, createMemoryRouter, Navigate, type RouteObject, useRouteError } from 'react-router';
+import { createHashRouter, createMemoryRouter, Navigate, redirect, type RouteObject, useRouteError } from 'react-router';
 import { ArenaSelect } from '@/screens/ArenaSelect';
 import { CharacterSelect } from '@/screens/CharacterSelect';
 import { CreditsScreen } from '@/screens/CreditsScreen';
@@ -12,6 +12,9 @@ import { StoryScreen } from '@/screens/StoryScreen';
 import { TitleScreen } from '@/screens/TitleScreen';
 import { FeedbackScreen } from '@/screens/FeedbackScreen';
 import { AdminScreen } from '@/screens/AdminScreen';
+import { berlinOpen } from '@/game/modes/berlinGate';
+import { useProgress } from '@/store/progress';
+import { maybeAdmin } from './admin';
 import { App } from './App';
 import { isEmbedded } from './platform';
 import { useT } from '@/hooks/useT';
@@ -40,7 +43,8 @@ const routes: RouteObject[] = [{
     { path: '/story', element: <StoryScreen /> },
     { path: '/story/figur', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
     { path: '/online', element: <OnlineScreen /> },
-    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
+    // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why. A login is taken at its word here: it only leads into the city, the cheats ask the server.
+    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: ({ params }) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) ? null : redirect('/story?berlin')), lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },

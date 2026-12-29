@@ -8,7 +8,11 @@
 .heroes-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 1rem; }
 .heroes-foot p { flex: 1 1 12rem; }
 
-.heroes-row { grid-area: row; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.heroes-row { grid-area: row; display: grid; grid-template-columns: repeat(var(--across, 7), minmax(0, 1fr)); gap: 6px; }
+/* more than seven stand in two rows of six, low enough to leave room for what is written about the chosen one. shortcut: made for up to twelve cards, a thirteenth needs a third row and a lower limit */
+.heroes-row:has(> :nth-child(8)) { --across: 6; --tall: 24vh; }
+/* the width is said so that a limit of the height does not make a card narrower */
+.heroes-sheet .hero { width: 100%; max-height: var(--tall, none); }
 .hero { position: relative; container-type: inline-size; aspect-ratio: 4 / 5; overflow: hidden; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 62%, #14161b), #14161b 78%); border: 1px solid rgb(243 199 95 / 0.35); }
 .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; filter: saturate(0.75) brightness(0.8); transition: filter 0.15s, scale 0.2s; }
 .hero:is([aria-pressed='true'], :focus-visible, [data-pad] :focus) img { filter: none; }
@@ -19,7 +23,7 @@
 .hero:is(:focus-visible, [data-pad] :focus) { outline: 2px solid var(--color-gold); outline-offset: 1px; }
 .hero-kind { position: absolute; top: 0; left: 0; z-index: 1; padding: 0.12em 0.6em 0.18em; font-size: clamp(0.62rem, 8.5cqw, 0.85rem); color: color-mix(in srgb, var(--accent) 45%, #fff); background: rgb(8 9 12 / 0.82); border-bottom: 2px solid var(--accent); }
 .hero-text { position: absolute; inset: auto 0 0; padding: 1.7em 0.35em 0.45em; text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.94) 52%); }
-.hero-text .title { display: block; font-size: min(15.5cqw, 1.7rem); white-space: nowrap; }
+.hero-text .title { display: block; font-size: min(15.5cqw, 1.7rem); text-wrap: balance; }
 .hero-text small { display: none; margin-top: 0.25em; font-size: min(8.4cqw, 0.92rem); line-height: 1.15; color: rgb(235 228 211 / 0.85); }
 @container (min-width: 8rem) { .hero-text small { display: block; } }
 
@@ -48,10 +52,10 @@
 .heroes-in .hero { aspect-ratio: 1; }
 .heroes-in .hero-about { margin-top: 0.4rem; }
 
-@media (max-aspect-ratio: 1/1) { .heroes-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hero-now { padding-right: 0; } .hero-now .label { display: none; } }
-/* a phone that is held sideways: the cards beside what is written about them */
-@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 1/1) { .heroes-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .heroes-sheet .hero { max-height: 16vh; } .hero-now { padding-right: 0; } .hero-now .label { display: none; } }
+/* a phone that is held sideways, or a low window: the cards beside what is written about them, as high as their shape wants or as there is room */
+@media (max-height: 719px) and (min-aspect-ratio: 1/1) {
   .heroes-sheet { height: 100%; grid-template: 'head head' auto 'row about' minmax(0, 1fr) 'row foot' auto / minmax(0, 0.9fr) minmax(0, 1fr); gap: 0.4rem 0.8rem; padding: 0.4rem 0.7rem 0.6rem; }
-  .heroes-sheet .heroes-row { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); } .heroes-sheet .hero { aspect-ratio: auto; }
-  .hero-facts h3 { font-size: 1.4rem; }
+  .heroes-sheet .heroes-row { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, max-content); } .heroes-sheet .hero { max-height: 100%; }
 }
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) { .hero-facts h3 { font-size: 1.4rem; } }

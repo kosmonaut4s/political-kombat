@@ -18,7 +18,8 @@
 .se-kicker i { display:inline-block; width:5px; height:5px; margin:0 4px 2px; background:#ff6240; box-shadow:0 0 10px #f54; rotate:45deg; }
 .se-stage-caption { position:absolute; bottom:4.2rem; right:.2rem; pointer-events:none; text-align:right; padding-right:.62rem; border-right:3px solid #f85737; filter:drop-shadow(0 2px 8px #000); max-width:42%; }
 .se-stage-caption .label { display:block; color:#efd9bf; font-size:.75rem; margin-bottom:.2rem; }
-.se-stage-caption strong { display:block; overflow-wrap:anywhere; font-size:clamp(1.4rem,3.4vw,3.2rem); }
+/* --fit: a long word is written smaller instead of being broken in two */
+.se-stage-caption strong { display:block; overflow-wrap:anywhere; font-size:calc(clamp(1.4rem,3.4vw,3.2rem) * var(--fit, 1)); }
 .se-orbit { position:absolute; right:0; bottom:0; display:flex; flex-wrap:wrap; gap:4px; align-items:center; cursor:default; border:1px solid var(--se-line); padding:4px; background:#0b0e15e8; }
 .se-orbit span { padding:0 .55rem; font-size:.77rem; color:#f0deca; }
 /* without the hint the buttons stay in one row and off the name above them */

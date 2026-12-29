@@ -101,7 +101,7 @@ describe('assets', () => {
     ...HAIR.filter(Boolean).map((h) => `hair_${h}`),
     ...CUTS.flatMap((_, i) => ['suit_mask', 'suit_detail'].map((name) => `${name}${i ? `_${i}` : ''}`)),
   ].map((n) => `assets/textures/${n}.webp`));
-  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => f.startsWith('assets/world/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/');
+  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => f.startsWith('assets/world/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_');
   it('every file is listed in the asset register', () => {
     const doc = readFileSync(new URL('../../ASSET_REGISTER.md', import.meta.url), 'utf8');
     const globs = [...doc.matchAll(/`(assets\/[^`]*\*[^`]*)`/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`));
@@ -124,8 +124,9 @@ describe('assets', () => {
     expect(size(files.filter(cityAsset))).toBeLessThan(7);
     // and so are those who walk there, on low levels only the first few
     expect(size(files.filter(peopleAsset))).toBeLessThan(7);
-    // of the finished heroes only the one is loaded that somebody has chosen
-    expect(size(files.filter(heroAsset))).toBeLessThan(18);
+    // of the finished heroes only the one is loaded that somebody has chosen; their faces, some 60 kB each, come with the choice.
+    // Made for eleven: the six of fantasy and cyber take about 17, a figure of the circus half as much as one of those
+    expect(size(files.filter(heroAsset))).toBeLessThan(26);
     for (const f of files.filter(heroAsset)) expect(size([f]), f).toBeLessThanOrEqual(3);
     // The optional editor does not load all variants. Limit its total footprint and each selectable GLB.
     expect(size(files.filter(storyAsset))).toBeLessThan(15);

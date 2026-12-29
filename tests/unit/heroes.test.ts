@@ -43,6 +43,8 @@ describe('heroes', () => {
     for (const k of ['id', 'name', 'tagline', 'description', 'accent'] as const) expect(new Set(HEROES.map((h) => h[k])).size, k).toBe(HEROES.length);
     expect(new Set(HEROES.flatMap((h) => h.specials.map((m) => m.name))).size).toBe(HEROES.length * 3);
     expect(HEROES.filter((h) => h.fantasy).length).toBeGreaterThanOrEqual(3);
+    // the choice writes one kind above a card: who is of the circus is not of fantasy as well
+    expect(HEROES.filter((h) => h.circus && h.fantasy).map((h) => h.id)).toEqual([]);
   });
   it.each(each)('%s is complete and fair', (_id, h) => {
     expect(h.id).toMatch(/^[a-z]+$/);

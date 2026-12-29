@@ -74,10 +74,12 @@ export class Life implements Layer {
   add(c: Chunk) { this.haunts.add(c); pour(this.s, c); }
   remove(key: string) { this.haunts.remove(key); }
 
+  /** where two fight on the pavement: the robots keep away from there */
+  fight: { x: number; z: number } | null = null;
   update({ time, dt: real, x, z }: Frame) {
     const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
     showStalls(stalls, haunts, x, z, far); this.steam(time, x, z, far, fine);
-    flocks.update(dt, haunts, x, z); birds.show(flocks.write(birds.data)); robots.update(dt, haunts, x, z); carts.show(robots.write(carts.data)); fox.update(dt, haunts, x, z);
+    flocks.update(dt, haunts, x, z); birds.show(flocks.write(birds.data)); robots.update(dt, haunts, x, z, this.fight); carts.show(robots.write(carts.data)); fox.update(dt, haunts, x, z);
     for (const f of flocks.flocks) if (f.there && f.air < 0) for (const b of f.birds) sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.62, 0, 0, 0.42);
     for (const b of robots.all) if (b.there) {
       const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw); sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.85, 0, 0, 1.15);

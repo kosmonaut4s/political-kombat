@@ -10,7 +10,7 @@ import type { Act, Anchors, Burst, Cast, Flight, Look } from './look';
 import { blow, guard, hold, isAnswer, lookOf, plain, rage } from './looks';
 
 /** What the effects need to know about a fighter. */
-export interface Actor { at: Anchors; def: FighterDef; accent: string }
+export interface Actor { at: Anchors; def: FighterDef; accent: string; /** a hero: attacks borrowed from others are shown in the colour of the hero */ own?: boolean }
 export interface Contact {
   by: 0 | 1; move: string; x: number; y: number; dir: 1 | -1; blocked: boolean;
   /** weight and colour of a blow whose attack has no look of its own */
@@ -27,6 +27,7 @@ const accents = new Map<string, Tint>();
 /** What is painted while an attack runs. */
 const running = (m: MoveDef): Look | undefined => lookOf(m) ?? (m.shock ? rage : m.hits.length > 0 && m.kind !== 'grab' && m.kind !== 'throw' ? plain : undefined);
 const accent = (css: string): Tint => { let t = accents.get(css); if (!t) { t = tint(css); accents.set(css, t); } return t; };
+const colours = (l: Look | undefined, a: Actor): Tint => (a.own ? undefined : l?.tint) ?? accent(a.accent);
 
 /**
  * Runs the effects of all skills. Nothing here is triggered and then left alone: in every picture it reads from the simulation which attack
@@ -94,7 +95,7 @@ export class SkillFx {
     let c = this.cast[i];
     if (key && m && (!c || this.casting[i] !== key || f.mf < c.mf - 1)) {
       const trail = c?.trail ?? new Track(); trail.clear();
-      c = this.cast[i] = { from: new Vector3().copy(actors[i].at.floor), who: i, a: actors[i].at, foe: actors[i ? 0 : 1].at, c: look?.tint ?? accent(actors[i].accent), m, p: 0, s: 0, mf: 0, k: 1, t: 0, met: -1, trail, blow: [0, 0, 9, 0], fresh: true };
+      c = this.cast[i] = { from: new Vector3().copy(actors[i].at.floor), who: i, a: actors[i].at, foe: actors[i ? 0 : 1].at, c: colours(look, actors[i]), m, p: 0, s: 0, mf: 0, k: 1, t: 0, met: -1, trail, blow: [0, 0, 9, 0], fresh: true };
       if (look?.world) this.open(i, m, look);
     }
     this.casting[i] = key;
@@ -145,7 +146,7 @@ export class SkillFx {
       const m = actors[p.owner].def.moves[p.move], look = lookOf(m), d = m.projectile!;
       if (!look?.flight && !look?.world) continue;
       let v = this.flights.get(p.id);
-      if (!v) { v = { look, seen: true, held: look.world ? this.launch(p.owner) : null, f: { k: 1, met: 0, trail: new Track(), id: p.id, who: p.owner, x: p.x, y: p.y, z: 0, dir: p.dir, vx: 0, vy: 0, w: d.w / 2, h: d.h / 2, x0: p.x, t: 0, a: actors[p.owner].at, foe: actors[p.owner ? 0 : 1].at, c: look.tint ?? accent(actors[p.owner].accent), fresh: true, down: -1 } }; this.flights.set(p.id, v); }
+      if (!v) { v = { look, seen: true, held: look.world ? this.launch(p.owner) : null, f: { k: 1, met: 0, trail: new Track(), id: p.id, who: p.owner, x: p.x, y: p.y, z: 0, dir: p.dir, vx: 0, vy: 0, w: d.w / 2, h: d.h / 2, x0: p.x, t: 0, a: actors[p.owner].at, foe: actors[p.owner ? 0 : 1].at, c: colours(look, actors[p.owner]), fresh: true, down: -1 } }; this.flights.set(p.id, v); }
       const { f } = v, q = prev.proj.find((r) => r.id === p.id) ?? p;
       v.seen = true; f.x = q.x + (p.x - q.x) * alpha; f.y = q.y + (p.y - q.y) * alpha; f.vx = p.vx * 60; f.vy = p.vy * 60;
       if (d.overTarget && f.down < 0 && p.vy === 0 && p.age > 2) { f.down = 0; if (look.hit || look.land) this.add(look, { x: p.x, y: 0.05, dir: p.dir, k: 0.8, c: f.c, foe: f.foe, by: f.a, blocked: false, turn: null, life: look.life ?? 0.7 }, true); v.held?.s.contact(p.x, 0.35, 0.1); }
@@ -178,7 +179,7 @@ export class SkillFx {
     // of an attack that hits several times the last blow is the big one
     const goes = !!m.projectile && this.hits(e.by, m), more = m.projectile ? (goes ? 0.6 : 1) : m.hits.length > 1 && !e.last ? 0.62 : 1;
     if (look.world) this.land(e, m, look, !goes);
-    if (look.hit) this.add(look, { x: e.x, y: e.y, dir: e.dir, k: own * more * (e.blocked ? 0.62 : 1), c: look.tint ?? accent(actors[e.by].accent), foe, by: actors[e.by].at, blocked: e.blocked, turn: null, life: (look.life ?? 0.6) * (e.blocked ? 0.75 : 1) });
+    if (look.hit) this.add(look, { x: e.x, y: e.y, dir: e.dir, k: own * more * (e.blocked ? 0.62 : 1), c: colours(look, actors[e.by]), foe, by: actors[e.by].at, blocked: e.blocked, turn: null, life: (look.life ?? 0.6) * (e.blocked ? 0.75 : 1) });
     return look;
   }
   /** An effect that is started by the direction of a finisher. */

@@ -9,7 +9,7 @@ export const vampir: Hero = {
   specials: [
     vanish({ slot: 0, name: 'Nachtflug', info: 'Verschwindet, schlägt von hinten zu und raubt Energie', cost: 26, fx: 'shock', look: 'luecke', dmg: 90, drain: 20 }),
     rush({ slot: 1, name: 'Blutmond', info: 'Zwei schnelle Treffer im Vorwärtsgehen', cost: 25, fx: 'shock', look: 'spur', dmg: 104, hits: 2 }),
-    spin({ slot: 2, name: 'Mantelwirbel', info: 'Ein weiter Rundumtritt', cost: 23, fx: 'wind', look: 'spiral', dmg: 104 }),
+    spin({ slot: 2, name: 'Mantelwirbel', info: 'Ein weiter Rundumtritt', cost: 23, fx: 'wind', look: 'tanz', dmg: 104 }),
   ],
   finisher: { id: 'morgengrauen', name: 'Morgengrauen', kind: 'whirl', color: '#e0123c', look: 'luecke' },
   stance: 'palm', temper: 'calm', intro: 'bow', victory: 'laugh', defeat: 'kneel',

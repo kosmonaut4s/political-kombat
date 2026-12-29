@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { cinematics } from '@/app/liveMenu';
 import { CutsceneView } from '@/components/CutsceneView';
 import { BallotMark } from '@/components/ui/BallotMark';
@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icons';
 import { Screen } from '@/components/ui/Screen';
 import { getArena } from '@/game/arenas';
 import { STORY_HERO, avatarName } from '@/game/characters/storyAvatar';
+import { storyDone } from '@/game/modes/berlinGate';
 import { isBoss } from '@/game/modes/opponents';
 import { STORY, STORY_TITLE } from '@/game/modes/story';
 import { useMusic } from '@/hooks/useMusic';
@@ -29,7 +30,9 @@ export function StoryScreen() {
 }
 
 function StoryChapters() {
-  const go = useNavigate(), run = useRun(), done = useProgress((s) => s.story), avatar = useStoryAvatar((s) => s.avatar), t = useT();
+  const go = useNavigate(), run = useRun(), done = useProgress((s) => s.story), solved = storyDone(done), avatar = useStoryAvatar((s) => s.avatar), t = useT();
+  /** Somebody wanted to go to Berlin and was sent here instead. */
+  const sentBack = useSearchParams()[0].has('berlin') && !solved;
   const after = run.run?.mode === 'story' && run.run.won ? run.run.chapter : null;
   const [cur, setCur] = useState(after ?? Math.min(done, STORY.length - 1)), [part, setPart] = useState<'list' | 'before' | 'after'>(after === null ? 'list' : 'after');
   const c = STORY[cur], last = cur === STORY.length - 1;
@@ -37,16 +40,21 @@ function StoryChapters() {
   useMusic('story');
   const back = useCallback(() => { if (part === 'list') void go('/menue'); else { useRun.setState({ run: null }); setPart('list'); } }, [go, part]);
   const fight = () => { run.setMode('story'); useRun.getState().begin(cur, filmed); void go('/live'); };
-  const paragraphs = part === 'after' ? c.after : c.before;
+  /** With the last chapter Berlin opens, and the way leads on into it. A win that did not count has opened nothing. */
+  const arrives = part === 'after' && last && solved, berlin = () => { useRun.setState({ run: null }); void go('/berlin'); };
+  const paragraphs = part === 'after' ? c.after : c.before, ruled = rule(c);
+  const note = part === 'before' ? ruled && t(ruled) : arrives && t('Mit dem gelösten Fall ist Berlin freigegeben: nachts und auf eigene Gefahr.');
   const onward = part === 'before' ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} data-sound="start" onClick={fight} data-testid="story-fight">{t('Zum Kampf')}</button>
-    : last ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={back}>{t('Sitzung schließen')}</button>
-      : <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={() => { useRun.setState({ run: null }); setCur(cur + 1); setPart('before'); }}>{t('Nächstes Kapitel')}</button>;
-  if (filmed) return <CutsceneView key={`${cur}-${part}`} chapter={cur} part={part} hero={STORY_PICK} onBack={back} onFail={noFilm}>{part === 'before' && rule(c) && <p className="label rule">{t(rule(c)!)}</p>}{onward}</CutsceneView>;
+    : arrives ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={berlin}>{t('Nach Berlin')}</button>
+      : last ? <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={back}>{t('Sitzung schließen')}</button>
+        : <button type="button" className="btn btn-red" data-autofocus="" autoFocus={filmed} onClick={() => { useRun.setState({ run: null }); setCur(cur + 1); setPart('before'); }}>{t('Nächstes Kapitel')}</button>;
+  if (filmed) return <CutsceneView key={`${cur}-${part}`} chapter={cur} part={part} hero={STORY_PICK} onBack={back} onFail={noFilm}>{note && <p className="label rule">{note}</p>}{onward}</CutsceneView>;
   return (
     <Screen title={part === 'list' ? STORY_TITLE : c.title} sub={part === 'list' ? 'Ein Fall in zehn Kapiteln' : part === 'after' ? t('Kapitel {n} · abgeschlossen', { n: cur + 1 }) : t('Kapitel {n} von {total} · {arena}', { n: cur + 1, total: STORY.length, arena: t(getArena(c.arena).name) })} onBack={back}>
       <div className="absolute inset-0 -z-10 overflow-hidden bg-ink" aria-hidden="true"><img key={c.arena} src={arenaUrl(c.arena)} alt="" className="drift size-full object-cover" /><div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(8_9_12/0.95),rgb(8_9_12/0.72)_55%,rgb(8_9_12/0.35))]" /></div>
       {part === 'list' ? (
         <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-14" data-testid="story">
+          {sentBack && <p className="label mb-2 max-w-2xl border-l-4 border-gold pl-3 text-[1.05rem] text-gold" role="status">{t('Berlin ist noch gesperrt. Laut Geschäftsordnung erst alle zehn Kapitel, dann die Stadt.')}</p>}
           <ol className="scroll agenda min-h-0 max-w-2xl flex-1 content-start">
             {STORY.map((s, i) => {
               const open = i <= done;
@@ -65,13 +73,14 @@ function StoryChapters() {
             <img src={portraitUrl(STORY_HERO)} alt="" className="size-14 border border-edge object-cover object-top" />
             <div><div className="label text-[0.88rem] text-mute">{t('Du ermittelst als')}</div><div className="title break-all text-2xl" data-testid="story-hero-name">{avatarName(avatar)}</div></div>
             <button type="button" className="btn" onClick={() => void go('/story/figur')}>{t('Figur bearbeiten')}</button>
+            {solved && <button type="button" className="btn btn-red" onClick={berlin}>{t('Nach Berlin')}</button>}
           </div>
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-end px-4 pb-5 sm:px-14">
           <div className="scroll max-w-2xl">
             {paragraphs.map((p, i) => <p key={i} className="slide mb-3 text-[clamp(1rem,2.9vh,1.3rem)] leading-relaxed text-paper" style={{ '--i': i * 6 } as React.CSSProperties}>{t(p)}</p>)}
-            {part === 'before' && rule(c) && <p className="label mb-3 border-l-4 border-gold pl-3 text-[1.05rem] text-gold">{t(rule(c)!)}</p>}
+            {note && <p className="label mb-3 border-l-4 border-gold pl-3 text-[1.05rem] text-gold">{note}</p>}
           </div>
           <div className="mt-2 flex flex-wrap gap-3">{onward}</div>
         </div>

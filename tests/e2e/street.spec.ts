@@ -124,6 +124,8 @@ test('films: the first visit to Berlin, the first challenge, a famous place and 
   await page.keyboard.press('KeyE');
   await plays();
   await expect(card).toHaveCount(0);
+  // one more Escape in the very moment in which the card comes was still meant for the film: the card stays
+  await page.evaluate(() => new MutationObserver((_, o) => { if (!document.querySelector('[data-testid=challenge]')) return; o.disconnect(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }).observe(document.body, { childList: true, subtree: true }));
   await page.keyboard.press('Escape');
   await expect(card).toContainText('Olaf Scholz');
   await page.getByTestId('challenge-leave').click();

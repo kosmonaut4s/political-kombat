@@ -10,7 +10,11 @@ import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../src/world/city/format.ts
 
 export const EAST = 390_000, NORTH = 5_820_000, CHUNK = 250;
 export const cache = fileURLToPath(new URL('./.cache/', import.meta.url));
-export const features = (n) => JSON.parse(readFileSync(`${cache}wfs/${n}.json`, 'utf8')).features;
+/** `AREA=x0,z0,x1,z1` in the environment makes another area than ours, in metres and whole pieces. What depends on the area, the answers of the services and the Gate as it was measured, then lies in a folder of its own in the cache, so that ours stays what it is. */
+const given = process.env.AREA, [x0, z0, x1, z1] = given?.split(',').map(Number) ?? [-1000, -500, 500, 1250];
+if (given !== undefined && !(/^-?\d+(,-?\d+){3}$/.test(given) && x0 < x1 && z0 < z1 && [x0, z0, x1, z1].every((v) => v % CHUNK === 0))) throw new Error(`AREA=${given}: x0,z0,x1,z1 in Metern erwartet, jedes ein Vielfaches von ${CHUNK}`);
+export const AREA = { x0, z0, x1, z1 }, own = given ? `area_${given}/` : '';
+export const features = (n) => JSON.parse(readFileSync(`${cache}${own}wfs/${n}.json`, 'utf8')).features;
 export const local = (c) => c.map(([e, n]) => [e - EAST, NORTH - n]);
 /** Polygons of a layer as lists of rings. */
 export const areas = (n, keep = () => true) => features(n).filter((f) => f.geometry && keep(f.properties)).flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)).map((p) => p.map(local));
