@@ -3,6 +3,7 @@ import { BOARDS, STILL, toStill } from '../city/places';
 import { MEMORIAL } from '../city/format';
 import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
+import type { Cab } from '../play/seat';
 import { findWay } from './way';
 import type { Robot, Robots } from '../view/city/LifeRobots';
 
@@ -36,6 +37,15 @@ export function route(a: At, b: At): At[] {
   // only the corners that are needed
   const way: At[] = [a]; for (let i = 0; i < all.length - 1;) { let k = all.length - 1; while (k > i + 1 && !sees(all[i], all[k])) k--; way.push(all[k]); i = k; }
   return way;
+}
+
+/** Nobody walks through the car. */
+export function keepOut(cab: Cab, m: Mover) {
+  if (cab.solid < 0.5 || m.y > cab.y + 1.6 || m.y < cab.y - 2.2) return;
+  const s = Math.sin(cab.yaw), c = Math.cos(cab.yaw), dx = m.x - cab.x, dz = m.z - cab.z; let side = dx * c - dz * s, long = dx * s + dz * c; const a = HALF - Math.abs(side), b = LONG - Math.abs(long);
+  if (a <= 0 || b <= 0) return;
+  if (a < b) side += (side < 0 ? -1 : 1) * a; else long += (long < 0 ? -1 : 1) * b;
+  m.x = cab.x + side * c + long * s; m.z = cab.z - side * s + long * c;
 }
 
 /** One of the little robots as a flying taxi. Knows nothing of pictures: `solid` is how much of the car is there, `morph` how far its parts have come from the robot. */
@@ -95,14 +105,14 @@ export class Taxi {
       b.there = t < 1.9; this.morph = soft((t - 1.5) / 1.8); this.solid = soft((t - 2.9) / 0.9);
       if (t >= FORM) { m.heading = this.from.side + Math.PI; this.go('wait'); }
     } else if (this.phase === 'wait') {
-      this.keepOut(m); if (t > WAIT || Math.hypot(m.x - this.x, m.z - this.z) > 70) this.go('back');
+      keepOut(this, m); if (t > WAIT || Math.hypot(m.x - this.x, m.z - this.z) > 70) this.go('back');
     } else if (this.phase === 'fly') this.fly(dt, g);
     else if (this.phase === 'down') {
       const low = (this.docks.height(this.x, this.z) ?? this.y) + FLOAT, v = Math.min(13, 0.8 + (this.y - low) * 1.3);
       this.y = Math.max(low, this.y - v * dt); this.pitch *= 1 - Math.min(1, dt * 3); this.bank *= 1 - Math.min(1, dt * 3);
       if (this.y <= low) { this.leave(m); this.go('back'); return; }
     } else {
-      this.keepOut(m); this.solid = 1 - soft((t - 1) / 0.6); this.morph = 1 - soft((t - 1.2) / 1.2);
+      keepOut(this, m); this.solid = 1 - soft((t - 1) / 0.6); this.morph = 1 - soft((t - 1.2) / 1.2);
       if (t >= 1 + BACK) { Object.assign(who!, { x: this.x, z: this.z, y: this.y - FLOAT, yaw: this.yaw, tilt: 0, stare: 0, bored: 6, way: 0, there: true }); this.robots.cab = this.who = null; this.go('none'); }
     }
     if (this.aboard) Object.assign(m, { x: this.x, y: this.y, z: this.z, vx: 0, vy: 0, vz: 0, heading: this.yaw, grounded: true });
@@ -138,15 +148,6 @@ export class Taxi {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), x = this.x + c * (HALF + 0.5), z = this.z - s * (HALF + 0.5);
     Object.assign(m, { x, z, y: this.docks.height(x, z) ?? this.y, vx: 0, vy: 0, vz: 0, heading: this.yaw, grounded: true });
   }
-  /** Nobody walks through the car. */
-  private keepOut(m: Mover) {
-    if (this.solid < 0.5 || m.y > this.y + 1.6) return;
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = m.x - this.x, dz = m.z - this.z; let side = dx * c - dz * s, long = dx * s + dz * c; const a = HALF - Math.abs(side), b = LONG - Math.abs(long);
-    if (a <= 0 || b <= 0) return;
-    if (a < b) side += (side < 0 ? -1 : 1) * a; else long += (long < 0 ? -1 : 1) * b;
-    m.x = this.x + side * c + long * s; m.z = this.z - side * s + long * c;
-  }
-
   /** The camera of the film: close to the robot, then back and around to the front of the car, beside whoever has called it. */
   look(lens: PerspectiveCamera, g: Ground) {
     const { t, x, z, y, from } = this, k = soft((t - 0.6) / 2.6), a = from.side - 0.55 - 0.6 * soft(t / FORM), far = 2 + 6 * k, up = 0.25 + 1.5 * k, cy = y + 0.25 + 0.5 * k, l = Math.hypot(far, up), dx = (Math.sin(a) * far) / l, dy = up / l, dz = (Math.cos(a) * far) / l, room = g.sweep(x, cy, z, dx, dy, dz, l, 0.25);

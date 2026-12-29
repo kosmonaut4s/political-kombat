@@ -1,5 +1,5 @@
 /** What lives in the streets as the other players see it: one row for every pigeon, robot and fox, as the graphics chip gets it. */
-export const PIGEON = 0, ROBOT = 1, FOX = 2;
+export const PIGEON = 0, ROBOT = 1, FOX = 2, /** a robot that is a taxi: `a` is how much of the car is there, `b` how far its parts have come */ CAB = 3;
 export interface Row { kind: number; /** tells them apart, robots from all others and the rest from those of the same player */ id: number; /** how often a robot has changed hands, 0 to 127 */ turn: number; /** a robot has no time */ busy: boolean; x: number; y: number; z: number; yaw: number; /** a pigeon is in the air */ up: boolean; a: number; b: number; c: number }
 /** Bytes for each, how many fit into a message, metres from the player that can be said, and how finely the three numbers of a creature are kept. */
 const EACH = 14, MOST = 48, REACH = 127, FINE = 60, TURN = Math.PI * 2;
@@ -22,7 +22,7 @@ export function unpackRows(text: string, x: number, z: number): Row[] {
   let raw: string; try { raw = atob(text); } catch { return []; }
   const v = new DataView(Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer), out: Row[] = [];
   for (let o = 0; o + EACH <= v.byteLength && out.length < MOST; o += EACH) {
-    const k = v.getUint8(o); if ((k & 3) > FOX) continue;
+    const k = v.getUint8(o);
     out.push({ kind: k & 3, up: !!(k & 4), busy: !!(k & 8), turn: v.getUint8(o + 1) & 127, id: v.getUint16(o + 2), x: x + v.getInt16(o + 4) / 256, z: z + v.getInt16(o + 6) / 256, y: v.getInt16(o + 8) / 64, yaw: (v.getUint8(o + 10) / 256) * TURN, a: v.getInt8(o + 11) / FINE, b: v.getInt8(o + 12) / FINE, c: v.getInt8(o + 13) / FINE });
   }
   return out;

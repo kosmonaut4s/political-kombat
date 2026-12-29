@@ -20,6 +20,7 @@ import type { Cab, Lent } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
+import { keepOut } from '../guide/Taxi';
 import { configOf } from '../fight/passerby';
 import { GUARD } from '../fight/moves';
 import { Bout, foeOf, rowOf, sceneOf, spotRow, type Standing } from './Bout';
@@ -123,13 +124,14 @@ export class Others implements Extra {
     for (const { id, name, look } of m.people) {
       if (id === m.you) continue;
       const o = this.all.get(id);
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0 }, acts: [], bout: null });
+      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
     this.told = ''; this.onCount?.(m.people.length);
   }
-  private alone() { if (this.view?.props) this.view.props.onMove = null; if (this.view?.life) this.view.life.others = []; }
+  private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
+  private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.life) this.view.life.others = []; }
   private leave(o: Other) { this.drop(o); this.all.delete(o.id); }
 
   update(dt: number, x: number, z: number) {
@@ -144,10 +146,12 @@ export class Others implements Extra {
     for (const o of this.all.values()) {
       const at = o.track.at(now), flies = at?.ride === 'taxi';
       o.d = at ? Math.hypot(at.x - x, at.z - z) : Infinity;
-      // it comes and goes in half a second, as nobody else sees the robot turn into it
+      // how the robot turns into it and back is told with the creatures; whoever has not heard of it sees it come and go in half a second
+      const cab = flies ? undefined : this.view?.life?.cabOf(o.id);
       if (at && flies) Object.assign(o.cab, { x: at.x, y: at.y, z: at.z, yaw: at.heading });
-      o.cab.solid = Math.max(0, Math.min(1, o.cab.solid + (flies ? dt : -dt) * 2));
-      if (o.cab.solid > 0 && !this.hidden) cabs.push(o.cab);
+      if (cab) Object.assign(o.cab, { x: cab.x, y: cab.y, z: cab.z, yaw: cab.yaw, solid: cab.a, morph: cab.b });
+      else { o.cab.solid = Math.max(0, Math.min(1, o.cab.solid + (flies ? dt : -dt) * 2)); o.cab.morph = o.cab.solid > 0 ? 1 : 0; }
+      if (o.cab.morph > 0 && !this.hidden) { cabs.push(o.cab); if (this.mine() !== 'taxi') keepOut(o.cab, this.mover); }
       if (!o.walker || !o.sign || !at) continue;
       if (o.bout?.over) this.part(o);
       if (o.bout?.live && !this.hidden) {
@@ -167,7 +171,7 @@ export class Others implements Extra {
       o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true, at.ride ? { clip: at.ride, frame: 0 } : this.does(o, now), true);
       const { walker } = o; o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m));
     }
-    if (this.view?.cars) this.view.cars.cabs = cabs;
+    this.park(cabs);
     // the people make room for the nearest fight and look on
     const next = [...this.all.values()].filter((o) => o.bout?.live && o.d < SEES).sort((a, b) => a.d - b.d)[0]?.bout ?? null;
     if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true }); }
@@ -276,7 +280,7 @@ export class Others implements Extra {
   }
 
   /** Everybody out of the picture, while a film or a fight is played in it. */
-  hide(on: boolean) { this.hidden = on; if (!on) return; for (const o of this.all.values()) this.part(o); if (this.view?.cars) this.view.cars.cabs = []; for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
+  hide(on: boolean) { this.hidden = on; if (!on) return; for (const o of this.all.values()) this.part(o); this.park([]); for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
   dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }

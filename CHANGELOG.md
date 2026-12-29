@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.16.1 – 29. Dezember 2026
+
+* **Taxi für alle sichtbar:** Ruft jemand ein Cyber-Taxi, sehen alle in der Nähe, wie sich der Roboter verwandelt, wie das Taxi wartet, abhebt und landet und wie wieder ein Roboter daraus wird. Durch ein fremdes Taxi läuft niemand mehr hindurch
+
 ## 0.16.0 – 29. Dezember 2026
 
 * **Orte bewerten:** Mit **B** oder dem Knopf 👍💡 gibst du jedem Gebäude und jedem Platz in Berlin eine Reaktion. Der aktuelle Stand schwebt dort für alle sichtbar in der Luft

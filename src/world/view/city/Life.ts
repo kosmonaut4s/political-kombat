@@ -9,11 +9,12 @@ import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
 import { FILES } from '../../guide/guide';
 import { Taxi } from '../../guide/Taxi';
-import { makeTaxi } from './LifeTaxi';
+import { CABS, makeTaxi } from './LifeTaxi';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
-import { FOX, Ghosts, PIGEON, ROBOT, type Row } from '../../online/creatures';
+import { CAB, FOX, type Ghost, Ghosts, PIGEON, ROBOT, type Row } from '../../online/creatures';
+import type { Cab } from '../../play/seat';
 import { CLEAR, makeRobots, Robots } from './LifeRobots';
 import { type Copies, EACH } from './LifeShape';
 import { SPRITE, Sprites } from './LifeSprites';
@@ -89,7 +90,7 @@ export class Life implements Layer {
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + GUESTS.robots * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + GUESTS.robots * 3 + CABS * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
     this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.carts = makeRobots(d, s, this.stalls.art, fine, robots + GUESTS.robots); this.hide = makeFox(d, s, fine);
     this.files = files(d); this.cab = makeTaxi(d); root.add(this.files, this.cab.group);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.carts.mesh, this.hide.mesh, this.sprites.all.mesh);
@@ -104,10 +105,14 @@ export class Life implements Layer {
   private readonly ghosts = new Ghosts();
   /** Where the others are who are near. */
   set others(list: readonly { x: number; z: number }[]) { this.flocks.others = this.robots.others = this.fox.others = list; }
+  /** the taxis of the others as they are drawn, see online/Others.ts, and what one of them has told of theirs */
+  cabs: readonly Cab[] = [];
+  cabOf(from: number): Ghost | undefined { return this.ghosts.all.get(`${from}/${CAB}/0`); }
   hear(from: number, rows: readonly Row[]) { this.ghosts.hear(from, rows); }
   tell(): Row[] {
-    const { robots, fox } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = [];
+    const { robots, fox, taxi } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = [];
     for (const b of robots.all) if (b.there) out.push({ ...row, kind: ROBOT, id: b.id, turn: b.turn, busy: robots.busy(b), x: b.x, y: b.y, z: b.z, yaw: b.yaw, a: b.mood, b: b.tilt });
+    if (taxi.phase !== 'none') out.push({ ...row, kind: CAB, id: 0, x: taxi.x, y: taxi.y, z: taxi.z, yaw: taxi.yaw, a: taxi.solid, b: taxi.morph });
     if (fox.seen > 0) out.push({ ...row, kind: FOX, id: 0, x: fox.x, y: fox.y, z: fox.z, yaw: fox.yaw, a: Math.min(1, fox.pace / 1.7), b: fox.head, c: fox.seen });
     this.flocks.flocks.forEach((f, i) => { if (f.there) f.birds.forEach((b, k) => { const up = f.air > b.wait && !!b.bank; out.push({ ...row, kind: PIGEON, id: i * 32 + k, up, x: b.x, y: b.y, z: b.z, yaw: b.yaw, a: up ? b.bank : 0, b: b.peck, c: b.walk }); }); });
     return out;
@@ -134,15 +139,17 @@ export class Life implements Layer {
   update({ time, dt: real, x, z }: Frame) {
     const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
     showStalls(stalls, haunts, x, z, far); this.steam(time, x, z, far, fine);
-    this.ghosts.update(dt); robots.hear([...this.ghosts.all.values()].filter((g) => g.kind === ROBOT && !(this.fight && Math.hypot(g.x - this.fight.x, g.z - this.fight.z) < CLEAR)));
+    // what was last heard of a robot is still there when it has long been a car
+    this.ghosts.update(dt); const all = [...this.ghosts.all.values()], cars = all.filter((g) => g.kind === CAB && g.b > 0.1);
+    robots.hear(all.filter((g) => g.kind === ROBOT && !cars.some((c) => Math.hypot(g.x - c.x, g.z - c.z) < 1.5) && !(this.fight && Math.hypot(g.x - this.fight.x, g.z - this.fight.z) < CLEAR)));
     flocks.update(dt, haunts, x, z); const pigeons = flocks.write(birds.data); robots.update(dt, haunts, x, z, this.fight); carts.show(robots.write(carts.data)); fox.update(dt, haunts, x, z);
     for (const f of flocks.flocks) if (f.there && f.air < 0) for (const b of f.birds) sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.62, 0, 0, 0.42);
     for (const b of robots.seen) if (b.there) {
       const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw); sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.85, 0, 0, 1.15);
       sprites.put(SPRITE.pool, b.x + sx * 0.95, b.y + 0.03, b.z + cz * 0.95, 0.22, 0, 0, 1.6); sprites.put(SPRITE.glow, b.x + sx * 0.36, b.y + 0.38 + b.tilt * 0.5, b.z + cz * 0.36, 0.05, 0.4, 0.6, 0.75);
     }
-    const { taxi } = this; this.cab.show(taxi, time);
-    if (taxi.morph > 0) {
+    const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.cab.show(cabs, time);
+    for (const taxi of cabs) if (taxi.morph > 0) {
       const y = haunts.height(taxi.x, taxi.z) ?? taxi.y, k = Math.sin(Math.PI * taxi.morph), low = Math.max(0, 1 - (taxi.y - y) / 8);
       sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.glow, taxi.x, taxi.y + 0.7, taxi.z, 0.3 * k, 1.6 * k, 2 * k, 5 + 4 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
     }

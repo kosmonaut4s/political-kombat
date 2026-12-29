@@ -6,7 +6,8 @@ import { MEMORIAL } from '@/world/city/format';
 import { CITY_START, placesIn, STILL, toStill } from '@/world/city/places';
 import { Ground } from '@/world/core/Ground';
 import { createMover } from '@/world/core/mover';
-import { type Phase, route, Taxi } from '@/world/guide/Taxi';
+import { keepOut, type Phase, route, Taxi } from '@/world/guide/Taxi';
+import { CAB, packRows, unpackRows } from '@/world/online/creatures';
 import { Haunts } from '@/world/view/city/Life';
 import { Robots } from '@/world/view/city/LifeRobots';
 
@@ -22,6 +23,12 @@ function called() {
 }
 
 describe('taxi', () => {
+  it('is told to the others, and is as solid for them; under one in the air anybody may walk', () => {
+    const cab = { x: 10, y: 1.4, z: 5, yaw: 0, pitch: 0, bank: 0, solid: 1, morph: 0.7 }, [row] = unpackRows(packRows([{ kind: CAB, id: 0, turn: 0, busy: false, up: false, x: cab.x, y: cab.y, z: cab.z, yaw: 0, a: cab.solid, b: cab.morph, c: 0 }], 8, 4)[0], 8, 4);
+    expect(row).toMatchObject({ kind: CAB, x: 10, z: 5, a: 1, b: 0.7 });
+    const m = createMover(10.5, 1, 5, 0); keepOut(cab, m); expect(Math.abs(m.x - 10)).toBeCloseTo(1.4);
+    const under = createMover(10.5, 1, 5, 0); keepOut({ ...cab, y: 20 }, under); expect(under.x).toBe(10.5);
+  });
   it('goes around every memorial', () => {
     for (const [a, b] of [[[-60, 300], [-60, 1000]], [[700, 300], [1400, 300]], [[-600, 560], [840, 560]], [[600, 700], [1300, 330]]] as const) {
       const way = route(a, b); expect(way.length).toBeGreaterThan(2);

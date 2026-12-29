@@ -23,7 +23,7 @@ import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
 import type { Brawl } from './fight/Brawl';
 import type { Taxi } from './guide/Taxi';
-import type { Row } from './online/creatures';
+import type { Ghost, Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
 import { type Cab, DRIVE, type Lent, type Moved, type Moving, type Place, type Ride, type Seat, steer } from './play/seat';
@@ -42,7 +42,7 @@ export interface View extends Keeper {
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
-  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
+  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
   readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };

@@ -11,7 +11,7 @@ export interface Moved { kind: Ride; x: number; z: number; at: Float32Array | nu
 /** What a player does with one. */
 export type Moving = { do: 'take'; kind: Ride; x: number; z: number } | { do: 'leave'; /** x, y, z and turn; null: back to its place */ at: number[] | null };
 /** A taxi in the air; `solid` is how much of it is there. */
-export interface Cab { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number }
+export interface Cab { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; /** how far its parts have come from the robot */ morph: number }
 /** Where one of them stands, and which way it looks. */
 export interface Place { kind: Seat; x: number; y: number; z: number; turn: number }
 
