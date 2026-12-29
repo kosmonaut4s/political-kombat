@@ -1,0 +1,70 @@
+import { BoxGeometry, BufferAttribute, BufferGeometry, type Mesh, TorusGeometry } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { assetUrl } from '@/services/assetUrl';
+import { extras, PART } from './CarsShape';
+import { KIND } from './CarsTraffic';
+import { DARK, GLOWS, part } from './PropsFurniture';
+
+type Name = keyof typeof KIND;
+/** What stands at the kerb. */
+export type Kerb = 'scooter' | 'bike' | 'moto';
+
+/** One file for the cars above the streets and for what stands at the kerb, so it is only read once. */
+let file: Promise<Map<string, BufferGeometry>> | null = null;
+const read = () => (file ??= new GLTFLoader().loadAsync(assetUrl('assets/cars/cars.glb')).then(({ scene }) => { const all = new Map<string, BufferGeometry>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.userData.name ?? o.name, (o as Mesh).geometry); }); return all; })
+  .catch((e: unknown) => { file = null; throw e; }));
+
+/** From millimetres to metres, and only what the shaders of this city ask for. */
+function own(all: Map<string, BufferGeometry>, name: string): BufferGeometry {
+  // the loader takes dots out of names
+  const from = all.get(name) ?? all.get(name.replace('.', '')); if (!from) throw new Error(`cars.glb: ${name}`);
+  const g = new BufferGeometry(), { position: p, normal, color, _info: info } = from.attributes, n = p.count, at = new Float32Array(n * 3), up = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { at.set([p.getX(i) / 1000, p.getY(i) / 1000, p.getZ(i) / 1000], i * 3); up.set([normal.getX(i), normal.getY(i), normal.getZ(i)], i * 3); }
+  g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(up, 3)); g.index = from.index!.clone();
+  if (info) { const f = new Float32Array(n * 4); for (let i = 0; i < n; i++) f.set([info.getX(i), 0, info.getX(i) === PART.window ? at[i * 3 + 2] : info.getZ(i) / 65535, info.getW(i) / 65535], i * 4); g.setAttribute('aInfo', new BufferAttribute(f, 4)); }
+  if (color) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([color.getX(i) + 0.02, color.getY(i) + 0.022, color.getZ(i) + 0.03], i * 3); g.setAttribute('color', new BufferAttribute(c, 3)); g.setAttribute('aGlow', new BufferAttribute(new Float32Array(n), 1)); }
+  return g;
+}
+
+/** How far out a body reaches at a height: to the front or back at `u` metres from its middle, or to the sides at `u` metres along it. */
+export type Reach = (way: 'front' | 'back' | 'side', u: number, y: number) => number;
+function reachOf(g: BufferGeometry): Reach {
+  const p = g.attributes.position, index = g.index!;
+  return (way, u, y) => {
+    const a = way === 'side' ? 2 : 0, b = way === 'side' ? 0 : 2, sign = way === 'back' ? -1 : 1; let far = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const [q, r, s] = [0, 1, 2].map((k) => { const v = index.getX(i + k); return [p.getComponent(v, a), p.getY(v), p.getComponent(v, b) * sign]; }), area = (r[0] - q[0]) * (s[1] - q[1]) - (s[0] - q[0]) * (r[1] - q[1]); if (Math.abs(area) < 1e-9) continue;
+      const v = ((u - q[0]) * (s[1] - q[1]) - (s[0] - q[0]) * (y - q[1])) / area, w = ((r[0] - q[0]) * (y - q[1]) - (u - q[0]) * (r[1] - q[1])) / area;
+      if (v >= 0 && w >= 0 && v + w <= 1) far = Math.max(far, q[2] + (r[2] - q[2]) * v + (s[2] - q[2]) * w);
+    }
+    return far * sign;
+  };
+}
+
+/** The bodies for all kinds, near and far, each with its plates, signs and lamps. */
+export async function models(): Promise<{ kind: number; near: BufferGeometry; far: BufferGeometry }[]> {
+  const all = await read();
+  return (Object.keys(KIND) as Name[]).map((name) => {
+    const near = own(all, `${name}.near`), far = own(all, `${name}.far`), more = extras(KIND[name], reachOf(near)), n = more.attributes.position.count;
+    more.setIndex(Array.from({ length: n }, (_, i) => i)); const both = [near, far].map((g) => { const whole = mergeGeometries([g, more]); g.dispose(); return whole; }); more.dispose();
+    return { kind: KIND[name], near: both[0], far: both[1] };
+  });
+}
+/** Metres to both wheels and the radius of the ring of light on each, and the strips: side (0 is where the body ends), height, middle, length. */
+const NEON: Readonly<Record<Kerb, { rings: readonly (readonly [z: number, y: number, r: number])[]; strips: readonly (readonly [x: number, y: number, z: number, l: number])[]; glow: number }>> = {
+  moto: { rings: [[0.83, 0.34, 0.27], [-0.86, 0.34, 0.27]], strips: [[0, 0.3, -0.05, 0.7]], glow: GLOWS.cyan },
+  bike: { rings: [[0.515, 0.36, 0.3], [-0.515, 0.36, 0.3]], strips: [], glow: GLOWS.magenta },
+  scooter: { rings: [], strips: [[0.075, 0.13, -0.05, 0.56]], glow: GLOWS.magenta },
+};
+/** What stands at the kerb, with rings and strips of neon. */
+export async function kerbside(name: Kerb): Promise<BufferGeometry> {
+  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow } = NEON[name], parts = [g];
+  for (const x of [-1, 1]) {
+    for (const [z, y, r] of rings) parts.push(part(new TorusGeometry(r, 0.011, 5, 28).rotateY(Math.PI / 2).translate(x * (name === 'bike' ? 0.022 : Math.max(...[[r, 0], [-r, 0], [0, r]].map(([a, b]) => reach('side', z + a, y + b))) + 0.008), y, z), DARK, glow));
+    for (const [w, y, z, l] of strips) parts.push(part(new BoxGeometry(0.014, 0.018, l).translate(x * (w || reach('side', z, y) + 0.008), y, z), DARK, glow));
+  }
+  // boxes and rings bring places for a picture along
+  for (const p of parts) p.deleteAttribute('uv');
+  const whole = mergeGeometries(parts); for (const p of parts) p.dispose(); return whole;
+}

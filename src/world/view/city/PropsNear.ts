@@ -7,7 +7,7 @@ import { outward } from './SignsPlace';
 
 /** Numbers for each thing: x, y, z, turn, and four more that mean something else to the shader of every kind. */
 export const EACH = 8;
-export const KINDS = ['tree', 'lit', 'uplit', 'lantern', 'whip', 'bollard', 'bench', 'column', 'flagpole', 'signal', 'mast', 'lid', 'vending', 'bins', 'site', 'scooter', 'noentry', 'fungi'] as const;
+export const KINDS = ['tree', 'lit', 'uplit', 'lantern', 'whip', 'bollard', 'bench', 'column', 'flagpole', 'signal', 'mast', 'lid', 'vending', 'bins', 'site', 'scooter', 'bike', 'moto', 'noentry', 'fungi'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Things = Record<Kind, Float32Array>;
 
@@ -58,9 +58,9 @@ export function thingsOf(c: Chunk): Things {
     const wide = signs[i + 4] / 100, turn = signs[i + 3] / 1e4, kind = (['vending', 'vending', 'bins', 'site', 'site', null] as const)[more.int(6)], s = (more.chance(0.5) ? 1 : -1) * (wide / 2 - (kind === 'vending' ? 1 : 1.7));
     if (signs[i + 6] === SIGN.band && wide > 8 && kind) put(kind, signs[i] / 100 + Math.cos(turn) * s + Math.sin(turn) * (off[i / 9] - 0.08), signs[i + 2] / 100 - Math.sin(turn) * s + Math.cos(turn) * (off[i / 9] - 0.08), turn);
   }
-  for (let i = 0; i < 80 && out.scooter.length < 6 * EACH; i++) {
+  for (let i = 0, n = 0; i < 80 && n < 6; i++) {
     const x = more.next() * CHUNK, z = more.next() * CHUNK, d = road(x, z);
-    if (d > 102 && d < 121 && road(x, z, 1) < 118 && road(x, z, 2) < 100) put('scooter', x, z, more.next() * 6.28);
+    if (d > 102 && d < 121 && road(x, z, 1) < 118 && road(x, z, 2) < 100) put((['scooter', 'bike', 'moto'] as const)[n++ % 3], x, z, more.next() * 6.28);
   }
   // over the middle one of every row of bollards that closes a road. Most rows on a road only run along its kerb: there it does not get further away from post to post
   const posts: [number, number, number][] = []; for (let i = 0; i < props.length; i += 5) if (props[i + 4] === PROP.bollard) { const x = props[i] / 100, z = props[i + 2] / 100; posts.push([x, z, road(x, z)]); }

@@ -139,6 +139,12 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | --- | --- | --- | --- |
 | `assets/people/*` (23 Personen `.glb`, Bewegungen `moves_f.bin` und `moves_m.bin`, `LICENSE.txt`; `blows.bin` stammt nicht von dort: Kampfbewegungen des Spiels, aus eigenen Posen und `assets/motion/*`, umgerechnet mit `tools/people/blows.mjs`) | Microsoft Rocketbox Avatar Library, github.com/microsoft/Microsoft-Rocketbox, Stand 0943055db6ec570bcef9f2c8b41c9e5467c808f9; erfundene Personen, keine realen | MIT, Copyright (c) 2020 Microsoft; Lizenztext liegt als `assets/people/LICENSE.txt` bei | Dreiecke und Knochen verringert, Bilder zu einem je Person gepackt, Herstellername auf einer Jacke übermalt, Helm einfarbig, Bewegungen gekürzt und zur Schleife geschlossen; Vorlagen und Änderungen im Einzelnen in `tools/people/README.md` |
 
+## Fahrzeuge der Stadt
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `assets/cars/*` (`cars.glb` mit sieben Fahrzeugen und drei Zweirädern, `cars.webp` mit ihren Oberflächen) | acht Modelle von mint.gg und eines von grab3d.com, geladen am 29.12.2026; ohne Markennamen. Grab3D nennt für viele seiner Modelle einen KI-Entwurf als Anfang, Mint macht keine Angabe | CC0 1.0, auch gewerblich und ohne Nennung; Marken- und Patentrechte sind nicht umfasst | Maße, Form und Farben geändert, Dreiecke verringert; Vorlagen und Änderungen im Einzelnen in `tools/cars/README.md` |
+
 ## Schrift und Software
 
 | Bestandteil | Lizenz |

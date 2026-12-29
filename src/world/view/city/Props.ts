@@ -6,6 +6,7 @@ import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
 import { ball, copies, type Kind, lookOf, Near, STEP, type Things, thingsOf } from './PropsNear';
+import { type Kerb, kerbside } from './CarsModel';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
@@ -55,7 +56,14 @@ export class Props implements Layer {
     if (fine) {
       const g = leftovers();
       put(['vending'], g.vending, solid, { to: far, shade, wide: 3 }, true); put(['site'], g.site, solid, { to: far, shade, wide: 4 }, true); put(['noentry'], g.noentry, solid, { to: far, wide: 2 }, true);
-      put(['bins'], g.bins, solid, { to: far * 0.7, shade, wide: 3 }); put(['scooter'], g.scooter, solid, { to: 50 }); put(['fungi'], g.fungi, solid, { to: 46 }); put(['fungi'], l.flies, l.fly, { to: 85, wide: 5 }).mesh.renderOrder = 14;
+      put(['bins'], g.bins, solid, { to: far * 0.7, shade, wide: 3 }); put(['scooter'], g.scooter, solid, { to: 50, shade });
+      // the scooter from here stands in until the one from the file has come
+      for (const k of ['scooter', 'bike', 'moto'] as Kerb[]) kerbside(k).then((shape) => {
+        if (this.d !== d) { shape.dispose(); return; }
+        const old = this.near.findIndex((n) => n.kinds[0] === k); if (old >= 0) { const [n] = this.near.splice(old, 1); n.mesh.removeFromParent(); this.unseen.splice(this.unseen.indexOf(n.mesh), 1); }
+        put([k], shape, solid, { to: 60, shade }); this.last.x = NaN;
+      }, (e: unknown) => console.warn(`${k} fehlt`, e));
+      put(['fungi'], g.fungi, solid, { to: 46 }); put(['fungi'], l.flies, l.fly, { to: 85, wide: 5 }).mesh.renderOrder = 14;
     }
     for (const p of this.pieces.values()) this.plain(p);
     this.last.x = NaN;

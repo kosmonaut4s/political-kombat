@@ -8,13 +8,13 @@ import type { Roads, Track } from './CarsRoads';
 export const KIND = { taxi: 0, sedan: 1, racer: 2, van: 3, limo: 4, patrol: 5, bus: 6 } as const;
 /** Length and height of a body, and metres between the road and its floor: at least, and how much more it can be. `part` is its share of the traffic. */
 export const MODELS: readonly { long: number; high: number; low: number; more: number; part: number }[] = [
-  { long: 4.8, high: 1.75, low: 3.66, more: 0.1, part: 0.2 },
+  { long: 3.8, high: 2.75, low: 3.66, more: 0.1, part: 0.2 },
   { long: 4.8, high: 1.4, low: 3.7, more: 0.4, part: 0.26 },
-  { long: 4.5, high: 1.1, low: 3.75, more: 0.65, part: 0.18 },
-  { long: 5.4, high: 1.95, low: 3.64, more: 0, part: 0.14 },
+  { long: 4.5, high: 1.42, low: 3.75, more: 0.65, part: 0.18 },
+  { long: 5.4, high: 2.75, low: 3.64, more: 0, part: 0.14 },
   { long: 6.6, high: 1.42, low: 3.7, more: 0.35, part: 0.08 },
-  { long: 4.8, high: 1.8, low: 3.66, more: 0.08, part: 0.06 },
-  { long: 11.6, high: 3.6, low: 3.64, more: 0, part: 0.08 },
+  { long: 4.8, high: 1.65, low: 3.66, more: 0.08, part: 0.06 },
+  { long: 10.6, high: 4.3, low: 3.64, more: 0, part: 0.08 },
 ];
 /** What `pose` tells about a car. */
 export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; /** 0 where the city ends */ there: number; brake: number; /** which way it is going to turn: 1 right, -1 left */ turn: number }

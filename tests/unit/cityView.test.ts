@@ -98,7 +98,7 @@ describe('the horizon', () => {
 });
 
 describe('things in the streets', () => {
-  const NEW: readonly Kind[] = ['vending', 'bins', 'site', 'scooter', 'noentry', 'fungi'];
+  const NEW: readonly Kind[] = ['vending', 'bins', 'site', 'scooter', 'bike', 'moto', 'noentry', 'fungi'];
   it('come in every kind, each of them whole', () => { for (const kind of KINDS) { const n = all(kind); expect(n.length, kind).toBeGreaterThan(0); for (const { at } of n) expect(at.every(Number.isFinite)).toBe(true); } });
   it('put on no show within sixty metres of the memorial', () => {
     for (const { kind, at } of all(...NEW, 'lit', 'uplit')) expect(toMemorial(at[0], at[2]), kind).toBeGreaterThan(60);
@@ -118,7 +118,7 @@ describe('things in the streets', () => {
   });
   it('lie on the pavement and grow in the woods', () => {
     const at = (key: string, plane: number, x: number, z: number) => { const c = chunks.get(key)!; return c.city!.a.surf[(plane * SURF + Math.round((z - c.cz * CHUNK) * 2)) * SURF + Math.round((x - c.cx * CHUNK) * 2)]; };
-    for (const { key, at: [x, , z] } of all('scooter')) { expect(at(key, 0, x, z)).toBeLessThan(128); expect(at(key, 2, x, z)).toBeLessThan(128); }
+    for (const { key, at: [x, , z] } of all('scooter', 'bike', 'moto')) { expect(at(key, 0, x, z)).toBeLessThan(128); expect(at(key, 2, x, z)).toBeLessThan(128); }
     // beside a tree at the edge they may stand in the next piece, and this one does not know the ground there
     for (const { key, at: [x, , z] } of all('fungi')) { const c = chunks.get(key)!, u = x - c.cx * CHUNK, v = z - c.cz * CHUNK; if (Math.min(u, v) > 1 && Math.max(u, v) < CHUNK - 1) expect(at(key, 0, x, z)).toBeLessThan(128); }
     // one sign for each road that is closed, and not one for every bollard

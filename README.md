@@ -79,7 +79,7 @@ In Berlin: W A S D gehen, Maus umsehen, Umschalt rennen, Leertaste springen, E h
 
 Wie ein 3D-Modell zur Spielfigur wird, steht in [tools/characters/sculpt](tools/characters/sculpt/README.md), wie die Passanten gebaut werden, in [tools/people](tools/people/README.md).
 
-Freie Assets: Die Passanten stammen aus der Microsoft Rocketbox Avatar Library (MIT), die Körper der fertigen Helden aus MakeHuman (CC0), Haare, Stiefel und weitere Teile einiger Helden aus den Sammlungen der MakeHuman Community (CC0, an drei Helden auch CC BY), die Stadt aus Geodaten des Geoportals Berlin (dl-de/zero-2-0). Quellen, Lizenzen und Änderungen stehen in [ASSET_REGISTER.md](ASSET_REGISTER.md).
+Freie Assets: Die Passanten stammen aus der Microsoft Rocketbox Avatar Library (MIT), die Körper der fertigen Helden aus MakeHuman (CC0), Haare, Stiefel und weitere Teile einiger Helden aus den Sammlungen der MakeHuman Community (CC0, an drei Helden auch CC BY), die Fahrzeuge in Berlin von mint.gg und grab3d.com (CC0), die Stadt aus Geodaten des Geoportals Berlin (dl-de/zero-2-0). Quellen, Lizenzen und Änderungen stehen in [ASSET_REGISTER.md](ASSET_REGISTER.md).
 
 ## Dokumentation
 

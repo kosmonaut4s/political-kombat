@@ -9,11 +9,12 @@ import { HEAD, ROUND } from './PropsNear';
 import { GLOW_GLSL, type Shared, uStill } from './shared';
 
 /** What a part of a thing does when it is dark: nothing, or one of these. The fragment shader below has the same numbers. */
-const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20 } as const;
+export const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20 } as const;
 type Rgb = readonly [number, number, number];
-const IRON: Rgb = [0.035, 0.05, 0.052], STEEL: Rgb = [0.12, 0.13, 0.15], DARK: Rgb = [0.012, 0.013, 0.017], WOOD: Rgb = [0.13, 0.065, 0.035], STONE: Rgb = [0.11, 0.11, 0.125], YELLOW: Rgb = [0.45, 0.24, 0.01];
+export const DARK: Rgb = [0.012, 0.013, 0.017];
+const IRON: Rgb = [0.035, 0.05, 0.052], STEEL: Rgb = [0.12, 0.13, 0.15], WOOD: Rgb = [0.13, 0.065, 0.035], STONE: Rgb = [0.11, 0.11, 0.125], YELLOW: Rgb = [0.45, 0.24, 0.01];
 
-const part = (g: BufferGeometry, color: Rgb, glow: number = GLOWS.none): BufferGeometry => {
+export const part = (g: BufferGeometry, color: Rgb, glow: number = GLOWS.none): BufferGeometry => {
   const n = g.attributes.position.count, c = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.set(color, i * 3);
   g.setAttribute('color', new Float32BufferAttribute(c, 3)); g.setAttribute('aGlow', new Float32BufferAttribute(new Float32Array(n).fill(glow), 1));

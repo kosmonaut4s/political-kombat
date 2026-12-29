@@ -4,7 +4,7 @@ import { Rng } from '@/utils/random';
 import type { Taxi } from '../../guide/Taxi';
 
 /** Parts that fly from the robot to the car, half the car, and where its eyes are. */
-const PARTS = 54, W = 0.98, H = 1.3, L = 2.35, EYES = [0.42, 0.62, 2.44] as const;
+const PARTS = 54, W = 1.1, H = 2.5, L = 1.85, EYES = [0.42, 1.5, 1.88] as const;
 
 /** Panels that fly out of the robot and close around the car, and then the two eyes of the robot on its front. */
 export function makeTaxi(d: Disposer): { group: Group; show(t: Taxi, time: number): void } {

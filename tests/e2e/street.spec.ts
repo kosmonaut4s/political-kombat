@@ -61,7 +61,7 @@ test('street fight: somebody is challenged, beaten, and asked for more, and afte
   await finish(page, 0);
   await expect(result).toContainText('Gewonnen', { timeout: 60_000 * SLOW });
   expect(await progress(page)).toMatchObject({ fights: 1, wins: 1 });
-  expect(fights).toHaveLength(1);
+  await expect.poll(() => fights.length).toBe(1); // the report leaves a moment after the result
 
   await page.getByTestId('result-again').click();
   await streetLive(page);

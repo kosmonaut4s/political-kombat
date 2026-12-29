@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.12.0 – in Arbeit
+
+* **Neue Fahrzeuge, Berlin:** Taxi, Auto, Flugauto, Lieferwagen, Limousine, Ordnungsamt und Doppeldecker haben neue, viel feinere Modelle im Cyber-Look: dunkles Metall, Neonlinien, die über die Karosserie laufen, und Turbinen statt Rädern
+* **Robotaxi:** Der kleine Helfer verwandelt sich jetzt in ein rundum verglastes Robotaxi und behält dabei seine leuchtenden Augen
+* **Am Straßenrand:** Cyber-Motorräder und E-Bikes mit leuchtenden Reifen, dazu neue E-Scooter
+
 ## 0.11.1 – in Arbeit
 
 * **Schatten, Berlin:** Passanten werfen jetzt echte Mondschatten statt nur eines dunklen Flecks unter den Füßen. Das Mondlicht am Boden ist heller, damit man sie und den eigenen Schatten auch sieht. Gilt ab Grafikstufe „Mittel“

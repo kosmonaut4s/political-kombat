@@ -1,0 +1,26 @@
+# Fahrzeuge der Stadt
+
+`public/assets/cars` ist aus freien Modellen gebaut, geladen am 29.12.2026. Beide Seiten geben ihre Modelle unter CC0 1.0 frei: auch gewerblich, ohne Nennung. Marken- und Patentrechte sind davon nicht berührt. Grab3D schreibt, dass viele seiner Modelle als KI-Entwurf beginnen; Mint sagt nichts zur Entstehung.
+
+| Im Spiel | Vorlage | Quelle |
+| --- | --- | --- |
+| Taxi | Autonomous Robotaxi Pod | mint.gg/free-3d-models/autonomous-robotaxi-pod |
+| Auto, Limousine | Retro Futuristic Hover Car | mint.gg/free-3d-models/retro-futuristic-hover-car |
+| Flugauto | Futuristic Flying Car | mint.gg/free-3d-models/futuristic-flying-car |
+| Lieferwagen | Electric Delivery Van | mint.gg/free-3d-models/electric-delivery-van |
+| Ordnungsamt | Futuristic Police Car | mint.gg/free-3d-models/futuristic-police-car |
+| Bus | Double-Decker Bus | grab3d.com/models/vehicles/double-decker-bus |
+| E-Scooter | Electric Kick Scooter | mint.gg/free-3d-models/electric-kick-scooter |
+| E-Bike | Electric Bike | mint.gg/free-3d-models/electric-bike |
+| Motorrad | Cyberpunk Motorcycle | mint.gg/free-3d-models/cyberpunk-motorcycle |
+
+Geändert: auf Meter gebracht, Flügel des Flugautos gekürzt, Limousine in der Mitte verlängert, Dreiecke verringert, Lack grau gemacht, damit jedes Auto seine eigene Farbe bekommt. Kennzeichen, Schilder, Lampen, Neon und Turbinen baut das Spiel selbst dazu, siehe `extras` in `src/world/view/city/CarsShape.ts`.
+
+## Neu bauen
+
+`<roh>` enthält die `.glb` unter ihren Namen, `<arbeit>` ist ein leerer Ordner. Gebraucht werden Node und Python mit NumPy und Pillow.
+
+```
+python tools/cars/sheet.py <roh> <arbeit>
+node tools/cars/build.mjs <roh> <arbeit>
+```

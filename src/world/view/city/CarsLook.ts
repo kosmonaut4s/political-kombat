@@ -78,7 +78,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
   const cells = Array.from({ length: 10 }, () => new Vector4()), power = new Array<number>(10).fill(0);
   for (const [i, x, y, w, h, p] of SHEET) { cells[i].set((x + 1) / W, 1 - (y + h - 1) / H, (w - 2) / W, (h - 2) / H); power[i] = p; }
   return new ShaderMaterial({
-    uniforms: { ...fog(), uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uCell: { value: cells }, uPower: { value: power } }, fog: true, defines: { DETAIL: 1 },
+    uniforms: { ...fog(), uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power } }, fog: true, defines: { DETAIL: 1 },
     vertexShader: /* glsl */`
       ${PARTS} ${CAR_GLSL}
       attribute vec4 aInfo; uniform float uTime;
@@ -95,7 +95,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
       }`,
     fragmentShader: /* glsl */`
       ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL}
-      uniform sampler2D uSheet; uniform vec4 uCell[ 10 ]; uniform float uPower[ 10 ], uTime, uCalm, fogDensity; uniform vec3 uHaze;
+      uniform sampler2D uSheet, uBody; uniform vec4 uCell[ 10 ]; uniform float uPower[ 10 ], uTime, uCalm, fogDensity; uniform vec3 uHaze;
       varying vec3 vPos, vN, vAt, vTo; varying vec4 vInfo; flat varying vec4 vPaint, vNeon; flat varying vec2 vLife; flat varying float vTurn; flat varying vec3 vBeam;
       float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       float band( float v, float a, float b, float soft ) { return smoothstep( a - soft, a + soft, v ) * ( 1.0 - smoothstep( b - soft, b + soft, v ) ); }
@@ -134,6 +134,29 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           float edge = 0.045 + 0.95 * rim; vec3 m = around( r, high );
           float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
           c = dull * paint * ( 1.0 - 0.75 * seam ) + m * ( edge + 0.09 ) * ( 1.0 - 0.6 * seam ) + vec3( 0.5, 0.62, 1.0 ) * moon * 0.9;
+        } else if ( part == SKIN ) {
+          // half see-through on the sheet is paint, which every car has in a colour of its own
+          vec4 t = texture2D( uBody, vInfo.zw ); float m = clamp( ( 1.0 - t.a ) * 2.0, 0.0, 1.0 ), most = max( t.r, max( t.g, t.b ) ), low = smoothstep( 0.1, 0.55, vPos.y );
+          // white tin turns into dark metal: the light is to come from the neon
+          vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = ( 1.0 - m ) * ( 1.0 - smoothstep( 0.03, 0.12, most ) ) * smoothstep( 0.5, 0.8, vPos.y ), shine = max( m, pane );
+          float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
+          c = dull * base + around( r, high ) * ( mix( 0.03, 0.12, shine ) + rim * mix( 0.3, 0.9, shine ) ) + vec3( 0.5, 0.62, 1.0 ) * moon * 0.9 * shine;
+          // what is bright blue on a model are its lights
+          light = t.rgb * 2.2 * ( 1.0 - m ) * smoothstep( 0.22, 0.45, t.b - t.r ) * smoothstep( 0.3, 0.6, t.b );
+          // the outline glows
+          float edge = 1.0 - ndv; light += neon * edge * edge * edge * 0.55 * low;
+          #ifdef DETAIL
+          // Conductors over the metal: steps along the side, with a pulse that runs to the back. A comb of light wanders over it all now and then.
+          float away = 1.0 - smoothstep( 14.0, 40.0, far ), z = vPos.z, along = z * 1.6 + vLife.y * 9.0, id = floor( along ), k = fract( along );
+          float a = hash( vec2( id, 3.0 ) ), b = hash( vec2( id + 1.0, 3.0 ) ), h = mix( a, b, smoothstep( 0.7, 0.9, k ) ), up = abs( n.y ) < 0.6 ? vPos.y : abs( vPos.x ) + 0.35;
+          float wire = max( line( fract( up * 1.7 - h * 0.5 ) - 0.5, 0.014 ), 0.0 ) * step( 0.3, hash( vec2( floor( up * 1.7 - h * 0.5 ), id + step( 0.8, k ) ) ) ), run = exp( - 7.0 * fract( z * 0.22 + uTime * 0.55 + vLife.y ) );
+          vec2 g = vec2( z, up ) * 5.0; g.x += 0.5 * step( 0.5, fract( g.y * 0.5 ) ); vec2 f = abs( fract( g ) - 0.5 ); float comb = smoothstep( 0.4, 0.5, max( f.x, f.y ) ), wave = exp( - 9.0 * abs( fract( uTime * 0.17 + vLife.y ) * 16.0 - 8.0 - z ) );
+          light += neon * ( 1.0 - pane ) * away * low * ( wire * ( 0.5 + 2.6 * run ) + comb * wave * 1.3 );
+          #endif
+        } else if ( part == LAMP ) { c = vec3( 0.0 ); light = vBeam * 3.2; }
+        else if ( part == REAR ) {
+          c = vec3( 0.0 ); light = vec3( 1.0, 0.016, 0.03 ) * ( 1.6 + 3.0 * brake );
+          light = mix( light, vec3( 1.0, 0.36, 0.02 ) * 2.6 * smoothstep( 0.3, 0.7, 0.5 + 0.5 * sin( uTime * 8.2 ) ), step( 0.5, - vPos.x * vTurn * 3.0 ) );
         } else if ( part == GLASS ) {
           vec3 m = around( r, high ); c = dull * 0.012 + m * ( 0.1 + 0.9 * rim );
           // light of the instruments along the lower edge
@@ -166,7 +189,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           light = neon * ( 0.35 + 2.6 * smoothstep( 0.35, 0.92, d ) ) * ( 0.86 + 0.14 * sin( a * 5.0 - uTime * 7.0 + d * 9.0 ) ) + vec3( 0.5 ) * smoothstep( 0.86, 0.98, d ) + neon * 1.2 * ( 1.0 - smoothstep( 0.1, 0.24, d ) );
         } else if ( part == WINDOW ) {
           // people who have been waiting for their stop for some years
-          float z = vPos.z + ( abs( e.x ) > 0.15 ? e.z / e.x * sign( vPos.x ) * -0.35 : 0.0 ), upper = step( 2.0, vPos.y ), cell = z / 1.28, k = floor( cell ), f = ( fract( cell ) - 0.5 ) * 1.28, n0 = hash( vec2( k, upper + floor( vLife.y * 40.0 ) ) ), n1 = hash( vec2( k + 40.0, upper + floor( vLife.y * 40.0 ) ) );
+          float z = vPos.z + ( abs( e.x ) > 0.15 ? e.z / e.x * sign( vPos.x ) * -0.35 : 0.0 ), upper = step( 2.12, vPos.y ), cell = z / 1.28, k = floor( cell ), f = ( fract( cell ) - 0.5 ) * 1.28, n0 = hash( vec2( k, upper + floor( vLife.y * 40.0 ) ) ), n1 = hash( vec2( k + 40.0, upper + floor( vLife.y * 40.0 ) ) );
           float w = fwidth( vPos.z ) + 0.01, head = 1.0 - smoothstep( 0.115, 0.14, length( vec2( f - ( n0 - 0.5 ) * 0.4, ( v - ( upper > 0.5 ? 0.4 : 0.5 ) ) * 1.0 ) * vec2( 1.0, 1.15 ) ) ), body = band( f - ( n0 - 0.5 ) * 0.4, -0.22, 0.22, 0.03 ) * ( 1.0 - smoothstep( upper > 0.5 ? 0.22 : 0.33, upper > 0.5 ? 0.3 : 0.4, v ) );
           float who = max( head, body ) * step( 0.42, n1 ), seat = ( 1.0 - smoothstep( 0.2, 0.24, v ) ) * 0.7;
           vec3 inside = mix( vec3( 1.0, 0.66, 0.34 ), mix( vec3( 1.0, 0.35, 0.6 ), vec3( 0.4, 0.8, 1.0 ), step( 0.5, vLife.y ) ), upper * 0.75 ) * ( 0.35 + 0.75 * v * v + 1.3 * band( v, 0.84, 0.91, 0.03 ) );
@@ -228,7 +251,7 @@ export function lightLook({ uniforms: { uTime, uCalm } }: Shared): ShaderMateria
           p = viewMatrix * vec4( at, 1.0 ); p.xy += position.xy * vec2( kind == ${KIND.bus} ? 4.6 : 2.7, 1.5 ); p.z += 0.4;
         } else if ( part == 5 ) {
           // the sign of a taxi, the lamps of the patrol
-          bool guard = kind == ${KIND.patrol}; float l = guard ? 0.5 + 0.5 * sin( uTime * 3.6 + iTilt.w * 6.0 ) : 0.0; at = base + m * ( guard ? vec3( 0.38 * sign( l - 0.5 ) * -1.0, 1.7, 0.1 ) : vec3( 0.0, 1.47, -0.3 ) );
+          bool guard = kind == ${KIND.patrol}; float l = guard ? 0.5 + 0.5 * sin( uTime * 3.6 + iTilt.w * 6.0 ) : 0.0; at = base + m * ( guard ? vec3( 0.36 * sign( l - 0.5 ) * -1.0, 1.52, 0.0 ) : vec3( 0.0, 2.0, 1.85 ) );
           vC = guard ? vec3( 1.0, 0.36, 0.02 ) * pow( abs( l * 2.0 - 1.0 ), 3.0 ) * 0.8 : vec3( 1.0, 0.6, 0.1 ) * 0.22;
           if ( kind != ${KIND.taxi} && ! guard ) vC = vec3( 0.0 );
           p = viewMatrix * vec4( at, 1.0 ); p.xy += position.xy * ( guard ? 1.6 : 0.95 ); p.z += 0.3;
