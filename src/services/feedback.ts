@@ -3,8 +3,9 @@ import { onlineUrl } from '@/game/net/OnlineClient';
 export interface GameConfig {
   announcement: string; announcementFrom: string; announcementUntil: string;
   feedbackEnabled: boolean; maintenance: string; onlineEnabled: boolean; statsEnabled: boolean;
+  /** Berlin is open without the ten chapters of the story */ berlinFree: boolean;
 }
-export const DEFAULT_CONFIG: GameConfig = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
+export const DEFAULT_CONFIG: GameConfig = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true, berlinFree: false };
 export type FeedbackStatus = 'new' | 'doing' | 'done';
 export interface FeedbackItem { id: string; category: string; text: string; lang: string; version: string; at: string; status?: FeedbackStatus; reply?: string; replyAt?: string }
 export interface GameStats {

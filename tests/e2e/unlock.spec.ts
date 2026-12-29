@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { finishAtOnce, live, open, worldLive, SLOW } from './helpers';
+import { finishAtOnce, live, open, serverless, worldLive, SLOW } from './helpers';
 
 /** Where the game has kept what somebody has reached since its first version, on the live site as here. */
 const KEY = 'political-kombat/progress/1', built = { timeout: 60_000 * SLOW }, ON = { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' } };
@@ -47,5 +47,23 @@ test('unlock: a finished story as the live game stored it opens Berlin at once',
   await worldLive(page); expect(await hash(page)).toBe('#/berlin');
   // nothing of what was reached is lost on the way
   expect(await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}') as unknown, KEY)).toMatchObject({ wins: 10, story: 10, arcade: { merz: 1 }, survival: { best: 3, by: 'scholz' } });
+  expect(errors).toEqual([]);
+});
+
+test('unlock: the admin opens Berlin for everybody and closes it again', async ({ page }) => {
+  await keep(page, 2);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'story', solved: false });
+  await serverless(page, { berlinFree: true });
+  await page.evaluate(() => { location.hash = '#/berlin'; });
+  await worldLive(page); expect(await hash(page)).toBe('#/berlin');
+  // one thing to learn at a time, and gone once it is done
+  const tip = page.getByTestId('control-tip');
+  await expect(tip).toHaveAttribute('data-tip', 'walk');
+  await page.keyboard.down('KeyS'); await expect(tip).not.toHaveAttribute('data-tip', 'walk', { timeout: 20_000 * SLOW }); await page.keyboard.up('KeyS');
+  await tip.getByRole('button').click(); await expect(tip).toHaveCount(0);
+  await page.keyboard.press('KeyH'); await expect(page.getByTestId('key-list')).toContainText('Rennen');
+  await serverless(page, { berlinFree: false });
+  await page.reload();
+  await expect(page.getByTestId('story')).toBeVisible();
   expect(errors).toEqual([]);
 });

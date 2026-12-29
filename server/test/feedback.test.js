@@ -55,10 +55,10 @@ describe('feedback/admin', () => {
       r = await fetch(`${base}/admin/status`, { headers: { authorization: `Bearer ${token}` } });
       assert.equal((await r.json()).feedbackNew, 0);
       const future = new Date(Date.now() + 86400000).toISOString();
-      r = await fetch(`${base}/admin/config`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ announcement: 'Morgen!', announcementFrom: future, onlineEnabled: false }) });
+      r = await fetch(`${base}/admin/config`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ announcement: 'Morgen!', announcementFrom: future, onlineEnabled: false, berlinFree: true }) });
       assert.equal(r.status, 200);
       r = await fetch(`${base}/config`); const cfg = await r.json();
-      assert.equal(cfg.announcement, ''); assert.equal(cfg.onlineEnabled, false);
+      assert.equal(cfg.announcement, ''); assert.equal(cfg.onlineEnabled, false); assert.equal(cfg.berlinFree, true);
       r = await fetch(`${base}/admin/export`, { headers: { authorization: `Bearer ${token}` } });
       assert.match(r.headers.get('content-disposition'), /backup/);
       assert.equal((await r.json()).items.length, 1);

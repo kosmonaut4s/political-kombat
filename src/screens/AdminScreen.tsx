@@ -105,7 +105,7 @@ export function AdminScreen() {
               </div>
               <label className="label mt-4 block">{t('Wartungshinweis')}</label>
               <input className="mt-1 w-full bg-ink/70 p-3" maxLength={280} value={form.maintenance} onChange={(e) => edit({ maintenance: e.target.value })} />
-              {([['feedbackEnabled', 'Feedback eingeschaltet'], ['onlineEnabled', 'Online eingeschaltet'], ['statsEnabled', 'Statistik eingeschaltet']] as const).map(([key, label]) => (
+              {([['feedbackEnabled', 'Feedback eingeschaltet'], ['onlineEnabled', 'Online eingeschaltet'], ['statsEnabled', 'Statistik eingeschaltet'], ['berlinFree', 'Berlin für alle offen, ohne die zehn Story-Kämpfe']] as const).map(([key, label]) => (
                 <label key={key} className="mt-3 flex items-center gap-3"><input type="checkbox" checked={form[key]} onChange={(e) => edit({ [key]: e.target.checked })} />{t(label)}</label>
               ))}
               <button type="button" className="btn btn-red mt-4 mr-3" onClick={() => void save()}>{t('Speichern')}</button>

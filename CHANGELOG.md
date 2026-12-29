@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.9.3 – 29. Dezember 2026
+
+* **Hauptmenü:** neues Stück „Machtwechsel“, ein ruhiger elektronischer Puls mit Kameraklicks und Richterhammer im Takt
+* **Steuerung in Berlin:** Statt aller Tasten auf einmal steht oben immer nur eine Aufgabe. Wer sie erfüllt, bekommt einen Haken und die nächste, danach kommt sie nie wieder. **H** oder ein Klick unten zeigt alle Tasten
+* **Credits:** Jeder Sieg bringt jetzt welche: 10 in den Spielmodi, 30 gegen einen Boss, 25 gegen Politiker in Berlin, 20 gegen andere Spieler. Training und Kämpfe zu zweit an einem Gerät zählen nicht. Der Kontostand steht im Hauptmenü, ausgeben kann man sie noch nicht
+* **Admin-Center:** Ein Schalter öffnet Berlin für alle, ohne die zehn Story-Kämpfe, und nimmt das auch wieder zurück
+
 ## 0.9.2 – 29. Dezember 2026
 
 Kämpfe gegen andere Spieler mitten in Berlin, neue Musik und Geräusche, ein neuer Lauf.

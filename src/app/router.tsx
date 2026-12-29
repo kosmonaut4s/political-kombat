@@ -14,6 +14,7 @@ import { FeedbackScreen } from '@/screens/FeedbackScreen';
 import { AdminScreen } from '@/screens/AdminScreen';
 import { berlinOpen } from '@/game/modes/berlinGate';
 import { useProgress } from '@/store/progress';
+import { fetchConfig } from '@/services/feedback';
 import { maybeAdmin } from './admin';
 import { App } from './App';
 import { isEmbedded } from './platform';
@@ -44,7 +45,7 @@ const routes: RouteObject[] = [{
     { path: '/story/figur', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
     { path: '/online', element: <OnlineScreen /> },
     // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why, and the address does not stay behind for Back to fall into again. A login is taken at its word here: it only leads into the city, the cheats ask the server.
-    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: ({ params }) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) ? null : replace('/story?berlin')), lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
+    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: async ({ params }) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) || await berlinFree() ? null : replace('/story?berlin')), lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },
@@ -52,6 +53,9 @@ const routes: RouteObject[] = [{
     { path: '*', element: <Navigate to="/" replace /> },
   ],
 }];
+
+/** Whether the admin has opened Berlin for everybody. A server that says nothing keeps nobody waiting for long, and the rule of the story holds. */
+const berlinFree = async (): Promise<boolean> => !!(await Promise.race([fetchConfig(), new Promise<null>((no) => { setTimeout(() => no(null), 4000); })]))?.berlinFree;
 
 /** Hash addresses work on every static host; embedded pages keep their address untouched. */
 export const router = isEmbedded() ? createMemoryRouter(routes) : createHashRouter(routes);

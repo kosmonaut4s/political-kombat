@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { FIGHTERS } from './validate.js';
 
 export const CATEGORIES = ['add', 'remove', 'bug', 'like'];
-const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true };
+const DEFAULT_CONFIG = { announcement: '', announcementFrom: '', announcementUntil: '', feedbackEnabled: true, maintenance: '', onlineEnabled: true, statsEnabled: true, berlinFree: false };
 export const STATUSES = ['new', 'doing', 'done'];
 /** `visitors`: everybody once a day, added up. */
 const emptyStats = () => ({ visits: 0, visitors: 0, fights: 0, onlineRooms: 0, likes: 0, fighters: {}, days: {} });
@@ -138,7 +138,7 @@ export class FeedbackStore {
     const c = this.data.config;
     for (const k of ['announcement', 'maintenance']) if (typeof patch[k] === 'string') c[k] = patch[k].slice(0, 280);
     for (const k of ['announcementFrom', 'announcementUntil']) if (typeof patch[k] === 'string') c[k] = patch[k].slice(0, 40);
-    for (const k of ['feedbackEnabled', 'onlineEnabled', 'statsEnabled']) if (typeof patch[k] === 'boolean') c[k] = patch[k];
+    for (const k of ['feedbackEnabled', 'onlineEnabled', 'statsEnabled', 'berlinFree']) if (typeof patch[k] === 'boolean') c[k] = patch[k];
     this.save(); return c;
   }
   publicConfig(nowMs = Date.now()) {

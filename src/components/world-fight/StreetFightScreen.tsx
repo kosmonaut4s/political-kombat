@@ -128,7 +128,7 @@ function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, on
             if (!cheated && won && films && !passer) useScenes.getState().mark({ beaten: [...useScenes.getState().beaten, rival.id] });
             // nobody checks what a machine says about a fight between two players, so it counts for nothing
             if (!cheated && !net) { countFight(STORY_HERO); useProgress.getState().recordFight({ won, finisher: won && stats.finisher, combo: stats.best[0] }); }
-            setResult({ winner, best: stats.best[side], cheated, credits: settle(st.winner) });
+            setResult({ winner, best: stats.best[side], cheated, credits: passer ? settle(st.winner) : won && !cheated ? useWallet.getState().earn(net ? 'player' : 'rival') : undefined });
             // without a film the two stay in the picture
             const shows = films && !passer && cinematics.allowed && !g.reducedMotion && st.winner >= 0 && !seen.current.includes(st.winner);
             if (shows) seen.current.push(st.winner);
