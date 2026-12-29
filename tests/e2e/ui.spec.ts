@@ -410,6 +410,7 @@ async function adminServer(page: Page) {
     const json = path === '/admin/login' ? { ok: true, token: '1.x' }
       : path === '/admin/status' ? { ok: true, serverVersion: '0.3.2', uptimeSeconds: 60, rooms: 0, storage: at.storage, feedback: 2, feedbackNew: 2, now: '2026-12-28T10:00:00Z' }
       : path === '/admin/feedback' ? { items: [{ id: 'a', category: 'bug', text: 'W'.repeat(1000), lang: 'de', version: '0', at: '2026-12-28T10:00:00Z', status: 'new' }, { id: 'b', category: 'add', text: 'z\n'.repeat(500), lang: 'de', version: '0', at: '2026-12-28T10:00:00Z', status: 'new' }] }
+      : path === '/admin/places' ? { ok: true, ideas: [], places: [] }
       : path === '/admin/config' ? { config: { ...at.config } } : { ok: true, stats: { visits: 1, fights: 1, onlineRooms: 0, likes: 7, fighters: {}, days: {} } };
     // a slow answer carries what was true when it was asked for
     if (at.slow && q.method() === 'GET') await new Promise((done) => { setTimeout(done, at.slow); });
