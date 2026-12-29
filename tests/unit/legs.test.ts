@@ -1,7 +1,9 @@
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { identityTransform } from '@/game/animation/Body';
+import { motion, motionLength } from '@/game/animation/motion';
 import { Btn } from '@/game/combat/types';
-import { type Finding, measureLive } from './measure';
+import { besideSoles, type Finding, measureLive, weight } from './measure';
 import { Puppet, readMotion, REELS, Stage } from './stage';
 
 /** The worst value of one measure for both figures of a reel; `seen` picks the places. */
@@ -65,5 +67,20 @@ describe('legs in a blow', () => {
   // a leg that lay against the opponent used to change to their other side within one picture
   it('the feet of somebody who runs into an uppercut fly, they do not jump', () => {
     for (const [id, foe, at] of [['lauterbach', 'habeck', 20], ['merz', 'wagenknecht', 22], ['putin', 'merz', 38], ['gysi', 'trump', 28]] as const) { const d = flung(id, foe, at); expect(d, id).toBeGreaterThan(10); expect(d, id).toBeLessThan(31); }
+  }, 120_000);
+  // the recording leans back with the hips far in front, too far for a stage without its actor's shoes
+  it('whoever yawns keeps their weight over their feet', () => {
+    const m = motion('yawn')!, length = Math.round(60 * motionLength(m));
+    for (const id of ['weidel', 'wagenknecht', 'baerbock', 'gysi', 'lauterbach']) {
+      const a = new Puppet(id), st = new Stage(a, new Puppet('merz'), 2.7); st.tick(0, 0);
+      let most = 0; const f = st.s.f[0];
+      for (let i = -30; i < length; i++) {
+        a.body.update({ prev: f, cur: f, alpha: 1, df: 1, dt: 1 / 60, time: 5 + i / 60, freeze: 0, target: { x: 5, eye: 1.6, z: 0 }, look: 0.4, scene: { clip: i < 0 ? 'stand' : 'yawn', frame: Math.max(0, i) }, transform: identityTransform() });
+        if (i < 0 || i % 6) continue;
+        a.group.updateMatrixWorld(true); a.figure.root.updateMatrixWorld(true); a.flesh.update(); weight(a, p);
+        most = Math.max(most, 100 * besideSoles(a, p.x, p.z, false));
+      }
+      expect(most, id).toBeLessThan(1);
+    }
   }, 120_000);
 });
