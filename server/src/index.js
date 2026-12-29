@@ -22,10 +22,11 @@ import {
   parseAllowedOrigins,
   validateMessage,
 } from './validate.js';
-import { City } from './city.js';
+import { Cities } from './city.js';
+import { createEconomyHandler } from './economyApi.js';
 import { RoomManager } from './rooms.js';
 import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
-import { createPlacesHandler } from './places.js';
+import { MAX_IDEAS, createPlacesHandler } from './places.js';
 import { ProfileStore, createProfileHandler } from './profiles.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
@@ -37,6 +38,7 @@ const MAX_WRONG_CODES = 30; // per address and minute, against guessing room cod
 const HEARTBEAT_MS = 30_000;
 const CLEANUP_MS = 30_000;
 const CITY_MS = 100; // how often everybody in Berlin hears where the others are
+const MISSION_MS = 500; // how often the server looks who has got somewhere on a mission
 const MAX_CONNECTIONS = 500; // 256 MB machine
 const ROOMLESS_MS = 60_000; // the game creates or joins a room right after connecting
 
@@ -58,11 +60,12 @@ function sendError(ws, code, message) {
  * Creates (but does not listen) the HTTP + WebSocket server.
  * Options: allowedOrigins (array|null), allowNoOrigin, and for tests
  * heartbeatMs, cleanupMs, roomlessMs, maxConnections, roomManager,
- * feedbackStore, env.
+ * feedbackStore, env, maxCity (people in one city), maxShards (cities), calm.
  */
 export function createGameServer(options = {}) {
   const rooms = options.roomManager ?? new RoomManager();
-  const city = new City(options.maxCity);
+  const cities = new Cities(options.maxCity, options.maxShards);
+  const linked = new Map(); // profile -> playerId of the line that has said last that it is theirs
   const allowedOrigins = options.allowedOrigins ?? null;
   const allowNoOrigin = options.allowNoOrigin ?? false;
   const sockets = new Map(); // playerId -> ws
@@ -75,10 +78,24 @@ export function createGameServer(options = {}) {
   let profileStore = options.profileStore ?? null;
   try { profileStore ??= new ProfileStore(process.env.DATA_DIR || null); } catch (e) { console.error('profiles cannot be stored:', e.message); }
   const profiles = createProfileHandler({ store: profileStore, env });
-  const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env });
+  /** Where a profile is in the city: { city, me } with its entry there, or null. */
+  const standing = (profile) => { const id = linked.get(profile), city = id && cities.of(id); return city ? { id, city, me: city.all.get(id) } : null; };
+  /** Whoever has said who they are is known in the city by that, and does not see whom they have hidden. */
+  function know(playerId, profile) {
+    const me = cities.of(playerId)?.all.get(playerId);
+    if (me) { me.profile = profile; me.hides = profile ? economy.hides(profile) : new Set(); }
+  }
+  const town = {
+    at: (profile) => { const at = standing(profile)?.me.at; return at ? [at[0], at[2]] : null; },
+    who: (profile, number) => { const s = standing(profile); return s ? [...s.city.all.values()].find((p) => p.id === number && p !== s.me)?.profile ?? null : null; },
+    refresh: (profile) => { const s = standing(profile); if (s) { know(s.id, profile); tellCity(s.id); } },
+  };
+  const economy = createEconomyHandler({ profiles: profileStore, authed: feedback.authed, env, town, calm: options.calm });
+  const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env, ideas: (id) => economy.ideas(id, MAX_IDEAS) });
   const httpServer = createServer(async (req, res) => {
     if (await profiles(req, res, allowedOrigins)) return;
     if (await places(req, res, allowedOrigins)) return;
+    if (await economy(req, res, allowedOrigins)) return;
     if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -117,12 +134,14 @@ export function createGameServer(options = {}) {
     });
   }
 
-  function broadcastCity() {
-    for (const id of city.all.keys()) {
-      const ws = sockets.get(id);
-      if (ws) send(ws, city.people(id));
-    }
-  }
+  const sendTo = (id, msg) => { const ws = sockets.get(id); if (ws) send(ws, msg); };
+  function broadcastCity(city) { for (const id of city.all.keys()) sendTo(id, city.people(id)); }
+  function broadcastKerb(city) { for (const id of city.all.keys()) sendTo(id, city.parked()); }
+  /** Who is there and where they are, for somebody who sees others than before. */
+  function tellCity(id) { const city = cities.of(id), all = city.places(id); sendTo(id, city.people(id)); if (all.all.length) sendTo(id, all); }
+  function leaveCity(id) { const { city, kerb } = cities.leave(id); if (city) broadcastCity(city); if (kerb) broadcastKerb(city); }
+  /** Somebody goes on without a profile, or this line is closed. */
+  function unlink(playerId, state) { if (state.profile && linked.get(state.profile) === playerId) linked.delete(state.profile); state.profile = null; know(playerId, null); }
 
   // The room is already deleted when this runs, so closing the peer's socket
   // cannot re-enter here through its own close handler.
@@ -132,7 +151,7 @@ export function createGameServer(options = {}) {
     if (peerWs) {
       send(peerWs, { t: 'peer-left' });
       // whoever has fought in the city walks on
-      if (!city.has(peer.id)) peerWs.close(1000, 'peer left');
+      if (!cities.has(peer.id)) peerWs.close(1000, 'peer left');
     }
   }
 
@@ -254,33 +273,62 @@ export function createGameServer(options = {}) {
         return;
       }
       case 'city': {
-        const known = city.has(playerId);
-        if (!city.enter(playerId, msg)) return fail({ code: 'city-full', message: 'the city is full' });
-        broadcastCity();
-        const places = city.places(playerId);
-        if (!known && places.all.length) send(ws, places);
-        if (!known) send(ws, city.parked());
+        const was = cities.of(playerId), wish = {};
+        // nobody is taken out of a fight
+        if (!was || !rooms.roomOf(playerId)) {
+          wish.shard = msg.shard;
+          // only somebody with a profile can look for others, and nobody finds who has hidden them
+          const friend = msg.friend !== undefined && state.profile ? profileStore.byNick(msg.friend)?.id : null;
+          if (friend && !economy.hides(friend).has(state.profile)) wish.friend = friend;
+        }
+        const r = cities.enter(playerId, { name: msg.name, look: msg.look, build: msg.build }, wish);
+        if (!r) return fail({ code: 'city-full', message: 'the city is full' });
+        know(playerId, state.profile);
+        if (r.left) { broadcastCity(r.left); if (r.kerb) broadcastKerb(r.left); }
+        broadcastCity(r.city);
+        const places = r.city.places(playerId);
+        if (was !== r.city && places.all.length) send(ws, places);
+        if (was !== r.city) send(ws, r.city.parked());
+        return;
+      }
+      case 'me': {
+        const profile = msg.token && profileStore ? profileStore.byToken(msg.token)?.id ?? null : null, hid = cities.of(playerId)?.all.get(playerId)?.hides.size;
+        unlink(playerId, state);
+        if (profile) {
+          // the last device counts: nobody is in two places
+          const other = linked.get(profile), otherWs = other && sockets.get(other);
+          if (otherWs) unlink(other, otherWs.pkState);
+          state.profile = profile; linked.set(profile, playerId); know(playerId, profile);
+        }
+        send(ws, { t: 'me', ok: !!profile });
+        const city = cities.of(playerId);
+        // whoever is hidden by somebody, or has hidden somebody, is not seen from now on
+        if (city && (hid || city.all.get(playerId).hides.size)) tellCity(playerId);
+        if (city) for (const [id, p] of city.all) if (city.hid(p, city.all.get(playerId))) sendTo(id, city.people(id));
         return;
       }
       case 'at': {
-        if (!city.move(playerId, msg.at)) fail({ code: 'not-in-city', message: 'enter the city first' });
+        if (!cities.of(playerId)?.move(playerId, msg.at)) fail({ code: 'not-in-city', message: 'enter the city first' });
         return;
       }
       case 'kerb': {
         // whoever was too late is told as well, how it really is
-        if (city.park(playerId, msg)) for (const id of city.all.keys()) { const target = sockets.get(id); if (target) send(target, city.parked()); } else if (city.has(playerId)) send(ws, city.parked());
+        const city = cities.of(playerId);
+        if (city?.park(playerId, msg)) broadcastKerb(city); else if (city) send(ws, city.parked());
         return;
       }
       case 'act':
       case 'bout':
       case 'life':
       case 'crowd': {
-        const from = city.all.get(playerId)?.id;
+        const city = cities.of(playerId), from = city?.all.get(playerId).id;
         if (!from) return fail({ code: 'not-in-city', message: 'enter the city first' });
         for (const id of city.near(playerId)) { const target = sockets.get(id); if (target) send(target, { ...msg, from }); }
         return;
       }
       case 'duel': {
+        const city = cities.of(playerId);
+        if (!city) { send(ws, { t: 'duel', from: msg.to, say: 'gone' }); return; }
         const r = city.duel(playerId, msg, (id) => rooms.roomOf(id) !== null);
         if (!r) return;
         const mine = city.all.get(playerId)?.id;
@@ -336,6 +384,7 @@ export function createGameServer(options = {}) {
       inputLimiter: new RateLimiter(INPUT_PER_SECOND),
       otherLimiter: new RateLimiter(OTHER_PER_SECOND),
       alive: true,
+      profile: null,
     };
     sockets.set(playerId, ws);
 
@@ -344,15 +393,15 @@ export function createGameServer(options = {}) {
     });
     ws.on('message', (data) => {
       // maxPayload already caps frames at 1024 bytes; data is a Buffer.
-      handleMessage(playerId, ws, state, data.toString('utf8'));
+      // the disk can fail while a profile is looked up; the fights of everybody else go on
+      try { handleMessage(playerId, ws, state, data.toString('utf8')); } catch (e) { console.error('message:', e.message); }
     });
     const onGone = () => {
       sockets.delete(playerId);
       const r = rooms.leave(playerId);
       if (r.ok) notifyPeerLeft(r.peer);
-      const { was, kerb } = city.leave(playerId);
-      if (was) broadcastCity();
-      if (kerb) for (const id of city.all.keys()) { const target = sockets.get(id); if (target) send(target, city.parked()); }
+      leaveCity(playerId);
+      unlink(playerId, state);
     };
     ws.on('close', onGone);
     ws.on('error', () => {
@@ -364,7 +413,7 @@ export function createGameServer(options = {}) {
   // Heartbeat: ping every 30 s, terminate sockets that missed the last pong.
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
-      if (ws.pkState && !rooms.roomOf(ws.pkState.playerId) && !city.has(ws.pkState.playerId) && Date.now() - ws.pkState.since > (options.roomlessMs ?? ROOMLESS_MS)) { ws.close(1001, 'no room'); continue; }
+      if (ws.pkState && !rooms.roomOf(ws.pkState.playerId) && !cities.has(ws.pkState.playerId) && Date.now() - ws.pkState.since > (options.roomlessMs ?? ROOMLESS_MS)) { ws.close(1001, 'no room'); continue; }
       // Two missed pongs before terminating: a phone busy loading fight
       // assets must not be dropped for one slow heartbeat round.
       if (ws.pkState && ws.pkState.alive === false) {
@@ -382,12 +431,15 @@ export function createGameServer(options = {}) {
   heartbeat.unref();
 
   const cityTick = setInterval(() => {
-    for (const [id, msg] of city.tick()) {
-      const ws = sockets.get(id);
-      if (ws) send(ws, msg);
-    }
+    for (const city of cities.list) for (const [id, msg] of city.tick()) sendTo(id, msg);
   }, CITY_MS);
   cityTick.unref();
+  const missionTick = setInterval(() => {
+    const where = [...linked.keys()].map((profile) => [profile, town.at(profile)]).filter(([, at]) => at).map(([profile, at]) => [profile, ...at]);
+    // a full disk must not end the fights
+    try { for (const [profile, msg] of economy.tick(where)) sendTo(linked.get(profile), msg); } catch (e) { console.error('missions:', e.message); }
+  }, MISSION_MS);
+  missionTick.unref();
 
   // Idle cleanup: lobby rooms after 10 min without activity, fight rooms
   // after 60 min. Both sockets are closed; no peer-left, nobody "left".
@@ -409,6 +461,7 @@ export function createGameServer(options = {}) {
     wss,
     rooms,
     feedbackStore,
+    economy,
     listen(port = 8080, host = '0.0.0.0') {
       return new Promise((resolve, reject) => {
         httpServer.once('error', reject);
@@ -423,6 +476,8 @@ export function createGameServer(options = {}) {
       clearInterval(cleanup);
       feedbackStore.flush();
       clearInterval(cityTick);
+      clearInterval(missionTick);
+      economy.close();
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {
         wss.close(() => httpServer.close(() => { profileStore?.close(); resolve(); }));

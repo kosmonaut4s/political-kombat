@@ -1,7 +1,10 @@
 // Everybody who walks through Berlin at the same moment. The server passes on who is there, where they are and who wants to fight whom; it does not know
-// how a fight ends.
+// how a fight ends. More people than one city holds are spread over several of them, see Cities.
 
+/** The game does not read a list with more. */
 export const MAX_CITY = 20;
+/** Cities at most: together with the people in rooms still less than the connections of the server. */
+export const MAX_SHARDS = 10;
 /** Milliseconds a challenge can be accepted, and until the same person may challenge again. */
 export const ASK_MS = 20_000;
 /** Metres: nobody is asked from the other end of the city. */
@@ -13,9 +16,9 @@ export const STREET_REACH = 220;
 export const MAX_KERB = 40, TAKE_REACH = 10;
 
 export class City {
-  constructor(max = MAX_CITY) {
-    this.max = max;
-    this.all = new Map(); // playerId -> { id, name, look, build, at, moved, asked: { key, until, look } }
+  constructor(max = MAX_CITY, name = 'B1') {
+    this.max = max; this.name = name;
+    this.all = new Map(); // playerId -> { id, name, look, build, at, moved, asked: { key, until, look }, profile, hides }
     this.next = 1;
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
   }
@@ -27,7 +30,7 @@ export class City {
     const known = this.all.get(playerId);
     if (known) { Object.assign(known, { name, look, build }); return true; }
     if (this.all.size >= this.max) return false;
-    this.all.set(playerId, { id: this.next++, name, look, build, at: null, moved: false, asked: null });
+    this.all.set(playerId, { id: this.next++, name, look, build, at: null, moved: false, asked: null, profile: null, hides: new Set() });
     return true;
   }
 
@@ -55,6 +58,9 @@ export class City {
   }
   parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
 
+  /** Whether somebody (an entry of `all`) has hidden somebody else; that needs a profile on both sides. */
+  hid(p, other) { return other.profile !== null && other !== p && p.hides.has(other.profile); }
+
   /** False for somebody who has not come in. */
   move(playerId, at) {
     const p = this.all.get(playerId);
@@ -69,6 +75,7 @@ export class City {
   duel(playerId, { to, say, look }, busy, now = Date.now()) {
     const me = this.all.get(playerId), [key, other] = [...this.all].find(([, p]) => p.id === to) ?? [];
     if (!me || !other || other === me) return { answer: 'gone' };
+    if (this.hid(me, other) || this.hid(other, me)) return { answer: 'no' };
     const theirs = other.asked?.key === playerId && other.asked.until > now ? other.asked : null;
     if (say === 'no') { if (!theirs) return null; other.asked = { key: null, until: theirs.until }; return { key, say: 'no' }; }
     if (busy(playerId) || busy(key)) return { answer: 'no' };
@@ -82,31 +89,65 @@ export class City {
     return { key, say: 'ask' };
   }
 
-  /** Who is near enough to see the people around somebody. */
+  /** Who is near enough to see the people around somebody, and has not hidden them. */
   near(playerId) {
     const me = this.all.get(playerId); if (!me?.at) return [];
-    return [...this.all].filter(([key, p]) => key !== playerId && p.at && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
+    return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`; an older one would close the line. */
   people(playerId) {
-    return { t: 'city', crowd: 1, acts: 1, now: Date.now(), you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
+    const me = this.all.get(playerId);
+    return { t: 'city', crowd: 1, acts: 1, link: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */
   places(playerId) {
-    return { t: 'at', all: [...this.all].filter(([key, p]) => key !== playerId && p.at).map(([, p]) => [p.id, ...p.at]) };
+    const me = this.all.get(playerId);
+    return { t: 'at', all: [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(me, p)).map(([, p]) => [p.id, ...p.at]) };
   }
 
   /** Who has moved since the last call, as [playerId, message] for everybody who has to hear of somebody else. */
   tick() {
     const moved = [...this.all].filter(([, p]) => p.moved), out = [];
     if (!moved.length) return out;
-    for (const key of this.all.keys()) {
-      const all = moved.filter(([k]) => k !== key).map(([, p]) => [p.id, ...p.at]);
+    for (const [key, me] of this.all) {
+      const all = moved.filter(([k, p]) => k !== key && !this.hid(me, p)).map(([, p]) => [p.id, ...p.at]);
       if (all.length) out.push([key, { t: 'at', all }]);
     }
     for (const [, p] of moved) p.moved = false;
     return out;
+  }
+}
+
+/** Several cities beside each other. Somebody comes into the fullest one that has room, so that people meet; one that is empty goes. */
+export class Cities {
+  constructor(max = MAX_CITY, most = MAX_SHARDS) { this.max = max; this.most = most; this.list = [new City(max)]; this.where = new Map(); }
+  has(playerId) { return this.where.has(playerId); }
+  of(playerId) { return this.where.get(playerId) ?? null; }
+  /**
+   * `wish.friend`: the profile of somebody to be with, `wish.shard`: the name of a city, where somebody was before the line was lost. Neither is a promise.
+   * Whoever is in already only changes the city for a wish that can be fulfilled. Null when everything is full, otherwise { city, left: the city before, kerb }.
+   */
+  enter(playerId, who, wish = {}) {
+    const now = this.of(playerId), room = (c) => c && (c === now || c.all.size < c.max);
+    const friend = wish.friend && this.list.find((c) => [...c.all.values()].some((p) => p.profile === wish.friend)), named = wish.shard && this.list.find((c) => c.name === wish.shard);
+    let city = [friend, named, now].find(room) ?? this.list.filter(room).sort((a, b) => b.all.size - a.all.size)[0];
+    if (!city) {
+      if (this.list.length >= this.most) return null;
+      let n = 1; while (this.list.some((c) => c.name === `B${n}`)) n++;
+      this.list.push(city = new City(this.max, `B${n}`));
+    }
+    const gone = now && now !== city ? this.leave(playerId) : null;
+    city.enter(playerId, who); this.where.set(playerId, city);
+    return { city, left: gone?.city ?? null, kerb: !!gone?.kerb };
+  }
+  leave(playerId) {
+    const city = this.of(playerId);
+    if (!city) return { city: null, kerb: false };
+    const { kerb } = city.leave(playerId); this.where.delete(playerId);
+    // the last one stays, and with it the vehicles that stand about
+    if (!city.all.size && this.list.length > 1) this.list = this.list.filter((c) => c !== city);
+    return { city, kerb };
   }
 }

@@ -41,6 +41,8 @@ async function fits(password, locked) {
 }
 
 export class ProfileStore {
+  /** Is called with the number of a profile before it goes, in the same transaction: credits that belong to somebody else must not go with it. */
+  farewell = null;
   constructor(dir) {
     if (dir) mkdirSync(dir, { recursive: true });
     this.db = new DatabaseSync(dir ? join(dir, 'profiles.db') : ':memory:');
@@ -51,6 +53,7 @@ export class ProfileStore {
   }
   get size() { return this.db.prepare('SELECT count(*) AS n FROM profile').get().n; }
   byNick(nick) { return this.db.prepare('SELECT * FROM profile WHERE key = ?').get(keyOf(nick)); }
+  byId(id) { return this.db.prepare('SELECT * FROM profile WHERE id = ?').get(id); }
   byToken(token) { return this.db.prepare('SELECT p.*, t.hash FROM token t JOIN profile p ON p.id = t.profile WHERE t.hash = ?').get(digest(token)); }
   /** null: somebody else has this name */
   create(nick, save, now) {
@@ -75,7 +78,10 @@ export class ProfileStore {
   /** A new password ends every other login. */
   setPassword(p, locked) { this.db.prepare('UPDATE profile SET password = ? WHERE id = ?').run(locked, p.id); this.db.prepare('DELETE FROM token WHERE profile = ? AND hash <> ?').run(p.id, p.hash); }
   leave(p) { this.db.prepare('DELETE FROM token WHERE hash = ?').run(p.hash); }
-  remove(id) { this.db.prepare('DELETE FROM profile WHERE id = ?').run(id); }
+  remove(id) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try { this.farewell?.(id); this.db.prepare('DELETE FROM profile WHERE id = ?').run(id); this.db.exec('COMMIT'); } catch (e) { try { this.db.exec('ROLLBACK'); } catch { /* SQLite has already done it */ } throw e; }
+  }
   close() { this.db.close(); }
 }
 

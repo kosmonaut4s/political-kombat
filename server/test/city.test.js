@@ -41,7 +41,7 @@ it('city: two see each other, hear where the other one is, and one leaves', asyn
 });
 
 it('city: twenty have room and no more, and a place becomes free again', async (t) => {
-  const join = await start(t), all = [];
+  const join = await start(t, { maxShards: 1 }), all = [];
   for (let i = 0; i < 20; i++) { const c = await join(); c.say(enter(`P${i}`)); await c.hear((m) => m.t === 'city'); all.push(c); }
   const late = await join(); late.say(enter('Late'));
   assert.equal((await late.hear((m) => m.t === 'error')).code, 'city-full');
