@@ -1,5 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
-import { live, open, ready, serverless, state } from './helpers';
+import { finishAtOnce, live, open, ready, serverless, state } from './helpers';
 
 interface Drawn { gl: { info: { memory: { geometries: number; textures: number } } }; canvas: HTMLCanvasElement; quality: { id: string } }
 interface Stage { __fight?: { gr: Drawn; redraw(): void; paused: boolean; view: { time: number } } | null; __preview?: { gr: Drawn; render(dt: number): void; stop(): void } | null; __gpu?: WEBGL_lose_context }
@@ -168,4 +168,19 @@ test('graphics: whoever gets no new canvas either is told so and can leave the f
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeVisible();
   await expect(notice).toHaveCount(0);
+});
+
+test('graphics: on a result nobody has touched yet, Enter goes on after a new canvas', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte', { exact: true }).click();
+  for (const step of ['confirm', 'confirm', 'confirm-arena']) await page.getByTestId(step).click();
+  await live(page); await ready(page);
+  await finishAtOnce(page, 0);
+  await expect(page.getByTestId('results')).toBeVisible();
+  await lose(page);
+  await expect(page.getByTestId('lost-picture').getByRole('button', { name: 'Bild neu aufbauen' })).toBeFocused({ timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('lost-picture')).toBeHidden();
+  await expect(page.getByTestId('rematch')).toBeFocused();
 });
