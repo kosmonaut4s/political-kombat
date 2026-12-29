@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
+import { IdeaBox } from '@/components/world-places/IdeaBox';
 import { useT } from '@/hooks/useT';
 import { toLocal, toUtc } from '@/services/localTime';
 import {
@@ -118,6 +119,10 @@ export function AdminScreen() {
               </> : <p className="mt-2 text-mute">{t('Noch nicht geladen. „Aktualisieren“ holt sie noch einmal.')}</p>}
               <button type="button" className="btn mt-4" onClick={() => { sessionStorage.removeItem('pk-admin'); setToken(''); setMsg(''); setDraft({}); setReplies({}); }}>{t('Abmelden')}</button>
               {msg && <p className="mt-2">{msg}</p>}
+            </div>
+            <div className="sheet mt-4 p-5">
+              <h2 className="title mb-2 text-2xl">{t('Postfach: Ideen der Spieler')}</h2>
+              <IdeaBox onVisit={(visit) => void nav('/berlin', { state: { visit } })} />
             </div>
             <div className="sheet mt-4 p-5">
               <h2 className="title text-2xl">Feedback{items && ` (${items.length})`}</h2>

@@ -175,6 +175,9 @@ socket every 30 seconds and terminates unresponsive ones.
   names, inputs and results of fights are never stored.
 - What is stored lies in `DATA_DIR/feedback.json`: messages until the operator
   deletes them, the settings of the admin page, and counters (by day for 60 days).
+- What players think of the places in Berlin (`src/places.js`) lies with the profiles in
+  `DATA_DIR/profiles.db` and goes with the profile. The text of an idea is only sent to
+  its author and to the admin.
 - Whoever comes twice on one day is counted once. The server tells that from the
   address and the browser of a request, hashed with a random key of that day. Key
   and hashes are only in memory and are gone at midnight (UTC) or with a restart.
@@ -209,6 +212,10 @@ anything: nothing of real value or any ranking may be built on them.
 | `POST /feedback`, `GET /feedback/:id` | leave a message, look for the reply to one's own. At most 1000 messages are kept: done ones make room, open ones never do (then `503` `full`). A like without text only raises a counter |
 | `POST /stats` | `visit` or `fight` |
 | `POST /admin/login` | ten attempts per address and hour, then `429` |
+| `GET /places?place=…` | with the token of a profile: how many reactions a place has, the own one, and the own ideas |
+| `PUT /places/vote` | `{ place, mood, name, x, z }`; one for each place, `mood` null takes it back |
+| `POST /places/idea`, `DELETE /places/idea/<id>` | `{ text, name, x, z, heading }`; `409` `five` with five that are not done yet |
+| `/admin/places`, `/admin/places/<id>` | the mailbox of the admin: read all, `PUT` `{ status, reply }`, `DELETE` |
 | `/admin/feedback`, `/admin/config`, `/admin/stats`, `/admin/status`, `/admin/export` | the admin page, only with a token from the log-in (`Authorization: Bearer …`) |
 
 When `ALLOWED_ORIGINS` is set, anything but a `GET` that comes with another

@@ -74,6 +74,12 @@ export class Ground {
     }
   }
 
+  /** The corner in the world of the piece a solid belongs to, among those within `r`. */
+  home(s: Solid, x: number, z: number, r: number): { x: number; z: number } | null {
+    for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) if (this.pieces.get(keyOf(cx, cz))?.chunk.solids.includes(s)) return { x: cx * CHUNK, z: cz * CHUNK };
+    return null;
+  }
+
   /** Benches and bollards closer than `r`, as x and z in the world. */
   low(x: number, z: number, r: number): [x: number, z: number][] {
     const out: [number, number][] = [];

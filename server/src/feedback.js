@@ -252,7 +252,11 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
   };
   const idIn = (path) => { try { return decodeURIComponent(path); } catch { return ''; } };
 
-  return async function handle(req, res, allowedOrigins) {
+  /** whoever else has something for the admin asks here */
+  handle.authed = authed;
+  return handle;
+
+  async function handle(req, res, allowedOrigins) {
     // not `new URL`: that throws for paths like "//"
     const url = (req.url || '/').split('?')[0];
     try { return await answer(req, res, allowedOrigins, url); } catch (e) {
@@ -260,7 +264,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       if (res.headersSent) res.end(); else { res.setHeader('connection', 'close'); json(res, e instanceof TooLong ? 413 : 500, { ok: false }); }
       return true;
     }
-  };
+  }
 
   async function answer(req, res, allowedOrigins, url) {
     if (!['/feedback', '/config', '/stats', '/admin/login', '/admin/feedback', '/admin/config', '/admin/stats', '/admin/status', '/admin/export'].includes(url) && !url.startsWith('/admin/feedback/') && !url.startsWith('/feedback/')) return false;

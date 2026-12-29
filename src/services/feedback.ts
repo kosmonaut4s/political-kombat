@@ -1,4 +1,4 @@
-import { onlineUrl } from '@/game/net/OnlineClient';
+import { serverUrl } from './profile';
 
 export interface GameConfig {
   announcement: string; announcementFrom: string; announcementUntil: string;
@@ -19,9 +19,8 @@ export interface AdminStatus {
   storage?: 'disk' | 'memory' | 'failed';
 }
 
-const httpBase = () => onlineUrl().replace(/^ws/, 'http');
 async function call(path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`${httpBase()}${path}`, { ...init, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
+  return fetch(`${serverUrl()}${path}`, { ...init, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
 }
 export async function fetchConfig(): Promise<GameConfig | null> {
   try { const r = await call('/config'); return r.ok ? { ...DEFAULT_CONFIG, ...(await r.json() as Partial<GameConfig>) } : null; } catch { return null; }
@@ -29,7 +28,7 @@ export async function fetchConfig(): Promise<GameConfig | null> {
 /** Counters without a trace: nothing is kept in the browser for them. Who has already been here on a day is something the server tells from the connection, and forgets with the day (`isNew` in server/src/feedback.js). */
 function sendStat(event: 'visit' | 'fight', fighter = ''): void {
   try {
-    void fetch(`${httpBase()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter }), keepalive: true }).catch(() => undefined);
+    void fetch(`${serverUrl()}/stats`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event, fighter }), keepalive: true }).catch(() => undefined);
   } catch { /* statistics never block the game */ }
 }
 let visited = false;

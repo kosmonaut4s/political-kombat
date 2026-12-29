@@ -58,7 +58,7 @@ export function ControlTips({ world, device, maps, open }: Props) {
 export function KeyList({ keys }: { keys: readonly (readonly [key: string, does: string])[] }) {
   const t = useT(), [shown, setShown] = useState(false);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement)) setShown((s) => !s); };
+    const down = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) setShown((s) => !s); };
     addEventListener('keydown', down); return () => removeEventListener('keydown', down);
   }, []);
   return (

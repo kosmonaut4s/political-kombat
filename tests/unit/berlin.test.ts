@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readCity } from '@/world/city/City';
+import { locate } from '@/world/plan/locate';
 import { KIND, pack, SURF, unpack } from '@/world/city/format';
 import { CITY_START, placesIn } from '@/world/city/places';
 import { type Chunk, chunkOf } from '@/world/core/chunk';
@@ -100,5 +101,22 @@ describe('Berlin', () => {
       for (const s of c.solids) { alone.add({ ...c, solids: [s] }); alone.near(x, z, r, () => { all.add(s); }); }
       expect(found).toEqual(all);
     }
+  });
+});
+
+describe('what somebody says something about', () => {
+  it('is the same house from every side and every piece of the city, and a famous place by its name', () => {
+    expect(locate(g, -34, 288, 0, 'Pariser Platz')).toMatchObject({ key: 'gate', title: 'Brandenburger Tor', calm: false });
+    expect(locate(g, -118, 476, 0, null).calm).toBe(true);
+    const seen = new Map<string, number>(); let corner = 0;
+    for (let x = -950; x < 1400; x += 45) for (let z = -400; z < 1100; z += 45) {
+      if (!g.clear(x, (g.height(x, z) ?? 0) + 1.5, z, 0.4)) continue;
+      const at = locate(g, x, z, 1, 'Straße'), again = locate(g, x + 0.2, z, 1, 'Straße'); expect(at.key).toMatch(/^(?:[a-z]{3,20}|[bp]:-?\d{1,4}:-?\d{1,4})$/);
+      if (at.key.startsWith('p:')) corner++; else seen.set(at.key, (seen.get(at.key) ?? 0) + 1); if (again.key === at.key) seen.set('same', (seen.get('same') ?? 0) + 1); else seen.set('other', (seen.get('other') ?? 0) + 1);
+    }
+    expect(seen.size).toBeGreaterThan(100); expect(corner).toBeGreaterThan(20); expect(seen.get('same')!).toBeGreaterThan(20 * (seen.get('other') ?? 0));
+    // whoever stands between two houses means the one they look at
+    let turned = 0, two = 0; for (let x = 100; x < 900; x += 12) for (let z = 300; z < 900; z += 12) { const a = locate(g, x, z, 0, null), b = locate(g, x, z, Math.PI, null); if (!a.key.startsWith('b') || !b.key.startsWith('b') || a.key === b.key) continue; two++; if (a.z > b.z) turned++; }
+    expect(two).toBeGreaterThan(20); expect(turned / two).toBeGreaterThan(0.85);
   });
 });

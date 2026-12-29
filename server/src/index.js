@@ -25,6 +25,7 @@ import {
 import { City } from './city.js';
 import { RoomManager } from './rooms.js';
 import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
+import { createPlacesHandler } from './places.js';
 import { ProfileStore, createProfileHandler } from './profiles.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
@@ -74,8 +75,10 @@ export function createGameServer(options = {}) {
   let profileStore = options.profileStore ?? null;
   try { profileStore ??= new ProfileStore(process.env.DATA_DIR || null); } catch (e) { console.error('profiles cannot be stored:', e.message); }
   const profiles = createProfileHandler({ store: profileStore, env });
+  const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env });
   const httpServer = createServer(async (req, res) => {
     if (await profiles(req, res, allowedOrigins)) return;
+    if (await places(req, res, allowedOrigins)) return;
     if (await feedback(req, res, allowedOrigins)) return; // answers for its own errors, never throws
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
