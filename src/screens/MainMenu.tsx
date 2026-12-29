@@ -55,11 +55,14 @@ export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT(), solved = storyDone(useProgress((s) => s.story)), items = solved ? SOLVED : ITEMS;
   const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
-  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled !== false && !sessionStorage.getItem('pk-visit')) { sessionStorage.setItem('pk-visit', '1'); sendStat('visit'); } }); }, []);
+  useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); try { if (c?.statsEnabled !== false && !sessionStorage.getItem('pk-visit')) { sessionStorage.setItem('pk-visit', '1'); sendStat('visit'); } } catch { /* a browser that keeps nothing is not counted */ } }); }, []);
   useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
   /** What was chosen is taken back: the blow of its plate takes a moment, and Berlin has to be fetched after that. */
   const activating = useRef(false), timers = useRef<number[]>([]), callOff = useCallback(() => { timers.current.forEach(clearTimeout); activating.current = false; setPress(-1); }, []);
   useEffect(() => callOff, [callOff]);
+  // the plate stays down while what was chosen is still fetched; a way that ended here without leaving gives it back
+  const fetching = useRef(false);
+  useEffect(() => { if (fetching.current && !waiting) callOff(); fetching.current = waiting; }, [waiting, callOff]);
   useBack(useCallback(() => { if (useLiveMenu.getState().opening) cinematics.skip(); else if (activating.current || waiting) { callOff(); void go('/menue', { replace: true }); } else void go('/'); }, [go, waiting, callOff]));
   // a layout effect: the menu must not flash up before the opening
   useLayoutEffect(() => { cinematics.open(); }, []);
@@ -115,7 +118,7 @@ export function MainMenu() {
     };
     timers.current = [
       window.setTimeout(navigate, id === 'fight' && !reduced ? 720 : 160),
-      window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current) { activating.current = false; setPress(-1); } }, 1600),
+      window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current && !fetching.current) { activating.current = false; setPress(-1); } }, 1600),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig, items]);

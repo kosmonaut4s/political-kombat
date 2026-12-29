@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { cinematics } from '@/app/liveMenu';
 import { CutsceneView } from '@/components/CutsceneView';
 import { BallotMark } from '@/components/ui/BallotMark';
@@ -25,8 +25,9 @@ const rule = (c: (typeof STORY)[number]): string | undefined => c.twist?.label ?
  * are told in scenes; otherwise, and with calm display, the same text is there to be read.
  */
 export function StoryScreen() {
-  const entered = useStoryAvatar((s) => s.entered);
-  return entered ? <StoryChapters /> : <Navigate to="/story/figur" replace />;
+  // whoever was sent here from Berlin still reads why after the figure is made
+  const entered = useStoryAvatar((s) => s.entered), { search } = useLocation();
+  return entered ? <StoryChapters /> : <Navigate to={{ pathname: '/story/figur', search }} replace />;
 }
 
 function StoryChapters() {
@@ -72,8 +73,8 @@ function StoryChapters() {
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <img src={portraitUrl(STORY_HERO)} alt="" className="size-14 border border-edge object-cover object-top" />
             <div><div className="label text-[0.88rem] text-mute">{t('Du ermittelst als')}</div><div className="title break-all text-2xl" data-testid="story-hero-name">{avatarName(avatar)}</div></div>
-            <button type="button" className="btn" onClick={() => void go('/story/figur')}>{t('Figur bearbeiten')}</button>
-            {solved && <button type="button" className="btn btn-red" onClick={berlin}>{t('Nach Berlin')}</button>}
+            <button type="button" className="btn low:px-4! low:text-[1.05rem]!" onClick={() => void go('/story/figur')}>{t('Figur bearbeiten')}</button>
+            {solved && <button type="button" className="btn btn-red low:px-4! low:text-[1.05rem]!" onClick={berlin}>{t('Nach Berlin')}</button>}
           </div>
         </div>
       ) : (

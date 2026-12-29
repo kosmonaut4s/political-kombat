@@ -26,3 +26,5 @@
 @media (min-width: 640px) { .loadfilm-card { left: calc(var(--safe-l) + 3.5rem); } }
 /* every new line of the narrator comes in softly */
 .loadfilm .film-line span { animation: appear 0.7s ease-out backwards; }
+/* under the question who one is, the writing of the film would shine through */
+.loadfilm:has(~ .heroes-over) :is(.film-line, .loadfilm-card) { visibility: hidden; }

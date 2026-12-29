@@ -1,4 +1,4 @@
-import { createHashRouter, createMemoryRouter, Navigate, redirect, type RouteObject, useRouteError } from 'react-router';
+import { createHashRouter, createMemoryRouter, Navigate, replace, type RouteObject, useRouteError } from 'react-router';
 import { ArenaSelect } from '@/screens/ArenaSelect';
 import { CharacterSelect } from '@/screens/CharacterSelect';
 import { CreditsScreen } from '@/screens/CreditsScreen';
@@ -43,8 +43,8 @@ const routes: RouteObject[] = [{
     { path: '/story', element: <StoryScreen /> },
     { path: '/story/figur', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
     { path: '/online', element: <OnlineScreen /> },
-    // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why. A login is taken at its word here: it only leads into the city, the cheats ask the server.
-    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: ({ params }) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) ? null : redirect('/story?berlin')), lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
+    // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why, and the address does not stay behind for Back to fall into again. A login is taken at its word here: it only leads into the city, the cheats ask the server.
+    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: ({ params }) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) ? null : replace('/story?berlin')), lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },

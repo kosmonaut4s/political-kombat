@@ -55,7 +55,7 @@ In Berlin: W A S D gehen, Maus umsehen, Umschalt rennen, Leertaste springen, E h
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
 | Story | „Das verschwundene Rednerpult“, zehn Kapitel mit 3D-Szenen vor und nach dem Kampf, die letzten drei gegen die Bosse |
-| Berlin (offene Welt) | Berlin-Mitte im Cyber-Stil aus amtlichen Geodaten, zu Fuß, im Hauptmenü unter „Berlin“: fünfzehn Gegner stehen in der Stadt und kämpfen auf der Straße, vor Passanten als Publikum, mit Karten und kurzen Filmen. Gespielt wird mit der eigenen Figur oder einem der fertigen Helden. Bisher nur für eine Person |
+| Berlin (offene Welt) | Berlin-Mitte im Cyber-Stil aus amtlichen Geodaten, zu Fuß. Die Stadt öffnet sich mit dem zehnten Kapitel der Story, danach führt „Story Mode“ im Hauptmenü direkt dorthin: fünfzehn Gegner stehen in der Stadt und kämpfen auf der Straße, vor Passanten als Publikum, mit Karten und kurzen Filmen. Gespielt wird mit der eigenen Figur oder einem der fertigen Helden. Bisher nur für eine Person |
 | Training | Debug-Ansicht mit Trefferzonen, Skelett, IK-Zielen und Kräften, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
 | Online | privater Raum für zwei Personen mit Code, siehe [ONLINE.md](ONLINE.md) |
 

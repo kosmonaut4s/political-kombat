@@ -13,6 +13,8 @@ export const SHOTS = [
 export const STEPS = ['Grafik und Bauplan', 'Stadt und Figur'] as const;
 /** Milliseconds for which the film is shown at least, so that it does not just flash by, and for which one picture stays. */
 export const LEAST = 2000, SHOT = 5600;
+/** Milliseconds by which a change of pictures may come late before the page counts as having stood still. */
+const LATE = 800;
 
 /**
  * What every picture does `turn` pictures after the film has begun with the picture `first`: it is `on`, it waits as the `next` one, or it is `off`
@@ -30,8 +32,16 @@ export const shotStates = (first: number, turn: number): ('on' | 'next' | 'off' 
  */
 export function LoadingFilm({ done }: { done: number }) {
   const t = useT(), [first] = useState(() => Math.floor(Math.random() * SHOTS.length)), [turn, setTurn] = useState(0), states = shotStates(first, turn), now = states.indexOf('on');
-  // counted anew for every picture: where the page stood still over the loading, two would otherwise follow each other at once
-  useEffect(() => { const n = window.setTimeout(() => setTurn(turn + 1), SHOT); return () => clearTimeout(n); }, [turn]);
+  // The film is only seen as long as something is missing, so the last step is never ticked: after it the film of the arrival is still prepared.
+  const over = done >= STEPS.length, at = Math.min(done, STEPS.length - 1);
+  // No new picture once all is there: it would be cut off at once. And where the page stood still over the loading, the picture nobody saw move begins its time anew.
+  useEffect(() => {
+    if (over) return;
+    let n = 0;
+    const wait = () => { const due = performance.now() + SHOT; n = window.setTimeout(() => { if (performance.now() - due > LATE) wait(); else setTurn(turn + 1); }, SHOT); };
+    wait();
+    return () => clearTimeout(n);
+  }, [turn, over]);
   return (
     <div className="loadfilm" data-testid="loading-film" style={{ '--shot': `${SHOT}ms` } as CSSProperties}>
       <div className="loadfilm-band">
@@ -41,8 +51,8 @@ export function LoadingFilm({ done }: { done: number }) {
         <div className="loadfilm-card">
           <p className="label text-gold">{t('Offene Welt')}</p>
           <h1 className="title metal">{t('Berlin-Mitte')}</h1>
-          <div className="loadfilm-steps" role="progressbar" aria-label={t('Laden')} aria-valuemin={0} aria-valuemax={STEPS.length} aria-valuenow={Math.min(done, STEPS.length)} aria-valuetext={t(STEPS[Math.min(done, STEPS.length - 1)])}>
-            {STEPS.map((step, i) => <span key={step} className={`label ${i === done ? 'blink' : ''}`} data-state={i < done ? 'done' : i === done ? 'now' : undefined}>{t(step)}</span>)}
+          <div className="loadfilm-steps" role="progressbar" aria-label={t('Laden')} aria-valuemin={0} aria-valuemax={STEPS.length} aria-valuenow={at} aria-valuetext={t(STEPS[at])}>
+            {STEPS.map((step, i) => <span key={step} className={`label ${i === at ? 'blink' : ''}`} data-state={i < at ? 'done' : i === at ? 'now' : undefined}>{t(step)}</span>)}
           </div>
         </div>
       </div>

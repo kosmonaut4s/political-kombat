@@ -24,14 +24,22 @@ Drei Dinge aus den Bildvorlagen wurden bewusst geändert:
 * „BlackRock-Strike“ heißt „Schwarzfels-Schlag“, weil der Name eine geschützte Firmenmarke ist.
 * Statt des Drachen-Emblems gibt es ein eigenes Zeichen, weil der Drache im Kreis zu „Mortal Kombat“ gehört.
 
-## Offene Welt (im Hauptmenü „Berlin“, Adresse `#/berlin`; Testfläche unter `#/berlin/test`)
+## Offene Welt (nach zehn Kapiteln der Story über „Story Mode“ im Hauptmenü, Adresse `#/berlin`; Testfläche unter `#/berlin/test`)
 
 Stand vom Abend des 28. Dezember 2026. Wo eine Zahl steht, stammt sie aus dem Bericht dessen, der das Stück gebaut oder geprüft hat, gemessen auf einem einzigen, schnellen Rechner.
 
 ### Welt
 
 * Eine gemeinsame Welt gibt es noch nicht: Alle Figuren der offenen Welt stehen nur auf dem eigenen Gerät, wer sie öffnet, ist allein darin.
-* Der Menüpunkt „Berlin“ hat keinen Schalter. Sobald dieser Stand veröffentlicht ist, sehen ihn alle.
+* Berlin ist bis zum zehnten Kapitel der Story gesperrt. Die Sperre liest den Spielstand im Browser und ist kein Schutz: Wer den Spielstand ändert, kommt hinein. Die Testfläche ist für alle offen, Admins kommen ohne Story in die Stadt. Für diese Ausnahme genügt im veröffentlichten Spiel eine im Tab gespeicherte Anmeldung, die der Server nicht bestätigt hat; die Cheats gibt es damit nicht.
+* Dieser Stand ist noch nicht mit der veröffentlichten Fassung zusammengeführt. Dort wurden inzwischen dieselben Dateien für Menü und Story geändert; der zusammengeführte Stand ist weder gebaut noch gespielt.
+* Weg in die Stadt: Das zehnte Kapitel wurde in den Prüfungen nicht von Hand gespielt, der Kampf wurde über die Debug-Hilfe beendet. Nicht ausprobiert sind echte Handys, ein echter Controller, Safari, Firefox, ein Bildschirmleser und die beiden Admin-Knöpfe zur Story mit einer vom Server bestätigten Anmeldung.
+* „Spielstand löschen“ in den Einstellungen setzt auch die Story auf null und sperrt Berlin damit wieder. Die Filme der Stadt, die schon gesehen wurden, bleiben gesehen.
+* Wer Berlin gesperrt vorfindet, lädt den Code der Stadt trotzdem herunter, bevor er zu den Kapiteln geleitet wird.
+* Beim ersten Laden der Stadt steht die Seite einige Sekunden still. Der Ladefilm zeigt so lange ein Bild und ruckelt.
+* Der Ladefilm bleibt mindestens zwei Sekunden, auch wenn die Stadt schneller bereit wäre. Er kennt nur zwei Schritte, weil die Welt nichts Feineres meldet. Die Zeilen des Erzählers werden gezeigt, nicht gesprochen. Kommt ein Bild nicht an, bleibt das Band schwarz mit Titel, Schritten und Zeile. Bis der Code der Stadt selbst da ist, sieht man noch das Menü mit gedrückter Platte oder eine leere Warteseite, nicht den Film.
+* Controller: Auf Wartebildschirmen, die nur den Zurück-Pfeil zeigen, führt nur noch B zurück. Ausprobiert wurde das mit einem nachgebildeten Controller am Ladefilm, nicht an jedem dieser Bildschirme.
+* Auf dem hochkant gehaltenen Handy ist der Titel der Kapitelliste rechts abgeschnitten.
 * Innenräume fehlen. Außerhalb der 1,5 × 1,75 km endet die Stadt.
 * Jeder Besuch beginnt am Pariser Platz, der Standort wird nicht gespeichert. Die Wege sind lang: Die kürzeste Runde zu allen fünfzehn Gegnern, die ein Prüfer fand, misst rund 4,3 km Luftlinie. An einen Ort springen kann nur der Admin.
 * Straßen und Stadtmöbel stammen aus einer Befahrung von 2014. Was danach gebaut wurde, fehlt oder steht anders. Parkwege im Tiergarten sind in den Daten nur zum Teil enthalten.

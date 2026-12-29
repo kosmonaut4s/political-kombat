@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { cinematics } from '@/app/liveMenu';
 import { getRenderer, showStage } from '@/app/stage';
 import { HeroPick } from '@/components/heroes/HeroPick';
@@ -39,7 +39,7 @@ function Palette({ label, colors, index, change }: { label: string; colors: read
 }
 
 export function StoryEditor() {
-  const go = useNavigate(), t = useT();
+  const go = useNavigate(), { search } = useLocation(), t = useT();
   const { avatar, entered, saved, choose, enter, update, setPicture } = useStoryAvatar();
   const calm = useSettings((s) => s.graphics.reducedMotion);
   const viewport = useRef<HTMLDivElement>(null), view = useRef<StoryPreview | null>(null), drag = useRef<{ id: number; x: number } | null>(null);
@@ -93,7 +93,7 @@ export function StoryEditor() {
     if (path === '/training') { useRun.getState().setMode('training'); void go('/auswahl'); return; }
     void go(path);
   };
-  const start = () => { enter(); useRun.setState({ run: null, fight: null }); void go('/story', { replace: true }); };
+  const start = () => { enter(); useRun.setState({ run: null, fight: null }); void go({ pathname: '/story', search }, { replace: true }); };
   return <div className="se-page" data-testid="story-editor" data-ready={ready && !busy && !failed}>
     {!ready && <div className="se-backdrop" style={{ backgroundImage: `url('${assetUrl('assets/story/plenum.webp')}')` }} aria-hidden="true" />}
     <nav className="se-nav" aria-label={t('Hauptmenü')}>
