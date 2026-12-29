@@ -66,6 +66,8 @@ import { Others } from '@/world/online/Others';
 import { Atlas } from '@/world/plan/Atlas';
 import { MARKS } from '@/world/plan/marks';
 import type { Phase } from '@/world/guide/Taxi';
+import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
+import type { Seat } from '@/world/play/seat';
 import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
@@ -82,6 +84,8 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 /** two buttons fit next to each other on a phone that is held upright */
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
+/** Metres to something that can be used, and what is said there. */
+const GRAB = 1.5, SEATS: Readonly<Record<Seat, string>> = { bench: 'Hinsetzen', scooter: 'Auf den E-Scooter steigen', bike: 'Aufs E-Bike steigen', moto: 'Aufs Motorrad steigen' };
 const TALK = 3, HELPER = 2, BOARD = 4.6, FILE = 1.9, FRONT = 2.2, ROOM = 2, ABOVE = 2;
 /** The direction of a fight in which the nearest famous place is behind it. */
 const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
@@ -183,11 +187,26 @@ export function WorldScreen() {
         gr.resize(true);
         // without a plan the world is there all the same, only without maps
         if (place.plan) void place.plan().then((p) => Atlas.open(p, () => !gone)).then((a) => { if (gone) a?.dispose(); else setAtlas(plan = a); }).catch(() => { noMap = true; if (!gone) { setMaps(false); show(false); } });
+        const buy = (what: keyof typeof FOOD, tastes: keyof typeof TASTES) => {
+          const { price, energy } = FOOD[what], store = useEnergy.getState();
+          if (store.has(ENERGY.most)) { setNote('Du bist satt. Deine Energie ist voll.'); return; }
+          if (!useWallet.getState().spend(price)) { setNote('Dafür reichen deine Credits nicht.'); return; }
+          store.add(energy); audio.play('combo'); setNote(`${tr(TASTES[tastes][Math.floor(Math.random() * TASTES[tastes].length)])} ${tr('Energie +{n}', { n: energy })}`);
+        };
+        /** What stands in the street: to eat, to sit on, to ride. */
+        const offer = () => {
+          const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
+          if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
+          const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) return null;
+          const { kind } = at; if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
+          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : 'Lenke wie beim Laufen. Rennen gibt Gas.'); } } };
+        };
         const s: WorldSession = await WorldSession.open(gr, {
           hero, ...place, area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
           near: () => {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
+            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : 'Absteigen'), use: () => { s.rise(); setNote(null); } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
@@ -211,7 +230,7 @@ export function WorldScreen() {
             } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
           },
-          also: () => meets.current?.prompt() ?? null,
+          also: () => (test ? null : offer()) ?? meets.current?.prompt() ?? null,
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];
             if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
@@ -237,13 +256,13 @@ export function WorldScreen() {
           others.onMatch = ({ seed, side, look }, name) => {
             // whoever has begun something else meanwhile does not come
             if (covered.current || !stage) { others.quit(); return; }
-            rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
+            s.rise(); rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
             setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name } });
           };
         }
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
-          busy: () => covered.current || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
+          busy: () => covered.current || !!s.seated || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
           shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
             setNote(text); if (!alarm) return;
             audio.play('ooh'); audio.duck(0.6, 1.5); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120);
@@ -253,7 +272,7 @@ export function WorldScreen() {
           let fighter: { avatar: StoryAvatar; style: string; def: FighterDef } | null = null;
           s.extras.push(guests = new Guests(gr, s.view.world, folk.crowd, () => useStoryAvatar.getState().avatar.hero, Date.now())); people.onAway = () => guests?.away();
           s.extras.push(s.brawl = new Brawl(s, folk.crowd, {
-            busy: () => covered.current || s.cheats.fly || !!s.view.life?.taxi.aboard, shows: (p) => folk.shows(p), sound: (id, gain = 1) => audio.play(id, { gain }), hushed: () => setNote(CALM_TEXT),
+            busy: () => covered.current || !!s.seated || s.cheats.fly || !!s.view.life?.taxi.aboard, shows: (p) => folk.shows(p), sound: (id, gain = 1) => audio.play(id, { gain }), hushed: () => setNote(CALM_TEXT),
             // whoever is tired still fights, only for nothing
             won: (tough) => { const e = useEnergy.getState(), pays = e.has(ENERGY.street), n = pays ? useWallet.getState().brawl(true, tough) : 0; if (pays) e.use(ENERGY.street); setNote(pays ? tr('Umgehauen! +{n} Credits', { n }) : 'Umgehauen! Ohne Energie gibt es keine Credits.'); },
             lost: () => { const n = useWallet.getState().brawl(false, false); audio.play('ooh'); setNote(tr('Du liegst. {n} Credits', { n })); },
@@ -261,6 +280,7 @@ export function WorldScreen() {
             hurt: () => { if (useSettings.getState().controls.vibration) navigator.vibrate?.(60); },
           }, Date.now()));
         }
+        s.onRest = () => useEnergy.getState().add(1); s.onQuiet = () => setNote('Hier ist ein Ort der Stille. Weiter geht es zu Fuß.');
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.13.0 – 29. Dezember 2026
+
+* **Aufsteigen und losfahren, Berlin:** Motorräder, E-Bikes und E-Scooter am Straßenrand kannst du mit E benutzen. Gelenkt wird wie beim Laufen, Rennen gibt Gas. Wo du absteigst, bleiben sie stehen
+* **Bänke:** Setz dich hin und ruh dich aus. Deine Energie kommt dabei schneller zurück
+* **Essen und Trinken:** Imbissstände verkaufen Currywurst, Döner und Kaffee, Automaten Getränke und Riegel. Das kostet Credits und gibt Energie
+* **Orte der Stille:** Dort wird nicht gefahren, du steigst vorher von selbst ab
+
 ## 0.12.0 – 29. Dezember 2026
 
 * **Neue Fahrzeuge, Berlin:** Taxi, Auto, Flugauto, Lieferwagen, Limousine, Ordnungsamt und Doppeldecker haben neue, viel feinere Modelle im Cyber-Look: dunkles Metall, Neonlinien, die über die Karosserie laufen, und Turbinen statt Rädern

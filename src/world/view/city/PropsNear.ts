@@ -98,6 +98,15 @@ export function ball(list: Float32Array, above: number): Sphere {
 /** The part of the ground that the picture shows, as an angle seen from above. */
 export interface Look { x: number; z: number; ex: number; ez: number; fx: number; fz: number; cos: number }
 const ahead = new Vector3();
+/** The nearest thing of these kinds in a list for each chunk, and where it is kept. What has been taken lies deep in the ground. */
+export function nearestOf(pieces: Iterable<Partial<Things>>, kinds: readonly Kind[], x: number, z: number, reach: number): { kind: Kind; list: Float32Array; i: number } | null {
+  let best: { kind: Kind; list: Float32Array; i: number } | null = null, least = reach;
+  for (const p of pieces) for (const kind of kinds) for (let list = p[kind] ?? NONE, i = 0; i < list.length; i += EACH) { const d = Math.hypot(list[i] - x, list[i + 2] - z); if (d < least && list[i + 1] > TAKEN / 2) { least = d; best = { kind, list, i }; } }
+  return best;
+}
+const NONE = new Float32Array();
+/** Metres that something is lowered by while somebody has it. */
+export const TAKEN = -1000;
 export function lookOf(lens: PerspectiveCamera, x: number, z: number): Look {
   const { x: fx, y: fy, z: fz } = lens.getWorldDirection(ahead), flat = Math.hypot(fx, fz), t = Math.tan((lens.fov * Math.PI) / 360), deep = flat - Math.abs(fy) * t;
   // who looks down steeply sees what lies on all sides
@@ -121,10 +130,10 @@ export class Near {
     if (o.shade) { this.mesh.castShadow = true; this.mesh.customDepthMaterial = o.shade; }
   }
   /** Finds what may come close before this is called again. */
-  pick(pieces: Iterable<Things>, x: number, z: number) {
+  pick(pieces: Iterable<Partial<Things>>, x: number, z: number) {
     const r = this.o.to + STEP;
     this.n = 0;
-    for (const p of pieces) for (const k of this.kinds) for (let list = p[k], i = 0; i < list.length; i += EACH) {
+    for (const p of pieces) for (const k of this.kinds) for (let list = p[k] ?? NONE, i = 0; i < list.length; i += EACH) {
       if (Math.abs(list[i] - x) > r || Math.abs(list[i + 2] - z) > r) continue;
       if (this.n === this.pool.length) { const more = new Float32Array(this.n * 2); more.set(this.pool); this.pool = more; }
       for (let j = 0; j < EACH; j++) this.pool[this.n++] = list[i + j];

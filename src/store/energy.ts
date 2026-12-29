@@ -17,11 +17,12 @@ export const effort = (id: string, masked = false): number => (masked || BOSS_ID
 /** Minutes until there is so much. */
 export const minutesTo = (c: Charge, much: number, now: number): number => Math.ceil(Math.max(0, much - energyAt(c, now)) * MS / 60_000);
 
-interface EnergyStore extends Charge { /** is there enough for this? */ has(much: number): boolean; use(much: number): void; fill(): void }
+interface EnergyStore extends Charge { /** is there enough for this? */ has(much: number): boolean; use(much: number): void; /** something to eat, or a rest */ add(much: number): void; fill(): void }
 export const useEnergy = create<EnergyStore>()((set, get) => ({
   ...sanitizeEnergy(readJson(KEY), Date.now()),
   has: (much) => energyAt(get(), Date.now()) >= much,
   use: (much) => { const now = Date.now(); set({ energy: Math.max(0, energyAt(get(), now) - much), at: now }); },
+  add: (much) => { const now = Date.now(); set({ energy: Math.min(ENERGY.most, energyAt(get(), now) + much), at: now }); },
   fill: () => set({ energy: ENERGY.most, at: Date.now() }),
 }));
 useEnergy.subscribe(({ energy, at }) => writeJson(KEY, { energy, at }));

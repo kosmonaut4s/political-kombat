@@ -71,8 +71,14 @@ export class Walker {
     lift.position.copy(SPOT.set(p.x, 0, p.z)).sub(SPOT.applyQuaternion(lift.quaternion));
   }
 
-  /** `act`: what it does instead of standing or walking. */
-  update(dt: number, time: number, p: Placed, visible: boolean, act: Play | null = null) {
+  /** What is ridden leans with the body, over the spot it stands on. */
+  carry(o: Object3D) { o.quaternion.copy(this.lift.quaternion); o.position.copy(this.lift.position); o.position.y -= this.lifted; }
+  private lifted = 0;
+  /** the way the body looks in this picture */
+  get turn(): number { return this.faces ?? 0; }
+
+  /** `act`: what it does instead of standing or walking; `calm`: and nobody is angry about it. */
+  update(dt: number, time: number, p: Placed, visible: boolean, act: Play | null = null, calm = !act) {
     const { view: v, xf, state: f, lift } = this, high = p.grounded ? 0 : Math.max(0, p.y - p.floor), { stature } = v.body.anim;
     f.y = high; f.vy = p.grounded ? 0 : p.rise / 60; f.dir = p.speed > 1 ? 1 : 0;
     if (p.grounded) { f.state = 'IDLE'; f.sf = 0; } else { if (f.state !== 'JUMPING') { f.state = 'JUMPING'; f.sf = JUMP_SQUAT + 1; } f.sf += dt * 60; }
@@ -89,10 +95,10 @@ export class Walker {
     xf.x = p.x; xf.z = p.z; xf.yaw = round(faces - (v.direction * Math.PI) / 2); xf.visible = visible;
     v.update({
       prev: f, cur: f, alpha: 1, df: dt * 60, dt, time, freeze: 0, target: { x: p.x + Math.sin(p.heading) * 4, eye: v.eye, z: p.z + Math.cos(p.heading) * 4 },
-      look: p.grounded ? 0.35 : undefined, scene, transform: xf, face: act ? { angry: 0.7 } : { angry: 0.06, smile: 0.14 },
+      look: p.grounded ? 0.35 : undefined, scene, transform: xf, face: calm ? { angry: 0.06, smile: 0.14 } : { angry: 0.7 },
     });
     this.tip(dt, p, faces);
-    lift.position.y += p.y - high;
+    lift.position.y += this.lifted = p.y - high;
   }
 
   dispose() { this.view.dispose(); this.lift.removeFromParent(); }

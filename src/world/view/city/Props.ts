@@ -5,7 +5,8 @@ import type { Chunk } from '../../core/chunk';
 import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
-import { ball, copies, type Kind, lookOf, Near, STEP, type Things, thingsOf } from './PropsNear';
+import type { Place, Ride, Seat } from '../../play/seat';
+import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
@@ -53,17 +54,18 @@ export class Props implements Layer {
     for (const [kind, to] of [['lantern', PLAIN], ['whip', PLAIN], ['signal', PLAIN], ['mast', PLAIN], ['flagpole', PLAIN], ['column', 600]] as const) put([kind], g[kind], solid, { to, shade, wide: 3 }, true);
     put(['bollard'], g.bollard, solid, { to: far * 0.75, most: 512, ...(fine ? { shade } : {}) }); put(['bench'], g.bench, solid, { to: far, shade });
     if (fine) { put(['uplit', 'fungi'], new PlaneGeometry(2, 2), t.pool, { to: 120, wide: 4.5, most: 512 }, true).mesh.renderOrder = 11; put(['lid'], g.lid, solid, { to: 50 }); put(['lid'], l.puffs, l.steam, { to: 90, wide: 3 }).mesh.renderOrder = 13; put(['lantern', 'whip'], l.hood, l.cone, { to: PLAIN, wide: 4.5 }).mesh.renderOrder = 14; }
+    // what can be used is there on every device
+    const more = leftovers(); put(['vending'], more.vending, solid, { to: far, shade, wide: 3 }, true); put(['scooter'], more.scooter, solid, { to: 50, shade });
+    // the scooter from here stands in until the one from the file has come
+    for (const k of ['scooter', 'bike', 'moto'] as Kerb[]) kerbside(k).then((shape) => {
+      if (this.d !== d) { shape.dispose(); return; }
+      const old = this.near.findIndex((n) => n.kinds[0] === k); if (old >= 0) { const [n] = this.near.splice(old, 1); n.mesh.removeFromParent(); this.unseen.splice(this.unseen.indexOf(n.mesh), 1); }
+      put([k], shape, solid, { to: 60, shade }); this.last.x = NaN;
+    }, (e: unknown) => console.warn(`${k} fehlt`, e));
     if (fine) {
-      const g = leftovers();
-      put(['vending'], g.vending, solid, { to: far, shade, wide: 3 }, true); put(['site'], g.site, solid, { to: far, shade, wide: 4 }, true); put(['noentry'], g.noentry, solid, { to: far, wide: 2 }, true);
-      put(['bins'], g.bins, solid, { to: far * 0.7, shade, wide: 3 }); put(['scooter'], g.scooter, solid, { to: 50, shade });
-      // the scooter from here stands in until the one from the file has come
-      for (const k of ['scooter', 'bike', 'moto'] as Kerb[]) kerbside(k).then((shape) => {
-        if (this.d !== d) { shape.dispose(); return; }
-        const old = this.near.findIndex((n) => n.kinds[0] === k); if (old >= 0) { const [n] = this.near.splice(old, 1); n.mesh.removeFromParent(); this.unseen.splice(this.unseen.indexOf(n.mesh), 1); }
-        put([k], shape, solid, { to: 60, shade }); this.last.x = NaN;
-      }, (e: unknown) => console.warn(`${k} fehlt`, e));
-      put(['fungi'], g.fungi, solid, { to: 46 }); put(['fungi'], l.flies, l.fly, { to: 85, wide: 5 }).mesh.renderOrder = 14;
+      put(['site'], more.site, solid, { to: far, shade, wide: 4 }, true); put(['noentry'], more.noentry, solid, { to: far, wide: 2 }, true);
+      put(['bins'], more.bins, solid, { to: far * 0.7, shade, wide: 3 });
+      put(['fungi'], more.fungi, solid, { to: 46 }); put(['fungi'], l.flies, l.fly, { to: 85, wide: 5 }).mesh.renderOrder = 14;
     }
     for (const p of this.pieces.values()) this.plain(p);
     this.last.x = NaN;
@@ -89,10 +91,36 @@ export class Props implements Layer {
   private bare(p: Piece) { for (const m of p.far) { m.geometry.dispose(); m.removeFromParent(); } p.far.length = 0; }
   remove(key: string) { const p = this.pieces.get(key); if (p) { this.bare(p); this.pieces.delete(key); this.last.x = NaN; } }
 
+  // --- what somebody can use, see WorldSession
+  /** what has been ridden stays where it was left, the last few of them */
+  private left: { kind: Ride; at: Float32Array }[] = [];
+  private taken: { list: Float32Array; i: number } | null = null;
+  private ridden: { mesh: Mesh; at: Float32Array; send(): void; kind: Ride } | null = null;
+  private get lists(): Partial<Things>[] { return [...[...this.pieces.values()].map((p) => p.things), ...this.left.map(({ kind, at }) => ({ [kind]: at }))]; }
+  nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending' } & Omit<Place, 'kind'> | null {
+    const n = nearestOf(this.lists, kinds, x, z, reach); if (!n) return null;
+    const { list: a, i } = n; return { kind: n.kind as Seat, x: a[i], y: a[i + 1], z: a[i + 2], turn: a[i + 3] };
+  }
+  /** Takes the nearest one from where it stands. It can be led about from now on. */
+  take(kind: Ride, x: number, z: number): boolean {
+    const n = nearestOf(this.lists, [kind], x, z, 0.5), like = this.near.find((e) => e.kinds[0] === kind); if (!n || !like) return false;
+    n.list[n.i + 1] += TAKEN; this.taken = n; this.last.x = NaN;
+    const { geometry, buffer } = copies(like.mesh.geometry, n.list.slice(n.i, n.i + EACH)), mesh = new Mesh(geometry, like.mesh.material); mesh.frustumCulled = false; mesh.castShadow = like.mesh.castShadow; mesh.customDepthMaterial = like.mesh.customDepthMaterial;
+    this.root.add(mesh); this.ridden = { mesh, kind, at: buffer.array as Float32Array, send: () => { buffer.needsUpdate = true; } }; return true;
+  }
+  /** Where it is now; it leans with whoever sits on it. */
+  lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn]); r.send(); lean(r.mesh); } }
+  /** Leaves it there, or has it back where it was. */
+  leave(stay: boolean) {
+    const { ridden: r, taken: t } = this; if (!r) return;
+    if (stay) { this.left.push({ kind: r.kind, at: r.at.slice() }); if (this.left.length > 6) this.left.shift(); } else if (t) t.list[t.i + 1] -= TAKEN;
+    r.mesh.removeFromParent(); this.ridden = this.taken = null; this.last.x = NaN;
+  }
+
   update({ x, z, lens }: Frame) {
     const { own, last } = this;
     own.lens = lens; own.uAt.value.x = x; own.uAt.value.y = z;
-    if (!(Math.hypot(x - last.x, z - last.z) < STEP)) { last.x = x; last.z = z; const all = [...this.pieces.values()].map((p) => p.things); for (const n of this.near) n.pick(all, x, z); }
+    if (!(Math.hypot(x - last.x, z - last.z) < STEP)) { last.x = x; last.z = z; const all = this.lists; for (const n of this.near) n.pick(all, x, z); }
     const look = lookOf(lens, x, z);
     for (const n of this.near) n.show(look);
   }
