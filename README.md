@@ -2,7 +2,7 @@
 
 Ein satirisches 3D-Kampfspiel für den Browser. Zwölf Figuren aus der deutschen Politik und drei Bosse (Trump, Putin, Selenskyj) treten in sechs Arenen gegeneinander an: mit Kombos, Spezialangriffen, Ultimates und Slapstick-Finishern. Menü, Kampfeinstieg, Finale und Story laufen als 3D-Szenen in Echtzeit, ohne vorgerenderte Videos. Es läuft ohne Installation auf Windows, macOS, Linux, Android, iPhone und iPad.
 
-Dazu kommt ein begehbares Berlin-Mitte bei Nacht im Cyber-Stil, gebaut aus amtlichen Geodaten: mit Passanten, Imbissständen, Lichterfest am Brandenburger Tor, Feuerwerk und eigenem Klang. Die fünfzehn Figuren stehen dort auf der Straße und lassen sich herausfordern. In Berlin und in der Story spielt man eine selbst gestaltete Figur oder einen von sechs Helden: Siegesgöttin, Elfe, Bär, Vampirin, Drache oder Cyborg. Berlin ist noch nicht Teil der veröffentlichten Testfassung.
+Dazu kommt ein begehbares Berlin-Mitte bei Nacht im Cyber-Stil, gebaut aus amtlichen Geodaten: mit Passanten, Imbissständen, Lichterfest am Brandenburger Tor, Feuerwerk und eigenem Klang. Die fünfzehn Figuren stehen dort auf der Straße und lassen sich herausfordern. In Berlin und in der Story spielt man eine selbst gestaltete Figur oder einen fertigen Helden: Siegesgöttin, Elfe, Bär, Vampirin, Drache, Cyborg oder eine Figur aus dem politischen Zirkus, erfundene Typen und keine wirklichen Personen. Berlin ist noch nicht Teil der veröffentlichten Testfassung.
 
 **Testfassung spielen:** <https://kosmonaut4s.github.io/political-kombat/>
 
@@ -55,7 +55,7 @@ In Berlin: W A S D gehen, Maus umsehen, Umschalt rennen, Leertaste springen, E h
 | Parteitag | Turnier mit acht Figuren, ohne Bosse |
 | Dauersitzung | Survival mit einem Balken, jeder fünfte Gegner ist ein Boss |
 | Story | „Das verschwundene Rednerpult“, zehn Kapitel mit 3D-Szenen vor und nach dem Kampf, die letzten drei gegen die Bosse |
-| Berlin (offene Welt) | Berlin-Mitte im Cyber-Stil aus amtlichen Geodaten, zu Fuß, im Hauptmenü unter „Berlin“: fünfzehn Gegner stehen in der Stadt und kämpfen auf der Straße, vor Passanten als Publikum, mit Karten und kurzen Filmen. Gespielt wird mit der eigenen Figur oder einem der sechs Helden. Bisher nur für eine Person |
+| Berlin (offene Welt) | Berlin-Mitte im Cyber-Stil aus amtlichen Geodaten, zu Fuß, im Hauptmenü unter „Berlin“: fünfzehn Gegner stehen in der Stadt und kämpfen auf der Straße, vor Passanten als Publikum, mit Karten und kurzen Filmen. Gespielt wird mit der eigenen Figur oder einem der fertigen Helden. Bisher nur für eine Person |
 | Training | Debug-Ansicht mit Trefferzonen, Skelett, IK-Zielen und Kräften, Frame-Daten, Eingabeanzeige, einstellbarer Partner, Skill-Labor mit allen 16 Skills und Ultimates |
 | Online | privater Raum für zwei Personen mit Code, siehe [ONLINE.md](ONLINE.md) |
 
@@ -76,7 +76,7 @@ In Berlin: W A S D gehen, Maus umsehen, Umschalt rennen, Leertaste springen, E h
 
 Wie ein 3D-Modell zur Spielfigur wird, steht in [tools/characters/sculpt](tools/characters/sculpt/README.md), wie die Passanten gebaut werden, in [tools/people](tools/people/README.md).
 
-Freie Assets: Die Passanten stammen aus der Microsoft Rocketbox Avatar Library (MIT), die Körper der sechs Helden aus MakeHuman (CC0), Haare, Stiefel und weitere Teile dreier Helden aus den Sammlungen der MakeHuman Community (CC0 und CC BY), die Stadt aus Geodaten des Geoportals Berlin (dl-de/zero-2-0). Quellen, Lizenzen und Änderungen stehen in [ASSET_REGISTER.md](ASSET_REGISTER.md).
+Freie Assets: Die Passanten stammen aus der Microsoft Rocketbox Avatar Library (MIT), die Körper der fertigen Helden aus MakeHuman (CC0), Haare, Stiefel und weitere Teile einiger Helden aus den Sammlungen der MakeHuman Community (CC0, an drei Helden auch CC BY), die Stadt aus Geodaten des Geoportals Berlin (dl-de/zero-2-0). Quellen, Lizenzen und Änderungen stehen in [ASSET_REGISTER.md](ASSET_REGISTER.md).
 
 ## Dokumentation
 

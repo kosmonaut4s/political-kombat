@@ -15,9 +15,8 @@ test('every menu entry opens a working page and leads back', async ({ page }) =>
   const menu = page.getByTestId('menu');
   await expect(menu).toBeVisible();
   const names = await menu.locator('.menu-row .title').allInnerTexts();
-  expect(names).toEqual(['FIGHT', 'BERLIN', 'STORY MODE', 'TRAINING', 'CHARACTER SELECT', 'ARENA SELECT', 'ONLINE', 'SETTINGS']);
+  expect(names).toEqual(['FIGHT', 'STORY MODE', 'TRAINING', 'CHARACTER SELECT', 'ARENA SELECT', 'ONLINE', 'SETTINGS']);
   for (const [i, name] of names.entries()) {
-    if (name === 'BERLIN') continue; // the test below
     await menu.locator('.menu-row').nth(i).click();
     await expect(menu, name).toBeHidden();
     await page.getByRole('button', { name: /zurück/i }).first().click();
@@ -34,7 +33,6 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   const second = await page.evaluate(() => document.activeElement?.textContent);
   await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(() => document.activeElement?.textContent)).not.toBe(second);
-  await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Story Mode');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('menu')).toBeHidden();
@@ -97,10 +95,10 @@ test('a short PC window keeps Hinweise, satire notice and hints in the footer', 
   await expect(page.locator('.menu-hints')).toBeVisible();
 });
 
-test('Berlin opens from the menu, and there is a way back at every moment', async ({ page }) => {
+test('Berlin opens from the menu once the story is done, and there is a way back at every moment', async ({ page }) => {
   test.slow();
   let come = () => {};
-  const held = new Promise<void>((r) => { come = r; }), errors = await open(page), menu = page.getByTestId('menu'), berlin = menu.getByRole('button', { name: /^Berlin/ }), hash = () => page.evaluate(() => location.hash);
+  const held = new Promise<void>((r) => { come = r; }), errors = await open(page, {}, { path: '', shows: 'title', solved: true }), menu = page.getByTestId('menu'), berlin = menu.getByRole('button', { name: /^Story Mode/ }), hash = () => page.evaluate(() => location.hash);
   await page.route(/WorldScreen/, async (r) => { await held; await r.continue().catch(() => undefined); });
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
@@ -115,5 +113,31 @@ test('Berlin opens from the menu, and there is a way back at every moment', asyn
   // while the city is being built, and from inside it
   await berlin.click(); await expect(page.getByTestId('world')).toBeVisible(); await page.keyboard.press('Escape'); await expect(menu).toBeVisible();
   await berlin.click(); await worldLive(page); await page.getByRole('button', { name: 'Zurück' }).first().click(); await expect(menu).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Berlin stays locked until the story is done, and then Story Mode is its door', async ({ page }) => {
+  test.slow();
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'story', solved: false }), menu = page.getByTestId('menu'), list = page.getByTestId('story'), door = menu.getByRole('button', { name: /^Story Mode/ });
+  const locked = page.getByText(/^Berlin ist noch gesperrt/), onward = page.getByRole('button', { name: 'Nach Berlin' }), chapters = menu.getByRole('button', { name: 'Kapitel der Story' }), hash = () => page.evaluate(() => location.hash);
+  // the address of Berlin has led to the chapters, which say why
+  await expect(locked).toBeVisible(); expect(await hash()).toBe('#/story?berlin'); await expect(onward).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(door).toHaveAttribute('aria-label', 'Story Mode – Das verschwundene Rednerpult'); await expect(chapters).toHaveCount(0);
+  await door.click();
+  await expect(list).toBeVisible(); expect(await hash()).toBe('#/story'); await expect(locked).toHaveCount(0);
+
+  // the tenth chapter is done: the chapters lead on into the city, and so does the door, which leaves the chapters to a link in the footer
+  await page.evaluate(() => localStorage.setItem('political-kombat/progress/1', '{"story":10}'));
+  await page.reload();
+  await onward.click();
+  await expect(page.getByTestId('world')).toBeVisible(); expect(await hash()).toBe('#/berlin');
+  await page.keyboard.press('Escape');
+  await expect(door).toHaveAttribute('aria-label', 'Story Mode – Nachtspaziergang mit fünfzehn Gegnern');
+  await chapters.click();
+  await expect(list).toBeVisible(); expect(await hash()).toBe('#/story');
+  await page.keyboard.press('Escape');
+  await door.click();
+  await expect(page.getByTestId('world')).toBeVisible(); expect(await hash()).toBe('#/berlin');
   expect(errors).toEqual([]);
 });

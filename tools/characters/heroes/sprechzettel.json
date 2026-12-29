@@ -1,0 +1,15 @@
+{
+  "macro": {"gender": 1, "age": 0.5, "muscle": 0.3, "weight": 0.18, "height": 0.615, "proportions": 0.6},
+  "detail": {
+    "head/head-oval": 0.55, "head/head-scale-horiz": -0.2,
+    "cheek/cheek-volume": -0.4, "cheek/cheek-bones": 0.3,
+    "chin/chin-height": 0.25, "chin/chin-width": -0.25,
+    "nose/nose-scale-vert": 0.25, "nose/nose-scale-horiz": -0.2, "nose/nose-point-width": -0.2,
+    "mouth/mouth-angles": -0.55, "mouth/mouth-scale-horiz": -0.15, "mouth/mouth-lowerlip-volume": 0.2,
+    "eyes/eye-corner2": -0.5, "eyes/eye-eyefold-angle": -0.45, "eyes/eye-scale": 0.15,
+    "eyebrows/eyebrows-angle": -0.6, "eyebrows/eyebrows-trans": 0.4,
+    "neck/neck-scale-vert": 0.45, "neck/neck-scale-horiz": -0.25, "neck/neck-scale-depth": -0.15
+  },
+  "eyebrows": "eyebrow010", "skin": "young_caucasian_male", "eyes": "brown",
+  "parts": [["shoes", "shoes04"]]
+}

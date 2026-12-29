@@ -1,0 +1,16 @@
+{
+  "macro": {"gender": 1, "age": 0.72, "muscle": 0.35, "weight": 0.9, "height": 0.52, "proportions": 0.45},
+  "detail": {
+    "stomach/stomach-pregnant": 0.55, "torso/torso-scale-depth": 0.3,
+    "head/head-round": 0.5, "head/head-fat": 0.35,
+    "cheek/cheek-volume": 0.6, "cheek/cheek-bones": 0.3,
+    "nose/nose-volume": 0.6, "nose/nose-scale-horiz": 0.35, "nose/nose-point-width": 0.4,
+    "chin/chin-width": 0.3, "chin/chin-prominent": 0.2,
+    "mouth/mouth-angles": 0.3,
+    "eyebrows/eyebrows-angle": 0.3, "eyebrows/eyebrows-trans": 0.3,
+    "eyes/eye-scale": 0.2,
+    "neck/neck-scale-horiz": 0.3
+  },
+  "eyebrows": "eyebrow001", "skin": "middleage_caucasian_male", "eyes": "brown",
+  "parts": [["hair", "short04", false], ["shoes", "shoes01"]]
+}

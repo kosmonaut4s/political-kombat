@@ -151,7 +151,7 @@ Neue Posen und Aufnahmen laufen automatisch durch diese Prüfung.
 
 ## Fertige Helden
 
-Statt der selbst gebauten Figur kann man in Berlin, in den Straßenkämpfen und in der Story einen fertigen Helden spielen: Viktoria, Nyra (`elfe`), Balduin Bär (`baer`), Gräfin Nox (`vampir`), Ignaz Glut (`drache`) und Kai 9 (`cyborg`). Alle sind erfunden.
+Statt der selbst gebauten Figur kann man in Berlin, in den Straßenkämpfen und in der Story einen fertigen Helden spielen. Es gibt drei Arten, die Auswahl schreibt sie über jede Karte: Fantasy mit Viktoria, Nyra (`elfe`), Balduin Bär (`baer`), Gräfin Nox (`vampir`) und Ignaz Glut (`drache`), Cyber mit Kai 9 (`cyborg`) und den Zirkus, siehe [Die Zirkusfiguren](#die-zirkusfiguren). Wer im Spiel ist, sagt `HEROES` in `heroes/index.ts`. Alle sind erfunden.
 
 * **Eintrag:** `src/game/characters/heroes/<id>.ts` mit Werten (Summe `STAT_BUDGET`), drei Fähigkeiten, Schlussangriff, Haltung und Gesten.
 * **Im Spiel** bleibt es die eigene Figur: `avatarConfig` gibt jedem Helden die Kennung `storyhero`, damit Story, Straßen und Filme ihn finden. Der Spielstand merkt sich nur `hero`; die selbst gebaute Figur bleibt daneben erhalten, unbekannte Namen werden übergangen.
@@ -169,7 +169,7 @@ Statt der selbst gebauten Figur kann man in Berlin, in den Straßenkämpfen und 
 | Gesicht | Formen `angry`, `pain`, `smile`, `blink`, `open`; ohne `blink` und `open` geht es nicht |
 | Material | Farbe, Relief, Metall und Rauheit, Leuchten bis Stärke 4. Alpha `MASK` für Haar und Federn, `BLEND` nur für Brauen und Wimpern. Kein Glas, kein Klarlack, kein Schillern. Metall mit Rauheit 0,18 bis 0,5, sonst wird es nachts schwarz |
 | Hände | fünf Finger, damit Fäuste und Gesten stimmen; Krallen dürfen darauf sitzen |
-| Größe | höchstens 45.000 Dreiecke, Bilder bis 1024 × 1024 (die Haut 2048), 3 MB je Datei und 18 MB zusammen |
+| Größe | höchstens 45.000 Dreiecke, Bilder bis 1024 × 1024 (die Haut 2048), 3 MB je Datei; alle Helden zusammen samt ihren Bildern für die Auswahl 26 MB (`content.test.ts`) |
 
 ### Von der Beschreibung zur Datei
 
@@ -179,7 +179,26 @@ Statt der selbst gebauten Figur kann man in Berlin, in den Straßenkämpfen und 
 4. `npm run assets:figures -- <id>` rechnet Detailstufen und Körpermaße hinein. Ohne diesen Schritt schlägt der Test fehl.
 5. In `tools/studio.html` ansehen, dann `npm test`: `heroes.test.ts` prüft Werte, Vertrag, Sohlen und Hände.
 
-**Noch ein Held:** Eintrag schreiben und in `HEROES` (`heroes/index.ts`) aufnehmen, die fünf Schritte gehen, mit `npm run assets:previews -- hero_<id>` das Bild für die Auswahl aufnehmen, Herkunft in [ASSET_REGISTER.md](ASSET_REGISTER.md) eintragen. Teile unter CC BY gehören zusätzlich in `public/assets/heroes/CREDITS.txt`.
+**Noch ein Held:** Eintrag schreiben und in `HEROES` (`heroes/index.ts`) aufnehmen, die fünf Schritte gehen, mit `npm run assets:previews -- hero_<id>` das Bild für die Auswahl aufnehmen, Herkunft in [ASSET_REGISTER.md](ASSET_REGISTER.md) eintragen. Teile unter CC BY gehören zusätzlich in `public/assets/heroes/CREDITS.txt`. Die Auswahl ist für elf Helden und die eigene Figur eingerichtet, also für zwölf Karten; eine dreizehnte braucht in `src/components/heroes/heroes.css` eine dritte Reihe, und die Summe aller Helden in `content.test.ts` wächst mit.
+
+### Die Zirkusfiguren
+
+Die dritte Art neben Fantasy und Cyber ist der politische Zirkus. Im Eintrag steht dafür `circus: true` und `fantasy: false`, die Auswahl schreibt dann „Zirkus“ über die Karte.
+
+Es sind erfundene Typen, keine wirklichen Personen: Gemeint ist immer eine Rolle im Betrieb, nie ein Mensch, und keine der Figuren darf einem ähnlich sehen. Zu den Regeln für alle Figuren (kein Krieg, keine Kriegswaffen, Slapstick ohne Blut) kommen für sie diese:
+
+* **Keine Uniform** und nichts, was wie eine aussieht: keine Schulterstücke, keine Orden, keine Tressen.
+* **Kein Gruß:** keine Armhaltung, die man für einen verbotenen Gruß halten könnte, also nie ein gestreckt erhobener Arm.
+* **Nichts zum Fürchten:** freundliche, alberne Zirkusleute, kein Horrorclown.
+* **Keine Partei** wird genannt, weder im Namen noch in Spruch, Beschreibung oder Angriff.
+
+Entworfen wurden fünf; im Spiel sind die, die in `HEROES` stehen. Der Witz steckt jeweils in Name, Spruch und den Namen der Angriffe:
+
+* **Fanny Farbenspiel** (`farbenspiel`), Harlekin der Koalitionen: Ihr Kostüm trägt Rot, Gelb und Grün auf einmal und knirscht an jeder Naht, der schwarze Flicken für das nächste Bündnis ist schon angenäht; die Angriffe gehen den Weg einer Koalition von der Sondierung über den Koalitionsbruch bis zur Neuwahl.
+* **Pierrot Sprechzettel** (`sprechzettel`), Regierungssprecher als Pantomime: Er sagt nichts, aber das ausführlich und vom Zettel („Kein Kommentar“, „Sprachregelung“, „Dementi“), und am Ende steht ein Hintergrundgespräch, aus dem niemand zitieren darf.
+* **Direktor Drehtür** (`drehtuer`), Zirkusdirektor mit besten Kontakten: Er wechselt zwischen Ausschuss und Aufsichtsrat wie durch eine Drehtür; „Karenzzeit“ heißt die Wartefrist vor dem neuen Posten, „Nebeneinkunft“, was dabei abfällt.
+* **Lutz Luftikus** (`luftikus`), Ballonclown im Dauerwahlkampf: An jedem Ballon hängt ein Versprechen („Wahlgeschenk“, „Luftnummer“, „Heiße Luft“), und beim Kassensturz nach der Wahl ist die Luft raus.
+* **Marionetta Linientreu** (`linientreu`), Marionette aus der dritten Reihe: die Hinterbänklerin, die abstimmt, wie man sie hält („Fraktionszwang“, „Hammelsprung“), obwohl sie die Fäden längst durchgeschnitten hat; ihr Schlussangriff ist die „Gewissensfrage“.
 
 ## Neue Figur oder Ersatz eines Abbilds
 

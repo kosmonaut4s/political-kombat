@@ -112,7 +112,7 @@ export function StoryEditor() {
         {(!ready || busy || failed) && <div className="se-status" role="status">
           {failed ? <><p>{t('Die 3D-Vorschau ist nicht verfügbar.')}</p><button type="button" className="btn" onClick={() => { setFailed(false); setReady(false); setSettled(''); setClose(false); setRetry((i) => i + 1); }}>{t('Erneut versuchen')}</button></> : <span className="label">{t('Figur wird geladen …')}</span>}
         </div>}
-        <div className="se-stage-caption"><span className="label">{t('Spielbare Hauptfigur')}</span><strong className="title">{avatarName(avatar)}</strong></div>
+        <div className="se-stage-caption"><span className="label">{t('Spielbare Hauptfigur')}</span>{/* a word of nine letters still fits into the line at full size; one of more than fifteen would get too small to read and is broken instead */}<strong className="title" style={{ '--fit': Math.max(0.6, Math.min(1, 9 / Math.max(...avatarName(avatar).split(' ').map((w) => w.length)))) } as CSSProperties}>{avatarName(avatar)}</strong></div>
         <div className="se-orbit" role="group" aria-label={t('3D-Vorschau')}>
           <span className="label">{t('Ziehen zum Drehen')}</span>
           <button type="button" className="se-orbit-arrow" disabled={!ready || failed} aria-label={t('Nach links drehen')} onClick={() => view.current?.rotate(-45)}>↶</button>

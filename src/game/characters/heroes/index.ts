@@ -2,7 +2,12 @@ import type { CharacterConfig } from '../types';
 import { baer } from './baer';
 import { cyborg } from './cyborg';
 import { drache } from './drache';
+import { drehtuer } from './drehtuer';
 import { elfe } from './elfe';
+import { farbenspiel } from './farbenspiel';
+import { linientreu } from './linientreu';
+import { luftikus } from './luftikus';
+import { sprechzettel } from './sprechzettel';
 import { vampir } from './vampir';
 import { viktoria } from './viktoria';
 import type { Hero } from './types';
@@ -10,7 +15,7 @@ import type { Hero } from './types';
 export type { Hero } from './types';
 
 /** The finished heroes one can be instead of a figure of one's own making, in the order of the choice. */
-export const HEROES: readonly Hero[] = [viktoria, elfe, baer, vampir, drache, cyborg];
+export const HEROES: readonly Hero[] = [viktoria, elfe, baer, vampir, drache, cyborg, drehtuer, luftikus, sprechzettel, farbenspiel, linientreu];
 
 export const heroConfig = (h: Hero): CharacterConfig => ({
   id: h.id, name: h.name, shortName: h.name, alias: h.name, tagline: h.tagline, style: h.style, description: h.description, accent: h.accent, accent2: h.accent2,

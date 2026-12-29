@@ -21,6 +21,8 @@ function robot(fine: boolean): BufferGeometry {
 
 /** Metres a second, metres from which it wants to see who that is, seconds it looks and seconds it has had enough of it, and where it is forgotten. */
 const PACE = 0.95, GREET = 2.7, STARE = 2.9, BORED = 14, LOST = 66;
+/** Metres around a fight on the pavement that they leave free: one that rolls between the camera and the two hides them with its flag. */
+export const CLEAR = 16;
 interface Robot { x: number; y: number; z: number; yaw: number; to: number; /** metres until it looks for a new way */ way: number; speed: number; tilt: number; mood: number; stare: number; bored: number; gone: number; there: boolean }
 const nearest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -32,12 +34,12 @@ export class Robots {
 
   /** How far it could go in a direction, up to six metres. */
   private room(t: Terrain, x: number, z: number, a: number): number { let d = 0; while (d < 6 && t.free(x + Math.sin(a) * (d + 0.75), z + Math.cos(a) * (d + 0.75), 0.55)) d += 0.75; return d; }
-  update(dt: number, t: Terrain, px: number, pz: number) {
-    const r = this.rng;
+  update(dt: number, t: Terrain, px: number, pz: number, fight?: { x: number; z: number } | null) {
+    const r = this.rng, off = (x: number, z: number) => !fight || Math.hypot(x - fight.x, z - fight.z) > CLEAR;
     for (const b of this.all) {
       const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
-      if (!b.there || d > LOST) {
-        const a = r.next() * 6.283, far = (b.there ? 28 : 9) + r.next() * 24, x = px + Math.sin(a) * far, z = pz + Math.cos(a) * far, y = t.free(x, z, 0.9) ? t.height(x, z) : null;
+      if (!b.there || d > LOST || !off(b.x, b.z)) {
+        const a = r.next() * 6.283, far = (b.there ? 28 : 9) + r.next() * 24, x = px + Math.sin(a) * far, z = pz + Math.cos(a) * far, y = t.free(x, z, 0.9) && off(x, z) ? t.height(x, z) : null;
         b.there = y !== null; if (y !== null) Object.assign(b, { x, y, z, way: 0, stare: 0, bored: 0, speed: 0, yaw: r.next() * 6.283 });
         continue;
       }
@@ -45,12 +47,13 @@ export class Robots {
       b.bored -= dt; const look = b.stare > 0;
       if (!look && b.way <= 0) {
         // straight on if that is possible, or else the way that turns least; around whoever stands before it
-        let best = 0, most = -1; for (let i = 0; i < 9; i++) { const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.62 + (r.next() - 0.5) * 0.3, a = b.yaw + turn, far = this.room(t, b.x, b.z, a), blocked = d < 4 && Math.cos(a - Math.atan2(dx, dz)) > 0.75 ? 5 : 0, v = far - Math.abs(turn) * 1.1 - blocked; if (v > most) { most = v; best = a; b.way = Math.max(0.4, far * 0.8); } }
+        let best = 0, most = -1; for (let i = 0; i < 9; i++) { const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.62 + (r.next() - 0.5) * 0.3, a = b.yaw + turn, far = this.room(t, b.x, b.z, a), blocked = (d < 4 && Math.cos(a - Math.atan2(dx, dz)) > 0.75 ? 5 : 0) + (off(b.x + Math.sin(a) * 3, b.z + Math.cos(a) * 3) ? 0 : 9), v = far - Math.abs(turn) * 1.1 - blocked; if (v > most) { most = v; best = a; b.way = Math.max(0.4, far * 0.8); } }
         b.to = best;
       }
       const turn = nearest(b.to - b.yaw); b.yaw += Math.sign(turn) * Math.min(Math.abs(turn), dt * 2.2);
       const go = look || Math.abs(turn) > 0.5 || (d < 0.95 && Math.cos(b.yaw - Math.atan2(dx, dz)) > 0.3) ? 0 : PACE; b.speed += (go - b.speed) * Math.min(1, dt * 5); const step = b.speed * dt; b.way -= Math.max(step, look ? 0 : dt * 0.06); b.gone += step;
-      b.x += Math.sin(b.yaw) * step; b.z += Math.cos(b.yaw) * step; b.y = t.height(b.x, b.z) ?? b.y;
+      // at the edge of a fight it stops and looks for another way
+      const nx = b.x + Math.sin(b.yaw) * step, nz = b.z + Math.cos(b.yaw) * step; if (off(nx, nz)) { b.x = nx; b.z = nz; b.y = t.height(nx, nz) ?? b.y; } else b.way = 0;
       b.tilt += ((look && Math.abs(turn) < 0.6 ? 0.34 : 0) - b.tilt) * Math.min(1, dt * 5); b.mood += ((look ? 1 : 0) - b.mood) * Math.min(1, dt * 7);
     }
   }

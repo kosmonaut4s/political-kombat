@@ -1,0 +1,12 @@
+{
+  "macro": {"gender": 1, "age": 0.6, "muscle": 0.4, "weight": 0.82, "height": 0.47, "proportions": 0.45},
+  "detail": {
+    "head/head-fat": 0.5, "head/head-oval": 0.3, "head/head-scale-horiz": 0.3,
+    "cheek/cheek-volume": 0.7, "cheek/cheek-bones": 0.3,
+    "mouth/mouth-angles": 0.45, "mouth/mouth-scale-horiz": 0.5, "mouth/mouth-lowerlip-volume": 0.3,
+    "nose/nose-scale-horiz": 0.3, "chin/chin-width": 0.4, "ears/ear-scale": 0.5,
+    "eyes/eye-scale": 0.35, "eyebrows/eyebrows-trans": 0.4,
+    "neck/neck-scale-horiz": 0.3, "torso/torso-scale-depth": 0.35
+  },
+  "eyebrows": "eyebrow001", "skin": "middleage_caucasian_male", "eyes": "blue", "parts": []
+}

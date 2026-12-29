@@ -90,8 +90,8 @@ export function startMenuNav() {
     if (m !== held) { since = now; repeat = 0; }
     held = m;
     if (m) { if (padId) noteGamepad(padId); if (!root.hasAttribute(PAD)) root.setAttribute(PAD, ''); }
-    // a field of the settings that waits for a button takes it for itself
-    if (!enabled || (m && document.querySelector('[data-capture]'))) return;
+    // a field of the settings that waits for a button takes it for itself. A field for text does not: it only keeps the arrow keys, and nobody types with a controller
+    if (!enabled || (m && document.querySelector('button[data-capture]'))) return;
     let el = document.activeElement as HTMLElement | null;
     if (el === document.body) el = null;
     if (!el && root.hasAttribute(PAD)) {

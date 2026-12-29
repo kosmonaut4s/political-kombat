@@ -22,8 +22,12 @@ export function reported(page: Page) {
   page.on('request', (r) => { const sent = r.url().endsWith('/stats') && r.postData(); if (sent && sent.includes('"fight"')) fights.push(sent); });
   return fights;
 }
-/** Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there; `first`: nobody has been to Berlin yet, so its films are shown. */
-export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean } = { path: '', shows: 'title' }) {
+/**
+ * Opens the game with low graphics (software rendering) and fails on any uncaught error. `at`: another screen than the title, and what is to be seen there;
+ * `first`: nobody has been to Berlin yet, so its films are shown; `solved`: all ten chapters of the story are done, which opens Berlin. Whoever begins in
+ * the city has done so unless it says otherwise; the test area is open to everybody.
+ */
+export async function open(page: Page, settings: Record<string, unknown> = {}, at: { path: string; shows: string; first?: boolean; solved?: boolean } = { path: '', shows: 'title' }) {
   const errors: string[] = [];
   await server(page);
   page.on('pageerror', (e) => { errors.push(e.message); console.log(`[browser] ${e.stack ?? e.message}`); });
@@ -33,6 +37,7 @@ export async function open(page: Page, settings: Record<string, unknown> = {}, a
   // Scene-only tests use a profile that has already finished the first-entry editor, and nobody is asked in front of Berlin who they want to be.
   await page.addInitScript((entered) => { if (!localStorage.getItem('political-kombat/story-avatar/1')) localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered, chosen: true })); }, at.shows === 'story');
   if (!at.first) await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/scenes/1')) localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); });
+  if (at.solved ?? at.path === '#/berlin') await page.addInitScript(() => { if (!localStorage.getItem('political-kombat/progress/1')) localStorage.setItem('political-kombat/progress/1', '{"story":10}'); });
   await page.goto(`./?debug${at.path}`);
   await expect(page.getByTestId(at.shows)).toBeVisible();
   return errors;

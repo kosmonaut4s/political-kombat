@@ -11,7 +11,8 @@ test('a first visit asks who one is while the city loads, and remembers it', asy
   // nobody has ever chosen; what is saved later stays
   await page.addInitScript(() => { const key = 'political-kombat/story-avatar/1'; if (!localStorage.getItem(key)) localStorage.setItem(key, '{}'); });
   const errors = await open(page, {}, BERLIN);
-  await expect(pick(page)).toBeVisible(slow); await expect(page.locator('.hero')).toHaveCount(7);
+  // the six of fantasy and cyber, those of the circus that were kept, and at the end the figure of one's own making
+  await expect(pick(page)).toBeVisible(slow); expect(await page.locator('.hero').count()).toBeGreaterThan(7); await expect(page.locator('.hero').last()).toHaveAttribute('data-hero', 'own');
   await expect(card(page, 'viktoria')).toBeFocused(); await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'loading');
   await card(page, 'drache').click(); await expect(page.getByTestId('hero-about')).toContainText('Ignaz Glut');
   await page.getByTestId('hero-agree').click(); await expect(pick(page)).toHaveCount(0); await live(page);
@@ -26,12 +27,13 @@ test('somebody else goes on from the same place, without another city', async ({
   await live(page); await expect(pick(page)).toHaveCount(0);
   await page.evaluate(() => { (window as unknown as { __world: World }).__world.same = true; });
   const before = await walks(page); expect(before.model).toMatch(/^assets\/story\//);
-  // Escape closes the choice and not the city, and changes nothing
-  await page.keyboard.press('KeyC'); await expect(card(page, 'own')).toBeFocused(); await page.keyboard.press('ArrowLeft'); await expect(card(page, 'cyborg')).toHaveAttribute('aria-pressed', 'true');
+  // Escape closes the choice and not the city, and changes nothing. Whoever was added last stands left of the figure of one's own making
+  await page.keyboard.press('KeyC'); await expect(card(page, 'own')).toBeFocused(); const last = (await page.locator('.hero:nth-last-child(2)').getAttribute('data-hero'))!;
+  await page.keyboard.press('ArrowLeft'); await expect(card(page, last)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape'); await expect(pick(page)).toHaveCount(0); await live(page); expect(await walks(page)).toEqual(before);
   await page.getByTestId('world-figure').click(); await expect(card(page, 'own')).toBeFocused();
-  await page.keyboard.press('ArrowLeft'); await expect(card(page, 'cyborg')).toBeFocused(); await page.keyboard.press('Enter');
-  await expect(pick(page)).toHaveCount(0, slow); expect(await walks(page)).toEqual({ ...before, model: 'assets/heroes/cyborg.glb' });
+  await page.keyboard.press('ArrowLeft'); await expect(card(page, last)).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(pick(page)).toHaveCount(0, slow); expect(await walks(page)).toEqual({ ...before, model: `assets/heroes/${last}.glb` });
   expect(errors).toEqual([]);
 });
 

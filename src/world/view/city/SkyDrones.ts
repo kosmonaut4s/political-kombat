@@ -86,10 +86,12 @@ function shape(fine: boolean): BufferGeometry {
   if (fine) for (const [who, r, [x, y, z], [, ty, tz]] of [[LARGE, 0.021, [0.7, 0.035, 0], [0, 0.06, -0.43]], [FILM, 0.009, [0.2, 0.002, 0.165], [0, 0.02, -0.156]]] as [number, number, P3, P3][]) {
     put(PART.red, who, new SphereGeometry(r, 6, 4).translate(x, y, z)); put(PART.green, who, new SphereGeometry(r, 6, 4).translate(-x, y, z)); put(PART.white, who, new SphereGeometry(r, 6, 4).translate(0, ty, tz));
   }
+  const solid = out.reduce((n, g) => n + (g.index ?? g.attributes.position).count, 0);
   put(PART.news, SIGN, new PlaneGeometry(1.6, 0.43).rotateY(Math.PI / 2).translate(0, -0.525, 0));
   for (const [i, [x, y, z]] of SIX.entries()) put(PART.disc, LARGE, disc([x, y + 0.066, z], 0.328, i));
   for (const [i, [x, y, z]] of FOUR.entries()) put(PART.disc, FILM, disc([x, y + 0.031, z], 0.124, i));
-  return merged(out);
+  const all = merged(out); all.addGroup(0, solid, 0); all.addGroup(solid, all.attributes.position.count - solid, 1);
+  return all;
 }
 
 /** Three firms that carry parcels, one that films, and what is written in light. One row each. */
@@ -151,12 +153,12 @@ void main() {
   if ( vPart == DISC ) {
     float r = length( vL.xy ); if ( r > 1.0 ) discard;
     // two blades that nobody can see: bright along the front edge, with a trace behind it. The slower pattern against it is what a camera makes of them.
-    float way = mod( vL.z + 0.5, 2.0 ) < 1.0 ? 1.0 : -1.0, a = atan( vL.y, vL.x ) / 3.14159 * way, t = 1.0 - fract( a - uTime * 5.3 - seed * 7.0 - vL.z * 0.37 );
+    float way = mod( vL.z + 0.5, 2.0 ) < 1.0 ? 1.0 : -1.0, a = atan( vL.y, vL.x ) / 3.14159 * way, t = 1.0 - fract( a - uTime * 8.7 - seed * 7.0 - vL.z * 0.37 );
     float blade = exp( - t * 6.0 ) * smoothstep( 0.0, 0.07, t ) * ( 1.0 - quiet ), ghost = mix( 0.5 + 0.5 * cos( ( a + uTime * 0.9 + vL.z * 0.21 ) * 6.2832 ), 0.4, quiet );
     float chord = smoothstep( 0.1, 0.3, r ) * ( 1.0 - smoothstep( 0.93, 1.0, r ) ) * mix( 1.0, 0.45, r ), up = abs( v.y ), thick = min( 2.0, 1.0 / max( 0.2, up ) );
     // lamps below and the moon show in the blades where these stand across the look: two fixed beams of light, as on a record
-    vec3 lit = ( vec3( 0.07, 0.09, 0.17 ) + uHaze * 0.9 + vBelow * 0.35 ) * mix( 1.0, 0.45, smoothstep( 10.0, 60.0, far ) ); float beam = pow( abs( dot( normalize( vN ), normalize( vec3( v.x, 0.0, v.z ) + 1e-4 ) ) ), 14.0 ), tip = exp( - ( r - 0.955 ) * ( r - 0.955 ) * 2600.0 );
-    vec3 light = lit * chord * ( 0.04 + 1.45 * blade + 0.13 * ghost + 0.42 * beam ) * thick + lit * tip * ( 0.2 + 0.35 * ghost ); float veil = min( 0.7, chord * ( 0.05 + 0.3 * blade + 0.05 * ghost ) * thick );
+    vec3 lit = ( vec3( 0.07, 0.09, 0.17 ) + uHaze * 0.9 + vBelow * 0.35 ) * mix( 1.0, 0.7, smoothstep( 10.0, 60.0, far ) ); float beam = pow( abs( dot( normalize( vN ), normalize( vec3( v.x, 0.0, v.z ) + 1e-4 ) ) ), 14.0 ), tip = exp( - ( r - 0.955 ) * ( r - 0.955 ) * 2600.0 );
+    vec3 light = lit * chord * ( 0.02 + 1.1 * blade + 0.05 * ghost + 0.22 * beam ) * thick + lit * tip * ( 0.06 + 0.2 * ghost ); float veil = min( 0.7, chord * ( 0.05 + 0.3 * blade + 0.05 * ghost ) * thick );
     gl_FragColor = vec4( light * clear, veil * clear ); return;
   }
   if ( vPart == NEWS ) {
@@ -184,7 +186,7 @@ void main() {
     // cardboard with adhesive tape, two straps and an address nobody can read
     float strap = max( within( abs( vP.z ), 0.098, 0.128 ), within( abs( vP.x ), -1.0, 0.014 ) * step( 0.5, abs( vL.y ) + abs( vL.z ) ) ), tape = within( abs( vP.x ), -1.0, 0.032 ) * step( 0.5, abs( vL.y ) );
     c = dull * mix( vec3( 0.44, 0.27, 0.12 ) * ( 0.9 + 0.1 * hash( floor( vec2( vP.z + vP.x, vP.y ) * 170.0 ) ) ), vec3( 0.5, 0.36, 0.19 ), tape ); c = mix( c, dull * 0.018 + around( r, 0.5 ) * 0.06, strap );
-    vec2 l = ( vec2( vP.z * sign( vP.x ), vP.y ) - vec2( 0.05, -0.24 ) ) / vec2( 0.11, 0.075 ) + 0.5; if ( abs( vL.x ) > 0.5 && abs( vP.z ) < 0.095 ) { vec2 b = vec2( l.x, l.y ); float paper = within( b.x, 0.0, 1.0 ) * within( b.y, 0.0, 1.0 ), bars = within( b.y, 0.1, 0.5 ) * within( b.x, 0.08, 0.92 ) * step( 0.5, hash( vec2( floor( b.x * 30.0 ), 1.0 ) ) ) + within( b.y, 0.64, 0.7 ) * within( b.x, 0.1, 0.7 ) + within( b.y, 0.78, 0.84 ) * within( b.x, 0.1, 0.55 ); c = mix( c, dull * mix( 0.75, 0.03, min( 1.0, bars ) ), paper ); }
+    vec2 l = ( vec2( vP.z * sign( vP.x ), vP.y ) - vec2( 0.0, -0.293 ) ) / vec2( 0.17, 0.066 ) + 0.5; if ( abs( vL.x ) > 0.5 && abs( vP.z ) < 0.095 ) { vec2 b = vec2( l.x, l.y ); float paper = within( b.x, 0.0, 1.0 ) * within( b.y, 0.0, 1.0 ), bars = within( b.y, 0.1, 0.5 ) * within( b.x, 0.08, 0.92 ) * step( 0.5, hash( vec2( floor( b.x * 30.0 ), 1.0 ) ) ) + within( b.y, 0.64, 0.7 ) * within( b.x, 0.1, 0.7 ) + within( b.y, 0.78, 0.84 ) * within( b.x, 0.1, 0.55 ); c = mix( c, dull * mix( 0.75, 0.03, min( 1.0, bars ) ), paper ); }
     c += around( r, 0.8 ) * 0.25 * rim;
   } else if ( vPart == CARBON ) {
     float weave = 0.5;
@@ -196,7 +198,7 @@ void main() {
     // a bell of metal with the copper showing through its slits
     float turn = atan( vL.x, vL.z ); c = dull * 0.045 + around( r, 0.28 ) * vec3( 0.95, 0.9, 0.85 ) * ( 0.13 + 0.6 * rim );
     if ( ! film ) c = mix( c, dull * vec3( 0.5, 0.17, 0.04 ), within( vP.y, 0.088, 0.112 ) * within( fract( turn * 2.55 ), 0.3, 0.8 ) );
-  } else if ( vPart == GUARD ) c = dull * ( coat * ( film ? 0.03 : 0.3 ) + 0.02 ) + around( r, 0.4 ) * ( 0.06 + 0.5 * rim ) * ( film ? 0.25 : 1.0 );
+  } else if ( vPart == GUARD ) c = dull * ( coat * ( film ? 0.03 : 0.1 ) + 0.02 ) + around( r, 0.4 ) * ( 0.06 + 0.5 * rim ) * ( film ? 0.25 : 1.0 );
   else if ( vPart == HUMP ) {
     c = dull * vec3( 0.04, 0.042, 0.05 ) * ( 1.0 - 0.7 * line( vP.z + 0.13, 0.004 ) ) + around( r, 0.42 ) * ( 0.06 + 0.5 * rim );
     // how much is left in it
@@ -220,14 +222,14 @@ void main() {
   gl_FragColor = vec4( mix( uHaze, c + light * ( 1.0 - uCalm ), clear ), 1.0 );
 }`;
 
-/** Copies of one shape: four numbers for each of `names`, all of them in `data`. */
+/** Copies of one shape: four numbers for each of `names`, all of them in `data`. With a list of looks each group of the shape has its own. */
 export class Copies {
-  readonly mesh: Mesh<InstancedBufferGeometry, Material>; readonly data: Float32Array;
+  readonly mesh: Mesh<InstancedBufferGeometry, Material | Material[]>; readonly data: Float32Array;
   private readonly buffer: InstancedInterleavedBuffer; private readonly each: number;
-  constructor(d: Disposer, from: BufferGeometry, look: Material, names: readonly string[], room: number) {
+  constructor(d: Disposer, from: BufferGeometry, look: Material | Material[], names: readonly string[], room: number) {
     const g = d.add(new InstancedBufferGeometry()); d.add(from); this.each = names.length * 4;
     this.data = new Float32Array(room * this.each); this.buffer = new InstancedInterleavedBuffer(this.data, this.each); this.buffer.setUsage(DynamicDrawUsage);
-    g.index = from.index; for (const [k, a] of Object.entries(from.attributes)) g.setAttribute(k, a);
+    g.index = from.index; g.groups = from.groups; for (const [k, a] of Object.entries(from.attributes)) g.setAttribute(k, a);
     for (const [i, k] of names.entries()) g.setAttribute(k, new InterleavedBufferAttribute(this.buffer, 4, i * 4));
     this.mesh = new Mesh(g, look); this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
@@ -239,19 +241,20 @@ const MOST = 24, NEAR = 130, GROW = 24, CLOSE = 42, FINE = 6;
 /** The bodies of the drones near the camera. Those far away are only lamps, which SkyTraffic draws. */
 export class SkyDrones {
   readonly meshes: Mesh[];
-  private readonly plain: Copies; private readonly fine: Copies; private readonly look: ShaderMaterial; private readonly you = { value: new Vector3() };
+  private readonly plain: Copies; private readonly fine: Copies; private readonly looks: ShaderMaterial[]; private readonly you = { value: new Vector3() };
   private readonly who = new Int32Array(MOST); private readonly far = new Float32Array(MOST); private n = 0; private few = FINE;
 
   constructor(d: Disposer, { uTime, uCalm, uHaze, uGlow }: Shared['uniforms']) {
-    // what is solid and what is seen through are drawn in one go, so the colours are multiplied by how solid they are already
-    this.look = d.add(new ShaderMaterial({ uniforms: { uTime, uCalm, uHaze, uGlow, uStill, uYou: this.you, uSheet: { value: sheet(d) } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { DETAIL: 1 }, side: DoubleSide, transparent: true, forceSinglePass: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
-    const names = ['aAt', 'aGo', 'aLook']; this.plain = new Copies(d, shape(false), this.look, names, MOST); this.fine = new Copies(d, shape(true), this.look, names, FINE);
+    // one shader for what is solid and for what is seen through, so the colours are multiplied by how solid they are already. Rotors and the net of lamps leave no depth: every light behind them that is drawn later would end at their edge.
+    const uniforms = { uTime, uCalm, uHaze, uGlow, uStill, uYou: this.you, uSheet: { value: sheet(d) } };
+    this.looks = [true, false].map((depthWrite) => d.add(new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { DETAIL: 1 }, side: DoubleSide, transparent: true, depthWrite, forceSinglePass: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })));
+    const names = ['aAt', 'aGo', 'aLook']; this.plain = new Copies(d, shape(false), this.looks, names, MOST); this.fine = new Copies(d, shape(true), this.looks, names, FINE);
     this.meshes = [this.plain.mesh, this.fine.mesh]; for (const [i, m] of this.meshes.entries()) m.renderOrder = 14 + i * 0.5;
   }
   quality(q: QualityProfile) {
     this.few = q.id === 'LOW' ? 0 : q.detail ? FINE : 3;
-    if (q.detail === 'DETAIL' in this.look.defines) return;
-    this.look.defines = q.detail ? { DETAIL: 1 } : {}; this.look.needsUpdate = true;
+    if (q.detail === 'DETAIL' in this.looks[0].defines) return;
+    for (const m of this.looks) { m.defines = q.detail ? { DETAIL: 1 } : {}; m.needsUpdate = true; }
   }
   /** Keeps the nearest of all that are offered in one picture, the nearest first. */
   offer(i: number, far: number) {

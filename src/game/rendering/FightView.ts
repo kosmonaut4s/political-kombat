@@ -155,7 +155,7 @@ export class FightView {
     for (const f of fighters) this.preload(f);
   }
 
-  private actor(f: FighterView): Actor { return { at: f.at, def: f.def, accent: f.cfg.accent }; }
+  private actor(f: FighterView): Actor { return { at: f.at, def: f.def, accent: f.cfg.accent, own: 'own' in f.cfg.look }; }
 
   private doubles(f: FighterView): Ghosts | null {
     if (!Object.values(f.def.moves).some((m) => lookOf(m)?.ghosts)) return null;

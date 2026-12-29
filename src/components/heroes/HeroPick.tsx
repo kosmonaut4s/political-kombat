@@ -21,7 +21,7 @@ interface PickProps { /** the id of a hero, none for the figure of one's own mak
 export function HeroPick({ value, onChange, onAgree }: PickProps) {
   const t = useT(), { avatar, picture } = useStoryAvatar(), again = useRef(false), me = avatarConfig({ ...avatar, hero: undefined });
   const all = [
-    ...HEROES.map((h) => ({ id: h.id as string | undefined, kind: h.fantasy ? 'Fantasy' : 'Cyber', face: heroUrl(h.id), title: h.name, line: t(h.tagline), c: heroConfig(h) })),
+    ...HEROES.map((h) => ({ id: h.id as string | undefined, kind: h.circus ? t('Zirkus') : h.fantasy ? 'Fantasy' : 'Cyber', face: heroUrl(h.id), title: h.name, line: t(h.tagline), c: heroConfig(h) })),
     { id: undefined, kind: '', face: picture?.url ?? standInUrl(), title: t('Eigene Figur'), line: me.name, c: { ...me, description: 'Gesicht, Frisur und Kleidung bestimmst du selbst: im Story-Modus unter „Figur bearbeiten“.' } },
   ];
   const { c } = all.find((e) => e.id === value)!;

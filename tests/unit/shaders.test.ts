@@ -53,4 +53,16 @@ describe('shader maths is defined on every graphics driver', () => {
     // the wrong way round for every value: that is no matter of what the names stand for
     expect(known.filter((c) => [0.05, 0.2, 0.5, 0.9].every((v) => edge(c.list[0], v) > edge(c.list[1], v))).map((c) => c.at)).toEqual([]);
   });
+  it('the files of the facade are read here, keep their names apart and have what the frame calls', () => {
+    // their functions all go into the one shader of the houses: a name without the prefix of its file could meet one of another file, and a missing one turns every house black
+    const dir = join('src', 'world', 'view', 'city'), frame = readFileSync(join(dir, 'BuildingsShader.ts'), 'utf8');
+    for (const [file, prefix] of [['Walls', 'wl'], ['Windows', 'wn'], ['Art', 'art'], ['Light', 'lt']]) {
+      const path = join(dir, `Buildings${file}.ts`), s = readFileSync(path, 'utf8'), made = [...s.matchAll(/^\s*(?:void|bool|int|float|vec[234]|mat[234])\s+(\w+)\s*\(/gm)].map((m) => m[1]);
+      expect(files('src'), file).toContain(path);
+      expect(made.filter((n) => !n.startsWith(prefix)), file).toEqual([]);
+      expect([...new Set([...frame.matchAll(new RegExp(`(?<![\\w.])(${prefix}[A-Z]\\w*)\\(`, 'g'))].map((m) => m[1]))].filter((n) => !made.includes(n)), file).toEqual([]);
+      // the houses have nearly as many varyings as a phone allows: the frame hands out what a file needs to know
+      expect([...s.matchAll(/^\s*(?:flat\s+)?(?:varying|attribute)\s+\w+/gm)].map((m) => m[0]), file).toEqual([]);
+    }
+  });
 });

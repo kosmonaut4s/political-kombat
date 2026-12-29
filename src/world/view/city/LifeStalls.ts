@@ -145,7 +145,8 @@ export function makeStalls(d: Disposer, s: Shared, fine: boolean): Stalls {
           float low = 1.0 - smoothstep( 1.0, 1.02, vP.y ), band = smoothstep( 0.93, 0.95, vP.y ) * low, run = vP.x + vP.z, plate = abs( fract( run * 1.25 + 0.5 ) - 0.5 ) * 0.8, fine = clamp( 1.5 - fwidth( vP.y ) * 57.0, 0.0, 1.0 );
           float rib = 0.5 + 0.5 * sin( vP.y * 95.0 ) * fine, seam = ( 1.0 - smoothstep( 0.004, 0.012, plate ) ) * fine, rivet = ( 1.0 - smoothstep( 0.008, 0.014, length( vec2( plate - 0.035, ( fract( vP.y * 5.0 ) - 0.5 ) * 0.2 ) ) ) ) * fine, worn = 0.78 + 0.22 * sin( run * 3.1 + sin( vP.y * 4.7 ) * 2.0 ) * sin( vP.y * 2.3 + run * 1.3 );
           vec3 coat = mix( vec3( 0.05, 0.054, 0.064 ) * ( 1.0 - 0.6 * seam + 0.8 * rivet ), paint( kind ) * 0.32 * ( 0.5 + 0.5 * rib ) + 0.01, low ) * worn;
-          c = coat * warm * 0.8 + lit( coat, n, 1.0 ) + hue( kind ) * ( 2.0 * band + 0.12 * smoothstep( 2.3, 2.7, vP.y ) ) + second( kind ) * 0.22 * exp( - max( vP.y - 0.42, 0.0 ) * 6.0 );
+          // only a little of the night is mirrored: with all of it the walls of the van were one plain light sheet and no dark plates
+          c = coat * warm * 0.8 + lit( coat, n, 0.3 ) + hue( kind ) * ( 2.0 * band + 0.12 * smoothstep( 2.3, 2.7, vP.y ) ) + second( kind ) * 0.22 * exp( - max( vP.y - 0.42, 0.0 ) * 6.0 );
         }
         else if ( k == 13.0 ) { float slice = 0.65 + 0.35 * sin( vP.y * 74.0 + sin( vUv.x * 31.0 ) * 1.4 ); c = vC * slice * ( warm * 0.8 + vec3( 3.4, 0.9, 0.16 ) * max( - m.z, 0.0 ) + 0.12 ); }
         else c = vC * warm * ( k == 12.0 ? 1.25 : 1.0 ) + lit( vC, n, k == 14.0 ? 1.0 : 0.12 ) * ( k == 12.0 ? 0.4 : 1.0 );

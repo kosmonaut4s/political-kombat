@@ -1,0 +1,16 @@
+{
+  "macro": {"gender": 0, "age": 0.5, "muscle": 0.6, "weight": 0.36, "height": 0.53, "proportions": 0.85, "cupsize": 0.36, "firmness": 0.8},
+  "detail": {
+    "head/head-oval": 0.3, "head/head-invertedtriangular": 0.3,
+    "cheek/cheek-bones": 0.5, "cheek/cheek-volume": 0.25,
+    "chin/chin-width": -0.4, "chin/chin-prominent": 0.15,
+    "nose/nose-scale-horiz": -0.3, "nose/nose-point": 0.5, "nose/nose-scale-vert": -0.2, "nose/nose-greek": -0.3,
+    "mouth/mouth-scale-horiz": 0.45, "mouth/mouth-angles": 0.45, "mouth/mouth-upperlip-volume": 0.3, "mouth/mouth-lowerlip-volume": 0.4, "mouth/mouth-cupidsbow": 0.5,
+    "eyes/eye-scale": 0.4, "eyes/eye-corner2": 0.35,
+    "eyebrows/eyebrows-angle": 0.35, "eyebrows/eyebrows-trans": 0.3,
+    "neck/neck-scale-horiz": -0.2, "neck/neck-scale-vert": 0.25,
+    "legs/upperlegs-height": 0.2, "legs/lowerlegs-height": 0.2
+  },
+  "eyebrows": "eyebrow010", "skin": "young_caucasian_female", "eyes": "green",
+  "parts": []
+}
