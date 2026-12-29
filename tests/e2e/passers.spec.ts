@@ -90,11 +90,13 @@ test('Berlin with others: somebody asks for a fight, it is fought, and they leav
   const errors = await berlin(page);
   await expect(page.getByTestId('world-online')).toHaveText('Spieler hier: 2');
   const { x, z } = await page.evaluate(() => { const { x, z } = (window as unknown as Win).__world!.mover; return { x, z }; });
-  say({ t: 'at', all: [[2, x + 1.2, 0, z, 0, 0, 1]] }); say({ t: 'duel', from: 2, say: 'ask' });
+  say({ t: 'at', all: [[2, x + 1.2, 0, z, 0, 0, 1]] });
+  // a question is good for 20 seconds, and a slow machine can need longer than that for one click
+  const ask = () => { if (!duels.length) say({ t: 'duel', from: 2, say: 'ask' }); }, asks = setInterval(ask, 5000); ask();
   await expect(page.getByTestId('world-use')).toContainText('Kampf gegen Gast annehmen');
   await page.getByTestId('world-use').click();
   await expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
-  expect(duels.map((d) => [d.to, d.say])).toEqual([[2, 'yes']]);
+  clearInterval(asks); expect(duels.map((d) => [d.to, d.say])).toEqual([[2, 'yes']]);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __fight?: { state: { frame: number } } }).__fight?.state.frame ?? 0), { timeout: 30_000 }).toBeGreaterThan(30);
   say({ t: 'peer-left' });
   await expect(page.getByRole('alert')).toContainText('Der Kampf zählt nicht.');
