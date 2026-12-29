@@ -12,6 +12,7 @@ export const NEWS: readonly News[] = [
       'Aufträge: Roboter und Passanten brauchen Deine Hilfe. Eilpost, Amtsrallye, Unterschriften und Fundbüro bringen Credits.',
       'Lichtshow auf Stein: Gendarmenmarkt, Unter den Linden und die Ministerien tragen Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Bögen.',
       'Gesten: Mit G oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Alle in der Nähe sehen es.',
+      'Straßenbahn, Wassertaxis und Polizeiboote: Am Alexanderplatz fährt die Ringbahn, auf der Spree und den Kanälen sind Boote unterwegs.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
     ],
     places: [
@@ -23,6 +24,8 @@ export const NEWS: readonly News[] = [
       { id: 'topographie', x: 235, z: 1316, heading: 0.6, title: 'Topographie des Terrors', text: 'Ein Gedenkort: Ist es dort wirklich ruhig, ohne Neon und Musik?' },
       { id: 'konzerthaus', x: 935, z: 625, heading: -1.57, title: 'Konzerthaus', text: 'Auf dem Konzerthaus regnet es Akten. Bei den beiden Domen bleibt es ruhig.' },
       { id: 'zeughaus', x: 1229, z: 205, heading: 3.14, title: 'Zeughaus', text: 'Lichtshow auf der Fassade gegenüber: goldene Risse im Stein.' },
+      { id: 'tram', x: 1910, z: -175, heading: -2.9, title: 'Straßenbahn', text: 'Ring ohne Ende: An der Haltestelle warten, bis die Bahn kommt. Weicht man ihr richtig aus?' },
+      { id: 'boote', x: 640, z: -300, heading: -1, title: 'Boote auf der Spree', text: 'Wassertaxis und die Entenpolizei kommen alle paar Augenblicke vorbei.' },
     ],
   },
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },

@@ -10,15 +10,15 @@ type Name = keyof typeof KIND;
 /** What stands at the kerb. */
 export type Kerb = 'scooter' | 'bike' | 'moto';
 
-/** One file for the cars above the streets and for what stands at the kerb, so it is only read once. */
-let file: Promise<Map<string, BufferGeometry>> | null = null;
-const read = () => (file ??= new GLTFLoader().loadAsync(assetUrl('assets/cars/cars.glb')).then(({ scene }) => { const all = new Map<string, BufferGeometry>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.userData.name ?? o.name, (o as Mesh).geometry); }); return all; })
-  .catch((e: unknown) => { file = null; throw e; }));
+/** One file for the cars above the streets and for what stands at the kerb, and one for the tram and the boats; each is only read once. */
+const files: Partial<Record<'cars' | 'rides', Promise<Map<string, BufferGeometry>>>> = {};
+export const read = (what: 'cars' | 'rides' = 'cars') => (files[what] ??= new GLTFLoader().loadAsync(assetUrl(`assets/cars/${what}.glb`)).then(({ scene }) => { const all = new Map<string, BufferGeometry>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.userData.name ?? o.name, (o as Mesh).geometry); }); return all; })
+  .catch((e: unknown) => { delete files[what]; throw e; }));
 
 /** From millimetres to metres, and only what the shaders of this city ask for. */
-function own(all: Map<string, BufferGeometry>, name: string): BufferGeometry {
+export function own(all: Map<string, BufferGeometry>, name: string): BufferGeometry {
   // the loader takes dots out of names
-  const from = all.get(name) ?? all.get(name.replace('.', '')); if (!from) throw new Error(`cars.glb: ${name}`);
+  const from = all.get(name) ?? all.get(name.replace('.', '')); if (!from) throw new Error(`Modell fehlt: ${name}`);
   const g = new BufferGeometry(), { position: p, normal, color, _info: info } = from.attributes, n = p.count, at = new Float32Array(n * 3), up = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { at.set([p.getX(i) / 1000, p.getY(i) / 1000, p.getZ(i) / 1000], i * 3); up.set([normal.getX(i), normal.getY(i), normal.getZ(i)], i * 3); }
   g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(up, 3)); g.index = from.index!.clone();
@@ -29,7 +29,7 @@ function own(all: Map<string, BufferGeometry>, name: string): BufferGeometry {
 
 /** How far out a body reaches at a height: to the front or back at `u` metres from its middle, or to the sides at `u` metres along it. */
 export type Reach = (way: 'front' | 'back' | 'side', u: number, y: number) => number;
-function reachOf(g: BufferGeometry): Reach {
+export function reachOf(g: BufferGeometry): Reach {
   const p = g.attributes.position, index = g.index!;
   return (way, u, y) => {
     const a = way === 'side' ? 2 : 0, b = way === 'side' ? 0 : 2, sign = way === 'back' ? -1 : 1; let far = 0;

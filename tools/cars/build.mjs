@@ -1,7 +1,8 @@
 /**
  * Step 2 of 2: the shapes, turned into metres and cut down, in one file.
  *
- *   node tools/cars/build.mjs <raw> <work>
+ *   node tools/cars/build.mjs <raw> <work>            cars.glb
+ *   node tools/cars/build.mjs <raw> <work> rides      rides.glb: tram and boats
  *
  * Every body comes near and far. The far one has one colour for each triangle: its three corners point to the same place of the sheet.
  * What stands at the kerb has its colours at its corners.
@@ -10,12 +11,19 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptSimplifier as tool } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 
 await tool.ready;
-const [, , raw, work] = process.argv, SIZE = 1024, STRIP = 32, GLASS = 1, WINDOW = 7, SKIN = 13;
+const [, , raw, work, what = 'cars'] = process.argv, SIZE = 1024, STRIP = 32, GLASS = 1, WINDOW = 7, SKIN = 13;
 /** Metres: wide, high, long. `field` is its place on the sheet; `bend` moves corners before they are scaled. */
 const wings = ([x, y, z]) => [Math.abs(x) > 0.29 ? Math.sign(x) * (0.29 + (Math.abs(x) - 0.29) * 0.2) : x, y, z];
 /** a longer middle, the ends as they were */
 const stretch = ([x, y, z]) => [x, y, z + Math.max(-0.3, Math.min(0.3, z)) * 1.13];
-const LIST = [
+/** What lies below the wheels or beyond the ends of the tram is a piece of track. Its halves meet in the joint, at 0. */
+const half = (side) => ({ file: 'tram', field: 0, from: [0, 0.27, 0], scale: [1.04, 0.86, 1.053], deck: Infinity, end: 10.2, near: 4600, far: 900, drop: /pantograph/, keep: ([, , z], high, end) => high > 0.29 && end < 9.95 && z * side > 0 });
+const LIST = what === 'rides' ? [
+  { name: 'front', ...half(1) }, { name: 'rear', ...half(-1) },
+  { name: 'taxi', file: 'water-taxi-boat', field: 1, size: [2.7, 2.85, 6.8], near: 3800, far: 1000 },
+  // without the mast it fits below the bridges
+  { name: 'police', file: 'police-patrol-boat', field: 2, size: [2.8, 2.85, 6.8], near: 3800, far: 1000, keep: ([, y]) => y < 0.352 },
+] : [
   { name: 'taxi', file: 'autonomous-robotaxi-pod', field: 0, size: [2.2, 2.75, 3.7], far: 1600 },
   { name: 'sedan', file: 'retro-futuristic-hover-car', field: 1, size: [2.04, 1.46, 4.8] },
   { name: 'racer', file: 'futuristic-flying-car', field: 2, size: [2.3, 1.42, 4.5], bend: wings },
@@ -27,14 +35,14 @@ const LIST = [
   { name: 'bike', file: 'electric-bike', size: [0.66, 1.1, 1.75], kerb: 3600 },
   { name: 'moto', file: 'cyberpunk-motorcycle', size: [0.8, 1.15, 2.4], kerb: 3600 },
 ];
-const NEAR = 5500, FAR = 800, PANES = 900, chunks = [], views = [], accessors = [], meshes = []; let at = 0;
+const ROWS = what === 'rides' ? 1 : 2, NEAR = 5500, FAR = 800, PANES = 900, chunks = [], views = [], accessors = [], meshes = []; let at = 0;
 function put(array, type, target, extra = {}) {
   const pad = (4 - (array.byteLength % 4)) % 4, kind = array instanceof Float32Array ? 5126 : array instanceof Uint16Array ? 5123 : array instanceof Uint8Array ? 5121 : array instanceof Int16Array ? 5122 : 5120, wide = { SCALAR: 1, VEC3: 3, VEC4: 4 }[type];
   chunks.push(Buffer.from(array.buffer, array.byteOffset, array.byteLength), Buffer.alloc(pad)); views.push({ buffer: 0, byteOffset: at, byteLength: array.byteLength, target }); at += array.byteLength + pad;
   return accessors.push({ bufferView: views.length - 1, componentType: kind, count: array.length / wide, type, ...extra }) - 1;
 }
 /** All corners of a file with place, light and picture, and its triangles. */
-function load({ file, field, size, bend = (p) => p }) {
+function load({ file, field, size, bend = (p) => p, from = null, scale: by3 = null, drop = null, keep = null }) {
   const b = readFileSync(`${raw}/${file}.glb`), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), bin = b.subarray(28 + n);
   const get = (i) => {
     const a = j.accessors[i], v = j.bufferViews[a.bufferView], wide = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], [bytes, read, by] = { 5126: [4, 'readFloatLE', 1], 5125: [4, 'readUInt32LE', 1], 5123: [2, 'readUInt16LE', 65535], 5121: [1, 'readUInt8', 255] }[a.componentType];
@@ -45,7 +53,7 @@ function load({ file, field, size, bend = (p) => p }) {
   const plain = [...new Set(j.materials.filter((m) => !m.pbrMetallicRoughness?.baseColorTexture).map((m) => m.pbrMetallicRoughness.baseColorFactor.slice(0, 3).join()))].map((s) => s.split(',').map(Number)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]).map(String);
   const pos = [], nor = [], uv = [], tris = [], glass = [];
   for (const node of j.nodes) {
-    if (node.mesh === undefined) continue;
+    if (node.mesh === undefined || drop?.test(node.name)) continue;
     if (node.rotation || node.scale || node.matrix) throw new Error(`${file}: ${node.name} is turned`);
     const t = node.translation ?? [0, 0, 0];
     for (const p of j.meshes[node.mesh].primitives) {
@@ -53,13 +61,14 @@ function load({ file, field, size, bend = (p) => p }) {
       for (let k = 0; k < P.length / 3; k++) {
         pos.push(...bend([P[k * 3] + t[0], P[k * 3 + 1] + t[1], P[k * 3 + 2] + t[2]])); nor.push(N[k * 3], N[k * 3 + 1], N[k * 3 + 2]);
         const [u, v] = own ? [U[k * 2], (U[k * 2 + 1] * (SIZE - STRIP)) / SIZE] : [(plain.indexOf(m.pbrMetallicRoughness.baseColorFactor.slice(0, 3).join()) * 64 + 32) / SIZE, 1 - STRIP / 2 / SIZE];
-        uv.push(...(field === undefined ? [u, v] : [((field % 3) + u) / 3, 1 - (Math.floor(field / 3) + v) / 2]));
+        uv.push(...(field === undefined ? [u, v] : [((field % 3) + u) / 3, 1 - (Math.floor(field / 3) + v) / ROWS]));
       }
-      for (const i of I) (/window_glass/.test(m.name ?? '') ? glass : tris).push(base + i);
+      const to = /window_glass/.test(m.name ?? '') ? glass : tris;
+      for (let k = 0; k < I.length; k += 3) { const t3 = [0, 1, 2].map((c) => base + I[k + c]), mid = [0, 1, 2].map((c) => t3.reduce((a, i) => a + pos[i * 3 + c], 0) / 3); if (!keep || keep(mid, Math.max(...t3.map((i) => pos[i * 3 + 1])), Math.max(...t3.map((i) => Math.abs(pos[i * 3 + 2]))))) to.push(...t3); }
     }
   }
-  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; pos.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
-  const scale = size.map((s, i) => s / (hi[i] - lo[i])), place = Float32Array.from(pos, (v, i) => (v - (i % 3 === 1 ? lo[1] : (lo[i % 3] + hi[i % 3]) / 2)) * scale[i % 3]), light = new Float32Array(nor.length);
+  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (const i of [...tris, ...glass]) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], pos[i * 3 + c]); hi[c] = Math.max(hi[c], pos[i * 3 + c]); }
+  const scale = by3 ?? size.map((s, i) => s / (hi[i] - lo[i])), null3 = from ?? [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], place = Float32Array.from(pos, (v, i) => (v - null3[i % 3]) * scale[i % 3]), light = new Float32Array(nor.length);
   for (let i = 0; i < nor.length; i += 3) { const v = [nor[i] / scale[0], nor[i + 1] / scale[1], nor[i + 2] / scale[2]], l = Math.hypot(...v) || 1; v.forEach((c, k) => { light[i + k] = c / l; }); }
   return { place, light, uv: Float32Array.from(uv), tris: Uint32Array.from(tris), glass: Uint32Array.from(glass) };
 }
@@ -95,9 +104,9 @@ for (const o of LIST) {
     write(o.name, [...list].map((i) => [at3(w.place, i), at3(w.light, i), [...hue[i], 255]]), true); continue;
   }
   // the windows of the bus are lit in the game: which deck it is and how high up in the pane
-  const panes = weld(m, m.glass), span = [0, 1].map((deck) => { const l = [...panes.tris].map((i) => panes.place[i * 3 + 1]).filter((v) => v > 2.15 === !!deck); return [Math.min(...l), Math.max(...l)]; });
-  const glass = [...thin(panes, panes.tris, PANES, panes.light, 3, [0.05, 0.05, 0.05], ['Prune'])].map((i) => { const p = at3(panes.place, i), [a, b] = span[p[1] > 2.15 ? 1 : 0]; // flat panes: the round rim of the model would only flicker
-    const end = Math.abs(p[2]) > 4.75, n = end ? [0, 0, Math.sign(p[2])] : [Math.sign(p[0]), 0, 0]; return [p, n, end ? [GLASS, 0, 0, 0] : [WINDOW, 0, 0, Math.max(0, Math.min(1, (p[1] - a) / (b - a)))]]; });
+  const panes = weld(m, m.glass), span = [0, 1].map((deck) => { const l = [...panes.tris].map((i) => panes.place[i * 3 + 1]).filter((v) => v > (o.deck ?? 2.15) === !!deck); return [Math.min(...l), Math.max(...l)]; });
+  const glass = [...thin(panes, panes.tris, PANES, panes.light, 3, [0.05, 0.05, 0.05], ['Prune'])].map((i) => { const p = at3(panes.place, i), [a, b] = span[p[1] > (o.deck ?? 2.15) ? 1 : 0]; // flat panes: the round rim of the model would only flicker
+    const end = Math.abs(p[2]) > (o.end ?? 4.75), n = end ? [0, 0, Math.sign(p[2])] : [Math.sign(p[0]), 0, 0]; return [p, n, end ? [GLASS, 0, 0, 0] : [WINDOW, 0, 0, Math.max(0, Math.min(1, (p[1] - a) / (b - a)))]]; });
   if (glass.length) console.log('panes', m.glass.length / 3, 'to', glass.length / 3, span.map((s) => s.map((v) => v.toFixed(2)).join('..')).join(' and '));
   const near = thin(m, m.tris, o.near ?? NEAR, looks(m), 5, [0.1, 0.1, 0.1, 0.6, 0.6], ['Prune', 'Permissive']);
   write(`${o.name}.near`, [...[...near].map((i) => [at3(m.place, i), at3(m.light, i), [SKIN, 0, m.uv[i * 2], m.uv[i * 2 + 1]]]), ...glass]);
@@ -113,4 +122,4 @@ for (const o of LIST) {
 }
 const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, extensionsUsed: ['KHR_mesh_quantization'], extensionsRequired: ['KHR_mesh_quantization'], scene: 0, scenes: [{ nodes: meshes.map((_, i) => i) }], nodes: meshes.map((m, i) => ({ name: m.name, mesh: i, scale: [0.001, 0.001, 0.001] })), meshes, accessors, bufferViews: views, buffers: [{ byteLength: at }] })), pad = Buffer.alloc((4 - (json.length % 4)) % 4, 32);
 const head = (n, kind) => { const b = Buffer.alloc(8); b.writeUInt32LE(n, 0); b.write(kind, 4, 'latin1'); return b; }, top = Buffer.alloc(12), total = 28 + json.length + pad.length + at; top.write('glTF', 0); top.writeUInt32LE(2, 4); top.writeUInt32LE(total, 8);
-const out = Buffer.concat([top, head(json.length + pad.length, 'JSON'), json, pad, head(at, 'BIN\0'), ...chunks]); writeFileSync(new URL('../../public/assets/cars/cars.glb', import.meta.url), out); console.log('cars.glb', out.length);
+const out = Buffer.concat([top, head(json.length + pad.length, 'JSON'), json, pad, head(at, 'BIN\0'), ...chunks]); writeFileSync(new URL(`../../public/assets/cars/${what}.glb`, import.meta.url), out); console.log(`${what}.glb`, out.length);

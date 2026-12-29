@@ -7,6 +7,7 @@
 * **Aufträge auf der Straße:** Passanten und Roboter bitten um Hilfe: Eilpost auf Zeit, Amtsrallye durch sieben Tore, acht Unterschriften und das Fundbüro, bei dem nur warm oder kalt hilft. Jeder Auftrag bringt 30 Credits
 * **Lichtshow auf Stein:** Konzerthaus, Zeughaus, Oper, Museen, Ministerien und viele Steinhäuser tragen große Projektionen: Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Fensterbögen
 * **Gesten:** Mit **G** oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Wer in der Nähe ist, sieht es. An Gedenkorten geht nur Leises
+* **Straßenbahn, Wassertaxis und Polizeiboote:** Am Alexanderplatz fährt eine leuchtende Ringbahn mit zwei Haltestellen, auf der Spree und den Kanälen sind zwölf Wassertaxis und die Entenpolizei unterwegs. Alle Spieler sehen dieselben
 * **Neue Töne:** Stadtbrummen, Wind, Regen auf Stein und Laub, Spree und S-Bahn, eigene Motoren mit Vorbeifahrt für jedes Fahrzeug und eine eigene Stimme für jede Figur
 * **Ruhe an Gedenkorten:** An der Topographie des Terrors, in der Rosenstraße, am Gedenkort für Peter Fechter und an den Kirchen im neuen Teil leuchtet, wirbt und kämpft niemand
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben

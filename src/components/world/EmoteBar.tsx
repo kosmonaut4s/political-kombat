@@ -18,7 +18,7 @@ export function EmoteBar({ device, off, onEmote }: { device: Device; /** nothing
   }, [off, open, list, onEmote]);
   return <>
     <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-expanded={shown} aria-label={t('Gesten')} title={t('Gesten')} data-testid="world-emotes" onClick={() => setOpen(!open)}><span aria-hidden="true">👋</span>{device === 'keyboard' && <kbd className="key ml-2">G</kbd>}</button>
-    {shown && <div className="pointer-events-auto flex flex-wrap gap-2 bg-ink/85 p-2" role="group" aria-label={t('Gesten')} data-testid="emotes">
+    {shown && <div className="pointer-events-auto fixed bottom-[calc(var(--safe-b)+4.5rem)] left-1/2 z-10 flex w-max max-w-[92vw] -translate-x-1/2 flex-wrap justify-center gap-2 bg-ink/85 p-2 portrait:bottom-[calc(var(--safe-b)+17rem)]" role="group" aria-label={t('Gesten')} data-testid="emotes">
       {list.map((e, i) => <button key={e.id} type="button" className="label flex items-center gap-1.5 bg-panel px-3 py-2 text-[0.95rem]" data-emote={e.id} aria-label={t(e.name)} onClick={() => { onEmote(e); setOpen(false); }}><span aria-hidden="true">{e.icon}</span><span className="max-lg:hidden">{t(e.name)}</span>{device === 'keyboard' && <kbd className="key">{i + 1}</kbd>}</button>)}
     </div>}
   </>;

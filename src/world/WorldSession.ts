@@ -13,7 +13,7 @@ import type { Play } from '@/game/animation/Animator';
 import { Walker } from './actor/Walker';
 import type { Worn } from './actor/wear';
 import { WorldCamera } from './camera/WorldCamera';
-import { chunkOf, keyOf, type Thing } from './core/chunk';
+import { chunkOf, keyOf, type Solid, type Thing } from './core/chunk';
 import { fly, land, standing } from './core/fly';
 import { Ground } from './core/Ground';
 import { createMover, floor, type Mover, SPEED, STEP_SECONDS } from './core/mover';
@@ -31,6 +31,8 @@ import { calm } from './fight/passerby';
 import { type Cab, DRIVE, type Lent, type Moved, type Moving, type Place, type Ride, type Seat, steer } from './play/seat';
 
 /** The picture of a world: the one of the city, or the plain one of the test area. */
+/** What the sound calls the tram and the boats. */
+const HULLS: Readonly<Record<'tram' | 'taxi' | 'police', Vehicle['kind']>> = { tram: 'tram', taxi: 'watertaxi', police: 'policeboat' };
 export interface View extends Keeper {
   /** what stands in the world is put in here */
   readonly world: Object3D;
@@ -46,8 +48,8 @@ export interface View extends Keeper {
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
-  /** trams and boats, for the sound */
-  readonly vehicles?: readonly Vehicle[];
+  /** tram and boats: what of them is in somebody's way there, and those that are near, the nearest first, for the ear */
+  readonly rides?: { solids(time: number, x: number, z: number): readonly Solid[]; readonly near: readonly { kind: 'tram' | 'taxi' | 'police'; x: number; y: number; z: number; speed: number }[] };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
   readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
   /** others are here as well, and the time is the same for all of them */
@@ -157,7 +159,7 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => view.vehicles ?? [], ride: () => { const { seat } = this; return seat && seat.kind !== 'bench' ? { kind: seat.kind, speed: seat.speed } : null; } });
+    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? [], ride: () => { const { seat } = this; return seat && seat.kind !== 'bench' ? { kind: seat.kind, speed: seat.speed } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.view, this.sound], this.view.sight[gr.quality.id]);
@@ -308,6 +310,7 @@ export class WorldSession {
     if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.seat && !this.cab?.aboard && !this.cab?.film;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
+    this.ground.moving = this.view.rides?.solids(this.day, this.mover.x, this.mover.z) ?? [];
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.cab?.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));

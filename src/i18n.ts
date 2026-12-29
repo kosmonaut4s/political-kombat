@@ -1892,4 +1892,9 @@ const EN: Record<string, string> = {
   "Legende des Bürgeramts": "Legend of the citizens’ office",
   "Gesten: Mit G oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Alle in der Nähe sehen es.": "Gestures: press G or the button 👋 to wave, laugh, dance or show your muscles. Everybody near sees it.",
   "Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.": "New sounds: city hum, wind, rain, the Spree and the S-Bahn, engines of their own for every vehicle and new voices for all figures.",
+  "Straßenbahn, Wassertaxis und Polizeiboote: Am Alexanderplatz fährt die Ringbahn, auf der Spree und den Kanälen sind Boote unterwegs.": "Tram, water taxis and police boats: the ring tram runs at Alexanderplatz, and boats sail the Spree and the canals.",
+  "Straßenbahn": "Tram",
+  "Boote auf der Spree": "Boats on the Spree",
+  "Ring ohne Ende: An der Haltestelle warten, bis die Bahn kommt. Weicht man ihr richtig aus?": "Ring without end: wait at the stop until the tram comes. Does one get out of its way properly?",
+  "Wassertaxis und die Entenpolizei kommen alle paar Augenblicke vorbei.": "Water taxis and the duck police come by every few moments.",
 };

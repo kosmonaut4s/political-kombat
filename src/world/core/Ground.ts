@@ -33,6 +33,8 @@ interface Piece { chunk: Chunk; boxes: Float32Array; net: (number[] | undefined)
 export class Ground {
   private readonly pieces = new Map<string, Piece>();
   private search = 0;
+  /** What drives through the world, with its corners in the world and not in a piece; set anew for every picture. */
+  moving: readonly Solid[] = [];
 
   add(chunk: Chunk): void {
     const boxes = new Float32Array(chunk.solids.length * 4), squares: Piece['net'] = new Array<number[] | undefined>(NET * NET);
@@ -72,6 +74,7 @@ export class Ground {
         if (e.d < r) fn(solids[i], e);
       }
     }
+    for (const s of this.moving) { const e = toRing(s.ring, x, z); if (e.d < r) fn(s, e); }
   }
 
   /** The corner in the world of the piece a solid belongs to, among those within `r`. */

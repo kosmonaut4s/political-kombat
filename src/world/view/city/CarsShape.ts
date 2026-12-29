@@ -6,10 +6,12 @@ import { KIND } from './CarsTraffic';
 /** What a face is made of: the shader paints lamps, seams, windows and strips of light onto it. */
 export const PART = { paint: 0, glass: 1, front: 2, tail: 3, sill: 4, under: 5, jet: 6, window: 7, flag: 8, beacon: 9, tube: 10, taxi: 11, dark: 12, /** the picture of a model */ skin: 13, lamp: 14, rear: 15 } as const;
 /** Pictures on the sheet that is drawn in CarsLook, none is 0. */
-export const CELL = { none: 0, parcel: 1, line: 2, office: 3, taxi: 4, flag: 5, detour: 6, horn: 7, seat: 8, plate: 9 } as const;
+export const CELL = { none: 0, parcel: 1, line: 2, office: 3, taxi: 4, flag: 5, detour: 6, horn: 7, seat: 8, plate: 9, /** on the tram and the boats */ tram: 10, boat: 11, duck: 12 } as const;
 /** Where a car has its lamps: metres from its middle, from its floor and to the sides, in front and behind. */
 export const LAMPS: readonly (readonly [front: number, y: number, x: number, tail: number, y: number, x: number])[] = [
   [1.8, 0.62, 0.72, -1.8, 0.62, 0.78], [2.2, 0.5, 0.42, -2.25, 0.62, 0.55], [2.1, 0.42, 0.34, -2.1, 0.98, 0.5], [2.5, 0.82, 0.82, -2.6, 0.62, 0.92], [3.05, 0.5, 0.42, -3.1, 0.62, 0.55], [2.2, 0.5, 0.8, -2.35, 0.72, 0.8], [5.1, 0.9, 1, -5.2, 0.7, 1.12],
+  // both halves of the tram and the two boats (RidesPlan): what they do not have lies deep in the ground
+  [10.45, 1.13, 0.76, 0, -60, 0], [0, -60, 0, -10.45, 1.13, 0.5], [3.1, 1.75, 0.12, 0, -60, 0], [3.1, 1.75, 0.12, 0, -60, 0],
 ];
 
 /** A cut across a body: metres to the front, then half its width and the height at each edge, from the floor up to the middle of the roof. */
@@ -17,7 +19,7 @@ type Cut = readonly [z: number, ...ring: number[]];
 /** What is on a face: the part, and for a picture its number and the place it covers, from front to back and from bottom to top. */
 type Look = readonly [part: number, cell?: number, z0?: number, z1?: number, y0?: number, y1?: number];
 
-class Shell {
+export class Shell {
   private readonly pos: number[] = []; private readonly info: number[] = [];
   /** Four corners in a row; the side that looks away from `from` is the outer one. */
   quad(c: readonly (readonly [number, number, number])[], from: readonly [number, number, number], info: (x: number, y: number, z: number, i: number) => readonly [number, number, number, number]) {

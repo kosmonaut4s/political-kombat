@@ -37,7 +37,7 @@ function* settle(roads: Roads, lights: readonly number[], seed: number): Generat
 const number = (cx: number, cz: number) => cx * 4096 + cz;
 
 /** Meshes of one shape for many cars, and the numbers that say where they are. */
-class Fleet {
+export class Fleet {
   readonly geometry = new InstancedBufferGeometry(); readonly data: Float32Array; readonly mesh: Mesh; count = 0; near = 0;
   private readonly buffer: InstancedInterleavedBuffer; private lens: PerspectiveCamera | null = null;
   constructor(d: Disposer, shape: BufferGeometry, look: Material, room: number, order: number) {
@@ -57,7 +57,7 @@ class Fleet {
 export class Cars implements Layer {
   private readonly d = new Disposer();
   private readonly root = new Group();
-  private readonly relief: Relief;
+  readonly relief: Relief;
   private readonly fleets: Fleet[] = [];
   private readonly of: Fleet[] = []; /** the same with all triangles, once the models are there */ private readonly fine: Fleet[] = [];
   private readonly lights: Fleet; private readonly mats: Fleet;

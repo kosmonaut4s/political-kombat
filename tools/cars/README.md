@@ -13,8 +13,13 @@
 | E-Scooter | Electric Kick Scooter | mint.gg/free-3d-models/electric-kick-scooter |
 | E-Bike | Electric Bike | mint.gg/free-3d-models/electric-bike |
 | Motorrad | Cyberpunk Motorcycle | mint.gg/free-3d-models/cyberpunk-motorcycle |
+| Straßenbahn | `tram.glb` | grab3d.com, steht in der Datei |
+| Wassertaxi | `water-taxi-boat.glb` | mint.gg, nach dem Erzeuger in der Datei |
+| Polizeiboot (Entenpolizei) | `police-patrol-boat.glb` | mint.gg, nach dem Erzeuger in der Datei |
 
 Geändert: auf Meter gebracht, Flügel des Flugautos gekürzt, Limousine in der Mitte verlängert, Dreiecke verringert, Lack grau gemacht, damit jedes Auto seine eigene Farbe bekommt. Kennzeichen, Schilder, Lampen, Neon und Turbinen baut das Spiel selbst dazu, siehe `extras` in `src/world/view/city/CarsShape.ts`.
+
+Straßenbahn: am Gelenk geteilt, damit sie sich in Kurven biegt; Gleisstück und Stromabnehmer entfernt. Polizeiboot: Mast gekürzt, damit es unter die Brücken passt; Flaggenbild, Emblem und Motorschrift übermalt. Schilder, Lampen und Neon baut `extras` in `src/world/view/city/RidesModel.ts`.
 
 ## Neu bauen
 
@@ -23,4 +28,8 @@ Geändert: auf Meter gebracht, Flügel des Flugautos gekürzt, Limousine in der 
 ```
 python tools/cars/sheet.py <roh> <arbeit>
 node tools/cars/build.mjs <roh> <arbeit>
+python tools/cars/sheet.py <roh> <arbeit> rides
+node tools/cars/build.mjs <roh> <arbeit> rides
 ```
+
+`python tools/cars/ways.py [Ordner für Bilder]` (braucht dazu SciPy) sucht aus den Weltstücken die Wege der Boote und den Ring der Straßenbahn und gibt aus, was in `src/world/city/ways.ts` steht. `tests/unit/rides.test.ts` prüft sie.
