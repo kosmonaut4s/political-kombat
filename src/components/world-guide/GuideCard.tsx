@@ -3,8 +3,9 @@ import { useDevice } from '@/app/device';
 import { HintButton } from '@/components/ui/HintBar';
 import { Card } from '@/components/world-fight/Card';
 import { useT } from '@/hooks/useT';
-import { ENERGY, energyAt, minutesTo, useEnergy } from '@/store/energy';
+import { energyAt, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
+import { pay } from '@/store/economy';
 import { CREDITS, useWallet } from '@/store/wallet';
 import { FILES, HELP, PRICE } from '@/world/guide/guide';
 import { heat, type Job, type JobKind, JOBS } from '@/world/guide/jobs';
@@ -21,14 +22,16 @@ const Face = () => <div className="grid h-[clamp(4rem,22vh,8rem)] w-[clamp(4.5re
 export function GuideCard({ done, onWay, onTaxi, job, onClose }: Props) {
   const t = useT(), keys = useDevice((s) => s.device !== 'touch'), credits = useWallet((s) => s.credits), { found, tips, mark } = useGuide(), charge = useEnergy(), now = Math.max(useNow(), charge.at), much = Math.floor(energyAt(charge, now));
   const [said, setSaid] = useState('Bin gleich da. Nein, bin ich schon. Womit kann ich helfen? Auskunft kostet, so ist das bei Beratern.');
-  const tip = () => { if (useWallet.getState().spend(PRICE.tip)) { setSaid(HELP[tips % HELP.length]); mark({ tips: tips + 1 }); } };
-  const fill = () => { if (useWallet.getState().spend(PRICE.energy)) { charge.fill(); setSaid('Aufgeladen. Bitte nicht alles auf einmal ausgeben, sagt der Rechnungshof.'); } };
+  /** the robot waits for the money; nobody pays twice meanwhile */
+  const [busy, setBusy] = useState(false), sell = async (kind: 'tip' | 'energy', give: () => void) => { if (busy) return; setBusy(true); const why = await pay(kind, PRICE[kind]); setBusy(false); if (why) setSaid(why); else give(); };
+  const tip = () => void sell('tip', () => { setSaid(HELP[tips % HELP.length]); mark({ tips: tips + 1 }); });
+  const fill = () => void sell('energy', () => { charge.fill(); setSaid('Aufgeladen. Bitte nicht alles auf einmal ausgeben, sagt der Rechnungshof.'); });
   const offers = [
     { id: 'job', name: job.kind ? JOBS[job.kind].name : 'Auftrag abbrechen', price: 0, use: job.use },
     { id: 'tip', name: 'Tipp geben', price: PRICE.tip, use: tip }, { id: 'tour', name: 'Stadt zeigen', price: PRICE.tour, use: () => onWay('tour') },
     { id: 'rival', name: done ? 'Alle Gegner besiegt' : 'Zum nächsten Gegner', price: PRICE.rival, use: () => onWay('rival'), off: done }, { id: 'file', name: found.length === FILES.length ? 'Alle Akten gefunden' : 'Zu einer Geheimakte', price: PRICE.file, use: () => onWay('file'), off: found.length === FILES.length },
     { id: 'taxi', name: 'Taxi rufen', price: PRICE.taxi, use: onTaxi },
-    { id: 'energy', name: much >= ENERGY.most ? 'Energie ist voll' : 'Energie auffüllen', price: PRICE.energy, use: fill, off: much >= ENERGY.most },
+    { id: 'energy', name: much >= charge.most ? 'Energie ist voll' : 'Energie auffüllen', price: PRICE.energy, use: fill, off: much >= charge.most },
   ];
   return (
     <Card id="guide" face={<Face />} title="Roboter 0815" onBack={onClose} actions={<button type="button" className="btn" data-sound="back" data-testid="guide-close" onClick={onClose}>{keys && <HintButton hint="back" />}{t('Weitergehen')}</button>} choice={
@@ -37,19 +40,19 @@ export function GuideCard({ done, onWay, onTaxi, job, onClose }: Props) {
       </div>
     }>
       <p className="mt-1 leading-snug" role="status" data-testid="guide-said">{t(said)}</p>
-      <p className="mt-2 text-[0.92rem] text-gold">{t('Du hast {n} Credits. Energie: {e} von {all}.', { n: credits, e: much, all: ENERGY.most })}{much < ENERGY.most && ` ${t('Voll in {n} Minuten.', { n: minutesTo(charge, ENERGY.most, now) })}`}</p>
+      <p className="mt-2 text-[0.92rem] text-gold">{t('Du hast {n} Credits. Energie: {e} von {all}.', { n: credits, e: much, all: charge.most })}{much < charge.most && ` ${t('Voll in {n} Minuten.', { n: minutesTo(charge, charge.most, now) })}`}</p>
       {credits < PRICE.tip && <p className="mt-1 text-[0.92rem]">{t('Kein Geld? Jeder Sieg bringt Credits, auch im Menü unter Fight. Dort kostet ein Kampf keine Energie.')}</p>}
     </Card>
   );
 }
 
-/** What stands in a secret file. */
-export function FileCard({ title, text, win, onClose }: { title: string; text: string; win: number; onClose(): void }) {
+/** What stands in a secret file. `win`: what it has brought, or why nothing. */
+export function FileCard({ title, text, win, onClose }: { title: string; text: string; win: number | string; onClose(): void }) {
   const t = useT(), keys = useDevice((s) => s.device !== 'touch'), found = useGuide((s) => s.found.length);
   return (
     <Card id="secret-file" face={<div className="grid h-[clamp(5rem,26vh,9rem)] w-[clamp(4rem,min(20vh,22vw),7rem)] shrink-0 place-items-center bg-[#b01c29] shadow-[inset_0_0_0_5px_#d23a46]" aria-hidden="true"><b className="label -rotate-12 border-2 border-gold px-1 text-center text-[0.85rem] leading-tight text-gold">{t('Streng geheim')}</b></div>} title={title} onBack={onClose} actions={<button type="button" className="btn btn-red" data-autofocus="" data-testid="file-close" onClick={onClose}>{keys && <HintButton hint="confirm" />}{t('Zu den Akten')}</button>}>
       <p className="mt-1 leading-snug">{t(text)}</p>
-      <p className="label mt-3 text-[0.95rem] text-gold" data-testid="file-win">{t('+{d} Credits · Akten {n} von {all}', { d: win, n: found, all: FILES.length })}</p>
+      <p className="label mt-3 text-[0.95rem] text-gold" data-testid="file-win">{typeof win === 'string' ? `${win} ` : ''}{t(typeof win === 'string' ? 'Akten {n} von {all}' : '+{d} Credits · Akten {n} von {all}', { d: win, n: found, all: FILES.length })}</p>
     </Card>
   );
 }

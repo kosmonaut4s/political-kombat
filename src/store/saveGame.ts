@@ -17,7 +17,7 @@ export type SaveGame = ReturnType<typeof readSave>;
 export const takeSave = (): SaveGame => readSave({ progress: useProgress.getState(), wallet: useWallet.getState(), energy: useEnergy.getState(), scenes: useScenes.getState(), guide: useGuide.getState(), avatar: useStoryAvatar.getState(), style: useStyle.getState().style });
 
 export function putSave(s: SaveGame): void {
-  useProgress.setState(s.progress); useWallet.setState(s.wallet); useEnergy.setState(s.energy); useScenes.setState(s.scenes); useGuide.setState(s.guide);
+  useProgress.setState(s.progress); if (!useWallet.getState().server) useWallet.setState(s.wallet); useEnergy.setState(s.energy); useScenes.setState(s.scenes); useGuide.setState(s.guide);
   const p = sanitizeProfile({ ...s.avatar, picture: useStoryAvatar.getState().picture });
   useStoryAvatar.setState({ ...p, saved: writeJson(AVATAR_KEY, p) });
   if (useStyle.getState().style !== s.style) useStyle.getState().setStyle(s.style);

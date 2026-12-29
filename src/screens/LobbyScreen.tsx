@@ -10,7 +10,7 @@ import type { StoryPreview } from '@/game/rendering/StoryPreview';
 import { useMusic } from '@/hooks/useMusic';
 import { useT } from '@/hooks/useT';
 import { assetUrl } from '@/services/assetUrl';
-import { ENERGY, energyAt, minutesTo, useEnergy } from '@/store/energy';
+import { energyAt, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
 import { useProgress } from '@/store/progress';
 import { useScenes } from '@/store/scenes';
@@ -51,7 +51,7 @@ export function LobbyScreen() {
 
   const rows: readonly (readonly [name: string, value: string, share: number | null, note?: string])[] = [
     ['Gegner besiegt', `${beaten} / ${RIVALS.length}`, beaten / RIVALS.length],
-    ['Energie', `${energy} / ${ENERGY.most}`, energy / ENERGY.most, energy < ENERGY.most ? t('Voll in {n} Minuten', { n: minutesTo(charge, ENERGY.most, now) }) : undefined],
+    ['Energie', `${energy} / ${charge.most}`, energy / charge.most, energy < charge.most ? t('Voll in {n} Minuten', { n: minutesTo(charge, charge.most, now) }) : undefined],
     ['Geheimakten', `${found} / ${FILES.length}`, found / FILES.length],
     ['Orte der Führung', `${shown} / ${BOARDS.length}`, shown / BOARDS.length],
     ['Kapitel der Story', `${chapters} / ${STORY.length}`, chapters / STORY.length],
@@ -80,6 +80,7 @@ export function LobbyScreen() {
             <button type="button" className="btn btn-red" data-autofocus="" autoFocus data-sound="start" data-testid="lobby-start" onClick={() => void go('/berlin')}>{t('Berlin starten')}</button>
             <button type="button" className="btn low:px-4! low:text-[1.05rem]!" onClick={() => void go('/story/figur?lobby')}>{t('Figur ändern')}</button>
             <button type="button" className="btn low:px-4! low:text-[1.05rem]!" onClick={() => void go('/story')}>{t('Kapitel')}</button>
+            <button type="button" className="btn low:px-4! low:text-[1.05rem]!" data-testid="lobby-office" onClick={() => void go('/amt')}>{t('Bürgeramt')}</button>
           </div>
         </section>
       </div>

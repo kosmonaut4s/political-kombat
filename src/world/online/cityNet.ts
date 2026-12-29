@@ -17,7 +17,9 @@ export const actMessage = (a: Act | null): object => { const k = a?.play.attack;
 const SAYS = ['ask', 'no', 'gone', 'version', 'wait'] as const;
 export type Say = typeof SAYS[number];
 export interface Match { t: 'match'; seed: number; side: 0 | 1; /** number of the other one */ foe: number; look: string }
-export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** and what they do in a fight */ acts?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number } | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'act'; from: number; act: Act | null } | { t: 'bout'; from: number; now: Standing | null } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
+/** One has got further with the mission of another player. */
+export interface Progress { t: 'mission'; id: string; state: string; seen: number[]; began?: number; time?: number }
+export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** and what they do in a fight */ acts?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number; /** the server knows profiles, and which of several cities this is */ link?: true; shard?: string } | { t: 'me'; ok: boolean } | Progress | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'act'; from: number; act: Act | null } | { t: 'bout'; from: number; now: Standing | null } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
 
 /** The vehicles that stand about, by the number they have in RIDES. */
@@ -32,12 +34,14 @@ const MOST = 20, num = (v: unknown, most: number): v is number => typeof v === '
 const word = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{0,24}$/.test(v);
 /** What the server says about the city, or null for everything else. Nothing that comes from the network is believed. */
 export function readCity(raw: unknown): CityMessage | null {
-  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown } | null;
+  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown; link?: unknown; shard?: unknown; ok?: unknown; id?: unknown; state?: unknown; seen?: unknown; began?: unknown; time?: unknown } | null;
   try { m = JSON.parse(String(raw)) as typeof m; } catch { return null; }
   if (m?.t === 'city' && id(m.you) && Array.isArray(m.people) && m.people.length <= MOST) {
     const people = m.people as Partial<Fellow>[];
-    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(m.acts === 1 ? { acts: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}) } : null;
+    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(m.acts === 1 ? { acts: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}), ...(m.link === 1 ? { link: true as const } : {}), ...(typeof m.shard === 'string' && /^B\d{1,3}$/.test(m.shard) ? { shard: m.shard } : {}) } : null;
   }
+  if (m?.t === 'me') return { t: 'me', ok: m.ok === true };
+  if (m?.t === 'mission') return typeof m.id === 'string' && m.id.length <= 60 && typeof m.state === 'string' && /^[A-Z_]{3,20}$/.test(m.state) && Array.isArray(m.seen) && m.seen.length <= 10 && m.seen.every((v) => v === 0 || v === 1) ? { t: 'mission', id: m.id, state: m.state, seen: m.seen as number[], ...(num(m.began, 1e15) && { began: m.began }), ...(num(m.time, 1e15) && { time: m.time }) } : null;
   if (m?.t === 'at' && Array.isArray(m.all) && m.all.length <= MOST) {
     const all = m.all as unknown[][];
     if (!all.every((a) => Array.isArray(a) && id(a[0]) && num(a[1], 5000) && num(a[2], 5000) && num(a[3], 5000) && num(a[4], 7) && num(a[5], 200) && (a[6] === 0 || a[6] === 1))) return null;
@@ -120,15 +124,28 @@ export class CityLink {
   private wait = AGAIN;
   private gone = false;
   private me: Card;
-  constructor(private readonly url: string, me: Card, private readonly on: (m: CityMessage | null) => void) { this.me = me; this.open(); }
+  /** the city one was in, to come back there; and whether this server knows profiles: an older one takes `me` for a mistake */
+  private shard: string | null = null; private knows = false;
+  /** `token`: the login of the player's profile, which only the server gets */
+  constructor(private readonly url: string, me: Card, private readonly on: (m: CityMessage | null) => void, private token: string | null = null) { this.me = me; this.open(); }
   private open() {
     const ws = this.ws = new WebSocket(this.url);
-    ws.onopen = () => this.enter();
-    ws.onmessage = (e) => { const m = readCity(e.data); if (m && !this.gone) { this.wait = AGAIN; this.on(m); } };
+    this.knows = false;
+    ws.onopen = () => this.enter(this.shard ? { shard: this.shard } : {});
+    ws.onmessage = (e) => {
+      const m = readCity(e.data); if (!m || this.gone) return;
+      this.wait = AGAIN;
+      if (m.t === 'city') { this.shard = m.shard ?? null; if (m.link && !this.knows) { this.knows = true; if (this.token) this.send({ t: 'me', token: this.token }); } }
+      this.on(m);
+    };
     ws.onclose = () => { if (this.gone) return; this.on(null); this.timer = window.setTimeout(() => this.open(), this.wait); this.wait = Math.min(this.wait * 2, LATEST); };
   }
   send(m: object) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
-  private enter() { this.send({ t: 'city', protocol: PROTOCOL, ...this.me }); }
+  private enter(wish: { shard?: string; friend?: string } = {}) { this.send({ t: 'city', protocol: PROTOCOL, ...this.me, ...wish }); }
+  /** After a login or a logout. */
+  sign(token: string | null) { if (token === this.token) return; this.token = token; if (this.knows) this.send({ t: 'me', token }); }
+  /** Into the city in which somebody with this nickname is; false where nobody can be found by name. */
+  follow(friend: string): boolean { if (!this.knows || !this.token) return false; this.enter({ friend }); return true; }
   /** Goes on as somebody else. */
   dress(me: Card) { this.me = me; this.enter(); }
   move({ x, y, z, heading, speed, grounded, ride }: At) {

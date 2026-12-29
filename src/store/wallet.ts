@@ -11,6 +11,8 @@ export const sanitizeWallet = (raw: unknown): { credits: number } => ({ credits:
 
 interface WalletStore {
   credits: number;
+  /** The number is the balance on the server (store/economy.ts): nothing here changes it then. */
+  server: boolean;
   /** After a fight with a passer-by. `winner` as in the fight: 0 the player, 1 the opponent, everything else a draw. Gives back what has really moved: nobody owes anything. */
   settle(how: How, masked: boolean, winner: number): number;
   /** After a won fight that costs nothing when it is lost. Gives back what has really moved. */
@@ -22,7 +24,7 @@ interface WalletStore {
   reset(): void;
 }
 export const useWallet = create<WalletStore>()((set, get) => ({
-  ...sanitizeWallet(readJson(WALLET_KEY)),
+  ...sanitizeWallet(readJson(WALLET_KEY)), server: false,
   settle: (how, masked, winner) => {
     const { credits: old } = get(), [win, loss] = stake(how, masked), { credits } = sanitizeWallet({ credits: old + (winner === 0 ? win : winner === 1 ? -loss : 0) });
     set({ credits }); return credits - old;
@@ -30,6 +32,6 @@ export const useWallet = create<WalletStore>()((set, get) => ({
   earn: (kind) => { const { credits: old } = get(), { credits } = sanitizeWallet({ credits: old + CREDITS[kind] }); set({ credits }); return credits - old; },
   brawl: (won, tough) => { const [win, loss] = CREDITS[tough ? 'tough' : 'street'], { credits: old } = get(), { credits } = sanitizeWallet({ credits: old + (won ? win : -loss) }); set({ credits }); return credits - old; },
   spend: (price) => { const { credits } = get(); if (credits < price) return false; set({ credits: credits - price }); return true; },
-  reset: () => set({ credits: CREDITS.start }),
+  reset: () => { if (!get().server) set({ credits: CREDITS.start }); },
 }));
 useWallet.subscribe(({ credits }) => writeJson(WALLET_KEY, { credits }));

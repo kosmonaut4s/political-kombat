@@ -11,8 +11,8 @@ export const FIGHTS = {
 };
 /** The secret files of src/world/guide/guide.ts: each of them once. */
 export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel'];
-/** What the robots ask for, as PRICE in src/world/guide/guide.ts. */
-export const PRICES = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40 };
+/** What the robots ask for, as PRICE in src/world/guide/guide.ts, and what food in the street costs, as FOOD in src/world/play/food.ts. */
+export const PRICES = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40, vending: 5, stall: 10 };
 export const JOBS = ['parcel', 'race', 'sign', 'lost'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };
 
 export const TOP_LEVEL = 50;
