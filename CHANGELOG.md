@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.11.0 – in Arbeit
+## 0.11.0 – 29. Dezember 2026
 
 * **Spielerprofil:** Vor dem Spielen gibst du einen Nickname ein, mehr nicht. Unter ihm wird dein Spielstand im ganzen Spiel gespeichert: Kämpfe, Story, Figur, Stil, Credits, Energie und Berlin. Was du bisher in diesem Browser gespielt hast, kommt mit
 * **Passwort später:** Im Hauptmenü unter „Profil“ legst du ein Passwort fest oder änderst es und den Nickname. Mit Passwort kommst du auch auf anderen Geräten an deinen Spielstand
