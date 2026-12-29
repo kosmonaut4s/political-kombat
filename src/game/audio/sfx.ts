@@ -1,3 +1,4 @@
+import { anybody, call } from './speech';
 import { type Bench, render, type Room, sweep, type Vowel, VOWELS } from './synth';
 
 export type SfxId =
@@ -47,13 +48,13 @@ function crunch(b: Bench, count: number, gain: number, from = 0.014, to = 0.085)
   for (let i = 0; i < count; i++) b.noise({ at: b.rng.range(from, to), dur: b.rng.range(0.012, 0.03), gain: gain * b.rng.range(0.4, 1), bp: b.rng.range(900, 3800), q: 2.4, attack: 0.0004, to: i % 2 ? to0 : to1 });
 }
 
-function crowd(b: Bench, o: { voices: number; dur: number; from: number; to: number; vowel: Vowel; gain: number; swell: number }) {
+function crowd(b: Bench, o: { voices: number; dur: number; from: number; to: number; vowel: Vowel; into?: Vowel; gain: number; swell: number }) {
   const r = b.rng;
   for (let i = 0; i < o.voices; i++) {
-    const high = r.chance(0.4), f0 = high ? r.range(190, 290) : r.range(95, 165), at = r.range(0, 0.16);
-    b.vocal({
-      f: [[0, f0 * o.from], [o.dur * r.range(0.25, 0.5), f0 * o.to], [o.dur, f0 * o.to * r.range(0.8, 0.95)]], at, dur: o.dur - at, gain: o.gain / Math.sqrt(o.voices), shape: 'swell', attack: o.dur * o.swell,
-      from: o.vowel, tract: (high ? 1.15 : 1) * r.range(0.93, 1.07), pan: r.range(-0.9, 0.9), wet: 0.3, vib: [r.range(4, 6.5), 22, 0.1],
+    const { hz, who } = anybody(b), at = r.range(0, 0.22), dur = o.dur - at - r.range(0, 0.3);
+    call(b, {
+      f: [[0, hz * o.from], [dur * r.range(0.25, 0.5), hz * o.to], [dur, hz * o.to * r.range(0.76, 0.95)]], at, dur, gain: (o.gain * r.range(0.6, 1.2)) / Math.sqrt(o.voices), attack: dur * o.swell * 0.6,
+      who, from: o.vowel, into: o.into, breath: 0.4, pan: r.range(-0.9, 0.9), wet: 0.3,
     });
   }
 }
@@ -296,13 +297,13 @@ export const SFX: Record<SfxId, Recipe> = {
   // ------------------------------------------------ audience and scenery
   cheer: {
     seconds: 3, variants: 2, level: 0.58, priority: 4, room: 'hall', build(b) {
-      crowd(b, { voices: 14, dur: 2.3, from: 1, to: 1.45, vowel: VOWELS.a, gain: 1.2, swell: 0.22 });
+      crowd(b, { voices: 14, dur: 2.3, from: 1, to: 1.45, vowel: VOWELS.e, into: VOWELS.a, gain: 1.2, swell: 0.22 });
       b.noise({ colour: 'pink', dur: 2.3, gain: 0.3, shape: 'swell', attack: 0.5, bp: 1500, q: 0.6, wet: 0.2 });
       applause(b, 0.15, 2.4, 100, 0.8);
       for (let i = 0; i < 3; i++) b.tone({ f: [[0, 1900], [0.12, b.rng.range(2500, 2900)], [0.32, 2100]], at: b.rng.range(0.3, 1.5), dur: 0.34, gain: 0.07, shape: 'swell', pan: b.rng.range(-0.8, 0.8), wet: 0.4 });
     },
   },
-  ooh: { seconds: 2, variants: 2, level: 0.52, priority: 4, room: 'hall', build(b) { crowd(b, { voices: 14, dur: 1.3, from: 1.15, to: 0.82, vowel: VOWELS.o, gain: 1.4, swell: 0.28 }); b.noise({ colour: 'pink', dur: 1.1, gain: 0.14, shape: 'swell', bp: 800, q: 0.7, wet: 0.2 }); } },
+  ooh: { seconds: 2, variants: 2, level: 0.52, priority: 4, room: 'hall', build(b) { crowd(b, { voices: 14, dur: 1.3, from: 1.15, to: 0.82, vowel: VOWELS.o, into: VOWELS.u, gain: 1.4, swell: 0.28 }); b.noise({ colour: 'pink', dur: 1.1, gain: 0.14, shape: 'swell', bp: 800, q: 0.7, wet: 0.2 }); } },
   cameraFlash: {
     seconds: 0.5, variants: 4, level: 0.36, priority: 4, build(b) {
       const f = b.rng.range(0.85, 1.15), pan = b.rng.range(-0.5, 0.5);

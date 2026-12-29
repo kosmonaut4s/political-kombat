@@ -1,4 +1,5 @@
 import type { SfxId } from './sfx';
+import { anybody, talk } from './speech';
 import { type Bench, render, type Room, seamless } from './synth';
 
 export type Place = 'storm' | 'night' | 'hall' | 'plaza' | 'studio' | 'press';
@@ -28,29 +29,8 @@ export function bed(b: Bench, dur: number, o: { colour: 'white' | 'pink' | 'brow
 
 /** Unintelligible crowd: random syllables of artificial voices, no words and no recordings. */
 export function murmur(b: Bench, dur: number, o: { voices: number; gain: number; wet: number; top?: number }) {
-  const { ctx, rng: r } = b;
-  for (let v = 0; v < o.voices; v++) {
-    const osc = ctx.createOscillator(), formant = ctx.createBiquadFilter(), lid = ctx.createBiquadFilter(), env = ctx.createGain();
-    const f0 = r.range(92, 225), level = (o.gain / Math.sqrt(o.voices)) * r.range(0.5, 1.2);
-    osc.type = 'sawtooth';
-    formant.type = 'bandpass'; formant.Q.value = 3.5;
-    lid.type = 'lowpass'; lid.frequency.value = o.top ?? 1900;
-    env.gain.value = 0;
-    for (let t = r.range(0, 1.2); t < dur - 0.4;) {
-      for (let n = 3 + r.int(8); n > 0 && t < dur - 0.4; n--) {
-        const len = r.range(0.1, 0.24);
-        osc.frequency.setTargetAtTime(f0 * r.range(0.86, 1.22), t, 0.03);
-        formant.frequency.setTargetAtTime(r.range(330, 850), t, 0.025);
-        env.gain.setTargetAtTime(level * r.range(0.5, 1), t, 0.022);
-        env.gain.setTargetAtTime(level * 0.08, t + len * 0.62, 0.03);
-        t += len;
-      }
-      env.gain.setTargetAtTime(0, t, 0.05);
-      t += r.range(0.3, 2.2);
-    }
-    osc.start(); osc.stop(dur);
-    b.mix(osc.connect(formant).connect(lid).connect(env), r.range(-0.95, 0.95), o.wet);
-  }
+  const { rng: r } = b;
+  for (let v = 0; v < o.voices; v++) talk(b, { ...anybody(b), gain: (o.gain / Math.sqrt(o.voices)) * r.range(0.5, 1.2), from: r.range(0.05, 1.2), to: dur - 0.05, top: (o.top ?? 1900) * r.range(0.8, 1.3), pan: r.range(-0.95, 0.95), wet: o.wet });
 }
 
 /** Single drops in front of the steady rain, on a few shared stereo positions to keep the graph small. */

@@ -22,6 +22,7 @@ import { FilmWait } from '@/components/FilmFrame';
 import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
 import { audio } from '@/game/audio/AudioManager';
+import { STREET } from '@/game/audio/voice';
 import { getCharacter, hudName } from '@/game/characters/roster';
 import { buildFighterDef } from '@/game/characters/derive';
 import { avatarConfig, STORY_HERO, STREET_FOE, type StoryAvatar } from '@/game/characters/storyAvatar';
@@ -78,6 +79,7 @@ import { Atlas } from '@/world/plan/Atlas';
 import { type Located, locate } from '@/world/plan/locate';
 import { MARKS } from '@/world/plan/marks';
 import type { Phase } from '@/world/guide/Taxi';
+import { CAST } from '@/world/people/cast';
 import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
 import type { Seat } from '@/world/play/seat';
 import type { Robot } from '@/world/view/city/LifeRobots';
@@ -298,6 +300,8 @@ export function WorldScreen() {
           s.extras.push(guests = new Guests(gr, s.view.world, folk.crowd, () => useStoryAvatar.getState().avatar.hero, Date.now())); people.onAway = () => guests?.away();
           s.extras.push(s.brawl = new Brawl(s, folk.crowd, {
             busy: () => covered.current || !!s.seated || s.cheats.fly || !!s.view.life?.taxi.aboard, shows: (p) => folk.shows(p), sound: (id, gain = 1) => audio.play(id, { gain }), hushed: () => setNote(CALM_TEXT),
+            // nobody cries out at every blow, but whoever falls does
+            cry: (p, kind) => { if (kind === 'ko' || Math.random() < 0.4) audio.effort(p ? STREET[CAST[p.avatar].sex][Math.floor(p.own * 14) % 2] : avatarConfig(useStoryAvatar.getState().avatar).voice, kind); },
             // whoever is tired still fights, only for nothing
             won: (tough) => { const e = useEnergy.getState(), pays = e.has(ENERGY.street), n = pays ? useWallet.getState().brawl(true, tough) : 0; if (pays) e.use(ENERGY.street); setNote(pays ? tr('Umgehauen! +{n} Credits', { n }) : 'Umgehauen! Ohne Energie gibt es keine Credits.'); },
             lost: () => { const n = useWallet.getState().brawl(false, false); audio.play('ooh'); setNote(tr('Du liegst. {n} Credits', { n })); },
