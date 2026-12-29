@@ -79,10 +79,10 @@ jobs:
           path: dist
       - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
 
-  # Needs Settings -> Pages -> Source: "GitHub Actions". The game is published even while the slower
-  # browser tests are still running, but never when lint, unit tests, the movement check or the build fail.
+  # Needs Settings -> Pages -> Source: "GitHub Actions". Nothing goes online before everything has passed, the slower browser tests included:
+  # several people and tools work on this game, and a version that breaks a screen must not reach anybody who plays.
   deploy:
-    needs: [check, motion]
+    needs: [check, motion, browser]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
