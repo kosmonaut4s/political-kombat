@@ -2,6 +2,7 @@ import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambert
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
 import { ART_FRAG, artUniforms } from './BuildingsArt';
+import { CY_FRAG, MARQUEE } from './BuildingsCyber';
 import { LT_FRAG, ltUniforms } from './BuildingsLight';
 import type { Surroundings } from './BuildingsMirror';
 import { BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, type Uniforms } from './BuildingsShape';
@@ -106,7 +107,7 @@ vec3 mirrored( vec3 p, vec3 r, float lod, vec3 street ) {
   return mix( street * 0.5 + vec3( 0.03, 0.02, 0.05 ), mix( vec3( 0.2, 0.065, 0.28 ), vec3( 0.018, 0.02, 0.085 ), smoothstep( 0.0, 0.62, r.y ) ), smoothstep( -0.3, 0.3, r.y ) );
   #endif
 }
-${PK_TYPES}${WL_FRAG}${WN_FRAG}${ART_FRAG}${LT_FRAG}${SH_FRAG}
+${PK_TYPES}${WL_FRAG}${WN_FRAG}${ART_FRAG}${LT_FRAG}${CY_FRAG}${SH_FRAG}
 /** Rain on a pane, p from its middle: drops that stand on it, and a few that run down and leave a track. The first two numbers bend what is seen in them, the third is how much of the pixel they cover. So many of the places for one are taken. */
 vec3 rain( vec2 p, float id, float high, float many ) {
   vec3 s = vec3( 0.0 );
@@ -196,7 +197,7 @@ const FRAG = /* glsl */`
       base = mix( vec3( 0.012, 0.045, 0.024 ), vec3( 0.07, 0.16, 0.06 ), smoothstep( 0.3, 0.8, l.r * 0.5 + l.g * 0.5 ) );
       float bulb = step( 0.8, hash( vec3( c, vHouse.x * 31.0 ) ) ) * ( 1.0 - smoothstep( 0.04, 0.16, length( fract( q * 1.6 ) - 0.5 ) + w.x * 0.2 ) );
       pkGlow += ( has( ${QUIET} ) ? 0.0 : 1.0 - uCalm ) * ( base * vec3( 0.25, 1.1, 0.8 ) * ( 0.18 + 0.9 * l.r ) + bulb * mix( vec3( 0.1, 1.5, 0.9 ), vec3( 1.5, 0.5, 0.1 ), step( 0.5, vHouse.y ) ) );
-    } else if ( matter >= ${OWN.walls} ) { if ( matter < ${OWN.windows} ) wlPart( matter, at, w, base, pkGlow ); else if ( matter < ${OWN.art} ) wnPart( matter, at, w, base, pkGlow ); else if ( matter < ${OWN.light} ) artPart( matter, at, w, base, pkGlow ); else ltPart( matter, at, w, base, pkGlow ); }
+    } else if ( matter >= ${OWN.walls} ) { if ( matter < ${OWN.windows} ) wlPart( matter, at, w, base, pkGlow ); else if ( matter < ${OWN.art} ) wnPart( matter, at, w, base, pkGlow ); else if ( matter < ${OWN.light} ) artPart( matter, at, w, base, pkGlow ); else if ( matter == ${MARQUEE} ) cyPart( at, w, base, pkGlow ); else ltPart( matter, at, w, base, pkGlow ); }
     ltParts( matter, at, w, base, pkGlow );
     if ( vOut.y < 0.0 ) street *= 1.6; else if ( vOut.y > 0.5 ) street *= 0.1;
   } else if ( abs( vOut.y ) > 0.42 ) {
@@ -356,6 +357,7 @@ const FRAG = /* glsl */`
     pkGlow += base * wlNight( y );
     // the light of the architecture
     ltWall( F, holes, base, pkGlow );
+    cyWall( F, holes, base, pkGlow );
   }
   pkGlow = clamp( pkGlow + base * street * 1.7, 0.0, 40.0 );
   diffuseColor.rgb = base * dull;

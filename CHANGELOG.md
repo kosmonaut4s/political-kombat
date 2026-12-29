@@ -3,6 +3,9 @@
 ## 0.14.0 – in Arbeit
 
 * **Berlin auf Englisch:** Wer das Spiel auf Englisch stellt, liest jetzt auch in der Stadt Englisch: Ladenschilder, Leuchtwände, Plakate, Imbisse, Automaten, Baustellen, Drohnen und Fahrzeuge, mit eigenen Witzen. Straßennamen, Späti, Currywurst und Döner bleiben, wie sie sind
+* **Krassere Läden, Berlin:** Schaufenster haben ein Tor aus Licht, darüber läuft ein LED-Band mit Wellen, Pfeilen, Säulen oder Blöcken, und viele Eingänge haben ein leuchtendes Dach
+* **Mehr Licht an den Häusern:** Häuser, die bisher dunkel waren, tragen eines von sechs Lichtkleidern: Rautennetz, Leiterbahnen, atmende Felder, Lichtregen, Pfeile oder Farbschleier. An den Gedenkorten bleibt es ruhig
+* **Bildrate anzeigen:** Die Anzeige nennt jetzt auch den Grafikchip, der wirklich arbeitet, und die Zeit des Prozessors je Bild. So siehst du, ob der Browser die richtige Karte benutzt
 
 ## 0.13.0 – 29. Dezember 2026
 

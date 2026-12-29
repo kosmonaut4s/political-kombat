@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferGeometry, Color, Group, InterleavedBuffer, Inte
 import type { CityData } from '../../city/source';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import { artExtra } from './BuildingsArt';
+import { cyExtra } from './BuildingsCyber';
 import { ltExtra } from './BuildingsLight';
 import { Surroundings } from './BuildingsMirror';
 import { houseMaterial } from './BuildingsShader';
@@ -12,7 +13,7 @@ import { wnExtra } from './BuildingsWindows';
 import type { Frame, Layer, Shared } from './shared';
 
 /** What the files of the builders add to the shapes. */
-const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra];
+const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra];
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {

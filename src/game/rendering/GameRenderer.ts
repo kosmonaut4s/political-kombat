@@ -3,9 +3,9 @@ import { setTextureLimits } from '@/game/engine/assets';
 import { bakeAgain, current, forgetBaked } from './baked';
 import { defaultPost, type PostParams, PostPipeline } from './PostPipeline';
 import { shared } from './shared';
-import { detectQuality, isSoftware, lowerQuality, PROFILES, type QualityId, type QualityProfile, type QualitySetting } from './quality';
+import { detectQuality, chipOf, isSoftware, lowerQuality, PROFILES, type QualityId, type QualityProfile, type QualitySetting } from './quality';
 
-export interface FrameStats { fps: number; scale: number; quality: QualityId; triangles: number; calls: number }
+export interface FrameStats { fps: number; scale: number; quality: QualityId; triangles: number; calls: number; /** milliseconds the processor works on a picture */ work: number; /** the graphics chip */ chip: string }
 
 /**
  * Owns the single WebGL context of the app. All screens (menu, selection, fight) draw through it, so
@@ -43,7 +43,7 @@ export class GameRenderer {
   /** milliseconds between two pictures before the resolution was lowered; 0 = it has not been, -1 = that was of no use */
   private before = 0;
   private resizeObserver: ResizeObserver | null = null;
-  private stats: FrameStats = { fps: 60, scale: 1, quality: 'LOW', triangles: 0, calls: 0 };
+  private stats: FrameStats = { fps: 60, scale: 1, quality: 'LOW', triangles: 0, calls: 0, work: 0, chip: '' };
 
   constructor(canvas: HTMLCanvasElement) {
     this.begin(canvas);
@@ -85,7 +85,7 @@ export class GameRenderer {
   private recover() {
     this.lost = false;
     this.frameTimes = []; this.work = []; this.cooldown = 1; this.last = 0;
-    this.software = isSoftware(this.gl);
+    this.software = isSoftware(this.gl); this.stats.chip = '';
     bakeAgain(this.gl);
     // a browser that has given up on the chip lets the processor paint
     if (this.setting === 'AUTO' && this.software && this.quality.id !== 'LOW') this.apply('LOW'); else this.apply(this.quality.id);
@@ -158,7 +158,7 @@ export class GameRenderer {
     if (this.frameTimes.length < 40) return;
     const mid = (l: number[]) => l.sort((a, b) => a - b).slice(4, 36).reduce((a, b) => a + b, 0) / 32, avg = mid(this.frameTimes), busy = mid(this.work);
     this.frameTimes = []; this.work = [];
-    this.stats.fps = 1000 / avg;
+    this.stats.fps = 1000 / avg; this.stats.work = busy;
     if (this.cooldown > 0) { this.cooldown--; return; }
     const q = this.quality;
     if (avg > 1000 / 50) {
@@ -173,7 +173,7 @@ export class GameRenderer {
   }
 
   frameStats(): FrameStats {
-    this.stats.quality = this.quality.id;
+    this.stats.quality = this.quality.id; this.stats.chip ||= chipOf(this.gl);
     return this.stats;
   }
 

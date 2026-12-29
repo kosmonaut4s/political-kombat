@@ -39,10 +39,14 @@ export const PROFILES: Record<QualityId, QualityProfile> = {
 
 export const isTouchDevice = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
-function gpuName(renderer: WebGLRenderer): string {
+function gpuText(renderer: WebGLRenderer): string {
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
-  return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).toLowerCase();
+  return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
 }
+const gpuName = (renderer: WebGLRenderer): string => gpuText(renderer).toLowerCase();
+/** The chip that draws, as a player knows it: without what the browser writes around its name. */
+export const chipName = (text: string): string => (/^ANGLE \([^,]*, *(.+?) *(?:\(0x|Direct3D|,|\)$)/.exec(text)?.[1] ?? text).trim();
+export const chipOf = (renderer: WebGLRenderer): string => chipName(gpuText(renderer));
 /** No graphics chip at work: the processor paints every pixel. */
 export const isSoftware = (renderer: WebGLRenderer): boolean => /swiftshader|llvmpipe|software|basic render/.test(gpuName(renderer));
 

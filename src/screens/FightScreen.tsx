@@ -117,7 +117,7 @@ function Fight({ config }: { config: FightConfig }) {
             setUltReady((old) => { const ready = st.f[localSide].energy >= ULT_COST; return old === ready ? old : ready; });
             ctrl!.update(st, ev, sure);
             feed.current?.onFrame(s, ev);
-            if (fps.current && st.frame % 30 === 0) { const f = gr.frameStats(); fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k`; }
+            if (fps.current && st.frame % 30 === 0) { const f = gr.frameStats(); fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k · CPU ${f.work.toFixed(1)} ms · ${f.chip}`; }
           },
           onOver: (st) => {
             const won = st.winner === 0, h = st.f[0].hp / st.f[0].maxHp, p = useProgress.getState(), cheated = useCheats.getState().used;

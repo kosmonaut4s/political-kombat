@@ -63,14 +63,14 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
 }
 /** Metres to the memorial for the murdered Jews of Europe, 0 in it. */
 export const toMemorial = (x: number, z: number) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
-const quietAt = (x: number, z: number) => toMemorial(x, z) < 110 || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 4;
+const quietAt = (x: number, z: number) => toMemorial(x, z) < 110 || stillAt(x, z), stillAt = (x: number, z: number) => Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 4;
 /** Three numbers from 0 to 1 that make each house a little different, the same here and in the shader. */
 const traits = (seed: number) => [(seed & 31) / 31, ((seed >> 5) & 31) / 31, ((seed >> 10) & 31) / 31] as const;
 /** A number from 0 to 1 that is always the same for the same two. */
 export const chance = (a: number, b: number) => { let t = Math.imul(a ^ (b * 0x9e3779b1), 0x85ebca6b); t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 
 /** What is known of a house: the height of the ground at its foot, its height above that, the number of its own from the survey, its look and the bit QUIET. */
-export interface House { foot: number; high: number; seed: number; look: Look; bits: number; /** a model of our own stands in its place */ gone?: boolean }
+export interface House { foot: number; high: number; seed: number; look: Look; bits: number; /** quiet only because of the memorial: its walls far from there are not */ wide?: boolean; /** a model of our own stands in its place */ gone?: boolean }
 /** The lower left corner of a wall, the direction along it and the one it looks at. */
 export interface Place { x: number; z: number; tx: number; tz: number; nx: number; nz: number }
 
@@ -189,13 +189,13 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
     const h = b[s]; let e = s, sum = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (; e < count && b[e] === h; e++) { const x = pos[e * 3] / WIDE, z = pos[e * 3 + 2] / WIDE; sum += level(x, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const x = ox + (x0 + x1) / 2, z = oz + (z0 + z1) / 2, base = a.base[h] / 100, top = a.top[h] / 100, foot = Math.max(base, Math.min(top, sum / (e - s)));
-    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, gone: a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
+    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, wide: !stillAt(x, z), gone: a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
     s = e;
   }
   const place: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, turned = new Float32Array(houses.length * 2);
   // Which corners belong to one wall is not stored; it shows in how `u` goes on from one to the next.
   for (let s = 0; s < count;) {
-    const h = houses[b[s]], q = s * 3, nx = n[q], ny = n[q + 1], nz = n[q + 2], up = ny > 64 || ny < -64, l = Math.hypot(nx, nz) || 1;
+    let h = houses[b[s]]; const q = s * 3, nx = n[q], ny = n[q + 1], nz = n[q + 2], up = ny > 64 || ny < -64, l = Math.hypot(nx, nz) || 1;
     let e = s + 1, wide = u[s], low = pos[q + 1], high = low, second = -32768, sx = pos[q], sz = pos[q + 2];
     for (; e < count; e++) {
       const p = e * 3; if (b[e] !== b[s] || n[p] !== nx || n[p + 1] !== ny || n[p + 2] !== nz) break;
@@ -204,6 +204,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
       const y = pos[p + 1]; if (u[e] > wide) wide = u[e]; if (y < low) low = y; if (y > high) { second = high; high = y; } else if (y > second) second = y;
       sx += pos[p]; sz += pos[p + 2];
     }
+    if (!up && h.bits & QUIET && h.wide && toMemorial(ox + sx / (e - s) / WIDE, oz + sz / (e - s) / WIDE) > 130) h = { ...h, bits: h.bits & ~QUIET };
     const eaves = second / WIDE - h.foot, under = low / WIDE - h.foot; let bits = h.bits;
     if (!up) {
       const x = sx / (e - s) / WIDE, z = sz / (e - s) / WIDE, dx = nx / l, dz = nz / l;
