@@ -17,6 +17,7 @@ import { clamp, smooth, Track } from '@/game/effects/skills/brush';
 import type { Act, Look } from '@/game/effects/skills/look';
 import { blow, caught, isAnswer, LOOKS, lookOf, rage } from '@/game/effects/skills/looks';
 import { type Actor, SkillFx } from '@/game/effects/skills/SkillFx';
+import { bakeAgain, forgetBaked } from './baked';
 import { FighterView } from './FighterView';
 import { FinisherDirector, type Scene as ActScene } from './FinisherDirector';
 import { ForceOverlay } from './ForceOverlay';
@@ -167,13 +168,15 @@ export class FightView {
    * everything is there the old things stay, so nothing is missing when a file does not arrive.
    */
   async change(): Promise<void> {
-    const { gr, fighters } = this, q = gr.quality;
+    const { gr, fighters } = this, q = gr.quality, { gl } = gr;
     if (q === this.quality || this.gone) return;
     const refl = mirrorOf(q), place = loadArena(this.o.arena, { renderer: gr.gl, q, reflection: refl }), clothes = fighters.map((f) => f.model.change(q));
     const giveUp = () => { const none = () => { /* never arrived */ }; refl?.dispose(); place.then((a) => { a.key.dispose(); a.dispose(); }, none); for (const c of clothes) c.then((x) => x.drop(), none); };
     let arena: ArenaInstance;
     try { [arena] = await Promise.all([place, ...clothes]); } catch (e) { giveUp(); throw e; }
     if (this.gone) { giveUp(); return; }
+    // the canvas was replaced meanwhile: the light of the new place was worked out on a chip that is not there any more
+    if (gr.gl !== gl) { forgetBaked(); bakeAgain(gr.gl); }
     for (const c of clothes) (await c).wear();
     this.quality = q; this.strike();
     // as if it had always been there: a thunderstorm that begins anew has its first lightning at once, and photographers their first flash. The second time all of that is over

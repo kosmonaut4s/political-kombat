@@ -149,7 +149,7 @@ function Fight({ config }: { config: FightConfig }) {
   // ------------------------------------------------ pause
   // a quality level chosen in the settings takes effect as soon as they are closed; the fight waits until its picture is there
   const [turning, setTurning] = useState<'' | 'busy' | 'failed'>('');
-  const closeSettings = () => { setOverlay('menu'); if (!session) return; setTurning(session.outdated ? 'busy' : ''); void session.change().then((well) => setTurning(well ? '' : 'failed')); };
+  const closeSettings = () => { setOverlay('menu'); if (!session) return; setTurning(session.turning ? 'busy' : ''); void session.change().then((well) => setTurning(well ? '' : 'failed')); };
   // without a picture nobody can fight; online the other side can, so there the match goes on
   const { lost: dark, late: stuck } = useStage(), menuOpen = overlay !== 'none' && status === 'live', paused = (menuOpen || dark || turning === 'busy') && !online;
   // layout effects: the keys must work from the first picture on, and never for two screens at once

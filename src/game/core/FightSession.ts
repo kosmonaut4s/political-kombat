@@ -158,17 +158,21 @@ export class FightSession {
   }
 
   /** Somebody has chosen another quality level by hand since the picture was built. One that AUTO has chosen waits for the next fight: nobody has asked for it, and it takes a moment. */
-  get outdated(): boolean { return this.chosen !== this.gr.chosen && this.view.quality !== this.gr.quality; }
+  private get outdated(): boolean { return (this.missed || this.chosen !== this.gr.chosen) && this.view.quality !== this.gr.quality; }
+  /** The level could not be loaded. Whoever closes the settings again gets another try. */
+  private missed = false;
+  /** A new picture is needed or already on its way. */
+  get turning(): boolean { return !!this.changing || this.outdated; }
   /** Shows the same moment on that level. The match has to stand still meanwhile. False when something could not be loaded; then the picture stays as it was. */
   change(): Promise<boolean> {
     return this.changing ??= (async () => {
       let well = true;
       // while one level is being loaded another one may be chosen
       while (this.outdated && !this.disposed) {
-        this.chosen = this.gr.chosen;
+        this.chosen = this.gr.chosen; this.missed = false;
         try { await this.view.change(); well = true; } catch (e) { console.warn('Die neue Grafikstufe ließ sich nicht laden.', e); well = false; }
       }
-      this.chosen = this.gr.chosen;
+      this.chosen = this.gr.chosen; this.missed = !well;
       if (!this.disposed) this.refresh();
       return well;
     })().finally(() => { this.changing = null; });
@@ -306,7 +310,8 @@ export class FightSession {
   private loop = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    if (this.paused) { this.last = now; return; }
+    // with no menu open, as while a new picture is being made, Start on a controller still has to open it
+    if (this.paused) { input.wait(); this.last = now; return; }
     this.gr.tick(now, this.work);
     const from = performance.now();
     this.picture(now);
