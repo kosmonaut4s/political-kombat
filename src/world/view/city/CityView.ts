@@ -88,8 +88,9 @@ export class CityView implements View {
   add(c: Chunk) { for (const l of this.layers) l.add?.(c, keyOf(c.cx, c.cz)); }
   remove(key: string) { for (const l of this.layers) l.remove?.(key); }
 
+  together = false;
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams) {
-    const { gr, moon, shared, world, scene } = this, f: Frame = { time, dt, x, y, z, floor, lens };
+    const { gr, moon, shared, world, scene } = this, f: Frame = { time, dt, x, y, z, floor, lens, together: this.together };
     // the figure is put in by the session; the cheap mirror only shows what is marked
     if (this.marked !== world.children.length) { this.marked = world.children.length; for (const o of world.children) if (o.type === 'Group' && !o.userData.layer) { markActor(o); this.air.light(o); } }
     shared.uniforms.uTime.value = time;

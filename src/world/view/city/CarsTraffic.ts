@@ -43,6 +43,8 @@ export class Traffic {
   /** all lanes, and the sum of their lengths up to each of them */
   private readonly lanes: number[]; private readonly ends: number[] = [];
   private tick = 0;
+  /** seconds since the last step, for a picture between two of them */
+  rest = 0;
   private now = 0;
 
   /** Without `full` the cars come one by one with `enter`: all of them at once take longer than a picture may. */
@@ -88,7 +90,7 @@ export class Traffic {
   private pick(c: number) {
     const { tracks } = this.roads, { next } = tracks[this.track[c]], bus = this.kind[c] === KIND.bus;
     let sum = 0, best = next.length ? next[0] : -1;
-    for (const free of [true, false]) { if (sum) break; for (const n of next) if ((!bus || tracks[n].big) && (!free || this.free(n))) { const w = (Math.abs(tracks[n].turn) < 0.6 ? 3.5 : 1) / (1 + (this.crowd(tracks[n].next[0] ?? n) * 2) ** 3); sum += w; if (this.rng.next() * sum < w) best = n; } }
+    for (const free of [true, false]) { if (sum) break; for (const n of next) if ((!bus || tracks[n].big) && (!free || this.free(n))) { const full = this.crowd(tracks[n].next[0] ?? n) * 2, w = (Math.abs(tracks[n].turn) < 0.6 ? 3.5 : 1) / (1 + full * full * full); sum += w; if (this.rng.next() * sum < w) best = n; } }
     this.go[c] = best;
   }
 
@@ -173,7 +175,7 @@ export class Traffic {
 
   /** A place on the way of a car, `d` metres before its middle. */
   private place(c: number, d: number, out: [number, number]) {
-    const { tracks } = this.roads; let t: Track = tracks[this.track[c]], s = this.at[c] + d;
+    const { tracks } = this.roads; let t: Track = tracks[this.track[c]], s = this.at[c] + this.speed[c] * this.rest + d;
     if (s < 0 && this.from[c] >= 0) { t = tracks[this.from[c]]; s += t.length; } else if (s > t.length && this.go[c] >= 0) { s -= t.length; t = tracks[this.go[c]]; }
     const n = t.p.length / 2 - 1, u = s / t.step, i = Math.max(0, Math.min(n - 1, Math.floor(u))), a = u - i, o = i * 2;
     out[0] = t.p[o] + (t.p[o + 2] - t.p[o]) * a; out[1] = t.p[o + 1] + (t.p[o + 3] - t.p[o + 1]) * a;

@@ -2,6 +2,7 @@ import { type BufferGeometry, ConeGeometry, DoubleSide, ShaderMaterial } from 't
 import type { Disposer } from '@/game/arenas/kit';
 import { strut } from '@/game/arenas/kitCity';
 import { Rng } from '@/utils/random';
+import { closest } from './LifePigeons';
 import { type Copies, copies, egg, fog, part, type Rgb, SOLID_FRAGMENT, SOLID_PLACE, SOLID_VERTEX, whole } from './LifeShape';
 import { type Shared, uStill } from './shared';
 
@@ -36,7 +37,11 @@ export class Fox {
   constructor(seed = 3) { this.rng = new Rng(seed); }
 
   private room(w: Woods, a: number, far: number): boolean { for (let d = 1; d <= far; d++) if (!w.green(this.x + Math.sin(a) * d, this.z + Math.cos(a) * d)) return false; return true; }
+  /** the other players, and whether one of them has a fox near by */
+  others: readonly { x: number; z: number }[] = []; theirs = false;
   update(dt: number, w: Woods, px: number, pz: number) {
+    if (this.does === 'gone' && this.theirs) { this.seen = 0; return; }
+    if (this.does !== 'gone') ({ x: px, z: pz } = closest(this.x, this.z, px, pz, this.others));
     const r = this.rng, d = Math.hypot(px - this.x, pz - this.z); this.left -= dt;
     if (this.does === 'gone') {
       this.seen = 0; if (this.left > 0) return; this.left = 0.7;
@@ -89,5 +94,5 @@ export function makeFox(d: Disposer, s: Shared, fine: boolean): Copies {
         gl_FragColor = vec4( c, 1.0 );
         #include <fog_fragment>
       }`,
-  })), 1);
+  })), 8);
 }

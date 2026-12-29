@@ -8,9 +8,9 @@ import type { CityData } from '../../city/source';
 import type { Cab } from '../../play/seat';
 import { type Chunk, chunkOf } from '../../core/chunk';
 import { lightLook, mat, matLook, paintLook, Relief, spriteIndices, sprites, writing } from './CarsLook';
-import { postsOf } from './CarsPosts';
+import { unpackPosts } from './CarsPosts';
 import { models } from './CarsModel';
-import { avoid, survey } from './CarsRoads';
+import { avoid, POST, type Roads, survey } from './CarsRoads';
 import { bodies } from './CarsShape';
 import { KIND, MODELS, type Pose, Traffic } from './CarsTraffic';
 import type { Frame, Layer, Shared } from './shared';
@@ -28,8 +28,11 @@ const PAINT: readonly (readonly (readonly [number, number, number])[])[] = [
   [[0.06, 0.05, 0.1]], [[0.012, 0.013, 0.02]], [[0.3, 0.33, 0.4]], [[0.6, 0.33, 0.012]],
 ], TUBE: readonly (readonly number[])[] = [[3], [0, 1, 2, 4], [0, 1, 2, 4, 3], [4], [1], [1], [3, 0]];
 
-/** Roads and cars, with a break after every step. */
-function* settle(plan: Parameters<typeof survey>[0]): Generator<void, Traffic> { const traffic = new Traffic(yield* survey(plan), COUNT, 7, false); for (let c = 0; c < COUNT; c++) { traffic.enter(c); if (c % 20 === 19) yield; } return traffic; }
+/** Steps of the traffic a second, the same on every device; seconds after which it begins anew for everybody, so that whoever comes later can catch up; seconds it may be late and still be seen. */
+const STEPS = 20, ERA = 896, LATE = 1, /** posts that the lanes learn of in one go */ SOME = 300;
+/** The roads and what stands beside them, with a break after every step. */
+function* roadsOf(plan: Parameters<typeof survey>[0], posts: readonly number[]): Generator<void, Roads> { const roads = yield* survey(plan); for (let i = 0; i < posts.length; i += SOME * POST) { avoid(roads, posts.slice(i, i + SOME * POST)); yield; } return roads; }
+function* settle(roads: Roads, lights: readonly number[], seed: number): Generator<void, Traffic> { const traffic = new Traffic(roads, COUNT, seed, false); for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]); for (let c = 0; c < COUNT; c++) { traffic.enter(c); if (c % 20 === 19) yield; } return traffic; }
 /** Asked for every car in every picture, so no texts here. */
 const number = (cx: number, cz: number) => cx * 4096 + cz;
 
@@ -66,10 +69,11 @@ export class Cars implements Layer {
   cabs: readonly Cab[] = [];
   /** null until the roads are found; the sound of the city listens to where the cars are */
   traffic: Traffic | null = null;
-  /** looks for the roads and then puts the cars on them, a little in every picture */
-  private search: Generator<void, Traffic> | null = null;
-  /** pieces of the city whose trees and lamps the lanes do not know yet, and those that they do */
-  private readonly unknown: Chunk[] = []; private readonly known = new Set<string>();
+  /** looks for the roads, a little in every picture, and then puts the cars on them */
+  private search: Generator<void, Roads> | null = null; private filling: Generator<void, Traffic> | null = null;
+  private roads: Roads | null = null; private signals: readonly number[] = [];
+  /** which run of the traffic this is, -1 for whoever is alone; steps it has made, and seconds that are still to come */
+  private era = NaN; private steps = 0; private owed = 0;
   private readonly shown = new Float32Array(COUNT); /** metres to the player, squared */ private readonly far = new Float32Array(COUNT); private readonly order = new Int32Array(COUNT); private readonly colours = new Float32Array(COUNT * 6);
   private readonly pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 };
   private readonly spot: [number, number] = [0, 0]; private readonly one = new Float32Array(EACH); private readonly ahead = new Vector3();
@@ -83,7 +87,8 @@ export class Cars implements Layer {
     this.fleets.push(this.mats, this.lights); root.userData.layer = true; root.add(...this.fleets.map((f) => f.mesh)); s.world.add(root);
     this.quality(s); void this.dressUp(s).catch((e: unknown) => console.warn('Ohne Modelle bleiben die einfachen Autos', e));
     // without the plan there is no traffic, but still a city
-    city.plan().then((plan) => { if (!this.gone) this.search = settle(plan); }, (e: unknown) => console.warn('Ohne Straßenplan keine Autos', e));
+    const posts = city.posts().then(unpackPosts, (e: unknown) => { console.warn('Die Autos wissen nichts von Bäumen und Laternen', e); return { posts: [], lights: [] }; });
+    Promise.all([city.plan(), posts]).then(([plan, { posts, lights }]) => { if (this.gone) return; this.signals = lights; this.search = roadsOf(plan, posts); }, (e: unknown) => console.warn('Ohne Straßenplan keine Autos', e));
   }
   /** The models take the place of the plain bodies as soon as they are there. */
   private async dressUp(s: Shared) {
@@ -99,19 +104,24 @@ export class Cars implements Layer {
     if (q.detail === 'DETAIL' in this.paint.defines) return;
     this.paint.defines = q.detail ? { DETAIL: 1 } : {}; this.paint.needsUpdate = true;
   }
-  add(c: Chunk, key: string) { if (!c.city) return; this.relief.add(c); this.here.add(number(c.cx, c.cz)); if (!this.known.has(key)) { this.known.add(key); this.unknown.push(c); } }
+  add(c: Chunk) { if (!c.city) return; this.relief.add(c); this.here.add(number(c.cx, c.cz)); }
   remove(key: string) { const [cx, cz] = key.split('_'); this.here.delete(number(+cx, +cz)); }
   hidden() { return [this.mats.mesh]; }
 
-  /** The roads first, then what stands beside them, then the cars. */
-  private prepare(): Traffic | null {
-    if (this.search) {
-      const until = performance.now() + SPARE; let r = this.search.next(); while (!r.done && performance.now() < until) r = this.search.next();
-      if (r.done) { this.search = null; this.traffic = r.value; this.dress(this.traffic); }
-    }
-    const { traffic } = this, c = traffic && this.unknown.pop();
-    if (traffic && c) { const { posts, lights } = postsOf(c); avoid(traffic.roads, posts); for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]); }
-    return this.unknown.length ? null : traffic;
+  /** The roads first, then the cars, then all the way that these have made before somebody came. Null as long as they are not where they should be. */
+  private prepare({ time, dt, together }: Frame): Traffic | null {
+    const until = performance.now() + SPARE, era = together ? Math.floor(time / ERA) : -1, due = together ? (time - era * ERA) * STEPS : 0;
+    if (this.search) { let r = this.search.next(); while (!r.done && performance.now() < until) r = this.search.next(); if (!r.done) return null; this.search = null; this.roads = r.value; }
+    if (!this.roads) return null;
+    // whoever is alone again keeps the cars that are there; a film may run a little behind the time
+    if (era < 0 && this.traffic) this.era = era;
+    if (era !== this.era || together && this.steps - due > 20 * STEPS) { this.era = era; this.traffic = null; this.steps = this.owed = 0; this.filling = settle(this.roads, this.signals, 7 + Math.max(0, era)); }
+    if (this.filling) { let r = this.filling.next(); while (!r.done && performance.now() < until) r = this.filling.next(); if (!r.done) return null; this.filling = null; this.traffic = r.value; this.dress(this.traffic); this.shown.fill(0); }
+    const { traffic } = this; if (!traffic) return null;
+    this.owed = together ? due - this.steps : this.owed + Math.min(dt, 0.1) * STEPS;
+    for (; this.owed >= 1; this.owed--) { traffic.step(1 / STEPS, together ? era * ERA + this.steps / STEPS : time); this.steps++; if (together && performance.now() > until) { this.owed--; break; } }
+    traffic.rest = Math.max(0, Math.min(1, this.owed)) / STEPS;
+    return this.owed > LATE * STEPS ? null : traffic;
   }
   private dress({ kind }: Traffic) {
     const rng = new Rng(41);
@@ -123,13 +133,14 @@ export class Cars implements Layer {
     const there = c.solid * Math.min(1, Math.max(0, Math.hypot(eye.x - c.x, eye.y - c.y - 0.8, eye.z - c.z) - 2.4)), [r, g, b] = NEON[1]; if (there <= 0.01) return;
     this.one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, 0.4, 0.03, 0.2, 0.26, KIND.taxi, r, g, b, 2]); (this.fine[KIND.taxi] ?? this.of[KIND.taxi]).put(this.one, true); this.lights.put(this.one, true); this.mats.put(this.one, true);
   }
-  update({ time, dt, x, z, lens }: Frame) {
-    const { cab } = this, traffic = this.prepare(); for (const f of this.fleets) f.count = f.near = 0;
+  update(f: Frame) {
+    const { time, dt, x, z, lens, together } = f, { cab } = this, traffic = this.prepare(f); for (const f of this.fleets) f.count = f.near = 0;
     if (cab && cab.solid > 0) this.own(cab, lens.position);
     for (const c of this.cabs) this.own(c, lens.position);
     if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
     const { order, far, shown, spot, one, pose, reach, ahead, fleets, colours } = this, step = Math.min(dt, 0.1), eye = lens.position; let n = 0;
-    traffic.step(step, time);
+    // before all of them begin anew they go, one after the other
+    const ends = together && ERA - (time % ERA) < FADE;
     for (let c = 0; c < COUNT; c++) {
       const there = traffic.spot(c, spot), dx = spot[0] - x, dz = spot[1] - z, d = dx * dx + dz * dz;
       if (!there || d > reach * reach || !this.here.has(number(chunkOf(spot[0]), chunkOf(spot[1])))) { shown[c] = 0; continue; }
@@ -137,7 +148,7 @@ export class Cars implements Layer {
     }
     lens.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
     for (let i = 0; i < n; i++) {
-      const c = order[i], want = i < this.most ? 1 : 0; shown[c] += Math.max(-step / FADE, Math.min(step / FADE, want - shown[c]));
+      const c = order[i], want = i < this.most && !ends ? 1 : 0; shown[c] += Math.max(-step / FADE, Math.min(step / FADE, want - shown[c]));
       if (shown[c] <= 0) continue;
       traffic.spot(c, spot); const front = (spot[0] - eye.x) * fx + (spot[1] - eye.z) * fz, side = Math.abs((spot[0] - eye.x) * fz - (spot[1] - eye.z) * fx);
       if (front < -16 || side > Math.max(0, front) * wide + 16) continue;
@@ -153,5 +164,5 @@ export class Cars implements Layer {
     }
     for (const f of fleets) f.send(lens);
   }
-  dispose() { this.gone = true; this.search = null; this.root.removeFromParent(); this.d.dispose(); }
+  dispose() { this.gone = true; this.search = this.filling = null; this.root.removeFromParent(); this.d.dispose(); }
 }

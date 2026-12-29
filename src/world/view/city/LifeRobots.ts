@@ -4,7 +4,8 @@ import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { findWay, type Roll } from '../../guide/way';
 import { CELLS } from './LifeArt';
-import type { Terrain } from './LifePigeons';
+import { closest, forgotten, type Terrain } from './LifePigeons';
+import type { Ghost } from '../../online/creatures';
 import { box, type Copies, copies, EACH, fog, part, type Rgb, SOLID_FRAGMENT, SOLID_PLACE, SOLID_VERTEX, whole } from './LifeShape';
 import { type Shared, uStill } from './shared';
 
@@ -24,7 +25,7 @@ function robot(fine: boolean): BufferGeometry {
 const PACE = 0.95, GREET = 2.7, STARE = 2.9, BORED = 14, LOST = 66;
 /** Metres around a fight on the pavement that they leave free: one that rolls between the camera and the two hides them with its flag. */
 export const CLEAR = 16;
-export interface Robot { x: number; y: number; z: number; yaw: number; to: number; /** metres until it looks for a new way */ way: number; speed: number; tilt: number; mood: number; stare: number; bored: number; gone: number; there: boolean }
+export interface Robot { x: number; y: number; z: number; yaw: number; to: number; /** metres until it looks for a new way */ way: number; speed: number; tilt: number; mood: number; stare: number; bored: number; gone: number; there: boolean; /** tells it apart from all others in the city, and how often it has changed hands between the players */ id: number; turn: number }
 /** What becomes of somebody who is shown the way: they set out, they are there, the robot has lost them, or there is no way. */
 export type Led = 'go' | 'there' | 'lost' | 'none';
 export interface Lead { readonly who: Robot; readonly x: number; readonly z: number; tell(what: Led): void; path: number[] | null; at: number; job: ReturnType<typeof findWay> | null; /** it has set out */ gone: boolean; /** seconds until it looks for a way again, and how often there was none */ rest: number; fails: number }
@@ -35,11 +36,17 @@ const nearest = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** They roll along the pavement, stop before the player, look up, wait, and drive around. Knows nothing of pictures. */
 export class Robots {
   readonly all: Robot[];
+  /** those of the other players, which move as these say; the players themselves */
+  readonly far = new Map<number, Robot & { from: number }>(); others: readonly { x: number; z: number }[] = [];
+  private count: number;
+  /** all that can be seen */
+  get seen(): Robot[] { return [...this.all, ...this.far.values()]; }
   private readonly rng: Rng;
-  constructor(count: number, seed = 11) { const r = this.rng = new Rng(seed); this.all = Array.from({ length: count }, () => this.make(r)); }
-  private make(r: Rng): Robot { return { x: 0, y: 0, z: 0, yaw: r.next() * 6.283, to: 0, way: 0, speed: 0, tilt: 0, mood: 0, stare: 0, bored: 0, gone: 0, there: false }; }
+  constructor(count: number, seed = 11) { this.count = count; const r = this.rng = new Rng(seed); this.all = Array.from({ length: count }, () => this.make(r)); }
+  private make(r: Rng): Robot { return { x: 0, y: 0, z: 0, yaw: r.next() * 6.283, to: 0, way: 0, speed: 0, tilt: 0, mood: 0, stare: 0, bored: 0, gone: 0, there: false, id: Math.floor(Math.random() * 65536), turn: 0 }; }
   /** Another level of the picture has more or fewer of them. Whoever shows the way stays. */
   resize(count: number) {
+    this.count = count;
     const { all } = this, keep = this.lead?.who ?? this.cab, i = keep ? all.indexOf(keep) : -1; if (i > 0) { all.splice(i, 1); all.unshift(keep!); }
     while (all.length < count) all.push(this.make(this.rng)); all.length = count;
   }
@@ -47,9 +54,22 @@ export class Robots {
   lead: Lead | null = null;
   /** the one that is a taxi just now, and moves as that one says */
   cab: Robot | null = null;
-  nearest(x: number, z: number, r: number): Robot | null { let best: Robot | null = null, least = r; for (const b of this.all) { const d = Math.hypot(b.x - x, b.z - z); if (b.there && b !== this.cab && d < least) { best = b; least = d; } } return best; }
+  nearest(x: number, z: number, r: number): Robot | null { let best: Robot | null = null, least = r; for (const b of [...this.all, ...[...this.far.values()].filter((f) => f.stare !== Infinity)]) { const d = Math.hypot(b.x - x, b.z - z); if (b.there && b !== this.cab && d < least) { best = b; least = d; } } return best; }
   /** It stands still and listens until `bye`. */
-  talk(b: Robot) { b.stare = Infinity; }
+  talk(b: Robot) { b.stare = Infinity; if (this.far.delete(b.id)) { b.turn = (b.turn + 1) & 127; this.all.push(b); } }
+  /** Whether it has no time for anybody else. */
+  busy(b: Robot): boolean { return b === this.cab || b === this.lead?.who || b.stare === Infinity; }
+  /** What is known of those of the other players. One of the own ones that somebody else has spoken to is theirs from now on. */
+  hear(ghosts: Iterable<Ghost>) {
+    const here = new Set<number>();
+    for (const g of ghosts) {
+      const i = this.all.findIndex((b) => b.id === g.id);
+      if (i >= 0) { const b = this.all[i], newer = ((g.turn - b.turn) << 25) >> 25; if (newer <= 0 || this.busy(b)) continue; this.all.splice(i, 1); this.far.set(b.id, { ...b, from: g.from }); }
+      let b = this.far.get(g.id); if (!b) this.far.set(g.id, (b = { ...this.make(this.rng), id: g.id, from: g.from }));
+      here.add(g.id); Object.assign(b, { x: g.x, y: g.y, z: g.z, yaw: g.yaw, mood: g.a, tilt: g.b, gone: g.gone, turn: g.turn, from: g.from, stare: g.busy ? Infinity : 0, there: true });
+    }
+    for (const id of this.far.keys()) if (!here.has(id)) this.far.delete(id);
+  }
   bye(b: Robot) { if (b.stare === Infinity) b.stare = 0.01; }
   guide(who: Robot, x: number, z: number, tell: Lead['tell']) { this.lead = { who, x, z, tell, path: null, at: 0, job: null, gone: false, rest: 0, fails: 0 }; }
   dismiss() { const { lead } = this; this.lead = null; if (lead) Object.assign(lead.who, { stare: STARE, way: 0 }); }
@@ -91,15 +111,20 @@ export class Robots {
   private room(t: Terrain, x: number, z: number, a: number): number { let d = 0; while (d < 6 && t.free(x + Math.sin(a) * (d + 0.75), z + Math.cos(a) * (d + 0.75), 0.55)) d += 0.75; return d; }
   update(dt: number, t: Terrain & { roll?: Roll }, px: number, pz: number, fight?: { x: number; z: number } | null) {
     const r = this.rng, off = (x: number, z: number) => !fight || Math.hypot(x - fight.x, z - fight.z) > CLEAR;
-    for (const b of this.all) {
+    const me = { px, pz }; let theirs = 0; for (const f of this.far.values()) if (Math.hypot(f.x - px, f.z - pz) < LOST) theirs++;
+    for (const b of [...this.all]) {
       if (this.cab === b) continue;
+      ({ px, pz } = me);
       if (this.lead?.who === b) { this.show(dt, t, this.lead, px, pz, fight); continue; }
-      const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
-      if (!b.there || d > LOST || !off(b.x, b.z)) {
+      if (!b.there || forgotten(b.x, b.z, px, pz, LOST, this.others) || !off(b.x, b.z)) {
+        if (this.all.length > this.count) { this.all.splice(this.all.indexOf(b), 1); continue; }
+        if (theirs >= this.count) { b.there = false; continue; }
         const a = r.next() * 6.283, far = (b.there ? 28 : 9) + r.next() * 24, x = px + Math.sin(a) * far, z = pz + Math.cos(a) * far, y = t.free(x, z, 0.9) && off(x, z) ? t.height(x, z) : null;
         b.there = y !== null; if (y !== null) Object.assign(b, { x, y, z, way: 0, stare: 0, bored: 0, speed: 0, yaw: r.next() * 6.283 });
         continue;
       }
+      if (b.stare !== Infinity) ({ x: px, z: pz } = closest(b.x, b.z, px, pz, this.others));
+      const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
       if (b.stare > 0) { b.stare -= dt; b.to = Math.atan2(dx, dz); if (b.stare <= 0) { b.bored = BORED; b.way = 0; } } else if (d < GREET && b.bored <= 0) b.stare = STARE;
       b.bored -= dt; const look = b.stare > 0;
       if (!look && b.way <= 0) {
@@ -115,7 +140,7 @@ export class Robots {
     }
   }
   /** x, y, z and turn, then how much it looks at somebody, how far it leans back, a number of its own and the metres it has rolled. */
-  write(out: Float32Array): number { let n = 0; this.all.forEach((b, i) => { if (b.there) out.set([b.x, b.y, b.z, b.yaw, b.mood, b.tilt, i * 0.29, b.gone % 1000], n++ * EACH); }); return n; }
+  write(out: Float32Array): number { let n = 0; this.seen.forEach((b) => { if (b.there && (n + 1) * EACH <= out.length) out.set([b.x, b.y, b.z, b.yaw, b.mood, b.tilt, (b.id % 64) * 0.29, b.gone % 1000], n++ * EACH); }); return n; }
 }
 
 export function makeRobots(d: Disposer, s: Shared, art: Texture, fine: boolean, most: number): Copies {

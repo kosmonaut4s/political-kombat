@@ -4,6 +4,12 @@ import { Rng } from '@/utils/random';
 import { type Copies, copies, EACH, egg, fog, part, type Rgb, SOLID_FRAGMENT, SOLID_PLACE, SOLID_VERTEX, whole } from './LifeShape';
 import { type Shared, uStill } from './shared';
 
+/** The player who is nearest to a place: `mine`, or one of the others. */
+export const closest = (x: number, z: number, px: number, pz: number, others: readonly { x: number; z: number }[]): { x: number; z: number } => { let best = { x: px, z: pz }, least = Math.hypot(px - x, pz - z); for (const o of others) { const d = Math.hypot(o.x - x, o.z - z); if (d < least) { least = d; best = o; } } return best; };
+/** Metres from another player within which what is lost to its own one stays, and metres from that one at which it goes all the same. */
+export const STAYS = 45, ENOUGH = 115;
+/** Whether something has been left behind by everybody. */
+export const forgotten = (x: number, z: number, px: number, pz: number, lost: number, others: readonly { x: number; z: number }[]): boolean => { const d = Math.hypot(x - px, z - pz); return d > lost && (d > ENOUGH || !others.some((o) => Math.hypot(o.x - x, o.z - z) < STAYS)); };
 /** What a small creature has to know of the city. */
 export interface Terrain { height(x: number, z: number): number | null; /** paved, with room for a circle of `r` metres, and neither in a road nor where one should be quiet */ free(x: number, z: number, r: number): boolean }
 
@@ -38,6 +44,8 @@ interface Flock { birds: Bird[]; x: number; z: number; /** seconds in the air, b
 /** Pigeons in flocks: they peck, walk, and when somebody comes too near all of them burst up, go round once and land somewhere else. Knows nothing of pictures. */
 export class Flocks {
   readonly flocks: Flock[];
+  /** the other players, and how many flocks of theirs are near already */
+  others: readonly { x: number; z: number }[] = []; theirs = 0;
   private readonly rng: Rng;
   constructor(count: number, private readonly most: number, seed = 5) {
     const r = this.rng = new Rng(seed);
@@ -62,15 +70,16 @@ export class Flocks {
   update(dt: number, t: Terrain, px: number, pz: number) {
     const r = this.rng;
     for (const f of this.flocks) {
-      if (f.air < 0 && (!f.there || Math.hypot(f.x - px, f.z - pz) > LOST)) {
+      if (f.air < 0 && (!f.there || forgotten(f.x, f.z, px, pz, LOST, this.others))) {
+        if (this.theirs >= this.flocks.length) { f.there = false; continue; }
         const at = this.place(t, f, px, pz, px, pz, f.there ? 26 : 10, FAR); f.there = !!at; if (!at) continue;
         f.x = at.x; f.z = at.z; f.calm = 25 + r.next() * 50;
         for (const b of f.birds) { const d = 0.3 + Math.sqrt(r.next()) * 1.6, w = r.next() * 6.283; b.x = at.x + Math.sin(w) * d; b.z = at.z + Math.cos(w) * d; b.y = t.height(b.x, b.z) ?? 0; b.yaw = r.next() * 6.283; b.left = r.next() * 2; }
       }
       if (f.air < 0) {
-        f.calm -= dt; let afraid = f.calm < 0;
-        for (const b of f.birds) { this.potter(b, dt, t, f); if (Math.hypot(b.x - px, b.z - pz) < FEAR) afraid = true; }
-        if (afraid) { this.rise(t, f, px, pz); f.calm = 30 + r.next() * 60; }
+        f.calm -= dt; let afraid = f.calm < 0; const p = closest(f.x, f.z, px, pz, this.others);
+        for (const b of f.birds) { this.potter(b, dt, t, f); if (Math.hypot(b.x - p.x, b.z - p.z) < FEAR) afraid = true; }
+        if (afraid) { this.rise(t, f, p.x, p.z); f.calm = 30 + r.next() * 60; }
       } else {
         f.air += dt; let done = true;
         for (const b of f.birds) if (this.fly(b, dt, t, f.air)) done = false;

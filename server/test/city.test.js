@@ -115,8 +115,23 @@ it('city: whoever is near hears of the people in the streets, and nobody else do
   for (const bad of ['', 'AAAA', `${all}!`, all.repeat(45), 5]) assert.equal(validateMessage({ t: 'crowd', x: 0, z: 0, all: bad }).ok, false);
   for (const x of [NaN, '1', 9000, undefined]) assert.equal(validateMessage({ t: 'crowd', x, z: 0, all }).ok, false);
   a.say({ t: 'crowd', x: 0, z: 0, all }); assert.equal((await a.hear((m) => m.t === 'error')).code, 'not-in-city');
+  for (const all of ['', '!', 'A'.repeat(901)]) assert.equal(validateMessage({ t: 'life', x: 0, z: 0, all }).ok, false);
   for (const [p, name, x] of [[a, 'A', 0], [b, 'B', 50], [c, 'C', 900]]) { p.say(enter(name)); assert.equal((await p.hear((m) => m.t === 'city')).crowd, 1); p.say({ t: 'at', at: [x, 0, 0, 0, 0, 1] }); }
   await a.hear((m) => m.t === 'at' && m.all.some((e) => e[1] === 900));
   let far = false; void c.hear((m) => m.t === 'crowd').then(() => { far = true; }, () => {});
   a.say({ t: 'crowd', x: 1, z: 2, all }); const m = await b.hear((m) => m.t === 'crowd'); assert.deepEqual([m.x, m.z, m.all], [1, 2, all]); assert.equal(far, false);
+});
+
+it('city: a vehicle that somebody takes and leaves stands there for everybody, also for whoever comes later', async (t) => {
+  for (const bad of [{ take: [4, 0, 0] }, { take: [1, 'a', 0] }, { leave: [1, 2, 3] }, { leave: [1, 2, 3, NaN] }, {}]) assert.equal(validateMessage({ t: 'kerb', ...bad }).ok, false);
+  const join = await start(t), a = await join(), b = await join(), kerb = (m) => m.t === 'kerb';
+  for (const p of [a, b]) { p.say(enter('P')); assert.deepEqual((await p.hear(kerb)).all, []); p.say({ t: 'at', at: [10, 0, 10, 0, 0, 1] }); }
+  a.say({ t: 'kerb', take: [1, 10.5, 10] }); assert.deepEqual((await b.hear(kerb)).all, [[1, 10.5, 10]]);
+  // two cannot take the same one, and nobody takes one from the other end of the city
+  b.say({ t: 'kerb', take: [1, 10.5, 10] }); assert.deepEqual((await b.hear(kerb)).all, [[1, 10.5, 10]]);
+  b.say({ t: 'kerb', take: [2, 500, 10] }); assert.equal((await b.hear(kerb)).all.length, 1);
+  a.say({ t: 'at', at: [40, 1, 10, 0, 0, 1] }); a.say({ t: 'kerb', leave: [40, 1, 10, 2] }); const left = [[1, 10.5, 10, 40, 1, 10, 2]]; await b.hear((m) => kerb(m) && m.all[0]?.length === 7);
+  const c = await join(); c.say(enter('C')); assert.deepEqual((await c.hear(kerb)).all, left);
+  // whoever drops out leaves it where they were
+  b.say({ t: 'at', at: [42, 1, 10, 0, 0, 1] }); b.say({ t: 'kerb', take: [1, 10.5, 10] }); await c.hear((m) => kerb(m) && m.all[0].length === 3); b.ws.close(); assert.deepEqual((await c.hear((m) => kerb(m) && m.all[0].length === 7)).all[0].slice(3), [42, 1, 10, 0]);
 });

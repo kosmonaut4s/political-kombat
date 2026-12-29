@@ -13,8 +13,9 @@ import { makeTaxi } from './LifeTaxi';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
-import { makeRobots, Robots } from './LifeRobots';
-import type { Copies } from './LifeShape';
+import { FOX, Ghosts, PIGEON, ROBOT, type Row } from '../../online/creatures';
+import { CLEAR, makeRobots, Robots } from './LifeRobots';
+import { type Copies, EACH } from './LifeShape';
 import { SPRITE, Sprites } from './LifeSprites';
 import { HUES, makeStalls, showStalls, type Stalls } from './LifeStalls';
 import type { Frame, Layer, Shared } from './shared';
@@ -64,6 +65,8 @@ export class Haunts implements Terrain, Woods {
   green(x: number, z: number): boolean { return x < PARK && this.into(1, x, z) > 1 && this.open(x, z, 0.5); }
 }
 
+/** Room for what belongs to the other players, and metres up to which it counts as being here. */
+const GUESTS = { birds: 126, robots: 24 }, FORGOTTEN = 60;
 /** What else lives and steams in the streets: stalls, pigeons, little robots, a fox. */
 export class Life implements Layer {
   private readonly root = new Group();
@@ -86,8 +89,8 @@ export class Life implements Layer {
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
-    this.birds = makePigeons(d, s, fine, flocks * birds); this.carts = makeRobots(d, s, this.stalls.art, fine, robots); this.hide = makeFox(d, s, fine);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + GUESTS.robots * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
+    this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.carts = makeRobots(d, s, this.stalls.art, fine, robots + GUESTS.robots); this.hide = makeFox(d, s, fine);
     this.files = files(d); this.cab = makeTaxi(d); root.add(this.files, this.cab.group);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.carts.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
@@ -97,14 +100,44 @@ export class Life implements Layer {
   add(c: Chunk) { this.haunts.add(c); pour(this.s, c); }
   remove(key: string) { this.haunts.remove(key); }
 
+  // --- the other players, see online/Others.ts: everybody sees the creatures of all of them
+  private readonly ghosts = new Ghosts();
+  /** Where the others are who are near. */
+  set others(list: readonly { x: number; z: number }[]) { this.flocks.others = this.robots.others = this.fox.others = list; }
+  hear(from: number, rows: readonly Row[]) { this.ghosts.hear(from, rows); }
+  tell(): Row[] {
+    const { robots, fox } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = [];
+    for (const b of robots.all) if (b.there) out.push({ ...row, kind: ROBOT, id: b.id, turn: b.turn, busy: robots.busy(b), x: b.x, y: b.y, z: b.z, yaw: b.yaw, a: b.mood, b: b.tilt });
+    if (fox.seen > 0) out.push({ ...row, kind: FOX, id: 0, x: fox.x, y: fox.y, z: fox.z, yaw: fox.yaw, a: Math.min(1, fox.pace / 1.7), b: fox.head, c: fox.seen });
+    this.flocks.flocks.forEach((f, i) => { if (f.there) f.birds.forEach((b, k) => { const up = f.air > b.wait && !!b.bank; out.push({ ...row, kind: PIGEON, id: i * 32 + k, up, x: b.x, y: b.y, z: b.z, yaw: b.yaw, a: up ? b.bank : 0, b: b.peck, c: b.walk }); }); });
+    return out;
+  }
+  /** Draws the pigeons and foxes of the others behind the own ones. */
+  private mirror(dt: number, x: number, z: number, pigeons: number) {
+    const { ghosts, birds, hide, sprites, fight } = this, flocks = new Set<string>(); let n = pigeons, foxes = this.fox.seen > 0 ? 1 : 0; this.fox.theirs = false;
+    for (const g of ghosts.all.values()) {
+      const near = Math.hypot(g.x - x, g.z - z) < FORGOTTEN;
+      if (g.kind === PIGEON) {
+        if (near) flocks.add(`${g.from}/${g.id >> 5}`);
+        g.gone += dt * (g.up ? 6.4 + 3 * g.b : g.b > 0.5 ? 1.7 : 3.1); if ((n + 1) * EACH > birds.data.length) continue;
+        birds.data.set([g.x, g.y, g.z, g.yaw, g.up ? 2 + g.a : 0, g.gone % 1000, g.b, g.c], n++ * EACH); if (!g.up) sprites.put(SPRITE.shade, g.x, g.y + 0.02, g.z, 0.62, 0, 0, 0.42);
+      } else if (g.kind === FOX && !(fight && Math.hypot(g.x - fight.x, g.z - fight.z) < CLEAR)) {
+        this.fox.theirs ||= near; g.phase = ((g.phase ?? 0) + dt * 2.1 * g.a) % 1000; if ((foxes + 1) * EACH > hide.data.length) continue;
+        hide.data.set([g.x, g.y, g.z, g.yaw, g.phase, g.a, g.b, g.c], foxes++ * EACH); sprites.put(SPRITE.shade, g.x, g.y + 0.03, g.z, 0.6 * g.c, 0, 0, 1);
+      }
+    }
+    this.flocks.theirs = flocks.size; birds.show(n); hide.show(foxes);
+  }
+
   /** where two fight on the pavement: the robots keep away from there */
   fight: { x: number; z: number } | null = null;
   update({ time, dt: real, x, z }: Frame) {
     const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
     showStalls(stalls, haunts, x, z, far); this.steam(time, x, z, far, fine);
-    flocks.update(dt, haunts, x, z); birds.show(flocks.write(birds.data)); robots.update(dt, haunts, x, z, this.fight); carts.show(robots.write(carts.data)); fox.update(dt, haunts, x, z);
+    this.ghosts.update(dt); robots.hear([...this.ghosts.all.values()].filter((g) => g.kind === ROBOT && !(this.fight && Math.hypot(g.x - this.fight.x, g.z - this.fight.z) < CLEAR)));
+    flocks.update(dt, haunts, x, z); const pigeons = flocks.write(birds.data); robots.update(dt, haunts, x, z, this.fight); carts.show(robots.write(carts.data)); fox.update(dt, haunts, x, z);
     for (const f of flocks.flocks) if (f.there && f.air < 0) for (const b of f.birds) sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.62, 0, 0, 0.42);
-    for (const b of robots.all) if (b.there) {
+    for (const b of robots.seen) if (b.there) {
       const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw); sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.85, 0, 0, 1.15);
       sprites.put(SPRITE.pool, b.x + sx * 0.95, b.y + 0.03, b.z + cz * 0.95, 0.22, 0, 0, 1.6); sprites.put(SPRITE.glow, b.x + sx * 0.36, b.y + 0.38 + b.tilt * 0.5, b.z + cz * 0.36, 0.05, 0.4, 0.6, 0.75);
     }
@@ -122,7 +155,7 @@ export class Life implements Layer {
       hide.data.set([fox.x, fox.y, fox.z, fox.yaw, fox.phase % 1000, Math.min(1, fox.pace / 1.7), fox.head, fox.seen]); sprites.put(SPRITE.shade, fox.x, fox.y + 0.03, fox.z, 0.6 * fox.seen, 0, 0, 1);
       const a = fox.yaw + fox.head, e = Math.max(0, Math.cos(a - Math.atan2(x - fox.x, z - fox.z))) * fox.seen; sprites.put(SPRITE.glow, fox.x + Math.sin(fox.yaw) * 0.25 + Math.sin(a) * 0.2, fox.y + 0.53, fox.z + Math.cos(fox.yaw) * 0.25 + Math.cos(a) * 0.2, 0.22 * e, 0.42 * e, 0.07 * e, 0.34);
     }
-    hide.show(fox.seen > 0 ? 1 : 0); sprites.show();
+    this.mirror(dt, x, z, pigeons); sprites.show();
   }
 
   /** Everything soft around the stalls: their shade, the light before them, and the steam that takes the colour of the neon. */

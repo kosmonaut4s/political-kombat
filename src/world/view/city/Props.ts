@@ -5,13 +5,14 @@ import type { Chunk } from '../../core/chunk';
 import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
-import type { Lent, Place, Ride, Seat } from '../../play/seat';
+import type { Lent, Moved, Moving, Place, Ride, Seat } from '../../play/seat';
 import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
 
+const RIDDEN = ['scooter', 'bike', 'moto'] as const, homeOf = (kind: Ride, x: number, z: number) => `${kind} ${Math.round(x * 100)} ${Math.round(z * 100)}`;
 interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: Ride }
 
 const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
@@ -76,7 +77,7 @@ export class Props implements Layer {
   add(c: Chunk, key: string) {
     const { glows, light } = yardsOf(c), things = thingsOf(c), chains = chainsOf(c, things, light), p: Piece = { things, yards: [...glows, ...chains.glows], wires: new Float32Array(chains.wires), far: [] };
     if (p.yards.length) this.s.glow.add({ ...c, city: { ...c.city!, a: { ...c.city!.a, glow: light } } });
-    this.pieces.set(key, p); this.plain(p); this.last.x = NaN;
+    this.pieces.set(key, p); this.plain(p); this.tidy();
   }
   /** What of a chunk is seen from afar. */
   private plain(p: Piece) {
@@ -94,11 +95,25 @@ export class Props implements Layer {
   remove(key: string) { const p = this.pieces.get(key); if (p) { this.bare(p); this.pieces.delete(key); this.last.x = NaN; } }
 
   // --- what somebody can use, see WorldSession
-  /** what has been ridden stays where it was left, the last few of them */
-  private left: { kind: Ride; at: Float32Array }[] = [];
-  private taken: { list: Float32Array; i: number } | null = null;
+  /** what does not stand any more where it belongs, by that place: who is alone has moved the last few of them, together with others the server says which. Without `at` somebody rides it. */
+  private away = new Map<string, Moved>();
+  /** the one that the player rides */
+  private taken: string | null = null;
   private ridden: Led | null = null;
-  private get lists(): Partial<Things>[] { return [...[...this.pieces.values()].map((p) => p.things), ...this.left.map(({ kind, at }) => ({ [kind]: at }))]; }
+  /** The server is told, and it keeps all of them; null for whoever is alone. */
+  onMove: ((m: Moving) => void) | null = null;
+  private get lists(): Partial<Things>[] { return [...[...this.pieces.values()].map((p) => p.things), ...[...this.away.values()].flatMap(({ kind, at }) => (at ? [{ [kind]: at }] : []))]; }
+  /** Nothing stands twice: at its own place there is only what has not been moved. */
+  private tidy() {
+    for (const { things } of this.pieces.values()) for (const kind of RIDDEN) for (let a = things[kind], i = 0; i < a.length; i += EACH) { const gone = this.away.has(homeOf(kind, a[i], a[i + 2])), is = a[i + 1] < TAKEN / 2; if (gone !== is) a[i + 1] += gone ? TAKEN : -TAKEN; }
+    this.last.x = NaN;
+  }
+  /** What the server says about all of them. */
+  moved(all: readonly Moved[]) {
+    const mine = this.taken === null ? undefined : this.away.get(this.taken); this.away = new Map(all.map((m) => [homeOf(m.kind, m.x, m.z), m]));
+    if (this.taken !== null && mine) this.away.set(this.taken, mine);
+    this.tidy();
+  }
   nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending' } & Omit<Place, 'kind'> | null {
     const n = nearestOf(this.lists, kinds, x, z, reach); if (!n) return null;
     const { list: a, i } = n; return { kind: n.kind as Seat, x: a[i], y: a[i + 1], z: a[i + 2], turn: a[i + 3] };
@@ -106,7 +121,8 @@ export class Props implements Layer {
   /** Takes the nearest one from where it stands. It can be led about from now on. */
   take(kind: Ride, x: number, z: number): boolean {
     const n = nearestOf(this.lists, [kind], x, z, 0.5), r = n && this.made(kind, n.list.slice(n.i, n.i + EACH)); if (!n || !r) return false;
-    n.list[n.i + 1] += TAKEN; this.taken = n; this.last.x = NaN; this.ridden = r; return true;
+const [key, m] = [...this.away].find(([, { at }]) => at === n.list) ?? [homeOf(kind, n.list[n.i], n.list[n.i + 2]), { kind, x: n.list[n.i], z: n.list[n.i + 2], at: null }];
+    m.at = null; this.away.delete(key); this.away.set(key, m); this.taken = key; this.ridden = r; this.tidy(); this.onMove?.({ do: 'take', kind, x: m.x, z: m.z }); return true;
   }
   private made(kind: Ride, place: Float32Array): Led | null {
     const like = this.near.find((e) => e.kinds[0] === kind); if (!like) return null;
@@ -122,9 +138,12 @@ export class Props implements Layer {
   lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn]); r.send(); lean(r.mesh); } }
   /** Leaves it there, or has it back where it was. */
   leave(stay: boolean) {
-    const { ridden: r, taken: t } = this; if (!r) return;
-    if (stay) { this.left.push({ kind: r.kind, at: r.at.slice() }); if (this.left.length > 6) this.left.shift(); } else if (t) t.list[t.i + 1] -= TAKEN;
-    r.mesh.removeFromParent(); this.ridden = this.taken = null; this.last.x = NaN;
+    const { ridden: r, taken } = this, m = taken === null ? undefined : this.away.get(taken); if (!r) return;
+    if (stay && m) m.at = r.at.slice(); else if (taken !== null) this.away.delete(taken);
+    this.onMove?.({ do: 'leave', at: stay ? Array.from(r.at.subarray(0, 4)) : null });
+    // whoever is alone finds the oldest ones where they belong again
+    if (!this.onMove && this.away.size > 6) this.away.delete([...this.away.keys()][0]);
+    r.mesh.removeFromParent(); this.ridden = this.taken = null; this.tidy();
   }
 
   update({ x, z, lens }: Frame) {

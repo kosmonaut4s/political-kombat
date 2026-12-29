@@ -9,11 +9,15 @@ export const ASK_REACH = 12;
 /** Metres up to which somebody hears of the people in the streets around somebody else. */
 export const STREET_REACH = 220;
 
+/** How many vehicles can stand somewhere else than where they belong; the one that has stood longest goes back. Metres from which somebody can take one. */
+export const MAX_KERB = 40, TAKE_REACH = 10;
+
 export class City {
   constructor(max = MAX_CITY) {
     this.max = max;
     this.all = new Map(); // playerId -> { id, name, look, build, at, moved, asked: { key, until, look } }
     this.next = 1;
+    this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
   }
 
   has(playerId) { return this.all.has(playerId); }
@@ -27,7 +31,29 @@ export class City {
     return true;
   }
 
-  leave(playerId) { return this.all.delete(playerId); }
+  /** Whoever goes leaves their vehicle where they were. True in `kerb` when the others have to hear of it. */
+  leave(playerId) {
+    const p = this.all.get(playerId), ridden = [...this.kerb.values()].find((k) => k.by === playerId);
+    if (ridden) { ridden.by = null; ridden.at = p?.at ? p.at.slice(0, 4) : null; if (!ridden.at) this.kerb.delete(ridden.home.join()); }
+    return { was: this.all.delete(playerId), kerb: !!ridden };
+  }
+
+  /** Somebody takes a vehicle from the kerb or leaves it. False when nothing has changed. */
+  park(playerId, { take, leave }) {
+    const me = this.all.get(playerId), ridden = [...this.kerb.values()].find((k) => k.by === playerId);
+    if (!me) return false;
+    if (take) {
+      const key = take.join(), known = this.kerb.get(key), at = known?.at ?? [take[1], 0, take[2]];
+      if (ridden || known?.by || !me.at || Math.hypot(me.at[0] - at[0], me.at[2] - at[2]) > TAKE_REACH) return false;
+      this.kerb.delete(key); this.kerb.set(key, { home: take, at: null, by: playerId });
+      if (this.kerb.size > MAX_KERB) { const old = [...this.kerb].find(([, k]) => !k.by); if (old) this.kerb.delete(old[0]); }
+      return true;
+    }
+    if (!ridden) return false;
+    if (leave && me.at && Math.hypot(me.at[0] - leave[0], me.at[2] - leave[2]) <= TAKE_REACH * 2) { ridden.by = null; ridden.at = leave; } else this.kerb.delete(ridden.home.join());
+    return true;
+  }
+  parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
 
   /** False for somebody who has not come in. */
   move(playerId, at) {
@@ -64,7 +90,7 @@ export class City {
 
   /** `crowd`: this server passes on the people in the streets; an older one would close the line. */
   people(playerId) {
-    return { t: 'city', crowd: 1, you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, now: Date.now(), you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

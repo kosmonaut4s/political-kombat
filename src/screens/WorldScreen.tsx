@@ -250,7 +250,7 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; fellows.view = s.view; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;

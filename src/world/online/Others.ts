@@ -16,7 +16,8 @@ import { nearMemorial } from '../fight/spot';
 import type { Cab, Lent } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
-import { type CityMessage, CityLink, type Match, type Riding, type Say, Track } from './cityNet';
+import { packRows, unpackRows } from './creatures';
+import { type CityMessage, CityLink, kerbMessage, type Match, type Riding, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
 const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19 };
@@ -51,9 +52,11 @@ export class Others implements Extra {
   private tell = 0;
   /** what the player sits on or in just now, and the city that has the same for the others */
   mine: () => Riding = () => null;
-  view: Pick<View, 'props' | 'cars' | 'people'> | null = null;
+  view: Pick<View, 'props' | 'cars' | 'people' | 'life'> | null = null;
   /** the own number, once the server has said that it passes on the people in the streets */
-  private self = 0; private street = 0;
+  private self = 0; private street = 0; private beasts = 0;
+  /** The time of the server in milliseconds, whenever it is heard; null without one. */
+  onTime: ((now: number | null) => void) | null = null;
   private look = 0;
   private told = '';
   private busy = false;
@@ -86,15 +89,18 @@ export class Others implements Extra {
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.view?.people?.crowd.with(0, null); this.onCount?.(null); this.onLeft?.(); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
     if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
+    if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
+    if (m.t === 'kerb') { this.view?.props?.moved(m.all); return; }
     if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
     if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
-    this.self = m.crowd ? m.you : 0;
+    this.self = m.crowd ? m.you : 0; if (m.now !== undefined) this.onTime?.(m.now);
+    if (this.self && this.view?.props) this.view.props.onMove = (what) => this.link?.send(kerbMessage(what));
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
@@ -106,6 +112,7 @@ export class Others implements Extra {
     // what was said before the server had let one in, nobody has heard
     this.told = ''; this.onCount?.(m.people.length);
   }
+  private alone() { if (this.view?.props) this.view.props.onMove = null; if (this.view?.life) this.view.life.others = []; }
   private leave(o: Other) { this.drop(o); this.all.delete(o.id); }
 
   update(dt: number, x: number, z: number) {
@@ -148,7 +155,11 @@ export class Others implements Extra {
     const crowd = this.view?.people?.crowd; if (!crowd || !this.self) return;
     const near = new Map<number, { x: number; z: number }>(); for (const o of this.all.values()) { const at = o.track.last; if (at && Math.hypot(at.x - x, at.z - z) < EARS) near.set(o.id, at); }
     crowd.with(this.self, near.size ? near : null);
-    if (!near.size || (this.street -= dt) > 0) return;
+    const life = this.view?.life; if (life) life.others = [...near.values()];
+    this.street -= dt; this.beasts -= dt; if (!near.size) return;
+    // half a message later than the people, so that not everything comes at once
+    if (life && this.beasts <= 0) { this.beasts = STREETS; this.street = Math.max(this.street, STREETS / 2); const px = Math.round(x), pz = Math.round(z); for (const all of packRows(life.tell(), px, pz)) this.link?.send({ t: 'life', x: px, z: pz, all }); return; }
+    if (this.street > 0) return;
     this.street = STREETS; const px = Math.round(x), pz = Math.round(z); for (const all of pack(crowd.tell(), px, pz)) this.link?.send({ t: 'crowd', x: px, z: pz, all });
   }
 
@@ -185,5 +196,5 @@ export class Others implements Extra {
   hide(on: boolean) { this.hidden = on; if (!on) return; if (this.view?.cars) this.view.cars.cabs = []; for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
-  dispose() { if (this.gone) return; this.gone = true; this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
+  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
 }

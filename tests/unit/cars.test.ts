@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readCity } from '@/world/city/City';
@@ -6,20 +6,23 @@ import { SURF, unpack } from '@/world/city/format';
 import { placesIn } from '@/world/city/places';
 import type { Plan } from '@/world/city/source';
 import { CHUNK, type Chunk, chunkOf } from '@/world/core/chunk';
-import { CAR, crown, postsOf } from '@/world/view/city/CarsPosts';
+import { CAR, crown, packPosts, postsOf, unpackPosts } from '@/world/view/city/CarsPosts';
 import { avoid, KEEP, POST, type Roads, survey, toMemorial, type Track } from '@/world/view/city/CarsRoads';
 import { KIND, MODELS, type Pose, Traffic } from '@/world/view/city/CarsTraffic';
 
 const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(DIR + file))).buffer;
 const list = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string>; map: string };
 const chunks = new Map<string, Chunk>(), posts: number[] = [], lights: number[] = [];
+const FILE = 'public/assets/cars/posts.bin', saved = () => new Int16Array(new Uint8Array(readFileSync(FILE)).buffer);
 let roads: Roads, before: Float32Array[], lanes: Track[];
 
 beforeAll(() => {
   const { info, arrays } = unpack(open(list.map)), look = survey({ ...(info as Omit<Plan, 'a'>), a: arrays });
   let r = look.next(); while (!r.done) r = look.next();
   roads = r.value; before = roads.tracks.map((t) => t.p.slice()); lanes = roads.tracks.filter((t) => t.node < 0);
-  for (const [key, file] of Object.entries(list.chunks)) { const c = readCity(open(file), placesIn), found = postsOf(c); chunks.set(key, c); avoid(roads, found.posts); posts.push(...found.posts); lights.push(...found.lights); }
+  for (const [key, file] of Object.entries(list.chunks)) { const c = readCity(open(file), placesIn), found = postsOf(c); chunks.set(key, c); posts.push(...found.posts); lights.push(...found.lights); }
+  if (process.env.POSTS) writeFileSync(FILE, packPosts(posts, lights));
+  avoid(roads, unpackPosts(saved()).posts);
 }, 60_000);
 
 /** Every point of some tracks. */
@@ -55,10 +58,15 @@ describe('the lanes of the cars', () => {
     };
     expect(hits(before)).toBeGreaterThan(10); expect(hits(roads.tracks.map((t) => t.p))).toBe(0);
   });
+  it('know what the pieces of the city say: after a change run this test once with POSTS=1', () => { expect(Buffer.compare(Buffer.from(saved().buffer), Buffer.from(packPosts(posts, lights).buffer))).toBe(0); });
   it('know how wide a crown is where a car passes', () => { expect(crown(12, 4, 0, 6, 8)).toBeCloseTo(4, 0); expect(crown(5, 2, 0, 9, 11)).toBe(0); });
 });
 
 describe('the traffic', () => {
+  it('is the same for whoever comes later and catches up', () => {
+    const run = (n: number) => { const t = new Traffic(roads, 540, 9); for (let i = 0; i < lights.length; i += 2) t.light(lights[i], lights[i + 1]); for (let i = 0; i < n; i++) t.step(1 / 20, i / 20); return t; }, a = run(6000), b = run(6000);
+    expect(b.at).toEqual(a.at); expect(b.track).toEqual(a.track); expect(b.speed).toEqual(a.speed);
+  });
   it('flows for minutes: nobody touches anybody, waits for ever or drives too fast, and buses only go where they fit', () => {
     const traffic = new Traffic(roads, 540), pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }), at = Array.from({ length: 540 }, pose);
     for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]);

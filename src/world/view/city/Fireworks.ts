@@ -6,6 +6,7 @@ import { MEMORIAL } from '../../city/format';
 import { WAR_MEMORIAL } from '../../city/places';
 import { toMemorial } from './BuildingsShape';
 import { DRIFT, FLIGHT, PUFFS, SHELL, type ShellKind, SHELLS, SLOT, smoke, stars, STARS, uBurst, uBurstColor } from './FireworksLook';
+import { Rng } from '@/utils/random';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 type Hue = readonly [number, number, number];
@@ -34,8 +35,8 @@ export const WON: readonly Cue[] = [
   [0, 0.1, 'peony', 66, 25, ROSE, CYAN], [0.8, -0.55, 'palm', 62, 26, GOLD, GREEN], [1.7, 0.6, 'ring', 70, 24, CYAN, GOLD],
   [2.6, -0.15, 'crown', 74, 26, RED, SILVER], [3.5, 0.4, 'peony', 68, 26, VIOLET, GOLD], [4.2, -0.45, 'willow', 78, 27, GOLD, GOLD], [4.7, 0.25, 'willow', 80, 28, GOLD, GOLD],
 ];
-/** Seconds until the first show, and between the beginnings of two of them at least; up to so many more. */
-const FIRST = 20, EVERY = 100, MORE = 40;
+/** Seconds until the first show, and between the beginnings of two of them: a whole number of them fits into the time of the city, see HOUR in WorldSession.ts. */
+const FIRST = 20, EVERY = 128;
 /** From this much calm on (see uCalm) there is nothing in the sky. */
 const QUIET = 0.2;
 const SMOKE: Readonly<Record<QualityId, number>> = { LOW: 0, MEDIUM: 14, HIGH: 30, ULTRA: PUFFS };
@@ -55,7 +56,8 @@ export class Fireworks implements Layer {
   private readonly ahead = new Vector3(); private readonly eye = new Vector3();
   private readonly off: Object3D[];
   private readonly lives = new Float32Array(SHELLS);
-  private clock = 0; private from = FIRST; private cue = 0;
+  private clock = 0; private from = FIRST; private cue = 0; private before = 0;
+  private rng = new Rng(1);
   private wonX = 0; private wonZ = 0; private wonAt = 0; private wonCue = WON.length;
   private puff = 0; private most = 0; private last = -GONE;
 
@@ -75,14 +77,18 @@ export class Fireworks implements Layer {
   /** For somebody who has won something here. */
   celebrate(x: number, z: number) { this.wonX = x; this.wonZ = z; this.wonAt = this.clock; this.wonCue = 0; }
 
-  update({ dt, x, y, z, floor, lens }: Frame) {
+  update({ time, dt, x, y, z, floor, lens }: Frame) {
     const { stars: { shells, mesh, count }, lives } = this, quiet = this.calm.value > QUIET;
     this.clock += dt; this.eye.copy(lens.position);
-    while (this.clock >= this.from + SHOW[this.cue][0]) {
+    // whoever comes to the others in the middle of a show does not see again what has already been
+    if (Math.abs(time - this.before - dt) > 1) { this.from = FIRST + Math.max(0, Math.floor((time - FIRST) / EVERY)) * EVERY; this.cue = SHOW.findIndex(([at]) => this.from + at > time); if (this.cue < 0) { this.cue = 0; this.from += EVERY; } }
+    this.before = time;
+    while (time >= this.from + SHOW[this.cue][0]) {
       const [, at, kind, high, size, a, b] = SHOW[this.cue];
       // whoever wants it calm sees a slow golden one now and then
+      this.rng = new Rng(this.from * 32 + this.cue);
       if (!quiet && !(uStill.value && this.cue % 5)) this.launch(PLACES[at][0], PLACES[at][1], 3, high, 1.5 + high / 230, kind, size, a, b);
-      if (++this.cue === SHOW.length) { this.cue = 0; this.from += EVERY + Math.random() * MORE; }
+      if (++this.cue === SHOW.length) { this.cue = 0; this.from += EVERY; }
     }
     for (; this.wonCue < WON.length && this.clock >= this.wonAt + WON[this.wonCue][0]; this.wonCue++) if (!quiet && !(uStill.value && this.wonCue % 3)) this.over(WON[this.wonCue], lens, floor);
 
@@ -134,18 +140,18 @@ export class Fireworks implements Layer {
   }
 
   private launch(x: number, z: number, low: number, high: number, rise: number, kind: ShellKind, size: number, a: Hue, b: Hue) {
-    const { shells } = this.stars, { lives } = this;
+    const { shells } = this.stars, { lives, rng } = this;
     let i = 0; while (i < SHELLS && shells[i * SLOT + 3] < lives[i]) i++;
     if (i === SHELLS) return;
     if (uStill.value) { kind = 'willow'; a = b = GOLD; }
     const o = i * SLOT, [brake, sink, trail, life] = FLIGHT[kind], lean = high * 0.09;
     shells[o] = x; shells[o + 1] = high; shells[o + 2] = z; shells[o + 3] = -rise;
     // it comes from further away from the memorial than where it bursts
-    shells[o + 4] = Math.random() * lean * Math.sign(x - (MEMORIAL.x0 + MEMORIAL.x1) / 2); shells[o + 5] = low - high; shells[o + 6] = Math.random() * lean * Math.sign(z - (MEMORIAL.z0 + MEMORIAL.z1) / 2); shells[o + 7] = rise;
+    shells[o + 4] = rng.next() * lean * Math.sign(x - (MEMORIAL.x0 + MEMORIAL.x1) / 2); shells[o + 5] = low - high; shells[o + 6] = rng.next() * lean * Math.sign(z - (MEMORIAL.z0 + MEMORIAL.z1) / 2); shells[o + 7] = rise;
     shells.set(a, o + 8); shells[o + 11] = SHELL[kind]; shells.set(b, o + 12); shells[o + 15] = size;
-    shells[o + 16] = brake; shells[o + 17] = sink; shells[o + 18] = trail; shells[o + 19] = life; shells[o + 20] = Math.random() * 40;
+    shells[o + 16] = brake; shells[o + 17] = sink; shells[o + 18] = trail; shells[o + 19] = life; shells[o + 20] = rng.next() * 40;
     // a ring leans to one side, but whoever watches never sees it as a line
-    this.ahead.set(this.eye.x - x, this.eye.y - high, this.eye.z - z).normalize(); this.ahead.x += (Math.random() - 0.5) * 1.1; this.ahead.y += 0.2 + Math.random() * 0.5; this.ahead.z += (Math.random() - 0.5) * 1.1; this.ahead.normalize().toArray(shells, o + 21);
+    this.ahead.set(this.eye.x - x, this.eye.y - high, this.eye.z - z).normalize(); this.ahead.x += (rng.next() - 0.5) * 1.1; this.ahead.y += 0.2 + rng.next() * 0.5; this.ahead.z += (rng.next() - 0.5) * 1.1; this.ahead.normalize().toArray(shells, o + 21);
     lives[i] = life;
   }
 

@@ -1,4 +1,5 @@
 import { onlineUrl } from '@/game/net/OnlineClient';
+import type { Moved, Moving, Ride } from '../play/seat';
 import { parseServerMessage, PROTOCOL, type ServerMessage } from '@/game/net/protocol';
 
 /** What somebody sits on or in, by the number it has in a message. The server lets 0 to 9 through; whoever does not know a number sees somebody on foot. */
@@ -11,8 +12,13 @@ export interface Fellow { id: number; name: string; /** StoryAvatar as JSON; who
 const SAYS = ['ask', 'no', 'gone', 'version', 'wait'] as const;
 export type Say = typeof SAYS[number];
 export interface Match { t: 'match'; seed: number; side: 0 | 1; /** number of the other one */ foe: number; look: string }
-export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
+export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number } | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
+
+/** The vehicles that stand about, by the number they have in RIDES. */
+const KERBS: readonly (Ride | null)[] = [null, 'scooter', 'bike', 'moto'];
+const cm = (v: number) => Math.round(v * 100) / 100;
+export const kerbMessage = (m: Moving): object => (m.do === 'take' ? { t: 'kerb', take: [KERBS.indexOf(m.kind), cm(m.x), cm(m.z)] } : { t: 'kerb', leave: m.at && m.at.map(cm) });
 
 /** While the game is being developed, the server on the same computer, also for a phone in the same network. */
 export const cityUrl = (): string => (import.meta.env.DEV ? `ws://${location.hostname}:8080` : onlineUrl());
@@ -20,18 +26,23 @@ export const cityUrl = (): string => (import.meta.env.DEV ? `ws://${location.hos
 const MOST = 20, num = (v: unknown, most: number): v is number => typeof v === 'number' && Math.abs(v) <= most, id = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 /** What the server says about the city, or null for everything else. Nothing that comes from the network is believed. */
 export function readCity(raw: unknown): CityMessage | null {
-  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; x?: unknown; z?: unknown } | null;
+  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; x?: unknown; z?: unknown; now?: unknown } | null;
   try { m = JSON.parse(String(raw)) as typeof m; } catch { return null; }
   if (m?.t === 'city' && id(m.you) && Array.isArray(m.people) && m.people.length <= MOST) {
     const people = m.people as Partial<Fellow>[];
-    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}) } : null;
+    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}) } : null;
   }
   if (m?.t === 'at' && Array.isArray(m.all) && m.all.length <= MOST) {
     const all = m.all as unknown[][];
     if (!all.every((a) => Array.isArray(a) && id(a[0]) && num(a[1], 5000) && num(a[2], 5000) && num(a[3], 5000) && num(a[4], 7) && num(a[5], 200) && (a[6] === 0 || a[6] === 1))) return null;
     return { t: 'at', all: (all as number[][]).map(([id, x, y, z, heading, speed, g, r]) => ({ id, x, y, z, heading, speed, grounded: g === 1, ride: typeof r === 'number' ? RIDES[r] ?? null : null })) };
   }
-  if (m?.t === 'crowd') return id(m.from) && num(m.x, 5000) && num(m.z, 5000) && typeof m.all === 'string' && m.all.length <= 900 ? { t: 'crowd', from: m.from, x: m.x, z: m.z, all: m.all } : null;
+  if (m?.t === 'kerb' && Array.isArray(m.all) && m.all.length <= 60) {
+    const all = m.all as number[][];
+    if (!all.every((a) => Array.isArray(a) && (a.length === 3 || a.length === 7) && a.every((v) => num(v, 5000)) && KERBS[a[0]])) return null;
+    return { t: 'kerb', all: all.map(([k, x, z, ...at]) => ({ kind: KERBS[k]!, x, z, at: at.length ? new Float32Array([...at, 1, 1, 0, 0.5]) : null })) };
+  }
+  if (m?.t === 'crowd' || m?.t === 'life') return id(m.from) && num(m.x, 5000) && num(m.z, 5000) && typeof m.all === 'string' && m.all.length <= 900 ? { t: m.t, from: m.from, x: m.x, z: m.z, all: m.all } : null;
   if (m?.t === 'duel') return id(m.from) && SAYS.includes(m.say as Say) ? { t: 'duel', from: m.from, say: m.say as Say } : null;
   if (m?.t === 'match') return Number.isInteger(m.seed) && num(m.seed, 0xffffffff) && m.seed >= 0 && (m.side === 0 || m.side === 1) && id(m.foe) && typeof m.look === 'string' && m.look.length <= 400 ? { t: 'match', seed: m.seed, side: m.side, foe: m.foe, look: m.look } : null;
   const fight = m && parseServerMessage(String(raw), { fighters: [], arenas: [] });

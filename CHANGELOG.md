@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.15.0 – 29. Dezember 2026
+
+* **Ein Berlin für alle:** Wer online zusammen durch die Stadt geht, sieht dieselben Passanten an denselben Stellen. Wird jemand umgehauen, fällt er bei allen. Auf schwachen Geräten sind es weniger, aber dieselben
+* **Derselbe Verkehr:** Autos, Ampeln, Drohnen, Luftschiff und Feuerwerk laufen bei allen gleich, auch für den, der später dazukommt
+* **Fahrzeuge am Straßenrand:** Nimmt sich jemand ein Motorrad, E-Bike oder einen E-Scooter, ist der Platz für alle leer, und wo es abgestellt wird, steht es für alle
+* **Roboter, Tauben und Fuchs:** Auch sie sehen alle gemeinsam. Spricht jemand mit einem Roboter, hat er für die anderen gerade keine Zeit
+* **Neue Version schneller da:** Ein Update wird jetzt auch in der Lobby geladen, nicht nur im Hauptmenü
+
 ## 0.14.1 – 29. Dezember 2026
 
 * **Mitspieler fahren sichtbar:** Wer Motorrad, E-Bike oder E-Scooter fährt, im Cyber-Taxi fliegt oder auf einer Bank sitzt, wird von den anderen auch so gesehen. Im Taxi war man bisher für die anderen bis zur Landung verschwunden

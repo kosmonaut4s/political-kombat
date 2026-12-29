@@ -88,7 +88,8 @@ export class ShowDrones {
     if (next && spend(next.work).done) {
       const t = new DataTexture(next.data, next.n, ALL_ROWS, RGBAFormat, FloatType); t.needsUpdate = true;
       this.places.value?.dispose(); this.places.value = t; this.crew.value = this.shape.instanceCount = next.n; this.next = null;
-      if (!mesh.visible) { mesh.visible = true; this.since = time; this.face(lens.position, 10); }
+      // the time of everybody may begin anew
+      if (!mesh.visible || time < this.since) { mesh.visible = true; this.since = time; this.face(lens.position, 10); }
     }
     if (!mesh.visible) return;
     this.face(lens.position, dt);

@@ -23,9 +23,10 @@ import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
 import type { Brawl } from './fight/Brawl';
 import type { Taxi } from './guide/Taxi';
+import type { Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
-import { type Cab, DRIVE, type Lent, type Place, type Ride, type Seat, steer } from './play/seat';
+import { type Cab, DRIVE, type Lent, type Moved, type Moving, type Place, type Ride, type Seat, steer } from './play/seat';
 
 /** The picture of a world: the one of the city, or the plain one of the test area. */
 export interface View extends Keeper {
@@ -41,15 +42,20 @@ export interface View extends Keeper {
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
-  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[] };
+  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
-  readonly props?: { nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
+  readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
+  /** others are here as well, and the time is the same for all of them */
+  together?: boolean;
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams): void;
   dispose(): void;
 }
+
+/** Seconds after which the time of the city begins anew for everybody: whole rounds of the traffic lights, and four times that of the cars (view/city/Cars.ts). */
+export const HOUR = 3584;
 
 /** Somebody or something beside the player that is no part of the loaded world, and what the button of a thing does with it. `title` is all that the button says. */
 export interface Near { title: string; use(): void }
@@ -132,6 +138,8 @@ export class WorldSession {
   private work = 0;
   private acc = 0;
   private clock = 0;
+  /** the time of the city, for its lights, cars and shows; and by how much that of the server is ahead of this device, null for whoever is alone */
+  private day = 0; private ahead: number | null = null;
   private gone = false;
   private still = false;
   /** seconds since somebody has looked around */
@@ -184,7 +192,9 @@ export class WorldSession {
     try { if (at) await this.jumpTo(at.x, at.z, at.heading); } finally { this.hold(false); }
   }
   /** Seconds the world has been running. */
-  get time() { return this.clock; }
+  get time() { return this.day; }
+  /** From now on the city runs as it does for everybody: `now` is the time of the server in milliseconds. Null: alone, and it just goes on. The message that has come fastest is right. */
+  sync(now: number | null) { this.ahead = now === null ? null : Math.max(this.ahead ?? -Infinity, (now - performance.now()) / 1000); this.view.together = now !== null; }
   /** The own figure with its shadow. There is none any more when a film ends because the world has ended. */
   figure(visible: boolean) { const { parent } = this.walker.view.group; if (parent) parent.visible = visible; }
   /** Puts the player on the nearest free place there, once its ground is loaded; false if nobody waits for it any more. Fails where there is none; the player then stays where they are. */
@@ -287,7 +297,8 @@ export class WorldSession {
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.cab?.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
-    this.clock += dt;
+    this.clock += dt; this.day += dt;
+    if (this.ahead !== null) { const off = (performance.now() / 1000 + this.ahead) % HOUR - this.day; this.day += Math.abs(off) > 0.4 ? off : off * Math.min(1, dt * 2); }
     this.chunks.update(this.mover.x, this.mover.z, this.clock * 1000);
     this.picture(dt, this.acc);
   }
@@ -322,7 +333,7 @@ export class WorldSession {
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = ground.height(x, z) ?? below;
-    this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.clock, dt);
+    this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.day, dt);
   }
 
   dispose() {

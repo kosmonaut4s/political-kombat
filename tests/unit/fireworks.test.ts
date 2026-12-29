@@ -18,7 +18,8 @@ function sky(quality: QualityId = 'HIGH', x = -22, z = 296) {
   /** The shells that are in the air, by the numbers the shader gets. */
   const alive = () => Array.from({ length: SHELLS }, (_, i) => shells.subarray(i * SLOT, (i + 1) * SLOT)).filter((v) => v[3] < v[19]);
   const run = (seconds: number, each?: () => void) => { for (let n = Math.round(seconds / STEP); n > 0; n--) { at += STEP; f.update({ time: at, dt: STEP, x, y: 0, z, floor: 0, lens }); each?.(); } };
-  return { f, world, uCalm, stars, smoke, light, bursts, alive, run };
+  const join = (time: number) => { at = time; };
+  return { join, f, world, uCalm, stars, smoke, light, bursts, alive, run };
 }
 afterEach(() => { uStill.value = 0; });
 
@@ -41,6 +42,10 @@ describe('fireworks', () => {
     const crowns = SHOW.filter(([, , kind]) => kind === 'crown').length, shown = s.bursts.length; expect(shown).toBe(SHOW.length + crowns);
     s.run(25); expect(s.stars.visible || s.smoke.visible).toBe(false); expect(s.light.intensity).toBe(0); expect(s.bursts).toHaveLength(shown);
     s.run(95); expect(s.bursts.length).toBeGreaterThan(shown);
+  });
+  it('are the same for everybody, also for somebody who comes in the middle of a show', () => {
+    const a = sky(), b = sky(); a.run(26); b.f.update({ time: 26, dt: STEP, x: -22, y: 0, z: 296, floor: 0, lens: new PerspectiveCamera() }); expect(b.alive()).toHaveLength(0);
+    a.run(2); b.join(26); b.run(2); const row = (v: Float32Array) => [v[0], v[1], v[2], v[4], v[6]].map((n) => n.toFixed(3)).join(), seen = new Set(a.alive().map(row)); expect(b.alive().length).toBeGreaterThan(0); for (const v of b.alive()) expect(seen.has(row(v))).toBe(true);
   });
   it('celebrate at once, for six seconds, before whoever looks', () => {
     // Potsdamer Platz is far enough from everything; on Unter den Linden they have to move away from the memorial, but stay in the picture

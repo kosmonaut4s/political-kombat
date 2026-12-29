@@ -22,7 +22,7 @@ async function read(file: string): Promise<ArrayBuffer> {
   if (!r.ok || !r.body) throw new Error(`${file}: ${r.status}`);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
-export interface CityData { source: Source; /** the houses as plain blocks, for the horizon */ far(): Promise<{ parts: Record<string, [number, number]>; a: Arrays }>; plan(): Promise<Plan> }
+export interface CityData { source: Source; /** the houses as plain blocks, for the horizon */ far(): Promise<{ parts: Record<string, [number, number]>; a: Arrays }>; plan(): Promise<Plan>; /** what the lanes of the cars keep away from, see view/city/CarsPosts.ts */ posts(): Promise<Int16Array> }
 
 /** Where the pieces of Berlin come from. The list of them is asked for anew each time: their names change with what is in them. */
 export async function openCity(): Promise<CityData> {
@@ -37,6 +37,7 @@ export async function openCity(): Promise<CityData> {
       return readCity(data, placesIn);
     },
     far: async () => { const { info, arrays } = unpack(await read(list.far)); return { parts: (info as { parts: Record<string, [number, number]> }).parts, a: arrays }; },
+    posts: async () => { const r = await fetch(assetUrl('assets/cars/posts.bin')); if (!r.ok) throw new Error(`${r.status}`); return new Int16Array(await r.arrayBuffer()); },
     plan: async () => { const { info, arrays } = unpack(await read(list.map)); return { ...(info as Omit<Plan, 'a'>), a: arrays }; },
   };
 }

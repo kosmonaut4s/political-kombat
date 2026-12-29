@@ -17,7 +17,7 @@ export interface Shared {
   /** mirror image at the height of the ground below the player, null where there is none */
   reflection: PlanarReflection | null;
 }
-export interface Frame { time: number; dt: number; x: number; y: number; z: number; floor: number; lens: PerspectiveCamera }
+export interface Frame { time: number; dt: number; x: number; y: number; z: number; floor: number; lens: PerspectiveCamera; /** `time` is the same for everybody who is here */ together?: boolean }
 
 /** One kind of thing in the picture of the city: the streets, the houses, the sky. Gives back what it has taken from the graphics chip. */
 export interface Layer {

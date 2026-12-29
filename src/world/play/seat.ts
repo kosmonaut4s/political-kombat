@@ -6,6 +6,10 @@ export type Ride = 'scooter' | 'bike' | 'moto';
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */
 export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; end(): void }
+/** A vehicle that is not where it belongs, which is at `x`, `z`. `at`: where it stands, as in Things; null while somebody rides it. */
+export interface Moved { kind: Ride; x: number; z: number; at: Float32Array | null }
+/** What a player does with one. */
+export type Moving = { do: 'take'; kind: Ride; x: number; z: number } | { do: 'leave'; /** x, y, z and turn; null: back to its place */ at: number[] | null };
 /** A taxi in the air; `solid` is how much of it is there. */
 export interface Cab { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number }
 /** Where one of them stands, and which way it looks. */

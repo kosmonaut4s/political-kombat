@@ -73,6 +73,7 @@ const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 &&
 export const MAX_LOOK = 400;
 /** Up to 44 people of 20 letters each, see people/share.ts of the game. The server only passes them on. */
 const PEOPLE_RE = /^(?:[A-Za-z0-9+/]{20}){1,44}$/;
+const LIFE_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const isCoordinate = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 5000;
 
 const bad = (message) => ({ ok: false, code: 'bad-message', message });
@@ -181,6 +182,13 @@ export function validateMessage(value) {
     }
     case 'quit':
       return ok({ t: 'quit' });
+    case 'life':
+      return isCoordinate(m.x) && isCoordinate(m.z) && typeof m.all === 'string' && m.all.length <= 900 && LIFE_RE.test(m.all) ? ok({ t: 'life', x: m.x, z: m.z, all: m.all }) : bad('life must be x, z and creatures');
+    case 'kerb': {
+      const { take, leave } = m;
+      if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && take[0] >= 1 && take[0] <= 3 && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');
+      return leave === null || (Array.isArray(leave) && leave.length === 4 && leave.every(isCoordinate)) ? ok({ t: 'kerb', leave }) : bad('leave must be x, y, z and turn');
+    }
     case 'crowd':
       return isCoordinate(m.x) && isCoordinate(m.z) && typeof m.all === 'string' && PEOPLE_RE.test(m.all) ? ok({ t: 'crowd', x: m.x, z: m.z, all: m.all }) : bad('crowd must be x, z and people');
     case 'at':

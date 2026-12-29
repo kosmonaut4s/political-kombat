@@ -139,7 +139,7 @@ void main() {
     const { uniforms: u, last, high } = this;
     u.uTurn.value = Math.min(1, u.uTurn.value + dt / TURN); u.uFrom.value[0].y = high[0] - floor; u.uFrom.value[1].y = high[1] - floor;
     if (this.side < 0) {
-      if (u.uTurn.value < 1 || (Math.hypot(x - last.x, y - last.y, z - last.z) < MOVED && time - last.time < AGE)) return;
+      if (u.uTurn.value < 1 || (Math.hypot(x - last.x, y - last.y, z - last.z) < MOVED && Math.abs(time - last.time) < AGE)) return;
       last.x = x; last.y = y; last.z = z; last.time = time; this.side = 0;
       // from here on nothing may read the one that is painted over
       u.uWas.value = u.uNow.value;

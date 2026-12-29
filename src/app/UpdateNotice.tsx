@@ -4,7 +4,7 @@ import { onUpdateReady } from './pwa';
 import { useT } from '@/hooks/useT';
 
 /** Where a new version may take over without asking: nothing is being played or chosen here. */
-const CALM = ['/', '/menue'];
+const CALM = ['/', '/menue', '/lobby'];
 
 /** Loads a new version as soon as the way leads through the title or the main menu. A fight or a choice is never interrupted. */
 export function UpdateNotice() {
