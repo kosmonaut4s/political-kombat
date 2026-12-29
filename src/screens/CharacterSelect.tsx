@@ -172,13 +172,14 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     </div>
   );
   const rival = mode === 'versus' && step === 1 && !browse;
+  const [fight, away, any] = [browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Fight', 'Zurück', 'Zufall'].map((x) => t(x)), long = [fight, away, any].map((x) => ems(x, -0.02));
   const footer = (
     <div className="select-foot">
       {rival && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1"><span className="label text-[0.95rem] text-mute low:hidden">{t('Stärke')}</span><Choice label="Stärke des Gegners" value={nearest(difficulty)} options={LEVELS} onChange={(v) => patch('game', { difficulty: v })} /></div>}
-      <div className="select-actions" role="group" aria-label={t('Auswählen')}>
-        <button type="button" className="select-act select-act-fight" onClick={confirm} data-testid="confirm"><span>{t(browse ? 'Mit dieser Figur kämpfen' : pair && step === 0 ? 'Aufstellen' : pair ? 'Weiter zum Ort' : 'Fight')}</span></button>
-        <button type="button" className="select-act" onClick={back}><kbd className="select-kbd">Esc</kbd><span>{t('Zurück')}</span></button>
-        <button type="button" className="select-act" onClick={random}><kbd className="select-kbd">R</kbd><span>{t('Zufall')}</span></button>
+      <div className="select-actions" role="group" aria-label={t('Auswählen')} style={{ '--long': Math.max(...long), '--row': Math.max(long[0] / 0.44, long[1] / 0.27, long[2] / 0.27) } as React.CSSProperties}>
+        <button type="button" className="select-act select-act-fight" onClick={confirm} data-testid="confirm"><span>{fight}</span></button>
+        <button type="button" className="select-act" onClick={back}><kbd className="select-kbd">Esc</kbd><span>{away}</span></button>
+        <button type="button" className="select-act" onClick={random}><kbd className="select-kbd">R</kbd><span>{any}</span></button>
       </div>
       <HintBar className="select-hints" hints={touch ? undefined : HINTS} />
     </div>

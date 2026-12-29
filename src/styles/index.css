@@ -574,16 +574,24 @@ button, input, select { font: inherit; color: inherit; }
   .select-screen .card-stamp { font-size: min(0.85rem, 2vw); }
   .select-screen .blink { font-size: min(0.9rem, 1.75vw); }
 }
-@media (min-width: 360.1px) and (max-width: 22.5em) and (max-aspect-ratio: 11/10) {
+@media (min-width: 360px) and (max-width: 22.49em) and (max-aspect-ratio: 11/10) {
   .select-screen { --spacing: 4px; }
   .select-head { min-height: 90px; padding: 11px 20px 3px; } .select-banner { top: 48px; font-size: 15px; } .select-banner span { font-size: 5.6vw; }
   .select-foot { padding-inline: 20px; }
+  /* every label stays on one line: where three do not fit beside each other the red button takes the first row for itself. --row: how wide the row would have to be, --long: the longest label, both in letters */
+  .select-actions { display: flex; flex-wrap: wrap; }
+  .select-foot .label { font-size: min(0.95rem, 4.4vw); }
+  .select-sheet { min-height: 28vh; }
+  .select-act { flex: 1 1 27%; padding-inline: 2px; font-size: min(0.78rem, (100vw - 56px) / (var(--long, 10) * var(--title-em, 1))); white-space: nowrap; }
+  .select-act-fight { flex: 1.6 1 clamp(44%, (0.78rem * var(--row, 25) * var(--title-em, 1) + 10px - 100%) * 999, 100%); }
   .select-foot .seg button { padding-inline: 0.1em; font-size: min(0.72rem, 3.9vw); }
   .select-air { flex-shrink: 1000; }
   .select-screen .card > .title { font-size: 5.2vw; }
   .select-screen .card > .label { font-size: min(1rem, 4.4vw); }
   .select-screen .card-stamp { font-size: min(1rem, 5vw); }
 }
+
+@media (min-width: 360px) and (max-width: 22.49em) and (max-height: 700px) and (max-aspect-ratio: 11/10) { .select-sheet { min-height: 24vh; } .card-stamp { display: none; } }
 
 /* style harmonization: every screen in main-menu language (carbon/gold/red, Vorlage font) */
 .title, .label { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; }
