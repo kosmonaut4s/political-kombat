@@ -109,3 +109,14 @@ it('duel: nobody is forced, asked from afar, asked again and again, or fights wi
   assert.equal(await say(c, { to: d.id, say: 'ask' }), 'version');
   for (const bad of [{ to: 0, say: 'ask', look: '{}' }, { to: 1, say: 'now', look: '{}' }, { to: 1, say: 'ask' }, { to: 1, say: 'yes', look: 'x'.repeat(401) }]) assert.equal(validateMessage({ t: 'duel', ...bad }).ok, false);
 });
+
+it('city: whoever is near hears of the people in the streets, and nobody else does', async (t) => {
+  const all = 'AbCdEfGhIjKlMnOpQrSt', join = await start(t), [a, b, c] = [await join(), await join(), await join()];
+  for (const bad of ['', 'AAAA', `${all}!`, all.repeat(45), 5]) assert.equal(validateMessage({ t: 'crowd', x: 0, z: 0, all: bad }).ok, false);
+  for (const x of [NaN, '1', 9000, undefined]) assert.equal(validateMessage({ t: 'crowd', x, z: 0, all }).ok, false);
+  a.say({ t: 'crowd', x: 0, z: 0, all }); assert.equal((await a.hear((m) => m.t === 'error')).code, 'not-in-city');
+  for (const [p, name, x] of [[a, 'A', 0], [b, 'B', 50], [c, 'C', 900]]) { p.say(enter(name)); assert.equal((await p.hear((m) => m.t === 'city')).crowd, 1); p.say({ t: 'at', at: [x, 0, 0, 0, 0, 1] }); }
+  await a.hear((m) => m.t === 'at' && m.all.some((e) => e[1] === 900));
+  let far = false; void c.hear((m) => m.t === 'crowd').then(() => { far = true; }, () => {});
+  a.say({ t: 'crowd', x: 1, z: 2, all }); const m = await b.hear((m) => m.t === 'crowd'); assert.deepEqual([m.x, m.z, m.all], [1, 2, all]); assert.equal(far, false);
+});

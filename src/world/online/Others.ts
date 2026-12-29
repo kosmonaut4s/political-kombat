@@ -15,6 +15,7 @@ import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial } from '../fight/spot';
 import type { Cab, Lent } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
+import { pack, unpack } from '../people/share';
 import { type CityMessage, CityLink, type Match, type Riding, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
@@ -23,6 +24,8 @@ const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19
 const SEES = 80, KEEPS = 8, NAMED = 40;
 /** Seconds between two messages about oneself, and between two looks at who is near. */
 const TELLS = 0.1, LOOK = 0.25;
+/** Seconds between two messages about the people around the player, and metres from the player at which somebody else sees none of them any more. */
+const STREETS = 0.2, EARS = 200;
 
 interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; readonly cab: Cab }
 /** The style goes with the look: both together are what somebody fights with. */
@@ -48,7 +51,9 @@ export class Others implements Extra {
   private tell = 0;
   /** what the player sits on or in just now, and the city that has the same for the others */
   mine: () => Riding = () => null;
-  view: Pick<View, 'props' | 'cars'> | null = null;
+  view: Pick<View, 'props' | 'cars' | 'people'> | null = null;
+  /** the own number, once the server has said that it passes on the people in the streets */
+  private self = 0; private street = 0;
   private look = 0;
   private told = '';
   private busy = false;
@@ -81,13 +86,15 @@ export class Others implements Extra {
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.onCount?.(null); this.onLeft?.(); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.view?.people?.crowd.with(0, null); this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
+    if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
     if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
     if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
+    this.self = m.crowd ? m.you : 0;
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
@@ -129,10 +136,20 @@ export class Others implements Extra {
       const { walker } = o; o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m));
     }
     if (this.view?.cars) this.view.cars.cabs = cabs;
+    this.streets(dt, x, z);
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children;
     this.children = length;
     if ((this.look -= dt) <= 0 && still) { this.look = LOOK; this.change(); }
+  }
+
+  /** Everybody sees the same people in the streets: whoever is near hears of those who belong to this player. */
+  private streets(dt: number, x: number, z: number) {
+    const crowd = this.view?.people?.crowd; if (!crowd || !this.self) return;
+    const near = new Map<number, { x: number; z: number }>(); for (const o of this.all.values()) { const at = o.track.last; if (at && Math.hypot(at.x - x, at.z - z) < EARS) near.set(o.id, at); }
+    crowd.with(this.self, near.size ? near : null);
+    if (!near.size || (this.street -= dt) > 0) return;
+    this.street = STREETS; const px = Math.round(x), pz = Math.round(z); for (const all of pack(crowd.tell(), px, pz)) this.link?.send({ t: 'crowd', x: px, z: pz, all });
   }
 
   /** The nearest ones have a figure; one comes or goes at a time. */

@@ -6,6 +6,8 @@ export const MAX_CITY = 20;
 export const ASK_MS = 20_000;
 /** Metres: nobody is asked from the other end of the city. */
 export const ASK_REACH = 12;
+/** Metres up to which somebody hears of the people in the streets around somebody else. */
+export const STREET_REACH = 220;
 
 export class City {
   constructor(max = MAX_CITY) {
@@ -54,8 +56,15 @@ export class City {
     return { key, say: 'ask' };
   }
 
+  /** Who is near enough to see the people around somebody. */
+  near(playerId) {
+    const me = this.all.get(playerId); if (!me?.at) return [];
+    return [...this.all].filter(([key, p]) => key !== playerId && p.at && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
+  }
+
+  /** `crowd`: this server passes on the people in the streets; an older one would close the line. */
   people(playerId) {
-    return { t: 'city', you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, you: this.all.get(playerId).id, people: [...this.all.values()].map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

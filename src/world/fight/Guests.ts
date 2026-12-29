@@ -42,6 +42,14 @@ export class Guests implements Extra {
     this.look = LOOK;
     const most = MOST[this.gr.quality.id], idle = this.slots.find((s) => !s.who && s.awake);
     if (this.slots.length > most) { this.drop(this.slots.find((s) => !s.who) ?? this.slots[0]); return; }
+    // the guests of the other players come first: they see them already
+    const asks = most ? this.crowd.people.find((p) => p.guise >= 0 && p.guise < HEROES.length && p.guest < 0 && p.there > 0.9 && HEROES[p.guise].id !== this.mine() && !this.slots.some((s) => s.who && s.hero === p.guise)) : undefined;
+    if (asks) {
+      const s = this.slots.find((s) => s.hero === asks.guise);
+      if (s) { if (s.awake) { s.who = asks; s.own = asks.own; asks.guest = s.hero; } return; }
+      if (this.slots.length < most) { if (!this.busy) void this.fetch(asks.guise); return; }
+      if (idle) { this.drop(idle); return; }
+    }
     if (idle) {
       // whoever has gone out of sight makes room for somebody else now and then
       if (idle.own >= 0 && this.rng.chance(0.4)) { this.drop(idle); return; }
@@ -49,8 +57,8 @@ export class Guests implements Extra {
     } else if (this.slots.length < most && !this.busy) void this.fetch();
   }
 
-  private async fetch() {
-    const { gr, root } = this, open = HEROES.map((_, i) => i).filter((i) => i !== this.last && HEROES[i].id !== this.mine() && !this.slots.some((s) => s.hero === i)), hero = this.rng.pick(open);
+  private async fetch(wanted?: number) {
+    const { gr, root } = this, open = HEROES.map((_, i) => i).filter((i) => i !== this.last && HEROES[i].id !== this.mine() && !this.slots.some((s) => s.hero === i)), hero = wanted ?? this.rng.pick(open);
     this.busy = true; this.last = hero;
     try {
       const c = heroConfig(HEROES[hero]), v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality);

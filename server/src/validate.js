@@ -71,6 +71,9 @@ export function isValidCode(code) {
 const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 && isInt(a[6], 0, 9))) && a.every(Number.isFinite)
   && a.slice(0, 3).every((v) => Math.abs(v) <= 5000) && Math.abs(a[3]) <= 7 && a[4] >= 0 && a[4] <= 200 && (a[5] === 0 || a[5] === 1);
 export const MAX_LOOK = 400;
+/** Up to 44 people of 20 letters each, see people/share.ts of the game. The server only passes them on. */
+const PEOPLE_RE = /^(?:[A-Za-z0-9+/]{20}){1,44}$/;
+const isCoordinate = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 5000;
 
 const bad = (message) => ({ ok: false, code: 'bad-message', message });
 const ok = (msg) => ({ ok: true, msg });
@@ -178,6 +181,8 @@ export function validateMessage(value) {
     }
     case 'quit':
       return ok({ t: 'quit' });
+    case 'crowd':
+      return isCoordinate(m.x) && isCoordinate(m.z) && typeof m.all === 'string' && PEOPLE_RE.test(m.all) ? ok({ t: 'crowd', x: m.x, z: m.z, all: m.all }) : bad('crowd must be x, z and people');
     case 'at':
       return isPlace(m.at) ? ok({ t: 'at', at: [...m.at] }) : bad('at must be [x, y, z, heading, speed, grounded, ride?]');
     case 'leave':

@@ -7,6 +7,7 @@ import { type BlowClip, BLOWS } from './blows';
 import { CAST, type Clip, MOVES } from './cast';
 import { BEATEN, BUMPED, FURIOUS, REMARKS } from './remarks';
 import { BODY, type Field, quiet, Routes } from './routes';
+import { OWNS, type Told, wins } from './share';
 
 /** Somebody in the street. Whoever draws them only reads this. */
 export interface Person {
@@ -22,6 +23,7 @@ export interface Person {
   /** 1: lies on the ground or is about to get up */ tilt: number;
   /** metres a second */ speed: number;
   /** looks like this one of the HEROES and not like one of CAST; -1 for nearly everybody */ guest: number;
+  /** looks like that for another player, whose passer-by this is or was */ guise: number;
 }
 /** A place that is needed for something else: nobody stands within `r` metres, and with `cheer` they come and look, in a half circle behind the two as seen from the camera, which looks along `yaw`. */
 export interface Stage { x: number; z: number; yaw: number; r: number; cheer: boolean }
@@ -33,7 +35,7 @@ interface Seat { x: number; z: number; face: number; who: Body | null }
 /** What only the crowd knows of somebody. */
 interface Body extends Person {
   /** on their way, at a place of their own (alone, in a group, with a camera, in a queue, or watching a fight), out of the way of something, or sent to the player; or they fight with the player in the street, run from that, or lie on the ground */
-  role: 'go' | 'alone' | 'group' | 'photo' | 'queue' | 'watch' | 'flee' | 'come' | 'brawl' | 'panic' | 'down';
+  role: /** walks as another player says */ 'far' | 'go' | 'alone' | 'group' | 'photo' | 'queue' | 'watch' | 'flee' | 'come' | 'brawl' | 'panic' | 'down';
   /** seconds until they do something else, and how often they still will before they go */ left: number; turns: number;
   gait: Gait; /** how fast they like to go, want to go now: metres a second */ pace: number; go: number;
   /** where they want to go, which way they have chosen round what stands there, and how far from the kerb they like it */ course: number; aim: number; keep: number;
@@ -47,8 +49,11 @@ interface Body extends Person {
   /** seconds they still make room, and by how much */ yield: number; yx: number; yz: number;
   /** seconds of a movement of a fight they still have to finish; whether they fight on after a fall, and metres they keep from the player */ play: number; again: boolean; gap: number;
   /** metres a second they are pushed, and for how long */ sx: number; sz: number; slide: number;
+  /** how often they have changed hands between players, and which one of CAST they are for everybody, even if the figure is not there on this device */ turn: number; looks: number;
   gone: boolean;
 }
+/** Somebody of another player: whose, and when that was last heard. */
+interface Heard extends Told { who: number; t: number }
 
 /** Metres: where people come into being, and from where on they are forgotten. A player who gets on by more than JUMP at once is somewhere else. */
 const NEAR = 45, FAR = 85, LEAVE = 97, JUMP = 25;
@@ -73,10 +78,13 @@ const AROUND = 3.1;
 /** At a fight: metres that the audience takes up, and between two of them, seconds until nobody is on the stage any more, and how far away somebody can still come from in time. */
 const ROWS = 3.2, APART = 1.25, OUT = 2.1, RUSH = 9, COME = 45;
 
+/** Between players: seconds after which nobody is heard of any more and in which somebody else may still say something, seconds they walk on in between, metres from their player at which somebody nearer takes them over, how near that is, and metres somebody must be nearer to be seen instead. */
+const LOST = 2, WAITS = 1.5, BLIND = 0.7, ASTRAY = 75, CLOSER = 60, RATHER = 8;
+
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const nobody = (): Body => ({
-  avatar: 0, own: 0, x: 0, y: 0, z: 0, heading: 0, clip: 'idle', at: 0, from: 'idle', fromAt: 0, mix: 0, umbrella: false, there: 0, tilt: 0, play: 0, again: false, gap: NEXT_TO, sx: 0, sz: 0, slide: 0, guest: -1, role: 'go', left: 0, turns: 0, gait: 'walk', pace: 1, go: 0, speed: 0, course: 0, aim: 0, keep: 0, px: 0, pz: 0, face: 0, act: 'idle',
+  avatar: 0, own: 0, x: 0, y: 0, z: 0, heading: 0, clip: 'idle', at: 0, from: 'idle', fromAt: 0, mix: 0, umbrella: false, there: 0, tilt: 0, play: 0, again: false, gap: NEXT_TO, sx: 0, sz: 0, slide: 0, guest: -1, guise: -1, turn: 0, looks: 0, role: 'go', left: 0, turns: 0, gait: 'walk', pace: 1, go: 0, speed: 0, course: 0, aim: 0, keep: 0, px: 0, pz: 0, face: 0, act: 'idle',
   has: false, mate: null, beside: 1, lead: null, word: 0, stall: -1, rank: 0, stuck: 0, hit: 0, hx: 0, hz: 0, yield: 0, yx: 0, yz: 0, gone: true,
 });
 
@@ -113,6 +121,10 @@ export class Crowd {
   /** the one who is sent to the player, and how */
   private comer: Body | null = null;
   private haste: 'stand' | 'walk' | 'run' = 'walk';
+  /** the other players: where they are, and when each was last heard; null for whoever is alone */
+  private peers: ReadonlyMap<number, { x: number; z: number }> | null = null;
+  private me = 0; private clock = 0; private sort = 0; private short = 0;
+  private readonly heard = new Map<number, Heard>(); private readonly spoke = new Map<number, number>();
   constructor(readonly seed = 1) { this.rng = new Rng(seed); this.line = this.rng.int(REMARKS.length); }
 
   add(c: Chunk): void { this.routes.add(c); }
@@ -128,11 +140,94 @@ export class Crowd {
     routes.spare = first ? Infinity : this.fresh > 0 ? 8 : 1;
     this.since += dt; this.fresh -= dt;
     if (this.stage !== this.was) this.gather();
+    this.clock += dt; if (this.peers) this.share(dt, first);
     this.hushed = 0; for (const b of bodies) if (!b.gone && quiet(b.x, b.z)) this.hushed++;
-    for (let i = this.fresh > 0 ? (first ? this.most * 40 : 20) : 3; i > 0; i--) { const b = this.vacant(); if (!b) break; if (!this.invite(b)) this.place(b, first); }
+    for (let i = this.fresh > 0 ? (first ? this.most * 40 : 20) : 3; i > 0; i--) { const b = this.vacant(); if (!b || (this.short && this.spare() <= this.short)) break; if (!this.invite(b)) this.place(b, first); }
     this.round = (this.round + 1) % 3;
     for (let i = 0; i < bodies.length; i++) { const b = bodies[i]; if (!b.gone || b.there) this.live(b, dt, i % 3 === this.round); }
     this.talk(dt);
+  }
+
+  // --- the people of the other players, see online/Others.ts. Everybody in the street belongs to one player, whose device decides what they do; all the others see the same.
+
+  /** Who else is there: `me` is the own number. Null: nobody, and everybody who is there stays. */
+  with(me: number, peers: ReadonlyMap<number, { x: number; z: number }> | null): void {
+    this.me = me; if (peers || !this.peers) { this.peers = peers; return; }
+    this.peers = null; this.short = 0; this.heard.clear(); this.spoke.clear(); for (const b of this.bodies) if (!b.gone) this.own(b);
+  }
+  /** The own people, for the others. */
+  tell(): Told[] {
+    return this.bodies.filter((b) => !b.gone && b.role !== 'far').map((b) => ({ own: b.own, turn: b.turn, avatar: b.looks, guise: b.guest >= 0 ? b.guest : b.guise, free: b.hit <= 0 && (b.role === 'go' || b.role === 'alone' || b.role === 'group' || b.role === 'photo'), x: b.x, z: b.z, heading: b.heading, clip: b.clip, at: b.at, speed: b.hit > 0 ? 0 : b.speed, umbrella: b.has, tilt: b.tilt > 0 }));
+  }
+  hear(who: number, list: readonly Told[]): void {
+    if (!this.peers || who === this.me) return;
+    this.spoke.set(who, this.clock); const here = new Map<number, Body>(); for (const b of this.bodies) if (!b.gone) here.set(b.own, b);
+    for (const p of list) {
+      const b = here.get(p.own), old = this.heard.get(p.own);
+      if (b && b.role !== 'far') {
+        if (!wins(p.turn, who, b.turn, this.me)) continue;
+        if (this.comer === b) this.comer = null; this.free(b); b.role = 'far'; b.stuck = b.hit = b.slide = 0;
+      } else if (old && old.who !== who && this.clock - old.t < LOST && !wins(p.turn, who, old.turn, old.who)) continue;
+      this.heard.set(p.own, { ...p, who, t: this.clock });
+      if (b) this.heed(b, p);
+      // two at one place, such as two queues at a stall: one of them goes
+      if (who < this.me && p.speed < 0.1) for (const o of this.bodies) if (!o.gone && (o.role === 'queue' || o.role === 'alone' || o.role === 'group' || o.role === 'photo') && o.own !== p.own && Math.hypot(o.x - p.x, o.z - p.z) < 0.4) { this.free(o); o.course = o.heading; this.leave(o); }
+    }
+  }
+  /** What somebody else's passer-by does from now on. */
+  private heed(b: Body, p: Told) {
+    b.px = p.x; b.pz = p.z; b.face = p.heading; b.go = p.speed; b.left = BLIND; b.has = p.umbrella; b.turns = p.free ? 1 : 0; b.turn = p.turn; b.looks = p.avatar; b.guise = p.guise; b.tilt = p.tilt ? 1 : 0; if (p.guise < 0) b.guest = -1;
+    const blow = p.clip in BLOWS; b.play = blow ? 1 : 0;
+    if (p.clip !== b.clip && (b.mix <= 0 || blow)) { b.from = b.clip; b.fromAt = b.at; b.mix = 1; b.clip = p.clip; b.at = p.at; } else if (p.clip === b.clip && blow && p.at < b.at - 0.3) b.at = p.at;
+  }
+  /** From now on they are the player's: nobody else says what they do. */
+  private own(b: Body) {
+    if (b.role !== 'far') return;
+    this.heard.delete(b.own); b.turn = (b.turn + 1) & 255; b.play = 0; b.stuck = b.hit = b.slide = 0; b.again = false; b.course = b.aim = b.heading;
+    if (b.tilt) { b.role = 'down'; b.play = b.clip === 'rise' ? Math.max(0, this.move(b, 'rise').seconds - b.at) : 0.8; return; }
+    b.gait = b.clip === 'stroll' || b.clip === 'hurry' ? b.clip : 'walk'; const m = this.move(b, b.gait); b.pace = m.metres / m.seconds;
+    if (b.go > 0.3) { this.leave(b); return; }
+    this.settle(b, 'alone', b.heading); b.act = b.clip in BLOWS || this.move(b, b.clip).metres ? 'idle' : b.clip; b.turns = 1 + this.rng.int(3); b.left = this.rng.range(4, 14); b.go = 0;
+  }
+  private spare(): number { let n = 0; for (const b of this.bodies) if (b.gone && !b.there) n++; return n; }
+  /** Whether no other player is nearer who still says something. */
+  private nearest(x: number, z: number): boolean { const d = Math.hypot(x - this.x, z - this.z); for (const [id, p] of this.peers!) { if (this.clock - (this.spoke.get(id) ?? -LOST) >= LOST) continue; const e = Math.hypot(x - p.x, z - p.z); if (e < d || (e === d && id < this.me)) return false; } return true; }
+  /** Who is still there, who goes over to this player, and who of the others is seen. */
+  private share(dt: number, first: boolean) {
+    if ((this.sort -= dt) > 0 && !first) return;
+    this.sort = 0.2; const { heard, clock, bodies, peers } = this, here = new Map<number, Body>(), wanted: { d: number; p: Heard }[] = []; for (const b of bodies) if (!b.gone) here.set(b.own, b);
+    for (const [own, p] of heard) {
+      const b = here.get(own), its = peers!.get(p.who), old = clock - p.t, silent = !its || clock - (this.spoke.get(p.who) ?? 0) > LOST, astray = silent || Math.hypot(its.x - p.x, its.z - p.z) > ASTRAY, d = Math.hypot(p.x - this.x, p.z - this.z);
+      if (b && astray && d < CLOSER && (old > LOST || !silent) && this.nearest(p.x, p.z)) { this.own(b); continue; }
+      if (old > LOST + (astray ? WAITS : 0)) { if (b) b.gone = true; heard.delete(own); continue; }
+      if (!b && old < LOST && d < FAR && this.routes.read('y', p.x, p.z) === this.routes.read('y', p.x, p.z)) wanted.push({ d, p });
+    }
+    wanted.sort((a, b) => a.d - b.d); this.short = Math.min(wanted.length, this.most);
+    let n = first ? this.most : 6, spare = this.spare(), soon = 0; for (const b of bodies) if (b.gone && b.there) soon++;
+    for (const { d, p } of wanted) {
+      if (n-- <= 0) return;
+      const b = spare > 0 ? this.vacant() : null; if (b) { spare--; this.short--; this.enter(b, p, first); continue; }
+      if (soon-- > 0) continue;
+      // there is no room for all of them: whoever is far away makes some
+      let far: Body | null = null, most = d + RATHER;
+      for (const o of bodies) if (!o.gone && o !== this.comer && (o.role === 'far' || o.role === 'go' || o.role === 'alone' || o.role === 'group' || o.role === 'photo' || o.role === 'queue')) { const e = Math.hypot(o.x - this.x, o.z - this.z); if (e > most) { most = e; far = o; } }
+      if (!far) { this.short = 0; return; }
+      far.gone = true;
+    }
+  }
+  private enter(b: Body, p: Heard, whole: boolean) {
+    this.free(b); b.gone = false; b.role = 'far'; b.there = whole ? 1 : 1e-3; b.own = p.own; b.avatar = p.avatar < this.kinds ? p.avatar : p.avatar % this.kinds; b.guest = -1; b.x = p.x; b.z = p.z; b.y = this.routes.read('y', p.x, p.z); b.heading = b.aim = p.heading; b.speed = p.speed;
+    b.clip = p.clip; b.at = p.at; b.mix = b.hit = b.stuck = b.slide = b.yield = 0; b.again = false; this.heed(b, p);
+  }
+  /** Goes where the other player says they are, and on for a moment when nothing is heard. */
+  private follow(b: Body, dt: number) {
+    if (b.left > 0) { b.px += Math.sin(b.face) * b.go * dt; b.pz += Math.cos(b.face) * b.go * dt; }
+    const k = 1 - Math.exp(-dt * 6), dx = b.px - b.x, dz = b.pz - b.z; let way = Math.hypot(dx, dz);
+    if (way > 6) { b.x = b.px; b.z = b.pz; b.there = 1e-3; way = 0; } else { b.x += dx * k; b.z += dz * k; way *= k; }
+    b.heading = wrap(b.heading + wrap(b.face - b.heading) * k); b.aim = b.course = b.heading; b.speed = b.go; b.left -= dt;
+    const y = this.routes.read('y', b.x, b.z); if (y === y) b.y = y;
+    b.umbrella = b.has && !quiet(b.x, b.z); b.mix = Math.max(0, b.mix - dt / (b.play > 0 ? QUICK : MIX));
+    b.at = this.on(b, b.clip, b.at, dt, way); if (b.mix) b.fromAt = this.on(b, b.from, b.fromAt, dt, way);
   }
 
   // --- somebody and the player, see fight/Encounters.ts. Nothing of this happens by itself.
@@ -144,7 +239,7 @@ export class Crowd {
     const s = Math.sin(heading), c = Math.cos(heading); let best: Body | null = null, least = reach;
     for (const b of this.bodies) {
       const dx = b.x - this.x, dz = b.z - this.z, d = Math.hypot(dx, dz);
-      if (d < least && !b.gone && b.there > 0.9 && b.hit <= 0 && (b.role === 'go' || b.role === 'alone' || b.role === 'group' || b.role === 'photo') && dx * s + dz * c > d * 0.3 && fits(b) && this.routes.sees(this.x, this.z, b.x, b.z)) { best = b; least = d; }
+      if (d < least && !b.gone && b.there > 0.9 && b.hit <= 0 && (b.role === 'go' || b.role === 'alone' || b.role === 'group' || b.role === 'photo' || (b.role === 'far' && b.turns > 0)) && dx * s + dz * c > d * 0.3 && fits(b) && this.routes.sees(this.x, this.z, b.x, b.z)) { best = b; least = d; }
     }
     return best;
   }
@@ -154,7 +249,7 @@ export class Crowd {
     let best: Body | null = null, least = to;
     for (const b of this.bodies) {
       const d = Math.hypot(b.x - this.x, b.z - this.z);
-      if (d >= from && d < least && !b.gone && b.there === 1 && (b.role === 'alone' || (b.role === 'go' && !b.mate && !this.led(b))) && fits(b) && (from ? this.seen(b.x, b.z) : this.routes.sees(this.x, this.z, b.x, b.z))) { best = b; least = d; }
+      if (d >= from && d < least && !b.gone && b.there === 1 && (b.role === 'alone' || (b.role === 'far' && b.turns > 0) || (b.role === 'go' && !b.mate && !this.led(b))) && fits(b) && (from ? this.seen(b.x, b.z) : this.routes.sees(this.x, this.z, b.x, b.z))) { best = b; least = d; }
     }
     return best;
   }
@@ -162,29 +257,29 @@ export class Crowd {
   approach(p: Person, haste: 'stand' | 'walk' | 'run'): void {
     const b = p as Body; this.haste = haste;
     if (this.coming === p) return;
-    this.release(); this.free(b); this.comer = b; b.role = 'come'; b.act = 'talk'; b.left = Infinity; b.stuck = 0; b.px = b.x; b.pz = b.z; b.face = b.heading;
+    this.own(b); this.release(); this.free(b); this.comer = b; b.role = 'come'; b.act = 'talk'; b.left = Infinity; b.stuck = 0; b.px = b.x; b.pz = b.z; b.face = b.heading;
   }
   /** They go their way. */
   release(): void { const b = this.comer; if (this.coming && b) { b.course = b.heading; this.leave(b); } this.comer = null; }
   /** They leave the street. */
-  take(p: Person): void { const b = p as Body; if (this.comer === b) this.comer = null; b.gone = true; this.free(b); }
+  take(p: Person): void { const b = p as Body; this.own(b); if (this.comer === b) this.comer = null; b.gone = true; this.free(b); }
 
   // --- a fight in the street, see fight/Brawl.ts
 
   /** They fight with the player from now on: run to them and put up their fists. */
-  rage(p: Person): void { const b = p as Body; if (this.comer === b) this.comer = null; this.free(b); b.role = 'brawl'; b.act = 'guard'; b.gap = NEXT_TO; b.word = 0; b.stuck = 0; b.has = b.umbrella = false; this.shout(b, FURIOUS); }
+  rage(p: Person): void { const b = p as Body; this.own(b); if (this.comer === b) this.comer = null; this.free(b); b.role = 'brawl'; b.act = 'guard'; b.gap = NEXT_TO; b.word = 0; b.stuck = 0; b.has = b.umbrella = false; this.shout(b, FURIOUS); }
   raging(p: Person): boolean { const b = p as Body; return (b.role === 'brawl' || (b.role === 'down' && b.again)) && !b.gone; }
   /** Does something of a fight for so many seconds, from its beginning and at once. */
-  play(p: Person, clip: BlowClip, seconds: number): void { const b = p as Body; b.from = b.clip; b.fromAt = b.at; b.mix = 1; b.clip = clip; b.at = 0; b.play = seconds; b.hit = 0; b.go = b.speed = 0; b.has = b.umbrella = false; }
+  play(p: Person, clip: BlowClip, seconds: number): void { const b = p as Body; this.own(b); b.from = b.clip; b.fromAt = b.at; b.mix = 1; b.clip = clip; b.at = 0; b.play = seconds; b.hit = 0; b.go = b.speed = 0; b.has = b.umbrella = false; }
   /** Is pushed, metres a second. */
-  push(p: Person, x: number, z: number, seconds: number): void { const b = p as Body; b.sx = x; b.sz = z; b.slide = seconds; }
+  push(p: Person, x: number, z: number, seconds: number): void { const b = p as Body; this.own(b); b.sx = x; b.sz = z; b.slide = seconds; }
   /** How far from the player somebody who fights stands. */
   near(p: Person, metres: number): void { (p as Body).gap = metres; }
   /** Somebody who does not fight has been hit, and runs as soon as they can. */
   startle(p: Person, x: number, z: number): void { const b = p as Body; if (b.role !== 'brawl' && b.role !== 'panic') this.scare(b, x, z); }
   /** Falls, lies on the ground for so many seconds and gets up: `again` to fight on, otherwise to go. */
   fell(p: Person, seconds: number, again: boolean): void {
-    const b = p as Body; if (this.comer === b) this.comer = null;
+    const b = p as Body; this.own(b); if (this.comer === b) this.comer = null;
     this.free(b); b.role = 'down'; b.left = seconds; b.again = again; b.tilt = 1; b.heading = b.aim = Math.atan2(this.x - b.x, this.z - b.z); this.play(p, 'fall', seconds);
     if (again) return;
     if (this.says?.who === b) this.says = null; this.shout(b, BEATEN);
@@ -193,7 +288,7 @@ export class Crowd {
   calmDown(p: Person): void { const b = p as Body; b.again = false; if (b.role !== 'brawl') return; b.course = b.heading; this.leave(b); }
   /** Whoever is within `r` metres and has nothing to do with it runs away. */
   panic(x: number, z: number, r: number): void { for (const b of this.bodies) if (!b.gone && b.role !== 'brawl' && b.role !== 'down' && b.role !== 'panic' && Math.hypot(b.x - x, b.z - z) < r && this.routes.sees(x, z, b.x, b.z)) this.scare(b, x, z); }
-  private scare(b: Body, x: number, z: number) { if (this.comer === b) this.comer = null; this.free(b); b.role = 'panic'; b.px = x; b.pz = z; b.left = this.rng.range(3, 6); b.stuck = 0; }
+  private scare(b: Body, x: number, z: number) { this.own(b); if (this.comer === b) this.comer = null; this.free(b); b.role = 'panic'; b.px = x; b.pz = z; b.left = this.rng.range(3, 6); b.stuck = 0; }
   private run(b: Body) { if (b.left < 0) { b.course = b.heading; this.leave(b); return; } this.choose(b, Math.atan2(b.x - b.px, b.z - b.pz), 'hard'); b.go = RUN; }
   private chase(b: Body, d: number) {
     const to = Math.atan2(this.x - b.x, this.z - b.z);
@@ -249,10 +344,10 @@ export class Crowd {
   /** Somebody new, at a place. */
   private appear(b: Body, x: number, z: number, there: number) {
     const { rng } = this;
-    this.free(b); b.gone = false; b.there = there || 1e-3; b.x = b.px = x; b.z = b.pz = z; b.y = this.routes.read('y', x, z); b.speed = b.go = b.hit = b.stuck = b.mix = b.tilt = b.play = b.slide = 0; b.again = false; b.guest = -1; b.own = rng.next(); if (quiet(x, z)) this.hushed++;
+    this.free(b); b.gone = false; b.there = there || 1e-3; b.x = b.px = x; b.z = b.pz = z; b.y = this.routes.read('y', x, z); b.speed = b.go = b.hit = b.stuck = b.mix = b.tilt = b.play = b.slide = 0; b.again = false; b.guest = b.guise = -1; b.turn = 0; b.own = Math.floor(rng.next() * OWNS) / OWNS; if (quiet(x, z)) this.hushed++;
     // whoever is met least often so far, so that nobody meets the same face twice at a corner
     let least = Infinity;
-    for (let i = 0; i < this.kinds; i++) { let n = rng.next() * 0.9; for (const o of this.bodies) if (o !== b && !o.gone && o.avatar === i) n++; n = (n + 0.2) / CAST[i].share; if (n < least) { least = n; b.avatar = i; } }
+    for (let i = 0; i < this.kinds; i++) { let n = rng.next() * 0.9; for (const o of this.bodies) if (o !== b && !o.gone && o.avatar === i) n++; n = (n + 0.2) / CAST[i].share; if (n < least) { least = n; b.avatar = b.looks = i; } }
     b.has = b.umbrella = rng.chance(0.42); b.gait = rng.pick(['walk', 'walk', 'stroll', 'hurry'] as const); const m = this.move(b, b.gait); b.pace = (m.metres / m.seconds) * rng.range(0.95, 1.18);
   }
   private move(b: Body, c: Clip) { return MOVES[CAST[b.avatar].sex][c]; }
@@ -302,7 +397,7 @@ export class Crowd {
   private led(b: Body): boolean { for (const o of this.bodies) if (o.mate === b) return true; return false; }
   /** Two or three before a stall, and one beside it who eats. */
   private queue(i: number, there: number) {
-    for (const o of this.bodies) if (!o.gone && o.stall === i) return;
+    for (const o of this.bodies) if (!o.gone && (o.stall === i || (o.role === 'far' && Math.hypot(o.x - STALLS[i].x, o.z - STALLS[i].z) < 4))) return;
     const { rng } = this, n = 3 + rng.int(2);
     for (let k = 0; k < n; k++) {
       const b = this.vacant(); if (!b) return;
@@ -325,13 +420,14 @@ export class Crowd {
     const { eye, routes } = this, dx = b.x - this.x, dz = b.z - this.z, d = Math.hypot(dx, dz), low = eye.y - b.y < 6;
     if (d > LEAVE) { this.forget(b); return; }
     // whoever has not made it is not there any more
-    if (this.stage && this.since > OUT && this.onStage(b.x, b.z)) b.gone = true;
+    const off = this.stage && this.since > OUT && this.onStage(b.x, b.z); if (off && b.role !== 'far') b.gone = true;
     // who would be cut open by the camera is not there for a moment
-    const cut = low && Math.hypot(b.x - eye.x, b.z - eye.z) < 0.55, goal = b.gone || cut ? 0 : 1;
+    const cut = low && Math.hypot(b.x - eye.x, b.z - eye.z) < 0.55, goal = b.gone || cut || off ? 0 : 1;
     // by the goal and not by `goal > b.there`: with that somebody who was wholly there lost a little in every second step, and dots of the street showed through them
     b.there = goal ? Math.min(1, b.there + dt * 2.2) : Math.max(0, b.there - dt * (cut ? 5 : 2.5));
     if (b.gone) { if (!b.there) this.free(b); return; }
-    b.left -= dt; b.word -= dt; b.yield -= dt; b.hit -= dt;
+    if (b.role === 'far' && !(!this.stage && low && d < 0.62)) { this.follow(b, dt); return; }
+    this.own(b); b.left -= dt; b.word -= dt; b.yield -= dt; b.hit -= dt;
     if (!this.stage && low && d < 0.62 && b.hit <= 0 && b.role !== 'come' && b.role !== 'brawl' && b.role !== 'down') this.bump(b, dx, dz, d);
     b.play -= dt;
     if (b.role === 'down') {
@@ -538,7 +634,7 @@ export class Crowd {
   private gather() {
     const s = (this.was = this.stage), { bodies, routes, rng, seats } = this; this.since = 0; this.says = null; routes.spare = Infinity; if (s) { this.release(); for (const b of bodies) this.calmDown(b); }
     if (!s) { for (const b of bodies) if (b.role === 'watch' || b.role === 'flee') { b.role = 'watch'; b.act = b.has ? 'look' : rng.pick(['clap', 'look', 'clap'] as const); b.left = rng.range(1.5, 6); } return; }
-    for (const b of bodies) if (!b.gone && (b.role === 'watch' || this.onStage(b.x, b.z, 0.5))) { this.free(b); b.role = this.onStage(b.x, b.z, 0.5) ? 'flee' : 'go'; b.stuck = 0; b.left = rng.range(20, 70); }
+    for (const b of bodies) if (!b.gone && (b.role === 'watch' || this.onStage(b.x, b.z, 0.5))) { this.own(b); this.free(b); b.role = this.onStage(b.x, b.z, 0.5) ? 'flee' : 'go'; b.stuck = 0; b.left = rng.range(20, 70); }
     // whoever was with them goes their own way
     for (const b of bodies) if (b.role === 'group' && !b.lead) this.leave(b);
     seats.length = 0;
@@ -556,12 +652,12 @@ export class Crowd {
     let n = 0; for (const b of bodies) if (b.role === 'watch') n++;
     for (const most = Math.max(8, this.most * 0.45); n < most; n++) {
       let who = this.vacant(), far = 25;
-      if (!who) for (const b of bodies) if (!b.gone && b.role !== 'watch') { const d = Math.hypot(b.x - s.x, b.z - s.z); if (d > far) { far = d; who = b; } }
+      if (!who) for (const b of bodies) if (!b.gone && b.role !== 'watch' && b.role !== 'far') { const d = Math.hypot(b.x - s.x, b.z - s.z); if (d > far) { far = d; who = b; } }
       if (!who || !this.invite(who)) break;
     }
     for (const q of seats) this.call(q, COME);
     // whoever has found no place does not stay among those who have
-    for (const b of bodies) if (!b.gone && b.role !== 'watch' && b.role !== 'flee' && b.role !== 'go' && this.onStage(b.x, b.z, ROWS)) { this.free(b); this.leave(b); }
+    for (const b of bodies) if (!b.gone && b.role !== 'watch' && b.role !== 'flee' && b.role !== 'go' && b.role !== 'far' && this.onStage(b.x, b.z, ROWS)) { this.free(b); this.leave(b); }
     for (const b of bodies) if (b.role === 'group' && !b.lead) this.leave(b);
   }
   /** Gives a place to the one who is nearest to it, if they are not too far away. */
@@ -582,7 +678,7 @@ export class Crowd {
     }
     return false;
   }
-  private watch(b: Body, q: Seat) { this.free(b); q.who = b; b.role = 'watch'; b.px = q.x; b.pz = q.z; b.face = q.face; b.stuck = 0; b.act = b.has || quiet(q.x, q.z) ? 'look' : 'cheer'; b.left = this.rng.range(0.4, 3); }
+  private watch(b: Body, q: Seat) { this.own(b); this.free(b); q.who = b; b.role = 'watch'; b.px = q.x; b.pz = q.z; b.face = q.face; b.stuck = 0; b.act = b.has || quiet(q.x, q.z) ? 'look' : 'cheer'; b.left = this.rng.range(0.4, 3); }
 
   // --- what they say
 

@@ -146,7 +146,7 @@ export function createGameServer(options = {}) {
     // input is dropped silently (a lost input packet is already harmless —
     // clients send redundant masks); excess anything else is an error, and
     // repeated abuse closes the connection.
-    if (type === 'input' || type === 'at') {
+    if (type === 'input' || type === 'at' || type === 'crowd') {
       if (!state.inputLimiter.tryConsume()) return;
     } else if (!state.otherLimiter.tryConsume()) {
       state.rateAbuse += 1;
@@ -260,6 +260,12 @@ export function createGameServer(options = {}) {
       }
       case 'at': {
         if (!city.move(playerId, msg.at)) fail({ code: 'not-in-city', message: 'enter the city first' });
+        return;
+      }
+      case 'crowd': {
+        const from = city.all.get(playerId)?.id;
+        if (!from) return fail({ code: 'not-in-city', message: 'enter the city first' });
+        for (const id of city.near(playerId)) { const target = sockets.get(id); if (target) send(target, { t: 'crowd', from, x: msg.x, z: msg.z, all: msg.all }); }
         return;
       }
       case 'duel': {
