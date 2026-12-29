@@ -11,7 +11,7 @@ import type { PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
 import { Walker } from './actor/Walker';
 import { WorldCamera } from './camera/WorldCamera';
-import { chunkOf, keyOf, type Thing } from './core/chunk';
+import { chunkOf, keyOf, type Solid, type Thing } from './core/chunk';
 import { fly, land, standing } from './core/fly';
 import { Ground } from './core/Ground';
 import { createMover, floor, type Mover, SPEED, STEP_SECONDS } from './core/mover';
@@ -44,6 +44,8 @@ export interface View extends Keeper {
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
+  /** tram and boats: what of them is in somebody's way there, and those that are near, the nearest first, for the ear */
+  readonly rides?: { solids(time: number, x: number, z: number): readonly Solid[]; readonly near: readonly { kind: 'tram' | 'taxi' | 'police'; x: number; y: number; z: number; speed: number }[] };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
   readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
   /** others are here as well, and the time is the same for all of them */
@@ -296,6 +298,7 @@ export class WorldSession {
     if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.seat && !this.cab?.aboard && !this.cab?.film;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
+    this.ground.moving = this.view.rides?.solids(this.day, this.mover.x, this.mover.z) ?? [];
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.cab?.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
