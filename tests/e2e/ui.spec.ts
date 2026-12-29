@@ -482,6 +482,12 @@ test('admin: only what was changed is sent, and no answer that comes late takes 
   // an answer that was asked for before the save and comes after it
   const said = page.getByText('Gespeichert.', { exact: true }), failed = page.getByText('Speichern fehlgeschlagen.');
   await expect(said).toBeVisible();
+  // Berlin opens with the click alone, and what is typed elsewhere stays unsaved
+  await word.fill('offen'); await page.getByLabel(/Berlin für alle offen/).check();
+  await expect.poll(() => puts().at(-1)).toEqual({ berlinFree: true }); await expect(word).toHaveValue('offen');
+  await page.getByLabel(/Berlin für alle offen/).uncheck(); await expect.poll(() => puts().at(-1)).toEqual({ berlinFree: false });
+  server.broken = ['PUT /admin/config']; await page.getByLabel(/Berlin für alle offen/).click();
+  await expect(failed).toBeVisible(); await expect(page.getByLabel(/Berlin für alle offen/)).not.toBeChecked(); server.broken = [];
   server.slow = 1200; await again.click(); await word.fill('Neu'); await save.click();
   await expect(said).toBeVisible(); await page.waitForTimeout(1500);
   await expect(word).toHaveValue('Neu'); expect(server.config.announcement).toBe('Neu');

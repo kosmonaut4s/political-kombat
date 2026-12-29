@@ -64,6 +64,12 @@ export function AdminScreen() {
     setConfig((c) => c && { ...c, ...sent }); setDraft((d) => without(d, sent));
     await done();
   };
+  /** Berlin opens and closes with the click itself: a tick that waits for "save" looks as if it did nothing. */
+  const openBerlin = async (berlinFree: boolean) => {
+    const show = (on: boolean) => { known.current = ++asked.current; setConfig((c) => c && { ...c, berlinFree: on }); };
+    show(berlinFree);
+    if (await adminConfig(token, { berlinFree })) { show(berlinFree); await done(); } else { show(!berlinFree); setMsg(t('Speichern fehlgeschlagen.')); }
+  };
   const topFighters = stats ? Object.entries(stats.fighters).sort((a, b) => b[1] - a[1]).slice(0, 8) : [];
   const days = stats ? Object.entries(stats.days).sort().slice(-7) : [];
   return (
@@ -106,7 +112,7 @@ export function AdminScreen() {
               <label className="label mt-4 block">{t('Wartungshinweis')}</label>
               <input className="mt-1 w-full bg-ink/70 p-3" maxLength={280} value={form.maintenance} onChange={(e) => edit({ maintenance: e.target.value })} />
               {([['feedbackEnabled', 'Feedback eingeschaltet'], ['onlineEnabled', 'Online eingeschaltet'], ['statsEnabled', 'Statistik eingeschaltet'], ['berlinFree', 'Berlin für alle offen, ohne die zehn Story-Kämpfe']] as const).map(([key, label]) => (
-                <label key={key} className="mt-3 flex items-center gap-3"><input type="checkbox" checked={form[key]} onChange={(e) => edit({ [key]: e.target.checked })} />{t(label)}</label>
+                <label key={key} className="mt-3 flex items-center gap-3"><input type="checkbox" checked={form[key]} onChange={(e) => { if (key === 'berlinFree') void openBerlin(e.target.checked); else edit({ [key]: e.target.checked }); }} />{t(label)}</label>
               ))}
               <button type="button" className="btn btn-red mt-4 mr-3" onClick={() => void save()}>{t('Speichern')}</button>
               </> : <p className="mt-2 text-mute">{t('Noch nicht geladen. „Aktualisieren“ holt sie noch einmal.')}</p>}
