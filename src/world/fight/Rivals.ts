@@ -170,7 +170,8 @@ export class Rivals {
   /** Out of the picture, for instance while they fight in it. */
   hide(id: string) { const e = this.find(id); if (!e) return; e.hidden = true; if (e.figure) e.figure.visible = false; }
   /** Everybody out of the picture, while something is played in it. They are back with the next one of the world, except for whoever is hidden. */
-  away() { for (const e of this.all) if (e.figure) e.figure.visible = false; }
+  onAway: (() => void) | null = null;
+  away() { this.onAway?.(); for (const e of this.all) if (e.figure) e.figure.visible = false; }
   /** Back again, somewhere else if wanted, and on their knees for a while if they have lost. */
   show(id: string, at?: { x: number; z: number; heading: number }, down = false) {
     const e = this.find(id);

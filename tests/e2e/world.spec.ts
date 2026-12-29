@@ -39,7 +39,7 @@ test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and
   await expect(page.getByTestId('world-text')).toBeHidden();
   await page.keyboard.press('KeyV');
   await expect.poll(async () => (await world(page)).view).toBe('first');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
   await expect(page.getByTestId('menu')).toBeVisible();
   // the next page is there a moment before the last one has been put away
   await expect.poll(() => page.evaluate(() => (window as unknown as Win).__world ?? null)).toBeNull();
@@ -80,7 +80,7 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
     // what the world finds out about the device is not true of a fight
     const gr = await page.evaluateHandle(() => (window as unknown as Win).__world!.gr);
     if (visit === 2) await gr.evaluate((g) => { g.apply('MEDIUM'); g.before = -1; });
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
     await expect(page.getByTestId('menu')).toBeVisible();
     await expect.poll(() => gr.evaluate((g) => [g.quality.id, g.before >= 0])).toEqual(['LOW', true]);
     if (visit < 2) await page.evaluate(() => { location.hash = '#/berlin/test'; });
@@ -122,7 +122,7 @@ test('Berlin: M opens the large map, nobody walks meanwhile, and Escape closes t
   const after = await world(page);
   expect(Math.hypot(after.x - at.x, after.z - at.z)).toBeLessThan(0.5);
   // the test area has no plan
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
   await expect(page.getByTestId('menu')).toBeVisible();
   await page.evaluate(() => { location.hash = '#/berlin/test'; });
   await ready(page);
@@ -155,7 +155,7 @@ test('Berlin: the real city is there, one can walk through the gate, and all of 
       await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
       expect((await world(page)).room).toBe(true);
     }
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
     await expect(page.getByTestId('menu')).toBeVisible();
     if (visit < 2) await page.evaluate(() => { location.hash = '#/berlin'; });
   }

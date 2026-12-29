@@ -1,6 +1,7 @@
-import { GLOW, GLOW_MOST, NEON, SURF } from '../../city/format';
+import { GLOW, NEON, SURF } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { fromMemorial, room, wallsOf } from './AirMist';
+import { shine } from './PropsChains';
 
 /** Metres between the places that are looked at, from the memorial, from a lamp to the furthest wall it could hang on, from the ground up to it, and how far its light reaches. */
 const STEP = 12.5, APART = 75, WALL = 14, HIGH = 3.4, REACH = 10;
@@ -23,11 +24,7 @@ export function yardsOf(c: Chunk): { glows: number[]; light: Uint8Array } {
     // the wall is where the distance to it gets less
     const gx = room(walls, x + 0.5, z, y, WALL) - away, gz = room(walls, x, z + 0.5, y, WALL) - away, l = Math.hypot(gx, gz) || 1, to = (m: number) => [x - (gx / l) * (away - m), z - (gz / l) * (away - m)], [lx, lz] = to(0.4), [mx, mz] = to(3), hue = NEON[HUES[Math.abs(Math.floor((ox + x) / 50) * 3 + Math.floor((oz + z) / 50) * 5) % HUES.length]];
     glows.push(ox + lx, y + HIGH, oz + lz, 0, hue[0] * 0.6, hue[1] * 0.6, hue[2] * 0.6, 2);
-    for (let v = Math.max(0, Math.ceil((mz - REACH) / 2)); v <= Math.min(GLOW - 1, (mz + REACH) / 2); v++) for (let u = Math.max(0, Math.ceil((mx - REACH) / 2)); u <= Math.min(GLOW - 1, (mx + REACH) / 2); u++) {
-      const f = 1 - ((u * 2 - mx) ** 2 + (v * 2 - mz) ** 2) / REACH ** 2;
-      // it is stored as a root, so the squares are what adds up
-      if (f > 0) for (let p = 0, k = v * GLOW + u; p < 3; p++, k += n) light[k] = Math.min(255, Math.sqrt(light[k] ** 2 + (255 ** 2 * BRIGHT * hue[p] * f * f) / GLOW_MOST));
-    }
+    shine(light, mx, mz, hue, BRIGHT, REACH);
   }
   return { glows, light };
 }

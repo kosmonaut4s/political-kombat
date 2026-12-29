@@ -5,7 +5,7 @@ import type { WorldSession } from '@/world/WorldSession';
 import { Glyph, type GlyphId } from './Glyph';
 
 /** Centre from the lower right corner and diameter, in pixels at scale 1. */
-const PLACE = { act: [128, 114, 76], jump: [48, 46, 64], run: [120, 40, 56], view: [46, 114, 48] } as const;
+const PLACE = { act: [128, 114, 76], jump: [48, 46, 64], run: [120, 40, 56], view: [46, 114, 48], strike: [186, 78, 56] } as const;
 /** What can be done here, if there is something. */
 interface Act { says: string; fight: boolean; onClick: () => void; onPointerDown: (e: PointerEvent) => void }
 
@@ -33,6 +33,7 @@ export function WorldTouch({ world, flies, act }: { world: WorldSession; flies: 
       <div ref={base} className="world-stick" data-testid="world-stick" aria-hidden="true"><b ref={knob} /></div>
       {button('view', 'Perspektive', 'view', () => world.give('view'))}
       {flies ? <>{button('sink', 'Sinken', 'run', (e) => world.climb(-1, e.pointerId))}{button('up', 'Steigen', 'jump', (e) => world.climb(1, e.pointerId))}</> : button('jump', 'Springen', 'jump', () => world.give('jump'))}
+      {!flies && world.brawl && button('strike', 'Schlagen', 'strike', () => world.give('strike'))}
       <button ref={run} type="button" className="tact" hidden={flies} data-glyph="run" style={at(PLACE.run)} aria-label={t('Rennen')} aria-pressed="false" onPointerDown={() => world.hurry()}><Glyph id="run" /></button>
       <div className="contents" aria-live="polite">
         {act && <button type="button" className="tact" data-glyph="act" style={at(PLACE.act)} data-testid="world-use" onClick={act.onClick} onPointerDown={act.onPointerDown}><Glyph id={act.fight ? 'hp' : 'view'} /><span className="tact-says label">{act.says}</span></button>}

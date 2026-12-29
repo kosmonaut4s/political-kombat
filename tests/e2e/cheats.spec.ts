@@ -54,7 +54,7 @@ test('Berlin: a visitor finds fifteen opponents on both maps, but no cheats, nei
   await expect(cheats).toHaveCount(0);
   await page.getByTestId('map-close').click();
   await expect(map).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
   await expect(page.getByTestId('menu')).toBeVisible();
 
   const again = page.waitForResponse('**/admin/status');

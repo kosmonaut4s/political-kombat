@@ -395,7 +395,7 @@ test('phone: in the open world the left thumb walks, the right one looks around,
   await expect.poll(async () => Math.hypot((await at())[0] - rest[0], (await at())[1] - rest[1])).toBeLessThan(2);
   await page.getByRole('button', { name: 'Perspektive' }).tap();
   await expect.poll(async () => (await read()).view).toBe('first');
-  await page.getByRole('button', { name: 'Zurück' }).tap();
+  await page.getByRole('button', { name: 'Zurück' }).tap(); await page.getByTestId('world-leave').tap();
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -462,7 +462,7 @@ test('phone: a street fight from the challenge to the walk afterwards, with noth
   await touch('touchStart', [1, ...l]); await touch('touchMove', [1, l[0], l[1] - 60]);
   await expect.poll(async () => { const at = await world(page); return Math.hypot(at.x - from.x, at.z - from.z); }, { timeout: 30_000 }).toBeGreaterThan(0.8);
   await touch('touchEnd');
-  await page.getByRole('button', { name: 'Zurück' }).tap();
+  await page.getByRole('button', { name: 'Zurück' }).tap(); await page.getByTestId('world-leave').tap();
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(errors).toEqual([]);
 });

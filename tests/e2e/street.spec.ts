@@ -84,7 +84,7 @@ test('street fight: somebody is challenged, beaten, and asked for more, and afte
   await expect(use).toHaveText(/Scholz herausfordern/, { timeout: 60_000 * SLOW });
   expect(await kept(page)).toEqual(first);
   expect(await progress(page)).toMatchObject({ fights: 2, wins: 2 });
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(errors).toEqual([]);
 });

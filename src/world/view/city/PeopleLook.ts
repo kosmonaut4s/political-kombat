@@ -9,7 +9,7 @@ const THIN_GLSL = /* glsl */`void thin( float there ) { if ( there < 0.995 && th
 /** Light that is laid over what is behind it, and how much of that it takes away: a shadow and a glow in one go. */
 const OVER = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
-/** Four numbers each: place and heading; two moments of the table, how far between them, and how much this counts next to what they did before; the same for that, and how much of them is there; light of the umbrella and of the telephone; own number. */
+/** Four numbers each: place and heading; two moments of the table, how far between them, and how much this counts next to what they did before; the same for that, and how much of them is there; light of the umbrella and of the telephone; own number, how far they lie on the ground, size, and what is special about them (see styleOf in People.ts). */
 export const BODY = ['iAt', 'iNow', 'iWas', 'iLamp', 'iOwn'] as const;
 
 /**
@@ -24,7 +24,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
       #include <fog_pars_vertex>
       uniform highp sampler2D uTable; uniform float uCalm;
       attribute vec4 skinIndex, skinWeight, iAt, iNow, iWas, iLamp, iOwn; attribute vec2 aBare;
-      varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead;
+      varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead; flat varying vec4 vStyle;
       mat3x4 bone( float row, float b ) {
         ivec2 o = ivec2( mod( row, ${SIDE}.0 ) * ${WIDE}.0 + b * 3.0 + 0.5, floor( row / ${SIDE}.0 ) );
         return mat3x4( texelFetch( uTable, o, 0 ), texelFetch( uTable, o + ivec2( 1, 0 ), 0 ), texelFetch( uTable, o + ivec2( 2, 0 ), 0 ) );
@@ -46,6 +46,8 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
       void main() {
         mat3x4 m = between( iNow.xyz ); if ( iNow.w < 0.999 ) m = m * iNow.w + between( iWas.xyz ) * ( 1.0 - iNow.w );
         vec3 p = vec4( position, 1.0 ) * m, n = vec4( normal, 0.0 ) * m; float c = cos( iAt.w ), s = sin( iAt.w );
+        p *= iOwn.z; if ( iOwn.y > 0.0 ) { float a = iOwn.y * 1.5, u = cos( a ), v = sin( a ); p = vec3( p.x, p.y * u + p.z * v + 0.13 * v, p.z * u - p.y * v ); n = vec3( n.x, n.y * u + n.z * v, n.z * u - n.y * v ); }
+        vStyle = vec4( ( 0.55 + 0.5 * cos( 6.2832 * ( iOwn.x * 11.0 + vec3( 0.0, 0.33, 0.67 ) ) ) ) * ( 1.0 - uCalm ), iOwn.w );
         vec3 at = iAt.xyz + vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s ); vN = vec3( n.x * c + n.z * s, n.y, n.z * c - n.x * s );
         vEye = cameraPosition - ( modelMatrix * vec4( at, 1.0 ) ).xyz; vHigh = p.y; vRest = position; vUv = uv; vBare = aBare; vOwn = vec2( iOwn.x, iWas.w ); vAhead = vec2( s, c );
         vec2 right = normalize( vec2( viewMatrix[ 0 ][ 0 ], viewMatrix[ 2 ][ 0 ] ) ), deep = vec2( right.y, - right.x ) * 0.35;
@@ -58,7 +60,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
       ${DUSK_GLSL} ${THIN_GLSL}
       #include <fog_pars_fragment>
       uniform sampler2D uSkin; uniform float uTime;
-      varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead;
+      varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead; flat varying vec4 vStyle;
       float hash( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
       void main() {
         thin( vOwn.y );
@@ -72,6 +74,8 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
         // strong colours stay: a safety vest is no matter of taste
         float most = max( c.r, max( c.g, c.b ) ), strong = smoothstep( 0.45, 0.85, ( most - min( c.r, min( c.g, c.b ) ) ) / max( most, 1e-3 ) ) * smoothstep( 0.05, 0.2, most );
         c = mix( mix( c, dot( c, vec3( 0.3, 0.55, 0.15 ) ) * hue * 1.5, 0.6 ) * ( 0.6 + 0.8 * fract( vOwn.x * 7.3 ) ), c, max( skin, strong ) );
+        // some have dyed their hair: what is dark at the top and the back of a head
+        if ( vStyle.w > 0.5 && vStyle.w < 1.5 ) c = mix( c, vStyle.rgb * ( 0.12 + most * 1.6 ), 0.85 * vBare.x * smoothstep( 1.6, 1.68, vRest.y - vRest.z * 0.9 ) * ( 1.0 - smoothstep( 0.2, 0.42, most ) ) );
         // rain lies on whatever looks up, unless there is an umbrella: dark cloth that shines
         float roof = min( 1.0, dot( vLamp.rgb, vec3( 1.0 ) ) * 2.0 ), wet = smoothstep( 0.15, 0.85, n.y ) * ( 1.0 - 0.75 * vBare.x ) * ( 1.0 - 0.8 * roof ), gloss = 0.1 + 0.9 * wet;
         c *= 1.0 - 0.3 * wet;
@@ -91,6 +95,8 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
         light += vLamp.rgb * ( c * 1.1 + 0.05 * edge + 0.02 ) * clamp( n.y * 0.6 + 0.5, 0.0, 1.0 ) * smoothstep( 0.7, 1.75, vHigh );
         vec3 hand = normalize( vec3( vAhead.x, - 0.55, vAhead.y ) );
         light += vec3( 0.42, 0.75, 1.25 ) * vLamp.w * ( c * 1.5 + 0.03 ) * max( 0.0, dot( n, hand ) ) * smoothstep( 1.0, 1.5, vHigh );
+        // others wear light: a band across the chest and the hem, or glowing soles
+        if ( vStyle.w > 1.5 ) { float h = vRest.y, line = vStyle.w < 2.5 ? ( 1.0 - smoothstep( 0.006, 0.014, abs( h - 1.27 ) ) ) + ( 1.0 - smoothstep( 0.005, 0.012, abs( h - 1.02 ) ) ) : ( 1.0 - smoothstep( 0.03, 0.05, h ) ); light += vStyle.rgb * line * ( 1.0 - vBare.x ) * ( 1.0 - vBare.y ) * 1.5; }
         gl_FragColor = vec4( light, 1.0 );
         #include <fog_fragment>
       }`,

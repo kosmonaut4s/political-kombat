@@ -18,7 +18,8 @@ SPOT = {'body': (0, 0, 1024, 1024), 'head': (1024, 0, 512, 512), 'opacity': (102
 HELMET = (226, 178, 40)  # its picture was not among the files; a plain hard hat needs none
 MARK = {'m6': (1068, 1018, 1150, 1062)}  # the name of a maker on the chest: left, top, right, bottom in the original of 2048; painted over in the black of its strip
 CAST = {'m1': 'Male_Adult_07', 'f1': 'Female_Adult_09', 'm2': 'Business_Male_03', 'f2': 'Female_Adult_04', 'm3': 'Male_Adult_04', 'f3': 'Female_Adult_15', 'm4': 'Male_Adult_18',
-        'f4': 'Business_Female_01', 'm5': 'Male_Adult_03', 'f5': 'Female_Adult_07', 'm6': 'Male_Adult_17', 'f6': 'Female_Adult_14', 'm7': 'Construction_Male_07'}
+        'f4': 'Business_Female_01', 'm5': 'Male_Adult_03', 'f5': 'Female_Adult_07', 'm6': 'Male_Adult_17', 'f6': 'Female_Adult_14', 'm7': 'Construction_Male_07',
+        'm8': 'Male_Adult_01', 'f7': 'Female_Adult_01', 'm9': 'Male_Adult_06', 'f8': 'Female_Adult_05', 'm10': 'Male_Adult_10', 'f9': 'Female_Adult_12', 'm11': 'Male_Adult_13', 'f10': 'Female_Party_01', 'm12': 'Male_Adult_20', 'm13': 'Gardener_Male_01'}
 
 def spread(color, sure):
     """fills what no triangle shows with the colours next to it, so that no dark edge comes in when the picture is shrunk far away"""

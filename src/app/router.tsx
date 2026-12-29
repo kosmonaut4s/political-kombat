@@ -1,4 +1,4 @@
-import { createHashRouter, createMemoryRouter, Navigate, replace, type RouteObject, useRouteError } from 'react-router';
+import { createHashRouter, createMemoryRouter, Navigate, replace, type RouteObject, useRouteError, type LoaderFunctionArgs } from 'react-router';
 import { ArenaSelect } from '@/screens/ArenaSelect';
 import { CharacterSelect } from '@/screens/CharacterSelect';
 import { CreditsScreen } from '@/screens/CreditsScreen';
@@ -29,6 +29,8 @@ function Crash() {
 
 const LOADING = <div className="absolute inset-0 grid place-items-center bg-ink"><span className="label">…</span></div>;
 
+const gate = async ({ params }: LoaderFunctionArgs) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) || await berlinFree() ? null : replace('/story?berlin'));
+
 const routes: RouteObject[] = [{
   element: <App />, errorElement: <Crash />,
   children: [
@@ -44,8 +46,10 @@ const routes: RouteObject[] = [{
     { path: '/story', element: <StoryScreen /> },
     { path: '/story/figur', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/StoryEditor')).StoryEditor }) },
     { path: '/online', element: <OnlineScreen /> },
+    // who one is and how far one has come, in front of the city and behind the same gate
+    { path: '/lobby', hydrateFallbackElement: LOADING, loader: gate, lazy: async () => ({ Component: (await import('@/screens/LobbyScreen')).LobbyScreen }) },
     // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why, and the address does not stay behind for Back to fall into again. A login is taken at its word here: it only leads into the city, the cheats ask the server.
-    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: async ({ params }) => (berlinOpen(useProgress.getState().story, params.place, maybeAdmin()) || await berlinFree() ? null : replace('/story?berlin')), lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
+    { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: gate, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },

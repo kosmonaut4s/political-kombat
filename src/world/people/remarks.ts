@@ -55,6 +55,10 @@ export const BUMPED: readonly string[] = [
   'Einspruch!',
 ];
 
+/** What somebody shouts who has been hit in the street and hits back, and what they still say on the ground. */
+export const FURIOUS: readonly string[] = ['Das gibt eine Dienstaufsichtsbeschwerde!', 'Na warte! Ohne Tagesordnung!', 'Jetzt ist die Debatte eröffnet!', 'Dit haste nich umsonst jemacht!', 'Ich beantrage: Backpfeife!'];
+export const BEATEN: readonly string[] = ['Ich enthalte mich.', 'Vertagt. Ich liege gut hier.', 'Antrag angenommen. Aua.', 'Der Klügere legt sich hin.', 'Das zahlt doch keine Kasse.'];
+
 /** What passers-by say when the player provokes them (an excuse, or yes), when they ask for a duel and are not heard, when they attack and miss, and where there is no room. */
 export const QUIPS: readonly string[] = ['Keine Zeit, mein Bus kommt.', 'Ich diskutiere nur schriftlich.', 'Dafür bin ich nicht zuständig.', 'Heute nicht, ich habe Rücken.', 'Nur mit Termin. Nächstes Jahr.', 'Da müsste ich erst einen Antrag stellen.', 'Ich bin im Feierabend.', 'Schönes Kostüm. Tschüss!', 'Mein Anwalt meldet sich. Vielleicht.', 'Streiten? Mit vollen Einkaufstüten?', 'Sie verwechseln mich. Hoffe ich.', 'Ich zähle bis drei und gehe. Drei.'];
 export const TAKES: readonly string[] = ['Das klären wir. Nach Geschäftsordnung.', 'Sie wollen Streit? Antrag angenommen.', 'Na gut. Aber ohne Redezeitbegrenzung.', 'Endlich hört mir mal jemand zu!', 'Ich war Kreismeister im Zwischenrufen.', 'Moment, ich stelle nur die Tasche ab.', 'Das sage ich jetzt auch mal mit Fäusten.', 'Darauf warte ich seit der letzten Wahl.'];

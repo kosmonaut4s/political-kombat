@@ -1,7 +1,8 @@
-import { Group, type Material, Mesh, type Object3D, type PerspectiveCamera, PlaneGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments, type Material, Mesh, type Object3D, type PerspectiveCamera, PlaneGeometry } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import type { Chunk } from '../../core/chunk';
+import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
 import { ball, copies, type Kind, lookOf, Near, STEP, type Things, thingsOf } from './PropsNear';
@@ -9,7 +10,9 @@ import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
 
-interface Piece { things: Things; /** glows of the lamps in backyards */ yards: number[]; far: Mesh[] }
+const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
+
+interface Piece { things: Things; /** glows of the lamps in backyards and of the chains between the lamps */ yards: number[]; /** what those hang on */ wires: Float32Array; far: (Mesh | LineSegments)[] }
 
 /**
  * Trees, lamps, benches and everything else that stands about. A chunk holds a plain version of what can be seen from afar: pictures of its trees,
@@ -59,8 +62,8 @@ export class Props implements Layer {
   }
 
   add(c: Chunk, key: string) {
-    const { glows, light } = yardsOf(c), p: Piece = { things: thingsOf(c), yards: glows, far: [] };
-    if (glows.length) this.s.glow.add({ ...c, city: { ...c.city!, a: { ...c.city!.a, glow: light } } });
+    const { glows, light } = yardsOf(c), things = thingsOf(c), chains = chainsOf(c, things, light), p: Piece = { things, yards: [...glows, ...chains.glows], wires: new Float32Array(chains.wires), far: [] };
+    if (p.yards.length) this.s.glow.add({ ...c, city: { ...c.city!, a: { ...c.city!.a, glow: light } } });
     this.pieces.set(key, p); this.plain(p); this.last.x = NaN;
   }
   /** What of a chunk is seen from afar. */
@@ -73,6 +76,7 @@ export class Props implements Layer {
       if (mat === lights.halo) m.renderOrder = 15;
       this.root.add(m); far.push(m);
     }
+    if (p.wires.length) { const g = new BufferGeometry().setAttribute('position', new BufferAttribute(p.wires, 3)), m = new LineSegments(g, WIRE); this.root.add(m); far.push(m); }
   }
   private bare(p: Piece) { for (const m of p.far) { m.geometry.dispose(); m.removeFromParent(); } p.far.length = 0; }
   remove(key: string) { const p = this.pieces.get(key); if (p) { this.bare(p); this.pieces.delete(key); this.last.x = NaN; } }

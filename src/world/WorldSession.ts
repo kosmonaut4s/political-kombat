@@ -20,6 +20,7 @@ import type { Crowd, Person, Stage } from './people/crowd';
 import { CitySound, type Fleet } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
+import type { Brawl } from './fight/Brawl';
 import type { Taxi } from './guide/Taxi';
 import type { Robots } from './view/city/LifeRobots';
 
@@ -96,6 +97,8 @@ export class WorldSession {
   /** a controller asks for their panel; also set by the screen, for admins only */
   onCheats: (() => void) | null = null;
   readonly extras: Extra[] = [];
+  /** fights in the street, where there are people */
+  brawl: Brawl | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
   private input: WorldInput | null = null;
   private readonly steps = new Steps('stepStone', (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain: gain * 0.7, pan, rate }));
@@ -185,6 +188,8 @@ export class WorldSession {
     this.advance(0); old.dispose(); pruneModels([]);
     return true;
   }
+  /** The own figure has been hit. */
+  jolt() { this.walker.jolt(); }
   climb(up: number, finger: number) { this.input?.climb(up, finger); }
   stats() { return this.gr.frameStats(); }
   hurry() { this.input?.toggleRun(); }
@@ -193,11 +198,11 @@ export class WorldSession {
   quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; }
 
   private command(c: Exclude<Command, 'jump'>) {
-    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike') { if (!this.cheats.fly && !this.cab?.aboard && !this.cab?.film) this.brawl?.strike(); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
   private step(input: WorldInput) {
-    const { yaw } = this.camera, { right, ahead, up, run, jump } = input.intent(), s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
+    const { yaw } = this.camera, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
     const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
     // nobody climbs stairs in the air: the picture is always where the body is
     if (cheats.fly) { this.trace.reset(); fly(this.mover, { ...wish, up }, this.ground); this.flew = true; return; }
@@ -245,7 +250,7 @@ export class WorldSession {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), below = floor(ground, x, y, z) ?? y;
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body && !this.cab?.aboard);
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body && !this.cab?.aboard, this.brawl?.act);
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);

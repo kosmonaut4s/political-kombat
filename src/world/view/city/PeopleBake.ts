@@ -1,7 +1,8 @@
-import { DataTexture, DataUtils, HalfFloatType, NearestFilter, Quaternion, RGBAFormat, type Skeleton } from 'three';
+import { DataTexture, DataUtils, HalfFloatType, Matrix4, NearestFilter, Quaternion, RGBAFormat, type Skeleton, Vector3 } from 'three';
 import { BONES, type Clip, CLIPS, MOVES, PARENT } from '../../people/cast';
 
 type Sex = 'f' | 'm';
+const FROM = new Vector3(), TO = new Vector3(), TURN = new Quaternion(), M = new Matrix4();
 /** Bones; numbers of one moment in `moves_*.bin`, a turn for each bone and the place of the hips; moments next to each other in the table, which is as wide as every graphics chip can do. */
 const N = BONES.length, MOMENT = N * 4 + 3;
 export const SIDE = Math.floor(2048 / (N * 3)), WIDE = N * 3;
@@ -11,7 +12,7 @@ export const HELD = 9, FEET = 6;
 /** Clips in which the right arm may hold an umbrella instead of what it does otherwise. */
 const WITH: readonly Clip[] = ['walk', 'stroll', 'hurry', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'cheer'], ARM = BONES.map((b) => /^R (Clavicle|UpperArm|Forearm|Hand|Finger)/.test(b));
 /** The table begins with the moments of the file; behind them follow those with an umbrella, for each clip from this number on. */
-const moments = (s: Sex) => { const u = MOVES[s].umbrella, under: Partial<Record<Clip, number>> = {}; let count = u.first + u.frames; for (const c of WITH) { under[c] = count; count += MOVES[s][c].frames; } return { under, count }; };
+const moments = (s: Sex) => { const u = MOVES[s].punch, under: Partial<Record<Clip, number>> = {}; let count = u.first + u.frames; for (const c of WITH) { under[c] = count; count += MOVES[s][c].frames; } return { under, count }; };
 export const ROWS: Readonly<Record<Sex, { under: Partial<Record<Clip, number>>; count: number }>> = { f: moments('f'), m: moments('m') };
 /** Whether somebody can hold an umbrella and do this. */
 export const canHold = (clip: Clip): boolean => WITH.includes(clip);
@@ -82,6 +83,16 @@ export function* bake(sex: Sex, { offset, inverse, base }: Rig, file: Int16Array
     for (let a = 0; a < 3; a++) { held[h + 6 + a] -= along * held[h + 3 + a]; long += held[h + 6 + a] ** 2; }
     long = Math.sqrt(long) || 1; for (let a = 0; a < 3; a++) held[h + 6 + a] /= long;
   };
+  /** Turns a bone and all that hangs on it about its joint until it points where it should; `k`: how far of the way. */
+  const point = (bone: (typeof BONES)[number], next: (typeof BONES)[number], x: number, y: number, z: number, k = 1) => {
+    const o = at[bone], n = at[next], j = [w[o + 3], w[o + 7], w[o + 11]], a = [w[n + 3] - j[0], w[n + 7] - j[1], w[n + 11] - j[2]], l = Math.hypot(a[0], a[1], a[2]) || 1, e = Math.hypot(x, y, z), to = [a[0] / l + (x / e - a[0] / l) * k, a[1] / l + (y / e - a[1] / l) * k, a[2] / l + (z / e - a[2] / l) * k];
+    TURN.setFromUnitVectors(FROM.set(a[0] / l, a[1] / l, a[2] / l), TO.set(to[0], to[1], to[2]).normalize()); M.makeRotationFromQuaternion(TURN); const m = M.elements;
+    for (let b = o / 12; b < N; b++) {
+      let p = b; while (p > o / 12) p = PARENT[p]; if (p !== o / 12) continue;
+      const q = b * 12; for (let c = 0; c < 4; c++) { const off = c === 3 ? 1 : 0, u = w[q + c] - off * j[0], v = w[q + 4 + c] - off * j[1], t = w[q + 8 + c] - off * j[2]; for (let r = 0; r < 3; r++) w[q + r * 4 + c] = m[r] * u + m[4 + r] * v + m[8 + r] * t + off * j[r]; }
+    }
+  };
+  const fists = (out: number) => { for (const [s, x] of [['L', 1], ['R', -1]] as const) { const k = s === 'R' ? out : 0; point(`${s} UpperArm`, `${s} Forearm`, x * (0.3 - 0.35 * k), -0.8 + 0.78 * k, 0.55 + 0.6 * k); point(`${s} Forearm`, `${s} Hand`, x * (-0.35 + 0.2 * k), 0.8 - 0.75 * k, 0.5 + 0.6 * k); } };
   for (const clip of CLIPS) {
     const { first, frames } = moves[clip], second = under[clip], arm = moves.umbrella, phone = PLATES.includes(clip); let near = 0;
     if (phone) for (let i = 0; i < 5; i++) { pose(first + Math.floor((i / 5) * frames)); const away = (side: 'L' | 'R') => Math.hypot(fist(side, 0) - face(0), fist(side, 1) - face(1), fist(side, 2) - face(2)); near += away('L') - away('R'); }
@@ -91,6 +102,12 @@ export function* bake(sex: Sex, { offset, inverse, base }: Rig, file: Int16Array
       if (second !== undefined) { pose(first + i, arm.first + (Math.min(i, frames - 1 - i) % (arm.frames - 1))); row(second + i); for (let a = 0; a < 3; a++) held[(second + i) * HELD + a] = fist('R', a); }
       if (i % 4 === 3) yield;
     }
+  }
+  for (const clip of ['guard', 'punch'] as const) {
+    const { first, frames } = moves[clip];
+    // both end as they begin; the fist is out a good quarter of a second after it has set off
+    for (let i = 0; i < frames; i++) { const t = i / (frames - 1); pose(moves.idle.first + Math.min(i, frames - 1 - i)); fists(clip === 'guard' ? 0 : t < 0.5 ? (t / 0.5) ** 2 : ((1 - t) / 0.5) ** 1.5); row(first + i); }
+    yield;
   }
   const table = new DataTexture(data, SIDE * WIDE, high, RGBAFormat, HalfFloatType); table.minFilter = table.magFilter = NearestFilter; table.needsUpdate = true;
   return { table, held, feet };

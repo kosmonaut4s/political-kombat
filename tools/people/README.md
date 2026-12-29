@@ -1,6 +1,6 @@
 # Passanten der Stadt
 
-Die dreizehn Leute unter `public/assets/people` und ihre Bewegungen stammen aus der **Microsoft Rocketbox Avatar Library**, [github.com/microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), Stand `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. MIT-Lizenz, Copyright (c) 2020 Microsoft; der Lizenztext liegt als `LICENSE.txt` neben den Dateien. Es sind erfundene Personen, keine realen.
+Die dreiundzwanzig Leute unter `public/assets/people` und ihre Bewegungen stammen aus der **Microsoft Rocketbox Avatar Library**, [github.com/microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), Stand `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. MIT-Lizenz, Copyright (c) 2020 Microsoft; der Lizenztext liegt als `LICENSE.txt` neben den Dateien. Es sind erfundene Personen, keine realen.
 
 | Datei | Vorlage | Datei | Vorlage |
 | --- | --- | --- | --- |
@@ -10,7 +10,12 @@ Die dreizehn Leute unter `public/assets/people` und ihre Bewegungen stammen aus 
 | `m4` | Male_Adult_18 | `f4` | Business_Female_01 |
 | `m5` | Male_Adult_03 | `f5` | Female_Adult_07 |
 | `m6` | Male_Adult_17 | `f6` | Female_Adult_14 |
-| `m7` | Construction_Male_07 | | |
+| `m7` | Construction_Male_07 | `f7` | Female_Adult_01 |
+| `m8` | Male_Adult_01 | `f8` | Female_Adult_05 |
+| `m9` | Male_Adult_06 | `f9` | Female_Adult_12 |
+| `m10` | Male_Adult_10 | `f10` | Female_Party_01 |
+| `m11` | Male_Adult_13 | `m12` | Male_Adult_20 |
+| `m13` | Gardener_Male_01 | | |
 
 ## Was geändert wurde
 

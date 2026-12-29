@@ -14,6 +14,7 @@ export const TIPS: readonly Tip[] = [
   { id: 'look', says: 'Sieh dich um', keys: { keyboard: 'Maus', gamepad: 'R', touch: 'Rechts ziehen' } },
   { id: 'run', says: 'Renne ein Stück', keys: { keyboard: 'Umschalt', gamepad: 'RT', touch: 'Rennen' } },
   { id: 'jump', says: 'Spring einmal', keys: { keyboard: 'Leertaste', gamepad: 'A / ✕', touch: 'Springen' } },
+  { id: 'strike', says: 'Schlag zu, wen du willst', keys: { keyboard: 'F / Klick', gamepad: 'B / ○', touch: 'Schlagen' } },
   { id: 'view', says: 'Wechsle die Perspektive', keys: { keyboard: 'V', gamepad: 'Y / △', touch: 'Perspektive' } },
   { id: 'map', says: 'Öffne die große Karte', keys: { keyboard: 'M', gamepad: 'View / Share', touch: 'Karte antippen' } },
 ];
@@ -29,14 +30,14 @@ interface Props { world: WorldSession; device: Device; /** there is a map */ map
 /** One thing at a time, ticked off as soon as somebody does it, and never shown again. */
 export function ControlTips({ world, device, maps, open }: Props) {
   const t = useT(), [learned, setLearned] = useState(() => sanitizeTips(readJson(TIPS_KEY))), [ticked, setTicked] = useState(false);
-  const list = TIPS.filter((e) => maps || e.id !== 'map'), at = list.findIndex((e) => !learned.includes(e.id)), id = list[at]?.id;
+  const list = TIPS.filter((e) => (maps || e.id !== 'map') && (world.brawl || e.id !== 'strike')), at = list.findIndex((e) => !learned.includes(e.id)), id = list[at]?.id;
   const learn = useCallback((ids: readonly string[]) => { setTicked(false); setLearned((l) => { const now = ALL.filter((e) => l.includes(e) || ids.includes(e)); writeJson(TIPS_KEY, { learned: now }); return now; }); }, []);
   useEffect(() => {
     if (!id || ticked) return;
     const { mover: m, camera: c } = world, from = { x: m.x, z: m.z, view: c.perspective }; let { yaw } = c, turned = 0;
     const n = window.setInterval(() => {
       turned += Math.abs(Math.atan2(Math.sin(c.yaw - yaw), Math.cos(c.yaw - yaw))); yaw = c.yaw;
-      const done = id === 'walk' ? Math.hypot(m.x - from.x, m.z - from.z) > WALKED : id === 'look' ? turned > LOOKED : id === 'run' ? Math.hypot(m.vx, m.vz) > RUNS : id === 'jump' ? !m.grounded && m.vy > 0 : id === 'view' ? c.perspective !== from.view : false;
+      const done = id === 'walk' ? Math.hypot(m.x - from.x, m.z - from.z) > WALKED : id === 'look' ? turned > LOOKED : id === 'run' ? Math.hypot(m.vx, m.vz) > RUNS : id === 'jump' ? !m.grounded && m.vy > 0 : id === 'strike' ? !!world.brawl?.act : id === 'view' ? c.perspective !== from.view : false;
       if (done) setTicked(true);
     }, 60);
     return () => clearInterval(n);

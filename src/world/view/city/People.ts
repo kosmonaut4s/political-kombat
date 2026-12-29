@@ -13,8 +13,10 @@ import { BODY, bodyLook, PHONE, phone, phoneLook, Saying, SPOT, spot, spotLook, 
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** How many people there are, how many of CAST they look like, and how many are drawn finely. */
-const LEVELS: Readonly<Record<QualityId, { most: number; kinds: number; fine: number }>> = { LOW: { most: 12, kinds: 4, fine: 2 }, MEDIUM: { most: 24, kinds: 8, fine: 6 }, HIGH: { most: 44, kinds: CAST.length, fine: 13 }, ULTRA: { most: 60, kinds: CAST.length, fine: 24 } };
-const ROOM = 60;
+const LEVELS: Readonly<Record<QualityId, { most: number; kinds: number; fine: number }>> = { LOW: { most: 14, kinds: 4, fine: 2 }, MEDIUM: { most: 32, kinds: 12, fine: 6 }, HIGH: { most: 60, kinds: CAST.length, fine: 13 }, ULTRA: { most: 84, kinds: CAST.length, fine: 26 } };
+const ROOM = 84;
+/** Nobody is as tall as the next one: a share of the usual height. And one in five has dyed hair (1), some wear bands of light (2) or glowing soles (3). */
+const sizeOf = ({ own }: Person): number => 0.94 + 0.11 * ((own * 137.3) % 1), styleOf = ({ own }: Person): number => { const k = (own * 53.7) % 1; return k < 0.2 ? 1 : k < 0.34 ? 2 : k < 0.44 ? 3 : 0; };
 /** Metres: up to which somebody is drawn finely, from which on nobody is seen, and within which of the camera nobody is drawn. */
 const FINE = 14, FAR = 90, CLOSE = 1.2;
 /** Seconds of the living city before the first file is asked for, and in which people appear when theirs has come; milliseconds of a picture for working out the movements. */
@@ -84,7 +86,7 @@ export class People implements Layer {
     if (this.time > WAIT) void this.load();
   }
   /** Whether somebody can be seen at all: their figure may still be on its way. */
-  shows(p: Person): boolean { return this.root.visible && !!this.figures[p.avatar]; }
+  shows(p: Person): boolean { return this.root.visible && (p.guest >= 0 || !!this.figures[p.avatar]); }
   add(c: Chunk) { this.crowd.add(c); }
   remove(key: string) { this.crowd.remove(key); }
   hidden() { return this.off; }
@@ -142,18 +144,18 @@ export class People implements Layer {
   }
   private put(p: Person, m: Many, there: number, mix: number, lamp: number, phone: number) {
     const { two } = this, { data } = m, o = m.next(), neon = NEON[Math.floor(p.own * 997) % 5];
-    data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.heading; data[o + 7] = 1 - mix; data[o + 11] = there; data[o + 15] = phone; data[o + 16] = p.own;
+    data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.heading; data[o + 7] = 1 - mix; data[o + 11] = there; data[o + 15] = phone; data[o + 16] = p.own; data[o + 17] = p.tilt; data[o + 18] = sizeOf(p); data[o + 19] = styleOf(p);
     for (let i = 0; i < 3; i++) { data[o + 4 + i] = two[i]; data[o + 8 + i] = two[3 + i]; data[o + 12 + i] = neon[i] * lamp; }
   }
   /** What somebody carries, and what lies on the ground below them. */
   private carry(p: Person, f: Figure, there: number, mix: number, lamp: number, now: number, was: number) {
-    const { spot: at, spots, umbrellas, phones, time } = this, { held, feet } = f.motion, c = Math.cos(p.heading), s = Math.sin(p.heading), neon = NEON[Math.floor(p.own * 997) % 5];
+    const { spot: at, spots, umbrellas, phones, time } = this, { held, feet } = f.motion, c = Math.cos(p.heading), s = Math.sin(p.heading), size = sizeOf(p), neon = NEON[Math.floor(p.own * 997) % 5];
     let o = spots.next(), d = spots.data;
-    for (let i = 0; i < FEET; i++) at[i] = this.mix(feet, FEET, i, 1 - mix, mix);
+    for (let i = 0; i < FEET; i++) at[i] = this.mix(feet, FEET, i, 1 - mix, mix) * size;
     d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = there; d[o + 4] = at[0] * c + at[2] * s; d[o + 5] = at[2] * c - at[0] * s; d[o + 6] = at[3] * c + at[5] * s; d[o + 7] = at[5] * c - at[3] * s;
     d[o + 8] = Math.max(0, at[1] - 0.025); d[o + 9] = Math.max(0, at[4] - 0.025); for (let i = 0; i < 3; i++) d[o + 12 + i] = neon[i] * lamp;
     if (lamp > 0) {
-      const w = Math.min(1, now + was); for (let i = 0; i < 3; i++) at[i] = this.mix(held, HELD, i, now / (now + was), was / (now + was));
+      const w = Math.min(1, now + was); for (let i = 0; i < 3; i++) at[i] = this.mix(held, HELD, i, now / (now + was), was / (now + was)) * size;
       o = umbrellas.next(); d = umbrellas.data; const sway = Math.sin(time * 1.1 + p.own * 40) * 0.035, on = MOVES[f.sex][p.clip].metres > 0 ? 0.11 : 0.03;
       d[o] = p.x + at[0] * c + at[2] * s; d[o + 1] = p.y + at[1]; d[o + 2] = p.z + at[2] * c - at[0] * s; d[o + 3] = there;
       d[o + 4] = s * on + c * (sway + 0.05); d[o + 5] = c * on - s * (sway + 0.05); d[o + 6] = p.heading + p.own * 6.28; d[o + 7] = p.own; d[o + 11] = w; for (let i = 0; i < 3; i++) d[o + 8 + i] = neon[i] * w;
@@ -161,7 +163,7 @@ export class People implements Layer {
     }
     // it is put away before the hands let go of it
     const a = PHONES[p.clip] ? 1 - p.mix : 0, b = PHONES[p.from] ? p.mix : 0; if (a + b < 0.9) return;
-    for (let i = 0; i < HELD; i++) at[i] = this.mix(held, HELD, i, a / (a + b), b / (a + b));
+    for (let i = 0; i < HELD; i++) at[i] = this.mix(held, HELD, i, a / (a + b), b / (a + b)) * (i < 3 ? size : 1);
     o = phones.next(); d = phones.data;
     d[o] = p.x + at[0] * c + at[2] * s; d[o + 1] = p.y + at[1]; d[o + 2] = p.z + at[2] * c - at[0] * s; d[o + 3] = there;
     for (let i = 1; i < 3; i++) { d[o + i * 4] = at[i * 3] * c + at[i * 3 + 2] * s; d[o + i * 4 + 1] = at[i * 3 + 1]; d[o + i * 4 + 2] = at[i * 3 + 2] * c - at[i * 3] * s; }
@@ -179,7 +181,8 @@ export class People implements Layer {
     for (let i = 0; i < people.length && i < ROOM; i++) {
       const p = people[i], want = p.umbrella ? 1 : 0; open[i] = p.there < 0.05 ? want : open[i] + Math.max(-dt / OPEN, Math.min(dt / OPEN, want - open[i]));
       const f = figures[p.avatar], dx = p.x - eye.x, dz = p.z - eye.z, d = Math.hypot(dx, dz, Math.max(0, p.y - eye.y, eye.y - p.y - 1.8)), front = dx * fx + dz * fz;
-      if (!f || d > FAR || front < -1.5 || Math.abs(dx * fz - dz * fx) > Math.max(0, front) * wide + 1.5) continue;
+      // guests have a figure of their own
+      if (!f || p.guest >= 0 || d > FAR || front < -1.5 || Math.abs(dx * fz - dz * fx) > Math.max(0, front) * wide + 1.5) continue;
       // whole a little before the crowd says so: its number wavers just below 1, and that would leave holes
       const t = Math.min(1, p.there * 1.4) * Math.min(1, Math.max(0, (d - CLOSE) / 0.35)) * Math.min(1, (FAR - d) / 8) * Math.min(1, (this.time - f.since) / COME); if (t <= 0.01) continue;
       away[i] = d; there[i] = t; let k = n++; for (; k && away[order[k - 1]] > d; k--) order[k] = order[k - 1]; order[k] = i;

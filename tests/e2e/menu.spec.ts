@@ -100,10 +100,10 @@ test('Berlin opens from the menu once the story is done, and there is a way back
   test.slow();
   let come = () => {};
   const held = new Promise<void>((r) => { come = r; }), errors = await open(page, {}, { path: '', shows: 'title', solved: true }), menu = page.getByTestId('menu'), berlin = menu.getByRole('button', { name: /^Story Mode/ }), hash = () => page.evaluate(() => location.hash);
-  await page.route(/WorldScreen/, async (r) => { await held; await r.continue().catch(() => undefined); });
+  await page.route(/LobbyScreen/, async (r) => { await held; await r.continue().catch(() => undefined); });
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
-  // right after the choice, and while the page of Berlin is still on its way
+  // right after the choice, and while the lobby in front of Berlin is still on its way
   for (const wait of [0, 600]) {
     await berlin.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(wait); await page.keyboard.press('Escape');
     await page.waitForTimeout(900);
@@ -112,8 +112,10 @@ test('Berlin opens from the menu once the story is done, and there is a way back
   come();
   await page.waitForTimeout(900); expect(await hash()).toBe('#/menue');
   // while the city is being built, and from inside it
-  await berlin.click(); await expect(page.getByTestId('world')).toBeVisible(); await page.keyboard.press('Escape'); await expect(menu).toBeVisible();
-  await berlin.click(); await worldLive(page); await page.getByRole('button', { name: 'Zurück' }).first().click(); await expect(menu).toBeVisible();
+  const start = page.getByTestId('lobby-start');
+  await berlin.click(); await expect(start).toBeVisible(); await page.keyboard.press('Escape'); await expect(menu).toBeVisible();
+  await berlin.click(); await start.click(); await expect(page.getByTestId('world')).toBeVisible(); await page.keyboard.press('Escape'); await expect(menu).toBeVisible();
+  await berlin.click(); await start.click(); await worldLive(page); await page.getByRole('button', { name: 'Zurück' }).first().click(); await page.getByTestId('world-leave').click(); await expect(menu).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -138,12 +140,18 @@ test('Berlin stays locked until the story is done, and then Story Mode is its do
   await page.reload();
   await onward.click();
   await expect(page.getByTestId('world')).toBeVisible(); expect(await hash()).toBe('#/berlin');
-  await page.keyboard.press('Escape');
+  await worldLive(page); await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click();
   await expect(door).toHaveAttribute('aria-label', 'Story Mode – Nachtspaziergang mit fünfzehn Gegnern');
   await chapters.click();
   await expect(list).toBeVisible(); expect(await hash()).toBe('#/story');
   await page.keyboard.press('Escape');
   await door.click();
+  // the door leads to the lobby, which shows the figure and what was reached; only its button starts the city
+  const lobby = page.getByTestId('lobby');
+  await expect(lobby).toHaveAttribute('data-state', 'ready', { timeout: 60_000 }); expect(await hash()).toBe('#/lobby'); await expect(lobby).toContainText('0 / 15');
+  await lobby.getByRole('button', { name: 'Figur ändern' }).click(); await expect(page.getByTestId('story-editor')).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(lobby).toBeVisible();
+  await page.getByTestId('lobby-start').click();
   await expect(page.getByTestId('world')).toBeVisible(); expect(await hash()).toBe('#/berlin');
   expect(errors).toEqual([]);
 });

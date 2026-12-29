@@ -1,3 +1,4 @@
+import { HEROES } from '@/game/characters/heroes';
 import { tr } from '@/i18n';
 import { Rng } from '@/utils/random';
 import type { Crowd, Person } from '../people/crowd';
@@ -138,7 +139,7 @@ export class Encounters implements Extra {
   /** The challenge, or at once the fight. */
   private card(e: Errand, why: string) {
     const { who, own, how, masked } = e, { crowd, host } = this; let taken = false;
-    foe(who);
+    foe(who, HEROES[who.guest]);
     const begin = () => {
       if (taken) return;
       taken = true; if (crowd.coming === who) crowd.take(who);

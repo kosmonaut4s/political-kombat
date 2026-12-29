@@ -44,3 +44,29 @@ test('guide: a robot becomes a taxi and flies to a place that is chosen on the m
   await expect.poll(() => phase(page), { timeout: 60_000 * SLOW }).toBe('none');
   expect(errors).toEqual([]);
 });
+
+test('Berlin: Escape opens the settings, not the main menu, and from there one goes on or leaves', async ({ page }) => {
+  test.slow();
+  const errors = await berlin(page), sheet = page.getByTestId('world-menu'), at = () => page.evaluate(() => { const { x, z } = (window as unknown as W).__world.mover; return [x, z]; }); await ready(page);
+  await page.keyboard.press('Escape'); await expect(sheet).toBeVisible(); await expect(page.getByTestId('menu')).toHaveCount(0);
+  // nobody walks behind it, and a setting can be changed
+  const from = await at(); await page.keyboard.down('KeyW'); await page.waitForTimeout(400); await page.keyboard.up('KeyW'); expect(await at()).toEqual(from);
+  await page.getByRole('tab', { name: 'Ton' }).click(); await expect(page.getByText('Gesamt', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(sheet).toHaveCount(0); await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live');
+  await page.keyboard.down('KeyW'); await expect.poll(async () => { const [x, z] = await at(); return Math.hypot(x - from[0], z - from[1]); }, { timeout: 30_000 * SLOW }).toBeGreaterThan(0.5); await page.keyboard.up('KeyW');
+  await page.keyboard.press('Escape'); await page.getByTestId('world-stay').click(); await expect(sheet).toHaveCount(0);
+  await page.keyboard.press('Escape'); await page.getByTestId('world-leave').click(); await expect(page.getByTestId('menu')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test('Berlin: whoever is hit in the street hits back or runs, at once and without a question', async ({ page }) => {
+  test.slow();
+  interface P { x: number; y: number; z: number; own: number; there: number; guest: number; role: string }
+  interface B { __world: { mover: { x: number; y: number; z: number; heading: number }; brawl: { hp: number; crowd: { people: P[] }; host: { shows(p: P): boolean } } }; __hit: P }
+  const errors = await berlin(page); await ready(page);
+  await expect.poll(() => page.evaluate(() => { const { crowd, host } = (window as unknown as B).__world.brawl; return crowd.people.some((p) => p.there > 0.9 && p.guest < 0 && host.shows(p)); }), { timeout: 60_000 * SLOW }).toBe(true);
+  await page.evaluate(() => { const w = window as unknown as B, { mover: m, brawl } = w.__world, p = w.__hit = brawl.crowd.people.filter((e) => e.there > 0.9 && e.guest < 0 && brawl.host.shows(e)).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(m, { x: p.x + 1.1, y: p.y, z: p.z, heading: -Math.PI / 2 }); });
+  await page.keyboard.press('KeyF');
+  await expect.poll(() => page.evaluate(() => (window as unknown as B).__hit.role), { timeout: 20_000 * SLOW }).toMatch(/brawl|panic|down/);
+  await expect(page.getByTestId('brawl')).toBeVisible(); await expect(page.getByTestId(/^challenge/)).toHaveCount(0); await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live');
+  expect(errors).toEqual([]);
+});

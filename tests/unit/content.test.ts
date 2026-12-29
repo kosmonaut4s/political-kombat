@@ -8,7 +8,7 @@ import { avatarConfig, BODIES, CUTS, DEFAULT_AVATAR, FACES, HAIR, SKIN_COLORS, S
 import { moveLength } from '@/game/combat/baseMoves';
 import { STORY } from '@/game/modes/story';
 import { widthOf } from '@/game/engine/assets';
-import { BONES, CAST, MOVES } from '@/world/people/cast';
+import { BONES, CAST, CLIPS, MOVES } from '@/world/people/cast';
 import { openFigure } from './figure';
 
 const asset = (p: string) => new URL(`../../public/${p}`, import.meta.url);
@@ -123,8 +123,10 @@ describe('assets', () => {
     expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(12);
-    // and so are those who walk there, on low levels only the first few
-    expect(size(files.filter(peopleAsset))).toBeLessThan(7);
+    // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA
+    const later = CAST.slice(12).map((p) => `assets/people/${p.id}.glb`);
+    expect(size(files.filter((f) => peopleAsset(f) && !later.includes(f)))).toBeLessThan(7);
+    expect(size(files.filter(peopleAsset))).toBeLessThan(10);
     // of the finished heroes only the one is loaded that somebody has chosen; their faces, some 60 kB each, come with the choice.
     // Made for eleven: the six of fantasy and cyber take about 17, a figure of the circus half as much as one of those
     expect(size(files.filter(heroAsset))).toBeLessThan(26);
@@ -146,7 +148,7 @@ describe('assets', () => {
   it('has everybody of the city, and their moves as long as the game takes them for', () => {
     expect(files.filter(peopleAsset).sort()).toEqual(['LICENSE.txt', 'moves_f.bin', 'moves_m.bin', ...CAST.map((p) => `${p.id}.glb`)].map((f) => `assets/people/${f}`).sort());
     // a rotation of four numbers for every bone and the place of the hips, two bytes each
-    for (const sex of ['f', 'm'] as const) expect(bytes(`assets/people/moves_${sex}.bin`).length, sex).toBe(Object.values(MOVES[sex]).reduce((s, m) => s + m.frames, 0) * (BONES.length * 8 + 6));
+    for (const sex of ['f', 'm'] as const) expect(bytes(`assets/people/moves_${sex}.bin`).length, sex).toBe(CLIPS.reduce((s, c) => s + MOVES[sex][c].frames, 0) * (BONES.length * 8 + 6));
   });
   it('the server counts fights of every figure there is', () => {
     const known = /export const FIGHTERS = \[([^\]]+)\]/.exec(readFileSync(new URL('../../server/src/validate.js', import.meta.url), 'utf8'))![1];

@@ -2,11 +2,11 @@ import { gamepads } from '@/game/input/gamepads';
 
 /** What is wanted at the moment: to the right, ahead and, for whoever can fly, up (all -1 to 1), and how. */
 export interface Intent { right: number; ahead: number; up: number; run: boolean; jump: boolean }
-export type Command = 'jump' | 'use' | 'view' | 'map' | 'figure' | 'leave' | 'cheats';
+export type Command = 'jump' | 'use' | 'view' | 'map' | 'figure' | 'leave' | 'cheats' | 'strike';
 
 export const MOVES: Readonly<Record<string, readonly [right: number, ahead: number]>> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyC: 'figure', Escape: 'leave' };
-const PAD: readonly (readonly [button: number, does: Command])[] = [[0, 'jump'], [2, 'use'], [3, 'view'], [4, 'cheats'], [5, 'figure'], [8, 'map'], [9, 'leave']];
+const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyC: 'figure', Escape: 'leave', KeyF: 'strike' };
+const PAD: readonly (readonly [button: number, does: Command])[] = [[0, 'jump'], [1, 'strike'], [2, 'use'], [3, 'view'], [4, 'cheats'], [5, 'figure'], [8, 'map'], [9, 'leave']];
 /** Radians for a pixel of the mouse and of a finger, and in a second with the stick; pixels a finger moves for full speed; share of a stick that is nothing. */
 const MOUSE = 0.0023, FINGER = 0.0055, STICK = 2.8, SWAY = 56, DEAD = 0.16;
 
@@ -64,7 +64,8 @@ export class WorldInput {
   }
 
   private key(e: KeyboardEvent, down: boolean) {
-    if (this.deaf) return;
+    // the Escape that has closed something over the world is used up
+    if (this.deaf || (down && e.code === 'Escape' && e.defaultPrevented)) return;
     // a key that is let go is let go, whatever else is held; and while Cmd is held a Mac does not tell about the others
     if (!down && e.key === 'Meta') this.held.clear();
     if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -83,6 +84,8 @@ export class WorldInput {
     if (this.deaf) return;
     if (e.pointerType !== 'touch') {
       if (e.button) return;
+      // the first click catches the mouse, every other one is a blow
+      if (document.pointerLockElement === this.area) this.give('strike');
       this.drag = true; this.catch();
     } else if (e.clientX < innerWidth * 0.45 && !this.walk) this.walk = { id: e.pointerId, x: e.clientX, y: e.clientY, right: 0, ahead: 0 };
     else if (!this.look) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };

@@ -39,14 +39,14 @@ function Palette({ label, colors, index, change }: { label: string; colors: read
 }
 
 export function StoryEditor() {
-  const go = useNavigate(), { search } = useLocation(), t = useT();
+  const go = useNavigate(), { search } = useLocation(), t = useT(), home = new URLSearchParams(search).has('lobby') ? '/lobby' : '/story';
   const { avatar, entered, saved, choose, enter, update, setPicture } = useStoryAvatar();
   const calm = useSettings((s) => s.graphics.reducedMotion);
   const viewport = useRef<HTMLDivElement>(null), view = useRef<StoryPreview | null>(null), drag = useRef<{ id: number; x: number } | null>(null);
   const [ready, setReady] = useState(false), [settled, setSettled] = useState(''), [failed, setFailed] = useState(false), [retry, setRetry] = useState(0), [close, setClose] = useState(false);
   const look = appearance(avatar), busy = settled !== look;
   useMusic('story');
-  useBack(useCallback(() => { void go(entered ? '/story' : '/menue', { replace: true }); }, [go, entered]));
+  useBack(useCallback(() => { void go(entered || home === '/lobby' ? home : '/menue', { replace: true }); }, [go, entered, home]));
 
   useEffect(() => {
     let gone = false, cleanup = () => {};
@@ -93,11 +93,11 @@ export function StoryEditor() {
     if (path === '/training') { useRun.getState().setMode('training'); void go('/auswahl'); return; }
     void go(path);
   };
-  const start = () => { enter(); useRun.setState({ run: null, fight: null }); void go({ pathname: '/story', search }, { replace: true }); };
+  const start = () => { enter(); useRun.setState({ run: null, fight: null }); void go(home === '/lobby' ? home : { pathname: '/story', search }, { replace: true }); };
   return <div className="se-page" data-testid="story-editor" data-ready={ready && !busy && !failed}>
     {!ready && <div className="se-backdrop" style={{ backgroundImage: `url('${assetUrl('assets/story/plenum.webp')}')` }} aria-hidden="true" />}
     <nav className="se-nav" aria-label={t('Hauptmenü')}>
-      <button type="button" className="se-return" aria-label={t('Zurück')} onClick={() => void go(entered ? '/story' : '/menue', { replace: true })}><Icon name="back" /></button>
+      <button type="button" className="se-return" aria-label={t('Zurück')} onClick={() => void go(entered || home === '/lobby' ? home : '/menue', { replace: true })}><Icon name="back" /></button>
       {NAV.map(([label, path]) => <button type="button" key={path} data-nav-line="story-bar" aria-current={path === '/story' ? 'page' : undefined} onClick={() => nav(path)}>{t(label)}</button>)}
     </nav>
     <div className="se-layout">

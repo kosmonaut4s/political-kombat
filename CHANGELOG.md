@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.10.1 – 29. Dezember 2026
+
+* **Menü in Berlin:** Escape, Start und der Pfeil oben links werfen dich nicht mehr aus der Stadt. Sie öffnen die Einstellungen, dort geht es mit „Weiterspielen“ zurück oder mit „Berlin verlassen“ ins Hauptmenü
+* **Lobby vor Berlin:** Ist Berlin freigeschaltet, zeigt „Story Mode“ erst deine Figur und deinen Spielstand: besiegte Gegner, Energie, Geheimakten, Orte und Credits. Von dort startest du in die Stadt oder änderst deine Figur
+* **Straßenkampf ohne Anfrage:** Mit F, Mausklick, B oder dem Knopf „Schlagen“ schlägst du auf der Straße einfach zu. Drei Schläge hintereinander ergeben eine Folge. Manche schlagen zurück und holen Hilfe, andere rennen weg. Ein Sieg bringt 8 Credits und kostet 4 Energie, eine Niederlage kostet 15 Credits. Wer nur harmlos aussah, bringt 40. Am Denkmal und an den stillen Orten wird nicht gekämpft
+* **Neue Passanten:** Drache, Bär, Cyborg und die anderen Fantasiefiguren laufen als Passanten durch die Stadt, je nach Grafikstufe bis zu drei zugleich
+* **Zehn neue Menschen:** Zu den dreizehn bisherigen Passanten kommen zehn neue Gesichter mit eigener Kleidung
+* **Mehr Leben:** Bis zu 40 Prozent mehr Menschen, verschieden groß, manche mit gefärbten Haaren, leuchtenden Streifen oder leuchtenden Sohlen
+* **Lichterketten:** Zwischen vielen Laternen hängen bunte Lichterketten, die auch den Boden beleuchten
+
 ## 0.10.0 – 29. Dezember 2026
 
 Berlin wächst nach Osten, und die kleinen Roboter helfen dir.

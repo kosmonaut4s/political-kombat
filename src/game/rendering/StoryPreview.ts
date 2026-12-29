@@ -28,7 +28,7 @@ export class StoryPreview {
   private aim = new Vector3();
   private giveBack: () => void;
 
-  constructor(private gr: GameRenderer, private viewport: HTMLElement, private calm: boolean) {
+  constructor(private gr: GameRenderer, private viewport: HTMLElement, private calm: boolean, wall = 'assets/story/plenum.webp') {
     this.giveBack = gr.lend();
     if (gr.software) gr.scale = 0.72;
     this.scene.background = new Color('#172333');
@@ -36,7 +36,7 @@ export class StoryPreview {
     this.fill.position.set(4, 2, 4);
     this.rim.position.set(1, 3, -3);
     this.scene.add(this.key, this.fill, this.rim, new HemisphereLight('#d0def8', '#857063', 1.6));
-    new TextureLoader().load(assetUrl('assets/story/plenum.webp'), (t) => {
+    new TextureLoader().load(assetUrl(wall), (t) => {
       if (this.gone) { t.dispose(); return; }
       t.colorSpace = SRGBColorSpace; this.wall = t; this.scene.background = t;
       this.draw();

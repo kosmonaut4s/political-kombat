@@ -4,7 +4,7 @@ import { asNumber, asObject, readJson, writeJson } from '@/services/storage';
 
 const KEY = 'political-kombat/energy/1';
 /** Strength for fights in Berlin. `minutes`: until it is full again all by itself, from nothing; the other numbers are what a fight takes. */
-export const ENERGY = { most: 100, minutes: 50, fight: 10, boss: 25 } as const;
+export const ENERGY = { most: 100, minutes: 50, fight: 10, boss: 25, /** for everybody who is beaten in the street */ street: 4 } as const;
 const MS = (ENERGY.minutes * 60_000) / ENERGY.most;
 
 /** `energy` is what there was at the time `at`; since then it has grown. */

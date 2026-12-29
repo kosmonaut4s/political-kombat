@@ -5,10 +5,15 @@ export const CAST: readonly Avatar[] = [
   { id: 'm1', sex: 'm', height: 1.82, share: 1 }, { id: 'f1', sex: 'f', height: 1.74, share: 1 }, { id: 'm2', sex: 'm', height: 1.82, share: 1 }, { id: 'f2', sex: 'f', height: 1.74, share: 1 },
   { id: 'm3', sex: 'm', height: 1.82, share: 1 }, { id: 'f3', sex: 'f', height: 1.74, share: 1 }, { id: 'm4', sex: 'm', height: 1.82, share: 1 }, { id: 'f4', sex: 'f', height: 1.74, share: 1 },
   { id: 'm5', sex: 'm', height: 1.82, share: 1 }, { id: 'f5', sex: 'f', height: 1.74, share: 1 }, { id: 'm6', sex: 'm', height: 1.82, share: 1 }, { id: 'f6', sex: 'f', height: 1.74, share: 1 },
+  { id: 'm8', sex: 'm', height: 1.82, share: 1 }, { id: 'f7', sex: 'f', height: 1.74, share: 1 }, { id: 'm9', sex: 'm', height: 1.82, share: 1 }, { id: 'f8', sex: 'f', height: 1.74, share: 1 },
+  { id: 'm10', sex: 'm', height: 1.82, share: 1 }, { id: 'f9', sex: 'f', height: 1.74, share: 1 }, { id: 'm11', sex: 'm', height: 1.82, share: 1 }, { id: 'f10', sex: 'f', height: 1.74, share: 1 },
+  { id: 'm12', sex: 'm', height: 1.82, share: 1 }, { id: 'm13', sex: 'm', height: 1.82, share: 1 },
   { id: 'm7', sex: 'm', height: 1.82, share: 0.3 },
 ];
 export const CLIPS = ['walk', 'stroll', 'hurry', 'run', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'phone', 'text', 'photo', 'cheer', 'clap', 'dance', 'drink', 'umbrella'] as const;
-export type Clip = (typeof CLIPS)[number];
+/** Worked out from standing when the table is made, not in the files: fists up, and a blow with the right one. */
+export const MADE = { guard: { seconds: 1, metres: 0, frames: 21 }, punch: { seconds: 0.5, metres: 0, frames: 13 } } as const;
+export type Clip = (typeof CLIPS)[number] | keyof typeof MADE;
 
 /** The bones in the order of the skin, the same for everybody; in the files `Bip01 ` stands before the names. PARENT: the place of the one it hangs on in this list, always further ahead. The hips hang on nothing. */
 export const BONES = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L Clavicle', 'L UpperArm', 'L Forearm', 'L Hand', 'L Finger0', 'L Finger01', 'L Finger1', 'L Finger11', 'L Finger2', 'L Finger21', 'R Clavicle', 'R UpperArm', 'R Forearm', 'R Hand', 'R Finger0', 'R Finger01', 'R Finger1', 'R Finger11', 'R Finger2', 'R Finger21', 'L Thigh', 'L Calf', 'L Foot', 'L Toe0', 'R Thigh', 'R Calf', 'R Foot', 'R Toe0'] as const;
@@ -27,5 +32,7 @@ export const MOVES: Record<'f' | 'm', Record<Clip, Move>> = {
 /** in the order of CLIPS */
 function moves(list: readonly (readonly [seconds: number, metres: number])[]): Record<Clip, Move> {
   let first = 0;
-  return Object.fromEntries(CLIPS.map((c, i) => { const [seconds, metres] = list[i], frames = Math.round(seconds * RATE) + 1, m = { seconds, metres, first, frames }; first += frames; return [c, m]; })) as Record<Clip, Move>;
+  const out = Object.fromEntries(CLIPS.map((c, i) => { const [seconds, metres] = list[i], frames = Math.round(seconds * RATE) + 1, m = { seconds, metres, first, frames }; first += frames; return [c, m]; })) as Record<Clip, Move>;
+  for (const c of ['guard', 'punch'] as const) { out[c] = { ...MADE[c], first }; first += MADE[c].frames; }
+  return out;
 }
