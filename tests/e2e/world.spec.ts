@@ -149,9 +149,10 @@ test('Berlin: the real city is there, one can walk through the gate, and all of 
     }));
     if (visit === 2) {
       await put(page, -70, 301.7, -Math.PI / 2);
-      await page.keyboard.down('KeyW');
-      await expect.poll(async () => (await world(page)).x, { timeout: 90_000 }).toBeLessThan(-94);
-      await page.keyboard.up('KeyW');
+      // running: without a graphics card a picture takes so long that the world loses time, and walking took longer than the test may wait
+      await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
+      await expect.poll(async () => (await world(page)).x, { timeout: 150_000 }).toBeLessThan(-94);
+      await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
       expect((await world(page)).room).toBe(true);
     }
     await page.keyboard.press('Escape');
