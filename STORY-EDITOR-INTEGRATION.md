@@ -12,7 +12,7 @@
    npm run dev -- --host 127.0.0.1
    ```
 
-3. Die von Vite ausgegebene lokale Adresse im Browser öffnen. Im Hauptmenü **Story Mode → Deine Figur → Story starten** wählen. Die Direktadresse endet mit `/#/story`. Für die 3D-Vorschau und den Kampf ist WebGL 2 erforderlich.
+3. Die von Vite ausgegebene lokale Adresse im Browser öffnen. Im Hauptmenü **Story Mode → Deine Figur → Story starten** wählen. Die Direktadresse endet mit `/#/story`. Sind alle zehn Kapitel gespielt, führt **Story Mode** nach Berlin; Kapitel und Editor erreicht man dann über **Kapitel der Story** in der Fußzeile des Menüs oder über die Direktadresse. Für die 3D-Vorschau und den Kampf ist WebGL 2 erforderlich.
 
 `npm run build` erzeugt den Produktionsbuild in `dist/`. Mit `npm run preview -- --host 127.0.0.1` lokal prüfen. `index.html` nicht per Doppelklick öffnen: Das Projekt verwendet Vite und muss über HTTP geladen werden.
 
@@ -22,13 +22,13 @@
 - Über den Reglern des Editors stehen seit dem 28.12.2026 Karten in Reihen zu vier: die fertigen Helden, seit dem 29.12.2026 auch die Figuren aus dem politischen Zirkus, und **Eigene Figur**. Mit einem Helden entfallen Vorlage, Name und alle Regler; die Vorschau zeigt den Helden, und die zusammengestellte Figur bleibt gespeichert. Dieselbe Auswahl erscheint in der offenen Welt (`#/berlin`) beim ersten Besuch und dort über den Knopf **Figur**.
 - Nach **Story starten** führt der Story-Einstieg direkt zu den Kapiteln. **Figur bearbeiten** öffnet den Editor erneut. Die Figur erscheint in den vorhandenen Zwischenszenen und Kämpfen und erhält ein beim Bearbeiten gerendertes HUD-Porträt. Für einen Helden wird keines gerendert: Sein Porträt erwartet das Spiel unter `assets/ui/hero_<id>.webp` und zeigt ohne die Datei das Platzhalterbild.
 - Der Charakter wird automatisch im Browserprofil unter `political-kombat/story-avatar/1` gespeichert; `political-kombat/progress/1` bleibt unverändert. Fortschritt und Figur sind an den Browser und die Origin gebunden. Ein lokaler Server hat keinen Zugriff auf Spielstände der öffentlichen Website. Das Profil enthält jetzt auch den gewählten Helden (`hero` in der Figur) und `chosen`, ob schon gewählt wurde; ältere Profile ohne diese Felder bleiben gültig.
-- Der bestehende Kader, die Gegner der Kapitel und alle anderen Modi bleiben getrennt. Kein eigener Avatar im Onlineroster. Eine Ausnahme ist die offene Welt: Die Figur geht durch Berlin und kämpft dort die Straßenkämpfe.
+- Der bestehende Kader, die Gegner der Kapitel und alle anderen Modi bleiben getrennt. Kein eigener Avatar im Onlineroster. Eine Ausnahme ist die offene Welt: Die Figur geht durch Berlin und kämpft dort die Straßenkämpfe. Berlin öffnet sich erst mit dem zehnten Kapitel.
 
 ## Für Claude oder weitere Integration
 
 Gib das ZIP und dieses Dokument weiter. Aufgabe: „Dieses Story-Editor-Änderungspaket auf die genannte Basis anwenden, lokale Build-/Tests ausführen und meine bestehenden Anpassungen an anderen Modi erhalten. Nichts veröffentlichen.“
 
-- `src/screens/StoryEditor.tsx` und `src/styles/story-editor.css`: Editor und Navigation; Route `/story/figur`.
+- `src/screens/StoryEditor.tsx` und `src/styles/story-editor.css`: Editor und Navigation; Route `/story/figur`. Ein `?berlin` in der Adresse reicht der Editor an die Kapitelliste weiter, die dann sagt, warum Berlin noch gesperrt ist.
 - `src/game/characters/storyAvatar.ts`, `src/store/storyAvatar.ts`: Presets, Eingabevalidierung, lokales Profil, Konfigurationsadapter. Ist `hero` gesetzt, liefert `avatarConfig` statt der zusammengestellten Figur den Helden aus `src/game/characters/heroes`; `choose` im Speicher setzt oder löscht ihn.
 - `src/components/heroes/HeroPick.tsx`: die Auswahl der Helden, im Editor über den Reglern und als Dialog (`HeroDialog`) in der offenen Welt. Einzelheiten in [ARCHITECTURE.md](ARCHITECTURE.md), „Eigene Figur und fertige Helden“.
 - `src/game/rendering/StoryPreview.ts`, `src/game/characters/CharacterModel.ts`: gemeinsame Bühne und Auswahl der gewichteten Teile. `public/assets/story/` und die neuen Texturen werden beim Build normal gehasht. Nur die jeweils benutzte Gesichts-GLB wird angefordert.
