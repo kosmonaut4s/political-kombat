@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial, Sphere, Vector3 } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -55,7 +56,7 @@ export class ShowStage {
   constructor(d: Disposer, { uniforms: { uTime, uCalm } }: Shared) {
     const { g, plain } = stage(), look = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
     this.plain = plain; d.add(this.none);
-    const text = canvasTexture(d, 2048, 64, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = '700 50px "Arial Narrow", Arial, sans-serif'; c.scale(w / c.measureText(TEXT).width, 1); c.fillText(TEXT, 0, h * 0.54); }, true);
+    const text = canvasTexture(d, 2048, 64, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = '700 50px "Arial Narrow", Arial, sans-serif'; c.scale(w / c.measureText(tr(TEXT)).width, 1); c.fillText(tr(TEXT), 0, h * 0.54); }, true);
     const mat = d.add(new ShaderMaterial({
       ...look, side: DoubleSide, uniforms: { uTime, uCalm, uText: { value: text } },
       vertexShader: /* glsl */`attribute float aPart; varying vec2 vUv; varying vec3 vN, vTo, vP; flat varying float vPart; varying float vClear; uniform float uTime; ${CLEAR_GLSL}

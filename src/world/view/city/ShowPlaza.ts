@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Sphere, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -16,7 +17,7 @@ const SWARM = 7000, DROPS = 5200, SHARE: Record<QualityProfile['id'], number> = 
 /** So many places inside of the letters, from the middle of them. The seeds are the same everywhere, so nothing jumps when somebody comes back. */
 function placesOf(text: string, n: number, random: () => number): number[] {
   const el = document.createElement('canvas'), c = el.getContext('2d', { willReadFrequently: true })!, W = el.width = 640, H = el.height = 256;
-  c.font = "900 200px 'Barlow Condensed', 'Arial Narrow', sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, H / 2);
+  c.font = "900 200px 'Barlow Condensed', 'Arial Narrow', sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tr(text), W / 2, H / 2);
   const px = c.getImageData(0, 0, W, H).data, full: [number, number][] = []; let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 128) { full.push([x, y]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const k = Math.min(HIGH / Math.max(1, y1 - y0), WIDE / Math.max(1, x1 - x0)), out: number[] = [];

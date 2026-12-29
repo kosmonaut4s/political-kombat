@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import {
   BoxGeometry, type BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
@@ -118,7 +119,7 @@ function boards(d: Disposer, size: number): Texture {
   const css = (hue: number, k = 1) => `rgb(${NEON[hue].map((v) => Math.round(255 * Math.min(1, Math.pow(v, 0.4545) * k))).join(',')})`;
   return canvasTexture(d, size, size / 2, (c, w, h) => {
     const s = w / 4; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const line = (text: string, x: number, y: number, px: number, most: number) => { c.font = `900 ${px}px ${FONT}`; const k = Math.min(1, most / c.measureText(text).width); c.save(); c.translate(x, y); c.scale(k, 1); c.fillText(text, 0, 0); c.restore(); };
+    const line = (text: string, x: number, y: number, px: number, most: number) => { text = tr(text); c.font = `900 ${px}px ${FONT}`; const k = Math.min(1, most / c.measureText(text).width); c.save(); c.translate(x, y); c.scale(k, 1); c.fillText(text, 0, 0); c.restore(); };
     BOARDS.forEach(([top, big, small], i) => {
       c.save(); c.translate(i * s, 0); c.scale(s / 150, s / 94); // units of a centimetre
       c.fillStyle = '#e8a200'; c.fillRect(0, 0, 150, 94); c.fillStyle = '#0a0a0e'; c.fillRect(4, 14, 142, 66);
@@ -149,7 +150,7 @@ function posters(d: Disposer, size: number): Texture {
   const t = canvasTexture(d, size / 2, size, (c, w, h) => {
     const pw = w / 3, ph = h / ROWS;
     c.fillStyle = '#05060c'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.lineJoin = 'round';
-    POSTERS.forEach(([big, small, hue], i) => {
+    POSTERS.map(([big, small, hue]) => [tr(big), tr(small), hue] as const).forEach(([big, small, hue], i) => {
       const css = (k: number) => `rgb(${NEON[hue].map((v) => Math.round(255 * Math.min(1, Math.pow(v, 0.4545) * k))).join(',')})`, x = (i % 3) * pw, y = Math.floor(i / 3) * ph, u = pw / 100;
       c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, pw, ph); c.clip();
       const g = c.createLinearGradient(0, 0, 0, ph); g.addColorStop(0, css(0.12)); g.addColorStop(0.55, css(0.34)); g.addColorStop(1, css(0.1)); c.fillStyle = g; c.fillRect(2 * u, 2 * u, 96 * u, ph - 4 * u);

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 /** The figures are drawn on a sheet of this size; a step on it is half a metre in the sky. */
 export const SHEET = { w: 320, h: 180, metre: 0.5 };
 type Pen = CanvasRenderingContext2D;
@@ -11,7 +12,7 @@ export interface Figure { frames: number; parts: Part[]; beats: readonly (readon
 const blob = (c: Pen, color: string, ...list: (readonly [number, number, number, number?, number?])[]) => { c.fillStyle = color; for (const [x, y, a, b = a, t = 0] of list) { c.beginPath(); c.ellipse(x, y, a, b, t, 0, 7); c.fill(); } };
 const area = (c: Pen, color: string, ...p: number[]) => { c.fillStyle = color; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
 const stroke = (c: Pen, color: string, wide: number, ...p: number[]) => { c.strokeStyle = color; c.lineWidth = wide; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
-const write = (c: Pen, text: string, font: string, x: number, y: number, wide: number) => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(x, y); c.scale(wide / c.measureText(text).width, 1); c.fillText(text, 0, 0); c.restore(); };
+const write = (c: Pen, text: string, font: string, x: number, y: number, wide: number) => { text = tr(text); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(x, y); c.scale(wide / c.measureText(text).width, 1); c.fillText(text, 0, 0); c.restore(); };
 const again = <T,>(n: number, list: readonly T[]): T[] => Array.from({ length: n }, () => list).flat();
 const HEAVY = '900 104px "Arial Black", "Segoe UI Black", Arial, sans-serif', BOLD = '700 26px "Arial Narrow", Arial, sans-serif';
 

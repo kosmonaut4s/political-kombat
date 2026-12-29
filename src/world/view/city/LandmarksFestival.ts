@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { BufferAttribute, BufferGeometry, CanvasTexture, CustomBlending, DoubleSide, MathUtils, Mesh, NoColorSpace, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector2, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
@@ -144,7 +145,7 @@ const SHEET = { w: 1024, h: 512, cell: 256 };
 /** Everything that is written on them, in one channel: how much of a point is covered. */
 function marks(anisotropy: number): CanvasTexture {
   const el = document.createElement('canvas'), c = el.getContext('2d', { alpha: false })!, r = new Rng(3), { w, h, cell } = SHEET; el.width = w; el.height = h;
-  const text = (t: string, font: string, x: number, y: number, most: number) => { c.font = font; c.fillText(t, x, y, most); }, frame = (x: number, y: number, a: number, b: number, line: number) => { c.lineWidth = line; c.strokeRect(x, y, a, b); };
+  const text = (t: string, font: string, x: number, y: number, most: number) => { c.font = font; c.fillText(tr(t), x, y, most); }, frame = (x: number, y: number, a: number, b: number, line: number) => { c.lineWidth = line; c.strokeRect(x, y, a, b); };
   c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
   frame(22, 22, w - 44, cell - 44, 15); frame(44, 44, w - 88, cell - 88, 5); text('ABGELEHNT', '900 150px "Arial Black", Roboto, "Helvetica Neue", sans-serif', w / 2, cell / 2 + 8, w - 140);
   c.fillStyle = '#000'; for (let i = 0; i < 260; i++) { c.beginPath(); c.arc(r.next() * w, r.next() * cell, 0.6 + r.next() * 2.2, 0, 7); c.fill(); } // an ink pad that has seen a lot

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { CanvasTexture } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import type { Stall } from '../../city/stalls';
@@ -30,7 +31,7 @@ export function drawTrades(d: Disposer, size: number): CanvasTexture {
   return canvasTexture(d, size, size / 2, (c, w) => {
     c.scale(w / 2048, w / 2048); c.fillStyle = '#020205'; c.fillRect(0, 0, 2048, 1024); c.textBaseline = 'middle'; c.lineJoin = c.lineCap = 'round';
     /** Puts a text into the middle of a place, never wider than `most`. */
-    const write = (text: string, x: number, y: number, most: number, draw: 'fillText' | 'strokeText' = 'fillText') => { const k = Math.min(1, most / c.measureText(text).width); c.save(); c.translate(x, y); c.scale(k, 1); c.textAlign = 'center'; c[draw](text, 0, 0); c.restore(); };
+    const write = (text: string, x: number, y: number, most: number, draw: 'fillText' | 'strokeText' = 'fillText') => { text = tr(text); const k = Math.min(1, most / c.measureText(text).width); c.save(); c.translate(x, y); c.scale(k, 1); c.textAlign = 'center'; c[draw](text, 0, 0); c.restore(); };
     /** A tube: a wide glow, the coloured glass and the bright gas in it. */
     const tube = (color: string, wide: number, draw: () => void) => { for (const [k, ink, blur] of [[1.5, color, 26], [1, color, 10], [0.36, '#fff3e6', 0]] as const) { c.lineWidth = wide * k; c.strokeStyle = ink; c.shadowColor = color; c.shadowBlur = (blur * w) / 2048; draw(); } c.shadowBlur = 0; };
     ORDER.forEach((kind, i) => {

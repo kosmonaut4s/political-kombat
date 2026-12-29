@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { CanvasTexture, NoColorSpace } from 'three';
 import { ALL, BLIND, chance, type Extra, LOOK, OWN, QUIET, type Uniforms } from './BuildingsShape';
 import type { Shared } from './shared';
@@ -135,7 +136,7 @@ function drawArt(k: number): CanvasTexture {
   const line = (wide: number, ...p: number[]) => { g.lineWidth = wide; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
   const box = (x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
   /** Never wider than `most`. */
-  const word = (t: string, x: number, y: number, size: number, most: number) => { g.font = `900 ${size}px "Arial Black", Roboto, "Helvetica Neue", sans-serif`; g.fillText(t, x, y, most); };
+  const word = (t: string, x: number, y: number, size: number, most: number) => { g.font = `900 ${size}px "Arial Black", Roboto, "Helvetica Neue", sans-serif`; g.fillText(tr(t), x, y, most); };
   // Along its edges every picture but the sixth has nothing but its ground, which changes from top to bottom only: so it can be drawn out over a wall of any shape.
   const pictures: (() => void)[] = [
     () => { // a cat, whose eyes the shader paints

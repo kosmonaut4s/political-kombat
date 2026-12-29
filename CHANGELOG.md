@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.0 – in Arbeit
+
+* **Berlin auf Englisch:** Wer das Spiel auf Englisch stellt, liest jetzt auch in der Stadt Englisch: Ladenschilder, Leuchtwände, Plakate, Imbisse, Automaten, Baustellen, Drohnen und Fahrzeuge, mit eigenen Witzen. Straßennamen, Späti, Currywurst und Döner bleiben, wie sie sind
+
 ## 0.13.0 – 29. Dezember 2026
 
 * **Aufsteigen und losfahren, Berlin:** Motorräder, E-Bikes und E-Scooter am Straßenrand kannst du mit E benutzen. Gelenkt wird wie beim Laufen, Rennen gibt Gas. Wo du absteigst, bleiben sie stehen

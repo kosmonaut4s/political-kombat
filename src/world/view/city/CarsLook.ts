@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { AdditiveBlending, BufferGeometry, type CanvasTexture, DataTexture, Float32BufferAttribute, FloatType, NearestFilter, RedFormat, ShaderMaterial, Vector3, Vector4 } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
@@ -37,6 +38,7 @@ const W = 1024, H = 512, SHEET: readonly (readonly [cell: number, x: number, y: 
 ];
 function letters(c: CanvasRenderingContext2D) {
   const put = (cell: number, text: string, colour: string, back?: string, pad = 0.12) => {
+    text = tr(text);
     const [, x, y, w, h] = SHEET.find((s) => s[0] === cell)!;
     if (back) { c.fillStyle = back; c.fillRect(x, y, w, h); }
     c.font = `600 ${h}px "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif`; c.fillStyle = colour; c.textAlign = 'center'; c.textBaseline = 'middle';

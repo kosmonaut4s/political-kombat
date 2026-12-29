@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { BoxGeometry, BufferGeometry, type CatmullRomCurve3, CircleGeometry, CustomBlending, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LatheGeometry, LinearMipmapLinearFilter, type Material, MathUtils, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { merged, plate, strut } from '@/game/arenas/kitCity';
@@ -100,7 +101,7 @@ function sheet(d: Disposer) {
   const draw = (c: CanvasRenderingContext2D) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, WIDE, HIGH * ROWS.length); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `700 ${HIGH * 0.86}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
     // a name gets the left half of its row, a line of the banner all of it
-    for (const [i, t] of ROWS.entries()) { const room = i < NEWS ? WIDE / 2 : WIDE, long = c.measureText(t).width, k = Math.min(1.5, (room - 40) / long); c.save(); c.translate((room - long * k) / 2, (i + 0.55) * HIGH); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); }
+    for (const [i, t] of ROWS.map((r) => tr(r)).entries()) { const room = i < NEWS ? WIDE / 2 : WIDE, long = c.measureText(t).width, k = Math.min(1.5, (room - 40) / long); c.save(); c.translate((room - long * k) / 2, (i + 0.55) * HIGH); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); }
   };
   const t = canvasTexture(d, WIDE, HIGH * ROWS.length, draw), again = () => { const c = (t.image as HTMLCanvasElement).getContext('2d'); if (c) { draw(c); t.needsUpdate = true; } };
   t.minFilter = LinearMipmapLinearFilter; lettersReady().then(again, again);

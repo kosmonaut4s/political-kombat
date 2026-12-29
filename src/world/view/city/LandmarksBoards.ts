@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { type BufferGeometry, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { BOARD, type BOARDS } from '../../city/places';
@@ -22,7 +23,7 @@ export const screen = (): PlaneGeometry => new PlaneGeometry(SCREEN.w, SCREEN.h)
 /** Writes `text` in lines that are not wider than `wide`; a word that is too long by itself is squeezed. Gives back where the next line would be. */
 function lines(c: CanvasRenderingContext2D, text: string, x: number, y: number, wide: number, step: number): number {
   let line = '';
-  for (const word of text.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && c.measureText(next).width > wide) { c.fillText(line, x, y, wide); y += step; line = word; } else line = next; }
+  for (const word of tr(text).split(' ')) { const next = line ? `${line} ${word}` : word; if (line && c.measureText(next).width > wide) { c.fillText(line, x, y, wide); y += step; line = word; } else line = next; }
   c.fillText(line, x, y, wide);
   return y + step;
 }
@@ -38,11 +39,11 @@ export function screenLook(d: Disposer, b: Board): MeshBasicMaterial {
     }
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a3350'); g.addColorStop(0.45, '#071a30'); g.addColorStop(1, '#1b0b35'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.strokeStyle = 'rgba(90,220,255,.13)'; c.lineWidth = 1; for (let i = 0; i < w; i += 24) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, h); c.stroke(); } for (let i = 0; i < h; i += 24) { c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); }
-    c.fillStyle = '#39d8ff'; c.fillRect(0, 0, w, 50); c.fillStyle = '#04121e'; c.font = '700 21px Arial, sans-serif'; c.fillText('STADTAUSKUNFT BERLIN', 24, 15);
+    c.fillStyle = '#39d8ff'; c.fillRect(0, 0, w, 50); c.fillStyle = '#04121e'; c.font = '700 21px Arial, sans-serif'; c.fillText(tr('STADTAUSKUNFT BERLIN'), 24, 15);
     c.shadowColor = '#24c8ff'; c.shadowBlur = 14; c.fillStyle = '#eafcff'; c.font = '700 44px Arial Narrow, Arial, sans-serif'; const y = lines(c, b.title, 24, 84, w - 48, 50);
     c.shadowBlur = 0; c.fillStyle = '#ff3fa4'; c.fillRect(24, y + 8, 84, 5);
     c.fillStyle = '#a8e4f5'; c.font = '29px Arial, sans-serif'; lines(c, b.text, 24, y + 40, w - 48, 41);
-    c.fillStyle = 'rgba(120,220,255,.75)'; c.font = '17px Arial, sans-serif'; c.fillText('Diese Auskunft ist vorläufig.', 24, h - 66); c.fillText('Einspruch: Zimmer 4.017, dienstags.', 24, h - 42);
+    c.fillStyle = 'rgba(120,220,255,.75)'; c.font = '17px Arial, sans-serif'; c.fillText(tr('Diese Auskunft ist vorläufig.'), 24, h - 66); c.fillText(tr('Einspruch: Zimmer 4.017, dienstags.'), 24, h - 42);
   });
   const m = d.add(new MeshBasicMaterial({ map })); m.color.setScalar(quiet ? 0.8 : 1.25);
   return m;

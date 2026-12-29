@@ -33,7 +33,7 @@ export function SettingsPanel() {
   const [tab, setTab] = useState<Tab>('graphics'), s = useSettings(), t = useT();
   return (
     <div>
-      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English']] as const} onChange={(language: Language) => s.patch('general', { language })} /></Field>
+      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf und beim nächsten Besuch in Berlin."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English']] as const} onChange={(language: Language) => s.patch('general', { language })} /></Field>
       <div className="seg my-3" role="tablist" aria-label={t('Bereich')}>{TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(name)}</button>)}</div>
       {tab === 'graphics' && <Graphics />}{tab === 'audio' && <Sound />}{tab === 'controls' && <Controls />}{tab === 'touch' && <Touch />}{tab === 'game' && <Rules />}
       <button type="button" className="btn mt-5" onClick={() => s.reset(tab)}>{t('Bereich zurücksetzen')}</button>

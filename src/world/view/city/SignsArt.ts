@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { CanvasTexture, NoColorSpace, RepeatWrapping } from 'three';
 
 /**
@@ -195,8 +196,8 @@ export function drawArt(k: number, anisotropy: number): Art {
   el.width = W * k; el.height = H * k; c.scale(k, k); c.lineCap = c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
   const room = shelves(W, H, GAP);
   const HIGH = 64;
-  const bands = [2, 3].flatMap((i) => TRADES.map((t) => ({ sign: t[i] as Shop, pic: t[1] }))).map(({ sign: [id, name, sub], pic }) => {
-    const face: Face = FACES[id];
+  const bands = [2, 3].flatMap((i) => TRADES.map((t) => ({ sign: t[i] as Shop, pic: t[1] }))).map(({ sign: [id, german, more], pic }) => {
+    const name = tr(german), sub = more && tr(more), face: Face = FACES[id];
     if (id === 'lamps') { // eleven lamps high, each four units of the canvas
       const u = 4, cap = u * 6.999, w = Math.round(length(c, face, name, cap) / u) * u, at = room(w, 11 * u);
       write(c, face, name, at.x + u / 2, at.y + 10 * u, cap, ONE); return { ...at, look: LOOK.lamps };
@@ -215,21 +216,24 @@ export function drawArt(k: number, anisotropy: number): Art {
     return { ...at, look: box ? LOOK.box : LOOK.tube };
   });
   // short words stand letter by letter, long ones run down the wall
-  const blades: Cell[] = [], long = (i: number) => TRADES[i][0].length, blade = (i: number): Cell => {
-    const [word, pic] = TRADES[i], n = word.length, over = /[ÄÖÜ]/.test(word), face: Face = [FACES.tube, FACES.twin, FACES.edge, FACES.pixel][i % 4], wide = 80;
+  const blades: Cell[] = [], plan = TRADES.map(([german], i) => {
+    const word = tr(german), n = word.length, face: Face = [FACES.tube, FACES.twin, FACES.edge, FACES.pixel][i % 4], l = Math.min(330, length(c, face, word, 48));
+    return { word, n, face, l, high: n > 5 ? 92 + l : 86 + n * 68 };
+  }), blade = (i: number): Cell => {
+    const { word, n, face, l, high } = plan[i], pic = TRADES[i][1], over = /[ÄÖÜ]/.test(word), wide = 80, at = room(wide, high);
     if (n > 5) {
-      const cap = 48 * Math.min(1, 330 / length(c, face, word, 48)), l = length(c, face, word, cap), at = room(wide, wide + 12 + l);
+      const cap = (48 * l) / length(c, face, word, 48);
       icon(c, pic, at.x + 4, at.y + 2, wide - 8, TWO); c.save(); c.translate(at.x + wide / 2 - cap / 2 - (over ? 6 : 0), at.y + wide + 12); c.rotate(Math.PI / 2); write(c, face, word, 0, 0, cap, ONE); c.restore();
       return at;
     }
-    const cap = over ? 41 : 48, step = 68, at = room(wide, wide + 6 + n * step);
+    const cap = over ? 41 : 48, step = 68;
     icon(c, pic, at.x + 4, at.y + 2, wide - 8, TWO);
     [...word].forEach((ch, j) => face.put(c, ch, at.x + (wide - face.wide(c, ch, cap) + cap * 0.26) / 2, at.y + wide + 6 + j * step + (step + cap) / 2 + (over ? 8 : 3), cap, j === n - 1 && i % 5 === 3 ? FLICKER : ONE));
     return at;
   };
-  // the longest first, so that all find room on the same shelves
-  for (const i of TRADES.map((_, k) => k).sort((p, q) => (long(q) > 5 ? 4.5 : long(q)) - (long(p) > 5 ? 4.5 : long(p)))) blades[i] = blade(i);
-  const notices = NOTICES.map(([head, text, pic]) => {
+  // the highest first, so that all find room on the same shelves in every language
+  for (const i of TRADES.map((_, k) => k).sort((p, q) => plan[q].high - plan[p].high)) blades[i] = blade(i);
+  const notices = NOTICES.map(([head, text, pic]) => [tr(head), tr(text), pic]).map(([head, text, pic]) => {
     const at = room(186, 262), cap = Math.min(23, (23 * 170) / length(c, FACES.bold, head, 23));
     c.fillStyle = TWO; c.fillRect(at.x, at.y, at.w, 40); icon(c, pic, at.x + at.w / 2 - 22, at.y + 48, 44, ONE);
     write(c, FACES.bold, head, at.x + (at.w - length(c, FACES.bold, head, cap)) / 2, at.y + 20 + cap / 2, cap, '#ff0');
@@ -243,13 +247,13 @@ export function drawArt(k: number, anisotropy: number): Art {
     return at;
   });
   // the rings take the whole width and close without a seam
-  const rings = RINGS.map((t, i) => {
+  const rings = RINGS.map((r) => tr(r)).map((t, i) => {
     const face: Face = i % 2 ? FACES.pixel : FACES.bold, cap = 30, gap = (W - length(c, face, t, cap)) / t.length, { y } = room(W - 2 * GAP, 48); write(c, face, t, 0, y + 40, cap, ONE, gap);
     return { u: 0, v: 1 - (y + 48) / H, du: 1, dv: 48 / H, w: W, h: 48 };
   });
   const panel = room(420, 260), digits = room(500, 77);
   c.lineWidth = 3; c.strokeStyle = TWO; c.strokeRect(panel.x + 3, panel.y + 3, panel.w - 6, panel.h - 6);
-  for (const [t, y, cap, ink] of [['SIE HABEN DIE NUMMER', 44, 24, TWO], ['AUFGERUFEN WIRD: 7', 226, 24, ONE], ['SCHALTER 1 (VON 1) MACHT PAUSE', 248, 13, TWO]] as const) write(c, FACES.small, t, panel.x + (panel.w - length(c, FACES.small, t, cap)) / 2, panel.y + y, cap, ink);
+  for (const [t, y, cap, ink] of [['SIE HABEN DIE NUMMER', 44, 24, TWO], ['AUFGERUFEN WIRD: 7', 226, 24, ONE], ['SCHALTER 1 (VON 1) MACHT PAUSE', 248, 13, TWO]] as const) write(c, FACES.small, tr(t), panel.x + (panel.w - length(c, FACES.small, tr(t), cap)) / 2, panel.y + y, cap, ink);
   for (let i = 0; i < 10; i++) FACES.small.put(c, String(i), digits.x + i * 50 + (50 - FACES.small.wide(c, String(i), 70)) / 2, digits.y + 74, 70, ONE);
   const texture = new CanvasTexture(el);
   texture.colorSpace = NoColorSpace; texture.anisotropy = anisotropy; texture.wrapS = RepeatWrapping;

@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
@@ -153,8 +154,8 @@ const FILE_SEEN = 70;
 function files(d: Disposer): Group {
   const map = canvasTexture(d, 256, 320, (c, w, h) => {
     c.fillStyle = '#a5121f'; c.fillRect(0, 0, w, h); c.fillStyle = '#c92a36'; c.fillRect(14, 14, w - 28, h - 28); c.fillStyle = '#f4ead2'; c.fillRect(44, 46, w - 88, 64);
-    c.fillStyle = '#2a1210'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 34px "Arial Black", sans-serif'; c.fillText('AKTE', w / 2, 80, w - 100);
-    c.save(); c.translate(w / 2, h * 0.64); c.rotate(-0.25); c.strokeStyle = c.fillStyle = '#ffd76a'; c.lineWidth = 7; c.strokeRect(-98, -48, 196, 96); c.font = '900 40px "Arial Black", sans-serif'; c.fillText('STRENG', 0, -20, 176); c.fillText('GEHEIM', 0, 22, 176); c.restore();
+    c.fillStyle = '#2a1210'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 34px "Arial Black", sans-serif'; c.fillText(tr('AKTE'), w / 2, 80, w - 100);
+    c.save(); c.translate(w / 2, h * 0.64); c.rotate(-0.25); c.strokeStyle = c.fillStyle = '#ffd76a'; c.lineWidth = 7; c.strokeRect(-98, -48, 196, 96); c.font = '900 40px "Arial Black", sans-serif'; c.fillText(tr('STRENG'), 0, -20, 176); c.fillText(tr('GEHEIM'), 0, 22, 176); c.restore();
   }), g = new Group(), shape = d.add(new BoxGeometry(0.4, 0.5, 0.05)), look = d.add(new MeshBasicMaterial({ map }));
   for (let i = 0; i < FILES.length; i++) { const m = new Mesh(shape, look); m.visible = false; g.add(m); }
   return g;

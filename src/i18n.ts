@@ -1,3 +1,5 @@
+import { SIGNS } from './i18n.signs';
+
 /**
  * Display language. German is the source language of every string in the game and stays the
  * default, so existing players see no change. English is a dictionary keyed by the German
@@ -21,6 +23,7 @@ export function translate(text: string, language: Language, values?: Record<stri
 export const tr = (text: string, values?: Record<string, string | number>): string => translate(text, current, values);
 
 const EN: Record<string, string> = {
+  ...SIGNS,
   // ------------------------------------------------------------ title, menu, modes
   'Tippen oder Taste drücken': 'Tap or press a key',
   'Was soll dazu, was weg?': 'What should be added, what removed?', 'Hinzufügen': 'Add', 'Entfernen': 'Remove', 'Fehler': 'Bug', 'Gefällt mir': 'Like',
@@ -797,7 +800,7 @@ const EN: Record<string, string> = {
   "Sprache": "Language",
   "Deutsch": "Deutsch",
   "English": "English",
-  "Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf.": "Menus, texts and announcer. 3D signs change at the next fight.",
+  "Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf und beim nächsten Besuch in Berlin.": "Menus, texts and announcer. 3D signs change at the next fight and the next visit to Berlin.",
   "Qualität": "Quality",
   "Auto misst die Bildrate und senkt die Stufe, wenn es ruckelt.": "Auto measures the frame rate and lowers the level if it stutters.",
   "Lebendiges Menü": "Living menu",

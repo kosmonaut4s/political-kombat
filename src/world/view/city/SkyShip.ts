@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { BoxGeometry, type BufferGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2 } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { merged, plate } from '@/game/arenas/kitCity';
@@ -32,7 +33,7 @@ export class SkyShip {
     const engines = [-1, 1].flatMap((s) => [paint(new CylinderGeometry(1.5, 1.1, 5, 10).rotateZ(Math.PI / 2).translate(-8, -THICK * 0.72, s * 11.4), 1), paint(new CylinderGeometry(1.25, 1.25, 0.3, 10).rotateZ(Math.PI / 2).translate(-10.7, -THICK * 0.72, s * 11.4), 3)]);
     const news = canvasTexture(d, 2048, ROW * NEWS.length, (c, w) => {
       c.fillStyle = '#000'; c.fillRect(0, 0, w, ROW * NEWS.length); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `700 ${ROW * 0.72}px "Arial Narrow", Arial, sans-serif`;
-      for (const [i, t] of NEWS.entries()) { const long = c.measureText(t).width, k = Math.min(1.5, (w - 150) / long); c.save(); c.translate((w - long * k) / 2, (i + 0.54) * ROW); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); }
+      for (const [i, t] of NEWS.map((n) => tr(n)).entries()) { const long = c.measureText(t).width, k = Math.min(1.5, (w - 150) / long); c.save(); c.translate((w - long * k) / 2, (i + 0.54) * ROW); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); }
     });
     news.minFilter = LinearMipmapLinearFilter;
     this.mesh = new Mesh(d.add(merged([paint(hull, 0), ...fins, ...cabin, ...engines])), d.add(new ShaderMaterial({

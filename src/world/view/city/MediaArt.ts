@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { CanvasTexture, NoColorSpace, RedFormat, RepeatWrapping, Vector4 } from 'three';
 import { shelves } from './SignsArt';
 
@@ -55,11 +56,11 @@ export function drawInk(anisotropy: number): Ink {
   /** The size of a line whose ink is `w` wide. */
   const measure = (font: Font, text: string, w: number) => { c.font = FONT[font]; const m = c.measureText(text), k = w / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight); return { text, k, left: m.actualBoundingBoxLeft * k, up: m.actualBoundingBoxAscent * k, h: (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) * k }; };
   const put = (l: ReturnType<typeof measure>, x: number, y: number, squeeze = 1) => { c.save(); c.translate(x + l.left * squeeze, y + l.up); c.scale(l.k * squeeze, l.k); c.fillText(l.text, 0, 0); c.restore(); };
-  const texts = TEXTS.map(([, font, w, text]) => text.split('|').map((t) => measure(font, t, w))), order = texts.map((l, i) => ({ i, h: l.reduce((s, { h }) => s + h + 7, -7) })).sort((a, b) => b.h - a.h), places: Place[] = [];
+  const texts = TEXTS.map(([, font, w, text]) => tr(text).split('|').map((t) => measure(font, t, w))), order = texts.map((l, i) => ({ i, h: l.reduce((s, { h }) => s + h + 7, -7) })).sort((a, b) => b.h - a.h), places: Place[] = [];
   for (const { i, h } of order) { const p = places[i] = room(TEXTS[i][2], Math.ceil(h)); let y = p.y; c.font = FONT[TEXTS[i][1]]; for (const l of texts[i]) { put(l, p.x, y); y += l.h + 7; } }
   places.forEach(note);
-  for (const cols of TRAINS) { const p = room(250, 20); c.font = FONT.plain; cols.forEach((t, i) => { const l = measure('plain', t, 1), k = 20 / l.h, most = [34, 110, 84][i], w = Math.min(k, most); put(measure('plain', t, w), p.x + [0, 40, 164][i], p.y + (20 - measure('plain', t, w).h) / 2); }); note(p); }
-  for (const t of STRIPS) { const l = measure('slant', t, INK.w), p = room(INK.w - 12, Math.ceil(l.h)); put(l, 0, p.y); note({ ...p, u: 0, du: 1, w: INK.w }); }
+  for (const cols of TRAINS) { const p = room(250, 20); c.font = FONT.plain; cols.map((t) => tr(t)).forEach((t, i) => { const l = measure('plain', t, 1), k = 20 / l.h, most = [34, 110, 84][i], w = Math.min(k, most); put(measure('plain', t, w), p.x + [0, 40, 164][i], p.y + (20 - measure('plain', t, w).h) / 2); }); note(p); }
+  for (const t of STRIPS) { const l = measure('slant', tr(t), INK.w), p = room(INK.w - 12, Math.ceil(l.h)); put(l, 0, p.y); note({ ...p, u: 0, du: 1, w: INK.w }); }
   const marks = room(SIGNS.length * 32, 40), digits = room(480, 64), ink = (t: string, x: number, y: number, w: number, h: number) => { const l = measure('heavy', t, w - 4), k = Math.min(1, (h - 2) / l.h), m = measure('heavy', t, (w - 4) * k); put(m, x + (w - (w - 4) * k) / 2, y + (h - m.h) / 2); };
   [...SIGNS].forEach((t, i) => ink(t, marks.x + i * 32, marks.y, 32, 40)); note(marks);
   for (let i = 0; i < 10; i++) { const l = measure('heavy', '0', 40), d = String(i); if (d === '1') { const one = measure('heavy', d, l.k / measure('heavy', d, 1).k); put(one, digits.x + 48 + 10, digits.y + (64 - one.h) / 2); } else ink(d, digits.x + i * 48, digits.y, 48, 64); }
