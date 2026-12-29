@@ -9,7 +9,7 @@ import type { Chunk } from '../../core/chunk';
 import { BONES, CAST, type Clip, MOVES } from '../../people/cast';
 import { Crowd, type Person } from '../../people/crowd';
 import { alike, bake, canHold, FEET, HELD, type Motion, moment, type Rig, rigOf } from './PeopleBake';
-import { BODY, bodyLook, PHONE, phone, phoneLook, Saying, SPOT, spot, spotLook, UMBRELLA, umbrella, umbrellaLook } from './PeopleLook';
+import { BODY, bodyLook, bodyShade, PHONE, phone, phoneLook, Saying, SPOT, spot, spotLook, UMBRELLA, umbrella, umbrellaLook } from './PeopleLook';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** How many people there are, how many of CAST they look like, and how many are drawn finely. */
@@ -103,7 +103,9 @@ export class People implements Layer {
     scene.updateMatrixWorld(true);
     const near = part('near'), far = part('far'), skin = d.add((near.material as MeshStandardMaterial).map as Texture), motion = await this.move(sex, rigOf(near.skeleton)), look = d.add(bodyLook(s, skin, { value: motion.table })), hands = bare(near.geometry);
     skin.anisotropy = Math.min(4, s.q.anisotropy);
-    const make = (m: SkinnedMesh) => { m.geometry.setAttribute('aBare', hands); d.add(m.geometry); return d.add(new Many(m.geometry, look, BODY)); }, f: Figure = { sex, motion, near: make(near), far: make(far), since: 0 };
+    const make = (m: SkinnedMesh) => { m.geometry.setAttribute('aBare', hands); d.add(m.geometry); return d.add(new Many(m.geometry, look, BODY)); }, f: Figure = { sex, motion, near: make(near), far: make(far), since: 0 }, shade = f.far.mesh;
+    // the moon only sees the rough figures; wherever there are shadows there is a mirror as well, and so the near ones are among them
+    shade.castShadow = true; shade.customDepthMaterial = d.add(bodyShade({ value: motion.table })); shade.onBeforeShadow = () => { (shade.geometry as InstancedBufferGeometry).instanceCount = f.far.count; };
     if (this.gone) { d.dispose(); return null; }
     await s.gr.upload([skin, motion.table]);
     // whoever is near is only drawn roughly in the mirror

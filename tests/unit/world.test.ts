@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gaitOf } from '@/world/actor/Walker';
 import { CELLS, CHUNK, type Chunk, fromGrid, type Solid } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { BODY, createMover, floor, move, type Mover, SPEED, type Wish } from '@/world/core/mover';
@@ -217,5 +218,16 @@ describe('things', () => {
   it('are found in front of somebody, not behind their back and not from afar', async () => {
     const g = await area();
     expect(g.thing(128, 0, 143.2, Math.PI, 2)?.id).toBe('test-start'); expect(g.thing(128, 0, 143.2, 0, 2)).toBeNull(); expect(g.thing(128, 0, 147, Math.PI, 2)).toBeNull();
+  });
+});
+
+describe('gait in the open world', () => {
+  it('runs early when somebody wants to, and comes from a run to a stand without walking', () => {
+    expect(gaitOf(null, 0.1, 0)).toBeNull();
+    expect(gaitOf('brisk', 2.5, 0)).toBe('brisk');
+    expect(gaitOf('brisk', 2.5, 0, true)).toBe('runner');
+    expect(gaitOf('runner', 1.5, 22)).toBe('runner');
+    expect(gaitOf('runner', 1.9, 0)).toBe('brisk');
+    expect(gaitOf('runner', 3, 0)).toBe('runner');
   });
 });

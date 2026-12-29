@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.11.1 – in Arbeit
+
+* **Schatten, Berlin:** Passanten werfen jetzt echte Mondschatten statt nur eines dunklen Flecks unter den Füßen. Das Mondlicht am Boden ist heller, damit man sie und den eigenen Schatten auch sieht. Gilt ab Grafikstufe „Mittel“
+* **Rennen, Berlin:** Wer losrennt, anhält oder umdreht, geht nicht mehr für Sekundenbruchteile dazwischen. Die Füße zucken dabei weniger
+
 ## 0.11.0 – 29. Dezember 2026
 
 * **Spielerprofil:** Vor dem Spielen gibst du einen Nickname ein, mehr nicht. Unter ihm wird dein Spielstand im ganzen Spiel gespeichert: Kämpfe, Story, Figur, Stil, Credits, Energie und Berlin. Was du bisher in diesem Browser gespielt hast, kommt mit

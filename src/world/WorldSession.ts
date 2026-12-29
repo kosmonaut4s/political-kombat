@@ -203,13 +203,15 @@ export class WorldSession {
     if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.cab?.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
+  /** whether the last step was one of somebody who wants to run */
+  private hurries = false;
   private step(input: WorldInput) {
     const { yaw } = this.camera, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
     const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
     // nobody climbs stairs in the air: the picture is always where the body is
     if (cheats.fly) { this.trace.reset(); fly(this.mover, { ...wish, up }, this.ground); this.flew = true; return; }
     if (this.flew) { this.flew = false; land(this.mover, this.ground); this.trace.reset(); }
-    this.trace.step(wish, this.ground);
+    this.trace.step(wish, this.ground); this.hurries = run && Math.hypot(right, ahead) > 0.01;
   }
 
   private loop = (now: number) => {
@@ -254,7 +256,7 @@ export class WorldSession {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), below = floor(ground, x, y, z) ?? y;
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body && !this.cab?.aboard, this.brawl?.act(speed < 0.25));
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.brawl?.act(speed < 0.25));
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);

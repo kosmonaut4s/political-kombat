@@ -279,6 +279,8 @@ const SHEEN = /* glsl */`
   #if LEVEL > 0
   // The moon is in the mirror already. A second time, as the highlight of a lamp, it would lie on wet stone as a white patch of several metres.
   outgoingLight -= reflectedLight.directSpecular - lamps;
+  // on dark stone its light is so weak that nobody saw a shadow: where it gets to the ground there is more of it, and in the shade nothing changes
+  outgoingLight += ( reflectedLight.directDiffuse - unlit ) * 2.4;
   #endif
 }
 #include <opaque_fragment>`;
@@ -295,7 +297,7 @@ export function groundMaterial(level: Level, u: Uniforms, surf: IUniform): MeshS
       .replace('#include <normal_fragment_maps>', level ? 'normal = normalize( normal + ( viewMatrix * vec4( gN.x, 0.0, gN.y, 0.0 ) ).xyz );' : '')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmit;')
       // what shines on the ground before the moon is counted
-      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', 'vec3 lamps = reflectedLight.directSpecular;\n#if ( NUM_DIR_LIGHTS > 0 )'))
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 )', 'vec3 lamps = reflectedLight.directSpecular, unlit = reflectedLight.directDiffuse;\n#if ( NUM_DIR_LIGHTS > 0 )'))
       .replace('#include <opaque_fragment>', SHEEN);
   };
   mat.customProgramCacheKey = () => `pk-ground-${level}`;

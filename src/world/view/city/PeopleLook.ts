@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DoubleSide, Float32BufferAttribute, type IUniform, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, type Texture, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DoubleSide, Float32BufferAttribute, type IUniform, MeshDepthMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RGBADepthPacking, ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, type Texture, Vector3 } from 'three';
 import { NEON } from '../../city/format';
 import { SIDE, WIDE } from './PeopleBake';
 import { DUSK_GLSL, fog } from './PropsTrees';
@@ -12,6 +12,21 @@ const OVER = { transparent: true, depthWrite: false, blending: CustomBlending, b
 /** Four numbers each: place and heading; two moments of the table, how far between them, and how much this counts next to what they did before; the same for that, and how much of them is there; light of the umbrella and of the telephone; own number, nothing, size, and what is special about them (see styleOf in People.ts). */
 export const BODY = ['iAt', 'iNow', 'iWas', 'iLamp', 'iOwn'] as const;
 
+/** The matrix that moves a corner of the skin, out of the table that has been worked out before: what somebody does now, and what is left of what they did. */
+const MOVED_GLSL = /* glsl */`
+      mat3x4 bone( float row, float b ) {
+        ivec2 o = ivec2( mod( row, ${SIDE}.0 ) * ${WIDE}.0 + b * 3.0 + 0.5, floor( row / ${SIDE}.0 ) );
+        return mat3x4( texelFetch( uTable, o, 0 ), texelFetch( uTable, o + ivec2( 1, 0 ), 0 ), texelFetch( uTable, o + ivec2( 2, 0 ), 0 ) );
+      }
+      mat3x4 body( float row ) {
+        mat3x4 m = bone( row, skinIndex.x ) * skinWeight.x;
+        if ( skinWeight.y > 0.0 ) m += bone( row, skinIndex.y ) * skinWeight.y;
+        if ( skinWeight.z > 0.0 ) m += bone( row, skinIndex.z ) * skinWeight.z;
+        if ( skinWeight.w > 0.0 ) m += bone( row, skinIndex.w ) * skinWeight.w;
+        return m;
+      }
+      mat3x4 between( vec3 f ) { return body( f.x ) * ( 1.0 - f.z ) + body( f.y ) * f.z; }
+      mat3x4 moved() { mat3x4 m = between( iNow.xyz ); return iNow.w < 0.999 ? m * iNow.w + between( iWas.xyz ) * ( 1.0 - iNow.w ) : m; }`;
 /**
  * Somebody in the rain between neon signs. The skin is moved with the matrices that have been worked out before. The light is that of AirHero, looked
  * up where they stand: from behind on both sides in the colour of the signs there, which draws the outline, and a weak one from the front for the face.
@@ -25,18 +40,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
       uniform highp sampler2D uTable; uniform float uCalm;
       attribute vec4 skinIndex, skinWeight, iAt, iNow, iWas, iLamp, iOwn; attribute vec2 aBare;
       varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead; flat varying vec4 vStyle;
-      mat3x4 bone( float row, float b ) {
-        ivec2 o = ivec2( mod( row, ${SIDE}.0 ) * ${WIDE}.0 + b * 3.0 + 0.5, floor( row / ${SIDE}.0 ) );
-        return mat3x4( texelFetch( uTable, o, 0 ), texelFetch( uTable, o + ivec2( 1, 0 ), 0 ), texelFetch( uTable, o + ivec2( 2, 0 ), 0 ) );
-      }
-      mat3x4 body( float row ) {
-        mat3x4 m = bone( row, skinIndex.x ) * skinWeight.x;
-        if ( skinWeight.y > 0.0 ) m += bone( row, skinIndex.y ) * skinWeight.y;
-        if ( skinWeight.z > 0.0 ) m += bone( row, skinIndex.z ) * skinWeight.z;
-        if ( skinWeight.w > 0.0 ) m += bone( row, skinIndex.w ) * skinWeight.w;
-        return m;
-      }
-      mat3x4 between( vec3 f ) { return body( f.x ) * ( 1.0 - f.z ) + body( f.y ) * f.z; }
+      ${MOVED_GLSL}
       /** neon keeps its colour; the white light of lamps takes on that of the night, and in the dark there is only that, weakly, and green over a lawn (the same as AirHero.ts) */
       vec3 key( vec2 at, vec2 to, vec3 night ) {
         vec3 g = glowAt( at + to * 4.0 ) + glowAt( at + to * 11.0 ) * 0.9; night = mix( mix( night, vec3( 0.16, 0.42, 0.36 ), 0.6 * ( 1.0 - pavedAt( at ) ) ), vec3( 0.4, 0.46, 0.62 ), uCalm * 0.8 );
@@ -44,7 +48,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
         return g / most * power * mix( vec3( 1.0 ), night * 1.25, plain ) * 0.85 + night * ( 0.34 - 0.25 * power );
       }
       void main() {
-        mat3x4 m = between( iNow.xyz ); if ( iNow.w < 0.999 ) m = m * iNow.w + between( iWas.xyz ) * ( 1.0 - iNow.w );
+        mat3x4 m = moved();
         vec3 p = vec4( position, 1.0 ) * m, n = vec4( normal, 0.0 ) * m; float c = cos( iAt.w ), s = sin( iAt.w );
         p *= iOwn.z;
         vStyle = vec4( ( 0.55 + 0.5 * cos( 6.2832 * ( iOwn.x * 11.0 + vec3( 0.0, 0.33, 0.67 ) ) ) ) * ( 1.0 - uCalm ), iOwn.w );
@@ -103,6 +107,20 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
   });
 }
 
+/** Somebody as the moon sees them, for the shadow they throw. Who is hardly there yet throws none. */
+export function bodyShade(table: IUniform<Texture>): MeshDepthMaterial {
+  const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
+  m.customProgramCacheKey = () => 'people-shade';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTable = table;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform highp sampler2D uTable; attribute vec4 skinIndex, skinWeight, iAt, iNow, iWas, iOwn;
+      ${MOVED_GLSL}`).replace('#include <begin_vertex>', `
+      vec3 p = vec4( position, 1.0 ) * moved() * iOwn.z * step( 0.5, iWas.w ); float c = cos( iAt.w ), s = sin( iAt.w );
+      vec3 transformed = iAt.xyz + vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s );`);
+  };
+  return m;
+}
 /** Four numbers each: place and how much of it is there; both feet, beside the place; how much each of them is in the air; the light of the umbrella. */
 export const SPOT = ['iAt', 'iFeet', 'iRise', 'iLamp'] as const;
 const SPREAD = 1.5;
