@@ -5,24 +5,26 @@ import { Card } from '@/components/world-fight/Card';
 import { useT } from '@/hooks/useT';
 import { ENERGY, energyAt, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
-import { useWallet } from '@/store/wallet';
+import { CREDITS, useWallet } from '@/store/wallet';
 import { FILES, HELP, PRICE } from '@/world/guide/guide';
+import { heat, type Job, type JobKind, JOBS } from '@/world/guide/jobs';
 import { useNow } from './EnergyChip';
 
 /** Where somebody wants to be led. */
 export type Way = 'tour' | 'rival' | 'file';
-interface Props { /** all opponents have been beaten */ done: boolean; onWay(way: Way): void; /** it turns into a taxi, which is paid when it flies */ onTaxi(): void; onClose(): void }
+interface Props { /** all opponents have been beaten */ done: boolean; onWay(way: Way): void; /** it turns into a taxi, which is paid when it flies */ onTaxi(): void; /** the job that is on offer; without `kind` somebody is on one already and may give it up */ job: { kind?: JobKind; use(): void }; onClose(): void }
 
 /** Two eyes of light on a dark screen, like those of the robots in the street. */
 const Face = () => <div className="grid h-[clamp(4rem,22vh,8rem)] w-[clamp(4.5rem,min(24vh,24vw),8.8rem)] shrink-0 grid-cols-2 place-items-center rounded-2xl border-4 border-[#8b8f99] bg-[#04080f] px-3" aria-hidden="true">{[0, 1].map((i) => <i key={i} className="h-[52%] w-[46%] rounded-xl bg-[#7df3ff] shadow-[0_0_18px_#22cdf5]" />)}</div>;
 
 /** What one of the little robots can do, and what it wants for that. */
-export function GuideCard({ done, onWay, onTaxi, onClose }: Props) {
+export function GuideCard({ done, onWay, onTaxi, job, onClose }: Props) {
   const t = useT(), keys = useDevice((s) => s.device !== 'touch'), credits = useWallet((s) => s.credits), { found, tips, mark } = useGuide(), charge = useEnergy(), now = Math.max(useNow(), charge.at), much = Math.floor(energyAt(charge, now));
   const [said, setSaid] = useState('Bin gleich da. Nein, bin ich schon. Womit kann ich helfen? Auskunft kostet, so ist das bei Beratern.');
   const tip = () => { if (useWallet.getState().spend(PRICE.tip)) { setSaid(HELP[tips % HELP.length]); mark({ tips: tips + 1 }); } };
   const fill = () => { if (useWallet.getState().spend(PRICE.energy)) { charge.fill(); setSaid('Aufgeladen. Bitte nicht alles auf einmal ausgeben, sagt der Rechnungshof.'); } };
   const offers = [
+    { id: 'job', name: job.kind ? JOBS[job.kind].name : 'Auftrag abbrechen', price: 0, use: job.use },
     { id: 'tip', name: 'Tipp geben', price: PRICE.tip, use: tip }, { id: 'tour', name: 'Stadt zeigen', price: PRICE.tour, use: () => onWay('tour') },
     { id: 'rival', name: done ? 'Alle Gegner besiegt' : 'Zum nächsten Gegner', price: PRICE.rival, use: () => onWay('rival'), off: done }, { id: 'file', name: found.length === FILES.length ? 'Alle Akten gefunden' : 'Zu einer Geheimakte', price: PRICE.file, use: () => onWay('file'), off: found.length === FILES.length },
     { id: 'taxi', name: 'Taxi rufen', price: PRICE.taxi, use: onTaxi },
@@ -31,7 +33,7 @@ export function GuideCard({ done, onWay, onTaxi, onClose }: Props) {
   return (
     <Card id="guide" face={<Face />} title="Roboter 0815" onBack={onClose} actions={<button type="button" className="btn" data-sound="back" data-testid="guide-close" onClick={onClose}>{keys && <HintButton hint="back" />}{t('Weitergehen')}</button>} choice={
       <div className="grid grid-cols-2 gap-2 max-[420px]:grid-cols-1 landscape:max-[950px]:grid-cols-3">
-        {offers.map(({ id, name, price, use, off }, i) => <button key={id} type="button" className="btn justify-between! gap-2 text-left text-[clamp(0.82rem,3.4vw,1.05rem)]!" data-testid={`guide-${id}`} data-autofocus={i ? undefined : ''} disabled={off || credits < price} onClick={use}><span>{t(name)}</span>{!off && <b className="shrink-0 text-gold tabular-nums">{price} C</b>}</button>)}
+        {offers.map(({ id, name, price, use, off }, i) => <button key={id} type="button" className="btn justify-between! gap-2 text-left text-[clamp(0.82rem,3.4vw,1.05rem)]!" data-testid={`guide-${id}`} data-autofocus={i ? undefined : ''} disabled={off || credits < price} onClick={use}><span>{id === 'job' && job.kind && `${t('Auftrag')}: `}{t(name)}</span>{!off && (price > 0 || !!job.kind) && <b className="shrink-0 text-gold tabular-nums">{price || `+${CREDITS.job}`} C</b>}</button>)}
       </div>
     }>
       <p className="mt-1 leading-snug" role="status" data-testid="guide-said">{t(said)}</p>
@@ -56,4 +58,12 @@ export function FileCard({ title, text, win, onClose }: { title: string; text: s
 export function WayChip({ title = 'Folge dem Roboter', name, far }: { title?: string; name: string; far(): number }) {
   const t = useT(); useNow(400);
   return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
+}
+
+/** The job somebody is on: what is left of the time and of the stops, and how far it is, or how warm. */
+export function JobChip({ job, at }: { job: Job; at(): { x: number; z: number } }) {
+  const t = useT(); useNow(200);
+  const { x, z } = at(), goal = job.left.length ? job.goal(x, z) : null, d = goal ? Math.hypot(goal.x - x, goal.z - z) : 0, s = Math.ceil(job.time);
+  return <p className="label border-l-4 border-gold bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="job" data-left={job.left.length}>{t(JOBS[job.kind].name)} <span className={`tabular-nums ${s <= 10 ? 'text-red' : 'text-gold'}`}>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
+    <span className="block text-[0.86rem] text-paper/80 tabular-nums">{job.kind === 'lost' ? t(heat(d)) : <>{job.all > 1 && `${job.all - job.left.length}/${job.all} · `}{Math.round(d)} m</>}</span></p>;
 }

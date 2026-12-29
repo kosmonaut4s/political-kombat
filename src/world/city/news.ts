@@ -9,6 +9,8 @@ export const NEWS: readonly News[] = [
     points: [
       'Berlin reicht jetzt bis zum Alexanderplatz und zum Checkpoint Charlie. Karte und Minikarte sind mitgewachsen.',
       'Zwölf neue Läden: Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel.',
+      'Aufträge: Roboter und Passanten brauchen Deine Hilfe. Eilpost, Amtsrallye, Unterschriften und Fundbüro bringen Credits.',
+      'Lichtshow auf Stein: Gendarmenmarkt, Unter den Linden und die Ministerien tragen Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Bögen.',
     ],
     places: [
       { id: 'fernsehturm', x: 1985, z: -60, heading: 2.35, title: 'Fernsehturm', text: 'Steht jetzt wirklich da. Hinlaufen und nach oben sehen.' },
@@ -17,6 +19,8 @@ export const NEWS: readonly News[] = [
       { id: 'nikolai', x: 1935, z: 300, heading: 0, title: 'Nikolaiviertel', text: 'Enge Gassen: Kommt man überall durch? An der Kirche bleibt es ruhig.' },
       { id: 'checkpoint', x: 758, z: 1285, heading: 0.1, title: 'Checkpoint Charlie', text: 'Neues Viertel im Süden: Kreuzung, Läden und Verkehr ansehen.' },
       { id: 'topographie', x: 235, z: 1316, heading: 0.6, title: 'Topographie des Terrors', text: 'Ein Gedenkort: Ist es dort wirklich ruhig, ohne Neon und Musik?' },
+      { id: 'konzerthaus', x: 935, z: 625, heading: -1.57, title: 'Konzerthaus', text: 'Auf dem Konzerthaus regnet es Akten. Bei den beiden Domen bleibt es ruhig.' },
+      { id: 'zeughaus', x: 1229, z: 205, heading: 3.14, title: 'Zeughaus', text: 'Lichtshow auf der Fassade gegenüber: goldene Risse im Stein.' },
     ],
   },
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },

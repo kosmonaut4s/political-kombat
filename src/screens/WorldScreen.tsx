@@ -17,7 +17,7 @@ import type { Visit } from '@/components/world-places/IdeaBox';
 import { PlaceCard } from '@/components/world-places/PlaceCard';
 import { WorldCheats } from '@/components/world-cheats/WorldCheats';
 import { EnergyChip } from '@/components/world-guide/EnergyChip';
-import { FileCard, GuideCard, type Way, WayChip } from '@/components/world-guide/GuideCard';
+import { FileCard, GuideCard, JobChip, type Way, WayChip } from '@/components/world-guide/GuideCard';
 import { FilmWait } from '@/components/FilmFrame';
 import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
@@ -64,8 +64,10 @@ import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
 import { WorldTouch } from '@/components/touch/WorldTouch';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
+import { JOB_KINDS, type JobKind, JOBS, type Plan, plan } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
+import { Errand } from '@/world/view/Errand';
 import { Moods } from '@/world/view/Moods';
 import { MOODS, readMoods } from '@/services/places';
 import { Atlas } from '@/world/plan/Atlas';
@@ -130,7 +132,7 @@ export function WorldScreen() {
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a robot listens, or a secret file is open; and where a robot leads to */
-  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null);
+  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined);
   /** what the taxi does, what its passenger has named, and that the map is open for that */
   const [cab, setCab] = useState<Phase>('none'), [trip, setTrip] = useState(''), [asking, setAsking] = useState(false), cut = cab === 'form' && filmed(), riding = cab === 'fly' || cab === 'down';
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -281,6 +283,7 @@ export function WorldScreen() {
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
           busy: () => covered.current || !!s.seated || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
+          hires: () => useSettings.getState().game.encounters && !task.current && s.view.life?.taxi.phase === 'none', job: (kind) => hire.current(kind),
           shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
             setNote(text); if (!alarm) return;
             audio.play('ooh'); audio.duck(0.6, 1.5); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120);
@@ -379,7 +382,22 @@ export function WorldScreen() {
       setNote(now === 'there' ? (file ? 'Hier muss sie sein. Sie leuchtet golden.' : 'Wir sind da. Ich nehme auch Trinkgeld, aber nur theoretisch.') : now === 'none' ? 'Von hier finde ich keinen Weg. Das kostet dich nichts.' : 'Der Roboter hat dich verloren. Frag den nächsten.');
     });
   };
-  const taxi = () => {
+  const giveUp = useCallback(() => { const e = task.current; if (e && ready) { ready.extras.splice(ready.extras.indexOf(e), 1); e.dispose(); } task.current = null; setErrand(null); }, [ready]);
+  useEffect(() => giveUp, [giveUp]);
+  /** a job from a robot or from somebody in the street */
+  const work = (asked: JobKind) => {
+    const { x, z } = ready!.mover, { life } = ready!.view, roll = (a: number, b: number) => life?.roll(a, b) ?? null; giveUp();
+    // where there is no room for this one there may be for another
+    let p: Plan | null = null; for (const kind of [asked, ...JOB_KINDS.filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
+    const { jobs, mark } = useGuide.getState(); mark({ jobs: jobs + 1 });
+    if (!p) { setNote('Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.'); return; }
+    const e = new Errand(p, ready!.ground, () => covered.current); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
+    e.onStop = () => { audio.play('tick'); };
+    // not in the middle of the picture that says so
+    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { const n = useWallet.getState().earn('job'); audio.play('combo'); setNote(tr('Auftrag erledigt. +{n} Credits', { n })); } else { audio.play('noEnergy'); setNote('Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
+  };
+  useEffect(() => { hire.current = work; });
+  const offer = JOB_KINDS[useGuide((s) => s.jobs) % JOB_KINDS.length], taxi = () => {
     if (!ready?.view.life || !talk || !('who' in talk)) return;
     const { taxi, robots } = ready.view.life, { x, z } = ready.mover, { who } = talk, film = filmed();
     endTalk(); setWay(null);
@@ -426,7 +444,7 @@ export function WorldScreen() {
     rivals!.call(id, at.x, at.z, at.heading); challenge({ ...RIVALS.find((r) => r.id === id)!, ...at });
   };
 
-  const meet = (as: 'offer' | 'attack' | 'mask') => { useCheats.getState().set({ open: false }); if (!meets.current?.send(as)) setNote('Gerade kommt hier niemand vorbei.'); };
+  const meet = (as: 'offer' | 'attack' | 'mask' | 'job') => { useCheats.getState().set({ open: false }); if (!meets.current?.send(as)) setNote('Gerade kommt hier niemand vorbei.'); };
 
   // while the map is open nobody moves
   const people = useMemo(() => (open && rivals ? rivals.places : []), [open, rivals]);
@@ -450,14 +468,14 @@ export function WorldScreen() {
           {!test && <EnergyChip />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Ort bewerten')} title={t('Ort bewerten')} data-testid="world-rate" onClick={openRate}><span aria-hidden="true">👍💡</span>{device === 'keyboard' && <kbd className="key ml-2">B</kbd>}</button>}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : `Online ${online}`} /></button>}
-        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
+        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? 'portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
             : thing && !touch ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
         </div>
-        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} onOpen={openMap} />}
+        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} onOpen={openMap} />}
         {touch ? (
           <WorldTouch world={ready} flies={flies} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
@@ -469,7 +487,7 @@ export function WorldScreen() {
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
-      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
+      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {menu && ready && !error && <Modal title="Einstellungen" wide onClose={closeMenu}>
         <div className="mb-4 grid gap-2 border-b border-edge pb-4 sm:grid-cols-2" data-testid="world-menu">
@@ -481,7 +499,7 @@ export function WorldScreen() {
       </Modal>}
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
-      {note && <p className="label absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:max-w-[54vw]" role="alert">{t(note)}</p>}
+      {note && <p className="label absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
     </div>
   );
 }

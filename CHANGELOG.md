@@ -4,6 +4,8 @@
 
 * **Berlin wird größer:** Die Stadt reicht jetzt bis zum Alexanderplatz mit Fernsehturm, Rotem Rathaus und Nikolaiviertel und im Süden bis zum Checkpoint Charlie. Karte, Minikarte, Verkehr und Flugbahnen sind mitgewachsen
 * **Zwölf neue Läden:** Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel
+* **Aufträge auf der Straße:** Passanten und Roboter bitten um Hilfe: Eilpost auf Zeit, Amtsrallye durch sieben Tore, acht Unterschriften und das Fundbüro, bei dem nur warm oder kalt hilft. Jeder Auftrag bringt 30 Credits
+* **Lichtshow auf Stein:** Konzerthaus, Zeughaus, Oper, Museen, Ministerien und viele Steinhäuser tragen große Projektionen: Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Fensterbögen
 * **Ruhe an Gedenkorten:** An der Topographie des Terrors, in der Rosenstraße, am Gedenkort für Peter Fechter und an den Kirchen im neuen Teil leuchtet, wirbt und kämpft niemand
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
 

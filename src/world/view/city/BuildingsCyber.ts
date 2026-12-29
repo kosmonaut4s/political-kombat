@@ -48,6 +48,44 @@ vec3 cySkin( PkWall F, float kind, float own, vec3 c, vec3 c2, vec3 base ) {
   }
   return o;
 }
+/** What is projected onto houses of stone, as large as their front. kind, own, c and c2 as above. */
+vec3 cyStone( PkWall F, float kind, float own, vec3 c, vec3 c2, vec3 base ) {
+  float u = F.at.x, y = F.at.y - F.ground, px = F.px, t = uTime * ( 1.0 - uCalm ), high = max( F.eaves - F.ground, 1.0 ); int k = int( kind * 4.99 ); vec3 o = vec3( 0.0 );
+  if ( k == 0 ) {
+    // old stone mended with light: cracks between uneven pieces, and a glow that wanders through them
+    vec2 q = vec2( u, F.at.y ) / 3.4 + F.seed, n = floor( q ), f = q - n; float a = 9.0, b = 9.0;
+    for ( int i = -1; i <= 1; i ++ ) for ( int j = -1; j <= 1; j ++ ) {
+      vec2 g = vec2( float( i ), float( j ) ), m = n + g; float d = length( g + 0.15 + 0.7 * vec2( hash( vec3( m, 1.0 ) ), hash( vec3( m, 2.0 ) ) ) - f );
+      if ( d < a ) { b = a; a = d; } else if ( d < b ) b = d;
+    }
+    float run = 0.5 + 0.5 * sin( u * 0.21 + y * 0.34 - t * 0.9 + own * 6.0 );
+    o = mix( vec3( 1.0, 0.68, 0.26 ), c, 0.35 ) * cyLine( ( b - a ) * 1.7, 0.05, px ) * ( 0.35 + 1.5 * run * run ) + c2 * base * 1.2 * run;
+  } else if ( k == 1 ) {
+    // ivy of light that climbs every pier, with leaves on both sides and blossoms that open
+    float n = floor( u / F.bay + 0.5 ), h = hash( vec3( n, 5.0, F.seed ) ), grown = high * ( 0.55 + 0.45 * h ) * ( 0.8 + 0.2 * sin( t * 0.25 + h * 6.0 ) ), x = u - n * F.bay - 0.13 * sin( y * 1.3 + h * 6.0 );
+    float r = floor( y / 0.55 ), side = mod( r, 2.0 ) * 2.0 - 1.0; vec2 l = vec2( x * side - 0.2, y - ( r + 0.5 ) * 0.55 ); float in1 = step( y, grown );
+    float leaf = 1.0 - smoothstep( 0.1, 0.14 + px, length( l * vec2( 0.7, 1.25 ) ) ), bud = step( 0.78, hash( vec3( n, r, F.seed ) ) );
+    o = in1 * ( c * cyLine( x, 0.03, px ) * 0.8 + mix( c, c2 * 1.8, bud ) * leaf * ( 0.7 + 0.5 * sin( t * 0.8 + r + n ) ) );
+  } else if ( k == 2 ) {
+    // the clockwork of the administration: wheels as large as two storeys that turn against each other
+    float s = 6.4; vec2 n = floor( vec2( u, y ) / s ), p = ( fract( vec2( u, y ) / s ) - 0.5 ) * s; float way = mod( n.x + n.y, 2.0 ) * 2.0 - 1.0, r = length( p ), a = atan( p.y, p.x + 1e-4 ) + way * ( t * 0.22 + 0.13 );
+    float teeth = smoothstep( -0.25, 0.25, sin( a * 16.0 ) ), rim = within( r - 2.72 - 0.34 * teeth, 0.06, px ), hub = within( r - 0.7, 0.06, px ), spoke = within( ( abs( fract( a * 0.9549 ) - 0.5 ) - 0.5 ) * r * 1.047, 0.05, px ) * step( 0.7, r ) * step( r, 2.4 ), ring = within( r - 2.4, 0.04, px );
+    o = mix( c, c2, step( 0.0, way ) ) * ( ( rim + hub + ring + spoke * 0.8 ) * 1.5 + base * 2.4 * step( r, 2.9 ) * ( 0.6 + 0.4 * way * sin( t * 0.5 ) ) );
+  } else if ( k == 3 ) {
+    // an arch over every window and a line along its foot, lit one after the other
+    vec2 half2 = vGrid.zw, p = F.in2 - vec2( 0.0, vForm.z + half2.y * 2.0 ); float wide = half2.x + 0.2, step1 = F.cell.x + F.cell.y * 3.0, lit = 0.45 + 1.6 * exp( - 4.0 * fract( step1 / 9.0 - t * 0.35 + own ) );
+    float arch = p.y > 0.02 ? abs( length( p * vec2( 1.0, 1.7 ) ) - wide ) : 9.0, sides = p.y < 0.02 && p.y > - half2.y * 2.0 - 0.1 ? abs( abs( p.x ) - wide ) : 9.0, foot = abs( p.x ) < wide + 0.25 ? abs( p.y + half2.y * 2.0 + 0.14 ) : 9.0, d = min( arch, min( sides, foot ) );
+    o = mix( c, c2, mod( F.cell.y, 2.0 ) ) * cyLine( d, 0.045, px ) * lit * step( F.ground, F.at.y ) * step( F.at.y, F.top );
+  } else {
+    // files that rain down the front, sheet by sheet, and never reach a desk
+    float s = 2.3, n = floor( u / s ), h = hash( vec3( n, 8.0, F.seed ) ), v = y + t * ( 0.7 + 0.9 * h ) + h * 40.0, r = floor( v / 3.1 ), h2 = hash( vec3( n, r, F.seed + 3.0 ) ), a = ( h2 - 0.5 ) * 1.1 + 0.2 * sin( t + h2 * 9.0 );
+    vec2 p = vec2( ( fract( u / s ) - 0.5 ) * s, ( fract( v / 3.1 ) - 0.5 ) * 3.1 ); p = mat2( cos( a ), sin( a ), - sin( a ), cos( a ) ) * p;
+    vec2 e = abs( p ) - vec2( 0.56, 0.8 ); float edge = max( e.x, e.y ), in1 = step( edge, 0.0 ), text = joint( p.y, 0.2, 0.05, px ) * step( abs( p.x ), 0.4 ) * step( p.y, 0.45 );
+    float stamp = within( length( p - vec2( 0.2, -0.48 ) ) - 0.17, 0.03, px );
+    o = step( 0.25, h2 ) * ( mix( c, vec3( 0.9, 0.95, 1.0 ), 0.35 ) * ( within( edge, 0.035, px ) * 1.7 + in1 * ( base * 2.2 + text * 0.7 ) ) + c2 * stamp * 1.8 );
+  }
+  return o;
+}
 /** The front of a shop: a gate of light around every window and a band of lamps above it. hole: how much of the pixel is glass. */
 vec3 cyShop( PkWall F, float hole, vec3 c, vec3 c2, vec3 base ) {
   float n = max( 1.0, floor( vWall.x / 5.2 + 0.5 ) ), k = vWall.x / n, id = floor( F.at.x / k ), own = hash( vec3( id, 5.0, F.seed ) ), t = uTime; vec2 p = vec2( F.at.x - ( id + 0.5 ) * k, F.at.y );
@@ -74,14 +112,16 @@ vec3 cyShop( PkWall F, float hole, vec3 c, vec3 c2, vec3 base ) {
 }
 /** Called last for every wall, after ltWall. */
 void cyWall( PkWall F, float hole, vec3 base, inout vec3 glow ) {
-  bool old = F.look == ${LOOK.baroque} || F.look == ${LOOK.museum} || F.look == ${LOOK.church}; // BuildingsLight gives these none
-  if ( has( ${QUIET} ) || F.look > ${LOOK.modern} && ! old || uCalm > 0.99 ) return;
+  bool old = F.look == ${LOOK.state} && vWall.w <= 1.0; // palaces, museums and ministries, which all come as state; not the parliament. BuildingsLight leaves them to this
+  if ( has( ${QUIET} ) || F.look > ${LOOK.modern} || uCalm > 0.99 ) return;
   vec3 own = ltOwn(); vec4 hue = ltHue( own.y ); vec3 c = hue.rgb * hue.a, c2 = cyOther( own.z ) * ( 1.0 - uCalm );
   if ( F.shops && F.at.y < F.ground ) { glow += cyShop( F, hole, c, c2, base ); return; }
-  // blind walls have pictures
-  if ( ltKind( own.x ) >= 0.0 && ! old || has( ${BLIND} ) || F.eaves < 7.0 || vWall.x < 3.0 || F.at.y < 0.5 || F.at.y > F.eaves - 0.5 ) return;
-  glow += cySkin( F, old ? 0.99 : fract( own.x * 17.0 + own.z * 5.0 ), own.y, // old stone wears only the veil
-    c, c2, base ) * ( 1.0 - hole );
+  // blind walls have pictures. Stone has what is projected onto it, unless lines of light run over it already
+  bool stone = old || F.look <= ${LOOK.stone} && ( ltKind( own.x ) < 2.0 );
+  if ( ltKind( own.x ) >= 0.0 && ! stone || has( ${BLIND} ) || F.eaves < 7.0 || vWall.x < 3.0 || F.at.y < 0.5 || F.at.y > F.eaves - 0.5 ) return;
+  float kind = fract( own.x * 17.0 + own.z * 5.0 );
+  if ( stone && kind * 4.99 >= 4.0 && distance( vAt.zw, vec2( 1008.0, 285.0 ) ) < 260.0 ) kind = 0.3; // no sheets fall around Bebelplatz, where books were burnt
+  glow += ( stone ? cyStone( F, kind, own.y, c, c2, base ) : cySkin( F, kind, own.y, c, c2, base ) ) * ( 1.0 - hole );
 }
 /** The roof of light over a shop: panels below it, a running line along its edge. */
 void cyPart( vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {

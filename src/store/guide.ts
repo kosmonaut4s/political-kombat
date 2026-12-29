@@ -4,10 +4,10 @@ import { BOARDS } from '@/world/city/places';
 import { FILES } from '@/world/guide/guide';
 
 const KEY = 'political-kombat/guide/1';
-/** What the robots have told and shown: secret files that were found, famous places of the tour, and how many tips. */
-export interface Guided { found: readonly string[]; shown: readonly string[]; tips: number }
+/** What the robots have told and shown: secret files that were found, famous places of the tour, how many tips, and how many jobs were taken. */
+export interface Guided { found: readonly string[]; shown: readonly string[]; tips: number; jobs: number }
 const known = (v: unknown, all: readonly { id: string }[]): string[] => (Array.isArray(v) ? all.map((e) => e.id).filter((id) => v.includes(id)) : []);
-export function sanitizeGuide(raw: unknown): Guided { const r = asObject(raw); return { found: known(r.found, FILES), shown: known(r.shown, BOARDS), tips: Math.floor(asNumber(r.tips, 0, 0, 9999)) }; }
+export function sanitizeGuide(raw: unknown): Guided { const r = asObject(raw); return { found: known(r.found, FILES), shown: known(r.shown, BOARDS), tips: Math.floor(asNumber(r.tips, 0, 0, 9999)), jobs: Math.floor(asNumber(r.jobs, 0, 0, 999_999)) }; }
 
 interface GuideStore extends Guided { mark(patch: Partial<Guided>): void; reset(): void }
 export const useGuide = create<GuideStore>()((set) => ({

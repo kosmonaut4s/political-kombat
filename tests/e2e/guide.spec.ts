@@ -26,6 +26,17 @@ test('guide: a robot gives tips, fills up energy and leads the way, for credits'
   expect(errors).toEqual([]);
 });
 
+test('guide: a job from a robot is done by reaching its goal, brings credits, and may be given up', async ({ page }) => {
+  test.setTimeout(150_000 * SLOW);
+  const errors = await berlin(page), credits = page.getByTestId('world-credits'), job = page.getByTestId('job'); await ready(page);
+  await meet(page); await expect(page.getByTestId('guide-job')).toContainText('Eilpost'); await page.getByTestId('guide-job').click(); await expect(job).toHaveAttribute('data-left', '1');
+  await page.evaluate(() => { const w = (window as unknown as { __world: { mover: object; extras: { job?: { left: { x: number; z: number }[] } }[] } }).__world; Object.assign(w.mover, w.extras.find((e) => e.job)!.job!.left[0]); });
+  await expect(job).toHaveCount(0, { timeout: 30_000 * SLOW }); await expect(credits).toContainText('130');
+  await meet(page); await expect(page.getByTestId('guide-job')).toContainText('Amtsrallye'); await page.getByTestId('guide-job').click(); await expect(job).toBeVisible({ timeout: 30_000 * SLOW }); // another kind where there is no room for a race
+  await meet(page); await page.getByTestId('guide-job').click(); await expect(job).toHaveCount(0); await expect(credits).toContainText('130');
+  expect(errors).toEqual([]);
+});
+
 test('guide: a robot becomes a taxi and flies to a place that is chosen on the map', async ({ page }) => {
   test.setTimeout(200_000 * SLOW);
   const errors = await berlin(page), credits = page.getByTestId('world-credits'); await ready(page); await meet(page);

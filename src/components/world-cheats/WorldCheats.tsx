@@ -11,11 +11,11 @@ import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { BOARDS } from '@/world/city/places';
 
-const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter']] as const;
+const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter'], ['job', 'Auftraggeber']] as const;
 const TEMPO = [[1, '1×'], [3, '3×'], [10, '10×']] as const;
 
 /** The section of the open world in the admin panel. What is not given is not offered. */
-export function WorldCheats({ onJump, onCall, onClear, onMeet, onVisit }: { /** to an idea of a player */ onVisit?(to: Visit): void; /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask'): void; /** to the board of a famous place */ onJump?(place: string): void; onCall?(fighter: string): void; onClear?(): void }) {
+export function WorldCheats({ onJump, onCall, onClear, onMeet, onVisit }: { /** to an idea of a player */ onVisit?(to: Visit): void; /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void; /** to the board of a famous place */ onJump?(place: string): void; onCall?(fighter: string): void; onClear?(): void }) {
   const [mail, setMail] = useState(false), t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   return <>
     <h3 className="label">{t('Welt')}</h3>

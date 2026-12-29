@@ -33,7 +33,7 @@ export function mergeSaves(now: SaveGame, other: SaveGame): SaveGame {
       arcade: Object.fromEntries(both(Object.keys(a.arcade), Object.keys(b.arcade)).map((id) => [id, Math.max(a.arcade[id] ?? 0, b.arcade[id] ?? 0)])),
     },
     scenes: { arrived: now.scenes.arrived || other.scenes.arrived, finale: now.scenes.finale || other.scenes.finale, met: both(now.scenes.met, other.scenes.met), beaten: both(now.scenes.beaten, other.scenes.beaten) },
-    guide: { found: both(now.guide.found, other.guide.found), shown: both(now.guide.shown, other.guide.shown), tips: Math.max(now.guide.tips, other.guide.tips) },
+    guide: { found: both(now.guide.found, other.guide.found), shown: both(now.guide.shown, other.guide.shown), tips: Math.max(now.guide.tips, other.guide.tips), jobs: Math.max(now.guide.jobs, other.guide.jobs) },
   };
 }
 /** Calls back whenever something of it changes. */

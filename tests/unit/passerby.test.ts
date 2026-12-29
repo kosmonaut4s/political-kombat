@@ -12,7 +12,7 @@ import { attacks, calm, fights, foe, heroOf, lookOf, NICKS, veiled } from '@/wor
 import type { How, Passer, Rival } from '@/world/fight/rivalList';
 import { CAST } from '@/world/people/cast';
 import type { Person } from '@/world/people/crowd';
-import { BUMPED, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, REMARKS, TAKES, WARNS } from '@/world/people/remarks';
+import { ASKS, BUMPED, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, REMARKS, TAKES, THANKS, WARNS } from '@/world/people/remarks';
 
 const share = (f: (own: number) => boolean) => { let n = 0; for (let i = 0; i < 50_000; i++) if (f((i + 0.5) / 50_000)) n++; return n / 50_000; };
 const own = (f: (own: number) => boolean) => { for (let i = 1; i < 5000; i++) if (f(i / 5000)) return i / 5000; throw new Error('nobody'); };
@@ -52,7 +52,7 @@ describe('who somebody in the street is', () => {
     expect(MANNERS[STREET_FOE]).toEqual(MANNERS.storyhero); expect(ENTRIES[STREET_FOE]).toEqual(ENTRIES.storyhero); expect(CHARACTER_IDS).not.toContain(STREET_FOE);
   });
   it('lines fit into their bubble and none comes twice', () => {
-    const all = [QUIPS, TAKES, OFFERS, LEFT, WARNS, MISSED, NO_ROOM].flat();
+    const all = [QUIPS, TAKES, OFFERS, ASKS, THANKS, LEFT, WARNS, MISSED, NO_ROOM].flat();
     expect(all.filter((l) => l.length > 48)).toEqual([]); expect(new Set([...all, ...REMARKS, ...BUMPED]).size).toBe(all.length + REMARKS.length + BUMPED.length);
     expect([...NICKS.m, ...NICKS.f].filter((n) => /\s/.test(n) || n.length > 22)).toEqual([]);
   });
@@ -68,8 +68,8 @@ function street(person: number, at = 12) {
     pick: (from, to, fits) => { const d = Math.hypot(who.x - mover.x, who.z - mover.z); return !gone && d >= from && d < to && fits(who) ? who : null; },
     approach: (p, h) => { sent = p; haste = h; }, release: () => { sent = null; }, take: () => { gone = true; sent = null; },
   };
-  const s = { busy: false, auto: true, room: true, notes: [] as string[], asked: [] as { rival: Rival; passer: Passer; now: boolean }[] };
-  const host: Host = { busy: () => s.busy, auto: () => s.auto, mine: () => undefined, shows: () => true, note: (text) => s.notes.push(text), challenge: (rival, passer, now) => { if (!s.room) return false; s.asked.push({ rival, passer, now }); return (s.busy = true); } };
+  const s = { busy: false, auto: true, room: true, hires: false, jobs: [] as string[], notes: [] as string[], asked: [] as { rival: Rival; passer: Passer; now: boolean }[] };
+  const host: Host = { busy: () => s.busy, auto: () => s.auto, mine: () => undefined, shows: () => true, hires: () => s.hires, job: (kind) => s.jobs.push(kind), note: (text) => s.notes.push(text), challenge: (rival, passer, now) => { if (!s.room) return false; s.asked.push({ rival, passer, now }); return (s.busy = true); } };
   const e = new Encounters({ mover, camera: { perspective: 'third', yaw: 0 }, ground: { height: () => 0 } }, crowd, { nearest: () => null }, host);
   const run = (seconds: number, until = () => false) => { for (let t = 0; t < seconds; t += 0.05) { if (until()) return t; if (sent) { const d = Math.hypot(who.x - mover.x, who.z - mover.z), v = haste === 'run' ? 3.6 : haste === 'walk' ? 2.2 : 0, k = Math.min(v * 0.05, Math.max(0, d - (haste === 'run' ? 0.7 : 1.6))) / (d || 1); who.x += (mover.x - who.x) * k; who.z += (mover.z - who.z) * k; } mover.x += mover.vx * 0.05; mover.z += mover.vz * 0.05; e.update(0.05, mover.x, mover.z); } return seconds; };
   return { e, s, who, mover, crowd, run, get gone() { return gone; }, get sent() { return sent; } };
@@ -98,6 +98,11 @@ describe('passers-by and the player', () => {
     const w = street(shy, 1.5); w.run(0.5); expect(w.e.prompt()?.title).toBe('Provozieren'); w.e.prompt()!.use(); expect(QUIPS).toContain(w.crowd.says?.text); w.run(5); expect(w.sent).toBeNull(); expect(w.e.prompt()).toBeNull(); expect(w.s.asked).toEqual([]);
     const m = street(mask, 1.5); m.run(0.5); m.e.prompt()!.use(); const [{ passer }] = m.s.asked; expect(passer).toMatchObject({ how: 'provoked', masked: true }); expect(streetFoe.hero).toBeUndefined(); passer.begin(); expect(streetFoe.hero).toBeDefined();
     const n = street(asks, 1.5); n.s.room = false; n.run(0.5); n.e.prompt()!.use(); expect(n.crowd.says?.text).toBe(NO_ROOM[0]); expect(n.sent).toBeNull();
+  });
+  it('somebody who wants something done asks even those who do not want to fight, gives the job once and thanks', () => {
+    const w = street(asks, 5); w.s.auto = false; w.s.hires = true; expect(w.e.send('job')).toBe(true); w.run(10, () => !!w.e.prompt()); expect(ASKS).toContain(w.crowd.says?.text); expect(w.e.prompt()!.title).toMatch(/^Auftrag annehmen: /);
+    w.e.prompt()!.use(); expect(w.s.jobs).toHaveLength(1); expect(THANKS).toContain(w.crowd.says?.text); expect(w.sent).toBeNull(); expect(w.s.asked).toEqual([]);
+    const c = street(asks); c.s.auto = false; c.s.hires = true; c.run(100, () => !!c.sent); expect(c.sent).toBe(c.who);
   });
   it('not while something lies over the world, not when switched off, not in the air and not at the memorial', () => {
     const b = street(asks); b.s.busy = true; b.run(200); expect(b.sent).toBeNull(); b.s.busy = false; expect(b.run(44, () => !!b.sent)).toBe(44); b.run(3); expect(b.sent).toBe(b.who);

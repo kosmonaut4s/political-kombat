@@ -46,7 +46,7 @@ void ltWall( PkWall F, float hole, vec3 base, inout vec3 glow ) {
     if ( n > -0.5 && mod( n, every ) < 0.5 && d > 0.0 && ( F.cell.y + 1.5 ) * F.storey + F.ground < F.top ) glow += base * c * 3.2 * exp( - d * 1.7 ) * ( 1.0 - smoothstep( half2 - 0.4, half2 + 0.3, abs( F.in2.x ) ) );
   }
   // three houses in ten have no light at all, and low or narrow walls have none
-  if ( kind < 0.0 || ledges && kind == 0.0 || eaves < 7.0 || vWall.x < 3.0 || has( ${BLIND} ) ) return;
+  if ( kind < 0.0 || look == ${LOOK.state} && vWall.w <= 1.0 /* has a projection, see BuildingsCyber */ || ledges && kind == 0.0 || eaves < 7.0 || vWall.x < 3.0 || has( ${BLIND} ) ) return;
   // a swell of light runs slowly along the lines
   float line = 0.0, wash = 0.0, run = y;
   if ( kind == 0.0 ) {

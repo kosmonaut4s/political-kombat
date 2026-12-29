@@ -101,6 +101,9 @@ export class Life implements Layer {
   add(c: Chunk) { this.haunts.add(c); pour(this.s, c); }
   remove(key: string) { this.haunts.remove(key); }
 
+  /** Whether somebody small on wheels gets there, see Haunts. */
+  roll(x: number, z: number): number | null { return this.haunts.roll(x, z); }
+
   // --- the other players, see online/Others.ts: everybody sees the creatures of all of them
   private readonly ghosts = new Ghosts();
   /** Where the others are who are near. */
