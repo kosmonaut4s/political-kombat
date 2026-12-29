@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.18.0 – in Arbeit
+
+* **Berlin wird größer:** Die Stadt reicht jetzt bis zum Alexanderplatz mit Fernsehturm, Rotem Rathaus und Nikolaiviertel und im Süden bis zum Checkpoint Charlie. Karte, Minikarte, Verkehr und Flugbahnen sind mitgewachsen
+* **Zwölf neue Läden:** Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel
+* **Ruhe an Gedenkorten:** An der Topographie des Terrors, in der Rosenstraße, am Gedenkort für Peter Fechter und an den Kirchen im neuen Teil leuchtet, wirbt und kämpft niemand
+* **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
+
 ## 0.17.0 – 29. Dezember 2026
 
 * **Der Sieger in 3D:** Vor jedem bewerteten Gebäude schwebt groß das Emoji, das dort gerade vorn liegt, mit einer eigenen Lichtshow in seinen Farben. Überholt ein anderes, wechselt die Figur für alle

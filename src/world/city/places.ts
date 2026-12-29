@@ -31,9 +31,11 @@ export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 3
 export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** Roofs of the official data in whose place we have models of our own: the middle of each. */
 export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
-/** Churches and two more memorials: nobody shines, advertises, is loud or fights within `r` metres. The New Guard House, the memorial of the burning of the books, both domes and their churches, St. Hedwig, Friedrichswerder and the cathedral. */
+/** Churches and two more memorials: nobody shines, advertises, is loud or fights within `r` metres. The New Guard House, the memorial of the burning of the books, both domes and their churches, St. Hedwig, Friedrichswerder and the cathedral; then the exhibition on the terror of the National Socialists with the rest of the wall, the place where Peter Fechter died, the memorial in Rosenstraße, and the churches in the east and the south. */
 export const STILL: readonly { x: number; z: number; r: number }[] = [
   { x: 1132, z: 152, r: 44 }, { x: 1020, z: 300, r: 30 }, { x: 893, z: 533, r: 38 }, { x: 911, z: 718, r: 38 }, { x: 1082, z: 386, r: 34 }, { x: 1261, z: 375, r: 36 }, { x: 1505, z: 26, r: 75 },
+  { x: 331, z: 1386, r: 140 }, { x: 1234, z: 1309, r: 30 }, { x: 1668, z: -275, r: 34 },
+  { x: 1931, z: -130, r: 50 }, { x: 1942, z: 286, r: 42 }, { x: 2315, z: 270, r: 36 }, { x: 2293, z: 114, r: 38 }, { x: 56, z: 1545, r: 30 }, { x: 1070, z: 1721, r: 26 }, { x: 1836, z: 1677, r: 34 }, { x: 2424, z: 1657, r: 32 }, { x: 2460, z: 1402, r: 30 },
 ];
 /** Metres to the nearest of them, less than 0 inside. */
 export const toStill = (x: number, z: number): number => STILL.reduce((d, s) => Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r), Infinity);
@@ -51,6 +53,11 @@ export const BOARDS: readonly { id: string; x: number; z: number; turn: number; 
   { id: 'museumsinsel', x: 1366, z: 88, turn: 0, title: 'Museumsinsel', text: 'Fünf Museen auf einer Insel, seit 1999 Welterbe. Saniert wird voraussichtlich, bis auch die Baugerüste ausgestellt werden.' },
   { id: 'bebelplatz', calm: true, x: 1008, z: 285, turn: Math.PI, title: 'Bebelplatz', text: 'Hier verbrannten Nationalsozialisten am 10. Mai 1933 die Bücher verfemter Autorinnen und Autoren. Unter einer Glasplatte erinnern leere Regale daran, geschaffen von Micha Ullman.' },
   { id: 'wache', calm: true, x: 1124, z: 180, turn: 0, title: 'Neue Wache', text: 'Erbaut von Karl Friedrich Schinkel, seit 1993 zentrale Gedenkstätte für die Opfer von Krieg und Gewaltherrschaft. In der Mitte steht die Skulptur Mutter mit totem Sohn nach Käthe Kollwitz.' },
+  { id: 'fernsehturm', x: 1990, z: -64, turn: -0.79, title: 'Berliner Fernsehturm', text: '368 Meter hoch und seit 1969 das höchste Bauwerk Deutschlands. Von oben sieht man ganz Berlin, außer man hat reserviert. Dann ist Nebel.' },
+  { id: 'rathaus', x: 1953, z: 43, turn: -2.39, title: 'Rotes Rathaus', text: 'Erbaut von 1861 bis 1869. Rot wegen der Ziegel, nicht wegen der Zahlen. Bei den Zahlen gibt es keinen Zusammenhang, sagt die Verwaltung.' },
+  { id: 'alexanderplatz', x: 2322, z: -302, turn: 0.94, title: 'Alexanderplatz', text: 'Seit 1805 nach Zar Alexander I. benannt. Hier verabreden sich alle, die sich danach trotzdem nicht finden.' },
+  { id: 'checkpoint', x: 762.6, z: 1285, turn: -Math.PI / 2, title: 'Checkpoint Charlie', text: 'Von 1961 bis 1990 Grenzübergang zwischen Ost und West. Heute kontrolliert hier nur noch die Schlange vor dem Souvenirladen.' },
+  { id: 'topographie', calm: true, x: 235, z: 1319, turn: Math.PI, title: 'Topographie des Terrors', text: 'Hier standen zwischen 1933 und 1945 die Zentralen der Geheimen Staatspolizei und der SS, von 1939 an auch das Reichssicherheitshauptamt. Eine Ausstellung dokumentiert ihre Verbrechen.' },
 ];
 /** Half the width and depth of a board, and its height. */
 export const BOARD = { w: 0.42, d: 0.08, h: 2.15 };

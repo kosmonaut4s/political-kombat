@@ -2,6 +2,7 @@ import { createHashRouter, createMemoryRouter, Navigate, replace, type RouteObje
 import { ArenaSelect } from '@/screens/ArenaSelect';
 import { CharacterSelect } from '@/screens/CharacterSelect';
 import { CreditsScreen } from '@/screens/CreditsScreen';
+import { NewsScreen } from '@/screens/NewsScreen';
 import { FightScreen } from '@/screens/FightScreen';
 import { MainMenu } from '@/screens/MainMenu';
 import { ModeScreen } from '@/screens/ModeScreen';
@@ -54,6 +55,7 @@ const routes: RouteObject[] = [{
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/profil', element: <ProfileScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
+    { path: '/neues', element: <NewsScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },
     { path: '/admin', element: <AdminScreen /> },
     { path: '*', element: <Navigate to="/" replace /> },

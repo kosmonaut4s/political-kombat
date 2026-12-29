@@ -189,7 +189,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
     const h = b[s]; let e = s, sum = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (; e < count && b[e] === h; e++) { const x = pos[e * 3] / WIDE, z = pos[e * 3 + 2] / WIDE; sum += level(x, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const x = ox + (x0 + x1) / 2, z = oz + (z0 + z1) / 2, base = a.base[h] / 100, top = a.top[h] / 100, foot = Math.max(base, Math.min(top, sum / (e - s)));
-    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, wide: !stillAt(x, z), gone: a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
+    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, wide: !stillAt(x, z), gone: top - foot > 200 /* the television tower, see LandmarksFar */ || a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
     s = e;
   }
   const place: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, turned = new Float32Array(houses.length * 2);

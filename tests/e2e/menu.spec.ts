@@ -160,3 +160,11 @@ test('Berlin stays locked until the story is done, and then Story Mode is its do
   await expect(page.getByTestId('world')).toBeVisible(); expect(await hash()).toBe('#/berlin');
   expect(errors).toEqual([]);
 });
+
+test('the menu says that there is an update until its page has been read', async ({ page }) => {
+  const errors = await open(page); await page.keyboard.press('Enter');
+  const news = page.getByTestId('menu-news'); await expect(news).toContainText('NEU');
+  await news.click(); await expect(page.getByTestId('news')).toContainText('Alexanderplatz');
+  await page.keyboard.press('Escape'); await expect(news).toBeVisible(); await expect(news).not.toContainText('NEU');
+  expect(errors).toEqual([]);
+});

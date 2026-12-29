@@ -46,7 +46,7 @@ describe('the help of the robots', () => {
   it('leads to somebody weak and near first, to files that are left, and through all places before one comes again', () => {
     expect(nextRival([], CITY_START.x, CITY_START.z)!.id).toBe('scholz'); expect(nextRival(RIVALS.map((r) => r.id), 0, 0)).toBeNull();
     expect(nextFile(FILES.slice(1).map((f) => f.id), 0, 0)).toBe(FILES[0]); expect(nextFile(FILES.map((f) => f.id), 0, 0)).toBeNull();
-    const shown: string[] = []; for (let i = 0; i < 7; i++) shown.push(nextPlace(shown, 0, 300)!.id); expect(shown.slice().sort()).toEqual(BOARDS.filter((b) => !b.calm).map((b) => b.id).sort()); expect(nextPlace(shown, 0, 300)).not.toBeNull();
+    const shown: string[] = []; for (let i = 0; i < BOARDS.filter((b) => !b.calm).length; i++) shown.push(nextPlace(shown, 0, 300)!.id); expect(shown.slice().sort()).toEqual(BOARDS.filter((b) => !b.calm).map((b) => b.id).sort()); expect(nextPlace(shown, 0, 300)).not.toBeNull();
     expect(sanitizeGuide({ found: ['tor', 'tor', 'x', 3], shown: 'gate', tips: -1 })).toEqual({ found: ['tor'], shown: [], tips: 0 });
   });
   it.each([...RIVALS, ...FILES])('$id: there is a way from the start', ({ x, z }) => { expect(walk(CITY_START.x, CITY_START.z + 5, x, z)).toBeLessThan(3.01); });

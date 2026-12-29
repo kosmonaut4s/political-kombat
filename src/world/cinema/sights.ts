@@ -47,6 +47,10 @@ export const SIGHTS: Readonly<Record<string, { spot: Spot; scene: CityScene }>> 
   friedrichstrasse: { spot: { x: 647, y: -0.57, z: -48, yaw: 0, tilt: 0 }, scene: upwards('Der Bahnhof Friedrichstraße. Hier fuhr man früher in eine andere Welt. Heute reicht dafür die Umleitung.') },
   gendarmenmarkt: { spot: { x: 934, y: 0.426, z: 625, yaw: Math.PI / 2, tilt: 0 }, scene: upwards('Der Gendarmenmarkt. Links ein Dom, rechts ein Dom, dazwischen Musik. So harmonisch war noch keine Koalition.', 54) },
   museumsinsel: { spot: { x: 1374, y: 1.2, z: 79, yaw: 0, tilt: 0 }, scene: upwards('Die Museumsinsel. Sechstausend Jahre Geschichte, und die Schlange vor der Kasse war von Anfang an dabei.') },
+  fernsehturm: { spot: { x: 1985, y: 1.95, z: -60, yaw: 2.35 + Math.PI, tilt: 0 }, scene: upwards('Der Fernsehturm. Er sendet seit 1969 in alle Richtungen, und bis heute hat niemand die Fernbedienung gefunden.') },
+  rathaus: { spot: { x: 1950, y: 2.05, z: 40, yaw: 0.75 + Math.PI, tilt: 0 }, scene: upwards('Das Rote Rathaus. Hier wird Berlin verwaltet, und Berlin lässt sich das seit Jahren nicht anmerken.') },
+  alexanderplatz: { spot: { x: 2325, y: 2.16, z: -300, yaw: -2.2 + Math.PI, tilt: 0 }, scene: upwards('Der Alexanderplatz. Er wird umgebaut, seit es ihn gibt, und ist damit planmäßig im Verzug.') },
+  checkpoint: { spot: { x: 762, y: 0.752, z: 1285, yaw: 0.1 + Math.PI, tilt: 0 }, scene: upwards('Checkpoint Charlie. Früher brauchte man hier einen Stempel, heute reicht ein Selfie. Den Stempel gibt es um die Ecke.') },
   // eye to eye with the bear, and then what it stands in
   potsdamer: { spot: { x: -165, y: 1.38, z: 1040, yaw: Math.atan2(-165 - BEAR.x, 1040 - BEAR.z), tilt: 0 }, scene: {
     text: ['Einst der verkehrsreichste Platz Europas, heute mit Bär. Er ist achtzig Meter hoch und sucht noch eine Wohnung.'],

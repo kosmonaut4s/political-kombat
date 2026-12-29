@@ -274,7 +274,7 @@ function building({ id, code, name, x, z, parts, kind, step = 0 }) {
       if (holo && tall > 24 && w.width > 13) { const wide = Math.min(w.width * 0.6, 16), hs = Math.min(wide * 1.4, tall * 0.5); post(SIGN.holo, w.x + nx * 0.7, floor + tall * 0.62, w.z + nz * 0.7, wide, hs, 6); holo = rnd() < 0.45; }
     }
     for (const g of outline) solid(keyhole(g), open ? under : Math.min(low, foot) - 1, roofHigh, kind === KIND.memorial ? 2 : 0);
-    if (kind !== KIND.memorial && kind !== KIND.canopy && roofHigh - low > 9 && size > 60) c.far.push({ ring: simple([...outline[0][0], outline[0][0][0]], 1.2).slice(0, -1), low, high: roofHigh, n });
+    if (kind !== KIND.memorial && kind !== KIND.canopy && roofHigh - low > 9 && roofHigh - low < 200 && size > 60) c.far.push({ ring: simple([...outline[0][0], outline[0][0][0]], 1.2).slice(0, -1), low, high: roofHigh, n });
   }
 }
 const lights = [], wanted = [];

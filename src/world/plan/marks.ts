@@ -17,6 +17,11 @@ const OWN: Readonly<Partial<Record<string, { icon: string; x?: number; z?: numbe
   museumsinsel: { x: 1356, z: -20, icon: `M3 7.400h18V10H3z ${PILLARS}` },
   bebelplatz: { x: 1020, z: 300, icon: 'M4 5h16v2H4z M4 11h16v2H4z M4 17h16v2H4z M4 5h1.6v14H4z M18.4 5H20v14h-1.6z' },
   wache: { x: 1132, z: 147, icon: 'M3.4 9.4L12 5l8.6 4.4V21H15v-7H9v7H3.4z' },
+  fernsehturm: { x: 2081, z: -156, icon: 'M11.200 1.6h1.600V8.200a3.300 3.300 0 0 1 .7 6.200L14.600 22H9.400l1.100-7.600a3.300 3.300 0 0 1 .7-6.200z' },
+  rathaus: { x: 2016, z: 125, icon: 'M9.600 21V2.600h4.800V21z M3 9.400h5.400V21H3z M15.600 9.400H21V21h-5.400z' },
+  alexanderplatz: { icon: 'M12 2.400a9.600 9.600 0 1 0 0 19.200a9.600 9.600 0 0 0 0-19.200z M11 6h2v5.600l4 2.400-1 1.700-5-3z' },
+  checkpoint: { icon: 'M3 4h2.400v17H3z M6.400 8.600h5v3.600h-5z M11.400 8.600h4.800v3.600h-4.800z M16.200 8.600H21v3.600h-4.800z' },
+  topographie: { x: 331, z: 1386, icon: 'M3 6h18v2.400H3z M3 11h18v2.400H3z M3 16h18v2.400H3z' },
   memorial: { x: -17, z: 562, icon: 'M3.6 10h4.6v10H3.6z M9.8 6h4.4v14H9.8z M15.8 12h4.6v8h-4.6z' },
 };
 export const MARKS: readonly Mark[] = BOARDS.map(({ id, x, z, title, text, calm }) => { const own = OWN[id]; return { id, x: own?.x ?? x, z: own?.z ?? z, title, text, calm: !!calm, icon: own?.icon ?? 'M12 2.6l7.4 9.4-7.4 9.4L4.6 12z' }; });

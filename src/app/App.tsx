@@ -14,7 +14,7 @@ import { UpdateNotice } from './UpdateNotice';
 import { useT } from '@/hooks/useT';
 
 /** What can be read without a name. */
-const OPEN: ReadonlySet<string> = new Set(['/', '/impressum', '/feedback', '/admin']);
+const OPEN: ReadonlySet<string> = new Set(['/', '/impressum', '/neues', '/feedback', '/admin']);
 
 /** Holds the one canvas of the game; every screen is drawn above it. */
 export function App() {

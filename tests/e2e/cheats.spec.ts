@@ -166,3 +166,13 @@ test('combos: in the story the own figure has every combo there is or those of a
   expect(fights).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('Berlin: the admin finds what is new on the large map and goes there', async ({ page }) => {
+  test.slow(); await login(page);
+  const errors = await open(page, {}, BERLIN), map = page.getByTestId('world-map'); await worldLive(page); await expect(page.getByTestId('cheats-open')).toBeVisible();
+  await page.keyboard.press('KeyM'); await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
+  await map.locator('[data-new=fernsehturm]').dispatchEvent('click'); await expect(page.getByTestId('map-news')).toContainText('Fernsehturm');
+  await page.getByTestId('map-news').getByRole('button', { name: 'Hinspringen' }).click();
+  await expect.poll(async () => { const { x, z } = await world(page); return Math.hypot(x - 1985, z + 60); }, { timeout: 60_000 * SLOW }).toBeLessThan(4);
+  await expect(map).toBeHidden(); expect(errors).toEqual([]);
+});

@@ -20,6 +20,7 @@ import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
 import { fetchConfig, countVisit, type GameConfig } from '@/services/feedback';
 import { useWallet } from '@/store/wallet';
+import { unread } from './NewsScreen';
 import { LOGO_TAPS_NEEDED, nextLogoTapCount } from '@/app/logoTap';
 
 /** Brings the whole 3D library with it, so it comes after the menu. Without it the bar is drawn by the style sheet. */
@@ -59,7 +60,7 @@ function useHeld(on: boolean, ms: number): boolean {
 
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
-  const [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
+  const [fresh] = useState(unread), [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
   /** open for whoever has solved the case, or for everybody when the admin says so */
   const solved = storyDone(useProgress((s) => s.story)) || !!gameConfig?.berlinFree, items = solved ? SOLVED : ITEMS, credits = useWallet((s) => s.credits), nick = useProfile((s) => s.nick);
@@ -170,7 +171,7 @@ export function MainMenu() {
           {solved && <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/story')}>{t('Kapitel der Story')}</button>}
           <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>
           <span className="text-gold tabular-nums" data-testid="menu-credits">{t('{n} Credits', { n: credits })}</span>
-          <span className="tabular-nums">{t('Version')} {__APP_VERSION__}</span>
+          <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper tabular-nums" data-testid="menu-news" onClick={() => void go('/neues')}>{t('Version')} {__APP_VERSION__}: {t('Was ist neu')}{fresh && <b className="ml-1.5 bg-gold px-1 text-ink">{t('NEU')}</b>}</button>
         </footer>
         <HintBar className="menu-hints" />
       </div>

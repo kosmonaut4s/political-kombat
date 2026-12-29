@@ -31,6 +31,11 @@
 .map-place:is(:hover, :focus-visible, [aria-pressed='true']) i::before { scale: 1.18; border-color: #ffd76a; }
 .map-place:focus-visible { outline: none; }
 /* the memorial is a quiet place, here too */
+.map-place[data-new] { z-index: 1; }
+.map-place[data-new] i { filter: drop-shadow(0 0 8px rgb(255 215 106 / 0.8)); }
+.map-place[data-new] i::before { border-color: #ffd76a; background: #4a3300; }
+.map-place[data-new] svg { fill: #ffd76a; }
+.map-place[data-new] span { color: #ffd76a; }
 .map-place[data-calm] i { filter: none; }
 .map-place[data-calm] i::before { rotate: 0deg; width: 28px; height: 28px; background: #26272d; border: 1px solid #8b8d96; }
 .map-place[data-calm] svg { fill: var(--quiet); }

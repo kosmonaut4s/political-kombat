@@ -1,0 +1,26 @@
+/** A place where something is new: where one stands to look at it (a quarter turn looks to +x), and what to try there. The admin gets them on the large map. */
+export interface NewPlace { id: string; x: number; z: number; heading: number; title: string; text: string }
+/** What an update has brought, for the page "Was ist neu". The newest comes first; the whole list is CHANGELOG.md. */
+export interface News { version: string; title: string; points: readonly string[]; places: readonly NewPlace[] }
+
+export const NEWS: readonly News[] = [
+  {
+    version: '0.18.0', title: 'Berlin wird größer',
+    points: [
+      'Berlin reicht jetzt bis zum Alexanderplatz und zum Checkpoint Charlie. Karte und Minikarte sind mitgewachsen.',
+      'Zwölf neue Läden: Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel.',
+    ],
+    places: [
+      { id: 'fernsehturm', x: 1985, z: -60, heading: 2.35, title: 'Fernsehturm', text: 'Steht jetzt wirklich da. Hinlaufen und nach oben sehen.' },
+      { id: 'rathaus', x: 1950, z: 40, heading: 0.75, title: 'Rotes Rathaus', text: 'Neues Viertel: Fassade, Platz davor und Licht ansehen.' },
+      { id: 'alexanderplatz', x: 2325, z: -300, heading: -2.2, title: 'Alexanderplatz', text: 'Neues Viertel: Passen Platz, Häuser und Verkehr?' },
+      { id: 'nikolai', x: 1935, z: 300, heading: 0, title: 'Nikolaiviertel', text: 'Enge Gassen: Kommt man überall durch? An der Kirche bleibt es ruhig.' },
+      { id: 'checkpoint', x: 758, z: 1285, heading: 0.1, title: 'Checkpoint Charlie', text: 'Neues Viertel im Süden: Kreuzung, Läden und Verkehr ansehen.' },
+      { id: 'topographie', x: 235, z: 1316, heading: 0.6, title: 'Topographie des Terrors', text: 'Ein Gedenkort: Ist es dort wirklich ruhig, ohne Neon und Musik?' },
+    ],
+  },
+  { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },
+  { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Kämpfe der anderen sehen und zuschauen.'], places: [] },
+];
+/** The places of the newest update, for the map of the admin. */
+export const NEW_PLACES = NEWS[0].places;
