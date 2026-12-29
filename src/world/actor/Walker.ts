@@ -7,6 +7,8 @@ import { createFighter } from '@/game/combat/sim';
 import { JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterState } from '@/game/combat/types';
 import type { FighterView } from '@/game/rendering/FighterView';
+import { Dress } from './Dress';
+import type { Worn } from './wear';
 
 /** Where somebody is in this picture. `y` are the feet, `floor` what is below them. */
 export interface Placed { x: number; y: number; z: number; floor: number; heading: number; /** metres a second */ speed: number; rise: number; grounded: boolean; /** wants to run */ hurry?: boolean }
@@ -55,6 +57,10 @@ export class Walker {
   home() { this.view.addTo(this.lift); }
   addTo(o: Object3D): this { o.add(this.lift); return this; }
 
+  private clothes: Dress | null = null;
+  /** Puts the things from the shop on, in place of those from before. */
+  wear(worn: Worn): this { this.clothes?.dispose(); this.clothes = Object.keys(worn).length ? new Dress(this.view, worn) : null; return this; }
+
   private gait(dt: number, { speed, hurry }: Placed): string | null {
     const { clip, was } = this;
     this.stood = speed < STILL ? this.stood + dt : 0;
@@ -82,6 +88,7 @@ export class Walker {
   /** `act`: what it does instead of standing or walking; `calm`: and nobody is angry about it. */
   update(dt: number, time: number, p: Placed, visible: boolean, act: Play | null = null, calm = !act) {
     const { view: v, xf, state: f, lift } = this, high = p.grounded ? 0 : Math.max(0, p.y - p.floor), { stature } = v.body.anim;
+    this.clothes?.update(time);
     f.y = high; f.vy = p.grounded ? 0 : p.rise / 60; f.dir = p.speed > 1 ? 1 : 0;
     if (p.grounded) { f.state = 'IDLE'; f.sf = 0; } else { if (f.state !== 'JUMPING') { f.state = 'JUMPING'; f.sf = JUMP_SQUAT + 1; } f.sf += dt * 60; }
 
@@ -103,5 +110,5 @@ export class Walker {
     lift.position.y += this.lifted = p.y - high;
   }
 
-  dispose() { this.view.dispose(); this.lift.removeFromParent(); }
+  dispose() { this.clothes?.dispose(); this.clothes = null; this.view.dispose(); this.lift.removeFromParent(); }
 }

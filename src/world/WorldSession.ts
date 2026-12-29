@@ -9,7 +9,9 @@ import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
+import type { Play } from '@/game/animation/Animator';
 import { Walker } from './actor/Walker';
+import type { Worn } from './actor/wear';
 import { WorldCamera } from './camera/WorldCamera';
 import { chunkOf, keyOf, type Thing } from './core/chunk';
 import { fly, land, standing } from './core/fly';
@@ -216,11 +218,18 @@ export class WorldSession {
     if (wanted()) await this.gr.upload(v.model.textures);
     if (!wanted()) { v.dispose(); return false; }
     const old = this.walker;
-    this.figure(false); this.walker = new Walker(v).addTo(this.view.world);
+    this.figure(false); this.walker = new Walker(v).wear(this.worn).addTo(this.view.world);
     // the city only looks for new figures to light when it sees another number of them than before
     this.advance(0); old.dispose(); pruneModels([]);
     return true;
   }
+  private worn: Worn = {};
+  /** The things from the shop that the player has on. */
+  wear(worn: Worn) { this.worn = worn; this.walker.wear(worn); }
+  private mime: { clip: string; t: number; seconds: number } | null = null;
+  /** The player waves, dances and so on, until they go on or it is over. */
+  emote(clip: string, seconds: number) { this.mime = { clip, t: 0, seconds }; }
+  get gesture(): Play | null { return this.mime && { clip: this.mime.clip, frame: this.mime.t * 60 }; }
   get seated(): Seat | null { return this.seat?.kind ?? null; }
   /** Sits down on a bench, or gets on something. */
   sit({ kind, x, y, z, turn }: Place): boolean {
@@ -327,7 +336,8 @@ export class WorldSession {
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
     if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25), !!this.seat || undefined);
+    if (this.mime && ((this.mime.t += dt) > this.mime.seconds || speed > 0.25 || !m.grounded || this.seat || this.brawl?.active)) this.mime = null;
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
     if (this.seat && this.seat.kind !== 'bench') this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o));
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
