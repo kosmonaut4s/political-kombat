@@ -62,9 +62,6 @@ export class Walker {
     lift.position.copy(SPOT.set(p.x, 0, p.z)).sub(SPOT.applyQuaternion(lift.quaternion));
   }
 
-  /** Somebody has hit it: the body gives way. */
-  jolt() { this.pitch = -0.3; }
-
   /** `act`: what it does instead of standing or walking. */
   update(dt: number, time: number, p: Placed, visible: boolean, act: Play | null = null) {
     const { view: v, xf, state: f, lift } = this, high = p.grounded ? 0 : Math.max(0, p.y - p.floor), { stature } = v.body.anim;

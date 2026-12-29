@@ -4,6 +4,7 @@ import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
 import { Steps } from '@/game/cinematic/Steps';
 import { pruneModels } from '@/game/engine/assets';
+import type { KeyMap, PadMap } from '@/game/input/actions';
 import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { PostParams } from '@/game/rendering/PostPipeline';
@@ -57,6 +58,8 @@ export interface WorldOptions {
   source: Source;
   view(gr: GameRenderer): View;
   start: { x: number; z: number; heading: number };
+  /** the buttons of the fight, for those in the street */
+  controls?: { keys: KeyMap; pad: PadMap };
   /** what the mouse and the fingers are used on */
   area: HTMLElement;
   onThing(t: Thing | Near | null): void;
@@ -144,7 +147,7 @@ export class WorldSession {
 
   /** Nothing is drawn before this: until then the picture may still belong to somebody else. */
   start() {
-    this.input = new WorldInput(this.o.area); this.input.onCommand = (c) => this.command(c);
+    this.input = new WorldInput(this.o.area, this.o.controls?.keys, this.o.controls?.pad); this.input.onCommand = (c) => this.command(c);
     this.picture(0, 0); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
@@ -188,8 +191,7 @@ export class WorldSession {
     this.advance(0); old.dispose(); pruneModels([]);
     return true;
   }
-  /** The own figure has been hit. */
-  jolt() { this.walker.jolt(); }
+  cover(finger: number) { this.input?.cover(finger); }
   climb(up: number, finger: number) { this.input?.climb(up, finger); }
   stats() { return this.gr.frameStats(); }
   hurry() { this.input?.toggleRun(); }
@@ -198,7 +200,7 @@ export class WorldSession {
   quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; }
 
   private command(c: Exclude<Command, 'jump'>) {
-    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike') { if (!this.cheats.fly && !this.cab?.aboard && !this.cab?.film) this.brawl?.strike(); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.cab?.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
   private step(input: WorldInput) {
@@ -224,7 +226,9 @@ export class WorldSession {
   advance(dt: number) {
     const { input } = this;
     if (!input) return;
+    const { brawl } = this; input.fighting = !!brawl?.active;
     const turned = input.poll(dt);
+    if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.cab?.aboard && !this.cab?.film;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
     // a device that is far too slow loses time instead of falling further and further behind
@@ -250,7 +254,7 @@ export class WorldSession {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), below = floor(ground, x, y, z) ?? y;
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body && !this.cab?.aboard, this.brawl?.act);
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body && !this.cab?.aboard, this.brawl?.act(speed < 0.25));
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);

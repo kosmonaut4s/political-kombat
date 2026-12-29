@@ -111,6 +111,8 @@ Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei T
 
 ## Kampfstile und Kombos
 
+Der Kampf mitten auf der Straße (`world/fight/Brawl.ts`) läuft ohne die Simulation des Duells, nimmt aber deren Daten: Angriffe, Trefferbilder und Kombos kommen aus `FighterDef`, die Regel für die nächste Taste steht in `world/fight/moves.ts`. Passanten zeigen die Bewegungen aus `blows.bin`. Spezialangriffe, Griffe und Ultimates gibt es dort nicht.
+
 Die eigene Story-Figur kämpft in einem Stil (`characters/styles.ts`). „Alle Kombos“ enthält jede Tastenfolge des Spiels einmal. Jeder andere Stil ist genau das, was eine der fünfzehn Figuren kann: Spezialangriffe, Konter, Kombos und Ultimate. Körper, Werte und Schlusswort bleiben die eigenen. Gewählt wird der Stil vor einem Straßenkampf und im Feld der Admin-Cheats; `store/style.ts` merkt ihn sich auf dem Gerät. Er gilt überall, wo die Story-Figur kämpft, ein laufender Kampf behält seinen.
 
 `core/ComboPlayer.ts` führt eine Kombo vor. Er drückt Knöpfe wie ein Mensch: geht heran und gibt den nächsten Knopf, sobald der Schlag davor getroffen hat. Er liest nur den Zustand des Kampfes, darum bringen ihn Zeitlupe und Trefferpausen nicht aus dem Takt. Beginnt eine Kombo mit einem Konter, braucht er einen Gegner, der zuschlägt. `FightSession.script` gibt ihm die Knöpfe der Person vor dem Gerät und danach wieder her, nie in einem Online-Kampf.

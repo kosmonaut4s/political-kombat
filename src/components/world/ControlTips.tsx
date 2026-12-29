@@ -37,7 +37,7 @@ export function ControlTips({ world, device, maps, open }: Props) {
     const { mover: m, camera: c } = world, from = { x: m.x, z: m.z, view: c.perspective }; let { yaw } = c, turned = 0;
     const n = window.setInterval(() => {
       turned += Math.abs(Math.atan2(Math.sin(c.yaw - yaw), Math.cos(c.yaw - yaw))); yaw = c.yaw;
-      const done = id === 'walk' ? Math.hypot(m.x - from.x, m.z - from.z) > WALKED : id === 'look' ? turned > LOOKED : id === 'run' ? Math.hypot(m.vx, m.vz) > RUNS : id === 'jump' ? !m.grounded && m.vy > 0 : id === 'strike' ? !!world.brawl?.act : id === 'view' ? c.perspective !== from.view : false;
+      const done = id === 'walk' ? Math.hypot(m.x - from.x, m.z - from.z) > WALKED : id === 'look' ? turned > LOOKED : id === 'run' ? Math.hypot(m.vx, m.vz) > RUNS : id === 'jump' ? !m.grounded && m.vy > 0 : id === 'strike' ? !!world.brawl?.act(false) : id === 'view' ? c.perspective !== from.view : false;
       if (done) setTicked(true);
     }, 60);
     return () => clearInterval(n);

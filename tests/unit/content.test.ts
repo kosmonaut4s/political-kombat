@@ -146,7 +146,7 @@ describe('assets', () => {
     expect(files.filter((f) => f.endsWith('.glb') && !peopleAsset(f)).sort()).toEqual([...ROSTER.map((c) => c.model), ...HEROES.map((h) => heroConfig(h).model), ...avatarModels, 'assets/characters/hands.glb'].sort());
   });
   it('has everybody of the city, and their moves as long as the game takes them for', () => {
-    expect(files.filter(peopleAsset).sort()).toEqual(['LICENSE.txt', 'moves_f.bin', 'moves_m.bin', ...CAST.map((p) => `${p.id}.glb`)].map((f) => `assets/people/${f}`).sort());
+    expect(files.filter(peopleAsset).sort()).toEqual(['LICENSE.txt', 'blows.bin', 'moves_f.bin', 'moves_m.bin', ...CAST.map((p) => `${p.id}.glb`)].map((f) => `assets/people/${f}`).sort());
     // a rotation of four numbers for every bone and the place of the hips, two bytes each
     for (const sex of ['f', 'm'] as const) expect(bytes(`assets/people/moves_${sex}.bin`).length, sex).toBe(CLIPS.reduce((s, c) => s + MOVES[sex][c].frames, 0) * (BONES.length * 8 + 6));
   });

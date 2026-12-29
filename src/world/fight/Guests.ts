@@ -9,6 +9,7 @@ import { Rng } from '@/utils/random';
 import { Walker } from '../actor/Walker';
 import type { Crowd, Person } from '../people/crowd';
 import type { Extra } from '../WorldSession';
+import { playOf } from './moves';
 import { warm } from './Rivals';
 
 /** How many of the fantastic figures walk through the streets at once: each has a body like a fighter. */
@@ -16,7 +17,7 @@ const MOST: Record<QualityId, number> = { LOW: 0, MEDIUM: 1, HIGH: 2, ULTRA: 3 }
 /** Seconds until the first one, between two looks, and until a figure that did not arrive is asked for again. */
 const FIRST = 6, LOOK = 0.5, AGAIN = 30;
 
-interface Slot { hero: number; walker: Walker; awake: boolean; who: Person | null; own: number; /** seconds they lie on the ground, and that a blow of theirs lasts */ down: number; blow: number }
+interface Slot { hero: number; walker: Walker; awake: boolean; who: Person | null; own: number }
 
 /** Dragon, bear, cyborg and the rest of HEROES as passers-by: they go where somebody of the crowd goes. */
 export class Guests implements Extra {
@@ -32,10 +33,8 @@ export class Guests implements Extra {
       const p = s.who, lift = s.walker.view.group.parent!;
       if (p && (p.own !== s.own || p.guest !== s.hero || !p.there)) s.who = null;
       lift.visible = !!s.who && s.awake && s.who.there > 0.5; if (!s.who || !lift.visible) continue;
-      const { x: px, y, z: pz, heading, speed, tilt, clip } = s.who;
-      s.down = tilt > 0 ? s.down + dt : 0; s.blow = clip === 'punch' ? s.blow + dt : 0;
-      const act = s.down ? { clip: 'fallen', frame: s.down * 60 } : s.blow ? { clip: 'cross', frame: s.blow * 60, attack: { s: 15, a: 3, r: 12, T: 30 } } : null;
-      s.walker.update(dt, this.time, { x: px, y, z: pz, floor: y, heading, speed, rise: 0, grounded: true }, true, act);
+      const { x: px, y, z: pz, heading, speed, clip, at } = s.who;
+      s.walker.update(dt, this.time, { x: px, y, z: pz, floor: y, heading, speed, rise: 0, grounded: true }, true, playOf(clip, at));
     }
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children; this.children = length;
@@ -57,7 +56,7 @@ export class Guests implements Extra {
       const c = heroConfig(HEROES[hero]), v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality);
       if (!this.gone) await gr.upload(v.model.textures);
       if (this.gone) { v.dispose(); return; }
-      const s: Slot = { hero, walker: new Walker(v).addTo(root), awake: false, who: null, own: -1, down: 0, blow: 0 }, lift = v.group.parent!; lift.visible = false; this.slots.push(s);
+      const s: Slot = { hero, walker: new Walker(v).addTo(root), awake: false, who: null, own: -1 }, lift = v.group.parent!; lift.visible = false; this.slots.push(s);
       // the city puts its light on a figure with the next picture, and only then it is known what the graphics chip has to get ready
       await new Promise((yes) => requestAnimationFrame(() => requestAnimationFrame(yes)));
       if (this.slots.includes(s)) await warm(gr, lift);

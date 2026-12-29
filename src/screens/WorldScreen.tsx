@@ -21,7 +21,11 @@ import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
 import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName } from '@/game/characters/roster';
-import { avatarConfig, STORY_HERO, STREET_FOE } from '@/game/characters/storyAvatar';
+import { buildFighterDef } from '@/game/characters/derive';
+import { avatarConfig, STORY_HERO, STREET_FOE, type StoryAvatar } from '@/game/characters/storyAvatar';
+import { styled } from '@/game/characters/styles';
+import type { FighterDef } from '@/game/combat/types';
+import { type Action, keyName, padName } from '@/game/input/actions';
 import type { CharacterConfig } from '@/game/characters/types';
 import { fetchAhead } from '@/game/engine/assets';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -39,6 +43,7 @@ import { STORY_PICK } from '@/store/run';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { useStoryAvatar } from '@/store/storyAvatar';
+import { useStyle } from '@/store/style';
 import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
@@ -64,9 +69,13 @@ import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
-  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['F / Klick', 'Schlagen'], ['V', 'Perspektive'], ['M', 'Karte'], ['Esc', 'Menü']],
-  gamepad: [['L', 'Gehen'], ['R', 'Umsehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['B / ○', 'Schlagen'], ['Y / △', 'Perspektive'], ['View / Share', 'Karte'], ['Start', 'Menü']],
+  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['F / Klick', 'Schlagen'], ['J K U I', 'Kombos'], ['L', 'Blocken'], ['V', 'Perspektive'], ['M', 'Karte'], ['Esc', 'Menü']],
+  gamepad: [['L', 'Gehen'], ['R', 'Umsehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['B / ○', 'Schlagen'], ['X Y A B', 'Kombos'], ['RT', 'Blocken'], ['Y / △', 'Perspektive'], ['View / Share', 'Karte'], ['Start', 'Menü']],
 } as const;
+/** what the buttons of a fight are called */
+const FIGHT = { keyboard: (a: Action) => useSettings.getState().controls.keys[0][a].slice(0, 1).map(keyName), gamepad: (a: Action) => useSettings.getState().controls.pad[a].slice(0, 1).map((b) => padName(b).split(' ')[0]) } as const;
+/** those of a fight are the ones the player has chosen */
+const mine = (device: keyof typeof FIGHT, k: readonly [string, string]): readonly [string, string] => { const of = k[1] === 'Kombos' ? (['lp', 'hp', 'lk', 'hk'] as const) : k[1] === 'Blocken' ? (['block'] as const) : null; return of ? [of.flatMap((a) => FIGHT[device](a)).join(' '), k[1]] : k; };
 /** instead of jumping, for whoever flies */
 const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [['A / ✕', 'Steigen'], ['B / ○', 'Sinken']] } as const;
 /** two buttons fit next to each other on a phone that is held upright */
@@ -174,7 +183,7 @@ export function WorldScreen() {
         // without a plan the world is there all the same, only without maps
         if (place.plan) void place.plan().then((p) => Atlas.open(p, () => !gone)).then((a) => { if (gone) a?.dispose(); else setAtlas(plan = a); }).catch(() => { noMap = true; if (!gone) { setMaps(false); show(false); } });
         const s: WorldSession = await WorldSession.open(gr, {
-          hero, ...place, area: area.current!,
+          hero, ...place, area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
           near: () => {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
@@ -237,13 +246,15 @@ export function WorldScreen() {
           },
         }, Date.now()));
         if (folk) {
+          let fighter: { avatar: StoryAvatar; style: string; def: FighterDef } | null = null;
           s.extras.push(guests = new Guests(gr, s.view.world, folk.crowd, () => useStoryAvatar.getState().avatar.hero, Date.now())); people.onAway = () => guests?.away();
           s.extras.push(s.brawl = new Brawl(s, folk.crowd, {
             busy: () => covered.current || s.cheats.fly || !!s.view.life?.taxi.aboard, shows: (p) => folk.shows(p), sound: (id, gain = 1) => audio.play(id, { gain }), hushed: () => setNote(CALM_TEXT),
             // whoever is tired still fights, only for nothing
             won: (tough) => { const e = useEnergy.getState(), pays = e.has(ENERGY.street), n = pays ? useWallet.getState().brawl(true, tough) : 0; if (pays) e.use(ENERGY.street); setNote(pays ? tr('Umgehauen! +{n} Credits', { n }) : 'Umgehauen! Ohne Energie gibt es keine Credits.'); },
             lost: () => { const n = useWallet.getState().brawl(false, false); audio.play('ooh'); setNote(tr('Du liegst. {n} Credits', { n })); },
-            hurt: () => { s.jolt(); if (useSettings.getState().controls.vibration) navigator.vibrate?.(60); },
+            fighter: () => { const { avatar } = useStoryAvatar.getState(), { style } = useStyle.getState(); if (fighter?.avatar !== avatar || fighter.style !== style) fighter = { avatar, style, def: buildFighterDef(styled(avatarConfig(avatar), style)) }; return fighter.def; },
+            hurt: () => { if (useSettings.getState().controls.vibration) navigator.vibrate?.(60); },
           }, Date.now()));
         }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s);
@@ -381,7 +392,7 @@ export function WorldScreen() {
         {touch ? (
           <WorldTouch world={ready} flies={flies} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
-          <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : maps || k[1] !== 'Karte' ? [k] : []))} />
+          <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}

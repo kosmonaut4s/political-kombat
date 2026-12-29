@@ -8,7 +8,7 @@ import { lines, umbrella } from '@/world/view/city/PeopleLook';
 
 const DIR = 'public/assets/people/', N = BONES.length, MOMENT = N * 4 + 3, SEXES = ['f', 'm'] as const;
 type Sex = (typeof SEXES)[number];
-const file = (sex: Sex) => { const b = readFileSync(`${DIR}moves_${sex}.bin`); return new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const file = (name: string) => { const b = readFileSync(`${DIR}${name}.bin`); return new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 function run<T>(work: Generator<void, T>): T { let r = work.next(); while (!r.done) r = work.next(); return r.value; }
 
 /** The skeleton of a model file, made without the loader, which wants a browser for its pictures. */
@@ -27,7 +27,7 @@ const moved = new Vector3(), other = new Vector3();
 const far = (a: Matrix4, b: Matrix4, p: Vector3) => moved.copy(p).applyMatrix4(a).distanceTo(other.copy(p).applyMatrix4(b));
 
 const bodies = {} as Record<Sex, { bones: Skeleton; rig: Rig; list: Int16Array; motion: Motion }>;
-beforeAll(() => { for (const sex of SEXES) { const bones = skeleton(`${sex}1`), rig = rigOf(bones), list = file(sex); bodies[sex] = { bones, rig, list, motion: run(bake(sex, rig, list)) }; } });
+beforeAll(() => { for (const sex of SEXES) { const bones = skeleton(`${sex}1`), rig = rigOf(bones), list = file(`moves_${sex}`); bodies[sex] = { bones, rig, list, motion: run(bake(sex, rig, list, file('blows'))) }; } });
 
 describe('the movements of the people', () => {
   it('are the same in the table as with the bones of three.js', () => {
@@ -71,7 +71,17 @@ describe('the movements of the people', () => {
     }
   });
   it('are worked out once for everybody with the same bones', () => { for (const { id, sex } of CAST) expect(alike(bodies[sex].rig, rigOf(skeleton(id))), id).toBe(true); expect(alike(bodies.f.rig, bodies.m.rig)).toBe(false); });
-  it('refuse a file that belongs to something else', () => { expect(() => run(bake('f', bodies.f.rig, bodies.f.list.subarray(1)))).toThrow('Bewegungen'); expect(() => rigOf(new Skeleton([new Bone()]))).toThrow('Knochen'); });
+  it('fight like the fighters: the fist and the foot go out, the feet stay on the ground, and whoever falls lies', () => {
+    const joint = (sex: Sex, clip: Clip, i: number, name: (typeof BONES)[number]) => { const b = BONES.indexOf(name); return new Vector3().setFromMatrixPosition(new Matrix4().copy(bodies[sex].bones.boneInverses[b]).invert()).applyMatrix4(found(bodies[sex].motion, MOVES[sex][clip].first + i, b)); };
+    for (const sex of SEXES) {
+      expect(joint(sex, 'jab', 6, 'L Hand').z, 'jab').toBeGreaterThan(0.5); expect(joint(sex, 'jab', 6, 'L Hand').y).toBeGreaterThan(1.15); expect(joint(sex, 'cross', 7, 'R Hand').z, 'cross').toBeGreaterThan(0.5);
+      expect(joint(sex, 'roundhouse', 15, 'R Foot').y, 'roundhouse').toBeGreaterThan(1); expect(joint(sex, 'frontkick', 9, 'L Foot').y + joint(sex, 'frontkick', 9, 'R Foot').y, 'front kick').toBeGreaterThan(0.75);
+      const shut = (s: 'L' | 'R') => joint(sex, 'guard', 0, `${s} Finger21`).distanceTo(joint(sex, 'guard', 0, `${s} Hand`)); expect(Math.abs(shut('L') - shut('R')), 'both hands are fists').toBeLessThan(0.02);
+      for (const clip of ['guard', 'jab', 'blockStand', 'hitHigh', 'hitHeavy'] as Clip[]) for (let i = 0; i < MOVES[sex][clip].frames; i += 4) { const low = Math.min(joint(sex, clip, i, 'L Toe0').y, joint(sex, clip, i, 'R Toe0').y); expect(low, `${sex} ${clip} ${i}`).toBeGreaterThan(-0.03); expect(low, `${sex} ${clip} ${i}`).toBeLessThan(0.12); }
+      const end = MOVES[sex].fall.frames - 1; for (const b of ['Pelvis', 'Head'] as const) { expect(joint(sex, 'fall', end, b).y, `${b} lies`).toBeLessThan(0.4); expect(joint(sex, 'rise', 0, b).distanceTo(joint(sex, 'fall', end, b))).toBeLessThan(0.05); } expect(joint(sex, 'rise', MOVES[sex].rise.frames - 1, 'Head').y, 'stands again').toBeGreaterThan(1.35);
+    }
+  });
+  it('refuse a file that belongs to something else', () => { expect(() => run(bake('f', bodies.f.rig, bodies.f.list.subarray(1), file('blows')))).toThrow('Bewegungen'); expect(() => rigOf(new Skeleton([new Bone()]))).toThrow('Knochen'); });
   it('have parents that come before their children', () => { PARENT.forEach((p, i) => expect(p).toBeLessThan(i)); });
 });
 

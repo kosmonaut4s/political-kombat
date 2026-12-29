@@ -38,3 +38,5 @@ blender --background --factory-startup --python tools/people/check.py -- numbers
 ```
 
 Ändern sich die Bewegungen, gehören Sekunden und Meter aus `<arbeit>/moves_*.json` nach `src/world/people/cast.ts`. `check.py` liest nur die fertigen Dateien und rechnet wie das Spiel: Füße am Boden, Gang ohne Rutschen, Übergang ohne Ruck. Mit `picture` statt `numbers` zeichnet es jede Person in jeder Bewegung.
+
+`node tools/people/blows.mjs` rechnet Schläge, Deckung, Treffer, Sturz und Aufstehen aus den Bewegungen des Kampfes nach `public/assets/people/blows.bin`. Nötig, sobald sich `combat/baseMoves.ts` oder eine dieser Bewegungen ändert; Namen und Bilder stehen in `src/world/people/blows.ts`.

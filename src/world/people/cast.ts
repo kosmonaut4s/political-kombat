@@ -1,3 +1,5 @@
+import { BLOW_RATE, type BlowClip, BLOWS } from './blows';
+
 /** The people of the city, made by `tools/people` from the free Microsoft Rocketbox library. Knows nothing of pictures. */
 export interface Avatar { id: string; sex: 'f' | 'm'; /** metres; everybody of one sex has the same bones and so the same height, hair and hats come on top */ height: number; /** how often somebody like that is met, next to the others */ share: number }
 /** The order counts: low levels only take the first ones. */
@@ -11,9 +13,8 @@ export const CAST: readonly Avatar[] = [
   { id: 'm7', sex: 'm', height: 1.82, share: 0.3 },
 ];
 export const CLIPS = ['walk', 'stroll', 'hurry', 'run', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'phone', 'text', 'photo', 'cheer', 'clap', 'dance', 'drink', 'umbrella'] as const;
-/** Worked out from standing when the table is made, not in the files: fists up, and a blow with the right one. */
-export const MADE = { guard: { seconds: 1, metres: 0, frames: 21 }, punch: { seconds: 0.5, metres: 0, frames: 13 } } as const;
-export type Clip = (typeof CLIPS)[number] | keyof typeof MADE;
+/** Those of a fight have a file of their own, see blows.ts. */
+export type Clip = (typeof CLIPS)[number] | BlowClip;
 
 /** The bones in the order of the skin, the same for everybody; in the files `Bip01 ` stands before the names. PARENT: the place of the one it hangs on in this list, always further ahead. The hips hang on nothing. */
 export const BONES = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L Clavicle', 'L UpperArm', 'L Forearm', 'L Hand', 'L Finger0', 'L Finger01', 'L Finger1', 'L Finger11', 'L Finger2', 'L Finger21', 'R Clavicle', 'R UpperArm', 'R Forearm', 'R Hand', 'R Finger0', 'R Finger01', 'R Finger1', 'R Finger11', 'R Finger2', 'R Finger21', 'L Thigh', 'L Calf', 'L Foot', 'L Toe0', 'R Thigh', 'R Calf', 'R Foot', 'R Toe0'] as const;
@@ -33,6 +34,6 @@ export const MOVES: Record<'f' | 'm', Record<Clip, Move>> = {
 function moves(list: readonly (readonly [seconds: number, metres: number])[]): Record<Clip, Move> {
   let first = 0;
   const out = Object.fromEntries(CLIPS.map((c, i) => { const [seconds, metres] = list[i], frames = Math.round(seconds * RATE) + 1, m = { seconds, metres, first, frames }; first += frames; return [c, m]; })) as Record<Clip, Move>;
-  for (const c of ['guard', 'punch'] as const) { out[c] = { ...MADE[c], first }; first += MADE[c].frames; }
+  for (const c of Object.keys(BLOWS) as BlowClip[]) { const frames = BLOWS[c]; out[c] = { seconds: (frames - 1) / BLOW_RATE, metres: 0, first, frames }; first += frames; }
   return out;
 }

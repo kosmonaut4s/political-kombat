@@ -9,7 +9,7 @@ const THIN_GLSL = /* glsl */`void thin( float there ) { if ( there < 0.995 && th
 /** Light that is laid over what is behind it, and how much of that it takes away: a shadow and a glow in one go. */
 const OVER = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
-/** Four numbers each: place and heading; two moments of the table, how far between them, and how much this counts next to what they did before; the same for that, and how much of them is there; light of the umbrella and of the telephone; own number, how far they lie on the ground, size, and what is special about them (see styleOf in People.ts). */
+/** Four numbers each: place and heading; two moments of the table, how far between them, and how much this counts next to what they did before; the same for that, and how much of them is there; light of the umbrella and of the telephone; own number, nothing, size, and what is special about them (see styleOf in People.ts). */
 export const BODY = ['iAt', 'iNow', 'iWas', 'iLamp', 'iOwn'] as const;
 
 /**
@@ -46,7 +46,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
       void main() {
         mat3x4 m = between( iNow.xyz ); if ( iNow.w < 0.999 ) m = m * iNow.w + between( iWas.xyz ) * ( 1.0 - iNow.w );
         vec3 p = vec4( position, 1.0 ) * m, n = vec4( normal, 0.0 ) * m; float c = cos( iAt.w ), s = sin( iAt.w );
-        p *= iOwn.z; if ( iOwn.y > 0.0 ) { float a = iOwn.y * 1.5, u = cos( a ), v = sin( a ); p = vec3( p.x, p.y * u + p.z * v + 0.13 * v, p.z * u - p.y * v ); n = vec3( n.x, n.y * u + n.z * v, n.z * u - n.y * v ); }
+        p *= iOwn.z;
         vStyle = vec4( ( 0.55 + 0.5 * cos( 6.2832 * ( iOwn.x * 11.0 + vec3( 0.0, 0.33, 0.67 ) ) ) ) * ( 1.0 - uCalm ), iOwn.w );
         vec3 at = iAt.xyz + vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s ); vN = vec3( n.x * c + n.z * s, n.y, n.z * c - n.x * s );
         vEye = cameraPosition - ( modelMatrix * vec4( at, 1.0 ) ).xyz; vHigh = p.y; vRest = position; vUv = uv; vBare = aBare; vOwn = vec2( iOwn.x, iWas.w ); vAhead = vec2( s, c );

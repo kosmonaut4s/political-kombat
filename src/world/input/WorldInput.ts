@@ -1,8 +1,12 @@
+import { DEFAULT_KEYS, DEFAULT_PAD, type KeyMap, type PadMap } from '@/game/input/actions';
 import { gamepads } from '@/game/input/gamepads';
 
 /** What is wanted at the moment: to the right, ahead and, for whoever can fly, up (all -1 to 1), and how. */
 export interface Intent { right: number; ahead: number; up: number; run: boolean; jump: boolean }
-export type Command = 'jump' | 'use' | 'view' | 'map' | 'figure' | 'leave' | 'cheats' | 'strike';
+export type Command = 'jump' | 'use' | 'view' | 'map' | 'figure' | 'leave' | 'cheats' | 'strike' | Strike;
+/** The four blows, on the same buttons as in every other fight. */
+export type Strike = 'lp' | 'hp' | 'lk' | 'hk';
+const STRIKES: readonly Strike[] = ['lp', 'hp', 'lk', 'hk'];
 
 export const MOVES: Readonly<Record<string, readonly [right: number, ahead: number]>> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyC: 'figure', Escape: 'leave', KeyF: 'strike' };
@@ -33,9 +37,12 @@ export class WorldInput {
   private hurry = false;
   private deaf = false;
   private caught = false;
+  /** a fight goes on in the street: then the buttons of a controller are those of the fight */
+  fighting = false;
+  private shield = { mouse: false, pad: false, finger: null as number | null };
   private off = new AbortController();
 
-  constructor(private readonly area: HTMLElement) {
+  constructor(private readonly area: HTMLElement, private readonly keys: KeyMap = DEFAULT_KEYS[0], private readonly pads: PadMap = DEFAULT_PAD) {
     const { signal } = this.off, on = { signal };
     addEventListener('keydown', (e) => this.key(e, true), on); addEventListener('keyup', (e) => this.key(e, false), on); addEventListener('blur', () => this.release(), on);
     // while the menu of the browser is open nobody hears that a key is let go
@@ -50,11 +57,17 @@ export class WorldInput {
   give(c: Command) { if (c === 'jump') this.jump = true; else this.onCommand?.(c); }
   /** A finger on one of the buttons for flying, up (1) or down (-1), until it is lifted. */
   climb(up: number, id: number) { if (!this.deaf) this.lift = { id, up }; }
+  /** A finger on the button of the guard, until it is lifted. */
+  cover(id: number) { if (!this.deaf) this.shield.finger = id; }
+  /** The guard is held up. */
+  get guards(): boolean { const { mouse, pad, finger } = this.shield; return mouse || pad || finger !== null || this.keys.block.some((k) => this.held.has(k)); }
+  /** Going back, which is ducking in a fight. */
+  get low(): boolean { let a = this.stick.ahead + (this.walk?.ahead ?? 0); for (const k of this.held) a += MOVES[k]?.[1] ?? 0; return a < -0.5; }
   /** Running with a tap: it lasts until the thumb leaves the stick, or until the next tap. */
   toggleRun() { if (!this.deaf) this.hurry = !this.hurry; }
   /** The thumb that walks, where it was put down and how far it has been pulled, for the picture of the stick. */
   get thumb() { return { walk: this.walk, hurry: this.hurry }; }
-  release() { this.held.clear(); this.jump = this.drag = this.hurry = false; this.walk = this.look = this.lift = null; }
+  release() { this.held.clear(); this.jump = this.drag = this.hurry = false; this.walk = this.look = this.lift = null; this.shield = { mouse: false, pad: false, finger: null }; }
 
   /** While something lies over the world nothing here is meant for it. Whatever is held at that moment is let go, and a button that is still held afterwards has not been pressed again. */
   mute(on: boolean) {
@@ -69,8 +82,9 @@ export class WorldInput {
     // a key that is let go is let go, whatever else is held; and while Cmd is held a Mac does not tell about the others
     if (!down && e.key === 'Meta') this.held.clear();
     if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
-    const c = COMMANDS[e.code], shift = e.code.startsWith('Shift');
-    if (!c && !shift && !MOVES[e.code]) return;
+    // a key that walks or does something here keeps doing that, whatever it is in a fight
+    const walks = !!MOVES[e.code] || e.code.startsWith('Shift'), c = COMMANDS[e.code] ?? (walks ? undefined : STRIKES.find((a) => this.keys[a].includes(e.code)));
+    if (!c && !walks && !this.keys.block.includes(e.code)) return;
     // a button that has the focus is not meant, except in a panel that lies over the world; it is pressed when the key is let go
     const theirs = c === 'jump' && !!(e.target as Element | null)?.closest?.('[data-modal]');
     if (!theirs) e.preventDefault();
@@ -83,6 +97,7 @@ export class WorldInput {
   private down(e: PointerEvent) {
     if (this.deaf) return;
     if (e.pointerType !== 'touch') {
+      if (e.button === 2) this.shield.mouse = true;
       if (e.button) return;
       // the first click catches the mouse, every other one is a blow
       if (document.pointerLockElement === this.area) this.give('strike');
@@ -101,11 +116,11 @@ export class WorldInput {
       this.yaw -= leap(e.movementX) * MOUSE; this.pitch -= leap(e.movementY) * MOUSE;
     }
   }
-  private up(e: PointerEvent) { if (e.pointerId === this.walk?.id) { this.walk = null; this.hurry = false; } else if (e.pointerId === this.look?.id) this.look = null; else if (e.pointerId === this.lift?.id) this.lift = null; else if (e.pointerType !== 'touch') this.drag = false; }
+  private up(e: PointerEvent) { if (e.pointerId === this.shield.finger) this.shield.finger = null; if (e.button === 2) this.shield.mouse = false; if (e.pointerId === this.walk?.id) { this.walk = null; this.hurry = false; } else if (e.pointerId === this.look?.id) this.look = null; else if (e.pointerId === this.lift?.id) this.lift = null; else if (e.pointerType !== 'touch') this.drag = false; }
 
   /** To be called once in every picture: controllers have no events. Returns how far the view has been turned since the last time. */
   poll(dt: number): { yaw: number; pitch: number } {
-    this.stick.right = this.stick.ahead = this.stick.up = 0; this.stick.run = false;
+    this.stick.right = this.stick.ahead = this.stick.up = 0; this.stick.run = this.shield.pad = false;
     if (this.deaf) return { yaw: 0, pitch: 0 };
     const now = new Set<number>();
     for (const g of gamepads()) {
@@ -113,8 +128,10 @@ export class WorldInput {
       const [x, y] = stick(g.axes[0], g.axes[1]), [u, v] = g.mapping === 'standard' ? stick(g.axes[2], g.axes[3]) : [0, 0];
       this.stick.right += x; this.stick.ahead -= y; this.yaw -= u * STICK * dt; this.pitch -= v * STICK * 0.7 * dt;
       this.stick.up += Number(!!g.buttons[0]?.pressed) - Number(!!g.buttons[1]?.pressed);
-      if (g.buttons[7]?.pressed || g.buttons[10]?.pressed) this.stick.run = true;
-      for (const [b, c] of PAD) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
+      const blows = this.fighting ? STRIKES.flatMap((a) => this.pads[a].map((b) => [b, a] as const)) : [], cover = this.fighting ? this.pads.block : [], taken = new Set([...blows.map(([b]) => b), ...cover]);
+      if (cover.some((b) => g.buttons[b]?.pressed)) this.shield.pad = true;
+      if ((g.buttons[7]?.pressed && !taken.has(7)) || (g.buttons[10]?.pressed && !taken.has(10))) this.stick.run = true;
+      for (const [b, c] of [...blows, ...PAD.filter(([b]) => !taken.has(b))]) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
     }
     this.pressed = now;
     const turned = { yaw: this.yaw, pitch: this.pitch };

@@ -3,6 +3,7 @@ import { Rng } from '@/utils/random';
 import { CHANCELLERY, CITY_START, GATE, REICHSTAG, SIGNAL_TOWER } from '../city/places';
 import { STALLS } from '../city/stalls';
 import type { Chunk } from '../core/chunk';
+import { type BlowClip, BLOWS } from './blows';
 import { CAST, type Clip, MOVES } from './cast';
 import { BEATEN, BUMPED, FURIOUS, REMARKS } from './remarks';
 import { BODY, type Field, quiet, Routes } from './routes';
@@ -18,7 +19,7 @@ export interface Person {
   from: Clip; fromAt: number; mix: number;
   /** holds an umbrella that glows, in the right hand; whatever else the arm would do */ umbrella: boolean;
   /** 0 not there, 1 there: nobody appears or goes all at once */ there: number;
-  /** 1: lies on the ground, on the back */ tilt: number;
+  /** 1: lies on the ground or is about to get up */ tilt: number;
   /** metres a second */ speed: number;
   /** looks like this one of the HEROES and not like one of CAST; -1 for nearly everybody */ guest: number;
 }
@@ -44,13 +45,15 @@ interface Body extends Person {
   /** seconds they have not got on */ stuck: number;
   /** seconds they still stumble, and the direction */ hit: number; hx: number; hz: number;
   /** seconds they still make room, and by how much */ yield: number; yx: number; yz: number;
+  /** seconds of a movement of a fight they still have to finish; whether they fight on after a fall, and metres they keep from the player */ play: number; again: boolean; gap: number;
+  /** metres a second they are pushed, and for how long */ sx: number; sz: number; slide: number;
   gone: boolean;
 }
 
 /** Metres: where people come into being, and from where on they are forgotten. A player who gets on by more than JUMP at once is somewhere else. */
 const NEAR = 45, FAR = 85, LEAVE = 97, JUMP = 25;
-/** Radians a second; metres a second squared; and seconds in which one thing they do turns into the next. */
-const TURN = 3.2, PUSH = 3.5, BRAKE = 6, MIX = 0.35;
+/** Radians a second; metres a second squared; and seconds in which one thing they do turns into the next, usually and in a fight. */
+const TURN = 3.2, PUSH = 3.5, BRAKE = 6, MIX = 0.35, QUICK = 0.08;
 const RUN = 3.6, STUMBLE = 0.45, START = 0.3;
 /** Directions they think about, away from the one they want, and how far ahead they look in each. */
 const FAN = [0, 0.3, -0.3, 0.65, -0.65, 1.05, -1.05, 1.5, -1.5], AHEAD = [0.5, 1.1, 1.9, 3];
@@ -73,7 +76,7 @@ const ROWS = 3.2, APART = 1.25, OUT = 2.1, RUSH = 9, COME = 45;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const nobody = (): Body => ({
-  avatar: 0, own: 0, x: 0, y: 0, z: 0, heading: 0, clip: 'idle', at: 0, from: 'idle', fromAt: 0, mix: 0, umbrella: false, there: 0, tilt: 0, guest: -1, role: 'go', left: 0, turns: 0, gait: 'walk', pace: 1, go: 0, speed: 0, course: 0, aim: 0, keep: 0, px: 0, pz: 0, face: 0, act: 'idle',
+  avatar: 0, own: 0, x: 0, y: 0, z: 0, heading: 0, clip: 'idle', at: 0, from: 'idle', fromAt: 0, mix: 0, umbrella: false, there: 0, tilt: 0, play: 0, again: false, gap: NEXT_TO, sx: 0, sz: 0, slide: 0, guest: -1, role: 'go', left: 0, turns: 0, gait: 'walk', pace: 1, go: 0, speed: 0, course: 0, aim: 0, keep: 0, px: 0, pz: 0, face: 0, act: 'idle',
   has: false, mate: null, beside: 1, lead: null, word: 0, stall: -1, rank: 0, stuck: 0, hit: 0, hx: 0, hz: 0, yield: 0, yx: 0, yz: 0, gone: true,
 });
 
@@ -169,25 +172,34 @@ export class Crowd {
   // --- a fight in the street, see fight/Brawl.ts
 
   /** They fight with the player from now on: run to them and put up their fists. */
-  rage(p: Person): void { const b = p as Body; if (this.comer === b) this.comer = null; this.free(b); b.role = 'brawl'; b.act = 'guard'; b.word = 0; b.stuck = 0; b.has = b.umbrella = false; this.shout(b, FURIOUS); }
-  raging(p: Person): boolean { const b = p as Body; return b.role === 'brawl' && !b.gone; }
-  /** A blow with the right fist. */
-  blow(p: Person): void { const b = p as Body; if (b.hit > 0) return; b.from = b.clip; b.fromAt = b.at; b.mix = 0.3; b.clip = b.act = 'punch'; b.at = 0; b.word = this.move(b, 'punch').seconds - 0.04; }
-  /** Stumbles in a direction. */
-  shove(p: Person, x: number, z: number): void { const b = p as Body; b.hit = STUMBLE * 0.7; b.hx = x; b.hz = z; b.yield = 0; b.speed = 0; if (b.role === 'brawl') b.act = 'guard'; else if (b.role !== 'panic') this.scare(b, b.x - x, b.z - z); }
-  /** Lies on the ground for so many seconds, gets up and goes. */
-  fell(p: Person, seconds: number): void { const b = p as Body; if (this.comer === b) this.comer = null; this.free(b); b.role = 'down'; b.left = seconds; b.go = b.speed = b.hit = 0; b.has = b.umbrella = false; b.act = 'idle'; b.heading = b.aim = Math.atan2(this.x - b.x, this.z - b.z); if (this.says?.who === b) this.says = null; this.shout(b, BEATEN); }
+  rage(p: Person): void { const b = p as Body; if (this.comer === b) this.comer = null; this.free(b); b.role = 'brawl'; b.act = 'guard'; b.gap = NEXT_TO; b.word = 0; b.stuck = 0; b.has = b.umbrella = false; this.shout(b, FURIOUS); }
+  raging(p: Person): boolean { const b = p as Body; return (b.role === 'brawl' || (b.role === 'down' && b.again)) && !b.gone; }
+  /** Does something of a fight for so many seconds, from its beginning and at once. */
+  play(p: Person, clip: BlowClip, seconds: number): void { const b = p as Body; b.from = b.clip; b.fromAt = b.at; b.mix = 1; b.clip = clip; b.at = 0; b.play = seconds; b.hit = 0; b.go = b.speed = 0; b.has = b.umbrella = false; }
+  /** Is pushed, metres a second. */
+  push(p: Person, x: number, z: number, seconds: number): void { const b = p as Body; b.sx = x; b.sz = z; b.slide = seconds; }
+  /** How far from the player somebody who fights stands. */
+  near(p: Person, metres: number): void { (p as Body).gap = metres; }
+  /** Somebody who does not fight has been hit, and runs as soon as they can. */
+  startle(p: Person, x: number, z: number): void { const b = p as Body; if (b.role !== 'brawl' && b.role !== 'panic') this.scare(b, x, z); }
+  /** Falls, lies on the ground for so many seconds and gets up: `again` to fight on, otherwise to go. */
+  fell(p: Person, seconds: number, again: boolean): void {
+    const b = p as Body; if (this.comer === b) this.comer = null;
+    this.free(b); b.role = 'down'; b.left = seconds; b.again = again; b.tilt = 1; b.heading = b.aim = Math.atan2(this.x - b.x, this.z - b.z); this.play(p, 'fall', seconds);
+    if (again) return;
+    if (this.says?.who === b) this.says = null; this.shout(b, BEATEN);
+  }
   /** They have had enough of it. */
-  calmDown(p: Person): void { const b = p as Body; if (b.role !== 'brawl') return; b.course = b.heading; this.leave(b); }
+  calmDown(p: Person): void { const b = p as Body; b.again = false; if (b.role !== 'brawl') return; b.course = b.heading; this.leave(b); }
   /** Whoever is within `r` metres and has nothing to do with it runs away. */
   panic(x: number, z: number, r: number): void { for (const b of this.bodies) if (!b.gone && b.role !== 'brawl' && b.role !== 'down' && b.role !== 'panic' && Math.hypot(b.x - x, b.z - z) < r && this.routes.sees(x, z, b.x, b.z)) this.scare(b, x, z); }
   private scare(b: Body, x: number, z: number) { if (this.comer === b) this.comer = null; this.free(b); b.role = 'panic'; b.px = x; b.pz = z; b.left = this.rng.range(3, 6); b.stuck = 0; }
   private run(b: Body) { if (b.left < 0) { b.course = b.heading; this.leave(b); return; } this.choose(b, Math.atan2(b.x - b.px, b.z - b.pz), 'hard'); b.go = RUN; }
   private chase(b: Body, d: number) {
     const to = Math.atan2(this.x - b.x, this.z - b.z);
-    if (d < NEXT_TO) { b.go = 0; b.aim = to; b.stuck = 0; return; }
+    if (d < b.gap) { b.go = 0; b.aim = to; b.stuck = 0; return; }
     if (d > 2) this.choose(b, to, 'hard'); else b.aim = to;
-    b.go = Math.min(RUN, 0.5 + (d - NEXT_TO) * 3); if (b.stuck > 4) this.calmDown(b);
+    b.go = Math.min(RUN, 0.5 + (d - b.gap) * 3); if (b.stuck > 4) this.calmDown(b);
   }
   private shout(b: Body, list: readonly string[]) { if (!quiet(b.x, b.z)) this.says = { who: b, text: tr(list[Math.floor(b.own * 7919) % list.length]), left: 2.4 }; }
   /** Somebody on their own whom the camera does not see becomes a guest, and stays one for as long as they are there. */
@@ -237,7 +249,7 @@ export class Crowd {
   /** Somebody new, at a place. */
   private appear(b: Body, x: number, z: number, there: number) {
     const { rng } = this;
-    this.free(b); b.gone = false; b.there = there || 1e-3; b.x = b.px = x; b.z = b.pz = z; b.y = this.routes.read('y', x, z); b.speed = b.go = b.hit = b.stuck = b.mix = b.tilt = 0; b.guest = -1; b.own = rng.next(); if (quiet(x, z)) this.hushed++;
+    this.free(b); b.gone = false; b.there = there || 1e-3; b.x = b.px = x; b.z = b.pz = z; b.y = this.routes.read('y', x, z); b.speed = b.go = b.hit = b.stuck = b.mix = b.tilt = b.play = b.slide = 0; b.again = false; b.guest = -1; b.own = rng.next(); if (quiet(x, z)) this.hushed++;
     // whoever is met least often so far, so that nobody meets the same face twice at a corner
     let least = Infinity;
     for (let i = 0; i < this.kinds; i++) { let n = rng.next() * 0.9; for (const o of this.bodies) if (o !== b && !o.gone && o.avatar === i) n++; n = (n + 0.2) / CAST[i].share; if (n < least) { least = n; b.avatar = i; } }
@@ -321,13 +333,16 @@ export class Crowd {
     if (b.gone) { if (!b.there) this.free(b); return; }
     b.left -= dt; b.word -= dt; b.yield -= dt; b.hit -= dt;
     if (!this.stage && low && d < 0.62 && b.hit <= 0 && b.role !== 'come' && b.role !== 'brawl' && b.role !== 'down') this.bump(b, dx, dz, d);
-    b.tilt = b.role === 'down' && b.left > 0 ? Math.min(1, b.tilt + dt / 0.4) : Math.max(0, b.tilt - dt / 0.9);
-    if (b.role === 'down') { b.go = b.speed = 0; if (b.left < 0 && !b.tilt) { b.course = wrap(b.heading + Math.PI); this.leave(b); } }
+    b.play -= dt;
+    if (b.role === 'down') {
+      if (b.play <= 0 && b.clip !== 'rise') this.play(b, 'rise', this.move(b, 'rise').seconds);
+      else if (b.play <= 0) { b.tilt = 0; if (b.again) { b.again = false; b.role = 'brawl'; b.act = 'guard'; } else { b.course = wrap(b.heading + Math.PI); this.leave(b); } }
+    }
     else if (think) {
       this.look(b);
       if (b.role === 'flee') this.flee(b); else if (b.role === 'panic') this.run(b); else if (b.role === 'brawl') this.chase(b, d); else if (b.role === 'go') this.walk(b); else this.stay(b, d);
     }
-    if (b.role === 'brawl' && b.word < 0) b.act = 'guard';
+    if (b.play > 0) b.go = b.speed = 0;
     if (b.role !== 'go' && b.role !== 'flee' && b.role !== 'brawl' && b.role !== 'panic' && b.role !== 'down' && b.go === 0 && b.speed < 0.1) this.busy(b);
     let way = 0;
     if (b.hit > 0) way = this.step(b, b.hx, b.hz, 2.3 * dt * Math.min(1, b.hit * 4), 'hard');
@@ -339,6 +354,7 @@ export class Crowd {
       if (b.speed > START && !this.move(b, b.clip).metres) b.speed = START;
       if (b.speed > 1e-3) { way = this.step(b, Math.sin(b.heading), Math.cos(b.heading), b.speed * dt, b.role === 'go' || b.role === 'come' ? 'room' : 'hard'); if (way < b.speed * dt * 0.4) b.stuck += dt; else b.stuck = Math.max(0, b.stuck - dt); }
     }
+    if (b.slide > 0) { this.step(b, b.sx, b.sz, Math.min(dt, b.slide), 'hard'); b.slide -= dt; }
     const y = routes.read('y', b.x, b.z); if (y === y) b.y = y;
     b.umbrella = b.has && !quiet(b.x, b.z);
     this.dress(b, dt, way);
@@ -364,17 +380,17 @@ export class Crowd {
   /** What is to be seen of it: the clip, and how far into it. */
   private dress(b: Body, dt: number, way: number) {
     const walks = this.move(b, b.clip).metres > 0, v = b.speed;
-    const clip: Clip = b.hit > 0 ? 'hurry' : v > (walks ? 0.12 : START - 0.01) ? (v > (b.clip === 'run' ? 1.9 : 2.3) ? 'run' : b.role === 'go' ? b.gait : v > 1.45 ? 'hurry' : 'walk') : b.role === 'go' || b.role === 'flee' || b.role === 'panic' || b.go > 0 || Math.abs(wrap(b.aim - b.heading)) > 0.5 ? 'idle' : b.act;
+    const clip: Clip = b.play > 0 ? b.clip : b.hit > 0 ? 'hurry' : v > (walks ? 0.12 : START - 0.01) ? (v > (b.clip === 'run' ? 1.9 : 2.3) ? 'run' : b.role === 'go' ? b.gait : v > 1.45 ? 'hurry' : 'walk') : b.role === 'go' || b.role === 'flee' || b.role === 'panic' || b.go > 0 || Math.abs(wrap(b.aim - b.heading)) > 0.5 ? 'idle' : b.act;
     if (clip !== b.clip && b.mix <= 0) {
       const old = this.move(b, b.clip), next = this.move(b, clip);
       b.from = b.clip; b.fromAt = b.at; b.mix = 1; b.clip = clip;
       // from one way of walking to the next the same foot stays in front
       b.at = old.metres && next.metres ? (b.at / old.seconds) * next.seconds : next.metres ? 0 : clip === 'photo' || clip === 'laugh' ? 0 : b.own * next.seconds;
     }
-    b.mix = Math.max(0, b.mix - dt / MIX);
+    b.mix = Math.max(0, b.mix - dt / (b.play > 0 ? QUICK : MIX));
     b.at = this.on(b, b.clip, b.at, dt, way); if (b.mix) b.fromAt = this.on(b, b.from, b.fromAt, dt, way);
   }
-  private on(b: Body, c: Clip, at: number, dt: number, way: number): number { const { seconds, metres } = this.move(b, c); return (at + (metres ? (way / metres) * seconds : dt)) % seconds; }
+  private on(b: Body, c: Clip, at: number, dt: number, way: number): number { const { seconds, metres } = this.move(b, c); if (c in BLOWS && c !== 'guard') return Math.min(at + dt, seconds * 0.999); return (at + (metres ? (way / metres) * seconds : dt)) % seconds; }
 
   /** Who is near enough to be in the way. */
   private look(b: Body) { this.n = 0; for (const o of this.bodies) if (o !== b && !o.gone && Math.abs(o.x - b.x) < 5 && Math.abs(o.z - b.z) < 5 && o !== b.mate && o.mate !== b) this.by[this.n++] = o; }

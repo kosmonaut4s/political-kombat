@@ -118,9 +118,8 @@ export class People implements Layer {
   private async move(sex: 'f' | 'm', rig: Rig): Promise<Motion> {
     const known = this.motions.find((m) => m.sex === sex && alike(m.rig, rig));
     if (known) return known.motion;
-    let file = this.files.get(sex);
-    if (!file) this.files.set(sex, (file = fetch(assetUrl(`assets/people/moves_${sex}.bin`)).then(async (r) => { if (!r.ok) throw new Error(`${r.status}`); return new Int16Array(await r.arrayBuffer()); })));
-    const list = await file, motion = await new Promise<Motion>((done, fail) => { this.job = { work: bake(sex, rig, list), done, fail }; });
+    const get = (name: string) => { let f = this.files.get(name); if (!f) this.files.set(name, (f = fetch(assetUrl(`assets/people/${name}.bin`)).then(async (r) => { if (!r.ok) throw new Error(`${r.status}`); return new Int16Array(await r.arrayBuffer()); }))); return f; };
+    const [list, fights] = await Promise.all([get(`moves_${sex}`), get('blows')]), motion = await new Promise<Motion>((done, fail) => { this.job = { work: bake(sex, rig, list, fights), done, fail }; });
     this.d.add(motion.table); this.motions.push({ sex, rig, motion });
     return motion;
   }
@@ -144,7 +143,7 @@ export class People implements Layer {
   }
   private put(p: Person, m: Many, there: number, mix: number, lamp: number, phone: number) {
     const { two } = this, { data } = m, o = m.next(), neon = NEON[Math.floor(p.own * 997) % 5];
-    data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.heading; data[o + 7] = 1 - mix; data[o + 11] = there; data[o + 15] = phone; data[o + 16] = p.own; data[o + 17] = p.tilt; data[o + 18] = sizeOf(p); data[o + 19] = styleOf(p);
+    data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.heading; data[o + 7] = 1 - mix; data[o + 11] = there; data[o + 15] = phone; data[o + 16] = p.own; data[o + 18] = sizeOf(p); data[o + 19] = styleOf(p);
     for (let i = 0; i < 3; i++) { data[o + 4 + i] = two[i]; data[o + 8 + i] = two[3 + i]; data[o + 12 + i] = neon[i] * lamp; }
   }
   /** What somebody carries, and what lies on the ground below them. */
