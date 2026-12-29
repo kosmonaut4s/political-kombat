@@ -187,8 +187,8 @@ test('graphics: a level that cannot be loaded leaves the fight as it is and says
   await expect(page.getByTestId('pause-menu')).toBeVisible();
   await page.waitForTimeout(500);
   expect({ ...(await built(page)), held: 0 }).toEqual({ ...before, held: 0 });
-  // the folds of cloth and skin, which only the higher levels have, do not arrive
-  await page.evaluate(() => { const get = window.fetch; window.fetch = (what, how) => (/_n\.webp/.test(what as string) ? Promise.reject(new TypeError('offline')) : get(what, how)); });
+  // the folds of cloth and skin, which only the higher levels have, do not arrive (a build puts a checksum into their names)
+  await page.evaluate(() => { const get = window.fetch; window.fetch = (what, how) => (/_n\.(\w+\.)?webp/.test(what as string) ? Promise.reject(new TypeError('offline')) : get(what, how)); });
   await settings.click(); await quality.getByRole('button', { name: 'Hoch', exact: true }).click(); await page.keyboard.press('Escape');
   await expect(page.getByTestId('turning')).toContainText('ließ sich nicht laden', { timeout: 120_000 });
   expect({ ...(await built(page)), held: 0 }).toEqual({ ...before, held: 0 });
