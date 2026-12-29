@@ -66,3 +66,8 @@
   .heroes-in .hero { aspect-ratio: auto; height: 44px; } .heroes-in .hero-kind { display: none; }
   .heroes-in .hero[data-hero='own'] { order: -1; }
 }
+/* the lowest phones: a few points everywhere, so that two whole controls are seen below template and name */
+@media (max-height: 360px) and (min-aspect-ratio: 1/1) {
+  .heroes-in { margin-bottom: 0; } .heroes-in .heroes-row { padding: 2px; } .heroes-in .hero { height: 34px; }
+  .se-panel .se-controls { padding-top: 0.05rem; } .se-panel .se-template-box { padding-block: 0.2rem 0; } .se-panel .se-row { min-height: 32px; margin-top: 0.12rem; }
+}
