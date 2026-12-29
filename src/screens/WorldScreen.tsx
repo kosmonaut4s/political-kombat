@@ -17,9 +17,11 @@ import { WorldCheats } from '@/components/world-cheats/WorldCheats';
 import { FilmWait } from '@/components/FilmFrame';
 import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
+import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName } from '@/game/characters/roster';
 import { avatarConfig, STORY_HERO } from '@/game/characters/storyAvatar';
 import type { CharacterConfig } from '@/game/characters/types';
+import { fetchAhead } from '@/game/engine/assets';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { useBack } from '@/hooks/useBack';
 import { useMusic } from '@/hooks/useMusic';
@@ -31,11 +33,13 @@ import { STORY_PICK } from '@/store/run';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { useStoryAvatar } from '@/store/storyAvatar';
+import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
-import { CALM_TEXT, PARTNER, type Rival, RIVALS } from '@/world/fight/rivalList';
+import { Encounters } from '@/world/fight/Encounters';
+import { CALM_TEXT, PARTNER, type Passer, type Rival, RIVALS } from '@/world/fight/rivalList';
 import { Rivals } from '@/world/fight/Rivals';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
 import { cityUrl } from '@/world/online/cityNet';
@@ -75,6 +79,7 @@ export function WorldScreen() {
   const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [where, setWhere] = useState<string | null>(null);
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
   const beaten = useScenes((s) => s.beaten.length), stranger = useScenes((s) => !s.met.length);
+  const credits = useWallet((s) => s.credits), meets = useRef<Encounters | null>(null), /** something lies over the world */ covered = useRef(false);
   const [others, setOthers] = useState<Others | null>(null), [online, setOnline] = useState<number | null>(null);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -93,14 +98,20 @@ export function WorldScreen() {
     if (!filmed()) { then(true); return; }
     world.current?.listen(false); setRolling(false); setFilm({ gr: chip.current, scene, spot, then, rival });
   }, [test]);
-  const challenge = useCallback((rival: Rival) => {
+  const challenge = useCallback((rival: Rival, passer?: Passer, now = false): boolean => {
     const w = world.current;
-    if (!w) return;
+    if (!w) return false;
     const x = (w.mover.x + rival.x) / 2, z = (w.mover.z + rival.z) / 2, spot = findSpot(w.ground, x, z, scenic(x, z)) ?? findSpot(w.ground, rival.x, rival.z, scenic(rival.x, rival.z));
-    if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.'); return; }
-    setNote(null); setRead(null); w.listen(false); setDuel({ rival, spot });
+    if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.'); return false; }
+    // known at once, not only with the next picture of the screen
+    covered.current = true;
+    if (now) passer?.begin();
+    setNote(null); setRead(null); w.listen(false); setDuel({ rival, spot, passer });
+    // while the card is read
+    if (passer) { fetchAhead([getCharacter(rival.id).model]); return true; }
     const { met, mark } = useScenes.getState();
     if (!met.includes(rival.id)) play(meeting(rival.id), spot, (seen) => { if (seen) mark({ met: [...met, rival.id] }); }, rival.id);
+    return true;
   }, [play]);
   const walkOn = useCallback(() => {
     const w = world.current, { beaten, finale, mark } = useScenes.getState();
@@ -135,6 +146,7 @@ export function WorldScreen() {
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
             return r ? { title: tr('{name} herausfordern', { name: tr(hudName(getCharacter(r.id), useSettings.getState().game.fictional)) }), use: () => challenge(r) } : null;
           },
+          also: () => meets.current?.prompt() ?? null,
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];
             if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
@@ -151,6 +163,14 @@ export function WorldScreen() {
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
         if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.onCount = setOnline; s.extras.push(fellows); setOthers(fellows); }
+        const { people: folk } = s.view;
+        if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
+          busy: () => covered.current || reading.current || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters, mine: () => useStoryAvatar.getState().avatar.hero,
+          shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
+            setNote(text); if (!alarm) return;
+            audio.play('ooh'); audio.duck(0.6, 1.5); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120);
+          },
+        }, Date.now()));
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
@@ -158,7 +178,7 @@ export function WorldScreen() {
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
     })();
-    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [leave, test, show, openMap, challenge, play, ask]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -190,6 +210,7 @@ export function WorldScreen() {
     if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
     choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
+  useEffect(() => { covered.current = open || !!duel || !!film || !!asks; }, [open, duel, film, asks]);
   // a film or a fight has the place to itself
   useEffect(() => { others?.hide(!!duel || !!film); }, [others, duel, film]);
   // a mouse that is caught cannot reach the panel
@@ -206,6 +227,8 @@ export function WorldScreen() {
     const ways = [0, 1, -1, Math.PI].map((a) => { const s = Math.sin(heading + a), c = Math.cos(heading + a), d = ground.sweep(x, y, z, s, 0, c, FRONT, 0.3); return { d, x: x + s * d, z: z + c * d, heading: heading + a + Math.PI }; }), at = ways.find((w) => w.d >= ROOM) ?? ways[0];
     rivals!.call(id, at.x, at.z, at.heading); challenge({ ...RIVALS.find((r) => r.id === id)!, ...at });
   };
+
+  const meet = (as: 'offer' | 'attack' | 'mask') => { useCheats.getState().set({ open: false }); if (!meets.current?.send(as)) setNote('Gerade kommt hier niemand vorbei.'); };
 
   // while the map is open nobody moves
   const people = useMemo(() => (open && rivals ? rivals.places : []), [open, rivals]);
@@ -225,6 +248,7 @@ export function WorldScreen() {
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{test ? t('Testfläche') : t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })}</span>
+          {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-gold" data-testid="world-credits">{t('{n} Credits', { n: credits })}</span>}
           {online !== null && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]" data-testid="world-online">{t('Spieler hier: {n}', { n: online })}</span>}
         </header>
         {/* the hints below take two rows on a narrow screen */}
@@ -247,7 +271,7 @@ export function WorldScreen() {
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
-      {ready && admin && !open && !duel && !film && !asks && <CheatPanel><WorldCheats {...(!test && { onJump: jump, onCall: call, onClear: () => rivals?.clear() })} /></CheatPanel>}
+      {ready && admin && !open && !duel && !film && !asks && <CheatPanel><WorldCheats {...(!test && { onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}

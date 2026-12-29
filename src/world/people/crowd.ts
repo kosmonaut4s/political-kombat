@@ -1,6 +1,6 @@
 import { tr } from '@/i18n';
 import { Rng } from '@/utils/random';
-import { CHANCELLERY, GATE, REICHSTAG, SIGNAL_TOWER } from '../city/places';
+import { CHANCELLERY, CITY_START, GATE, REICHSTAG, SIGNAL_TOWER } from '../city/places';
 import { STALLS } from '../city/stalls';
 import type { Chunk } from '../core/chunk';
 import { CAST, type Clip, MOVES } from './cast';
@@ -28,8 +28,8 @@ type Gait = 'walk' | 'stroll' | 'hurry';
 interface Seat { x: number; z: number; face: number; who: Body | null }
 /** What only the crowd knows of somebody. */
 interface Body extends Person {
-  /** on their way, at a place of their own (alone, in a group, with a camera, in a queue, or watching a fight), or out of the way of something */
-  role: 'go' | 'alone' | 'group' | 'photo' | 'queue' | 'watch' | 'flee';
+  /** on their way, at a place of their own (alone, in a group, with a camera, in a queue, or watching a fight), out of the way of something, or sent to the player */
+  role: 'go' | 'alone' | 'group' | 'photo' | 'queue' | 'watch' | 'flee' | 'come';
   /** seconds until they do something else, and how often they still will before they go */ left: number; turns: number;
   gait: Gait; /** how fast they like to go, want to go now, and go: metres a second */ pace: number; go: number; speed: number;
   /** where they want to go, which way they have chosen round what stands there, and how far from the kerb they like it */ course: number; aim: number; keep: number;
@@ -58,6 +58,10 @@ const ALONE: readonly Clip[] = ['look', 'text', 'phone', 'wait', 'idle', 'text']
 const WIDTH = [0, 0, 0.55, 0.68, 0.8];
 /** Many can be at a fight, and at most this many walk past a memorial. */
 const FEW = 4;
+/** Metres from the player at which whoever is sent to them stops; whoever runs would never catch somebody who walks away if they slowed down that early. */
+const STOP = 1.6, CATCH = 0.7;
+/** Metres round the start that everybody else leaves free, see TAKEN in routes.ts: only whoever is sent to the player goes there. */
+const AROUND = 3.1;
 /** At a fight: metres that the audience takes up, and between two of them, seconds until nobody is on the stage any more, and how far away somebody can still come from in time. */
 const ROWS = 3.2, APART = 1.25, OUT = 2.1, RUSH = 9, COME = 45;
 
@@ -98,6 +102,9 @@ export class Crowd {
   /** who is near the one who thinks */
   private readonly by: Body[] = [];
   private n = 0;
+  /** the one who is sent to the player, and how */
+  private comer: Body | null = null;
+  private haste: 'stand' | 'walk' | 'run' = 'walk';
   constructor(readonly seed = 1) { this.rng = new Rng(seed); this.line = this.rng.int(REMARKS.length); }
 
   add(c: Chunk): void { this.routes.add(c); }
@@ -119,6 +126,40 @@ export class Crowd {
     for (let i = 0; i < bodies.length; i++) { const b = bodies[i]; if (!b.gone || b.there) this.live(b, dt, i % 3 === this.round); }
     this.talk(dt);
   }
+
+  // --- somebody and the player, see fight/Encounters.ts. Nothing of this happens by itself.
+
+  /** Who is on their way to the player or stands before them. */
+  get coming(): Person | null { return this.comer?.role === 'come' && !this.comer.gone ? this.comer : null; }
+  /** The nearest one in front of the player who has time for them. */
+  beside(reach: number, heading: number, fits: (p: Person) => boolean): Person | null {
+    const s = Math.sin(heading), c = Math.cos(heading); let best: Body | null = null, least = reach;
+    for (const b of this.bodies) {
+      const dx = b.x - this.x, dz = b.z - this.z, d = Math.hypot(dx, dz);
+      if (d < least && !b.gone && b.there > 0.9 && b.hit <= 0 && (b.role === 'go' || b.role === 'alone' || b.role === 'group' || b.role === 'photo') && dx * s + dz * c > d * 0.3 && fits(b) && this.routes.sees(this.x, this.z, b.x, b.z)) { best = b; least = d; }
+    }
+    return best;
+  }
+  /** The nearest one on their own between two distances whom the camera sees; from 0 on it may look elsewhere. */
+  pick(from: number, to: number, fits: (p: Person) => boolean): Person | null {
+    if (this.stage) return null;
+    let best: Body | null = null, least = to;
+    for (const b of this.bodies) {
+      const d = Math.hypot(b.x - this.x, b.z - this.z);
+      if (d >= from && d < least && !b.gone && b.there === 1 && (b.role === 'alone' || (b.role === 'go' && !b.mate && !this.led(b))) && fits(b) && (from ? this.seen(b.x, b.z) : this.routes.sees(this.x, this.z, b.x, b.z))) { best = b; least = d; }
+    }
+    return best;
+  }
+  /** Sends somebody to the player, one at a time, or has them stand and look at the player. */
+  approach(p: Person, haste: 'stand' | 'walk' | 'run'): void {
+    const b = p as Body; this.haste = haste;
+    if (this.coming === p) return;
+    this.release(); this.free(b); this.comer = b; b.role = 'come'; b.act = 'talk'; b.left = Infinity; b.stuck = 0; b.px = b.x; b.pz = b.z; b.face = b.heading;
+  }
+  /** They go their way. */
+  release(): void { const b = this.comer; if (this.coming && b) { b.course = b.heading; this.leave(b); } this.comer = null; }
+  /** They leave the street. */
+  take(p: Person): void { const b = p as Body; if (this.comer === b) this.comer = null; b.gone = true; this.free(b); }
 
   // --- who is there
 
@@ -244,7 +285,7 @@ export class Crowd {
     b.there = goal ? Math.min(1, b.there + dt * 2.2) : Math.max(0, b.there - dt * (cut ? 5 : 2.5));
     if (b.gone) { if (!b.there) this.free(b); return; }
     b.left -= dt; b.word -= dt; b.yield -= dt; b.hit -= dt;
-    if (!this.stage && low && d < 0.62 && b.hit <= 0) this.bump(b, dx, dz, d);
+    if (!this.stage && low && d < 0.62 && b.hit <= 0 && b.role !== 'come') this.bump(b, dx, dz, d);
     if (think) {
       this.look(b);
       if (b.role === 'flee') this.flee(b); else if (b.role === 'go') this.walk(b); else this.stay(b, d);
@@ -258,20 +299,27 @@ export class Crowd {
       b.speed += clamp(b.go * slow - b.speed, -BRAKE * dt, PUSH * dt);
       // nobody slides off before their feet move
       if (b.speed > START && !this.move(b, b.clip).metres) b.speed = START;
-      if (b.speed > 1e-3) { way = this.step(b, Math.sin(b.heading), Math.cos(b.heading), b.speed * dt, b.role === 'go' ? 'room' : 'hard'); if (way < b.speed * dt * 0.4) b.stuck += dt; else b.stuck = Math.max(0, b.stuck - dt); }
+      if (b.speed > 1e-3) { way = this.step(b, Math.sin(b.heading), Math.cos(b.heading), b.speed * dt, b.role === 'go' || b.role === 'come' ? 'room' : 'hard'); if (way < b.speed * dt * 0.4) b.stuck += dt; else b.stuck = Math.max(0, b.stuck - dt); }
     }
     const y = routes.read('y', b.x, b.z); if (y === y) b.y = y;
     b.umbrella = b.has && !quiet(b.x, b.z);
     this.dress(b, dt, way);
   }
 
+  /** How much room there is for them. */
+  private open(b: Body, f: Field, x: number, z: number): number {
+    const from = (x: number, z: number) => Math.hypot(x - CITY_START.x, z - CITY_START.z);
+    // whoever has been well inside has to get out again; those who pass by at its edge stay outside
+    return from(x, z) < AROUND && (b.role === 'come' || from(b.x, b.z) < AROUND - 0.2) ? AROUND : this.routes.read(f, x, z);
+  }
+
   /** One step in a direction, along whatever is in the way; gives back how far it went. */
   private step(b: Body, s: number, c: number, way: number, f: Field): number {
-    const { routes } = this, x = b.x + s * way, z = b.z + c * way, now = routes.read(f, b.x, b.z), free = now < BODY ? now + 1e-6 : BODY;
+    const x = b.x + s * way, z = b.z + c * way, now = this.open(b, f, b.x, b.z), free = now < BODY ? now + 1e-6 : BODY;
     if (this.shut(b, x, z)) return 0;
-    if (routes.read(f, x, z) >= free) { b.x = x; b.z = z; return way; }
-    if (Math.abs(s) > 0.1 && routes.read(f, x, b.z) >= free) { b.x = x; return Math.abs(s) * way; }
-    if (Math.abs(c) > 0.1 && routes.read(f, b.x, z) >= free) { b.z = z; return Math.abs(c) * way; }
+    if (this.open(b, f, x, z) >= free) { b.x = x; b.z = z; return way; }
+    if (Math.abs(s) > 0.1 && this.open(b, f, x, b.z) >= free) { b.x = x; return Math.abs(s) * way; }
+    if (Math.abs(c) > 0.1 && this.open(b, f, b.x, z) >= free) { b.z = z; return Math.abs(c) * way; }
     return 0;
   }
 
@@ -309,11 +357,11 @@ export class Crowd {
 
   /** Chooses the way that leads best to where they want to go. Gives back how many metres of it are free. */
   private choose(b: Body, goal: number, f: Field): number {
-    const { routes, by, n, eye } = this, base = b.heading + clamp(wrap(goal - b.heading), -1.6, 1.6), pace = Math.max(0.7, b.speed), low = eye.y - b.y < 4; let best = Infinity, free = 0;
+    const { by, n, eye } = this, base = b.heading + clamp(wrap(goal - b.heading), -1.6, 1.6), pace = Math.max(0.7, b.speed), low = eye.y - b.y < 4; let best = Infinity, free = 0;
     for (const off of FAN) {
       const a = base + off, s = Math.sin(a), c = Math.cos(a); let cost = Math.abs(wrap(a - goal)) * 0.8 + Math.abs(wrap(a - b.aim)) * 0.12, reach = 4;
       for (const d of AHEAD) {
-        const x = b.x + s * d, z = b.z + c * d, r = routes.read(f, x, z), t = d / pace, near = 1 / (0.5 + d);
+        const x = b.x + s * d, z = b.z + c * d, r = this.open(b, f, x, z), t = d / pace, near = 1 / (0.5 + d);
         if (!(r >= BODY) || this.shut(b, x, z)) { cost += 5.5 - d; reach = d; break; }
         if (r < 1.1) cost += (1.1 - r) * near * 0.8;
         for (let i = 0; i < n; i++) { const o = by[i], q = Math.hypot(o.x + Math.sin(o.heading) * o.speed * t - x, o.z + Math.cos(o.heading) * o.speed * t - z); if (q < 0.85) cost += (0.85 - q) * near * 6; }
@@ -361,8 +409,13 @@ export class Crowd {
 
   /** Goes to their place, stays there, and makes room for a player who comes straight at them. */
   private stay(b: Body, d: number) {
-    const { vx, vz } = this, v = Math.hypot(vx, vz);
-    if (b.yield <= 0 && !this.stage && v > 0.8 && d < 3.6) {
+    const { vx, vz } = this, v = Math.hypot(vx, vz), comes = b.role === 'come';
+    if (comes) {
+      if (quiet(b.x, b.z)) { this.release(); return; }
+      const dx = this.x - b.x, dz = this.z - b.z, k = this.haste === 'stand' ? 0 : Math.max(0, 1 - (this.haste === 'run' ? CATCH : STOP) / Math.max(d, 0.01));
+      b.px = b.x + dx * k; b.pz = b.z + dz * k; b.face = Math.atan2(dx, dz);
+    }
+    if (!comes && b.yield <= 0 && !this.stage && v > 0.8 && d < 3.6) {
       const dx = b.x - this.x, dz = b.z - this.z, ahead = (dx * vx + dz * vz) / v, side = (dx * vz - dz * vx) / v;
       if (ahead > 0 && Math.abs(side) < 0.75) {
         const s = side < 0 ? -1 : 1, x = (vz / v) * s * 0.95, z = (-vx / v) * s * 0.95, k = this.routes.read('hard', b.px + x, b.pz + z) > BODY ? 1 : this.routes.read('hard', b.px - x, b.pz - z) > BODY ? -1 : 0;
@@ -372,10 +425,10 @@ export class Crowd {
     const on = b.yield > 0 ? 1 : 0, tx = b.px + b.yx * on - b.x, tz = b.pz + b.yz * on - b.z, way = Math.hypot(tx, tz);
     if (way < (b.go > 0 ? 0.08 : 0.4)) { b.go = 0; b.aim = b.face; b.stuck = 0; return; }
     const goal = Math.atan2(tx, tz);
-    if (way > 1.2) this.choose(b, goal, 'hard'); else b.aim = goal;
-    b.go = Math.min(b.role === 'watch' ? (way > 3 ? RUN : 2.2) : 1.3, 0.25 + way * 2.2);
+    if (way > 1.2) this.choose(b, goal, comes ? 'room' : 'hard'); else b.aim = goal;
+    b.go = Math.min(comes ? (this.haste === 'run' ? RUN : 2.2) : b.role === 'watch' ? (way > 3 ? RUN : 2.2) : 1.3, 0.25 + way * 2.2);
     // whoever does not get there looks from where they are
-    if (b.stuck > 0.8) { b.stuck = 0; b.px = b.x; b.pz = b.z; b.yield = 0; if (b.role === 'watch') { b.course = b.heading; this.leave(b); } }
+    if (b.stuck > 0.8) { b.stuck = 0; b.px = b.x; b.pz = b.z; b.yield = 0; if (comes) this.release(); else if (b.role === 'watch') { b.course = b.heading; this.leave(b); } }
   }
 
   /** What they do at their place, one thing after the other. */
@@ -429,7 +482,7 @@ export class Crowd {
 
   /** The stage has changed: whoever stands on it goes, and with `cheer` everybody comes to look. */
   private gather() {
-    const s = (this.was = this.stage), { bodies, routes, rng, seats } = this; this.since = 0; this.says = null; routes.spare = Infinity;
+    const s = (this.was = this.stage), { bodies, routes, rng, seats } = this; this.since = 0; this.says = null; routes.spare = Infinity; if (s) this.release();
     if (!s) { for (const b of bodies) if (b.role === 'watch' || b.role === 'flee') { b.role = 'watch'; b.act = b.has ? 'look' : rng.pick(['clap', 'look', 'clap'] as const); b.left = rng.range(1.5, 6); } return; }
     for (const b of bodies) if (!b.gone && (b.role === 'watch' || this.onStage(b.x, b.z, 0.5))) { this.free(b); b.role = this.onStage(b.x, b.z, 0.5) ? 'flee' : 'go'; b.stuck = 0; b.left = rng.range(20, 70); }
     // whoever was with them goes their own way

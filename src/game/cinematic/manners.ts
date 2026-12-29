@@ -30,6 +30,7 @@ export interface Manner {
 
 export const MANNERS: Readonly<Record<string, Manner>> = {
   storyhero: { gait: 'level', pace: 1, rest: ['stand', 'fold'], fidget: ['lookout', 'adjust'], present: ['fistup', 'fold'], taunt: 'fistup', beaten: 'dust', face: { angry: 0.06, smile: 0.14 } },
+  streetfoe: { gait: 'level', pace: 1, rest: ['stand', 'fold'], fidget: ['lookout', 'adjust'], present: ['fistup', 'fold'], taunt: 'fistup', beaten: 'dust', face: { angry: 0.06, smile: 0.14 } },
   merkel: { gait: 'amble', pace: 1, rest: ['raute', 'stand'], fidget: ['adjust', 'lookout'], present: ['raute'], taunt: 'adjust', beaten: 'dust', face: { angry: 0.1, smile: 0.12 } },
   scholz: { gait: 'level', pace: 1, rest: ['stand', 'raute'], fidget: ['shrug', 'adjust'], present: ['robot'], taunt: 'shrug', beaten: 'sulk', face: { angry: 0.05, smile: 0.22 } },
   merz: { gait: 'stride', pace: 1, rest: ['hips', 'stand'], fidget: ['limber', 'adjust'], present: ['strong', 'point'], taunt: 'argue', beaten: 'pound', face: { angry: 0.32, smile: 0 } },

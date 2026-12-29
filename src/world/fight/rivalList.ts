@@ -2,6 +2,11 @@
 /** An opponent who stands in the city. `id` is that of the fighter: each of them is there once. */
 export interface Rival { id: string; x: number; z: number; /** 0 looks to +z, a quarter turn to +x */ heading: number; why: string; /** 0 to 1, as for the CPU */ skill: number }
 
+/** How a fight with a passer-by has come about. */
+export type How = 'provoked' | 'offered' | 'attacked';
+/** Comes with a challenge whose opponent is a passer-by. `begin`: before every bout; the person leaves the street and a mask comes off. */
+export interface Passer { how: How; masked: boolean; begin(): void }
+
 /** Four around the start, the others where their office, their embassy or their next appointment is. Every place has room for a fight; a test looks at that. */
 export const RIVALS: readonly Rival[] = [
   { id: 'scholz', x: -26.5, z: 295, heading: 1.35, skill: 0.2, why: 'Steht schon den ganzen Abend hier. Auf Nachfrage teilt er mit, dass er sich dazu nicht äußert.' },

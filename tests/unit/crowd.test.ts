@@ -66,6 +66,24 @@ describe('people in the streets', () => {
     expect([...faults]).toEqual([]); expect(jump).toBeLessThan(0.2); expect((spin * 180 * 60) / Math.PI).toBeLessThan(200); expect(slide).toBeLessThan(0.01); expect(cuts).toBe(0); expect(least).toBeGreaterThan(20);
   });
 
+  it('somebody who is sent to the player arrives, stands before them, and goes again or is gone', () => {
+    const { c, go } = crowd(-22, 296), x = -22, z = 296, d = (p: Person) => Math.hypot(p.x - x, p.z - z), faults = new Set<string>(); let met = 0;
+    for (let i = 0; i < 1800 && met < 3; i++) {
+      go(STEP); const p = i % 60 ? null : c.pick(8, 18, () => true); if (!p) continue;
+      c.approach(p, met ? 'walk' : 'run'); expect(c.coming).toBe(p);
+      for (let k = 0; k < 900 && c.coming; k++) { go(STEP); const say = wrong(p); if (say) faults.add(say); if (d(p) < (met ? 1.8 : 1.4)) break; }
+      if (!c.coming) continue; // something was in the way
+      met++; for (let k = 0; k < 90; k++) go(STEP);
+      expect(d(p)).toBeGreaterThan(0.45); expect(turned(p.heading, Math.atan2(x - p.x, z - p.z))).toBeLessThan(0.3);
+      if (met === 3) { c.take(p); for (let k = 0; k < 40; k++) go(STEP); expect(c.people.includes(p) && p.there > 0.9 && d(p) < 3).toBe(false); } else { c.release(); expect(c.coming).toBeNull(); for (let k = 0; k < 300; k++) go(STEP); expect(d(p)).toBeGreaterThan(2); }
+    }
+    expect(met).toBe(3); expect([...faults]).toEqual([]);
+  });
+  it('looking for somebody changes nothing', () => {
+    const at = (ask: boolean) => { const { c, go } = crowd(-22, 296, 30, 5); for (let i = 0; i < 900; i++) { go(STEP); if (ask) { c.pick(10, 22, () => true); c.beside(3, 0, () => true); } } return c.people.map((p) => [p.avatar, p.x, p.z, p.clip]); };
+    expect(at(true)).toEqual(at(false));
+  });
+
   it('are the same with the same seed, and others with another', () => {
     const at = (seed: number) => { const { c, go } = crowd(-22, 296, 30, seed); for (let i = 0; i < 900; i++) go(STEP); return c.people.map((p) => [p.avatar, p.x, p.z, p.heading, p.clip, p.at, p.umbrella]); };
     expect(at(5)).toEqual(at(5)); expect(at(5)).not.toEqual(at(6));

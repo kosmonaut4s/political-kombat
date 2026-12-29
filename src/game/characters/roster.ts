@@ -1,5 +1,5 @@
 import type { CharacterConfig, Outfit } from './types';
-import { avatarConfig, STORY_HERO } from './storyAvatar';
+import { avatarConfig, STORY_HERO, STREET_FOE, streetFoe } from './storyAvatar';
 import { styled } from './styles';
 import { useStoryAvatar } from '@/store/storyAvatar';
 import { useStyle } from '@/store/style';
@@ -376,6 +376,7 @@ const byId = new Map(ROSTER.map((c) => [c.id, c]));
 
 export function getCharacter(id: string): CharacterConfig {
   if (id === STORY_HERO) return styled(avatarConfig(useStoryAvatar.getState().avatar), useStyle.getState().style);
+  if (id === STREET_FOE && streetFoe.config) return streetFoe.config;
   const c = byId.get(id);
   if (!c) throw new Error(`Unknown character "${id}"`);
   return c;

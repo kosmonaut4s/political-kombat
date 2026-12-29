@@ -83,6 +83,8 @@ export class People implements Layer {
     const look = this.umbrellas.mesh.material as Material; if (q.detail !== 'DETAIL' in (look.defines ?? {})) { look.defines = q.detail ? { DETAIL: 1 } : {}; look.needsUpdate = true; }
     if (this.time > WAIT) void this.load();
   }
+  /** Whether somebody can be seen at all: their figure may still be on its way. */
+  shows(p: Person): boolean { return this.root.visible && !!this.figures[p.avatar]; }
   add(c: Chunk) { this.crowd.add(c); }
   remove(key: string) { this.crowd.remove(key); }
   hidden() { return this.off; }

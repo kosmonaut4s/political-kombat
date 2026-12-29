@@ -8,10 +8,11 @@ import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { BOARDS } from '@/world/city/places';
 
+const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter']] as const;
 const TEMPO = [[1, '1×'], [3, '3×'], [10, '10×']] as const;
 
 /** The section of the open world in the admin panel. What is not given is not offered. */
-export function WorldCheats({ onJump, onCall, onClear }: { /** to the board of a famous place */ onJump?(place: string): void; onCall?(fighter: string): void; onClear?(): void }) {
+export function WorldCheats({ onJump, onCall, onClear, onMeet }: { /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask'): void; /** to the board of a famous place */ onJump?(place: string): void; onCall?(fighter: string): void; onClear?(): void }) {
   const t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   return <>
     <h3 className="label">{t('Welt')}</h3>
@@ -24,5 +25,6 @@ export function WorldCheats({ onJump, onCall, onClear }: { /** to the board of a
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>
     {onJump && <><h3 className="label">{t('Hinspringen')}</h3><div className="seg">{BOARDS.map((b) => <button key={b.id} type="button" data-jump={b.id} onClick={() => onJump(b.id)}>{t(b.id === 'memorial' ? 'Holocaust-Mahnmal' : b.title)}</button>)}</div></>}
     {onCall && <><h3 className="label">{t('Gegner herbeirufen')}</h3><div className="seg">{ROSTER.map((c) => <button key={c.id} type="button" data-call={c.id} onClick={() => onCall(c.id)}>{hudName(c, fictional)}</button>)}{onClear && <button type="button" onClick={onClear}>{t('Gegner wegschicken')}</button>}</div></>}
+    {onMeet && <><h3 className="label">{t('Passanten schicken')}</h3><div className="seg">{MEET.map(([as, name]) => <button key={as} type="button" data-meet={as} onClick={() => onMeet(as)}>{t(name)}</button>)}</div></>}
   </>;
 }
