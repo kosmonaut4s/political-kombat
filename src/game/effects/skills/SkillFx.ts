@@ -53,6 +53,9 @@ export class SkillFx {
 
   constructor(fx: Fx, q: QualityProfile, reducedMotion: boolean) { this.kit = new Kit(q); this.brush = new Brush(this.kit, fx); this.soft = reducedMotion ? 0.4 : 1; this.world = new WorldStage(this.kit, fx, q, reducedMotion ? 0.3 : 1); }
 
+  /** Draws as another quality level wants it; whatever is going on goes on. */
+  adapt(q: QualityProfile) { this.kit.adapt(q); this.world.kit.adapt(q); }
+
   /** Makes the props the attacks of a fighter need, before the fight begins. `once`: not those that are already there. */
   prepare(looks: Iterable<Look | undefined>, once = false) {
     const seen = once ? this.ready : new Set<string>();

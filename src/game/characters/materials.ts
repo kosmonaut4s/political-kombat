@@ -85,8 +85,9 @@ export function glowable(m: Material, u: GlowUniforms) {
 
 export interface MaterialSet { byName: Record<string, Material>; glow: GlowUniforms; cloth: { hem: ClothUniforms; hair: ClothUniforms | null }; textures: Texture[]; dress: (o: Outfit) => void }
 
-export async function createMaterials(look: CharacterLook, outfit: Outfit, detail: boolean): Promise<MaterialSet> {
-  const used: Texture[] = [], cloth = { hem: clothUniforms(), hair: clothUniforms() };
+/** `worn`: what a figure wears that is only to change its quality level; the new materials obey the same hems and light. */
+export async function createMaterials(look: CharacterLook, outfit: Outfit, detail: boolean, worn?: MaterialSet): Promise<MaterialSet> {
+  const used: Texture[] = [], cloth = { hem: worn?.cloth.hem ?? clothUniforms(), hair: worn?.cloth.hair ?? clothUniforms() };
   const get = async (name: string, srgb = true) => { const t = await loadTexture(name, { srgb }); used.push(t); return t; };
   const [skinMap, eyeMap, browMap, lashMap, teethMap, shoeMap, hairMap, glassesMap, suit, furMap, strandMap] = await Promise.all([
     get(`skin_${look.skin}`), get(`eye_${look.eyes}`), get(`brow_${look.brows}`), get('lashes'), get('teeth'), get('shoes'),
@@ -163,7 +164,7 @@ export async function createMaterials(look: CharacterLook, outfit: Outfit, detai
     glasses: new MeshStandardMaterial({ map: glassesMap, color: look.glasses?.color ?? '#fff', roughness: 0.25, metalness: 0.4, alphaTest: 0.5, side: DoubleSide }),
     necklace: new MeshStandardMaterial({ color: look.necklace ?? '#fff', roughness: 0.22, metalness: 0.35 }),
   };
-  const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
+  const glow: GlowUniforms = worn?.glow ?? { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
   return { byName, glow, cloth, textures: used, dress: (o) => { applyOutfit(suit.uniforms, o, look); shoes.color.set(o.shoes); } };
 }

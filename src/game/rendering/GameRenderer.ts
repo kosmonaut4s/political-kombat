@@ -22,6 +22,8 @@ export class GameRenderer {
   readonly watchers = new Set<(lost: boolean) => void>();
   quality: QualityProfile;
   setting: QualitySetting = 'AUTO';
+  /** how often the level was chosen by hand; what AUTO does on its own does not count */
+  chosen = 0;
   /** called after the active profile changed; scenes rebuild what depends on it */
   onQuality: ((q: QualityProfile) => void) | null = null;
   onLost: ((lost: boolean) => void) | null = null;
@@ -98,7 +100,7 @@ export class GameRenderer {
   }
 
   setQuality(s: QualitySetting) {
-    this.setting = s;
+    this.setting = s; this.chosen++;
     this.dynamic = 1; this.before = 0;
     this.apply(s !== 'AUTO' ? s : this.lost ? this.quality.id : detectQuality(this.gl));
   }

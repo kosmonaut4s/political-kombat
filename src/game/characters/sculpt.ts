@@ -125,20 +125,21 @@ export interface SculptSet extends MaterialSet { uniforms: SculptUniforms }
 
 /** The pictures `createSculptMaterials` will ask for. */
 export const sculptPictures = (id: string, q: QualityProfile): string[] => (q.id === 'LOW' ? ['c', 'm'] : ['c', 'm', 'n']).map((k) => `assets/textures/sculpt_${id}_${k}.webp`);
-export async function createSculptMaterials(id: string, look: SculptLook, outfit: Outfit, q: QualityProfile): Promise<SculptSet> {
+/** `worn`: what a figure wears that is only to change its quality level; the new materials obey the same eyes, hems and light. */
+export async function createSculptMaterials(id: string, look: SculptLook, outfit: Outfit, q: QualityProfile, worn?: SculptSet): Promise<SculptSet> {
   const get = (key: string, srgb: boolean) => loadTexture(`sculpt_${id}_${key}`, { srgb, min: 1024, max: q.figure });
   const [map, mask, normal, hands] = await Promise.all([get('c', true), get('m', false), q.id === 'LOW' ? null : get('n', false), handMaterial(look.hands, q)]);
   const v4 = () => [new Vector4(), new Vector4()];
-  const uniforms: SculptUniforms = {
+  const uniforms: SculptUniforms = worn?.uniforms ?? {
     uFrame: { value: new Matrix4() }, uEyeC: { value: v4() }, uEyeU: { value: v4() }, uEyeL: { value: v4() }, uGaze: { value: new Vector4() }, uLid: { value: new Vector3() },
     uIris: { value: new Color(look.iris) }, uLash: { value: look.lashes ?? 1 }, uFaceWorld: { value: new Matrix3() },
     uMain: { value: new Color() }, uSecond: { value: new Color() }, uDye: { value: new Vector4(0, 0, 1, 1) },
-  }, hem = clothUniforms(), hair = clothUniforms(), maps = { map, normal, mask };
+  }, hem = worn?.cloth.hem ?? clothUniforms(), hair = worn?.cloth.hair ?? clothUniforms(), maps = { map, normal, mask };
   // long hair and glasses are meshes of their own where a figure has them; a material nobody wears costs nothing
   const byName: Record<string, MeshStandardMaterial> = { hands: hands.material, body: sculptMaterial(maps, { ...uniforms, ...hem }, false), face: sculptMaterial(maps, { ...uniforms, ...hem }, true), hair: sculptMaterial(maps, { ...uniforms, ...hair }, false) };
   if (look.glasses) byName.glasses = new MeshStandardMaterial({ color: look.glasses, metalness: 0.55, roughness: 0.34 });
   if (look.watch) byName.watch = watchMaterial();
-  const glow: GlowUniforms = { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
+  const glow: GlowUniforms = worn?.glow ?? { uRimC: { value: new Color(0, 0, 0) }, uHitC: { value: new Color(0, 0, 0) } };
   for (const m of Object.values(byName)) glowable(m, glow);
   const dress = (o: Outfit) => {
     const second = look.second === 'trousers' ? o.trousers : o.tie;

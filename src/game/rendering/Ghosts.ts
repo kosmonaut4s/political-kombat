@@ -58,22 +58,28 @@ export class Ghosts {
   private mode: GhostMode | null = null;
   private left = 0;
   private time = { value: 0 };
+  private make: () => Double;
 
   constructor(model: CharacterModel, accent: string, most: number) {
     const meshes: SkinnedMesh[] = [];
     model.root.traverse((o) => { const s = o as SkinnedMesh; if (s.isSkinnedMesh && PARTS.test(s.name)) meshes.push(s); });
     const at = meshes.map(({ skeleton }) => { const k = this.sources.findIndex((s) => alike(s, skeleton)); return k < 0 ? this.sources.push(skeleton) - 1 : k; });
-    for (let i = 0; i < most; i++) {
+    this.make = () => {
       const m = new Matrix4(), mat = new ShaderMaterial({
         uniforms: { uC: { value: new Color(accent) }, uA: { value: 0 }, uGone: { value: 0 }, uT: this.time, uM: { value: m }, tN: { value: noiseTexture() } }, vertexShader: VERT, fragmentShader: FRAG,
         transparent: true, depthWrite: false, side: FrontSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, premultipliedAlpha: true,
       });
       const skeletons = this.sources.map((s) => new Still(s.bones, s.boneInverses)), group = new Group();
       for (const [j, s] of meshes.entries()) { const g = new SkinnedMesh(s.geometry, mat); g.name = s.name; g.bind(skeletons[at[j]], s.bindMatrix); g.frustumCulled = false; g.renderOrder = 20; coarse(g); group.add(g); }
-      group.visible = false; this.group.add(group); this.doubles.push({ group, skeletons, mat, m, a: 0 });
-    }
+      group.visible = false; this.group.add(group); return { group, skeletons, mat, m, a: 0 };
+    };
+    this.adapt(most);
     for (let i = 0; i < KEEP; i++) this.past.push({ tick: 0, m: this.sources.map((s) => new Float32Array(s.bones.length * 16)), x: 0, z: 0 });
   }
+
+  /** How many there can be at most; those that are to be seen stay. */
+  adapt(most: number) { while (this.doubles.length < most) this.doubles.push(this.make()); for (const d of this.doubles.splice(most)) this.drop(d); }
+  private drop(d: Double) { d.group.removeFromParent(); d.mat.dispose(); for (const s of d.skeletons) s.dispose(); }
 
   /** Pale colours are toned down, otherwise a yellow double would look like a solid body. */
   tint(color: Color) { const k = 1.15 / (0.55 + 0.21 * color.r + 0.72 * color.g + 0.07 * color.b); for (const d of this.doubles) (d.mat.uniforms.uC.value as Color).copy(color).multiplyScalar(k); }
@@ -124,5 +130,5 @@ export class Ghosts {
     m.makeTranslation(x + dir * (0.04 + 0.1 * i), 0, z + side * 0.46).multiply(r1.makeRotationFromQuaternion(q.setFromAxisAngle(UP, side * dir * 0.24))).multiply(t1.makeTranslation(-c.x, 0, -c.z));
   }
 
-  dispose() { this.group.removeFromParent(); for (const d of this.doubles) { d.mat.dispose(); for (const s of d.skeletons) s.dispose(); } }
+  dispose() { this.group.removeFromParent(); for (const d of this.doubles) this.drop(d); }
 }

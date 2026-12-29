@@ -77,6 +77,9 @@ export class FightSession {
   private prev: MatchState;
   private ai: (AiController | null)[];
   private gr: GameRenderer;
+  /** which choice of the quality level the picture goes back to, see GameRenderer.chosen */
+  private chosen = 0;
+  private changing: Promise<boolean> | null = null;
   private raf = 0;
   private last = 0;
   /** milliseconds the processor was busy with the last picture */
@@ -133,6 +136,7 @@ export class FightSession {
   async load(o: SessionOptions): Promise<void> {
     const { players, arena } = this.config; this.calm = o.reducedMotion;
     audio.voices(this.configs.map((c) => c.voice)); audio.prepare(getArena(arena).music);
+    this.chosen = this.gr.chosen;
     this.view = await FightView.create(this.gr, {
       arena, feel: o.feel, reducedMotion: o.reducedMotion, progress: o.onProgress,
       fighters: [{ cfg: this.configs[0], def: this.env.def[0], outfit: players[0].outfit }, { cfg: this.configs[1], def: this.env.def[1], outfit: players[1].outfit }],
@@ -148,9 +152,26 @@ export class FightSession {
     audio.music(this.view.meta.music, 0.8);
     this.view.onEvents([{ t: 'phase', phase: this.state.phase, round: 1 }], this.state);
     this.observer?.onFrame(this.state, [{ t: 'phase', phase: this.state.phase, round: 1 }]);
-    this.gr.onResize = () => { if (this.lab) this.lab.refresh(); else if (this.paused) this.redraw(); };
+    this.gr.onResize = () => this.refresh();
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** Somebody has chosen another quality level by hand since the picture was built. One that AUTO has chosen waits for the next fight: nobody has asked for it, and it takes a moment. */
+  get outdated(): boolean { return this.chosen !== this.gr.chosen && this.view.quality !== this.gr.quality; }
+  /** Shows the same moment on that level. The match has to stand still meanwhile. False when something could not be loaded; then the picture stays as it was. */
+  change(): Promise<boolean> {
+    return this.changing ??= (async () => {
+      let well = true;
+      // while one level is being loaded another one may be chosen
+      while (this.outdated && !this.disposed) {
+        this.chosen = this.gr.chosen;
+        try { await this.view.change(); well = true; } catch (e) { console.warn('Die neue Grafikstufe ließ sich nicht laden.', e); well = false; }
+      }
+      this.chosen = this.gr.chosen;
+      if (!this.disposed) this.refresh();
+      return well;
+    })().finally(() => { this.changing = null; });
   }
 
   setPaused(p: boolean) {
@@ -313,6 +334,7 @@ export class FightSession {
     this.view.render(this.prev, this.state, this.acc, frames, (ms / 1000) * scale);
   }
 
+  private refresh() { if (this.lab) this.lab.refresh(); else if (this.paused) this.redraw(); }
   /** Draws the current state once: a canvas that changes its size while the fight is paused is empty. */
   redraw() { this.view.render(this.prev, this.state, 1, 0, 0); }
 
