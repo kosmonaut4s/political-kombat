@@ -79,7 +79,9 @@ export function moveFocus(dx: number, dy: number): boolean {
     if (along < 4) continue;
     // distance across the movement only counts where the two controls do not overlap
     const across = dx ? Math.max(0, b.top - a.bottom, a.top - b.bottom) + Math.abs(by - ay) * 0.2 : Math.max(0, b.left - a.right, a.left - b.right) + Math.abs(bx - ax) * 0.2;
-    const s = along + across * 3;
+    // sideways nobody slips out of a list to something that only lies diagonally below or above it
+    const slips = dx && (b.top >= a.bottom || b.bottom <= a.top) && e.closest('.scroll') !== cur.closest('.scroll');
+    const s = along + across * 3 + (slips ? innerWidth : 0);
     if (s < score) { score = s; best = e; }
   }
   if (!best) return dy !== 0 && scrollOn(cur, dy);
