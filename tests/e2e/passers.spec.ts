@@ -1,8 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import { finish, manned, open, put, SLOW, streetLive, type Win, worldLive } from './helpers';
 
-/** Has somebody come; nobody may be near enough at the first try. */
-const send = (page: Page, as: 'offer' | 'attack' | 'mask') => expect.poll(() => page.evaluate((as) => (window as unknown as { __world: { extras: { send?(as: string): boolean }[] } }).__world.extras.find((e) => e.send)!.send!(as), as), { timeout: 60_000 * SLOW }).toBe(true);
+interface Streets { __world: { mover: { x: number; z: number }; camera: { lens: { position: { x: number; y: number; z: number } } }; extras: { send?(as: string): boolean; crowd: { update(dt: number, x: number, z: number, eye: object): void } }[] } }
+/** Has somebody come. At the start there may be nobody on their own near enough, and without a graphics card the city goes five times slower than the clock: after every try the people walk on for ten seconds. */
+const send = (page: Page, as: 'offer' | 'attack' | 'mask') => expect.poll(() => page.evaluate((as) => {
+  const w = (window as unknown as Streets).__world, e = w.extras.find((x) => x.send)!;
+  if (e.send!(as)) return true;
+  for (let i = 0; i < 200; i++) e.crowd.update(0.05, w.mover.x, w.mover.z, w.camera.lens.position);
+  return false;
+}, as), { timeout: 60_000 * SLOW }).toBe(true);
 const credits = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/wallet/1') ?? '{"credits":100}') as { credits: number }).credits);
 const berlin = async (page: Page) => { const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await expect(page.getByTestId('world-credits')).toHaveText('100 Credits'); return errors; };
 
