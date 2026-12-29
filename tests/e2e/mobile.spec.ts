@@ -151,8 +151,8 @@ test('phone: the buttons can be arranged for either hand, and stay where they we
   expect(errors).toEqual([]);
 });
 
-test('phone: the bar of the training opens when asked for and lies on no button, neither before nor after', async ({ page }) => {
-  const errors = await open(page), cdp = await page.context().newCDPSession(page);
+for (const hand of ['right', 'left', 'left, enlarged']) test(`phone: the bar of the training opens when asked for and lies on no button, neither before nor after (${hand})`, async ({ page }) => {
+  const errors = await open(page, hand === 'right' ? {} : { touch: { scale: hand === 'left' ? 1 : 1.25, spots: { pad: { left: false }, ...Object.fromEntries(['lp', 'hp', 'lk', 'hk', 'block', 'special', 'ultimate', 'grab', 'dodge', 'up'].map((id) => [id, { left: true }])) } } }), cdp = await page.context().newCDPSession(page);
   await page.getByTestId('title').tap();
   await expect(page.getByTestId('menu')).toBeVisible();
   await page.locator('.menu-row').filter({ hasText: 'Training' }).tap();
@@ -163,13 +163,20 @@ test('phone: the bar of the training opens when asked for and lies on no button,
   await ready(page, 2.6);
   const unfold = page.getByRole('button', { name: 'Training einstellen' }), fold = page.getByRole('button', { name: 'Leiste einklappen' });
   // with a notch and in a browser with its bars, on smaller and older phones, and upright
-  for (const [width, height, side, low] of [[844, 340, 47, 21], [740, 304, 0, 0], [667, 375, 0, 0], [640, 360, 0, 0], [568, 320, 0, 0], [667, 290, 0, 0], [390, 844, 0, 0], [320, 568, 0, 0]]) {
+  const sizes = [[844, 340, 47, 21], [740, 304, 0, 0], [667, 375, 0, 0], [640, 360, 0, 0], [568, 320, 0, 0], [568, 284, 0, 0], [667, 290, 0, 0], [390, 844, 0, 0], [320, 568, 0, 0]];
+  for (const [width, height, side, low] of hand === 'right' ? sizes : sizes.slice(1, 6)) {
     const what = `${width} × ${height}`;
     await page.setViewportSize({ width, height });
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom: low } });
     await expect(unfold).toBeVisible();
     await page.waitForTimeout(300);
     expect(await covered(page), what).toEqual([]);
+    // the button that unfolds it does not even touch the rim of another one
+    expect(await unfold.evaluate((e) => {
+      const o = e.getBoundingClientRect(), on = [...document.querySelectorAll<HTMLElement>('.touch [data-id], [data-testid=pause]')].filter((x) => { const r = x.getBoundingClientRect(); return o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; });
+      return [...on.map((x) => x.dataset.id ?? 'pause'), ...(o.left < 0 || o.right > innerWidth || o.top < 0 ? ['outside'] : [])];
+    }), what).toEqual([]);
+    if (hand !== 'right') continue;
     const b = (await page.locator('.touch [data-id=special]').boundingBox())!, at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
     await expect(page.locator('.touch [data-id=special]'), what).toHaveAttribute('data-on', 'true');
@@ -304,13 +311,22 @@ test('phone: in the selection no name lies under a button, on small screens too'
         }
       }
       const list = root.querySelector('.select-sheet')!, sheet = list.getBoundingClientRect();
-      // the values are there without scrolling wherever they are shown at all, and on a tablet everything is
+      // all eight values are there without scrolling, except on the very lowest screens, and on a tablet everything is
+      const values = [...root.querySelectorAll('.select-sheet dl > div')].filter((s) => s.checkVisibility());
+      if (values.length !== (innerHeight === 300 ? 0 : 8)) out.push(`${values.length} Werte zu sehen`);
+      if (values.some((v) => [...v.children].some((c) => c.scrollWidth > c.clientWidth + 1) || v.getBoundingClientRect().right > sheet.right)) out.push('Werte ragen hinaus');
       for (const s of root.querySelectorAll('.select-sheet dd')) if (s.checkVisibility() && s.getBoundingClientRect().bottom > sheet.bottom) out.push('Werte sind verdeckt');
       if (innerWidth > 800 && innerHeight > innerWidth && list.scrollHeight > list.clientHeight + 1) out.push('das Blatt ist abgeschnitten');
       for (const s of root.querySelectorAll('.swatch')) { const r = s.getBoundingClientRect(); if (r.top < sheet.top || r.bottom > sheet.bottom + 1 || r.right > sheet.right - 4) out.push('Outfits sind verdeckt'); if (r.width < 24 || r.height < 24) out.push(`Outfit ist nur ${r.width} × ${r.height} groß`); }
       return [...new Set(out)];
     });
     expect(wrong, `${width} × ${height}`).toEqual([]);
+    // where the sheet has no room for them they head the list of the moves
+    if (height !== 300) continue;
+    await page.getByRole('button', { name: /^Techniken/ }).tap();
+    await expect(page.getByRole('dialog').locator('dd').first()).toBeInViewport();
+    await expect(page.getByRole('dialog').locator('dd')).toHaveCount(8);
+    await page.getByRole('button', { name: 'Schließen' }).tap();
   }
 });
 

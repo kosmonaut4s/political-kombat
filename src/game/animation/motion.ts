@@ -21,6 +21,8 @@ export interface Motion {
   speed?: number;
   /** how far the hands are closed */
   fist?: number;
+  /** acts on the spot whose recording stands crooked: metres to the side and to the front by which the hips are put back over the feet, of which neither floats */
+  stands?: [x: number, z: number];
 }
 interface Library { scale: { length: number; angle: number }; /** length of a leg and height of the hip above the ankle of the body it was made for, in metres */ body?: { leg: number; hip: number }; clips: Record<string, Motion> }
 

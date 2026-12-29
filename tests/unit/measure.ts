@@ -106,7 +106,7 @@ export function weight(p: Puppet, out: Vector3): Vector3 {
   return out;
 }
 /** Metres on the floor from a point to the area between the soles, or, `standing`, only to what of them is on the floor; -1 when nothing is. */
-function besideSoles(p: Puppet, x: number, z: number, standing: boolean): number {
+export function besideSoles(p: Puppet, x: number, z: number, standing: boolean): number {
   const l: [number, number][] = [];
   for (const s of SIDES) { const { out } = p.flesh.soles[s]; for (let i = 0; i < out.length; i += 3) if (!standing || out[i + 1] < 0.03) l.push([out[i], out[i + 2]]); }
   if (l.length < 3) return -1;

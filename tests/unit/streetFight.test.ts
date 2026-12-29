@@ -8,6 +8,7 @@ import { input } from '@/game/input/InputManager';
 import { FightView } from '@/game/rendering/FightView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
+import { PROFILES } from '@/game/rendering/quality';
 import { readCity } from '@/world/city/City';
 import { MEMORIAL } from '@/world/city/format';
 import { CITY_START, placesIn } from '@/world/city/places';
@@ -123,6 +124,11 @@ describe('a fight on the street', () => {
     Object.assign(session.view.post, { exposure: 0.5, saturation: 0.4, contrast: 0.08, vignette: 0.3, radial: 0.05, aberration: 0.01, blur: 0.6, focus: 4 }); session.view.post.flash.setRGB(1, 1, 1); session.view.draw();
     const { look } = seen[1]; expect(look).toMatchObject({ bloom: OWN.bloom, radial: 0.05, aberration: 0.01, blur: 0.6, focus: 4 }); expect(look.flash.r).toBe(1);
     expect([look.exposure, look.saturation, look.contrast, look.vignette].map((v) => +v.toFixed(3))).toEqual([0.6, 0.44, 1.18, 0.6]);
+  });
+
+  it('builds no arena into the city when another quality level is chosen', async () => {
+    const view = Object.assign(Object.create(FightView.prototype) as object, { gr: { quality: PROFILES.LOW }, quality: PROFILES.HIGH, o: { host: {} } }) as unknown as FightView;
+    await view.change(); expect(view.quality).toBe(PROFILES.HIGH);
   });
 
   /** Starts it with a clock that is turned by hand; gives what draws the next picture. */

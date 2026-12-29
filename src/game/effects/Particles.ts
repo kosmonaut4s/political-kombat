@@ -184,6 +184,8 @@ class Pool {
   }
 
   clear() { this.n = this.out = 0; }
+  /** Takes over what is in the air in another one, as far as there is room. */
+  adopt(p: Pool) { this.n = Math.min(p.n, this.cap); this.data.set(p.data.subarray(0, this.n * STRIDE)); this.sprite.set(p.sprite.subarray(0, this.n)); this.delay.set(p.delay.subarray(0, this.n)); }
   dispose() { this.geo.dispose(); (this.mesh.material as ShaderMaterial).dispose(); }
 }
 
@@ -191,17 +193,19 @@ class Pool {
 export class Particles {
   readonly group = new Group();
   private map = atlas();
-  private add: Pool;
-  private mix: Pool;
+  private add!: Pool;
+  private mix!: Pool;
   private color = new Color();
   /** emission factor from the quality profile */
-  density: number;
+  density!: number;
 
-  constructor(density: number) {
+  constructor(density: number) { this.adapt(density); }
+  /** Emits as much as another quality level wants, and has room for it. What is in the air stays there. */
+  adapt(density: number) {
+    const { add, mix } = this, room = Math.max(0.5, density);
     this.density = density;
-    this.add = new Pool(Math.round(1000 * Math.max(0.5, density)), this.map, true);
-    this.mix = new Pool(Math.round(460 * Math.max(0.5, density)), this.map, false);
-    this.group.add(this.mix.mesh, this.add.mesh);
+    this.add = new Pool(Math.round(1000 * room), this.map, true); this.mix = new Pool(Math.round(460 * room), this.map, false);
+    for (const [old, now] of [[mix, this.mix], [add, this.add]] as const) { if (old) { now.adopt(old); old.mesh.removeFromParent(); old.dispose(); } this.group.add(now.mesh); }
   }
 
   emit(e: Emit) { (e.additive === false ? this.mix : this.add).add(e, this.color.set(e.color)); }

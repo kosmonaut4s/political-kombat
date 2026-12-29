@@ -96,7 +96,8 @@ jobs:
           path: dist
       - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
 
-  # Needs Settings -> Pages -> Source: "GitHub Actions". The game is published only when every check above has passed.
+  # Needs Settings -> Pages -> Source: "GitHub Actions". Nothing goes online before everything has passed, the slower browser tests included:
+  # several people and tools work on this game, and a version that breaks a screen must not reach anybody who plays.
   deploy:
     needs: [check, server, motion, browser]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

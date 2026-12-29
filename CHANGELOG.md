@@ -57,6 +57,44 @@ Berlin ist offen: Wer die zehn Kapitel der Story gewonnen hat, geht danach zu Fu
 * Server: bessere Fehlerbehandlung, Grenzen für Verbindungen, beschädigte Daten werden aufbewahrt
 * Browser-Tests laufen ohne Server und sind Bedingung für die Veröffentlichung, Server-Tests laufen mit, der Build braucht unter Windows eine statt neunzig Sekunden. Die Testfläche der Engine liegt unter `#/berlin/test`
 
+## 0.8.5 – 29. Dezember 2026
+
+Reste, die man beim Spielen merkt: Die Grafikstufe wirkt sofort, auf quer gehaltenen Handys stehen die Werte in der Auswahl, Beine und Requisiten stecken und springen weniger, und acht Figuren sind aus der Nähe sauberer.
+
+**Grafik**
+* Wer in der Pause eine andere Grafikstufe wählt, sieht sie, sobald die Einstellungen zu sind. Der Kampf wartet so lange und geht im selben Augenblick weiter. Bisher wechselten Schatten, Spiegelungen und Texturen erst im nächsten Kampf. Lässt sich die neue Stufe nicht laden, bleibt das Bild, wie es war, und ein Hinweis sagt das. Wer die Einstellungen noch einmal öffnet und schließt, versucht es erneut
+* Verweigert der Browser nach einem Grafikverlust auch das neue Bild, gibt es jetzt „Kampf verlassen“. Der Hinweis passt auch auf die kleinsten Handys
+* Auf dem Ergebnis geht es nach „Bild neu aufbauen“ mit Enter weiter. Vorher tat die Taste nichts, bis man eine Pfeiltaste drückte
+* Start am Controller öffnet das Pausenmenü auch, während das Bild neu aufgebaut wird
+
+**Auswahl und Training**
+* Auf quer gehaltenen Handys stehen die acht Werte einer Figur unter ihrem Namen. Nur wenn der Bildschirm keine 320 Punkte hoch ist, fehlt der Platz; dann stehen sie über der Liste der Techniken
+* Mit sehr großer Schrift behalten die Knöpfe der Auswahl im Hochformat ihre Beschriftung in einer Zeile
+* „Training einstellen“ weicht auf kleinen Handys jeder Taste aus, auch wenn man sie verschoben oder für Linkshänder gespiegelt hat
+
+**Bewegung**
+* Nach einem Konter lassen Merz, Habeck, Söder und Trump Hammer, Brezel, Schranke und Golfschläger los, bevor der Gegenschlag kommt. Vorher liefen sie bis zu 30 cm tief durch den Verteidiger und lagen ihm teils vor dem Gesicht
+* Beim Feger dreht sich die Figur auf dem Ballen eines Fußes. Vorher rutschte der Fuß in kleinen Schritten im Kreis
+* Beim Kontern und bei Tritten, die treffen, springt niemand mehr für ein Bild zur Seite
+* Ein gefangenes Bein macht dem Fänger Platz, wenn er antwortet. Vorher steckte es bis zu 28 cm in ihm
+* Wer mitten im Laufen hochgeschleudert wird, dessen Fuß fliegt jetzt. Vorher sprang er in jedem sechsten Fall um mehr als 30 cm in einem Bild
+* Weidel steht beim Gähnen über ihren Füßen, nicht mehr bis zu 7 cm daneben
+
+**Figuren aus der Nähe**
+* Weidel: Die hellen Streifen am linken Ärmel und die Zickzacklinien im Stoff sind weg
+* Selenskyj: Die hellen, eckigen Linien auf Schulter und Rücken sind weg
+* Wagenknecht: Der Spalt an der rechten Achsel ist zu, der Kragen hat keine Zacken mehr
+* Lindner: Die dunkle Falte am rechten Ellbogen und die weißen Zacken neben Kragen und Hemd sind weg
+* Lauterbach und Gysi: Die Flecken auf dem Hemdkragen sind weg
+* Baerbock: Der hautfarbene Streifen am Kragenrand, der graue Fleck neben dem Revers und die Punkte am Hals sind weg
+* Söder: Die dunkle, zackige Ecke unter der linken Kragenspitze ist aufgehellt
+
+**Ton**
+* Von der Musik bleiben nur die Töne im Speicher, die gebraucht werden. Das spart je Arena 14 bis 20 MB, und im Kampf wird nichts mehr nachgeladen
+
+**Veröffentlichen**
+* Eine neue Fassung geht erst online, wenn auch alle Browsertests bestanden sind. Bis 0.8.4 wartete das Veröffentlichen nur auf die schnelleren Prüfungen
+
 ## 0.8.4 – 28. Dezember 2026
 
 Die Reste aus `KNOWN_ISSUES.md`, soweit sie sich hier beheben ließen: Kleidung der eigenen Story-Figur, Stellen an den Figuren, die aus der Nähe auffielen, Anhalten und Kontern, verlorene Grafik.
@@ -87,7 +125,7 @@ Nachtrag vom 29. Dezember 2026: Unter „Hinweise und Quellen“ steht jetzt das
 **Auswahl, Story und Training**
 * Wer im Browser eine größere Schrift eingestellt hat (bis 200 %), sieht in der Auswahl wieder alle Werte einer Figur oder kann zu ihnen blättern
 * Die Pfeiltasten zeigen eine Liste erst bis zum Ende, bevor sie sie verlassen
-* Story im Hochformat: Auf dem Handy ist niemand mehr länger als 0,3 Sekunden aus dem Bild. Vorher waren es bis zu 1,6
+* Story im Hochformat: Die Kamera verliert die Figuren seltener. Wer im Querformat deutlich im Bild steht, fehlt auf dem Handy höchstens 0,3 Sekunden, vorher waren es bis zu 1,6. Wer dort nur am Rand steht, kann weiter bis zu 1,5 Sekunden fehlen
 * Training auf niedrigen, quer gehaltenen Handys: Die geöffnete Leiste liegt nicht mehr auf den Angriffsknöpfen
 
 ## 0.8.3 – 28. Dezember 2026

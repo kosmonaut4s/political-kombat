@@ -10,8 +10,15 @@ import { loadHands, wearHands } from './hands';
 import { createMaterials, type MaterialSet } from './materials';
 import { Swing, ownMaterials } from './own';
 import { createSculptMaterials, SculptEyes, type SculptInfo, type SculptSet } from './sculpt';
-import type { CharacterConfig } from './types';
+import type { CharacterConfig, Outfit } from './types';
 import { wearWatch } from './watch';
+
+/** Null for a figure that brings its own materials along: they are the same on every quality level. */
+const materialsOf = async (c: CharacterConfig, o: Outfit, q: QualityProfile, worn?: MaterialSet): Promise<MaterialSet | null> => ('iris' in c.look ? createSculptMaterials(c.id, c.look, o, q, worn as SculptSet | undefined) : 'own' in c.look ? null : createMaterials(c.look, o, q.detail, worn));
+const partOf = (o: Object3D) => o.name.replace(/^m_/, '').replace(/_\d+$/, '');
+function drop(mats: MaterialSet) { for (const m of Object.values(mats.byName)) m.dispose(); for (const t of mats.textures) releaseTexture(t); }
+/** New clothes of a figure that have been made ready: put on in one step, or thrown away. */
+export interface Change { textures: readonly Texture[]; wear(): void; drop(): void }
 
 export interface Expression { angry: number; pain: number; smile: number; blink: number; open: number }
 export const NEUTRAL_FACE: Expression = { angry: 0, pain: 0, smile: 0, blink: 0, open: 0 };
@@ -39,7 +46,7 @@ export class CharacterModel {
   static async load(config: CharacterConfig, outfit: number, q: QualityProfile): Promise<CharacterModel> {
     const n = outfit % config.outfits.length, o = config.outfits[n], look = config.look;
     try {
-      const [gltf, mats, hands] = await Promise.all([loadModel(config.model), 'iris' in look ? createSculptMaterials(config.id, look, o, q) : 'own' in look ? null : createMaterials(look, o, q.detail), 'iris' in look ? loadHands() : null]);
+      const [gltf, mats, hands] = await Promise.all([loadModel(config.model), materialsOf(config, o, q), 'iris' in look ? loadHands() : null]);
       // the model itself gets them, so all figures made of it share them
       if (hands && 'iris' in look) { wearHands(gltf.scene, hands, look.hands); if (look.watch) wearWatch(gltf.scene, look.watch); }
       const scene = SkeletonUtils.clone(gltf.scene);
@@ -68,7 +75,7 @@ export class CharacterModel {
       if ((o as Bone).isBone) this.bones.set(o.name, o as Bone);
       const m = o as SkinnedMesh;
       if (!m.isSkinnedMesh) return;
-      const name = o.name.replace(/^m_/, '').replace(/_\d+$/, '');
+      const name = partOf(o);
       body.push(m);
       const mat = mats.byName[o.name] ?? mats.byName[name];
       if (mat) m.material = mat;
@@ -103,6 +110,18 @@ export class CharacterModel {
     this.mats.dress(this.config.outfits[this.outfit]);
   }
 
+  /** The same figure with the pictures and materials of another quality level. */
+  async change(q: QualityProfile): Promise<Change> {
+    const mats = await materialsOf(this.config, this.config.outfits[this.outfit], q, this.mats);
+    if (!mats) return { textures: [], drop: () => {}, wear: () => {} };
+    return { textures: mats.textures, drop: () => drop(mats), wear: () => {
+      const old = this.mats; this.mats = mats;
+      this.root.traverse((o) => { const m = o as SkinnedMesh, mat = m.isSkinnedMesh && mats.byName[partOf(o)]; if (mat) m.material = mat; });
+      mats.dress(this.config.outfits[this.outfit]);
+      drop(old);
+    } };
+  }
+
   setPose(p: Pose, mirror: boolean, dt = 0) { this.rig.apply(mirror ? mirrorPose(this.mirrored, p) : p, dt); }
 
   setFace(e: Expression) {
@@ -128,8 +147,7 @@ export class CharacterModel {
     if (this.gone) return;
     this.gone = true;
     this.root.removeFromParent();
-    for (const m of Object.values(this.mats.byName)) m.dispose();
-    for (const t of this.mats.textures) releaseTexture(t);
+    drop(this.mats);
     this.root.traverse((o) => { const s = (o as SkinnedMesh).skeleton; if (s) s.dispose(); });
     releaseModel(this.config.model);
   }

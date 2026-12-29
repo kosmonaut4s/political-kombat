@@ -96,7 +96,7 @@ Hammer, Schläger, Schranke und Brezel haben eine eigene Bahn (`tool.ts`), die H
 * **Treffer:** Die Schlagfläche liegt im Bild des Treffers am Gegner an. Danach schlägt der Kopf auf den Boden, mit Staub, dumpfem Ton und einem kleinen Stoß der Kamera.
 * **Deckung:** Sie hält den Hammer auf und wirft ihn zurück.
 * **Zu dicht dran:** Wer den Hammer schwingt, fasst ihn bis zu 14 cm näher am Kopf und wird bis zu 14 cm weiter hinten gezeichnet. Reichweite und Treffer der Simulation bleiben gleich.
-* **Konter:** Die erhobene Hand sucht auf der Bahn der Requisite die Stelle, an der sie sie aufhalten kann (`Tool.offer`): die Schlagfläche eines Hammers, sonst eine Stelle am Schaft. Beide halten die Requisite während der Trefferpause fest. Wer zugeschlagen hat, folgt mit beiden Händen (`carry`, `yield`), dann nimmt die Hand sie zur Seite und lässt los.
+* **Konter:** Die erhobene Hand sucht auf der Bahn der Requisite die Stelle, an der sie sie aufhalten kann (`Tool.offer`): die Schlagfläche eines Hammers, sonst eine Stelle am Schaft, bei der das Ende dem Verteidiger nicht vor dem Gesicht steht. Beide halten die Requisite während der Trefferpause fest, und wer zugeschlagen hat, folgt mit beiden Händen (`carry`, `yield`). Danach öffnet sich die Hand sofort: Die Requisite geht zu dem zurück, der sie geschwungen hat, und ist nach fünf Bildern verschwunden (`GONE`), bevor der Gegenschlag nach vorn kommt. Bis 0.8.4 hing sie an den sinkenden Händen und lief bis zu 30 cm tief durch den Verteidiger.
 * **Am Ende** schrumpft die Requisite in der Hand, statt von einem Bild zum nächsten zu verschwinden.
 
 ### Griffe

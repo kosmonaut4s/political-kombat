@@ -18,6 +18,8 @@ export const SOFT = 0.965, UPRIGHT = 0.9965, STRIDE = 0.9985;
 const SAG = 0.07;
 /** metres the hips of somebody who has just stopped come down for a foot that stands too far away, before they rather go over it */
 const GIVE = 0.005;
+/** metres a step keeps clear of the ground, however low somebody squats above it */
+const CLEAR = 0.02;
 /** how fast a knee may swing around the line from hip to ankle, in radians per second */
 const SWING = 30;
 /** how far a knee may point past the toes, in radians */
@@ -201,8 +203,8 @@ export class Legs {
       g.hip.copy(this.j.rest.get(g.limb.a)!).sub(this.j.rest.get('pelvis')!).applyQuaternion(turn).add(pelvis);
       const flat = Math.hypot(g.ankle.x - g.hip.x, g.ankle.z - g.hip.z), most = g.length * this.soft;
       let tall = g.hip.y - g.ankle.y, close = Math.sqrt(Math.max(0, g.least * g.least - flat * flat)) - tall;
-      // a step below somebody who squats stays low instead of lifting the hips
-      if (close > 0 && g.step.air > 0) { const by = Math.min(close, g.step.air); g.ankle.y -= by; g.goal.y -= by; g.step.y -= by; g.step.air -= by; tall += by; close -= by; }
+      // a step below somebody who squats stays low instead of lifting the hips, but clears the ground: pressed onto it, it would scrape along
+      if (close > 0 && g.step.air > CLEAR) { const by = Math.min(close, g.step.air - CLEAR); g.ankle.y -= by; g.goal.y -= by; g.step.y -= by; g.step.air -= by; tall += by; close -= by; }
       // whoever takes a step comes down with the foot instead of dropping when it lands: what counts more and more is the place it is on its way to, or how far it gets
       const { step } = g, next = step.air > 0 ? flat + (Math.min(step.far, Math.hypot(g.ankle.x + step.onX - g.hip.x, g.ankle.z + step.onZ - g.hip.z)) - flat) * step.done : flat;
       down = Math.max(down, (tall + step.air * step.done - Math.sqrt(Math.max(0.01, most * most - next * next))) * (1 - g.free));

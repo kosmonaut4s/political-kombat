@@ -51,6 +51,7 @@ export const SITUATIONS: readonly Situation[] = [
     { what: 'foot slides', says: 'Stehen, Ducken, Blocken, Springen', most: 1, unit: 'cm', where: /^(idle|crouch|block|jump): / },
     { what: 'foot slides', says: 'Umdrehen nach dem Vorbeitauchen', most: 8, unit: 'cm', where: /^hits past/ },
     { what: 'foot slides', says: 'Stehen mit Gegner, Ausweichen', most: 6, unit: 'cm', where: state('IDLE', 'WALKING', 'CROUCHING', 'BLOCKING', 'JUMPING', 'DODGING', 'GRABBED') },
+    { what: 'foot slides', says: 'Fußfeger, Drehung auf dem Ballen', most: 5, unit: 'cm', where: /: ATTACKING dhk$/ },
     { what: 'foot slides', says: 'Angriff, Rennen, Treffer, Sturz', most: 9.5, unit: 'cm' },
     { what: 'stands in the air', says: 'beide Füße über dem Boden', most: 8, unit: 'cm' },
   ] },

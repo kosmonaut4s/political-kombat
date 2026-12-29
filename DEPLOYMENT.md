@@ -4,7 +4,7 @@ Das Spiel selbst besteht nur aus statischen Dateien, `npm run build` schreibt si
 
 ## GitHub Pages
 
-`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Server-Tests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main` erst, wenn alles davon bestanden ist.
+`.github/workflows/deploy.yml` prüft jeden Stand (Regeln, Logiktests, Server-Tests, Bewegungsprüfung, Build, Browser-Tests) und veröffentlicht den Branch `main` erst, wenn alles bestanden ist. Bis 0.8.4 wartete er nicht auf die langsameren Browser-Tests. Seit 0.8.5 gehören sie dazu, weil mehrere Personen und Werkzeuge an dem Spiel arbeiten: Eine Fassung, in der ein Bildschirm kaputt ist, geht nicht online. Von einem Push bis zur neuen Fassung vergehen deshalb rund zwölf statt vier Minuten.
 
 Eingerichtet seit dem 24. Dezember 2026, seit dem 27. Dezember unter der eigenen Adresse <https://pk.pixelmine.online/>. Die frühere Adresse <https://kosmonaut4s.github.io/political-kombat/> leitet dorthin weiter.
 
@@ -75,6 +75,8 @@ Einstellungen und Spielstände bleiben erhalten; ältere oder beschädigte Eintr
 ## Zurück zu einer älteren Fassung
 
 Den gewünschten Stand auf `main` wiederherstellen (`git revert`) und pushen. Der Ablauf veröffentlicht ihn wie jede andere Fassung.
+
+Veröffentlichte Fassungen tragen seit 0.8.5 eine Markierung (`v0.8.5`). `git diff v0.8.5` zeigt, was sich seitdem geändert hat, und `git restore --source v0.8.5 -- <Datei>` holt einzelne Dateien aus ihr zurück.
 
 ## Vor einer öffentlichen Bekanntmachung
 

@@ -17,6 +17,7 @@ import { clamp, smooth, Track } from '@/game/effects/skills/brush';
 import type { Act, Look } from '@/game/effects/skills/look';
 import { blow, caught, isAnswer, LOOKS, lookOf, rage } from '@/game/effects/skills/looks';
 import { type Actor, SkillFx } from '@/game/effects/skills/SkillFx';
+import { bakeAgain, forgetBaked } from './baked';
 import { FighterView } from './FighterView';
 import { FinisherDirector, type Scene as ActScene } from './FinisherDirector';
 import { ForceOverlay } from './ForceOverlay';
@@ -49,6 +50,7 @@ const FLIGHT: Partial<Record<PropId, { yaw: number; along?: boolean; spin?: numb
   soundwave: { yaw: -0.35, along: true }, wave: { yaw: -0.35, along: true }, longtable: { yaw: -0.1, along: true, size: 1.2, foot: 0.17 }, puck: { yaw: 0 },
   files: { yaw: 0.75, spin: 6 }, passport: { yaw: 0.75, spin: 6 }, brake: { yaw: 0.75, spin: 6 }, mug: { yaw: 0.75, spin: 6 }, mic: { yaw: 0.4, spin: 9 },
 };
+const mirrorOf = (q: QualityProfile) => (q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null), doublesOn = (q: QualityProfile) => (q.id === 'LOW' ? 1 : q.id === 'MEDIUM' ? 2 : 3);
 const other = (i: 0 | 1): 0 | 1 => (i ? 0 : 1);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const point = new Vector3();
@@ -67,14 +69,15 @@ export class FightView {
   readonly skills: SkillFx;
   private actors: [Actor, Actor];
   readonly fighters: [FighterView, FighterView];
-  readonly arena: ArenaInstance;
+  arena!: ArenaInstance;
   readonly meta: ArenaMeta;
-  readonly quality: QualityProfile;
+  quality: QualityProfile;
   private gr: GameRenderer;
   private o: FightViewOptions;
-  private refl: PlanarReflection | null;
-  readonly post: PostParams;
-  private basePost: PostParams;
+  private refl: PlanarReflection | null = null;
+  post!: PostParams;
+  private basePost!: PostParams;
+  private gone = false;
   private stage = new Group();
   private shots = new Map<number, Shown>();
   /** projectiles that have met something: they bounce off and shrink */
@@ -114,7 +117,7 @@ export class FightView {
 
   static async create(gr: GameRenderer, o: FightViewOptions): Promise<FightView> {
     const q = gr.quality, meta = o.host?.meta ?? getArena(o.arena);
-    const refl = q.reflection && !o.host ? new PlanarReflection(q.reflection, q.reflectWorld) : null;
+    const refl = o.host ? null : mirrorOf(q);
     let done = 0;
     const step = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { o.progress?.(++done / 4, label); return v; });
     const [arena, a, b] = await Promise.all([
@@ -129,37 +132,71 @@ export class FightView {
   }
 
   private constructor(gr: GameRenderer, o: FightViewOptions, meta: ArenaMeta, arena: ArenaInstance, fighters: [FighterView, FighterView], refl: PlanarReflection | null) {
-    this.gr = gr; this.o = o; this.meta = meta; this.arena = arena; this.fighters = fighters; this.refl = refl; this.quality = gr.quality;
+    this.gr = gr; this.o = o; this.meta = meta; this.fighters = fighters; this.quality = gr.quality;
     this.fx = new Fx(gr.quality, meta.wet);
     this.steps = new Steps(meta.step, o.sound);
     this.skills = new SkillFx(this.fx, gr.quality, o.reducedMotion);
     this.actors = [this.actor(fighters[0]), this.actor(fighters[1])];
     const s = this.scene;
-    s.environment = arena.environment; s.environmentIntensity = arena.envIntensity; s.background = arena.background; s.fog = arena.fog as FogExp2 | null;
     for (const f of fighters) this.skills.prepare([...Object.values(f.def.moves).map(lookOf), ...f.cfg.finishers.map((x) => LOOKS[x.look])]);
-    s.add(arena.root, this.stage, this.fx.group, this.skills.kit.group, this.skills.world.kit.group);
+    this.furnish(arena, refl);
+    s.add(this.stage, this.fx.group, this.skills.kit.group, this.skills.world.kit.group);
     for (const f of fighters) f.addTo(s);
     this.ghosts = [this.doubles(fighters[0]), this.doubles(fighters[1])];
-    const k = arena.key, q = gr.quality;
+    this.camera.configure(arena.camera);
+    this.camera.feel = { ...o.feel, shake: o.feel.shake * (o.reducedMotion ? 0.25 : 1) }; this.camera.calm = o.reducedMotion;
+    for (const f of fighters) this.preload(f);
+  }
+  /** Puts up the place with its mirror, its light and its shadows. */
+  private furnish(arena: ArenaInstance, refl: PlanarReflection | null) {
+    const s = this.scene, k = arena.key, q = this.quality;
+    this.arena = arena; this.refl = refl;
+    s.environment = arena.environment; s.environmentIntensity = arena.envIntensity; s.background = arena.background; s.fog = arena.fog as FogExp2 | null;
+    s.add(arena.root);
     k.castShadow = q.shadow > 0;
     if (q.shadow) {
       k.shadow.mapSize.setScalar(q.shadow); k.shadow.bias = -0.0004; k.shadow.normalBias = 0.018; k.shadow.radius = 2.2;
       Object.assign(k.shadow.camera, { left: -5.2, right: 5.2, top: 4.2, bottom: -3, near: 0.5, far: 24 });
       k.shadow.camera.updateProjectionMatrix();
     }
-    arena.onSound = (id, gain, pan) => o.sound(id, gain, pan);
-    this.camera.configure(arena.camera);
-    this.camera.feel = { ...o.feel, shake: o.feel.shake * (o.reducedMotion ? 0.25 : 1) }; this.camera.calm = o.reducedMotion;
+    arena.onSound = (id, gain, pan) => this.o.sound(id, gain, pan);
     this.basePost = { ...defaultPost(), ...arena.post };
     this.post = { ...this.basePost, center: this.basePost.center.clone(), flash: new Color(0, 0, 0) };
-    for (const f of fighters) this.preload(f);
+  }
+  private strike() { this.arena.root.removeFromParent(); this.arena.key.dispose(); this.arena.dispose(); this.refl?.dispose(); }
+
+  /**
+   * The same moment on the quality level the renderer has now. The place, its mirror and its shadows are built anew and the figures get other pictures and
+   * materials; bodies, camera, films and whatever is in the air go on, because nobody could say afterwards how they had got to where they are. Until
+   * everything is there the old things stay, so nothing is missing when a file does not arrive.
+   */
+  async change(): Promise<void> {
+    const { gr, fighters } = this, q = gr.quality, { gl } = gr;
+    // a host adapts its own world, and there is no arena of this fight that could be built anew
+    if (q === this.quality || this.gone || this.o.host) return;
+    const refl = mirrorOf(q), place = loadArena(this.o.arena, { renderer: gr.gl, q, reflection: refl }), clothes = fighters.map((f) => f.model.change(q));
+    const giveUp = () => { const none = () => { /* never arrived */ }; refl?.dispose(); place.then((a) => { a.key.dispose(); a.dispose(); }, none); for (const c of clothes) c.then((x) => x.drop(), none); };
+    let arena: ArenaInstance;
+    try { [arena] = await Promise.all([place, ...clothes]); } catch (e) { giveUp(); throw e; }
+    if (this.gone) { giveUp(); return; }
+    // the canvas was replaced meanwhile: the light of the new place was worked out on a chip that is not there any more
+    if (gr.gl !== gl) { forgetBaked(); bakeAgain(gr.gl); }
+    for (const c of clothes) (await c).wear();
+    this.quality = q; this.strike();
+    // as if it had always been there: a thunderstorm that begins anew has its first lightning at once, and photographers their first flash. The second time all of that is over
+    for (let i = 0; i < 2; i++) arena.update({ t: this.time, dt: 10, focusX: 0, excitement: this.excitement });
+    this.furnish(arena, refl);
+    this.fx.adapt(q); this.skills.adapt(q);
+    for (const g of this.ghosts) g?.adapt(doublesOn(q));
+    for (const t of this.skills.world.textures) gr.gl.initTexture(t);
+    await gr.prepare(this.scene, this.camera.cam);
   }
 
   private actor(f: FighterView): Actor { return { at: f.at, def: f.def, accent: f.cfg.accent, own: 'own' in f.cfg.look }; }
 
   private doubles(f: FighterView): Ghosts | null {
     if (!Object.values(f.def.moves).some((m) => lookOf(m)?.ghosts)) return null;
-    const g = new Ghosts(f.model, f.cfg.accent, this.gr.quality.id === 'LOW' ? 1 : this.gr.quality.id === 'MEDIUM' ? 2 : 3);
+    const g = new Ghosts(f.model, f.cfg.accent, doublesOn(this.quality));
     this.scene.add(g.group); return g;
   }
 
@@ -581,10 +618,10 @@ export class FightView {
   get activePhase(): Phase { return this.phase; }
 
   dispose() {
-    this.endFinisher(); this.clearShots(); this.showBoxes(false); this.showBones(false); this.showForces(false); this.lab?.dispose();
+    this.gone = true; this.endFinisher(); this.clearShots(); this.showBoxes(false); this.showBones(false); this.showForces(false); this.lab?.dispose();
     for (const f of this.fighters) f.dispose();
     for (const g of this.ghosts) g?.dispose();
-    this.skills.dispose(); this.fx.dispose(); this.arena.key.dispose(); this.arena.dispose(); this.refl?.dispose();
+    this.skills.dispose(); this.fx.dispose(); this.strike();
     this.scene.environment = null; this.scene.background = null; this.scene.clear();
   }
 }

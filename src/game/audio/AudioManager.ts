@@ -4,7 +4,7 @@ import { renderInstrument } from './instruments';
 import { Mixer, type Volumes } from './Mixer';
 import { compile, OPENING, type SampleNeed, type Score, TrackPlayer } from './Sequencer';
 import { renderSfx, SFX, SFX_IDS, type SfxId } from './sfx';
-import { type Cut, packOf, Stock, whole } from './Stock';
+import { type Cut, Stock, whole } from './Stock';
 import { BACKGROUND, RenderQueue } from './synth';
 import { type MusicId, TRACKS } from './tracks';
 import { EFFORT_KINDS, type EffortKind, effortPitch, effortVariants, renderEffort } from './voice';
@@ -59,7 +59,7 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private mixer: Mixer | null = null;
   private volumes: Volumes = { master: 0.85, music: 0.7, sfx: 0.9, voice: 0.8 };
-  private readonly stock = new Stock();
+  private readonly stock = new Stock((key) => this.notes.has(key));
   private readonly queue = new RenderQueue();
   private readonly takes = new Map<string, Take>();
   private playing: Voice[] = [];
@@ -73,6 +73,8 @@ export class AudioManager {
   private playingMusic: MusicId | null = null;
   private arenaMusic: MusicId | null = null;
   private kept: ReadonlySet<MusicId> = new Set();
+  /** All notes of these tracks and of what is being prepared. */
+  private notes: ReadonlySet<string> = new Set();
   private player: TrackPlayer | null = null;
   private intensity = 0;
 
@@ -219,6 +221,7 @@ export class AudioManager {
     if (!FOLLOW_UPS[id]) this.arenaMusic = id;
     else if (!ENDINGS.includes(id)) this.arenaMusic = null;
     this.kept = new Set([id, ...(FOLLOW_UPS[id] ?? ENDINGS), ...(this.arenaMusic ? [this.arenaMusic] : [])]);
+    this.notes = this.notesOf(this.kept);
     const opening = this.request(id).filter((s) => { const need = s.users.get(id)!; return !need.layer && need.first < OPENING; });
     this.queue.kick();
     // what may follow has to wait until everything of this track is there
@@ -238,8 +241,11 @@ export class AudioManager {
   /** Fetches what will be heard soon. Before the first touch nothing sounds, and a fight that is being loaded has other things to do first. */
   prepare(id: MusicId) {
     if (typeof OfflineAudioContext === 'undefined') return;
+    // a file that is read now has to give what follows this track as well, and what only the end of a fight needs is read last: the fight itself then reads nothing
+    const next = this.notesOf(FOLLOW_UPS[id] ?? ENDINGS);
+    this.notes = new Set([...this.notesOf([...this.kept, id]), ...next]);
     const effects = (inMenus: boolean) => (this.ctx ? [] : SFX_IDS.filter((x) => SFX[x].priority < 2 === inMenus).map((x) => `${x}/0`));
-    for (const key of [...effects(true), ...[...this.score(id).samples].sort((a, b) => a.first - b.first).map((x) => x.key), ...effects(false)]) void this.stock.get(key, true);
+    for (const key of [...effects(true), ...[...this.score(id).samples].sort((a, b) => a.first - b.first).map((x) => x.key), ...effects(false), ...(FOLLOW_UPS[id] ? [] : next)]) void this.stock.get(key, true);
   }
 
   /** 0 = calm, 1 = last bit of health: adds percussion and lead layers. */
@@ -255,6 +261,8 @@ export class AudioManager {
     if (!s) this.scores.set(id, s = compile(TRACKS[id]));
     return s;
   }
+
+  private notesOf(ids: Iterable<MusicId>): Set<string> { return new Set([...ids].flatMap((id) => this.score(id).samples.map((s) => s.key))); }
 
   private request(id: MusicId): Sample[] {
     return this.score(id).samples.map((need) => {
@@ -281,8 +289,7 @@ export class AudioManager {
   /** Frees the samples of tracks that are not coming back soon. */
   private forget() {
     for (const [key, s] of this.samples) if (this.bank.has(key) && !this.keeps(s.users)) { this.bank.delete(key); this.samples.delete(key); }
-    const used = new Set([...this.samples.keys()].map(packOf));
-    this.stock.drop((name) => /^(music|title)_/.test(name) && !used.has(name));
+    this.stock.trim((key) => this.notes.has(key) || this.samples.has(key));
   }
 
   // ------------------------------------------------ ambience

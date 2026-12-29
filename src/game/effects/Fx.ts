@@ -27,9 +27,17 @@ export class Fx {
     this.wet = wet;
     this.particles = new Particles(q.particles);
     this.group.add(this.particles.group);
-    // The number of lights never changes while playing, otherwise every material would have to be recompiled.
-    for (let i = 0; i < (q.detail ? 2 : 1); i++) { const l = new PointLight('#fff', 0, 7, 1.8); this.lights.push({ l, k: 0, at: new Vector3(), c: new Color() }); this.group.add(l); }
+    this.light(q);
   }
+  private light(q: QualityProfile) {
+    const most = q.detail ? 2 : 1;
+    // The number of lights never changes while playing, otherwise every material would have to be recompiled.
+    while (this.lights.length > most) this.lights.pop()!.l.removeFromParent();
+    while (this.lights.length < most) { const l = new PointLight('#fff', 0, 7, 1.8); this.lights.push({ l, k: 0, at: new Vector3(), c: new Color() }); this.group.add(l); }
+  }
+
+  /** As many sprites and lights as another quality level has; whatever is in the air stays there. */
+  adapt(q: QualityProfile) { this.particles.adapt(q.particles); this.light(q); }
 
   flash(color: ColorRepresentation, x: number, y: number, z: number, power: number) {
     const s = this.lights[this.nextLight++ % this.lights.length];

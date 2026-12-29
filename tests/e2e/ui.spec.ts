@@ -209,9 +209,10 @@ test('nothing of a candidate is cut off in the windows people really have, and t
   await check('Wahl des Gegners');
 });
 
-test('with larger letters set in the browser every value of a candidate can be read, with the wheel and with the keys', async ({ page }) => {
+for (const wide of [false, true]) test(`with larger letters set in the browser every value of a candidate can be read, with the wheel and with the keys${wide ? ' (wider letters)' : ''}`, async ({ page }) => {
   await open(page);
   await menu(page);
+  if (wide) await wideFont(page);
   const cdp = await page.context().newCDPSession(page);
   /** Which rows of the sheet are whole on the screen, and what lies over something else. */
   const look = () => page.evaluate(() => {
@@ -226,7 +227,7 @@ test('with larger letters set in the browser every value of a candidate can be r
   await page.getByText('Einzeldebatte').click();
   await page.getByTestId('confirm').click();
   await expect(page.getByTestId('select')).toHaveAttribute('data-step', '1');
-  for (const [width, height, sizes] of [[1024, 576, [16, 20, 24, 32]], [1280, 720, [20, 24, 32]], [844, 390, [16, 24, 32]], [390, 844, [16, 20, 24, 32]]] as const) for (const size of sizes) {
+  for (const [width, height, sizes] of [[1024, 576, [16, 20, 24, 32]], [1280, 720, [20, 24, 32]], [844, 390, [16, 24, 32]], [390, 844, [16, 20, 24, 32]], [360, 640, [24, 32]]] as const) for (const size of sizes) {
     await page.setViewportSize({ width, height });
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${size}px`);
@@ -234,7 +235,15 @@ test('with larger letters set in the browser every value of a candidate can be r
     const where = `${width} × ${height}, ${size} px`;
     await expect.poll(async () => (await look()).out, where).toEqual([]); // turned to its side, the page is arranged anew a moment later
     const first = await look();
-    if (height === 390) continue; // a phone held sideways has room for the name and the outfits only, at any size
+    // a phone held sideways has room for the name and the outfits only once the letters are larger: the values head the list of the moves then
+    if (height === 390 && size > 16) {
+      await page.keyboard.press('KeyT');
+      await expect(page.getByRole('dialog').locator('dd'), where).toHaveCount(8);
+      await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
+      continue;
+    }
+    // every button keeps its label on one line
+    expect(await page.evaluate(() => [...document.querySelectorAll('.select-act')].filter((b) => { const text = document.createRange(), o = b.getBoundingClientRect(); text.selectNodeContents(b.querySelector('span')!); const lines = [...text.getClientRects()]; return lines.length !== 1 || lines[0].left < o.left || lines[0].right > o.right; }).map((b) => b.textContent)), `${where}, Knöpfe`).toEqual([]);
     // where the tiles and the sheet stand side by side with the figures, nothing has to be scrolled
     if (width > height) { expect(first.rows, where).toEqual(Array(8).fill(true)); continue; }
     // from the tile down to the buttons: on the way everything has been on the screen

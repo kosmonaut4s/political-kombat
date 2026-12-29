@@ -1,8 +1,8 @@
 import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
-import { live, open, ready, serverless, state } from './helpers';
+import { finishAtOnce, live, open, ready, serverless, state } from './helpers';
 
 interface Drawn { gl: { info: { memory: { geometries: number; textures: number } } }; canvas: HTMLCanvasElement; quality: { id: string } }
-interface Stage { __fight?: { gr: Drawn; redraw(): void; paused: boolean; view: { time: number } } | null; __preview?: { gr: Drawn; render(dt: number): void; stop(): void } | null; __gpu?: WEBGL_lose_context }
+interface Stage { __fight?: { gr: Drawn; redraw(): void; paused: boolean; view: { time: number; advance(prev: unknown, cur: unknown, alpha: number, df: number, dt: number): void }; prev: unknown; state: unknown } | null; __preview?: { gr: Drawn; render(dt: number): void; stop(): void } | null; __gpu?: WEBGL_lose_context }
 /** The browser takes the graphics chip away from the page, as phones do when another app comes to the front. */
 const lose = (page: Page) => page.evaluate(() => { const w = window as unknown as Stage, gr = (w.__fight ?? w.__preview)!.gr; w.__gpu = gr.canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!; w.__gpu.loseContext(); });
 /** Waits until it is really back: until then the canvas still shows the old picture. */
@@ -13,7 +13,8 @@ const giveBack = (page: Page) => page.evaluate(() => {
 /** The picture as it is now, without any time passing: 96 × 54 dots, and what the chip keeps for it. */
 const picture = (page: Page) => page.evaluate(() => {
   const w = window as unknown as Stage, gr = (w.__fight ?? w.__preview)!.gr;
-  if (w.__fight) w.__fight.redraw(); else { w.__preview!.stop(); w.__preview!.render(0); }
+  // an arm that was looking for its way when the pause began has found it after a few of them
+  if (w.__fight) { const { view, prev, state } = w.__fight; for (let i = 0; i < 4; i++) view.advance(prev, state, 1, 0, 0); w.__fight.redraw(); } else { w.__preview!.stop(); w.__preview!.render(0); }
   const c = Object.assign(document.createElement('canvas'), { width: 96, height: 54 }), g = c.getContext('2d')!; g.drawImage(gr.canvas, 0, 0, 96, 54);
   const { geometries, textures } = gr.gl.info.memory;
   return { dots: [...g.getImageData(0, 0, 96, 54).data], held: { geometries, textures } };
@@ -113,6 +114,89 @@ test('graphics: the selection comes back by itself or with a new canvas, and wor
   expect(errors).toEqual([]);
 });
 
+/** What the running fight is built from: the size of its shadows, of the mirror in the floor and of the pictures on the two figures, and how sharp these stay at a slant. */
+const built = (page: Page) => page.evaluate(() => {
+  const { view, gr } = (window as unknown as { __fight: { view: { quality: { id: string }; arena: { key: { castShadow: boolean; shadow: { map: { width: number } | null } } }; refl: { target: { width: number } } | null; fighters: { model: { outfitIndex: number; textures: { image: { width: number }; anisotropy: number }[] } }[] }; gr: Drawn } }).__fight, { key } = view.arena, worn = view.fighters.flatMap((f) => [...f.model.textures]);
+  const { geometries, textures } = gr.gl.info.memory;
+  return {
+    level: view.quality.id, shadow: key.castShadow ? key.shadow.map?.width ?? 0 : 0, mirror: view.refl?.target.width ?? 0, sharp: [...new Set(worn.map((t) => t.anisotropy))],
+    picture: Math.max(...worn.map((t) => t.image.width)), pictures: worn.length, outfits: view.fighters.map((f) => f.model.outfitIndex), held: { geometries, textures },
+  };
+});
+test('graphics: another level chosen in the pause is there as soon as the settings are closed, at the same moment, and keeps no more for it', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 600_000 : 400_000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  const errors = await open(page), turning = page.getByTestId('turning');
+  await training(page);
+  // in the middle of a blow, with sparks in the air and somebody who has lost energy
+  await page.evaluate(() => {
+    const s = (window as unknown as { __fight: { state: { f: { x: number; state: string; energy: number }[] }; tick(m: [number, number]): void; setPaused(p: boolean): void; redraw(): void } }).__fight, [a, b] = s.state.f;
+    s.setPaused(true);
+    a.x = -0.45; b.x = 0.45; a.energy = 37;
+    for (let i = 0; i < 40 && b.state !== 'HITSTUN'; i++) s.tick([i < 3 ? 32 : 0, 0]);
+    s.redraw();
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pause-menu')).toBeVisible();
+  const flying = () => page.evaluate(() => { const { add, mix } = (window as unknown as { __fight: { view: { fx: { particles: Record<'add' | 'mix', { n: number }> } } } }).__fight.view.fx.particles; return add.n + mix.n; });
+  const at = await state(page), air = await flying(), choose = async (level: string) => {
+    await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+    await expect(page.getByText('erst beim nächsten Kampf')).toHaveCount(0);
+    await page.getByRole('group', { name: 'Qualität' }).getByRole('button', { name: level, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('pause-menu')).toBeVisible();
+    await expect(turning).toBeHidden({ timeout: 120_000 });
+  };
+  expect(at.f.map((f) => f.state)).toContain('HITSTUN'); expect(air).toBeGreaterThan(5);
+  const low = await built(page), first = await picture(page), held: Record<string, unknown[]> = { LOW: [], HIGH: [] };
+  expect(low).toMatchObject({ level: 'LOW', shadow: 0, mirror: 0, sharp: [1], picture: 1024 });
+  for (let i = 0; i < 3; i++) {
+    await choose('Hoch');
+    const high = await built(page), now = await picture(page);
+    expect(high).toMatchObject({ level: 'HIGH', shadow: 2048, mirror: 640, sharp: [8], picture: 2048, outfits: low.outfits });
+    expect(high.pictures, 'the folds of cloth and skin').toBeGreaterThan(low.pictures);
+    expect(off(now.dots, first.dots), 'another light, but the same picture').toBeLessThan(25);
+    expect(await state(page)).toEqual(at); expect(await flying()).toBe(air);
+    held.HIGH.push(high.held);
+    await choose('Niedrig');
+    const back = await built(page);
+    expect({ ...back, held: 0 }).toEqual({ ...low, held: 0 });
+    expect(off((await picture(page)).dots, first.dots), 'the picture there was at first').toBeLessThan(3);
+    expect(await state(page)).toEqual(at);
+    held.LOW.push(back.held);
+  }
+  expect(held.HIGH[2]).toEqual(held.HIGH[0]);
+  expect(held.LOW[2]).toEqual(held.LOW[0]);
+  // pictures of the same size, which only have to stay sharper
+  await choose('Mittel');
+  expect(await built(page)).toMatchObject({ level: 'MEDIUM', shadow: 1024, mirror: 384, sharp: [2], picture: 1024 });
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await expect.poll(async () => (await state(page)).frame, { timeout: 60_000 }).toBeGreaterThan(at.frame);
+  expect(errors).toEqual([]);
+});
+
+test('graphics: a level that cannot be loaded leaves the fight as it is and says so; one that AUTO has chosen does not touch it', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 400_000 : 180_000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await open(page); await training(page);
+  await page.keyboard.press('Escape');
+  const before = await built(page), settings = page.getByRole('button', { name: 'Einstellungen', exact: true }), quality = page.getByRole('group', { name: 'Qualität' });
+  // what AUTO does when the pictures come too slowly
+  await page.evaluate(() => (window as unknown as { __fight: { gr: { apply(id: string): void } } }).__fight.gr.apply('MEDIUM'));
+  await settings.click(); await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pause-menu')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect({ ...(await built(page)), held: 0 }).toEqual({ ...before, held: 0 });
+  // the folds of cloth and skin, which only the higher levels have, do not arrive (a build puts a checksum into their names)
+  await page.evaluate(() => { const get = window.fetch; window.fetch = (what, how) => (/_n\.(\w+\.)?webp/.test(what as string) ? Promise.reject(new TypeError('offline')) : get(what, how)); });
+  await settings.click(); await quality.getByRole('button', { name: 'Hoch', exact: true }).click(); await page.keyboard.press('Escape');
+  await expect(page.getByTestId('turning')).toContainText('ließ sich nicht laden', { timeout: 120_000 });
+  expect({ ...(await built(page)), held: 0 }).toEqual({ ...before, held: 0 });
+  const { frame } = await state(page);
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await expect.poll(async () => (await state(page)).frame, { timeout: 60_000 }).toBeGreaterThan(frame);
+});
+
 /** Stands in for the server of the private rooms, see server/src/rooms.js: two people, one room. */
 async function room(pages: Page[]) {
   const line: (WebSocketRoute | null)[] = [null, null], who: { name: string; fighter: string; outfit: number; ready: boolean; connected: boolean }[] = [];
@@ -152,4 +236,35 @@ test('graphics: online the match goes on for both while one of them has no pictu
   for (const p of [page, other]) await expect(p.getByText('nicht mehr synchron')).toBeHidden();
   expect(errors).toEqual([[], []]);
   await other.context().close();
+});
+
+test('graphics: whoever gets no new canvas either is told so and can leave the fight', async ({ page }) => {
+  await open(page); const notice = page.getByTestId('lost-picture');
+  await training(page);
+  await lose(page);
+  await page.evaluate(() => { const old = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) { return kind.startsWith('webgl') ? null : (old as (...a: unknown[]) => unknown).call(this, kind, ...more); } as typeof old; });
+  const again = notice.getByRole('button', { name: 'Bild neu aufbauen' });
+  await expect(again).toBeFocused({ timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  await expect(notice).toContainText('Der Browser gibt die Grafik noch nicht frei.');
+  await page.keyboard.press('ArrowDown');
+  await expect(notice.getByRole('button', { name: 'Kampf verlassen' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
+test('graphics: on a result nobody has touched yet, Enter goes on after a new canvas', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { location.hash = '#/kampf'; });
+  await page.getByText('Einzeldebatte', { exact: true }).click();
+  for (const step of ['confirm', 'confirm', 'confirm-arena']) await page.getByTestId(step).click();
+  await live(page); await ready(page);
+  await finishAtOnce(page, 0);
+  await expect(page.getByTestId('results')).toBeVisible();
+  await lose(page);
+  await expect(page.getByTestId('lost-picture').getByRole('button', { name: 'Bild neu aufbauen' })).toBeFocused({ timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('lost-picture')).toBeHidden();
+  await expect(page.getByTestId('rematch')).toBeFocused();
 });

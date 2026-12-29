@@ -118,6 +118,8 @@ export function loadTexture(name: string, o: TextureOptions = {}): Promise<Textu
     textures.set(key, e);
   }
   e.users++;
+  // how sharp a picture stays at a slant goes by the quality level, and one that is still here may come from another level: it only has to go to the chip again
+  e.tex.then((t) => { if (t.anisotropy !== anisotropy) { t.anisotropy = anisotropy; t.needsUpdate = true; } }, () => { /* never arrived */ });
   return e.tex;
 }
 

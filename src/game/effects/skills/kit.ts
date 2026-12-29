@@ -129,7 +129,7 @@ class Rocks {
   private n = 0;
   private heat: InstancedBufferAttribute;
   private cap: number;
-  constructor(cap: number, shadow: boolean) {
+  constructor(cap: number) {
     this.cap = cap;
     const g = new IcosahedronGeometry(1, 1), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -147,7 +147,7 @@ class Rocks {
     };
     mat.customProgramCacheKey = () => 'pk-rock';
     this.mesh = new InstancedMesh(g, mat, cap);
-    this.mesh.count = 0; this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = shadow;
+    this.mesh.count = 0; this.mesh.visible = false; this.mesh.frustumCulled = false;
   }
   draw(p: P3, size: number, turn: number, glow: Color, heat: number, i: number) {
     if (this.n >= this.cap || size < 0.004) return;
@@ -208,8 +208,8 @@ export class Kit {
   now = 0;
   clock = 0;
   /** share of the small parts that are drawn, and number of large layers */
-  readonly density: number;
-  readonly layers: number;
+  density!: number;
+  layers!: number;
   readonly eye = new Vector3();
   readonly face = new Quaternion();
   /** strength of rings, glows, flames and explosions: a contact dies down by the clock on the wall */
@@ -218,15 +218,20 @@ export class Kit {
   private quad = { ring: this.sheet(this.plane, 40, RING, 26), glow: this.sheet(this.plane, 28, GLOW, 29), flame: this.sheet(new PlaneGeometry(1, 1), 14, FLAME, 27), burst: this.sheet(this.plane, 10, BURST, 28), crack: this.sheet(this.plane, 6, CRACK, 3), cone: this.sheet(new PlaneGeometry(1, 1), 4, CONE, 24) };
   private body = { helix: this.sheet(helix(), 14, RIBBON, 25), shield: this.sheet(dome(), 6, SHIELD, 28), bubble: this.sheet(new SphereGeometry(1, 40, 24), 3, BUBBLE, 28), crystal: this.sheet(crystal(), 90, CRYSTAL, 21), leaf: this.sheet(leaf(), 120, LEAF, 0, true) };
   private sheets = [...Object.values(this.quad), ...Object.values(this.body)];
-  private strips: Strips;
-  private rocks: Rocks;
+  private strips!: Strips;
+  private rocks = new Rocks(112);
 
   constructor(q: QualityProfile) {
-    this.density = Math.min(1.15, q.particles); this.layers = q.id === 'LOW' ? 2 : q.id === 'MEDIUM' ? 3 : 4;
-    this.strips = new Strips(q.id === 'LOW' ? 700 : 1600, 27);
-    this.rocks = new Rocks(112, q.shadow > 0);
     for (const s of this.sheets) this.group.add(s.mesh);
-    this.group.add(this.strips.mesh, this.rocks.mesh);
+    this.group.add(this.rocks.mesh);
+    this.adapt(q);
+  }
+  /** How much is drawn on this quality level. Nothing is lost by it, since everything is drawn anew for the next picture anyway. */
+  adapt(q: QualityProfile) {
+    this.density = Math.min(1.15, q.particles); this.layers = q.id === 'LOW' ? 2 : q.id === 'MEDIUM' ? 3 : 4;
+    this.strips?.mesh.removeFromParent(); this.strips?.dispose();
+    this.strips = new Strips(q.id === 'LOW' ? 700 : 1600, 27); this.group.add(this.strips.mesh);
+    this.rocks.mesh.castShadow = this.rocks.mesh.receiveShadow = q.shadow > 0;
     markActor(this.group);
   }
   private sheet(g: BufferGeometry, cap: number, frag: string, order: number, solid = false) { return new Sheets(g, cap, frag, order, { solid }); }

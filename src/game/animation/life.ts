@@ -23,6 +23,7 @@ const FOLDED: [index: number, value: number][] = [
 export function sampleAct(p: Pose, m: Motion, seconds: number): void {
   sampleMotion(p, m, seconds * (m.speed ?? 1));
   p[P.lFist] = p[P.rFist] = m.fist ?? 0.3;
+  if (m.stands) { p[P.hipX] += m.stands[0]; p[P.hipZ] += m.stands[1]; p[P.lfY] = Math.min(0, p[P.lfY]); p[P.rfY] = Math.min(0, p[P.rfY]); }
 }
 
 /** Seconds one kick of the squatting dance takes. */

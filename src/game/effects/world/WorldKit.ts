@@ -122,7 +122,7 @@ const levelOf = (q: QualityProfile): WorldQuality => (q.id === 'LOW' ? 'low' : q
  */
 export class WorldKit {
   readonly group = new Group();
-  readonly level: WorldQuality;
+  level!: WorldQuality;
   /** share of the small parts, and number of large layers */
   density = 1;
   layers = 4;
@@ -136,7 +136,7 @@ export class WorldKit {
   private curls = new Sheets(helix(), 10, CURL, 25);
   private panes = new Sheets(pane(), 4, BARRIER, 28);
   private spikes = new Sheets(spike(), 420, SPIKE, 27);
-  private motes: Motes;
+  private motes!: Motes;
   private always = [this.waves, this.auras, this.curls, this.panes, this.spikes];
   private box = new Map<Prop, Sheets>();
   /** the same things with other prints on them */
@@ -146,19 +146,30 @@ export class WorldKit {
   style: WorldStyle | undefined;
   private gates: UnityGate[] = []; private books: Book[] = []; private urns: Urn[] = [];
   private maps = new Map<string, Texture>();
-  private sharp: number;
+  private sharp = 0;
   private stones = 0;
+  /** what has been made ready so far */
+  private ready: [id: WorldMoveId, style?: WorldStyle][] = [];
 
   constructor(kit: Kit, fx: Fx, q: QualityProfile) {
-    this.kit = kit; this.fx = fx; this.level = levelOf(q); this.sharp = q.id === 'LOW' ? 0.5 : q.id === 'MEDIUM' ? 0.75 : 1;
-    this.use();
-    this.motes = new Motes(q.id === 'LOW' ? 500 : 1400);
-    this.group.add(...this.always.map((s) => s.mesh), this.motes.points);
+    this.kit = kit; this.fx = fx;
+    this.group.add(...this.always.map((s) => s.mesh));
+    this.adapt(q);
+  }
+  /** Draws as this quality level wants it, with prints of its size. Which effects are running and how far they are is kept elsewhere. */
+  adapt(q: QualityProfile) {
+    const made = this.ready;
+    this.level = levelOf(q); this.sharp = q.id === 'LOW' ? 0.5 : q.id === 'MEDIUM' ? 0.75 : 1; this.use();
+    this.motes?.points.removeFromParent(); this.motes?.dispose();
+    this.motes = new Motes(q.id === 'LOW' ? 500 : 1400); this.group.add(this.motes.points);
+    this.clear(); this.ready = [];
+    for (const [id, style] of made) this.prepare(id, style);
     markActor(this.group);
   }
 
   /** Makes the things a move needs, once per fighter who has it. Drawing pictures and building shapes takes a moment, so it happens while the fight loads. */
   prepare(id: WorldMoveId, style?: WorldStyle) {
+    this.ready.push([id, style]);
     for (const k of NEEDS[id]) {
       if (k === 'gate') this.keep(this.gates, new UnityGate(style));
       else if (k === 'book') this.keep(this.books, new Book(this.sharp));
@@ -277,11 +288,16 @@ export class WorldKit {
   /** Numbers for the display of the skill lab. */
   get stats(): { motes: number } { return { motes: this.motes.count }; }
 
-  dispose() {
-    this.group.removeFromParent();
-    for (const s of [...this.always, ...this.things]) s.dispose();
-    for (const g of [...this.gates, ...this.books, ...this.urns]) g.dispose();
+  /** Takes the things and their prints away. */
+  private clear() {
+    for (const s of this.things) { s.mesh.removeFromParent(); s.dispose(); }
+    for (const g of [...this.gates, ...this.books, ...this.urns]) { g.group.removeFromParent(); g.dispose(); }
     for (const t of this.maps.values()) t.dispose();
+    this.things = []; this.gates = []; this.books = []; this.urns = []; this.box.clear(); this.printed.clear(); this.maps.clear();
+  }
+  dispose() {
+    this.group.removeFromParent(); this.clear();
+    for (const s of this.always) s.dispose();
     this.motes.dispose(); this.plane.dispose();
   }
 }

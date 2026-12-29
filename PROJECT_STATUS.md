@@ -40,10 +40,10 @@ Das Spiel ist vom Titelbild bis zum Ergebnis spielbar: fünfzehn Figuren, darunt
 | Prüfung | Ergebnis |
 | --- | --- |
 | TypeScript streng, ESLint | ohne Meldung |
-| Logiktests | 1364 von 1364 bestanden, am Server 83 von 83 |
-| Bewegungsprüfung, elf Situationen, 15 Figuren | In 0.8.4 waren es 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md). Nach der Zusammenführung mit Berlin noch nicht neu gemessen |
-| Browser-Tests gegen den fertigen Build | 88 Tests. Nach der Zusammenführung mit Berlin noch nicht gelaufen; davor bestanden 71 von 71 in 0.8.4 und 44 von 44 im Zweig mit Berlin |
-| Öffentliche Testfassung 0.8.4 unter <https://pk.pixelmine.online/> | Kampf mit Tastatur bis zur Revanche, Kampf per Touch, Auswahl, Trainingsleiste auf dem Handy, Editor der Story-Figur und Installationsdaten bestanden, dazu Kampf und Auswahl nach verlorener Grafik. Je Start wird genau ein Besuch gemeldet, im Browser bleibt davon nichts. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server, auf beiden mit demselben Ergebnis |
+| Logiktests | 1424 von 1424 bestanden, am Server 83 von 83 |
+| Bewegungsprüfung, elf Situationen, 15 Figuren | In 0.8.5 waren es 137.263 Messwerte, alle innerhalb der Grenzen, siehe [TESTING.md](TESTING.md). Nach der Zusammenführung mit Berlin noch nicht neu gemessen |
+| Browser-Tests gegen den fertigen Build | 98 Tests, seit 0.8.5 Bedingung für das Veröffentlichen. Nach der Zusammenführung mit Berlin noch nicht gelaufen; davor bestanden 78 von 78 in 0.8.5 und 44 von 44 im Zweig mit Berlin |
+| Öffentliche Testfassung, zuletzt 0.8.4, unter <https://pk.pixelmine.online/> | Kampf mit Tastatur bis zur Revanche, Kampf per Touch, Auswahl, Trainingsleiste auf dem Handy, Editor der Story-Figur und Installationsdaten bestanden, dazu Kampf und Auswahl nach verlorener Grafik. Je Start wird genau ein Besuch gemeldet, im Browser bleibt davon nichts. Dazu ein ganzer Online-Kampf zwischen zwei Browserseiten über den echten Server, auf beiden mit demselben Ergebnis |
 | Online, nachgebildetes Netz mit 20 bis 200 ms je Richtung, je Fall drei bis vier ganze Kämpfe | kein Treffer, kein K. o. und kein Schlusswort ging verloren, beide Seiten zählen dasselbe. Dazu fünf ganze Kämpfe mit zwei echten Browserseiten, einer davon mit dem Server von 0.7.9 |
 | Grafikspeicher | über fünf Kämpfe gleich, ebenso Menü, Story-Szenen, Ultimates und Schlussworte (gemessen in 0.5.0) |
 | Effekte in Firefox 162 und WebKitGTK 2.52 | alle 45 Spezialangriffe, 15 Ultimates und 31 Schlussworte ohne ungültige Bildpunkte; dazu je acht Story-Szenen, alles ohne Fehlermeldungen (0.5.0). Mit den neuen Händen noch einmal als Stichprobe: acht Figuren mit je drei Spezialangriffen und zwei Schlussworten, ohne ungültige Bildpunkte und ohne Meldungen |

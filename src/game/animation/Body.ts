@@ -85,6 +85,8 @@ const SHOVED: ReadonlySet<FighterState['state']> = new Set(['IDLE', 'WALKING', '
 const FOLLOW = 0.14;
 /** metres a limb that has got into somebody is moved out at most in one picture: what is deeper comes free with them */
 const OUT = 0.24;
+/** metres per second a foot of somebody who is knocked off their feet flies at most: it does not change to the other side of a body it lies against within one picture */
+const FLIES = 15;
 /** from this distance on a body is looked for, in metres */
 const NEAR = 0.16;
 /** how far fingers are bent that lie around something thick */
@@ -150,6 +152,8 @@ export class Body implements Lead {
   /** speed of hands and feet on the stage in metres per second */
   readonly speed = vectors();
   private ends = vectors();
+  /** where the feet were in the last picture, on the stage */
+  private readonly trail = { l: new Vector3(), r: new Vector3() };
   private yaw: number;
   private group: Object3D;
   root: Object3D;
@@ -288,7 +292,9 @@ export class Body implements Lead {
     this.anim.lag = feet.lag / rig.scale;
     const pose = this.anim.update({ f, x: this.x, y: this.y, df, alpha: i.freeze > 0 ? 1 : alpha, time, scene: i.scene, thrown: this.thrown, gaze, near: dist, look: i.look === undefined ? null : this.regard(i, i.look) });
 
-    group.position.set(this.x + shake + xf.x, this.y + xf.y, this.z + xf.z);
+    // the stop shakes the picture of somebody who has been kicked, not the place where the other one feels them: the bent leg that lies there would throw its knee about
+    const kicked = !!this.foe?.limb?.startsWith('foot'), felt = kicked ? 0 : shake;
+    group.position.set(this.x + felt + xf.x, this.y + xf.y, this.z + xf.z);
     root.rotation.set(0, this.yaw + xf.yaw, 0);
     root.position.set(0, 0, 0);
     if (xf.pitch) {
@@ -307,7 +313,7 @@ export class Body implements Lead {
     rig.floor = level ? -(this.y + xf.y) : -Infinity;
     rig.ground = plain ? feet : null;
     if (!plain) feet.reset();
-    feet.x = this.x + shake + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
+    feet.x = this.x + felt + xf.x; feet.z = this.z + xf.z; feet.drift = this.sideways.v; feet.yaw = this.yaw + xf.yaw; feet.dt = flow; feet.airborne = this.y > 0.002;
     feet.speed = df > 0 && !jump ? ((this.x - was) / df) * 60 : 0;
     if (i.scene) this.stroll(feet, jump, dt); else this.trod.known = false;
     feet.paces = this.anim.paces; feet.falls = !i.scene && (f.state === 'LAUNCHED' || f.state === 'KNOCKDOWN');
@@ -336,8 +342,8 @@ export class Body implements Lead {
     // and a palm that has hold of somebody lies there the way the hand is turned now, not the way it was
     if (this.foe && (this.touches(this.foe) || this.lies)) { this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true); }
     if (this.tool.caught) for (let n = 0; n < 3 && this.tool.k > 0; n++) {
-      // the hand may not have got quite to where it was meant to be, the tool lies against it all the same. And it stays where that hand has let go of it until it is gone
-      if (this.captor?.stems) { const { catch: { at, was }, stems } = this.captor, s = this.captor.facing < 0 ? 'r' : 'l'; if (stems.flat) this.captor.palm(s, this.left); else this.captor.grip(this.left, s); if (this.captor.now < this.now) this.left.add(at).sub(was); }
+      // the hand may not have got quite to where it was meant to be, the tool lies against it all the same. From where that hand lets go of it, it goes back to whoever swung it until it is gone
+      if (!this.tool.kept) { if (n === 0) this.left.x -= this.facing * 3.6 * dt; } else if (this.captor?.stems) { const { catch: { at, was }, stems } = this.captor, s = this.captor.facing < 0 ? 'r' : 'l'; if (stems.flat) this.captor.palm(s, this.left); else this.captor.grip(this.left, s); if (this.captor.now < this.now) this.left.add(at).sub(was); }
       this.tool.yield(this.shown, rig.scale, this.grip(p1), root.matrixWorld, this.left);
       this.along(); this.undo(); slack.dt = 0; feet.dt = 0; rig.apply(this.shown, dt, true);
     } else if (this.tool.k > 0) {
@@ -353,11 +359,13 @@ export class Body implements Lead {
       }
     }
     for (const s of SIDES) { slack.reached('hand', s, rig.arms[s].wrist, this.push[`hand_${s}`]); slack.reached('foot', s, rig.legs[s].ankle, this.push[`foot_${s}`]); }
-    group.updateMatrixWorld(true);
+    group.position.x += shake - felt; group.updateMatrixWorld(true);
+    if (kicked) root.matrixWorld.copy(slack.place);
     for (const s of SIDES) {
       this.tip[`hand_${s}`].copy(this.joint(`hand_${s}`, p0)).sub(this.joint(`lowerarm_${s}`, p1)).setLength(0.075 * rig.scale);
       this.tip[`foot_${s}`].copy(this.joint(`foot_${s}`, p0)).sub(this.joint(`calf_${s}`, p1)).setLength(0.06 * rig.scale);
     }
+    for (const s of SIDES) this.joint(`foot_${s}`, this.trail[s]);
     this.ready = true;
     if (flow > 0) for (const l of LIMBS) { this.joint(l, p0); this.speed[l].copy(p0).sub(this.ends[l]).divideScalar(flow); this.ends[l].copy(p0); }
   }
@@ -558,7 +566,7 @@ export class Body implements Lead {
     const { catch: c, foe, facing } = this, mf = Math.max(0, (this.f?.mf ?? 0) - 1 + (i.freeze > 0 ? 1 : i.alpha)), scale = this.rig.scale;
     if (c.grip <= 0) this.low = c.at.y - this.y < LOW * scale;
     const swung = foe?.captor === this ? foe.tool.caught : c.grip <= 0 && this.awaits(foe);
-    c.step(m, mf, i.freeze > 0, swung ? foe!.tool.due : foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt, swung ? 0.36 : undefined, swung && (c.at.x - this.joint(`upperarm_${facing < 0 ? 'r' : 'l'}`, p0).x) * facing < 0.1 * scale);
+    c.step(m, mf, i.freeze > 0, swung ? foe!.tool.due : foe?.stopped ? foe.home : 0, facing, c.at.y - this.y < scale, scale, i.dt, swung);
     // the fingers close around it, as far as an arm or a shoe lets them; on a sole they stay almost flat
     if (c.grip > 0) {
       const o = facing < 0 ? P.rSide - P.lSide : 0, fist = facing < 0 ? P.rFist : P.lFist, foot = foe?.captor === this && !!foe.caught?.startsWith('foot'), flat = swung ? foe!.tool.flat : foot && this.low;
@@ -578,7 +586,8 @@ export class Body implements Lead {
   private halt(by: Body) {
     const k = this.rig.scale, s = this.joint(`upperarm_${this.facing < 0 ? 'r' : 'l'}`, way4), to = way5.copy(s);
     to.x += this.facing * 0.44 * k; to.y += 0.04 * k; to.z += (this.joint('neck_01', p0).z - s.z) * 0.5;
-    by.tool.offer(by.grip(p3), by.root.matrixWorld, s, to, 0.5 * k, this.torso, this.catch.at);
+    const face = this.joint('head', p0); face.y += 0.07 * k;
+    by.tool.offer(by.grip(p3), by.root.matrixWorld, s, to, 0.5 * k, this.torso, face, this.catch.at);
   }
 
   /** Two heads never share one place: whoever is that close to the other one leans back, both by the same amount. */
@@ -750,8 +759,10 @@ export class Body implements Lead {
     const at = this.outward(s, goal), k = this.rig.scale, least = !this.kept ? -Infinity : Math.min(meant, (STRAY.across + (STRAY.beside - STRAY.across) * smooth((at.y / k - STRAY.low) / (STRAY.high - STRAY.low))) * k);
     if (at.x < least) goal.addScaledVector(p0.set(s === 'l' ? 1 : -1, 0, 0).applyQuaternion(q0), least - at.x);
     if (this.arrested(goal, limb, 0.042)) { this.moveOut(goal, limb); return; }
+    // a hand that opens comes off the shoe before it goes back, or it would go through it
+    const off = foe?.captor === this && foe.caught?.startsWith('foot') ? (1 - this.catch.grip) * 0.07 * k : 0;
     // the middle of the palm meets the blow, the wrist is where the hand as it is turned puts it
-    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, (this.stems && !this.stems.flat ? this.grip(p1, s) : this.palm(s, p1)).negate().add(this.joint(limb, p0)).add(this.catch.at), this.catch.reach); return; }
+    if (this.catch.reach > 0 && s === (facing < 0 ? 'r' : 'l')) { this.take(goal, limb, (this.stems && !this.stems.flat ? this.grip(p1, s) : this.palm(s, p1)).negate().add(this.joint(limb, p0)).add(this.catch.at).addScaledVector(this.faced, -off), this.catch.reach); return; }
     if (foe && thrown && !thrown.held) {
       const g = this.gripOf(s);
       if (g && g.k > 0) goal.applyMatrix4(this.slack.place).lerp(this.holdOn(foe, g.at, s, p0), g.k).applyMatrix4(this.slack.inverse);
@@ -830,7 +841,7 @@ export class Body implements Lead {
       look(hand, p0.copy(f.c).applyQuaternion(turn.get(hand)!).add(pos.get(hand)!), f.r * this.thick(s), 1);
       for (const t of [0.4, 0.75]) look(hand, p0.copy(pos.get(`lowerarm_${s}`)!).lerp(pos.get(hand)!, t), 0.035 * k, 0.5 + t / 2);
       // in a throw the legs go where it takes them, hooked into one another
-      if (this.caught !== foot && !this.thrown && this.perch <= 0 && !(this.rig.legs[s].free <= 0)) {
+      if ((this.caught !== foot || this.slips) && !this.thrown && this.perch <= 0 && !(this.rig.legs[s].free <= 0)) {
         look(foot, p0.copy(pos.get(foot)!), 0.045 * k, 1); look(foot, p0.copy(pos.get(foot)!).lerp(pos.get(`ball_${s}`)!, 0.8), 0.035 * k, 1);
         const sole = limbs.sole[s];
         for (const [part, joint] of [[sole.foot, foot], [sole.toe, `ball_${s}`]] as const) for (const x of part) look(foot, p0.copy(x).applyQuaternion(turn.get(joint)!).add(pos.get(joint)!), 0, 1);
@@ -871,8 +882,17 @@ export class Body implements Lead {
   foot(s: Side, ankle: Vector3, free: number) {
     this.slack.foot(s, ankle, free);
     if (this.perch > 0) this.take(ankle, `foot_${s}`, this.perches[s], this.perch);
-    else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0); else if (!this.arrested(ankle, `foot_${s}`, 0.055)) { this.meet(ankle, `foot_${s}`, 0.055); if (this.foe && !this.thrown?.held) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); else this.fix[`foot_${s}`].set(0, 0, 0); }
+    else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0);
+    // whoever holds it comes forward with the answer: the leg makes room for their body, it does not go through it
+    else if (this.arrested(ankle, `foot_${s}`, 0.055)) { if (this.foe && this.slips) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); }
+    else { this.meet(ankle, `foot_${s}`, 0.055); if (this.foe && !this.thrown?.held) this.keepOut(this.foe, ankle, `foot_${s}`, 0.05); else this.fix[`foot_${s}`].set(0, 0, 0); }
+    if (free > 0 && this.anim.flung && this.ready && this.passed > 0) {
+      const to = p1.copy(ankle).applyMatrix4(this.slack.place).sub(this.trail[s]), most = FLIES * this.passed;
+      if (to.length() > most) ankle.copy(to.setLength(most).add(this.trail[s])).applyMatrix4(this.slack.inverse);
+    }
   }
+  /** Is whoever holds a limb of this body coming closer already, or has their hand begun to open? */
+  private get slips(): boolean { return !!this.captor && (this.captor.catch.grip < 1 || this.captor.catch.goes); }
   /** Is this limb in the hand of the opponent? Then it is where that hand is. */
   private arrested(goal: Vector3, limb: Limb, r: number): boolean {
     const by = this.captor;

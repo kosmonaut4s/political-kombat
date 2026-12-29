@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { otherHand, reachOf, strokeOf } from '@/game/animation/aim';
 import { type Limb, strikingLimb } from '@/game/animation/Animator';
-import { BARREL } from '@/game/animation/tool';
+import { BARREL, GONE, swell } from '@/game/animation/tool';
 import { getCharacter } from '@/game/characters/roster';
 import { Btn, type MoveDef } from '@/game/combat/types';
 import { saluteLike } from './salute';
@@ -49,6 +49,14 @@ function hammer(a: Puppet, b: Puppet): { body: number; ground: number; shaft: nu
   for (const u of [-1, 1]) for (let i = 0; i < 12; i++) ground = Math.min(ground, spot(u, Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)).y);
   let shaft = Infinity; for (let l = 0.05; l < strikes - thick; l += 0.04) shaft = Math.min(shaft, b.body.solid(p.copy(mid).addScaledVector(up, l - strikes), 0.02));
   return { body, ground, shaft };
+}
+/** What is seen of a tool of any kind that is drawn at this size around the hand which holds it: metres to the trunk and the head of the opponent. */
+function seen(a: Puppet, b: Puppet, size: number): number {
+  const { tool } = a.body, place = a.turned.matrixWorld, up = tool.dir.clone().transformDirection(place), face = tool.go.clone().transformDirection(place), grip = a.body['grip'](new Vector3()), { r } = tool['tool']!;
+  const from = (l: number, f: number, thick: number) => b.body['torso'](p.copy(grip).addScaledVector(up, l * size).addScaledVector(face, f * size), thick * size);
+  let d = Infinity; for (let l = 0.2; l <= tool.length; l += 0.05) d = Math.min(d, from(l, 0, tool.thick > 0 ? 0.02 : r[l > tool.length * 0.8 ? 1 : 0]));
+  if (tool.thick > 0) for (const f of [-1, -0.5, 0, 0.5, 1]) d = Math.min(d, from(tool.strikes, f * (tool.half - tool.thick * 0.5), tool.thick * 0.9));
+  return d;
 }
 /** Plays the keys of both and calls back in every frame. */
 function play(st: Stage, mine: Keys, theirs: Keys, see: (r: ReturnType<Stage['tick']>) => void) {
@@ -183,15 +191,21 @@ describe('blows land where the picture shows them', () => {
   it.each([['merz', DOWN, 'scholz'], ['habeck', DOWN, 'merkel'], ['soeder', RIGHT, 'gysi'], ['trump', 0, 'merkel'], ['trump', RIGHT, 'soeder']] as const)('the hand of a counter stops what %s swings (%i) at %s', (one, dir, two) => {
     for (const gap of [0.85, 1.1, 1.4]) for (const me of [0, 1] as const) {
       const a = new Puppet(one), b = new Puppet(two), st = me ? new Stage(b, a, gap) : new Stage(a, b, gap), s = me ? 'l' : 'r', what = `gap ${gap}, ${me ? 'from the right' : 'from the left'}`, rig = b.figure.rig;
-      const tip = rig.joints.rest.get(`middle_03_${s}`)!.clone().sub(rig.joints.rest.get(`hand_${s}`)!), still: number[] = [], up = new Vector3(), go = new Vector3(), palm = new Vector3();
-      let since = -1, held = 0;
+      const tip = rig.joints.rest.get(`middle_03_${s}`)!.clone().sub(rig.joints.rest.get(`hand_${s}`)!), still: number[] = [], lies: number[] = [], goes: number[] = [], up = new Vector3(), go = new Vector3(), palm = new Vector3();
+      let since = -1, held = 0, pop = 1, after = 0;
       for (let i = 0; i < 70; i++) {
         const f = st.s.f[me], m = f.move ? st.env.def[me].moves[f.move] : null, mine = i > 0 && i < 4 ? SPECIAL | (me && dir === RIGHT ? LEFT : dir) : 0, due = m ? f.mf - m.startup : -99, theirs = due < -9 ? 0 : due < -7 ? BLOCK : BLOCK | LP;
         const r = me ? st.tick(theirs, mine) : st.tick(mine, theirs);
         if (r.events.some((e) => e.t === 'parry')) since = 0; else if (since >= 0) since++;
         if (b.body.catch.reach > 0) expect(saluteLike(rig, b.body['shown'], s, tip), `${what}: arm of the counter, picture ${i}`).toBe(0);
+        const { tool } = a.body;
+        // it is drawn until it has shrunk away, and by then the one who countered comes forward
+        if (since > 3) {
+          if (!tool.kept) pop = Math.max(0, pop - 1 / GONE);
+          if (pop > 0) { (tool.kept ? lies : goes).push(seen(a, b, swell(pop)) * 100); if (st.s.freeze === 0) after++; }
+        }
         if (since < 0 || since > 13) continue;
-        const { tool } = a.body; if (tool.k > 0.99) held++;
+        if (tool.k > 0.99) held++;
         // the blow goes the last bit in the first pictures after it has been stopped
         if (since < 4 || tool.k <= 0) continue;
         const place = a.body.root.matrixWorld; up.copy(tool.dir).transformDirection(place); go.copy(tool.go).transformDirection(place);
@@ -204,6 +218,10 @@ describe('blows land where the picture shows them', () => {
       expect(since, `${what}: caught`).toBeGreaterThan(0);
       expect(held, `${what}: pictures of the pause in which both have hold of it`).toBeGreaterThan(12);
       expect(Math.max(...still), `${what}: from the palm to what it stops, cm`).toBeLessThan(3);
+      expect(after, `${what}: pictures until it is gone after the pause`).toBeLessThan(8);
+      expect(goes.length, `${what}: pictures in which it shrinks`).toBeGreaterThan(2);
+      // a pretzel is an open ring, but measured through its middle
+      expect(Math.min(...goes), `${what}: from what is let go of to the trunk, cm`).toBeGreaterThan(Math.min(a.body.tool.thick > 0 ? 0 : -6, ...lies) - 1);
     }
   });
 

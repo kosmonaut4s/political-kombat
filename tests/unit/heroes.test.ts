@@ -6,6 +6,7 @@ import { DANCES, STAND_IN } from '@/game/animation/life';
 import { motion, motionLength, sampleMotion } from '@/game/animation/motion';
 import { POSE_SIZE, sampleClip } from '@/game/animation/pose';
 import { STANCES } from '@/game/animation/stances';
+import { CharacterModel } from '@/game/characters/CharacterModel';
 import { buildFighterDef } from '@/game/characters/derive';
 import { type Hero, HEROES } from '@/game/characters/heroes';
 import { STAT_BUDGET } from '@/game/characters/roster';
@@ -13,6 +14,7 @@ import { appearance, avatarConfig, DEFAULT_AVATAR, sanitizeAvatar, STORY_HERO } 
 import { moveLength } from '@/game/combat/baseMoves';
 import { LOOKS, lookOf } from '@/game/effects/skills/looks';
 import { widthOf } from '@/game/engine/assets';
+import { PROFILES } from '@/game/rendering/quality';
 import { openFigure } from './figure';
 import { readMotion } from './stage';
 
@@ -79,6 +81,11 @@ describe('a hero as the own figure', () => {
     expect(avatarConfig(sanitizeAvatar(old)).model).toBe('assets/story/female-2.glb'); expect(appearance(sanitizeAvatar(old))).toBe('female:2:4:3:2:1:5');
     // and who goes back to their own figure finds it unchanged
     const { hero, ...own } = sanitizeAvatar({ ...old, hero: HEROES[0].id }); expect(hero).toBe(HEROES[0].id); expect(own).toEqual(old);
+  });
+  it('keeps its own materials when another quality level is chosen during a fight', async () => {
+    const mats = { byName: {}, textures: [] }, m = Object.assign(Object.create(CharacterModel.prototype) as object, { config: figure(HEROES[0]), outfit: 0, mats }) as unknown as CharacterModel;
+    const change = await m.change(PROFILES.LOW); change.wear(); change.drop();
+    expect((m as unknown as { mats: unknown }).mats).toBe(mats);
   });
   it.each(each)('%s keeps the id that story, streets and films know', (id, h) => {
     expect(figure(h)).toMatchObject({ id: STORY_HERO, name: h.name, model: `assets/heroes/${id}.glb`, look: { own: true }, stats: h.stats, specials: h.specials });

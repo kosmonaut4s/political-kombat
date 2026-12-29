@@ -56,6 +56,10 @@ const ALONG = [0.3, 0.45, 0.6, 0.72, 0.84, 0.95];
 export const BARREL: readonly (readonly [along: number, shaft: number, aside: number, r: number])[] = [
   [1, 0, 0, 0.02], [1, 0.7, 0, 0.02], [1, -0.7, 0, 0.02], [1, 0, 0.7, 0.02], [1, 0, -0.7, 0.02], [0.55, -0.95, 0, 0.02], [0.1, -0.95, 0, 0.02], [-0.4, -0.95, 0, 0.02], [0.55, 0, 0, 0.1], [0, 0, 0, 0.1],
 ];
+/** pictures it takes until something that has been caught is gone after the other one has let go of it */
+export const GONE = 5;
+/** how large a prop is drawn while it appears in the hand and while it shrinks there again, `pop` 0..1: with a small overshoot */
+export const swell = (pop: number) => Math.max(0.001, 1 + 1.7 * (pop - 1) ** 3 + 0.7 * (pop - 1) ** 2);
 /** metres ahead of the neck that two fists around a shaft need in front of the chest */
 const ROOM = 0.27;
 /** metres by which arms and hips can hold a blow back, by which the hands move up the shaft of a hammer for somebody who stands close, and by which whoever swings one stays further away than the fight says */
@@ -179,6 +183,8 @@ export class Tool {
   // ---------------------------------------------------------------- in the hand of somebody who counters
   /** the raised hand of a counter has hold of it */
   caught = false;
+  /** that hand has not begun to open yet */
+  get kept(): boolean { return this.caught && this.firm === 1; }
   /** half thickness of its shaft */
   get radius(): number { return this.tool!.r[0]; }
   /** a head lies against the palm and so does a thick pole, a thin shaft lies in the fist */
@@ -202,11 +208,11 @@ export class Tool {
 
   /**
    * Looks for the place where the hand of a counter meets it: as close as possible to `wait`, no more than `most` metres from the `shoulder` and not right in front of it, and
-   * before it gets into the trunk `foe`. Leaves how it lies there and returns that place in `out`.
+   * before it gets into the trunk `foe` or hides the `face`. Leaves how it lies there and returns that place in `out`.
    */
-  offer(grip: Vector3, place: Matrix4, shoulder: Vector3, wait: Vector3, most: number, foe: Obstacle, out: Vector3): Vector3 {
+  offer(grip: Vector3, place: Matrix4, shoulder: Vector3, wait: Vector3, most: number, foe: Obstacle, face: Vector3, out: Vector3): Vector3 {
     const t = this.t!, { thick, half, strikes, length } = this, r = thick > 0 ? 0 : this.flat ? this.tool!.r[0] : 0; let least = Infinity;
-    const from = Math.max(Math.min(this.f, t.s), t.s * 0.85), to = t.s + t.a, ahead = new Vector3().copy(wait).sub(shoulder).normalize();
+    const from = Math.max(Math.min(this.f, t.s), t.s * 0.85), to = t.s + t.a + (thick > 0 ? 0 : t.r * 0.15), ahead = new Vector3().copy(wait).sub(shoulder).normalize();
     for (let i = 0; i <= 16; i++) {
       const f = from + ((to - from) * i) / 16; let deep = Math.max(0, GIVE - this.depth(f, grip, place, foe));
       // the hand is under the face of a hammer, and beside the hand its far side comes down past chest and head
@@ -214,10 +220,12 @@ export class Tool {
       b.copy(this.dir).transformDirection(place); go.copy(this.go).transformDirection(place);
       // and a hammer whose head is lower than the hands that swing it has got past the arm that is to stop it
       const low = thick > 0 ? 2 * Math.max(0, 0.2 - b.y) : 0;
+      // what sticks out behind the hand must not lie between a face and the camera beside the stage
+      const veil = thick > 0 || grip.z + b.z * length < face.z - 0.1 ? 0 : 3 * Math.max(0, 0.2 + this.tool!.r[1] - Math.hypot(grip.x + b.x * length - face.x, grip.y + b.y * length - face.y));
       // the face of a head, or any place on a shaft that is clear of the hands which hold it
       for (let u = thick > 0 ? 1 : 0.4; u <= 1; u += 0.05) {
         c.copy(grip).addScaledVector(b, thick > 0 ? strikes : u * length).addScaledVector(go, thick > 0 ? half : r);
-        const far = c.distanceTo(shoulder), cost = c.distanceTo(wait) + 0.3 * (1 - u) * length + 4 * Math.max(0, far - most, most * 0.62 - far, most * 0.2 - n.copy(c).sub(shoulder).dot(ahead)) + 15 * deep + low;
+        const far = c.distanceTo(shoulder), cost = c.distanceTo(wait) + 0.3 * (1 - u) * length + 4 * Math.max(0, far - most, most * 0.62 - far, most * 0.2 - n.copy(c).sub(shoulder).dot(ahead)) + 15 * deep + low + veil;
         if (cost < least) { least = cost; this.meets = f; out.copy(c); this.coming.copy(go); this.lies.copy(b); }
       }
     }
@@ -240,9 +248,9 @@ export class Tool {
     const main = this.side < 0 ? P.lhX : P.rhX; this.hold.set(p[main], p[main + 1], p[main + 2]);
     this.caught = true; this.firm = 1; this.since = 0; this.pull.set(0, 0, 0); this.over.identity();
   }
-  /** Keeps both hands on it as long as the other one holds it (`k`), then it is put away. */
+  /** Keeps both hands on it as long as the other one holds it (`k`). It is put away as soon as that hand begins to open, and has its own way until it is gone: it must not hang on hands that go down. */
   carry(p: Pose, scale: number, k: number, frames: number) {
-    this.firm = k > 0 ? Math.min(this.firm, k) : Math.max(0, this.firm - frames / 6); this.since += frames;
+    this.firm = k < 1 || this.firm < 1 ? Math.max(0, this.firm - frames / GONE) : 1; this.since += frames;
     this.k = smooth(this.firm); this.both = Math.min(this.both, this.k); this.follow();
     const main = this.side < 0 ? P.lhX : P.rhX, other = this.side < 0 ? P.rhX : P.lhX;
     for (let i = 0; i < 3; i++) {
