@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import type { CharacterConfig } from '@/game/characters/types';
 import { ultimate } from '@/game/characters/ultimates';
 import type { Phase } from '@/game/combat/types';
-import type { Action } from '@/game/input/actions';
+import { type Action, ACTION_LABEL } from '@/game/input/actions';
 import type { Device } from '@/game/input/InputManager';
 import { touchGap, touchHeight, touchLength } from '@/game/input/touchLayout';
 import { useMedia } from '@/hooks/useMedia';
 import { useT } from '@/hooks/useT';
 import { useSettings } from '@/store/settings';
 import { TOKEN_KEYS, useKeyLabels } from './MoveList';
+import { GlyphKey, hasGlyph } from './touch/Glyph';
 
 /** The hint only lives while a round is actually being fought — never over intro, finisher or results. */
 export function comboHintsVisible(o: { enabled: boolean; status: string; phase: Phase | null; menuOpen: boolean; lab: boolean }): boolean {
@@ -55,7 +56,7 @@ export function ComboHints({ c, device, ultimateReady, onHide }: { c: CharacterC
   }, [ultimateReady, items.length]);
   const at = comboHintIndex(tick, items.length, ultimateReady), item = items[at];
   if (!item) return null;
-  const seq = (actions: Action[]) => actions.map((a, i) => <span key={i} className="flex items-center gap-0.5">{i > 0 && <span className="text-white/50">+</span>}<Key>{k(a)}</Key></span>);
+  const seq = (actions: Action[]) => actions.map((a, i) => <span key={i} className="flex items-center gap-0.5">{i > 0 && <span className="text-white/50">+</span>}{touching && hasGlyph(a) && a !== 'up' ? <GlyphKey id={a} name={t(ACTION_LABEL[a])} /> : <Key>{k(a)}</Key>}</span>);
   return (
     <div className="pointer-events-none absolute z-10 flex justify-center" style={place}>
       <div data-testid="combo-hints" className="flex max-w-full items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full bg-ink/50 px-2.5 py-1 text-[11px] leading-tight text-white/90 backdrop-blur-[2px]" aria-label={t('Kombo-Hinweise')}>

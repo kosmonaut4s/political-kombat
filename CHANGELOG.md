@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.9.4 – noch nicht veröffentlicht
+
+* **Handy, Kampf:** Symbole statt Kürzel und eine Farbe je Aufgabe: Schläge blau, Tritte orange, Block, Dash und Sprung grün, Spezial und Ultimate gold. Schläge und Tritte liegen als Raute unter dem Daumen, die starken sind größer. Um das Ultimate füllt sich ein Ring. Kombo-Hinweise und Moveliste zeigen dieselben Symbole
+* **Handy, Berlin:** Der Steuerknüppel ist zu sehen und kommt zum Daumen. Rennen, Springen und Perspektive sind runde Tasten, die Taste für einen Kampf erscheint nur, wenn jemand in der Nähe ist. Hochkant brauchen die Anzeigen oben zwei Zeilen statt vier
+* **Einstellungen:** Die Extra-Taste zum Springen lässt sich einschalten, das Steuerkreuz nach oben springt auch. Wer die Tasten schon selbst angeordnet hat, behält Anordnung und Sprungtaste
+
 ## 0.9.3 – 29. Dezember 2026
 
 * **Hauptmenü:** neues Stück „Machtwechsel“, ein ruhiger elektronischer Puls mit Kameraklicks und Richterhammer im Takt

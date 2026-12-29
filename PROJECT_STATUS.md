@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 29. Dezember 2026, Version 0.9.3 mit neuer Menümusik, Steuerungstipps und mehr Credits. Mit 0.9.2 kamen Kämpfe gegen andere Spieler in Berlin, ein Schalter für online und offline, neue Musik und ein neuer Lauf. Mit 0.9.1 kamen Mitspieler in Berlin und Duelle mit Passanten. Mit 0.9.0 dazugekommen ist Berlin als offene Welt nach den zehn Kapiteln der Story, mit Straßenkämpfen und elf erfundenen Helden; Einzelheiten stehen im [CHANGELOG](CHANGELOG.md) unter 0.9.0, die Grenzen in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Die Zahlen unter „Geprüft“ stammen aus den Ständen davor. Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
+Stand: 29. Dezember 2026, Version 0.9.4 mit neuer Handy-Steuerung. Mit 0.9.3 kamen neue Menümusik, Steuerungstipps und mehr Credits. Mit 0.9.2 kamen Kämpfe gegen andere Spieler in Berlin, ein Schalter für online und offline, neue Musik und ein neuer Lauf. Mit 0.9.1 kamen Mitspieler in Berlin und Duelle mit Passanten. Mit 0.9.0 dazugekommen ist Berlin als offene Welt nach den zehn Kapiteln der Story, mit Straßenkämpfen und elf erfundenen Helden; Einzelheiten stehen im [CHANGELOG](CHANGELOG.md) unter 0.9.0, die Grenzen in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Die Zahlen unter „Geprüft“ stammen aus den Ständen davor. Der geplante Ausbau zur Berliner Online-Welt: [Architektur-Audit](docs/BERLIN_ARCHITECTURE_AUDIT.md).
 
 ## Kurzfassung
 

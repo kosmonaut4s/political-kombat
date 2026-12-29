@@ -10,6 +10,7 @@ import { type Action, ACTION_LABEL, ACTION_SHORT, keyName, padName } from '@/gam
 import { type Device, input } from '@/game/input/InputManager';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
+import { GlyphKey, hasGlyph } from './touch/Glyph';
 
 /** Names the control for an action on the device that was used last. */
 export function useKeyLabels(player: 0 | 1 = 0, device: Device = input.device) {
@@ -39,23 +40,23 @@ const BEGINS = { all: /^/, punch: /^[LH]P/, kick: /^[LH]K/, low: /^d/ };
 /** `onShow`: somebody is there to demonstrate a combo, as in the training. */
 export function MoveList({ c, player = 0, device, onShow }: { c: CharacterConfig; player?: 0 | 1; device?: Device; onShow?: (seq: readonly Token[]) => void }) {
   const [begins, setBegins] = useState<keyof typeof BEGINS>('all'), fictional = useSettings((s) => s.game.fictional), own = c.id === STORY_HERO;
-  const great = ultimate(c.id), k = useKeyLabels(player, device), t = useT(), combo = (a: Action[]) => a.map((x, i) => <span key={i} className="contents">{i > 0 && plus}<Key>{k(x)}</Key></span>);
+  const great = ultimate(c.id), k = useKeyLabels(player, device), t = useT(), cap = (a: Action) => (device === 'touch' && hasGlyph(a) && a !== 'up' ? <GlyphKey id={a} name={t(ACTION_LABEL[a])} /> : <Key>{k(a)}</Key>), combo = (a: Action[]) => a.map((x, i) => <span key={i} className="contents">{i > 0 && plus}{cap(x)}</span>);
   return (
     <div>
-      {great && <><Head>Ultimate</Head><ul><Row name={great.name} info={t('{info} · {cost} Energie · geht auch als Ende einer Kombo', { info: t(great.info ?? ''), cost: great.cost ?? "" })} accent="#f1bd4c">{device === 'touch' ? <Key>{k('ultimate')}</Key> : <><Key>{k('ultimate')}</Key>{<Or />}{combo(['block', 'special'])}</>}</Row></ul></>}
+      {great && <><Head>Ultimate</Head><ul><Row name={great.name} info={t('{info} · {cost} Energie · geht auch als Ende einer Kombo', { info: t(great.info ?? ''), cost: great.cost ?? "" })} accent="#f1bd4c">{device === 'touch' ? cap('ultimate') : <>{cap('ultimate')}{<Or />}{combo(['block', 'special'])}</>}</Row></ul></>}
       <Head>Spezialangriffe</Head>
       <ul>
-        {c.specials.map((m, i) => <Row key={m.id} name={m.name} info={m.cost ? t('{info} · {cost} Energie', { info: t(m.info ?? ''), cost: m.cost }) : t(m.info ?? '')} accent={c.accent}>{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}
+        {c.specials.map((m, i) => <Row key={m.id} name={m.name} info={m.cost ? t('{info} · {cost} Energie', { info: t(m.info ?? ''), cost: m.cost }) : t(m.info ?? '')} accent={c.accent}>{i === 1 ? <>{cap('left')}{<Or />}{cap('right')}{plus}{cap('special')}</> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}
       </ul>
       {/* before the combos: the own figure has thirty of them, and nobody finds what lies below */}
       <Head>Grundlagen</Head>
       <ul>
-        {(['lp', 'hp', 'lk', 'hk'] as const).map((a) => <Row key={a} name={ACTION_LABEL[a]} info={a === 'hp' ? 'Geduckt: Aufwärtshaken, wirft in die Luft' : a === 'hk' ? 'Geduckt: Fußfeger, wirft um' : undefined}><Key>{k(a)}</Key></Row>)}
-        <Row name="Blocken" info="Tiefe Treffer geduckt, Sprungangriffe stehend blocken"><Key>{k('block')}</Key></Row>
+        {(['lp', 'hp', 'lk', 'hk'] as const).map((a) => <Row key={a} name={ACTION_LABEL[a]} info={a === 'hp' ? 'Geduckt: Aufwärtshaken, wirft in die Luft' : a === 'hk' ? 'Geduckt: Fußfeger, wirft um' : undefined}>{cap(a)}</Row>)}
+        <Row name="Blocken" info="Tiefe Treffer geduckt, Sprungangriffe stehend blocken">{cap('block')}</Row>
         <Row name="Kontern" info="Direkt vor dem Einschlag drücken">{combo(['block', 'lp'])}</Row>
-        <Row name="Griff" info="Gegen Blocker. Eigener Griff im selben Moment löst ihn"><Key>{k('grab')}</Key></Row>
-        <Row name="Ausweichen" info="Kurz unverwundbar: vor, zurück oder mit hoch und runter zur Seite"><Key>{k('dodge')}</Key></Row>
-        <Row name="Laufen" info="Richtung zum Gegner zweimal tippen und halten"><Key>{k('right')}</Key><Key>{k('right')}</Key></Row>
+        <Row name="Griff" info="Gegen Blocker. Eigener Griff im selben Moment löst ihn">{cap('grab')}</Row>
+        <Row name="Ausweichen" info="Kurz unverwundbar: vor, zurück oder mit hoch und runter zur Seite">{cap('dodge')}</Row>
+        <Row name="Laufen" info="Richtung zum Gegner zweimal tippen und halten">{cap('right')}{cap('right')}</Row>
       </ul>
       {c.combos.length > 0 && <Head>Kombos</Head>}
       {c.combos.length > 6 && <Choice value={begins} onChange={setBegins} label="Beginnt mit" options={[['all', 'Alle'], ['punch', 'Schlag'], ['kick', 'Tritt'], ['low', 'Geduckt']]} />}
@@ -67,7 +68,7 @@ export function MoveList({ c, player = 0, device, onShow }: { c: CharacterConfig
       ))}</ul>
       <Head>Schlussworte</Head>
       <p className="text-[0.9rem] leading-snug text-mute">{t('Nach dem letzten Rundensieg, solange der Gegner taumelt.')}</p>
-      <ul>{c.finishers.map((f, i) => <Row key={f.id} name={f.name} accent="#d3222f">{i === 1 ? <><Key>{k('left')}</Key>{<Or />}<Key>{k('right')}</Key>{plus}<Key>{k('special')}</Key></> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}</ul>
+      <ul>{c.finishers.map((f, i) => <Row key={f.id} name={f.name} accent="#d3222f">{i === 1 ? <>{cap('left')}{<Or />}{cap('right')}{plus}{cap('special')}</> : combo(i === 2 ? ['down', 'special'] : ['special'])}</Row>)}</ul>
     </div>
   );
 }

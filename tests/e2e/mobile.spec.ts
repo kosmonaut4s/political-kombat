@@ -125,7 +125,7 @@ test('phone: the buttons can be arranged for either hand, and stay where they we
   // the cross for the right hand, the buttons for the left one
   const old = await spots();
   await drag('pad', { x: 844 - 92, y: 390 - 96 });
-  for (const id of ['lp', 'hp', 'lk', 'hk', 'block', 'special', 'ultimate', 'grab', 'up']) await drag(id, { x: 844 - old[id].x, y: old[id].y });
+  for (const id of ['lp', 'hp', 'lk', 'hk', 'block', 'special', 'ultimate', 'grab']) await drag(id, { x: 844 - old[id].x, y: old[id].y });
   await drag('dodge', { x: 192, y: 390 - 26 });
   await page.reload();
   await editor();
@@ -384,6 +384,15 @@ test('phone: in the open world the left thumb walks, the right one looks around,
   await expect(page.getByTestId('world-text')).toBeVisible();
   await page.getByRole('button', { name: 'Schließen' }).tap();
   await expect(page.getByTestId('world-text')).toBeHidden();
+  // the stick lies there to be seen, comes to the thumb, and a tap on the runner makes it faster
+  const at = async () => { const b = (await page.getByTestId('world-stick').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; }, rest = await at(), run = page.getByRole('button', { name: 'Rennen' });
+  expect(rest[0]).toBeLessThan(width / 3); expect(rest[1]).toBeGreaterThan(height * 0.6);
+  await touch('touchStart', [1, ...l]); await touch('touchMove', [1, l[0], l[1] + 40]);
+  await expect.poll(async () => { const [x, y] = await at(); return Math.hypot(x - l[0], y - l[1]); }).toBeLessThan(2);
+  const b = (await run.boundingBox())!, tap: [number, number] = [b.x + b.width / 2, b.y + b.height / 2], thumb: [number, number, number] = [1, l[0], l[1] + 40];
+  await touch('touchStart', thumb, [2, ...tap]); await touch('touchEnd', thumb); await expect(run).toHaveAttribute('aria-pressed', 'true');
+  await touch('touchEnd'); await expect(run).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => Math.hypot((await at())[0] - rest[0], (await at())[1] - rest[1])).toBeLessThan(2);
   await page.getByRole('button', { name: 'Perspektive' }).tap();
   await expect.poll(async () => (await read()).view).toBe('first');
   await page.getByRole('button', { name: 'Zurück' }).tap();
@@ -398,7 +407,7 @@ test('phone: the mini map opens the large one, two fingers make it larger, and t
   await expect(mini).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   // it takes no room from the buttons
   const round = (await mini.boundingBox())!;
-  for (const name of ['Zurück', 'Perspektive', 'Springen']) { const b = (await page.getByRole('button', { name }).boundingBox())!; expect(b.x + b.width <= round.x || b.x >= round.x + round.width || b.y >= round.y + round.height, name).toBe(true); }
+  for (const name of ['Zurück', 'Perspektive', 'Springen', 'Rennen']) { const b = (await page.getByRole('button', { name }).boundingBox())!; expect(b.x + b.width <= round.x || b.x >= round.x + round.width || b.y >= round.y + round.height, name).toBe(true); }
   await mini.tap();
   await expect(map).toHaveAttribute('data-ready', 'true');
   const cdp = await page.context().newCDPSession(page), { width, height } = page.viewportSize()!, touch = (type: string, ...points: [number, number, number][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });

@@ -33,7 +33,7 @@ describe('room between the touch controls', () => {
   it('only counts what reaches down to the line', () => {
     const gap = touchGap(DEFAULT_TOUCH, 34);
     expect(gap.left).toBe(DEFAULT_TOUCH.pad.x + 74);
-    expect(gap.right).toBe(DEFAULT_TOUCH.dodge.x + 25);
+    expect(gap.right).toBe(DEFAULT_TOUCH.dodge.x + 24);
     // the smallest phone held sideways leaves room for keys and name
     expect(640 - gap.left - gap.right).toBeGreaterThan(200);
     const high = structuredClone(DEFAULT_TOUCH); for (const s of Object.values(high)) s.y += 200;

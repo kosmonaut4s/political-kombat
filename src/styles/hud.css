@@ -116,14 +116,42 @@
 .touch-area { position: absolute; inset: 0 var(--safe-r) var(--safe-b) var(--safe-l); }
 .hud[data-state='film'] ~ .touch { opacity: 0; } /* introduction and closing word: a tap anywhere skips */
 .touch[data-edit='true'] { background: rgb(8 9 12 / 0.55); }
-.tbtn { position: absolute; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-cond); font-weight: 800; font-style: italic; line-height: 1; color: #fff; background: radial-gradient(circle at 50% 28%, rgb(86 92 106 / 0.85), rgb(20 22 28 / 0.85) 72%); border: 2px solid rgb(235 228 211 / 0.65); }
-.tbtn[data-kind='heavy'] { border-color: #ff5a52; } .tbtn[data-kind='special'] { border-color: #f1bd4c; background: radial-gradient(circle at 50% 28%, rgb(190 134 34 / 0.9), rgb(66 42 6 / 0.9) 74%); }
-/* asleep until the energy is full */
-.tbtn[data-kind='ultimate'] { border-color: #6d727d; color: #a9adb6; filter: saturate(0.4) brightness(0.75); transition: filter 0.2s; }
-.hud[data-ult='1'] ~ .touch .tbtn[data-kind='ultimate'], .touch[data-edit='true'] .tbtn[data-kind='ultimate'] { border-color: #fff0c0; color: #1a1406; background: radial-gradient(circle at 50% 28%, #ffe59a, #c88a1c 70%); filter: none; box-shadow: 0 0 16px 3px rgb(255 205 96 / 0.7); }
-.tbtn[data-on='true'] { background: radial-gradient(circle at 50% 35%, #fff, #c9c2b0); color: #14161b; }
-.tpad { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgb(20 22 28 / 0.55) 30%, rgb(20 22 28 / 0.3)); border: 2px solid rgb(235 228 211 / 0.45); }
+/* the colour says what a button does: blows, kicks, safety and movement, energy */
+[data-glyph] { --c: #b9c3d6; }
+[data-glyph='lp'], [data-glyph='hp'] { --c: #4fb0ff; } [data-glyph='lk'], [data-glyph='hk'] { --c: #ff8148; }
+:is([data-glyph='block'], [data-glyph='dodge'], [data-glyph='up'], [data-glyph='jump'], [data-glyph='run'], [data-glyph='sink']) { --c: #35dba6; }
+:is([data-glyph='special'], [data-glyph='ultimate'], [data-glyph='act']) { --c: #ffc94d; }
+.tbtn, .tact { position: absolute; display: grid; place-items: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--c) 34%, rgb(14 16 24 / 0.86)), rgb(10 12 18 / 0.86) 68%); border: 2px solid var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.22); }
+.glyph { width: 54%; height: 54%; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8)); }
+/* the strong ones are full of their colour */
+.tbtn:is([data-glyph='hp'], [data-glyph='hk']) { background: radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--c) 88%, #fff), color-mix(in srgb, var(--c) 52%, #0c0e14) 74%); }
+/* asleep until the energy is full; the ring shows how far it is */
+.tbtn[data-glyph='ultimate'] { border-color: transparent; box-shadow: none; }
+.tbtn[data-glyph='ultimate'] .glyph { opacity: 0.55; }
+.tbtn[data-glyph='ultimate']::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--charge, 0) * 1turn), rgb(120 126 140 / 0.5) 0); mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+.hud[data-ult='1'] ~ .touch .tbtn[data-glyph='ultimate'], .touch[data-edit='true'] .tbtn[data-glyph='ultimate'], .tact[data-glyph='act'] { border-color: #fff0c0; color: #1a1406; background: radial-gradient(circle at 50% 28%, #ffe59a, #d08f1a 72%); box-shadow: 0 0 18px 3px rgb(255 205 96 / 0.65); }
+.hud[data-ult='1'] ~ .touch .tbtn[data-glyph='ultimate'] .glyph, .touch[data-edit='true'] .tbtn[data-glyph='ultimate'] .glyph { opacity: 1; }
+:is(.hud[data-ult='1'] ~ .touch, .touch[data-edit='true']) .tbtn[data-glyph='ultimate'] .glyph, .tact[data-glyph='act'] .glyph { filter: none; }
+.touch .tbtn[data-on='true'], .tact:active, .tact[aria-pressed='true'] { color: #0c0e14; background: radial-gradient(circle at 50% 35%, #fff, var(--c) 78%); box-shadow: 0 0 22px 5px var(--c); }
+:is(.tbtn[data-on='true'], .tact:active, .tact[aria-pressed='true']) .glyph { filter: none; }
+.glyph-key { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; flex: none; border-radius: 50%; color: #fff; background: rgb(12 14 20 / 0.9); border: 1.5px solid var(--c); vertical-align: middle; }
+.glyph-key:is([data-glyph='hp'], [data-glyph='hk']) { background: color-mix(in srgb, var(--c) 62%, #0c0e14); }
+.glyph-key .glyph { width: 68%; height: 68%; filter: none; }
+@media (orientation: portrait), (max-width: 740px) { .short::before { content: attr(data-short); white-space: nowrap; } .short > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* the city: everything is counted in --u, which becomes smaller on a low screen */
+.world-touch { --u: calc(var(--size) * min(1px, 0.2778vmin)); position: absolute; inset: 0; pointer-events: none; }
+.tact { pointer-events: auto; touch-action: none; opacity: var(--see); width: calc(var(--d) * var(--u)); height: calc(var(--d) * var(--u)); right: calc(var(--safe-r) + (var(--x) - var(--d) / 2) * var(--u)); bottom: calc(var(--safe-b) + (var(--y) - var(--d) / 2) * var(--u)); }
+.tact[hidden] { display: none; }
+.tact[data-glyph='act'] { opacity: 1; }
+.tact-says { position: absolute; right: 0; bottom: calc(100% + 6px); width: max-content; max-width: min(20rem, 72vw); padding: 0.2em 0.7em; font-size: 0.95rem; letter-spacing: 0.02em; line-height: 1.15; text-align: right; color: #fff; background: rgb(10 12 18 / 0.86); border-right: 3px solid var(--c); }
+/* held sideways there is room beside it, and none below the map */
+@media (orientation: landscape) { .tact-says { right: calc(100% + 8px); bottom: 50%; transform: translateY(50%); max-width: 34vw; } }
+.world-stick { position: absolute; left: calc(var(--safe-l) + 84 * var(--u)); bottom: calc(var(--safe-b) + 84 * var(--u)); width: calc(128 * var(--u)); height: calc(128 * var(--u)); transform: translate(-50%, 50%); }
+.world-stick[data-on='true'] { bottom: auto; transform: translate(-50%, -50%); }
+.world-stick, .tpad { border-radius: 50%; background: radial-gradient(circle, rgb(20 24 36 / 0.5) 30%, rgb(12 14 22 / 0.34)); border: 2px solid rgb(150 190 255 / 0.55); box-shadow: 0 0 12px rgb(80 140 255 / 0.28), inset 0 0 18px rgb(80 140 255 / 0.2); }
+.world-stick { opacity: var(--see); }
+.tpad { position: absolute; }
 .tpad i { position: absolute; width: 24%; height: 24%; background: rgb(235 228 211 / 0.75); clip-path: polygon(50% 12%, 92% 82%, 8% 82%); }
 .tpad i[data-on='true'] { background: #ff4b4b; }
 .tpad i:nth-child(1) { left: 38%; top: 5%; } .tpad i:nth-child(2) { left: 38%; bottom: 5%; transform: rotate(180deg); } .tpad i:nth-child(3) { left: 5%; top: 38%; transform: rotate(-90deg); } .tpad i:nth-child(4) { right: 5%; top: 38%; transform: rotate(90deg); }
-.tpad b { position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; margin: -19%; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #dcd6c7, #6b6e77); }
+.tpad b, .world-stick b { position: absolute; left: 50%; top: 50%; width: 40%; height: 40%; margin: -20%; border-radius: 50%; background: radial-gradient(circle at 50% 28%, #e9eefc, #5d6d92 80%); box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); }

@@ -4,7 +4,7 @@ import { imprintLines, mailIn } from '@/app/imprint';
 import { Btn } from '@/game/combat/types';
 import { ACTIONS } from '@/game/input/actions';
 import { InputManager } from '@/game/input/InputManager';
-import { DEFAULT_TOUCH, TOUCH_IDS } from '@/game/input/touchLayout';
+import { DEFAULT_TOUCH, TOUCH_IDS, TOUCH_SIZE } from '@/game/input/touchLayout';
 import { toLocal, toUtc } from '@/services/localTime';
 import { dropVisitorToken, eraseAll } from '@/services/storage';
 import { sanitizeProgress } from '@/store/progress';
@@ -65,6 +65,18 @@ describe('key bindings', () => {
     // the usual places never move, however large the buttons are and however small the screen, nor does what was only shifted a little
     for (const w of [0, 480, 568, 844]) for (const scale of [0.7, 1, 1.4]) expect(sanitizeSettings({ touch: { scale, spots: spots((x) => ({ x })) } }, w).touch.spots).toEqual(DEFAULT_TOUCH);
     expect(sanitizeSettings({ touch: { spots: { block: { x: 260, y: 80 } } } }, wide).touch.spots.block).toEqual({ x: 260, y: 80 });
+  });
+  it('gives the new places to whoever has never moved a button, and leaves the others alone', () => {
+    const before = { pad: [92, 96], lp: [154, 118], hp: [92, 142], lk: [130, 52], hk: [64, 74], block: [214, 78], special: [42, 206], ultimate: [174, 192], grab: [218, 144], dodge: [192, 24], up: [108, 206] };
+    const spots = Object.fromEntries(Object.entries(before).map(([id, [x, y]]) => [id, { x, y }])), touch = (own: object, opacity = 0.62) => sanitizeSettings({ touch: { scale: 1, opacity, spots: { ...spots, ...own } } }, 844).touch;
+    expect(touch({})).toMatchObject({ spots: DEFAULT_TOUCH, jump: false, opacity: 0.85 }); expect(touch({}, 0.4).opacity).toBe(0.4);
+    const own = touch({ grab: { x: 230, y: 150 } });
+    expect(own).toMatchObject({ jump: true, opacity: 0.62 }); expect(own.spots).toEqual({ ...spots, grab: { x: 230, y: 150 } });
+    // and it stays so the next time
+    expect(sanitizeSettings({ touch: own }, 844).touch).toEqual(own); expect(sanitizeSettings({ touch: touch({}) }, 844).touch).toEqual(touch({}));
+  });
+  it('lays no touch button on another one', () => {
+    for (const a of TOUCH_IDS) for (const b of TOUCH_IDS) if (a < b && a !== 'pad' && b !== 'pad') expect(Math.hypot(DEFAULT_TOUCH[a].x - DEFAULT_TOUCH[b].x, DEFAULT_TOUCH[a].y - DEFAULT_TOUCH[b].y), `${a}, ${b}`).toBeGreaterThan((TOUCH_SIZE[a] + TOUCH_SIZE[b]) / 2);
   });
   it('has a place for every touch button', () => { expect(Object.keys(defaultSettings().touch.spots).sort()).toEqual([...TOUCH_IDS].sort()); });
 });

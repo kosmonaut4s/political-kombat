@@ -120,6 +120,7 @@ function Touch() {
     <>
       <Field label="Größe"><Range label="Größe der Knöpfe" min={0.7} max={1.4} value={touch.scale} onChange={(scale) => patch('touch', { scale })} /></Field>
       <Field label="Deckkraft"><Range label="Deckkraft" min={0.15} max={1} value={touch.opacity} onChange={(opacity) => patch('touch', { opacity })} /></Field>
+      <Field label="Taste zum Springen" hint="Springen geht auch mit dem Steuerkreuz nach oben."><Toggle label="Taste zum Springen" value={touch.jump} onChange={(jump) => patch('touch', { jump })} /></Field>
       <Field label="Anordnung" hint="Jeden Knopf mit dem Finger dorthin ziehen, wo er hinsoll."><button type="button" className="btn" onClick={() => setEdit(true)}>{t('Anordnung ändern')}</button></Field>
       {edit && <Arrange onDone={() => setEdit(false)} />}
     </>

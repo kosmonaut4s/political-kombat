@@ -30,6 +30,7 @@ export class WorldInput {
   private look: { id: number; x: number; y: number } | null = null;
   private lift: { id: number; up: number } | null = null;
   private pressed = new Set<number>();
+  private hurry = false;
   private deaf = false;
   private caught = false;
   private off = new AbortController();
@@ -49,7 +50,11 @@ export class WorldInput {
   give(c: Command) { if (c === 'jump') this.jump = true; else this.onCommand?.(c); }
   /** A finger on one of the buttons for flying, up (1) or down (-1), until it is lifted. */
   climb(up: number, id: number) { if (!this.deaf) this.lift = { id, up }; }
-  release() { this.held.clear(); this.jump = this.drag = false; this.walk = this.look = this.lift = null; }
+  /** Running with a tap: it lasts until the thumb leaves the stick, or until the next tap. */
+  toggleRun() { if (!this.deaf) this.hurry = !this.hurry; }
+  /** The thumb that walks, where it was put down and how far it has been pulled, for the picture of the stick. */
+  get thumb() { return { walk: this.walk, hurry: this.hurry }; }
+  release() { this.held.clear(); this.jump = this.drag = this.hurry = false; this.walk = this.look = this.lift = null; }
 
   /** While something lies over the world nothing here is meant for it. Whatever is held at that moment is let go, and a button that is still held afterwards has not been pressed again. */
   mute(on: boolean) {
@@ -93,7 +98,7 @@ export class WorldInput {
       this.yaw -= leap(e.movementX) * MOUSE; this.pitch -= leap(e.movementY) * MOUSE;
     }
   }
-  private up(e: PointerEvent) { if (e.pointerId === this.walk?.id) this.walk = null; else if (e.pointerId === this.look?.id) this.look = null; else if (e.pointerId === this.lift?.id) this.lift = null; else if (e.pointerType !== 'touch') this.drag = false; }
+  private up(e: PointerEvent) { if (e.pointerId === this.walk?.id) { this.walk = null; this.hurry = false; } else if (e.pointerId === this.look?.id) this.look = null; else if (e.pointerId === this.lift?.id) this.lift = null; else if (e.pointerType !== 'touch') this.drag = false; }
 
   /** To be called once in every picture: controllers have no events. Returns how far the view has been turned since the last time. */
   poll(dt: number): { yaw: number; pitch: number } {
@@ -122,7 +127,7 @@ export class WorldInput {
     const jump = this.jump, far = this.walk ? Math.hypot(this.walk.right, this.walk.ahead) > 1.25 : false;
     this.jump = false;
     const up = this.stick.up + (this.lift?.up ?? 0) + Number(this.held.has('Space')) - Number(this.held.has('KeyC'));
-    return { right, ahead, up, jump, run: this.stick.run || far || this.held.has('ShiftLeft') || this.held.has('ShiftRight') };
+    return { right, ahead, up, jump, run: this.stick.run || far || (this.hurry && !!this.walk) || this.held.has('ShiftLeft') || this.held.has('ShiftRight') };
   }
 
   dispose() { this.off.abort(); this.release(); if (document.pointerLockElement === this.area) document.exitPointerLock(); }

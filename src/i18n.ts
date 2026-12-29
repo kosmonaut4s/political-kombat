@@ -1584,7 +1584,7 @@ const EN: Record<string, string> = {
   'Öffne die große Karte': 'Open the large map',
   'Links ziehen': 'Drag on the left',
   'Rechts ziehen': 'Drag on the right',
-  'Links weiter ziehen': 'Drag further on the left',
+  'Taste zum Springen': 'Jump button', 'Springen geht auch mit dem Steuerkreuz nach oben.': 'Pushing the cross up jumps as well.',
   'Karte antippen': 'Tap the map',
   'Steuerung {n} von {all}': 'Controls {n} of {all}',
   'Tipps ausblenden': 'Hide tips',

@@ -179,6 +179,8 @@ export class WorldSession {
   }
   climb(up: number, finger: number) { this.input?.climb(up, finger); }
   stats() { return this.gr.frameStats(); }
+  hurry() { this.input?.toggleRun(); }
+  get thumb(): WorldInput['thumb'] { return this.input?.thumb ?? { walk: null, hurry: false }; }
   give(c: Command) { this.input?.give(c); }
   quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; }
 

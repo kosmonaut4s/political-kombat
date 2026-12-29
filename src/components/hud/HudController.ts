@@ -39,7 +39,7 @@ export class HudController {
     this.el.set('root', root);
   }
 
-  private set(id: string, prop: 'text' | 'show' | 'x' | 'cls' | 'x2' | 'ult', value: string) {
+  private set(id: string, prop: 'text' | 'show' | 'x' | 'cls' | 'x2' | 'ult' | 'charge', value: string) {
     const k = `${id}.${prop}`;
     if (this.cache.get(k) === value) return;
     this.cache.set(k, value);
@@ -49,6 +49,8 @@ export class HudController {
     else if (prop === 'show') e.style.opacity = value;
     else if (prop === 'x' || prop === 'x2') e.style.transform = `scaleX(${value})`;
     else if (prop === 'ult') e.dataset.ult = value;
+    // the touch buttons lie beside the HUD, not in it
+    else if (prop === 'charge') e.parentElement?.style.setProperty('--charge', value);
     else e.dataset.state = value;
   }
 
@@ -92,7 +94,8 @@ export class HudController {
     this.set('prompt', 'show', s.phase === 'finish' && s.pf > 42 && this.info.human[s.winner as 0 | 1] ? '1' : '0');
     this.set('root', 'cls', film ? 'film' : 'play');
     // the button on a touch screen belongs to whoever sits in front of it
-    this.set('root', 'ult', s.f[this.info.human[0] || !this.info.human[1] ? 0 : 1].energy >= ULT_COST ? '1' : '0');
+    const { energy } = s.f[this.info.human[0] || !this.info.human[1] ? 0 : 1];
+    this.set('root', 'ult', energy >= ULT_COST ? '1' : '0'); this.set('root', 'charge', Math.min(1, energy / ULT_COST).toFixed(2));
   }
 
   private tally(e: SimEvent, s: MatchState) {

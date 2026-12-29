@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Btn } from '@/game/combat/types';
-import { ACTION_BIT, ACTION_SHORT } from '@/game/input/actions';
+import { ACTION_BIT, ACTION_LABEL } from '@/game/input/actions';
 import { input } from '@/game/input/InputManager';
 import { onLeft, spotAt, TOUCH_ACTION, TOUCH_IDS, TOUCH_SIZE, touchLength, touchScale, type TouchId } from '@/game/input/touchLayout';
 import { useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
+import { Glyph } from './Glyph';
 
 type Button = Exclude<TouchId, 'pad'>;
-const BUTTONS = TOUCH_IDS.filter((t): t is Button => t !== 'pad');
-const KIND: Partial<Record<Button, string>> = { hp: 'heavy', hk: 'heavy', special: 'special', ultimate: 'ultimate' };
+const ALL = TOUCH_IDS.filter((t): t is Button => t !== 'pad'), WITHOUT_JUMP = ALL.filter((t) => t !== 'up');
 
 /**
  * On-screen controls. One pointer listener for the whole layer keeps track of every finger, so a thumb
@@ -16,7 +16,7 @@ const KIND: Partial<Record<Button, string>> = { hp: 'heavy', hk: 'heavy', specia
  * says so the buttons are hidden and a tap anywhere skips the scene.
  */
 export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema?: () => boolean }) {
-  const root = useRef<HTMLDivElement>(null), touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), t = useT();
+  const root = useRef<HTMLDivElement>(null), touch = useSettings((s) => s.touch), patch = useSettings((s) => s.patch), t = useT(), BUTTONS = touch.jump ? ALL : WITHOUT_JUMP;
 
   useEffect(() => {
     const el = root.current!;
@@ -57,7 +57,7 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
       measure();
       try { el.setPointerCapture(e.pointerId); } catch { /* synthetic events have no active pointer */ }
       if (edit) {
-        const { id, d } = nearest(e.clientX, e.clientY, TOUCH_IDS), b = boxes.get(id)!;
+        const { id, d } = nearest<TouchId>(e.clientX, e.clientY, ['pad', ...BUTTONS]), b = boxes.get(id)!;
         if (d < 1.15) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, pad: false, drag: { id, dx: b.x - e.clientX, dy: b.y - e.clientY } });
         return;
       }
@@ -83,7 +83,7 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
       } else apply();
     };
     const up = (e: PointerEvent) => { if (fingers.delete(e.pointerId) && !edit) apply(); };
-    const stop = (e: Event) => e.preventDefault();
+    const stop = (e: Event) => { if (e.cancelable) e.preventDefault(); };
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(t, up);
     el.addEventListener('contextmenu', stop); el.addEventListener('touchstart', stop, { passive: false });
@@ -93,17 +93,17 @@ export function TouchControls({ edit = false, cinema }: { edit?: boolean; cinema
       for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.removeEventListener(t, up);
       el.removeEventListener('contextmenu', stop); el.removeEventListener('touchstart', stop);
     };
-  }, [edit, patch, cinema]);
+  }, [edit, patch, cinema, BUTTONS]);
 
   const at = (id: TouchId): React.CSSProperties => {
     const p = touch.spots[id], left = onLeft(id, p), long = (px: number) => touchLength(px, touch), d = long(TOUCH_SIZE[id]), inside = (px: number) => `min(${long(px)}, 100% - ${d} / 2)`;
-    return { width: d, height: d, bottom: inside(p.y), [left ? 'left' : 'right']: inside(p.x), transform: `translate(${left ? -50 : 50}%, 50%)`, opacity: edit ? 1 : touch.opacity, fontSize: long(TOUCH_SIZE[id] * (id === 'special' || id === 'ultimate' || id === 'block' || id === 'grab' || id === 'dodge' ? 0.25 : 0.36)) };
+    return { width: d, height: d, bottom: inside(p.y), [left ? 'left' : 'right']: inside(p.x), transform: `translate(${left ? -50 : 50}%, 50%)`, opacity: edit ? 1 : touch.opacity };
   };
   return (
     <div ref={root} className="touch" data-edit={edit} data-testid="touch-controls">
       <div className="touch-area">
         <div className="tpad" data-id="pad" style={at('pad')}><i /><i /><i /><i /><b data-stick /></div>
-        {BUTTONS.map((b) => <div key={b} className="tbtn" data-id={b} data-kind={KIND[b]} style={at(b)}>{t(ACTION_SHORT[TOUCH_ACTION[b]])}</div>)}
+        {BUTTONS.map((b) => <div key={b} className="tbtn" data-id={b} data-glyph={b} style={at(b)} title={edit ? t(ACTION_LABEL[TOUCH_ACTION[b]]) : undefined}><Glyph id={b} /></div>)}
       </div>
     </div>
   );

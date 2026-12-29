@@ -43,6 +43,7 @@ import { CALM_TEXT, PARTNER, type Passer, type Rival, RIVALS } from '@/world/fig
 import { Rivals } from '@/world/fight/Rivals';
 import { rivalPlayer } from '@/world/fight/passerby';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
+import { WorldTouch } from '@/components/touch/WorldTouch';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
@@ -63,6 +64,8 @@ const TALK = 3, FRONT = 2.2, ROOM = 2, ABOVE = 2;
 /** The direction of a fight in which the nearest famous place is behind it. */
 const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
 
+/** On a small phone or one held upright only the short form is seen; whoever listens hears all of it. */
+const Short = ({ full, short }: { full: string; short: string }) => <span className="short" data-short={short}><span>{full}</span></span>;
 /** What becomes of a question for a fight. */
 const SAID: Record<Say, string> = {
   ask: '{name} fordert dich heraus! Nimm an oder geh einfach weiter.', no: '{name} kann gerade nicht.', gone: '{name} ist nicht mehr nah genug.',
@@ -261,7 +264,7 @@ export function WorldScreen() {
   const people = useMemo(() => (open && rivals ? rivals.places : []), [open, rivals]);
   // a second finger never makes a click while the first one walks
   const act = () => world.current?.give('use'), USE = { onClick: act, onPointerDown: (e: PointerEvent) => { if (!e.isPrimary) act(); } };
-  const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? 'X / □' : 'E';
+  const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? 'X / □' : 'E', does = thing && ('use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) }));
   return (
     <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : ready ? 'live' : 'loading'}>
       <div ref={area} className="absolute inset-0 touch-none" />
@@ -271,25 +274,21 @@ export function WorldScreen() {
       {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {ready && <div className="contents" inert={open || !!duel || !!film || !!asks} style={{ visibility: duel || film ? 'hidden' : undefined }}>
-        <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3"><header className="flex items-center gap-3 portrait:max-w-52 portrait:flex-wrap">
+        <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3"><header className="flex items-center gap-3 portrait:max-w-56 portrait:flex-wrap portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
-          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem]">{test ? t('Testfläche') : t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })}</span>
-          {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] text-gold" data-testid="world-credits">{t('{n} Credits', { n: credits })}</span>}
-          {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem]" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}>{!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : t('Spieler hier: {n}', { n: online })}</button>}
+          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
+          {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2 text-gold" data-testid="world-credits"><Short full={t('{n} Credits', { n: credits })} short={`${credits} C`} /></span>}
+          {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : `Online ${online}`} /></button>}
         </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}</div>
         {/* the hints below take two rows on a narrow screen */}
-        <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? '' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
+        <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? 'portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
-            : thing ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{'use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) })}</button> : null}
+            : thing && !touch ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
         </div>
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} onOpen={openMap} />}
         {touch ? (
-          <div className="absolute right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)] flex gap-3">
-            <button type="button" className="btn" style={THUMB} onPointerDown={() => world.current?.give('view')}>{t('Perspektive')}</button>
-            {flies ? ([['▼', 'Sinken', -1], ['▲', 'Steigen', 1]] as const).map(([sign, does, up]) => <button key={does} type="button" className="btn btn-red" style={THUMB} aria-label={t(does)} onPointerDown={(e) => ready.climb(up, e.pointerId)}>{sign}</button>)
-              : <button type="button" className="btn btn-red" style={THUMB} onPointerDown={() => world.current?.give('jump')}>{t('Springen')}</button>}
-          </div>
+          <WorldTouch world={ready} flies={flies} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
           <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : maps || k[1] !== 'Karte' ? [k] : []))} />
         )}

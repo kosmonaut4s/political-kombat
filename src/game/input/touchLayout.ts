@@ -5,14 +5,17 @@ export type TouchId = (typeof TOUCH_IDS)[number];
 /** Distance of the centre from a lower corner, in CSS pixels at scale 1: the pad counts from the left one and the buttons from the right one, until the player moves them to the other half of the screen. */
 export interface TouchSpot { x: number; y: number; left?: boolean }
 
+/** Punches and kicks lie in a diamond below the thumb, the strong ones outside; what is needed less often lies around it. */
 export const DEFAULT_TOUCH: Record<TouchId, TouchSpot> = {
   pad: { x: 92, y: 96 },
-  lp: { x: 154, y: 118 }, hp: { x: 92, y: 142 },
-  lk: { x: 130, y: 52 }, hk: { x: 64, y: 74 },
-  block: { x: 214, y: 78 }, special: { x: 42, y: 206 }, ultimate: { x: 174, y: 192 }, grab: { x: 218, y: 144 }, dodge: { x: 192, y: 24 }, up: { x: 108, y: 206 },
+  hp: { x: 94, y: 146 }, hk: { x: 46, y: 98 }, lp: { x: 140, y: 98 }, lk: { x: 94, y: 52 },
+  block: { x: 206, y: 84 }, dodge: { x: 152, y: 38 }, grab: { x: 156, y: 158 }, special: { x: 34, y: 168 }, ultimate: { x: 98, y: 212 }, up: { x: 160, y: 212 },
 };
+/** Where everything lay up to version 0.9.3: whoever has never moved a button gets the new places, whoever has keeps their own. */
+const BEFORE: Record<TouchId, readonly [x: number, y: number]> = { pad: [92, 96], lp: [154, 118], hp: [92, 142], lk: [130, 52], hk: [64, 74], block: [214, 78], special: [42, 206], ultimate: [174, 192], grab: [218, 144], dodge: [192, 24], up: [108, 206] };
+export const untouched = (spots: Partial<Record<TouchId, Partial<TouchSpot> | undefined>>): boolean => TOUCH_IDS.every((id) => { const s = spots[id]; return s?.x === BEFORE[id][0] && s.y === BEFORE[id][1] && (s.left ?? id === 'pad') === (id === 'pad'); });
 /** Diameter in CSS pixels at scale 1. */
-export const TOUCH_SIZE: Record<TouchId, number> = { pad: 148, lp: 58, hp: 62, lk: 58, hk: 62, block: 60, special: 64, ultimate: 60, grab: 52, dodge: 50, up: 52 };
+export const TOUCH_SIZE: Record<TouchId, number> = { pad: 148, lp: 56, hp: 66, lk: 56, hk: 66, block: 66, special: 56, ultimate: 62, grab: 48, dodge: 48, up: 48 };
 /** Height that all buttons take up together, in CSS pixels at scale 1. */
 export const touchHeight = (spots: Record<TouchId, TouchSpot>): number => Math.max(...TOUCH_IDS.map((id) => spots[id].y + TOUCH_SIZE[id] / 2));
 /** Whether something keeps its distance from the left corner. */

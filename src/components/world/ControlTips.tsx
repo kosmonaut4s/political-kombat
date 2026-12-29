@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Device } from '@/game/input/InputManager';
+import { GlyphKey, hasGlyph } from '@/components/touch/Glyph';
 import { useT } from '@/hooks/useT';
 import { asObject, readJson, writeJson } from '@/services/storage';
 import type { WorldSession } from '@/world/WorldSession';
@@ -11,7 +12,7 @@ interface Tip { id: string; says: string; keys: Labels }
 export const TIPS: readonly Tip[] = [
   { id: 'walk', says: 'Bewege dich', keys: { keyboard: 'W A S D', gamepad: 'L', touch: 'Links ziehen' } },
   { id: 'look', says: 'Sieh dich um', keys: { keyboard: 'Maus', gamepad: 'R', touch: 'Rechts ziehen' } },
-  { id: 'run', says: 'Renne ein Stück', keys: { keyboard: 'Umschalt', gamepad: 'RT', touch: 'Links weiter ziehen' } },
+  { id: 'run', says: 'Renne ein Stück', keys: { keyboard: 'Umschalt', gamepad: 'RT', touch: 'Rennen' } },
   { id: 'jump', says: 'Spring einmal', keys: { keyboard: 'Leertaste', gamepad: 'A / ✕', touch: 'Springen' } },
   { id: 'view', says: 'Wechsle die Perspektive', keys: { keyboard: 'V', gamepad: 'Y / △', touch: 'Perspektive' } },
   { id: 'map', says: 'Öffne die große Karte', keys: { keyboard: 'M', gamepad: 'View / Share', touch: 'Karte antippen' } },
@@ -45,7 +46,7 @@ export function ControlTips({ world, device, maps, open }: Props) {
   if (!id) return null;
   return (
     <div className="flex max-w-[min(24rem,86vw)] items-center gap-3 border-l-4 border-gold bg-ink/80 py-2 pr-2 pl-3" data-testid="control-tip" data-tip={id} data-done={ticked}>
-      <kbd className={`key whitespace-nowrap ${device === 'touch' ? 'key-touch' : ''}`}>{ticked ? '✓' : t(list[at].keys[device])}</kbd>
+      {device === 'touch' && !ticked && hasGlyph(id) ? <GlyphKey id={id} name={t(list[at].keys.touch)} /> : <kbd className={`key whitespace-nowrap ${device === 'touch' ? 'key-touch' : ''}`}>{ticked ? '✓' : t(list[at].keys[device])}</kbd>}
       <span className="min-w-0" role="status"><b className={`label block text-[1.05rem] leading-tight ${ticked ? 'text-gold' : ''}`}>{t(list[at].says)}</b><span className="label text-[0.8rem] text-paper/75 tabular-nums">{t('Steuerung {n} von {all}', { n: at + 1, all: list.length })}</span></span>
       <button type="button" className="icon-btn pointer-events-auto ml-auto shrink-0" aria-label={t('Tipps ausblenden')} title={t('Tipps ausblenden')} onClick={() => learn(ALL)}>×</button>
     </div>
