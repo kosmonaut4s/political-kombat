@@ -68,7 +68,7 @@ export function thingsOf(c: Chunk): Things {
     if (kerb < 132) return;
     let across = 0, middle = true;
     posts.forEach(([u, v, k], j) => { const far = Math.hypot(u - x, v - z); if (i === j || far > 4.5) return; if (far > 0.5 && Math.abs(k - kerb) > 5 * far) across++; if (k > kerb || (k === kerb && j < i)) middle = false; });
-    if (across > 1 && middle) put('noentry', x, z, towards(x, z, 0) + Math.PI / 2);
+    if (across > 1 && middle && !out.noentry.some((v, k, l) => k % 8 === 0 && Math.hypot(v - ox - x, l[k + 2] - oz - z) < 10)) put('noentry', x, z, towards(x, z, 0) + Math.PI / 2);
   });
   // in the woods, away from the roads
   for (let i = 0; i < trees.length && out.fungi.length < 150 * EACH; i += 6) {

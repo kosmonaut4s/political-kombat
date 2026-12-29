@@ -4,7 +4,7 @@ import type { Uniforms } from './BuildingsShape';
 import type { Shared } from './shared';
 
 /** The shops behind the glass, made by tools/shops: two sheets of COLS by ROWS fields, one with the rooms and one with what stands in the window. */
-const COLS = 3, ROWS = 4;
+const COLS = 4, ROWS = 6;
 /** What a picture shows of the plane of the glass in metres, how high it begins, and how far the camera stood before it. */
 const WIDE = 5.8, HIGH = 3.2, FOOT = 0.1, EYE = 5;
 
@@ -21,7 +21,7 @@ vec4 shLayer( sampler2D sheet, int id, vec2 p, vec2 r, float deep, float wide, f
 }
 /** The light of a shop. p on the glass from the middle and from the pavement, r the way of the ray for each metre of depth. */
 vec3 shShop( vec2 p, vec2 r, float col, float seed, float half1, float px ) {
-  int id = int( mod( abs( col ) * 5.0 + floor( hash( vec3( seed, 3.0, 11.0 ) ) * 12.0 ), 12.0 ) ); // no two neighbours are the same
+  int id = int( mod( abs( col ) * 5.0 + floor( hash( vec3( seed, 3.0, 11.0 ) ) * ${COLS * ROWS}.0 ), ${COLS * ROWS}.0 ) ); // no two neighbours are the same
   float wide = max( 1.0, half1 / 2.6 ); r /= 1.0 + 0.5 * length( r ); // at a flat angle one still sees into the shop and not only its side wall
   vec4 front = shLayer( uShopFront, id, p, r, 0.6, wide, px );
   return 0.75 * mix( shLayer( uShopBack, id, p, r, 2.9, wide, px ).rgb, front.rgb, front.a );

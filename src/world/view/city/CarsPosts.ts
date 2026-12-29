@@ -30,8 +30,8 @@ export function postsOf(c: Chunk): { posts: number[]; lights: number[] } {
   return { posts, lights };
 }
 
-/** Places are kept in steps of 5 cm, distances in millimetres. */
-const PLACE = 20, ROOM = 1000;
+/** Places are kept in steps of 8 cm, distances in millimetres. shortcut: 16 bits reach 2730 m from the middle, finer steps or a city beyond that need 32. */
+const PLACE = 12, ROOM = 1000;
 /** All of them for the whole city in one file (assets/cars/posts.bin, made by tests/unit/cars.test.ts with POSTS=1): every device has to know the same lanes from the beginning, or the cars would drive differently for everybody. */
 export const packPosts = (posts: readonly number[], lights: readonly number[]): Int16Array => Int16Array.from([posts.length / 4, ...posts.map((v, i) => Math.round(v * (i % 4 < 2 ? PLACE : ROOM))), ...lights.map((v) => Math.round(v * PLACE))]);
 export function unpackPosts(a: Int16Array): { posts: number[]; lights: number[] } { const n = a[0] * 4 + 1; return { posts: Array.from(a.subarray(1, n), (v, i) => v / (i % 4 < 2 ? PLACE : ROOM)), lights: Array.from(a.subarray(n), (v) => v / PLACE) }; }

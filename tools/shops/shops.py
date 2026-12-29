@@ -283,7 +283,151 @@ def cafe():
         for s in (-1, 1): X = x + s * .72; cyl(X, .75, .52, .2, .04, w); [rod((X + math.cos(a) * .16, .75 + math.sin(a) * .16, .52), (X + math.cos(a) * .2, .75 + math.sin(a) * .2, 0), .014, w) for a in (.8, 2.4, 3.9, 5.5)]; tor(X + s * .16, .75, .82, .2, .014, w, (math.pi / 2, 0, 1.2))
     cyl(0, .4, .32, .2, .3, mat('#c96f3e', .7), .25); plant(0, .4, .62, .62, 46); neon('CAFÉ KOMPROMISS', 0, .8, 2.5, .32, '#ffdf9a', 3.2); neon('NIEMAND SCHMECKT ES', 0, .8, 2.12, .17, '#ff8a5c', 2.2)
 
-SHOPS = [bakery, spaeti, doener, bookshop, fashion, flowers, androids, implants, records, bikes, arcade, cafe]
+def ice():
+    room(tiles('#f7dfe6', '#d9a9b8', .15, .15), tiles('#ffffff', '#e58aa5', .3, .3), '#f4eef0', warm=(1, .9, .92), e=70); st = mat('#d8dbe0', .15, 1); hue = ['#f6b6c8', '#8fd3b6', '#f3e3a1', '#8a5a3c', '#b79be0', '#f58a5c', '#f4f0e6', '#6fb7e8']
+    box(0, 2.6, 0, 6.6, .8, .95, mat('#ff7fa6', .25)); box(0, 2.55, .95, 6.6, .9, .06, st)
+    for i in range(12): x = -2.9 + i * .53; box(x, 2.45, 1.0, .46, .5, .06, st); [sph(x + R.uniform(-.12, .12), 2.45 + R.uniform(-.12, .12), 1.1, .12, mat(hue[i % 8], .6, bump=.4, scale=18), (1, 1, .7)) for _ in range(5)]
+    for i, (n, p) in enumerate((('VANILLE', '3,20'), ('FREIBIER', 'aus'), ('KALTER KAFFEE', '4,10'), ('BRAIN FREEZE', 'gratis'))): x = -2.4 + i * 1.6; box(x, 4.05, 2.1, 1.4, .05, .85, mat('#ffffff', .4, emit=.6)); text(n, x, 4.0, 2.7, .18, mat('#d2356b', .5), 1.2); text(p, x, 4.0, 2.4, .24, mat('#2a2a35', .5), 1.1)
+    front(); plinth(mat('#ffd3df', .25))
+    for k, x in enumerate((-2.0, 0, 2.0)):
+        cyl(x, .55, .34, .05, .8, mat('#d79a4f', .6, bump=.9, scale=26), .3)
+        for q, (dx, dz) in enumerate(((-.17, 1.22), (.17, 1.22), (0, 1.48))): sph(x + dx, .55, dz, .24, mat(hue[(k * 3 + q) % 8], .55, bump=.35, scale=9))
+        sph(x, .5, 1.76, .06, mat('#c4122c', .1))
+    neon('EISZEIT', 0, .8, 2.62, .5, '#ff5fa8', 2.8); neon('SOZIALE KÄLTE, 14 SORTEN', 0, .8, 2.18, .17, '#6fe6ff', 2.7)
+def barber():
+    room(tiles('#1f2a30', '#0d1215', .3, .15), tiles('#f2f2f2', '#17171a', .45, .45), warm=(1, .9, .75), e=75); g = mat('#c9a154', .2, 1); le = mat('#7c1720', .35, bump=.2, scale=30); st = mat('#d4d7db', .12, 1)
+    for x in (-2.2, 0, 2.2):
+        box(x, 4.05, 1.0, 1.3, .05, 1.5, mat('#aebcc6', .03, 1)); [strip(x + s * .7, 3.98, 1.75, .04, glow('#fff0d0', 9), .04) for s in (-1, 1)]; [sph(x + s * .7, 3.95, z, .055, glow('#ffe6b8', 14)) for s in (-1, 1) for z in (1.1, 1.45, 1.8, 2.15, 2.5)]
+        box(x, 3.8, .85, 1.5, .4, .06, wood()); bottles(x - .6, x + .6, 3.8, .91, .4, ['#2a7f6f', '#b5832e', '#7d2438', '#315a8c'], .24, .03, .11)
+        cyl(x, 2.5, 0, .3, .06, st); cyl(x, 2.5, .06, .06, .4, st); box(x, 2.5, .46, .62, .6, .16, le, .06); box(x, 2.82, .6, .58, .14, .85, le, .06, (-.12, 0, 0)); box(x, 2.95, 1.42, .3, .1, .2, le, .04); [box(x + s * .36, 2.5, .72, .1, .5, .07, le, .03) for s in (-1, 1)]
+    front(); plinth(wood('#3a2417', '#23150d'))
+    for x in (-2.45, 2.45):
+        cyl(x, .55, .34, .19, .1, st); cyl(x, .55, 1.96, .19, .1, st); sph(x, .55, 2.14, .15, glow('#fff2dc', 4))
+        for i in range(38): t = i * .52; [box(x + math.cos(t + o) * .13, .55 + math.sin(t + o) * .13, .44 + i * .04, .09, .09, .045, m, .01, (0, 0, t + o)) for o, m in ((0, glow('#e2182c', 1.6)), (2.09, glow('#f4f4f4', 1.2)), (4.19, glow('#1c50d8', 1.8)))]
+    for x, h in ((-1.1, '#4a2c17'), (0, '#d9b45a'), (1.1, '#1d1d22')): cyl(x, .55, .32, .1, .28, mat('#efe6da', .4), .07); sph(x, .55, .82, .2, mat('#efe6da', .4), (.85, .95, 1.2)); [sph(x + math.cos(a) * .12, .57 + math.sin(a) * .13, .98 + .05 * math.sin(a * 3), .11, mat(h, .5, bump=.9, scale=22), (1, 1, .8)) for a in [q * .7 for q in range(9)]]
+    neon('DER SCHNITT', 0, .8, 2.55, .42, '#ff3a4c', 3.2); neon('HEUTE: KÜRZUNGEN ÜBERALL', 0, .8, 2.13, .17, '#ffffff', 2.7)
+def pharmacy():
+    room('#e9f3ef', '#cfdcd8', '#f6faf8', warm=(.92, 1, .97), e=85); w = mat('#ffffff', .25); hue = ['#e5484d', '#2f9e6b', '#2c6fbb', '#f2b632', '#ffffff', '#8b5cc7']
+    def packs(a, b, y, z, g):
+        x = a + .05
+        while x < b - .12: v = R.uniform(.09, .18); h = g * R.uniform(.4, .8); box(x + v / 2, y, z, v, .2, h, mat('#fbfbfb', .4)); box(x + v / 2, y - .102, z + h * .25, v, .004, h * .3, mat(R.choice(hue), .4), 0); x += v + .012
+    for x in (-2.5, -.85, .85, 2.5): shelf(x, 3.8, .35, 1.55, 6, .4, .34, w, packs, back=mat('#d8ebe3', .5)); strip(x, 3.6, 2.8, 1.4, glow('#e6fff6', 7))
+    box(0, 2.5, 0, 5, .6, 1.0, mat('#1f9d63', .3)); box(0, 2.5, 1.0, 5.1, .7, .05, w)
+    front(); plinth(mat('#1c8a57', .3))
+    for k, x in enumerate((-2.25, -1.4, 1.4, 2.25)): cyl(x, .55, .34, .2, .62, mat(['#d9892b', '#3fa7d6', '#b5469a', '#6fbf3f'][k], .06), .2); cyl(x, .55, .96, .22, .14, w); box(x, .345, .5, .27, .01, .3, w, 0); text(['MUT', 'GEDULD', 'HUMOR', 'SCHLAF'][k], x, .33, .65, .075, mat('#16322a', .5), .25)
+    for a, b in ((-.42, .34), (0, .34), (.42, .34), (-.21, .52), (.21, .52), (0, .7)): cyl(a - .095, .55, b - .005, .09, .19, mat('#e5484d', .15), rot=(0, math.pi / 2, 0)); sph(a + .1, .55, b + .09, .09, w, (1.6, 1, 1)); sph(a - .19, .55, b + .09, .09, mat('#e5484d', .15))
+    box(0, .8, 1.15, .22, .06, .8, glow('#23ff8c', 5)); box(0, .8, 1.44, .8, .06, .22, glow('#23ff8c', 5))
+    neon('APOTHEKE', 0, .8, 2.62, .42, '#3dffa0', 3); neon('GEGEN WAHLKAMPF HILFT NICHTS', 0, .8, 2.2, .16, '#ffffff', 2.9)
+def clocks():
+    w = wood('#4b2c18', '#2f1a0d'); room('#3b2230', w, warm=(1, .8, .5), e=85); g = mat('#d0a24a', .18, 1); f = mat('#f6eeda', .4, emit=.25); k = mat('#15110d', .5)
+    def face(x, y, z, r, h, m, rim=g):
+        cyl(x, y, z - .02, r, .05, f, rot=(math.pi / 2, 0, 0)); tor(x, y - .03, z, r, r * .09, rim)
+        for i in range(12): a = i / 12 * math.tau; box(x + math.sin(a) * r * .8, y - .035, z + math.cos(a) * r * .8 - r * .05, r * .05, .01, r * .1, k, 0)
+        for a, l, t in ((math.tau * (h + m / 60) / 12, .5, .06), (math.tau * m / 60, .78, .04)): rod((x, y - .05, z), (x + math.sin(a) * r * l, y - .05, z + math.cos(a) * r * l), r * t, k)
+        sph(x, y - .05, z, r * .08, g)
+    for i in range(16): face(-2.9 + (i % 8) * .83, 4.05, 1.55 + (i // 8) * .85 + .1 * (i % 2), R.uniform(.22, .33), R.randrange(12), R.randrange(60), R.choice([g, w, mat('#7d1f2a', .3), mat('#23465c', .3)]))
+    for x in (-2.7, -1.35, 1.35, 2.7): box(x, 3.5, 0, .5, .4, 1.9, w, .02); box(x, 3.28, .35, .3, .02, .95, mat('#1a0f08', .2)); rod((x, 3.24, 1.25), (x + .05, 3.24, .6), .008, g); sph(x + .05, 3.24, .55, .08, g, (1, .3, 1)); face(x, 3.27, 1.6, .19, 11, 55)
+    front(); plinth(w); face(0, .55, 1.25, .78, 11, 55); box(0, .6, .32, .5, .3, .2, w)
+    for s in (-1, 1):
+        for q, (x, r) in enumerate(((1.25, .24), (1.85, .3), (2.5, .22))): X = s * x; sph(X, .55, .38 + r, r, [g, mat('#b8272f', .15, .4), mat('#1e7f86', .15, .4)][q], (1, .5, 1)); face(X, .43, .38 + r, r * .82, 11, 55 + q); [sph(X + d * r * .7, .55, .42 + r * 1.95, r * .3, g) for d in (-1, 1)]; [rod((X + d * r * .5, .55, .45), (X + d * r * .75, .55, .32), .018, g) for d in (-1, 1)]
+    neon('FÜNF VOR ZWÖLF', 0, .8, 2.62, .36, '#ffc14d', 3.4); neon('SEIT 1949 UNVERÄNDERT', 0, .8, 2.24, .17, '#ff6a5c', 2.5)
+def aquarium():
+    room('#06283d', '#0b2233', '#04121d', warm=(.3, .8, 1), e=45); hue = ['#ff8a1f', '#ffd23f', '#ff4f8b', '#5fe0ff', '#b57bff']
+    def fish(x, y, z, r, c, d=1): m = mat(c, .25, emit=.5); sph(x, y, z, r, m, (1.35, .4, .8)); sph(x - d * r * 1.5, y, z, r * .55, m, (.6, .15, 1.2)); sph(x + d * r * .8, y - r * .33, z + r * .15, r * .13, mat('#ffffff', .1)); sph(x + d * r * .86, y - r * .42, z + r * .15, r * .07, mat('#08080a', .1))
+    box(0, 4.0, .5, 7.4, .05, 2.5, glow('#0b7fb8', 1.3), 0); [strip(x, 2.9, 3.0, 2.2, glow('#8fe9ff', 6), .04) for x in (-2.4, 0, 2.4)]
+    for i in range(34): fish(R.uniform(-3.2, 3.2), R.uniform(2.9, 3.8), R.uniform(.75, 2.7), R.uniform(.06, .15), R.choice(hue), R.choice((-1, 1)))
+    for i in range(16): x = -3.2 + i * .43; [sph(x + .06 * math.sin(q * .9 + i), 3.4, .5 + q * .11, .06, mat(['#1f9e5a', '#3fcf7a', '#c0397b'][i % 3], .4, emit=.15), (.5, .5, 1.2)) for q in range(R.randrange(5, 15))]
+    box(0, 3.4, .1, 7.4, .9, .42, mat('#c9a86a', .9, bump=.6, scale=20)); box(0, 2.8, 0, 7.4, .1, .5, mat('#0d1a24', .3))
+    front(); plinth(mat('#0a1c2a', .3))
+    sh = mat('#7f93a3', .3); sph(0, .6, 1.35, .42, sh, (2.5, .75, .85)); sph(.55, .56, 1.24, .3, mat('#e8eef2', .35), (2, .72, .6)); cyl(.0, .6, 1.62, .2, .42, sh, .02); [sph(-1.12, .6, 1.35 + s * .2, .2, sh, (.55, .2, 1.5), (0, s * -.5, 0)) for s in (-1, 1)]; [sph(.75, .6 + s * .26, 1.44, .035, mat('#050507', .05)) for s in (-1, 1)]; sph(.3, .35, 1.02, .2, sh, (.6, .8, 1.5), (0, .7, 0))
+    [cyl(.62 + i * .06, .36, 1.17, .02, .05, mat('#ffffff', .2), .001) for i in range(6)]; box(.12, .28, 1.0, .1, .02, .26, mat('#c8142c', .3), .004); cyl(0, .6, .32, .22, .06, mat('#c9a154', .2, 1)); rod((0, .6, .35), (0, .6, 1.05), .02, mat('#c9a154', .2, 1))
+    for x in (-2.35, 2.35): sph(x, .55, .74, .38, mat('#9fdcff', .02, glass=1)); fish(x, .55, .74, .14, '#ff8a1f', 1 if x < 0 else -1); cyl(x, .55, .32, .2, .08, mat('#c9a154', .2, 1))
+    neon('HAIFISCHBECKEN', 0, .8, 2.62, .4, '#35d6ff', 3.4); neon('LOBBYISTEN BITTE NICHT FÜTTERN', 0, .8, 2.2, .16, '#ffd23f', 3)
+def robopets():
+    room('#ece8ff', '#c9c2ea', '#f6f4ff', warm=(.95, .92, 1), e=80); wh = mat('#f5f6fa', .18); gr = mat('#5c6270', .3, .7); hue = ['#ff4f9a', '#27d3ff', '#9dff4a', '#ffb52e']
+    def dog(x, y, z, k, c):
+        e = glow(c, 6); sph(x, y, z + .42 * k, .2 * k, wh, (1.5, 1, .95)); [(rod((x + a * .2 * k, y + b * .13 * k, z + .36 * k), (x + a * .24 * k, y + b * .13 * k, z + .05 * k), .04 * k, gr), sph(x + a * .25 * k, y + b * .13 * k, z + .05 * k, .06 * k, wh)) for a in (-1, 1) for b in (-1, 1)]
+        sph(x + .32 * k, y - .06 * k, z + .72 * k, .19 * k, wh, (1.1, 1, .95)); box(x + .34 * k, y - .235 * k, z + .67 * k, .25 * k, .04 * k, .13 * k, mat('#0b0b12', .08), .02 * k); [box(x + (.34 + s * .06) * k, y - .26 * k, z + .705 * k, .05 * k, .01, .055 * k, e, .004) for s in (-1, 1)]; [sph(x + (.32 + s * .19) * k, y - .04 * k, z + .82 * k, .07 * k, gr, (.5, .7, 1.7)) for s in (-1, 1)]; rod((x - .28 * k, y, z + .5 * k), (x - .42 * k, y, z + .75 * k), .02 * k, gr); sph(x - .42 * k, y, z + .77 * k, .04 * k, e)
+    def row(a, b, y, z, g):
+        for i in range(3): dog(a + (b - a) * (i + .45) / 3, y, z, .46, hue[(i + int(z * 7)) % 4])
+    for x in (-2.2, 0, 2.2): shelf(x, 3.6, .5, 2.0, 5, .47, .45, wh, row, back=mat('#d4ccf5', .5)); strip(x, 3.38, 2.88, 1.8, glow('#ffffff', 5))
+    front(); plinth(mat('#7a63e0', .25)); dog(-1.9, .55, .32, 1.35, hue[0]); dog(-.25, .55, .32, 1.15, hue[1]); dog(1.6, .55, .32, 1.45, hue[2])
+    neon('TIERISCH 2.0', 0, .8, 2.62, .42, '#c77bff', 3.2); neon('BELLT NUR NACH UPDATE', 0, .8, 2.2, .17, '#38e0ff', 2.6)
+def lights():
+    room('#171522', '#221d2e', '#0d0c14', warm=(1, .75, .5), e=25); br = mat('#c99a45', .18, 1); hue = ['#ffcf8a', '#ff7ab8', '#7ae4ff', '#ffe9c4', '#ff9d5c']
+    for i in range(22): x = -3.1 + (i % 11) * .62; y = 2.4 + (i // 11) * 1.1; z = R.uniform(1.5, 2.75); r = R.uniform(.1, .22); rod((x, y, z), (x, y, 3.5), .006, br); m = glow(hue[i % 5], R.uniform(2, 5)); (sph(x, y, z, r, m) if i % 3 else cyl(x, y, z - r, r * 1.2, r * 1.4, m, r * .4)); tor(x, y, z, r * 1.02, .01, br, (0, 0, 0))
+    for x in (-2.6, -1.3, 0, 1.3, 2.6): lamp(x, 2.8, 2, 16, (1, .75, .5), .4, (x, 3.6, 0)); cyl(x, 3.7, 0, .17, .03, br); rod((x, 3.7, 0), (x, 3.7, 1.15), .016, br); cyl(x, 3.7, 1.1, .3, .36, glow('#ffd9a8', 2.2), .18)
+    front(); plinth(mat('#14121c', .2))
+    for i, x in enumerate((-2.4, -1.25, 1.25, 2.4)): c = hue[i]; cyl(x, .55, .32, .17, .05, br); rod((x, .55, .35), (x, .55, .8), .018, br); sph(x, .55, 1.05, .26, glow(c, 2.4)); tor(x, .55, 1.05, .33, .012, br, (.5, i, 0)); tor(x, .55, 1.05, .38, .01, br, (1.4, i * .7, 0))
+    cyl(0, .55, .34, .16, .22, mat('#9a9da5', .25, 1), .19); [tor(0, .55, .38 + q * .05, .185, .014, mat('#9a9da5', .25, 1), (0, 0, 0)) for q in range(4)]; sph(0, .55, 1.08, .42, mat('#fff1cf', .02, glass=1), (1, 1, 1.15)); [rod((s * .1, .55, .56), (s * .16, .55, 1.05), .008, br) for s in (-1, 1)]; [rod((-.16 + q * .053, .55, 1.05 + .07 * (q % 2)), (-.107 + q * .053, .55, 1.05 + .07 * ((q + 1) % 2)), .012, glow('#ffb040', 30)) for q in range(6)]
+    neon('LICHTBLICK', 0, .8, 2.62, .44, '#ffd36b', 3); neon('ERLEUCHTUNG AUF RATEN', 0, .8, 2.2, .17, '#ff7ab8', 2.6)
+def music():
+    room(mat('#4b2230', .85, bump=.3, scale=8), wood('#7a5030', '#4a2e1a'), warm=(1, .8, .65), e=80); st = mat('#d6d8dd', .12, 1); bl = mat('#101014', .3)
+    def guitar(x, y, z, k, c, tilt=0):
+        m = mat(c, .1, .1); a = lambda u, v: (x + (u * math.cos(tilt) + v * math.sin(tilt)) * k, y, z + (v * math.cos(tilt) - u * math.sin(tilt)) * k)
+        for u, v, r, s in ((0, .2, .22, 1), (0, .45, .16, 1), (-.13, .55, .08, 1), (.13, .55, .08, 1)): sph(*a(u, v), r * k, m, (1, .2, 1))
+        rod(a(0, .5), a(0, 1.18), .028 * k, wood('#5b371e', '#3b2110')); p = a(0, 1.24); sph(*p, .07 * k, m, (.8, .3, 1.4)); [rod((a(o, .15)[0], y - .055 * k, a(o, .15)[2]), (a(o, 1.2)[0], y - .035 * k, a(o, 1.2)[2]), .0025 * k, st) for o in (-.018, -.006, .006, .018)]; [box(a(0, v)[0], y - .05 * k, a(0, v)[2], .13 * k, .03 * k, .035 * k, bl, .004, (0, tilt, 0)) for v in (.24, .36)]
+    cs = ['#d6202e', '#f0b51f', '#1d6fd1', '#f3efe4', '#1fa36b', '#101014', '#ff6a1f', '#8a3fd1']
+    for i in range(16): guitar(-3.05 + (i % 8) * .87, 4.0, .75 + (i // 8) * 1.3, .85, cs[(i * 3) % 8])
+    for x in (-2.3, 2.3): [(box(x, 3.0, q * .62, .85, .4, .6, bl, .02), cyl(x, 2.79, q * .62 + .28, .23, .02, mat('#3a3a42', .8, bump=.8, scale=60), rot=(math.pi / 2, 0, 0)), tor(x, 2.78, q * .62 + .29, .24, .014, st)) for q in range(2)]
+    front(); plinth(bl); rd = mat('#c4162a', .12, .2)
+    cyl(0, .5, .52, .36, .36, rd, rot=(math.pi / 2, 0, 0)); cyl(0, .31, .69, .35, .02, mat('#f7f3ea', .4), rot=(math.pi / 2, 0, 0)); tor(0, .3, .7, .36, .018, st); text('LAUT', 0, .28, .7, .17, mat('#c4162a', .4), .5)
+    for s in (-1, 1): cyl(s * .33, .6, 1.12, .17, .2, rd); tor(s * .33, .6, 1.32, .17, .01, st, (0, 0, 0)); rod((s * .85, .6, .32), (s * .85, .6, 1.5), .012, st); cyl(s * .85, .6, 1.5, .27, .015, mat('#d9a83f', .2, 1), .05, rot=(0, s * .15, 0)); guitar(s * 1.75, .55, .36, 1.12, '#f0b51f' if s < 0 else '#1d6fd1', s * .1); guitar(s * 2.5, .6, .36, 1.05, '#f3efe4' if s < 0 else '#101014', s * -.06)
+    neon('MISSTÖNE', 0, .8, 2.62, .44, '#ff4a5e', 2.8); neon('HARMONIE AUF ANFRAGE', 0, .8, 2.2, .17, '#ffe07a', 2.5)
+def pawn():
+    w = wood('#5a3520', '#351d10'); room('#26352f', w, warm=(1, .82, .55), e=85); g = mat('#e0b040', .15, 1); si = mat('#dfe3e8', .12, 1); hue = ['#b8232f', '#1f6f8b', '#d69a2d', '#efe7d8', '#4b7d3a']
+    def stuff(a, b, y, z, gap):
+        x = a + .12
+        while x < b - .12:
+            k = R.randrange(6); r = R.uniform(.07, .12); m = R.choice([g, si, mat(R.choice(hue), .25)])
+            if k == 0: cyl(x, y, z, r * .8, .03, m); cyl(x, y, z + .03, r * .2, .12, m); cyl(x, y, z + .14, r * .3, .15, m, r)
+            elif k == 1: box(x, y, z, r * 1.9, .16, .2, m, .02); box(x, y - .085, z + .05, r * 1.3, .01, .1, mat('#101018', .1), 0)
+            elif k == 2: sph(x, y, z + r, r, m, (1, 1, 1)); cyl(x, y, z + r * 1.8, r * .35, .1, m)
+            elif k == 3: tor(x, y, z + r, r * .8, r * .2, m)
+            elif k == 4: box(x, y, z, r * 1.7, .2, .13, w, .01); strip(x, y - .1, z + .06, r * 1.7, g, .015)
+            else: cyl(x, y, z, r * .9, .05, m, r * .6); rod((x, y, z + .04), (x, y, z + .26), .012, m); cyl(x, y, z + .2, r * .9, .1, mat(R.choice(hue), .5), r * .5)
+            x += r * 2.5
+    for x in (-2.3, 0, 2.3): shelf(x, 3.7, .4, 2.1, 6, .4, .4, w, stuff, back=mat('#1b2621', .7)); strip(x, 3.48, 2.86, 1.9, glow('#ffd08a', 8))
+    front(); plinth(mat('#5c1226', .8, bump=.2, scale=40))
+    for x, z in ((-.24, 1.75), (.24, 1.75), (0, 1.38)): sph(x, .7, z, .19, g); rod((x, .7, z), (x, .7, 2.02), .012, g)
+    for s in (-1, 1): cyl(s * 1.05, .55, .32, .16, .05, g); cyl(s * 1.05, .55, .37, .05, .16, g); cyl(s * 1.05, .55, .52, .09, .3, g, .22); [tor(s * 1.05 + d * .24, .55, .68, .09, .016, g) for d in (-1, 1)]; [box(s * 1.75 + R.uniform(-.02, .02), .5, .33 + q * .055, .3, .17, .05, g, .012, (0, 0, R.uniform(-.12, .12))) for q in range(7)]; box(s * 2.45, .55, .32, .55, .38, .4, w, .02); box(s * 2.45, .7, .72, .55, .05, .3, w, .02, (-.35, 0, 0)); [sph(s * 2.45 + R.uniform(-.2, .2), .5 + R.uniform(-.1, .1), .73, .045, R.choice([g, si, mat('#c4122c', .05), mat('#19a77a', .05)])) for _ in range(26)]
+    box(0, .5, .34, .95, .04, .42, mat('#f4ead2', .6), .006, (-.2, 0, 0)); t = text('1 WAHLVERSPRECHEN\nNEUWERTIG', 0, .42, .56, .1, mat('#3a1010', .5), .85); t.rotation_euler[0] -= .2
+    neon('PFANDHAUS', 0, .8, 2.62, .42, '#ffcf3f', 3); neon('WIR NEHMEN IHR WORT. ALS PFAND.', 0, .8, 2.22, .16, '#7dffb0', 3)
+def travel():
+    room('#bfe4f2', wood('#d8b98a', '#b08d5c'), '#eef7fa', warm=(1, .96, .88), e=85); hue = [('#ff9a3c', '#2a7fb8'), ('#ffcf4a', '#1f9e8f'), ('#ff6f7d', '#5a3f8f'), ('#7fd3f5', '#2f8f4a')]
+    for i, n in enumerate(('MALLE', 'MOND', 'BRÜSSEL', 'BIELEFELD')): x = -2.55 + i * 1.7; a, b = hue[i]; box(x, 4.05, .95, 1.4, .04, 1.75, mat('#ffffff', .5)); box(x, 4.02, 1.45, 1.28, .02, 1.18, mat(a, .5, emit=.3), 0); box(x, 4.0, 1.45, 1.28, .02, .42, mat(b, .5, emit=.3), 0); sph(x + .25, 4.0, 2.2, .17, glow('#fff3c0', 2), (1, .1, 1)); text(n, x, 3.97, 1.2, .24, mat('#15222b', .5), 1.2)
+    box(0, 2.9, 0, 5.6, .7, .95, mat('#ff8f3a', .3)); box(0, 2.9, .95, 5.7, .8, .05, mat('#ffffff', .2)); [(box(x, 2.8, 1.0, .5, .05, .36, mat('#1a1c22', .3)), cyl(x, 2.95, 1.0, .1, .02, mat('#1a1c22', .3))) for x in (-1.6, 0, 1.6)]
+    front(); plinth(mat('#f3d9a4', .95, bump=.7, scale=30)); wh = mat('#f7f8fa', .15)
+    sph(-1.75, .6, .95, .46, mat('#1f6fc4', .25, second='#2f9a4e', scale=2.2)); tor(-1.75, .6, .95, .52, .016, mat('#c9a154', .2, 1), (1.2, .4, 0)); cyl(-1.75, .6, .32, .24, .08, wood())
+    sph(.1, .6, 1.5, .16, wh, (4.2, 1, 1)); [box(.05, .6 + s * .5, 1.46, .34, .95, .03, wh, .01, (0, 0, s * .45)) for s in (-1, 1)]; box(-.55, .6, 1.55, .22, .03, .36, mat('#ff5a3c', .2), .01, (0, -.4, 0)); [box(-.35 + q * .13, .435, 1.53, .06, .01, .06, mat('#26394a', .1), .008) for q in range(8)]; rod((.1, .6, 1.35), (.1, .6, .32), .012, mat('#cfd3d8', .2, 1))
+    for q, (x, c, h) in enumerate(((1.35, '#c8322e', .62), (1.95, '#1f8f86', .85), (2.5, '#e8b62c', .55))): box(x, .6, .36, .46, .3, h, mat(c, .4), .05); [strip(x, .445, .36 + h * v, .46, mat('#f4efe2', .5), .025) for v in (.25, .75)]; tor(x, .6, .36 + h, .09, .014, mat('#2a1c14', .4))
+    box(.35, .5, .33, .75, .03, .5, mat('#ffffff', .5), .006, (-.2, 0, 0)); t = text('NUR HINFLUG\nAB 49 EURO', .35, .42, .6, .12, mat('#c8322e', .5), .66); t.rotation_euler[0] -= .2
+    neon('NICHTS WIE WEG', 0, .8, 2.62, .4, '#ff8f3a', 3.3); neon('NACH DER WAHL AUSGEBUCHT', 0, .8, 2.2, .17, '#35b8ff', 2.8)
+def gym():
+    room('#22252b', mat('#15161a', .8, bump=.3, scale=50), '#121317', warm=(.9, .95, 1), e=60); st = mat('#c8ccd2', .18, 1); bl = mat('#0e0f12', .5); ac = glow('#c8ff2e', 5)
+    box(0, 4.1, .3, 7.2, .03, 2.4, mat('#8f9aa5', .04, 1)); [strip(0, 4.0, z, 7.2, ac, .03) for z in (.35, 2.75)]
+    def bell(x, y, z, k, c='#0e0f12'): m = mat(c, .4); rod((x - .3 * k, y, z), (x + .3 * k, y, z), .022 * k, st); [cyl(x + s * (.2 + q * .06) * k, y, z - .025 * k, (.16 - q * .025) * k, .05 * k, m, rot=(0, math.pi / 2, 0)) for s in (-1, 1) for q in range(3)]
+    for j in range(3): box(0, 3.6, .35 + j * .5, 6.8, .35, .04, st); [bell(-3.0 + i * .75, 3.55, .5 + j * .5, .9, ['#0e0f12', '#c8202c', '#1c62c4'][(i + j) % 3]) for i in range(9)]
+    for x in (-2, 2): box(x, 2.5, .42, .4, 1.1, .1, mat('#c8202c', .4), .03); [box(x, 2.5 + s * .4, 0, .3, .06, .42, st) for s in (-1, 1)]
+    front(); plinth(bl); rod((-1.75, .6, 1.42), (1.75, .6, 1.42), .025, st)
+    for s in (-1, 1): [cyl(s * (1.3 + q * .1), .6, 1.38, r, .08, mat(c, .35), rot=(0, math.pi / 2, 0)) for q, (r, c) in enumerate(((.42, '#c8202c'), (.42, '#1c62c4'), (.3, '#e8b62c')))]; bell(s * 2.35, .5, .5, 1.1); bell(s * 2.35, .7, .85, .95, '#c8202c'); sph(s * .85, .5, .5, .19, mat('#1c62c4' if s < 0 else '#e8b62c', .4)); tor(s * .85, .5, .74, .1, .025, st)
+    body(0, .75, mat('#d7dbe0', .2, 1), z=.3); [rod((s * .2, .68, 1.7), (s * .42, .62, 1.42), .05, mat('#d7dbe0', .2, 1)) for s in (-1, 1)]
+    neon('RÜCKGRAT', 0, .85, 2.75, .4, '#c8ff2e', 2.8); neon('FÜR MANDATSTRÄGER KOSTENLOS', 0, .85, 2.36, .16, '#ffffff', 2.9)
+def stamps():
+    w = wood('#8b6a45', '#5e4328'); room('#cdbf9f', '#7d6b4f', '#e4dcc8', warm=(1, .9, .7), e=85); pa = mat('#f5f0e2', .8); br = mat('#c9a154', .2, 1); hue = ['#8a2a2a', '#2b4c6f', '#3f6b4a', '#6b5a3a', '#4a4a52']
+    def files(a, b, y, z, g):
+        x = a + .05
+        while x < b - .06: box(x + .035, y, z, .075, .3, g * .85, mat(R.choice(hue), .6), .006); box(x + .035, y - .152, z + g * .42, .055, .004, .11, pa, 0); tor(x + .035, y - .155, z + .07, .014, .004, br); x += .084
+    for x in (-2.5, -.85, .85, 2.5): shelf(x, 3.8, .3, 1.6, 6, .42, .36, w, files, back=mat('#4a3a26', .7)); strip(x, 3.58, 2.86, 1.45, glow('#ffe2ae', 7))
+    box(0, 2.6, 0, 4.6, .7, .9, w)
+    for x in (-1.9, -1.3, 1.2, 1.8): [box(x + R.uniform(-.03, .03), 2.6, .9 + q * .03, .36, .28, .028, pa if q % 4 else mat(R.choice(hue), .6), .003, (0, 0, R.uniform(-.15, .15))) for q in range(R.randrange(14, 30))]
+    front(); plinth(mat('#5e1f28', .7)); rb = mat('#a11722', .6)
+    for x, k, t in ((0, 1.5, 'ABGELEHNT'), (-1.75, 1, 'VERTAGT'), (1.75, 1, 'EILT NICHT')): box(x, .55, .36, .8 * k, .42 * k, .1 * k, rb, .01); box(x, .55, .36 + .1 * k, .84 * k, .46 * k, .1 * k, w, .02); cyl(x, .55, .36 + .2 * k, .09 * k, .22 * k, w, .06 * k); sph(x, .55, .36 + .5 * k, .13 * k, w); box(x, .55 - .235 * k, .36 + .11 * k, .72 * k, .01, .08 * k, pa, 0); text(t, x, .54 - .242 * k, .36 + .15 * k, .068 * k, mat('#a11722', .5), .68 * k)
+    for s in (-1, 1): [box(s * 2.55 + R.uniform(-.03, .03), .6, .33 + q * .032, .34, .26, .03, pa if q % 5 else mat(R.choice(hue), .6), .003, (0, 0, R.uniform(-.2, .2))) for q in range(34)]; [cyl(s * (.95 + q * .0), .5, .33, .07, .1, mat('#1b2a6b', .1), .05) for q in range(1)]
+    neon('STEMPEL & SÖHNE', 0, .8, 2.62, .36, '#ff5a4a', 3.4); neon('GEÖFFNET: DI 9.00 BIS 9.05', 0, .8, 2.22, .17, '#ffe2ae', 2.7)
+
+SHOPS = [bakery, spaeti, doener, bookshop, fashion, flowers, androids, implants, records, bikes, arcade, cafe,
+         ice, barber, pharmacy, clocks, aquarium, robopets, lights, music, pawn, travel, gym, stamps]
 def setup():
     S.render.engine = 'CYCLES'; p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'OPTIX'; p.get_devices()
     for d in p.devices: d.use = d.type == 'OPTIX'

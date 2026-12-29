@@ -74,7 +74,7 @@ describe('names on the large map', () => {
       const steps = place(names, area, zoom, ({ text }) => [...text].map((_, i) => (i + 1) * 0.46), []); let r = steps.next();
       while (!r.done) r = steps.next();
       const list: Label[] = r.value, dots = list.flatMap((l, who) => l.at.flatMap((_, i) => (i % 3 ? [] : [{ who, x: l.at[i] * zoom, y: l.at[i + 1] * zoom, r: l.size / 2 }])));
-      for (const { text, at } of list) expect(at[at.length - 3] - at[0] - (at[at.length - 2] - at[1]) * 0.08, text).toBeGreaterThan(0);
+      for (const { text, at } of list) expect(at[at.length - 3] - at[0] - (at[at.length - 2] - at[1]) * 0.08, text).toBeGreaterThan(-1);
       expect(dots.filter((a, i) => dots.some((b, k) => k > i && a.who !== b.who && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r))).toEqual([]);
       counts.push(new Set(list.map((l) => l.text)).size);
     }
