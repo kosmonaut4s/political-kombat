@@ -5,13 +5,14 @@ import type { Style } from '@/game/characters/styles';
 import { displayName, getCharacter } from '@/game/characters/roster';
 import { ACTION_LABEL } from '@/game/input/actions';
 import { useT } from '@/hooks/useT';
+import { effort, ENERGY } from '@/store/energy';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { stake, useWallet } from '@/store/wallet';
 import type { Passer, Rival } from '@/world/fight/rivalList';
 import { Card } from './Card';
 
-interface Props { rival: Rival; passer?: Passer; styles: readonly Style[]; /** the id of the chosen style */ value: string; onChange(id: string): void; onFight(): void; onLeave(): void }
+interface Props { rival: Rival; passer?: Passer; /** the fight takes energy */ costs: boolean; styles: readonly Style[]; /** the id of the chosen style */ value: string; onChange(id: string): void; onFight(): void; onLeave(): void }
 const MOST = 5;
 
 /** What a fight with a passer-by is about, and that nobody knows who is behind a face. A mask is not given away. */
@@ -24,7 +25,7 @@ export function Stake({ passer }: { passer: Passer }) {
 }
 
 /** Who stands there, how strong they are and with which style one wants to fight. */
-export function ChallengeCard({ rival, passer, styles, value, onChange, onFight, onLeave }: Props) {
+export function ChallengeCard({ rival, passer, costs, styles, value, onChange, onFight, onLeave }: Props) {
   const t = useT(), fictional = useSettings((s) => s.game.fictional), device = useDevice((s) => s.device), keys = device !== 'touch', key = useKeyLabels(0, device), first = useScenes((s) => !s.beaten.length), stars = 1 + Math.round(rival.skill * (MOST - 1));
   const at = Math.max(0, styles.findIndex((s) => s.id === value)), turn = (by: number) => onChange(styles[(at + by + styles.length) % styles.length].id);
   return (
@@ -44,6 +45,7 @@ export function ChallengeCard({ rival, passer, styles, value, onChange, onFight,
       <p className="text-[1.15rem] tracking-[0.15em] text-gold" role="img" aria-label={t('Stärke {n} von 5', { n: stars })}>{'★'.repeat(stars)}<span className="opacity-25">{'★'.repeat(MOST - stars)}</span></p>
       <p className="mt-1 leading-snug">{t(rival.why)}</p>
       {passer && <Stake passer={passer} />}
+      {costs && <p className="mt-1 text-[0.92rem] text-[#9df0ff]" data-testid="challenge-energy">⚡ {t(passer?.how === 'provoked' ? 'Kostet {n} Energie, mit Maske {m}.' : 'Kostet {n} Energie.', { n: passer ? ENERGY.fight : effort(rival.id), m: ENERGY.boss })}</p>}
       {/* on a phone the buttons say it themselves */}
       {keys && first && <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.88rem] text-mute" data-testid="challenge-keys">{(['lp', 'hp', 'lk', 'hk', 'block'] as const).map((a) => <span key={a} className="whitespace-nowrap"><kbd className="key">{key(a)}</kbd> {t(ACTION_LABEL[a])}</span>)}</p>}
     </Card>

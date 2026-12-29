@@ -14,6 +14,8 @@ import '@/components/world/map.css';
 import { MiniMap } from '@/components/world/MiniMap';
 import { WorldMap } from '@/components/world/WorldMap';
 import { WorldCheats } from '@/components/world-cheats/WorldCheats';
+import { EnergyChip } from '@/components/world-guide/EnergyChip';
+import { FileCard, GuideCard, type Way, WayChip } from '@/components/world-guide/GuideCard';
 import { FilmWait } from '@/components/FilmFrame';
 import { CityFilmView } from '@/components/world-cinema/CityFilmView';
 import { type Challenge, StreetFightScreen } from '@/components/world-fight/StreetFightScreen';
@@ -29,6 +31,8 @@ import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
 import { portraitUrl } from '@/services/media';
 import { type Cheats, useCheats } from '@/store/cheats';
+import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
+import { useGuide } from '@/store/guide';
 import { STORY_PICK } from '@/store/run';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
@@ -45,10 +49,12 @@ import { rivalPlayer } from '@/world/fight/passerby';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
 import { WorldTouch } from '@/components/touch/WorldTouch';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
+import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
 import { Atlas } from '@/world/plan/Atlas';
 import { MARKS } from '@/world/plan/marks';
+import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
@@ -60,7 +66,7 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 /** two buttons fit next to each other on a phone that is held upright */
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
-const TALK = 3, FRONT = 2.2, ROOM = 2, ABOVE = 2;
+const TALK = 3, HELPER = 2, FILE = 1.9, FRONT = 2.2, ROOM = 2, ABOVE = 2;
 /** The direction of a fight in which the nearest famous place is behind it. */
 const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
 
@@ -73,9 +79,11 @@ const SAID: Record<Say, string> = {
 };
 /** Whoever wants calm pictures gets no films, as in the story. */
 const filmed = () => cinematics.allowed && !useSettings.getState().graphics.reducedMotion;
+/** What is said to somebody who has not enough strength for a fight. */
+const tired = (much: number): string => tr('Zu wenig Energie. Warte {n} Minuten, oder lade bei einem Roboter auf.', { n: minutesTo(useEnergy.getState(), much, Date.now()) });
 const NO_ROOM = 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.';
 /** What all of this is about, said once after the arrival. */
-const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das letzte Wort.';
+const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das letzte Wort. Die kleinen Roboter kennen den Weg.';
 
 /** Berlin, and under /berlin/test the plain area on which the engine is tried. */
 export function WorldScreen() {
@@ -92,6 +100,8 @@ export function WorldScreen() {
   const [others, setOthers] = useState<Others | null>(null), [online, setOnline] = useState<number | null>(null);
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
+  /** a robot listens, or a secret file is open; and where a robot leads to */
+  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null);
   /** a film that is shown in the city, with whom, and what comes after it */
   const [film, setFilm] = useState<{ gr: GameRenderer; scene: CityScene; spot: Spot; then(seen: boolean): void; rival?: string } | null>(null), [rolling, setRolling] = useState(false), chip = useRef<GameRenderer | null>(null);
   /** Who one wants to be: asked for before the first visit, when the world waits for the `answer`, and whenever somebody wants to be somebody else. */
@@ -111,6 +121,9 @@ export function WorldScreen() {
   const challenge = useCallback((rival: Rival, passer?: Passer, now = false): boolean => {
     const w = world.current;
     if (!w) return false;
+    // a mask is not given away
+    const takes = passer ? ENERGY.fight : effort(rival.id);
+    if (!test && !useEnergy.getState().has(takes)) { setNote(tired(takes)); return false; }
     const x = (w.mover.x + rival.x) / 2, z = (w.mover.z + rival.z) / 2, spot = findSpot(w.ground, x, z, scenic(x, z)) ?? findSpot(w.ground, rival.x, rival.z, scenic(rival.x, rival.z));
     if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : NO_ROOM); return false; }
     // known at once, not only with the next picture of the screen
@@ -122,7 +135,7 @@ export function WorldScreen() {
     const { met, mark } = useScenes.getState();
     if (!met.includes(rival.id)) play(meeting(rival.id), spot, (seen) => { if (seen) mark({ met: [...met, rival.id] }); }, rival.id);
     return true;
-  }, [play]);
+  }, [play, test]);
   const walkOn = useCallback(() => {
     const w = world.current, { beaten, finale, mark } = useScenes.getState();
     w?.listen(true); setDuel(null); if (duel?.net) { duel.net.others.quit(); return; }
@@ -154,10 +167,19 @@ export function WorldScreen() {
           hero, ...place, area: area.current!,
           near: () => {
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
-            const o = fellows?.nearest(TALK);
+            const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
+            if (file) return { title: tr('Geheimakte öffnen'), use: () => {
+              const { found, mark } = useGuide.getState(), win = useWallet.getState().earn('file');
+              mark({ found: [...found, file.id] }); audio.play('combo'); covered.current = true; s.listen(false); setNote(null); setTalk({ file, win });
+              const { lead } = life!.robots; if (lead && lead.x === file.x && lead.z === file.z) { life!.robots.dismiss(); setWay(null); }
+            } };
+            const o = fellows?.nearest(TALK), helper = r || o ? null : life?.robots.nearest(x, z, HELPER);
+            if (helper) return life!.robots.lead?.who === helper ? { title: tr('Danke, ab hier allein'), use: () => { life!.robots.dismiss(); setWay(null); } }
+              : { title: tr('Roboter fragen'), use: () => { life!.robots.talk(helper); covered.current = true; s.listen(false); setNote(null); setTalk({ who: helper }); } };
             if (o && (o.asks || !r)) return { title: tr(o.asks ? 'Kampf gegen {name} annehmen' : '{name} herausfordern', { name: o.name }), use: () => {
               const mx = (x + o.x) / 2, mz = (z + o.z) / 2; stage = findSpot(s.ground, mx, mz, scenic(mx, mz));
               if (!stage) { setNote(nearMemorial(mx, mz) ? CALM_TEXT : NO_ROOM); return; }
+              if (!useEnergy.getState().has(ENERGY.fight)) { setNote(tired(ENERGY.fight)); return; }
               fellows!.ask(o.id, o.asks ? 'yes' : 'ask'); setNote(o.asks ? null : tr('Du hast {name} gefragt. Warte auf die Antwort.', { name: o.name }));
             } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
@@ -194,7 +216,7 @@ export function WorldScreen() {
         }
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
-          busy: () => covered.current || reading.current || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters, mine: () => useStoryAvatar.getState().avatar.hero,
+          busy: () => covered.current || reading.current || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
           shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
             setNote(text); if (!alarm) return;
             audio.play('ooh'); audio.duck(0.6, 1.5); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120);
@@ -207,7 +229,7 @@ export function WorldScreen() {
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
     })();
-    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [leave, test, show, openMap, challenge, play, ask]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -239,7 +261,24 @@ export function WorldScreen() {
     if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
     choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
-  useEffect(() => { covered.current = open || !!duel || !!film || !!asks; }, [open, duel, film, asks]);
+  useEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk; }, [open, duel, film, asks, talk]);
+  const found = useGuide((s) => s.found);
+  useEffect(() => { if (ready?.view.life) ready.view.life.found = found; }, [ready, found]);
+  const endTalk = useCallback(() => { if (talk && 'who' in talk) ready?.view.life?.robots.bye(talk.who); ready?.listen(true); setTalk(null); }, [ready, talk]);
+  /** the robot sets out as soon as it knows the way, and only then it is paid */
+  const lead = (what: Way) => {
+    if (!ready?.view.life || !talk || !('who' in talk)) return;
+    const { robots } = ready.view.life, { x, z } = ready.mover, { shown, mark } = useGuide.getState(), rival = what === 'rival' ? nextRival(useScenes.getState().beaten, x, z) : null, file = what === 'file' ? nextFile(found, x, z) : null, place = what === 'tour' ? nextPlace(shown, x, z) : null, to = rival ?? file ?? place, { who } = talk;
+    endTalk(); if (!to) return;
+    const name = rival ? hudName(getCharacter(rival.id), useSettings.getState().game.fictional, tr) : file ? 'Eine Geheimakte' : place!.title;
+    setNote('Der Roboter sucht den Weg …');
+    robots.guide(who, to.x, to.z, (now) => {
+      if (now === 'go') { if (!useWallet.getState().spend(PRICE[what])) { robots.dismiss(); return; } setNote(null); setWay({ name, x: to.x, z: to.z }); return; }
+      setWay(null);
+      if (now === 'there' && place) mark({ shown: [...(BOARDS.every((b) => b.calm || shown.includes(b.id)) ? [] : shown), place.id] });
+      setNote(now === 'there' ? (file ? 'Hier muss sie sein. Sie leuchtet golden.' : 'Wir sind da. Ich nehme auch Trinkgeld, aber nur theoretisch.') : now === 'none' ? 'Von hier finde ich keinen Weg. Das kostet dich nichts.' : 'Der Roboter hat dich verloren. Frag den nächsten.');
+    });
+  };
   useEffect(() => { others?.connect(together); }, [others, together]);
   // a film or a fight has the place to itself
   useEffect(() => { others?.hide(!!duel || !!film); }, [others, duel, film]);
@@ -273,14 +312,15 @@ export function WorldScreen() {
         : (!ready || (film?.scene === ARRIVAL && !rolling)) && (test ? <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" /> : <LoadingFilm done={built} />)}
       {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
-      {ready && <div className="contents" inert={open || !!duel || !!film || !!asks} style={{ visibility: duel || film ? 'hidden' : undefined }}>
+      {ready && <div className="contents" inert={open || !!duel || !!film || !!asks || !!talk} style={{ visibility: duel || film ? 'hidden' : undefined }}>
         <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3"><header className="flex items-center gap-3 portrait:max-w-56 portrait:flex-wrap portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
           {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2 text-gold" data-testid="world-credits"><Short full={t('{n} Credits', { n: credits })} short={`${credits} C`} /></span>}
+          {!test && <EnergyChip />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : `Online ${online}`} /></button>}
-        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}</div>
+        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}</div>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? 'portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
@@ -294,10 +334,11 @@ export function WorldScreen() {
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
-      {ready && admin && !open && !duel && !film && !asks && <CheatPanel><WorldCheats {...(!test && { onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
+      {ready && admin && !open && !duel && !film && !asks && !talk && <CheatPanel><WorldCheats {...(!test && { onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
+      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
       {note && <p className="label absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:max-w-[54vw]" role="alert">{t(note)}</p>}

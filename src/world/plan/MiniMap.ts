@@ -29,8 +29,8 @@ export class MiniMap {
     this.tile = this.job = null; this.last = -Infinity;
   }
 
-  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays. */
-  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = []) {
+  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays, `robots` whoever helps, and `goal` where one of them leads to. */
+  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null) {
     if (this.ratio !== Math.min(devicePixelRatio, 3)) this.resize(this.r * 2);
     const { c, r, ratio } = this, rim = r - 11;
     if (time - this.last < EVERY || rim <= 0) return;
@@ -83,6 +83,15 @@ export class MiniMap {
     for (const p of fellows) {
       const dx = (p.x - x) * zoom, dz = (p.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach);
       c.fillStyle = '#5dffa9'; c.lineWidth = 2; c.strokeStyle = '#0b0818'; disc(at.x, at.y, at.far ? 3.5 : 5); c.fill(); c.stroke();
+    }
+
+    for (const p of robots) {
+      const dx = (p.x - x) * zoom, dz = (p.z - z) * zoom; if (!p.there || Math.hypot(dx, dz) > reach) continue;
+      c.fillStyle = '#7df3ff'; c.lineWidth = 2; c.strokeStyle = '#0b0818'; c.beginPath(); c.rect(dx * cos - dz * sin - 4, dx * sin + dz * cos - 4, 8, 8); c.fill(); c.stroke();
+    }
+    if (goal) {
+      const dx = (goal.x - x) * zoom, dz = (goal.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach);
+      c.lineWidth = 3; c.strokeStyle = NORTH; disc(at.x, at.y, 9 + Math.sin(time / 180) * 2); c.stroke(); c.fillStyle = NORTH; disc(at.x, at.y, 3.5); c.fill();
     }
 
     const nx = sin * (rim + 2), ny = -cos * (rim + 2);

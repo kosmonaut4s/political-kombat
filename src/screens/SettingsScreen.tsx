@@ -15,6 +15,8 @@ import { useMedia } from '@/hooks/useMedia';
 import { useMusic } from '@/hooks/useMusic';
 import { eraseAll } from '@/services/storage';
 import { useProgress } from '@/store/progress';
+import { useEnergy } from '@/store/energy';
+import { useGuide } from '@/store/guide';
 import { useWallet } from '@/store/wallet';
 import { type LiveMenuSetting, useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
@@ -139,7 +141,7 @@ function Rules() {
       <Field label="Berlin mit anderen Spielern" hint="Aus: Du spielst Berlin offline und allein. Nichts wird gesendet, und niemand sieht dich."><Toggle label="Berlin mit anderen Spielern" value={g.online} onChange={(online) => set({ online })} /></Field>
       <Field label="Kombo-Hinweise im Kampf" hint="Eine kleine Zeile im unteren Teil des Bildes zeigt abwechselnd die Kombos deiner Figur, während du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
       <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
-      <Field label="Spielstand" hint="Rekorde, Kapitel, Siege und Credits in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) { clear(); useWallet.getState().reset(); } setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
+      <Field label="Spielstand" hint="Rekorde, Kapitel, Siege und Credits in diesem Browser."><button type="button" className="btn" onClick={() => { if (sure) { clear(); useWallet.getState().reset(); useGuide.getState().reset(); useEnergy.getState().fill(); } setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
     </>
   );
 }

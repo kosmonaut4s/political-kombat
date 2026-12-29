@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { useDevice } from '@/app/device';
+import { HintButton } from '@/components/ui/HintBar';
+import { Card } from '@/components/world-fight/Card';
+import { useT } from '@/hooks/useT';
+import { ENERGY, energyAt, minutesTo, useEnergy } from '@/store/energy';
+import { useGuide } from '@/store/guide';
+import { useWallet } from '@/store/wallet';
+import { FILES, HELP, PRICE } from '@/world/guide/guide';
+import { useNow } from './EnergyChip';
+
+/** Where somebody wants to be led. */
+export type Way = 'tour' | 'rival' | 'file';
+interface Props { /** all opponents have been beaten */ done: boolean; onWay(way: Way): void; onClose(): void }
+
+/** Two eyes of light on a dark screen, like those of the robots in the street. */
+const Face = () => <div className="grid h-[clamp(4rem,22vh,8rem)] w-[clamp(4.5rem,min(24vh,24vw),8.8rem)] shrink-0 grid-cols-2 place-items-center rounded-2xl border-4 border-[#8b8f99] bg-[#04080f] px-3" aria-hidden="true">{[0, 1].map((i) => <i key={i} className="h-[52%] w-[46%] rounded-xl bg-[#7df3ff] shadow-[0_0_18px_#22cdf5]" />)}</div>;
+
+/** What one of the little robots can do, and what it wants for that. */
+export function GuideCard({ done, onWay, onClose }: Props) {
+  const t = useT(), keys = useDevice((s) => s.device !== 'touch'), credits = useWallet((s) => s.credits), { found, tips, mark } = useGuide(), charge = useEnergy(), now = Math.max(useNow(), charge.at), much = Math.floor(energyAt(charge, now));
+  const [said, setSaid] = useState('Bin gleich da. Nein, bin ich schon. Womit kann ich helfen? Auskunft kostet, so ist das bei Beratern.');
+  const tip = () => { if (useWallet.getState().spend(PRICE.tip)) { setSaid(HELP[tips % HELP.length]); mark({ tips: tips + 1 }); } };
+  const fill = () => { if (useWallet.getState().spend(PRICE.energy)) { charge.fill(); setSaid('Aufgeladen. Bitte nicht alles auf einmal ausgeben, sagt der Rechnungshof.'); } };
+  const offers = [
+    { id: 'tip', name: 'Tipp geben', price: PRICE.tip, use: tip }, { id: 'tour', name: 'Stadt zeigen', price: PRICE.tour, use: () => onWay('tour') },
+    { id: 'rival', name: done ? 'Alle Gegner besiegt' : 'Zum nächsten Gegner', price: PRICE.rival, use: () => onWay('rival'), off: done }, { id: 'file', name: found.length === FILES.length ? 'Alle Akten gefunden' : 'Zu einer Geheimakte', price: PRICE.file, use: () => onWay('file'), off: found.length === FILES.length },
+    { id: 'energy', name: much >= ENERGY.most ? 'Energie ist voll' : 'Energie auffüllen', price: PRICE.energy, use: fill, off: much >= ENERGY.most },
+  ];
+  return (
+    <Card id="guide" face={<Face />} title="Roboter 0815" onBack={onClose} actions={<button type="button" className="btn" data-sound="back" data-testid="guide-close" onClick={onClose}>{keys && <HintButton hint="back" />}{t('Weitergehen')}</button>} choice={
+      <div className="grid grid-cols-2 gap-2 max-[420px]:grid-cols-1 landscape:max-[950px]:grid-cols-3">
+        {offers.map(({ id, name, price, use, off }, i) => <button key={id} type="button" className="btn justify-between! gap-2 text-left text-[clamp(0.82rem,3.4vw,1.05rem)]!" data-testid={`guide-${id}`} data-autofocus={i ? undefined : ''} disabled={off || credits < price} onClick={use}><span>{t(name)}</span>{!off && <b className="shrink-0 text-gold tabular-nums">{price} C</b>}</button>)}
+      </div>
+    }>
+      <p className="mt-1 leading-snug" role="status" data-testid="guide-said">{t(said)}</p>
+      <p className="mt-2 text-[0.92rem] text-gold">{t('Du hast {n} Credits. Energie: {e} von {all}.', { n: credits, e: much, all: ENERGY.most })}{much < ENERGY.most && ` ${t('Voll in {n} Minuten.', { n: minutesTo(charge, ENERGY.most, now) })}`}</p>
+      {credits < PRICE.tip && <p className="mt-1 text-[0.92rem]">{t('Kein Geld? Jeder Sieg bringt Credits, auch im Menü unter Fight. Dort kostet ein Kampf keine Energie.')}</p>}
+    </Card>
+  );
+}
+
+/** What stands in a secret file. */
+export function FileCard({ title, text, win, onClose }: { title: string; text: string; win: number; onClose(): void }) {
+  const t = useT(), keys = useDevice((s) => s.device !== 'touch'), found = useGuide((s) => s.found.length);
+  return (
+    <Card id="secret-file" face={<div className="grid h-[clamp(5rem,26vh,9rem)] w-[clamp(4rem,min(20vh,22vw),7rem)] shrink-0 place-items-center bg-[#b01c29] shadow-[inset_0_0_0_5px_#d23a46]" aria-hidden="true"><b className="label -rotate-12 border-2 border-gold px-1 text-center text-[0.85rem] leading-tight text-gold">{t('Streng geheim')}</b></div>} title={title} onBack={onClose} actions={<button type="button" className="btn btn-red" data-autofocus="" data-testid="file-close" onClick={onClose}>{keys && <HintButton hint="confirm" />}{t('Zu den Akten')}</button>}>
+      <p className="mt-1 leading-snug">{t(text)}</p>
+      <p className="label mt-3 text-[0.95rem] text-gold" data-testid="file-win">{t('+{d} Credits · Akten {n} von {all}', { d: win, n: found, all: FILES.length })}</p>
+    </Card>
+  );
+}
+
+/** How far it still is, while a robot shows the way. */
+export function WayChip({ name, far }: { name: string; far(): number }) {
+  const t = useT(); useNow(400);
+  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t('Folge dem Roboter')}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
+}

@@ -3,6 +3,7 @@ import { hudName, ROSTER } from '@/game/characters/roster';
 import { STORY } from '@/game/modes/story';
 import { useT } from '@/hooks/useT';
 import { useCheats } from '@/store/cheats';
+import { useEnergy } from '@/store/energy';
 import { useProgress } from '@/store/progress';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
@@ -17,7 +18,7 @@ export function WorldCheats({ onJump, onCall, onClear, onMeet }: { /** has a pas
   return <>
     <h3 className="label">{t('Welt')}</h3>
     <div className="cheats-line" data-testid="world-cheats">
-      <div className="seg"><button type="button" aria-pressed={fly} onClick={() => set({ fly: !fly })}>{t('Fliegen')}</button><button type="button" aria-pressed={leap} onClick={() => set({ leap: !leap })}>{t('Supersprung')}</button></div>
+      <div className="seg"><button type="button" aria-pressed={fly} onClick={() => set({ fly: !fly })}>{t('Fliegen')}</button><button type="button" aria-pressed={leap} onClick={() => set({ leap: !leap })}>{t('Supersprung')}</button><button type="button" onClick={() => useEnergy.getState().fill()}>{t('Energie auffüllen')}</button></div>
       <div className="seg items-center"><span className="label px-1 text-[0.86rem]" aria-hidden="true">{t('Tempo')}</span><Choice label="Tempo" value={speed} options={TEMPO} onChange={(v) => set({ speed: v })} /></div>
     </div>
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>

@@ -20,6 +20,7 @@ import type { Crowd, Person, Stage } from './people/crowd';
 import { CitySound, type Fleet } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
+import type { Robots } from './view/city/LifeRobots';
 
 /** The picture of a world: the one of the city, or the plain one of the test area. */
 export interface View extends Keeper {
@@ -34,6 +35,8 @@ export interface View extends Keeper {
   celebrate?(x: number, z: number): void;
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
+  /** the little robots that help, and the secret files that are not there any more */
+  readonly life?: { readonly robots: Robots; found: readonly string[] };
   readonly cars?: { readonly traffic: Fleet | null };
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */

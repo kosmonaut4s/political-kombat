@@ -46,6 +46,7 @@ import type { Spot } from '@/world/fight/spot';
 import type { Others } from '@/world/online/Others';
 import { openStreetFight, type StreetFight } from '@/world/fight/StreetFight';
 import type { WorldSession } from '@/world/WorldSession';
+import { effort, useEnergy } from '@/store/energy';
 import { ChallengeCard, Stake } from './ChallengeCard';
 import { ResultCard } from './ResultCard';
 
@@ -78,7 +79,7 @@ export function StreetFightScreen(p: Props) {
   const { style, setStyle } = useStyle(), { world, passer } = p, [bout, setBout] = useState(p.net || passer?.how === 'attacked' ? 1 : 0), again = useCallback(() => { passer?.begin(); setBout((n) => n + 1); }, [passer]), seen = useRef<number[]>([]);
   // the film of a first meeting lets the world listen again when it ends
   useLayoutEffect(() => { world.listen(false); }, [world]);
-  return bout ? <Bout key={bout} {...p} seen={seen} onAgain={again} /> : <ChallengeCard rival={p.rival} passer={passer} styles={styles()} value={style} onChange={setStyle} onFight={again} onLeave={p.onEnd} />;
+  return bout ? <Bout key={bout} {...p} seen={seen} onAgain={again} /> : <ChallengeCard rival={p.rival} passer={passer} costs={p.films} styles={styles()} value={style} onChange={setStyle} onFight={again} onLeave={p.onEnd} />;
 }
 
 function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, onEnd, onAgain }: Props & { /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
@@ -135,6 +136,8 @@ function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, on
             setStage(shows ? 'closing' : 'over');
           },
         };
+        // a fight takes strength as soon as it begins, however it ends; the test area is for trying
+        if (filmed) useEnergy.getState().use(effort(rival.id, passer?.masked));
         s.start(); world.sound.cheer(true); exposeFight(s); setSession(s); setStage('live');
         if (document.hidden && !net) setOverlay('menu');
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStage('error'); } }
@@ -222,7 +225,7 @@ function Bout({ world, rivals, rival, spot, passer, net, films: filmed, seen, on
         </div>}
       </div>
       {stage === 'error' && <div className="absolute inset-0 z-30 grid place-items-center bg-ink p-6" data-modal=""><div className="sheet max-w-lg p-6" role="alert"><h2 className="title text-3xl">{t(cut ? 'Kampf beendet' : 'Der Kampf konnte nicht starten')}</h2><p className="mt-3 leading-relaxed">{t(error)}</p><button type="button" className="btn btn-red mt-5" autoFocus onClick={leave}>{t('Weitergehen')}</button></div></div>}
-      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : undefined} onNext={leave} onAgain={net || (passer && result.winner === 0) ? undefined : onAgain} />}
+      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : undefined} onNext={leave} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
 
       {paused && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">

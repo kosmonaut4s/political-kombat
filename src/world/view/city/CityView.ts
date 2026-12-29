@@ -49,7 +49,7 @@ export class CityView implements View {
   private readonly ahead = new Vector3();
   readonly people: People;
   readonly fireworks: Fireworks;
-  private readonly life: Life;
+  readonly life: Life;
   readonly cars: Cars;
   private marked = 0;
 

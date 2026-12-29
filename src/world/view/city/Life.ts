@@ -1,11 +1,12 @@
-import { Group, type Object3D } from 'three';
-import { Disposer } from '@/game/arenas/kit';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../city/format';
 import { toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { STALLS } from '../../city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
+import { FILES } from '../../guide/guide';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
@@ -32,9 +33,10 @@ export class Haunts implements Terrain, Woods {
     const cx = chunkOf(x), cz = chunkOf(z), a = this.chunks.get(keyOf(cx, cz))?.city?.a.surf;
     return a ? (a[(plane * SURF + Math.round((z - cz * CHUNK) * 2)) * SURF + Math.round((x - cx * CHUNK) * 2)] - 128) / SURF_STEP : plane === 1 ? -99 : 99;
   }
+  private hushed(x: number, z: number): boolean { return toMemorial(x, z) < QUIET || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 0; }
   /** Nothing stands within `r` metres, and nobody is to be left in peace here. */
   private open(x: number, z: number, r: number): boolean {
-    const h = this.height(x, z); if (h === null || toMemorial(x, z) < QUIET || Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 0) return false;
+    const h = this.height(x, z); if (h === null || this.hushed(x, z)) return false;
     let free = true; this.ground.near(x, z, r, (s) => { if (s.base < h + 2.4 && s.top > h + 0.12) free = false; });
     return free;
   }
@@ -42,6 +44,13 @@ export class Haunts implements Terrain, Woods {
     if (this.into(0, x, z) > -r || this.into(1, x, z) > -r || this.into(2, x, z) > -r || !this.open(x, z, r) || this.ground.low(x, z, r + 0.2).length || STALLS.some((s) => Math.hypot(s.x - x, s.z - z) < 3.6 + r)) return false;
     // not on the stairs down to a station
     const h = this.height(x, z)!; return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs((this.height(x + a, z + b) ?? 99) - h) < 0.1 + r * 0.12);
+  }
+  /** What a metre costs a robot that shows somebody the way: it may cross roads and grass, but no water, no stairs and no memorial. */
+  roll(x: number, z: number): number | null {
+    const h = this.height(x, z); if (h === null || this.into(2, x, z) > -0.6 || this.hushed(x, z) || STALLS.some((s) => Math.hypot(s.x - x, s.z - z) < 3)) return null;
+    if ([[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].some(([a, b]) => Math.abs((this.height(x + a, z + b) ?? 99) - h) > 0.3)) return null;
+    let free = !this.ground.low(x, z, 0.6).length; if (free) this.ground.near(x, z, 0.45, (s) => { if (s.base < h + 1.3 && s.top > h + 0.12) free = false; });
+    return free ? (this.into(0, x, z) > 0 ? 1.6 : this.into(1, x, z) > 0 ? 1.3 : 1) : null;
   }
   green(x: number, z: number): boolean { return x < PARK && this.into(1, x, z) > 1 && this.open(x, z, 0.5); }
 }
@@ -53,7 +62,10 @@ export class Life implements Layer {
   private d = new Disposer();
   private level: QualityId | null = null;
   private stalls!: Stalls; private sprites!: Sprites; private birds!: Copies; private carts!: Copies; private hide!: Copies;
-  private flocks!: Flocks; private robots!: Robots;
+  private flocks!: Flocks; readonly robots = new Robots(0);
+  /** secret files that nobody has found yet, one mesh for each */
+  private files = new Group();
+  found: readonly string[] = [];
   private readonly fox = new Fox();
   private unseen: Object3D[] = [];
 
@@ -64,8 +76,9 @@ export class Life implements Layer {
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220); this.flocks = new Flocks(flocks, birds); this.robots = new Robots(robots);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
     this.birds = makePigeons(d, s, fine, flocks * birds); this.carts = makeRobots(d, s, this.stalls.art, fine, robots); this.hide = makeFox(d, s, fine);
+    this.files = files(d); root.add(this.files);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.carts.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
@@ -85,6 +98,11 @@ export class Life implements Layer {
       const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw); sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.85, 0, 0, 1.15);
       sprites.put(SPRITE.pool, b.x + sx * 0.95, b.y + 0.03, b.z + cz * 0.95, 0.22, 0, 0, 1.6); sprites.put(SPRITE.glow, b.x + sx * 0.36, b.y + 0.38 + b.tilt * 0.5, b.z + cz * 0.36, 0.05, 0.4, 0.6, 0.75);
     }
+    FILES.forEach((f, i) => {
+      const o = this.files.children[i], y = haunts.height(f.x, f.z); o.visible = y !== null && !this.found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE_SEEN; if (!o.visible) return;
+      o.position.set(f.x, y! + 0.95 + Math.sin(time * 1.7 + i) * 0.07, f.z); o.rotation.y = time * 0.9 + i;
+      sprites.put(SPRITE.glow, f.x, y! + 0.95, f.z, 0.8, 0.5, 0.12, 2.4); sprites.put(SPRITE.pool, f.x, y! + 0.03, f.z, 0.5, 0, 0, 3);
+    });
     if (fox.seen > 0) {
       hide.data.set([fox.x, fox.y, fox.z, fox.yaw, fox.phase % 1000, Math.min(1, fox.pace / 1.7), fox.head, fox.seen]); sprites.put(SPRITE.shade, fox.x, fox.y + 0.03, fox.z, 0.6 * fox.seen, 0, 0, 1);
       const a = fox.yaw + fox.head, e = Math.max(0, Math.cos(a - Math.atan2(x - fox.x, z - fox.z))) * fox.seen; sprites.put(SPRITE.glow, fox.x + Math.sin(fox.yaw) * 0.25 + Math.sin(a) * 0.2, fox.y + 0.53, fox.z + Math.cos(fox.yaw) * 0.25 + Math.cos(a) * 0.2, 0.22 * e, 0.42 * e, 0.07 * e, 0.34);
@@ -113,6 +131,19 @@ export class Life implements Layer {
   /** Every kind of copy has a geometry of its own around the shared shape, and nobody else puts that one away. */
   private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); }
   dispose() { this.root.removeFromParent(); this.clear(); }
+}
+
+/** Metres from which on a secret file is seen. */
+const FILE_SEEN = 70;
+/** A red folder with a stamp for every file. */
+function files(d: Disposer): Group {
+  const map = canvasTexture(d, 256, 320, (c, w, h) => {
+    c.fillStyle = '#a5121f'; c.fillRect(0, 0, w, h); c.fillStyle = '#c92a36'; c.fillRect(14, 14, w - 28, h - 28); c.fillStyle = '#f4ead2'; c.fillRect(44, 46, w - 88, 64);
+    c.fillStyle = '#2a1210'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 34px "Arial Black", sans-serif'; c.fillText('AKTE', w / 2, 80, w - 100);
+    c.save(); c.translate(w / 2, h * 0.64); c.rotate(-0.25); c.strokeStyle = c.fillStyle = '#ffd76a'; c.lineWidth = 7; c.strokeRect(-98, -48, 196, 96); c.font = '900 40px "Arial Black", sans-serif'; c.fillText('STRENG', 0, -20, 176); c.fillText('GEHEIM', 0, 22, 176); c.restore();
+  }), g = new Group(), shape = d.add(new BoxGeometry(0.4, 0.5, 0.05)), look = d.add(new MeshBasicMaterial({ map }));
+  for (let i = 0; i < FILES.length; i++) { const m = new Mesh(shape, look); m.visible = false; g.add(m); }
+  return g;
 }
 
 /** Metres that the light of a stall reaches on the ground before it, and how bright it is. */

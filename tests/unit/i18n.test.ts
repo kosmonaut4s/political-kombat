@@ -13,6 +13,7 @@ import { defaultSettings, sanitizeSettings } from '@/store/settings';
 import { RESULTS } from '@/world/cinema/results';
 import { ARRIVAL, FINALE, meeting, SIGHTS } from '@/world/cinema/scenes';
 import { BOARDS } from '@/world/city/places';
+import { FILES, HELP } from '@/world/guide/guide';
 import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
@@ -84,6 +85,7 @@ describe('English coverage of the game data', () => {
     check('rivals', [CALM_TEXT, ...[PARTNER, ...RIVALS].map((r) => r.why)]);
   });
   it('passers-by who have to do with the player', () => { check('passers', [...QUIPS, ...TAKES, ...OFFERS, ...LEFT, ...WARNS, ...MISSED, ...NO_ROOM, ALARM_TEXT, ...NICKS.m, ...NICKS.f, 'Zufällig vorbeigekommen', 'Herausforderer', 'Angreifer', 'Maskierter', 'Die Maske fällt!', 'Dringlichkeitsantrag!']); });
+  it('the robots that help, and the secret files', () => { check('guide', [...HELP, ...FILES.flatMap((f) => [f.title, f.text])]); });
   it('films and famous places of Berlin', () => {
     check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id))].flatMap((s) => s.text));
     check('result', Object.values(RESULTS).flatMap((r) => [r.won, r.lost]));

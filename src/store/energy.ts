@@ -1,0 +1,27 @@
+import { create } from 'zustand';
+import { BOSS_IDS } from '@/game/characters/roster';
+import { asNumber, asObject, readJson, writeJson } from '@/services/storage';
+
+const KEY = 'political-kombat/energy/1';
+/** Strength for fights in Berlin. `minutes`: until it is full again all by itself, from nothing; the other numbers are what a fight takes. */
+export const ENERGY = { most: 100, minutes: 50, fight: 10, boss: 25 } as const;
+const MS = (ENERGY.minutes * 60_000) / ENERGY.most;
+
+/** `energy` is what there was at the time `at`; since then it has grown. */
+interface Charge { energy: number; at: number }
+/** A clock that was set back does not make anybody wait longer. */
+export const sanitizeEnergy = (raw: unknown, now: number): Charge => { const r = asObject(raw); return { energy: asNumber(r.energy, ENERGY.most, 0, ENERGY.most), at: asNumber(r.at, now, 0, now) }; };
+export const energyAt = ({ energy, at }: Charge, now: number): number => Math.min(ENERGY.most, energy + Math.max(0, now - at) / MS);
+/** What a fight takes. Whoever wears a mask fights like a boss, which is only known once it has come off. */
+export const effort = (id: string, masked = false): number => (masked || BOSS_IDS.includes(id) ? ENERGY.boss : ENERGY.fight);
+/** Minutes until there is so much. */
+export const minutesTo = (c: Charge, much: number, now: number): number => Math.ceil(Math.max(0, much - energyAt(c, now)) * MS / 60_000);
+
+interface EnergyStore extends Charge { /** is there enough for this? */ has(much: number): boolean; use(much: number): void; fill(): void }
+export const useEnergy = create<EnergyStore>()((set, get) => ({
+  ...sanitizeEnergy(readJson(KEY), Date.now()),
+  has: (much) => energyAt(get(), Date.now()) >= much,
+  use: (much) => { const now = Date.now(); set({ energy: Math.max(0, energyAt(get(), now) - much), at: now }); },
+  fill: () => set({ energy: ENERGY.most, at: Date.now() }),
+}));
+useEnergy.subscribe(({ energy, at }) => writeJson(KEY, { energy, at }));
