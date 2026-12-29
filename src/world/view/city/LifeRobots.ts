@@ -40,12 +40,14 @@ export class Robots {
   private make(r: Rng): Robot { return { x: 0, y: 0, z: 0, yaw: r.next() * 6.283, to: 0, way: 0, speed: 0, tilt: 0, mood: 0, stare: 0, bored: 0, gone: 0, there: false }; }
   /** Another level of the picture has more or fewer of them. Whoever shows the way stays. */
   resize(count: number) {
-    const { all, lead } = this; if (lead) { all.splice(all.indexOf(lead.who), 1); all.unshift(lead.who); }
+    const { all } = this, keep = this.lead?.who ?? this.cab, i = keep ? all.indexOf(keep) : -1; if (i > 0) { all.splice(i, 1); all.unshift(keep!); }
     while (all.length < count) all.push(this.make(this.rng)); all.length = count;
   }
 
   lead: Lead | null = null;
-  nearest(x: number, z: number, r: number): Robot | null { let best: Robot | null = null, least = r; for (const b of this.all) { const d = Math.hypot(b.x - x, b.z - z); if (b.there && d < least) { best = b; least = d; } } return best; }
+  /** the one that is a taxi just now, and moves as that one says */
+  cab: Robot | null = null;
+  nearest(x: number, z: number, r: number): Robot | null { let best: Robot | null = null, least = r; for (const b of this.all) { const d = Math.hypot(b.x - x, b.z - z); if (b.there && b !== this.cab && d < least) { best = b; least = d; } } return best; }
   /** It stands still and listens until `bye`. */
   talk(b: Robot) { b.stare = Infinity; }
   bye(b: Robot) { if (b.stare === Infinity) b.stare = 0.01; }
@@ -90,6 +92,7 @@ export class Robots {
   update(dt: number, t: Terrain & { roll?: Roll }, px: number, pz: number, fight?: { x: number; z: number } | null) {
     const r = this.rng, off = (x: number, z: number) => !fight || Math.hypot(x - fight.x, z - fight.z) > CLEAR;
     for (const b of this.all) {
+      if (this.cab === b) continue;
       if (this.lead?.who === b) { this.show(dt, t, this.lead, px, pz, fight); continue; }
       const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz);
       if (!b.there || d > LOST || !off(b.x, b.z)) {

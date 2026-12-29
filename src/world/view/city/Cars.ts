@@ -55,6 +55,8 @@ export class Cars implements Layer {
   private readonly lights: Fleet; private readonly mats: Fleet;
   private readonly paint: ShaderMaterial;
   private readonly here = new Set<number>();
+  /** somebody's own car, which the traffic knows nothing of; `solid` is how much of it is there */
+  cab: { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number } | null = null;
   /** null until the roads are found; the sound of the city listens to where the cars are */
   traffic: Traffic | null = null;
   /** looks for the roads and then puts the cars on them, a little in every picture */
@@ -69,8 +71,8 @@ export class Cars implements Layer {
   constructor(s: Shared, city: CityData) {
     const { d, root } = this; this.relief = d.add(new Relief());
     this.paint = d.add(paintLook(s, writing(d)));
-    for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
-    this.mats = new Fleet(d, mat(), d.add(matLook(s, this.relief)), MOST.ULTRA, 2); this.lights = new Fleet(d, sprites(), d.add(lightLook(s)), MOST.ULTRA, 6);
+    for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA + 1, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
+    this.mats = new Fleet(d, mat(), d.add(matLook(s, this.relief)), MOST.ULTRA + 1, 2); this.lights = new Fleet(d, sprites(), d.add(lightLook(s)), MOST.ULTRA + 1, 6);
     this.fleets.push(this.mats, this.lights); root.userData.layer = true; root.add(...this.fleets.map((f) => f.mesh)); s.world.add(root);
     this.quality(s);
     // without the plan there is no traffic, but still a city
@@ -100,8 +102,15 @@ export class Cars implements Layer {
     for (let c = 0; c < COUNT; c++) { const paint = rng.pick(PAINT[kind[c]]), neon = NEON[rng.pick(TUBE[kind[c]])], shade = rng.range(0.85, 1.15); for (let i = 0; i < 3; i++) { this.colours[c * 6 + i] = paint[i] * shade; this.colours[c * 6 + 3 + i] = neon[i]; } }
   }
 
+  private own(c: NonNullable<Cars['cab']>, eye: Vector3) {
+    // nobody looks into it from inside
+    const there = c.solid * Math.min(1, Math.max(0, Math.hypot(eye.x - c.x, eye.y - c.y - 0.8, eye.z - c.z) - 2.4)), [r, g, b] = NEON[1]; if (there <= 0.01) return;
+    this.one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, 0.4, 0.03, 0.2, 0.26, KIND.taxi, r, g, b, 2]); this.of[KIND.taxi].put(this.one, true); this.lights.put(this.one, true); this.mats.put(this.one, true);
+  }
   update({ time, dt, x, z, lens }: Frame) {
-    const traffic = this.prepare(); if (!traffic) return;
+    const { cab } = this, traffic = this.prepare(); for (const f of this.fleets) f.count = f.near = 0;
+    if (cab && cab.solid > 0) this.own(cab, lens.position);
+    if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
     const { order, far, shown, spot, one, pose, reach, ahead, fleets, colours } = this, step = Math.min(dt, 0.1), eye = lens.position; let n = 0;
     traffic.step(step, time);
     for (let c = 0; c < COUNT; c++) {
@@ -110,7 +119,6 @@ export class Cars implements Layer {
       far[c] = d; let i = n++; for (; i && far[order[i - 1]] > d; i--) order[i] = order[i - 1]; order[i] = c;
     }
     lens.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
-    for (const f of fleets) f.count = f.near = 0;
     for (let i = 0; i < n; i++) {
       const c = order[i], want = i < this.most ? 1 : 0; shown[c] += Math.max(-step / FADE, Math.min(step / FADE, want - shown[c]));
       if (shown[c] <= 0) continue;

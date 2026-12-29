@@ -20,6 +20,7 @@ import type { Crowd, Person, Stage } from './people/crowd';
 import { CitySound, type Fleet } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
+import type { Taxi } from './guide/Taxi';
 import type { Robots } from './view/city/LifeRobots';
 
 /** The picture of a world: the one of the city, or the plain one of the test area. */
@@ -36,7 +37,7 @@ export interface View extends Keeper {
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
-  readonly life?: { readonly robots: Robots; found: readonly string[] };
+  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; found: readonly string[] };
   readonly cars?: { readonly traffic: Fleet | null };
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
@@ -75,6 +76,8 @@ const REACH = 1.9;
 const LEAP = 5;
 /** Metres above the ground from which on somebody is over the city and no longer on something that stands in it. */
 const OVER = 5;
+/** Metres that the camera is further back behind a taxi than behind somebody who walks. */
+const RIDE = 6.5;
 
 /**
  * Runs the open world: walking in fixed steps of a sixtieth of a second, the figure, the camera and the pieces of the world around it. It has a
@@ -111,6 +114,8 @@ export class WorldSession {
   private clock = 0;
   private gone = false;
   private still = false;
+  /** seconds since somebody has looked around */
+  private idle = 0;
   /** called after every picture, for what lies over it and moves with it */
   onFrame: ((now: number) => void) | null = null;
 
@@ -218,20 +223,33 @@ export class WorldSession {
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
     // a device that is far too slow loses time instead of falling further and further behind
-    for (let n = 0; this.acc >= 1; n++) { if (n < 6) this.step(input); this.acc--; }
+    for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.cab?.aboard) this.step(input); this.acc--; }
+    this.follow(dt, !!(turned.yaw || turned.pitch));
     this.clock += dt;
     this.chunks.update(this.mover.x, this.mover.z, this.clock * 1000);
     this.picture(dt, this.acc);
   }
 
+  private get cab(): Taxi | undefined { return this.view.life?.taxi; }
+  /** The taxi before the camera. That one looks where the ride goes, unless somebody looks around. */
+  private follow(dt: number, turned: boolean) {
+    const { cab, camera, mover } = this; if (!cab || cab.phase === 'none') return;
+    const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0;
+    if (film && !cab.film) camera.yaw = mover.heading;
+    if (!cab.aboard) return;
+    this.trace.reset(); this.idle = turned ? 0 : this.idle + dt;
+    if (this.idle > 1.5) { const k = 1 - Math.exp(-dt * 1.8), by = cab.yaw - camera.yaw; camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, (-0.2 - camera.pitch) * k); }
+  }
+
   private picture(dt: number, alpha: number) {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), below = floor(ground, x, y, z) ?? y;
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body);
+    if (this.cab?.film) this.cab.look(camera.lens, ground);
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded }, camera.body && !this.cab?.aboard);
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);
-    const t = this.o.near?.() ?? ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null, other = t?.title !== this.thing?.title;
+    const t = this.o.near?.() ?? (this.cab?.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = ground.height(x, z) ?? below;

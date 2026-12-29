@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.10.0 – 29. Dezember 2026
+
+Berlin wächst nach Osten, und die kleinen Roboter helfen dir.
+
+* **Neues Viertel:** Unter den Linden, Friedrichstraße, Gendarmenmarkt und Museumsinsel sind begehbar, mit Tafeln, Filmen und Zeichen auf der Karte. An der Neuen Wache und am Bebelplatz bleibt es still
+* **Roboter als Helfer:** Wer einen anspricht, bekommt für Credits einen Tipp (5), eine Führung durch die Stadt (10), den Weg zum nächsten Gegner (10) oder zu einer Geheimakte (20). Der Roboter rollt voraus und wartet auf dich
+* **Cyber-Taxi:** Für 40 Credits verwandelt sich der Roboter in ein fliegendes Taxi. Einsteigen, Ziel auf der Karte antippen, losfliegen. Bezahlt wird erst beim Abflug
+* **Geheimakten:** Elf Akten liegen in der Stadt versteckt. Jede bringt einmal 30 Credits
+* **Energie:** Ein Kampf in Berlin kostet 10, gegen Bosse und Maskierte 25. In 50 Minuten ist sie wieder voll, auch bei geschlossenem Spiel, oder sofort für 30 Credits beim Roboter. Alle Kämpfe im Menü bleiben frei
+* **Admin-Center:** Der Haken für Berlin wirkt sofort beim Anklicken
+
 ## 0.9.4 – 29. Dezember 2026
 
 * **Handy, Kampf:** Symbole statt Kürzel und eine Farbe je Aufgabe: Schläge blau, Tritte orange, Block, Dash und Sprung grün, Spezial und Ultimate gold. Schläge und Tritte liegen als Raute unter dem Daumen, die starken sind größer. Um das Ultimate füllt sich ein Ring. Kombo-Hinweise und Moveliste zeigen dieselben Symbole

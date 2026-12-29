@@ -45,6 +45,8 @@ export class Others implements Extra {
   private link: CityLink | null = null;
   private time = 0;
   private tell = 0;
+  /** nobody is told where the player is */
+  away = false;
   private look = 0;
   private told = '';
   private busy = false;
@@ -97,7 +99,8 @@ export class Others implements Extra {
 
   update(dt: number, x: number, z: number) {
     this.time += dt;
-    if ((this.tell -= dt) <= 0) {
+    // whoever sits in a taxi is seen again where it lands
+    if ((this.tell -= dt) <= 0 && !this.away) {
       this.tell = TELLS;
       const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded }, text = JSON.stringify(at);
       if (text !== this.told) { this.told = text; this.link?.move(at); }

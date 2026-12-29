@@ -7,7 +7,7 @@ const FAST = 950, TRIGGER = 2.2, STEP = 1.55;
 /** Pixels a finger moves before it is no tap any more. */
 const TAP = 7;
 const CLOSER = new Set(['+', '=', '*']), FURTHER = new Set(['-', '_']);
-export interface MapDoes { close(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(): void }
+export interface MapDoes { close(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void }
 
 /** Mouse, keyboard, controller and fingers on the large map. The input of the world is deaf while this one listens. */
 export class MapInput {
@@ -26,7 +26,7 @@ export class MapInput {
     addEventListener('keydown', (e) => this.key(e), on); addEventListener('keyup', (e) => { this.held.delete(e.code); if (e.key === 'Meta') this.held.clear(); }, on); addEventListener('blur', () => this.held.clear(), on);
     area.addEventListener('contextmenu', (e) => e.preventDefault(), on);
     area.addEventListener('pointerdown', (e) => this.down(e), on); area.addEventListener('pointermove', (e) => this.move(e), on);
-    for (const t of ['pointerup', 'pointercancel'] as const) area.addEventListener(t, (e) => { if (this.fingers.delete(e.pointerId) && !this.moved && t === 'pointerup' && !(e.target as Element).closest('button')) does.tap(); }, on);
+    for (const t of ['pointerup', 'pointercancel'] as const) area.addEventListener(t, (e) => { if (this.fingers.delete(e.pointerId) && !this.moved && t === 'pointerup' && !(e.target as Element).closest('button')) { const p = this.at(e); does.tap(p.x, p.y); } }, on);
     area.addEventListener('wheel', (e) => {
       e.preventDefault();
       // a wheel counts in lines or in pixels, and two fingers on a pad in very small steps

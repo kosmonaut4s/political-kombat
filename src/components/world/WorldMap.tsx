@@ -10,7 +10,7 @@ import { face } from '@/world/plan/faces';
 import { LargeMap } from '@/world/plan/LargeMap';
 import { MapInput } from '@/world/plan/MapInput';
 import { ARROW, type Mark, MARKS } from '@/world/plan/marks';
-import { roundLength, toScreen } from '@/world/plan/sight';
+import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
 import { blocksOf, type Spot, spread } from '@/world/plan/spread';
 import type { WorldSession } from '@/world/WorldSession';
 
@@ -21,26 +21,32 @@ const KEYS = {
 const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläche'], ['house', 'Gebäude nach Höhe'], ['place', 'Bekannter Ort']] as const;
 /** Pixels from the middle within which a controller chooses a place, and pixels for a metre from which on one is really seen. */
 const REACH = 110, CLOSE = 1.5;
+/** Metres from the edge of the city that a taxi keeps. */
+const EDGE = 25;
 
-interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** for admins: puts the player there */ onJump?(place: string): void }
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** somebody sits down in a taxi and says where to */ fare?: { price: number; onGo(x: number, z: number, name: string): void }; /** for admins: puts the player there */ onJump?(place: string): void }
 
 /** The large map over the world. What is drawn is in `LargeMap`; here are the places, which are buttons, and everything around them. */
-export function WorldMap({ atlas, world, where, rivals, onClose, onJump }: Props) {
+export function WorldMap({ atlas, world, where, rivals, onClose, onJump, fare }: Props) {
   const t = useT(), device = useDevice((s) => s.device), calm = useSettings((s) => s.graphics.reducedMotion), fictional = useSettings((s) => s.game.fictional), beaten = useScenes((s) => s.beaten);
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null);
   // asked before anything of this is on the page, which takes the focus away from what lies below
   const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null);
+  /** where the taxi goes: any point of the map */
+  const [goal, setGoal] = useState<{ x: number; z: number; name: string } | null>(null), pin = useRef<HTMLDivElement>(null), aim = useRef<((x: number, z: number) => void) | null>(null), going = useRef(goal);
+  const go = () => { if (goal) fare?.onGo(goal.x, goal.z, goal.name); };
+  useLayoutEffect(() => { going.current = goal; aim.current = fare ? (x, z) => { const a = atlas?.area; setAt(null); setGoal({ x: a ? Math.max(a.x0 + EDGE, Math.min(a.x1 - EDGE, x)) : x, z: a ? Math.max(a.z0 + EDGE, Math.min(a.z1 - EDGE, z)) : z, name: 'Dein Ziel' }); } : null; map.current?.onMove(); });
   // a controller presses the button of the place it has chosen by choosing it again
   const again = useRef<(m: Mark) => boolean>(() => false);
-  useLayoutEffect(() => { again.current = (m) => { if (m !== at || !onJump) return false; onJump(m.id); return true; }; }, [at, onJump]);
-  const home = () => map.current?.fly(world.mover.x, world.mover.z), choose = (m: Mark) => { setAt(m); map.current?.fly(m.x, m.z, Math.max(CLOSE, map.current.now.zoom)); };
+  useLayoutEffect(() => { again.current = (m) => { if (fare) { if (m !== at) return false; fare.onGo(m.x, m.z, m.title); return true; } if (m !== at || !onJump) return false; onJump(m.id); return true; }; }, [at, onJump, fare]);
+  const home = () => map.current?.fly(world.mover.x, world.mover.z), choose = (m: Mark) => { setAt(m); if (fare) setGoal({ x: m.x, z: m.z, name: m.title }); map.current?.fly(m.x, m.z, Math.max(CLOSE, map.current.now.zoom)); };
 
   useEffect(() => {
     const el = box.current!, input = new MapInput(el, {
-      close: onClose, tap: () => setAt(null), home: () => map.current?.fly(world.mover.x, world.mover.z),
+      close: onClose, tap: (px, py) => { const m = map.current; if (m && aim.current) aim.current(...toWorld(m.now, m.size, px, py)); else setAt(null); }, home: () => map.current?.fly(world.mover.x, world.mover.z),
       pick: () => {
         const m = map.current, near = m && MARKS.map((p) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
-        if (m && !(near && again.current(near))) setAt(near ?? null);
+        if (m && aim.current && !near) aim.current(m.now.x, m.now.z); else if (m && !(near && again.current(near))) setAt(near ?? null);
       },
     });
     let last = performance.now(), raf = requestAnimationFrame(function loop(now) {
@@ -71,6 +77,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump }: Props
       MARKS.forEach((p, i) => { put(signs[i], p.x, p.z); signs[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
       if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
       rivals.forEach((r, i) => put(faces[i], r.x, r.z)); put(me.current!, x, z);
+      if (pin.current && going.current) put(pin.current, going.current.x, going.current.z);
       const long = roundLength(m.now.zoom, 150), bar = scale.current!;
       bar.style.width = `${long * m.now.zoom}px`; bar.textContent = `${long} m`;
     };
@@ -93,6 +100,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump }: Props
           ))}
         </div>
         <div ref={me} className="map-me" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ rotate: `${Math.PI - world.mover.heading}rad` }}><path d={ARROW} /></svg></div>
+        {goal && <div ref={pin} className="map-goal" data-testid="map-goal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 23C6 15 4 12 4 9a8 8 0 0 1 16 0c0 3-2 6-8 14z" /><circle cx="12" cy="9" r="3" /></svg></div>}
         {device === 'gamepad' && <div className="map-aim" aria-hidden="true" />}
       </> : <p className="map-wait title" role="status">{t('Die Karte wird geladen')}</p>}
       <div className="map-shade" />
@@ -100,7 +108,11 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump }: Props
       <header className="map-head"><p className="label">{t('Berlin-Mitte')}</p><h2 className="title">{where ?? t('Karte')}</h2></header>
       <button type="button" className="icon-btn map-close" data-sound="back" data-testid="map-close" aria-label={t('Schließen')} onClick={onClose}><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 5 19 19 M19 5 5 19" /></svg></button>
 
-      {at && <section className="map-card" data-calm={at.calm || undefined} data-testid="map-card" aria-live="polite">
+      {fare && <section className="map-card" data-testid="map-fare" aria-live="polite">
+        <div><h3 className="title">{t(goal ? goal.name : 'Wohin soll es gehen?')}</h3><p>{goal ? t('{n} Meter Luftlinie. Das Taxi landet so nah wie möglich.', { n: Math.round(Math.hypot(goal.x - world.mover.x, goal.z - world.mover.z)) }) : t('Tippe auf die Karte oder wähle einen Ort.')}</p>
+          {goal && <button type="button" className="btn btn-red mt-3" data-testid="map-go" onClick={go}>{t('Losfliegen')}<b className="ml-3 text-gold tabular-nums">{fare.price} C</b>{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
+      </section>}
+      {at && !fare && <section className="map-card" data-calm={at.calm || undefined} data-testid="map-card" aria-live="polite">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={at.icon} /></svg><div><h3 className="title">{t(at.title)}</h3><p>{t(at.text)}</p>{onJump && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
       </section>}
 

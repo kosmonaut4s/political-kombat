@@ -2,7 +2,7 @@ import { BOARDS } from '../city/places';
 import { type Rival, RIVALS } from '../fight/rivalList';
 
 /** What the little robots want for their help, in credits. */
-export const PRICE = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30 } as const;
+export const PRICE = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40 } as const;
 
 /** Said one after the other, and then from the beginning. */
 export const HELP: readonly string[] = [
@@ -16,6 +16,7 @@ export const HELP: readonly string[] = [
   'Als neue Figur kämpfst du anders. Unter „Figur“ kannst du dich jederzeit umziehen, ganz ohne Parteiausschluss.',
   'Wenn viele Leute im Weg stehen: Rennen hilft. In der Politik hilft meistens Aussitzen.',
   'Ist dir die Stadt zu voll, spiel offline. Ist sie dir zu leer, schalte oben auf online und fordere andere heraus.',
+  'Zu weit zum Laufen? Ich kann mehr, als man mir ansieht. Bestell ein Taxi, steig ein und zeig mir auf der Karte dein Ziel.',
   'An den Orten der Stille wird nicht gekämpft. Da rolle nicht einmal ich hin.',
 ];
 

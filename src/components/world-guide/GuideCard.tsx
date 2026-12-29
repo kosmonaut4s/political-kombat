@@ -11,13 +11,13 @@ import { useNow } from './EnergyChip';
 
 /** Where somebody wants to be led. */
 export type Way = 'tour' | 'rival' | 'file';
-interface Props { /** all opponents have been beaten */ done: boolean; onWay(way: Way): void; onClose(): void }
+interface Props { /** all opponents have been beaten */ done: boolean; onWay(way: Way): void; /** it turns into a taxi, which is paid when it flies */ onTaxi(): void; onClose(): void }
 
 /** Two eyes of light on a dark screen, like those of the robots in the street. */
 const Face = () => <div className="grid h-[clamp(4rem,22vh,8rem)] w-[clamp(4.5rem,min(24vh,24vw),8.8rem)] shrink-0 grid-cols-2 place-items-center rounded-2xl border-4 border-[#8b8f99] bg-[#04080f] px-3" aria-hidden="true">{[0, 1].map((i) => <i key={i} className="h-[52%] w-[46%] rounded-xl bg-[#7df3ff] shadow-[0_0_18px_#22cdf5]" />)}</div>;
 
 /** What one of the little robots can do, and what it wants for that. */
-export function GuideCard({ done, onWay, onClose }: Props) {
+export function GuideCard({ done, onWay, onTaxi, onClose }: Props) {
   const t = useT(), keys = useDevice((s) => s.device !== 'touch'), credits = useWallet((s) => s.credits), { found, tips, mark } = useGuide(), charge = useEnergy(), now = Math.max(useNow(), charge.at), much = Math.floor(energyAt(charge, now));
   const [said, setSaid] = useState('Bin gleich da. Nein, bin ich schon. Womit kann ich helfen? Auskunft kostet, so ist das bei Beratern.');
   const tip = () => { if (useWallet.getState().spend(PRICE.tip)) { setSaid(HELP[tips % HELP.length]); mark({ tips: tips + 1 }); } };
@@ -25,6 +25,7 @@ export function GuideCard({ done, onWay, onClose }: Props) {
   const offers = [
     { id: 'tip', name: 'Tipp geben', price: PRICE.tip, use: tip }, { id: 'tour', name: 'Stadt zeigen', price: PRICE.tour, use: () => onWay('tour') },
     { id: 'rival', name: done ? 'Alle Gegner besiegt' : 'Zum nächsten Gegner', price: PRICE.rival, use: () => onWay('rival'), off: done }, { id: 'file', name: found.length === FILES.length ? 'Alle Akten gefunden' : 'Zu einer Geheimakte', price: PRICE.file, use: () => onWay('file'), off: found.length === FILES.length },
+    { id: 'taxi', name: 'Taxi rufen', price: PRICE.taxi, use: onTaxi },
     { id: 'energy', name: much >= ENERGY.most ? 'Energie ist voll' : 'Energie auffüllen', price: PRICE.energy, use: fill, off: much >= ENERGY.most },
   ];
   return (
@@ -52,7 +53,7 @@ export function FileCard({ title, text, win, onClose }: { title: string; text: s
 }
 
 /** How far it still is, while a robot shows the way. */
-export function WayChip({ name, far }: { name: string; far(): number }) {
+export function WayChip({ title = 'Folge dem Roboter', name, far }: { title?: string; name: string; far(): number }) {
   const t = useT(); useNow(400);
-  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t('Folge dem Roboter')}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
+  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
 }

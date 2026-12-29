@@ -7,6 +7,8 @@ import { STALLS } from '../../city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
 import { FILES } from '../../guide/guide';
+import { Taxi } from '../../guide/Taxi';
+import { makeTaxi } from './LifeTaxi';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
@@ -52,6 +54,12 @@ export class Haunts implements Terrain, Woods {
     let free = !this.ground.low(x, z, 0.6).length; if (free) this.ground.near(x, z, 0.45, (s) => { if (s.base < h + 1.3 && s.top > h + 0.12) free = false; });
     return free ? (this.into(0, x, z) > 0 ? 1.6 : this.into(1, x, z) > 0 ? 1.3 : 1) : null;
   }
+  /** Room for a taxi and whoever gets out of it: nothing beside it and nothing above. */
+  dock(x: number, z: number): boolean {
+    const h = this.height(x, z); if (h === null || this.roll(x, z) === null) return false;
+    let free = true; this.ground.near(x, z, 3.1, (s) => { if (s.top > h + 0.25) free = false; });
+    return free && !this.ground.low(x, z, 3.1).length && Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).every((a) => this.roll(x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4) !== null);
+  }
   green(x: number, z: number): boolean { return x < PARK && this.into(1, x, z) > 1 && this.open(x, z, 0.5); }
 }
 
@@ -63,6 +71,7 @@ export class Life implements Layer {
   private level: QualityId | null = null;
   private stalls!: Stalls; private sprites!: Sprites; private birds!: Copies; private carts!: Copies; private hide!: Copies;
   private flocks!: Flocks; readonly robots = new Robots(0);
+  readonly taxi = new Taxi(this.robots, this.haunts); private cab!: ReturnType<typeof makeTaxi>;
   /** secret files that nobody has found yet, one mesh for each */
   private files = new Group();
   found: readonly string[] = [];
@@ -78,7 +87,7 @@ export class Life implements Layer {
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
     this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
     this.birds = makePigeons(d, s, fine, flocks * birds); this.carts = makeRobots(d, s, this.stalls.art, fine, robots); this.hide = makeFox(d, s, fine);
-    this.files = files(d); root.add(this.files);
+    this.files = files(d); this.cab = makeTaxi(d); root.add(this.files, this.cab.group);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.carts.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
@@ -97,6 +106,11 @@ export class Life implements Layer {
     for (const b of robots.all) if (b.there) {
       const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw); sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.85, 0, 0, 1.15);
       sprites.put(SPRITE.pool, b.x + sx * 0.95, b.y + 0.03, b.z + cz * 0.95, 0.22, 0, 0, 1.6); sprites.put(SPRITE.glow, b.x + sx * 0.36, b.y + 0.38 + b.tilt * 0.5, b.z + cz * 0.36, 0.05, 0.4, 0.6, 0.75);
+    }
+    const { taxi } = this; this.cab.show(taxi, time);
+    if (taxi.morph > 0) {
+      const y = haunts.height(taxi.x, taxi.z) ?? taxi.y, k = Math.sin(Math.PI * taxi.morph), low = Math.max(0, 1 - (taxi.y - y) / 8);
+      sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.glow, taxi.x, taxi.y + 0.7, taxi.z, 0.3 * k, 1.6 * k, 2 * k, 5 + 4 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
     }
     FILES.forEach((f, i) => {
       const o = this.files.children[i], y = haunts.height(f.x, f.z); o.visible = y !== null && !this.found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE_SEEN; if (!o.visible) return;
