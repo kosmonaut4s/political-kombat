@@ -28,7 +28,7 @@ export function HeroPick({ value, onChange, onAgree }: PickProps) {
   return <>
     <div className="heroes-row" role="group" aria-label={t('Wer bist du?')}>
       {all.map((e) => (
-        <button key={e.title} type="button" className="hero" data-hero={e.id ?? 'own'} aria-pressed={e.id === value} data-autofocus={e.id === value ? '' : undefined} style={accent(e.c.accent)}
+        <button key={e.title} type="button" className="hero" data-hero={e.id ?? 'own'} aria-pressed={e.id === value} data-autofocus={e.id === value && (onAgree || value) ? '' : undefined} style={accent(e.c.accent)}
           onFocus={(ev) => { if (onAgree && e.id !== value && marked(ev.currentTarget)) onChange(e.id); }} onPointerDown={() => { again.current = e.id === value; }}
           onClick={(ev) => { if (onAgree && (again.current || !ev.detail)) onAgree(e.id); else onChange(e.id); }}>
           <HeroFace src={e.face} />
