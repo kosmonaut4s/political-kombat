@@ -49,12 +49,27 @@ export function sanitizeName(value) {
 
 /** What nobody has to read over a stranger's head. shortcut: a short list that can be got round, to be replaced by reporting and blocking once people can talk to each other. */
 const RUDE = /hitler|himmler|goebbels|siegheil|nsdap|holocaust|auschwitz|gaskammer|judensau|nigger|neger|kanake|faggot|schwuchtel|hurensohn|hurens|fotze|wichser|vergewaltig/;
+/** As somebody reads it who does not look closely. */
+const plain = (text) => text.normalize('NFKD').toLowerCase().replace(/[013457@$!]/g, (c) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' })[c]);
 /** A name that everybody in the city can read. */
 export function publicName(value) {
   const name = sanitizeName(value);
   if (name === null) return null;
-  const read = name.normalize('NFKD').toLowerCase().replace(/[013457@$!]/g, (c) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' })[c]);
+  const read = plain(name);
   return RUDE.test(read.replace(/[^a-z]/g, '')) || /(^|[^a-z])nazi/.test(read) || /1488|https?:|www\./i.test(name) ? 'Spieler' : name;
+}
+
+const LINK = /https?:|:\/\/|www\.|\b[\p{L}\d-]+\.(?:de|com|net|org|io|gg|me|ru|tv|info|app|link|xyz|eu|shop|to|ly|at|ch|dev|co|uk|pl|online|site|club)(?![\p{L}\d])|\bdiscord|\btelegram|\bwhatsapp|\S@\S+\.\S/iu;
+/**
+ * A longer text that everybody can read, or null when it is none, too long, has a link in it or something nobody has to read. Every word is looked at
+ * by itself, since "eine Gerade" is harmless; letters that somebody has spread out are put together. Latin letters only, as in the names.
+ */
+export function publicText(value, most) {
+  if (typeof value !== 'string' || value.length > most * 4) return null;
+  const text = value.normalize('NFKC').replace(/\r/g, '').replace(/[^\P{C}\n]/gu, '').replace(/[<>]/g, '').replace(/\p{M}+/gu, '').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (text.length > most || LINK.test(text.replace(/[\u3002\u2024\u00b7]/g, '.')) || /(?!\p{Script=Latin})\p{L}/u.test(text)) return null;
+  const words = plain(text).replace(/\p{M}/gu, '').split(/\s+/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean), spread = words.map((w) => (w.length < 3 ? w : ` ${w} `)).join('');
+  return words.some((w) => RUDE.test(w) || w.startsWith('nazi')) || spread.split(' ').some((w) => RUDE.test(w)) || /1488/.test(text) ? null : text;
 }
 
 /** "ab-cd 23" -> "ABCD23". Returns null for non-strings. */
@@ -176,7 +191,10 @@ export function validateMessage(value) {
       if (typeof m.look !== 'string' || m.look.length > MAX_LOOK) return bad(`look must be a string of at most ${MAX_LOOK} characters`);
       // versions before 0.9.2 do not say what they calculate with: they can walk with the others, but not fight them
       if (m.build !== undefined && (typeof m.build !== 'string' || !BUILD_RE.test(m.build))) return bad('build must be a word of at most 24 characters');
-      return ok({ t: 'city', name, look: m.look, build: m.build ?? null });
+      // since 0.18.0: which part of the city somebody was in before, or whom they want to be with
+      if (m.shard !== undefined && (typeof m.shard !== 'string' || !/^B\d{1,3}$/.test(m.shard))) return bad('shard must be the name of a part of the city');
+      if (m.friend !== undefined && (typeof m.friend !== 'string' || m.friend.length > 40)) return bad('friend must be a nickname');
+      return ok({ t: 'city', name, look: m.look, build: m.build ?? null, ...(m.shard !== undefined && { shard: m.shard }), ...(m.friend !== undefined && { friend: m.friend }) });
     }
     case 'duel': {
       if (!isInt(m.to, 1, Number.MAX_SAFE_INTEGER)) return bad('to must be the number of somebody in the city');
@@ -185,6 +203,8 @@ export function validateMessage(value) {
       if (typeof m.look !== 'string' || m.look.length > MAX_LOOK) return bad(`look must be a string of at most ${MAX_LOOK} characters`);
       return ok({ t: 'duel', to: m.to, say: m.say, look: m.look });
     }
+    case 'me':
+      return m.token === null || (typeof m.token === 'string' && /^[\w-]{20,100}$/.test(m.token)) ? ok({ t: 'me', token: m.token }) : bad('token must be that of a profile, or null');
     case 'quit':
       return ok({ t: 'quit' });
     case 'life':

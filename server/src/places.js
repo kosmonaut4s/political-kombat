@@ -40,8 +40,8 @@ export class PlaceStore {
   }
   ideas(profile) { return this.db.prepare('SELECT id, text, name, x, z, heading, at, status, reply FROM idea WHERE profile = ? ORDER BY at DESC, rowid DESC').all(profile); }
   /** An error, or null. */
-  add(profile, { text, name, x, z, heading }, now) {
-    if (this.db.prepare("SELECT count(*) AS n FROM idea WHERE profile = ? AND status <> 'done'").get(profile).n >= MAX_IDEAS) return 'five';
+  add(profile, { text, name, x, z, heading }, now, most = MAX_IDEAS) {
+    if (this.db.prepare("SELECT count(*) AS n FROM idea WHERE profile = ? AND status <> 'done'").get(profile).n >= most) return 'five';
     if (this.db.prepare('SELECT count(*) AS n FROM idea').get().n >= MAX_IDEAS_ALL) return 'full';
     this.db.prepare('INSERT INTO idea (id, profile, text, name, x, z, heading, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(randomUUID(), profile, text, name, x, z, heading, now);
     this.db.prepare("DELETE FROM idea WHERE profile = ?1 AND status = 'done' AND id NOT IN (SELECT id FROM idea WHERE profile = ?1 AND status = 'done' ORDER BY at DESC LIMIT ?2)").run(profile, KEPT_DONE);
@@ -58,8 +58,8 @@ export class PlaceStore {
   }
 }
 
-/** `authed(req)`: whether the admin asks. `profiles` null: the disk could not be used. */
-export function createPlacesHandler({ profiles, authed, env = process.env, now = () => Date.now() }) {
+/** `authed(req)`: whether the admin asks. `profiles` null: the disk could not be used. `ideas(profile)`: how many open ones somebody may have. */
+export function createPlacesHandler({ profiles, authed, env = process.env, now = () => Date.now(), ideas = () => MAX_IDEAS }) {
   let floating = { at: -Infinity, places: [] };
   const { limited } = createLimiter(now), store = profiles && new PlaceStore(profiles);
   return async function handle(req, res, allowedOrigins) {
@@ -107,7 +107,7 @@ export function createPlacesHandler({ profiles, authed, env = process.env, now =
       const b = await readBody(req), idea = text(b?.text, 500);
       if (idea.length < 3 || !isSpot(b)) { no(400, 'idea'); return; }
       if (limited(`idea:${me.id}`, 30)) { no(429, 'rate'); return; }
-      const wrong = store.add(me.id, { text: idea, name: line(b.name, 80), x: b.x, z: b.z, heading: Number.isFinite(b.heading) ? b.heading % (2 * Math.PI) : 0 }, now());
+      const wrong = store.add(me.id, { text: idea, name: line(b.name, 80), x: b.x, z: b.z, heading: Number.isFinite(b.heading) ? b.heading % (2 * Math.PI) : 0 }, now(), ideas(me.id));
       if (wrong) { no(wrong === 'five' ? 409 : 503, wrong); return; }
       say(cleanKey(b.place)); return;
     }

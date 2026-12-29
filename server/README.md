@@ -118,7 +118,7 @@ Client → server:
 | `rematch` | `accept` (boolean) | After a fight started; relayed to the peer. Both accept → new `start` with a fresh seed. |
 | `leave` | — | Leaves and closes the room; the peer gets `peer-left`. |
 | `ping` | `at` (number) | Answered with `pong` carrying the same `at`. |
-| `city` | `protocol`, `name`, `look` (string, at most 400 characters), `build` (since 0.5.0) | Comes into Berlin, or changes name and look there. At most 20 people; error `city-full` otherwise. |
+| `city` | `protocol`, `name`, `look` (string, at most 400 characters), `build` (since 0.5.0) | Comes into Berlin, or changes name and look there. At most 20 people in one city and 10 cities; error `city-full` otherwise. Cities, `me`, `shard` and `friend`: [ECONOMY_API.md](../docs/ECONOMY_API.md). |
 | `duel` | `to` (number of somebody in the city), `say` (`ask`, `yes`, `no`), `look` | Asks for a fight or answers. Only within 12 m, one open question at a time, valid for 20 seconds. `yes` counts only for somebody who has asked. |
 | `quit` | — | Leaves the fight, stays in the city; the peer gets `peer-left`. |
 | `at` | `at`: `[x, y, z, heading, speed, grounded]` | Where somebody in the city is. Shares the limit of `input`. Error `not-in-city` before `city`. |
@@ -195,7 +195,7 @@ socket every 30 seconds and terminates unresponsive ones.
 A nickname, a password if somebody wants one, and the save of the whole game, in `DATA_DIR/profiles.db` (SQLite of Node, 22.13 or newer).
 The server keeps hashes of passwords (scrypt) and of tokens (SHA-256), nothing readable. Without a password only the browser that made the
 profile gets in. There is no e-mail address, so a forgotten password cannot be reset. Saves come from the browser and are not proof of
-anything: nothing of real value or any ranking may be built on them.
+anything: nothing of real value or any ranking may be built on them. Credits, shop, market, missions, events, reports and hiding: [ECONOMY_API.md](../docs/ECONOMY_API.md).
 
 | Path | Purpose |
 | ---- | ------- |
