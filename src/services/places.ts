@@ -26,6 +26,7 @@ export const readMoods = async (): Promise<{ place: string; x: number; z: number
 export const votePlace = (token: string, at: At, mood: Mood | null) => ask<Opinion>('PUT', '/places/vote', token, { ...at, mood });
 export const sendIdea = (token: string, idea: At & { heading: number; text: string }) => ask<Opinion>('POST', '/places/idea', token, idea);
 export const dropIdea = (token: string, id: string) => ask<Opinion>('DELETE', `/places/idea/${encodeURIComponent(id)}`, token);
-export const readInbox = (admin: string) => ask<Inbox>('GET', '/admin/places', admin);
+/** An answer without the lists is none: the page of the admin must not fall over because of it. */
+export const readInbox = async (admin: string): Promise<Inbox | PlaceError> => { const r = await ask<Inbox>('GET', '/admin/places', admin); return typeof r === 'string' || (Array.isArray(r.ideas) && Array.isArray(r.places)) ? r : 'away'; };
 export const answerIdea = (admin: string, id: string, patch: { status?: IdeaStatus; reply?: string }) => ask<object>('PUT', `/admin/places/${encodeURIComponent(id)}`, admin, patch);
 export const deleteIdea = (admin: string, id: string) => ask<object>('DELETE', `/admin/places/${encodeURIComponent(id)}`, admin);

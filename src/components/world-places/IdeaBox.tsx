@@ -20,7 +20,7 @@ export function IdeaBox({ onVisit }: { onVisit(to: Visit): void }) {
     <div data-testid="idea-box">
       <div className="flex flex-wrap items-center gap-3">
         <p role="status">{said ? t(said) : box ? t('Neue Ideen: {n} · Insgesamt: {all}', { n: fresh, all: box.ideas.length }) : t('Wird geladen …')}</p>
-        <div className="seg"><button type="button" onClick={() => void load()}>{t('Aktualisieren')}</button><button type="button" aria-pressed={done} onClick={() => setDone(!done)}>{t('Auch erledigte')}</button></div>
+        <div className="seg"><button type="button" onClick={() => void load()}>{t('Ideen neu laden')}</button><button type="button" aria-pressed={done} onClick={() => setDone(!done)}>{t('Auch erledigte')}</button></div>
       </div>
       {shown.map((i) => (
         <div key={i.id} className="mt-3 border-t border-edge pt-3" data-testid="idea">

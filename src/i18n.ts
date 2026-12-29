@@ -137,7 +137,7 @@ const EN: Record<string, string> = {
   'Menü': 'Menu',
   'Taxi rufen': 'Call a taxi',
   'Ins Taxi steigen': 'Get into the taxi',
-  'Beim Kampf zuschauen': 'Watch the fight', 'Nicht mehr zuschauen': 'Stop watching',
+  'Ideen neu laden': 'Reload ideas', 'Beim Kampf zuschauen': 'Watch the fight', 'Nicht mehr zuschauen': 'Stop watching',
   'Sofort ankommen': 'Arrive at once',
   'Cyber-Taxi': 'Cyber taxi',
   'Dein Ziel': 'Your destination',
