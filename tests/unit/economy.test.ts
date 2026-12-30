@@ -11,6 +11,7 @@ import { useProfile } from '@/store/profile';
 import { putSave, readSave, takeSave } from '@/store/saveGame';
 import { useThings } from '@/store/things';
 import { useWallet } from '@/store/wallet';
+import { ARENAS as CITY_ARENAS } from '@/world/city/arenas';
 import { dutyOf, goalOf } from '@/world/guide/duties';
 // @ts-expect-error plain JavaScript of the server
 import { ARENAS, ITEMS } from '../../server/src/catalog.js';
@@ -139,11 +140,8 @@ describe('arenas', () => {
     answer = withArena(list(), null); expect(await patient(enterArena('mitte'))).toEqual({ ok: true, paid: 0, why: '' });
   });
 });
-// the list of the city is there once the arenas are built
-const city = Object.values(import.meta.glob<Record<string, unknown>>('../../src/world/city/arenas.ts', { eager: true }));
-it.skipIf(!city.length)('the server knows the same arenas as the city', () => {
-  const all = Object.values(city[0]).find((v): v is { id: string }[] => Array.isArray(v) && typeof (v[0] as { id?: unknown } | undefined)?.id === 'string');
-  expect((ARENAS as { id: string }[]).map((a) => a.id).sort()).toEqual(all?.map((a) => a.id).sort());
+it('the server knows the same arenas as the city', () => {
+  expect((ARENAS as { id: string; name: string }[]).map(({ id, name }) => ({ id, name }))).toEqual(CITY_ARENAS.map((a) => ({ id: a.id, name: a.title })));
 });
 it('everything in tables, and what the shop sells, is there in English', () => {
   const all = [...Object.values(WRONG), ...Object.values(ENTRIES), ...Object.values(ABOUT), ...Object.values(KIND_NAMES), ...Object.values(REASONS), ...Object.values(KINDS).flatMap((k) => [k.name, k.say]), ...(ITEMS as { name: string }[] | Map<string, { name: string }>).values()].map((e) => (typeof e === 'string' ? e : e.name));

@@ -16,8 +16,6 @@ export function opponentOf(place: ArenaPlace, mine?: string): { skill: number; b
 }
 export const arenaPasser = (o: ReturnType<typeof opponentOf>): Passer => ({ how: 'arena', masked: false, arena: o.bout, begin: o.show });
 
-/** The one place where a fight in an arena begins: both stand there and the fight runs. A fee for the owner of the arena belongs in here. */
-export function arenaBegins(bout: ArenaBout): void { void bout; }
 /** The one place where it ends, once for every beginning, unless cheats were used: won, or lost (also a draw or who leaves). */
 export function arenaEnds({ place, level, pays }: ArenaBout, won: boolean): void {
   if (!won) return;

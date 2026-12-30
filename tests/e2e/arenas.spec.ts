@@ -1,0 +1,40 @@
+import { expect, type Page, test } from '@playwright/test';
+import { serve } from './economy.kit';
+import { finish, put, SLOW, streetLive, worldLive } from './helpers';
+
+// the first one
+const PLENUM = { id: 'plenum', x: -349, z: 11, yaw: 4.71 };
+let server: Awaited<ReturnType<typeof serve>>;
+test.beforeEach(async () => { server = await serve(); });
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); const wrong = server.wrong(); await server.close(); expect(wrong).toEqual([]); });
+// drawn by the processor, the last six seconds of a fight take a minute
+const over = async (page: Page, who: 0 | 1) => { await streetLive(page); await finish(page, who); await expect(page.getByTestId('street-result')).toBeVisible({ timeout: 120_000 * SLOW }); };
+
+test('arena: its owner gets the entry once for each fight, another round costs it again, and whoever has nothing does not fight', async ({ page }) => {
+  test.slow();
+  const anna = await server.join('Anna'), bernd = await server.join('Bernd'), errors = await server.lead(page, anna);
+  expect(await bernd.do('/arenas/buy', { arena: PLENUM.id, price: 800 })).toMatchObject({ ok: true });
+  const start = await anna.credits(), owner = await bernd.credits(); let entries = 0, poor = false;
+  await page.route('http://localhost:8080/arenas/enter', async (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    entries++; await new Promise((done) => setTimeout(done, 400));
+    if (poor) await r.fulfill({ status: 409, json: { ok: false, error: 'poor' }, headers: { 'access-control-allow-origin': '*' } }); else await r.fallback();
+  });
+  await page.goto('./?debug#/berlin'); await worldLive(page);
+  await put(page, PLENUM.x + Math.sin(PLENUM.yaw) * 2, PLENUM.z + Math.cos(PLENUM.yaw) * 2, PLENUM.yaw + Math.PI);
+  await expect(page.getByTestId('world-use')).toContainText('Plenum im Freien', { timeout: 30_000 * SLOW });
+  // right after the jump the ground of the ring may still be on its way
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.getByTestId('challenge')).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 * SLOW });
+  await expect(page.getByTestId('challenge-arena')).toContainText('Diese Arena gehört Bernd'); await expect(page.getByTestId('challenge-arena')).toContainText('Eintritt: 10 Credits');
+  // pressed twice it is still one entry
+  await page.getByTestId('challenge-fight').evaluate((b: HTMLElement) => { b.click(); b.click(); });
+  await expect(page.getByTestId('challenge-fight')).toContainText('Einen Moment');
+  await over(page, 1); expect(entries).toBe(1);
+  await expect.poll(() => anna.credits()).toBe(start - 10 - 15); expect(await bernd.credits()).toBe(owner + 8);
+  poor = true; await page.getByTestId('result-again').click();
+  await expect(page.getByTestId('arena-refused')).toContainText('reichen deine Credits nicht'); await expect(page.getByTestId('street-result')).toBeVisible(); expect(await bernd.credits()).toBe(owner + 8);
+  poor = false; await page.getByTestId('result-again').evaluate((b: HTMLElement) => { b.click(); b.click(); });
+  await expect(page.getByTestId('street-result')).toHaveCount(0, { timeout: 15_000 * SLOW }); await streetLive(page);
+  expect(entries).toBe(3); expect(await bernd.credits()).toBe(owner + 16);
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
+});

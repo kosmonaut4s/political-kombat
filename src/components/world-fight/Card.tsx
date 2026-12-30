@@ -31,12 +31,12 @@ export function Card({ id, fighter, face, grey, title, onBack, children, choice,
         <div className="flex gap-4 sm:gap-6">
           {face}{fighter && <img src={portraitUrl(fighter)} alt="" draggable={false} className="h-[clamp(5.5rem,30vh,11rem)] w-[clamp(4.5rem,min(24vh,26vw),8.8rem)] shrink-0 object-cover object-top" style={{ background: `linear-gradient(165deg, ${getCharacter(fighter).accent}, #14161b 80%)`, filter: grey ? 'grayscale(0.85) brightness(0.7)' : undefined }} />}
           <div className="min-w-0 flex-1">
-            <h2 className="title metal text-[clamp(1.4rem,min(8vh,7vw),2.9rem)]">{t(title)}</h2>
+            <h2 className="title metal hyphens-auto wrap-anywhere text-[clamp(1.4rem,min(8vh,7vw),2.9rem)]">{t(title)}</h2>
             {children}
           </div>
         </div>
         {choice}
-        <div className="flex flex-wrap gap-3 text-[clamp(0.95rem,4vw,1.28rem)] *:flex-1 *:[font-size:inherit] *:whitespace-nowrap">{actions}</div>
+        <div className="sticky -bottom-4 z-1 -mb-4 flex pt-1 pb-4 sm:-bottom-5 sm:-mb-5 sm:pb-5 flex-wrap gap-3 bg-[#0c0e13] text-[clamp(0.95rem,4vw,1.28rem)] *:flex-1 *:[font-size:inherit] *:whitespace-nowrap">{actions}</div>
       </section>
     </div>
   );

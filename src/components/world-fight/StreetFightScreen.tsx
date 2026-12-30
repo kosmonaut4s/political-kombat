@@ -50,7 +50,8 @@ import { openStreetFight, type StreetFight } from '@/world/fight/StreetFight';
 import type { WorldSession } from '@/world/WorldSession';
 import { effort, useEnergy } from '@/store/energy';
 import { LEVELS } from '@/store/guide';
-import { arenaBegins, arenaEnds } from '@/store/arenaWins';
+import { arenaEnds } from '@/store/arenaWins';
+import { enterArena } from '@/store/arenas';
 import { applyRule, DEPARTURE, signal, WARNINGS } from '@/world/fight/arenaRules';
 import { ChallengeCard, Stake } from './ChallengeCard';
 import { ResultCard } from './ResultCard';
@@ -83,13 +84,24 @@ const against = ({ others, seed, side }: Net, hear: Pick<OnlineConfig, 'onMeet' 
 /** From the challenge to the result, on the pavement where both of them have met. */
 export function StreetFightScreen(p: Props) {
   // whoever attacks asks nobody
-  const { style, setStyle } = useStyle(), { world, passer } = p, [bout, setBout] = useState(p.net || passer?.how === 'attacked' ? 1 : 0), again = useCallback(() => { passer?.begin(); setBout((n) => n + 1); }, [passer]), seen = useRef<number[]>([]);
+  const { style, setStyle } = useStyle(), { world, passer } = p, [bout, setBout] = useState(p.net || passer?.how === 'attacked' ? 1 : 0), seen = useRef<number[]>([]);
+  /** in an arena its owner may want an entry before each fight: `waiting` until the server has answered, `refused` says why there is none */
+  const [{ waiting, refused }, setEntry] = useState({ waiting: false, refused: '' }), asking = useRef(false);
+  const again = useCallback(async () => {
+    if (asking.current) return;
+    if (passer?.arena) {
+      asking.current = true; setEntry({ waiting: true, refused: '' });
+      const r = await enterArena(passer.arena.place.id).finally(() => { asking.current = false; });
+      setEntry({ waiting: false, refused: r.ok ? '' : r.why }); if (!r.ok) return;
+    }
+    passer?.begin(); setBout((n) => n + 1);
+  }, [passer]), entry = { waiting, refused, onAgain: () => void again() };
   // the film of a first meeting lets the world listen again when it ends
   useLayoutEffect(() => { world.listen(false); }, [world]);
-  return bout ? <Bout key={bout} {...p} seen={seen} onAgain={again} /> : <ChallengeCard rival={p.rival} passer={passer} costs={p.films} styles={styles()} value={style} onChange={setStyle} onFight={again} onLeave={p.onEnd} />;
+  return bout ? <Bout key={bout} {...p} seen={seen} {...entry} /> : <ChallengeCard rival={p.rival} passer={passer} costs={p.films} styles={styles()} value={style} onChange={setStyle} waiting={waiting} refused={refused} onFight={entry.onAgain} onLeave={() => { if (!waiting) p.onEnd(); }} />;
 }
 
-function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, seen, onEnd, onAgain }: Props & { /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
+function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, seen, waiting, refused, onEnd, onAgain }: Props & { waiting: boolean; refused: string; /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
   const t = useT(), settings = useSettings(), device = useDevice((s) => s.device), touch = device === 'touch', admin = useAdmin() && !net, side = net?.side ?? 0, films = filmed && !net, cheating = useCheats((s) => s.open) && admin;
   const [stage, setStage] = useState<Stage>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [session, setSession] = useState<FightSession | null>(null);
   const [overlay, setOverlay] = useState<'none' | 'menu' | 'moves'>('none'), [phase, setPhase] = useState<Phase | null>(null), [great, setGreat] = useState(false), [result, setResult] = useState<{ winner: number; best: number; cheated: boolean; credits?: number; /** why it has brought nothing */ why?: string } | null>(null);
@@ -155,7 +167,6 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
         };
         // a fight takes strength as soon as it begins, however it ends; the test area is for trying
         if (filmed) useEnergy.getState().use(effort(rival.id, passer?.masked));
-        if (bout) arenaBegins(bout);
         s.start(); world.sound.cheer(true); exposeFight(s); setSession(s); setStage('live');
         if (document.hidden && !net) setOverlay('menu');
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStage('error'); } }
@@ -247,7 +258,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
         </div>}
       </div>
       {stage === 'error' && <div className="absolute inset-0 z-30 grid place-items-center bg-ink p-6" data-modal=""><div className="sheet max-w-lg p-6" role="alert"><h2 className="title text-3xl">{t(cut ? 'Kampf beendet' : 'Der Kampf konnte nicht starten')}</h2><p className="mt-3 leading-relaxed">{t(error)}</p><button type="button" className="btn btn-red mt-5" autoFocus onClick={leave}>{t('Weitergehen')}</button></div></div>}
-      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : result.why || (bout && result.winner === 0 && !result.cheated ? (bout.level < LEVELS ? 'Medaille erhalten. Der nächste Gegner ist stärker.' : 'Titel verteidigt. Stärker wird es hier nicht.') : undefined)} onNext={leave} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
+      {stage === 'over' && result && <ResultCard rival={rival} waiting={waiting} refused={refused} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : result.why || (bout && result.winner === 0 && !result.cheated ? (bout.level < LEVELS ? 'Medaille erhalten. Der nächste Gegner ist stärker.' : 'Titel verteidigt. Stärker wird es hier nicht.') : undefined)} onNext={() => { if (!waiting) leave(); }} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
 
       {paused && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">
