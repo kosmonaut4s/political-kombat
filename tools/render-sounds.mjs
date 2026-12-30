@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), out = `${root}public/assets/audio/`, table = `${root}src/game/audio/stock.json`, only = process.argv.slice(2);
 /** Quality of the encoder, 0 best to 9. What hisses needs the highest tones, which it leaves out first; those files are tiny. What only rushes or hums in the city can do with less. */
-const quality = (pack) => (/_(hat|hatopen|crash|swell|shaker|march|snare|clap|rim|shutter|gavel|anvil)$/.test(pack) ? 1 : /^interface$/.test(pack) ? 5 : /^(fight|special|picks)$|^sig_/.test(pack) ? 6 : /_(reese|pad|siren)$|^city_(?!wind|traffic|moto|taxi|beep|say|laugh|clock|station|tram|crackle|boom)/.test(pack) ? 8 : /^voice_/.test(pack) ? 8 : /^place_/.test(pack) ? 7 : 6);
+const quality = (pack) => (/_(hatneo|hatlong|crashneo|riser|snaregate|clapneo|shutter|gavel|spark|tear|clock)$/.test(pack) ? 2 : /^interface$/.test(pack) ? 5 : /^(fight|special|picks)$|^sig_/.test(pack) ? 6 : /_(bassgrowl|padneon|choirmachine|subdeep|siren)$|^city_(?!wind|traffic|moto|taxi|beep|say|laugh|clock|station|tram|crackle|boom)/.test(pack) ? 8 : /^voice_/.test(pack) ? 8 : /^place_/.test(pack) ? 7 : 6);
 
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: Number(process.env.PORT ?? 0), hmr: false, watch: null } });

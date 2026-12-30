@@ -94,23 +94,23 @@ describe('notes of the music', () => {
     b.data.forEach((d, c) => { for (let i = 0; i < length; i++) d[i] = 0.3 * Math.sin(i * 0.37 + c); d[p.click + DELAY] = 0.9; });
     return b;
   };
-  const brass = packs.find(([name]) => name === 'music_brass')![1], keys = Object.keys(brass.sounds), size = (b: AudioBuffer) => b.length * b.numberOfChannels * 4;
+  const keysPack = packs.find(([name]) => name === 'music_keysfm')![1], keys = Object.keys(keysPack.sounds), size = (b: AudioBuffer) => b.length * b.numberOfChannels * 4;
 
   it('are played to the sample as they lie in the file, and the rest of it is given back', async () => {
     listen();
-    const stock = new Stock(), whole = recording('music_brass');
+    const stock = new Stock(), whole = recording('music_keysfm');
     for (const key of [keys[0], keys[3]]) {
-      const cut = (await stock.get(key))!, [from, length] = brass.sounds[key], at = Math.round(cut.from * cut.buffer.sampleRate);
-      expect(cut.seconds).toBe(length / brass.rate);
+      const cut = (await stock.get(key))!, [from, length] = keysPack.sounds[key], at = Math.round(cut.from * cut.buffer.sampleRate);
+      expect(cut.seconds).toBe(length / keysPack.rate);
       // what is mixed in at the two ends when it is played at another speed is there as well
-      for (const c of [0, 1]) expect(cut.buffer.getChannelData(c).slice(at - 2, at + length + 2)).toEqual(whole.getChannelData(c).slice(from + DELAY - 2, from + DELAY + length + 2));
+      for (let c = 0; c < keysPack.channels; c++) expect(cut.buffer.getChannelData(c).slice(at - 2, at + length + 2)).toEqual(whole.getChannelData(c).slice(from + DELAY - 2, from + DELAY + length + 2));
       expect(size(cut.buffer)).toBeLessThan(size(whole as unknown as AudioBuffer) / keys.length * 1.2);
     }
   });
   it('that follow later are kept when the file is read, so that it is read only once', async () => {
     const read = listen(), later = new Set(keys.slice(0, 5)), stock = new Stock((key) => later.has(key)), all = await Promise.all([stock.get(keys[0]), stock.get(keys[1])]);
     for (const key of later) expect(await stock.get(key)).not.toBeNull();
-    expect(read).toEqual(['music_brass']);
+    expect(read).toEqual(['music_keysfm']);
     // one nobody thought of costs a second look into the file, and those that are there stay the same
     expect(await stock.get(keys[7])).not.toBeNull();
     expect(read).toHaveLength(2);
