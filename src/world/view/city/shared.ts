@@ -1,4 +1,4 @@
-import { type Color, DataTexture, LinearFilter, type Object3D, type PerspectiveCamera, RGBAFormat, type Texture, Vector3 } from 'three';
+import { type Color, type DataArrayTexture, DataTexture, LinearFilter, type Object3D, type PerspectiveCamera, RGBAFormat, type Texture, Vector3 } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { PlanarReflection } from '@/game/rendering/PlanarReflection';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -48,6 +48,9 @@ export interface Layer {
 
 /** 1 for whoever has asked for calm pictures: no lightning, no torn signals, nothing that rushes. Sky looks the setting up. */
 export const uStill = { value: 0 };
+
+/** The fine structure of the ground, which Streets makes: its first layer has clouds of four sizes. */
+export const uFine = { value: null as DataArrayTexture | null };
 
 const TILES = 8, SIZE = GLOW * TILES;
 /** For a shader: the light of lamps and neon that falls on a place on the ground, x and z in metres. Needs the uniform `uGlow`. */

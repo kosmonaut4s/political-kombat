@@ -12,6 +12,16 @@ export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uFloor' | 'uMe' | '
 
 const vec = (c: readonly number[]) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`, layer = ([l, tile]: readonly [number, number]) => `${l}.0, 1.0 / ${tile.toFixed(2)}`;
 
+/** What grows where on a lawn, from the two pictures of clouds at a place: the colour of it, and how bare the ground is. The blades of PropsGrass ask the same. */
+export const LAWN_GLSL = /* glsl */`
+float baldAt( vec4 big, vec4 mid ) { return smoothstep( 0.74, 0.96, big.r * 0.75 + mid.b * 0.25 ); }
+/** moonlight and the glow of the sky between the trees, so that the parks are dim and not black */
+const vec3 PARK = vec3( 0.42, 0.62, 0.8 );
+vec3 lawnAt( vec4 big, vec4 mid ) {
+  vec3 c = mix( vec3( 0.019, 0.042, 0.017 ), vec3( 0.047, 0.078, 0.024 ), big.g * 0.6 + mid.r * 0.4 );
+  return mix( c, vec3( 0.086, 0.079, 0.032 ), smoothstep( 0.55, 1.0, mid.g * 0.55 + big.b * 0.45 ) * 0.6 );
+}`;
+
 const COMMON = (level: Level) => /* glsl */`
 #define LEVEL ${level}
 uniform mediump sampler2DArray uFine; uniform float uTime, uFloor;
@@ -29,7 +39,7 @@ float loud( vec2 p ) { return smoothstep( 60.0, 95.0, length( max( max( vec2( ${
 float comet( float u, float gap ) { return exp( -9.0 * fract( u / gap ) ); }
 /** squares where the rain stands: Pariser Platz and Potsdamer Platz */
 float flooded( vec2 p ) { return max( ( 1.0 - smoothstep( 35.0, 75.0, distance( p, vec2( -25.0, 298.0 ) ) ) ), ( 1.0 - smoothstep( 60.0, 110.0, distance( p, vec2( -175.0, 1045.0 ) ) ) ) ); }
-${GLOW_GLSL}
+${GLOW_GLSL} ${LAWN_GLSL}
 /** what a wet surface shows where there is no mirror image: haze, and the lamps behind it drawn out towards the viewer */
 vec3 city( vec2 p, vec3 eye, float reach ) {
   vec2 away = -eye.xz / max( length( eye.xz ), 0.001 ) * reach;
@@ -230,15 +240,21 @@ void ground() {
   if ( lawn > 0.0 ) {
     // Blades finer than a pixel would twinkle with every step of the camera: a little softer than sharp, and from afar only what they give together.
     gDx *= 1.7; gDy *= 1.7; float near = 1.0 - smoothstep( 0.004, 0.014, pix );
-    vec4 a = fine( p, ${layer(FINE.grass)} ); float bare = smoothstep( 0.6, 0.85, big.r );
-    vec3 alb = mix( vec3( 0.016, 0.034, 0.02 ), vec3( 0.034, 0.029, 0.024 ), bare ) * mix( 0.95, 0.2 + 1.5 * a.b, 0.4 + 0.6 * near ) * ( 0.4 + 0.6 * big.g + 0.6 * mid.r );
+    vec4 a = fine( p, ${layer(FINE.grass)} ); float bare = baldAt( big, mid );
+    vec3 alb = mix( lawnAt( big, mid ), vec3( 0.04, 0.031, 0.022 ), bare ) * mix( 0.95, 0.2 + 1.5 * a.b, 0.4 + 0.6 * near );
+    #if LEVEL > 0
+    // between the blades that stand there it is dark
+    alb *= mix( 0.45, 0.9, smoothstep( 5.0, 45.0, gFar ) );
+    #else
+    alb *= 0.8;
+    #endif
     // it shines a little by itself, in waves that walk over the lawn
     float wave = 0.5 + 0.5 * sin( p.x * 0.11 + p.y * 0.07 + big.g * 9.0 - uTime * 0.5 ), tip = pow( max( smoothstep( 0.3, 1.0, a.a ), 0.0 ), 1.6 ) * ( 0.55 + 0.45 * mid.g );
     // deep in a park more of it, and flowers of light in drifts
     float park = ( 1.0 - smoothstep( -13.0, -5.0, d.r ) ), drift = smoothstep( 0.55, 0.9, mid.r * 0.6 + big.b * 0.4 );
-    gEmit += lawn * q * TEAL * ( 1.0 - 0.8 * bare ) * ( tip * ( 0.004 + ( 0.07 + 0.12 * park ) * wave * wave * smoothstep( 0.5 - 0.25 * park, 0.95, mid.g ) + 0.03 * park ) + 0.7 * smoothstep( 0.965, 0.99, mid.b ) * mix( 0.05, smoothstep( 0.8, 1.0, a.a ), near ) * wave );
-    // moonlight and the glow of the sky on the grass, so that the woods are dim and not black, and moss that creeps from the paths into the lawn
-    gEmit += lawn * park * alb * vec3( 0.3, 1.0, 1.15 ) * ( 0.8 + 1.2 * drift ) + lawn * q * park * TEAL * exp( - max( d.g, 0.0 ) * 1.1 ) * ( 0.03 + 0.05 * a.b + 0.04 * tip );
+    gEmit += lawn * q * TEAL * 0.22 * ( 1.0 - 0.8 * bare ) * ( tip * ( 0.004 + ( 0.07 + 0.12 * park ) * wave * wave * smoothstep( 0.5 - 0.25 * park, 0.95, mid.g ) + 0.03 * park ) + 0.7 * smoothstep( 0.965, 0.99, mid.b ) * mix( 0.05, smoothstep( 0.8, 1.0, a.a ), near ) * wave );
+    // the light between the trees, and moss that creeps from the paths into the lawn
+    gEmit += lawn * park * alb * PARK + lawn * q * park * TEAL * exp( - max( d.g, 0.0 ) * 1.1 ) * ( 0.03 + 0.05 * a.b + 0.04 * tip ) * 0.4;
     gEmit += lawn * q * park * drift * mix( 0.03, smoothstep( 0.86, 0.97, a.a ), near ) * mix( vec3( 0.05, 0.55, 1.0 ), vec3( 0.75, 0.12, 1.0 ), smoothstep( 0.4, 0.6, big.r ) ) * ( 0.35 + 0.65 * wave );
     gAlb += alb * lawn; gRough = mix( gRough, 0.85, lawn ); gN += ( a.rg - 0.5 ) * ( 0.35 + 0.95 * near ) * lawn; pool *= 1.0 - lawn;
   }

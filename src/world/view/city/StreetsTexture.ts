@@ -7,7 +7,7 @@ export const FINE = { cloud: [0, 1], tar: [1, 1.2], mosaic: [2, 1.5], slab: [3, 
 export const TRACE_REACH = 0.3;
 
 /** Soft noise that repeats itself, stretched so that a threshold says how much of the ground is above it. */
-function cloud(N: number, seed: number, first: number, octaves: number, gain = 0.5): Float32Array {
+export function cloud(N: number, seed: number, first: number, octaves: number, gain = 0.5): Float32Array {
   const AREA = N * N, out = new Float32Array(AREA), rng = new Rng(seed), left = new Uint16Array(N), right = new Uint16Array(N), part = new Float32Array(N);
   for (let o = 0, n = first, power = 1; o < octaves; o++, n *= 2, power *= gain) {
     const table = Float32Array.from({ length: n * n }, () => rng.next() * power);
