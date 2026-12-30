@@ -30,6 +30,7 @@
 * **Geheimnisse:** Zwanzig versteckte Dinge in allen Vierteln, von der Telefonzelle mit Warteschleife bis zum Kanal, der wieder da ist, wenn man den Stöpsel zieht. Kein Pfeil führt hin. Rätsel, Funde und eine Belohnung für jedes ganze Viertel stehen im Bürgeramt unter Geheimnisse
 * **Sechs neue Aufträge:** Dienstwagenrallye durch acht Tore, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche mit Rätseln
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
+* **Filme:** Jede der zehn Arenen stellt sich beim ersten Kampf mit einem eigenen kurzen Film vor, der ihre Regel in Aktion zeigt. Der fünfte Sieg und der Kauf einer Arena bekommen einen Triumph mit Konfetti in ihren Farben. Siebzehn berühmte Orte sind auf sieben verschiedene Arten neu gefilmt. Jeder Arenenfilm kommt einmal, jeder Film lässt sich sofort überspringen, und wer reduzierte Bewegung eingestellt hat, sieht ruhige Bilder ohne Blitze
 
 ## 0.17.0 – 29. Dezember 2026
 

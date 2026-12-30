@@ -2585,4 +2585,9 @@ const EN: Record<string, string> = {
   'Der Gegenwind gehört jetzt dir. Ab heute kommt er von deinen eigenen Leuten.': 'The headwind is yours now. From today it comes from your own people.',
   'Fünf Gegner entladen, der Akku ist noch grün. So sieht eine Wende aus.': 'Five opponents drained and the battery is still green. That is what a turnaround looks like.',
   'Der Ladepark gehört jetzt dir. Das Kabel ist bestellt.': 'The charging park is yours now. The cable is on order.',
+  'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.': 'Films: The first fight in each arena opens with a short film that shows its rule, and there is a triumph after the fifth win and after buying it. The famous places have been filmed anew: crane shots, circling flights, views from the ground and more. Every film can be skipped at once.',
+  'Filme an der Siegessäule': 'Films at the Victory Column',
+  'An der Tafel E drücken: Fährt die Kamera ruhig von der Goldelse bis zum Boden?': 'Press E at the board: does the camera glide smoothly from the golden figure down to the ground?',
+  'Filme am Bahnhof Friedrichstraße': 'Films at Friedrichstrasse station',
+  'An der Tafel E drücken: Erst die Schuhe, dann die Straße. Passen die Schnitte?': 'Press E at the board: first the shoes, then the street. Do the cuts work?',
 };

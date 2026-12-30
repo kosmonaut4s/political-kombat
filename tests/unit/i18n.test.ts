@@ -11,7 +11,8 @@ import { WORLD_MOVES } from '@/game/effects/world/moves';
 import { STORY, STORY_TITLE } from '@/game/modes/story';
 import { defaultSettings, sanitizeSettings } from '@/store/settings';
 import { RESULTS } from '@/world/cinema/results';
-import { ARRIVAL, FINALE, meeting, SIGHTS } from '@/world/cinema/scenes';
+import { arenaFilm, ARRIVAL, FINALE, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
+import { ARENAS as RINGS } from '@/world/city/arenas';
 import { NEWS } from '@/world/city/news';
 import { EMOTES, EXTRAS, TITLES } from '@/world/actor/wear';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
@@ -90,7 +91,7 @@ describe('English coverage of the game data', () => {
   it('passers-by who have to do with the player', () => { check('passers', ['Auftraggeber', ...ASKS, ...THANKS, ...QUIPS, ...TAKES, ...OFFERS, ...LEFT, ...WARNS, ...MISSED, ...NO_ROOM, ALARM_TEXT, ...NICKS.m, ...NICKS.f, 'Zufällig vorbeigekommen', 'Herausforderer', 'Angreifer', 'Maskierter', 'Die Maske fällt!', 'Dringlichkeitsantrag!']); });
   it('the robots that help, and the secret files', () => { check('guide', [...HELP, ...FILES.flatMap((f) => [f.title, f.text])]); });
   it('films and famous places of Berlin', () => {
-    check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id))].flatMap((s) => s.text));
+    check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id)), ...RINGS.flatMap((a) => [arenaFilm(a.id), triumph(a.id, 'champion'), triumph(a.id, 'owner')])].flatMap((s) => s.text));
     check('result', Object.values(RESULTS).flatMap((r) => [r.won, r.lost]));
     check('board', BOARDS.flatMap((b) => [b.title, b.text]));
     check('wear', [...EMOTES.map((e) => e.name), ...Object.values(EXTRAS).map((e) => e.name), ...Object.values(TITLES)]);

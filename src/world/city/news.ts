@@ -29,6 +29,7 @@ export const NEWS: readonly News[] = [
       'Berlin wächst weiter, nach Norden und Westen: Hauptbahnhof, Charité, Neue Synagoge, Hackesche Höfe und Volksbühne, dazu Tiergarten, Siegessäule, Schloss Bellevue und Lützowplatz. Karte und Minikarte zeigen alles.',
       'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.',
       'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.',
+      'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
     ],
     places: [
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
@@ -41,6 +42,8 @@ export const NEWS: readonly News[] = [
       { id: 'arena-rampenlicht', x: 2235.0, z: -769.5, heading: 3.14, title: 'Rampenlicht', text: 'Vor der Volksbühne: Lohnt es sich, um das Licht zu kämpfen?' },
       { id: 'arena-gegenwind', x: -1940.0, z: 480.5, heading: 3.14, title: 'Gegenwind', text: 'Neben der Siegessäule: Merkt man die Böe, und hilft Blocken?' },
       { id: 'arena-ladepark', x: -1686.0, z: 2015.5, heading: 3.14, title: 'Ladepark Energiewende', text: 'Nahe dem Nollendorfplatz: Sind viele Spezialangriffe hier ein guter Spaß?' },
+      { id: 'film-siegessaeule', x: -1981.9, z: 478.4, heading: 2.38, title: 'Filme an der Siegessäule', text: 'An der Tafel E drücken: Fährt die Kamera ruhig von der Goldelse bis zum Boden?' },
+      { id: 'film-friedrichstrasse', x: 649, z: -27.5, heading: 3.14, title: 'Filme am Bahnhof Friedrichstraße', text: 'An der Tafel E drücken: Erst die Schuhe, dann die Straße. Passen die Schnitte?' },
       { id: 'fahren', x: 300, z: 283, heading: 1.6, title: 'Auto anhalten', text: 'Unter ein fliegendes Auto stellen und E drücken. Fahren, driften, Turbo zünden: Wie fühlt es sich an?' },
       { id: 'lack', x: 1000, z: 300, heading: 1.5, title: 'Spiegelnder Lack', text: 'Auf ein Auto warten oder einsteigen und langsam an den Läden vorbeifahren: Spiegeln Lack und Scheiben die Straße schön genug?' },
       { id: 'technik', x: 700, z: 500, heading: 1.5, title: 'Fahrzeuge mit Innenleben', text: 'Alle Fahrzeuge aus der Nähe ansehen: Innenraum, Lack und Schatten. Dann hart bremsen und einmal gegen eine Mauer fahren.' },

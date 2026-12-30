@@ -53,3 +53,35 @@ test('arena: its owner gets the entry once for each fight, another round costs i
   expect(entries).toBe(3); expect(await bernd.credits()).toBe(owner + 16);
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
+
+test('arena films: the first challenge, the last opponent and the purchase have one, each ends with Escape and comes once, and the entry is paid once', async ({ page }) => {
+  test.slow();
+  const anna = await server.join('Anna'), errors = await server.lead(page, anna), film = page.getByTestId('cutscene'), card = page.getByTestId('challenge'); let entries = 0;
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('films')) return;
+    sessionStorage.setItem('films', '1'); localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); localStorage.setItem('political-kombat/guide/1', '{"arenas":{"plenum":{"wins":4,"day":0}}}');
+  });
+  await page.route('http://localhost:8080/arenas/enter', (r) => { if (r.request().method() === 'POST') entries++; return r.fallback(); });
+  const films = () => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/scenes/1')!) as { films: string[] }).films);
+  const plays = async () => { await expect(film).toHaveAttribute('data-state', 'playing', { timeout: 90_000 * SLOW }); await expect(page.locator('.film-line')).not.toBeEmpty({ timeout: 30_000 * SLOW }); };
+  await page.goto('./?debug#/berlin'); await worldLive(page);
+  await put(page, PLENUM.x + Math.sin(PLENUM.yaw) * 2, PLENUM.z + Math.cos(PLENUM.yaw) * 2, PLENUM.yaw + Math.PI);
+  await expect(page.getByTestId('world-use')).toContainText('Plenum im Freien', { timeout: 30_000 * SLOW });
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(film).toBeVisible({ timeout: 3000 }); }).toPass({ timeout: 30_000 * SLOW });
+  await plays(); await expect(card).toHaveCount(0); expect(entries).toBe(0);
+  await page.keyboard.press('Escape'); await expect(card).toBeVisible(); await expect(film).toHaveCount(0); expect(await films()).toEqual(['arena-plenum']);
+
+  // a rematch goes on without any film
+  await page.getByTestId('challenge-fight').click(); await streetLive(page); expect(entries).toBe(1); await finish(page, 0);
+  await expect(film).toBeVisible({ timeout: 120_000 * SLOW }); await expect(film).toHaveAttribute('data-state', 'playing', { timeout: 90_000 * SLOW });
+  await page.keyboard.press('Escape'); await expect(page.getByTestId('street-result')).toBeVisible({ timeout: 30_000 * SLOW }); expect(await films()).toEqual(['arena-plenum', 'champion-plenum']);
+  await page.getByTestId('result-again').click(); await expect(page.getByTestId('street-result')).toHaveCount(0, { timeout: 15_000 * SLOW }); await streetLive(page); expect(entries).toBe(2); await finish(page, 0);
+  await expect(page.getByTestId('street-result').or(film)).toBeVisible({ timeout: 120_000 * SLOW });
+  expect(await films()).toEqual(['arena-plenum', 'champion-plenum']);
+
+  // straight to the card this time
+  await page.reload(); await arrive(page); expect(await film.count()).toBe(0);
+  await page.getByTestId('arena-buy').click(); await page.getByTestId('arena-yes').click(); await plays();
+  await page.keyboard.press('Escape'); await expect(card).toBeVisible(); await expect(page.getByTestId('challenge-arena')).toContainText('Diese Arena gehört Dir'); expect(await films()).toEqual(['arena-plenum', 'champion-plenum', 'owner-plenum']);
+  expect(errors).toEqual([]);
+});
