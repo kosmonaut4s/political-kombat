@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { type Arrays, KIND, MEMORIAL, SIGN, SURF, WIDE } from '../../city/format';
 import { REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
+import { ROOFS } from '../../city/roofs';
 import type { CityData } from '../../city/source';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 
@@ -270,6 +271,7 @@ function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[
     const nx = turned[b[idx[t]] * 2], nz = turned[b[idx[t]] * 2 + 1] || (nx ? 0 : 1), size = Math.min(4.5, Math.sqrt(area) * 0.3), old = h.look <= LOOK.stone;
     Object.assign(p, { x: (pos[i] + pos[j] + pos[k]) / 3 / WIDE, z: (pos[i + 2] + pos[j + 2] + pos[k + 2]) / 3 / WIDE, tx: nz, tz: -nx, nx, nz });
     if (Math.hypot(ox + p.x - TENT.x, oz + p.z - TENT.z) < 62) continue; // no room below the tent
+    if (ROOFS.some((r) => Math.hypot(ox + p.x - r.x, oz + p.z - r.z) < 15)) continue; // people dance here
     const w = size * (0.35 + 0.3 * any(1)), d = size * (0.3 + 0.25 * any(2)), up = old ? 1.6 + any(3) : 1.1 + 1.6 * any(3);
     if (any(0) < 0.75) out.box(p, h, old ? MATTER.trim : MATTER.metal, ALL, -w, w, y - 0.1, y + up, -d, d);
     if (fine && h.look >= LOOK.slab && h.look !== LOOK.plain && area > 24 && any(8) < 0.5) for (let e = 0; e < 3; e++) { const x = (any(20 + e) - 0.5) * size * 2.6, l = 0.6 + 1.3 * any(30 + e), o = (e - 1) * (d + 1.1); if (Math.abs(o) > d || Math.abs(x) - l > w) out.box(p, h, MATTER.plant, ALL, x - l, x + l, y - 0.1, y + 0.5 + 0.8 * any(40 + e), o - 0.45, o + 0.45); }

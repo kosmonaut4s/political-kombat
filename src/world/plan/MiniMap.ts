@@ -69,10 +69,10 @@ export class MiniMap {
     const away = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), ring = this.signs.reduce((a, b) => (b.rule && (!a.rule || away(b) < away(a)) ? b : a));
     for (const m of this.signs) {
       const dx = (m.x - x) * zoom, dz = (m.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, rim - 13), s = (at.far ? 0.82 : 1) * big;
-      if (m.rule && at.far && m !== ring) continue;
+      if (at.far && (m.roof || (m.rule && m !== ring))) continue;
       c.save(); c.translate(at.x, at.y); c.globalAlpha = at.far ? 0.6 : 1;
       c.fillStyle = 'rgb(10 6 24 / 0.88)'; disc(0, 0, 12.5 * s); c.fill();
-      c.lineWidth = 1.2; c.strokeStyle = m.calm ? '#8b8d96' : m.rule ? '#ffb02e' : '#ff4fae'; c.stroke();
+      c.lineWidth = 1.2; c.strokeStyle = m.calm ? '#8b8d96' : m.rule ? '#ffb02e' : m.roof ? '#22cdf5' : '#ff4fae'; c.stroke();
       c.scale(s * 0.68, s * 0.68); c.translate(-12, -12); c.fillStyle = m.calm ? '#b4b6bd' : m.rule ? '#ffd76a' : '#ffe3f3'; c.fill(m.path);
       c.restore();
     }

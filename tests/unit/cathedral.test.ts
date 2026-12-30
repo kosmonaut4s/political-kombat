@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { unpack, WIDE } from '@/world/city/format';
+import { OUTLINE } from '@/world/view/city/LandmarksDom';
 import { DOM, TOWERS } from '@/world/view/city/LandmarksFar';
 
 it('the dome and the four towers of the cathedral stand on its roof, not beside it', () => {
@@ -15,4 +16,9 @@ it('the dome and the four towers of the cathedral stand on its roof, not beside 
     }
   }
   expect(found).toEqual([true, true, true, true, true]);
+});
+
+it('the copper roof of the cathedral has no real fold: seen from the dome its outline goes round in one direction, but for five degrees where a wall nearly points at it', () => {
+  const n = OUTLINE.length / 2, turns = Array.from({ length: n }, (_, i) => { const j = (i + 1) % n, [a, b, c, d] = [OUTLINE[i * 2], OUTLINE[i * 2 + 1], OUTLINE[j * 2], OUTLINE[j * 2 + 1]]; return Math.atan2(a * d - b * c, a * c + b * d); });
+  expect(Math.min(...turns)).toBeGreaterThan(-0.09); expect(turns.reduce((s, v) => s + v, 0)).toBeCloseTo(Math.PI * 2);
 });

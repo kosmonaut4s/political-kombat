@@ -49,6 +49,9 @@ export function cathedral(s: Shape, fine: boolean, x: number, z: number) {
     }
     for (let k = 0; k < bays; k++) { const mid = (k + 0.5) * wide, half = Math.min(1.25, wide * 0.24); window(mid, half, 7.4, 14.6, 0, 0.26); window(mid, half, 22.4, 31, 0, 0.36); }
   }
+  // one roof of copper over all of it, from behind the balustrade up to the podium: the data only have a flat black lid there
+  s.as('copper'); const ring = (i: number) => { const [a, b] = at(i), l = Math.hypot(a, b); return [x + (a / l) * 19.5, 46.2, z + (b / l) * 19.5] as const; };
+  for (let i = 0; i < n; i++) { const [a, b] = corner(i, 0), [c, d] = corner(i + 1, 0); s.quad([c, 42.3, d], [a, 42.3, b], ring(i), ring(i + 1)); }
   // podium of the dome, eight-sided, and four roofs of copper that meet there
   const from = s.count;
   s.as('stone').lathe([[21.5, ROOF - 1], [21.5, 46.4], [22.2, 46.8], [22.2, 47.6], [21, 47.6]], 8).as('copper').lathe([[21, 47.6], [17.2, 50]], 8);
