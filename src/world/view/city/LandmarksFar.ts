@@ -1,12 +1,16 @@
 import { type BufferGeometry, CustomBlending, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { COLUMN as STAR } from '../../city/places';
+import { cathedral } from './LandmarksDom';
 import { victory } from './LandmarksQuadriga';
 import { Shape } from './LandmarksShape';
 import type { Shared } from './shared';
 
 /** Where they stand in the world: the television tower, the Victory Column, the dome of the cathedral, and the towers of the two churches on Gendarmenmarkt. The houses below the domes are in the data. */
-const TOWER = [2081, -156], COLUMN = [STAR.x, STAR.z], DOM = [1507, 23], TWINS = [[909.9, 532], [925, 716.4]];
+export const DOM = [1507, 23];
+const TOWER = [2081, -156], COLUMN = [STAR.x, STAR.z], TWINS = [[909.9, 532], [925, 716.4]];
+/** The corners of the cathedral, in metres from the middle of its dome: two towers at the front towards the garden, two at the river. */
+export const TOWERS = [[-36.5, -18], [-1.5, 38.5], [13.6, -39], [37, 14]] as const;
 const m = new Matrix4(), t = new Matrix4();
 type Row = readonly [number, number];
 const ball = (r: number, y: number, n: number): Row[] => Array.from({ length: n + 1 }, (_, j) => { const w = (j / n - 0.5) * Math.PI; return [Math.cos(w) * r, y + Math.sin(w) * r]; });
@@ -17,10 +21,24 @@ export function far(fine: boolean): BufferGeometry {
   const light = (x: number, y: number, z: number, size: number, power: number, hue: 'gold' | 'white' | 'relief') => { const from = s.count; s.as(hue, 1, size, power).quad([-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]); s.spot(from, x, y, z); };
   { // 368 m: shaft, ball with its bands of windows, and the antenna in red and white
     const [x, z] = TOWER;
-    s.as('stone').lathe([[16, 0], [11.5, 9], [8.6, 30], [7.2, 80], [6, 140], [5.2, 201]], seg, x, z);
-    s.as('roof').lathe(ball(16, 216, fine ? 14 : 8), seg, x, z);
-    s.as('lamp', 0, 1, 1.5).lathe([[16.5, 212.4], [16.8, 215]], seg, x, z); s.as('line', 0, 1, 1.6).lathe([[16.8, 217.6], [16.5, 219.4]], seg, x, z).lathe([[14.1, 207], [14.9, 208.4]], seg, x, z);
-    s.as('stone').lathe([[6.4, 231], [6.4, 236], [4.6, 236], [4.2, 250]], seg, x, z).as('relief').lathe([[2.7, 250], [2.5, 290], [1.7, 292], [1.4, 330], [0.8, 332], [0.5, 368]], 8, x, z);
+    const round = fine ? 48 : 16, ring = (r: number, y: number, thick: number, lean = 0, turn = 0) => {
+      // a thin hoop of light that leans over
+      const c = Math.cos(lean), n = Math.sin(lean), from = s.count; s.as('line', 0, 1, 1.3).lathe([[r, -thick], [r + thick, 0], [r, thick], [r - thick, 0], [r, -thick]], fine ? 72 : 32);
+      s.move(from, m.set(1, 0, 0, 0, 0, c, -n, 0, 0, n, c, 0, 0, 0, 0, 1).premultiply(t.makeRotationY(turn)).premultiply(t.makeTranslation(x, y, z)));
+    };
+    s.as('stone').lathe([[16, 0], [13.2, 4], [11.5, 9], [10, 18], [8.6, 30], [7.8, 52], [7.2, 80], [6.5, 112], [6, 140], [5.6, 170], [5.2, 199]], round, x, z);
+    // the shaft opens into the ball, and the steps above it carry the aerials
+    s.as('white').lathe([[5.3, 196], [6.6, 199], [6.6, 200.2], [8.4, 202.4]], round, x, z);
+    s.as('roof').lathe(ball(16, 216, fine ? 32 : 10), round, x, z);
+    s.as('lamp', 0, 1, 1.5).lathe([[16.25, 211.6], [16.5, 214.6]], round, x, z).lathe([[16.5, 216.4], [16.2, 219.2]], round, x, z);
+    s.as('white'); for (const [r, y] of [[16.1, 211.2], [16.6, 215.1], [16.1, 219.6]]) s.lathe([[r - 0.6, y - 0.4], [r + 0.4, y - 0.3], [r + 0.4, y + 0.3], [r - 0.6, y + 0.4]], round, x, z);
+    s.as('line', 0, 1, 1.6).lathe([[17.05, 214.9], [17.05, 215.3]], round, x, z).lathe([[13.1, 206.1], [13.7, 206.8]], round, x, z).lathe([[13.4, 225.3], [12.8, 226]], round, x, z);
+    s.as('white').lathe([[7.4, 230], [7.4, 232.6], [6.2, 232.6], [6.2, 237.4], [7.2, 237.4], [7.2, 238.2], [5, 238.2], [5, 243.6], [6, 243.6], [6, 244.3], [4, 244.3], [3.9, 250], [4.6, 250], [4.6, 250.7], [2.7, 250.7]], round, x, z);
+    s.as('line', 0, 1, 1.2).lathe([[7.45, 231.6], [7.45, 232]], round, x, z).lathe([[7.25, 237.6], [7.25, 237.95]], round, x, z).lathe([[6.05, 243.75], [6.05, 244.1]], round, x, z);
+    const poles = fine ? 12 : 6; s.as('white'); for (let i = 0; i < poles; i++) { const w = (i / poles) * Math.PI * 2, a = Math.cos(w), b = Math.sin(w); s.lathe([[0.16, 232.6], [0.12, 236.8]], 4, x + a * 7, z + b * 7).lathe([[0.7, 239.6], [0.7, 242.2]], 6, x + a * 5.7, z + b * 5.7); }
+    s.as('relief').lathe([[2.7, 250], [2.5, 290], [1.7, 292], [1.4, 330], [0.8, 332], [0.5, 368]], 12, x, z);
+    s.as('white'); for (const [r, y] of [[3.6, 270], [3.6, 290.5], [2.7, 311], [2.5, 330.5], [1.7, 349]]) s.lathe([[0.4, y - 0.6], [r, y], [r, y + 0.5], [0.4, y + 0.5]], 12, x, z);
+    ring(21.5, 216, 0.16, 0.42, 0.6); ring(24, 216, 0.12, -0.34, 2.1); ring(9.4, 262, 0.1, 0.12);
     light(x, 216, z, 95, 0.3, 'white'); light(x, 369, z, 15, 1.7, 'relief'); light(x, 332, z, 10, 1.2, 'relief'); light(x, 291, z, 10, 1.2, 'relief'); light(x, 250, z, 10, 1.2, 'relief');
   }
   { // 67 m: base, round hall, the shaft in its parts, and Victory in gold. From near by it is hidden inside of the model in LandmarksPlain.ts
@@ -30,12 +48,23 @@ export function far(fine: boolean): BufferGeometry {
     const from = s.count; s.as('gold'); victory(s, 7); s.move(from, m.makeRotationY(Math.PI / 2).scale(new Vector3(2.6, 2.6, 2.6)).premultiply(t.makeTranslation(x, 58.6, z)));
     light(x, 26, z, 30, 0.3, 'gold'); light(x, 64, z, 26, 0.75, 'gold');
   }
-  { // 98 m: the great dome with its lantern and cross, and the four towers around it
-    const [x, z] = DOM, dome = (r: number, y: number, high: number, a: number, b: number) => {
-      s.as('stone').lathe([[r, 41], [r, y - 1], [r * 1.08, y - 1], [r * 1.08, y]], seg, a, b);
-      s.as('copper').lathe(Array.from({ length: 8 }, (_, j) => { const w = (j / 7) * 1.42; return [r * Math.cos(w), y + high * Math.sin(w)] as const; }), seg, a, b).as('stone').lathe([[r * 0.14, y + high * 0.98], [r * 0.14, y + high * 1.25]], 8, a, b).as('gold').lathe([[r * 0.17, y + high * 1.25], [r * 0.05, y + high * 1.4], [0.1, y + high * 1.75]], 8, a, b);
+  { // 98 m: the great dome with its lantern and cross, and the four towers around it. The church does not stand along the axes of the world, so the towers have their own places on its corners
+    const [x, z] = DOM, curve = (r: number, high: number, w: number): Row => [r * Math.cos(w), high * Math.sin(w)], dome = (r: number, y: number, high: number, a: number, b: number, n: number) => {
+      const foot = 40.5, tall = y - foot;
+      s.as('stone').lathe([[r * 1.06, foot], [r * 1.06, foot + tall * 0.16], [r * 0.95, foot + tall * 0.18], [r * 0.95, y - 1.4], [r * 1.05, y - 1.3], [r * 1.12, y - 0.7], [r * 1.12, y], [r, y]], seg, a, b);
+      for (let i = 0; i < n; i++) {
+        const w = ((i + 0.5) / n) * Math.PI * 2; s.as('stone').lathe([[r * 0.055, foot + tall * 0.18], [r * 0.045, y - 1.9], [r * 0.065, y - 1.3]], 6, a + Math.cos(w) * r * 1.02, b + Math.sin(w) * r * 1.02);
+        // a window between two columns, and a rib above each of them
+        const at = (k: number, h: number, q: number) => [a + Math.cos(k) * q, h, b + Math.sin(k) * q] as const, v = (i / n) * Math.PI * 2, d = 0.62 / n, lo = foot + tall * 0.34, hi = y - 3;
+        s.as('lamp', 0, 1, 0.32).quad(at(v + d, lo, r * 0.965), at(v - d, lo, r * 0.965), at(v - d, hi, r * 0.965), at(v + d, hi, r * 0.965));
+        s.as('gold'); const steps = fine ? 8 : 4, e = 0.02 * (16 / n); for (let j = 0; j < steps; j++) { const [p, h] = curve(r * 1.015, high * 1.015, (j / steps) * 1.4), [q, g] = curve(r * 1.015, high * 1.015, ((j + 1) / steps) * 1.4); s.quad(at(w + e, y + h, p), at(w - e, y + h, p), at(w - e, y + g, q), at(w + e, y + g, q)); }
+      }
+      s.as('copper').lathe(Array.from({ length: fine ? 14 : 8 }, (_, j, l = fine ? 13 : 7) => { const [p, h] = curve(r, high, (j / l) * 1.42); return [p, y + h] as const; }), seg * 2, a, b);
+      const top = y + high; s.as('stone').lathe([[r * 0.24, top - high * 0.03], [r * 0.24, top], [r * 0.15, top], [r * 0.15, top + high * 0.2], [r * 0.21, top + high * 0.21], [r * 0.21, top + high * 0.24]], 12, a, b);
+      s.as('copper').lathe([[r * 0.18, top + high * 0.24], [r * 0.14, top + high * 0.32], [r * 0.04, top + high * 0.4]], 12, a, b).as('gold').lathe([[0.05, top + high * 0.39], [r * 0.045, top + high * 0.43], [0.05, top + high * 0.47]], 8, a, b);
+      const c = r * 0.012 + 0.05, h = top + high * 0.46; s.slab(c, c, h, h + high * 0.22, a, b).slab(r * 0.05 + 0.1, c, h + high * 0.12, h + high * 0.12 + c * 2, a, b);
     };
-    dome(16.5, 58, 21, x, z); for (const [e, f] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) dome(6, 51, 8, x + e * 33, z + f * 34);
+    cathedral(s, fine, x, z); dome(16.5, 58, 21, x, z, 16); for (const [e, f] of TOWERS) dome(6, 51, 8, x + e, z + f, 8);
     light(x, 66, z, 62, 0.16, 'white');
   }
   for (const [x, z] of TWINS) { // 70 m: a ring of columns around the tower that the data have, a drum, the dome and a figure in gold
@@ -50,7 +79,7 @@ export function far(fine: boolean): BufferGeometry {
 
 /** A look of its own without the fog of the streets: it gets paler towards the ground and lets the sky through. What is beyond the end of the picture is drawn nearer and smaller, which looks just the same. */
 export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): ShaderMaterial {
-  const mid = ([x, z]: readonly number[]) => `vec3( ${x.toFixed(1)}, 0.0, ${z.toFixed(1)} )`;
+  const TAU = '6.2831853', mid = ([x, z]: readonly number[]) => `vec3( ${x.toFixed(1)}, 0.0, ${z.toFixed(1)} )`;
   return d.add(new ShaderMaterial({
     uniforms: { uTime: s.uniforms.uTime, uEye: eye }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `attribute vec4 aLook; uniform vec3 uEye; flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP;
@@ -60,6 +89,39 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         vec4 p = modelViewMatrix * vec4( uEye + ( position - uEye ) * near, 1.0 ); if ( vLit.x > 0.5 ) p.xy += vP * vLit.y * near; gl_Position = projectionMatrix * p;
         if ( vLit.x > 0.5 ) gl_Position.z = gl_Position.w * ( 0.99999 - 0.00002 / vLit.y ); } // behind the towers, a small light before a big one, or one would cut a hole into the other`,
     fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime;
+      float dice( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+      // a line at every whole number, as wide as w, that gets paler instead of flickering far away
+      float seam( float x, float w ){ float d = abs( fract( x + 0.5 ) - 0.5 ), f = fwidth( x ); return ( 1.0 - smoothstep( w, w + max( f, 0.0001 ), d ) ) * ( 1.0 - smoothstep( 0.25, 0.6, f ) ); }
+      // what steel sees: the sky in teal, violet and embers, the lights of the city below
+      vec3 around( vec3 r ){
+        vec3 sky = mix( vec3( 0.34, 0.1, 0.42 ), vec3( 0.02, 0.05, 0.16 ), smoothstep( 0.0, 0.75, r.y ) ); sky = mix( sky, vec3( 0.03, 0.42, 0.52 ), 0.55 * smoothstep( 0.1, 0.9, - r.z ) ); sky += vec3( 0.75, 0.24, 0.08 ) * pow( max( 0.0, r.x ), 3.0 ) * ( 1.0 - smoothstep( 0.0, 0.5, abs( r.y ) ) );
+        vec2 g = floor( vec2( atan( r.z, r.x ) * 14.0, r.y * 12.0 ) ); float lights = step( 0.8, dice( g ) ) * ( 0.3 + 0.7 * dice( g + 4.0 ) );
+        return r.y > 0.0 ? sky : mix( sky * 0.7, vec3( 0.7, 0.34, 0.14 ) * lights + vec3( 0.1, 0.03, 0.12 ), smoothstep( 0.0, 0.25, - r.y ) ); }
+      vec3 tower( vec3 n ){
+        vec2 q = vAt.xz - vec2( ${TOWER.map((v) => v.toFixed(1)).join(', ')} ); float a = atan( q.y, q.x ) / ${TAU}, y = vAt.y; vec3 e = normalize( vRay ), sun = normalize( vec3( -0.7, 0.45, 0.5 ) );
+        float side = 0.5 + 0.5 * dot( n, sun ), rim = pow( max( 0.0, 1.0 + dot( n, e ) ), 3.0 );
+        if ( vKind == 0 ) { // concrete, poured ring by ring, with hatches, streaks of rain and light that climbs in four grooves
+          float streak = dice( vec2( floor( a * 160.0 ), 3.0 ) ), pour = dice( vec2( floor( y / 5.0 ), 9.0 ) ); vec3 c = vec3( 0.12, 0.12, 0.17 ) * ( 0.2 + 0.95 * side ) * ( 0.86 + 0.12 * pour + 0.1 * streak );
+          c *= 1.0 - 0.5 * seam( y / 5.0, 0.018 ) - 0.28 * seam( a * 16.0, 0.02 );
+          c += vec3( 0.55, 0.14, 0.5 ) * exp( - y / 26.0 ) * ( 0.35 + side ) + vec3( 0.03, 0.17, 0.25 ) * exp( - max( 0.0, 198.0 - y ) / 22.0 ) + vec3( 0.08, 0.1, 0.24 ) * rim;
+          vec2 w = vec2( fract( a * 8.0 + 0.25 ) - 0.5, fract( y / 10.0 ) - 0.5 ); float open = step( abs( w.x ), 0.055 ) * step( abs( w.y ), 0.075 ) * step( 12.0, y );
+          c = mix( c, vec3( 1.0, 0.62, 0.28 ) * ( 0.25 + 1.1 * step( 0.35, dice( floor( vec2( a * 8.0 + 0.25, y / 10.0 ) ) ) ) ), open );
+          float groove = abs( fract( a * 4.0 ) - 0.5 ) * ( 2.0 * 3.1416 / 4.0 ) * length( q ), run = pow( max( 0.0, fract( y / 66.0 - uTime * 0.3 ) ), 7.0 ), thin = max( 0.16, fwidth( groove ) );
+          return c + vec3( 0.03, 0.62, 1.0 ) * ( ( 1.0 - smoothstep( thin, thin * 1.8, groove ) ) * ( 0.32 + 2.1 * run ) + 0.3 * run * exp( - groove * 0.9 ) ); }
+        if ( vKind == 4 ) { // the ball: pyramids of steel, each with four faces that all look somewhere else
+          float up = asin( clamp( ( y - 216.0 ) / 16.0, -1.0, 1.0 ) ), rows = 30.0, row = floor( up / 3.1416 * rows ), count = max( 6.0, floor( 60.0 * cos( ( row + 0.5 ) / rows * 3.1416 ) ) ); vec2 f = fract( vec2( a * count, up / 3.1416 * rows ) ) - 0.5;
+          vec3 east = normalize( vec3( - q.y, 0.0001, q.x ) ), high = cross( n, east ); high *= sign( high.y + 0.0001 ); float far = smoothstep( 0.25, 0.8, fwidth( a * count ) + fwidth( up * 9.55 ) );
+          vec2 tilt = abs( f.x ) > abs( f.y ) ? vec2( sign( f.x ), 0.0 ) : vec2( 0.0, sign( f.y ) ); vec3 k = normalize( n + ( east * tilt.x + high * tilt.y ) * 0.3 * ( 1.0 - far ) ), r = reflect( e, k );
+          float own = dice( vec2( floor( a * count ), row ) ), edge = max( abs( f.x ), abs( f.y ) ); vec3 c = around( r ) * ( 0.75 + 0.35 * own ) + vec3( 0.1, 0.11, 0.15 ) * side + vec3( 0.9, 0.85, 1.0 ) * pow( max( 0.0, dot( r, sun ) ), 22.0 ) * 1.3;
+          c *= 1.0 - 0.45 * smoothstep( 0.44, 0.5, edge ) * ( 1.0 - far ); c += vec3( 0.02, 0.5, 0.8 ) * 0.7 * step( 0.965, dice( vec2( floor( a * count ) + 7.0, row + floor( uTime * 0.6 + own * 9.0 ) ) ) ) * ( 1.0 - smoothstep( 0.1, 0.42, edge ) );
+          return c * 0.8 + vec3( 0.1, 0.3, 0.45 ) * rim + vec3( 1.0, 0.55, 0.2 ) * 0.14 * exp( - abs( y - 215.0 ) / 3.0 ); }
+        if ( vKind == 5 ) { // panes, and behind them people who eat and look: the upper floor turns once in half an hour
+          float turn = y > 215.5 ? a - uTime / 1800.0 : a, n1 = turn * 72.0, cell = floor( n1 ); float glow = 0.55 + 0.6 * dice( vec2( cell, y > 215.5 ? 1.0 : 2.0 ) ), h = y > 215.5 ? ( y - 216.4 ) / 2.8 : ( y - 211.6 ) / 3.0;
+          float guest = ( 1.0 - smoothstep( 0.1, 0.16, abs( fract( n1 * 1.5 ) - 0.5 ) ) ) * step( h, 0.42 + 0.14 * dice( vec2( floor( n1 * 1.5 ), 5.0 ) ) ) * step( 0.55, dice( vec2( floor( n1 * 1.5 ), 6.0 ) ) );
+          return mix( vec3( 0.75, 0.36, 0.1 ), vec3( 0.8, 0.5, 0.24 ), h ) * glow * vLit.z * ( 1.0 - 0.8 * guest ) * ( 1.0 - 0.85 * seam( n1, 0.05 ) ) + around( reflect( e, n ) ) * 0.25; }
+        if ( vKind == 6 ) { float chase = pow( max( 0.0, fract( a * 2.0 - uTime * 0.14 ) ), 5.0 ); return mix( vec3( 0.02, 0.55, 1.0 ), vec3( 0.85, 0.12, 0.9 ), 0.5 + 0.5 * sin( a * ${TAU} + uTime * 0.4 ) ) * vLit.z * ( 0.45 + 1.5 * chase ); }
+        if ( vKind == 2 ) { vec3 c = mix( vec3( 0.62, 0.04, 0.05 ), vec3( 0.6, 0.58, 0.64 ), step( 0.5, fract( y / 19.0 ) ) ) * ( 0.22 + 0.7 * side ); c *= 1.0 - 0.4 * seam( y / 2.4, 0.04 ) - 0.25 * seam( a * 8.0, 0.05 ); return c + vec3( 0.5, 0.04, 0.05 ) * rim; }
+        return vec3( 0.15, 0.155, 0.2 ) * ( 0.2 + 0.8 * side ) * ( 1.0 - 0.3 * seam( y / 1.2, 0.05 ) ) + around( reflect( e, n ) ) * 0.35 + vec3( 0.05, 0.3, 0.45 ) * rim; }
       void main(){
         vec3 n = normalize( vN ); float r = length( vP ), beat = 0.5 + 0.5 * sin( uTime * 2.6 + vAt.y * 0.02 );
         if ( vLit.x > 0.5 ) { // a light: only adds
@@ -69,12 +131,22 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         vec3 c = vec3( 0.075, 0.07, 0.16 ) * side + vec3( 0.2, 0.05, 0.22 ) * up * side;
         if ( vKind == 0 && gate ) c = c * 0.4 + vec3( 0.75, 0.4, 0.15 ) * side * exp( - mod( vAt.y - 20.0, 11.0 ) / 9.0 ) * ( vAt.y < 20.0 ? 0.12 : 0.8 );
         else if ( vKind == 0 && vAt.x < 1800.0 ) c = c * 0.6 + vec3( 0.3, 0.19, 0.1 ) * side * exp( - max( 0.0, vAt.y - ( vAt.x < 1200.0 ? 24.0 : 42.0 ) ) / 20.0 );
-        else if ( vKind == 2 ) c = mix( vec3( 0.62, 0.05, 0.06 ), vec3( 0.55, 0.52, 0.58 ), step( 0.5, fract( vAt.y / 19.0 ) ) ) * ( 0.3 + 0.5 * side );
-        else if ( vKind == 3 ) c = vec3( 0.02, 0.13, 0.14 ) * ( 0.2 + side * side ) + vec3( 0.0, 0.2, 0.28 ) * pow( max( 1.0 - abs( n.x ), 0.0 ), 3.0 );
-        else if ( vKind == 4 ) c = vec3( 0.2, 0.2, 0.32 ) * ( 0.25 + side ) + vec3( 0.35, 0.1, 0.4 ) * max( 0.0, - n.y ) + 0.25 * pow( max( 0.0, dot( n, normalize( vec3( -0.7, 0.55, 0.45 ) ) ) ), 12.0 );
+        if ( vKind == 0 && vAt.x > 1200.0 ) { // sandstone: blocks laid in courses, dark where the rain does not wash it and below the cornices
+          float row = floor( vAt.y / 0.9 ), way = dot( vAt.xz, vec2( - n.z, n.x ) ) / 1.7 + row * 0.5, soot = dice( vec2( floor( way * 0.31 ), floor( vAt.y / 7.0 ) ) );
+          float under = ( 1.0 - smoothstep( 0.0, 3.4, 18.5 - vAt.y ) ) * step( vAt.y, 18.5 ) + ( 1.0 - smoothstep( 0.0, 5.0, 36.2 - vAt.y ) ) * step( vAt.y, 36.2 ) * step( 19.6, vAt.y );
+          c = vec3( 0.13, 0.105, 0.125 ) * ( 0.14 + 0.8 * side * side ) * ( 0.8 + 0.22 * dice( vec2( floor( way ), row ) ) + 0.12 * soot ) * ( 1.0 - 0.3 * max( seam( vAt.y / 0.9, 0.025 ), seam( way, 0.014 ) ) ) * ( 1.0 - 0.55 * under ) + vec3( 0.17, 0.09, 0.04 ) * side * ( vAt.y > 41.0 ? exp( ( 41.0 - vAt.y ) / 7.0 ) : vAt.y > 19.0 ? 0.9 * exp( ( 19.0 - vAt.y ) / 6.0 ) : 1.1 * exp( - max( 0.0, vAt.y ) / 6.0 ) ) + vec3( 0.03, 0.09, 0.15 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
+        else if ( vKind == 3 ) { // old copper: sheets with seams, streaks where the rain runs down
+          float sheet = floor( vAt.y / 1.6 ), streak = dice( floor( vec2( atan( n.z, n.x ) * 22.0, 1.0 ) ) ), spot = dice( vec2( floor( atan( n.z, n.x ) * 9.0 ), sheet ) );
+          c = mix( vec3( 0.05, 0.2, 0.17 ), vec3( 0.12, 0.33, 0.27 ), 0.6 * streak + 0.4 * spot ) * ( 0.16 + 0.75 * side * side ) * ( 1.0 - 0.35 * seam( vAt.y / 1.6, 0.03 ) ) + around( reflect( normalize( vRay ), n ) ) * 0.09 + vec3( 0.04, 0.16, 0.24 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
+        else if ( vKind == 8 && vAt.x > 1200.0 ) c = vec3( 0.17, 0.14, 0.15 ) * ( 0.2 + 0.8 * side );
+        else if ( vKind == 5 && vAt.x > 1200.0 ) { // leaded glass: small panes in deep colours, brighter in the middle where the light hangs
+          float way = dot( vAt.xz, vec2( - n.z, n.x ) ); vec2 pane = floor( vec2( way / 0.42, vAt.y / 0.55 ) ); float hue = dice( pane ), lit = 0.35 + 0.65 * dice( floor( vAt.xz * 0.4 ) );
+          vec3 glass = hue > 0.86 ? vec3( 0.1, 0.32, 0.75 ) : hue > 0.76 ? vec3( 0.7, 0.1, 0.12 ) : hue > 0.68 ? vec3( 0.1, 0.5, 0.35 ) : vec3( 1.0, 0.5, 0.17 );
+          c = glass * vLit.z * lit * ( 0.5 + 0.6 * dice( pane + 3.0 ) ) * ( 1.0 - 0.75 * max( seam( way / 0.42, 0.05 ), seam( vAt.y / 0.55, 0.05 ) ) ) * ( 1.0 - 0.8 * seam( vAt.y / 3.3, 0.03 ) ); }
         else if ( vKind == 5 ) c = vec3( 1.0, 0.56, 0.2 ) * vLit.z;
         else if ( vKind == 6 ) c = vec3( 0.02, 0.62, 1.0 ) * vLit.z;
-        else if ( vKind == 7 ) c = vec3( 1.0, 0.56, 0.12 ) * ( 0.5 + 1.1 * side );
+        else if ( vKind == 7 ) c = vec3( 1.0, 0.56, 0.12 ) * ( vAt.x > 1200.0 && vAt.x < 1800.0 ? 0.12 + 0.6 * side * side : 0.5 + 1.1 * side );
+        if ( vAt.x > 1800.0 ) c = tower( n );
         float seen = 0.94 - 0.94 * exp( - max( 0.0, vAt.y ) / ( gate ? 14.0 : 45.0 ) ); if ( vAt.x > 0.0 ) seen = max( seen, 1.0 - smoothstep( 300.0, 1000.0, length( vRay ) ) ); gl_FragColor = vec4( c * seen, seen ); }`,
   }));
 }
