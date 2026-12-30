@@ -46,8 +46,9 @@ export class RideFx implements Layer {
         attribute vec4 iFrom, iMove, iHue, iMore; uniform float uClock, uCalm, fogDensity;
         varying vec2 vUv; varying vec3 vHue, vAt; varying float vLife, vClear, vLit; flat varying float vKind, vSeed;
         void main() {
+          // an empty place holds -99 everywhere, its life too: only t >= life leaves it out, t / life would be below 1
           float t = uClock - iFrom.w, life = iMove.w, k = t / life; vKind = iMore.x; vSeed = iMore.y; vUv = position.xy; vHue = iHue.rgb; vLife = k; vLit = 1.0;
-          if ( t < 0.0 || k >= 1.0 || uCalm > 0.5 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
+          if ( t < 0.0 || t >= life || uCalm > 0.5 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
           float drag = vKind == 0.0 ? 0.9 : vKind == 1.0 ? 2.6 : vKind == 2.0 ? 3.4 : 1.7, gone = ( 1.0 - exp( - drag * t ) ) / drag; vec3 p = iFrom.xyz + iMove.xyz * gone, v = iMove.xyz * exp( - drag * t );
           if ( vKind == 0.0 ) { float fall = 9.0 * t * t * 0.5; p.y -= fall; v.y -= 9.0 * t; float under = iMore.z - p.y; if ( under > 0.0 ) { p.y = iMore.z + min( under * 0.35, 0.3 ); v.y = abs( v.y ) * 0.4; } }
           else if ( vKind == 1.0 ) p.y = max( iMore.z + 0.05, p.y - 2.2 * t * t );

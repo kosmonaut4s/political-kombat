@@ -35,6 +35,11 @@ describe('shader maths is defined on every graphics driver', () => {
     expect(all.length).toBeGreaterThan(20);
     expect(all.filter((c) => !guarded(c.list[0])).map((c) => c.at)).toEqual([]);
   });
+  it('an empty place among the bits of a ride is never drawn: it holds -99 everywhere, also as its life', () => {
+    const rule = /if \( t < 0\.0 \|\| (.+?) \|\| uCalm > 0\.5 \) \{/.exec(readFileSync('src/world/view/city/RideFx.ts', 'utf8'))?.[1], gone = new Function('t', 'life', `return ${rule}`) as (t: number, life: number) => boolean;
+    for (const clock of [0, 60, 2999]) expect(gone(clock + 99, -99)).toBe(true);
+    expect(gone(1, 2)).toBe(false); expect(gone(2, 2)).toBe(true);
+  });
   it('smoothstep() has a lower edge below the upper edge', () => {
     const all = [...calls('smoothstep')].filter((c) => c.list.length === 3 && !c.list.slice(0, 2).some((e) => Number.isNaN(Number(e))));
     expect(all.length).toBeGreaterThan(40);
