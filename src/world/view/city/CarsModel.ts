@@ -22,7 +22,7 @@ export function own(all: Map<string, BufferGeometry>, name: string): BufferGeome
   const g = new BufferGeometry(), { position: p, normal, color, _info: info } = from.attributes, n = p.count, at = new Float32Array(n * 3), up = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { at.set([p.getX(i) / 1000, p.getY(i) / 1000, p.getZ(i) / 1000], i * 3); up.set([normal.getX(i), normal.getY(i), normal.getZ(i)], i * 3); }
   g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(up, 3)); g.index = from.index!.clone();
-  if (info) { const f = new Float32Array(n * 4); for (let i = 0; i < n; i++) f.set([info.getX(i), 0, info.getX(i) === PART.window ? at[i * 3 + 2] : info.getZ(i) / 65535, info.getW(i) / 65535], i * 4); g.setAttribute('aInfo', new BufferAttribute(f, 4)); }
+  if (info) { const f = new Float32Array(n * 4); for (let i = 0; i < n; i++) f.set([info.getX(i), /* shade and wheel, see tools/cars/shade.py */ info.getX(i) === PART.skin ? info.getY(i) : 0, info.getX(i) === PART.window ? at[i * 3 + 2] : info.getZ(i) / 65535, info.getW(i) / 65535], i * 4); g.setAttribute('aInfo', new BufferAttribute(f, 4)); }
   if (color) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([color.getX(i) + 0.02, color.getY(i) + 0.022, color.getZ(i) + 0.03], i * 3); g.setAttribute('color', new BufferAttribute(c, 3)); g.setAttribute('aGlow', new BufferAttribute(new Float32Array(n), 1)); }
   return g;
 }

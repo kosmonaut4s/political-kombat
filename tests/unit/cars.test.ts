@@ -8,6 +8,7 @@ import type { Plan } from '@/world/city/source';
 import { CHUNK, type Chunk, chunkOf } from '@/world/core/chunk';
 import { CAR, crown, packPosts, postsOf, unpackPosts } from '@/world/view/city/CarsPosts';
 import { avoid, KEEP, POST, type Roads, survey, toMemorial, type Track } from '@/world/view/city/CarsRoads';
+import { PART, WHEELS } from '@/world/view/city/CarsShape';
 import { KIND, MODELS, type Pose, Traffic } from '@/world/view/city/CarsTraffic';
 
 const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(DIR + file))).buffer;
@@ -68,7 +69,7 @@ describe('the traffic', () => {
     expect(b.at).toEqual(a.at); expect(b.track).toEqual(a.track); expect(b.speed).toEqual(a.speed);
   });
   it('flows for minutes: nobody touches anybody, waits for ever or drives too fast, and buses only go where they fit', () => {
-    const traffic = new Traffic(roads, 900), pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }), at = Array.from({ length: 900 }, pose);
+    const traffic = new Traffic(roads, 900), pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0, steer: 0, spin: 0 }), at = Array.from({ length: 900 }, pose);
     for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]);
     let touched = 0, looked = 0, moved = 0;
     for (let s = 0; s < 240 * 30; s++) {
@@ -90,4 +91,12 @@ describe('the traffic', () => {
     }
     expect(touched / looked).toBeLessThan(0.002); expect((moved / looked) * 3.6).toBeGreaterThan(17); expect(Math.max(...traffic.wait)).toBeLessThan(200);
   }, 60_000);
+  it('brings its shade and its wheels along in the file of the models', () => {
+    const b = readFileSync('public/assets/cars/cars.glb'), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)) as { nodes: { name: string; mesh: number }[]; meshes: { primitives: { attributes: Record<string, number> }[] }[]; accessors: { bufferView: number; count: number; byteOffset?: number }[]; bufferViews: { byteOffset?: number }[] };
+    for (const [name, kind] of Object.entries(KIND)) {
+      const node = j.nodes.find((o) => o.name === `${name}.near`)!, a = j.accessors[j.meshes[node.mesh].primitives[0].attributes._INFO], from = 28 + n + (j.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0); let sum = 0, skin = 0, wheels = 0;
+      for (let i = 0; i < a.count; i++) { const o = from + i * 8; if (b.readUInt16LE(o) !== PART.skin) continue; const v = b.readUInt16LE(o + 2); skin++; sum += v % 256; if (v > 255) wheels++; }
+      expect(sum / skin, name).toBeGreaterThan(120); expect(sum / skin, name).toBeLessThan(250); expect(wheels > 50, name).toBe(WHEELS[kind][2] > 0);
+    }
+  });
 });

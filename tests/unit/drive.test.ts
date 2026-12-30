@@ -66,4 +66,17 @@ describe('how the vehicles drive', () => {
     run(2, GAS); expect(b.speed).toBeCloseTo(q.speed, 0); expect(b.roll).toBeCloseTo(0, 2); expect(b.burn).toBeLessThan(0.05); run(1.4, { ...GAS, turbo: true }); expect(b.burn).toBeGreaterThan(0.6);
     run(0.7, { ...GAS, right: 1 }); expect(b.roll).toBeGreaterThan(0.2); expect(b.wheel).toBeGreaterThan(0.1); run(0.4, { ...IDLE, gas: -1 }); expect(b.brake).toBeGreaterThan(0.5); expect(b.pitch).toBeLessThan(-0.03);
   });
+  it('changes up one step after the other, does not hunt to and fro, and comes back to the first', () => {
+    const at = createMover(125, 0, 5), q = still(), g = road(), seen: number[] = []; for (let i = 0; i < 6 * 60; i++) { drive('car-racer', at, q, { ...GAS, gas: i < 240 ? 1 : -1 }, g); if (q.speed > 0 && seen.at(-1) !== q.gear) seen.push(q.gear); expect(q.revs).toBeGreaterThanOrEqual(0); expect(q.revs).toBeLessThanOrEqual(1); }
+    const top = Math.max(...seen); expect(top).toBeGreaterThan(2); expect(seen.slice(0, top)).toEqual(Array.from({ length: top }, (_, i) => i + 1)); expect(seen.at(-1)).toBeLessThan(top);
+  });
+  it('has less hold in a bend for whoever brakes hard', () => { const turn = (gas: number) => { const at = { ...createMover(125, 0, 20), vz: 18 }; go('car-sedan', 0.35, { ...IDLE, gas, right: 1 }, undefined, at); return Math.abs(at.heading); }; expect(turn(-1)).toBeLessThan(turn(0.5)); });
+  it('hangs in springs: they give way on landing, swing back and settle', () => {
+    const b = new Bearing('car-sedan'), g = road(), at = { x: 125, y: 2, z: 40, heading: 0 }; let low = 0, high = 0; for (let i = 0; i < 240; i++) { at.y = Math.max(0, 2 - 9 * (i / 60) ** 2); b.update(1 / 60, at, g); low = Math.min(low, b.rise); if (i > 40) high = Math.max(high, b.rise); }
+    expect(low).toBeLessThan(-0.05); expect(high).toBeGreaterThan(0.005); expect(Math.abs(b.rise)).toBeLessThan(0.004);
+  });
+  it('is bent on the side of the blow and not by its own brakes, and mends itself', () => {
+    const b = new Bearing('car-sedan'), g = road([box(0, 60, 250, 62, 6)]), at = createMover(125, 0, 20), q = still(), run = (s: number, w: Wants) => { for (let i = 0; i < s * 60; i++) { drive('car-sedan', at, q, w, g); b.update(1 / 60, at, g); } };
+    run(1, GAS); run(1, { ...IDLE, gas: -1 }); expect(Math.hypot(b.hurtX, b.hurtZ)).toBe(0); run(5, GAS); expect(b.hurtZ).toBeGreaterThan(0.15); expect(Math.abs(b.hurtX)).toBeLessThan(0.1); const was = b.hurtZ; run(20, IDLE); expect(b.hurtZ).toBeLessThan(was * 0.5);
+  });
 });

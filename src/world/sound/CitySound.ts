@@ -67,7 +67,7 @@ export interface CitySoundOptions {
   /** the flying taxis, the own one first */
   cabs?(): readonly Cab[];
   /** what the player rides, and how fast */
-  ride?(): { kind: Ride; speed: number; /** the turbo */ burn?: boolean; /** metres a second sideways */ slide?: number } | null;
+  ride?(): { kind: Ride; speed: number; /** the turbo */ burn?: boolean; /** metres a second sideways */ slide?: number; /** how high it turns within its gear, 0 to 1; none without gears */ revs?: number } | null;
   /** the little helpers that can be seen */
   robots?(): readonly Body[];
   /** Trams and boats. Without it there are none. */
@@ -156,7 +156,7 @@ export class CitySound {
     if (this.starting > 0 && this.shot(desk, 'start', { gain: busy * 0.5, rate: r.kind === 'moto' ? 0.75 : 1.1, first: true })) this.starting = 0;
     const k = Math.min(1, Math.max(0, r.speed / DRIVES[r.kind].turbo)), before = this.speed / DRIVES[r.kind].turbo, push = (r.speed - this.speed) / s; this.speed = r.speed;
     // it flies like a taxi, only smaller
-    const hover = r.kind === 'hover' || isCar(r.kind), deep = r.kind === 'car-bus' ? 0.45 : r.kind === 'car-racer' ? 0.95 : r.kind === 'car-retro' ? 1.05 : isCar(r.kind) && DRIVES[r.kind].high > 2 ? 0.55 : hover ? 0.75 : 0.55; this.want(hover ? 'taxi' : r.kind as Exclude<KerbRide, 'hover'>, busy * (0.35 + 0.4 * k + (push > 1 ? 0.15 : 0) + (r.burn ? 0.2 : 0)), undefined, deep + 0.95 * k + (r.burn ? 0.25 : 0), true);
+    const hover = r.kind === 'hover' || isCar(r.kind), deep = r.kind === 'car-bus' ? 0.45 : r.kind === 'car-racer' ? 0.95 : r.kind === 'car-retro' ? 1.05 : isCar(r.kind) && DRIVES[r.kind].high > 2 ? 0.55 : hover ? 0.75 : 0.55; this.want(hover ? 'taxi' : r.kind as Exclude<KerbRide, 'hover'>, busy * (0.35 + 0.4 * k + (push > 1 ? 0.15 : 0) + (r.burn ? 0.2 : 0)), undefined, deep + (r.revs === undefined ? 0.95 * k : 0.55 * k + 0.5 * r.revs) + (r.burn ? 0.25 : 0), true);
     if ((r.slide ?? 0) > 3 && this.brakes <= 0 && this.shot(desk, 'brake', { gain: busy * Math.min(0.6, (r.slide ?? 0) * 0.07), rate: between(0.8, 0.95) })) this.brakes = 0.9;
     if (!hover) this.want('tyres', busy * 0.7 * k, undefined, 0.8 + 0.4 * k, true);
     if (push < -HARD && before > 0.12 && this.brakes <= 0 && this.shot(desk, 'brake', { gain: busy * (0.25 + 0.4 * before), rate: between(0.95, 1.06) })) this.brakes = 1.6;
@@ -335,7 +335,7 @@ export class CitySound {
     if (!cut || !this.room(desk, first)) { if (id in this.wait) this.wait[id as Rare] = SOON; return false; }
     const { ctx } = desk, t = ctx.currentTime, begin = t + wait, seconds = Math.min(short ?? Infinity, cut.seconds / rate);
     const src = ctx.createBufferSource(), gain = ctx.createGain(), side = ctx.createStereoPanner(), shot: Shot = { src, gain, first };
-    src.buffer = cut.buffer; src.playbackRate.value = rate; gain.gain.value = level; side.pan.value = pan;
+    src.buffer = cut.buffer; src.playbackRate.value = rate; gain.gain.value = level; side.pan.value = Math.max(-1, Math.min(1, pan));
     if (to !== pan) { const car = id === 'car' || id === 'bus', by = begin + (car ? PASS / rate : seconds / 2), half = car ? SWING : seconds / 2; side.pan.setValueAtTime(pan, Math.max(t, by - half)); side.pan.linearRampToValueAtTime(to, by + half); }
     if (short) gain.gain.setTargetAtTime(0, begin + seconds - 0.5, 0.14);
     src.connect(gain).connect(side).connect(own || id === 'stepWet' ? this.street! : this.stand!);

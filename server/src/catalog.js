@@ -43,6 +43,15 @@ export const priceRange = (item) => [Math.max(2, Math.ceil(item.price / 5)), ite
 /** 5 %, at least 1. In whole numbers, so that nothing is lost or made by rounding. */
 export const feeOf = (price) => Math.max(1, Math.floor(price / 20));
 
+/** An arena belongs to whoever pays `price` for `days`; in the last `early` days, or later, the owner may pay again. Of every `fee` the owner gets `share`: from the same visitor `each` times a day, and at most `cap` a day. */
+export const ARENA = { price: 800, days: 7, early: 2, fee: 10, share: 8, each: 3, cap: 240 };
+/** The same as in src/world/city/arenas.ts. The name is German, the client translates it. */
+export const ARENAS = [
+  { id: 'plenum', name: 'Plenum im Freien' }, { id: 'kolonnade', name: 'Kolonnade der Zuschüsse' }, { id: 'sparpaket', name: 'Das Sparpaket' }, { id: 'aktenregen', name: 'Aktenregen' },
+  { id: 'schwebezeit', name: 'Schwebezeit' }, { id: 'umspannwerk', name: 'Umspannwerk 36' }, { id: 'gleis-null', name: 'Gleis 0' }, { id: 'rampenlicht', name: 'Rampenlicht' },
+  { id: 'gegenwind', name: 'Gegenwind' }, { id: 'ladepark', name: 'Ladepark Energiewende' },
+];
+
 /** Copied from MEMORIAL (src/world/city/format.ts), WAR_MEMORIAL, WAR_PLAN.quiet and STILL (src/world/city/places.ts): memorials and churches. */
 const MEMORIAL = { x0: -200, z0: 485, x1: 70, z1: 645, r: 60 };
 const STILL = [
