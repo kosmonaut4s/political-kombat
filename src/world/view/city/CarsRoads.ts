@@ -153,7 +153,8 @@ function lanes(map: Picture, p: readonly number[], first: boolean, last: boolean
     for (let i = a; i <= b; i++) { const [dx, dz] = heading(p, i, 2); o.push(p[i * 2] - dz * calm[i], p[i * 2 + 1] + dx * calm[i]); }
     return { p: soften(even(o, STEP), 6), rank, wide: usual };
   });
-  return made.some((l) => blocked(map, l.p)) ? [] : made;
+  // on a short street everything that could be measured may lie where the crossings are
+  return made.some((l) => Number.isNaN(l.p[0]) || blocked(map, l.p)) ? [] : made;
 }
 const blocked = (map: Picture, p: readonly number[]) => { const q = even(p, 1); for (let i = 0; i < q.length; i += 2) if (map.at(q[i], q[i + 1]) === HOUSE) return true; return false; };
 

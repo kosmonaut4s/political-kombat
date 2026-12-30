@@ -50,7 +50,7 @@ describe('a stored piece of the city', () => {
   it('is refused when it is something else', () => { expect(() => unpack(new TextEncoder().encode('<!doctype html><html></html>').buffer as ArrayBuffer)).toThrow('Teil der Welt'); });
   it('lies there under the name that the list has for it, and nothing else does', () => {
     expect(readdirSync(DIR).sort()).toEqual([...Object.values(list.chunks), list.far, list.map, 'manifest.json'].sort());
-    expect(chunks.size).toBe(126);
+    expect(chunks.size).toBe(168);
   });
   it('fits together with its neighbours', () => {
     for (const c of chunks.values()) {

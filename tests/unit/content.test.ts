@@ -122,7 +122,7 @@ describe('assets', () => {
     // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
     expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
     // the city is only loaded by whoever goes there, piece by piece around the player
-    expect(size(files.filter(cityAsset))).toBeLessThan(22);
+    expect(size(files.filter(cityAsset))).toBeLessThan(27);
     // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another
     expect(size(files.filter(carAsset))).toBeLessThan(3.8);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA

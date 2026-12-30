@@ -51,6 +51,8 @@ export const SIGHTS: Readonly<Record<string, { spot: Spot; scene: CityScene }>> 
   rathaus: { spot: { x: 1950, y: 2.05, z: 40, yaw: 0.75 + Math.PI, tilt: 0 }, scene: upwards('Das Rote Rathaus. Hier wird Berlin verwaltet, und Berlin lässt sich das seit Jahren nicht anmerken.') },
   alexanderplatz: { spot: { x: 2325, y: 2.16, z: -300, yaw: -2.2 + Math.PI, tilt: 0 }, scene: upwards('Der Alexanderplatz. Er wird umgebaut, seit es ihn gibt, und ist damit planmäßig im Verzug.') },
   checkpoint: { spot: { x: 762, y: 0.752, z: 1285, yaw: 0.1 + Math.PI, tilt: 0 }, scene: upwards('Checkpoint Charlie. Früher brauchte man hier einen Stempel, heute reicht ein Selfie. Den Stempel gibt es um die Ecke.') },
+  'hallesches-tor': { spot: { x: 838, y: 2.864, z: 2345, yaw: -0.54 + Math.PI, tilt: 0 }, scene: upwards('Das Hallesche Tor. Ein Tor steht hier seit über hundertfünfzig Jahren nicht mehr. Es ist trotzdem jeden Tag zu.') },
+  oranienplatz: { spot: { x: 2440, y: 1.134, z: 1961, yaw: 2.64 + Math.PI, tilt: 0 }, scene: upwards('Der Oranienplatz, Herz von Kreuzberg. Hier wurde schon gegen alles demonstriert, einmal sogar aus Versehen dafür.') },
   // eye to eye with the bear, and then what it stands in
   potsdamer: { spot: { x: -165, y: 1.38, z: 1040, yaw: Math.atan2(-165 - BEAR.x, 1040 - BEAR.z), tilt: 0 }, scene: {
     text: ['Einst der verkehrsreichste Platz Europas, heute mit Bär. Er ist achtzig Meter hoch und sucht noch eine Wohnung.'],

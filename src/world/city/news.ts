@@ -7,7 +7,7 @@ export const NEWS: readonly News[] = [
   {
     version: '0.18.0', title: 'Berlin wird größer',
     points: [
-      'Berlin reicht jetzt bis zum Alexanderplatz und zum Checkpoint Charlie. Karte und Minikarte sind mitgewachsen.',
+      'Berlin reicht jetzt bis zum Alexanderplatz und nach Kreuzberg, über den Landwehrkanal zum Halleschen Tor und zum Oranienplatz. Karte und Minikarte sind mitgewachsen.',
       'Zwölf neue Läden: Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel.',
       'Aufträge: Roboter und Passanten brauchen Deine Hilfe. Eilpost, Amtsrallye, Unterschriften und Fundbüro bringen Credits.',
       'Bürgeramt: Mit N oder dem Knopf 🏛️ einkaufen, handeln, eigene Aufträge ausschreiben und sehen, was die Stadt diese Woche schafft.',
@@ -23,6 +23,9 @@ export const NEWS: readonly News[] = [
       { id: 'nikolai', x: 1935, z: 300, heading: 0, title: 'Nikolaiviertel', text: 'Enge Gassen: Kommt man überall durch? An der Kirche bleibt es ruhig.' },
       { id: 'checkpoint', x: 758, z: 1285, heading: 0.1, title: 'Checkpoint Charlie', text: 'Neues Viertel im Süden: Kreuzung, Läden und Verkehr ansehen.' },
       { id: 'topographie', x: 235, z: 1316, heading: 0.6, title: 'Topographie des Terrors', text: 'Ein Gedenkort: Ist es dort wirklich ruhig, ohne Neon und Musik?' },
+      { id: 'hallesches-tor', x: 836, z: 2338, heading: -0.54, title: 'Hallesches Tor', text: 'Kreuzberg: Fährt der Verkehr unter der Hochbahn durch, und kommt man ans Wasser?' },
+      { id: 'oranienplatz', x: 2440, z: 1961, heading: 2.64, title: 'Oranienplatz', text: 'Der grüne Platz in Kreuzberg: Häuser, Läden und Passanten ansehen.' },
+      { id: 'juedisches-museum', x: 1046, z: 1880, heading: 0.5, title: 'Jüdisches Museum Berlin', text: 'Ein ruhiger Ort: Bleibt es rund um das Museum ohne Neon und Musik?' },
       { id: 'konzerthaus', x: 935, z: 625, heading: -1.57, title: 'Konzerthaus', text: 'Auf dem Konzerthaus regnet es Akten. Bei den beiden Domen bleibt es ruhig.' },
       { id: 'zeughaus', x: 1229, z: 205, heading: 3.14, title: 'Zeughaus', text: 'Lichtshow auf der Fassade gegenüber: goldene Risse im Stein.' },
       { id: 'tram', x: 1910, z: -175, heading: -2.9, title: 'Straßenbahn', text: 'Ring ohne Ende: An der Haltestelle warten, bis die Bahn kommt. Weicht man ihr richtig aus?' },

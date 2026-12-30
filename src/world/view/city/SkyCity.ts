@@ -13,10 +13,10 @@ const LOW = -5, HIGH = 80;
 /** Streets and water that go on behind the border: a point, a direction, half of the width that stays free. */
 const OPEN: readonly (readonly [number, number, number, number, number])[] = [
   [-1000, 378, 1, -0.08, 46], [-1000, 1430, 0.98, -0.2, 40], [430, -500, 0.09, 1, 13], [-20, -500, 0.12, 1, 14], [615, -500, 0.09, 1, 12], [1296, -500, 0.09, 1, 11], [1621, -500, -0.51, 0.86, 12], [2098, -500, 0.42, -0.91, 12], [2265, -500, 0.58, -0.81, 18],
-  // in the south the canal, Wilhelmstraße, Friedrichstraße, Lindenstraße and Moritzplatz
-  [-363, 1750, 0.62, 0.78, 45], [298, 1750, 0.6, 0.8, 13], [560, 1750, 0.27, 0.96, 13], [790, 1750, 0.07, 1, 13], [1099, 1750, 0.45, -0.89, 13], [2130, 1750, -0.2, 0.98, 28],
-  // in the east Alexanderstraße, Stralauer Straße, the Spree and Köpenicker Straße
-  [2500, -180, 0.57, -0.82, 24], [2500, 409, 1, 0.01, 16], [2500, 528, 1, 0.1, 58], [2500, 931, 0.92, 0.38, 14],
+  // in the south Möckernstraße, Mehringdamm, Zossener Straße, the canal, Prinzenstraße and Admiralstraße; in the west Potsdamer Straße and Bülowstraße
+  [10, 2500, -0.07, 1, 13], [658, 2500, 0.14, 0.99, 20], [1057, 2500, -0.19, 0.98, 13], [1493, 2500, 0.985, 0.175, 45], [1753, 2500, -0.44, 0.9, 14], [2489, 2500, -0.39, 0.92, 13], [-1000, 1872, -0.48, 0.88, 18], [-1000, 2396, -0.95, -0.31, 20],
+  // in the east Alexanderstraße, Stralauer Straße, the Spree, Köpenicker Straße, Oranienplatz and Skalitzer Straße
+  [2500, -180, 0.57, -0.82, 24], [2500, 409, 1, 0.01, 16], [2500, 528, 1, 0.1, 58], [2500, 931, 0.92, 0.38, 14], [2500, 1925, 0.82, 0.57, 20], [2500, 2302, 0.98, -0.18, 24],
 ];
 const free = (x: number, z: number, more: number) => OPEN.every(([ax, az, dx, dz, w]) => Math.abs((x - ax) * dz - (z - az) * dx) > (w + more) * Math.hypot(dx, dz));
 
@@ -52,7 +52,7 @@ class Walls {
 
 /** Places with towers: middle, spread, number and heights. What is planned today stands there by then. */
 const TOWERS: readonly (readonly [number, number, number, number, number, number])[] = [
-  [3000, -480, 260, 15, 110, 250], [-560, -1160, 330, 20, 80, 215], [420, -1120, 280, 12, 70, 150], [-330, 2280, 280, 18, 90, 225], [860, 2180, 330, 14, 70, 170], [-2300, 1250, 260, 17, 120, 260], [-1750, -520, 300, 10, 60, 130],
+  [3000, -480, 260, 15, 110, 250], [-560, -1160, 330, 20, 80, 215], [420, -1120, 280, 12, 70, 150], [-330, 3030, 280, 18, 90, 225], [860, 2930, 330, 14, 70, 170], [-2300, 1250, 260, 17, 120, 260], [-1750, -520, 300, 10, 60, 130],
 ];
 const DARK: Look = [0, 0, -1, 0.3];
 

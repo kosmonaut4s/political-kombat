@@ -26,8 +26,8 @@ export function unpack(data: ArrayBuffer): { info: unknown; arrays: Arrays } {
   return { info, arrays: Object.fromEntries(Object.entries(list).map(([name, [type, at, n]]) => [name, new TYPES[type](data, start + at, n)])) };
 }
 
-/** What was surveyed and can be walked on: from the Tiergarten to Alexanderplatz, and in the south to Checkpoint Charlie. */
-export const AREA = { x0: -1000, z0: -500, x1: 2500, z1: 1750 } as const;
+/** What was surveyed and can be walked on: from the Tiergarten to Alexanderplatz, and in the south over the Landwehr Canal to Hallesches Tor and Oranienplatz. */
+export const AREA = { x0: -1000, z0: -500, x1: 2500, z1: 2500 } as const;
 /** Metres above the sea that count as y = 0. */
 export const LEVEL = 34;
 /** Corners of buildings and of what somebody runs into are stored in steps of 2 cm from the middle of their chunk, because they reach far beyond it. */

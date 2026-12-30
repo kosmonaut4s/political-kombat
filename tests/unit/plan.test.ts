@@ -87,7 +87,7 @@ it('has every famous place inside the plan, in English too, and the memorials wi
     expect(m.x > area.x0 && m.x < area.x1 && m.z > area.z0 && m.z < area.z1, m.id).toBe(true);
     expect(translate(m.text, 'en'), m.id).not.toBe(m.text); expect(m.icon).toMatch(/^M/);
   }
-  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial', 'bebelplatz', 'wache', 'topographie']);
+  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial', 'bebelplatz', 'wache', 'topographie', 'anhalter', 'juedisches-museum']);
 });
 
 describe('the opponents on the large map', () => {

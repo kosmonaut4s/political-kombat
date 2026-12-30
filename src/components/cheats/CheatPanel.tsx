@@ -57,7 +57,7 @@ function Panel({ session, onStyle, children }: Props) {
 
   const me = fight?.me ?? 0, own = !session || session.config.players[me].id === STORY_HERO, live = fight?.phase === 'fight', training = !!session?.config.rules.training;
   const on = c.god || c.energy || c.damage > 1 || c.slow || c.fly || c.leap || c.speed > 1 || !!fight?.foe;
-  if (!open) return <button ref={button} type="button" className="cheat-open" data-on={on || undefined} aria-label={t('Admin-Cheats öffnen')} aria-keyshortcuts="^" onClick={() => c.set({ open: true })} data-testid="cheats-open">{!session && device === 'gamepad' && <kbd className="key">LB / L1</kbd>}Admin</button>;
+  if (!open) return <button ref={button} type="button" className="cheat-open" data-world={!session || undefined} data-on={on || undefined} aria-label={t('Admin-Cheats öffnen')} aria-keyshortcuts="^" onClick={() => c.set({ open: true })} data-testid="cheats-open">{!session && device === 'gamepad' && <kbd className="key">LB / L1</kbd>}Admin</button>;
   const flip = (name: string, value: boolean, set: () => void) => <button type="button" aria-pressed={value} onClick={set}>{t(name)}</button>;
   return (
     <section ref={box} className="cheats" data-modal="" aria-label={t('Admin-Cheats')} data-testid="cheats">

@@ -31,11 +31,12 @@ export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 3
 export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** Roofs of the official data in whose place we have models of our own: the middle of each. */
 export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
-/** Churches and two more memorials: nobody shines, advertises, is loud or fights within `r` metres. The New Guard House, the memorial of the burning of the books, both domes and their churches, St. Hedwig, Friedrichswerder and the cathedral; then the exhibition on the terror of the National Socialists with the rest of the wall, the place where Peter Fechter died, the memorial in Rosenstraße, and the churches in the east and the south. */
+/** Churches and two more memorials: nobody shines, advertises, is loud or fights within `r` metres. The New Guard House, the memorial of the burning of the books, both domes and their churches, St. Hedwig, Friedrichswerder and the cathedral; then the exhibition on the terror of the National Socialists with the rest of the wall, the place where Peter Fechter died, the memorial in Rosenstraße, and the churches in the east and the south; last Anhalter Bahnhof, the Jewish Museum, the place of the synagogue in Lindenstraße, and the churches south of them. */
 export const STILL: readonly { x: number; z: number; r: number }[] = [
   { x: 1132, z: 152, r: 44 }, { x: 1020, z: 300, r: 30 }, { x: 893, z: 533, r: 38 }, { x: 911, z: 718, r: 38 }, { x: 1082, z: 386, r: 34 }, { x: 1261, z: 375, r: 36 }, { x: 1505, z: 26, r: 75 },
   { x: 331, z: 1386, r: 140 }, { x: 1234, z: 1309, r: 30 }, { x: 1668, z: -275, r: 34 },
   { x: 1931, z: -130, r: 50 }, { x: 1942, z: 286, r: 42 }, { x: 2315, z: 270, r: 36 }, { x: 2293, z: 114, r: 38 }, { x: 56, z: 1545, r: 30 }, { x: 1070, z: 1721, r: 26 }, { x: 1836, z: 1677, r: 34 }, { x: 2424, z: 1657, r: 32 }, { x: 2460, z: 1402, r: 30 },
+  { x: 187, z: 1652, r: 42 }, { x: 1070, z: 1915, r: 78 }, { x: 1272, z: 1555, r: 36 }, { x: 413, z: 1766, r: 30 }, { x: 1846, z: 2091, r: 32 }, { x: -901, z: 2458, r: 38 }, { x: 1135, z: 2553, r: 60 },
 ];
 /** Metres to the nearest of them, less than 0 inside. */
 export const toStill = (x: number, z: number): number => STILL.reduce((d, s) => Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r), Infinity);
@@ -58,6 +59,10 @@ export const BOARDS: readonly { id: string; x: number; z: number; turn: number; 
   { id: 'alexanderplatz', x: 2322, z: -302, turn: 0.94, title: 'Alexanderplatz', text: 'Seit 1805 nach Zar Alexander I. benannt. Hier verabreden sich alle, die sich danach trotzdem nicht finden.' },
   { id: 'checkpoint', x: 762.6, z: 1285, turn: -Math.PI / 2, title: 'Checkpoint Charlie', text: 'Von 1961 bis 1990 Grenzübergang zwischen Ost und West. Heute kontrolliert hier nur noch die Schlange vor dem Souvenirladen.' },
   { id: 'topographie', calm: true, x: 235, z: 1319, turn: Math.PI, title: 'Topographie des Terrors', text: 'Hier standen zwischen 1933 und 1945 die Zentralen der Geheimen Staatspolizei und der SS, von 1939 an auch das Reichssicherheitshauptamt. Eine Ausstellung dokumentiert ihre Verbrechen.' },
+  { id: 'anhalter', calm: true, x: 172, z: 1659, turn: -2.5, title: 'Anhalter Bahnhof', text: 'Einst einer der größten Bahnhöfe Berlins. Ab 1942 wurden von hier mehr als 9.600 jüdische Berlinerinnen und Berliner nach Theresienstadt deportiert.' },
+  { id: 'juedisches-museum', calm: true, x: 1049, z: 1879, turn: -1.15, title: 'Jüdisches Museum Berlin', text: 'Eröffnet 2001, entworfen von Daniel Libeskind. Das Museum erzählt die Geschichte und Gegenwart jüdischen Lebens in Deutschland.' },
+  { id: 'hallesches-tor', x: 825, z: 2341, turn: Math.PI / 2, title: 'Hallesches Tor', text: 'Seit 1902 fährt hier die Hochbahn. Sie heißt U-Bahn, fährt oben und hält das bis heute für völlig normal.' },
+  { id: 'oranienplatz', x: 2447, z: 1946, turn: -0.5, title: 'Oranienplatz', text: 'Früher lag hier ein Kanal. 1926 wurde er zugeschüttet, weil er stank. Seitdem sucht man in Berlin nach anderen Ursachen.' },
 ];
 /** Half the width and depth of a board, and its height. */
 export const BOARD = { w: 0.42, d: 0.08, h: 2.15 };
@@ -72,7 +77,7 @@ const box = (p: Place, w: number, d: number, a: number, b: number, base: number,
 const post = (p: Place, r: number, a: number, b: number, base: number, top: number, thin?: boolean) => shape(p, Array.from({ length: 8 }, (_, i) => [a + r * Math.cos((i + 0.5) * Math.PI / 4), b + r * Math.sin((i + 0.5) * Math.PI / 4)] as const), base, top, thin);
 
 /** Things of the city that are not in the official data, exactly where the picture has them. */
-const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, Y + BOARD.h));
+const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, Y + 2 + BOARD.h)); // the ground at Hallesches Tor is the highest
 {
   const { across, row, plinth, column, wall, y: [, low, under, top], steps, house, roofs, under: eaves, ridge, small, posts } = GATE_PLAN;
   for (const a of across) {

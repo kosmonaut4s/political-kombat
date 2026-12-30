@@ -90,7 +90,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
 
   return (
     <div ref={box} className="map" role="dialog" aria-modal="true" aria-label={t('Karte')} tabIndex={-1} data-testid="world-map" data-ready={!!atlas}>
-      <canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin-Mitte, Norden ist oben')} />
+      <canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin, Norden ist oben')} />
       {atlas ? <>
         <div ref={people} className="map-places">{rivals.map((r) => <span key={r.id} className="map-rival" data-rival={r.id} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></span>)}</div>
         <div ref={places} className="map-places">
@@ -114,7 +114,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
       </> : <p className="map-wait title" role="status">{t('Die Karte wird geladen')}</p>}
       <div className="map-shade" />
 
-      <header className="map-head"><p className="label">{t('Berlin-Mitte')}</p><h2 className="title">{where ?? t('Karte')}</h2></header>
+      <header className="map-head"><p className="label">Berlin</p><h2 className="title">{where ?? t('Karte')}</h2></header>
       <button type="button" className="icon-btn map-close" data-sound="back" data-testid="map-close" aria-label={t('Schließen')} onClick={onClose}><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 5 19 19 M19 5 5 19" /></svg></button>
 
       {fare && <section className="map-card" data-testid="map-fare" aria-live="polite">
