@@ -53,7 +53,7 @@ test('Berlin: a car of the traffic is stopped, driven and left, and somebody els
 });
 
 interface Bones { getObjectByName(n: string): Bones | undefined; updateWorldMatrix(up: boolean, down: boolean): void; matrixWorld: { elements: number[]; clone(): Bones['matrixWorld']; invert(): Bones['matrixWorld'] }; visible: boolean }
-interface Seen { __world: { extras: { transport?: unknown; all?: Map<number, { walker: { view: { group: Bones & { parent: Bones } } } | null; post: { held: { sat: { hip: { x: number; y: number; z: number } } } | null } | null }> }[]; view: { cars: { cabins: { all: { used: boolean; root: Bones }[] } } } } }
+interface Seen { __world: { extras: { transport?: unknown; all?: Map<number, { stood: object | null; walker: { view: { group: Bones & { parent: Bones } } } | null; post: { held: { sat: { hip: { x: number; y: number; z: number } } } | null } | null }> }[]; view: { cars: { cabins: { all: { used: boolean; root: Bones }[] } } } } }
 test('Berlin: whoever drives past sits in the car for the others as well, all the way', async ({ page }) => {
   test.setTimeout(90_000 * SLOW);
   const kit = await serve();
@@ -65,10 +65,12 @@ test('Berlin: whoever drives past sits in the car for the others as well, all th
     const began = Date.now(), drives = setInterval(() => { const a = (Date.now() - began) / 1000 * 0.8; boris.say({ t: 'at', at: [306 + Math.sin(a) * 9, y, 283 - Math.cos(a) * 9, Math.atan2(Math.cos(a), Math.sin(a)), 7.2, 1, 11] }); }, 100);
     try {
       const off = () => page.evaluate(() => new Promise<number | null>((yes) => {
-        const { __world: w } = window as unknown as Seen; let n = 0, worst = 0;
+        const { __world: w } = window as unknown as Seen; let n = 0, worst = 0, faded = 0;
         const look = () => {
           const o = [...w.extras.find((e) => e.transport)!.all!.values()][0], root = w.view.cars.cabins.all.find((c) => c.used)?.root, hip = o?.post?.held?.sat.hip, body = o?.walker?.view.group;
-          const bone = body?.getObjectByName('pelvis'); if (!root || !hip || !body?.parent.visible || !bone) { yes(null); return; }
+          const bone = body?.getObjectByName('pelvis'); if (!hip || !body?.parent.visible || !bone) { yes(null); return; }
+          // it comes by right in front of the camera and fades there, and its inside with it: that picture says nothing
+          if (!root) { if (++faded > 20) yes(null); else requestAnimationFrame(look); return; }
           bone.updateWorldMatrix(true, false); root.updateWorldMatrix(true, false);
           const m = root.matrixWorld.clone().invert().elements, p = bone.matrixWorld.elements, at = [0, 1, 2].map((i) => m[i] * p[12] + m[i + 4] * p[13] + m[i + 8] * p[14] + m[i + 12]);
           worst = Math.max(worst, Math.hypot(at[0] - hip.x, at[1] - hip.y, at[2] - hip.z)); if (++n < 20) requestAnimationFrame(look); else yes(worst);
@@ -91,10 +93,11 @@ test('Berlin: the others see how somebody opens the door, gets in, and gets out 
     // on foot beside a sedan that looks along z, then in it, then on the way out: standing still and not on the ground
     let at: number[] = [304.4, y, 285.8, 0, 0, 1]; const tells = setInterval(() => boris.say({ t: 'at', at }), 100);
     try {
+      // whoever has not been shown on foot yet is taken for somebody who drives already
       // written down in every picture: a door is open for a second only, and somebody who asks from outside may miss it
       await page.evaluate(() => {
         const all: string[] = ((window as unknown as { __seen: string[] }).__seen = []), look = () => { const o = [...(window as unknown as Seen).__world.extras.find((e) => e.transport)!.all!.values()][0], held = o?.post?.held as unknown as { door: number; climb: { k: number; out: boolean } | null } | null | undefined;
-        const now = !o?.walker ? 'nobody' : !held ? 'on foot' : !held.climb ? `sits ${held.door}` : `${held.climb.out ? 'out' : 'in'}${held.door > 0.5 ? ' with an open door' : ''}`; if (all.at(-1) !== now) all.push(now); requestAnimationFrame(look); };
+        const now = !o?.stood ? 'nobody' : !held ? 'on foot' : !held.climb ? `sits ${held.door}` : `${held.climb.out ? 'out' : 'in'}${held.door > 0.5 ? ' with an open door' : ''}`; if (all.at(-1) !== now) all.push(now); requestAnimationFrame(look); };
         look();
       });
       let from = 0; const until = async (what: string) => { await expect.poll(async () => { const all = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen), i = all.indexOf(what, from); if (i >= 0) from = i; return i >= 0 ? what : all.slice(from).join(' > '); }, { timeout: 25_000 * SLOW }).toBe(what); };
