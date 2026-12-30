@@ -38,8 +38,10 @@ export const NEWS: readonly News[] = [
       'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
       'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
       'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Der Dom hat eine Fassade aus Sandstein mit Portal und bunten Bogenfenstern, und seine Kuppeln stehen da, wo sie hingehören.',
+      'Richtig am Steuer: In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe.',
     ],
     places: [
+      { id: 'am-steuer', x: 300, z: 283, heading: 1.6, title: 'Am Steuer sitzen', text: 'Ein Auto anhalten, einsteigen und mit V nach innen schauen: Sitzen Hände, Füße und Blick richtig?' },
       { id: 'fernsehturm-neu', x: 2000, z: -60, heading: 2.44, title: 'Fernsehturm, neu gebaut', text: 'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?' },
       { id: 'dom-neu', x: 1440, z: 60, heading: 2.07, title: 'Kuppeln am Dom', text: 'Sitzen alle fünf Kuppeln richtig auf dem Haus?' },
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },

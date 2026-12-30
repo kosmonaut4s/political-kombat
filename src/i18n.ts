@@ -2652,4 +2652,7 @@ const EN: Record<string, string> = {
   'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?': 'Look up: do ball, shaft and rings of light impress?',
   'Kuppeln am Dom': 'Domes of the cathedral',
   'Sitzen alle fünf Kuppeln richtig auf dem Haus?': 'Do all five domes sit on the building properly?',
+  'Richtig am Steuer: In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe.': 'Properly at the wheel: in all ten cars and on scooter, bike, motorbike and hover bike your figure now really sits, hands on the wheel and feet on the pedals. From inside there are a dashboard, speedometer, gear lever, mirror and a clear view. Other players see exactly the same.',
+  'Am Steuer sitzen': 'Sitting at the wheel',
+  'Ein Auto anhalten, einsteigen und mit V nach innen schauen: Sitzen Hände, Füße und Blick richtig?': 'Stop a car, get in and press V to look from inside: do hands, feet and view sit right?',
 };

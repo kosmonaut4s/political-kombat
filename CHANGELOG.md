@@ -2,6 +2,7 @@
 
 ## 0.18.0 – in Arbeit
 
+* **Richtig am Steuer:** In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe
 * **Fernsehturm und Dom:** Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Der Dom hat eine Fassade aus Sandstein mit Portal und bunten Bogenfenstern, und seine Kuppeln stehen da, wo sie hingehören. Vorher hingen die vier Ecktürme des Doms neben dem Gebäude in der Luft
 * Admin: Credits für das eigene Profil, in Berlin unter Admin, Welt und auf der Admin-Seite. Jede Gabe steht im Kassenbuch.
 * Behoben: Eine Figur, deren Bewegung einmal nicht berechnet werden konnte, blieb danach für immer stehen und hielt das Bild auf. Sie fängt sich jetzt mit dem nächsten Bild.
