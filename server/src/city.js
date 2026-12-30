@@ -2,7 +2,7 @@
 // how a fight ends. More people than one city holds are spread over several of them, see Cities.
 import { EGGS } from './catalog.js';
 
-import { looseOf, SKIES } from './validate.js';
+import { hasSeat, looseOf, SKIES } from './validate.js';
 
 /** The game does not read a list with more. */
 export const MAX_CITY = 20;
@@ -22,12 +22,16 @@ const EGG_REACH = 6, EGG_SOON = 500;
 /** The same for boats and trams: at most (the game reads no longer list), and metres from which one gets into a boat that lies at the bank, or leaves one. Kind of a tram; seconds after which the city begins anew, and after which a tram is back in its timetable (view/city/RidesPlan.ts of the game). */
 export const MAX_HULLS = 20, HULL_REACH = 30, TRAM = 2, SHIP = 5, ROUND = 3584, RETURNS = 300;
 
+/** Metres a second up to which one can get into the car of somebody else, and metres from it that a passenger is seen at most: the car is shown to them a moment late. */
+const WITH_SPEED = 3, WITH_REACH = 80;
+
 export class City {
   constructor(max = MAX_CITY, name = 'B1') {
     this.max = max; this.name = name;
     this.all = new Map(); // playerId -> { id, name, look, build, at, moved, asked: { key, until, look }, profile, hides }
     this.next = 1;
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
+    this.mates = new Map(); // playerId -> { by: playerId of the driver, ride: the car it was }
     this.eggs = new Map(); // id -> { at: when it began, n: how often it has }
     this.hulls = new Map(); // kind and number -> { home: [kind, number], at: [x, y, z, turn] | null, by, since }; for a tram the turn is the second of the city in which it was left
   }
@@ -87,6 +91,25 @@ export class City {
     for (const [key, h] of this.hulls) if (!h.by && (h.home[0] === TRAM || h.home[0] === SHIP) && now - h.since > RETURNS * 1000) this.hulls.delete(key);
     return { t: 'hulls', all: [...this.hulls.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) };
   }
+  /** Somebody gets into the seat beside the driver with the public number `of`, or out of it (null). False when nothing has changed. */
+  ride(playerId, of) {
+    if (of === null) return this.mates.delete(playerId);
+    const me = this.all.get(playerId), [by, host] = [...this.all].find(([, p]) => p.id === of) ?? [], taken = [...this.mates].some(([key, m]) => key === playerId || key === by || m.by === by || m.by === playerId);
+    if (!me?.at || !host?.at || host === me || taken || me.at[6] || !hasSeat(host.at[6]) || host.at[4] > WITH_SPEED || this.hid(me, host) || this.hid(host, me)) return false;
+    if (Math.hypot(me.at[0] - host.at[0], me.at[1] - host.at[1], me.at[2] - host.at[2]) > TAKE_REACH || [...this.kerb.values(), ...this.hulls.values()].some((k) => k.by === playerId)) return false;
+    this.mates.set(playerId, { by, ride: host.at[6] }); return true;
+  }
+  /** Ends every ride whose driver or passenger is gone, has got out or drives something else. True when the others have to hear of it. */
+  parted() {
+    const before = this.mates.size;
+    for (const [key, { by, ride }] of this.mates) {
+      const me = this.all.get(key), host = this.all.get(by);
+      if (!me || !host || host.at[6] !== ride || me.at[6] || this.hid(me, host) || this.hid(host, me) || Math.hypot(me.at[0] - host.at[0], me.at[2] - host.at[2]) > WITH_REACH) this.mates.delete(key);
+    }
+    return this.mates.size !== before;
+  }
+  /** Who rides along with whom, by their public numbers. */
+  riding() { return { t: 'with', all: [...this.mates].map(([key, { by }]) => [this.all.get(key)?.id, this.all.get(by)?.id]).filter(([a, b]) => a && b) }; }
   parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
 
   /** Somebody sets off an odd thing in the street. False when they are not there or it is still at it. */
@@ -142,10 +165,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along; an older one would close the line. */
   people(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */
