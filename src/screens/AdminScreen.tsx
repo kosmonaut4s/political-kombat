@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
 import { IdeaBox } from '@/components/world-places/IdeaBox';
 import { ArenaBox } from '@/components/office/ArenaBox';
+import { CreditBox } from '@/components/office/CreditBox';
 import { ReportBox } from '@/components/office/ReportBox';
 import { useT } from '@/hooks/useT';
 import { toLocal, toUtc } from '@/services/localTime';
@@ -103,6 +104,7 @@ export function AdminScreen() {
               {lost(status) && <p className="mt-3 border-l-2 border-signal pl-3 text-signal" role="alert">{t(status?.storage === 'failed' ? 'Der Datenträger des Servers ist voll oder nicht beschreibbar. Was seitdem geändert wurde, geht beim nächsten Neustart verloren.' : 'Der Server hat keinen Speicherordner (DATA_DIR). Nachrichten, Antworten und Einstellungen gehen beim nächsten Neustart verloren.')}</p>}
             </div>
             <div hidden={part !== 'overview'}><div className="sheet p-5">
+              <div className="mb-4"><CreditBox /></div>
               <h2 className="title text-2xl">{t('Statistik')}</h2>
               {fresh > 0 && <button type="button" className="btn btn-red mt-3" onClick={() => { setOnly('new'); setPart('feedback'); }}>{t('Neues Feedback: {n}', { n: fresh })}</button>}
               {stats ? (

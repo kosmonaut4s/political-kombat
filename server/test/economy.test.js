@@ -204,3 +204,12 @@ it('says so when there is no disk, and keeps away from what is not its own', asy
   const s = await start(t), a = await s.join('Anna'); assert.equal((await a.get('/market/nothing')).status, 404); assert.equal((await s.ask('GET', '/admin/ledger', a.token)).status, 401); assert.deepEqual((await s.ask('GET', '/admin/ledger', 'admin')).wrong, []);
   const l = await s.ask('GET', '/admin/ledger?nick=anna', 'admin'); assert.equal(l.account.balance, 100); assert.equal(l.list[0].kind, 'start'); assert.equal((await s.ask('GET', '/admin/ledger?nick=Niemand', 'admin')).status, 404);
 });
+
+it('the admin gives credits to a player, once for each key and written down', async (t) => {
+  const s = await start(t), a = await s.join('Anna'), give = (body, who = 'admin') => s.ask('PUT', '/admin/credits', who, { nick: 'anna', amount: 1000, key: 'gift-0001-abc', ...body });
+  assert.equal((await give({}, a.token)).status, 401); assert.equal(a.credits(), 100);
+  assert.equal((await give({})).credits, 1100); assert.equal((await give({})).credits, 1100); assert.equal(a.credits(), 1100);
+  for (const amount of [0, -5, 1.5, 100_001, '1000', null]) assert.equal((await give({ amount, key: 'gift-0002-abc' })).status, 400);
+  assert.equal((await give({ nick: 'Niemand' })).status, 404); assert.equal((await give({ key: undefined })).status, 400);
+  assert.equal((await a.get('/wallet/history')).list[0].kind, 'admin'); assert.equal(a.credits(), 1100); s.right();
+});

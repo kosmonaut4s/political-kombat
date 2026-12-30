@@ -2,6 +2,7 @@
 
 ## 0.18.0 – in Arbeit
 
+* Admin: Credits für das eigene Profil, in Berlin unter Admin, Welt und auf der Admin-Seite. Jede Gabe steht im Kassenbuch.
 * Behoben: Eine Figur, deren Bewegung einmal nicht berechnet werden konnte, blieb danach für immer stehen und hielt das Bild auf. Sie fängt sich jetzt mit dem nächsten Bild.
 * Behoben: Riesige graue Dreiecke flackerten hinter der Stadt, je länger man spielte, desto größer. Es waren leere Plätze der Fahrzeug-Effekte, die als Zettel gezeichnet wurden.
 * **Zehn Arenen:** In jedem Viertel steht eine Kampfarena unter freiem Himmel mit eigenem Bühnenbild und eigener Regel: Lichtwände, die zurückwerfen, Heilung durch Treffer, eine Bühne, die schrumpft, fallende Akten, wenig Schwerkraft, Strom im Boden, 40 Sekunden bis zur Abfahrt, ein wandernder Lichtkegel, Böen und schnelle Energie. Je Arena warten fünf immer stärkere Gegner, jeder Sieg bringt eine Medaille. Credits gibt es je Arena einmal am Tag. Karte und Minikarte zeigen alle Arenen, die Navigation führt hin

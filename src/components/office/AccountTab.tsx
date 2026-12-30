@@ -7,7 +7,7 @@ import { Bar, type City, day, type Desk, hide, ReportForm, Row, SMALL, Stars } f
 
 /** What a line of the account is about, by the word before its colon. */
 export const KINDS: Readonly<Record<string, string>> = {
-  takeover: 'Aus Deinem Spielstand übernommen', start: 'Startgeld', win: 'Gewonnen', loss: 'Verloren', pay: 'Bezahlt', job: 'Job in der Stadt', shop: 'Amtsladen', market: 'Markt', fee: 'Gebühr des Markts', escrow: 'Belohnung zurückgelegt',
+  takeover: 'Aus Deinem Spielstand übernommen', start: 'Startgeld', admin: 'Vom Admin', win: 'Gewonnen', loss: 'Verloren', pay: 'Bezahlt', job: 'Job in der Stadt', shop: 'Amtsladen', market: 'Markt', fee: 'Gebühr des Markts', escrow: 'Belohnung zurückgelegt',
   mission: 'Auftrag erledigt', refund: 'Belohnung zurück', takedown: 'Vom Admin zurückgegeben', event: 'Woche', lease: 'Arena gekauft oder verlängert', arena: 'Anteil am Eintritt einer Arena', entry: 'Eintritt in eine Arena', closed: 'Geschlossen',
 };
 export const ABOUT: Readonly<Record<string, string>> = {

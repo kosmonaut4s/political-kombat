@@ -72,4 +72,5 @@ export const takeDown = (admin: string, what: 'mission' | 'offer' | 'arena', id:
 /** Without a login: who owns what is no secret. */
 export const readArenas = () => ask<ArenaList>('GET', '/arenas', '');
 export const readAccount = (admin: string, nick: string, before?: number) => ask<{ nick: string; account: { balance: number; gift: number; xp: number } | null; list: Entry[]; next: number | null }>('GET', `/admin/ledger?nick=${encodeURIComponent(nick)}${before ? `&before=${before}` : ''}`, admin);
+export const giveCredits = (admin: string, nick: string, amount: number, key: string) => ask<{ credits: number }>('PUT', '/admin/credits', admin, { nick, amount, key });
 export const checkLedger = (admin: string) => ask<{ wrong: unknown[] }>('GET', '/admin/ledger', admin);

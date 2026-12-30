@@ -2,13 +2,15 @@
 // Between reading the body and the answer nothing waits, so two requests can never get in between each other.
 import { TooLong, caller, cors, createLimiter, json, readBody } from './feedback.js';
 import { ITEMS, itemOf } from './catalog.js';
-import { Ledger, Refused, purse } from './ledger.js';
+import { BANK, Ledger, Refused, purse } from './ledger.js';
 import { Community, STATUSES } from './community.js';
 import { Economy } from './economy.js';
 import { Missions, TYPES } from './missions.js';
 import { Arenas } from './arenas.js';
 
-const PATHS = /^\/(?:wallet|jobs|shop|market|missions|events|community|arenas)(?:\/|$)|^\/admin\/(?:ledger|reports|missions|offers|arenas)(?:\/|$)/;
+/** Credits the admin gives at once, at most. */
+const GIFT_MOST = 100_000;
+const PATHS = /^\/(?:wallet|jobs|shop|market|missions|events|community|arenas)(?:\/|$)|^\/admin\/(?:credits|ledger|reports|missions|offers|arenas)(?:\/|$)/;
 const SWEEP_MS = 60_000, MAX_PAGE = 1000;
 /** Without a line to the city: nobody is anywhere. */
 const NOBODY = { at: () => null, who: () => null, refresh: () => {} };
@@ -118,6 +120,12 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
       if (part === 'missions' && id && req.method === 'DELETE') { ledger.tx(() => missions.takeDown(id, t)); say(); return; }
       if (part === 'offers' && id && req.method === 'DELETE') { ledger.tx(() => economy.withdraw(null, id, t)); say(); return; }
       if (part === 'arenas' && id && req.method === 'DELETE') { ledger.tx(() => arenas.free(id)); say(); return; }
+      if (at === 'PUT /admin/credits') {
+        const p = typeof b?.nick === 'string' ? profiles.byNick(b.nick.slice(0, 40)) : null;
+        if (!p) throw new Refused(404, 'player');
+        if (!Number.isSafeInteger(b.amount) || b.amount < 1 || b.amount > GIFT_MOST) throw new Refused(400, 'amount');
+        say(ledger.request(p.id, b.key, `${url} ${JSON.stringify(b)}`, t, () => { ledger.open(p, t); ledger.move(BANK, purse(p.id), b.amount, 'admin', t); return { credits: ledger.balance(purse(p.id)) }; })); return;
+      }
       if (at === 'GET /admin/ledger') {
         const nick = query.get('nick');
         if (nick === null) { say({ wrong: ledger.audit() }); return; }

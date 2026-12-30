@@ -2586,4 +2586,9 @@ const EN: Record<string, string> = {
   'Die Arena ist wieder frei. Zurückgezahlt wird nichts.': 'The arena is free again. Nothing is paid back.',
   '{n} Meter zu fahren': '{n} metres to drive',
   'Navigation im Fahrzeug: Wer fährt, wird auf der richtigen Straßenseite geführt, nicht falsch herum durch eine Einbahnstraße und nicht durch den Park. Beim Ein- und Aussteigen wechselt die Route von selbst.': 'Navigation for drivers: Whoever drives is led on the proper side of the road, not the wrong way down a one-way street and not through the park. The route changes by itself when you get in or out.',
+  '+{n} Credits.': '+{n} credits.',
+  'Credits für mich': 'Credits for me',
+  'ohne Profil': 'without a profile',
+  'Vom Admin': 'From the admin',
+  'Admin: Du kannst Dir selbst Credits geben, in Berlin unter Admin, Welt und auf der Admin-Seite.': 'Admin: You can give yourself credits, in Berlin under Admin, World and on the admin page.',
 };

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Choice } from '@/components/ui/fields';
 import { hudName, ROSTER } from '@/game/characters/roster';
 import { STORY } from '@/game/modes/story';
+import { CreditBox } from '@/components/office/CreditBox';
 import { IdeaBox, type Visit } from '@/components/world-places/IdeaBox';
 import { useT } from '@/hooks/useT';
 import { useCheats } from '@/store/cheats';
@@ -54,6 +55,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
       <div className="seg"><button type="button" aria-pressed={fly} onClick={() => set({ fly: !fly })}>{t('Fliegen')}</button><button type="button" aria-pressed={leap} onClick={() => set({ leap: !leap })}>{t('Supersprung')}</button><button type="button" onClick={() => useEnergy.getState().fill()}>{t('Energie auffüllen')}</button></div>
       <div className="seg items-center"><span className="label px-1 text-[0.86rem]" aria-hidden="true">{t('Tempo')}</span><Choice label="Tempo" value={speed} options={TEMPO} onChange={(v) => set({ speed: v })} /></div>
     </div>
+    <CreditBox />
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
     {/* Berlin opens with the end of the story. Whoever sets it back also gets the film of the arrival again, so that the whole way into the city can be tried once more. */}
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>

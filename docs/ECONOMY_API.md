@@ -180,7 +180,7 @@ Whoever hides somebody no longer gets their offers and missions, and in the city
 
 ## Admin
 
-With the token of `/admin/login`. These need no `key`: a second time changes nothing.
+With the token of `/admin/login`. Except for `/admin/credits` these need no `key`: a second time changes nothing.
 
 | Request | |
 | ------- | - |
@@ -188,6 +188,7 @@ With the token of `/admin/login`. These need no `key`: a second time changes not
 | `PUT /admin/reports/<id>` | `{ "status": "new" \| "doing" \| "done", "note": "…" }` |
 | `DELETE /admin/missions/<id>`, `DELETE /admin/offers/<id>` | takes it down, credits and thing go back |
 | `DELETE /admin/arenas/<id>` | the arena is free again, nothing is paid back |
+| `PUT /admin/credits` | `{ "nick", "amount": 1 to 100000, "key" }`: from the bank to a player, in the ledger as `admin`. The only one here that needs a `key`: the same one is booked once |
 | `GET /admin/ledger?nick=&before=` | account and history of a player |
 | `GET /admin/ledger` | `{ "wrong": [] }`: compares every account with the ledger; anything in it is a mistake of the server |
 

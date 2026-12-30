@@ -69,3 +69,13 @@ test('Berlin: somebody near is reported and hidden, and the admin sees it', asyn
   await page.getByTestId('admin-tab-reports').click(); await expect(page.getByTestId('report-item')).toContainText('Betrifft Carla, gemeldet von Anna'); await page.getByTestId('report-item').getByRole('button', { name: 'Konto ansehen' }).click(); await expect(page.getByTestId('admin-account')).toContainText('3100 Credits');
   await page.getByTestId('check-ledger').click(); await expect(page.getByTestId('reports')).toContainText('Das Kassenbuch stimmt.'); expect(errors).toEqual([]);
 });
+
+test('admin: gives credits to the own profile, on the admin page and in Berlin', async ({ page }) => {
+  test.slow();
+  const anna = await server.join('Anna'), errors = await server.lead(page, anna), had = await anna.credits();
+  await page.goto('./#/admin'); await page.locator('#admin-pw').fill(PASSWORD); await page.locator('#admin-pw').press('Enter');
+  const box = page.getByTestId('credit-box'); await expect(box).toContainText('Anna'); await box.locator('[data-credits="1000"]').click(); await expect(box).toContainText('+1000 Credits.'); await expect(box).toContainText(String(had + 1000)); expect(await anna.credits()).toBe(had + 1000);
+  await page.goto('./#/berlin'); await berlin(page); await page.getByTestId('cheats-open').click(); await page.getByTestId('cheats-tab-world').click();
+  await box.locator('[data-credits="100"]').click(); await expect(box).toContainText(String(had + 1100)); expect(await anna.credits()).toBe(had + 1100); await page.screenshot({ path: 'test-results/credits.png' });
+  expect(server.wrong()).toEqual([]); expect(errors).toEqual([]);
+});
