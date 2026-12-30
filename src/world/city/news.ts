@@ -19,6 +19,7 @@ export const NEWS: readonly News[] = [
       'Jedes Auto fahren: Unter ein Auto stellen, E drücken, einsteigen. Alle zehn Arten fahren sich anders, vom Rennwagen bis zum Linienbus, und bleiben für alle dort stehen, wo Du sie abstellst.',
       'Neue Fahrphysik: Gas, Bremse, Rückwärtsgang, Handbremse zum Driften und Turbo mit Umschalt. Dazu Leuchtspuren, Funken, Gischt, fliegende Formulare, Tacho, Dreck, Kratzer, Regentropfen und Aufkleber.',
       'Echter Lack: Alle Fahrzeuge spiegeln jetzt die Stadt um sie herum, mit Metallic-Lack, Klarlack, spiegelnden Scheiben, Regentropfen und Turbinenrädern. Auch Straßenbahn, Hochbahn, Boote und Schwebebike.',
+      'Echte Technik: Die Fahrzeuge hängen in Federn, nicken beim Bremsen, schalten durch die Gänge und lenken mit den Vorderrädern. Hinter den Scheiben sitzt jemand am Steuer. Bremsen glühen, Dellen bleiben eine Weile und flicken sich mit Licht selbst.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
       'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.',
       'Berlin wächst weiter, nach Norden und Westen: Hauptbahnhof, Charité, Neue Synagoge, Hackesche Höfe und Volksbühne, dazu Tiergarten, Siegessäule, Schloss Bellevue und Lützowplatz. Karte und Minikarte zeigen alles.',
@@ -26,6 +27,7 @@ export const NEWS: readonly News[] = [
     places: [
       { id: 'fahren', x: 300, z: 283, heading: 1.6, title: 'Auto anhalten', text: 'Unter ein fliegendes Auto stellen und E drücken. Fahren, driften, Turbo zünden: Wie fühlt es sich an?' },
       { id: 'lack', x: 1000, z: 300, heading: 1.5, title: 'Spiegelnder Lack', text: 'Auf ein Auto warten oder einsteigen und langsam an den Läden vorbeifahren: Spiegeln Lack und Scheiben die Straße schön genug?' },
+      { id: 'technik', x: 700, z: 500, heading: 1.5, title: 'Fahrzeuge mit Innenleben', text: 'Alle Fahrzeuge aus der Nähe ansehen: Innenraum, Lack und Schatten. Dann hart bremsen und einmal gegen eine Mauer fahren.' },
       { id: 'fernsehturm', x: 1985, z: -60, heading: 2.35, title: 'Fernsehturm', text: 'Steht jetzt wirklich da. Hinlaufen und nach oben sehen.' },
       { id: 'rathaus', x: 1950, z: 40, heading: 0.75, title: 'Rotes Rathaus', text: 'Neues Viertel: Fassade, Platz davor und Licht ansehen.' },
       { id: 'alexanderplatz', x: 2325, z: -300, heading: -2.2, title: 'Alexanderplatz', text: 'Neues Viertel: Passen Platz, Häuser und Verkehr?' },

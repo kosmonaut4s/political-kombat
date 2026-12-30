@@ -2309,4 +2309,8 @@ const EN: Record<string, string> = {
   'Echter Lack: Alle Fahrzeuge spiegeln jetzt die Stadt um sie herum, mit Metallic-Lack, Klarlack, spiegelnden Scheiben, Regentropfen und Turbinenrädern. Auch Straßenbahn, Hochbahn, Boote und Schwebebike.': 'Real paint: all vehicles now mirror the city around them, with metallic paint, clear coat, reflecting windows, raindrops and turbine wheels. Tram, elevated railway, boats and hoverbike too.',
   'Spiegelnder Lack': 'Reflecting paint',
   'Auf ein Auto warten oder einsteigen und langsam an den Läden vorbeifahren: Spiegeln Lack und Scheiben die Straße schön genug?': 'Wait for a car, or get in and drive slowly past the shops: do paint and windows mirror the street nicely enough?',
+  "Echte Technik: Die Fahrzeuge hängen in Federn, nicken beim Bremsen, schalten durch die Gänge und lenken mit den Vorderrädern. Hinter den Scheiben sitzt jemand am Steuer. Bremsen glühen, Dellen bleiben eine Weile und flicken sich mit Licht selbst.": "Real engineering: vehicles hang on springs, nod when braking, change gears and steer with their front wheels. Somebody sits at the wheel behind the glass. Brakes glow, dents stay for a while and mend themselves with light.",
+  "Fahrzeuge mit Innenleben": "Vehicles with an inside",
+  "Alle Fahrzeuge aus der Nähe ansehen: Innenraum, Lack und Schatten. Dann hart bremsen und einmal gegen eine Mauer fahren.": "Look at the vehicles from close up: inside, paint and shade. Then brake hard and drive into a wall once.",
+  "Gang und Drehzahl": "Gear and engine speed",
 };

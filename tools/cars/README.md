@@ -32,6 +32,9 @@ python tools/cars/sheet.py <roh> <arbeit>
 node tools/cars/build.mjs <roh> <arbeit>
 python tools/cars/sheet.py <roh> <arbeit> rides
 node tools/cars/build.mjs <roh> <arbeit> rides
+blender --background --factory-startup --python tools/cars/shade.py -- public/assets/cars/cars.glb public/assets/cars/rides.glb
 ```
+
+`shade.py` kommt immer zuletzt: es rechnet für jede Ecke aus, wie viel Himmel sie sieht, und merkt an, was zu einem Rad gehört. Beides steht in einer freien Zahl, die Dateien bleiben gleich groß.
 
 `python tools/cars/ways.py [Ordner für Bilder]` (braucht dazu SciPy) sucht aus den Weltstücken die Wege der Boote und den Ring der Straßenbahn und gibt aus, was in `src/world/city/ways.ts` steht. `tests/unit/rides.test.ts` prüft sie.

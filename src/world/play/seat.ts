@@ -20,6 +20,6 @@ export type Moving = { do: 'take'; kind: Ride; x: number; z: number } | { do: 'l
 /** A taxi in the air; `solid` is how much of it is there. */
 export interface Cab { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; /** how far its parts have come from the robot */ morph: number }
 /** A car that somebody drives, or that stands somewhere; `car` is its number in the traffic and says which colours it has. `burn`: the turbo, 0 to 1. */
-export interface Driven { kind: CarRide; car: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; brake: number; turn: number; burn: number }
+export interface Driven { kind: CarRide; car: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; brake: number; turn: number; burn: number; /** how its wheels turn, how it hangs in its springs and what is bent; nothing of it while it only stands */ b?: Bearing }
 /** Where one of them stands, and which way it looks. */
 export interface Place { kind: Seat; x: number; y: number; z: number; turn: number }

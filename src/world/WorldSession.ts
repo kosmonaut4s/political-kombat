@@ -177,7 +177,7 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel } = this; return wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side) } : null; } });
+    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel } = this; return wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.view, this.sound], this.view.sight[gr.quality.id]);
@@ -283,7 +283,7 @@ export class WorldSession {
     this.mover.vx = this.mover.vz = 0; this.trace.reset(); return true;
   }
   /** what the player drives just now, for the dials: metres a second, the tank of the turbo, whether it drifts */
-  get dials(): { kind: Ride; speed: number; tank: number; burns: boolean; drifts: boolean; car: number } | null { const { wheel: w } = this; return w && !w.comes ? { kind: w.kind, speed: Math.abs(w.q.speed), tank: w.q.tank, burns: w.q.burns, drifts: this.mover.grounded && Math.abs(w.q.side) > 1.6, car: w.car } : null; }
+  get dials(): { kind: Ride; speed: number; tank: number; burns: boolean; drifts: boolean; car: number; gear: number; revs: number } | null { const { wheel: w } = this; return w && !w.comes ? { kind: w.kind, speed: Math.abs(w.q.speed), tank: w.q.tank, burns: w.q.burns, drifts: this.mover.grounded && Math.abs(w.q.side) > 1.6, car: w.car, gear: w.q.gear, revs: w.q.revs } : null; }
   /** The player sits inside of something, where nobody sees them. */
   get inside(): boolean { return !!this.wheel && isCar(this.wheel.kind) && !this.wheel.comes; }
   /** Gets up or off; what was ridden stays there, unless it would stand at a place of silence. */
@@ -431,9 +431,9 @@ export class WorldSession {
     if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);
     if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
     if (this.mime && ((this.mime.t += dt) > this.mime.seconds || speed > 0.25 || !m.grounded || this.seat || this.brawl?.active)) this.mime = null;
-    const w = this.wheel, on = w && !w.comes ? w : null; on?.b.update(dt, { x, z, heading }, ground);
+    const w = this.wheel, on = w && !w.comes ? w : null; on?.b.update(dt, { x, y, z, heading }, ground);
     walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed: on ? speed : this.seat ? 0 : speed, rise: m.vy, grounded: m.grounded || !!on, hurry: this.hurries, ...(on && { lean: on.b }) }, camera.body && !this.aboard && !this.inside, on && !isCar(on.kind) ? { clip: on.kind, frame: 10 + on.b.wheel * 10 } : this.seat?.kind === 'bench' ? { clip: 'bench', frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
-    if (on && isCar(on.kind)) this.view.cars?.lead({ x, y: shown + DRIVES[on.kind].float + Math.sin(this.clock * 2.3) * 0.02, z, yaw: heading, ...carried(on.b) }); else if (on) this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o), on.b);
+    if (on && isCar(on.kind)) this.view.cars?.lead({ x, y: shown + DRIVES[on.kind].float + on.b.rise + Math.sin(this.clock * 2.3) * 0.02, z, yaw: heading, ...carried(on.b) }); else if (on) this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o), on.b);
     if (on) this.view.fx?.ride('me', on.kind, x, shown, z, heading, on.b, dt, m.grounded);
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);

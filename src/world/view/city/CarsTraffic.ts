@@ -20,7 +20,7 @@ export const MODELS: readonly { long: number; high: number; low: number; more: n
   { long: 5.6, high: 2.8, low: 3.68, more: 0, part: 0.04 },
 ];
 /** What `pose` tells about a car. */
-export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; /** 0 where the city ends */ there: number; brake: number; /** which way it is going to turn: 1 right, -1 left */ turn: number }
+export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; /** 0 where the city ends */ there: number; brake: number; /** which way it is going to turn: 1 right, -1 left */ turn: number; /** where its front wheels point, radians to the right, and how far it has rolled */ steer: number; spin: number }
 
 /** Metres per second squared: away from a standstill, and braking when nothing is wrong. Metres between two cars that stand. */
 const GO = 2.4, STOP = 3, SPACE = 2.4;
@@ -36,7 +36,7 @@ export class Traffic {
   /** the curve that a car has got for itself, and for how long it has waited for one */
   private readonly claim: Int32Array; readonly wait: Float32Array;
   private readonly long: Float32Array; private readonly brake: Float32Array; private readonly seen: Uint32Array;
-  private readonly yaw: Float32Array; private readonly bank: Float32Array; private readonly pitch: Float32Array; private readonly high: Float32Array; private readonly push: Float32Array; private readonly shown: Float64Array;
+  private readonly yaw: Float32Array; private readonly bank: Float32Array; private readonly pitch: Float32Array; private readonly nods: Float32Array; private readonly steer: Float32Array; private readonly spin: Float32Array; private readonly high: Float32Array; private readonly push: Float32Array; private readonly shown: Float64Array;
   /** cars on every track, the first one in front */
   readonly on: number[][];
   /** who left a lane last, how many cars have got a curve, metres of a lane that are promised to somebody, and who comes first at a crossing */
@@ -56,7 +56,7 @@ export class Traffic {
   constructor(readonly roads: Roads, readonly count: number, seed = 7, full = true) {
     const { tracks, nodes } = roads, f = () => new Float32Array(count), i = () => new Int32Array(count).fill(-1);
     this.rng = new Rng(seed); this.gone = new Uint8Array(count); this.kind = new Uint8Array(count); this.seed = f(); this.speed = f(); this.track = i(); this.at = f(); this.go = i(); this.from = i(); this.claim = i(); this.wait = f();
-    this.long = f(); this.brake = f(); this.seen = new Uint32Array(count); this.yaw = f(); this.bank = f(); this.pitch = f(); this.high = f(); this.push = f(); this.shown = new Float64Array(count).fill(-9);
+    this.long = f(); this.brake = f(); this.seen = new Uint32Array(count); this.yaw = f(); this.bank = f(); this.pitch = f(); this.nods = f(); this.steer = f(); this.spin = f(); this.high = f(); this.push = f(); this.shown = new Float64Array(count).fill(-9);
     this.on = tracks.map(() => []); this.left = new Int32Array(tracks.length).fill(-1); this.busy = new Uint8Array(tracks.length); this.due = new Float32Array(tracks.length); this.first = new Int32Array(nodes.length).fill(-1); this.lit = new Uint8Array(nodes.length);
     this.lanes = tracks.flatMap((t, k) => (t.node < 0 ? [k] : [])); let sum = 0;
     for (const k of this.lanes) this.ends.push(sum += tracks[k].length * (tracks[k].v[tracks[k].v.length >> 1] > 13 ? 1.5 : 1));
@@ -197,7 +197,9 @@ export class Traffic {
     this.yaw[c] = yaw;
     // into the bend, like somebody on a bicycle
     this.bank[c] += (Math.max(-0.3, Math.min(0.3, by * this.speed[c] * 0.075)) * heavy - this.bank[c]) * (fresh ? 1 : 1 - Math.exp(-dt * 2.5));
-    this.pitch[c] += (Math.atan2(ha - hb, 2 * l) + Math.max(-0.07, Math.min(0.05, this.push[c] * 0.014)) * heavy - this.pitch[c]) * k;
+    // it hangs in springs: after the brakes it nods once more
+    const nose = Math.atan2(ha - hb, 2 * l) + Math.max(-0.07, Math.min(0.05, this.push[c] * 0.017)) * heavy; if (fresh) { this.pitch[c] = nose; this.nods[c] = 0; } else for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; i < n; i++) { this.nods[c] += (30 * (nose - this.pitch[c]) - 4.2 * this.nods[c]) * h; this.pitch[c] += this.nods[c] * h; }
+    this.steer[c] += (Math.max(-0.5, Math.min(0.5, Math.atan2(-by * l * 3, Math.max(1.5, this.speed[c])))) - this.steer[c]) * k; this.spin[c] = (this.spin[c] + (this.speed[c] * dt) / 0.34) % 628.3185; o.steer = this.steer[c]; o.spin = this.spin[c];
     this.high[c] += (Math.max((ha + hb) / 2, ground(o.x = (a[0] + b[0]) / 2, o.z = (a[1] + b[1]) / 2)) - this.high[c]) * k;
     o.yaw = yaw; o.bank = this.bank[c] + Math.sin(t * 0.9) * 0.012 * heavy; o.pitch = this.pitch[c] + Math.sin(t * 1.3 + 2) * 0.007 * heavy;
     o.y = this.high[c] + m.low + ((s * 7.31) % 1) * m.more + (Math.sin(t * 1.7) + 1) * 0.035;
