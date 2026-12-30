@@ -48,6 +48,8 @@ export interface View extends Keeper {
   stage?(at: Stage | null): void;
   /** somebody has won here */
   celebrate?(x: number, z: number): void;
+  /** the arenas of the city: which of them is fought in, and the frames of that fight; null when it is over */
+  readonly arenas?: { fight(id: string | null, pf: number): void };
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */

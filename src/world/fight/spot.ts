@@ -53,7 +53,7 @@ function clutter(low: readonly (readonly [number, number])[], x: number, z: numb
 }
 
 /** Lays a stage onto the ground: its height and slope, and how many posts stand before the camera. Null when it does not fit. */
-function fit(g: Ground, x: number, z: number, yaw: number): { y: number; tilt: number; posts: number } | null {
+export function fit(g: Ground, x: number, z: number, yaw: number): { y: number; tilt: number; posts: number } | null {
   const c = Math.cos(yaw), s = Math.sin(yaw), px = (u: number, v: number) => x + c * u + s * v, pz = (u: number, v: number) => z - s * u + c * v;
   const high: number[] = [];
   for (const u of LINE) {

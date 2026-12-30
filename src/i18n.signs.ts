@@ -70,6 +70,16 @@ export const SIGNS: Record<string, string> = {
   // ------------------------------------------------------------ squares, stage, information boards
   'ABGELEHNT': 'REJECTED', 'STIMMZETTEL': 'BALLOT PAPER', 'JA': 'YES', 'JA, ABER': 'YES, BUT', 'EGAL': 'WHATEVER', 'GEPRÜFT': 'CHECKED', 'EILT NICHT': 'NOT URGENT', 'JEIN': 'YESNO', 'AKTE': 'FILE', 'STRENG': 'TOP', 'GEHEIM': 'SECRET', 'BERLINER BÄR  ◆  BITTE NICHT FÜTTERN  ◆  STREICHELN NUR MIT TERMIN  ◆  ': 'BERLIN BEAR  ◆  PLEASE DO NOT FEED  ◆  STROKING BY APPOINTMENT ONLY  ◆  ',
   'STADTAUSKUNFT BERLIN': 'BERLIN CITY INFORMATION', 'Diese Auskunft ist vorläufig.': 'This information is provisional.', 'Einspruch: Zimmer 4.017, dienstags.': 'Objections: room 4.017, Tuesdays.',
+  'Redezeit: null Sekunden': 'Time to speak: zero seconds',
+  'Fertigstellung: demnächst': 'Completion: soon',
+  'Alles muss raus': 'Everything must go',
+  'Bitte hinten anstellen': 'Please join the back of the queue',
+  'Entscheidung folgt': 'Decision to follow',
+  'Nicht anfassen': 'Do not touch',
+  'Heute pünktlich': 'On time today',
+  'Kein Applaus vor Schluss': 'No applause before the end',
+  'Antrag weggeweht': 'Application blown away',
+  'Noch 3 %': '3 % left',
 };
 /** What stays German, or is the same in both languages. */
 export const GERMAN: readonly string[] = [

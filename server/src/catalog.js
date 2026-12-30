@@ -6,7 +6,7 @@ export const DAY_CAP = 1000;
 /** `win`, `loss`: as in CREDITS of src/store/wallet.ts. `gap`: seconds since the last win of any kind. `day`: wins a day. */
 export const FIGHTS = {
   fight: { win: 10, loss: 0, gap: 20, day: 60 }, boss: { win: 30, loss: 0, gap: 40, day: 15 }, rival: { win: 25, loss: 0, gap: 30, day: 25 }, player: { win: 20, loss: 0, gap: 30, day: 25 },
-  provoked: { win: 25, loss: 15, gap: 20, day: 20 }, offered: { win: 25, loss: 15, gap: 20, day: 20 }, attacked: { win: 35, loss: 10, gap: 20, day: 15 }, masked: { win: 120, loss: 45, gap: 40, day: 4 },
+  provoked: { win: 25, loss: 15, gap: 20, day: 20 }, offered: { win: 25, loss: 15, gap: 20, day: 20 }, attacked: { win: 35, loss: 10, gap: 20, day: 15 }, arena: { win: 40, loss: 15, gap: 30, day: 10 }, masked: { win: 120, loss: 45, gap: 40, day: 4 },
   street: { win: 8, loss: 15, gap: 5, day: 40 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 20 },
 };
 /** The secret files of src/world/guide/guide.ts: each of them once. */

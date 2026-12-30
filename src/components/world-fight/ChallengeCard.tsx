@@ -6,6 +6,7 @@ import { displayName, getCharacter } from '@/game/characters/roster';
 import { ACTION_LABEL } from '@/game/input/actions';
 import { useT } from '@/hooks/useT';
 import { effort, ENERGY } from '@/store/energy';
+import { LEVELS, useGuide } from '@/store/guide';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { stake, useWallet } from '@/store/wallet';
@@ -27,6 +28,7 @@ export function Stake({ passer }: { passer: Passer }) {
 /** Who stands there, how strong they are and with which style one wants to fight. */
 export function ChallengeCard({ rival, passer, costs, styles, value, onChange, onFight, onLeave }: Props) {
   const t = useT(), fictional = useSettings((s) => s.game.fictional), device = useDevice((s) => s.device), keys = device !== 'touch', key = useKeyLabels(0, device), first = useScenes((s) => !s.beaten.length), stars = 1 + Math.round(rival.skill * (MOST - 1));
+  const arena = passer?.arena, won = useGuide((s) => (arena ? s.arenas[arena.place.id]?.wins ?? 0 : 0));
   const at = Math.max(0, styles.findIndex((s) => s.id === value)), turn = (by: number) => onChange(styles[(at + by + styles.length) % styles.length].id);
   return (
     <Card id="challenge" fighter={rival.id} title={displayName(getCharacter(rival.id), fictional)} onBack={onLeave} actions={<>
@@ -43,8 +45,12 @@ export function ChallengeCard({ rival, passer, costs, styles, value, onChange, o
       </div>
     }>
       <p className="text-[1.15rem] tracking-[0.15em] text-gold" role="img" aria-label={t('Stärke {n} von 5', { n: stars })}>{'★'.repeat(stars)}<span className="opacity-25">{'★'.repeat(MOST - stars)}</span></p>
-      <p className="mt-1 leading-snug">{t(rival.why)}</p>
-      {passer && <Stake passer={passer} />}
+      {arena ? <div className="mt-1 leading-snug" data-testid="challenge-arena">
+        <p className="label text-[1.05rem] text-gold">{t(arena.place.title)} · {t('Stufe {n} von {all}', { n: arena.level, all: LEVELS })}{won > 0 && <span aria-label={t('Hier schon {n} besiegt', { n: won })}> · {'🏅'.repeat(won)}</span>}</p>
+        <p className="mt-1"><b>{t(arena.place.ruleName)}:</b> {t(arena.place.ruleText)}</p>
+        {/* owner: who the arena belongs to, and the button to buy it, with arena.place.id */}
+      </div> : <p className="mt-1 leading-snug">{t(rival.why)}</p>}
+      {passer && (arena?.pays === false ? <p className="mt-2 text-[0.92rem] text-gold" data-testid="challenge-stake">{t('Heute schon gewonnen: Dieser Kampf geht nur um den nächsten Gegner.')}</p> : <Stake passer={passer} />)}
       {costs && <p className="mt-1 text-[0.92rem] text-[#9df0ff]" data-testid="challenge-energy">⚡ {t(passer?.how === 'provoked' ? 'Kostet {n} Energie, mit Maske {m}.' : 'Kostet {n} Energie.', { n: passer ? ENERGY.fight : effort(rival.id), m: ENERGY.boss })}</p>}
       {/* on a phone the buttons say it themselves */}
       {keys && first && <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.88rem] text-mute" data-testid="challenge-keys">{(['lp', 'hp', 'lk', 'hk', 'block'] as const).map((a) => <span key={a} className="whitespace-nowrap"><kbd className="key">{key(a)}</kbd> {t(ACTION_LABEL[a])}</span>)}</p>}

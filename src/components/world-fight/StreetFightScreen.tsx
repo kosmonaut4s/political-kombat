@@ -21,7 +21,7 @@ import { getCharacter, hudName } from '@/game/characters/roster';
 import { STORY_HERO, STREET_FOE, streetFoe } from '@/game/characters/storyAvatar';
 import { styles } from '@/game/characters/styles';
 import { ULT_COST } from '@/game/combat/constants';
-import type { Phase } from '@/game/combat/types';
+import type { MatchState, Phase } from '@/game/combat/types';
 import type { FightConfig, FightSession, OnlineConfig } from '@/game/core/FightSession';
 import { input } from '@/game/input/InputManager';
 import { touchHeight, touchScale } from '@/game/input/touchLayout';
@@ -38,6 +38,7 @@ import { useSettings } from '@/store/settings';
 import { useStyle } from '@/store/style';
 import { claim, type Moved } from '@/store/economy';
 import { stake, useWallet } from '@/store/wallet';
+import type { RuleId } from '@/world/city/arenas';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { afterFight } from '@/world/cinema/scenes';
 import { MASKED_SKILL } from '@/world/fight/passerby';
@@ -48,6 +49,9 @@ import type { Others } from '@/world/online/Others';
 import { openStreetFight, type StreetFight } from '@/world/fight/StreetFight';
 import type { WorldSession } from '@/world/WorldSession';
 import { effort, useEnergy } from '@/store/energy';
+import { LEVELS } from '@/store/guide';
+import { arenaBegins, arenaEnds } from '@/store/arenaWins';
+import { applyRule, DEPARTURE, signal, WARNINGS } from '@/world/fight/arenaRules';
 import { ChallengeCard, Stake } from './ChallengeCard';
 import { ResultCard } from './ResultCard';
 
@@ -64,10 +68,12 @@ const ARENA = 'brandenburg';
 const FADE = 220;
 /** How far beside the player the other one is seen afterwards, in radians: over somebody who stands there is a name, which needs room on an upright screen. And how many metres the camera is behind the player. */
 const STANDS = 0.12, KNEELS = 0.16, BEHIND = 3.3;
-const fightWith = (r: Rival, masked = false): FightConfig => ({
-  arena: ARENA, seed: (Math.random() * 0x7fffffff) | 0, skipIntro: true, rules: { roundsToWin: 1, time: 0, finishers: useSettings.getState().game.finishers, ...(masked && { boss: [false, true] as [boolean, boolean] }) },
+const fightWith = (r: Rival, masked = false, rule?: RuleId): FightConfig => ({
+  arena: ARENA, seed: (Math.random() * 0x7fffffff) | 0, skipIntro: true, ...(rule && { rule: (s: MatchState) => applyRule(rule, s) }), rules: { roundsToWin: 1, time: rule === 'clock' ? DEPARTURE : 0, finishers: useSettings.getState().game.finishers, ...(masked && { boss: [false, true] as [boolean, boolean] }) },
   players: [{ id: STORY_HERO, outfit: 0, control: 'human', skill: 0 }, { id: r.id, outfit: 0, control: 'cpu', skill: masked ? MASKED_SKILL : r.skill }],
 });
+/** Each arena pays one win a day. */
+const UNPAID = 'Heute schon ausgezahlt. Morgen gibt es hier wieder Credits.';
 /** One round against another player. Both machines have to calculate with the same: whoever changes something here raises SIMULATION in net/stamp.ts. */
 const against = ({ others, seed, side }: Net, hear: Pick<OnlineConfig, 'onMeet' | 'onVersion' | 'onDesync' | 'onStall'>): FightConfig => {
   const me = { id: STORY_HERO, outfit: 0, control: 'human' as const, skill: 0 }, foe = { id: STREET_FOE, outfit: 0, control: 'remote' as const, skill: 0 };
@@ -88,7 +94,8 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
   const [stage, setStage] = useState<Stage>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [session, setSession] = useState<FightSession | null>(null);
   const [overlay, setOverlay] = useState<'none' | 'menu' | 'moves'>('none'), [phase, setPhase] = useState<Phase | null>(null), [great, setGreat] = useState(false), [result, setResult] = useState<{ winner: number; best: number; cheated: boolean; credits?: number; /** why it has brought nothing */ why?: string } | null>(null);
   /** credits change hands once in a fight, however it ends */
-  const settled = useRef(false), settle = useCallback((winner: number): Promise<Moved> | undefined => { if (!passer || settled.current || useCheats.getState().used) return undefined; settled.current = true; return winner === 0 || winner === 1 ? claim(passer.masked ? 'masked' : passer.how, winner === 0) : Promise.resolve({ n: 0, why: '' }); }, [passer]), boss: [boolean, boolean] = [false, !!passer?.masked];
+  const settled = useRef(false), settle = useCallback((winner: number): Promise<Moved> | undefined => { if (!passer || settled.current || useCheats.getState().used) return undefined; settled.current = true; if (passer.arena) { arenaEnds(passer.arena, winner === 0); if (!passer.arena.pays) return Promise.resolve({ n: 0, why: UNPAID }); } return winner === 0 || winner === 1 ? claim(passer.masked ? 'masked' : passer.how, winner === 0) : Promise.resolve({ n: 0, why: '' }); }, [passer]), boss: [boolean, boolean] = [false, !!passer?.masked];
+  const bout = passer?.arena, call = useRef<HTMLParagraphElement>(null);
   /** the film stays until the world is back: its last picture lies behind the result */
   const [gr, setGr] = useState<GameRenderer | null>(null), [film, setFilm] = useState<CityScene | null>(null), [rolling, setRolling] = useState(false);
   const hud = useRef<HTMLDivElement>(null), fight = useRef<StreetFight | null>(null), places = useRef<ReturnType<StreetFight['close']> | null>(null);
@@ -113,7 +120,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
         const gr = await getRenderer();
         if (gone) return;
         setGr(gr);
-        const config = net ? against(net, { onMeet: () => setMet(true), onStall: setStalled, onVersion: () => setCut(ONLINE_ERRORS.version), onDesync: () => setCut('Die Geräte sind nicht mehr synchron.') }) : fightWith(rival, passer?.masked);
+        const config = net ? against(net, { onMeet: () => setMet(true), onStall: setStalled, onVersion: () => setCut(ONLINE_ERRORS.version), onDesync: () => setCut('Die Geräte sind nicht mehr synchron.') }) : fightWith(rival, passer?.masked, bout?.place.rule);
         const f = await openStreetFight(gr, world, spot, config, { feel: { shake: g.shake, punch: g.punch, distance: g.distance }, reducedMotion: g.reducedMotion, onProgress: (r) => { if (!gone) setProgress(r); } }, world.time, () => !gone);
         if (gone) { f.close(); return; }
         const s = f.session, k = label;
@@ -126,6 +133,11 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
           onFrame: (st, ev, sure) => {
             // of two players one is enough to tell of it
             if (!side) others?.fight({ spot, state: st, plays: s.view.plays, foe: rival.id === STREET_FOE ? streetFoe.look ?? '{}' : rival.id, who: net?.foe });
+            if (bout) {
+              const { id, rule } = bout.place, fights = st.phase === 'fight', { k } = signal(rule, st.pf), says = fights && k > 0 ? WARNINGS[rule] : undefined, el = call.current;
+              world.view.arenas?.fight(id, fights ? st.pf : 0);
+              if (el && el.hidden === !!says) { el.hidden = !says; el.textContent = says ? tr(says) : ''; if (says) audio.play('tick'); }
+            }
             setPhase(st.phase); setGreat(st.f[side].energy >= ULT_COST); ctrl!.update(st, ev, sure); },
           onOver: (st) => {
             const won = st.winner === side, winner = st.winner < 0 ? st.winner : won ? 0 : 1, { stats } = ctrl!, cheated = useCheats.getState().used;
@@ -143,18 +155,19 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
         };
         // a fight takes strength as soon as it begins, however it ends; the test area is for trying
         if (filmed) useEnergy.getState().use(effort(rival.id, passer?.masked));
+        if (bout) arenaBegins(bout);
         s.start(); world.sound.cheer(true); exposeFight(s); setSession(s); setStage('live');
         if (document.hidden && !net) setOverlay('menu');
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); setStage('error'); } }
     })();
     return () => {
-      gone = true; others?.fight(null); exposeFight(null); ctrl?.dispose(); setSession(null); useCheats.getState().set({ used });
+      gone = true; others?.fight(null); world.view.arenas?.fight(null, 0); exposeFight(null); ctrl?.dispose(); setSession(null); useCheats.getState().set({ used });
       // the city only looks for new figures to light when it sees another number of them than before
       if (fight.current) { fight.current.close(); fight.current = null; world.advance(0); }
       // the city has its own sound around the player (CitySound); only the test area has that of the square
       world.sound.cheer(false); audio.setIntensity(0); audio.duck(1, 0.1); audio.ambience(filmed ? 'none' : 'plaza'); audio.music(null, 0.8);
     };
-  }, [world, rivals, rival, spot, passer, settle, films, filmed, seen, chars, net, side, others]);
+  }, [world, rivals, rival, spot, passer, settle, films, filmed, seen, chars, net, side, others, bout]);
 
   // the other one has left, or the line is broken: what is decided is played to its end, everything else is over
   useEffect(() => { if (!net) return; net.others.onLeft = () => setCut('Die andere Person ist nicht mehr da. Der Kampf zählt nicht.'); return () => { net.others.onLeft = null; }; }, [net]);
@@ -211,8 +224,12 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
 
   return (
     <div className="absolute inset-0 overflow-hidden" data-testid="street-fight" data-status={stage}>
-      {!film && <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : key('lp')} chars={chars} names={names} rounds={1} free={!net} touch={touch} boss={boss} labels={net ? (side ? ['Gegenüber', 'Du'] : ['Du', 'Gegenüber']) : ['', 'Computer']} />}
+      {!film && <Hud ref={hud} place={arena} skip={touch ? t('Tippen') : key('lp')} chars={chars} names={names} rounds={1} free={!net && bout?.place.rule !== 'clock'} touch={touch} boss={boss} labels={net ? (side ? ['Gegenüber', 'Du'] : ['Du', 'Gegenüber']) : ['', 'Computer']} />}
       {live && net && (!met || stalled) && <p className="label absolute top-[22%] left-1/2 z-20 -translate-x-1/2 bg-ink/80 px-4 py-2 text-center" role="status">{t(met ? 'Warte auf Verbindung …' : 'Warte auf {name} …', { name: net.name })}</p>}
+      {live && bout && !paused && <div className="pointer-events-none absolute inset-x-0 z-10 grid justify-items-center gap-1" style={{ top: 'calc(var(--safe-t) + clamp(5rem, 20vh, 9rem))' }} data-testid="arena-rule">
+        <p className="label bg-ink/70 px-3 py-0.5 text-[0.95rem] text-gold">{t(bout.place.ruleName)}</p>
+        <p ref={call} hidden className="title bg-ink/80 px-4 py-1 text-[clamp(1.4rem,5vw,2.4rem)] text-[#ffe14d]" role="alert" />
+      </div>}
       {live && touch && !paused && !cheating && <TouchControls cinema={cinema} />}
       {comboHintsVisible({ enabled: settings.game.comboHints, status: stage, phase, menuOpen: paused || cheating, lab: false }) && <ComboHints c={chars[side]} device={device} ultimateReady={great} onHide={() => settings.patch('game', { comboHints: false })} />}
       {live && session && !net && <CheatPanel session={session} onStyle={onAgain} />}
@@ -223,14 +240,14 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
       {/* dark while one picture takes the place of the other */}
       <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-ink p-6 text-center transition-opacity duration-200" style={{ opacity: stage === 'film' ? (rolling ? 0 : 1) : ['loading', 'closing', 'leaving', 'back'].includes(stage) ? 1 : 0, animation: 'appear 0.2s' }}>
         {stage === 'loading' && <div role="status">
-          <p className="label text-gold" data-testid="fight-plate">{t(net ? 'Duell unter Spielern!' : passer?.masked ? 'Die Maske fällt!' : passer?.how === 'attacked' ? 'Dringlichkeitsantrag!' : 'Die Sitzung ist eröffnet!')}</p>
+          <p className="label text-gold" data-testid="fight-plate">{t(net ? 'Duell unter Spielern!' : passer?.masked ? 'Die Maske fällt!' : passer?.how === 'attacked' ? 'Dringlichkeitsantrag!' : bout ? bout.place.title : 'Die Sitzung ist eröffnet!')}</p>
           <p className="title metal my-2 text-[clamp(2rem,min(14vh,9vw),5.5rem)]">{t('{a} gegen {b}', { a: names[0], b: names[1] })}</p>
           <i className="mx-auto block h-1 w-[min(20rem,60vw)] origin-left bg-signal transition-transform" style={{ transform: `scaleX(${progress})` }} />
           {passer?.how === 'attacked' && <Stake passer={passer} />}
         </div>}
       </div>
       {stage === 'error' && <div className="absolute inset-0 z-30 grid place-items-center bg-ink p-6" data-modal=""><div className="sheet max-w-lg p-6" role="alert"><h2 className="title text-3xl">{t(cut ? 'Kampf beendet' : 'Der Kampf konnte nicht starten')}</h2><p className="mt-3 leading-relaxed">{t(error)}</p><button type="button" className="btn btn-red mt-5" autoFocus onClick={leave}>{t('Weitergehen')}</button></div></div>}
-      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : result.why || undefined} onNext={leave} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
+      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : result.why || (bout && result.winner === 0 && !result.cheated ? (bout.level < LEVELS ? 'Medaille erhalten. Der nächste Gegner ist stärker.' : 'Titel verteidigt. Stärker wird es hier nicht.') : undefined)} onNext={leave} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
 
       {paused && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">
@@ -241,7 +258,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
             {admin && <button type="button" className="btn" onClick={() => { setOverlay('none'); useCheats.getState().set({ open: true }); }}>{t('Admin-Cheats')}</button>}
             <button type="button" className="btn" data-testid="leave-fight" onClick={leave}>{t('Kampf verlassen')}</button>
             {net && <p className="text-center text-paper/80">{t('Der Kampf läuft weiter.')}</p>}
-            {passer && <p className="label text-center text-[0.9rem] text-gold">{t('Verlassen zählt als Niederlage: -{loss} Credits', { loss: stake(passer.how, passer.masked)[1] })}</p>}
+            {passer && bout?.pays !== false && <p className="label text-center text-[0.9rem] text-gold">{t('Verlassen zählt als Niederlage: -{loss} Credits', { loss: stake(passer.how, passer.masked)[1] })}</p>}
             <HintBar hints={['navigate', 'confirm', 'pause']} className="justify-center pt-1" />
           </div>
         </div>

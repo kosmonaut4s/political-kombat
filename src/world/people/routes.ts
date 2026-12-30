@@ -1,5 +1,6 @@
 import { MEMORIAL, SURF, SURF_STEP } from '../city/format';
 import { CITY_START, toStill, WAR_MEMORIAL, WAR_PLAN } from '../city/places';
+import { ARENAS } from '../city/arenas';
 import { STALLS } from '../city/stalls';
 import { CELLS, CHUNK, type Chunk, chunkOf, keyOf } from '../core/chunk';
 import { RIVALS } from '../fight/rivalList';
@@ -17,7 +18,7 @@ export const BODY = 0.45;
 /** What a stall takes up, along its counter and out of it, with the metres that stay free around: the van, its board and its two tables. */
 const STAND = [[-0.8, 0, 1.55], [0, 0, 1.55], [0.8, 0, 1.55], [-1.35, 2.5, 0.65], [-2.45, 2.5, 0.5], [2.45, 2.7, 0.5]] as const;
 /** Where somebody else stands or something is sold: x, z and how far away the middle of everybody stays. */
-const TAKEN = [...RIVALS.map((r) => [r.x, r.z, 1.6]), [CITY_START.x, CITY_START.z, 3], ...STALLS.flatMap(({ x, z, turn }) => STAND.map(([u, v, r]) => [x + Math.cos(turn) * u + Math.sin(turn) * v, z - Math.sin(turn) * u + Math.cos(turn) * v, r]))].map(([x, z, r]) => [x, z, r - BODY] as const);
+const TAKEN = [...RIVALS.map((r) => [r.x, r.z, 1.6]), [CITY_START.x, CITY_START.z, 3], ...ARENAS.map((a) => [a.x, a.z, 4]), ...STALLS.flatMap(({ x, z, turn }) => STAND.map(([u, v, r]) => [x + Math.cos(turn) * u + Math.sin(turn) * v, z - Math.sin(turn) * u + Math.cos(turn) * v, r]))].map(([x, z, r]) => [x, z, r - BODY] as const);
 
 /** Metres to the nearest `wall`, post or water, negative inside of it; with `hard` the road counts as well, with `room` also the grass; `kerb`: to the road, up to 16; `y`: height of the ground. */
 interface Tile { wall: Float32Array; hard: Float32Array; room: Float32Array; kerb: Float32Array; y: Float32Array }

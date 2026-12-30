@@ -1,13 +1,22 @@
 import { create } from 'zustand';
 import { asNumber, asObject, readJson, writeJson } from '@/services/storage';
+import { ARENAS } from '@/world/city/arenas';
 import { BOARDS } from '@/world/city/places';
 import { FILES } from '@/world/guide/guide';
 
 const KEY = 'political-kombat/guide/1';
 /** What the robots have told and shown: secret files that were found, famous places of the tour, how many tips, and how many jobs were taken. */
-export interface Guided { found: readonly string[]; shown: readonly string[]; tips: number; jobs: number }
+export interface Guided { found: readonly string[]; shown: readonly string[]; tips: number; jobs: number; /** the arenas somebody has won in */ arenas: Readonly<Record<string, ArenaWins>> }
+/** How many different opponents have been beaten in an arena, and the day (since 1970) of the last win that was paid. */
+export interface ArenaWins { wins: number; day: number }
+export const LEVELS = 5;
+export const today = (now = Date.now()): number => Math.floor(now / 86_400_000);
+function arenas(v: unknown): Record<string, ArenaWins> {
+  const r = asObject(v);
+  return Object.fromEntries(ARENAS.flatMap(({ id }) => { const a = asObject(r[id]), wins = Math.floor(asNumber(a.wins, 0, 0, LEVELS)); return wins ? [[id, { wins, day: Math.floor(asNumber(a.day, 0, 0, 99_999)) }]] : []; }));
+}
 const known = (v: unknown, all: readonly { id: string }[]): string[] => (Array.isArray(v) ? all.map((e) => e.id).filter((id) => v.includes(id)) : []);
-export function sanitizeGuide(raw: unknown): Guided { const r = asObject(raw); return { found: known(r.found, FILES), shown: known(r.shown, BOARDS), tips: Math.floor(asNumber(r.tips, 0, 0, 9999)), jobs: Math.floor(asNumber(r.jobs, 0, 0, 999_999)) }; }
+export function sanitizeGuide(raw: unknown): Guided { const r = asObject(raw); return { found: known(r.found, FILES), shown: known(r.shown, BOARDS), tips: Math.floor(asNumber(r.tips, 0, 0, 9999)), jobs: Math.floor(asNumber(r.jobs, 0, 0, 999_999)), arenas: arenas(r.arenas) }; }
 
 interface GuideStore extends Guided { mark(patch: Partial<Guided>): void; reset(): void }
 export const useGuide = create<GuideStore>()((set) => ({

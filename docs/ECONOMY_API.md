@@ -63,6 +63,7 @@ Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `s
 | player | 20 | 0 | 30 | 25 |
 | provoked, offered | 25 | 15 | 20 | 20 each |
 | attacked | 35 | 10 | 20 | 15 |
+| arena | 40 | 15 | 30 | 10 |
 | masked | 120 | 45 | 40 | 4 |
 | street | 8 | 15 | 5 | 40 |
 | tough | 40 | 15 | 10 | 10 |

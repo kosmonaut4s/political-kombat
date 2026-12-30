@@ -61,6 +61,7 @@ import type { Emote } from '@/world/actor/wear';
 import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
+import { ARENAS } from '@/world/city/arenas';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
 import { BrawlBar } from '@/components/world-fight/BrawlBar';
@@ -70,6 +71,8 @@ import { CALM_TEXT, PARTNER, type Passer, type Rival, RIVALS } from '@/world/fig
 import { Guests } from '@/world/fight/Guests';
 import { Rivals } from '@/world/fight/Rivals';
 import { rivalPlayer } from '@/world/fight/passerby';
+import { arenaPasser, opponentOf } from '@/store/arenaWins';
+import { arenaAt, arenaSpot } from '@/world/fight/arenaSpot';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
 import { WorldTouch } from '@/components/touch/WorldTouch';
 import { EmoteBar } from '@/components/world/EmoteBar';
@@ -182,13 +185,13 @@ export function WorldScreen() {
     if (!filmed()) { then(true); return; }
     world.current?.listen(false); setRolling(false); setFilm({ gr: chip.current, scene, spot, then, rival });
   }, [test]);
-  const challenge = useCallback((rival: Rival, passer?: Passer, now = false): boolean => {
+  const challenge = useCallback((rival: Rival, passer?: Passer, now = false, /** where it has to be */ there?: Spot): boolean => {
     const w = world.current;
     if (!w) return false;
     // a mask is not given away
     const takes = passer ? ENERGY.fight : effort(rival.id);
     if (!test && !useEnergy.getState().has(takes)) { setNote(tired(takes)); return false; }
-    const x = (w.mover.x + rival.x) / 2, z = (w.mover.z + rival.z) / 2, spot = findSpot(w.ground, x, z, scenic(x, z)) ?? findSpot(w.ground, rival.x, rival.z, scenic(rival.x, rival.z));
+    const x = (w.mover.x + rival.x) / 2, z = (w.mover.z + rival.z) / 2, spot = there ?? findSpot(w.ground, x, z, scenic(x, z)) ?? findSpot(w.ground, rival.x, rival.z, scenic(rival.x, rival.z));
     if (!spot) { setNote(nearMemorial(x, z) ? CALM_TEXT : NO_ROOM); return false; }
     // known at once, not only with the next picture of the screen
     covered.current = true;
@@ -242,6 +245,14 @@ export function WorldScreen() {
           const b = fellows?.arena(); if (!b || s.seated || s.brawl?.active) return null;
           return s.watch ? { title: tr('Nicht mehr zuschauen'), use: () => { s.watch = null; } } : { title: tr('Beim Kampf zuschauen'), use: () => { s.watch = (lens) => { if (!b.live) return false; b.film(lens, s.ground); return true; }; } };
         };
+        /** An arena of the city: whoever stands in it can fight there. */
+        const ring = () => {
+          const { x, y, z } = s.mover, place = arenaAt(x, z); if (!place || s.seated || s.brawl?.active || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE) return null;
+          return { title: `${tr('Kampfarena')}: ${tr(place.title)}`, use: () => {
+            const spot = arenaSpot(s.ground, place), o = opponentOf(place, useStoryAvatar.getState().avatar.hero); if (!spot) { setNote(NO_ROOM); return; }
+            o.show(); challenge({ id: STREET_FOE, x: place.x, z: place.z, heading: 0, why: '', skill: o.skill }, arenaPasser(o), false, spot);
+          } };
+        };
         /** What stands in the street: to eat, to sit on, to ride. */
         const offer = () => {
           const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
@@ -287,7 +298,7 @@ export function WorldScreen() {
             } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
           },
-          also: () => (test ? null : offer()) ?? meets.current?.prompt() ?? arena(),
+          also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena(),
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];
             if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
@@ -515,6 +526,7 @@ export function WorldScreen() {
   };
   /** in front of the board of a famous place, looking at it */
   const jump = (place: string) => {
+    const ring = ARENAS.find((a) => place === `arena-${a.id}`); if (ring) { travel({ x: ring.x + Math.sin(ring.yaw) * 7, z: ring.z + Math.cos(ring.yaw) * 7 }, ring.yaw + Math.PI); return; }
     const b = BOARDS.find((e) => e.id === place)!, s = Math.sin(b.turn), c = Math.cos(b.turn);
     travel({ x: b.x + s * 1.6, z: b.z + c * 1.6 }, b.turn + Math.PI);
   };

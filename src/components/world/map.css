@@ -42,6 +42,12 @@
 .map-place[data-calm] span { color: #d4d5da; }
 .map-place[data-calm]:is(:hover, :focus-visible, [aria-pressed='true']) i::before { scale: 1; border-color: #fff; }
 
+/* an arena: a ring, golden once somebody has won there; its name comes when one looks closer */
+.map-place[data-arena] i { filter: drop-shadow(0 0 7px rgb(255 160 40 / 0.8)); }
+.map-place[data-arena] i::before { rotate: 0deg; border-radius: 50%; background: #3d2205; border-color: #ffb02e; }
+.map-place[data-arena] span { color: #ffd08a; font-size: 0.9rem; }
+.map-place[data-arena]:not([data-arena='0']) i::before { background: #a8740c; border-color: #fff0c0; }
+
 /* an opponent: the face with a name beside it */
 .map-rival { position: absolute; top: -17px; left: -17px; height: 34px; display: flex; align-items: center; gap: 5px; transition: translate 0.15s; font: 600 0.92rem/1.2 var(--font-cond); color: #ffb3ad; white-space: nowrap; text-shadow: 0 0 3px #0b0718, 0 0 3px #0b0718, 0 1px 4px #0b0718; }
 .map-rival { pointer-events: auto; cursor: pointer; }
@@ -93,6 +99,7 @@
 .map-legend [data-what='water'] { background: #0a3f86; border: 1px solid #2f9dff; }
 .map-legend [data-what='green'] { background: #0f3a39; border: 1px solid #1c6a5a; }
 .map-legend [data-what='place'] { width: 11px; margin-inline: 3px; rotate: 45deg; background: #3a0f3d; border: 2px solid var(--pink); }
+.map-legend [data-what='arena'] { width: 13px; height: 13px; border-radius: 50%; background: #3d2205; border: 2px solid #ffb02e; }
 .map-legend [data-what='house'] { width: 40px; background: linear-gradient(90deg, #2a1b4e, #623594, #d25fcf); border: 1px solid #e23b9c; }
 .map-you { width: 15px; height: 15px; fill: #ffd76a; }
 @media (max-height: 480px), (max-width: 520px) {

@@ -46,6 +46,8 @@ export interface FightConfig {
   /** both have been introduced already, in a scene of the story: the entrance begins with the look they give each other */
   met?: boolean;
   online?: OnlineConfig;
+  /** what the place adds, after every step; never online, where both machines would have to know of it */
+  rule?: (s: MatchState) => void;
 }
 /** Receives every simulated frame. Implementations write to the DOM directly, React is not involved. */
 export interface FightObserver {
@@ -300,6 +302,7 @@ export class FightSession {
     this.inputs[0] = masks[0]; this.inputs[1] = masks[1];
     this.prev = cloneState(s);
     step(s, masks, this.env);
+    this.config.rule?.(s);
     this.react(s.events, s);
   }
 

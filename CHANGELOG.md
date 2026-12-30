@@ -2,6 +2,7 @@
 
 ## 0.18.0 – in Arbeit
 
+* **Zehn Arenen:** In jedem Viertel steht eine Kampfarena unter freiem Himmel mit eigenem Bühnenbild und eigener Regel: Lichtwände, die zurückwerfen, Heilung durch Treffer, eine Bühne, die schrumpft, fallende Akten, wenig Schwerkraft, Strom im Boden, 40 Sekunden bis zur Abfahrt, ein wandernder Lichtkegel, Böen und schnelle Energie. Je Arena warten fünf immer stärkere Gegner, jeder Sieg bringt eine Medaille. Credits gibt es je Arena einmal am Tag. Karte und Minikarte zeigen alle Arenen, die Navigation führt hin
 * **Jedes Auto fahren:** Unter ein Auto stellen, E drücken, einsteigen. Alle zehn Arten fahren sich anders, vom Rennwagen bis zum Linienbus, und bleiben für alle dort stehen, wo Du sie abstellst
 * **Neue Fahrphysik:** Gas, Bremse, Rückwärtsgang, Handbremse zum Driften und Turbo mit Umschalt. Dazu Leuchtspuren, Funken, Gischt, fliegende Formulare, Tacho, Dreck, Kratzer, Regentropfen und Aufkleber
 * **Echter Lack:** Alle Fahrzeuge spiegeln die Stadt um sie herum: Metallic-Lack mit Klarlack, spiegelnde Scheiben, Tropfen, Fugen und Turbinenräder statt Leuchtscheiben. Das gilt für alle zehn Autoarten, Zweiräder, Schwebebike, Straßenbahn, Hochbahn und Boote. Auf NIEDRIG ist die Spiegelung vereinfacht

@@ -1,11 +1,15 @@
 // Not called rivals.ts: on Windows that would be the same file as Rivals.ts.
+import type { ArenaPlace } from '../city/arenas';
+
 /** An opponent who stands in the city. `id` is that of the fighter: each of them is there once. */
 export interface Rival { id: string; x: number; z: number; /** 0 looks to +z, a quarter turn to +x */ heading: number; why: string; /** 0 to 1, as for the CPU */ skill: number }
 
 /** How a fight with a passer-by has come about. */
-export type How = 'provoked' | 'offered' | 'attacked';
+export type How = 'provoked' | 'offered' | 'attacked' | 'arena';
+/** A fight in an arena: against the opponent of this level (1 to 5); `pays` is false once a win there has been paid today. */
+export interface ArenaBout { place: ArenaPlace; level: number; pays: boolean }
 /** Comes with a challenge whose opponent is a passer-by. `begin`: before every bout; the person leaves the street and a mask comes off. */
-export interface Passer { how: How; masked: boolean; begin(): void }
+export interface Passer { how: How; masked: boolean; arena?: ArenaBout; begin(): void }
 
 /** Four around the start, the others where their office, their embassy or their next appointment is. Every place has room for a fight; a test looks at that. */
 export const RIVALS: readonly Rival[] = [

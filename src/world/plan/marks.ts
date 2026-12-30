@@ -1,7 +1,8 @@
+import { ARENAS } from '../city/arenas';
 import { BOARDS, GATE, REICHSTAG } from '../city/places';
 
 /** A famous place on the maps. `calm`: a memorial, which gets no neon, no glow and nothing that moves. */
-export interface Mark { id: string; x: number; z: number; title: string; text: string; /** drawn in a square of 24 */ icon: string; calm: boolean }
+export interface Mark { id: string; x: number; z: number; title: string; text: string; /** drawn in a square of 24 */ icon: string; calm: boolean; /** what is special in an arena; only arenas have it */ rule?: string }
 
 /** The way somebody looks: a point upwards, in a square of 24. */
 export const ARROW = 'M12 1.5 L20 21 L12 16.6 L4 21 Z';
@@ -39,3 +40,6 @@ const OWN: Readonly<Partial<Record<string, { icon: string; x?: number; z?: numbe
   memorial: { x: -17, z: 562, icon: 'M3.6 10h4.6v10H3.6z M9.8 6h4.4v14H9.8z M15.8 12h4.6v8h-4.6z' },
 };
 export const MARKS: readonly Mark[] = BOARDS.map(({ id, x, z, title, text, calm }) => { const own = OWN[id]; return { id, x: own?.x ?? x, z: own?.z ?? z, title, text, calm: !!calm, icon: own?.icon ?? 'M12 2.6l7.4 9.4-7.4 9.4L4.6 12z' }; });
+/** The fight arenas on both maps. They are no famous places: nobody rates them, and nothing is said about them in the street. */
+export const ARENA_MARKS: readonly Mark[] = ARENAS.map(({ id, x, z, title, ruleName, ruleText }) => ({ id: `arena-${id}`, x, z, title, text: ruleText, rule: ruleName, calm: false, icon: 'M3 8.200a9 4 0 0 1 18 0v7.600a9 4 0 0 1-18 0z M5.400 8.400a6.600 2.400 0 0 0 13.200 0 6.600 2.400 0 0 0-13.200 0z M7 1.600h1.600v4H7z M15.400 1.600H17v4h-1.600z' }));
+export const MAPPED: readonly Mark[] = [...MARKS, ...ARENA_MARKS];

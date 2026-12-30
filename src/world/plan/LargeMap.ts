@@ -1,5 +1,5 @@
 import { type Atlas, FONT, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
-import { MARKS } from './marks';
+import { MAPPED, MARKS } from './marks';
 import { type Block, type Kind, type Label, type Name, place } from './names';
 import { type Route, trace } from './route';
 import { approach, limit, type Sight, type Size, zoomAt } from './sight';
@@ -37,7 +37,7 @@ export class LargeMap {
 
   private readonly names: Name[];
   /** the places with their names, of which a long one has three lines, and the arrow of the player */
-  private readonly blocks: Block[] = MARKS.map((m) => ({ x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 }));
+  private readonly blocks: Block[] = MAPPED.map((m) => ({ x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 }));
 
   /** Opens around the player, who is at `x`, `z`; `others` says what else no name may lie on at a zoom. */
   constructor(private readonly canvas: HTMLCanvasElement, private readonly atlas: Atlas, x: number, z: number, private readonly calm: boolean, private readonly others: (zoom: number) => readonly Block[]) {

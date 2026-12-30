@@ -1,6 +1,6 @@
 import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
-import { ARROW, MARKS } from './marks';
+import { ARROW, MAPPED } from './marks';
 import { type Route, trace } from './route';
 import { atRim } from './sight';
 
@@ -13,7 +13,7 @@ const NORTH = '#ffd76a', TURN = Math.PI * 2;
 /** The round map in the corner. It turns with the view and only shifts a picture that was painted before. */
 export class MiniMap {
   private readonly c: Pen;
-  private readonly signs = MARKS.map((m) => ({ ...m, path: new Path2D(m.icon) }));
+  private readonly signs = MAPPED.map((m) => ({ ...m, path: new Path2D(m.icon) }));
   private readonly arrow = new Path2D(ARROW);
   private r = 0;
   private ratio = 0;
@@ -65,12 +65,15 @@ export class MiniMap {
     for (let i = 1; i < 16; i++) { const a = turn - Math.PI / 2 + (i * TURN) / 16, u = Math.cos(a), v = Math.sin(a), long = i % 4 ? 3 : 6; c.strokeStyle = i % 4 ? 'rgb(34 205 245 / 0.6)' : NORTH; c.beginPath(); c.moveTo(u * (rim - long), v * (rim - long)); c.lineTo(u * rim, v * rim); c.stroke(); }
 
     const big = Math.max(0.62, Math.min(0.8, r / 125));
+    // of the arenas out of sight only the nearest one is shown at the rim
+    const away = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), ring = this.signs.reduce((a, b) => (b.rule && (!a.rule || away(b) < away(a)) ? b : a));
     for (const m of this.signs) {
       const dx = (m.x - x) * zoom, dz = (m.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, rim - 13), s = (at.far ? 0.82 : 1) * big;
+      if (m.rule && at.far && m !== ring) continue;
       c.save(); c.translate(at.x, at.y); c.globalAlpha = at.far ? 0.6 : 1;
       c.fillStyle = 'rgb(10 6 24 / 0.88)'; disc(0, 0, 12.5 * s); c.fill();
-      c.lineWidth = 1.2; c.strokeStyle = m.calm ? '#8b8d96' : '#ff4fae'; c.stroke();
-      c.scale(s * 0.68, s * 0.68); c.translate(-12, -12); c.fillStyle = m.calm ? '#b4b6bd' : '#ffe3f3'; c.fill(m.path);
+      c.lineWidth = 1.2; c.strokeStyle = m.calm ? '#8b8d96' : m.rule ? '#ffb02e' : '#ff4fae'; c.stroke();
+      c.scale(s * 0.68, s * 0.68); c.translate(-12, -12); c.fillStyle = m.calm ? '#b4b6bd' : m.rule ? '#ffd76a' : '#ffe3f3'; c.fill(m.path);
       c.restore();
     }
 

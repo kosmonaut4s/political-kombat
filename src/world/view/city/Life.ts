@@ -5,6 +5,7 @@ import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../city/format';
 import { toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
+import { ARENAS } from '../../city/arenas';
 import { STALLS } from '../../city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
@@ -47,13 +48,13 @@ export class Haunts implements Terrain, Woods {
     return free;
   }
   free(x: number, z: number, r: number): boolean {
-    if (this.into(0, x, z) > -r || this.into(1, x, z) > -r || this.into(2, x, z) > -r || !this.open(x, z, r) || this.ground.low(x, z, r + 0.2).length || STALLS.some((s) => Math.hypot(s.x - x, s.z - z) < 3.6 + r)) return false;
+    if (this.into(0, x, z) > -r || this.into(1, x, z) > -r || this.into(2, x, z) > -r || !this.open(x, z, r) || this.ground.low(x, z, r + 0.2).length || STALLS.some((s) => Math.hypot(s.x - x, s.z - z) < 3.6 + r) || ARENAS.some((s) => Math.hypot(s.x - x, s.z - z) < 8 + r)) return false;
     // not on the stairs down to a station
     const h = this.height(x, z)!; return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs((this.height(x + a, z + b) ?? 99) - h) < 0.1 + r * 0.12);
   }
   /** What a metre costs a robot that shows somebody the way: it may cross roads and grass, but no water, no stairs and no memorial. */
   roll(x: number, z: number): number | null {
-    const h = this.height(x, z); if (h === null || this.into(2, x, z) > -0.6 || this.hushed(x, z) || STALLS.some((s) => Math.hypot(s.x - x, s.z - z) < 3)) return null;
+    const h = this.height(x, z); if (h === null || this.into(2, x, z) > -0.6 || this.hushed(x, z) || STALLS.some((s) => Math.hypot(s.x - x, s.z - z) < 3) || ARENAS.some((s) => Math.hypot(s.x - x, s.z - z) < 7)) return null;
     if ([[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].some(([a, b]) => Math.abs((this.height(x + a, z + b) ?? 99) - h) > 0.3)) return null;
     let free = !this.ground.low(x, z, 0.6).length; if (free) this.ground.near(x, z, 0.45, (s) => { if (s.base < h + 1.3 && s.top > h + 0.12) free = false; });
     return free ? (this.into(0, x, z) > 0 ? 1.6 : this.into(1, x, z) > 0 ? 1.3 : 1) : null;

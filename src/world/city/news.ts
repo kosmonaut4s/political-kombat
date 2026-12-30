@@ -7,6 +7,7 @@ export const NEWS: readonly News[] = [
   {
     version: '0.18.0', title: 'Berlin wird größer',
     points: [
+      'Zehn Arenen: In jedem Viertel steht jetzt eine eigene Kampfarena mit eigener Regel, von Lichtwänden über Strom im Boden bis zu wenig Schwerkraft. Fünf Gegner je Arena, eine Medaille für jeden Sieg, Credits einmal am Tag.',
       'Berlin reicht jetzt bis zum Alexanderplatz und nach Kreuzberg, über den Landwehrkanal zum Halleschen Tor und zum Oranienplatz. Karte und Minikarte sind mitgewachsen.',
       'Zwölf neue Läden: Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel.',
       'Aufträge: Roboter und Passanten brauchen Deine Hilfe. Eilpost, Amtsrallye, Unterschriften und Fundbüro bringen Credits.',
@@ -24,6 +25,16 @@ export const NEWS: readonly News[] = [
       'Berlin wächst weiter, nach Norden und Westen: Hauptbahnhof, Charité, Neue Synagoge, Hackesche Höfe und Volksbühne, dazu Tiergarten, Siegessäule, Schloss Bellevue und Lützowplatz. Karte und Minikarte zeigen alles.',
     ],
     places: [
+      { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
+      { id: 'arena-kolonnade', x: 1400.5, z: 211.0, heading: -2.75, title: 'Kolonnade der Zuschüsse', text: 'Neben der Museumsinsel: Fühlt man, dass Treffer hier heilen?' },
+      { id: 'arena-sparpaket', x: -29.5, z: 1011.0, heading: -2.75, title: 'Das Sparpaket', text: 'Auf dem Leipziger Platz: Wird es am Ende richtig eng?' },
+      { id: 'arena-aktenregen', x: 943.5, z: 624.0, heading: -2.75, title: 'Aktenregen', text: 'Mitten auf dem Gendarmenmarkt: Sieht man den Kreis am Boden früh genug?' },
+      { id: 'arena-schwebezeit', x: 2302.0, z: -284.5, heading: 3.14, title: 'Schwebezeit', text: 'Am Alexanderplatz: Einmal hoch springen. Macht die geringe Schwerkraft Spaß?' },
+      { id: 'arena-umspannwerk', x: 2444.4, z: 1964.6, heading: 2.36, title: 'Umspannwerk 36', text: 'Am Oranienplatz: Bei Gelb springen. Reicht die Warnung?' },
+      { id: 'arena-gleis-null', x: -658.0, z: -557.5, heading: 3.14, title: 'Gleis 0', text: 'Vor dem Hauptbahnhof: Vierzig Sekunden. Spannend oder zu kurz?' },
+      { id: 'arena-rampenlicht', x: 2235.0, z: -769.5, heading: 3.14, title: 'Rampenlicht', text: 'Vor der Volksbühne: Lohnt es sich, um das Licht zu kämpfen?' },
+      { id: 'arena-gegenwind', x: -1940.0, z: 480.5, heading: 3.14, title: 'Gegenwind', text: 'Neben der Siegessäule: Merkt man die Böe, und hilft Blocken?' },
+      { id: 'arena-ladepark', x: -1686.0, z: 2015.5, heading: 3.14, title: 'Ladepark Energiewende', text: 'Nahe dem Nollendorfplatz: Sind viele Spezialangriffe hier ein guter Spaß?' },
       { id: 'fahren', x: 300, z: 283, heading: 1.6, title: 'Auto anhalten', text: 'Unter ein fliegendes Auto stellen und E drücken. Fahren, driften, Turbo zünden: Wie fühlt es sich an?' },
       { id: 'lack', x: 1000, z: 300, heading: 1.5, title: 'Spiegelnder Lack', text: 'Auf ein Auto warten oder einsteigen und langsam an den Läden vorbeifahren: Spiegeln Lack und Scheiben die Straße schön genug?' },
       { id: 'fernsehturm', x: 1985, z: -60, heading: 2.35, title: 'Fernsehturm', text: 'Steht jetzt wirklich da. Hinlaufen und nach oben sehen.' },

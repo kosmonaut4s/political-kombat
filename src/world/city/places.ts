@@ -1,5 +1,7 @@
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
 import { CHUNK, chunkOf, type Solid, type Thing } from '../core/chunk';
+import { ARENA_BLOCKS } from './arenaPlan';
+import { ARENAS } from './arenas';
 import { STALLS } from './stalls';
 export { STILL, toStill } from './format';
 
@@ -144,8 +146,9 @@ export function placesIn(cx: number, cz: number, high: (x: number, z: number) =>
   const x0 = cx * CHUNK, z0 = cz * CHUNK, touches = (s: Solid) => s.ring.some((v, i) => i % 2 === 0 && chunkOf(v) === cx && chunkOf(s.ring[i + 1]) === cz);
   // a stall at the edge is in both pieces
   const near = STALLS.filter((s) => Math.abs(s.x - x0 - CHUNK / 2) < CHUNK / 2 + 5 && Math.abs(s.z - z0 - CHUNK / 2) < CHUNK / 2 + 5);
+  const rings = ARENAS.filter((a) => Math.abs(a.x - x0 - CHUNK / 2) < CHUNK / 2 + 10 && Math.abs(a.z - z0 - CHUNK / 2) < CHUNK / 2 + 10).flatMap((a) => { const y = high(a.x, a.z); return ARENA_BLOCKS[a.id].map(([u, v, w, d, h]) => box({ x: a.x, z: a.z, turn: a.yaw }, w, d, u, v, y - 2, y + h)); });
   return {
-    solids: [...SOLIDS, ...near.flatMap((s) => stallSolids(s, high(s.x, s.z)))].filter(touches).map((s) => ({ ...s, ring: s.ring.map((v, i) => v - (i % 2 ? z0 : x0)) })),
+    solids: [...SOLIDS, ...rings, ...near.flatMap((s) => stallSolids(s, high(s.x, s.z)))].filter(touches).map((s) => ({ ...s, ring: s.ring.map((v, i) => v - (i % 2 ? z0 : x0)) })),
     low: near.flatMap((s) => [STALL_PLAN.bar, STALL_PLAN.board].map(([, , a, b]) => shape(s, [[a, b]], 0, 0).ring)).filter(([x, z]) => chunkOf(x) === cx && chunkOf(z) === cz).flatMap(([x, z]) => [x - x0, z - z0]),
     things: BOARDS.filter((b) => chunkOf(b.x) === cx && chunkOf(b.z) === cz).map(({ id, x, z, title, text }) => ({ id: `berlin-${id}`, x, y: Y, z, title, text })),
   };

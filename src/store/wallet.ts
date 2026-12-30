@@ -4,7 +4,7 @@ import type { How } from '@/world/fight/rivalList';
 
 export const WALLET_KEY = 'political-kombat/wallet/1';
 /** Points of the game in this browser, worth no money. For every kind of meeting: what a win brings and what a defeat costs. */
-export const CREDITS = { start: 100, most: 999_999, provoked: [25, 15], offered: [25, 15], attacked: [35, 10], masked: [120, 45], /** wins only: a fight of the other modes, one with a boss, a politician in Berlin, another player */ fight: 10, boss: 30, rival: 25, player: 20, /** a secret file that somebody has found, and a job that was done in time */ file: 30, job: 30, /** a fight in the street without any question, and against one who had only looked harmless */ street: [8, 15], tough: [40, 15] } as const;
+export const CREDITS = { start: 100, most: 999_999, provoked: [25, 15], offered: [25, 15], attacked: [35, 10], /** one in an arena; each pays one win a day */ arena: [40, 15], masked: [120, 45], /** wins only: a fight of the other modes, one with a boss, a politician in Berlin, another player */ fight: 10, boss: 30, rival: 25, player: 20, /** a secret file that somebody has found, and a job that was done in time */ file: 30, job: 30, /** a fight in the street without any question, and against one who had only looked harmless */ street: [8, 15], tough: [40, 15] } as const;
 export const stake = (how: How, masked: boolean): readonly [win: number, loss: number] => CREDITS[masked ? 'masked' : how];
 
 export const sanitizeWallet = (raw: unknown): { credits: number } => ({ credits: Math.floor(asNumber(asObject(raw).credits, CREDITS.start, 0, CREDITS.most)) });

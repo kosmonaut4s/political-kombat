@@ -136,14 +136,14 @@ export function hearMission(m: { id: string; state: string; seen: number[]; bega
 /** Missions somebody is on just now. */
 export const running = (all: readonly Mission[], now = Date.now()): Mission[] => all.filter((m) => m.part && ['ACCEPTED', 'IN_PROGRESS'].includes(m.part.state) && m.part.until > now);
 
-export type Claim = 'fight' | 'boss' | 'rival' | 'player' | 'provoked' | 'offered' | 'attacked' | 'masked' | 'street' | 'tough' | 'file';
+export type Claim = 'fight' | 'boss' | 'rival' | 'player' | 'provoked' | 'offered' | 'attacked' | 'arena' | 'masked' | 'street' | 'tough' | 'file';
 /** What has really moved, and what there is to say about it. */
 export interface Moved { n: number; why: string }
 const LATER = 'Der Server antwortet nicht. Das wird nachgereicht, sobald er wieder da ist.';
 const unpaid = (r: Refusal): Moved => ({ n: 0, why: r.error === 'away' ? LATER : wrong(r) });
 function local(kind: Claim, won: boolean): number {
   const w = useWallet.getState();
-  if (kind === 'provoked' || kind === 'offered' || kind === 'attacked') return w.settle(kind, false, won ? 0 : 1);
+  if (kind === 'provoked' || kind === 'offered' || kind === 'attacked' || kind === 'arena') return w.settle(kind, false, won ? 0 : 1);
   if (kind === 'masked') return w.settle('provoked', true, won ? 0 : 1);
   if (kind === 'street' || kind === 'tough') return w.brawl(won, kind === 'tough');
   return won ? w.earn(kind) : 0;

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
 import { hudName, getCharacter } from '@/game/characters/roster';
+import { LEVELS, useGuide } from '@/store/guide';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { NEW_PLACES, type NewPlace } from '@/world/city/news';
@@ -10,7 +11,7 @@ import type { Atlas } from '@/world/plan/Atlas';
 import { face } from '@/world/plan/faces';
 import { LargeMap } from '@/world/plan/LargeMap';
 import { MapInput } from '@/world/plan/MapInput';
-import { ARROW, type Mark, MARKS } from '@/world/plan/marks';
+import { ARROW, type Mark, MAPPED } from '@/world/plan/marks';
 import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
 import { blocksOf, type Spot, spread } from '@/world/plan/spread';
 import type { Navi } from '@/world/view/Navi';
@@ -20,7 +21,7 @@ const KEYS = {
   keyboard: [['W A S D', 'Verschieben'], ['Mausrad', 'Zoom'], ['M', 'Schließen']],
   gamepad: [['L', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['X / □', 'Route'], ['Y / △', 'Zu mir'], ['B / ○', 'Schließen']],
 } as const;
-const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläche'], ['house', 'Gebäude nach Höhe'], ['place', 'Bekannter Ort']] as const;
+const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläche'], ['house', 'Gebäude nach Höhe'], ['place', 'Bekannter Ort'], ['arena', 'Kampfarena']] as const;
 /** Pixels from the middle within which a controller chooses a place, and pixels for a metre from which on one is really seen. */
 const REACH = 110, CLOSE = 1.5;
 /** Metres from the edge of the city that a taxi keeps. */
@@ -30,7 +31,7 @@ interface Props { /** null while the plan is still on its way */ atlas: Atlas | 
 
 /** The large map over the world. What is drawn is in `LargeMap`; here are the places, which are buttons, and everything around them. */
 export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit, fare, navi, task }: Props) {
-  const t = useT(), device = useDevice((s) => s.device), calm = useSettings((s) => s.graphics.reducedMotion), fictional = useSettings((s) => s.game.fictional), beaten = useScenes((s) => s.beaten);
+  const t = useT(), device = useDevice((s) => s.device), calm = useSettings((s) => s.graphics.reducedMotion), fictional = useSettings((s) => s.game.fictional), beaten = useScenes((s) => s.beaten), wins = useGuide((s) => s.arenas), medals = (m: Mark) => wins[m.id.slice('arena-'.length)]?.wins ?? 0;
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null);
   // asked before anything of this is on the page, which takes the focus away from what lies below
   const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null);
@@ -52,7 +53,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
     const el = box.current!, input = new MapInput(el, {
       close: onClose, tap: (px, py) => { const m = map.current; if (m && aim.current) aim.current(...toWorld(m.now, m.size, px, py)); else { setAt(null); setLook(null); } }, home: () => map.current?.fly(world.mover.x, world.mover.z), route: () => leading.current(),
       pick: () => {
-        const m = map.current, near = m && MARKS.map((p) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
+        const m = map.current, near = m && MAPPED.map((p) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
         if (m && aim.current && !near) aim.current(m.now.x, m.now.z); else if (m && !(near && again.current(near))) { setAt(near ?? null); setLook(null); if (near) setGoal({ x: near.x, z: near.z, name: near.title }); }
       },
     });
@@ -73,7 +74,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
     const titles = signs.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; }), who = rivals.map((r, i) => ({ x: r.x, z: r.z, wide: (faces[i].lastElementChild as HTMLElement).offsetWidth }));
     /** the name of a place moves out of the way when somebody stands right where it is */
     const isUp = (p: Mark, zoom: number) => Math.abs(x - p.x) * zoom < 78 && (z - p.z) * zoom > 12 && (z - p.z) * zoom < 64;
-    const lay = (zoom: number): Spot[] => spread(who, [{ x, z, left: 16, right: 16, up: 16, down: 16 }, ...MARKS.flatMap((p, i) => {
+    const lay = (zoom: number): Spot[] => spread(who, [{ x, z, left: 16, right: 16, up: 16, down: 16 }, ...MAPPED.flatMap((p, i) => {
       const { w, h } = titles[i], up = isUp(p, zoom);
       return [{ x: p.x, z: p.z, left: 21, right: 21, up: 21, down: 21 }, { x: p.x, z: p.z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }];
     })], zoom);
@@ -81,7 +82,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
     let laid = 0;
     m.onMove = () => {
       const put = (e: HTMLElement, x: number, z: number) => { const [px, py] = toScreen(m.now, m.size, x, z); e.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; };
-      MARKS.forEach((p, i) => { put(signs[i], p.x, p.z); signs[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
+      MAPPED.forEach((p, i) => { put(signs[i], p.x, p.z); signs[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
       NEW_PLACES.forEach((p, i) => { const e = news.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
       rivals.forEach((r, i) => put(faces[i], r.x, r.z)); put(me.current!, x, z);
@@ -102,9 +103,9 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
       {atlas ? <>
         <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></button>)}</div>
         <div ref={places} className="map-places">
-          {MARKS.map((m) => (
+          {MAPPED.map((m) => (
             // whoever goes from place to place with the keyboard sees where they are
-            <button key={m.id} type="button" className="map-place" data-calm={m.calm || undefined} data-place={m.id} aria-pressed={at === m} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
+            <button key={m.id} type="button" className="map-place" data-calm={m.calm || undefined} data-arena={m.rule && String(medals(m))} data-place={m.id} aria-pressed={at === m} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
               <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg></i><span>{t(m.title)}</span>
             </button>
           ))}
@@ -130,7 +131,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
           {goal && <button type="button" className="btn btn-red mt-3" data-testid="map-go" onClick={go}>{t(fare.price ? 'Losfliegen' : 'Ort hier setzen')}{!!fare.price && <b className="ml-3 text-gold tabular-nums">{fare.price} C</b>}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
       </section>}
       {at && !fare && <section className="map-card" data-calm={at.calm || undefined} data-testid="map-card" aria-live="polite">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={at.icon} /></svg><div><h3 className="title">{t(at.title)}</h3><p>{t(at.text)}</p>{start}{onJump && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={at.icon} /></svg><div><h3 className="title">{t(at.title)}</h3>{at.rule && <p className="text-gold">{t('Kampfarena')} · {t(at.rule)} · {medals(at) ? `${'🏅'.repeat(medals(at))} ` : ''}{t('{n} von {all} besiegt', { n: medals(at), all: LEVELS })}</p>}<p>{t(at.text)}</p>{start}{onJump && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
       </section>}
 
       {look && onVisit && !fare && <section className="map-card" data-testid="map-news" aria-live="polite">
