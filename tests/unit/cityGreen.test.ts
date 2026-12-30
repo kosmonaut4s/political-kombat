@@ -5,11 +5,13 @@ import { ARENAS } from '@/world/city/arenas';
 import { readCity } from '@/world/city/City';
 import { SURF } from '@/world/city/format';
 import { placesIn } from '@/world/city/places';
-import { CHUNK, type Chunk, keyOf } from '@/world/core/chunk';
+import { CHUNK, type Chunk, keyOf, type Solid } from '@/world/core/chunk';
+import { Ground } from '@/world/core/Ground';
+import { createMover, move } from '@/world/core/mover';
 import { RIVALS } from '@/world/fight/rivalList';
 import { toMemorial } from '@/world/view/city/BuildingsShape';
 import { patchesOf } from '@/world/view/city/PropsGrass';
-import { lawnOf } from '@/world/view/city/PropsGreen';
+import { lawnOf, tubsNear } from '@/world/view/city/PropsGreen';
 import { EACH, type Things, thingsOf } from '@/world/view/city/PropsNear';
 import { FRAMES, frameOf, leaves, season, skeleton } from '@/world/view/city/PropsTreesShape';
 
@@ -57,4 +59,17 @@ describe('grass', () => {
     }
     expect(wrong).toBe(0);
   });
+});
+
+it('nobody walks through a tub with plants, from whatever side', () => {
+  let n = 0;
+  each('planter', (t, c) => {
+    if (n++ % 40) return; const g = new Ground(), out: Solid[] = []; g.add(c); tubsNear(t, t[0], t[2], 1, out); expect(out).toHaveLength(1); g.moving = out;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * 6.283, x = t[0] + Math.sin(a) * 1.4, z = t[2] + Math.cos(a) * 1.4, m = createMover(x, g.height(x, z)!, z); let least = Infinity;
+      for (let i = 0; i < 90; i++) { move(m, { x: -Math.sin(a), z: -Math.cos(a), run: true, jump: false }, g); least = Math.min(least, Math.hypot(m.x - t[0], m.z - t[2])); }
+      expect(least, `${t[0]} ${t[2]} ${k}`).toBeGreaterThan(0.5);
+    }
+  });
+  expect(n).toBeGreaterThan(500);
 });

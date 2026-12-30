@@ -3,7 +3,7 @@ import { ARENAS } from '../../city/arenas';
 import { PROP, SURF } from '../../city/format';
 import { BOARDS, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { STALLS } from '../../city/stalls';
-import { CHUNK, type Chunk } from '../../core/chunk';
+import { CHUNK, type Chunk, type Solid } from '../../core/chunk';
 import { RIVALS } from '../../fight/rivalList';
 import { toMemorial } from './BuildingsShape';
 import { BUSH } from './PropsTreesShape';
@@ -78,6 +78,14 @@ export function bushesOf(c: Chunk, ground: (x: number, z: number, plane?: number
     for (const e of [-0.34, 0.34]) bush.push(ox + x + Math.cos(turn) * e, y + 0.34, oz + z - Math.sin(turn) * e, rng.next() * 6.28, rng.range(0.5, 0.95), rng.range(0.34, 0.46), glows ? BUSH.fern : e > 0 ? BUSH.box : BUSH.yew, 0);
   }
   return { bush, planter };
+}
+
+/** The tubs of a list within `r` metres as something to run into, with their corners in the world. */
+export function tubsNear(list: ArrayLike<number>, x: number, z: number, r: number, out: Solid[]): void {
+  for (let i = 0; i < list.length; i += 8) {
+    const px = list[i], pz = list[i + 2]; if (Math.abs(px - x) > r || Math.abs(pz - z) > r) continue;
+    const c = Math.cos(list[i + 3]), s = Math.sin(list[i + 3]); out.push({ ring: [[-0.73, -0.3], [0.73, -0.3], [0.73, 0.3], [-0.73, 0.3]].flatMap(([a, b]) => [px + a * c + b * s, pz - a * s + b * c]), base: list[i + 1] - 1, top: list[i + 1] + 0.85, thin: true });
+  }
 }
 
 /** For every half metre of the ground of a piece, row by row: how far a place is within the lawn, in eighths of a metre above 128, less wherever the road or a stage lies over it; and the same for the road. */

@@ -13,6 +13,11 @@ const state = (page: Page) => page.evaluate(() => {
   return { seated: w.seated, inside: w.inside, me: { x: w.mover.x, z: w.mover.z, v: Math.hypot(w.mover.vx, w.mover.vz) }, parked: [...taken.parked()].map(some), gone: traffic ? [...traffic.gone.keys()].filter((c) => traffic.gone[c]) : [] };
 });
 
+/** The way of the traffic so far is made up for in small pieces, one in each picture: without a graphics card that would take minutes, and until then there are no cars at all. */
+const hasten = () => {
+  const cars = (window as unknown as W).__world.view.cars as unknown as { prepare(f: object): unknown }, old = cars.prepare.bind(cars);
+  cars.prepare = (f) => { const until = performance.now() + 500; let r = old(f); while (!r && performance.now() < until) r = old({ ...f, dt: 0 }); return r; };
+};
 test('Berlin: a car of the traffic is stopped, driven and left, and somebody else hears of it and drives on with it', async ({ page }) => {
   test.setTimeout(90_000 * SLOW);
   const kit = await serve();
@@ -21,10 +26,7 @@ test('Berlin: a car of the traffic is stopped, driven and left, and somebody els
     await page.goto('./?debug#/berlin'); await worldLive(page);
     await page.evaluate(() => {
       const { __world: w } = window as unknown as W; w.jumpTo(300, 283, 1.6);
-      // the way of the traffic so far is made up for in small pieces, one in each picture: without a graphics card that would take minutes
-      const cars = w.view.cars as unknown as { prepare(f: object): unknown }, old = cars.prepare.bind(cars);
-      cars.prepare = (f) => { const until = performance.now() + 500; let r = old(f); while (!r && performance.now() < until) r = old({ ...f, dt: 0 }); return r; };
-    });
+    }); await page.evaluate(hasten);
     await expect.poll(() => page.evaluate(() => {
       // below one after the other, until one of them has room to come down
       const { __world: w } = window as unknown as W, t = w.view.cars.traffic, o = [0, 0]; if (!t) return false;
@@ -57,7 +59,7 @@ test('Berlin: whoever drives past sits in the car for the others as well, all th
   const kit = await serve();
   try {
     const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(300, 283);
-    await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 283, 1.6));
+    await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 283, 1.6)); await page.evaluate(hasten);
     const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(300, 283)); if (y === null) throw new Error('no ground');
     // round and round in a sedan at eight metres a second: number of the kind, see cityNet
     const began = Date.now(), drives = setInterval(() => { const a = (Date.now() - began) / 1000 * 0.8; boris.say({ t: 'at', at: [306 + Math.sin(a) * 9, y, 283 - Math.cos(a) * 9, Math.atan2(Math.cos(a), Math.sin(a)), 7.2, 1, 11] }); }, 100);

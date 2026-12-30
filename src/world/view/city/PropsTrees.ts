@@ -122,7 +122,7 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
       vec3 eye = normalize( vEye ), n = normalize( normalize( vN ) + ( vec3( t.b, t.g, fract( t.b * 7.3 ) ) - 0.5 ) * 1.3 );
       const vec3 MOON = vec3( -0.465, 0.788, 0.404 );
       c += leaf( t.g, t.b ) * vKind * vec3( 0.13, 0.17, 0.22 ) * ( 0.35 + 0.65 * vAo ); float open = vAo * vAo, back = max( 0.0, dot( -eye, MOON ) ); c *= 0.8 + 0.75 * max( 0.0, dot( n, MOON ) ) + 0.5 * back * back * open;
-      c += open * ( vec3( 0.2, 0.34, 0.5 ) * 0.42 * pow( max( 0.0, dot( reflect( -eye, n ), MOON ) ), 18.0 ) + ( vec3( 0.006, 0.02, 0.034 ) + vLight * 0.02 ) * pow( 1.0 - abs( dot( eye, n ) ), 3.0 ) );
+      c += open * ( vec3( 0.2, 0.34, 0.5 ) * 0.42 * pow( max( 0.0, dot( reflect( -eye, n ), MOON ) ), 18.0 ) + ( vec3( 0.006, 0.02, 0.034 ) + vLight * 0.02 ) * pow( max( 0.0, 1.0 - abs( dot( eye, n ) ) ), 3.0 ) );
       #endif
       c += vCyber * vec3( 0.0, 0.06, 0.1 ) * t.g * t.g * vAo;
       gl_FragColor = vec4( c + murk * ( 0.25 + t.g ), clamp( a, 0.0, 1.0 ) );

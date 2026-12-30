@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments, type Material, Mesh, type Object3D, type PerspectiveCamera, PlaneGeometry } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
-import type { Chunk } from '../../core/chunk';
+import type { Chunk, Solid } from '../../core/chunk';
 import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
@@ -9,6 +9,7 @@ import type { Bearing } from '../../play/drive';
 import { isShut, KERB_RIDES, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride } from '../../play/seat';
 import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
+import { tubsNear } from './PropsGreen';
 import { belongs, BUSHES, makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
@@ -118,6 +119,7 @@ export class Props implements Layer {
     if (this.taken !== null && mine) this.away.set(this.taken, mine);
     this.tidy();
   }
+  solids(x: number, z: number): Solid[] { const out: Solid[] = []; for (const { things } of this.pieces.values()) if (things.planter) tubsNear(things.planter, x, z, 14, out); return out; }
   nearest(kinds: readonly (KerbRide | 'bench' | 'vending')[], x: number, z: number, reach: number): { kind: KerbRide | 'bench' | 'vending' } & Omit<Place, 'kind'> | null {
     const n = nearestOf(this.lists, kinds, x, z, reach); if (!n) return null;
     const { list: a, i } = n; return { kind: n.kind as KerbRide | 'bench', x: a[i], y: a[i + 1], z: a[i + 2], turn: a[i + 3] };
