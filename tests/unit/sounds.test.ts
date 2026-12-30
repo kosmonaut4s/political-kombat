@@ -20,7 +20,7 @@ describe('sounds that lie ready as files', () => {
     expect(readdirSync(file('public/assets/audio')).sort()).toEqual(packs.map(([name]) => `${name}.mp3`).sort());
   });
   it('was rendered with the recipes of today (if not: npm run assets:sounds)', () => {
-    const recipes = ['sfx', 'instruments', 'ambience', 'city', 'speech', 'voice', 'synth', 'tracks', 'theory'].map((n) => readFileSync(file(`src/game/audio/${n}.ts`), 'utf8')).join('\n');
+    const recipes = ['sfx', 'recipes/layers', 'recipes/interface', 'recipes/combat', 'recipes/effects', 'recipes/scene', 'recipes/signatures', 'instruments', 'ambience', 'city', 'speech', 'voice', 'synth', 'tracks', 'theory'].map((n) => readFileSync(file(`src/game/audio/${n}.ts`), 'utf8')).join('\n');
     expect(createHash('sha256').update(recipes).digest('hex').slice(0, 16)).toBe(table.recipes);
   });
   it('keeps silence between two sounds, so that none is heard in the next', () => {

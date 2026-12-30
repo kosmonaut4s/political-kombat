@@ -14,7 +14,7 @@ import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), out = `${root}public/assets/audio/`, table = `${root}src/game/audio/stock.json`, only = process.argv.slice(2);
 /** Quality of the encoder, 0 best to 9. What hisses needs the highest tones, which it leaves out first; those files are tiny. What only rushes or hums in the city can do with less. */
-const quality = (pack) => (/_(hat|hatopen|crash|swell|shaker|march|snare|clap|rim|shutter|gavel|anvil)$/.test(pack) ? 1 : /^(interface|fight)$/.test(pack) ? 4 : /^special$/.test(pack) ? 5 : /_(reese|pad|siren)$|^city_(?!wind|traffic|moto|taxi|beep|say|laugh|clock|station|tram|crackle|boom)/.test(pack) ? 8 : /^voice_/.test(pack) ? 8 : /^place_/.test(pack) ? 7 : 6);
+const quality = (pack) => (/_(hat|hatopen|crash|swell|shaker|march|snare|clap|rim|shutter|gavel|anvil)$/.test(pack) ? 1 : /^interface$/.test(pack) ? 5 : /^(fight|special|picks)$|^sig_/.test(pack) ? 6 : /_(reese|pad|siren)$|^city_(?!wind|traffic|moto|taxi|beep|say|laugh|clock|station|tram|crackle|boom)/.test(pack) ? 8 : /^voice_/.test(pack) ? 8 : /^place_/.test(pack) ? 7 : 6);
 
 mkdirSync(out, { recursive: true });
 const server = await createServer({ root, logLevel: 'error', server: { port: Number(process.env.PORT ?? 0), hmr: false, watch: null } });
@@ -40,7 +40,7 @@ try {
   for (const f of readdirSync(out)) if (!packs.includes(f.replace(/\.mp3$/, ''))) rmSync(`${out}${f}`);
   stock.packs = Object.fromEntries(packs.filter((p) => stock.packs[p]).map((p) => [p, stock.packs[p]]));
   // by this the test notices that a recipe has been changed and the files have not
-  stock.recipes = createHash('sha256').update(['sfx', 'instruments', 'ambience', 'city', 'speech', 'voice', 'synth', 'tracks', 'theory'].map((n) => readFileSync(`${root}src/game/audio/${n}.ts`, 'utf8')).join('\n')).digest('hex').slice(0, 16);
+  stock.recipes = createHash('sha256').update(['sfx', 'recipes/layers', 'recipes/interface', 'recipes/combat', 'recipes/effects', 'recipes/scene', 'recipes/signatures', 'instruments', 'ambience', 'city', 'speech', 'voice', 'synth', 'tracks', 'theory'].map((n) => readFileSync(`${root}src/game/audio/${n}.ts`, 'utf8')).join('\n')).digest('hex').slice(0, 16);
   writeFileSync(table, `{\n  "recipes": "${stock.recipes}",\n  "packs": {\n${Object.entries(stock.packs).map(([k, v]) => `    "${k}": ${JSON.stringify(v)}`).join(',\n')}\n  }\n}\n`);
   console.log(`${(sum / 1e6).toFixed(2)} MB`);
 } finally { await browser.close(); await server.close(); }

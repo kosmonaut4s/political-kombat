@@ -1,6 +1,7 @@
 import { type Place, renderAmbience, SCENES } from './ambience';
 import { CITY, CITY_IDS, renderCity } from './city';
 import { renderInstrument } from './instruments';
+import { PARTS, partVariants, renderSignature, SIGNATURES } from './recipes/signatures';
 import { compile, OPENING } from './Sequencer';
 import { renderSfx, SFX, SFX_IDS } from './sfx';
 import { type MusicId, TRACKS } from './tracks';
@@ -16,6 +17,8 @@ export interface Piece { key: string; pack: string; loop?: boolean; render(): Pr
 export function inventory(voices: readonly number[]): Piece[] {
   const all = new Map<string, Piece>(), add = (p: Piece) => { if (!all.has(p.key)) all.set(p.key, p); };
   for (const id of SFX_IDS) for (let v = 0; v < SFX[id].variants; v++) add({ key: `${id}/${v}`, pack: SFX[id].priority < 2 ? 'interface' : SFX[id].priority < 3 ? 'fight' : 'special', render: () => renderSfx(id, v) });
+  // who is chosen is heard in the menu; the techniques lie in a file for each figure, and a fight fetches two of them
+  for (const id of Object.keys(SIGNATURES)) { add({ key: `pick:${id}/0`, pack: 'picks', render: () => renderSignature(id, 'pick', 0) }); for (const part of PARTS) for (let v = 0; v < partVariants(part); v++) add({ key: `sig:${id}:${part}/${v}`, pack: `sig_${id}`, render: () => renderSignature(id, part, v) }); }
   // The menu is heard first of all, while everything else is still on its way: what its music begins with lies in files of its own, 300 KB instead of 1.8 MB.
   for (const id of ['menu', ...Object.keys(TRACKS)] as MusicId[]) for (const s of compile(TRACKS[id]).samples) add({ key: s.key, pack: `${id === 'menu' && !s.layer && s.first < OPENING ? 'title' : 'music'}_${s.inst.toLowerCase()}`, render: () => renderInstrument(s.inst, s.zone, s.variant) });
   for (const id of Object.keys(SCENES) as Place[]) add({ key: `place/${id}`, pack: `place_${id}`, loop: true, render: () => renderAmbience(id) });

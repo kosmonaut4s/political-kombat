@@ -7,6 +7,7 @@ import { compile, OPENING, type SampleNeed, type Score, TrackPlayer } from './Se
 import { renderSfx, SFX, SFX_IDS, type SfxId } from './sfx';
 import { type Cut, Stock, whole } from './Stock';
 import { BACKGROUND, RenderQueue } from './synth';
+import { type Part, PARTS, partVariants, renderSignature, SIGNATURES } from './recipes/signatures';
 import { type MusicId, TRACKS } from './tracks';
 import { EFFORT_KINDS, type EffortKind, effortPitch, effortVariants, renderEffort } from './voice';
 
@@ -33,6 +34,8 @@ const FOLLOW_UPS: Partial<Record<MusicId, readonly MusicId[]>> = { menu: ['selec
 /** Order of rendering, lower is earlier. Everything from BACKGROUND on is preparation. */
 const RANK = { asked: 0, interface: 1, opening: 2, fight: 3, music: 4, ambience: BACKGROUND, extras: BACKGROUND + 1, followUps: BACKGROUND + 2 } as const;
 
+/** Whoever has no sound of their own, sounds like the player. */
+const known = (id: string): string => (id in SIGNATURES ? id : 'storyhero');
 /** The lean mode: by itself where the device is weak, always, or never. */
 export type Saving = 'AUTO' | 'ON' | 'OFF';
 const weak = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4);
@@ -173,6 +176,20 @@ export class AudioManager {
   }
   /** The voices of a fight that is being loaded, so that the first cry is not late. */
   voices(pitches: readonly number[]) { if (!this.mixer) return; this.warm(); for (const hz of pitches) for (const kind of EFFORT_KINDS) this.cry(effortPitch(hz), kind); }
+  /** What a technique of this figure sounds like, and only theirs. */
+  signature(id: string, part: Part, o: PlayOptions = {}) { if (this.mixer) this.fire(this.sign(known(id), part), this.mixer.ways.special, o, part === 'hit' ? 0.04 : 0, 0.15, part === 'ult' ? 3 : 2); }
+  /** Heard when somebody is looked at or chosen. */
+  pick(id: string, o: PlayOptions = {}) { if (this.mixer) this.fire(this.renderTake(`pick:${known(id)}`, 1, RANK.interface, () => renderSignature(known(id), 'pick', 0)), this.mixer.ways.ui, o, 0, 0.35, 2); }
+  /** Fetches the techniques of those who fight and lets go of all others. */
+  signatures(ids: readonly string[]) {
+    if (!this.mixer) return;
+    const now = new Set(ids.map(known));
+    for (const key of this.takes.keys()) if (key.startsWith('sig:') && !now.has(key.split(':')[1])) this.takes.delete(key);
+    this.stock.drop((name) => name.startsWith('sig_') && !now.has(name.slice(4)));
+    for (const id of now) for (const part of PARTS) this.sign(id, part);
+  }
+  private sign(id: string, part: Part): Take { return this.renderTake(`sig:${id}:${part}`, partVariants(part), RANK.fight, (v) => renderSignature(id, part, v)); }
+
   /** Everything a fight needs. The menus do without it, and so it is not fetched for them. */
   private warm() { for (const id of SFX_IDS) this.take(id); }
   private cry(hz: number, kind: EffortKind): Take { return this.renderTake(`${kind}:${hz}`, effortVariants(kind), RANK.fight, (v) => renderEffort(hz, kind, v)); }
