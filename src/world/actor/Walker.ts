@@ -8,6 +8,7 @@ import { JUMP_SQUAT } from '@/game/combat/constants';
 import type { FighterState } from '@/game/combat/types';
 import type { FighterView } from '@/game/rendering/FighterView';
 import type { Held } from '../play/cabin';
+import { climbing } from '../play/climb';
 import { Dress } from './Dress';
 import type { Worn } from './wear';
 
@@ -40,7 +41,7 @@ const ALOFT = 1;
 const HAIR = 0.04, SINKS = 0.09, LIES = 38;
 const TO = new Vector3();
 const M = new Matrix4(), ONE = new Vector3(1, 1, 1), UP = new Vector3(0, 1, 0);
-const AHEAD = new Vector3(), SIDE = new Vector3(), SPOT = new Vector3(), Q = new Quaternion();
+const AHEAD = new Vector3(), SIDE = new Vector3(), SPOT = new Vector3(), Q = new Quaternion(), TURN = new Quaternion(), BACK = new Quaternion();
 
 /**
  * A figure in the open world, with the body, the joints and the clothes of the fight. The body only knows a floor at height 0. It is left
@@ -88,9 +89,9 @@ export class Walker {
   }
 
   /** how the body is held by what it sits in, in the space of that, for the joints */
-  private readonly own = { hip: new Vector3(), back: undefined as number | undefined, hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() } };
+  private readonly own = { hip: new Vector3(), back: undefined as number | undefined, sure: 1, hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() } };
   /** The body is part of what it sits in: it has its place and its turn from there and from nothing else. Whoever is tall sits lower and leans back further, and what still would go through the roof is made smaller around the hips. */
-  private shrunk = 1;
+  private shrunk = 1; private readonly turned = new Quaternion();
   private sit(p: Placed, h: Held, frame: Matrix4) {
     const { post, hip, hands, feet, sat } = h;
     const { lift, own, view: { body, height } } = this, { rest } = body.rig.joints, low = rest.get('pelvis')!.y, neck = rest.get('neck_01')!.y - low, head = height + HAIR - low - neck;
@@ -107,9 +108,12 @@ export class Walker {
     const lean = back * MathUtils.DEG2RAD, up = (rest.get('upperarm_l')!.y - low) * k, side = Math.max(0.03, Math.abs(post.r - rest.get('upperarm_l')!.x * k)), short = reach(side + 0.05, own.hip.y + up * Math.cos(lean) - post.wheel[1] + (closed ? 0.13 : 0), post.wheel[2] + (closed ? 0.03 : post.r * 0.4) - own.hip.z + up * Math.sin(lean), arm);
     if (closed) sat.pull = MathUtils.clamp(short, 0, 0.36); else own.hip.z += MathUtils.clamp(short, 0, 0.2);
     own.back = post.roof < Infinity ? back : undefined; sat.hip.copy(own.hip); sat.back = back;
-    for (const s of ['l', 'r'] as const) { own.hands[s].copy(hands[s]).sub(own.hip).divideScalar(k).add(own.hip); own.feet[s].copy(feet[s]).sub(own.hip).divideScalar(k).add(own.hip); }
-    this.shrunk = k;
-    lift.matrix.copy(frame).multiply(M.makeTranslation(own.hip)).multiply(M.makeScale(k, k, k)).multiply(M.makeTranslation(-own.hip.x, -own.hip.y, -own.hip.z)).multiply(M.compose(SPOT.set(p.x, ALOFT, p.z), Q.setFromAxisAngle(UP, p.heading), ONE).invert());
+    for (const s of ['l', 'r'] as const) { own.hands[s].copy(hands[s]); own.feet[s].copy(feet[s]); } TURN.identity();
+    own.sure = 1; if (h.climb && !closed) own.sure = Math.min(1, (1 - h.climb.k) * 2.5);
+    if (h.climb) own.back = climbing(h.kind, post, h.climb, own, back, low * k, rest.get('foot_l')!.y * k, TURN);
+    BACK.copy(TURN).invert(); for (const s of ['l', 'r'] as const) for (const at of [own.hands[s], own.feet[s]]) at.sub(own.hip).applyQuaternion(BACK).divideScalar(k).add(own.hip);
+    this.shrunk = k; this.turned.copy(TURN);
+    lift.matrix.copy(frame).multiply(M.makeTranslation(own.hip)).multiply(M.makeRotationFromQuaternion(TURN)).multiply(M.makeScale(k, k, k)).multiply(M.makeTranslation(-own.hip.x, -own.hip.y, -own.hip.z)).multiply(M.compose(SPOT.set(p.x, ALOFT, p.z), Q.setFromAxisAngle(UP, p.heading), ONE).invert());
     lift.matrix.decompose(lift.position, lift.quaternion, lift.scale);
   }
   /** the way the body looks in this picture */
@@ -143,7 +147,7 @@ export class Walker {
     this.tip(dt, p, faces);
     if (held) {
       // the camera is where the head really is. On two wheels a little behind it, so that the bars are still in the picture
-      const open = held.post.roof === Infinity, eye = v.body.joint('head', AHEAD).applyMatrix4(M.compose(SPOT.set(p.x, ALOFT, p.z), Q.setFromAxisAngle(UP, p.heading), ONE).invert()).sub(this.own.hip).multiplyScalar(this.shrunk).add(this.own.hip);
+      const open = held.post.roof === Infinity, eye = v.body.joint('head', AHEAD).applyMatrix4(M.compose(SPOT.set(p.x, ALOFT, p.z), Q.setFromAxisAngle(UP, p.heading), ONE).invert()).sub(this.own.hip).multiplyScalar(this.shrunk).applyQuaternion(this.turned).add(this.own.hip);
       eye.y += open ? 0.15 : 0.08; eye.z += open ? -0.1 : 0.09; if (fresh) held.sat.eye.copy(eye); else held.sat.eye.lerp(eye, 1 - Math.exp(-dt * 12));
     }
     if (held && frame) this.sit(p, held, frame); else lift.position.y += p.y - high;

@@ -3,6 +3,7 @@ import { AdditiveBlending, BufferGeometry, type CanvasTexture, CustomBlending, D
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { CABINS } from '../../play/cabin';
+import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
 import { PANE_GLSL } from './Cabins';
 import { CELL, LAMPS, PART, WHEELS } from './CarsShape';
 import { KIND } from './CarsTraffic';
@@ -123,10 +124,10 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
   const cells = Array.from({ length: CELLS_OF }, () => new Vector4()), power = new Array<number>(CELLS_OF).fill(0);
   for (const [i, x, y, w, h, p] of SHEET) { cells[i].set((x + 1) / W, 1 - (y + h - 1) / H, (w - 2) / W, (h - 2) / H); power[i] = p; }
   return new ShaderMaterial({
-    uniforms: { ...fog(), ...around, uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power }, uAxle: { value: WHEELS.map(([a, b, r], k) => new Vector4(a, b, r, HINGES[k])) }, uLong: { value: LAMPS.map((l) => Math.max(l[0], -l[3])) }, uRoom: { value: CABINS.map((c) => new Vector4(c[0], c[1], c[2], c[3])) }, uSeat: { value: CABINS.map((c) => new Vector4(c[4], c[5], c[6], c[7])) } }, fog: true, defines: { DETAIL: 1 },
+    uniforms: { ...fog(), ...around, uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power }, uAxle: { value: WHEELS.map(([a, b, r], k) => new Vector4(a, b, r, HINGES[k])) }, uLong: { value: LAMPS.map((l) => Math.max(l[0], -l[3])) }, uRoom: { value: CABINS.map((c) => new Vector4(c[0], c[1], c[2], c[3])) }, uDoor: { value: DOORS.map((d) => new Vector4(d[0], d[1], d[2], d[3])) }, uHalf: { value: DOORS.map((d) => d[4]) }, uSeat: { value: CABINS.map((c) => new Vector4(c[4], c[5], c[6], c[7])) } }, fog: true, defines: { DETAIL: 1 },
     vertexShader: /* glsl */`
       ${PARTS} ${CAR_GLSL}
-      attribute vec4 aInfo, /* how far the wheels have rolled and where they point, metres they hang lower than the body, how cool the brakes are */ iMove, /* what is bent: which way and how much; metres a second; whether somebody drives */ iHurt; uniform float uTime, uLong[ ${LAMPS.length} ]; uniform vec4 uAxle[ ${WHEELS.length} ]; ${GLOW_GLSL}
+      attribute vec4 aInfo, /* how far the wheels have rolled and where they point, metres they hang lower than the body, how cool the brakes are */ iMove, /* what is bent: which way and how much; metres a second; whether somebody drives */ iHurt; uniform float uTime, uLong[ ${LAMPS.length} ]; uniform vec4 uAxle[ ${WHEELS.length} ], uDoor[ ${CABINS.length} ]; uniform float uHalf[ ${CABINS.length} ]; ${GLOW_GLSL} ${DOOR_GLSL}
       varying float vShade, vHurt; varying vec3 vRay; flat varying vec4 vRoll; flat varying float vDriven; flat varying vec3 vLamp, vShine;
       varying vec3 vPos, vN, vAt, vTo; varying vec4 vInfo; flat varying vec4 vPaint, vNeon; flat varying vec2 vLife; flat varying float vTurn; flat varying vec3 vBeam;
       void main() {
@@ -142,6 +143,8 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
           float a = length( iHurt.xy ); vec2 d = iHurt.xy / a; vHurt = a * smoothstep( 0.35, 1.0, dot( p.xz, d ) / ( abs( d.x ) * 1.05 + abs( d.y ) * uLong[ kind ] ) ); float b = 0.6 + 0.4 * sin( p.x * 8.0 + p.y * 7.0 ) * sin( p.z * 7.0 - p.y * 6.0 );
           p.xz -= d * vHurt * b * 0.3; p.y += ( b - 0.6 ) * vHurt * 0.12;
         }
+        // the open door of the driver is drawn once more, turned around its hinge
+        if ( iHurt.w > 3.99 ) { vec4 d = uDoor[ kind ]; bool wing = kind == ${WING}; vec3 h = vec3( uHalf[ kind ] + 0.06, mix( d.z, d.w, 0.55 ), d.y ); float a = fract( iHurt.w ) * ${OPENS}; p = h + swung( p - h, a, wing ); up = swung( up, a, wing ); }
         // from where most of the light of the street comes
         vec2 o = iAt.xz; vec3 gx = glowAt( o + vec2( 4.0, 0.0 ) ), gX = glowAt( o - vec2( 4.0, 0.0 ) ), gz = glowAt( o + vec2( 0.0, 4.0 ) ), gZ = glowAt( o - vec2( 0.0, 4.0 ) ); vec3 one = vec3( 0.4, 0.4, 0.2 ); vec2 way = vec2( dot( gx - gX, one ), dot( gz - gZ, one ) );
         vShine = max( max( gx, gX ), max( gz, gZ ) ); vLamp = normalize( vec3( way.x, 0.45 * length( way ) + 0.05, way.y ) );
@@ -153,7 +156,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL} ${PANE_GLSL} uniform vec4 uRoom[ ${CABINS.length} ];
+      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL} ${PANE_GLSL} ${DOOR_GLSL} uniform vec4 uRoom[ ${CABINS.length} ], uDoor[ ${CABINS.length} ], uAxle[ ${WHEELS.length} ]; uniform float uHalf[ ${CABINS.length} ];
       #ifdef DETAIL
       ${AROUND_GLSL} ${CABIN_GLSL}
       #endif
@@ -192,7 +195,8 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
         float part = floor( vInfo.x + 0.5 );
         // whoever looks out from inside does not see the signs over their head from behind
-        if ( vDriven > 2.5 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( part != SKIN ? part != FLAG : vPos.z < a.x + 0.1 && vPos.z > a.y && abs( vPos.x ) < 0.8 ) discard; }
+        if ( vDriven > 1.5 && fract( vDriven ) > 0.004 ) { int k = int( vPaint.w + 0.5 ); vec4 a = uAxle[ k ]; /* the arch of the wheel is cut out of it */ if ( ( ofDoor( vPos, uDoor[ k ], uHalf[ k ] ) && length( vPos.zy - vec2( a.x, a.z ) ) > a.z * 1.1 ) != vDriven > 3.99 ) discard; }
+        if ( vDriven > 2.99 && vDriven < 3.99 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( part != SKIN ? part != FLAG : vPos.z < a.x + 0.1 && vPos.z > a.y && abs( vPos.x ) < 0.8 ) discard; }
         float far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );
         float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 ); float skin = 0.0, pane0 = 0.0, hurts = 0.0; vec4 worn = vec4( 0.0 );
