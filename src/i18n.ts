@@ -2347,7 +2347,7 @@ const EN: Record<string, string> = {
   '„Ob ich mich bewegt habe? Das müssen Sie schriftlich belegen.“ Dann zieht er den Hut.': '“Did I move? You will have to prove that in writing.” Then he raises his hat.',
   'Der Ausreden-Automat': 'The excuse machine',
   'Ausrede ziehen': 'Buy an excuse',
-  'Am Bahnhof der Tränen gibt es für jede Verspätung eine Kugel.': 'At the station of tears there is a capsule for every delay.',
+  'Am Bahnhof Friedrichstraße gibt es für jede Verspätung eine Kugel.': 'At Friedrichstraße station there is a capsule for every delay.',
   'Eine Ausrede nach Maß. Umtausch ausgeschlossen, Haftung sowieso.': 'A tailor-made excuse. No returns, and certainly no liability.',
   'Die Abstimmung': 'The vote',
   'Abstimmen': 'Cast your vote',

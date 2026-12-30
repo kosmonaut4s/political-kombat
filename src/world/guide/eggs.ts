@@ -52,7 +52,7 @@ export const EGGS: readonly Egg[] = [
   },
   {
     id: 'ausrede', set: 'mitte', x: 690, z: 35, turn: 0, body: [0.42, 0.42], title: 'Der Ausreden-Automat', act: 'Ausrede ziehen', at: 5, long: 10, hint: ['uiMove', 1.6, 0.4],
-    riddle: 'Am Bahnhof der Tränen gibt es für jede Verspätung eine Kugel.', text: 'Eine Ausrede nach Maß. Umtausch ausgeschlossen, Haftung sowieso.',
+    riddle: 'Am Bahnhof Friedrichstraße gibt es für jede Verspätung eine Kugel.', text: 'Eine Ausrede nach Maß. Umtausch ausgeschlossen, Haftung sowieso.',
     cues: [[0, 'tick', 0.6, 0.6], [0.4, 'tick', 0.7, 0.6], [0.8, 'tick', 0.8, 0.6], [1.7, 'land', 1.8, 0.5], [2.3, 'stepStone', 1.6, 0.5], [3.4, 'combo', 1.1, 0.6]],
   },
   {
