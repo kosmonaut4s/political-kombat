@@ -1,4 +1,5 @@
 import type { Object3D } from 'three';
+import type { Held } from './cabin';
 import type { Bearing } from './drive';
 
 /** What stands at the kerb and can be ridden. */
@@ -22,7 +23,7 @@ export const isShut = (k: string | null | undefined): k is CarRide | HullRide | 
 export const isCar = (k: string | null | undefined): k is CarRide => !!k && k.startsWith('car-');
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */
-export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing, /** where all of it looks, while `turn` is that of the figure */ heading: number): void; end(): void }
+export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing, /** where all of it looks, while `turn` is that of the figure */ heading: number, /** who sits in it */ held?: Held | null): void; end(): void }
 /** A vehicle that is not where it belongs, which is at `x`, `z`. `at`: where it stands, as in Things; null while somebody rides it. */
 export interface Moved { kind: Ride; x: number; z: number; at: Float32Array | null }
 /** What a player does with one. */
@@ -32,6 +33,6 @@ export interface Adrift { kind: HullRide | SkyRide; n: number; at: readonly numb
 /** A taxi in the air; `solid` is how much of it is there. */
 export interface Cab { x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; /** how far its parts have come from the robot */ morph: number }
 /** A car that somebody drives, or that stands somewhere; `car` is its number in the traffic and says which colours it has. `burn`: the turbo, 0 to 1. */
-export interface Driven<K extends Ride = CarRide> { kind: K; car: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; brake: number; turn: number; burn: number; /** how its wheels turn, how it hangs in its springs and what is bent; nothing of it while it only stands */ b?: Bearing }
+export interface Driven<K extends Ride = CarRide> { kind: K; car: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; brake: number; turn: number; burn: number; /** how its wheels turn, how it hangs in its springs and what is bent; nothing of it while it only stands */ b?: Bearing; /** somebody is seen sitting in it */ held?: Held | null; /** and the player looks out of it through their eyes */ within?: boolean; gear?: number; revs?: number }
 /** Where one of them stands, and which way it looks. */
 export interface Place { kind: Seat; x: number; y: number; z: number; turn: number }

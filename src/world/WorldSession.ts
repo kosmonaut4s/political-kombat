@@ -1,4 +1,4 @@
-import type { Object3D, PerspectiveCamera } from 'three';
+import { Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
@@ -33,10 +33,11 @@ import { calm } from './fight/passerby';
 import { LANDS, River, roll } from './play/hull';
 import { coarse, soar } from './play/soar';
 import { services } from './view/city/RidesPlan';
-import { lies, type SkyTaken } from './view/city/SkyTaken';
+import { lies as airLies, type SkyTaken } from './view/city/SkyTaken';
 import { Bearing, carried, drive, DRIVES, fits, type Motion, still } from './play/drive';
 import type { Roads } from './view/city/CarsRoads';
 import type { Boarding } from './view/city/Rides';
+import { frameOf, type Held, held, hold, lay } from './play/cabin';
 import { type Adrift, type Cab, type CarRide, type Driven, type HullRide, isCar, isHull, isShut, isSky, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride, type SkyRide, type Seat } from './play/seat';
 
 /** A car that can be taken; `flies`: it is still on its way above the streets. */
@@ -132,6 +133,7 @@ const EARLY = 0.13, LATE = 0.1;
 const BERTH = 13;
 /** Seconds without a look around, from which on the camera swings behind a vehicle that stands. */
 const SWINGS = 90;
+const FRAME = new Matrix4(), EYE = new Vector3();
 export class WorldSession {
   readonly ground = new Ground();
   readonly camera = new WorldCamera();
@@ -507,18 +509,22 @@ export class WorldSession {
     this.picture(dt, this.acc);
   }
 
+  /** where the vehicle looked a step ago */
+  private faced: number | null = null;
   private get cab(): Taxi | undefined { return this.view.life?.taxi; }
   /** The taxi before the camera. That one looks where the ride goes, unless somebody looks around. */
   private follow(dt: number, turned: boolean) {
     const { cab, camera, mover, wheel } = this;
     if (wheel) {
+      // whoever looks out of it turns with it
+      if (camera.perspective === 'first' && !wheel.comes && this.faced !== null) camera.turn(Math.atan2(Math.sin(mover.heading - this.faced), Math.cos(mover.heading - this.faced)), 0); this.faced = wheel.comes ? null : mover.heading;
       const d = DRIVES[wheel.kind], { q } = wheel, fast = Math.abs(q.speed); if (!wheel.comes) camera.away = d.away; this.idle = turned ? 0 : this.idle + dt;
       camera.rush = wheel.comes ? 0 : Math.max(0, fast - 5) / Math.max(12, d.top);
       // behind it again after a look around, a little ahead into the bend, and the way it slides
-      if (this.idle > 0.8 && (fast > 0.8 || this.idle >= SWINGS) && !wheel.comes) { const back = q.speed < -0.8 ? Math.PI : 0, by = mover.heading + back - q.turn * 0.16 - Math.atan2(q.side, Math.max(4, fast)) * 0.5 - camera.yaw, k = 1 - Math.exp(-dt * (2.2 + Math.min(3, fast * 0.14))); camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, (-0.16 - (isShut(wheel.kind) ? 0.05 : 0) - camera.pitch) * k * 0.35); }
+      if (this.idle > 0.8 && (fast > 0.8 || this.idle >= SWINGS) && !wheel.comes) { const inner = camera.perspective === 'first', back = q.speed < -0.8 && !inner ? Math.PI : 0, by = mover.heading + back - q.turn * 0.16 - Math.atan2(q.side, Math.max(4, fast)) * 0.5 - camera.yaw, k = 1 - Math.exp(-dt * (2.2 + Math.min(3, fast * 0.14))); camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, ((inner ? (isShut(wheel.kind) ? -0.1 : -0.36) : -0.16 - (isShut(wheel.kind) ? 0.05 : 0)) - camera.pitch) * k * 0.35); }
       return;
     }
-    camera.rush = 0;
+    camera.rush = 0; this.faced = null;
     if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
     const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0;
@@ -541,16 +547,23 @@ export class WorldSession {
     return true;
   }
 
+  /** how the player is held by what they drive */
+  private post: { kind: Ride; held: Held | null } | null = null;
   private picture(dt: number, alpha: number) {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), w = this.wheel, flies = isSky(w?.kind) && !w.comes, afloat = flies || (isHull(w?.kind) && w.kind !== 'tram' && !w.comes), lift = w?.kind === 'sky-ship' && flies ? 21 : 0, below = afloat ? y : floor(ground, x, y, z) ?? y;
-    camera.update(dt, x, y + lift, z, shown + lift, walker.view.eye, speed, flies ? this.wide : afloat ? this.bed : ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
     if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);
     if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
     if (this.mime && ((this.mime.t += dt) > this.mime.seconds || speed > 0.25 || !m.grounded || this.seat || this.brawl?.active)) this.mime = null;
-    const on = w && !w.comes ? w : null; on?.b.update(dt, { x, y, z, heading }, ground);
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed: on ? speed : this.seat ? 0 : speed, rise: m.vy, grounded: m.grounded || !!on, hurry: this.hurries, ...(on && { lean: on.b }) }, camera.body && !this.aboard && !this.inside, on && !isShut(on.kind) ? { clip: on.kind === 'sky-parcel' ? 'hover' : on.kind, frame: 10 + on.b.wheel * 10 } : this.seat?.kind === 'bench' ? { clip: 'bench', frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
-    if (on && isCar(on.kind)) this.view.cars?.lead({ x, y: shown + DRIVES[on.kind].float + on.b.rise + Math.sin(this.clock * 2.3) * 0.02, z, yaw: heading, ...carried(on.b) }); else if (on && isHull(on.kind)) this.view.rides?.lead({ x, z, yaw: heading, b: on.b }); else if (on && isSky(on.kind)) this.view.sky?.taken.lead({ x, y: shown, z, yaw: heading, ...lies(on.kind, on.b) }); else if (on) this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o), on.b);
+    const on = w && !w.comes ? w : null; on?.b.update(dt, { x, y, z, heading }, ground); if (this.post?.kind !== on?.kind) this.post = on && { kind: on.kind, held: held(on.kind) };
+    // first the vehicle, then whoever sits in it: they have their place from there, and so has the camera that looks through their eyes
+    const sits = this.post?.held ?? null, car = on && isCar(on.kind) ? { x, y: shown + DRIVES[on.kind].float + on.b.rise + Math.sin(this.clock * 2.3) * 0.02, z, yaw: heading, pitch: 0, bank: 0, ...carried(on.b), held: sits, gear: on.q.gear, revs: on.q.revs, within: camera.perspective === 'first' } : null, lies = on && { x, y: shown, z, yaw: heading, pitch: on.b.pitch, bank: -on.b.roll }, frame = sits && lies ? frameOf(car ?? lies, FRAME) : null;
+    if (sits && on) hold(sits, on.kind, on.b);
+    camera.update(dt, x, y + lift, z, shown + lift, walker.view.eye, speed, flies ? this.wide : afloat ? this.bed : ground, sits && frame ? EYE.copy(sits.sat.eye).applyMatrix4(frame) : null);
+    // from their own eyes they see their arms and the wheel, as long as they do not look over the shoulder, where their own head would be
+    const own = !!sits && camera.perspective === 'first' && Math.cos(camera.yaw - heading) > 0.25;
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed: on ? speed : this.seat ? 0 : speed, rise: m.vy, grounded: m.grounded || !!on, hurry: this.hurries, ...(on && { lean: on.b }), held: sits, frame, within: own }, (camera.body || own) && !this.aboard && (!this.inside || !!sits), on && !isShut(on.kind) ? { clip: on.kind === 'sky-parcel' ? 'hover' : on.kind, frame: 10 + on.b.wheel * 10 } : car ? { clip: 'car', frame: 10 + on!.b.wheel * 10 } : this.seat?.kind === 'bench' ? { clip: 'bench', frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
+    if (car) this.view.cars?.lead(car); else if (on && isHull(on.kind)) this.view.rides?.lead({ x, z, yaw: heading, b: on.b }); else if (on && isSky(on.kind)) this.view.sky?.taken.lead({ x, y: shown, z, yaw: heading, ...airLies(on.kind, on.b) }); else if (on && lies) this.view.props?.lead(x, shown, z, heading, (o) => lay(lies, o), on.b);
     if (on && !isHull(on.kind) && !isSky(on.kind)) this.view.fx?.ride('me', on.kind, x, shown, z, heading, on.b, dt, m.grounded);
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);

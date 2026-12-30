@@ -8,6 +8,7 @@ import type { CityData } from '../../city/source';
 import { carried, DRIVES } from '../../play/drive';
 import { type Cab, type CarRide, CARS, type Driven, type Lent } from '../../play/seat';
 import { type Chunk, chunkOf, type Solid } from '../../core/chunk';
+import { Cabins } from './Cabins';
 import { lightLook, mat, matLook, paintLook, Relief, spriteIndices, sprites, writing } from './CarsLook';
 import { unpackPosts } from './CarsPosts';
 import { models } from './CarsModel';
@@ -64,7 +65,7 @@ export class Cars implements Layer {
   private readonly fleets: Fleet[] = [];
   private readonly of: Fleet[] = []; /** the same with all triangles, once the models are there */ private readonly fine: Fleet[] = [];
   private readonly lights: Fleet; private readonly mats: Fleet;
-  private readonly paint: ShaderMaterial;
+  private readonly paint: ShaderMaterial; private readonly cabins: Cabins;
   private readonly here = new Set<number>();
   /** somebody's own car, which the traffic knows nothing of; `solid` is how much of it is there */
   cab: Cab | null = null;
@@ -72,6 +73,7 @@ export class Cars implements Layer {
   cabs: readonly Cab[] = [];
   /** cars that players have taken: what is missing above, what they drive and what they have left */
   readonly taken = new Taken(() => this.miss());
+  private readonly bodies: BufferGeometry[] = [];
   private own: Driven | null = null; private readonly lent = new Set<Driven>();
   /** null until the roads are found; the sound of the city listens to where the cars are */
   traffic: Traffic | null = null;
@@ -87,7 +89,7 @@ export class Cars implements Layer {
 
   constructor(s: Shared, city: CityData) {
     const { d, root } = this; this.relief = d.add(new Relief());
-    this.paint = d.add(paintLook(s, writing(d)));
+    this.paint = d.add(paintLook(s, writing(d))); this.cabins = new Cabins(s, d); root.add(this.cabins.root);
     for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA + CABS, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
     this.mats = new Fleet(d, mat(), d.add(matLook(s, this.relief)), MOST.ULTRA + CABS, 2); this.lights = new Fleet(d, sprites(), d.add(lightLook(s)), MOST.ULTRA + CABS, 6);
     this.fleets.push(this.mats, this.lights); root.userData.layer = true; root.add(...this.fleets.map((f) => f.mesh)); s.world.add(root);
@@ -101,9 +103,9 @@ export class Cars implements Layer {
     const { d, root } = this, [list, body] = await Promise.all([models(), new TextureLoader().loadAsync(assetUrl('assets/cars/cars.webp'))]);
     if (this.gone) { body.dispose(); for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
     d.add(body); body.colorSpace = SRGBColorSpace; body.anisotropy = Math.min(4, s.q.anisotropy); await s.gr.upload([body]); if (this.gone) return;
-    this.paint.uniforms.uBody.value = body;
+    this.paint.uniforms.uBody.value = body; this.cabins.dress(body);
     for (const f of new Set(this.of)) { this.fleets.splice(this.fleets.indexOf(f), 1); f.mesh.removeFromParent(); }
-    for (const { kind, near, far } of list) { this.of[kind] = new Fleet(d, far, this.paint, MOST.ULTRA + CABS, 0); this.fine[kind] = new Fleet(d, near, this.paint, CLOSEST + CABS, 0); for (const f of [this.of[kind], this.fine[kind]]) { this.fleets.push(f); root.add(f.mesh); } }
+    for (const { kind, near, far } of list) { this.of[kind] = new Fleet(d, far, this.paint, MOST.ULTRA + CABS, 0); this.fine[kind] = new Fleet(d, near, this.paint, CLOSEST + CABS, 0); this.bodies[kind] = near; for (const f of [this.of[kind], this.fine[kind]]) { this.fleets.push(f); root.add(f.mesh); } }
   }
   quality({ q }: Shared) {
     this.close = CLOSE[q.id]; this.most = MOST[q.id]; this.reach = REACH[q.id]; this.lights.geometry.setDrawRange(0, spriteIndices(q.id !== 'LOW'));
@@ -157,7 +159,7 @@ export class Cars implements Layer {
   /** One more, for somebody else who drives. */
   lend(kind: CarRide, car: number): Lent {
     const p: Driven = { kind, car, x: 0, y: -1000, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 1, brake: 0, turn: 0, burn: 0 }; this.lent.add(p);
-    return { kind, lead: (x, y, z, turn, _lean, b) => { Object.assign(p, { x, y: y + DRIVES[kind].float + b.rise, z, yaw: turn }, carried(b)); }, end: () => { this.lent.delete(p); } };
+    return { kind, lead: (x, y, z, turn, _lean, b, _heading, held) => { Object.assign(p, { held, x, y: y + DRIVES[kind].float + b.rise, z, yaw: turn }, carried(b)); }, end: () => { this.lent.delete(p); } };
   }
   /** What of them is in somebody's way. */
   solids(x: number, z: number): Solid[] { return this.taken.solids(x, z, [...this.lent]); }
@@ -170,18 +172,18 @@ export class Cars implements Layer {
   private readonly hue = new Float32Array(6);
   private put(c: Driven, eye: Vector3, x: number, z: number) {
     const away = Math.hypot(c.x - x, c.z - z), kind = CARS.indexOf(c.kind); if (away > this.reach || !this.of[kind]) return;
-    const { one, hue } = this, s = Math.sin(c.yaw), k = Math.cos(c.yaw), ex = eye.x - c.x, ez = eye.z - c.z, d = DRIVES[c.kind], there = c.solid * Math.min(1, Math.max(0, (Math.hypot(Math.max(0, Math.abs(ex * k - ez * s) - d.wide), Math.max(0, c.y - eye.y, eye.y - c.y - MODELS[kind].high), Math.max(0, Math.abs(ex * s + ez * k) - MODELS[kind].long / 2)) - 0.2) / 0.8)); if (there <= 0.01) return;
+    const { one, hue } = this, s = Math.sin(c.yaw), k = Math.cos(c.yaw), ex = eye.x - c.x, ez = eye.z - c.z, d = DRIVES[c.kind], there = c.within && c.held ? c.solid : c.solid * Math.min(1, Math.max(0, (Math.hypot(Math.max(0, Math.abs(ex * k - ez * s) - d.wide), Math.max(0, c.y - eye.y, eye.y - c.y - MODELS[kind].high), Math.max(0, Math.abs(ex * s + ez * k) - MODELS[kind].long / 2)) - 0.2) / 0.8)); if (there <= 0.01) return;
     this.tone(c.car, kind, hue, 0); const power = 1 + 1.3 * c.burn;
     one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, this.tones[(c.car % COUNT) * 3], hue[0], hue[1], hue[2], kind, hue[3] * power, hue[4] * power, hue[5] * power, (c.turn + 1) * 2 + Math.min(0.99, c.brake), c.b?.spin ?? 0, (c.b?.wheel ?? 0) * 0.45, -(c.b?.rise ?? 0), 1 - (c.b?.heat ?? 0), c.b?.hurtX ?? 0, c.b?.hurtZ ?? 0, c.b?.speed ?? 0, /* nobody sits in one that stands */ c.b || c.kind === 'car-taxi' ? 1 : 0]);
-    const fine = away < this.close * 1.5 ? this.fine[kind] : undefined; (fine ?? this.of[kind]).put(one, true); this.lights.put(one, true); this.mats.put(one, true);
+    const fine = away < this.close * 1.5 ? this.fine[kind] : undefined; if (fine && there > 0.5 && this.cabins.put(c, kind, this.bodies[kind], hue, 3)) one[23] = c.within ? 3 : 2; (fine ?? this.of[kind]).put(one, true); this.lights.put(one, true); this.mats.put(one, true);
   }
   update(f: Frame) {
-    const { time, dt, x, z, lens, together } = f, { cab } = this, traffic = this.prepare(f); for (const f of this.fleets) f.count = f.near = 0;
+    const { time, dt, x, z, lens, together } = f, { cab } = this, traffic = this.prepare(f); this.cabins.begin(); for (const f of this.fleets) f.count = f.near = 0;
     if (cab && cab.solid > 0) this.float(cab, lens.position);
     for (const c of this.cabs) this.float(c, lens.position);
     // the own one first: there is always room for that
     if (this.own) this.put(this.own, lens.position, x, z); let more = CABS - 22; for (const list of [this.lent, this.taken.parked()]) for (const c of list) if (more-- > 0) this.put(c, lens.position, x, z);
-    if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
+    this.cabins.end(); if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
     const { order, far, shown, spot, one, pose, reach, ahead, fleets, colours } = this, step = Math.min(dt, 0.1), eye = lens.position; let n = 0;
     // before all of them begin anew they go, one after the other
     const ends = together && ERA - (time % ERA) < FADE;

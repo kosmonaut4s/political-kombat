@@ -2,6 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Float32BufferAttribute, t
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetUrl } from '@/services/assetUrl';
+import { BARS, steers } from '../../play/cabin';
 import { extras, PART } from './CarsShape';
 import { KIND } from './CarsTraffic';
 import { DARK, GLOWS, part } from './PropsFurniture';
@@ -58,8 +59,6 @@ const NEON: Readonly<Record<Kerb, { rings: readonly (readonly [z: number, y: num
   bike: { rings: [[0.515, 0.36, 0.3], [-0.515, 0.36, 0.3]], strips: [], glow: GLOWS.magenta },
   scooter: { rings: [], strips: [[0.075, 0.13, -0.05, 0.56]], glow: GLOWS.magenta },
 };
-/** Metres in front of the middle from which on everything turns with the bars. */
-const BARS: Readonly<Record<Kerb, number>> = { hover: 0.36, moto: 0.36, bike: 0.12, scooter: 0.2 };
 /** What stands at the kerb, with rings and strips of neon. */
 export async function kerbside(name: Kerb): Promise<BufferGeometry> {
   const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow, flat = [] } = NEON[name], parts = [g], turning = new Set<BufferGeometry>(), wheel = (p: BufferGeometry) => { turning.add(p); return p; };
@@ -74,7 +73,7 @@ export async function kerbside(name: Kerb): Promise<BufferGeometry> {
     // boxes and rings bring places for a picture along: around a ring it says how far one has gone
     const at = p.getAttribute('position'), n = at.count, steer = new Float32Array(n * 3);
     if (!turning.has(p)) p.setAttribute('uv', new Float32BufferAttribute(new Float32Array(n * 2), 2));
-    for (let i = 0; i < n; i++) { const k = Math.min(1, Math.max(0, (at.getZ(i) - from) / 0.16)); steer.set([k * k * (3 - 2 * k), from, hue], i * 3); }
+    for (let i = 0; i < n; i++) { steer.set([steers(name, at.getX(i), at.getY(i), at.getZ(i)), from, hue], i * 3); }
     p.setAttribute('aSteer', new Float32BufferAttribute(steer, 3));
   }
   const whole = mergeGeometries(parts); for (const p of parts) p.dispose(); return whole;

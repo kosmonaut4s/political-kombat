@@ -1,4 +1,4 @@
-import type { Object3D, Sprite } from 'three';
+import { Matrix4, type Object3D, type Sprite } from 'three';
 import { buildFighterDef } from '@/game/characters/derive';
 import { avatarName, type StoryAvatar } from '@/game/characters/storyAvatar';
 import type { MatchState } from '@/game/combat/types';
@@ -18,8 +18,9 @@ import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
+import { frameOf, type Held, held, hold, lay, postOf } from '../play/cabin';
 import { Bearing, DRIVES } from '../play/drive';
-import { type Cab, isCar, isHull, isShut, isSky, type Lent } from '../play/seat';
+import { type Cab, isCar, isHull, isShut, isSky, type Lent, type Ride } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
@@ -35,12 +36,13 @@ const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19
 const SEES = 80, KEEPS = 8, NAMED = 40;
 /** Seconds between two messages about oneself, and between two looks at who is near. */
 const TELLS = 0.1, LOOK = 0.25;
+const FRAME = new Matrix4();
 /** Seconds between two messages about the people around the player, and metres from the player at which somebody else sees none of them any more. */
 const STREETS = 0.2, EARS = 200;
 /** Every how many pictures of a fight the others hear of it, and with every how many of those of the opponent; metres from which one can watch, and hears a blow. */
 const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
+interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; held: Held | null } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
 const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
@@ -155,7 +157,7 @@ export class Others implements Extra {
       const o = this.all.get(id);
       if (id === m.you) continue;
       if (Others.muted.has(name + look)) { if (o) this.leave(o); continue; }
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
+      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, post: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
@@ -195,7 +197,7 @@ export class Others implements Extra {
         continue;
       }
       const on = o.awake && !this.hidden && !busy.has(o.id), k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
-      view.group.parent!.visible = on && !flies && !isShut(at.ride); o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
+      view.group.parent!.visible = on && !flies && (!isShut(at.ride) || !!postOf(at.ride)); o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
       const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
       if (o.lent && !isSky(o.lent.kind) && (o.lent.kind !== ride || (isShut(ride) && o.car !== (at.car ?? 0)))) { o.lent.end(); o.lent = null; o.bearing = null; }
       if (!on) continue;
@@ -203,8 +205,10 @@ export class Others implements Extra {
       if (flies) continue;
       if (ride && !isSky(ride) && !o.lent) { o.car = at.car ?? 0; o.lent = (isCar(ride) ? this.view?.cars?.lend(ride, o.car) : isHull(ride) ? this.view?.rides?.lend(ride, o.car) : this.view?.props?.lend(ride)) ?? null; o.bearing = new Bearing(ride); }
       if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
-      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...(b && { lean: b }) }, true, b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
-      const { walker } = o; if (b && ride && !isSky(ride)) { o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m), b, at.heading); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
+      // the same seat, the same hands on the wheel as for whoever drives it
+      if (o.post?.kind !== ride) o.post = ride && { kind: ride, held: held(ride) }; const sits = (b && o.post?.held) || null, lies = { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && ride) hold(sits, ride, b);
+      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...(b && { lean: b }), held: sits, frame: sits && frameOf(lies, FRAME) }, true, b && isCar(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
+      if (b && ride && !isSky(ride)) { o.lent?.lead(at.x, at.y, at.z, at.heading, (m) => lay(lies, m), b, at.heading, sits); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
     }
     this.park(cabs);
     // the people make room for the nearest fight and look on

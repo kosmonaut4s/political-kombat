@@ -290,6 +290,17 @@ export class Arms {
     this.part(chest, around);
     for (const a of [first, second]) { const { k, fingers } = this.touch[a.s]; Object.assign(this.fingers.touch[a.s], { k, grasp: fingers }); this.write(a, p, dt); }
   }
+  /** Both fists are around something that is moved by something else, in the space of the figure: they stay there whatever is in the way. */
+  hold(p: Pose, chest: Quaternion, at: Readonly<Record<Side, Vector3>>, dt: number): void {
+    const { j } = this, upper = j.pos.get('spine_03')!; this.fingers.tick(dt); this.touch.read(p);
+    for (const a of [this.l, this.r]) {
+      const o = a === this.l ? P.lsUp : P.rsUp; a.up = p[o]; a.ahead = p[o + 1]; a.counter = a.hang = a.phi = 0; this.fingers.room(a.s, p, a.o, a.x, a.room); j.place(a.clavicle, 'spine_03');
+      a.shoulder.copy(j.rest.get(a.limb.a)!).sub(j.rest.get('spine_03')!).applyQuaternion(chest).add(upper); a.goal.copy(at[a.s]); elbowPole(p[a.o + 3], a.side, a.pole).applyQuaternion(chest).normalize();
+      // how the hand is turned follows from the forearm, and where the wrist is from the hand
+      for (let i = 0; i < 6; i++) { a.target.fromArray(this.fingers.rest(a.s).hold as number[]).applyQuaternion(a.hand).negate().add(a.goal); this.girdle(a, chest); this.span(a, chest, false, false); this.bend(a, p); }
+      a.known = false; this.write(a, p, dt);
+    }
+  }
   /** Puts an arm where it lies on something, or on the way there from where it would be without. On that way it goes `around` the body instead of straight through it. */
   private lie(a: Arm, chest: Quaternion, around: Around | null = null): void {
     this.touch.hold(a.s, a === this.l ? this.r : this.l);

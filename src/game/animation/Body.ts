@@ -258,6 +258,9 @@ export class Body implements Lead {
   /** Where the present blow is led to on the stage and which limb goes there; null when there is none that is going to meet. */
   get aimed(): { at: Vector3; limb: Limb | null } | null { return this.home > 0.02 && this.spot ? { at: this.target, limb: this.limb } : null; }
 
+  /** Places in its own space at which this body is held by something that carries it: the joint of the hips, what each fist closes around, and the ankles. Nothing of it swings after or gives way then. */
+  hold: { hip: Vector3; /** degrees the trunk leans back; without it the pose says so */ back?: number; hands: Record<Side, Vector3>; feet: Record<Side, Vector3> } | null = null;
+
   /** The next picture follows a cut: the body is at its new place and in its new pose at once. */
   cut() { this.moved = true; this.anim.cut(); }
   private moved = false;
@@ -331,6 +334,8 @@ export class Body implements Lead {
     this.cover(f, i.dt);
 
     if (this.facing < 0) mirrorPose(this.shown, pose); else this.shown.set(pose);
+    if (this.hold) { const { hip } = this.hold, o = rig.joints.rest.get('pelvis')!; this.shown[P.hipX] = hip.x / rig.scale; this.shown[P.hipY] = (hip.y - o.y) / rig.scale; this.shown[P.hipZ] = (hip.z - o.z) / rig.scale; if (this.hold.back !== undefined) { this.shown[P.hipP] = this.hold.back * -0.8; this.shown[P.spP] = this.hold.back * -0.2; } }
+    rig.held = this.hold?.hands ?? null;
     this.seize(m, i);
     this.giveWay(this.shown, jump);
     this.reachOut(this.shown);
@@ -880,6 +885,7 @@ export class Body implements Lead {
     return out;
   }
   foot(s: Side, ankle: Vector3, free: number) {
+    if (this.hold) { ankle.copy(this.hold.feet[s]); return; }
     this.slack.foot(s, ankle, free);
     if (this.perch > 0) this.take(ankle, `foot_${s}`, this.perches[s], this.perch);
     else if (free <= 0) this.push[`foot_${s}`].set(0, 0, 0);

@@ -175,11 +175,6 @@ function bus(): BufferGeometry {
   return s.done();
 }
 
-/** What is behind the glass: metres to the dashboard and to the back, height of floor and roof; half the width, and where the driver sits, those behind (0: nobody), and how far to the side. */
-export const CABINS: readonly (readonly [front: number, back: number, floor: number, roof: number, half: number, driver: number, behind: number, side: number])[] = [
-  [1.55, -1.5, 0.55, 2.3, 0.95, 0.6, -0.8, 0.42], [0.75, -1.35, 0.4, 1.36, 0.72, -0.1, -0.85, 0.34], [1.3, -0.5, 0.35, 1.3, 0.55, 0.3, 0, 0], [2.3, 0.5, 0.85, 2.35, 0.98, 1.3, 0, 0.45], [1.05, -1.9, 0.42, 1.4, 0.74, 0.2, -1.1, 0.34], [0.95, -0.95, 0.3, 1.2, 0.78, -0.05, 0, 0.38],
-  [5.05, 3.2, 1, 2.25, 1.15, 4.3, 0, 0.6], [0.8, -1.35, 0.45, 1.45, 0.7, 0.05, -0.75, 0.34], [2.25, 0.55, 0.95, 2.35, 0.95, 1.4, 0, 0.42], [2.3, 0.7, 0.85, 1.95, 0.95, 1.4, 0, 0.42],
-];
 /** Metres to the wheels in front and behind, and their radius; 0 where there are none to be seen. tools/cars/shade.py knows them as well. */
 export const WHEELS: readonly (readonly [number, number, number])[] = [[1.0, -1.0, 0.37], [0, 0, 0], [1.72, 0, 0.29], [1.76, -1.66, 0.39], [0, 0, 0], [1.44, -1.44, 0.42], [2.95, -1.9, 0.6], [1.06, -1.08, 0.3], [-1.42, 0, 0.4], [1.62, -1.78, 0.36]];
 /** What a model does not have: plates, signs, lamps, neon and what carries it. `reach` says how far out its body goes there. */

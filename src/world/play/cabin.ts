@@ -1,0 +1,71 @@
+import { Euler, type Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
+import type { Bearing } from './drive';
+import { type CarRide, CARS, isCar, type KerbRide, type Ride } from './seat';
+
+type Three = readonly [x: number, y: number, z: number];
+/** Where somebody sits in or on something, in metres from its middle and from its lowest point; x to the left, z ahead. Everything else is measured from here: the seat, the wheel and the pedals are built where hips, hands and feet are. */
+export interface Post {
+  /** the joint of the hips */ hip: Three; /** degrees the back leans to the back; on two wheels to the front, so below 0 */ back: number;
+  /** middle of the wheel, its radius and degrees its upper edge leans ahead; or both ends of the bars, r is then half their width */ wheel: Three; r: number; tilt: number;
+  /** both feet: the one that steps on the gas and the brake, and the one that rests */ gas: Three; rest: Three;
+  /** what is above the head; Infinity in the open */ roof: number;
+}
+
+/** What is behind the glass: metres to the dashboard and to the back, height of floor and roof; half the width, and where the driver sits, those behind (0: nobody), and how far to the side. */
+export const CABINS: readonly (readonly [front: number, back: number, floor: number, roof: number, half: number, driver: number, behind: number, side: number])[] = [
+  [1.55, -1.5, 0.55, 2.3, 0.95, 0.6, -0.8, 0.42], [0.75, -1.35, 0.4, 1.36, 0.72, -0.1, -0.85, 0.34], [1.3, -0.5, 0.35, 1.3, 0.55, 0.3, 0, 0], [2, 0.3, 0.8, 2.3, 0.98, 0.95, 0, 0.45], [1.05, -1.9, 0.42, 1.4, 0.74, 0.2, -1.1, 0.34], [0.95, -0.95, 0.3, 1.2, 0.78, -0.05, 0, 0.38],
+  [5.05, 3, 1, 2.25, 1.15, 4.1, 0, 0.6], [0.58, -1.35, 0.4, 1.42, 0.68, -0.18, -0.92, 0.32], [1.9, 0.4, 0.6, 2.2, 0.95, 1, 0, 0.42], [2.2, 0.6, 0.55, 1.8, 0.95, 1.3, 0, 0.42],
+];
+const inCar = ([front, , floor, roof, , driver, , side]: (typeof CABINS)[number]): Post => {
+  // where there is room one sits upright, in a flat car nearly on the floor with the legs ahead
+  const high = Math.min(1, Math.max(0, (roof - floor - 1) / 0.6)), hip: Three = [side, floor + 0.2 + 0.26 * high, driver - 0.1];
+  return { hip, back: 24 - 14 * high, wheel: [side, hip[1] + 0.34 + 0.09 * high, driver + 0.36], r: 0.17, tilt: 24 + 14 * high, gas: [side - 0.1, floor + 0.13, Math.min(front - 0.1, driver + 0.78 - 0.16 * high)], rest: [side + 0.13, floor + 0.1, Math.min(front - 0.14, driver + 0.72 - 0.16 * high)], roof: roof - 0.03 };
+};
+/** Bars, seat and rests as they are in cars.glb. */
+const KERBS: Readonly<Record<KerbRide, Post>> = {
+  scooter: { hip: [0, 1.03, -0.13], back: -7, wheel: [0, 1.15, 0.25], r: 0.215, tilt: 0, gas: [-0.05, 0.24, -0.25], rest: [0.05, 0.24, 0.08], roof: Infinity },
+  bike: { hip: [0, 1.06, -0.27], back: -16, wheel: [0, 1.06, 0.2], r: 0.29, tilt: 0, gas: [-0.12, 0.28, -0.04], rest: [0.12, 0.44, 0.1], roof: Infinity },
+  moto: { hip: [0, 0.99, -0.46], back: -30, wheel: [0, 1.02, 0.19], r: 0.31, tilt: 0, gas: [-0.25, 0.46, -0.3], rest: [0.25, 0.46, -0.3], roof: Infinity },
+  hover: { hip: [0, 1.03, -0.44], back: -27, wheel: [0, 1.01, 0.155], r: 0.37, tilt: 0, gas: [-0.27, 0.5, -0.3], rest: [0.27, 0.5, -0.3], roof: Infinity },
+};
+/** Metres in front of the middle from which on everything of what stands at the kerb turns with its bars. */
+export const BARS: Readonly<Record<KerbRide, number>> = { hover: 0.36, moto: 0.36, bike: 0.12, scooter: 0.2 };
+/** Radians the bars turn at most; the shader of the props turns them by as much. */
+export const BAR_TURN = 0.42;
+/** How much of what is at this place turns with the bars, 0 to 1: the fork, and the grips behind it. */
+export const steers = (kind: KerbRide, x: number, y: number, z: number): number => { const k = Math.min(1, Math.max(0, (z - BARS[kind]) / 0.16)), g = y > 0.9 && z > 0.08 ? Math.min(1, Math.max(0, (Math.abs(x) - 0.08) / 0.08)) : 0, m = Math.max(k, g); return m * m * (3 - 2 * m); };
+
+const CAR_POSTS = new Map<Ride, Post>(CARS.map((k: CarRide, i) => [k, inCar(CABINS[i])]));
+/** Where its driver sits; null where nobody has built that yet, and the driver stays unseen. */
+export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (kind in KERBS ? KERBS[kind as KerbRide] : null);
+
+/** Radians the wheel of a car is turned at most: as far as both hands can stay on it. */
+export const WHEEL_TURN = 1.15;
+const V = new Vector3(), Q = new Quaternion(), E = new Euler();
+/** How the wheel stands: leaning, and turned by the steering. */
+export const wheelTurn = (p: Post, wheel: number, out: Quaternion): Quaternion => out.setFromEuler(E.set((p.tilt * Math.PI) / 180, 0, 0)).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), wheel * WHEEL_TURN));
+/** Where a vehicle is and how it lies, in the same order as in the shader of the cars. */
+export const frameOf = (o: { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }, out: Matrix4): Matrix4 => out.makeRotationFromEuler(E.set(-o.pitch, o.yaw, -o.bank, 'YXZ')).setPosition(o.x, o.y, o.z);
+/** The same for something that is turned and put into its place by its shader already: only how it lies. */
+export const lay = (o: { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }, to: Object3D): void => { to.quaternion.setFromEuler(E.set(-o.pitch, o.yaw, -o.bank, 'YXZ')).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), -o.yaw)); to.position.set(o.x, o.y, o.z).sub(V.set(o.x, o.y, o.z).applyQuaternion(to.quaternion)); };
+
+/** The places a body is held at, in the space of the vehicle. The numbers are its own: hands and feet move on the wheel, the bars and the pedals. */
+export interface Held { readonly post: Post; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
+export const held = (kind: Ride): Held | null => { const post = postOf(kind); return post && { post, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
+/** Puts hands and feet where the driving has them in this picture. */
+export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
+  const { post: p, hands, feet } = h, w = (h.wheel = b?.wheel ?? 0);
+  for (const s of ['l', 'r'] as const) {
+    const side = s === 'l' ? 1 : -1, at = hands[s];
+    if (isCar(kind)) at.set(side * p.r, 0.02, 0).applyQuaternion(wheelTurn(p, w, Q2)).add(V.set(p.wheel[0], p.wheel[1], p.wheel[2] - h.sat.pull));
+    else {
+      const [x, y, z] = [side * p.r, p.wheel[1], p.wheel[2]], from = BARS[kind as KerbRide], a = -w * BAR_TURN * steers(kind as KerbRide, x, y, z), c = Math.cos(a), t = Math.sin(a), d = z - from;
+      at.set(x * c + d * t, y, from + d * c - x * t);
+    }
+  }
+  feet.l.set(...p.rest); feet.r.set(...p.gas);
+  // the right foot goes over to the brake, and down on whichever it is on
+  if (isCar(kind) && b) { feet.r.x += 0.13 * b.brake; feet.r.z += 0.035 * Math.max(b.brake, Math.min(1, Math.max(0, b.gain) / 6)); }
+  return h;
+}
+const Q2 = new Quaternion();

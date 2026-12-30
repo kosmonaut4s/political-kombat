@@ -2,7 +2,9 @@ import { tr } from '@/i18n';
 import { AdditiveBlending, BufferGeometry, type CanvasTexture, CustomBlending, DataTexture, Float32BufferAttribute, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector3, Vector4, ZeroFactor } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
-import { CABINS, CELL, LAMPS, PART, WHEELS } from './CarsShape';
+import { CABINS } from '../../play/cabin';
+import { PANE_GLSL } from './Cabins';
+import { CELL, LAMPS, PART, WHEELS } from './CarsShape';
 import { KIND } from './CarsTraffic';
 import { RIDE } from './RidesPlan';
 
@@ -88,7 +90,7 @@ const PARTS = Object.entries(PART).map(([k, v]) => `const float ${k.toUpperCase(
 const HINGES = [0.85, 0, 0.8, 0.85, 0, 0.88, 0.9, 0.7, 0.88, 0.92];
 /** A look through the glass: the ray goes on into a small room with seats, whoever sits there, a wheel to steer with and instruments that glow. Nothing of it is really there. */
 const CABIN_GLSL = /* glsl */`
-uniform vec4 uRoom[ ${CABINS.length} ], uSeat[ ${CABINS.length} ];
+uniform vec4 uSeat[ ${CABINS.length} ];
 /** metres until the ray meets an egg of the half sizes s at c */
 float egg( vec3 o, vec3 d, vec3 c, vec3 s ) { o = ( o - c ) / s; d /= s; float a = dot( d, d ), b = dot( o, d ), k = b * b - a * ( dot( o, o ) - 1.0 ); return k < 0.0 ? 99.0 : ( - b - sqrt( k ) ) / a; }
 void meet( float t, vec3 o, vec3 d, vec3 c, vec3 s, vec3 hue, inout float best, inout vec3 n, inout vec3 paint ) { if ( t > 0.0 && t < best ) { best = t; n = normalize( ( o + d * t - c ) / ( s * s ) ); paint = hue; } }
@@ -151,7 +153,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL}
+      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL} ${PANE_GLSL} uniform vec4 uRoom[ ${CABINS.length} ];
       #ifdef DETAIL
       ${AROUND_GLSL} ${CABIN_GLSL}
       #endif
@@ -188,7 +190,10 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
       void main() {
         // seen through a fine grid it comes and goes without being see-through
         float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
-        float part = floor( vInfo.x + 0.5 ), far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
+        float part = floor( vInfo.x + 0.5 );
+        // whoever looks out from inside does not see the signs over their head from behind
+        if ( vDriven > 2.5 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( part != SKIN ? part != FLAG : vPos.z < a.x + 0.1 && vPos.z > a.y && abs( vPos.x ) < 0.8 ) discard; }
+        float far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );
         float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 ); float skin = 0.0, pane0 = 0.0, hurts = 0.0; vec4 worn = vec4( 0.0 );
         // the street lights it from one side, and where little of the sky is seen it is dark
@@ -209,7 +214,9 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
           // half see-through on the sheet is paint, which every car has in a colour of its own
           vec4 t = texture2D( uBody, vInfo.zw ); float m = clamp( ( 1.0 - t.a ) * 2.0, 0.0, 1.0 ), most = max( t.r, max( t.g, t.b ) ), low = smoothstep( 0.1, 0.55, vPos.y );
           // white tin turns into dark metal: the light is to come from the neon
-          vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = ( 1.0 - m ) * ( 1.0 - smoothstep( 0.03, 0.12, most ) ) * smoothstep( 0.5, 0.8, vPos.y ), shine = max( m, pane ); skin = 1.0; pane0 = pane;
+          vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = paneAt( t, vPos ), shine = max( m, pane ); skin = 1.0; pane0 = pane;
+          // somebody can be seen in there: what the pane shows is drawn in Cabins
+          if ( vDriven > 1.5 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( roomAt( vPos, a ) && paneIn( t, vPos, a ) > 0.5 ) discard; }
           vec3 coat = n;
           #ifdef DETAIL
           // drops stand on the coat, joints lie in it, and no sheet of metal is quite even

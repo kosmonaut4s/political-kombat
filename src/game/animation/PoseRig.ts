@@ -64,6 +64,8 @@ export class PoseRig {
   ground: Ground | null = null;
   /** has the last word on where hands and feet go */
   lead: Lead | null = null;
+  /** what both fists are around while something carries the figure, see Body.hold */
+  held: Readonly<Record<Side, Vector3>> | null = null;
   /** the arm that strikes and has right of way */
   striker: Side | null = null;
   readonly joints: Joints;
@@ -182,7 +184,7 @@ export class PoseRig {
 
     if (again) { legs.back(); arms.back(); } else { legs.keep(); arms.keep(); }
     legs.solve(floor, stands, dt);
-    arms.solve(p, R, chest, solid ? { trunk: trunk!, limbs: solid, solid: [...legs.solid, trunk!.jaw], floor } : null, this.limits, dt, this.striker, solid ? this.lead : null);
+    if (this.held) arms.hold(p, chest, this.held, dt); else arms.solve(p, R, chest, solid ? { trunk: trunk!, limbs: solid, solid: [...legs.solid, trunk!.jaw], floor } : null, this.limits, dt, this.striker, solid ? this.lead : null);
     if (this.helpers.length) this.updateHelpers();
   }
 }
