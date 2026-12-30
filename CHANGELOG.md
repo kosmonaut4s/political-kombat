@@ -11,6 +11,7 @@
 * **Lichtshow auf Stein:** Konzerthaus, Zeughaus, Oper, Museen, Ministerien und viele Steinhäuser tragen große Projektionen: Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Fensterbögen
 * **Bürgeramt:** Mit **N** oder dem Knopf 🏛️ Masken, Farben, Muster, Zubehör, Titel und Verbesserungen kaufen und anziehen, auf dem Marktplatz mit anderen handeln und sehen, was die Stadt diese Woche gemeinsam schafft
 * **Eigene Aufträge:** Spieler schreiben Aufträge füreinander aus. Die Belohnung wird vorher hinterlegt und erst ausgezahlt, wenn der Server das Ziel bestätigt
+* **Arena besitzen:** Eine Arena kostet 800 Credits und gehört Dir sieben Tage sicher, danach bis jemand anders zahlt. Wer bei Dir kämpft, zahlt 10 Credits Eintritt, bis zu 8 davon bekommst Du
 * **Credits auf dem Server:** Jede Buchung steht in einem Kassenbuch. Ohne Verbindung geht es im Browser weiter wie bisher
 * **Melden und Ausblenden:** Mit **X** einen Spieler in der Nähe melden oder ausblenden
 * **Mehrere Berlin:** Ist eine Stadt mit 20 Spielern voll, öffnet sich die nächste

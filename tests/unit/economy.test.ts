@@ -5,6 +5,7 @@ import { costOf, KINDS, limits } from '@/components/office/missionKinds';
 import { translate } from '@/i18n';
 import { act, newKey, WRONG } from '@/services/economy';
 import { buy, claim, loadShop, owns, pay, refresh, sanitizeEconomy, send, startEconomy, startJob, useEconomy } from '@/store/economy';
+import { enterArena, loadArenas, useArenas } from '@/store/arenas';
 import { useEnergy } from '@/store/energy';
 import { useProfile } from '@/store/profile';
 import { putSave, readSave, takeSave } from '@/store/saveGame';
@@ -12,7 +13,7 @@ import { useThings } from '@/store/things';
 import { useWallet } from '@/store/wallet';
 import { dutyOf, goalOf } from '@/world/guide/duties';
 // @ts-expect-error plain JavaScript of the server
-import { ITEMS } from '../../server/src/catalog.js';
+import { ARENAS, ITEMS } from '../../server/src/catalog.js';
 
 type Sent = { method: string; path: string; body: Record<string, unknown> };
 let sent: Sent[] = [], answer: (s: Sent) => [number, object] | null = () => null;
@@ -117,6 +118,32 @@ describe('missions', () => {
     expect(costOf({ type: 'explore', reward: 20, slots: 3, winners: 1 })).toBe(60); expect(costOf({ type: 'contest', reward: 20, slots: 5, winners: 2 })).toBe(40);
     expect(limits('contest', 'winners', 3)).toEqual([1, 2]); expect(limits('explore', 'wins')).toBeNull();
   });
+});
+describe('arenas', () => {
+  const list = (more: object = {}, own: object | null = null) => ({ price: 800, days: 7, early: 2, fee: 10, share: 8, each: 3, cap: 240, level: 2, arenas: [{ id: 'mitte', name: 'Mitte', owner: 'Bernd', until: 1, open: false, ...more }], mine: own });
+  const withArena = (a: object, enter: [number, object] | null) => (s: Sent): [number, object] | null => (s.path === '/arenas' ? [200, a] : s.path === '/arenas/enter' ? enter : usual(s));
+  beforeEach(() => useArenas.setState({ list: null }));
+  it('without a line a fight is free and nothing is sent; the list comes without a login', async () => {
+    expect(await enterArena('mitte')).toEqual({ ok: true, paid: 0, why: '' }); expect(sent).toEqual([]);
+    answer = withArena(list(), null); await loadArenas(); expect(useArenas.getState().list?.arenas[0].owner).toBe('Bernd');
+    expect(vi.mocked(fetch).mock.calls.at(-1)![1]!.headers).toMatchObject({ authorization: 'Bearer ' });
+  });
+  it('says the fee that was seen, and takes the balance of the server', async () => {
+    await refresh(); answer = withArena(list(), [200, { moved: -10, wallet: wallet(490) }]);
+    expect(await enterArena('mitte')).toEqual({ ok: true, paid: 10, why: '' }); expect(sent.at(-1)!.body).toMatchObject({ arena: 'mitte', fee: 10 }); expect(useWallet.getState().credits).toBe(490);
+    for (const l of [list({ owner: null }), list({ owner: 'Anna' }, { id: 'mitte' })]) { answer = withArena(l, [200, { moved: 0, wallet: wallet(490) }]); await loadArenas(); expect((await enterArena('mitte')).paid).toBe(0); expect(sent.at(-1)!.body).toMatchObject({ fee: 0 }); }
+  });
+  it('no fight without the credits or at another price; trouble of the server stops nobody', async () => {
+    await refresh();
+    for (const [code, error, ok] of [[402, 'poor', false], [409, 'price', false], [404, 'unknown', true], [429, 'rate', true]] as const) { answer = withArena(list(), [code, { error }]); const r = await enterArena('mitte'); expect(r.ok, error).toBe(ok); expect(!r.why, error).toBe(ok); }
+    answer = withArena(list(), null); expect(await patient(enterArena('mitte'))).toEqual({ ok: true, paid: 0, why: '' });
+  });
+});
+// the list of the city is there once the arenas are built
+const city = Object.values(import.meta.glob<Record<string, unknown>>('../../src/world/city/arenas.ts', { eager: true }));
+it.skipIf(!city.length)('the server knows the same arenas as the city', () => {
+  const all = Object.values(city[0]).find((v): v is { id: string }[] => Array.isArray(v) && typeof (v[0] as { id?: unknown } | undefined)?.id === 'string');
+  expect((ARENAS as { id: string }[]).map((a) => a.id).sort()).toEqual(all?.map((a) => a.id).sort());
 });
 it('everything in tables, and what the shop sells, is there in English', () => {
   const all = [...Object.values(WRONG), ...Object.values(ENTRIES), ...Object.values(ABOUT), ...Object.values(KIND_NAMES), ...Object.values(REASONS), ...Object.values(KINDS).flatMap((k) => [k.name, k.say]), ...(ITEMS as { name: string }[] | Map<string, { name: string }>).values()].map((e) => (typeof e === 'string' ? e : e.name));

@@ -6,8 +6,9 @@ import { Ledger, Refused, purse } from './ledger.js';
 import { Community, STATUSES } from './community.js';
 import { Economy } from './economy.js';
 import { Missions, TYPES } from './missions.js';
+import { Arenas } from './arenas.js';
 
-const PATHS = /^\/(?:wallet|jobs|shop|market|missions|events|community)(?:\/|$)|^\/admin\/(?:ledger|reports|missions|offers)(?:\/|$)/;
+const PATHS = /^\/(?:wallet|jobs|shop|market|missions|events|community|arenas)(?:\/|$)|^\/admin\/(?:ledger|reports|missions|offers|arenas)(?:\/|$)/;
 const SWEEP_MS = 60_000, MAX_PAGE = 1000;
 /** Without a line to the city: nobody is anywhere. */
 const NOBODY = { at: () => null, who: () => null, refresh: () => {} };
@@ -18,7 +19,7 @@ const NOBODY = { at: () => null, who: () => null, refresh: () => {} };
  */
 export function createEconomyHandler({ profiles, authed, env = process.env, now = () => Date.now(), town = NOBODY, calm, random }) {
   const { limited } = createLimiter(now);
-  const ledger = profiles && new Ledger(profiles), community = profiles && new Community(profiles), economy = profiles && new Economy(ledger), missions = profiles && new Missions(ledger, { calm, random });
+  const ledger = profiles && new Ledger(profiles), community = profiles && new Community(profiles), economy = profiles && new Economy(ledger), missions = profiles && new Missions(ledger, { calm, random }), arenas = profiles && new Arenas(ledger);
   if (profiles) profiles.farewell = (id) => { const t = now(); missions.farewell(id, t); ledger.close(id, t); };
 
   /** Ends what is over. Its own transaction, so that a request that is refused does not take it back. */
@@ -61,6 +62,9 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     '/missions/decide': (me, b, t) => ({ mission: missions.decide(me.id, b.id, b.nick, b.ok, t) }),
     '/missions/rate': (me, b, t) => missions.rate(me.id, b.id, b.stars, t),
     '/events/claim': (me, b, t) => economy.reward(me.id, b.week, t),
+    '/arenas/buy': (me, b, t) => arenas.buy(me.id, b.arena, b.price, t),
+    '/arenas/extend': (me, b, t) => arenas.extend(me.id, b.arena, b.price, t),
+    '/arenas/enter': (me, b, t) => arenas.enter(me.id, b.arena, b.fee, t),
     '/community/report': (me, b, t) => {
       const { target, about, content } = reported(me, b), text = typeof b.text === 'string' ? b.text.replace(/[^\P{C}\n]/gu, '').trim().slice(0, 300) : '';
       if (about.id === me.id) throw new Refused(400, 'self');
@@ -113,6 +117,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
       }
       if (part === 'missions' && id && req.method === 'DELETE') { ledger.tx(() => missions.takeDown(id, t)); say(); return; }
       if (part === 'offers' && id && req.method === 'DELETE') { ledger.tx(() => economy.withdraw(null, id, t)); say(); return; }
+      if (part === 'arenas' && id && req.method === 'DELETE') { ledger.tx(() => arenas.free(id)); say(); return; }
       if (at === 'GET /admin/ledger') {
         const nick = query.get('nick');
         if (nick === null) { say({ wrong: ledger.audit() }); return; }
@@ -126,6 +131,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     if (limited(`all:${caller(req, env)}`, 3000)) throw new Refused(429, 'rate');
     const token = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization || '')?.[1];
     if (at === 'GET /shop' && !token) { say({ items: economy.shop() }); return; }
+    if (at === 'GET /arenas' && !token) { say({ ...arenas.list(now()), mine: null }); return; }
     if (!token || !profiles.byToken(token)) throw new Refused(401, 'token');
     const b = req.method === 'POST' ? await readBody(req) : null, me = profiles.byToken(token), t = now();
     // the profile may have gone while the body was on its way
@@ -142,6 +148,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
       if (url === '/missions') { say(missions.list(me.id, { type: one('type', Object.keys(TYPES)), page: page() }, t)); return; }
       if (url === '/missions/mine') { say(missions.mine(me.id)); return; }
       if (url === '/events') { say({ now: economy.event(me.id, t), last: economy.event(me.id, t - 7 * 86_400_000) }); return; }
+      if (url === '/arenas') { say({ ...arenas.list(t), mine: arenas.mine(me.id, t) }); return; }
       if (url === '/community/hidden') { say({ hidden: community.hidden(me.id) }); return; }
       throw new Refused(404, 'unknown');
     }

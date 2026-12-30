@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { MyArena } from '@/components/world-guide/ArenaOwner';
 import { useT } from '@/hooks/useT';
 import { type Entry, wrong } from '@/services/economy';
 import { read, send, useEconomy } from '@/store/economy';
@@ -7,7 +8,7 @@ import { Bar, type City, day, type Desk, hide, ReportForm, Row, SMALL, Stars } f
 /** What a line of the account is about, by the word before its colon. */
 export const KINDS: Readonly<Record<string, string>> = {
   takeover: 'Aus Deinem Spielstand übernommen', start: 'Startgeld', win: 'Gewonnen', loss: 'Verloren', pay: 'Bezahlt', job: 'Job in der Stadt', shop: 'Amtsladen', market: 'Markt', fee: 'Gebühr des Markts', escrow: 'Belohnung zurückgelegt',
-  mission: 'Auftrag erledigt', refund: 'Belohnung zurück', takedown: 'Vom Admin zurückgegeben', event: 'Woche', closed: 'Geschlossen',
+  mission: 'Auftrag erledigt', refund: 'Belohnung zurück', takedown: 'Vom Admin zurückgegeben', event: 'Woche', lease: 'Arena gekauft oder verlängert', arena: 'Anteil am Eintritt einer Arena', entry: 'Eintritt in eine Arena', closed: 'Geschlossen',
 };
 export const ABOUT: Readonly<Record<string, string>> = {
   fight: 'Kampf', boss: 'Boss', rival: 'Gegner in Berlin', player: 'Kampf gegen Spieler', provoked: 'Provokation', offered: 'Herausforderung', attacked: 'Überfall', masked: 'Maske', street: 'Straße', tough: 'Harter Brocken', file: 'Geheimakte',
@@ -37,6 +38,7 @@ export function AccountTab({ desk, city }: { desk: Desk; city?: City }) {
           <p className="mt-3 label">{t('Stufe {level}', { level: w.level })} · {w.xp} / {w.next} XP</p><Bar share={(w.xp - base) / Math.max(1, w.next - base)} />
           <p className="mt-3">{t('Dein Ruf als Auftraggeber')}: <Stars of={w.reputation} /></p>
         </section>
+        <MyArena />
         {city && <section>
           <h3 className="title text-xl">{city.shard ? t('Du bist in Berlin {shard}, {n} da', { shard: city.shard, n: city.count ?? 1 }) : t('Berlin allein')}</h3>
           <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const nick = friend.trim(); if (nick) say(city.follow(nick) ? t('Du suchst {name} …', { name: nick }) : t('Dafür musst Du online in Berlin unterwegs sein.')); }}>
