@@ -12,9 +12,12 @@ const X1 = AREA.x1, Z0 = AREA.z0, Z1 = AREA.z1;
 const LOW = -5, HIGH = 80;
 /** Streets and water that go on behind the border: a point, a direction, half of the width that stays free. */
 const OPEN: readonly (readonly [number, number, number, number, number])[] = [
-  [-1000, 378, 1, -0.08, 46], [-1000, 1430, 0.98, -0.2, 40], [430, -500, 0.09, 1, 13], [-20, -500, 0.12, 1, 14], [615, -500, 0.09, 1, 12], [1296, -500, 0.09, 1, 11], [1621, -500, -0.51, 0.86, 12], [2098, -500, 0.42, -0.91, 12], [2265, -500, 0.58, -0.81, 18],
-  // in the south Möckernstraße, Mehringdamm, Zossener Straße, the canal, Prinzenstraße and Admiralstraße; in the west Potsdamer Straße and Bülowstraße
-  [10, 2500, -0.07, 1, 13], [658, 2500, 0.14, 0.99, 20], [1057, 2500, -0.19, 0.98, 13], [1493, 2500, 0.985, 0.175, 45], [1753, 2500, -0.44, 0.9, 14], [2489, 2500, -0.39, 0.92, 13], [-1000, 1872, -0.48, 0.88, 18], [-1000, 2396, -0.95, -0.31, 20],
+  // in the north Rathenower Straße, Heidestraße, the canal, Scharnhorststraße, Chausseestraße, Gartenstraße, Ackerstraße, Brunnenstraße, Weinbergsweg, Choriner Straße, Schönhauser Allee and Straßburger Straße
+  [-1740, -1250, 0.44, 0.9, 14], [-660, -1250, 0.5, 0.87, 18], [-470, -1250, 0.45, 0.89, 34], [-278, -1250, 0.5, 0.87, 12], [338, -1250, 0.59, 0.81, 18], [885, -1250, 0.6, 0.8, 13], [1262, -1250, 0.29, 0.96, 12], [1507, -1250, 0.46, 0.89, 16], [1598, -1250, 0.47, -0.88, 13], [1863, -1250, 0.11, -0.99, 12], [2231, -1250, 0.68, -0.73, 20], [2458, -1250, 0.62, -0.79, 12],
+  // in the west Turmstraße, Alt-Moabit, the Spree, Altonaer Straße, Straße des 17. Juni, the canal, Budapester Straße, Kurfürstenstraße, Kleiststraße and Motzstraße
+  [-2250, -858, 1, 0.04, 16], [-2250, -726, 0.98, 0.22, 16], [-2250, -382, 0.95, 0.31, 44], [-2250, 242, 0.81, 0.59, 18], [-2250, 481, 1, -0.09, 46], [-2250, 1176, 0.91, 0.42, 38], [-2250, 1318, 0.95, -0.31, 18], [-2250, 1624, 0.94, 0.34, 14], [-2250, 1939, 0.93, 0.36, 20], [-2250, 2372, 0.89, -0.46, 12],
+  // in the south Möckernstraße, Mehringdamm, Zossener Straße, the canal, Prinzenstraße and Admiralstraße; and west of them Bülowstraße, Potsdamer Straße, Eisenacher Straße and Martin-Luther-Straße
+  [10, 2500, -0.07, 1, 13], [658, 2500, 0.14, 0.99, 20], [1057, 2500, -0.19, 0.98, 13], [1493, 2500, 0.985, 0.175, 45], [1753, 2500, -0.44, 0.9, 14], [2489, 2500, -0.39, 0.92, 13], [-882, 2500, 0.26, -0.96, 14], [-1242, 2500, 0.28, -0.96, 18], [-2035, 2500, 0.02, 1, 12], [-2240, 2500, 0.01, 1, 18],
   // in the east Alexanderstraße, Stralauer Straße, the Spree, Köpenicker Straße, Oranienplatz and Skalitzer Straße
   [2500, -180, 0.57, -0.82, 24], [2500, 409, 1, 0.01, 16], [2500, 528, 1, 0.1, 58], [2500, 931, 0.92, 0.38, 14], [2500, 1925, 0.82, 0.57, 20], [2500, 2302, 0.98, -0.18, 24],
 ];
@@ -52,7 +55,7 @@ class Walls {
 
 /** Places with towers: middle, spread, number and heights. What is planned today stands there by then. */
 const TOWERS: readonly (readonly [number, number, number, number, number, number])[] = [
-  [3000, -480, 260, 15, 110, 250], [-560, -1160, 330, 20, 80, 215], [420, -1120, 280, 12, 70, 150], [-330, 3030, 280, 18, 90, 225], [860, 2930, 330, 14, 70, 170], [-2300, 1250, 260, 17, 120, 260], [-1750, -520, 300, 10, 60, 130],
+  [3000, -480, 260, 15, 110, 250], [-560, -1660, 330, 20, 80, 215], [420, -1620, 280, 12, 70, 150], [-330, 3030, 280, 18, 90, 225], [860, 2930, 330, 14, 70, 170], [-2620, 1350, 260, 17, 120, 260], [-2660, -520, 300, 10, 60, 130],
 ];
 const DARK: Look = [0, 0, -1, 0.3];
 
@@ -67,7 +70,7 @@ function buildings(w: Walls, beacons: P3[]) {
         const wide = near ? rng.range(16, 27) : rng.range(34, 74), m = t + wide / 2, x = side < 2 ? m : side === 2 ? X0 - off - deep / 2 : X1 + off + deep / 2, z = side === 0 ? Z0 - off - deep / 2 : side === 1 ? Z1 + off + deep / 2 : m;
         t += wide + (near ? 0 : rng.chance(0.4) ? 14 : 0);
         // the Tiergarten goes on in the west
-        if ((x < X0 && z > 20 && z < 960) || !free(x, z, wide * 0.5)) continue;
+        if ((x < X0 && z > 380 && z < 1100) || !free(x, z, wide * 0.5)) continue;
         const high = 17 + rng.next() * 5.5 + (rng.chance(0.08) ? rng.range(8, 26) : 0), l = wall(3.3 + ring * 0.5, 0.2), sx = side < 2 ? wide : deep, sz = side < 2 ? deep : wide, kind = rng.next();
         w.box(x, z, sx, sz, -8, high, 0, l);
         if (kind < 0.55) w.box(x, z, sx, sz, high, high + 4.6, 0, [3.2, 0.1, -1, l[3]], side < 2 ? 0.4 : 3.4, side < 2 ? 3.4 : 0.4, DARK);
@@ -85,22 +88,10 @@ function buildings(w: Walls, beacons: P3[]) {
   }
 }
 
-/** What everybody knows the silhouette of Berlin by, each at the place where it stands. The largest of them are in LandmarksFar.ts. */
-function landmarks(w: Walls, beacons: P3[]) {
-  const glass = (lit: number, seed: number): Look => [3, lit, -1, seed];
-  // the tower of the Charité, and the hall of the main station between its two slabs
-  w.box(-143, -800, 62, 20, -8, 82, 0.1, glass(0.5, 0.8)); beacons.push([-143, 85, -800]);
-  for (const x of [-672, -618]) w.box(x, -678, 20, 170, -8, 44, 0.12, glass(0.6, x > -640 ? 0.35 : 0.75));
-  for (let i = 0; i < 8; i++) {
-    const at = (k: number, x: number): P3 => { const t = (k / 8) * Math.PI; return [x, 2 + Math.sin(t) * 24, -678 - (x + 645) * 0.1 + Math.cos(t) * 33]; };
-    w.quad(at(i, -815), at(i, -475), at(i + 1, -475), at(i + 1, -815), [5, 0.75, -1, 0.55]);
-  }
-}
-
 /** The city goes on behind the border of what was surveyed: one mesh of dark silhouettes that stays where it is while the player walks. */
 export function skyCity(d: Disposer, { uTime, uCalm }: { uTime: { value: number }; uCalm: { value: number } }): { mesh: Mesh; beacons: P3[] } {
   const w = new Walls(), beacons: P3[] = [], far = 3200, low = -1.6;
-  buildings(w, beacons); landmarks(w, beacons);
+  buildings(w, beacons); beacons.push([78, 92, -846]); // the last one on the tower of the Charité
   // the ground out there
   for (const [a, b, c, e] of [[X0 - far, Z0 - far, X1 + far, Z0], [X0 - far, Z1, X1 + far, Z1 + far], [X0 - far, Z0, X0, Z1], [X1, Z0, X1 + far, Z1]]) w.quad([a, low, e], [c, low, e], [c, low, b], [a, low, b], [-1, 0, -1, 0]);
   const g = d.add(new BufferGeometry()), set = (name: string, l: number[], n: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(l), n));

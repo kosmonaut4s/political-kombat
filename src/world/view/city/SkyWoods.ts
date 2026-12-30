@@ -24,10 +24,10 @@ const crowns = (d: Disposer) => canvasTexture(d, 1024, 256, (c, w, h) => {
 /** The Tiergarten goes on behind the border in the west: rows of trees that turn to whoever looks at them. */
 export function woods(d: Disposer): Mesh {
   const rng = new Rng(77), at: number[] = [], size: number[] = [];
-  for (let off = 6, gap = 6.5; off < 1250; off += gap * 1.6, gap *= 1.11) for (let z = 30; z < 950; z += gap * rng.range(0.7, 1.4)) {
+  for (let off = 6, gap = 6.5; off < 900; off += gap * 1.6, gap *= 1.11) for (let z = 390; z < 1090; z += gap * rng.range(0.7, 1.4)) {
     const x = X0 - off - rng.next() * gap, h = rng.range(14, 23);
-    // the street to the victory column, and the place around it
-    if (Math.abs(z - 378 + (x - X0) * 0.08) < 25 + rng.next() * 3 || Math.hypot(x + 1880, z - 449) < 70) continue;
+    // the street that comes from the Victory Column
+    if (Math.abs(z - 481 + (x - X0) * 0.08) < 25 + rng.next() * 3) continue;
     at.push(x, -1.2, z); size.push(h * rng.range(0.85, 1.15) * Math.min(2, 0.8 + gap / 22), h, rng.int(SHAPES), rng.next());
   }
   const g = d.add(new InstancedBufferGeometry()), quad = d.add(new PlaneGeometry(1, 1).translate(0, 0.5, 0)), map = crowns(d);

@@ -18,6 +18,8 @@
 * **Hochbahn:** Über Kreuzberg fährt die Linie U0 auf Pfeilern von der Möckernbrücke über das Hallesche Tor und die Prinzenstraße bis über den Stadtrand hinaus. Am gelben Schild einsteigen, mitfahren und an einem Halt aussteigen. Alle Spieler sehen dieselben Züge
 * **Neue Töne:** Stadtbrummen, Wind, Regen auf Stein und Laub, Spree und S-Bahn, eigene Motoren mit Vorbeifahrt für jedes Fahrzeug und eine eigene Stimme für jede Figur
 * **Ruhe an Gedenkorten:** An der Topographie des Terrors, in der Rosenstraße, am Gedenkort für Peter Fechter und an den Kirchen im neuen Teil leuchtet, wirbt und kämpft niemand
+* **Berlin im Norden und Westen:** Fast doppelt so viel Stadt: Hauptbahnhof, Charité, Spandauer Vorstadt mit Hackeschen Höfen und Neuer Synagoge, Rosa-Luxemburg-Platz mit Volksbühne, dazu der ganze Tiergarten mit Siegessäule, Schloss Bellevue, Haus der Kulturen der Welt, Botschaftsviertel und Lützowplatz. Alles mit echten Grundrissen und Höhen. An Synagogen, Friedhöfen, Kirchen und Gedenkorten bleibt es ruhig
+* **Schneller geladen:** Die Weltstücke sind ein gutes Drittel kleiner gepackt
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
 
 ## 0.17.0 – 29. Dezember 2026

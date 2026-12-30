@@ -1,14 +1,14 @@
 import { AdditiveBlending, type BufferGeometry, Group, type Material, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { glowField } from '@/game/arenas/kitCity';
-import { BOARDS, CHANCELLERY, GATE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
+import { BOARDS, CHANCELLERY, COLUMN, SYNAGOGUE, GATE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
 import { far, farLook } from './LandmarksFar';
 import { Festival } from './LandmarksFestival';
 import { gate } from './LandmarksGate';
 import { landmarkLook, weather } from './LandmarksLook';
-import { chancellery, signalTower, warMemorial } from './LandmarksPlain';
+import { chancellery, signalTower, synagogueDomes, victoryColumn, warMemorial } from './LandmarksPlain';
 import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksReichstag';
 import { spill, spillLook } from './LandmarksSpill';
 import { MAST, mast, tent, tentLook } from './LandmarksTent';
@@ -88,6 +88,8 @@ export class Landmarks implements Layer {
     }
     if (within(c, WAR_MEMORIAL)) put(this.model('war memorial', warMemorial), this.look, WAR_MEMORIAL, 0, true);
     if (within(c, CHANCELLERY)) put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true);
+    if (within(c, COLUMN)) put(this.model('victory column', victoryColumn), this.look, COLUMN, 0, true);
+    if (within(c, SYNAGOGUE)) put(this.model('synagogue', synagogueDomes), this.look, SYNAGOGUE, 0, true);
     if (within(c, SIGNAL_TOWER)) put(this.model('signal tower', signalTower), this.look, SIGNAL_TOWER, 0, true);
     if (within(c, MAST)) { put(this.model('tent', tent), this.sails, MAST, 0); put(this.model('mast', mast), this.look, MAST); }
     for (const b of BOARDS) if (within(c, b)) {

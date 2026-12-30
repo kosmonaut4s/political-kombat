@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readCity } from '@/world/city/City';
 import { locate } from '@/world/plan/locate';
-import { KIND, pack, SURF, unpack } from '@/world/city/format';
+import { AREA, KIND, pack, SURF, unpack } from '@/world/city/format';
 import { CITY_START, placesIn } from '@/world/city/places';
 import { type Chunk, chunkOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
@@ -46,11 +46,13 @@ describe('a stored piece of the city', () => {
   it('comes back as it was, whatever kind of numbers it holds', () => {
     const a = { one: Int8Array.of(-3, 4, 5), two: Uint16Array.of(1, 65535, 7), three: Uint32Array.of(4e9), four: Int16Array.of(-32768) }, { info, arrays } = unpack(pack({ cx: -4, name: 'Straße' }, a).buffer as ArrayBuffer);
     expect(info).toEqual({ cx: -4, name: 'Straße' }); expect(arrays).toEqual(a);
+    // stored as differences, once and twice, and over the edge of what the numbers can hold
+    expect(unpack(pack({}, a, { one: [1], two: [2, 1], four: [3] }).buffer as ArrayBuffer).arrays).toEqual(a);
   });
   it('is refused when it is something else', () => { expect(() => unpack(new TextEncoder().encode('<!doctype html><html></html>').buffer as ArrayBuffer)).toThrow('Teil der Welt'); });
   it('lies there under the name that the list has for it, and nothing else does', () => {
     expect(readdirSync(DIR).sort()).toEqual([...Object.values(list.chunks), list.far, list.map, 'manifest.json'].sort());
-    expect(chunks.size).toBe(168);
+    expect(chunks.size).toBe(((AREA.x1 - AREA.x0) * (AREA.z1 - AREA.z0)) / 250 ** 2);
   });
   it('fits together with its neighbours', () => {
     for (const c of chunks.values()) {
@@ -73,25 +75,25 @@ describe('Berlin', () => {
   it('can be walked through, from the gate to every famous place and over the Spree', () => {
     const start = [CITY_START.x, CITY_START.z] as const;
     expect(room(...start, g.height(...start)!)).not.toBeNull();
-    const goals = { 'Straße des 17. Juni, through the gate': [-130, 303], Reichstag: [-262, 40], Kanzleramt: [-560, -140], 'Potsdamer Platz': [-190, 1040], Mahnmal: [-70, 560], 'Unter den Linden': [330, 285], 'north of the Spree': [93, -160] } as const;
+    const goals = { 'Straße des 17. Juni, through the gate': [-130, 303], Reichstag: [-262, 40], Kanzleramt: [-560, -140], 'Potsdamer Platz': [-190, 1040], Mahnmal: [-70, 560], 'Unter den Linden': [330, 285], 'north of the Spree': [93, -160], 'over the old border in the west': [-1100, 385], 'over the old border in the north': [-600, -560], 'Neue Synagoge': [1083, -604], Volksbühne: [2229, -796], 'Schloss Bellevue': [-1660, 163] } as const;
     expect(Object.entries(goals).filter(([, to]) => !reach(start, to)).map(([name]) => name)).toEqual([]);
   });
 
   it('lets nobody into the river or a pond, wherever they come from and however they jump', () => {
-    const W = 1500, H = 1750, high = new Float32Array(W * H).fill(NaN), first = (297 + 500) * W + CITY_START.x + 1000, open = [first], wet: string[] = [];
+    const W = AREA.x1 - AREA.x0, H = AREA.z1 - AREA.z0, high = new Float32Array(W * H).fill(NaN), first = (297 - AREA.z0) * W + CITY_START.x - AREA.x0, open = [first], wet: string[] = [];
     high[first] = g.height(CITY_START.x, 297)!;
     for (let k = open.pop(); k !== undefined; k = open.pop()) {
-      const i = k % W, j = Math.floor(k / W), x = i - 1000, z = j - 500, c = chunks.get(`${chunkOf(x)}_${chunkOf(z)}`)!, water = c.city!.a.surf[2 * SURF * SURF + (z - c.cz * 250) * 2 * SURF + (x - c.cx * 250) * 2];
+      const i = k % W, j = Math.floor(k / W), x = i + AREA.x0, z = j + AREA.z0, c = chunks.get(`${chunkOf(x)}_${chunkOf(z)}`)!, water = c.city!.a.surf[2 * SURF * SURF + (z - c.cz * 250) * 2 * SURF + (x - c.cx * 250) * 2];
       if (water > 136) { wet.push(`${x} ${z}`); continue; }
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const u = i + a, v = j + b, n = v * W + u;
         if (u < 0 || v < 0 || u >= W || v >= H || !Number.isNaN(high[n]) || (water && jumpTo(x + a / 2, z + b / 2, high[k]) === null)) continue;
-        const y = water ? jumpTo(x + a, z + b, high[k]) : g.height(x + a, z + b); // sixteen metres from any water houses do not matter
+        const y = water ? jumpTo(x + a, z + b, high[k]) : g.height(x + a, z + b); // eight metres from any water houses do not matter
         if (y !== null) { high[n] = y; open.push(n); }
       }
     }
     expect(wet).toEqual([]);
-    expect(high.filter((y) => !Number.isNaN(y)).length).toBeGreaterThan(1_500_000); // it has really been everywhere
+    expect(high.filter((y) => !Number.isNaN(y)).length).toBeGreaterThan(14_000_000); // it has really been everywhere
   });
 
   it('finds what is near with its squares exactly as if it looked at everything', () => {

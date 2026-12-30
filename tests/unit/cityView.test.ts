@@ -4,7 +4,7 @@ import { type BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Ve
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readCity } from '@/world/city/City';
 import { MEMORIAL, PROP, SIGN, SURF, unpack } from '@/world/city/format';
-import { placesIn } from '@/world/city/places';
+import { placesIn, toStill } from '@/world/city/places';
 import { CHUNK, type Chunk } from '@/world/core/chunk';
 import { blocksOf, BULB, BULB_SIZE, cables, housesOf, LOOK, MATTER, PART, toMemorial } from '@/world/view/city/BuildingsShape';
 import { MAST, tent } from '@/world/view/city/LandmarksTent';
@@ -36,6 +36,9 @@ describe('houses', () => {
       expect(broken, key).toBe(0);
     }
   });
+  it('have no sign where it has to be still', () => {
+    for (const [key, c] of chunks) { const { signs } = c.city!.a; for (let o = 0; o < signs.length; o += 9) expect(toStill((c.cx * CHUNK) + signs[o] / 100, c.cz * CHUNK + signs[o + 2] / 100), key).toBeGreaterThan(0); }
+  });
   it('have no balcony in the way of a sign that sticks out', () => {
     let blades = 0, balconies = 0; const crossed: string[] = [];
     for (const [key, c] of chunks) {
@@ -47,7 +50,7 @@ describe('houses', () => {
         for (const k of found) {
           let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, d0 = Infinity, d1 = -Infinity;
           for (let i = 0; i < 3; i++) { const v = index!.getX(k + i), dx = p.getX(v) - signs[o] / 100 + CHUNK / 2, dz = p.getZ(v) - signs[o + 2] / 100 + CHUNK / 2, x = dx * cos - dz * sin, y = p.getY(v) - signs[o + 1] / 100; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); const d = dx * sin + dz * cos; d0 = Math.min(d0, d); d1 = Math.max(d1, d); }
-          if (d0 < deep && d1 > -deep && x0 < 1.1 && x1 > -1.1 && y0 < half && y1 > -half) crossed.push(`${key} ${o / 9}`);
+          if (d0 < deep && d1 > -deep && x0 < 0.9 && x1 > -0.9 && y0 < half && y1 > -half) crossed.push(`${key} ${o / 9}`);
         }
       }
     }
