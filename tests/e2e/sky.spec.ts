@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { serve } from './economy.kit';
-import { SLOW, worldLive } from './helpers';
+import { SLOW } from './helpers';
 
 interface Offer { kind: string; car: number; x: number; y: number; z: number; flies: boolean }
 interface Flown { kind: string; n: number; x: number; y: number; z: number }
@@ -12,30 +12,38 @@ interface W { __world: {
 const state = (page: Page) => page.evaluate(() => { const { __world: w } = window as unknown as W, { taken, ship } = w.view.sky, some = (o: Flown) => ({ kind: o.kind, n: o.n, x: o.x, y: o.y, z: o.z }); return { seated: w.seated, coming: w.coming, grounded: w.mover.grounded, me: { x: w.mover.x, y: w.mover.y, z: w.mover.z }, high: w.mover.y - (w.ground.height(w.mover.x, w.mover.z) ?? 0), own: taken.own && some(taken.own), all: [...taken.all()].map(some), lent: [...taken.lent].map(some), ship: some(ship.now) }; });
 const pic = async (page: Page, name: string, wait = 0) => { if (!process.env.PICS) return; await page.waitForTimeout(wait); await page.screenshot({ path: `${process.env.PICS}/${name}.png` }); };
 const watch = async (page: Page) => { for (let i = 0; i < (process.env.PICS ? 12 : 1); i++) { await page.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; if (o) { const dx = o.x - w.mover.x, dz = o.z - w.mover.z; w.camera.yaw = Math.atan2(dx, dz) + 0.25; w.camera.pitch = Math.min(0.9, Math.atan2(o.y - w.mover.y, Math.hypot(dx, dz))); } }); await page.waitForTimeout(80); } };
+/** Two cities at once, drawn by the processor on GitHub: small pictures, and more time to load. */
+const SMALL = { width: 480, height: 270 }, live = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 * SLOW });
 const two = async (browser: Browser, page: Page) => {
-  const kit = await serve(), other = await (await browser.newContext()).newPage(), errors = [await kit.lead(page, await kit.join('Anna')), await kit.lead(other, await kit.join('Boris'))];
-  for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await worldLive(p); }
+  if (!process.env.PICS) await page.setViewportSize(SMALL);
+  const kit = await serve(), other = await (await browser.newContext(process.env.PICS ? {} : { viewport: SMALL })).newPage(), errors = [await kit.lead(page, await kit.join('Anna')), await kit.lead(other, await kit.join('Boris'))];
+  for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); }
   return { kit, other, errors };
 };
 /** Stands below one of that kind, where it can come down, and gets in. */
 const call = async (page: Page, kind: string) => {
-  await expect.poll(() => page.evaluate((kind) => {
+  const below = () => page.evaluate((kind) => {
     const { __world: w } = window as unknown as W; if (w.seated) return w.seated; const o = w.hail(true); if (o?.kind === kind) return 'ready';
     // a little beside the way of the traffic below, below the next one of the sky
     const t = kind === 'sky-ship' ? w.view.sky.ship.now : w.view.sky.nearest(w.mover.x, w.mover.z); if (kind === 'sky-ship' && t) { w.mover.x = t.x; w.mover.z = t.z; w.mover.y = w.ground.height(t.x, t.z) ?? 0; } return '';
-  }, kind), { timeout: 60_000 * SLOW, intervals: [60] }).toBe('ready');
-  await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated, { timeout: 5000 * SLOW }).toBe(kind);
+  }, kind);
+  // with few pictures a second it has often flown on before the key is heard: then once more for the next one
+  await expect(async () => {
+    await expect.poll(below, { timeout: 20_000 * SLOW, intervals: [60] }).toMatch(/^(ready|sky-)/);
+    if (!(await state(page)).seated) await page.keyboard.press('KeyE');
+    await expect.poll(async () => (await state(page)).seated, { timeout: 2000 * SLOW }).toBe(kind);
+  }).toPass({ timeout: 60_000 * SLOW });
 };
 
 for (const [kind, x, z, name] of [['sky-car', 700, 243, 'wagen'], ['sky-parcel', -258, 85, 'drohne'], ['sky-ship', -800, 380, 'schiff']] as const) test(`Berlin: ${kind} is called, flown and left, and somebody else sees it`, async ({ browser, page }) => {
   test.setTimeout(170_000 * SLOW); const { kit, other, errors } = await two(browser, page);
   try {
-    for (const [p, dx] of [[page, 0], [other, 14]] as const) { await p.evaluate(([x, z]) => (window as unknown as W).__world.jumpTo(x, z, 1.6), [x + dx, z] as const); await worldLive(p); }
+    for (const [p, dx] of [[page, 0], [other, 14]] as const) { await p.evaluate(([x, z]) => (window as unknown as W).__world.jumpTo(x, z, 1.6), [x + dx, z] as const); await live(p); }
     await call(page, kind); await pic(page, `${name}-1-kommt`, 700); await expect.poll(async () => (await state(page)).coming, { timeout: 20_000 * SLOW }).toBe(false); await pic(page, `${name}-2-drin`, 900);
     const n = (await state(page)).own!.n, ground = kind === 'sky-ship' ? 0 : 12; await page.keyboard.down('Space'); await expect.poll(async () => (await state(page)).high, { timeout: 40_000 * SLOW }).toBeGreaterThan(kind === 'sky-ship' ? 150 : ground); await page.keyboard.up('Space');
     const from = await state(page); await page.keyboard.down('KeyW'); await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(20); await pic(page, `${name}-3-fliegt`); await page.keyboard.up('KeyW');
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]); await page.waitForTimeout(1500);
-    if (process.env.PICS) { await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; return o.y > 100 ? w.jumpTo(-258, 85, 0) : w.jumpTo(o.x - 24, o.z + 2, 0); }); await worldLive(other); } await watch(other); await pic(other, `${name}-4-zuschauer`);
+    if (process.env.PICS) { await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; return o.y > 100 ? w.jumpTo(-258, 85, 0) : w.jumpTo(o.x - 24, o.z + 2, 0); }); await live(other); } await watch(other); await pic(other, `${name}-4-zuschauer`);
     const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.abs(seen.lent[0].y - here.me.y)).toBeLessThan(3); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
     // out of it up there: the way down is a gentle one, and it is back in the sky
     await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated).toBeNull(); await pic(page, `${name}-5-schwebt`, 900);
