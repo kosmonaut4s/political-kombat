@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AdditiveBlending, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial } from 'three';
 import type { CityData } from '../../city/source';
 import { CHUNK, type Chunk } from '../../core/chunk';
@@ -33,12 +34,12 @@ export class Buildings implements Layer {
     this.root.userData.layer = true; s.world.add(this.root);
     this.around = new Surroundings(s, this.root); ({ material: this.material, texture: this.texture } = houseMaterial(s, this.around.uniforms)); this.quality(s);
     this.lamps = new ShaderMaterial({
-      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uHue: { value: [new Color(2.6, 0.09, 0.05), new Color(2.3, 1.15, 0.36), new Color(...NEON[1]).multiplyScalar(2.4), new Color(...NEON[0]).multiplyScalar(2.4)] } },
-      vertexShader: `attribute vec2 aBulb; uniform float uTime, uCalm; uniform vec3 uHue[ 4 ]; varying vec3 vC;
+      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uLife, uHue: { value: [new Color(2.6, 0.09, 0.05), new Color(2.3, 1.15, 0.36), new Color(...NEON[1]).multiplyScalar(2.4), new Color(...NEON[0]).multiplyScalar(2.4)] } },
+      vertexShader: `attribute vec2 aBulb; uniform float uTime, uCalm; uniform vec3 uHue[ 4 ]; varying vec3 vC; ${LIFE_GLSL}
         void main() {
           vec4 p = modelViewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * p; bool red = aBulb.x < 0.5;
           float want = 1500.0 * aBulb.y / - p.z, size = clamp( want, red ? 7.0 * sqrt( aBulb.y ) : 3.0, 34.0 ), t = uTime * 1.7 + position.y;
-          gl_PointSize = size; vC = uHue[ int( aBulb.x + 0.5 ) ] * ( 1.0 - uCalm ) * exp( p.z * ( red ? 0.0011 : 0.004 ) ) * ( red ? 0.25 + 0.75 * smoothstep( -0.2, 0.7, sin( t ) ) : min( 1.0, want / size + 0.15 ) * ( 0.85 + 0.15 * sin( t * 0.7 + position.x * 3.0 ) ) );
+          gl_PointSize = size; vC = uHue[ int( aBulb.x + 0.5 ) ] * woken( lifeAt( position.xz ).r, luckAt( position.xz ) ) * ( 1.0 - uCalm ) * exp( p.z * ( red ? 0.0011 : 0.004 ) ) * ( red ? 0.25 + 0.75 * smoothstep( -0.2, 0.7, sin( t ) ) : min( 1.0, want / size + 0.15 ) * ( 0.85 + 0.15 * sin( t * 0.7 + position.x * 3.0 ) ) );
         }`,
       fragmentShader: 'varying vec3 vC; void main() { float d = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC * ( exp( - d * d * 9.0 ) + 0.9 * ( 1.0 - smoothstep( 0.12, 0.28, d ) ) ) * ( 1.0 - smoothstep( 0.7, 1.0, d ) ), 1.0 ); }',
     });

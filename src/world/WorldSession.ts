@@ -1,3 +1,4 @@
+import type { Cat, Levels } from './city/life';
 import { Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
@@ -58,6 +59,9 @@ export interface View extends Keeper {
   celebrate?(x: number, z: number): void;
   /** the arenas of the city: which of them is fought in, and the frames of that fight; null when it is over */
   readonly arenas?: { fight(id: string | null, pf: number): void };
+  /** how far the districts have come back to life, and what stands there because of it */
+  readonly districts?: { set(id: string, levels: Levels, now?: boolean): void; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
+  readonly revival?: { celebrate(id: string): void; solids(x: number, z: number): readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
@@ -198,7 +202,7 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel } = this; return wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
+    this.sound = new CitySound({ ground: this.ground, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel } = this; return wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.river, this.view, this.sound], this.view.sight[gr.quality.id]);
@@ -513,7 +517,7 @@ export class WorldSession {
     if (a.walk) w.climb = this.climber(w.kind, a.at); w.comes = null; this.camera.glide(m.x - a.at.x, m.y - a.at.y, m.z - a.at.z); Object.assign(m, a.at, { vx: 0, vy: 0, vz: 0, heading: a.yaw, grounded: true }); this.trace.reset(); this.idle = 1; view.fx?.land(m.x, m.y, m.z, 1, 4);
   }
   /** Everything that moves or has been left somewhere, for whoever could run into it. */
-  private obstacles() { const { x, z } = this.mover; this.ground.moving = [...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? [])]; }
+  private obstacles() { const { x, z } = this.mover; this.ground.moving = [...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? [])]; }
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);

@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { BufferAttribute, BufferGeometry, FrontSide, type IUniform, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 import { CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { INK, RUNS } from './MediaArt';
@@ -42,20 +43,21 @@ export function ribbons(c: Chunk): BufferGeometry | null {
 export const ribbonMesh = (g: BufferGeometry, m: ShaderMaterial): Mesh => { const mesh = new Mesh(g, m); mesh.matrixAutoUpdate = false; return mesh; };
 
 export const ribbonLook = (u: Record<string, IUniform>, first: number): ShaderMaterial => new ShaderMaterial({
-  uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...u }, fog: true, side: FrontSide,
+  uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...u, uLife }, fog: true, side: FrontSide,
   vertexShader: /* glsl */`
 #include <fog_pars_vertex>
 attribute vec2 aAt; attribute vec4 aSet; varying vec2 vAt; flat varying vec4 vSet; varying vec3 vN, vE;
-void main() { vAt = aAt; vSet = aSet; vN = normal; vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 ); vE = transpose( mat3( modelViewMatrix ) ) * - mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
+varying float vPower; ${LIFE_GLSL}
+void main() { vPower = pow( max( 0.0, lifeAt( position.xz ).r ), 2.0 ); vAt = aAt; vSet = aSet; vN = normal; vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 ); vE = transpose( mat3( modelViewMatrix ) ) * - mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
   fragmentShader: /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
 uniform float uTime, uCalm, uGain; uniform sampler2D uInk; uniform vec4 uCell[ CELLS ]; uniform vec3 uNeon[ 6 ];
-varying vec2 vAt; flat varying vec4 vSet; varying vec3 vN, vE; const float ROWS = 26.0;
+varying vec2 vAt; flat varying vec4 vSet; varying vec3 vN, vE; varying float vPower; const float ROWS = 26.0;
 void main() {
-  vec3 hue = uNeon[ int( vSet.z ) ], c = vec3( 0.02, 0.02, 0.035 ) + hue * 0.02; float power = 1.0 - uCalm;
+  vec3 hue = uNeon[ int( vSet.z ) ], c = vec3( 0.02, 0.02, 0.035 ) + hue * 0.02; float power = ( 1.0 - uCalm ) * vPower;
   if ( vAt.y > -0.5 && abs( vN.y ) < 0.5 ) {
     float pitch = vSet.w / ROWS; vec2 g = vec2( vAt.x, vAt.y * vSet.w ) / pitch, lamp = floor( g ), d = g - lamp - 0.5; float wide = max( fwidth( g.x ), fwidth( g.y ) );
     // the text goes around a whole number of times, so that it closes without a seam

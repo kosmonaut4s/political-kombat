@@ -1,3 +1,4 @@
+import { life, woken } from './LifeField';
 import { type BufferGeometry, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type PerspectiveCamera, type ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
 import { assetUrl } from '@/services/assetUrl';
 import { Disposer } from '@/game/arenas/kit';
@@ -194,7 +195,7 @@ export class Cars implements Layer {
     }
     lens.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
     for (let i = 0; i < n; i++) {
-      const c = order[i], want = i < this.most && !ends ? 1 : 0; shown[c] += Math.max(-step / FADE, Math.min(step / FADE, want - shown[c]));
+      const c = order[i]; traffic.spot(c, spot); const want = i < this.most && !ends && woken(life.at(spot[0], spot[1], 'bahn'), (c * 0.618) % 1) > 0.5 ? 1 : 0; shown[c] += Math.max(-step / FADE, Math.min(step / FADE, want - shown[c]));
       if (shown[c] <= 0) continue;
       traffic.spot(c, spot); const front = (spot[0] - eye.x) * fx + (spot[1] - eye.z) * fz, side = Math.abs((spot[0] - eye.x) * fz - (spot[1] - eye.z) * fx);
       if (front < -16 || side > Math.max(0, front) * wide + 16) continue;

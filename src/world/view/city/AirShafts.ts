@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -26,14 +27,14 @@ export class AirShafts {
 
   constructor(d: Disposer, { uniforms: { uTime } }: Shared) {
     this.mesh = new Mesh(new InstancedBufferGeometry(), d.add(new ShaderMaterial({
-      uniforms: { uTime }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-      vertexShader: /* glsl */`attribute vec4 aAt, aBy; varying vec3 vC, vAt; varying float vSheet; ${NEON_GLSL}
+      uniforms: { uTime, uLife }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      vertexShader: /* glsl */`attribute vec4 aAt, aBy; varying vec3 vC, vAt; varying float vSheet; ${NEON_GLSL} ${LIFE_GLSL}
         void main() {
           vec3 n = vec3( sin( aAt.w ), 0.0, cos( aAt.w ) ), t = vec3( n.z, 0.0, - n.x ); float out_ = 0.12 + 2.7 * position.y * position.z, u = position.x > 1.5 ? ( position.x - 4.0 ) * 0.42 : position.x * ( 1.0 + 0.12 * position.y );
           vSheet = step( position.x, 1.5 );
           vec3 p = aAt.xyz + t * u * aBy.x * 0.5 + n * out_ - vec3( 0.0, position.y * aBy.y, 0.0 ), face = vSheet > 0.5 ? normalize( n * aBy.y + vec3( 0.0, 2.7, 0.0 ) ) : t;
           vec4 w = modelMatrix * vec4( p, 1.0 ); vec3 to = cameraPosition - w.xyz; float d = length( to ), k = abs( dot( face, to / d ) );
-          vC = NEON[ int( aBy.z + 0.5 ) ] * k * k * ( vSheet > 0.5 ? 0.42 : 0.26 ) * smoothstep( 1.5, 6.0, d ) * ( 1.0 - smoothstep( 60.0, 95.0, d ) );
+          vC = NEON[ int( aBy.z + 0.5 ) ] * k * k * ( vSheet > 0.5 ? 0.42 : 0.26 ) * pow( max( 0.0, min( lifeAt( aAt.xz ).r, lifeAt( aAt.xz ).g ) ), 2.0 ) * smoothstep( 1.5, 6.0, d ) * ( 1.0 - smoothstep( 60.0, 95.0, d ) );
           vAt = vec3( vSheet > 0.5 ? position.x : position.z, position.y, aBy.w * 50.0 + p.x + p.z ); gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */`varying vec3 vC, vAt; varying float vSheet; uniform float uTime;

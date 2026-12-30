@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, RGFormat, ShaderMaterial, Sphere, Vector3 } from 'three';
 import { Rng } from '@/utils/random';
 import { SURF } from '../../city/format';
@@ -63,11 +64,11 @@ export class Grass implements Layer {
   private material(from: number, to: number, joints: number): ShaderMaterial {
     const { uniforms: { uTime, uGlow } } = this.s;
     return new ShaderMaterial({
-      uniforms: { uTime, uGlow, uAt: this.at, uFine, uLawn: { value: null }, ...fog() }, fog: true, side: DoubleSide, defines: { FROM: from.toFixed(1), TO: to.toFixed(1), JOINTS: joints },
+      uniforms: { uTime, uGlow, uLife, uAt: this.at, uFine, uLawn: { value: null }, ...fog() }, fog: true, side: DoubleSide, defines: { FROM: from.toFixed(1), TO: to.toFixed(1), JOINTS: joints },
       vertexShader: /* glsl */`
         attribute vec4 aStand, aOwn, aHigh; attribute vec2 aPlace;
         uniform mediump sampler2DArray uFine; uniform sampler2D uLawn; uniform float uTime; uniform vec3 uAt; varying vec3 vC;
-        ${GLOW_GLSL} ${WIND_GLSL} ${DUSK_GLSL} ${LAWN_GLSL}
+        ${GLOW_GLSL} ${WIND_GLSL} ${DUSK_GLSL} ${LAWN_GLSL} ${LIFE_GLSL}
         #include <fog_pars_vertex>
         void main() {
           vec2 u = aStand.xy, p = aPlace + u * ${SIDE.toFixed(1)}, in1 = p - floor( aPlace / ${CHUNK}.0 + 0.001 ) * ${CHUNK}.0;
@@ -76,13 +77,13 @@ export class Grass implements Layer {
           float y = u.x + u.y <= 1.0 ? aHigh.x + ( aHigh.y - aHigh.x ) * u.x + ( aHigh.z - aHigh.x ) * u.y : aHigh.w + ( aHigh.z - aHigh.w ) * ( 1.0 - u.x ) + ( aHigh.y - aHigh.w ) * ( 1.0 - u.y );
           vec4 big = textureLod( uFine, vec3( p / 71.0, 0.0 ), 0.0 ), mid = textureLod( uFine, vec3( p.yx / 17.0, 0.0 ), 0.0 ); float bald = baldAt( big, mid ), wild = smoothstep( 0.35, 0.9, mid.r * 0.5 + big.b * 0.5 ) * smoothstep( 1.0, 7.0, lawn );
           // fewer of them with the distance and towards the edge, where a trodden strip is left
-          float thin = smoothstep( FROM, TO, d ), keep = ( 1.0 - thin * thin ) * smoothstep( -0.05, 0.75, lawn + ( aOwn.y - 0.5 ) * 0.5 ) * ( 1.0 - 0.8 * bald ), there = step( aOwn.w, keep );
+          float thin = smoothstep( FROM, TO, d ), keep = ( 1.0 - thin * thin ) * smoothstep( -0.05, 0.75, lawn + ( aOwn.y - 0.5 ) * 0.5 ) * ( 1.0 - 0.8 * bald ), dead = 1.0 - smoothstep( 0.0, 0.25, lifeAt( p ).b * 1.25 - 0.5 * mid.r - 0.5 * big.b ), there = step( aOwn.w, keep * ( 1.0 - 0.6 * dead ) );
           #if JOINTS == 1
           there *= smoothstep( FROM - 1.5, FROM + 0.5, d + aOwn.x );
           #else
           there *= 1.0 - smoothstep( TO - 1.0, TO, d + aOwn.x - 0.5 );
           #endif
-          float tall = ( 0.05 + 0.1 * aOwn.x * aOwn.x + 0.2 * wild * ( 0.35 + 0.65 * aOwn.y ) ) * ( 0.55 + 0.45 * smoothstep( 0.0, 2.5, lawn ) ) * there, t = aStand.z, turn = aOwn.z * 6.2832;
+          float tall = ( 0.05 + 0.1 * aOwn.x * aOwn.x + 0.2 * wild * ( 0.35 + 0.65 * aOwn.y ) ) * ( 0.55 + 0.45 * smoothstep( 0.0, 2.5, lawn ) ) * there * ( 1.0 - 0.45 * dead ), t = aStand.z, turn = aOwn.z * 6.2832;
           vec2 side = vec2( cos( turn ), sin( turn ) ), lean = vec2( -side.y, side.x ) * ( 0.25 + 0.5 * aOwn.y );
           // gusts run over the meadow; whoever walks through it parts it
           float g = gust( p + aOwn.xy ); lean += WIND * ( 0.12 + 0.75 * g ) + 0.12 * sin( uTime * ( 3.0 + 2.0 * aOwn.x ) + p.x * 2.0 + turn ) * side;
@@ -90,7 +91,7 @@ export class Grass implements Layer {
           float wide = ( 0.0045 + 0.0045 * aOwn.y ) * ( 1.0 + 0.17 * d ) * ( 1.0 - t * t * 0.75 ) * there;
           vec3 at = vec3( p.x, y - 0.015, p.y ); at.xz += side * aStand.w * wide + lean * tall * t * t; at.y += tall * t * ( 1.0 - 0.28 * min( 1.0, dot( lean, lean ) ) * t );
           vec3 n = normalize( vec3( lean.x * 0.5, 1.0, lean.y * 0.5 ) + vec3( side.y, 0.0, -side.x ) * ( aOwn.x - 0.5 ) * 1.2 );
-          vec3 dry = mix( vec3( 1.0 ), vec3( 1.75, 1.2, 0.62 ), step( 0.93, aOwn.x + 0.12 * mid.g ) * 0.85 );
+          vec3 dry = mix( vec3( 1.0 ), vec3( 1.75, 1.2, 0.62 ), max( step( 0.93, aOwn.x + 0.12 * mid.g ) * 0.85, dead * 1.15 ) );
           float up = mix( 0.42 + 1.1 * t, 1.05, thin * 0.7 ), park = 1.0 - smoothstep( -13.0, -5.0, l.y );
           vC = lawnAt( big, mid ) * dry * ( 0.72 + 0.56 * aOwn.y ) * up * ( dusk( n, glowAt( p ), 0.0, 0.45 + 0.55 * t ) + PARK * park );
           // rain on the tips that a gust turns to the sky

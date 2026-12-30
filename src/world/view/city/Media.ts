@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import type { QualityId } from '@/game/rendering/quality';
 import { NEON, SIGN } from '../../city/format';
@@ -40,13 +41,13 @@ function body(): BufferGeometry {
 
 const PLACE = /* glsl */`
 uniform vec2 uAll; flat varying vec4 vTile; flat varying vec3 vHue; mat3 about( float a ) { float c = cos( a ), s = sin( a ); return mat3( c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c ); }
-uniform vec3 uNeon[ 6 ];`;
+uniform vec3 uNeon[ 6 ]; flat varying float vPower; ${LIFE_GLSL}`;
 /** The matrix of an instance: middle and turn | width, height, bend, chance | corner on the large picture and size, in lamps | depth of the box, hue. */
 const BODY_V = /* glsl */`${PLACE}
 #include <fog_pars_vertex>
 attribute vec3 aOff; attribute float aPart; flat varying float vPart, vLuck; varying vec2 vAt; varying vec3 vN, vE; varying float vZ;
 void main() {
-  vec4 at = instanceMatrix[ 0 ], s = instanceMatrix[ 1 ], w = instanceMatrix[ 3 ]; vTile = instanceMatrix[ 2 ]; vHue = uNeon[ int( w.y ) ]; vPart = aPart; vLuck = s.w;
+  vPower = woken( lifeAt( instanceMatrix[ 0 ].xz ).r, 0.35 + 0.6 * luckAt( instanceMatrix[ 0 ].xz ) ); vec4 at = instanceMatrix[ 0 ], s = instanceMatrix[ 1 ], w = instanceMatrix[ 3 ]; vTile = instanceMatrix[ 2 ]; vHue = uNeon[ int( w.y ) ]; vPart = aPart; vLuck = s.w;
   vec3 p = vec3( position.xy * s.xy, 0.0 ) + aOff, n = normal; float x = clamp( p.x / s.x * 2.0, -1.0, 1.0 ); vAt = p.xy / s.xy + 0.5; vZ = aOff.z;
   // it bulges, or it runs in two waves; at both ends it is back at the wall
   float out_ = s.z > 0.0 ? s.z * ( 1.0 - x * x ) : - s.z * ( 0.5 - 0.5 * cos( 6.2832 * ( x + 1.0 ) ) ), slope = ( s.z > 0.0 ? -2.0 * s.z * x : - s.z * 3.1416 * sin( 6.2832 * ( x + 1.0 ) ) ) / ( s.x * 0.5 );
@@ -59,9 +60,9 @@ const BODY_F = /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
 uniform sampler2D uPicture; uniform vec2 uAll; uniform float uCalm, uGain, uTime;
-flat varying vec4 vTile; flat varying vec3 vHue; flat varying float vPart, vLuck; varying vec2 vAt; varying vec3 vN, vE; varying float vZ;
+flat varying vec4 vTile; flat varying vec3 vHue; flat varying float vPart, vLuck; varying vec2 vAt; varying vec3 vN, vE; varying float vZ; flat varying float vPower;
 void main() {
-  vec3 c, n = normalize( vN ), v = normalize( vE ); float power = 1.0 - uCalm;
+  vec3 c, n = normalize( vN ), v = normalize( vE ); float power = ( 1.0 - uCalm ) * vPower;
   if ( vPart < 0.5 ) {
     vec2 g = vAt * vTile.zw, lamp = clamp( floor( g ), vec2( 0.0 ), vTile.zw - 1.0 ), d = fract( g ) - 0.5; float wide = max( length( dFdx( g ) ), length( dFdy( g ) ) ), melt = smoothstep( 0.28, 0.7, wide );
     // from close by every lamp by itself, from afar the smaller pictures: what is finer than a pixel would only shimmer
@@ -87,18 +88,18 @@ void main() {
 const WASH_V = /* glsl */`${PLACE}
 uniform float fogDensity; varying vec2 vQ; flat varying vec3 vHalf; varying float vFade;
 void main() {
-  vec4 at = instanceMatrix[ 0 ], s = instanceMatrix[ 1 ]; vTile = instanceMatrix[ 2 ]; vHue = uNeon[ int( instanceMatrix[ 3 ].y ) ]; vHalf = vec3( s.xy * 0.5, min( 5.0, 1.6 + s.x * 0.17 ) ); vQ = position.xy * 2.0 * ( vHalf.xy + vHalf.z );
+  vPower = woken( lifeAt( instanceMatrix[ 0 ].xz ).r, 0.35 + 0.6 * luckAt( instanceMatrix[ 0 ].xz ) ); vec4 at = instanceMatrix[ 0 ], s = instanceMatrix[ 1 ]; vTile = instanceMatrix[ 2 ]; vHue = uNeon[ int( instanceMatrix[ 3 ].y ) ]; vHalf = vec3( s.xy * 0.5, min( 5.0, 1.6 + s.x * 0.17 ) ); vQ = position.xy * 2.0 * ( vHalf.xy + vHalf.z );
   vec4 mv = modelViewMatrix * vec4( at.xyz + about( at.w ) * vec3( vQ, 0.06 - instanceMatrix[ 3 ].x ), 1.0 ); vFade = exp( - fogDensity * fogDensity * mv.z * mv.z ); gl_Position = projectionMatrix * mv;
 }`;
 const WASH_F = /* glsl */`uniform sampler2D uPicture; uniform vec2 uAll; uniform float uCalm;
-flat varying vec4 vTile; flat varying vec3 vHue; varying vec2 vQ; flat varying vec3 vHalf; varying float vFade;
+flat varying vec4 vTile; flat varying vec3 vHue; varying vec2 vQ; flat varying vec3 vHalf; varying float vFade; flat varying float vPower;
 void main() {
   vec2 q = clamp( vQ, - vHalf.xy, vHalf.xy ); float d = length( vQ - q ) / vHalf.z, fall = max( 1.0 - d, 0.0 );
-  gl_FragColor = vec4( ( textureLod( uPicture, ( vTile.xy + clamp( q / vHalf.xy * 0.5 + 0.5, vec2( 0.09 ), vec2( 0.91 ) ) * vTile.zw ) / uAll, 4.6 ).rgb + vHue * 0.06 ) * fall * fall * fall * vFade * 0.75 * ( 1.0 - uCalm ), 1.0 );
+  gl_FragColor = vec4( ( textureLod( uPicture, ( vTile.xy + clamp( q / vHalf.xy * 0.5 + 0.5, vec2( 0.09 ), vec2( 0.91 ) ) * vTile.zw ) / uAll, 4.6 ).rgb + vHue * 0.06 ) * fall * fall * fall * vFade * vPower * 0.75 * ( 1.0 - uCalm ), 1.0 );
 }`;
 /** The light on the ground in front of it, blurred so far that only the movement and the colours are left. */
-const SPILL_V = /* glsl */`uniform float fogDensity; attribute vec4 aAt, aTile; flat varying vec4 vTile; varying vec4 vAt; varying float vFade;
-void main() { vTile = aTile; vAt = aAt; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vFade = exp( - fogDensity * fogDensity * mv.z * mv.z ); gl_Position = projectionMatrix * mv; }`;
+const SPILL_V = /* glsl */`${LIFE_GLSL} uniform float fogDensity; attribute vec4 aAt, aTile; flat varying vec4 vTile; varying vec4 vAt; varying float vFade;
+void main() { vTile = aTile; vAt = aAt; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vFade = pow( max( 0.0, lifeAt( position.xz ).r ), 3.0 ) * exp( - fogDensity * fogDensity * mv.z * mv.z ); gl_Position = projectionMatrix * mv; }`;
 const SPILL_F = /* glsl */`uniform sampler2D uPicture; uniform vec2 uAll; uniform float uCalm; flat varying vec4 vTile; varying vec4 vAt; varying float vFade;
 void main() {
   float side = max( abs( vAt.x ) - vAt.z * 0.5, 0.0 ), u = clamp( vAt.x / vAt.z + 0.5, 0.14, 0.86 ), v = clamp( 0.12 + vAt.y / ${REACH}.0 * 0.7, 0.14, 0.86 ); vec2 far = vec2( side / ${ASIDE}.0, max( vAt.y, 0.0 ) / ${REACH}.0 );
@@ -138,7 +139,7 @@ export class Media implements Layer {
 
   constructor(private readonly s: Shared) {
     const u = this.uniforms = {
-      ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uStill, uPicture: { value: this.picture.texture }, uAll: { value: new Vector2(1, 1) }, uGain: { value: 2 },
+      ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uLife, uStill, uPicture: { value: this.picture.texture }, uAll: { value: new Vector2(1, 1) }, uGain: { value: 2 },
       uInk: { value: null as Ink['texture'] | null }, uCell: { value: Array.from({ length: CELLS }, () => new Vector4()) }, uWide: { value: Array.from({ length: CELLS }, () => 1) }, uNeon: { value: NEON.map((c) => new Vector3(...c)) },
     };
     const light = { uniforms: u, fog: true, transparent: true, depthWrite: false, blending: AdditiveBlending } as const, many = (g: BufferGeometry, m: ShaderMaterial, order = 0) => { const mesh = new InstancedMesh(g, m, MOST); mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = order; return mesh; };

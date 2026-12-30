@@ -1,3 +1,4 @@
+import { life } from './LifeField';
 import { type BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, type SkinnedMesh, type Texture, Vector3, WebGLRenderTarget } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Disposer } from '@/game/arenas/kit';
@@ -56,7 +57,7 @@ function bare(g: BufferGeometry): Float32BufferAttribute {
 
 /** Draws the people of the city: one mesh for everybody who looks alike, moved by the graphics chip. What they do is up to the crowd. */
 export class People implements Layer {
-  readonly crowd = new Crowd();
+  readonly crowd = Object.assign(new Crowd(), { lively: (x: number, z: number) => life.at(x, z, 'leute') });
   private readonly d = new Disposer();
   private readonly root = new Group();
   /** in the order of CAST; null where the file is missing */

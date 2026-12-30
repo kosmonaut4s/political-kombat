@@ -1,3 +1,4 @@
+import { LIFE_GLSL, luckAt, uLife } from './LifeField';
 import { AdditiveBlending, BoxGeometry, type BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, PlaneGeometry, ShaderMaterial } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Disposer } from '@/game/arenas/kit';
@@ -19,10 +20,10 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
   // stick, arm and head of every post in one shape; the shader puts them together as its kind needs them
   const post = join([numbered(new CylinderGeometry(0.7, 1, 1, 4, 1, true).translate(0, 0.5, 0), 0), numbered(new CylinderGeometry(1, 1, 1, 3, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), 1), numbered(new BoxGeometry(1, 1, 1), 2)]);
   const stick = d.add(new ShaderMaterial({
-    uniforms: { uTime, uGlow, uAt: own.uAt, ...fog() }, fog: true, side: DoubleSide,
+    uniforms: { uTime, uGlow, uLife, uAt: own.uAt, ...fog() }, fog: true, side: DoubleSide,
     vertexShader: /* glsl */`
       attribute vec4 aAt, aBy; attribute float aPart; uniform vec2 uAt; varying vec3 vC;
-      ${GLOW_GLSL} ${DUSK_GLSL}
+      ${GLOW_GLSL} ${DUSK_GLSL} ${LIFE_GLSL}
       #include <fog_pars_vertex>
       void main() {
         float d = distance( aAt.xz, uAt ), h = aBy.x, k = aBy.y, c = cos( aAt.w ), s = sin( aAt.w ), r = max( 0.05, d * 0.0006 );
@@ -32,7 +33,7 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
         else p = k == 0.0 ? p * vec3( 0.4, 0.52, 0.4 ) + vec3( 0.0, h, 0.0 ) : k == 1.0 ? p * vec3( 0.3, 0.1, 0.8 ) + vec3( 0.0, h, ${HEAD.reach} ) : k == 3.0 ? p * vec3( 0.36, 1.0, 0.2 ) + vec3( 0.0, h - 0.5, 0.1 ) : vec3( 0.0 );
         vec3 n = vec3( normal.x * c + normal.z * s, normal.y, normal.z * c - normal.x * s );
         vC = vec3( 0.05, 0.055, 0.065 ) * dusk( n, glowAt( aAt.xz ), p.y, 1.0 );
-        if ( aPart > 1.5 && k < 1.5 ) vC += mix( vec3( 1.1, 1.75, 2.2 ), vec3( 0.7, 0.58, 0.4 ), aBy.z );
+        if ( aPart > 1.5 && k < 1.5 ) vC += woken( lifeAt( aAt.xz ).r, luckAt( aAt.xz ) ) * mix( vec3( 1.1, 1.75, 2.2 ), vec3( 0.7, 0.58, 0.4 ), aBy.z );
         vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz + vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s ), 1.0 );
         gl_Position = d < ${PLAIN}.0 ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -42,10 +43,10 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
 
   // a glow around every lamp. Its own numbers are a colour, or for a traffic light the way it looks and its time; the last one is its size, below 0 for a traffic light
   const halo = d.add(new ShaderMaterial({
-    ...add, uniforms: { uTime, ...fog() },
+    ...add, uniforms: { uTime, uLife, ...fog() },
     vertexShader: /* glsl */`
       attribute vec4 aAt, aBy; uniform float uTime; varying vec2 vUv; varying vec3 vC;
-      ${SIGNAL_GLSL}
+      ${SIGNAL_GLSL} ${LIFE_GLSL}
       #include <fog_pars_vertex>
       void main() {
         vec3 at = aAt.xyz; vC = aBy.rgb; float size = abs( aBy.w );
@@ -55,7 +56,8 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
         }
         vec4 mvPosition = modelViewMatrix * vec4( at, 1.0 ); float d = - mvPosition.z;
         mvPosition.xyz *= 1.0 - min( 0.35 / max( d, 0.5 ), 0.5 ); mvPosition.xy += position.xy * size * ( 1.0 + min( d, 400.0 ) * 0.0035 );
-        vC *= smoothstep( 0.6, 5.0, d ); vUv = position.xy * 2.0; gl_Position = projectionMatrix * mvPosition;
+        // aAt.w: when its lamp wakes up
+        vC *= smoothstep( 0.6, 5.0, d ) * woken( lifeAt( aAt.xz ).r, aAt.w ); vUv = position.xy * 2.0; gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
@@ -66,15 +68,15 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
   }));
 
   const cone = d.add(new ShaderMaterial({
-    ...add, side: DoubleSide, uniforms: { ...fog() },
-    vertexShader: /* glsl */`
+    ...add, side: DoubleSide, uniforms: { uLife, ...fog() },
+    vertexShader: /* glsl */`${LIFE_GLSL}
       attribute vec4 aAt, aBy; varying vec3 vN, vV; varying float vDown, vK;
       #include <fog_pars_vertex>
       void main() {
         float c = cos( aAt.w ), s = sin( aAt.w ), reach = aBy.y * ${HEAD.reach}, wide = mix( 1.9, 4.3, aBy.y ), high = aBy.x + 0.2;
         vec3 p = vec3( position.x * wide, position.y * high, position.z * wide ), n = normalize( vec3( position.x * high, wide * 0.9 * length( position.xz ), position.z * high ) );
         vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz + vec3( s * reach, aBy.x - 0.05, c * reach ) + p, 1.0 );
-        vDown = - position.y; vN = normalMatrix * n; vV = - mvPosition.xyz; vK = ( 1.0 - aBy.z ) * smoothstep( 1.5, 9.0, - mvPosition.z ) * ( 1.0 - smoothstep( 44.0, 58.0, - mvPosition.z ) );
+        vDown = - position.y; vN = normalMatrix * n; vV = - mvPosition.xyz; vK = woken( lifeAt( aAt.xz ).r, luckAt( aAt.xz ) ) * ( 1.0 - aBy.z ) * smoothstep( 1.5, 9.0, - mvPosition.z ) * ( 1.0 - smoothstep( 44.0, 58.0, - mvPosition.z ) );
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
@@ -136,12 +138,12 @@ export function makeLights(d: Disposer, s: Shared, own: Own): Lights {
 /** The glows of all lamps of a chunk. */
 export function halosOf(t: Things): Float32Array {
   const out: number[] = [], each = (list: Float32Array, f: (i: number, x: number, y: number, z: number, s: number, c: number) => void) => { for (let i = 0; i < list.length; i += EACH) f(i, list[i], list[i + 1], list[i + 2], Math.sin(list[i + 3]), Math.cos(list[i + 3])); };
-  const lamp = (x: number, y: number, z: number, calm: number, size: number) => out.push(x, y, z, 0, ...(calm ? [0.34, 0.27, 0.17, size * 0.5] : [0.26, 0.5, 0.78, size]));
-  each(t.lantern, (i, x, y, z) => lamp(x, y + HEAD.lantern, z, t.lantern[i + 6], 3.4));
-  each(t.whip, (i, x, y, z, s, c) => lamp(x + s * HEAD.reach, y + HEAD.whip - 0.05, z + c * HEAD.reach, t.whip[i + 6], 4.4));
+  const lamp = (x: number, y: number, z: number, calm: number, size: number, luck: number) => out.push(x, y, z, luck, ...(calm ? [0.34, 0.27, 0.17, size * 0.5] : [0.26, 0.5, 0.78, size]));
+  each(t.lantern, (i, x, y, z) => lamp(x, y + HEAD.lantern, z, t.lantern[i + 6], 3.4, luckAt(x, z)));
+  each(t.whip, (i, x, y, z, s, c) => lamp(x + s * HEAD.reach, y + HEAD.whip - 0.05, z + c * HEAD.reach, t.whip[i + 6], 4.4, luckAt(x, z)));
   // the lamps in the grass that shine up into some of the trees
-  each(t.tree, (i, x, y, z, s, c) => { const a = t.tree[i + 7]; if (a > 2) out.push(x + s * 0.7, y + 0.15, z + c * 0.7, 0, ...(a === 3 ? [0.1, 0.5, 1] : a === 4 ? [0.45, 0.12, 1.1] : [1, 0.07, 0.5]), 1.2); });
-  each(t.flagpole, (i, x, y, z) => out.push(x, y + 9.04, z, 0, 0.3, 0.34, 0.42, t.flagpole[i + 6] ? 0.5 : 1.1));
-  each(t.signal, (i, x, y, z, s, c) => out.push(x + s * 0.3, y + 2.98, z + c * 0.3, 0, s, c, t.signal[i + 7], t.signal[i + 6] ? -0.7 : -1.5));
+  each(t.tree, (i, x, y, z, s, c) => { const a = t.tree[i + 7]; if (a > 2) out.push(x + s * 0.7, y + 0.15, z + c * 0.7, luckAt(x, z), ...(a === 3 ? [0.1, 0.5, 1] : a === 4 ? [0.45, 0.12, 1.1] : [1, 0.07, 0.5]), 1.2); });
+  each(t.flagpole, (i, x, y, z) => out.push(x, y + 9.04, z, luckAt(x, z), 0.3, 0.34, 0.42, t.flagpole[i + 6] ? 0.5 : 1.1));
+  each(t.signal, (i, x, y, z, s, c) => out.push(x + s * 0.3, y + 2.98, z + c * 0.3, luckAt(x, z), s, c, t.signal[i + 7], t.signal[i + 6] ? -0.7 : -1.5));
   return new Float32Array(out);
 }

@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from './LifeField';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, FrontSide, InstancedMesh, type IUniform, type Object3D, ShaderMaterial, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -115,12 +116,13 @@ uniform float uTime, uCalm; uniform vec3 uNeon[ 6 ];
 flat varying vec3 vA, vB; varying float vFade; flat varying float vSeed;
 float dice( float n ) { return fract( sin( n * 91.345 ) * 47453.5453 ); }
 mat3 about( float a ) { float c = cos( a ), s = sin( a ); return mat3( c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c ); }
+${LIFE_GLSL}
 vec4 stand( vec3 p ) {
   vec4 what = instanceMatrix[ 2 ]; vSeed = what.y;
   vA = uNeon[ int( what.x ) ]; vB = uNeon[ int( what.x ) == 1 ? 0 : 1 ];
   vec4 mv = modelViewMatrix * vec4( instanceMatrix[ 0 ].xyz + about( instanceMatrix[ 0 ].w ) * p, 1.0 );
   // haze swallows light that is only added; now and then the picture stutters; nobody at the memorial sees any of it
-  vFade = ( 1.0 - uCalm ) * exp( - fogDensity * fogDensity * mv.z * mv.z ) * ( 0.9 + 0.1 * dice( floor( uTime * 24.0 ) + vSeed * 7.0 ) ) * ( 1.0 - 0.6 * step( 0.985, dice( floor( uTime * 9.0 ) + vSeed * 31.0 ) ) ) * ( 1.0 - smoothstep( ${SIGHT - 70}.0, ${SIGHT}.0, length( ( modelViewMatrix * vec4( instanceMatrix[ 0 ].xyz, 1.0 ) ).xyz ) ) );
+  vFade = woken( lifeAt( instanceMatrix[ 0 ].xz ).r, 0.3 + 0.6 * what.y ) * ( 1.0 - uCalm ) * exp( - fogDensity * fogDensity * mv.z * mv.z ) * ( 0.9 + 0.1 * dice( floor( uTime * 24.0 ) + vSeed * 7.0 ) ) * ( 1.0 - 0.6 * step( 0.985, dice( floor( uTime * 9.0 ) + vSeed * 31.0 ) ) ) * ( 1.0 - smoothstep( ${SIGHT - 70}.0, ${SIGHT}.0, length( ( modelViewMatrix * vec4( instanceMatrix[ 0 ].xyz, 1.0 ) ).xyz ) ) );
   return mv;
 }`;
 const FIGURE_V = /* glsl */`uniform float fogDensity; ${SHARE}

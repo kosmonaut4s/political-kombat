@@ -48,6 +48,7 @@ export class PlaceStore {
     return null;
   }
   /** `profile` null: the admin, who may take away any. */
+  idea(id) { return this.db.prepare('SELECT profile, x, z, status FROM idea WHERE id = ?').get(id); }
   remove(id, profile = null) { return Number(this.db.prepare('DELETE FROM idea WHERE id = ?1 AND (?2 IS NULL OR profile = ?2)').run(id, profile).changes) > 0; }
   answer(id, { status, reply }) { return Number(this.db.prepare('UPDATE idea SET status = coalesce(?, status), reply = coalesce(?, reply) WHERE id = ?').run(status, reply, id).changes) > 0; }
   /** The mailbox of the admin: what is new first, and the places most people have said something about. */
@@ -58,8 +59,8 @@ export class PlaceStore {
   }
 }
 
-/** `authed(req)`: whether the admin asks. `profiles` null: the disk could not be used. `ideas(profile)`: how many open ones somebody may have. */
-export function createPlacesHandler({ profiles, authed, env = process.env, now = () => Date.now(), ideas = () => MAX_IDEAS }) {
+/** `authed(req)`: whether the admin asks. `profiles` null: the disk could not be used. `ideas(profile)`: how many open ones somebody may have. `voted` and `built` hear of what counts for a district, see revival.js. */
+export function createPlacesHandler({ profiles, authed, env = process.env, now = () => Date.now(), ideas = () => MAX_IDEAS, voted = () => {}, built = () => {} }) {
   let floating = { at: -Infinity, places: [] };
   const { limited } = createLimiter(now), store = profiles && new PlaceStore(profiles);
   return async function handle(req, res, allowedOrigins) {
@@ -85,7 +86,7 @@ export function createPlacesHandler({ profiles, authed, env = process.env, now =
       if (id && req.method === 'DELETE') { json(res, store.remove(id) ? 200 : 404, { ok: true }); return; }
       if (id && req.method === 'PUT') {
         const b = await readBody(req), status = STATUSES.includes(b?.status) ? b.status : null, reply = typeof b?.reply === 'string' ? text(b.reply, 500) : null;
-        const done = store.answer(id, { status, reply }); json(res, done ? 200 : 404, { ok: done }); return;
+        const was = store.idea(id), done = store.answer(id, { status, reply }); if (was && status === 'done' && was.status !== 'done') built(was.profile, id, was.x, was.z); json(res, done ? 200 : 404, { ok: done }); return;
       }
       no(404, 'unknown'); return;
     }
@@ -101,6 +102,7 @@ export function createPlacesHandler({ profiles, authed, env = process.env, now =
       const b = await readBody(req), place = cleanKey(b?.place), mood = b?.mood ?? null;
       if (!place || !isSpot(b) || (mood !== null && !MOODS.includes(mood))) { no(400, 'vote'); return; }
       if (limited(`vote:${me.id}`, 600) || !store.vote(me.id, { place, mood, name: line(b.name, 80), x: b.x, z: b.z }, now())) { no(429, 'rate'); return; }
+      if (mood) voted(me.id, place, b.x, b.z);
       say(place); return;
     }
     if (at === 'POST /places/idea') {

@@ -210,14 +210,14 @@ function files(d: Disposer): Group {
 const REACH = 11, BRIGHT = 2.6, WARM = [1, 0.5, 0.16];
 /** Adds the light of the stalls to that of the lamps, so that the wet ground, the walls and whoever queues have it on them. Props has put its own into the same picture before. */
 function pour(s: Shared, c: Chunk) {
-  const { image } = s.glow.texture, data = image.data as Uint8Array, tiles = image.width / GLOW, wrap = (v: number) => (((v % tiles) + tiles) % tiles) * GLOW, ox = c.cx * CHUNK, oz = c.cz * CHUNK;
+  const { image } = s.glow.texture, tiles = image.width / GLOW, wrap = (v: number) => (((v % tiles) + tiles) % tiles) * GLOW, ox = c.cx * CHUNK, oz = c.cz * CHUNK;
   let some = false;
   for (const { x, z, turn } of STALLS) {
     const mx = x + Math.sin(turn) * 1.9 - ox, mz = z + Math.cos(turn) * 1.9 - oz;
     for (let j = Math.max(0, Math.ceil((mz - REACH) / 2)); j <= Math.min(GLOW - 1, (mz + REACH) / 2); j++) for (let i = Math.max(0, Math.ceil((mx - REACH) / 2)); i <= Math.min(GLOW - 1, (mx + REACH) / 2); i++) {
       const f = 1 - ((i * 2 - mx) ** 2 + (j * 2 - mz) ** 2) / REACH ** 2, o = ((wrap(c.cz) + j) * image.width + wrap(c.cx) + i) * 4;
       // it is stored as a root, so the squares are what adds up
-      if (f > 0) for (let p = 0; p < 3; p++) { data[o + p] = Math.min(255, Math.sqrt(data[o + p] ** 2 + (255 ** 2 * BRIGHT * WARM[p] * f ** 3) / GLOW_MOST)); some = true; }
+      if (f > 0) { s.glow.pour(o, WARM.map((c) => (255 ** 2 * BRIGHT * c * f ** 3) / GLOW_MOST)); some = true; }
     }
   }
   if (some) s.glow.texture.needsUpdate = true;

@@ -73,6 +73,8 @@ export interface CitySoundOptions {
   robots?(): readonly Body[];
   /** Trams and boats. Without it there are none. */
   vehicles?(): readonly Vehicle[];
+  /** how much of the city sounds there, from 0 to 1: a district that sleeps has wind and rain only */
+  lively?(x: number, z: number): number;
   /** how high up the listener is, and the time of the city: for the parties on the roofs */
   at?(): { y: number; time: number };
   /** where it is mixed: in the game, unless somebody wants to measure it */
@@ -125,7 +127,7 @@ export class CitySound {
     const s = this.passed, { around } = this; this.passed = 0;
     const desk = this.open(); if (!desk || around.empty) return;
     around.listen(x, z, this.o.people?.() ?? NOBODY);
-    this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : 1 - around.calm;
+    this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : (1 - around.calm) * (this.o.lively?.(x, z) ?? 1);
     // there is no music at a memorial
     const at = this.o.at?.(), roof = at ? heard(x, at.y, z) : null; if (!this.o.desk) audio.music(this.busy > 0.5 && !roof?.there ? 'berlin' : null, roof?.there ? 0.8 : 3);
     if (at) this.disco.update(desk, this.street!, at.time, roof ? 0.6 * this.busy * roof.level : 0, roof?.open ?? 0, roof ? this.side(roof.roof.x - x, roof.roof.z - z) : 0);

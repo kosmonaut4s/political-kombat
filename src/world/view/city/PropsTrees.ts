@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AdditiveBlending, type BufferGeometry, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, WebGLRenderTarget } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { copies } from './PropsNear';
@@ -23,7 +24,9 @@ float gust( vec2 p ) { float u = dot( p, WIND ), v = dot( p, vec2( -0.49, 0.87 )
 const TREE_GLSL = /* glsl */`
 attribute vec4 aAt, aBy;
 uniform vec2 uAt; uniform float uTime;
-${WIND_GLSL}
+${WIND_GLSL}${LIFE_GLSL}
+/** 0 for a tree that has given up and is only wood, 1 for one with all of its leaves */
+float living() { return clamp( ( lifeAt( aAt.xz ).b - 0.55 * luckAt( aAt.xz ) ) / 0.4, 0.0, 1.0 ); }
 int kind() { return int( aBy.z ) * 2 + ( fract( aBy.z ) > 0.1 ? 1 : 0 ); }
 vec3 turned( vec3 v ) { float c = cos( aAt.w ), s = sin( aAt.w ); return vec3( v.x * c + v.z * s, v.y, v.z * c - v.x * s ); }
 float bare() { return aBy.z > 3.9 ? 0.0 : max( aBy.x * ( aBy.z < 1.5 ? 0.3 : 0.14 ), min( 2.3, aBy.x * 0.5 ) ); }
@@ -39,7 +42,7 @@ vec3 grown( vec3 u ) {
   p += y * ( 0.012 + 0.035 * gust( aAt.xz + p.xz ) ) * aBy.y * length( u.xz ) * sin( uTime * vec3( 1.7, 2.1, 1.5 ) + aAt.x + u.zxy * vec3( 4.0, 5.0, 3.0 ) );
   return p;
 }
-vec3 tint() { return aBy.w < 0.5 ? vec3( 0.0 ) : aBy.w < 1.5 ? vec3( 1.5, 0.72, 0.2 ) : aBy.w < 2.5 ? vec3( 0.1, 0.9, 1.3 ) : aBy.w < 3.5 ? vec3( 0.2, 1.3, 2.6 ) : aBy.w < 4.5 ? vec3( 1.5, 0.4, 4.2 ) : vec3( 2.5, 0.22, 2.1 ); }
+vec3 tint() { return woken( lifeAt( aAt.xz ).r, luckAt( aAt.xz ) ) * ( aBy.w < 0.5 ? vec3( 0.0 ) : aBy.w < 1.5 ? vec3( 1.5, 0.72, 0.2 ) : aBy.w < 2.5 ? vec3( 0.1, 0.9, 1.3 ) : aBy.w < 3.5 ? vec3( 0.2, 1.3, 2.6 ) : aBy.w < 4.5 ? vec3( 1.5, 0.4, 4.2 ) : vec3( 2.5, 0.22, 2.1 ) ); }
 /** Light of a lamp at the foot of the tree, or of the chain in it. */
 vec3 accent( float h, vec3 n ) {
   float b = bare(), up = exp( - max( 0.0, h - b * 0.6 ) / ( 0.42 * ( aBy.x - b ) ) ) * ( 0.62 - 0.38 * n.y );
@@ -66,7 +69,7 @@ export const BUSHES = 0.5;
 
 /** `close` and `reach` are the metres up to which a tree has all of its leaves, and any at all. */
 export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach: number): Trees {
-  const { q } = s, fine = q.density > 0.5, all = Math.round((fine ? 900 : 640) * q.density), few = Math.round(230 * q.density), smooth = q.msaa > 0, turned = season(new Date().getMonth()), common = { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uAt: own.uAt, uSeason: { value: [turned.autumn, turned.fresh] } }, tLeaf = { value: foliage(d, q.texture) }, uBark = { value: fine ? d.add(barks(q.texture / 4)) : null };
+  const { q } = s, fine = q.density > 0.5, all = Math.round((fine ? 900 : 640) * q.density), few = Math.round(230 * q.density), smooth = q.msaa > 0, turned = season(new Date().getMonth()), common = { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uAt: own.uAt, uSeason: { value: [turned.autumn, turned.fresh] } }, tLeaf = { value: foliage(d, q.texture) }, uBark = { value: fine ? d.add(barks(q.texture / 4)) : null };
   const define = { CLOSE: close.toFixed(1), REACH: reach.toFixed(1), BUSHES: BUSHES.toFixed(2), SWAP: (reach * 0.84).toFixed(1), FEW: (few / all).toFixed(4), GROW: Math.pow(all / few, 0.42).toFixed(3), CARD: (0.205 * Math.pow(440 / all, 0.42)).toFixed(4), ...(smooth ? { SMOOTH: 1 } : {}), ...(fine ? { FINE: 1 } : {}) };
   const leafVertex = /* glsl */`
     attribute vec3 aEdge; attribute vec2 aRank; varying vec2 vUv; varying vec3 vLight, vN, vEye, vKind; varying float vAo, vHue, vCyber;
@@ -75,11 +78,11 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
     void main() {
       #define NEARER ( aBy.z > 3.9 ? BUSHES : 1.0 )
       #ifdef PORTRAIT
-      float d = 0.0, gone = 0.0;
+      float d = 0.0, gone = 0.0, alive = 1.0;
       #else
-      float d = distance( aAt.xz, uAt ), gone = smoothstep( SWAP, REACH, d / NEARER );
+      float d = distance( aAt.xz, uAt ), gone = smoothstep( SWAP, REACH, d / NEARER ), alive = living();
       #endif
-      float far = smoothstep( CLOSE * 0.62, CLOSE, d / NEARER ), size = CARD * pow( max( aBy.y * aBy.y * aBy.x, 0.0 ), 0.3333 ) * mix( 1.0, GROW, far ) * clamp( ( mix( 1.1, FEW, far ) * ( 1.0 - gone ) - aRank.x ) * 12.0, 0.0, 1.0 );
+      float far = smoothstep( CLOSE * 0.62, CLOSE, d / NEARER ), size = CARD * pow( max( aBy.y * aBy.y * aBy.x, 0.0 ), 0.3333 ) * mix( 1.0, GROW, far ) * clamp( ( mix( 1.1, FEW, far ) * ( 1.0 - gone ) * mix( 0.05, 1.0, alive ) - aRank.x ) * 12.0, 0.0, 1.0 );
       // the last leaves draw back into the picture that takes over from them
       vec3 p = grown( mix( position, vec3( 0.0, 0.45, 0.0 ), gone * 0.5 ) ), n = turned( normal ), e = turned( aEdge );
       float g = 0.45 + gust( aAt.xz + p.xz );
@@ -88,7 +91,7 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
       vec3 eye = cameraPosition - ( modelMatrix * vec4( at, 1.0 ) ).xyz;
       size *= smoothstep( aBy.z > 3.9 ? 0.3 : 0.7, aBy.z > 3.9 ? 1.2 : 2.4, length( eye ) );
       at += e * size;
-      int own = kind(), tile = own < 8 ? own : own == 8 ? 4 : own == 9 ? 0 : own == 10 ? 7 : 6; vKind = colour(); vCyber = own == 10 ? 1.0 : 0.0;
+      int own = kind(), tile = own < 8 ? own : own == 8 ? 4 : own == 9 ? 0 : own == 10 ? 7 : 6; vKind = mix( vec3( 1.9, 0.95, 0.4 ), colour(), smoothstep( 0.1, 0.7, alive ) ); vCyber = own == 10 ? alive : 0.0;
       vUv = ( vec2( float( tile % 4 ), float( 1 - tile / 4 ) ) + uv * 0.98 + 0.01 ) / vec2( 4.0, 2.0 ); vN = n; vAo = aRank.y; vHue = fract( aAt.w * 5.3 ) - 0.5;
       #if !defined( SHADE ) && !defined( PORTRAIT )
       vEye = eye - e * size;
@@ -184,7 +187,7 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
   const frames = (fine ? FRAMES : ['broad', 'mound', 'spray'] as const).map((id) => { const bush = id === 'mound' || id === 'spray', k = bush ? 0.34 : 1, n = Math.round(all * k), wide = bush ? 1.35 : 1; return { id, near: leaves(bones[id], n, n, wide), middle: leaves(bones[id], n, Math.round(few * k), wide), wood: bush ? null : wood(bones[id], fine) }; });
   const tTree = { value: portraits(d, s, frames, make(leafVertex, leafFragment, { PORTRAIT: 1 }), make(barkVertex, barkFragment, { PORTRAIT: 1 })) };
   const picture = make(/* glsl */`
-    uniform float uMirror; varying vec2 vUv; varying vec3 vRight, vTo, vGlow, vUp, vKind; varying float vH, vHue;
+    uniform float uMirror; varying vec2 vUv; varying vec3 vRight, vTo, vGlow, vUp, vKind; varying float vH, vHue, vAlive;
     ${TREE_GLSL} ${KIND_GLSL} ${GLOW_GLSL}
     #include <fog_pars_vertex>
     void main() {
@@ -194,18 +197,19 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
       float wide = aBy.y * ( 0.95 + CARD * GROW * pow( max( aBy.x / aBy.y, 0.0 ), 0.3333 ) ) / ( 0.95 + CARD * 1.494 );
       vec3 p = vRight * position.x * wide * ${FRAME.toFixed(2)}; p.y = position.y * aBy.x * ${TALL.toFixed(2)};
       vH = p.y; vHue = fract( aAt.w * 5.3 ) - 0.5; vGlow = glowAt( aAt.xz + p.xz + vTo.xz * 2.0 ); vUp = accent( p.y, vTo * 0.6 + vRight * position.x * 0.6 - vec3( 0.0, 0.2, 0.0 ) );
-      p.xz += sway( p.y ); vKind = colour();
+      vAlive = living(); p.xz += sway( p.y ); vKind = mix( vec3( 1.9, 0.95, 0.4 ), colour(), smoothstep( 0.1, 0.7, vAlive ) );
       vUv = vec2( ( float( kind() ) + position.x * flip * 0.499 + 0.5 ) / ${SPECIES}.0, ( position.y + ( fract( aAt.w * 1.9 ) > 0.5 ? 1.0 : 0.0 ) ) / 2.0 ); vRight *= flip;
       vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz + p, 1.0 ); gl_Position = projectionMatrix * mvPosition;
       // it is there before the last leaves in front of it are gone
       if ( uMirror < 0.5 && d < SWAP * ${fine ? '( aBy.z > 3.9 ? BUSHES : 1.0 )' : '( aBy.z > 3.9 ? 0.0 : 1.0 )'} ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );
       #include <fog_vertex>
     }`, /* glsl */`
-    uniform sampler2D tTree, tLeaf; varying vec2 vUv; varying vec3 vRight, vTo, vGlow, vUp, vKind; varying float vH, vHue;
+    uniform sampler2D tTree, tLeaf; varying vec2 vUv; varying vec3 vRight, vTo, vGlow, vUp, vKind; varying float vH, vHue, vAlive;
     ${DUSK_GLSL} ${LEAF_GLSL}
     #include <fog_pars_fragment>
     void main() {
-      vec4 t = texture2D( tTree, vUv ); float a = t.a;
+      // wood stays, leaves are there as far as the tree is
+      vec4 t = texture2D( tTree, vUv ); float a = t.a; if ( vAlive < 1.0 && ! ( t.z > 0.15 && t.z < 0.175 ) ) a *= step( texture2D( tLeaf, vUv * vec2( 7.0, 3.0 ) ).g * 0.6 + 0.4 * fract( sin( dot( floor( vUv * vec2( 220.0, 60.0 ) ), vec2( 12.9, 78.2 ) ) ) * 4375.5 ), mix( 0.12, 1.0, vAlive ) );
       #ifdef FINE
       // single leaves again where the small picture has only the bunches
       vec4 l = texture2D( tLeaf, vUv * vec2( 13.0, 5.0 ) ); float dense = l.r * ( 0.35 + 0.65 * l.g ); a -= 0.3 * ( 1.0 - l.r ) * ( 1.0 - smoothstep( 0.75, 1.0, a ) ); t.z *= step( t.z, 0.175 ) > 0.5 && t.z > 0.15 ? 1.0 : 0.66 + 0.75 * dense;
@@ -233,7 +237,7 @@ export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach
         vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz + p, 1.0 );
         float need = - mvPosition.z * 0.0024, size = max( 0.04, need ), own = fract( normal.y * 61.7 + aAt.w );
         mvPosition.xy += uv * size; vUv = uv;
-        vC = mix( vec3( 1.0, 0.5, 0.13 ), vec3( 0.06, 0.72, 1.0 ), step( 1.5, aBy.w ) ) * ( 2.1 + 0.9 * sin( uTime * ( 0.6 + own ) + own * 40.0 ) ) * min( 1.0, 0.04 / size + 0.25 );
+        vC = mix( vec3( 1.0, 0.5, 0.13 ), vec3( 0.06, 0.72, 1.0 ), step( 1.5, aBy.w ) ) * woken( lifeAt( aAt.xz ).r, luckAt( aAt.xz ) ) * ( 2.1 + 0.9 * sin( uTime * ( 0.6 + own ) + own * 40.0 ) ) * min( 1.0, 0.04 / size + 0.25 );
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,

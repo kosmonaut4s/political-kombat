@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Vector4 } from 'three';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
@@ -75,7 +76,7 @@ struct PkWin {
   bool door;     // the entrance
 };`;
 const FRAG_HEAD = /* glsl */`
-${GLOW_GLSL}${TENT_GLSL}
+${GLOW_GLSL}${TENT_GLSL}${LIFE_GLSL}
 uniform sampler2D uGrain; uniform float uTime, uCalm; uniform vec3 uNeon[ ${NEON.length} ];
 varying vec4 vAt; varying vec3 vRay;
 flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec3 vForm; flat varying int vBits;
@@ -170,7 +171,7 @@ vec3 unlit( vec2 p, vec3 r, vec2 size, float deep, float id, vec3 from ) {
 const FRAG = /* glsl */`
 {
   vec3 V = normalize( vRay ), T = normalize( vec3( vOut.z, 0.0, - vOut.x ) + vec3( 1e-5, 0.0, 0.0 ) ), base = vTone; vec2 at = vAt.xy, w = max( fwidth( at ), vec2( 1e-4 ) );
-  int look = int( vHouse.w + 0.5 ); float y = at.y, dull = 1.0; vec3 street = glowAt( vAt.zw + vOut.xz * 1.2 );
+  int look = int( vHouse.w + 0.5 ); float y = at.y, dull = 1.0; vec4 life = lifeAt( vAt.zw + vOut.xz ); float house = fract( vHouse.x * 7.31 + vHouse.y * 3.17 ), power = woken( life.r, house ), kept = woken( life.g, fract( house * 5.7 ) ); vec3 street = glowAt( vAt.zw + vOut.xz * 1.2 );
   // a sign may colour the foot of its house, but not paint all of it
   street = mix( vec3( dot( street, vec3( 0.3, 0.4, 0.3 ) ) ), street, 0.6 ) / ( 1.0 + 0.5 * max( street.r, max( street.g, street.b ) ) ) / ( 1.0 + y * y * 0.035 );
   if ( look == ${LOOK.memorial} ) base *= 0.88 + 0.24 * texture2D( uGrain, ( vAt.zw + y ) * 0.21 ).r;
@@ -197,6 +198,7 @@ const FRAG = /* glsl */`
       pkGlow += ( has( ${QUIET} ) ? 0.0 : 1.0 - uCalm ) * ( base * vec3( 0.25, 1.1, 0.8 ) * ( 0.18 + 0.9 * l.r ) + bulb * mix( vec3( 0.1, 1.5, 0.9 ), vec3( 1.5, 0.5, 0.1 ), step( 0.5, vHouse.y ) ) );
     } else if ( matter >= ${OWN.walls} ) { if ( matter < ${OWN.windows} ) wlPart( matter, at, w, base, pkGlow ); else if ( matter < ${OWN.art} ) wnPart( matter, at, w, base, pkGlow ); else if ( matter < ${OWN.light} ) artPart( matter, at, w, base, pkGlow ); else if ( matter == ${MARQUEE} ) cyPart( at, w, base, pkGlow ); else ltPart( matter, at, w, base, pkGlow ); }
     ltParts( matter, at, w, base, pkGlow );
+    pkGlow = mix( base * wlNight( y ) * 0.6, pkGlow, power );
     if ( vOut.y < 0.0 ) street *= 1.6; else if ( vOut.y > 0.5 ) street *= 0.1;
   } else if ( abs( vOut.y ) > 0.42 ) {
     // ---------------------------------------------------------------- roofs
@@ -223,7 +225,7 @@ const FRAG = /* glsl */`
       base = look <= ${LOOK.brick} ? mix( vec3( 0.075, 0.032, 0.026 ), vec3( 0.045, 0.047, 0.055 ), step( 0.45, vHouse.y ) ) : vec3( 0.05, 0.055, 0.065 );
       base *= ( 0.6 + 0.8 * g.r ) * ( 1.0 - 0.55 * joint( q.x, look <= ${LOOK.brick} ? 0.3 : 0.9, 0.05, qw.x ) ) * ( 1.0 - 0.5 * ( look <= ${LOOK.brick} ? joint( q.y, 0.28, 0.05, qw.y ) : 0.0 ) );
     }
-    street = vec3( 0.0 );
+    street = vec3( 0.0 ); pkGlow *= mix( 0.12, 1.0, power );
   } else {
     // ---------------------------------------------------------------- walls
     // the edge of a roof on posts is a strip of metal and no storey with windows
@@ -284,6 +286,8 @@ const FRAG = /* glsl */`
         bool shown = shop && ! has( ${QUIET} ) && shThere(); if ( shown ) { on = 1.0; colour = vec3( 1.0 ); }
         // very few change: a television, a tube that is about to go
         if ( more > 0.95 && ! has( ${QUIET} ) ) on *= 0.62 + 0.38 * sin( uTime * ( 0.6 + own ) + own * 40.0 ) * sin( uTime * 0.37 + own * 9.0 );
+        // no power, no light; and a shop that has given up lets its shutter down
+        float shut = shop || own > 0.84 ? 1.0 - woken( life.g, fract( own * 9.7 ) ) : 0.0; on *= woken( min( life.r, shop ? life.g : 1.0 ), fract( more * 7.9 + own ) );
         vec3 light = vec3( 0.62 ), from = street * 0.55 + vec3( 0.032, 0.028, 0.06 ), dark = from * 0.3; float off = shop ? 0.0 : 1.0 - min( on, 1.0 );
         #ifdef PLAIN
         light *= shop ? ( 0.5 + 0.35 * in2.y ) * ( 1.0 - 0.6 * joint( in2.y, 0.52, 0.09, w.y ) ) : 0.75 + 0.35 * smoothstep( 0.0, storey, in2.y );
@@ -320,20 +324,26 @@ const FRAG = /* glsl */`
         // the light of the street lies on the wet dust of the pane and on the edge of the frame around it
         pkGlow += hole * pane * ( 1.0 - bar ) * ( glass * fr + ( shine + dark * off ) * ( 1.0 - fr ) * ( 1.0 - 0.28 * drop ) + street * 0.02 * ( 0.4 + g.b ) + lip * ( from * 0.7 + shine * 0.25 ) );
         base = mix( base, mix( side, vec3( 0.012, 0.013, 0.018 ), pane * ( 1.0 - bar * 0.4 ) ), hole );
+        if ( shut > 0.0 ) {
+          // slats of steel with rust and paint on them, or boards across a window
+          float slat = shop ? joint( in2.y, 0.12, 0.05, w.y ) : joint( in2.y, 0.24, 0.03, w.y ); vec3 lid = shop ? mix( vec3( 0.1, 0.105, 0.115 ), vec3( 0.13, 0.055, 0.025 ), smoothstep( 0.5, 0.75, g.b ) ) : vec3( 0.13, 0.095, 0.06 ) * ( 0.7 + 0.6 * hash( vec3( floor( in2.y / 0.24 ), own, 3.0 ) ) );
+          if ( shop ) lid = mix( lid, uNeon[ int( fract( own * 23.0 ) * 4.9 ) ] * 0.09, smoothstep( 0.52, 0.6, texture2D( uGrain, d * 0.16 + own * 5.0 ).a ) * within( d.y + 0.3, 0.7, w.y ) );
+          lid *= ( 1.0 - 0.45 * slat ) * ( 0.6 + 0.7 * g.r ); base = mix( base, lid, hole * shut ); pkGlow = mix( pkGlow, lid * wlNight( y ), hole * shut ); on *= 1.0 - shut;
+        }
         // light that falls on the reveal
         pkGlow += hole * ( 1.0 - pane ) * side * colour * on * 1.5;
         if ( shop ) pkGlow += colour * on * ( 1.0 - hole ) * 0.05 * exp( - max( 0.0, abs( d.y ) - size.y ) * 2.0 );
       }
       if ( door ) {
         // a frame of light around the entrance, and what it throws on the wall
-        float rim = length( max( abs( d ) - size, 0.0 ) ), inner = max( abs( d.x ) - size.x, abs( d.y ) - size.y ); vec3 hue = has( ${QUIET} ) ? vec3( 0.0 ) : vHouse.w == ${LOOK.state}.0 ? vec3( 1.0, 0.62, 0.3 ) * 0.55 : uNeon[ int( fract( vHouse.y * 29.0 ) * 4.9 ) ];
+        float rim = length( max( abs( d ) - size, 0.0 ) ), inner = max( abs( d.x ) - size.x, abs( d.y ) - size.y ); vec3 hue = power * ( has( ${QUIET} ) ? vec3( 0.0 ) : vHouse.w == ${LOOK.state}.0 ? vec3( 1.0, 0.62, 0.3 ) * 0.55 : uNeon[ int( fract( vHouse.y * 29.0 ) * 4.9 ) ] );
         pkGlow += hue * ( 2.2 * within( inner - 0.14, 0.035, px ) * step( 0.0, inner ) + step( 0.0, inner ) * exp( - rim * 2.6 ) * ( 0.05 + 2.2 * base ) );
       }
       if ( look == ${LOOK.glass} && ! shop ) base = mix( base, vTone * 0.5, 0.5 );
     }
     if ( low && y > 3.12 && y < 4.35 ) {
       base = mix( vTone, vec3( 0.05, 0.05, 0.065 ), 0.75 ) * ( 0.8 + 0.4 * g.r ) * ( 1.0 + 0.7 * within( y - 4.29, 0.05, w.y ) );
-      if ( hash( vec3( seed, 4.0, 9.0 ) ) < 0.55 && ! has( ${QUIET} ) ) { float d = abs( y - 3.2 ); pkGlow += uNeon[ int( fract( vHouse.y * 17.0 ) * 3.9 ) ] * ( 1.9 * within( d, 0.03, w.y ) + 0.1 * exp( - d * 3.0 ) ); }
+      if ( hash( vec3( seed, 4.0, 9.0 ) ) < 0.55 && ! has( ${QUIET} ) ) { float d = abs( y - 3.2 ); pkGlow += power * uNeon[ int( fract( vHouse.y * 17.0 ) * 3.9 ) ] * ( 1.9 * within( d, 0.03, w.y ) + 0.1 * exp( - d * 3.0 ) ); }
     }
     if ( look <= ${LOOK.stone} || look == ${LOOK.state} ) {
       // cornice and string course with their shadows
@@ -347,15 +357,17 @@ const FRAG = /* glsl */`
     // splashes and damp near the ground
     base = wlAge( F, holes, base );
     // what is painted on a wall or shines on it
-    artWall( F, holes, base, pkGlow );
+    vec3 had = pkGlow; artWall( F, holes, base, pkGlow ); pkGlow = mix( had, pkGlow, power );
+    // years of nobody being in charge: dust, streaks of soot and pale paint
+    if ( kept < 1.0 ) base = mix( base, ( vec3( dot( base, vec3( 0.3, 0.5, 0.2 ) ) ) * 0.75 + vec3( 0.012, 0.011, 0.009 ) ) * vec3( 1.05, 0.97, 0.84 ) * ( 0.55 + 0.9 * g.b * far4.r ), ( 1.0 - kept ) * 0.85 * ( 1.0 - 0.6 * holes ) );
     // below the tent of the Sony Center its light falls on all that looks to the court
     vec3 sail = tentAt( vAt.zw, uTime ); pkGlow += sail * ( 0.05 + 1.6 * base ) * ( 0.3 + 0.02 * min( y, 45.0 ) );
 
     // the glow of the city itself: no front is black, also where no lamp reaches
-    pkGlow += base * wlNight( y );
+    pkGlow += base * wlNight( y ) * mix( 0.62, 1.0, power ); had = pkGlow;
     // the light of the architecture
     ltWall( F, holes, base, pkGlow );
-    cyWall( F, holes, base, pkGlow );
+    cyWall( F, holes, base, pkGlow ); pkGlow = mix( had, pkGlow, power );
   }
   pkGlow = clamp( pkGlow + base * street * 1.7, 0.0, 40.0 );
   diffuseColor.rgb = base * dull;
@@ -385,7 +397,7 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
   const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
-    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
+    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
     uForm: { value: FORM.flatMap((f) => [new Vector4(f[0], f[1], f[2], f[3]), new Vector4(f[4], f[5], f[6], f[7])]) },
   };
   material.customProgramCacheKey = () => 'pk-houses';
