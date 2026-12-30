@@ -37,8 +37,11 @@ export const NEWS: readonly News[] = [
       'Selbst fliegen: Schwebewagen und Paketdrohnen hoch über den Straßen mit E herunterrufen, unter dem Luftschiff im Tiergarten hochholen lassen. Steigen, sinken, zwischen den Türmen kurven: Alle sehen Dich.',
       'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
       'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
+      'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Die Kuppeln des Doms stehen jetzt da, wo sie hingehören.',
     ],
     places: [
+      { id: 'fernsehturm-neu', x: 2000, z: -60, heading: 2.44, title: 'Fernsehturm, neu gebaut', text: 'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?' },
+      { id: 'dom-neu', x: 1440, z: 60, heading: 2.07, title: 'Kuppeln am Dom', text: 'Sitzen alle fünf Kuppeln richtig auf dem Haus?' },
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
       { id: 'arena-kolonnade', x: 1400.5, z: 211.0, heading: -2.75, title: 'Kolonnade der Zuschüsse', text: 'Neben der Museumsinsel: Fühlt man, dass Treffer hier heilen?' },
       { id: 'arena-sparpaket', x: -29.5, z: 1011.0, heading: -2.75, title: 'Das Sparpaket', text: 'Auf dem Leipziger Platz: Wird es am Ende richtig eng?' },
