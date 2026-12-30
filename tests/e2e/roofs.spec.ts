@@ -6,10 +6,11 @@ const FOOT = { x: 2482.77, z: -211.2, turn: 0.961 }, ROOF = 27.99;
 const me = (page: Page) => page.evaluate(() => { const { x, y, z, grounded } = (window as unknown as { __world: { mover: { x: number; y: number; z: number; grounded: boolean } } }).__world.mover; return { x, y, z, grounded }; });
 
 test('a lift takes the player up to the party on a roof, where people dance, and down again', async ({ page }) => {
-  test.slow();
+  test.setTimeout(120_000 * SLOW);
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page);
   await page.evaluate(({ x, z, turn }) => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(x, z, turn + Math.PI), FOOT);
-  const use = page.getByTestId('world-use'); await expect(use).toContainText('Mit dem Aufzug zur Party: Club Planwirtschaft', { timeout: 30_000 * SLOW });
+  // the first picture there: without a graphics card it takes more than half a minute, and until then the offer of the last place stands
+  const use = page.getByTestId('world-use'); await expect(use).toContainText('Mit dem Aufzug zur Party: Club Planwirtschaft', { timeout: 60_000 * SLOW });
   await page.keyboard.press('KeyE'); await expect(use).toContainText('Mit dem Aufzug nach unten', { timeout: 20_000 * SLOW });
   const top = await me(page); expect(top.y).toBeCloseTo(ROOF, 1); expect(top.grounded).toBe(true);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __world: { view: { people: { guests: { clip: string }[] } } } }).__world.view.people.guests.filter((p) => p.clip === 'dance').length), { timeout: 30_000 * SLOW }).toBeGreaterThan(1);
