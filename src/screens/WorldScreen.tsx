@@ -44,6 +44,7 @@ import { SettingsPanel } from './SettingsScreen';
 import { useMusic } from '@/hooks/useMusic';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
+import { wrong } from '@/services/economy';
 import { portraitUrl } from '@/services/media';
 import { type Cheats, useCheats } from '@/store/cheats';
 import { claim, hearMission, owns, pay, refresh, running, startJob, useEconomy } from '@/store/economy';
@@ -51,6 +52,7 @@ import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
 import { STORY_PICK } from '@/store/run';
 import { keepPlace, lastPlace, sanitizePlace } from '@/store/place';
+import { repair, useLife } from '@/store/life';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { useProfile } from '@/store/profile';
@@ -60,8 +62,9 @@ import { useThings } from '@/store/things';
 import type { Emote } from '@/world/actor/wear';
 import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
-import { ARRIVAL, ARRIVAL_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
+import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, awakening, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
+import { ALIVE, CAT_NAMES, DISTRICTS, districtAt, PREVIEW, STAGES } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
@@ -76,6 +79,7 @@ import { arenaPasser, opponentOf } from '@/store/arenaWins';
 import { arenaAt, arenaSpot } from '@/world/fight/arenaSpot';
 import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
 import { WorldTouch } from '@/components/touch/WorldTouch';
+import { LifeChip } from '@/components/world-life/LifeChip';
 import { EmoteBar } from '@/components/world/EmoteBar';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
@@ -85,6 +89,7 @@ import { EGGS } from '@/world/guide/eggs';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
+import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Duties } from '@/world/view/Duties';
 import { calm } from '@/world/fight/passerby';
 import { Eggs } from '@/world/view/Eggs';
@@ -225,7 +230,7 @@ export function WorldScreen() {
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     // the film in front of the city does not just flash by
-    const least = new Promise((yes) => setTimeout(yes, LEAST));
+    const least = new Promise((yes) => setTimeout(yes, LEAST)), life = test ? null : useLife.getState().load();
     cinematics.close();
     void (async () => {
       if (hero instanceof Promise) { hero.catch(() => undefined); setAsks('first'); }
@@ -303,6 +308,7 @@ export function WorldScreen() {
             if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
+            const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.spot.act), use: () => fix.current(mend) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
               const { found, mark } = useGuide.getState();
@@ -335,6 +341,9 @@ export function WorldScreen() {
         });
         if (!test && !gone) await least;
         if (gone) { s.dispose(); return; }
+        // the city is shown as far as it is, not whole at first
+        await Promise.race([life, new Promise((yes) => setTimeout(yes, 1500))]); if (gone) { s.dispose(); return; }
+        { const { all, shown } = useLife.getState(); for (const { id } of DISTRICTS) s.view.districts?.set(id, (!test && (shown ?? all.find((d) => d.id === id)?.levels)) || ALIVE, true); }
         setBuilt(2);
         // only whoever could be loaded is remembered
         if (first) useStoryAvatar.getState().choose(picked);
@@ -350,7 +359,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -535,6 +544,45 @@ export function WorldScreen() {
     const d = new Duties(duties.map(dutyOf), ready.ground); ready.view.world.add(d.group); ready.extras.push(d);
     return () => { ready.extras.splice(ready.extras.indexOf(d), 1); d.dispose(); };
   }, [ready, test, duties]);
+  /** What is broken, for whoever can see it; the light goes out once it is repaired. */
+  const told = useLife((s) => s.all), previews = useLife((s) => !!s.shown), mends = useRef<Repairs | null>(null), standing = useCallback(() => ready!.mover, [ready]), openLife = useCallback(() => openOffice('life'), [openOffice]), left = previews ? '' : openSpots(told).map((o) => o.spot.id).join();
+  useEffect(() => {
+    if (!ready || test || !left) return;
+    const m = mends.current = new Repairs(useLife.getState().all, ready.ground); ready.view.world.add(m.group); ready.extras.push(m);
+    return () => { mends.current = null; ready.extras.splice(ready.extras.indexOf(m), 1); m.dispose(); };
+  }, [ready, test, left]);
+  // nothing of a game is in the picture of a film
+  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; }, [film, duel, ready, left]);
+  const fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {}), fixing = useRef(false);
+  useEffect(() => { fix.current = ({ district, spot }) => {
+    if (fixing.current) return;
+    fixing.current = true; audio.play('land'); setNote('Du kümmerst Dich darum …');
+    void repair(district.id, spot.id).then((r) => {
+      fixing.current = false; if (!ready) return;
+      if (!r.ok) { audio.play('noEnergy'); setNote(r.error === 'token' ? 'Mit einem Profil zählt das für alle. Du legst es im Hauptmenü an.' : wrong(r)); return; }
+      ready.view.revival?.celebrate(district.id, spot); audio.play('combo');
+      setNote(`${tr(spot.done)} ${tr('+{n} für {part}.', { n: r.value.points, part: tr(CAT_NAMES[spot.cat]) })}`);
+    });
+  }; }, [ready]);
+  /** A district changes for everybody at once. Whoever stands in it when it reaches the next stage sees that as a film, everybody else hears of it. */
+  useEffect(() => {
+    const field = ready?.view.districts; if (!ready || !field || test) return;
+    const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+    const hear = ({ all, shown }: ReturnType<typeof useLife.getState>, was?: ReturnType<typeof useLife.getState>) => { for (const { id, name } of DISTRICTS) {
+      const d = all.find((e) => e.id === id), old = was?.all.find((e) => e.id === id), to = shown ?? d?.levels ?? ALIVE; if (same(field.levels(id), to)) continue;
+      const { x, z } = ready.mover, turn = () => { if (!same(field.levels(id), to)) { field.set(id, to); if (d && !shown && old && d.stage > old.stage) ready.view.revival?.celebrate(id); } };
+      if (shown || !d || !old || d.stage <= old.stage) { turn(); continue; }
+      const { name: stage } = STAGES[d.stage], say = tr('{place}: Stufe {n}, {name}!', { place: tr(name), n: d.stage + 1, name: tr(stage) });
+      if (districtAt(x, z)?.id !== id || covered.current || ready.seated || ready.rail.aboard || ready.brawl?.active) { turn(); audio.play('combo'); setNote(say); continue; }
+      setNote(null); play({ ...awakening(d.stage), rule: (n) => { if (n) turn(); } }, AWAKENING_SPOT, () => { turn(); setNote(say); }, undefined, true);
+    } };
+    hear(useLife.getState()); return useLife.subscribe(hear);
+  }, [ready, test, play]);
+  const showLife = () => {
+    if (!ready) return; const { id } = DISTRICTS[0], show = (n: number) => { const shown = PREVIEW[Math.min(3, n)]; ready.view.districts?.set(id, shown, n === 0); useLife.setState({ shown }); if (n) ready.view.revival?.celebrate(id); };
+    useCheats.getState().set({ open: false });
+    travel({ x: AWAKENING_SPOT.x - 9, z: AWAKENING_SPOT.z + 12 }, Math.PI * 0.8, () => { show(0); play({ ...AWAKENING, rule: show }, AWAKENING_SPOT, () => { show(3); setNote('Vorschau: So sieht der Platz aus, wenn alles geschafft ist. Zurück geht es unter Admin, Welt, Stadtaufbau.'); }, undefined, true); });
+  };
   const leads = useCallback((x: number, z: number) => { const all = duties.flatMap((m) => goalOf(dutyOf(m), x, z) ?? []); return goalOf({ id: '', stops: all, inOrder: false } satisfies Duty, x, z); }, [duties]);
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */
@@ -603,7 +651,7 @@ export function WorldScreen() {
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Bürgeramt')} title={t('Bürgeramt')} data-testid="world-office" onClick={() => openOffice()}><span aria-hidden="true">🏛️</span>{device === 'keyboard' && <kbd className="key ml-2">N</kbd>}</button>}
           {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || menu || office || !!person || cut} onEmote={gesture} />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
-        </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
+        </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={open} />}{!test && !errand && !way && <LifeChip at={standing} onOpen={openLife} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? 'portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}
@@ -622,7 +670,7 @@ export function WorldScreen() {
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
-      {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel tabs={test ? WORLD_TABS.slice(0, 1) : WORLD_TABS}>{(tab) => <WorldCheats tab={tab} {...(!test && { onGo: (to) => travel(to, to.heading), onBack: before && (() => travel(before, before.heading)), onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} />}</CheatPanel>}
+      {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel tabs={test ? WORLD_TABS.slice(0, 1) : WORLD_TABS}>{(tab) => <WorldCheats tab={tab} {...(!test && { onGo: (to) => travel(to, to.heading), onBack: before && (() => travel(before, before.heading)), onLife: showLife, onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} />}</CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} navi={navi} task={target} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} onBought={bought} />}

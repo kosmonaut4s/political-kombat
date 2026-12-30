@@ -7,6 +7,22 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.19.0', title: 'Berlin lebt wieder',
+    points: [
+      'Der Alexanderplatz ist dunkel, leer und kaputt, und alle Spieler bauen ihn zusammen wieder auf. Reparaturen, Geheimnisse, Aufträge, Arenasiege, Bewertungen und gute Ideen zählen.',
+      'Sieben Bereiche wachsen einzeln: Strom, Häuser, Bäume, Menschen, Verkehr, Plätze und Klang. Lampen gehen an, Blätter wachsen, Läden öffnen und Passanten kommen zurück.',
+      'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Jede neue Stufe läuft als Welle aus Licht über den Platz, mit einem kurzen Film.',
+      'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.',
+      'Der Stand steht im Bürgeramt unter Stadtaufbau und auf der Karte. Goldene Schraubenschlüssel zeigen, was zu reparieren ist.',
+      'Admin: Alle Stufen als Vorschau und als Film ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
+    ],
+    places: [
+      { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
+      { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
+      { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
+    ],
+  },
+  {
     version: '0.18.0', title: 'Berlin wird größer',
     points: [
       'Mausrad drücken gibt in Berlin den Mauszeiger frei und fängt ihn wieder ein.',

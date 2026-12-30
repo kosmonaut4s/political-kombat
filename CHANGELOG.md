@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.19.0 – in Arbeit
+
+* **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt dunkel, leer und kaputt. Alle Spieler bauen ihn gemeinsam auf, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
+* **Reparieren:** 14 Stellen auf dem Platz, golden markiert, mit E. Auch Geheimnisse, Aufträge, Missionen, Arenasiege, Bewertungen und umgesetzte Ideen zählen. Der Server prüft Ort, Wiederholung und Tagesgrenze
+* **Weltzeituhr, Brunnen, Cafés, Markt, Beete und Bühne** stehen neu auf dem Platz und verändern sich mit ihm
+* **Film** bei jeder neuen Stufe, mit einer Welle aus Licht von der Weltzeituhr aus
+* **Stadtaufbau** als Seite im Bürgeramt, als Anzeige auf dem Platz und auf der Karte
+* Admin: Vorschau aller Stufen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
+
 ## 0.18.0 – in Arbeit
 
 * **Richtig am Steuer:** In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe

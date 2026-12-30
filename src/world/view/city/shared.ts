@@ -74,6 +74,7 @@ interface Dim { at: Int32Array; full: Uint8Array; lamp: Int16Array; share: Float
 /** The light on the ground of all pieces that are loaded, in one picture that repeats itself every two kilometres. */
 export class GlowMap implements Layer {
   private readonly dim = new Map<string, Dim>();
+  private readonly todo: Dim[] = [];
   private seen = -1;
   private next = 0;
   private readonly data = new Uint8Array(SIZE * SIZE * 4);
@@ -88,12 +89,11 @@ export class GlowMap implements Layer {
     const dim = this.dimOf(c, ox, oz); if (dim) { this.dim.set(key, dim); this.wake(dim); }
     this.texture.needsUpdate = true;
   }
-  remove(key: string) { this.dim.delete(key); }
+  remove(key: string) { this.dim.delete(key); this.todo.length = 0; this.seen = -1; }
   update({ time }: Frame) {
-    if (this.seen === life.version || (time < this.next && time > this.next - 1)) return;
-    this.seen = life.version; this.next = time + EVERY; if (!this.dim.size) return;
-    for (const d of this.dim.values()) this.wake(d);
-    this.texture.needsUpdate = true;
+    if (this.seen !== life.version && !this.todo.length && (time >= this.next || time < this.next - 1)) { this.seen = life.version; this.next = time + EVERY; this.todo.push(...this.dim.values()); }
+    // one block with each picture
+    const d = this.todo.pop(); if (d) { this.wake(d); this.texture.needsUpdate = true; }
   }
   private dimOf(c: Chunk, ox: number, oz: number): Dim | null {
     const x0 = c.cx * CHUNK, z0 = c.cz * CHUNK, at: number[] = [], spot: number[] = [], raw = c.city!.a.lamps, lamps: Dim['lamps'] = [];
@@ -103,8 +103,13 @@ export class GlowMap implements Layer {
     const full = new Uint8Array(at.length * 3), lamp = new Int16Array(at.length * 3).fill(-1), share = new Float32Array(at.length * 3);
     at.forEach((o, n) => {
       for (let k = 0; k < 3; k++) full[n * 3 + k] = this.data[o + k];
-      const best = lamps.flatMap(({ x, z }, l) => { const d = Math.hypot(x - spot[n * 2], z - spot[n * 2 + 1]); return d < LAMP ? [[l, 1 / (d ** 3 + 20)]] : []; }).sort((a, b) => b[1] - a[1]).slice(0, 3), all = best.reduce((s, b) => s + b[1], 0);
-      best.forEach(([l, w], k) => { lamp[n * 3 + k] = l; share[n * 3 + k] = w / all; });
+      // the three nearest, without a list for each of so many places
+      const i = n * 3, x = spot[n * 2], z = spot[n * 2 + 1]; let a = LAMP ** 2, b = a, c = a;
+      for (let l = 0; l < lamps.length; l++) {
+        const u = lamps[l].x - x, v = lamps[l].z - z, d = u * u + v * v; if (d >= c) continue;
+        if (d < a) { c = b; b = a; a = d; lamp[i + 2] = lamp[i + 1]; lamp[i + 1] = lamp[i]; lamp[i] = l; } else if (d < b) { c = b; b = d; lamp[i + 2] = lamp[i + 1]; lamp[i + 1] = l; } else { c = d; lamp[i + 2] = l; }
+      }
+      const w = [a, b, c].map((d, k) => (lamp[i + k] < 0 ? 0 : 1 / (d ** 1.5 + 20))), all = w[0] + w[1] + w[2]; for (let k = 0; k < 3; k++) if (all) share[i + k] = w[k] / all;
     });
     return { at: Int32Array.from(at), full, lamp, share, spot: Float32Array.from(spot), lamps };
   }

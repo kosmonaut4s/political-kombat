@@ -1,3 +1,4 @@
+import { parseLife, type Told } from '../city/life';
 import { onlineUrl } from '@/game/net/OnlineClient';
 import type { Play } from '@/game/animation/Animator';
 import type { Boarding } from '../view/city/Rides';
@@ -27,6 +28,7 @@ export interface Match { t: 'match'; seed: number; side: 0 | 1; /** number of th
 /** One has got further with the mission of another player. */
 export interface Progress { t: 'mission'; id: string; state: string; seen: number[]; began?: number; time?: number }
 export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** and what they do in a fight */ acts?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number; /** the server knows profiles, and which of several cities this is */ link?: true; /** and the odd things in the street */ eggs?: true; shard?: string; /** it passes on who drives a boat, a tram or something in the sky */ hulls?: true } | { t: 'hulls'; all: Adrift[]; /** what was asked for somebody else has already */ no?: true } | { t: 'egg'; id: string; /** milliseconds since it has begun */ ago: number; /** how often it has */ n: number } | { t: 'me'; ok: boolean } | Progress | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'act'; from: number; act: Act | null } | { t: 'bout'; from: number; now: Standing | null } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
+  | { t: 'revival'; /** how far each district is */ districts: Told[] }
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
 
 /** The vehicles that stand about, by the number they have in RIDES. */
@@ -44,13 +46,14 @@ const MOST = 20, num = (v: unknown, most: number): v is number => typeof v === '
 const word = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{0,24}$/.test(v);
 /** What the server says about the city, or null for everything else. Nothing that comes from the network is believed. */
 export function readCity(raw: unknown): CityMessage | null {
-  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown; link?: unknown; eggs?: unknown; hulls?: unknown; no?: unknown; ago?: unknown; n?: unknown; shard?: unknown; ok?: unknown; id?: unknown; state?: unknown; seen?: unknown; began?: unknown; time?: unknown } | null;
+  let m: { t?: unknown; districts?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown; link?: unknown; eggs?: unknown; hulls?: unknown; no?: unknown; ago?: unknown; n?: unknown; shard?: unknown; ok?: unknown; id?: unknown; state?: unknown; seen?: unknown; began?: unknown; time?: unknown } | null;
   try { m = JSON.parse(String(raw)) as typeof m; } catch { return null; }
   if (m?.t === 'city' && id(m.you) && Array.isArray(m.people) && m.people.length <= MOST) {
     const people = m.people as Partial<Fellow>[];
     return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(m.acts === 1 ? { acts: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}), ...(m.link === 1 ? { link: true as const } : {}), ...(m.eggs === 1 ? { eggs: true as const } : {}), ...(m.hulls === 1 ? { hulls: true as const } : {}), ...(typeof m.shard === 'string' && /^B\d{1,3}$/.test(m.shard) ? { shard: m.shard } : {}) } : null;
   }
   if (m?.t === 'egg') return word(m.id) && num(m.ago, 60_000) && m.ago >= 0 && id(m.n) ? { t: 'egg', id: m.id, ago: m.ago, n: m.n } : null;
+  if (m?.t === 'revival') return { t: 'revival', districts: parseLife(m.districts) };
   if (m?.t === 'me') return { t: 'me', ok: m.ok === true };
   if (m?.t === 'mission') return typeof m.id === 'string' && m.id.length <= 60 && typeof m.state === 'string' && /^[A-Z_]{3,20}$/.test(m.state) && Array.isArray(m.seen) && m.seen.length <= 10 && m.seen.every((v) => v === 0 || v === 1) ? { t: 'mission', id: m.id, state: m.state, seen: m.seen as number[], ...(num(m.began, 1e15) && { began: m.began }), ...(num(m.time, 1e15) && { time: m.time }) } : null;
   if (m?.t === 'at' && Array.isArray(m.all) && m.all.length <= MOST) {

@@ -145,7 +145,7 @@ export class Revival implements Layer {
   private readonly at = this.all.map(() => new Vector4());
   private readonly k = new Float32Array(this.all.length).fill(-1);
   private readonly ground = new Map<string, Chunk>();
-  private readonly turn = { value: 0 }; private readonly tidy = { value: 0 }; private readonly pour = { value: 0 }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
+  private readonly turn = { value: 0 }; private readonly tidy = { value: 0 }; private readonly pour = { value: 0 }; private readonly far = { value: 120 }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
   private near = false;
 
@@ -196,21 +196,21 @@ export class Revival implements Layer {
         if ( mid ) { float v = 5.2 * uPour; p = vec3( cos( aOwn.z * 6.28 ) * s * 0.55, 3.9 + v * s - 4.9 * s * s, sin( aOwn.z * 6.28 ) * s * 0.55 ); }
         else { float v = 5.6 * uPour, r = 5.4 - 2.1 * s; p = vec3( cos( a ) * r, 0.5 + v * s - 4.9 * s * s, sin( a ) * r ); }
         vec4 mv = modelViewMatrix * vec4( uFoot.xyz + p, 1.0 ); gl_Position = projectionMatrix * mv; gl_PointSize = clamp( 70.0 / - mv.z, 1.5, 14.0 );
-        vC = mix( vec3( 0.12, 0.42, 0.62 ), vec3( 0.5, 0.2, 0.6 ), aOwn.w * 0.5 ) * uPour * step( 0.45, p.y ) * ( 0.6 + 0.5 * aOwn.y ) * smoothstep( 90.0, 20.0, - mv.z );
+        vC = mix( vec3( 0.12, 0.42, 0.62 ), vec3( 0.5, 0.2, 0.6 ), aOwn.w * 0.5 ) * uPour * step( 0.45, p.y ) * ( 0.6 + 0.5 * aOwn.y ) * ( 1.0 - smoothstep( 20.0, 90.0, - mv.z ) );
       }` })));
-    const sparks = new Points(dots(SPARKS, new Rng(11)), d.add(new ShaderMaterial({ ...light, uniforms: { uFrom: this.burst }, fragmentShader, vertexShader: /* glsl */`
-      attribute vec4 aOwn; uniform vec4 uFrom; varying vec3 vC;
+    const sparks = new Points(dots(SPARKS, new Rng(11)), d.add(new ShaderMaterial({ ...light, uniforms: { uFrom: this.burst, uFar: this.far }, fragmentShader, vertexShader: /* glsl */`
+      attribute vec4 aOwn; uniform vec4 uFrom; uniform float uFar; varying vec3 vC;
       void main() {
         // they rise where the change has just come by
-        float r = 3.0 + sqrt( aOwn.x ) * 120.0, a = aOwn.y * 6.2832, t = ( uFrom.w - r / 34.0 - aOwn.w * 0.5 ) / ( 1.6 + 1.8 * aOwn.z );
-        vec3 p = uFrom.xyz + vec3( cos( a + t * 0.4 ) * r, 0.2 + t * ( 3.0 + 9.0 * aOwn.z ), sin( a + t * 0.4 ) * r ); bool there = t > 0.0 && t < 1.0;
-        vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( 170.0 / - mv.z, 2.0, 22.0 );
+        float r = min( 3.0, uFar * 0.2 ) + sqrt( aOwn.x ) * uFar, a = aOwn.y * 6.2832, high = uFar < 10.0 ? 0.35 : 1.0, t = ( uFrom.w - r / 34.0 - aOwn.w * 0.5 ) / ( 1.6 + 1.8 * aOwn.z );
+        vec3 p = uFrom.xyz + vec3( cos( a + t * 0.4 ) * r, 0.2 + t * ( 3.0 + 9.0 * aOwn.z ) * high, sin( a + t * 0.4 ) * r ); bool there = t > 0.0 && t < 1.0;
+        vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( 170.0 / - mv.z, 2.0, 22.0 ) * ( 0.4 + 0.6 * high ) * step( aOwn.x, high * high + 0.1 );
         vC = ( aOwn.w < 0.6 ? vec3( 1.6, 0.85, 0.22 ) : aOwn.w < 0.85 ? vec3( 0.15, 1.1, 1.5 ) : vec3( 1.5, 0.2, 0.8 ) ) * sin( clamp( t, 0.0, 1.0 ) * 3.1416 );
       }` })));
     this.parts = [solid, jets, sparks]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } jets.renderOrder = sparks.renderOrder = 12;
   }
-  /** Light rises around the heart of a district and runs outwards with the change. */
-  celebrate(id: string): void { const d = DISTRICTS.find((e) => e.id === id); if (d) this.burst.value.set(d.heart.x, this.high(d.heart.x, d.heart.z), d.heart.z, 0); }
+  /** Light rises around the heart of a district and runs outwards with the change, or stays around one place that somebody has repaired. */
+  celebrate(id: string, at?: { x: number; z: number }): void { const p = at ?? DISTRICTS.find((e) => e.id === id)?.heart; if (p) { this.burst.value.set(p.x, this.high(p.x, p.z), p.z, 0); this.far.value = at ? 3.5 : 120; } }
   private high(x: number, z: number): number { const c = this.ground.get(`${chunkOf(x)},${chunkOf(z)}`); if (!c) return 0; const i = Math.round(((z - c.cz * CHUNK) / CHUNK) * CELLS), j = Math.round(((x - c.cx * CHUNK) / CHUNK) * CELLS); return c.heights[i * (CELLS + 1) + j]; }
 
   add(c: Chunk) {
