@@ -52,6 +52,9 @@ const closed = (x: number, z: number) => toMemorial(x, z) < KEEP + 4 || (x > GAT
 /** Side streets whose trees and lamps leave no room for anything that flies. */
 const NARROW = /^(Vox|Eichhorn|Joseph-von-Eich|Sigismund|Matth|Varian|Hitzig)/;
 
+/** shortcut: the lanes found here have too few ways out of this roundabout, driven one way it fills up for good. Take it out once `survey` finds all of them. */
+const RING = /^Großer Stern/;
+
 /** What lies where, from the outlines of the plan. */
 class Picture {
   readonly x0: number; readonly z0: number; readonly w: number; readonly h: number; readonly a: Uint8Array;
@@ -78,7 +81,7 @@ class Picture {
 }
 
 /** A street between two crossings: places every few metres, x and z in turn. An end at the border of the area belongs to no crossing. */
-interface Street { p: number[]; a: number; b: number; from: boolean; to: boolean }
+interface Street { /** whether one may drive along the line, and against it */ on: boolean; off: boolean; p: number[]; a: number; b: number; from: boolean; to: boolean }
 const size = (p: readonly number[]) => { let l = 0; for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return l; };
 const back = (p: readonly number[]) => { const o: number[] = []; for (let i = p.length - 2; i >= 0; i -= 2) o.push(p[i], p[i + 1]); return o; };
 /** The same line with points at equal distances of about `step`. */
@@ -105,11 +108,12 @@ function heading(p: ArrayLike<number>, i: number, n: number): [number, number] {
 const middle = (list: number[]) => list.slice().sort((a, b) => a - b)[list.length >> 1];
 
 /** The pieces of all streets that somebody can drive on, cut off at the border of the area. */
-function pieces({ streets, area: { x0, z0, x1, z1 } }: Plan): Street[] {
-  const out: Street[] = [], inside = (x: number, z: number) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1;
-  for (const [name, lines] of [...Object.entries(streets), ['', EXTRA] as const]) if (!NARROW.test(name)) for (const line of lines) {
+function pieces({ streets, rules, area: { x0, z0, x1, z1 } }: Plan): Street[] {
+  let piece = 0; const out: Street[] = [], inside = (x: number, z: number) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1;
+  for (const [name, lines] of [...Object.entries(streets), ['', EXTRA] as const]) for (const line of lines) {
+    const told = name ? rules[piece++] ?? 'B' : 'B', rule = told !== 'F' && RING.test(name) ? 'B' : told; if (rule === 'F' || NARROW.test(name)) continue;
     const p = even(line, 1); let run: number[] = [], from = false;
-    const done = (to: boolean) => { if (size(run) > 3) out.push({ p: run, a: -1, b: -1, from, to }); run = []; };
+    const done = (to: boolean) => { if (size(run) > 3) out.push({ on: rule !== 'G', off: rule !== 'R', p: run, a: -1, b: -1, from, to }); run = []; };
     for (let i = 0; i < p.length; i += 2) { if (inside(p[i], p[i + 1])) { if (!run.length) from = i > 0; run.push(p[i], p[i + 1]); } else if (run.length) done(true); }
     done(false);
   }
@@ -192,7 +196,7 @@ export function* survey(plan: Plan): Generator<void, Roads> {
       if (l.length !== 2 || l.some((s) => s.a === s.b)) continue;
       const [s, t] = l, p = s.b === k ? s.p : back(s.p), q = t.a === k ? t.p : back(t.p), e = heading(p, p.length / 2 - 1, 12), f = heading(q, 0, 12);
       if (e[0] * f[0] + e[1] * f[1] < 0.7) continue;
-      without(s, t); list.push({ p: [...p, ...q.slice(2)], a: s.b === k ? s.a : s.b, b: t.a === k ? t.b : t.a, from: s.b === k ? s.from : s.to, to: t.a === k ? t.to : t.from }); again = true;
+      without(s, t); const there = s.b === k, on = t.a === k; list.push({ on: (there ? s.on : s.off) && (on ? t.on : t.off), off: (there ? s.off : s.on) && (on ? t.off : t.on), p: [...p, ...q.slice(2)], a: s.b === k ? s.a : s.b, b: t.a === k ? t.b : t.a, from: s.b === k ? s.from : s.to, to: t.a === k ? t.to : t.from }); again = true;
     }
     yield;
   }
@@ -208,7 +212,8 @@ export function* survey(plan: Plan): Generator<void, Roads> {
   };
   for (const [id, s] of list.entries()) {
     const e = soften(even(s.p, GAP), 2);
-    for (const [p, a, b, from, to] of [[e, s.a, s.b, s.from, s.to], [back(e), s.b, s.a, s.to, s.from]] as const) {
+    for (const [free, p, a, b, from, to] of [[s.on, e, s.a, s.b, s.from, s.to], [s.off, back(e), s.b, s.a, s.to, s.from]] as const) {
+      if (!free) continue;
       const made = lanes(map, p, from, to).map((l) => { street.push(id); return track(l.p, { node: -1, rank: l.rank, big: l.wide > 4.4, entry: from }, l.wide > 8 ? FAST : l.wide > 5 ? 12.5 : 10); });
       if (!made.length) continue;
       if (a >= 0) end(a).out.push(made); if (b >= 0) end(b).into.push(made);

@@ -40,6 +40,7 @@
 * **Spree bis zum Stadtrand:** Die Boote fahren jetzt auch im Westen bis hinter Schloss Bellevue und auf dem Landwehrkanal, und südlich vom Hauptbahnhof fahren Autos
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
 * **Filme:** Jede der zehn Arenen stellt sich beim ersten Kampf mit einem eigenen kurzen Film vor, der ihre Regel in Aktion zeigt. Der fünfte Sieg und der Kauf einer Arena bekommen einen Triumph mit Konfetti in ihren Farben. Siebzehn berühmte Orte sind auf sieben verschiedene Arten neu gefilmt. Jeder Arenenfilm kommt einmal, jeder Film lässt sich sofort überspringen, und wer reduzierte Bewegung eingestellt hat, sieht ruhige Bilder ohne Blitze
+* **Verkehr:** Die Autos der Stadt halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Kein Auto bleibt mehr für immer stehen: Vorher verkeilten sich nach einigen Minuten bis zu fünfzig von ihnen an engen Kreuzungen
 
 ## 0.17.0 – 29. Dezember 2026
 

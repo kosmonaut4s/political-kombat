@@ -15,10 +15,10 @@ const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Ui
 const list = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string>; map: string };
 const chunks = new Map<string, Chunk>(), posts: number[] = [], lights: number[] = [];
 const FILE = 'public/assets/cars/posts.bin', saved = () => new Int16Array(new Uint8Array(readFileSync(FILE)).buffer);
-let roads: Roads, before: Float32Array[], lanes: Track[];
+let plan: Plan, roads: Roads, before: Float32Array[], lanes: Track[];
 
 beforeAll(() => {
-  const { info, arrays } = unpack(open(list.map)), look = survey({ ...(info as Omit<Plan, 'a'>), a: arrays });
+  const { info, arrays } = unpack(open(list.map)), look = survey(plan = { ...(info as Omit<Plan, 'a'>), a: arrays });
   let r = look.next(); while (!r.done) r = look.next();
   roads = r.value; before = roads.tracks.map((t) => t.p.slice()); lanes = roads.tracks.filter((t) => t.node < 0);
   for (const [key, file] of Object.entries(list.chunks)) { const c = readCity(open(file), placesIn), found = postsOf(c); chunks.set(key, c); posts.push(...found.posts); lights.push(...found.lights); }
@@ -49,6 +49,17 @@ describe('the lanes of the cars', () => {
       if (t.big && t.next.length) expect(t.next.some((n) => roads.tracks[n].big)).toBe(true);
       if (!t.next.length) expect(t.node).toBe(-1);
     }
+  });
+  it('go through a one-way street only the right way round', () => {
+    let piece = 0, right = 0; const wrong: string[] = [], all = points(lanes);
+    for (const [name, lines] of Object.entries(plan.streets)) for (const l of lines) {
+      const rule = plan.rules[piece++], way = rule === 'R' ? 1 : -1; if ((rule !== 'R' && rule !== 'G') || name === 'Großer Stern') continue;
+      for (let i = 2; i < l.length; i += 2) {
+        const dx = l[i] - l[i - 2], dz = l[i + 1] - l[i - 1], long = Math.hypot(dx, dz); if (long < 30) continue; const mx = (l[i] + l[i - 2]) / 2, mz = (l[i + 1] + l[i - 1]) / 2;
+        for (const { t, i: k, x, z } of all) if (Math.hypot(x - mx, z - mz) < 3 && k + 1 < t.p.length / 2) { const along = ((t.p[k * 2 + 2] - x) * dx + (t.p[k * 2 + 3] - z) * dz) * way / long / t.step; if (along > 0.8) right++; else if (along < -0.8) wrong.push(name); }
+      }
+    }
+    expect(right).toBeGreaterThan(50); expect([...new Set(wrong)]).toEqual([]);
   });
   it('bend around trunks, lamps and traffic lights', () => {
     const hits = (tracks: readonly (ArrayLike<number>)[]) => {
@@ -90,6 +101,10 @@ describe('the traffic', () => {
       }
     }
     expect(touched / looked).toBeLessThan(0.002); expect((moved / looked) * 3.6).toBeGreaterThan(17); expect(Math.max(...traffic.wait)).toBeLessThan(200);
+  }, 60_000);
+  it('does not get stuck for good, in a ring of cars or before a short lane', () => {
+    const traffic = new Traffic(roads, 700, 3); for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]); let most = 0;
+    for (let s = 0; s < 900 * 20; s++) { traffic.step(1 / 20, s / 20); if (s % 200 === 0) most = Math.max(most, ...traffic.wait); } expect(most).toBeLessThan(150);
   }, 60_000);
   it('brings its shade and its wheels along in the file of the models', () => {
     const b = readFileSync('public/assets/cars/cars.glb'), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)) as { nodes: { name: string; mesh: number }[]; meshes: { primitives: { attributes: Record<string, number> }[] }[]; accessors: { bufferView: number; count: number; byteOffset?: number }[]; bufferViews: { byteOffset?: number }[] };
