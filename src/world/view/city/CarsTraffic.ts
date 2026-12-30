@@ -25,6 +25,8 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 /** Metres per second squared: away from a standstill, and braking when nothing is wrong. Metres between two cars that stand. */
 const GO = 2.4, STOP = 3, SPACE = 2.4;
 /** Seconds of a round of the traffic lights and the part of it in which one drives: from just before the green light to the amber one. Whoever drives along z is half of it behind. The same as in PropsNear. */
+/** Seconds in front of a crossing after which one thinks again about where to go. */
+const PATIENCE = 20;
 const ROUND = 28, GREEN = [12.4, 25.4];
 const green = (axis: number, time: number) => { const t = (time + axis * ROUND / 2) % ROUND; return t > GREEN[0] && t < GREEN[1]; };
 const ease = (v: number) => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
@@ -108,10 +110,11 @@ export class Traffic {
   private ask(c: number, curve: number, rest: number, time: number): boolean {
     const { tracks } = this.roads, { node, foes, past, axis, next, length } = tracks[curve], out = next[0], who = this.first[node];
     // where nobody crosses, the light is only there for those who walk
-    if (foes.length && this.lit[node] && !green(axis, time)) { if (who === c) this.first[node] = -1; return false; }
-    if (!this.room(c, curve)) return false;
+    if (foes.length && this.lit[node] && !green(axis, time)) { if (who === c && this.wait[c] < PATIENCE) this.first[node] = -1; return false; }
+    // a bus needs a short lane for itself: after a while nobody else is let into it any more
+    if (!this.room(c, curve)) { if (this.wait[c] > PATIENCE && (who < 0 || this.wait[c] > this.wait[who])) this.first[node] = c; return false; }
     // whoever has waited for long comes first, unless there is no room for it
-    if (who >= 0 && who !== c && foes.includes(this.go[who]) && (tracks[this.go[who]].next[0] === out || this.room(who, this.go[who]))) return false;
+    if (who >= 0 && who !== c && foes.includes(this.go[who]) && (tracks[this.go[who]].next[0] === out || (this.room(who, this.go[who]) && (!this.lit[node] || green(tracks[this.go[who]].axis, time))))) return false;
     for (let i = 0; i < foes.length; i++) {
       const f = foes[i]; let n = this.busy[f]; if (!n) continue;
       // it has already crossed, or it goes into the same lane far enough in front
@@ -164,7 +167,11 @@ export class Traffic {
         const want = SPACE + Math.max(0, v * 1.05 + (v * (v - lead)) / (2 * Math.sqrt(GO * STOP))), fast = (v / top) * (v / top), close = want / Math.max(0.1, gap), a = Math.max(-8, GO * (1 - fast * fast - close * close)), w = Math.max(0, v + a * dt);
         speed[c] = w; at[c] += w * dt; this.push[c] += (a - this.push[c]) * Math.min(1, dt * 3);
         this.brake[c] += ((a < -0.7 || w < 0.4 ? 1 : 0) - this.brake[c]) * Math.min(1, dt * 7);
-        this.wait[c] = w < 0.3 ? this.wait[c] + dt : 0;
+        // who lets the car beside it go first must not keep the crossing closed for it
+        if (second && w < 0.3 && t.node < 0) this.release(c);
+        const was = this.wait[c]; this.wait[c] = w < 0.3 ? was + dt : 0;
+        // four that wait for each other in a ring would wait for ever: whoever is in front and gets nowhere looks for another way now and then
+        if (!i && t.node < 0 && n >= 0 && this.claim[c] < 0 && Math.floor(this.wait[c] / PATIENCE) > Math.floor(was / PATIENCE)) this.pick(c);
         if (t.node < 0 && this.claim[c] !== n && at[c] > long[c] / 2 + 0.5) this.release(c);
         if (at[c] < t.length) continue;
         l.splice(i--, 1);
