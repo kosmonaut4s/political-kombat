@@ -11,7 +11,7 @@ import { own } from '../fight/StreetFight';
 import type { View } from '../WorldSession';
 
 /** `plan` counts from the middle of its place, +z towards the camera, with the ground at 0. `text` is what the narrator says, a paragraph for each beat. */
-export interface CityScene { plan: ScenePlan; text: readonly string[] }
+export interface CityScene { plan: ScenePlan; text: readonly string[]; /** plays in this arena, whose rule can be seen at work */ arena?: string; /** what is out of focus is soft, on devices that can do that */ deep?: boolean }
 /**
  * `close` takes everything of the film out of the world. Once a picture of it has been drawn the world has to draw one of its own, in `without`: the material that
  * draws the shadows still knows the last texture, and if that were gone already it would be made again and stay for good.
@@ -24,6 +24,8 @@ interface World { view: View; ground: Ground; advance(dt: number): void }
 const ROOM = 0.25, CLOSE = 14, AWAY = [15, 60] as const;
 /** Metres around a film that passers-by leave free. */
 const STAGE = 8;
+/** How soft the picture gets where it is not in focus. */
+const DEEP = 0.55;
 
 /**
  * Prepares a scene that is played on the pavement. As with a fight, everything is calculated around an origin with the ground at 0, and only while a
@@ -31,9 +33,9 @@ const STAGE = 8;
  * the first time. Light, weather and depth of field are those of the city, whatever the plan says; once `wanted` says no nothing is drawn any more,
  * but `close` still has to be called.
  */
-export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, { plan, text }: CityScene, cast: { hero: Pick; rival?: Pick }, o: { sound?: Sound; voice?: Voice | null; calm?: boolean; seed?: number }, time: number, wanted: () => boolean = () => true): Promise<CityFilm> {
+export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, { plan, text, arena, deep }: CityScene, cast: { hero: Pick; rival?: Pick }, o: { sound?: Sound; voice?: Voice | null; calm?: boolean; seed?: number }, time: number, wanted: () => boolean = () => true): Promise<CityFilm> {
   const { view, ground } = world, place = new Group(), lens = new PerspectiveCamera(), veil = curtain(), ahead = new Vector3(), from = new Vector3();
-  let now = time, dt = 0;
+  let now = time, dt = 0, /** how much nearer a wall has moved the camera */ share = 1, playing: Cutscene | null = null;
   place.position.set(spot.x, spot.y, spot.z); place.rotation.set(0, spot.yaw, spot.tilt); place.updateMatrix(); place.add(veil.mesh);
   const hang = (scene: Object3D, f: () => void) => { place.add(scene); try { f(); } finally { place.remove(scene); scene.updateMatrixWorld(true); } };
 
@@ -44,28 +46,32 @@ export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, {
     lens.fov = cam.fov; lens.view = cam.view; lens.aspect = cam.aspect;
     // seen from far away, surfaces that lie close to each other would flicker with a near plane right before the eyes
     lens.near = MathUtils.clamp(focus * 0.02, cam.near, 0.6);
+    share = 1;
     if (focus < CLOSE) {
       ahead.set(0, 0, -1).applyQuaternion(lens.quaternion); from.copy(p).addScaledVector(ahead, focus);
       const room = ground.sweep(from.x, from.y, from.z, -ahead.x, -ahead.y, -ahead.z, focus, ROOM);
       // what is looked at may itself be a wall
-      if (room < focus && room > focus * 0.4) { p.addScaledVector(ahead, focus - room); lens.fov = 2 * MathUtils.RAD2DEG * Math.atan((Math.tan((cam.fov * MathUtils.DEG2RAD) / 2) * focus) / room); }
+      if (room < focus && room > focus * 0.4) { share = room / focus; p.addScaledVector(ahead, focus - room); lens.fov = 2 * MathUtils.RAD2DEG * Math.atan((Math.tan((cam.fov * MathUtils.DEG2RAD) / 2) * focus) / room); }
     }
     p.y = Math.max(p.y, (ground.height(p.x, p.z) ?? -Infinity) + ROOM);
     lens.updateProjectionMatrix();
   };
   const host: TheatreHost = {
     arena: { root: new Group(), floor: [], environment: new Texture(), envIntensity: 1, background: null, fog: null, key: new DirectionalLight(), keyOffset: [-3, 6, 5], post: {}, camera: { height: 1.05, look: 0, minDist: 4.5, fov: 33 }, onSound: null, update: (u) => { dt = u.dt; now += dt; }, dispose: () => {} },
-    draw: ({ scene, director, post }) => hang(scene, () => {
+    draw: ({ scene, director, post, blur }) => hang(scene, () => {
       aim(director); veil.set(post.fade, post.flash);
       const { x, z } = lens.position, far = MathUtils.smoothstep(Math.hypot(x - spot.x, z - spot.z), ...AWAY), atX = MathUtils.lerp(spot.x, x, far), atZ = MathUtils.lerp(spot.z, z, far), floor = (far ? ground.height(atX, atZ) : null) ?? spot.y;
-      view.draw(lens, atX, floor, atZ, floor, now, dt);
+      if (arena && playing) view.arenas?.fight(arena, playing.pf);
+      view.draw(lens, atX, floor, atZ, floor, now, dt, deep ? (look) => ({ ...look, blur: blur * DEEP, focus: director.focus * share }) : undefined);
     }),
   };
 
-  // passers-by leave the place to those who play in it
-  view.stage?.({ x: spot.x, z: spot.z, yaw: spot.yaw + Math.PI, r: STAGE, cheer: false });
-  const scene = await Cutscene.open(gr, { ...o, plan, text, arena: 'brandenburg', hero: cast.hero, rival: cast.rival ?? cast.hero, host }).catch((e: unknown) => { view.stage?.(null); throw e; });
-  const film: CityFilm = { scene, close: (without) => { view.stage?.(null); place.removeFromParent(); without?.(); scene.dispose(); veil.dispose(); } }, stage = scene.theatre.scene;
+  // passers-by leave the place to those who play in it, and somebody alone may be far from its middle
+  place.updateMatrixWorld();
+  const alone = !plan.cast?.rival && plan.cast?.hero?.at, mid = place.localToWorld(new Vector3(alone ? alone[0] : 0, 0, alone ? alone[1] : 0));
+  view.stage?.({ x: mid.x, z: mid.z, yaw: spot.yaw + Math.PI, r: STAGE, cheer: false });
+  const scene = await Cutscene.open(gr, { ...o, still: o.calm, plan, text, arena: 'brandenburg', hero: cast.hero, rival: cast.rival ?? cast.hero, host }).catch((e: unknown) => { view.stage?.(null); throw e; });
+  const film: CityFilm = { scene, close: (without) => { view.stage?.(null); if (arena) view.arenas?.fight(null, 0); place.removeFromParent(); without?.(); scene.dispose(); veil.dispose(); } }, stage = scene.theatre.scene; playing = scene;
   if (!wanted()) return film;
   try {
     // one more lamp and every shader of the city would have to be made again

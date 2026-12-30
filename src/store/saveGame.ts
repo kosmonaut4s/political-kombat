@@ -32,7 +32,7 @@ export function mergeSaves(now: SaveGame, other: SaveGame): SaveGame {
       fights: top('fights'), wins: top('wins'), finishers: top('finishers'), combo: top('combo'), tournaments: top('tournaments'), story: top('story'), survival: b.survival.best > a.survival.best ? b.survival : a.survival,
       arcade: Object.fromEntries(both(Object.keys(a.arcade), Object.keys(b.arcade)).map((id) => [id, Math.max(a.arcade[id] ?? 0, b.arcade[id] ?? 0)])),
     },
-    scenes: { arrived: now.scenes.arrived || other.scenes.arrived, finale: now.scenes.finale || other.scenes.finale, met: both(now.scenes.met, other.scenes.met), beaten: both(now.scenes.beaten, other.scenes.beaten) },
+    scenes: { arrived: now.scenes.arrived || other.scenes.arrived, finale: now.scenes.finale || other.scenes.finale, met: both(now.scenes.met, other.scenes.met), beaten: both(now.scenes.beaten, other.scenes.beaten), films: both(now.scenes.films, other.scenes.films) },
     guide: { found: both(now.guide.found, other.guide.found), shown: both(now.guide.shown, other.guide.shown), tips: Math.max(now.guide.tips, other.guide.tips), jobs: Math.max(now.guide.jobs, other.guide.jobs), arenas: Object.fromEntries(both(Object.keys(now.guide.arenas), Object.keys(other.guide.arenas)).map((id) => { const a = now.guide.arenas[id], b = other.guide.arenas[id]; return [id, { wins: Math.max(a?.wins ?? 0, b?.wins ?? 0), day: Math.max(a?.day ?? 0, b?.day ?? 0) }]; })) },
   };
 }

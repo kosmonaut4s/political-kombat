@@ -39,6 +39,7 @@
 * **Selbst fliegen:** Schwebewagen und Paketdrohnen hoch über den Straßen kommen auf E herunter, das Luftschiff holt einen im Tiergarten in seinem Lichtstrahl hoch. Steigen mit der Leertaste, sinken mit C, am Controller A und B, auf dem Handy eigene Knöpfe. Jede Art fliegt sich anders, prallt an Häusern ab und bleibt über Gedenkorten weg. Alle Spieler sehen Fahrzeug, Höhe und wer fliegt
 * **Spree bis zum Stadtrand:** Die Boote fahren jetzt auch im Westen bis hinter Schloss Bellevue und auf dem Landwehrkanal, und südlich vom Hauptbahnhof fahren Autos
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
+* **Filme:** Jede der zehn Arenen stellt sich beim ersten Kampf mit einem eigenen kurzen Film vor, der ihre Regel in Aktion zeigt. Der fünfte Sieg und der Kauf einer Arena bekommen einen Triumph mit Konfetti in ihren Farben. Siebzehn berühmte Orte sind auf sieben verschiedene Arten neu gefilmt. Jeder Arenenfilm kommt einmal, jeder Film lässt sich sofort überspringen, und wer reduzierte Bewegung eingestellt hat, sieht ruhige Bilder ohne Blitze
 
 ## 0.17.0 – 29. Dezember 2026
 

@@ -40,7 +40,7 @@ import { claim, type Moved } from '@/store/economy';
 import { stake, useWallet } from '@/store/wallet';
 import type { RuleId } from '@/world/city/arenas';
 import type { CityScene } from '@/world/cinema/CityFilm';
-import { afterFight } from '@/world/cinema/scenes';
+import { afterFight, triumph } from '@/world/cinema/scenes';
 import { MASKED_SKILL } from '@/world/fight/passerby';
 import type { Passer, Rival } from '@/world/fight/rivalList';
 import type { Rivals } from '@/world/fight/Rivals';
@@ -59,7 +59,7 @@ import { ResultCard } from './ResultCard';
 export interface Challenge { rival: Rival; spot: Spot; /** the opponent is somebody from the street */ passer?: Passer; /** the opponent is another player */ net?: Net }
 /** `side`: which of the two one is, on both machines the same. */
 export interface Net { others: Others; seed: number; side: 0 | 1; name: string; /** public number of the other one */ foe: number }
-interface Props extends Challenge { /** see the fight as well */ others: Others | null; /** hears nobody while this is shown */ world: WorldSession; rivals: Rivals; /** a short film shows how it ended */ films: boolean; /** the world goes on */ onEnd(): void }
+interface Props extends Challenge { /** see the fight as well */ others: Others | null; /** hears nobody while this is shown */ world: WorldSession; rivals: Rivals; /** a short film shows how it ended */ films: boolean; /** the world goes on */ onEnd(): void; /** the arena of this challenge has just been bought */ onBought?(): void }
 /** `closing` leads to the film and from there to `over`, `leaving` to `back`. */
 type Stage = 'loading' | 'live' | 'closing' | 'film' | 'over' | 'error' | 'leaving' | 'back';
 
@@ -98,7 +98,7 @@ export function StreetFightScreen(p: Props) {
   }, [passer]), entry = { waiting, refused, onAgain: () => void again() };
   // the film of a first meeting lets the world listen again when it ends
   useLayoutEffect(() => { world.listen(false); }, [world]);
-  return bout ? <Bout key={bout} {...p} seen={seen} {...entry} /> : <ChallengeCard rival={p.rival} passer={passer} costs={p.films} styles={styles()} value={style} onChange={setStyle} waiting={waiting} refused={refused} onFight={entry.onAgain} onLeave={() => { if (!waiting) p.onEnd(); }} />;
+  return bout ? <Bout key={bout} {...p} seen={seen} {...entry} /> : <ChallengeCard rival={p.rival} passer={passer} costs={p.films} styles={styles()} value={style} onChange={setStyle} waiting={waiting} refused={refused} onFight={entry.onAgain} onLeave={() => { if (!waiting) p.onEnd(); }} onBought={p.onBought} />;
 }
 
 function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, seen, waiting, refused, onEnd, onAgain }: Props & { waiting: boolean; refused: string; /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
@@ -160,8 +160,9 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
             const end = { winner, best: stats.best[side], cheated }; setResult(end);
             void (passer ? settle(st.winner) : won && !cheated ? claim(net ? 'player' : 'rival', true) : undefined)?.then(({ n, why }) => { if (!gone) setResult((r) => (r === end ? { ...end, credits: why ? undefined : n, why } : r)); });
             // without a film the two stay in the picture
-            const shows = films && !passer && cinematics.allowed && !g.reducedMotion && st.winner >= 0 && !seen.current.includes(st.winner);
-            if (shows) seen.current.push(st.winner);
+            const champion = bout?.level === LEVELS && won && !cheated && films && cinematics.allowed && !useScenes.getState().films.includes(`champion-${bout.place.id}`);
+            const shows = champion || films && !passer && cinematics.allowed && !g.reducedMotion && st.winner >= 0 && !seen.current.includes(st.winner);
+            if (shows && !champion) seen.current.push(st.winner);
             setStage(shows ? 'closing' : 'over');
           },
         };
@@ -191,10 +192,10 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
     const n = window.setTimeout(() => {
       // before anybody else gets the picture
       if (fight.current) { places.current = fight.current.close(); fight.current = null; world.advance(0); }
-      setFilm(stage === 'closing' ? afterFight(rival.id, lost) : null); setStage(stage === 'closing' ? 'film' : 'back');
+      setFilm(stage === 'closing' ? (bout ? triumph(bout.place.id, 'champion') : afterFight(rival.id, lost)) : null); setStage(stage === 'closing' ? 'film' : 'back');
     }, FADE);
     return () => clearTimeout(n);
-  }, [stage, world, rival, lost]);
+  }, [stage, world, rival, lost, bout]);
   // only now has the film given back what it had
   useEffect(() => {
     if (stage !== 'back') return;
@@ -246,7 +247,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
       {live && session && !net && <CheatPanel session={session} onStyle={onAgain} />}
       {live && !paused && <button type="button" className="icon-btn absolute right-[calc(var(--safe-r)+0.8rem)] z-20 opacity-80" style={{ top: 'calc(var(--safe-t) + clamp(4.6rem, 17vh, 8.5rem))' }} aria-label={t('Pause')} onClick={() => setOverlay('menu')} data-testid="pause"><Icon name="pause" /></button>}
 
-      {film && gr && <CityFilmView world={world} gr={gr} spot={spot} scene={film} cast={{ hero: STORY_PICK, rival: { id: rival.id, outfit: 0 } }} onStart={() => { rivals.away(); setRolling(true); }} onDone={() => setStage('over')} />}
+      {film && gr && <CityFilmView world={world} gr={gr} spot={spot} scene={film} cast={{ hero: STORY_PICK, rival: { id: rival.id, outfit: 0 } }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { const { films: had, mark } = useScenes.getState(); if (bout && seen) mark({ films: [...had, `champion-${bout.place.id}`] }); setStage('over'); }} />}
 
       {/* dark while one picture takes the place of the other */}
       <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-ink p-6 text-center transition-opacity duration-200" style={{ opacity: stage === 'film' ? (rolling ? 0 : 1) : ['loading', 'closing', 'leaving', 'back'].includes(stage) ? 1 : 0, animation: 'appear 0.2s' }}>

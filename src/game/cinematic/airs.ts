@@ -49,5 +49,9 @@ export function rain(fx: Fx, x: number, dt: number, k: number, accent: string) {
     fx.particles.emit({ sprite: ballot ? 'paper' : 'shard', additive: false, x: x + r(-3, 3), y: r(3.2, 4.4), z: r(-2.4, 1.1), vx: r(-0.5, 0.5), vy: r(-1.4, -0.5), vz: r(-0.3, 0.3), size: ballot ? r(0.14, 0.2) : r(0.05, 0.09), life: r(2.6, 4), color: ballot ? '#ece7da' : PAPER[Math.floor(Math.random() * 3)] ?? accent, gravity: 0.5, drag: 0.8, spin: r(-6, 6) });
   }
 }
+/** Confetti in one colour: larger than those between the ballots, so that the colour is what one sees. */
+export function confetti(fx: Fx, x: number, dt: number, k: number, colour: string) {
+  for (let n = 70 * fx.particles.density * k * dt; n > 0; n--) if (Math.random() < n) fx.particles.emit({ sprite: 'shard', additive: false, x: x + r(-3.4, 3.4), y: r(3.2, 4.6), z: r(-2.6, 0.9), vx: r(-0.6, 0.6), vy: r(-1.3, -0.4), vz: r(-0.3, 0.3), size: r(0.1, 0.19), life: r(2.8, 4.2), color: colour, power: 1.5, gravity: 0.5, drag: 0.8, spin: r(-7, 7), rot: r(0, 6.28) });
+}
 const PAPER = ['#ffd257', '#f3efe4', undefined];
 function put(fx: Fx, e: Made, x: number, z: number) { e.x += x; e.z += z; fx.particles.emit(e); }

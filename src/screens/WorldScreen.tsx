@@ -60,7 +60,7 @@ import { useThings } from '@/store/things';
 import type { Emote } from '@/world/actor/wear';
 import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
-import { ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
+import { ARRIVAL, ARRIVAL_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
@@ -183,9 +183,9 @@ export function WorldScreen() {
   useEffect(() => { reading.current = !!read; }, [read]);
   useEffect(() => { if (!note) return; const n = window.setTimeout(() => setNote(null), Math.max(5000, note.length * 65)); return () => clearTimeout(n); }, [note]);
   /** The plain area has no films. One that could not be shown has not been `seen` and comes again. */
-  const play = useCallback((scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string) => {
+  const play = useCallback((scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string, /** has a version for whoever wants calm pictures */ calm = false) => {
     if (test || !chip.current) return;
-    if (!filmed()) { then(true); return; }
+    if (!(calm ? cinematics.allowed : filmed())) { then(true); return; }
     world.current?.listen(false); setRolling(false); setFilm({ gr: chip.current, scene, spot, then, rival });
   }, [test]);
   const challenge = useCallback((rival: Rival, passer?: Passer, now = false, /** where it has to be */ there?: Spot): boolean => {
@@ -201,11 +201,17 @@ export function WorldScreen() {
     if (now) passer?.begin();
     setNote(null); setRead(null); w.listen(false); setDuel({ rival, spot, passer });
     // while the card is read
-    if (passer) { fetchAhead([getCharacter(rival.id).model]); return true; }
-    const { met, mark } = useScenes.getState();
+    if (passer) fetchAhead([getCharacter(rival.id).model]);
+    const { met, films, mark } = useScenes.getState(), id = passer?.arena?.place.id;
+    if (id && !films.includes(`arena-${id}`)) play(arenaFilm(id), spot, (seen) => { if (seen) mark({ films: [...films, `arena-${id}`] }); }, rival.id, true);
+    if (passer) return true;
     if (!met.includes(rival.id)) play(meeting(rival.id), spot, (seen) => { if (seen) mark({ met: [...met, rival.id] }); }, rival.id);
     return true;
   }, [play, test]);
+  const bought = () => {
+    const { films, mark } = useScenes.getState(), id = duel?.passer?.arena?.place.id; if (!id || !duel || films.includes(`owner-${id}`)) return;
+    world.current?.view.celebrate?.(duel.spot.x, duel.spot.z); play(triumph(id, 'owner'), duel.spot, (seen) => { if (seen) mark({ films: [...films, `owner-${id}`] }); }, undefined, true);
+  };
   const walkOn = useCallback(() => {
     const w = world.current, { beaten, finale, mark } = useScenes.getState();
     w?.listen(true); setDuel(null); if (duel?.net) { duel.net.others.quit(); return; }
@@ -608,7 +614,7 @@ export function WorldScreen() {
       {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel tabs={test ? WORLD_TABS.slice(0, 1) : WORLD_TABS}>{(tab) => <WorldCheats tab={tab} {...(!test && { onGo: (to) => travel(to, to.heading), onBack: before && (() => travel(before, before.heading)), onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} />}</CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} navi={navi} task={target} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
-      {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
+      {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} onBought={bought} />}
       {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {person && ready && city && <PersonCard who={person} city={city} onClose={endPerson} />}

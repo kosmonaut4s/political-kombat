@@ -6,6 +6,7 @@ import { RESULT_PLANS, RESULTS } from './results';
  * The scenes of Berlin. Only the narrator says anything. The hero comes from the left and the opponent has the right half, as in the
  * fight that follows on the same spot; at the end of a meeting both stand where it begins.
  */
+export { arenaFilm, triumph } from './arenaFilms';
 export { ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, SIGHTS } from './sights';
 
 /** Somebody meets an opponent of `RIVALS` for the first time. */

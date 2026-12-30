@@ -44,7 +44,7 @@ export async function serve() {
     await page.addInitScript(([key, value, settings]) => {
       if (sessionStorage.getItem('kit')) return;
       sessionStorage.setItem('kit', '1'); localStorage.setItem(key, value); localStorage.setItem(settings, JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: true }, audio: { master: 0 }, game: { encounters: false } }));
-      localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered: true, chosen: true })); localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); localStorage.setItem('political-kombat/progress/1', '{"story":10}');
+      localStorage.setItem('political-kombat/story-avatar/1', JSON.stringify({ entered: true, chosen: true })); localStorage.setItem('political-kombat/scenes/1', '{"arrived":true,"films":["arena-plenum","owner-plenum"]}'); localStorage.setItem('political-kombat/progress/1', '{"story":10}');
     }, [PLAYER.key, JSON.stringify({ nick: me?.nick ?? '', token: me?.token ?? null, password: false, rev: 1, dirty: false, problem: null }), SETTINGS_KEY] as const);
     return errors;
   };
