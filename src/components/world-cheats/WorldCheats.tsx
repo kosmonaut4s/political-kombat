@@ -3,6 +3,7 @@ import { Choice } from '@/components/ui/fields';
 import { hudName, ROSTER } from '@/game/characters/roster';
 import { STORY } from '@/game/modes/story';
 import { CreditBox } from '@/components/office/CreditBox';
+import { LifeBox } from '@/components/world-life/LifeBox';
 import { IdeaBox, type Visit } from '@/components/world-places/IdeaBox';
 import { useT } from '@/hooks/useT';
 import { useCheats } from '@/store/cheats';
@@ -27,10 +28,11 @@ interface Props {
   /** to an idea of a player */ onVisit?(to: Visit): void;
   /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void;
   /** to the board of a famous place, or to an arena */ onJump?(place: string): void;
+  /** shows the whole change of a district */ onLife?(): void;
   onCall?(fighter: string): void; onClear?(): void;
 }
 /** The sections of the open world in the admin panel. What is not given is not offered. */
-export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit }: Props) {
+export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit, onLife }: Props) {
   const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   if (tab === 'mail') return onVisit ? <IdeaBox onVisit={onVisit} /> : null;
   if (tab === 'people') return <>
@@ -42,7 +44,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
       ['Berühmte Orte', onJump ? BOARDS.map((b) => ({ id: b.id, name: b.id === 'memorial' ? 'Holocaust-Mahnmal' : b.title, go: () => onJump(b.id) })) : []],
       ['Arenen', onJump ? ARENAS.map((a) => ({ id: `arena-${a.id}`, name: a.title, go: () => onJump(`arena-${a.id}`) })) : []],
       ['Dachpartys', onJump ? ROOFS.map((r) => ({ id: `dach-${r.id}`, name: r.title, go: () => onJump(`dach-${r.id}`) })) : []],
-      ['Neu in diesem Update', onGo ? NEW_PLACES.filter((p) => !hidden(p)).map((p) => ({ id: `neu-${p.id}`, name: p.title, go: () => onGo(p) })) : []],
+      ['Neu in Berlin', onGo ? NEW_PLACES.filter((p) => !hidden(p)).map((p) => ({ id: `neu-${p.id}`, name: p.title, go: () => onGo(p) })) : []],
       ['Geheimnisse', onGo ? NEW_PLACES.filter(hidden).map((p) => ({ id: p.id, name: p.title, go: () => onGo(p) })) : []],
     ], wanted = find.trim().toLowerCase(), found = groups.map(([title, all]) => [title, all.filter((p) => t(p.name).toLowerCase().includes(wanted))] as const).filter(([, all]) => all.length);
     return <>
@@ -58,6 +60,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
       <div className="seg items-center"><span className="label px-1 text-[0.86rem]" aria-hidden="true">{t('Tempo')}</span><Choice label="Tempo" value={speed} options={TEMPO} onChange={(v) => set({ speed: v })} /></div>
     </div>
     <CreditBox />
+    {onLife && <LifeBox onFilm={onLife} />}
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
     {/* Berlin opens with the end of the story. Whoever sets it back also gets the film of the arrival again, so that the whole way into the city can be tried once more. */}
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>

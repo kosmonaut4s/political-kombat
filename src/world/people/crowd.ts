@@ -321,12 +321,19 @@ export class Crowd {
   }
   private crowded(x: number, z: number, r: number): boolean { for (const o of this.bodies) if (!o.gone && Math.hypot(o.x - x, o.z - z) < r) return true; return false; }
 
+  /** How many of those who would be at a place are there, from 0 to 1: few where a district has gone to sleep. */
+  lively: ((x: number, z: number) => number) | null = null;
+  /** Those who are too many for that go, when a district is shown as it was before. */
+  thin(): void { for (const b of this.bodies) if (!b.gone && b.own > this.life(b.x, b.z)) { b.gone = true; this.free(b); } }
+  private life(x: number, z: number): number { const n = this.lively?.(x, z) ?? 1; return n < 1 ? 0.03 + 0.97 * n : 1; }
+
   /** Tries to find a place for somebody. */
   private place(b: Body, first: boolean): void {
     const { rng, routes } = this, anywhere = this.fresh > 0, ahead = first && rng.chance(0.4);
     // the first picture shows many of them, most of the others are where one gets to see them soon
     const a = ahead ? Math.atan2(this.x - this.eye.x, this.z - this.eye.z) + rng.range(-0.8, 0.8) : rng.range(0, Math.PI * 2), d = ahead ? rng.range(5, 32) : anywhere ? rng.range(first ? 5 : 14, 70) : rng.range(NEAR, FAR), x = this.x + Math.sin(a) * d, z = this.z + Math.cos(a) * d;
     if (!(routes.read('room', x, z) > 0.7) || this.onStage(x, z, 1) || !routes.street(x, z) || this.crowded(x, z, 2.4) || (anywhere ? !routes.sees(this.x, this.z, x, z) && rng.chance(0.8) : this.seen(x, z))) return;
+    const life = this.life(x, z); if (life < 1 && (this.bodies.filter((o) => !o.gone && Math.hypot(o.x - x, o.z - z) < 60).length > life * 40 || !rng.chance(Math.sqrt(life)))) return;
     const still = quiet(x, z, 1);
     if (still && this.hushed >= FEW - 1) return;
     const chance = rng.next(), there = first ? 1 : 0;

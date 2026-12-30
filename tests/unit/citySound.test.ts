@@ -180,6 +180,11 @@ describe('the sounds of the city', () => {
 it('every sound of the city says how it is played', () => { for (const id of CITY_IDS as readonly CityId[]) { const c = CITY[id]; expect(c.loop ? c.variants : 1, id).toBe(1); expect(c.level, id).toBeLessThan(c.loop ? 0.09 : 0.95); expect(c.seconds, id).toBeLessThan(12); } });
 
 describe('the quarters', () => {
+  it('that nobody has rebuilt yet have only wind and rain, whatever they will sound like', async () => {
+    vi.stubGlobal('AudioBuffer', Pcm); let life = 0; const o = open({ lively: () => life }), alex = [2300, -290] as const;
+    await stay(o, 8, () => alex); expect(names(o.c.made).filter((n) => !['rain', 'wind', 'leaves', 'roof'].includes(n))).toEqual([]);
+    life = 1; await stay(o, 8, () => alex); expect(names(o.c.made)).toEqual(expect.arrayContaining(['throng', 'traffic'])); vi.unstubAllGlobals();
+  });
   const at = (x: number, z: number) => moodAt(x, z, {} as Mood), center = (name: string) => { const q = QUARTERS.find((e) => e.name === name)!; return at(q.x, q.z); };
   it('sound different, and each like itself in its middle', () => {
     expect(center('Kreuzberg').factory).toBeGreaterThan(0.9); expect(center('Tiergarten')).toMatchObject({ factory: 0, throng: 0, advert: 0 });

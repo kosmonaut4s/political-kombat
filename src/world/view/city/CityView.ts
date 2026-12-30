@@ -1,3 +1,5 @@
+import { life } from './LifeField';
+import { Revival } from './Revival';
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type PerspectiveCamera, Scene, ShaderChunk, Vector3 } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
@@ -62,6 +64,9 @@ export class CityView implements View {
   readonly fx: RideFx;
   readonly props: Props;
   readonly arenas: Arenas;
+  /** how far the districts have come back to life */
+  readonly districts = life;
+  readonly revival: Revival;
   private marked = 0;
 
   constructor(private readonly gr: GameRenderer, city: CityData) {
@@ -75,7 +80,7 @@ export class CityView implements View {
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, around: around(), q: gr.quality, reflection: null };
     this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, this.sky = new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
+    this.layers = [this.glow, this.sky = new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 
@@ -110,14 +115,16 @@ export class CityView implements View {
     // the shadows follow by whole points of their map, across the light: with any other step every edge swims and patterns crawl over the ground while somebody walks
     const point = (2 * SHADE) / moon.shadow.mapSize.x, rest = (axis: Vector3) => { const v = x * axis.x + floor * axis.y + z * axis.z; return Math.round(v / point) * point - v; };
     moon.target.position.set(x, floor, z).addScaledVector(ACROSS, rest(ACROSS)).addScaledVector(UPWARD, rest(UPWARD)); moon.position.copy(moon.target.position).add(MOON);
-    for (const l of this.layers) l.update?.(f);
+    life.update(dt); for (const l of this.layers) l.update?.(f);
     if (lens.aspect !== gr.aspect || lens.far !== HORIZON) { lens.aspect = gr.aspect; lens.far = HORIZON; lens.updateProjectionMatrix(); }
     // everything is lowered so that the ground here is at 0: that is where the mirror lies
     const high = lens.position.y;
     world.position.y = -floor; lens.position.y = high - floor; lens.updateMatrixWorld();
     gr.beginFrame();
     if (shared.reflection) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
-    gr.render(scene, lens, post ? post(this.post) : this.post, time);
+    // where nothing is alive the picture has less colour as well
+    const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = 1.14 + 0.16 * bleak; look.vignette = 0.34 + 0.16 * bleak;
+    gr.render(scene, lens, post ? post(look) : look, time);
     lens.position.y = high; lens.updateMatrixWorld();
   }
 

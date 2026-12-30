@@ -1,3 +1,4 @@
+import { luckAt } from './LifeField';
 import { GLOW, NEON, SURF } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { fromMemorial, room, wallsOf } from './AirMist';
@@ -23,7 +24,7 @@ export function yardsOf(c: Chunk): { glows: number[]; light: Uint8Array } {
     if (away < 2 || away === WALL) continue;
     // the wall is where the distance to it gets less
     const gx = room(walls, x + 0.5, z, y, WALL) - away, gz = room(walls, x, z + 0.5, y, WALL) - away, l = Math.hypot(gx, gz) || 1, to = (m: number) => [x - (gx / l) * (away - m), z - (gz / l) * (away - m)], [lx, lz] = to(0.4), [mx, mz] = to(3), hue = NEON[HUES[Math.abs(Math.floor((ox + x) / 50) * 3 + Math.floor((oz + z) / 50) * 5) % HUES.length]];
-    glows.push(ox + lx, y + HIGH, oz + lz, 0, hue[0] * 0.6, hue[1] * 0.6, hue[2] * 0.6, 2);
+    glows.push(ox + lx, y + HIGH, oz + lz, luckAt(ox + lx, oz + lz), hue[0] * 0.6, hue[1] * 0.6, hue[2] * 0.6, 2);
     shine(light, mx, mz, hue, BRIGHT, REACH);
   }
   return { glows, light };

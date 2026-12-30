@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { tr } from '@/i18n';
 import {
   BoxGeometry, type BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
@@ -210,12 +211,12 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
   const tPoster = { value: posters(d, s.q.texture) }, tBoard = { value: s.q.density > 0.5 ? boards(d, s.q.texture) : null };
   solid.customProgramCacheKey = () => 'props-solid';
   solid.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { ...s.around, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uStill, tPoster, tBoard }); place(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue;')
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z;');
+    Object.assign(sh.uniforms, { ...s.around, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uStill, tPoster, tBoard }); place(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; flat varying vec2 vRoot;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z; vRoot = aAt.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
-      ${GLOW_GLSL} ${SIGNAL_GLSL} ${WEAR_GLSL} ${AROUND_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
+      varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; flat varying vec2 vRoot; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
+      ${GLOW_GLSL} ${SIGNAL_GLSL} ${WEAR_GLSL} ${AROUND_GLSL} ${LIFE_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
       {
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         totalEmissiveRadiance += diffuseColor.rgb * glowAt( vSpot.xz + wn.xz * 0.8 ) * ( 0.62 - 0.3 * wn.y ) / ( 1.0 + vHigh * vHigh * 0.05 );
@@ -260,7 +261,7 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
         else if ( k == 20.0 ) { float r = length( vFace - 0.5 ) * 2.0; light = vec3( 1.25, 0.36, 0.045 ) * ( 0.06 + 0.94 * exp( - r * r * 3.2 ) ) * ( 0.6 + 0.22 * sin( uTime * 1.3 + vOwn.w * 40.0 ) + 0.1 * sin( uTime * 3.7 + vOwn.w * 17.0 ) ); }
         // the rim of a wheel: arcs of light that roll with it
         else if ( k == 21.0 ) { float a = fract( vFace.x * 5.0 - vOwn.x * 0.7958 ); light = ( vHue < 1.5 ? vec3( 0.03, 0.9, 1.25 ) : vec3( 1.25, 0.05, 0.56 ) ) * ( 0.3 + 1.5 * smoothstep( 0.0, 0.12, a ) * ( 1.0 - smoothstep( 0.55, 0.7, a ) ) ) * ( 1.0 - calm ); }
-        totalEmissiveRadiance += light;
+        totalEmissiveRadiance += light * ( vHue > 0.5 ? 1.0 : woken( lifeAt( vRoot ).r, luckAt( vRoot ) ) );
       }`);
   };
   return { solid, shade };

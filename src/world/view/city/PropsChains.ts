@@ -1,3 +1,4 @@
+import { luckAt } from './LifeField';
 import { GLOW, GLOW_MOST, NEON } from '../../city/format';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import { fromMemorial, room, wallsOf } from './AirMist';
@@ -31,7 +32,7 @@ export function chainsOf(c: Chunk, t: Things, light: Uint8Array): { glows: numbe
       if ([0.1, 0.25, 0.4, 0.55, 0.7, 0.9].some((k) => { const [x, y, z] = at(k); return room(walls, x - ox, z - oz, y - 2, 1) < 0.8; })) continue;
       a.n++; b.n++;
       const theme = THEMES[block % THEMES.length], n = Math.round(d / BULB); let [px, py, pz] = at(0);
-      for (let k = 1; k <= n; k++) { const [x, y, z] = at(k / n); wires.push(px, py, pz, x, y, z); px = x; py = y; pz = z; if (k < n) { const hue = theme[k % 2]; glows.push(x, y - 0.09, z, 0, hue[0] * 1.3, hue[1] * 1.3, hue[2] * 1.3, 0.7); } }
+      for (let k = 1; k <= n; k++) { const [x, y, z] = at(k / n); wires.push(px, py, pz, x, y, z); px = x; py = y; pz = z; if (k < n) { const hue = theme[k % 2]; glows.push(x, y - 0.09, z, luckAt(a.x, a.z), hue[0] * 1.3, hue[1] * 1.3, hue[2] * 1.3, 0.7); } }
       for (const k of [0.2, 0.5, 0.8]) { const [x, , z] = at(k); shine(light, x - ox, z - oz, theme[k === 0.5 ? 1 : 0], 0.5, 9); }
     }
   }

@@ -90,8 +90,10 @@ export function createGameServer(options = {}) {
     who: (profile, number) => { const s = standing(profile); return s ? [...s.city.all.values()].find((p) => p.id === number && p !== s.me)?.profile ?? null : null; },
     refresh: (profile) => { const s = standing(profile); if (s) { know(s.id, profile); tellCity(s.id); } },
   };
-  const economy = createEconomyHandler({ profiles: profileStore, authed: feedback.authed, env, town, calm: options.calm });
-  const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env, ideas: (id) => economy.ideas(id, MAX_IDEAS) });
+  /** How far the districts have come back to life; everybody in the city hears of it, once for all that has changed at the same time. */
+  const revived = () => ({ t: 'revival', districts: economy.life?.state() ?? [] }); let told;
+  const economy = createEconomyHandler({ profiles: profileStore, authed: feedback.authed, env, town, calm: options.calm, onLife: () => { clearImmediate(told); told = setImmediate(() => { const msg = revived(); for (const id of sockets.keys()) if (cities.has(id)) sendTo(id, msg); }); } });
+  const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env, ideas: (id) => economy.ideas(id, MAX_IDEAS), voted: economy.voted, built: economy.built });
   const httpServer = createServer(async (req, res) => {
     if (await profiles(req, res, allowedOrigins)) return;
     if (await places(req, res, allowedOrigins)) return;
@@ -288,6 +290,7 @@ export function createGameServer(options = {}) {
         know(playerId, state.profile);
         if (r.left) { broadcastCity(r.left); if (r.kerb) broadcastKerb(r.left); if (r.hulls) broadcastHulls(r.left); }
         broadcastCity(r.city);
+        if (profileStore) sendTo(playerId, revived());
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
         if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); if (r.city.mates.size) send(ws, r.city.riding()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
@@ -496,7 +499,7 @@ export function createGameServer(options = {}) {
       feedbackStore.flush();
       clearInterval(cityTick);
       clearInterval(missionTick);
-      economy.close();
+      economy.close(); clearImmediate(told);
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {
         wss.close(() => httpServer.close(() => { profileStore?.close(); resolve(); }));

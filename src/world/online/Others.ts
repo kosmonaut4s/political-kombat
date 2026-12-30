@@ -1,3 +1,4 @@
+import type { Told } from '../city/life';
 import { Matrix4, type Object3D, type Sprite, Vector3 } from 'three';
 import { buildFighterDef } from '@/game/characters/derive';
 import { avatarName, type StoryAvatar } from '@/game/characters/storyAvatar';
@@ -92,6 +93,8 @@ export class Others implements Extra {
   private self = 0; private street = 0; private beasts = 0;
   /** The time of the server in milliseconds, whenever it is heard; null without one. */
   onTime: ((now: number | null) => void) | null = null;
+  /** How far the districts are, when one joins and whenever that changes. */
+  onRevival: ((all: Told[]) => void) | null = null;
   /** Something odd in the street has begun, for everybody: see Eggs. */
   onEgg: ((id: string, ago: number, n: number) => void) | null = null;
   /** The player has set it off. A server that does not know this hears nothing. */
@@ -190,6 +193,7 @@ export class Others implements Extra {
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
     if (m.t === 'me') return;
+    if (m.t === 'revival') { this.onRevival?.(m.districts); return; }
     if (m.t === 'egg') { this.onEgg?.(m.id, m.ago, m.n); return; }
     if (m.t === 'mission') { this.onMission?.(m); return; }
     this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; this.eggs = !!m.eggs; if (m.now !== undefined) this.onTime?.(m.now);
@@ -380,5 +384,5 @@ export class Others implements Extra {
   hide(on: boolean) { this.hidden = on; if (!on) return; for (const o of this.all.values()) this.part(o); this.park([]); for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
-  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onEgg = this.onRefused = this.onMission = this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
+  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onEgg = this.onRevival = this.onRefused = this.onMission = this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
 }

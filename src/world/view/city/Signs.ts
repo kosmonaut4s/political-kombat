@@ -1,3 +1,4 @@
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4 } from 'three';
 import { NEON, SIGN } from '../../city/format';
 import type { Chunk } from '../../core/chunk';
@@ -44,7 +45,7 @@ const NOISE = /* glsl */`float dice( float n ) { return fract( sin( n * 91.345 )
 float flutter( float x ) { float i = floor( x ), f = x - i; return mix( dice( i ), dice( i + 1.0 ), f * f * ( 3.0 - 2.0 * f ) ); }`;
 const SHARE = /* glsl */`
 uniform float uTime, uCalm; uniform vec3 uNeon[ 6 ];
-flat varying vec3 vA, vB; flat varying vec4 vWhat;
+flat varying vec3 vA, vB; flat varying vec4 vWhat; ${LIFE_GLSL}
 ${NOISE}
 const float PAIR[ 6 ] = float[ 6 ]( 1.0, 0.0, 1.0, 1.0, 0.0, 3.0 );
 mat3 about( float a ) { float c = cos( a ), s = sin( a ); return mat3( c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c ); }
@@ -53,7 +54,7 @@ void colours() {
   if ( w.z == 1.0 && fract( w.w * 7.0 ) < 0.6 ) { vec3 c = vA; vA = vB; vB = c; } // band and blade of a house have the same hue, so most blades wear it the other way round
   // one in eight has a loose contact: calm for a while, then it wavers, slowly enough for everybody's eyes
   float ill = step( 0.875, w.w ) * smoothstep( 0.35, 0.5, sin( uTime * 0.6 + w.w * 80.0 ) ), power = mix( 1.0, 0.3 + 0.7 * smoothstep( 0.35, 0.6, flutter( uTime * 4.0 + w.w * 170.0 ) ), ill );
-  vWhat = vec4( w.y, w.z, w.w, power * ( 1.0 - 0.8 * uCalm ) );
+  vWhat = vec4( w.y, w.z, w.w, power * ( 1.0 - 0.8 * uCalm ) * woken( min( lifeAt( instanceMatrix[ 0 ].xz ).r, lifeAt( instanceMatrix[ 0 ].xz ).g ), fract( w.w * 13.7 ) ) );
 }`;
 const VERT = /* glsl */`${SHARE}
 #include <fog_pars_vertex>
@@ -195,7 +196,7 @@ export class Signs implements Layer {
 
   constructor(s: Shared) {
     const u = this.uniforms = {
-      ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uMap: { value: null as Art['texture'] | null }, uLod: { value: 3 }, uSheet: { value: new Vector2() }, uShine: { value: 0.3 }, uNeon: { value: NEON.map((c) => new Vector3(...c)) },
+      ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uLife, uMap: { value: null as Art['texture'] | null }, uLod: { value: 3 }, uSheet: { value: new Vector2() }, uShine: { value: 0.3 }, uNeon: { value: NEON.map((c) => new Vector3(...c)) },
       uPanel: { value: new Vector4() }, uDigits: { value: new Vector4() }, uRing: { value: Array.from({ length: HOLOS }, () => 0) }, uRow: { value: 0 },
     };
     this.root.userData.layer = true; s.world.add(this.root);

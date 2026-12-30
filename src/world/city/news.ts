@@ -7,6 +7,22 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.19.0', title: 'Berlin lebt wieder',
+    points: [
+      'Der Alexanderplatz ist dunkel, leer und kaputt, und alle Spieler bauen ihn zusammen wieder auf. Reparaturen, Geheimnisse, Aufträge, Arenasiege, Bewertungen und gute Ideen zählen.',
+      'Sieben Bereiche wachsen einzeln: Strom, Häuser, Bäume, Menschen, Verkehr, Plätze und Klang. Lampen gehen an, Blätter wachsen, Läden öffnen und Passanten kommen zurück.',
+      'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Jede neue Stufe läuft als Welle aus Licht über den Platz, mit einem kurzen Film.',
+      'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.',
+      'Der Stand steht im Bürgeramt unter Stadtaufbau und auf der Karte. Goldene Schraubenschlüssel zeigen, was zu reparieren ist.',
+      'Admin: Alle Stufen als Vorschau und als Film ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
+    ],
+    places: [
+      { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
+      { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
+      { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
+    ],
+  },
+  {
     version: '0.18.0', title: 'Berlin wird größer',
     points: [
       'Mausrad drücken gibt in Berlin den Mauszeiger frei und fängt ihn wieder ein.',
@@ -48,7 +64,7 @@ export const NEWS: readonly News[] = [
     ],
     places: [
       { id: 'beifahrer', x: 294, z: 283, heading: 1.6, title: 'Beifahrer', text: 'Zu zweit testen: Einer hält mit einem Auto, der andere drückt daneben E. Sitzen beide richtig, und sehen beide dasselbe?' },
-      { id: 'klang-alex', x: 2300, z: -290, heading: 2.4, title: 'Klang am Alexanderplatz', text: 'Kurz stehen bleiben und hinhören: Menge, Reklame, Sirenen, volle Musik. Ist etwas zu laut oder nervt?' },
+      { id: 'klang-alex', x: 2300, z: -290, heading: 2.4, title: 'Klang am Alexanderplatz', text: 'In jeder Stufe des Aufbaus hinhören: erst nur Regen und Wind, am Ende Menge, Reklame und volle Musik. Ist etwas zu laut oder nervt?' },
       { id: 'klang-kreuzberg', x: 2447, z: 1946, heading: 0.6, title: 'Klang in Kreuzberg', text: 'Hört man die Industrie hinter den Häusern, ohne dass sie stört?' },
       { id: 'klang-tiergarten', x: -1250, z: 520, heading: 0.6, title: 'Klang im Tiergarten', text: 'Hier soll es ruhig sein: nur Regen im Laub, Wind und leise Musik.' },
       { id: 'am-steuer', x: 300, z: 283, heading: 1.6, title: 'Am Steuer sitzen', text: 'Ein Auto anhalten, einsteigen und mit V nach innen schauen: Sitzen Hände, Füße und Blick richtig?' },
@@ -107,5 +123,5 @@ export const NEWS: readonly News[] = [
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },
   { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Kämpfe der anderen sehen und zuschauen.'], places: [] },
 ];
-/** The places of the newest update, for the map of the admin, who also gets the hidden things there. */
-export const NEW_PLACES: readonly NewPlace[] = [...NEWS[0].places, ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];
+/** The places of the updates that are described, for the map of the admin, who also gets the hidden things there. */
+export const NEW_PLACES: readonly NewPlace[] = [...NEWS.flatMap((n) => n.places), ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];

@@ -1,3 +1,4 @@
+import { LIFE_GLSL } from './LifeField';
 import { AdditiveBlending, Color, DoubleSide, type IUniform, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, ShaderMaterial } from 'three';
 import { MEMORIAL, NEON, SURF } from '../../city/format';
 import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
@@ -8,7 +9,7 @@ import { FINE, TRACE_REACH } from './StreetsTexture';
 
 /** 0: phones, without anything that costs much per pixel. 1: the mirror only shows the figures. 2: it shows the city. */
 export type Level = 0 | 1 | 2;
-export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
+export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
 
 const vec = (c: readonly number[]) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`, layer = ([l, tile]: readonly [number, number]) => `${l}.0, 1.0 / ${tile.toFixed(2)}`;
 
@@ -25,6 +26,7 @@ vec3 lawnAt( vec4 big, vec4 mid ) {
 const COMMON = (level: Level) => /* glsl */`
 #define LEVEL ${level}
 uniform mediump sampler2DArray uFine; uniform float uTime, uFloor;
+${LIFE_GLSL}
 const vec3 PINK = ${vec(NEON[0])}, CYAN = ${vec(NEON[1])}, TEAL = vec3( 0.01, 0.62, 0.5 );
 vec2 gDx, gDy;
 /** a layer of the fine picture; the slopes are handed over because this is used inside of branches */
@@ -142,7 +144,7 @@ void ground() {
   vec4 f = max( fwidth( d ), vec4( 0.004 ) );
   if ( d.b > 0.18 ) discard;
   // the streets of the old town are turned by five degrees and a half, and so are its slabs
-  vec2 r = mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * p; vec2 fr = fwidth( r ); float pix = max( fr.x, fr.y ), q = loud( p );
+  vec2 r = mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * p; vec2 fr = fwidth( r ); float pix = max( fr.x, fr.y ); vec4 life = lifeAt( p ); float q = loud( p ) * life.r * life.r;
   vec4 big = fine( p, 0.0, 1.0 / 71.0 ), mid = fine( p.yx, 0.0, 1.0 / 17.0 );
   vec3 light = glowAt( p ) + tentAt( p, uTime ) * 0.9;
   float flood = flooded( p ), road = cover( d.r, f.r ), lawn = cover( d.g + ( mid.a - 0.5 ) * 0.35, f.g ) * ( 1.0 - road ), pool = 0.0, high = 0.5;
@@ -249,6 +251,8 @@ void ground() {
     alb *= 0.8;
     #endif
     // it shines a little by itself, in waves that walk over the lawn
+    // what nobody waters is straw and dust; it comes back in patches
+    float dead = 1.0 - smoothstep( 0.0, 0.25, life.b * 1.25 - 0.5 * mid.r - 0.5 * big.b ); alb = mix( alb, mix( vec3( 0.105, 0.082, 0.045 ), vec3( 0.05, 0.043, 0.034 ), mid.g ) * ( 0.5 + 0.8 * a.b ), dead );
     float wave = 0.5 + 0.5 * sin( p.x * 0.11 + p.y * 0.07 + big.g * 9.0 - uTime * 0.5 ), tip = pow( max( smoothstep( 0.3, 1.0, a.a ), 0.0 ), 1.6 ) * ( 0.55 + 0.45 * mid.g );
     // deep in a park more of it, and flowers of light in drifts
     float park = ( 1.0 - smoothstep( -13.0, -5.0, d.r ) ), drift = smoothstep( 0.55, 0.9, mid.r * 0.6 + big.b * 0.4 );
@@ -265,6 +269,11 @@ void ground() {
   #if LEVEL > 1
   if ( pool > 0.1 && gFar < 16.0 ) gWave += ( drops( p, 0.52, 0.9 ) + drops( p.yx + 3.7, 0.37, 0.7 ) ) * 0.3 * pool * ( 1.0 - smoothstep( 7.0, 16.0, gFar ) );
   #endif
+  if ( life.a < 1.0 ) {
+    // dust, old leaves in the corners of the slabs, and a few weeds
+    float mess = 1.0 - smoothstep( 0.0, 0.3, life.a * 1.3 - 0.6 * mid.g - 0.4 * big.r ), leaf = smoothstep( 0.66, 0.8, fine( p.yx, 0.0, 1.0 / 3.1 ).b * 0.6 + mid.b * 0.5 );
+    gAlb = mix( gAlb, gAlb * 0.55 + vec3( 0.03, 0.027, 0.021 ) * ( 0.5 + mid.r ), mess * 0.8 * ( 1.0 - lawn ) ); gAlb = mix( gAlb, vec3( 0.1, 0.05, 0.018 ) * ( 0.4 + mid.g ), mess * leaf * 0.7 ); gRough = mix( gRough, 0.9, mess * 0.75 );
+  }
   gAlb *= 1.0 - 0.55 * pool; gN *= 1.0 - pool; gRough = mix( gRough, 0.012, pool );
   gEmit += gAlb * light * 1.7;
   #if LEVEL == 0

@@ -7,10 +7,11 @@ import { Community, STATUSES } from './community.js';
 import { Economy } from './economy.js';
 import { Missions, TYPES } from './missions.js';
 import { Arenas } from './arenas.js';
+import { Revival } from './revival.js';
 
 /** Credits the admin gives at once, at most. */
 const GIFT_MOST = 100_000;
-const PATHS = /^\/(?:wallet|jobs|shop|market|missions|events|community|arenas)(?:\/|$)|^\/admin\/(?:credits|ledger|reports|missions|offers|arenas)(?:\/|$)/;
+const PATHS = /^\/(?:wallet|jobs|shop|market|missions|events|community|arenas|life)(?:\/|$)|^\/admin\/(?:credits|ledger|reports|missions|offers|arenas|life)(?:\/|$)/;
 const SWEEP_MS = 60_000, MAX_PAGE = 1000;
 /** Without a line to the city: nobody is anywhere. */
 const NOBODY = { at: () => null, who: () => null, refresh: () => {} };
@@ -19,9 +20,9 @@ const NOBODY = { at: () => null, who: () => null, refresh: () => {} };
  * `town`: what the city knows. `at(profile)`: [x, z] or null; `who(profile, number)`: the profile with this number in the same city, or null;
  * `refresh(profile)`: who is hidden has changed. `profiles` null: the disk could not be used.
  */
-export function createEconomyHandler({ profiles, authed, env = process.env, now = () => Date.now(), town = NOBODY, calm, random }) {
+export function createEconomyHandler({ profiles, authed, env = process.env, now = () => Date.now(), town = NOBODY, calm, random, onLife }) {
   const { limited } = createLimiter(now);
-  const ledger = profiles && new Ledger(profiles), community = profiles && new Community(profiles), economy = profiles && new Economy(ledger), missions = profiles && new Missions(ledger, { calm, random }), arenas = profiles && new Arenas(ledger);
+  const ledger = profiles && new Ledger(profiles), community = profiles && new Community(profiles), economy = profiles && new Economy(ledger), missions = profiles && new Missions(ledger, { calm, random }), arenas = profiles && new Arenas(ledger), life = profiles && new Revival(ledger, onLife);
   if (profiles) profiles.farewell = (id) => { const t = now(); missions.farewell(id, t); ledger.close(id, t); };
 
   /** Ends what is over. Its own transaction, so that a request that is refused does not take it back. */
@@ -46,10 +47,11 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     return { target: b.id, about, content: mission ? `${mission.title}\n${mission.text}` : `${itemOf(offer.item)?.name}: ${offer.price}` };
   };
   const ACTS = {
-    '/wallet/claim': (me, b, t) => economy.claim(me.id, b, t),
+    '/wallet/claim': (me, b, t) => { const out = economy.claim(me.id, b, t); if (b.won && b.kind === 'file') life.egg(me.id, b.file, t); if (b.won && b.kind === 'arena') life.here(me.id, 'arena', t, town.at(me.id), t); return out; },
+    '/life/do': (me, b, t) => life.repair(me.id, b, town.at(me.id), t),
     '/wallet/spend': (me, b, t) => economy.spend(me.id, b.kind, t),
     '/jobs/start': (me, b, t) => economy.startJob(me.id, b.kind, t),
-    '/jobs/done': (me, b, t) => economy.finishJob(me.id, b.id, t),
+    '/jobs/done': (me, b, t) => { const out = economy.finishJob(me.id, b.id, t); life.here(me.id, 'job', b.id, town.at(me.id), t); return out; },
     '/shop/buy': (me, b, t) => economy.buy(me.id, b.item, t),
     '/shop/wear': (me, b) => economy.wear(me.id, b.kind, b.item ?? null),
     '/market/offer': (me, b, t) => economy.offer(me.id, b.item, b.price, t),
@@ -76,12 +78,19 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     '/community/unhide': (me, b) => { community.unhide(me.id, someone(me, b).id); return { hidden: community.hidden(me.id) }; },
   };
 
-  handle.ledger = ledger; handle.economy = economy; handle.missions = missions; handle.community = community;
+  handle.ledger = ledger; handle.economy = economy; handle.missions = missions; handle.community = community; handle.life = life;
   handle.ideas = (profile, most) => (economy ? economy.ideas(profile, most) : most);
   /** Whom somebody has hidden, for the city. */
   handle.hides = (profile) => community?.hides(profile) ?? new Set();
   /** `where`: [profile, x, z] of everybody with a line. Gives back [profile, message]. */
-  handle.tick = (where) => missions?.tick(where, now()) ?? [];
+  handle.tick = (where) => {
+    const t = now(), out = missions?.tick(where, t) ?? [], at = new Map(out.length ? where.map(([p, x, z]) => [p, [x, z]]) : []);
+    for (const [profile, m] of out) if (m.state === 'REWARDED') life.here(profile, 'mission', m.id, at.get(profile), t);
+    return out;
+  };
+  /** Somebody has said what they think of a place; an idea at a place was built. */
+  handle.voted = (profile, place, x, z) => life?.here(profile, 'vote', place, [x, z], now());
+  handle.built = (profile, id, x, z) => life?.here(profile, 'idea', id, [x, z], now());
   handle.close = () => clearInterval(timer);
   return handle;
 
@@ -120,6 +129,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
       if (part === 'missions' && id && req.method === 'DELETE') { ledger.tx(() => missions.takeDown(id, t)); say(); return; }
       if (part === 'offers' && id && req.method === 'DELETE') { ledger.tx(() => economy.withdraw(null, id, t)); say(); return; }
       if (part === 'arenas' && id && req.method === 'DELETE') { ledger.tx(() => arenas.free(id)); say(); return; }
+      if (at === 'PUT /admin/life') { say(life.put(b?.district, b?.points, t)); return; }
       if (at === 'PUT /admin/credits') {
         const p = typeof b?.nick === 'string' ? profiles.byNick(b.nick.slice(0, 40)) : null;
         if (!p) throw new Refused(404, 'player');
@@ -140,6 +150,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     const token = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization || '')?.[1];
     if (at === 'GET /shop' && !token) { say({ items: economy.shop() }); return; }
     if (at === 'GET /arenas' && !token) { say({ ...arenas.list(now()), mine: null }); return; }
+    if (at === 'GET /life' && !(token && profiles.byToken(token))) { say({ districts: life.state() }); return; }
     if (!token || !profiles.byToken(token)) throw new Refused(401, 'token');
     const b = req.method === 'POST' ? await readBody(req) : null, me = profiles.byToken(token), t = now();
     // the profile may have gone while the body was on its way
@@ -157,6 +168,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
       if (url === '/missions/mine') { say(missions.mine(me.id)); return; }
       if (url === '/events') { say({ now: economy.event(me.id, t), last: economy.event(me.id, t - 7 * 86_400_000) }); return; }
       if (url === '/arenas') { say({ ...arenas.list(t), mine: arenas.mine(me.id, t) }); return; }
+      if (url === '/life') { say({ districts: life.view(me.id, t) }); return; }
       if (url === '/community/hidden') { say({ hidden: community.hidden(me.id) }); return; }
       throw new Refused(404, 'unknown');
     }

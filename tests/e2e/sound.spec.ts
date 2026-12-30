@@ -92,7 +92,7 @@ test('sound: Berlin sounds like where one is, and the music opens and closes wit
   await expect.poll(async () => (await here()).loops, { timeout: 90_000 }).toEqual(expect.arrayContaining(['rain', 'traffic', 'wind'])); await expect.poll(async () => (await sound(page)).music).toBe('berlin');
   // the wide middle of the Tiergarten, a square full of people, and a workshop quarter
   await put(page, -503, 460, 0.6); await expect.poll(async () => (await here()).mood.throng, { timeout: 60_000 }).toBeLessThan(0.2);
-  await put(page, 2300, -290, 0.6); await expect.poll(async () => (await here()).loops, { timeout: 120_000 }).toContain('throng'); await expect.poll(async () => (await here()).music, { timeout: 60_000 }).toBeGreaterThan(0.7); expect((await here()).voices).toBeLessThanOrEqual(14);
+  await put(page, -170, 1040, 0.6); await expect.poll(async () => (await here()).loops, { timeout: 120_000 }).toContain('throng'); await expect.poll(async () => (await here()).music, { timeout: 60_000 }).toBeGreaterThan(0.7); expect((await here()).voices).toBeLessThanOrEqual(14);
   await put(page, 2447, 1946, 0.6); await expect.poll(async () => (await here()).loops, { timeout: 120_000 }).toContain('factory');
   // the memorial: rain and wind, and no music
   await put(page, -60, 560, 0.6); await expect.poll(async () => (await here()).loops.filter((l) => !['rain', 'wind', 'leaves', 'roof'].includes(l)), { timeout: 120_000 }).toEqual([]); await expect.poll(async () => (await sound(page)).music, { timeout: 30_000 }).toBe(null);

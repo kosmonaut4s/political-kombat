@@ -81,7 +81,7 @@ export class Props implements Layer {
 
   add(c: Chunk, key: string) {
     const { glows, light } = yardsOf(c), things = thingsOf(c), chains = chainsOf(c, things, light), p: Piece = { things, yards: [...glows, ...chains.glows], wires: new Float32Array(chains.wires), far: [] };
-    if (p.yards.length) this.s.glow.add({ ...c, city: { ...c.city!, a: { ...c.city!.a, glow: light } } });
+    if (p.yards.length) this.s.glow.add({ ...c, city: { ...c.city!, a: { ...c.city!.a, glow: light } } }, key);
     this.pieces.set(key, p); this.plain(p); this.tidy();
   }
   /** What of a chunk is seen from afar. */

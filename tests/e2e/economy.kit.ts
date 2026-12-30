@@ -48,5 +48,5 @@ export async function serve() {
     }, [PLAYER.key, JSON.stringify({ nick: me?.nick ?? '', token: me?.token ?? null, password: false, rev: 1, dirty: false, problem: null }), SETTINGS_KEY] as const);
     return errors;
   };
-  return { join, lead, close: () => server.close() as Promise<void>, wrong: () => server.economy.ledger.audit() as unknown[] };
+  return { join, lead, /** the admin says how far Alexanderplatz is */ life: (points: number[]) => server.economy.life.put('alexanderplatz', points, Date.now()), close: () => server.close() as Promise<void>, wrong: () => server.economy.ledger.audit() as unknown[] };
 }
