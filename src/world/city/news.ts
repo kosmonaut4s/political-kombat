@@ -118,5 +118,5 @@ export const NEWS: readonly News[] = [
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },
   { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Kämpfe der anderen sehen und zuschauen.'], places: [] },
 ];
-/** The places of the newest update, for the map of the admin, who also gets the hidden things there. */
-export const NEW_PLACES: readonly NewPlace[] = [...NEWS[0].places, ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];
+/** The places of the updates that are described, for the map of the admin, who also gets the hidden things there. */
+export const NEW_PLACES: readonly NewPlace[] = [...NEWS.flatMap((n) => n.places), ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];

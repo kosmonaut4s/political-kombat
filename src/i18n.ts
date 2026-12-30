@@ -2566,7 +2566,7 @@ const EN: Record<string, string> = {
   'Maus frei. Mausrad drücken oder in die Stadt klicken, und es geht weiter.': 'Mouse free. Press the wheel or click into the city to go on.',
   'Berühmte Orte': 'Famous places',
   'Arenen': 'Arenas',
-  'Neu in diesem Update': 'New in this update',
+  'Neu in Berlin': 'New in Berlin',
   'Postfach': 'Mailbox',
   'Orte': 'Places',
   'Ort suchen …': 'Find a place …',

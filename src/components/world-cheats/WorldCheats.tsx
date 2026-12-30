@@ -44,7 +44,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
       ['Berühmte Orte', onJump ? BOARDS.map((b) => ({ id: b.id, name: b.id === 'memorial' ? 'Holocaust-Mahnmal' : b.title, go: () => onJump(b.id) })) : []],
       ['Arenen', onJump ? ARENAS.map((a) => ({ id: `arena-${a.id}`, name: a.title, go: () => onJump(`arena-${a.id}`) })) : []],
       ['Dachpartys', onJump ? ROOFS.map((r) => ({ id: `dach-${r.id}`, name: r.title, go: () => onJump(`dach-${r.id}`) })) : []],
-      ['Neu in diesem Update', onGo ? NEW_PLACES.filter((p) => !hidden(p)).map((p) => ({ id: `neu-${p.id}`, name: p.title, go: () => onGo(p) })) : []],
+      ['Neu in Berlin', onGo ? NEW_PLACES.filter((p) => !hidden(p)).map((p) => ({ id: `neu-${p.id}`, name: p.title, go: () => onGo(p) })) : []],
       ['Geheimnisse', onGo ? NEW_PLACES.filter(hidden).map((p) => ({ id: p.id, name: p.title, go: () => onGo(p) })) : []],
     ], wanted = find.trim().toLowerCase(), found = groups.map(([title, all]) => [title, all.filter((p) => t(p.name).toLowerCase().includes(wanted))] as const).filter(([, all]) => all.length);
     return <>
