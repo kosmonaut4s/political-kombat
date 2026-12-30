@@ -2,6 +2,8 @@
 // how a fight ends. More people than one city holds are spread over several of them, see Cities.
 import { EGGS } from './catalog.js';
 
+import { looseOf, SKIES } from './validate.js';
+
 /** The game does not read a list with more. */
 export const MAX_CITY = 20;
 /** Cities at most: together with the people in rooms still less than the connections of the server. */
@@ -17,6 +19,8 @@ export const STREET_REACH = 220;
 export const MAX_KERB = 40, TAKE_REACH = 10;
 /** Metres from which an odd thing in the street can be set off: EGG_REACH of the game, and what somebody walks until it is heard of. Milliseconds before its end from which it may begin again: the line is not equally fast for everybody. */
 const EGG_REACH = 6, EGG_SOON = 500;
+/** The same for boats and trams: at most (the game reads no longer list), and metres from which one gets into a boat that lies at the bank, or leaves one. Kind of a tram; seconds after which the city begins anew, and after which a tram is back in its timetable (view/city/RidesPlan.ts of the game). */
+export const MAX_HULLS = 20, HULL_REACH = 30, TRAM = 2, SHIP = 5, ROUND = 3584, RETURNS = 300;
 
 export class City {
   constructor(max = MAX_CITY, name = 'B1') {
@@ -25,6 +29,7 @@ export class City {
     this.next = 1;
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
     this.eggs = new Map(); // id -> { at: when it began, n: how often it has }
+    this.hulls = new Map(); // kind and number -> { home: [kind, number], at: [x, y, z, turn] | null, by, since }; for a tram the turn is the second of the city in which it was left
   }
 
   has(playerId) { return this.all.has(playerId); }
@@ -38,11 +43,11 @@ export class City {
     return true;
   }
 
-  /** Whoever goes leaves their vehicle where they were. True in `kerb` when the others have to hear of it. */
+  /** Whoever goes leaves their vehicle where they were, a tram goes on by itself, and a boat is back in its timetable: nobody could reach it in the river. True in `kerb` and `hulls` when the others have to hear of it. */
   leave(playerId) {
     const p = this.all.get(playerId), ridden = [...this.kerb.values()].find((k) => k.by === playerId);
     if (ridden) { ridden.by = null; ridden.at = p?.at ? p.at.slice(0, 4) : null; if (!ridden.at) this.kerb.delete(ridden.home.join()); }
-    return { was: this.all.delete(playerId), kerb: !!ridden };
+    const sailed = this.board(playerId, { leave: null }); return { was: this.all.delete(playerId), kerb: !!ridden, hulls: sailed };
   }
 
   /** Somebody takes a vehicle from the kerb or leaves it. False when nothing has changed. */
@@ -51,7 +56,7 @@ export class City {
     if (!me) return false;
     if (take) {
       const key = take.join(), known = this.kerb.get(key), at = known?.at ?? (take[0] < 10 ? [take[1], 0, take[2]] : me.at); // a car comes down to whoever stops it
-      if (ridden || known?.by || !me.at || Math.hypot(me.at[0] - at[0], me.at[2] - at[2]) > TAKE_REACH) return false;
+      if (ridden || known?.by || !me.at || [...this.hulls.values()].some((h) => h.by === playerId) || Math.hypot(me.at[0] - at[0], me.at[2] - at[2]) > TAKE_REACH) return false;
       this.kerb.delete(key); this.kerb.set(key, { home: take, at: null, by: playerId });
       if (this.kerb.size > MAX_KERB) { const old = [...this.kerb].find(([, k]) => !k.by); if (old) this.kerb.delete(old[0]); }
       return true;
@@ -59,6 +64,28 @@ export class City {
     if (!ridden) return false;
     if (leave && me.at && Math.hypot(me.at[0] - leave[0], me.at[2] - leave[2]) <= TAKE_REACH * 2) { ridden.by = null; ridden.at = leave; } else this.kerb.delete(ridden.home.join());
     return true;
+  }
+  /** Somebody takes a boat or a tram or leaves it. False when nothing has changed. */
+  board(playerId, { take, leave }, now = Date.now()) {
+    const { hulls } = this, me = this.all.get(playerId), own = [...hulls.values()].find((h) => h.by === playerId); if (!me) return false;
+    if (take) {
+      const key = take.join(), known = hulls.get(key), at = take[0] === TRAM || take[0] === SHIP ? null : known?.at;
+      if (own || known?.by || !me.at || [...this.kerb.values()].some((k) => k.by === playerId) || (at && Math.hypot(me.at[0] - at[0], me.at[2] - at[2]) > HULL_REACH)) return false;
+      if (!known && hulls.size >= MAX_HULLS) { const old = [...hulls].find(([, h]) => !h.by); if (!old) return false; hulls.delete(old[0]); }
+      hulls.delete(key); hulls.set(key, { home: take, at: null, by: playerId, since: now }); return true;
+    }
+    if (!own) return false;
+    const tram = own.home[0] === TRAM || own.home[0] === SHIP, near = leave && me.at && Math.hypot(me.at[0] - leave[0], me.at[2] - leave[2]) <= HULL_REACH;
+    if (tram && me.at) Object.assign(own, { by: null, since: now, at: [...(near ? leave : me.at).slice(0, 3), Math.round((now / 10) % (ROUND * 100)) / 100] });
+    else if (near) Object.assign(own, { by: null, since: now, at: leave });
+    else hulls.delete(own.home.join());
+    return true;
+  }
+  /** That somebody has this one just now. */
+  holds(playerId, take) { return this.hulls.get(take.join())?.by === playerId; }
+  adrift(now = Date.now()) {
+    for (const [key, h] of this.hulls) if (!h.by && (h.home[0] === TRAM || h.home[0] === SHIP) && now - h.since > RETURNS * 1000) this.hulls.delete(key);
+    return { t: 'hulls', all: [...this.hulls.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) };
   }
   parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
 
@@ -76,10 +103,16 @@ export class City {
   hid(p, other) { return other.profile !== null && other !== p && p.hides.has(other.profile); }
 
   /** False for somebody who has not come in. */
-  move(playerId, at) {
+  move(playerId, at, now = Date.now()) {
     const p = this.all.get(playerId);
-    if (p) { p.at = at; p.moved = true; }
-    return !!p;
+    if (!p) return false;
+    // whoever rides something with a number of its own has to have it, or the others would see it twice
+    const loose = looseOf(at[6] ?? 0), sky = loose && SKIES[loose[0]];
+    if (loose && this.hulls.get(loose.join())?.by !== playerId) at = at.slice(0, 6);
+    // nobody flies faster than it can: what comes too early is not passed on, and the next one is measured from the same place
+    else if (sky && p.at?.[6] === at[6] && Math.hypot(at[0] - p.at[0], at[1] - p.at[1], at[2] - p.at[2]) > sky.speed * Math.min(5, (now - p.since) / 1000) + 25) return true;
+    p.at = at; p.since = now; p.moved = true;
+    return true;
   }
 
   /**
@@ -109,10 +142,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies; an older one would close the line. */
   people(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */
@@ -141,7 +174,7 @@ export class Cities {
   of(playerId) { return this.where.get(playerId) ?? null; }
   /**
    * `wish.friend`: the profile of somebody to be with, `wish.shard`: the name of a city, where somebody was before the line was lost. Neither is a promise.
-   * Whoever is in already only changes the city for a wish that can be fulfilled. Null when everything is full, otherwise { city, left: the city before, kerb }.
+   * Whoever is in already only changes the city for a wish that can be fulfilled. Null when everything is full, otherwise { city, left: the city before, kerb, hulls }.
    */
   enter(playerId, who, wish = {}) {
     const now = this.of(playerId), room = (c) => c && (c === now || c.all.size < c.max);
@@ -154,14 +187,14 @@ export class Cities {
     }
     const gone = now && now !== city ? this.leave(playerId) : null;
     city.enter(playerId, who); this.where.set(playerId, city);
-    return { city, left: gone?.city ?? null, kerb: !!gone?.kerb };
+    return { city, left: gone?.city ?? null, kerb: !!gone?.kerb, hulls: !!gone?.hulls };
   }
   leave(playerId) {
     const city = this.of(playerId);
-    if (!city) return { city: null, kerb: false };
-    const { kerb } = city.leave(playerId); this.where.delete(playerId);
+    if (!city) return { city: null, kerb: false, hulls: false };
+    const { kerb, hulls } = city.leave(playerId); this.where.delete(playerId);
     // the last one stays, and with it the vehicles that stand about
     if (!city.all.size && this.list.length > 1) this.list = this.list.filter((c) => c !== city);
-    return { city, kerb };
+    return { city, kerb, hulls };
   }
 }

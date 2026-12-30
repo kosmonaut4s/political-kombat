@@ -1,16 +1,19 @@
 import { onlineUrl } from '@/game/net/OnlineClient';
 import type { Play } from '@/game/animation/Animator';
-import { CARS, type CarRide, isCar, type Moved, type Moving, type Ride } from '../play/seat';
+import type { Boarding } from '../view/city/Rides';
+import { type Adrift, CARS, type CarRide, HULLS, type HullRide, isCar, type Moved, type Moving, type Ride, SKIES, type SkyRide } from '../play/seat';
 import { ROW, type Row, type Standing } from './Bout';
 import { parseServerMessage, PROTOCOL, type ServerMessage } from '@/game/net/protocol';
 
 /** What somebody sits on or in, by the number it has in a message. The server lets 0 to 9 through; whoever does not know a number sees somebody on foot. */
 export const RIDES = [null, 'scooter', 'bike', 'moto', 'bench', 'taxi', 'hover'] as const;
-export type Riding = typeof RIDES[number] | CarRide;
-/** A car is 10 and its kind, and 20 more for each that comes before it in the traffic: so its colours are known as well. */
-const CAR = 10, NEXT = 20;
-export const rideNumber = (ride: Riding | undefined, car = 0): number => (isCar(ride) ? CAR + CARS.indexOf(ride) + NEXT * car : RIDES.indexOf(ride ?? null));
-export const rideOf = (n: unknown): { ride: Riding; car?: number } => { if (typeof n !== 'number') return { ride: null }; const kind = n < CAR ? undefined : CARS[(n - CAR) % NEXT]; return kind ? { ride: kind, car: Math.floor((n - CAR) / NEXT) } : { ride: RIDES[n] ?? null }; };
+export type Riding = typeof RIDES[number] | CarRide | HullRide | SkyRide;
+/** What has a number of its own, in the order of the messages. */
+const LOOSE = [...HULLS, ...SKIES] as const, isLoose = (k: string | null | undefined): k is HullRide | SkyRide => (LOOSE as readonly unknown[]).includes(k);
+/** A car is 10 and its kind, and 20 more for each that comes before it in the traffic: so its colours are known as well. After the ten kinds of cars come those with a timetable, with their number there. */
+const CAR = 10, HULL = 20, NEXT = 20;
+export const rideNumber = (ride: Riding | undefined, car = 0): number => (isCar(ride) ? CAR + CARS.indexOf(ride) + NEXT * car : isLoose(ride) ? HULL + LOOSE.indexOf(ride) + NEXT * car : RIDES.indexOf(ride ?? null));
+export const rideOf = (n: unknown): { ride: Riding; car?: number } => { if (typeof n !== 'number') return { ride: null }; const k = (n - CAR) % NEXT, kind = n < CAR ? undefined : CARS[k] ?? LOOSE[k - CARS.length]; return kind ? { ride: kind, car: Math.floor((n - CAR) / NEXT) } : { ride: RIDES[n] ?? null }; };
 /** Where somebody is: metres, radians, metres a second. */
 export interface At { x: number; y: number; z: number; heading: number; speed: number; grounded: boolean; ride?: Riding; /** which car of the traffic it is */ car?: number }
 export interface Fellow { id: number; name: string; /** StoryAvatar as JSON; whoever reads it has to check it */ look: string }
@@ -23,13 +26,16 @@ export type Say = typeof SAYS[number];
 export interface Match { t: 'match'; seed: number; side: 0 | 1; /** number of the other one */ foe: number; look: string }
 /** One has got further with the mission of another player. */
 export interface Progress { t: 'mission'; id: string; state: string; seen: number[]; began?: number; time?: number }
-export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** and what they do in a fight */ acts?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number; /** the server knows profiles, and which of several cities this is */ link?: true; /** and the odd things in the street */ eggs?: true; shard?: string } | { t: 'egg'; id: string; /** milliseconds since it has begun */ ago: number; /** how often it has */ n: number } | { t: 'me'; ok: boolean } | Progress | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'act'; from: number; act: Act | null } | { t: 'bout'; from: number; now: Standing | null } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
+export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the server passes on who is in the streets */ crowd?: true; /** and what they do in a fight */ acts?: true; /** the time of the server in milliseconds, for everything that runs by itself */ now?: number; /** the server knows profiles, and which of several cities this is */ link?: true; /** and the odd things in the street */ eggs?: true; shard?: string; /** it passes on who drives a boat, a tram or something in the sky */ hulls?: true } | { t: 'hulls'; all: Adrift[]; /** what was asked for somebody else has already */ no?: true } | { t: 'egg'; id: string; /** milliseconds since it has begun */ ago: number; /** how often it has */ n: number } | { t: 'me'; ok: boolean } | Progress | { t: 'life'; from: number; x: number; z: number; all: string } | { t: 'act'; from: number; act: Act | null } | { t: 'bout'; from: number; now: Standing | null } | { t: 'kerb'; all: Moved[] } | { t: 'crowd'; from: number; x: number; z: number; all: string } | { t: 'at'; all: (At & { id: number })[] }
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
 
 /** The vehicles that stand about, by the number they have in RIDES. */
 const KERBS: readonly (Ride | null)[] = [null, 'scooter', 'bike', 'moto', null, null, 'hover', null, null, null, ...CARS];
 const cm = (v: number) => Math.round(v * 100) / 100;
 export const kerbMessage = (m: Moving): object => (m.do === 'take' ? { t: 'kerb', take: [KERBS.indexOf(m.kind), cm(m.x), cm(m.z)] } : { t: 'kerb', leave: m.at && m.at.map(cm) });
+
+/** The same for boats and trams: kind and number in the timetable. */
+export const hullMessage = (b: Boarding): object => ({ t: 'hull', ...('take' in b ? { take: [LOOSE.indexOf(b.take[0]), b.take[1]] } : { leave: b.leave && b.leave.map(cm) }) });
 
 /** While the game is being developed, the server on the same computer, also for a phone in the same network. */
 export const cityUrl = (): string => (import.meta.env.DEV ? `ws://${location.hostname}:8080` : onlineUrl());
@@ -38,11 +44,11 @@ const MOST = 20, num = (v: unknown, most: number): v is number => typeof v === '
 const word = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{0,24}$/.test(v);
 /** What the server says about the city, or null for everything else. Nothing that comes from the network is believed. */
 export function readCity(raw: unknown): CityMessage | null {
-  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown; link?: unknown; eggs?: unknown; ago?: unknown; n?: unknown; shard?: unknown; ok?: unknown; id?: unknown; state?: unknown; seen?: unknown; began?: unknown; time?: unknown } | null;
+  let m: { t?: unknown; you?: unknown; people?: unknown; all?: unknown; from?: unknown; say?: unknown; seed?: unknown; side?: unknown; foe?: unknown; look?: unknown; crowd?: unknown; acts?: unknown; act?: unknown; at?: unknown; f?: unknown; m?: unknown; s?: unknown; who?: unknown; x?: unknown; z?: unknown; now?: unknown; link?: unknown; eggs?: unknown; hulls?: unknown; no?: unknown; ago?: unknown; n?: unknown; shard?: unknown; ok?: unknown; id?: unknown; state?: unknown; seen?: unknown; began?: unknown; time?: unknown } | null;
   try { m = JSON.parse(String(raw)) as typeof m; } catch { return null; }
   if (m?.t === 'city' && id(m.you) && Array.isArray(m.people) && m.people.length <= MOST) {
     const people = m.people as Partial<Fellow>[];
-    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(m.acts === 1 ? { acts: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}), ...(m.link === 1 ? { link: true as const } : {}), ...(m.eggs === 1 ? { eggs: true as const } : {}), ...(typeof m.shard === 'string' && /^B\d{1,3}$/.test(m.shard) ? { shard: m.shard } : {}) } : null;
+    return people.every((p) => p && id(p.id) && typeof p.name === 'string' && p.name.length <= 20 && typeof p.look === 'string' && p.look.length <= 400) ? { t: 'city', you: m.you, people: people as Fellow[], ...(m.crowd === 1 ? { crowd: true as const } : {}), ...(m.acts === 1 ? { acts: true as const } : {}), ...(num(m.now, 1e15) ? { now: m.now } : {}), ...(m.link === 1 ? { link: true as const } : {}), ...(m.eggs === 1 ? { eggs: true as const } : {}), ...(m.hulls === 1 ? { hulls: true as const } : {}), ...(typeof m.shard === 'string' && /^B\d{1,3}$/.test(m.shard) ? { shard: m.shard } : {}) } : null;
   }
   if (m?.t === 'egg') return word(m.id) && num(m.ago, 60_000) && m.ago >= 0 && id(m.n) ? { t: 'egg', id: m.id, ago: m.ago, n: m.n } : null;
   if (m?.t === 'me') return { t: 'me', ok: m.ok === true };
@@ -56,6 +62,11 @@ export function readCity(raw: unknown): CityMessage | null {
     const all = m.all as number[][];
     if (!all.every((a) => Array.isArray(a) && (a.length === 3 || a.length === 7) && a.every((v) => num(v, 5000)) && KERBS[a[0]])) return null;
     return { t: 'kerb', all: all.map(([k, x, z, ...at]) => ({ kind: KERBS[k]!, x, z, at: at.length ? new Float32Array([...at, 1, 1, 0, 0.5]) : null })) };
+  }
+  if (m?.t === 'hulls' && Array.isArray(m.all) && m.all.length <= MOST) {
+    const all = m.all as number[][];
+    if (!all.every((a) => Array.isArray(a) && (a.length === 2 || a.length === 6) && a.every((v) => num(v, 5000)) && LOOSE[a[0]] && Number.isInteger(a[1]) && a[1] >= 0)) return null;
+    return { t: 'hulls', all: all.map(([k, n, ...at]) => ({ kind: LOOSE[k], n, at: at.length ? at : null })), ...(m.no === 1 ? { no: true as const } : {}) };
   }
   if (m?.t === 'crowd' || m?.t === 'life') return id(m.from) && num(m.x, 5000) && num(m.z, 5000) && typeof m.all === 'string' && m.all.length <= 900 ? { t: m.t, from: m.from, x: m.x, z: m.z, all: m.all } : null;
   if (m?.t === 'act' && id(m.from)) {

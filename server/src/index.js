@@ -136,10 +136,11 @@ export function createGameServer(options = {}) {
 
   const sendTo = (id, msg) => { const ws = sockets.get(id); if (ws) send(ws, msg); };
   function broadcastCity(city) { for (const id of city.all.keys()) sendTo(id, city.people(id)); }
+  function broadcastHulls(city) { for (const id of city.all.keys()) sendTo(id, city.adrift()); }
   function broadcastKerb(city) { for (const id of city.all.keys()) sendTo(id, city.parked()); }
   /** Who is there and where they are, for somebody who sees others than before. */
   function tellCity(id) { const city = cities.of(id), all = city.places(id); sendTo(id, city.people(id)); if (all.all.length) sendTo(id, all); }
-  function leaveCity(id) { const { city, kerb } = cities.leave(id); if (city) broadcastCity(city); if (kerb) broadcastKerb(city); }
+  function leaveCity(id) { const { city, kerb, hulls } = cities.leave(id); if (city) broadcastCity(city); if (kerb) broadcastKerb(city); if (hulls) broadcastHulls(city); }
   /** Somebody goes on without a profile, or this line is closed. */
   function unlink(playerId, state) { if (state.profile && linked.get(state.profile) === playerId) linked.delete(state.profile); state.profile = null; know(playerId, null); }
 
@@ -284,11 +285,11 @@ export function createGameServer(options = {}) {
         const r = cities.enter(playerId, { name: msg.name, look: msg.look, build: msg.build }, wish);
         if (!r) return fail({ code: 'city-full', message: 'the city is full' });
         know(playerId, state.profile);
-        if (r.left) { broadcastCity(r.left); if (r.kerb) broadcastKerb(r.left); }
+        if (r.left) { broadcastCity(r.left); if (r.kerb) broadcastKerb(r.left); if (r.hulls) broadcastHulls(r.left); }
         broadcastCity(r.city);
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
-        if (was !== r.city) { send(ws, r.city.parked()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
+        if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
         return;
       }
       case 'me': {
@@ -322,6 +323,11 @@ export function createGameServer(options = {}) {
         if (!city) return fail({ code: 'not-in-city', message: 'enter the city first' });
         // everybody in the city, since somebody can still come by; whoever was too late is told how it stands
         if (city.egg(playerId, msg.id)) for (const id of city.all.keys()) sendTo(id, city.show(msg.id)); else { const show = city.show(msg.id); if (show) send(ws, show); }
+        return;
+      }
+      case 'hull': {
+        const city = cities.of(playerId);
+        if (city?.board(playerId, msg)) broadcastHulls(city); else if (city) send(ws, { ...city.adrift(), ...(msg.take && !city.holds(playerId, msg.take) && { no: 1 }) });
         return;
       }
       case 'act':

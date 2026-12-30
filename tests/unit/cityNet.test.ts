@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AVATAR } from '@/game/characters/storyAvatar';
-import { readCity, Track } from '@/world/online/cityNet';
+import { hullMessage, rideNumber, rideOf, readCity, Track } from '@/world/online/cityNet';
 
 const at = (x: number, over = {}) => ({ x, y: 0, z: 0, heading: 0, speed: 1.5, grounded: true, ...over });
 
@@ -11,6 +11,13 @@ describe('everybody else in the city', () => {
     expect(['2', '5', '9', '"length"'].map((r) => { const m = readCity(`{"t":"at","all":[[2,1,2,3,0,1,1,${r}]]}`); return m?.t === 'at' && m.all[0].ride; })).toEqual(['bike', 'taxi', null, null]);
     expect(readCity('{"t":"egg","id":"telefon","ago":20,"n":2,"who":"x"}')).toEqual({ t: 'egg', id: 'telefon', ago: 20, n: 2 }); for (const m of ['"id":"<b>","ago":0,"n":1', '"id":"ente","ago":-1,"n":1', '"id":"ente","ago":1e9,"n":1', '"id":"ente","ago":0,"n":0', '"id":"ente"']) expect(readCity(`{"t":"egg",${m}}`), m).toBeNull();
     for (const bad of ['', 'null', '[]', '{"t":"city","you":1,"people":[null]}', '{"t":"city","you":0,"people":[]}', '{"t":"at","all":[[2,1e9,2,3,0,1,1]]}', '{"t":"at","all":[[2,null,2,3,0,1,1]]}', '{"t":"at","all":[2]}', `{"t":"at","all":${JSON.stringify(Array(21).fill([2, 1, 2, 3, 0, 1, 1]))}}`]) expect(readCity(bad), bad).toBeNull();
+  });
+  it('knows who has a boat or a tram, and which one', () => {
+    expect(readCity('{"t":"hulls","all":[[0,5],[2,1,10,1,20,99.5]],"no":1}')).toEqual({ t: 'hulls', all: [{ kind: 'boat-taxi', n: 5, at: null }, { kind: 'tram', n: 1, at: [10, 1, 20, 99.5] }], no: true });
+    for (const bad of ['[[6,5]]', '[[0,-1]]', '[[0,1.5]]', '[[0,5,1,2,3]]', '[[0,5,1,2,3,null]]', '[null]', '5']) expect(readCity(`{"t":"hulls","all":${bad}}`)).toBeNull();
+    const m = readCity(`{"t":"at","all":[[2,1,2,3,0,1,1,${20 + 20 * 5}]]}`); expect(m?.t === 'at' && m.all[0]).toMatchObject({ ride: 'boat-taxi', car: 5 });
+    for (const [kind, n] of [['sky-car', 412], ['sky-parcel', 9], ['sky-ship', 0]] as const) { expect(rideOf(rideNumber(kind, n))).toEqual({ ride: kind, car: n }); expect(hullMessage({ take: [kind, n] })).toMatchObject({ take: [3 + ['sky-car', 'sky-parcel', 'sky-ship'].indexOf(kind), n] }); }
+    expect(hullMessage({ take: ['tram', 2] })).toEqual({ t: 'hull', take: [2, 2] }); expect(hullMessage({ leave: null })).toEqual({ t: 'hull', leave: null });
   });
   it('fits into the messages of the server', () => {
     expect(JSON.stringify({ ...DEFAULT_AVATAR, name: 'ä'.repeat(22), hero: 'x'.repeat(24) }).length).toBeLessThan(400);

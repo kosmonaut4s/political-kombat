@@ -85,8 +85,15 @@ export function isValidCode(code) {
 
 /** A car out of the traffic: 10 and more is its kind; then its number and the run of the traffic, instead of a place. */
 const isCar = (take) => isInt(take[0], 10, 19) && isInt(take[1], 0, 999) && isInt(take[2], -1, 9);
-/** Where somebody in the city is: x, y, z, heading, speed, on the ground, and what they ride, if anything: below 10 from the kerb, else 10 + kind + 20 for each car before it. */
-const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 && isInt(a[6], 0, 20_009) && (a[6] < 10 || (a[6] - 10) % 20 < 10))) && a.every(Number.isFinite)
+/** Boats, trams and what flies high: their kind, and their number in the timetable of the game, where the three trams come first. */
+const isHull = (take) => take.length === 2 && isInt(take[0], 0, 5) && (take[0] === 2 ? isInt(take[1], 0, 2) : take[0] < 2 ? isInt(take[1], 3, 63) : take[0] === 5 ? take[1] === 0 : isInt(take[1], 0, 1999));
+/** What flies high over the city, by its kind (3 a hover car, 4 a drone, 5 the airship): metres a second, and how high it gets at most, with some air above the numbers of the game (play/soar.ts, play/drive.ts). */
+export const SKIES = { 3: { speed: 52, high: 180 }, 4: { speed: 27, high: 130 }, 5: { speed: 26, high: 345 } };
+/** Kind and number of what has a number of its own, out of the number of a ride; null for everything else. */
+export const looseOf = (ride) => (ride >= 20 && (ride - 10) % 20 >= 10 ? [(ride - 10) % 20 - 10, Math.floor((ride - 10) / 20)] : null);
+const fliesRight = (a) => { const s = SKIES[looseOf(a[6] ?? 0)?.[0]]; return !s || (a[1] <= s.high && a[4] <= s.speed); };
+/** Where somebody in the city is: x, y, z, heading, speed, on the ground, and what they ride, if anything: below 10 from the kerb, else 10 + kind + 20 for each car before it; kinds 10 to 15 are boats, trams and what flies high, with their number there. */
+const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 && isInt(a[6], 0, 20_009) && (a[6] < 10 || (a[6] - 10) % 20 < 10 || isHull(looseOf(a[6]) ?? []))) && fliesRight(a)) && a.every(Number.isFinite)
   && a.slice(0, 3).every((v) => Math.abs(v) <= 5000) && Math.abs(a[3]) <= 7 && a[4] >= 0 && a[4] <= 200 && (a[5] === 0 || a[5] === 1);
 export const MAX_LOOK = 400;
 /** Up to 44 people of 20 letters each, see people/share.ts of the game. The server only passes them on. */
@@ -227,6 +234,12 @@ export function validateMessage(value) {
     }
     case 'egg':
       return typeof m.id === 'string' && Object.hasOwn(EGGS, m.id) ? ok({ t: 'egg', id: m.id }) : bad('id must be one of the odd things in the street');
+    // since 0.18.0: a boat or a tram
+    case 'hull': {
+      const { take, leave } = m;
+      if (Array.isArray(take)) return isHull(take) ? ok({ t: 'hull', take }) : bad('take must be kind and number');
+      return leave === null || (Array.isArray(leave) && leave.length === 4 && leave.every(isCoordinate)) ? ok({ t: 'hull', leave }) : bad('leave must be x, y, z and turn');
+    }
     case 'crowd':
       return isCoordinate(m.x) && isCoordinate(m.z) && typeof m.all === 'string' && PEOPLE_RE.test(m.all) ? ok({ t: 'crowd', x: m.x, z: m.z, all: m.all }) : bad('crowd must be x, z and people');
     case 'at':

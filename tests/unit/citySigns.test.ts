@@ -7,7 +7,7 @@ describe('the signs in English', () => {
   /** What is written in capitals in the source, and is no name for the shader. */
   const written = FILES.flatMap((f) => [...readFileSync(`${DIR}${f}.ts`, 'utf8').matchAll(/'([^'\n]*)'/g)].map((m) => m[1]).filter((s) => /^[^a-z{}()=;<>/]*[A-ZÄÖÜ]{2}[^a-z{}=;<>]*$/.test(s) || /^[A-ZÄÖÜ][a-zäöüß]+[^{}()=;<>/]* [^{}=;<>]*$/.test(s)));
   // names of the shader, defines, and the letters of the pixel bear
-  const CODE = new Set(['HEAD', 'PAPER', 'URGENT', 'OFFICE', 'YOURS', 'SERVED', 'PATIENCE', 'SEEN', 'IDLE', 'CLAUSE', 'RULE', 'STAND', 'LONGER', 'FEE', 'TOMORROW', 'SITE', 'LATER', 'SAUSAGE', 'COST', 'RISE', 'ADVICE', 'DANCE', 'PERMIT', 'CHECK', 'SINCE', 'LOUD', 'CITY', 'WAITS', 'BOARD', 'STRIP', 'MARKS', 'DIGITS', 'BRUIN', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA', 'AUTO', 'DETAIL', 'FINE', 'PINK, CYAN', 'Das Bild der Schilder ist zu klein.', 'Barlow Condensed', 'Arial Narrow']);
+  const CODE = new Set(['HEAD', 'PAPER', 'URGENT', 'OFFICE', 'YOURS', 'SERVED', 'PATIENCE', 'SEEN', 'IDLE', 'CLAUSE', 'RULE', 'STAND', 'LONGER', 'FEE', 'TOMORROW', 'SITE', 'LATER', 'SAUSAGE', 'COST', 'RISE', 'ADVICE', 'DANCE', 'PERMIT', 'CHECK', 'SINCE', 'LOUD', 'CITY', 'WAITS', 'BOARD', 'STRIP', 'MARKS', 'DIGITS', 'YXZ', 'BRUIN', 'LOW', 'MEDIUM', 'HIGH', 'ULTRA', 'AUTO', 'DETAIL', 'FINE', 'PINK, CYAN', 'Das Bild der Schilder ist zu klein.', 'Barlow Condensed', 'Arial Narrow']);
   it('says every one of them, or keeps it German on purpose', () => {
     expect(written.length).toBeGreaterThan(300);
     expect([...new Set(written)].filter((s) => !(s in SIGNS) && !GERMAN.includes(s) && !CODE.has(s))).toEqual([]);

@@ -96,7 +96,7 @@ import { MARKS } from '@/world/plan/marks';
 import type { Phase } from '@/world/guide/Taxi';
 import { CAST } from '@/world/people/cast';
 import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
-import { isCar, type KerbRide } from '@/world/play/seat';
+import { isHull, isShut, isSky, type KerbRide } from '@/world/play/seat';
 import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
@@ -114,6 +114,7 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
 const DRIVING = 'Gas geben, lenken, bremsen: Mit Springen driftest Du, mit Rennen zündet der Turbo.';
+const FLYING = 'Mit Springen steigst Du, mit C oder B sinkst Du. Wer oben aussteigt, schwebt sanft zu Boden.', AFLOAT = 'Leinen los: Ein Boot dreht langsam und bremst noch langsamer. Aussteigen kannst Du nur am Ufer.', RAILS = 'Gas geben und bremsen, gelenkt wird von den Schienen. Mit Springen klingelst Du. Zu lange stehen geht nicht: Der Fahrplan fährt weiter.', NO_BANK = 'Hier ist kein Ufer, an dem Du stehen kannst. Fahr näher an die Mauer.';
 /** What drivers say who have to get out. */
 const BYES = ['„Nehmen Sie ihn! Der ist eh vom Steuerzahler.“', '„Endlich Feierabend. Der Schlüssel steckt im Haushaltsloch.“', '„Ich wollte sowieso auf den Nahverkehr warten. Seit März.“', '„Bitte volltanken. Mit Versprechen läuft er nicht.“', '„Das melde ich! Formular 27b, dreifach.“', '„Enteignung? Na gut, aber mit Quittung.“'];
 /** Metres to something that can be used, and what is said there. */
@@ -255,12 +256,18 @@ export function WorldScreen() {
             o.show(); challenge({ id: STREET_FOE, x: place.x, z: place.z, heading: 0, why: '', skill: o.skill }, arenaPasser(o), false, spot);
           } };
         };
+        /** What flies high above. It comes last: there is nearly always one of them over a street. */
+        const sky = () => {
+          const o = s.hail(true); if (!o) return null;
+          return { title: tr(o.kind === 'sky-ship' ? 'Vom Luftschiff hochholen lassen' : o.flies ? '{car} herunterrufen und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[o.kind]) }), use: () => { const now = s.hail(true); if (now && s.board(now)) { audio.play('whoosh'); setNote(FLYING); } } };
+        };
         /** What stands in the street: to eat, to sit on, to ride. */
         const offer = () => {
           const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
           const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) {
             const car = s.hail(); if (!car) return null;
+            if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
             return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
           }
           const { kind } = at; if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
@@ -271,8 +278,8 @@ export function WorldScreen() {
           near: () => {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
-            if (isCar(s.seated) && !s.inside) return null; // it is still coming down
-            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isCar(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.rise(); setNote(null); } };
+            if (s.coming) return null; // it is still coming down
+            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isShut(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.rise(); setNote(s.seated ? NO_BANK : null); } };
             const { rail } = s, sign = rail.aboard ? -1 : rail.sign(s.mover.x, s.mover.z);
             if (rail.aboard) return { title: tr(rail.out ? 'Doch weiterfahren' : 'Am nächsten Halt aussteigen'), use: () => { rail.out = !rail.out; } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
@@ -302,7 +309,7 @@ export function WorldScreen() {
             } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
           },
-          also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena(),
+          also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (test ? null : sky()),
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];
             if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
@@ -327,7 +334,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isCar(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -342,7 +349,7 @@ export function WorldScreen() {
           others.onMatch = ({ seed, side, look, foe }, name) => {
             // whoever has begun something else meanwhile does not come
             if (covered.current || !stage) { others.quit(); return; }
-            s.rise(); rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
+            s.rise(true); rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
             setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name, foe } });
           };
         }
@@ -370,7 +377,7 @@ export function WorldScreen() {
             hurt: () => { if (useSettings.getState().controls.vibration) navigator.vibrate?.(60); },
           }, Date.now()));
         }
-        s.onRest = () => useEnergy.getState().add(1); s.onQuiet = () => setNote('Hier ist ein Ort der Stille. Weiter geht es zu Fuß.');
+        s.onRest = () => useEnergy.getState().add(1); s.onQuiet = (above) => setNote(above ? 'Unter Dir ist ein Ort der Stille. Darüber fliegt niemand.' : 'Hier ist ein Ort der Stille. Weiter geht es zu Fuß.');
         // a page that is closed or falls over says nothing: the place is put down now and then
         if (!test) { let wait = KEEPS; s.extras.push({ update: (dt) => { if ((wait -= dt) <= 0) { wait = KEEPS; keepPlace(s.mover); } } }); }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s); if (visit) setRead({ id: 'visit', x: visit.x, y: 0, z: visit.z, title: visit.title, text: visit.text });
@@ -592,9 +599,9 @@ export function WorldScreen() {
         </div>}
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={leads} navi={navi} onOpen={openMap} />}
         {touch ? (
-          <WorldTouch world={ready} flies={flies} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
+          <WorldTouch world={ready} flies={flies || isSky(drives)} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
-          <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
+          <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => ((flies || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}

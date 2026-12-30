@@ -6,8 +6,11 @@ import { NEON } from '../../city/format';
 import { paintLook, writing } from './CarsLook';
 import { bodies } from './CarsShape';
 import { KIND } from './CarsTraffic';
+import type { SkyRide } from '../../play/seat';
+import type { Offer } from './CarsTaken';
 import { type Frame, type Shared, uStill } from './shared';
 import { NEON_GLSL } from './SkyDome';
+import { SkyTaken } from './SkyTaken';
 import { Copies, flight, FLYER, LAMP_GLSL, LYING_GLSL, SkyDrones } from './SkyDrones';
 
 type P3 = [number, number, number];
@@ -46,6 +49,10 @@ interface Flyer { path: Float32Array; length: number; speed: number; from: numbe
 
 /** Seconds before and after now that say where a drone is pushed, and how many of its places that are. */
 const PUSH = 0.8, AWAY = 8;
+/** Places for those that somebody has taken, and how much larger a drone is that carries somebody. */
+const LOOSE = 24, CARRIES = 1.75;
+/** Metres to the side from which one of them can be called down. */
+const CALLS = 32;
 const A = new Float64Array(3), B = new Float64Array(3), C = new Float64Array(3);
 /** Place number k of n on a way; k need not be a whole number. */
 function place(path: Float32Array, n: number, ring: boolean, k: number, out: Float64Array) {
@@ -55,12 +62,13 @@ function place(path: Float32Array, n: number, ring: boolean, k: number, out: Flo
 
 /** Hover cars and drones over the streets, and the red lamps on top of the towers. Close ones have a body, all of them lights. */
 export class SkyTraffic {
+  /** who has which of them */ readonly taken = new SkyTaken((n) => { const k = this.flyers[n]?.kind; return k === FLYER.car ? 'sky-car' : k === FLYER.parcel ? 'sky-parcel' : null; });
   readonly lights: Mesh; readonly bodies = new Group();
   private readonly flyers: Flyer[] = [];
   private readonly at: Float32Array; private readonly go: Float32Array; private readonly look: Float32Array;
   private readonly changed: InstancedBufferAttribute[];
   private readonly flying = new InstancedBufferGeometry(); private readonly cars: Copies; private readonly drones: SkyDrones; private readonly paint: ShaderMaterial;
-  private count = 0; private most = BODIES; private reach = NEAR;
+  private readonly first: number; private count = 0; private most = BODIES; private reach = NEAR;
 
   constructor(d: Disposer, s: Shared, private readonly beacons: P3[]) {
     const { uniforms } = s, { uTime, uCalm } = uniforms, rng = new Rng(1237), flyers: { f: Flyer; look: number[] }[] = [];
@@ -77,13 +85,13 @@ export class SkyTraffic {
     // mixed, so that a level with fewer of them simply takes the first ones
     for (let i = flyers.length - 1; i > 0; i--) { const k = rng.int(i + 1); [flyers[i], flyers[k]] = [flyers[k], flyers[i]]; }
     this.flyers = flyers.map((f) => f.f);
-    const b = beacons.length, n = b + flyers.length;
+    const b = this.first = beacons.length + LOOSE, n = b + flyers.length;
     this.at = new Float32Array(n * 4); this.go = new Float32Array(n * 4);
-    this.look = new Float32Array([...beacons.flatMap(() => [FLYER.beacon, 1, 5, rng.next()]), ...flyers.flatMap((f) => f.look)]);
+    this.look = new Float32Array([...beacons.flatMap(() => [FLYER.beacon, 1, 5, rng.next()]), ...new Float32Array(LOOSE * 4), ...flyers.flatMap((f) => f.look)]);
     for (const [i, p] of beacons.entries()) { this.at.set([...p, 1], i * 4); this.go[i * 4 + 2] = 1; }
     const list = [this.at, this.go, this.look].map((a) => new InstancedBufferAttribute(a, 4)); d.add(this.flying);
     for (const [k, name] of ['aAt', 'aGo', 'aLook'].entries()) this.flying.setAttribute(name, list[k].setUsage(DynamicDrawUsage));
-    this.changed = list.slice(0, 2);
+    this.changed = list;
 
     // the same body and paint as in the streets below
     const [{ shape }, ...rest] = bodies(); for (const o of rest) o.shape.dispose();
@@ -147,15 +155,23 @@ export class SkyTraffic {
 
   quality(q: QualityProfile) {
     this.count = Math.round(this.flyers.length * Math.min(1, q.density)); this.most = Math.round(BODIES * Math.min(1, q.density));
-    this.flying.instanceCount = this.beacons.length + this.count; this.drones.quality(q);
+    this.flying.instanceCount = this.first + this.count; this.drones.quality(q);
     if (q.detail === 'DETAIL' in this.paint.defines) return;
     this.paint.defines = q.detail ? { DETAIL: 1 } : {}; this.paint.needsUpdate = true;
   }
 
   update({ time, x: px, y: py, z: pz, lens }: Frame) {
-    const { flyers, at, go, look, cars, drones, count, most, reach } = this, b = this.beacons.length, { x: ex, y: ey, z: ez } = lens.position;
-    let near = 0;
+    const { flyers, at, go, look, cars, drones, count, most, reach, first: b, taken } = this, { x: ex, y: ey, z: ez } = lens.position;
+    let near = 0, l = 0;
+    for (const v of taken.all()) {
+      if (v.kind === 'sky-ship' || l >= LOOSE) continue; const i = this.beacons.length + l++, o = i * 4, own = (b + v.n) * 4, car = v.kind === 'sky-car', { x, y, z, yaw, pitch, bank } = v, c = Math.cos(pitch), far = Math.hypot(x - ex, y - ey, z - ez); look.set(look.subarray(own, own + 4), o);
+      // it grows with the last metres down to whoever sits on it then
+      if (!car) look[o + 1] *= CARRIES; at.set([x, y + (car ? 0.6 : 0.62), z, 1], o); go.set([Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c, car ? 0 : bank], o);
+      if (car && near < most && far < NEAR) this.body(near++, o, x, y, z, yaw, pitch, bank, Math.min(1, (NEAR - far) / LAST), v.burn); else if (!car) drones.offer(i, far);
+    }
+    for (; l < LOOSE; l++) at[(this.beacons.length + l) * 4 + 3] = 0;
     for (let i = 0; i < count; i++) {
+      if (taken.gone(i)) { at[(b + i) * 4 + 3] = 0; continue; }
       const f = flyers[i], { path, length, speed, from, side, ring, rise, kind } = f, o = (b + i) * 4, n = path.length / 3 - 1, s = (((from + speed * time) % length) + length) % length, k = (s / length) * n;
       if (kind) { this.fly(f, i, k, time, o); at[o + 3] = ring ? 1 : Math.min(1, s / 20, (length - s) / 20); drones.offer(b + i, Math.hypot(at[o] - ex, at[o + 1] - ey, at[o + 2] - ez)); continue; }
       const j = Math.min(n - 1, Math.floor(k)) * 3, m = Math.min(j + 3, n * 3 - 3), t = k - j / 3, dir = Math.sign(speed);
@@ -169,16 +185,31 @@ export class SkyTraffic {
       if (near < most && far < reach) {
         // into the bend, by what the next two pieces of the way turn
         const q = Math.min(m + 3, n * 3 - 3), a = length / n, bx = path[m + 3] - path[m], bz = path[m + 5] - path[m + 2], bend = (bx * (path[j + 5] - path[j + 2]) - bz * (path[j + 3] - path[j])) * (1 - t) + ((path[q + 3] - path[q]) * bz - (path[q + 5] - path[q + 2]) * bx) * t;
-        const { data } = cars, c = near++ * 16, seed = look[o + 3], taxi = seed < 0.22, paint = PAINT[taxi ? 0 : 1 + Math.floor(seed * 4.99)], neon = NEON[taxi ? 3 : look[o + 2]];
-        data[c] = x; data[c + 1] = y - 0.6; data[c + 2] = z; data[c + 3] = Math.atan2(dx, dz); data[c + 4] = Math.asin(dy); data[c + 5] = MathUtils.clamp((dir * bend * speed * speed) / (a * a * a * 9.81), -0.5, 0.5) + Math.sin(time * 0.8 + i) * 0.02;
-        data[c + 6] = there * Math.min(1, (reach - far) / LAST); data[c + 7] = seed; data[c + 11] = taxi ? KIND.taxi : KIND.sedan; data[c + 15] = 2.15;
-        for (let h = 0; h < 3; h++) { data[c + 8 + h] = paint[h]; data[c + 12 + h] = neon[h] * 0.17; }
+        this.body(near++, o, x, y - 0.6, z, Math.atan2(dx, dz), Math.asin(dy), MathUtils.clamp((dir * bend * speed * speed) / (a * a * a * 9.81), -0.5, 0.5) + Math.sin(time * 0.8 + i) * 0.02, there * Math.min(1, (reach - far) / LAST), 0);
       }
     }
     cars.show(near); drones.send(at, go, look, px, py, pz);
     // in a crowd the circle gets smaller before the places run out, so that nobody comes out of nothing
     this.reach = Math.max(LAST, Math.min(NEAR, reach + (near > most * 0.92 ? -4 : near < most * 0.8 ? 1 : 0)));
     for (const a of this.changed) a.needsUpdate = true;
+  }
+
+  private body(k: number, o: number, x: number, y: number, z: number, yaw: number, pitch: number, bank: number, there: number, burn: number) {
+    const { cars: { data }, look } = this, c = k * 16, seed = look[o + 3], taxi = seed < 0.22, paint = PAINT[taxi ? 0 : 1 + Math.floor(seed * 4.99)], neon = NEON[taxi ? 3 : look[o + 2]];
+    data[c] = x; data[c + 1] = y; data[c + 2] = z; data[c + 3] = yaw; data[c + 4] = pitch; data[c + 5] = bank; data[c + 6] = there; data[c + 7] = seed; data[c + 11] = taxi ? KIND.taxi : KIND.sedan; data[c + 15] = 2.15;
+    for (let h = 0; h < 3; h++) { data[c + 8 + h] = paint[h]; data[c + 12 + h] = neon[h] * 0.17 * (1 + 1.3 * burn); }
+  }
+  /** The nearest one that somebody can get into: one that stands there, or one that can be called down. `pace`: metres a second. */
+  nearest(x: number, z: number): Offer<SkyRide> | null {
+    let best: Offer<SkyRide> | null = null, least = 4.5; const { at, go, taken, first: b, flyers } = this, base = { solid: 1, brake: 0, turn: 0, burn: 0 };
+    for (const v of taken.all()) { const d = Math.hypot(v.x - x, v.z - z); if (v !== taken.own && !taken.lent.has(v) && d < least) { least = d; best = { ...base, kind: v.kind, car: v.n, x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: 0, bank: 0, flies: false }; } }
+    if (best) return best; least = CALLS;
+    for (let i = 0; i < this.count; i++) {
+      const { kind } = flyers[i], o = (b + i) * 4; if (kind > FLYER.parcel || at[o + 3] < 1) continue;
+      const d = Math.hypot(at[o] - x, at[o + 2] - z); if (d >= least) continue; least = d;
+      best = { ...base, kind: kind === FLYER.car ? 'sky-car' : 'sky-parcel', car: i, x: at[o], y: at[o + 1] - 0.6, z: at[o + 2], yaw: Math.atan2(go[o], go[o + 2]), pitch: 0, bank: 0, flies: true };
+    }
+    return best;
   }
 
   /** Where a drone is and how it lies in the air. It leans to where it is pushed: forwards when it speeds up, back when it brakes, into every bend. The wind and small corrections come on top. */

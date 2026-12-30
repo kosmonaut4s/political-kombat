@@ -42,8 +42,10 @@ const NONE = 0, ROAD = 1, WALK = 2, HOUSE = 3;
 /** Metres around the memorial in which nobody drives; and the Gate with Pariser Platz, which belong to those who walk. */
 export const KEEP = 60;
 const GATE = { x0: -102, z0: 215, x1: 60, z1: 370 };
-/** The only road without a line of its own in the survey: past the Chancellery, x and z in turn. */
-const EXTRA = [[-452, -215, -451, -190, -455, -140, -456, -90, -454, -65]];
+/** What the survey has no line of its own for, x and z in turn: the road past the Chancellery, */
+const EXTRA = [[-452, -215, -451, -190, -455, -140, -456, -90, -454, -65],
+  // and the mouth of Rahel-Hirsch-Straße, the way along the forecourt of the Hauptbahnhof: in the survey just too long to belong to the crossing, so it is given in two halves
+  [-723, -381.9, -713, -391.2], [-713, -391.2, -702.8, -400.5]];
 export const toMemorial = (x: number, z: number): number => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
 const closed = (x: number, z: number) => toMemorial(x, z) < KEEP + 4 || (x > GATE.x0 && x < GATE.x1 && z > GATE.z0 && z < GATE.z1);
 

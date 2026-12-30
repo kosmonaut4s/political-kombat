@@ -35,6 +35,9 @@
 * **Schneller geladen:** Die Weltstücke sind ein gutes Drittel kleiner gepackt
 * **Geheimnisse:** Zwanzig versteckte Dinge in allen Vierteln, von der Telefonzelle mit Warteschleife bis zum Kanal, der wieder da ist, wenn man den Stöpsel zieht. Kein Pfeil führt hin. Rätsel, Funde und eine Belohnung für jedes ganze Viertel stehen im Bürgeramt unter Geheimnisse. Wer eins auslöst, zeigt es allen in der Nähe
 * **Sechs neue Aufträge:** Dienstwagenrallye durch acht Tore, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche mit Rätseln
+* **Boote und Straßenbahn fahren:** Am Ufer E drücken, dann legt das nächste Wassertaxi oder Polizeiboot an. Boote antworten langsam, treiben weiter und passen unter jede Brücke; ausgestiegen wird nur am Ufer. Die Straßenbahn fährt man von vorn: Gas, Bremse, Klingel. Alle Spieler sehen, wer fährt, und niemand bekommt dasselbe Fahrzeug zweimal
+* **Selbst fliegen:** Schwebewagen und Paketdrohnen hoch über den Straßen kommen auf E herunter, das Luftschiff holt einen im Tiergarten in seinem Lichtstrahl hoch. Steigen mit der Leertaste, sinken mit C, am Controller A und B, auf dem Handy eigene Knöpfe. Jede Art fliegt sich anders, prallt an Häusern ab und bleibt über Gedenkorten weg. Alle Spieler sehen Fahrzeug, Höhe und wer fliegt
+* **Spree bis zum Stadtrand:** Die Boote fahren jetzt auch im Westen bis hinter Schloss Bellevue und auf dem Landwehrkanal, und südlich vom Hauptbahnhof fahren Autos
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
 
 ## 0.17.0 – 29. Dezember 2026
