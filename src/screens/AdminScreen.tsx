@@ -95,9 +95,9 @@ export function AdminScreen() {
             <div className="sticky top-0 z-10 bg-ink/95 py-2" data-testid="admin-head">
               <div className="seg" role="tablist" aria-label={t('Bereich')}>{PARTS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={part === id} aria-pressed={part === id} data-testid={`admin-tab-${id}`} onClick={() => setPart(id)}>{t(name)}{id === 'feedback' && items ? ` (${items.length})` : ''}{id === 'settings' && unsaved ? ' •' : ''}</button>)}</div>
               <div className="mt-2 flex flex-wrap items-center gap-3">
-                <button type="button" className="btn" onClick={() => void load(token)}>{t('Aktualisieren')}</button>
-                <button type="button" className="btn" onClick={() => void nav('/berlin')}>{t('Nach Berlin')}</button>
-                <button type="button" className="btn" onClick={() => { sessionStorage.removeItem('pk-admin'); setToken(''); setMsg(''); setDraft({}); setReplies({}); }}>{t('Abmelden')}</button>
+                <div className="seg"><button type="button" onClick={() => void load(token)}>{t('Aktualisieren')}</button>
+                <button type="button" onClick={() => void nav('/berlin')}>{t('Nach Berlin')}</button>
+                <button type="button" onClick={() => { sessionStorage.removeItem('pk-admin'); setToken(''); setMsg(''); setDraft({}); setReplies({}); }}>{t('Abmelden')}</button></div>
                 <p className="min-w-0 flex-1" role="status">{msg || (unsaved ? t('Nicht gespeicherte Einstellungen.') : '')}</p>
               </div>
               {lost(status) && <p className="mt-3 border-l-2 border-signal pl-3 text-signal" role="alert">{t(status?.storage === 'failed' ? 'Der Datenträger des Servers ist voll oder nicht beschreibbar. Was seitdem geändert wurde, geht beim nächsten Neustart verloren.' : 'Der Server hat keinen Speicherordner (DATA_DIR). Nachrichten, Antworten und Einstellungen gehen beim nächsten Neustart verloren.')}</p>}
@@ -111,7 +111,7 @@ export function AdminScreen() {
                   <p className="mt-2">{t('Besucher (je Tag einmal gezählt)')}: {t('Heute')} <b>{stats.uniqueToday ?? 0}</b> · {t('7 Tage')} <b>{stats.unique7d ?? 0}</b> · {t('Insgesamt')} <b>{stats.uniqueVisitors ?? 0}</b></p>
                   <p className="mt-2">{t('Kämpfe')}: <b>{stats.fights}</b> · {t('Online-Räume')}: <b>{stats.onlineRooms}</b> · {t('Gefällt mir')}: <b>{stats.likes ?? 0}</b></p>
                   {topFighters.length > 0 && <p className="mt-2">{t('Beliebteste Figuren')}: {topFighters.map(([id, n]) => `${id} (${n})`).join(', ')}</p>}
-                  {days.length > 0 && <div className="scroll mt-3 overflow-x-auto"><table className="w-full text-left tabular-nums"><thead><tr className="label text-mute">{['Tag', 'Besuche', 'Besucher', 'Kämpfe', 'Online-Räume'].map((h) => <th key={h} className="pr-4 pb-1 font-normal">{t(h)}</th>)}</tr></thead><tbody>{days.map(([d, v]) => <tr key={d} className="border-t border-edge">{[d, v.visits, v.uniqueVisitors ?? 0, v.fights, v.onlineRooms].map((x, n) => <td key={n} className="py-1 pr-4">{x}</td>)}</tr>)}</tbody></table></div>}
+                  {days.length > 0 && <div className="scroll mt-3 overflow-x-auto"><table className="w-full text-left tabular-nums"><thead><tr className="label text-mute">{['Tag', 'Besuche', 'Besucher', 'Kämpfe', 'Online-Räume'].map((h) => <th key={h} className="pr-4 pb-1 font-normal">{t(h)}</th>)}</tr></thead><tbody>{days.map(([d, v]) => <tr key={d} className="border-t border-edge">{[d, v.visits, v.uniqueVisitors ?? 0, v.fights, v.onlineRooms].map((x, n) => <td key={n} className="py-1 pr-4 whitespace-nowrap">{x}</td>)}</tr>)}</tbody></table></div>}
                 </>
               ) : <p className="mt-2 text-mute">{t('Noch keine Statistik.')}</p>}
               {status && <p className="mt-3 text-sm text-mute">{t('Spielversion')} {__APP_VERSION__} · Server {status.serverVersion} · {t('Online-Räume')}: {status.rooms} · Feedback: {status.feedback} ({status.feedbackNew} {t('Neu')}) · Uptime {Math.floor(status.uptimeSeconds / 60)} min</p>}
