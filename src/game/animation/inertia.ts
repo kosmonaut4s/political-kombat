@@ -71,7 +71,8 @@ export class Inertia {
         off[i] = (off[i] + b * n) * e; vel[i] = (vel[i] - w * b * n) * e;
         left = Math.max(left, Math.abs(off[i]) * (isAngle(i) ? 0.01 : 1));
       }
-      if (left < 5e-4) this.busy = false;
+      // one picture that was no number would otherwise stay in here for good
+      if (!(left >= 5e-4)) { this.busy = false; if (left !== left) { off.fill(0); vel.fill(0); } }
     }
     const now = this.tmp;
     for (let i = 0; i < POSE_SIZE; i++) now[i] = target[i] + (this.busy ? off[i] : 0);
