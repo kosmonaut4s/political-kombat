@@ -318,16 +318,16 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         if (!test) {
-          s.extras.push(eggs = new Eggs(s.view.world, s.ground, () => s.camera.yaw, () => useSettings.getState().graphics.quality !== 'LOW'));
+          s.extras.push(eggs = new Eggs(s.view.world, s.ground, () => s.camera.yaw, () => useSettings.getState().graphics.quality !== 'LOW', () => s.time, () => fellows?.places ?? []));
+          eggs.onStart = (id) => fellows?.egg(id);
           eggs.onDone = ({ id, text }) => {
             const { found, mark } = useGuide.getState(); if (found.includes(id)) { setNote(text); return; }
-            // known at once, so that nobody is paid twice; what could not be paid today can be found again
             mark({ found: [...found, id] }); audio.play('combo');
-            void claim('file', true, id).then(({ n, why, later }) => { const { found: all, mark } = useGuide.getState(); if (later) mark({ found: all.filter((f) => f !== id) }); setNote(`${tr(text)} ${why ? tr(why) : tr('Geheimnis {n} von {all}. +{d} Credits', { n: EGGS.filter((e) => all.includes(e.id)).length, all: EGGS.length, d: n })}`); });
+            void claim('file', true, id).then(({ n, why }) => { const { found: all } = useGuide.getState(); setNote(`${tr(text)} ${why ? tr(why) : tr('Geheimnis {n} von {all}. +{d} Credits', { n: EGGS.filter((e) => all.includes(e.id)).length, all: EGGS.length, d: n })}`); });
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isCar(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isCar(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ask, type ArenaList, type Reply, wrong } from '@/services/economy';
+import { type ArenaList, readArenas, type Reply, wrong } from '@/services/economy';
 import { read, send, useEconomy } from './economy';
 
 /** Who owns which arena, as the server says. null: it has not answered, and then every arena is free to fight in. */
@@ -8,7 +8,7 @@ let asked = 0;
 /** Also without a profile: then without what belongs to oneself. */
 export async function loadArenas(): Promise<void> {
   // before the account is open a token must not be used: the first question opens it from the save, which has to arrive before that
-  const n = ++asked, r = await (useEconomy.getState().live ? read<ArenaList>('/arenas') : ask<ArenaList>('GET', '/arenas', ''));
+  const n = ++asked, r = await (useEconomy.getState().live ? read<ArenaList>('/arenas') : readArenas());
   if (n === asked) useArenas.setState({ list: r.ok && Array.isArray(r.value.arenas) ? r.value : null });
 }
 const act = async (path: string, arena: string): Promise<Reply<{ until: number }>> => { const r = await send<{ until: number }>(path, { arena, price: useArenas.getState().list?.price }); await loadArenas(); return r; };

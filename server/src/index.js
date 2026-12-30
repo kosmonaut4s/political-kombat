@@ -288,7 +288,7 @@ export function createGameServer(options = {}) {
         broadcastCity(r.city);
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
-        if (was !== r.city) send(ws, r.city.parked());
+        if (was !== r.city) { send(ws, r.city.parked()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
         return;
       }
       case 'me': {
@@ -315,6 +315,13 @@ export function createGameServer(options = {}) {
         // whoever was too late is told as well, how it really is
         const city = cities.of(playerId);
         if (city?.park(playerId, msg)) broadcastKerb(city); else if (city) send(ws, city.parked());
+        return;
+      }
+      case 'egg': {
+        const city = cities.of(playerId);
+        if (!city) return fail({ code: 'not-in-city', message: 'enter the city first' });
+        // everybody in the city, since somebody can still come by; whoever was too late is told how it stands
+        if (city.egg(playerId, msg.id)) for (const id of city.all.keys()) sendTo(id, city.show(msg.id)); else { const show = city.show(msg.id); if (show) send(ws, show); }
         return;
       }
       case 'act':

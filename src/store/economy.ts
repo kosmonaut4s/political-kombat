@@ -10,18 +10,20 @@ import { useWallet } from './wallet';
 /**
  * Credits, things and missions on the server. As long as it answers (`live`) its balance is the only one, and it stands in `useWallet` like the local number
  * of somebody who plays without a profile or without a line. What is earned while it does not answer counts in this browser only and is never handed in later;
- * only what was on its way when the line broke is sent again, with the same key.
+ * only what was on its way when the line broke is sent again, with the same key. A find is there once and waits as long as it takes until the server has written it down.
  */
 const KEY = 'political-kombat/economy/1';
 /** Days the server knows a key, and how many claims wait at most. */
-const KEPT = 7 * 86_400_000, MOST = 40;
+const KEPT = 7 * 86_400_000, MOST = 80;
 /** Milliseconds until a server that has not answered is asked again; while it answers it is asked every fourth time. */
 const LOOK = 30_000;
 interface Waiting { path: string; body: Record<string, unknown>; key: string; at: number }
+/** The server pays for it once, whatever the key. */
+const isFind = (body: Record<string, unknown>) => body.kind === 'file';
 interface Kept { nick: string; /** the server has an account, so the save does not have to arrive first any more */ opened: boolean; owned: string[]; queue: Waiting[] }
 export function sanitizeEconomy(raw: unknown, now = Date.now()): Kept {
   const r = asObject(raw), words = (v: unknown) => (Array.isArray(v) ? v.filter((e): e is string => typeof e === 'string' && /^[a-z-]{3,40}$/.test(e)).slice(0, 200) : []);
-  const queue = (Array.isArray(r.queue) ? r.queue : []).map(asObject).flatMap((q): Waiting[] => { const at = asNumber(q.at, 0, 0, now); return (q.path === '/wallet/claim' || q.path === '/jobs/done') && typeof q.key === 'string' && /^[\w-]{8,64}$/.test(q.key) && now - at < KEPT ? [{ path: q.path, body: asObject(q.body), key: q.key, at }] : []; });
+  const queue = (Array.isArray(r.queue) ? r.queue : []).map(asObject).flatMap((q): Waiting[] => { const at = asNumber(q.at, 0, 0, now); return (q.path === '/wallet/claim' || q.path === '/jobs/done') && typeof q.key === 'string' && /^[\w-]{8,64}$/.test(q.key) && (now - at < KEPT || isFind(asObject(q.body))) ? [{ path: q.path, body: asObject(q.body), key: q.key, at }] : []; });
   return { nick: typeof r.nick === 'string' ? r.nick : '', opened: r.opened === true, owned: words(r.owned), queue: queue.slice(-MOST) };
 }
 
@@ -86,12 +88,16 @@ export const read = <T,>(path: string): Promise<Reply<T>> => { const token = tok
 
 /** What waits goes first. False when nobody answers. */
 async function flush(token: string): Promise<boolean> {
+  let full = false;
   for (const w of get().queue) {
-    if (Date.now() - w.at < KEPT) {
+    if (full && isFind(w.body)) continue;
+    if (Date.now() - w.at < KEPT || isFind(w.body)) {
       const r = await act(w.path, token, w.body, w.key, []);
       if (tokenNow() !== token) return false;
       if (!r.ok && r.error === 'away') return false;
       // wins may not come faster than one can fight
+      // nothing more today: a find stays until there is
+      if (!r.ok && r.error === 'day' && isFind(w.body)) { full = true; continue; }
       if (!r.ok && (r.error === 'soon' || r.error === 'rate')) { soon(Math.max(1000, r.wait ?? LOOK)); return true; }
     }
     set((s) => ({ queue: s.queue.filter((e) => e.key !== w.key) }));
@@ -140,7 +146,12 @@ export type Claim = 'fight' | 'boss' | 'rival' | 'player' | 'provoked' | 'offere
 /** What has really moved, and what there is to say about it. */
 export interface Moved { n: number; why: string; /** nothing was moved now, but it can be asked for again */ later?: boolean }
 const LATER = 'Der Server antwortet nicht. Das wird nachgereicht, sobald er wieder da ist.';
+const SLOW = 'Die Verwaltung zahlt später, spätestens morgen.';
 const unpaid = (r: Refusal): Moved => ({ n: 0, why: r.error === 'away' ? LATER : wrong(r), ...((r.error === 'soon' || r.error === 'day') && { later: true }) });
+/** Finds the server has not written down yet are handed in one after the other, see `flush`. */
+function handIn(files: readonly string[]) {
+  set(({ queue }) => ({ queue: [...queue, ...files.filter((file) => !queue.some((w) => isFind(w.body) && w.body.file === file)).map((file) => ({ path: '/wallet/claim', body: { kind: 'file', won: true, file }, key: newKey(), at: Date.now() }))].slice(-MOST) }));
+}
 function local(kind: Claim, won: boolean): number {
   const w = useWallet.getState();
   if (kind === 'provoked' || kind === 'offered' || kind === 'attacked' || kind === 'arena') return w.settle(kind, false, won ? 0 : 1);
@@ -151,8 +162,12 @@ function local(kind: Claim, won: boolean): number {
 /** After a fight that is won or lost, or for a found file. A draw is nothing to report. */
 export async function claim(kind: Claim, won: boolean, file?: string): Promise<Moved> {
   if (!get().live) return { n: local(kind, won), why: '' };
-  const r = await send<{ moved: number }>('/wallet/claim', { kind, won, ...(file && { file }) }, true);
-  return r.ok ? { n: r.value.moved, why: '' } : unpaid(r);
+  // the reward of a district is asked for again by whoever wants it, everything else goes again by itself
+  const r = await send<{ moved: number }>('/wallet/claim', { kind, won, ...(file && { file }) }, kind !== 'set');
+  if (r.ok) return { n: r.value.moved, why: '' };
+  if (kind === 'set') { if (r.missing) { handIn(r.missing); afresh(); } return { n: 0, why: wrong(r), ...(r.error !== 'again' && { later: true }) }; }
+  if (kind === 'file' && file && ['soon', 'day', 'rate'].includes(r.error)) { handIn([file]); if (r.wait) soon(r.wait); return { n: 0, why: SLOW }; }
+  return unpaid(r);
 }
 /** Pays for something: empty when it is paid, otherwise what to say. What was bought comes only after that. */
 export async function pay(kind: 'tip' | 'tour' | 'rival' | 'file' | 'energy' | 'taxi' | 'vending' | 'stall', price: number): Promise<string> {

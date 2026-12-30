@@ -9,6 +9,7 @@ describe('everybody else in the city', () => {
     expect(readCity('{"t":"city","you":1,"people":[{"id":1,"name":"A","look":"{}"}]}')).toEqual({ t: 'city', you: 1, people: [{ id: 1, name: 'A', look: '{}' }] });
     expect(readCity('{"t":"at","all":[[2,1,2,3,0,1,1]]}')).toEqual({ t: 'at', all: [{ id: 2, x: 1, y: 2, z: 3, heading: 0, speed: 1, grounded: true, ride: null }] });
     expect(['2', '5', '9', '"length"'].map((r) => { const m = readCity(`{"t":"at","all":[[2,1,2,3,0,1,1,${r}]]}`); return m?.t === 'at' && m.all[0].ride; })).toEqual(['bike', 'taxi', null, null]);
+    expect(readCity('{"t":"egg","id":"telefon","ago":20,"n":2,"who":"x"}')).toEqual({ t: 'egg', id: 'telefon', ago: 20, n: 2 }); for (const m of ['"id":"<b>","ago":0,"n":1', '"id":"ente","ago":-1,"n":1', '"id":"ente","ago":1e9,"n":1', '"id":"ente","ago":0,"n":0', '"id":"ente"']) expect(readCity(`{"t":"egg",${m}}`), m).toBeNull();
     for (const bad of ['', 'null', '[]', '{"t":"city","you":1,"people":[null]}', '{"t":"city","you":0,"people":[]}', '{"t":"at","all":[[2,1e9,2,3,0,1,1]]}', '{"t":"at","all":[[2,null,2,3,0,1,1]]}', '{"t":"at","all":[2]}', `{"t":"at","all":${JSON.stringify(Array(21).fill([2, 1, 2, 3, 0, 1, 1]))}}`]) expect(readCity(bad), bad).toBeNull();
   });
   it('fits into the messages of the server', () => {

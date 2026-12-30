@@ -84,6 +84,20 @@ describe('credits on the server', () => {
   it('says in a friendly way that there is nothing more today', async () => {
     await refresh(); answer = () => [429, { error: 'day' }]; expect(await claim('fight', true)).toEqual({ n: 0, why: WRONG.day, later: true }); expect(useEconomy.getState()).toMatchObject({ live: true, queue: [] });
   });
+  it('a find that is refused waits until the server takes it, one after the other, and is not asked for twice', async () => {
+    await refresh(); let error = 'day'; const files = () => sent.filter((s) => s.path === '/wallet/claim').map((s) => s.body.file); answer = (s) => (s.path === '/wallet/claim' ? (error ? [429, { error, ...(error === 'soon' && { wait: 5000 }) }] : [200, { moved: 30, wallet: wallet(530) }]) : usual(s));
+    expect(await claim('file', true, 'ente')).toEqual({ n: 0, why: 'Die Verwaltung zahlt später, spätestens morgen.' }); await claim('file', true, 'uhr'); expect(useEconomy.getState().queue.map((q) => q.body.file)).toEqual(['ente', 'uhr']);
+    sent = []; await refresh(); expect(files()).toEqual(['ente']); expect(useEconomy.getState().queue).toHaveLength(2); // full: asked once
+    error = 'soon'; sent = []; await refresh(); expect(files()).toEqual(['ente']); error = ''; sent = []; await vi.advanceTimersByTimeAsync(5000); expect(files()).toEqual(['ente', 'uhr']); expect(useEconomy.getState().queue).toEqual([]);
+    // a find has no end, a fight has
+    const old = (body: object) => ({ path: '/wallet/claim', body, key: newKey(), at: 5 }); expect(sanitizeEconomy({ queue: [old({ kind: 'file', file: 'ente' }), old({ kind: 'fight' })] }).queue).toHaveLength(1);
+  });
+  it('the reward of a district: what the server has not heard of is handed in, and it can be asked for again', async () => {
+    await refresh(); let known = false; const all: unknown[] = []; answer = (s) => { if (s.path !== '/wallet/claim') return usual(s); if (s.body.kind === 'file') { all.push(s.body.file); known = all.length > 1; return [200, { moved: 30, wallet: wallet(530) }]; } return known ? [200, { moved: 100, wallet: wallet(660) }] : [409, { error: 'missing', missing: ['ente', 'uhr'] }]; };
+    expect(await claim('set', true, 'satz-ost')).toEqual({ n: 0, why: WRONG.missing, later: true }); await vi.advanceTimersByTimeAsync(100); expect(all).toEqual(['ente', 'uhr']); expect(await claim('set', true, 'satz-ost')).toEqual({ n: 100, why: '' });
+    answer = (s) => (s.path === '/wallet/claim' ? [409, { error: 'again' }] : usual(s)); expect((await claim('set', true, 'satz-ost')).later).toBeUndefined();
+    answer = () => null; expect(await patient(claim('set', true, 'satz-ost'))).toMatchObject({ why: WRONG.away, later: true }); expect(useEconomy.getState().queue).toEqual([]);
+  });
   it('a job is begun and ended there', async () => {
     await refresh(); sent = []; answer = (s) => (s.path === '/jobs/start' ? [200, { id: 'j1', until: 1 }] : [200, { moved: 30, wallet: wallet(530) }]);
     expect(await startJob('race').done()).toEqual({ n: 30, why: '' }); expect(sent.map((s) => [s.path, s.body.kind ?? s.body.id])).toEqual([['/jobs/start', 'race'], ['/jobs/done', 'j1']]);

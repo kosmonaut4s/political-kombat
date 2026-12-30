@@ -27,7 +27,7 @@
 * **Navigation:** Auf der großen Karte einen Ort, einen Gegner, den laufenden Auftrag oder irgendeinen Punkt wählen und die Route starten. Sie folgt den echten Straßen, steht auf Karte und Minikarte, sagt die nächste Abbiegung an, legt Lichtpfeile auf die Straße und rechnet neu, wenn man anders läuft. An Gedenkorten leuchtet nichts
 * **Berlin im Norden und Westen:** Rund 70 % mehr Stadt: Hauptbahnhof, Charité, Spandauer Vorstadt mit Hackeschen Höfen und Neuer Synagoge, Rosa-Luxemburg-Platz mit Volksbühne, dazu der ganze Tiergarten mit Siegessäule, Schloss Bellevue, Haus der Kulturen der Welt, Botschaftsviertel und Lützowplatz. Alles mit echten Grundrissen und Höhen. An Synagogen, Friedhöfen, Kirchen und Gedenkorten bleibt es ruhig
 * **Schneller geladen:** Die Weltstücke sind ein gutes Drittel kleiner gepackt
-* **Geheimnisse:** Zwanzig versteckte Dinge in allen Vierteln, von der Telefonzelle mit Warteschleife bis zum Kanal, der wieder da ist, wenn man den Stöpsel zieht. Kein Pfeil führt hin. Rätsel, Funde und eine Belohnung für jedes ganze Viertel stehen im Bürgeramt unter Geheimnisse
+* **Geheimnisse:** Zwanzig versteckte Dinge in allen Vierteln, von der Telefonzelle mit Warteschleife bis zum Kanal, der wieder da ist, wenn man den Stöpsel zieht. Kein Pfeil führt hin. Rätsel, Funde und eine Belohnung für jedes ganze Viertel stehen im Bürgeramt unter Geheimnisse. Wer eins auslöst, zeigt es allen in der Nähe
 * **Sechs neue Aufträge:** Dienstwagenrallye durch acht Tore, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche mit Rätseln
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
 

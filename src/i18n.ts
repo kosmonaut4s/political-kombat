@@ -2554,4 +2554,13 @@ const EN: Record<string, string> = {
   'Acht Höfe hintereinander. Wer den ersten findet, hat noch sieben vor sich.': 'Eight courtyards in a row. Whoever finds the first has seven to go.',
   'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.': 'Secrets: twenty odd things that can do something stand all over the city. Listen, look, try them. Riddles and rewards are at the citizens office under Secrets.',
   'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.': 'Six new jobs: company car rally, drift test, taxi licence with wilful passengers, photo evidence, suspicious drone and treasure trail.',
+  'Das Amt trägt Deine Funde aus diesem Viertel erst noch ein. Das dauert eine halbe Minute, an vollen Tagen bis morgen. Versuch es dann noch einmal.': 'The office still has to write down your finds in this district. That takes half a minute, on busy days until tomorrow. Try again then.',
+  'Die Verwaltung zahlt später, spätestens morgen.': 'The office pays later, tomorrow at the latest.',
+  'Arenen mit Besitzer': 'Arenas with an owner',
+  'Gerade gehört keine Arena jemandem.': 'Nobody owns an arena right now.',
+  'nicht mehr geschützt seit {time}': 'no longer protected since {time}',
+  'geschützt bis {time}': 'protected until {time}',
+  'Freigeben': 'Set free',
+  'Wirklich freigeben': 'Really set free',
+  'Die Arena ist wieder frei. Zurückgezahlt wird nichts.': 'The arena is free again. Nothing is paid back.',
 };

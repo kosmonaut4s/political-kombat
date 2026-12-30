@@ -26,7 +26,7 @@ const ADMIN = 'e2e-admin';
 /** Whether a login is that of the admin is a question for the server as well. Nothing else is answered here: an answer that a test has prepared before the game opens would not be heard any more. */
 const server = (page: Page) => page.route('http://localhost:8080/admin/status', (r) => r.fulfill({ json: r.request().headers().authorization === `Bearer ${ADMIN}` ? { ok: true } : {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }));
 /** A server without credits of its own: the number in the browser counts, as for whoever plays offline. A test with a real server puts it on the line afterwards. */
-const economy = (page: Page) => page.route(/^http:\/\/localhost:8080\/(wallet|shop|jobs|market|missions|events|community|admin\/(reports|ledger))/, (r) => r.fulfill({ json: { ok: false, error: 'unknown' }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } }));
+const economy = (page: Page) => page.route(/^http:\/\/localhost:8080\/(wallet|shop|jobs|market|missions|events|community|arenas|admin\/(reports|ledger))/, (r) => r.fulfill({ json: { ok: false, error: 'unknown' }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } }));
 /** Somebody whose browser remembers a login; with any other `token` than that of the admin it is not worth anything. */
 export const login = (page: Page, token = ADMIN) => page.addInitScript((t) => sessionStorage.setItem('pk-admin', t), token);
 /** The fights that the game reports to its server, from now on. */
