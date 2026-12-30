@@ -1,7 +1,7 @@
 # Economy and community: the server side
 
 Credits ("PK Coins"), shop, inventory, market, missions, progress, weekly event, reports, hiding and several cities. For whoever writes the client.
-Code: `server/src/catalog.js` (all numbers and names), `ledger.js`, `economy.js`, `missions.js`, `community.js`, `economyApi.js` (HTTP), `city.js` and `index.js` (socket).
+Code: `server/src/catalog.js` (all numbers and names), `ledger.js`, `economy.js`, `missions.js`, `community.js`, `arenas.js`, `economyApi.js` (HTTP), `city.js` and `index.js` (socket).
 Credits have no value in money and cannot be bought or paid out.
 
 ## Run it
@@ -16,7 +16,7 @@ Node 22.13 or newer. With `DATA_DIR` everything lies in `profiles.db`, next to t
 
 ## Rules for every request
 
-- `Authorization: Bearer <token of the profile>`. Only `GET /shop` also answers without one. Without a profile there is no economy.
+- `Authorization: Bearer <token of the profile>`. Only `GET /shop` and `GET /arenas` also answer without one. Without a profile there is no economy.
 - Every `POST` has a JSON body with a **`key`**: 8 to 64 characters `A-Z a-z 0-9 _ -`, a new one (`crypto.randomUUID()`) for every action. When the line fails, send **the same body with the same key** again: it is done once, and the answer comes again with `"again": true`. Keys are kept for 7 days. The same key with another body is `409 key`. A refused request has changed nothing and may be repeated with the same key.
 - Every answer to a `POST` has `wallet` (as in `GET /wallet`, without `reputation`), always the present state. Never add up credits in the client.
 - Success is `200 { "ok": true, … }`, a refusal `{ "ok": false, "error": "<word>", … }`. Unknown fields are ignored. Times are milliseconds since 1970, days and weeks go by UTC.
@@ -28,9 +28,9 @@ Node 22.13 or newer. With `DATA_DIR` everything lies in `profiles.db`, next to t
 | 401 | `token`, `login` | no valid profile / admin login |
 | 402 | `poor` | not enough credits |
 | 402 | `gift` | enough credits, but a part was a gift of the start and cannot go to other players |
-| 403 | `level` (+ `level`), `own`, `bound`, `part`, `origin` | not allowed |
+| 403 | `level` (+ `level`), `own`, `not-yours`, `bound`, `part`, `origin` | not allowed |
 | 404 | `item`, `offer`, `mission`, `job`, `player`, `target`, `part`, `week`, `unknown` | not there (any more); also what hiding keeps apart |
-| 409 | `key`, `owned`, `again`, `many`, `full`, `state` (+ `state`), `price`, `goal`, `not-in-city` | does not fit what is |
+| 409 | `key`, `owned`, `again`, `many`, `full`, `state` (+ `state`), `price`, `goal`, `not-in-city`, `taken`, `one-arena`, `early` | does not fit what is |
 | 410 | `late` | the time is over |
 | 413 | – | body over 16 kB |
 | 429 | `rate`, `soon` (+ `wait` in ms), `day`, `pair` | too many, too soon, limit of the day, limit between the same two |
@@ -51,7 +51,7 @@ The **first request of a profile** opens the account: `save.wallet.credits` of t
 `gift` is the part that came from the start. It pays for everything of the game (shop, robots) and is used up first there, but not for other players (market, rewards of missions). `credits - gift` can go to others. `next`: XP for the next level.
 
 `GET /wallet/history?before=<id>`: `{ "list": [{ "id": 12, "at": …, "amount": -80, "kind": "shop", "ref": "farbe-beamtenbeige", "xp": 0 }], "next": 5 }`, 50 at a time, `next` null at the end.
-Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `shop`, `market`, `fee`, `escrow`, `mission`, `refund`, `takedown`, `event`, `closed`.
+Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `shop`, `market`, `fee`, `escrow`, `mission`, `refund`, `takedown`, `event`, `lease`, `arena`, `entry`, `closed`.
 
 `POST /wallet/claim` `{ "key": "…", "kind": "boss", "won": true }` → `{ "moved": 30, "wallet": {…} }`
 
@@ -144,6 +144,21 @@ What happens to the reward:
 
 Limits: three missions at a time, 20 paid a day, and three deals (missions paid and things sold, both directions) a day between the same two profiles.
 
+## Arenas
+
+All numbers are in `ARENA`, all ids in `ARENAS` (`catalog.js`), the same as in `src/world/city/arenas.ts`.
+
+`GET /arenas` → `{ "price": 800, "days": 7, "early": 2, "fee": 10, "share": 8, "each": 3, "cap": 240, "level": 2, "arenas": [{ "id", "name", "owner": "Anna" | null, "until": … | null, "open": false }], "mine": { "id", "since", "until", "extend": false, "today": 24, "total": 80, "visitsToday": 5, "visits": 12 } | null }`. `open`: whoever pays gets it.
+
+| Request | Body | |
+| ------- | ---- | - |
+| `POST /arenas/buy` | `arena`, `price` (what the buyer has seen) | from level 2; the price goes to the bank. For 7 days nobody can take it (`taken`), after that it stays with the owner until somebody else buys it. One each (`one-arena`); one whose week is over is given up for the new one |
+| `POST /arenas/extend` | `arena`, `price` | the owner, in the last 2 days or later (`early`): 7 more days for the same price |
+| `POST /arenas/enter` | `arena`, `fee` (what the visitor has seen, 0 when it was free) | once before every fight → `{ "moved": -10 }`. Free without an owner and for the owner. `409 price`: somebody has bought it meanwhile, nothing is paid |
+
+Of the fee of 10 the owner gets 8, the rest goes to `fees`. The owner gets nothing (and the whole fee goes to `fees`) from the fourth visit of the same visitor on one day, above 240 credits a day, and from a visitor who has not got 10 credits that were earned: the gift of the start is not for other players. Income and visits are counted from the ledger.
+When the profile of the owner goes, the arena is free at once. `DELETE /admin/arenas/<id>` takes it back without paying anything.
+
 ## Progress
 
 XP come only with movements in the ledger: as many as the credits of a win, a job (30) or the event (100), and 40 for a paid mission. Level = 1 + √(XP / 100), rounded down, at most 50. Buying and trading bring none. Reputation is that of a maker: everybody who has rated counts once, with the average of their ratings.
@@ -170,6 +185,7 @@ With the token of `/admin/login`. These need no `key`: a second time changes not
 | `GET /admin/reports` | up to 500, new ones first; `content` is what was there when it was reported, `same` how many have reported it |
 | `PUT /admin/reports/<id>` | `{ "status": "new" \| "doing" \| "done", "note": "…" }` |
 | `DELETE /admin/missions/<id>`, `DELETE /admin/offers/<id>` | takes it down, credits and thing go back |
+| `DELETE /admin/arenas/<id>` | the arena is free again, nothing is paid back |
 | `GET /admin/ledger?nick=&before=` | account and history of a player |
 | `GET /admin/ledger` | `{ "wrong": [] }`: compares every account with the ledger; anything in it is a mistake of the server |
 
@@ -191,6 +207,7 @@ Additions to the protocol in `server/README.md`. An older game sends and needs n
 **Not certain:**
 - **Fights** run in the browser. The server cannot see who has won; `claim` is the word of the player. So are found files and that a city job was really done (only the time is checked). The limits above say how much that can bring, no more. No ranking of skill should be built on it.
 - **Places** come from the browser as well. The server follows them itself and wants the time the way takes at 50 m/s, but a changed browser can say it walks where nobody walks. It then needs as long as somebody who really goes.
+- **Entry to an arena**: that somebody has fought there is the word of the browser. Whoever says it pays more than the owner gets, so no credits come out of it; they can be passed on to a friend that way, 24 a day at most for each visitor.
 - **`fight` missions**: only the presence at the place is seen. The rest is the word of two people, hence small rewards, a decision within a day and the rating.
 - **Several profiles of one person** cannot be told apart from several people. The gift of the start, bound things, the level, the limits of prices and those between two profiles keep small what that brings.
 - The text check is a list of words. It does not replace reports.

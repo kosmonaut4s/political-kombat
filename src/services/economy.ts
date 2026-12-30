@@ -16,6 +16,10 @@ export interface Mission {
   points?: Point[]; area?: Point & { r: number }; seconds?: number; wins?: number; winners?: number; note?: string; mine: boolean; part?: Part; people?: { nick: string; state: string; until: number; time: number | null }[];
 }
 export interface Week { week: string; from: number; until: number; id: string; name: string; goal: number; done: number; mine: number; least: number; pay: number; taken: boolean; board: { nick: string; you: boolean; jobs: number; missions: number; points: number }[] }
+/** `open`: whoever pays gets it. */
+export interface Arena { id: string; name: string; owner: string | null; until: number | null; open: boolean }
+export interface MyArena { id: string; since: number; until: number; /** may be paid again now */ extend: boolean; today: number; total: number; visitsToday: number; visits: number }
+export interface ArenaList { price: number; days: number; early: number; fee: number; /** what the owner gets of `fee` */ share: number; each: number; /** most the owner gets on one day */ cap: number; level: number; arenas: Arena[]; mine: MyArena | null }
 export type Reason = 'insult' | 'harassment' | 'spam' | 'cheating' | 'other';
 export type ReportStatus = 'new' | 'doing' | 'done';
 export interface Report { id: string; what: 'player' | 'mission' | 'offer'; target: string; about: string; content: string; reason: Reason; text: string; at: number; status: ReportStatus; note: string; reporter: string | null; same: number }
@@ -55,6 +59,7 @@ export const WRONG: Readonly<Record<string, string>> = {
   owned: 'Das hast Du schon.', again: 'Das hast Du schon erledigt.', many: 'Mehr auf einmal geht nicht. Schließ erst etwas ab.', full: 'Alle Plätze sind vergeben.', state: 'Das geht in diesem Stand nicht mehr.',
   price: 'Der Preis passt nicht: {least} bis {most} Credits sind erlaubt.', changed: 'Der Preis hat sich geändert. Sieh noch einmal hin.', goal: 'Das Ziel ist noch nicht erreicht.', 'not-in-city': 'Dafür musst Du online in Berlin unterwegs sein.', late: 'Die Zeit ist um.',
   rate: 'Zu viel auf einmal. Versuch es später noch einmal.', soon: 'Das ging schneller als die Verwaltung. Dafür gab es nichts.', day: 'Für heute ist der Topf leer. Morgen geht es weiter.', pair: 'Mit diesem Spieler ist für heute genug gehandelt.', self: 'Das bist Du selbst.',
+  taken: 'Zu spät: Die Arena gehört gerade jemand anderem.', 'one-arena': 'Du hast schon eine Arena. Mehr als eine gibt es nicht.', 'not-yours': 'Diese Arena gehört Dir nicht mehr.', early: 'Verlängern geht in den letzten zwei Tagen.',
   title: 'Der Titel braucht 3 bis 60 Buchstaben, ohne Links und ohne Beleidigungen.', text: 'Der Text darf höchstens 400 Zeichen haben, ohne Links und ohne Beleidigungen.', points: 'Es fehlen Orte, oder es sind zu viele.', apart: 'Zwei Orte liegen zu nah beieinander. 30 Meter müssen es sein.', calm: 'Ein Ort liegt an einem Denkmal oder einer Kirche. Dort bleibt es ruhig.', 'too-fast': 'Der Weg ist zu lang für die Zeit. Gib mehr Zeit oder setz die Orte näher.',
   slots: 'Die Zahl der Plätze passt nicht.', reward: 'Die Belohnung passt nicht.', minutes: 'Die Minuten passen nicht.', days: 'Die Zahl der Tage passt nicht.', winners: 'Es muss weniger Gewinner als Plätze geben.', seconds: 'Das Zeitlimit passt nicht.', wins: 'Die Zahl der Siege passt nicht.',
 };
