@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, inflateRawSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
-import { CALM, KIND, LAMP, LEVEL, MEMORIAL, NEON, pack, PROP, SIGN, SURF, TREE, WIDE } from '../../src/world/city/format.ts';
+import { CALM, GLOW, KIND, LAMP, LEVEL, MEMORIAL, NEON, pack, PROP, SIGN, SURF, toStill, TREE, WIDE } from '../../src/world/city/format.ts';
 import { DECK, railNear } from '../../src/world/city/hochbahn.ts';
 import { doorsteps, kept, level as flatten } from './level.mjs';
 import { stelae } from './memorial.mjs';
@@ -19,14 +19,14 @@ const EDGE = 60; // metres around the area that are looked at as well
 /** `node tools/world/build.mjs <folder>` writes there instead, to look at the result before anybody plays on it. `AREA=x0,z0,x1,z1` makes another area than ours, see picture.mjs. */
 const out = process.argv[2] ? `${resolve(process.argv[2])}/` : fileURLToPath(new URL('../../public/assets/world/', import.meta.url));
 if (own && !process.argv[2]) throw new Error('AREA nur zusammen mit einem Ordner: was gespielt wird, bleibt unser Gebiet'); // the game knows only ours
-/** Instead of these there is a model of our own: the Brandenburg Gate with its two houses and their colonnades. */
-const REPLACED = new Set(['DEBE01YYK0001xqy', 'DEBE01YYK0000APP', 'DEBE01YYK00008CG', 'DEBE01YYK0001xjG', 'DEBE01YYK0001yVz']);
+/** Instead of these there is a model of our own: the Brandenburg Gate with its two houses and their colonnades, and the Victory Column, which was measured with 25 m. */
+const REPLACED = new Set(['DEBE01YYK0001xqy', 'DEBE01YYK0000APP', 'DEBE01YYK00008CG', 'DEBE01YYK0001xjG', 'DEBE01YYK0001yVz', 'DEBE01YYK0002POy']);
 /** The field of the memorial is in the data as one low plate, on which the stelae stand; in reality its ground sinks. */
 const FIELD = 'DEBE00YYGu00005X';
 /** Hotel Adlon was measured with half of its height: edge of the roof and its top, metres above the ground, and how far the slope between them goes back. */
 const ADLON = { id: 'DEBE01YYK00006ot', eaves: 22, top: 27, back: 3.2 };
 const toMemorial = (x, z) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
-const QUIET = /botschaft|ministerium|bundes|landtag|abgeordnetenhaus|bundesrat|\bdom\b|kirche|kathedrale|gedenk|denkmal|synagoge|vertretung|wache|museum|konzerthaus|zeughaus|universität zu|staatsoper|komische oper|staatsbibliothek/i;
+const QUIET = /botschaft|ministerium|bundes|landtag|abgeordnetenhaus|bundesrat|\bdom\b|kirche|kathedrale|gedenk|denkmal|ehrenmal|synagog|jüdisch|blindenwerkstatt|kapelle|schloß|vertretung|wache|museum|konzerthaus|zeughaus|universität zu|staatsoper|komische oper|staatsbibliothek/i;
 /** Houses whose middle lies behind the border, but which everybody sees from inside: the cathedral, the Humboldt Forum and the school beside it. */
 const BEYOND = new Set(['DEBE01YYK000000D', 'DEBE01AL5N30002e', 'DEBE01YYK000060j']);
 /** Metres: how high the Spree stands, and where the bed of all water is measured from. Fixed, so that the pieces that are there keep their names when the city grows. */
@@ -286,6 +286,7 @@ every.forEach(building);
   for (const s of wanted.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))) {
     const half = s.type === SIGN.blade ? 0.8 : s.wide / 2, o = at(s.x, s.z), big = s.type === SIGN.wall || s.type === SIGN.holo;
     if (!o || [-0.8, 0, 0.8].some((t) => whole.at(built, s.x + s.nz * half * t + s.nx * 1.3, s.z - s.nx * half * t + s.nz * 1.3))) continue;
+    if (toStill(s.x, s.z) < 4) continue; // nothing glows at a memorial, a graveyard or a church
     if (taken.some((t) => { const d = Math.hypot(t.x - s.x, t.z - s.z); return (big && t.big && d < (t.type === s.type ? 42 : 24)) || (d < half + t.half + 0.5 && Math.abs(t.y - s.y) < (t.tall + s.tall) / 2 + 0.3); })) continue;
     taken.push({ ...s, half, big }); const [p, r] = s.type === SIGN.wall ? [2.2, 17] : s.type === SIGN.holo ? [1.5, 13] : [0.9, 6];
     o.signs.put(cm(s.x - o.cx * CHUNK), cm(s.y), cm(s.z - o.cz * CHUNK), s.turn, cm(s.wide), cm(s.tall), s.type, s.slot, s.hue); lights.push({ x: s.x + s.nx * s.off, z: s.z + s.nz * s.off, c: NEON[s.hue], p, r });
@@ -304,7 +305,7 @@ for (const l of lines('bj_sitzbank')) { const a = l[0], b = l.at(-1); prop((a[0]
 /** Banks and the edges of bridges: a wall down to the water (or a hand's breadth of a deck), and a railing. What stops somebody there is higher than what is seen, because a jump and a step together reach 1.4 m. */
 mkdirSync(out, { recursive: true });
 const manifest = { format: 1, made: new Date().toISOString().slice(0, 10), licence: 'dl-de/zero-2-0', source: 'Geoportal Berlin', chunks: {} };
-const store = (name, info, arrays) => { const z = gzipSync(pack(info, arrays), { level: 9 }), file = `${name}.${createHash('sha256').update(z).digest('hex').slice(0, 8)}.bin`; writeFileSync(out + file, z); return [file, z.length]; };
+const store = (name, info, arrays, steps) => { const z = gzipSync(pack(info, arrays, steps), { level: 9 }), file = `${name}.${createHash('sha256').update(z).digest('hex').slice(0, 8)}.bin`; writeFileSync(out + file, z); return [file, z.length]; };
 const pictures = await draw([...chunks.values()].map(({ cx, cz }) => [cx, cz]), lights);
 told('Bodenbilder');
 let bytes = 0, railings = 0;
@@ -319,7 +320,7 @@ for (const c of chunks.values()) {
   const vertices = c.pos.a.length / 3, [file, size] = store(`${cx}_${cz}`, { cx, cz, water }, {
     heights, surf, glow, pos: c.pos.done(), u: c.u.done(), b: c.b.done(), n: c.n.done(), idx: vertices > 65535 ? Uint32Array.from(c.idx) : Uint16Array.from(c.idx), kind: c.kind.done(), code: c.code.done(), base: c.base.done(), top: c.top.done(), seed: c.seed.done(),
     ring: c.ring.done(), ringEnd: c.ringEnd.done(), solidBase: c.solidBase.done(), solidTop: c.solidTop.done(), solidKind: c.solidKind.done(), trees: c.trees.done(), lamps: c.lamps.done(), props: c.props.done(), signs: c.signs.done(), skirts: c.skirts.done(),
-  });
+  }, { heights: [n], surf: [SURF], glow: [GLOW, 1], idx: [3], ring: [2], ringEnd: [1], skirts: [8] });
   manifest.chunks[`${cx}_${cz}`] = file; bytes += size; c.size = size; c.triangles = c.idx.length / 3;
 }
 { // the same houses as plain blocks for the horizon, tenths of a metre, one piece after the other
@@ -335,7 +336,7 @@ for (const c of chunks.values()) {
     }
     parts[key] = [start, idx.length - start];
   }
-  const [file, size] = store('far', { parts }, { pos: pos.done(), seed: seed.done(), kind: kind.done(), foot: foot.done(), idx: Uint32Array.from(idx) }); manifest.far = file; bytes += size; told(`Horizont: ${idx.length / 3} Dreiecke, ${(size / 1024).toFixed(0)} KB`);
+  const [file, size] = store('far', { parts }, { pos: pos.done(), seed: seed.done(), kind: kind.done(), foot: foot.done(), idx: Uint32Array.from(idx) }, { pos: [3], idx: [3] }); manifest.far = file; bytes += size; told(`Horizont: ${idx.length / 3} Dreiecke, ${(size / 1024).toFixed(0)} KB`);
 }
 { // the plan for both maps: outlines in tenths of a metre, layer after layer in the order in which they are painted, holes the other way round so that areas may overlap, and the streets with their names
   const pts = new List(Int16Array), rings = new List(Uint32Array), shapes = new List(Uint32Array), high = new List(Uint8Array), kinds = new List(Uint8Array), parts = {}, streets = {}, tenth = (v) => Math.round(v * 10);
@@ -344,7 +345,7 @@ for (const c of chunks.values()) {
   for (const [name, list] of Object.entries({ green: park, water: river, walk: [...walk, ...strips], road: street })) { const from = shapes.a.length; for (const p of list) if (p[0].some(inside)) put(p, 0.3); parts[name] = [from, shapes.a.length]; }
   parts.house = [shapes.a.length, 0]; for (const { rings: r, high: h, kind } of plan) if (put(r, kind === KIND.memorial ? 0.05 : 0.4)) { high.put(Math.max(0, Math.min(255, Math.round(h)))); kinds.put(kind); } parts.house[1] = shapes.a.length;
   for (const { geometry: g, properties: { strassenname: name } } of features('c_strassenabschnitte')) if (g && name && !TUNNEL.test(name) && !/^(Zufahrt|Verbindungsweg|Ostumfahrung)/.test(name)) for (const c of g.type === 'LineString' ? [g.coordinates] : g.coordinates) { const l = local(c); if (l.some(inside)) (streets[name] ??= []).push(simple(l, 0.5).flat().map((v) => Math.round(v * 10) / 10)); }
-  const [file, size] = store('map', { area: AREA, parts, streets }, { pts: pts.done(), rings: rings.done(), shapes: shapes.done(), high: high.done(), kinds: kinds.done() }); manifest.map = file; bytes += size; told(`Karte: ${shapes.a.length} Flächen, ${pts.a.length / 2} Punkte, ${Object.keys(streets).length} Straßen, ${(size / 1024).toFixed(0)} KB`);
+  const [file, size] = store('map', { area: AREA, parts, streets }, { pts: pts.done(), rings: rings.done(), shapes: shapes.done(), high: high.done(), kinds: kinds.done() }, { pts: [2], rings: [1], shapes: [1] }); manifest.map = file; bytes += size; told(`Karte: ${shapes.a.length} Flächen, ${pts.a.length / 2} Punkte, ${Object.keys(streets).length} Straßen, ${(size / 1024).toFixed(0)} KB`);
 }
 writeFileSync(`${out}manifest.json`, `${JSON.stringify(manifest, null, 1)}\n`);
 for (const f of readdirSync(out)) if (f.endsWith('.bin') && f !== manifest.far && f !== manifest.map && !Object.values(manifest.chunks).includes(f)) rmSync(out + f);

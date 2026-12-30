@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { translate } from '@/i18n';
-import { unpack } from '@/world/city/format';
+import { AREA, unpack } from '@/world/city/format';
 import type { Plan } from '@/world/city/source';
+import { CHUNK, chunkOf } from '@/world/core/chunk';
 import { MARKS } from '@/world/plan/marks';
 import { join, type Label, place, readNames } from '@/world/plan/names';
 import { approach, atRim, limit, roundLength, type Sight, toScreen, toWorld, zoomAt } from '@/world/plan/sight';
@@ -12,8 +13,16 @@ import { Whereabouts } from '@/world/plan/Whereabouts';
 import { RIVALS } from '@/world/fight/rivalList';
 import { BOARDS } from '@/world/city/places';
 
-const DIR = 'public/assets/world/', { map } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { map: string };
-const plan = unpack(new Uint8Array(gunzipSync(readFileSync(DIR + map))).buffer).info as unknown as Omit<Plan, 'a'>, area = plan.area;
+const DIR = 'public/assets/world/', { map, chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { map: string; chunks: Record<string, string> };
+const whole = unpack(new Uint8Array(gunzipSync(readFileSync(DIR + map))).buffer), plan = { ...(whole.info as object), a: whole.arrays } as unknown as Plan, area = plan.area;
+
+it('covers every piece of the city: whoever makes Berlin larger gets both maps larger as well', () => {
+  const at = Object.keys(chunks).map((k) => k.split('_').map(Number)), xs = at.map((c) => c[0]), zs = at.map((c) => c[1]);
+  expect({ x0: Math.min(...xs) * CHUNK, z0: Math.min(...zs) * CHUNK, x1: (Math.max(...xs) + 1) * CHUNK, z1: (Math.max(...zs) + 1) * CHUNK }).toEqual(area); expect(area).toEqual(AREA);
+  // and it is drawn there, not only framed: every piece has something on the map
+  const { pts, high } = plan.a, seen = new Set<string>(); for (let i = 0; i < pts.length; i += 2) seen.add(`${chunkOf(pts[i] / 10)}_${chunkOf(pts[i + 1] / 10)}`); expect(high.length).toBeGreaterThan(30_000);
+  expect(Object.keys(chunks).filter((k) => !seen.has(k))).toEqual([]);
+});
 
 describe('the street somebody is in', () => {
   const cross = () => new Whereabouts({ Lang: [[-200, 0, 200, 0]], Quer: [[0, -200, 0, 200]] });
@@ -87,7 +96,7 @@ it('has every famous place inside the plan, in English too, and the memorials wi
     expect(m.x > area.x0 && m.x < area.x1 && m.z > area.z0 && m.z < area.z1, m.id).toBe(true);
     expect(translate(m.text, 'en'), m.id).not.toBe(m.text); expect(m.icon).toMatch(/^M/);
   }
-  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial', 'bebelplatz', 'wache', 'topographie', 'anhalter', 'juedisches-museum']);
+  expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial', 'bebelplatz', 'wache', 'topographie', 'anhalter', 'juedisches-museum', 'synagoge', 'grosse-hamburger', 'widerstand']);
 });
 
 describe('the opponents on the large map', () => {

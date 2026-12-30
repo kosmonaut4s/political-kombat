@@ -123,8 +123,9 @@ describe('assets', () => {
     expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(27);
-    // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another; four more of our own (0.18.0) take 0.9
-    expect(size(files.filter(carAsset))).toBeLessThan(4.7);
+    // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another; four more of our own (0.18.0) take 0.9;
+    // where every tree and lamp of the larger city stands (0.18.0) takes 0.2, fetched as 0.15 once somebody is in the city
+    expect(size(files.filter(carAsset))).toBeLessThan(4.9);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA
     const later = CAST.slice(12).map((p) => `assets/people/${p.id}.glb`);
     expect(size(files.filter((f) => peopleAsset(f) && !later.includes(f)))).toBeLessThan(7);

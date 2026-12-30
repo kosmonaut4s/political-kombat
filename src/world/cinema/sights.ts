@@ -53,6 +53,13 @@ export const SIGHTS: Readonly<Record<string, { spot: Spot; scene: CityScene }>> 
   checkpoint: { spot: { x: 762, y: 0.752, z: 1285, yaw: 0.1 + Math.PI, tilt: 0 }, scene: upwards('Checkpoint Charlie. Früher brauchte man hier einen Stempel, heute reicht ein Selfie. Den Stempel gibt es um die Ecke.') },
   'hallesches-tor': { spot: { x: 838, y: 2.864, z: 2345, yaw: -0.54 + Math.PI, tilt: 0 }, scene: upwards('Das Hallesche Tor. Ein Tor steht hier seit über hundertfünfzig Jahren nicht mehr. Es ist trotzdem jeden Tag zu.') },
   oranienplatz: { spot: { x: 2440, y: 1.134, z: 1961, yaw: 2.64 + Math.PI, tilt: 0 }, scene: upwards('Der Oranienplatz, Herz von Kreuzberg. Hier wurde schon gegen alles demonstriert, einmal sogar aus Versehen dafür.') },
+  hauptbahnhof: { spot: { x: -600, y: 1.386, z: -552, yaw: Math.PI * 2, tilt: 0 }, scene: upwards('Der Hauptbahnhof, fünf Ebenen aus Glas. Der Zug hat Verspätung, aber man sieht ihm dabei von überall zu.') },
+  siegessaeule: { spot: { x: -1952, y: 0.446, z: 494, yaw: -2.94 + Math.PI, tilt: 0 }, scene: upwards('Die Siegessäule. Oben steht die Goldelse und hält den Verkehr für einen Umzug zu ihren Ehren.') },
+  bellevue: { spot: { x: -1660, y: 1.528, z: 163, yaw: -1.92 + Math.PI, tilt: 0 }, scene: upwards('Schloss Bellevue. Hier wird jedes Gesetz unterschrieben, sobald jemand den Füller wiedergefunden hat.') },
+  hkw: { spot: { x: -965, y: -0.486, z: 118, yaw: Math.PI * 2, tilt: 0 }, scene: upwards('Das Haus der Kulturen der Welt. Ein Dach wie eine Auster, und die Perle ist seit Jahren in der Abstimmung.') },
+  volksbuehne: { spot: { x: 2228.5, y: 3.682, z: -796, yaw: 2.62 + Math.PI, tilt: 0 }, scene: upwards('Die Volksbühne. Das Publikum geht erst in der Pause und kommt dann aus Protest zurück.') },
+  charite: { spot: { x: 110, y: 0.78, z: -700, yaw: -2.8 + Math.PI, tilt: 0 }, scene: upwards('Die Charité. Hier wird jeder gesund, der einen Termin überlebt, oder wenigstens die Terminvergabe.', 54) },
+  'hackesche-hoefe': { spot: { x: 1674, y: 1.835, z: -594.5, yaw: -1.2 + Math.PI, tilt: 0 }, scene: upwards('Die Hackeschen Höfe. Hinter jedem Hof kommt noch ein Hof. So stellt man sich in Berlin Fortschritt vor.', 54) },
   // eye to eye with the bear, and then what it stands in
   potsdamer: { spot: { x: -165, y: 1.38, z: 1040, yaw: Math.atan2(-165 - BEAR.x, 1040 - BEAR.z), tilt: 0 }, scene: {
     text: ['Einst der verkehrsreichste Platz Europas, heute mit Bär. Er ist achtzig Meter hoch und sucht noch eine Wohnung.'],

@@ -1,6 +1,7 @@
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
 import { CHUNK, chunkOf, type Solid, type Thing } from '../core/chunk';
 import { STALLS } from './stalls';
+export { STILL, toStill } from './format';
 
 /** A model of our own: its middle, and where its front looks to (a quarter turn is +x). Its own x runs along the front, its z out of it. */
 export interface Place { x: number; z: number; turn: number }
@@ -25,6 +26,12 @@ export const WAR_MEMORIAL: Place = { x: -473.4, z: 252.4, turn: 0.077 };
 export const WAR_PLAN = { /** radius of the curve, and how far along it (radians, to both sides) the pillars stand */ r: 33.2, pillars: [0.125, 0.228, 0.331, 0.434, 0.537], w: 0.62, d: 1.7, /** ground, underside and top of the beam, top of the pillar in the middle and half its width */ y: [2.9, 9.4, 10.72, 13], middle: 1.5, quiet: 70, /** stairs from the street up to the terrace: half their width, where they begin, how many and how deep, foot and top */ stairs: { w: 9, from: 47.5, edge: 48.9, count: 6, tread: 0.42, foot: 0.65, top: 2.11 } } as const;
 /** For each of its stairs: how far it reaches and how high it is. */
 export const warSteps = () => { const { edge, count, tread, foot, top } = WAR_PLAN.stairs; return Array.from({ length: count }, (_, k) => ({ to: edge + (count - 1 - k) * tread, high: foot + ((top - foot) * (k + 1)) / count })); };
+/** The Victory Column on the Großer Stern, with the middle and the turn of its official footprint, which knows only a third of its height. */
+export const COLUMN: Place = { x: -1959.7, z: 454.8, turn: 0.086 };
+/** The drum below the great dome of the New Synagogue, whose official model ends in a plain cone. */
+export const SYNAGOGUE: Place = { x: 1058.7, z: -635.6, turn: 0 };
+/** Half the width and depth of the blocks of its base, radius of the hall, and heights: ground, top of the base, top of the hall. */
+export const COLUMN_PLAN = { base: [[11.5, 11.5], [8.1, 13.2], [13.2, 8.1]], hall: 7.9, y: [0.4, 10, 20] } as const;
 /** The front of the Chancellery on the court of honour, before the wall of the official data, and the free pillars before that: how far along the front, and how high. */
 export const CHANCELLERY: Place = { x: -626.3, z: -143.55, turn: 1.5457 };
 export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 31.5], [20.5, 27]], out: 4.2, w: 0.75, ground: 0.9 } as const;
@@ -32,15 +39,6 @@ export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 3
 export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** Roofs of the official data in whose place we have models of our own: the middle of each. */
 export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
-/** Churches and two more memorials: nobody shines, advertises, is loud or fights within `r` metres. The New Guard House, the memorial of the burning of the books, both domes and their churches, St. Hedwig, Friedrichswerder and the cathedral; then the exhibition on the terror of the National Socialists with the rest of the wall, the place where Peter Fechter died, the memorial in Rosenstraße, and the churches in the east and the south; last Anhalter Bahnhof, the Jewish Museum, the place of the synagogue in Lindenstraße, and the churches south of them. */
-export const STILL: readonly { x: number; z: number; r: number }[] = [
-  { x: 1132, z: 152, r: 44 }, { x: 1020, z: 300, r: 30 }, { x: 893, z: 533, r: 38 }, { x: 911, z: 718, r: 38 }, { x: 1082, z: 386, r: 34 }, { x: 1261, z: 375, r: 36 }, { x: 1505, z: 26, r: 75 },
-  { x: 331, z: 1386, r: 140 }, { x: 1234, z: 1309, r: 30 }, { x: 1668, z: -275, r: 34 },
-  { x: 1931, z: -130, r: 50 }, { x: 1942, z: 286, r: 42 }, { x: 2315, z: 270, r: 36 }, { x: 2293, z: 114, r: 38 }, { x: 56, z: 1545, r: 30 }, { x: 1070, z: 1721, r: 26 }, { x: 1836, z: 1677, r: 34 }, { x: 2424, z: 1657, r: 32 }, { x: 2460, z: 1402, r: 30 },
-  { x: 187, z: 1652, r: 42 }, { x: 1070, z: 1915, r: 78 }, { x: 1272, z: 1555, r: 36 }, { x: 413, z: 1766, r: 30 }, { x: 1846, z: 2091, r: 32 }, { x: -901, z: 2458, r: 38 }, { x: 1135, z: 2553, r: 60 },
-];
-/** Metres to the nearest of them, less than 0 inside. */
-export const toStill = (x: number, z: number): number => STILL.reduce((d, s) => Math.min(d, Math.hypot(x - s.x, z - s.z) - s.r), Infinity);
 export const CITY_START = { x: -22, z: 296, heading: GATE.turn - Math.PI };
 
 /** Boards beside famous places: x, z, where the writing looks to, title and text. `calm`: a memorial, whose board does not shine and has no film. */
@@ -64,6 +62,16 @@ export const BOARDS: readonly { id: string; x: number; z: number; turn: number; 
   { id: 'juedisches-museum', calm: true, x: 1049, z: 1879, turn: -1.15, title: 'Jüdisches Museum Berlin', text: 'Eröffnet 2001, entworfen von Daniel Libeskind. Das Museum erzählt die Geschichte und Gegenwart jüdischen Lebens in Deutschland.' },
   { id: 'hallesches-tor', x: 825, z: 2341, turn: Math.PI / 2, title: 'Hallesches Tor', text: 'Seit 1902 fährt hier die Hochbahn. Sie heißt U-Bahn, fährt oben und hält das bis heute für völlig normal.' },
   { id: 'oranienplatz', x: 2447, z: 1946, turn: -0.5, title: 'Oranienplatz', text: 'Früher lag hier ein Kanal. 1926 wurde er zugeschüttet, weil er stank. Seitdem sucht man in Berlin nach anderen Ursachen.' },
+  { id: 'hauptbahnhof', x: -600, z: -570, turn: 0, title: 'Berlin Hauptbahnhof', text: 'Eröffnet 2006. Züge fahren auf zwei Ebenen, Verspätungen auf allen fünf.' },
+  { id: 'siegessaeule', x: -1980.5, z: 477, turn: -0.76, title: 'Siegessäule', text: 'Seit 1873 aus Gold und Stein, seit 1939 am Großen Stern. 67 Meter hoch, 285 Stufen, kein Aufzug. Der Antrag läuft.' },
+  { id: 'bellevue', x: -1654.5, z: 163.5, turn: 1.3, title: 'Schloss Bellevue', text: 'Erbaut 1786. Hier wohnt das höchste Amt im Staat. Es unterschreibt, mahnt und hat den schönsten Vorgarten.' },
+  { id: 'hkw', x: -950, z: 46.5, turn: 0, title: 'Haus der Kulturen der Welt', text: 'Eröffnet 1957 als Kongresshalle. Die Berliner nennen sie Schwangere Auster. Der Termin steht seitdem noch nicht fest.' },
+  { id: 'volksbuehne', x: 2236, z: -812, turn: -0.5, title: 'Volksbühne', text: 'Theater am Rosa-Luxemburg-Platz, eröffnet 1914. Das Stück dauert sechs Stunden. Die Diskussion danach auch.' },
+  { id: 'charite', x: 62, z: -822, turn: 0, title: 'Charité', text: 'Gegründet 1710, eine der größten Unikliniken Europas. Der Turm heißt Bettenhaus, das Wartezimmer heißt Geduld.' },
+  { id: 'hackesche-hoefe', x: 1649, z: -560, turn: 1.2, title: 'Hackesche Höfe', text: 'Acht Höfe hintereinander, eröffnet 1906. Wer den Ausgang sucht, findet erst einmal eine Galerie.' },
+  { id: 'synagoge', calm: true, x: 1083.5, z: -607, turn: -0.39, title: 'Neue Synagoge', text: 'Eingeweiht 1866 als größte Synagoge Deutschlands. In der Pogromnacht 1938 verhinderte der Polizist Wilhelm Krützfeld ihre Zerstörung. Heute bewahrt das Centrum Judaicum hier jüdische Geschichte.' },
+  { id: 'grosse-hamburger', calm: true, x: 1406, z: -589.5, turn: -1.3, title: 'Alter Jüdischer Friedhof', text: 'Der älteste jüdische Friedhof Berlins, 1943 von der Gestapo zerstört. Aus dem Altenheim davor wurde ein Sammellager. Von hier wurden Zehntausende jüdische Menschen in den Tod deportiert.' },
+  { id: 'widerstand', calm: true, x: -1083.5, z: 1240, turn: 1.27, title: 'Gedenkstätte Deutscher Widerstand', text: 'Im Hof des Bendlerblocks wurden in der Nacht zum 21. Juli 1944 Beteiligte des gescheiterten Umsturzversuchs gegen Hitler erschossen. Die Ausstellung erinnert an alle, die sich dem Nationalsozialismus widersetzten.' },
 ];
 /** Half the width and depth of a board, and its height. */
 export const BOARD = { w: 0.42, d: 0.08, h: 2.15 };
@@ -100,6 +108,8 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
   for (const a of r.posts) SOLIDS.push(box(REICHSTAG, r.pedestal, r.pedestal, a, r.row, -2, 27.7));
   const w = WAR_PLAN, c = CHANCELLERY_PLAN;
   for (const q of w.pillars.flatMap((v) => [-v, v])) SOLIDS.push(box({ x: WAR_MEMORIAL.x + Math.sin(WAR_MEMORIAL.turn) * w.r, z: WAR_MEMORIAL.z + Math.cos(WAR_MEMORIAL.turn) * w.r, turn: WAR_MEMORIAL.turn - q }, w.w, w.d, 0, -w.r, 0, w.y[1]));
+  for (const [a, b] of COLUMN_PLAN.base) SOLIDS.push(box(COLUMN, a, b, 0, 0, -2, COLUMN_PLAN.y[1]));
+  SOLIDS.push(post(COLUMN, COLUMN_PLAN.hall, 0, 0, 9, COLUMN_PLAN.y[2]), post(COLUMN, 4, 0, 0, 19, 60));
   SOLIDS.push(box(WAR_MEMORIAL, w.middle, w.middle, 0, 0, 0, w.y[3]));
   for (const { to, high } of warSteps()) SOLIDS.push(box(WAR_MEMORIAL, w.stairs.w, (to - w.stairs.from) / 2, 0, (to + w.stairs.from) / 2, -1, high));
   for (const [a, h] of c.pillars) SOLIDS.push(box(CHANCELLERY, c.w, c.w, a, c.out, -2, h));

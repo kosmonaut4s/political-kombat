@@ -15,8 +15,8 @@ import { woods } from './SkyWoods';
  * Reichstag and Potsdamer Platz. Those are coloured, few, lean far over and never stop: columns of white light side by side stood over other rallies.
  */
 const SEARCH: readonly (readonly [number, number, number, string, number])[] = [
-  [-219.4, 38, -18.2, '#4fd8ff', 0.15], [-276, 104, 1034, '#ff4fc0', 0.24], [-223, 38, 97.6, '#ff58c4', 0.13], [-249, 75, 1149, '#46e6ff', 0.2], [2760, 4, -620, '#7fd4ff', 0.13], [-420, 4, -900, '#b9a6ff', 0.13], [-760, 4, 2760, '#ff7ad0', 0.13], [900, 4, 2710, '#9fb4ff', 0.13],
-  [-654, 37, -144, '#ffa04a', 0.18], [-240, 74, 965, '#9a6bff', 0.22], [-1500, 4, 1080, '#8ff0ff', 0.13], [420, 4, -860, '#ff8ad8', 0.13], [180, 4, 2840, '#a4b8ff', 0.13], [-1450, 4, -420, '#c79bff', 0.13], [2740, 4, 720, '#ffb48a', 0.13],
+  [-219.4, 38, -18.2, '#4fd8ff', 0.15], [-276, 104, 1034, '#ff4fc0', 0.24], [-223, 38, 97.6, '#ff58c4', 0.13], [-249, 75, 1149, '#46e6ff', 0.2], [2760, 4, -620, '#7fd4ff', 0.13], [-420, 4, -1560, '#b9a6ff', 0.13], [-760, 4, 2760, '#ff7ad0', 0.13], [900, 4, 2710, '#9fb4ff', 0.13],
+  [-654, 37, -144, '#ffa04a', 0.18], [-240, 74, 965, '#9a6bff', 0.22], [-2620, 4, 1290, '#8ff0ff', 0.13], [420, 4, -1540, '#ff8ad8', 0.13], [180, 4, 2840, '#a4b8ff', 0.13], [-2600, 4, -440, '#c79bff', 0.13], [2740, 4, 720, '#ffb48a', 0.13],
 ];
 
 /** The sky over the city, the rest of the city below it, and what falls or flies there. */

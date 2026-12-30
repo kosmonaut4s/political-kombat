@@ -18,4 +18,8 @@ export const STALLS: readonly Stall[] = [
   { x: -204, z: 1088, turn: NORTH, kind: 'doener' },
   // in the court of the Sony Center
   { x: -402, z: 1007, turn: EAST, kind: 'kaffee' },
+  // the north and the west: before the central station, the yard of the Charité, and before the House of World Cultures
+  { x: -572, z: -548, turn: Math.PI, kind: 'kaffee' },
+  { x: 128, z: -706, turn: -Math.PI / 2, kind: 'doener' },
+  { x: -1005, z: 90, turn: Math.PI / 2, kind: 'kaffee' },
 ];

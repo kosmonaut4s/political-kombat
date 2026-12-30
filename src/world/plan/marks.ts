@@ -26,6 +26,16 @@ const OWN: Readonly<Partial<Record<string, { icon: string; x?: number; z?: numbe
   'juedisches-museum': { x: 1070, z: 1915, icon: 'M3 6l5-3 3 6 5-4 5 7-4 9-3-1 3-7-2-3-5 4-3-6-1 1z' },
   'hallesches-tor': { icon: 'M3 9.400h18v2.800H3z M5.400 3.600h13.200v4.800H5.400z M5 12.800h2.200V21H5z M16.800 12.800H19V21h-2.200z' },
   oranienplatz: { icon: 'M12 2.400a6 6 0 0 1 1.300 11.900V21h-2.600v-6.700A6 6 0 0 1 12 2.400z' },
+  hauptbahnhof: { x: -620, z: -683, icon: 'M4 17.4h16v2.200H4z M4 15.600a8 8 0 0 1 16 0h-2.200a5.800 5.800 0 0 0-11.600 0z M7 21l1.600-1.400h6.800L17 21z M10.900 9.600h2.200v6h-2.200z' },
+  siegessaeule: { x: -1959.7, z: 454.8, icon: 'M10.600 8h2.800v8h-2.800z M8 16.600h8v2.200H8z M5.600 19.400h12.800V22H5.600z M12 1.600l1.200 2.200 4-1.400-3.200 4.200h-4L6.800 2.400l4 1.400z' },
+  bellevue: { x: -1755, z: 128, icon: 'M3 11h18v10H3z M8.400 10.200L12 6.200l3.600 4z M11.400 2h1.200v4h-1.200z M12.600 2h4v2.200h-4z' },
+  hkw: { x: -950, z: -6, icon: 'M2.400 12.600C6 6.200 18 6.200 21.600 12.600 18 10.400 6 10.400 2.400 12.600z M6 13.600h12v2.200H6z M4 17h16v2.200H4z' },
+  volksbuehne: { x: 2266, z: -846, icon: 'M3 9.400L12 4.400l9 5v2H3z M4 12.400h2.200V20H4z M8.200 12.400h2.200V20H8.200z M13.600 12.400h2.200V20h-2.200z M17.800 12.400H20V20h-2.200z M3 20.600h18V22H3z' },
+  charite: { x: 78, z: -846, icon: 'M9.600 3h4.800v6.600H21v4.800h-6.600V21H9.600v-6.600H3V9.600h6.600z' },
+  'hackesche-hoefe': { x: 1590, z: -590, icon: 'M3 4h18v17h-3V7H6v14H3z M8 9h8v12h-2.200v-9.800h-3.600V21H8z' },
+  synagoge: { x: 1059, z: -634, icon: 'M12 1.600a6 6 0 0 1 5 8.400H7a6 6 0 0 1 5-8.400z M5 11h14v10H5z' },
+  'grosse-hamburger': { x: 1455, z: -580, icon: 'M5 21V9a3.500 3.500 0 0 1 7 0v12z M13.600 21v-8a2.800 2.800 0 0 1 5.600 0v8z' },
+  widerstand: { x: -1120, z: 1230, icon: 'M3 5h18v3H3z M3 8h3v13H3z M18 8h3v13h-3z M10.800 11h2.400v10h-2.400z' },
   memorial: { x: -17, z: 562, icon: 'M3.6 10h4.6v10H3.6z M9.8 6h4.4v14H9.8z M15.8 12h4.6v8h-4.6z' },
 };
 export const MARKS: readonly Mark[] = BOARDS.map(({ id, x, z, title, text, calm }) => { const own = OWN[id]; return { id, x: own?.x ?? x, z: own?.z ?? z, title, text, calm: !!calm, icon: own?.icon ?? 'M12 2.6l7.4 9.4-7.4 9.4L4.6 12z' }; });
