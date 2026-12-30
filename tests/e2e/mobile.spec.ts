@@ -390,7 +390,7 @@ test('phone: in the open world the left thumb walks, the right one looks around,
   await touch('touchStart', [1, ...l]); await touch('touchMove', [1, l[0], l[1] + 40]);
   await expect.poll(async () => { const [x, y] = await at(); return Math.hypot(x - l[0], y - l[1]); }).toBeLessThan(2);
   const b = (await run.boundingBox())!, tap: [number, number] = [b.x + b.width / 2, b.y + b.height / 2], thumb: [number, number, number] = [1, l[0], l[1] + 40];
-  await touch('touchStart', thumb, [2, ...tap]); await touch('touchEnd', thumb); await expect(run).toHaveAttribute('aria-pressed', 'true');
+  await touch('touchStart', thumb, [2, ...tap]); /* the finger that is named goes up, the thumb stays */ await touch('touchEnd', [2, ...tap]); await expect(run).toHaveAttribute('aria-pressed', 'true');
   await touch('touchEnd'); await expect(run).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => Math.hypot((await at())[0] - rest[0], (await at())[1] - rest[1])).toBeLessThan(2);
   await page.getByRole('button', { name: 'Perspektive' }).tap();
