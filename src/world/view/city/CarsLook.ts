@@ -1,5 +1,5 @@
 import { tr } from '@/i18n';
-import { AdditiveBlending, BufferGeometry, type CanvasTexture, DataTexture, Float32BufferAttribute, FloatType, NearestFilter, RedFormat, ShaderMaterial, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferGeometry, type CanvasTexture, CustomBlending, DataTexture, Float32BufferAttribute, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector3, Vector4, ZeroFactor } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { CELL, LAMPS, PART } from './CarsShape';
@@ -8,7 +8,7 @@ import { RIDE } from './RidesPlan';
 
 import { WEAR_GLSL } from './PropsFurniture';
 import { DUSK_GLSL, fog } from './PropsTrees';
-import { GLOW_GLSL, type Shared } from './shared';
+import { AROUND_GLSL, GLOW_GLSL, type Shared } from './shared';
 import { lettersReady } from './SignsArt';
 
 const TILES = 8, SIDE = CELLS + 1, SIZE = SIDE * TILES;
@@ -84,12 +84,12 @@ vec3 beamHue() { return mix( vec3( 1.0, 0.8, 0.52 ), vec3( 0.62, 0.86, 1.2 ), sm
 const CELLS_OF = Object.keys(CELL).length, WET = (RIDE.front - 0.5).toFixed(1);
 const PARTS = Object.entries(PART).map(([k, v]) => `const float ${k.toUpperCase()} = ${v}.0;`).join(' ');
 
-/** Glossy dark paint in a city full of light. What it mirrors is made up from the direction, and slides along the body when the car moves. */
-export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, sheet: CanvasTexture): ShaderMaterial {
+/** Paint with metal in it below a clear coat, glass, tin and rubber. All of it mirrors the real city; where there is no picture of that, one is made up from the direction. */
+export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, sheet: CanvasTexture): ShaderMaterial {
   const cells = Array.from({ length: CELLS_OF }, () => new Vector4()), power = new Array<number>(CELLS_OF).fill(0);
   for (const [i, x, y, w, h, p] of SHEET) { cells[i].set((x + 1) / W, 1 - (y + h - 1) / H, (w - 2) / W, (h - 2) / H); power[i] = p; }
   return new ShaderMaterial({
-    uniforms: { ...fog(), uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power } }, fog: true, defines: { DETAIL: 1 },
+    uniforms: { ...fog(), ...around, uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power } }, fog: true, defines: { DETAIL: 1 },
     vertexShader: /* glsl */`
       ${PARTS} ${CAR_GLSL}
       attribute vec4 aInfo; uniform float uTime;
@@ -106,6 +106,9 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
       }`,
     fragmentShader: /* glsl */`
       ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL}
+      #ifdef DETAIL
+      ${AROUND_GLSL}
+      #endif
       uniform sampler2D uSheet, uBody; uniform vec4 uCell[ ${CELLS_OF} ]; uniform float uPower[ ${CELLS_OF} ], uTime, uCalm, fogDensity; uniform vec3 uHaze;
       varying vec3 vPos, vN, vAt, vTo; varying vec4 vInfo; flat varying vec4 vPaint, vNeon; flat varying vec2 vLife; flat varying float vTurn; flat varying vec3 vBeam;
       float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -127,12 +130,20 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
         vec3 road = glowAt( vAt.xz + r.xz * min( 24.0, high / max( 0.05, - r.y ) ) ) * 0.7 + vNeon.rgb * 0.16;
         return mix( c, road, ( 1.0 - smoothstep( -0.12, 0.0, r.y ) ) );
       }
+      vec3 city( vec3 r, float lod, float high ) {
+        #ifdef DETAIL
+        vec4 c = cityIn( vTo + cameraPosition, r, lod ); if ( c.a > 0.5 ) return c.rgb * 1.25 + vNeon.rgb * 0.22 * ( 1.0 - smoothstep( -0.7, 0.0, r.y ) );
+        #endif
+        return around( r, high );
+      }
+      /** the normal where a surface rises by h metres */
+      vec3 bent( vec3 n, float h ) { vec3 a = dFdx( vTo ), b = dFdy( vTo ), x = cross( b, n ), y = cross( n, a ); float d = dot( a, x ); return normalize( abs( d ) * n - sign( d ) * ( dFdx( h ) * x + dFdy( h ) * y ) ); }
       void main() {
         // seen through a fine grid it comes and goes without being see-through
         float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
         float part = floor( vInfo.x + 0.5 ), far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );
-        float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 ); float skin = 0.0, pane0 = 0.0;
+        float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 ); float skin = 0.0, pane0 = 0.0; vec4 worn = vec4( 0.0 );
         // what glows below throws some of its light up the sides
         dull += neon * 0.5 * exp( - max( 0.0, vPos.y - 0.1 ) * 5.0 ) * ( 0.6 - 0.4 * n.y );
         if ( part == PAINT ) {
@@ -142,7 +153,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           if ( abs( n.y ) < 0.75 && vPaint.w < 5.5 ) { float z = vPos.z; seam = max( line( z - 0.62, 0.012 ), max( line( z + 0.42, 0.012 ), line( z + 1.32, 0.012 ) ) ); seam = max( seam, band( z, -0.2, 0.0, 0.01 ) * line( vPos.y - 0.62, 0.02 ) ); }
           if ( vPaint.w > 5.5 ) seam = max( line( fract( vPos.z / 1.9 ) - 0.5, 0.006 ), line( vPos.y - 0.93, 0.02 ) );
           #endif
-          float edge = 0.045 + 0.95 * rim; vec3 m = around( r, high );
+          float edge = 0.045 + 0.95 * rim; vec3 m = city( r, 1.1, high );
           skin = 1.0; float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
           c = dull * paint * ( 1.0 - 0.75 * seam ) + m * ( edge + 0.09 ) * ( 1.0 - 0.6 * seam ) + vec3( 0.5, 0.62, 1.0 ) * moon * 0.9;
         } else if ( part == SKIN ) {
@@ -150,32 +161,46 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           vec4 t = texture2D( uBody, vInfo.zw ); float m = clamp( ( 1.0 - t.a ) * 2.0, 0.0, 1.0 ), most = max( t.r, max( t.g, t.b ) ), low = smoothstep( 0.1, 0.55, vPos.y );
           // white tin turns into dark metal: the light is to come from the neon
           vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = ( 1.0 - m ) * ( 1.0 - smoothstep( 0.03, 0.12, most ) ) * smoothstep( 0.5, 0.8, vPos.y ), shine = max( m, pane ); skin = 1.0; pane0 = pane;
-          float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
-          c = dull * base + around( r, high ) * ( mix( 0.03, 0.12, shine ) + rim * mix( 0.3, 0.9, shine ) ) + vec3( 0.5, 0.62, 1.0 ) * moon * 0.9 * shine;
+          vec3 coat = n;
+          #ifdef DETAIL
+          // drops stand on the coat, joints lie in it, and no sheet of metal is quite even
+          if ( far < 26.0 ) { worn = wear( vPos, 0.52 ); float close = 1.0 - smoothstep( 10.0, 26.0, far ); coat = bent( n, close * ( worn.z * 0.0035 - worn.w * 0.0025 * ( 1.0 - pane ) + ( wearNoise( flatOf( vPos ) * 9.0 ) - 0.5 ) * 0.0007 * m ) ); }
+          #endif
+          vec3 rc = reflect( - e, coat ); float edge0 = pow( max( 0.0, 1.0 - max( 0.0, dot( coat, e ) ) ), 5.0 ), moon = pow( max( 0.0, dot( rc, vec3( -0.465, 0.788, 0.404 ) ) ), 220.0 );
+          vec3 clear = city( rc, 0.6, high ), soft = city( rc, 3.6, high ), tint = min( base * 3.4, vec3( 0.8 ) );
+          // flakes of metal below the coat catch the light one by one
+          float flake = 0.0; if ( far < 9.0 ) { vec2 q = flatOf( vPos ) * 420.0; flake = step( 0.93, hash( floor( q ) + floor( rc.xz * 5.0 ) ) ) * ( 1.0 - smoothstep( 0.3, 0.9, max( fwidth( q.x ), fwidth( q.y ) ) ) ); }
+          vec3 painted = dull * min( base, vec3( 0.42 ) ) * 0.8 + soft * tint * ( 0.8 + 1.6 * flake ) + clear * ( 0.17 + 0.83 * edge0 );
+          vec3 bright = dull * base * 0.6 + soft * t.rgb * 0.45 + clear * ( 0.12 + 0.7 * edge0 ), rubber = dull * base + soft * ( 0.03 + 0.25 * edge0 );
+          vec3 window = vec3( 0.006, 0.008, 0.012 ) + clear * ( 0.26 + 0.74 * edge0 ) + mix( neon, vec3( 0.2, 0.7, 1.0 ), 0.6 ) * 0.05 * exp( - max( 0.0, vPos.y - 0.72 ) * 7.0 );
+          c = mix( mix( mix( rubber, bright, smoothstep( 0.3, 0.6, most ) ), painted, m ), window, pane ) + vec3( 0.5, 0.62, 1.0 ) * moon * 1.6 * shine;
           // what is bright blue on a model are its lights
           light = t.rgb * 2.2 * ( 1.0 - m ) * smoothstep( 0.22, 0.45, t.b - t.r ) * smoothstep( 0.3, 0.6, t.b );
           // on the tram and the boats it is the windows, which are orange there
-          if ( vPaint.w > ${WET} ) light = vec3( 1.0, 0.6, 0.27 ) * 1.1 * t.r * ( 1.0 - m ) * smoothstep( 0.55, 0.8, t.r - t.b );
+          if ( vPaint.w > ${WET} ) light = vec3( 1.0, 0.6, 0.27 ) * ( 0.35 + 0.9 * wearNoise( flatOf( vPos ) * vec2( 2.6, 4.0 ) + vLife.y * 9.0 ) ) * t.r * ( 1.0 - m ) * smoothstep( 0.55, 0.8, t.r - t.b );
           // the outline glows
-          float edge = 1.0 - ndv; light += neon * edge * edge * edge * 0.55 * low;
+          float edge = 1.0 - ndv; light += neon * edge * edge * edge * 0.2 * low;
           #ifdef DETAIL
           // Conductors over the metal: steps along the side, with a pulse that runs to the back. A comb of light wanders over it all now and then.
           float away = 1.0 - smoothstep( 14.0, 40.0, far ), z = vPos.z, along = z * 1.6 + vLife.y * 9.0, id = floor( along ), k = fract( along );
           float a = hash( vec2( id, 3.0 ) ), b = hash( vec2( id + 1.0, 3.0 ) ), h = mix( a, b, smoothstep( 0.7, 0.9, k ) ), up = abs( n.y ) < 0.6 ? vPos.y : abs( vPos.x ) + 0.35;
           float wire = max( line( fract( up * 1.7 - h * 0.5 ) - 0.5, 0.014 ), 0.0 ) * step( 0.3, hash( vec2( floor( up * 1.7 - h * 0.5 ), id + step( 0.8, k ) ) ) ), run = exp( - 7.0 * fract( z * 0.22 + uTime * 0.55 + vLife.y ) );
           vec2 g = vec2( z, up ) * 5.0; g.x += 0.5 * step( 0.5, fract( g.y * 0.5 ) ); vec2 f = abs( fract( g ) - 0.5 ); float comb = smoothstep( 0.4, 0.5, max( f.x, f.y ) ), wave = exp( - 9.0 * abs( fract( uTime * 0.17 + vLife.y ) * 16.0 - 8.0 - z ) );
-          light += neon * ( 1.0 - pane ) * away * low * ( wire * ( 0.5 + 2.6 * run ) + comb * wave * 1.3 );
+          light += neon * ( 1.0 - pane ) * away * low * ( wire * ( 0.14 + 1.9 * run ) + comb * wave * 0.7 );
           #endif
-        } else if ( part == LAMP ) { c = vec3( 0.0 ); light = vBeam * 3.2; }
+        } else if ( part == LAMP ) {
+          // ribs in the glass, and a hot spot where the lamp is
+          vec2 q = abs( fract( vPos.xy * vec2( 22.0, 9.0 ) ) - 0.5 ) * 2.0; float fine = 1.0 - smoothstep( 6.0, 14.0, far ); c = city( r, 1.0, high ) * ( 0.1 + 0.9 * rim ); light = vBeam * mix( 3.0, 0.7 + 3.4 * ( 1.0 - q.x * q.x ) * ( 1.0 - 0.6 * q.y * q.y ), fine );
+        }
         else if ( part == REAR ) {
           c = vec3( 0.0 ); light = vec3( 1.0, 0.016, 0.03 ) * ( 1.6 + 3.0 * brake );
           light = mix( light, vec3( 1.0, 0.36, 0.02 ) * 2.6 * smoothstep( 0.3, 0.7, 0.5 + 0.5 * sin( uTime * 8.2 ) ), step( 0.5, - vPos.x * vTurn * 3.0 ) );
         } else if ( part == GLASS ) {
-          vec3 m = around( r, high ); c = dull * 0.012 + m * ( 0.1 + 0.9 * rim );
+          vec3 m = city( r, 1.6, high ); c = dull * 0.012 + m * ( 0.1 + 0.9 * rim );
           // light of the instruments along the lower edge
           light = mix( neon, vec3( 0.2, 0.7, 1.0 ), 0.5 ) * 0.1 * exp( - max( 0.0, vPos.y - ( vPaint.w == 6.0 ? 1.0 : 0.74 ) ) * 9.0 );
         } else if ( part == FRONT || part == TAIL ) {
-          float a = abs( u ), soft = fwidth( u ) + 0.01, up = fwidth( v ) + 0.02; c = dull * 0.03 + around( r, high ) * ( 0.04 + 0.5 * rim );
+          float a = abs( u ), soft = fwidth( u ) + 0.01, up = fwidth( v ) + 0.02; c = dull * 0.03 + city( r, 1.6, high ) * ( 0.04 + 0.5 * rim );
           if ( part == FRONT ) {
             c *= 0.55 + 0.45 * step( 0.5, fract( v * 7.0 ) );
             light = vBeam * ( 3.2 * band( a, 0.56, 0.93, soft ) * band( v, 0.42, 0.74, up ) + 1.5 * band( a, -1.0, 0.95, soft ) * band( v, 0.8, 0.92, up ) );
@@ -188,18 +213,20 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           vec2 q = vec2( ( vPos.x * ( part == TAIL ? -1.0 : 1.0 ) + 0.24 ) / 0.48, ( v - 0.1 ) / 0.26 );
           if ( q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) { c = texture2D( uSheet, uCell[ ${CELL.plate} ].xy + q * uCell[ ${CELL.plate} ].zw ).rgb * ( dull * 0.6 + 0.12 ); light = vec3( 0.0 ); }
         } else if ( part == SILL ) {
-          c = dull * 0.02 + around( r, high ) * ( 0.03 + 0.5 * rim ); float w = fwidth( v ) + 0.04;
+          c = dull * 0.02 + city( r, 1.6, high ) * ( 0.03 + 0.5 * rim ); float w = fwidth( v ) + 0.04;
           light = neon * 2.7 * band( v, 0.36, 0.66, w ) * smoothstep( 0.0, 0.3, 1.0 - abs( vPos.z ) / ( vPaint.w == 6.0 ? 5.6 : vPaint.w == 4.0 ? 3.1 : 2.25 ) );
         } else if ( part == UNDER ) {
           vec2 q = vPos.xz, id = floor( q * vec2( 2.6, 1.55 ) + vec2( 0.5, 0.0 ) ); float x = abs( q.x );
           float seam = max( line( fract( q.x * 2.6 + 0.5 ) - 0.5, 0.03 ), line( fract( q.y * 1.55 ) - 0.5, 0.02 ) ), tube = exp( - abs( x - 0.36 ) * 11.0 );
-          c = dull * vec3( 0.075, 0.08, 0.1 ) * ( 0.55 + 0.6 * hash( id ) ) * ( 1.0 - 0.7 * seam ) + around( r, high ) * ( 0.05 + 0.4 * rim );
+          c = dull * vec3( 0.075, 0.08, 0.1 ) * ( 0.55 + 0.6 * hash( id ) ) * ( 1.0 - 0.7 * seam ) + city( r, 1.6, high ) * ( 0.05 + 0.4 * rim );
           c += neon * ( 0.4 * tube + 0.05 ) * ( 1.0 - 0.6 * seam );
           // a small lamp in some of the plates
           c += vec3( 1.0, 0.3, 0.05 ) * step( 0.86, hash( id + 3.0 ) ) * ( 1.0 - smoothstep( 0.05, 0.09, length( ( fract( q * vec2( 2.6, 1.55 ) + vec2( 0.5, 0.0 ) ) - 0.5 ) * vec2( 0.6, 1.0 ) ) ) );
         } else if ( part == JET ) {
-          float d = length( vInfo.zw ), a = atan( vInfo.w, vInfo.z ); c = vec3( 0.0 );
-          light = neon * ( 0.35 + 2.6 * smoothstep( 0.35, 0.92, d ) ) * ( 0.86 + 0.14 * sin( a * 5.0 - uTime * 7.0 + d * 9.0 ) ) + vec3( 0.5 ) * smoothstep( 0.86, 0.98, d ) + neon * 1.2 * ( 1.0 - smoothstep( 0.1, 0.24, d ) );
+          float d = length( vInfo.zw ), a = atan( vInfo.w, vInfo.z ); // a turbine: bent blades of metal that turn, light from behind between them, a ring of light around it and a hub
+          float s = fwidth( d ) * 2.0 + 0.02, blade = 0.5 + 0.5 * sin( a * 9.0 + d * 5.0 - uTime * 5.0 ), gap = smoothstep( 0.62, 0.95, blade ) * band( d, 0.3, 0.8, s ), ring = band( d, 0.84, 0.95, s ), hub = 1.0 - smoothstep( 0.24, 0.24 + s, d );
+          vec3 metal = dull * 0.16 + city( normalize( r + vec3( 0.0, ( blade - 0.5 ) * 0.9, 0.0 ) ), 2.6, high ) * ( 0.2 + 0.5 * rim ); c = metal * ( 0.35 + 0.65 * max( blade * step( d, 0.82 ), hub ) );
+          light = neon * ( 2.6 * ring + 1.1 * gap + 0.9 * band( d, 0.1, 0.16, s ) + 0.1 );
         } else if ( part == WINDOW ) {
           // people who have been waiting for their stop for some years
           float z = vPos.z + ( abs( e.x ) > 0.15 ? e.z / e.x * sign( vPos.x ) * -0.35 : 0.0 ), upper = step( 2.12, vPos.y ) * step( vPaint.w, ${WET} ), cell = z / 1.28, k = floor( cell ), f = ( fract( cell ) - 0.5 ) * 1.28, n0 = hash( vec2( k, upper + floor( vLife.y * 40.0 ) ) ), n1 = hash( vec2( k + 40.0, upper + floor( vLife.y * 40.0 ) ) );
@@ -208,22 +235,22 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           vec3 inside = mix( vec3( 1.0, 0.66, 0.34 ), mix( vec3( 1.0, 0.35, 0.6 ), vec3( 0.4, 0.8, 1.0 ), step( 0.5, vLife.y ) ), upper * 0.75 ) * ( 0.35 + 0.75 * v * v + 1.3 * band( v, 0.84, 0.91, 0.03 ) );
           light = inside * ( 1.0 - 0.93 * max( who, seat ) ) * 0.85;
           float frame = max( line( fract( vPos.z / 1.28 ) - 0.5, 0.045 ), 1.0 - band( v, 0.05, 0.95, 0.02 + fwidth( v ) ) ); light *= 1.0 - frame;
-          c = dull * 0.02 + around( r, high ) * ( 0.05 + 0.8 * rim );
+          c = dull * 0.02 + city( r, 1.6, high ) * ( 0.05 + 0.8 * rim );
         } else if ( part == FLAG ) c = vec3( 0.0 );
         else if ( part == BEACON ) { float p = 0.5 + 0.5 * sin( uTime * 3.6 + step( 0.0, vPos.x ) * 3.1416 + vLife.y * 6.0 ); c = dull * 0.2; light = ( vPaint.w > ${WET} ? neon : vec3( 1.0, 0.4, 0.02 ) ) * ( 0.3 + 2.8 * p * p * p ) * ( 0.6 + 0.4 * ndv ); }
         else if ( part == TUBE ) { c = vec3( 0.0 ); light = neon * ( 2.4 + 0.7 * sin( vPos.z * 2.2 + uTime * 5.0 ) ); }
-        else c = dull * ( part == TAXI ? vPaint.rgb : vec3( 0.035, 0.037, 0.05 ) ) + around( r, high ) * ( 0.05 + 0.4 * rim );
+        else c = dull * ( part == TAXI ? vPaint.rgb : vec3( 0.035, 0.037, 0.05 ) ) + city( r, 1.6, high ) * ( 0.05 + 0.4 * rim );
         #ifdef DETAIL
         if ( skin > 0.5 && far < 26.0 ) {
           // mud, scratches, drops and joints; the glass only gets the drops
-          float near = 1.0 - smoothstep( 10.0, 26.0, far ), tin = 1.0 - pane0; vec4 w = wear( vPos, 0.52 );
-          c *= 1.0 - near * tin * 0.55 * w.w; c = mix( c, dull * vec3( 0.13, 0.115, 0.1 ), w.x * near * tin ); c += ( glow * 0.5 + 0.18 ) * near * ( w.y * 0.22 * tin + w.z * 0.55 );
+          float near = 1.0 - smoothstep( 10.0, 26.0, far ), tin = 1.0 - pane0; vec4 w = part == SKIN ? worn : wear( vPos, 0.52 );
+          c *= 1.0 - near * tin * 0.55 * w.w; c = mix( c, dull * vec3( 0.13, 0.115, 0.1 ), w.x * near * tin ); c += ( glow * 0.5 + 0.18 ) * near * ( w.y * 0.16 * tin + w.z * 0.16 );
           // a sticker on the side or at the back, another one on every car, and some have none
           if ( vPaint.w < ${WET} && tin > 0.5 ) {
             vec3 ln = normalize( cross( dFdx( vPos ), dFdy( vPos ) ) ); float pick = hash( vec2( floor( vLife.y * 97.0 ), 5.0 ) ); vec2 q = vec2( -1.0 );
             bool side = ( vPaint.w > 0.5 && vPaint.w < 4.5 ) || abs( vPaint.w - 7.0 ) < 0.5; // the others have something written there
             if ( side && abs( ln.x ) > 0.6 ) q = vec2( - sign( vPos.x ) * ( vPos.z + 0.75 ) / 1.05, ( vPos.y - 0.86 ) / 0.27 ) + vec2( 0.5 ); else if ( abs( ln.z ) > 0.6 && vPos.z < 0.0 && vPaint.w < 7.5 ) q = vec2( - vPos.x / 0.8, ( vPos.y - 0.95 ) / 0.21 ) + 0.5;
-            if ( pick < 0.78 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) { int k = pick < 0.26 ? ${CELL.duty} : pick < 0.52 ? ${CELL.taxed} : ${CELL.rule}; vec4 t = texture2D( uSheet, uCell[ k ].xy + q * uCell[ k ].zw ); float worn = smoothstep( 0.3, 0.42, wearNoise( ( vPos.zy + vPos.x ) * 14.0 + pick * 90.0 ) + 0.24 ); c = mix( c, t.rgb * ( dull * 0.5 + 0.04 ), t.a * worn ); light *= 1.0 - 0.9 * t.a * worn; }
+            if ( pick < 0.78 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) { int k = pick < 0.26 ? ${CELL.duty} : pick < 0.52 ? ${CELL.taxed} : ${CELL.rule}; vec4 t = texture2D( uSheet, uCell[ k ].xy + q * uCell[ k ].zw ); float old = smoothstep( 0.3, 0.42, wearNoise( ( vPos.zy + vPos.x ) * 14.0 + pick * 90.0 ) + 0.24 ); c = mix( c, t.rgb * ( dull * 0.5 + 0.04 ), t.a * old ); light *= 1.0 - 0.9 * t.a * old; }
           }
         }
         #endif
@@ -313,17 +340,17 @@ export function mat(): BufferGeometry {
 }
 export function matLook({ uniforms: { uCalm } }: Shared, relief: Relief): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...fog(), uCalm, uRelief: { value: relief.texture }, uLong: { value: LAMPS.map((l) => l[0]) } }, fog: true, transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
+    uniforms: { ...fog(), uCalm, uRelief: { value: relief.texture }, uLong: { value: LAMPS.map((l) => l[0]) } }, fog: true, transparent: true, depthWrite: false, /* light is added, and the shadow takes away */ blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
     vertexShader: /* glsl */`
-      ${CAR_GLSL} ${RELIEF_GLSL} uniform float uLong[ ${LAMPS.length} ], uCalm, fogDensity; varying vec2 vP, vW; varying float vL; flat varying vec4 vNeon; flat varying vec3 vBeam; varying float vPower;
+      ${CAR_GLSL} ${RELIEF_GLSL} uniform float uLong[ ${LAMPS.length} ], uCalm, fogDensity; varying vec2 vP, vW; varying float vL; flat varying vec4 vNeon; flat varying vec3 vBeam; varying float vPower, vDark; flat varying float vHigh0;
       void main() {
         vBeam = beamHue(); vL = uLong[ int( iPaint.w + 0.5 ) ]; vP = vec2( position.x * 3.4, mix( - vL - 3.5, vL + 11.0, position.z * 0.5 + 0.5 ) );
         float c = cos( iAt.w ), s = sin( iAt.w ); vec2 w = iAt.xz + vec2( vP.x * c + vP.y * s, vP.y * c - vP.x * s ); vW = w; vNeon = vec4( iNeon.rgb, brakes() );
-        vec4 p = viewMatrix * modelMatrix * vec4( w.x, reliefAt( w ) + 0.035, w.y, 1.0 ); float d = length( p.xyz );
-        vPower = iTilt.z * ( 1.0 - uCalm ) * exp( - d * d * fogDensity * fogDensity ); gl_Position = projectionMatrix * p;
+        float road = reliefAt( w ); vHigh0 = max( 0.0, iAt.y - reliefAt( iAt.xz ) ); vDark = iTilt.z * exp( - vHigh0 * 0.75 ) * 0.8; vec4 p = viewMatrix * modelMatrix * vec4( w.x, road + 0.035, w.y, 1.0 ); float d = length( p.xyz );
+        vPower = iTilt.z * ( 1.0 - uCalm ) * exp( - d * d * fogDensity * fogDensity ); vDark *= exp( - d * d * fogDensity * fogDensity ); gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vP, vW; varying float vL; flat varying vec4 vNeon; flat varying vec3 vBeam; varying float vPower;
+      varying vec2 vP, vW; varying float vL; flat varying vec4 vNeon; flat varying vec3 vBeam; varying float vPower, vDark; flat varying float vHigh0;
       float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       float noise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash( i + vec2( 0.0, 1.0 ) ), hash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
       void main() {
@@ -334,7 +361,9 @@ export function matLook({ uniforms: { uCalm } }: Shared, relief: Relief): Shader
         float t = - vP.y - vL; c += vec3( 1.0, 0.02, 0.04 ) * ( 0.12 + 0.4 * vNeon.w ) * exp( - vP.x * vP.x * 0.8 - ( t - 0.8 ) * ( t - 0.8 ) * 0.5 );
         // wet places throw back more of it than dry ones
         float wet = noise( vW * 0.5 ) * 0.7 + noise( vW * vec2( 1.7, 1.9 ) ) * 0.3;
-        gl_FragColor = vec4( c * edge * vPower * ( 0.7 + 0.6 * smoothstep( 0.25, 0.8, wet ) ), 1.0 );
+        // the car keeps the sky and the lamps away from the road: dark and sharp below one that stands, faint below one that flies
+        vec2 s = max( abs( vP ) - vec2( 0.62, vL - 0.45 ), 0.0 ) / ( 0.34 + vHigh0 * 0.5 );
+        gl_FragColor = vec4( c * edge * vPower * ( 0.7 + 0.6 * smoothstep( 0.25, 0.8, wet ) ), vDark * exp( - dot( s, s ) ) * edge );
       }`,
   });
 }

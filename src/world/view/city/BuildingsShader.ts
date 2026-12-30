@@ -10,7 +10,7 @@ import { WL_FRAG, WL_VERT, wlUniforms } from './BuildingsWalls';
 import { SH_FRAG, shUniforms } from './BuildingsShops';
 import { WN_FRAG, wnUniforms } from './BuildingsWindows';
 import { TENT_GLSL } from './LandmarksTent';
-import { GLOW_GLSL, type Shared } from './shared';
+import { AROUND_GLSL, GLOW_GLSL, type Shared } from './shared';
 
 const VERT_HEAD = /* glsl */`
 attribute vec4 aWall, aHouse;
@@ -91,9 +91,7 @@ float joint( float x, float every, float wide, float w ) { float t = abs( fract(
 float row( float x, float duty, float w ) { float a = ( 1.0 - duty ) * 0.5; w = max( w, 1e-3 ); vec2 t = vec2( x + w * 0.5, x - w * 0.5 ), f = floor( t ) * duty + clamp( t - floor( t ) - a, 0.0, duty ); return ( f.x - f.y ) / w; }
 
 #ifdef ROOMS
-uniform samplerCube uNow, uWas; uniform vec3 uFrom[ 2 ], uLow[ 2 ], uHigh[ 2 ]; uniform float uTurn;
-/** The picture was taken from one place in the street: the ray from p goes on to the walls that stand around it, and what is there is looked up. */
-vec3 across( int i, vec3 p, vec3 r ) { vec3 o = clamp( p - uFrom[ i ], uLow[ i ] * 0.9, uHigh[ i ] * 0.9 ), t = max( ( uHigh[ i ] - o ) / r, ( uLow[ i ] - o ) / r ); return o + r * min( t.x, min( t.y, t.z ) ); }
+${AROUND_GLSL}
 /** Lights run downwards on wet glass. */
 vec3 smear( samplerCube t, vec3 d, float lod ) { return textureLod( t, d, lod ).rgb * 0.68 + textureLod( t, d + vec3( 0.0, 0.07 * length( d.xz ), 0.0 ), lod + 1.6 ).rgb * 0.32; }
 #endif

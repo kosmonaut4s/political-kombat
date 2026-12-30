@@ -62,8 +62,8 @@ export class SkyTraffic {
   private readonly flying = new InstancedBufferGeometry(); private readonly cars: Copies; private readonly drones: SkyDrones; private readonly paint: ShaderMaterial;
   private count = 0; private most = BODIES; private reach = NEAR;
 
-  constructor(d: Disposer, uniforms: Shared['uniforms'], private readonly beacons: P3[]) {
-    const { uTime, uCalm } = uniforms, rng = new Rng(1237), flyers: { f: Flyer; look: number[] }[] = [];
+  constructor(d: Disposer, s: Shared, private readonly beacons: P3[]) {
+    const { uniforms } = s, { uTime, uCalm } = uniforms, rng = new Rng(1237), flyers: { f: Flyer; look: number[] }[] = [];
     for (const { way, speed, gap, side, drones, stops = [], ring = false } of LANES) {
       const curve = new CatmullRomCurve3(way.map((p) => new Vector3(...p)), ring, 'centripetal'), metres = curve.getLength();
       const { path, seconds: length } = drones ? flight(curve, speed, ring, stops) : { path: new Float32Array(curve.getSpacedPoints(Math.ceil(metres / 14)).flatMap((p) => p.toArray())), seconds: metres };
@@ -85,9 +85,9 @@ export class SkyTraffic {
     for (const [k, name] of ['aAt', 'aGo', 'aLook'].entries()) this.flying.setAttribute(name, list[k].setUsage(DynamicDrawUsage));
     this.changed = list.slice(0, 2);
 
-    // the same body and paint as in the streets below; the look only asks for the uniforms
+    // the same body and paint as in the streets below
     const [{ shape }, ...rest] = bodies(); for (const o of rest) o.shape.dispose();
-    this.paint = d.add(paintLook({ uniforms } as Shared, writing(d))); this.cars = new Copies(d, shape, this.paint, ['iAt', 'iTilt', 'iPaint', 'iNeon'], BODIES);
+    this.paint = d.add(paintLook(s, writing(d))); this.cars = new Copies(d, shape, this.paint, ['iAt', 'iTilt', 'iPaint', 'iNeon'], BODIES);
     this.drones = new SkyDrones(d, uniforms); this.bodies.add(this.cars.mesh, ...this.drones.meshes);
 
     // four squares, the number is in z. A car: lamp in front, lamp behind, trail, glow below. A drone: left, right, search light, behind.

@@ -7,7 +7,7 @@ import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { strut } from '@/game/arenas/kitCity';
 import { NEON } from '../../city/format';
 import { HEAD, ROUND } from './PropsNear';
-import { GLOW_GLSL, type Shared, uStill } from './shared';
+import { AROUND_GLSL, GLOW_GLSL, type Shared, uStill } from './shared';
 
 /** What a part of a thing does when it is dark: nothing, or one of these. The fragment shader below has the same numbers. */
 export const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20, wheel: 21 } as const;
@@ -208,24 +208,27 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
   const tPoster = { value: posters(d, s.q.texture) }, tBoard = { value: s.q.density > 0.5 ? boards(d, s.q.texture) : null };
   solid.customProgramCacheKey = () => 'props-solid';
   solid.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uStill, tPoster, tBoard }); place(sh);
+    Object.assign(sh.uniforms, { ...s.around, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uStill, tPoster, tBoard }); place(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
-      ${GLOW_GLSL} ${SIGNAL_GLSL} ${WEAR_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
+      ${GLOW_GLSL} ${SIGNAL_GLSL} ${WEAR_GLSL} ${AROUND_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
       {
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         totalEmissiveRadiance += diffuseColor.rgb * glowAt( vSpot.xz + wn.xz * 0.8 ) * ( 0.62 - 0.3 * wn.y ) / ( 1.0 + vHigh * vHigh * 0.05 );
         // what is ridden: woven carbon, scratches, mud from the road, and an outline in its own light
         if ( vHue > 0.5 ) {
-          float far = length( vViewPosition ), near = 1.0 - smoothstep( 6.0, 18.0, far ); vec3 hue = vHue < 1.5 ? vec3( 0.03, 0.7, 1.0 ) : vec3( 1.0, 0.05, 0.42 );
+          float dirty = 0.0, far = length( vViewPosition ), near = 1.0 - smoothstep( 6.0, 18.0, far ); vec3 hue = vHue < 1.5 ? vec3( 0.03, 0.7, 1.0 ) : vec3( 1.0, 0.05, 0.42 );
           if ( near > 0.0 ) {
             vec4 w = wear( vBody, 0.42 ); vec2 q = flatOf( vBody ) * 62.0, id = floor( q ); float weave = mod( id.x + id.y, 2.0 ), fine = 1.0 - smoothstep( 0.2, 0.7, max( fwidth( q.x ), fwidth( q.y ) ) ), thread = weave > 0.5 ? fract( q.x * 3.0 ) : fract( q.y * 3.0 );
             diffuseColor.rgb *= 1.0 - near * fine * ( 0.3 * weave + 0.16 * thread ); roughnessFactor = mix( roughnessFactor, 0.24 + 0.3 * weave, near * fine );
-            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.11, 0.095, 0.085 ), w.x * near ); roughnessFactor = mix( roughnessFactor, 0.95, w.x * near ); totalEmissiveRadiance += ( glowAt( vSpot.xz ) + 0.25 ) * ( w.y * 0.16 + w.z * 0.5 ) * near;
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.11, 0.095, 0.085 ), w.x * near ); roughnessFactor = mix( roughnessFactor, 0.95, w.x * near ); dirty = w.x * near; totalEmissiveRadiance += ( glowAt( vSpot.xz ) + 0.25 ) * ( w.y * 0.12 + w.z * 0.1 ) * near;
           }
-          float rim = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ); totalEmissiveRadiance += hue * rim * rim * rim * 0.4 * ( 1.0 - uStill );
+          float rim = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ); totalEmissiveRadiance += hue * rim * rim * rim * 0.2 * ( 1.0 - uStill );
+          // lacquer and metal show the city around them
+          vec3 to = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ), at = cameraPosition - to * far, rr = reflect( - to, wn );
+          totalEmissiveRadiance += ( cityIn( at, rr, 1.4 ).rgb * ( 0.07 + 0.9 * rim * rim * rim * rim * rim ) + cityIn( at, rr, 4.4 ).rgb * diffuseColor.rgb * 1.1 ) * ( 1.0 - 0.85 * dirty );
         }
         float k = floor( vGlow + 0.5 ), calm = vOwn.z; vec3 light = vec3( 0.0 ), on = signal( vOwn.w );
         if ( k == 1.0 ) { float f = fract( vFace.x * 6.0 ), e = min( f, 1.0 - f ); light = mix( vec3( 1.25, 2.0, 2.6 ), vec3( 0.75, 0.62, 0.42 ), calm ) * smoothstep( 0.05, 0.1, e ) * smoothstep( 0.0, 0.08, vFace.y ) * ( 0.45 + 0.75 * exp( - pow( abs( ( vFace.y - 0.5 ) * 2.6 ), 2.0 ) - pow( abs( ( f - 0.5 ) * 2.2 ), 2.0 ) ) ); }

@@ -31,7 +31,7 @@ export class Sky implements Layer {
 
   constructor(s: Shared) {
     const { d, root } = this, { uniforms } = s, city = skyCity(d, uniforms);
-    this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, uniforms, city.beacons); this.ship = new SkyShip(d, uniforms); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
+    this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, s, city.beacons); this.ship = new SkyShip(d, uniforms); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
     root.add(this.dome.mesh, city.mesh, woods(d), this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, ...this.rain.meshes);
     this.calm = uniforms.uCalm; root.userData.layer = true; s.world.add(root);
     this.off = [this.search.mesh, this.traffic.bodies, ...this.rain.meshes];

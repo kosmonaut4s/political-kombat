@@ -2306,4 +2306,7 @@ const EN: Record<string, string> = {
   'Vom Schloss an der Spree entlang bis zum Haus der Kulturen der Welt laufen.': 'Walk along the Spree from the palace to the House of World Cultures.',
   'Dach, Wasserbecken und Weg am alten Stadtrand: Merkt man noch, wo die Stadt früher endete?': 'Roof, pools and the way at the old edge of the city: can you still tell where the city used to end?',
   'Botschaften, Landwehrkanal und Häuser im Südwesten ansehen.': 'Look at embassies, the Landwehr Canal and the houses in the south-west.',
+  'Echter Lack: Alle Fahrzeuge spiegeln jetzt die Stadt um sie herum, mit Metallic-Lack, Klarlack, spiegelnden Scheiben, Regentropfen und Turbinenrädern. Auch Straßenbahn, Hochbahn, Boote und Schwebebike.': 'Real paint: all vehicles now mirror the city around them, with metallic paint, clear coat, reflecting windows, raindrops and turbine wheels. Tram, elevated railway, boats and hoverbike too.',
+  'Spiegelnder Lack': 'Reflecting paint',
+  'Auf ein Auto warten oder einsteigen und langsam an den Läden vorbeifahren: Spiegeln Lack und Scheiben die Straße schön genug?': 'Wait for a car, or get in and drive slowly past the shops: do paint and windows mirror the street nicely enough?',
 };

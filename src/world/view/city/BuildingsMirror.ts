@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferGeometry, CircleGeometry, CubeCamera, DoubleSide, Float32BufferAttribute, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, type Object3D, type PerspectiveCamera, type Scene, ShaderMaterial, type Texture, Vector3, WebGLCoordinateSystem, WebGLCubeRenderTarget } from 'three';
+import { AdditiveBlending, BufferGeometry, CircleGeometry, CubeCamera, DoubleSide, Float32BufferAttribute, Group, HalfFloatType, LinearMipmapLinearFilter, Mesh, type Object3D, type PerspectiveCamera, type Scene, ShaderMaterial, WebGLCoordinateSystem, WebGLCubeRenderTarget } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import { CALM, LAMP, NEON, SIGN } from '../../city/format';
 import { GATE } from '../../city/places';
@@ -68,8 +68,7 @@ function lightsOf({ cx, cz, city }: Chunk): BufferGeometry {
  * a pane in the rain only shows soft colours.
  */
 export class Surroundings {
-  /** 0 is the picture that is there, 1 the one before it: where it was taken, and the walls around it as seen from there */
-  readonly uniforms = { uNow: { value: null as Texture | null }, uWas: { value: null as Texture | null }, uFrom: { value: [new Vector3(), new Vector3()] }, uLow: { value: [new Vector3(), new Vector3()] }, uHigh: { value: [new Vector3(), new Vector3()] }, uTurn: { value: 1 } };
+  readonly uniforms: Shared['around'];
   private readonly d = new Disposer();
   /** only seen in the picture itself */
   private readonly own = new Group();
@@ -89,7 +88,7 @@ export class Surroundings {
   private on = false;
 
   constructor(private readonly s: Shared, root: Object3D) {
-    const { d, own, eyes } = this, { uniforms: u } = s, sky = dome(d, u); sky.octaves.value = 3;
+    this.uniforms = s.around; const { d, own, eyes } = this, { uniforms: u } = s, sky = dome(d, u); sky.octaves.value = 3;
     this.ground = new Mesh(d.add(new CircleGeometry(FAR, 24).rotateX(-Math.PI / 2)), d.add(new ShaderMaterial({
       uniforms: { uGlow: u.uGlow, uHaze: u.uHaze },
       vertexShader: 'varying vec2 vAt; varying float vFar; void main() { vec4 p = modelMatrix * vec4( position, 1.0 ); vAt = p.xz; vFar = length( position ); gl_Position = projectionMatrix * viewMatrix * p; }',

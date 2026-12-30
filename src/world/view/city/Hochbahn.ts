@@ -3,7 +3,7 @@ import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { CAR, CARS, DECK, HALL, LONG, PILLARS, PLATFORM, railAt, STATIONS, TRACK, TRAINS, type Train, trainAt } from '../../city/hochbahn';
 import { landmarkLook, weather } from './LandmarksLook';
 import { type Look, Shape } from './LandmarksShape';
-import type { Frame, Layer, Shared } from './shared';
+import { AROUND_GLSL, type Frame, type Layer, type Shared } from './shared';
 
 type P3 = readonly [number, number, number];
 /** Metres of line in one piece, so that only what is in the picture is drawn. */
@@ -11,7 +11,7 @@ const PIECE = 240;
 /** Half the width of a car, the height of its floor, windows and roof above the rails. */
 const WIDE = 1.2, SIDE: readonly (readonly [Look, number, number, number, number])[] = [['roof', 0.3, 0.55, 1.08, 1.18], ['gold', 0.55, 1.3, 1.18, WIDE], ['lamp', 1.3, 2.25, WIDE, 1.16], ['gold', 2.25, 2.7, 1.16, 1.05], ['roof', 2.7, 3.05, 1.05, 0.6]];
 /** How strong each of them shines. */
-const POWER: Readonly<Partial<Record<Look, number>>> = { gold: 0.32, lamp: 0.95 };
+const POWER: Readonly<Partial<Record<Look, number>>> = { gold: 0.13, lamp: 0.9 };
 
 /** A box along the line from `a` to `b`, between two sides and two heights measured from the rails. */
 function along(s: Shape, a: number, b: number, l: number, r: number, y0: number, y1: number, ends = false) {
@@ -78,28 +78,57 @@ function posts(): BufferGeometry {
   return s.done();
 }
 
+/** The paint of the trains: doors, windows with people behind them, and a clear coat that mirrors the street. */
+function trainLook(d: Disposer, s: Shared, map: ReturnType<typeof weather>) {
+  const look = landmarkLook(d, s, map), place = look.onBeforeCompile;
+  look.onBeforeCompile = (sh, gl) => {
+    place(sh, gl); Object.assign(sh.uniforms, s.around);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${AROUND_GLSL}
+      float hashOf( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
+      void main() {`).replace('#include <opaque_fragment>', `{
+        vec3 to = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ), at = cameraPosition - to * length( vViewPosition ), n = inverseTransformDirection( normal, viewMatrix ), r = reflect( - to, n );
+        float rim = pow( 1.0 - saturate( abs( dot( n, to ) ) ), 5.0 ), z = vAt.z, w = fwidth( z ) + 0.004, door = abs( abs( z ) - 3.1 ), side = step( 0.7, abs( vOut.x ) );
+        float gap = side * ( 1.0 - smoothstep( 0.012, 0.012 + w, min( door, abs( door - 0.72 ) ) ) ) * min( 1.0, 0.03 / w );
+        if ( vKind == 5 ) {
+          // panes between dark posts, and behind them those who have been riding since the opening
+          float cell = z / 1.44 + 0.5, k = floor( cell ), x = ( fract( cell ) - 0.5 ) * 1.44, y = vAt.y - 1.3, own = hashOf( k + 31.0 ), soft = 0.02 + w;
+          float post = side * smoothstep( 0.64 - soft, 0.64, abs( x ) ), lie = x - ( own - 0.5 ) * 0.6, head = 1.0 - smoothstep( 0.1, 0.1 + soft, length( vec2( lie, y - 0.47 ) * vec2( 1.0, 0.85 ) ) ), body = ( 1.0 - smoothstep( 0.2, 0.2 + soft, abs( lie ) ) ) * ( 1.0 - smoothstep( 0.35, 0.39, y ) );
+          outgoingLight *= ( 0.45 + 0.7 * smoothstep( 0.0, 0.95, y ) ) * ( 1.0 - 0.9 * side * step( 0.35, own ) * max( head, body ) ); outgoingLight = mix( outgoingLight, vec3( 0.012, 0.013, 0.018 ), max( post, gap ) );
+        } else outgoingLight *= 1.0 - 0.85 * gap;
+        if ( vKind != 6 && vKind != 8 ) outgoingLight += ( cityIn( at, r, 0.8 ).rgb * ( ( vKind == 5 ? 0.12 : 0.16 ) + 0.84 * rim ) + ( vKind == 7 ? cityIn( at, r, 3.6 ).rgb * vec3( 0.75, 0.42, 0.06 ) : vec3( 0.0 ) ) ) * ( 1.0 - gap );
+      }
+      #include <opaque_fragment>`);
+  };
+  look.customProgramCacheKey = () => 'hochbahn';
+  return look;
+}
+
 /** One car, its floor above the rails, along z. */
 function car(): BufferGeometry {
-  const s = new Shape(), l = CAR / 2 - 0.25, end = l - 0.35;
+  const s = new Shape(), l = CAR / 2 - 0.25, end = l - 0.35, nose = (y: number) => end + 0.35 * Math.max(0, 1 - ((y - 1) / 2.05) ** 2);
   for (const [look, y0, y1, w0, w1] of SIDE) {
-    s.as(look, look === 'lamp' ? 1 : 0, 6, POWER[look] ?? 0);
+    s.as(look, 0, 6, POWER[look] ?? 0);
     s.quad([w0, y0, end], [w0, y0, -end], [w1, y1, -end], [w1, y1, end]).quad([-w0, y0, -end], [-w0, y0, end], [-w1, y1, end], [-w1, y1, -end]);
-    for (const k of [-1, 1]) { const a = k * w0, b = k * w1; s.quad([-a, y0, k * end], [a, y0, k * end], [b * 0.9, y1, k * l], [-b * 0.9, y1, k * l]); }
+    // a rounded nose at both ends, closed at the corners
+    for (const k of [-1, 1]) {
+      const a = k * w0, b = k * w1, za = k * nose(y0), zb = k * nose(y1), e = k * end;
+      s.quad([-a * 0.8, y0, za], [a * 0.8, y0, za], [b * 0.8, y1, zb], [-b * 0.8, y1, zb]).quad([a * 0.8, y0, za], [a, y0, e], [b, y1, e], [b * 0.8, y1, zb]).quad([-a, y0, e], [-a * 0.8, y0, za], [-b * 0.8, y1, zb], [-b, y1, e]);
+    }
   }
   s.as('roof').quad([-0.6, 3.05, end], [0.6, 3.05, end], [0.6, 3.05, -end], [-0.6, 3.05, -end]).box(-0.9, -0.1, -end + 1, 0.9, 0.3, end - 1);
   // neon along the sides, lamps at both ends
   s.as('line', 0, 1, 1.3); for (const k of [-1, 1]) s.box(k * 1.21 - 0.02, 1.2, -end, k * 1.21 + 0.02, 1.27, end);
-  s.as('white', 0, 1, 1.6); for (const k of [-1, 1]) for (const x of [-0.75, 0.75]) s.box(x - 0.16, 0.8, k * (l - 0.18) - 0.06, x + 0.16, 0.98, k * (l - 0.18) + 0.06);
+  s.as('white', 0, 1, 1.6); for (const k of [-1, 1]) for (const x of [-0.75, 0.75]) s.box(x - 0.16, 0.8, k * (l - 0.02) - 0.05, x + 0.16, 0.98, k * (l - 0.02) + 0.05);
   return s.done();
 }
 
 /** The elevated railway of Kreuzberg with its stations and its trains (see src/world/city/hochbahn.ts). */
 export class Hochbahn implements Layer {
   private readonly d = new Disposer(); private readonly root = new Group(); private readonly still = new Group(); private made = new Disposer(); private fine: boolean | null = null;
-  private readonly look; private readonly cars: InstancedMesh; private readonly m = new Matrix4(); private readonly one: Train = { u: 0, speed: 0, dir: 1, at: -1 };
+  private readonly look; private readonly train; private readonly cars: InstancedMesh; private readonly m = new Matrix4(); private readonly one: Train = { u: 0, speed: 0, dir: 1, at: -1 };
   constructor(s: Shared) {
-    const { d, root } = this; this.look = landmarkLook(d, s, weather(d)); root.userData.layer = true;
-    this.cars = new InstancedMesh(d.add(car()), this.look, TRAINS * CARS); this.cars.instanceMatrix.setUsage(DynamicDrawUsage); this.cars.frustumCulled = false;
+    const { d, root } = this; const worn = weather(d); this.look = landmarkLook(d, s, worn); this.train = trainLook(d, s, worn); root.userData.layer = true;
+    this.cars = new InstancedMesh(d.add(car()), this.train, TRAINS * CARS); this.cars.instanceMatrix.setUsage(DynamicDrawUsage); this.cars.frustumCulled = false;
     root.add(this.still, this.cars); s.world.add(root);
     for (const { name, u } of STATIONS.slice(1)) {
       const map = canvasTexture(d, 1024, 128, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 84px "Barlow Condensed", Arial, sans-serif'; c.fillStyle = '#ffd36a'; c.fillText(`U0 · ${name}`, w / 2, h / 2 + 4, w - 40); });
@@ -113,7 +142,7 @@ export class Hochbahn implements Layer {
     this.quality(s);
   }
   quality(s: Shared) {
-    const fine = s.q.id !== 'LOW'; if (fine === this.fine) return; this.fine = fine; this.look.defines = { STANDARD: '', ...(fine && { FINE: '' }) }; this.look.needsUpdate = true;
+    const fine = s.q.id !== 'LOW'; if (fine === this.fine) return; this.fine = fine; for (const l of [this.look, this.train]) { l.defines = { STANDARD: '', ...(fine && { FINE: '' }) }; l.needsUpdate = true; }
     this.made.dispose(); this.made = new Disposer(); this.still.clear(); const put = (g: BufferGeometry) => this.still.add(new Mesh(this.made.add(g), this.look));
     for (let a = HALL; a < LONG; a += PIECE) put(viaduct(a, Math.min(LONG, a + PIECE), fine));
     for (const { u } of STATIONS.slice(1)) put(station(u, fine)); put(mouth()); put(posts());
