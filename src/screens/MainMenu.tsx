@@ -65,7 +65,7 @@ export function MainMenu() {
   /** open for whoever has solved the case, or for everybody when the admin says so */
   const solved = storyDone(useProgress((s) => s.story)) || !!gameConfig?.berlinFree, items = solved ? SOLVED : ITEMS, credits = useWallet((s) => s.credits), nick = useProfile((s) => s.nick);
   useEffect(() => { void fetchConfig().then((c) => { setGameConfig(c); setAnnounce(c?.maintenance || c?.announcement || ''); if (c?.statsEnabled) countVisit(); }); }, []);
-  useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'none');
+  useMusic(opening === 'running' ? null : solemn ? 'story' : 'menu', opening ? 'storm' : 'lobby');
   /** What was chosen is taken back: the blow of its plate takes a moment, and Berlin has to be fetched after that. */
   const activating = useRef(false), timers = useRef<number[]>([]), callOff = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; activating.current = false; setPress(-1); }, []);
   // whoever has chosen something else meanwhile is not pulled out of it

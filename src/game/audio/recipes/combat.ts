@@ -27,7 +27,7 @@ export const COMBAT: Record<CombatId, Recipe> = {
     },
   },
   hitHeavy: {
-    seconds: 0.85, variants: 5, level: 0.9, priority: 2, press: 2.2, room: 'hall', build(b) {
+    seconds: 0.85, variants: 5, level: 0.86, priority: 2, press: 2.2, room: 'hall', build(b) {
       flesh(b, { size: 0.7, gain: 1.05, wet: 0.14 }); sub(b, { from: 205, to: 47, dur: 0.38, gain: 1.05, drive: 2.6 });
       edge(b, { f: 1320 * b.rng.range(0.88, 1.12), gain: 0.62, dur: 0.12, wet: 0.2 });
       steel(b, { f: 310 * b.rng.range(0.9, 1.12), dur: 0.34, gain: 0.34, wet: 0.24, bend: 1.15 });
@@ -35,7 +35,7 @@ export const COMBAT: Record<CombatId, Recipe> = {
     },
   },
   hitKickHeavy: {
-    seconds: 0.95, variants: 4, level: 0.9, priority: 2, press: 2.4, room: 'hall', build(b) {
+    seconds: 0.95, variants: 4, level: 0.84, priority: 2, press: 2.4, room: 'hall', build(b) {
       flesh(b, { size: 1, gain: 1.05, wet: 0.14 }); sub(b, { from: 150, to: 37, dur: 0.5, gain: 1.2, drive: 3 });
       b.noise({ dur: 0.09, gain: 0.75, bp: sweep(760, 330, 0.05), q: 1.3, attack: 0.0006, drive: 3, wet: 0.16 });
       steel(b, { f: 176 * b.rng.range(0.92, 1.1), dur: 0.42, gain: 0.4, wet: 0.26, bend: 1.22 });
@@ -92,7 +92,7 @@ export const COMBAT: Record<CombatId, Recipe> = {
   },
   // thrown to the ground: the plates of the street jump
   knockdown: {
-    seconds: 1.5, variants: 3, level: 0.9, priority: 2, press: 2.4, room: 'hall', build(b) {
+    seconds: 1.5, variants: 3, level: 0.84, priority: 2, press: 2.4, room: 'hall', build(b) {
       flesh(b, { size: 1, gain: 0.95, wet: 0.16 }); sub(b, { from: 135, to: 33, dur: 0.75, gain: 1.25, drive: 3.2 });
       steel(b, { at: 0.018, f: 93 * b.rng.range(0.94, 1.07), dur: 0.8, gain: 0.5, wet: 0.3, bend: 1.3 });
       shards(b, { at: 0.06, dur: 0.5, count: 26, gain: 0.34, low: 600, high: 4800 }); flesh(b, { at: 0.15, size: 0.6, gain: 0.45 });
@@ -107,7 +107,7 @@ export const COMBAT: Record<CombatId, Recipe> = {
   dodge: { seconds: 0.5, variants: 3, level: 0.42, priority: 2, build(b) { const k = b.rng.range(0.92, 1.12); air(b, { dur: 0.26, gain: 1, low: 620 * k, high: 4300 * k, turn: 0.3, q: 2, wet: 0.1 }); glitch(b, { at: 0.06, dur: 0.13, slices: 6, f: 1400 * k, gain: 0.2, wet: 0.2 }); } },
   /** The last blow: a hole in the sound, the impact, and then the power goes off in the whole street. */
   ko: {
-    seconds: 3.6, variants: 2, level: 0.83, priority: 2, press: 1.8, room: 'space', build(b) {
+    seconds: 3.6, variants: 2, level: 0.78, priority: 2, press: 1.8, room: 'space', build(b) {
       flesh(b, { size: 1, gain: 1, wet: 0.25 }); blast(b, { dur: 2.2, gain: 1.15, bright: 6800, low: 29, wet: 0.35 }); edge(b, { f: 1700, gain: 0.8, dur: 0.22, wet: 0.35 });
       steel(b, { f: 116, dur: 2.1, gain: 0.7, wet: 0.45, bend: 1.35 }); shards(b, { at: 0.03, dur: 0.8, count: 34, gain: 0.32, low: 800, high: 6500, wet: 0.4 });
       // the grid falls through the floor

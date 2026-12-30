@@ -47,7 +47,7 @@ export const EFFECTS: Record<EffectId, Recipe> = {
   buff: { seconds: 1.6, variants: 1, level: 0.62, priority: 3, press: 1.4, room: 'hall', build(b) { charge(b, { dur: 0.42, from: 110, to: 330, gain: 0.6 }); wall(b, [110, 164.81, 220, 329.63], { at: 0.4, dur: 0.85, gain: 0.75, bright: 6400 }); sub(b, { at: 0.4, from: 180, to: 55, dur: 0.4, gain: 0.8 }); steel(b, { at: 0.4, f: 440, dur: 0.5, gain: 0.25, wet: 0.3 }); } },
   // the light goes, and one spotlight is left
   finisherStart: {
-    seconds: 3.2, variants: 1, level: 0.94, priority: 3, room: 'space', build(b) {
+    seconds: 3.2, variants: 1, level: 0.84, priority: 3, room: 'space', build(b) {
       b.noise({ dur: 0.05, gain: 0.8, bp: 1500, q: 0.9, attack: 0.0004, drive: 2.4, wet: 0.3 }); sub(b, { from: 210, to: 30, dur: 1.6, gain: 1.2, drive: 3 });
       b.ensemble(3, 22, { type: 'sawtooth', f: [[0, 220], [1.3, 55]], dur: 1.6, gain: 0.45, attack: 0.02, lp: [[0, 3200], [1.5, 240]], q: 7, drive: 2, am: [9, 0.4], wet: 0.3 });
       charge(b, { at: 1.1, dur: 1.1, from: 82.4, to: 329.6, gain: 0.7, wet: 0.35 }); steel(b, { f: 98, dur: 2, gain: 0.45, wet: 0.45, bend: 1.4 }); arc(b, { at: 1.6, dur: 0.6, gain: 0.3, wet: 0.35 });

@@ -12,6 +12,7 @@ import { Ground } from '@/world/core/Ground';
 import { type Body, Surroundings } from '@/world/sound/Surroundings';
 import { CitySound, type CitySoundOptions, type Vehicle } from '@/world/sound/CitySound';
 import { CAST } from '@/world/people/cast';
+import { drift, type Mood, moodAt, QUARTERS } from '@/world/sound/quarters';
 import type { Cab } from '@/world/play/seat';
 
 const DIR = 'public/assets/world/', list = (JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }).chunks;
@@ -109,7 +110,7 @@ describe('the sounds of the city', () => {
   it('let a thud come as late as it is far, but not later than 1.2 seconds, and once more from the houses', async () => {
     const o = open(); await stay(o, 2, () => START); const { ctx, made } = o.c, begin = (metres: number) => { const n = made.length, t = ctx.currentTime; o.s.burst(metres, 50); return made.slice(n).filter((m) => m.id === 'boom').map((m) => m.begin - t); };
     const near = begin(170), far = begin(3000); expect(near[0]).toBeCloseTo(0.5, 5); expect(near[1]).toBeGreaterThan(0.7); expect(far[0]).toBeCloseTo(1.2, 5);
-    const loud = (metres: number, size: number) => { const n = made.length; o.s.burst(metres, size); return made[n].level; }; o.c.pass(6); await stay(o, 1, () => START);
+    const loud = (metres: number, size: number) => { const n = made.length; o.s.burst(metres, size); const { level } = made[n]; o.c.pass(6); return level; }; o.c.pass(6); await stay(o, 1, () => START);
     expect(loud(100, 60)).toBeGreaterThan(loud(400, 60)); expect(loud(100, 50)).toBeGreaterThan(loud(100, 8)); expect(loud(10, 90)).toBeLessThanOrEqual(1);
   });
   it('let a car be loudest in the moment in which it is beside the listener, once, and on the right side', async () => {
@@ -177,3 +178,17 @@ describe('the sounds of the city', () => {
 });
 
 it('every sound of the city says how it is played', () => { for (const id of CITY_IDS as readonly CityId[]) { const c = CITY[id]; expect(c.loop ? c.variants : 1, id).toBe(1); expect(c.level, id).toBeLessThan(c.loop ? 0.09 : 0.95); expect(c.seconds, id).toBeLessThan(12); } });
+
+describe('the quarters', () => {
+  const at = (x: number, z: number) => moodAt(x, z, {} as Mood), center = (name: string) => { const q = QUARTERS.find((e) => e.name === name)!; return at(q.x, q.z); };
+  it('sound different, and each like itself in its middle', () => {
+    expect(center('Kreuzberg').factory).toBeGreaterThan(0.9); expect(center('Tiergarten')).toMatchObject({ factory: 0, throng: 0, advert: 0 });
+    expect(center('Alexanderplatz').throng).toBeGreaterThan(center('Museumsinsel').throng * 3); expect(center('Regierungsviertel').advert).toBeLessThan(0.05);
+    // three of them open the third layer of the music, none of the quiet ones even the second
+    expect(center('Alexanderplatz').music).toBeGreaterThan(0.7); expect(center('Museumsinsel').music).toBeLessThan(0.23); expect(center('Tiergarten').music).toBeLessThan(0.23);
+  });
+  it('flow into each other: no step within a metre, and none in time', () => {
+    for (let x = -2400, was = at(x, 290); x < 2800; x++) { const now = at(x + 1, 290); for (const k of Object.keys(now) as (keyof Mood)[]) expect(Math.abs(now[k] - was[k]), `${k} at ${x}`).toBeLessThan(0.03); was = now; }
+    const now = center('Tiergarten'), goal = center('Alexanderplatz'); drift(now, goal, 0.1, 2.5); expect(now.throng).toBeLessThan(0.05); drift(now, goal, 12, 2.5); expect(now.throng).toBeCloseTo(goal.throng, 1);
+  });
+});
