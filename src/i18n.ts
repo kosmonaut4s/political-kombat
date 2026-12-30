@@ -2584,4 +2584,6 @@ const EN: Record<string, string> = {
   'Freigeben': 'Set free',
   'Wirklich freigeben': 'Really set free',
   'Die Arena ist wieder frei. Zurückgezahlt wird nichts.': 'The arena is free again. Nothing is paid back.',
+  '{n} Meter zu fahren': '{n} metres to drive',
+  'Navigation im Fahrzeug: Wer fährt, wird auf der richtigen Straßenseite geführt, nicht falsch herum durch eine Einbahnstraße und nicht durch den Park. Beim Ein- und Aussteigen wechselt die Route von selbst.': 'Navigation for drivers: Whoever drives is led on the proper side of the road, not the wrong way down a one-way street and not through the park. The route changes by itself when you get in or out.',
 };

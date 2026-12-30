@@ -12,7 +12,7 @@ import {
 } from '@/services/feedback';
 
 const STATUS: [FeedbackStatus, string][] = [['new', 'Neu'], ['doing', 'In Arbeit'], ['done', 'Erledigt']];
-type Part = 'overview' | 'settings' | 'ideas' | 'reports' | 'feedback';
+type Part = 'overview' | 'settings' | 'ideas' | 'reports' | 'arenas' | 'feedback';
 const PARTS: [Part, string][] = [['overview', 'Übersicht'], ['settings', 'Spieleinstellungen'], ['ideas', 'Ideen'], ['reports', 'Meldungen'], ['arenas', 'Arenen'], ['feedback', 'Feedback']];
 /** What is in the form: the times as this machine's clock shows them. They are stored in UTC, because the server has no idea where its operator lives. */
 const shown = (c: GameConfig): GameConfig => ({ ...c, announcementFrom: toLocal(c.announcementFrom), announcementUntil: toLocal(c.announcementUntil) });

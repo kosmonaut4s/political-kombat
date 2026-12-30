@@ -278,7 +278,7 @@ function trim(tracks: Track[], nodes: Roads['nodes'], { x0, z0, x1, z1 }: Plan['
   out.forEach((t, i) => { for (let k = 0; k < t.p.length; k += 2) { const c = square(t.p[k], t.p[k + 1]), l = net.get(c); if (l) l.push(i * 4096 + k / 2); else net.set(c, [i * 4096 + k / 2]); } });
   return { tracks: out, entries: out.flatMap((t, i) => (t.entry ? [i] : [])), nodes, net };
 }
-const NET = 16, square = (x: number, z: number) => Math.floor((x + 2000) / NET) * 1000 + Math.floor((z + 2000) / NET);
+export const NET = 16, square = (x: number, z: number) => Math.floor((x + 2000) / NET) * 1000 + Math.floor((z + 2000) / NET);
 
 /** Numbers for each thing that stands about: x, z, and how far the middle of a car and that of a bus have to keep away. */
 export const POST = 4;

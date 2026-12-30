@@ -10,7 +10,7 @@ export function useNavi(world: WorldSession | null, atlas: Atlas | null, say: (p
   const [navi, setNavi] = useState<Navi | null>(null), [, tell] = useState(0);
   useEffect(() => {
     if (!world || !atlas) return;
-    const n = new Navi(atlas.streets, world.ground); world.view.world.add(n.group); world.extras.push(n);
+    const n = new Navi(atlas.streets, world.ground, atlas.rules, { heading: () => (world.dials ? world.mover.heading : null), roads: () => world.view.cars?.traffic?.roads ?? null }); world.view.world.add(n.group); world.extras.push(n);
     n.onChange = () => tell((c) => c + 1); n.onArrive = (g) => say(g.name); setNavi(n);
     return () => { const i = world.extras.indexOf(n); if (i >= 0) world.extras.splice(i, 1); n.dispose(); setNavi(null); };
   }, [world, atlas, say]);

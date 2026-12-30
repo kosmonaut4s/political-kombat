@@ -32,6 +32,7 @@ import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
 import { Bearing, carried, drive, DRIVES, fits, type Motion, still } from './play/drive';
 import { type Cab, type CarRide, type Driven, isCar, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride, type Seat } from './play/seat';
+import type { Roads } from './view/city/CarsRoads';
 
 /** A car that can be taken; `flies`: it is still on its way above the streets. */
 export interface Offer extends Driven { flies: boolean }
@@ -54,7 +55,7 @@ export interface View extends Keeper {
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
-  readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[]; /** cars that somebody can take, see Cars */ readonly taken: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void }; nearest(x: number, z: number, reach: number): Offer | null; pace(car: number): number; take(o: Offer): boolean; lead(at: Partial<Driven>): void; leave(stay: boolean): void; lend(kind: CarRide, car: number): Lent; solids(x: number, z: number): readonly Solid[] };
+  readonly cars?: { readonly traffic: (Fleet & { readonly roads: Roads }) | null; /** the taxis of the other players */ cabs: readonly Cab[]; /** cars that somebody can take, see Cars */ readonly taken: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void }; nearest(x: number, z: number, reach: number): Offer | null; pace(car: number): number; take(o: Offer): boolean; lead(at: Partial<Driven>): void; leave(stay: boolean): void; lend(kind: CarRide, car: number): Lent; solids(x: number, z: number): readonly Solid[] };
   /** what comes off everything that is driven */
   readonly fx?: { ride(id: string | number, kind: Ride, x: number, y: number, z: number, heading: number, b: Bearing, dt: number, grounded: boolean): void; crash(x: number, y: number, z: number, nx: number, nz: number, power: number, ground: number): void; land(x: number, y: number, z: number, wide: number, power: number): void };
   /** tram and boats: what of them is in somebody's way there, and those that are near, the nearest first, for the ear */
