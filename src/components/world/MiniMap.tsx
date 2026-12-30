@@ -10,12 +10,12 @@ import { MiniMap as Drawing } from '@/world/plan/MiniMap';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import type { WorldSession } from '@/world/WorldSession';
 
-interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; others: Others | null; where: string | null; onWhere(name: string | null): void; /** the job somebody is on */ job: Job | null; onOpen(): void }
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; others: Others | null; where: string | null; onWhere(name: string | null): void; /** the job somebody is on */ job: Job | null; /** where a mission of another player leads */ goal(x: number, z: number): { x: number; z: number } | null; onOpen(): void }
 
 /** The map in the corner. The world draws it along with its own pictures, so it stands still whenever the world does. */
-export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, onOpen }: Props) {
+export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goal, onOpen }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard');
-  const task = useRef(job); useEffect(() => { task.current = job; }, [job]);
+  const task = useRef(job), leads = useRef(goal); useEffect(() => { task.current = job; leads.current = goal; }, [job, goal]);
   useEffect(() => {
     if (!atlas) return;
     const el = canvas.current!, map = new Drawing(el, atlas), place = new Whereabouts(atlas.streets), sized = new ResizeObserver(() => map.resize(el.clientWidth));
@@ -23,7 +23,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, onO
     sized.observe(el);
     world.onFrame = (now) => {
       const { x, z, heading } = world.mover;
-      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places, world.view.life?.robots.seen, task.current && task.current.kind !== 'lost' && task.current.left.length ? task.current.goal(x, z) : world.view.life?.robots.lead);
+      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places, world.view.life?.robots.seen, task.current && task.current.kind !== 'lost' && task.current.left.length ? task.current.goal(x, z) : world.view.life?.robots.lead ?? leads.current(x, z));
       if (now - asked > 250) { asked = now; onWhere(place.at(x, z)); }
     };
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); };

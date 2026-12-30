@@ -36,6 +36,7 @@ import { STORY_PICK } from '@/store/run';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { useStyle } from '@/store/style';
+import { claim, type Moved } from '@/store/economy';
 import { stake, useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { afterFight } from '@/world/cinema/scenes';
@@ -85,9 +86,9 @@ export function StreetFightScreen(p: Props) {
 function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, seen, onEnd, onAgain }: Props & { /** who has already been seen winning in a film: with a rematch it does not come again */ seen: RefObject<number[]>; /** the same once more */ onAgain(): void }) {
   const t = useT(), settings = useSettings(), device = useDevice((s) => s.device), touch = device === 'touch', admin = useAdmin() && !net, side = net?.side ?? 0, films = filmed && !net, cheating = useCheats((s) => s.open) && admin;
   const [stage, setStage] = useState<Stage>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [session, setSession] = useState<FightSession | null>(null);
-  const [overlay, setOverlay] = useState<'none' | 'menu' | 'moves'>('none'), [phase, setPhase] = useState<Phase | null>(null), [great, setGreat] = useState(false), [result, setResult] = useState<{ winner: number; best: number; cheated: boolean; credits?: number } | null>(null);
+  const [overlay, setOverlay] = useState<'none' | 'menu' | 'moves'>('none'), [phase, setPhase] = useState<Phase | null>(null), [great, setGreat] = useState(false), [result, setResult] = useState<{ winner: number; best: number; cheated: boolean; credits?: number; /** why it has brought nothing */ why?: string } | null>(null);
   /** credits change hands once in a fight, however it ends */
-  const settled = useRef(false), settle = useCallback((winner: number) => { if (!passer || settled.current || useCheats.getState().used) return undefined; settled.current = true; return useWallet.getState().settle(passer.how, passer.masked, winner); }, [passer]), boss: [boolean, boolean] = [false, !!passer?.masked];
+  const settled = useRef(false), settle = useCallback((winner: number): Promise<Moved> | undefined => { if (!passer || settled.current || useCheats.getState().used) return undefined; settled.current = true; return winner === 0 || winner === 1 ? claim(passer.masked ? 'masked' : passer.how, winner === 0) : Promise.resolve({ n: 0, why: '' }); }, [passer]), boss: [boolean, boolean] = [false, !!passer?.masked];
   /** the film stays until the world is back: its last picture lies behind the result */
   const [gr, setGr] = useState<GameRenderer | null>(null), [film, setFilm] = useState<CityScene | null>(null), [rolling, setRolling] = useState(false);
   const hud = useRef<HTMLDivElement>(null), fight = useRef<StreetFight | null>(null), places = useRef<ReturnType<StreetFight['close']> | null>(null);
@@ -132,7 +133,8 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
             if (!cheated && won && films && !passer) useScenes.getState().mark({ beaten: [...useScenes.getState().beaten, rival.id] });
             // nobody checks what a machine says about a fight between two players, so it counts for nothing
             if (!cheated && !net) { countFight(STORY_HERO); useProgress.getState().recordFight({ won, finisher: won && stats.finisher, combo: stats.best[0] }); }
-            setResult({ winner, best: stats.best[side], cheated, credits: passer ? settle(st.winner) : won && !cheated ? useWallet.getState().earn(net ? 'player' : 'rival') : undefined });
+            const end = { winner, best: stats.best[side], cheated }; setResult(end);
+            void (passer ? settle(st.winner) : won && !cheated ? claim(net ? 'player' : 'rival', true) : undefined)?.then(({ n, why }) => { if (!gone) setResult((r) => (r === end ? { ...end, credits: why ? undefined : n, why } : r)); });
             // without a film the two stay in the picture
             const shows = films && !passer && cinematics.allowed && !g.reducedMotion && st.winner >= 0 && !seen.current.includes(st.winner);
             if (shows) seen.current.push(st.winner);
@@ -228,7 +230,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
         </div>}
       </div>
       {stage === 'error' && <div className="absolute inset-0 z-30 grid place-items-center bg-ink p-6" data-modal=""><div className="sheet max-w-lg p-6" role="alert"><h2 className="title text-3xl">{t(cut ? 'Kampf beendet' : 'Der Kampf konnte nicht starten')}</h2><p className="mt-3 leading-relaxed">{t(error)}</p><button type="button" className="btn btn-red mt-5" autoFocus onClick={leave}>{t('Weitergehen')}</button></div></div>}
-      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : undefined} onNext={leave} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
+      {stage === 'over' && result && <ResultCard rival={rival} winner={result.winner} best={result.best} credits={result.credits === undefined ? undefined : { delta: result.credits, now: useWallet.getState().credits }} beaten={films && !passer ? useScenes.getState().beaten.length : undefined} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : result.why || undefined} onNext={leave} onAgain={net || (filmed && !useEnergy.getState().has(effort(rival.id, passer?.masked))) || (passer && result.winner === 0) ? undefined : onAgain} />}
 
       {paused && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">

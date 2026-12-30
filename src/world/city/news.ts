@@ -10,6 +10,7 @@ export const NEWS: readonly News[] = [
       'Berlin reicht jetzt bis zum Alexanderplatz und zum Checkpoint Charlie. Karte und Minikarte sind mitgewachsen.',
       'Zwölf neue Läden: Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel.',
       'Aufträge: Roboter und Passanten brauchen Deine Hilfe. Eilpost, Amtsrallye, Unterschriften und Fundbüro bringen Credits.',
+      'Bürgeramt: Mit N oder dem Knopf 🏛️ einkaufen, handeln, eigene Aufträge ausschreiben und sehen, was die Stadt diese Woche schafft.',
       'Lichtshow auf Stein: Gendarmenmarkt, Unter den Linden und die Ministerien tragen Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Bögen.',
       'Gesten: Mit G oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Alle in der Nähe sehen es.',
       'Straßenbahn, Wassertaxis und Polizeiboote: Am Alexanderplatz fährt die Ringbahn, auf der Spree und den Kanälen sind Boote unterwegs.',

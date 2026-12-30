@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { maybeAdmin, useAdmin } from '@/app/admin';
-import { useWallet } from '@/store/wallet';
+import { claim } from '@/store/economy';
 import { exposeFight } from '@/app/debug';
 import { ems, roomFor } from '@/app/letters';
 import { addBack, enableMenuNav } from '@/app/menuNav';
@@ -51,7 +51,7 @@ const SkillLabPanel = lazy(() => import('@/components/SkillLabPanel').then((m) =
 
 type Status = 'loading' | 'live' | 'over' | 'error';
 type Overlay = 'none' | 'menu' | 'moves' | 'settings';
-interface Result { wins: [number, number]; winner: number; stats: MatchStats; /** admin cheats were used: it does not count */ cheated: boolean; credits: number }
+interface Result { wins: [number, number]; winner: number; stats: MatchStats; /** admin cheats were used: it does not count */ cheated: boolean; credits: number; /** why it has brought nothing */ why?: string }
 /** The first fight of a mode, or a fight on its own. */
 const begins = (r: Run | null) => (r?.mode === 'arcade' ? r.stage + r.losses : r?.mode === 'survival' ? r.won : r?.mode === 'tournament' ? r.cup.round : 0) === 0;
 
@@ -134,8 +134,10 @@ function Fight({ config }: { config: FightConfig }) {
             if (now?.mode === 'tournament' && now.cup.rounds[2]?.[0]?.winner === r.p1.id) p.winTournament();
             if (now?.mode === 'story' && won) p.finishChapter(now.chapter + 1);
             // two at one machine and the training are for fun
-            const mine = online ? st.winner === localSide : won && !duel && !training, credits = mine && !cheated ? useWallet.getState().earn(online ? 'player' : config.rules.boss?.[1] ? 'boss' : 'fight') : 0;
-            setResult({ wins: [...st.wins], winner: st.winner, stats: ctrl!.stats, cheated, credits });
+            const mine = online ? st.winner === localSide : won && !duel && !training, end: Result = { wins: [...st.wins], winner: st.winner, stats: ctrl!.stats, cheated, credits: 0 };
+            setResult(end);
+            // what it has brought the server says, a moment later
+            if (mine && !cheated) void claim(online ? 'player' : config.rules.boss?.[1] ? 'boss' : 'fight', true).then(({ n, why }) => setResult((r) => (r === end ? { ...end, credits: n, why } : r)));
             setStatus('over');
           },
         };
@@ -234,7 +236,7 @@ function Fight({ config }: { config: FightConfig }) {
 
       {(status === 'loading' || waiting) && <LoadingCard chars={chars} names={names} arena={arena} progress={waiting ? 1 : progress} title={title} boss={config.rules.boss?.[1]} note={waiting ? 'Warte auf die andere Person …' : undefined}>{waiting && late && <button type="button" className="btn mt-2" onClick={leave}>{t('Kampf verlassen')}</button>}</LoadingCard>}
       {status === 'error' && <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="sheet max-w-lg p-6"><h1 className="title text-3xl">{t('Der Kampf konnte nicht starten')}</h1><p className="mt-3 leading-relaxed">{t(error)}</p><div className="mt-5 flex gap-3"><button type="button" className="btn btn-red" onClick={() => run.next()}>{t('Erneut versuchen')}</button><button type="button" className="btn" onClick={leave}>{t('Zum Menü')}</button></div></div></div>}
-      {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : title} credits={result.credits} onCover={cover}>{actions}<button type="button" className="btn" onClick={leave}>{t('Hauptmenü')}</button></Results>}
+      {status === 'over' && result && <Results chars={chars} names={names} wins={result.wins} winner={result.winner} stats={result.stats} note={result.cheated ? 'Zählt nicht: Admin-Cheats' : result.why || title} credits={result.credits} onCover={cover}>{actions}<button type="button" className="btn" onClick={leave}>{t('Hauptmenü')}</button></Results>}
 
       {menuOpen && overlay === 'menu' && (
         <div className="absolute inset-0 z-30 grid place-items-center bg-ink/80" data-modal="" data-testid="pause-menu">

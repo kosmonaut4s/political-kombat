@@ -57,6 +57,8 @@ export class Taxi {
   onPhase: ((p: Phase) => void) | null = null;
   /** the transformation is a film */
   filmed = false;
+  /** how many times as fast it flies; the others only see where it is, so for them it is the same flight */
+  quick = 1;
   /** somebody has flown with it since it was called */
   rode = false;
   private t = 0; private speed = 0; private climb = 0; private gone = 0; private long = 1; private found = false; private fast = false;
@@ -135,8 +137,8 @@ export class Taxi {
     if (this.fast && this.found) { this.x = this.spot.x; this.z = this.spot.z; this.y = this.docks.height(this.x, this.z)! + 12; this.go('down'); return; }
     for (const d of [0, 8, 16, 26, 40, 60, 85]) { this.at(this.gone + d, q); const h = this.need(g, q.x, q.z); want = Math.max(want, h); if (d <= 26) now = Math.max(now, h); }
     // it goes on only as far as it is above what comes next, and never past its end
-    const rest = this.long - this.gone, most = Math.min(FAST, Math.sqrt(2 * PUSH * rest) + 0.4) * soft(1 - (now - 1 - this.y) / 12), old = this.speed;
-    this.speed += Math.max(-PUSH * 3 * dt, Math.min(PUSH * dt, most - this.speed)); this.speed = Math.min(this.speed, Math.max(most, 0)); this.gone = Math.min(this.long, this.gone + this.speed * dt);
+    const rest = this.long - this.gone, most = Math.min(FAST * this.quick, Math.sqrt(2 * PUSH * rest) + 0.4) * soft(1 - (now - 1 - this.y) / 12), old = this.speed;
+    this.speed += Math.max(-PUSH * 3 * dt, Math.min(PUSH * this.quick * dt, most - this.speed)); this.speed = Math.min(this.speed, Math.max(most, 0)); this.gone = Math.min(this.long, this.gone + this.speed * dt);
     this.climb += (Math.max(-9, Math.min(17, (want - this.y) * 1.3)) - this.climb) * Math.min(1, dt * 2.6); this.y += this.climb * dt;
     this.at(this.gone, p); this.at(this.gone + 3, q); this.x = p.x; this.z = p.z;
     const turn = Math.hypot(q.x - p.x, q.z - p.z) > 0.5 ? near(Math.atan2(q.x - p.x, q.z - p.z) - this.yaw) : 0, by = Math.sign(turn) * Math.min(Math.abs(turn) * 2.5, 1.6); this.yaw += by * dt;

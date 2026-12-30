@@ -6,6 +6,11 @@ import { useDevice } from '@/app/device';
 import { cinematics } from '@/app/liveMenu';
 import { enableMenuNav } from '@/app/menuNav';
 import { getRenderer, showStage } from '@/app/stage';
+import { Office, type Tab } from '@/components/office/Office';
+import { MissionChip, NEAR, PersonChip } from '@/components/office/MissionChip';
+import { addPoint } from '@/components/office/MissionForm';
+import { PersonCard } from '@/components/office/PersonCard';
+import type { City } from '@/components/office/desk';
 import { CheatPanel } from '@/components/cheats/CheatPanel';
 import { HeroDialog, HeroFace } from '@/components/heroes/HeroPick';
 import { Icon } from '@/components/ui/Icons';
@@ -40,6 +45,7 @@ import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
 import { portraitUrl } from '@/services/media';
 import { type Cheats, useCheats } from '@/store/cheats';
+import { claim, hearMission, owns, pay, refresh, running, startJob, useEconomy } from '@/store/economy';
 import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
 import { STORY_PICK } from '@/store/run';
@@ -68,9 +74,11 @@ import { WorldTouch } from '@/components/touch/WorldTouch';
 import { EmoteBar } from '@/components/world/EmoteBar';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
+import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
+import { Duties } from '@/world/view/Duties';
 import { calm } from '@/world/fight/passerby';
 import { Errand } from '@/world/view/Errand';
 import { Moods } from '@/world/view/Moods';
@@ -86,7 +94,7 @@ import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
-  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['F / Klick', 'Schlagen'], ['J K U I', 'Kombos'], ['L', 'Blocken'], ['V', 'Perspektive'], ['M', 'Karte'], ['B', 'Ort bewerten'], ['Esc', 'Menü']],
+  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['F / Klick', 'Schlagen'], ['J K U I', 'Kombos'], ['L', 'Blocken'], ['V', 'Perspektive'], ['M', 'Karte'], ['B', 'Ort bewerten'], ['N', 'Bürgeramt'], ['X', 'Spieler melden'], ['Esc', 'Menü']],
   gamepad: [['L', 'Gehen'], ['R', 'Umsehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['B / ○', 'Schlagen'], ['X Y A B', 'Kombos'], ['RT', 'Blocken'], ['Y / △', 'Perspektive'], ['View / Share', 'Karte'], ['Start', 'Menü']],
 } as const;
 /** what the buttons of a fight are called */
@@ -119,6 +127,8 @@ const NO_ROOM = 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter 
 /** What all of this is about, said once after the arrival. */
 const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das letzte Wort. Die kleinen Roboter kennen den Weg.';
 
+/** The upgrade for the taxi. It is the passenger's computer that flies it and tells the others where it is, so everybody sees the same flight. */
+const QUICK = 1.25;
 /** Seconds after which the place where somebody is gets put down again. */
 const KEEPS = 3;
 
@@ -134,11 +144,11 @@ export function WorldScreen() {
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
   const beaten = useScenes((s) => s.beaten.length);
   const credits = useWallet((s) => s.credits), meets = useRef<Encounters | null>(null), /** something lies over the world */ covered = useRef(false);
-  const [others, setOthers] = useState<Others | null>(null), [online, setOnline] = useState<number | null>(null);
+  const [others, setOthers] = useState<Others | null>(null), [online, setOnline] = useState<number | null>(null), [shard, setShard] = useState<string | null>(null);
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a robot listens, or a secret file is open; and where a robot leads to */
-  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined);
+  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number | string } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined);
   /** what the taxi does, what its passenger has named, and that the map is open for that */
   const [cab, setCab] = useState<Phase>('none'), [trip, setTrip] = useState(''), [asking, setAsking] = useState(false), cut = cab === 'form' && filmed(), riding = cab === 'fly' || cab === 'down';
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -146,7 +156,10 @@ export function WorldScreen() {
   /** Who one wants to be: asked for before the first visit, when the world waits for the `answer`, and whenever somebody wants to be somebody else. */
   const [asks, setAsks] = useState<'first' | 'again' | null>(null), answer = useRef<((hero?: string) => void) | null>(null), ask = useCallback(() => { setRead(null); setAsks('again'); }, []), shut = useCallback(() => setAsks(null), []), me = avatarConfig(useStoryAvatar((s) => s.avatar));
   /** only what the map has stopped goes on when it is closed */
-  const shown = useRef(false), show = useCallback((on: boolean) => { if (shown.current === on) return; shown.current = on; world.current?.hold(on); setOpen(on); }, []), openMap = useCallback(() => show(true), [show]), closeMap = useCallback(() => { setAsking(false); show(false); }, [show]);
+  const shown = useRef(false), show = useCallback((on: boolean) => { if (shown.current === on) return; shown.current = on; world.current?.hold(on); setOpen(on); }, []), openMap = useCallback(() => show(true), [show]);
+  /** the office, which tab was open there last, that a place for a mission is being chosen on the map, and the player whose card is open */
+  const [office, setOffice] = useState(false), [tab, setTab] = useState<Tab>('shop'), [picking, setPicking] = useState(false), picks = useRef(false), [person, setPerson] = useState<{ id: number; name: string } | null>(null);
+  const closeMap = useCallback(() => { setAsking(false); show(false); if (picks.current) { picks.current = false; setPicking(false); setOffice(true); } }, [show]);
   /** what somebody is saying something about, and where they stand */
   const [rate, setRate] = useState<{ at: Located; me: { x: number; z: number; heading: number } } | null>(null), street = useRef(where);
   /** the admin comes from the mailbox, to where a player has left an idea */
@@ -189,7 +202,7 @@ export function WorldScreen() {
   }, [play, test, duel]);
 
   useEffect(() => {
-    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null;
+    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null, /** the money for something to eat is on its way */ paying = false;
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     // the film in front of the city does not just flash by
@@ -210,9 +223,13 @@ export function WorldScreen() {
         if (place.plan) void place.plan().then((p) => Atlas.open(p, () => !gone)).then((a) => { if (gone) a?.dispose(); else setAtlas(plan = a); }).catch(() => { noMap = true; if (!gone) { setMaps(false); show(false); } });
         const buy = (what: keyof typeof FOOD, tastes: keyof typeof TASTES) => {
           const { price, energy } = FOOD[what], store = useEnergy.getState();
-          if (store.has(ENERGY.most)) { setNote('Du bist satt. Deine Energie ist voll.'); return; }
-          if (!useWallet.getState().spend(price)) { setNote('Dafür reichen deine Credits nicht.'); return; }
-          store.add(energy); audio.play('combo'); setNote(`${tr(TASTES[tastes][Math.floor(Math.random() * TASTES[tastes].length)])} ${tr('Energie +{n}', { n: energy })}`);
+          if (paying) return;
+          if (store.has(store.most)) { setNote('Du bist satt. Deine Energie ist voll.'); return; }
+          paying = true;
+          void pay(what, price).then((why) => {
+            paying = false; if (why) { setNote(why); return; }
+            store.add(energy); audio.play('combo'); setNote(`${tr(TASTES[tastes][Math.floor(Math.random() * TASTES[tastes].length)])} ${tr('Energie +{n}', { n: energy })}`);
+          });
         };
         /** A fight of somebody else. Whoever walks on watches no longer. */
         const arena = () => {
@@ -237,8 +254,9 @@ export function WorldScreen() {
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
-              const { found, mark } = useGuide.getState(), win = useWallet.getState().earn('file');
-              mark({ found: [...found, file.id] }); audio.play('combo'); covered.current = true; s.listen(false); setNote(null); setTalk({ file, win });
+              const { found, mark } = useGuide.getState();
+              mark({ found: [...found, file.id] }); audio.play('combo'); covered.current = true; s.listen(false); setNote(null); setTalk({ file, win: '' });
+              void claim('file', true, file.id).then(({ n, why }) => setTalk((now) => (now && 'file' in now && now.file === file ? { file, win: why ? tr(why) : n } : now)));
               const { lead } = life!.robots; if (lead && lead.x === file.x && lead.z === file.z) { life!.robots.dismiss(); setWay(null); }
             } };
             if (!noMap && cab?.phase === 'wait' && Math.hypot(cab.x - x, cab.z - z) < BOARD) return { title: tr('Ins Taxi steigen'), use: () => {
@@ -272,12 +290,17 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = setOnline; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
             setNote(tr(SAID[say], { name }));
             if (say === 'ask') { audio.play('combo'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); }
+          };
+          others.onMission = (m) => {
+            const { title = '', reward = 0, type = '' } = useEconomy.getState().doing.find((e) => e.id === m.id) ?? {}, n = m.seen.filter(Boolean).length;
+            hearMission(m); audio.play(m.state === 'REWARDED' ? 'combo' : 'tick');
+            setNote(m.state === 'REWARDED' ? tr('„{title}“ erledigt. +{n} Credits', { title, n: reward }) : m.state === 'COMPLETED' ? tr('„{title}“ geschafft. Jetzt heißt es warten.', { title }) : m.state === 'EXPIRED' ? tr('„{title}“: Die Zeit ist um.', { title }) : type === 'fight' && n ? 'Du bist da. Gewinne hier und melde den Sieg im Bürgeramt.' : n ? tr('Ort {n} von {all} erreicht', { n, all: m.seen.length }) : 'Zu langsam. Fang beim ersten Ort neu an.');
           };
           others.onMatch = ({ seed, side, look, foe }, name) => {
             // whoever has begun something else meanwhile does not come
@@ -303,8 +326,8 @@ export function WorldScreen() {
             // nobody cries out at every blow, but whoever falls does
             cry: (p, kind) => { if (kind === 'ko' || Math.random() < 0.4) audio.effort(p ? STREET[CAST[p.avatar].sex][Math.floor(p.own * 14) % 2] : avatarConfig(useStoryAvatar.getState().avatar).voice, kind); },
             // whoever is tired still fights, only for nothing
-            won: (tough) => { const e = useEnergy.getState(), pays = e.has(ENERGY.street), n = pays ? useWallet.getState().brawl(true, tough) : 0; if (pays) e.use(ENERGY.street); setNote(pays ? tr('Umgehauen! +{n} Credits', { n }) : 'Umgehauen! Ohne Energie gibt es keine Credits.'); },
-            lost: () => { const n = useWallet.getState().brawl(false, false); audio.play('ooh'); setNote(tr('Du liegst. {n} Credits', { n })); },
+            won: (tough) => { const e = useEnergy.getState(), pays = e.has(ENERGY.street), text = 'Umgehauen! Ohne Energie gibt es keine Credits.'; if (!pays) { setNote(text); return; } e.use(ENERGY.street); void claim(tough ? 'tough' : 'street', true).then(({ n, why }) => setNote(why ? `${tr('Umgehauen!')} ${tr(why)}` : tr('Umgehauen! +{n} Credits', { n }))); },
+            lost: () => { audio.play('ooh'); void claim('street', false).then(({ n, why }) => setNote(why ? `${tr('Du liegst.')} ${tr(why)}` : tr('Du liegst. {n} Credits', { n }))); },
             fighter: () => { const { avatar } = useStoryAvatar.getState(), { style } = useStyle.getState(); if (fighter?.avatar !== avatar || fighter.style !== style) fighter = { avatar, style, def: buildFighterDef(styled(avatarConfig(avatar), style)) }; return fighter.def; },
             hurt: () => { if (useSettings.getState().controls.vibration) navigator.vibrate?.(60); },
           }, Date.now()));
@@ -321,7 +344,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.mover); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, challenge, play, ask, visit]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -336,24 +359,24 @@ export function WorldScreen() {
     return () => { stop(); ready.onCheats = null; };
   }, [ready, admin]);
   /** A controller is for the panel while it is open, and the world waits. This ends in the same step in which a card or a film comes, before that one asks for the buttons. */
-  const steers = panel && admin && device === 'gamepad' && !duel && !film && !asks && !menu;
+  const steers = panel && admin && device === 'gamepad' && !duel && !film && !asks && !menu && !office && !person;
   useLayoutEffect(() => {
     if (!ready || !steers) return;
     ready.listen(false); enableMenuNav(true);
     return () => { enableMenuNav(false); ready.listen(true); };
   }, [ready, steers]);
   useLayoutEffect(() => {
-    if (!ready || !(asks || menu)) return;
+    if (!ready || !(asks || menu || office)) return;
     ready.listen(false); enableMenuNav(true);
     return () => { enableMenuNav(false); ready.listen(true); };
-  }, [ready, asks, menu]);
+  }, [ready, asks, menu, office]);
   const choose = async (hero?: string) => {
     if (answer.current) { answer.current(hero); answer.current = null; setAsks(null); return; }
     const { avatar, choose } = useStoryAvatar.getState();
     if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
     choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
-  useEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || menu || cut || riding; }, [open, duel, film, asks, talk, rate, menu, cut, riding]);
+  useEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || menu || office || !!person || cut || riding; }, [open, duel, film, asks, talk, rate, menu, office, person, cut, riding]);
   useEffect(() => { street.current = where; }, [where]);
   // the reactions of everybody float in the city; a new one of one's own as soon as the card is closed
   const linked = online !== null && !!others?.tells, rating = !!rate;
@@ -369,10 +392,17 @@ export function WorldScreen() {
     if (!ready || test || covered.current) return;
     const { x, z, heading } = ready.mover; covered.current = true; ready.listen(false); setNote(null); setRead(null); setRate({ at: locate(ready.ground, x, z, heading, street.current), me: { x, z, heading } });
   }, [ready, test]), endRate = useCallback(() => { ready?.listen(true); setRate(null); }, [ready]);
+  const openOffice = useCallback((to?: Tab) => { if (!ready || test || covered.current) return; covered.current = true; if (document.pointerLockElement) document.exitPointerLock(); setNote(null); setRead(null); if (to) setTab(to); setOffice(true); }, [ready, test]), closeOffice = useCallback(() => setOffice(false), []);
+  const openPerson = useCallback(() => { const who = others?.around(NEAR)[0]; if (!ready || !who || covered.current) return; covered.current = true; ready.listen(false); setNote(null); setRead(null); setPerson(who); }, [ready, others]), endPerson = useCallback(() => { ready?.listen(true); setPerson(null); }, [ready]);
+  const city = useMemo<City | null>(() => (ready && !test ? {
+    shard, count: online, near: () => others?.around(30) ?? [], here: () => ({ x: ready.mover.x, z: ready.mover.z }), mute: (id) => others?.mute(id), follow: (nick) => others?.follow(nick) ?? false,
+    pick: () => { if (!maps) { setNote('Hier gibt es gerade keine Karte.'); return; } picks.current = true; setPicking(true); setOffice(false); openMap(); },
+  } : null), [ready, test, shard, online, others, maps, openMap]);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !useCheats.getState().open && !ready?.brawl?.active) openRate(); };
+    const does: Readonly<Record<string, () => void>> = { KeyB: openRate, KeyN: () => openOffice(), KeyX: openPerson };
+    const down = (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !useCheats.getState().open && !ready?.brawl?.active) does[e.code]?.(); };
     addEventListener('keydown', down); return () => removeEventListener('keydown', down);
-  }, [ready, openRate]);
+  }, [ready, openRate, openOffice, openPerson]);
   const found = useGuide((s) => s.found);
   useEffect(() => { if (ready?.view.life) ready.view.life.found = found; }, [ready, found]);
   const endTalk = useCallback(() => { if (talk && 'who' in talk) ready?.view.life?.robots.bye(talk.who); ready?.listen(true); setTalk(null); }, [ready, talk]);
@@ -384,7 +414,11 @@ export function WorldScreen() {
     const name = rival ? hudName(getCharacter(rival.id), useSettings.getState().game.fictional, tr) : file ? 'Eine Geheimakte' : place!.title;
     setNote('Der Roboter sucht den Weg …');
     robots.guide(who, to.x, to.z, (now) => {
-      if (now === 'go') { if (!useWallet.getState().spend(PRICE[what])) { robots.dismiss(); return; } setNote(null); setWay({ name, x: to.x, z: to.z }); return; }
+      if (now === 'go') {
+        setNote(null); setWay({ name, x: to.x, z: to.z });
+        void pay(what, PRICE[what]).then((why) => { if (!why) return; setNote(why); if (robots.lead?.who === who) { robots.dismiss(); setWay(null); } });
+        return;
+      }
       setWay(null);
       if (now === 'there' && place) mark({ shown: [...(BOARDS.every((b) => b.calm || shown.includes(b.id)) ? [] : shown), place.id] });
       setNote(now === 'there' ? (file ? 'Hier muss sie sein. Sie leuchtet golden.' : 'Wir sind da. Ich nehme auch Trinkgeld, aber nur theoretisch.') : now === 'none' ? 'Von hier finde ich keinen Weg. Das kostet dich nichts.' : 'Der Roboter hat dich verloren. Frag den nächsten.');
@@ -406,16 +440,16 @@ export function WorldScreen() {
     let p: Plan | null = null; for (const kind of [asked, ...JOB_KINDS.filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
     const { jobs, mark } = useGuide.getState(); mark({ jobs: jobs + 1 });
     if (!p) { setNote('Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.'); return; }
-    const e = new Errand(p, ready!.ground, () => covered.current); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
+    const paper = startJob(p.kind), e = new Errand(p, ready!.ground, () => covered.current); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
     e.onStop = () => { audio.play('tick'); };
     // not in the middle of the picture that says so
-    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { const n = useWallet.getState().earn('job'); audio.play('combo'); setNote(tr('Auftrag erledigt. +{n} Credits', { n })); } else { audio.play('noEnergy'); setNote('Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
+    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { audio.play('combo'); void paper.done().then(({ n, why }) => setNote(why ? `${tr('Auftrag erledigt.')} ${tr(why)}` : tr('Auftrag erledigt. +{n} Credits', { n }))); } else { audio.play('noEnergy'); setNote('Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
   };
   useEffect(() => { hire.current = work; });
   const offer = JOB_KINDS[useGuide((s) => s.jobs) % JOB_KINDS.length], taxi = () => {
     if (!ready?.view.life || !talk || !('who' in talk)) return;
     const { taxi, robots } = ready.view.life, { x, z } = ready.mover, { who } = talk, film = filmed();
-    endTalk(); setWay(null);
+    endTalk(); setWay(null); taxi.quick = owns('plus-taxi') ? QUICK : 1;
     taxi.onPhase = (p) => {
       setCab(p);
       if (p === 'form') { audio.play('buff'); if (film) ready.listen(false); }
@@ -427,11 +461,26 @@ export function WorldScreen() {
     };
     if (!taxi.call(who, x, z, film)) { robots.bye(who); setNote('Hier ist kein Platz für ein Taxi. Frag mich ein paar Schritte weiter noch einmal.'); }
   };
-  const fly = useMemo(() => (ready && asking ? { price: PRICE.taxi, onGo: (x: number, z: number, name: string) => {
-    const { life } = ready.view; if (life?.taxi.phase !== 'wait') { closeMap(); return; }
-    if (!useWallet.getState().spend(PRICE.taxi)) { setNote('Dafür reichen deine Credits nicht.'); return; }
-    setTrip(name); life.taxi.ride(x, z); closeMap();
-  } } : undefined), [ready, asking, closeMap]);
+  const fare = useRef(false), fly = useMemo(() => (ready && asking ? { price: PRICE.taxi, onGo: (x: number, z: number, name: string) => {
+    const taxi = ready.view.life?.taxi; if (taxi?.phase !== 'wait') { closeMap(); return; }
+    if (fare.current) return;
+    fare.current = true;
+    void pay('taxi', PRICE.taxi).then((why) => { fare.current = false; if (why) { setNote(why); return; } setTrip(name); taxi.ride(x, z); closeMap(); });
+  } } : ready && picking ? { onGo: (x: number, z: number) => { const why = addPoint(x, z); closeMap(); if (why) setNote(why); } } : undefined), [ready, asking, picking, closeMap]);
+  // the missions of other players that somebody is on; what comes from the server is a new list only when something has changed
+  const doing = useEconomy((s) => s.doing), duties = useMemo(() => running(doing), [doing]), live = useEconomy((s) => s.live), known = useEconomy((s) => s.opened);
+  useEffect(() => {
+    if (!ready || test || !duties.length) return;
+    const d = new Duties(duties.map(dutyOf), ready.ground); ready.view.world.add(d.group); ready.extras.push(d);
+    return () => { ready.extras.splice(ready.extras.indexOf(d), 1); d.dispose(); };
+  }, [ready, test, duties]);
+  const leads = useCallback((x: number, z: number) => { const all = duties.flatMap((m) => goalOf(dutyOf(m), x, z) ?? []); return goalOf({ id: '', stops: all, inOrder: false } satisfies Duty, x, z); }, [duties]);
+  useEffect(() => { if (ready && !test) void refresh(); }, [ready, test]);
+  /** said once each time the line breaks: what is earned from here on is not handed in later */
+  const was = useRef(live);
+  useEffect(() => { if (ready && !test && known && was.current && !live) setNote('Offline: Was Du jetzt verdienst, gilt nur in diesem Browser.'); was.current = live; }, [ready, test, known, live]);
+  const token = useProfile((s) => (s.problem ? null : s.token));
+  useEffect(() => { others?.sign(token); }, [others, token]);
   useEffect(() => { others?.connect(together); }, [others, together]);
   // a film or a fight has the place to itself
   useEffect(() => { others?.hide(!!duel || !!film); }, [others, duel, film]);
@@ -474,7 +523,7 @@ export function WorldScreen() {
         : (!ready || (film?.scene === ARRIVAL && !rolling)) && (test ? <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" /> : <LoadingFilm done={built} />)}
       {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
-      {ready && <div className="contents" inert={open || !!duel || !!film || !!asks || !!talk || !!rate || menu || cut} style={{ visibility: duel || film || cut ? 'hidden' : undefined }}>
+      {ready && <div className="contents" inert={open || !!duel || !!film || !!asks || !!talk || !!rate || menu || office || !!person || cut} style={{ visibility: duel || film || cut ? 'hidden' : undefined }}>
         <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3">{/* never under the mini map, which is as wide as in map.css */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
@@ -482,16 +531,17 @@ export function WorldScreen() {
           {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2 text-gold" data-testid="world-credits"><Short full={t('{n} Credits', { n: credits })} short={`${credits} C`} /></span>}
           {!test && <EnergyChip />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Ort bewerten')} title={t('Ort bewerten')} data-testid="world-rate" onClick={openRate}><span aria-hidden="true">👍💡</span>{device === 'keyboard' && <kbd className="key ml-2">B</kbd>}</button>}
-          {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || menu || cut} onEmote={gesture} />}
-          {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : `Online ${online}`} /></button>}
-        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
+          {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Bürgeramt')} title={t('Bürgeramt')} data-testid="world-office" onClick={() => openOffice()}><span aria-hidden="true">🏛️</span>{device === 'keyboard' && <kbd className="key ml-2">N</kbd>}</button>}
+          {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || menu || office || !!person || cut} onEmote={gesture} />}
+          {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
+        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? 'portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
             : thing && !touch ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
         </div>
-        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} onOpen={openMap} />}
+        {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={leads} onOpen={openMap} />}
         {touch ? (
           <WorldTouch world={ready} flies={flies} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
@@ -499,16 +549,19 @@ export function WorldScreen() {
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
-      {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && <CheatPanel><WorldCheats {...(!test && { onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
+      {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel><WorldCheats {...(!test && { onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
       {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
+      {person && ready && city && <PersonCard who={person} city={city} onClose={endPerson} />}
+      {office && ready && city && !error && <Modal title="Bürgeramt" wide onClose={closeOffice}><Office tab={tab} onTab={setTab} city={city} /></Modal>}
       {menu && ready && !error && <Modal title="Einstellungen" wide onClose={closeMenu}>
         <div className="mb-4 grid gap-2 border-b border-edge pb-4 sm:grid-cols-2" data-testid="world-menu">
           <button type="button" className="btn btn-red" data-autofocus="" data-testid="world-stay" onClick={closeMenu}>{t('Weiterspielen')}</button>
           <button type="button" className="btn" data-sound="back" data-testid="world-leave" onClick={leave}>{t('Berlin verlassen, zum Hauptmenü')}</button>
+          {!test && <button type="button" className="btn" data-testid="menu-office" onClick={() => { setMenu(false); setOffice(true); }}>{t('Zum Bürgeramt')}</button>}
           {!test && <button type="button" className="btn" data-testid="menu-rate" onClick={() => { setMenu(false); covered.current = false; openRate(); }}>{t('Ort bewerten, Idee hinterlassen')}</button>}
         </div>
         <SettingsPanel />

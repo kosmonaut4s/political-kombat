@@ -12,6 +12,7 @@ import { ProfileScreen } from '@/screens/ProfileScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { StoryScreen } from '@/screens/StoryScreen';
 import { TitleScreen } from '@/screens/TitleScreen';
+import { OfficeScreen } from '@/screens/OfficeScreen';
 import { FeedbackScreen } from '@/screens/FeedbackScreen';
 import { AdminScreen } from '@/screens/AdminScreen';
 import { berlinOpen } from '@/game/modes/berlinGate';
@@ -56,6 +57,7 @@ const routes: RouteObject[] = [{
     { path: '/profil', element: <ProfileScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },
     { path: '/neues', element: <NewsScreen /> },
+    { path: '/amt', element: <OfficeScreen /> },
     { path: '/feedback', element: <FeedbackScreen /> },
     { path: '/admin', element: <AdminScreen /> },
     { path: '*', element: <Navigate to="/" replace /> },

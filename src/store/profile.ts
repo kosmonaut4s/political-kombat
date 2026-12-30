@@ -3,6 +3,7 @@ import { type Answer, askProfile, type ProfileError, type ServerProfile } from '
 import { asBool, asNumber, asObject, readJson, writeJson } from '@/services/storage';
 import { useOnline } from './online';
 import { asProblem, mergeSaves, putSave, readSave, takeSave, watchSave } from './saveGame';
+import { useWallet } from './wallet';
 
 export const PROFILE_KEY = 'political-kombat/profile/1';
 /** Who plays here. Without a `token` the server does not know the name yet: it was not to be reached, and is asked again later. */
@@ -73,7 +74,7 @@ export const useProfile = create<Store>()((set, get) => {
   };
   const sync = (leaving = false): Promise<void> => (running ??= turn(leaving).finally(() => { running = null; }));
   /** Whoever goes leaves nothing of theirs to the next one at this device. */
-  const empty = () => { put(readSave(null)); set({ ...NOBODY, away: false }); useOnline.getState().setName(''); };
+  const empty = () => { useWallet.setState({ server: false }); put(readSave(null)); set({ ...NOBODY, away: false }); useOnline.getState().setName(''); };
   const call = <T,>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => askProfile<T>(method, path, get().token, body);
   return {
     ...sanitizeKept(readJson(PROFILE_KEY)), away: false, sync,

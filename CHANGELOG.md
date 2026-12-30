@@ -6,6 +6,11 @@
 * **Zwölf neue Läden:** Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel
 * **Aufträge auf der Straße:** Passanten und Roboter bitten um Hilfe: Eilpost auf Zeit, Amtsrallye durch sieben Tore, acht Unterschriften und das Fundbüro, bei dem nur warm oder kalt hilft. Jeder Auftrag bringt 30 Credits
 * **Lichtshow auf Stein:** Konzerthaus, Zeughaus, Oper, Museen, Ministerien und viele Steinhäuser tragen große Projektionen: Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Fensterbögen
+* **Bürgeramt:** Mit **N** oder dem Knopf 🏛️ Masken, Farben, Muster, Zubehör, Titel und Verbesserungen kaufen und anziehen, auf dem Marktplatz mit anderen handeln und sehen, was die Stadt diese Woche gemeinsam schafft
+* **Eigene Aufträge:** Spieler schreiben Aufträge füreinander aus. Die Belohnung wird vorher hinterlegt und erst ausgezahlt, wenn der Server das Ziel bestätigt
+* **Credits auf dem Server:** Jede Buchung steht in einem Kassenbuch. Ohne Verbindung geht es im Browser weiter wie bisher
+* **Melden und Ausblenden:** Mit **X** einen Spieler in der Nähe melden oder ausblenden
+* **Mehrere Berlin:** Ist eine Stadt mit 20 Spielern voll, öffnet sich die nächste
 * **Gesten:** Mit **G** oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Wer in der Nähe ist, sieht es. An Gedenkorten geht nur Leises
 * **Straßenbahn, Wassertaxis und Polizeiboote:** Am Alexanderplatz fährt eine leuchtende Ringbahn mit zwei Haltestellen, auf der Spree und den Kanälen sind zwölf Wassertaxis und die Entenpolizei unterwegs. Alle Spieler sehen dieselben
 * **Neue Töne:** Stadtbrummen, Wind, Regen auf Stein und Laub, Spree und S-Bahn, eigene Motoren mit Vorbeifahrt für jedes Fahrzeug und eine eigene Stimme für jede Figur

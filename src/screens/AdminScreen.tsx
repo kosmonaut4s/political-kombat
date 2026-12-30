@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
 import { IdeaBox } from '@/components/world-places/IdeaBox';
+import { ReportBox } from '@/components/office/ReportBox';
 import { useT } from '@/hooks/useT';
 import { toLocal, toUtc } from '@/services/localTime';
 import {
@@ -123,6 +124,10 @@ export function AdminScreen() {
             <div className="sheet mt-4 p-5">
               <h2 className="title mb-2 text-2xl">{t('Postfach: Ideen der Spieler')}</h2>
               <IdeaBox onVisit={(visit) => void nav('/berlin', { state: { visit } })} />
+            </div>
+            <div className="sheet mt-4 p-5">
+              <h2 className="title mb-2 text-2xl">{t('Meldungen und Konten')}</h2>
+              <ReportBox token={token} />
             </div>
             <div className="sheet mt-4 p-5">
               <h2 className="title text-2xl">Feedback{items && ` (${items.length})`}</h2>

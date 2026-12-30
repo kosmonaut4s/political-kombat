@@ -70,7 +70,7 @@ Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `s
 
 All wins together bring at most 1000 credits a day (`429 day`). A defeat (`"won": false`) takes what is there and no more; `moved` says how much. A draw is not reported.
 
-`POST /wallet/spend` `{ "kind": "taxi" }`: tip 5, tour 10, rival 10, file 20, energy 30, taxi 40. Do the thing only after the answer.
+`POST /wallet/spend` `{ "kind": "taxi" }`: tip 5, tour 10, rival 10, file 20, energy 30, taxi 40, vending 5, stall 10. Do the thing only after the answer.
 
 ## City jobs
 

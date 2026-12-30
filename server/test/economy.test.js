@@ -48,8 +48,8 @@ it('losing costs what there is and no more; what a robot offers has a fixed pric
   const { join, right } = await start(t), a = await join('Anna', { save: '{"wallet":{"credits":50}}' });
   assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: false })).moved, -45); assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: false })).moved, -5); assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: false })).moved, 0);
   const none = await a.do('/wallet/spend', { kind: 'tip' }); assert.equal(none.status, 402); assert.equal(none.error, 'poor');
-  const b = await join('Bernd'); for (const [kind, price] of Object.entries({ tip: 5, tour: 10, rival: 10, file: 20, energy: 30 })) assert.equal((await b.do('/wallet/spend', { kind, price: 1 })).moved, -price);
-  assert.equal(b.credits(), 25); assert.equal((await b.do('/wallet/spend', { kind: 'taxi' })).error, 'poor'); assert.equal((await b.do('/wallet/spend', { kind: 'toString' })).status, 400); right();
+  const b = await join('Bernd'); for (const [kind, price] of Object.entries({ tip: 5, tour: 10, rival: 10, file: 20, energy: 30, vending: 5, stall: 10 })) assert.equal((await b.do('/wallet/spend', { kind, price: 1 })).moved, -price);
+  assert.equal(b.credits(), 10); assert.equal((await b.do('/wallet/spend', { kind: 'taxi' })).error, 'poor'); assert.equal((await b.do('/wallet/spend', { kind: 'toString' })).status, 400); right();
 });
 
 it('the same request twice is done once; the same key for something else is refused', async (t) => {

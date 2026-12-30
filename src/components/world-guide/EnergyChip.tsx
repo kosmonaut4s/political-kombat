@@ -12,8 +12,8 @@ export function useNow(every = 5000): number {
 export function EnergyChip() {
   const t = useT(), charge = useEnergy(), now = Math.max(useNow(), charge.at), much = Math.floor(energyAt(charge, now)), low = much < ENERGY.fight;
   return (
-    <span className="label relative overflow-hidden bg-ink/70 px-3 py-1 text-[0.95rem] tabular-nums portrait:px-2" data-testid="world-energy" data-energy={much} title={much < ENERGY.most ? t('Voll in {n} Minuten', { n: minutesTo(charge, ENERGY.most, now) }) : undefined}>
-      <i className={`absolute inset-x-0 bottom-0 h-[3px] origin-left ${low ? 'bg-signal' : 'bg-[#4fe3ff]'}`} style={{ transform: `scaleX(${much / ENERGY.most})` }} aria-hidden="true" />
+    <span className="label relative overflow-hidden bg-ink/70 px-3 py-1 text-[0.95rem] tabular-nums portrait:px-2" data-testid="world-energy" data-energy={much} title={much < charge.most ? t('Voll in {n} Minuten', { n: minutesTo(charge, charge.most, now) }) : undefined}>
+      <i className={`absolute inset-x-0 bottom-0 h-[3px] origin-left ${low ? 'bg-signal' : 'bg-[#4fe3ff]'}`} style={{ transform: `scaleX(${much / charge.most})` }} aria-hidden="true" />
       <span className={low ? 'text-signal' : 'text-[#9df0ff]'}><span aria-hidden="true">⚡ </span><span className="sr-only">{t('Energie')} </span>{much}</span>
     </span>
   );

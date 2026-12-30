@@ -36,7 +36,7 @@ test('a new player only gives a nickname, and keeps what was played before', asy
   await name.fill('Bert'); await start.click(); await expect(page.getByRole('alert')).toContainText('schon jemand');
   await name.fill('Anna'); await name.press('Enter');
   await expect(page.getByTestId('menu')).toBeVisible(); await expect(page.getByTestId('menu-profile')).toContainText('Anna');
-  expect(at.sent.at(-1)).toMatchObject({ body: { nick: 'Anna', save: { progress: { story: 4, wins: 7 } } } });
+  expect(at.sent.findLast((s) => s.method === 'POST' && s.path === '/profile')).toMatchObject({ body: { nick: 'Anna', save: { progress: { story: 4, wins: 7 } } } });
   // and is known the next time
   await page.reload(); await expect(page.getByTestId('menu')).toBeVisible();
   // a password comes later, if at all

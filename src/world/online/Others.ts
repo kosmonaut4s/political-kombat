@@ -26,7 +26,7 @@ import { keepOut } from '../guide/Taxi';
 import { configOf } from '../fight/passerby';
 import { GUARD } from '../fight/moves';
 import { Bout, foeOf, rowOf, sceneOf, spotRow, type Standing } from './Bout';
-import { type Act, actMessage, BEHIND, type CityMessage, CityLink, kerbMessage, type Match, type Riding, type Say, Track } from './cityNet';
+import { type Act, actMessage, BEHIND, type CityMessage, CityLink, kerbMessage, type Match, type Progress, type Riding, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
 const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19 };
@@ -49,7 +49,10 @@ const ASKS = 20_000;
 /** Everybody else who walks through the city at the same moment. Nobody runs into them. */
 export class Others implements Extra {
   /** called when somebody comes or goes; null without a connection */
-  onCount: ((n: number | null) => void) | null = null;
+  onCount: ((n: number | null, /** which of several cities this is */ shard?: string) => void) | null = null;
+  onMission: ((m: Progress) => void) | null = null;
+  /** Whom somebody does not want to see who has no profile: only until the page is closed, and only here. */
+  private static readonly muted = new Set<string>();
   private readonly all = new Map<number, Other>();
   /** Somebody asks for a fight or says how it stands with one's own question. */
   onDuel: ((name: string, say: Say) => void) | null = null;
@@ -85,6 +88,10 @@ export class Others implements Extra {
   constructor(private readonly url: string, private me: StoryAvatar, private readonly gr: GameRenderer, private readonly root: Object3D, private readonly ground: Ground, private readonly mover: Mover) {}
   /** what the others call the player; without it the name of the figure */
   nick = '';
+  private token: string | null = null;
+  /** The login of the profile, or null after it has ended. */
+  sign(token: string | null) { this.token = token; this.link?.sign(token); }
+  follow(friend: string): boolean { return this.link?.follow(friend) ?? false; }
   dress(me: StoryAvatar) { this.me = me; this.link?.dress(card(me, this.nick, this.worn)); }
   private worn: Worn = {};
   /** What the player has on of the things from the shop. */
@@ -92,7 +99,7 @@ export class Others implements Extra {
   /** With the others, or alone: then nothing is sent and nobody sees one. */
   connect(on: boolean) {
     if (on === !!this.link || this.gone) return;
-    if (on) { this.link = new CityLink(this.url, card(this.me, this.nick, this.worn), (m) => this.hear(m)); return; }
+    if (on) { this.link = new CityLink(this.url, card(this.me, this.nick, this.worn), (m) => this.hear(m), this.token); return; }
     this.link!.close(); this.link = null; this.hear(null);
   }
 
@@ -104,6 +111,9 @@ export class Others implements Extra {
     const at = best?.track.last;
     return best && at ? { id: best.id, name: best.name, x: at.x, z: at.z, asks: best.id === waits } : null;
   }
+  /** Everybody within so many metres, the nearest first. */
+  around(r: number): { id: number; name: string }[] { return [...this.all.values()].filter((o) => o.d < r).sort((a, b) => a.d - b.d).map(({ id, name }) => ({ id, name })); }
+  mute(id: number) { const o = this.all.get(id); if (!o) return; Others.muted.add(o.name + o.look); this.leave(o); }
   /** Asks for a fight, or takes up the question of somebody else. */
   ask(id: number, say: 'ask' | 'yes') { this.transport.reset(); this.asked = null; this.link?.send({ t: 'duel', to: id, say, look: lookOf(this.me, {}) }); }
   /** The fight is over or has been left. */
@@ -122,18 +132,21 @@ export class Others implements Extra {
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
+    if (m.t === 'me') return;
+    if (m.t === 'mission') { this.onMission?.(m); return; }
     this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; if (m.now !== undefined) this.onTime?.(m.now);
     if (this.self && this.view?.props) this.view.props.onMove = (what) => this.link?.send(kerbMessage(what));
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
-      if (id === m.you) continue;
       const o = this.all.get(id);
+      if (id === m.you) continue;
+      if (Others.muted.has(name + look)) { if (o) this.leave(o); continue; }
       if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
-    this.told = ''; this.onCount?.(m.people.length);
+    this.told = ''; this.onCount?.(m.people.length, m.shard);
   }
   private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
   private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.life) this.view.life.others = []; }
@@ -288,5 +301,5 @@ export class Others implements Extra {
   hide(on: boolean) { this.hidden = on; if (!on) return; for (const o of this.all.values()) this.part(o); this.park([]); for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
-  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
+  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onMission = this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
 }

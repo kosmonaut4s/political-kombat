@@ -25,7 +25,7 @@ const REACH = 110, CLOSE = 1.5;
 /** Metres from the edge of the city that a taxi keeps. */
 const EDGE = 25;
 
-interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** the admin sees what the last update has changed, and goes there */ onVisit?(to: NewPlace): void; /** somebody sits down in a taxi and says where to */ fare?: { price: number; onGo(x: number, z: number, name: string): void }; /** for admins: puts the player there */ onJump?(place: string): void }
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** the admin sees what the last update has changed, and goes there */ onVisit?(to: NewPlace): void; /** somebody sits down in a taxi and says where to */ fare?: { /** without one it is a place for a mission that is chosen */ price?: number; onGo(x: number, z: number, name: string): void }; /** for admins: puts the player there */ onJump?(place: string): void }
 
 /** The large map over the world. What is drawn is in `LargeMap`; here are the places, which are buttons, and everything around them. */
 export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit, fare }: Props) {
@@ -118,8 +118,8 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
       <button type="button" className="icon-btn map-close" data-sound="back" data-testid="map-close" aria-label={t('Schließen')} onClick={onClose}><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 5 19 19 M19 5 5 19" /></svg></button>
 
       {fare && <section className="map-card" data-testid="map-fare" aria-live="polite">
-        <div><h3 className="title">{t(goal ? goal.name : 'Wohin soll es gehen?')}</h3><p>{goal ? t('{n} Meter Luftlinie. Das Taxi landet so nah wie möglich.', { n: Math.round(Math.hypot(goal.x - world.mover.x, goal.z - world.mover.z)) }) : t('Tippe auf die Karte oder wähle einen Ort.')}</p>
-          {goal && <button type="button" className="btn btn-red mt-3" data-testid="map-go" onClick={go}>{t('Losfliegen')}<b className="ml-3 text-gold tabular-nums">{fare.price} C</b>{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
+        <div><h3 className="title">{t(goal ? goal.name : fare.price ? 'Wohin soll es gehen?' : 'Wo soll der Ort liegen?')}</h3><p>{!fare.price ? t(goal ? 'Nimm eine Straße oder einen Platz. Auf Dächern und im Wasser wird es für alle schwierig.' : 'Tippe auf die Karte oder wähle einen Ort.') : goal ? t('{n} Meter Luftlinie. Das Taxi landet so nah wie möglich.', { n: Math.round(Math.hypot(goal.x - world.mover.x, goal.z - world.mover.z)) }) : t('Tippe auf die Karte oder wähle einen Ort.')}</p>
+          {goal && <button type="button" className="btn btn-red mt-3" data-testid="map-go" onClick={go}>{t(fare.price ? 'Losfliegen' : 'Ort hier setzen')}{!!fare.price && <b className="ml-3 text-gold tabular-nums">{fare.price} C</b>}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
       </section>}
       {at && !fare && <section className="map-card" data-calm={at.calm || undefined} data-testid="map-card" aria-live="polite">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={at.icon} /></svg><div><h3 className="title">{t(at.title)}</h3><p>{t(at.text)}</p>{onJump && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
