@@ -77,11 +77,13 @@ import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
-import { JOB_KINDS, type JobKind, JOBS, type Plan, plan } from '@/world/guide/jobs';
+import { EGGS } from '@/world/guide/eggs';
+import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
 import { Duties } from '@/world/view/Duties';
 import { calm } from '@/world/fight/passerby';
+import { Eggs } from '@/world/view/Eggs';
 import { Errand } from '@/world/view/Errand';
 import { Moods } from '@/world/view/Moods';
 import { MOODS, readMoods } from '@/services/places';
@@ -175,7 +177,7 @@ export function WorldScreen() {
   const [menu, setMenu] = useState(false), openMenu = useCallback(() => { setRead(null); setMenu(true); }, []), closeMenu = useCallback(() => setMenu(false), []);
   useMusic(null, test ? 'plaza' : 'none'); useBack(asks === 'again' ? shut : ready ? openMenu : leave);
   useEffect(() => { reading.current = !!read; }, [read]);
-  useEffect(() => { if (!note) return; const n = window.setTimeout(() => setNote(null), 5000); return () => clearTimeout(n); }, [note]);
+  useEffect(() => { if (!note) return; const n = window.setTimeout(() => setNote(null), Math.max(5000, note.length * 65)); return () => clearTimeout(n); }, [note]);
   /** The plain area has no films. One that could not be shown has not been `seen` and comes again. */
   const play = useCallback((scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string) => {
     if (test || !chip.current) return;
@@ -208,7 +210,7 @@ export function WorldScreen() {
   }, [play, test, duel]);
 
   useEffect(() => {
-    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null, /** the money for something to eat is on its way */ paying = false;
+    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null, /** the money for something to eat is on its way */ paying = false, eggs: Eggs | null = null;
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     // the film in front of the city does not just flash by
@@ -265,6 +267,8 @@ export function WorldScreen() {
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
             if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
+            const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
+            const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
               const { found, mark } = useGuide.getState();
@@ -302,6 +306,15 @@ export function WorldScreen() {
         if (first) useStoryAvatar.getState().choose(picked);
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
+        if (!test) {
+          s.extras.push(eggs = new Eggs(s.view.world, s.ground, () => s.camera.yaw, () => useSettings.getState().graphics.quality !== 'LOW'));
+          eggs.onDone = ({ id, text }) => {
+            const { found, mark } = useGuide.getState(); if (found.includes(id)) { setNote(text); return; }
+            // known at once, so that nobody is paid twice; what could not be paid today can be found again
+            mark({ found: [...found, id] }); audio.play('combo');
+            void claim('file', true, id).then(({ n, why, later }) => { const { found: all, mark } = useGuide.getState(); if (later) mark({ found: all.filter((f) => f !== id) }); setNote(`${tr(text)} ${why ? tr(why) : tr('Geheimnis {n} von {all}. +{d} Credits', { n: EGGS.filter((e) => all.includes(e.id)).length, all: EGGS.length, d: n })}`); });
+          };
+        }
         const url = test ? null : cityUrl();
         if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isCar(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
@@ -358,7 +371,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.mover); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, challenge, play, ask, visit]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -454,10 +467,10 @@ export function WorldScreen() {
     let p: Plan | null = null; for (const kind of [asked, ...JOB_KINDS.filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
     const { jobs, mark } = useGuide.getState(); mark({ jobs: jobs + 1 });
     if (!p) { setNote('Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.'); return; }
-    const paper = startJob(p.kind), e = new Errand(p, ready!.ground, () => covered.current); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
-    e.onStop = () => { audio.play('tick'); };
+    const paper = startJob(p.kind), e = new Errand(p, ready!.ground, () => covered.current, () => ready!.dials, useSettings.getState().graphics.quality !== 'LOW'); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
+    e.onStop = () => { audio.play('tick'); const { job } = e; if (job.kind === 'taxi') setNote(job.wish!.say); else if (job.kind === 'clues') setNote(RIDDLES[job.left[0].id!]); };
     // not in the middle of the picture that says so
-    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { audio.play('combo'); void paper.done().then(({ n, why }) => setNote(why ? `${tr('Auftrag erledigt.')} ${tr(why)}` : tr('Auftrag erledigt. +{n} Credits', { n }))); } else { audio.play('noEnergy'); setNote('Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
+    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { audio.play('combo'); void paper.done().then(({ n, why }) => setNote(`${tr(JOBS[p.kind].done ?? 'Auftrag erledigt.')} ${why ? tr(why) : tr('+{n} Credits', { n })}`)); } else { audio.play('noEnergy'); setNote(e.job.kind === 'drone' ? 'Die Drohne ist weg. Offiziell war sie nie da.' : 'Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
   };
   useEffect(() => { hire.current = work; });
   const offer = JOB_KINDS[useGuide((s) => s.jobs) % JOB_KINDS.length], taxi = () => {
@@ -491,7 +504,7 @@ export function WorldScreen() {
   const leads = useCallback((x: number, z: number) => { const all = duties.flatMap((m) => goalOf(dutyOf(m), x, z) ?? []); return goalOf({ id: '', stops: all, inOrder: false } satisfies Duty, x, z); }, [duties]);
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */
-  const target = () => { if (!ready) return null; const { x, z } = ready.mover, j = errand?.job; return j ? (j.kind !== 'lost' && j.left.length ? j.goal(x, z) : null) : way ?? leads(x, z); };
+  const target = () => { if (!ready) return null; const { x, z } = ready.mover, j = errand?.job; return j ? j.leads(x, z) : way ?? leads(x, z); };
   useEffect(() => { if (ready && !test) void refresh(); }, [ready, test]);
   /** said once each time the line breaks: what is earned from here on is not handed in later */
   const was = useRef(live);
