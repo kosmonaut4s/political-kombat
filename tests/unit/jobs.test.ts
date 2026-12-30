@@ -27,7 +27,8 @@ describe('jobs in the street', () => {
     });
   });
   it('gates stand in the street, passengers at its edge, and there is time enough to drive there', () => {
-    from.forEach(({ x, z }, k) => {
+    // in the middle of Alexanderplatz there is no street near enough, so that somebody gets another job there
+    from.filter(({ x }) => x < 2300).forEach(({ x, z }, k) => {
       const rally = plan('rally', roll, x, z, dice(k * 31 + 5))!, taxi = plan('taxi', roll, x, z, dice(k * 17 + 3))!; expect(rally?.stops, `${x} ${z}`).toHaveLength(8); expect(taxi?.stops, `${x} ${z}`).toHaveLength(2);
       for (const s of rally.stops) { expect(roll(s.x, s.z)).toBe(1.6); expect(quiet(s.x, s.z, 9)).toBe(false); }
       for (const s of taxi.stops) { expect(roll(s.x, s.z)).toBe(1); expect(quiet(s.x, s.z, 9)).toBe(false); expect(reach(roll, s.x, s.z, 9, 1.6).length).toBeGreaterThan(0); }
@@ -53,7 +54,7 @@ describe('jobs in the street', () => {
     const ride = (wish: number) => { const j = new Job({ kind: 'taxi', stops, seconds: 60, wish }); expect(j.update(0.1, 10, 0, go(9))).toBe(false); expect(j.update(0.1, 10, 0, go(0))).toBe(true); return j; }, slow = ride(0), keep = ride(1), drift = ride(2);
     expect(WISHES.map((w) => w.id)).toEqual(['slow', 'keep', 'drift']);
     let t = slow.time; slow.update(1, 50, 0, go(20)); expect(t - slow.time).toBeCloseTo(3); expect(slow.cross).toBe(true); slow.update(1, 50, 0, go(8)); expect(slow.cross).toBe(false); expect(slow.update(0.1, 90, 0, go(1))).toBe(true); expect(slow.state).toBe('won');
-    t = keep.time; keep.update(1, 40, 0, go(0)); expect(t - keep.time).toBeCloseTo(3); expect(keep.update(0.1, 88, 0, go(0))).toBe(true);
+    keep.update(1, 20, 0, go(0)); expect(keep.cross).toBe(false); keep.update(5, 20, 0, go(9)); t = keep.time; keep.update(1, 40, 0, go(0)); expect(t - keep.time).toBeCloseTo(3); expect(keep.update(0.1, 88, 0, go(0))).toBe(true);
     expect(drift.update(0.1, 90, 0, go(0))).toBe(false); drift.update(1, 60, 0, go(10, true)); expect(drift.update(0.1, 90, 0, go(0))).toBe(true);
     const test = new Job({ kind: 'drift', stops: [], seconds: 120 }); for (let i = 0; i < 60; i++) test.update(1, 0, 0, go(10)); expect(test.drifted).toBe(0); for (let i = 0; i < DRIFT / 10; i++) test.update(1, 0, 0, go(10, true)); expect(test.state).toBe('won');
   });

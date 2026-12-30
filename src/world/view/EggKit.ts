@@ -1,4 +1,4 @@
-import { AdditiveBlending, type BufferGeometry, type CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial } from 'three';
+import { AdditiveBlending, type BufferGeometry, Float32BufferAttribute, type CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { tr } from '@/i18n';
@@ -61,7 +61,7 @@ export class Kit {
   /** A group that turns around a place of its own. */
   joint(x: number, y: number, z: number, to: Object3D = this.group): Group { const g = new Group(); g.position.set(x, y, z); to.add(g); return g; }
   screen(w: number, h: number, dots: number, draw: (c: CanvasRenderingContext2D, w: number, h: number, state: string | number) => void, first: string | number = 0, o: { bright?: number; to?: Object3D; both?: boolean } = {}): Screen {
-    const high = Math.round((dots * h) / w), map = canvasTexture(this.d, dots, high, (c, a, b) => draw(c, a, b, first)), look = this.d.add(new MeshBasicMaterial({ map, color: new Color(1, 1, 1).multiplyScalar(o.bright ?? 0.8), side: o.both ? DoubleSide : 0 }));
+    const high = Math.round((dots * h) / w), map = canvasTexture(this.d, dots, high, (c, a, b) => draw(c, a, b, first)), look = this.d.add(new MeshBasicMaterial({ map, color: new Color(1, 1, 1).multiplyScalar(o.bright ?? 0.8), side: o.both ? DoubleSide : 0, alphaTest: 0.5 }));
     const mesh = new Mesh(this.d.add(new PlaneGeometry(w, h)), look); (o.to ?? this.group).add(mesh); let now = first;
     return { mesh, put: (state) => { if (state === now) return; now = state; const c = (map.image as HTMLCanvasElement).getContext('2d')!; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, dots, high); draw(c, dots, high, state); map.needsUpdate = true; } };
   }
@@ -95,7 +95,11 @@ export class Kit {
     return { mesh, open: (k) => { open.value = k; mesh.visible = k > 0.01; } };
   }
   /** Something bright of one colour that can be seen through, such as glass and beams. */
-  clear(shape: BufferGeometry, color: string, power: number, to: Object3D = this.group): Mesh<BufferGeometry, MeshBasicMaterial> { const m = new Mesh(this.d.add(shape), this.d.add(new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }))); to.add(m); return m; }
+  clear(shape: BufferGeometry, color: string, power: number, to: Object3D = this.group, fade = 0): Mesh<BufferGeometry, MeshBasicMaterial> {
+    // a beam ends in nothing: 1 fades towards the wide end of a cone, -1 towards its top
+    if (fade) shape.setAttribute('color', new Float32BufferAttribute(Array.from({ length: shape.attributes.uv.count }, (_, i) => { const v = shape.attributes.uv.getY(i), a = fade > 0 ? v : 1 - v; return [a, a, a]; }).flat(), 3));
+    const m = new Mesh(this.d.add(shape), this.d.add(new MeshBasicMaterial({ vertexColors: !!fade, color: new Color(color).multiplyScalar(power), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }))); to.add(m); return m;
+  }
   dispose() { this.group.removeFromParent(); this.d.dispose(); }
 }
 export { part };

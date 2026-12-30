@@ -70,6 +70,8 @@ export function WayChip({ title = 'Folge dem Roboter', name, far }: { title?: st
 function hint(t: ReturnType<typeof useT>, job: Job, d: number): string {
   const { kind, wish, left, all } = job, far = `${Math.round(d)} m`, done = all > 1 ? `${all - left.length}/${all} · ` : '';
   if (job.waits) return t('Nimm ein Fahrzeug, dann läuft die Uhr.');
+  // for a moment it is still there after its last stop
+  if (!left.length && kind !== 'drift') return done;
   switch (kind) {
     case 'lost': return t(heat(d));
     case 'drift': return t('Drift: {n} von {all} m', { n: Math.floor(job.drifted), all: DRIFT });
@@ -85,6 +87,6 @@ function hint(t: ReturnType<typeof useT>, job: Job, d: number): string {
 export function JobChip({ job, at }: { job: Job; at(): { x: number; z: number } }) {
   const t = useT(); useNow(200);
   const { x, z } = at(), goal = job.left.length ? job.goal(x, z) : null, bad = job.cross || job.doubt > 0, d = goal ? Math.hypot(goal.x - x, goal.z - z) : 0, s = Math.ceil(job.time);
-  return <p className="label border-l-4 border-gold bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="job" data-left={job.left.length}>{t(JOBS[job.kind].name)} <span className={`tabular-nums ${s <= 10 ? 'text-red' : 'text-gold'}`}>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
-    <span className={`block max-w-72 text-[0.86rem] whitespace-normal tabular-nums ${bad ? 'text-red' : 'text-paper/80'}`}>{hint(t, job, d)}</span></p>;
+  return <p className="label border-l-4 border-gold bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="job" data-left={job.left.length}>{t(JOBS[job.kind].name)} <span className={`tabular-nums ${s <= 10 ? 'text-[#ff7061]' : 'text-gold'}`}>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
+    <span className={`block max-w-72 text-[0.86rem] whitespace-normal tabular-nums ${bad ? 'text-[#ff7061]' : 'text-paper/80'}`}>{hint(t, job, d)}</span></p>;
 }

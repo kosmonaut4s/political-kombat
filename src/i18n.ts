@@ -2411,7 +2411,7 @@ const EN: Record<string, string> = {
   'Acht Tore auf der Straße. Nimm irgendein Fahrzeug, die Uhr läuft erst, wenn Du sitzt. Dienstlich, versteht sich.': 'Eight gates on the road. Take any vehicle, the clock only starts once you are in. Strictly business, of course.',
   'Alle Tore geschafft. Das Fahrtenbuch schreibt sich von allein.': 'All gates done. The logbook writes itself.',
   'Driftprüfung': 'Drift test',
-  'Zeig dem Prüfer 200 Meter Drift. Nimm ein Fahrzeug und zieh in der Kurve die Handbremse.': 'Show the examiner 200 metres of drifting. Take a vehicle and pull the handbrake in the bend.',
+  'Zeig dem Prüfer 120 Meter Drift. Nimm ein Fahrzeug und zieh in der Kurve die Handbremse.': 'Show the examiner 120 metres of drifting. Take a vehicle and pull the handbrake in the bend.',
   'Bestanden. Der Prüfer möchte jetzt bitte aussteigen.': 'Passed. The examiner would like to get out now, please.',
   'Taxischein': 'Taxi licence',
   'Jemand wartet auf ein Taxi, und das bist jetzt Du. Nimm ein Fahrzeug und hol die Person ab.': 'Somebody is waiting for a taxi, and that is you now. Take a vehicle and pick them up.',

@@ -32,9 +32,11 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   assert.equal((await a.do('/wallet/claim', { kind: 'boss', won: true, amount: 5000 })).moved, 30);
   const soon = await a.do('/wallet/claim', { kind: 'fight', won: true }); assert.equal(soon.error, 'soon'); assert.equal(soon.wait, 20_000);
   clock.t += 20_000; assert.equal((await a.do('/wallet/claim', { kind: 'fight', won: true })).wallet.credits, 140);
-  for (const bad of [{ kind: 'x' }, { kind: '__proto__', won: true }, { kind: 'constructor', won: true }, { kind: 'fight' }, { kind: 'fight', won: 1 }, { kind: ['fight'], won: true }, { kind: 'file', won: true, file: 'nope' }, { kind: 'file', won: false, file: 'tor' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
+  for (const bad of [{ kind: 'x' }, { kind: '__proto__', won: true }, { kind: 'constructor', won: true }, { kind: 'fight' }, { kind: 'fight', won: 1 }, { kind: ['fight'], won: true }, { kind: 'file', won: true, file: 'nope' }, { kind: 'file', won: false, file: 'tor' }, { kind: 'set', won: true, file: 'tor' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).moved, 30);
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).error, 'again');
+  clock.t += 5 * MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file: 'satz-nord' })).moved, 100);
+  clock.t += 5 * MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file: 'satz-nord' })).error, 'again');
   for (let i = 0; i < FIGHTS.masked.day; i++) { clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200); }
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).error, 'day');
   // all kinds together
