@@ -66,8 +66,10 @@ export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, {
     }),
   };
 
-  // passers-by leave the place to those who play in it
-  view.stage?.({ x: spot.x, z: spot.z, yaw: spot.yaw + Math.PI, r: STAGE, cheer: false });
+  // passers-by leave the place to those who play in it, and somebody alone may be far from its middle
+  place.updateMatrixWorld();
+  const alone = !plan.cast?.rival && plan.cast?.hero?.at, mid = place.localToWorld(new Vector3(alone ? alone[0] : 0, 0, alone ? alone[1] : 0));
+  view.stage?.({ x: mid.x, z: mid.z, yaw: spot.yaw + Math.PI, r: STAGE, cheer: false });
   const scene = await Cutscene.open(gr, { ...o, still: o.calm, plan, text, arena: 'brandenburg', hero: cast.hero, rival: cast.rival ?? cast.hero, host }).catch((e: unknown) => { view.stage?.(null); throw e; });
   const film: CityFilm = { scene, close: (without) => { view.stage?.(null); if (arena) view.arenas?.fight(null, 0); place.removeFromParent(); without?.(); scene.dispose(); veil.dispose(); } }, stage = scene.theatre.scene; playing = scene;
   if (!wanted()) return film;

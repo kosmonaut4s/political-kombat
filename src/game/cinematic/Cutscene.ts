@@ -4,7 +4,7 @@ import type { ArenaId } from '@/game/arenas/types';
 import { loadMotion } from '@/game/animation/motion';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { markActor } from '@/game/rendering/PlanarReflection';
-import { type Air, breathe, burst, rain } from './airs';
+import { type Air, breathe, burst, confetti } from './airs';
 import type { Sound } from './Bout';
 import { between, type Framing } from './CameraDirector';
 import { DialogueController, type Voice } from './Dialogue';
@@ -270,7 +270,7 @@ export class Cutscene {
       case 'shake': return { at: m.at, passing: true, run: () => th.director.shake(m.power ?? 0.5) };
       case 'crowd': return { at: m.at, passing: true, run: () => { th.excitement = m.k; } };
       case 'slow': { let from = -1; return { at: m.at, for: m.for ?? 0.25, run: (u) => { if (from < 0) from = this.pace; this.pace = from + (m.to - from) * u; } }; }
-      case 'rain': return { at: m.at, for: m.for, passing: true, run: () => rain(th.fx, m.x, dt(), m.k ?? 1, m.accent) };
+      case 'rain': return { at: m.at, for: m.for, passing: true, run: () => confetti(th.fx, m.x, dt(), m.k ?? 1, m.accent) };
       case 'rule': return { at: m.at, for: m.for, passing: true, run: (u) => { this.pf = m.pf + ((m.to ?? m.pf) - m.pf) * u; } };
       case 'fade': { let from = -1; return { at: m.at, for: m.for ?? 0.6, run: (u) => { if (from < 0) from = this.dark; this.dark = from + (m.to - from) * u; } }; }
       case 'thing': {
