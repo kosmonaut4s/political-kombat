@@ -1,6 +1,6 @@
 import { Matrix4, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BAR_TURN, CABINS, frameOf, held, hold, lay, postOf } from '@/world/play/cabin';
+import { BAR_TURN, CABINS, frameOf, guestOf, held, hold, lay, postOf } from '@/world/play/cabin';
 import { Bearing } from '@/world/play/drive';
 import { CARS, KERB_RIDES } from '@/world/play/seat';
 
@@ -10,6 +10,14 @@ describe('where somebody sits', () => {
     for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(Math.abs(v.x)).toBeLessThan(half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }
     expect(h.hands.l.x).toBeGreaterThan(h.hands.r.x); expect(h.feet.l.x).toBeGreaterThan(h.feet.r.x);
     for (const s of ['l', 'r'] as const) { expect(h.feet[s].distanceTo(h.hip)).toBeLessThan(0.92); expect(h.hands[s].distanceTo(h.hip.clone().add(new Vector3(0, 0.45, -0.12)))).toBeLessThan(0.66); }
+  });
+  it('beside the driver of every car but the racer there is a seat of the same height on the right, with room for hands and feet', () => {
+    expect(CARS.filter((k) => !guestOf(k))).toEqual(['car-racer']); expect([guestOf('moto'), guestOf('tram')]).toEqual([null, null]);
+    for (const [i, kind] of CARS.entries()) {
+      const p = guestOf(kind); if (!p) continue; const h = hold(held(kind, true)!, kind, null), [front, back, floor, roof, half] = CABINS[i]; expect(p.hip[0]).toBe(-postOf(kind)!.hip[0]);
+      for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(v.x, kind).toBeLessThan(0.02); expect(v.x, kind).toBeGreaterThan(-half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }
+      expect(h.hands.l.x).toBeGreaterThan(h.hands.r.x); expect(h.feet.l.x).toBeGreaterThan(h.feet.r.x);
+    }
   });
   it('hands stay on the wheel and on the bars while they turn, the right foot goes to the brake', () => {
     for (const kind of [...CARS, ...KERB_RIDES]) {

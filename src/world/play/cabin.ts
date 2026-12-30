@@ -10,6 +10,7 @@ export interface Post {
   /** middle of the wheel, its radius and degrees its upper edge leans ahead; or both ends of the bars, r is then half their width */ wheel: Three; r: number; tilt: number;
   /** both feet: the one that steps on the gas and the brake, and the one that rests */ gas: Three; rest: Three;
   /** what is above the head; Infinity in the open */ roof: number;
+  /** sits beside the driver: no wheel, no pedals, hands in the lap */ guest?: true;
 }
 
 /** What is behind the glass: metres to the dashboard and to the back, height of floor and roof; half the width, and where the driver sits, those behind (0: nobody), and how far to the side. */
@@ -40,6 +41,12 @@ const CAR_POSTS = new Map<Ride, Post>(CARS.map((k: CarRide, i) => [k, inCar(CABI
 /** Where its driver sits; null where nobody has built that yet, and the driver stays unseen. */
 export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (kind in KERBS ? KERBS[kind as KerbRide] : null);
 
+/** Where somebody sits beside the driver of a car; null where there is no such seat. */
+export const guestOf = (kind: Ride): Post | null => {
+  const p = isCar(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
+  const [x, y, z] = p.hip, [, fy, fz] = p.rest; return { ...p, guest: true, hip: [-x, y, z], back: p.back + 3, gas: [-x - 0.1, fy, fz], rest: [-x + 0.1, fy, fz] };
+};
+
 /** Radians the wheel of a car is turned at most: as far as both hands can stay on it. */
 export const WHEEL_TURN = 1.15;
 const V = new Vector3(), Q = new Quaternion(), E = new Euler();
@@ -52,10 +59,11 @@ export const lay = (o: { x: number; y: number; z: number; yaw: number; pitch: nu
 
 /** The places a body is held at, in the space of the vehicle. The numbers are its own: hands and feet move on the wheel, the bars and the pedals. */
 export interface Held { readonly post: Post; readonly kind: Ride; /** they are just getting in or out, and how far their door is open, 0 to 1 */ climb: Climb | null; door: number; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
-export const held = (kind: Ride): Held | null => { const post = postOf(kind); return post && { post, kind, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
+export const held = (kind: Ride, guest = false): Held | null => { const post = guest ? guestOf(kind) : postOf(kind); return post && { post, kind, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
 /** Puts hands and feet where the driving has them in this picture. */
 export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   const { post: p, hands, feet } = h, w = (h.wheel = b?.wheel ?? 0);
+  if (p.guest) { for (const s of ['l', 'r'] as const) hands[s].copy(h.sat.hip).add(V.set(s === 'l' ? 0.11 : -0.11, 0.13, 0.27)); feet.l.set(...p.rest); feet.r.set(...p.gas); return h; }
   for (const s of ['l', 'r'] as const) {
     const side = s === 'l' ? 1 : -1, at = hands[s];
     if (isCar(kind)) at.set(side * p.r, 0.02, 0).applyQuaternion(wheelTurn(p, w, Q2)).add(V.set(p.wheel[0], p.wheel[1], p.wheel[2] - h.sat.pull));

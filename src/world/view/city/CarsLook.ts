@@ -143,8 +143,8 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
           float a = length( iHurt.xy ); vec2 d = iHurt.xy / a; vHurt = a * smoothstep( 0.35, 1.0, dot( p.xz, d ) / ( abs( d.x ) * 1.05 + abs( d.y ) * uLong[ kind ] ) ); float b = 0.6 + 0.4 * sin( p.x * 8.0 + p.y * 7.0 ) * sin( p.z * 7.0 - p.y * 6.0 );
           p.xz -= d * vHurt * b * 0.3; p.y += ( b - 0.6 ) * vHurt * 0.12;
         }
-        // the open door of the driver is drawn once more, turned around its hinge
-        if ( iHurt.w > 3.99 ) { vec4 d = uDoor[ kind ]; bool wing = kind == ${WING}; vec3 h = vec3( uHalf[ kind ] + 0.06, mix( d.z, d.w, 0.55 ), d.y ); float a = fract( iHurt.w ) * ${OPENS}; p = h + swung( p - h, a, wing ); up = swung( up, a, wing ); }
+        // an open door is drawn once more, turned around its hinge: from 4 on that of the driver, from 5 on the one on the right, which is the same in a mirror
+        if ( iHurt.w > 3.99 ) { vec4 d = uDoor[ kind ]; bool wing = kind == ${WING}; vec3 h = vec3( uHalf[ kind ] + 0.06, mix( d.z, d.w, 0.55 ), d.y ); float a = fract( iHurt.w ) * ${OPENS}; vec3 t = vec3( iHurt.w > 4.99 ? -1.0 : 1.0, 1.0, 1.0 ); p = t * ( h + swung( t * p - h, a, wing ) ); up = t * swung( t * up, a, wing ); }
         // from where most of the light of the street comes
         vec2 o = iAt.xz; vec3 gx = glowAt( o + vec2( 4.0, 0.0 ) ), gX = glowAt( o - vec2( 4.0, 0.0 ) ), gz = glowAt( o + vec2( 0.0, 4.0 ) ), gZ = glowAt( o - vec2( 0.0, 4.0 ) ); vec3 one = vec3( 0.4, 0.4, 0.2 ); vec2 way = vec2( dot( gx - gX, one ), dot( gz - gZ, one ) );
         vShine = max( max( gx, gX ), max( gz, gZ ) ); vLamp = normalize( vec3( way.x, 0.45 * length( way ) + 0.05, way.y ) );
@@ -195,7 +195,8 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
         float part = floor( vInfo.x + 0.5 );
         // whoever looks out from inside does not see the signs over their head from behind
-        if ( vDriven > 1.5 && fract( vDriven ) > 0.004 ) { int k = int( vPaint.w + 0.5 ); vec4 a = uAxle[ k ]; /* the arch of the wheel is cut out of it */ if ( ( ofDoor( vPos, uDoor[ k ], uHalf[ k ] ) && length( vPos.zy - vec2( a.x, a.z ) ) > a.z * 1.1 ) != vDriven > 3.99 ) discard; }
+        if ( vDriven > 1.5 && fract( vDriven ) > 0.004 ) { int k = int( vPaint.w + 0.5 ); vec4 a = uAxle[ k ]; /* the arch of the wheel is cut out of it */ bool arch = length( vPos.zy - vec2( a.x, a.z ) ) > a.z * 1.1, left = arch && ofDoor( vPos, uDoor[ k ], uHalf[ k ] ), right = arch && ofDoor( vPos * vec3( -1.0, 1.0, 1.0 ), uDoor[ k ], uHalf[ k ] ); /* 0.3 the left one is open, 0.6 the right one, 0.9 both */ float f = fract( vDriven );
+          if ( vDriven > 3.99 ? !( vDriven > 4.99 ? right : left ) : ( left && abs( f - 0.6 ) > 0.15 ) || ( right && f > 0.45 ) ) discard; }
         if ( vDriven > 2.99 && vDriven < 3.99 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( part != SKIN ? part != FLAG : vPos.z < a.x + 0.1 && vPos.z > a.y && abs( vPos.x ) < 0.8 ) discard; }
         float far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );

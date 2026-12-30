@@ -2736,4 +2736,11 @@ const EN: Record<string, string> = {
   'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.': 'Look at it in every stage: Admin, World, City rebuilding.',
   'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.': 'Press E at the fuse box. Each place counts once a week for each player.',
   'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.': 'From the stage “New Life” on there is a show here, before that only a tarpaulin.',
+  'Bei {name} mitfahren': 'Ride along with {name}',
+  'Du fährst mit. Umsehen geht immer, aussteigen auch.': 'You are riding along. You can look around at any time, and get out too.',
+  'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.': 'That did not work. Somebody is sitting there already, or the car is driving off.',
+  'Die Fahrt ist zu Ende.': 'The ride is over.',
+  'Beifahrer: Steht ein Mitspieler mit dem Auto, stell Dich daneben und drück E. Du steigst rechts ein, fährst mit, siehst Dich um und steigst mit E wieder aus. Geht in allen Autos außer dem Rennwagen, der hat nur einen Sitz.': 'Passengers: when another player has stopped with a car, stand beside it and press E. You get in on the right, ride along, look around and get out again with E. Works in every car but the racing car, which has only one seat.',
+  'Beifahrer': 'Passengers',
+  'Zu zweit testen: Einer hält mit einem Auto, der andere drückt daneben E. Sitzen beide richtig, und sehen beide dasselbe?': 'Try it in twos: one stops with a car, the other presses E beside it. Do both sit properly, and do both see the same?',
 };

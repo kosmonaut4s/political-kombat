@@ -38,7 +38,7 @@ export class Taken {
   solids(x: number, z: number, others: readonly Driven[]): Solid[] {
     const out: Solid[] = [];
     for (const list of [this.parked(), others]) for (const p of list) {
-      if (Math.hypot(p.x - x, p.z - z) > 40) continue;
+      if (p.mine || Math.hypot(p.x - x, p.z - z) > 40) continue;
       const d = DRIVES[p.kind], s = Math.sin(p.yaw), c = Math.cos(p.yaw), l = d.long + d.wide, w = d.wide, y = p.y - d.float, at = (a: number, b: number) => [p.x + c * a + s * b, p.z - s * a + c * b];
       out.push({ ring: [...at(-w, -l), ...at(w, -l), ...at(w, l), ...at(-w, l)], base: y - 0.2, top: y + d.high, thin: true });
     }
