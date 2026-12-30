@@ -108,7 +108,9 @@ export function leftovers() {
     ]),
     ...Array.from({ length: 9 }, (_, i) => { const a = i * 2.4, l = 0.34 + (i % 3) * 0.1; return part(new ConeGeometry(0.035, l, 3).translate(0, l / 2, 0).rotateX(0.5 + (i % 4) * 0.14).rotateY(a).translate(Math.sin(a) * 0.28, 0, Math.cos(a) * 0.28), [0.07, 0.4, 0.3]); }),
   ];
-  return { vending: whole(vending), bins: whole(bins), site: whole(site), scooter, noentry: whole(noentry), fungi: whole(fungi).scale(1.35, 1.35, 1.35) };
+  // a tub of rough stone with earth in it and one thin line of light at its foot
+  const planter = [part(box(1.4, 0.38, 0.54, 0, 0.23, 0), STONE), part(box(1.46, 0.05, 0.6, 0, 0.42, 0), [0.075, 0.075, 0.085]), part(box(1.3, 0.03, 0.44, 0, 0.435, 0), [0.016, 0.011, 0.008]), part(box(1.32, 0.4, 0.46, 0, -0.16, 0), DARK), part(box(1.41, 0.008, 0.55, 0, 0.075, 0), DARK, GLOWS.cyan)];
+  return { planter: whole(planter), vending: whole(vending), bins: whole(bins), site: whole(site), scooter, noentry: whole(noentry), fungi: whole(fungi).scale(1.35, 1.35, 1.35) };
 }
 
 /** What stands on the boards of the building sites, and what the machines sell. */

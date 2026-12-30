@@ -2,12 +2,14 @@ import { type BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry, Instanc
 import { Rng } from '@/utils/random';
 import { PROP, SIGN, SURF, TREE } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
+import { bushesOf } from './PropsGreen';
+import { SECOND } from './PropsTreesShape';
 import { toMemorial } from './BuildingsShape';
 import { outward } from './SignsPlace';
 
 /** Numbers for each thing: x, y, z, turn, and four more that mean something else to the shader of every kind. */
 export const EACH = 8;
-export const KINDS = ['tree', 'lit', 'uplit', 'lantern', 'whip', 'bollard', 'bench', 'column', 'flagpole', 'signal', 'mast', 'lid', 'vending', 'bins', 'site', 'scooter', 'bike', 'moto', 'hover', 'noentry', 'fungi'] as const;
+export const KINDS = ['tree', 'lit', 'uplit', 'lantern', 'whip', 'bollard', 'bench', 'column', 'flagpole', 'signal', 'mast', 'lid', 'vending', 'bins', 'site', 'scooter', 'bike', 'moto', 'hover', 'noentry', 'fungi', 'bush', 'planter'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Things = Record<Kind, Float32Array>;
 
@@ -32,6 +34,8 @@ export function thingsOf(c: Chunk): Things {
     const t = [x, trees[i + 1] / 100, z, rng.next() * 6.28, h, Math.max(1.2, wide === 5 && shape !== TREE.slim ? Math.max(5, h * 0.44) : wide) / 2, shape, 0];
     if (x > -60 && z > 250 && z < 322) t[7] = rng.chance(0.14) ? 2 : 1; else if (x < -112 && z < 440 ? Math.abs(street) < 42 && rng.chance(0.6) : x < -210 && rng.chance(0.24) && !quiet(x, z, 170)) t[7] = Math.abs(street) < 42 ? 3 : 3 + rng.int(3);
     out.tree.push(...t); if (t[7]) out[t[7] < 3 ? 'lit' : 'uplit'].push(...t);
+    // along a street the trees are mostly of one kind, in a park they stand in groups
+    if (!t[7] || t[7] > 2) { const first = (Math.floor(x / 70) * 73 + Math.floor(z / 70) * 151) & 1, odd = (t[3] * 9.7) % 1 < 0.24; if (!!first !== odd) out.tree[out.tree.length - 2] += SECOND; }
   }
   for (let i = 0; i < lamps.length; i += 6) {
     const x = lamps[i] / 100, z = lamps[i + 2] / 100, tall = lamps[i + 4];
@@ -75,6 +79,9 @@ export function thingsOf(c: Chunk): Things {
     const a = more.next() * 6.28, x = trees[i] / 100 + Math.cos(a), z = trees[i + 2] / 100 + Math.sin(a);
     if (road(x, z, 1) > 134 && road(x, z) < 72 && more.chance(0.5)) put('fungi', x, z, a, 3 + more.int(3));
   }
+  // what grows comes last and keeps away from all of this
+  const taken = Object.entries(out).flatMap(([k, list]) => (k === 'lid' || k === 'lit' || k === 'uplit' ? [] : list.flatMap((v, i) => (i % EACH === 0 ? [v - ox, list[i + 2] - oz] : []))));
+  Object.assign(out, bushesOf(c, road, height, taken));
   return Object.fromEntries(KINDS.map((k) => [k, new Float32Array(out[k])])) as Things;
 }
 
@@ -115,7 +122,7 @@ export function lookOf(lens: PerspectiveCamera, x: number, z: number): Look {
 
 /** Metres somebody may go before it is found out again what is near. */
 export const STEP = 4;
-interface NearOptions { from?: number; to: number; /** half its width in metres */ wide?: number; /** most that can be drawn at once */ most?: number; shade?: Material }
+interface NearOptions { from?: number; to: number; /** half its width in metres */ wide?: number; /** most that can be drawn at once */ most?: number; shade?: Material; /** which of the records it shows */ only?: (list: Float32Array, i: number) => boolean }
 /** Detailed copies of one kind of thing, only close to the player and only where the picture shows them. */
 export class Near {
   readonly mesh: Mesh<InstancedBufferGeometry, Material>;
@@ -131,10 +138,10 @@ export class Near {
   }
   /** Finds what may come close before this is called again. */
   pick(pieces: Iterable<Partial<Things>>, x: number, z: number) {
-    const r = this.o.to + STEP;
+    const { only } = this.o, r = this.o.to + STEP;
     this.n = 0;
     for (const p of pieces) for (const k of this.kinds) for (let list = p[k] ?? NONE, i = 0; i < list.length; i += EACH) {
-      if (Math.abs(list[i] - x) > r || Math.abs(list[i + 2] - z) > r) continue;
+      if (Math.abs(list[i] - x) > r || Math.abs(list[i + 2] - z) > r || (only && !only(list, i))) continue;
       if (this.n === this.pool.length) { const more = new Float32Array(this.n * 2); more.set(this.pool); this.pool = more; }
       for (let j = 0; j < EACH; j++) this.pool[this.n++] = list[i + j];
     }

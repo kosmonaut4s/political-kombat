@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, CircleGeometry, DataTexture, Group, ty
 import { AREA, PROP, SURF } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { groundMesh } from '../chunkMesh';
-import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { type Frame, type Layer, type Shared, uFine, uStill } from './shared';
 import { borderMaterial, groundMaterial, type Level, plainMaterial, type Uniforms, wallMaterial, waterMaterial } from './StreetsShader';
 import { Wake } from './StreetsSteps';
 import { fineTexture } from './StreetsTexture';
@@ -30,7 +30,7 @@ export class Streets implements Layer {
   private readonly wake = new Wake();
 
   constructor({ world, uniforms }: Shared) {
-    this.u = { ...uniforms, uFine: { value: null }, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
+    this.u = { ...uniforms, uFine, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
     this.border = new Mesh(borderGeometry(), borderMaterial(this.u));
     this.border.visible = false; this.border.renderOrder = 12;
     this.plain.renderOrder = 2; this.plain.frustumCulled = false;

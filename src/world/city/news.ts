@@ -37,8 +37,12 @@ export const NEWS: readonly News[] = [
       'Selbst fliegen: Schwebewagen und Paketdrohnen hoch über den Straßen mit E herunterrufen, unter dem Luftschiff im Tiergarten hochholen lassen. Steigen, sinken, zwischen den Türmen kurven: Alle sehen Dich.',
       'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
       'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
+      'Echte Natur: Zwölf Arten von Bäumen und Büschen mit eigener Rinde und einzelnen Blättern, Wiesen aus echten Halmen und Wind, der als Welle darüber läuft. Die Farben folgen der Jahreszeit. Auf NIEDRIG bleibt die Wiese ein Bild.',
     ],
     places: [
+      { id: 'tiergarten-wald', x: -503, z: 460, heading: 0.6, title: 'Wald im Tiergarten', text: 'Bäume, Rinde, Büsche und Gras aus der Nähe: Sieht irgendwo ein Baum aus wie sein Nachbar?' },
+      { id: 'tiergarten-wiese', x: -330, z: 420, heading: 2.2, title: 'Große Wiese', text: 'Durch das Gras laufen: Weichen die Halme aus, und läuft der Wind als Welle darüber?' },
+      { id: 'linden-kuebel', x: 47, z: 265, heading: -2.4, title: 'Pflanzkübel Unter den Linden', text: 'Linden, Kübel und Hecken: Steht etwas im Weg oder schwebt?' },
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
       { id: 'arena-kolonnade', x: 1400.5, z: 211.0, heading: -2.75, title: 'Kolonnade der Zuschüsse', text: 'Neben der Museumsinsel: Fühlt man, dass Treffer hier heilen?' },
       { id: 'arena-sparpaket', x: -29.5, z: 1011.0, heading: -2.75, title: 'Das Sparpaket', text: 'Auf dem Leipziger Platz: Wird es am Ende richtig eng?' },
