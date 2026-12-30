@@ -96,7 +96,7 @@ export function WorldMap({ atlas, world, where, rivals, onClose, onJump, onVisit
   }, [atlas, world, rivals, calm]);
   useLayoutEffect(() => { map.current?.lead(way ?? navi?.route ?? null, way ? 0 : navi?.at); }, [way, navi, on, atlas, rivals, calm]);
 
-  const start = way && <><p className="tabular-nums">{t('{n} Meter zu gehen', { n: Math.round(way.length) })}</p><button type="button" className="btn btn-red mt-3 mr-3" data-testid="map-start" onClick={lead}>{t('Route starten')}{device === 'gamepad' && <kbd className="key ml-3">X / □</kbd>}</button></>;
+  const start = way && <><p className="tabular-nums">{t(world.dials ? '{n} Meter zu fahren' : '{n} Meter zu gehen', { n: Math.round(way.length) })}</p><button type="button" className="btn btn-red mt-3 mr-3" data-testid="map-start" onClick={lead}>{t('Route starten')}{device === 'gamepad' && <kbd className="key ml-3">X / □</kbd>}</button></>;
   return (
     <div ref={box} className="map" role="dialog" aria-modal="true" aria-label={t('Karte')} tabIndex={-1} data-testid="world-map" data-ready={!!atlas}>
       <canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin, Norden ist oben')} />

@@ -2554,4 +2554,6 @@ const EN: Record<string, string> = {
   'Acht Höfe hintereinander. Wer den ersten findet, hat noch sieben vor sich.': 'Eight courtyards in a row. Whoever finds the first has seven to go.',
   'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.': 'Secrets: twenty odd things that can do something stand all over the city. Listen, look, try them. Riddles and rewards are at the citizens office under Secrets.',
   'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.': 'Six new jobs: company car rally, drift test, taxi licence with wilful passengers, photo evidence, suspicious drone and treasure trail.',
+  '{n} Meter zu fahren': '{n} metres to drive',
+  'Navigation im Fahrzeug: Wer fährt, wird auf der richtigen Straßenseite geführt, nicht falsch herum durch eine Einbahnstraße und nicht durch den Park. Beim Ein- und Aussteigen wechselt die Route von selbst.': 'Navigation for drivers: Whoever drives is led on the proper side of the road, not the wrong way down a one-way street and not through the park. The route changes by itself when you get in or out.',
 };

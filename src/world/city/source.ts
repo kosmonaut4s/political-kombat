@@ -13,6 +13,8 @@ export interface Plan {
   parts: Record<'green' | 'water' | 'walk' | 'road' | 'house', [from: number, to: number]>;
   /** by name, each as several lines of x and z in turn, in metres */
   streets: Record<string, number[][]>;
+  /** one letter for each of these lines, one after the other: B is driven both ways, R only along the line, G only against it, F belongs to those who walk */
+  rules: string;
   /** `high` (metres) and `kinds` (KIND) are those of the houses, counted from the first of them */
   a: Arrays;
 }

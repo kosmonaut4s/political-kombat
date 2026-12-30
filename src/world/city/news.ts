@@ -26,6 +26,7 @@ export const NEWS: readonly News[] = [
       'Echte Technik: Die Fahrzeuge hängen in Federn, nicken beim Bremsen, schalten durch die Gänge und lenken mit den Vorderrädern. Hinter den Scheiben sitzt jemand am Steuer. Bremsen glühen, Dellen bleiben eine Weile und flicken sich mit Licht selbst.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
       'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.',
+      'Navigation im Fahrzeug: Wer fährt, wird auf der richtigen Straßenseite geführt, nicht falsch herum durch eine Einbahnstraße und nicht durch den Park. Beim Ein- und Aussteigen wechselt die Route von selbst.',
       'Berlin wächst weiter, nach Norden und Westen: Hauptbahnhof, Charité, Neue Synagoge, Hackesche Höfe und Volksbühne, dazu Tiergarten, Siegessäule, Schloss Bellevue und Lützowplatz. Karte und Minikarte zeigen alles.',
       'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.',
       'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.',

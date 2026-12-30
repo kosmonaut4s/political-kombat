@@ -29,7 +29,7 @@ function weave(side: number, colour: string, draw: (c: Pen) => void): HTMLCanvas
  */
 export class Atlas {
   readonly area: Box;
-  readonly streets: Plan['streets'];
+  readonly streets: Plan['streets']; readonly rules: Plan['rules'];
   readonly names: Name[];
   /** all of it, small */
   readonly rough: Sheet;
@@ -40,7 +40,7 @@ export class Atlas {
 
   private constructor(plan: Plan) {
     const { x0, z0, x1, z1 } = this.area = plan.area;
-    this.streets = plan.streets; this.names = readNames(plan.streets, plan.area);
+    this.streets = plan.streets; this.rules = plan.rules; this.names = readNames(plan.streets, plan.area);
     this.rough = { canvas: document.createElement('canvas'), x: (x0 + x1) / 2, z: (z0 + z1) / 2, zoom: ROUGH, w: (x1 - x0) * ROUGH, h: (z1 - z0) * ROUGH };
   }
   /** Null when nobody waits for it any more. */
