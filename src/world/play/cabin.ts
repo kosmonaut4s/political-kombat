@@ -1,4 +1,5 @@
 import { Euler, type Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
+import type { Climb } from './climb';
 import type { Bearing } from './drive';
 import { type CarRide, CARS, isCar, type KerbRide, type Ride } from './seat';
 
@@ -50,8 +51,8 @@ export const frameOf = (o: { x: number; y: number; z: number; yaw: number; pitch
 export const lay = (o: { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }, to: Object3D): void => { to.quaternion.setFromEuler(E.set(-o.pitch, o.yaw, -o.bank, 'YXZ')).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), -o.yaw)); to.position.set(o.x, o.y, o.z).sub(V.set(o.x, o.y, o.z).applyQuaternion(to.quaternion)); };
 
 /** The places a body is held at, in the space of the vehicle. The numbers are its own: hands and feet move on the wheel, the bars and the pedals. */
-export interface Held { readonly post: Post; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
-export const held = (kind: Ride): Held | null => { const post = postOf(kind); return post && { post, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
+export interface Held { readonly post: Post; readonly kind: Ride; /** they are just getting in or out, and how far their door is open, 0 to 1 */ climb: Climb | null; door: number; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
+export const held = (kind: Ride): Held | null => { const post = postOf(kind); return post && { post, kind, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
 /** Puts hands and feet where the driving has them in this picture. */
 export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   const { post: p, hands, feet } = h, w = (h.wheel = b?.wheel ?? 0);

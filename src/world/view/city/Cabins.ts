@@ -1,6 +1,7 @@
 import { type BufferGeometry, BackSide, CanvasTexture, CustomBlending, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Texture, Vector3, Vector4 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { CABINS, frameOf, postOf, wheelTurn } from '../../play/cabin';
+import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
 import { CARS, type Driven } from '../../play/seat';
 import { room } from './CabinShape';
 import { PART } from './CarsShape';
@@ -16,7 +17,7 @@ float paneIn( vec4 t, vec3 p, vec4 a ) { return max( paneAt( t, p ), ( 1.0 - smo
 
 /** The skin of a car seen from inside, and its panes: both from the same model, so that they fit to the millimetre. */
 const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMaterial({
-  uniforms: { ...fog(), ...s.around, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze, uBody: { value: body }, uRoom: { value: new Vector4() }, uNeon: { value: new Vector3() }, uWithin: { value: 0 }, uBelt: { value: new Vector4() }, uSide: { value: 0 } }, fog: true, side: glass ? FrontSide : BackSide,
+  uniforms: { ...fog(), ...s.around, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze, uBody: { value: body }, uRoom: { value: new Vector4() }, uNeon: { value: new Vector3() }, uWithin: { value: 0 }, uBelt: { value: new Vector4() }, uSide: { value: 0 }, uDoor: { value: new Vector4() }, uHalf: { value: 0 }, /* 0: the door is shut, 1: it is left out, 2: nothing but the door */ uAjar: { value: 0 } }, fog: true, side: glass ? FrontSide : BackSide,
   ...(glass ? { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } : {}),
   vertexShader: /* glsl */`
     attribute vec4 aInfo; varying vec3 vPos, vN, vAt; varying vec2 vPic; varying float vSkin;
@@ -25,9 +26,9 @@ const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMateria
       vec4 w = modelMatrix * vec4( position, 1.0 ); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */`
-    ${GLOW_GLSL} ${PANE_GLSL} uniform sampler2D uBody; uniform vec4 uRoom; uniform vec3 uHaze, uNeon; uniform vec4 uBelt; uniform float uWithin, uSide; varying vec3 vPos, vN, vAt; varying vec2 vPic; varying float vSkin;
+    ${GLOW_GLSL} ${PANE_GLSL} ${DOOR_GLSL} uniform sampler2D uBody; uniform vec4 uRoom, uDoor; uniform float uHalf, uAjar; uniform vec3 uHaze, uNeon; uniform vec4 uBelt; uniform float uWithin, uSide; varying vec3 vPos, vN, vAt; varying vec2 vPic; varying float vSkin;
     void main() {
-      if ( vSkin < 0.99 ) discard; vec4 t = texture2D( uBody, vPic ); float pane = roomAt( vPos, uRoom ) ? paneIn( t, vPos, uRoom ) : 0.0; vec3 n = normalize( vN );
+      if ( vSkin < 0.99 || ( uAjar > 0.5 && ofDoor( vPos, ${glass ? 'vec4( uDoor.xyz, 9.0 )' : 'uDoor'}, uHalf ) != uAjar > 1.5 ) ) discard; vec4 t = texture2D( uBody, vPic ); float pane = roomAt( vPos, uRoom ) ? paneIn( t, vPos, uRoom ) : 0.0; vec3 n = normalize( vN );
       // the picture shows the panes as one sees them from the street. Whoever sits behind them needs a clear windscreen: all around between the board and the roof, but for the posts
       if ( uWithin > 0.5 ) { float post = min( abs( vPos.z - uBelt.w + ( vPos.y - uBelt.x ) * 0.6 ), abs( vPos.z - uBelt.z ) ) + step( abs( vPos.x ), uSide ) * 9.0; pane = vPos.y > uBelt.x && vPos.y < uBelt.y && post > 0.035 && vPos.z > uRoom.y ? 1.0 : 0.0; }
       vec3 e = normalize( cameraPosition - vAt ), glow = glowAt( vAt.xz );
@@ -46,7 +47,7 @@ const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMateria
 });
 
 /** One room with everything in it that moves. */
-interface Cabin { root: Group; kind: number; seat: Mesh; back: Mesh; wheel: Mesh; skin: Mesh; panes: Mesh; board: Board; used: boolean }
+interface Cabin { root: Group; kind: number; seat: Mesh; back: Mesh; wheel: Mesh; skin: Mesh; panes: Mesh; /** turns around the hinge, and what is seen of the skin on it while it does */ door: Group; leaf: Mesh; board: Board; used: boolean }
 /** The instruments: speed, gear, how high it turns and what is left of the turbo. Drawn again only when one of the numbers is another. */
 class Board {
   private readonly c = Object.assign(document.createElement('canvas'), { width: 290, height: 100 }); private said = ''; readonly picture = new CanvasTexture(this.c);
@@ -76,10 +77,11 @@ export class Cabins {
   dress(body: Texture) { this.skins = { inner: this.d.add(skinLook(this.s, body, false)), panes: this.d.add(skinLook(this.s, body, true)) }; }
   private made(kind: number, shape: BufferGeometry): Cabin {
     const free = this.all.find((c) => !c.used && c.kind === kind); if (free) return free;
-    const post = postOf(CARS[kind])!, r = this.rooms.get(kind) ?? room(kind, shape, post); if (!this.rooms.has(kind)) { this.rooms.set(kind, r); for (const g of [r.still, r.seat, r.back, r.wheel]) this.d.add(g); }
+    const post = postOf(CARS[kind])!, r = this.rooms.get(kind) ?? room(kind, shape, post); if (!this.rooms.has(kind)) { this.rooms.set(kind, r); for (const g of [r.still, r.door, r.seat, r.back, r.wheel]) this.d.add(g); }
     const root = new Group(), mesh = (g: BufferGeometry) => { const m = new Mesh(g, this.stuff); root.add(m); return m; }, board = new Board(), [x, y, z, w, h, tilt] = r.screen;
-    const inner = this.skins!.inner.clone(), panes = this.skins!.panes.clone(); for (const m of [inner, panes]) { const [front, back, floor, roof, half] = CABINS[kind]; m.uniforms.uRoom.value = new Vector4(front, back, floor, roof); m.uniforms.uBelt.value.set(Math.min(roof - 0.45, post.wheel[1] + 0.06) + 0.02, roof - 0.12, post.hip[2] - 0.16, post.wheel[2] + 0.3); m.uniforms.uSide.value = half * 0.55; Object.assign(m.uniforms, { ...this.s.around, uGlow: this.s.uniforms.uGlow, uHaze: this.s.uniforms.uHaze, uBody: this.skins!.inner.uniforms.uBody }); this.d.add(m); }
-    mesh(r.still); const cabin: Cabin = { root, kind, seat: mesh(r.seat), back: mesh(r.back), wheel: mesh(r.wheel), skin: new Mesh(shape, inner), panes: new Mesh(shape, panes), board, used: false };
+    const inner = this.skins!.inner.clone(), panes = this.skins!.panes.clone(), leaf = this.skins!.inner.clone(), at = DOORS[kind]; for (const m of [inner, panes, leaf]) { const [front, back, floor, roof, half] = CABINS[kind]; m.uniforms.uRoom.value = new Vector4(front, back, floor, roof); m.uniforms.uBelt.value.set(Math.min(roof - 0.45, post.wheel[1] + 0.06) + 0.02, roof - 0.12, post.hip[2] - 0.16, post.wheel[2] + 0.3); m.uniforms.uSide.value = half * 0.55; m.uniforms.uDoor.value.set(at[0], at[1], at[2], at[3]); m.uniforms.uHalf.value = at[4]; m.uniforms.uAjar.value = m === leaf ? 2 : 0; Object.assign(m.uniforms, { ...this.s.around, uGlow: this.s.uniforms.uGlow, uHaze: this.s.uniforms.uHaze, uBody: this.skins!.inner.uniforms.uBody }); this.d.add(m); }
+    mesh(r.still); const cabin: Cabin = { root, kind, seat: mesh(r.seat), back: mesh(r.back), wheel: mesh(r.wheel), skin: new Mesh(shape, inner), panes: new Mesh(shape, panes), door: new Group(), leaf: new Mesh(shape, leaf), board, used: false };
+    const { door } = cabin; door.position.set(at[4] + 0.06, at[2] + (at[3] - at[2]) * 0.55, at[1]); for (const m of [new Mesh(r.door, this.stuff), cabin.leaf]) { m.position.copy(door.position).negate(); door.add(m); } root.add(door);
     const dial = new Mesh(this.plane, this.d.add(new MeshBasicMaterial({ map: board.picture, toneMapped: false }))); dial.position.set(x, y, z); dial.scale.set(w, h, 1); dial.rotation.set((-tilt * Math.PI) / 180, Math.PI, 0, 'YXZ');
     cabin.panes.renderOrder = 3; root.add(cabin.skin, cabin.panes, dial); root.matrixAutoUpdate = false; this.root.add(root); this.d.add(board); this.all.push(cabin); return cabin;
   }
@@ -87,7 +89,7 @@ export class Cabins {
   /** Shows the room of one of them; false when there is none, or none yet. */
   put(o: Driven, kind: number, shape: BufferGeometry | undefined, neon: ArrayLike<number>, at: number): boolean {
     const h = o.held; if (!h || !shape || !this.skins) return false;
-    const c = this.made(kind, shape), { post } = h; c.used = true; frameOf(o, c.root.matrix); c.root.matrixWorldNeedsUpdate = true; for (const m of [c.skin, c.panes]) { const { uniforms: u } = m.material as ShaderMaterial; u.uNeon.value.set(neon[at], neon[at + 1], neon[at + 2]); u.uWithin.value = o.within ? 1 : 0; }
+    const c = this.made(kind, shape), { post } = h; c.used = true; frameOf(o, c.root.matrix); c.root.matrixWorldNeedsUpdate = true; const ajar = h.door > 0.005; c.leaf.visible = ajar; c.door.rotation.set(kind === WING ? h.door * OPENS : 0, kind === WING ? 0 : -h.door * OPENS, 0); for (const m of [c.skin, c.panes, c.leaf]) { const { uniforms: u } = m.material as ShaderMaterial; u.uNeon.value.set(neon[at], neon[at + 1], neon[at + 2]); u.uWithin.value = o.within ? 1 : 0; if (m !== c.leaf) u.uAjar.value = ajar ? 1 : 0; }
     c.seat.position.copy(h.sat.hip); c.back.position.copy(h.sat.hip); c.back.rotation.x = (-h.sat.back * Math.PI) / 180; c.wheel.position.set(post.wheel[0], post.wheel[1], post.wheel[2] - h.sat.pull); wheelTurn(post, h.wheel, c.wheel.quaternion);
     c.board.tell(o.b?.speed ?? 0, o.gear ?? 1, o.revs ?? Math.min(1, Math.abs(o.b?.speed ?? 0) / 30), o.turn); return true;
   }

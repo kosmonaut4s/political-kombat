@@ -80,3 +80,27 @@ test('Berlin: whoever drives past sits in the car for the others as well, all th
     boris(); expect(errors).toEqual([]);
   } finally { await kit.close(); }
 });
+
+test('Berlin: the others see how somebody opens the door, gets in, and gets out again', async ({ page }) => {
+  test.setTimeout(60_000 * SLOW);
+  const kit = await serve();
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(300, 283);
+    await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 283, 1.6));
+    const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(300, 283)); if (y === null) throw new Error('no ground');
+    // on foot beside a sedan that looks along z, then in it, then on the way out: standing still and not on the ground
+    let at: number[] = [304.4, y, 285.8, 0, 0, 1]; const tells = setInterval(() => boris.say({ t: 'at', at }), 100);
+    try {
+      // written down in every picture: a door is open for a second only, and somebody who asks from outside may miss it
+      await page.evaluate(() => {
+        const all: string[] = ((window as unknown as { __seen: string[] }).__seen = []), look = () => { const o = [...(window as unknown as Seen).__world.extras.find((e) => e.transport)!.all!.values()][0], held = o?.post?.held as unknown as { door: number; climb: { k: number; out: boolean } | null } | null | undefined;
+        const now = !o?.walker ? 'nobody' : !held ? 'on foot' : !held.climb ? `sits ${held.door}` : `${held.climb.out ? 'out' : 'in'}${held.door > 0.5 ? ' with an open door' : ''}`; if (all.at(-1) !== now) all.push(now); requestAnimationFrame(look); };
+        look();
+      });
+      let from = 0; const until = async (what: string) => { await expect.poll(async () => { const all = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen), i = all.indexOf(what, from); if (i >= 0) from = i; return i >= 0 ? what : all.slice(from).join(' > '); }, { timeout: 25_000 * SLOW }).toBe(what); };
+      await until('on foot'); at = [303, y, 286, 0, 0, 1, 11]; await until('in with an open door'); await until('sits 0');
+      at = [303, y, 286, 0, 0, 0, 11]; await until('out with an open door'); at = [304.4, y, 285.8, 0, 0, 1]; await until('on foot');
+    } finally { clearInterval(tells); }
+    boris(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
+});

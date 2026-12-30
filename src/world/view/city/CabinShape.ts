@@ -52,7 +52,7 @@ class Hull {
 }
 
 /** What can be seen of a car from where its driver sits, in the space of the car. The seat of the driver, the wheel and the screen are pieces of their own. */
-export interface Room { still: BufferGeometry; /** its hips are at 0 */ seat: BufferGeometry; back: BufferGeometry; /** its middle is at 0, its upper edge at +y */ wheel: BufferGeometry; /** the instruments behind the wheel: middle, width, height and degrees they lean */ screen: readonly [x: number, y: number, z: number, w: number, h: number, tilt: number] }
+export interface Room { still: BufferGeometry; /** what hangs on the door of the driver */ door: BufferGeometry; /** its hips are at 0 */ seat: BufferGeometry; back: BufferGeometry; /** its middle is at 0, its upper edge at +y */ wheel: BufferGeometry; /** the instruments behind the wheel: middle, width, height and degrees they lean */ screen: readonly [x: number, y: number, z: number, w: number, h: number, tilt: number] }
 export function room(kind: number, shape: BufferGeometry, { hip, back, wheel, r, tilt, gas, rest: idle }: Post): Room {
   const [front, end, floor, roof, half, , behind, side] = CABINS[kind], hue = HIDE[kind], parts: BufferGeometry[] = [], high = Math.min(roof - 0.45, wheel[1] + 0.06), deep = Math.max(0.24, front - wheel[2] - 0.12), mid = front - deep / 2, x = side;
   // floor, and the wall before the feet
@@ -76,11 +76,11 @@ export function room(kind: number, shape: BufferGeometry, { hip, back, wheel, r,
     parts.push(put(new CylinderGeometry(0.009, 0.012, 0.13, 8), METAL, [0, y + 0.06, hip[2] + 0.36], [-8, 0, 0]), put(box(0.045, 0.06, 0.05, 0.02), TRIM, [0, y + 0.14, hip[2] + 0.35]), put(box(0.07, 0.012, 0.1, 0.005), METAL, [0, y + 0.004, hip[2] + 0.37]));
     parts.push(put(box(0.028, 0.03, 0.2, 0.012), TRIM, [0.045, y + 0.06, hip[2] + 0.08], [-16, 0, 0]), put(new CylinderGeometry(0.034, 0.028, 0.1, 12), [0.42, 0.4, 0.36], [-0.03, y + 0.045, hip[2] + 0.2]), put(new CylinderGeometry(0.036, 0.036, 0.012, 12), TRIM, [-0.03, y + 0.1, hip[2] + 0.2]));
   }
-  // doors: a rest for the arm, a handle, a bag for papers, a line of light below the window
-  for (const s of [-1, 1]) { const w = s * (half - 0.03), z = hip[2] + 0.22, y = hip[1] + 0.11; parts.push(put(box(0.06, 0.05, 0.42, 0.02), SOFT, [w, y, z]), put(box(0.02, 0.025, 0.11, 0.008), METAL, [w - s * 0.02, y + 0.09, z + 0.2]), put(box(0.05, 0.1, 0.5, 0.02), TRIM, [w, floor + 0.12, z + 0.02]), put(box(0.01, 0.01, Math.min(1.1, front - end - 0.3), 0.004), LINE, [w - s * 0.005, y + 0.15, z + 0.02])); }
+  // doors: that of the driver can be opened and is a piece of its own; a rest for the arm, a handle, a bag for papers, a line of light below the window
+  const door: BufferGeometry[] = []; for (const s of [-1, 1]) { const w = s * (half - 0.03), z = hip[2] + 0.22, y = hip[1] + 0.11; (s > 0 ? door : parts).push(put(box(0.06, 0.05, 0.42, 0.02), SOFT, [w, y, z]), put(box(0.02, 0.025, 0.11, 0.008), METAL, [w - s * 0.02, y + 0.09, z + 0.2]), put(box(0.05, 0.1, 0.5, 0.02), TRIM, [w, floor + 0.12, z + 0.02]), put(box(0.01, 0.01, Math.min(1.1, front - end - 0.3), 0.004), LINE, [w - s * 0.005, y + (roof > 1.7 ? 0.04 : 0.15), z + 0.02])); }
   // the mirror below the roof
   parts.push(put(box(0.23, 0.065, 0.025, 0.012), TRIM, [0, roof - 0.13, wheel[2] + 0.22], [0, x ? 14 : 0, 0]), put(new CylinderGeometry(0.008, 0.008, 0.1, 6), TRIM, [0, roof - 0.07, wheel[2] + 0.24]));
   const turning = [put(new TorusGeometry(r, 0.0165, 10, 40), TRIM, [0, 0, 0]), put(new CylinderGeometry(0.055, 0.05, 0.045, 16), SOFT, [0, 0, 0.012], [90, 0, 0]), put(new CylinderGeometry(0.032, 0.032, 0.24, 10), TRIM, [0, 0, 0.14], [90, 0, 0]), put(box(0.03, 0.018, 0.01, 0.003), LINE, [0, r, -0.012]), ...[90, 215, 325].map((a) => put(box(r - 0.02, 0.032, 0.016, 0.006), METAL, [Math.sin((a * Math.PI) / 180) * r * 0.52, Math.cos((a * Math.PI) / 180) * r * 0.52, 0.006], [0, 0, 90 - a]))];
   turning.push(put(box(r - 0.02, 0.032, 0.016, 0.006), METAL, [-r * 0.52, 0, 0.006]));
-  return { still: new Hull(shape).fit(whole(parts)), seat: whole(cushion(hue)), back: whole(rest(hue)), wheel: whole(turning), screen: [x, wheel[1] + 0.035, wheel[2] + 0.1, 0.29, 0.1, 28] };
+  const hull = new Hull(shape); return { still: hull.fit(whole(parts)), door: hull.fit(whole(door)), seat: whole(cushion(hue)), back: whole(rest(hue)), wheel: whole(turning), screen: [x, wheel[1] + 0.035, wheel[2] + 0.1, 0.29, 0.1, 28] };
 }

@@ -1,4 +1,4 @@
-import { Matrix4, type Object3D, type Sprite } from 'three';
+import { Matrix4, type Object3D, type Sprite, Vector3 } from 'three';
 import { buildFighterDef } from '@/game/characters/derive';
 import { avatarName, type StoryAvatar } from '@/game/characters/storyAvatar';
 import type { MatchState } from '@/game/combat/types';
@@ -19,6 +19,7 @@ import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
 import { frameOf, type Held, held, hold, lay, postOf } from '../play/cabin';
+import { beside, type Climb, climbOn, during } from '../play/climb';
 import { Bearing, DRIVES } from '../play/drive';
 import { type Cab, isCar, isHull, isShut, isSky, type Lent, type Ride } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
@@ -28,7 +29,7 @@ import { keepOut } from '../guide/Taxi';
 import { configOf } from '../fight/passerby';
 import { GUARD } from '../fight/moves';
 import { Bout, foeOf, rowOf, sceneOf, spotRow, type Standing } from './Bout';
-import { type Act, actMessage, BEHIND, type CityMessage, CityLink, hullMessage, kerbMessage, type Match, type Progress, type Riding, type Say, Track } from './cityNet';
+import { type At, type Act, actMessage, BEHIND, type CityMessage, CityLink, hullMessage, kerbMessage, type Match, type Progress, type Riding, type Say, Track } from './cityNet';
 
 /** How many of the others have a figure at once: the nearest ones. */
 const MOST: Record<QualityId, number> = { LOW: 4, MEDIUM: 8, HIGH: 12, ULTRA: 19 };
@@ -42,7 +43,9 @@ const STREETS = 0.2, EARS = 200;
 /** Every how many pictures of a fight the others hear of it, and with every how many of those of the opponent; metres from which one can watch, and hears a blow. */
 const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; held: Held | null } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
+/** Seconds of getting in or out that one picture shows at most: on a slow device it takes longer, but nobody jumps. */
+const SLOW = 0.2;
+interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; held: Held | null; /** getting in or out */ climb: Climb | null } | null; /** where they stood last without a ride */ stood: { x: number; y: number; z: number; heading: number; t: number } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
 const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
@@ -69,6 +72,8 @@ export class Others implements Extra {
   private tell = 0;
   /** what the player sits on or in just now, and the city that has the same for the others */
   mine: () => Riding = () => null;
+  /** the player is just getting out. The others read it from a ride that stands still and is not on the ground, so that no message had to change */
+  leaves: () => boolean = () => false;
   /** which car of the traffic that is */
   car: () => number = () => 0;
   view: Pick<View, 'fx' | 'props' | 'cars' | 'rides' | 'sky' | 'people' | 'life' | 'stage'> | null = null;
@@ -157,7 +162,7 @@ export class Others implements Extra {
       const o = this.all.get(id);
       if (id === m.you) continue;
       if (Others.muted.has(name + look)) { if (o) this.leave(o); continue; }
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, post: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
+      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, post: null, stood: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
@@ -171,13 +176,13 @@ export class Others implements Extra {
     this.time += dt;
     if ((this.tell -= dt) <= 0) {
       this.tell = TELLS;
-      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.hulls || !(isHull(this.mine()) || isSky(this.mine())) ? this.mine() : null, car: this.car() }, text = JSON.stringify(at);
+      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded: grounded && !this.leaves(), ride: this.hulls || !(isHull(this.mine()) || isSky(this.mine())) ? this.mine() : null, car: this.car() }, text = JSON.stringify(at);
       if (text !== this.told) { this.told = text; this.link?.move(at); if (this.fresh && this.hulls) { this.fresh = false; this.view?.rides?.again(); this.view?.sky?.taken.again(); } }
     }
     this.show();
     const now = performance.now(), cabs: Cab[] = [], busy = new Set([...this.all.values()].flatMap((o) => (o.bout?.live && o.bout.who) || []));
     for (const o of this.all.values()) {
-      const at = o.track.at(now), flies = at?.ride === 'taxi';
+      const told = o.track.at(now), at = told && { ...told }, flies = at?.ride === 'taxi';
       o.d = at ? Math.hypot(at.x - x, at.z - z) : Infinity;
       // how the robot turns into it and back is told with the creatures; whoever has not heard of it sees it come and go in half a second
       const cab = flies ? undefined : this.view?.life?.cabOf(o.id);
@@ -206,7 +211,10 @@ export class Others implements Extra {
       if (ride && !isSky(ride) && !o.lent) { o.car = at.car ?? 0; o.lent = (isCar(ride) ? this.view?.cars?.lend(ride, o.car) : isHull(ride) ? this.view?.rides?.lend(ride, o.car) : this.view?.props?.lend(ride)) ?? null; o.bearing = new Bearing(ride); }
       if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
       // the same seat, the same hands on the wheel as for whoever drives it
-      if (o.post?.kind !== ride) o.post = ride && { kind: ride, held: held(ride) }; const sits = (b && o.post?.held) || null, lies = { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && ride) hold(sits, ride, b);
+      if (!ride) o.stood = { x: at.x, y: at.y, z: at.z, heading: at.heading, t: this.time };
+      const out = !!ride && !isSky(ride) && !isHull(ride) && !at.grounded && at.speed < 0.05; if (out) at.grounded = true;
+      if (o.post?.kind !== ride) o.post = ride && { kind: ride, held: held(ride), climb: this.climbs(o, ride, at, dt) }; const p = o.post; if (p?.held && ride) { if (out && !p.climb?.out) { const [a, l] = beside(ride); p.climb = { k: p.climb?.k ?? 1, out: true, from: new Vector3(a, isCar(ride) ? -DRIVES[ride].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, ride, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
+      const sits = (b && o.post?.held) || null, lies = { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && ride) hold(sits, ride, b);
       o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...(b && { lean: b }), held: sits, frame: sits && frameOf(lies, FRAME) }, true, b && isCar(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
       if (b && ride && !isSky(ride)) { o.lent?.lead(at.x, at.y, at.z, at.heading, (m) => lay(lies, m), b, at.heading, sits); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
     }
@@ -219,6 +227,13 @@ export class Others implements Extra {
     const { length } = this.root.children, still = length === this.children;
     this.children = length;
     if ((this.look -= dt) <= 0 && still) { this.look = LOOK; this.change(); }
+  }
+
+  /** How somebody gets in who has just stood beside it; null for whoever is seen driving already. */
+  private climbs({ stood }: Other, ride: Ride, at: At, dt: number): Climb | null {
+    if (!stood || this.time - stood.t - dt > 0.5 || at.speed > 1 || isHull(ride) || isSky(ride)) return null;
+    const s = Math.sin(at.heading), c = Math.cos(at.heading), dx = stood.x - at.x, dz = stood.z - at.z, [a, l] = beside(ride), car = isCar(ride), from = new Vector3(dx * c - dz * s, stood.y - at.y - (car ? DRIVES[ride].float : 0), dx * s + dz * c), yaw = stood.heading - at.heading;
+    if (car ? Math.hypot(from.x - a, from.z - l) > 0.6 : Math.hypot(from.x, from.z) > 1.4) from.set(a, car ? -DRIVES[ride].float : 0, l); return { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
   }
 
   /** The others see every blow: a new one at once, and how it goes on with the next message. */

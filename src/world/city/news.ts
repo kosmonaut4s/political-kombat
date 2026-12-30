@@ -39,10 +39,12 @@ export const NEWS: readonly News[] = [
       'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
       'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Der Dom hat eine Fassade aus Sandstein mit Portal und bunten Bogenfenstern, und seine Kuppeln stehen da, wo sie hingehören.',
       'Richtig am Steuer: In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe.',
+      'Tür auf, rein, Tür zu: Deine Figur geht zur Fahrertür, öffnet sie, duckt sich, setzt sich und zieht die Tür zu. Beim Rennwagen klappt sie nach oben. Auf Motorrad, Rad und Roller schwingt sie das Bein über den Sattel. Aussteigen geht genauso, und Mitspieler sehen alles.',
       'Echte Natur: Zwölf Arten von Bäumen und Büschen mit eigener Rinde und einzelnen Blättern, Wiesen aus echten Halmen und Wind, der als Welle darüber läuft. Die Farben folgen der Jahreszeit. Auf NIEDRIG bleibt die Wiese ein Bild.',
     ],
     places: [
       { id: 'am-steuer', x: 300, z: 283, heading: 1.6, title: 'Am Steuer sitzen', text: 'Ein Auto anhalten, einsteigen und mit V nach innen schauen: Sitzen Hände, Füße und Blick richtig?' },
+      { id: 'einsteigen', x: 290, z: 283, heading: 1.6, title: 'Ein- und Aussteigen', text: 'Nacheinander in Limousine, Rennwagen, Lieferwagen und auf ein Motorrad steigen und wieder aussteigen: Wirkt die Bewegung echt, und passt die Hand an die Tür?' },
       { id: 'fernsehturm-neu', x: 2000, z: -60, heading: 2.44, title: 'Fernsehturm, neu gebaut', text: 'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?' },
       { id: 'dom-neu', x: 1440, z: 60, heading: 2.07, title: 'Der Dom im Licht', text: 'Ist das Kupferdach rundum geschlossen, und gefällt Dir das warme Licht an Mauern, Kuppeln und Fenstern?' },
       { id: 'tiergarten-wald', x: -503, z: 460, heading: 0.6, title: 'Wald im Tiergarten', text: 'Bäume, Rinde, Büsche und Gras aus der Nähe: Sieht irgendwo ein Baum aus wie sein Nachbar?' },

@@ -259,7 +259,7 @@ export class Body implements Lead {
   get aimed(): { at: Vector3; limb: Limb | null } | null { return this.home > 0.02 && this.spot ? { at: this.target, limb: this.limb } : null; }
 
   /** Places in its own space at which this body is held by something that carries it: the joint of the hips, what each fist closes around, and the ankles. Nothing of it swings after or gives way then. */
-  hold: { hip: Vector3; /** degrees the trunk leans back; without it the pose says so */ back?: number; hands: Record<Side, Vector3>; feet: Record<Side, Vector3> } | null = null;
+  hold: { hip: Vector3; /** degrees the trunk leans back; without it the pose says so */ back?: number; /** how much of that counts, the rest says the pose; all of it without this */ sure?: number; hands: Record<Side, Vector3>; feet: Record<Side, Vector3> } | null = null;
 
   /** The next picture follows a cut: the body is at its new place and in its new pose at once. */
   cut() { this.moved = true; this.anim.cut(); }
@@ -334,7 +334,7 @@ export class Body implements Lead {
     this.cover(f, i.dt);
 
     if (this.facing < 0) mirrorPose(this.shown, pose); else this.shown.set(pose);
-    if (this.hold) { const { hip } = this.hold, o = rig.joints.rest.get('pelvis')!; this.shown[P.hipX] = hip.x / rig.scale; this.shown[P.hipY] = (hip.y - o.y) / rig.scale; this.shown[P.hipZ] = (hip.z - o.z) / rig.scale; if (this.hold.back !== undefined) { this.shown[P.hipP] = this.hold.back * -0.8; this.shown[P.spP] = this.hold.back * -0.2; } }
+    if (this.hold) { const { hip } = this.hold, o = rig.joints.rest.get('pelvis')!; this.shown[P.hipX] = hip.x / rig.scale; this.shown[P.hipY] = (hip.y - o.y) / rig.scale; this.shown[P.hipZ] = (hip.z - o.z) / rig.scale; if (this.hold.back !== undefined) { const { back, sure = 1 } = this.hold; this.shown[P.hipP] += (back * -0.8 - this.shown[P.hipP]) * sure; this.shown[P.spP] += (back * -0.2 - this.shown[P.spP]) * sure; } }
     rig.held = this.hold?.hands ?? null;
     this.seize(m, i);
     this.giveWay(this.shown, jump);
