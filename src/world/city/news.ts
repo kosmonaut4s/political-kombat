@@ -38,8 +38,11 @@ export const NEWS: readonly News[] = [
       'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
       'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
       'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Der Dom hat eine Fassade aus Sandstein mit Portal und bunten Bogenfenstern, und seine Kuppeln stehen da, wo sie hingehören.',
+      'Dachpartys: Auf zehn großen Dächern wird getanzt, mit Lichtboden, DJ, Bar und Strahlern, die man in der halben Stadt sieht. Am leuchtenden Eingang mit E in den Aufzug steigen und oben mitfeiern.',
     ],
     places: [
+      { id: 'dachparty-alex', x: 2482.77, z: -211.2, heading: -2.18, title: 'Dachparty: Club Planwirtschaft', text: 'Am Aufzug E drücken und oben mittanzen. Kommt man auch wieder heil hinunter?' },
+      { id: 'dachparty-bahnhof', x: -660.99, z: -515.01, heading: 1.88, title: 'Dachparty: Verspätungsparty', text: 'Am Hauptbahnhof, 43 Meter über der Straße: Sieht man die Strahler schon von weitem?' },
       { id: 'fernsehturm-neu', x: 2000, z: -60, heading: 2.44, title: 'Fernsehturm, neu gebaut', text: 'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?' },
       { id: 'dom-neu', x: 1440, z: 60, heading: 2.07, title: 'Kuppeln am Dom', text: 'Sitzen alle fünf Kuppeln richtig auf dem Haus?' },
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },

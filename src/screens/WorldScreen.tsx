@@ -62,6 +62,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
+import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
 import { BrawlBar } from '@/components/world-fight/BrawlBar';
@@ -262,6 +263,13 @@ export function WorldScreen() {
             o.show(); challenge({ id: STREET_FOE, x: place.x, z: place.z, heading: 0, why: '', skill: o.skill }, arenaPasser(o), false, spot);
           } };
         };
+        /** The lifts to the parties on the roofs. */
+        const lift = () => {
+          const { x, y, z } = s.mover, at = liftAt(x, y, z, (px, pz) => s.ground.height(px, pz)); if (!at || s.seated || s.brawl?.active || s.cheats.fly) return null;
+          const { roof, up } = at, { foot } = roof; return { title: tr(up ? 'Mit dem Aufzug zur Party: {name}' : 'Mit dem Aufzug nach unten', { name: tr(roof.title) }), use: () => {
+            s.lift(up ? upstairs(roof) : { ...foot, y: s.ground.height(foot.x, foot.z)!, heading: roof.turn }); audio.play('teleport');
+          } };
+        };
         /** What flies high above. It comes last: there is nearly always one of them over a street. */
         const sky = () => {
           const o = s.hail(true); if (!o) return null;
@@ -289,6 +297,8 @@ export function WorldScreen() {
             const { rail } = s, sign = rail.aboard ? -1 : rail.sign(s.mover.x, s.mover.z);
             if (rail.aboard) return { title: tr(rail.out ? 'Doch weiterfahren' : 'Am nächsten Halt aussteigen'), use: () => { rail.out = !rail.out; } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
+            // before whoever happens to stand at its door
+            const up = test ? null : lift(); if (up) return up;
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
             if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
@@ -556,6 +566,7 @@ export function WorldScreen() {
   /** in front of the board of a famous place, looking at it */
   const jump = (place: string) => {
     const ring = ARENAS.find((a) => place === `arena-${a.id}`); if (ring) { travel({ x: ring.x + Math.sin(ring.yaw) * 7, z: ring.z + Math.cos(ring.yaw) * 7 }, ring.yaw + Math.PI); return; }
+    const roof = ROOFS.find((r) => place === `dach-${r.id}`); if (roof) { travel(roof.foot, roof.turn + Math.PI); return; }
     const b = BOARDS.find((e) => e.id === place)!, s = Math.sin(b.turn), c = Math.cos(b.turn);
     travel({ x: b.x + s * 1.6, z: b.z + c * 1.6 }, b.turn + Math.PI);
   };
