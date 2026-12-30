@@ -137,6 +137,7 @@ export function createGameServer(options = {}) {
   const sendTo = (id, msg) => { const ws = sockets.get(id); if (ws) send(ws, msg); };
   function broadcastCity(city) { for (const id of city.all.keys()) sendTo(id, city.people(id)); }
   function broadcastHulls(city) { for (const id of city.all.keys()) sendTo(id, city.adrift()); }
+  function broadcastWith(city) { for (const id of city.all.keys()) sendTo(id, city.riding()); }
   function broadcastKerb(city) { for (const id of city.all.keys()) sendTo(id, city.parked()); }
   /** Who is there and where they are, for somebody who sees others than before. */
   function tellCity(id) { const city = cities.of(id), all = city.places(id); sendTo(id, city.people(id)); if (all.all.length) sendTo(id, all); }
@@ -289,7 +290,7 @@ export function createGameServer(options = {}) {
         broadcastCity(r.city);
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
-        if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
+        if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); if (r.city.mates.size) send(ws, r.city.riding()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
         return;
       }
       case 'me': {
@@ -328,6 +329,11 @@ export function createGameServer(options = {}) {
       case 'hull': {
         const city = cities.of(playerId);
         if (city?.board(playerId, msg)) broadcastHulls(city); else if (city) send(ws, { ...city.adrift(), ...(msg.take && !city.holds(playerId, msg.take) && { no: 1 }) });
+        return;
+      }
+      case 'with': {
+        const city = cities.of(playerId);
+        if (city?.ride(playerId, msg.of)) broadcastWith(city); else if (city) send(ws, { ...city.riding(), ...(msg.of !== null && { no: 1 }) });
         return;
       }
       case 'act':
@@ -444,7 +450,7 @@ export function createGameServer(options = {}) {
   heartbeat.unref();
 
   const cityTick = setInterval(() => {
-    for (const city of cities.list) for (const [id, msg] of city.tick()) sendTo(id, msg);
+    for (const city of cities.list) { for (const [id, msg] of city.tick()) sendTo(id, msg); if (city.parted()) broadcastWith(city); }
   }, CITY_MS);
   cityTick.unref();
   const missionTick = setInterval(() => {

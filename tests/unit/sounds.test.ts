@@ -103,7 +103,7 @@ describe('notes of the music', () => {
       const cut = (await stock.get(key))!, [from, length] = keysPack.sounds[key], at = Math.round(cut.from * cut.buffer.sampleRate);
       expect(cut.seconds).toBe(length / keysPack.rate);
       // what is mixed in at the two ends when it is played at another speed is there as well
-      for (let c = 0; c < keysPack.channels; c++) expect(cut.buffer.getChannelData(c).slice(at - 2, at + length + 2)).toEqual(whole.getChannelData(c).slice(from + DELAY - 2, from + DELAY + length + 2));
+      for (let c = 0; c < whole.numberOfChannels; c++) expect(cut.buffer.getChannelData(c).slice(at - 2, at + length + 2)).toEqual(whole.getChannelData(c).slice(from + DELAY - 2, from + DELAY + length + 2));
       expect(size(cut.buffer)).toBeLessThan(size(whole as unknown as AudioBuffer) / keys.length * 1.2);
     }
   });

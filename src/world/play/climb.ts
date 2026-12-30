@@ -1,0 +1,68 @@
+import { Quaternion, Vector3 } from 'three';
+import { CABINS, type Held, type Post, postOf } from './cabin';
+import { DRIVES } from './drive';
+import { CARS, isCar, type Ride } from './seat';
+
+/** Somebody gets in or out: `k` is 0 beside it and 1 in the seat. Where they stand is told in the space of the vehicle, with the ground as y, and `yaw` says how they are turned there. */
+export interface Climb { k: number; readonly out: boolean; readonly from: Vector3; readonly yaw: number }
+/** Seconds it takes. */
+export const climbTime = (kind: Ride): number => (isCar(kind) ? 1.75 : 1.1);
+
+/** The door of the driver, seen in the space of the car: from where to where along it and in height (that of a low car ends below its window, which is down then), and how far out its hinge is, which is at its front. */
+export type Door = readonly [back: number, front: number, low: number, high: number, side: number];
+export const DOORS: readonly Door[] = CARS.map((kind, i) => { const [front, , floor, roof, half] = CABINS[i], p = postOf(kind)!; return [p.hip[2] - (kind === 'car-sweeper' ? /* its hose comes down right behind */ 0.08 : 0.4), Math.min(front + 0.05, p.wheel[2] + 0.36), floor - 0.12, roof < 1.7 ? Math.min(roof - 0.45, p.wheel[1] + 0.06) + 0.03 : roof - 0.12, half] as const; });
+/** From this share of the half width on something belongs to the door. */
+export const DOOR_SIDE = 0.55;
+/** Radians a door opens; that of the racer goes up like a wing. */
+export const OPENS = 1.15, WING = CARS.indexOf('car-racer');
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v)), go = (k: number, a: number, b: number) => { const t = clamp((k - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** The same for the shaders: whether something of a car belongs to that door, and where it is when it stands open by so many radians. `d` is its back, front, bottom and top, `side` half the width of the car. */
+export const DOOR_GLSL = /* glsl */`
+bool ofDoor( vec3 p, vec4 d, float side ) { return p.x > side * ${DOOR_SIDE} && p.z > d.x && p.z < d.y && p.y > d.z && p.y < d.w; }
+vec3 swung( vec3 p, float a, bool wing ) { float c = cos( a ), s = sin( a ); return wing ? vec3( p.x, c * p.y - s * p.z, s * p.y + c * p.z ) : vec3( c * p.x - s * p.z, p.y, s * p.x + c * p.z ); }`;
+
+/** How far the door is open. It stands open while the body goes through. */
+export const doorAt = (k: number): number => go(k, 0.03, 0.26) * (1 - go(k, 0.8, 0.98));
+
+/** Where somebody waits beside it before getting in, and stands after getting out: metres to the left and ahead. A guest has the door on the right. */
+export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return isCar(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [0.7, p?.hip[2] ?? 0]; };
+
+const A = new Vector3(), B = new Vector3(), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, 1), Q = new Quaternion();
+/** From `a` over `m` to `b`, along a bend. */
+const over = (out: Vector3, a: Vector3, m: Vector3, b: Vector3, t: number) => out.set(0, 0, 0).addScaledVector(a, (1 - t) ** 2).addScaledVector(m, 2 * t * (1 - t)).addScaledVector(b, t * t);
+/** The edge of the door that a hand holds, as far as it is open. */
+function edge(d: Door, open: number, wing: boolean, ground: number, out: Vector3): Vector3 {
+  const l = d[1] - d[0] - 0.12, a = open * OPENS, y = Math.min(d[3] - 0.03, d[2] + 0.85, ground + 1.15); return wing ? out.set(d[4] + 0.05, y + Math.sin(a) * l * 0.8, d[1] - Math.cos(a) * l) : out.set(d[4] + Math.sin(a) * l, y, d[1] - Math.cos(a) * l);
+}
+
+export interface Limbs { hip: Vector3; hands: { l: Vector3; r: Vector3 }; feet: { l: Vector3; r: Vector3 } }
+/**
+ * Takes the places of a seated body and puts them where they are at this moment of getting in. `high`: metres from the soles to the hips of whoever stands, `ankle` from the soles
+ * to the joint of the foot. Returns degrees the back leans now; `turn` is how the whole body is turned around its hips.
+ */
+export function climbing(kind: Ride, post: Post, { k, from, yaw }: Climb, at: Limbs, back: number, high: number, ankle: number, turn: Quaternion): number {
+  const car = isCar(kind), s = from.x < 0 ? -1 : 1, near = s > 0 ? 'l' : 'r', far = s > 0 ? 'r' : 'l', { hip, hands, feet } = at, sat = A.copy(hip).clone(), ground = from.y;
+  const stands = new Vector3(from.x, ground + high, from.z), c = Math.cos(yaw), t = Math.sin(yaw), beside = (x: number, y: number, z: number) => new Vector3(from.x + c * x + t * z, y, from.z - t * x + c * z), foot = { l: beside(0.1, ground + ankle, 0), r: beside(-0.1, ground + ankle, 0) };
+  // the hips: over the sill and down into the seat, or up and onto the saddle
+  const m = car ? B.set(sat.x + s * 0.42, sat.y + 0.1, sat.z + 0.02) : B.set((stands.x + sat.x) / 2, Math.max(stands.y, sat.y) + 0.06, sat.z - 0.03), h = car ? go(k, 0.3, 0.74) : go(k, 0.2, 0.8); over(hip, stands, m.clone(), sat, h);
+  // the leg on the inside goes first, the other one follows when the weight is in the seat
+  const step = (f: Vector3, a: Vector3, high3: Vector3, u: number) => { const to = f.clone(); over(f, a, high3, to, u); };
+  if (car) { const sill = Math.max(CABINS[CARS.indexOf(kind)][2], ground) + 0.42; step(feet[far], foot[far], new Vector3((foot[far].x + feet[far].x) / 2, sill, Math.max(foot[far].z, feet[far].z) - 0.1), go(k, 0.22, 0.52)); step(feet[near], foot[near], new Vector3((foot[near].x + feet[near].x) / 2, sill, feet[near].z - 0.02), go(k, 0.6, 0.86)); }
+  else { step(feet[far], foot[far], new Vector3(0, sat.y + 0.85, sat.z - 0.75), go(k, 0.12, 0.7)); step(feet[near], foot[near], new Vector3(foot[near].x, (foot[near].y + feet[near].y) / 2 + 0.05, feet[near].z), go(k, 0.62, 0.95)); }
+  // hands: hanging down, then at the door and the wheel
+  const idle = (side: number) => new Vector3(hip.x + side * 0.3, hip.y - 0.04, hip.z + 0.06), grip = (hand: Vector3, side: number, a: number, b: number) => { hand.lerpVectors(idle(side), hand, go(k, a, b)); };
+  grip(hands[far], far === 'l' ? 1 : -1, car ? 0.36 : 0, car ? 0.74 : 0.36);
+  if (car) {
+    const door = edge(DOORS[CARS.indexOf(kind)], doorAt(k), kind === 'car-racer', ground, new Vector3()), out = near === 'l' ? 1 : -1, wheel = hands[near].clone(), on = s > 0 || post.guest ? go(k, 0, 0.1) * (1 - go(k, 0.28, 0.46)) + go(k, 0.6, 0.79) * (1 - go(k, 0.86, 1)) : 0;
+    door.x *= s; hands[near].lerpVectors(idle(out), wheel, go(k, 0.8, 1)).lerp(door, on);
+  } else grip(hands[near], near === 'l' ? 1 : -1, 0, 0.25);
+  // through the door the head goes down and in first
+  const bow = car ? go(k, 0.24, 0.45) * (1 - go(k, 0.6, 0.86)) : 0, sits = go(k, car ? 0.3 : 0.1, 0.85);
+  turn.setFromAxisAngle(UP, yaw * (1 - go(k, 0.05, 0.4)) + s * bow * 0.35).multiply(Q.setFromAxisAngle(AHEAD, s * bow * 0.42)); return back * sits - bow * (post.roof < 1.6 ? 40 : 14);
+}
+
+/** Moves the moment on; true when it is over. */
+export function climbOn(c: Climb, kind: Ride, dt: number): boolean { c.k = clamp(c.k + (c.out ? -dt : dt) / climbTime(kind)); return c.k === (c.out ? 0 : 1); }
+/** Tells whoever is held what the moment is. */
+export const during = (h: Held, c: Climb | null): void => { h.climb = c; h.door = c ? doorAt(c.k) : 0; };

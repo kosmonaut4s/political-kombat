@@ -1,8 +1,9 @@
 import { ARENAS } from '../city/arenas';
 import { BOARDS, GATE, REICHSTAG } from '../city/places';
+import { ROOF_TEXT, ROOFS } from '../city/roofs';
 
 /** A famous place on the maps. `calm`: a memorial, which gets no neon, no glow and nothing that moves. */
-export interface Mark { id: string; x: number; z: number; title: string; text: string; /** drawn in a square of 24 */ icon: string; calm: boolean; /** what is special in an arena; only arenas have it */ rule?: string }
+export interface Mark { id: string; x: number; z: number; title: string; text: string; /** drawn in a square of 24 */ icon: string; calm: boolean; /** what is special in an arena; only arenas have it */ rule?: string; /** a party on a roof */ roof?: boolean }
 
 /** The way somebody looks: a point upwards, in a square of 24. */
 export const ARROW = 'M12 1.5 L20 21 L12 16.6 L4 21 Z';
@@ -42,4 +43,6 @@ const OWN: Readonly<Partial<Record<string, { icon: string; x?: number; z?: numbe
 export const MARKS: readonly Mark[] = BOARDS.map(({ id, x, z, title, text, calm }) => { const own = OWN[id]; return { id, x: own?.x ?? x, z: own?.z ?? z, title, text, calm: !!calm, icon: own?.icon ?? 'M12 2.6l7.4 9.4-7.4 9.4L4.6 12z' }; });
 /** The fight arenas on both maps. They are no famous places: nobody rates them, and nothing is said about them in the street. */
 export const ARENA_MARKS: readonly Mark[] = ARENAS.map(({ id, x, z, title, ruleName, ruleText }) => ({ id: `arena-${id}`, x, z, title, text: ruleText, rule: ruleName, calm: false, icon: 'M3 8.200a9 4 0 0 1 18 0v7.600a9 4 0 0 1-18 0z M5.400 8.400a6.600 2.400 0 0 0 13.200 0 6.600 2.400 0 0 0-13.200 0z M7 1.600h1.600v4H7z M15.400 1.600H17v4h-1.600z' }));
-export const MAPPED: readonly Mark[] = [...MARKS, ...ARENA_MARKS];
+/** The parties on the roofs, where the lift is. A ball of mirrors over a roof. */
+export const ROOF_MARKS: readonly Mark[] = ROOFS.map(({ id, title, foot }) => ({ id: `dach-${id}`, ...foot, title, text: ROOF_TEXT, roof: true, calm: false, icon: 'M11.300 1.400h1.400v3.100a5.600 5.600 0 1 1-1.400 0z M2.600 18h18.800v2H19v2.400h-2V20H7v2.400H5V20H2.600z' }));
+export const MAPPED: readonly Mark[] = [...MARKS, ...ARENA_MARKS, ...ROOF_MARKS];

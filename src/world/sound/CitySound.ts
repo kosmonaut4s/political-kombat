@@ -6,6 +6,7 @@ import type { Ground } from '../core/Ground';
 import { CAST } from '../people/cast';
 import { DRIVES } from '../play/drive';
 import { type Cab, isCar, isHull, isSky, type KerbRide, type Ride, type SkyRide } from '../play/seat';
+import { heard, RoofMusic } from './roofMusic';
 import { type Body, near, Surroundings } from './Surroundings';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
@@ -72,6 +73,8 @@ export interface CitySoundOptions {
   robots?(): readonly Body[];
   /** Trams and boats. Without it there are none. */
   vehicles?(): readonly Vehicle[];
+  /** how high up the listener is, and the time of the city: for the parties on the roofs */
+  at?(): { y: number; time: number };
   /** where it is mixed: in the game, unless somebody wants to measure it */
   desk?(): Desk | null;
 }
@@ -84,6 +87,7 @@ const nearest = (all: readonly Body[], x: number, z: number, r: number): Body | 
  */
 export class CitySound {
   private readonly around: Surroundings;
+  private readonly disco = new RoofMusic();
   private readonly loops = new Map<Bed, Loop>();
   private readonly shots: Shot[] = [];
   /** what has been asked for; the lists are empty while it is on its way */
@@ -123,12 +127,13 @@ export class CitySound {
     around.listen(x, z, this.o.people?.() ?? NOBODY);
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : 1 - around.calm;
     // there is no music at a memorial
-    if (!this.o.desk) audio.music(this.busy > 0.5 ? 'berlin' : null, 3);
-    const { street, busy } = this, { leaves, road, crowd, neon, screen, water, stall, vent, green, roof } = around, t = desk.ctx.currentTime, free = 1 - 0.65 * roof, g = street!.gain;
+    const at = this.o.at?.(), roof = at ? heard(x, at.y, z) : null; if (!this.o.desk) audio.music(this.busy > 0.5 && !roof?.there ? 'berlin' : null, roof?.there ? 0.8 : 3);
+    if (at) this.disco.update(desk, this.street!, at.time, roof ? 0.6 * this.busy * roof.level : 0, roof?.open ?? 0, roof ? this.side(roof.roof.x - x, roof.roof.z - z) : 0);
+    const { street, busy } = this, { leaves, road, crowd, neon, screen, water, stall, vent, green, roof: cover } = around, t = desk.ctx.currentTime, free = 1 - 0.65 * cover, g = street!.gain;
     g.cancelScheduledValues(t); g.setTargetAtTime(1, t, RISE); g.setTargetAtTime(0, t + HOLD, FALL);
     // nothing stays as it is: each of them swells and sinks in its own time
     const sway = (k: number) => 1 + 0.16 * Math.sin(t * 0.13 + k * 2.1) + 0.1 * Math.sin(t * 0.047 * k + k);
-    this.want('wind', 0.5 * free * sway(1)); this.want('rain', 0.55 * free * (1 - 0.6 * leaves)); this.want('leaves', 0.7 * free * leaves * sway(4)); this.want('roof', 0.7 * roof);
+    this.want('wind', 0.5 * free * sway(1)); this.want('rain', 0.55 * free * (1 - 0.6 * leaves)); this.want('leaves', 0.7 * free * leaves * sway(4)); this.want('roof', 0.7 * cover);
     this.want('draught', busy * 0.5 * around.walls * free * sway(2)); this.want('crickets', busy * 0.75 * around.wood * green.level * (1 - 0.7 * road.level) * sway(3));
     this.want('traffic', busy * (0.45 + 0.45 * road.level) * sway(5)); this.want('crowd', busy * 0.9 * crowd.level);
     this.want('neon', busy * 0.6 * neon.level, neon); this.want('screen', busy * 0.6 * screen.level, screen); this.want('water', busy * water.level, water); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
@@ -270,7 +275,7 @@ export class CitySound {
   hush(on: boolean): void { this.hushed = on; }
 
   dispose(): void {
-    this.gone = true; this.cheer(false);
+    this.gone = true; this.cheer(false); this.disco.dispose();
     for (const v of [...this.loops.values(), ...this.shots]) v.src.stop();
     this.street?.disconnect(); this.stand?.disconnect(); this.street = this.stand = null;
     this.loops.clear(); this.shots.length = 0; this.cuts.clear();

@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { PLAYER } from './tests/e2e/helpers';
 
-const PORT = 4321; // not 4190: WebKit blocks that one
+// not 4190: WebKit blocks that one. PW_PORT is for a second run beside the first
+const PORT = Number(process.env.PW_PORT ?? 4321);
 /** Runs against the finished production build. Graphics are calculated by the processor, so everything takes longer than on a real device. */
 export default defineConfig({
   testDir: 'tests/e2e',

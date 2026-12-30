@@ -62,6 +62,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
+import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
 import { BrawlBar } from '@/components/world-fight/BrawlBar';
@@ -262,6 +263,13 @@ export function WorldScreen() {
             o.show(); challenge({ id: STREET_FOE, x: place.x, z: place.z, heading: 0, why: '', skill: o.skill }, arenaPasser(o), false, spot);
           } };
         };
+        /** The lifts to the parties on the roofs. */
+        const lift = () => {
+          const { x, y, z } = s.mover, at = liftAt(x, y, z, (px, pz) => s.ground.height(px, pz)); if (!at || s.seated || s.brawl?.active || s.cheats.fly) return null;
+          const { roof, up } = at, { foot } = roof; return { title: tr(up ? 'Mit dem Aufzug zur Party: {name}' : 'Mit dem Aufzug nach unten', { name: tr(roof.title) }), use: () => {
+            s.lift(up ? upstairs(roof) : { ...foot, y: s.ground.height(foot.x, foot.z)!, heading: roof.turn }); audio.play('teleport');
+          } };
+        };
         /** What flies high above. It comes last: there is nearly always one of them over a street. */
         const sky = () => {
           const o = s.hail(true); if (!o) return null;
@@ -285,10 +293,13 @@ export function WorldScreen() {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
             if (s.coming) return null; // it is still coming down
-            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isShut(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.rise(); setNote(s.seated ? NO_BANK : null); } };
+            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isShut(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.getOff(); setNote(s.seated && !s.leaving ? NO_BANK : null); } };
+            if (s.along) return { title: tr('Aussteigen'), use: () => { s.getOff(); setNote(null); } };
             const { rail } = s, sign = rail.aboard ? -1 : rail.sign(s.mover.x, s.mover.z);
             if (rail.aboard) return { title: tr(rail.out ? 'Doch weiterfahren' : 'Am nächsten Halt aussteigen'), use: () => { rail.out = !rail.out; } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
+            // before whoever happens to stand at its door
+            const up = test ? null : lift(); if (up) return up;
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
             if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
@@ -304,6 +315,9 @@ export function WorldScreen() {
               // until the next picture this is still offered to somebody who has just taken off
               if (cab.aboard) cab.hurry(); else { setNote(null); setAsking(true); openMap(); }
             } };
+            // whoever has asked for a fight is answered first
+            const free = test || s.brawl?.active || s.cheats.fly || !s.mover.grounded || fellows?.nearest(TALK)?.asks ? null : fellows?.lift();
+            if (free) return { title: tr('Bei {name} mitfahren', { name: free.name }), use: () => { const host = fellows?.along(free.id); if (host && s.join(host)) { audio.play('whoosh'); setNote('Du fährst mit. Umsehen geht immer, aussteigen auch.'); } } };
             const o = fellows?.nearest(TALK), helper = r || o ? null : life?.robots.nearest(x, z, HELPER);
             if (helper) return life!.robots.lead?.who === helper ? { title: tr('Danke, ab hier allein'), use: () => { life!.robots.dismiss(); setWay(null); } }
               : { title: tr('Roboter fragen'), use: () => { life!.robots.talk(helper); covered.current = true; s.listen(false); setNote(null); setTalk({ who: helper }); } };
@@ -340,7 +354,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -362,7 +376,7 @@ export function WorldScreen() {
         s.onRail = (on) => { audio.play('land'); setNote(on ? 'Zurückbleiben, bitte. Du sitzt in der Linie U0.' : 'Ausgestiegen. Danke, dass du die U-Bahn über der Erde benutzt hast.'); };
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
-          busy: () => covered.current || !!s.seated || s.rail.aboard || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
+          busy: () => covered.current || !!s.seated || s.aboard || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
           hires: () => useSettings.getState().game.encounters && !task.current && s.view.life?.taxi.phase === 'none', job: (kind) => hire.current(kind),
           shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
             setNote(text); if (!alarm) return;
@@ -478,7 +492,7 @@ export function WorldScreen() {
   const worn = useThings((s) => s.worn);
   useEffect(() => { ready?.wear(worn); others?.wear(worn); }, [ready, others, worn]);
   const gesture = useCallback((e: Emote) => {
-    if (!ready || ready.seated || ready.rail.aboard || ready.brawl?.active) return;
+    if (!ready || ready.seated || ready.aboard || ready.brawl?.active) return;
     if (e.loud && calm(ready.mover.x, ready.mover.z)) { setNote('Hier ist ein stiller Ort. Winken geht, tanzen nicht.'); return; }
     ready.emote(e.clip, e.seconds);
   }, [ready]);
@@ -556,6 +570,7 @@ export function WorldScreen() {
   /** in front of the board of a famous place, looking at it */
   const jump = (place: string) => {
     const ring = ARENAS.find((a) => place === `arena-${a.id}`); if (ring) { travel({ x: ring.x + Math.sin(ring.yaw) * 7, z: ring.z + Math.cos(ring.yaw) * 7 }, ring.yaw + Math.PI); return; }
+    const roof = ROOFS.find((r) => place === `dach-${r.id}`); if (roof) { travel(roof.foot, roof.turn + Math.PI); return; }
     const b = BOARDS.find((e) => e.id === place)!, s = Math.sin(b.turn), c = Math.cos(b.turn);
     travel({ x: b.x + s * 1.6, z: b.z + c * 1.6 }, b.turn + Math.PI);
   };

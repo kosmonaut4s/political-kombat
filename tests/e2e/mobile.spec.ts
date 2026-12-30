@@ -484,3 +484,14 @@ test('phone held sideways: the editor of the story figure shows that there is mo
   await page.getByRole('group', { name: 'Outfit-Farbe' }).getByRole('button', { name: 'Petrol' }).click();
   await expect(page.getByRole('group', { name: 'Outfit-Farbe' }).getByRole('button', { name: 'Petrol' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('phone: the lift to a party on a roof goes up and down with the same button as everything else', async ({ page }) => {
+  test.slow();
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), high = () => page.evaluate(() => (window as unknown as { __world: { mover: { y: number } } }).__world.mover.y);
+  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+  await page.evaluate(() => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(2482.77, -211.2, -2.18));
+  await expect(use).toHaveAccessibleName(/Mit dem Aufzug zur Party/, { timeout: 60_000 }); await use.tap();
+  await expect(use).toHaveAccessibleName('Mit dem Aufzug nach unten', { timeout: 60_000 }); expect(await high()).toBeCloseTo(27.99, 1); await use.tap();
+  await expect(use).toHaveAccessibleName(/Mit dem Aufzug zur Party/, { timeout: 60_000 }); expect(await high()).toBeLessThan(5);
+  expect(errors).toEqual([]);
+});
