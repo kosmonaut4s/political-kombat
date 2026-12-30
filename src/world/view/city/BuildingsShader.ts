@@ -280,8 +280,8 @@ const FRAG = /* glsl */`
         float on = shop ? step( 0.22, own ) : mix( share, step( own, share ), one );
         if ( look == ${LOOK.glass} ) on = mix( vWall.w, gh < 0.4 ? step( own, 0.85 ) : step( own, 0.05 ), one );
         if ( look == ${LOOK.glass} && vHouse.z < 16.0 ) on = 0.8;
-        if ( door ) on = 1.15; else if ( shop ) on = max( on, 0.06 );
-        float th = hash( group + 3.0 ); vec3 colour = wnTint( shop ? fract( own * 7.0 ) : vWall.w > 1.0 ? 0.6 : th );
+        if ( door ) on = 1.15; else if ( shop ) on = has( ${QUIET} ) ? 0.1 : max( on, 0.06 ); // closed where it is to be silent
+        float th = hash( group + 3.0 ); vec3 colour = wnTint( shop ? fract( own * 7.0 ) : vWall.w > 1.0 ? 0.6 : th ); if ( shop && has( ${QUIET} ) ) colour = vec3( 1.0, 0.68, 0.36 );
         wnLit( F, W, gh, th, on, colour );
         bool shown = shop && ! has( ${QUIET} ) && shThere(); if ( shown ) { on = 1.0; colour = vec3( 1.0 ); }
         // very few change: a television, a tube that is about to go

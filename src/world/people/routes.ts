@@ -6,8 +6,8 @@ import { RIVALS } from '../fight/rivalList';
 
 /** Side of a square that is worked out at once, how many of them a chunk has along a side, and samples along one of a square: every half metre, both edges included. */
 const TILE = 25, PER = CHUNK / TILE, N = TILE * 2 + 1;
-/** Squares along a side of all that can be known, 1.6 km to every side of the origin: more than the surveyed area. */
-const WIDE = 128, HALF = WIDE / 2;
+/** Squares along a side of all that can be known, 3.2 km to every side of the origin: more than the surveyed area. */
+const WIDE = 256, HALF = WIDE / 2;
 /** Metres from which on it does not matter how far away something is. */
 const FAR = 1.5;
 /** What is lower or higher than this above the ground is in nobody's way. A square of the ground that rises by more than this from one corner to the next is a bank or a pit. */

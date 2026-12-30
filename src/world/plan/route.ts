@@ -3,7 +3,7 @@ import type { Plan } from '../city/source';
 /** The colour of a way, on the maps and on the ground. */
 export const ROUTE = '#c8ff4d';
 /** Metres within which the end of one street lies on another one, and side of the squares in which streets are looked for. */
-const JOINT = 2, CELL = 60;
+const JOINT = 2, CELL = 60, /** where nothing is that near: metres to the street that a path was drawn to but does not reach */ GAP = 8;
 /** Metres before and behind a place on the way whose directions are compared, radians from which on that is a turn, and from which on somebody goes back. */
 const ARM = 16, TURN = 0.62, BACK = 2.6;
 /** Metres to a junction within which a bend is a turn: elsewhere the street only bends. And metres between two hints. */
@@ -44,14 +44,19 @@ export class StreetNet {
   private *build(streets: Plan['streets']): Generator<void> {
     const all: { name: string; ids: number[] }[] = [], add = (x: number, z: number) => { this.next.push([]); this.z.push(z); return this.x.push(x) - 1; };
     for (const [name, lines] of Object.entries(streets)) for (const l of lines) if (l.length > 3) { const ids: number[] = []; for (let i = 0; i < l.length; i += 2) ids.push(add(l[i], l[i + 1])); all.push({ name, ids }); }
-    const own: { street: number; i: number }[] = [], cuts = new Map<number, { u: number; id: number }[]>();
+    const own: { street: number; i: number }[] = [], cuts = new Map<number, { u: number; id: number }[]>(), cut = (k: number, u: number, id: number) => { const l = cuts.get(k); if (l) l.push({ u, id }); else cuts.set(k, [{ u, id }]); }, spurs: [number, number, string][] = [];
     all.forEach(({ ids }, street) => { for (let i = 1; i < ids.length; i++) { own.push({ street, i }); this.lines.push([ids[i - 1], ids[i]]); } });
     yield* this.index(); let n = 0;
     // an end that lies on another street makes a point there
-    for (const { ids } of all) { if (++n % 64 === 0) yield; for (const id of [ids[0], ids[ids.length - 1]]) for (const k of this.around(this.x[id], this.z[id], JOINT)) {
-      const [a, b] = this.lines[k]; if (a === id || b === id) continue;
-      const [u, d] = onto(this.x[a], this.z[a], this.x[b], this.z[b], this.x[id], this.z[id]);
-      if (d < JOINT) { const l = cuts.get(k); if (l) l.push({ u, id }); else cuts.set(k, [{ u, id }]); }
+    for (let street = 0; street < all.length; street++) { if (++n % 64 === 0) yield; const { ids, name } = all[street]; for (const id of [ids[0], ids[ids.length - 1]]) {
+      const { x, z } = this; let met = false, least = GAP, k0 = -1, u0 = 0;
+      for (const k of this.around(x[id], z[id], GAP)) {
+        const [a, b] = this.lines[k]; if (a === id || b === id) continue;
+        const [u, d] = onto(x[a], z[a], x[b], z[b], x[id], z[id]);
+        if (d < JOINT) { met = true; cut(k, u, id); } else if (d < least && own[k].street !== street) { least = d; k0 = k; u0 = u; }
+      }
+      // the street itself stays straight there, a short piece leads over to it
+      if (!met && k0 >= 0) { const [a, b] = this.lines[k0], id2 = add(x[a] + (x[b] - x[a]) * u0, z[a] + (z[b] - z[a]) * u0); cut(k0, u0, id2); spurs.push([id, id2, name]); }
     } }
     yield; this.lines = [];
     own.forEach(({ street, i }, k) => {
@@ -62,6 +67,7 @@ export class StreetNet {
         this.next[a].push({ to: b, long, name }); this.next[b].push({ to: a, long, name }); this.lines.push([a, b]);
       }
     });
+    for (const [a, b, name] of spurs) { const long = Math.hypot(this.x[a] - this.x[b], this.z[a] - this.z[b]); this.next[a].push({ to: b, long, name }); this.next[b].push({ to: a, long, name }); this.lines.push([a, b]); }
     yield;
     // a path that hangs together with nothing leads nowhere
     const part = new Int32Array(this.x.length).fill(-1), size: number[] = [];

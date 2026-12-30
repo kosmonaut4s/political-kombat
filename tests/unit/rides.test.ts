@@ -64,10 +64,10 @@ describe('the tram', () => {
   });
   it('fits below every car that floats over it', () => {
     const { info, arrays } = unpack(open(list.map)), look = survey({ ...(info as Omit<Plan, 'a'>), a: arrays }); let r = look.next(); while (!r.done) r = look.next();
-    avoid(r.value, []); const traffic = new Traffic(r.value, 540, 7), pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }, line = along(tram.line).filter((_, i) => i % 4 === 0), at = (x: number, z: number) => ground.height(x, z) ?? 0; let met = 0, least = Infinity;
+    avoid(r.value, []); const traffic = new Traffic(r.value, 900, 7), pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }, line = along(tram.line).filter((_, i) => i % 4 === 0), at = (x: number, z: number) => ground.height(x, z) ?? 0; let met = 0, least = Infinity;
     for (let i = 0; i < 3000; i++) {
       traffic.step(1 / 20, i / 20); if (i % 5) continue;
-      for (let c = 0; c < 540; c++) { const s: [number, number] = [0, 0]; if (!traffic.spot(c, s) || s[0] < 1600 || s[0] > 2150 || s[1] > -50) continue; const near = line.find((l) => Math.hypot(l.x - s[0], l.z - s[1]) < 4); if (!near) continue; traffic.pose(c, at, 0.25, pose); met++; const m = MODELS[traffic.kind[c]]; least = Math.min(least, pose.y - 0.1 - Math.abs(Math.sin(pose.pitch)) * m.long / 2 - Math.max(at(near.x, near.z), at(pose.x, pose.z))); }
+      for (let c = 0; c < 900; c++) { const s: [number, number] = [0, 0]; if (!traffic.spot(c, s) || s[0] < 1600 || s[0] > 2150 || s[1] > -50) continue; const near = line.find((l) => Math.hypot(l.x - s[0], l.z - s[1]) < 4); if (!near) continue; traffic.pose(c, at, 0.25, pose); met++; const m = MODELS[traffic.kind[c]]; least = Math.min(least, pose.y - 0.1 - Math.abs(Math.sin(pose.pitch)) * m.long / 2 - Math.max(at(near.x, near.z), at(pose.x, pose.z))); }
     }
     expect(met).toBeGreaterThan(200); expect(least).toBeGreaterThan(TRAM.high);
   }, 60_000);

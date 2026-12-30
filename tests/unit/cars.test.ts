@@ -64,17 +64,17 @@ describe('the lanes of the cars', () => {
 
 describe('the traffic', () => {
   it('is the same for whoever comes later and catches up', () => {
-    const run = (n: number) => { const t = new Traffic(roads, 540, 9); for (let i = 0; i < lights.length; i += 2) t.light(lights[i], lights[i + 1]); for (let i = 0; i < n; i++) t.step(1 / 20, i / 20); return t; }, a = run(6000), b = run(6000);
+    const run = (n: number) => { const t = new Traffic(roads, 900, 9); for (let i = 0; i < lights.length; i += 2) t.light(lights[i], lights[i + 1]); for (let i = 0; i < n; i++) t.step(1 / 20, i / 20); return t; }, a = run(6000), b = run(6000);
     expect(b.at).toEqual(a.at); expect(b.track).toEqual(a.track); expect(b.speed).toEqual(a.speed);
   });
   it('flows for minutes: nobody touches anybody, waits for ever or drives too fast, and buses only go where they fit', () => {
-    const traffic = new Traffic(roads, 540), pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }), at = Array.from({ length: 540 }, pose);
+    const traffic = new Traffic(roads, 900), pose = (): Pose => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, there: 0, brake: 0, turn: 0 }), at = Array.from({ length: 900 }, pose);
     for (let i = 0; i < lights.length; i += 2) traffic.light(lights[i], lights[i + 1]);
     let touched = 0, looked = 0, moved = 0;
     for (let s = 0; s < 240 * 30; s++) {
       traffic.step(1 / 30, s / 30); if (s % 60) continue;
       const near = new Map<number, number[]>();
-      for (let c = 0; c < 540; c++) {
+      for (let c = 0; c < 900; c++) {
         if (traffic.track[c] < 0) continue;
         const p = at[c]; traffic.pose(c, () => 0, 2, p); looked++; moved += traffic.speed[c]; expect(traffic.speed[c]).toBeLessThan(17);
         // higher than anybody jumps, whatever it does up there

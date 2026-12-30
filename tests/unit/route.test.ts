@@ -27,6 +27,11 @@ describe('the way over the streets', () => {
     expect(at(0)).toEqual([10, -20]); expect(at(r.from)).toEqual([10, 0]); expect(at(r.to)).toEqual([100, 190]); expect(r.ends[r.to]).toBeCloseTo(r.length - 30);
     const island = small().route(10, 0, 510, 500); expect(island.p.slice(-4)).toEqual([100, 200, 510, 500]);
   });
+  it('takes a path that ends a few metres beside the street as one that leads there, and the street stays straight', () => {
+    const net = new StreetNet({ Lang: [[0, 0, 200, 0]], Weg: [[100, 5, 100, 80]] });
+    expect(net.route(10, 0, 100, 60).length).toBeCloseTo(150, 0); expect(net.route(10, 0, 190, 0).length).toBeCloseTo(180, 5);
+  });
+  it('drives from the palace over the street and not through its park', () => { const r = new StreetNet(plan.streets).route(-1720, 268, 300, 283); expect(r.length).toBeLessThan(2500); });
   it('does not change to a street that only passes over it', () => { expect(small().route(50, -49, 10, 0).p.slice(0, 2)).toEqual([50, -49]); expect(small().route(10, 0, 50, 40).p).not.toContain(-50); });
   it('goes straight on where that is shorter, along one street, and without any streets', () => {
     expect(small().route(20, 60, 24, 60).p).toEqual([20, 60, 24, 60]);

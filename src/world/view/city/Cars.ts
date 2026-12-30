@@ -18,7 +18,7 @@ import { KIND, MODELS, type Pose, Traffic } from './CarsTraffic';
 import type { Frame, Layer, Shared } from './shared';
 
 /** Cars in the whole city, and how many of them are drawn at most and how far away, in metres. Within sight are 20 at the lowest level and about 100 at a high one. */
-const COUNT = 540, MOST: Readonly<Record<QualityId, number>> = { LOW: 24, MEDIUM: 56, HIGH: 120, ULTRA: 180 }, REACH: Readonly<Record<QualityId, number>> = { LOW: 170, MEDIUM: 245, HIGH: 365, ULTRA: 500 };
+const COUNT = 900, MOST: Readonly<Record<QualityId, number>> = { LOW: 24, MEDIUM: 56, HIGH: 120, ULTRA: 180 }, REACH: Readonly<Record<QualityId, number>> = { LOW: 170, MEDIUM: 245, HIGH: 365, ULTRA: 500 };
 /** Metres up to which a car is drawn with all its triangles, and how many at most. */
 const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32, /** taxis of players, and cars that they drive or have left */ CABS = 64;
 /** Metres up to which a car shows in the mirror of the road and lights it up; numbers for each car; seconds in which one comes and goes; milliseconds of a picture that looking for the roads may take. */
