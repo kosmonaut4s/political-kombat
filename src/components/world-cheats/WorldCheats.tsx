@@ -9,14 +9,45 @@ import { useEnergy } from '@/store/energy';
 import { useProgress } from '@/store/progress';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
+import { ARENAS } from '@/world/city/arenas';
+import { NEW_PLACES, type NewPlace } from '@/world/city/news';
 import { BOARDS } from '@/world/city/places';
 
 const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter'], ['job', 'Auftraggeber']] as const;
 const TEMPO = [[1, '1×'], [3, '3×'], [10, '10×']] as const;
+export const WORLD_TABS = [['world', 'Welt'], ['places', 'Orte'], ['people', 'Gegner'], ['mail', 'Postfach']] as const;
+const hidden = (p: NewPlace) => p.id.startsWith('geheim-');
 
-/** The section of the open world in the admin panel. What is not given is not offered. */
-export function WorldCheats({ onJump, onCall, onClear, onMeet, onVisit }: { /** to an idea of a player */ onVisit?(to: Visit): void; /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void; /** to the board of a famous place */ onJump?(place: string): void; onCall?(fighter: string): void; onClear?(): void }) {
-  const [mail, setMail] = useState(false), t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
+interface Props {
+  tab: string;
+  /** to a place that is new or hidden */ onGo?(to: NewPlace): void;
+  /** to where the last jump began */ onBack?: (() => void) | null;
+  /** to an idea of a player */ onVisit?(to: Visit): void;
+  /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void;
+  /** to the board of a famous place, or to an arena */ onJump?(place: string): void;
+  onCall?(fighter: string): void; onClear?(): void;
+}
+/** The sections of the open world in the admin panel. What is not given is not offered. */
+export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit }: Props) {
+  const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
+  if (tab === 'mail') return onVisit ? <IdeaBox onVisit={onVisit} /> : null;
+  if (tab === 'people') return <>
+    {onCall && <><h3 className="label">{t('Gegner herbeirufen')}</h3><div className="seg">{ROSTER.map((c) => <button key={c.id} type="button" data-call={c.id} onClick={() => onCall(c.id)}>{hudName(c, fictional)}</button>)}{onClear && <button type="button" onClick={onClear}>{t('Gegner wegschicken')}</button>}</div></>}
+    {onMeet && <><h3 className="label">{t('Passanten schicken')}</h3><div className="seg">{MEET.map(([as, name]) => <button key={as} type="button" data-meet={as} onClick={() => onMeet(as)}>{t(name)}</button>)}</div></>}
+  </>;
+  if (tab === 'places') {
+    const groups: [title: string, all: { id: string; name: string; go(): void }[]][] = [
+      ['Berühmte Orte', onJump ? BOARDS.map((b) => ({ id: b.id, name: b.id === 'memorial' ? 'Holocaust-Mahnmal' : b.title, go: () => onJump(b.id) })) : []],
+      ['Arenen', onJump ? ARENAS.map((a) => ({ id: `arena-${a.id}`, name: a.title, go: () => onJump(`arena-${a.id}`) })) : []],
+      ['Neu in diesem Update', onGo ? NEW_PLACES.filter((p) => !hidden(p)).map((p) => ({ id: `neu-${p.id}`, name: p.title, go: () => onGo(p) })) : []],
+      ['Geheimnisse', onGo ? NEW_PLACES.filter(hidden).map((p) => ({ id: p.id, name: p.title, go: () => onGo(p) })) : []],
+    ], wanted = find.trim().toLowerCase(), found = groups.map(([title, all]) => [title, all.filter((p) => t(p.name).toLowerCase().includes(wanted))] as const).filter(([, all]) => all.length);
+    return <>
+      <div className="cheats-line"><input className="cheats-find" type="search" value={find} placeholder={t('Ort suchen …')} aria-label={t('Ort suchen …')} onChange={(e) => setFind(e.target.value)} />{onBack && <div className="seg"><button type="button" onClick={onBack} data-testid="cheats-back">{t('Zurück zum letzten Ort')}</button></div>}</div>
+      {!found.length && <p className="text-mute" role="status">{t('Kein Ort mit diesem Namen.')}</p>}
+      {found.map(([title, all]) => <div key={title}><h3 className="label">{t(title)}</h3><div className="seg">{all.map((p) => <button key={p.id} type="button" data-jump={p.id} onClick={p.go}>{t(p.name)}</button>)}</div></div>)}
+    </>;
+  }
   return <>
     <h3 className="label">{t('Welt')}</h3>
     <div className="cheats-line" data-testid="world-cheats">
@@ -26,9 +57,5 @@ export function WorldCheats({ onJump, onCall, onClear, onMeet, onVisit }: { /** 
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
     {/* Berlin opens with the end of the story. Whoever sets it back also gets the film of the arrival again, so that the whole way into the city can be tried once more. */}
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>
-    {onVisit && <details onToggle={(e) => setMail(e.currentTarget.open)}><summary className="label cursor-pointer py-2">{t('Postfach: Ideen der Spieler')}</summary>{mail && <IdeaBox onVisit={onVisit} />}</details>}
-    {onJump && <><h3 className="label">{t('Hinspringen')}</h3><div className="seg">{BOARDS.map((b) => <button key={b.id} type="button" data-jump={b.id} onClick={() => onJump(b.id)}>{t(b.id === 'memorial' ? 'Holocaust-Mahnmal' : b.title)}</button>)}</div></>}
-    {onCall && <><h3 className="label">{t('Gegner herbeirufen')}</h3><div className="seg">{ROSTER.map((c) => <button key={c.id} type="button" data-call={c.id} onClick={() => onCall(c.id)}>{hudName(c, fictional)}</button>)}{onClear && <button type="button" onClick={onClear}>{t('Gegner wegschicken')}</button>}</div></>}
-    {onMeet && <><h3 className="label">{t('Passanten schicken')}</h3><div className="seg">{MEET.map(([as, name]) => <button key={as} type="button" data-meet={as} onClick={() => onMeet(as)}>{t(name)}</button>)}</div></>}
   </>;
 }

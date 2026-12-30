@@ -66,6 +66,6 @@ test('Berlin: somebody near is reported and hidden, and the admin sees it', asyn
   await page.keyboard.press('KeyN'); await tab(page, 'account'); await expect(page.getByTestId('hidden')).toContainText('Carla'); await page.getByTestId('hidden').getByRole('button').click(); await expect(page.getByTestId('hidden')).not.toContainText('Carla');
   leave();
   await page.goto('./#/admin'); await page.locator('#admin-pw').fill(PASSWORD); await page.locator('#admin-pw').press('Enter');
-  await expect(page.getByTestId('report-item')).toContainText('Betrifft Carla, gemeldet von Anna'); await page.getByTestId('report-item').getByRole('button', { name: 'Konto ansehen' }).click(); await expect(page.getByTestId('admin-account')).toContainText('3100 Credits');
+  await page.getByTestId('admin-tab-reports').click(); await expect(page.getByTestId('report-item')).toContainText('Betrifft Carla, gemeldet von Anna'); await page.getByTestId('report-item').getByRole('button', { name: 'Konto ansehen' }).click(); await expect(page.getByTestId('admin-account')).toContainText('3100 Credits');
   await page.getByTestId('check-ledger').click(); await expect(page.getByTestId('reports')).toContainText('Das Kassenbuch stimmt.'); expect(errors).toEqual([]);
 });

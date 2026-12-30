@@ -85,14 +85,17 @@ test('Berlin: the admin flies, jumps to a famous place and has somebody come, an
   await expect.poll(above, { timeout: 60_000 * SLOW }).toBeLessThan(0.1);
   await page.keyboard.up('KeyC');
 
-  await button.click();
+  await button.click(); await panel.getByTestId('cheats-tab-places').click();
+  // whoever writes does not walk, and every letter arrives
+  await panel.getByRole('searchbox').pressSequentially('reichstagsgeb'); await expect(panel.getByRole('searchbox')).toHaveValue('reichstagsgeb'); await expect(panel.locator('[data-jump=gate]')).toHaveCount(0);
   await panel.locator('[data-jump=reichstag]').click();
   await expect.poll(async () => { const { x, z } = await world(page); return Math.hypot(x + 262, z - 58); }, { timeout: 60_000 * SLOW }).toBeLessThan(4);
-  await panel.getByRole('button', { name: 'Alles aus' }).click();
+  await expect(panel.getByTestId('cheats-back')).toBeVisible();
+  await panel.getByRole('button', { name: 'Alles aus' }).click(); await panel.getByTestId('cheats-tab-world').click();
   await expect(panel.getByRole('button', { name: 'Fliegen' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('world-use')).toHaveText(/Reichstagsgebäude ansehen/);
 
-  await panel.locator('[data-call=gysi]').click();
+  await panel.getByTestId('cheats-tab-people').click(); await panel.locator('[data-call=gysi]').click();
   await expect(page.getByTestId('challenge')).toContainText('Gregor Gysi', { timeout: 60_000 * SLOW });
   await page.getByTestId('challenge-fight').click();
   await streetLive(page);
@@ -115,7 +118,7 @@ test('Berlin: the admin flies, jumps to a famous place and has somebody come, an
 
   // the story is set back and finished from the panel, to try how Berlin opens; set back, the film of the arrival comes again as well
   const kept = () => page.evaluate(() => [JSON.parse(localStorage.getItem('political-kombat/progress/1')!).story, JSON.parse(localStorage.getItem('political-kombat/scenes/1')!).arrived]);
-  await button.click();
+  await button.click(); await panel.getByTestId('cheats-tab-world').click();
   await panel.getByRole('button', { name: 'Story zurücksetzen' }).click();
   await expect.poll(kept).toEqual([0, false]);
   await panel.getByRole('button', { name: 'Story abschließen' }).click();
@@ -175,4 +178,16 @@ test('Berlin: the admin finds what is new on the large map and goes there', asyn
   await page.getByTestId('map-news').getByRole('button', { name: 'Hinspringen' }).click();
   await expect.poll(async () => { const { x, z } = await world(page); return Math.hypot(x - 1985, z + 60); }, { timeout: 60_000 * SLOW }).toBeLessThan(4);
   await expect(map).toBeHidden(); expect(errors).toEqual([]);
+});
+
+test('Berlin: the wheel of the mouse frees the pointer without opening the menu, and catches it again', async ({ page }) => {
+  test.slow(); await login(page);
+  const errors = await open(page, {}, BERLIN), caught = () => page.evaluate(() => !!document.pointerLockElement); await worldLive(page);
+  await page.mouse.move(640, 300); await page.mouse.click(640, 300); await expect.poll(caught).toBe(true);
+  await page.mouse.click(640, 300, { button: 'middle' }); await expect.poll(caught).toBe(false);
+  await expect(page.getByText('Maus frei.')).toBeVisible(); await expect(page.getByTestId('world-leave')).toHaveCount(0);
+  await page.getByTestId('cheats-open').click(); await expect(page.getByTestId('cheats')).toBeVisible(); await page.keyboard.press('Escape');
+  // a browser keeps the pointer for a moment before it may be caught again
+  await expect(async () => { await page.mouse.click(640, 300, { button: 'middle' }); await page.waitForTimeout(300); expect(await caught()).toBe(true); }).toPass({ timeout: 20_000 * SLOW });
+  expect(errors).toEqual([]);
 });

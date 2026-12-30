@@ -70,6 +70,16 @@ describe('input in the open world', () => {
     pads = [pad('standard', [0, 0, 0, 0], [1])]; input.mute(false); expect(Math.abs(input.poll(0.1).yaw)).toBe(0); expect(asked).not.toHaveBeenCalled(); expect(input.intent().ahead).toBe(0);
     key('keydown', 'KeyW'); expect(input.intent().ahead).toBe(1);
   });
+  it('gives the pointer of the mouse free with the wheel and catches it again', () => {
+    const doc = document as unknown as { pointerLockElement: unknown; exitPointerLock(): void }; doc.exitPointerLock = () => { doc.pointerLockElement = null; };
+    const wheel = () => send(area, 'pointerdown', { button: 1, pointerType: 'mouse' }), ask = vi.spyOn(area, 'requestPointerLock');
+    doc.pointerLockElement = area; wheel(); expect([doc.pointerLockElement, input.freed]).toEqual([null, true]);
+    wheel(); expect(ask).toHaveBeenCalledOnce(); expect(input.freed).toBe(false); expect(send(area, 'mousedown', { button: 1 }).defaultPrevented).toBe(true);
+  });
+  it('leaves the letters to a field somebody writes in', () => {
+    const e = Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyW', key: 'w' }); Object.defineProperty(e, 'target', { value: { closest: () => ({}) } }); page.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false); expect(input.intent().ahead).toBe(0);
+  });
   it('is gone when it is put away', () => { input.dispose(); expect(key('keydown', 'KeyW').defaultPrevented).toBe(false); expect(input.intent().ahead).toBe(0); });
 });
 

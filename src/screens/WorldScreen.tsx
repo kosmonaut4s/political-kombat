@@ -20,7 +20,7 @@ import { MiniMap } from '@/components/world/MiniMap';
 import { WorldMap } from '@/components/world/WorldMap';
 import type { Visit } from '@/components/world-places/IdeaBox';
 import { PlaceCard } from '@/components/world-places/PlaceCard';
-import { WorldCheats } from '@/components/world-cheats/WorldCheats';
+import { WORLD_TABS, WorldCheats } from '@/components/world-cheats/WorldCheats';
 import { EnergyChip } from '@/components/world-guide/EnergyChip';
 import { NaviChip, useNavi } from '@/components/world-guide/NaviChip';
 import { FileCard, GuideCard, JobChip, type Way, WayChip } from '@/components/world-guide/GuideCard';
@@ -101,7 +101,7 @@ import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
-  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['F / Klick', 'Schlagen'], ['J K U I', 'Kombos'], ['L', 'Blocken'], ['V', 'Perspektive'], ['M', 'Karte'], ['B', 'Ort bewerten'], ['N', 'Bürgeramt'], ['X', 'Spieler melden'], ['Esc', 'Menü']],
+  keyboard: [['W A S D', 'Gehen'], ['Maus', 'Umsehen'], ['Mausrad drücken', 'Mauszeiger frei'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['F / Klick', 'Schlagen'], ['J K U I', 'Kombos'], ['L', 'Blocken'], ['V', 'Perspektive'], ['M', 'Karte'], ['B', 'Ort bewerten'], ['N', 'Bürgeramt'], ['X', 'Spieler melden'], ['Esc', 'Menü']],
   gamepad: [['L', 'Gehen'], ['R', 'Umsehen'], ['RT', 'Rennen'], ['A / ✕', 'Springen'], ['B / ○', 'Schlagen'], ['X Y A B', 'Kombos'], ['RT', 'Blocken'], ['Y / △', 'Perspektive'], ['View / Share', 'Karte'], ['Start', 'Menü']],
 } as const;
 /** what the buttons of a fight are called */
@@ -528,12 +528,15 @@ export function WorldScreen() {
   // the browser keeps the Escape that lets a caught mouse go, so that is what opens the menu
   useEffect(() => {
     let caught = !!document.pointerLockElement;
-    const change = () => { const had = caught; caught = !!document.pointerLockElement; if (had && !caught && document.hasFocus() && !covered.current && !useCheats.getState().open) openMenu(); };
+    const change = () => { const had = caught; caught = !!document.pointerLockElement; if (!caught && ready?.mouseFree) { setNote('Maus frei. Mausrad drücken oder in die Stadt klicken, und es geht weiter.'); return; } if (had && !caught && document.hasFocus() && !covered.current && !useCheats.getState().open) openMenu(); };
     document.addEventListener('pointerlockchange', change); return () => document.removeEventListener('pointerlockchange', change);
-  }, [openMenu]);
+  }, [openMenu, ready]);
   // a mouse that is caught cannot reach the panel
   useEffect(() => { if (panel && document.pointerLockElement) document.exitPointerLock(); }, [panel]);
+  /** where the admin was before the last jump */
+  const [before, setBefore] = useState<{ x: number; z: number; heading: number } | null>(null);
   const travel = (to: { x: number; z: number }, heading: number, then?: () => void) => {
+    if (ready) { const { x, z, heading: was } = ready.mover; setBefore({ x, z, heading: was }); }
     setNote('Der Ort wird geladen.');
     void ready?.jumpTo(to.x, to.z, heading).then((there) => { setNote(null); if (there) { closeMap(); then?.(); } }, () => setNote('Der Ort ließ sich nicht laden.'));
   };
@@ -595,7 +598,7 @@ export function WorldScreen() {
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
-      {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel><WorldCheats {...(!test && { onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} /></CheatPanel>}
+      {ready && admin && !open && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel tabs={test ? WORLD_TABS.slice(0, 1) : WORLD_TABS}>{(tab) => <WorldCheats tab={tab} {...(!test && { onGo: (to) => travel(to, to.heading), onBack: before && (() => travel(before, before.heading)), onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} />}</CheatPanel>}
       {ready && open && <WorldMap atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} navi={navi} task={target} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} />}
