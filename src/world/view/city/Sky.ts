@@ -1,7 +1,9 @@
-import { Color, Group, Vector3 } from 'three';
+import { Color, Group, Matrix4, Vector3 } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import { beams } from '@/game/arenas/kitCity';
 import { useSettings } from '@/store/settings';
+import type { SkyRide } from '../../play/seat';
+import type { Offer } from './CarsTaken';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 import { skyCity } from './SkyCity';
 import { dome } from './SkyDome';
@@ -19,6 +21,8 @@ const SEARCH: readonly (readonly [number, number, number, string, number])[] = [
   [-654, 37, -144, '#ffa04a', 0.18], [-240, 74, 965, '#9a6bff', 0.22], [-2620, 4, 1290, '#8ff0ff', 0.13], [420, 4, -1540, '#ff8ad8', 0.13], [180, 4, 2840, '#a4b8ff', 0.13], [-2600, 4, -440, '#c79bff', 0.13], [2740, 4, 720, '#ffb48a', 0.13],
 ];
 
+/** Metres around the airship, on the ground, within which it takes somebody up. */
+const BELOW = 110, RAY = new Color('#7fe8ff');
 /** The sky over the city, the rest of the city below it, and what falls or flies there. */
 export class Sky implements Layer {
   private readonly d = new Disposer();
@@ -27,12 +31,13 @@ export class Sky implements Layer {
   private readonly colors = SEARCH.map(([, , , c]) => new Color(c));
   private readonly dir = new Vector3();
   private readonly off;
-  private readonly calm;
+  private readonly calm; private readonly beam; private readonly turn = new Matrix4(); private readonly lies = new Matrix4();
 
   constructor(s: Shared) {
     const { d, root } = this, { uniforms } = s, city = skyCity(d, uniforms);
     this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, s, city.beacons); this.ship = new SkyShip(d, uniforms); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
-    root.add(this.dome.mesh, city.mesh, woods(d), this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, ...this.rain.meshes);
+    this.beam = beams(d, 1, 1, 1, 0.35); this.beam.mesh.visible = false;
+    root.add(this.dome.mesh, city.mesh, woods(d), this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, this.beam.mesh, ...this.rain.meshes);
     this.calm = uniforms.uCalm; root.userData.layer = true; s.world.add(root);
     this.off = [this.search.mesh, this.traffic.bodies, ...this.rain.meshes];
   }
@@ -49,7 +54,21 @@ export class Sky implements Layer {
       const t = f.time * (0.07 + i * 0.006) + i * 2.1, lean = 0.5 + 0.3 * Math.sin(t * 1.3), turn = i * 1.7 + Math.sin(t) * 1.3, [x, y, z, , power] = SEARCH[i];
       search.aim(i, [x, y, z], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], power * (1 - calm.value));
     }
-    search.commit(); this.dome.update(f.time); this.rain.update(f); this.traffic.update(f); this.ship.update(f.time);
+    search.commit(); this.dome.update(f.time); this.rain.update(f); this.traffic.update(f); this.ship.update(f.time, this.taken); this.ray();
+  }
+
+  get taken() { return this.traffic.taken; }
+  /** What somebody there could get into: a hover car or a drone, or the airship when it is above them. */
+  nearest(x: number, z: number): Offer<SkyRide> | null {
+    const o = this.traffic.nearest(x, z), { x: sx, y, z: sz, yaw } = this.ship.now; if (o || this.taken.gone(-1) || Math.hypot(sx - x, sz - z) > BELOW) return o;
+    return { kind: 'sky-ship', car: 0, x: sx, y, z: sz, yaw, pitch: 0, bank: 0, solid: 1, brake: 0, turn: 0, burn: 0, flies: true };
+  }
+  /** The light of the one that comes, down to where it lands or to whom it takes up. */
+  private ray() {
+    const { own } = this.taken, b = own?.beam, { beam: { mesh }, beam } = this; mesh.visible = !!b; if (!own || !b) return;
+    const from = own.y + 0.2, long = Math.max(0.1, Math.hypot(own.x - b.x, from - b.y, own.z - b.z)), wide = own.kind === 'sky-ship' ? 5 : 2; mesh.position.set(own.x, from, own.z);
+    // it leans to where it lands; a little longer than the way, for its light fades towards the end
+    beam.aim(0, [0, 0, 0], this.dir.set(b.x - own.x, b.y - from, b.z - own.z).normalize(), RAY, 0.9 * (1 - this.calm.value)); this.turn.makeScale(wide, long * 1.3, wide); mesh.getMatrixAt(0, this.lies); mesh.setMatrixAt(0, this.lies.multiply(this.turn)); beam.commit();
   }
 
   /** The mirror on the streets does without what is too small or too faint to be seen in it. */

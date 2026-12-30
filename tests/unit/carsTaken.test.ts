@@ -16,7 +16,7 @@ describe('cars out of the traffic', () => {
   });
   it('are told to the others, with their colours', () => {
     for (const [kind, car] of [['car-taxi', 0], ['car-stage', 539], ['car-racer', 377]] as const) expect(rideOf(rideNumber(kind, car))).toEqual({ ride: kind, car });
-    expect(rideOf(rideNumber('moto'))).toEqual({ ride: 'moto' }); expect(rideOf(25).ride).toBeNull(); expect(rideOf(undefined).ride).toBeNull();
+    expect(rideOf(rideNumber('moto'))).toEqual({ ride: 'moto' }); expect(rideOf(26).ride).toBeNull(); expect(rideOf(undefined).ride).toBeNull();
     expect(JSON.stringify(kerbMessage({ do: 'take', kind: 'car-racer', x: 377, z: 4 }))).toContain('[12,377,4]');
     const m = readCity('{"t":"kerb","all":[[12,377,4,30,0,40,2],[1,2,3]]}'), t = new Taken(() => {}); if (m?.t !== 'kerb') throw new Error('not read');
     t.moved(m.all); expect([...t.parked()]).toHaveLength(1); expect(t.has(377, 4)).toBe(true);

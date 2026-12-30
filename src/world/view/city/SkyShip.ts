@@ -4,6 +4,7 @@ import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { merged, plate } from '@/game/arenas/kitCity';
 import type { QualityProfile } from '@/game/rendering/quality';
 import type { Shared } from './shared';
+import type { Flown, SkyTaken } from './SkyTaken';
 
 /** One line each, at most so long that it fits into a row of the picture. */
 const NEWS = [
@@ -18,10 +19,13 @@ const NEWS = [
 ];
 const LONG = 96, THICK = 12.5, ROW = 64;
 /** The round it flies high over the park: middle, half of its width and length, height, and radians per second. It stays more than 400 metres away from the memorial and is dark for whoever stands there; whoever starts before the gate sees it pass the moon. */
-const ROUND = { x: -800, z: 380, rx: 160, rz: 360, y: 276, turn: 0.03 }, LARGE = 1.5;
+const ROUND = { x: -800, z: 380, rx: 160, rz: 360, y: 276, turn: 0.03 }, LARGE = 1.5, /** from its middle down to the cabin */ DEEP = 23.7;
 
 /** An airship with news from the administration on both sides. */
 export class SkyShip {
+  /** where it is on its round: the lowest point of its cabin */
+  private readonly round = (time: number): Flown => { const { x, z, rx, rz, y, turn } = ROUND, a = time * turn + 0.45, c = Math.cos(a), s = Math.sin(a); return { kind: 'sky-ship', n: 0, x: x + c * rx, y: y + Math.sin(time * 0.11) * 3 - DEEP, z: z + s * rz, yaw: Math.atan2(-s * rx, c * rz), pitch: 0, bank: 0, burn: 0 }; };
+  now: Flown = this.round(0);
   readonly mesh: Mesh;
 
   constructor(d: Disposer, { uTime, uCalm, uHaze }: Shared['uniforms']) {
@@ -70,8 +74,7 @@ export class SkyShip {
   }
   /** Level of the picture: the letters are the same everywhere, only how sharp they are from the side changes. */
   quality(q: QualityProfile) { const m = this.mesh.material as ShaderMaterial, t = m.uniforms.uNews.value as { anisotropy: number; needsUpdate: boolean }; if (t.anisotropy !== q.anisotropy) { t.anisotropy = q.anisotropy; t.needsUpdate = true; } }
-  update(time: number) {
-    const { x, z, rx, rz, y, turn } = ROUND, a = time * turn + 0.45, c = Math.cos(a), s = Math.sin(a);
-    this.mesh.position.set(x + c * rx, y + Math.sin(time * 0.11) * 3, z + s * rz); this.mesh.rotation.y = Math.atan2(-c * rz, -s * rx);
+  update(time: number, taken: SkyTaken) {
+    const { x, y, z, yaw, pitch, bank } = this.now = taken.ship(time, this.round); this.mesh.position.set(x, y + DEEP, z); this.mesh.rotation.order = 'YXZ'; this.mesh.rotation.set(-bank, yaw - Math.PI / 2, pitch);
   }
 }

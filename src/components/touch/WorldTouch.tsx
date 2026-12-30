@@ -37,7 +37,7 @@ export function WorldTouch({ world, flies, act }: { world: WorldSession; flies: 
       {(!fights || flies) && button('view', 'Perspektive', 'view', () => world.give('view'))}
       {flies ? <>{button('sink', 'Sinken', 'run', (e) => world.climb(-1, e.pointerId))}{button('up', 'Steigen', 'jump', (e) => world.climb(1, e.pointerId))}</> : drives ? button('jump', 'Handbremse, Drift', 'jump', (e) => world.climb(1, e.pointerId)) : !fights && button('jump', 'Springen', 'jump', () => world.give('jump'))}
       {!flies && !fights && !drives && world.brawl && button('strike', 'Schlagen', 'strike', () => world.give('strike'))}
-      <button ref={run} type="button" className="tact" hidden={flies || fights} data-glyph="run" style={at(PLACE.run)} aria-label={t(drives ? 'Turbo' : 'Rennen')} aria-pressed="false" onPointerDown={() => world.hurry()}><Glyph id="run" /></button>
+      <button ref={run} type="button" className="tact" hidden={(flies && !drives) || fights} data-glyph="run" style={at(PLACE[flies && drives ? 'strike' : 'run'])} aria-label={t(drives ? 'Turbo' : 'Rennen')} aria-pressed="false" onPointerDown={() => world.hurry()}><Glyph id="run" /></button>
       <div className="contents" aria-live="polite">
         {act && !fights && <button type="button" className="tact" data-glyph="act" style={at(PLACE.act)} data-testid="world-use" onClick={act.onClick} onPointerDown={act.onPointerDown}><Glyph id={act.fight ? 'hp' : 'view'} /><span className="tact-says label">{act.says}</span></button>}
       </div>

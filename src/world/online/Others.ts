@@ -19,7 +19,7 @@ import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
 import { Bearing, DRIVES } from '../play/drive';
-import { type Cab, isCar, isHull, isShut, type Lent } from '../play/seat';
+import { type Cab, isCar, isHull, isShut, isSky, type Lent } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
@@ -69,7 +69,7 @@ export class Others implements Extra {
   mine: () => Riding = () => null;
   /** which car of the traffic that is */
   car: () => number = () => 0;
-  view: Pick<View, 'fx' | 'props' | 'cars' | 'rides' | 'people' | 'life' | 'stage'> | null = null;
+  view: Pick<View, 'fx' | 'props' | 'cars' | 'rides' | 'sky' | 'people' | 'life' | 'stage'> | null = null;
   /** what the body of the player does in a fight in the street */
   act: () => Play | null = () => null;
   /** a fighter of the city is in a fight of somebody else, or is back */
@@ -78,7 +78,7 @@ export class Others implements Extra {
   get tells(): boolean { return this.acts; }
   private acts = false; private did: Play | null = null; private rounds = 0; private staged: Bout | null = null;
   /** the server knows of boats and trams; an older one would show somebody on foot in the river, and closes the line for what it does not know */
-  private hulls = false; /** somebody else was faster at a boat or a tram */ onRefused: (() => void) | null = null;
+  private hulls = false; /** in this city it has not been said yet what the player drives */ private fresh = true; private shard: string | undefined; /** somebody else was faster at a boat or a tram */ onRefused: (() => void) | null = null;
   /** the own number, once the server has said that it passes on the people in the streets */
   private self = 0; private street = 0; private beasts = 0;
   /** The time of the server in milliseconds, whenever it is heard; null without one. */
@@ -132,7 +132,7 @@ export class Others implements Extra {
     if (m.t === 'act') { const o = this.all.get(m.from); if (o) { o.acts.push({ t: performance.now(), act: m.act }); if (o.acts.length > 40) o.acts.shift(); } return; }
     if (m.t === 'bout') { const o = this.all.get(m.from); if (o) this.bout(o, m.now); return; }
     if (m.t === 'kerb') { this.view?.props?.moved(m.all); this.view?.cars?.taken.moved(m.all); return; }
-    if (m.t === 'hulls') { this.view?.rides?.moved(m.all); if (m.no) this.onRefused?.(); return; }
+    if (m.t === 'hulls') { this.view?.rides?.moved(m.all); this.view?.sky?.taken.moved(m.all); if (m.no) this.onRefused?.(); return; }
     if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
     if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
@@ -142,7 +142,7 @@ export class Others implements Extra {
     if (m.t === 'mission') { this.onMission?.(m); return; }
     this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; if (m.now !== undefined) this.onTime?.(m.now);
     if (this.self && this.view?.props) { this.view.props.onMove = (what) => this.link?.send(kerbMessage(what)); if (this.view.cars) this.view.cars.taken.onMove = this.view.props.onMove; }
-    this.hulls = !!m.hulls; if (this.view?.rides) this.view.rides.onMove = this.hulls ? (b) => this.link?.send(hullMessage(b)) : null;
+    if (!this.hulls || m.shard !== this.shard) this.fresh = true; this.shard = m.shard; this.hulls = !!m.hulls; if (this.view?.rides) this.view.rides.onMove = this.hulls ? (b) => this.link?.send(hullMessage(b)) : null; if (this.view?.sky) this.view.sky.taken.onMove = this.view.rides?.onMove ?? null;
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
@@ -156,15 +156,15 @@ export class Others implements Extra {
     this.told = ''; this.onCount?.(m.people.length, m.shard);
   }
   private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
-  private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.cars) this.view.cars.taken.onMove = null; if (this.view?.rides) this.view.rides.onMove = null; this.hulls = false; if (this.view?.life) this.view.life.others = []; }
+  private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.cars) this.view.cars.taken.onMove = null; if (this.view?.rides) this.view.rides.onMove = null; if (this.view?.sky) this.view.sky.taken.onMove = null; this.hulls = false; if (this.view?.life) this.view.life.others = []; }
   private leave(o: Other) { this.drop(o); this.all.delete(o.id); }
 
   update(dt: number, x: number, z: number) {
     this.time += dt;
     if ((this.tell -= dt) <= 0) {
       this.tell = TELLS;
-      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.hulls || !isHull(this.mine()) ? this.mine() : null, car: this.car() }, text = JSON.stringify(at);
-      if (text !== this.told) { this.told = text; this.link?.move(at); }
+      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.hulls || !(isHull(this.mine()) || isSky(this.mine())) ? this.mine() : null, car: this.car() }, text = JSON.stringify(at);
+      if (text !== this.told) { this.told = text; this.link?.move(at); if (this.fresh && this.hulls) { this.fresh = false; this.view?.rides?.again(); this.view?.sky?.taken.again(); } }
     }
     this.show();
     const now = performance.now(), cabs: Cab[] = [], busy = new Set([...this.all.values()].flatMap((o) => (o.bout?.live && o.bout.who) || []));
@@ -177,6 +177,9 @@ export class Others implements Extra {
       if (cab) Object.assign(o.cab, { x: cab.x, y: cab.y, z: cab.z, yaw: cab.yaw, solid: cab.a, morph: cab.b });
       else { o.cab.solid = Math.max(0, Math.min(1, o.cab.solid + (flies ? dt : -dt) * 2)); o.cab.morph = o.cab.solid > 0 ? 1 : 0; }
       if (o.cab.morph > 0 && !this.hidden) { cabs.push(o.cab); if (this.mine() !== 'taxi') keepOut(o.cab, this.mover); }
+      // what flies high is seen from far away, long before its driver has a figure here
+      const high = at && !this.hidden && isSky(at.ride) ? at.ride : null; if (isSky(o.lent?.kind) && (o.lent.kind !== high || o.car !== (at?.car ?? 0))) { o.lent.end(); o.lent = o.bearing = null; }
+      if (at && high) { if (!isSky(o.lent?.kind)) { o.lent?.end(); o.car = at.car ?? 0; o.lent = this.view?.sky?.taken.lend(high, o.car) ?? null; o.bearing = new Bearing(high); } o.bearing?.update(dt, at, this.ground); if (o.bearing) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, o.bearing, at.heading); }
       if (!o.walker || !o.sign || !at) continue;
       if (o.bout?.over) this.part(o);
       if (o.bout?.live && !this.hidden) {
@@ -188,14 +191,14 @@ export class Others implements Extra {
       const on = o.awake && !this.hidden && !busy.has(o.id), k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
       view.group.parent!.visible = on && !flies && !isShut(at.ride); o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
       const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
-      if (o.lent && (o.lent.kind !== ride || (isShut(ride) && o.car !== (at.car ?? 0)))) { o.lent.end(); o.lent = null; o.bearing = null; }
+      if (o.lent && !isSky(o.lent.kind) && (o.lent.kind !== ride || (isShut(ride) && o.car !== (at.car ?? 0)))) { o.lent.end(); o.lent = null; o.bearing = null; }
       if (!on) continue;
       o.sign.position.set(at.x, at.y + (flies ? 2.4 : (isShut(at.ride) ? DRIVES[at.ride].high + 0.7 : view.height + 0.2)), at.z); { const high = SIGN * k * (o.sign.userData.high as number); o.sign.scale.set(high * (o.sign.userData.wide as number), high, 1); }
       if (flies) continue;
-      if (ride && !o.lent) { o.car = at.car ?? 0; o.lent = (isCar(ride) ? this.view?.cars?.lend(ride, o.car) : isHull(ride) ? this.view?.rides?.lend(ride, o.car) : this.view?.props?.lend(ride)) ?? null; o.bearing = new Bearing(ride); }
-      if (ride) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
-      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...(b && { lean: b }) }, true, b && !isShut(ride) ? { clip: ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
-      const { walker } = o; if (b && ride) { o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m), b, at.heading); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
+      if (ride && !isSky(ride) && !o.lent) { o.car = at.car ?? 0; o.lent = (isCar(ride) ? this.view?.cars?.lend(ride, o.car) : isHull(ride) ? this.view?.rides?.lend(ride, o.car) : this.view?.props?.lend(ride)) ?? null; o.bearing = new Bearing(ride); }
+      if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
+      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...(b && { lean: b }) }, true, b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
+      const { walker } = o; if (b && ride && !isSky(ride)) { o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m), b, at.heading); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
     }
     this.park(cabs);
     // the people make room for the nearest fight and look on

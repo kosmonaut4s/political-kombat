@@ -1,6 +1,8 @@
 // Everybody who walks through Berlin at the same moment. The server passes on who is there, where they are and who wants to fight whom; it does not know
 // how a fight ends. More people than one city holds are spread over several of them, see Cities.
 
+import { looseOf, SKIES } from './validate.js';
+
 /** The game does not read a list with more. */
 export const MAX_CITY = 20;
 /** Cities at most: together with the people in rooms still less than the connections of the server. */
@@ -15,7 +17,7 @@ export const STREET_REACH = 220;
 /** How many vehicles can stand somewhere else than where they belong; the one that has stood longest goes back. Metres from which somebody can take one. */
 export const MAX_KERB = 40, TAKE_REACH = 10;
 /** The same for boats and trams: at most (the game reads no longer list), and metres from which one gets into a boat that lies at the bank, or leaves one. Kind of a tram; seconds after which the city begins anew, and after which a tram is back in its timetable (view/city/RidesPlan.ts of the game). */
-export const MAX_HULLS = 20, HULL_REACH = 30, TRAM = 2, ROUND = 3584, RETURNS = 300;
+export const MAX_HULLS = 20, HULL_REACH = 30, TRAM = 2, SHIP = 5, ROUND = 3584, RETURNS = 300;
 
 export class City {
   constructor(max = MAX_CITY, name = 'B1') {
@@ -63,20 +65,22 @@ export class City {
   board(playerId, { take, leave }, now = Date.now()) {
     const { hulls } = this, me = this.all.get(playerId), own = [...hulls.values()].find((h) => h.by === playerId); if (!me) return false;
     if (take) {
-      const key = take.join(), known = hulls.get(key), at = take[0] === TRAM ? null : known?.at;
+      const key = take.join(), known = hulls.get(key), at = take[0] === TRAM || take[0] === SHIP ? null : known?.at;
       if (own || known?.by || !me.at || [...this.kerb.values()].some((k) => k.by === playerId) || (at && Math.hypot(me.at[0] - at[0], me.at[2] - at[2]) > HULL_REACH)) return false;
       if (!known && hulls.size >= MAX_HULLS) { const old = [...hulls].find(([, h]) => !h.by); if (!old) return false; hulls.delete(old[0]); }
       hulls.delete(key); hulls.set(key, { home: take, at: null, by: playerId, since: now }); return true;
     }
     if (!own) return false;
-    const tram = own.home[0] === TRAM, near = leave && me.at && Math.hypot(me.at[0] - leave[0], me.at[2] - leave[2]) <= HULL_REACH;
+    const tram = own.home[0] === TRAM || own.home[0] === SHIP, near = leave && me.at && Math.hypot(me.at[0] - leave[0], me.at[2] - leave[2]) <= HULL_REACH;
     if (tram && me.at) Object.assign(own, { by: null, since: now, at: [...(near ? leave : me.at).slice(0, 3), Math.round((now / 10) % (ROUND * 100)) / 100] });
     else if (near) Object.assign(own, { by: null, since: now, at: leave });
     else hulls.delete(own.home.join());
     return true;
   }
+  /** That somebody has this one just now. */
+  holds(playerId, take) { return this.hulls.get(take.join())?.by === playerId; }
   adrift(now = Date.now()) {
-    for (const [key, h] of this.hulls) if (!h.by && h.home[0] === TRAM && now - h.since > RETURNS * 1000) this.hulls.delete(key);
+    for (const [key, h] of this.hulls) if (!h.by && (h.home[0] === TRAM || h.home[0] === SHIP) && now - h.since > RETURNS * 1000) this.hulls.delete(key);
     return { t: 'hulls', all: [...this.hulls.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) };
   }
   parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
@@ -85,10 +89,16 @@ export class City {
   hid(p, other) { return other.profile !== null && other !== p && p.hides.has(other.profile); }
 
   /** False for somebody who has not come in. */
-  move(playerId, at) {
+  move(playerId, at, now = Date.now()) {
     const p = this.all.get(playerId);
-    if (p) { p.at = at; p.moved = true; }
-    return !!p;
+    if (!p) return false;
+    // whoever rides something with a number of its own has to have it, or the others would see it twice
+    const loose = looseOf(at[6] ?? 0), sky = loose && SKIES[loose[0]];
+    if (loose && this.hulls.get(loose.join())?.by !== playerId) at = at.slice(0, 6);
+    // nobody flies faster than it can: what comes too early is not passed on, and the next one is measured from the same place
+    else if (sky && p.at?.[6] === at[6] && Math.hypot(at[0] - p.at[0], at[1] - p.at[1], at[2] - p.at[2]) > sky.speed * Math.min(5, (now - p.since) / 1000) + 25) return true;
+    p.at = at; p.since = now; p.moved = true;
+    return true;
   }
 
   /**

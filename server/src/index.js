@@ -320,7 +320,7 @@ export function createGameServer(options = {}) {
       }
       case 'hull': {
         const city = cities.of(playerId);
-        if (city?.board(playerId, msg)) broadcastHulls(city); else if (city) send(ws, { ...city.adrift(), ...(msg.take && { no: 1 }) });
+        if (city?.board(playerId, msg)) broadcastHulls(city); else if (city) send(ws, { ...city.adrift(), ...(msg.take && !city.holds(playerId, msg.take) && { no: 1 }) });
         return;
       }
       case 'act':

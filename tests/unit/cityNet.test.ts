@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AVATAR } from '@/game/characters/storyAvatar';
-import { hullMessage, readCity, Track } from '@/world/online/cityNet';
+import { hullMessage, rideNumber, rideOf, readCity, Track } from '@/world/online/cityNet';
 
 const at = (x: number, over = {}) => ({ x, y: 0, z: 0, heading: 0, speed: 1.5, grounded: true, ...over });
 
@@ -13,8 +13,9 @@ describe('everybody else in the city', () => {
   });
   it('knows who has a boat or a tram, and which one', () => {
     expect(readCity('{"t":"hulls","all":[[0,5],[2,1,10,1,20,99.5]],"no":1}')).toEqual({ t: 'hulls', all: [{ kind: 'boat-taxi', n: 5, at: null }, { kind: 'tram', n: 1, at: [10, 1, 20, 99.5] }], no: true });
-    for (const bad of ['[[3,5]]', '[[0,-1]]', '[[0,1.5]]', '[[0,5,1,2,3]]', '[[0,5,1,2,3,null]]', '[null]', '5']) expect(readCity(`{"t":"hulls","all":${bad}}`)).toBeNull();
+    for (const bad of ['[[6,5]]', '[[0,-1]]', '[[0,1.5]]', '[[0,5,1,2,3]]', '[[0,5,1,2,3,null]]', '[null]', '5']) expect(readCity(`{"t":"hulls","all":${bad}}`)).toBeNull();
     const m = readCity(`{"t":"at","all":[[2,1,2,3,0,1,1,${20 + 20 * 5}]]}`); expect(m?.t === 'at' && m.all[0]).toMatchObject({ ride: 'boat-taxi', car: 5 });
+    for (const [kind, n] of [['sky-car', 412], ['sky-parcel', 9], ['sky-ship', 0]] as const) { expect(rideOf(rideNumber(kind, n))).toEqual({ ride: kind, car: n }); expect(hullMessage({ take: [kind, n] })).toMatchObject({ take: [3 + ['sky-car', 'sky-parcel', 'sky-ship'].indexOf(kind), n] }); }
     expect(hullMessage({ take: ['tram', 2] })).toEqual({ t: 'hull', take: [2, 2] }); expect(hullMessage({ leave: null })).toEqual({ t: 'hull', leave: null });
   });
   it('fits into the messages of the server', () => {

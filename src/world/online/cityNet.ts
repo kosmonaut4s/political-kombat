@@ -1,17 +1,19 @@
 import { onlineUrl } from '@/game/net/OnlineClient';
 import type { Play } from '@/game/animation/Animator';
 import type { Boarding } from '../view/city/Rides';
-import { type Adrift, CARS, type CarRide, HULLS, type HullRide, isCar, isHull, type Moved, type Moving, type Ride } from '../play/seat';
+import { type Adrift, CARS, type CarRide, HULLS, type HullRide, isCar, type Moved, type Moving, type Ride, SKIES, type SkyRide } from '../play/seat';
 import { ROW, type Row, type Standing } from './Bout';
 import { parseServerMessage, PROTOCOL, type ServerMessage } from '@/game/net/protocol';
 
 /** What somebody sits on or in, by the number it has in a message. The server lets 0 to 9 through; whoever does not know a number sees somebody on foot. */
 export const RIDES = [null, 'scooter', 'bike', 'moto', 'bench', 'taxi', 'hover'] as const;
-export type Riding = typeof RIDES[number] | CarRide | HullRide;
+export type Riding = typeof RIDES[number] | CarRide | HullRide | SkyRide;
+/** What has a number of its own, in the order of the messages. */
+const LOOSE = [...HULLS, ...SKIES] as const, isLoose = (k: string | null | undefined): k is HullRide | SkyRide => (LOOSE as readonly unknown[]).includes(k);
 /** A car is 10 and its kind, and 20 more for each that comes before it in the traffic: so its colours are known as well. After the ten kinds of cars come those with a timetable, with their number there. */
 const CAR = 10, HULL = 20, NEXT = 20;
-export const rideNumber = (ride: Riding | undefined, car = 0): number => (isCar(ride) ? CAR + CARS.indexOf(ride) + NEXT * car : isHull(ride) ? HULL + HULLS.indexOf(ride) + NEXT * car : RIDES.indexOf(ride ?? null));
-export const rideOf = (n: unknown): { ride: Riding; car?: number } => { if (typeof n !== 'number') return { ride: null }; const k = (n - CAR) % NEXT, kind = n < CAR ? undefined : CARS[k] ?? HULLS[k - CARS.length]; return kind ? { ride: kind, car: Math.floor((n - CAR) / NEXT) } : { ride: RIDES[n] ?? null }; };
+export const rideNumber = (ride: Riding | undefined, car = 0): number => (isCar(ride) ? CAR + CARS.indexOf(ride) + NEXT * car : isLoose(ride) ? HULL + LOOSE.indexOf(ride) + NEXT * car : RIDES.indexOf(ride ?? null));
+export const rideOf = (n: unknown): { ride: Riding; car?: number } => { if (typeof n !== 'number') return { ride: null }; const k = (n - CAR) % NEXT, kind = n < CAR ? undefined : CARS[k] ?? LOOSE[k - CARS.length]; return kind ? { ride: kind, car: Math.floor((n - CAR) / NEXT) } : { ride: RIDES[n] ?? null }; };
 /** Where somebody is: metres, radians, metres a second. */
 export interface At { x: number; y: number; z: number; heading: number; speed: number; grounded: boolean; ride?: Riding; /** which car of the traffic it is */ car?: number }
 export interface Fellow { id: number; name: string; /** StoryAvatar as JSON; whoever reads it has to check it */ look: string }
@@ -33,7 +35,7 @@ const cm = (v: number) => Math.round(v * 100) / 100;
 export const kerbMessage = (m: Moving): object => (m.do === 'take' ? { t: 'kerb', take: [KERBS.indexOf(m.kind), cm(m.x), cm(m.z)] } : { t: 'kerb', leave: m.at && m.at.map(cm) });
 
 /** The same for boats and trams: kind and number in the timetable. */
-export const hullMessage = (b: Boarding): object => ({ t: 'hull', ...('take' in b ? { take: [HULLS.indexOf(b.take[0]), b.take[1]] } : { leave: b.leave && b.leave.map(cm) }) });
+export const hullMessage = (b: Boarding): object => ({ t: 'hull', ...('take' in b ? { take: [LOOSE.indexOf(b.take[0]), b.take[1]] } : { leave: b.leave && b.leave.map(cm) }) });
 
 /** While the game is being developed, the server on the same computer, also for a phone in the same network. */
 export const cityUrl = (): string => (import.meta.env.DEV ? `ws://${location.hostname}:8080` : onlineUrl());
@@ -62,8 +64,8 @@ export function readCity(raw: unknown): CityMessage | null {
   }
   if (m?.t === 'hulls' && Array.isArray(m.all) && m.all.length <= MOST) {
     const all = m.all as number[][];
-    if (!all.every((a) => Array.isArray(a) && (a.length === 2 || a.length === 6) && a.every((v) => num(v, 5000)) && HULLS[a[0]] && Number.isInteger(a[1]) && a[1] >= 0)) return null;
-    return { t: 'hulls', all: all.map(([k, n, ...at]) => ({ kind: HULLS[k], n, at: at.length ? at : null })), ...(m.no === 1 ? { no: true as const } : {}) };
+    if (!all.every((a) => Array.isArray(a) && (a.length === 2 || a.length === 6) && a.every((v) => num(v, 5000)) && LOOSE[a[0]] && Number.isInteger(a[1]) && a[1] >= 0)) return null;
+    return { t: 'hulls', all: all.map(([k, n, ...at]) => ({ kind: LOOSE[k], n, at: at.length ? at : null })), ...(m.no === 1 ? { no: true as const } : {}) };
   }
   if (m?.t === 'crowd' || m?.t === 'life') return id(m.from) && num(m.x, 5000) && num(m.z, 5000) && typeof m.all === 'string' && m.all.length <= 900 ? { t: m.t, from: m.from, x: m.x, z: m.z, all: m.all } : null;
   if (m?.t === 'act' && id(m.from)) {

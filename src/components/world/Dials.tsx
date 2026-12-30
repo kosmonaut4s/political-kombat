@@ -14,7 +14,7 @@ export function useRiding(world: WorldSession | null): Ride | null {
 export const RIDE_NAMES: Readonly<Record<Ride, string>> = {
   scooter: 'E-Scooter', bike: 'E-Bike', moto: 'Motorrad', hover: 'Schwebebike', 'car-taxi': 'Taxi', 'car-sedan': 'Dienstwagen', 'car-racer': 'Rennwagen', 'car-van': 'Lieferwagen', 'car-limo': 'Kanzlerlimousine',
   'car-patrol': 'Streifenwagen', 'car-bus': 'Linienbus', 'car-retro': 'Retro-Kleinwagen', 'car-sweeper': 'Kehrmaschine', 'car-stage': 'Wahlkampfwagen',
-  'boat-taxi': 'Wassertaxi', 'boat-police': 'Polizeiboot', tram: 'Straßenbahn',
+  'boat-taxi': 'Wassertaxi', 'boat-police': 'Polizeiboot', tram: 'Straßenbahn', 'sky-car': 'Schwebewagen', 'sky-parcel': 'Paketdrohne', 'sky-ship': 'Luftschiff',
 };
 /** Speed and turbo. Written past React: it changes in every picture. */
 export function Dials({ world, kind }: { world: WorldSession; kind: Ride }) {

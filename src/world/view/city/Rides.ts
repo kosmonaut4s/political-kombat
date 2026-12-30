@@ -4,7 +4,7 @@ import type { QualityId } from '@/game/rendering/quality';
 import { assetUrl } from '@/services/assetUrl';
 import { NEON } from '../../city/format';
 import { toStill } from '../../city/places';
-import type { Adrift, Driven, HullRide, Lent } from '../../play/seat';
+import { type Adrift, type Driven, type HullRide, isHull, type Lent, type SkyRide } from '../../play/seat';
 import { type Chunk, chunkOf, keyOf, type Solid } from '../../core/chunk';
 import { Fleet } from './Cars';
 import type { Offer } from './CarsTaken';
@@ -34,7 +34,7 @@ interface Loose extends Spot { n: number }
 /** Metres from which a boat hears somebody at the bank, from which one gets into a boat that lies there, and to the front of a tram. */
 export const CALLS = 32; const LIES = 15, FRONT = 6.5;
 /** What a player does with one. */
-export type Boarding = { take: readonly [HullRide, number] } | { leave: readonly number[] | null };
+export type Boarding = { take: readonly [HullRide | SkyRide, number] } | { leave: readonly number[] | null };
 
 /** A tram on its ring, and boats on the Spree and on both canals. Where they are follows from the time of the city alone (RidesPlan). */
 export class Rides implements Layer {
@@ -50,7 +50,7 @@ export class Rides implements Layer {
   readonly near: Passing[] = [];
 
   /** those that are not in their timetable, by number; the one that the player drives, and those of the others */
-  private away = new Map<number, Adrift & { /** a tram: seconds it was ahead of the timetable when it was left */ ahead: number }>(); private own: Loose | null = null; private readonly lent = new Set<Loose>();
+  private away = new Map<number, Adrift & { kind: HullRide } & { /** a tram: seconds it was ahead of the timetable when it was left */ ahead: number }>(); private own: Loose | null = null; private readonly lent = new Set<Loose>();
   onMove: ((b: Boarding) => void) | null = null;
 
   constructor(s: Shared, private readonly relief: Relief) {
@@ -82,7 +82,7 @@ export class Rides implements Layer {
   // --- for whoever wants to drive one, see WorldSession
   /** What the server says about all of them. */
   moved(all: readonly Adrift[]) {
-    const { own } = this, mine = own && this.away.get(own.n); this.away = new Map(all.filter((h) => NAMES[h.n] === h.kind).map((h) => [h.n, { ...h, ahead: this.ahead(h) }]));
+    const { own } = this, mine = own && this.away.get(own.n); this.away = new Map(all.filter((h): h is Adrift & { kind: HullRide } => isHull(h.kind) && NAMES[h.n] === h.kind).map((h) => [h.n, { ...h, ahead: this.ahead(h) }]));
     if (own && mine) this.away.set(own.n, mine);
   }
   private ahead({ kind, n, at }: Adrift): number { return kind === 'tram' && at ? early(n, services()[0].line.near(at[0], at[2]), at[3]) : 0; }
@@ -126,10 +126,12 @@ export class Rides implements Layer {
   lead({ x, z, yaw, b }: Partial<Driven>) { const { own } = this; if (own && x !== undefined && z !== undefined) this.lie(own, x, z, yaw ?? own.yaw, b?.speed ?? 2); }
   /** A boat stays there or goes back to its timetable; a tram always goes on by itself. */
   leave(stay: boolean, time: number) {
-    const { own } = this; if (!own) return; this.own = null; const kind = RIDES[own.kind], y = this.floor(own) ?? 0, at = stay || kind === 'tram' ? [own.x, y, own.z, kind === 'tram' ? time : own.yaw] : null, h: Adrift = { kind, n: own.n, at };
+    const { own } = this; if (!own) return; this.own = null; const kind = RIDES[own.kind], y = this.floor(own) ?? 0, at = stay || kind === 'tram' ? [own.x, y, own.z, kind === 'tram' ? time : own.yaw] : null, h: Adrift & { kind: HullRide } = { kind, n: own.n, at };
     if (at) this.away.set(own.n, { ...h, ahead: this.ahead(h) }); else this.away.delete(own.n);
     this.onMove?.({ leave: at });
   }
+  /** The line was lost: the server has to hear again what the player has. */
+  again() { const { own } = this; if (own) this.onMove?.({ take: [RIDES[own.kind], own.n] }); }
   /** Somebody else was faster. */
   lose() { this.own = null; }
   /** One more, for somebody else who drives. */

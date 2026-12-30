@@ -32,6 +32,10 @@ export const DRIVES: Readonly<Record<Ride, Drive>> = {
   'boat-taxi': { top: 8.5, turbo: 13, back: 2.6, push: 2.3, brake: 2.8, coast: 0.28, round: 8, hold: 3.4, quick: 1.5, grip: 0.75, slide: 0.75, wide: 1.4, long: 2, high: 2.2, gears: 1, float: 0, lean: 0.1, away: 6.5 },
   'boat-police': { top: 12.5, turbo: 19, back: 3.4, push: 3.6, brake: 3.6, coast: 0.28, round: 8, hold: 5, quick: 1.9, grip: 0.85, slide: 0.85, wide: 1.4, long: 2, high: 2.2, gears: 1, float: 0, lean: 0.12, away: 7 },
   tram: { top: 13, turbo: 13, back: 0, push: 1.3, brake: 2.8, coast: 0.1, round: 20, hold: 1.5, quick: 1, grip: 9, slide: 9, wide: 1.3, long: 9.2, high: 3.1, gears: 1, float: 0, lean: 0.02, away: 10 },
+  // high in the air, see soar.ts
+  'sky-car': { top: 26, turbo: 42, back: 7, push: 10, brake: 16, coast: 3, round: 8, hold: 22, quick: 3.5, grip: 2.6, slide: 2.6, wide: 0.95, long: 1.5, high: 1.5, gears: 1, float: 0.35, lean: 0.34, away: 4.6 },
+  'sky-parcel': { top: 13, turbo: 19, back: 6, push: 8, brake: 11, coast: 5, round: 2, hold: 14, quick: 6, grip: 4, slide: 4, wide: 0.9, long: 0.3, high: 2.4, gears: 1, float: 0, lean: 0.4, away: 2.6 },
+  'sky-ship': { top: 13, turbo: 18, back: 3, push: 1.6, brake: 1.8, coast: 0.15, round: 60, hold: 2, quick: 0.6, grip: 0.5, slide: 0.5, wide: 19, long: 53, high: 43, gears: 1, float: 0, lean: 0.05, away: 92 },
 };
 
 /** What the driver wants: gas (-1 brakes and goes backwards), to the right (-1 to 1), the handbrake and the turbo. */
