@@ -2263,4 +2263,8 @@ const EN: Record<string, string> = {
   'Neue Fahrphysik: Gas, Bremse, Rückwärtsgang, Handbremse zum Driften und Turbo mit Umschalt. Dazu Leuchtspuren, Funken, Gischt, fliegende Formulare, Tacho, Dreck, Kratzer, Regentropfen und Aufkleber.': 'New driving: accelerate, brake, reverse, handbrake for drifting and a turbo on Shift. With trails of light, sparks, spray, flying forms, a speedometer, dirt, scratches, raindrops and stickers.',
   'Auto anhalten': 'Stop a car',
   'Unter ein fliegendes Auto stellen und E drücken. Fahren, driften, Turbo zünden: Wie fühlt es sich an?': 'Stand below a flying car and press E. Drive, drift, fire the turbo: how does it feel?',
+  'Route': 'Route', 'Route starten': 'Start route', 'Route beenden': 'End route', '{n} Meter zu gehen': '{n} metres to go', 'Zum Auftrag': 'To the job', 'Dein Auftrag': 'Your job',
+  'In {n} m links': 'Left in {n} m', 'In {n} m rechts': 'Right in {n} m', 'In {n} m wenden': 'Turn round in {n} m', 'Jetzt links': 'Turn left now', 'Jetzt rechts': 'Turn right now', 'Jetzt wenden': 'Turn round now', 'Bitte wenden': 'Please turn round', 'Geradeaus': 'Straight on',
+  'Du bist da: {place}': 'You are there: {place}',
+  'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.': 'Navigation: Tap a place, an opponent or any point on the large map and start the route. The map, the mini map and arrows of light on the street show the way.',
 };

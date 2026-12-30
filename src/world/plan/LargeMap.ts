@@ -1,6 +1,7 @@
 import { type Atlas, FONT, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { MARKS } from './marks';
 import { type Block, type Kind, type Label, type Name, place } from './names';
+import { type Route, trace } from './route';
 import { approach, limit, type Sight, type Size, zoomAt } from './sight';
 
 /** Pixels for a metre when the map opens. */
@@ -18,6 +19,8 @@ export class LargeMap {
   private goal: Sight;
   /** called after everything that has moved the picture */
   onMove: () => void = () => undefined;
+  /** a way that is drawn over the streets, and how much of it has been walked */
+  private way: { route: Route; at: number } | null = null;
   private readonly c: Pen;
   private ratio = 1;
   private sheet: Sheet | null = null;
@@ -55,6 +58,8 @@ export class LargeMap {
     this.job = null; this.sheet = null; this.stale = true;
   }
 
+  lead(route: Route | null, at = 0) { this.way = route && { route, at }; this.stale = true; }
+
   /** Follows a finger or the mouse, in pixels. */
   drag(dx: number, dy: number) { const { zoom } = this.now; this.set({ x: this.now.x - dx / zoom, z: this.now.z - dy / zoom, zoom }); }
   /** Two fingers or a trigger: at once, and what lies under this point stays there. */
@@ -89,6 +94,7 @@ export class LargeMap {
     const { c } = this;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = OUTSIDE; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
     this.show(this.atlas.rough); if (this.sheet) this.show(this.sheet);
+    if (this.way) { const { x, z, zoom } = this.now, k = zoom * this.ratio; c.setTransform(k, 0, 0, k, (size.w / 2 - x * zoom) * this.ratio, (size.h / 2 - z * zoom) * this.ratio); trace(c, this.way.route, 1 / zoom, this.way.at); }
     this.onMove();
   }
 

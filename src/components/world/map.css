@@ -44,6 +44,8 @@
 
 /* an opponent: the face with a name beside it */
 .map-rival { position: absolute; top: -17px; left: -17px; height: 34px; display: flex; align-items: center; gap: 5px; transition: translate 0.15s; font: 600 0.92rem/1.2 var(--font-cond); color: #ffb3ad; white-space: nowrap; text-shadow: 0 0 3px #0b0718, 0 0 3px #0b0718, 0 1px 4px #0b0718; }
+.map-rival { pointer-events: auto; cursor: pointer; }
+.map-rival:focus-visible { outline: 2px solid #ffd76a; outline-offset: 2px; }
 .map-rival canvas { display: block; width: 34px; height: 34px; filter: drop-shadow(0 0 5px rgb(255 59 48 / 0.7)); }
 .map-rival b { font-weight: inherit; }
 .map-rival[data-side='left'] { flex-direction: row-reverse; left: auto; right: calc(100% - 17px); }

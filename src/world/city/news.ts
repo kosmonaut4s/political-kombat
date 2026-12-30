@@ -19,6 +19,7 @@ export const NEWS: readonly News[] = [
       'Jedes Auto fahren: Unter ein Auto stellen, E drücken, einsteigen. Alle zehn Arten fahren sich anders, vom Rennwagen bis zum Linienbus, und bleiben für alle dort stehen, wo Du sie abstellst.',
       'Neue Fahrphysik: Gas, Bremse, Rückwärtsgang, Handbremse zum Driften und Turbo mit Umschalt. Dazu Leuchtspuren, Funken, Gischt, fliegende Formulare, Tacho, Dreck, Kratzer, Regentropfen und Aufkleber.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
+      'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.',
     ],
     places: [
       { id: 'fahren', x: 300, z: 283, heading: 1.6, title: 'Auto anhalten', text: 'Unter ein fliegendes Auto stellen und E drücken. Fahren, driften, Turbo zünden: Wie fühlt es sich an?' },
