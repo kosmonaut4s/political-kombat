@@ -7,13 +7,17 @@ export const DAY_CAP = 1000;
 export const FIGHTS = {
   fight: { win: 10, loss: 0, gap: 20, day: 60 }, boss: { win: 30, loss: 0, gap: 40, day: 15 }, rival: { win: 25, loss: 0, gap: 30, day: 25 }, player: { win: 20, loss: 0, gap: 30, day: 25 },
   provoked: { win: 25, loss: 15, gap: 20, day: 20 }, offered: { win: 25, loss: 15, gap: 20, day: 20 }, attacked: { win: 35, loss: 10, gap: 20, day: 15 }, masked: { win: 120, loss: 45, gap: 40, day: 4 },
-  street: { win: 8, loss: 15, gap: 5, day: 40 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 20 },
+  street: { win: 8, loss: 15, gap: 5, day: 40 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 40 }, set: { win: 100, loss: 0, gap: 5, day: 5 },
 };
 /** The secret files of src/world/guide/guide.ts: each of them once. */
-export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel'];
+export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel',
+  // the odd things of src/world/guide/eggs.ts
+  'telefon', 'nummer', 'vorhang', 'tuer', 'gully', 'statue', 'ausrede', 'wahl', 'ente', 'briefe', 'uhr', 'huetchen', 'ableger', 'schranke', 'stoepsel', 'funkloch', 'zwerge', 'pfand', 'feder', 'disco'];
+/** What there is only once for each player, and what it can be: a find, and the reward for all odd things of a district. */
+export const ONCE = { file: FILES, set: ['satz-nord', 'satz-mitte', 'satz-ost', 'satz-sued', 'satz-west'] };
 /** What the robots ask for, as PRICE in src/world/guide/guide.ts, and what food in the street costs, as FOOD in src/world/play/food.ts. */
 export const PRICES = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40, vending: 5, stall: 10 };
-export const JOBS = ['parcel', 'race', 'sign', 'lost'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };
+export const JOBS = ['parcel', 'race', 'sign', 'lost', 'rally', 'drift', 'taxi', 'photo', 'drone', 'clues'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };
 
 export const TOP_LEVEL = 50;
 /** 100 points for level 2, 400 for level 3, 900 for level 4 and so on. */

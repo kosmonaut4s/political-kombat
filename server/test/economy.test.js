@@ -41,7 +41,7 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   let last; for (let i = 0; i < 40; i++) { clock.t += MINUTE; const kind = ['attacked', 'provoked', 'offered', 'rival'][i % 4]; last = await a.do('/wallet/claim', { kind, won: true }); if (last.status !== 200) break; }
   assert.equal(last.error, 'day'); const { earned } = (await a.get('/wallet')).today; assert.ok(earned <= DAY_CAP && earned > DAY_CAP - 35, String(earned));
   clock.t += DAY; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200);
-  assert.ok(FILES.length === 11); right();
+  assert.ok(FILES.length === 31); right();
 });
 
 it('losing costs what there is and no more; what a robot offers has a fixed price', async (t) => {

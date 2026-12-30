@@ -66,7 +66,8 @@ Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `s
 | masked | 120 | 45 | 40 | 4 |
 | street | 8 | 15 | 5 | 40 |
 | tough | 40 | 15 | 10 | 10 |
-| file (+ `"file": "tor"`, the ids of `FILES` in `guide.ts`) | 30 | – | 5 | each file once |
+| file (+ `"file": "tor"`, the ids of `FILES` in `guide.ts` and `EGGS` in `eggs.ts`) | 30 | – | 5 | 40, each once |
+| set (+ `"file": "satz-nord"`, all odd things of a district) | 100 | – | 5 | 5, each once |
 
 All wins together bring at most 1000 credits a day (`429 day`). A defeat (`"won": false`) takes what is there and no more; `moved` says how much. A draw is not reported.
 
@@ -74,7 +75,7 @@ All wins together bring at most 1000 credits a day (`429 day`). A defeat (`"won"
 
 ## City jobs
 
-`POST /jobs/start` `{ "kind": "parcel" }` (`parcel`, `race`, `sign`, `lost`) → `{ "id": "…", "kind": "parcel", "until": … }`. One at a time: a new one replaces the last.
+`POST /jobs/start` `{ "kind": "parcel" }` (`parcel`, `race`, `sign`, `lost`, `rally`, `drift`, `taxi`, `photo`, `drone`, `clues`) → `{ "id": "…", "kind": "parcel", "until": … }`. One at a time: a new one replaces the last.
 `POST /jobs/done` `{ "id": "…" }` → `{ "moved": 30, "left": 19 }`. Not within 10 seconds (`soon`), not after 15 minutes (`late`), 20 a day.
 
 ## Shop and things

@@ -24,7 +24,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
     sized.observe(el);
     world.onFrame = (now) => {
       const { x, z, heading } = world.mover;
-      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places, world.view.life?.robots.seen, task.current && task.current.kind !== 'lost' && task.current.left.length ? task.current.goal(x, z) : world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, shows.current);
+      map.draw(x, z, heading, world.camera.yaw, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places, world.view.life?.robots.seen, task.current?.leads(x, z) ?? world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, shows.current);
       if (now - asked > 250) { asked = now; onWhere(place.at(x, z)); }
     };
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); };

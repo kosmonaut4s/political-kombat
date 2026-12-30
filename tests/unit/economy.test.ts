@@ -80,7 +80,7 @@ describe('credits on the server', () => {
     await send('/shop/buy', { item: 'plus-akku' }); expect(sent.at(-1)!.body.key).not.toBe(key); expect(useEconomy.getState().queue).toEqual([]);
   });
   it('says in a friendly way that there is nothing more today', async () => {
-    await refresh(); answer = () => [429, { error: 'day' }]; expect(await claim('fight', true)).toEqual({ n: 0, why: WRONG.day }); expect(useEconomy.getState()).toMatchObject({ live: true, queue: [] });
+    await refresh(); answer = () => [429, { error: 'day' }]; expect(await claim('fight', true)).toEqual({ n: 0, why: WRONG.day, later: true }); expect(useEconomy.getState()).toMatchObject({ live: true, queue: [] });
   });
   it('a job is begun and ended there', async () => {
     await refresh(); sent = []; answer = (s) => (s.path === '/jobs/start' ? [200, { id: 'j1', until: 1 }] : [200, { moved: 30, wallet: wallet(530) }]);
