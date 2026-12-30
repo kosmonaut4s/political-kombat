@@ -36,7 +36,7 @@ vec3 above( vec2 p, float soft ) {
   return uGlow * ring * 1.5;
 #elif SKY == 1
   // in a floor that is not quite smooth single stars run into one soft light
-  if ( soft > 0.0 ) return mix( vec3( 0.8, 0.85, 1.0 ), uGlow, 0.5 ) * ( 0.12 + 0.75 * pow( grain( p * 0.9 ), 3.0 ) );
+  if ( soft > 0.0 ) return mix( vec3( 0.8, 0.85, 1.0 ), uGlow, 0.5 ) * ( 0.12 + 0.75 * pow( max( 0.0, grain( p * 0.9 ) ), 3.0 ) );
   vec2 c = floor( p * 1.6 ), f = fract( p * 1.6 ) - 0.5, o = vec2( dice( c + 3.0 ), dice( c + 9.0 ) ) - 0.5; float d = length( f - o * 0.7 ), on = step( 0.45, dice( c ) ), pulse = 0.65 + 0.35 * sin( uTime * ( 0.6 + dice( c + 5.0 ) ) + dice( c + 1.0 ) * 40.0 );
   return mix( vec3( 1.0, 0.94, 0.8 ), uGlow, dice( c + 7.0 ) ) * on * pulse * ( 1.0 - smoothstep( 0.03, 0.09 + soft, d ) ) * 2.4 + uGlow * 0.05;
 #elif SKY == 2
