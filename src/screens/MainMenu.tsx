@@ -60,7 +60,7 @@ function useHeld(on: boolean, ms: number): boolean {
 
 export function MainMenu() {
   const go = useNavigate(), audio = useSettings((s) => s.audio), reduced = useSettings((s) => s.graphics.reducedMotion), patch = useSettings((s) => s.patch), setMode = useRun((s) => s.setMode), t = useT();
-  const [fresh] = useState(unread), [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
+  const [fresh] = useState(unread), [full, setFull] = useState(false), [sel, setSel] = useState(0), [press, setPress] = useState(-1), muted = audio.muted || audio.master === 0, [shown, want] = useShown(), mood = shown?.mood ?? 'home', waiting = useNavigation().state !== 'idle', live = useLiveMenu((s) => s.live), opening = useLiveMenu((s) => s.opening), solemn = useHeld(mood === 'story', 900);
   const [announce, setAnnounce] = useState(''), [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
   /** open for whoever has solved the case, or for everybody when the admin says so */
   const solved = storyDone(useProgress((s) => s.story)) || !!gameConfig?.berlinFree, items = solved ? SOLVED : ITEMS, credits = useWallet((s) => s.credits), nick = useProfile((s) => s.nick);
@@ -108,11 +108,11 @@ export function MainMenu() {
     if (id === 'fight') {
       try {
         const now = performance.now();
-        if (now - lastSound.current >= 80 && audio.master > 0 && audio.sfx > 0) {
+        if (now - lastSound.current >= 80 && !muted && audio.combat > 0) {
           lastSound.current = now;
           soundRef.current ??= new Audio(assetUrl('assets/audio/fight-impact.wav'));
           const snd = soundRef.current;
-          snd.volume = Math.min(1, 0.78 * audio.master * audio.sfx);
+          snd.volume = Math.min(1, 0.78 * audio.master * audio.combat);
           snd.currentTime = 0;
           void snd.play().catch(() => { /* a refused sound never blocks the fight */ });
         }
@@ -133,7 +133,7 @@ export function MainMenu() {
       window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current && !fetching.current) { activating.current = false; setPress(-1); } }, 1600),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audio.master, audio.sfx, reduced, go, setMode, gameConfig, items]);
+  }, [audio.master, audio.combat, reduced, go, setMode, gameConfig, items]);
   useEffect(() => {
     const nav = navRef.current; if (!nav) return;
     const onActivate = (e: Event) => activate((e as CustomEvent<{ id: string }>).detail?.id ?? '');
@@ -148,7 +148,7 @@ export function MainMenu() {
       <div className="menu-head" data-head="">
         <button key={opening ? 0 : 1} type="button" className="menu-logo-btn" data-sound="none" aria-label="Political Kombat" data-testid="menu-logo" onClick={tapLogo}><Logo wide className="rise menu-logo" /></button>
         <div className="menu-corner menu-corner-r">
-          <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t(muted ? 'Ton einschalten' : 'Ton ausschalten')} onClick={() => patch('audio', { master: muted ? 0.85 : 0 })}><Icon name={muted ? 'mute' : 'sound'} /></button>
+          <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t(muted ? 'Ton einschalten' : 'Ton ausschalten')} onClick={() => patch('audio', muted ? { muted: false, master: audio.master || 0.85 } : { muted: true })}><Icon name={muted ? 'mute' : 'sound'} /></button>
           {canFullscreen() && <button type="button" data-nav-line="corners" className="icon-btn" aria-label={t('Vollbild umschalten')} onClick={() => { setFull(!document.fullscreenElement); void toggleFullscreen(); }}><Icon name={full ? 'small' : 'full'} /></button>}
         </div>
       </div>

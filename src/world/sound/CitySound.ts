@@ -141,7 +141,7 @@ export class CitySound {
   /** The bell of the tram that the player drives. */
   ring() { const desk = this.open(); if (desk) this.shot(desk, 'tram', { gain: this.busy * 0.55, first: true }); }
 
-  private want(name: Bed, level: number, from?: { dx: number; dz: number }, rate = 1, first = false) { if (level >= FAINT && !(this.lean && FINE.has(name))) this.wants.push({ name, level, from, rate, first }); }
+  private want(name: Bed, level: number, from?: { dx: number; dz: number }, rate = 1, first = false) { if (level >= FAINT && !(this.thin && FINE.has(name))) this.wants.push({ name, level, from, rate, first }); }
   /** Only the loudest are heard. The others fade, so that there is always a voice left for what comes and goes. */
   private settle(desk: Desk) {
     const { wants, loops } = this;
@@ -296,7 +296,8 @@ export class CitySound {
   }
 
   private get voices(): number { return this.loops.size + this.shots.length; }
-  private get most(): number { return this.lean ? LEAN : MOST; }
+  private get most(): number { return this.thin ? LEAN : MOST; }
+  private get thin(): boolean { return this.lean || (!this.o.desk && audio.lean); }
   /** Whether one more may play. One place is kept for what comes `first`, and that makes room for itself, because whoever has to go for it needs a moment. */
   private room({ ctx: { currentTime: t } }: Desk, first?: boolean): boolean {
     if (this.voices < this.most - 1) return true;

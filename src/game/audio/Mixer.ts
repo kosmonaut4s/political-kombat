@@ -1,6 +1,8 @@
+import { type Channel, CHANNELS, type Way } from './routing';
 import { reverb } from './synth';
 
-export interface Volumes { master: number; music: number; sfx: number; voice: number }
+/** Sliders from 0 to 1. `muted` silences everything and leaves the sliders where they are. */
+export type Volumes = Record<Channel | 'master', number> & { muted: boolean };
 
 /** Makes the way of a slider feel even; half way is about half as loud. */
 const loudness = (v: number): number => Math.min(1, Math.max(0, v)) ** 1.6;
@@ -16,32 +18,27 @@ const SOFT_CLIP = Float32Array.from({ length: 2049 }, (_, i) => {
 export class Mixer {
   readonly music: GainNode;
   readonly musicSend: GainNode;
-  readonly ambience: GainNode;
-  readonly sfx: GainNode;
-  readonly voice: GainNode;
+  /** where everything but the music enters */
+  readonly ways: Readonly<Record<Way, GainNode>>;
   private readonly ctx: BaseAudioContext;
   private readonly duckable: GainNode;
-  private readonly musicLevel: GainNode;
-  private readonly effects: GainNode;
-  private readonly speech: GainNode;
+  /** what the sliders move; two of them where only a part gives way */
+  private readonly levels: Readonly<Record<Channel, readonly GainNode[]>>;
   private readonly master: GainNode;
 
   constructor(ctx: BaseAudioContext, volumes: Volumes) {
     const bus = (gain: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = gain; if (to) g.connect(to); return g; };
     this.ctx = ctx;
-    this.master = bus(loudness(volumes.master), ctx.destination);
+    this.master = bus(volumes.muted ? 0 : loudness(volumes.master), ctx.destination);
     const sum = this.dynamics();
-    this.effects = bus(loudness(volumes.sfx), sum);
-    this.speech = bus(loudness(volumes.voice), sum);
-    this.sfx = bus(1, this.effects);
-    this.voice = bus(1, this.speech);
     this.duckable = bus(1, sum);
-    this.musicLevel = bus(loudness(volumes.music), this.duckable);
-    this.music = bus(1, this.musicLevel);
-    // the effects slider also controls the ambience, but only the ambience can be ducked
-    this.ambience = bus(loudness(volumes.sfx), this.duckable);
+    const level = (c: Channel, to: AudioNode) => bus(loudness(volumes[c]), to), music = level('music', this.duckable);
+    this.ways = { ui: level('ui', sum), combat: level('combat', sum), special: level('special', sum), voice: level('voice', sum), ambience: level('ambience', this.duckable), scene: level('ambience', sum) };
+    const { ui, combat, special, voice, ambience, scene } = this.ways;
+    this.levels = { music: [music], ui: [ui], combat: [combat], special: [special], voice: [voice], ambience: [ambience, scene] };
+    this.music = bus(1, music);
     const hall = reverb(ctx, 'hall');
-    hall.output.connect(bus(1.35, this.musicLevel));
+    hall.output.connect(bus(1.35, music));
     this.musicSend = hall.input;
   }
 
@@ -65,10 +62,8 @@ export class Mixer {
   }
 
   setVolumes(v: Volumes) {
-    this.glide(this.master.gain, loudness(v.master));
-    this.glide(this.musicLevel.gain, loudness(v.music));
-    for (const g of [this.effects, this.ambience]) this.glide(g.gain, loudness(v.sfx));
-    this.glide(this.speech.gain, loudness(v.voice));
+    this.glide(this.master.gain, v.muted ? 0 : loudness(v.master));
+    for (const c of CHANNELS) for (const g of this.levels[c]) this.glide(g.gain, loudness(v[c]));
   }
 
   /** Music and ambience keep only `level` (0 = silent, 1 = unchanged) for `seconds`. The latest call wins, so `duck(1, 0)` ends a long one. */
