@@ -53,7 +53,7 @@ export function MarketTab({ desk }: { desk: Desk }) {
           : <div className="mt-2 flex flex-wrap gap-2">{free.map((o) => { const i = items.find((e) => e.id === o.item)!; return <button key={o.item} type="button" className={SMALL} aria-pressed={sell?.item === o.item} data-testid={`sell-${o.item}`} onClick={() => setSell({ item: o.item, price: i.price })}>{t(i.name)}</button>; })}</div>}
       {sell && what && <div className="mt-3 border-l-2 border-gold pl-3" data-testid="sell">
         <p className="font-semibold">{t(what.name)}</p>
-        <Range label="Preis" min={what.least ?? 2} max={what.most ?? what.price * 2} step={1} value={sell.price} onChange={(price) => setSell({ ...sell, price })} format={(v) => `${v} C`} />
+        <Range label="Preis" min={what.least ?? 2} max={what.most ?? what.price * 2} step={1} value={sell.price} onChange={(price) => setSell({ ...sell, price })} format={(v) => `${v}\u00a0C`} />
         <p className="my-2 text-[0.92rem]">{t('Der Markt behält {fee}, Du bekommst {n} Credits.', { fee: feeOf(sell.price), n: sell.price - feeOf(sell.price) })}</p>
         <div className="flex flex-wrap gap-2"><button type="button" className={`${SMALL} btn-red`} data-testid="sell-go" onClick={() => void offer()}>{t('Anbieten')}</button><button type="button" className={SMALL} onClick={() => setSell(null)}>{t('Doch nicht')}</button></div>
       </div>}

@@ -5,7 +5,8 @@ import { put, SLOW, worldLive } from './helpers';
 const START = { x: -22, z: 296 };
 let server: Awaited<ReturnType<typeof serve>>;
 test.beforeEach(async () => { server = await serve(); });
-test.afterEach(async () => { const wrong = server.wrong(); await server.close(); expect(wrong).toEqual([]); });
+// what is still on its way when a test ends is nobody's fault
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); const wrong = server.wrong(); await server.close(); expect(wrong).toEqual([]); });
 const office = async (page: Page) => { await page.goto('./#/amt'); await expect(page.getByTestId('office')).toHaveAttribute('data-live', 'true'); }, tab = (page: Page, id: string) => page.getByTestId(`office-tab-${id}`).click();
 const berlin = async (page: Page) => { await page.goto('./?debug#/berlin'); await worldLive(page); await expect(page.getByTestId('world-online')).toContainText('Berlin B1', { timeout: 20_000 * SLOW }); };
 const balance = (page: Page, n: number) => expect(page.getByTestId('office-credits')).toContainText(`${n} Credits`);

@@ -11,7 +11,6 @@ export interface Member { nick: string; token: string; get(path: string): Promis
 
 /** The real server in memory on a port of its own. The page still asks localhost:8080, as always, and is led there. */
 export async function serve() {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call
   const server = createGameServer({ allowNoOrigin: true, env: { ADMIN_PASSWORD: PASSWORD, ADMIN_SECRET: PASSWORD } }), { port } = await server.listen(0, '127.0.0.1') as { port: number }, home = `127.0.0.1:${port}`;
   let n = 0;
   const ask = async (method: string, path: string, token = '', body?: object) => (await (await fetch(`http://${home}${path}`, { method, headers: { ...(token && { authorization: `Bearer ${token}` }) }, ...(body && { body: JSON.stringify(body) }) })).json()) as Answer;
@@ -26,9 +25,7 @@ export async function serve() {
       }),
     };
     await me.get('/wallet');
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
     const { ledger } = server.economy, id = [...ledger.db.prepare('SELECT id FROM profile WHERE nick = ?').all(nick)][0].id as string;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     if (rich) ledger.tx(() => ledger.move(BANK, purse(id), rich, 'test', Date.now(), { xp: 5000 }));
     return me;
   };
@@ -49,6 +46,5 @@ export async function serve() {
     }, [PLAYER.key, JSON.stringify({ nick: me?.nick ?? '', token: me?.token ?? null, password: false, rev: 1, dirty: false, problem: null }), SETTINGS_KEY] as const);
     return errors;
   };
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return
   return { join, lead, close: () => server.close() as Promise<void>, wrong: () => server.economy.ledger.audit() as unknown[] };
 }

@@ -53,7 +53,7 @@ export function MissionForm({ draft: d, desk, city, onDone }: { draft: Draft; de
         </div> : <p className="mt-1 text-[0.92rem] text-mute">{t('Orte setzt Du in Berlin: hinlaufen und das Bürgeramt öffnen, oder auf der Karte wählen.')}</p>}
       </div>
       <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">{NUMBERS.map(([what, name, unit]) => { const l = limits(d.type, what, d.slots); return l && (
-        <div key={what}><p className="label text-[0.9rem]">{t(name)}</p>{l[0] === l[1] ? <p>{l[0]}</p> : <Range label={name} min={l[0]} max={l[1]} step={1} value={d[what]} onChange={(v) => useEconomy.setState({ draft: fit({ ...d, [what]: v }) })} format={(v) => `${v}${unit && ` ${unit}`}`} />}</div>
+        <div key={what}><p className="label text-[0.9rem]">{t(name)}</p>{l[0] === l[1] ? <p>{l[0]}</p> : <Range label={name} min={l[0]} max={l[1]} step={1} value={d[what]} onChange={(v) => useEconomy.setState({ draft: fit({ ...d, [what]: v }) })} format={(v) => `${v}${unit && `\u00a0${unit}`}`} />}</div>
       ); })}</div>
       <div className="border-t border-edge pt-3">
         <p className="text-[1.05rem]" data-testid="mission-cost">{t('Kostet zusammen {n} Credits.', { n: cost })} <span className={has < cost ? 'text-signal' : 'text-mute'}>{t('Selbst verdient hast Du {n}.', { n: has })}</span></p>
