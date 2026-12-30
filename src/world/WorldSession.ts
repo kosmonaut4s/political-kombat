@@ -143,6 +143,8 @@ export class WorldSession {
   brawl: Brawl | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
   private input: WorldInput | null = null;
+  /** The pointer of the mouse has been given free with the wheel. */
+  get mouseFree(): boolean { return !!this.input?.freed; }
   private readonly steps = new Steps('stepStone', (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain: gain * 0.7, pan, rate }));
   private walker!: Walker;
   private readonly trace: Trace;

@@ -14,14 +14,19 @@ import { useCheats } from '@/store/cheats';
 import { useStyle } from '@/store/style';
 import './cheats.css';
 
-interface Props { session?: FightSession | null; /** another style was chosen: whoever owns the session begins again with it */ onStyle?: () => void; /** what belongs to the world */ children?: ReactNode }
+interface Props { session?: FightSession | null; /** another style was chosen: whoever owns the session begins again with it */ onStyle?: () => void; /** the sections of the world, and what is in each; that of the fight comes after them */ tabs?: readonly (readonly [id: string, name: string])[]; children?: (tab: string) => ReactNode }
+
+const FIGHT = ['fight', 'Kampf'] as const;
+/** The section that was open last, until the page is left. */
+let last = '';
 
 const DAMAGE = [[1, '1×'], [2, '2×'], [5, '5×'], [99, '99×']] as const;
 
 /** Button and panel of the admin cheats: only for the admin and never in an online fight. */
 export function CheatPanel(p: Props) { return useAdmin() && !p.session?.config.online ? <Panel {...p} /> : null; }
 
-function Panel({ session, onStyle, children }: Props) {
+function Panel({ session, onStyle, tabs, children }: Props) {
+  const all = tabs ? [...tabs, FIGHT] : [FIGHT], [chosen, setChosen] = useState(last), tab = all.some(([id]) => id === chosen) ? chosen : all[0][0];
   const c = useCheats(), t = useT(), device = useDevice((s) => s.device), key = useKeyLabels(0, device), { style, setStyle } = useStyle(), [, changed] = useReducer((n: number) => n + 1, 0);
   const [fight, setFight] = useState<FightCheats | null>(null), box = useRef<HTMLElement>(null), button = useRef<HTMLButtonElement>(null), was = useRef(false), { open } = c, close = useCallback(() => useCheats.getState().set({ open: false }), []);
 
@@ -66,8 +71,9 @@ function Panel({ session, onStyle, children }: Props) {
         <p role="status">{session && !training && (c.used ? t('Dieser Kampf zählt nicht.') : fight?.duel ? '' : t('Der Gegner wartet, solange das Feld offen ist.'))}</p>
         <div className="seg"><button type="button" onClick={() => { c.reset(); fight?.setFoe(null); }}>{t('Alles aus')}</button><button type="button" data-sound="back" aria-label={t('Admin-Cheats schließen')} onClick={close}>×</button></div>
       </header>
-      <div className="cheats-body scroll">
-        {children}
+      {all.length > 1 && <div className="seg cheats-tabs" role="tablist" aria-label={t('Bereich')}>{all.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} data-testid={`cheats-tab-${id}`} onClick={() => { last = id; setChosen(id); }}>{t(name)}</button>)}</div>}
+      <div key={tab} className="cheats-body scroll">
+        {tab !== 'fight' ? children?.(tab) : <>
         <h3 className="label">{t('Kampf')}</h3>
         <div className="cheats-line">
           <div className="seg">{flip('Unverwundbar', c.god, () => c.set({ god: !c.god }))}{flip('Volle Energie', c.energy, () => c.set({ energy: !c.energy }))}{flip('Zeitlupe', c.slow, () => c.set({ slow: !c.slow }))}</div>
@@ -84,6 +90,7 @@ function Panel({ session, onStyle, children }: Props) {
         {own && <>
           <h3 className="label">{t('Kampfstil')}{session && <span className="text-mute"> · {t('der Kampf beginnt damit neu')}</span>}</h3>
           <div className="cheats-styles"><Choice label="Kampfstil" value={style} options={styles().map((s) => [s.id, s.name] as const)} onChange={(id) => { if (id === style) return; setStyle(id); onStyle?.(); }} /></div>
+        </>}
         </>}
       </div>
     </section>

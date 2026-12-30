@@ -418,6 +418,7 @@ async function adminServer(page: Page) {
   });
   return at;
 }
+const part = (page: Page, id: string) => page.getByTestId(`admin-tab-${id}`).click();
 async function login(page: Page) {
   await page.getByLabel(/passwort/i).fill('x');
   await page.getByRole('button', { name: 'Anmelden' }).click();
@@ -428,18 +429,18 @@ test('admin: long messages stay in their place, deleting asks first, times go ou
   await open(page);
   const server = await adminServer(page), { sent } = server;
   await page.evaluate(() => { location.hash = '#/admin'; });
-  await login(page);
+  await login(page); await part(page, 'feedback');
   expect(await page.evaluate(() => { const s = [...document.querySelectorAll<HTMLElement>('.scroll')].find((e) => e.textContent!.includes('Feedback (2)'))!; return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('p.whitespace-pre-wrap')].map((e) => e.offsetHeight <= 240))).toEqual([true, true]);
   // what somebody is just writing into the form is still there after a message has been deleted
-  await page.locator('input[maxlength="280"]').first().fill('Halb getippt');
+  await part(page, 'settings'); await page.locator('input[maxlength="280"]').first().fill('Halb getippt'); await expect(page.getByText('Nicht gespeicherte Einstellungen.')).toBeVisible(); await part(page, 'feedback');
   const del = page.getByRole('button', { name: 'Löschen', exact: true });
   await del.first().click();
   expect(sent.filter((q) => q.method === 'DELETE')).toEqual([]);
   await page.getByRole('button', { name: 'Wirklich löschen' }).click();
   await expect.poll(() => sent.filter((q) => q.method === 'DELETE').map((q) => q.path)).toEqual(['/admin/feedback/a']);
   await page.waitForTimeout(300);
-  await expect(page.locator('input[maxlength="280"]').first()).toHaveValue('Halb getippt');
+  await part(page, 'settings'); await expect(page.locator('input[maxlength="280"]').first()).toHaveValue('Halb getippt');
   const from = page.getByLabel('Ankündigung ab');
   expect(await from.inputValue()).toBe(await page.evaluate(() => { const d = new Date('2026-12-28T09:00:00Z'); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }));
   await from.fill('2026-12-31T20:15');
@@ -450,7 +451,7 @@ test('admin: long messages stay in their place, deleting asks first, times go ou
   server.storage = 'failed';
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(only).toBeVisible(); await expect(said).toHaveCount(0); await expect(warning).toContainText('nicht beschreibbar');
-  server.storage = 'disk';
+  server.storage = 'disk'; await part(page, 'feedback');
   await page.getByRole('tab', { name: 'In Arbeit' }).first().click();
   await expect(said).toBeVisible(); await expect(warning).toHaveCount(0);
   // at the end of the page the arrow key does not leaf through a message that nobody sees
@@ -471,7 +472,7 @@ test('admin: only what was changed is sent, and no answer that comes late takes 
   server.wrong = true; await enter(); await expect(wrong).toBeVisible();
   server.wrong = false; server.slow = 3000; await enter(); await expect(again).toBeVisible();
   expect(await wrong.count()).toBe(0);
-  await expect(page.getByText('Feedback (2)')).toBeVisible(); await expect(word).toHaveValue('x'); server.slow = 0;
+  await expect(page.getByText('Feedback (2)')).toBeVisible(); await part(page, 'settings'); await expect(word).toHaveValue('x'); server.slow = 0;
   // something is typed here, and meanwhile another device saves something else: both are kept
   await word.fill('xy'); server.config.maintenance = 'Wartung um 20 Uhr';
   await again.click();
@@ -504,13 +505,13 @@ test('admin: what could not be fetched is not shown as empty, and only a login t
   // the settings do not arrive: an empty form with a button to save would wipe out the real ones
   server.broken = ['/admin/config'];
   await page.evaluate(() => { location.hash = '#/admin'; });
-  await login(page);
+  await login(page); await part(page, 'settings');
   await expect(page.getByText('Noch nicht geladen')).toBeVisible(); await expect(field).toHaveCount(0); await expect(save).toHaveCount(0);
   server.broken = [];
   await page.getByRole('button', { name: 'Aktualisieren' }).click();
   await expect(field).toHaveValue('x'); await expect(save).toBeVisible();
   // one answer goes missing: it is saved all the same, and nobody has to log in again
-  server.broken = ['/admin/feedback', '/admin/status'];
+  server.broken = ['/admin/feedback', '/admin/status']; await part(page, 'feedback');
   await page.getByRole('tab', { name: 'In Arbeit' }).first().click();
   await expect(page.getByText('Gespeichert.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Aktualisieren' }).click();
@@ -519,11 +520,19 @@ test('admin: what could not be fetched is not shown as empty, and only a login t
   await page.getByRole('button', { name: 'Aktualisieren' }).click();
   await expect(page.getByText('Der Server antwortet nicht.')).toHaveCount(0);
   // the server has been restarted: that is said instead of "deleting failed", the password is gone from the field, and what was half written is still there afterwards
-  await field.fill('Halb getippt');
+  await part(page, 'settings'); await field.fill('Halb getippt'); await part(page, 'feedback');
   server.over = true;
   await page.getByRole('button', { name: 'Löschen', exact: true }).first().click(); await page.getByRole('button', { name: 'Wirklich löschen' }).click();
   await expect(page.getByText('Anmeldung abgelaufen.')).toBeVisible(); await expect(word).toHaveValue('');
   server.over = false;
   await login(page);
   await expect(field).toHaveValue('Halb getippt'); expect(server.sent.filter((q) => q.path !== '/admin/login').map((q) => q.method)).toEqual(['PUT']);
+});
+
+test('admin: feedback is found by its state and by a word in it', async ({ page }) => {
+  await open(page); await adminServer(page); await page.evaluate(() => { location.hash = '#/admin'; }); await login(page);
+  await page.getByRole('button', { name: 'Neues Feedback: 2' }).click();
+  const all = page.locator('p.whitespace-pre-wrap'), find = page.getByRole('searchbox'); await expect(all).toHaveCount(2);
+  await find.fill('www'); await expect(all).toHaveCount(1); await find.fill('gibt es nicht'); await expect(page.getByText('Nichts passt zu dieser Auswahl.')).toBeVisible(); await find.fill('');
+  await page.getByRole('button', { name: 'Erledigt', exact: true }).click(); await expect(all).toHaveCount(0);
 });

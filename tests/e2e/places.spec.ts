@@ -47,7 +47,7 @@ test('places: the admin reads an idea in the mailbox and goes to where it belong
   const { ideas } = await server(page); await login(page);
   ideas.push({ id: 'i0', text: 'hier bitte mehr wasser <b>', name: 'Unter den Linden', x: 640, z: 200, heading: 0, at: 1, status: 'new', reply: '' });
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await ready(page);
-  await page.getByTestId('cheats-open').click(); await tap(page.getByText('Postfach: Ideen der Spieler')); const box = page.getByTestId('idea-box'); await expect(box).toContainText('mehr wasser <b>');
+  await page.getByTestId('cheats-open').click(); await tap(page.getByTestId('cheats-tab-mail')); const box = page.getByTestId('idea-box'); await expect(box).toContainText('mehr wasser <b>');
   await tap(box.getByRole('button', { name: 'Erledigt', exact: true })); await expect(box.getByTestId('idea')).toHaveCount(0); expect(ideas[0].status).toBe('done');
   await tap(box.getByRole('button', { name: /Auch erledigte/i })); await tap(box.getByRole('button', { name: /Dorthin teleportieren/i }));
   await expect(page.getByTestId('world-text')).toContainText('mehr wasser <b>', { timeout: 60_000 * SLOW });

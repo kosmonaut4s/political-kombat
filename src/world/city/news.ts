@@ -9,6 +9,8 @@ export const NEWS: readonly News[] = [
   {
     version: '0.18.0', title: 'Berlin wird größer',
     points: [
+      'Mausrad drücken gibt in Berlin den Mauszeiger frei und fängt ihn wieder ein.',
+      'Admin Center: In Berlin in Bereiche geteilt, mit Suche nach Orten, Arenen und Geheimnissen und einem Knopf zurück zum letzten Ort. Die Admin-Seite hat Reiter, Suche und eine lesbare Statistik.',
       'Zehn Arenen: In jedem Viertel steht jetzt eine eigene Kampfarena mit eigener Regel, von Lichtwänden über Strom im Boden bis zu wenig Schwerkraft. Fünf Gegner je Arena, eine Medaille für jeden Sieg, Credits einmal am Tag.',
       'Berlin reicht jetzt bis zum Alexanderplatz und nach Kreuzberg, über den Landwehrkanal zum Halleschen Tor und zum Oranienplatz. Karte und Minikarte sind mitgewachsen.',
       'Zwölf neue Läden: Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel.',

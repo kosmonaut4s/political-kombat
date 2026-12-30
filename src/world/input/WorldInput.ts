@@ -37,6 +37,8 @@ export class WorldInput {
   private hurry = false;
   private deaf = false;
   private caught = false;
+  /** the wheel has been pressed to get the pointer of the mouse: that is no wish for the menu */
+  freed = false;
   /** a fight goes on in the street: then the buttons of a controller are those of the fight */
   fighting = false;
   private shield = { mouse: false, pad: false, finger: null as number | null };
@@ -47,6 +49,8 @@ export class WorldInput {
     addEventListener('keydown', (e) => this.key(e, true), on); addEventListener('keyup', (e) => this.key(e, false), on); addEventListener('blur', () => this.release(), on);
     // while the menu of the browser is open nobody hears that a key is let go
     area.addEventListener('contextmenu', (e) => e.preventDefault(), on);
+    // pressing the wheel would begin to scroll
+    area.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }, on);
     area.addEventListener('pointerdown', (e) => this.down(e), on); addEventListener('pointermove', (e) => this.move(e), on);
     for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, (e) => this.up(e), on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); }, on);
@@ -79,6 +83,8 @@ export class WorldInput {
   private key(e: KeyboardEvent, down: boolean) {
     // the Escape that has closed something over the world is used up
     if (this.deaf || (down && e.code === 'Escape' && e.defaultPrevented)) return;
+    // whoever writes something does not walk
+    if (down && e.code !== 'Escape' && (e.target as Element | null)?.closest?.('input, textarea, select')) return;
     // a key that is let go is let go, whatever else is held; and while Cmd is held a Mac does not tell about the others
     if (!down && e.key === 'Meta') this.held.clear();
     if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
@@ -93,11 +99,13 @@ export class WorldInput {
     this.held.add(e.code); if (c && !e.repeat) this.give(c);
   }
   /** Where the mouse cannot be caught it turns the view while it is held. */
-  private catch() { try { void Promise.resolve(this.area.requestPointerLock()).catch(() => undefined); } catch { /* not offered */ } }
+  private catch() { this.freed = false; try { void Promise.resolve(this.area.requestPointerLock()).catch(() => undefined); } catch { /* not offered */ } }
   private down(e: PointerEvent) {
     if (this.deaf) return;
     if (e.pointerType !== 'touch') {
       if (e.button === 2) this.shield.mouse = true;
+      // the wheel gives the pointer free and catches it again
+      if (e.button === 1) { if (document.pointerLockElement === this.area) { this.freed = true; this.drag = false; document.exitPointerLock(); } else this.catch(); }
       if (e.button) return;
       // the first click catches the mouse, every other one is a blow
       if (document.pointerLockElement === this.area) this.give('strike');
