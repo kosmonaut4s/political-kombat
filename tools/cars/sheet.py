@@ -1,5 +1,5 @@
 """
-Step 1 of 2: the pictures of the six bodies on one sheet of three by two fields, and small pictures of what stands at the kerb for build.mjs.
+Step 1 of 2: the pictures of the nine bodies on one sheet of three by three fields, and small pictures of what stands at the kerb for build.mjs.
 
   python tools/cars/sheet.py <raw> <work>          cars.webp
   python tools/cars/sheet.py <raw> <work> rides    rides.webp: one row for the tram and the boats
@@ -15,8 +15,8 @@ raw, work = Path(sys.argv[1]), Path(sys.argv[2])
 SIZE, STRIP = 1024, 32
 WHAT = sys.argv[3] if len(sys.argv) > 3 else 'cars'
 # the order is that of FIELD in build.mjs
-BODIES = ['autonomous-robotaxi-pod', 'retro-futuristic-hover-car', 'futuristic-flying-car', 'electric-delivery-van', 'futuristic-police-car', 'double-decker-bus']
-KERB = ['electric-kick-scooter', 'electric-bike', 'cyberpunk-motorcycle']
+BODIES = ['autonomous-robotaxi-pod', 'retro-futuristic-hover-car', 'futuristic-flying-car', 'electric-delivery-van', 'futuristic-police-car', 'double-decker-bus', 'pappe', 'besen', 'stimme']
+KERB = ['electric-kick-scooter', 'electric-bike', 'cyberpunk-motorcycle', 'schwebe']
 if WHAT == 'rides': BODIES, KERB = ['tram', 'water-taxi-boat', 'police-patrol-boat'], []
 ROWS = len(BODIES) // 3
 # fields of the pictures, out of 2048, that are changed: windows with somebody at home, and what looks like an emblem, a flag or a brand
@@ -46,6 +46,7 @@ def paint(name, c):
     if name == BODIES[2]: return step(0.4, 0.55, light) * grey, light / 0.66
     if name == BODIES[3]: return step(0.12, 0.28, b - r), b / 0.8
     if name == BODIES[5]: return step(0.22, 0.38, r - b) * step(0.7, 0.85, r) * (1 - step(0.62, 0.72, g)), r / 0.92
+    if name in BODIES[6:]: return step(0.06, 0.18, g - np.maximum(r, b)), g / 0.8
     return np.zeros_like(light), light
 
 
@@ -78,4 +79,7 @@ for i, name in enumerate(BODIES):
         sheet.paste((*srgb, 255), (at[0] + k * 64, at[1] + SIZE - STRIP, at[0] + k * 64 + 64, at[1] + SIZE))
 out = Path(__file__).parents[2] / 'public/assets/cars' / f'{WHAT}.webp'
 sheet.save(out, quality=84, alpha_quality=90, method=6, exact=True); print(out.name, out.stat().st_size)
-for name in KERB: (work / f'{name}.rgb').write_bytes(read(name)[1].resize((512, 512), Image.LANCZOS).tobytes())
+for name in KERB:
+    c = np.asarray(read(name)[1].resize((512, 512), Image.LANCZOS)).astype(np.float32) / 255
+    if name == 'schwebe': m = step(0.06, 0.18, c[..., 1] - np.maximum(c[..., 0], c[..., 2]))[..., None]; c = c * (1 - m) + m * np.array([0.6, 0.13, 0.42]) * c[..., 1:2] / 0.8
+    (work / f'{name}.rgb').write_bytes((np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())

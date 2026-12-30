@@ -2229,4 +2229,8 @@ const EN: Record<string, string> = {
   'Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.': 'The next train will pick you up. Stay close. The ticket inspectors are on strike, so the ride is free.',
   'Zurückbleiben, bitte. Du sitzt in der Linie U0.': 'Stand clear, please. You are on line U0.',
   'Ausgestiegen. Danke, dass du die U-Bahn über der Erde benutzt hast.': 'You got off. Thank you for riding the underground above the ground.',
+  'Aufs Schwebebike steigen': 'Get on the hoverbike',
+  'Neue Fahrzeuge: Die Kehrmaschine kehrt alles unter den Teppich, der Wahlkampfwagen verspricht alles, der Retro-Kleinwagen hatte zwölf Jahre Lieferzeit. Am Straßenrand steht jetzt ein Schwebebike zum Mitnehmen.': 'New vehicles: the street sweeper sweeps everything under the rug, the campaign truck promises everything, and the retro car took twelve years to be delivered. A hoverbike is now waiting at the kerb for you to take.',
+  'Schwebebike und neuer Verkehr': 'Hoverbike and new traffic',
+  'Am Bordstein steht ein Schwebebike. Aufsteigen, Gas geben und auf den Verkehr achten: Wer findet Kehrmaschine und Wahlkampfwagen?': 'There is a hoverbike at the kerb. Get on, step on it and mind the traffic: who will find the street sweeper and the campaign truck?',
 };

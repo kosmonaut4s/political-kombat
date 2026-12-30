@@ -135,7 +135,8 @@ it('city: whoever is near sees blows and fights, and only what a fight can be is
 });
 
 it('city: a vehicle that somebody takes and leaves stands there for everybody, also for whoever comes later', async (t) => {
-  for (const bad of [{ take: [4, 0, 0] }, { take: [1, 'a', 0] }, { leave: [1, 2, 3] }, { leave: [1, 2, 3, NaN] }, {}]) assert.equal(validateMessage({ t: 'kerb', ...bad }).ok, false);
+  for (const bad of [{ take: [4, 0, 0] }, { take: [7, 0, 0] }, { take: [1, 'a', 0] }, { leave: [1, 2, 3] }, { leave: [1, 2, 3, NaN] }, {}]) assert.equal(validateMessage({ t: 'kerb', ...bad }).ok, false);
+  assert.equal(validateMessage({ t: 'kerb', take: [6, 0, 0] }).ok, true);
   const join = await start(t), a = await join(), b = await join(), kerb = (m) => m.t === 'kerb';
   for (const p of [a, b]) { p.say(enter('P')); assert.deepEqual((await p.hear(kerb)).all, []); p.say({ t: 'at', at: [10, 0, 10, 0, 0, 1] }); }
   a.say({ t: 'kerb', take: [1, 10.5, 10] }); assert.deepEqual((await b.hear(kerb)).all, [[1, 10.5, 10]]);

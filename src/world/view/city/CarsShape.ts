@@ -6,10 +6,11 @@ import { KIND } from './CarsTraffic';
 /** What a face is made of: the shader paints lamps, seams, windows and strips of light onto it. */
 export const PART = { paint: 0, glass: 1, front: 2, tail: 3, sill: 4, under: 5, jet: 6, window: 7, flag: 8, beacon: 9, tube: 10, taxi: 11, dark: 12, /** the picture of a model */ skin: 13, lamp: 14, rear: 15 } as const;
 /** Pictures on the sheet that is drawn in CarsLook, none is 0. */
-export const CELL = { none: 0, parcel: 1, line: 2, office: 3, taxi: 4, flag: 5, detour: 6, horn: 7, seat: 8, plate: 9, /** on the tram and the boats */ tram: 10, boat: 11, duck: 12 } as const;
+export const CELL = { none: 0, parcel: 1, line: 2, office: 3, taxi: 4, flag: 5, detour: 6, horn: 7, seat: 8, plate: 9, /** on the tram and the boats */ tram: 10, boat: 11, duck: 12, sweep: 13, promise: 14, wait: 15 } as const;
 /** Where a car has its lamps: metres from its middle, from its floor and to the sides, in front and behind. */
 export const LAMPS: readonly (readonly [front: number, y: number, x: number, tail: number, y: number, x: number])[] = [
   [1.8, 0.62, 0.72, -1.8, 0.62, 0.78], [2.2, 0.5, 0.42, -2.25, 0.62, 0.55], [2.1, 0.42, 0.34, -2.1, 0.98, 0.5], [2.5, 0.82, 0.82, -2.6, 0.62, 0.92], [3.05, 0.5, 0.42, -3.1, 0.62, 0.55], [2.2, 0.5, 0.8, -2.35, 0.72, 0.8], [5.1, 0.9, 1, -5.2, 0.7, 1.12],
+  [1.78, 0.62, 0.53, -1.84, 0.71, 0.7], [2.1, 0.68, 0.66, -2.36, 0.66, 0.78], [2.55, 0.79, 0.8, -2.68, 0.56, 0.84],
   // both halves of the tram and the two boats (RidesPlan): what they do not have lies deep in the ground
   [10.45, 1.13, 0.76, 0, -60, 0], [0, -60, 0, -10.45, 1.13, 0.5], [3.1, 1.75, 0.12, 0, -60, 0], [3.1, 1.75, 0.12, 0, -60, 0],
 ];
@@ -175,14 +176,17 @@ function bus(): BufferGeometry {
 }
 
 /** Metres to the wheels in front and behind, and their radius; 0 where there are none to be seen. */
-const WHEELS: readonly (readonly [number, number, number])[] = [[1.0, -1.0, 0.37], [0, 0, 0], [1.72, 0, 0.29], [1.76, -1.66, 0.39], [0, 0, 0], [1.44, -1.44, 0.42], [2.95, -1.9, 0.6]];
+const WHEELS: readonly (readonly [number, number, number])[] = [[1.0, -1.0, 0.37], [0, 0, 0], [1.72, 0, 0.29], [1.76, -1.66, 0.39], [0, 0, 0], [1.44, -1.44, 0.42], [2.95, -1.9, 0.6], [1.06, -1.08, 0.3], [-1.42, 0, 0.4], [1.62, -1.78, 0.36]];
 /** What a model does not have: plates, signs, lamps, neon and what carries it. `reach` says how far out its body goes there. */
 export function extras(kind: number, reach: Reach): BufferGeometry {
-  const s = new Shell(), [fz, fy, fx, bz, by, bx] = LAMPS[kind], big = kind === KIND.bus, slim = kind === KIND.sedan || kind === KIND.racer || kind === KIND.limo, wide = big ? 0.42 : 0.24, high = big ? 0.2 : 0.09;
+  const s = new Shell(), [fz, fy, fx, bz, by, bx] = LAMPS[kind], big = kind === KIND.bus, slim = kind === KIND.sedan || kind === KIND.racer || kind === KIND.limo || kind === KIND.retro, wide = big ? 0.42 : 0.24, high = big ? 0.2 : 0.09, retro = kind === KIND.retro;
   const sign = (part: number, cell: number, way: 'front' | 'back', y: number, w: number, h: number) => { const d = way === 'front' ? 1 : -1; s.box(part, [0, y, Math.max(...[-0.4, 0, 0.4].map((u) => reach(way, u * w, y) * d)) * d + d * 0.02], [w, h, 0.04], { cell }); };
   const board = (part: number, cell: number, z: number, y: number, l: number, h: number) => { for (const x of [-1, 1]) s.box(part, [x * (Math.max(...[-0.4, 0, 0.4].map((u) => reach('side', z + u * l, y))) + 0.02), y, z], [0.03, h, l], { cell, side: true }); };
   for (const x of [-1, 1]) {
-    s.box(PART.lamp, [x * fx, fy, reach('front', x * fx, fy) || fz], [wide, high, 0.08]); s.box(PART.rear, [x * bx, by, reach('back', x * bx, by) || bz], [wide, high, 0.08]);
+    const nose = reach('front', x * fx, fy) || fz, tail = reach('back', x * bx, by) || bz;
+    // round eyes, and lamps that stand upright
+    if (retro) { const p = (i: number): [number, number, number] => [x * fx + Math.cos((i / 12) * 6.2832) * 0.115, fy + Math.sin((i / 12) * 6.2832) * 0.115, nose + 0.012]; for (let i = 0; i < 12; i += 2) s.quad([[x * fx, fy, nose + 0.03], p(i), p(i + 1), p(i + 2)], [0, fy, 0], () => [PART.lamp, 0, 0, 0]); } else s.box(PART.lamp, [x * fx, fy, nose], [wide, high, 0.08]);
+    s.box(PART.rear, [x * bx, by, tail], retro ? [0.065, 0.22, 0.04] : [wide, high, 0.08]);
     const l = Math.min(-bz, fz); s.box(PART.tube, [x * 0.38, 0.05, 0], [0.05, 0.03, l * 1.3]); if (kind !== KIND.racer) s.box(PART.tube, [x * (reach('side', 0, 0.42) + 0.01), 0.42, 0], [0.03, 0.035, l * 0.9]);
   }
   // turbines where the model has its wheels: how far along, and how large
@@ -192,9 +196,12 @@ export function extras(kind: number, reach: Reach): BufferGeometry {
     for (let i = 0; i < 14; i += 2) s.quad([[at, r, z], p(i, 1), p(i + 1, 1), p(i + 2, 1)], [0, r, z], (_, b, c) => [PART.jet, 0, (c - z) / r, (b - r) / r]);
   }
   for (const z of big ? [3.6, 0, -3.6] : kind === KIND.limo ? [2, 0, -2] : [fz * 0.58, bz * 0.58]) s.jet(slim ? 0.3 : 0.62, slim ? 0.05 : -0.06, z, big ? 0.5 : slim ? 0.22 : 0.34, slim ? 0.14 : 0.24);
-  sign(dark, CELL.plate, 'front', kind === KIND.van ? 0.5 : 0.34, 0.5, 0.12); sign(dark, CELL.plate, 'back', kind === KIND.racer ? 0.5 : 0.4, 0.5, 0.12);
+  sign(dark, CELL.plate, 'front', kind === KIND.van ? 0.5 : kind === KIND.sweeper ? 0.72 : 0.34, 0.5, 0.12); sign(dark, CELL.plate, 'back', kind === KIND.racer ? 0.5 : retro ? 0.56 : 0.4, 0.5, 0.12);
   if (kind === KIND.taxi) { sign(PART.taxi, CELL.taxi, 'front', 2, 0.86, 0.24); sign(PART.taxi, CELL.taxi, 'back', 2, 0.86, 0.24); board(PART.taxi, CELL.detour, 0, 0.86, 1.7, 0.2); }
   if (kind === KIND.van) { board(dark, CELL.parcel, -0.95, 1.75, 2.5, 0.46); sign(dark, CELL.horn, 'back', 1.7, 1.5, 0.28); }
+  if (retro) board(dark, CELL.wait, 0.1, 0.5, 0.92, 0.12);
+  if (kind === KIND.sweeper) { board(dark, CELL.sweep, -0.12, 0.82, 1.5, 0.26); sign(dark, CELL.sweep, 'back', 1.5, 1.14, 0.2); for (const x of [-1, 1]) s.box(PART.beacon, [x * 0.45, 2.25, 1.2], [0.24, 0.13, 0.22], { top: 0.8, long: 0.8 }); }
+  if (kind === KIND.stage) { board(dark, CELL.promise, -0.42, 0.66, 1.7, 0.27); sign(dark, CELL.promise, 'back', 0.7, 1.8, 0.22); }
   if (kind === KIND.patrol) { board(dark, CELL.office, 0.1, 0.66, 1.3, 0.2); for (const x of [-1, 1]) s.box(PART.beacon, [x * 0.36, 1.5, 0], [0.4, 0.12, 0.24], { top: 0.9, long: 0.7 }); }
   if (big) { board(dark, CELL.line, 1.7, 2.42, 3.2, 0.3); board(dark, CELL.seat, -1.6, 0.72, 4.4, 0.28); sign(dark, CELL.line, 'front', 2.42, 1.9, 0.28); sign(dark, CELL.line, 'back', 2.42, 1.9, 0.28); for (const x of [-1, 1]) s.box(PART.tube, [x * 1.2, 4.12, 0], [0.04, 0.04, 9.2]); }
   // cloth is seen from both sides
@@ -204,5 +211,5 @@ export function extras(kind: number, reach: Reach): BufferGeometry {
 
 /** One body for each kind, for as long as the models are on their way; a taxi is a private car with a sign on top. */
 export const bodies = (): { kinds: readonly number[]; shape: BufferGeometry }[] => [
-  { kinds: [KIND.taxi, KIND.sedan], shape: sedan() }, { kinds: [KIND.racer], shape: racer() }, { kinds: [KIND.van], shape: van() }, { kinds: [KIND.limo], shape: limo() }, { kinds: [KIND.patrol], shape: patrol() }, { kinds: [KIND.bus], shape: bus() },
+  { kinds: [KIND.taxi, KIND.sedan, KIND.retro], shape: sedan() }, { kinds: [KIND.racer], shape: racer() }, { kinds: [KIND.van, KIND.sweeper, KIND.stage], shape: van() }, { kinds: [KIND.limo], shape: limo() }, { kinds: [KIND.patrol], shape: patrol() }, { kinds: [KIND.bus], shape: bus() },
 ];

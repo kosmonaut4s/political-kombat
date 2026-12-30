@@ -616,6 +616,7 @@ const SCENES: Record<string, Spec[]> = {
   scooter: [[0, { ...SEATED, hipY: 0.1, hipZ: -0.14, hipP: 4, spP: 7, hdP: -4, lfX: 0.05, lfY: 0.14, lfZ: 0.08, lfYaw: 4, rfX: -0.05, rfY: 0.14, rfZ: -0.24, rfYaw: -14, ...bars(0.21, -0.43, 0.36) }]],
   bike: [[0, { ...SEATED, hipY: 0.03, hipZ: -0.26, hipP: 14, spP: 16, hdP: -12, lfX: 0.12, lfY: 0.34, lfZ: 0.12, lfP: 6, lfYaw: 0, rfX: -0.12, rfY: 0.16, rfZ: -0.02, rfP: 12, rfYaw: 0, ...bars(0.24, -0.46, 0.32) }]],
   moto: [[0, { ...SEATED, hipY: 0.03, hipZ: -0.44, hipP: 22, spP: 30, hdP: -20, lfX: 0.25, lfY: 0.36, lfZ: -0.3, lfP: 18, lfYaw: 4, rfX: -0.25, rfY: 0.36, rfZ: -0.3, rfP: 18, rfYaw: -4, ...bars(0.28, -0.3, 0.42) }]],
+  hover: [[0, { ...SEATED, hipY: 0.05, hipZ: -0.42, hipP: 20, spP: 27, hdP: -18, lfX: 0.27, lfY: 0.39, lfZ: -0.3, lfP: 16, lfYaw: 4, rfX: -0.27, rfY: 0.39, rfZ: -0.3, rfP: 16, rfYaw: -4, ...bars(0.33, -0.34, 0.44) }]],
   // hit reactions
   // what the muscles do after a blow; which way head, trunk and arms are thrown comes from the blow itself, see reflex.ts
   hitHigh: [[0, {}], [3, { spP: -3, hipP: -3, hdP: -8, hipZ: -0.06, hipY: -0.09, lhX: 0.18, lhY: -0.2, lhZ: 0.3, rhX: -0.2, rhY: -0.2, rhZ: 0.2, lWr: 0, rWr: 0, lFist: 0.6, rFist: 0.6, rfZ: -0.33 }, 'out'], [11, { spP: 9, hdP: 6, hipZ: -0.05, hipY: -0.12, lhX: 0.13, lhY: -0.15, rhX: -0.17, rhY: -0.13, lWr: 0, rWr: 0, lFist: 0.8, rFist: 0.8, rfZ: -0.33 }], [22, {}]],

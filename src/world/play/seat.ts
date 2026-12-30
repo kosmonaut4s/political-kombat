@@ -2,7 +2,7 @@ import type { Object3D } from 'three';
 import { round } from '../core/mover';
 
 /** What somebody can sit down on, or ride. */
-export type Ride = 'scooter' | 'bike' | 'moto';
+export type Ride = 'scooter' | 'bike' | 'moto' | 'hover';
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */
 export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; end(): void }
@@ -20,6 +20,7 @@ export const DRIVE: Readonly<Record<Ride, { easy: number; fast: number; push: nu
   scooter: { easy: 4, fast: 7, push: 4, brake: 9, turn: 2.8, away: 0.7 },
   bike: { easy: 5, fast: 9, push: 4, brake: 9, turn: 2.5, away: 1.1 },
   moto: { easy: 8, fast: 17, push: 8, brake: 14, turn: 2.2, away: 1.9 },
+  hover: { easy: 9, fast: 21, push: 9, brake: 13, turn: 2, away: 2.2 },
 };
 /** Metres a second it may be faster than it really gets on, before it has met a wall. */
 const MET = 1.5;

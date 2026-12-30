@@ -219,7 +219,7 @@ export function validateMessage(value) {
     }
     case 'kerb': {
       const { take, leave } = m;
-      if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && take[0] >= 1 && take[0] <= 3 && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');
+      if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && [1, 2, 3, 6].includes(take[0]) && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');
       return leave === null || (Array.isArray(leave) && leave.length === 4 && leave.every(isCoordinate)) ? ok({ t: 'kerb', leave }) : bad('leave must be x, y, z and turn');
     }
     case 'crowd':

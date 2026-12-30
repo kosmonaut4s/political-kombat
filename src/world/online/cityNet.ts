@@ -5,7 +5,7 @@ import { ROW, type Row, type Standing } from './Bout';
 import { parseServerMessage, PROTOCOL, type ServerMessage } from '@/game/net/protocol';
 
 /** What somebody sits on or in, by the number it has in a message. The server lets 0 to 9 through; whoever does not know a number sees somebody on foot. */
-export const RIDES = [null, 'scooter', 'bike', 'moto', 'bench', 'taxi'] as const;
+export const RIDES = [null, 'scooter', 'bike', 'moto', 'bench', 'taxi', 'hover'] as const;
 export type Riding = typeof RIDES[number];
 /** Where somebody is: metres, radians, metres a second. */
 export interface At { x: number; y: number; z: number; heading: number; speed: number; grounded: boolean; ride?: Riding }
@@ -23,7 +23,7 @@ export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the se
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
 
 /** The vehicles that stand about, by the number they have in RIDES. */
-const KERBS: readonly (Ride | null)[] = [null, 'scooter', 'bike', 'moto'];
+const KERBS: readonly (Ride | null)[] = [null, 'scooter', 'bike', 'moto', null, null, 'hover'];
 const cm = (v: number) => Math.round(v * 100) / 100;
 export const kerbMessage = (m: Moving): object => (m.do === 'take' ? { t: 'kerb', take: [KERBS.indexOf(m.kind), cm(m.x), cm(m.z)] } : { t: 'kerb', leave: m.at && m.at.map(cm) });
 

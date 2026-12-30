@@ -15,6 +15,7 @@ export const NEWS: readonly News[] = [
       'Gesten: Mit G oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Alle in der Nähe sehen es.',
       'Straßenbahn, Wassertaxis und Polizeiboote: Am Alexanderplatz fährt die Ringbahn, auf der Spree und den Kanälen sind Boote unterwegs.',
       'Hochbahn: Über Kreuzberg fährt jetzt die Linie U0. Am Schild einsteigen, über den Kanal fahren und am nächsten Halt wieder raus.',
+      'Neue Fahrzeuge: Die Kehrmaschine kehrt alles unter den Teppich, der Wahlkampfwagen verspricht alles, der Retro-Kleinwagen hatte zwölf Jahre Lieferzeit. Am Straßenrand steht jetzt ein Schwebebike zum Mitnehmen.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
     ],
     places: [
@@ -33,6 +34,7 @@ export const NEWS: readonly News[] = [
       { id: 'zeughaus', x: 1229, z: 205, heading: 3.14, title: 'Zeughaus', text: 'Lichtshow auf der Fassade gegenüber: goldene Risse im Stein.' },
       { id: 'tram', x: 1910, z: -175, heading: -2.9, title: 'Straßenbahn', text: 'Ring ohne Ende: An der Haltestelle warten, bis die Bahn kommt. Weicht man ihr richtig aus?' },
       { id: 'boote', x: 640, z: -300, heading: -1, title: 'Boote auf der Spree', text: 'Wassertaxis und die Entenpolizei kommen alle paar Augenblicke vorbei.' },
+      { id: 'schwebebike', x: 221, z: 300, heading: 2.4, title: 'Schwebebike und neuer Verkehr', text: 'Am Bordstein steht ein Schwebebike. Aufsteigen, Gas geben und auf den Verkehr achten: Wer findet Kehrmaschine und Wahlkampfwagen?' },
     ],
   },
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },

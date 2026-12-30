@@ -107,7 +107,7 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
 /** Metres to something that can be used, and what is said there. */
-const GRAB = 1.5, SEATS: Readonly<Record<Seat, string>> = { bench: 'Hinsetzen', scooter: 'Auf den E-Scooter steigen', bike: 'Aufs E-Bike steigen', moto: 'Aufs Motorrad steigen' };
+const GRAB = 1.5, SEATS: Readonly<Record<Seat, string>> = { bench: 'Hinsetzen', scooter: 'Auf den E-Scooter steigen', bike: 'Aufs E-Bike steigen', moto: 'Aufs Motorrad steigen', hover: 'Aufs Schwebebike steigen' };
 const TALK = 3, HELPER = 2, BOARD = 4.6, FILE = 1.9, FRONT = 2.2, ROOM = 2, ABOVE = 2;
 /** The direction of a fight in which the nearest famous place is behind it. */
 const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
@@ -240,7 +240,7 @@ export function WorldScreen() {
         const offer = () => {
           const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
-          const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) return null;
+          const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) return null;
           const { kind } = at; if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
           return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : 'Lenke wie beim Laufen. Rennen gibt Gas.'); } } };
         };

@@ -154,7 +154,8 @@ export class CitySound {
     if (!r) return;
     if (this.starting > 0 && this.shot(desk, 'start', { gain: busy * 0.5, rate: r.kind === 'moto' ? 0.75 : 1.1, first: true })) this.starting = 0;
     const k = Math.min(1, Math.max(0, r.speed / DRIVE[r.kind].fast)), before = this.speed / DRIVE[r.kind].fast, push = (r.speed - this.speed) / s; this.speed = r.speed;
-    this.want(r.kind, busy * (0.35 + 0.4 * k + (push > 1 ? 0.15 : 0)), undefined, 0.55 + 0.95 * k, true); this.want('tyres', busy * 0.7 * k, undefined, 0.8 + 0.4 * k, true);
+    // it flies like a taxi, only smaller
+    const hover = r.kind === 'hover'; this.want(hover ? 'taxi' : r.kind as Exclude<Ride, 'hover'>, busy * (0.35 + 0.4 * k + (push > 1 ? 0.15 : 0)), undefined, (hover ? 0.8 : 0.55) + 0.95 * k, true); if (!hover) this.want('tyres', busy * 0.7 * k, undefined, 0.8 + 0.4 * k, true);
     if (push < -HARD && before > 0.12 && this.brakes <= 0 && this.shot(desk, 'brake', { gain: busy * (0.25 + 0.4 * before), rate: between(0.95, 1.06) })) this.brakes = 1.6;
   }
 

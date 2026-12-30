@@ -314,7 +314,7 @@ test('phone: in the selection no name lies under a button, on small screens too'
       // all eight values are there without scrolling, except on the very lowest screens, and on a tablet everything is
       const values = [...root.querySelectorAll('.select-sheet dl > div')].filter((s) => s.checkVisibility());
       if (values.length !== (innerHeight === 300 ? 0 : 8)) out.push(`${values.length} Werte zu sehen`);
-      if (values.some((v) => [...v.children].some((c) => c.scrollWidth > c.clientWidth + 1) || v.getBoundingClientRect().right > sheet.right)) out.push('Werte ragen hinaus');
+      for (const v of values) if ([...v.children].some((c) => c.scrollWidth > c.clientWidth + 1) || v.getBoundingClientRect().right > sheet.right) out.push(`${v.textContent} ragt hinaus: ${[...v.children].map((c) => `${c.scrollWidth} von ${c.clientWidth}`)}`);
       for (const s of root.querySelectorAll('.select-sheet dd')) if (s.checkVisibility() && s.getBoundingClientRect().bottom > sheet.bottom) out.push('Werte sind verdeckt');
       if (innerWidth > 800 && innerHeight > innerWidth && list.scrollHeight > list.clientHeight + 1) out.push('das Blatt ist abgeschnitten');
       for (const s of root.querySelectorAll('.swatch')) { const r = s.getBoundingClientRect(); if (r.top < sheet.top || r.bottom > sheet.bottom + 1 || r.right > sheet.right - 4) out.push('Outfits sind verdeckt'); if (r.width < 24 || r.height < 24) out.push(`Outfit ist nur ${r.width} × ${r.height} groß`); }

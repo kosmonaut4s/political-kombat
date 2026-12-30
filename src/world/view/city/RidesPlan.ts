@@ -1,7 +1,7 @@
 import { WAYS } from '../../city/ways';
 
 /** Kinds as the shaders of the cars know them, which count on from those. A tram has two halves that meet in its joint. */
-export const RIDE = { front: 7, rear: 8, taxi: 9, police: 10 } as const;
+export const RIDE = { front: 10, rear: 11, taxi: 12, police: 13 } as const;
 /** Metres. A tram stays below every car that floats over the same street, and a boat below every bridge: `draft` of it is under water. */
 export const TRAM = { half: 10.5, wide: 2.6, high: 3.1 }, BOAT = { long: 6.8, wide: 2.8, high: 2.97, draft: 0.8 };
 /** Seconds after which all of them are where they were: that of the time of the city in WorldSession. */

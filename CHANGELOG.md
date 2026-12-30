@@ -13,6 +13,8 @@
 * **Mehrere Berlin:** Ist eine Stadt mit 20 Spielern voll, öffnet sich die nächste
 * **Gesten:** Mit **G** oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Wer in der Nähe ist, sieht es. An Gedenkorten geht nur Leises
 * **Straßenbahn, Wassertaxis und Polizeiboote:** Am Alexanderplatz fährt eine leuchtende Ringbahn mit zwei Haltestellen, auf der Spree und den Kanälen sind zwölf Wassertaxis und die Entenpolizei unterwegs. Alle Spieler sehen dieselben
+* **Neue Fahrzeuge:** Kehrmaschine, Wahlkampfwagen mit Bühne, Lautsprechern und neun Mikrofonen und ein Retro-Kleinwagen mit Gepäck auf dem Dach fahren im Verkehr mit. Am Straßenrand steht ein **Schwebebike**, mit dem man fahren kann. Andere Spieler sehen einen darauf
+* **Namen in der Kämpferauswahl:** Auf Windows passen lange Namen und alle Werte wieder ganz ins Bild
 * **Hochbahn:** Über Kreuzberg fährt die Linie U0 auf Pfeilern von der Möckernbrücke über das Hallesche Tor und die Prinzenstraße bis über den Stadtrand hinaus. Am gelben Schild einsteigen, mitfahren und an einem Halt aussteigen. Alle Spieler sehen dieselben Züge
 * **Neue Töne:** Stadtbrummen, Wind, Regen auf Stein und Laub, Spree und S-Bahn, eigene Motoren mit Vorbeifahrt für jedes Fahrzeug und eine eigene Stimme für jede Figur
 * **Ruhe an Gedenkorten:** An der Topographie des Terrors, in der Rosenstraße, am Gedenkort für Peter Fechter und an den Kirchen im neuen Teil leuchtet, wirbt und kämpft niemand

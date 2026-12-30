@@ -8,7 +8,7 @@ import { DARK, GLOWS, part } from './PropsFurniture';
 
 type Name = keyof typeof KIND;
 /** What stands at the kerb. */
-export type Kerb = 'scooter' | 'bike' | 'moto';
+export type Kerb = 'scooter' | 'bike' | 'moto' | 'hover';
 
 /** One file for the cars above the streets and for what stands at the kerb, and one for the tram and the boats; each is only read once. */
 const files: Partial<Record<'cars' | 'rides', Promise<Map<string, BufferGeometry>>>> = {};
@@ -52,14 +52,17 @@ export async function models(): Promise<{ kind: number; near: BufferGeometry; fa
   });
 }
 /** Metres to both wheels and the radius of the ring of light on each, and the strips: side (0 is where the body ends), height, middle, length. */
-const NEON: Readonly<Record<Kerb, { rings: readonly (readonly [z: number, y: number, r: number])[]; strips: readonly (readonly [x: number, y: number, z: number, l: number])[]; glow: number }>> = {
+const NEON: Readonly<Record<Kerb, { rings: readonly (readonly [z: number, y: number, r: number])[]; strips: readonly (readonly [x: number, y: number, z: number, l: number])[]; glow: number; /** rings that lie flat: middle, height, radius */ flat?: readonly (readonly [z: number, y: number, r: number])[] }>> = {
+  hover: { rings: [], strips: [], glow: GLOWS.magenta, flat: [[0.88, 0.25, 0.37], [-0.86, 0.25, 0.33], [0.88, 0.465, 0.375], [-0.86, 0.465, 0.335]] },
   moto: { rings: [[0.83, 0.34, 0.27], [-0.86, 0.34, 0.27]], strips: [[0, 0.3, -0.05, 0.7]], glow: GLOWS.cyan },
   bike: { rings: [[0.515, 0.36, 0.3], [-0.515, 0.36, 0.3]], strips: [], glow: GLOWS.magenta },
   scooter: { rings: [], strips: [[0.075, 0.13, -0.05, 0.56]], glow: GLOWS.magenta },
 };
 /** What stands at the kerb, with rings and strips of neon. */
 export async function kerbside(name: Kerb): Promise<BufferGeometry> {
-  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow } = NEON[name], parts = [g];
+  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow, flat = [] } = NEON[name], parts = [g];
+  for (const [z, y, r] of flat) parts.push(part(new TorusGeometry(r, 0.014, 5, 32).rotateX(Math.PI / 2).translate(0, y, z), DARK, glow));
+  if (name === 'hover') parts.push(part(new BoxGeometry(0.075, 0.03, 0.05).translate(0, 0.69, 1.285), DARK, GLOWS.white));
   for (const x of [-1, 1]) {
     for (const [z, y, r] of rings) parts.push(part(new TorusGeometry(r, 0.011, 5, 28).rotateY(Math.PI / 2).translate(x * (name === 'bike' ? 0.022 : Math.max(...[[r, 0], [-r, 0], [0, r]].map(([a, b]) => reach('side', z + a, y + b))) + 0.008), y, z), DARK, glow));
     for (const [w, y, z, l] of strips) parts.push(part(new BoxGeometry(0.014, 0.018, l).translate(x * (w || reach('side', z, y) + 0.008), y, z), DARK, glow));

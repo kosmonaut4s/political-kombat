@@ -18,6 +18,7 @@ const wings = ([x, y, z]) => [Math.abs(x) > 0.29 ? Math.sign(x) * (0.29 + (Math.
 const stretch = ([x, y, z]) => [x, y, z + Math.max(-0.3, Math.min(0.3, z)) * 1.13];
 /** What lies below the wheels or beyond the ends of the tram is a piece of track. Its halves meet in the joint, at 0. */
 const half = (side) => ({ file: 'tram', field: 0, from: [0, 0.27, 0], scale: [1.04, 0.86, 1.053], deck: Infinity, end: 10.2, near: 4600, far: 900, drop: /pantograph/, keep: ([, , z], high, end) => high > 0.29 && end < 9.95 && z * side > 0 });
+const asIs = { from: [0, 0, 0], scale: [1, 1, 1] };
 const LIST = what === 'rides' ? [
   { name: 'front', ...half(1) }, { name: 'rear', ...half(-1) },
   { name: 'taxi', file: 'water-taxi-boat', field: 1, size: [2.7, 2.85, 6.8], near: 3800, far: 1000 },
@@ -31,11 +32,16 @@ const LIST = what === 'rides' ? [
   { name: 'limo', file: 'retro-futuristic-hover-car', field: 1, size: [2.1, 1.5, 6.6], bend: stretch },
   { name: 'patrol', file: 'futuristic-police-car', field: 4, size: [2.2, 1.5, 4.8] },
   { name: 'bus', file: 'double-decker-bus', field: 5, size: [2.75, 4.3, 10.4], near: 7000, far: 900 },
+  // our own ones come in metres and at the right place
+  { name: 'retro', file: 'pappe', field: 6, ...asIs, near: 4600, far: 800 },
+  { name: 'sweeper', file: 'besen', field: 7, ...asIs, near: 5000, far: 900 },
+  { name: 'stage', file: 'stimme', field: 8, ...asIs, near: 7300, far: 1200 },
   { name: 'scooter', file: 'electric-kick-scooter', size: [0.5, 1.2, 1.1], kerb: 2200 },
   { name: 'bike', file: 'electric-bike', size: [0.66, 1.1, 1.75], kerb: 3600 },
   { name: 'moto', file: 'cyberpunk-motorcycle', size: [0.8, 1.15, 2.4], kerb: 3600 },
+  { name: 'hover', file: 'schwebe', ...asIs, kerb: 4200 },
 ];
-const ROWS = what === 'rides' ? 1 : 2, NEAR = 5500, FAR = 800, PANES = 900, chunks = [], views = [], accessors = [], meshes = []; let at = 0;
+const ROWS = what === 'rides' ? 1 : 3, NEAR = 5500, FAR = 800, PANES = 900, chunks = [], views = [], accessors = [], meshes = []; let at = 0;
 function put(array, type, target, extra = {}) {
   const pad = (4 - (array.byteLength % 4)) % 4, kind = array instanceof Float32Array ? 5126 : array instanceof Uint16Array ? 5123 : array instanceof Uint8Array ? 5121 : array instanceof Int16Array ? 5122 : 5120, wide = { SCALAR: 1, VEC3: 3, VEC4: 4 }[type];
   chunks.push(Buffer.from(array.buffer, array.byteOffset, array.byteLength), Buffer.alloc(pad)); views.push({ buffer: 0, byteOffset: at, byteLength: array.byteLength, target }); at += array.byteLength + pad;

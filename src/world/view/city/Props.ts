@@ -12,7 +12,7 @@ import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
 
-const RIDDEN = ['scooter', 'bike', 'moto'] as const, homeOf = (kind: Ride, x: number, z: number) => `${kind} ${Math.round(x * 100)} ${Math.round(z * 100)}`;
+const RIDDEN = ['scooter', 'bike', 'moto', 'hover'] as const, homeOf = (kind: Ride, x: number, z: number) => `${kind} ${Math.round(x * 100)} ${Math.round(z * 100)}`;
 interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: Ride }
 
 const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
@@ -60,7 +60,7 @@ export class Props implements Layer {
     // what can be used is there on every device
     const more = leftovers(); put(['vending'], more.vending, solid, { to: far, shade, wide: 3 }, true); put(['scooter'], more.scooter, solid, { to: 50, shade });
     // the scooter from here stands in until the one from the file has come
-    for (const k of ['scooter', 'bike', 'moto'] as Kerb[]) kerbside(k).then((shape) => {
+    for (const k of RIDDEN as readonly Kerb[]) kerbside(k).then((shape) => {
       if (this.d !== d) { shape.dispose(); return; }
       const old = this.near.findIndex((n) => n.kinds[0] === k); if (old >= 0) { const [n] = this.near.splice(old, 1); n.mesh.removeFromParent(); this.unseen.splice(this.unseen.indexOf(n.mesh), 1); }
       put([k], shape, solid, { to: 60, shade }); this.last.x = NaN;

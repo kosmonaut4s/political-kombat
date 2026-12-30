@@ -34,9 +34,10 @@ float reliefAt( vec2 p ) {
 }`;
 
 /** What is written on the cars: number, place on the sheet, and how bright it is at night. */
-const W = 1024, H = 512, SHEET: readonly (readonly [cell: number, x: number, y: number, w: number, h: number, power: number])[] = [
+const W = 1024, H = 640, SHEET: readonly (readonly [cell: number, x: number, y: number, w: number, h: number, power: number])[] = [
   [CELL.parcel, 0, 0, 720, 128, 1.15], [CELL.line, 0, 132, 900, 86, 2.1], [CELL.office, 0, 222, 560, 78, 0.95], [CELL.taxi, 724, 0, 300, 84, 1.7], [CELL.flag, 724, 304, 220, 134, 0.5], [CELL.detour, 0, 304, 620, 70, 1], [CELL.horn, 0, 378, 520, 84, 1], [CELL.seat, 0, 466, 720, 46, 1.35], [CELL.plate, 564, 222, 240, 60, 0.7],
   [CELL.tram, 724, 440, 300, 72, 1.8], [CELL.boat, 808, 222, 216, 60, 1.5], [CELL.duck, 724, 88, 300, 40, 1.1],
+  [CELL.sweep, 0, 516, 620, 60, 1.3], [CELL.promise, 0, 578, 620, 60, 1.7], [CELL.wait, 624, 516, 400, 50, 1],
 ];
 function letters(c: CanvasRenderingContext2D) {
   const put = (cell: number, text: string, colour: string, back?: string, pad = 0.12) => {
@@ -52,6 +53,7 @@ function letters(c: CanvasRenderingContext2D) {
   put(CELL.taxi, 'TAXI', '#170f00', '#ffc21f', 0.3); put(CELL.detour, 'UMWEG INKLUSIVE', '#1a1408', undefined, 0.02); put(CELL.horn, 'HUPEN HILFT NICHT', '#ff5fa8', undefined, 0.02);
   put(CELL.seat, 'HINTEN IST NOCH PLATZ. VORNE AUCH NICHT.', '#ffffff', '#c2145c', 0.06); put(CELL.plate, 'B – ALD', '#10131a', '#e9edf2', 0.2);
   put(CELL.tram, 'RING – OHNE ENDE', '#ffae2b', '#120a04', 0.06); put(CELL.boat, 'WASSERTAXI', '#170f00', '#ffc21f', 0.08); put(CELL.duck, 'ENTENPOLIZEI', '#d9f1ff', '#0c2f6b', 0.2);
+  put(CELL.sweep, 'KEHRT ALLES UNTER DEN TEPPICH', '#ffe9c9', '#2a0f02', 0.05); put(CELL.promise, 'WIR VERSPRECHEN ALLES', '#ffffff', '#b3123f', 0.06); put(CELL.wait, 'LIEFERZEIT: 12 JAHRE', '#fff3d0', '#1b1a16', 0.08);
   // the flag of nowhere: the coat of arms is still being discussed
   const [, x, y, w, h] = SHEET.find((s) => s[0] === CELL.flag)!, m = x + w / 2;
   c.fillStyle = '#1646d8'; c.fillRect(x, y, w, h); c.strokeStyle = c.fillStyle = '#f2f6ff'; c.lineWidth = 5; c.setLineDash([11, 7]);
@@ -76,11 +78,13 @@ float brakes() { return mod( iNeon.w, 2.0 ); }
 float turning() { return floor( iNeon.w * 0.5 ) - 1.0; }
 /** old lamps are yellow, new ones blue */
 vec3 beamHue() { return mix( vec3( 1.0, 0.8, 0.52 ), vec3( 0.62, 0.86, 1.2 ), smoothstep( 0.2, 0.6, fract( iTilt.w * 13.7 ) ) ); }`;
+/** one more than the highest number of a picture; the tram and the boats have the highest kinds, from here on */
+const CELLS_OF = Object.keys(CELL).length, WET = (RIDE.front - 0.5).toFixed(1);
 const PARTS = Object.entries(PART).map(([k, v]) => `const float ${k.toUpperCase()} = ${v}.0;`).join(' ');
 
 /** Glossy dark paint in a city full of light. What it mirrors is made up from the direction, and slides along the body when the car moves. */
 export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, sheet: CanvasTexture): ShaderMaterial {
-  const cells = Array.from({ length: 13 }, () => new Vector4()), power = new Array<number>(13).fill(0);
+  const cells = Array.from({ length: CELLS_OF }, () => new Vector4()), power = new Array<number>(CELLS_OF).fill(0);
   for (const [i, x, y, w, h, p] of SHEET) { cells[i].set((x + 1) / W, 1 - (y + h - 1) / H, (w - 2) / W, (h - 2) / H); power[i] = p; }
   return new ShaderMaterial({
     uniforms: { ...fog(), uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power } }, fog: true, defines: { DETAIL: 1 },
@@ -100,7 +104,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
       }`,
     fragmentShader: /* glsl */`
       ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL}
-      uniform sampler2D uSheet, uBody; uniform vec4 uCell[ 13 ]; uniform float uPower[ 13 ], uTime, uCalm, fogDensity; uniform vec3 uHaze;
+      uniform sampler2D uSheet, uBody; uniform vec4 uCell[ ${CELLS_OF} ]; uniform float uPower[ ${CELLS_OF} ], uTime, uCalm, fogDensity; uniform vec3 uHaze;
       varying vec3 vPos, vN, vAt, vTo; varying vec4 vInfo; flat varying vec4 vPaint, vNeon; flat varying vec2 vLife; flat varying float vTurn; flat varying vec3 vBeam;
       float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
       float band( float v, float a, float b, float soft ) { return smoothstep( a - soft, a + soft, v ) * ( 1.0 - smoothstep( b - soft, b + soft, v ) ); }
@@ -124,7 +128,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
       void main() {
         // seen through a fine grid it comes and goes without being see-through
         float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
-        float part = floor( vInfo.x + 0.5 ), far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > 6.5 ? 0.2 : 3.7 ) + vPos.y;
+        float part = floor( vInfo.x + 0.5 ), far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );
         float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 );
         // what glows below throws some of its light up the sides
@@ -149,7 +153,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           // what is bright blue on a model are its lights
           light = t.rgb * 2.2 * ( 1.0 - m ) * smoothstep( 0.22, 0.45, t.b - t.r ) * smoothstep( 0.3, 0.6, t.b );
           // on the tram and the boats it is the windows, which are orange there
-          if ( vPaint.w > 6.5 ) light = vec3( 1.0, 0.6, 0.27 ) * 1.1 * t.r * ( 1.0 - m ) * smoothstep( 0.55, 0.8, t.r - t.b );
+          if ( vPaint.w > ${WET} ) light = vec3( 1.0, 0.6, 0.27 ) * 1.1 * t.r * ( 1.0 - m ) * smoothstep( 0.55, 0.8, t.r - t.b );
           // the outline glows
           float edge = 1.0 - ndv; light += neon * edge * edge * edge * 0.55 * low;
           #ifdef DETAIL
@@ -196,7 +200,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           light = neon * ( 0.35 + 2.6 * smoothstep( 0.35, 0.92, d ) ) * ( 0.86 + 0.14 * sin( a * 5.0 - uTime * 7.0 + d * 9.0 ) ) + vec3( 0.5 ) * smoothstep( 0.86, 0.98, d ) + neon * 1.2 * ( 1.0 - smoothstep( 0.1, 0.24, d ) );
         } else if ( part == WINDOW ) {
           // people who have been waiting for their stop for some years
-          float z = vPos.z + ( abs( e.x ) > 0.15 ? e.z / e.x * sign( vPos.x ) * -0.35 : 0.0 ), upper = step( 2.12, vPos.y ) * step( vPaint.w, 6.5 ), cell = z / 1.28, k = floor( cell ), f = ( fract( cell ) - 0.5 ) * 1.28, n0 = hash( vec2( k, upper + floor( vLife.y * 40.0 ) ) ), n1 = hash( vec2( k + 40.0, upper + floor( vLife.y * 40.0 ) ) );
+          float z = vPos.z + ( abs( e.x ) > 0.15 ? e.z / e.x * sign( vPos.x ) * -0.35 : 0.0 ), upper = step( 2.12, vPos.y ) * step( vPaint.w, ${WET} ), cell = z / 1.28, k = floor( cell ), f = ( fract( cell ) - 0.5 ) * 1.28, n0 = hash( vec2( k, upper + floor( vLife.y * 40.0 ) ) ), n1 = hash( vec2( k + 40.0, upper + floor( vLife.y * 40.0 ) ) );
           float w = fwidth( vPos.z ) + 0.01, head = 1.0 - smoothstep( 0.115, 0.14, length( vec2( f - ( n0 - 0.5 ) * 0.4, ( v - ( upper > 0.5 ? 0.4 : 0.5 ) ) * 1.0 ) * vec2( 1.0, 1.15 ) ) ), body = band( f - ( n0 - 0.5 ) * 0.4, -0.22, 0.22, 0.03 ) * ( 1.0 - smoothstep( upper > 0.5 ? 0.22 : 0.33, upper > 0.5 ? 0.3 : 0.4, v ) );
           float who = max( head, body ) * step( 0.42, n1 ), seat = ( 1.0 - smoothstep( 0.2, 0.24, v ) ) * 0.7;
           vec3 inside = mix( vec3( 1.0, 0.66, 0.34 ), mix( vec3( 1.0, 0.35, 0.6 ), vec3( 0.4, 0.8, 1.0 ), step( 0.5, vLife.y ) ), upper * 0.75 ) * ( 0.35 + 0.75 * v * v + 1.3 * band( v, 0.84, 0.91, 0.03 ) );
@@ -204,7 +208,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           float frame = max( line( fract( vPos.z / 1.28 ) - 0.5, 0.045 ), 1.0 - band( v, 0.05, 0.95, 0.02 + fwidth( v ) ) ); light *= 1.0 - frame;
           c = dull * 0.02 + around( r, high ) * ( 0.05 + 0.8 * rim );
         } else if ( part == FLAG ) c = vec3( 0.0 );
-        else if ( part == BEACON ) { float p = 0.5 + 0.5 * sin( uTime * 3.6 + step( 0.0, vPos.x ) * 3.1416 + vLife.y * 6.0 ); c = dull * 0.2; light = ( vPaint.w > 6.5 ? neon : vec3( 1.0, 0.4, 0.02 ) ) * ( 0.3 + 2.8 * p * p * p ) * ( 0.6 + 0.4 * ndv ); }
+        else if ( part == BEACON ) { float p = 0.5 + 0.5 * sin( uTime * 3.6 + step( 0.0, vPos.x ) * 3.1416 + vLife.y * 6.0 ); c = dull * 0.2; light = ( vPaint.w > ${WET} ? neon : vec3( 1.0, 0.4, 0.02 ) ) * ( 0.3 + 2.8 * p * p * p ) * ( 0.6 + 0.4 * ndv ); }
         else if ( part == TUBE ) { c = vec3( 0.0 ); light = neon * ( 2.4 + 0.7 * sin( vPos.z * 2.2 + uTime * 5.0 ) ); }
         else c = dull * ( part == TAXI ? vPaint.rgb : vec3( 0.035, 0.037, 0.05 ) ) + around( r, high ) * ( 0.05 + 0.4 * rim );
         if ( vInfo.y > 0.5 && u > 0.0 && u < 1.0 && v > 0.0 && v < 1.0 ) {
@@ -258,7 +262,7 @@ export function lightLook({ uniforms: { uTime, uCalm } }: Shared): ShaderMateria
           p = viewMatrix * vec4( at, 1.0 ); p.xy += position.xy * vec2( kind == ${KIND.bus} ? 4.6 : 2.7, 1.5 ); p.z += 0.4;
         } else if ( part == 5 ) {
           // the sign of a taxi, the lamps of the patrol
-          bool wet = kind == ${RIDE.police}, guard = wet || kind == ${KIND.patrol}; float l = guard ? 0.5 + 0.5 * sin( uTime * 3.6 + iTilt.w * 6.0 ) : 0.0; at = base + m * ( guard ? vec3( 0.36 * sign( l - 0.5 ) * -1.0, wet ? 2.95 : 1.52, 0.0 ) : vec3( 0.0, 2.0, 1.85 ) );
+          bool wet = kind == ${RIDE.police}, broom = kind == ${KIND.sweeper}, guard = wet || broom || kind == ${KIND.patrol}; float l = guard ? 0.5 + 0.5 * sin( uTime * 3.6 + iTilt.w * 6.0 ) : 0.0; at = base + m * ( guard ? vec3( ( broom ? 0.45 : 0.36 ) * sign( l - 0.5 ) * -1.0, wet ? 2.95 : broom ? 2.27 : 1.52, broom ? 1.2 : 0.0 ) : vec3( 0.0, 2.0, 1.85 ) );
           vC = guard ? ( wet ? iNeon.rgb : vec3( 1.0, 0.36, 0.02 ) ) * pow( abs( l * 2.0 - 1.0 ), 3.0 ) * 0.8 : vec3( 1.0, 0.6, 0.1 ) * 0.22;
           if ( kind != ${KIND.taxi} && ! guard ) vC = vec3( 0.0 );
           p = viewMatrix * vec4( at, 1.0 ); p.xy += position.xy * ( guard ? 1.6 : 0.95 ); p.z += 0.3;

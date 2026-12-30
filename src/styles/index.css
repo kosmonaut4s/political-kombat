@@ -425,7 +425,7 @@ button, input, select { font: inherit; color: inherit; }
 .select-who { margin-left: auto; padding-top: 0.6rem; color: rgb(235 228 211 / .8); text-shadow: 0 2px 8px #000; }
 .tile { border: 1px solid rgb(243 199 95 / .35); }
 .tile[data-active='true']::after, .tile:is(:focus-visible, [data-pad] :focus)::after { border: 3px solid #ffd76a; border-bottom-width: 5px; box-shadow: inset 0 0 24px rgb(255 120 40 / .55), 0 0 18px rgb(255 90 40 / .65); }
-.tile .title { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; font-weight: 850; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; background: linear-gradient(180deg, rgb(5 6 9 / .65), rgb(5 6 9 / .95) 50%); border-top: 1px solid rgb(243 199 95 / .4); }
+.tile .title { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',system-ui,sans-serif; font-weight: 800; font-style: italic; letter-spacing: -.02em; text-transform: uppercase; background: linear-gradient(180deg, rgb(5 6 9 / .65), rgb(5 6 9 / .95) 50%); border-top: 1px solid rgb(243 199 95 / .4); }
 .tile-tag { position: absolute; top: 0; z-index: 2; padding: 0.05em 0.7em 0.12em; font-family: 'Arial Narrow','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; color: #fff; }
 .tile-tag { font-size: min(1em, 12cqw); } .tile-tag.tile-p1 { padding-left: 11px; } /* on small tiles the mark would cover the name */
 @media (max-height: 480px), (max-width: 520px) { .tile:is([data-active='true'], :focus-visible, [data-pad] :focus)::after { border-width: 2px 2px 4px; } }
@@ -433,7 +433,8 @@ button, input, select { font: inherit; color: inherit; }
 .tile-p2 { right: 0; background: #b8860b; clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); }
 .tile-boss { z-index: 2; text-transform: uppercase; font-style: italic; }
 .select-info { background: repeating-linear-gradient(115deg, rgb(255 255 255 / .03) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgb(24 27 34 / .96), rgb(10 11 15 / .97)); border: 1px solid rgb(243 199 95 / .45); border-top: 2px solid #f3c75f; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 14px) 100%, 0 100%); }
-.select-name { font-family: 'Arial Narrow','Bahnschrift SemiCondensed','Roboto Condensed','Barlow Condensed',sans-serif; font-weight: 850; font-style: italic; text-transform: uppercase; font-size: clamp(1.2rem, 2.4vw, 1.9rem); color: #fff9ec; }
+/* font and weight are those of .title, which letters.ts measures: any bolder, Windows takes the wide Arial Black, and the name no longer fits */
+.select-name { font-size: clamp(1.2rem, 2.4vw, 1.9rem); color: #fff9ec; }
 .select-quote { color: rgb(235 228 211 / .85); font-style: italic; }
 .select-kbd { display: inline-grid; place-items: center; min-width: 1.7em; padding: 0.08em 0.35em; border: 1px solid rgb(243 199 95 / .6); background: rgb(255 255 255 / .08); color: #f8ebdf; font: inherit; font-size: .82em; }
 @media (hover: none) and (pointer: coarse) { .select-kbd { display: none; } } /* no keyboard, no key caps */
@@ -496,7 +497,7 @@ button, input, select { font: inherit; color: inherit; }
     .select-column .select-sheet > div:first-child { grid-area: name; } .select-column .select-dress { grid-area: dress; }
     .select-column .select-sheet dl { grid-area: stats; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px clamp(0.5rem, 2cqw, 1rem); }
     .select-column .select-sheet dl > div { display: block; }
-    .select-column .select-sheet dt { font-size: min(0.75rem, 0.7rem / var(--label-em, 1)); line-height: 0.75rem; }
+    .select-column .select-sheet dt { font-family: var(--font-cond); font-size: min(0.75rem, 0.7rem / var(--label-em, 1)); line-height: 0.75rem; }
     .select-column .select-sheet dd i { height: 5px; }
   }
   @container column (height >= calc(max(6.45rem, 33vh) + 5.125rem + 24px)) { .select-column .select-sheet dl { row-gap: 5px; } .select-column .select-sheet dt { padding-bottom: 2px; } }

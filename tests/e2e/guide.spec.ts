@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { open, SLOW, worldLive as ready } from './helpers';
 
 interface Bot { x: number; z: number; there: boolean }
-interface W { __world: { mover: { x: number; z: number; heading: number }; camera: { yaw: number }; view: { life: { taxi: { phase: string; x: number; z: number }; robots: { all: Bot[]; lead: { who: Bot } | null; talk(b: Bot): void } } } } }
+interface W { __world: { ground: unknown; mover: { x: number; z: number; heading: number }; camera: { yaw: number }; view: { life: { taxi: { phase: string; x: number; z: number; update(dt: number, ground: unknown, mover: unknown): void }; robots: { all: Bot[]; lead: { who: Bot } | null; talk(b: Bot): void } } } } }
 const berlin = (page: Page) => open(page, {}, { path: '#/berlin', shows: 'world' });
 /** Next to a robot that waits, as soon as one is there. */
 const meet = async (page: Page) => {
@@ -11,7 +11,8 @@ const meet = async (page: Page) => {
   await page.evaluate(() => { const w = (window as unknown as W).__world, { robots } = w.view.life, b = robots.all.find((e) => e.there)!; robots.talk(b); Object.assign(w.mover, { x: b.x + 1.2, z: b.z + 0.5 }); });
   await expect(page.getByTestId('world-use')).toContainText(/Roboter fragen/i); await page.keyboard.press('KeyE'); await expect(page.getByTestId('guide')).toBeVisible();
 };
-const phase = (page: Page) => page.evaluate(() => (window as unknown as W).__world.view.life.taxi.phase);
+/** What the taxi does now. Five seconds of its way go by with every question, without a picture for each: a browser without a graphics card would need minutes for them. */
+const phase = (page: Page) => page.evaluate(() => { const w = (window as unknown as W).__world, { taxi } = w.view.life, was = taxi.phase; for (let i = 0; i < 100 && was !== 'wait' && taxi.phase === was; i++) taxi.update(0.05, w.ground, w.mover); return taxi.phase; });
 
 test('guide: a robot gives tips, fills up energy and leads the way, for credits', async ({ page }) => {
   test.setTimeout(150_000 * SLOW);

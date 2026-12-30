@@ -16,6 +16,7 @@
 | Straßenbahn | `tram.glb` | grab3d.com, steht in der Datei |
 | Wassertaxi | `water-taxi-boat.glb` | mint.gg, nach dem Erzeuger in der Datei |
 | Polizeiboot (Entenpolizei) | `police-patrol-boat.glb` | mint.gg, nach dem Erzeuger in der Datei |
+| Retro-Kleinwagen, Kehrmaschine, Wahlkampfwagen, Schwebebike | `pappe`, `besen`, `stimme`, `schwebe` | eigene Arbeit, gebaut von `own.py`, nichts geladen |
 
 Geändert: auf Meter gebracht, Flügel des Flugautos gekürzt, Limousine in der Mitte verlängert, Dreiecke verringert, Lack grau gemacht, damit jedes Auto seine eigene Farbe bekommt. Kennzeichen, Schilder, Lampen, Neon und Turbinen baut das Spiel selbst dazu, siehe `extras` in `src/world/view/city/CarsShape.ts`.
 
@@ -23,9 +24,10 @@ Straßenbahn: am Gelenk geteilt, damit sie sich in Kurven biegt; Gleisstück und
 
 ## Neu bauen
 
-`<roh>` enthält die `.glb` unter ihren Namen, `<arbeit>` ist ein leerer Ordner. Gebraucht werden Node und Python mit NumPy und Pillow.
+`<roh>` enthält die `.glb` unter ihren Namen, `<arbeit>` ist ein leerer Ordner. Die eigenen Modelle schreibt `own.py` dort hinein. Gebraucht werden Blender 5, Node und Python mit NumPy und Pillow.
 
 ```
+blender --background --factory-startup --python tools/cars/own.py -- <roh> <Ordner für Bilder> [Name …]
 python tools/cars/sheet.py <roh> <arbeit>
 node tools/cars/build.mjs <roh> <arbeit>
 python tools/cars/sheet.py <roh> <arbeit> rides
