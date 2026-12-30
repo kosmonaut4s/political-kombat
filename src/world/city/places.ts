@@ -1,3 +1,4 @@
+import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
 import { CHUNK, chunkOf, type Solid, type Thing } from '../core/chunk';
 import { STALLS } from './stalls';
 
@@ -79,6 +80,8 @@ const post = (p: Place, r: number, a: number, b: number, base: number, top: numb
 /** Things of the city that are not in the official data, exactly where the picture has them. */
 const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, Y + 2 + BOARD.h)); // the ground at Hallesches Tor is the highest
 {
+  for (const [u, side] of PILLARS) { const { x, z } = railAt(u, side); SOLIDS.push(post({ x, z, turn: 0 }, PILLAR, 0, 0, -6, 8.2)); }
+  for (const { door: { x, y, z } } of STATIONS) SOLIDS.push(post({ x, z, turn: 0 }, 0.12, 0, 0, y - 1, y + 3.5));
   const { across, row, plinth, column, wall, y: [, low, under, top], steps, house, roofs, under: eaves, ridge, small, posts } = GATE_PLAN;
   for (const a of across) {
     SOLIDS.push(box(GATE, wall.w, wall.d, a, 0, -2, under));

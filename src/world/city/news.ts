@@ -14,6 +14,7 @@ export const NEWS: readonly News[] = [
       'Lichtshow auf Stein: Gendarmenmarkt, Unter den Linden und die Ministerien tragen Aktenregen, goldene Risse, Lichtefeu, Uhrwerke und leuchtende Bögen.',
       'Gesten: Mit G oder dem Knopf 👋 winken, lachen, tanzen oder Muskeln zeigen. Alle in der Nähe sehen es.',
       'Straßenbahn, Wassertaxis und Polizeiboote: Am Alexanderplatz fährt die Ringbahn, auf der Spree und den Kanälen sind Boote unterwegs.',
+      'Hochbahn: Über Kreuzberg fährt jetzt die Linie U0. Am Schild einsteigen, über den Kanal fahren und am nächsten Halt wieder raus.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
     ],
     places: [
@@ -24,6 +25,8 @@ export const NEWS: readonly News[] = [
       { id: 'checkpoint', x: 758, z: 1285, heading: 0.1, title: 'Checkpoint Charlie', text: 'Neues Viertel im Süden: Kreuzung, Läden und Verkehr ansehen.' },
       { id: 'topographie', x: 235, z: 1316, heading: 0.6, title: 'Topographie des Terrors', text: 'Ein Gedenkort: Ist es dort wirklich ruhig, ohne Neon und Musik?' },
       { id: 'hallesches-tor', x: 836, z: 2338, heading: -0.54, title: 'Hallesches Tor', text: 'Kreuzberg: Fährt der Verkehr unter der Hochbahn durch, und kommt man ans Wasser?' },
+      { id: 'hochbahn', x: 1801, z: 2316, heading: 0.9, title: 'Hochbahn Prinzenstraße', text: 'Am gelben Schild mit der Hochbahn fahren: Hält sie, und kommst Du gut wieder runter?' },
+      { id: 'moeckernbruecke', x: 268, z: 2206, heading: -1.1, title: 'Möckernbrücke', text: 'Hier endet die Hochbahn im Bahnhof. Der Weiterbau ist vertagt.' },
       { id: 'oranienplatz', x: 2440, z: 1961, heading: 2.64, title: 'Oranienplatz', text: 'Der grüne Platz in Kreuzberg: Häuser, Läden und Passanten ansehen.' },
       { id: 'juedisches-museum', x: 1046, z: 1880, heading: 0.5, title: 'Jüdisches Museum Berlin', text: 'Ein ruhiger Ort: Bleibt es rund um das Museum ohne Neon und Musik?' },
       { id: 'konzerthaus', x: 935, z: 625, heading: -1.57, title: 'Konzerthaus', text: 'Auf dem Konzerthaus regnet es Akten. Bei den beiden Domen bleibt es ruhig.' },

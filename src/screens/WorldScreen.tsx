@@ -250,8 +250,11 @@ export function WorldScreen() {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
             if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : 'Absteigen'), use: () => { s.rise(); setNote(null); } };
+            const { rail } = s, sign = rail.aboard ? -1 : rail.sign(s.mover.x, s.mover.z);
+            if (rail.aboard) return { title: tr(rail.out ? 'Doch weiterfahren' : 'Am nächsten Halt aussteigen'), use: () => { rail.out = !rail.out; } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
+            if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
               const { found, mark } = useGuide.getState();
@@ -309,9 +312,10 @@ export function WorldScreen() {
             setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name, foe } });
           };
         }
+        s.onRail = (on) => { audio.play('land'); setNote(on ? 'Zurückbleiben, bitte. Du sitzt in der Linie U0.' : 'Ausgestiegen. Danke, dass du die U-Bahn über der Erde benutzt hast.'); };
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
-          busy: () => covered.current || !!s.seated || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
+          busy: () => covered.current || !!s.seated || s.rail.aboard || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
           hires: () => useSettings.getState().game.encounters && !task.current && s.view.life?.taxi.phase === 'none', job: (kind) => hire.current(kind),
           shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
             setNote(text); if (!alarm) return;
@@ -322,7 +326,7 @@ export function WorldScreen() {
           let fighter: { avatar: StoryAvatar; style: string; def: FighterDef } | null = null;
           s.extras.push(guests = new Guests(gr, s.view.world, folk.crowd, () => useStoryAvatar.getState().avatar.hero, Date.now())); people.onAway = () => guests?.away();
           s.extras.push(s.brawl = new Brawl(s, folk.crowd, {
-            busy: () => covered.current || !!s.seated || s.cheats.fly || !!s.view.life?.taxi.aboard, shows: (p) => folk.shows(p), sound: (id, gain = 1) => audio.play(id, { gain }), hushed: () => setNote(CALM_TEXT),
+            busy: () => covered.current || !!s.seated || s.cheats.fly || s.aboard, shows: (p) => folk.shows(p), sound: (id, gain = 1) => audio.play(id, { gain }), hushed: () => setNote(CALM_TEXT),
             // nobody cries out at every blow, but whoever falls does
             cry: (p, kind) => { if (kind === 'ko' || Math.random() < 0.4) audio.effort(p ? STREET[CAST[p.avatar].sex][Math.floor(p.own * 14) % 2] : avatarConfig(useStoryAvatar.getState().avatar).voice, kind); },
             // whoever is tired still fights, only for nothing
@@ -427,7 +431,7 @@ export function WorldScreen() {
   const worn = useThings((s) => s.worn);
   useEffect(() => { ready?.wear(worn); others?.wear(worn); }, [ready, others, worn]);
   const gesture = useCallback((e: Emote) => {
-    if (!ready || ready.seated || ready.brawl?.active) return;
+    if (!ready || ready.seated || ready.rail.aboard || ready.brawl?.active) return;
     if (e.loud && calm(ready.mover.x, ready.mover.z)) { setNote('Hier ist ein stiller Ort. Winken geht, tanzen nicht.'); return; }
     ready.emote(e.clip, e.seconds);
   }, [ready]);

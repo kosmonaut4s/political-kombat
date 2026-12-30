@@ -1,3 +1,4 @@
+import { DECK, railNear } from '../../city/hochbahn';
 import { tr } from '@/i18n';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
@@ -61,7 +62,7 @@ export class Haunts implements Terrain, Woods {
   dock(x: number, z: number): boolean {
     const h = this.height(x, z); if (h === null || this.roll(x, z) === null) return false;
     let free = true; this.ground.near(x, z, 3.1, (s) => { if (s.top > h + 0.25) free = false; });
-    return free && !this.ground.low(x, z, 3.1).length && Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).every((a) => this.roll(x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4) !== null);
+    return free && !this.ground.low(x, z, 3.1).length && Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).every((a) => this.roll(x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4) !== null) && railNear(x, z).away > DECK + 3;
   }
   green(x: number, z: number): boolean { return x < PARK && this.into(1, x, z) > 1 && this.open(x, z, 0.5); }
 }

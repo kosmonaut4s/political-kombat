@@ -18,12 +18,14 @@ import { fly, land, standing } from './core/fly';
 import { Ground } from './core/Ground';
 import { createMover, floor, type Mover, SPEED, STEP_SECONDS } from './core/mover';
 import { Trace } from './core/Trace';
+import { STATIONS, trainsNear } from './city/hochbahn';
 import { type Command, WorldInput } from './input/WorldInput';
 import type { Crowd, Person, Stage } from './people/crowd';
 import { CitySound, type Fleet, type Vehicle } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
 import type { Brawl } from './fight/Brawl';
+import { OVER as ROOF, Passenger } from './guide/Passenger';
 import type { Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
@@ -120,6 +122,10 @@ export class WorldSession {
   readonly extras: Extra[] = [];
   /** somebody watches: this looks for them until it says no or they walk */
   watch: ((lens: PerspectiveCamera) => boolean) | null = null;
+  /** rides on the elevated railway, and what is called when one begins or ends */
+  readonly rail = new Passenger(); onRail: ((aboard: boolean) => void) | null = null; private leaves = false;
+  /** the player sits in a taxi or a train and is taken along */
+  get aboard(): boolean { return this.rail.aboard || !!this.cab?.aboard; }
   /** fights in the street, where there are people */
   brawl: Brawl | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
@@ -159,7 +165,7 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? [], ride: () => { const { seat } = this; return seat && seat.kind !== 'bench' ? { kind: seat.kind, speed: seat.speed } : null; } });
+    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { seat } = this; return seat && seat.kind !== 'bench' ? { kind: seat.kind, speed: seat.speed } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.view, this.sound], this.view.sight[gr.quality.id]);
@@ -214,7 +220,7 @@ export class WorldSession {
     // from here on nothing may wait: the next picture would forget the piece again, which is far away from where the player still is
     const at = standing(this.ground, x, z);
     if (!at) throw new Error('Dort ist kein Platz.');
-    Object.assign(this.mover, at, { vx: 0, vy: 0, vz: 0, heading, grounded: true }); this.camera.yaw = heading; this.trace.reset(); this.acc = 0;
+    Object.assign(this.mover, at, { vx: 0, vy: 0, vz: 0, heading, grounded: true }); this.rail.quit(); this.camera.yaw = heading; this.trace.reset(); this.acc = 0;
     return true;
   }
   /** Somebody else goes on from here, as soon as their figure is there; false if nobody waits for it any more. Fails where it cannot be loaded; the old one then stays. */
@@ -263,7 +269,7 @@ export class WorldSession {
   quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
 
   private command(c: Exclude<Command, 'jump'>) {
-    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.cab?.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
   /** whether the last step was one of somebody who wants to run */
@@ -307,12 +313,12 @@ export class WorldSession {
     if (!input) return;
     const { brawl } = this; input.fighting = !!brawl?.active;
     const turned = input.poll(dt);
-    if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.seat && !this.cab?.aboard && !this.cab?.film;
+    if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
     this.ground.moving = this.view.rides?.solids(this.day, this.mover.x, this.mover.z) ?? [];
     // a device that is far too slow loses time instead of falling further and further behind
-    for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.cab?.aboard) this.step(input); this.acc--; }
+    for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
     this.clock += dt; this.day += dt;
     if (this.ahead !== null) { const off = (performance.now() / 1000 + this.ahead) % HOUR - this.day; this.day += Math.abs(off) > 0.4 ? off : off * Math.min(1, dt * 2); }
@@ -329,26 +335,41 @@ export class WorldSession {
       if (this.idle > 0.8 && seat.speed > 1) { const by = mover.heading - camera.yaw; camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * (1 - Math.exp(-dt * 1.6)), 0); }
       return;
     }
+    if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
     const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0;
     if (film && !cab.film) camera.yaw = mover.heading;
     if (!cab.aboard) return;
     this.trace.reset(); this.idle = turned ? 0 : this.idle + dt;
-    if (this.idle > 1.5) { const k = 1 - Math.exp(-dt * 1.8), by = cab.yaw - camera.yaw; camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, (-0.2 - camera.pitch) * k); }
+    this.gaze(dt, cab.yaw);
+  }
+  /** The camera slowly looks where the ride goes. */
+  private gaze(dt: number, yaw: number) {
+    const { camera } = this; if (this.idle > 1.5) { const k = 1 - Math.exp(-dt * 1.8), by = yaw - camera.yaw; camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, (-0.2 - camera.pitch) * k); }
+  }
+  /** The same for the train; true while somebody sits in it. */
+  private train(dt: number, turned: boolean): boolean {
+    const { rail, mover, camera } = this, was = rail.aboard, off = rail.update(this.day, mover, !this.brawl?.active && !this.cheats.fly && !this.cab?.aboard && !this.cab?.film);
+    if (!rail.aboard) return false;
+    if (!was) { camera.yaw = mover.heading; this.onRail?.(true); }
+    this.trace.reset(); this.idle = turned ? 0 : this.idle + dt; camera.away = RIDE; this.gaze(dt, mover.heading);
+    if (off >= 0 && !this.leaves) { const { x, z } = STATIONS[off].door; this.leaves = true; this.jumpTo(x, z).then((there) => { if (there) this.onRail?.(false); }, () => undefined).finally(() => { this.leaves = false; }); }
+    return true;
   }
 
   private picture(dt: number, alpha: number) {
     const { mover: m, camera, walker, ground } = this, { x, y, z, shown, heading } = this.trace.at(alpha, dt), speed = Math.hypot(m.vx, m.vz), below = floor(ground, x, y, z) ?? y;
     camera.update(dt, x, y, z, shown, walker.view.eye, speed, ground);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
+    if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);
     if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
     if (this.mime && ((this.mime.t += dt) > this.mime.seconds || speed > 0.25 || !m.grounded || this.seat || this.brawl?.active)) this.mime = null;
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.cab?.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
     if (this.seat && this.seat.kind !== 'bench') this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o));
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);
-    const t = this.o.near?.() ?? (this.cab?.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
+    const t = this.o.near?.() ?? (this.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = ground.height(x, z) ?? below;

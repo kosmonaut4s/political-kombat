@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync, inflateRawSync } from 'node:zlib';
 import { ShapeUtils, Vector2 } from 'three';
 import { CALM, KIND, LAMP, LEVEL, MEMORIAL, NEON, pack, PROP, SIGN, SURF, TREE, WIDE } from '../../src/world/city/format.ts';
+import { DECK, railNear } from '../../src/world/city/hochbahn.ts';
 import { doorsteps, kept, level as flatten } from './level.mjs';
 import { stelae } from './memorial.mjs';
 import { AREA, cache, CHUNK, draw, EAST, features, layers, lines, local, NORTH, own, points, Raster, TUNNEL } from './picture.mjs';
@@ -295,7 +296,7 @@ told(`${count} Gebäude, ${lights.length} Leuchtreklamen`);
 
 for (const { x, z, p } of points('beleuchtung')) { const c = at(x, z); if (!c || /Ausser|Demont/.test(p.status) || /Schalt|Boden/.test(p.leuchtentyp)) continue; const calm = toMemorial(x, z) < 60, road = whole.at(onStreet, x, z) > 0; const tall = /Ausleger|ausleger/.test(p.leuchtentyp) ? 1 : 0; c.lamps.put(cm(x - c.cx * CHUNK), cm(ground(x, z)), cm(z - c.cz * CHUNK), Math.round(((90 - (p.rotation ?? 0)) * Math.PI / 180) * 1e4) % 31416, tall, calm ? 1 : 0); lights.push({ x, z, c: calm ? CALM : LAMP, p: calm ? 0.55 : road ? 0.95 : 0.6, r: tall ? 13 : 9 }); }
 const SHAPE = { Linde: TREE.oval, Hainbuche: TREE.oval, Birke: TREE.slim, Pappel: TREE.slim, Kiefer: TREE.conifer, Eibe: TREE.conifer, Fichte: TREE.conifer, Lärche: TREE.conifer };
-for (const n of ['strassenbaeume', 'anlagenbaeume']) for (const { x, z, p } of points(n)) { const c = at(x, z); if (c) c.trees.put(cm(x - c.cx * CHUNK), cm(ground(x, z)), cm(z - c.cz * CHUNK), Math.round(Math.max(3, Math.min(35, Number(p.baumhoehe) || 9)) * 10), Math.round(Math.max(1.5, Math.min(22, Number(p.kronedurch) || 5)) * 10), SHAPE[p.gattung_deutsch] ?? TREE.round); }
+for (const n of ['strassenbaeume', 'anlagenbaeume']) for (const { x, z, p } of points(n)) { const c = at(x, z); if (c && railNear(x, z).away > DECK + 1) c.trees.put(cm(x - c.cx * CHUNK), cm(ground(x, z)), cm(z - c.cz * CHUNK), Math.round(Math.max(3, Math.min(35, Number(p.baumhoehe) || 9)) * 10), Math.round(Math.max(1.5, Math.min(22, Number(p.kronedurch) || 5)) * 10), SHAPE[p.gattung_deutsch] ?? TREE.round); }
 const prop = (x, z, kind, turn = 0) => { const c = at(x, z); if (c) c.props.put(cm(x - c.cx * CHUNK), cm(ground(x, z)), cm(z - c.cz * CHUNK), Math.round(turn * 1e4), kind); };
 for (const [n, k] of [['av_poller', PROP.bollard], ['ag_werbesaeule', PROP.column], ['am_fahnenmast', PROP.flagpole], ['at_mast_lsa', PROP.signal], ['as_mast', PROP.mast]]) for (const { x, z } of points(n)) prop(x, z, k);
 for (const l of lines('bj_sitzbank')) { const a = l[0], b = l.at(-1); prop((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, PROP.bench, Math.atan2(-(b[1] - a[1]), b[0] - a[0])); }
