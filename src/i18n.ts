@@ -2646,4 +2646,5 @@ const EN: Record<string, string> = {
   'An der Tafel E drücken: Fährt die Kamera ruhig von der Goldelse bis zum Boden?': 'Press E at the board: does the camera glide smoothly from the golden figure down to the ground?',
   'Filme am Bahnhof Friedrichstraße': 'Films at Friedrichstrasse station',
   'An der Tafel E drücken: Erst die Schuhe, dann die Straße. Passen die Schnitte?': 'Press E at the board: first the shoes, then the street. Do the cuts work?',
+  'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.': 'Traffic: cars now keep to real one-way streets, only at the Grosser Stern do they drive as before. None of them gets stuck for good any more.',
 };

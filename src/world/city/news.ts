@@ -36,6 +36,7 @@ export const NEWS: readonly News[] = [
       'Boote und Straßenbahn fahren: Am Ufer E drücken, und das nächste Wassertaxi oder Polizeiboot legt an. In die Straßenbahn vorn einsteigen, Gas geben, bremsen, klingeln. Alle sehen, wer fährt.',
       'Selbst fliegen: Schwebewagen und Paketdrohnen hoch über den Straßen mit E herunterrufen, unter dem Luftschiff im Tiergarten hochholen lassen. Steigen, sinken, zwischen den Türmen kurven: Alle sehen Dich.',
       'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
+      'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
     ],
     places: [
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
