@@ -7,7 +7,7 @@ const FAST = 950, TRIGGER = 2.2, STEP = 1.55;
 /** Pixels a finger moves before it is no tap any more. */
 const TAP = 7;
 const CLOSER = new Set(['+', '=', '*']), FURTHER = new Set(['-', '_']);
-export interface MapDoes { close(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void }
+export interface MapDoes { close(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void; /** the way to what has been chosen, or the end of it */ route(): void }
 
 /** Mouse, keyboard, controller and fingers on the large map. The input of the world is deaf while this one listens. */
 export class MapInput {
@@ -69,7 +69,7 @@ export class MapInput {
     if (now.has(12)) ahead++; if (now.has(13)) ahead--; if (now.has(14)) right--; if (now.has(15)) right++;
     if (right || ahead) this.map?.drag(-right * FAST * dt, ahead * FAST * dt);
     if (Math.abs(closer) > 0.05) this.map?.pinch(TRIGGER ** (closer * dt));
-    if (fresh(0)) this.does.pick(); if (fresh(3)) this.does.home(); if (fresh(1) || fresh(8)) this.does.close();
+    if (fresh(0)) this.does.pick(); if (fresh(3)) this.does.home(); if (fresh(2)) this.does.route(); if (fresh(1) || fresh(8)) this.does.close();
     this.pressed = now;
   }
   dispose() { this.off.abort(); }

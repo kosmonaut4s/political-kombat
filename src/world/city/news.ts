@@ -17,6 +17,7 @@ export const NEWS: readonly News[] = [
       'Hochbahn: Über Kreuzberg fährt jetzt die Linie U0. Am Schild einsteigen, über den Kanal fahren und am nächsten Halt wieder raus.',
       'Neue Fahrzeuge: Die Kehrmaschine kehrt alles unter den Teppich, der Wahlkampfwagen verspricht alles, der Retro-Kleinwagen hatte zwölf Jahre Lieferzeit. Am Straßenrand steht jetzt ein Schwebebike zum Mitnehmen.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
+      'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.',
     ],
     places: [
       { id: 'fernsehturm', x: 1985, z: -60, heading: 2.35, title: 'Fernsehturm', text: 'Steht jetzt wirklich da. Hinlaufen und nach oben sehen.' },

@@ -1,6 +1,7 @@
 import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
 import { ARROW, MARKS } from './marks';
+import { type Route, trace } from './route';
 import { atRim } from './sight';
 
 /** Metres from the middle to the rim, how far somebody gets before the next picture is painted, and how much of the city it shows to every side. */
@@ -29,8 +30,8 @@ export class MiniMap {
     this.tile = this.job = null; this.last = -Infinity;
   }
 
-  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays, `robots` whoever helps, and `goal` where one of them leads to. */
-  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null) {
+  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays, `robots` whoever helps, `goal` where one of them leads to, and `way` the route somebody follows. */
+  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null, way: { route: Route | null; at: number } | null = null) {
     if (this.ratio !== Math.min(devicePixelRatio, 3)) this.resize(this.r * 2);
     const { c, r, ratio } = this, rim = r - 11;
     if (time - this.last < EVERY || rim <= 0) return;
@@ -47,6 +48,7 @@ export class MiniMap {
     c.save(); disc(0, 0, rim); c.fillStyle = OUTSIDE; c.fill(); c.clip(); c.rotate(turn);
     const { tile } = this;
     if (tile) c.drawImage(tile.canvas, (tile.x - x) * zoom - tile.w / 2, (tile.z - z) * zoom - tile.h / 2, tile.w, tile.h);
+    if (way?.route) { c.scale(zoom, zoom); c.translate(-x, -z); trace(c, way.route, 0.8 / zoom, way.at); }
     c.restore();
 
     const view = c.createRadialGradient(0, 0, 0, 0, 0, rim * 0.72);

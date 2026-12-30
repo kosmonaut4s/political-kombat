@@ -2233,4 +2233,8 @@ const EN: Record<string, string> = {
   'Neue Fahrzeuge: Die Kehrmaschine kehrt alles unter den Teppich, der Wahlkampfwagen verspricht alles, der Retro-Kleinwagen hatte zwölf Jahre Lieferzeit. Am Straßenrand steht jetzt ein Schwebebike zum Mitnehmen.': 'New vehicles: the street sweeper sweeps everything under the rug, the campaign truck promises everything, and the retro car took twelve years to be delivered. A hoverbike is now waiting at the kerb for you to take.',
   'Schwebebike und neuer Verkehr': 'Hoverbike and new traffic',
   'Am Bordstein steht ein Schwebebike. Aufsteigen, Gas geben und auf den Verkehr achten: Wer findet Kehrmaschine und Wahlkampfwagen?': 'There is a hoverbike at the kerb. Get on, step on it and mind the traffic: who will find the street sweeper and the campaign truck?',
+  'Route': 'Route', 'Route starten': 'Start route', 'Route beenden': 'End route', '{n} Meter zu gehen': '{n} metres to go', 'Zum Auftrag': 'To the job', 'Dein Auftrag': 'Your job',
+  'In {n} m links': 'Left in {n} m', 'In {n} m rechts': 'Right in {n} m', 'In {n} m wenden': 'Turn round in {n} m', 'Jetzt links': 'Turn left now', 'Jetzt rechts': 'Turn right now', 'Jetzt wenden': 'Turn round now', 'Bitte wenden': 'Please turn round', 'Geradeaus': 'Straight on',
+  'Du bist da: {place}': 'You are there: {place}',
+  'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.': 'Navigation: Tap a place, an opponent or any point on the large map and start the route. The map, the mini map and arrows of light on the street show the way.',
 };
