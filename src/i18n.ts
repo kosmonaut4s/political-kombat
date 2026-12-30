@@ -2712,4 +2712,12 @@ const EN: Record<string, string> = {
   'Beifahrer: Steht ein Mitspieler mit dem Auto, stell Dich daneben und drück E. Du steigst rechts ein, fährst mit, siehst Dich um und steigst mit E wieder aus. Geht in allen Autos außer dem Rennwagen, der hat nur einen Sitz.': 'Passengers: when another player has stopped with a car, stand beside it and press E. You get in on the right, ride along, look around and get out again with E. Works in every car but the racing car, which has only one seat.',
   'Beifahrer': 'Passengers',
   'Zu zweit testen: Einer hält mit einem Auto, der andere drückt daneben E. Sitzen beide richtig, und sehen beide dasselbe?': 'Try it in twos: one stops with a car, the other presses E beside it. Do both sit properly, and do both see the same?',
+  'Audio 2.0: Menü, Kämpfe, Musik und Orte klingen komplett neu, elektronisch und mit viel Bass. Jede Figur hat eigene Klänge für ihre Techniken. In den Einstellungen unter Ton hat jeder Bereich seinen eigenen Regler.': 'Audio 2.0: menus, fights, music and places sound completely new, electronic and with plenty of bass. Every character has sounds of their own for their techniques. In the settings under Sound every area has its own slider.',
+  'Berlin klingt je nach Viertel: Menge und Reklame am Alexanderplatz, Industrie in Kreuzberg, Stille im Tiergarten. Übergänge sind weich, und auch die Musik geht mit.': 'Berlin sounds different in every quarter: crowds and adverts at Alexanderplatz, industry in Kreuzberg, silence in the Tiergarten. The changes are gentle, and the music follows.',
+  'Klang am Alexanderplatz': 'Sound at Alexanderplatz',
+  'Kurz stehen bleiben und hinhören: Menge, Reklame, Sirenen, volle Musik. Ist etwas zu laut oder nervt?': 'Stand still for a moment and listen: crowd, adverts, sirens, full music. Is anything too loud or annoying?',
+  'Klang in Kreuzberg': 'Sound in Kreuzberg',
+  'Hört man die Industrie hinter den Häusern, ohne dass sie stört?': 'Can you hear the industry behind the houses without it getting in the way?',
+  'Klang im Tiergarten': 'Sound in the Tiergarten',
+  'Hier soll es ruhig sein: nur Regen im Laub, Wind und leise Musik.': 'It should be quiet here: only rain in the leaves, wind and soft music.',
 };

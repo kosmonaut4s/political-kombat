@@ -13,7 +13,7 @@ import { type Body, near, Surroundings } from './Surroundings';
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
 const MOST = 14, LEAN = 9, SPARE = 5;
 /** Layers that a weak device does without. */
-const FINE: ReadonlySet<Bed> = new Set(['draught', 'vent', 'roof', 'tyres', 'crickets', 'grid', 'throng']);
+const FINE: ReadonlySet<Bed> = new Set(['draught', 'vent', 'roof', 'tyres', 'crickets', 'grid']);
 /** Seconds: from one look around to the next, until it fades when nobody calls any more, how quickly it comes and goes, and how long a loop lasts that nobody asks for. */
 const LOOK = 0.1, HOLD = 0.4, RISE = 0.5, FALL = 0.12, LAST = 3;
 /** Quieter than this is not worth a voice. */
@@ -348,14 +348,15 @@ export class CitySound {
   }
   private turn({ ctx }: Desk, name: Bed, side: number) { const v = this.loops.get(name); if (v?.pan && Math.abs(side - v.side) > 0.02) { v.side = side; v.pan.pan.setTargetAtTime(side, ctx.currentTime, 0.12); } }
 
-  private shot(desk: Desk, id: CityId | SfxId, { gain: level, pan = 0, to = pan, rate = 1, wait = 0, short, first }: Way): boolean {
+  private shot(desk: Desk, id: CityId | SfxId, { gain: level, pan: from = 0, to: goal = from, rate = 1, wait = 0, short, first }: Way): boolean {
+    const pan = Math.max(-1, Math.min(1, from)), to = Math.max(-1, Math.min(1, goal));
     if (level < FAINT) return false;
     const own = id in CITY, list = own ? null : desk.sfx(id as SfxId), cut = own ? this.cut(desk, id as CityId) : list![Math.floor(Math.random() * list!.length)]; 
     // on its way, or no voice is free: what comes rarely does not wait for its whole turn again
     if (!cut || !this.room(desk, first)) { if (id in this.wait) this.wait[id as Rare] = SOON; return false; }
     const { ctx } = desk, t = ctx.currentTime, begin = t + wait, seconds = Math.min(short ?? Infinity, cut.seconds / rate);
     const src = ctx.createBufferSource(), gain = ctx.createGain(), side = ctx.createStereoPanner(), shot: Shot = { src, gain, first };
-    src.buffer = cut.buffer; src.playbackRate.value = rate; gain.gain.value = level; side.pan.value = Math.max(-1, Math.min(1, pan));
+    src.buffer = cut.buffer; src.playbackRate.value = rate; gain.gain.value = level; side.pan.value = pan;
     if (to !== pan) { const car = id === 'car' || id === 'bus', by = begin + (car ? PASS / rate : seconds / 2), half = car ? SWING : seconds / 2; side.pan.setValueAtTime(pan, Math.max(t, by - half)); side.pan.linearRampToValueAtTime(to, by + half); }
     if (short) gain.gain.setTargetAtTime(0, begin + seconds - 0.5, 0.14);
     src.connect(gain).connect(side).connect(own || id === 'stepWet' ? this.street! : this.stand!);

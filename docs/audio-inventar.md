@@ -234,3 +234,29 @@ Die Auslöser stammen aus einer Textsuche nach dem Namen; einzelne Treffer meine
 ### Rufe
 
 19 Dateien `voice_<Hertz>.mp3`, zusammen 684 KB, je 13 Rufe (leicht, schwer, Schmerz, K.o., Sieg).
+
+---
+
+# Nach dem Umbau (Audio 2.0, 31.12.2026)
+
+Alles oben ist der Stand davor. Gemessen wurde mit denselben Werkzeugen; gehört hat auch diese Fassung bis hier niemand.
+
+| | vorher | nachher |
+| --- | --- | --- |
+| Dateien | 111 | 126 |
+| Klänge | 662 | 741 |
+| Größe | 6,47 MB | 6,08 MB |
+| davon Musik (samt Anfang des Menüs) | 3,40 MB | 1,00 MB |
+| Regler | 4 | 7, dazu ein Schalter für stumm und „Sparsamer Klang“ |
+
+**Neu komponiert:** Oberfläche, Kampf, Besonderes, 16 Sätze Techniken (15 Figuren und der Held der Story), 30 Instrumente, 15 Stücke, 7 Orte (neu: `lobby`, leise hinter jedem Menü) und an der Stadt Wind, Zugluft, Regen, Verkehr, Menge, Neon, Sirene, Schwebewagen, Autos, Bahnhofsgong, Knall, Lichtwand, Fabrik, ferne Menge, Verteilerkästen, Reklame und Stahl.
+
+**Unverändert:** Rufe der Figuren (19 Dateien), Motoren und Fahrgeräusche, Laub, Dach, Wasser, Grillen, Lüftung, Imbiss, Drohne, S-Bahn, Straßenbahn, Uhr am Alexanderplatz, Tauben, Helfer, Gemurmel und Lachen einzelner Passanten, Knistern. Die Musik der Dachpartys rechnet `src/world/sound/roofMusic.ts` selbst.
+
+## Kanäle
+
+`routing.ts` sagt für jeden Klang, durch welchen Kanal er geht und wie wichtig er ist: `music`, `ui`, `combat`, `special`, `ambience`, `voice`. Höchstens 18 Stimmen zugleich (sparsam 9) und 4 vom selben Klang; wird es eng, weicht die unwichtigste. Die Stadt hat eigene 14 (sparsam 9).
+
+## Viertel
+
+`src/world/sound/quarters.ts` gibt neun Vierteln je acht Werte: Verkehr, Licht, ferne Menge, Industrie, Technik, Reklame, Sirenen und wie weit sich die Musik öffnet. Dazwischen wird stufenlos gemischt, und auch bei hoher Fahrt dauert ein Wechsel gut zwei Sekunden. Was wirklich dasteht (Schilder, Bäume, Wasser, Leute, Autos), bestimmt weiter `Surroundings.ts`. An Gedenkorten bleiben Wind und Regen.
