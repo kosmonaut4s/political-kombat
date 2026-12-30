@@ -1,6 +1,7 @@
 import { type BufferGeometry, CustomBlending, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { COLUMN as STAR } from '../../city/places';
+import { cathedral } from './LandmarksDom';
 import { victory } from './LandmarksQuadriga';
 import { Shape } from './LandmarksShape';
 import type { Shared } from './shared';
@@ -63,7 +64,7 @@ export function far(fine: boolean): BufferGeometry {
       s.as('copper').lathe([[r * 0.18, top + high * 0.24], [r * 0.14, top + high * 0.32], [r * 0.04, top + high * 0.4]], 12, a, b).as('gold').lathe([[0.05, top + high * 0.39], [r * 0.045, top + high * 0.43], [0.05, top + high * 0.47]], 8, a, b);
       const c = r * 0.012 + 0.05, h = top + high * 0.46; s.slab(c, c, h, h + high * 0.22, a, b).slab(r * 0.05 + 0.1, c, h + high * 0.12, h + high * 0.12 + c * 2, a, b);
     };
-    dome(16.5, 58, 21, x, z, 16); for (const [e, f] of TOWERS) dome(6, 51, 8, x + e, z + f, 8);
+    cathedral(s, fine, x, z); dome(16.5, 58, 21, x, z, 16); for (const [e, f] of TOWERS) dome(6, 51, 8, x + e, z + f, 8);
     light(x, 66, z, 62, 0.16, 'white');
   }
   for (const [x, z] of TWINS) { // 70 m: a ring of columns around the tower that the data have, a drum, the dome and a figure in gold
@@ -130,11 +131,19 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         vec3 c = vec3( 0.075, 0.07, 0.16 ) * side + vec3( 0.2, 0.05, 0.22 ) * up * side;
         if ( vKind == 0 && gate ) c = c * 0.4 + vec3( 0.75, 0.4, 0.15 ) * side * exp( - mod( vAt.y - 20.0, 11.0 ) / 9.0 ) * ( vAt.y < 20.0 ? 0.12 : 0.8 );
         else if ( vKind == 0 && vAt.x < 1800.0 ) c = c * 0.6 + vec3( 0.3, 0.19, 0.1 ) * side * exp( - max( 0.0, vAt.y - ( vAt.x < 1200.0 ? 24.0 : 42.0 ) ) / 20.0 );
-        if ( vKind == 0 && vAt.x > 1200.0 ) { float row = floor( vAt.y / 0.9 ), turn = atan( n.z, n.x ); c = vec3( 0.2, 0.165, 0.17 ) * ( 0.2 + 0.7 * side * side ) * ( 0.84 + 0.2 * dice( vec2( floor( turn * 14.0 + row * 0.5 ), row ) ) ) * ( 1.0 - 0.35 * seam( vAt.y / 0.9, 0.03 ) ) + vec3( 0.2, 0.11, 0.05 ) * side * exp( - max( 0.0, vAt.y - 41.0 ) / 7.0 ) + vec3( 0.03, 0.09, 0.15 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
+        if ( vKind == 0 && vAt.x > 1200.0 ) { // sandstone: blocks laid in courses, dark where the rain does not wash it and below the cornices
+          float row = floor( vAt.y / 0.9 ), way = dot( vAt.xz, vec2( - n.z, n.x ) ) / 1.7 + row * 0.5, soot = dice( vec2( floor( way * 0.31 ), floor( vAt.y / 7.0 ) ) );
+          float under = ( 1.0 - smoothstep( 0.0, 3.4, 18.5 - vAt.y ) ) * step( vAt.y, 18.5 ) + ( 1.0 - smoothstep( 0.0, 5.0, 36.2 - vAt.y ) ) * step( vAt.y, 36.2 ) * step( 19.6, vAt.y );
+          c = vec3( 0.13, 0.105, 0.125 ) * ( 0.14 + 0.8 * side * side ) * ( 0.8 + 0.22 * dice( vec2( floor( way ), row ) ) + 0.12 * soot ) * ( 1.0 - 0.3 * max( seam( vAt.y / 0.9, 0.025 ), seam( way, 0.014 ) ) ) * ( 1.0 - 0.55 * under ) + vec3( 0.17, 0.09, 0.04 ) * side * ( vAt.y > 41.0 ? exp( ( 41.0 - vAt.y ) / 7.0 ) : vAt.y > 19.0 ? 0.9 * exp( ( 19.0 - vAt.y ) / 6.0 ) : 1.1 * exp( - max( 0.0, vAt.y ) / 6.0 ) ) + vec3( 0.03, 0.09, 0.15 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
         else if ( vKind == 3 ) { // old copper: sheets with seams, streaks where the rain runs down
           float sheet = floor( vAt.y / 1.6 ), streak = dice( floor( vec2( atan( n.z, n.x ) * 22.0, 1.0 ) ) ), spot = dice( vec2( floor( atan( n.z, n.x ) * 9.0 ), sheet ) );
           c = mix( vec3( 0.05, 0.2, 0.17 ), vec3( 0.12, 0.33, 0.27 ), 0.6 * streak + 0.4 * spot ) * ( 0.16 + 0.75 * side * side ) * ( 1.0 - 0.35 * seam( vAt.y / 1.6, 0.03 ) ) + around( reflect( normalize( vRay ), n ) ) * 0.09 + vec3( 0.04, 0.16, 0.24 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
-        else if ( vKind == 5 ) c = vec3( 1.0, 0.5, 0.17 ) * vLit.z * ( 0.35 + 0.65 * dice( floor( vAt.xz * 0.5 ) ) ) * ( 1.0 - 0.7 * seam( vAt.y / 1.7, 0.05 ) );
+        else if ( vKind == 8 && vAt.x > 1200.0 ) c = vec3( 0.17, 0.14, 0.15 ) * ( 0.2 + 0.8 * side );
+        else if ( vKind == 5 && vAt.x > 1200.0 ) { // leaded glass: small panes in deep colours, brighter in the middle where the light hangs
+          float way = dot( vAt.xz, vec2( - n.z, n.x ) ); vec2 pane = floor( vec2( way / 0.42, vAt.y / 0.55 ) ); float hue = dice( pane ), lit = 0.35 + 0.65 * dice( floor( vAt.xz * 0.4 ) );
+          vec3 glass = hue > 0.86 ? vec3( 0.1, 0.32, 0.75 ) : hue > 0.76 ? vec3( 0.7, 0.1, 0.12 ) : hue > 0.68 ? vec3( 0.1, 0.5, 0.35 ) : vec3( 1.0, 0.5, 0.17 );
+          c = glass * vLit.z * lit * ( 0.5 + 0.6 * dice( pane + 3.0 ) ) * ( 1.0 - 0.75 * max( seam( way / 0.42, 0.05 ), seam( vAt.y / 0.55, 0.05 ) ) ) * ( 1.0 - 0.8 * seam( vAt.y / 3.3, 0.03 ) ); }
+        else if ( vKind == 5 ) c = vec3( 1.0, 0.56, 0.2 ) * vLit.z;
         else if ( vKind == 6 ) c = vec3( 0.02, 0.62, 1.0 ) * vLit.z;
         else if ( vKind == 7 ) c = vec3( 1.0, 0.56, 0.12 ) * ( vAt.x > 1200.0 && vAt.x < 1800.0 ? 0.12 + 0.6 * side * side : 0.5 + 1.1 * side );
         if ( vAt.x > 1800.0 ) c = tower( n );

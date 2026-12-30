@@ -37,7 +37,7 @@ export const NEWS: readonly News[] = [
       'Selbst fliegen: Schwebewagen und Paketdrohnen hoch über den Straßen mit E herunterrufen, unter dem Luftschiff im Tiergarten hochholen lassen. Steigen, sinken, zwischen den Türmen kurven: Alle sehen Dich.',
       'Filme: Beim ersten Kampf in jeder Arena läuft ein kurzer Film mit ihrer Regel, nach dem fünften Sieg und nach dem Kauf ein Triumph. Die berühmten Orte sind neu gefilmt: Kranfahrt, Kreisflug, Blick vom Boden und mehr. Jeder Film lässt sich sofort überspringen.',
       'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.',
-      'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Die Kuppeln des Doms stehen jetzt da, wo sie hingehören.',
+      'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Der Dom hat eine Fassade aus Sandstein mit Portal und bunten Bogenfenstern, und seine Kuppeln stehen da, wo sie hingehören.',
     ],
     places: [
       { id: 'fernsehturm-neu', x: 2000, z: -60, heading: 2.44, title: 'Fernsehturm, neu gebaut', text: 'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?' },

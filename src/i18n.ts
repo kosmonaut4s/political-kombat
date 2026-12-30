@@ -2647,7 +2647,7 @@ const EN: Record<string, string> = {
   'Filme am Bahnhof Friedrichstraße': 'Films at Friedrichstrasse station',
   'An der Tafel E drücken: Erst die Schuhe, dann die Straße. Passen die Schnitte?': 'Press E at the board: first the shoes, then the street. Do the cuts work?',
   'Verkehr: Die Autos halten sich jetzt an echte Einbahnstraßen, nur am Großen Stern fahren sie wie bisher. Keins bleibt mehr für immer stehen.': 'Traffic: cars now keep to real one-way streets, only at the Grosser Stern do they drive as before. None of them gets stuck for good any more.',
-  'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Die Kuppeln des Doms stehen jetzt da, wo sie hingehören.': 'TV tower and cathedral rebuilt: the ball mirrors the city in a thousand facets of steel, light climbs the shaft, guests sit behind the windows. The domes of the cathedral now stand where they belong.',
+  'Fernsehturm und Dom neu gebaut: Die Kugel spiegelt aus tausend Stahlfacetten, Licht klettert den Schaft hinauf, hinter den Fenstern sitzen Gäste. Der Dom hat eine Fassade aus Sandstein mit Portal und bunten Bogenfenstern, und seine Kuppeln stehen da, wo sie hingehören.': 'TV tower and cathedral rebuilt: the ball mirrors the city in a thousand facets of steel, light climbs the shaft, guests sit behind the windows. The cathedral has a front of sandstone with a portal and arched windows of coloured glass, and its domes stand where they belong.',
   'Fernsehturm, neu gebaut': 'TV tower, rebuilt',
   'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?': 'Look up: do ball, shaft and rings of light impress?',
   'Kuppeln am Dom': 'Domes of the cathedral',
