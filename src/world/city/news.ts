@@ -1,3 +1,5 @@
+import { EGGS } from '../guide/eggs';
+
 /** A place where something is new: where one stands to look at it (a quarter turn looks to +x), and what to try there. The admin gets them on the large map. */
 export interface NewPlace { id: string; x: number; z: number; heading: number; title: string; text: string }
 /** What an update has brought, for the page "Was ist neu". The newest comes first; the whole list is CHANGELOG.md. */
@@ -25,6 +27,8 @@ export const NEWS: readonly News[] = [
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
       'Navigation: Auf der großen Karte einen Ort, einen Gegner oder irgendeinen Punkt antippen und die Route starten. Karte, Minikarte und Lichtpfeile auf der Straße zeigen den Weg.',
       'Berlin wächst weiter, nach Norden und Westen: Hauptbahnhof, Charité, Neue Synagoge, Hackesche Höfe und Volksbühne, dazu Tiergarten, Siegessäule, Schloss Bellevue und Lützowplatz. Karte und Minikarte zeigen alles.',
+      'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.',
+      'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.',
     ],
     places: [
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
@@ -70,5 +74,5 @@ export const NEWS: readonly News[] = [
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },
   { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Kämpfe der anderen sehen und zuschauen.'], places: [] },
 ];
-/** The places of the newest update, for the map of the admin. */
-export const NEW_PLACES = NEWS[0].places;
+/** The places of the newest update, for the map of the admin, who also gets the hidden things there. */
+export const NEW_PLACES: readonly NewPlace[] = [...NEWS[0].places, ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];

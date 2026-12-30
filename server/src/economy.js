@@ -2,7 +2,7 @@
 // All methods that change something are called inside of a transaction, see Ledger.request.
 import { randomUUID } from 'node:crypto';
 import { BANK, FEES, Refused, purse } from './ledger.js';
-import { CHALLENGES, DAY_CAP, EVENT, FIGHTS, FILES, ITEMS, JOB, JOBS, OFFER, PAIR_DAY, PRICES, TRADE_LEVEL, WORN, dayStart, feeOf, itemOf, levelOf, priceRange, weekOf, xpFor } from './catalog.js';
+import { CHALLENGES, DAY_CAP, EVENT, FIGHTS, ONCE, ITEMS, JOB, JOBS, OFFER, PAIR_DAY, PRICES, TRADE_LEVEL, WORN, dayStart, feeOf, itemOf, levelOf, priceRange, weekOf, xpFor } from './catalog.js';
 
 const FRESH_MS = 3000;
 const pick = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : null);
@@ -26,8 +26,8 @@ export class Economy {
 
   /** After a fight or a found file. The server has not seen it, see docs/ECONOMY_API.md: hence the limits. Nobody owes anything after a defeat. */
   claim(profile, { kind, won, file }, now) {
-    const f = pick(FIGHTS, kind);
-    if (!f || typeof won !== 'boolean' || (kind === 'file' && !(won && FILES.includes(file)))) throw new Refused(400, 'claim');
+    const f = pick(FIGHTS, kind), once = pick(ONCE, kind);
+    if (!f || typeof won !== 'boolean' || (once && !(won && once.includes(file)))) throw new Refused(400, 'claim');
     if (!won) {
       const n = Math.min(f.loss, this.ledger.balance(purse(profile)));
       if (n) this.ledger.move(purse(profile), BANK, n, `loss:${kind}`, now);
@@ -36,8 +36,8 @@ export class Economy {
     const all = this.ledger.got(profile, 'win:*', dayStart(now)), last = this.ledger.got(profile, 'win:*', now - 60_000).last, wait = last === null ? 0 : last + f.gap * 1000 - now;
     if (wait > 0) throw new Refused(429, 'soon', { wait });
     if (all.sum + f.win > DAY_CAP || this.ledger.got(profile, `win:${kind}`, dayStart(now)).n >= f.day) throw new Refused(429, 'day');
-    if (kind === 'file' && !this.ledger.once(profile, `file:${file}`, now)) throw new Refused(409, 'again');
-    this.ledger.move(BANK, purse(profile), f.win, `win:${kind}`, now, { ref: kind === 'file' ? file : '', xp: f.win });
+    if (once && !this.ledger.once(profile, `file:${file}`, now)) throw new Refused(409, 'again');
+    this.ledger.move(BANK, purse(profile), f.win, `win:${kind}`, now, { ref: once ? file : '', xp: f.win });
     return { moved: f.win };
   }
   spend(profile, kind, now) {

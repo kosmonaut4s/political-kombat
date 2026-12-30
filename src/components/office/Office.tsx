@@ -5,13 +5,14 @@ import { refresh, useEconomy } from '@/store/economy';
 import { useProfile } from '@/store/profile';
 import { useWallet } from '@/store/wallet';
 import { AccountTab } from './AccountTab';
+import { EggsTab } from './EggsTab';
 import { type City, SMALL, useDesk } from './desk';
 import { MarketTab } from './MarketTab';
 import { MissionsTab } from './MissionsTab';
 import { ShopTab } from './ShopTab';
 import { WeekTab } from './WeekTab';
 
-const TABS = [['shop', 'Amtsladen'], ['market', 'Markt'], ['missions', 'Aufträge'], ['week', 'Woche'], ['account', 'Konto']] as const;
+const TABS = [['shop', 'Amtsladen'], ['market', 'Markt'], ['missions', 'Aufträge'], ['week', 'Woche'], ['eggs', 'Geheimnisse'], ['account', 'Konto']] as const;
 export type Tab = (typeof TABS)[number][0];
 
 /** Everything about credits and other players at one counter; in the city as a window, from the menus as a page. */
@@ -26,7 +27,7 @@ export function Office({ tab, onTab, city }: { tab: Tab; onTab(tab: Tab): void; 
       </div>
       {/* stays in sight however far down the button was */}
       <div className="sticky -top-4 z-10 mb-3 sm:-top-5" role="status" data-testid="office-said">{(desk.said || desk.busy) && <p className="mt-3 bg-[#1b1f28] px-3 py-1.5 text-gold">{desk.busy ? t('Einen Moment, bitte …') : desk.said}</p>}</div>
-      {live ? tab === 'shop' ? <ShopTab desk={desk} /> : tab === 'market' ? <MarketTab desk={desk} /> : tab === 'missions' ? <MissionsTab desk={desk} city={city} /> : tab === 'week' ? <WeekTab desk={desk} /> : <AccountTab desk={desk} city={city} />
+      {tab === 'eggs' ? <EggsTab desk={desk} /> : live ? tab === 'shop' ? <ShopTab desk={desk} /> : tab === 'market' ? <MarketTab desk={desk} /> : tab === 'missions' ? <MissionsTab desk={desk} city={city} /> : tab === 'week' ? <WeekTab desk={desk} /> : <AccountTab desk={desk} city={city} />
         : <div className="max-w-xl" data-testid="office-closed">
           <p className="title text-2xl">{t(known ? 'Der Schalter ist gerade nicht besetzt' : 'Ohne Profil kein Schalter')}</p>
           <p className="mt-2">{t(known ? 'Der Server antwortet nicht. Spiel ruhig weiter.' : 'Laden, Markt und Aufträge brauchen ein Profil. Ein Nickname reicht.')}</p>

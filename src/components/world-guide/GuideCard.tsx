@@ -8,8 +8,11 @@ import { useGuide } from '@/store/guide';
 import { pay } from '@/store/economy';
 import { CREDITS, useWallet } from '@/store/wallet';
 import { FILES, HELP, PRICE } from '@/world/guide/guide';
-import { heat, type Job, type JobKind, JOBS } from '@/world/guide/jobs';
+import { DRIFT, FAR, heat, type Job, type JobKind, JOBS, NEAR, RIDDLES } from '@/world/guide/jobs';
 import { useNow } from './EnergyChip';
+
+/** How many of the secret files somebody has; other finds lie in the same list. */
+const filed = (found: readonly string[]) => FILES.filter((f) => found.includes(f.id)).length;
 
 /** Where somebody wants to be led. */
 export type Way = 'tour' | 'rival' | 'file';
@@ -29,7 +32,7 @@ export function GuideCard({ done, onWay, onTaxi, job, onClose }: Props) {
   const offers = [
     { id: 'job', name: job.kind ? JOBS[job.kind].name : 'Auftrag abbrechen', price: 0, use: job.use },
     { id: 'tip', name: 'Tipp geben', price: PRICE.tip, use: tip }, { id: 'tour', name: 'Stadt zeigen', price: PRICE.tour, use: () => onWay('tour') },
-    { id: 'rival', name: done ? 'Alle Gegner besiegt' : 'Zum nächsten Gegner', price: PRICE.rival, use: () => onWay('rival'), off: done }, { id: 'file', name: found.length === FILES.length ? 'Alle Akten gefunden' : 'Zu einer Geheimakte', price: PRICE.file, use: () => onWay('file'), off: found.length === FILES.length },
+    { id: 'rival', name: done ? 'Alle Gegner besiegt' : 'Zum nächsten Gegner', price: PRICE.rival, use: () => onWay('rival'), off: done }, { id: 'file', name: filed(found) === FILES.length ? 'Alle Akten gefunden' : 'Zu einer Geheimakte', price: PRICE.file, use: () => onWay('file'), off: filed(found) === FILES.length },
     { id: 'taxi', name: 'Taxi rufen', price: PRICE.taxi, use: onTaxi },
     { id: 'energy', name: much >= charge.most ? 'Energie ist voll' : 'Energie auffüllen', price: PRICE.energy, use: fill, off: much >= charge.most },
   ];
@@ -48,7 +51,7 @@ export function GuideCard({ done, onWay, onTaxi, job, onClose }: Props) {
 
 /** What stands in a secret file. `win`: what it has brought, or why nothing. */
 export function FileCard({ title, text, win, onClose }: { title: string; text: string; win: number | string; onClose(): void }) {
-  const t = useT(), keys = useDevice((s) => s.device !== 'touch'), found = useGuide((s) => s.found.length);
+  const t = useT(), keys = useDevice((s) => s.device !== 'touch'), found = useGuide((s) => filed(s.found));
   return (
     <Card id="secret-file" face={<div className="grid h-[clamp(5rem,26vh,9rem)] w-[clamp(4rem,min(20vh,22vw),7rem)] shrink-0 place-items-center bg-[#b01c29] shadow-[inset_0_0_0_5px_#d23a46]" aria-hidden="true"><b className="label -rotate-12 border-2 border-gold px-1 text-center text-[0.85rem] leading-tight text-gold">{t('Streng geheim')}</b></div>} title={title} onBack={onClose} actions={<button type="button" className="btn btn-red" data-autofocus="" data-testid="file-close" onClick={onClose}>{keys && <HintButton hint="confirm" />}{t('Zu den Akten')}</button>}>
       <p className="mt-1 leading-snug">{t(text)}</p>
@@ -63,10 +66,27 @@ export function WayChip({ title = 'Folge dem Roboter', name, far }: { title?: st
   return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
 }
 
+/** What somebody on a job has to know now, besides the time. */
+function hint(t: ReturnType<typeof useT>, job: Job, d: number): string {
+  const { kind, wish, left, all } = job, far = `${Math.round(d)} m`, done = all > 1 ? `${all - left.length}/${all} · ` : '';
+  if (job.waits) return t('Nimm ein Fahrzeug, dann läuft die Uhr.');
+  // for a moment it is still there after its last stop
+  if (!left.length && kind !== 'drift') return done;
+  switch (kind) {
+    case 'lost': return t(heat(d));
+    case 'drift': return t('Drift: {n} von {all} m', { n: Math.floor(job.drifted), all: DRIFT });
+    case 'taxi': return left.length === 2 ? `${t('Zum Fahrgast')} · ${far}` : `${job.cross ? t('Der Fahrgast ist sauer!') : wish!.id === 'drift' && job.drifted > 8 ? t('Zum Ziel') : t(wish!.ask)} · ${far}`;
+    case 'photo': return `${done}${d < 45 ? t('Schau den Ort an') : far}`;
+    case 'drone': return `${t(d < NEAR ? 'Zu nah!' : d > FAR ? 'Zu weit weg!' : 'Abstand passt')} · ${far}`;
+    case 'clues': return `${done}${t(RIDDLES[left[0].id!])}`;
+    default: return done + far;
+  }
+}
+
 /** The job somebody is on: what is left of the time and of the stops, and how far it is, or how warm. */
 export function JobChip({ job, at }: { job: Job; at(): { x: number; z: number } }) {
   const t = useT(); useNow(200);
-  const { x, z } = at(), goal = job.left.length ? job.goal(x, z) : null, d = goal ? Math.hypot(goal.x - x, goal.z - z) : 0, s = Math.ceil(job.time);
-  return <p className="label border-l-4 border-gold bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="job" data-left={job.left.length}>{t(JOBS[job.kind].name)} <span className={`tabular-nums ${s <= 10 ? 'text-red' : 'text-gold'}`}>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
-    <span className="block text-[0.86rem] text-paper/80 tabular-nums">{job.kind === 'lost' ? t(heat(d)) : <>{job.all > 1 && `${job.all - job.left.length}/${job.all} · `}{Math.round(d)} m</>}</span></p>;
+  const { x, z } = at(), goal = job.left.length ? job.goal(x, z) : null, bad = job.cross || job.doubt > 0, d = goal ? Math.hypot(goal.x - x, goal.z - z) : 0, s = Math.ceil(job.time);
+  return <p className="label border-l-4 border-gold bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="job" data-left={job.left.length}>{t(JOBS[job.kind].name)} <span className={`tabular-nums ${s <= 10 ? 'text-[#ff7061]' : 'text-gold'}`}>{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
+    <span className={`block max-w-72 text-[0.86rem] whitespace-normal tabular-nums ${bad ? 'text-[#ff7061]' : 'text-paper/80'}`}>{hint(t, job, d)}</span></p>;
 }

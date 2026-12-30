@@ -32,16 +32,18 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   assert.equal((await a.do('/wallet/claim', { kind: 'boss', won: true, amount: 5000 })).moved, 30);
   const soon = await a.do('/wallet/claim', { kind: 'fight', won: true }); assert.equal(soon.error, 'soon'); assert.equal(soon.wait, 20_000);
   clock.t += 20_000; assert.equal((await a.do('/wallet/claim', { kind: 'fight', won: true })).wallet.credits, 140);
-  for (const bad of [{ kind: 'x' }, { kind: '__proto__', won: true }, { kind: 'constructor', won: true }, { kind: 'fight' }, { kind: 'fight', won: 1 }, { kind: ['fight'], won: true }, { kind: 'file', won: true, file: 'nope' }, { kind: 'file', won: false, file: 'tor' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
+  for (const bad of [{ kind: 'x' }, { kind: '__proto__', won: true }, { kind: 'constructor', won: true }, { kind: 'fight' }, { kind: 'fight', won: 1 }, { kind: ['fight'], won: true }, { kind: 'file', won: true, file: 'nope' }, { kind: 'file', won: false, file: 'tor' }, { kind: 'set', won: true, file: 'tor' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).moved, 30);
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).error, 'again');
+  clock.t += 5 * MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file: 'satz-nord' })).moved, 100);
+  clock.t += 5 * MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file: 'satz-nord' })).error, 'again');
   for (let i = 0; i < FIGHTS.masked.day; i++) { clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200); }
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).error, 'day');
   // all kinds together
   let last; for (let i = 0; i < 40; i++) { clock.t += MINUTE; const kind = ['attacked', 'provoked', 'offered', 'rival'][i % 4]; last = await a.do('/wallet/claim', { kind, won: true }); if (last.status !== 200) break; }
   assert.equal(last.error, 'day'); const { earned } = (await a.get('/wallet')).today; assert.ok(earned <= DAY_CAP && earned > DAY_CAP - 35, String(earned));
   clock.t += DAY; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200);
-  assert.ok(FILES.length === 11); right();
+  assert.ok(FILES.length === 31); right();
 });
 
 it('losing costs what there is and no more; what a robot offers has a fixed price', async (t) => {
