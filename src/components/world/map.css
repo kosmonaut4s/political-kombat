@@ -110,7 +110,7 @@
 /* the text stays beside the place in the middle; on an upright phone the legend takes the whole width and the buttons go above it */
 /* on a phone that lies on its side it is a column at the edge: the opponents in the south would be under it otherwise */
 @media (max-height: 480px) { .map-card { width: min(22rem, 40vw); } .map-legend { display: grid; width: max-content; } .map:has(.map-card) .map-legend { display: none; } }
-@media (max-width: 520px) { .map-legend { display: grid; grid-template-columns: auto auto; width: max-content; } .map-foot { right: calc(var(--safe-r) + 0.75rem); } .map-tools { bottom: calc(var(--safe-b) + 6.2rem); } }
+@media (max-width: 520px) { .map-legend { display: grid; grid-template-columns: auto auto; width: max-content; } .map-foot { right: calc(var(--safe-r) + 0.75rem); } .map-tools { bottom: calc(var(--safe-b) + 7.6rem); } }
 .calm .map, .calm .map-me::before { animation: none; }
 .calm .map-rival { transition: none; }
 .calm .map-me::before { scale: 0.9; opacity: 0.6; }

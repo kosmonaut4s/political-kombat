@@ -31,7 +31,8 @@ export function Card({ id, fighter, face, grey, title, onBack, children, choice,
         <div className="flex gap-4 sm:gap-6">
           {face}{fighter && <img src={portraitUrl(fighter)} alt="" draggable={false} className="h-[clamp(5.5rem,30vh,11rem)] w-[clamp(4.5rem,min(24vh,26vw),8.8rem)] shrink-0 object-cover object-top" style={{ background: `linear-gradient(165deg, ${getCharacter(fighter).accent}, #14161b 80%)`, filter: grey ? 'grayscale(0.85) brightness(0.7)' : undefined }} />}
           <div className="min-w-0 flex-1">
-            <h2 className="title metal hyphens-auto wrap-anywhere text-[clamp(1.4rem,min(8vh,7vw),2.9rem)]">{t(title)}</h2>
+            {/* the longest word fits into one line, on a narrow phone too */}
+            <h2 className="title metal hyphens-auto wrap-anywhere" style={{ fontSize: `clamp(1rem, min(8vh, 7vw, ${(75 / Math.max(...t(title).split(/[\s-]/).map((w) => w.length))).toFixed(2)}vw), 2.9rem)` }}>{t(title)}</h2>
             {children}
           </div>
         </div>
