@@ -47,7 +47,7 @@ export function CityFilmView(props: Props) {
         const [{ openCityFilm }, { Reel, paceFor }] = await Promise.all([import('@/world/cinema/CityFilm'), import('@/game/rendering/Reel')]);
         if (gone) return;
         if (!cinematics.allowed || !cinematics.suits(gr)) { end(); return; }
-        const now = await openCityFilm(gr, world, spot, { plan: scene.plan, text: scene.text.map((line) => tr(line)) }, cast, {
+        const now = await openCityFilm(gr, world, spot, { ...scene, text: scene.text.map((line) => tr(line)) }, cast, {
           voice: narrator(), calm: useSettings.getState().graphics.reducedMotion, sound: (id, gain = 1, pan = 0, rate = 1) => audio.play(id, { gain, pan, rate }),
         }, world.time, () => !gone && !finished.current);
         if (gone || finished.current) { now.close(); return; }

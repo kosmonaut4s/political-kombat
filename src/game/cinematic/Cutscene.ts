@@ -4,7 +4,7 @@ import type { ArenaId } from '@/game/arenas/types';
 import { loadMotion } from '@/game/animation/motion';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { markActor } from '@/game/rendering/PlanarReflection';
-import { type Air, breathe, burst } from './airs';
+import { type Air, breathe, burst, rain } from './airs';
 import type { Sound } from './Bout';
 import { between, type Framing } from './CameraDirector';
 import { DialogueController, type Voice } from './Dialogue';
@@ -42,7 +42,7 @@ export interface Standing { at: readonly [x: number, z: number]; heading: number
 /** What can happen in a scene, each at a moment of its beat. All angles are degrees, headings as in Performer: 0 looks to the camera, 90 to the right. */
 export type Moment = { at: number } & (
   /** a shot, or a ride from one to another that takes `for` seconds. It is cut to, unless `cut` is false: then the camera goes there */
-  | { do: 'camera'; shot: Shot; to?: Shot; for?: number; cut?: boolean; firm?: number }
+  | { do: 'camera'; shot: Shot; to?: Shot; for?: number; cut?: boolean; firm?: number; /** the same pace all the way: a shot that is cut into and out of while the camera moves */ even?: boolean }
   /** a gesture; `present`, `taunt` and `beaten` are those of the figure, whoever it is */
   | { do: 'act'; who: Role; id: string; seconds?: number; rounds?: number; from?: number }
   | { do: 'rest'; who: Role; id: string }
@@ -57,9 +57,15 @@ export type Moment = { at: number } & (
   | { do: 'air'; air: Air; x: number; z: number; for?: number; k?: number }
   /** a star at somebody's teeth */
   | { do: 'glint'; who: Role }
-  | { do: 'flash'; power?: number }
+  | { do: 'flash'; power?: number; colour?: V3 }
   | { do: 'shake'; power?: number }
   | { do: 'crowd'; k: number }
+  /** how fast everything but camera and narrator runs, 1 is as always */
+  | { do: 'slow'; to: number; for?: number }
+  /** confetti over a place, in a colour */
+  | { do: 'rain'; x: number; accent: string; for: number; k?: number }
+  /** where the clock of the arena stands (frames of a fight, see arenaRules.ts), and where it runs to in that time; after that it runs on by itself */
+  | { do: 'rule'; pf: number; to?: number; for?: number }
   /** the whole picture gets darker or lighter */
   | { do: 'fade'; to: number; for?: number }
   | { do: 'thing'; id: string; to: Placing; for?: number; how?: 'soft' | 'even' | 'fall' | 'bounce' | 'out' }
@@ -91,6 +97,8 @@ export interface CutsceneOptions {
   sound?: Sound;
   voice?: Voice | null;
   calm?: boolean;
+  /** whoever wants it calm sees where each ride ends instead of the ride, and no flashes */
+  still?: boolean;
   seed?: number;
   /** plays it somewhere else than in the arena, which then only says how steps sound and whether shoes are wet */
   host?: TheatreHost;
@@ -134,6 +142,9 @@ export class Cutscene {
   /** darkness ordered by the plan, and the short one behind which a skip hides */
   private dark = 0;
   private dip = 0;
+  /** how fast it runs, and frames of the fight in the arena */
+  private pace = 1;
+  pf = 0;
 
   static async open(gr: GameRenderer, o: CutsceneOptions): Promise<Cutscene> {
     await loadMotion();
@@ -202,7 +213,7 @@ export class Cutscene {
   }
   private forward() {
     if (this.beat + 1 < this.length) { this.begin(this.beat + 1); return; }
-    this.beat = this.length; this.done = true; this.talk.stop();
+    this.beat = this.length; this.done = true; this.pace = 1; this.talk.stop();
     // nobody freezes when the story is told: from now on they do what they do while they wait. Whoever sits stays where they are
     for (const p of this.theatre.booked) if (p.rest !== 'seat' && p.rest !== p.manner.beaten) this.theatre.booked.delete(p);
   }
@@ -229,8 +240,9 @@ export class Cutscene {
       case 'camera': {
         const { shot, to } = m, take = (s: Shot, cut: boolean) => { if (m.at < this.since) return; this.since = m.at; this.shot = s; this.firm = m.firm ?? (to ? 9 : 1.9); if (cut) this.cut = true; };
         if (!to) return { at: m.at, run: () => take(shot, (m.cut ?? true) || this.skipping) };
-        let first = true;
-        return { at: m.at, for: m.for ?? 4, run: (u) => { take(u >= 1 ? { ...to, of: to.of } : { ...between(shot, to, ease(u)), of: shot.of, focus: shot.focus, up: shot.up && to.up ? between({ ...shot, ...shot.up }, { ...to, ...to.up }, ease(u)) : undefined }, (first && (m.cut ?? true)) || this.skipping); first = false; } };
+        let first = true; const by = m.even ? (u: number) => u : ease;
+        if (this.o.still) return { at: m.at, run: () => take(to, true) };
+        return { at: m.at, for: m.for ?? 4, run: (u) => { take(u >= 1 ? { ...to, of: to.of } : { ...between(shot, to, by(u)), of: shot.of, focus: shot.focus, up: shot.up && to.up ? between({ ...shot, ...shot.up }, { ...to, ...to.up }, by(u)) : undefined }, (first && (m.cut ?? true)) || this.skipping); first = false; } };
       }
       case 'act': return { at: m.at, passing: true, run: () => { const p = this.cast[m.who]!; p.play(this.own(p, m.id), { seconds: m.seconds, rounds: m.rounds, from: m.from }); } };
       case 'rest': return { at: m.at, run: () => { const p = this.cast[m.who]!; p.settle(this.own(p, m.id)); } };
@@ -254,9 +266,12 @@ export class Cutscene {
         for (const [size, life, rot, spin] of [[0.42, 0.75, 0.1, 0.9], [0.2, 0.55, 0.85, -1.4]] as const) th.fx.particles.emit({ sprite: 'flare', x: pa.x, y: pa.y, z: pa.z, size, grow: 0.15, life, rot, spin, color: '#ffffff', power: 3.4 });
         this.o.sound?.('buff', 0.5);
       } };
-      case 'flash': return { at: m.at, passing: true, run: () => th.flash(...([0.75, 0.85, 1].map((c) => c * (m.power ?? 0.6)) as [number, number, number])) };
+      case 'flash': return { at: m.at, passing: true, run: () => { if (!this.o.still) th.flash(...((m.colour ?? [0.75, 0.85, 1]).map((c) => c * (m.power ?? 0.6)) as [number, number, number])); } };
       case 'shake': return { at: m.at, passing: true, run: () => th.director.shake(m.power ?? 0.5) };
       case 'crowd': return { at: m.at, passing: true, run: () => { th.excitement = m.k; } };
+      case 'slow': { let from = -1; return { at: m.at, for: m.for ?? 0.25, run: (u) => { if (from < 0) from = this.pace; this.pace = from + (m.to - from) * u; } }; }
+      case 'rain': return { at: m.at, for: m.for, passing: true, run: () => rain(th.fx, m.x, dt(), m.k ?? 1, m.accent) };
+      case 'rule': return { at: m.at, for: m.for, passing: true, run: (u) => { this.pf = m.pf + ((m.to ?? m.pf) - m.pf) * u; } };
       case 'fade': { let from = -1; return { at: m.at, for: m.for ?? 0.6, run: (u) => { if (from < 0) from = this.dark; this.dark = from + (m.to - from) * u; } }; }
       case 'thing': {
         const p = this.props.get(m.id)!, { to } = m, how = HOW[m.how ?? 'soft'];
@@ -297,7 +312,7 @@ export class Cutscene {
   }
   update(dt: number) {
     if (this.halted) return;
-    this.step = dt;
+    this.step = dt * this.pace; this.pf += this.step * 60;
     if (!this.done) {
       // the picture waits for a voice that needs longer
       if (this.talk.update(this.timeline.t, dt)) this.timeline.update(dt);
@@ -305,10 +320,10 @@ export class Cutscene {
     }
     const { theatre: th } = this, d = th.director, f = this.resolve(this.shot);
     if (this.cut) { d.go(f, { cut: true }); this.cut = false; } else d.follow(f, this.firm);
-    for (const p of this.props.values()) if (p.shown) p.thing.update?.(th.time, dt, th);
+    for (const p of this.props.values()) if (p.shown) p.thing.update?.(th.time, this.step, th);
     this.dip = Math.max(0, this.dip - dt * 3.2);
     th.fade = 1 - (1 - this.dark) * (1 - this.dip);
-    th.update(dt);
+    th.update(this.step, dt);
     for (const p of this.props.values()) if (p.hold && p.shown) this.carry(p);
   }
   /** Whatever is in a hand goes where the hand has gone in this picture. */

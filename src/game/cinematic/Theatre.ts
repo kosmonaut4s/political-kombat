@@ -132,7 +132,8 @@ export class Theatre {
   /** A sudden light, as from a stroke of lightning or a flash bulb. */
   flash(r: number, g: number, b: number) { this.post.flash.setRGB(r, g, b); }
 
-  update(dt: number) {
+  /** `lens`: seconds for the camera, which does not slow down when everything else does. */
+  update(dt: number, lens = dt) {
     const t = (this.time += dt), { bout, fx, cast } = this;
     this.idle.audience.copy(this.director.cam.position);
     this.idle.update(cast, t, this.booked);
@@ -149,10 +150,10 @@ export class Theatre {
     fx.update(dt);
     this.excitement = Math.max(0, this.excitement - dt * 0.35);
     this.arena.update({ t, dt, focusX: this.director.cam.position.x * 0.4, excitement: this.excitement });
-    this.director.update(this.gr.aspect, dt);
+    this.director.update(this.gr.aspect, lens);
     this.env.update(t, dt, fx, this.scene, this.director.cam);
     fx.flush();
-    this.post.flash.multiplyScalar(Math.max(0, 1 - dt * 6));
+    this.post.flash.multiplyScalar(Math.max(0, 1 - lens * 6));
   }
 
   draw() {

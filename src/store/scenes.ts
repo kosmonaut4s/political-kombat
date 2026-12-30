@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { asBool, asObject, readJson, writeJson } from '@/services/storage';
+import { ARENAS } from '@/world/city/arenas';
 import { RIVALS } from '@/world/fight/rivalList';
 
 /** Which scenes of Berlin somebody has seen already: each of them is shown once. */
@@ -9,14 +10,17 @@ export interface Seen {
   met: readonly string[];
   beaten: readonly string[];
   finale: boolean;
+  /** films of the arenas: `arena-`, `champion-` and `owner-`, each with the id of one */
+  films: readonly string[];
 }
+const FILMS = ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]);
 const KEY = 'political-kombat/scenes/1';
 /** Only opponents there are, each of them once. */
 const rivals = (v: unknown): string[] => (Array.isArray(v) ? RIVALS.map((r) => r.id).filter((id) => v.includes(id)) : []);
 
 export function sanitizeScenes(raw: unknown): Seen {
   const r = asObject(raw);
-  return { arrived: asBool(r.arrived, false), met: rivals(r.met), beaten: rivals(r.beaten), finale: asBool(r.finale, false) };
+  return { arrived: asBool(r.arrived, false), met: rivals(r.met), beaten: rivals(r.beaten), finale: asBool(r.finale, false), films: Array.isArray(r.films) ? FILMS.filter((id) => (r.films as unknown[]).includes(id)) : [] };
 }
 
 interface ScenesStore extends Seen {
