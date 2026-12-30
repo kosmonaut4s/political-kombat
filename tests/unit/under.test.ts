@@ -36,3 +36,6 @@ it('nobody gets out through a wall or up to the other floor, not even with a lea
     expect(roomAt(m.x, m.y, m.z)?.floor, `${r.line} ${r.id} ${n}: ${[m.x, m.y, m.z].map(Math.round)}`).toBe(r.floor);
   }
 }, 60_000);
+it('two lines on the same floor never run into each other', () => {
+  for (const r of ROOMS) for (let a = -r.long; a <= r.long; a += 4) for (const c of [-r.wide, 0, r.wide]) { const [x, z] = inRoom(r, a, c); for (const o of ROOMS) if (o.line !== r.line && o.floor === r.floor) expect(Math.abs((x - o.x) * o.dx + (z - o.z) * o.dz) < o.long + 2 && Math.abs((z - o.z) * o.dx - (x - o.x) * o.dz) < o.wide + 2, `${r.line} ${r.id} ${o.line} ${o.id}`).toBe(false); }
+});

@@ -2,7 +2,8 @@ import { CELLS, CHUNK, type Chunk, chunkOf, keyOf, type Solid } from '../core/ch
 import { LINES, station, type StationId } from './net';
 
 /** Metres: half the length and width of a hall and its height, the same for a tunnel, and the platform in the middle of a hall. */
-export const HALL = { long: 60, wide: 9, high: 7.5 }, TUBE = { wide: 4.6, high: 5.6 }, PLATFORM = { long: 52, wide: 4, high: 0.95 };
+/** and how far beside the middle of the way the rails of each direction lie, everywhere the same: so they run straight on out of a hall. */
+export const HALL = { long: 60, wide: 9, high: 7.5 }, TUBE = { wide: 8.2, high: 5.6 }, PLATFORM = { long: 52, wide: 4, high: 0.95 }, RAILS = 6.4;
 /** Heights of the floors. The U6 crosses the two others and so lies above them; everybody in the city is far above both. */
 export const DEEP = -26, UPPER = -15, levelOf = (line: string): number => (line === 'U6' ? UPPER : DEEP);
 /** what the walls are, for the picture */
@@ -56,21 +57,31 @@ function closed(r: Room, from: number, to: number, at: (v: number) => [number, n
   return left;
 }
 
+/** Where the columns of a room stand, along it and across: in two rows, on the platform and between the rails. */
+export function pillarsOf({ id, long }: Room): [number, number][] { const n = id ? 3.5 : Math.floor((long - 8) / 12), out: [number, number][] = []; for (let i = -n; i <= n; i++) out.push([i * 12, -2.4], [i * 12, 2.4]); return out; }
+
+/** The walls of a room as somebody inside sees them: from where to where, and the direction they look in. */
+export interface Side { a: [number, number]; b: [number, number]; from: number; to: number; nx: number; nz: number; end: boolean }
+export function sidesOf(r: Room): Side[] {
+  const { long, wide, dx, dz } = r;
+  return [-1, 1].flatMap((s): Side[] => [
+    ...closed(r, -long, long, (v) => inRoom(r, v, s * wide)).map(([from, to]): Side => ({ a: inRoom(r, from, s * wide), b: inRoom(r, to, s * wide), from, to, nx: dz * s, nz: -dx * s, end: false })),
+    ...closed(r, -wide, wide, (v) => inRoom(r, s * long, v)).map(([from, to]): Side => ({ a: inRoom(r, s * long, from), b: inRoom(r, s * long, to), from, to, nx: -dx * s, nz: -dz * s, end: true })),
+  ]);
+}
+
 function walls(): Wall[] {
   const out: Wall[] = [];
   for (const r of ROOMS) {
     const { long, wide, floor, high } = r, kind = r.id ? KIND.wall : KIND.tube, top = floor + HALL.high + 1;
-    for (const s of [-1, 1]) {
-      for (const [a, b] of closed(r, -long, long, (v) => inRoom(r, v, s * wide))) out.push(block(r, a, b, s * wide, s * (wide + THICK), floor - SLAB, top, kind));
-      for (const [a, b] of closed(r, -wide, wide, (v) => inRoom(r, s * long, v))) out.push(block(r, s * long, s * (long + THICK), a, b, floor - SLAB, top, kind));
-    }
+    for (const { a, b, nx, nz } of sidesOf(r)) out.push({ ring: [...a, ...b, b[0] - nx * THICK, b[1] - nz * THICK, a[0] - nx * THICK, a[1] - nz * THICK], base: floor - SLAB, top, kind });
     out.push(block(r, -long, long, -wide, wide, floor + high, top, KIND.roof));
     // the upper line runs on a floor of its own, the others on the ground
     if (floor !== DEEP) out.push(block(r, -long - THICK, long + THICK, -wide - THICK, wide + THICK, floor - SLAB, floor, KIND.slab));
-    if (!r.id) continue;
+    if (!r.id) { for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor, floor + high, KIND.column, true)); continue; }
     const P = PLATFORM; out.push(block(r, -P.long, P.long, -P.wide, P.wide, floor, floor + P.high, KIND.platform));
     for (const s of [-1, 1]) for (let i = 1; i < 3; i++) out.push(block(r, s * P.long, s * (P.long + (3 - i) * 0.45), -P.wide, P.wide, floor, floor + (P.high * i) / 3, KIND.platform));
-    for (let a = -42; a <= 42; a += 12) for (const s of [-1, 1]) out.push(block(r, a - 0.3, a + 0.3, s * 2.3 - 0.3, s * 2.3 + 0.3, floor + P.high, floor + high, KIND.column, true));
+    for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor + P.high, floor + high, KIND.column, true));
   }
   return out;
 }

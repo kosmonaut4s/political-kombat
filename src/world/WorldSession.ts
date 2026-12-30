@@ -90,7 +90,7 @@ export interface WorldOptions {
   hero: CharacterConfig | Promise<CharacterConfig>;
   source: Source;
   view(gr: GameRenderer): View;
-  start: { x: number; z: number; heading: number };
+  start: { x: number; z: number; heading: number; /** where it is not the ground */ y?: number };
   /** where somebody would rather begin; where that is not possible any more, at the start */
   last?: { x: number; z: number; heading: number } | null;
   /** the buttons of the fight, for those in the street */
@@ -209,7 +209,7 @@ export class WorldSession {
       const begin = async () => {
         if (o.last && await s.jumpTo(o.last.x, o.last.z, o.last.heading).catch(() => false)) return;
         await s.chunks.first(o.start.x, o.start.z);
-        s.mover.y = s.ground.height(o.start.x, o.start.z)!; s.trace.reset();
+        s.mover.y = o.start.y ?? s.ground.height(o.start.x, o.start.z)!; s.trace.reset();
       };
       await Promise.all([figure, begin()]);
       return s;
