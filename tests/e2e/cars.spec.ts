@@ -49,3 +49,32 @@ test('Berlin: a car of the traffic is stopped, driven and left, and somebody els
     boris(); expect(errors).toEqual([]);
   } finally { await kit.close(); }
 });
+
+interface Bones { getObjectByName(n: string): Bones | undefined; updateWorldMatrix(up: boolean, down: boolean): void; matrixWorld: { elements: number[]; clone(): Bones['matrixWorld']; invert(): Bones['matrixWorld'] }; visible: boolean }
+interface Seen { __world: { extras: { transport?: unknown; all?: Map<number, { walker: { view: { group: Bones & { parent: Bones } } } | null; post: { held: { sat: { hip: { x: number; y: number; z: number } } } | null } | null }> }[]; view: { cars: { cabins: { all: { used: boolean; root: Bones }[] } } } } }
+test('Berlin: whoever drives past sits in the car for the others as well, all the way', async ({ page }) => {
+  test.setTimeout(90_000 * SLOW);
+  const kit = await serve();
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(300, 283);
+    await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 283, 1.6));
+    const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(300, 283)); if (y === null) throw new Error('no ground');
+    // round and round in a sedan at eight metres a second: number of the kind, see cityNet
+    const began = Date.now(), drives = setInterval(() => { const a = (Date.now() - began) / 1000 * 0.8; boris.say({ t: 'at', at: [306 + Math.sin(a) * 9, y, 283 - Math.cos(a) * 9, Math.atan2(Math.cos(a), Math.sin(a)), 7.2, 1, 11] }); }, 100);
+    try {
+      const off = () => page.evaluate(() => new Promise<number | null>((yes) => {
+        const { __world: w } = window as unknown as Seen; let n = 0, worst = 0;
+        const look = () => {
+          const o = [...w.extras.find((e) => e.transport)!.all!.values()][0], root = w.view.cars.cabins.all.find((c) => c.used)?.root, hip = o?.post?.held?.sat.hip, body = o?.walker?.view.group;
+          const bone = body?.getObjectByName('pelvis'); if (!root || !hip || !body?.parent.visible || !bone) { yes(null); return; }
+          bone.updateWorldMatrix(true, false); root.updateWorldMatrix(true, false);
+          const m = root.matrixWorld.clone().invert().elements, p = bone.matrixWorld.elements, at = [0, 1, 2].map((i) => m[i] * p[12] + m[i + 4] * p[13] + m[i + 8] * p[14] + m[i + 12]);
+          worst = Math.max(worst, Math.hypot(at[0] - hip.x, at[1] - hip.y, at[2] - hip.z)); if (++n < 20) requestAnimationFrame(look); else yes(worst);
+        };
+        requestAnimationFrame(look);
+      }));
+      let worst: number | null = null; await expect.poll(async () => (worst = await off()), { timeout: 60_000 * SLOW }).not.toBeNull(); expect(worst).toBeLessThan(0.02);
+    } finally { clearInterval(drives); }
+    boris(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
+});
