@@ -159,7 +159,7 @@ export class Cars implements Layer {
   /** One more, for somebody else who drives. */
   lend(kind: CarRide, car: number): Lent {
     const p: Driven = { kind, car, x: 0, y: -1000, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 1, brake: 0, turn: 0, burn: 0 }; this.lent.add(p);
-    return { kind, lead: (x, y, z, turn, _lean, b, _heading, held) => { Object.assign(p, { held, x, y: y + DRIVES[kind].float + b.rise, z, yaw: turn }, carried(b)); }, end: () => { this.lent.delete(p); } };
+    return { kind, lead: (x, y, z, turn, _lean, b, _heading, held, guest) => { Object.assign(p, { held, gate: guest?.gate, within: guest?.within, mine: guest?.mine, x, y: y + DRIVES[kind].float + b.rise, z, yaw: turn }, carried(b)); }, end: () => { this.lent.delete(p); } };
   }
   /** What of them is in somebody's way. */
   solids(x: number, z: number): Solid[] { return this.taken.solids(x, z, [...this.lent]); }
@@ -175,7 +175,7 @@ export class Cars implements Layer {
     const { one, hue } = this, s = Math.sin(c.yaw), k = Math.cos(c.yaw), ex = eye.x - c.x, ez = eye.z - c.z, d = DRIVES[c.kind], there = c.within && c.held ? c.solid : c.solid * Math.min(1, Math.max(0, (Math.hypot(Math.max(0, Math.abs(ex * k - ez * s) - d.wide), Math.max(0, c.y - eye.y, eye.y - c.y - MODELS[kind].high), Math.max(0, Math.abs(ex * s + ez * k) - MODELS[kind].long / 2)) - 0.2) / 0.8)); if (there <= 0.01) return;
     this.tone(c.car, kind, hue, 0); const power = 1 + 1.3 * c.burn;
     one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, this.tones[(c.car % COUNT) * 3], hue[0], hue[1], hue[2], kind, hue[3] * power, hue[4] * power, hue[5] * power, (c.turn + 1) * 2 + Math.min(0.99, c.brake), c.b?.spin ?? 0, (c.b?.wheel ?? 0) * 0.45, -(c.b?.rise ?? 0), 1 - (c.b?.heat ?? 0), c.b?.hurtX ?? 0, c.b?.hurtZ ?? 0, c.b?.speed ?? 0, /* nobody sits in one that stands */ c.b || c.kind === 'car-taxi' ? 1 : 0]);
-    const fine = away < this.close * 1.5 ? this.fine[kind] : undefined; if (fine && there > 0.5 && this.cabins.put(c, kind, this.bodies[kind], hue, 3)) { const ajar = 0.98 * (c.held?.door ?? 0); if (ajar > 0.005) { one[23] = 4 + ajar; fine.put(one, true); } one[23] = (c.within ? 3 : 2) + ajar; } (fine ?? this.of[kind]).put(one, true); this.lights.put(one, true); this.mats.put(one, true);
+    const fine = away < this.close * 1.5 ? this.fine[kind] : undefined; if (fine && there > 0.5 && this.cabins.put(c, kind, this.bodies[kind], hue, 3)) { const doors = [c.held?.door ?? 0, c.gate ?? 0]; let cut = 0; for (const [i, open] of doors.entries()) if (open > 0.005) { one[23] = 4 + i + 0.98 * open; fine.put(one, true); cut += 0.3 * (i + 1); } one[23] = (c.within ? 3 : 2) + cut; } (fine ?? this.of[kind]).put(one, true); this.lights.put(one, true); this.mats.put(one, true);
   }
   update(f: Frame) {
     const { time, dt, x, z, lens, together } = f, { cab } = this, traffic = this.prepare(f); this.cabins.begin(); for (const f of this.fleets) f.count = f.near = 0;

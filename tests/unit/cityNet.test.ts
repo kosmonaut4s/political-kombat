@@ -55,3 +55,8 @@ describe('everybody else in the city', () => {
     const u = new Track(); u.add(at(0, { heading: 3 }), 0); u.add(at(1, { heading: -3 }), 100); expect(Math.abs(u.at(300)!.heading)).toBeGreaterThan(3);
   });
 });
+
+it('who rides along with whom is only believed when it can be', () => {
+  expect(readCity('{"t":"with","all":[[2,1],[5,3]],"no":1}')).toEqual({ t: 'with', all: [[2, 1], [5, 3]], no: true }); expect(readCity('{"t":"with","all":[]}')).toEqual({ t: 'with', all: [] });
+  for (const bad of ['[[1,1]]', '[[0,1]]', '[[1]]', '[[1,2,3]]', '[["1",2]]', '[null]', '5']) expect(readCity(`{"t":"with","all":${bad}}`), bad).toBeNull();
+});

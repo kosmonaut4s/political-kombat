@@ -135,6 +135,8 @@ export class City {
     // nobody flies faster than it can: what comes too early is not passed on, and the next one is measured from the same place
     else if (sky && p.at?.[6] === at[6] && Math.hypot(at[0] - p.at[0], at[1] - p.at[1], at[2] - p.at[2]) > sky.speed * Math.min(5, (now - p.since) / 1000) + 25) return true;
     p.at = at; p.since = now; p.moved = true;
+    // a passenger with the big map open says nothing, and is still taken along
+    for (const [key, { by, ride }] of this.mates) { const mate = by === playerId && at[6] === ride && this.all.get(key); if (mate && now - mate.since > 1000) mate.at = at.slice(0, 6); }
     return true;
   }
 

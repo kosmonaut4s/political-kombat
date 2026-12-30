@@ -104,3 +104,63 @@ test('Berlin: the others see how somebody opens the door, gets in, and gets out 
     boris(); expect(errors).toEqual([]);
   } finally { await kit.close(); }
 });
+
+interface Guest { __world: { along: boolean; aboard: boolean; mover: { x: number; y: number; z: number }; mate: { climb: object | null; host: { sits: boolean }; held: { sat: { hip: { x: number; y: number; z: number } } } } | null; walker: { view: { group: Bones & { parent: Bones } } }; extras: Seen['__world']['extras']; view: Seen['__world']['view'] } }
+/** The worst distance in 20 pictures between the hips of a passenger and the seat in the car they are drawn in; null as long as there is no such picture. `mine`: it is the player who rides along. */
+const offSeat = (page: Page, mine: boolean) => page.evaluate((mine) => new Promise<number | null>((yes) => {
+  const { __world: w } = window as unknown as Guest; let n = 0, worst = 0, faded = 0;
+  const look = () => {
+    const o = [...w.extras.find((e) => e.transport)!.all!.values()].find((e) => (e.post as unknown as { guest: boolean } | null)?.guest), root = w.view.cars.cabins.all.find((c) => c.used)?.root;
+    const hip = mine ? w.mate?.host.sits && w.mate.held.sat.hip : o?.post?.held?.sat.hip, body = mine ? w.walker.view.group : o?.walker?.view.group, bone = body?.getObjectByName('pelvis'); if (!hip || !body?.parent.visible || !bone) { yes(null); return; }
+    // a car right in front of the camera fades, and its inside with it: that picture says nothing
+    if (!root) { if (++faded > 20) yes(null); else requestAnimationFrame(look); return; }
+    bone.updateWorldMatrix(true, false); root.updateWorldMatrix(true, false);
+    const m = root.matrixWorld.clone().invert().elements, p = bone.matrixWorld.elements, at = [0, 1, 2].map((i) => m[i] * p[12] + m[i + 4] * p[13] + m[i + 8] * p[14] + m[i + 12]);
+    if (hip.x > -0.1) { yes(9); return; } worst = Math.max(worst, Math.hypot(at[0] - hip.x, at[1] - hip.y, at[2] - hip.z)); if (++n < 20) requestAnimationFrame(look); else yes(worst);
+  };
+  requestAnimationFrame(look);
+}), mine);
+const number = (l: { heard: { t: string }[] }) => (l.heard.find((m) => m.t === 'city') as unknown as { you: number }).you;
+
+test('Berlin: somebody gets in beside another player, is taken along and gets out again', async ({ page }) => {
+  test.setTimeout(90_000 * SLOW);
+  const kit = await serve();
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(300, 283), seats = () => (boris.heard.filter((m) => m.t === 'with').at(-1)?.all ?? []).length;
+    await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 286, 1.6));
+    const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(303, 286)); if (y === null) throw new Error('no ground');
+    // a sedan that stands and looks along z; later it goes round and round
+    let began = 0; const tells = setInterval(() => { const a = began && ((Date.now() - began) / 1000) * 0.8; boris.say({ t: 'at', at: began ? [306 + Math.sin(a) * 9, y, 283 - Math.cos(a) * 9, Math.atan2(Math.cos(a), Math.sin(a)), 7.2, 1, 11] : [303, y, 286, 0, 0, 1, 11] }); }, 100);
+    try {
+      const me = () => page.evaluate(() => { const { __world: w } = window as unknown as Guest; return { along: w.along, sits: !!w.mate?.host.sits, x: w.mover.x, z: w.mover.z }; });
+      await expect(page.getByText('Bei Boris mitfahren')).toBeVisible({ timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE');
+      await expect.poll(async () => (await me()).sits, { timeout: 20_000 * SLOW }).toBe(true); expect(seats()).toBe(1);
+      let worst: number | null = null; await expect.poll(() => page.evaluate(() => (window as unknown as Guest).__world.mate?.climb ?? null), { timeout: 40_000 * SLOW }).toBeNull();
+      // the way from the last place is not a drive: it begins on the circle, and not further than somebody is followed
+      began = Date.now(); const from = await me(); await expect.poll(async () => { const p = await me(); return Math.hypot(p.x - from.x, p.z - from.z); }, { timeout: 20_000 * SLOW }).toBeGreaterThan(6);
+      await expect.poll(async () => (worst = await offSeat(page, true)), { timeout: 40_000 * SLOW }).not.toBeNull(); expect(worst).toBeLessThan(0.02); expect((await me()).sits).toBe(true);
+      began = 0; await expect.poll(async () => (await me()).x, { timeout: 20_000 * SLOW }).toBeCloseTo(303, 1);
+      await page.keyboard.press('KeyE'); await expect.poll(async () => (await me()).along, { timeout: 20_000 * SLOW }).toBe(false); const out = await me(); expect(Math.hypot(out.x - 303, out.z - 286)).toBeGreaterThan(0.9); expect(out.x).toBeLessThan(303);
+      await expect.poll(seats).toBe(0);
+    } finally { clearInterval(tells); }
+    boris(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
+});
+
+test('Berlin: everybody else sees who rides along with whom', async ({ page }) => {
+  test.setTimeout(90_000 * SLOW);
+  const kit = await serve();
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(303, 286), clara = await (await kit.join('Clara')).enter(301.4, 285.8);
+    await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 283, 1.6));
+    const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(303, 286)); if (y === null) throw new Error('no ground');
+    let began = 0, on = false; const tells = setInterval(() => { const a = began && ((Date.now() - began) / 1000) * 0.8, car = began ? [306 + Math.sin(a) * 9, y, 283 - Math.cos(a) * 9, Math.atan2(Math.cos(a), Math.sin(a)), 7.2, 1] : [303, y, 286, 0, 0, 1]; boris.say({ t: 'at', at: [...car, 11] }); clara.say({ t: 'at', at: on ? car : [301.4, y, 285.8, 0, 0, 1] }); }, 100);
+    try {
+      await expect.poll(() => page.evaluate(() => [...(window as unknown as Seen).__world.extras.find((e) => e.transport)!.all!.values()].filter((o) => o.walker).length), { timeout: 40_000 * SLOW }).toBe(2);
+      clara.say({ t: 'with', of: number(boris) }); await expect.poll(() => clara.heard.some((m) => m.t === 'with' && m.all?.length === 1)).toBe(true); on = true; await expect.poll(() => offSeat(page, false), { timeout: 40_000 * SLOW }).not.toBeNull(); began = Date.now();
+      let worst: number | null = null; await page.waitForTimeout(1500); await expect.poll(async () => (worst = await offSeat(page, false)), { timeout: 40_000 * SLOW }).not.toBeNull(); expect(worst).toBeLessThan(0.02);
+      clara.say({ t: 'with', of: null }); on = false; await expect.poll(() => offSeat(page, false), { timeout: 20_000 * SLOW }).toBeNull();
+    } finally { clearInterval(tells); }
+    boris(); clara(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
+});

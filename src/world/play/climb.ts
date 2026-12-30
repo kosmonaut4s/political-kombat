@@ -25,8 +25,8 @@ vec3 swung( vec3 p, float a, bool wing ) { float c = cos( a ), s = sin( a ); ret
 /** How far the door is open. It stands open while the body goes through. */
 export const doorAt = (k: number): number => go(k, 0.03, 0.26) * (1 - go(k, 0.8, 0.98));
 
-/** Where somebody waits beside it before getting in, and stands after getting out: metres to the left and ahead. */
-export const beside = (kind: Ride): readonly [number, number] => { const p = postOf(kind); return isCar(kind) && p ? [DRIVES[kind].wide + 0.45, p.hip[2] - 0.05] : [0.7, p?.hip[2] ?? 0]; };
+/** Where somebody waits beside it before getting in, and stands after getting out: metres to the left and ahead. A guest has the door on the right. */
+export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return isCar(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [0.7, p?.hip[2] ?? 0]; };
 
 const A = new Vector3(), B = new Vector3(), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, 1), Q = new Quaternion();
 /** From `a` over `m` to `b`, along a bend. */
@@ -54,8 +54,8 @@ export function climbing(kind: Ride, post: Post, { k, from, yaw }: Climb, at: Li
   const idle = (side: number) => new Vector3(hip.x + side * 0.3, hip.y - 0.04, hip.z + 0.06), grip = (hand: Vector3, side: number, a: number, b: number) => { hand.lerpVectors(idle(side), hand, go(k, a, b)); };
   grip(hands[far], far === 'l' ? 1 : -1, car ? 0.36 : 0, car ? 0.74 : 0.36);
   if (car) {
-    const door = edge(DOORS[CARS.indexOf(kind)], doorAt(k), kind === 'car-racer', ground, new Vector3()), out = near === 'l' ? 1 : -1, wheel = hands[near].clone(), on = s > 0 ? go(k, 0, 0.1) * (1 - go(k, 0.28, 0.46)) + go(k, 0.6, 0.79) * (1 - go(k, 0.86, 1)) : 0;
-    hands[near].lerpVectors(idle(out), wheel, go(k, 0.8, 1)).lerp(door, on);
+    const door = edge(DOORS[CARS.indexOf(kind)], doorAt(k), kind === 'car-racer', ground, new Vector3()), out = near === 'l' ? 1 : -1, wheel = hands[near].clone(), on = s > 0 || post.guest ? go(k, 0, 0.1) * (1 - go(k, 0.28, 0.46)) + go(k, 0.6, 0.79) * (1 - go(k, 0.86, 1)) : 0;
+    door.x *= s; hands[near].lerpVectors(idle(out), wheel, go(k, 0.8, 1)).lerp(door, on);
   } else grip(hands[near], near === 'l' ? 1 : -1, 0, 0.25);
   // through the door the head goes down and in first
   const bow = car ? go(k, 0.24, 0.45) * (1 - go(k, 0.6, 0.86)) : 0, sits = go(k, car ? 0.3 : 0.1, 0.85);

@@ -227,3 +227,11 @@ it('riding along: one beside the driver, only from near and into a car that stan
   a.say(at(100, 0, SEDAN)); b.say({ t: 'with', of: id.a }); await d.hear((m) => rides(m) && m.all.length === 1); a.say(at(100, 0)); assert.deepEqual((await d.hear(rides)).all, []); // the driver has got out
   a.say(at(100, 0, SEDAN)); c.say({ t: 'with', of: id.a }); await d.hear((m) => rides(m) && m.all.length === 1); a.ws.close(); assert.deepEqual((await d.hear(rides)).all, []);
 });
+it('riding along: a passenger who looks at the big map says nothing, and is taken along further than they would be left behind', () => {
+  const city = new City(), at = (x, ride) => [x, 0, 100, 0, 0, 1, ...(ride ? [ride] : [])];
+  for (const k of ['a', 'b']) city.enter(k, { name: k, look: '{}', build: null }); const id = city.all.get('a').id;
+  city.move('a', at(100, 11), 0); city.move('b', at(102), 0); assert.equal(city.ride('b', id), true);
+  city.move('a', at(150, 11), 500); assert.equal(city.all.get('b').at[0], 102); // they may still speak for themselves
+  for (let i = 1; i < 9; i++) { city.move('a', at(150 + i * 40, 11), 500 + i * 1000); assert.equal(city.parted(), false); } assert.equal(city.all.get('b').at[0], 470);
+  city.move('a', at(480), 9000); assert.equal(city.parted(), true); assert.equal(city.all.get('b').at[0], 470);
+});
