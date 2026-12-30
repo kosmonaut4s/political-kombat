@@ -1,5 +1,6 @@
 // Everybody who walks through Berlin at the same moment. The server passes on who is there, where they are and who wants to fight whom; it does not know
 // how a fight ends. More people than one city holds are spread over several of them, see Cities.
+import { EGGS } from './catalog.js';
 
 /** The game does not read a list with more. */
 export const MAX_CITY = 20;
@@ -14,6 +15,8 @@ export const STREET_REACH = 220;
 
 /** How many vehicles can stand somewhere else than where they belong; the one that has stood longest goes back. Metres from which somebody can take one. */
 export const MAX_KERB = 40, TAKE_REACH = 10;
+/** Metres from which an odd thing in the street can be set off: EGG_REACH of the game, and what somebody walks until it is heard of. Milliseconds before its end from which it may begin again: the line is not equally fast for everybody. */
+const EGG_REACH = 6, EGG_SOON = 500;
 
 export class City {
   constructor(max = MAX_CITY, name = 'B1') {
@@ -21,6 +24,7 @@ export class City {
     this.all = new Map(); // playerId -> { id, name, look, build, at, moved, asked: { key, until, look }, profile, hides }
     this.next = 1;
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
+    this.eggs = new Map(); // id -> { at: when it began, n: how often it has }
   }
 
   has(playerId) { return this.all.has(playerId); }
@@ -57,6 +61,16 @@ export class City {
     return true;
   }
   parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
+
+  /** Somebody sets off an odd thing in the street. False when they are not there or it is still at it. */
+  egg(playerId, id, now = Date.now()) {
+    const at = this.all.get(playerId)?.at, [, x, z] = EGGS[id];
+    if (!at || Math.hypot(at[0] - x, at[2] - z) > EGG_REACH || this.show(id, now)) return false;
+    this.eggs.set(id, { at: now, n: (this.eggs.get(id)?.n ?? 0) + 1 });
+    return true;
+  }
+  /** What it is doing just now, or null. It says nothing about who has set it off. */
+  show(id, now = Date.now()) { const e = this.eggs.get(id); return e && now - e.at < EGGS[id][3] * 1000 - EGG_SOON ? { t: 'egg', id, ago: Math.max(0, now - e.at), n: e.n } : null; }
 
   /** Whether somebody (an entry of `all`) has hidden somebody else; that needs a profile on both sides. */
   hid(p, other) { return other.profile !== null && other !== p && p.hides.has(other.profile); }
@@ -95,10 +109,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`; an older one would close the line. */
   people(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'city', crowd: 1, acts: 1, link: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

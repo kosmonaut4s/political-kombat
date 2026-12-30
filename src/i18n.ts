@@ -2575,4 +2575,13 @@ const EN: Record<string, string> = {
   'Nichts passt zu dieser Auswahl.': 'Nothing matches this choice.',
   'Mausrad drücken gibt in Berlin den Mauszeiger frei und fängt ihn wieder ein.': 'Pressing the mouse wheel in Berlin frees the pointer and catches it again.',
   'Admin Center: In Berlin in Bereiche geteilt, mit Suche nach Orten, Arenen und Geheimnissen und einem Knopf zurück zum letzten Ort. Die Admin-Seite hat Reiter, Suche und eine lesbare Statistik.': 'Admin center: divided into sections in Berlin, with a search for places, arenas and secrets and a button back to the last place. The admin page has tabs, a search and readable statistics.',
+  'Das Amt trägt Deine Funde aus diesem Viertel erst noch ein. Das dauert eine halbe Minute, an vollen Tagen bis morgen. Versuch es dann noch einmal.': 'The office still has to write down your finds in this district. That takes half a minute, on busy days until tomorrow. Try again then.',
+  'Die Verwaltung zahlt später, spätestens morgen.': 'The office pays later, tomorrow at the latest.',
+  'Arenen mit Besitzer': 'Arenas with an owner',
+  'Gerade gehört keine Arena jemandem.': 'Nobody owns an arena right now.',
+  'nicht mehr geschützt seit {time}': 'no longer protected since {time}',
+  'geschützt bis {time}': 'protected until {time}',
+  'Freigeben': 'Set free',
+  'Wirklich freigeben': 'Really set free',
+  'Die Arena ist wieder frei. Zurückgezahlt wird nichts.': 'The arena is free again. Nothing is paid back.',
 };

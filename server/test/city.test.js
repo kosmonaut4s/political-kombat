@@ -2,6 +2,8 @@ import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { createGameServer } from '../src/index.js';
+import { City } from '../src/city.js';
+import { EGGS } from '../src/catalog.js';
 import { PROTOCOL, publicName, validateMessage } from '../src/validate.js';
 
 const enter = (name) => ({ t: 'city', protocol: PROTOCOL, name, look: '{}' });
@@ -156,4 +158,26 @@ it('city: a vehicle that somebody takes and leaves stands there for everybody, a
   const c = await join(); c.say(enter('C')); assert.deepEqual((await c.hear(kerb)).all, left);
   // whoever drops out leaves it where they were
   b.say({ t: 'at', at: [42, 1, 10, 0, 0, 1] }); b.say({ t: 'kerb', take: [1, 10.5, 10] }); await c.hear((m) => kerb(m) && m.all[0].length === 3); b.ws.close(); assert.deepEqual((await c.hear((m) => kerb(m) && m.all[0].length === 7)).all[0].slice(3), [42, 1, 10, 0]);
+});
+
+it('odd things: everybody in the city sees what one of them has set off, also who comes later, and nobody can begin it again meanwhile', async (t) => {
+  const join = await start(t), [, x, z] = EGGS.telefon, come = async (name, at) => { const c = await join(); c.say(enter(name)); assert.equal((await c.hear((m) => m.t === 'city')).eggs, 1); if (at) c.say({ t: 'at', at: [...at, 0, 0, 1] }); return c; };
+  const a = await come('Anna', [x + 2, 0, z]), b = await come('Bernd', [x + 60, 0, z]); await b.hear((m) => m.t === 'at');
+  a.say({ t: 'egg', id: 'telefon', ago: -5, who: 'Anna' });
+  for (const c of [a, b]) { const m = await c.hear((m) => m.t === 'egg'); assert.deepEqual(Object.keys(m), ['t', 'id', 'ago', 'n']); assert.equal(m.id, 'telefon'); assert.equal(m.n, 1); assert.ok(m.ago >= 0 && m.ago < 100); }
+  await new Promise((r) => setTimeout(r, 300));
+  const c = await come('Carla', [x, 0, z + 1]), late = await c.hear((m) => m.t === 'egg'); assert.ok(late.ago >= 290 && late.ago < 2000, String(late.ago));
+  // too late, and only told how it stands; then somebody who is not there
+  c.say({ t: 'egg', id: 'telefon' }); const m = await c.hear((m) => m.t === 'egg'); assert.ok(m.ago >= late.ago); assert.equal(m.n, 1);
+  b.say({ t: 'egg', id: 'nummer' }); b.say({ t: 'egg', id: 'ente' }); await new Promise((r) => setTimeout(r, 200)); let heard = false; void a.hear((m) => m.t === 'egg').then(() => { heard = true; }, () => {}); await new Promise((r) => setTimeout(r, 100)); assert.equal(heard, false);
+  const d = await join(); d.say({ t: 'egg', id: 'telefon' }); assert.equal((await d.hear((m) => m.t === 'error')).code, 'not-in-city');
+});
+
+it('odd things: only known ones, only from near, and again when it is over', () => {
+  for (const id of ['nope', '__proto__', 'constructor', '', 5, null, undefined, ['telefon']]) assert.equal(validateMessage({ t: 'egg', id }).ok, false, String(id));
+  assert.deepEqual(validateMessage({ t: 'egg', id: 'ente', ago: 5, text: 'x' }).msg, { t: 'egg', id: 'ente' });
+  const c = new City(), [, x, z, long] = EGGS.ente, end = 1000 + long * 1000; c.enter('a', { name: 'A', look: '{}', build: null });
+  assert.equal(c.egg('a', 'ente', 1000), false); c.move('a', [x + 7, 0, z, 0, 0, 1]); assert.equal(c.egg('a', 'ente', 1000), false); assert.equal(c.egg('b', 'ente', 1000), false);
+  c.move('a', [x + 3, 0, z, 0, 0, 1]); assert.equal(c.egg('a', 'ente', 1000), true); assert.equal(c.show('ente', 4000).ago, 3000); assert.equal(c.egg('a', 'ente', end - 600), false); assert.equal(c.show('ente', end), null);
+  assert.equal(c.egg('a', 'ente', end), true); assert.equal(c.show('ente', end).n, 2);
 });

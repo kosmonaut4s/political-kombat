@@ -24,7 +24,7 @@ export type Reason = 'insult' | 'harassment' | 'spam' | 'cheating' | 'other';
 export type ReportStatus = 'new' | 'doing' | 'done';
 export interface Report { id: string; what: 'player' | 'mission' | 'offer'; target: string; about: string; content: string; reason: Reason; text: string; at: number; status: ReportStatus; note: string; reporter: string | null; same: number }
 
-export interface Refusal { ok: false; /** the word of the server; `away`: no answer, or none of a server that knows this */ error: string; level?: number; wait?: number; least?: number; most?: number }
+export interface Refusal { ok: false; /** the word of the server; `away`: no answer, or none of a server that knows this */ error: string; level?: number; wait?: number; least?: number; most?: number; /** finds the server has not heard of */ missing?: string[] }
 export type Reply<T> = { ok: true; value: T; wallet?: Wallet } | Refusal;
 const AWAY: Refusal = { ok: false, error: 'away' };
 
@@ -57,7 +57,7 @@ export const WRONG: Readonly<Record<string, string>> = {
   level: 'Das geht erst ab Stufe {level}.', own: 'Das ist Dein eigenes. Selbstbedienung ist hier nicht vorgesehen.', bound: 'Das ist an Dich gebunden und bleibt bei Dir.',
   item: 'Das gibt es nicht mehr.', offer: 'Zu spät: Das Angebot ist weg.', mission: 'Diesen Auftrag gibt es nicht mehr.', job: 'Dieser Auftrag läuft nicht mehr.', player: 'Diesen Spieler gibt es nicht.', target: 'Das gibt es nicht mehr.', unknown: 'Der Server kennt das noch nicht.',
   owned: 'Das hast Du schon.', again: 'Das hast Du schon erledigt.', many: 'Mehr auf einmal geht nicht. Schließ erst etwas ab.', full: 'Alle Plätze sind vergeben.', state: 'Das geht in diesem Stand nicht mehr.',
-  price: 'Der Preis passt nicht: {least} bis {most} Credits sind erlaubt.', changed: 'Der Preis hat sich geändert. Sieh noch einmal hin.', goal: 'Das Ziel ist noch nicht erreicht.', 'not-in-city': 'Dafür musst Du online in Berlin unterwegs sein.', late: 'Die Zeit ist um.',
+  price: 'Der Preis passt nicht: {least} bis {most} Credits sind erlaubt.', changed: 'Der Preis hat sich geändert. Sieh noch einmal hin.', goal: 'Das Ziel ist noch nicht erreicht.', missing: 'Das Amt trägt Deine Funde aus diesem Viertel erst noch ein. Das dauert eine halbe Minute, an vollen Tagen bis morgen. Versuch es dann noch einmal.', 'not-in-city': 'Dafür musst Du online in Berlin unterwegs sein.', late: 'Die Zeit ist um.',
   rate: 'Zu viel auf einmal. Versuch es später noch einmal.', soon: 'Das ging schneller als die Verwaltung. Dafür gab es nichts.', day: 'Für heute ist der Topf leer. Morgen geht es weiter.', pair: 'Mit diesem Spieler ist für heute genug gehandelt.', self: 'Das bist Du selbst.',
   taken: 'Zu spät: Die Arena gehört gerade jemand anderem.', 'one-arena': 'Du hast schon eine Arena. Mehr als eine gibt es nicht.', 'not-yours': 'Diese Arena gehört Dir nicht mehr.', early: 'Verlängern geht in den letzten zwei Tagen.',
   title: 'Der Titel braucht 3 bis 60 Buchstaben, ohne Links und ohne Beleidigungen.', text: 'Der Text darf höchstens 400 Zeichen haben, ohne Links und ohne Beleidigungen.', points: 'Es fehlen Orte, oder es sind zu viele.', apart: 'Zwei Orte liegen zu nah beieinander. 30 Meter müssen es sein.', calm: 'Ein Ort liegt an einem Denkmal oder einer Kirche. Dort bleibt es ruhig.', 'too-fast': 'Der Weg ist zu lang für die Zeit. Gib mehr Zeit oder setz die Orte näher.',
@@ -68,6 +68,8 @@ export const wrong = (r: Refusal): string => tr(WRONG[r.error === 'price' && r.l
 /** The page of the admin. */
 export const readReports = (admin: string) => ask<{ reports: Report[] }>('GET', '/admin/reports', admin);
 export const answerReport = (admin: string, id: string, patch: { status?: ReportStatus; note?: string }) => ask<object>('PUT', `/admin/reports/${encodeURIComponent(id)}`, admin, patch);
-export const takeDown = (admin: string, what: 'mission' | 'offer', id: string) => ask<object>('DELETE', `/admin/${what}s/${encodeURIComponent(id)}`, admin);
+export const takeDown = (admin: string, what: 'mission' | 'offer' | 'arena', id: string) => ask<object>('DELETE', `/admin/${what}s/${encodeURIComponent(id)}`, admin);
+/** Without a login: who owns what is no secret. */
+export const readArenas = () => ask<ArenaList>('GET', '/arenas', '');
 export const readAccount = (admin: string, nick: string, before?: number) => ask<{ nick: string; account: { balance: number; gift: number; xp: number } | null; list: Entry[]; next: number | null }>('GET', `/admin/ledger?nick=${encodeURIComponent(nick)}${before ? `&before=${before}` : ''}`, admin);
 export const checkLedger = (admin: string) => ask<{ wrong: unknown[] }>('GET', '/admin/ledger', admin);

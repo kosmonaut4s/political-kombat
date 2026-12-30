@@ -30,7 +30,7 @@
 * **Mausrad:** Drücken gibt in Berlin den Mauszeiger frei, noch einmal drücken fängt ihn wieder ein
 * **Admin Center:** In Berlin in Bereiche geteilt, mit Suche nach Orten, Arenen und Geheimnissen und einem Rückweg zum letzten Ort. Die Admin-Seite hat Reiter, eine Suche im Feedback und eine lesbare Statistik
 * **Schneller geladen:** Die Weltstücke sind ein gutes Drittel kleiner gepackt
-* **Geheimnisse:** Zwanzig versteckte Dinge in allen Vierteln, von der Telefonzelle mit Warteschleife bis zum Kanal, der wieder da ist, wenn man den Stöpsel zieht. Kein Pfeil führt hin. Rätsel, Funde und eine Belohnung für jedes ganze Viertel stehen im Bürgeramt unter Geheimnisse
+* **Geheimnisse:** Zwanzig versteckte Dinge in allen Vierteln, von der Telefonzelle mit Warteschleife bis zum Kanal, der wieder da ist, wenn man den Stöpsel zieht. Kein Pfeil führt hin. Rätsel, Funde und eine Belohnung für jedes ganze Viertel stehen im Bürgeramt unter Geheimnisse. Wer eins auslöst, zeigt es allen in der Nähe
 * **Sechs neue Aufträge:** Dienstwagenrallye durch acht Tore, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche mit Rätseln
 * **Was ist neu:** Ein Klick auf die Version im Hauptmenü zeigt, was die letzten Updates gebracht haben
 

@@ -1,6 +1,7 @@
 // Field-by-field validation of everything a client sends. The network is
 // untrusted: validateMessage returns a clean copy containing only the known
 // fields of a known message type, or an error describing why it was rejected.
+import { EGGS } from './catalog.js';
 
 export const PROTOCOL = 2;
 
@@ -224,6 +225,8 @@ export function validateMessage(value) {
       if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && ([1, 2, 3, 6].includes(take[0]) || isCar(take)) && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');
       return leave === null || (Array.isArray(leave) && leave.length === 4 && leave.every(isCoordinate)) ? ok({ t: 'kerb', leave }) : bad('leave must be x, y, z and turn');
     }
+    case 'egg':
+      return typeof m.id === 'string' && Object.hasOwn(EGGS, m.id) ? ok({ t: 'egg', id: m.id }) : bad('id must be one of the odd things in the street');
     case 'crowd':
       return isCoordinate(m.x) && isCoordinate(m.z) && typeof m.all === 'string' && PEOPLE_RE.test(m.all) ? ok({ t: 'crowd', x: m.x, z: m.z, all: m.all }) : bad('crowd must be x, z and people');
     case 'at':

@@ -2,7 +2,7 @@
 // All methods that change something are called inside of a transaction, see Ledger.request.
 import { randomUUID } from 'node:crypto';
 import { BANK, FEES, Refused, purse } from './ledger.js';
-import { CHALLENGES, DAY_CAP, EVENT, FIGHTS, ONCE, ITEMS, JOB, JOBS, OFFER, PAIR_DAY, PRICES, TRADE_LEVEL, WORN, dayStart, feeOf, itemOf, levelOf, priceRange, weekOf, xpFor } from './catalog.js';
+import { CHALLENGES, DAY_CAP, EGGS, EVENT, FIGHTS, ONCE, ITEMS, JOB, JOBS, OFFER, PAIR_DAY, PRICES, TRADE_LEVEL, WORN, dayStart, feeOf, itemOf, levelOf, priceRange, weekOf, xpFor } from './catalog.js';
 
 const FRESH_MS = 3000;
 const pick = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : null);
@@ -33,6 +33,8 @@ export class Economy {
       if (n) this.ledger.move(purse(profile), BANK, n, `loss:${kind}`, now);
       return { moved: -n };
     }
+    // before everything else, so that whoever has found them without the server can hand them in
+    if (kind === 'set') { const missing = Object.keys(EGGS).filter((id) => `satz-${EGGS[id][0]}` === file && !this.db.prepare('SELECT 1 FROM once WHERE profile = ? AND what = ?').get(profile, `file:${id}`)); if (missing.length) throw new Refused(409, 'missing', { missing }); }
     const all = this.ledger.got(profile, 'win:*', dayStart(now)), last = this.ledger.got(profile, 'win:*', now - 60_000).last, wait = last === null ? 0 : last + f.gap * 1000 - now;
     if (wait > 0) throw new Refused(429, 'soon', { wait });
     if (all.sum + f.win > DAY_CAP || this.ledger.got(profile, `win:${kind}`, dayStart(now)).n >= f.day) throw new Refused(429, 'day');

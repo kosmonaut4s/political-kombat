@@ -81,6 +81,11 @@ export class Others implements Extra {
   private self = 0; private street = 0; private beasts = 0;
   /** The time of the server in milliseconds, whenever it is heard; null without one. */
   onTime: ((now: number | null) => void) | null = null;
+  /** Something odd in the street has begun, for everybody: see Eggs. */
+  onEgg: ((id: string, ago: number, n: number) => void) | null = null;
+  /** The player has set it off. A server that does not know this hears nothing. */
+  egg(id: string) { if (this.eggs) this.link?.send({ t: 'egg', id }); }
+  private eggs = false;
   private look = 0;
   private told = '';
   private busy = false;
@@ -123,7 +128,7 @@ export class Others implements Extra {
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.acts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.self = 0; this.acts = this.eggs = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
     if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
     if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
@@ -136,8 +141,9 @@ export class Others implements Extra {
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
     if (m.t === 'me') return;
+    if (m.t === 'egg') { this.onEgg?.(m.id, m.ago, m.n); return; }
     if (m.t === 'mission') { this.onMission?.(m); return; }
-    this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; if (m.now !== undefined) this.onTime?.(m.now);
+    this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; this.eggs = !!m.eggs; if (m.now !== undefined) this.onTime?.(m.now);
     if (this.self && this.view?.props) { this.view.props.onMove = (what) => this.link?.send(kerbMessage(what)); if (this.view.cars) this.view.cars.taken.onMove = this.view.props.onMove; }
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
@@ -305,5 +311,5 @@ export class Others implements Extra {
   hide(on: boolean) { this.hidden = on; if (!on) return; for (const o of this.all.values()) this.part(o); this.park([]); for (const o of this.all.values()) { o.lent?.end(); o.lent = null; if (o.walker && o.sign) o.walker.view.group.parent!.visible = o.sign.visible = false; } }
   /** Where everybody is, for the map. */
   get places(): { x: number; z: number }[] { return [...this.all.values()].flatMap((o) => o.track.last ?? []); }
-  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onMission = this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
+  dispose() { if (this.gone) return; this.gone = true; this.alone(); this.onEgg = this.onMission = this.onRival = this.onTime = this.onCount = this.onDuel = this.onMatch = this.onLeft = null; this.link?.close(); for (const o of this.all.values()) this.drop(o); this.all.clear(); }
 }

@@ -6,7 +6,7 @@ import { join as path } from 'node:path';
 import { ProfileStore } from '../src/profiles.js';
 import { PlaceStore } from '../src/places.js';
 import { BANK, Ledger, purse } from '../src/ledger.js';
-import { CHALLENGES, DAY_CAP, FIGHTS, FILES, ITEMS, calm, feeOf, levelOf, priceRange, weekOf } from '../src/catalog.js';
+import { CHALLENGES, DAY_CAP, EGGS, FIGHTS, FILES, ITEMS, calm, feeOf, levelOf, priceRange, weekOf } from '../src/catalog.js';
 import { DAY, MINUTE, start } from './economy.kit.js';
 
 it('wallet: takes over what lay in the browser, once and at most 2000, otherwise 100', async (t) => {
@@ -35,8 +35,6 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   for (const bad of [{ kind: 'x' }, { kind: '__proto__', won: true }, { kind: 'constructor', won: true }, { kind: 'fight' }, { kind: 'fight', won: 1 }, { kind: ['fight'], won: true }, { kind: 'file', won: true, file: 'nope' }, { kind: 'file', won: false, file: 'tor' }, { kind: 'set', won: true, file: 'tor' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).moved, 30);
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).error, 'again');
-  clock.t += 5 * MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file: 'satz-nord' })).moved, 100);
-  clock.t += 5 * MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file: 'satz-nord' })).error, 'again');
   for (let i = 0; i < FIGHTS.masked.day; i++) { clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200); }
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).error, 'day');
   // all kinds together
@@ -44,6 +42,18 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   assert.equal(last.error, 'day'); const { earned } = (await a.get('/wallet')).today; assert.ok(earned <= DAY_CAP && earned > DAY_CAP - 35, String(earned));
   clock.t += DAY; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200);
   assert.ok(FILES.length === 31); right();
+});
+
+it('a whole district: only when all of its odd things are written down, once, and also for somebody who hands them in late', async (t) => {
+  const { join, clock, right, eco } = await start(t), a = await join('Anna'), b = await join('Bernd'), north = Object.keys(EGGS).filter((id) => EGGS[id][0] === 'nord'), set = (p, file = 'satz-nord') => p.do('/wallet/claim', { kind: 'set', won: true, file }), find = async (p, file) => { clock.t += MINUTE; return p.do('/wallet/claim', { kind: 'file', won: true, file }); };
+  assert.equal(north.length, 4); const none = await set(a); assert.equal(none.status, 409); assert.equal(none.error, 'missing'); assert.deepEqual(none.missing, north);
+  for (const id of north.slice(1)) assert.equal((await find(a, id)).moved, 30);
+  assert.deepEqual((await set(a)).missing, [north[0]]); assert.equal(a.credits(), 190);
+  // the day is full: what is refused is not written down, and counts as soon as it is taken
+  eco.ledger.tx(() => eco.ledger.move(BANK, purse(a.id), DAY_CAP - 100, 'win:test', clock.t)); assert.equal((await find(a, north[0])).error, 'day'); assert.deepEqual((await set(a)).missing, [north[0]]);
+  clock.t += DAY; assert.equal((await find(a, north[0])).moved, 30); assert.equal((await set(a)).error, 'soon'); clock.t += MINUTE;
+  assert.equal((await set(a)).moved, 100); clock.t += MINUTE; assert.equal((await set(a)).error, 'again'); assert.equal((await set(a, 'satz-ost')).error, 'missing');
+  assert.deepEqual((await set(b)).missing, north); right();
 });
 
 it('losing costs what there is and no more; what a robot offers has a fixed price', async (t) => {

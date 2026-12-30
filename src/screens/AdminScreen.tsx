@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
 import { IdeaBox } from '@/components/world-places/IdeaBox';
+import { ArenaBox } from '@/components/office/ArenaBox';
 import { ReportBox } from '@/components/office/ReportBox';
 import { useT } from '@/hooks/useT';
 import { toLocal, toUtc } from '@/services/localTime';
@@ -12,7 +13,7 @@ import {
 
 const STATUS: [FeedbackStatus, string][] = [['new', 'Neu'], ['doing', 'In Arbeit'], ['done', 'Erledigt']];
 type Part = 'overview' | 'settings' | 'ideas' | 'reports' | 'feedback';
-const PARTS: [Part, string][] = [['overview', 'Übersicht'], ['settings', 'Spieleinstellungen'], ['ideas', 'Ideen'], ['reports', 'Meldungen'], ['feedback', 'Feedback']];
+const PARTS: [Part, string][] = [['overview', 'Übersicht'], ['settings', 'Spieleinstellungen'], ['ideas', 'Ideen'], ['reports', 'Meldungen'], ['arenas', 'Arenen'], ['feedback', 'Feedback']];
 /** What is in the form: the times as this machine's clock shows them. They are stored in UTC, because the server has no idea where its operator lives. */
 const shown = (c: GameConfig): GameConfig => ({ ...c, announcementFrom: toLocal(c.announcementFrom), announcementUntil: toLocal(c.announcementUntil) });
 const stored = (c: Partial<GameConfig>): Partial<GameConfig> => ({ ...c, ...(c.announcementFrom !== undefined && { announcementFrom: toUtc(c.announcementFrom) }), ...(c.announcementUntil !== undefined && { announcementUntil: toUtc(c.announcementUntil) }) });
@@ -140,6 +141,10 @@ export function AdminScreen() {
             <div hidden={part !== 'reports'}><div className="sheet p-5">
               <h2 className="title mb-2 text-2xl">{t('Meldungen und Konten')}</h2>
               <ReportBox token={token} />
+            </div></div>
+            <div hidden={part !== 'arenas'}><div className="sheet p-5">
+              <h2 className="title mb-2 text-2xl">{t('Arenen mit Besitzer')}</h2>
+              <ArenaBox token={token} />
             </div></div>
             <div hidden={part !== 'feedback'}><div className="sheet p-5">
               <div className="flex flex-wrap items-center gap-3">

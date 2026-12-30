@@ -9,12 +9,17 @@ export const FIGHTS = {
   provoked: { win: 25, loss: 15, gap: 20, day: 20 }, offered: { win: 25, loss: 15, gap: 20, day: 20 }, attacked: { win: 35, loss: 10, gap: 20, day: 15 }, arena: { win: 40, loss: 15, gap: 30, day: 10 }, masked: { win: 120, loss: 45, gap: 40, day: 4 },
   street: { win: 8, loss: 15, gap: 5, day: 40 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 40 }, set: { win: 100, loss: 0, gap: 5, day: 5 },
 };
-/** The secret files of src/world/guide/guide.ts: each of them once. */
-export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel',
-  // the odd things of src/world/guide/eggs.ts
-  'telefon', 'nummer', 'vorhang', 'tuer', 'gully', 'statue', 'ausrede', 'wahl', 'ente', 'briefe', 'uhr', 'huetchen', 'ableger', 'schranke', 'stoepsel', 'funkloch', 'zwerge', 'pfand', 'feder', 'disco'];
+/** The odd things of src/world/guide/eggs.ts: district, x, z, and the seconds of the show. */
+export const EGGS = {
+  telefon: ['nord', -557.5, -512.5, 9.5], nummer: ['nord', 90, -755, 9.5], vorhang: ['nord', 2229, -818.5, 10], tuer: ['nord', 1700, -605, 10], gully: ['mitte', 280, 297.5, 9.5],
+  statue: ['mitte', -550, -107.5, 8], ausrede: ['mitte', 690, 35, 10], wahl: ['mitte', 155, 840, 9.5], ente: ['mitte', 1270, 65, 9], briefe: ['mitte', -227.5, 977.5, 9.5],
+  uhr: ['ost', 2307.5, -345, 9], huetchen: ['ost', 1987.5, 32.5, 10], ableger: ['ost', 2037.5, -112.5, 10], schranke: ['sued', 846, 2322.5, 9], stoepsel: ['sued', 2405, 1915, 10.5],
+  funkloch: ['sued', 287.5, 2175, 11], zwerge: ['west', -695, 392.5, 9.5], pfand: ['west', -1945, 447.5, 10], feder: ['west', -1542.5, 85, 10], disco: ['west', -1410, 2145, 11],
+};
+/** The secret files of src/world/guide/guide.ts, and the odd things: each of them once. */
+export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel', ...Object.keys(EGGS)];
 /** What there is only once for each player, and what it can be: a find, and the reward for all odd things of a district. */
-export const ONCE = { file: FILES, set: ['satz-nord', 'satz-mitte', 'satz-ost', 'satz-sued', 'satz-west'] };
+export const ONCE = { file: FILES, set: [...new Set(Object.values(EGGS).map(([set]) => `satz-${set}`))] };
 /** What the robots ask for, as PRICE in src/world/guide/guide.ts, and what food in the street costs, as FOOD in src/world/play/food.ts. */
 export const PRICES = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40, vending: 5, stall: 10 };
 export const JOBS = ['parcel', 'race', 'sign', 'lost', 'rally', 'drift', 'taxi', 'photo', 'drone', 'clues'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };

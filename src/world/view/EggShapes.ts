@@ -7,7 +7,7 @@ import { block, form, hill, type Kit, part, ramp, rgb, write } from './EggKit';
 /** What one of them is told in every picture. */
 export interface Act {
   /** seconds since somebody has used it, -1 while nothing happens; seconds in general */ t: number; time: number;
-  /** where the player is, seen from it: to the side and in front of it */ x: number; z: number;
+  /** where the nearest one is, seen from it: to the side and in front of it */ x: number; z: number;
   /** the player looks at it */ seen: boolean;
   /** how often it has been used */ n: number;
 }
@@ -191,11 +191,11 @@ const uhr: Make = (k) => {
   for (const side of [1, -1]) { const f = k.screen(1.14, 1.14, 512, (c, w) => { const m = w / 2; c.beginPath(); c.arc(m, m, m, 0, TAU); c.clip(); const g = c.createRadialGradient(m, m, 0, m, m, m); g.addColorStop(0, '#fff7df'); g.addColorStop(1, '#e8d9ae'); c.fillStyle = g; c.fillRect(0, 0, w, w); c.strokeStyle = '#2a2320'; c.lineWidth = 8; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; c.beginPath(); c.moveTo(m + Math.sin(a) * m * 0.9, m - Math.cos(a) * m * 0.9); c.lineTo(m + Math.sin(a) * m * 0.98, m - Math.cos(a) * m * 0.98); c.stroke(); write(c, WORDS[i], m + Math.sin(a) * m * 0.7, m - Math.cos(a) * m * 0.76, 40, m * 0.44, i === 8 ? '#c4142b' : '#2a2320'); } write(c, 'FRIST', m, m * 1.32, 44, m * 0.5, '#8a7a50'); }, 0, { bright: 1 }); f.mesh.position.set(0, 2.26, side * 0.102); f.mesh.rotation.y = side < 0 ? Math.PI : 0; }
   const hands = [0.3, 0.44].map((l, i) => { const g = k.joint(0, 2.26, 0.125 + i * 0.012); k.solid([part(block(0.05 - i * 0.018, l + 0.08, 0.012, 0, -0.08, 0, 0.004), i ? RED : DARK, i ? 0.3 : 0)], g); return g; });
   const band = k.joint(0, 2.98, 0); k.solid([part(ring(0.42, 0.045, 0, 0, 0, true, 40), GOLD, 0.35), ...Array.from({ length: 12 }, (_, i) => part(block(0.09, 0.14, 0.03, 0, -0.07, 0.42, 0.01).rotateY((i / 12) * TAU), i % 2 ? BLUE : RED, 0.8))], band); k.solid([part(cyl(0.015, 0.015, 0.2, 0, 2.86, 0, 8), STEEL)]);
-  const glow = k.halo('#ffe39a', 2.4, 0, 2.26, 0.4), few = k.swarm(18, 0.17, 0.24, sheet), rim = k.clear(new TorusGeometry(0.75, 0.02, 8, 48).translate(0, 2.26, 0), '#ffd76a', 1.2); let turn = 0, was = 0;
+  const glow = k.halo('#ffe39a', 2.4, 0, 2.26, 0.4), few = k.swarm(18, 0.17, 0.24, sheet), rim = k.clear(new TorusGeometry(0.75, 0.02, 8, 48).translate(0, 2.26, 0), '#ffd76a', 1.2);
   return ({ t, time }) => {
-    const fast = hill(t, 0.1, 1.6, 3.6, 4.6), dt = Math.min(0.1, Math.max(0, time - was)); was = time; turn -= dt * (0.12 + fast * 16);
+    const fast = hill(t, 0.1, 1.6, 3.6, 4.6), /** twelve whole turns, so that it stands afterwards as if nothing had been */ turn = -0.12 * time - 12 * TAU * ramp(t, 0.1, 4.6);
     // it ends on yesterday
-    const aim = (8 / 12) * TAU, stop = hill(t, 4.2, 4.8, 8, 8.9), by = Math.atan2(Math.sin(-aim - turn), Math.cos(-aim - turn)); hands[1].rotation.z = -(turn + by * stop) * -1; hands[0].rotation.z = turn / 12 * (1 - stop) - aim * stop; band.rotation.y = -time * 0.3 + turn * 0.8;
+    const aim = (8 / 12) * TAU, stop = hill(t, 4.2, 4.8, 8, 8.9), by = Math.atan2(Math.sin(-aim - turn), Math.cos(-aim - turn)); hands[1].rotation.z = -(turn + by * stop) * -1; hands[0].rotation.z = turn / 12 * (1 - stop) - aim * stop; band.rotation.y = -time * 0.3 + turn * 0.75;
     glow.power(0.22 + fast * 0.5 + stop * 0.2); rim.visible = fast + stop > 0.05; rim.scale.setScalar(1); for (let i = 0; i < 18; i++) { const a = i * 0.7 - t * 3.4, y = ((t * 0.8 + i * 0.17) % 3), on = hill(t, 0.8, 1.4, 4.2, 5); few.set(i, Math.cos(a) * (0.9 + dice(i) * 0.4), 0.3 + y, Math.sin(a) * (0.9 + dice(i) * 0.4), t * 3 + i, a, 0, on); } few.done();
   };
 };
