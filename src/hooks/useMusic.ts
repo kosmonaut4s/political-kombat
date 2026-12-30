@@ -4,5 +4,7 @@ import { audio, type MusicId } from '@/game/audio/AudioManager';
 
 /** Music of a screen; without one only the sounds of `place` are heard. */
 export function useMusic(id: MusicId | null, place: AmbienceId = 'none') {
+  // every screen with music of its own comes into view like a surface that is pulled across
+  useEffect(() => { if (id) audio.play('uiPage', { gain: 0.55 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { audio.ambience(place); audio.music(id, 0.8); }, [id, place]);
 }

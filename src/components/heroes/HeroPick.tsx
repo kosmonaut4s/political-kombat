@@ -4,6 +4,7 @@ import { marked } from '@/app/menuNav';
 import { StatBars } from '@/components/StatBars';
 import { HintButton } from '@/components/ui/HintBar';
 import { Icon } from '@/components/ui/Icons';
+import { audio } from '@/game/audio/AudioManager';
 import { HEROES, heroConfig } from '@/game/characters/heroes';
 import { avatarConfig } from '@/game/characters/storyAvatar';
 import { useT } from '@/hooks/useT';
@@ -65,7 +66,7 @@ export function HeroDialog({ onChoose, onBack }: { onChoose(hero?: string): Prom
     if (!document.documentElement.hasAttribute('data-pad')) box.current!.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
     return () => removeEventListener('keydown', key, true);
   }, []);
-  const choose = (hero?: string) => { if (state === 'busy') return; setWho(hero); setState('busy'); onChoose(hero).then(() => setState('open'), () => setState('failed')); };
+  const choose = (hero?: string) => { if (state === 'busy') return; audio.play('uiLegend'); setWho(hero); setState('busy'); onChoose(hero).then(() => setState('open'), () => setState('failed')); };
   return (
     <div className="heroes-over" data-modal="" data-testid="hero-pick" role="dialog" aria-modal="true" aria-label={t('Wer bist du?')}>
       <section ref={box} className="sheet rise heroes-sheet">
@@ -73,7 +74,7 @@ export function HeroDialog({ onChoose, onBack }: { onChoose(hero?: string): Prom
         <HeroPick value={who} onChange={(hero) => { if (state !== 'busy') { setWho(hero); setState('open'); } }} onAgree={choose} />
         <footer className="heroes-foot">
           <p className="label" role="status">{state === 'busy' ? t('Figur wird geladen …') : state === 'failed' ? t('Diese Figur ließ sich nicht laden.') : ''}</p>
-          <button type="button" className="btn btn-red" data-sound="start" data-testid="hero-agree" disabled={state === 'busy'} onClick={() => choose(who)}>{keys && <HintButton hint="confirm" />}{t('Das bin ich')}</button>
+          <button type="button" className="btn btn-red" data-sound="none" data-testid="hero-agree" disabled={state === 'busy'} onClick={() => choose(who)}>{keys && <HintButton hint="confirm" />}{t('Das bin ich')}</button>
         </footer>
       </section>
     </div>

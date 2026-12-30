@@ -7,8 +7,8 @@ import { Icon } from '@/components/ui/Icons';
 import { HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
 import type { MenuHudFx } from '@/components/ui/MenuHud';
-import { assetUrl } from '@/services/assetUrl';
 import { StageCaption } from '@/components/ui/StageCaption';
+import { audio as sounds } from '@/game/audio/AudioManager';
 import type { Mood } from '@/game/cinematic/MenuStage';
 import { storyDone } from '@/game/modes/berlinGate';
 import { useBack } from '@/hooks/useBack';
@@ -93,7 +93,7 @@ export function MainMenu() {
   const open = (to: string) => {
     if (to === '/training') { setMode('training'); void go('/auswahl'); } else void go(to);
   };
-  const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0), soundRef = useRef<HTMLAudioElement | null>(null), lastSound = useRef(-Infinity);
+  const navRef = useRef<HTMLElement>(null), fxRef = useRef<MenuHudFx | null>(null), prevSel = useRef(0);
   useEffect(() => { fxRef.current?.transfer(prevSel.current, sel); prevSel.current = sel; }, [sel]);
   // A confirmed item meets the real actions here. Buttons call this directly, so
   // navigation never depends on an event listener surviving the opening remount;
@@ -101,23 +101,11 @@ export function MainMenu() {
   const activate = useCallback((id: string) => {
     const i = items.findIndex((m) => m.id === id);
     if (i < 0 || activating.current) return;
-    if (id === 'online' && gameConfig && !gameConfig.onlineEnabled) { setAnnounce(gameConfig.maintenance || t('Online ist gerade ausgeschaltet.')); return; }
+    if (id === 'online' && gameConfig && !gameConfig.onlineEnabled) { sounds.play('uiError'); setAnnounce(gameConfig.maintenance || t('Online ist gerade ausgeschaltet.')); return; }
     activating.current = true;
     setSel(i); setPress(i);
     try { fxRef.current?.press(i); } catch { /* effects never block navigation */ }
-    if (id === 'fight') {
-      try {
-        const now = performance.now();
-        if (now - lastSound.current >= 80 && !muted && audio.combat > 0) {
-          lastSound.current = now;
-          soundRef.current ??= new Audio(assetUrl('assets/audio/fight-impact.wav'));
-          const snd = soundRef.current;
-          snd.volume = Math.min(1, 0.78 * audio.master * audio.combat);
-          snd.currentTime = 0;
-          void snd.play().catch(() => { /* a refused sound never blocks the fight */ });
-        }
-      } catch { /* sound never blocks navigation */ }
-    }
+    sounds.play(id === 'fight' ? 'uiFight' : id === 'online' ? 'uiOnline' : 'uiConfirm');
     // FIGHT keeps the stage until the shockwave has played out; the rest move at once.
     // The safety timer guarantees navigation even if the first attempt throws.
     let navigated = false;
@@ -133,7 +121,7 @@ export function MainMenu() {
       window.setTimeout(() => { if (!navigated) navigate(); else if (activating.current && !fetching.current) { activating.current = false; setPress(-1); } }, 1600),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [audio.master, audio.combat, reduced, go, setMode, gameConfig, items]);
+  }, [reduced, go, setMode, gameConfig, items]);
   useEffect(() => {
     const nav = navRef.current; if (!nav) return;
     const onActivate = (e: Event) => activate((e as CustomEvent<{ id: string }>).detail?.id ?? '');
@@ -156,7 +144,7 @@ export function MainMenu() {
       {shown?.to !== '/lobby' ? <StageCaption mood={mood} /> : live && <div className="caption" style={{ '--accent': 'var(--color-signal)' } as React.CSSProperties} aria-hidden="true"><span className="title metal block">{t('Berlin-Mitte')}</span><span className="label block">{t(shown.sub)}</span></div>}
       <nav ref={navRef} key={opening ? 'later' : 'now'} className="menu-nav" style={{ '--sel': sel, '--n': items.length } as React.CSSProperties} aria-label={t('Hauptmenü')} onPointerLeave={(e) => { if (e.pointerType === 'mouse') want(null); }}>
         {items.map((m, i) => (
-          <button key={m.to} type="button" data-nav-line="menu-bar" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => activate(m.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m); } }} onFocus={() => { setSel(i); want(m, true); }} data-autofocus={i ? undefined : ''}>
+          <button key={m.to} type="button" data-nav-line="menu-bar" data-sound="none" aria-label={`${m.name} – ${t(m.sub)}`} className={`slide menu-row${sel === i ? ' menu-row-sel' : ''}${press === i ? ' menu-row-press' : ''}`} style={{ '--i': i } as React.CSSProperties} onClick={() => activate(m.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') { setSel(i); want(m); } }} onFocus={() => { setSel(i); want(m, true); }} data-autofocus={i ? undefined : ''}>
             <span className="title name">{m.name}</span>
           </button>
         ))}

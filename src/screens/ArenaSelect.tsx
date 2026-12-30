@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { marked } from '@/app/menuNav';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Screen } from '@/components/ui/Screen';
+import { audio } from '@/game/audio/AudioManager';
 import { ARENAS, getArena } from '@/game/arenas';
 import type { ArenaId } from '@/game/arenas/types';
 import { useMusic } from '@/hooks/useMusic';
@@ -15,7 +16,10 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
   const go = useNavigate(), run = useRun(), [cur, setCur] = useState<ArenaChoice>(run.arena), t = useT();
   const shown = cur === 'random' ? null : getArena(cur);
   useMusic('select');
+  // every place has a height of its own
+  const look = (id: ArenaChoice) => { if (id !== cur) audio.play('uiArena', { rate: 0.8 + 0.07 * (ARENAS.findIndex((a) => a.id === id) + 1) }); setCur(id); };
   const confirm = () => {
+    audio.play('uiFight');
     run.setArena(cur);
     if (browse) { run.setMode('versus'); void go('/auswahl'); return; }
     useRun.getState().begin();
@@ -24,9 +28,9 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
   const back = useCallback(() => void go(browse ? '/menue' : '/auswahl'), [go, browse]);
   const card = (id: ArenaChoice, name: string, i: number) => (
     <button
-      key={id} type="button" className="arena-card slide" style={{ '--i': i } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
-      onFocus={(e) => { if (marked(e.currentTarget)) setCur(id); }}
-      onClick={(e) => { if (cur === id && (e.detail === 0 || e.detail > 1)) confirm(); else setCur(id); }}
+      key={id} type="button" className="arena-card slide" data-sound="none" style={{ '--i': i } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
+      onFocus={(e) => { if (marked(e.currentTarget)) look(id); }}
+      onClick={(e) => { if (cur === id && (e.detail === 0 || e.detail > 1)) confirm(); else look(id); }}
     >
       {id === 'random' ? <span className="grid size-full place-items-center bg-panel"><BallotMark on className="size-1/2 text-paper" /></span> : <img src={arenaUrl(id as ArenaId)} alt="" draggable={false} />}
       <span className="title">{t(name)}</span>
@@ -46,7 +50,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="arena-cards">{ARENAS.map((a, i) => card(a.id, a.name, i))}{card('random', 'Zufall', 6)}</div>
-          <button type="button" className="btn btn-red" data-sound="start" onClick={confirm} data-testid="confirm-arena">{t(browse ? 'Hier kämpfen' : 'Kampf beginnen')}</button>
+          <button type="button" className="btn btn-red" data-sound="none" onClick={confirm} data-testid="confirm-arena">{t(browse ? 'Hier kämpfen' : 'Kampf beginnen')}</button>
         </div>
       </div>
     </Screen>

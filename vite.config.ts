@@ -42,7 +42,6 @@ const brandFiles: Record<string, string | string[]> = {
   'icons/maskable-512.png': 'brand/maskable-512.png.b64',
   'icons/apple-touch-icon.png': 'brand/apple-touch-icon.png.b64',
   'icons/favicon-32.png': 'brand/favicon-32.png.b64',
-  'assets/audio/fight-impact.wav': 'brand/fight-impact.wav.b64',
 };
 // Story-Editor-Assets (GLB/Texturen) liegen ebenfalls als Base64 unter brand/assets/** und werden wie public/assets gehasht ausgeliefert.
 for (const e of readdirSync(fileURLToPath(new URL('./brand/assets', import.meta.url)), { recursive: true, withFileTypes: true })) {
@@ -61,7 +60,7 @@ const emitBrand = (): Plugin => ({
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '').split('?')[0].replace(/^\//, '');
       if (!(path in brandFiles)) return next();
-      res.setHeader('Content-Type', path.endsWith('.wav') ? 'audio/wav' : path.endsWith('.glb') ? 'model/gltf-binary' : path.endsWith('.webp') ? 'image/webp' : 'image/png');
+      res.setHeader('Content-Type', path.endsWith('.glb') ? 'model/gltf-binary' : path.endsWith('.webp') ? 'image/webp' : 'image/png');
       res.end(brandData(path));
     });
   },
