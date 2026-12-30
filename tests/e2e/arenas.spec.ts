@@ -59,7 +59,10 @@ test('arena films: the first challenge, the last win and the purchase have one, 
   const anna = await server.join('Anna'), errors = await server.lead(page, anna), film = page.getByTestId('cutscene'), card = page.getByTestId('challenge'); let entries = 0;
   await page.addInitScript(() => {
     if (sessionStorage.getItem('films')) return;
-    sessionStorage.setItem('films', '1'); localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); localStorage.setItem('political-kombat/guide/1', '{"arenas":{"plenum":{"wins":4,"day":0}}}');
+    sessionStorage.setItem('films', '1');
+    // on AUTO there are no films where the processor draws
+    localStorage.setItem('political-kombat/settings/1', JSON.stringify({ graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' }, audio: { master: 0 }, game: { encounters: false } }));
+    localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); localStorage.setItem('political-kombat/guide/1', '{"arenas":{"plenum":{"wins":4,"day":0}}}');
   });
   await page.route('http://localhost:8080/arenas/enter', (r) => { if (r.request().method() === 'POST') entries++; return r.fallback(); });
   const films = () => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/scenes/1')!) as { films: string[] }).films);
