@@ -3,10 +3,10 @@ import { CELLS, type Solid } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { createMover } from '@/world/core/mover';
 import { Bearing, drive, DRIVES, fits, still, type Wants } from '@/world/play/drive';
-import { CARS, KERB_RIDES, type Ride } from '@/world/play/seat';
+import { CARS, HULLS, isHull, KERB_RIDES, type Ride } from '@/world/play/seat';
 import { KIND } from '@/world/view/city/CarsTraffic';
 
-const N = CELLS + 1, KINDS = Object.keys(DRIVES) as Ride[], IDLE: Wants = { gas: 0, right: 0, hand: false, turbo: false }, GAS = { ...IDLE, gas: 1 };
+const N = CELLS + 1, KINDS = (Object.keys(DRIVES) as Ride[]).filter((k) => !isHull(k)), IDLE: Wants = { gas: 0, right: 0, hand: false, turbo: false }, GAS = { ...IDLE, gas: 1 };
 const box = (x0: number, z0: number, x1: number, z1: number, top: number): Solid => ({ ring: [x0, z0, x1, z0, x1, z1, x0, z1], base: -1, top });
 /** 250 m of road; `rise`: height at a place. */
 function road(solids: Solid[] = [], rise: (x: number, z: number) => number = () => 0): Ground {
@@ -20,7 +20,7 @@ function go(kind: Ride, seconds: number, w: Wants | ((t: number) => Wants), g = 
 }
 
 describe('how the vehicles drive', () => {
-  it('has a way to drive for everything, in the order of the traffic', () => { expect(CARS.map((c) => c.slice(4))).toEqual(Object.keys(KIND)); expect(KINDS.toSorted()).toEqual([...KERB_RIDES, ...CARS].toSorted()); });
+  it('has a way to drive for everything, in the order of the traffic', () => { expect(CARS.map((c) => c.slice(4))).toEqual(Object.keys(KIND)); expect(Object.keys(DRIVES).toSorted()).toEqual([...KERB_RIDES, ...CARS, ...HULLS].toSorted()); });
   it('gains speed, never more than it can, rolls out and brakes harder than it rolls', () => {
     for (const k of KINDS) {
       const d = DRIVES[k], a = go(k, 6, GAS); expect(a.q.speed, k).toBeGreaterThan(d.top * 0.85); expect(a.q.speed, k).toBeLessThanOrEqual(d.top + 0.01);

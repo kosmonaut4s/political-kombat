@@ -96,7 +96,7 @@ import { MARKS } from '@/world/plan/marks';
 import type { Phase } from '@/world/guide/Taxi';
 import { CAST } from '@/world/people/cast';
 import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
-import { isCar, type KerbRide } from '@/world/play/seat';
+import { isHull, isShut, type KerbRide } from '@/world/play/seat';
 import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
@@ -114,6 +114,7 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
 const DRIVING = 'Gas geben, lenken, bremsen: Mit Springen driftest Du, mit Rennen zündet der Turbo.';
+const AFLOAT = 'Leinen los: Ein Boot dreht langsam und bremst noch langsamer. Aussteigen kannst Du nur am Ufer.', RAILS = 'Gas geben und bremsen, gelenkt wird von den Schienen. Mit Springen klingelst Du. Zu lange stehen geht nicht: Der Fahrplan fährt weiter.', NO_BANK = 'Hier ist kein Ufer, an dem Du stehen kannst. Fahr näher an die Mauer.';
 /** What drivers say who have to get out. */
 const BYES = ['„Nehmen Sie ihn! Der ist eh vom Steuerzahler.“', '„Endlich Feierabend. Der Schlüssel steckt im Haushaltsloch.“', '„Ich wollte sowieso auf den Nahverkehr warten. Seit März.“', '„Bitte volltanken. Mit Versprechen läuft er nicht.“', '„Das melde ich! Formular 27b, dreifach.“', '„Enteignung? Na gut, aber mit Quittung.“'];
 /** Metres to something that can be used, and what is said there. */
@@ -261,6 +262,7 @@ export function WorldScreen() {
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
           const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) {
             const car = s.hail(); if (!car) return null;
+            if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
             return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
           }
           const { kind } = at; if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
@@ -271,8 +273,8 @@ export function WorldScreen() {
           near: () => {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
-            if (isCar(s.seated) && !s.inside) return null; // it is still coming down
-            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isCar(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.rise(); setNote(null); } };
+            if (isShut(s.seated) && !s.inside) return null; // it is still coming down
+            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isShut(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.rise(); setNote(s.seated ? NO_BANK : null); } };
             const { rail } = s, sign = rail.aboard ? -1 : rail.sign(s.mover.x, s.mover.z);
             if (rail.aboard) return { title: tr(rail.out ? 'Doch weiterfahren' : 'Am nächsten Halt aussteigen'), use: () => { rail.out = !rail.out; } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
@@ -327,7 +329,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isCar(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isShut(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -342,7 +344,7 @@ export function WorldScreen() {
           others.onMatch = ({ seed, side, look, foe }, name) => {
             // whoever has begun something else meanwhile does not come
             if (covered.current || !stage) { others.quit(); return; }
-            s.rise(); rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
+            s.rise(true); rivalPlayer(look); covered.current = true; setNote(null); setRead(null); s.listen(false);
             setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name, foe } });
           };
         }

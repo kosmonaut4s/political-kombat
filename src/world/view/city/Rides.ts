@@ -4,13 +4,15 @@ import type { QualityId } from '@/game/rendering/quality';
 import { assetUrl } from '@/services/assetUrl';
 import { NEON } from '../../city/format';
 import { toStill } from '../../city/places';
+import type { Adrift, Driven, HullRide, Lent } from '../../play/seat';
 import { type Chunk, chunkOf, keyOf, type Solid } from '../../core/chunk';
 import { Fleet } from './Cars';
+import type { Offer } from './CarsTaken';
 import { lightLook, mat, matLook, paintLook, type Relief, spriteIndices, sprites, writing } from './CarsLook';
 import { toMemorial } from './CarsRoads';
 import { railLook, rails, wake, wakeLook } from './RidesLook';
 import { rides } from './RidesModel';
-import { BOAT, outline, RIDE, services, type Spot, SPOTS, spots, TRAM } from './RidesPlan';
+import { BOAT, early, outline, put, RETURNS, RIDE, ROUND, services, type Spot, SPOTS, spots, TRAM, TRAMS } from './RidesPlan';
 import type { Frame, Layer, Shared } from './shared';
 
 /** Metres up to which they are drawn, and up to which with all their triangles. */
@@ -24,6 +26,16 @@ const ease = (v: number) => { const u = Math.max(0, Math.min(1, v)); return u * 
 /** What passes by, as the ear wants to know it. */
 export interface Passing { kind: Spot['kind']; x: number; y: number; z: number; speed: number }
 
+const RIDES: Readonly<Record<Spot['kind'], HullRide>> = { taxi: 'boat-taxi', police: 'boat-police', tram: 'tram' }, KINDS: Readonly<Record<HullRide, Spot['kind']>> = { 'boat-taxi': 'taxi', 'boat-police': 'police', tram: 'tram' };
+/** All of them in the order of their numbers. */
+const NAMES = services().flatMap(({ kinds }) => kinds.map((k) => RIDES[k]));
+/** One that somebody drives or has left; `n` is its number in the timetable. */
+interface Loose extends Spot { n: number }
+/** Metres from which a boat hears somebody at the bank, from which one gets into a boat that lies there, and to the front of a tram. */
+export const CALLS = 32; const LIES = 15, FRONT = 6.5;
+/** What a player does with one. */
+export type Boarding = { take: readonly [HullRide, number] } | { leave: readonly number[] | null };
+
 /** A tram on its ring, and boats on the Spree and on both canals. Where they are follows from the time of the city alone (RidesPlan). */
 export class Rides implements Layer {
   private readonly d = new Disposer(); private readonly root = new Group();
@@ -36,6 +48,10 @@ export class Rides implements Layer {
   private reach = 0; private close = 0; private gone = false;
   /** those within earshot, the nearest first; the same list in every picture */
   readonly near: Passing[] = [];
+
+  /** those that are not in their timetable, by number; the one that the player drives, and those of the others */
+  private away = new Map<number, Adrift & { /** a tram: seconds it was ahead of the timetable when it was left */ ahead: number }>(); private own: Loose | null = null; private readonly lent = new Set<Loose>();
+  onMove: ((b: Boarding) => void) | null = null;
 
   constructor(s: Shared, private readonly relief: Relief) {
     const { d, root } = this;
@@ -63,6 +79,65 @@ export class Rides implements Layer {
   remove(key: string) { this.here.delete(key); }
   hidden() { return [this.mats.mesh, this.wakes.mesh, this.track]; }
 
+  // --- for whoever wants to drive one, see WorldSession
+  /** What the server says about all of them. */
+  moved(all: readonly Adrift[]) {
+    const { own } = this, mine = own && this.away.get(own.n); this.away = new Map(all.filter((h) => NAMES[h.n] === h.kind).map((h) => [h.n, { ...h, ahead: this.ahead(h) }]));
+    if (own && mine) this.away.set(own.n, mine);
+  }
+  private ahead({ kind, n, at }: Adrift): number { return kind === 'tram' && at ? early(n, services()[0].line.near(at[0], at[2]), at[3]) : 0; }
+  /** How a tram is to be found now that somebody has it, or has had it: it slowly gets back into its timetable. */
+  private shift(tram: number, time: number): { ahead: number } | { s: number } {
+    for (const o of [this.own, ...this.lent]) if (o?.n === tram) return { s: services()[0].line.near(o.x, o.z) };
+    const h = this.away.get(tram); if (!h?.at) return { ahead: 0 };
+    let age = (((time - h.at[3]) % ROUND) + ROUND) % ROUND; if (age > ROUND - 60) age = 0; if (age > RETURNS) { this.away.delete(tram); return { ahead: 0 }; }
+    return { ahead: h.ahead * (1 - age / RETURNS) };
+  }
+  /** All of them that are not driven by the player. */
+  private others(time: number, out: Spot[]): Loose[] {
+    const { away, own, lent } = this, all: Loose[] = [...lent], driven = new Set([...lent].map((o) => o.n)); if (own) driven.add(own.n); // none is there twice, not even in the moment when it is left
+    for (const [n, o] of spots(time, out, (i) => this.shift(i, time)).entries()) { const h = away.get(n); if (driven.has(n) || (h && !(h.at && n < TRAMS))) continue; all.push(Object.assign(o, { n })); }
+    for (const { kind, n, at } of away.values()) if (at && n >= TRAMS && !driven.has(n)) all.push({ kind: KINDS[kind], n, x: at[0], z: at[2], yaw: at[3], back: at[3], bend: 0, speed: 0 });
+    return all;
+  }
+  /** The nearest one that somebody can get into: a tram at its front, a boat that lies at the bank, or one that can be called there. `flies`: that one comes. */
+  nearest(time: number, x: number, z: number): Offer<HullRide> | null {
+    let best: Loose | null = null, least = Infinity;
+    for (const o of this.others(time, this.soon)) {
+      if (this.lent.has(o)) continue;
+      const lies = this.away.has(o.n) && o.n >= TRAMS, d = o.kind === 'tram' ? Math.hypot(o.x + Math.sin(o.yaw) * 8 - x, o.z + Math.cos(o.yaw) * 8 - z) : Math.hypot(o.x - x, o.z - z); if (d > (o.kind === 'tram' ? FRONT : lies ? LIES : CALLS) || d >= least) continue;
+      best = o; least = d;
+    }
+    if (!best) return null; const o: Loose = best, y = this.floor(o); if (y === null) return null;
+    return { kind: RIDES[o.kind], car: o.n, x: o.x, y, z: o.z, yaw: o.yaw, pitch: 0, bank: 0, solid: 1, brake: 0, turn: 0, burn: 0, flies: o.kind !== 'tram' && !this.away.has(o.n), pace: o.speed };
+  }
+  take(o: Offer<HullRide>): boolean {
+    if (this.own || NAMES[o.car] !== o.kind) return false; const h = this.away.get(o.car); if (h && !h.at) return false;
+    this.own = { kind: KINDS[o.kind], n: o.car, x: o.x, z: o.z, yaw: o.yaw, back: o.yaw, bend: 0, speed: 0 }; this.lie(this.own, o.x, o.z, o.yaw, 0);
+    this.away.set(o.car, { kind: o.kind, n: o.car, at: null, ahead: 0 }); this.onMove?.({ take: [o.kind, o.car] }); return true;
+  }
+  /** Puts one there; how it bends follows from the way it makes. */
+  private lie(o: Loose, x: number, z: number, yaw: number, speed: number) {
+    if (o.kind === 'tram') { const { line } = services()[0]; put(o, line, line.near(x, z), 'tram', speed); return; }
+    const far = Math.hypot(x - o.x, z - o.z), turn = Math.atan2(Math.sin(yaw - o.yaw), Math.cos(yaw - o.yaw)); if (far > 0.01 && far < 3) o.bend += (Math.max(-0.12, Math.min(0.12, turn / far)) - o.bend) * 0.12;
+    o.x = x; o.z = z; o.yaw = o.back = yaw; o.speed = Math.max(0, speed);
+  }
+  /** Where the own one is now. */
+  lead({ x, z, yaw, b }: Partial<Driven>) { const { own } = this; if (own && x !== undefined && z !== undefined) this.lie(own, x, z, yaw ?? own.yaw, b?.speed ?? 2); }
+  /** A boat stays there or goes back to its timetable; a tram always goes on by itself. */
+  leave(stay: boolean, time: number) {
+    const { own } = this; if (!own) return; this.own = null; const kind = RIDES[own.kind], y = this.floor(own) ?? 0, at = stay || kind === 'tram' ? [own.x, y, own.z, kind === 'tram' ? time : own.yaw] : null, h: Adrift = { kind, n: own.n, at };
+    if (at) this.away.set(own.n, { ...h, ahead: this.ahead(h) }); else this.away.delete(own.n);
+    this.onMove?.({ leave: at });
+  }
+  /** Somebody else was faster. */
+  lose() { this.own = null; }
+  /** One more, for somebody else who drives. */
+  lend(kind: HullRide, n: number): Lent | null {
+    if (NAMES[n] !== kind) return null; const o: Loose = { kind: KINDS[kind], n, x: 0, z: 1e6, yaw: 0, back: 0, bend: 0, speed: 0 }; this.lent.add(o);
+    return { kind, lead: (x, _y, z, _turn, _lean, b, heading) => this.lie(o, x, z, heading, b.speed), end: () => { this.lent.delete(o); } };
+  }
+
   /** Height of the rails or of the water below something; null where that piece of the city is not there. */
   private floor(o: Spot): number | null {
     if (o.kind === 'tram') return this.here.has(keyOf(chunkOf(o.x), chunkOf(o.z))) ? this.relief.at(o.x, o.z) : null;
@@ -73,7 +148,7 @@ export class Rides implements Layer {
   /** What of them is in the way of somebody there. */
   solids(time: number, x: number, z: number): readonly Solid[] {
     const out: Solid[] = [];
-    for (const o of spots(time, this.soon)) { if (Math.hypot(o.x - x, o.z - z) > TOUCH) continue; const y = this.floor(o); if (y !== null) for (const ring of outline(o)) out.push(o.kind === 'tram' ? { ring, base: y - 1, top: y + TRAM.high } : { ring, base: y - 1, top: y + BOAT.high - BOAT.draft }); }
+    for (const o of this.others(time, this.soon)) { if (Math.hypot(o.x - x, o.z - z) > TOUCH) continue; const y = this.floor(o); if (y !== null) for (const ring of outline(o)) out.push(o.kind === 'tram' ? { ring, base: y - 1, top: y + TRAM.high } : { ring, base: y - 1, top: y + BOAT.high - BOAT.draft }); }
     return out;
   }
 
@@ -85,10 +160,10 @@ export class Rides implements Layer {
   }
   update({ time, x, z, lens }: Frame) {
     for (const f of this.all) f.count = f.near = 0; let heard = 0; const { near, one, relief } = this;
-    for (const [i, o] of spots(time, this.now).entries()) {
+    for (const o of this.own ? [this.own, ...this.others(time, this.now)] : this.others(time, this.now)) { const i = o.n;
       const far = Math.hypot(o.x - x, o.z - z); if (far > Math.max(this.reach, HEARD) + 12) continue;
       const y = this.floor(o); if (y === null) continue;
-      if (far < HEARD) { const p = (near[heard++] ??= { kind: o.kind, x: 0, y: 0, z: 0, speed: 0 }); p.kind = o.kind; p.x = o.x; p.y = y + 1; p.z = o.z; p.speed = o.speed; }
+      if (far < HEARD && o !== this.own) { const p = (near[heard++] ??= { kind: o.kind, x: 0, y: 0, z: 0, speed: 0 }); p.kind = o.kind; p.x = o.x; p.y = y + 1; p.z = o.z; p.speed = o.speed; }
       const there = ease((this.reach - far) / (this.reach * 0.2)); if (there <= 0.01) continue;
       const calm = 1 - ease(Math.min(toStill(o.x, o.z) / 30, (toMemorial(o.x, o.z) - 20) / 60)), seed = (i * 0.381) % 1, look = LOOKS[o.kind];
       if (o.kind === 'tram') {

@@ -28,6 +28,10 @@ export const DRIVES: Readonly<Record<Ride, Drive>> = {
   'car-retro': car({ top: 13, turbo: 23, push: 5, brake: 12, round: 3.8, hold: 10, long: 1.05, high: 1.7, lean: 0.24 }),
   'car-sweeper': car({ top: 10, turbo: 18, push: 5, brake: 13, round: 3.6, hold: 9, long: 1.6, high: 2.6, lean: 0.15, away: 4.2 }),
   'car-stage': car({ top: 13, turbo: 21, push: 5, brake: 12, round: 6, hold: 9, quick: 3.4, wide: 1.05, long: 1.85, high: 2.7, lean: 0.17, away: 4.8 }),
+  // on the water and on rails they move in ways of their own, see hull.ts
+  'boat-taxi': { top: 8.5, turbo: 13, back: 2.6, push: 2.3, brake: 2.8, coast: 0.28, round: 8, hold: 3.4, quick: 1.5, grip: 0.75, slide: 0.75, wide: 1.4, long: 2, high: 2.2, gears: 1, float: 0, lean: 0.1, away: 6.5 },
+  'boat-police': { top: 12.5, turbo: 19, back: 3.4, push: 3.6, brake: 3.6, coast: 0.28, round: 8, hold: 5, quick: 1.9, grip: 0.85, slide: 0.85, wide: 1.4, long: 2, high: 2.2, gears: 1, float: 0, lean: 0.12, away: 7 },
+  tram: { top: 13, turbo: 13, back: 0, push: 1.3, brake: 2.8, coast: 0.1, round: 20, hold: 1.5, quick: 1, grip: 9, slide: 9, wide: 1.3, long: 9.2, high: 3.1, gears: 1, float: 0, lean: 0.02, away: 10 },
 };
 
 /** What the driver wants: gas (-1 brakes and goes backwards), to the right (-1 to 1), the handbrake and the turbo. */

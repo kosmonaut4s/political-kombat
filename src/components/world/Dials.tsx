@@ -14,6 +14,7 @@ export function useRiding(world: WorldSession | null): Ride | null {
 export const RIDE_NAMES: Readonly<Record<Ride, string>> = {
   scooter: 'E-Scooter', bike: 'E-Bike', moto: 'Motorrad', hover: 'Schwebebike', 'car-taxi': 'Taxi', 'car-sedan': 'Dienstwagen', 'car-racer': 'Rennwagen', 'car-van': 'Lieferwagen', 'car-limo': 'Kanzlerlimousine',
   'car-patrol': 'Streifenwagen', 'car-bus': 'Linienbus', 'car-retro': 'Retro-Kleinwagen', 'car-sweeper': 'Kehrmaschine', 'car-stage': 'Wahlkampfwagen',
+  'boat-taxi': 'Wassertaxi', 'boat-police': 'Polizeiboot', tram: 'Straßenbahn',
 };
 /** Speed and turbo. Written past React: it changes in every picture. */
 export function Dials({ world, kind }: { world: WorldSession; kind: Ride }) {
@@ -33,7 +34,7 @@ export function Dials({ world, kind }: { world: WorldSession; kind: Ride }) {
       <span className="label block text-[0.8rem] text-paper/75">{t(RIDE_NAMES[kind])}</span>
       <span className="title text-3xl leading-none tabular-nums"><b ref={speed}>0</b> <small className="label text-[0.85rem]">km/h</small></span>
       {DRIVES[kind].gears > 1 && <span className="mt-1 flex items-center gap-2" role="img" aria-label={t('Gang und Drehzahl')}><b ref={gear} className="title w-4 text-lg leading-none text-gold">1</b><span className="block h-1 flex-1 overflow-hidden bg-paper/20"><i ref={revs} className="block h-full origin-left bg-gold" /></span></span>}
-      <span className="mt-1.5 block h-1.5 overflow-hidden bg-paper/20" role="img" aria-label={t('Turbo')}><i ref={tank} className="block h-full origin-left bg-[#4fe3ff] group-data-[state=turbo]:bg-signal" /></span>
+      <span hidden={kind === 'tram'} className="mt-1.5 block h-1.5 overflow-hidden bg-paper/20" role="img" aria-label={t('Turbo')}><i ref={tank} className="block h-full origin-left bg-[#4fe3ff] group-data-[state=turbo]:bg-signal" /></span>
     </div>
   );
 }

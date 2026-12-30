@@ -26,7 +26,7 @@ it('cities: into the fullest with room, back to the one before, empty ones go, a
   assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((id) => go(id)), ['B1', 'B1', 'B2', 'B2', 'B3']); assert.equal(go('f', { shard: 'B1' }), 'B3'); assert.equal(go('g'), undefined); assert.equal(c.has('g'), false);
   c.leave('a'); c.leave('e'); assert.equal(go('a', { shard: 'B3' }), 'B3'); assert.equal(go('g'), 'B1'); // where one was, although another one is as full
   c.leave('c'); c.leave('d'); assert.deepEqual(c.list.map((x) => x.name), ['B1', 'B3']); c.leave('b'); assert.equal(go('h', { shard: 'B2' }), 'B1');
-  for (const id of ['a', 'f', 'g', 'h']) c.leave(id); assert.equal(c.list.length, 1); assert.equal(c.where.size, 0); assert.deepEqual(c.leave('nobody'), { city: null, kerb: false });
+  for (const id of ['a', 'f', 'g', 'h']) c.leave(id); assert.equal(c.list.length, 1); assert.equal(c.where.size, 0); assert.deepEqual(c.leave('nobody'), { city: null, kerb: false, hulls: false });
 });
 
 it('cities: people of one city hear nothing of another, and whoever changes is only in one', async (t) => {

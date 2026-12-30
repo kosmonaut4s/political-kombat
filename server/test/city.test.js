@@ -157,3 +157,20 @@ it('city: a vehicle that somebody takes and leaves stands there for everybody, a
   // whoever drops out leaves it where they were
   b.say({ t: 'at', at: [42, 1, 10, 0, 0, 1] }); b.say({ t: 'kerb', take: [1, 10.5, 10] }); await c.hear((m) => kerb(m) && m.all[0].length === 3); b.ws.close(); assert.deepEqual((await c.hear((m) => kerb(m) && m.all[0].length === 7)).all[0].slice(3), [42, 1, 10, 0]);
 });
+
+it('boats and trams: one has one, whoever is too late hears so, a tram goes on by itself and a boat stays at the bank', async (t) => {
+  for (const bad of [{ take: [3, 5] }, { take: [2, 3] }, { take: [0, 2] }, { take: [0, 64] }, { take: [0, 3, 0] }, { take: [0, 3.5] }, { leave: [1, 2, 3] }, { leave: [1, 2, 3, '4'] }, {}]) assert.equal(validateMessage({ t: 'hull', ...bad }).ok, false, JSON.stringify(bad));
+  for (const [ride, ok] of [[20 + 20 * 7, true], [22 + 20 * 2, true], [22 + 20 * 3, false], [20 + 20 * 2, false], [23 + 20 * 5, false]]) assert.equal(validateMessage({ t: 'at', at: [0, 0, 0, 0, 0, 1, ride] }).ok, ok, String(ride));
+  const join = await start(t), a = await join(), b = await join(), hulls = (m) => m.t === 'hulls';
+  for (const p of [a, b]) { p.say(enter('P')); assert.equal((await p.hear((m) => m.t === 'city')).hulls, 1); assert.deepEqual((await p.hear(hulls)).all, []); p.say({ t: 'at', at: [100, 0, 100, 0, 0, 1] }); }
+  a.say({ t: 'hull', take: [0, 5] }); assert.deepEqual(await b.hear(hulls), { t: 'hulls', all: [[0, 5]] }); await a.hear(hulls);
+  b.say({ t: 'hull', take: [0, 5] }); assert.deepEqual(await b.hear(hulls), { t: 'hulls', all: [[0, 5]], no: 1 });
+  a.say({ t: 'hull', take: [1, 6] }); assert.equal((await a.hear(hulls)).no, 1); // one at a time
+  a.say({ t: 'kerb', take: [1, 10.5, 10] }); assert.deepEqual((await a.hear((m) => m.t === 'kerb' && true)).all, []);
+  a.say({ t: 'hull', leave: [110, -2.6, 100, 1] }); assert.deepEqual((await b.hear(hulls)).all, [[0, 5, 110, -2.6, 100, 1]]);
+  b.say({ t: 'at', at: [400, 0, 100, 0, 0, 1] }); b.say({ t: 'hull', take: [0, 5] }); assert.equal((await b.hear(hulls)).no, 1); // too far away
+  b.say({ t: 'hull', take: [2, 1] }); await a.hear((m) => hulls(m) && m.all.length === 2); b.ws.close();
+  const [, tram] = (await a.hear((m) => hulls(m) && m.all[1]?.length === 6)).all; assert.deepEqual(tram.slice(0, 5), [2, 1, 400, 0, 100]); assert.ok(tram[5] >= 0 && tram[5] < 3584);
+  a.say({ t: 'hull', take: [0, 5] }); const c = await join(); c.say(enter('C')); c.say({ t: 'at', at: [0, 0, 0, 0, 0, 1] }); await c.hear((m) => hulls(m) && m.all.some((h) => h.length === 2)); a.ws.close();
+  assert.deepEqual((await c.hear((m) => hulls(m) && m.all.length === 1)).all[0].slice(0, 2), [2, 1]); // the boat is back in its timetable
+});

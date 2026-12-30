@@ -2554,4 +2554,13 @@ const EN: Record<string, string> = {
   'Acht Höfe hintereinander. Wer den ersten findet, hat noch sieben vor sich.': 'Eight courtyards in a row. Whoever finds the first has seven to go.',
   'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.': 'Secrets: twenty odd things that can do something stand all over the city. Listen, look, try them. Riddles and rewards are at the citizens office under Secrets.',
   'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.': 'Six new jobs: company car rally, drift test, taxi licence with wilful passengers, photo evidence, suspicious drone and treasure trail.',
+  Wassertaxi: 'Water taxi',
+  '{car} heranwinken und einsteigen': 'Wave over and board: {car}',
+  'Da war jemand schneller.': 'Somebody was faster.',
+  'Leinen los: Ein Boot dreht langsam und bremst noch langsamer. Aussteigen kannst Du nur am Ufer.': 'Cast off: a boat turns slowly and brakes even slower. You can only get out at the bank.',
+  'Gas geben und bremsen, gelenkt wird von den Schienen. Mit Springen klingelst Du. Zu lange stehen geht nicht: Der Fahrplan fährt weiter.': 'Accelerate and brake, the rails do the steering. Jump rings the bell. You cannot stand for too long: the timetable drives on.',
+  'Hier ist kein Ufer, an dem Du stehen kannst. Fahr näher an die Mauer.': 'There is no bank here to stand on. Get closer to the wall.',
+  'Boote und Straßenbahn fahren: Am Ufer E drücken, und das nächste Wassertaxi oder Polizeiboot legt an. In die Straßenbahn vorn einsteigen, Gas geben, bremsen, klingeln. Alle sehen, wer fährt.': 'Drive boats and the tram: press E at the bank and the next water taxi or police boat comes alongside. Board the tram at the front, accelerate, brake, ring the bell. Everybody sees who is driving.',
+  'Kapitän für einen Tag': 'Captain for a day',
+  'Am Ufer stehen, bis ein Boot kommt, und E drücken. Unter den Brücken durch, an die Mauer, aussteigen: Fühlt es sich nach Wasser an?': 'Stand at the bank until a boat comes and press E. Below the bridges, to the wall, get out: does it feel like water?',
 };

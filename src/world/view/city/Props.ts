@@ -6,7 +6,7 @@ import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
 import type { Bearing } from '../../play/drive';
-import { isCar, KERB_RIDES, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride } from '../../play/seat';
+import { isShut, KERB_RIDES, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride } from '../../play/seat';
 import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
@@ -111,7 +111,7 @@ export class Props implements Layer {
   }
   /** What the server says about all of them. */
   moved(all: readonly Moved[]) {
-    const mine = this.taken === null ? undefined : this.away.get(this.taken); this.away = new Map(all.filter((m) => !isCar(m.kind)).map((m) => [homeOf(m.kind, m.x, m.z), m]));
+    const mine = this.taken === null ? undefined : this.away.get(this.taken); this.away = new Map(all.filter((m) => !isShut(m.kind)).map((m) => [homeOf(m.kind, m.x, m.z), m]));
     if (this.taken !== null && mine) this.away.set(this.taken, mine);
     this.tidy();
   }

@@ -27,25 +27,27 @@ const along = (line: ReturnType<typeof services>[number]['line']) => Array.from(
 const [tram, ...boats] = services();
 /** Walls along the water and sides of bridges: both ends and the height of the lower edge above the water. */
 const sides = (which: (low: number, water: number) => boolean) => [...chunks.values()].flatMap((c) => { const { water, a: { skirts: k } } = c.city!, out: { a: [number, number]; b: [number, number]; low: number }[] = []; if (water !== null) for (let i = 0; i < k.length; i += 8) if (which(k[i + 6] / 100, water)) out.push({ a: [k[i] / 100 + c.cx * CHUNK, k[i + 1] / 100 + c.cz * CHUNK], b: [k[i + 2] / 100 + c.cx * CHUNK, k[i + 3] / 100 + c.cz * CHUNK], low: k[i + 6] / 100 - water }); return out; });
+/** Those of them that may be within reach of a place. */
+const beside = (all: ReturnType<typeof sides>) => { const cells = new Map<string, typeof all>(), key = (x: number, z: number) => `${Math.floor(x / 32)} ${Math.floor(z / 32)}`; for (const o of all) { const seen = new Set<string>(), n = Math.ceil(Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) / 8) + 1; for (let i = 0; i <= n; i++) for (const u of [-28, 0, 28]) for (const v of [-28, 0, 28]) seen.add(key(o.a[0] + ((o.b[0] - o.a[0]) * i) / n + u, o.a[1] + ((o.b[1] - o.a[1]) * i) / n + v)); for (const k of seen) { const l = cells.get(k); if (l) l.push(o); else cells.set(k, [o]); } } return (x: number, z: number) => cells.get(key(x, z)) ?? []; };
 const toLine = (x: number, z: number, [ax, az]: [number, number], [bx, bz]: [number, number]) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * u, z - az - dz * u); };
 
 describe('the boats', () => {
   it('have water below their whole width, or a bridge above them that is high enough', () => {
-    const over = sides((low, water) => low > water + 0.3), dry: string[] = [], low: string[] = []; let below = 0;
+    const over = beside(sides((low, water) => low > water + 0.3)), dry: string[] = [], low: string[] = []; let below = 0;
     for (const { line } of boats) for (const { x, z, yaw } of along(line)) {
       for (const [a, b] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
         const u = (a * BOAT.wide) / 2, v = (b * BOAT.long) / 2, px = x + u * Math.cos(yaw) + v * Math.sin(yaw), pz = z - u * Math.sin(yaw) + v * Math.cos(yaw);
         expect(px > AREA.x0 && px < AREA.x1 && pz > AREA.z0 && pz < AREA.z1).toBe(true);
         if (inside(2, px, pz) > 0) continue;
         // no water in the picture of the ground: that must be a bridge, with water on the sheet below it
-        below++; if (chunk(px, pz)!.city!.water === null || !over.some((o) => toLine(px, pz, o.a, o.b) < 26)) dry.push(`${px.toFixed()} ${pz.toFixed()}`);
+        below++; if (chunk(px, pz)!.city!.water === null || !over(px, pz).some((o) => toLine(px, pz, o.a, o.b) < 26)) dry.push(`${px.toFixed()} ${pz.toFixed()}`);
       }
-      for (const o of over) if (toLine(x, z, o.a, o.b) < BOAT.wide / 2 + 0.3 && o.low < BOAT.high - BOAT.draft + 0.15) low.push(`${x.toFixed()} ${z.toFixed()}: ${o.low.toFixed(2)}`);
+      for (const o of over(x, z)) if (toLine(x, z, o.a, o.b) < BOAT.wide / 2 + 0.3 && o.low < BOAT.high - BOAT.draft + 0.15) low.push(`${x.toFixed()} ${z.toFixed()}: ${o.low.toFixed(2)}`);
     }
     expect(below).toBeGreaterThan(100); expect([...new Set(dry)]).toEqual([]); expect([...new Set(low)]).toEqual([]);
   });
   it('run into nothing that stands in the water', () => {
-    const hits: string[] = [], walls = sides((low, water) => low <= water + 0.3); for (const { line } of boats) for (const { x, z } of along(line)) { const w = chunk(x, z)!.city!.water!; for (const o of walls) if (toLine(x, z, o.a, o.b) < BOAT.wide / 2 + 0.2) hits.push(`Wand ${x.toFixed()} ${z.toFixed()}`); ground.near(x, z, BOAT.wide / 2 + 0.2, (s) => { if (s.kind !== 1 && s.base < w + BOAT.high - BOAT.draft && s.top > w) hits.push(`${x.toFixed()} ${z.toFixed()}`); }); }
+    const hits: string[] = [], walls = beside(sides((low, water) => low <= water + 0.3)); for (const { line } of boats) for (const { x, z } of along(line)) { const w = chunk(x, z)!.city!.water!; for (const o of walls(x, z)) if (toLine(x, z, o.a, o.b) < BOAT.wide / 2 + 0.2) hits.push(`Wand ${x.toFixed()} ${z.toFixed()}`); ground.near(x, z, BOAT.wide / 2 + 0.2, (s) => { if (s.kind !== 1 && s.base < w + BOAT.high - BOAT.draft && s.top > w) hits.push(`${x.toFixed()} ${z.toFixed()}`); }); }
     expect(hits).toEqual([]);
   });
 });

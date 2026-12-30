@@ -15,19 +15,23 @@ from scipy.sparse.csgraph import dijkstra
 DIR = Path(__file__).parents[2] / 'public/assets/world'
 TYPES = {'i8': 'i1', 'u8': 'u1', 'i16': '<i2', 'u16': '<u2', 'u32': '<u4'}
 BOATS = {
-    # a foot-bridge that the data only know by its two rows of trees lies between these two
-    'moabit': [(-975, -120), (-855, -173), (-709, -336), (-590, -418)],
-    'spree': [(-508, -458), (-440, -462), (-200, -300), (-145, -136), (91, -36), (382, -136), (570, -285), (617, -331), (660, -350), (818, -364), (1182, -327), (1418, -200)],
+    'spree': [(-2234, -455), (-2041, -349), (-1855, -75), (-1635, 112), (-1492, 156), (-1283, 90), (-1107, -53), (-932, -130), (-855, -173), (-709, -336), (-590, -418), (-508, -458), (-440, -462), (-200, -300), (-145, -136), (91, -36), (382, -136), (570, -285), (617, -331), (660, -350), (818, -364), (1182, -327), (1418, -200)],
     'insel': [(1487, -120), (1580, 40), (1607, 80), (1693, 233), (1720, 267), (1790, 365)],
     'fischer': [(1645, 835), (1800, 872), (1980, 790), (2130, 680), (2200, 630)],
-    'landwehr': [(-975, 1427), (-745, 1455), (-509, 1591), (-428, 1650)],
+    # further to the west and east its bridges are too low
+    'landwehr': [(-1440, 1340), (-1151, 1452), (-976, 1419), (-745, 1430), (-509, 1551), (-428, 1650), (-317, 1799), (-196, 1925), (-108, 2133), (-60, 2175)],
 }
 RINGS = {'tram': [(1980, -243), (2084, -315), (2112, -338), (2102, -361), (2050, -390), (1933, -450), (1867, -463), (1800, -457), (1733, -433), (1707, -400), (1733, -340), (1753, -293), (1700, -263), (1650, -233), (1667, -187), (1747, -93), (1773, -73), (1813, -107)]}
 
 
 def read(name):
     b = gzip.decompress((DIR / name).read_bytes()); n = struct.unpack('<I', b[4:8])[0]; h = json.loads(b[8:8 + n]); s = 8 + ((n + 3) & ~3)
-    return h['info'], {k: np.frombuffer(b, TYPES[t], c, s + o) for k, (t, o, c) in h['list'].items()}
+    def whole(t, o, c, *steps):
+        a = np.frombuffer(b, TYPES[t], c, s + o).copy()
+        # only the difference to the value so many places before is stored, see src/world/city/format.ts
+        for k in steps[::-1]: a = np.cumsum(np.pad(a, (0, -c % k)).reshape(-1, k), axis=0, dtype=a.dtype).ravel()[:c]
+        return a
+    return h['info'], {k: whole(*v) for k, v in h['list'].items()}
 
 
 PIECES = [read(f) for f in json.loads((DIR / 'manifest.json').read_text())['chunks'].values()]
@@ -45,10 +49,12 @@ def field(plane, x0, z0, x1, z1):
 
 def posts(x0, z0, x1, z1):
     out = []
+    # the lamps of a foot-bridge stand in the Spree; the game leaves them out, see lamps in src/world/city/City.ts
+    dry = lambda i, a, u, v: i['water'] is None or a['surf'].reshape(4, 501, 501)[2][int((v - i['cz'] * 250) * 2), int((u - i['cx'] * 250) * 2)] < 136
     for i, a in PIECES:
         for name, wide in (('trees', 6), ('lamps', 6), ('props', 5)):
             p = a[name].reshape(-1, wide) / 100; x, z = p[:, 0] + i['cx'] * 250, p[:, 2] + i['cz'] * 250
-            out += [(u, v) for u, v in zip(x, z) if x0 < u < x1 and z0 < v < z1]
+            out += [(u, v) for u, v in zip(x, z) if x0 < u < x1 and z0 < v < z1 and (name != 'lamps' or dry(i, a, u, v))]
     return out
 
 

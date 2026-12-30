@@ -5,7 +5,7 @@ import type { Chunk } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import { CAST } from '../people/cast';
 import { DRIVES } from '../play/drive';
-import { type Cab, isCar, type KerbRide, type Ride } from '../play/seat';
+import { type Cab, isCar, isHull, type KerbRide, type Ride } from '../play/seat';
 import { type Body, near, Surroundings } from './Surroundings';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
@@ -138,6 +138,9 @@ export class CitySound {
     if (busy > 0.5) { this.drive(desk, s); this.rare(desk, s, moved); this.people(desk, s); }
   }
 
+  /** The bell of the tram that the player drives. */
+  ring() { const desk = this.open(); if (desk) this.shot(desk, 'tram', { gain: this.busy * 0.55, first: true }); }
+
   private want(name: Bed, level: number, from?: { dx: number; dz: number }, rate = 1, first = false) { if (level >= FAINT && !(this.lean && FINE.has(name))) this.wants.push({ name, level, from, rate, first }); }
   /** Only the loudest are heard. The others fade, so that there is always a voice left for what comes and goes. */
   private settle(desk: Desk) {
@@ -153,6 +156,7 @@ export class CitySound {
     const r = this.o.ride?.() ?? null, { busy } = this; this.starting -= s; this.brakes -= s;
     if (r?.kind !== this.riding) { this.riding = r?.kind ?? null; this.speed = 0; this.starting = 0.8; if (r) this.cut(desk, 'brake'); }
     if (!r) return;
+    if (isHull(r.kind)) { const [bed] = MOTORS[r.kind === 'tram' ? 'tram' : r.kind === 'boat-police' ? 'policeboat' : 'watertaxi'], k = Math.min(1, r.speed / DRIVES[r.kind].turbo); this.want(bed, busy * (0.4 + 0.4 * k), undefined, 0.75 + 0.5 * k, true); this.speed = r.speed; return; }
     if (this.starting > 0 && this.shot(desk, 'start', { gain: busy * 0.5, rate: r.kind === 'moto' ? 0.75 : 1.1, first: true })) this.starting = 0;
     const k = Math.min(1, Math.max(0, r.speed / DRIVES[r.kind].turbo)), before = this.speed / DRIVES[r.kind].turbo, push = (r.speed - this.speed) / s; this.speed = r.speed;
     // it flies like a taxi, only smaller

@@ -29,6 +29,7 @@ export const NEWS: readonly News[] = [
       'Berlin wächst weiter, nach Norden und Westen: Hauptbahnhof, Charité, Neue Synagoge, Hackesche Höfe und Volksbühne, dazu Tiergarten, Siegessäule, Schloss Bellevue und Lützowplatz. Karte und Minikarte zeigen alles.',
       'Geheimnisse: In allen Vierteln stehen zwanzig seltsame Dinge, die etwas können. Hinhören, hinsehen, ausprobieren. Rätsel und Belohnungen stehen im Bürgeramt unter Geheimnisse.',
       'Sechs neue Aufträge: Dienstwagenrallye, Driftprüfung, Taxischein mit eigenwilligen Fahrgästen, Beweisfoto, Verdächtige Drohne und Spurensuche.',
+      'Boote und Straßenbahn fahren: Am Ufer E drücken, und das nächste Wassertaxi oder Polizeiboot legt an. In die Straßenbahn vorn einsteigen, Gas geben, bremsen, klingeln. Alle sehen, wer fährt.',
     ],
     places: [
       { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
@@ -59,6 +60,7 @@ export const NEWS: readonly News[] = [
       { id: 'zeughaus', x: 1229, z: 205, heading: 3.14, title: 'Zeughaus', text: 'Lichtshow auf der Fassade gegenüber: goldene Risse im Stein.' },
       { id: 'tram', x: 1910, z: -175, heading: -2.9, title: 'Straßenbahn', text: 'Ring ohne Ende: An der Haltestelle warten, bis die Bahn kommt. Weicht man ihr richtig aus?' },
       { id: 'boote', x: 640, z: -300, heading: -1, title: 'Boote auf der Spree', text: 'Wassertaxis und die Entenpolizei kommen alle paar Augenblicke vorbei.' },
+      { id: 'kapitaen', x: 374, z: -146.2, heading: 0, title: 'Kapitän für einen Tag', text: 'Am Ufer stehen, bis ein Boot kommt, und E drücken. Unter den Brücken durch, an die Mauer, aussteigen: Fühlt es sich nach Wasser an?' },
       { id: 'schwebebike', x: 221, z: 300, heading: 2.4, title: 'Schwebebike und neuer Verkehr', text: 'Am Bordstein steht ein Schwebebike. Aufsteigen, Gas geben und auf den Verkehr achten: Wer findet Kehrmaschine und Wahlkampfwagen?' },
       { id: 'hauptbahnhof', x: -600, z: -552, heading: 3.14, title: 'Hauptbahnhof', text: 'Neues Viertel im Norden: Bahnhof, Vorplatz und Humboldthafen ansehen.' },
       { id: 'charite', x: 110, z: -700, heading: -2.8, title: 'Charité', text: 'Krankenhausviertel: Kommt man zwischen den Häusern überall durch?' },

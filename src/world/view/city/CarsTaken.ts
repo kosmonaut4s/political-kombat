@@ -1,9 +1,9 @@
 import type { Solid } from '../../core/chunk';
 import { DRIVES } from '../../play/drive';
-import { type CarRide, type Driven, isCar, type Moved, type Moving } from '../../play/seat';
+import { type CarRide, type Driven, isCar, type Moved, type Moving, type Ride } from '../../play/seat';
 
 /** One that can be taken: out of the traffic above (`flies`), or where somebody has left it. */
-export interface Offer extends Driven { flies: boolean }
+export interface Offer<K extends Ride = CarRide> extends Driven<K> { flies: boolean; /** metres a second, where that counts */ pace?: number }
 /** Cars that a driver has got out of for somebody. Which one it was says its number and the run of the traffic, for everybody in the same way: there it is missing from now on. */
 export class Taken {
   /** by number and run; `x` and `z` of a Moved are these two. Without `at` somebody drives it. */
