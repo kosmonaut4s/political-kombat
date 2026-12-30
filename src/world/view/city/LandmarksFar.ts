@@ -122,6 +122,10 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         if ( vKind == 6 ) { float chase = pow( max( 0.0, fract( a * 2.0 - uTime * 0.14 ) ), 5.0 ); return mix( vec3( 0.02, 0.55, 1.0 ), vec3( 0.85, 0.12, 0.9 ), 0.5 + 0.5 * sin( a * ${TAU} + uTime * 0.4 ) ) * vLit.z * ( 0.45 + 1.5 * chase ); }
         if ( vKind == 2 ) { vec3 c = mix( vec3( 0.62, 0.04, 0.05 ), vec3( 0.6, 0.58, 0.64 ), step( 0.5, fract( y / 19.0 ) ) ) * ( 0.22 + 0.7 * side ); c *= 1.0 - 0.4 * seam( y / 2.4, 0.04 ) - 0.25 * seam( a * 8.0, 0.05 ); return c + vec3( 0.5, 0.04, 0.05 ) * rim; }
         return vec3( 0.15, 0.155, 0.2 ) * ( 0.2 + 0.8 * side ) * ( 1.0 - 0.3 * seam( y / 1.2, 0.05 ) ) + around( reflect( e, n ) ) * 0.35 + vec3( 0.05, 0.3, 0.45 ) * rim; }
+      // floodlights in front of the cathedral: one every five metres at its foot, on the cornice and behind the balustrade, each throws a cone up the wall
+      vec3 flood( vec3 n, float along ){
+        float foot = vAt.y > 42.0 ? 42.0 : vAt.y > 19.3 ? 19.3 : 0.0, up = max( 0.0, vAt.y - foot ), off = abs( fract( along / 5.0 ) - 0.5 ) * 5.0, wide = 0.55 + up * 0.13, cone = exp( - off * off / ( wide * wide ) );
+        return vec3( 0.78, 0.44, 0.19 ) * ( 0.12 + 0.88 * cone ) * exp( - up / ( foot > 41.0 ? 14.0 : 8.5 ) ) * ( 0.55 + 0.45 * abs( dot( n, normalize( vec3( 0.8, 0.0, 0.6 ) ) ) ) ) * ( n.y > 0.5 ? 0.35 : 1.0 ); }
       void main(){
         vec3 n = normalize( vN ); float r = length( vP ), beat = 0.5 + 0.5 * sin( uTime * 2.6 + vAt.y * 0.02 );
         if ( vLit.x > 0.5 ) { // a light: only adds
@@ -132,17 +136,22 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         if ( vKind == 0 && gate ) c = c * 0.4 + vec3( 0.75, 0.4, 0.15 ) * side * exp( - mod( vAt.y - 20.0, 11.0 ) / 9.0 ) * ( vAt.y < 20.0 ? 0.12 : 0.8 );
         else if ( vKind == 0 && vAt.x < 1800.0 ) c = c * 0.6 + vec3( 0.3, 0.19, 0.1 ) * side * exp( - max( 0.0, vAt.y - ( vAt.x < 1200.0 ? 24.0 : 42.0 ) ) / 20.0 );
         if ( vKind == 0 && vAt.x > 1200.0 ) { // sandstone: blocks laid in courses, dark where the rain does not wash it and below the cornices
-          float row = floor( vAt.y / 0.9 ), way = dot( vAt.xz, vec2( - n.z, n.x ) ) / 1.7 + row * 0.5, soot = dice( vec2( floor( way * 0.31 ), floor( vAt.y / 7.0 ) ) );
+          // what is round has no way along the wall that could be measured like this, so it only gets the courses
+          float round = step( 0.00002, length( fwidth( vN ) ) ), row = floor( vAt.y / 0.9 ), way = ( 1.0 - round ) * dot( vAt.xz, vec2( - n.z, n.x ) ) / 1.7 + row * 0.5, soot = dice( vec2( floor( way * 0.31 ), floor( vAt.y / 7.0 ) ) );
           float under = ( 1.0 - smoothstep( 0.0, 3.4, 18.5 - vAt.y ) ) * step( vAt.y, 18.5 ) + ( 1.0 - smoothstep( 0.0, 5.0, 36.2 - vAt.y ) ) * step( vAt.y, 36.2 ) * step( 19.6, vAt.y );
-          c = vec3( 0.13, 0.105, 0.125 ) * ( 0.14 + 0.8 * side * side ) * ( 0.8 + 0.22 * dice( vec2( floor( way ), row ) ) + 0.12 * soot ) * ( 1.0 - 0.3 * max( seam( vAt.y / 0.9, 0.025 ), seam( way, 0.014 ) ) ) * ( 1.0 - 0.55 * under ) + vec3( 0.17, 0.09, 0.04 ) * side * ( vAt.y > 41.0 ? exp( ( 41.0 - vAt.y ) / 7.0 ) : vAt.y > 19.0 ? 0.9 * exp( ( 19.0 - vAt.y ) / 6.0 ) : 1.1 * exp( - max( 0.0, vAt.y ) / 6.0 ) ) + vec3( 0.03, 0.09, 0.15 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
+          c = vec3( 0.13, 0.105, 0.125 ) * ( 0.14 + 0.8 * side * side ) * ( 0.8 + 0.22 * dice( vec2( floor( way ), row ) ) + 0.12 * soot ) * ( 1.0 - 0.3 * max( seam( vAt.y / 0.9, 0.025 ), ( 1.0 - round ) * seam( way, 0.014 ) ) ) * ( 1.0 - 0.55 * under ) * 0.8 + flood( n, round > 0.5 ? 1.6 : way * 1.7 - row * 0.85 ) * ( 0.8 + 0.2 * dice( vec2( floor( way ), row ) ) ) * ( 1.0 - 0.3 * max( seam( vAt.y / 0.9, 0.025 ), ( 1.0 - round ) * seam( way, 0.014 ) ) ) + vec3( 0.03, 0.09, 0.15 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
         else if ( vKind == 3 ) { // old copper: sheets with seams, streaks where the rain runs down
           float sheet = floor( vAt.y / 1.6 ), streak = dice( floor( vec2( atan( n.z, n.x ) * 22.0, 1.0 ) ) ), spot = dice( vec2( floor( atan( n.z, n.x ) * 9.0 ), sheet ) );
-          c = mix( vec3( 0.05, 0.2, 0.17 ), vec3( 0.12, 0.33, 0.27 ), 0.6 * streak + 0.4 * spot ) * ( 0.16 + 0.75 * side * side ) * ( 1.0 - 0.35 * seam( vAt.y / 1.6, 0.03 ) ) + around( reflect( normalize( vRay ), n ) ) * 0.09 + vec3( 0.04, 0.16, 0.24 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
+          c = mix( vec3( 0.05, 0.2, 0.17 ), vec3( 0.12, 0.33, 0.27 ), 0.6 * streak + 0.4 * spot ) * ( 0.16 + 0.75 * side * side ) * ( 1.0 - 0.35 * seam( vAt.y / 1.6, 0.03 ) ) + around( reflect( normalize( vRay ), n ) ) * 0.09;
+          // the roof lies in long sheets with standing seams; light comes from the foot of every dome
+          if ( vAt.x > 1200.0 && vAt.y < 50.2 && n.y > 0.3 ) c *= 1.0 - 0.45 * seam( dot( vAt.xz, vec2( - n.z, n.x ) ) / max( 0.05, length( n.xz ) ) / 1.3, 0.04 );
+          if ( vAt.x > 1200.0 ) c += vec3( 0.24, 0.34, 0.24 ) * ( vAt.y < 50.2 ? 0.45 : 0.9 * exp( - max( 0.0, vAt.y - ( vAt.y > 66.0 || length( vAt.xz - vec2( ${DOM.map((v) => v.toFixed(1)).join(', ')} ) ) < 18.0 ? 58.0 : 51.0 ) ) / 9.0 ) ) * ( 0.7 + 0.3 * streak );
+          c += vec3( 0.04, 0.16, 0.24 ) * pow( max( 0.0, 1.0 + dot( n, normalize( vRay ) ) ), 3.0 ); }
         else if ( vKind == 8 && vAt.x > 1200.0 ) c = vec3( 0.17, 0.14, 0.15 ) * ( 0.2 + 0.8 * side );
         else if ( vKind == 5 && vAt.x > 1200.0 ) { // leaded glass: small panes in deep colours, brighter in the middle where the light hangs
           float way = dot( vAt.xz, vec2( - n.z, n.x ) ); vec2 pane = floor( vec2( way / 0.42, vAt.y / 0.55 ) ); float hue = dice( pane ), lit = 0.35 + 0.65 * dice( floor( vAt.xz * 0.4 ) );
           vec3 glass = hue > 0.86 ? vec3( 0.1, 0.32, 0.75 ) : hue > 0.76 ? vec3( 0.7, 0.1, 0.12 ) : hue > 0.68 ? vec3( 0.1, 0.5, 0.35 ) : vec3( 1.0, 0.5, 0.17 );
-          c = glass * vLit.z * lit * ( 0.5 + 0.6 * dice( pane + 3.0 ) ) * ( 1.0 - 0.75 * max( seam( way / 0.42, 0.05 ), seam( vAt.y / 0.55, 0.05 ) ) ) * ( 1.0 - 0.8 * seam( vAt.y / 3.3, 0.03 ) ); }
+          c = glass * vLit.z * 1.9 * lit * ( 0.5 + 0.6 * dice( pane + 3.0 ) ) * ( 1.0 - 0.75 * max( seam( way / 0.42, 0.05 ), seam( vAt.y / 0.55, 0.05 ) ) ) * ( 1.0 - 0.8 * seam( vAt.y / 3.3, 0.03 ) ); }
         else if ( vKind == 5 ) c = vec3( 1.0, 0.56, 0.2 ) * vLit.z;
         else if ( vKind == 6 ) c = vec3( 0.02, 0.62, 1.0 ) * vLit.z;
         else if ( vKind == 7 ) c = vec3( 1.0, 0.56, 0.12 ) * ( vAt.x > 1200.0 && vAt.x < 1800.0 ? 0.12 + 0.6 * side * side : 0.5 + 1.1 * side );

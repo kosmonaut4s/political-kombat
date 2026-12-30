@@ -44,7 +44,7 @@ export const NEWS: readonly News[] = [
     places: [
       { id: 'am-steuer', x: 300, z: 283, heading: 1.6, title: 'Am Steuer sitzen', text: 'Ein Auto anhalten, einsteigen und mit V nach innen schauen: Sitzen Hände, Füße und Blick richtig?' },
       { id: 'fernsehturm-neu', x: 2000, z: -60, heading: 2.44, title: 'Fernsehturm, neu gebaut', text: 'Nach oben schauen: Wirken Kugel, Schaft und Lichtringe?' },
-      { id: 'dom-neu', x: 1440, z: 60, heading: 2.07, title: 'Kuppeln am Dom', text: 'Sitzen alle fünf Kuppeln richtig auf dem Haus?' },
+      { id: 'dom-neu', x: 1440, z: 60, heading: 2.07, title: 'Der Dom im Licht', text: 'Ist das Kupferdach rundum geschlossen, und gefällt Dir das warme Licht an Mauern, Kuppeln und Fenstern?' },
       { id: 'tiergarten-wald', x: -503, z: 460, heading: 0.6, title: 'Wald im Tiergarten', text: 'Bäume, Rinde, Büsche und Gras aus der Nähe: Sieht irgendwo ein Baum aus wie sein Nachbar?' },
       { id: 'tiergarten-wiese', x: -330, z: 420, heading: 2.2, title: 'Große Wiese', text: 'Durch das Gras laufen: Weichen die Halme aus, und läuft der Wind als Welle darüber?' },
       { id: 'linden-kuebel', x: 47, z: 265, heading: -2.4, title: 'Pflanzkübel Unter den Linden', text: 'Linden, Kübel und Hecken: Steht etwas im Weg oder schwebt?' },
