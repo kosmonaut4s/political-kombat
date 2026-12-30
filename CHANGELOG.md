@@ -2,6 +2,8 @@
 
 ## 0.18.0 – in Arbeit
 
+* **Jedes Auto fahren:** Unter ein Auto stellen, E drücken, einsteigen. Alle zehn Arten fahren sich anders, vom Rennwagen bis zum Linienbus, und bleiben für alle dort stehen, wo Du sie abstellst
+* **Neue Fahrphysik:** Gas, Bremse, Rückwärtsgang, Handbremse zum Driften und Turbo mit Umschalt. Dazu Leuchtspuren, Funken, Gischt, fliegende Formulare, Tacho, Dreck, Kratzer, Regentropfen und Aufkleber
 * **Berlin wird größer:** Die Stadt reicht jetzt bis zum Alexanderplatz mit Fernsehturm, Rotem Rathaus und Nikolaiviertel und im Süden über den Checkpoint Charlie und den Landwehrkanal bis nach Kreuzberg, zum Halleschen Tor und zum Oranienplatz. Anhalter Bahnhof, Jüdisches Museum und die Kirchen bleiben ruhig. Karte, Minikarte, Verkehr und Flugbahnen sind mitgewachsen
 * **Zwölf neue Läden:** Eisdiele, Friseur, Apotheke, Uhren, Haifischbecken, Robotertiere, Lampen, Musik, Pfandhaus, Reisebüro, Fitness und Stempel
 * **Aufträge auf der Straße:** Passanten und Roboter bitten um Hilfe: Eilpost auf Zeit, Amtsrallye durch sieben Tore, acht Unterschriften und das Fundbüro, bei dem nur warm oder kalt hilft. Jeder Auftrag bringt 30 Credits

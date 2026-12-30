@@ -48,12 +48,14 @@ export class Traffic {
   private tick = 0;
   /** seconds since the last step, for a picture between two of them */
   rest = 0;
+  /** 1 for those that somebody has taken: they go on in the plan of the traffic, which is the same for everybody, but nobody sees them */
+  readonly gone: Uint8Array;
   private now = 0;
 
   /** Without `full` the cars come one by one with `enter`: all of them at once take longer than a picture may. */
   constructor(readonly roads: Roads, readonly count: number, seed = 7, full = true) {
     const { tracks, nodes } = roads, f = () => new Float32Array(count), i = () => new Int32Array(count).fill(-1);
-    this.rng = new Rng(seed); this.kind = new Uint8Array(count); this.seed = f(); this.speed = f(); this.track = i(); this.at = f(); this.go = i(); this.from = i(); this.claim = i(); this.wait = f();
+    this.rng = new Rng(seed); this.gone = new Uint8Array(count); this.kind = new Uint8Array(count); this.seed = f(); this.speed = f(); this.track = i(); this.at = f(); this.go = i(); this.from = i(); this.claim = i(); this.wait = f();
     this.long = f(); this.brake = f(); this.seen = new Uint32Array(count); this.yaw = f(); this.bank = f(); this.pitch = f(); this.high = f(); this.push = f(); this.shown = new Float64Array(count).fill(-9);
     this.on = tracks.map(() => []); this.left = new Int32Array(tracks.length).fill(-1); this.busy = new Uint8Array(tracks.length); this.due = new Float32Array(tracks.length); this.first = new Int32Array(nodes.length).fill(-1); this.lit = new Uint8Array(nodes.length);
     this.lanes = tracks.flatMap((t, k) => (t.node < 0 ? [k] : [])); let sum = 0;
@@ -184,7 +186,7 @@ export class Traffic {
     out[0] = t.p[o] + (t.p[o + 2] - t.p[o]) * a; out[1] = t.p[o + 1] + (t.p[o + 3] - t.p[o + 1]) * a;
   }
   /** About where a car is, for a first look. */
-  spot(c: number, out: [number, number]): boolean { if (this.track[c] < 0) return false; this.place(c, 0, out); return true; }
+  spot(c: number, out: [number, number]): boolean { if (this.track[c] < 0 || this.gone[c]) return false; this.place(c, 0, out); return true; }
 
   private readonly a: [number, number] = [0, 0]; private readonly b: [number, number] = [0, 0];
   /** How a car lies in the air. `ground` is the height of the road; `dt` the time since the last picture. */

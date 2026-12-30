@@ -6,7 +6,7 @@ import { KIND } from './CarsTraffic';
 /** What a face is made of: the shader paints lamps, seams, windows and strips of light onto it. */
 export const PART = { paint: 0, glass: 1, front: 2, tail: 3, sill: 4, under: 5, jet: 6, window: 7, flag: 8, beacon: 9, tube: 10, taxi: 11, dark: 12, /** the picture of a model */ skin: 13, lamp: 14, rear: 15 } as const;
 /** Pictures on the sheet that is drawn in CarsLook, none is 0. */
-export const CELL = { none: 0, parcel: 1, line: 2, office: 3, taxi: 4, flag: 5, detour: 6, horn: 7, seat: 8, plate: 9, /** on the tram and the boats */ tram: 10, boat: 11, duck: 12, sweep: 13, promise: 14, wait: 15 } as const;
+export const CELL = { none: 0, parcel: 1, line: 2, office: 3, taxi: 4, flag: 5, detour: 6, horn: 7, seat: 8, plate: 9, /** on the tram and the boats */ tram: 10, boat: 11, duck: 12, sweep: 13, promise: 14, wait: 15, /** stickers */ duty: 16, taxed: 17, rule: 18 } as const;
 /** Where a car has its lamps: metres from its middle, from its floor and to the sides, in front and behind. */
 export const LAMPS: readonly (readonly [front: number, y: number, x: number, tail: number, y: number, x: number])[] = [
   [1.8, 0.62, 0.72, -1.8, 0.62, 0.78], [2.2, 0.5, 0.42, -2.25, 0.62, 0.55], [2.1, 0.42, 0.34, -2.1, 0.98, 0.5], [2.5, 0.82, 0.82, -2.6, 0.62, 0.92], [3.05, 0.5, 0.42, -3.1, 0.62, 0.55], [2.2, 0.5, 0.8, -2.35, 0.72, 0.8], [5.1, 0.9, 1, -5.2, 0.7, 1.12],

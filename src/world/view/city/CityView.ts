@@ -19,6 +19,7 @@ import { Life } from './Life';
 import { Media } from './Media';
 import { People } from './People';
 import { Props } from './Props';
+import { RideFx } from './RideFx';
 import { Rides } from './Rides';
 import { type Frame, GlowMap, type Layer, type Shared } from './shared';
 import { Show } from './Show';
@@ -54,6 +55,7 @@ export class CityView implements View {
   readonly life: Life;
   readonly cars: Cars;
   readonly rides: Rides;
+  readonly fx: RideFx;
   readonly props: Props;
   private marked = 0;
 
@@ -68,7 +70,7 @@ export class CityView implements View {
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, q: gr.quality, reflection: null };
     this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Landmarks(this.shared), new Hochbahn(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
+    this.layers = [this.glow, new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Landmarks(this.shared), new Hochbahn(this.shared), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 

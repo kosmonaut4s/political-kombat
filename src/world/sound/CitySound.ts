@@ -4,7 +4,8 @@ import { type Cut, whole } from '@/game/audio/Stock';
 import type { Chunk } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import { CAST } from '../people/cast';
-import { type Cab, DRIVE, type Ride } from '../play/seat';
+import { DRIVES } from '../play/drive';
+import { type Cab, isCar, type KerbRide, type Ride } from '../play/seat';
 import { type Body, near, Surroundings } from './Surroundings';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
@@ -66,7 +67,7 @@ export interface CitySoundOptions {
   /** the flying taxis, the own one first */
   cabs?(): readonly Cab[];
   /** what the player rides, and how fast */
-  ride?(): { kind: Ride; speed: number } | null;
+  ride?(): { kind: Ride; speed: number; /** the turbo */ burn?: boolean; /** metres a second sideways */ slide?: number } | null;
   /** the little helpers that can be seen */
   robots?(): readonly Body[];
   /** Trams and boats. Without it there are none. */
@@ -153,9 +154,11 @@ export class CitySound {
     if (r?.kind !== this.riding) { this.riding = r?.kind ?? null; this.speed = 0; this.starting = 0.8; if (r) this.cut(desk, 'brake'); }
     if (!r) return;
     if (this.starting > 0 && this.shot(desk, 'start', { gain: busy * 0.5, rate: r.kind === 'moto' ? 0.75 : 1.1, first: true })) this.starting = 0;
-    const k = Math.min(1, Math.max(0, r.speed / DRIVE[r.kind].fast)), before = this.speed / DRIVE[r.kind].fast, push = (r.speed - this.speed) / s; this.speed = r.speed;
+    const k = Math.min(1, Math.max(0, r.speed / DRIVES[r.kind].turbo)), before = this.speed / DRIVES[r.kind].turbo, push = (r.speed - this.speed) / s; this.speed = r.speed;
     // it flies like a taxi, only smaller
-    const hover = r.kind === 'hover'; this.want(hover ? 'taxi' : r.kind as Exclude<Ride, 'hover'>, busy * (0.35 + 0.4 * k + (push > 1 ? 0.15 : 0)), undefined, (hover ? 0.8 : 0.55) + 0.95 * k, true); if (!hover) this.want('tyres', busy * 0.7 * k, undefined, 0.8 + 0.4 * k, true);
+    const hover = r.kind === 'hover' || isCar(r.kind), deep = r.kind === 'car-bus' ? 0.45 : r.kind === 'car-racer' ? 0.95 : r.kind === 'car-retro' ? 1.05 : isCar(r.kind) && DRIVES[r.kind].high > 2 ? 0.55 : hover ? 0.75 : 0.55; this.want(hover ? 'taxi' : r.kind as Exclude<KerbRide, 'hover'>, busy * (0.35 + 0.4 * k + (push > 1 ? 0.15 : 0) + (r.burn ? 0.2 : 0)), undefined, deep + 0.95 * k + (r.burn ? 0.25 : 0), true);
+    if ((r.slide ?? 0) > 3 && this.brakes <= 0 && this.shot(desk, 'brake', { gain: busy * Math.min(0.6, (r.slide ?? 0) * 0.07), rate: between(0.8, 0.95) })) this.brakes = 0.9;
+    if (!hover) this.want('tyres', busy * 0.7 * k, undefined, 0.8 + 0.4 * k, true);
     if (push < -HARD && before > 0.12 && this.brakes <= 0 && this.shot(desk, 'brake', { gain: busy * (0.25 + 0.4 * before), rate: between(0.95, 1.06) })) this.brakes = 1.6;
   }
 

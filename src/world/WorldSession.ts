@@ -16,7 +16,7 @@ import { WorldCamera } from './camera/WorldCamera';
 import { chunkOf, keyOf, type Solid, type Thing } from './core/chunk';
 import { fly, land, standing } from './core/fly';
 import { Ground } from './core/Ground';
-import { createMover, floor, type Mover, SPEED, STEP_SECONDS } from './core/mover';
+import { createMover, floor, type Mover, STEP_SECONDS } from './core/mover';
 import { Trace } from './core/Trace';
 import { STATIONS, trainsNear } from './city/hochbahn';
 import { type Command, WorldInput } from './input/WorldInput';
@@ -30,8 +30,11 @@ import type { Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
-import { type Cab, DRIVE, type Lent, type Moved, type Moving, type Place, type Ride, type Seat, steer } from './play/seat';
+import { Bearing, carried, drive, DRIVES, fits, type Motion, still } from './play/drive';
+import { type Cab, type CarRide, type Driven, isCar, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride, type Seat } from './play/seat';
 
+/** A car that can be taken; `flies`: it is still on its way above the streets. */
+export interface Offer extends Driven { flies: boolean }
 /** The picture of a world: the one of the city, or the plain one of the test area. */
 /** What the sound calls the tram and the boats. */
 const HULLS: Readonly<Record<'tram' | 'taxi' | 'police', Vehicle['kind']>> = { tram: 'tram', taxi: 'watertaxi', police: 'policeboat' };
@@ -49,11 +52,13 @@ export interface View extends Keeper {
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
-  readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[] };
+  readonly cars?: { readonly traffic: Fleet | null; /** the taxis of the other players */ cabs: readonly Cab[]; /** cars that somebody can take, see Cars */ readonly taken: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void }; nearest(x: number, z: number, reach: number): Offer | null; pace(car: number): number; take(o: Offer): boolean; lead(at: Partial<Driven>): void; leave(stay: boolean): void; lend(kind: CarRide, car: number): Lent; solids(x: number, z: number): readonly Solid[] };
+  /** what comes off everything that is driven */
+  readonly fx?: { ride(id: string | number, kind: Ride, x: number, y: number, z: number, heading: number, b: Bearing, dt: number, grounded: boolean): void; crash(x: number, y: number, z: number, nx: number, nz: number, power: number, ground: number): void; land(x: number, y: number, z: number, wide: number, power: number): void };
   /** tram and boats: what of them is in somebody's way there, and those that are near, the nearest first, for the ear */
   readonly rides?: { solids(time: number, x: number, z: number): readonly Solid[]; readonly near: readonly { kind: 'tram' | 'taxi' | 'police'; x: number; y: number; z: number; speed: number }[] };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
-  readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: Ride, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
+  readonly props?: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (KerbRide | 'bench' | 'vending')[], x: number, z: number, reach: number): { kind: KerbRide | 'bench' | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: KerbRide, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
   /** others are here as well, and the time is the same for all of them */
   together?: boolean;
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
@@ -107,6 +112,12 @@ const RIDE = 6.5;
  * Runs the open world: walking in fixed steps of a sixtieth of a second, the figure, the camera and the pieces of the world around it. It has a
  * loop of its own like the fight, and like that it draws with the one renderer of the app, never at the same time as somebody else.
  */
+/** What the player drives: how it moves, how it looks, which car it is, and for as long as it still comes down to them from where and since when. */
+interface Wheel { kind: Ride; q: Motion; b: Bearing; car: number; comes: { t: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; at: { x: number; y: number; z: number } } | null }
+/** Metres from which a car above the street hears somebody who wants to stop it; seconds in which it comes down, and in which somebody gets into one that stands. */
+export const HAILS = 9; /** and for a moment after that from further away: the fast ones are gone in no time */ const HEARS = 20, COMES = 1.05, GETS_IN = 0.3;
+/** Seconds in which a jump is not lost that comes a little too early, or a little too late after an edge. */
+const EARLY = 0.13, LATE = 0.1;
 export class WorldSession {
   readonly ground = new Ground();
   readonly camera = new WorldCamera();
@@ -134,7 +145,8 @@ export class WorldSession {
   private walker!: Walker;
   private readonly trace: Trace;
   /** what the player sits on, and how fast that goes */
-  private seat: { kind: Seat; speed: number } | null = null;
+  private seat: { kind: Seat } | null = null;
+  private wheel: Wheel | null = null;
   /** seconds on a bench since the last rest that has counted */
   private rested = 0;
   /** called for every few seconds on a bench */
@@ -165,7 +177,7 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading;
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { seat } = this; return seat && seat.kind !== 'bench' ? { kind: seat.kind, speed: seat.speed } : null; } });
+    this.sound = new CitySound({ ground: this.ground, people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel } = this; return wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side) } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.view, this.sound], this.view.sight[gr.quality.id]);
@@ -248,17 +260,42 @@ export class WorldSession {
     if (kind === 'bench') {
       // on the half that is nearer
       const side = ((m.x - x) * Math.cos(turn) - (m.z - z) * Math.sin(turn) < 0 ? -1 : 1) * 0.42; x += Math.cos(turn) * side + Math.sin(turn) * 0.02; z += -Math.sin(turn) * side + Math.cos(turn) * 0.02;
-    } else if (calm(x, z) || !view.props?.take(kind, x, z)) return false;
-    Object.assign(m, { x, y, z, vx: 0, vy: 0, vz: 0, heading: turn, grounded: true }); this.trace.reset(); this.seat = { kind, speed: 0 }; this.rested = 0; this.camera.yaw = turn; return true;
+    } else if (isCar(kind) || calm(x, z) || !view.props?.take(kind, x, z)) return false;
+    this.camera.glide(m.x - x, m.y - y, m.z - z); Object.assign(m, { x, y, z, vx: 0, vy: 0, vz: 0, heading: turn, grounded: true }); this.trace.reset(); this.seat = { kind }; this.wheel = kind === 'bench' ? null : { kind, q: still(), b: new Bearing(kind), car: 0, comes: null }; this.idle = 1; this.rested = 0; this.camera.yaw = turn; return true;
   }
+  private heard = 0;
+  /** The nearest car somebody could get into here, and only where it has room to come down. */
+  hail(): Offer | null {
+    const { x, y, z } = this.mover, { cars } = this.view; if (!cars || this.seat || !this.mover.grounded || calm(x, z)) return null;
+    const o = cars.nearest(x, z, this.clock < this.heard ? HEARS : HAILS), good = o && Math.abs((o.flies ? this.ground.height(o.x, o.z) ?? Infinity : o.y) - y) < 1.6 && (!o.flies || this.place(o)) ? o : null;
+    if (good && Math.hypot(good.x - x, good.z - z) < HAILS) this.heard = this.clock + 1.2; return good;
+  }
+  /** Where it comes down: on the road below it, a little further on when it is fast. */
+  private place(o: Offer): { x: number; y: number; z: number } | null {
+    const s = Math.sin(o.yaw), c = Math.cos(o.yaw), run = Math.min(4, (this.view.cars?.pace(o.car) ?? 0) * 0.45);
+    for (const [l, a] of [[run, 0], [0, 0], [-2.5, 0], [run, 1.5], [run, -1.5]]) { const x = o.x + s * l + c * a, z = o.z + c * l - s * a, y = this.ground.height(x, z); if (y !== null && !calm(x, z) && fits(this.ground, o.kind, x, z, o.yaw)) return { x, y, z }; }
+    return null;
+  }
+  /** Stops a car and gets in. Whoever has driven it so far is glad to get away. */
+  board(o: Offer): boolean {
+    const at = o.flies ? this.place(o) : { x: o.x, y: o.y - DRIVES[o.kind].float, z: o.z }; if (this.seat || !at || !this.view.cars?.take(o)) return false;
+    this.seat = { kind: o.kind }; this.wheel = { kind: o.kind, q: still(), b: new Bearing(o.kind), car: o.car, comes: { t: o.flies ? 0 : COMES - GETS_IN, x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch: o.pitch, bank: o.bank, at } };
+    this.mover.vx = this.mover.vz = 0; this.trace.reset(); return true;
+  }
+  /** what the player drives just now, for the dials: metres a second, the tank of the turbo, whether it drifts */
+  get dials(): { kind: Ride; speed: number; tank: number; burns: boolean; drifts: boolean; car: number } | null { const { wheel: w } = this; return w && !w.comes ? { kind: w.kind, speed: Math.abs(w.q.speed), tank: w.q.tank, burns: w.q.burns, drifts: this.mover.grounded && Math.abs(w.q.side) > 1.6, car: w.car } : null; }
+  /** The player sits inside of something, where nobody sees them. */
+  get inside(): boolean { return !!this.wheel && isCar(this.wheel.kind) && !this.wheel.comes; }
   /** Gets up or off; what was ridden stays there, unless it would stand at a place of silence. */
   rise() {
-    const { seat, mover: m } = this; if (!seat) return;
-    this.seat = null; if (seat.kind !== 'bench') { this.view.props?.leave(!calm(m.x, m.z)); m.vx = m.vz = 0; }
+    const { seat, wheel, mover: m } = this; if (!seat) return;
+    const { x: x0, y: y0, z: z0 } = m; this.seat = this.wheel = null; this.camera.rush = 0;
+    if (wheel && isCar(wheel.kind)) { const { comes } = wheel; if (comes) this.view.cars?.lead({ ...comes.at, y: comes.at.y + DRIVES[wheel.kind].float, pitch: 0, bank: 0 }); this.view.cars?.leave(comes ? !calm(comes.at.x, comes.at.z) : !calm(m.x, m.z)); if (comes) return; m.vx = m.vz = 0; } else if (wheel) { this.view.props?.leave(!calm(m.x, m.z)); m.vx = m.vz = 0; }
     // beside it, where there is room
-    const s = Math.sin(m.heading), c = Math.cos(m.heading), out = seat.kind === 'bench' ? [[s * 0.55, c * 0.55]] : [[c * 0.7, -s * 0.7], [-c * 0.7, s * 0.7]];
-    for (const [dx, dz] of out) { const at = standing(this.ground, m.x + dx, m.z + dz); if (at && Math.hypot(at.x - m.x, at.z - m.z) < 1.2 && Math.abs(at.y - m.y) < 0.6) { Object.assign(m, at); break; } }
-    this.trace.reset();
+    const s = Math.sin(m.heading), c = Math.cos(m.heading), d = wheel && isCar(wheel.kind) ? DRIVES[wheel.kind] : null, w = d ? d.wide + 0.55 : 0.7, l = d ? d.long + d.wide + 0.6 : 0.7, out = seat.kind === 'bench' ? [[s * 0.55, c * 0.55]] : [[c * w, -s * w], [-c * w, s * w], [-s * l, -c * l], [s * l, c * l]];
+    if (d) this.obstacles();
+    for (const [dx, dz] of out) { const at = standing(this.ground, m.x + dx, m.z + dz); if (at && Math.hypot(at.x - m.x, at.z - m.z) < Math.max(w, l) + 0.5 && Math.abs(at.y - m.y) < 0.6) { Object.assign(m, at); break; } }
+    this.camera.glide(x0 - m.x, y0 - m.y, z0 - m.z); this.trace.reset();
   }
   cover(finger: number) { this.input?.cover(finger); }
   climb(up: number, finger: number) { this.input?.climb(up, finger); }
@@ -278,24 +315,51 @@ export class WorldSession {
     const { yaw } = this.camera, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
     const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise();
-    if (this.seat) { this.sits(this.seat, wish); return; }
+    if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
     // nobody climbs stairs in the air: the picture is always where the body is
     if (cheats.fly) { this.trace.reset(); fly(this.mover, { ...wish, up }, this.ground); this.flew = true; return; }
     if (this.flew) { this.flew = false; land(this.mover, this.ground); this.trace.reset(); }
+    // a jump just before the ground or just after an edge counts as well
+    const { mover: m } = this; this.early = jump ? EARLY : this.early - STEP_SECONDS; this.late = m.grounded ? LATE : this.late - STEP_SECONDS;
+    if (this.early > 0 && !wish.jump && m.grounded) wish.jump = true; if (wish.jump && !m.grounded && this.late > 0 && m.vy <= 0) m.grounded = true; if (wish.jump && m.grounded) this.early = this.late = 0;
     this.trace.step(wish, this.ground); this.hurries = run && Math.hypot(right, ahead) > 0.01;
   }
 
-  private sits(seat: { kind: Seat; speed: number }, want: { x: number; z: number; run: boolean; jump: boolean }) {
+  private early = 0; private late = 0;
+  private sits(seat: { kind: Seat }, want: { x: number; z: number; run: boolean; jump: boolean }, hands: { right: number; ahead: number; up: number; run: boolean }) {
     const { mover: m, ground } = this;
     if (seat.kind === 'bench') {
       if (want.jump || Math.hypot(want.x, want.z) > 0.3) { this.rise(); return; }
       if ((this.rested += STEP_SECONDS) > 6) { this.rested = 0; this.onRest?.(); }
       this.trace.reset(); return;
     }
+    const w = this.wheel!, { comes } = w; if (comes) { this.trace.reset(); return; }
     if (calm(m.x, m.z)) { this.rise(); this.onQuiet?.(); return; }
-    const { fast } = DRIVE[seat.kind], next = steer(seat.kind, seat.speed, m.heading, Math.hypot(m.vx, m.vz), want, STEP_SECONDS), k = next.speed / fast;
-    seat.speed = next.speed; this.trace.step({ x: Math.sin(next.heading) * k, z: Math.cos(next.heading) * k, run: true, jump: false, speed: fast / SPEED.run }, ground); this.hurries = false;
+    const { q, kind } = w, d = DRIVES[kind], vx = m.vx, vz = m.vz, steers = Math.abs(hands.right) > 0.08 ? hands.right : 0;
+    this.trace.by((at) => drive(kind, at, q, { gas: hands.ahead, right: steers, hand: hands.up > 0.5, turbo: hands.run }, ground), ground); this.hurries = false;
+    if (q.hit > 2.5) {
+      const nx = m.vx - vx, nz = m.vz - vz, l = Math.hypot(nx, nz) || 1, r = d.long + d.wide * 0.5; this.camera.shake = Math.min(1.6, this.camera.shake + q.hit * 0.1);
+      this.view.fx?.crash(m.x - (nx / l) * r, m.y + d.float + 0.5, m.z - (nz / l) * r, nx / l, nz / l, q.hit, m.y); if (this.bumped <= 0) { this.bumped = 0.25; audio.play(q.hit > 9 ? 'hitHeavy' : 'land', { gain: Math.min(1, 0.25 + q.hit * 0.05) }); }
+    }
+    if (q.down > 1.5) { this.view.fx?.land(m.x, m.y, m.z, d.wide, q.down); this.camera.shake = Math.min(1.2, this.camera.shake + q.down * 0.08); if (q.down > 3) audio.play('land', { gain: Math.min(1, q.down * 0.12) }); }
+    this.bumped -= STEP_SECONDS;
+    // whoever is in the way hears it coming and jumps aside: nobody gets hurt
+    if ((this.honks -= STEP_SECONDS) <= 0 && Math.abs(q.speed) > 3.5) {
+      this.honks = 0.15; const crowd = this.view.people?.crowd, s = Math.sin(m.heading) * Math.sign(q.speed), c = Math.cos(m.heading) * Math.sign(q.speed), far = d.long + 2 + Math.abs(q.speed) * 0.75;
+      if (crowd) for (const p of crowd.people) { const dx = p.x - m.x, dz = p.z - m.z, l = dx * s + dz * c; if (l > -d.long && l < far && Math.abs(dx * c - dz * s) < d.wide + 0.9) crowd.startle(p, m.x, m.z); }
+    }
   }
+  private bumped = 0; private honks = 0;
+  /** A car comes down to the player, who then sits in it. */
+  private comes(dt: number) {
+    const { wheel: w, mover: m, view } = this, a = w?.comes; if (!w || !a) return;
+    a.t += dt; const k = Math.min(1, a.t / COMES), e = 1 - (1 - k) ** 3, { float } = DRIVES[w.kind], high = a.at.y + float, mix = (p: number, q: number) => p + (q - p) * e;
+    view.cars?.lead({ x: mix(a.x, a.at.x), z: mix(a.z, a.at.z), y: mix(a.y, high), yaw: a.yaw, pitch: a.pitch * (1 - e) + Math.sin(k * Math.PI) * 0.09, bank: a.bank * (1 - e), brake: 1 });
+    if (k < 1) return;
+    w.comes = null; this.camera.glide(m.x - a.at.x, m.y - a.at.y, m.z - a.at.z); Object.assign(m, a.at, { vx: 0, vy: 0, vz: 0, heading: a.yaw, grounded: true }); this.trace.reset(); this.idle = 1; view.fx?.land(m.x, m.y, m.z, 1, 4);
+  }
+  /** Everything that moves or has been left somewhere, for whoever could run into it. */
+  private obstacles() { const { x, z } = this.mover; this.ground.moving = [...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? [])]; }
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
@@ -316,7 +380,7 @@ export class WorldSession {
     if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
-    this.ground.moving = this.view.rides?.solids(this.day, this.mover.x, this.mover.z) ?? [];
+    this.obstacles(); this.comes(dt);
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
@@ -329,12 +393,15 @@ export class WorldSession {
   private get cab(): Taxi | undefined { return this.view.life?.taxi; }
   /** The taxi before the camera. That one looks where the ride goes, unless somebody looks around. */
   private follow(dt: number, turned: boolean) {
-    const { cab, camera, mover, seat } = this;
-    if (seat && seat.kind !== 'bench') {
-      camera.away = DRIVE[seat.kind].away; this.idle = turned ? 0 : this.idle + dt;
-      if (this.idle > 0.8 && seat.speed > 1) { const by = mover.heading - camera.yaw; camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * (1 - Math.exp(-dt * 1.6)), 0); }
+    const { cab, camera, mover, wheel } = this;
+    if (wheel) {
+      const d = DRIVES[wheel.kind], { q } = wheel, fast = Math.abs(q.speed); if (!wheel.comes) camera.away = d.away; this.idle = turned ? 0 : this.idle + dt;
+      camera.rush = wheel.comes ? 0 : Math.max(0, fast - 5) / Math.max(12, d.top);
+      // behind it again after a look around, a little ahead into the bend, and the way it slides
+      if (this.idle > 0.8 && fast > 0.8 && !wheel.comes) { const back = q.speed < -0.8 ? Math.PI : 0, by = mover.heading + back - q.turn * 0.16 - Math.atan2(q.side, Math.max(4, fast)) * 0.5 - camera.yaw, k = 1 - Math.exp(-dt * (2.2 + Math.min(3, fast * 0.14))); camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, (-0.16 - (isCar(wheel.kind) ? 0.05 : 0) - camera.pitch) * k * 0.35); }
       return;
     }
+    camera.rush = 0;
     if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
     const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0;
@@ -364,8 +431,10 @@ export class WorldSession {
     if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);
     if (this.watch && (speed > 0.5 || !m.grounded || !this.watch(camera.lens))) this.watch = null;
     if (this.mime && ((this.mime.t += dt) > this.mime.seconds || speed > 0.25 || !m.grounded || this.seat || this.brawl?.active)) this.mime = null;
-    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed, rise: m.vy, grounded: m.grounded, hurry: this.hurries }, camera.body && !this.aboard, this.seat ? { clip: this.seat.kind, frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
-    if (this.seat && this.seat.kind !== 'bench') this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o));
+    const w = this.wheel, on = w && !w.comes ? w : null; on?.b.update(dt, { x, z, heading }, ground);
+    walker.update(dt, this.time, { x, y: shown, z, floor: below, heading, speed: on ? speed : this.seat ? 0 : speed, rise: m.vy, grounded: m.grounded || !!on, hurry: this.hurries, ...(on && { lean: on.b }) }, camera.body && !this.aboard && !this.inside, on && !isCar(on.kind) ? { clip: on.kind, frame: 10 + on.b.wheel * 10 } : this.seat?.kind === 'bench' ? { clip: 'bench', frame: 0 } : this.brawl?.act(speed < 0.25) ?? this.gesture, !!this.seat || !!this.mime || undefined);
+    if (on && isCar(on.kind)) this.view.cars?.lead({ x, y: shown + DRIVES[on.kind].float + Math.sin(this.clock * 2.3) * 0.02, z, yaw: heading, ...carried(on.b) }); else if (on) this.view.props?.lead(x, shown, z, walker.turn, (o) => walker.carry(o), on.b);
+    if (on) this.view.fx?.ride('me', on.kind, x, shown, z, heading, on.b, dt, m.grounded);
     this.steps.hear(walker.view);
     for (const e of this.extras) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);

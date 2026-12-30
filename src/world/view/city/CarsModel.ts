@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, type Mesh, TorusGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Float32BufferAttribute, type Mesh, TorusGeometry } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { assetUrl } from '@/services/assetUrl';
@@ -58,16 +58,24 @@ const NEON: Readonly<Record<Kerb, { rings: readonly (readonly [z: number, y: num
   bike: { rings: [[0.515, 0.36, 0.3], [-0.515, 0.36, 0.3]], strips: [], glow: GLOWS.magenta },
   scooter: { rings: [], strips: [[0.075, 0.13, -0.05, 0.56]], glow: GLOWS.magenta },
 };
+/** Metres in front of the middle from which on everything turns with the bars. */
+const BARS: Readonly<Record<Kerb, number>> = { hover: 0.36, moto: 0.36, bike: 0.12, scooter: 0.2 };
 /** What stands at the kerb, with rings and strips of neon. */
 export async function kerbside(name: Kerb): Promise<BufferGeometry> {
-  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow, flat = [] } = NEON[name], parts = [g];
-  for (const [z, y, r] of flat) parts.push(part(new TorusGeometry(r, 0.014, 5, 32).rotateX(Math.PI / 2).translate(0, y, z), DARK, glow));
+  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow, flat = [] } = NEON[name], parts = [g], turning = new Set<BufferGeometry>(), wheel = (p: BufferGeometry) => { turning.add(p); return p; };
+  for (const [z, y, r] of flat) parts.push(wheel(part(new TorusGeometry(r, 0.014, 5, 32).rotateX(Math.PI / 2).translate(0, y, z), DARK, GLOWS.wheel)));
   if (name === 'hover') parts.push(part(new BoxGeometry(0.075, 0.03, 0.05).translate(0, 0.69, 1.285), DARK, GLOWS.white));
   for (const x of [-1, 1]) {
-    for (const [z, y, r] of rings) parts.push(part(new TorusGeometry(r, 0.011, 5, 28).rotateY(Math.PI / 2).translate(x * (name === 'bike' ? 0.022 : Math.max(...[[r, 0], [-r, 0], [0, r]].map(([a, b]) => reach('side', z + a, y + b))) + 0.008), y, z), DARK, glow));
+    for (const [z, y, r] of rings) parts.push(wheel(part(new TorusGeometry(r, 0.011, 5, 28).rotateY(Math.PI / 2).translate(x * (name === 'bike' ? 0.022 : Math.max(...[[r, 0], [-r, 0], [0, r]].map(([a, b]) => reach('side', z + a, y + b))) + 0.008), y, z), DARK, GLOWS.wheel)));
     for (const [w, y, z, l] of strips) parts.push(part(new BoxGeometry(0.014, 0.018, l).translate(x * (w || reach('side', z, y) + 0.008), y, z), DARK, glow));
   }
-  // boxes and rings bring places for a picture along
-  for (const p of parts) p.deleteAttribute('uv');
+  const from = BARS[name], hue = name === 'moto' ? 1 : 2;
+  for (const p of parts) {
+    // boxes and rings bring places for a picture along: around a ring it says how far one has gone
+    const at = p.getAttribute('position'), n = at.count, steer = new Float32Array(n * 3);
+    if (!turning.has(p)) p.setAttribute('uv', new Float32BufferAttribute(new Float32Array(n * 2), 2));
+    for (let i = 0; i < n; i++) { const k = Math.min(1, Math.max(0, (at.getZ(i) - from) / 0.16)); steer.set([k * k * (3 - 2 * k), from, hue], i * 3); }
+    p.setAttribute('aSteer', new Float32BufferAttribute(steer, 3));
+  }
   const whole = mergeGeometries(parts); for (const p of parts) p.dispose(); return whole;
 }

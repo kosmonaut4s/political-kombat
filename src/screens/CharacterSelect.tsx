@@ -225,4 +225,4 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
     </div>
   );
 }
-function Spinner({ right = false }: { right?: boolean }) { const t = useT(); return <div className={`label blink mb-2 text-[0.9rem] text-mute ${right ? 'text-right' : ''}`}>{t('Wird aufgerufen …')}</div>; }
+function Spinner({ right = false }: { right?: boolean }) { const t = useT(); return <div className={`label blink mb-2 text-[0.9rem] low:hidden text-mute ${right ? 'text-right' : ''}`}>{t('Wird aufgerufen …')}</div>; }

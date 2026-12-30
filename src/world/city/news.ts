@@ -16,9 +16,12 @@ export const NEWS: readonly News[] = [
       'Straßenbahn, Wassertaxis und Polizeiboote: Am Alexanderplatz fährt die Ringbahn, auf der Spree und den Kanälen sind Boote unterwegs.',
       'Hochbahn: Über Kreuzberg fährt jetzt die Linie U0. Am Schild einsteigen, über den Kanal fahren und am nächsten Halt wieder raus.',
       'Neue Fahrzeuge: Die Kehrmaschine kehrt alles unter den Teppich, der Wahlkampfwagen verspricht alles, der Retro-Kleinwagen hatte zwölf Jahre Lieferzeit. Am Straßenrand steht jetzt ein Schwebebike zum Mitnehmen.',
+      'Jedes Auto fahren: Unter ein Auto stellen, E drücken, einsteigen. Alle zehn Arten fahren sich anders, vom Rennwagen bis zum Linienbus, und bleiben für alle dort stehen, wo Du sie abstellst.',
+      'Neue Fahrphysik: Gas, Bremse, Rückwärtsgang, Handbremse zum Driften und Turbo mit Umschalt. Dazu Leuchtspuren, Funken, Gischt, fliegende Formulare, Tacho, Dreck, Kratzer, Regentropfen und Aufkleber.',
       'Neue Töne: Stadtbrummen, Wind, Regen, Spree und S-Bahn, eigene Motoren für jedes Fahrzeug und neue Stimmen für alle Figuren.',
     ],
     places: [
+      { id: 'fahren', x: 300, z: 283, heading: 1.6, title: 'Auto anhalten', text: 'Unter ein fliegendes Auto stellen und E drücken. Fahren, driften, Turbo zünden: Wie fühlt es sich an?' },
       { id: 'fernsehturm', x: 1985, z: -60, heading: 2.35, title: 'Fernsehturm', text: 'Steht jetzt wirklich da. Hinlaufen und nach oben sehen.' },
       { id: 'rathaus', x: 1950, z: 40, heading: 0.75, title: 'Rotes Rathaus', text: 'Neues Viertel: Fassade, Platz davor und Licht ansehen.' },
       { id: 'alexanderplatz', x: 2325, z: -300, heading: -2.2, title: 'Alexanderplatz', text: 'Neues Viertel: Passen Platz, Häuser und Verkehr?' },

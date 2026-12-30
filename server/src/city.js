@@ -46,7 +46,7 @@ export class City {
     const me = this.all.get(playerId), ridden = [...this.kerb.values()].find((k) => k.by === playerId);
     if (!me) return false;
     if (take) {
-      const key = take.join(), known = this.kerb.get(key), at = known?.at ?? [take[1], 0, take[2]];
+      const key = take.join(), known = this.kerb.get(key), at = known?.at ?? (take[0] < 10 ? [take[1], 0, take[2]] : me.at); // a car comes down to whoever stops it
       if (ridden || known?.by || !me.at || Math.hypot(me.at[0] - at[0], me.at[2] - at[2]) > TAKE_REACH) return false;
       this.kerb.delete(key); this.kerb.set(key, { home: take, at: null, by: playerId });
       if (this.kerb.size > MAX_KERB) { const old = [...this.kerb].find(([, k]) => !k.by); if (old) this.kerb.delete(old[0]); }

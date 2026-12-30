@@ -6,6 +6,7 @@ import { CELL, LAMPS, PART } from './CarsShape';
 import { KIND } from './CarsTraffic';
 import { RIDE } from './RidesPlan';
 
+import { WEAR_GLSL } from './PropsFurniture';
 import { DUSK_GLSL, fog } from './PropsTrees';
 import { GLOW_GLSL, type Shared } from './shared';
 import { lettersReady } from './SignsArt';
@@ -37,7 +38,7 @@ float reliefAt( vec2 p ) {
 const W = 1024, H = 640, SHEET: readonly (readonly [cell: number, x: number, y: number, w: number, h: number, power: number])[] = [
   [CELL.parcel, 0, 0, 720, 128, 1.15], [CELL.line, 0, 132, 900, 86, 2.1], [CELL.office, 0, 222, 560, 78, 0.95], [CELL.taxi, 724, 0, 300, 84, 1.7], [CELL.flag, 724, 304, 220, 134, 0.5], [CELL.detour, 0, 304, 620, 70, 1], [CELL.horn, 0, 378, 520, 84, 1], [CELL.seat, 0, 466, 720, 46, 1.35], [CELL.plate, 564, 222, 240, 60, 0.7],
   [CELL.tram, 724, 440, 300, 72, 1.8], [CELL.boat, 808, 222, 216, 60, 1.5], [CELL.duck, 724, 88, 300, 40, 1.1],
-  [CELL.sweep, 0, 516, 620, 60, 1.3], [CELL.promise, 0, 578, 620, 60, 1.7], [CELL.wait, 624, 516, 400, 50, 1],
+  [CELL.sweep, 0, 516, 620, 60, 1.3], [CELL.promise, 0, 578, 620, 60, 1.7], [CELL.wait, 624, 516, 400, 50, 1], [CELL.duty, 624, 570, 196, 68, 0.12], [CELL.taxed, 824, 570, 200, 68, 0.12], [CELL.rule, 524, 380, 196, 80, 0.12],
 ];
 function letters(c: CanvasRenderingContext2D) {
   const put = (cell: number, text: string, colour: string, back?: string, pad = 0.12) => {
@@ -54,6 +55,7 @@ function letters(c: CanvasRenderingContext2D) {
   put(CELL.seat, 'HINTEN IST NOCH PLATZ. VORNE AUCH NICHT.', '#ffffff', '#c2145c', 0.06); put(CELL.plate, 'B – ALD', '#10131a', '#e9edf2', 0.2);
   put(CELL.tram, 'RING – OHNE ENDE', '#ffae2b', '#120a04', 0.06); put(CELL.boat, 'WASSERTAXI', '#170f00', '#ffc21f', 0.08); put(CELL.duck, 'ENTENPOLIZEI', '#d9f1ff', '#0c2f6b', 0.2);
   put(CELL.sweep, 'KEHRT ALLES UNTER DEN TEPPICH', '#ffe9c9', '#2a0f02', 0.05); put(CELL.promise, 'WIR VERSPRECHEN ALLES', '#ffffff', '#b3123f', 0.06); put(CELL.wait, 'LIEFERZEIT: 12 JAHRE', '#fff3d0', '#1b1a16', 0.08);
+  put(CELL.duty, 'DIENSTFAHRT', '#f4f1e6', '#7a1026', 0.14); put(CELL.taxed, 'STEUERFINANZIERT', '#15171c', '#e8c33a', 0.1); put(CELL.rule, 'BITTE NICHT REGIEREN', '#10131a', '#dfe7ea', 0.1);
   // the flag of nowhere: the coat of arms is still being discussed
   const [, x, y, w, h] = SHEET.find((s) => s[0] === CELL.flag)!, m = x + w / 2;
   c.fillStyle = '#1646d8'; c.fillRect(x, y, w, h); c.strokeStyle = c.fillStyle = '#f2f6ff'; c.lineWidth = 5; c.setLineDash([11, 7]);
@@ -103,7 +105,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL}
+      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL}
       uniform sampler2D uSheet, uBody; uniform vec4 uCell[ ${CELLS_OF} ]; uniform float uPower[ ${CELLS_OF} ], uTime, uCalm, fogDensity; uniform vec3 uHaze;
       varying vec3 vPos, vN, vAt, vTo; varying vec4 vInfo; flat varying vec4 vPaint, vNeon; flat varying vec2 vLife; flat varying float vTurn; flat varying vec3 vBeam;
       float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -130,7 +132,7 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
         float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
         float part = floor( vInfo.x + 0.5 ), far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );
-        float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 );
+        float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 ); float skin = 0.0, pane0 = 0.0;
         // what glows below throws some of its light up the sides
         dull += neon * 0.5 * exp( - max( 0.0, vPos.y - 0.1 ) * 5.0 ) * ( 0.6 - 0.4 * n.y );
         if ( part == PAINT ) {
@@ -141,13 +143,13 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
           if ( vPaint.w > 5.5 ) seam = max( line( fract( vPos.z / 1.9 ) - 0.5, 0.006 ), line( vPos.y - 0.93, 0.02 ) );
           #endif
           float edge = 0.045 + 0.95 * rim; vec3 m = around( r, high );
-          float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
+          skin = 1.0; float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
           c = dull * paint * ( 1.0 - 0.75 * seam ) + m * ( edge + 0.09 ) * ( 1.0 - 0.6 * seam ) + vec3( 0.5, 0.62, 1.0 ) * moon * 0.9;
         } else if ( part == SKIN ) {
           // half see-through on the sheet is paint, which every car has in a colour of its own
           vec4 t = texture2D( uBody, vInfo.zw ); float m = clamp( ( 1.0 - t.a ) * 2.0, 0.0, 1.0 ), most = max( t.r, max( t.g, t.b ) ), low = smoothstep( 0.1, 0.55, vPos.y );
           // white tin turns into dark metal: the light is to come from the neon
-          vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = ( 1.0 - m ) * ( 1.0 - smoothstep( 0.03, 0.12, most ) ) * smoothstep( 0.5, 0.8, vPos.y ), shine = max( m, pane );
+          vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = ( 1.0 - m ) * ( 1.0 - smoothstep( 0.03, 0.12, most ) ) * smoothstep( 0.5, 0.8, vPos.y ), shine = max( m, pane ); skin = 1.0; pane0 = pane;
           float moon = pow( max( 0.0, dot( r, vec3( -0.465, 0.788, 0.404 ) ) ), 160.0 );
           c = dull * base + around( r, high ) * ( mix( 0.03, 0.12, shine ) + rim * mix( 0.3, 0.9, shine ) ) + vec3( 0.5, 0.62, 1.0 ) * moon * 0.9 * shine;
           // what is bright blue on a model are its lights
@@ -211,6 +213,20 @@ export function paintLook({ uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, 
         else if ( part == BEACON ) { float p = 0.5 + 0.5 * sin( uTime * 3.6 + step( 0.0, vPos.x ) * 3.1416 + vLife.y * 6.0 ); c = dull * 0.2; light = ( vPaint.w > ${WET} ? neon : vec3( 1.0, 0.4, 0.02 ) ) * ( 0.3 + 2.8 * p * p * p ) * ( 0.6 + 0.4 * ndv ); }
         else if ( part == TUBE ) { c = vec3( 0.0 ); light = neon * ( 2.4 + 0.7 * sin( vPos.z * 2.2 + uTime * 5.0 ) ); }
         else c = dull * ( part == TAXI ? vPaint.rgb : vec3( 0.035, 0.037, 0.05 ) ) + around( r, high ) * ( 0.05 + 0.4 * rim );
+        #ifdef DETAIL
+        if ( skin > 0.5 && far < 26.0 ) {
+          // mud, scratches, drops and joints; the glass only gets the drops
+          float near = 1.0 - smoothstep( 10.0, 26.0, far ), tin = 1.0 - pane0; vec4 w = wear( vPos, 0.52 );
+          c *= 1.0 - near * tin * 0.55 * w.w; c = mix( c, dull * vec3( 0.13, 0.115, 0.1 ), w.x * near * tin ); c += ( glow * 0.5 + 0.18 ) * near * ( w.y * 0.22 * tin + w.z * 0.55 );
+          // a sticker on the side or at the back, another one on every car, and some have none
+          if ( vPaint.w < ${WET} && tin > 0.5 ) {
+            vec3 ln = normalize( cross( dFdx( vPos ), dFdy( vPos ) ) ); float pick = hash( vec2( floor( vLife.y * 97.0 ), 5.0 ) ); vec2 q = vec2( -1.0 );
+            bool side = ( vPaint.w > 0.5 && vPaint.w < 4.5 ) || abs( vPaint.w - 7.0 ) < 0.5; // the others have something written there
+            if ( side && abs( ln.x ) > 0.6 ) q = vec2( - sign( vPos.x ) * ( vPos.z + 0.75 ) / 1.05, ( vPos.y - 0.86 ) / 0.27 ) + vec2( 0.5 ); else if ( abs( ln.z ) > 0.6 && vPos.z < 0.0 && vPaint.w < 7.5 ) q = vec2( - vPos.x / 0.8, ( vPos.y - 0.95 ) / 0.21 ) + 0.5;
+            if ( pick < 0.78 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ) { int k = pick < 0.26 ? ${CELL.duty} : pick < 0.52 ? ${CELL.taxed} : ${CELL.rule}; vec4 t = texture2D( uSheet, uCell[ k ].xy + q * uCell[ k ].zw ); float worn = smoothstep( 0.3, 0.42, wearNoise( ( vPos.zy + vPos.x ) * 14.0 + pick * 90.0 ) + 0.24 ); c = mix( c, t.rgb * ( dull * 0.5 + 0.04 ), t.a * worn ); light *= 1.0 - 0.9 * t.a * worn; }
+          }
+        }
+        #endif
         if ( vInfo.y > 0.5 && u > 0.0 && u < 1.0 && v > 0.0 && v < 1.0 ) {
           int k = int( vInfo.y + 0.5 ); vec4 t = texture2D( uSheet, uCell[ k ].xy + vec2( u, v ) * uCell[ k ].zw );
           // the dark letters on the door of a taxi are only paint

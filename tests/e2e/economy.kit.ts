@@ -7,7 +7,9 @@ import { PLAYER, SETTINGS_KEY } from './helpers';
 
 export const PASSWORD = `test-${Math.random().toString(36).slice(2)}`;
 interface Answer { ok: boolean; error?: string; [k: string]: unknown }
-export interface Member { nick: string; token: string; get(path: string): Promise<Answer>; do(path: string, body: object): Promise<Answer>; credits(): Promise<number>; /** walks into the city and stands there */ enter(x: number, z: number): Promise<() => void> }
+export interface Member { nick: string; token: string; get(path: string): Promise<Answer>; do(path: string, body: object): Promise<Answer>; credits(): Promise<number>; /** walks into the city and stands there */ enter(x: number, z: number): Promise<(() => void) & Line> }
+/** What the server has said to somebody, and what they say. */
+export interface Line { heard: { t: string; all?: number[][] }[]; say(m: object): void }
 
 /** The real server in memory on a port of its own. The page still asks localhost:8080, as always, and is led there. */
 export async function serve() {
@@ -19,9 +21,9 @@ export async function serve() {
     const { token } = await ask('POST', '/profile', '', { nick, save: { wallet: { credits: 100 } } }) as unknown as { token: string }, me: Member = {
       nick, token, get: (path) => ask('GET', path, token), do: (path, body) => ask('POST', path, token, { key: `kit-${++n}-abcdef`, ...body }), credits: async () => (await me.get('/wallet')).credits as number,
       enter: (x, z) => new Promise((yes) => {
-        const ws = new WebSocket(`ws://${home}`), say = (m: object) => ws.send(JSON.stringify(m)); let step = 0;
+        const ws = new WebSocket(`ws://${home}`), say = (m: object) => ws.send(JSON.stringify(m)); let step = 0; const heard: Line['heard'] = [];
         ws.onopen = () => say({ t: 'city', protocol: 2, name: nick, look: '{}' });
-        ws.onmessage = (e) => { const m = JSON.parse(String(e.data)) as { t: string }; if (m.t === 'city' && !step) { step = 1; say({ t: 'me', token }); } if (m.t === 'me') { say({ t: 'at', at: [x, 5, z, 0, 0, 1] }); yes(() => ws.close()); } };
+        ws.onmessage = (e) => { const m = JSON.parse(String(e.data)) as Line['heard'][number]; heard.push(m); if (m.t === 'city' && !step) { step = 1; say({ t: 'me', token }); } if (m.t === 'me') { say({ t: 'at', at: [x, 5, z, 0, 0, 1] }); yes(Object.assign(() => ws.close(), { heard, say })); } };
       }),
     };
     await me.get('/wallet');

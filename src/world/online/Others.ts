@@ -18,7 +18,8 @@ import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
-import type { Cab, Lent } from '../play/seat';
+import { Bearing, DRIVES } from '../play/drive';
+import { type Cab, isCar, type Lent } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
@@ -39,7 +40,7 @@ const STREETS = 0.2, EARS = 200;
 /** Every how many pictures of a fight the others hear of it, and with every how many of those of the opponent; metres from which one can watch, and hears a blow. */
 const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
+interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
 const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
@@ -66,7 +67,9 @@ export class Others implements Extra {
   private tell = 0;
   /** what the player sits on or in just now, and the city that has the same for the others */
   mine: () => Riding = () => null;
-  view: Pick<View, 'props' | 'cars' | 'people' | 'life' | 'stage'> | null = null;
+  /** which car of the traffic that is */
+  car: () => number = () => 0;
+  view: Pick<View, 'fx' | 'props' | 'cars' | 'people' | 'life' | 'stage'> | null = null;
   /** what the body of the player does in a fight in the street */
   act: () => Play | null = () => null;
   /** a fighter of the city is in a fight of somebody else, or is back */
@@ -126,7 +129,7 @@ export class Others implements Extra {
     if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
     if (m.t === 'act') { const o = this.all.get(m.from); if (o) { o.acts.push({ t: performance.now(), act: m.act }); if (o.acts.length > 40) o.acts.shift(); } return; }
     if (m.t === 'bout') { const o = this.all.get(m.from); if (o) this.bout(o, m.now); return; }
-    if (m.t === 'kerb') { this.view?.props?.moved(m.all); return; }
+    if (m.t === 'kerb') { this.view?.props?.moved(m.all); this.view?.cars?.taken.moved(m.all); return; }
     if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
     if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
@@ -135,28 +138,28 @@ export class Others implements Extra {
     if (m.t === 'me') return;
     if (m.t === 'mission') { this.onMission?.(m); return; }
     this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; if (m.now !== undefined) this.onTime?.(m.now);
-    if (this.self && this.view?.props) this.view.props.onMove = (what) => this.link?.send(kerbMessage(what));
+    if (this.self && this.view?.props) { this.view.props.onMove = (what) => this.link?.send(kerbMessage(what)); if (this.view.cars) this.view.cars.taken.onMove = this.view.props.onMove; }
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
     for (const { id, name, look } of m.people) {
       const o = this.all.get(id);
       if (id === m.you) continue;
       if (Others.muted.has(name + look)) { if (o) this.leave(o); continue; }
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
+      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
     this.told = ''; this.onCount?.(m.people.length, m.shard);
   }
   private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
-  private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.life) this.view.life.others = []; }
+  private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.cars) this.view.cars.taken.onMove = null; if (this.view?.life) this.view.life.others = []; }
   private leave(o: Other) { this.drop(o); this.all.delete(o.id); }
 
   update(dt: number, x: number, z: number) {
     this.time += dt;
     if ((this.tell -= dt) <= 0) {
       this.tell = TELLS;
-      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.mine() }, text = JSON.stringify(at);
+      const { y, vx, vz, heading, grounded } = this.mover, at = { x, y, z, heading, speed: Math.hypot(vx, vz), grounded, ride: this.mine(), car: this.car() }, text = JSON.stringify(at);
       if (text !== this.told) { this.told = text; this.link?.move(at); }
     }
     this.show();
@@ -179,15 +182,16 @@ export class Others implements Extra {
         continue;
       }
       const on = o.awake && !this.hidden && !busy.has(o.id), k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
-      view.group.parent!.visible = on && !flies; o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
+      view.group.parent!.visible = on && !flies && !isCar(at.ride); o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
       const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
-      if (o.lent && o.lent.kind !== ride) { o.lent.end(); o.lent = null; }
+      if (o.lent && (o.lent.kind !== ride || (isCar(ride) && o.car !== (at.car ?? 0)))) { o.lent.end(); o.lent = null; o.bearing = null; }
       if (!on) continue;
-      o.sign.position.set(at.x, at.y + (flies ? 2.4 : view.height + 0.2), at.z); { const high = SIGN * k * (o.sign.userData.high as number); o.sign.scale.set(high * (o.sign.userData.wide as number), high, 1); }
+      o.sign.position.set(at.x, at.y + (flies ? 2.4 : (isCar(at.ride) ? DRIVES[at.ride].high + 0.7 : view.height + 0.2)), at.z); { const high = SIGN * k * (o.sign.userData.high as number); o.sign.scale.set(high * (o.sign.userData.wide as number), high, 1); }
       if (flies) continue;
-      if (ride) o.lent ??= this.view?.props?.lend(ride) ?? null;
-      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0 }, true, at.ride ? { clip: at.ride, frame: 0 } : this.does(o, now), true);
-      const { walker } = o; o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m));
+      if (ride && !o.lent) { o.car = at.car ?? 0; o.lent = (isCar(ride) ? this.view?.cars?.lend(ride, o.car) : this.view?.props?.lend(ride)) ?? null; o.bearing = new Bearing(ride); }
+      if (ride) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
+      o.walker.update(dt, this.time, { ...at, floor: at.grounded ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...(b && { lean: b }) }, true, b && !isCar(ride) ? { clip: ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
+      const { walker } = o; if (b && ride) { o.lent?.lead(at.x, at.y, at.z, walker.turn, (m) => walker.carry(m), b); this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
     }
     this.park(cabs);
     // the people make room for the nearest fight and look on

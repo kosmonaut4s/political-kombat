@@ -82,8 +82,10 @@ export function isValidCode(code) {
   return typeof code === 'string' && CODE_RE.test(code);
 }
 
-/** Where somebody in the city is: x, y, z, heading, speed, on the ground, and what they ride, if anything. */
-const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 && isInt(a[6], 0, 9))) && a.every(Number.isFinite)
+/** A car out of the traffic: 10 and more is its kind; then its number and the run of the traffic, instead of a place. */
+const isCar = (take) => isInt(take[0], 10, 19) && isInt(take[1], 0, 999) && isInt(take[2], -1, 9);
+/** Where somebody in the city is: x, y, z, heading, speed, on the ground, and what they ride, if anything: below 10 from the kerb, else 10 + kind + 20 for each car before it. */
+const isPlace = (a) => Array.isArray(a) && (a.length === 6 || (a.length === 7 && isInt(a[6], 0, 20_009) && (a[6] < 10 || (a[6] - 10) % 20 < 10))) && a.every(Number.isFinite)
   && a.slice(0, 3).every((v) => Math.abs(v) <= 5000) && Math.abs(a[3]) <= 7 && a[4] >= 0 && a[4] <= 200 && (a[5] === 0 || a[5] === 1);
 export const MAX_LOOK = 400;
 /** Up to 44 people of 20 letters each, see people/share.ts of the game. The server only passes them on. */
@@ -219,7 +221,7 @@ export function validateMessage(value) {
     }
     case 'kerb': {
       const { take, leave } = m;
-      if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && [1, 2, 3, 6].includes(take[0]) && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');
+      if (Array.isArray(take)) return take.length === 3 && Number.isInteger(take[0]) && ([1, 2, 3, 6].includes(take[0]) || isCar(take)) && isCoordinate(take[1]) && isCoordinate(take[2]) ? ok({ t: 'kerb', take }) : bad('take must be kind, x and z');
       return leave === null || (Array.isArray(leave) && leave.length === 4 && leave.every(isCoordinate)) ? ok({ t: 'kerb', leave }) : bad('leave must be x, y, z and turn');
     }
     case 'crowd':

@@ -5,20 +5,22 @@ import type { QualityId } from '@/game/rendering/quality';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
 import type { CityData } from '../../city/source';
-import type { Cab } from '../../play/seat';
-import { type Chunk, chunkOf } from '../../core/chunk';
+import { carried, DRIVES } from '../../play/drive';
+import { type Cab, type CarRide, CARS, type Driven, type Lent } from '../../play/seat';
+import { type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { lightLook, mat, matLook, paintLook, Relief, spriteIndices, sprites, writing } from './CarsLook';
 import { unpackPosts } from './CarsPosts';
 import { models } from './CarsModel';
 import { avoid, POST, type Roads, survey } from './CarsRoads';
 import { bodies } from './CarsShape';
+import { type Offer, Taken } from './CarsTaken';
 import { KIND, MODELS, type Pose, Traffic } from './CarsTraffic';
 import type { Frame, Layer, Shared } from './shared';
 
 /** Cars in the whole city, and how many of them are drawn at most and how far away, in metres. Within sight are 20 at the lowest level and about 100 at a high one. */
 const COUNT = 540, MOST: Readonly<Record<QualityId, number>> = { LOW: 24, MEDIUM: 56, HIGH: 120, ULTRA: 180 }, REACH: Readonly<Record<QualityId, number>> = { LOW: 170, MEDIUM: 245, HIGH: 365, ULTRA: 500 };
 /** Metres up to which a car is drawn with all its triangles, and how many at most. */
-const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32, /** taxis of players */ CABS = 20;
+const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32, /** taxis of players, and cars that they drive or have left */ CABS = 64;
 /** Metres up to which a car shows in the mirror of the road and lights it up; numbers for each car; seconds in which one comes and goes; milliseconds of a picture that looking for the roads may take. */
 const NEAR = 220, EACH = 16, FADE = 1.4, SPARE = 2.5;
 
@@ -68,6 +70,9 @@ export class Cars implements Layer {
   cab: Cab | null = null;
   /** the same for the other players */
   cabs: readonly Cab[] = [];
+  /** cars that players have taken: what is missing above, what they drive and what they have left */
+  readonly taken = new Taken(() => this.miss());
+  private own: Driven | null = null; private readonly lent = new Set<Driven>();
   /** null until the roads are found; the sound of the city listens to where the cars are */
   traffic: Traffic | null = null;
   /** looks for the roads, a little in every picture, and then puts the cars on them */
@@ -117,27 +122,65 @@ export class Cars implements Layer {
     // whoever is alone again keeps the cars that are there; a film may run a little behind the time
     if (era < 0 && this.traffic) this.era = era;
     if (era !== this.era || together && this.steps - due > 20 * STEPS) { this.era = era; this.traffic = null; this.steps = this.owed = 0; this.filling = settle(this.roads, this.signals, 7 + Math.max(0, era)); }
-    if (this.filling) { let r = this.filling.next(); while (!r.done && performance.now() < until) r = this.filling.next(); if (!r.done) return null; this.filling = null; this.traffic = r.value; this.dress(this.traffic); this.shown.fill(0); }
+    if (this.filling) { let r = this.filling.next(); while (!r.done && performance.now() < until) r = this.filling.next(); if (!r.done) return null; this.filling = null; this.traffic = r.value; this.miss(); this.dress(this.traffic); this.shown.fill(0); }
     const { traffic } = this; if (!traffic) return null;
     this.owed = together ? due - this.steps : this.owed + Math.min(dt, 0.1) * STEPS;
     for (; this.owed >= 1; this.owed--) { traffic.step(1 / STEPS, together ? era * ERA + this.steps / STEPS : time); this.steps++; if (together && performance.now() > until) { this.owed--; break; } }
     traffic.rest = Math.max(0, Math.min(1, this.owed)) / STEPS;
     return this.owed > LATE * STEPS ? null : traffic;
   }
-  private dress({ kind }: Traffic) {
-    const rng = new Rng(41);
-    for (let c = 0; c < COUNT; c++) { const paint = rng.pick(PAINT[kind[c]]), neon = NEON[rng.pick(TUBE[kind[c]])], shade = rng.range(0.85, 1.15); for (let i = 0; i < 3; i++) { this.colours[c * 6 + i] = paint[i] * shade; this.colours[c * 6 + 3 + i] = neon[i]; } }
+  /** three numbers for each car, out of which its colours are made: of the paint, of the neon and how bright */
+  private readonly tones = (() => { const rng = new Rng(41); return Float32Array.from({ length: COUNT * 3 }, () => rng.next()); })();
+  private tone(c: number, kind: number, out: Float32Array, o: number) {
+    const { tones } = this, k = (c % COUNT) * 3, paint = PAINT[kind][Math.floor(tones[k] * PAINT[kind].length)], neon = NEON[TUBE[kind][Math.floor(tones[k + 1] * TUBE[kind].length)]], shade = 0.85 + 0.3 * tones[k + 2];
+    for (let i = 0; i < 3; i++) { out[o + i] = paint[i] * shade; out[o + 3 + i] = neon[i]; }
   }
+  private dress({ kind }: Traffic) { for (let c = 0; c < COUNT; c++) this.tone(c, kind[c], this.colours, c * 6); }
 
-  private own(c: Cab, eye: Vector3) {
+  // --- cars for whoever wants to drive, see WorldSession
+  private miss() { const { traffic, taken, era } = this; if (traffic) for (let c = 0; c < COUNT; c++) traffic.gone[c] = taken.has(c, era) ? 1 : 0; }
+  /** The nearest one that can be taken, on the ground or in the air above. */
+  nearest(x: number, z: number, reach: number): Offer | null {
+    const { traffic, spot, pose } = this; let best: Offer | null = null, least = 3.4;
+    for (const p of this.taken.parked()) { const d = Math.hypot(p.x - x, p.z - z) - DRIVES[p.kind].long; if (d < least) { least = d; best = p; } }
+    if (best || !traffic) return best;
+    least = reach; let c = -1; for (let i = 0; i < COUNT; i++) { if (!this.shown[i] || !traffic.spot(i, spot)) continue; const d = Math.hypot(spot[0] - x, spot[1] - z); if (d < least) { least = d; c = i; } }
+    if (c < 0) return null;
+    traffic.pose(c, this.relief.at, 0, pose); return pose.there < 0.9 ? null : { kind: CARS[traffic.kind[c]], car: c, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, pitch: pose.pitch, bank: pose.bank, solid: 1, brake: 1, turn: 0, burn: 0, flies: true };
+  }
+  /** How fast one of the traffic is. */
+  pace(car: number): number { return this.traffic?.speed[car] ?? 0; }
+  take(o: Offer): boolean { if (!this.taken.take(o, this.era)) return false; this.own = { ...o }; return true; }
+  /** Where the own one is now. */
+  lead(at: Partial<Driven>) { if (this.own) Object.assign(this.own, at); }
+  leave(stay: boolean) { const { own } = this; if (!own) return; this.own = null; this.taken.leave(stay ? new Float32Array([own.x, own.y - DRIVES[own.kind].float, own.z, own.yaw]) : null); }
+  /** One more, for somebody else who drives. */
+  lend(kind: CarRide, car: number): Lent {
+    const p: Driven = { kind, car, x: 0, y: -1000, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 1, brake: 0, turn: 0, burn: 0 }; this.lent.add(p);
+    return { kind, lead: (x, y, z, turn, _lean, b) => { Object.assign(p, { x, y: y + DRIVES[kind].float, z, yaw: turn }, carried(b)); }, end: () => { this.lent.delete(p); } };
+  }
+  /** What of them is in somebody's way. */
+  solids(x: number, z: number): Solid[] { return this.taken.solids(x, z, [...this.lent]); }
+
+  private float(c: Cab, eye: Vector3) {
     // nobody looks into it from inside
     const there = c.solid * Math.min(1, Math.max(0, Math.hypot(eye.x - c.x, eye.y - c.y - 0.8, eye.z - c.z) - 2.4)), [r, g, b] = NEON[1]; if (there <= 0.01) return;
     this.one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, 0.4, 0.03, 0.2, 0.26, KIND.taxi, r, g, b, 2]); (this.fine[KIND.taxi] ?? this.of[KIND.taxi]).put(this.one, true); this.lights.put(this.one, true); this.mats.put(this.one, true);
   }
+  private readonly hue = new Float32Array(6);
+  private put(c: Driven, eye: Vector3, x: number, z: number) {
+    const away = Math.hypot(c.x - x, c.z - z), kind = CARS.indexOf(c.kind); if (away > this.reach || !this.of[kind]) return;
+    const { one, hue } = this, s = Math.sin(c.yaw), k = Math.cos(c.yaw), ex = eye.x - c.x, ez = eye.z - c.z, d = DRIVES[c.kind], there = c.solid * Math.min(1, Math.max(0, (Math.hypot(Math.max(0, Math.abs(ex * k - ez * s) - d.wide), Math.max(0, c.y - eye.y, eye.y - c.y - MODELS[kind].high), Math.max(0, Math.abs(ex * s + ez * k) - MODELS[kind].long / 2)) - 0.2) / 0.8)); if (there <= 0.01) return;
+    this.tone(c.car, kind, hue, 0); const power = 1 + 1.3 * c.burn;
+    one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, there, this.tones[(c.car % COUNT) * 3], hue[0], hue[1], hue[2], kind, hue[3] * power, hue[4] * power, hue[5] * power, (c.turn + 1) * 2 + Math.min(0.99, c.brake)]);
+    const fine = away < this.close * 1.5 ? this.fine[kind] : undefined; (fine ?? this.of[kind]).put(one, true); this.lights.put(one, true); this.mats.put(one, true);
+  }
   update(f: Frame) {
     const { time, dt, x, z, lens, together } = f, { cab } = this, traffic = this.prepare(f); for (const f of this.fleets) f.count = f.near = 0;
-    if (cab && cab.solid > 0) this.own(cab, lens.position);
-    for (const c of this.cabs) this.own(c, lens.position);
+    if (cab && cab.solid > 0) this.float(cab, lens.position);
+    for (const c of this.cabs) this.float(c, lens.position);
+    // the own one first: there is always room for that
+    if (this.own) this.put(this.own, lens.position, x, z); let more = CABS - 22; for (const list of [this.lent, this.taken.parked()]) for (const c of list) if (more-- > 0) this.put(c, lens.position, x, z);
     if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
     const { order, far, shown, spot, one, pose, reach, ahead, fleets, colours } = this, step = Math.min(dt, 0.1), eye = lens.position; let n = 0;
     // before all of them begin anew they go, one after the other

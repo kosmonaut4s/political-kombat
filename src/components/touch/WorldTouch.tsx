@@ -1,4 +1,5 @@
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useRiding } from '@/components/world/Dials';
 import { useT } from '@/hooks/useT';
 import { useSettings } from '@/store/settings';
 import type { WorldSession } from '@/world/WorldSession';
@@ -12,7 +13,7 @@ interface Act { says: string; fight: boolean; onClick: () => void; onPointerDown
 /** The controls of the city on a touch screen: a stick that comes to the thumb, and as many buttons as there are things to do. */
 export function WorldTouch({ world, flies, act }: { world: WorldSession; flies: boolean; act: Act | null }) {
   const t = useT(), { scale, opacity } = useSettings((s) => s.touch), base = useRef<HTMLDivElement>(null), knob = useRef<HTMLElement>(null), run = useRef<HTMLButtonElement>(null);
-  const [fights, setFights] = useState(false);
+  const [fights, setFights] = useState(false), drives = useRiding(world);
   useEffect(() => {
     let raf = 0, was = '';
     const draw = () => {
@@ -34,9 +35,9 @@ export function WorldTouch({ world, flies, act }: { world: WorldSession; flies: 
       <div ref={base} className="world-stick" data-testid="world-stick" aria-hidden="true"><b ref={knob} /></div>
       {fights && !flies && <>{button('lp', 'Leichter Schlag', 'lp', () => world.give('lp'))}{button('hp', 'Schwerer Schlag', 'hp', () => world.give('hp'))}{button('lk', 'Leichter Tritt', 'lk', () => world.give('lk'))}{button('hk', 'Schwerer Tritt', 'hk', () => world.give('hk'))}{button('block', 'Blocken', 'block', (e) => world.cover(e.pointerId))}</>}
       {(!fights || flies) && button('view', 'Perspektive', 'view', () => world.give('view'))}
-      {flies ? <>{button('sink', 'Sinken', 'run', (e) => world.climb(-1, e.pointerId))}{button('up', 'Steigen', 'jump', (e) => world.climb(1, e.pointerId))}</> : !fights && button('jump', 'Springen', 'jump', () => world.give('jump'))}
-      {!flies && !fights && world.brawl && button('strike', 'Schlagen', 'strike', () => world.give('strike'))}
-      <button ref={run} type="button" className="tact" hidden={flies || fights} data-glyph="run" style={at(PLACE.run)} aria-label={t('Rennen')} aria-pressed="false" onPointerDown={() => world.hurry()}><Glyph id="run" /></button>
+      {flies ? <>{button('sink', 'Sinken', 'run', (e) => world.climb(-1, e.pointerId))}{button('up', 'Steigen', 'jump', (e) => world.climb(1, e.pointerId))}</> : drives ? button('jump', 'Handbremse, Drift', 'jump', (e) => world.climb(1, e.pointerId)) : !fights && button('jump', 'Springen', 'jump', () => world.give('jump'))}
+      {!flies && !fights && !drives && world.brawl && button('strike', 'Schlagen', 'strike', () => world.give('strike'))}
+      <button ref={run} type="button" className="tact" hidden={flies || fights} data-glyph="run" style={at(PLACE.run)} aria-label={t(drives ? 'Turbo' : 'Rennen')} aria-pressed="false" onPointerDown={() => world.hurry()}><Glyph id="run" /></button>
       <div className="contents" aria-live="polite">
         {act && !fights && <button type="button" className="tact" data-glyph="act" style={at(PLACE.act)} data-testid="world-use" onClick={act.onClick} onPointerDown={act.onPointerDown}><Glyph id={act.fight ? 'hp' : 'view'} /><span className="tact-says label">{act.says}</span></button>}
       </div>

@@ -73,6 +73,7 @@ import { findSpot, nearMemorial, type Spot } from '@/world/fight/spot';
 import { WorldTouch } from '@/components/touch/WorldTouch';
 import { EmoteBar } from '@/components/world/EmoteBar';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
+import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan } from '@/world/guide/jobs';
@@ -89,7 +90,7 @@ import { MARKS } from '@/world/plan/marks';
 import type { Phase } from '@/world/guide/Taxi';
 import { CAST } from '@/world/people/cast';
 import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
-import type { Seat } from '@/world/play/seat';
+import { isCar, type KerbRide } from '@/world/play/seat';
 import type { Robot } from '@/world/view/city/LifeRobots';
 import type { Near, WorldSession } from '@/world/WorldSession';
 
@@ -106,8 +107,11 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 /** two buttons fit next to each other on a phone that is held upright */
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
+const DRIVING = 'Gas geben, lenken, bremsen: Mit Springen driftest Du, mit Rennen zündet der Turbo.';
+/** What drivers say who have to get out. */
+const BYES = ['„Nehmen Sie ihn! Der ist eh vom Steuerzahler.“', '„Endlich Feierabend. Der Schlüssel steckt im Haushaltsloch.“', '„Ich wollte sowieso auf den Nahverkehr warten. Seit März.“', '„Bitte volltanken. Mit Versprechen läuft er nicht.“', '„Das melde ich! Formular 27b, dreifach.“', '„Enteignung? Na gut, aber mit Quittung.“'];
 /** Metres to something that can be used, and what is said there. */
-const GRAB = 1.5, SEATS: Readonly<Record<Seat, string>> = { bench: 'Hinsetzen', scooter: 'Auf den E-Scooter steigen', bike: 'Aufs E-Bike steigen', moto: 'Aufs Motorrad steigen', hover: 'Aufs Schwebebike steigen' };
+const GRAB = 1.5, SEATS: Readonly<Record<KerbRide | 'bench', string>> = { bench: 'Hinsetzen', scooter: 'Auf den E-Scooter steigen', bike: 'Aufs E-Bike steigen', moto: 'Aufs Motorrad steigen', hover: 'Aufs Schwebebike steigen' };
 const TALK = 3, HELPER = 2, BOARD = 4.6, FILE = 1.9, FRONT = 2.2, ROOM = 2, ABOVE = 2;
 /** The direction of a fight in which the nearest famous place is behind it. */
 const scenic = (x: number, z: number) => { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), m = MARKS.filter((e) => !e.calm).reduce((a, b) => (far(b) < far(a) ? b : a)); return Math.atan2(x - m.x, z - m.z); };
@@ -137,6 +141,7 @@ export function WorldScreen() {
   const go = useNavigate(), test = useParams().place === 'test', t = useT(), device = useDevice((s) => s.device), showFps = useSettings((s) => s.graphics.showFps);
   const area = useRef<HTMLDivElement>(null), fps = useRef<HTMLDivElement>(null), world = useRef<WorldSession | null>(null);
   const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
+  const drives = useRiding(ready);
   /** how many of the STEPS that the film in front of Berlin counts are there */
   const [built, setBuilt] = useState(0);
   /** `maps`: there are some here; `atlas`: and they are ready */
@@ -240,16 +245,20 @@ export function WorldScreen() {
         const offer = () => {
           const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
-          const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) return null;
+          const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) {
+            const car = s.hail(); if (!car) return null;
+            return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
+          }
           const { kind } = at; if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
-          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : 'Lenke wie beim Laufen. Rennen gibt Gas.'); } } };
+          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : DRIVING); } } };
         };
         const s: WorldSession = await WorldSession.open(gr, {
           hero, ...place, last: visit ?? (!test && useScenes.getState().arrived ? lastPlace() : null), area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
           near: () => {
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
-            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : 'Absteigen'), use: () => { s.rise(); setNote(null); } };
+            if (isCar(s.seated) && !s.inside) return null; // it is still coming down
+            if (s.seated) return { title: tr(s.seated === 'bench' ? 'Aufstehen' : isCar(s.seated) ? 'Aussteigen' : 'Absteigen'), use: () => { s.rise(); setNote(null); } };
             const { rail } = s, sign = rail.aboard ? -1 : rail.sign(s.mover.x, s.mover.z);
             if (rail.aboard) return { title: tr(rail.out ? 'Doch weiterfahren' : 'Am nächsten Halt aussteigen'), use: () => { rail.out = !rail.out; } };
             if (cab?.phase === 'fly') return { title: tr('Sofort ankommen'), use: () => cab.hurry() };
@@ -293,7 +302,7 @@ export function WorldScreen() {
         gr.onQuality = (q) => s.quality(q);
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.seated); s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : isCar(s.seated) && !s.inside ? null : s.seated); fellows.car = () => s.dials?.car ?? 0; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -538,18 +547,22 @@ export function WorldScreen() {
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Bürgeramt')} title={t('Bürgeramt')} data-testid="world-office" onClick={() => openOffice()}><span aria-hidden="true">🏛️</span>{device === 'keyboard' && <kbd className="key ml-2">N</kbd>}</button>}
           {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || menu || office || !!person || cut} onEmote={gesture} />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
-        </header>{!flies && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
+        </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={open} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
         <div className={`pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+4.2rem)] grid place-items-center px-4 ${touch ? 'portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : 'max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
-            : thing && !touch ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
+            : thing && !touch && !drives ? <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
         </div>
+        {/* in the corner: in the middle it would lie over what is driven */}
+        {drives && <div className={`pointer-events-none absolute flex flex-col items-center gap-2 ${touch ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2' : 'right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)]'}`}>
+          <Dials world={ready} kind={drives} />{thing && !touch && !read && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button>}
+        </div>}
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={leads} onOpen={openMap} />}
         {touch ? (
           <WorldTouch world={ready} flies={flies} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
-          <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
+          <KeyList keys={KEYS[device].flatMap<readonly [string, string]>((k) => (flies && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}

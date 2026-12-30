@@ -10,7 +10,7 @@ import { HEAD, ROUND } from './PropsNear';
 import { GLOW_GLSL, type Shared, uStill } from './shared';
 
 /** What a part of a thing does when it is dark: nothing, or one of these. The fragment shader below has the same numbers. */
-export const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20 } as const;
+export const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20, wheel: 21 } as const;
 type Rgb = readonly [number, number, number];
 export const DARK: Rgb = [0.012, 0.013, 0.017];
 const IRON: Rgb = [0.035, 0.05, 0.052], STEEL: Rgb = [0.12, 0.13, 0.15], WOOD: Rgb = [0.13, 0.065, 0.035], STONE: Rgb = [0.11, 0.11, 0.125], YELLOW: Rgb = [0.45, 0.24, 0.01];
@@ -179,26 +179,54 @@ vec3 signal( float own ) {
 }
 float walking( float own ) { float t = mod( uTime + own, ${ROUND}.0 ); return t > 1.0 && t < 9.5 ? 1.0 : 0.0; }`;
 
+/** What the road leaves on everything that is driven: x mud from below (`low` metres high), y scratches, z drops of rain that catch the light, w the joints between two sheets. */
+export const WEAR_GLSL = /* glsl */`
+float wearHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float wearNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( wearHash( i ), wearHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( wearHash( i + vec2( 0.0, 1.0 ) ), wearHash( i + 1.0 ), f.x ), f.y ); }
+/** the side of a body one looks at, laid flat */
+vec2 flatOf( vec3 p ) { vec3 n = abs( cross( dFdx( p ), dFdy( p ) ) ); return n.x > max( n.y, n.z ) ? p.zy : n.y > n.z ? p.zx : p.xy; }
+vec4 wear( vec3 p, float low ) {
+  vec2 q = flatOf( p ), w = fwidth( q ) + 1e-5; float wide = max( w.x, w.y ), spots = wearNoise( q * 7.0 ) * 0.6 + wearNoise( q * 23.0 ) * 0.4;
+  float mud = smoothstep( 0.42, 0.95, spots + ( low - p.y ) * 1.3 ) * 0.75;
+  vec2 g = q * vec2( 2.3, 7.0 ), i = floor( g ), f = fract( g ) - 0.5; float h = wearHash( i ), d = abs( f.y - f.x * ( h - 0.5 ) * 1.6 ) / 7.0;
+  float scratch = step( 0.66, wearHash( i + 9.0 ) ) * ( 1.0 - smoothstep( 0.35, 0.5, abs( f.x ) + h * 0.2 ) ) * ( 1.0 - smoothstep( max( 0.0012, wide * 0.6 ), max( 0.0024, wide * 1.4 ), d ) ) * min( 1.0, 0.0024 / wide );
+  g = q * 34.0; i = floor( g ); f = fract( g ) - 0.5 - ( vec2( wearHash( i ), wearHash( i + 5.0 ) ) - 0.5 ) * 0.5; float r = 0.1 + 0.16 * wearHash( i + 2.0 ), l = length( f );
+  float drop = step( 0.5, wearHash( i + 7.0 ) ) * ( 1.0 - smoothstep( r * 0.8, r, l ) ) * smoothstep( - 0.2 * r, r, f.y ) * ( 1.0 - smoothstep( 0.01, 0.025, wide ) );
+  g = q / vec2( 0.86, 0.47 ) + vec2( 0.31, 0.12 ); f = abs( fract( g ) - 0.5 ) * vec2( 0.86, 0.47 ); f = vec2( 0.43, 0.235 ) - f;
+  float seam = ( 1.0 - smoothstep( max( 0.004, wide * 0.6 ), max( 0.008, wide * 1.4 ), min( f.x, f.y ) ) ) * min( 1.0, 0.008 / wide );
+  return vec4( mud, scratch, drop, seam );
+}`;
+
 /** One material for everything that is made of iron, wood and stone, and one for its shadow. */
 export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial; shade: MeshDepthMaterial } {
   const solid = d.add(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25, side: DoubleSide })), shade = d.add(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
   const place = (sh: WebGLProgramParametersWithUniforms) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAt, aBy;\nvec3 turned( vec3 v ) { float c = cos( aAt.w ), s = sin( aAt.w ); return vec3( v.x * c + v.z * s, v.y, v.z * c - v.x * s ); }')
-      .replace('#include <begin_vertex>', 'vec3 transformed = turned( position ) + aAt.xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAt, aBy; attribute vec3 aSteer;\nvec3 turned( vec3 v ) { float c = cos( aAt.w ), s = sin( aAt.w ); return vec3( v.x * c + v.z * s, v.y, v.z * c - v.x * s ); }')
+      .replace('#include <begin_vertex>', /* what can be steered turns with the bars */ 'vec3 transformed = position; if ( aSteer.x > 0.0 ) { float a = ( 1.0 - aBy.y ) * 0.42 * aSteer.x, c = cos( a ), s = sin( a ), z = position.z - aSteer.y; transformed = vec3( position.x * c + z * s, position.y, aSteer.y + z * c - position.x * s ); } transformed = turned( transformed ) + aAt.xyz;');
   };
   shade.onBeforeCompile = place; shade.customProgramCacheKey = () => 'props-shade';
   const tPoster = { value: posters(d, s.q.texture) }, tBoard = { value: s.q.density > 0.5 ? boards(d, s.q.texture) : null };
   solid.customProgramCacheKey = () => 'props-solid';
   solid.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uStill, tPoster, tBoard }); place(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh;')
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
-      ${GLOW_GLSL} ${SIGNAL_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
+      varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
+      ${GLOW_GLSL} ${SIGNAL_GLSL} ${WEAR_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
       {
         vec3 wn = inverseTransformDirection( normal, viewMatrix );
         totalEmissiveRadiance += diffuseColor.rgb * glowAt( vSpot.xz + wn.xz * 0.8 ) * ( 0.62 - 0.3 * wn.y ) / ( 1.0 + vHigh * vHigh * 0.05 );
+        // what is ridden: woven carbon, scratches, mud from the road, and an outline in its own light
+        if ( vHue > 0.5 ) {
+          float far = length( vViewPosition ), near = 1.0 - smoothstep( 6.0, 18.0, far ); vec3 hue = vHue < 1.5 ? vec3( 0.03, 0.7, 1.0 ) : vec3( 1.0, 0.05, 0.42 );
+          if ( near > 0.0 ) {
+            vec4 w = wear( vBody, 0.42 ); vec2 q = flatOf( vBody ) * 62.0, id = floor( q ); float weave = mod( id.x + id.y, 2.0 ), fine = 1.0 - smoothstep( 0.2, 0.7, max( fwidth( q.x ), fwidth( q.y ) ) ), thread = weave > 0.5 ? fract( q.x * 3.0 ) : fract( q.y * 3.0 );
+            diffuseColor.rgb *= 1.0 - near * fine * ( 0.3 * weave + 0.16 * thread ); roughnessFactor = mix( roughnessFactor, 0.24 + 0.3 * weave, near * fine );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.11, 0.095, 0.085 ), w.x * near ); roughnessFactor = mix( roughnessFactor, 0.95, w.x * near ); totalEmissiveRadiance += ( glowAt( vSpot.xz ) + 0.25 ) * ( w.y * 0.16 + w.z * 0.5 ) * near;
+          }
+          float rim = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ); totalEmissiveRadiance += hue * rim * rim * rim * 0.4 * ( 1.0 - uStill );
+        }
         float k = floor( vGlow + 0.5 ), calm = vOwn.z; vec3 light = vec3( 0.0 ), on = signal( vOwn.w );
         if ( k == 1.0 ) { float f = fract( vFace.x * 6.0 ), e = min( f, 1.0 - f ); light = mix( vec3( 1.25, 2.0, 2.6 ), vec3( 0.75, 0.62, 0.42 ), calm ) * smoothstep( 0.05, 0.1, e ) * smoothstep( 0.0, 0.08, vFace.y ) * ( 0.45 + 0.75 * exp( - pow( abs( ( vFace.y - 0.5 ) * 2.6 ), 2.0 ) - pow( abs( ( f - 0.5 ) * 2.2 ), 2.0 ) ) ); }
         else if ( k == 2.0 ) light = mix( vec3( 1.1, 2.1, 2.8 ), vec3( 0.95, 0.8, 0.56 ), calm ) * step( wn.y, 0.0 );
@@ -225,6 +253,8 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
         else if ( k == 19.0 ) light = vec3( 0.2, 1.6, 0.4 );
         // the bottom of a shaft below a grate: the light is strongest in the middle and breathes
         else if ( k == 20.0 ) { float r = length( vFace - 0.5 ) * 2.0; light = vec3( 1.25, 0.36, 0.045 ) * ( 0.06 + 0.94 * exp( - r * r * 3.2 ) ) * ( 0.6 + 0.22 * sin( uTime * 1.3 + vOwn.w * 40.0 ) + 0.1 * sin( uTime * 3.7 + vOwn.w * 17.0 ) ); }
+        // the rim of a wheel: arcs of light that roll with it
+        else if ( k == 21.0 ) { float a = fract( vFace.x * 5.0 - vOwn.x * 0.7958 ); light = ( vHue < 1.5 ? vec3( 0.03, 0.9, 1.25 ) : vec3( 1.25, 0.05, 0.56 ) ) * ( 0.3 + 1.5 * smoothstep( 0.0, 0.12, a ) * ( 1.0 - smoothstep( 0.55, 0.7, a ) ) ) * ( 1.0 - calm ); }
         totalEmissiveRadiance += light;
       }`);
   };

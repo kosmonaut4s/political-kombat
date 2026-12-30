@@ -11,7 +11,7 @@ import { Dress } from './Dress';
 import type { Worn } from './wear';
 
 /** Where somebody is in this picture. `y` are the feet, `floor` what is below them. */
-export interface Placed { x: number; y: number; z: number; floor: number; heading: number; /** metres a second */ speed: number; rise: number; grounded: boolean; /** wants to run */ hurry?: boolean }
+export interface Placed { x: number; y: number; z: number; floor: number; heading: number; /** metres a second */ speed: number; rise: number; grounded: boolean; /** wants to run */ hurry?: boolean; /** what they ride says how it leans: to the right and nose up, in radians */ lean?: { roll: number; pitch: number } }
 
 /** The run is a recording of its own: the fight keeps `run`, whose strides are made for two fighters who charge at each other. */
 const WALK = 'brisk', RUN = 'runner', REST = 'stand';
@@ -71,9 +71,9 @@ export class Walker {
   private tip(dt: number, p: Placed, heading: number) {
     const { was } = this, k = dt > 0 ? 1 - Math.exp(-dt / TIP.time) : 0, on = p.grounded && was && dt > 0;
     const gain = on ? (p.speed - was.speed) / dt : 0, turn = on ? round(heading - was.heading) / dt : 0;
-    this.was = { speed: p.speed, heading };
+    this.was = { speed: p.speed, heading }; if (p.lean) { this.pitch = -p.lean.pitch; this.roll = p.lean.roll; } else {
     this.pitch += (clamp(gain * TIP.gain, -TIP.most, TIP.most) - this.pitch) * k;
-    this.roll += (clamp(-Math.atan((p.speed * turn) / 9.81) * TIP.bend, -TIP.side, TIP.side) - this.roll) * k;
+    this.roll += (clamp(-Math.atan((p.speed * turn) / 9.81) * TIP.bend, -TIP.side, TIP.side) - this.roll) * k; }
     const { lift } = this, s = Math.sin(heading), c = Math.cos(heading);
     lift.quaternion.setFromAxisAngle(SIDE.set(c, 0, -s), this.pitch).multiply(Q.setFromAxisAngle(AHEAD.set(s, 0, c), this.roll));
     lift.position.copy(SPOT.set(p.x, 0, p.z)).sub(SPOT.applyQuaternion(lift.quaternion));
@@ -99,7 +99,7 @@ export class Walker {
     if (clip && p.grounded) this.way += (p.speed * dt) / (stature.scale * sizeOf(stature) * step);
     const scene = act ?? (!p.grounded ? null : clip ? { clip, frame: 0, way: this.way, step } : { clip: REST, frame: (time - this.from) * 60 });
 
-    const most = Math.max(4, COMES_ROUND.still - COMES_ROUND.less * p.speed) * dt, faces = this.faces = this.faces === null || !p.grounded ? p.heading : this.faces + clamp(round(p.heading - this.faces), -most, most);
+    const most = p.lean ? Infinity : Math.max(4, COMES_ROUND.still - COMES_ROUND.less * p.speed) * dt, faces = this.faces = this.faces === null || !p.grounded ? p.heading : this.faces + clamp(round(p.heading - this.faces), -most, most);
     lift.position.set(0, 0, 0); lift.quaternion.identity(); lift.matrixWorld.identity();
     xf.x = p.x; xf.z = p.z; xf.yaw = round(faces - (v.direction * Math.PI) / 2); xf.visible = visible;
     v.update({

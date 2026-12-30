@@ -1,14 +1,18 @@
 import { onlineUrl } from '@/game/net/OnlineClient';
 import type { Play } from '@/game/animation/Animator';
-import type { Moved, Moving, Ride } from '../play/seat';
+import { CARS, type CarRide, isCar, type Moved, type Moving, type Ride } from '../play/seat';
 import { ROW, type Row, type Standing } from './Bout';
 import { parseServerMessage, PROTOCOL, type ServerMessage } from '@/game/net/protocol';
 
 /** What somebody sits on or in, by the number it has in a message. The server lets 0 to 9 through; whoever does not know a number sees somebody on foot. */
 export const RIDES = [null, 'scooter', 'bike', 'moto', 'bench', 'taxi', 'hover'] as const;
-export type Riding = typeof RIDES[number];
+export type Riding = typeof RIDES[number] | CarRide;
+/** A car is 10 and its kind, and 20 more for each that comes before it in the traffic: so its colours are known as well. */
+const CAR = 10, NEXT = 20;
+export const rideNumber = (ride: Riding | undefined, car = 0): number => (isCar(ride) ? CAR + CARS.indexOf(ride) + NEXT * car : RIDES.indexOf(ride ?? null));
+export const rideOf = (n: unknown): { ride: Riding; car?: number } => { if (typeof n !== 'number') return { ride: null }; const kind = n < CAR ? undefined : CARS[(n - CAR) % NEXT]; return kind ? { ride: kind, car: Math.floor((n - CAR) / NEXT) } : { ride: RIDES[n] ?? null }; };
 /** Where somebody is: metres, radians, metres a second. */
-export interface At { x: number; y: number; z: number; heading: number; speed: number; grounded: boolean; ride?: Riding }
+export interface At { x: number; y: number; z: number; heading: number; speed: number; grounded: boolean; ride?: Riding; /** which car of the traffic it is */ car?: number }
 export interface Fellow { id: number; name: string; /** StoryAvatar as JSON; whoever reads it has to check it */ look: string }
 /** What the body of somebody does instead of walking; `runs`: it goes on by itself. */
 export interface Act { play: Play; runs: boolean }
@@ -23,7 +27,7 @@ export type CityMessage = { t: 'city'; you: number; people: Fellow[]; /** the se
   | { t: 'duel'; from: number; say: Say } | Match | Extract<ServerMessage, { t: 'input' | 'check' | 'peer-left' }>;
 
 /** The vehicles that stand about, by the number they have in RIDES. */
-const KERBS: readonly (Ride | null)[] = [null, 'scooter', 'bike', 'moto', null, null, 'hover'];
+const KERBS: readonly (Ride | null)[] = [null, 'scooter', 'bike', 'moto', null, null, 'hover', null, null, null, ...CARS];
 const cm = (v: number) => Math.round(v * 100) / 100;
 export const kerbMessage = (m: Moving): object => (m.do === 'take' ? { t: 'kerb', take: [KERBS.indexOf(m.kind), cm(m.x), cm(m.z)] } : { t: 'kerb', leave: m.at && m.at.map(cm) });
 
@@ -45,7 +49,7 @@ export function readCity(raw: unknown): CityMessage | null {
   if (m?.t === 'at' && Array.isArray(m.all) && m.all.length <= MOST) {
     const all = m.all as unknown[][];
     if (!all.every((a) => Array.isArray(a) && id(a[0]) && num(a[1], 5000) && num(a[2], 5000) && num(a[3], 5000) && num(a[4], 7) && num(a[5], 200) && (a[6] === 0 || a[6] === 1))) return null;
-    return { t: 'at', all: (all as number[][]).map(([id, x, y, z, heading, speed, g, r]) => ({ id, x, y, z, heading, speed, grounded: g === 1, ride: typeof r === 'number' ? RIDES[r] ?? null : null })) };
+    return { t: 'at', all: (all as number[][]).map(([id, x, y, z, heading, speed, g, r]) => ({ id, x, y, z, heading, speed, grounded: g === 1, ...rideOf(r) })) };
   }
   if (m?.t === 'kerb' && Array.isArray(m.all) && m.all.length <= 60) {
     const all = m.all as number[][];
@@ -109,7 +113,7 @@ export class Track {
     if (!b && a.ride && moves(a) && was && t > a.t) { const k = Math.min(GLIDE, t - a.t) / (a.t - was.t); return { ...a, x: a.x + (a.x - was.x) * k, y: a.y + (a.y - was.y) * k, z: a.z + (a.z - was.z) * k }; }
     if (!b || t <= a.t) return b ? a : { ...a, speed: 0, grounded: true };
     const k = (t - a.t) / (b.t - a.t), mix = (u: number, v: number) => u + (v - u) * k, turn = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
-    return { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), heading: a.heading + turn * k, speed: mix(a.speed, b.speed), grounded: a.grounded && b.grounded, ride: a.ride };
+    return { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), heading: a.heading + turn * k, speed: mix(a.speed, b.speed), grounded: a.grounded && b.grounded, ride: a.ride, car: a.car };
   }
 }
 
@@ -148,9 +152,9 @@ export class CityLink {
   follow(friend: string): boolean { if (!this.knows || !this.token) return false; this.enter({ friend }); return true; }
   /** Goes on as somebody else. */
   dress(me: Card) { this.me = me; this.enter(); }
-  move({ x, y, z, heading, speed, grounded, ride }: At) {
+  move({ x, y, z, heading, speed, grounded, ride, car }: At) {
     const cut = (v: number) => Math.round(v * 100) / 100;
-    this.send({ t: 'at', at: [cut(x), cut(y), cut(z), cut(Math.atan2(Math.sin(heading), Math.cos(heading))), cut(speed), grounded ? 1 : 0, ...(ride ? [RIDES.indexOf(ride)] : [])] });
+    this.send({ t: 'at', at: [cut(x), cut(y), cut(z), cut(Math.atan2(Math.sin(heading), Math.cos(heading))), cut(speed), grounded ? 1 : 0, ...(ride ? [rideNumber(ride, car)] : [])] });
   }
   close() { this.gone = true; clearTimeout(this.timer); this.ws?.close(); }
 }

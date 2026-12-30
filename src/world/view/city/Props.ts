@@ -5,15 +5,16 @@ import type { Chunk } from '../../core/chunk';
 import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
-import type { Lent, Moved, Moving, Place, Ride, Seat } from '../../play/seat';
+import type { Bearing } from '../../play/drive';
+import { isCar, KERB_RIDES, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride } from '../../play/seat';
 import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
 import { makeTrees, type Own, type Trees } from './PropsTrees';
 import { yardsOf } from './PropsYards';
 import type { Frame, Layer, Shared } from './shared';
 
-const RIDDEN = ['scooter', 'bike', 'moto', 'hover'] as const, homeOf = (kind: Ride, x: number, z: number) => `${kind} ${Math.round(x * 100)} ${Math.round(z * 100)}`;
-interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: Ride }
+const RIDDEN = KERB_RIDES, homeOf = (kind: Ride, x: number, z: number) => `${kind} ${Math.round(x * 100)} ${Math.round(z * 100)}`;
+interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: KerbRide }
 
 const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
 
@@ -110,36 +111,36 @@ export class Props implements Layer {
   }
   /** What the server says about all of them. */
   moved(all: readonly Moved[]) {
-    const mine = this.taken === null ? undefined : this.away.get(this.taken); this.away = new Map(all.map((m) => [homeOf(m.kind, m.x, m.z), m]));
+    const mine = this.taken === null ? undefined : this.away.get(this.taken); this.away = new Map(all.filter((m) => !isCar(m.kind)).map((m) => [homeOf(m.kind, m.x, m.z), m]));
     if (this.taken !== null && mine) this.away.set(this.taken, mine);
     this.tidy();
   }
-  nearest(kinds: readonly (Seat | 'vending')[], x: number, z: number, reach: number): { kind: Seat | 'vending' } & Omit<Place, 'kind'> | null {
+  nearest(kinds: readonly (KerbRide | 'bench' | 'vending')[], x: number, z: number, reach: number): { kind: KerbRide | 'bench' | 'vending' } & Omit<Place, 'kind'> | null {
     const n = nearestOf(this.lists, kinds, x, z, reach); if (!n) return null;
-    const { list: a, i } = n; return { kind: n.kind as Seat, x: a[i], y: a[i + 1], z: a[i + 2], turn: a[i + 3] };
+    const { list: a, i } = n; return { kind: n.kind as KerbRide | 'bench', x: a[i], y: a[i + 1], z: a[i + 2], turn: a[i + 3] };
   }
   /** Takes the nearest one from where it stands. It can be led about from now on. */
-  take(kind: Ride, x: number, z: number): boolean {
+  take(kind: KerbRide, x: number, z: number): boolean {
     const n = nearestOf(this.lists, [kind], x, z, 0.5), r = n && this.made(kind, n.list.slice(n.i, n.i + EACH)); if (!n || !r) return false;
     const [key, m] = [...this.away].find(([, { at }]) => at === n.list) ?? [homeOf(kind, n.list[n.i], n.list[n.i + 2]), { kind, x: n.list[n.i], z: n.list[n.i + 2], at: null }];
     m.at = null; this.away.delete(key); this.away.set(key, m); this.taken = key; this.ridden = r; this.tidy(); this.onMove?.({ do: 'take', kind, x: m.x, z: m.z }); return true;
   }
-  private made(kind: Ride, place: Float32Array): Led | null {
+  private made(kind: KerbRide, place: Float32Array): Led | null {
     const like = this.near.find((e) => e.kinds[0] === kind); if (!like) return null;
     const { geometry, buffer } = copies(like.mesh.geometry, place), mesh = new Mesh(geometry, like.mesh.material); mesh.frustumCulled = false; mesh.castShadow = like.mesh.castShadow; mesh.customDepthMaterial = like.mesh.customDepthMaterial;
     this.root.add(mesh); return { mesh, kind, at: buffer.array as Float32Array, send: () => { buffer.needsUpdate = true; } };
   }
   /** One more of them, for somebody else who rides through the city; null until its shape is there. */
-  lend(kind: Ride): Lent | null {
+  lend(kind: KerbRide): Lent | null {
     const r = this.made(kind, new Float32Array([0, TAKEN, 0, 0, 1, 1, 0, 0.5])); if (!r) return null;
-    return { kind, lead: (x, y, z, turn, lean) => { r.at.set([x, y, z, turn]); r.send(); lean(r.mesh); }, end: () => r.mesh.removeFromParent() };
+    return { kind, lead: (x, y, z, turn, lean, b) => { r.at.set([x, y, z, turn, b.spin, 1 + b.wheel]); r.send(); lean(r.mesh); }, end: () => r.mesh.removeFromParent() };
   }
   /** Where it is now; it leans with whoever sits on it. */
-  lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn]); r.send(); lean(r.mesh); } }
+  lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn, b.spin, 1 + b.wheel]); r.send(); lean(r.mesh); } }
   /** Leaves it there, or has it back where it was. */
   leave(stay: boolean) {
     const { ridden: r, taken } = this, m = taken === null ? undefined : this.away.get(taken); if (!r) return;
-    if (stay && m) m.at = r.at.slice(); else if (taken !== null) this.away.delete(taken);
+    r.at[5] = 1; if (stay && m) m.at = r.at.slice(); else if (taken !== null) this.away.delete(taken);
     this.onMove?.({ do: 'leave', at: stay ? Array.from(r.at.subarray(0, 4)) : null });
     // whoever is alone finds the oldest ones where they belong again
     if (!this.onMove && this.away.size > 6) this.away.delete([...this.away.keys()][0]);

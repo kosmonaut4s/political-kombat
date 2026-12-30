@@ -16,9 +16,11 @@ export class Trace {
   /** Puts the picture where the feet are, without a way in between. */
   reset() { this.was = { ...this.mover }; this.lag = 0; }
 
-  step(w: Wish, g: Ground) {
+  step(w: Wish, g: Ground) { this.by((m) => move(m, w, g), g); }
+  /** The same for whoever gets on in another way: `go` moves them by one step. */
+  by(go: (m: Mover) => void, g: Ground) {
     const { mover: m } = this, was = this.was = { ...m };
-    move(m, w, g);
+    go(m);
     // what jumping and falling do not explain: a stair, or the edge of a box that has just been reached
     const own = (m.grounded ? was.vy : m.vy) * STEP_SECONDS, rise = m.y - was.y, leap = rise - Math.max(Math.min(0, own), Math.min(Math.max(0, own), rise));
     // it goes into the lag as a whole, so that nothing of it is left to be interpolated. A steep slope is no stair, however fast somebody runs down
