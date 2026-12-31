@@ -121,7 +121,7 @@ const FIGHT = { keyboard: (a: Action) => useSettings.getState().controls.keys[0]
 /** those of a fight are the ones the player has chosen */
 const mine = (device: keyof typeof FIGHT, k: readonly [string, string]): readonly [string, string] => { const of = k[1] === 'Kombos' ? (['lp', 'hp', 'lk', 'hk'] as const) : k[1] === 'Blocken' ? (['block'] as const) : null; return of ? [of.flatMap((a) => FIGHT[device](a)).join(' '), k[1]] : k; };
 /** The building site is only there while developing; a published build has nothing of it. */
-const DevSite = import.meta.env.DEV ? { Chip: lazy(async () => ({ default: (await import('@/components/site/Site')).SiteChip })), Board: lazy(async () => ({ default: (await import('@/components/site/Site')).SiteBoard })) } : null;
+const DevSite = import.meta.env.DEV ? { Chip: lazy(async () => ({ default: (await import('@/components/site/Site')).SiteChip })), Board: lazy(async () => ({ default: (await import('@/components/site/Site')).SiteBoard })), Places: lazy(async () => ({ default: (await import('@/components/site/Site')).SitePlaces })) } : null;
 /** instead of jumping, for whoever flies */
 const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [['A / ✕', 'Steigen'], ['B / ○', 'Sinken']] } as const;
 /** two buttons fit next to each other on a phone that is held upright */
@@ -701,6 +701,7 @@ export function WorldScreen() {
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {person && ready && city && <PersonCard who={person} city={city} onClose={endPerson} />}
       {office && ready && city && !error && <Modal title="Bürgeramt" wide onClose={closeOffice}><Office tab={tab} onTab={setTab} city={city} /></Modal>}
+      {DevSite && ready && !test && <Suspense><DevSite.Places world={ready} hidden={!!film || !!duel} /></Suspense>}
       {DevSite && menu === 'site' && ready && !error && <Modal title="Baustelle" wide onClose={closeMenu}><Suspense><DevSite.Board onGo={(to) => { closeMenu(); travel(to, to.heading); }} onPath={(path) => void go(path)} /></Suspense></Modal>}
       {menu === true && ready && !error && <Modal title="Einstellungen" wide onClose={closeMenu}>
         <div className="mb-4 grid gap-2 border-b border-edge pb-4 sm:grid-cols-2" data-testid="world-menu">
