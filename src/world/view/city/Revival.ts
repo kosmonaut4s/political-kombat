@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, Points, ShaderMaterial, SphereGeometry, TorusGeometry, Vector4 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, Points, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { type Cat, CLOCK, DISTRICTS, SCAFFOLD, type SiteKind, SITES } from '../../city/life';
@@ -9,6 +9,7 @@ import { life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
 import { HEAD } from './PropsNear';
 import { RevivalWorks, type Yard } from './RevivalWorks';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { Wakening } from './Wakening';
 
 /** What a corner is made of: painted or plain, with writing from the large picture, water, or metal that rusts until somebody looks after it. */
 const M = { plain: 0, writing: 1, water: 2, metal: 3 } as const;
@@ -138,10 +139,10 @@ export class Revival implements Layer {
   private readonly ground = new Map<string, Chunk>();
   private readonly turn = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
-  private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
+  private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly fx: Wakening; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
 
   constructor(s: Shared) {
-    this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
+    this.fx = new Wakening(s); this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
     const { d } = this, { uTime, uGlow, uHaze } = s.uniforms;
     const geometry = d.add(whole(this.all.flatMap(({ parts, turn }, i) => parts.map((g) => { const w = g.attributes.aWhat; for (let k = 0; k < w.count; k++) w.setY(k, i); return g.rotateY(turn); }))));
     const solid = new Mesh(geometry, d.add(new ShaderMaterial({
@@ -202,6 +203,18 @@ export class Revival implements Layer {
   }
   /** Light rises around the heart of a district and runs outwards with the change, or stays around one place that somebody has repaired. */
   celebrate(id: string, at?: { x: number; z: number }): void { const p = at ?? DISTRICTS.find((e) => e.id === id)?.heart; if (p) { this.burst.value.set(p.x, this.high(p.x, p.z), p.z, 0); this.far.value = at ? 3.5 : 120; if (at) this.lamps(at, uWake.value.w); } }
+  private foot({ x, z }: { x: number; z: number }): Vector3 { return new Vector3(x, this.high(x, z), z); }
+  /** Something is repaired there, and it looks like the part it belongs to; `power` is more than 1 in a chain. */
+  wake(at: { x: number; z: number }, cat: Cat, power: number): void { this.fx.burst(this.foot(at), cat, power); }
+  /** A light runs ahead from there to what is to be done next. */
+  lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void { if (from && to) this.fx.lead(this.foot(from), this.foot(to)); else this.fx.lead(null); }
+  /** Beams over the heart of a district. */
+  shine(id: string, seconds: number, all: boolean): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.shine(this.foot(p), seconds, all); }
+  /** What stays over the heart of a district that has been brought back so many times. */
+  keep(id: string, rounds: number): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.keep(this.foot(p), rounds); }
+  /** Nothing of all that is in the picture of a film. */
+  hide(on: boolean): void { this.fx.hidden = on; }
+  quality(s: Shared): void { this.fx.quality(s); }
   /** Up to where the light runs from there: the lamps within so many metres, the nearest first. */
   private lamps(at: { x: number; z: number }, far: number): void {
     const all = [...this.ground.values()].flatMap(({ cx, cz, city }) => { const l = city?.a.lamps ?? [], out: Vector4[] = []; for (let i = 0; i < l.length; i += 6) out.push(new Vector4(cx * CHUNK + l[i] / 100, l[i + 1] / 100, cz * CHUNK + l[i + 2] / 100, l[i + 4] ? HEAD.whip : HEAD.lantern)); return out; });
@@ -218,7 +231,7 @@ export class Revival implements Layer {
   update({ dt, x, z }: Frame) {
     this.near = this.ground.size > 0 && Math.hypot(x - CLOCK.x, z - CLOCK.z) < 420; for (const p of this.parts) p.visible = this.near || this.drawn < 3;
     // the first pictures have all of it, so that nothing has to be compiled in the moment in which the light goes on
-    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near) { this.works.update(dt, false, []); return; }
+    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near && !first) this.fx.off(); else this.fx.update(dt, first); if (!this.near) { this.works.update(dt, false, []); return; }
     const calm = uStill.value ? 0.3 : 1; this.turn.value += dt * calm * life.at(CLOCK.x, CLOCK.z, 'klang') ** 0.5;
     this.burst.value.w += dt; this.parts[1].visible = first || this.burst.value.w < 9; this.parts[2].visible = first || uWake.value.w > 0;
     this.all.forEach((t, i) => {
@@ -235,5 +248,5 @@ export class Revival implements Layer {
     })];
   }
   solids(x: number, z: number): Solid[] { return this.near ? this.stands.filter(({ ring }) => Math.hypot(ring[0] - x, ring[1] - z) < 13) : []; }
-  dispose() { this.works.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
+  dispose() { this.works.dispose(); this.fx.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
 }

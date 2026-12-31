@@ -70,6 +70,7 @@ Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `s
 | fest (only by the server itself when a shared hunt is won, `403` when a client claims it) | 40 | 0 | 0 | 12, one for each hunt |
 | file (+ `"file": "tor"`, the ids of `FILES` in `guide.ts` and `EGGS` in `eggs.ts`) | 30 | – | 5 | 40, each once |
 | set (+ `"file": "satz-nord"`, all odd things of a district) | 100 | – | 5 | 5, each once. `409 missing` with `"missing": ["telefon", …]` while not all of them are claimed as `file`: claim those first |
+| set (+ `"file": "licht-alexanderplatz"`, everything repaired in a district) | 100 | – | 5 | once for each district. `409 light` while the server has not seen all repairs there |
 | tale (+ `"file": "licht"`, the end of the story of the light in `tale.ts`) | 60 | – | 5 | 5, but once for each player: `409 again` after that |
 
 All wins together bring at most 1000 credits a day (`429 day`). A defeat (`"won": false`) takes what is there and no more; `moved` says how much. A draw is not reported.
