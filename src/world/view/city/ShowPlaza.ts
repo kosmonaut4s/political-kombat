@@ -56,9 +56,9 @@ export class ShowPlaza {
           // it always turns to whoever looks, swinging a little so that one sees how thick it is
           vec2 to = normalize( cameraPosition.xz - mid.xz + 1e-4 ); float w = 0.38 * sin( uTime * 0.45 ), c = cos( w ), s = sin( w ); to = vec2( to.x * c - to.y * s, to.x * s + to.y * c );
           vec3 at = mid + vec3( to.y * p.x + to.x * p.z, p.y, - to.x * p.x + to.y * p.z ); vec4 eye = viewMatrix * vec4( at, 1.0 ); float far = max( 1.0, - eye.z );
-          gl_Position = projectionMatrix * eye; float want = 330.0 / far, size = clamp( want, 2.2, 14.0 ); gl_PointSize = size;
+          gl_Position = projectionMatrix * eye; float want = 330.0 / far, size = clamp( want, 2.2, 14.0 ), wide = max( size, 3.0 ); gl_PointSize = wide; // with less than three pixels a light twinkles from one to the next as it moves; it shines as much as before
           vec3 hue = n < 0.5 ? vec3( 0.1, 0.75, 1.0 ) : n < 1.5 ? vec3( 1.0, 0.62, 0.12 ) : n < 2.5 ? vec3( 0.75, 0.2, 1.0 ) : vec3( 1.0, 0.08, 0.38 ), next = n < 0.5 ? vec3( 1.0, 0.62, 0.12 ) : n < 1.5 ? vec3( 0.75, 0.2, 1.0 ) : n < 2.5 ? vec3( 1.0, 0.08, 0.38 ) : vec3( 0.1, 0.75, 1.0 );
-          vC = mix( hue, next, k ) * ( 0.65 + 0.35 * sin( a * 1.7 ) ) * ( 1.0 + 1.2 * loose ) * 0.7 * min( 1.0, want / size + 0.25 ) * clearAt( far ) * ( 1.0 - uCalm );
+          vC = mix( hue, next, k ) * ( 0.65 + 0.35 * sin( a * 1.7 ) ) * ( 1.0 + 1.2 * loose ) * 0.7 * min( 1.0, want / size + 0.25 ) * size * size / ( wide * wide ) * clearAt( far ) * ( 1.0 - uCalm );
         }`,
     }));
     const water = d.add(new ShaderMaterial({
@@ -68,10 +68,10 @@ export class ShowPlaza {
           // two rings of jets and one in the middle; each jet has a height of its own that runs around the ring like a wave
           float ring = position.x < 0.14 ? 0.0 : position.x < 0.5 ? 1.0 : 2.0, jets = ring < 0.5 ? 1.0 : ring < 1.5 ? 10.0 : 20.0, a = floor( position.y * jets ) / jets * 6.2832, speed = mix( 1.0, 0.5, uStill );
           float high = ring < 0.5 ? 13.0 + 4.0 * sin( uTime * 0.7 * speed ) : ring < 1.5 ? 7.0 + 3.5 * sin( a * 2.0 + uTime * 1.5 * speed ) : 3.6 + 2.2 * sin( a * 3.0 - uTime * 1.9 * speed );
-          float rise = sqrt( 2.0 * 9.81 * high ), life = 2.0 * rise / 9.81, t = fract( position.z + uTime / life ) * life, up = rise * t - 4.905 * t * t, r = ring * 5.5 - ( ring > 0.5 ? 0.55 * t : 0.0 );
+          float rise = sqrt( 2.0 * 9.81 * high ), life = 2.0 * rise / 9.81, /* the clock goes by the mean height of a ring: divided by a life that changes, the drops jumped about, and more so the later it got */ t = fract( position.z + uTime / ( 0.90305 * sqrt( ring < 0.5 ? 13.0 : ring < 1.5 ? 7.0 : 3.6 ) ) ) * life, up = rise * t - 4.905 * t * t, r = ring * 5.5 - ( ring > 0.5 ? 0.55 * t : 0.0 );
           float lot = fract( position.x * 91.7 + position.z * 37.3 ), b = lot * 6.2832; vec3 p = vec3( sin( a ) * r, up, cos( a ) * r ) + vec3( sin( b ), 0.0, cos( b ) ) * t * ( 0.12 + 0.25 * fract( lot * 17.0 ) );
-          vec4 eye = modelViewMatrix * vec4( p, 1.0 ); float far = max( 1.0, - eye.z ), want = 190.0 / far, size = clamp( want, 2.0, 12.0 ); gl_Position = projectionMatrix * eye; gl_PointSize = size;
-          vC = mix( vec3( 0.08, 0.62, 1.0 ), vec3( 1.0, 0.12, 0.62 ), clamp( up / 12.0 + 0.25 * sin( uTime * 0.4 + ring ), 0.0, 1.0 ) ) * ( 0.45 + 0.5 * lot ) * min( 1.0, want / size + 0.2 ) * clearAt( far ) * smoothstep( 1.0, 4.0, far ) * ( 1.0 - uCalm );
+          vec4 eye = modelViewMatrix * vec4( p, 1.0 ); float far = max( 1.0, - eye.z ), want = 190.0 / far, size = clamp( want, 2.0, 12.0 ), wide = max( size, 3.0 ); gl_Position = projectionMatrix * eye; gl_PointSize = wide;
+          vC = mix( vec3( 0.08, 0.62, 1.0 ), vec3( 1.0, 0.12, 0.62 ), clamp( up / 12.0 + 0.25 * sin( uTime * 0.4 + ring ), 0.0, 1.0 ) ) * ( 0.45 + 0.5 * lot ) * min( 1.0, want / size + 0.2 ) * size * size / ( wide * wide ) * clearAt( far ) * smoothstep( 1.0, 4.0, far ) * ( 1.0 - uCalm );
         }`,
     }));
     const rings = d.add(new ShaderMaterial({

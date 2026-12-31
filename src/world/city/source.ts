@@ -24,6 +24,19 @@ async function read(file: string): Promise<ArrayBuffer> {
   if (!r.ok || !r.body) throw new Error(`${file}: ${r.status}`);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
+type Unpacked = ReturnType<typeof unpack>;
+/** undefined: not asked for yet; null: this browser has none, or it does not start */
+let helper: Worker | null | undefined, asked = 0;
+const waits = new Map<number, (u: Unpacked | null) => void>();
+/** Reads a piece beside the picture: it takes some 20 ms, and whoever drove through the city saw a halt at each of them. Without a helper it is done here. */
+function open(data: ArrayBuffer): Promise<Unpacked> {
+  if (helper === undefined) {
+    const none = () => { helper = null; for (const does of waits.values()) does(null); waits.clear(); };
+    try { helper = new Worker(new URL('./unpack.worker.ts', import.meta.url), { type: 'module' }); helper.onerror = none; helper.onmessage = ({ data: [id, u] }: MessageEvent<[number, Unpacked | null]>) => { waits.get(id)?.(u); waits.delete(id); }; } catch { none(); }
+  }
+  if (!helper) return Promise.resolve().then(() => unpack(data));
+  const id = asked++, to = helper; return new Promise<Unpacked | null>((yes) => { waits.set(id, yes); to.postMessage([id, data]); }).then((u) => u ?? unpack(data));
+}
 export interface CityData { source: Source; /** the houses as plain blocks, for the horizon */ far(): Promise<{ parts: Record<string, [number, number]>; a: Arrays }>; plan(): Promise<Plan>; /** what the lanes of the cars keep away from, see view/city/CarsPosts.ts */ posts(): Promise<Int16Array> }
 
 /** Where the pieces of Berlin come from. The list of them is asked for anew each time: their names change with what is in them. */
@@ -36,10 +49,10 @@ export async function openCity(): Promise<CityData> {
       if (!file()) return null;
       // after an update of the site a piece may have got another name
       const data = await read(file()).catch(async () => { list = await ask(); return read(file()); });
-      return readCity(data, placesIn);
+      return readCity(await open(data), placesIn);
     },
-    far: async () => { const { info, arrays } = unpack(await read(list.far)); return { parts: (info as { parts: Record<string, [number, number]> }).parts, a: arrays }; },
+    far: async () => { const { info, arrays } = await open(await read(list.far)); return { parts: (info as { parts: Record<string, [number, number]> }).parts, a: arrays }; },
     posts: async () => { const r = await fetch(assetUrl('assets/cars/posts.bin')); if (!r.ok) throw new Error(`${r.status}`); return new Int16Array(await r.arrayBuffer()); },
-    plan: async () => { const { info, arrays } = unpack(await read(list.map)); return { ...(info as Omit<Plan, 'a'>), a: arrays }; },
+    plan: async () => { const { info, arrays } = await open(await read(list.map)); return { ...(info as Omit<Plan, 'a'>), a: arrays }; },
   };
 }

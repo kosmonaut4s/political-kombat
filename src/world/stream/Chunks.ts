@@ -21,6 +21,13 @@ export class Chunks {
 
   get count(): number { let n = 0; for (const c of this.here.values()) if (c.full) n++; return n; }
 
+  /** How many pieces lie within reach of a place, and how many of them are here. */
+  near(x: number, z: number): { here: number; all: number } {
+    let here = 0, all = 0;
+    for (let cx = chunkOf(x - this.reach); cx <= chunkOf(x + this.reach); cx++) for (let cz = chunkOf(z - this.reach); cz <= chunkOf(z + this.reach); cz++) if (away(cx, cz, x, z) <= this.reach) { all++; if (this.here.has(keyOf(cx, cz))) here++; }
+    return { here, all };
+  }
+
   /** Loads the piece somebody is going to stand on, before anything else. Fails when that is not possible. */
   async first(x: number, z: number): Promise<void> {
     const cx = chunkOf(x), cz = chunkOf(z), chunk = await this.source(cx, cz);

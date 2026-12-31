@@ -1,5 +1,5 @@
 import {
-  Color, DepthTexture, HalfFloatType, LinearFilter, type PerspectiveCamera, RGBAFormat, type Scene, ShaderMaterial, UnsignedIntType, Vector2, type WebGLRenderer, WebGLRenderTarget,
+  Color, DepthTexture, FloatType, HalfFloatType, LinearFilter, type PerspectiveCamera, RGBAFormat, type Scene, ShaderMaterial, UnsignedIntType, Vector2, type WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { QualityProfile } from './quality';
@@ -189,8 +189,9 @@ export class PostPipeline {
     this.msaa = q.msaa;
     const opt = { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false } as const;
     this.scene = new WebGLRenderTarget(w, h, { ...opt, samples: q.msaa, depthBuffer: true });
+    const { reversedDepthBuffer: back } = this.renderer.capabilities;
+    if (q.detail || back) this.scene.depthTexture = new DepthTexture(w, h, back ? FloatType : UnsignedIntType);
     if (q.detail) {
-      this.scene.depthTexture = new DepthTexture(w, h, UnsignedIntType);
       this.soft = new WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { ...opt, depthBuffer: false });
     }
     let bw = w, bh = h;
@@ -216,7 +217,7 @@ export class PostPipeline {
     r.render(scene, camera);
     if (lens) {
       const l = this.lensMat.uniforms, h = lens.height;
-      l.tMap.value = this.scene.texture; l.tDepth.value = this.scene.depthTexture; l.uTexel.value.set(1 / lens.width, 1 / h); l.uClip.value.set(camera.near, camera.far);
+      l.tMap.value = this.scene.texture; l.tDepth.value = this.scene.depthTexture; l.uTexel.value.set(1 / lens.width, 1 / h); if (camera.reversedDepth) l.uClip.value.set(camera.far, camera.near); else l.uClip.value.set(camera.near, camera.far);
       l.uFocus.value = p.focus; l.uScale.value = 0.034 * h * p.blur; l.uMost.value = Math.min(8, 0.0165 * h);
       this.draw(this.lensMat, lens);
     }

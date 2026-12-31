@@ -105,7 +105,8 @@ export function guestLook(d: Disposer, s: Shared): ShaderMaterial {
     fragmentShader: /* glsl */`varying vec3 vN, vAt, vC;
       #include <fog_pars_fragment>
       ${PLAN} ${INSIDE}
-      void main() { gl_FragColor = vec4( vC * ( inside( vAt, normalize( vN ) ) * 1.2 + 0.06 ), 1.0 );
+      void main() { vec3 n = normalize( vN ); float far = max( 0.1, length( vAt.xz ) ); // on the roof the light comes from the dome and from the floor
+        gl_FragColor = vec4( vC * ( inside( vAt, n ) * 1.2 + 0.06 + smoothstep( ${f(r - 0.5)}, ${f(r + 1)}, far ) * vec3( 1.0, 0.86, 0.68 ) * ( 0.22 + 0.75 * max( 0.0, dot( n.xz, - vAt.xz / far ) ) * exp( ( ${f(r)} - far ) * 0.03 ) ) ), 1.0 );
         #include <fog_fragment>
       }`,
   }));

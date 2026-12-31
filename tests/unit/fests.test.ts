@@ -4,10 +4,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error -- the server has no types
 import { FEST, FIGHTS, festOn, SQUARES } from '../../server/src/catalog.js';
 import { CREDITS } from '@/store/wallet';
+import { EMOTES } from '@/world/actor/wear';
 import { readCity } from '@/world/city/City';
 import { placesIn, toStill } from '@/world/city/places';
 import { calm } from '@/world/fight/passerby';
-import { AFTER, BEGINS, BESIDE, CATCH, EVERY, festAt, GAP, goalOf, kindOf, LASTS, PLACES, placeOf, REACH, runAt, SHEET, sheetAt, SHEETS, SOON, Tally } from '@/world/guide/fests';
+import { bearGuests, callAt, callsOf, join, NEAR, PLAYER, stageOf, STEP } from '@/world/guide/bear';
+import { AFTER, BEGINS, BESIDE, CATCH, EVERY, festAt, GAP, goalOf, kindOf, KINDS, LASTS, PLACES, placeOf, REACH, runAt, SHEET, sheetAt, SHEETS, SOON, Tally } from '@/world/guide/fests';
 import { readCity as read } from '@/world/online/cityNet';
 import { Haunts } from '@/world/view/city/Life';
 import { HOUR } from '@/world/WorldSession';
@@ -17,7 +19,7 @@ beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.jso
 
 describe('the golden piggy bank', () => {
   it('is known to the server with the same times, squares and rewards', () => {
-    expect({ ...FEST, goal: null }).toEqual({ every: EVERY, begins: BEGINS, lasts: LASTS, after: AFTER, gap: FEST.gap, beside: BESIDE, sheet: { every: SHEET.every, stays: SHEET.falls + SHEET.lies }, goal: null }); expect(SQUARES).toEqual(PLACES.map((p) => [p.x, p.z, p.r]));
+    expect({ ...FEST, goal: null, files: null }).toEqual({ every: EVERY, begins: BEGINS, lasts: LASTS, after: AFTER, gap: FEST.gap, beside: BESIDE, sheet: { every: SHEET.every, stays: SHEET.falls + SHEET.lies }, goal: null, files: null }); for (let n = 0; n < 60; n++) expect(FEST.files(n), String(n)).toBe(kindOf(n) === 'files'); expect(SQUARES).toEqual(PLACES.map((p) => [p.x, p.z, p.r]));
     // what the game sends on time must not be too soon for the server
     expect(FEST.gap).toBeLessThan(GAP); for (let n = 0; n < 12; n++) expect(FEST.goal(n)).toBe(goalOf(n)); expect(FIGHTS.fest.win).toBe(CREDITS.fest);
     for (let i = 0; i < 4000; i++) { const t = T + i * 1.7, f = festAt(t), s = festOn(t * 1000); if (s) { expect(f.n).toBe(s.n); expect(f.place.x).toBe(s.x); } else expect(f.phase === null || f.phase === 'soon', String(t)).toBe(true); }
@@ -53,7 +55,30 @@ describe('the golden piggy bank', () => {
     }
     expect(tally.hunt.won, `${tally.hunt.sum} of ${tally.hunt.goal}`).not.toBeNull(); expect(tally.hunt.won!).toBeLessThan(110);
   });
-  it('takes turns with the rain of files', () => { const n = Math.floor(T / EVERY); expect([0, 1, 2, 3].map((i) => kindOf(n + i)).filter((k) => k === 'pig')).toHaveLength(2); expect(kindOf(n)).not.toBe(kindOf(n + 1)); expect(new Set(Array.from({ length: PLACES.length }, (_, i) => placeOf(2 * i + 1))).size).toBe(PLACES.length); });
+  it('takes turns with the rain of files and the bear, and each of them comes to every square', () => {
+    const n = Math.floor(T / EVERY), all = Array.from({ length: 27 }, (_, i) => [kindOf(n + i), placeOf(n + i).id] as const); all.forEach(([k], i) => { if (i) expect(k).not.toBe(all[i - 1][0]); });
+    expect(new Set(all.map((e) => e.join(' '))).size).toBe(27); expect(KINDS.map((k) => all.filter(([is]) => is === k).length)).toEqual([9, 9, 9]);
+  });
+  it.each(PLACES.map((p) => [p.id, p] as const))('%s: the bear has level ground and an open sky, and people can stand around it', (_, place) => {
+    const { x, z, yaw } = stageOf(place), y = haunts.height(x, z)!, at = (u: number, v: number) => [x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw)] as const;
+    for (let u = -3.2; u <= 3.2; u += 0.8) for (const v of [-1.2, 0, 1.2]) { const q = at(u, v); expect(haunts.roll(...q), `${place.id} ${u} ${v}`).not.toBeNull(); expect(Math.abs(haunts.height(...q)! - y)).toBeLessThan(0.15); }
+    for (const u of [-2.4, 0, 2.4]) expect(haunts.dock(...at(u, 0))).toBe(true); expect(toStill(x, z)).toBeGreaterThan(90); expect(calm(x, z)).toBe(false);
+    // wherever one takes part the server believes it
+    expect(Math.hypot(x - place.x, z - place.z) + NEAR).toBeLessThan(place.r + BESIDE);
+    const free = (a: number, b: number) => (haunts.roll(a, b) === null ? null : haunts.height(a, b)), all = bearGuests(place, 30, 12, free); expect(all.length).toBeGreaterThan(20);
+    all.forEach((g, i) => { const dx = g.px - x, dz = g.pz - z, u = dx * Math.cos(yaw) - dz * Math.sin(yaw), v = dx * Math.sin(yaw) + dz * Math.cos(yaw); expect(Math.abs(u) > PLAYER.wide + 0.4 || Math.abs(v) > PLAYER.deep + 0.4, `${place.id} ${i} stands in it`).toBe(true); for (const o of all.slice(i + 1)) expect(Math.hypot(o.px - g.px, o.pz - g.pz)).toBeGreaterThan(0.55); });
+  });
+  it('the bear never shows the same twice running, shows everything, and whoever is alone can keep up', () => {
+    for (let n = 4_000_000; n < 4_000_060; n++) { const all = callsOf(n, Math.ceil(LASTS / STEP)); all.forEach((c, i) => { if (i) expect(c).not.toBe(all[i - 1]); }); expect(new Set(all).size, String(n)).toBe(EMOTES.length); expect(callAt({ n }, 3 * STEP + 1)).toMatchObject({ round: 3, into: 1, which: all[3], was: all[2], move: EMOTES[all[3]] }); }
+    expect(callAt({ n: 5 }, -3)).toMatchObject({ round: 0, into: 0 }); expect(goalOf(1) * STEP).toBeLessThan(LASTS * 0.6); expect(STEP).toBeGreaterThan(GAP);
+  });
+  it('those around the bear do as it does, a little later, wait before, and cheer when it glows', () => {
+    const [place] = PLACES, all = bearGuests(place, 24, 12, () => 1), n = 4_000_001, clips = (t: number, won: number | null = null) => { join(all, { n }, t, won, LASTS, 1e6, 0, 0); return all.map((g) => g.clip); }, i = callsOf(n, 20).findIndex((c, k) => k > 0 && EMOTES[c].clip === 'salsa');
+    expect(clips(-20).every((c) => ['talk', 'look', 'photo'].includes(c))).toBe(true); expect(clips(i * STEP + 4).filter((c) => c === 'dance').length).toBeGreaterThan(15); expect(clips(60, 50).every((c) => c === 'cheer' || c === 'clap')).toBe(true); expect(clips(LASTS + 5)).not.toContain('dance');
+    for (const g of all) { expect(g.at).toBeGreaterThanOrEqual(0); expect(g.mix).toBeLessThanOrEqual(1); }
+    // whoever walks through them pushes them aside
+    const [g] = all; join(all, { n }, 9, null, LASTS, g.px + 0.1, 1, g.pz); expect(Math.hypot(g.x - g.px - 0.1, g.z - g.pz)).toBeGreaterThan(0.6);
+  });
   it('lets whoever is alone fill it, but not twice at once and not when it is over', () => {
     const t = new Tally(7); expect(t.hit(-1)).toBe(false); expect(t.hit(1)).toBe(true); expect(t.hit(1 + GAP / 2)).toBe(false); expect(t.hit(LASTS + 1)).toBe(false);
     let at = 1; while (t.hunt.won === null) { at += GAP + 1e-6; expect(t.hit(at)).toBe(true); } expect(t.hunt).toEqual({ n: 7, sum: goalOf(1), goal: goalOf(1), won: at }); expect(t.hit(at + 9)).toBe(false); expect(REACH.wheels).toBeGreaterThan(REACH.foot);

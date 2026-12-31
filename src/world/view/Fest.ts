@@ -7,6 +7,10 @@ import type { Ground } from '../core/Ground';
 import { AFTER, BEGINS, EVERY, type FestPlace, festAt, GAP, type Hunt, type Kind, kindOf, LASTS, PLACES, placeOf, REACH, runAt, Tally } from '../guide/fests';
 import type { Hunted } from '../online/cityNet';
 import type { Extra } from '../WorldSession';
+import { callAt, NEAR, stageOf } from '../guide/bear';
+import type { Emote } from '../actor/wear';
+import type { RoofGuest } from '../people/roofGuests';
+import { BearShow } from './BearShow';
 import type { Shared } from './city/shared';
 import { uStill } from './city/shared';
 import { hill, Kit, ramp } from './EggKit';
@@ -21,14 +25,14 @@ const COINS = 150, FEW = 11, MANY = 110, BIG = 1.35;
 const STRIDE = 2.05, FALL = 1.4, HOP = 0.6, DANCE = 6.4;
 
 /** What the player is told about it. `left`: seconds until it begins or is over; `mine`: how often they have touched it. */
-export interface FestState { phase: 'soon' | 'on' | 'won' | 'lost'; kind: Kind; n: number; place: FestPlace; left: number; sum: number; goal: number; mine: number; /** only this player sees it: the admin has a look at it */ test: boolean }
+export interface FestState { phase: 'soon' | 'on' | 'won' | 'lost'; kind: Kind; n: number; place: FestPlace; left: number; sum: number; goal: number; mine: number; /** only this player sees it: the admin has a look at it */ test: boolean; /** the gesture the bear wants to see */ move?: Emote }
 interface Coin { x: number; y: number; z: number; vx: number; vy: number; vz: number; turn: number; spin: number; age: number; to: (() => { x: number; y: number; z: number } | null) | null }
 interface Show { n: number; kit: Kit; d: Disposer; root: Group; pig: Pig | null; coins: InstancedMesh | null; light: ReturnType<typeof beam>; halo: ReturnType<Kit['halo']>; hole: ReturnType<Kit['swirl']>; /** where it is going to land */ mark: ReturnType<Kit['clear']>; shade: Group; at: ReturnType<typeof runAt>; y: number; t: number; step: number }
 
-/** What the city does for everybody: the golden piggy bank on its run, or the rain of files (FileRain.ts). Where it is follows from the clock (guide/fests.ts); how often it was touched the server says, or whoever is alone counts for themselves. */
+/** What the city does for everybody: the golden piggy bank on its run, the rain of files (FileRain.ts), or the bear that dances (BearShow.ts). Where it is follows from the clock (guide/fests.ts); how often it was touched the server says, or whoever is alone counts for themselves. */
 export class Fest implements Extra {
   private readonly root = new Group();
-  private show: Show | null = null; private rain: { n: number; view: FileRain } | null = null;
+  private show: Show | null = null; private rain: { n: number; view: FileRain } | null = null; private stage: { n: number; view: BearShow } | null = null;
   private hunt: Hunt | null = null; /** files of this show that somebody has: they are there for nobody any more */ private readonly gone = new Set<number>();
   private tally: Tally | null = null;
   private mine = 0; private last = -Infinity; private kick = 0; private shift = 0; private told = ''; private spread = 0;
@@ -42,18 +46,20 @@ export class Fest implements Extra {
   onSoon: ((s: FestState) => void) | null = null;
   /** it is over; `paid`: what the server has given, undefined when it has said nothing */
   onEnd: ((s: FestState, paid: number | undefined) => void) | null = null;
+  /** those who stand around the bear, for whoever draws the people */
+  onCrowd: ((all: readonly RoofGuest[]) => void) | null = null;
   /** `clock`: seconds of the server; `me`: the player, `wheels` when they ride; `who`: another player by their number; `clear`: people get out of its way */
-  constructor(world: Object3D, private readonly shared: Shared, private readonly ground: Ground, private readonly clock: () => number, private readonly me: () => { x: number; y: number; z: number; wheels: boolean }, private readonly who: (id: number) => { x: number; y: number; z: number } | null, private readonly clear: (x: number, z: number, r: number) => void) { this.root.userData.layer = true; world.add(this.root); }
+  constructor(world: Object3D, private readonly shared: Shared, private readonly ground: Ground, private readonly clock: () => number, private readonly me: () => { x: number; y: number; z: number; wheels: boolean; /** the gesture they are making */ act?: string }, private readonly who: (id: number) => { x: number; y: number; z: number } | null, private readonly clear: (x: number, z: number, r: number) => void) { this.root.userData.layer = true; world.add(this.root); }
 
   private get now() { return festAt(this.clock() + this.shift); }
   /** Null while nothing is on. */
   get state(): FestState | null {
     const { n, place, t, phase } = this.now, { hunt } = this, won = hunt?.n === n ? hunt.won : null; if (!phase || (won !== null && t > won + AFTER)) return null;
     const is = won !== null ? 'won' : phase === 'after' ? 'lost' : phase;
-    return { phase: is, kind: kindOf(n), n, place, left: is === 'soon' ? -t : Math.max(0, LASTS - t), sum: hunt?.n === n ? hunt.sum : 0, goal: hunt?.n === n ? hunt.goal : 10, mine: this.mine, test: this.shift !== 0 };
+    return { phase: is, kind: kindOf(n), n, place, ...(is === 'on' && kindOf(n) === 'bear' && { move: callAt({ n }, t).move }), left: is === 'soon' ? -t : Math.max(0, LASTS - t), sum: hunt?.n === n ? hunt.sum : 0, goal: hunt?.n === n ? hunt.goal : 10, mine: this.mine, test: this.shift !== 0 };
   }
   /** Where it is right now, for the maps. */
-  get spot(): { x: number; z: number; kind: Kind } | null { const s = this.state; if (!s) return null; const { kind } = s; if (s.phase === 'soon' || kind === 'files') return { x: s.place.x, z: s.place.z, kind }; const { n, place, t } = this.now, at = runAt({ n, place }, this.hunt?.won ?? t); return { x: at.x, z: at.z, kind }; }
+  get spot(): { x: number; z: number; kind: Kind } | null { const s = this.state; if (!s) return null; const { kind } = s; if (kind === 'bear') { const { x, z } = stageOf(s.place); return { x, z, kind }; } if (s.phase === 'soon' || kind === 'files') return { x: s.place.x, z: s.place.z, kind }; const { n, place, t } = this.now, at = runAt({ n, place }, this.hunt?.won ?? t); return { x: at.x, z: at.z, kind }; }
   /** For the admin: it begins at once on that square, for nobody else, and nobody is paid. */
   preview(place: string, kind: Kind = 'pig') {
     const i = PLACES.findIndex((p) => p.id === place), now = this.clock(); let n = Math.floor(now / EVERY); while (placeOf(n) !== PLACES[i] || kindOf(n) !== kind) n++;
@@ -68,12 +74,13 @@ export class Fest implements Extra {
     if (m.won !== undefined && m.by !== undefined) this.over(m.paid);
   }
 
-  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { const to = this.rain.view.aim(this.winner?.() ?? this.me()); this.clear(to.x, to.z, 9); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
+  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.stage?.view.cheer(null, 60); this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { const to = this.rain.view.aim(this.winner?.() ?? this.me()); this.clear(to.x, to.z, 9); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
   /** Heard the less the further away it is. */
-  private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at ?? this.rain?.view.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / (this.rain ? 2.5 * HEARD : HEARD)) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
+  private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at ?? this.rain?.view.at ?? this.stage?.view.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / (this.show ? HEARD : 2.5 * HEARD)) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
   private winner: Coin['to'] = null;
   private struck(to: Coin['to'], file = -1) {
     this.winner = to; if (this.rain) { if (to) this.rain.view.take(to, file); this.ring('tick', 1.4, 0.6); this.ring('heal', 2.1, 0.3, 0.12); return; }
+    if (this.stage) { this.stage.view.cheer(to?.() ?? null); for (let i = 0; i < 3; i++) this.ring('tick', 1.2 + i * 0.4, 0.5, i * 0.09); this.ring('heal', 1.7, 0.35, 0.2); return; }
     this.kick = 1; this.burst(FEW, to); this.ring('hitMetal', 1.7, 0.35); for (let i = 0; i < 4; i++) this.ring('tick', 1.5 + i * 0.28, 0.5, i * 0.07);
   }
   private burst(n: number, to: Coin['to'] = null) {
@@ -88,7 +95,7 @@ export class Fest implements Extra {
     if (!state) { this.end(); this.gone.clear(); if (this.shift) { this.shift = 0; this.forget(); } return; }
     const key = `${f.n} ${this.shift !== 0}`, away = Math.hypot(f.place.x - x, f.place.z - z);
     if (this.told !== key && state.phase !== 'won' && state.phase !== 'lost') { this.told = key; this.onSoon?.(state); }
-    if (kindOf(f.n) === 'files') { this.files(f, away, dt); return; }
+    if (kindOf(f.n) === 'files') { this.files(f, away, dt); return; } if (kindOf(f.n) === 'bear') { this.bear(f, away, dt); return; }
     if (this.show?.n !== f.n) { this.end(); if (away > FAR) return; this.begin(f.n); } else if (away > FAR + 100) { this.end(); return; }
     const s = this.show!, won = this.hunt?.won ?? null, was = s.t; s.t = f.t; s.at = runAt(f, won ?? f.t); s.y = this.ground.height(s.at.x, s.at.z) ?? s.y;
     if (!s.pig && away < SEEN) this.dress(s);
@@ -109,6 +116,22 @@ export class Fest implements Extra {
     this.last = t; this.struck(this.me, i); this.count(n, t, i);
   }
 
+  /** The bear and its moves. */
+  private bear({ n, place, t }: ReturnType<typeof festAt>, away: number, dt: number) {
+    if (this.stage?.n !== n) { this.end(); if (away > FAR) return; this.stage = { n, view: new BearShow(this.root, this.shared, this.ground, { n, place }) }; this.was = t; } else if (away > FAR + 100) { this.end(); return; }
+    const { view } = this.stage!, { hunt, was } = this, won = hunt?.won ?? null, me = this.me(), far = Math.hypot(view.at.x - me.x, view.at.z - me.z); this.was = t; view.update(dt, t, won, LASTS, hunt ? hunt.sum / hunt.goal : 0, me, Math.min(far, away + 20)); this.onCrowd?.(view.guests);
+    if (was < 0 && t >= 0 && t < 1) { this.ring('land', 0.5, 1.4); this.ring('hitMetal', 0.5, 0.7); this.clear(view.at.x, view.at.z, 11); }
+    if (was < LASTS && t >= LASTS && won === null) { this.ring('noEnergy', 0.7, 0.8); this.over(); }
+    // whoever makes the move that is on helps, but only once each time it is shown
+    if (t < 0 || t > LASTS || won !== null || t - this.last < GAP || far > NEAR || Math.abs(me.y - view.at.y) > 3) return;
+    const call = callAt({ n }, t); if (me.act !== call.move.clip || callAt({ n }, this.last).round === call.round && this.last >= 0) return;
+    this.last = t; this.struck(this.me); this.count(n, t);
+  }
+  /** Where its music comes from while it plays. */
+  get music(): { x: number; y: number; z: number } | null { return this.stage?.view.on ? this.stage.view.at : null; }
+  /** Passers-by keep away from those who watch. */
+  get stands(): readonly Solid[] | undefined { return this.stage?.view.on ? this.stage.view.stands : undefined; }
+
   private begin(n: number) {
     const kit = new Kit(this.shared.q.id !== 'LOW'), d = new Disposer(), root = new Group(), light = beam(d, kit.time), shade = new Group(); kit.shade(2.6, 4.4); shade.add(...kit.group.children); kit.group.add(shade); root.userData.layer = true; root.add(kit.group, light.mesh); this.root.add(root);
     this.show = { n, kit, d, root, pig: null, coins: null, light, halo: kit.halo('#ffb640', 7, 0, 1.2, 0), hole: kit.swirl(2.6, '#3a0f6e', '#ff4fae'), mark: kit.clear(new RingGeometry(2.2, 2.5, 56).rotateX(-Math.PI / 2).translate(0, 0.07, 0), '#ffb640', 1), shade, at: runAt({ n, place: placeOf(n) }, 0), y: 1, t: this.now.t, step: 0 }; this.show.hole.mesh.rotation.x = -Math.PI / 2;
@@ -123,7 +146,7 @@ export class Fest implements Extra {
       s.root.add(pig.root); const c = new InstancedMesh(pig.coin.shape, pig.coin.look, COINS); c.count = 0; c.frustumCulled = false; s.coins = s.d.add(c); s.root.add(c); s.pig = pig;
     }).catch((e: unknown) => console.warn('fest', e)).finally(() => { this.dressing = false; });
   }
-  private end() { const { show: s } = this; this.rain?.view.dispose(); this.rain = null; if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
+  private end() { const { show: s } = this; this.rain?.view.dispose(); this.rain = null; if (this.stage) { this.stage.view.dispose(); this.stage = null; this.onCrowd?.([]); } if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
   private forget() { this.hunt = this.tally = null; this.gone.clear(); this.mine = 0; this.last = -Infinity; }
 
   private touch(n: number, t: number, won: number | null, s: Show) {
@@ -194,6 +217,7 @@ export class Fest implements Extra {
 
   /** It is not walked through. */
   solids(x: number, z: number): readonly Solid[] {
+    if (this.stage) return this.stage.view.solids(x, z);
     const s = this.show; if (!s?.pig?.root.visible || s.t < 0 || s.t > LASTS || this.kick > 0.3 || (this.hunt?.won ?? null) !== null || Math.hypot(s.at.x - x, s.at.z - z) > 12) return [];
     const { x: ax, z: az, yaw } = s.at, c = Math.cos(yaw), n = Math.sin(yaw), at = (u: number, v: number) => [ax + u * c + v * n, az - u * n + v * c];
     return [{ ring: [...at(-0.6, -1.3), ...at(0.6, -1.3), ...at(0.6, 1.5), ...at(-0.6, 1.5)], base: s.y - 0.2, top: s.y + 2.1, thin: true }];

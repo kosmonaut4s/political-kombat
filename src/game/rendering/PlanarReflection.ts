@@ -1,5 +1,5 @@
 import {
-  Color, type ColorRepresentation, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type MeshStandardMaterial, type Object3D, PerspectiveCamera, Plane, type Scene, type Texture, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget,
+  Color, type ColorRepresentation, DepthTexture, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, type MeshStandardMaterial, type Object3D, PerspectiveCamera, Plane, type Scene, type Texture, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 
 export const ACTOR_LAYER = 1;
@@ -35,15 +35,16 @@ export class PlanarReflection {
     c.lookAt(pos.x + dir.x, -(pos.y + dir.y), pos.z + dir.z);
     c.far = camera.far;
     c.updateMatrixWorld();
-    c.projectionMatrix.copy(camera.projectionMatrix);
+    c.projectionMatrix.copy(camera.projectionMatrix); const back = camera.reversedDepth; (c as unknown as { _reversedDepth: boolean })._reversedDepth = back; // or three would put its own matrix in place of this one
+    if (back) this.target.depthTexture ??= new DepthTexture(this.target.width, this.target.height, FloatType);
     this.uniforms.uReflMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // oblique near plane: nothing below the floor may leak into the mirror image
     this.plane.set(new Vector3(0, 1, 0), 0.01).applyMatrix4(c.matrixWorldInverse);
     this.clip.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant);
     const e = c.projectionMatrix.elements, q = this.q;
-    q.x = (Math.sign(this.clip.x) + e[8]) / e[0]; q.y = (Math.sign(this.clip.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14];
-    this.clip.multiplyScalar(2 / this.clip.dot(q));
-    e[2] = this.clip.x; e[6] = this.clip.y; e[10] = this.clip.z + 1; e[14] = this.clip.w;
+    q.x = (Math.sign(this.clip.x) + e[8]) / e[0]; q.y = (Math.sign(this.clip.y) + e[9]) / e[5]; q.z = -1; q.w = 1 / camera.far;
+    this.clip.multiplyScalar((back ? -1 : 2) / this.clip.dot(q));
+    e[2] = this.clip.x; e[6] = this.clip.y; e[10] = this.clip.z + (back ? -1 : 1); e[14] = this.clip.w;
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     if (this.world) c.layers.enableAll(); else c.layers.set(ACTOR_LAYER);
 

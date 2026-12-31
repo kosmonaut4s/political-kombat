@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, FogExp2, HemisphereLight, Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, Vector4, WebGLRenderTarget } from 'three';
+import { Color, DirectionalLight, FogExp2, HemisphereLight, Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
@@ -21,6 +21,8 @@ import { UnderTrains } from './UnderTrains';
 const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 110, MEDIUM: 150, HIGH: 210, ULTRA: 260 };
 /** Metres around the player with shadows. */
 const SHADE = 14;
+/** Where the lamp hangs above what it looks at, and the two directions across its light, which are those of its shadow map. */
+const LAMP = new Vector3(-0.9, 5, 0.6), ACROSS = new Vector3(0, 1, 0).cross(LAMP).normalize(), UPWARD = LAMP.clone().normalize().cross(ACROSS);
 const DARK = '#07080d', PALE = new Color('#dfe6ff');
 const colourOf = (line: string) => LINES.find((l) => l.id === line)!.colour;
 
@@ -47,7 +49,7 @@ export class UnderView implements View {
 
   constructor(private readonly gr: GameRenderer) {
     const { world, lamp } = this; world.background = new Color(DARK); world.fog = this.fog;
-    Object.assign(lamp.shadow.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 0.1, far: 12 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.03;
+    Object.assign(lamp.shadow.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 0.1, far: 12 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.03; lamp.shadow.radius = -1; // below 0: they thin out before the edge of the map (CityView)
     world.add(lamp, lamp.target, this.air, this.trains.group); this.quality(gr.quality);
   }
   /** what lies below the platform of one station, and is only seen from inside */
@@ -101,7 +103,9 @@ export class UnderView implements View {
     let here: Room | null = null, d = Infinity; for (const r of this.rooms.keys()) { const a = away(r, x, z) + Math.abs(r.floor - y) * 0.2; if (a < d) { d = a; here = r; } }
     if (inside) { this.glow.lerp(clubTint(this.tint, time), 1 - Math.exp(-dt * 6)); air.color.lerp(this.tint.lerp(PALE, 0.3), 1 - Math.exp(-dt * 6)); lamp.intensity += (0.7 - lamp.intensity) * (1 - Math.exp(-dt * 4)); }
     else if (here) { this.tint.set(here.id ? LOOKS[here.id].glow : colourOf(here.line)); this.glow.lerp(this.tint, 1 - Math.exp(-dt * 3)); air.color.lerp(this.tint.lerp(PALE, 0.62 + 0.3 * this.bright), 1 - Math.exp(-dt * 2)); const want = here.id || this.aboard ? 1.5 : 0.75; lamp.intensity += (want - lamp.intensity) * (1 - Math.exp(-dt * 2)); }
-    lamp.target.position.set(x, y, z); lamp.position.set(x - 0.9, y + 5, z + 0.6);
+    // by whole points of its map, as the moon above (CityView): with any other step the edges of the shadows swim while somebody walks
+    const point = (2 * SHADE) / lamp.shadow.mapSize.x, rest = (axis: Vector3) => { const v = x * axis.x + y * axis.y + z * axis.z; return Math.round(v / point) * point - v; };
+    lamp.target.position.set(x, y, z).addScaledVector(ACROSS, rest(ACROSS)).addScaledVector(UPWARD, rest(UPWARD)); lamp.position.copy(lamp.target.position).add(LAMP);
     if (lens.aspect !== gr.aspect || lens.far !== this.reach + 60) { lens.aspect = gr.aspect; lens.far = this.reach + 60; lens.updateProjectionMatrix(); }
     gr.beginFrame(); gr.render(this.world, lens, post ? post(this.post) : this.post, time);
   }

@@ -1,5 +1,5 @@
 import type { Cat, Levels } from './city/life';
-import { type Color, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
+import { type Color, DefaultLoadingManager, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
@@ -22,6 +22,7 @@ import { Trace } from './core/Trace';
 import { STATIONS, trainsNear } from './city/hochbahn';
 import { type Command, WorldInput } from './input/WorldInput';
 import type { Crowd, Person, Stage } from './people/crowd';
+import type { RoofGuest } from './people/roofGuests';
 import type { Folk } from './under/folk';
 import type { Frame } from './view/city/shared';
 import { CitySound, type Fleet, type Vehicle } from './sound/CitySound';
@@ -71,7 +72,7 @@ export interface View extends Keeper {
   readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
   readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; wake(at: { x: number; z: number }, cat: Cat, power: number): void; lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void; shine(id: string, seconds: number, all: boolean): void; keep(id: string, rounds: number): void; hide(on: boolean): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
-  readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean; /** where a film is played on a roof */ stage: { x: number; z: number } | null; /** what they are made of, once some of them are there */ readonly drawn: readonly Object3D[]; /** the same figures below the city, where they are other people */ dive(to: Object3D | null): void; below(folk: Folk, f: Frame, glow: Color): void };
+  readonly people?: { readonly crowd: Crowd; /** who has come to see something, moved by whoever asked them */ watchers: readonly RoofGuest[]; shows(p: Person): boolean; /** where a film is played on a roof */ stage: { x: number; z: number } | null; /** what they are made of, once some of them are there */ readonly drawn: readonly Object3D[]; /** the same figures below the city, where they are other people */ dive(to: Object3D | null): void; below(folk: Folk, f: Frame, glow: Color): void };
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: (Fleet & { readonly roads: Roads }) | null; /** the taxis of the other players */ cabs: readonly Cab[]; /** cars that somebody can take, see Cars */ readonly taken: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void }; nearest(x: number, z: number, reach: number): Offer<CarRide> | null; pace(car: number): number; take(o: Offer<CarRide>): boolean; lead(at: Partial<Driven>): void; leave(stay: boolean): void; lend(kind: CarRide, car: number): Lent; solids(x: number, z: number): readonly Solid[] };
@@ -90,6 +91,8 @@ export interface View extends Keeper {
   /** the plan of the whole city, which lies between the houses of the horizon when they are seen from above */
   spread?(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }): void;
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
+  /** Nothing of the pieces that have come waits to be built or for its shaders. And: nobody looks, so all of it is done at once. */
+  readonly whole?: boolean; hurry?(lens: PerspectiveCamera): Promise<void>;
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams): void;
   dispose(): void;
@@ -116,7 +119,10 @@ export interface WorldOptions {
   /** what the mouse and the fingers are used on */
   area: HTMLElement;
   onThing(t: Thing | Near | null): void;
-  onUse(t: Thing): void;
+  /** also with nothing there: something may be open that the same button closes */
+  onUse(t: Thing | null): void;
+  /** Something is being read, and the button closes it before it does anything else. */
+  reads?(): boolean;
   /** asked in every picture; what it gives comes before every thing */
   near?(): Near | null;
   /** the same for what comes after every thing */
@@ -161,6 +167,10 @@ const BERTH = 13;
 /** Seconds without a look around, from which on the camera swings behind a vehicle that stands. */
 const SWINGS = 90;
 const FRAME = new Matrix4(), EYE = new Vector3();
+/** Milliseconds after which the world begins even if it is not all there yet, and in how many steps the camera looks once around before. */
+const PATIENCE = 60_000, TURN = 8;
+/** A model or a picture is on its way. */
+let fetching = false; DefaultLoadingManager.onStart = () => { fetching = true; }; DefaultLoadingManager.onLoad = () => { fetching = false; };
 export class WorldSession {
   readonly ground = new Ground();
   readonly camera = new WorldCamera();
@@ -237,7 +247,7 @@ export class WorldSession {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading; this.under = new Below(gr);
     const view = this.view = o.view(gr);
-    this.sound = new CitySound({ ground: this.ground, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel, mate } = this; return mate?.host.sits ? { kind: mate.host.kind, speed: Math.abs(mate.now.speed), burn: mate.now.b.burn > 0.5, slide: Math.abs(mate.now.b.side) } : wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
+    this.sound = new CitySound({ ground: this.ground, show: () => this.fest?.music ?? null, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel, mate } = this; return mate?.host.sits ? { kind: mate.host.kind, speed: Math.abs(mate.now.speed), burn: mate.now.b.burn > 0.5, slide: Math.abs(mate.now.b.side) } : wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.river, this.view, this.sound], this.view.sight[gr.quality.id]);
@@ -262,6 +272,25 @@ export class WorldSession {
   start() {
     this.input = new WorldInput(this.o.area, this.o.controls?.keys, this.o.controls?.pad); this.input.onCommand = (c) => this.command(c); this.input.onTap = (at) => this.tap(at);
     this.picture(0, 0); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
+  }
+  /**
+   * Has everything around the player fetched, built and drawn once in every direction, while something else lies over the world: whoever walks off afterwards waits for nothing more.
+   * `tell` hears what is done, from 0 to 1. A slow device begins after PATIENCE all the same, and one without a graphics chip at once: it would need minutes.
+   */
+  async settle(tell: (share: number) => void, gone: () => boolean): Promise<void> {
+    const { view, chunks, camera, mover: { x, z }, gr } = this; if (gr.software || !view.hurry) { tell(1); return; }
+    const until = performance.now() + PATIENCE, yaw = camera.yaw, stops = () => this.gone || gone() || performance.now() > until;
+    // a page in the background gets no pictures, but it goes on loading
+    let last = performance.now(); const next = () => new Promise<void>((yes) => { const t = setTimeout(yes, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(yes); }); }).then(() => { const now = performance.now(); this.clock += (now - last) / 1000; last = now; if (!stops()) chunks.update(x, z, this.clock * 1000); });
+    for (;;) { const { here, all } = chunks.near(x, z); tell((here / all) * 0.5); if (here >= all || stops()) break; await next(); }
+    // what comes only with its first picture brings more with it: done is it when no other shader has come for a whole turn, and nothing is on its way
+    for (let i = 0, calm = 0, had = -1; (calm < TURN || i < TURN * 2) && !stops(); i++) {
+      // a shader that takes for ever holds nobody up: what it belongs to is seen once it is there
+      await Promise.race([view.hurry(camera.lens), new Promise((yes) => setTimeout(yes, until - performance.now()))]); if (stops()) break;
+      camera.yaw = yaw + (i / TURN) * Math.PI * 2; this.picture(1 / 60, 0); const now = gr.gl.info.programs!.length; calm = now === had && view.whole && !fetching ? calm + 1 : 0; had = now;
+      tell(0.5 + 0.5 * Math.min(1, i / (TURN * 2), Math.max(0.8, calm / TURN))); await next();
+    }
+    camera.yaw = yaw; tell(1);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
   hold(on: boolean) {
@@ -596,7 +625,7 @@ export class WorldSession {
   }
   private command(c: Exclude<Command, 'jump'>) {
     if (this.camera.up) { if (c === 'leave') { this.overlook(false); return; } if (c === 'view' || c === 'cheats' || c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') return; }
-    if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film && !this.under.on) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film && !this.under.on) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else { const t = this.thing, does = t && 'use' in t ? t : null; if (does && !this.o.reads?.()) does.use(); else this.o.onUse(does ? null : (t as Thing | null)); }
   }
 
   /** whether the last step was one of somebody who wants to run */

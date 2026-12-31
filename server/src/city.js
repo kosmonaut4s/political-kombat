@@ -133,8 +133,8 @@ export class City {
     if (!at || on?.n !== n || now > on.began + FEST.lasts * 1000 || Math.hypot(at[0] - on.x, at[2] - on.z) > on.r + FEST.beside) return false;
     if (this.fest?.n !== n) this.fest = { n, hits: new Map(), sum: 0, won: null, files: new Set(), file: undefined };
     const { fest } = this; if (fest.won !== null || now - (fest.hits.get(playerId) ?? -Infinity) < FEST.gap * 1000) return false;
-    // in every other show it rains files: each is there once, and only for a while; two seconds are for the way over the net
-    const files = n % 2 === 1; if (files !== (file !== undefined)) return false;
+    // each file is there once, and only for a while; two seconds are for the way over the net
+    const files = FEST.files(n); if (files !== (file !== undefined)) return false;
     if (files) { const age = (now - on.began) / 1000 - file * FEST.sheet.every; if (fest.files.has(file) || age < -2 || age > FEST.sheet.stays + 2) return false; fest.files.add(file); }
     fest.file = file; fest.hits.set(playerId, now); fest.sum++; if (fest.sum >= FEST.goal(fest.hits.size)) fest.won = now - on.began;
     return true;

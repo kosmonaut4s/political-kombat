@@ -7,7 +7,8 @@ import { FEST, FIGHTS, festOn, SQUARES } from '../src/catalog.js';
 import { PROTOCOL, validateMessage } from '../src/validate.js';
 import { DAY, start } from './economy.kit.js';
 
-const N = 9 * 440_000, BEGAN = (N * FEST.every + FEST.begins) * 1000, [X, Z, R] = SQUARES[0], at = (x, z) => [x, 0, z, 0, 0, 1];
+/** the pig on the first square; after it comes the rain of files, and then the bear */
+const N = 9 * 440_001, BEGAN = (N * FEST.every + FEST.begins) * 1000, [X, Z, R] = SQUARES[0], at = (x, z) => [x, 0, z, 0, 0, 1];
 const city = (...names) => { const c = new City(); for (const n of names) { c.enter(n, { name: n, look: '{}', build: null }); c.move(n, at(X, Z), BEGAN); } return c; };
 
 it('fest: the clock says when and where, and the square before is another one', () => {
@@ -33,8 +34,9 @@ it('fest: a file counts once, whoever is first, only while it is there, and neve
   assert.equal(c.touch('b', n, t, 10), false); assert.deepEqual(c.hunted(null, t), { t: 'fest', n, sum: 1, goal: 10, gone: [10] });
   // not thrown yet, and gone again; the one that was refused costs nobody anything
   assert.equal(c.touch('b', n, t, 21), false); assert.equal(c.touch('b', n, t, 0), false); assert.equal(c.touch('b', n, t, 11), true); assert.deepEqual(c.hunted('b', t), { t: 'fest', n, sum: 2, goal: 16, by: 2, file: 11 });
-  // the pig has no files
+  // the pig has no files, and neither has the bear, which counts without them
   const p = city('a'); assert.equal(p.touch('a', N, BEGAN + 5000, 3), false);
+  const bear = N + 2, b = festOn(BEGAN + 2 * FEST.every * 1000), then = b.began + 5000; p.move('a', at(b.x, b.z), then); assert.equal(p.touch('a', bear, then, 3), false); assert.equal(p.touch('a', bear, then), true);
 });
 it('fest: nothing but the number of a show gets through', () => {
   for (const n of ['1', -1, 1.5, null, undefined, [1], 1e12]) assert.equal(validateMessage({ t: 'fest', n }).ok, false, String(n));
