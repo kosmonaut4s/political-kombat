@@ -38,11 +38,13 @@ export const NEWS: readonly News[] = [
       'Straßenmusik in der U-Bahn: Auf sechs Bahnsteigen trommelt ein ausgemusterter Fahrkartenautomat, jeder mit einem von drei eigenen Stücken. Je näher Du kommst, desto lauter hörst Du ihn, und alle Spieler hören denselben Takt.',
       'Die drei U-Bahn-Linien liegen jetzt auf der großen Karte, mit allen Bahnhöfen und den Zügen, die gerade fahren. Im Filter schaltest Du sie mit „U-Bahn“ aus und ein.',
       'Gleiche Uhr für alle: Wer lange lädt, sah Züge, Autos und Passanten bisher manchmal ein paar Sekunden später als die anderen. Jetzt stellt sich die Uhr laufend nach.',
+      'Der Boden ist jetzt auch aus der Nähe echt: Asphalt mit Körnung, Rissen, Flicken und Gullydeckeln, aus denen Licht steigt. Gehwegplatten, Pflaster und Bordsteine liegen Stein für Stein anders, mit scharfen Fugen und abgelaufenen Kanten.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [
       { id: 'u-bahn', x: 2330.6, z: -309.5, heading: -2.09, title: 'U-Bahn-Eingang', text: 'Lauf die Treppe hinunter bis durch den Gang: Du bist unten im Bahnhof. Die Minikarte zeigt dort die Linien, weiße Punkte sind die Treppen.' },
       { id: 'u-bahn-zug', x: 661.9, z: -74, heading: 3.27, title: 'U-Bahn fahren', text: 'Geh die Treppe hinunter zum Bahnsteig der U6. Die Tafel zeigt, wann der Zug kommt. Steig ein und fahr bis Unter den Linden.' },
+      { id: 'boden', x: 953.6, z: 560.1, heading: 0.06, title: 'Boden aus der Nähe', text: 'Schau beim Gehen nach unten: keine Platte gleicht der anderen. Dann über den Bordstein auf die Straße, dort liegen Risse, Flicken und Gullydeckel.' },
       { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
       { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
       { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Zieh die Stadt mit der Maus, tippe auf einen Ort und wechsle oben rechts zur Karte.' },

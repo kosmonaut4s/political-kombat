@@ -33,6 +33,7 @@
 * **Straßenmusik in der U-Bahn:** Auf sechs Bahnsteigen trommelt ein ausgemusterter Fahrkartenautomat mit Trichter-Kopf (eigenes Blender-Modell, 0,4 MB) eines von drei selbst geschriebenen Stücken. Arme, Kopf und Becken folgen dem Takt, und alle Spieler hören denselben. Über Gedenkorten spielt niemand
 * **U-Bahn-Netz auf der großen Karte:** Die drei Linien liegen unter den Straßennamen, mit Bahnhöfen, Nummern und den fahrenden Zügen; mit dem Filter „U-Bahn“ schaltbar
 * **Behoben: Uhr zwischen Spielern:** Der Server nannte seine Zeit nur beim Betreten. Hing ein Gerät in dem Moment beim Laden, gingen Züge, Autos und Passanten bei ihm dauerhaft nach. Jetzt schickt er sie mit jeder Bewegung mit (Server muss dafür neu gestartet werden)
+* **Boden aus der Nähe:** Asphalt aus gebrochenen Steinen in Bitumen, mit Fahrspuren, offenen und vergossenen Rissen, Flicken und Gullydeckeln. Granitplatten mit eigener Farbe, Neigung, Rissen und abgelaufenen Kanten, buntes Kleinpflaster mit Sandfugen, Bordsteine mit sichtbarer Seite. Alles wird im Code berechnet, es kommt keine Datei dazu. Auf NIEDRIG bleibt der einfache Boden
 * Behoben: Der Film beim Taxi und die Kamera auf der Hochbahn wurden von der normalen Kamera überschrieben. Neue Figuren und Häuser halten das Bild nicht mehr an, wenn sie zum ersten Mal zu sehen sind
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
 
