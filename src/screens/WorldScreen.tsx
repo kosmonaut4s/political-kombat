@@ -448,7 +448,7 @@ export function WorldScreen() {
         }
         s.onRail = (on) => { audio.play('land'); setNote(on ? 'Zurückbleiben, bitte. Du sitzt in der Linie U0.' : 'Ausgestiegen. Danke, dass du die U-Bahn über der Erde benutzt hast.'); };
         s.under.onHorn = () => { setNote('Runter von den Schienen! Der Zug hat Vorfahrt. Immer.'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); };
-        s.under.onNext = (t) => { const change = linesOf(t.next!).filter((l) => l !== t.line); inform(`${tr(t.next === t.to ? 'Endstation' : 'Nächster Halt')}: ${station(t.next!).name}.${change.length ? ` ${tr('Umsteigen zur {lines}.', { lines: change.join(', ') })}` : ''}`); };
+        s.under.onNext = (t) => { const change = linesOf(t.next!).filter((l) => l !== t.line); inform(`${tr(t.next === t.to ? 'Endstation' : 'Nächster Halt')}: ${tr(station(t.next!).name)}.${change.length ? ` ${tr('Umsteigen zur {lines}.', { lines: change.join(', ') })}` : ''}`); };
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
           busy: () => covered.current || !!s.seated || s.aboard || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,

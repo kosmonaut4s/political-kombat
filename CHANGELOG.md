@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.20.0 – in Arbeit
+
+* **Litauisch und Russisch:** Zwei neue Sprachen in den Einstellungen, Litauisch in der Sprache junger Gamer, Russisch locker und per Du. Übersetzt ist alles, was das Spiel sagt oder zeigt, auch Leuchtschilder, Plakate, Hologramme und Anzeigen in der Stadt. Gedenkorte, Kirchen, Datenschutz und Fehlermeldungen sind in beiden Sprachen sachlich. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch. Deutsch bleibt die Voreinstellung
+* **Nur geladen, wenn gewählt:** Jedes Wörterbuch kommt erst, wenn jemand die Sprache einstellt. Fehlt ein Text, erscheint Englisch, sonst Deutsch
+* **Mehrzahl, Zahlen und Meter:** „1 kreditas, 2 kreditai, 10 kreditų“: Die Form richtet sich nach der Zahl, Datum und Meter nach der Sprache
+* **Der Ansager** spricht in den neuen Sprachen nur, wenn das Gerät eine passende Stimme hat, sonst schweigt er
+* Ein Test verlangt ab jetzt für jeden neuen Text alle vier Sprachen, dieselben Platzhalter und auf Schildern nur Zeichen, die es dort gibt
+* Kein Muttersprachler hat die Texte geprüft
+
 ## 0.19.0 – in Arbeit
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt für jeden dunkel, leer und kaputt. Jeder bringt ihn selbst zurück ins Licht, auch allein, ohne Server und ohne Profil, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück

@@ -7,6 +7,14 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Litauisch und Russisch',
+    points: [
+      'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.',
+      'Die ganze Stadt spricht mit: Leuchtschilder, Plakate, Anzeigen, Aufträge und Gespräche. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch, wie in echt.',
+    ],
+    places: [],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',

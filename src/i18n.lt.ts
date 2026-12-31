@@ -878,7 +878,7 @@ export const LT: Record<string, string> = {
   'Unbekannter Fehler': 'Nežinoma klaida',
   'LADEN …': 'KRAUNASI …',
   'POLITICAL KOMBAT – satirisches 3D-Kampfspiel': 'POLITICAL KOMBAT – satyrinis 3D fightingas',
-  'Kandidatenliste': 'Kandidatų sąrašas',
+  'Kandidatenliste': 'Kandidatai',
   'Kandidaten': 'Kandidatai',
   'Deine Wahl': 'Tavo pasirinkimas',
   'Person 1 wählt': 'Renkasi 1 žaidėjas',
@@ -3891,4 +3891,9 @@ export const LT: Record<string, string> = {
   'Pierrot Sprechzettel': 'Pjero Špargalkė',
   'Gräfin Nox': 'Grafienė Nox',
   'Viktoria': 'Viktorija',
+  'Kreuzberg': 'Kroicbergas',
+  'Tunnel': 'Tunelis',
+  'Litauisch und Russisch': 'Lietuvių ir rusų kalbos',
+  'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.': 'Žaidimas dabar šneka ir lietuviškai, ir rusiškai. Lietuviškai – taip, kaip kalba jauni geimeriai. Kalbą išsirinksi nustatymuose.',
+  'Die ganze Stadt spricht mit: Leuchtschilder, Plakate, Anzeigen, Aufträge und Gespräche. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch, wie in echt.': 'Kartu šneka visas miestas: neoninės iškabos, plakatai, ekranai, užduotys ir pokalbiai. Gatvių pavadinimai ir metro stočių lentelės lieka vokiškos, kaip iš tikrųjų.',
 };

@@ -9,7 +9,7 @@ import { useT } from '@/hooks/useT';
 interface Props { /** where it takes place */ place: { name: string; place: string }; /** what ends the entrance early */ skip: string; ref: Ref<HTMLDivElement>; chars: [CharacterConfig, CharacterConfig]; names: [string, string]; rounds: number; free: boolean; touch: boolean; labels: [string, string]; boss?: [boolean, boolean] }
 
 function Side({ i, c, name, rounds, label, boss }: { i: 0 | 1; c: CharacterConfig; name: string; rounds: number; label: string; boss: boolean }) {
-  const t = useT(), long = ems(name, 0.005), tag = boss ? 'Boss' : t(label);
+  const t = useT(), long = ems(name, 0.005), tag = t(boss ? 'Boss' : label);
   return (
     <div className="hud-side" data-side={i} data-boss={boss || undefined} data-long={long > 7 || undefined} data-hud={`side${i}`} style={{ '--accent': c.accent } as React.CSSProperties}>
       <img className="hud-face" src={portraitUrl(c.id)} alt="" draggable={false} />
