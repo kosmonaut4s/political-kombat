@@ -42,6 +42,8 @@ const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 180, MEDIUM: 260, HIGH
 const HORIZON = 2600, SHADE = 34;
 /** Milliseconds of a picture that go into pieces of the city that have just come. */
 const BUILDS = 3;
+/** Metres above the ground from which on the mirror is only drawn for every third picture. */
+const FEW_MIRRORS = 150;
 /** Where the moon stands above what it looks at, and the two directions across its light, which are those of its shadow map. */
 const MOON = new Vector3(-46, 78, 40), ACROSS = new Vector3().crossVectors(new Vector3(0, 1, 0), MOON).normalize(), UPWARD = new Vector3().crossVectors(MOON, ACROSS).normalize();
 // Beyond its map the moon throws no shadow, and the edge of the map, 34 m from the player, walked over the walls as a hard line with every step: now the shadows thin out over the last metres before it.
@@ -148,7 +150,7 @@ export class CityView implements View {
   get whole(): boolean { return !this.due.length && !this.warming; }
   remove(key: string) { const late = new Set(this.due.filter((e) => e.key === key).map((e) => e.l)); this.due = this.due.filter((e) => e.key !== key); for (const l of this.layers) if (!late.has(l)) l.remove?.(key); }
 
-  together = false;
+  together = false; private mirrors = 0;
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams) {
     const { gr, moon, shared, world, scene } = this, f: Frame = { time, dt, x, y, z, floor, lens, together: this.together };
     // the figure is put in by the session; the cheap mirror only shows what is marked
@@ -172,7 +174,8 @@ export class CityView implements View {
     const high = lens.position.y;
     world.position.y = -floor; lens.position.y = high - floor; lens.updateMatrixWorld();
     gr.beginFrame();
-    if (shared.reflection) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
+    // from high above the wet ground shows little, and what it shows hardly changes from one picture to the next
+    if (shared.reflection && (up < FEW_MIRRORS || this.mirrors++ % 3 === 0)) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
     shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     // where nothing is alive the picture has less colour as well
     const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = (1.14 + 0.16 * bleak) * (1 - 0.5 * life.dark(x, z)); look.vignette = 0.34 + 0.16 * bleak;
