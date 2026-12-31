@@ -1,6 +1,7 @@
 import { uLife, uWake } from './LifeField';
 import { BufferAttribute, BufferGeometry, CircleGeometry, DataTexture, Group, type IUniform, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, RGBAFormat, type ShaderMaterial, Vector3 } from 'three';
 import { AREA, PROP, SURF } from '../../city/format';
+import { doorNear } from '../../under/doors';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { groundMesh } from '../chunkMesh';
 import { type Frame, type Layer, type Shared, uFine, uStill } from './shared';
@@ -81,7 +82,7 @@ export class Streets implements Layer {
 
   update(f: Frame) {
     const { x, y, z, floor } = f; this.wake.update(f);
-    this.u.uFloor.value = floor; (this.u.uMe.value as Vector3).set(x, y + 1.2, z); this.plain.position.set(x, floor - 1.5, z);
+    this.u.uFloor.value = floor; (this.u.uMe.value as Vector3).set(x, y + 1.2, z); this.plain.position.set(x, floor - (doorNear(x, z, 60) ? 7 : 1.5), z);
     this.border.visible = Math.min(x - AREA.x0, AREA.x1 - x, z - AREA.z0, AREA.z1 - z) < NEAR;
   }
   hidden() { return [this.flat]; }

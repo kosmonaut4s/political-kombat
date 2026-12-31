@@ -1,5 +1,5 @@
 import type { Cat, Levels } from './city/life';
-import { Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
+import { type Color, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
@@ -40,6 +40,8 @@ import { Bearing, carried, drive, DRIVES, fits, type Motion, still } from './pla
 import type { Roads } from './view/city/CarsRoads';
 import type { Boarding } from './view/city/Rides';
 import type { Shared } from './view/city/shared';
+import { Below } from './under/Below';
+import { across, doorNear, DOORS, type End, STANDS } from './under/doors';
 import { type Held, held, hold, lay, LOOKS, seatIn } from './play/cabin';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from './play/climb';
 import { type Adrift, type Cab, type CarRide, type DoorRide, type Driven, type Host, type HullRide, hasDoor, isCar, isHull, isShut, isSky, type KerbRide, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat, takesGuests } from './play/seat';
@@ -79,6 +81,8 @@ export interface View extends Keeper {
   readonly sky?: { readonly taken: SkyTaken; nearest(x: number, z: number): Offer<SkyRide> | null };
   /** what stands in the street and can be used: `take`, `lead` and `leave` are for what is ridden, see Props */
   readonly props?: { /** tubs with plants that are in somebody's way there */ solids(x: number, z: number): readonly Solid[]; onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (KerbRide | 'bench' | 'vending')[], x: number, z: number, reach: number): { kind: KerbRide | 'bench' | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: KerbRide, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
+  /** the player is below the city, in light of this colour */
+  under?(glow: Color, dt: number): void;
   /** others are here as well, and the time is the same for all of them */
   together?: boolean;
   /** the plan of the whole city, which lies between the houses of the horizon when they are seen from above */
@@ -95,7 +99,7 @@ export const HOUR = 3584;
 /** Somebody or something beside the player that is no part of the loaded world, and what the button of a thing does with it. `title` is all that the button says. */
 export interface Near { title: string; use(): void }
 /** What moves in the world besides the player. */
-export interface Extra { update(dt: number, x: number, z: number): void; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[]; /** all of that, for the passers-by: another list whenever something has come or gone */ readonly stands?: readonly Solid[] | null }
+export interface Extra { update(dt: number, x: number, z: number): void; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[]; /** all of that, for the passers-by: another list whenever something has come or gone */ readonly stands?: readonly Solid[] | null; /** the player goes below the city or comes back: whoever has this goes on there and puts its figures in here, everything else waits */ dive?(to: Object3D): void }
 
 export interface WorldOptions {
   /** everything else is fetched while somebody still thinks about who they are */
@@ -169,7 +173,9 @@ export class WorldSession {
   /** somebody watches: this looks for them until it says no or they walk */
   watch: ((lens: PerspectiveCamera) => boolean) | null = null;
   /** rides on the elevated railway, and what is called when one begins or ends */
-  readonly rail = new Passenger(); onRail: ((aboard: boolean) => void) | null = null; private leaves = false;
+  readonly rail = new Passenger(); readonly under: Below;
+  /** where the figures of the players are */
+  private get scene(): Object3D { return this.under.on ? this.under.view!.world : this.view.world; } onRail: ((aboard: boolean) => void) | null = null; private leaves = false;
   /** the player sits in a taxi or a train and is taken along */
   get aboard(): boolean { return this.rail.aboard || !!this.cab?.aboard || !!this.mate; }
   /** beside whom the player sits, or is just about to */
@@ -220,7 +226,7 @@ export class WorldSession {
 
   private constructor(private readonly gr: GameRenderer, private readonly o: WorldOptions) {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
-    this.camera.yaw = o.start.heading;
+    this.camera.yaw = o.start.heading; this.under = new Below(gr);
     const view = this.view = o.view(gr);
     this.sound = new CitySound({ ground: this.ground, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel, mate } = this; return mate?.host.sits ? { kind: mate.host.kind, speed: Math.abs(mate.now.speed), burn: mate.now.b.burn > 0.5, slide: Math.abs(mate.now.b.side) } : wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
@@ -273,7 +279,7 @@ export class WorldSession {
   figure(visible: boolean) { const { parent } = this.walker.view.group; if (parent) parent.visible = visible; }
   /** Puts the player on the nearest free place there, once its ground is loaded; false if nobody waits for it any more. Fails where there is none; the player then stays where they are. */
   async jumpTo(x: number, z: number, heading = this.mover.heading): Promise<boolean> {
-    const mine = ++this.jump; this.rise(true); this.sinks = null;
+    const mine = ++this.jump; this.rise(true); this.sinks = null; if (this.under.on) this.surface();
     if (!this.ground.has(keyOf(chunkOf(x), chunkOf(z)))) await this.chunks.first(x, z);
     if (this.gone || mine !== this.jump) return false;
     // from here on nothing may wait: the next picture would forget the piece again, which is far away from where the player still is
@@ -286,13 +292,23 @@ export class WorldSession {
   lift(at: { x: number; y: number; z: number; heading: number }) {
     this.jump++; Object.assign(this.mover, at, { vx: 0, vy: 0, vz: 0, grounded: true }); this.camera.yaw = at.heading; this.trace.reset(); this.acc = 0;
   }
+  /** Everything of the players goes to the city, or to what lies below it. */
+  private move(down: boolean) { const { under, ground } = this; under.on = down; ground.deep = down ? under.ground : null; this.walker.addTo(this.scene); for (const e of this.extras) e.dive?.(this.scene); this.sound.hush(down); this.watch = null; this.thing = null; this.o.onThing(null); }
+  /** Through the middle of a passage: the same steps go on in its other half, and the camera looks the same way as before. */
+  private pass(way: { from: End; to: End }) {
+    const { mover: m, camera } = this, { turn, ...at } = across(way, m.x, m.y, m.z), s = Math.sin(turn), c = Math.cos(turn); Object.assign(m, at, { vx: m.vx * c + m.vz * s, vz: m.vz * c - m.vx * s, heading: m.heading + turn }); camera.yaw += turn; this.move(!!way.to.line); this.trace.reset(); this.acc = 0;
+  }
+  /** Where the player is, or the nearest stairs for whoever is below: from there they go on the next time. */
+  get stand(): { x: number; z: number; heading: number } { const { mover: m } = this, d = this.under.on && doorNear(m.x, m.z, Infinity); return d ? { x: d.mouth.x - Math.sin(d.yaw) * 2, z: d.mouth.z - Math.cos(d.yaw) * 2, heading: d.yaw + Math.PI } : m; }
+  /** Whoever is below is in the street above again, wherever that is. */
+  private surface() { const { mover: m } = this; this.move(false); this.under.light = 1; m.y = this.ground.top(m.x, m.z) ?? m.y; this.trace.reset(); }
   /** Somebody else goes on from here, as soon as their figure is there; false if nobody waits for it any more. Fails where it cannot be loaded; the old one then stays. */
   async dress(hero: CharacterConfig): Promise<boolean> {
     const mine = ++this.change, wanted = () => !this.gone && mine === this.change, v = await FighterView.load(hero, buildFighterDef(hero), 0, 0, this.gr.quality);
     if (wanted()) await this.gr.upload(v.model.textures);
     if (!wanted()) { v.dispose(); return false; }
     const old = this.walker;
-    this.figure(false); this.walker = new Walker(v).wear(this.worn).addTo(this.view.world);
+    this.figure(false); this.walker = new Walker(v).wear(this.worn).addTo(this.scene);
     // the city only looks for new figures to light when it sees another number of them than before
     this.advance(0); old.dispose(); pruneModels([]);
     return true;
@@ -527,7 +543,7 @@ export class WorldSession {
   tread(e: { pointerId: number; clientX: number; clientY: number }) { this.input?.tread(e); }
   get thumb(): WorldInput['thumb'] { return this.input?.thumb ?? { walk: null, hurry: false }; }
   give(c: Command) { this.input?.give(c); }
-  quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
+  quality(q: QualityProfile) { this.view.quality(q); this.under.view?.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
 
   /** The map over the city: told where the player is and whether they want to go somewhere, it says what is to be seen from above, and how many metres there are from the middle to the upper edge. Without one it is what lies around them. */
   chart: ((x: number, z: number, heading: number, goes: boolean) => { x: number; z: number; half: number } | null) | null = null;
@@ -535,19 +551,20 @@ export class WorldSession {
   get around(): number { return (0.95 * this.view.sight[this.gr.quality.id]) / Math.max(1, this.camera.lens.aspect); }
   /** The camera rises over the city, or comes back to the player. Nobody fights from up there, and a film has its own pictures. `now`: without the flight. */
   overlook(on: boolean, now = false) {
-    const { camera } = this; if (on === camera.up || (on && (this.brawl?.active || this.cab?.film))) return;
+    // nobody flies up through the ceiling of a station
+    const { camera } = this; now ||= this.under.on; if (on === camera.up || (on && (this.brawl?.active || this.cab?.film))) return;
     if (on) this.watch = null; this.course = this.goes ? this.course ?? camera.facing : null; camera.overlook(on, now); this.input?.overlook(on); this.o.onAbove?.(on);
   }
   /** somebody wants to go somewhere; and the side that is ahead for whoever has not let go since the picture has begun to turn */
   private goes = false; private course: number | null = null;
   private survey(dt: number, x: number, z: number, heading: number) {
-    const { sky, high } = this.camera, at = this.chart?.(x, z, heading, this.goes) ?? { x, z, half: this.around }, y = this.ground.height(at.x, at.z);
+    const { sky, high } = this.camera, at = this.chart?.(x, z, heading, this.goes) ?? { x, z, half: this.around }, y = this.ground.top(at.x, at.z);
     sky.dx = at.x - x; sky.dz = at.z - z; sky.half = at.half; if (y !== null) sky.y += (y - sky.y) * (high ? 1 - Math.exp(-dt * 8) : 1);
   }
 
   private command(c: Exclude<Command, 'jump'>) {
     if (this.camera.up) { if (c === 'leave') { this.overlook(false); return; } if (c === 'view' || c === 'cheats' || c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') return; }
-    if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film && !this.under.on) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
   /** whether the last step was one of somebody who wants to run */
@@ -619,7 +636,11 @@ export class WorldSession {
     if (a.walk) w.climb = this.climber(w.kind, a.at); w.comes = null; this.camera.glide(m.x - a.at.x, m.y - a.at.y, m.z - a.at.z); Object.assign(m, a.at, { vx: 0, vy: 0, vz: 0, heading: a.yaw, grounded: true }); this.trace.reset(); this.idle = 1; view.fx?.land(m.x, m.y, m.z, 1, 4);
   }
   /** Everything that moves or has been left somewhere, for whoever could run into it. */
-  private obstacles() { const { x, z } = this.mover; this.ground.moving = [...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? []), ...this.extras.flatMap((e) => e.solids?.(x, z) ?? [])]; }
+  private obstacles() {
+    const { x, z } = this.mover, door = this.wheel && doorNear(x, z, 24); if (this.under.on) { this.ground.moving = []; return; }
+    // nobody drives down the stairs
+    this.ground.moving = [...(door ? [STANDS[DOORS.indexOf(door)]] : []), ...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? []), ...this.extras.flatMap((e) => e.solids?.(x, z) ?? [])];
+  }
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
@@ -643,10 +664,11 @@ export class WorldSession {
     if (this.camera.up) turned.yaw = turned.pitch = 0;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
-    this.obstacles(); this.comes(dt); this.view.people?.crowd.block([this.view.revival, ...this.extras].flatMap((e) => (e?.stands ? [e.stands] : [])));
+    this.obstacles(); this.comes(dt); this.view.people?.crowd.block([STANDS, ...[this.view.revival, ...this.extras].flatMap((e) => (e?.stands ? [e.stands] : []))]);
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
+    const { under } = this, way = under.update(dt, this.mover, !this.seat && !this.aboard && !this.cheats.fly && !this.brawl?.holds && !this.camera.up, this.camera.lens, this.walker.view.group); if (way) this.pass(way); else if (under.on && this.cheats.fly) this.surface();
     this.clock += dt; this.day += dt;
     if (this.ahead !== null) { const off = (performance.now() / 1000 + this.ahead) % HOUR - this.day; this.day += Math.abs(off) > 0.4 ? off : off * Math.min(1, dt * 2); }
     const { mover: { x, z }, camera: { up, sky } } = this; this.chunks.update(up ? x + sky.dx : x, up ? z + sky.dz : z, this.clock * 1000, x, z);
@@ -713,22 +735,23 @@ export class WorldSession {
     if (car) this.view.cars?.lead({ ...car, gate: this.gate() }); else if (on && isSky(on.kind)) this.view.sky?.taken.lead({ x, y: shown, z, yaw: heading, held: sits, gate: this.gate(), speed: on.q.speed, above: shown - (ground.height(x, z) ?? shown), within: camera.perspective === 'first', ...airLies(on.kind, on.b) }); else if (on && lies && !isHull(on.kind)) this.view.props?.lead(x, shown, z, heading, (o) => lay(lies, o), on.b);
     if (on && !isHull(on.kind) && !isSky(on.kind)) this.view.fx?.ride('me', on.kind, x, shown, z, heading, on.b, dt, m.grounded);
     this.steps.hear(walker.view);
-    for (const e of this.extras) e.update(dt, m.x, m.z);
+    const { under: { on: deep } } = this; for (const e of this.extras) if (!deep || e.dive) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);
     // on the way down from the sky there is nothing to do yet
-    const t = this.sinks ? null : this.o.near?.() ?? (this.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
+    const t = this.sinks ? null : deep ? ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) : this.o.near?.() ?? (this.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = afloat && !flies ? below : ground.height(x, z) ?? below;
     // whoever looks at something else from above sees what goes on there
-    const { x: dx, z: dz } = camera.aside, far = Math.hypot(dx, dz) > 1, there = far ? ground.height(x + dx, z + dz) ?? camera.sky.y : 0;
-    if (far) this.view.draw(camera.lens, x + dx, there, z + dz, there, this.day, dt); else this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.day, dt);
+    const { x: dx, z: dz } = camera.aside, far = Math.hypot(dx, dz) > 1, there = far ? ground.top(x + dx, z + dz) ?? camera.sky.y : 0, { light, view: under } = this.under, blink = light < 1 ? (own: PostParams): PostParams => ({ ...own, exposure: own.exposure * light * light }) : undefined;
+    if (deep && under && !camera.up) { this.view.under?.(under.glow, dt); under.draw(camera.lens, x, y, z, y, this.day, dt, blink); return; }
+    if (far) this.view.draw(camera.lens, x + dx, there, z + dz, there, this.day, dt); else if (deep) { const top = ground.top(x, z) ?? 0; this.view.draw(camera.lens, x, top, z, top, this.day, dt); } else this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.day, dt, blink);
   }
 
   dispose() {
     if (this.gone) return;
     this.gone = true;
     cancelAnimationFrame(this.raf); this.onFrame = null;
-    this.input?.dispose(); this.input = null; this.chunks.dispose(); this.walker?.dispose(); this.sound.dispose(); this.view.dispose();
+    this.input?.dispose(); this.input = null; this.chunks.dispose(); this.walker?.dispose(); this.sound.dispose(); this.view.dispose(); this.under.dispose();
   }
 }

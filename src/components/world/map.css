@@ -66,6 +66,12 @@
 .map-place[data-arena] i { filter: drop-shadow(0 0 7px rgb(255 160 40 / 0.8)); }
 .map-place[data-arena] i::before { rotate: 0deg; border-radius: 50%; background: #3d2205; border-color: #ffb02e; }
 .map-place[data-arena] span { color: #ffd08a; font-size: 0.9rem; }
+/* a station: small, and it says its name only to whoever asks, because most lie beside a place that has the same one */
+.map-place[data-rail] i { width: 34px; height: 34px; margin-top: 5px; filter: drop-shadow(0 0 6px rgb(80 140 255 / 0.8)); }
+.map-place[data-rail] i::before { rotate: 0deg; width: 22px; height: 22px; border-radius: 5px; background: #123a9c; border: 1.5px solid #9dc0ff; }
+.map-place[data-rail] svg { width: 13px; height: 13px; }
+.map-place[data-rail]:not(:hover, :focus-visible, [aria-pressed='true']) span { display: none; }
+.map-place[data-rail] span { color: #bcd4ff; }
 .map-place[data-arena]:not([data-arena='0']) i::before { background: #a8740c; border-color: #fff0c0; }
 
 /* an opponent: the face with a name beside it */

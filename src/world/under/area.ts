@@ -1,0 +1,143 @@
+import { CELLS, CHUNK, type Chunk, chunkOf, keyOf, type Solid } from '../core/chunk';
+import { LINES, station, type StationId } from './net';
+
+/**
+ * Metres: half the length and width of a hall and its height, the same for a tunnel, and the platform in the middle of a hall. RAILS: how far beside the middle of the way the
+ * rails of each direction lie, everywhere the same: so they run straight on out of a hall, and a train has its doors at the edge of the platform.
+ */
+export const HALL = { long: 60, wide: 7.8, high: 8.4 }, TUBE = { wide: 7.6, high: 5.6 }, PLATFORM = { long: 52, wide: 4, high: 0.95 }, RAILS = 5.42;
+/** Metres of the tunnel behind the last station of a line, in which its trains turn. */
+export const TURN = 150;
+/**
+ * The stairs, the same in the street and on a platform: so many steps, their height and depth, half their width, and the length and height of the passage they lead to.
+ * Halfway through that one passes from the city into what lies below it. In a hall they begin so far along it.
+ */
+export const STAIR = { steps: 27, rise: 0.18, run: 0.3, half: 1.7, wall: 0.2, flat: 5, room: 2.3, from: 37, /** metres into the passage at which one is on the other side, and comes out there */ pass: 2.6, out: 2.3 } as const;
+export const FALL = STAIR.steps * STAIR.rise, RUN = STAIR.steps * STAIR.run;
+/** Heights of the floors. The U6 crosses the two others and so lies above them; everybody in the city is far above both. */
+export const DEEP = -26, UPPER = -15, levelOf = (line: string): number => (line === 'U6' ? UPPER : DEEP);
+/** what the walls are, for the picture */
+export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5, stair: 6 } as const;
+const THICK = 0.6, OVERLAP = 3, SLAB = 0.8;
+
+/** A piece of the way with four right angles: its middle, where it leads to, and half of its length and width. */
+export interface Room { line: string; /** null in a tunnel */ id: StationId | null; /** behind the last station: trains turn here */ turn?: true; x: number; z: number; /** the direction along it, of length 1 */ dx: number; dz: number; long: number; wide: number; high: number; floor: number }
+
+/** Two lines that end at the same place cannot have the same hall: that of the U2 lies beside the other one. */
+const ASIDE: Readonly<Record<string, readonly [number, number]>> = { 'U2 alexanderplatz': [78, 62] };
+/** Where the tunnel behind the last station would run into another line it leaves the hall in this direction. */
+const BEND: Readonly<Record<string, readonly [number, number]>> = { 'U2 alexanderplatz': [0.6, -0.8] };
+const middle = (line: string, id: StationId) => { const s = station(id), [a, b] = ASIDE[`${line} ${id}`] ?? [0, 0]; return { x: s.x + a, z: s.z + b }; };
+
+function rooms(): Room[] {
+  return LINES.flatMap(({ id: line, stops }) => {
+    const floor = levelOf(line), at = stops.map((s) => middle(line, s));
+    const halls = stops.map((id, i): Room => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); return { line, id, ...at[i], dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, long: HALL.long, wide: HALL.wide, high: HALL.high, floor }; });
+    const tubes = halls.slice(1).map((q, i): Room => {
+      const p = halls[i], ax = p.x + p.dx * p.long, az = p.z + p.dz * p.long, bx = q.x - q.dx * q.long, bz = q.z - q.dz * q.long, l = Math.hypot(bx - ax, bz - az);
+      return { line, id: null, x: (ax + bx) / 2, z: (az + bz) / 2, dx: (bx - ax) / l, dz: (bz - az) / l, long: l / 2 + OVERLAP, wide: TUBE.wide, high: TUBE.high, floor };
+    });
+    const turns = ([[halls[0], -1], [halls[halls.length - 1], 1]] as const).map(([h, s]): Room => {
+      const [dx, dz] = BEND[`${line} ${h.id}`] ?? [h.dx * s, h.dz * s], x = h.x + h.dx * s * h.long, z = h.z + h.dz * s * h.long;
+      return { line, id: null, turn: true, x: x + (dx * TURN) / 2, z: z + (dz * TURN) / 2, dx, dz, long: TURN / 2 + OVERLAP, wide: TUBE.wide, high: TUBE.high, floor };
+    });
+    return [...halls, ...tubes, ...turns];
+  });
+}
+export const ROOMS: readonly Room[] = rooms();
+export const hallOf = (line: string, id: StationId): Room => ROOMS.find((r) => r.line === line && r.id === id)!;
+export const linesOf = (id: StationId): string[] => LINES.filter((l) => l.stops.includes(id)).map((l) => l.id);
+/** The stairs of a hall: at its end `s`. They lead up to the street, or to the hall of another line. From the street one comes to the first line of a station. */
+export interface Flight { hall: Room; s: 1 | -1; to: 'street' | Room }
+export const FLIGHTS: readonly Flight[] = ROOMS.flatMap((hall): Flight[] => {
+  if (!hall.id) return []; const all = linesOf(hall.id), other = all.find((l) => l !== hall.line);
+  return [{ hall, s: 1, to: 'street' }, ...(other ? [{ hall, s: -1 as const, to: hallOf(other, hall.id) }] : [])];
+});
+/** The place in the world that lies so far along a room and so far across it. */
+export const inRoom = (r: Room, along: number, across: number): [number, number] => [r.x + r.dx * along - r.dz * across, r.z + r.dz * along + r.dx * across];
+/** Whether a place lies in a room, seen from above, with `spare` metres to its walls. */
+const holds = (r: Room, x: number, z: number, spare = 0): boolean => Math.abs((x - r.x) * r.dx + (z - r.z) * r.dz) <= r.long - spare && Math.abs((z - r.z) * r.dx - (x - r.x) * r.dz) <= r.wide - spare;
+/** The room somebody is in whose feet are at `y`; halls come before tunnels. */
+export const roomAt = (x: number, y: number, z: number): Room | null => { let tube: Room | null = null; for (const r of ROOMS) if (y > r.floor - 1 && y < r.floor + r.high && holds(r, x, z)) { if (r.id) return r; tube = r; } return tube; };
+
+type Wall = Solid & { kind: number };
+const block = (r: Room, a0: number, a1: number, c0: number, c1: number, base: number, top: number, kind: number, thin?: true): Wall => ({ ring: [inRoom(r, a0, c0), inRoom(r, a1, c0), inRoom(r, a1, c1), inRoom(r, a0, c1)].flat(), base, top, kind, ...(thin && { thin }) });
+
+/** The parts of one side of a room that no other room of the same floor opens. `side`: from where to where along the edge, and how to get from there to a place. */
+function closed(r: Room, from: number, to: number, at: (v: number) => [number, number]): [number, number][] {
+  let left: [number, number][] = [[from, to]]; const [x0, z0] = at(from), [x1, z1] = at(to), long = to - from;
+  for (const o of ROOMS) {
+    if (o === r || o.floor !== r.floor) continue;
+    let a = 0, b = 1; // the part of the edge that lies within the other room
+    for (const [nx, nz, w] of [[o.dx, o.dz, o.long], [-o.dz, o.dx, o.wide]]) {
+      const p = (x0 - o.x) * nx + (z0 - o.z) * nz, d = (x1 - x0) * nx + (z1 - z0) * nz;
+      if (Math.abs(d) < 1e-9) { if (Math.abs(p) >= w) b = -1; continue; }
+      const u = (-w - p) / d, v = (w - p) / d; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v));
+    }
+    if (b - a < 1e-6) continue;
+    const s = from + a * long, e = from + b * long;
+    left = left.flatMap(([p, q]): [number, number][] => (e <= p || s >= q ? [[p, q]] : [[p, Math.max(p, s)], [Math.min(q, e), q]])).filter(([p, q]) => q - p > 0.01);
+  }
+  return left;
+}
+
+/** Where the columns of a room stand, along it and across: in two rows, on the platform and between the rails. */
+export function pillarsOf({ id, long, turn }: Room): [number, number][] { if (turn) return []; const n = id ? 3.5 : Math.floor((long - 8) / 12), out: [number, number][] = []; for (let i = -n; i <= n; i++) out.push([i * 12, -2.4], [i * 12, 2.4]); return out; }
+
+/** The walls of a room as somebody inside sees them: from where to where, and the direction they look in. */
+export interface Side { a: [number, number]; b: [number, number]; from: number; to: number; nx: number; nz: number; end: boolean }
+export function sidesOf(r: Room): Side[] {
+  const { long, wide, dx, dz } = r;
+  return [-1, 1].flatMap((s): Side[] => [
+    ...closed(r, -long, long, (v) => inRoom(r, v, s * wide)).map(([from, to]): Side => ({ a: inRoom(r, from, s * wide), b: inRoom(r, to, s * wide), from, to, nx: dz * s, nz: -dx * s, end: false })),
+    ...closed(r, -wide, wide, (v) => inRoom(r, s * long, v)).map(([from, to]): Side => ({ a: inRoom(r, s * long, from), b: inRoom(r, s * long, to), from, to, nx: -dx * s, nz: -dz * s, end: true })),
+  ]);
+}
+
+function walls(): Wall[] {
+  const out: Wall[] = [];
+  for (const r of ROOMS) {
+    const { long, wide, floor, high } = r, kind = r.id ? KIND.wall : KIND.tube, top = floor + HALL.high + 1;
+    for (const { a, b, nx, nz } of sidesOf(r)) out.push({ ring: [...a, ...b, b[0] - nx * THICK, b[1] - nz * THICK, a[0] - nx * THICK, a[1] - nz * THICK], base: floor - SLAB, top, kind });
+    out.push(block(r, -long, long, -wide, wide, floor + high, top, KIND.roof));
+    // the upper line runs on a floor of its own, the others on the ground
+    if (floor !== DEEP) out.push(block(r, -long - THICK, long + THICK, -wide - THICK, wide + THICK, floor - SLAB, floor, KIND.slab));
+    if (!r.id) { for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor, floor + high, KIND.column, true)); continue; }
+    const P = PLATFORM; out.push(block(r, -P.long, P.long, -P.wide, P.wide, floor, floor + P.high, KIND.platform));
+    for (const s of [-1, 1]) for (let i = 1; i < 3; i++) out.push(block(r, s * P.long, s * (P.long + (3 - i) * 0.45), -P.wide, P.wide, floor, floor + (P.high * i) / 3, KIND.platform));
+    for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor + P.high, floor + high, KIND.column, true));
+  }
+  const { steps, rise, run, half, wall, flat, room, from } = STAIR;
+  for (const { hall: r, s } of FLIGHTS) {
+    const y = r.floor + PLATFORM.high, along = (a: number, b: number, c0: number, c1: number, base: number, top: number, thin?: true) => out.push(block(r, Math.min(s * a, s * b), Math.max(s * a, s * b), c0, c1, base, top, KIND.stair, thin)), end = from + RUN + flat;
+    for (let i = 0; i < steps; i++) along(from + i * run, from + (i + 1) * run, -half, half, y, y + (i + 1) * rise);
+    along(from + RUN, end, -half - wall, half + wall, y + FALL - 0.35, y + FALL); along(end, end + wall, -half - wall, half + wall, y + FALL - 0.35, y + FALL + room);
+    for (const c of [-half - wall, half]) { for (let i = 0; i < steps; i += 3) along(from + i * run, from + (i + 3) * run, c, c + wall, y, y + (i + 2) * rise + 1, true); along(from + RUN, end, c, c + wall, y + FALL, y + FALL + room); }
+  }
+  return out;
+}
+
+let pieces: Map<string, Solid[]> | null = null;
+/** Everything there is below Berlin, by the piece of the world it lies in. */
+function sorted(): Map<string, Solid[]> {
+  const map = new Map<string, Solid[]>();
+  for (const w of walls()) {
+    const xs = w.ring.filter((_, i) => i % 2 === 0), zs = w.ring.filter((_, i) => i % 2 === 1);
+    for (let cx = chunkOf(Math.min(...xs) - 1); cx <= chunkOf(Math.max(...xs) + 1); cx++) for (let cz = chunkOf(Math.min(...zs) - 1); cz <= chunkOf(Math.max(...zs) + 1); cz++) {
+      const key = keyOf(cx, cz), list = map.get(key) ?? []; map.set(key, list);
+      list.push({ ...w, ring: w.ring.map((v, i) => v - (i % 2 ? cz : cx) * CHUNK) });
+    }
+  }
+  return map;
+}
+/** A piece of the world below the city, as the engine wants it; null where nobody has dug. */
+export function underChunk(cx: number, cz: number): Promise<Chunk | null> {
+  const solids = (pieces ??= sorted()).get(keyOf(cx, cz)); if (!solids) return Promise.resolve(null);
+  return Promise.resolve({ cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] });
+}
+export const allChunks = (): Chunk[] => [...(pieces ??= sorted())].map(([key, solids]) => { const [cx, cz] = key.split('_').map(Number); return { cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] }; });
+/** Where somebody steps out of the lift of a station: on the platform, looking along it. */
+export function platformOf(id: StationId, line = LINES.find((l) => l.stops.includes(id))!.id): { x: number; y: number; z: number; heading: number } {
+  const r = hallOf(line, id), [x, z] = inRoom(r, -28, 0);
+  return { x, y: r.floor + PLATFORM.high, z, heading: Math.atan2(r.dx, r.dz) };
+}

@@ -14,6 +14,7 @@ import { RESULTS } from '@/world/cinema/results';
 import { arenaFilm, ARRIVAL, FINALE, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS as RINGS } from '@/world/city/arenas';
 import { ROOF_TEXT, ROOFS } from '@/world/city/roofs';
+import { STATIONS } from '@/world/under/net';
 import { NEWS } from '@/world/city/news';
 import { EMOTES, EXTRAS, TITLES } from '@/world/actor/wear';
 import { FEST_TEXTS } from '@/world/guide/fests';
@@ -95,7 +96,7 @@ describe('English coverage of the game data', () => {
   it('films and famous places of Berlin', () => {
     check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id)), ...RINGS.flatMap((a) => [arenaFilm(a.id), triumph(a.id, 'champion'), triumph(a.id, 'owner')])].flatMap((s) => s.text));
     check('result', Object.values(RESULTS).flatMap((r) => [r.won, r.lost]));
-    check('board', BOARDS.flatMap((b) => [b.title, b.text]));
+    check('board', BOARDS.flatMap((b) => [b.title, b.text])); check('station', STATIONS.map((s) => s.text));
     check('wear', [...EMOTES.map((e) => e.name), ...Object.values(EXTRAS).map((e) => e.name), ...Object.values(TITLES)]);
     check('job', [...Object.values(JOBS).flatMap((j) => [j.name, j.say, j.done ?? j.say]), ...WISHES.flatMap((w) => [w.say, w.ask]), ...Object.values(RIDDLES), ...[5, 10, 40, 90].map(heat)]);
     check('roof', [ROOF_TEXT, ...ROOFS.flatMap((r) => [r.title, r.line])]);

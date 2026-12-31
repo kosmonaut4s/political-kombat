@@ -12,6 +12,7 @@ import { CAST, MOVES } from '@/world/people/cast';
 import { Crowd, type Person } from '@/world/people/crowd';
 import { BUMPED, REMARKS } from '@/world/people/remarks';
 import { quiet } from '@/world/people/routes';
+import { STANDS } from '@/world/under/doors';
 import { POLES } from '@/world/view/city/RevivalWorks';
 
 const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(DIR + file))).buffer;
@@ -29,7 +30,7 @@ const pieces = (x: number, z: number): Chunk[] => {
 const surf = (x: number, z: number, plane: number): number => { const cx = chunkOf(x), cz = chunkOf(z), a = known.get(keyOf(cx, cz))!.city!.a.surf; return a[(plane * SURF + Math.round((z - cz * CHUNK) * 2)) * SURF + Math.round((x - cx * CHUNK) * 2)]; };
 const STEP = 1 / 60, turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 /** A crowd at a place, with a camera that looks at the player from behind, to the north. */
-const crowd = (x: number, z: number, most = 45, seed = 1) => { const c = new Crowd(seed); c.most = most; for (const p of pieces(x, z)) c.add(p); const go = (dt: number, px = x, pz = z) => c.update(dt, px, pz, { x: px, y: (ground.height(px, pz) ?? 0) + 2.6, z: pz + 4 }); go(0); return { c, go }; };
+const crowd = (x: number, z: number, most = 45, seed = 1) => { const c = new Crowd(seed); c.most = most; for (const p of pieces(x, z)) c.add(p); c.block([STANDS]); const go = (dt: number, px = x, pz = z) => c.update(dt, px, pz, { x: px, y: (ground.height(px, pz) ?? 0) + 2.6, z: pz + 4 }); go(0); return { c, go }; };
 const there = (c: Crowd) => c.people.filter((p) => p.there > 0.05);
 /** What is wrong with where somebody is. */
 const wrong = ({ x, y, z }: Person): string => {

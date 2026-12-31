@@ -10,6 +10,8 @@ import type { Others } from '@/world/online/Others';
 import type { Atlas } from '@/world/plan/Atlas';
 import { MiniMap as Drawing } from '@/world/plan/MiniMap';
 import { Whereabouts } from '@/world/plan/Whereabouts';
+import { roomAt } from '@/world/under/area';
+import { station } from '@/world/under/net';
 import type { Navi } from '@/world/view/Navi';
 import type { WorldSession } from '@/world/WorldSession';
 
@@ -26,9 +28,9 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
     let asked = -Infinity;
     sized.observe(el);
     world.onFrame = (now) => {
-      const { x, z, heading } = world.mover, { off } = useMapView.getState(), { beaten } = useScenes.getState();
+      const { x, y, z, heading } = world.mover, deep = map.deep = world.under.on, { off } = useMapView.getState(), { beaten } = useScenes.getState();
       map.draw(x, z, heading, world.camera.facing, now, rivals?.places.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')) ?? [], beaten, off.includes('fellows') ? [] : others?.places, off.includes('robots') ? [] : world.view.life?.robots.seen, task.current?.leads(x, z) ?? world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, off.includes('fest') ? null : world.fest?.spot, shows.current);
-      if (now - asked > 250) { asked = now; onWhere(place.at(x, z)); }
+      if (now - asked > 250) { asked = now; const room = deep ? roomAt(x, y, z) : null; onWhere(room ? (room.id ? `U ${station(room.id).name}` : `Tunnel ${room.line}`) : place.at(x, z)); }
     };
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); drawn.current = null; };
   }, [atlas, world, rivals, others, onWhere]);

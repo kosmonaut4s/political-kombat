@@ -1,0 +1,126 @@
+import { Color, MeshStandardMaterial, type Texture } from 'three';
+import type { StationId } from '../under/net';
+import { RAILS } from '../under/area';
+import { PART } from './UnderShape';
+
+/** How a station looks: its tiles, its light, and what its ceiling shows. 0: beams of light, 1: a sky full of stars, 2: a net of neon. */
+export interface Look { tile: string; glow: string; sky: 0 | 1 | 2 }
+export const LOOKS: Readonly<Record<StationId, Look>> = {
+  hauptbahnhof: { tile: '#8fa3b5', glow: '#39d5ff', sky: 0 }, bundestag: { tile: '#b9bcc2', glow: '#ffd27a', sky: 0 }, 'brandenburger-tor': { tile: '#d0c29c', glow: '#ff9a3c', sky: 0 }, 'unter-den-linden': { tile: '#7fae8a', glow: '#5dffb0', sky: 2 },
+  museumsinsel: { tile: '#4a5f9c', glow: '#8fb4ff', sky: 1 }, 'rotes-rathaus': { tile: '#c2563f', glow: '#ff6a4a', sky: 0 }, alexanderplatz: { tile: '#4f9a94', glow: '#35fff0', sky: 2 }, 'oranienburger-tor': { tile: '#c9b24a', glow: '#ffe14a', sky: 0 },
+  friedrichstrasse: { tile: '#c7b36b', glow: '#ff4fd8', sky: 2 }, stadtmitte: { tile: '#9a86bd', glow: '#c47bff', sky: 0 }, kochstrasse: { tile: '#5f8fae', glow: '#4aa8ff', sky: 2 }, 'hallesches-tor': { tile: '#a9b58c', glow: '#b8ff4a', sky: 0 },
+  'potsdamer-platz': { tile: '#aeb8c4', glow: '#ff3fa4', sky: 2 }, wilhelmstrasse: { tile: '#8f3f45', glow: '#ff5a6a', sky: 0 }, hausvogteiplatz: { tile: '#6f7fa8', glow: '#a8c8ff', sky: 1 }, spittelmarkt: { tile: '#5fa8b5', glow: '#4affea', sky: 0 },
+  'maerkisches-museum': { tile: '#b88f6a', glow: '#ffb04a', sky: 0 }, klosterstrasse: { tile: '#b58a5a', glow: '#ff8a3c', sky: 0 },
+};
+/** For the tunnels: bare concrete, and the light of their line. */
+export const tunnelLook = (colour: string): Look => ({ tile: '#5d6068', glow: colour, sky: 0 });
+
+const is = (p: number) => `abs( vPart - ${p}.0 ) < 0.5`;
+/** One look for everything below the city. All light comes from lamps whose places are known, so the shader works out by itself what they do to walls and floors. */
+export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
+  m.defines = { ...m.defines, SKY: sky, LIFT: tube ? '0.3' : sky === 1 ? '0.12' : '0.38', ...(tube && { TUBE: 1 }) };
+  m.customProgramCacheKey = () => `under ${sky} ${tube}`;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = aPart; vAt = uv; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns;
+float dice( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 43.7 ); }
+float grain( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( dice( i ), dice( i + vec2( 1, 0 ) ), f.x ), mix( dice( i + vec2( 0, 1 ) ), dice( i + 1.0 ), f.x ), f.y ); }
+/** 1 on a line of this half width at every whole number, as soft as the picture is coarse there */
+float line( float v, float w ) { float d = abs( fract( v + 0.5 ) - 0.5 ), e = fwidth( v ) + 1e-5; return ( 1.0 - smoothstep( w, w + e, d ) ) * min( 1.0, w * 4.0 / e + 0.15 ); }
+/** What shines in the ceiling, so far along and across. */
+vec3 above( vec2 p, float soft ) {
+#ifdef TUBE
+  float ring = 1.0 - smoothstep( 0.05, 0.11 + soft, abs( fract( p.x / 12.0 + 0.5 ) - 0.5 ) * 12.0 );
+  return uGlow * ring * 1.5;
+#elif SKY == 1
+  // in a floor that is not quite smooth single stars run into one soft light
+  if ( soft > 0.0 ) return mix( vec3( 0.8, 0.85, 1.0 ), uGlow, 0.5 ) * ( 0.12 + 0.75 * pow( max( 0.0, grain( p * 0.9 ) ), 3.0 ) );
+  vec2 c = floor( p * 1.6 ), f = fract( p * 1.6 ) - 0.5, o = vec2( dice( c + 3.0 ), dice( c + 9.0 ) ) - 0.5; float d = length( f - o * 0.7 ), on = step( 0.45, dice( c ) ), pulse = 0.65 + 0.35 * sin( uTime * ( 0.6 + dice( c + 5.0 ) ) + dice( c + 1.0 ) * 40.0 );
+  return mix( vec3( 1.0, 0.94, 0.8 ), uGlow, dice( c + 7.0 ) ) * on * pulse * ( 1.0 - smoothstep( 0.03, 0.09 + soft, d ) ) * 2.4 + uGlow * 0.05;
+#elif SKY == 2
+  vec2 q = vec2( p.x + p.y, p.x - p.y ) / 3.0; float n = max( 1.0 - smoothstep( 0.012, 0.03 + soft * 0.3, abs( fract( q.x ) - 0.5 ) ), 1.0 - smoothstep( 0.012, 0.03 + soft * 0.3, abs( fract( q.y ) - 0.5 ) ) ), run = 0.45 + 0.55 * smoothstep( 0.55, 1.0, sin( p.x * 0.12 - uTime * 1.1 ) );
+  return uGlow * n * run * 2.0;
+#else
+  float beam = 1.0 - smoothstep( 0.1, 0.16 + soft, abs( fract( p.x / 4.0 ) - 0.5 ) * 4.0 ), part = 1.0 - smoothstep( 7.6, 8.4, abs( p.y ) );
+  return mix( vec3( 1.0, 0.95, 0.86 ), uGlow, smoothstep( 2.0, 7.0, abs( p.y ) ) ) * beam * part * 1.5;
+#endif
+}`)
+      .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+vec3 shine = vec3( 0.0 ); float wet = 0.0, rough = 0.75, metal = 0.0, dirt = grain( vAt * 0.7 ) * 0.6 + grain( vAt * 3.1 ) * 0.4;
+if ( ${is(PART.wall)} ) {
+  // tiles twice as long as high, a band in the colour of the station and a line of light above it
+  vec2 t = vec2( vAt.x / 0.4, vAt.y / 0.2 ); float seam = max( line( t.x, 0.01 ), line( t.y, 0.02 ) ), k = dice( floor( t ) );
+  diffuseColor.rgb = mix( uTile, vec3( 0.62 ), 0.12 ) * ( 0.8 + 0.22 * k ) * ( 1.0 - 0.55 * seam ); rough = 0.24 + 0.5 * seam; float band = step( 2.2, vAt.y ) * step( vAt.y, 3.5 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.035, 0.04, 0.055 ), band );
+  shine += uGlow * ( ( 1.0 - smoothstep( 0.02, 0.045, abs( vAt.y - 3.62 ) ) ) * 2.2 + exp( - abs( vAt.y - 3.62 ) * 2.6 ) * 0.16 );
+  diffuseColor.rgb *= mix( 0.55, 1.0, smoothstep( 0.0, 1.1, vAt.y ) ) * ( 0.8 + 0.3 * dirt ); wet = 0.22 * ( 1.0 - seam );
+} else if ( ${is(PART.tube)} ) {
+  float plate = max( line( vAt.x / 3.0, 0.006 ), line( vAt.y / 1.45, 0.01 ) ), cable = max( line( ( vAt.y - 1.9 ) / 0.22, 0.12 ) * step( 1.75, vAt.y ) * step( vAt.y, 2.5 ), 0.0 );
+  shine += uTile * uGlow * 0.05; diffuseColor.rgb = uTile * ( 0.7 + 0.6 * dirt ) * ( 1.0 - 0.6 * plate ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.03 ), cable ); diffuseColor.rgb *= 1.0 - 0.45 * smoothstep( 0.55, 0.9, grain( vec2( vAt.x * 1.7, vAt.y * 0.25 ) ) );
+  shine += uGlow * exp( - abs( vAt.y - 2.94 ) * 2.2 ) * 0.2; rough = 0.85;
+} else if ( ${is(PART.vault)} || ${is(PART.arch)} ) {
+  diffuseColor.rgb = mix( uTile, vec3( 0.42 ), 0.5 ) * ( 0.55 + 0.3 * dirt ) * ( 1.0 - 0.4 * line( vAt.x / 4.0, 0.006 ) ); shine += above( vAt, 0.0 ) + diffuseColor.rgb * mix( vec3( 0.5 ), uGlow, 0.45 ) * LIFT; rough = 0.8;
+} else if ( ${is(PART.top)} ) {
+  // polished stone, a white line and knobs at the edge, for those who cannot see it
+  vec2 t = vAt / 0.8; float seam = max( line( t.x, 0.006 ), line( t.y, 0.006 ) ), c = abs( vAt.y ), edge = smoothstep( 3.2, 3.22, c ) * ( 1.0 - smoothstep( 3.6, 3.62, c ) );
+  diffuseColor.rgb = vec3( 0.16, 0.165, 0.18 ) * ( 0.75 + 0.35 * dice( floor( t ) ) + 0.2 * dirt ) * ( 1.0 - 0.4 * seam );
+  vec2 b = fract( vAt / 0.1 ) - 0.5; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62 ) * ( 0.75 + 0.35 * step( length( b ), 0.32 ) ), edge );
+  shine += uGlow * ( 1.0 - smoothstep( 0.025, 0.05, abs( c - 3.93 ) ) ) * 1.8; wet = 0.62 * ( 1.0 - edge ); rough = 0.22 + 0.3 * dirt;
+} else if ( ${is(PART.side)} ) { diffuseColor.rgb = vec3( 0.1 ) * ( 0.7 + 0.5 * dirt ); shine += uGlow * smoothstep( 0.0, 0.95, vAt.y ) * 0.07;
+} else if ( ${is(PART.column)} ) {
+  float seam = line( vAt.y / 0.3, 0.02 ); diffuseColor.rgb = uTile * 0.7 * ( 1.0 - 0.5 * seam ) * ( 0.8 + 0.3 * dice( vec2( floor( vAt.y / 0.3 ), 4.0 ) ) ); rough = 0.3;
+  shine += uGlow * ( 1.0 - smoothstep( 0.018, 0.03, abs( vAt.x ) ) ) * step( 1.2, vAt.y ) * 1.7; wet = 0.15;
+} else if ( ${is(PART.bed)} ) {
+  float c = abs( abs( vAt.y ) - ${RAILS} ), on = 1.0 - smoothstep( 1.25, 1.32, c ), tie = 1.0 - smoothstep( 0.12, 0.14, abs( fract( vAt.x / 0.65 ) - 0.5 ) * 0.65 );
+  diffuseColor.rgb = vec3( 0.075, 0.072, 0.07 ) * ( 0.5 + 0.9 * grain( vAt * 9.0 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.15, 0.14, 0.13 ) * ( 0.7 + 0.5 * dirt ), on * tie );
+#ifdef TUBE
+  float way = 1.0 - smoothstep( 3.3, 3.35, abs( vAt.y ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13 ) * ( 0.7 + 0.5 * dirt ) * ( 1.0 - 0.5 * max( line( vAt.x / 1.5, 0.006 ), line( vAt.y / 1.65, 0.006 ) ) ), way );
+  shine += uGlow * ( 1.0 - smoothstep( 0.03, 0.06, abs( abs( vAt.y ) - 3.3 ) ) ) * 0.9; wet = way * smoothstep( 0.42, 0.7, grain( vAt * 0.45 ) ) * 0.7;
+#else
+  wet = ( 1.0 - on ) * 0.12;
+#endif
+} else if ( ${is(PART.rail)} ) { diffuseColor.rgb = vec3( 0.5, 0.48, 0.46 ); rough = 0.25; metal = 0.9; shine += uGlow * 0.05;
+} else if ( ${is(PART.lamp)} ) {
+#ifdef TUBE
+  shine += uGlow * 1.7;
+#else
+  shine += vec3( 1.0, 0.95, 0.86 ) * 2.3;
+#endif
+} else if ( ${is(PART.neon)} ) { shine += uGlow * 2.1;
+} else if ( ${is(PART.step)} ) {
+  // dark stone with a thread of light at every edge
+  diffuseColor.rgb = vec3( 0.13, 0.135, 0.15 ) * ( 0.7 + 0.5 * dirt ); rough = 0.35 + 0.3 * dirt; if ( vUp.y > 0.5 ) shine += uGlow * line( vAt.x / 0.3, 0.035 ) * 0.9; else { diffuseColor.rgb *= 0.55; shine += uGlow * 0.012; }
+} else if ( ${is(PART.floor)} ) {
+  float seam = max( line( vAt.x / 0.6, 0.008 ), line( vAt.y / 0.6, 0.008 ) ); diffuseColor.rgb = vec3( 0.085, 0.08, 0.075 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.4 * seam ); rough = 0.25 + 0.3 * dirt; shine += vec3( 0.03, 0.029, 0.03 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.5 * seam );
+  shine += vec3( 1.0, 0.95, 0.86 ) * ( 1.0 - smoothstep( 0.1, 0.7, abs( vAt.y ) ) ) * 0.09;
+} else if ( ${is(PART.ceiling)} ) {
+  diffuseColor.rgb = vec3( 0.2 ) * ( 1.0 - 0.5 * line( vAt.x / 1.25, 0.01 ) ); shine += vec3( 1.0, 0.95, 0.86 ) * ( 1.0 - smoothstep( 0.2, 0.26, abs( vAt.y ) ) ) * 1.5 + uGlow * ( 1.0 - smoothstep( 0.02, 0.05, abs( abs( vAt.y ) - 1.5 ) ) ) * 1.4;
+} else if ( ${is(PART.stair)} ) {
+  // the tiles of the station, and light where the steps meet the wall
+  vec2 t = vec2( vAt.x / 0.4, vAt.y / 0.2 ); float seam = max( line( t.x, 0.012 ), line( t.y, 0.024 ) ); diffuseColor.rgb = mix( uTile, vec3( 0.62 ), 0.12 ) * ( 0.78 + 0.24 * dice( floor( t ) ) ) * ( 1.0 - 0.55 * seam ) * ( 0.8 + 0.3 * dirt ); rough = 0.26 + 0.5 * seam;
+  shine += uGlow * ( ( 1.0 - smoothstep( 0.012, 0.03, abs( vAt.y - 0.34 ) ) ) * 1.3 + exp( - max( 0.0, vAt.y - 0.2 ) * 1.6 ) * 0.1 ) + diffuseColor.rgb * 0.12;
+} else if ( ${is(PART.letter)} ) {
+  float bend = vAt.y > -0.08 ? abs( vAt.x ) : length( vAt - vec2( 0.0, -0.08 ) ), e = fwidth( bend ) + 1e-4, u = ( 1.0 - smoothstep( 0.1, 0.1 + e, abs( bend - 0.27 ) ) ) * ( 1.0 - smoothstep( 0.4, 0.4 + e, vAt.y ) ), rim = smoothstep( 0.57, 0.57 + e, max( abs( vAt.x ), abs( vAt.y ) ) );
+  diffuseColor.rgb = vec3( 0.02, 0.06, 0.2 ); shine += mix( vec3( 0.015, 0.1, 0.62 ), vec3( 1.15 ), max( u, rim * 0.8 ) );
+} else if ( ${is(PART.end)} ) {
+  // a wall of light, on which arrows run
+  float way = fract( vAt.y * 1.1 - abs( vAt.x ) * 0.9 - uTime * 0.45 ), arrow = smoothstep( 0.0, 0.06, way ) * ( 1.0 - smoothstep( 0.24, 0.3, way ) ) * ( 1.0 - smoothstep( 1.05, 1.1, abs( vAt.x ) ) ), frame = 1.0 - smoothstep( 0.02, 0.05, abs( max( abs( vAt.x ) - 1.45, abs( vAt.y - 1.15 ) - 0.95 ) ) );
+  diffuseColor.rgb = vec3( 0.03 ); shine += uGlow * ( 0.07 + arrow * 0.85 + frame * 1.5 ) + vec3( 0.5 ) * arrow * 0.35;
+} else if ( ${is(PART.shell)} ) {
+  float seam = max( line( vAt.x / 1.35, 0.006 ), line( vAt.y / 0.85, 0.008 ) ); diffuseColor.rgb = mix( vec3( 0.075, 0.08, 0.1 ), uTile * 0.25, 0.4 ) * ( 0.75 + 0.35 * dirt ) * ( 1.0 - 0.6 * seam ); rough = 0.32 + 0.25 * dirt; metal = 0.35; shine += uGlow * ( 0.018 + 0.05 * exp( - max( 0.0, vAt.y ) * 1.8 ) );
+} else if ( ${is(PART.sign)} ) { vec3 t = texture2D( uSigns, vAt ).rgb; diffuseColor.rgb = t * 0.4; shine += t * 0.85;
+} else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
+      .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
+if ( wet > 0.0 ) {
+  // where the ray goes on to from the floor it meets the ceiling: along is known from how the picture changes there
+  vec3 eye = normalize( vSpot - cameraPosition ), ray = reflect( eye, vUp ); float low = pow( clamp( 1.0 - abs( dot( eye, vUp ) ), 0.0, 1.0 ), 3.0 ) * 0.9 + 0.1;
+  if ( vUp.y > 0.5 ) { vec2 gx = dFdx( vSpot.xz ), gz = dFdy( vSpot.xz ), ux = dFdx( vAt ), uz = dFdy( vAt ); float det = gx.x * gz.y - gx.y * gz.x; if ( abs( det ) > 1e-12 ) { float t = 5.6 / max( 0.06, ray.y ); vec2 g = ray.xz * t, w = vec2( g.x * gz.y - g.y * gz.x, gx.x * g.y - gx.y * g.x ) / det, hit = vAt + ux * w.x + uz * w.y; shine += above( hit, 0.35 + t * 0.03 ) * wet * low * step( abs( hit.y ), 9.0 ); } }
+  else shine += uGlow * wet * low * 0.25;
+}
+totalEmissiveRadiance += shine;`);
+  };
+  return m;
+}

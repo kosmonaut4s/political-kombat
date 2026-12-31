@@ -106,6 +106,7 @@ import { MOODS, readMoods } from '@/services/places';
 import { Atlas } from '@/world/plan/Atlas';
 import { type Located, locate } from '@/world/plan/locate';
 import { MARKS } from '@/world/plan/marks';
+import { DOORS } from '@/world/under/doors';
 import type { Phase } from '@/world/guide/Taxi';
 import { CAST } from '@/world/people/cast';
 import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
@@ -443,7 +444,7 @@ export function WorldScreen() {
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
       } catch (e) { if (!gone) { setError(e instanceof Error ? e.message : String(e)); end(); } }
     })();
-    const put = () => { if (world.current && !test) keepPlace(world.current.mover); };
+    const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
     return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit]);
@@ -670,6 +671,7 @@ export function WorldScreen() {
   const jump = (place: string) => {
     const ring = ARENAS.find((a) => place === `arena-${a.id}`); if (ring) { travel({ x: ring.x + Math.sin(ring.yaw) * 7, z: ring.z + Math.cos(ring.yaw) * 7 }, ring.yaw + Math.PI); return; }
     const roof = ROOFS.find((r) => place === `dach-${r.id}`); if (roof) { travel(roof.foot, roof.turn + Math.PI); return; }
+    const down = DOORS.find((d) => place === `bahn-${d.id}`); if (down) { const { mouth: { x, z }, yaw } = down; travel({ x: x - Math.sin(yaw) * 3, z: z - Math.cos(yaw) * 3 }, yaw); return; }
     const b = BOARDS.find((e) => e.id === place)!, s = Math.sin(b.turn), c = Math.cos(b.turn);
     travel({ x: b.x + s * 1.6, z: b.z + c * 1.6 }, b.turn + Math.PI);
   };

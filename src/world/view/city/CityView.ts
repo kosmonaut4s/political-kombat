@@ -17,6 +17,7 @@ import { Buildings } from './Buildings';
 import { Carpet } from './Carpet';
 import { aloft, CityLights } from './CityLights';
 import { Cars } from './Cars';
+import { Entrances } from './Entrances';
 import { Fireworks } from './Fireworks';
 import { Hochbahn } from './Hochbahn';
 import { Landmarks } from './Landmarks';
@@ -83,7 +84,7 @@ export class CityView implements View {
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, around: around(), q: gr.quality, reflection: null };
     this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), new CityLights(this.shared, city, SIGHT), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
+    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Entrances(this.shared), new Hochbahn(this.shared), new CityLights(this.shared, city, SIGHT), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 
@@ -102,6 +103,8 @@ export class CityView implements View {
   }
 
   spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); const { uPlan, uArea } = this.streets.plain.material.uniforms; uPlan.value = this.carpet.texture; uArea.value.set(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0); }
+  /** The player is below the city, in light of this colour. */
+  under(glow: Color, dt: number) { this.air.under(glow, dt); }
   stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 

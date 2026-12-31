@@ -1,4 +1,4 @@
-import { CELLS, CHUNK, type Chunk, chunkOf, keyOf, type Solid, type Thing } from './chunk';
+import { CELLS, CHUNK, type Chunk, chunkOf, inHole, keyOf, type Solid, type Thing } from './chunk';
 
 const SIDE = CHUNK / CELLS;
 /** Distance to the outline of a solid, negative inside, and the way out of it. */
@@ -35,6 +35,8 @@ export class Ground {
   private search = 0;
   /** What drives through the world, with its corners in the world and not in a piece; set anew for every picture. */
   moving: readonly Solid[] = [];
+  /** What lies below all of this, while the player is down there: then everybody who asks about the ground means that one. `top` still knows the city. */
+  deep: Ground | null = null;
 
   add(chunk: Chunk): void {
     const boxes = new Float32Array(chunk.solids.length * 4), squares: Piece['net'] = new Array<number[] | undefined>(NET * NET);
@@ -50,9 +52,12 @@ export class Ground {
   has(key: string): boolean { return this.pieces.has(key); }
 
   /** Height of the ground; null where nothing is loaded or the world ends. The two halves of a square are flat, exactly as they are drawn. */
-  height(x: number, z: number): number | null {
+  height(x: number, z: number): number | null { return this.deep ? this.deep.height(x, z) : this.top(x, z); }
+  /** The same in the city, wherever the player is. */
+  top(x: number, z: number): number | null {
     const cx = chunkOf(x), cz = chunkOf(z), c = this.pieces.get(keyOf(cx, cz))?.chunk;
     if (!c) return null;
+    if (c.holes) for (const o of c.holes) if (inHole(o, x, z)) return o.y;
     const u = (x - cx * CHUNK) / SIDE, v = (z - cz * CHUNK) / SIDE, i = Math.min(CELLS - 1, Math.floor(u)), j = Math.min(CELLS - 1, Math.floor(v)), a = u - i, b = v - j, n = CELLS + 1, at = j * n + i, h = c.heights;
     const nw = h[at], ne = h[at + 1], sw = h[at + n], se = h[at + n + 1];
     return a + b <= 1 ? nw + (ne - nw) * a + (sw - nw) * b : se + (sw - se) * (1 - a) + (ne - se) * (1 - b);
@@ -60,6 +65,7 @@ export class Ground {
 
   /** Calls `fn` for every solid whose outline is closer than `r`. The edge is only valid during the call. */
   near(x: number, z: number, r: number, fn: (s: Solid, e: Readonly<Edge>) => void): void {
+    if (this.deep) { this.deep.near(x, z, r, fn); return; }
     const search = ++this.search;
     for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) {
       const p = this.pieces.get(keyOf(cx, cz));
@@ -79,12 +85,14 @@ export class Ground {
 
   /** The corner in the world of the piece a solid belongs to, among those within `r`. */
   home(s: Solid, x: number, z: number, r: number): { x: number; z: number } | null {
+    if (this.deep) return this.deep.home(s, x, z, r);
     for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) if (this.pieces.get(keyOf(cx, cz))?.chunk.solids.includes(s)) return { x: cx * CHUNK, z: cz * CHUNK };
     return null;
   }
 
   /** Benches and bollards closer than `r`, as x and z in the world. */
   low(x: number, z: number, r: number): [x: number, z: number][] {
+    if (this.deep) return this.deep.low(x, z, r);
     const out: [number, number][] = [];
     for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++) for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++) {
       const low = this.pieces.get(keyOf(cx, cz))?.chunk.low ?? [];
@@ -116,6 +124,7 @@ export class Ground {
 
   /** What is within reach of somebody who stands here and looks in the direction `heading`; the nearest one counts. */
   thing(x: number, y: number, z: number, heading: number, reach: number): Thing | null {
+    if (this.deep) return this.deep.thing(x, y, z, heading, reach);
     let best: Thing | null = null, least = reach;
     for (let cx = chunkOf(x - reach); cx <= chunkOf(x + reach); cx++) for (let cz = chunkOf(z - reach); cz <= chunkOf(z + reach); cz++) {
       for (const t of this.pieces.get(keyOf(cx, cz))?.chunk.things ?? []) {

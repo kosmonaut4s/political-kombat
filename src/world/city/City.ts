@@ -1,4 +1,4 @@
-import { CELLS, CHUNK, type Chunk, type Solid, type Thing } from '../core/chunk';
+import { CELLS, CHUNK, type Chunk, type Hole, type Solid, type Thing } from '../core/chunk';
 import { type Arrays, PROP, SURF, unpack, WIDE } from './format';
 import { WAYS } from './ways';
 
@@ -34,7 +34,7 @@ function lamps({ lamps: l, surf }: Arrays): Arrays[string] {
 }
 
 /** Makes something to walk on out of a stored piece. Knows nothing of pictures, so that a server can do it as well. `things` is told how high the ground is, for what stands on it. */
-export function readCity(data: ArrayBuffer, things: (cx: number, cz: number, high: (x: number, z: number) => number) => { solids: Solid[]; things: Thing[]; low?: number[] }): Chunk {
+export function readCity(data: ArrayBuffer, things: (cx: number, cz: number, high: (x: number, z: number) => number) => { solids: Solid[]; things: Thing[]; low?: number[]; holes?: Hole[] }): Chunk {
   const { info, arrays: a } = unpack(data), { cx, cz, water } = info as { cx: number; cz: number; water: number | null }, solids: Solid[] = [], point = (v: number) => Math.max(0, Math.min(CELLS, Math.round((v * CELLS) / CHUNK)));
   // shortcut: the nearest point of the grid, right for what stands on level stone; on a slope it needs the height between the points as `Ground` works it out
   const extra = things(cx, cz, (x, z) => a.heights[point(z - cz * CHUNK) * (CELLS + 1) + point(x - cx * CHUNK)] / 100), low = extra.low ?? [];
@@ -50,5 +50,5 @@ export function readCity(data: ArrayBuffer, things: (cx: number, cz: number, hig
     if (kind === PROP.bollard || kind === PROP.bench) low.push(a.props[i] / 100, a.props[i + 2] / 100);
     else solids.push({ ...post(a.props[i] / 100, a.props[i + 2] / 100, kind === PROP.column ? 0.6 : 0.1, y - 1, y + 3.4), thin: kind !== PROP.column });
   }
-  return { cx, cz, heights: Float32Array.from(a.heights, (v) => v / 100), solids: solids.concat(extra.solids), things: extra.things, low, city: { water, a } };
+  return { cx, cz, heights: Float32Array.from(a.heights, (v) => v / 100), solids: solids.concat(extra.solids), things: extra.things, low, ...(extra.holes?.length && { holes: extra.holes }), city: { water, a } };
 }

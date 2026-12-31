@@ -3,6 +3,8 @@ import { face } from './faces';
 import type { Kind } from '../guide/fests';
 import { ARROW, FEST_ICONS, type Layer, LOCK } from './marks';
 import type { Sign } from '../guide/ladder';
+import { FLIGHTS, inRoom, ROOMS, STAIR } from '../under/area';
+import { LINES } from '../under/net';
 import { type Route, trace } from './route';
 import { atRim } from './sight';
 
@@ -12,7 +14,7 @@ const SEES = 120, LEASH = 50, HALF = SEES + LEASH + 40;
 const EVERY = 32, SHARE = 2;
 const NORTH = '#ffd76a', TURN = Math.PI * 2;
 /** The edge of a sign and its picture. */
-const INK: Readonly<Partial<Record<Layer, readonly [string, string]>>> = { still: ['#8b8d96', '#b4b6bd'], arenas: ['#ffb02e', '#ffd76a'], roofs: ['#22cdf5', '#ffe3f3'], tasks: ['#5dffa9', '#c9ffe2'], files: ['#ffd76a', '#ffd76a'], secrets: ['#b98cff', '#e6d6ff'], places: ['#ff4fae', '#ffe3f3'] };
+const INK: Readonly<Partial<Record<Layer, readonly [string, string]>>> = { still: ['#8b8d96', '#b4b6bd'], arenas: ['#ffb02e', '#ffd76a'], roofs: ['#22cdf5', '#ffe3f3'], stations: ['#4f8dff', '#ffe3f3'], tasks: ['#5dffa9', '#c9ffe2'], files: ['#ffd76a', '#ffd76a'], secrets: ['#b98cff', '#e6d6ff'], places: ['#ff4fae', '#ffe3f3'] };
 /** Whatever is too far away is shown at the rim: famous places, and the nearest arena. */
 const FAR: readonly Layer[] = ['places', 'still', 'arenas'];
 
@@ -28,6 +30,8 @@ export class MiniMap {
   private tile: Sheet | null = null;
   private job: { steps: Iterator<void>; sheet: Sheet } | null = null;
   private last = -Infinity;
+  /** somebody is below the city: the lines are shown instead of its streets */
+  deep = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly atlas: Atlas) { this.c = canvas.getContext('2d')!; }
 
@@ -61,8 +65,8 @@ export class MiniMap {
     c.setTransform(ratio, 0, 0, ratio, r * ratio, r * ratio); c.clearRect(-r, -r, 2 * r, 2 * r);
     c.save(); disc(0, 0, rim); c.fillStyle = OUTSIDE; c.fill(); c.clip(); c.rotate(turn);
     const { tile } = this;
-    if (tile) c.drawImage(tile.canvas, (tile.x - x) * zoom - tile.w / 2, (tile.z - z) * zoom - tile.h / 2, tile.w, tile.h);
-    if (way?.route) { c.scale(zoom, zoom); c.translate(-x, -z); trace(c, way.route, 0.8 / zoom, way.at); }
+    if (this.deep) this.lines(x, z, zoom); else if (tile) c.drawImage(tile.canvas, (tile.x - x) * zoom - tile.w / 2, (tile.z - z) * zoom - tile.h / 2, tile.w, tile.h);
+    if (way?.route && !this.deep) { c.scale(zoom, zoom); c.translate(-x, -z); trace(c, way.route, 0.8 / zoom, way.at); }
     c.restore();
 
     const view = c.createRadialGradient(0, 0, 0, 0, 0, rim * 0.72);
@@ -81,7 +85,7 @@ export class MiniMap {
     const big = Math.max(0.62, Math.min(0.8, r / 125));
     // of the arenas out of sight only the nearest one is shown at the rim
     const away = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), ring = this.signs.filter((m) => m.layer === 'arenas' && !m.locked).sort((a, b) => away(a) - away(b))[0];
-    for (const m of this.signs) {
+    if (!this.deep) for (const m of this.signs) {
       const dx = (m.x - x) * zoom, dz = (m.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, rim - 13), s = (at.far ? 0.82 : 1) * big;
       if (at.far && (m.locked || !FAR.includes(m.layer) || (m.layer === 'arenas' && m !== ring))) continue;
       const [edge, ink] = m.locked ? ['#6f6a8c', '#a9a4c4'] : INK[m.layer]!;
@@ -94,7 +98,7 @@ export class MiniMap {
 
     // of those who are further away only the next one to beat is shown, at the rim: fifteen faces there would hide everything
     const near = people.map((p) => ({ id: p.id, dx: (p.x - x) * zoom, dz: (p.z - z) * zoom, d: Math.hypot(p.x - x, p.z - z) * zoom })).sort((a, b) => b.d - a.d), reach = rim - 13, far = near.filter((p) => p.d > reach), next = far.findLast((p) => !beaten.includes(p.id)) ?? far.at(-1);
-    for (const p of near) {
+    if (!this.deep) for (const p of near) {
       if (p.d > reach && p !== next) continue;
       const at = atRim(p.dx * cos - p.dz * sin, p.dx * sin + p.dz * cos, reach), s = (at.far ? 12 : 14) * big;
       c.globalAlpha = at.far ? 0.85 : 1; c.drawImage(face(p.id, beaten.includes(p.id)), at.x - s, at.y - s, 2 * s, 2 * s);
@@ -105,11 +109,11 @@ export class MiniMap {
       c.fillStyle = '#5dffa9'; c.lineWidth = 2; c.strokeStyle = '#0b0818'; disc(at.x, at.y, at.far ? 3.5 : 5); c.fill(); c.stroke();
     }
 
-    for (const p of robots) {
+    if (!this.deep) for (const p of robots) {
       const dx = (p.x - x) * zoom, dz = (p.z - z) * zoom; if (!p.there || Math.hypot(dx, dz) > reach) continue;
       c.fillStyle = '#7df3ff'; c.lineWidth = 2; c.strokeStyle = '#0b0818'; c.beginPath(); c.rect(dx * cos - dz * sin - 4, dx * sin + dz * cos - 4, 8, 8); c.fill(); c.stroke();
     }
-    if (fest) {
+    if (fest && !this.deep) {
       const dx = (fest.x - x) * zoom, dz = (fest.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach), s = (at.far ? 11 : 13) * big;
       c.fillStyle = '#2a1602'; c.lineWidth = 2; c.strokeStyle = '#ffb640'; disc(at.x, at.y, s + Math.sin(time / 160) * 1.2); c.fill(); c.stroke();
       c.save(); c.translate(at.x, at.y); c.scale(s / 15, s / 15); c.translate(-12, -12.5); c.fillStyle = '#ffb640'; c.fill(this.fests[fest.kind], 'evenodd'); c.restore();
@@ -125,6 +129,17 @@ export class MiniMap {
 
     c.save(); c.rotate(yaw - heading); c.scale(big, big); c.translate(-12, -13.5);
     c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#0b0818'; c.stroke(this.arrow); c.fillStyle = NORTH; c.fill(this.arrow);
+    c.restore();
+  }
+
+  /** Halls, tunnels and the stairs up, in metres around the middle. */
+  private lines(x: number, z: number, zoom: number) {
+    const { c } = this; c.save(); c.scale(zoom, zoom); c.translate(-x, -z); c.fillStyle = '#0a0918'; c.fillRect(x - HALF, z - HALF, 2 * HALF, 2 * HALF); c.lineCap = 'butt';
+    for (const hall of [false, true]) for (const r of ROOMS) {
+      if (!!r.id !== hall) continue; const colour = LINES.find((l) => l.id === r.line)!.colour; c.beginPath(); c.moveTo(...inRoom(r, -r.long, 0)); c.lineTo(...inRoom(r, r.long, 0));
+      c.globalAlpha = hall ? 0.95 : 0.55; c.lineWidth = r.wide * (hall ? 2.6 : 1.5); c.strokeStyle = colour; c.stroke(); if (hall) { c.lineWidth = r.wide * 2; c.strokeStyle = '#17132e'; c.stroke(); }
+    }
+    c.globalAlpha = 1; c.fillStyle = '#fff'; for (const { hall, s } of FLIGHTS) { const [px, pz] = inRoom(hall, s * (STAIR.from + 4), 0); c.beginPath(); c.arc(px, pz, 4.5, 0, TURN); c.fill(); }
     c.restore();
   }
 

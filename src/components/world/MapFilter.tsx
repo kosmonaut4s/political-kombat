@@ -9,7 +9,7 @@ import { lockOf, PARTS, STEPS, stepOf, TITLES } from '@/world/guide/ladder';
 import { type Layer, LAYERS } from '@/world/plan/marks';
 
 const NAMES: Readonly<Record<Layer, string>> = {
-  places: 'Berühmte Orte', still: 'Orte der Stille', arenas: 'Arenen', roofs: 'Dachpartys', tasks: 'Aufträge', files: 'Geheimakten', secrets: 'Geheimnisse', rivals: 'Gegner', beaten: 'Besiegte Gegner',
+  places: 'Berühmte Orte', still: 'Orte der Stille', arenas: 'Arenen', roofs: 'Dachpartys', stations: 'U-Bahn', tasks: 'Aufträge', files: 'Geheimakten', secrets: 'Geheimnisse', rivals: 'Gegner', beaten: 'Besiegte Gegner',
   life: 'Stadtaufbau', fest: 'Stadtereignis', locked: 'Noch Verschlossenes', names: 'Straßennamen', fellows: 'Mitspieler (Minikarte)', robots: 'Roboter (Minikarte)', news: 'Neu in Berlin',
 };
 /** What has to be open first before any of it is on the map. */

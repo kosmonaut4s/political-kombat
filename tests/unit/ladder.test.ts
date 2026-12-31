@@ -19,7 +19,7 @@ import { EGGS } from '@/world/guide/eggs';
 import { FILES } from '@/world/guide/guide';
 import { JOB_KINDS, plan } from '@/world/guide/jobs';
 import { type Done, DESKS, lockOf, PARTS, percentOf, RADARS, signsOf, STEPS, stepOf, TITLES } from '@/world/guide/ladder';
-import { LAYERS, MARKS } from '@/world/plan/marks';
+import { LAYERS, MARKS, STATION_MARKS } from '@/world/plan/marks';
 import { quiet } from '@/world/people/routes';
 import { Haunts } from '@/world/view/city/Life';
 
@@ -47,6 +47,9 @@ describe('how far somebody is in the city', () => {
       percent = percentOf(d);
     }
     expect(percent).toBe(70); expect(STEPS.at(-2)!.at).toBeLessThan(70); expect(percentOf({ ...d, beaten: ALL.beaten })).toBe(100);
+  });
+  it('leaves the stairs to the underground open for everybody', () => {
+    const rails = signsOf(NOBODY, 0).filter((s) => s.mark.layer === 'stations'); expect(rails).toHaveLength(STATION_MARKS.length); expect(rails.every((s) => s.lock === undefined && !s.done)).toBe(true);
   });
   it('keeps open what somebody has had before there were any steps', () => {
     const old: Done = { ...NOBODY, arenas: { umspannwerk: { wins: 1 } }, seen: ['oranienplatz', 'dach-bauamt'], done: ['drone'] };

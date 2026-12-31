@@ -48,7 +48,7 @@ const REACH = 110, CLOSE = 1.5;
 /** Metres from the edge of the city that a taxi keeps. */
 const EDGE = 25;
 /** What opens at once for whoever comes there, and where the admin can go. */
-const PLAIN: readonly Mark['layer'][] = ['places'], JUMPS: readonly Mark['layer'][] = [...PLAIN, 'still', 'arenas', 'roofs'];
+const PLAIN: readonly Mark['layer'][] = ['places'], JUMPS: readonly Mark['layer'][] = [...PLAIN, 'still', 'arenas', 'roofs', 'stations'];
 
 interface Props { /** the city itself is seen from above, and goes on; otherwise its plan, and the world stands still */ live: boolean; /** the other look; there is none without a plan */ onTurn?(): void; /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** the admin sees what the last update has changed, and goes there */ onVisit?(to: NewPlace): void; /** somebody sits down in a taxi and says where to */ fare?: { /** without one it is a place for a mission that is chosen */ price?: number; onGo(x: number, z: number, name: string): void }; /** shows the way through the city, once the plan is there */ navi: Navi | null; /** where a job, a mission or a robot leads to */ task(): { x: number; z: number } | null; /** for admins: puts the player there */ onJump?(place: string): void }
 
@@ -163,7 +163,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
         <div ref={places} className="map-places">
           {signs.map(({ mark: m, lock, done }) => (
             // whoever goes from place to place with the keyboard sees where they are
-            <button key={m.id} type="button" className="map-place" data-layer={m.layer} data-calm={m.calm || undefined} data-arena={m.rule && lock === undefined ? String(medals(m)) : undefined} data-lock={lock} data-done={done || undefined} data-place={m.id} aria-label={lock === undefined ? undefined : `${t(m.title)}, ${t('ab {n} %', { n: lock })}`} aria-pressed={at?.id === m.id} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
+            <button key={m.id} type="button" className="map-place" data-layer={m.layer} data-calm={m.calm || undefined} data-arena={m.rule && lock === undefined ? String(medals(m)) : undefined} data-lock={lock} data-done={done || undefined} data-rail={m.rail || undefined} data-place={m.id} aria-label={lock === undefined ? undefined : `${t(m.title)}, ${t('ab {n} %', { n: lock })}`} aria-pressed={at?.id === m.id} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
               <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={lock === undefined ? m.icon : LOCK} /></svg></i><span>{lock === undefined ? t(m.title) : t('ab {n} %', { n: lock })}</span>
             </button>
           ))}
