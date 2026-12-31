@@ -65,7 +65,8 @@ test('arena films: the first challenge, the last win and the purchase have one, 
     localStorage.setItem('political-kombat/scenes/1', '{"arrived":true}'); localStorage.setItem('political-kombat/guide/1', '{"arenas":{"plenum":{"wins":4,"day":0}}}');
   });
   await page.route('http://localhost:8080/arenas/enter', (r) => { if (r.request().method() === 'POST') entries++; return r.fallback(); });
-  const films = () => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/scenes/1')!) as { films: string[] }).films);
+  // the city event comes by the clock, also in the middle of this
+  const films = () => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/scenes/1')!) as { films: string[] }).films.filter((f) => !f.startsWith('fest')));
   const plays = async () => { await expect(film).toHaveAttribute('data-state', 'playing', { timeout: 90_000 * SLOW }); await expect(page.locator('.film-line')).not.toBeEmpty({ timeout: 30_000 * SLOW }); };
   await page.goto('./?debug#/berlin'); await worldLive(page);
   await put(page, PLENUM.x + Math.sin(PLENUM.yaw) * 2, PLENUM.z + Math.cos(PLENUM.yaw) * 2, PLENUM.yaw + Math.PI);

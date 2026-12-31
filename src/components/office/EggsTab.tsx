@@ -16,7 +16,7 @@ export function EggsTab({ desk }: { desk: Desk }) {
   };
   return (
     <div data-testid="eggs">
-      <p className="max-w-2xl">{t('In der Stadt stehen Dinge, die mehr können, als sie sollten. Auf keiner Karte, aber man hört und sieht sie. Hier sind die Rätsel dazu.')}</p>
+      <p className="max-w-2xl">{t('In der Stadt stehen Dinge, die mehr können, als sie sollten. Man hört und sieht sie. Ab 55 % Stadtfortschritt zeigt die Karte ungefähr, wo sie sind. Hier sind die Rätsel dazu.')}</p>
       <p className="label mt-2 text-gold" data-testid="eggs-count">{t('Gefunden: {n} von {all}', { n, all: EGGS.length })}</p><Bar share={n / EGGS.length} />
       {EGG_SETS.map((set) => { const all = EGGS.filter((e) => e.set === set), has = all.filter((e) => found.includes(e.id)).length, paid = found.includes(prizeOf(set)); return (
         <section key={set} className="mt-5" data-testid={`eggs-${set}`}>

@@ -2,7 +2,7 @@ import { HEROES } from '@/game/characters/heroes';
 import { tr } from '@/i18n';
 import { Rng } from '@/utils/random';
 import type { Crowd, Person } from '../people/crowd';
-import { type JobKind, JOB_KINDS, JOBS } from '../guide/jobs';
+import { type JobKind, JOBS } from '../guide/jobs';
 import { ALARM_TEXT, ASKS, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, TAKES, THANKS, WARNS } from '../people/remarks';
 import type { Extra, Near } from '../WorldSession';
 import { attacks, calm, fights, foe, heroOf, NEVER, one, skillOf, veiled } from './passerby';
@@ -24,6 +24,8 @@ export interface Host {
   challenge(rival: Rival, passer: Passer, now: boolean): boolean;
   /** whether somebody may ask the player to do something for them, and what happens then */
   hires(): boolean;
+  /** what they may ask for */
+  kinds(): readonly JobKind[];
   job(kind: JobKind): void;
   /** a line for the player; `alarm`: they have to hurry */
   note(text: string, alarm: boolean): void;
@@ -112,7 +114,7 @@ export class Encounters implements Extra {
   }
 
   private start(who: Person, how: How, masked: boolean, sent = false, job = false) {
-    const { crowd } = this, { own } = who, e: Errand = this.errand = { who, own, does: 'come', t: 0, how, masked, said: false, ...(job && { job: JOB_KINDS[Math.floor(own * 997) % JOB_KINDS.length] }) };
+    const { crowd } = this, kinds = this.host.kinds(), { own } = who, e: Errand = this.errand = { who, own, does: 'come', t: 0, how, masked, said: false, ...(job && { job: kinds[Math.floor(own * 997) % kinds.length] }) };
     this.near = null; this.offer = null;
     if (how === 'provoked' && !sent) {
       crowd.approach(who, 'stand');

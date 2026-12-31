@@ -1,10 +1,11 @@
 import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
 import type { Kind } from '../guide/fests';
+import { ARROW, FEST_ICONS, type Layer, LOCK } from './marks';
+import type { Sign } from '../guide/ladder';
 import { FLIGHTS, inRoom, ROOMS, STAIR } from '../under/area';
 import { CAR, type Train } from '../under/trains';
 import { LINES } from '../under/net';
-import { ARROW, FEST_ICONS, MAPPED } from './marks';
 import { type Route, trace } from './route';
 import { atRim } from './sight';
 
@@ -13,11 +14,16 @@ const SEES = 120, LEASH = 50, HALF = SEES + LEASH + 40;
 /** Milliseconds between two pictures, and those one of them may take for the next tile. */
 const EVERY = 32, SHARE = 2;
 const NORTH = '#ffd76a', TURN = Math.PI * 2;
+/** The edge of a sign and its picture. */
+const INK: Readonly<Partial<Record<Layer, readonly [string, string]>>> = { still: ['#8b8d96', '#b4b6bd'], arenas: ['#ffb02e', '#ffd76a'], roofs: ['#22cdf5', '#ffe3f3'], stations: ['#4f8dff', '#ffe3f3'], tasks: ['#5dffa9', '#c9ffe2'], files: ['#ffd76a', '#ffd76a'], secrets: ['#b98cff', '#e6d6ff'], places: ['#ff4fae', '#ffe3f3'] };
+/** Whatever is too far away is shown at the rim: famous places, and the nearest arena. */
+const FAR: readonly Layer[] = ['places', 'still', 'arenas'];
 
 /** The round map in the corner. It turns with the view and only shifts a picture that was painted before. */
 export class MiniMap {
   private readonly c: Pen;
-  private readonly signs = MAPPED.map((m) => ({ ...m, path: new Path2D(m.icon) }));
+  private signs: { x: number; z: number; layer: Layer; locked: boolean; path: Path2D }[] = [];
+  private readonly paths = new Map<string, Path2D>();
   private readonly arrow = new Path2D(ARROW);
   private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files) };
   private r = 0;
@@ -31,6 +37,12 @@ export class MiniMap {
   trains: (() => readonly Train[]) | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly atlas: Atlas) { this.c = canvas.getContext('2d')!; }
+
+  /** What stands on it from now on. */
+  dress(signs: readonly Sign[]) {
+    const path = (icon: string) => { let p = this.paths.get(icon); if (!p) this.paths.set(icon, p = new Path2D(icon)); return p; };
+    this.signs = signs.map(({ mark: { x, z, layer, icon }, lock }) => ({ x, z, layer, locked: lock !== undefined, path: path(lock === undefined ? icon : LOCK) }));
+  }
 
   /** `side` is that of the canvas in CSS pixels. */
   resize(side: number) {
@@ -75,14 +87,15 @@ export class MiniMap {
 
     const big = Math.max(0.62, Math.min(0.8, r / 125));
     // of the arenas out of sight only the nearest one is shown at the rim
-    const away = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), ring = this.signs.reduce((a, b) => (b.rule && (!a.rule || away(b) < away(a)) ? b : a));
+    const away = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z), ring = this.signs.filter((m) => m.layer === 'arenas' && !m.locked).sort((a, b) => away(a) - away(b))[0];
     if (!this.deep) for (const m of this.signs) {
       const dx = (m.x - x) * zoom, dz = (m.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, rim - 13), s = (at.far ? 0.82 : 1) * big;
-      if (at.far && (m.roof || m.rail || (m.rule && m !== ring))) continue;
+      if (at.far && (m.locked || !FAR.includes(m.layer) || (m.layer === 'arenas' && m !== ring))) continue;
+      const [edge, ink] = m.locked ? ['#6f6a8c', '#a9a4c4'] : INK[m.layer]!;
       c.save(); c.translate(at.x, at.y); c.globalAlpha = at.far ? 0.6 : 1;
       c.fillStyle = 'rgb(10 6 24 / 0.88)'; disc(0, 0, 12.5 * s); c.fill();
-      c.lineWidth = 1.2; c.strokeStyle = m.calm ? '#8b8d96' : m.rule ? '#ffb02e' : m.roof ? '#22cdf5' : m.rail ? '#4f8dff' : '#ff4fae'; c.stroke();
-      c.scale(s * 0.68, s * 0.68); c.translate(-12, -12); c.fillStyle = m.calm ? '#b4b6bd' : m.rule ? '#ffd76a' : '#ffe3f3'; c.fill(m.path);
+      c.lineWidth = 1.2; c.strokeStyle = edge; c.stroke();
+      c.scale(s * 0.68, s * 0.68); c.translate(-12, -12); c.fillStyle = ink; c.fill(m.path);
       c.restore();
     }
 

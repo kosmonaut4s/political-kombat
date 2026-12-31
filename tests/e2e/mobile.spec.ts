@@ -491,7 +491,7 @@ test('phone held sideways: the editor of the story figure shows that there is mo
 });
 
 test('phone: the lift to a party on a roof goes up and down with the same button as everything else', async ({ page }) => {
-  test.slow();
+  test.slow(); await page.addInitScript(() => localStorage.setItem('political-kombat/guide/1', '{"seen":["dach-planwirtschaft"]}'));
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), high = () => page.evaluate(() => (window as unknown as { __world: { mover: { y: number } } }).__world.mover.y);
   await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
   await page.evaluate(() => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(2482.77, -211.2, -2.18));

@@ -77,7 +77,7 @@ describe('the map over the living city', () => {
   const pen = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 50 }) : () => undefined), set: () => true }), page = () => ({ width: 0, height: 0, getContext: () => pen }) as unknown as HTMLCanvasElement;
   function open(live = true) {
     vi.stubGlobal('devicePixelRatio', 1); vi.stubGlobal('document', { createElement: page });
-    const m = new LargeMap(page(), { area, names: [], rough: { canvas: page(), x: 0, z: 0, zoom: 1, w: 10, h: 10 }, *paint() { yield; } } as unknown as Atlas, 100, 50, false, () => [], !live, 2); m.resize(1000, 600); let t = 0;
+    const m = new LargeMap(page(), { area, names: [], rough: { canvas: page(), x: 0, z: 0, zoom: 1, w: 10, h: 10 }, *paint() { yield; } } as unknown as Atlas, 100, 50, false, !live, 2); m.resize(1000, 600); let t = 0;
     return { m, run: (n = 60) => { for (let i = 0; i < n; i++) m.frame(t += 16); } };
   }
   afterEach(() => { vi.unstubAllGlobals(); });

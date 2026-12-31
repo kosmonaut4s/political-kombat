@@ -262,7 +262,7 @@ export class WorldSession {
     if (!on) { this.last = performance.now(); this.raf = requestAnimationFrame(this.loop); }
   }
   /** While a card lies over the world it goes on, but hears nobody. */
-  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on); }
+  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on || this.still); }
   /** Nothing of the world runs, is drawn or listens until `resume`: somebody else has the picture. */
   pause() { this.hold(true); }
   /** Goes on, if wanted somewhere else, as soon as there is ground to stand on. */
