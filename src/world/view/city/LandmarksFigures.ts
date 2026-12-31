@@ -1,6 +1,7 @@
-import { type BufferGeometry, Color, DataTexture, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Object3D, type Texture, TextureLoader, Vector3 } from 'three';
+import { type BufferGeometry, Color, DataTexture, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Object3D, type Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type Disposer } from '@/game/arenas/kit';
+import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import type { Place } from '../../city/places';
 import type { Look, Somebody } from './LandmarksShape';
@@ -97,7 +98,7 @@ export class Figures {
   /** The large sheets, only for whoever gets to see the fine models. */
   private refine() { void (this.detail ??= this.dress([...ALL])).then(() => this.last.set(Infinity, 0, 0)).catch((e: unknown) => console.error('Kuppelfiguren', e)); }
   private async dress(names: string[]) {
-    const pictures = new TextureLoader(), sheets = await Promise.all(names.map((n) => pictures.loadAsync(assetUrl(`assets/domes/${n}.webp`)))); for (const t of sheets) { this.d.add(t).flipY = false; t.anisotropy = 8; }
+    const sheets = await Promise.all(names.map((n) => readSheet(assetUrl(`assets/domes/${n}.webp`), false))); for (const t of sheets) this.d.add(t).anisotropy = 8;
     if (this.gone) { this.d.dispose(); return; }
     await this.s.gr.upload(sheets); names.forEach((n, i) => this.looks.set(n, (/^(rel|vir)/.test(n) ? goldLook : stoneLook)(this.d, this.s, sheets[i])));
   }

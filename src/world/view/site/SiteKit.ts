@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type Group, InstancedMesh, type Material, type Matrix4, type Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type Group, InstancedMesh, type Material, type Matrix4, type Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { readSheet } from '@/game/engine/assets';
 import { AROUND_GLSL, GLOW_GLSL, type Shared } from '../city/shared';
 
 /** What a corner of the model does at night, as tools/site/build.py writes it down. */
@@ -12,7 +13,7 @@ export interface Kit { pieces: ReadonlyMap<string, Piece>; sheets: Record<Piece[
 
 /** Reads a file with models, and the sheets with their paint (first) and their slopes and roughness (second). Without `raw` there is only one pair of sheets. */
 export async function readKit(models: string, own: readonly [string, string], raw?: readonly [string, string]): Promise<Kit> {
-  const load = new TextureLoader(), sheet = async ([color, fine]: readonly [string, string]) => { const [a, b] = await Promise.all([load.loadAsync(color), load.loadAsync(fine)]); a.colorSpace = SRGBColorSpace; a.anisotropy = b.anisotropy = 8; return [a, b] as const; };
+  const sheet = async ([color, fine]: readonly [string, string]) => { const [a, b] = await Promise.all([readSheet(color), readSheet(fine)]); a.colorSpace = SRGBColorSpace; a.anisotropy = b.anisotropy = 8; return [a, b] as const; };
   const [{ scene }, one, two] = await Promise.all([new GLTFLoader().loadAsync(models), sheet(own), raw && sheet(raw)]);
   const pieces = new Map<string, Piece>(); scene.traverse((o) => { if ((o as Mesh).isMesh) pieces.set(o.name, { ...(o.userData as Omit<Piece, 'shape'>), shape: whole((o as Mesh).geometry, o.scale.x) }); });
   return { pieces, sheets: { own: one, raw: two ?? one } };

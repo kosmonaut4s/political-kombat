@@ -15,7 +15,7 @@ import { warm } from './Rivals';
 /** How many of the fantastic figures walk through the streets at once: each has a body like a fighter. */
 const MOST: Record<QualityId, number> = { LOW: 0, MEDIUM: 1, HIGH: 2, ULTRA: 3 };
 /** Seconds until the first one, between two looks, and until a figure that did not arrive is asked for again. */
-const FIRST = 6, LOOK = 0.5, AGAIN = 30;
+const FIRST = 0.3, LOOK = 0.5, AGAIN = 30;
 
 interface Slot { hero: number; walker: Walker; awake: boolean; who: Person | null; own: number }
 
@@ -56,6 +56,9 @@ export class Guests implements Extra {
       const p = this.crowd.host(idle.hero); if (p) { idle.who = p; idle.own = p.own; }
     } else if (this.slots.length < most && !this.busy) void this.fetch();
   }
+
+  /** Whether somebody is still on the way; whoever did not arrive is not waited for. */
+  get waits(): boolean { return this.busy || (this.look <= LOOK && this.slots.length < MOST[this.gr.quality.id]); }
 
   private async fetch(wanted?: number) {
     const { gr, root } = this, open = HEROES.map((_, i) => i).filter((i) => i !== this.last && HEROES[i].id !== this.mine() && !this.slots.some((s) => s.hero === i)), hero = wanted ?? this.rng.pick(open);

@@ -49,6 +49,10 @@ export class Sky implements Layer {
     this.rain.quality(q); this.traffic.quality(q); this.ship.quality(q);
   }
 
+  /** Nobody looks yet: what otherwise comes some seconds later is fetched at once. */
+  hasten() { this.traffic.hasten(); this.ship.load(); }
+  get waits(): boolean { return this.traffic.waits || this.ship.waits; }
+
   update(f: Frame) {
     const { search, dir, colors, calm } = this;
     uStill.value = useSettings.getState().graphics.reducedMotion ? 1 : 0;

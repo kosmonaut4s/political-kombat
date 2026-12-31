@@ -33,7 +33,7 @@ interface Show { n: number; kit: Kit; d: Disposer; root: Group; pig: Pig | null;
 export class Fest implements Extra {
   private readonly root = new Group();
   private show: Show | null = null; private rain: { n: number; view: FileRain } | null = null; private stage: { n: number; view: BearShow } | null = null;
-  private hunt: Hunt | null = null;
+  private hunt: Hunt | null = null; /** files of this show that somebody has: they are there for nobody any more */ private readonly gone = new Set<number>();
   private tally: Tally | null = null;
   private mine = 0; private last = -Infinity; private kick = 0; private shift = 0; private told = ''; private spread = 0;
   private readonly fly: Coin[] = [];
@@ -41,8 +41,8 @@ export class Fest implements Extra {
   private readonly o = new Object3D(); private readonly axis = new Vector3(0, 0.86, -0.51).normalize();
   /** the server knows of it */
   net = () => false;
-  /** the player has touched it, and the server has to be told */
-  onTouch: ((n: number) => void) | null = null;
+  /** the player has touched it, or caught that file, and the server has to be told */
+  onTouch: ((n: number, file?: number) => void) | null = null;
   onSoon: ((s: FestState) => void) | null = null;
   /** it is over; `paid`: what the server has given, undefined when it has said nothing */
   onEnd: ((s: FestState, paid: number | undefined) => void) | null = null;
@@ -69,7 +69,8 @@ export class Fest implements Extra {
   hear(m: Hunted, self: number) {
     if (this.shift || m.n !== this.now.n) return;
     if (this.hunt?.n !== m.n) this.mine = 0;
-    this.hunt = { n: m.n, sum: m.sum, goal: m.goal, won: m.won ?? null }; if (m.by === self) this.mine++; else if (m.by !== undefined) this.struck(() => this.who(m.by!));
+    this.hunt = { n: m.n, sum: m.sum, goal: m.goal, won: m.won ?? null }; if (m.by === self) this.mine++; else if (m.by !== undefined) this.struck(() => this.who(m.by!), m.file);
+    for (const i of m.gone ?? []) this.gone.add(i); if (m.file !== undefined) this.gone.add(m.file);
     if (m.won !== undefined && m.by !== undefined) this.over(m.paid);
   }
 
@@ -91,7 +92,7 @@ export class Fest implements Extra {
     const f = this.now, state = this.state;
     if (this.loud.length) { const t = performance.now(); for (const l of this.loud.filter((e) => e.at <= t)) { audio.play(l.id, { rate: l.rate, gain: l.gain }); this.loud.splice(this.loud.indexOf(l), 1); } }
     if (this.hunt && this.hunt.n !== f.n) this.forget();
-    if (!state) { this.end(); if (this.shift) { this.shift = 0; this.forget(); } return; }
+    if (!state) { this.end(); this.gone.clear(); if (this.shift) { this.shift = 0; this.forget(); } return; }
     const key = `${f.n} ${this.shift !== 0}`, away = Math.hypot(f.place.x - x, f.place.z - z);
     if (this.told !== key && state.phase !== 'won' && state.phase !== 'lost') { this.told = key; this.onSoon?.(state); }
     if (kindOf(f.n) === 'files') { this.files(f, away, dt); return; } if (kindOf(f.n) === 'bear') { this.bear(f, away, dt); return; }
@@ -106,13 +107,13 @@ export class Fest implements Extra {
   private was = 0;
   /** The rain of files over the square. */
   private files({ n, place, t }: ReturnType<typeof festAt>, away: number, dt: number) {
-    if (this.rain?.n !== n) { this.end(); if (away > FAR) return; this.rain = { n, view: new FileRain(this.root, this.shared, this.ground, { n, place }) }; this.was = t; } else if (away > FAR + 100) { this.end(); return; }
+    if (this.rain?.n !== n) { this.end(); if (away > FAR) return; this.rain = { n, view: new FileRain(this.root, this.shared, this.ground, { n, place }, this.gone) }; this.was = t; } else if (away > FAR + 100) { this.end(); return; }
     const { view } = this.rain!, won = this.hunt?.won ?? null, { was } = this, me = this.me(); this.was = t; view.update(dt, t, won, LASTS, me, 1 - this.shared.uniforms.uCalm.value);
     if (was < 0 && t >= 0 && t < 1) { this.ring('hitMetal', 0.6, 1); this.ring('land', 0.8, 0.9); this.ring('whoosh', 0.8, 1, 0.1); }
     if (was < LASTS && t >= LASTS && won === null) { this.ring('noEnergy', 0.8, 0.8); this.over(); }
     if (t < 0 || t > LASTS || won !== null || t - this.last < GAP) return;
     const i = view.reach(me, me.wheels); if (i < 0) return;
-    this.last = t; this.struck(this.me, i); this.count(n, t);
+    this.last = t; this.struck(this.me, i); this.count(n, t, i);
   }
 
   /** The bear and its moves. */
@@ -146,7 +147,7 @@ export class Fest implements Extra {
     }).catch((e: unknown) => console.warn('fest', e)).finally(() => { this.dressing = false; });
   }
   private end() { const { show: s } = this; this.rain?.view.dispose(); this.rain = null; if (this.stage) { this.stage.view.dispose(); this.stage = null; this.onCrowd?.([]); } if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
-  private forget() { this.hunt = this.tally = null; this.mine = 0; this.last = -Infinity; }
+  private forget() { this.hunt = this.tally = null; this.gone.clear(); this.mine = 0; this.last = -Infinity; }
 
   private touch(n: number, t: number, won: number | null, s: Show) {
     if (t < 0 || t > LASTS || won !== null || t - this.last < GAP) return;
@@ -154,8 +155,8 @@ export class Fest implements Extra {
     this.last = t; this.struck(this.me); this.count(n, t);
   }
   /** One more: the server counts, or whoever is alone. */
-  private count(n: number, t: number) {
-    if (this.net() && !this.shift) { this.onTouch?.(n); return; }
+  private count(n: number, t: number, file?: number) {
+    if (this.net() && !this.shift) { this.onTouch?.(n, file); return; }
     if (this.tally?.hunt.n !== n) this.tally = new Tally(n); if (!this.tally.hit(t)) return;
     this.hunt = { ...this.tally.hunt }; this.mine++; if (this.hunt.won !== null) this.over();
   }

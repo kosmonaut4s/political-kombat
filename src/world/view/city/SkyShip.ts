@@ -102,7 +102,7 @@ export class SkyShip {
   /** Level of the picture: the letters are the same everywhere, only how sharp they are from the side changes. */
   quality(q: QualityProfile) { this.near = q.id === 'LOW' ? 80 : 170; const m = this.hull.material as ShaderMaterial, t = m.uniforms.uNews.value as { anisotropy: number; needsUpdate: boolean }; if (t.anisotropy !== q.anisotropy) { t.anisotropy = q.anisotropy; t.needsUpdate = true; } }
   /** First come the streets, then what hangs below it. */
-  private load() {
+  load() {
     if (this.asked) return; this.asked = true;
     pieces('assets/sky/airship.glb').then((of) => {
       if (this.gone) return; const { d, s } = this, solid = gliderLook(d, s, false, SHIP), clear = gliderLook(d, s, true, SHIP), put = (k: Piece, g: BufferGeometry, room: number, look = solid) => { const copies = new Copies(d, g.clone(), look, ROWS, room); if (look === clear) copies.mesh.renderOrder = 3; this.rows.set(k, { copies, n: 0 }); this.group.add(copies.mesh); };
@@ -110,6 +110,8 @@ export class SkyShip {
       put('plain', mergeGeometries([of('far_body'), of('far_glass')]), 1); for (const k of FAR) put(`far${k}`, of(`far_${k}`), 4);
     }).catch(() => { this.asked = false; });
   }
+  /** Whether it is still on the way. */
+  get waits(): boolean { return this.asked && !this.rows.size; }
   private row(k: Piece, inside: number, q: Quaternion | null = null, to?: Vector3) {
     const r = this.rows.get(k)!, { data } = r.copies, i = r.n++ * ROWS.length * 4; data.set(this.base, i); data[i + 16] = q?.x ?? 0; data[i + 17] = q?.y ?? 0; data[i + 18] = q?.z ?? 0; data[i + 19] = q?.w ?? 1; data[i + 20] = to?.x ?? 0; data[i + 21] = to?.y ?? 0; data[i + 22] = to?.z ?? 0; data[i + 23] = inside;
   }
