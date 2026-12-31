@@ -49,7 +49,7 @@ export class Fountain implements Layer {
       vertexShader: 'uniform vec3 uFoot; varying vec2 vP; varying float vFar; void main() { vP = position.xz - uFoot.xz; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vFar = - p.z; gl_Position = projectionMatrix * p; }',
       fragmentShader: /* glsl */`varying vec2 vP; varying float vFar; ${SPRING_GLSL}
         void main() {
-          float r = length( vP ), a = atan( vP.y, vP.x ), k = max( 0.0, r - ${BASIN.step.toFixed(1)} ), end = 1.0 - smoothstep( ${(LIT - 7).toFixed(1)}, ${LIT.toFixed(1)}, r ), grain = 0.55 + 0.6 * texture( uFine, vec3( vP / 1.3, 0.0 ) ).a;
+          float r = length( vP ), a = atan( vP.y, vP.x ), k = max( 0.0, r - ${BASIN.step.toFixed(1)} ), end = step( ${(BASIN.step + 0.02).toFixed(2)}, r ) * ( 1.0 - smoothstep( ${(LIT - 7).toFixed(1)}, ${LIT.toFixed(1)}, r ) ), grain = 0.55 + 0.6 * texture( uFine, vec3( vP / 1.3, 0.0 ) ).a;
           vec3 c = vec3( 1.0, 0.62, 0.26 ) * lampAt( 3.4 ) * 0.17 * exp( - k * 0.16 ) + tint( a ) * seaAt( a ) * ( 0.2 * exp( - k * 0.42 ) + 0.05 ) * ( 0.75 + 0.8 * dance( vP * 0.5 ) );
           gl_FragColor = vec4( c * end * grain * exp( - vFar * vFar * 0.0000044 ), 1.0 );
         }`,
