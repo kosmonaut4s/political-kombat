@@ -214,7 +214,7 @@ export class Media implements Layer {
 
   update({ lens }: Frame) {
     const { walls, screens, wash, shows, view, size } = this, to = screens.instanceMatrix.array, { x: ex, y: ey, z: ez } = lens.position; let n = 0;
-    view.look(lens); this.turn++; for (const m of shows) m.count = 0;
+    view.look(lens, this.s.rear?.on); this.turn++; for (const m of shows) m.count = 0;
     for (const w of walls) {
       if (!view.sees(w.x, w.z, w.w * 0.5 + 6)) continue;
       const cx = (w.room % ACROSS) * size + EDGE, cy = Math.floor(w.room / ACROSS) * size + EDGE, dx = ex - w.x, dz = ez - w.z, ahead = dx * w.nx + dz * w.nz, o = n++ * WIDE;

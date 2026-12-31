@@ -6,7 +6,9 @@ import { Walker } from '@/world/actor/Walker';
 import { frameOf, held, hold, LOOKS, postOf } from '@/world/play/cabin';
 import { Bearing } from '@/world/play/drive';
 import { CARS, HULLS, isShut, KERB_RIDES, type KerbRide } from '@/world/play/seat';
+import { DRIVES } from '@/world/play/drive';
 import { cockpit } from '@/world/view/city/CarsModel';
+import { gauge } from '@/world/view/city/Props';
 import { GLOWS } from '@/world/view/city/PropsFurniture';
 import { openFigure } from './figure';
 import { envOf } from './helpers';
@@ -55,6 +57,17 @@ describe('whoever drives is part of what they drive', () => {
       for (const x of [r, -r]) { const hand = new Vector3(x, y, z); expect(all.some(({ shape }) => at(shape).containsPoint(hand))).toBe(true); expect(all.filter(({ shape }) => { const d = at(shape).distanceToPoint(hand); return d > 0.03 && d < 0.09; }).length).toBeGreaterThan(0); }
       const screen = all.find(({ shape }) => shape.attributes.aGlow.getX(0) === GLOWS.dial)!.shape, n = screen.attributes.normal; expect(n.getY(0)).toBeGreaterThan(0.6); expect(n.getZ(0)).toBeLessThan(-0.3); expect(at(screen).min.y).toBeGreaterThan(Math.max(y, 1.1) - 0.02);
       for (const { turns } of all) { expect(turns).toBeGreaterThanOrEqual(0); expect(turns).toBeLessThanOrEqual(1); }
+    }
+  });
+
+  it('a brake lever is pulled towards the grip and never through it, and says so next to the speed', () => {
+    for (const kind of KERB_RIDES) {
+      const { wheel: [, , z] } = postOf(kind)!, levers = cockpit(kind, new BoxGeometry(0.2, 1, 1).translate(0, 0.62, 0)).filter((p) => p.joint); expect(levers).toHaveLength(2);
+      for (const { shape, joint } of levers) {
+        const p = shape.attributes.position; let most = 0, least = 9; for (let i = 0; i < p.count; i++) { const way = 0.16 * Math.max(0, Math.abs(p.getX(i)) - joint!); most = Math.max(most, way); least = Math.min(least, p.getZ(i) - way - z); }
+        expect(most).toBeGreaterThan(0.02); expect(least).toBeGreaterThan(0.019);
+      }
+      for (const [brake, speed] of [[0, 0], [0.5, 5], [1, 99]]) { const said = gauge({ kind, brake, speed }); expect(Math.floor(said / 10) / 20).toBeCloseTo(brake, 5); expect((said % 10) - 2).toBeCloseTo(Math.min(1, speed / DRIVES[kind].turbo), 5); }
     }
   });
 });

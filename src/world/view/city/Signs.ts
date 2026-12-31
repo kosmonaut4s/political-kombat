@@ -194,7 +194,7 @@ export class Signs implements Layer {
   private figureCount = 0;
   private readonly view = new Sideways();
 
-  constructor(s: Shared) {
+  constructor(private readonly s: Shared) {
     const u = this.uniforms = {
       ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uLife, uMap: { value: null as Art['texture'] | null }, uLod: { value: 3 }, uSheet: { value: new Vector2() }, uShine: { value: 0.3 }, uNeon: { value: NEON.map((c) => new Vector3(...c)) },
       uPanel: { value: new Vector4() }, uDigits: { value: new Vector4() }, uRing: { value: Array.from({ length: HOLOS }, () => 0) }, uRow: { value: 0 },
@@ -254,7 +254,7 @@ export class Signs implements Layer {
 
   update({ lens }: Frame) {
     const { signs, figures, body, gleam, holos, view } = this, { x, z } = lens.position, to = body.instanceMatrix.array;
-    view.look(lens);
+    view.look(lens, this.s.rear?.on);
     let n = 0;
     for (let i = 0; i < this.count; i++) { const o = i * WIDE; if (view.sees(signs[o], signs[o + 2], 6)) { for (let k = 0; k < WIDE; k++) to[n * WIDE + k] = signs[o + k]; n++; } }
     body.count = gleam.count = n; body.visible = gleam.visible = n > 0; body.instanceMatrix.needsUpdate = true;

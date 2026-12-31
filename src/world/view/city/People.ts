@@ -190,13 +190,13 @@ export class People implements Layer {
     crowd.update(dt, x, z, eye); this.work();
     if (!this.root.visible) return;
     // the guests come first: so everybody keeps their place in the lists
-    this.dance(time, x, y, z); const { says } = crowd, { guests } = this, people: readonly Person[] = guests.length ? [...guests, ...crowd.people] : crowd.people; lens.getWorldDirection(ahead);
+    this.dance(time, x, y, z); const { says } = crowd, { guests } = this, people: readonly Person[] = guests.length ? [...guests, ...crowd.people] : crowd.people, behind = this.s.rear?.on; lens.getWorldDirection(ahead);
     const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
     for (let i = 0; i < people.length && i < ROOM; i++) {
       const p = people[i], want = p.umbrella ? 1 : 0; open[i] = p.there < 0.05 ? want : open[i] + Math.max(-dt / OPEN, Math.min(dt / OPEN, want - open[i]));
       const f = figures[p.avatar], dx = p.x - eye.x, dz = p.z - eye.z, d = Math.hypot(dx, dz, Math.max(0, p.y - eye.y, eye.y - p.y - 1.8)), front = dx * fx + dz * fz;
       // guests have a figure of their own
-      if (!f || p.guest >= 0 || d > FAR || front < -1.5 || Math.abs(dx * fz - dz * fx) > Math.max(0, front) * wide + 1.5) continue;
+      if (!f || p.guest >= 0 || d > FAR || (!behind && (front < -1.5 || Math.abs(dx * fz - dz * fx) > Math.max(0, front) * wide + 1.5))) continue;
       // whole a little before the crowd says so: its number wavers just below 1, and that would leave holes
       const t = Math.min(1, p.there * 1.4) * Math.min(1, Math.max(0, (d - CLOSE) / 0.35)) * Math.min(1, (FAR - d) / 8) * Math.min(1, (this.time - f.since) / COME); if (t <= 0.01) continue;
       away[i] = d; there[i] = t; let k = n++; for (; k && away[order[k - 1]] > d; k--) order[k] = order[k - 1]; order[k] = i;

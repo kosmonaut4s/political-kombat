@@ -26,6 +26,7 @@ import { Media } from './Media';
 import { People } from './People';
 import { Props } from './Props';
 import { Grass } from './PropsGrass';
+import { RearView } from './RearView';
 import { RideFx } from './RideFx';
 import { Rides } from './Rides';
 import { RoofParties } from './RoofParties';
@@ -87,8 +88,9 @@ export class CityView implements View {
     this.quality(gr.quality);
   }
 
+  private rears: QualityProfile['id'] | null = null;
   private mirror(q: QualityProfile) {
-    const { shared } = this, old = shared.reflection;
+    const { shared } = this, old = shared.reflection; if (this.rears !== q.id) { this.rears = q.id; shared.rear?.dispose(); shared.rear = RearView.of(q); }
     if (old && old.target.width === q.reflection) return;
     shared.reflection = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null; old?.dispose();
   }
@@ -151,6 +153,7 @@ export class CityView implements View {
     world.position.y = -floor; lens.position.y = high - floor; lens.updateMatrixWorld();
     gr.beginFrame();
     if (shared.reflection) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
+    shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     // where nothing is alive the picture has less colour as well
     const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = 1.14 + 0.16 * bleak; look.vignette = 0.34 + 0.16 * bleak;
     gr.render(scene, lens, post ? post(look) : look, time);
@@ -159,6 +162,6 @@ export class CityView implements View {
 
   dispose() {
     for (const l of this.layers) l.dispose();
-    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.moon.dispose(); this.scene.clear();
+    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.shared.rear?.dispose(); this.moon.dispose(); this.scene.clear();
   }
 }

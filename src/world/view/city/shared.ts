@@ -4,6 +4,7 @@ import type { PlanarReflection } from '@/game/rendering/PlanarReflection';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF } from '../../city/format';
 import { CHUNK, type Chunk } from '../../core/chunk';
+import type { RearView } from './RearView';
 import { inDistrict } from '../../city/life';
 import { life, luckAt, woken } from './LifeField';
 
@@ -20,6 +21,8 @@ export interface Shared {
   q: QualityProfile;
   /** mirror image at the height of the ground below the player, null where there is none */
   reflection: PlanarReflection | null;
+  /** what is seen in the mirror of the car the player drives, null on the lowest level */
+  rear?: RearView | null;
 }
 /** 0 is the picture that is there, 1 the one before it: where it was taken, and the walls around it as seen from there. */
 export const around = () => ({ uNow: { value: null as Texture | null }, uWas: { value: null as Texture | null }, uFrom: { value: [new Vector3(), new Vector3()] }, uLow: { value: [new Vector3(), new Vector3()] }, uHigh: { value: [new Vector3(), new Vector3()] }, uTurn: { value: 1 } });
@@ -45,6 +48,8 @@ export interface Layer {
   update?(f: Frame): void;
   /** objects that must not be drawn into the mirror image, above all the mirror itself */
   hidden?(): Object3D[];
+  /** objects that must not be seen in the mirror of a car: the inside of it, with that mirror */
+  behind?(): Object3D[];
   dispose(): void;
 }
 
