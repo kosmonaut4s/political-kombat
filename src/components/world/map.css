@@ -174,7 +174,7 @@
 .map-both { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid rgb(255 255 255 / 0.16); }
 .map-both .title { margin-right: auto; }
 /* the panel lies over everything, also over what is offered below */
-.map:has(.map-filter) { z-index: 32; }
+.map:has(.map-filter) { z-index: 41; }
 @media (max-height: 480px) and (min-width: 640px) { .map-filter { display: grid; grid-template-columns: 5fr 6fr; gap: 1.4rem; width: min(44rem, calc(100% - 1.5rem - var(--safe-l) - var(--safe-r))); } .map-filter > div:first-child { position: sticky; top: 0; align-self: start; } .map-filter .map-both { margin-top: 0; padding-top: 0; border: 0; } }
 .map-filter .btn { font-size: 1rem; padding-inline: 1em; }
 .map-filter ul { margin: 0.6rem 0 0.8rem; }

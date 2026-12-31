@@ -9,7 +9,7 @@ import { STEPS, stepOf, TITLES } from '@/world/guide/ladder';
 
 interface Fresh { step: number | null; title: string; opens: readonly string[]; percent: number }
 /** Milliseconds one of them is to be seen, and a place that has only been found. */
-const LONG = 7500, SHORT = 3500;
+const LONG = 7500, SHORT = 3500, /** names in one of them */ MOST = 8;
 
 /** Says what has just opened, one after the other. While something else has the picture it waits. */
 export function Unlocks({ quiet }: { quiet: boolean }) {
@@ -34,7 +34,7 @@ export function Unlocks({ quiet }: { quiet: boolean }) {
     <div className="unlocks" role="status" data-testid="unlocks" data-step={now.step ?? undefined}>
       <p className="label">{t(now.step === null ? 'Entdeckt' : 'Neu freigeschaltet')} · <span className="tabular-nums">{t('{n} % geschafft', { n: now.percent })}</span></p>
       <h3 className="title">{now.step === null ? t(now.title) : t('Stufe {n}: {name}', { n: now.step + 1, name: t(now.title) })}</h3>
-      {!!now.opens.length && <p>{now.opens.map((id) => t(TITLES.get(id)!)).join(' · ')}</p>}
+      {!!now.opens.length && <p>{now.opens.slice(0, MOST).map((id) => t(TITLES.get(id)!)).join(' · ')}{now.opens.length > MOST && ` · +${now.opens.length - MOST}`}</p>}
     </div>
   ) : null;
 }
