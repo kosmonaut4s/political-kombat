@@ -17,6 +17,7 @@ import { Icon } from '@/components/ui/Icons';
 import { LEAST, LoadingFilm } from '@/components/world/LoadingFilm';
 import '@/components/world/map.css';
 import { MiniMap } from '@/components/world/MiniMap';
+import { Unlocks } from '@/components/world/Unlocks';
 import { WorldMap } from '@/components/world/WorldMap';
 import type { Visit } from '@/components/world-places/IdeaBox';
 import { PlaceCard } from '@/components/world-places/PlaceCard';
@@ -51,6 +52,7 @@ import { type Cheats, useCheats } from '@/store/cheats';
 import { claim, hearMission, owns, pay, refresh, running, shareOut, startJob, useEconomy } from '@/store/economy';
 import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
+import { discover, jobsNow, lockNow, reachNow, useReach } from '@/store/reach';
 import { STORY_PICK } from '@/store/run';
 import { keepPlace, lastPlace, sanitizePlace } from '@/store/place';
 import { repair, useLife } from '@/store/life';
@@ -88,10 +90,12 @@ import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { EGGS } from '@/world/guide/eggs';
 import { FEST_TEXTS, type Kind, PLACES as FESTS } from '@/world/guide/fests';
+import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
 import { openSpots, Repairs } from '@/world/view/Repairs';
+import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
 import { calm } from '@/world/fight/passerby';
 import { Eggs } from '@/world/view/Eggs';
@@ -145,6 +149,8 @@ const SAID: Record<Say, string> = {
 const filmed = () => cinematics.allowed && !useSettings.getState().graphics.reducedMotion;
 /** What is said to somebody who has not enough strength for a fight. */
 const tired = (much: number): string => tr('Zu wenig Energie. Warte {n} Minuten, oder lade bei einem Roboter auf.', { n: minutesTo(useEnergy.getState(), much, Date.now()) });
+/** What is said where something is not open yet. */
+const barred = (at: number): string => tr('Noch verschlossen. Ab {n} % Stadtfortschritt geht es hier los, Du hast {m} %.', { n: at, m: reachNow().percent });
 const NO_ROOM = 'Hier ist kein Platz für einen Kampf. Ein paar Schritte weiter geht es.';
 /** What all of this is about, said once after the arrival. */
 const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das letzte Wort. Die kleinen Roboter kennen den Weg.';
@@ -152,7 +158,7 @@ const GOAL = 'Fünfzehn Gegner stehen in der Stadt. Wer alle besiegt, hat das le
 /** The upgrade for the taxi. It is the passenger's computer that flies it and tells the others where it is, so everybody sees the same flight. */
 const QUICK = 1.25;
 /** Seconds after which the place where somebody is gets put down again. */
-const KEEPS = 3;
+const KEEPS = 3, /** and after which it is asked whether that is a place they have not been to */ LOOKS = 0.5;
 
 /** Berlin, and under /berlin/test the plain area on which the engine is tried. */
 export function WorldScreen() {
@@ -171,7 +177,7 @@ export function WorldScreen() {
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a robot listens, or a secret file is open; and where a robot leads to */
-  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number | string } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined);
+  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number | string } | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null);
   /** what the taxi does, what its passenger has named, and that the map is open for that */
   const [cab, setCab] = useState<Phase>('none'), [trip, setTrip] = useState(''), [asking, setAsking] = useState(false), cut = cab === 'form' && filmed(), riding = cab === 'fly' || cab === 'down';
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -271,6 +277,7 @@ export function WorldScreen() {
         /** An arena of the city: whoever stands in it can fight there. */
         const ring = () => {
           const { x, y, z } = s.mover, place = arenaAt(x, z); if (!place || s.seated || s.brawl?.active || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE) return null;
+          const lock = lockNow(`arena-${place.id}`); if (lock !== undefined) return { title: `${tr(place.title)} (${tr('ab {n} %', { n: lock })})`, use: () => setNote(barred(lock)) };
           return { title: `${tr('Kampfarena')}: ${tr(place.title)}`, use: () => {
             const spot = arenaSpot(s.ground, place), o = opponentOf(place, useStoryAvatar.getState().avatar.hero); if (!spot) { setNote(NO_ROOM); return; }
             o.show(); challenge({ id: STREET_FOE, x: place.x, z: place.z, heading: 0, why: '', skill: o.skill }, arenaPasser(o), false, spot);
@@ -279,7 +286,8 @@ export function WorldScreen() {
         /** The lifts to the parties on the roofs. */
         const lift = () => {
           const { x, y, z } = s.mover, at = liftAt(x, y, z, (px, pz) => s.ground.height(px, pz)); if (!at || s.seated || s.brawl?.active || s.cheats.fly) return null;
-          const { roof, up } = at, { foot } = roof; return { title: tr(up ? 'Mit dem Aufzug zur Party: {name}' : 'Mit dem Aufzug nach unten', { name: tr(roof.title) }), use: () => {
+          const { roof, up } = at, { foot } = roof, lock = up ? lockNow(`dach-${roof.id}`) : undefined; if (lock !== undefined) return { title: `${tr(roof.title)} (${tr('ab {n} %', { n: lock })})`, use: () => setNote(barred(lock)) };
+          return { title: tr(up ? 'Mit dem Aufzug zur Party: {name}' : 'Mit dem Aufzug nach unten', { name: tr(roof.title) }), use: () => {
             s.lift(up ? upstairs(roof) : { ...foot, y: s.ground.height(foot.x, foot.z)!, heading: roof.turn }); audio.play('teleport');
           } };
         };
@@ -318,6 +326,7 @@ export function WorldScreen() {
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.spot.act), use: () => fix.current(mend) };
+            const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); if (desk) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
               const { found, mark } = useGuide.getState();
@@ -404,7 +413,7 @@ export function WorldScreen() {
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
           busy: () => covered.current || !!s.seated || s.aboard || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,
-          hires: () => useSettings.getState().game.encounters && !task.current && s.view.life?.taxi.phase === 'none', job: (kind) => hire.current(kind),
+          hires: () => useSettings.getState().game.encounters && !task.current && s.view.life?.taxi.phase === 'none', job: (kind) => hire.current(kind), kinds: jobsNow,
           shows: (p) => folk.shows(p), challenge, note: (text, alarm) => {
             setNote(text); if (!alarm) return;
             audio.play('ooh'); audio.duck(0.6, 1.5); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120);
@@ -426,7 +435,7 @@ export function WorldScreen() {
         }
         s.onRest = () => useEnergy.getState().add(1); s.onQuiet = (above) => setNote(above ? 'Unter Dir ist ein Ort der Stille. Darüber fliegt niemand.' : 'Hier ist ein Ort der Stille. Weiter geht es zu Fuß.');
         // a page that is closed or falls over says nothing: the place is put down now and then
-        if (!test) { let wait = KEEPS; s.extras.push({ update: (dt) => { if ((wait -= dt) <= 0) { wait = KEEPS; keepPlace(s.mover); } } }); }
+        if (!test) { let wait = KEEPS, look = 0; s.extras.push({ update: (dt, x, z) => { if ((wait -= dt) <= 0) { wait = KEEPS; keepPlace(s.mover); } if ((look -= dt) <= 0) { look = LOOKS; const y = s.ground.height(x, z); if (y !== null) discover(s.mover, y); } } }); }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s); if (visit) setRead({ id: 'visit', x: visit.x, y: 0, z: visit.z, title: visit.title, text: visit.text });
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
@@ -532,16 +541,24 @@ export function WorldScreen() {
   const work = (asked: JobKind) => {
     const { x, z } = ready!.mover, { life } = ready!.view, roll = (a: number, b: number) => life?.roll(a, b) ?? null; giveUp();
     // where there is no room for this one there may be for another
-    let p: Plan | null = null; for (const kind of [asked, ...JOB_KINDS.filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
+    let p: Plan | null = null; for (const kind of [asked, ...jobsNow().filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
     const { jobs, mark } = useGuide.getState(); mark({ jobs: jobs + 1 });
     if (!p) { setNote('Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.'); return; }
     const paper = startJob(p.kind), e = new Errand(p, ready!.ground, () => covered.current, () => ready!.dials, useSettings.getState().graphics.quality !== 'LOW'); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
     e.onStop = () => { audio.play('tick'); const { job } = e; if (job.kind === 'taxi') setNote(job.wish!.say); else if (job.kind === 'clues') setNote(RIDDLES[job.left[0].id!]); };
     // not in the middle of the picture that says so
-    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { audio.play('combo'); void paper.done().then(({ n, why }) => setNote(`${tr(JOBS[p.kind].done ?? 'Auftrag erledigt.')} ${why ? tr(why) : tr('+{n} Credits', { n })}`)); } else { audio.play('noEnergy'); setNote(e.job.kind === 'drone' ? 'Die Drohne ist weg. Offiziell war sie nie da.' : 'Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
+    e.onEnd = (won) => queueMicrotask(() => { giveUp(); if (won) { const { done, mark } = useGuide.getState(); if (!done.includes(p.kind)) mark({ done: [...done, p.kind] }); audio.play('combo'); void paper.done().then(({ n, why }) => setNote(`${tr(JOBS[p.kind].done ?? 'Auftrag erledigt.')} ${why ? tr(why) : tr('+{n} Credits', { n })}`)); } else { audio.play('noEnergy'); setNote(e.job.kind === 'drone' ? 'Die Drohne ist weg. Offiziell war sie nie da.' : 'Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.'); } });
   };
   useEffect(() => { hire.current = work; });
-  const offer = JOB_KINDS[useGuide((s) => s.jobs) % JOB_KINDS.length], taxi = () => {
+  const reach = useReach(), kinds = useMemo(() => JOB_KINDS.filter((k) => lockOf(reach.done, reach.percent, `auftrag-${k}`) === undefined), [reach]), offered = kinds.join(), offer = kinds[useGuide((s) => s.jobs) % kinds.length];
+  // where a job can be had without asking anybody; whoever is on one looks for something else
+  useEffect(() => {
+    if (!ready || test) return;
+    const d = desks.current = new Desks(jobsNow(), ready.ground); ready.view.world.add(d.group); ready.extras.push(d);
+    return () => { desks.current = null; ready.extras.splice(ready.extras.indexOf(d), 1); d.dispose(); };
+  }, [ready, test, offered]);
+  useEffect(() => { if (desks.current) desks.current.group.visible = !film && !duel && !errand; }, [ready, test, offered, film, duel, errand]);
+  const taxi = () => {
     if (!ready?.view.life || !talk || !('who' in talk)) return;
     const { taxi, robots } = ready.view.life, { x, z } = ready.mover, { who } = talk, film = filmed();
     endTalk(); setWay(null); taxi.quick = owns('plus-taxi') ? QUICK : 1;
@@ -730,6 +747,7 @@ export function WorldScreen() {
         <SettingsPanel />
       </Modal>}
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
+      {ready && !test && <Unlocks quiet={mapped || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
       {note && <p className="label absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
     </div>

@@ -10,6 +10,7 @@ import { CREDITS, sanitizeWallet, useWallet } from '@/store/wallet';
 import { Encounters, type Folk, type Host } from '@/world/fight/Encounters';
 import { attacks, calm, fights, foe, heroOf, lookOf, NICKS, veiled } from '@/world/fight/passerby';
 import type { How, Passer, Rival } from '@/world/fight/rivalList';
+import { JOB_KINDS } from '@/world/guide/jobs';
 import { CAST } from '@/world/people/cast';
 import type { Person } from '@/world/people/crowd';
 import { ASKS, BUMPED, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, REMARKS, TAKES, THANKS, WARNS } from '@/world/people/remarks';
@@ -69,7 +70,7 @@ function street(person: number, at = 12) {
     approach: (p, h) => { sent = p; haste = h; }, release: () => { sent = null; }, take: () => { gone = true; sent = null; },
   };
   const s = { busy: false, auto: true, room: true, hires: false, jobs: [] as string[], notes: [] as string[], asked: [] as { rival: Rival; passer: Passer; now: boolean }[] };
-  const host: Host = { busy: () => s.busy, auto: () => s.auto, mine: () => undefined, shows: () => true, hires: () => s.hires, job: (kind) => s.jobs.push(kind), note: (text) => s.notes.push(text), challenge: (rival, passer, now) => { if (!s.room) return false; s.asked.push({ rival, passer, now }); return (s.busy = true); } };
+  const host: Host = { busy: () => s.busy, auto: () => s.auto, mine: () => undefined, shows: () => true, hires: () => s.hires, kinds: () => JOB_KINDS, job: (kind) => s.jobs.push(kind), note: (text) => s.notes.push(text), challenge: (rival, passer, now) => { if (!s.room) return false; s.asked.push({ rival, passer, now }); return (s.busy = true); } };
   const e = new Encounters({ mover, camera: { perspective: 'third', yaw: 0 }, ground: { height: () => 0 } }, crowd, { nearest: () => null }, host);
   const run = (seconds: number, until = () => false) => { for (let t = 0; t < seconds; t += 0.05) { if (until()) return t; if (sent) { const d = Math.hypot(who.x - mover.x, who.z - mover.z), v = haste === 'run' ? 3.6 : haste === 'walk' ? 2.2 : 0, k = Math.min(v * 0.05, Math.max(0, d - (haste === 'run' ? 0.7 : 1.6))) / (d || 1); who.x += (mover.x - who.x) * k; who.z += (mover.z - who.z) * k; } mover.x += mover.vx * 0.05; mover.z += mover.vz * 0.05; e.update(0.05, mover.x, mover.z); } return seconds; };
   return { e, s, who, mover, crowd, run, get gone() { return gone; }, get sent() { return sent; } };

@@ -1,6 +1,8 @@
 import { type PointerEvent, useEffect, useRef } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
+import { useMapView } from '@/store/mapView';
+import { useReach, useSigns } from '@/store/reach';
 import { useScenes } from '@/store/scenes';
 import type { Rivals } from '@/world/fight/Rivals';
 import type { Job } from '@/world/guide/jobs';
@@ -16,19 +18,21 @@ interface Props { /** null while the plan is still on its way */ atlas: Atlas | 
 /** The map in the corner. The world draws it along with its own pictures, so it stands still whenever the world does. */
 export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goal, navi, onOpen, onAbove }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard');
+  const signs = useSigns(useReach().signs), drawn = useRef<Drawing | null>(null);
   const task = useRef(job), leads = useRef(goal), shows = useRef(navi); useEffect(() => { task.current = job; leads.current = goal; shows.current = navi; }, [job, goal, navi]);
   useEffect(() => {
     if (!atlas) return;
-    const el = canvas.current!, map = new Drawing(el, atlas), place = new Whereabouts(atlas.streets), sized = new ResizeObserver(() => map.resize(el.clientWidth));
+    const el = canvas.current!, map = drawn.current = new Drawing(el, atlas), place = new Whereabouts(atlas.streets), sized = new ResizeObserver(() => map.resize(el.clientWidth));
     let asked = -Infinity;
     sized.observe(el);
     world.onFrame = (now) => {
-      const { x, z, heading } = world.mover;
-      map.draw(x, z, heading, world.camera.facing, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places, world.view.life?.robots.seen, task.current?.leads(x, z) ?? world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, world.fest?.spot, shows.current);
+      const { x, z, heading } = world.mover, { off } = useMapView.getState(), { beaten } = useScenes.getState();
+      map.draw(x, z, heading, world.camera.facing, now, rivals?.places.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')) ?? [], beaten, off.includes('fellows') ? [] : others?.places, off.includes('robots') ? [] : world.view.life?.robots.seen, task.current?.leads(x, z) ?? world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, off.includes('fest') ? null : world.fest?.spot, shows.current);
       if (now - asked > 250) { asked = now; onWhere(place.at(x, z)); }
     };
-    return () => { world.onFrame = null; sized.disconnect(); map.dispose(); };
+    return () => { world.onFrame = null; sized.disconnect(); map.dispose(); drawn.current = null; };
   }, [atlas, world, rivals, others, onWhere]);
+  useEffect(() => { drawn.current?.dress(signs); }, [atlas, world, rivals, others, onWhere, signs]);
   return (
     <div className="mini">
       {/* a second finger never makes a click while the first one walks */}

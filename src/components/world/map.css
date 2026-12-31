@@ -134,7 +134,7 @@
 }
 /* the text stays beside the place in the middle; on an upright phone the legend takes the whole width and the buttons go above it */
 /* on a phone that lies on its side it is a column at the edge: the opponents in the south would be under it otherwise */
-@media (max-height: 480px) { .map-card { width: min(22rem, 40vw); } .map-legend { display: grid; width: max-content; } .map:has(.map-card) .map-legend { display: none; } }
+@media (max-height: 480px) { .map-card { width: min(22rem, 40vw); } .map-legend { display: grid; width: max-content; } .map:has(.map-card) :is(.map-legend, .map-scale) { display: none; } }
 /* the stick lies below it */
 .map-scale:only-child { margin-bottom: 9rem; }
 @media (max-width: 520px) { .map-head { max-width: calc(100% - 6rem); } .map-looks { top: calc(var(--safe-t) + 4.1rem); right: calc(var(--safe-r) + 0.75rem); } .map-legend { display: grid; grid-template-columns: auto auto; width: max-content; } .map-foot { right: calc(var(--safe-r) + 0.75rem); } .map-tools { bottom: calc(var(--safe-b) + 7.6rem); } }
@@ -142,3 +142,61 @@
 .calm .map-rival { transition: none; }
 .calm .map-me::before { scale: 0.9; opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) { .map, .map-me::before { animation: none; } }
+
+/* what is not open yet, and signs of the newer kinds: jobs, files, and roughly where a secret is */
+.map-place[data-lock] i { filter: none; }
+.map-place[data-lock] i::before { width: 23px; height: 23px; rotate: 0deg; border-radius: 6px; background: #1a1730; border: 1.5px solid #6f6a8c; }
+.map-place[data-lock] svg { width: 14px; height: 14px; fill: #a9a4c4; }
+.map-place[data-lock] span { margin-top: -9px; font-size: 0.84rem; color: #b7b2d2; }
+.map-place[data-layer='tasks']:not([data-lock]) i { filter: drop-shadow(0 0 7px rgb(93 255 169 / 0.7)); }
+.map-place[data-layer='tasks']:not([data-lock]) i::before { rotate: 0deg; border-radius: 7px; background: #0c3325; border-color: #5dffa9; }
+.map-place[data-layer='tasks']:not([data-lock]) span { color: #a8ffd0; font-size: 0.9rem; }
+.map-place[data-layer='files'] i::before { background: #3a2b05; border-color: #ffd76a; }
+.map-place[data-layer='files'] span { color: #ffe39a; font-size: 0.86rem; }
+.map-place[data-layer='secrets'] i::before { rotate: 0deg; border-radius: 50%; border-style: dashed; background: #24123f; border-color: #b98cff; }
+.map-place[data-layer='secrets'] span { color: #dccaff; font-size: 0.86rem; }
+/* where somebody has been, or has done it */
+.map-place[data-done]:not([data-arena]) i::after { content: '✓'; grid-area: 1 / 1; place-self: end; display: grid; place-items: center; width: 15px; height: 15px; margin: 0 2px 2px 0; z-index: 2; border-radius: 50%; background: #3ddc84; color: #06200f; font: 800 11px/1 var(--font-cond); }
+
+/* how far somebody is in the city, as the lower edge of the name of the place */
+.map-head::after { content: ''; position: absolute; left: 0; right: 2.5rem; bottom: -3px; height: 3px; background: linear-gradient(90deg, var(--pink), #ffd76a) 0 / var(--share) 100% no-repeat, rgb(255 255 255 / 0.16); }
+.map-head { max-width: calc(100% - 18.8rem); }
+.map-looks button[aria-expanded='true'] { background: #ffd76a; color: var(--night); }
+.map-looks [data-some] { position: relative; }
+.map-looks [data-some]::after { content: attr(data-some); position: absolute; top: 2px; right: 4px; min-width: 1.05rem; padding: 0 0.2rem; border-radius: 0.6rem; background: var(--pink); color: #fff; font-size: 0.72rem; line-height: 1.05rem; }
+.map-filter { position: absolute; z-index: 5; top: calc(var(--safe-t) + 4.2rem); right: calc(var(--safe-r) + 0.75rem); max-height: calc(100% - 5rem - var(--safe-t) - var(--safe-b)); width: min(24rem, calc(100% - 1.5rem - var(--safe-l) - var(--safe-r))); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; cursor: default; padding: 0.9rem 1rem 1rem; background: linear-gradient(200deg, rgb(40 14 58 / 0.97), rgb(11 7 24 / 0.98) 45%); border: 1px solid rgb(34 205 245 / 0.55); border-top: 3px solid #ffd76a; }
+.map-filter header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.map-filter header b { font-size: 1.9rem; color: #ffd76a; }
+.map-filter .title { font-size: 1.35rem; line-height: 1.1; color: #fff; }
+.map-filter p { margin-top: 0.35rem; line-height: 1.3; font-size: 0.98rem; }
+.map-bar { height: 0.6rem; margin-top: 0.3rem; background: rgb(255 255 255 / 0.14); }
+.map-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), #ffd76a); }
+.map-both { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid rgb(255 255 255 / 0.16); }
+.map-both .title { margin-right: auto; }
+/* the panel lies over everything, also over what is offered below */
+.map:has(.map-filter) { z-index: 32; }
+@media (max-height: 480px) and (min-width: 640px) { .map-filter { display: grid; grid-template-columns: 5fr 6fr; gap: 1.4rem; width: min(44rem, calc(100% - 1.5rem - var(--safe-l) - var(--safe-r))); } .map-filter > div:first-child { position: sticky; top: 0; align-self: start; } .map-filter .map-both { margin-top: 0; padding-top: 0; border: 0; } }
+.map-filter .btn { font-size: 1rem; padding-inline: 1em; }
+.map-filter ul { margin: 0.6rem 0 0.8rem; }
+.map-filter li button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 2.75rem; padding: 0.2rem 0.4rem; font-family: var(--font-cond); font-weight: 600; font-size: 1.08rem; text-align: left; color: #fff; cursor: pointer; border-bottom: 1px solid rgb(255 255 255 / 0.09); }
+.map-filter li b { margin-left: auto; font-weight: 600; color: #ffd76a; }
+.map-filter li em { font-style: normal; font-size: 0.92rem; color: #b7b2d2; }
+.map-filter li b + em { margin-left: 0; }
+.map-filter li i { flex: none; position: relative; width: 2.5rem; height: 1.35rem; border-radius: 1rem; background: #35304f; border: 1px solid #6f6a8c; transition: background 0.15s; }
+.map-filter li i::after { content: ''; position: absolute; top: 2px; left: 2px; width: calc(1.35rem - 6px); height: calc(1.35rem - 6px); border-radius: 50%; background: #b7b2d2; transition: translate 0.15s; }
+.map-filter li [aria-checked='true'] i { background: #147a96; border-color: var(--cyan); }
+.map-filter li [aria-checked='true'] i::after { translate: 1.12rem 0; background: #fff; }
+.map-filter li [aria-checked='false'] span { color: #a9a4c4; }
+@media (hover: hover) { .map-filter li button:hover { background: rgb(34 205 245 / 0.14); } }
+@media (max-width: 520px) { .map-head { max-width: calc(100% - 5rem); } .map-filter { top: calc(var(--safe-t) + 7.6rem); max-height: calc(100% - 8.4rem - var(--safe-t) - var(--safe-b)); } }
+.calm .map-filter li :is(i, i::after) { transition: none; }
+
+/* what has just opened, over the running game */
+.unlocks { position: absolute; z-index: 39; top: 24%; left: 50%; translate: -50% 0; width: max-content; max-width: min(34rem, 84vw); padding: 0.8rem 1.8rem 0.95rem; text-align: center; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(11 7 24 / 0.92) 14% 86%, transparent); border-block: 2px solid #ffd76a; animation: unlocks 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.unlocks .label { font-size: 1rem; color: #22cdf5; }
+.unlocks .title { font-size: clamp(1.5rem, 5.2vmin, 2.5rem); line-height: 1.05; color: #ffd76a; }
+.unlocks p + .title + p { margin-top: 0.35rem; line-height: 1.35; text-wrap: balance; }
+@keyframes unlocks { from { opacity: 0; scale: 1.35 0.6; } }
+.calm .unlocks { animation: none; }
+@media (max-height: 480px) { .unlocks { top: 34%; max-width: 46vw; padding-block: 0.4rem 0.5rem; } }
+@media (prefers-reduced-motion: reduce) { .unlocks { animation: none; } }

@@ -1,5 +1,4 @@
 import { type Atlas, FONT, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
-import { MAPPED, MARKS } from './marks';
 import { type Block, type Kind, type Label, type Name, place } from './names';
 import { type Route, trace } from './route';
 import { approach, limit, type Sight, type Size, zoomAt } from './sight';
@@ -15,7 +14,9 @@ const PIXELS = 16e6, WIDER = 1.4;
 const INK: Readonly<Record<Kind, string>> = { street: '#cfeaff', square: '#ffd3ee', park: '#6fe3b4' };
 
 /** What is painted: the plan with its names, or the names alone. */
-type Leaf = Sheet & { plan: boolean };
+type Leaf = Sheet & { plan: boolean; /** with which signs around the names */ dress: number };
+/** A sign that lies on the map. A locked one says only from when on it is open. */
+export interface Hung { x: number; z: number; title: string; lock?: number }
 
 /**
  * The large map: where one looks, and its picture. Moving and zooming shows the last picture shifted and stretched; the exact one follows when it is done. It has two looks:
@@ -47,17 +48,25 @@ export class LargeMap {
   /** The player stays in the middle until somebody moves the map; where they are, and whether they have just wanted to go somewhere. */
   private mine = true; private readonly me: { x: number; z: number }; private went = false;
 
-  private readonly names: Name[];
+  private names: Name[] = [];
   /** the places with their names, of which a long one has three lines, and the arrow of the player */
-  private readonly blocks: Block[] = MAPPED.map((m) => ({ x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 }));
+  private blocks: Block[] = [];
+  /** what else no name may lie on at a zoom */
+  private others: (zoom: number) => readonly Block[] = () => [];
+  private dressed = 0;
 
-  /** Opens around the player, who is at `x`, `z`, as a plan or over the city; `others` says what else no name may lie on at a zoom. */
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly atlas: Atlas, x: number, z: number, private readonly calm: boolean, private readonly others: (zoom: number) => readonly Block[], private plan = true, zoom = START) {
-    // a place has its name beside its sign
-    this.names = atlas.names.filter((n) => !MARKS.some((m) => m.title === n.text));
-    this.blocks.push({ x, z, left: 18, right: 18, up: 18, down: 18 });
+  /** Opens around the player, who is at `x`, `z`, as a plan or over the city. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly atlas: Atlas, x: number, z: number, private readonly calm: boolean, private plan = true, zoom = START) {
     this.c = canvas.getContext('2d')!; this.me = { x, z }; this.fade = Number(plan);
     this.goal = this.now = { x, z, zoom };
+  }
+
+  /** What lies on it from now on, and whether streets have names. The old picture stays until the new one is done. */
+  dress(signs: readonly Hung[], named: boolean, others: (zoom: number) => readonly Block[]) {
+    // a place has its name beside its sign
+    this.names = named ? this.atlas.names.filter((n) => !signs.some((m) => m.lock === undefined && m.title === n.text)) : [];
+    this.blocks = [...signs.map((m) => (m.lock === undefined ? { x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 } : { x: m.x, z: m.z, left: 20, right: 20, up: 16, down: 30 })), { ...this.me, left: 18, right: 18, up: 18, down: 18 }];
+    this.others = others; this.labels.zoom = 0; this.dressed++; this.stale = true;
   }
 
   resize(w: number, h: number) {
@@ -136,11 +145,11 @@ export class LargeMap {
   /** Is the picture of another zoom, or does the view come near its edge? */
   private lacks(s: Leaf | null): boolean {
     const { now, size } = this;
-    return !s || s.plan !== this.plan || s.zoom !== now.zoom || Math.abs(now.x - s.x) * now.zoom > (s.w - size.w) * 0.42 || Math.abs(now.z - s.z) * now.zoom > (s.h - size.h) * 0.42;
+    return !s || s.plan !== this.plan || s.dress !== this.dressed || s.zoom !== now.zoom || Math.abs(now.x - s.x) * now.zoom > (s.w - size.w) * 0.42 || Math.abs(now.z - s.z) * now.zoom > (s.h - size.h) * 0.42;
   }
   private begin() {
     const { now, size: { w, h }, ratio } = this, wide = Math.min(WIDER, Math.sqrt(PIXELS / (w * h)) / ratio), even = (v: number) => Math.round(v * wide * ratio) / ratio;
-    const canvas = this.job?.sheet.canvas ?? this.spare ?? document.createElement('canvas'), sheet: Leaf = { canvas, ...now, w: even(w), h: even(h), plan: this.plan };
+    const canvas = this.job?.sheet.canvas ?? this.spare ?? document.createElement('canvas'), sheet: Leaf = { canvas, ...now, w: even(w), h: even(h), plan: this.plan, dress: this.dressed };
     this.spare = null; this.job = { sheet, steps: this.paint(sheet) };
   }
 
