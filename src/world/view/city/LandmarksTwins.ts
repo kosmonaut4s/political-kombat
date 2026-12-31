@@ -1,7 +1,7 @@
-import { type BufferGeometry, Matrix4 } from 'three';
+import type { BufferGeometry } from 'three';
 import { Rng } from '@/utils/random';
 import { TWIN_PLAN } from '../../city/places';
-import { corinthian, face, frame, glass, hoop, oculus, pediment, seated, sharp, statue, stud } from './LandmarksClassic';
+import { corinthian, face, frame, glass, hoop, lid, oculus, outline, pediment, ridge, sharp, stud, sweep } from './LandmarksClassic';
 import { figures } from './LandmarksGate';
 import { Shape } from './LandmarksShape';
 
@@ -38,9 +38,9 @@ export function twin(fine: boolean): BufferGeometry {
     // a warm light below the ceiling of every bay
     s.as('white', 0, 1, 1); for (let k = 0; k < 5; k++) { const x = (cols[k] + cols[k + 1]) / 2; s.box(x - 0.16, top - 0.1, row - 0.9, x + 0.16, top - 0.02, row - 0.58); }
     s.as('stone', 16.9, 7, 1.15); if (fine) for (let x = -10.6; x < 10.8; x += 1.45) figures(s, rng, x, x + 0.1, 17.05, Math.max(0.7, (1 - Math.abs(x) / 12.6) * 4.6), row + 0.72, 9);
-    s.as('stone', 16.9, 9, 1.5); pediment(s, half + 0.75, 16.9, 22.3, row - 0.2, row + 0.7, 0.75, 0.6); s.as('copper', 16, 9, 0.5).gable(half + 1.4, 16.9, 22.65, 10.6, row + 0.6);
+    s.as('stone', 16.9, 9, 1.5); pediment(s, half + 0.75, 16.9, 22.3, row - 0.2, row + 0.7, 0.75, 0.6); s.as('copper', 16, 9, 0.5).gable(half + 1.4, 16.9, 22.65, 10.6, row + 0.6); ridge(s, 22.65, 11, row - 0.1, 1.1);
     // three figures on the gable
-    for (const [x, y, h] of fine ? [[0, 22.7, 3.4], [-12.4, 17.6, 3], [12.4, 17.6, 3]] : [[0, 22.7, 3.4]]) { const k = s.count; s.as('stone', 17, 9, 0.8).slab(0.62, 0.62, y - 0.9, y); s.as('relief', y - 1, 5, 0.75); const b = s.count; statue(s, rng, h, fine); face(s, b, 0, 0, 0, 0, y); face(s, k, 0, row + 0.55, x); }
+    for (const [x, y, h] of fine ? [[0, 22.7, 3.4], [-12.4, 17.6, 3], [12.4, 17.6, 3]] : [[0, 22.7, 3.4]]) { const k = s.count; s.as('stone', 17, 9, 0.8).slab(0.62, 0.62, y - 0.9, y); s.as('relief', y - 1, 5, 0.75); const b = s.count; s.somebody(rng.chance(0.4) ? 'faith' : 'muse', h); face(s, b, 0, 0, 0, 0, y); face(s, k, 0, row + 0.55, x); }
     face(s, from, w);
   }
   { // eighteen columns, made once
@@ -59,9 +59,9 @@ export function twin(fine: boolean): BufferGeometry {
   }
   for (const w of [0.5, 1.5, 2.5, 3.5].map((k) => k * QUARTER)) {
     // on every corner somebody who stands, and above them a group that sits
-    let from = s.count; s.as('stone', 19, 4, 1.4).slab(0.8, 0.8, 19.6, 20.5); s.as('relief', 19, 6, 0.7); const b = s.count; statue(s, rng, 3.7, fine); face(s, b, 0, 0, 0, 0, 20.5); face(s, from, w, 17.1);
-    from = s.count; s.as('stone', 24, 4, 1.4).slab(1.5, 1, 24.3, 24.9); s.as('relief', 24, 6, 0.75);
-    for (const [x, z, h, turn] of fine ? [[0, 0.1, 3.3, 0], [-1.25, -0.2, 2.7, -0.7], [1.25, -0.2, 2.7, 0.7]] : [[0, 0, 3.2, 0]]) { const k = s.count; seated(s, rng, h, fine); face(s, k, turn, 0, x, z, 24.9); }
+    let from = s.count; s.as('stone', 19, 4, 1.4).slab(0.8, 0.8, 19.6, 20.5); s.as('relief', 19, 6, 0.7); const b = s.count; s.somebody(rng.chance(0.4) ? 'faith' : 'muse', 3.7); face(s, b, 0, 0, 0, 0, 20.5); face(s, from, w, 17.1);
+    from = s.count; s.as('stone', 24, 4, 1.4).slab(2.1, 1.05, 24.3, 24.9); s.as('relief', 24, 6, 0.75);
+    for (const [x, z, h, turn] of fine ? [[0, 0.1, 3.3, 0], [-1.45, -0.35, 2.7, -0.7], [1.45, -0.35, 2.7, 0.7]] : [[0, 0, 3.2, 0]]) { const k = s.count; s.somebody('seated', h); face(s, k, turn, 0, x, z, 24.9); }
     face(s, from, w, 13.1);
   }
 
@@ -74,7 +74,7 @@ export function twin(fine: boolean): BufferGeometry {
     const from = s.count;
     if (i % 2) { // somebody in a niche
       s.as('relief', 29.9, 6, 1.4); glass(s, 0.85, 31.4, 36, 0.05, arc); s.as('stone', 29.9, 7, 5); frame(s, 0.85, 31.4, 36, 0, 0.24, 0.24, arc); s.box(-0.8, 31, 0, 0.8, 31.4, 0.62);
-      if (fine) { s.as('stone', 29.9, 7, 2.6); const k = s.count; statue(s, rng, 3.3, false, false); face(s, k, 0, 0.32, 0, 0, 31.4); }
+      if (fine) { s.as('stone', 29.9, 7, 2.6); const k = s.count; s.somebody('muse', 3.3); face(s, k, 0, 0.32, 0, 0, 31.4); }
     } else { s.as('lamp', 1, 1, 1.5); glass(s, 0.85, 30.9, 36, 0.05, arc); s.as('stone', 29.9, 7, 5); frame(s, 0.85, 30.9, 36, 0, 0.28, 0.26, arc); s.box(-1.3, 36.4, 0, 1.3, 36.65, 0.4); }
     s.as('stone', 29.9, 9, 4.6).box(-1.15, 37.3, 0, 1.15, 39.5, 0.14); if (fine) { s.as('stone', 29.9, 9, 3); figures(s, rng, -0.8, 0.9, 37.45, 1.8, 0.16, 0.55); }
     face(s, from, w, 6.88);
@@ -89,22 +89,40 @@ export function twin(fine: boolean): BufferGeometry {
   s.as('stone', 44, 6, 4.6); lathe([[7.6, 43.9], [7.6, 45], [7.2, 45.15], [7.2, 51.5], [7.35, 51.6], [7.35, 51.9]]); s.as('green', 44, 7, 4); lathe([[7.35, 51.9], [7.5, 51.9], [7.5, 52.15]]); s.as('stone', 44, 7, 4); lathe([[7.5, 52.15], [7.95, 52.3], [7.95, 52.75], [6, 52.95]]);
   round(12, 0, (_, w) => { const k = s.count; s.as('lamp', 1, 1, 1.7); oculus(s, 0.78, 48.7, 0.05, fine ? 20 : 8); s.as('stone', 44, 6, 5.4); hoop(s, 0.78, 48.7, 0, 0.34, 0.24, fine ? 20 : 8); s.box(-0.95, 46, 0, 0.95, 47.1, 0.1); face(s, k, w, 7.17); });
   round(12, 0.5, (_, w) => { const k = s.count; s.as('stone', 44, 6, 4.6).box(-0.45, 45.2, 0, 0.45, 51.5, 0.18).box(-0.55, 50.8, 0, 0.55, 51.5, 0.26); face(s, k, w, 7.17); });
-  round(12, 0.5, (_, w) => { const k = s.count; s.as('stone', 52, 3, 2.4).slab(0.3, 0.3, 52.8, 53.5).lathe([[0.26, 53.5], [0.13, 54.8], [0.02, 55]], 4); s.as('gold', 0, 1, 0.8).lathe([[0.02, 54.75], [0.17, 54.95], [0.02, 55.18]], fine ? 8 : 5); face(s, k, w, 7.15); });
+  // around the foot of the dome small urns of copper, each with a ball of gold on its tip
+  round(12, 0.5, (_, w) => { const k = s.count; s.as('stone', 52, 3, 2.4).slab(0.36, 0.36, 52.75, 53.05); s.as('copper', 52, 5, 1.7).lathe(fine ? [[0.24, 53.05], [0.3, 53.12], [0.2, 53.2], [0.27, 53.34], [0.33, 53.52], [0.2, 53.66]] : [[0.24, 53.05], [0.33, 53.5], [0.2, 53.66]], fine ? 12 : 5).slab(0.27, 0.27, 53.66, 53.74).lathe([[0.17, 53.74], [0.15, 54.5], [0.2, 54.54], [0.2, 54.62], [0.09, 54.7], [0.07, 54.86]], fine ? 12 : 5); s.as('gold', 0, 1, 1).lathe([[0.03, 54.84], [0.13, 54.9], [0.17, 55.01], [0.12, 55.13], [0.02, 55.19]], fine ? 12 : 5); face(s, k, w, 7.15); });
 
-  // ---------------------------------------------------------------- the dome of copper with twelve pairs of ribs, and what carries the figure
-  const curve = (u: number, o = 0): Row => [1.25 + (4.9 + o) * Math.cos(u) ** 0.92, 53.7 + (8.4 + o) * Math.sin(u)], up = fine ? 14 : 7;
+  // ---------------------------------------------------------------- the dome of copper: twelve broad flat ribs with a channel on both sides, and between them panels that end below a round field with a rose of gold
+  const curve = (u: number, o = 0): Row => [1.25 + (4.9 + o) * Math.cos(u) ** 0.92, 53.7 + (8.4 + o) * Math.sin(u)], up = fine ? 18 : 6, ROSE = 0.68;
   s.as('stone', 52, 3, 2); lathe([[6.6, 52.8], [6.6, 53.3], [6.3, 53.4], [6.3, 53.7], [5, 53.7]]);
-  s.as('copper', 53, 7, 1.2).lathe(Array.from({ length: up + 1 }, (_, j) => curve((j / up) * 1.55)), seg);
-  round(12, 0.5, (_, w) => { for (const e of [-1, 1]) s.sheet(3, up, false, (i, j, o) => { const [q, y] = curve((j / up) * 1.55, i % 3 ? 0.13 : -0.02), a = w + e * 0.058 + (i < 2 ? 1 : -1) * 0.028; o.x = Math.sin(a) * q; o.z = Math.cos(a) * q; o.y = y; o.s = a * 6; o.t = y; }); });
-  s.as('gold', 0, 1, 0.75); round(12, 0, (_, w) => { const [q] = curve(0.62), k = s.count; s.lathe([[0.42, 0.02], [0.3, 0.12], [0.16, 0.08], [0.02, 0.2]], fine ? 10 : 6, 0, 0, fine ? (i, j) => (j < 2 && i % 2 ? 0.16 : 0) : undefined); stud(s, k, w, q, 53.7 + 8.4 * Math.sin(0.62), 1.05); });
-  s.as('stone', 60, 4, 2.4); lathe([[1.5, 61.9], [1.6, 62.2], [1.25, 62.4], [1.1, 63.5], [1.4, 63.7], [1.4, 64], [0.3, 64.2]], fine ? 24 : 10);
+  { // from the middle of one rib to the middle of the next: how far round (0…1), how far out, how much light gets there; two equal ones make an edge
+    const half_: readonly (readonly [number, number, number])[] = fine ? [[0, 0.24, 1.3], [0.11, 0.24, 1.35], [0.13, 0.27, 1.8], [0.155, 0.27, 1.9], [0.17, 0.22, 1.5], [0.17, 0.22, 0.6], [0.18, -0.05, 0.25], [0.18, -0.05, 0.25], [0.215, -0.05, 0.25], [0.215, -0.05, 0.6], [0.222, 0.07, 0.9], [0.222, 0.07, 1.1], [0.255, 0.08, 1], [0.27, 0.015, 0.5], [0.38, 0.02, 0.62], [0.5, 0.03, 0.68]] : [[0, 0.24, 1.5], [0.17, 0.24, 1.5], [0.18, -0.04, 0.35], [0.215, -0.04, 0.35], [0.225, 0.03, 0.8], [0.5, 0.03, 0.65]];
+    const rows = [...half_, ...half_.slice(0, -1).map(([a, o, l]) => [1 - a, o, l] as const).reverse()], n = rows.length - 1;
+    round(12, 0.5, (_, w) => s.sheet(n, up, false, (i, j, o) => { const [a, out, light] = rows[i], [q, y] = curve((j / up) * 1.55, out * (1 - 0.5 * (j / up) ** 3)), v = w + (a * TAU) / 12; s.as('copper', 53, 9, 1.35 * light); o.x = Math.sin(v) * q; o.z = Math.cos(v) * q; o.y = y; o.s = v * 6; o.t = y; }));
+  }
+  round(12, 0, (_, w) => {
+    const [q, y] = curve(ROSE, 0.02), lean = Math.atan2(8.4 * Math.cos(ROSE), 4.9 * Math.sin(ROSE)), k = s.count, n = fine ? 48 : 10;
+    s.as('copper', 53, 9, 1.1).lathe(fine ? [[1.03, -0.14], [1.03, 0.06], [0.99, 0.12], [0.93, 0.1], [0.9, 0.02], [0.05, 0.05]] : [[1.03, -0.14], [1, 0.1], [0.9, 0.03], [0.05, 0.05]], n);
+    // a scalloped rim, five broad petals over five narrow ones, and a knob in the middle
+    const cut = (i: number, j: number) => { const a = (i / n) * TAU; return j < 3 ? 0.035 * (1 + Math.cos(a * 16)) : j < 7 ? 0.17 * Math.abs(Math.sin(a * 2.5)) ** 3 : 0; };
+    s.as('gold', 0, 1, 1).lathe(fine ? [[0.86, 0.05], [0.84, 0.15], [0.72, 0.13], [0.7, 0.09], [0.6, 0.2], [0.42, 0.25], [0.24, 0.13], [0.2, 0.15], [0.18, 0.27], [0.1, 0.33], [0.01, 0.34]] : [[0.86, 0.05], [0.7, 0.15], [0.3, 0.12], [0.02, 0.3]], n, 0, 0, fine ? cut : undefined); stud(s, k, w, q, y, lean);
+  });
   return s.done();
 }
 
-/** The gilded figure on the lantern, 5.8 m: on the French tower her raised hand holds the palm, on the German one it lies at her shoulder. */
-export function crown(fine: boolean, raised: boolean): BufferGeometry {
-  const s = new Shape(); s.as('gold', 0, 1, 1.15); statue(s, new Rng(raised ? 4 : 9), raised ? 4.4 : 5, fine, raised);
-  if (!raised) s.body([[0.42, 2.7, 0.55, 0.05, 0.05], [0.62, 4, 0.3, 0.1, 0.07], [0.72, 5, -0.05, 0.16, 0.06], [0.62, 5.75, -0.4, 0.03, 0.03]], 6);
-  s.move(0, new Matrix4().makeRotationY(QUARTER).setPosition(0, 64.15, 0));
+/**
+ * What carries the figure on top of the dome, all of dark copper: a thick roll, a block with hollow sides and cut corners, and a fluted cup. In it lies the globe
+ * of Virtue on the German dome; on the French one a pillar stands on it for Religion. The figures themselves are in LandmarksFigures.ts.
+ */
+export function lantern(fine: boolean, who: 'religion' | 'virtue'): BufferGeometry {
+  const s = new Shape(), n = fine ? 40 : 14, H = 0.92, C = 0.56, copper = (k: number) => s.as('copper', 61.8, 5, k);
+  copper(0.8).lathe(sharp([[1.66, 61.6], [1.6, 61.86], [1.3, 61.96]]), n);
+  { const m = fine ? 12 : 6; copper(1).sheet(n, m, true, (i, j, o) => { const a = (i / n) * TAU, b = -1.9 + (j / m) * 4.2, r = 1.27 + 0.33 * Math.cos(b); o.x = Math.cos(a) * r; o.z = Math.sin(a) * r; o.y = 62.2 + 0.31 * Math.sin(b); o.s = a; o.t = b; }); }
+  const way = outline([0, 1, 2, 3].flatMap((k) => { const a = k * QUARTER, l = fine ? 6 : 2; return Array.from({ length: l + 1 }, (_, i): Row => { const t = (i / l) * 2 - 1, x = t * C, z = H - 0.17 * (1 - t * t); return [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)]; }); }));
+  sweep(copper(0.7), way, sharp([[0.02, 62.4], [0.13, 62.46], [0.13, 62.56], [0.04, 62.62], [0, 62.68], [0, 63.16], [0.05, 63.22], [0.14, 63.27], [0.14, 63.37], [0.08, 63.4]])); lid(s, way, 0.08, 63.4, 0, 0);
+  for (let k = 0; k < 4; k++) { const from = s.count; copper(1.25).box(-0.19, 62.74, 0, 0.19, 63.1, 0.035).box(-0.13, 62.8, 0.03, 0.13, 63.04, 0.055); face(s, from, (k + 0.5) * QUARTER, (H + C) / Math.SQRT2); }
+  const flutes = (i: number, j: number) => (fine && j > 4 && j < 8 && i % 2 ? 0.07 : 0);
+  copper(1.1).lathe(who === 'religion' ? [[0.74, 63.4], [0.8, 63.46], [0.74, 63.54], [0.6, 63.58], [0.54, 63.66], [0.6, 63.8], [0.76, 63.98], [0.86, 64.08], [0.86, 64.14], [0.4, 64.16]] : [[0.74, 63.38], [0.8, 63.42], [0.74, 63.48], [0.62, 63.51], [0.6, 63.55], [0.7, 63.62], [0.86, 63.72], [0.97, 63.8], [0.97, 63.86], [0.8, 63.88]], n, 0, 0, flutes);
+  if (who === 'religion') { copper(1).slab(0.66, 0.66, 64.14, 64.24); for (let y = 64.24; y < 64.7; y += 0.255) s.slab(0.57, 0.57, y, y + 0.235).slab(0.55, 0.55, y + 0.23, y + 0.26); s.slab(0.64, 0.64, 64.75, 64.87); }
   return s.done();
 }

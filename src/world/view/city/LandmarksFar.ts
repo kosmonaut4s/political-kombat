@@ -100,7 +100,8 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         if ( vKind == 5 || vKind == 6 ) near *= 0.985; // so far away the depth is too coarse to keep bands of light in front of their wall
         vec4 p = modelViewMatrix * vec4( uEye + ( position - uEye ) * near, 1.0 ); if ( vLit.x > 0.5 ) p.xy += vP * vLit.y * near; gl_Position = projectionMatrix * p;
         if ( vLit.x > 0.5 ) gl_Position = gl_Position.w > 0.0 ? vec4( gl_Position.xy / gl_Position.w, 0.99999, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 ); // behind the towers, and all of them at exactly the same depth, or one would cut a hole into the other
-        else if ( position.x < 0.0 && uNear > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); } // the column itself stands there`,
+        else if ( position.x < 0.0 && uNear > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); // the column itself stands there
+        else if ( vKind == 7 && position.y > 64.1 && position.x > 0.0 && position.x < 1200.0 && length( vRay ) < 320.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); } // and so do the figures on the domes`,
     fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime;
       float dice( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       // a line at every whole number, as wide as w, that gets paler instead of flickering far away
