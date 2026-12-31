@@ -63,13 +63,13 @@ void main() {
   float board = ( lines.r * ( 0.22 + 1.5 * runs ) + lines.b * 0.9 ) * smoothstep( 0.1, 0.7, v ) * out_;
   vec2 id; float a = sign_( q, gx, gy, flat_ ? 0.62 : 0.55, 5.0, id ), much, code;
   if ( flat_ ) { much = ( 1.0 - smoothstep( 0.3, 3.4, v ) ) * 0.75 + 0.1; code = a * step( dice( id * 1.7 + 3.0 ), much ) * ( 0.35 + 1.1 * dice( id + 11.0 ) ); }
-  else { float col = dice( vec2( id.x, 5.0 ) ), head = fract( ( id.y * 0.55 ) / 16.0 - uTime * ( 0.35 + 0.5 * col ) + col * 7.0 ); much = 1.0 - smoothstep( 1.2, 4.2, v ); code = a * ( 0.12 + 2.1 * pow( head, 5.0 ) ) * step( col, 0.25 + 0.75 * much ); }
+  else { float col = dice( vec2( id.x, 5.0 ) ), head = fract( ( id.y * 0.55 ) / 16.0 - uTime * ( 0.35 + 0.5 * col ) + col * 7.0 ); much = 1.0 - smoothstep( 1.2, 4.2, v ); code = a * ( 0.12 + 2.1 * pow( abs( head ), 5.0 ) ) * step( col, 0.25 + 0.75 * much ); }
   code *= 1.0 - smoothstep( 3.0, 5.0, v );
   // a net first, then signs, then conductors, and what was dark below them comes out whole
   vec2 cell = flat_ ? vec2( 2.5 ) : vec2( 1.65, 3.3 ), far = abs( fract( q / cell + 0.5 ) - 0.5 ) * cell, thin = max( abs( gx ) + abs( gy ), vec2( 0.012 ) ); vec2 grid = ( 1.0 - smoothstep( thin, thin * 2.2, far ) ) * min( vec2( 1.0 ), 0.05 / thin ); float net = max( grid.x, grid.y ) * ( 1.0 - smoothstep( 0.5, 1.9, v ) ) * 0.8;
-  float rim = 1.5 * exp( - v * 9.0 ) + 0.5 * exp( - abs( v - 0.5 ) * 12.0 ), born = exp( - pow( ( v - 1.7 ) * 1.6, 2.0 ) );
+  float rim = 1.5 * exp( - v * 9.0 ) + 0.5 * exp( - abs( v - 0.5 ) * 12.0 ), born = exp( - pow( abs( ( v - 1.7 ) * 1.6 ), 2.0 ) );
   c *= 1.0 - 0.62 * dark * smoothstep( 0.0, 0.2, v ) * ( 1.0 - smoothstep( 0.9, 2.1, v ) ); c *= 1.0 + 0.9 * born * dark;
-  gl_FragColor.rgb = c + hue * ( rim + net + code * 1.25 + board * 1.15 ) * s * ( 0.8 + 0.12 * uRush ) * exp( - pow( z * ${(HAZE * 1.1).toFixed(5)}, 2.0 ) );
+  gl_FragColor.rgb = c + hue * ( rim + net + code * 1.25 + board * 1.15 ) * s * ( 0.8 + 0.12 * uRush ) * exp( - pow( abs( z * ${(HAZE * 1.1).toFixed(5)} ), 2.0 ) );
 }`;
 
 /**
