@@ -1,5 +1,4 @@
 import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
-import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 
 /** Metres of the pictures: the procession in bronze runs once along two sides of the base, a piece of the capital goes eight times around it, the mosaic once around the wall of the hall. */
@@ -131,9 +130,18 @@ function granite(size: number): HTMLCanvasElement {
 }
 
 /** All pictures of the column. A weak chip gets them in half the size. */
-export function columnArt(d: Disposer, fine: boolean, anisotropy: number) {
-  const k = fine ? 1 : 2, ready = <T extends DataTexture | CanvasTexture>(t: T): T => { t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return d.add(t); };
+export function columnArt(fine: boolean, anisotropy: number) {
+  const k = fine ? 1 : 2, ready = <T extends DataTexture | CanvasTexture>(t: T): T => { t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return t; };
   const data = (px: Uint8Array, e: Easel) => ready(new DataTexture(px, e.w, e.h, RGBAFormat)), bronze = frieze(3072 / k), top = crown(384 / k), wall = glass(2048 / k), stone = ready(new CanvasTexture(granite(512 / k)));
   stone.wrapT = RepeatWrapping; stone.colorSpace = SRGBColorSpace;
   return { tFrieze: { value: data(relief(bronze, 0.24), bronze) }, tCrown: { value: data(relief(top, 0.3), top) }, tGlass: { value: data(wall.ink, wall) }, tStone: { value: stone } };
+}
+export type ColumnArt = ReturnType<typeof columnArt>;
+
+/** Another graphics level. The shader holds on to the places of the pictures, so the new ones go into the same places, or it would show the small ones until the next start. */
+export function changeArt(art: ColumnArt, anisotropy: number, next?: ColumnArt) {
+  for (const k of Object.keys(art) as (keyof ColumnArt)[]) {
+    if (next) { art[k].value.dispose(); art[k].value = next[k].value; }
+    else if (art[k].value.anisotropy !== anisotropy) { art[k].value.anisotropy = anisotropy; art[k].value.needsUpdate = true; }
+  }
 }

@@ -5,6 +5,7 @@ import { BOARDS, CHANCELLERY, COLUMN, FRENCH, GATE, GERMAN, HALL, SCHILLER, SYNA
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
 import { victoryColumn } from './LandmarksColumn';
+import { changeArt, columnArt, type ColumnArt } from './LandmarksColumnArt';
 import { columnLook, ColumnShow } from './LandmarksColumnLook';
 import { far, farLook } from './LandmarksFar';
 import { Festival } from './LandmarksFestival';
@@ -46,6 +47,7 @@ export class Landmarks implements Layer {
   private readonly first; private seen = 0;
   private readonly festival: Festival;
   private readonly column;
+  private readonly art: ColumnArt;
   private readonly show: ColumnShow;
   private readonly glass;
   private readonly cloth;
@@ -63,7 +65,7 @@ export class Landmarks implements Layer {
     const { d, root } = this;
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
-    const stone = weather(d); this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.column = columnLook(d, s, stone, this.show); root.add(this.festival.flying, this.show.flying);
+    const stone = weather(d); this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.art = columnArt(this.fine, s.q.anisotropy); this.column = columnLook(d, this.art, stone, this.show); root.add(this.festival.flying, this.show.flying);
     this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.square = squareLook(d, s, stone); this.concert = squareLook(d, s, stone, true); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
     const speck = d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), column = new Mesh(speck, this.column); this.first = new Mesh(speck, this.square); this.first.add(column); this.first.receiveShadow = column.receiveShadow = true; this.first.frustumCulled = column.frustumCulled = false; this.root.add(this.first);
     this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye, this.show)); this.horizon.frustumCulled = false; root.add(this.horizon);
@@ -82,8 +84,8 @@ export class Landmarks implements Layer {
   private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house, this.square, this.concert, this.column]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
 
   quality(s: Shared) {
-    const fine = s.q.id !== 'LOW';
-    if (fine === this.fine) return;
+    const fine = s.q.id !== 'LOW', { anisotropy } = s.q;
+    changeArt(this.art, anisotropy, fine === this.fine ? undefined : columnArt(fine, anisotropy)); if (fine === this.fine) return;
     this.fine = fine; this.sharpen();
     const all = [...this.there]; for (const [key] of all) this.remove(key);
     for (const g of this.models.values()) g.dispose(); this.models.clear();
@@ -135,7 +137,7 @@ export class Landmarks implements Layer {
   hidden() { return this.spilt; }
   dispose() {
     for (const key of [...this.there.keys()]) this.remove(key);
-    for (const g of this.models.values()) g.dispose();
+    for (const g of this.models.values()) g.dispose(); for (const p of Object.values(this.art)) p.value.dispose();
     this.d.dispose(); this.root.removeFromParent();
   }
 }

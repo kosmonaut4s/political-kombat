@@ -31,6 +31,7 @@
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
 * **Karte räumt auf:** Weit herausgezoomt liegt kein Name mehr auf einem anderen. Wichtige Orte haben Vorrang, was keinen Platz hat, erscheint beim Heranzoomen, und beim Schieben ändert sich nichts. Mehrere „NEU“-Zeichen an einer Stelle sind ein Zeichen mit Zahl, ein Klick darauf zeigt die Liste
 * Behoben: Auf dem ersten Weg zum Gendarmenmarkt blieb das Bild zweimal stehen, bis zu 1,2 Sekunden lang. Schuld waren die Kampfarena, deren Shader mit jedem neuen Stück Stadt neu entstanden, und der U-Bahn-Eingang. Beide werden jetzt beim Laden der Stadt vorbereitet, das längste Bild auf dem Weg dauert noch 0,1 Sekunden
+* Behoben: Wer in Berlin von Niedrig auf eine höhere Grafikstufe wechselte, sah Mosaik und Reliefs der Siegessäule bis zum Neuladen in halber Auflösung. Sie werden jetzt beim Wechsel neu gezeichnet
 
 ## 0.18.0 – in Arbeit
 
