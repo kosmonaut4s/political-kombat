@@ -77,14 +77,20 @@ export interface Moment {
   stage: Stage; /** seconds since this stage began */ t: number; /** seconds since the last full minute */ minute: number; /** what is counted down */ digit: number;
   /** what the light becomes in this show: one of SIGHTS, or words */ sight: number; words: string; /** the city whose show it is */ city: CityName; /** a new year has begun there */ year: number;
 }
+type Plan = Pick<Moment, 'sight' | 'words' | 'city' | 'year'> & { readonly turn: number };
+let plan: Plan | null = null;
+/** Whose turn it is in a show; the calendars of the whole world are asked only once for each. */
+function planned(turn: number): Plan {
+  if (plan?.turn === turn) return plan;
+  const at = turn * CYCLE, berlin = local(at, 'Europe/Berlin'), i = ((turn % SIGHTS.length) + SIGHTS.length) % SIGHTS.length;
+  // on the full hour it is the turn of the city where a new day begins; the first hour of a year belongs to Berlin
+  const mid = at % 3600 === 0 ? CITIES.slice(0, ON_BAND).find(([, , , zone]) => local(at, zone).hour < 0.01) : undefined, there = mid && local(at, mid[3]);
+  const year = berlin.month === 1 && berlin.day === 1 && berlin.hour < 1 ? { city: 'BERLIN' as const, year: berlin.year } : mid && there?.month === 1 && there.day === 1 ? { city: mid[0], year: there.year } : null, own = mid ? SIGHTS.findIndex(([c]) => c === mid[0]) : i;
+  return plan = { turn, ...(year ? { ...year, sight: -1, words: String(year.year) } : { city: mid?.[0] ?? SIGHTS[i][0], year: 0, sight: own, words: own < 0 ? mid![0] : '' }) };
+}
 /** What the light does at this time. It depends on nothing but the time, so everybody sees the same. */
 export function moment(now: number): Moment {
-  const turn = Math.floor((now + EARLY) / CYCLE), at = turn * CYCLE, t = now - at, minute = ((now % 60) + 60) % 60, new_ = local(at, 'Europe/Berlin');
-  // on the full hour it is the turn of the city where a new day begins
-  const mid = at % 3600 === 0 ? CITIES.slice(0, ON_BAND).find(([, , , zone]) => local(at, zone).hour < 0.01) : undefined, feast = mid ? local(at, mid[3]) : undefined, party = new_.month === 1 && new_.day === 1 && new_.hour < 1;
-  let sight = ((turn % SIGHTS.length) + SIGHTS.length) % SIGHTS.length, words = '', city: CityName = SIGHTS[sight][0], year = 0;
-  if (party) { sight = -1; city = 'BERLIN'; year = new_.year; words = String(year); }
-  else if (mid && feast) { city = mid[0]; if (feast.month === 1 && feast.day === 1) { sight = -1; year = feast.year; words = String(year); } else { sight = SIGHTS.findIndex(([c]) => c === city); if (sight < 0) words = city; } }
+  const turn = Math.floor((now + EARLY) / CYCLE), t = now - turn * CYCLE, { sight, words, city, year } = planned(turn);
   const stage: Stage = t < -COUNT ? 'gather' : t < 0 ? 'count' : t < BUILD ? 'burst' : t < STAYS ? 'sight' : t < STAYS + HOME ? 'home' : 'earth', from = { gather: -EARLY, count: -COUNT, burst: 0, sight: BUILD, home: STAYS, earth: STAYS + HOME }[stage];
-  return { stage, t: t - from, minute, digit: stage === 'count' ? Math.ceil(-t) : 0, sight, words, city, year };
+  return { stage, t: t - from, minute: ((now % 60) + 60) % 60, digit: stage === 'count' ? Math.ceil(-t) : 0, sight, words, city, year };
 }

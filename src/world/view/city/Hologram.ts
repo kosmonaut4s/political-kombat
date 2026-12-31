@@ -35,13 +35,13 @@ export class Hologram {
   private readonly cloud: Points; private readonly shell: Mesh; private readonly ways: Points; private readonly band: Mesh; readonly all: (Mesh | Points)[];
   private readonly data = new Uint8Array(ALL * 4 * (WORDS + 2)); private readonly pictures = new DataArrayTexture(this.data, SIDE, SIDE, WORDS + 2);
   private readonly text = document.createElement('canvas'); private readonly pen: CanvasRenderingContext2D; private readonly letters: CanvasTexture; private written = ''; private readonly stands: [string, string] = ['', '']; /** how much room each picture takes from the front: the points of a narrow one lie on top of each other and have to be darker */ private readonly wide = new Array<number>(WORDS + 2).fill(1);
-  private readonly u; private spin = 0; private lean = 0; private coming?: Promise<void>; private ready = false;
+  private readonly u; private spin = 0; private lean = 0; private coming?: Promise<void>; private ready = false; /** all pictures still have to go to the graphics card: whoever names a single one now would be the only one to get there */ private whole = true;
   /** the city that this player has asked for, and until when it stays */
   private asked: { i: number; till: number } | null = null; private turn = -1;
 
   constructor(d: Disposer, s: Shared, own: Record<string, { value: unknown }>) {
     const { uTime } = s.uniforms, { pictures: p, text } = this, additive = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
-    p.format = RGBAFormat; p.magFilter = p.minFilter = NearestFilter; p.needsUpdate = true; d.add(p);
+    p.format = RGBAFormat; p.magFilter = p.minFilter = NearestFilter; p.needsUpdate = true; p.onUpdate = () => { this.whole = false; }; d.add(p);
     text.width = ROW * CELL.w; text.height = ROWS * CELL.h; this.pen = text.getContext('2d')!; this.letters = d.add(new CanvasTexture(text)); this.letters.magFilter = LinearFilter; this.letters.anisotropy = 4;
     this.u = { uTime, uStill, uGain: { value: 0 }, uTorn: { value: 0 }, uSun: { value: new Vector3(1, 0, 0) }, uGlobe: { value: new Matrix3() }, uStand: { value: new Matrix3() }, uFace: { value: new Matrix3() }, uPoints: { value: p }, uFrom: { value: 0 }, uTo: { value: 0 }, uAs: { value: EARTH }, uBe: { value: EARTH }, uMix: { value: 0 }, uWide: { value: 1 }, uBlow: { value: 0 }, uPx: { value: 1000 }, uSize: { value: 0.07 },
       uEarth: { value: 1 }, uCity: { value: new Vector3(0, 1, 0) }, uAsk: own.uAsk, uText: { value: this.letters }, uRoll: { value: 0 }, uSeam: { value: 0 }, uBand: { value: 1 }, uHueA: own.uHueA, uHueB: own.uHueB, uSpin: own.uSpin };
@@ -63,7 +63,7 @@ export class Hologram {
   }
 
   load(): Promise<void> {
-    return this.coming ??= (async () => { const got = await fetch(assetUrl('assets/worldclock/figures.bin')); if (!got.ok) throw new Error(`figures.bin: ${got.status}`); const a = new Uint8Array(await got.arrayBuffer()); if (a.length !== ALL * 4 * WORDS) throw new Error('figures.bin hat eine falsche Länge.'); this.data.set(a); for (let n = 1; n < WORDS; n++) { const seen = new Set<number>(); for (let i = n * ALL * 4; i < (n + 1) * ALL * 4; i += 4) seen.add((a[i] >> 2) * 64 + (a[i + 1] >> 2)); this.wide[n] = Math.max(0.3, Math.min(1, seen.size / 1100)); } this.pictures.needsUpdate = true; this.ready = true; })();
+    return this.coming ??= (async () => { const got = await fetch(assetUrl('assets/worldclock/figures.bin')); if (!got.ok) throw new Error(`figures.bin: ${got.status}`); const a = new Uint8Array(await got.arrayBuffer()); if (a.length !== ALL * 4 * WORDS) throw new Error('figures.bin hat eine falsche Länge.'); this.data.set(a); for (let n = 1; n < WORDS; n++) { const seen = new Set<number>(); for (let i = n * ALL * 4; i < (n + 1) * ALL * 4; i += 4) seen.add((a[i] >> 2) * 64 + (a[i + 1] >> 2)); this.wide[n] = Math.max(0.3, Math.min(1, seen.size / 1100)); } this.whole = true; this.pictures.clearLayerUpdates(); this.pictures.needsUpdate = true; this.ready = true; })();
   }
   quality(s: Shared) { const n = SHOWN[s.q.id as keyof typeof SHOWN] ?? ALL; this.cloud.geometry.setDrawRange(0, n); this.u.uSize.value = 0.052 * Math.sqrt(ALL / n); }
 
@@ -80,7 +80,7 @@ export class Hologram {
     const px = p.getImageData(0, 0, w, h).data, spots: number[] = [], lit = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4 + 3] > 110; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (lit(x, y)) { const edge = !lit(x - 1, y) || !lit(x + 1, y) || !lit(x, y - 1) || !lit(x, y + 1); spots.push(y * w + x); if (edge) for (let k = 0; k < 5; k++) spots.push(-(y * w + x) - 1); }
     const rng = new Rng(7), from = layer * ALL * 4; if (!spots.length) return layer;
     for (let i = 0; i < ALL; i++) { const s = spots[Math.floor(rng.next() * spots.length)], edge = s < 0, k = edge ? -s - 1 : s, o = from + i * 4; this.data[o] = Math.round(127.5 + (((k % w) + rng.next() - w / 2) / w) * 250); this.data[o + 1] = Math.round(127.5 - ((Math.floor(k / w) + rng.next() - h / 2) / w) * 250); this.data[o + 2] = Math.round(127.5 + (rng.next() - 0.5) * (edge ? 26 : 18)); this.data[o + 3] = edge ? 255 : 110; }
-    this.pictures.addLayerUpdate(layer); this.pictures.needsUpdate = true; return layer;
+    if (!this.whole) this.pictures.addLayerUpdate(layer); this.pictures.needsUpdate = true; return layer;
   }
 
   /** The band shows the cities with their times, or what somebody wants to know right now. */
