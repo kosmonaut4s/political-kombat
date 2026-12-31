@@ -10,6 +10,7 @@ import { Ground } from '@/world/core/Ground';
 import { BODY, createMover, move, STEP_SECONDS } from '@/world/core/mover';
 import { calm } from '@/world/fight/passerby';
 import { CAST, MOVES } from '@/world/people/cast';
+import { SWITCH } from '@/world/guide/tale';
 import { guestsOf, party } from '@/world/people/roofGuests';
 import { BEATS, BPM, groove, heard } from '@/world/sound/roofMusic';
 import { deckShape, footShape, lightShape } from '@/world/view/city/RoofParties';
@@ -77,6 +78,8 @@ describe('who dances there', () => {
       });
       const top = upstairs(r); for (const p of all) expect(Math.hypot(p.px - top.x, p.pz - top.z)).toBeGreaterThan(0.75);
     }
+    // and whoever plays the story gets to the main switch
+    for (const p of guestsOf(SWITCH.roof, 36, CAST.length)) expect(Math.hypot(p.px - SWITCH.x, p.pz - SWITCH.z)).toBeGreaterThan(2.4);
   });
   it('do it by the time alone, and make room for the player', () => {
     const [r] = ROOFS, a = guestsOf(r, 36, 23), b = guestsOf(r, 36, 23), seen = new Set<string>();

@@ -156,7 +156,7 @@ export class CityView implements View {
     if (shared.reflection) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
     shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     // where nothing is alive the picture has less colour as well
-    const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = 1.14 + 0.16 * bleak; look.vignette = 0.34 + 0.16 * bleak;
+    const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = (1.14 + 0.16 * bleak) * (1 - 0.5 * life.dark(x, z)); look.vignette = 0.34 + 0.16 * bleak;
     gr.render(scene, lens, post ? post(look) : look, time);
     lens.position.y = high; lens.updateMatrixWorld();
   }

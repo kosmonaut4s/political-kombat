@@ -10,29 +10,53 @@ const levels = (page: Page) => page.evaluate((d) => (window as unknown as { __wo
 const near = (page: Page, x: number, z: number) => page.evaluate(([x, z]) => (window as unknown as { __world: { view: { districts: { at(x: number, z: number, c: string): number } } } }).__world.view.districts.at(x, z, 'strom'), [x, z]);
 const berlin = async (page: Page) => { await page.goto('./?debug#/berlin'); await worldLive(page); await expect(page.getByTestId('world-online')).toContainText('Berlin B1', { timeout: 20_000 * SLOW }); };
 
-test('Alexanderplatz: something is repaired on the spot, everybody sees it, and the light goes on there without a film', async ({ page }) => {
+const chip = (page: Page, n: number, of = 14) => expect(page.getByTestId('life-chip')).toContainText(`${n}/${of}`);
+/** Walks up to something that is broken and repairs it. */
+const mend = async (page: Page, x: number, z: number, act: string) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: 20_000 * SLOW }); /* whoever walks there is known to the server by then */ await page.waitForTimeout(1000); await page.keyboard.press('KeyE'); };
+
+test('Alexanderplatz: what somebody repairs is light for them from then on, without a film, and counts for everybody', async ({ page }) => {
   test.slow();
-  const anna = await server.join('Anna'), errors = await server.lead(page, anna); await berlin(page);
-  // without anybody having done something it is dark
+  const anna = await server.join('Anna'), bernd = await server.join('Bernd'), errors = await server.lead(page, anna); await berlin(page);
+  // without having done something it is dark
   expect(await levels(page)).toMatchObject({ strom: 0, haus: 0, leute: 0 });
-  await put(page, BOX.x, BOX.z, 0); await expect(page.getByTestId('life-chip')).toContainText('Die tote Stadt');
-  await expect(page.getByTestId('world-use')).toContainText('Sicherung wechseln'); await page.keyboard.press('KeyE');
-  await expect.poll(async () => (await levels(page)).strom).toBeCloseTo(0.04); await expect(page.getByTestId('world-use')).toHaveCount(0);
-  // around it everything wakes up bit by bit, and nobody loses the control meanwhile; further away it stays dark
-  await expect(page.getByRole('button', { name: 'Überspringen' })).toHaveCount(0); await expect.poll(() => near(page, BOX.x, BOX.z), { timeout: 60_000 * SLOW }).toBe(1); expect(await near(page, 2434, -214)).toBeLessThan(0.1);
-  expect((await anna.get('/life')).districts).toMatchObject([{ mine: 4, done: ['kasten'], lit: { kasten: 1 } }]);
+  await mend(page, BOX.x, BOX.z, 'Sicherung wechseln'); await expect.poll(async () => (await levels(page)).strom).toBeCloseTo(0.5); await chip(page, 1); await expect(page.getByTestId('world-use')).toHaveCount(0);
+  // around it everything wakes up bit by bit, and nobody loses the control meanwhile; further away only the power has come back a bit
+  await expect(page.getByRole('button', { name: 'Überspringen' })).toHaveCount(0); await expect.poll(() => near(page, BOX.x, BOX.z), { timeout: 60_000 * SLOW }).toBe(1); expect(await near(page, 2434, -214)).toBeLessThan(0.6);
+  await expect.poll(async () => (await anna.get('/life')).districts).toMatchObject([{ mine: 4, done: ['kasten'], own: ['kasten'], lit: { kasten: 1 } }]);
 
-  // others have been busy: the server says so, and it happens around whoever stands there
-  server.life([50, 50, 50, 50, 50, 50, 50]); await expect.poll(async () => (await levels(page)).natur, { timeout: 60_000 * SLOW }).toBeCloseTo(0.5);
-  await expect(page.getByTestId('life-chip')).toHaveAttribute('data-stage', '2'); await expect(page.getByTestId('life-chip')).toContainText('50 %');
+  // somebody else repairs the timetable right here and the front far away: only the first is light for whoever stands beside it
+  const gone = await bernd.enter(2362, -224); await expect.poll(async () => (await bernd.do('/life/do', { district: D, spot: 'schild' })).ok).toBe(true); await chip(page, 2);
+  gone(); const far = await bernd.enter(2434, -214); await expect.poll(async () => (await bernd.do('/life/do', { district: D, spot: 'fassade' })).ok).toBe(true); far();
+  // and what all of them have reached does not change what this player sees
+  server.life([50, 50, 50, 50, 50, 50, 50]); await page.waitForTimeout(1500); await chip(page, 2); expect(await levels(page)).toMatchObject({ strom: 0.5, bahn: 0.5, haus: 0, natur: 0 });
 
-  await page.getByTestId('life-chip').click(); await expect(page.getByTestId('office-life')).toContainText('Dein Beitrag: 4 Punkte. Heute 4 von 24.'); await expect(page.locator('[data-spot=kasten]')).toHaveAttribute('data-done', 'true'); await expect(page.locator('[data-cat=strom]')).toHaveAttribute('data-percent', '50');
+  await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-count')).toHaveText('2/14'); await expect(page.locator('[data-spot=kasten]')).toHaveAttribute('data-done', 'true'); await expect(page.locator('[data-spot=fassade]')).not.toHaveAttribute('data-done');
+  const all = page.getByTestId('life-all'); await expect(all).toContainText('Dein Beitrag: 4 Punkte. Heute 4 von 60.'); await expect(all.locator('[data-cat=natur]')).toHaveAttribute('data-percent', '50'); await expect(page.getByTestId('life-own').locator('[data-cat=natur]')).toHaveAttribute('data-percent', '0');
   await page.keyboard.press('Escape'); await expect(page.getByTestId('office')).toHaveCount(0);
-  await page.keyboard.press('KeyP'); await expect(page.locator('.map-part')).toContainText('50 %'); await expect(page.locator('.map-mend')).toHaveCount(13); await page.locator('.map-part').click(); await expect(page.getByTestId('map-part')).toContainText('Neues Leben');
+  await page.keyboard.press('KeyP'); await expect(page.locator('.map-part')).toContainText('2/14'); await expect(page.locator('.map-mend')).toHaveCount(12); await expect(page.locator('.map-lit')).toHaveCount(2); await page.locator('.map-part').click(); await expect(page.getByTestId('map-part')).toContainText('Die tote Stadt');
   expect(errors).toEqual([]);
 });
 
-test('Alexanderplatz: without a server nothing is broken', async ({ page }) => {
+test('Alexanderplatz: one player alone brings it all back, in a chain, and is paid for it once', async ({ page }) => {
+  test.slow();
+  const anna = await server.join('Anna'), errors = await server.lead(page, anna), had = await anna.credits(); await berlin(page);
+  const way = [[2318, -228, 'Sicherung wechseln'], [2286, -262, 'Rollladen ölen'], [2338, -252, 'Plakat kleben'], [2340, -306, 'Ampel neu starten'], [2402, -284, 'Wassersack füllen'], [2412, -258, 'Lautsprecher verkabeln'], [2396, -238, 'Kabel flicken'], [2371, -249, 'Ventil aufdrehen'], [2362, -224, 'Fahrplan erneuern'], [2388, -206, 'Stühle aufstellen'], [2434, -214, 'Fassade putzen'], [2378, -166, 'Beet gießen'], [2362, -160, 'Sperrmüll melden'], [2348, -183, 'Uhrwerk aufziehen']] as const;
+  for (const [i, [x, z, act]] of way.entries()) {
+    await mend(page, x, z, act); await chip(page, i + 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-chain', String(i + 1));
+    await expect.poll(async () => ((await anna.get('/life')).districts as { own: string[] }[])[0].own.length, { timeout: 20_000 }).toBe(i + 1);
+    if (i === 2) await expect(page.getByTestId('unlocks').filter({ hasText: 'Das Erwachen' })).toBeVisible({ timeout: 20_000 * SLOW });
+  }
+  expect(await levels(page)).toMatchObject({ strom: 1, haus: 1, natur: 1, leute: 1, bahn: 1, platz: 1, klang: 1 });
+  await expect(page.getByTestId('unlocks').filter({ hasText: 'Alexanderplatz leuchtet wieder' })).toBeVisible({ timeout: 60_000 * SLOW }); await expect.poll(() => anna.credits(), { timeout: 60_000 * SLOW }).toBe(had + 100);
+  // and on it goes, for light and for nothing else: what is lit stays so, and it costs and pays nothing
+  await mend(page, BOX.x, BOX.z, 'Licht verstärken'); await chip(page, 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '2'); await mend(page, 2362, -224, 'Licht verstärken'); await chip(page, 2);
+  expect(await levels(page)).toMatchObject({ strom: 1, bahn: 1, klang: 1 }); await expect(page.getByTestId('world-use')).toHaveCount(0); expect(await anna.credits()).toBe(had + 100);
+  await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-count')).toHaveText('14/14'); await expect(page.getByTestId('life-round')).toContainText('2/14');
+  expect(errors).toEqual([]);
+});
+
+test('Alexanderplatz: without a server it is brought back just the same, and stays so', async ({ page }) => {
   await server.lead(page, await server.join('Anna')); await page.route('http://localhost:8080/**', (r) => r.abort()); await page.routeWebSocket(/^ws:\/\/localhost:8080/, () => {}); await page.goto('./?debug#/berlin'); await worldLive(page);
-  expect(await levels(page)).toMatchObject({ strom: 1, natur: 1, klang: 1 }); await put(page, BOX.x, BOX.z, 0); await page.waitForTimeout(1500); await expect(page.getByTestId('life-chip')).toHaveCount(0); await expect(page.getByTestId('world-use')).toHaveCount(0);
+  expect(await levels(page)).toMatchObject({ strom: 0, natur: 0, klang: 0 }); await mend(page, BOX.x, BOX.z, 'Sicherung wechseln'); await chip(page, 1); await mend(page, 2396, -238, 'Kabel flicken'); await chip(page, 2); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-chain', '2');
+  await page.reload(); await worldLive(page); expect(await levels(page)).toMatchObject({ strom: 1, natur: 0 }); expect(await near(page, BOX.x, BOX.z)).toBe(1);
 });

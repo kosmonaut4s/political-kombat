@@ -236,7 +236,7 @@ Getestet ist das mit nachgebildeter Verzögerung, Paketverlust, spätem Laden un
 | Schilder | `Signs*` | Leuchtschriften, Ausleger, Hologramme |
 | Lichtwände | `Media*` | Wände aus Lampen mit laufendem Programm, Laufbänder um Türme |
 | Stadtmöbel | `Props*` | Bäume, Laternen, Bänke, Ampeln, Automaten, Baustellen, aus der Nähe genauer; `PropsYards.ts` hängt farbige Lampen in Höfe, in denen die Vermessung keine Laterne und kein Laden ein Schild hat |
-| Wahrzeichen | `Landmarks*` | Brandenburger Tor mit Quadriga, Reichstag, Tafeln an bekannten Orten, Fernsehturm, Siegessäule und Dom; in `LandmarksPlain.ts` Sowjetisches Ehrenmal, Front des Kanzleramts und der alte Ampelturm, in `LandmarksTent.ts` das Zeltdach über dem Hof des Sony Centers, in `LandmarksFestival.ts` das Lichterfest |
+| Wahrzeichen | `Landmarks*` | Brandenburger Tor mit Quadriga, Reichstag, Tafeln an bekannten Orten, Fernsehturm, Siegessäule und Dom; in `LandmarksPlain.ts` Sowjetisches Ehrenmal, Front des Kanzleramts und der alte Ampelturm, in `LandmarksTent.ts` das Zeltdach über dem Hof des Sony Centers, in `LandmarksFestival.ts` das Lichterfest, in `LandmarksReichstagDome*.ts` die Glaskuppel des Reichstags (Maße und was im Weg steht: `src/world/city/dome.ts`) |
 | Verkehr | `Cars*` | schwebende Autos über den echten Straßen, die Spuren berechnet `CarsRoads.ts` aus dem Stadtplan; `CarsTraffic.ts` lässt sie Abstand halten, vor Kurven bremsen und an roten Ampeln warten |
 | Schau | `Show*` | Bären-Hologramm am Potsdamer Platz, Drohnen am Reichstag, Laser auf Dächern |
 | Feuerwerk | `Fireworks*` | eine Schau hinter dem Tor und ein paar Raketen für einen gewonnenen Straßenkampf |

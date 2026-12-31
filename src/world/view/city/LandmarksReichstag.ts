@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, MeshBasicMaterial, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, MeshBasicMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { REICHSTAG, REICHSTAG_PLAN } from '../../city/places';
@@ -6,8 +6,8 @@ import { column, figures } from './LandmarksGate';
 import { Shape } from './LandmarksShape';
 import type { Shared } from './shared';
 
-/** Roof of the house, foot and top of the glass, and its radius. */
-const ROOF = 27.7, FOOT = 29.2, TOP = 51, R = 18.8;
+/** Roof of the house. */
+const ROOF = 27.7;
 /** Middles of the four towers in the official footprint, in the world. */
 const TOWERS = [[-219.4, -18.2], [-223, 97.6], [-146, -16.6], [-149.6, 100.4]].map(([x, z]) => {
   const s = Math.sin(REICHSTAG.turn), c = Math.cos(REICHSTAG.turn), dx = x - REICHSTAG.x, dz = z - REICHSTAG.z;
@@ -16,10 +16,7 @@ const TOWERS = [[-219.4, -18.2], [-223, 97.6], [-146, -16.6], [-149.6, 100.4]].m
 const POLE = 51;
 const m = new Matrix4(), t = new Matrix4();
 
-/** Radius of the glass at a height between 0 and 1: steep at the foot, round above, open at the top. */
-const glassAt = (v: number): number => R * Math.sqrt(1 - Math.pow(v * 0.965, 2.3));
-
-/** Porch, steps, towers and everything inside of the dome. Front to +z. */
+/** Porch, steps and towers; the dome is in LandmarksReichstagDome.ts. Front to +z. */
 export function reichstag(fine: boolean): BufferGeometry {
   const s = new Shape(), p = REICHSTAG_PLAN, rng = new Rng(1894);
   // ---------------------------------------------------------------- steps and porch
@@ -44,43 +41,7 @@ export function reichstag(fine: boolean): BufferGeometry {
     s.as('lamp', 1, 1, 0.75); for (const q of [-2.6, 0, 2.6]) s.slab(0.72, 6.14, 30.2, 35.2, x + q, z).slab(6.14, 0.72, 30.2, 35.2, x, z + q);
     s.as('roof').lathe([[0.14, 39.8], [0.07, POLE]], 6, x, z);
   }
-
-  // ---------------------------------------------------------------- foot of the dome, its two ramps and the cone of mirrors
-  const seg = fine ? 48 : 24;
-  s.as('stone', ROOF, 2, 1.6).lathe([[R + 1.7, 27.5], [R + 1.7, 28.5], [R + 1.7, 28.5], [R + 0.7, 28.5], [R + 0.7, 28.5], [R + 0.7, FOOT], [R + 0.7, FOOT], [R - 2.4, FOOT]], seg);
-  s.as('line', 0, 1, 1.4).lathe([[R + 1.76, 28.2], [R + 1.76, 28.38]], seg); s.as('white', 0, 1, 1.5).lathe([[R + 0.2, FOOT], [R + 0.2, FOOT + 0.16]], seg);
-  const turns = 1.6, parts = fine ? 80 : 36, high = TOP - FOOT;
-  for (const start of [0, Math.PI]) {
-    const at = (i: number) => { const v = 0.04 + (0.8 * i) / parts, w = start + turns * Math.PI * 2 * (i / parts); return { v, c: Math.cos(w), d: Math.sin(w), y: FOOT + high * v, r: glassAt(v) - 0.7 }; };
-    const strip = (r0: number, y0: number, r1: number, y1: number) => s.sheet(parts, 1, false, (i, j, o) => { const q = at(i), r = q.r - (j ? r1 : r0); o.x = q.c * r; o.y = q.y + (j ? y1 : y0); o.z = q.d * r; o.s = i; o.t = j; });
-    s.as('white', 0, 1, 0.16); strip(1.9, 0, 0, 0); s.as('white', 0, 1, 0.42); strip(0, 0, 1.9, 0);
-    s.as('white', 0, 1, 1.1); strip(1.95, -0.12, 1.95, 0.24); strip(1.9, 0.24, 1.9, -0.12);
-  }
-  const facets = fine ? 30 : 15; s.as('white', 0, 1, 0.42).lathe([[1.4, FOOT], [2, FOOT + 3], [3.4, FOOT + 7], [5.6, FOOT + 11], [7.6, FOOT + 13.6], [7.6, FOOT + 13.6], [0.1, FOOT + 14]], facets * 2, 0, 0, (i, j) => (i % 2 && j < 5 ? 0.09 : 0));
-  s.as('line', 0, 1, 1).lathe([[7.7, FOOT + 13.5], [7.7, FOOT + 13.75]], seg);
-  // the ring at the open top
-  const r = glassAt(1); s.as('white', 0, 1, 1).lathe([[r - 0.5, TOP - 0.3], [r + 0.25, TOP - 0.3], [r + 0.25, TOP - 0.3], [r + 0.25, TOP + 0.25], [r + 0.25, TOP + 0.25], [r - 0.5, TOP + 0.25], [r - 0.5, TOP + 0.25], [r - 0.5, TOP - 0.3]], seg / 2);
   return s.done();
-}
-
-export function domeGlass(fine: boolean): BufferGeometry {
-  const s = new Shape(), n = fine ? 14 : 8;
-  return s.lathe(Array.from({ length: n + 1 }, (_, j) => { const v = Math.sin((j / n) * Math.PI / 2); return [glassAt(v), FOOT + (TOP - FOOT) * v] as const; }), fine ? 48 : 24).done();
-}
-/** Ribs and rings as fine lines, more glass where it is seen from the side, and a soft light that climbs. Only adds light, so nothing has to be sorted. */
-export function glassLook(d: Disposer, s: Shared): ShaderMaterial {
-  return d.add(new ShaderMaterial({
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime }, fog: true, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
-    vertexShader: `varying vec2 vP; varying vec3 vN, vV; varying float vFar;
-      void main(){ vP = vec2( uv.x * ${(24 / (Math.PI * 2 * R)).toFixed(6)}, ( position.y - ${FOOT.toFixed(1)} ) / ${(TOP - FOOT).toFixed(1)} ); vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = -p.xyz; vFar = -p.z; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `varying vec2 vP; varying vec3 vN, vV; varying float vFar; uniform float uTime, fogDensity;
-      float line( float x, float w ){ float f = fwidth( x ) + 1e-5, d = abs( fract( x + 0.5 ) - 0.5 ); return ( 1.0 - smoothstep( w, w + f * 1.4, d ) ) * min( 1.0, ( w * 2.0 + f ) / ( f * 2.0 ) ); }
-      void main(){
-        float rim = pow( max( 1.0 - abs( dot( normalize( vN ), normalize( vV ) ) ), 0.0 ), 2.0 ), rib = line( vP.x, 0.035 ), ring = line( vP.y * 14.0, 0.05 ), climb = fract( vP.y * 0.8 - uTime * 0.07 );
-        float wave = smoothstep( 0.8, 1.0, climb ) * step( climb, 0.995 );
-        vec3 c = vec3( 0.1, 0.5, 0.62 ) * ( 0.05 + 0.5 * rim ) + vec3( 0.45, 0.9, 1.0 ) * ( rib * 0.46 + ring * 0.27 ) * ( 0.75 + 0.9 * wave ) + vec3( 0.7, 0.85, 0.8 ) * 0.16 * exp( - vP.y * 2.6 );
-        gl_FragColor = vec4( c * exp( - fogDensity * fogDensity * vFar * vFar ), 1.0 ); }`,
-  }));
 }
 
 /** Flags of black, red and gold without any emblem, all four in one piece. */
