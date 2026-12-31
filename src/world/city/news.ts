@@ -83,6 +83,7 @@ export const NEWS: readonly News[] = [
       'Auch in die Straßenbahn steigst Du richtig ein: Steht sie, fährt eine Stufe aus, die Tür geht auf, und Deine Figur geht bis zum Fahrersitz. Eine fahrende Bahn übernimmst Du wie bisher.',
       'Auf Motorrad, Schwebebike, Fahrrad und Roller siehst Du in der Ich-Ansicht jetzt Deine Hände am Lenker, die Bremshebel und eine leuchtende Tempo-Anzeige. Im Stand schaust Du auf den Lenker, bei Tempo auf die Straße.',
       'In allen Autos hängt jetzt ein Innenspiegel, der wirklich spiegelt: In der Ich-Ansicht siehst Du darin die Straße, die Autos und die Leute hinter Dir. Bei niedriger Grafik gibt es ihn nicht, damit das Spiel dort flüssig bleibt.',
+      'Wenn Du auf Motorrad, Schwebebike, Fahrrad oder Roller bremst, ziehen sich die Bremshebel am Lenker mit. Auch bei Mitspielern.',
       'Tür auf, rein, Tür zu: Deine Figur geht zur Fahrertür, öffnet sie, duckt sich, setzt sich und zieht die Tür zu. Beim Rennwagen klappt sie nach oben. Auf Motorrad, Rad und Roller schwingt sie das Bein über den Sattel. Aussteigen geht genauso, und Mitspieler sehen alles.',
       'Echte Natur: Zwölf Arten von Bäumen und Büschen mit eigener Rinde und einzelnen Blättern, Wiesen aus echten Halmen und Wind, der als Welle darüber läuft. Die Farben folgen der Jahreszeit. Auf NIEDRIG bleibt die Wiese ein Bild.',
       'Audio 2.0: Menü, Kämpfe, Musik und Orte klingen komplett neu, elektronisch und mit viel Bass. Jede Figur hat eigene Klänge für ihre Techniken. In den Einstellungen unter Ton hat jeder Bereich seinen eigenen Regler.',

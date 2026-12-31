@@ -60,12 +60,12 @@ const NEON: Readonly<Record<Kerb, { rings: readonly (readonly [z: number, y: num
   scooter: { rings: [], strips: [[0.075, 0.13, -0.05, 0.56]], glow: GLOWS.magenta },
 };
 /** What whoever rides it has before them: grips where the hands are, a lever ahead of each, and the instruments between them. They turn as one with the bars or stay with the body, so each comes with how much it turns. */
-export function cockpit(name: Kerb, body: BufferGeometry): { shape: BufferGeometry; turns: number }[] {
-  const { wheel: [, y, z], r } = postOf(name)!, slope = 1, out: { shape: BufferGeometry; turns: number }[] = [], add = (g: BufferGeometry, turns: number, glow: number = GLOWS.none) => { out.push({ shape: part(g, DARK, glow), turns }); };
+export function cockpit(name: Kerb, body: BufferGeometry): { shape: BufferGeometry; turns: number; /** a lever is pulled around this many metres from the middle */ joint?: number }[] {
+  const { wheel: [, y, z], r } = postOf(name)!, slope = 1, out: ReturnType<typeof cockpit> = [], add = (g: BufferGeometry, turns: number, glow: number = GLOWS.none, joint?: number) => { out.push({ shape: part(g, DARK, glow), turns, joint }); };
   for (const x of [-1, 1]) {
     const turns = steers(name, x * r, y, z), lever = (long: number, at: number, ahead: number, lean: number) => new CylinderGeometry(0.0055, 0.0075, long, 6).rotateZ(Math.PI / 2).rotateY(x * lean).translate(x * at, y - 0.012, z + ahead);
     add(new CylinderGeometry(0.019, 0.019, 0.13, 10).rotateZ(Math.PI / 2).translate(x * r, y, z), turns); add(new CylinderGeometry(0.024, 0.024, 0.012, 10).rotateZ(Math.PI / 2).translate(x * (r - 0.07), y, z), turns);
-    add(lever(0.15, r - 0.005, 0.062, 0.12), turns); add(new BoxGeometry(0.03, 0.028, 0.075).translate(x * (r - 0.085), y - 0.006, z + 0.03), turns);
+    add(lever(0.15, r - 0.005, 0.062, 0.12), turns, GLOWS.none, r - 0.08); add(new BoxGeometry(0.03, 0.028, 0.075).translate(x * (r - 0.085), y - 0.006, z + 0.03), turns);
   }
   // on top of the body, where that is higher than the bars
   const p = body.attributes.position, thin = name === 'bike' || name === 'scooter', at = z + (thin ? 0.02 : 0.1), [w, h] = thin ? [0.085, 0.05] : [0.17, 0.08]; let top = y;
@@ -75,20 +75,20 @@ export function cockpit(name: Kerb, body: BufferGeometry): { shape: BufferGeomet
 }
 /** What stands at the kerb, with rings and strips of neon. */
 export async function kerbside(name: Kerb): Promise<BufferGeometry> {
-  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow, flat = [] } = NEON[name], parts = [g], turning = new Set<BufferGeometry>(), fixed = new Map<BufferGeometry, number>(), wheel = (p: BufferGeometry) => { turning.add(p); return p; };
+  const g = own(await read(), name), reach = reachOf(g), { rings, strips, glow, flat = [] } = NEON[name], parts = [g], turning = new Set<BufferGeometry>(), fixed = new Map<BufferGeometry, number>(), joints = new Map<BufferGeometry, number>(), wheel = (p: BufferGeometry) => { turning.add(p); return p; };
   for (const [z, y, r] of flat) parts.push(wheel(part(new TorusGeometry(r, 0.014, 5, 32).rotateX(Math.PI / 2).translate(0, y, z), DARK, GLOWS.wheel)));
   if (name === 'hover') parts.push(part(new BoxGeometry(0.075, 0.03, 0.05).translate(0, 0.69, 1.285), DARK, GLOWS.white));
   for (const x of [-1, 1]) {
     for (const [z, y, r] of rings) parts.push(wheel(part(new TorusGeometry(r, 0.011, 5, 28).rotateY(Math.PI / 2).translate(x * (name === 'bike' ? 0.022 : Math.max(...[[r, 0], [-r, 0], [0, r]].map(([a, b]) => reach('side', z + a, y + b))) + 0.008), y, z), DARK, GLOWS.wheel)));
     for (const [w, y, z, l] of strips) parts.push(part(new BoxGeometry(0.014, 0.018, l).translate(x * (w || reach('side', z, y) + 0.008), y, z), DARK, glow));
   }
-  for (const { shape, turns } of cockpit(name, g)) { parts.push(wheel(shape)); fixed.set(shape, turns); }
-  const from = BARS[name], hue = name === 'moto' ? 1 : 2;
+  const from = BARS[name], hue = name === 'moto' ? 1 : 2; // a lever says its colour in tens, and behind them where its joint is
+  for (const { shape, turns, joint } of cockpit(name, g)) { parts.push(wheel(shape)); fixed.set(shape, turns); if (joint) joints.set(shape, 10 * hue + joint); }
   for (const p of parts) {
     // boxes and rings bring places for a picture along: around a ring it says how far one has gone
     const at = p.getAttribute('position'), n = at.count, steer = new Float32Array(n * 3);
     if (!turning.has(p)) p.setAttribute('uv', new Float32BufferAttribute(new Float32Array(n * 2), 2));
-    for (let i = 0; i < n; i++) { steer.set([fixed.get(p) ?? steers(name, at.getX(i), at.getY(i), at.getZ(i)), from, hue], i * 3); }
+    for (let i = 0; i < n; i++) { steer.set([fixed.get(p) ?? steers(name, at.getX(i), at.getY(i), at.getZ(i)), from, joints.get(p) ?? hue], i * 3); }
     p.setAttribute('aSteer', new Float32BufferAttribute(steer, 3));
   }
   const whole = mergeGeometries(parts); for (const p of parts) p.dispose(); return whole;
