@@ -35,6 +35,7 @@
 * **Richtig am Steuer:** In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe
 * **Führerstände:** In Wassertaxi, Polizeiboot und Straßenbahn sitzt die Figur sichtbar am Steuer, mit Steuerrad, Gashebel, Kompass oder Fahrerpult, Sitzreihen und echten Scheiben. Figur und Boot schaukeln gemeinsam auf dem Wasser. Mitspieler sehen dasselbe
 * **Aussteigen bei Mitspielern:** Wer aus einem stehenden Auto oder Boot stieg, wurde bei anderen nach einem Augenblick wieder sitzend gezeigt. Jetzt sieht man die Bewegung bis zum Ende.
+* **Handy und Ansichtswechsel:** Schmaler Tacho auf Touch-Geräten; die Kamera startet beim Verlassen der Ich-Ansicht hinter dem Fahrzeug statt mitten darin.
 * **Bremshebel, die sich bewegen:** An allen vier Zweirädern folgen sie der Bremse, auch bei Mitspielern.
 * **Innenspiegel, der spiegelt:** Alle zehn Autos haben in der Ich-Ansicht einen Spiegel mit echtem Bild der Stadt hinter dem Auto (ab mittlerer Grafik, nur für das eigene Auto, nicht in jedem Bild neu).
 * **Lenker in der Ich-Ansicht:** Alle vier Zweiräder haben Griffe, Bremshebel und eine Anzeige, deren Balken mit dem Tempo aufleuchten. Die Figur sitzt in der eigenen Sicht nur so weit aufrecht, wie ihre Arme reichen; andere sehen sie wie bisher.

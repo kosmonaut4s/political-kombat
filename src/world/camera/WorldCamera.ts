@@ -53,7 +53,8 @@ export class WorldCamera {
   }
   /** The player is somewhere else in one step; the picture follows. */
   glide(dx: number, dy: number, dz: number) { this.late.x += dx; this.late.y += dy; this.late.z += dz; }
-  swap() { this.own = this.own === 'third' ? 'first' : 'third'; this.dist = 0; this.turn(0, 0); }
+  /** Out of a vehicle it starts right behind it: on its way through a bus there would be only a driver who floats. */
+  swap() { this.own = this.own === 'third' ? 'first' : 'third'; this.dist = this.away; this.turn(0, 0); }
 
   /** `y` is where the feet are, `shown` where the picture has them, which is a little behind on stairs. */
   update(dt: number, x: number, y: number, z: number, shown: number, eye: number, speed: number, g: Ground, /** the eyes of somebody who sits in something: they are where that has them, and nothing is in their way */ seat: Vector3 | null = null) {
