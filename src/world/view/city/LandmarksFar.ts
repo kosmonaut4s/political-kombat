@@ -1,8 +1,9 @@
 import { type BufferGeometry, CustomBlending, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { COLUMN as STAR, FRENCH, GERMAN, HALL, type Place } from '../../city/places';
+import { goddess, HIGH } from './LandmarksColumn';
+import { type ColumnShow, FAR_GLSL } from './LandmarksColumnLook';
 import { cathedral } from './LandmarksDom';
-import { victory } from './LandmarksQuadriga';
 import { Shape } from './LandmarksShape';
 import type { Shared } from './shared';
 
@@ -15,7 +16,7 @@ const m = new Matrix4(), t = new Matrix4();
 type Row = readonly [number, number];
 const ball = (r: number, y: number, n: number): Row[] => Array.from({ length: n + 1 }, (_, j) => { const w = (j / n - 0.5) * Math.PI; return [Math.cos(w) * r, y + Math.sin(w) * r]; });
 
-/** All that is seen above the roofs from far away, in the coordinates of the world. A light is a corner without a size: the shader draws it as a spot that faces the eye, and big ones have to come first. */
+/** All that is seen above the roofs from far away, in the coordinates of the world. A light is a corner without a size: the shader draws it as a spot that faces the eye. */
 export function far(fine: boolean): BufferGeometry {
   const s = new Shape(), seg = fine ? 24 : 12;
   const light = (x: number, y: number, z: number, size: number, power: number, hue: 'gold' | 'white' | 'relief') => { const from = s.count; s.as(hue, 1, size, power).quad([-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]); s.spot(from, x, y, z); };
@@ -41,12 +42,15 @@ export function far(fine: boolean): BufferGeometry {
     ring(21.5, 216, 0.16, 0.42, 0.6); ring(24, 216, 0.12, -0.34, 2.1); ring(9.4, 262, 0.1, 0.12);
     light(x, 216, z, 95, 0.3, 'white'); light(x, 369, z, 15, 1.7, 'relief'); light(x, 332, z, 10, 1.2, 'relief'); light(x, 291, z, 10, 1.2, 'relief'); light(x, 250, z, 10, 1.2, 'relief');
   }
-  { // 67 m: base, round hall, the shaft in its parts, and Victory in gold. From near by it is hidden inside of the model in LandmarksPlain.ts
-    const [x, z] = COLUMN;
-    s.as('stone').slab(10.2, 10.2, 0, 9.2, x, z).lathe([[4.5, 9], [4.5, 18.6], [7.5, 18.7], [7.5, 19.8], [3, 19.9]], seg, x, z).lathe([[3.5, 19.8], [3.3, 29.6], [3.4, 30.2], [3, 30.6], [2.9, 40.6], [3, 41.2], [2.6, 41.6], [2.5, 51.2], [2.4, 52], [4, 53.02], [4, 53.2], [2, 53.2], [1.7, 55.6], [1.9, 58.2], [0.4, 58.5]], seg, x, z);
-    s.as('gold').lathe([[3.42, 29.6], [3.6, 30.3]], seg, x, z).lathe([[3.05, 40.6], [3.2, 41.3]], seg, x, z);
-    const from = s.count; s.as('gold'); victory(s, 7); s.move(from, m.makeRotationY(Math.PI / 2).scale(new Vector3(2.6, 2.6, 2.6)).premultiply(t.makeTranslation(x, 58.6, z)));
-    light(x, 26, z, 30, 0.3, 'gold'); light(x, 64, z, 26, 0.75, 'gold');
+  { // 67 m: base, round hall, the four drums and Victoria in gold. When its piece of the city is there, the model in LandmarksColumn.ts takes its place
+    const [x, z] = COLUMN, from = s.count, round = fine ? 40 : 12, { drum, each, r, less, crown, deck, feet, scale } = HIGH;
+    s.as('stone').slab(11.3, 11.3, 0, 2.2).slab(12.6, 7.6, 0, 9.2).slab(7.6, 12.6, 0, 9.2).slab(10.6, 10.6, 2.2, 9.2).slab(13.1, 8, 8.9, 9.9).slab(8, 13.1, 8.9, 9.9).slab(11.4, 11.4, 8.9, 9.8).lathe([[8, 9.9], [7.9, 11.3], [4.7, 11.3]], round);
+    s.as('lamp').lathe([[4.7, 11.3], [4.7, 17.9]], round).as('stone'); if (fine) for (let i = 0; i < 16; i++) s.lathe([[0.5, 11.3], [0.42, 17.9]], 4, Math.cos((i / 8) * Math.PI) * 7, Math.sin((i / 8) * Math.PI) * 7);
+    s.lathe([[4.7, 17.9], [7.75, 17.9], [7.8, 19.2], [8.2, 19.5], [8.2, 20], [4.1, 20.3], [4.05, 21], [3.6, 21.9], [3.75, 22.5], [3.3, drum]], round);
+    for (let k = 0; k < 4; k++) { const a = r - k * less, y = drum + (k + 1) * each; s.as('stone').lathe([[a, y - each], [a - 0.07, y - 0.56], [a + 0.14, y - 0.45], [a + 0.14, y - 0.05], [a - 0.13, y]], round).as('line').lathe([[a + 0.17, y - 0.36], [a + 0.17, y - 0.2]], round); }
+    s.as('stone').lathe([[2.66, crown], [2.8, crown + 1.2], [3.5, crown + 2.4], [4.3, crown + 2.8], [4.3, deck], [2.4, deck], [2.1, deck + 0.5], [2.1, feet - 1], [2.3, feet - 0.9], [2.1, feet - 0.5], [0.4, feet]], round).as('gold').lathe([[4.22, deck], [4.22, deck + 1.1], [4.2, deck]], round);
+    const body = s.count; goddess(s, false); s.move(body, m.makeRotationY(-Math.PI / 2).scale(new Vector3(scale, scale, scale)).premultiply(t.makeTranslation(0, feet, 0))); s.move(from, m.makeRotationY(STAR.turn).premultiply(t.makeTranslation(x, 0, z)));
+    light(x, 26, z, 30, 0.12, 'gold'); light(x, 64, z, 26, 0.3, 'gold');
   }
   { // 98 m: the great dome with its lantern and cross, and the four towers around it. The church does not stand along the axes of the world, so the towers have their own places on its corners
     const [x, z] = DOM, curve = (r: number, high: number, w: number): Row => [r * Math.cos(w), high * Math.sin(w)], dome = (r: number, y: number, high: number, a: number, b: number, n: number) => {
@@ -86,16 +90,17 @@ export function far(fine: boolean): BufferGeometry {
 }
 
 /** A look of its own without the fog of the streets: it gets paler towards the ground and lets the sky through. What is beyond the end of the picture is drawn nearer and smaller, which looks just the same. */
-export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): ShaderMaterial {
+export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: ColumnShow): ShaderMaterial {
   const TAU = '6.2831853', mid = ([x, z]: readonly number[]) => `vec3( ${x.toFixed(1)}, 0.0, ${z.toFixed(1)} )`;
   return d.add(new ShaderMaterial({
-    uniforms: { uTime: s.uniforms.uTime, uEye: eye }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec4 aLook; uniform vec3 uEye; flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP;
+    uniforms: { uTime: s.uniforms.uTime, uEye: eye, ...show.uniforms }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec4 aLook; uniform vec3 uEye; uniform float uNear; flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP;
       void main(){ vKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vRay = position - uEye; vN = normal; vP = uv * 2.0 - 1.0;
         vec3 mid = position.x < 0.0 ? ${mid(COLUMN)} : position.x > 1800.0 ? ${mid(TOWER)} : ${mid(DOM)}; float near = min( 1.0, 2250.0 / length( mid.xz - uEye.xz ) );
         if ( vKind == 5 || vKind == 6 ) near *= 0.985; // so far away the depth is too coarse to keep bands of light in front of their wall
         vec4 p = modelViewMatrix * vec4( uEye + ( position - uEye ) * near, 1.0 ); if ( vLit.x > 0.5 ) p.xy += vP * vLit.y * near; gl_Position = projectionMatrix * p;
-        if ( vLit.x > 0.5 ) gl_Position.z = gl_Position.w * ( 0.99999 - 0.00002 / vLit.y ); } // behind the towers, a small light before a big one, or one would cut a hole into the other`,
+        if ( vLit.x > 0.5 ) gl_Position = gl_Position.w > 0.0 ? vec4( gl_Position.xy / gl_Position.w, 0.99999, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 ); // behind the towers, and all of them at exactly the same depth, or one would cut a hole into the other
+        else if ( position.x < 0.0 && uNear > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); } // the column itself stands there`,
     fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime;
       float dice( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       // a line at every whole number, as wide as w, that gets paler instead of flickering far away
@@ -134,6 +139,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
       vec3 flood( vec3 n, float along ){
         float foot = vAt.y > 42.0 ? 42.0 : vAt.y > 19.3 ? 19.3 : 0.0, up = max( 0.0, vAt.y - foot ), off = abs( fract( along / 5.0 ) - 0.5 ) * 5.0, wide = 0.55 + up * 0.13, cone = exp( - off * off / ( wide * wide ) );
         return vec3( 0.78, 0.44, 0.19 ) * ( 0.12 + 0.88 * cone ) * exp( - up / ( foot > 41.0 ? 14.0 : 8.5 ) ) * ( 0.55 + 0.45 * abs( dot( n, normalize( vec3( 0.8, 0.0, 0.6 ) ) ) ) ) * ( n.y > 0.5 ? 0.35 : 1.0 ); }
+      ${FAR_GLSL}
       void main(){
         vec3 n = normalize( vN ); float r = length( vP ), beat = 0.5 + 0.5 * sin( uTime * 2.6 + vAt.y * 0.02 );
         if ( vLit.x > 0.5 ) { // a light: only adds
@@ -141,8 +147,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
           gl_FragColor = vec4( hue * vLit.z * ( pow( max( 0.0, 1.0 - r ), 2.4 ) + ( vKind == 8 ? 0.0 : exp( - r * r * 60.0 ) ) ), 0.0 ); if ( r > 1.0 ) discard; return; }
         bool gate = vAt.x < 0.0; float up = exp( - max( 0.0, vAt.y ) / ( gate ? 40.0 : 90.0 ) ), side = 0.55 + 0.45 * dot( n, normalize( vec3( gate ? 0.8 : -0.8, 0.1, 0.5 ) ) );
         vec3 c = vec3( 0.075, 0.07, 0.16 ) * side + vec3( 0.2, 0.05, 0.22 ) * up * side;
-        if ( vKind == 0 && gate ) c = c * 0.4 + vec3( 0.75, 0.4, 0.15 ) * side * exp( - mod( vAt.y - 20.0, 11.0 ) / 9.0 ) * ( vAt.y < 20.0 ? 0.12 : 0.8 );
-        else if ( vKind == 0 && vAt.x < 1800.0 ) c = c * 0.6 + vec3( 0.3, 0.19, 0.1 ) * side * exp( - max( 0.0, vAt.y - ( vAt.x < 1200.0 ? 24.0 : 42.0 ) ) / 20.0 );
+        if ( vKind == 0 && vAt.x < 1800.0 ) c = c * 0.6 + vec3( 0.3, 0.19, 0.1 ) * side * exp( - max( 0.0, vAt.y - ( vAt.x < 1200.0 ? 24.0 : 42.0 ) ) / 20.0 );
         if ( vKind == 0 && vAt.x > 1200.0 ) { // sandstone: blocks laid in courses, dark where the rain does not wash it and below the cornices
           // what is round has no way along the wall that could be measured like this, so it only gets the courses
           float round = step( 0.00002, length( fwidth( vN ) ) ), row = floor( vAt.y / 0.9 ), way = ( 1.0 - round ) * dot( vAt.xz, vec2( - n.z, n.x ) ) / 1.7 + row * 0.5, soot = dice( vec2( floor( way * 0.31 ), floor( vAt.y / 7.0 ) ) );
@@ -163,7 +168,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }): Shader
         else if ( vKind == 5 ) c = vec3( 1.0, 0.56, 0.2 ) * vLit.z;
         else if ( vKind == 6 ) c = vec3( 0.02, 0.62, 1.0 ) * vLit.z;
         else if ( vKind == 7 ) c = vec3( 1.0, 0.56, 0.12 ) * ( vAt.x > 1200.0 && vAt.x < 1800.0 ? 0.12 + 0.6 * side * side : 0.5 + 1.1 * side );
-        if ( vAt.x > 1800.0 ) c = tower( n );
+        if ( vAt.x > 1800.0 ) c = tower( n ); if ( gate ) c = pillar( n, normalize( vRay ), vKind );
         float seen = 0.94 - 0.94 * exp( - max( 0.0, vAt.y ) / ( gate ? 14.0 : 45.0 ) ); if ( vAt.x > 0.0 ) seen = max( seen, 1.0 - smoothstep( 300.0, 1000.0, length( vRay ) ) ); gl_FragColor = vec4( c * seen, seen ); }`,
   }));
 }

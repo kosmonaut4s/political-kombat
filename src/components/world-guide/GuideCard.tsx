@@ -19,7 +19,7 @@ export type Way = 'tour' | 'rival' | 'file';
 interface Props { /** all opponents have been beaten */ done: boolean; onWay(way: Way): void; /** it turns into a taxi, which is paid when it flies */ onTaxi(): void; /** the job that is on offer; without `kind` somebody is on one already and may give it up */ job: { kind?: JobKind; use(): void }; onClose(): void }
 
 /** Two eyes of light on a dark screen, like those of the robots in the street. */
-const Face = () => <div className="grid h-[clamp(4rem,22vh,8rem)] w-[clamp(4.5rem,min(24vh,24vw),8.8rem)] shrink-0 grid-cols-2 place-items-center rounded-2xl border-4 border-[#8b8f99] bg-[#04080f] px-3" aria-hidden="true">{[0, 1].map((i) => <i key={i} className="h-[52%] w-[46%] rounded-xl bg-[#7df3ff] shadow-[0_0_18px_#22cdf5]" />)}</div>;
+const Face = () => <div className="flex h-[clamp(4rem,22vh,8rem)] w-[clamp(4.5rem,min(24vh,24vw),8.8rem)] shrink-0 items-center justify-center gap-[22%] bg-[linear-gradient(160deg,#252c38,#05070b_50%)] [clip-path:polygon(12%_0,88%_0,100%_32%,90%_100%,10%_100%,0_32%)]" aria-hidden="true">{[0, 1].map((i) => <i key={i} className="robot-eye h-[60%] w-[11%] rounded-[3px] bg-[#d9faff] shadow-[0_0_16px_4px_#22a8f5]" />)}</div>;
 
 /** What one of the little robots can do, and what it wants for that. */
 export function GuideCard({ done, onWay, onTaxi, job, onClose }: Props) {

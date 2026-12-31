@@ -1,4 +1,4 @@
-import { LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { BufferAttribute, type BufferGeometry, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { readLevels } from '@/game/characters/detail';
 import { assetUrl } from '@/services/assetUrl';
@@ -54,11 +54,17 @@ let maxTexture = 2048;
 let anisotropy = 4;
 export function setTextureLimits(size: number, aniso: number) { maxTexture = size; anisotropy = aniso; }
 
+/** Keeps the numbers of the bones as fractions. With whole ones Direct3D makes every program over again when something is first drawn with it, 70 ms each, and a figure has thirteen of them. */
+export function floatBones(g?: BufferGeometry) {
+  const b = g?.attributes.skinIndex; if (!g || !b || b.array instanceof Float32Array) return;
+  g.setAttribute('skinIndex', new BufferAttribute(Float32Array.from({ length: b.count * 4 }, (_, i) => b.getComponent(i >> 2, i & 3)), 4));
+}
+
 /** Whoever asks for a model gives it back with `releaseModel`. */
 export function loadModel(path: string): Promise<GLTF> {
   let e = models.get(path);
   if (!e) {
-    const made = e = { gltf: retry(path, async () => { const g = await gltf.parseAsync(await (await readFile(assetUrl(path))).arrayBuffer(), ''); await readLevels(g); return g; }), users: 0, kept: true };
+    const made = e = { gltf: retry(path, async () => { const g = await gltf.parseAsync(await (await readFile(assetUrl(path))).arrayBuffer(), ''); g.scene.traverse((o) => floatBones((o as Mesh).geometry)); await readLevels(g); return g; }), users: 0, kept: true };
     e.gltf.catch(() => { if (models.get(path) === made) models.delete(path); }); // the next one who asks tries again
     models.set(path, e);
   }

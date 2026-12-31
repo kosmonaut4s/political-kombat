@@ -20,13 +20,14 @@ export const egg = (w: number, h: number, d: number, x: number, y: number, z: nu
 /** Numbers for each copy: x, y, z and turn, and four that every kind reads in its own way. */
 export const EACH = 8;
 export interface Copies { mesh: Mesh<InstancedBufferGeometry, Material>; data: Float32Array; /** shows the first `n` */ show(n: number): void }
-export function copies(shape: BufferGeometry, mat: Material, most: number): Copies {
-  const geometry = new InstancedBufferGeometry(), data = new Float32Array(most * EACH), buffer = new InstancedInterleavedBuffer(data, EACH); buffer.setUsage(DynamicDrawUsage);
+/** `names`: attributes of four numbers each, if a kind needs more of them. */
+export function copies(shape: BufferGeometry, mat: Material, most: number, names: readonly string[] = ['aAt', 'aBy']): Copies {
+  const each = names.length * 4, geometry = new InstancedBufferGeometry(), data = new Float32Array(most * each), buffer = new InstancedInterleavedBuffer(data, each); buffer.setUsage(DynamicDrawUsage);
   geometry.index = shape.index;
   for (const [name, a] of Object.entries(shape.attributes)) geometry.setAttribute(name, a);
-  geometry.setAttribute('aAt', new InterleavedBufferAttribute(buffer, 4, 0)); geometry.setAttribute('aBy', new InterleavedBufferAttribute(buffer, 4, 4));
+  names.forEach((name, i) => geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, i * 4)));
   const mesh = new Mesh(geometry, mat); mesh.frustumCulled = false; mesh.visible = false;
-  return { mesh, data, show(n) { mesh.visible = n > 0; geometry.instanceCount = n; if (n) { buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * EACH); buffer.needsUpdate = true; } } };
+  return { mesh, data, show(n) { mesh.visible = n > 0; geometry.instanceCount = n; if (n) { buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * each); buffer.needsUpdate = true; } } };
 }
 
 export const fog = () => ({ fogColor: { value: new Color() }, fogDensity: { value: 0 } });

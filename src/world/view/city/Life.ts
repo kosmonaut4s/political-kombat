@@ -1,6 +1,6 @@
 import { DECK, railNear } from '../../city/hochbahn';
 import { tr } from '@/i18n';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, Scene, WebGLRenderTarget } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../city/format';
@@ -17,11 +17,13 @@ import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
 import { CAB, FOX, type Ghost, Ghosts, PIGEON, ROBOT, type Row } from '../../online/creatures';
 import type { Cab } from '../../play/seat';
-import { CLEAR, makeRobots, Robots } from './LifeRobots';
+import { type Carts, dressRobots } from './LifeRobotLook';
+import { Poses } from './LifeRobotPose';
+import { CLEAR, type Robot, Robots } from './LifeRobots';
 import { type Copies, EACH } from './LifeShape';
 import { SPRITE, Sprites } from './LifeSprites';
 import { HUES, makeStalls, showStalls, type Stalls } from './LifeStalls';
-import type { Frame, Layer, Shared } from './shared';
+import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** For each level: metres up to which a stall is drawn, flocks, birds in each of them, and robots. */
 const LEVEL: Readonly<Record<QualityId, readonly [far: number, flocks: number, birds: number, robots: number]>> = { LOW: [130, 1, 8, 1], MEDIUM: [160, 2, 11, 2], HIGH: [190, 3, 14, 4], ULTRA: [220, 3, 14, 5] };
@@ -70,13 +72,17 @@ export class Haunts implements Terrain, Woods {
 
 /** Room for what belongs to the other players, and metres up to which it counts as being here. */
 const GUESTS = { birds: 126, robots: 24 }, FORGOTTEN = 60;
+/** For each level: metres up to which a robot is drawn in full, and how many of them at most. */
+const CLOSE: Readonly<Record<QualityId, readonly [far: number, most: number]>> = { LOW: [5, 1], MEDIUM: [9, 2], HIGH: [15, 4], ULTRA: [22, 6] };
 /** What else lives and steams in the streets: stalls, pigeons, little robots, a fox. */
 export class Life implements Layer {
   private readonly root = new Group();
   private readonly haunts = new Haunts();
   private d = new Disposer();
   private level: QualityId | null = null;
-  private stalls!: Stalls; private sprites!: Sprites; private birds!: Copies; private carts!: Copies; private hide!: Copies;
+  private stalls!: Stalls; private sprites!: Sprites; private birds!: Copies; private hide!: Copies;
+  /** the robots, as soon as their model is there, and how each of them moves on its wheels */
+  private carts: Carts | null = null; private readonly poses = new Poses();
   private flocks!: Flocks; readonly robots = new Robots(0);
   readonly taxi = new Taxi(this.robots, this.haunts); private cab!: ReturnType<typeof makeTaxi>;
   /** secret files that nobody has found yet, one mesh for each */
@@ -92,12 +98,22 @@ export class Life implements Layer {
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + GUESTS.robots * 3 + CABS * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
-    this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.carts = makeRobots(d, s, this.stalls.art, fine, robots + GUESTS.robots); this.hide = makeFox(d, s, fine);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
+    this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.hide = makeFox(d, s, fine);
     this.files = files(d); this.cab = makeTaxi(d); root.add(this.files, this.cab.group);
-    root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.carts.mesh, this.hide.mesh, this.sprites.all.mesh);
+    root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
+    // nobody talks to a robot that cannot be seen
+    void this.dress(d, CLOSE[q.id][1], robots + GUESTS.robots).catch((e: unknown) => { console.warn('robot.glb', e); if (this.d === d) this.robots.resize(0); });
+  }
+  /** Loads the robots and has their shader made beside the pictures: the world is not drawn straight onto the screen, and other colours need another program. */
+  private async dress(d: Disposer, close: number, most: number) {
+    const { s, root } = this, gone = () => this.d !== d, carts = await dressRobots(d, s, gone, close, most); if (!carts) return;
+    const { gl } = s.gr, target = new WebGLRenderTarget(1, 1), old = gl.getRenderTarget(), stage = new Group(); let top: Object3D = root; while (top.parent) top = top.parent;
+    stage.add(carts.near.mesh); carts.near.mesh.visible = true; gl.setRenderTarget(target); const ready = s.gr.prepare(stage, new PerspectiveCamera(), top instanceof Scene ? top : undefined); gl.setRenderTarget(old); target.dispose(); await ready;
+    carts.near.mesh.visible = false; if (gone()) { carts.near.mesh.geometry.dispose(); carts.far.mesh.geometry.dispose(); return; }
+    root.add(carts.near.mesh, carts.far.mesh); this.carts = carts;
   }
 
   add(c: Chunk) { this.haunts.add(c); pour(this.s, c); }
@@ -141,22 +157,20 @@ export class Life implements Layer {
 
   /** where two fight on the pavement: the robots keep away from there */
   fight: { x: number; z: number } | null = null;
-  update({ time, dt: real, x, z }: Frame) {
-    const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
+  update({ time, dt: real, x, z, lens }: Frame) {
+    const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, poses, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
     showStalls(stalls, haunts, x, z, far); this.steam(time, x, z, far, fine);
     // what was last heard of a robot is still there when it has long been a car
     this.ghosts.update(dt); const all = [...this.ghosts.all.values()], cars = all.filter((g) => g.kind === CAB && g.b > 0.1);
     robots.hear(all.filter((g) => g.kind === ROBOT && !cars.some((c) => Math.hypot(g.x - c.x, g.z - c.z) < 1.5) && !(this.fight && Math.hypot(g.x - this.fight.x, g.z - this.fight.z) < CLEAR)));
-    flocks.update(dt, haunts, x, z); const pigeons = flocks.write(birds.data); robots.update(dt, haunts, x, z, this.fight); carts.show(robots.write(carts.data)); fox.update(dt, haunts, x, z);
+    flocks.update(dt, haunts, x, z); const pigeons = flocks.write(birds.data); robots.update(dt, haunts, x, z, this.fight); fox.update(dt, haunts, x, z);
     for (const f of flocks.flocks) if (f.there && f.air < 0) for (const b of f.birds) sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.62, 0, 0, 0.42);
-    for (const b of robots.seen) if (b.there) {
-      const sx = Math.sin(b.yaw), cz = Math.cos(b.yaw); sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.85, 0, 0, 1.15);
-      sprites.put(SPRITE.pool, b.x + sx * 0.95, b.y + 0.03, b.z + cz * 0.95, 0.22, 0, 0, 1.6); sprites.put(SPRITE.glow, b.x + sx * 0.36, b.y + 0.38 + b.tilt * 0.5, b.z + cz * 0.36, 0.05, 0.4, 0.6, 0.75);
-    }
+    const seen = robots.seen; this.eye = lens.position; poses.update(dt, seen, (u, v) => haunts.height(u, v), time, x, z);
+    if (carts) { poses.show(seen, carts.near, carts.far, this.eye, CLOSE[s.q.id][0]); for (const b of seen) if (b.there) this.shine(b, time, fine); }
     const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.cab.show(cabs, time);
     for (const taxi of cabs) if (taxi.morph > 0) {
       const y = haunts.height(taxi.x, taxi.z) ?? taxi.y, k = Math.sin(Math.PI * taxi.morph), low = Math.max(0, 1 - (taxi.y - y) / 8);
-      sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.glow, taxi.x, taxi.y + 0.7, taxi.z, 0.3 * k, 1.6 * k, 2 * k, 5 + 4 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
+      sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.burst, taxi.x, taxi.y + 0.7, taxi.z, 0.3 * k, 1.6 * k, 2 * k, 5 + 4 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
     }
     FILES.forEach((f, i) => {
       const o = this.files.children[i], y = haunts.height(f.x, f.z); o.visible = y !== null && !this.found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE_SEEN; if (!o.visible) return;
@@ -169,6 +183,22 @@ export class Life implements Layer {
     }
     this.mirror(dt, x, z, pigeons); sprites.show();
   }
+
+  /** What a robot throws onto the street: its shade, the light of its lamps, the sweep of the one on its mast, and the wet dust behind it when it hurries. */
+  private shine(b: Robot, time: number, fine: boolean) {
+    const p = this.poses.all.get(b.id); if (!p) return;
+    const { sprites, haunts } = this, s = Math.sin(b.yaw), c = Math.cos(b.yaw), ground = haunts.height(b.x, b.z) ?? b.y, up = Math.max(0, b.y - ground), dim = Math.max(0, 1 - up);
+    const put = (kind: number, side: number, y: number, ahead: number, r: number, g: number, l: number, size: number, life?: number) => sprites.put(kind, b.x + side * c + ahead * s, y, b.z + ahead * c - side * s, r, g, l, size, life);
+    const slope = (u: number, v: number) => ((haunts.height(b.x + u, b.z + v) ?? ground) - (haunts.height(b.x - u, b.z - v) ?? ground)) / (2 * (u + v)), east = slope(0.4, 0), south = slope(0, 0.4), lay = (kind: number, side: number, ahead: number, k: number, size: number) => put(kind, side, ground + 0.025 + (side * c + ahead * s) * east + (ahead * c - side * s) * south, ahead, k, east, south, size);
+    lay(SPRITE.shade, 0, 0, 0.95 * dim, 1.25); lay(SPRITE.beam, 0, 1.05, 0.34 * dim, 1.9); if (!fine) return;
+    lay(SPRITE.beam, 0, -0.62, 0.1 * dim, 0.9); put(SPRITE.glow, 0, b.y + 0.48 + p.lift.at + p.pitch.at * 0.4, 0.44, 0.008, 0.07, 0.11, 0.6);
+    // the lamp on the mast turns: it is bright when it looks this way
+    const { x, y, z } = this.eye, mx = b.x - 0.125 * c - 0.28 * s, mz = b.z - 0.28 * c + 0.125 * s, turn = b.yaw + (uStill.value ? 0 : time * 5.2) + (b.id % 64) * 0.29 * 9, k = 0.25 + 0.75 * Math.max(0, Math.cos(turn - Math.atan2(x - mx, z - mz))) ** 3;
+    if (Math.hypot(x - mx, y - b.y, z - mz) > 1.2) put(SPRITE.glow, -0.125 + p.bendX.at, b.y + 1.035 + p.lift.at - p.pitch.at * 0.28, -0.28 + p.bendZ.at, 0.9 * k, 0.28 * k, 0.02 * k, 0.55 + 0.35 * k);
+    if (p.v > 2 && dim === 1) for (const side of [-0.257, 0.257]) { const t = time * 2.3 + side + b.id, l = t - Math.floor(t); put(SPRITE.steam, side * (1 + l * 0.5), ground + 0.05 + l * 0.16, -0.42 - l * 0.7, 0.22, 0.27, 0.36, 0.12 + l * 0.4, 0.35 + l * 0.6); }
+  }
+  /** where the camera is */
+  private eye: { readonly x: number; readonly y: number; readonly z: number } = { x: 0, y: 0, z: 0 };
 
   /** Everything soft around the stalls: their shade, the light before them, and the steam that takes the colour of the neon. */
   private steam(time: number, x: number, z: number, far: number, fine: boolean) {
@@ -189,8 +219,8 @@ export class Life implements Layer {
   }
   hidden() { return this.unseen; }
   /** Every kind of copy has a geometry of its own around the shared shape, and nobody else puts that one away. */
-  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); }
-  dispose() { this.root.removeFromParent(); this.clear(); }
+  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = null; }
+  dispose() { this.root.removeFromParent(); this.clear(); this.d = new Disposer(); }
 }
 
 /** Metres from which on a secret file is seen. */
