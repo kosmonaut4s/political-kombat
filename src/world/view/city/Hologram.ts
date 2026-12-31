@@ -34,7 +34,7 @@ float tear( float y ) { float n = floor( y * 1.7 + floor( uTime * 13.0 ) * 7.3 )
 export class Hologram {
   private readonly cloud: Points; private readonly shell: Mesh; private readonly ways: Points; private readonly band: Mesh; readonly all: (Mesh | Points)[];
   private readonly data = new Uint8Array(ALL * 4 * (WORDS + 2)); private readonly pictures = new DataArrayTexture(this.data, SIDE, SIDE, WORDS + 2);
-  private readonly text = document.createElement('canvas'); private readonly pen: CanvasRenderingContext2D; private readonly letters: CanvasTexture; private written = ''; private readonly stands: [string, string] = ['', ''];
+  private readonly text = document.createElement('canvas'); private readonly pen: CanvasRenderingContext2D; private readonly letters: CanvasTexture; private written = ''; private readonly stands: [string, string] = ['', '']; /** how much room each picture takes from the front: the points of a narrow one lie on top of each other and have to be darker */ private readonly wide = new Array<number>(WORDS + 2).fill(1);
   private readonly u; private spin = 0; private lean = 0; private coming?: Promise<void>; private ready = false;
   /** the city that this player has asked for, and until when it stays */
   private asked: { i: number; till: number } | null = null; private turn = -1;
@@ -43,8 +43,8 @@ export class Hologram {
     const { uTime } = s.uniforms, { pictures: p, text } = this, additive = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
     p.format = RGBAFormat; p.magFilter = p.minFilter = NearestFilter; p.needsUpdate = true; d.add(p);
     text.width = ROW * CELL.w; text.height = ROWS * CELL.h; this.pen = text.getContext('2d')!; this.letters = d.add(new CanvasTexture(text)); this.letters.magFilter = LinearFilter; this.letters.anisotropy = 4;
-    this.u = { uTime, uStill, uGain: { value: 0 }, uTorn: { value: 0 }, uSun: { value: new Vector3(1, 0, 0) }, uGlobe: { value: new Matrix3() }, uStand: { value: new Matrix3() }, uFace: { value: new Matrix3() }, uPoints: { value: p }, uFrom: { value: 0 }, uTo: { value: 0 }, uAs: { value: EARTH }, uBe: { value: EARTH }, uMix: { value: 0 }, uBlow: { value: 0 }, uPx: { value: 1000 }, uSize: { value: 0.07 },
-      uEarth: { value: 1 }, uCity: { value: new Vector3(0, 1, 0) }, uAsk: own.uAsk, uText: { value: this.letters }, uRoll: { value: 0 }, uBand: { value: 1 }, uHueA: own.uHueA, uHueB: own.uHueB, uSpin: own.uSpin };
+    this.u = { uTime, uStill, uGain: { value: 0 }, uTorn: { value: 0 }, uSun: { value: new Vector3(1, 0, 0) }, uGlobe: { value: new Matrix3() }, uStand: { value: new Matrix3() }, uFace: { value: new Matrix3() }, uPoints: { value: p }, uFrom: { value: 0 }, uTo: { value: 0 }, uAs: { value: EARTH }, uBe: { value: EARTH }, uMix: { value: 0 }, uWide: { value: 1 }, uBlow: { value: 0 }, uPx: { value: 1000 }, uSize: { value: 0.07 },
+      uEarth: { value: 1 }, uCity: { value: new Vector3(0, 1, 0) }, uAsk: own.uAsk, uText: { value: this.letters }, uRoll: { value: 0 }, uSeam: { value: 0 }, uBand: { value: 1 }, uHueA: own.uHueA, uHueB: own.uHueB, uSpin: own.uSpin };
     const rng = new Rng(1969), foot = new Matrix4().makeTranslation(CLOCK.x, CLOCK_Y + GLOBE.y, CLOCK.z), put = <T extends Mesh | Points>(o: T, order: number): T => { o.matrixAutoUpdate = false; o.matrix.copy(foot); o.frustumCulled = false; o.visible = false; o.renderOrder = order; s.world.add(o); return o; };
     // each point knows three numbers of its own; where it is stands in the pictures
     const dots = d.add(new BufferGeometry()), own3 = new Float32Array(ALL * 3); for (let i = 0; i < own3.length; i++) own3[i] = rng.next(); dots.setAttribute('position', new BufferAttribute(own3, 3));
@@ -63,9 +63,9 @@ export class Hologram {
   }
 
   load(): Promise<void> {
-    return this.coming ??= (async () => { const got = await fetch(assetUrl('assets/worldclock/figures.bin')); if (!got.ok) throw new Error(`figures.bin: ${got.status}`); const a = new Uint8Array(await got.arrayBuffer()); if (a.length !== ALL * 4 * WORDS) throw new Error('figures.bin hat eine falsche Länge.'); this.data.set(a); this.pictures.needsUpdate = true; this.ready = true; })();
+    return this.coming ??= (async () => { const got = await fetch(assetUrl('assets/worldclock/figures.bin')); if (!got.ok) throw new Error(`figures.bin: ${got.status}`); const a = new Uint8Array(await got.arrayBuffer()); if (a.length !== ALL * 4 * WORDS) throw new Error('figures.bin hat eine falsche Länge.'); this.data.set(a); for (let n = 1; n < WORDS; n++) { const seen = new Set<number>(); for (let i = n * ALL * 4; i < (n + 1) * ALL * 4; i += 4) seen.add((a[i] >> 2) * 64 + (a[i + 1] >> 2)); this.wide[n] = Math.max(0.3, Math.min(1, seen.size / 1100)); } this.pictures.needsUpdate = true; this.ready = true; })();
   }
-  quality(s: Shared) { const n = SHOWN[s.q.id as keyof typeof SHOWN] ?? ALL; this.cloud.geometry.setDrawRange(0, n); this.u.uSize.value = 0.062 * Math.sqrt(ALL / n); }
+  quality(s: Shared) { const n = SHOWN[s.q.id as keyof typeof SHOWN] ?? ALL; this.cloud.geometry.setDrawRange(0, n); this.u.uSize.value = 0.052 * Math.sqrt(ALL / n); }
 
   /** The next city from Berlin eastwards, for this player only. */
   ask(now: number): { name: string; time: string } {
@@ -113,35 +113,37 @@ export class Hologram {
       if (m.stage === 'gather') { b = [0, CORE]; mix = m.t / 3; earth = 1 - ease(0, 0.7, mix); }
       else if (m.stage === 'count') { b = digit(m.digit); a = m.digit === 10 ? [0, CORE] : digit(m.digit + 1); mix = Math.min(1, (m.t % 1) / 0.42); earth = 0; gain = 1.25 + 0.5 * Math.exp(-(m.t % 1) * 5); out.show = 0.25 + 0.05 * m.t; }
       else if (m.stage === 'burst') { a = digit(1); b = sight(); mix = m.t / BUILD; blow = Math.exp(-m.t * 0.55) * (1 - Math.exp(-m.t * 5)) * 13; earth = 0; gain = 1.2 + 1.6 * Math.exp(-m.t * 2.2); out.show = 1 + Math.exp(-m.t * 1.5); }
-      else if (m.stage === 'sight') { a = b = sight(); earth = 0; gain = 1.2; out.show = 1; }
-      else if (m.stage === 'home') { a = sight(); mix = m.t / HOME; earth = ease(0.5, 1, mix); out.show = 1 - ease(0, 0.8, mix); }
+      else if (m.stage === 'sight') { a = b = sight(); earth = 0; gain = 1.2; out.show = 1 - 0.35 * ease(4, 12, m.t); }
+      else if (m.stage === 'home') { a = sight(); mix = m.t / HOME; earth = ease(0.5, 1, mix); gain = 1.2 - 0.2 * ease(0, 1, mix); out.show = 0.65 * (1 - ease(0, 0.8, mix)); }
     }
     if (still) { gain *= Math.abs(2 * Math.min(1, mix) - 1); if (a !== b) mix = mix < 0.5 ? 0 : 1; blow = 0; out.show *= 0.5; }
-    u.uFrom.value = a[0]; u.uAs.value = a[1]; u.uTo.value = b[0]; u.uBe.value = b[1]; u.uMix.value = Math.max(0, Math.min(1, mix)); u.uBlow.value = blow; u.uEarth.value = earth; u.uTorn.value = broken ? 1 : 0; u.uGain.value = gain * (broken ? flick * 0.8 : 1);
+    u.uFrom.value = a[0]; u.uAs.value = a[1]; u.uTo.value = b[0]; u.uBe.value = b[1]; u.uWide.value = this.wide[a[1] === STANDS ? a[0] : b[0]]; u.uMix.value = Math.max(0, Math.min(1, mix)); u.uBlow.value = blow; u.uEarth.value = earth; u.uTorn.value = broken ? 1 : 0; u.uGain.value = gain * (broken ? flick * 0.8 : 1);
     // the earth turns once in three minutes, eastwards; for whoever asks for a city it turns that one to the front
     const away = Math.atan2(lens.position.z - CLOCK.z, lens.position.x - CLOCK.x), far = Math.hypot(lens.position.x - CLOCK.x, lens.position.z - CLOCK.z), up = Math.atan2(GLOBE.y + CLOCK_Y - lens.position.y, far), pace = (now % 180) / 180 * Math.PI * 2; let goal = pace, tilt = up + 0.3;
     if (this.asked) { const [, lat, lon] = CITIES[this.asked.i]; goal = -(lon * Math.PI) / 180 - away; tilt = up + (lat * Math.PI) / 180 * 0.8; (u.uCity.value as Vector3).copy(at(lat, lon)); }
     const turn = ((goal - this.spin + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; this.spin += this.asked || Math.abs(turn) > 0.05 ? turn * Math.min(1, dt * 2.6) : turn; this.lean += (tilt - this.lean) * Math.min(1, dt * 3); out.spin = this.spin;
     // everything leans towards the camera: around the line that lies across its view
-    const side = new Vector3(Math.sin(away), 0, -Math.cos(away)), over = (k: number) => new Matrix4().makeRotationAxis(side, -k), body = new Matrix4(); u.uGlobe.value.setFromMatrix4(body.multiplyMatrices(over(this.lean), new Matrix4().makeRotationY(this.spin))); u.uStand.value.setFromMatrix4(body.multiplyMatrices(over(up * 0.45), new Matrix4().makeRotationY(still ? 0.6 : now * 0.13 % (Math.PI * 2))));
+    const side = new Vector3(Math.sin(away), 0, -Math.cos(away)), over = (k: number) => new Matrix4().makeRotationAxis(side, k), body = new Matrix4(); u.uGlobe.value.setFromMatrix4(body.multiplyMatrices(over(this.lean), new Matrix4().makeRotationY(this.spin))); u.uStand.value.setFromMatrix4(body.multiplyMatrices(over(up * 0.8), new Matrix4().makeRotationY(Math.PI / 2 - away + (still ? 0.4 : 0.75 * Math.sin((now % 3600) * 0.21)))));
     u.uFace.value.setFromMatrix4(body.makeRotationFromEuler(new Euler(up, Math.PI / 2 - away, 0, 'YXZ')));
-    const [lat, lon] = sun(now); (u.uSun.value as Vector3).copy(at((lat * 180) / Math.PI, (lon * 180) / Math.PI)); u.uPx.value = (lens.projectionMatrix.elements[5] * high) / 2; u.uRoll.value = (now / (still ? 20 : 6)) % ON_BAND; u.uBand.value += ((earth < 0.5 && !broken ? 1 : 0) - u.uBand.value) * Math.min(1, dt * 1.5);
+    const [lat, lon] = sun(now); (u.uSun.value as Vector3).copy(at((lat * 180) / Math.PI, (lon * 180) / Math.PI)); u.uPx.value = (lens.projectionMatrix.elements[5] * high) / 2; u.uRoll.value = (now / (still ? 20 : 6)) % ON_BAND;
+    // where the text has its end stays behind the earth, on whatever side somebody walks around it; four rounds are all of it
+    const behind = (Math.PI / 2 - away) / (Math.PI * 2) + 0.5, round = (((behind - u.uSeam.value + 0.5) % 1) + 1) % 1 - 0.5; u.uSeam.value = (((u.uSeam.value + round) % (ON_BAND / AROUND)) + ON_BAND / AROUND) % (ON_BAND / AROUND); u.uBand.value += ((earth < 0.5 && !broken ? 1 : 0) - u.uBand.value) * Math.min(1, dt * 1.5);
     this.write(now, m, broken); const k = broken ? flick * 0.6 : ease(RISES[0] - 1, RISES[0] + 2, woke), c = earth; out.beam.set(SKY[0] * c + (1 - c) * (hues[0] + hues[3]) * 0.4, SKY[1] * c + (1 - c) * (hues[1] + hues[4]) * 0.4, SKY[2] * c + (1 - c) * (hues[2] + hues[5]) * 0.4).multiplyScalar(k * (0.85 + 0.15 * gain));
   }
 }
 
 const R = GLOBE.r.toFixed(2), DOT_FRAGMENT = 'varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot( p, p ), a = max( 0.0, 1.0 - r ); gl_FragColor = vec4( vC * a * a * 1.35, 1.0 ); }';
 const CLOUD_VERTEX = /* glsl */`
-precision highp sampler2DArray; uniform sampler2DArray uPoints; uniform float uFrom, uTo, uAs, uBe, uMix, uBlow, uPx, uSize; uniform mat3 uStand, uFace; varying vec3 vC; ${GHOST_GLSL}
+precision highp sampler2DArray; uniform sampler2DArray uPoints; uniform float uFrom, uTo, uAs, uBe, uMix, uWide, uBlow, uPx, uSize; uniform mat3 uStand, uFace; varying vec3 vC; ${GHOST_GLSL}
 /** Where the point is in this picture, and its colour there. */
 vec3 place( float layer, float as, out vec3 hue ) {
   vec4 t = texelFetch( uPoints, ivec3( gl_VertexID & ${SIDE - 1}, gl_VertexID >> 7, int( layer + 0.5 ) ), 0 ); vec3 p = ( t.xyz - 0.5 ) * 2.5;
   if ( as < 0.5 ) {
     p = normalize( p ); float day = smoothstep( -0.12, 0.22, dot( p, uSun ) ), town = t.a * t.a; vec3 o = uGlobe * p; vec3 v = normalize( ( viewMatrix * modelMatrix * vec4( o * ${R}, 1.0 ) ).xyz ), n = mat3( viewMatrix ) * mat3( modelMatrix ) * o; float front = 1.0 - smoothstep( -0.18, 0.12, dot( v, n ) );
-    hue = mix( vec3( 0.05, 0.2, 0.5 ) + vec3( 2.6, 1.35, 0.42 ) * town * ( 0.8 + 0.2 * sin( uTime * 3.0 + position.x * 40.0 ) ), vec3( 0.3, 1.05, 1.15 ) + vec3( 0.35, 0.3, 0.2 ) * position.y, day ) * mix( 0.13, 1.0, front ); return o * ${R};
+    hue = mix( vec3( 0.05, 0.2, 0.5 ) + vec3( 2.6, 1.35, 0.42 ) * town * ( 0.8 + 0.2 * sin( uTime * 3.0 + position.x * 40.0 ) ), vec3( 0.14, 0.82, 1.1 ) + vec3( 0.5, 0.35, 0.15 ) * position.y * position.y, day ) * mix( 0.13, 1.0, front ); return o * ${R};
   }
-  if ( as < 1.5 ) { hue = mix( uHueA, uHueB, smoothstep( -0.8, 0.8, p.y + 0.25 * sin( uTime * 0.7 + p.x * 2.0 ) ) ) * ( 0.35 + 0.65 * t.a ) + 0.12; hue *= 1.0 + 1.2 * smoothstep( 0.93, 1.0, sin( p.y * 2.2 - uTime * 1.5 ) ) * ( 1.0 - uStill ); return uStand * p * ${(GLOBE.r * 0.98).toFixed(2)}; }
-  if ( as < 2.5 ) { hue = t.a > 0.7 ? uHueA + 0.25 : mix( uHueB, vec3( 1.0 ), 0.35 ) * 0.5; return uFace * p * ${(GLOBE.r * 0.95).toFixed(2)}; }
+  if ( as < 1.5 ) { hue = mix( uHueA, uHueB, smoothstep( -0.8, 0.8, p.y + 0.25 * sin( uTime * 0.7 + p.x * 2.0 ) ) ) * ( 0.12 + 0.5 * t.a ) * uWide; hue *= 1.0 + 1.2 * smoothstep( 0.93, 1.0, sin( p.y * 2.2 - uTime * 1.5 ) ) * ( 1.0 - uStill ); return uStand * p * ${(GLOBE.r * 0.98).toFixed(2)}; }
+  if ( as < 2.5 ) { hue = t.a > 0.7 ? uHueA * 0.55 + 0.06 : mix( uHueB, vec3( 1.0 ), 0.2 ) * 0.16; return uFace * p * ${(GLOBE.r * 0.95).toFixed(2)}; }
   float a = position.x * 6.28319 + uTime * ( 1.5 + 3.0 * position.z ), y = position.y * 2.0 - 1.0, r = sqrt( max( 0.0, 1.0 - y * y ) ) * ( 0.5 + 0.9 * position.z ); hue = vec3( 0.5, 1.0, 1.4 ); return vec3( cos( a ) * r, y * ( 0.5 + 0.9 * position.z ), sin( a ) * r );
 }
 void main() {
@@ -180,12 +182,12 @@ void main() {
   p = uGlobe * p; vec3 n = mat3( modelViewMatrix ) * p; p *= ${R}; p.xz += tear( p.y ) * 0.7; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); float front = 1.0 - smoothstep( -0.1, 0.25, dot( normalize( mv.xyz ), normalize( n ) ) ), px = size * 2.0 * uPx / max( 1.0, - mv.z ), least = max( 1.6, px );
   gl_Position = light * uEarth > 0.01 ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = min( least, 26.0 ); vC = hue * light * mix( 0.1, 1.0, front ) * uEarth * uGain * min( 1.0, px * px / ( least * least ) + 0.12 );
 }`;
-const BAND_VERTEX = /* glsl */`uniform float uBand; varying vec2 vUv; varying vec3 vN, vV; varying float vAt; ${GHOST_GLSL} void main() { vUv = uv; vAt = atan( position.z, position.x ); float r = mix( 7.3, 8.5, uBand ), y = mix( -4.7, -6.3, uBand ); vec3 p = vec3( position.x * r, y + position.y * mix( 1.42, 1.66, uBand ), position.z * r ); p.y += p.x * 0.05; p.xz += tear( p.y ) * 0.5; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); vV = mv.xyz; vN = normalMatrix * vec3( position.x, 0.0, position.z ); gl_Position = projectionMatrix * mv; }`;
+const BAND_VERTEX = /* glsl */`uniform float uBand, uSeam; varying vec2 vUv; varying vec3 vN, vV; ${GHOST_GLSL} void main() { vUv = uv; float r = mix( 7.3, 8.5, uBand ), y = mix( -4.7, -7.4 - 2.0 * cos( ( uv.x - uSeam + 0.5 ) * 6.28319 ), uBand ); vec3 p = vec3( position.x * r, y + position.y * mix( 1.42, 1.66, uBand ), position.z * r ); p.y += p.x * 0.05; p.xz += tear( p.y ) * 0.5; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); vV = mv.xyz; vN = normalMatrix * vec3( position.x, 0.0, position.z ); gl_Position = projectionMatrix * mv; }`;
 const BAND_FRAGMENT = /* glsl */`
-uniform sampler2D uText; uniform float uRoll; varying vec2 vUv; varying vec3 vN, vV; varying float vAt; ${GHOST_GLSL}
+uniform sampler2D uText; uniform float uRoll, uSeam; varying vec2 vUv; varying vec3 vN, vV; ${GHOST_GLSL}
 void main() {
   // seen from outside it is read from left to right, against the angle; from behind one sees only that there is something
-  bool back = dot( vN, vV ) > 0.0; float x = - vUv.x * -1.0 * ${AROUND}.0 + uRoll, cell = mod( floor( x ), ${ON_BAND}.0 ), row = floor( cell / ${ROW}.0 ); vec2 t = vec2( ( mod( cell, ${ROW}.0 ) + fract( x ) ) / ${ROW}.0, 1.0 - ( row + 1.0 - vUv.y ) / ${ROWS}.0 ), dx = dFdx( vUv ) * vec2( ${(AROUND / ROW).toFixed(1)}, ${(1 / ROWS).toFixed(3)} ), dy = dFdy( vUv ) * vec2( ${(AROUND / ROW).toFixed(1)}, ${(1 / ROWS).toFixed(3)} );
+  bool back = dot( vN, vV ) > 0.0; float x = ( vUv.x + ceil( uSeam - vUv.x ) ) * ${AROUND}.0 + uRoll, cell = mod( floor( x ), ${ON_BAND}.0 ), row = floor( cell / ${ROW}.0 ); vec2 t = vec2( ( mod( cell, ${ROW}.0 ) + fract( x ) ) / ${ROW}.0, 1.0 - ( row + 1.0 - vUv.y ) / ${ROWS}.0 ), dx = dFdx( vUv ) * vec2( ${(AROUND / ROW).toFixed(1)}, ${(1 / ROWS).toFixed(3)} ), dy = dFdy( vUv ) * vec2( ${(AROUND / ROW).toFixed(1)}, ${(1 / ROWS).toFixed(3)} );
   vec3 ink = textureGrad( uText, t, dx, dy ).rgb; ink *= ink; float line = 1.0 - smoothstep( 0.0, 0.04, vUv.y ) + smoothstep( 0.96, 1.0, vUv.y ), scan = 0.85 + 0.15 * sin( vUv.y * 60.0 );
   gl_FragColor = vec4( ( ink * 1.75 * scan + vec3( 0.12, 0.65, 1.0 ) * ( line * 0.8 + 0.028 ) ) * ( back ? 0.09 : 1.0 ) * min( 1.0, uGain ), 1.0 );
 }`;

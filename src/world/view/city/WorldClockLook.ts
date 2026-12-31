@@ -61,7 +61,7 @@ export const metalAndEnamel = (d: Disposer, s: Shared, own: Record<string, { val
       vec3 r = reflect( - v, n ), c; float edge = pow( max( 0.0, 1.0 - max( 0.0, dot( n, v ) ) ), 5.0 );
       if ( kind == 0 ) {
         // brushed aluminium with the map of the world etched into it; the names are cut through, and behind them there is light
-        vec3 metal = vec3( 0.5, 0.51, 0.52 ) * ( 0.86 + 0.18 * texture( uFine, vec3( m.x / 3.1, m.y / 0.05, 0.0 ) ).r + 0.12 * ( big.g - 0.5 ) ); float gloss = 0.7, cut = 0.0; vec3 inside = vec3( 0.0 );
+        vec3 metal = vec3( 0.4, 0.41, 0.42 ) * ( 0.9 + 0.1 * texture( uFine, vec3( m.x / 1.3, m.y / 0.31, 0.0 ) ).b + 0.3 * ( big.g - 0.5 ) ) * ( 0.88 + 0.24 * vKind.g ); float gloss = 0.95, cut = 0.0; vec3 inside = vec3( 0.0 );
         if ( vKind.a > 0.5 ) {
           vec3 right = normalize( vec3( n.z, 0.0, - n.x ) ); vec2 t = texture2D( uNames, vPic ).rg, way = vec2( dot( v, right ), v.y ) / max( 0.25, dot( v, n ) ), deep = vec2( - way.x / ( 12.0 * 0.8163 ), way.y / 4.0 );
           float land = smoothstep( 0.4, 0.6, t.g + ( small.b - 0.5 ) * 0.25 ); metal *= mix( 1.0, 0.52, land ); gloss *= mix( 1.0, 0.45, land ); cut = smoothstep( 0.35, 0.65, t.r );
@@ -71,11 +71,11 @@ export const metalAndEnamel = (d: Disposer, s: Shared, own: Record<string, { val
           float through = 1.0;
           #endif
           // the lamps stand near the gap, so whatever is close to it shines most
-          float near = exp( - abs( high - ${f((DRUM.gap + DRUM.band) / 2)} ) * 0.75 ), spots = 0.72 + 0.5 * texture( uFine, vec3( ( vPic + deep * 0.3 ) * vec2( 5.0, 1.4 ), 0.0 ) ).r; vec3 lit = ( vec3( 1.25, 1.12, 0.86 ) * gapAt( field ) * 0.95 + wave * 1.7 ) * near * spots; inside = mix( metal * lit * 0.55, lit + 0.012, through );
+          float near = exp( - abs( high - ${f((DRUM.gap + DRUM.band) / 2)} ) * 0.75 ), spots = 0.72 + 0.5 * texture( uFine, vec3( ( vPic + deep * 0.3 ) * vec2( 5.0, 1.4 ), 0.0 ) ).r; vec3 lit = ( vec3( 1.7, 1.42, 0.92 ) * gapAt( field ) * 1.15 + wave * 1.9 ) * near * spots; inside = mix( metal * lit * 0.55, lit + 0.012, through );
         }
         // the light in the gap also creeps over the edge
         float creep = exp( - abs( high - ( high > ${f(DRUM.band - 0.05)} ? ${f(DRUM.band)} : ${f(DRUM.gap)} ) ) * 7.0 );
-        c = metal * ( night * 1.15 + ( gap + low ) * 1.1 + ( vec3( 1.0, 0.95, 0.82 ) * gapAt( field ) * 0.16 + wave * 0.3 ) * creep + wave * 0.05 + uBeam * 0.05 * max( 0.0, high - 3.0 ) / 2.6 ) + mirrored( r, 3.5 ) * metal * gloss * ( 0.4 + 0.9 * edge ) * ( 0.3 + 0.7 * open );
+        c = metal * ( night * 1.15 + ( gap + low ) * 1.1 + ( vec3( 1.0, 0.95, 0.82 ) * gapAt( field ) * 0.16 + wave * 0.3 ) * creep + wave * 0.05 + uBeam * 0.03 * max( 0.0, high - 3.0 ) / 2.6 ) + mirrored( r, 3.5 ) * metal * gloss * ( 0.4 + 0.9 * edge ) * ( 0.3 + 0.7 * open );
         c = mix( c, inside, cut );
       } else if ( kind == 3 ) {
         vec3 paint = enamel( vKind.a * 25.0 ) * ( 0.62 + 0.75 * big.r ); float rust = smoothstep( 0.66, 0.86, small.g * 0.7 + 0.3 * big.b ); paint = mix( paint, vec3( 0.09, 0.05, 0.035 ) + paint * 0.25, rust ); paint = mix( paint, vec3( 0.62, 0.55, 0.45 ), smoothstep( 0.93, 0.99, small.a ) * 0.5 );
@@ -157,7 +157,7 @@ export const beams = (d: Disposer, s: Shared, own: Record<string, { value: unkno
     varying float vOf; varying vec2 vUv; varying vec3 vSide, vV; varying float vFar; uniform float uGain; ${LAMPS_GLSL}
     void main() {
       float f = abs( dot( normalize( vSide ), normalize( vV ) ) ), dust = 0.65 + 0.7 * texture( uFine, vec3( vUv * vec2( 0.8, 2.2 ) + vec2( vOf * 0.37, - uTime * 0.045 ), 0.0 ) ).r; vec3 c;
-      if ( vOf < ${BEAMS}.0 - 0.5 ) { float k = mod( vOf, 3.0 ); c = ( k < 1.0 ? uHueA : k < 2.0 ? uHueB : ( uHueA + uHueB ) * 0.5 ) * uShow * pow( max( 0.0, f ), 1.8 ) * pow( max( 0.0, 1.0 - vUv.y ), 1.6 ) * 0.85; }
+      if ( vOf < ${BEAMS}.0 - 0.5 ) { float k = mod( vOf, 3.0 ); c = ( k < 1.0 ? uHueA : k < 2.0 ? uHueB : ( uHueA + uHueB ) * 0.5 ) * uShow * pow( max( 0.0, f ), 1.8 ) * pow( max( 0.0, 1.0 - vUv.y ), 1.6 ) * 0.42; }
       else { float ribs = 0.55 + 0.45 * smoothstep( 0.3, 1.0, sin( vUv.x * 150.796 + uTime * 0.5 ) * sin( vUv.x * 87.9646 - uTime * 0.37 ) ); c = uBeam * f * ( 0.1 + 0.32 * exp( - vUv.y * 5.0 ) ) * ribs * ( 1.0 - smoothstep( 0.55, 1.0, vUv.y ) ); }
       gl_FragColor = vec4( c * dust * smoothstep( 1.5, 7.0, vFar ), 1.0 );
     }`,
