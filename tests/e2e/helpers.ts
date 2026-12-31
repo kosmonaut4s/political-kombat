@@ -125,6 +125,7 @@ export async function finishAtOnce(page: Page, who: 0 | 1) {
 /** The part of the open world that is reachable with ?debug in the address. */
 export interface World {
   mover: { x: number; y: number; z: number; vx: number; vz: number; heading: number; grounded: boolean };
+  trace: { reset(): void };
   camera: { perspective: string; yaw: number; body: boolean; lens: { near: number; position: { x: number; y: number; z: number } } };
   ground: { clear(x: number, y: number, z: number, r: number): boolean; height(x: number, z: number): number | null };
   chunks: { count: number };
@@ -142,7 +143,7 @@ export const world = (page: Page) => page.evaluate(() => {
 });
 export const put = (page: Page, x: number, z: number, yaw: number) => page.evaluate(([x, z, yaw]) => {
   const w = (window as unknown as Win).__world!;
-  Object.assign(w.mover, { x, y: w.ground.height(x, z), z, vx: 0, vy: 0, vz: 0, heading: yaw, grounded: true }); w.camera.yaw = yaw;
+  Object.assign(w.mover, { x, y: w.ground.height(x, z), z, vx: 0, vy: 0, vz: 0, heading: yaw, grounded: true }); w.camera.yaw = yaw; w.trace.reset(); // as in jumpTo: no picture from the way there
 }, [x, z, yaw] as const);
 export const worldLive = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
 export const streetLive = (page: Page) => expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
