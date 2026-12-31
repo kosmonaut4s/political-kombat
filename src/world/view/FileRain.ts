@@ -136,9 +136,9 @@ export class FileRain {
     const s = near < 0 ? null : sheetAt(this.show, near, this.t); if (s) this.taken.set(near, { age: 0, from: { x: s.x, y: this.floor(near, s.to.x, s.to.z) + s.y, z: s.z }, to });
   }
   /** Where the stamp comes down: on the round, near whoever has caught the last file, but not on them. */
-  aim({ x, z }: { x: number; z: number }) {
+  aim({ x, z }: { x: number; z: number }): { x: number; z: number } {
     const { way } = this.show.place; let best = 0, least = Infinity; for (let i = 0; i < way.length; i += 2) { const d = Math.abs(Math.hypot(way[i] - x, way[i + 1] - z) - 10); if (d < least) { least = d; best = i; } }
-    const px = way[best], pz = way[best + 1]; this.target = { x: px, y: this.ground.height(px, pz) ?? 0, z: pz, yaw: Math.atan2(x - px, z - pz) };
+    const px = way[best], pz = way[best + 1]; this.target = { x: px, y: this.ground.height(px, pz) ?? 0, z: pz, yaw: Math.atan2(x - px, z - pz) }; return this.target;
   }
 
   /** `t`: seconds since it has begun; `won`: when there were enough, or null; `last`: the seconds that it lasts. */

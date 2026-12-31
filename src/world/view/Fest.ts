@@ -67,7 +67,7 @@ export class Fest implements Extra {
     if (m.won !== undefined && m.by !== undefined) this.over(m.paid);
   }
 
-  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { this.rain.view.aim(this.winner?.() ?? this.me()); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
+  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { const to = this.rain.view.aim(this.winner?.() ?? this.me()); this.clear(to.x, to.z, 9); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
   /** Heard the less the further away it is. */
   private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at ?? this.rain?.view.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / (this.rain ? 2.5 * HEARD : HEARD)) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
   private winner: Coin['to'] = null;
