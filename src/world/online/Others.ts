@@ -97,7 +97,7 @@ export class Others implements Extra {
   private self = 0; private street = 0; private beasts = 0;
   /** The time of the server in milliseconds, whenever it is heard; null without one. */
   onTime: ((now: number | null) => void) | null = null;
-  /** the time of the city, by which the trains go */
+  /** the time of the city at which the trains are drawn */
   day: () => number = () => 0;
   /** How far the districts are, when one joins and whenever that changes. */
   onRevival: ((all: Told[]) => void) | null = null;

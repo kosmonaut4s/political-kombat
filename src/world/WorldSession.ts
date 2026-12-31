@@ -728,7 +728,7 @@ export class WorldSession {
     if (sits && on) { hold(sits, on.kind, on.b); during(sits, on.climb ?? null); } else if (sits && mate) { hold(sits, mate.host.kind, null); during(sits, mate.climb); Object.assign(mate.host, { door: sits.door, within: camera.perspective === 'first' }); }
     const body = car ?? lies; this.pose = on && body && takesGuests(on.kind) ? { kind: on.kind, x, y: shown, z, yaw: heading, speed, b: on.b, lies: body, out: !!on.climb?.out } : null;
     if (camera.up) this.survey(dt, x, z, heading);
-    const { rider } = this.under, when = this.under.on ? rider.shown(alpha, this.day) : this.day; if (this.under.on) camera.turn(rider.settle(when, m, this.under.ground), 0);
+    const { rider } = this.under, when = this.under.on ? rider.shown(alpha, this.day) : this.day; this.under.when = when; if (this.under.on) camera.turn(rider.settle(when, m, this.under.ground), 0);
     camera.update(dt, x, y + lift, z, shown + lift, walker.view.eye, speed, flies ? this.wide : afloat ? this.bed : ground, sits && frame ? EYE.copy(sits.sat.eye).applyMatrix4(frame) : null);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
     if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);

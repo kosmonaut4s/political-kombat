@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { serve } from './economy.kit';
 import { open, SLOW, worldLive } from './helpers';
 
-interface World { day: number; time: number; trace: { reset(): void }; move(down: boolean): void; extras: { all?: Map<number, { walker: { view: { group: { position: { x: number; z: number } } } } | null }> }[]; mover: { x: number; y: number; z: number; heading: number }; camera: { yaw: number }; under: { on: boolean; light: number; load(): Promise<void>; rider: { aboard: { line: string; car: number } | null } }; jumpTo(x: number, z: number, h: number): Promise<boolean> }
+interface World { walker: { view: { group: { position: { x: number; z: number } } } }; day: number; time: number; trace: { reset(): void }; move(down: boolean): void; extras: { all?: Map<number, { walker: { view: { group: { position: { x: number; z: number } } } } | null }> }[]; mover: { x: number; y: number; z: number; heading: number }; camera: { yaw: number }; under: { on: boolean; light: number; load(): Promise<void>; rider: { aboard: { line: string; car: number } | null } }; jumpTo(x: number, z: number, h: number): Promise<boolean> }
 const me = (page: Page) => page.evaluate(() => { const { mover: { y }, under } = (window as unknown as { __world: World }).__world; return { y, on: under.on }; });
 
 test('the stairs of a station lead from the street down to the platform and up again', async ({ page }) => {
@@ -49,9 +49,9 @@ test('two in the same car see each other stand still in it while it goes', async
     await Promise.all(pages.map((p, i) => put(p, inCar(0.2, 1 + i * 2), inCar(0.2, 6)))); for (const p of pages) await expect.poll(() => aboard(p), { timeout: 5000 * SLOW }).not.toBeNull();
     await expect(page.getByTestId('world-rail')).toContainText('Nächster Halt', { timeout: 60_000 * SLOW });
     for (let n = 0; n < 8; n++) for (const p of pages) {
-      const far = await p.evaluate(() => { const { __world: w } = window as unknown as { __world: World }, all = w.extras.find((e) => e.all instanceof Map && [...e.all.values()].some((o) => o.walker))?.all, o = all && [...all.values()][0].walker!.view.group.position; return o ? Math.hypot(o.x - w.mover.x, o.z - w.mover.z) : -1; });
-      // at this speed a fifth of a second would be three metres; between two pictures of a slow machine the own place is a step ahead
-      expect(far).toBeGreaterThan(1.2); expect(far).toBeLessThan(2.8); await p.waitForTimeout(250);
+      const far = await p.evaluate(() => { const { __world: w } = window as unknown as { __world: World }, all = w.extras.find((e) => e.all instanceof Map && [...e.all.values()].some((o) => o.walker))?.all, o = all && [...all.values()][0].walker!.view.group.position, own = w.walker.view.group.position; return o ? Math.hypot(o.x - own.x, o.z - own.z) : -1; });
+      // at this speed a twentieth of a second would be a metre
+      expect(far).toBeGreaterThan(1.7); expect(far).toBeLessThan(2.3); await p.waitForTimeout(250);
     }
   } finally { await other.close(); await kit.close(); }
 });

@@ -17,6 +17,8 @@ export class Below {
   view: UnderView | null = null;
   on = false;
   readonly rider = new Rider();
+  /** the time of the city that the picture shows the trains at */
+  when = 0;
   readonly sound = new UnderSound();
   /** a train hoots at the player, who stands on its rails */
   onHorn: (() => void) | null = null;
