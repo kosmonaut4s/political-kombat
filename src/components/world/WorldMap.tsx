@@ -125,6 +125,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       const { w, h } = titles[i], up = isUp(p, zoom);
       return [{ x: p.x, z: p.z, left: 21, right: 21, up: 21, down: 21 }, { x: p.x, z: p.z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }];
     })], zoom);
+    m.rails = signs.some(({ mark }) => mark.layer === 'stations') ? () => world.time : null;
     m.dress(signs.map(({ mark: { x, z, title }, lock }) => ({ x, z, title, lock })), named, (zoom) => blocksOf(who, lay(zoom), zoom));
     let laid = 0;
     m.onMove = () => {
