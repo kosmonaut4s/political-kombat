@@ -16,7 +16,8 @@ test('the story of the light: the lantern tells who it was, the next chapter beg
   const errors = await open(page, {}, BERLIN), tale = page.getByTestId('tale'), use = page.getByTestId('world-use'), card = page.getByTestId('tale-card'); await worldLive(page);
   await expect(tale).toHaveAttribute('data-chapter', '0'); await expect(tale).toContainText(/Triff die Gaslaterne/i);
   await before(page, -205.5, 834, 0.6, 1.9); await expect(use).toContainText(/Mit der Laterne reden/i, { timeout: 40_000 * SLOW }); await page.keyboard.press('KeyE');
-  await page.getByTestId('scene-skip').click({ timeout: 40_000 * SLOW });
+  // a browser without a graphics card is shown no film: there the lantern talks at once
+  const skip = page.getByTestId('scene-skip'); await expect(skip.or(card)).toBeVisible({ timeout: 40_000 * SLOW }); if (await skip.isVisible()) await skip.click();
   await expect(card).toBeVisible({ timeout: 30_000 * SLOW }); await expect(card).toContainText(/Laterne Nummer 1826/i); expect(await saved(page)).toBe(0);
   for (const said of [/Baujahr/, /brenne mit Gas/, /auf zwei Federn/, /ich leuchte/]) { await expect(page.getByTestId('tale-text')).toHaveText(said); await page.keyboard.press('Enter'); }
   await expect(card).toBeHidden(); await expect(tale).toHaveAttribute('data-chapter', '1'); await expect(tale).toContainText(/Folge den leuchtenden Spuren/i); expect(await saved(page)).toBe(1);
