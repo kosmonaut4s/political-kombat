@@ -205,7 +205,7 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
   const solid = d.add(new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25, side: DoubleSide })), shade = d.add(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
   const place = (sh: WebGLProgramParametersWithUniforms) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAt, aBy; attribute vec3 aSteer;\nvec3 turned( vec3 v ) { float c = cos( aAt.w ), s = sin( aAt.w ); return vec3( v.x * c + v.z * s, v.y, v.z * c - v.x * s ); }')
-      .replace('#include <begin_vertex>', /* what can be steered turns with the bars */ 'vec3 transformed = position; if ( aSteer.x > 0.0 ) { float a = ( 1.0 - aBy.y ) * 0.42 * aSteer.x, c = cos( a ), s = sin( a ), z = position.z - aSteer.y; transformed = vec3( position.x * c + z * s, position.y, aSteer.y + z * c - position.x * s ); } transformed = turned( transformed ) + aAt.xyz;');
+      .replace('#include <begin_vertex>', /* what can be steered turns with the bars */ 'vec3 held = position, transformed; /* a brake lever: its outer end comes towards the fingers */ if ( aSteer.z > 9.0 ) held.z -= 0.16 * floor( aBy.w / 10.0 ) / 20.0 * max( 0.0, abs( held.x ) - mod( aSteer.z, 10.0 ) ); transformed = held; if ( aSteer.x > 0.0 ) { float a = ( 1.0 - aBy.y ) * 0.42 * aSteer.x, c = cos( a ), s = sin( a ), z = held.z - aSteer.y; transformed = vec3( held.x * c + z * s, held.y, aSteer.y + z * c - held.x * s ); } transformed = turned( transformed ) + aAt.xyz;');
   };
   shade.onBeforeCompile = place; shade.customProgramCacheKey = () => 'props-shade';
   const tPoster = { value: posters(d, s.q.texture) }, tBoard = { value: s.q.density > 0.5 ? boards(d, s.q.texture) : null };
@@ -213,7 +213,7 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
   solid.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { ...s.around, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uStill, tPoster, tBoard }); place(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; flat varying vec2 vRoot;')
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z; vRoot = aAt.xz;');
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z > 9.0 ? floor( aSteer.z / 10.0 ) : aSteer.z; vRoot = aAt.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; flat varying vec2 vRoot; uniform sampler2D tPoster, tBoard; uniform float uTime, uStill;
       ${GLOW_GLSL} ${SIGNAL_GLSL} ${WEAR_GLSL} ${AROUND_GLSL} ${LIFE_GLSL}`).replace('#include <emissivemap_fragment>', /* glsl */`
@@ -261,7 +261,7 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
         else if ( k == 20.0 ) { float r = length( vFace - 0.5 ) * 2.0; light = vec3( 1.25, 0.36, 0.045 ) * ( 0.06 + 0.94 * exp( - r * r * 3.2 ) ) * ( 0.6 + 0.22 * sin( uTime * 1.3 + vOwn.w * 40.0 ) + 0.1 * sin( uTime * 3.7 + vOwn.w * 17.0 ) ); }
         // the rim of a wheel: arcs of light that roll with it
         // the instruments of what is ridden: ten bars for its speed, which comes as 2 to 3, and a line that says that it is on
-        else if ( k == 22.0 ) { vec3 own = vHue < 1.5 ? vec3( 0.05, 1.3, 1.7 ) : vec3( 1.7, 0.12, 0.8 ); float on = step( 1.5, vOwn.w ), b = vFace.x * 10.0, f = abs( fract( b ) - 0.5 ), full = step( floor( b ) + 0.5, ( vOwn.w - 2.0 ) * 10.0 ) * on, tall = 0.3 + 0.045 * floor( b );
+        else if ( k == 22.0 ) { vec3 own = vHue < 1.5 ? vec3( 0.05, 1.3, 1.7 ) : vec3( 1.7, 0.12, 0.8 ); float on = step( 1.5, vOwn.w ), b = vFace.x * 10.0, f = abs( fract( b ) - 0.5 ), full = step( floor( b ) + 0.5, ( mod( vOwn.w, 10.0 ) - 2.0 ) * 10.0 ) * on, tall = 0.3 + 0.045 * floor( b );
           light = own * ( 0.05 + ( 1.0 - step( 0.36, f ) ) * step( 0.2, vFace.y ) * step( vFace.y, 0.2 + tall ) * ( 0.14 + 1.3 * full ) + on * step( vFace.y, 0.1 ) * step( 0.04, vFace.y ) * 0.8 ); if ( full > 0.5 && b > 8.0 ) light = light.zyx * vec3( 1.6, 0.5, 0.3 ); }
         else if ( k == 21.0 ) { float a = fract( vFace.x * 5.0 - vOwn.x * 0.7958 ); light = ( vHue < 1.5 ? vec3( 0.03, 0.9, 1.25 ) : vec3( 1.25, 0.05, 0.56 ) ) * ( 0.3 + 1.5 * smoothstep( 0.0, 0.12, a ) * ( 1.0 - smoothstep( 0.55, 0.7, a ) ) ) * ( 1.0 - calm ); }
         totalEmissiveRadiance += light * ( vHue > 0.5 ? 1.0 : woken( lifeAt( vRoot ).r, luckAt( vRoot ) ) );
