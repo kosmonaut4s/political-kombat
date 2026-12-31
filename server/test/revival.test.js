@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, HOUR, start } from './economy.kit.js';
+import { DAY, start } from './economy.kit.js';
 import { CATS, DAY as MOST, DISTRICTS, FULL, Revival } from '../src/revival.js';
 import { EGGS } from '../src/catalog.js';
 
