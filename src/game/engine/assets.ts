@@ -106,7 +106,13 @@ export async function readSheet(url: string, flipY = true, size = 1): Promise<Te
   DefaultLoadingManager.itemStart(url);
   try {
     const file = await readFile(url), as: ImageBitmapOptions = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-    const t = new Texture(await createImageBitmap(file, size < 1 ? { ...as, resizeWidth: Math.round(widthOf(new Uint8Array(await file.slice(0, 32).arrayBuffer())) * size), resizeQuality: 'high' } : as)); t.flipY = false; t.needsUpdate = true; return t;
+    const map = await createImageBitmap(file, size < 1 ? { ...as, resizeWidth: Math.round(widthOf(new Uint8Array(await file.slice(0, 32).arrayBuffer())) * size), resizeQuality: 'high' } : as), t = new Texture<ImageBitmap | HTMLImageElement>(map); t.flipY = false; t.needsUpdate = true;
+    // unpacked they are 350 MB: once the chip has it, only the file stays, for the case that the chip loses it
+    t.onUpdate = () => {
+      t.onUpdate = null; const packed = new Image(), at = URL.createObjectURL(file); packed.onerror = () => URL.revokeObjectURL(at);
+      packed.onload = () => { URL.revokeObjectURL(at); map.close(); t.image = packed; t.flipY = flipY; }; packed.src = at;
+    };
+    return t;
   } finally { DefaultLoadingManager.itemEnd(url); }
 }
 
