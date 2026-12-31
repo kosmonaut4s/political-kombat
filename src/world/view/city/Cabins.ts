@@ -3,9 +3,11 @@ import type { Disposer } from '@/game/arenas/kit';
 import { CABINS, frameOf, HATCHES, postOf, TRAM_DOOR, wheelTurn } from '../../play/cabin';
 import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
 import { CARS, type Driven } from '../../play/seat';
-import { room } from './CabinShape';
+import { DRIVES } from '../../play/drive';
+import { box, put as place, room, TRIM } from './CabinShape';
 import { PART } from './CarsShape';
 import { fog } from './PropsTrees';
+import { GLASS, hangs } from './RearView';
 import { GLOW_GLSL, type Shared } from './shared';
 
 /** Where a car is made of glass. Its model is one skin with a picture on it, so the picture has to say it; the paint of the cars asks in the same way. `t` is the picture, `p` the place in the car, `a` its room. */
@@ -70,7 +72,7 @@ export const skinLook = (s: Shared, body: Texture, glass: boolean, hull = false)
 });
 
 /** One room with everything in it that moves. */
-interface Cabin { root: Group; kind: number; seat: Mesh; back: Mesh; wheel: Mesh; skin: Mesh; panes: Mesh; /** turns around the hinge, and what is seen of the skin on it while it does */ door: Group; leaf: Mesh; /** the same on the right, in a mirror; null where nobody sits */ gate: Group | null; board: Board; used: boolean }
+interface Cabin { root: Group; kind: number; seat: Mesh; back: Mesh; wheel: Mesh; skin: Mesh; panes: Mesh; /** turns around the hinge, and what is seen of the skin on it while it does */ door: Group; leaf: Mesh; /** the same on the right, in a mirror; null where nobody sits */ gate: Group | null; board: Board; /** the glass of the mirror under the roof */ glass: Mesh; used: boolean }
 /** The instruments: speed, gear, how high it turns and what is left of the turbo. Drawn again only when one of the numbers is another. */
 export class Board {
   private readonly c = Object.assign(document.createElement('canvas'), { width: 290, height: 100 }); private said = ''; readonly picture = new CanvasTexture(this.c);
@@ -91,9 +93,10 @@ export class Board {
 export class Cabins {
   readonly root = new Group();
   private readonly all: Cabin[] = []; private readonly stuff: MeshStandardMaterial; private readonly rooms = new Map<number, ReturnType<typeof room>>(); private readonly plane = new PlaneGeometry(1, 1);
+  private readonly frame = place(box(GLASS.wide + 0.02, GLASS.high + 0.02, 0.022, 0.01), TRIM, [0, 0, 0]); private readonly rod = place(box(0.02, 1, 0.012, 0.004), TRIM, [0, 0, 0]); private readonly dull = new MeshBasicMaterial({ color: 0x0a0d16 });
   private skins: { inner: ShaderMaterial; panes: ShaderMaterial } | null = null;
   constructor(private readonly s: Shared, private readonly d: Disposer) {
-    this.stuff = d.add(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12 })); d.add(this.plane);
+    this.stuff = d.add(new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12 })); d.add(this.plane); d.add(this.frame); d.add(this.rod); d.add(this.dull);
     // what is brighter than white shines by itself
     this.stuff.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = min( diffuseColor.rgb, vec3( 0.6 ) );').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += max( vec3( 0.0 ), vColor.rgb - 1.0 ) * 1.1 + vColor.rgb * step( 1.0, max( vColor.g, vColor.b ) ) * 0.35;'); };
   }
@@ -104,7 +107,9 @@ export class Cabins {
     const post = postOf(CARS[kind])!, r = this.rooms.get(kind) ?? room(kind, shape, post); if (!this.rooms.has(kind)) { this.rooms.set(kind, r); for (const g of [r.still, r.door, r.seat, r.back, r.wheel]) this.d.add(g); }
     const root = new Group(), mesh = (g: BufferGeometry) => { const m = new Mesh(g, this.stuff); root.add(m); return m; }, board = new Board(), [x, y, z, w, h, tilt] = r.screen;
     const inner = this.skins!.inner.clone(), panes = this.skins!.panes.clone(), leaf = this.skins!.inner.clone(), at = DOORS[kind]; for (const m of [inner, panes, leaf]) { const [front, back, floor, roof, half] = CABINS[kind]; m.uniforms.uRoom.value = new Vector4(front, back, floor, roof); m.uniforms.uBelt.value.set(Math.min(roof - 0.45, post.wheel[1] + 0.06) + 0.02, roof - 0.12, post.hip[2] - 0.16, post.wheel[2] + 0.3); m.uniforms.uSide.value = half * 0.55; m.uniforms.uDoor.value.set(at[0], at[1], at[2], at[3]); m.uniforms.uHalf.value = at[4]; m.uniforms.uAjar.value = new Vector2(m === leaf ? -1 : 0, 0); Object.assign(m.uniforms, { ...this.s.around, uGlow: this.s.uniforms.uGlow, uHaze: this.s.uniforms.uHaze, uBody: this.skins!.inner.uniforms.uBody }); this.d.add(m); }
-    mesh(r.still); const cabin: Cabin = { root, kind, seat: mesh(r.seat), back: mesh(r.back), wheel: mesh(r.wheel), skin: new Mesh(shape, inner), panes: new Mesh(shape, panes), door: new Group(), leaf: new Mesh(shape, leaf), gate: null, board, used: false };
+    mesh(r.still); const cabin: Cabin = { root, kind, seat: mesh(r.seat), back: mesh(r.back), wheel: mesh(r.wheel), skin: new Mesh(shape, inner), panes: new Mesh(shape, panes), door: new Group(), leaf: new Mesh(shape, leaf), gate: null, board, glass: new Mesh(this.plane, this.dull), used: false };
+    // the mirror: a frame, the glass before it and what it hangs from
+    const { at: spot, turn, stem } = hangs(CABINS[kind][3], post.hip), hung = new Group(), rod = new Mesh(this.rod, this.stuff); rod.position.set(0, stem / 2, -0.014); rod.scale.y = stem; hung.position.set(...spot); hung.rotation.y = turn; hung.add(new Mesh(this.frame, this.stuff), rod, cabin.glass); cabin.glass.position.z = 0.0125; cabin.glass.scale.set(GLASS.wide, GLASS.high, 1); root.add(hung);
     const { door } = cabin; door.position.set(at[4] + 0.06, at[2] + (at[3] - at[2]) * 0.55, at[1]); for (const m of [new Mesh(r.door, this.stuff), cabin.leaf]) { m.position.copy(door.position).negate(); door.add(m); } root.add(door);
     // where nobody can sit the right side belongs to what stands still
     if (CABINS[kind][7]) { cabin.gate = door.clone(); const mirror = new Group(); mirror.scale.x = -1; mirror.add(cabin.gate); root.add(mirror); }
@@ -117,6 +122,7 @@ export class Cabins {
     const h = o.held; if (!h || !shape || !this.skins) return false;
     const c = this.made(kind, shape), { post } = h; c.used = true; frameOf(o, c.root.matrix); c.root.matrixWorldNeedsUpdate = true; const doors = [h.door, o.gate ?? 0], ajar = doors.map((d) => (d > 0.005 ? 1 : 0)); for (const [i, g] of [c.door, c.gate].entries()) if (g) { g.children[1].visible = !!ajar[i]; g.rotation.set(kind === WING ? doors[i] * OPENS : 0, kind === WING ? 0 : -doors[i] * OPENS, 0); } for (const m of [c.skin, c.panes, c.leaf]) { const { uniforms: u } = m.material as ShaderMaterial; u.uNeon.value.set(neon[at], neon[at + 1], neon[at + 2]); u.uWithin.value = o.within ? 1 : 0; if (m !== c.leaf) u.uAjar.value.set(ajar[0], ajar[1]); }
     c.seat.position.copy(h.sat.hip); c.back.position.copy(h.sat.hip); c.back.rotation.x = (-h.sat.back * Math.PI) / 180; c.wheel.position.set(post.wheel[0], post.wheel[1], post.wheel[2] - h.sat.pull); wheelTurn(post, h.wheel, c.wheel.quaternion);
+    const { rear } = this.s, own = !!o.within && !!rear; /* a black board before the eyes helps nobody */ c.glass.parent!.visible = !!rear; c.glass.material = own ? rear.look : this.dull; if (own) rear.aim(c.root.matrix, DRIVES[o.kind].long + 0.6, CABINS[kind][3] - 0.25);
     c.board.tell(o.b?.speed ?? 0, o.gear ?? 1, o.revs ?? Math.min(1, Math.abs(o.b?.speed ?? 0) / 30), o.turn); return true;
   }
   end() { for (const c of this.all) c.root.visible = c.used; }

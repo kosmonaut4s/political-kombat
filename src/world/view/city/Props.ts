@@ -159,7 +159,7 @@ export class Props implements Layer {
     const { own, last } = this;
     own.lens = lens; own.uAt.value.x = x; own.uAt.value.y = z;
     if (!(Math.hypot(x - last.x, z - last.z) < STEP)) { last.x = x; last.z = z; const all = this.lists; for (const n of this.near) n.pick(all, x, z); }
-    const look = lookOf(lens, x, z);
+    const look = lookOf(lens, x, z); if (this.s.rear?.on) look.cos = -2;
     for (const n of this.near) n.show(look);
   }
   hidden() { return this.unseen; }
