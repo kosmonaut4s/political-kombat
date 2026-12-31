@@ -1,7 +1,8 @@
-import { Color, MeshStandardMaterial, type Texture } from 'three';
+import { Color, MeshStandardMaterial, type Texture, Vector4 } from 'three';
 import type { StationId } from '../under/net';
 import { RAILS } from '../under/area';
-import { PART } from './UnderShape';
+import { beams } from './UnderTrains';
+import { PART, SIGN } from './UnderShape';
 
 /** How a station looks: its tiles, its light, and what its ceiling shows. 0: beams of light, 1: a sky full of stars, 2: a net of neon. */
 export interface Look { tile: string; glow: string; sky: 0 | 1 | 2 }
@@ -17,15 +18,22 @@ export const tunnelLook = (colour: string): Look => ({ tile: '#5d6068', glow: co
 
 const is = (p: number) => `abs( vPart - ${p}.0 ) < 0.5`;
 /** One look for everything below the city. All light comes from lamps whose places are known, so the shader works out by itself what they do to walls and floors. */
-export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture): MeshStandardMaterial {
+export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture, /** for both directions the seconds until the next train is there, or below 0 while it stands there; and the numbers of the stations they go to */ due = { value: new Vector4() }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
   m.defines = { ...m.defines, SKY: sky, LIFT: tube ? '0.3' : sky === 1 ? '0.12' : '0.38', ...(tube && { TUBE: 1 }) };
   m.customProgramCacheKey = () => `under ${sky} ${tube}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs } });
+    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs }, uBeams: { value: beams }, uDue: due });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = aPart; vAt = uv; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns;
+varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns; struct Beam { vec3 at; vec3 to; float power; }; uniform Beam uBeams[ 3 ]; uniform vec4 uDue;
+/** One of the seven strokes of a figure. */
+float stroke( vec2 p, vec2 a, vec2 b ) { vec2 d = b - a, q = p - a; float l = length( q - d * clamp( dot( q, d ) / dot( d, d ), 0.0, 1.0 ) ), e = fwidth( p.y ) + 1e-4; return 1.0 - smoothstep( 0.05, 0.05 + e, l ); }
+float figure( vec2 p, float n ) {
+  int k = int( n + 0.5 ), on = k == 0 ? 119 : k == 1 ? 36 : k == 2 ? 93 : k == 3 ? 109 : k == 4 ? 46 : k == 5 ? 107 : k == 6 ? 123 : k == 7 ? 37 : k == 8 ? 127 : 111; float v = 0.0;
+  if ( ( on & 1 ) > 0 ) v = max( v, stroke( p, vec2( 0.1, 0.94 ), vec2( 0.4, 0.94 ) ) ); if ( ( on & 2 ) > 0 ) v = max( v, stroke( p, vec2( 0.05, 0.89 ), vec2( 0.05, 0.55 ) ) ); if ( ( on & 4 ) > 0 ) v = max( v, stroke( p, vec2( 0.45, 0.89 ), vec2( 0.45, 0.55 ) ) ); if ( ( on & 8 ) > 0 ) v = max( v, stroke( p, vec2( 0.1, 0.5 ), vec2( 0.4, 0.5 ) ) );
+  if ( ( on & 16 ) > 0 ) v = max( v, stroke( p, vec2( 0.05, 0.45 ), vec2( 0.05, 0.11 ) ) ); if ( ( on & 32 ) > 0 ) v = max( v, stroke( p, vec2( 0.45, 0.45 ), vec2( 0.45, 0.11 ) ) ); if ( ( on & 64 ) > 0 ) v = max( v, stroke( p, vec2( 0.1, 0.06 ), vec2( 0.4, 0.06 ) ) ); return v;
+}
 float dice( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1137 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 43.7 ); }
 float grain( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( dice( i ), dice( i + vec2( 1, 0 ) ), f.x ), mix( dice( i + vec2( 0, 1 ) ), dice( i + 1.0 ), f.x ), f.y ); }
 /** 1 on a line of this half width at every whole number, as soft as the picture is coarse there */
@@ -110,8 +118,20 @@ if ( ${is(PART.wall)} ) {
   diffuseColor.rgb = vec3( 0.03 ); shine += uGlow * ( 0.07 + arrow * 0.85 + frame * 1.5 ) + vec3( 0.5 ) * arrow * 0.35;
 } else if ( ${is(PART.shell)} ) {
   float seam = max( line( vAt.x / 1.35, 0.006 ), line( vAt.y / 0.85, 0.008 ) ); diffuseColor.rgb = mix( vec3( 0.075, 0.08, 0.1 ), uTile * 0.25, 0.4 ) * ( 0.75 + 0.35 * dirt ) * ( 1.0 - 0.6 * seam ); rough = 0.32 + 0.25 * dirt; metal = 0.35; shine += uGlow * ( 0.018 + 0.05 * exp( - max( 0.0, vAt.y ) * 1.8 ) );
+} else if ( ${is(PART.board)} ) {
+  // the name on the left, and on the right the seconds, or arrows while it stands there
+  float back = step( 1.5, vAt.x ), due = back > 0.5 ? uDue.y : uDue.x, n = back > 0.5 ? uDue.w : uDue.z; vec2 p = vec2( vAt.x - back * 2.0, vAt.y ), q = p * vec2( 3.0, 0.4 ); vec3 amber = vec3( 1.0, 0.55, 0.1 ), t = vec3( 0.0 );
+  if ( q.x < 2.3 ) { vec2 u = vec2( q.x / 2.3, ( q.y - 0.07 ) / 0.26 ); if ( u.y > 0.03 && u.y < 0.97 ) t = texture2D( uSigns, vec2( ( n >= ${SIGN.rows}.0 ? 0.5 : 0.0 ) + u.x * 0.5, 1.0 - ( mod( n, ${SIGN.rows}.0 ) + 1.0 - u.y ) / ${SIGN.rows}.0 ) ).rgb; }
+  else if ( due < 0.0 ) { float way = fract( ( q.x - 2.36 ) * 5.0 - abs( q.y - 0.2 ) * 5.0 - uTime * 1.4 ); t = vec3( 0.15, 1.0, 0.5 ) * step( way, 0.42 ) * step( abs( q.y - 0.2 ), 0.12 ) * step( 2.36, q.x ) * step( q.x, 2.94 ); }
+  else { vec2 f = ( q - vec2( 2.4, 0.08 ) ) / 0.24; float tens = floor( due / 10.0 ); if ( tens > 0.5 ) t += amber * figure( f, tens ); t += amber * figure( f - vec2( 0.72, 0.0 ), mod( floor( due ), 10.0 ) ); vec2 s = f - vec2( 1.42, 0.0 ); t += amber * max( max( stroke( s, vec2( 0.05, 0.5 ), vec2( 0.3, 0.5 ) ), stroke( s, vec2( 0.05, 0.28 ), vec2( 0.3, 0.28 ) ) ), max( max( stroke( s, vec2( 0.05, 0.06 ), vec2( 0.3, 0.06 ) ), stroke( s, vec2( 0.05, 0.5 ), vec2( 0.05, 0.28 ) ) ), stroke( s, vec2( 0.3, 0.28 ), vec2( 0.3, 0.06 ) ) ) ); }
+  diffuseColor.rgb = vec3( 0.012 ); shine += t * 1.15; rough = 0.3;
 } else if ( ${is(PART.sign)} ) { vec3 t = texture2D( uSigns, vAt ).rgb; diffuseColor.rgb = t * 0.4; shine += t * 0.85;
-} else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }`)
+} else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }
+// the lamps of a train that comes: long before one sees it they run along the walls and the rails
+for ( int i = 0; i < 3; i++ ) if ( uBeams[ i ].power > 0.0 ) {
+  vec3 to = vSpot - uBeams[ i ].at; float l = length( to ), cone = smoothstep( 0.35, 0.98, dot( to, uBeams[ i ].to ) / max( l, 0.01 ) ); to /= max( l, 0.01 );
+  shine += ( diffuseColor.rgb + metal * 0.6 ) * vec3( 1.0, 0.95, 0.86 ) * cone * cone * uBeams[ i ].power * ( 0.2 + max( 0.0, - dot( to, vUp ) ) + metal * 0.8 ) * 5.0 / ( 4.0 + l * 0.3 + l * l * 0.005 ) * ( 1.0 - smoothstep( 110.0, 170.0, l ) );
+}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
 if ( wet > 0.0 ) {

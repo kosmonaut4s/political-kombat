@@ -1,4 +1,4 @@
-import { type PointerEvent, useEffect, useRef } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
 import { useScenes } from '@/store/scenes';
@@ -10,14 +10,16 @@ import { MiniMap as Drawing } from '@/world/plan/MiniMap';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { roomAt } from '@/world/under/area';
 import { station } from '@/world/under/net';
+import { trainsNear } from '@/world/under/trains';
 import type { Navi } from '@/world/view/Navi';
 import type { WorldSession } from '@/world/WorldSession';
+import { type Rail, RailInfo, railOf } from './RailInfo';
 
 interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; others: Others | null; where: string | null; onWhere(name: string | null): void; /** the job somebody is on */ job: Job | null; /** where a mission of another player leads */ goal(x: number, z: number): { x: number; z: number } | null; navi: Navi | null; onOpen(): void; /** the city itself, seen from above */ onAbove(): void }
 
 /** The map in the corner. The world draws it along with its own pictures, so it stands still whenever the world does. */
 export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goal, navi, onOpen, onAbove }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard');
+  const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard'), [rail, setRail] = useState<Rail | null>(null);
   const task = useRef(job), leads = useRef(goal), shows = useRef(navi); useEffect(() => { task.current = job; leads.current = goal; shows.current = navi; }, [job, goal, navi]);
   useEffect(() => {
     if (!atlas) return;
@@ -25,9 +27,9 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
     let asked = -Infinity;
     sized.observe(el);
     world.onFrame = (now) => {
-      const { x, y, z, heading } = world.mover, deep = map.deep = world.under.on;
+      const { x, y, z, heading } = world.mover, deep = map.deep = world.under.on; map.trains = deep ? () => trainsNear(world.time, x, y, z, 170) : null;
       map.draw(x, z, heading, world.camera.facing, now, rivals?.places ?? [], useScenes.getState().beaten, others?.places, world.view.life?.robots.seen, task.current?.leads(x, z) ?? world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, world.fest?.spot, shows.current);
-      if (now - asked > 250) { asked = now; const room = deep ? roomAt(x, y, z) : null; onWhere(room ? (room.id ? `U ${station(room.id).name}` : `Tunnel ${room.line}`) : place.at(x, z)); }
+      if (now - asked > 250) { asked = now; const room = deep ? roomAt(x, y, z) : null; setRail(deep ? railOf(world, room) : null); onWhere(room ? (room.id ? `U ${station(room.id).name}` : `Tunnel ${room.line}`) : place.at(x, z)); }
     };
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); };
   }, [atlas, world, rivals, others, onWhere]);
@@ -41,6 +43,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M8 8l4-5 4 5M4 19h16" /></svg>{keys && <kbd className="key">M</kbd>}
       </button>
       {where && <p className="mini-where label" data-testid="world-where">{where}</p>}
+      {rail && <RailInfo rail={rail} />}
     </div>
   );
 }

@@ -4,6 +4,9 @@ import { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
 import type { UnderView } from '../view/UnderView';
 import { doorNear, type End, wayAt, WAYS } from './doors';
+import { UnderSound } from '../sound/UnderSound';
+import { Rider } from './Rider';
+import type { Train } from './trains';
 
 /** Metres from an entrance at which everything below it is made ready, and seconds of the blink in which one passes from the one into the other. */
 const EARLY = 70, OUT = 0.13, IN = 0.3;
@@ -13,11 +16,19 @@ export class Below {
   readonly ground = new Ground();
   view: UnderView | null = null;
   on = false;
+  readonly rider = new Rider();
+  readonly sound = new UnderSound();
+  /** a train hoots at the player, who stands on its rails */
+  onHorn: (() => void) | null = null;
+  /** the train of the player is on its way to another station */
+  onNext: ((t: Train) => void) | null = null;
   /** how much of the picture is seen while somebody passes through: 1 all of it, 0 nothing */
   light = 1;
   private way: { from: End; to: End } | null = null;
   private asked = false; private gone = false;
-  constructor(private readonly gr: GameRenderer) {}
+  constructor(private readonly gr: GameRenderer) { this.rider.onHorn = () => { this.sound.shot('horn', 0.8); this.onHorn?.(); }; this.rider.onNext = (t) => { this.sound.shot('station', 0.3); this.onNext?.(t); }; }
+  /** Back up in the city. */
+  leave() { this.rider.leave(); this.sound.stop(); }
 
   /** Has all of it made; safe to ask for again and again. */
   async load(): Promise<void> {
@@ -37,5 +48,5 @@ export class Below {
     this.light = Math.max(0, this.light - dt / OUT); if (this.light > 0 || !this.view) return null;
     const { way } = this; this.way = null; return way;
   }
-  dispose() { this.gone = true; this.view?.dispose(); this.view = null; }
+  dispose() { this.gone = true; this.sound.dispose(); this.view?.dispose(); this.view = null; }
 }

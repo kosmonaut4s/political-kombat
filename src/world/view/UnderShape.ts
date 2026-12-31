@@ -3,7 +3,7 @@ import { FALL, RUN, STAIR } from '../under/area';
 import { HOUSE, PARAPET } from '../under/doors';
 
 /** What a corner belongs to; the shader decides by it what is painted there. `uv` is in metres: along the room, and across it or above its floor. */
-export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19 } as const;
+export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20 } as const;
 export type P3 = readonly [number, number, number];
 /** Metres: the size of a sign, and how many names lie below each other in the picture of all of them, in two columns. */
 export const SIGN = { w: 6.4, h: 0.72, rows: 9 };

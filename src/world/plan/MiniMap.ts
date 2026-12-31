@@ -2,6 +2,7 @@ import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
 import type { Kind } from '../guide/fests';
 import { FLIGHTS, inRoom, ROOMS, STAIR } from '../under/area';
+import { CAR, type Train } from '../under/trains';
 import { LINES } from '../under/net';
 import { ARROW, FEST_ICONS, MAPPED } from './marks';
 import { type Route, trace } from './route';
@@ -26,6 +27,8 @@ export class MiniMap {
   private last = -Infinity;
   /** somebody is below the city: the lines are shown instead of its streets */
   deep = false;
+  /** the trains around the player, while they are down there */
+  trains: (() => readonly Train[]) | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly atlas: Atlas) { this.c = canvas.getContext('2d')!; }
 
@@ -127,6 +130,7 @@ export class MiniMap {
       c.globalAlpha = hall ? 0.95 : 0.55; c.lineWidth = r.wide * (hall ? 2.6 : 1.5); c.strokeStyle = colour; c.stroke(); if (hall) { c.lineWidth = r.wide * 2; c.strokeStyle = '#17132e'; c.stroke(); }
     }
     c.globalAlpha = 1; c.fillStyle = '#fff'; for (const { hall, s } of FLIGHTS) { const [px, pz] = inRoom(hall, s * (STAIR.from + 4), 0); c.beginPath(); c.arc(px, pz, 4.5, 0, TURN); c.fill(); }
+    c.strokeStyle = '#ffc21a'; c.lineWidth = 5; for (const t of this.trains?.() ?? []) for (const o of t.cars) { const s = Math.sin(o.yaw) * CAR.long, k = Math.cos(o.yaw) * CAR.long; c.beginPath(); c.moveTo(o.x - s, o.z - k); c.lineTo(o.x + s, o.z + k); c.stroke(); }
     c.restore();
   }
 

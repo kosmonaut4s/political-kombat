@@ -45,6 +45,7 @@ import { SettingsPanel } from './SettingsScreen';
 import { useMusic } from '@/hooks/useMusic';
 import { useT } from '@/hooks/useT';
 import { tr } from '@/i18n';
+import { inform } from '@/services/announcer';
 import { wrong } from '@/services/economy';
 import { portraitUrl } from '@/services/media';
 import { type Cheats, useCheats } from '@/store/cheats';
@@ -102,7 +103,9 @@ import { MOODS, readMoods } from '@/services/places';
 import { Atlas } from '@/world/plan/Atlas';
 import { type Located, locate } from '@/world/plan/locate';
 import { MARKS } from '@/world/plan/marks';
+import { linesOf } from '@/world/under/area';
 import { DOORS } from '@/world/under/doors';
+import { station } from '@/world/under/net';
 import type { Phase } from '@/world/guide/Taxi';
 import { CAST } from '@/world/people/cast';
 import { counter, DISHES, FOOD, TASTES } from '@/world/play/food';
@@ -382,7 +385,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.time; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -402,6 +405,8 @@ export function WorldScreen() {
           };
         }
         s.onRail = (on) => { audio.play('land'); setNote(on ? 'Zurückbleiben, bitte. Du sitzt in der Linie U0.' : 'Ausgestiegen. Danke, dass du die U-Bahn über der Erde benutzt hast.'); };
+        s.under.onHorn = () => { setNote('Runter von den Schienen! Der Zug hat Vorfahrt. Immer.'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); };
+        s.under.onNext = (t) => { const change = linesOf(t.next!).filter((l) => l !== t.line); inform(`${tr(t.next === t.to ? 'Endstation' : 'Nächster Halt')}: ${station(t.next!).name}.${change.length ? ` ${tr('Umsteigen zur {lines}.', { lines: change.join(', ') })}` : ''}`); };
         const { people: folk } = s.view;
         if (folk) s.extras.push(meets.current = new Encounters(s, folk.crowd, people, {
           busy: () => covered.current || !!s.seated || s.aboard || reading.current || !!s.brawl?.active || s.cheats.fly || useCheats.getState().open, auto: () => useSettings.getState().game.encounters && useEnergy.getState().has(ENERGY.fight), mine: () => useStoryAvatar.getState().avatar.hero,

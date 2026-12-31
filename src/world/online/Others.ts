@@ -24,6 +24,7 @@ import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from '.
 import { LANDS, type River } from '../play/hull';
 import { Bearing, DRIVES } from '../play/drive';
 import { type Cab, hasDoor, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride, takesGuests } from '../play/seat';
+import { Fellow } from '../under/Rider';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
@@ -47,7 +48,7 @@ const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
 /** Seconds of getting in or out that one picture shows at most: on a slow device it takes longer, but nobody jumps. */
 const SLOW = 0.2;
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; /** beside the driver */ guest: boolean; /** and in which seat */ place: number; held: Held | null; /** getting in or out */ climb: Climb | null } | null; /** where they stood last without a ride */ stood: { x: number; y: number; z: number; heading: number; t: number } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null; /** with whom they ride along, and with whom from when on: it is shown as late as everything else */ by: number | null; readonly plans: { t: number; by: number | null }[]; /** the picture in which the car was moved last */ steered: number }
+interface Other { readonly id: number; /** in the trains below the city */ readonly rail: Fellow; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; /** beside the driver */ guest: boolean; /** and in which seat */ place: number; held: Held | null; /** getting in or out */ climb: Climb | null } | null; /** where they stood last without a ride */ stood: { x: number; y: number; z: number; heading: number; t: number } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null; /** with whom they ride along, and with whom from when on: it is shown as late as everything else */ by: number | null; readonly plans: { t: number; by: number | null }[]; /** the picture in which the car was moved last */ steered: number }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
 const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
@@ -96,6 +97,8 @@ export class Others implements Extra {
   private self = 0; private street = 0; private beasts = 0;
   /** The time of the server in milliseconds, whenever it is heard; null without one. */
   onTime: ((now: number | null) => void) | null = null;
+  /** the time of the city, by which the trains go */
+  day: () => number = () => 0;
   /** How far the districts are, when one joins and whenever that changes. */
   onRevival: ((all: Told[]) => void) | null = null;
   /** Something odd in the street has begun, for everybody: see Eggs. */
@@ -227,7 +230,7 @@ export class Others implements Extra {
       const o = this.all.get(id);
       if (id === m.you) continue;
       if (Others.muted.has(name + look)) { if (o) this.leave(o); continue; }
-      if (!o) this.all.set(id, { id, name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, post: null, stood: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null, by: this.mates.get(id) ?? null, plans: [], steered: 0 });
+      if (!o) this.all.set(id, { id, rail: new Fellow(), name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, post: null, stood: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null, by: this.mates.get(id) ?? null, plans: [], steered: 0 });
       else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
@@ -249,7 +252,7 @@ export class Others implements Extra {
     this.show();
     const now = this.begin(), cabs: Cab[] = [], busy = new Set([...this.all.values()].flatMap((o) => (o.bout?.live && o.bout.who) || []));
     for (const o of this.all.values()) {
-      const told = o.track.at(now), at = told && { ...told }, flies = at?.ride === 'taxi';
+      const told = o.track.at(now), at = told && { ...told }, flies = at?.ride === 'taxi'; if (at && !flies && at.y < DEEP) o.rail.put(at, (BEHIND + 50) / 1000, this.day(), dt);
       o.d = at ? Math.hypot(at.x - x, at.z - z) : Infinity;
       while (o.plans.length && o.plans[0].t <= now) o.by = o.plans.shift()!.by;
       // how the robot turns into it and back is told with the creatures; whoever has not heard of it sees it come and go in half a second

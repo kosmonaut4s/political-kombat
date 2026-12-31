@@ -17,7 +17,7 @@ import { WorldCamera } from './camera/WorldCamera';
 import { chunkOf, keyOf, type Solid, type Thing } from './core/chunk';
 import { fly, land, standing } from './core/fly';
 import { Ground } from './core/Ground';
-import { createMover, floor, type Mover, STEP_SECONDS } from './core/mover';
+import { createMover, floor, move, type Mover, STEP_SECONDS } from './core/mover';
 import { Trace } from './core/Trace';
 import { STATIONS, trainsNear } from './city/hochbahn';
 import { type Command, WorldInput } from './input/WorldInput';
@@ -293,7 +293,7 @@ export class WorldSession {
     this.jump++; Object.assign(this.mover, at, { vx: 0, vy: 0, vz: 0, grounded: true }); this.camera.yaw = at.heading; this.trace.reset(); this.acc = 0;
   }
   /** Everything of the players goes to the city, or to what lies below it. */
-  private move(down: boolean) { const { under, ground } = this; under.on = down; ground.deep = down ? under.ground : null; this.walker.addTo(this.scene); for (const e of this.extras) e.dive?.(this.scene); this.sound.hush(down); this.watch = null; this.thing = null; this.o.onThing(null); }
+  private move(down: boolean) { const { under, ground } = this; under.on = down; ground.deep = down ? under.ground : null; if (!down) under.leave(); this.walker.addTo(this.scene); for (const e of this.extras) e.dive?.(this.scene); this.sound.hush(down); this.watch = null; this.thing = null; this.o.onThing(null); }
   /** Through the middle of a passage: the same steps go on in its other half, and the camera looks the same way as before. */
   private pass(way: { from: End; to: End }) {
     const { mover: m, camera } = this, { turn, ...at } = across(way, m.x, m.y, m.z), s = Math.sin(turn), c = Math.cos(turn); Object.assign(m, at, { vx: m.vx * c + m.vz * s, vz: m.vz * c - m.vx * s, heading: m.heading + turn }); camera.yaw += turn; this.move(!!way.to.line); this.trace.reset(); this.acc = 0;
@@ -582,10 +582,13 @@ export class WorldSession {
     // a jump just before the ground or just after an edge counts as well
     const { mover: m } = this; this.early = jump ? EARLY : this.early - STEP_SECONDS; this.late = m.grounded ? LATE : this.late - STEP_SECONDS;
     if (this.early > 0 && !wish.jump && m.grounded) wish.jump = true; if (wish.jump && !m.grounded && this.late > 0 && m.vy <= 0) m.grounded = true; if (wish.jump && m.grounded) this.early = this.late = 0;
-    this.trace.step(wish, this.ground); this.hurries = run && Math.hypot(right, ahead) > 0.01;
+    if (this.under.on) this.trace.by((at) => { this.under.rider.step(this.moment, at, wish, this.under.ground, () => move(at, wish, this.ground)); }, this.ground); else this.trace.step(wish, this.ground);
+    this.hurries = run && Math.hypot(right, ahead) > 0.01;
   }
 
   private early = 0; private late = 0;
+  /** the time of the day at which the step ends that is just made */
+  private moment = 0;
   private sits(seat: { kind: Seat }, want: { x: number; z: number; run: boolean; jump: boolean }, hands: { right: number; ahead: number; up: number; run: boolean }) {
     const { mover: m, ground } = this;
     if (seat.kind === 'bench') {
@@ -666,7 +669,7 @@ export class WorldSession {
     this.acc += dt / STEP_SECONDS;
     this.obstacles(); this.comes(dt); this.view.people?.crowd.block([STANDS, ...[this.view.revival, ...this.extras].flatMap((e) => (e?.stands ? [e.stands] : []))]);
     // a device that is far too slow loses time instead of falling further and further behind
-    for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.aboard) this.step(input); this.acc--; }
+    for (let n = 0; this.acc >= 1; n++) { this.moment = this.day + dt - (this.acc - 1) * STEP_SECONDS; if (n < 6 && !this.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
     const { under } = this, way = under.update(dt, this.mover, !this.seat && !this.aboard && !this.cheats.fly && !this.brawl?.holds && !this.camera.up, this.camera.lens, this.walker.view.group); if (way) this.pass(way); else if (under.on && this.cheats.fly) this.surface();
     this.clock += dt; this.day += dt;
@@ -725,6 +728,7 @@ export class WorldSession {
     if (sits && on) { hold(sits, on.kind, on.b); during(sits, on.climb ?? null); } else if (sits && mate) { hold(sits, mate.host.kind, null); during(sits, mate.climb); Object.assign(mate.host, { door: sits.door, within: camera.perspective === 'first' }); }
     const body = car ?? lies; this.pose = on && body && takesGuests(on.kind) ? { kind: on.kind, x, y: shown, z, yaw: heading, speed, b: on.b, lies: body, out: !!on.climb?.out } : null;
     if (camera.up) this.survey(dt, x, z, heading);
+    const { rider } = this.under, when = this.under.on ? rider.shown(alpha, this.day) : this.day; if (this.under.on) camera.turn(rider.settle(when, m, this.under.ground), 0);
     camera.update(dt, x, y + lift, z, shown + lift, walker.view.eye, speed, flies ? this.wide : afloat ? this.bed : ground, sits && frame ? EYE.copy(sits.sat.eye).applyMatrix4(frame) : null);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
     if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);
@@ -744,7 +748,7 @@ export class WorldSession {
     const low = afloat && !flies ? below : ground.height(x, z) ?? below;
     // whoever looks at something else from above sees what goes on there
     const { x: dx, z: dz } = camera.aside, far = Math.hypot(dx, dz) > 1, there = far ? ground.top(x + dx, z + dz) ?? camera.sky.y : 0, { light, view: under } = this.under, blink = light < 1 ? (own: PostParams): PostParams => ({ ...own, exposure: own.exposure * light * light }) : undefined;
-    if (deep && under && !camera.up) { this.view.under?.(under.glow, dt); under.draw(camera.lens, x, y, z, y, this.day, dt, blink); return; }
+    if (deep && under && !camera.up) { this.view.under?.(under.glow, dt); under.aboard = !!rider.aboard; this.under.sound.update(dt, when, m, camera.yaw, rider.aboard); under.draw(camera.lens, x, y, z, y, when, dt, blink); return; }
     if (far) this.view.draw(camera.lens, x + dx, there, z + dz, there, this.day, dt); else if (deep) { const top = ground.top(x, z) ?? 0; this.view.draw(camera.lens, x, top, z, top, this.day, dt); } else this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.day, dt, blink);
   }
 

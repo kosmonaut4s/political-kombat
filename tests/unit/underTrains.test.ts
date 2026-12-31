@@ -3,7 +3,7 @@ import { Ground } from '@/world/core/Ground';
 import { createMover, move } from '@/world/core/mover';
 import { allChunks, hallOf, PLATFORM, RAILS, roomAt } from '@/world/under/area';
 import { LINES } from '@/world/under/net';
-import { arrives, CAR, carSolids, countOf, fromCar, HEADWAY, renumber, toCar, trainAt, trainsNear, within } from '@/world/under/trains';
+import { arrives, CAR, carSolids, countOf, DAY, fromCar, HEADWAY, renumber, toCar, trainAt, trainsNear, within } from '@/world/under/trains';
 import { HOUR } from '@/world/WorldSession';
 
 const g = new Ground(); beforeAll(() => { for (const c of allChunks()) g.add(c); });
@@ -32,12 +32,13 @@ it('no two trains of a line are ever in the same place', () => {
 it('a train stops beside the platform of every station with its doors at the edge, in both directions', () => {
   for (const { id, stops } of LINES) for (const stop of stops) for (const back of [0, 1] as const) {
     const wait = arrives(id, stop, back, 1000), r = hallOf(id, stop), here = trainsNear(1000 + wait + 5, r.x, r.floor, r.z, 10).filter((t) => t.at === stop && t.back === back); expect(here.length, `${id} ${stop} ${back}`).toBe(1);
-    const [t] = here; expect(t.open).toBe(1); expect(t.left).toBeCloseTo(15, 5);
+    const [t] = here; expect(t.open).toBe(1); expect(t.left).toBeCloseTo(11, 5);
     for (const c of t.cars) for (const d of CAR.doors) { const [x, z] = fromCar(c, t.side * CAR.wide, d), across = (z - r.z) * r.dx - (x - r.x) * r.dz, along = (x - r.x) * r.dx + (z - r.z) * r.dz; expect(Math.abs(across)).toBeCloseTo(RAILS - CAR.wide, 1); expect(Math.abs(along)).toBeLessThan(PLATFORM.long); }
   }
 });
 it('everybody has the same trains, and they go on when the day begins anew', () => {
-  for (const { id } of LINES) for (let k = 0; k < countOf(id); k++) { const a = trainAt(id, k, HOUR - 0.001).cars[0], b = trainAt(id, renumber(id, k, 1, HOUR), -0.001).cars[0]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.01); }
+  expect(DAY).toBe(HOUR);
+  for (const { id } of LINES) for (let k = 0; k < countOf(id); k++) { const a = trainAt(id, k, HOUR - 0.001).cars[0], b = trainAt(id, renumber(id, k, 1), -0.001).cars[0]; expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(0.01); }
 });
 it('one walks from the platform into a train and stays in it while its doors are shut', () => {
   const r = hallOf('U6', 'friedrichstrasse'), day = arrives('U6', 'friedrichstrasse', 0, 0) + 5, t = trainsNear(day, r.x, r.floor, r.z, 10).find((e) => e.at === 'friedrichstrasse' && !e.back)!, c = t.cars[1], [x, z] = fromCar(c, t.side * 2.4, 0), m = createMover(x, r.floor + PLATFORM.high, z), to = (l: number, a: number, seconds: number) => {

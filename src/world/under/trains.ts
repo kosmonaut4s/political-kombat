@@ -8,12 +8,14 @@ import { LINES, type StationId } from './net';
  */
 /** Seconds between two trains. The day of the game is a whole number of times as long, so nothing jumps when it begins anew. */
 export const HEADWAY = 64;
+/** Seconds of a day of the game, which is HOUR of the session. */
+export const DAY = 56 * HEADWAY;
 /** Metres: from the middle of one car to the next, half its length and width outside and inside, from its middle to where it is held by the rails, the height of the room in it, and where its doors are and half their width. */
 export const CAR = { cars: 4, pitch: 16.7, long: 8.1, wide: 1.38, inner: 1.27, hold: 5.6, room: 2.2, doors: [-5.1, 0, 5.1], gap: 0.75, /** the wall of the driver in the first and the last car */ cab: 6.35, bench: 0.45 } as const;
 /** Metres a second at most, metres a second squared, seconds in a station, and metres behind the last hall at which the middle of a train rests. */
-const FAST = 26, PUSH = 1.4, STAY = 20, REST = 105;
+const FAST = 26, PUSH = 1.4, REST = 105; export const STAY = 16;
 /** Seconds: after it has come to a stand the doors begin to open, so long before it leaves they are shut, and so long it takes them. */
-const OPENS = 0.8, SHUT = 1.6, SLIDE = 1.1;
+const OPENS = 0.8; export const SHUT = 1.6, SLIDE = 1.1, /** and so long before that one is warned */ CHIME = 2.2;
 
 /** One car: its middle on the floor of the hall, and the direction in which the first car of its train lies, whichever way that goes. */
 export interface Car { x: number; y: number; z: number; yaw: number }
@@ -86,7 +88,7 @@ export function trainsNear(day: number, x: number, y: number, z: number, r: numb
   return out;
 }
 /** The number a train has once the day has begun anew: it is at the same place then. */
-export const renumber = (line: string, k: number, days: number, day: number): number => mod(k + Math.round((days * day) / HEADWAY), countOf(line));
+export const renumber = (line: string, k: number, days: number): number => mod(k + (days * DAY) / HEADWAY, countOf(line));
 /** Seconds until the next train of a direction comes to a station; `back` as in Train. */
 export function arrives(line: string, id: StationId, back: 0 | 1, day: number): number { const { legs } = PLANS.find((p) => p.line === line)!, leg = legs[back]; return mod(leg.begin + leg.runs.find((r) => r.stop === id)!.to - day, HEADWAY); }
 

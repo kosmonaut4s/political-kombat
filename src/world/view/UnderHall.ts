@@ -2,6 +2,8 @@ import type { BufferGeometry } from 'three';
 import { FLIGHTS, HALL, inRoom, pillarsOf, PLATFORM, RAILS, type Room, ROOMS, sidesOf, STAIR, TUBE } from '../under/area';
 import { PART, Shape, SIGN, stairsUp } from './UnderShape';
 
+/** Metres: the board that tells when the next train comes. */
+const BOARD = { w: 3, h: 0.4 };
 /** Height above the floor at which the ceiling is, so far across. It stays below the roof that nobody gets through. */
 const vault = (c: number) => 6.5 + 1.75 * (1 - (Math.abs(c) / HALL.wide) ** 4), arch = (c: number) => 3.9 + 1.6 * (1 - (Math.min(TUBE.wide, Math.abs(c)) / TUBE.wide) ** 3);
 
@@ -42,6 +44,11 @@ export function hall(r: Room, name: number): BufferGeometry {
     for (const c of [-2.4, 2.4]) box(-L + 2, L - 2, c - 0.09, c + 0.09, 4.62, 4.74, PART.lamp);
     for (const a of [-26, -10, 10, 26]) { box(a - 1.1, a + 1.1, -0.42, 0.42, H + 0.4, H + 0.47, PART.metal); for (const e of [-0.9, 0.9]) box(a + e - 0.05, a + e + 0.05, -0.34, 0.34, H, H + 0.4, PART.metal); }
     for (let a = -40; a <= 40; a += 20) for (const s of [-1, 1]) s0.sign(name, a, s * (HALL.wide - 0.04), 2.5, -s);
+    // when the next train comes, over the side at which it stops: seen from both ends
+    for (const a of [-15, 15]) for (const back of [0, 1]) {
+      const c = back ? -2.05 : 2.05, w = BOARD.w / 2, y = 3.42; box(a - 0.07, a + 0.07, c - w - 0.05, c + w + 0.05, y - 0.05, y + BOARD.h + 0.05, PART.side); for (const e of [-0.9, 0.9]) box(a - 0.025, a + 0.025, c + e - 0.025, c + e + 0.025, y + BOARD.h, vault(c + e), PART.metal);
+      for (const s of [-1, 1]) { const u = s0.u; s0.u = back * 2; quad([at(a + s * 0.075, c - w, y), at(a + s * 0.075, c + w, y), at(a + s * 0.075, c + w, y + BOARD.h), at(a + s * 0.075, c - w, y + BOARD.h)], s0.to(s, 0, 0), s < 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[1, 0], [0, 0], [0, 1], [1, 1]], PART.board); s0.u = u; }
+    }
     for (const a of [-30, 0, 30]) for (const s of [-1, 1]) {
       const w = SIGN.w / 2, h = 3.55; s0.signAcross(name, a + s * 0.08, h, s);
       if (s > 0) { flat(a - 0.08, a + 0.08, -w, w, h, PART.metal, -1); flat(a - 0.08, a + 0.08, -w, w, h + SIGN.h, PART.metal); for (const c of [-w + 0.3, w - 0.3]) box(a - 0.03, a + 0.03, c - 0.03, c + 0.03, h + SIGN.h, vault(c), PART.metal); }
