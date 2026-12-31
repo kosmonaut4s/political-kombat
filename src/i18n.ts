@@ -2933,7 +2933,7 @@ const EN: Record<string, string> = {
   'Ich brenne mit Gas, nicht mit Strom. Darum habe ich als Einzige gesehen, wer in Berlin das Licht ausgemacht hat.': 'I burn gas, not electricity. That is why I am the only one who saw who turned off the lights in Berlin.',
   'Sie lief auf zwei Federn davon, mit einem Koffer in der Hand. Ihre Spuren leuchten nur in meinem Licht.': 'She ran off on two springs, with a suitcase in her hand. Her tracks only glow in my light.',
   'Geh Du vor, ich leuchte. Und keine Sorge, ich falle nicht auf. In Berlin bin ich nicht das Seltsamste auf der Straße.': 'You go first, I will light the way. And don’t worry, nobody will notice me. In Berlin I am not the strangest thing on the street.',
-  'Bleib bei den Spuren. Die Laterne läuft Dir nach und macht sie sichtbar.': 'Stay with the tracks. The lantern walks behind you and makes them visible.',
+  'Bleib bei den Spuren. Die Laterne läuft neben Dir und macht sie sichtbar.': 'Stay with the tracks. The lantern walks beside you and makes them visible.',
   'Fang die Hauptsicherung': 'Catch the main fuse',
   'Lädt sie sich auf, geh raus aus dem Kreis. Nach dem Knall ist sie müde, dann pack sie!': 'When she charges up, get out of the circle. After the bang she is tired, then grab her!',
   'Der Urlaubsantrag': 'The holiday request',

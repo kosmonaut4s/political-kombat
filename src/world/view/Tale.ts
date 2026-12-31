@@ -17,7 +17,7 @@ type Lantern = Figure<(typeof LANTERN)[number]>; type Fuse = Figure<(typeof FUSE
 /** Metres up to which a figure is there at all, from which on the plain one is enough, and up to which the things of a chapter stand. */
 const SEEN = 170, PLAIN = 30, STANDS = 150, HEARD = 40;
 /** The lantern follows beside the player: metres it may stay behind, from which on it comes another way, and between two places it goes to. */
-const mid = new Vector3(), BEHIND = 0.9, LOST = 22, STEP = 0.4;
+const mid = new Vector3(), BEHIND = 0.3, LOST = 22, STEP = 0.4;
 /** How many footprints are drawn, and how many of them lie behind the player. */
 const PRINTS = 110, PAST = 30;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), { clamp, damp } = MathUtils;
@@ -49,7 +49,7 @@ export class Tale implements Extra {
   /** she is caught, or the last stamp is there: what comes next is up to the screen */
   onWon: (() => void) | null = null;
   private readonly lantern: Actor; private readonly fuse: Actor; private readonly fine: boolean;
-  private readonly crumbs: { x: number; y: number; z: number }[] = []; /** where the player was when the last of them was left */ private trod = { x: 1e9, y: 0, z: 0 }; private prints: Prints | null = null; private pool: Pool;
+  private readonly crumbs: { x: number; y: number; z: number }[] = []; /** where the player was when the last of them was left */ private trod = { x: 1e9, y: 0, z: 0 }; /** and in the last picture, and how fast they are */ private was = { x: 0, z: 0, speed: 0 }; private prints: Prints | null = null; private pool: Pool;
   private readonly set = new Map<string, { kit: Kit; moves: Moves; x: number; y: number; z: number; r: number }>();
   private readonly shock: { kit: Kit; edge: Mesh; fill: Mesh; bolts: Mesh; wave: Mesh; t: number };
   private time = 0; private told = 0; private spread = 0; private steps = 0; private over = 0; private readonly loud: { at: number; id: SfxId; rate: number; gain: number }[] = [];
@@ -137,9 +137,10 @@ export class Tale implements Extra {
       // it comes out of the dark beside whoever has just got out or come up
       const at = side(), back = l.group.userData.gone || !l.group.visible || Math.hypot(l.x - me.x, l.z - me.z) > LOST; crumbs.length = 0; crumbs.push(at); if (back) { this.put(l, at.x, at.z, me.heading, at.y); l.pose.kick = 1; this.ring('heal', l.x, l.z, 1.4, 0.35); } l.group.userData.gone = false;
     } else if (Math.hypot(trod.x - me.x, trod.z - me.z) > STEP) crumbs.push(side());
-    // the way that is left to where it wants to stand
+    // it goes as fast as the player, and a little faster for the way that is left to where it wants to stand
+    const { was } = this; was.speed = damp(was.speed, dt > 0 ? Math.min(9, Math.hypot(me.x - was.x, me.z - was.z) / dt) : 0, 12, dt); was.x = me.x; was.z = me.z;
     let left = 0; for (let i = crumbs.length - 1; i > 0; i--) left += Math.hypot(crumbs[i].x - crumbs[i - 1].x, crumbs[i].z - crumbs[i - 1].z); left += Math.hypot(crumbs[0].x - l.x, crumbs[0].z - l.z) + Math.hypot(me.x - trod.x, me.z - trod.z);
-    const want = !on || left < BEHIND ? 0 : Math.min(9, (left - BEHIND) * 4), pace = (l.group.userData.pace = damp((l.group.userData.pace as number) ?? 0, want, 9, dt)) as number; let go = pace * dt; const x0 = l.x, z0 = l.z;
+    const want = !on || left < BEHIND ? 0 : Math.min(10, was.speed + (left - BEHIND) * 3), pace = (l.group.userData.pace = damp((l.group.userData.pace as number) ?? 0, want, 9, dt)) as number; let go = pace * dt; const x0 = l.x, z0 = l.z;
     while (go > 0 && crumbs.length) { const c = crumbs[0], d = Math.hypot(c.x - l.x, c.z - l.z); if (d <= go && crumbs.length > 1) { l.x = c.x; l.z = c.z; l.y = c.y; go -= d; crumbs.shift(); continue; } if (d > 0.05) { const k = Math.min(1, go / d); l.x += (c.x - l.x) * k; l.z += (c.z - l.z) * k; l.y += (c.y - l.y) * k; } break; }
     const dx = l.x - x0, dz = l.z - z0, d = Math.hypot(dx, dz), { pose: p } = l; p.way += d; p.run = damp(p.run, clamp(pace / 2.2, 0, 1), 10, dt);
     const look = pace > 0.4 && d > 1e-4 ? Math.atan2(dx, dz) : Math.atan2(me.x - l.x, me.z - l.z); p.yaw += wrap(look - p.yaw) * (1 - Math.exp(-dt * (pace > 0.4 ? 9 : 4)));

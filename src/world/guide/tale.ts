@@ -20,7 +20,7 @@ export const CHAPTERS: readonly Chapter[] = [
     talk: [
       L('Erschrick nicht. Ich bin Laterne Nummer 1826. Das ist auch mein Baujahr.'), L('Ich brenne mit Gas, nicht mit Strom. Darum habe ich als Einzige gesehen, wer in Berlin das Licht ausgemacht hat.'),
       L('Sie lief auf zwei Federn davon, mit einem Koffer in der Hand. Ihre Spuren leuchten nur in meinem Licht.'), L('Geh Du vor, ich leuchte. Und keine Sorge, ich falle nicht auf. In Berlin bin ich nicht das Seltsamste auf der Straße.'),
-    ], tip: 'Bleib bei den Spuren. Die Laterne läuft Dir nach und macht sie sichtbar.',
+    ], tip: 'Bleib bei den Spuren. Die Laterne läuft neben Dir und macht sie sichtbar.',
   },
   { name: 'Die Hauptsicherung', goal: 'Fang die Hauptsicherung', place: 'Leipziger Platz', talk: [], tip: 'Lädt sie sich auf, geh raus aus dem Kreis. Nach dem Knall ist sie müde, dann pack sie!' },
   {
