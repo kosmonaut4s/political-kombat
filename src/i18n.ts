@@ -2902,6 +2902,7 @@ const EN: Record<string, string> = {
   'Stell Dich im Tiergarten unter das Luftschiff und drück E, es holt Dich im Lichtstrahl hoch. Leertaste steigt, C sinkt. Schalte auf die eigene Sicht um: Du sitzt auf der Brücke, hinter Dir liegt die Lounge.': 'Stand below the airship in the Tiergarten and press E, and it takes you up in its beam of light. Space climbs, C sinks. Switch to your own eyes: you sit on the bridge, and behind you is the lounge.',
   'Warte, bis einer über Dir ist, und drück E. Er landet neben Dir, die Tür klappt hoch. Leertaste steigt, C sinkt. Schau auch einmal von innen. Aussteigen am Boden mit E.': 'Wait until one is above you and press E. It lands beside you and the door swings up. Space climbs, C sinks. Have a look from the inside too. Get out on the ground with E.',
   // the story of the light
+  'Geschichte vom Licht': 'Story of the light',
   'Stempel {n} von {all}.': 'Stamp {n} of {all}.',
   'Wer hat in Berlin das Licht ausgemacht?': 'Who turned off the lights in Berlin?',
   'Wer hat das Licht ausgemacht?': 'Who turned off the lights?',

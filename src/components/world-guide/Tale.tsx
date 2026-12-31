@@ -29,8 +29,8 @@ export function useTale(world: WorldSession | null, host: Host): { tale: Tale | 
   /** Another chapter: from here on it counts as begun, whatever happens to the page. */
   const to = (n: number, now = tale) => { useGuide.getState().mark({ tale: n }); now?.go(n); if (CHAPTERS[n]?.tip) does.current.note(CHAPTERS[n].tip); };
   const film = (name: 'meet' | 'burst' | 'light', scene: CityScene, spot: Spot, then: () => void) => {
-    let on = false; does.current.covered.current = true; does.current.note(null);
-    does.current.play({ ...scene, live: (s) => { if (!on) { on = true; tale?.stage(name, spot); } tale?.act(s); } }, spot, () => { tale?.stage(null); then(); }, undefined, true);
+    let on = false; const stage = (at: Spot | null) => { const p = world?.view.people; if (p) p.stage = at; }; does.current.covered.current = true; does.current.note(null);
+    does.current.play({ ...scene, live: (s) => { if (!on) { on = true; tale?.stage(name, spot); stage(spot); } tale?.act(s); } }, spot, () => { tale?.stage(null); stage(null); then(); }, undefined, true);
   };
   const talk = (n: number, now = tale) => { does.current.covered.current = true; does.current.note(null); tell({ lines: CHAPTERS[n].talk, then: () => to(n, now) }); };
   const end = () => {

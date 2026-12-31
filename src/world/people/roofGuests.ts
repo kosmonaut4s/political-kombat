@@ -1,5 +1,6 @@
 import { Rng } from '@/utils/random';
 import { DECK, onRoof, type Roof } from '../city/roofs';
+import { SWITCH } from '../guide/tale';
 import { CAST, type Clip, MOVES } from './cast';
 import type { Person } from './crowd';
 
@@ -25,7 +26,7 @@ export function guestsOf(roof: Roof, most: number, kinds: number): RoofGuest[] {
   return place(rng).map(([u, v, face, clips]): RoofGuest => {
     const { x, z } = onRoof(roof, u, v), own = rng.next();
     return { avatar: rng.int(1 << 16) % kinds, own, x, y: roof.y + DECK.high, z, px: x, pz: z, heading: roof.turn + face, clips, off: rng.range(EACH, 400), clip: 'idle', at: 0, from: 'idle', fromAt: 0, mix: 0, umbrella: false, there: 1, tilt: 0, speed: 0, guest: -1, guise: -1 };
-  }).slice(0, most);
+  }).filter((g) => Math.hypot(g.px - SWITCH.x, g.pz - SWITCH.z) > 3.7 /* the main switch stands at the rail of one of them */).slice(0, most);
 }
 /** What they do at this time. Whoever dances beside the player makes room. */
 export function party(guests: readonly RoofGuest[], time: number, x: number, y: number, z: number): void {

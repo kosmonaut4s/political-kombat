@@ -89,6 +89,7 @@ import { EmoteBar } from '@/components/world/EmoteBar';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
+import { CABINET, OFFICE, START as TALE_START, SWITCH } from '@/world/guide/tale';
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { EGGS } from '@/world/guide/eggs';
 import { FEST_TEXTS, type Kind, PLACES as FESTS } from '@/world/guide/fests';
@@ -686,6 +687,8 @@ export function WorldScreen() {
     const b = BOARDS.find((e) => e.id === place)!, s = Math.sin(b.turn), c = Math.cos(b.turn);
     travel({ x: b.x + s * 1.6, z: b.z + c * 1.6 }, b.turn + Math.PI);
   };
+  /** to where a chapter of the story begins */
+  const toTale = (n: number) => { const at = [TALE_START, TALE_START, CABINET][n]; if (n > 3) travel(SWITCH.roof.foot, SWITCH.yaw, () => tale.to(n)); else if (at) travel({ x: at.x + Math.sin(at.yaw) * 2.2, z: at.z + Math.cos(at.yaw) * 2.2 }, at.yaw + Math.PI, () => tale.to(n)); else travel({ x: OFFICE.x, z: OFFICE.z }, Math.PI, () => tale.to(n)); };
   /** puts somebody in front of the player, or beside or behind them where a wall or a board is too near */
   const call = (id: string) => {
     const { mover: { x, z, heading }, ground } = ready!, y = (ground.height(x, z) ?? 0) + 1;
@@ -740,7 +743,7 @@ export function WorldScreen() {
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
-      {ready && admin && !mapped && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel tabs={test ? WORLD_TABS.slice(0, 1) : WORLD_TABS}>{(tab) => <WorldCheats tab={tab} {...(!test && { onGo: (to) => travel(to, to.heading), onBack: before && (() => travel(before, before.heading)), onLife: showLife, onRepair: tryRepair, onFest: tryFest, onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} />}</CheatPanel>}
+      {ready && admin && !mapped && !duel && !film && !asks && !talk && !rate && !menu && !office && !person && <CheatPanel tabs={test ? WORLD_TABS.slice(0, 1) : WORLD_TABS}>{(tab) => <WorldCheats tab={tab} {...(!test && { onGo: (to) => travel(to, to.heading), onBack: before && (() => travel(before, before.heading)), onLife: showLife, onRepair: tryRepair, onFest: tryFest, onTale: toTale, onVisit: (v) => { useCheats.getState().set({ open: false }); travel(v, v.heading, () => setRead({ id: 'visit', x: v.x, y: 0, z: v.z, title: v.title, text: v.text })); }, onJump: jump, onCall: call, onClear: () => rivals?.clear(), onMeet: meet })} />}</CheatPanel>}
       {ready && mapped && <WorldMap live={!open} onTurn={maps ? turnMap : undefined} atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} navi={navi} task={target} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} onBought={bought} />}

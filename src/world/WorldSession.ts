@@ -69,7 +69,7 @@ export interface View extends Keeper {
   readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
   readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
-  readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
+  readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean; stage: { x: number; z: number } | null };
   /** the little robots that help, and the secret files that are not there any more */
   readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: (Fleet & { readonly roads: Roads }) | null; /** the taxis of the other players */ cabs: readonly Cab[]; /** cars that somebody can take, see Cars */ readonly taken: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void }; nearest(x: number, z: number, reach: number): Offer<CarRide> | null; pace(car: number): number; take(o: Offer<CarRide>): boolean; lead(at: Partial<Driven>): void; leave(stay: boolean): void; lend(kind: CarRide, car: number): Lent; solids(x: number, z: number): readonly Solid[] };

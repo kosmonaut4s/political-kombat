@@ -5,6 +5,7 @@ import { goddess, HIGH } from './LandmarksColumn';
 import { type ColumnShow, FAR_GLSL } from './LandmarksColumnLook';
 import { cathedral } from './LandmarksDom';
 import { Shape } from './LandmarksShape';
+import { uVeil, VEIL_GLSL } from './LifeField';
 import type { Shared } from './shared';
 
 /** Where they stand in the world: the television tower, the Victory Column, the dome of the cathedral, and the towers of the two churches on Gendarmenmarkt. The houses below the domes are in the data. */
@@ -93,7 +94,7 @@ export function far(fine: boolean): BufferGeometry {
 export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: ColumnShow): ShaderMaterial {
   const TAU = '6.2831853', mid = ([x, z]: readonly number[]) => `vec3( ${x.toFixed(1)}, 0.0, ${z.toFixed(1)} )`;
   return d.add(new ShaderMaterial({
-    uniforms: { uTime: s.uniforms.uTime, uEye: eye, ...show.uniforms }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { uTime: s.uniforms.uTime, uVeil, uEye: eye, ...show.uniforms }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `attribute vec4 aLook; uniform vec3 uEye; uniform float uNear; flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP;
       void main(){ vKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vRay = position - uEye; vN = normal; vP = uv * 2.0 - 1.0;
         vec3 mid = position.x < 0.0 ? ${mid(COLUMN)} : position.x > 1800.0 ? ${mid(TOWER)} : ${mid(DOM)}; float near = min( 1.0, 2250.0 / length( mid.xz - uEye.xz ) );
@@ -101,7 +102,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         vec4 p = modelViewMatrix * vec4( uEye + ( position - uEye ) * near, 1.0 ); if ( vLit.x > 0.5 ) p.xy += vP * vLit.y * near; gl_Position = projectionMatrix * p;
         if ( vLit.x > 0.5 ) gl_Position = gl_Position.w > 0.0 ? vec4( gl_Position.xy / gl_Position.w, 0.99999, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 ); // behind the towers, and all of them at exactly the same depth, or one would cut a hole into the other
         else if ( position.x < 0.0 && uNear > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); } // the column itself stands there`,
-    fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime;
+    fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime; ${VEIL_GLSL}
       float dice( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       // a line at every whole number, as wide as w, that gets paler instead of flickering far away
       float seam( float x, float w ){ float d = abs( fract( x + 0.5 ) - 0.5 ), f = fwidth( x ); return ( 1.0 - smoothstep( w, w + max( f, 0.0001 ), d ) ) * ( 1.0 - smoothstep( 0.25, 0.6, f ) ); }
@@ -144,7 +145,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         vec3 n = normalize( vN ); float r = length( vP ), beat = 0.5 + 0.5 * sin( uTime * 2.6 + vAt.y * 0.02 );
         if ( vLit.x > 0.5 ) { // a light: only adds
           vec3 hue = vKind == 7 ? vec3( 1.0, 0.55, 0.14 ) : vKind == 8 ? vec3( 0.3, 0.75, 1.0 ) : vec3( 1.0, 0.03, 0.04 ) * ( 0.25 + 1.6 * beat * beat * beat );
-          gl_FragColor = vec4( hue * vLit.z * ( pow( max( 0.0, 1.0 - r ), 2.4 ) + ( vKind == 8 ? 0.0 : exp( - r * r * 60.0 ) ) ), 0.0 ); if ( r > 1.0 ) discard; return; }
+          gl_FragColor = vec4( hue * vLit.z * ( vKind > 6 ? unveiled( vAt.xz ) : 1.0 ) * ( pow( max( 0.0, 1.0 - r ), 2.4 ) + ( vKind == 8 ? 0.0 : exp( - r * r * 60.0 ) ) ), 0.0 ); if ( r > 1.0 ) discard; return; }
         bool gate = vAt.x < 0.0; float up = exp( - max( 0.0, vAt.y ) / ( gate ? 40.0 : 90.0 ) ), side = 0.55 + 0.45 * dot( n, normalize( vec3( gate ? 0.8 : -0.8, 0.1, 0.5 ) ) );
         vec3 c = vec3( 0.075, 0.07, 0.16 ) * side + vec3( 0.2, 0.05, 0.22 ) * up * side;
         if ( vKind == 0 && vAt.x < 1800.0 ) c = c * 0.6 + vec3( 0.3, 0.19, 0.1 ) * side * exp( - max( 0.0, vAt.y - ( vAt.x < 1200.0 ? 24.0 : 42.0 ) ) / 20.0 );
@@ -169,6 +170,6 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         else if ( vKind == 6 ) c = vec3( 0.02, 0.62, 1.0 ) * vLit.z;
         else if ( vKind == 7 ) c = vec3( 1.0, 0.56, 0.12 ) * ( vAt.x > 1200.0 && vAt.x < 1800.0 ? 0.12 + 0.6 * side * side : 0.5 + 1.1 * side );
         if ( vAt.x > 1800.0 ) c = tower( n ); if ( gate ) c = pillar( n, normalize( vRay ), vKind );
-        float seen = 0.94 - 0.94 * exp( - max( 0.0, vAt.y ) / ( gate ? 14.0 : 45.0 ) ); if ( vAt.x > 0.0 ) seen = max( seen, 1.0 - smoothstep( 300.0, 1000.0, length( vRay ) ) ); gl_FragColor = vec4( c * seen, seen ); }`,
+        float seen = 0.94 - 0.94 * exp( - max( 0.0, vAt.y ) / ( gate ? 14.0 : 45.0 ) ); if ( vAt.x > 0.0 ) seen = max( seen, 1.0 - smoothstep( 300.0, 1000.0, length( vRay ) ) ); gl_FragColor = vec4( c * seen * ( 0.12 + 0.88 * unveiled( vAt.xz ) ), seen ); }`,
   }));
 }

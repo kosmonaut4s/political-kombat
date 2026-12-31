@@ -262,7 +262,7 @@ const ACTS: Record<'meet' | 'burst' | 'light', (o: Stage) => void> = {
   light({ t, stand, lantern, fuse, past, say, veil }) {
     // she lets go, and after the lever the light runs over the city, slowly at first
     const runs = Math.max(0, t - LEVER - 0.5); veil(runs ? runs * 24 + runs * runs * 34 - VEIL : -VEIL, t > 19 ? 0 : 0.98 * ramp(t, 4.2, 5.8) * (uStill.value ? 1 : 1 - 0.5 * beat(t, 4.7, 5.3)));
-    const leaves = Math.max(0, t - 19.5), turns = beat(t, 21.4, 23.6); if (past(LEVER)) lantern.pose.kick = fuse.pose.kick = 1; if (past(11.6)) say('lantern', 'Da ist es wieder!', 2.4); if (past(21.5)) say('fuse', 'Tschüss, Berlin!', 2.2);
+    const leaves = Math.max(0, t - 19.5), turns = beat(t, 21.4, 23.6); if (past(LEVER)) lantern.pose.kick = fuse.pose.kick = 1; if (past(10.3)) say('lantern', 'Da ist es wieder!', 2); if (past(21.5)) say('fuse', 'Tschüss, Berlin!', 2.2);
     const cheer = ramp(t, 11.2, 11.6), hop = cheer * (1 - ramp(t, 18.6, 19.2)) * Math.abs(Math.sin(t * 5)) * (uStill.value ? 0.1 : 0.34), way = Math.min(leaves, 1.9) * 1.3 + Math.max(0, t - 23.6) * 1.3;
     stand(lantern, -2.2, -0.3, 0.5, { glad: cheer, wave: beat(t, 20.2, 26), up: hop * 0.6, stiff: 0 }); stand(fuse, 1.9 + way, 0.2 + way * 0.35, leaves ? 1.2 * (1 - turns) - 0.1 * turns : -0.4, { glad: cheer, up: hop, run: leaves && !turns ? 1 : 0, way: way * 1.1, wave: turns });
   },
