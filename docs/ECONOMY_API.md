@@ -67,6 +67,7 @@ Kinds: `takeover`, `start`, `win:<kind>`, `loss:<kind>`, `pay:<kind>`, `job`, `s
 | masked | 120 | 45 | 40 | 4 |
 | street | 8 | 15 | 5 | 40 |
 | tough | 40 | 15 | 10 | 10 |
+| fest (only by the server itself when a shared hunt is won, `403` when a client claims it) | 40 | 0 | 0 | 12, one for each hunt |
 | file (+ `"file": "tor"`, the ids of `FILES` in `guide.ts` and `EGGS` in `eggs.ts`) | 30 | – | 5 | 40, each once |
 | set (+ `"file": "satz-nord"`, all odd things of a district) | 100 | – | 5 | 5, each once. `409 missing` with `"missing": ["telefon", …]` while not all of them are claimed as `file`: claim those first |
 
@@ -200,6 +201,7 @@ Additions to the protocol in `server/README.md`. An older game sends and needs n
 - `{ "t": "me", "token": "…" }` after every connection: says which profile the line belongs to; `null` ends that. Answer `{ "t": "me", "ok": true }`. The last device counts. Send it again after a login or logout.
 - `city` to the server may have `"shard": "B2"` (send back the one from before when the line was lost, or one to change to) and `"friend": "<nickname>"` (only after `me`; the city that profile is in). Both are wishes: if there is no room or no such city, one stays or gets into the fullest one with room. `city` with a wish while one is in moves to the other city: a new `you`, new people, and `at` and `kerb` as after coming in. Not during a fight.
 - `{ "t": "egg", "id": "telefon" }` to a server that has said `"eggs": 1`: one has set off this odd thing and stands within 6 m of it. Everybody in the city gets `{ "t": "egg", "id": "telefon", "ago": 0, "n": 3 }` (milliseconds since it began, how often it has), whoever comes in later as well. While it runs nobody can start it again: they get how it stands. Who it was is not said.
+- `{ "t": "fest", "n": 4013392 }` to a server that has said `"fests": 1`: one has touched the golden piggy bank of hunt `n` and stands beside it. Hunts follow the clock of the server alone (`fests.ts` in the game and `FEST` in `catalog.js` hold the same times and squares, a test compares them), so nothing is sent while nobody touches it. A touch counts once in 1.5 s for each player and only on the square of the hunt (14 m more than its radius). Everybody gets `{ "t": "fest", "n": 4013392, "sum": 3, "goal": 10, "by": 2 }`, whoever comes in later as well; the last one carries `"won": 21.5` (seconds since it began), and whoever has helped and has a profile gets `"paid": 40` or `0` when the day is full.
 - `{ "t": "mission", "id": "…", "state": "IN_PROGRESS", "seen": [1, 0], "began"?: …, "time"?: … }`: one has got further. For the new balance ask `GET /wallet`.
 
 20 people a city, 10 cities, `city-full` after that. Cities do not hear each other. An empty one goes, except the last.

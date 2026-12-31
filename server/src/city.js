@@ -1,6 +1,6 @@
 // Everybody who walks through Berlin at the same moment. The server passes on who is there, where they are and who wants to fight whom; it does not know
 // how a fight ends. More people than one city holds are spread over several of them, see Cities.
-import { EGGS } from './catalog.js';
+import { EGGS, FEST, festOn } from './catalog.js';
 
 import { hasSeat, looseOf, SKIES } from './validate.js';
 
@@ -33,6 +33,7 @@ export class City {
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
     this.mates = new Map(); // playerId -> { by: playerId of the driver, ride: the car it was }
     this.eggs = new Map(); // id -> { at: when it began, n: how often it has }
+    this.fest = null; // the last show somebody has joined in: { n, hits: playerId -> when they last touched it, sum, won: after how many milliseconds it was full }
     this.hulls = new Map(); // kind and number -> { home: [kind, number], at: [x, y, z, turn] | null, by, since }; for a tram the turn is the second of the city in which it was left
   }
 
@@ -122,6 +123,21 @@ export class City {
   /** What it is doing just now, or null. It says nothing about who has set it off. */
   show(id, now = Date.now()) { const e = this.eggs.get(id); return e && now - e.at < EGGS[id][3] * 1000 - EGG_SOON ? { t: 'egg', id, ago: Math.max(0, now - e.at), n: e.n } : null; }
 
+  /** Somebody has touched the piggy bank that runs over a square. False when it does not count: not there, too soon again, over, or full already. */
+  touch(playerId, n, now = Date.now()) {
+    const at = this.all.get(playerId)?.at, on = festOn(now);
+    if (!at || on?.n !== n || now > on.began + FEST.lasts * 1000 || Math.hypot(at[0] - on.x, at[2] - on.z) > on.r + FEST.beside) return false;
+    if (this.fest?.n !== n) this.fest = { n, hits: new Map(), sum: 0, won: null };
+    const { fest } = this; if (fest.won !== null || now - (fest.hits.get(playerId) ?? -Infinity) < FEST.gap * 1000) return false;
+    fest.hits.set(playerId, now); fest.sum++; if (fest.sum >= FEST.goal(fest.hits.size)) fest.won = now - on.began;
+    return true;
+  }
+  /** How it stands, or null when nobody has touched the one that is on. `by`: who has just done so. */
+  hunted(by, now = Date.now()) {
+    const { fest } = this; if (!fest || festOn(now)?.n !== fest.n) return null;
+    return { t: 'fest', n: fest.n, sum: fest.sum, goal: FEST.goal(fest.hits.size), ...(by && { by: this.all.get(by)?.id }), ...(fest.won !== null && { won: fest.won / 1000 }) };
+  }
+
   /** Whether somebody (an entry of `all`) has hidden somebody else; that needs a profile on both sides. */
   hid(p, other) { return other.profile !== null && other !== p && p.hides.has(other.profile); }
 
@@ -167,10 +183,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `fests`: and the piggy bank; an older one would close the line. */
   people(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, fests: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

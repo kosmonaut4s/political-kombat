@@ -38,6 +38,7 @@ export class Economy {
     const all = this.ledger.got(profile, 'win:*', dayStart(now)), last = this.ledger.got(profile, 'win:*', now - 60_000).last, wait = last === null ? 0 : last + f.gap * 1000 - now;
     if (wait > 0) throw new Refused(429, 'soon', { wait });
     if (all.sum + f.win > DAY_CAP || this.ledger.got(profile, `win:${kind}`, dayStart(now)).n >= f.day) throw new Refused(429, 'day');
+    if (f.each && this.ledger.got(profile, `win:${kind}`, now - f.each * 1000).n) throw new Refused(429, 'soon', { wait: f.each * 1000 });
     if (once && !this.ledger.once(profile, `file:${file}`, now)) throw new Refused(409, 'again');
     this.ledger.move(BANK, purse(profile), f.win, `win:${kind}`, now, { ref: once ? file : '', xp: f.win });
     return { moved: f.win };

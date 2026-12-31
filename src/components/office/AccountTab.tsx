@@ -11,7 +11,7 @@ export const KINDS: Readonly<Record<string, string>> = {
   mission: 'Auftrag erledigt', refund: 'Belohnung zurück', takedown: 'Vom Admin zurückgegeben', event: 'Woche', lease: 'Arena gekauft oder verlängert', arena: 'Anteil am Eintritt einer Arena', entry: 'Eintritt in eine Arena', closed: 'Geschlossen',
 };
 export const ABOUT: Readonly<Record<string, string>> = {
-  fight: 'Kampf', boss: 'Boss', rival: 'Gegner in Berlin', player: 'Kampf gegen Spieler', provoked: 'Provokation', offered: 'Herausforderung', attacked: 'Überfall', masked: 'Maske', street: 'Straße', tough: 'Harter Brocken', file: 'Geheimakte',
+  fight: 'Kampf', boss: 'Boss', rival: 'Gegner in Berlin', player: 'Kampf gegen Spieler', provoked: 'Provokation', offered: 'Herausforderung', attacked: 'Überfall', masked: 'Maske', street: 'Straße', tough: 'Harter Brocken', file: 'Geheimakte', fest: 'Sparschwein-Jagd',
   tip: 'Tipp geben', tour: 'Stadt zeigen', energy: 'Energie', taxi: 'Taxi', vending: 'Automat', stall: 'Imbiss',
 };
 export function Ledger({ list }: { list: readonly Entry[] }) {

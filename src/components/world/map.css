@@ -55,10 +55,12 @@
 .map-part { position: absolute; z-index: 2; top: -104px; left: -60px; width: 120px; display: grid; justify-items: center; cursor: pointer; font-family: var(--font-cond); }
 .map-part b { pointer-events: auto; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; font-size: 1.05rem; color: #ffe9b0; background: radial-gradient(#14081f 58%, transparent 60%), conic-gradient(#ffd76a var(--share), #ffffff33 0); box-shadow: 0 0 16px rgb(255 176 46 / 0.5); }
 .map-part span { pointer-events: auto; font-weight: 600; color: #ffd76a; text-shadow: 0 0 4px #0b0718, 0 1px 3px #0b0718; }
-.map-mend { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border-radius: 50%; background: #3d2205; border: 2px solid #ffb02e; }
-.map-mend svg { width: 16px; height: 16px; fill: #ffd76a; }
+:is(.map-mend, .map-fest) { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border-radius: 50%; background: #3d2205; border: 2px solid #ffb02e; }
+:is(.map-mend, .map-fest) svg { width: 16px; height: 16px; fill: #ffd76a; }
 .map-mend:is(:hover, :focus-visible) { background: #a8740c; }
 .map-life[data-far] .map-mend { display: none; }
+.map-fest { z-index: 3; top: -20px; left: -20px; width: 40px; height: 40px; background: #2a1602; border-color: #ffb640; box-shadow: 0 0 0 5px rgb(255 182 64 / 0.28), 0 0 22px #ffb640; }
+.map-fest svg { width: 26px; height: 26px; fill: #ffb640; }
 
 /* an arena: a ring, golden once somebody has won there; its name comes when one looks closer */
 .map-place[data-arena] i { filter: drop-shadow(0 0 7px rgb(255 160 40 / 0.8)); }

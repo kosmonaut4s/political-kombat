@@ -21,6 +21,7 @@ export const NEWS: readonly News[] = [
       'Gendarmenmarkt nach echtem Vorbild: Beide Dome mit ihren Kirchen und das Konzerthaus stehen neu da, mit Säulen, Giebeln, Statuen und Kuppeln. Die Treppen und Säulenhallen kannst Du betreten.',
       'Lichtshow am Konzerthaus: Notenlinien, Equalizer, fallende Akten und Lichtringe wechseln sich ab. Die Kirchen daneben bleiben ruhig.',
       'Figurenwahl wie im Kino: Jede Figur hat eine eigene Bühne mit Lichtwand, Scheinwerfern, spiegelndem Boden und ihren Markenzeichen, vom Windrad bis zum langen Tisch. Wer noch keinen Gegner hat, sieht dessen Platz schon leuchten.',
+      'Neu auf neun Plätzen: Alle siebeneinhalb Minuten bricht irgendwo ein goldenes Sparschwein aus. Fangt es zusammen, mit jedem Treffer wird es voller. Ist es voll, platzt es vor Glück, und wer geholfen hat, bekommt 40 Credits. Sonst springt es ins Haushaltsloch.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [
@@ -33,6 +34,7 @@ export const NEWS: readonly News[] = [
       { id: 'konzerthaus-licht', x: 935, z: 625, heading: -1.7, title: 'Konzerthaus', text: 'Warte kurz: Alle 15 Sekunden wechselt das Lichtbild. Dann die Treppe hinauf zu den Säulen.' },
       { id: 'domturm', x: 948, z: 560, heading: -2.2, title: 'Französischer Dom', text: 'Geh einmal herum. Oben auf der Kuppel steht die goldene Figur mit dem Palmzweig.' },
       { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
+      { id: 'sparschwein', x: -340, z: 79, heading: 1.57, title: 'Goldenes Sparschwein', text: 'Links oben steht, wann und auf welchem Platz es losgeht, die Karte zeigt es golden. Lauf hinein, um es zu treffen. Als Admin sofort: Welt, Sparschwein jetzt loslassen.' },
     ],
   },
   {

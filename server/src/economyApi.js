@@ -47,7 +47,8 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     return { target: b.id, about, content: mission ? `${mission.title}\n${mission.text}` : `${itemOf(offer.item)?.name}: ${offer.price}` };
   };
   const ACTS = {
-    '/wallet/claim': (me, b, t) => { const out = economy.claim(me.id, b, t); if (b.won && b.kind === 'file') life.egg(me.id, b.file, t); if (b.won && b.kind === 'arena') life.here(me.id, 'arena', t, town.at(me.id), t); return out; },
+    // the piggy bank is only paid by the server itself (handle.fest)
+    '/wallet/claim': (me, b, t) => { if (b.kind === 'fest') throw new Refused(403, 'claim'); const out = economy.claim(me.id, b, t); if (b.won && b.kind === 'file') life.egg(me.id, b.file, t); if (b.won && b.kind === 'arena') life.here(me.id, 'arena', t, town.at(me.id), t); return out; },
     '/life/do': (me, b, t) => life.repair(me.id, b, town.at(me.id), t),
     '/wallet/spend': (me, b, t) => economy.spend(me.id, b.kind, t),
     '/jobs/start': (me, b, t) => economy.startJob(me.id, b.kind, t),
@@ -87,6 +88,11 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
     const t = now(), out = missions?.tick(where, t) ?? [], at = new Map(out.length ? where.map(([p, x, z]) => [p, [x, z]]) : []);
     for (const [profile, m] of out) if (m.state === 'REWARDED') life.here(profile, 'mission', m.id, at.get(profile), t);
     return out;
+  };
+  /** Somebody has helped to fill the piggy bank, and the server has seen it. Gives back what they get. */
+  handle.fest = (profile) => {
+    const p = profile && profiles?.byId(profile), t = now(); if (!p) return 0;
+    try { return ledger.tx(() => { ledger.open(p, t); return economy.claim(p.id, { kind: 'fest', won: true }, t).moved; }); } catch (e) { if (!(e instanceof Refused)) console.error('fest:', e.message); return 0; }
   };
   /** Somebody has said what they think of a place; an idea at a place was built. */
   handle.voted = (profile, place, x, z) => life?.here(profile, 'vote', place, [x, z], now());
