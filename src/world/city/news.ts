@@ -34,6 +34,7 @@ export const NEWS: readonly News[] = [
       'Die U-Bahn fährt: Alle 64 Sekunden kommt auf jeder Linie in jeder Richtung ein Zug, für alle Spieler derselbe. Die Türen gehen auf, Du läufst hinein, bleibst stehen oder gehst durch den Wagen und steigst aus, wo Du willst. Tafeln am Bahnsteig zählen die Sekunden, neben der Minikarte stehen die nächsten Züge und im Zug der nächste Halt mit Umsteigen. Mitspieler fahren im selben Wagen mit. Wer auf den Schienen steht, wird angehupt und springt zur Seite.',
       'Unten ist jetzt Leben: Fahrgäste kommen die Treppe herunter, warten auf Bänken und am Bahnsteig, steigen ein, setzen sich und steigen am Ziel wieder aus. Alle Spieler sehen dieselben Leute am selben Platz. Manche sagen auch etwas, und es wird lauter, je voller es ist.',
       'Bahnhöfe zum Verweilen: Auf jedem Bahnsteig stehen jetzt Bänke, der Kiosk „Späti unten“ und Automaten, an den Wänden hängen leuchtende Plakate. Setz Dich mit E hin, dann kommt Deine Energie schneller zurück, oder hol Dir für ein paar Credits etwas zu essen.',
+      'Rolltreppen in jedem Bahnhof: Rechts geht es hoch, links hinunter. Stell Dich drauf und Du wirst mitgenommen, oder lauf und sei schneller. Grüne Pfeile im Boden zeigen, wo Du einsteigst. Auch die Fahrgäste stehen darauf, und alle Spieler sehen dieselbe Stufe an derselben Stelle.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [

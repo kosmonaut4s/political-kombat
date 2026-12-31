@@ -3,7 +3,7 @@ import { FALL, RUN, STAIR } from '../under/area';
 import { HOUSE, PARAPET } from '../under/doors';
 
 /** What a corner belongs to; the shader decides by it what is painted there. `uv` is in metres: along the room, and across it or above its floor. */
-export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20, /* what stands on the platform, numbered the same way in tools/under/platform.py */ slat: 21, coat: 22, goods: 23, poster: 24, dark: 25 } as const;
+export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20, /* what stands on the platform, numbered the same way in tools/under/platform.py */ slat: 21, coat: 22, goods: 23, poster: 24, dark: 25, /* the moving stairs: the steps and the handrails that go up and those that go down, and the plates at their ends, a green one to get on and a red one */ up: 26, down: 27, beltUp: 28, beltDown: 29, comb: 30 } as const;
 export type P3 = readonly [number, number, number];
 /** Metres: the size of a sign, and how many names lie below each other in the picture of all of them, in two columns. */
 export const SIGN = { w: 6.4, h: 0.72, rows: 9 };
@@ -60,10 +60,31 @@ function passage(s: Shape, a0: number, y: number) {
 /** Both rails of a stair whose steps lead from y0 at a0 to y1 at a1, with a thread of light below them. */
 function rails(s: Shape, a0: number, a1: number, y0: number, y1: number) { for (const e of [-1, 1]) { const c = e * (W - 0.09); s.bar(a0, a1, c - 0.03, c + 0.03, y0 + 0.9, y1 + 0.9, 0.05, PART.metal); s.bar(a0, a1, c - 0.012, c + 0.012, y0 + 0.88, y1 + 0.88, 0.02, PART.neon); } }
 
+/** What stands beside moving stairs from `c0` to `c1`: a wall that ends round on both sides, with a band of light, and a handrail on it on each side where somebody goes, `belts`. */
+function beside(s: Shape, c0: number, c1: number, belts: readonly (readonly [c: number, id: number])[]) {
+  const high = 0.88, R0 = 0.3, flat = STAIR.over - R0, n = 8;
+  // its outline from the lower end to the upper one: half a circle, along the stairs, and half a circle
+  const turn = (a: number, y: number, d: number) => Array.from({ length: n + 1 }, (_, i): [number, number, number, number] => { const w = (Math.PI * i) / n; return [a + d * Math.sin(w) * R0, y + high - R0 + Math.cos(w) * R0, d * Math.sin(w), Math.cos(w)]; });
+  const low = turn(-flat, 0, -1).reverse(), top = turn(RUN + flat, FALL, 1), slope = Math.hypot(RUN, FALL), up = [-FALL / slope, RUN / slope] as const, line: [number, number, number, number][] = [...low, [0, high, ...up], [RUN, FALL + high, ...up], ...top];
+  const strip = (a0: number, a1: number, more: number, id: number, sides: boolean) => { let far = 0; for (let i = 1; i < line.length; i++) { const [p, q] = [line[i - 1], line[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1e-6) continue; const nx = (p[2] + q[2]) / 2, ny = (p[3] + q[3]) / 2, at = (e: typeof p, c: number, m: number) => s.at(e[0] + e[2] * m, c, e[1] + e[3] * m);
+    s.quad([at(p, a0, more), at(q, a0, more), at(q, a1, more), at(p, a1, more)], s.to(nx, 0, ny), [[far, a0], [far + l, a0], [far + l, a1], [far, a1]], id); if (sides) for (const [c, e] of [[a0, -1], [a1, 1]]) s.quad([at(p, c, 0), at(q, c, 0), at(q, c, more), at(p, c, more)], s.to(0, e, 0), [[far, 9], [far + l, 9], [far + l, 9], [far, 9]], id); far += l; } };
+  strip(c0, c1, 0, PART.metal, false); for (const [c, id] of belts) strip(c - 0.045, c + 0.045, 0.055, id, true);
+  for (const [c, e] of [[c0, -1], [c1, 1]] as const) {
+    s.along(0, RUN, c, 0, high, e, PART.dark, FALL, FALL + high); for (const [a, y, d] of [[0, 0, -1], [RUN, FALL, 1]] as const) { s.along(Math.min(a, a + d * flat), Math.max(a, a + d * flat), c, y, y + high, e, PART.dark); const m = s.at(a + d * flat, c, y + high - R0), o = turn(a + d * flat, y, d); for (let i = 1; i <= n; i++) s.quad([m, s.at(o[i - 1][0], c, o[i - 1][1]), s.at(o[i][0], c, o[i][1]), m], s.to(0, e, 0), [[0, 0], [0, 0], [0, 0], [0, 0]], PART.dark); s.along(Math.min(a + d * flat, a + d * STAIR.over), Math.max(a + d * flat, a + d * STAIR.over) - 0.12, c, y, y + high - R0, e, PART.dark); }
+    s.bar(0, RUN, Math.min(c, c + e * 0.012), Math.max(c, c + e * 0.012), 0.42, FALL + 0.42, 0.035, PART.neon); s.bar(0, RUN, Math.min(c, c + e * 0.012), Math.max(c, c + e * 0.012), 0.76, FALL + 0.76, 0.02, PART.neon);
+  }
+}
+/** The moving stairs from a platform up to a passage: on the right-hand side they go up, on the other one down. The steps go on in UnderLook, and come out of the floor and lie down in it there. */
+function escalators(s: Shape) {
+  const { mid, skirt } = STAIR, inner = W - skirt, { u } = s; s.u = 0;
+  for (const [c0, c1, id] of [[mid, inner, PART.up], [-inner, -mid, PART.down]] as const) for (let i = -1; i < N; i++) { s.across(i * run, c0, c1, i * rise, (i + 1) * rise, -1, id); s.flat(i * run, (i + 1) * run, c0, c1, (i + 1) * rise, id); }
+  // the plates in the floor: where one gets on arrows run on, where one gets off none
+  for (const [c0, c1, side] of [[mid, inner, 1], [-inner, -mid, -1]] as const) for (const [a0, a1, y, on] of [[-0.6, 0, 0, side > 0], [RUN, RUN + 0.6, FALL, side < 0]] as const) { const far = on === side > 0 ? [0, 0.6] : [0.6, 0], go = on ? 0 : 2; s.quad([s.at(a0, c0, y + 0.006), s.at(a1, c0, y + 0.006), s.at(a1, c1, y + 0.006), s.at(a0, c1, y + 0.006)], [0, 1, 0], [[far[0] + go, -0.68], [far[1] + go, -0.68], [far[1] + go, 0.68], [far[0] + go, 0.68]], PART.comb); }
+  beside(s, -mid, mid, [[0.075, PART.beltUp], [-0.075, PART.beltDown]]); beside(s, inner, W, [[inner + 0.07, PART.beltUp]]); beside(s, -W, -inner, [[-inner - 0.07, PART.beltDown]]); s.u = u;
+}
 /** The stairs up from a platform; the frame lies at their foot. */
 export function stairsUp(s: Shape, name: number) {
-  for (let i = 0; i < N; i++) { s.across(i * run, -W, W, i * rise, (i + 1) * rise, -1, PART.step); s.flat(i * run, (i + 1) * run, -W, W, (i + 1) * rise, PART.step); }
-  const lip = 1.02;
+  escalators(s); const lip = 1.02;
   for (const e of [-1, 1]) {
     s.along(0, RUN, e * W, 0, lip, -e, PART.stair, FALL, FALL + lip, [0, FALL]); s.along(0, RUN, e * OUT, 0, lip, e, PART.shell, 0, FALL + lip);
     const n = s.to(-FALL / Math.hypot(FALL, RUN), 0, RUN / Math.hypot(FALL, RUN)), c0 = Math.min(e * W, e * OUT), c1 = Math.max(e * W, e * OUT); s.quad([s.at(0, c0, lip), s.at(RUN, c0, FALL + lip), s.at(RUN, c1, FALL + lip), s.at(0, c1, lip)], n, [[0, c0], [RUN, c0], [RUN, c1], [0, c1]], PART.metal); s.across(0, c0, c1, 0, lip, -1, PART.neon);
@@ -73,7 +94,7 @@ export function stairsUp(s: Shape, name: number) {
   }
   s.flat(RUN, RUN + L + T, -OUT, OUT, FALL - 0.35, PART.shell, -1); s.across(RUN + L + T, -OUT, OUT, FALL - 0.35, FALL + R + 0.3, 1, PART.shell); s.across(RUN, -OUT, OUT, FALL - 0.35, FALL, -1, PART.shell); s.across(RUN, -OUT, OUT, FALL + R, FALL + R + 0.3, -1, PART.shell);
   for (const e of [-1, 1]) s.sign(name, RUN + (L + T) / 2, e * (OUT + 0.02), FALL + 0.85, e, 4.2);
-  rails(s, 0, RUN, 0.1, FALL + 0.1); passage(s, RUN, FALL);
+  passage(s, RUN, FALL);
 }
 /** The entrance in the street; the frame lies at its mouth and leads down. */
 export function entrance(s: Shape, name: number) {

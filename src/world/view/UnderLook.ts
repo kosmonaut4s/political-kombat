@@ -1,6 +1,6 @@
 import { Color, MeshStandardMaterial, type Texture, Vector4 } from 'three';
 import type { StationId } from '../under/net';
-import { RAILS } from '../under/area';
+import { FALL, RAILS, RUN, STAIR } from '../under/area';
 import { beams } from './UnderTrains';
 import { PART, SIGN } from './UnderShape';
 
@@ -18,15 +18,21 @@ export const tunnelLook = (colour: string): Look => ({ tile: '#5d6068', glow: co
 
 const is = (p: number) => `abs( vPart - ${p}.0 ) < 0.5`;
 /** One look for everything below the city. All light comes from lamps whose places are known, so the shader works out by itself what they do to walls and floors. */
-export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture, /** what hangs on the walls, where there are any */ posters: Texture | null = null, /** for both directions the seconds until the next train is there, or below 0 while it stands there; and the numbers of the stations they go to */ due = { value: new Vector4() }): MeshStandardMaterial {
+export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture, /** what hangs on the walls, where there are any */ posters: Texture | null = null, /** for both directions the seconds until the next train is there, or below 0 while it stands there; and the numbers of the stations they go to */ due = { value: new Vector4() }, /** the moving stairs: the middle of the hall and the way along it, how high the platform is, and how far the steps have gone on */ stairs = { hall: { value: new Vector4() }, foot: { value: 0 }, step: { value: 0 } }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
   m.defines = { ...m.defines, SKY: sky, LIFT: tube ? '0.3' : sky === 1 ? '0.12' : '0.38', ...(tube && { TUBE: 1 }) };
   m.customProgramCacheKey = () => `under ${sky} ${tube}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs }, uPosters: { value: posters }, uBeams: { value: beams }, uDue: due });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart, aShade; varying float vPart, vShade; varying vec2 vAt; varying vec3 vSpot, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = aPart; vShade = aShade; vAt = uv; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = mat3( modelMatrix ) * normal;');
+    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs }, uPosters: { value: posters }, uBeams: { value: beams }, uDue: due, uHall: stairs.hall, uFoot: stairs.foot, uStep: stairs.step });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart, aShade; uniform vec4 uHall; uniform float uFoot, uStep; varying float vPart, vShade; varying vec2 vAt; varying vec3 vSpot, vUp;').replace('#include <begin_vertex>', `#include <begin_vertex>
+if ( abs( aPart - ${PART.up}.5 ) < 0.75 ) {
+  // a step goes on, rises out of the floor at its foot, and lies down in the one above
+  float a = dot( transformed.xz - uHall.xy, uHall.zw ), s = sign( a ), u = abs( a ) - ${STAIR.from.toFixed(2)}, k = aPart < ${PART.up}.5 ? uStep : 1.0 - uStep;
+  transformed.xz += uHall.zw * s * ( clamp( u + k * ${STAIR.run.toFixed(3)}, 0.0, ${RUN.toFixed(3)} ) - u ); transformed.y = uFoot + clamp( transformed.y - uFoot + k * ${STAIR.rise.toFixed(3)}, 0.0, ${FALL.toFixed(3)} );
+}
+vPart = aPart; vShade = aShade; vAt = uv; vSpot = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vUp = mat3( modelMatrix ) * normal;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-varying float vPart, vShade; varying vec2 vAt; uniform sampler2D uPosters; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns; struct Beam { vec3 at; vec3 to; float power; }; uniform Beam uBeams[ 3 ]; uniform vec4 uDue;
+varying float vPart, vShade; varying vec2 vAt; uniform sampler2D uPosters; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns; struct Beam { vec3 at; vec3 to; float power; }; uniform Beam uBeams[ 3 ]; uniform vec4 uDue; uniform float uStep;
 /** One of the seven strokes of a figure. */
 float stroke( vec2 p, vec2 a, vec2 b ) { vec2 d = b - a, q = p - a; float l = length( q - d * clamp( dot( q, d ) / dot( d, d ), 0.0, 1.0 ) ), e = fwidth( p.y ) + 1e-4; return 1.0 - smoothstep( 0.05, 0.05 + e, l ); }
 float figure( vec2 p, float n ) {
@@ -138,6 +144,19 @@ if ( ${is(PART.wall)} ) {
 } else if ( ${is(PART.poster)} ) {
   // a light runs over it now and then
   vec3 t = texture2D( uPosters, vAt ).rgb; float run = fract( uTime * 0.09 + vSpot.x * 0.013 + vSpot.z * 0.017 ) * 5.0 - 1.0; diffuseColor.rgb = t * 0.3; rough = 0.2; shine += t * ( 0.72 + 0.5 * exp( - 40.0 * pow( max( 0.0, abs( fract( vAt.x * 4.0 ) + vAt.y * 0.4 - run ) ), 2.0 ) ) );
+} else if ( ${is(PART.up)} || ${is(PART.down)} ) {
+  // ribbed metal; every step has a yellow line where it ends, and light comes through between two of them
+  float a = fract( vAt.x / 0.3 + 1e-3 ), c = abs( vAt.y ), edge = max( vUp.y > 0.5 ? 1.0 - smoothstep( 0.1, 0.12, a ) : 0.0, max( 1.0 - smoothstep( ${(STAIR.mid + 0.035).toFixed(3)}, ${(STAIR.mid + 0.045).toFixed(3)}, c ), smoothstep( ${(STAIR.half - STAIR.skirt - 0.045).toFixed(3)}, ${(STAIR.half - STAIR.skirt - 0.035).toFixed(3)}, c ) ) * step( 0.5, vUp.y ) ), rib = line( vAt.y * 28.0, 0.24 );
+  diffuseColor.rgb = vec3( 0.24, 0.25, 0.27 ) * ( 0.55 + 0.45 * rib ) * ( 0.75 + 0.4 * dirt ); metal = 0.5; rough = 0.42; if ( vUp.y < 0.5 ) { diffuseColor.rgb *= 0.5; shine += uGlow * ( 1.0 - smoothstep( 0.0, 0.05, fract( vAt.y ) ) ) * 0.0 + uGlow * 0.03; }
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.55, 0.03 ), edge * 0.9 ); shine += vec3( 1.0, 0.6, 0.04 ) * edge * 0.16;
+} else if ( ${is(PART.beltUp)} || ${is(PART.beltDown)} ) {
+  // rubber, with a spark every step that goes along with it
+  float d = abs( fract( vAt.x / 0.3 + ( vPart < ${PART.beltUp}.5 ? - uStep : uStep ) ) - 0.5 ) * 0.3; diffuseColor.rgb = vec3( 0.02, 0.021, 0.025 ); rough = 0.3; if ( vAt.y < 8.0 ) shine += uGlow * ( 1.0 - smoothstep( 0.012, 0.022, d ) ) * 1.1;
+} else if ( ${is(PART.comb)} ) {
+  bool off = vAt.x > 1.5; float a = off ? vAt.x - 2.0 : vAt.x, rib = line( vAt.y * 24.0, 0.25 ), lip = smoothstep( 0.54, 0.55, a ); diffuseColor.rgb = mix( vec3( 0.2, 0.21, 0.22 ) * ( 0.6 + 0.4 * rib ), vec3( 0.85, 0.55, 0.03 ), lip ); metal = 0.6 * ( 1.0 - lip ); rough = 0.4;
+  // green arrows that run towards the steps, or a red bar
+  float way = fract( ( a - abs( vAt.y ) * 0.5 ) * 4.0 - uTime * 1.2 ), arrow = step( way, 0.4 ) * step( abs( vAt.y ), 0.3 ) * step( 0.06, a ) * step( a, 0.5 ), bar = step( abs( a - 0.28 ), 0.045 ) * step( abs( vAt.y ), 0.3 );
+  shine += off ? vec3( 1.0, 0.04, 0.03 ) * bar * 1.5 : vec3( 0.05, 1.0, 0.35 ) * arrow * 1.3;
 } else if ( ${is(PART.dark)} ) { diffuseColor.rgb = vec3( 0.022, 0.024, 0.03 ); rough = 0.4;
 } else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }
 diffuseColor.rgb *= 1.0 - 0.7 * vShade;

@@ -2,8 +2,9 @@ import { Color, DirectionalLight, FogExp2, HemisphereLight, Mesh, type MeshStand
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
-import { type Room, ROOMS } from '../under/area';
+import { PLATFORM, type Room, ROOMS } from '../under/area';
 import type { End } from '../under/doors';
+import { phase } from '../under/escalator';
 import { LINES, STATIONS } from '../under/net';
 import type { View } from '../WorldSession';
 import { hall } from './UnderHall';
@@ -29,6 +30,8 @@ export class UnderView implements View {
   readonly sight = SIGHT;
   private readonly rooms = new Map<Room, Mesh>();
   private readonly time = { value: 0 };
+  /** how far the steps of the moving stairs have gone on */
+  private readonly step = { value: 0 };
   /** what the boards of each hall say */
   private readonly due = new Map<Room, { value: Vector4 }>();
   private readonly lamp = new DirectionalLight('#fff1dc', 1.5);
@@ -77,10 +80,10 @@ export class UnderView implements View {
     let best: Room | null = null, least = this.reach;
     for (const r of ROOMS) { const d = away(r, x, z) + (Math.abs(r.floor - y) > 6 ? 60 : 0); if (d < least && !this.rooms.has(r)) { least = d; best = r; } }
     if (!best) return;
-    const look = best.id ? LOOKS[best.id] : tunnelLook(colourOf(best.line)), m = new Mesh(hall(best, STATIONS.findIndex((s) => s.id === best.id)), underLook(look, !best.id, this.time, signs(), posters(), this.board(best))); m.receiveShadow = true; m.userData.layer = true; this.rooms.set(best, m); this.world.add(m);
+    const look = best.id ? LOOKS[best.id] : tunnelLook(colourOf(best.line)), m = new Mesh(hall(best, STATIONS.findIndex((s) => s.id === best.id)), underLook(look, !best.id, this.time, signs(), posters(), this.board(best), { hall: { value: new Vector4(best.x, best.z, best.dx, best.dz) }, foot: { value: best.floor + PLATFORM.high }, step: this.step })); m.receiveShadow = true; m.userData.layer = true; this.rooms.set(best, m); this.world.add(m);
   }
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, _floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams) {
-    const { gr, lamp, air } = this; this.time.value = time % 3600; this.near(x, y, z); this.trains.load(); this.stuff.load(); for (const [{ line, id }, { value }] of this.due) { const [a, b] = ([0, 1] as const).map((back) => { const s = arrives(line, id!, back, time); return s > HEADWAY - STAY ? -1 : s; }); value.x = a; value.y = b; }
+    const { gr, lamp, air } = this; this.time.value = time % 3600; this.step.value = phase(time, true); this.near(x, y, z); this.trains.load(); this.stuff.load(); for (const [{ line, id }, { value }] of this.due) { const [a, b] = ([0, 1] as const).map((back) => { const s = arrives(line, id!, back, time); return s > HEADWAY - STAY ? -1 : s; }); value.x = a; value.y = b; }
     this.trains.show(trainsNear(time, x, y, z, this.reach + 20), lens.position); this.bright += (Number(this.aboard) - this.bright) * (1 - Math.exp(-dt * 4));
     // the light of the place falls on whoever is in it
     let here: Room | null = null, d = Infinity; for (const r of this.rooms.keys()) { const a = away(r, x, z) + Math.abs(r.floor - y) * 0.2; if (a < d) { d = a; here = r; } }

@@ -12,7 +12,7 @@ export const TURN = 150;
  * The stairs, the same in the street and on a platform: so many steps, their height and depth, half their width, and the length and height of the passage they lead to.
  * Halfway through that one passes from the city into what lies below it. In a hall they begin so far along it.
  */
-export const STAIR = { steps: 27, rise: 0.18, run: 0.3, half: 1.7, wall: 0.2, flat: 5, room: 2.3, from: 37, /** metres into the passage at which one is on the other side, and comes out there */ pass: 2.6, out: 2.3 } as const;
+export const STAIR = { steps: 27, rise: 0.18, run: 0.3, half: 1.7, wall: 0.2, /* the stairs below move: half of what stands between those that go up and those that go down, how wide it is beside them, and how far both reach beyond their ends */ mid: 0.13, skirt: 0.2, over: 0.62, flat: 5, room: 2.3, from: 37, /** metres into the passage at which one is on the other side, and comes out there */ pass: 2.6, out: 2.3 } as const;
 export const FALL = STAIR.steps * STAIR.rise, RUN = STAIR.steps * STAIR.run;
 /** Heights of the floors. The U6 crosses the two others and so lies above them; everybody in the city is far above both. */
 export const DEEP = -26, UPPER = -15, levelOf = (line: string): number => (line === 'U6' ? UPPER : DEEP);
@@ -79,7 +79,7 @@ const holds = (r: Room, x: number, z: number, spare = 0): boolean => Math.abs((x
 export const roomAt = (x: number, y: number, z: number): Room | null => { let tube: Room | null = null; for (const r of ROOMS) if (y > r.floor - 1 && y < r.floor + r.high && holds(r, x, z)) { if (r.id) return r; tube = r; } return tube; };
 
 type Wall = Solid & { kind: number };
-const block = (r: Room, a0: number, a1: number, c0: number, c1: number, base: number, top: number, kind: number, thin?: true): Wall => ({ ring: [inRoom(r, a0, c0), inRoom(r, a1, c0), inRoom(r, a1, c1), inRoom(r, a0, c1)].flat(), base, top, kind, ...(thin && { thin }) });
+export const block = (r: Room, a0: number, a1: number, c0: number, c1: number, base: number, top: number, kind: number, thin?: true): Wall => ({ ring: [inRoom(r, a0, c0), inRoom(r, a1, c0), inRoom(r, a1, c1), inRoom(r, a0, c1)].flat(), base, top, kind, ...(thin && { thin }) });
 
 /** The parts of one side of a room that no other room of the same floor opens. `side`: from where to where along the edge, and how to get from there to a place. */
 function closed(r: Room, from: number, to: number, at: (v: number) => [number, number]): [number, number][] {
@@ -131,10 +131,16 @@ function walls(): Wall[] {
     for (const a of BENCH.at) out.push(block(r, a - BENCH.long, a + BENCH.long, -BENCH.wide, BENCH.wide, floor + P.high, floor + P.high + BENCH.high, KIND.bench, true), block(r, a - BENCH.long, a + BENCH.long, -0.07, 0.07, floor + P.high + BENCH.high, floor + P.high + 0.95, KIND.bench, true));
     for (const { at, long, wide, high } of Object.values(STANDS)) for (const a of at) out.push(block(r, a - long, a + long, -wide, wide, floor + P.high, floor + P.high + high, KIND.stand, true));
   }
-  const { steps, rise, run, half, wall, flat, room, from } = STAIR;
+  const { steps, rise, run, half, wall, flat, room, from, mid, skirt, over } = STAIR;
   for (const { hall: r, s } of FLIGHTS) {
     const y = r.floor + PLATFORM.high, along = (a: number, b: number, c0: number, c1: number, base: number, top: number, thin?: true) => out.push(block(r, Math.min(s * a, s * b), Math.max(s * a, s * b), c0, c1, base, top, KIND.stair, thin)), end = from + RUN + flat;
-    for (let i = 0; i < steps; i++) along(from + i * run, from + (i + 1) * run, -half, half, y, y + (i + 1) * rise);
+    // what lies below the steps: those move, see escalator.ts, and are never lower than this
+    for (let i = 1; i < steps; i++) along(from + i * run, from + (i + 1) * run, -half, half, y, y + i * rise);
+    const low = y - 0.05, high = y + FALL - 0.05;
+    for (const [c0, c1] of [[-half, skirt - half], [-mid, mid], [half - skirt, half]]) for (let i = 0; i < steps; i += 3) along(from + i * run, from + (i + 3) * run, c0, c1, low, y + (i + 2) * rise + 0.95, true);
+    for (const c of [-half, half - skirt]) { along(from - over, from, c, c + skirt, low, y + 0.95, true); along(from + RUN, from + RUN + over, c, c + skirt, high, y + FALL + 0.95, true); }
+    // between the two it is pointed, so that whoever walks towards its middle comes to the side that goes their way
+    for (const [a, to, c, base] of [[from, from - over, -s * 0.09, low], [from + RUN, from + RUN + over, s * 0.09, high]]) out.push({ ring: [[a, -mid], [a, mid], [to, c]].flatMap(([p, q]) => inRoom(r, s * p, q)), base, top: base + 1, kind: KIND.stair, thin: true });
     along(from + RUN, end, -half - wall, half + wall, y + FALL - 0.35, y + FALL); along(end, end + wall, -half - wall, half + wall, y + FALL - 0.35, y + FALL + room);
     for (const c of [-half - wall, half]) { for (let i = 0; i < steps; i += 3) along(from + i * run, from + (i + 3) * run, c, c + wall, y, y + (i + 2) * rise + 1, true); along(from + RUN, end, c, c + wall, y + FALL, y + FALL + room); }
   }
