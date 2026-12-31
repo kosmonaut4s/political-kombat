@@ -132,7 +132,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       const put = (e: HTMLElement, x: number, z: number) => { const [px, py] = toScreen(m.now, m.size, x, z); e.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; };
       signs.forEach(({ mark: p }, i) => { put(tags[i], p.x, p.z); tags[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
       NEW_PLACES.forEach((p, i) => { const e = news.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
-      [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...mends, ...lamps].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
+      [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...lamps, ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (feast.current && fest) put(feast.current, fest.x, fest.z);
       broken.current?.toggleAttribute('data-far', m.now.zoom < 0.55);
       if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
@@ -171,8 +171,8 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
         </div>
         {!!told.length && !fare && <div ref={broken} className="map-places map-life" data-testid="map-life">
           {told.map((d) => { const district = DISTRICTS.find((e) => e.id === d.id)!, { name, heart } = district, { round, n, of } = tally(district, d.lit); return <button key={d.id} type="button" className="map-part" data-stage={d.stage} style={{ '--share': `${(n / of) * 100}%` } as CSSProperties} aria-pressed={part === d.id} onClick={() => { setAt(null); setLook(null); setGoal(null); setPart(d.id); map.current?.fly(heart.x, heart.z, Math.max(1, map.current.now.zoom)); }}><b className="tabular-nums">{n}/{of}</b><span>{t(name)}{round > 1 && ` · ${t('Runde {n}', { n: round })}`}</span></button>; })}
-          {mends.map((s) => <button key={s.id} type="button" className="map-mend" data-mend={s.id} aria-label={t(s.title)} title={t(s.title)} onClick={() => { setPart(null); point(s.x, s.z, s.title); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.500a5 5 0 0 1-6.700 5.900L7 19.700A2 2 0 1 1 4.300 17l7.300-7.300A5 5 0 0 1 17.500 3L14.600 6l.5 2.900 2.900.5z" /></svg></button>)}
           {lamps.map((s) => <i key={`an-${s.id}`} className="map-lit" data-lit={s.id} aria-hidden="true" />)}
+          {mends.map((s) => <button key={s.id} type="button" className="map-mend" data-mend={s.id} aria-label={t(s.title)} title={t(s.title)} onClick={() => { setPart(null); point(s.x, s.z, s.title); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.500a5 5 0 0 1-6.700 5.900L7 19.700A2 2 0 1 1 4.300 17l7.300-7.300A5 5 0 0 1 17.500 3L14.600 6l.5 2.900 2.900.5z" /></svg></button>)}
         </div>}
         {fest && !fare && <div className="map-places"><button ref={feast} type="button" className="map-fest" data-testid="map-fest" aria-label={t(fest.name)} title={t(fest.name)} onClick={() => { setPart(null); point(fest.x, fest.z, fest.name); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={fest.icon} /></svg></button></div>}
         {fresh && <div ref={news} className="map-places">
