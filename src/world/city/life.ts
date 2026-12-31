@@ -1,4 +1,4 @@
-import { toStill } from './format';
+import { AREA, toStill } from './format';
 
 /** The parts of a district that come back one by one. The first four are also the channels of the picture in view/city/LifeField.ts. */
 export const CATS = ['strom', 'haus', 'natur', 'platz', 'leute', 'bahn', 'klang'] as const;
@@ -30,7 +30,8 @@ export const PREVIEW: readonly Levels[] = [
 interface Place { x: number; z: number; turn: number }
 /** Something broken that somebody can repair there. `body`: what is done, `done`: what it has brought. */
 export interface Spot { id: string; cat: Cat; x: number; z: number; title: string; act: string; done: string }
-export interface District { id: string; name: string; /** what is wrong with it */ why: string; x: number; z: number; r: number; /** the last metres of `r`, over which the dark thins out */ soft: number; heart: Place; spots: readonly Spot[] }
+export interface District { id: string; name: string; /** what is wrong with it */ why: string; x: number; z: number; r: number; /** the last metres of `r`, over which the dark thins out */ soft: number; heart: Place; spots: readonly Spot[]; /** famous places that get their light show back once somebody comes there: how far from the middle its beams stand, and in which light */ shows: readonly Show[] }
+export interface Show { id: string; title: string; x: number; z: number; r: number; hue: 'cyan' | 'gold' | 'pink' | 'green' }
 
 /** The World Clock and the fountain, where both really are. */
 export const CLOCK: Place = { x: 2348, z: -190, turn: 0 }, FOUNTAIN: Place = { x: 2371, z: -259, turn: 0 };
@@ -68,6 +69,10 @@ export const DISTRICTS: readonly District[] = [{
     { id: 'uhrwerk', cat: 'klang', x: 2348, z: -183, title: 'Uhrwerk der Weltzeituhr', act: 'Uhrwerk aufziehen', done: 'Sie tickt. In Berlin ist es jetzt wieder jetzt.' },
     { id: 'lautsprecher', cat: 'klang', x: 2412, z: -258, title: 'Stummer Lautsprecher', act: 'Lautsprecher verkabeln', done: 'Die erste Durchsage war „Bitte zurückbleiben“. Schön.' },
   ],
+  shows: [
+    { id: 'uhr', title: 'Weltzeituhr', x: CLOCK.x, z: CLOCK.z, r: 9, hue: 'gold' }, { id: 'wasser', title: 'Brunnen der Völkerfreundschaft', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 14, hue: 'cyan' }, { id: 'buehne', title: 'Bühne am Alex', x: 2338, z: -258, r: 8, hue: 'pink' },
+    { id: 'arena', title: 'Schwebezeit', x: 2302, z: -291, r: 9, hue: 'green' }, { id: 'markt', title: 'Markt der Möglichkeiten', x: 2411, z: -183, r: 8, hue: 'gold' },
+  ],
 }];
 /** How much of a place belongs to a district: 1 inside, 0 outside, and nothing at places that are to be left in peace. */
 export const within = (d: District, x: number, z: number): number => {
@@ -76,6 +81,26 @@ export const within = (d: District, x: number, z: number): number => {
 };
 export const inDistrict = (x: number, z: number): boolean => DISTRICTS.some((d) => within(d, x, z) > 0);
 export const districtAt = (x: number, z: number): District | null => DISTRICTS.find((d) => within(d, x, z) > 0.5) ?? null;
+
+/** What somebody has walked past is light for them as well: the ground of the city in squares of so many metres, row by row from its north-western corner. */
+export const TILE = 12.5, COLS = Math.ceil((AREA.x1 - AREA.x0) / TILE), ROWS = Math.ceil((AREA.z1 - AREA.z0) / TILE);
+export const middleOf = (k: number): [number, number] => [AREA.x0 + ((k % COLS) + 0.5) * TILE, AREA.z0 + (Math.floor(k / COLS) + 0.5) * TILE];
+/** The squares of each district, always in the same order: that is how they stand in a save. A district that gets another size needs another name in there. */
+export const TILES: Readonly<Record<string, readonly number[]>> = Object.fromEntries(DISTRICTS.map((d) => [d.id, Array.from({ length: COLS * ROWS }, (_, k) => k).filter((k) => within(d, ...middleOf(k)) > 0)]));
+/** Where a player has been in each district: one bit for each of its squares, as text. */
+export type Walked = Readonly<Record<string, string>>;
+export const packWalk = (on: readonly boolean[]): string => { const b = new Uint8Array(Math.ceil(on.length / 8)); on.forEach((v, i) => { if (v) b[i >> 3] |= 1 << (i & 7); }); return b.some(Boolean) ? btoa(String.fromCharCode(...b)) : ''; };
+/** What is not whole counts as nothing: it comes out of the browser or from the server. */
+export function readWalk(id: string, text: unknown): boolean[] {
+  const n = TILES[id]?.length ?? 0; let b = ''; if (typeof text === 'string' && text.length === Math.ceil(Math.ceil(n / 8) / 3) * 4) try { b = atob(text); } catch { /* nothing then */ }
+  return Array.from({ length: n }, (_, i) => b.length === Math.ceil(n / 8) && !!(b.charCodeAt(i >> 3) & (1 << (i & 7))));
+}
+export function parseWalk(v: unknown): Walked { const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return Object.fromEntries(DISTRICTS.flatMap(({ id }) => { const t = Object.hasOwn(r, id) ? packWalk(readWalk(id, r[id])) : ''; return t ? [[id, t]] : []; })); }
+/** Two ways of the same player: where one of them has been is light. */
+export const joinWalk = (a: Walked, b: Walked): Walked => parseWalk(Object.fromEntries(DISTRICTS.map(({ id }) => { const one = readWalk(id, a[id]); return [id, packWalk(readWalk(id, b[id]).map((v, i) => v || one[i]))]; })));
+/** Nobody has to get behind every house: with so much of it a district is explored, and the rest of it comes by itself. */
+const ENOUGH = 0.9;
+export const explored = (on: readonly boolean[]): number => Math.min(1, on.filter(Boolean).length / (ENOUGH * on.length));
 
 /** A place as it stands in the save of whoever has repaired it. */
 export const lightKey = (district: string, spot: string): string => `${district}:${spot}`;

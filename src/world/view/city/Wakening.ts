@@ -89,8 +89,8 @@ export class Wakening {
         put(new Mesh(tube, look('float r = ( 0.45 + 0.13 * uPower ) * ( 0.25 + 0.75 * exp( - t * 0.9 ) ), high = min( t * 120.0, 34.0 + 16.0 * uPower ); show( uFrom.xyz + position * vec3( r, high, r ), normal );',
           'float f = facing(); gl_FragColor = vec4( mix( vec3( 1.4 ), uHue, 0.35 + 0.65 * vUv.y ) * pow( max( 0.0, f ), 2.5 ) * ( 1.0 - vUv.y ) * ( 0.25 + 0.75 * smoothstep( 0.5, 1.0, fract( vUv.y * 5.0 - t * 1.6 ) ) + 1.2 * exp( - t * 5.0 ) ) * 1.05 * ( 1.0 - smoothstep( 1.8, 3.6, t ) ), 1.0 );'))),
         // the air is pushed away
-        put(new Mesh(dome, look('float r = ( 8.0 + 3.5 * uPower ) * ( 1.0 - exp( - t * 2.6 ) ); show( uFrom.xyz + position * vec3( r, r * 0.8, r ), normal );',
-          'float rim = 1.0 - facing(); gl_FragColor = vec4( uHue * ( rim * rim * rim * 0.9 + 0.02 ) * smoothstep( 3.0, 14.0, length( vV ) ) * smoothstep( 0.0, 0.12, vUv.y ) * exp( - t * 2.3 ) * ( 1.0 - smoothstep( 1.4, 2.0, t ) ), 1.0 );'))),
+        put(new Mesh(dome, look('float r = ( 8.0 + 3.5 * uPower ) * ( 1.0 - exp( - t * 2.6 ) ); show( uFrom.xyz + position * vec3( r, r * 0.8, r ), normal ); vUv.x = smoothstep( 0.9, 1.4, length( ( modelViewMatrix * vec4( uFrom.xyz, 1.0 ) ).xyz ) / r );',
+          'float rim = 1.0 - facing(); gl_FragColor = vec4( uHue * ( rim * rim * rim * 0.9 * vUv.x + 0.02 ) * smoothstep( 3.0, 14.0, length( vV ) ) * smoothstep( 0.0, 0.12, vUv.y ) * exp( - t * 2.3 ) * ( 1.0 - smoothstep( 1.4, 2.0, t ) ), 1.0 );'))),
         // and a ring runs over the ground, with a second one behind it
         put(new Mesh(floor, look('float r = 14.0 + 7.0 * uPower; show( uFrom.xyz + position * r + vec3( 0.0, 0.14, 0.0 ), normal );',
           'float r = length( vUv - 0.5 ) * 2.0, a = 1.15 * ( 1.0 - exp( - t * 1.7 ) ), b = 1.15 * ( 1.0 - exp( - max( 0.0, t - 0.35 ) * 1.5 ) ), one = exp( - abs( r - a ) * 34.0 ) + 0.35 * step( r, a ) * exp( - ( a - r ) * 6.0 ), two = 0.7 * exp( - abs( r - b ) * 46.0 ) * step( 0.35, t ); gl_FragColor = vec4( uHue * ( one + two ) * ( 1.0 - smoothstep( 0.7, 1.0, r ) ) * ( 1.0 - smoothstep( 1.0, 2.4, t ) ) * 1.3, 1.0 );'))),

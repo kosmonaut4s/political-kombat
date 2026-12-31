@@ -7,6 +7,20 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Deine Lichtspur',
+    points: [
+      'Lauf einfach los: Wo Du am Alexanderplatz läufst, fährst oder tief fliegst, geht die Stadt rechts und links von selbst ins Licht und bleibt es. Das kostet nie etwas, hört nie auf, und jeder hat seinen eigenen Stand.',
+      'Hinter Dir läuft eine Spur aus Code, Leiterbahnen und Rastern über den Boden, klettert an den Häusern hoch und verwandelt, was sie berührt: Laternen, Fenster, Schilder, Bäume, Fahrzeuge und Menschen.',
+      'Je länger Du am Stück unterwegs bist, desto größer wird die Welle, in fünf Stufen von Hellblau bis Pink. Auf der höchsten gibt es Suchscheinwerfer und Feuerwerk.',
+      'Fünf besondere Orte bekommen ihre Lichtshow zurück, sobald Du dort ankommst: Weltzeituhr, Brunnen, Bühne, die Arena „Schwebezeit“ und der Markt. Ist der ganze Platz erkundet, feiert er mit Dir.',
+      'Karte, Minikarte und „Dein Licht“ zeigen golden, wo Du schon warst. Die 14 Reparaturen bleiben als starke Stellen. An Orten der Stille gibt es keine Muster und keine Show.',
+    ],
+    places: [
+      { id: 'spur-start', x: 2404, z: -240, heading: -Math.PI / 2, title: 'Hier beginnt Deine Lichtspur', text: 'Lauf nach Westen über den Platz. Hinter Dir und neben Dir geht alles an.' },
+      { id: 'spur-haus', x: 2344, z: -197, heading: -Math.PI / 2, title: 'Ein Haus verwandelt sich', text: 'Lauf auf das Haus zu und schau, wie der Code an der Fassade hochklettert.' },
+    ],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',

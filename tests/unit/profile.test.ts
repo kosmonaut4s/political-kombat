@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { packWalk, readWalk, TILES } from '@/world/city/life';
 import { nickFits, sanitizeKept, useProfile } from '@/store/profile';
 import { useProgress } from '@/store/progress';
 import { mergeSaves, putSave, readSave, takeSave } from '@/store/saveGame';
@@ -69,6 +70,8 @@ describe('a profile', () => {
   });
   it('puts two ways together without inventing credits', () => {
     const lit = (light: Record<string, number> | null) => { const s = save(1, 1); return { ...s, guide: { ...s.guide, light } }; }; expect(mergeSaves(lit({ 'alexanderplatz:kasten': 3, 'alexanderplatz:beet': 1 }), lit({ 'alexanderplatz:kasten': 2, 'alexanderplatz:baum': 1 })).guide.light).toEqual({ 'alexanderplatz:kasten': 3, 'alexanderplatz:beet': 1, 'alexanderplatz:baum': 1 }); expect(mergeSaves(lit(null), lit(null)).guide.light).toBeNull();
+    // where somebody has been on one device is light on the other one as well
+    const went = (i: number) => { const s = save(1, 1), n = TILES.alexanderplatz.length; return { ...s, guide: { ...s.guide, walked: { alexanderplatz: packWalk(Array.from({ length: n }, (_, k) => k === i)) } } }; }; expect(readWalk('alexanderplatz', mergeSaves(went(4), went(9)).guide.walked.alexanderplatz).flatMap((on, i) => (on ? [i] : []))).toEqual([4, 9]);
     const m = mergeSaves(save(3, 10), save(7, 999)); expect(m.progress.story).toBe(7); expect(m.wallet.credits).toBe(10);
   });
 });

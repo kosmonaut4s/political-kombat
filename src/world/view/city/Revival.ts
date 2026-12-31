@@ -4,11 +4,13 @@ import { Rng } from '@/utils/random';
 import { type Cat, CLOCK, DISTRICTS, SCAFFOLD, type SiteKind, SITES } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
+import { CodeTrail } from './CodeTrail';
 import { box, egg, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
 import { life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
 import { HEAD } from './PropsNear';
 import { RevivalWorks, type Yard } from './RevivalWorks';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { Shows } from './Shows';
 import { Wakening } from './Wakening';
 
 /** What a corner is made of: painted or plain, with writing from the large picture, water, or metal that rusts until somebody looks after it. */
@@ -132,17 +134,17 @@ const SPARKS = 900, ENDS = 24, COMETS = 2400;
 export class Revival implements Layer {
   private readonly d = new Disposer();
   private readonly all = things();
-  private readonly at = this.all.map(() => new Vector4());
+  private readonly at = this.all.map(() => new Vector4()); /** what somebody has to repair is not whole because they have walked by */ private readonly due = this.all.map((t) => DISTRICTS.some((d) => d.spots.some((s) => s.cat === t.cat && Math.hypot(s.x - t.x, s.z - t.z) < 16)));
   private readonly k = new Float32Array(this.all.length).fill(-1); private readonly stood = new Uint8Array(this.all.length); private front = 0;
   /** What only stands there for a while and is in somebody's way; all the rest is in places.ts. A new list whenever something has come or gone. */
   stands: readonly Solid[] = [];
   private readonly ground = new Map<string, Chunk>();
   private readonly turn = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
-  private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly fx: Wakening; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
+  private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly fx: Wakening; /** what runs behind whoever walks by */ readonly trail: CodeTrail; private readonly shows: Shows; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
 
   constructor(s: Shared) {
-    this.fx = new Wakening(s); this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
+    this.fx = new Wakening(s); this.trail = new CodeTrail(s); this.shows = new Shows(s, (p) => this.foot(p)); this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
     const { d } = this, { uTime, uGlow, uHaze } = s.uniforms;
     const geometry = d.add(whole(this.all.flatMap(({ parts, turn }, i) => parts.map((g) => { const w = g.attributes.aWhat; for (let k = 0; k < w.count; k++) w.setY(k, i); return g.rotateY(turn); }))));
     const solid = new Mesh(geometry, d.add(new ShaderMaterial({
@@ -208,13 +210,15 @@ export class Revival implements Layer {
   wake(at: { x: number; z: number }, cat: Cat, power: number): void { this.fx.burst(this.foot(at), cat, power); }
   /** A light runs ahead from there to what is to be done next. */
   lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void { if (from && to) this.fx.lead(this.foot(from), this.foot(to)); else this.fx.lead(null); }
+  /** A famous place shows whoever arrives what it can do. */
+  show(id: string): void { this.shows.begin(id); }
   /** Beams over the heart of a district. */
   shine(id: string, seconds: number, all: boolean): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.shine(this.foot(p), seconds, all); }
   /** What stays over the heart of a district that has been brought back so many times. */
   keep(id: string, rounds: number): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.keep(this.foot(p), rounds); }
   /** Nothing of all that is in the picture of a film. */
-  hide(on: boolean): void { this.fx.hidden = on; }
-  quality(s: Shared): void { this.fx.quality(s); }
+  hide(on: boolean): void { this.fx.hidden = this.trail.hidden = on; }
+  quality(s: Shared): void { this.fx.quality(s); this.trail.quality(s); }
   /** Up to where the light runs from there: the lamps within so many metres, the nearest first. */
   private lamps(at: { x: number; z: number }, far: number): void {
     const all = [...this.ground.values()].flatMap(({ cx, cz, city }) => { const l = city?.a.lamps ?? [], out: Vector4[] = []; for (let i = 0; i < l.length; i += 6) out.push(new Vector4(cx * CHUNK + l[i] / 100, l[i + 1] / 100, cz * CHUNK + l[i + 2] / 100, l[i + 4] ? HEAD.whip : HEAD.lantern)); return out; });
@@ -228,14 +232,15 @@ export class Revival implements Layer {
     this.k.fill(-1);
   }
   remove(key: string) { this.ground.delete(key); this.near = this.ground.size > 0; }
-  update({ dt, x, z }: Frame) {
+  update(f: Frame) {
+    const { dt, x, z } = f;
     this.near = this.ground.size > 0 && Math.hypot(x - CLOCK.x, z - CLOCK.z) < 420; for (const p of this.parts) p.visible = this.near || this.drawn < 3;
     // the first pictures have all of it, so that nothing has to be compiled in the moment in which the light goes on
-    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near && !first) this.fx.off(); else this.fx.update(dt, first); if (!this.near) { this.works.update(dt, false, []); return; }
+    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near && !first) this.fx.off(); else this.fx.update(dt, first); this.trail.update(f, this.near); this.shows.update(dt, first || (this.near && !this.trail.hidden)); if (!this.near) { this.works.update(dt, false, []); return; }
     const calm = uStill.value ? 0.3 : 1; this.turn.value += dt * calm * life.at(CLOCK.x, CLOCK.z, 'klang') ** 0.5;
     this.burst.value.w += dt; this.parts[1].visible = first || this.burst.value.w < 9; this.parts[2].visible = first || uWake.value.w > 0;
     this.all.forEach((t, i) => {
-      const n = life.at(t.x, t.z, t.cat), want = n >= t.from && n < t.to ? 1 : 0, unset = this.k[i] < 0;
+      const n = life.at(t.x, t.z, t.cat, this.due[i]), want = n >= t.from && n < t.to ? 1 : 0, unset = this.k[i] < 0;
       this.k[i] = unset ? want : Math.max(0, Math.min(1, this.k[i] + Math.sign(want - this.k[i]) * dt * (want ? 0.8 : 1.6) * (t.yard === 'front' ? 0.25 : 1)));
       // it springs up a little further than it stays
       const k = this.k[i]; this.at[i].w = want ? 1 - (1 - k) ** 3 * Math.cos(k * 5) : k * k;
@@ -248,5 +253,5 @@ export class Revival implements Layer {
     })];
   }
   solids(x: number, z: number): Solid[] { return this.near ? this.stands.filter(({ ring }) => Math.hypot(ring[0] - x, ring[1] - z) < 13) : []; }
-  dispose() { this.works.dispose(); this.fx.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
+  dispose() { this.works.dispose(); this.fx.dispose(); this.trail.dispose(); this.shows.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
 }

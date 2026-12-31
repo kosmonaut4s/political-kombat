@@ -1,4 +1,4 @@
-import type { Cat, Levels } from './city/life';
+import type { Cat, Levels, Walked } from './city/life';
 import { type Color, DefaultLoadingManager, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
@@ -69,8 +69,8 @@ export interface View extends Keeper {
   /** the arenas of the city: which of them is fought in, and the frames of that fight; null when it is over */
   readonly arenas?: { fight(id: string | null, pf: number): void };
   /** how far the districts have come back to life, and what stands there because of it */
-  readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
-  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; wake(at: { x: number; z: number }, cat: Cat, power: number): void; lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void; shine(id: string, seconds: number, all: boolean): void; keep(id: string, rounds: number): void; hide(on: boolean): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
+  readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number; walk(x: number, z: number, far: number, pace: number, hx?: number, hz?: number): number; walked(x: number, z: number): boolean; explored(id: string): number; readonly walks: Walked; recall(walked: Walked, asleep: boolean): void; fill(id: string): void };
+  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; wake(at: { x: number; z: number }, cat: Cat, power: number): void; lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void; shine(id: string, seconds: number, all: boolean): void; keep(id: string, rounds: number): void; show(id: string): void; readonly trail: { touch(x: number, y: number, z: number, far: number, pace: number, hx?: number, hz?: number): void; set(rush: number, wide: number): void }; hide(on: boolean): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; /** who has come to see something, moved by whoever asked them */ watchers: readonly RoofGuest[]; shows(p: Person): boolean; /** where a film is played on a roof */ stage: { x: number; z: number } | null; /** what they are made of, once some of them are there */ readonly drawn: readonly Object3D[]; /** the same figures below the city, where they are other people */ dive(to: Object3D | null): void; below(folk: Folk, f: Frame, glow: Color): void };
   /** the little robots that help, and the secret files that are not there any more */

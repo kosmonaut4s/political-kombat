@@ -68,7 +68,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
-import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
+import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf, type Walked } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { terraceLift } from '@/world/city/terrace';
 import { BOARDS, CITY_START } from '@/world/city/places';
@@ -97,7 +97,8 @@ import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
-import { AGAIN, LightRun } from '@/world/view/LightRun';
+import { AGAIN, FINALE as WHOLE, LightRun } from '@/world/view/LightRun';
+import { LightWalk } from '@/world/view/LightWalk';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
@@ -637,7 +638,8 @@ export function WorldScreen() {
     return () => { mends.current = null; ready.extras.splice(ready.extras.indexOf(m), 1); m.dispose(); };
   }, [ready, test, left]);
   // nothing of a game is in the picture of a film
-  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); }, [film, duel, ready, left]);
+  const walk = useRef<LightWalk | null>(null);
+  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); if (walk.current) walk.current.off = !!film || !!duel || previews; }, [film, duel, ready, left, previews]);
   const run = useRef<LightRun | null>(null), hand = useRef(new Set<string>()), fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {});
   useEffect(() => { fix.current = ({ district, spot, n: had }) => {
     if (!ready) return;
@@ -667,6 +669,18 @@ export function WorldScreen() {
     ];
     for (const [i, d] of was.entries()) { field.set(d.id, d.levels, true, d.lit); ready.view.revival?.keep(d.id, roundOf(DISTRICTS[i], d.lit)); }
     return () => { for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(chain), 1); chain.dispose(); run.current = null; useLife.setState({ moment: null }); };
+  }, [ready, test]);
+  /** Whoever walks by brings the light as well: how far they have come stands in their save. */
+  useEffect(() => {
+    if (!ready?.view.districts || test) return; let own: Walked | null = null, ends = 0;
+    const w = walk.current = new LightWalk(ready, {
+      keep: (walked) => { own = walked; useGuide.getState().mark({ walked }); }, wave: (wave) => useLife.setState({ wave }),
+      show: (p, first) => { if (first) setNote(tr('{place}: Die Lichtshow ist zurück.', { place: tr(p.title) })); },
+      whole: (d) => { run.current?.finale(d, 1); ends = window.setTimeout(() => setNote(tr('{place} ist ganz erkundet und leuchtet überall. Weiter geht es, so oft Du willst.', { place: tr(d.name) })), WHOLE * 1000); },
+    }), recall = () => { const { walked } = useGuide.getState(), asleep = !!useLife.getState().shown; if (walked !== own) w.recall(walked, asleep); }, left = () => { if (document.visibilityState === 'hidden') w.save(); };
+    recall(); w.off = !!useLife.getState().shown; ready.extras.push(w); document.addEventListener('visibilitychange', left);
+    const stops = [useGuide.subscribe((s, p) => { if (s.walked !== p.walked) recall(); }), useLife.subscribe((s, p) => { if (!!s.shown !== !!p.shown) { w.save(); own = null; recall(); } })];
+    return () => { clearTimeout(ends); document.removeEventListener('visibilitychange', left); for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(w), 1); w.dispose(); walk.current = null; };
   }, [ready, test]);
   /** A district that somebody has brought back alone pays once, after the fireworks. */
   const due = useGuide((s) => lightDue(s.light, s.found, told, live));

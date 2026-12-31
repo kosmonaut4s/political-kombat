@@ -95,7 +95,7 @@ export class Fountain implements Layer {
   update({ dt, x, y, z, lens }: Frame) {
     const { clock, me } = this, near = this.here.has(`${chunkOf(FOUNTAIN.x)},${chunkOf(FOUNTAIN.z)}`) && Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) < SIGHT, eye = Math.hypot(lens.position.x - FOUNTAIN.x, lens.position.y - FOUNTAIN_Y, lens.position.z - FOUNTAIN.z), first = this.drawn < 3;
     if (near) {
-      const on = life.at(FOUNTAIN.x, FOUNTAIN.z, 'platz') > 0.4;
+      const on = life.at(FOUNTAIN.x, FOUNTAIN.z, 'platz', true) > 0.4;
       clock.value = clock.value < 0 ? (on ? 99 : 0) : on ? Math.min(99, clock.value + dt) : Math.max(0, Math.min(clock.value, ALL_ON) - dt * 3);
       const r = Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z), wades = r < BASIN.inner - 0.2 ? y < FOUNTAIN_Y + BASIN.wInner && y > FOUNTAIN_Y + 1 : r < BASIN.pool && r > BASIN.inner && y < FOUNTAIN_Y + BASIN.wPool; me.set(x - FOUNTAIN.x, Math.max(0, Math.min(1, me.y + (wades ? dt * 4 : -dt * 1.5))), z - FOUNTAIN.z);
     }

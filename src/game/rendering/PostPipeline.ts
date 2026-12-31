@@ -177,6 +177,9 @@ export class PostPipeline {
   });
   private lensMat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: LENS, depthTest: false, depthWrite: false, uniforms: { tMap: { value: null }, tDepth: { value: null }, uTexel: { value: new Vector2() }, uClip: { value: new Vector2() }, uFocus: { value: 5 }, uScale: { value: 0 }, uMost: { value: 0 } } });
   private soft: WebGLRenderTarget | null = null;
+  /** Laid over the finished picture before it glows, with what was drawn (tScene), its depth (tDepth, uClip) and the camera (uCamera, uRay). Without one nothing is done. */
+  over: ShaderMaterial | null = null;
+  private mixed: WebGLRenderTarget | null = null;
   private levels = 0;
   private msaa = 0;
   private renderer: WebGLRenderer;
@@ -209,15 +212,20 @@ export class PostPipeline {
   }
 
   render(scene: Scene, camera: PerspectiveCamera, p: PostParams, time: number, aspect: number) {
-    const r = this.renderer, lens = this.soft && p.blur > 0.01 ? this.soft : null;
+    const r = this.renderer, lens = this.soft && p.blur > 0.01 ? this.soft : null, over = this.scene.depthTexture && this.over; let whole = this.scene;
     // the depth is only copied out of the multisampled buffer when somebody reads it
-    this.scene.resolveDepthBuffer = !!lens;
+    this.scene.resolveDepthBuffer = !!lens || !!over;
     r.setRenderTarget(this.scene);
     r.clear();
     r.render(scene, camera);
+    if (over) {
+      const { width, height } = this.scene, o = over.uniforms, { elements: e } = camera.projectionMatrix; this.mixed ??= new WebGLRenderTarget(width, height, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
+      o.tScene.value = this.scene.texture; o.tDepth.value = this.scene.depthTexture; o.uCamera.value.copy(camera.matrixWorld); o.uRay.value.set(1 / e[0], 1 / e[5]); if (camera.reversedDepth) o.uClip.value.set(camera.far, camera.near); else o.uClip.value.set(camera.near, camera.far);
+      this.draw(over, this.mixed); whole = this.mixed;
+    }
     if (lens) {
       const l = this.lensMat.uniforms, h = lens.height;
-      l.tMap.value = this.scene.texture; l.tDepth.value = this.scene.depthTexture; l.uTexel.value.set(1 / lens.width, 1 / h); if (camera.reversedDepth) l.uClip.value.set(camera.far, camera.near); else l.uClip.value.set(camera.near, camera.far);
+      l.tMap.value = whole.texture; l.tDepth.value = this.scene.depthTexture; l.uTexel.value.set(1 / lens.width, 1 / h); if (camera.reversedDepth) l.uClip.value.set(camera.far, camera.near); else l.uClip.value.set(camera.near, camera.far);
       l.uFocus.value = p.focus; l.uScale.value = 0.034 * h * p.blur; l.uMost.value = Math.min(8, 0.0165 * h);
       this.draw(this.lensMat, lens);
     }
@@ -225,7 +233,7 @@ export class PostPipeline {
     if (this.levels > 0 && p.bloom > 0) {
       const u = this.downMat.uniforms;
       u.uThreshold.value = p.threshold;
-      let src = this.scene;
+      let src = whole;
       for (const [i, t] of this.down.entries()) {
         u.tMap.value = src.texture; u.uFirst.value = i === 0; u.uTexel.value.set(1 / src.width, 1 / src.height);
         this.draw(this.downMat, t);
@@ -240,7 +248,7 @@ export class PostPipeline {
       bloom = src.texture;
     }
     const f = this.finalMat.uniforms;
-    f.tScene.value = this.scene.texture;
+    f.tScene.value = whole.texture;
     f.tBloom.value = bloom; f.tSoft.value = lens?.texture ?? null; f.uLens.value = !!lens;
     f.uBloom.value = bloom ? p.bloom * 0.34 : 0;
     f.uTexel.value.set(1 / this.scene.width, 1 / this.scene.height);
@@ -252,7 +260,7 @@ export class PostPipeline {
 
   private disposeTargets() {
     this.scene?.depthTexture?.dispose(); this.scene?.dispose();
-    this.soft?.dispose(); this.soft = null;
+    this.soft?.dispose(); this.soft = null; this.mixed?.dispose(); this.mixed = null;
     for (const t of [...this.down, ...this.up]) t.dispose();
     this.down = [];
     this.up = [];

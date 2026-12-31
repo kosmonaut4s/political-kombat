@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.20.0 – in Arbeit
+
+* **Deine Lichtspur (zuerst nur am Alexanderplatz):** Wo jemand läuft, fährt oder tiefer als 40 m fliegt, geht die Stadt rechts und links von selbst ins Licht und bleibt es. Kostenlos, endlos, jeder mit eigenem Stand. Der Stand steht als kleines Raster von 12,5 m im Spielstand (höchstens 200 Zeichen je Viertel) und wird zwischen Geräten zusammengeführt
+* **Spur aus Code:** Zeichen, Leiterbahnen und Raster laufen vom Weg aus über den Boden und klettern an allem hoch, was dort steht. Erst das Muster, dann das fertige Objekt mit Licht. Gerechnet in einem Durchgang über dem fertigen Bild, nur solange eine Spur zu sehen ist
+* **Es steigert sich:** Fünf Stufen, je länger jemand am Stück auf neuem Boden unterwegs ist. Reichweite, Tempo, Farben, Klang und Lichtstöße wachsen mit, auf der höchsten Stufe mit Suchscheinwerfern und Feuerwerk
+* **Lichtshows:** Weltzeituhr, Brunnen, Bühne, Arena und Markt bekommen ihre Show zurück, wenn jemand dort ankommt. Ist das Viertel zu 90 % erkundet, kommt der Rest von selbst, und der ganze Platz feiert
+* **Anzeige:** Karte, Minikarte, „Dein Licht“ und „Dein Berlin“ zeigen, was erkundet ist
+* **Ruhig, wo es ruhig sein soll:** An Orten der Stille keine Muster und keine Show. Mit reduzierter Bewegung nur ein warmer Schimmer ohne Wackeln
+
 ## 0.19.0 – in Arbeit
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt für jeden dunkel, leer und kaputt. Jeder bringt ihn selbst zurück ins Licht, auch allein, ohne Server und ohne Profil, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
