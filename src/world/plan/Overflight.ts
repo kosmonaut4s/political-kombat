@@ -120,7 +120,7 @@ export class Overflight {
   private front(time: number, at: (x: number, z: number) => [number, number], k: number) {
     const { c, home } = this, ring = (x: number, z: number, r: number, hue: string, strong: number, wide: number) => { const [sx, sy] = at(x, z); c.beginPath(); c.ellipse(sx, sy, r * k, r * k * lean, 0, 0, Math.PI * 2); c.strokeStyle = hue; for (const [l, a] of [[wide * 9, 0.07], [wide * 3.5, 0.16], [wide, 0.8]]) { c.lineWidth = l; c.globalAlpha = a * strong; c.stroke(); } };
     c.globalCompositeOperation = 'lighter'; if (this.shown < 0.985) ring(home.x, home.z, this.radius * 0.86, '#39d5ff', 0.55 + 0.2 * Math.sin(time / 260), 1.6);
-    for (const r of this.ripples) { const t = (time - r.since) / SPREADS; if (t < 1.4) ring(r.x, r.z, TOUCH * t, '#ff5fd2', 1 - t / 1.4, 2); }
+    for (const r of this.ripples) { const t = Math.max(0, time - r.since) / SPREADS; if (t < 1.4) ring(r.x, r.z, TOUCH * t, '#ff5fd2', 1 - t / 1.4, 2); }
     const beat = this.calm ? 0.4 : (time / 1500) % 1; ring(home.x, home.z, 6 + 46 * beat, '#ffc94a', 1 - beat, 2.2); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   }
 

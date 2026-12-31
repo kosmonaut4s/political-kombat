@@ -32,7 +32,7 @@ def main(source, target):
             whole.paste(ImageChops.add(whole.crop((*at, at[0] + side, at[1] + side)), Image.composite(p, Image.new('RGB', p.size), edge(ix, iy))), at)
     whole = whole.crop((b, b, b + NX * FINE, b + NY * FINE))
     # outside of the city it is night
-    w, h = round(CITY[0] * FINE), round(CITY[1] * FINE); mask = Image.new('L', whole.size, 0); mask.paste(255, (24, 24, w - 24, h - 24)); mask = mask.filter(ImageFilter.GaussianBlur(14))
+    w, h = round(CITY[0] * FINE), round(CITY[1] * FINE); mask = Image.new('L', whole.size, 0); mask.paste(255, (110, 110, w - 110, h - 110)); mask = mask.filter(ImageFilter.GaussianBlur(50))
     whole = Image.composite(whole, Image.new('RGB', whole.size, NIGHT), mask)
     whole = ImageEnhance.Color(whole).enhance(1.12)
     whole.resize((NX * ROUGH, NY * ROUGH), Image.LANCZOS).save(os.path.join(target, 'all.webp'), quality=66, method=6)
