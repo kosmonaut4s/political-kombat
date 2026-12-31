@@ -1,19 +1,19 @@
-import { BoxGeometry } from 'three';
 import type { Ground } from '../core/Ground';
 import type { JobKind, Stop } from '../guide/jobs';
 import { DESKS } from '../guide/ladder';
 import type { Extra } from '../WorldSession';
+import { jobThing } from './checkThings';
 import { Columns } from './Columns';
 
 /** Metres within which somebody can take a job. */
 const NEAR = 2.2;
-/** Where a job can be had at any time: a column of light with its form in it. */
+/** Where a job can be had at any time: a checkpoint with a sign of the kind of job in it. */
 export class Desks implements Extra {
   private readonly columns: Columns;
   private readonly all: { kind: JobKind; at: Stop }[];
   constructor(open: readonly JobKind[], ground: Ground) {
-    this.columns = new Columns(['#5dffa9', '#22cdf5'], new BoxGeometry(0.62, 0.86, 0.07), ground);
-    this.all = open.map((kind) => ({ kind, at: DESKS[kind] })); for (const { at } of this.all) this.columns.add(at);
+    this.columns = new Columns(['#5dffa9', '#22cdf5'], () => jobThing('sign'), ground, { slim: 0.8 });
+    this.all = open.map((kind) => ({ kind, at: DESKS[kind] })); for (const { kind, at } of this.all) this.columns.add(at, 0, () => jobThing(kind));
   }
   get group() { return this.columns.group; }
   nearest(x: number, z: number): JobKind | null { return this.all.find(({ at }) => Math.hypot(at.x - x, at.z - z) < NEAR)?.kind ?? null; }

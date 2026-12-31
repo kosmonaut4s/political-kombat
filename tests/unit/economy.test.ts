@@ -84,6 +84,13 @@ describe('credits on the server', () => {
   it('says in a friendly way that there is nothing more today', async () => {
     await refresh(); answer = () => [429, { error: 'day' }]; expect(await claim('fight', true)).toEqual({ n: 0, why: WRONG.day, later: true }); expect(useEconomy.getState()).toMatchObject({ live: true, queue: [] });
   });
+  it('the end of the story is kept for later by a server that does not know it yet', async () => {
+    await refresh(); let old = true; answer = (s) => (s.path === '/wallet/claim' ? (old ? [400, { error: 'claim' }] : [200, { moved: 60, wallet: wallet(560) }]) : usual(s));
+    expect((await claim('tale', true, 'licht')).n).toBe(0); await refresh(); expect(useEconomy.getState().queue.map((q) => q.body.file)).toEqual(['licht']);
+    old = false; sent = []; await refresh(); expect(sent[0]).toMatchObject({ path: '/wallet/claim', body: { kind: 'tale', won: true, file: 'licht' } }); expect(useEconomy.getState().queue).toEqual([]);
+    // whatever else it does not know is not asked for again
+    old = true; await claim('fight', true); expect(useEconomy.getState().queue).toEqual([]);
+  });
   it('a find that is refused waits until the server takes it, one after the other, and is not asked for twice', async () => {
     await refresh(); let error = 'day'; const files = () => sent.filter((s) => s.path === '/wallet/claim').map((s) => s.body.file); answer = (s) => (s.path === '/wallet/claim' ? (error ? [429, { error, ...(error === 'soon' && { wait: 5000 }) }] : [200, { moved: 30, wallet: wallet(530) }]) : usual(s));
     expect(await claim('file', true, 'ente')).toEqual({ n: 0, why: 'Die Verwaltung zahlt später, spätestens morgen.' }); await claim('file', true, 'uhr'); expect(useEconomy.getState().queue.map((q) => q.body.file)).toEqual(['ente', 'uhr']);

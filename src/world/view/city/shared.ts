@@ -6,7 +6,7 @@ import { GLOW, GLOW_MOST, SURF } from '../../city/format';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import type { RearView } from './RearView';
 import { inDistrict } from '../../city/life';
-import { life, luckAt, woken } from './LifeField';
+import { life, luckAt, VEIL_GLSL, woken } from './LifeField';
 
 /** What every layer may use. The uniforms are shared objects: a material that takes them over is always up to date. */
 export interface Shared {
@@ -62,11 +62,11 @@ export const uFine = { value: null as DataArrayTexture | null };
 const TILES = 8, SIZE = GLOW * TILES;
 /** For a shader: the light of lamps and neon that falls on a place on the ground, x and z in metres. Needs the uniform `uGlow`. */
 export const GLOW_GLSL = /* glsl */`
-uniform sampler2D uGlow;
+uniform sampler2D uGlow; ${VEIL_GLSL}
 vec2 glowUv( vec2 p ) { vec2 c = floor( p / ${CHUNK}.0 ); return ( mod( c, ${TILES}.0 ) * ${GLOW}.0 + 0.5 + ( p - c * ${CHUNK}.0 ) / 2.0 ) / ${SIZE}.0; }
 vec3 glowAt( vec2 p ) {
   vec3 g = texture2D( uGlow, glowUv( p ) ).rgb;
-  return g * g * ${GLOW_MOST}.0;
+  return g * g * ${GLOW_MOST}.0 * unveiled( p );
 }
 /** 1 on stone and asphalt, 0 on grass and water */
 float pavedAt( vec2 p ) { return texture2D( uGlow, glowUv( p ) ).a; }`;

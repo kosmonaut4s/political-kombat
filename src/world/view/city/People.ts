@@ -77,6 +77,7 @@ export class People implements Layer {
   private roof: Roof | undefined; private guests: RoofGuest[] = [];
   /** others who have come to see something; whoever has asked them moves them */
   watchers: readonly RoofGuest[] = [];
+  /** where a film is played on a roof: no guest dances into its picture */ stage: { x: number; z: number } | null = null;
   private mirrors = false; private busy = false; private gone = false;
   private time = 0;
   private readonly order = new Int16Array(ROOM); private readonly away = new Float32Array(ROOM); private readonly there = new Float32Array(ROOM); private readonly fine = new Uint8Array(ROOM); /** how far the umbrella of each of them is open */ private readonly open = new Float32Array(ROOM);
@@ -193,6 +194,7 @@ export class People implements Layer {
   private dance(time: number, x: number, y: number, z: number) {
     const roof = ROOFS.find((r) => Math.hypot(r.x - x, r.z - z) < FAR + 10); if (roof !== this.roof) { this.roof = roof; this.guests = roof ? guestsOf(roof, this.level.party, this.level.kinds) : []; }
     party(this.guests, time, x, y, z);
+    for (const g of this.guests) g.there = this.stage && Math.hypot(g.px - this.stage.x, g.pz - this.stage.z) < 9 ? 0 : 1;
   }
   /** Goes on with what is still being made; false while nobody can be drawn. */
   private goes(dt: number, lens: PerspectiveCamera): boolean {

@@ -45,7 +45,10 @@ export function squareLook(d: Disposer, s: Shared, map: CanvasTexture, show = fa
             float block = fract( sin( dot( floor( p ), vec2( 12.99, 78.23 ) ) ) * 437.5 ), joint = max( cut.x, cut.y ); diffuseColor.rgb *= ( 1.0 - ( vKind == 1 ? 0.2 : 0.3 ) * joint ) * ( vKind == 1 ? 1.0 : 0.88 + 0.22 * block ); high -= joint * 0.6;
           }
           if ( vKind == 4 ) { vec2 p = vMapUv / vec2( 0.24, 0.34 ); p.x += 0.5 * mod( floor( p.y ), 2.0 ); float far = 1.0 - smoothstep( 0.2, 0.6, fwidth( p.y ) ); diffuseColor.rgb *= 1.0 - far * ( 0.55 * smoothstep( 0.6, 1.0, fract( p.y ) ) - 0.3 * fract( sin( dot( floor( p ), vec2( 12.99, 78.23 ) ) ) * 437.5 ) + 0.1 ); }
-          if ( vKind == 3 ) { float p = fract( vMapUv.y / 1.1 ), far = 1.0 - smoothstep( 0.2, 0.6, fwidth( vMapUv.y / 1.1 ) ); diffuseColor.rgb *= 1.0 - 0.4 * far * smoothstep( 0.93, 1.0, p ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.12, 0.3, 0.25 ), 0.35 * smoothstep( 0.55, 0.85, runs ) ); }
+          if ( vKind == 3 && vOut.y > 0.5 && vOut.y < 0.985 && length( fwidth( vOut ) ) < 0.0001 ) { // a roof: long sheets from the ridge down, folded into a standing seam where they meet, none as old as the next one
+            float q = vMapUv.y / 0.62, w = fwidth( q ), id = floor( q ), near = 1.0 - smoothstep( 0.2, 0.6, w ), p = fract( q ) - 0.5, r = vMapUv.x / 2.7 + 0.37 * id, own = fract( sin( dot( vec2( id, floor( r ) ), vec2( 12.99, 78.23 ) ) ) * 437.5 ), crest = 1.0 - smoothstep( 0.04, 0.05 + w, abs( p ) );
+            diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.27, 0.23 ), 0.28 * near * own ) * mix( 1.0, 0.92 + 0.16 * own, near ) * ( 1.0 + near * ( 0.7 * crest - 0.4 * step( 0.0, p ) * ( 1.0 - smoothstep( 0.05, 0.24, p ) ) - 0.25 * smoothstep( 0.975, 1.0, fract( r ) ) ) );
+          } else if ( vKind == 3 ) { float p = fract( vMapUv.y / 1.1 ), far = 1.0 - smoothstep( 0.2, 0.6, fwidth( vMapUv.y / 1.1 ) ); diffuseColor.rgb *= 1.0 - 0.4 * far * smoothstep( 0.93, 1.0, p ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.12, 0.3, 0.25 ), 0.35 * smoothstep( 0.55, 0.85, runs ) ); }
         #endif
         if ( vKind == 10 ) { float w = fwidth( vMapUv.x / 0.52 ), tooth = mix( smoothstep( 0.27 - w, 0.27 + w, abs( fract( vMapUv.x / 0.52 ) - 0.5 ) ), 0.5, smoothstep( 0.3, 0.8, w ) ); diffuseColor.rgb *= 1.0 - 0.8 * tooth; }`)
       .replace('#include <normal_fragment_maps>', `
@@ -70,7 +73,9 @@ export function squareLook(d: Disposer, s: Shared, map: CanvasTexture, show = fa
           vec2 p = vMapUv / vec2( 0.42, 0.62 ), wider = fwidth( p ) + 0.04; p = smoothstep( 0.475 - wider, vec2( 0.475 ), abs( fract( p ) - 0.5 ) ) * min( vec2( 1.0 ), 0.11 / wider );
           totalEmissiveRadiance += vec3( 1.0, 0.5, 0.15 ) * vLit.z * ( 0.3 + 0.8 * worn ) * ( 0.55 + 0.17 * min( vMapUv.y, 5.0 ) ) * ( 1.0 - 0.82 * max( p.x, p.y ) ); }
         else if ( vKind == 6 || vKind == 8 ) totalEmissiveRadiance += vec3( 1.0, 0.66, 0.32 ) * vLit.z * 1.6;
-        else if ( vKind == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.56, 0.12 ) * ( 0.3 + 0.7 * max( 0.0, dot( n, vec3( 0.42, -0.3, 0.8 ) ) ) + edge ) * vLit.z;
+        else if ( vKind == 7 ) { // the dark sky is mirrored in what looks up, the lit stone and the lamps in what looks down
+          vec3 r = inverseTransformDirection( reflect( - e, normal ), viewMatrix ); float lamp = max( 0.0, dot( r, normalize( vec3( from.x, -1.1, from.y ) ) ) );
+          totalEmissiveRadiance += vec3( 1.0, 0.62, 0.2 ) * vLit.z * ( mix( vec3( 0.42, 0.3, 0.2 ), vec3( 0.05, 0.06, 0.13 ), smoothstep( -0.35, 0.55, r.y ) ) + 1.5 * pow( max( 0.0, lamp ), 14.0 ) + 0.35 * edge ); }
       }`);
   };
   mat.customProgramCacheKey = () => 'landmarks-square';

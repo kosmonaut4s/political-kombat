@@ -13,7 +13,7 @@ import { MissionsTab } from './MissionsTab';
 import { ShopTab } from './ShopTab';
 import { WeekTab } from './WeekTab';
 
-const TABS = [['shop', 'Amtsladen'], ['market', 'Markt'], ['missions', 'Aufträge'], ['week', 'Woche'], ['life', 'Stadtaufbau'], ['eggs', 'Geheimnisse'], ['account', 'Konto']] as const;
+const TABS = [['shop', 'Amtsladen'], ['market', 'Markt'], ['missions', 'Aufträge'], ['week', 'Woche'], ['life', 'Dein Berlin'], ['eggs', 'Geheimnisse'], ['account', 'Konto']] as const;
 export type Tab = (typeof TABS)[number][0];
 
 /** Everything about credits and other players at one counter; in the city as a window, from the menus as a page. */

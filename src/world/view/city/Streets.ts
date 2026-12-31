@@ -1,4 +1,4 @@
-import { uLife, uWake } from './LifeField';
+import { uLife, uVeil, uWake } from './LifeField';
 import { BufferAttribute, BufferGeometry, CircleGeometry, DataTexture, Group, type IUniform, LinearFilter, LinearMipmapLinearFilter, type Material, Matrix4, Mesh, RGBAFormat, type ShaderMaterial, Vector3 } from 'three';
 import { AREA, PROP, SURF } from '../../city/format';
 import { doorNear } from '../../under/doors';
@@ -33,7 +33,7 @@ export class Streets implements Layer {
   private readonly wake = new Wake();
 
   constructor({ world, uniforms }: Shared) {
-    this.u = { ...uniforms, uFine, uLife, uWake, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
+    this.u = { ...uniforms, uFine, uLife, uVeil, uWake, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
     this.border = new Mesh(borderGeometry(), borderMaterial(this.u));
     this.border.visible = false; this.border.renderOrder = 12;
     this.plain.renderOrder = 2; this.plain.frustumCulled = false;

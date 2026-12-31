@@ -1,6 +1,8 @@
 # Berlin lebt wieder: das Aufbau-System
 
-Stand: 30.12.2026, Zweig `berlin-0.19-leben`. Erstes Stück: **Alexanderplatz**. Weitere Viertel erst nach Abnahme.
+Stand: 31.12.2026. Erstes Stück: **Alexanderplatz**. Weitere Viertel erst nach Abnahme.
+
+**Seit dem 31.12.2026 sieht jeder sein eigenes Licht.** Was jemand repariert, steht im Spielstand (`guide.light`, Schlüssel `<Viertel>:<Stelle>`) und bleibt für diese Person hell, auch ohne Server und Profil. Welt, Anzeige und Karte folgen nur noch diesem Stand: je Bereich zählen die reparierten Stellen, alle 14 ergeben „Berlin lebt“. Der gemeinsame Stand aller Spieler, den dieses Dokument beschreibt, ist die Anzeige „Ganz Berlin zusammen“. `light: null` heißt: noch nie etwas gewusst; dann übernimmt das Spiel einmal, was der Server dieser Person schon zuschreibt (`own`). Die Effekte stehen in `view/LightRun.ts` (Ablauf, Kette, Finale) und `view/city/Wakening.ts` (Bild). **Es hört nie auf und kostet nichts:** `guide.light` zählt je Stelle, wie oft sie erweckt wurde. Sind alle 14 gleich oft dran gewesen, beginnt die nächste Runde (`roundOf`, `openIn`, `tally` in `life.ts`). Licht geht dabei nie aus, es gibt keine Tages- oder Wochengrenze, und Credits oder Energie werden nie verlangt. Jede Runde lässt zwei Strahlen mehr über dem Platz stehen (höchstens zehn), die Welle läuft weiter und das Feuerwerk wird länger. Die 100 Credits gibt es nur einmal, sonst ließen sich Credits durch Wiederholen erzeugen.
 
 ## 1. Bestandsaufnahme
 
@@ -28,7 +30,7 @@ Stand: 30.12.2026, Zweig `berlin-0.19-leben`. Erstes Stück: **Alexanderplatz**.
 
 | Beitrag | Punkte | Grenze |
 |---|---|---|
-| Reparatur an einem von 14 Orten im Viertel | 4 | jeder Ort einmal je Woche und Spieler, der Server prüft den Standort |
+| Reparatur an einem von 14 Orten im Viertel | 4 | jeder Ort einmal je Woche und Spieler, der Server prüft den Standort. Ist der Bereich voll oder der Tag ausgeschöpft, wird sie mit 0 Punkten notiert |
 | Kuriosität im Viertel gefunden | 5 | einmal für immer |
 | Mission im Viertel geschafft | 4 | sechs am Tag, zählt, wenn sie vor Ort ausgezahlt wird |
 | Auftrag im Viertel erledigt | 2 | drei am Tag |
@@ -36,9 +38,9 @@ Stand: 30.12.2026, Zweig `berlin-0.19-leben`. Erstes Stück: **Alexanderplatz**.
 | Ort im Viertel bewertet | 1 | je Ort einmal, drei am Tag |
 | Eigene Idee, die der Admin auf „fertig“ stellt | 10 | je Idee einmal, zählt nicht zur Tagesgrenze |
 
-Je Spieler und Tag höchstens 24 Punkte. Dieselbe Sache kann nie zweimal zählen (Schlüssel in der Datenbank). Ein Bereich braucht 100 Punkte. Rückschritte gibt es nicht. Eine Reparatur zählt für ihren Bereich, alles andere für den Bereich mit den wenigsten Punkten.
+Je Spieler und Tag höchstens 60 Punkte, ein Durchlauf über den Platz bringt 56. Wer nach Kenntnis des Servers alle 14 Stellen repariert hat, bekommt einmal 100 Credits (`/wallet/claim`, `set`, `licht-<Viertel>`). Dieselbe Sache kann nie zweimal zählen (Schlüssel in der Datenbank). Ein Bereich braucht 100 Punkte. Rückschritte gibt es nicht. Eine Reparatur zählt für ihren Bereich, alles andere für den Bereich mit den wenigsten Punkten.
 
-**Verwandlung:** Jede Reparatur weckt ihre Umgebung: 48 m beim ersten Mal, 8 m mehr bei jedem weiteren, höchstens 90 m. Das Licht läuft mit 3,5 m in der Sekunde los, jedes Ding braucht danach bis zu 9 Sekunden. Das passiert vor den Augen aller, die dort sind, ohne Film, und bleibt so. Alles andere, was zählt, hebt den Stand des ganzen Viertels als sanfte Welle von der Weltzeituhr aus.
+**Verwandlung:** Jede Reparatur weckt ihre Umgebung: 48 m beim ersten Mal, 8 m mehr bei jedem weiteren, höchstens 90 m. Das Licht läuft mit 5 m in der Sekunde los, jedes Ding braucht danach bis zu 6,5 Sekunden. Das passiert ohne Film und bleibt so. Zugleich hebt jede Reparatur ihren Bereich im ganzen Viertel als sanfte Welle von der Weltzeituhr aus. Wer höchstens 60 m entfernt steht, bekommt das Licht einer fremden Reparatur auch.
 
 **Orte der Stille** (Gedenkorte, Kirchen) bleiben außen vor. Dort wird nichts dunkler, lauter oder bunter.
 
@@ -74,9 +76,9 @@ Auf dem Gerät gibt es **eine kleine Textur über die ganze Stadt** (12,5 m je P
 ## 6. Risiken
 
 * **Ein lebendiger Platz wird dunkel.** Wer den Alexanderplatz heute kennt, findet ihn nach dem Hochladen verlassen vor. Das ist gewollt, sollte aber mit einem Film erklärt werden.
-* **Zu langsam oder zu schnell.** Bei wenigen Spielern dauert ein Viertel länger. Allein sind es bei voller Tagesgrenze etwa 30 Tage, zu fünft etwa eine Woche.
+* **Zu langsam oder zu schnell.** Bei wenigen Spielern dauert ein Viertel länger. Das gilt nur für die gemeinsame Anzeige: allein etwa zwei Wochen. Das eigene Licht dauert fünf bis zehn Minuten.
 * **Mehrere Konten.** Wer viele Konten anlegt, kann schneller vorankommen. Die Tagesgrenze bremst, verhindert es aber nicht ganz.
-* **Ohne Server** ist das Viertel fertig aufgebaut: Niemand soll wegen einer schlechten Leitung im Dunkeln stehen.
+* **Ohne Server** bringt man sein eigenes Licht genauso zurück; nur die gemeinsame Anzeige fehlt.
 * **Alte Fassungen des Spiels** kennen das System nicht und zeigen den Platz wie bisher. Es bricht nichts.
 
 ## 7. Geprüft
