@@ -125,7 +125,7 @@ export class Overflight {
   }
 
   private laid: { sign: Sign; x0: number; y0: number; x1: number; y1: number }[] = [];
-  /** The names, the great ones first; none lies on another. */
+  /** The names, the great ones first; none lies on another, nor behind the title and the bar. */
   private label(time: number, at: (x: number, z: number) => [number, number], k: number) {
     const { c, size: { w, h }, home } = this, taken: { x0: number; y0: number; x1: number; y1: number }[] = []; this.laid = []; c.textBaseline = 'middle'; c.lineJoin = 'round';
     const [mx, my] = at(home.x, home.z), sign = 9 + Math.sin(time / 300) * (this.calm ? 0 : 1); taken.push({ x0: mx - 14, x1: mx + 14, y0: my - 40, y1: my + 14 });
@@ -133,7 +133,7 @@ export class Overflight {
     c.strokeStyle = '#ffc94a'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx, my - 26); c.stroke(); c.fillStyle = '#ffc94a'; c.beginPath(); c.arc(mx, my - 26 - sign * 0.5, sign * 0.72, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1a1206'; c.beginPath(); c.arc(mx, my - 26 - sign * 0.5, 2.6, 0, Math.PI * 2); c.fill();
     c.font = "700 15px 'Barlow Condensed'"; c.textAlign = 'left';
     for (const s of this.ranked) {
-      if (!s.big && k < 0.85) continue; const [x, y] = at(s.x, s.z * lean); if (x < -80 || y < 0 || x > w || y > h) continue; const name = s.title.toUpperCase(), wide = c.measureText(name).width, box = { x0: x - 10, x1: x + 16 + wide, y0: y - 12, y1: y + 12 };
+      if (!s.big && k < 0.85) continue; const [x, y] = at(s.x, s.z * lean); if (x < -80 || y < 72 || x > w || y > h - (w < 500 ? 190 : 118)) continue; const name = s.title.toUpperCase(), wide = c.measureText(name).width, box = { x0: x - 10, x1: x + 16 + wide, y0: y - 12, y1: y + 12 };
       if (taken.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue; taken.push(box); this.laid.push({ sign: s, ...box });
       c.fillStyle = s.calm ? '#b9c2d6' : '#39d5ff'; c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillRect(-4.5, -4.5, 9, 9); c.fillStyle = '#04050f'; c.fillRect(-1.8, -1.8, 3.6, 3.6); c.restore();
       c.strokeStyle = 'rgb(4 5 15 / 0.85)'; c.lineWidth = 4; c.strokeText(name, x + 12, y + 1); c.fillStyle = '#f4efe2'; c.fillText(name, x + 12, y + 1);

@@ -39,7 +39,7 @@ def main(source, target):
     total = os.path.getsize(os.path.join(target, 'all.webp')); print('all.webp', total)
     for iy in range(NY):
         for ix in range(NX):
-            f = os.path.join(target, f'{ix}_{iy}.webp'); whole.crop((ix * FINE, iy * FINE, (ix + 1) * FINE, (iy + 1) * FINE)).save(f, quality=74, method=6); total += os.path.getsize(f)
+            f = os.path.join(target, f'{ix}_{iy}.webp'); whole.crop((ix * FINE, iy * FINE, (ix + 1) * FINE, (iy + 1) * FINE)).save(f, quality=62, method=6); total += os.path.getsize(f)
     print('together', total)
 
 main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'public/assets/ui/berlin')
