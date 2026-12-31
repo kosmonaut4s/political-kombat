@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, type Object3D, Sphere, type Texture, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, DefaultLoadingManager, Float32BufferAttribute, Mesh, type Object3D, Sphere, type Texture, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Disposer } from '@/game/arenas/kit';
@@ -48,13 +48,15 @@ export class WorldClock implements Layer {
 
   private load() {
     return this.coming ??= (async () => {
+      // whoever waits for the city waits until it stands there, not only until its files have come
+      DefaultLoadingManager.itemStart('worldclock');
       const [{ scene }] = await Promise.all([new GLTFLoader().loadAsync(assetUrl('assets/worldclock/clock.glb')), this.dress(), this.holo.load()]); if (this.gone) return;
       PARTS.forEach((name, i) => {
         // back into metres: two of the three turn around the middle, and the shader wants to know how high something is
         const from = scene.getObjectByName(name) as Mesh, g = from.geometry, p = g.attributes.position, flat = new Float32Array(p.count * 3), v = new Vector3(); for (let k = 0; k < p.count; k++) v.fromBufferAttribute(p, k).multiplyScalar(from.scale.x).add(from.position).toArray(flat, k * 3);
         g.setAttribute('position', new BufferAttribute(flat, 3)); g.computeBoundingSphere(); this.d.add(g); this.parts[i].geometry = g; this.parts[i].castShadow = true;
       }); this.drawn = 1;
-    })().catch((e: unknown) => console.error('Weltzeituhr', e));
+    })().catch((e: unknown) => console.error('Weltzeituhr', e)).finally(() => DefaultLoadingManager.itemEnd('worldclock'));
   }
   /** The sheets for this device; those that are there already stay. */
   private async dress() {
