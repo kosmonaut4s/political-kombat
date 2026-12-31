@@ -53,6 +53,7 @@ export const NEWS: readonly News[] = [
       'Gleiche Uhr für alle: Wer lange lädt, sah Züge, Autos und Passanten bisher manchmal ein paar Sekunden später als die anderen. Jetzt stellt sich die Uhr laufend nach.',
       'Der Boden ist jetzt auch aus der Nähe echt: Asphalt mit Körnung, Rissen, Flicken und Gullydeckeln, aus denen Licht steigt. Gehwegplatten, Pflaster und Bordsteine liegen Stein für Stein anders, mit scharfen Fugen und abgelaufenen Kanten.',
       'Auch die Häuser kannst Du jetzt aus der Nähe ansehen: Putz mit Körnung und feinen Rissen, Naturstein mit Poren, Ziegel und Steinblöcke mit tiefen Fugen. Jedes Haus hat eigene Fensterrahmen, weiß, grün, braun oder aus dunklem Metall, und das Glas liegt sichtbar dahinter.',
+      'Die Karte räumt auf: Auch weit herausgezoomt liegt kein Name mehr auf einem anderen. Wichtige Orte bleiben stehen, alles andere erscheint, sobald Du heranzoomst.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
       'Die Haare der Passanten leuchten nicht mehr im Pink der Schilder, sie behalten ihre eigene Farbe. Gefärbte Haare sind jetzt grün bis blau.',
       'Nichts flackert mehr: Bildschirme an den Wänden, Leuchtschilder, Lichterketten über den Läden, Spiegelungen in der U-Bahn und weit entfernte Häuser bleiben jetzt ruhig, wenn Du Dich langsam umsiehst.',

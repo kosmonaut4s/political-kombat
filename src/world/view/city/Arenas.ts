@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, ShaderMaterial, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, type Material, Mesh, ShaderMaterial, type Texture, Vector3, Vector4 } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { type ArenaPlace, ARENAS } from '../../city/arenas';
@@ -8,7 +8,7 @@ import { signal } from '../../fight/arenaRules';
 import { arenaArt } from './ArenaArt';
 import { HUES, shapesOf } from './ArenaShapes';
 import { copies, fog, SOLID_FRAGMENT, SOLID_VERTEX } from './LifeShape';
-import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { type Frame, type Layer, type Shared, unseen, uStill } from './shared';
 
 /** Metres up to which an arena is drawn. There are hundreds between two of them, so one at a time is enough. */
 const FAR: Readonly<Record<QualityId, number>> = { LOW: 120, MEDIUM: 150, HIGH: 190, ULTRA: 220 };
@@ -151,8 +151,20 @@ export class Arenas implements Layer {
   private bout: { id: string; pf: number } | null = null;
   private readonly own = { uSig: { value: new Vector4() }, uBusy: { value: 0 }, uWind: { value: 0 } };
 
-  constructor(private readonly s: Shared) { this.root.userData.layer = true; s.world.add(this.root); }
-  add(c: Chunk) { this.ground.add(c); this.drop(); }
+  /** One look for all of them. It stays: a graphics chip needs up to half a second for these shaders, and a piece of the city that came or went meanwhile had them made anew in the middle of a picture. */
+  private readonly looks = new Disposer(); private readonly tints; private readonly solid; private readonly light; private readonly paint;
+  private readonly first;
+
+  constructor(private readonly s: Shared) {
+    const { looks } = this, { uTime, uGlow, uHaze } = s.uniforms, uniforms = this.tints = { uTime, uGlow, uHaze, uStill, ...this.own, tArt: { value: null as Texture | null }, uHue: { value: new Vector3() }, uSecond: { value: new Vector3() }, uKind: { value: 0 }, ...fog() }, vertexShader = `${SOLID_VERTEX} ${PLACE} void main() { ${PUT}\n}`;
+    this.solid = looks.add(new ShaderMaterial({ uniforms, fog: true, side: DoubleSide, vertexShader, fragmentShader: SOLID }));
+    this.light = looks.add(new ShaderMaterial({ uniforms, fog: true, side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending, vertexShader, fragmentShader: LIGHT }));
+    this.paint = looks.add(new ShaderMaterial({ uniforms, fog: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fragmentShader: FLOOR,
+      vertexShader: 'attribute vec2 aAt2; varying vec2 vAt2; varying vec3 vSpot; void main() { vAt2 = aAt2; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( vSpot, 1.0 ); }' }));
+    this.first = unseen(this.solid, this.light, this.paint); looks.add(this.first.geometry);
+    this.root.userData.layer = true; s.world.add(this.root, this.first);
+  }
+  add(c: Chunk) { this.ground.add(c); }
   remove(key: string) { this.ground.remove(key); }
   quality() { this.drop(); }
   hidden() { return this.floor ? [this.floor] : []; }
@@ -171,13 +183,10 @@ export class Arenas implements Layer {
   private drop() { this.d?.dispose(); this.d = null; this.at = -1; this.floor = null; this.root.clear(); }
   private build(i: number): boolean {
     const place = ARENAS[i], y = this.ground.height(place.x, place.z), under = this.carpet(place); if (y === null || !under) return false;
-    const d = (this.d = new Disposer()), { uTime, uGlow, uHaze } = this.s.uniforms, [a, b] = HUES[i], { solid, light } = shapesOf(i);
-    const uniforms = { uTime, uGlow, uHaze, uStill, ...this.own, tArt: { value: arenaArt(d, i, HUES[i]) }, uHue: { value: new Vector3(...a) }, uSecond: { value: new Vector3(...b) }, uKind: { value: i }, ...fog() };
-    const vertexShader = `${SOLID_VERTEX} ${PLACE} void main() { ${PUT}\n}`, put = (shape: BufferGeometry, m: Material, order: number) => { const c = copies(d.add(shape), m, 1); d.add(c.mesh.geometry); c.data.set([place.x, y, place.z, place.yaw, i, 0, Math.cos(place.yaw), Math.sin(place.yaw)]); c.show(1); c.mesh.renderOrder = order; this.root.add(c.mesh); };
-    put(solid, d.add(new ShaderMaterial({ uniforms, fog: true, side: DoubleSide, vertexShader, fragmentShader: SOLID })), 0);
-    put(light, d.add(new ShaderMaterial({ uniforms, fog: true, side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending, vertexShader, fragmentShader: LIGHT })), 13);
-    this.floor = new Mesh(d.add(under), d.add(new ShaderMaterial({ uniforms, fog: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fragmentShader: FLOOR,
-      vertexShader: 'attribute vec2 aAt2; varying vec2 vAt2; varying vec3 vSpot; void main() { vAt2 = aAt2; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * vec4( vSpot, 1.0 ); }' })));
+    const d = (this.d = new Disposer()), [a, b] = HUES[i], { solid, light } = shapesOf(i), { tArt, uHue, uSecond, uKind } = this.tints;
+    tArt.value = arenaArt(d, i, HUES[i]); uHue.value.set(...a); uSecond.value.set(...b); uKind.value = i;
+    const put = (shape: BufferGeometry, m: Material, order: number) => { const c = copies(d.add(shape), m, 1); d.add(c.mesh.geometry); c.data.set([place.x, y, place.z, place.yaw, i, 0, Math.cos(place.yaw), Math.sin(place.yaw)]); c.show(1); c.mesh.renderOrder = order; this.root.add(c.mesh); };
+    put(solid, this.solid, 0); put(light, this.light, 13); this.floor = new Mesh(d.add(under), this.paint);
     this.floor.renderOrder = 2; this.root.add(this.floor);
     return true;
   }
@@ -188,7 +197,7 @@ export class Arenas implements Layer {
       const u = -WIDE + (2 * WIDE * i) / nx, v = -BACK + ((BACK + FRONT) * j) / nz, px = x + c * u + s * v, pz = z - s * u + c * v, y = this.ground.height(px, pz); if (y === null) return null;
       at.push(px, y + 0.025, pz); own.push(u, v); if (i < nx && j < nz) { const k = j * (nx + 1) + i; index.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); }
     }
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setAttribute('aAt2', new BufferAttribute(new Float32Array(own), 2)); g.setIndex(index); g.computeBoundingSphere(); return g;
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setAttribute('aAt2', new BufferAttribute(new Float32Array(own), 2)); g.setIndex(index); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
   }
-  dispose() { this.drop(); this.root.removeFromParent(); }
+  dispose() { this.drop(); this.looks.dispose(); this.root.removeFromParent(); this.first.removeFromParent(); }
 }

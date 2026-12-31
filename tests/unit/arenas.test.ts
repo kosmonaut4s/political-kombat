@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Color, Group, type Material, type Mesh, Texture } from 'three';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMatch, step } from '@/game/combat/sim';
 import type { MatchState } from '@/game/combat/types';
 import { tr, translate } from '@/i18n';
@@ -19,6 +20,9 @@ import { calm } from '@/world/fight/passerby';
 import { RIVALS } from '@/world/fight/rivalList';
 import { NOTICES } from '@/world/view/city/ArenaArt';
 import { shapesOf } from '@/world/view/city/ArenaShapes';
+import { Arenas } from '@/world/view/city/Arenas';
+import { Entrances } from '@/world/view/city/Entrances';
+import type { Shared } from '@/world/view/city/shared';
 import { envOf, fight } from './helpers';
 
 describe('where the arenas are', () => {
@@ -72,4 +76,15 @@ describe('what a win brings', () => {
     useGuide.getState().mark({ arenas: { [a.id]: { wins: 5, day: today() - 1 } } }); expect(opponentOf(a).bout.pays).toBe(true);
   });
   it('nothing strange gets into a save', () => { expect(sanitizeGuide({ arenas: { plenum: { wins: 99, day: -4 }, nirgendwo: { wins: 3 }, sparpaket: 'x' } }).arenas).toEqual({ plenum: { wins: 5, day: 0 } }); });
+});
+
+it('the shaders of arenas and entrances are there to be made while the city loads, for the same kind of shape as later, and stay when a piece of the city comes or goes', () => {
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ fillRect() { }, fillText() { } }) }) });
+  const world = new Group(), s = { world, q: { id: 'HIGH' }, uniforms: { uTime: { value: 0 }, uGlow: { value: new Texture() }, uHaze: { value: new Color() } } } as unknown as Shared;
+  for (const Kind of [Arenas, Entrances]) {
+    const layer = new Kind(s), first = world.children.find((o) => (o as Mesh).isMesh) as Mesh, looks = first.material as Material[]; let gone = 0; for (const m of looks) m.addEventListener('dispose', () => { gone++; });
+    expect(first.visible).toBe(false); expect(looks).toHaveLength(3); expect(Object.keys(first.geometry.attributes)).toEqual(expect.arrayContaining(['position', 'normal']));
+    layer.add({ cx: 90, cz: 90, city: null, solids: [], heights: new Float32Array(51 * 51) } as unknown as Chunk, '90_90'); layer.remove('90_90'); expect(gone).toBe(0); layer.dispose(); expect(gone).toBe(3); expect(world.children.some((o) => (o as Mesh).isMesh)).toBe(false);
+  }
+  vi.unstubAllGlobals();
 });

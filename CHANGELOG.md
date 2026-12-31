@@ -52,6 +52,12 @@
 * **Nichts flackert mehr:** Die Tiefe wird jetzt so gespeichert, dass sie auch in der Ferne auf den Millimeter stimmt (umgekehrte Tiefe mit 32 Bit; ältere Browser behalten die alte). Dadurch springen Bildschirme an Hauswänden, ihre Spiegelbilder und ferne Flächen nicht mehr hin und her. Lampenbänder über den Läden, Leuchtschilder, Laufschriften, Dachlaser und Regentropfen auf Schaufenstern werden zu einem ruhigen Schein, bevor sie feiner als ein Bildpunkt sind. In der U-Bahn stehen Schatten und Bodenspiegelung still, ein Feuerwerk blitzt die Häuser nicht mehr schlagartig an, und die Tropfen der Lichtbrunnen springen nicht mehr Häuser, die zum Teil ineinander stehen und sich eine Wand teilen (rund 4000 Stellen), wechseln sich dort nicht mehr ab.
 * Behoben: Der Film beim Taxi und die Kamera auf der Hochbahn wurden von der normalen Kamera überschrieben. Neue Figuren und Häuser halten das Bild nicht mehr an, wenn sie zum ersten Mal zu sehen sind
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
+* **Karte räumt auf:** Weit herausgezoomt liegt kein Name mehr auf einem anderen. Wichtige Orte haben Vorrang, was keinen Platz hat, erscheint beim Heranzoomen, und beim Schieben ändert sich nichts. Mehrere „NEU“-Zeichen an einer Stelle sind ein Zeichen mit Zahl, ein Klick darauf zeigt die Liste
+* Behoben: Auf dem ersten Weg zum Gendarmenmarkt blieb das Bild zweimal stehen, bis zu 1,2 Sekunden lang. Schuld waren die Kampfarena, deren Shader mit jedem neuen Stück Stadt neu entstanden, und der U-Bahn-Eingang. Beide werden jetzt beim Laden der Stadt vorbereitet, das längste Bild auf dem Weg dauert noch 0,1 Sekunden
+* Behoben: Wer in Berlin von Niedrig auf eine höhere Grafikstufe wechselte, sah Mosaik und Reliefs der Siegessäule bis zum Neuladen in halber Auflösung. Sie werden jetzt beim Wechsel neu gezeichnet
+* Behoben: In der Lounge des Luftschiffs ragten Regentropfen durch den Boden, im Schnitt sechs in jedem Bild. Jetzt ist es dort trocken
+* Behoben: Auf dem Handy im Querformat lagen die unteren Schilder am linken Rand unter dem Steuerknüppel, zum Beispiel der Name eines Mitspielers. Jetzt stehen die Schilder nebeneinander
+* Behoben: Fingen zwei Spieler beim Aktensturm dieselbe Akte gleichzeitig, zählte der Server sie doppelt. Jede Akte zählt jetzt nur einmal und verschwindet bei allen, auch bei denen, die später dazukommen. Braucht den neuen Server
 
 ## 0.18.0 – in Arbeit
 

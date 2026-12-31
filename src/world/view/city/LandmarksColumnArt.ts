@@ -1,5 +1,4 @@
 import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
-import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 
 /** Metres of the pictures: the procession in bronze runs once along two sides of the base, a piece of the capital goes eight times around it, the mosaic once around the wall of the hall. */
@@ -137,9 +136,18 @@ export function columnPoints(name: Drawn, k: number): Uint8Array<ArrayBuffer> {
   const w = WIDE[name] / k; if (name === 'glass') return glass(w).ink; return name === 'frieze' ? relief(frieze(w), 0.24) : relief(crown(w), 0.3);
 }
 /** All pictures of the column. A weak chip gets them in half the size. `later` fills those that are drawn. */
-export function columnArt(d: Disposer, fine: boolean, anisotropy: number, later: (t: DataTexture, name: Drawn, k: number) => DataTexture) {
-  const k = fine ? 1 : 2, ready = <T extends DataTexture | CanvasTexture>(t: T): T => { t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return d.add(t); };
+export function columnArt(fine: boolean, anisotropy: number, later: (t: DataTexture, name: Drawn, k: number) => DataTexture) {
+  const k = fine ? 1 : 2, ready = <T extends DataTexture | CanvasTexture>(t: T): T => { t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return t; };
   const drawn = (name: Drawn) => { const w = WIDE[name] / k, { long, high } = SHAPE[name]; return { value: later(ready(new DataTexture(null, w, Math.round((w * high) / long), RGBAFormat)), name, k) }; }, stone = ready(new CanvasTexture(granite(512 / k)));
   stone.wrapT = RepeatWrapping; stone.colorSpace = SRGBColorSpace;
   return { tFrieze: drawn('frieze'), tCrown: drawn('crown'), tGlass: drawn('glass'), tStone: { value: stone } };
+}
+export type ColumnArt = ReturnType<typeof columnArt>;
+
+/** Another graphics level. The shader holds on to the places of the pictures, so the new ones go into the same places, or it would show the small ones until the next start. */
+export function changeArt(art: ColumnArt, anisotropy: number, next?: ColumnArt) {
+  for (const k of Object.keys(art) as (keyof ColumnArt)[]) {
+    if (next) { art[k].value.dispose(); art[k].value = next[k].value; }
+    else if (art[k].value.anisotropy !== anisotropy) { art[k].value.anisotropy = anisotropy; /* one that is still being drawn goes to the chip by itself */ if (art[k].value.version) art[k].value.needsUpdate = true; }
+  }
 }
