@@ -236,9 +236,9 @@ export function validateMessage(value) {
     }
     case 'egg':
       return typeof m.id === 'string' && Object.hasOwn(EGGS, m.id) ? ok({ t: 'egg', id: m.id }) : bad('id must be one of the odd things in the street');
-    // since 0.19.0: the piggy bank of show `n` was touched
+    // since 0.19.0: the piggy bank of show `n` was touched, or its file number `file` was caught
     case 'fest':
-      return isInt(m.n, 0, 1e9) ? ok({ t: 'fest', n: m.n }) : bad('n must be the number of the show');
+      return isInt(m.n, 0, 1e9) && (m.file === undefined || isInt(m.file, 0, 999)) ? ok({ t: 'fest', n: m.n, ...(m.file !== undefined && { file: m.file }) }) : bad('n must be the number of the show, file that of the file');
     // since 0.18.0: a boat or a tram
     case 'hull': {
       const { take, leave } = m;

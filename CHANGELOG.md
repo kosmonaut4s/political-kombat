@@ -33,6 +33,7 @@
 * Behoben: Auf dem ersten Weg zum Gendarmenmarkt blieb das Bild zweimal stehen, bis zu 1,2 Sekunden lang. Schuld waren die Kampfarena, deren Shader mit jedem neuen Stück Stadt neu entstanden, und der U-Bahn-Eingang. Beide werden jetzt beim Laden der Stadt vorbereitet, das längste Bild auf dem Weg dauert noch 0,1 Sekunden
 * Behoben: Wer in Berlin von Niedrig auf eine höhere Grafikstufe wechselte, sah Mosaik und Reliefs der Siegessäule bis zum Neuladen in halber Auflösung. Sie werden jetzt beim Wechsel neu gezeichnet
 * Behoben: In der Lounge des Luftschiffs ragten Regentropfen durch den Boden, im Schnitt sechs in jedem Bild. Jetzt ist es dort trocken
+* Behoben: Fingen zwei Spieler beim Aktensturm dieselbe Akte gleichzeitig, zählte der Server sie doppelt. Jede Akte zählt jetzt nur einmal und verschwindet bei allen, auch bei denen, die später dazukommen. Braucht den neuen Server
 
 ## 0.18.0 – in Arbeit
 

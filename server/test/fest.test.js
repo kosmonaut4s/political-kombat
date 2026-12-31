@@ -25,11 +25,21 @@ it('fest: the more join in, the more it takes, and when it is full nothing count
   const c = city('a', 'b'); let t = BEGAN; for (let i = 0; i < 8; i++) { t += 2000; assert.equal(c.touch('a', N, t), true); assert.equal(c.touch('b', N, t), true); }
   const h = c.hunted('b', t); assert.equal(h.goal, 16); assert.equal(h.sum, 16); assert.equal(h.won, 16); assert.equal(c.touch('a', N, t + 5000), false);
   // the next one begins at nothing
-  const next = BEGAN + FEST.every * 1000 + 100, f = festOn(next); c.move('a', at(f.x, f.z), next); assert.equal(c.touch('a', N + 1, next), true); assert.equal(c.hunted('a', next).sum, 1);
+  const next = BEGAN + FEST.every * 1000 + 100, f = festOn(next); c.move('a', at(f.x, f.z), next); assert.equal(c.touch('a', N + 1, next, 0), true); assert.equal(c.hunted('a', next).sum, 1);
+});
+it('fest: a file counts once, whoever is first, only while it is there, and never without its number', () => {
+  const c = city('a', 'b'), n = N + 1, began = BEGAN + FEST.every * 1000, f = festOn(began), t = began + 20_000; for (const p of ['a', 'b']) c.move(p, at(f.x, f.z), t);
+  assert.equal(c.touch('a', n, t), false); assert.equal(c.touch('a', n, t, 10), true); assert.deepEqual(c.hunted('a', t), { t: 'fest', n, sum: 1, goal: 10, by: 1, file: 10 });
+  assert.equal(c.touch('b', n, t, 10), false); assert.deepEqual(c.hunted(null, t), { t: 'fest', n, sum: 1, goal: 10, gone: [10] });
+  // not thrown yet, and gone again; the one that was refused costs nobody anything
+  assert.equal(c.touch('b', n, t, 21), false); assert.equal(c.touch('b', n, t, 0), false); assert.equal(c.touch('b', n, t, 11), true); assert.deepEqual(c.hunted('b', t), { t: 'fest', n, sum: 2, goal: 16, by: 2, file: 11 });
+  // the pig has no files
+  const p = city('a'); assert.equal(p.touch('a', N, BEGAN + 5000, 3), false);
 });
 it('fest: nothing but the number of a show gets through', () => {
   for (const n of ['1', -1, 1.5, null, undefined, [1], 1e12]) assert.equal(validateMessage({ t: 'fest', n }).ok, false, String(n));
-  assert.deepEqual(validateMessage({ t: 'fest', n: 5, sum: 99, paid: 1e6 }).msg, { t: 'fest', n: 5 });
+  assert.deepEqual(validateMessage({ t: 'fest', n: 5, sum: 99, paid: 1e6 }).msg, { t: 'fest', n: 5 }); assert.deepEqual(validateMessage({ t: 'fest', n: 5, file: 7 }).msg, { t: 'fest', n: 5, file: 7 });
+  for (const file of ['1', -1, 1.5, null, [1], 1000]) assert.equal(validateMessage({ t: 'fest', n: 5, file }).ok, false, String(file));
 });
 it('fest: it is paid once for each show, so often a day, and never to somebody without a profile', async (t) => {
   const { join, eco, clock, right } = await start(t), a = await join('Anna'), { win, day, each } = FIGHTS.fest, had = a.credits();
