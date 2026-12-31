@@ -48,8 +48,13 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
   try {
     await page.evaluate(() => (window as unknown as W).__world.jumpTo(374, -146.2, 0)); await other.evaluate(() => (window as unknown as W).__world.jumpTo(386, -152.5, 0));
     await live(other); const ways = await tracks(other);
-    await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.hail()?.kind ?? ''), { timeout: 60_000 * SLOW, intervals: [100] }).toMatch(/^boat/);
-    await pic(page, '1-ufer'); await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).inside, { timeout: 20_000 * SLOW }).toBe(true); await pic(page, '2-an-bord', 900);
+    // with few pictures a second it has sometimes gone on before the key is heard: then the next one is called
+    const near = () => page.evaluate(() => { const { __world: w } = window as unknown as W; return w.seated ?? w.hail()?.kind ?? ''; });
+    await expect(async () => {
+      await expect.poll(near, { timeout: 60_000 * SLOW, intervals: [100] }).toMatch(/^boat/); if (!(await state(page)).seated) await page.keyboard.press('KeyE');
+      await expect.poll(async () => (await state(page)).seated, { timeout: 2000 * SLOW }).toMatch(/^boat/);
+    }).toPass({ timeout: 90_000 * SLOW });
+    await pic(page, '1-ufer'); await expect.poll(async () => (await state(page)).inside, { timeout: 20_000 * SLOW }).toBe(true); await pic(page, '2-an-bord', 900);
     // the other one sees them go through the open door
     await expect.poll(ways, { timeout: 20_000 * SLOW }).toEqual(['in']);
     const from = await state(page), n = from.own!.n;
