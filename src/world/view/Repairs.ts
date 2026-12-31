@@ -1,8 +1,8 @@
-import { TorusGeometry } from 'three';
 import { DISTRICTS, type District, type Spot, type Told } from '../city/life';
 import type { Ground } from '../core/Ground';
 import type { Stop } from '../guide/jobs';
 import type { Extra } from '../WorldSession';
+import { repairThing } from './checkThings';
 import { Columns } from './Columns';
 
 /** Metres from which one can reach something that is broken, and from which its light is seen. */
@@ -18,10 +18,8 @@ export class Repairs implements Extra {
   private readonly columns: Columns; private readonly spots: { stop: Stop; district: District; spot: Spot }[];
  
   constructor(open: ReturnType<typeof openSpots>, ground: Ground) {
-    this.columns = new Columns(['#ffb02e', '#4fe3ff'], new TorusGeometry(0.3, 0.13, 6, 6), ground);
+    this.columns = new Columns(['#ffb02e', '#4fe3ff'], repairThing, ground, { slim: 0.62, tall: 26 }); // there are many of them on one square
     this.spots = open.map((o) => ({ ...o, stop: { x: o.spot.x, z: o.spot.z } })); for (const { stop } of this.spots) this.columns.add(stop);
-    // a thin line of light: there are many of them on one square
-    for (const g of this.group.children) g.children[0].scale.set(0.4, 1, 0.4);
   }
   get group() { return this.columns.group; }
   nearest(x: number, z: number) { return this.spots.find(({ spot: s }) => Math.hypot(s.x - x, s.z - z) < REACH) ?? null; }

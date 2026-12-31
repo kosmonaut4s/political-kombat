@@ -2,6 +2,7 @@ import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, Doub
 import { NEON } from '../../city/format';
 import { SIDE, WIDE } from './PeopleBake';
 import { DUSK_GLSL, fog } from './PropsTrees';
+import { uVeil } from './LifeField';
 import { GLOW_GLSL, type Shared } from './shared';
 
 /** Seen through a fine grid somebody comes and goes without being see-through. */
@@ -34,7 +35,7 @@ const MOVED_GLSL = /* glsl */`
  */
 export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared & { uniforms: { uUnder: IUniform<Vector4> } }, skin: Texture, table: IUniform<Texture>): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...fog(), uTime, uGlow, uCalm, uUnder, uTable: table, uSkin: { value: skin } }, fog: true, side: DoubleSide,
+    uniforms: { ...fog(), uTime, uGlow, uVeil, uCalm, uUnder, uTable: table, uSkin: { value: skin } }, fog: true, side: DoubleSide,
     vertexShader: /* glsl */`
       ${GLOW_GLSL}
       #include <fog_pars_vertex>

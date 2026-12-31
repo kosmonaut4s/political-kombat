@@ -11,7 +11,7 @@ import { own } from '../fight/StreetFight';
 import type { View } from '../WorldSession';
 
 /** `plan` counts from the middle of its place, +z towards the camera, with the ground at 0. `text` is what the narrator says, a paragraph for each beat. */
-export interface CityScene { plan: ScenePlan; text: readonly string[]; /** plays in this arena, whose rule can be seen at work */ arena?: string; /** hears of every `rule` of the plan instead: which thousand its count has reached. The count itself goes on with the pictures. */ rule?(n: number): void; /** what is out of focus is soft, on devices that can do that */ deep?: boolean }
+export interface CityScene { plan: ScenePlan; text: readonly string[]; /** plays in this arena, whose rule can be seen at work */ arena?: string; /** hears of every `rule` of the plan instead: which thousand its count has reached. The count itself goes on with the pictures. */ rule?(n: number): void; /** hears before every picture how many seconds of its paragraph have passed, and moves what the world itself shows of the story */ live?(seconds: number): void; /** what is out of focus is soft, on devices that can do that */ deep?: boolean }
 /**
  * `close` takes everything of the film out of the world. Once a picture of it has been drawn the world has to draw one of its own, in `without`: the material that
  * draws the shadows still knows the last texture, and if that were gone already it would be made again and stay for good.
@@ -33,7 +33,7 @@ const DEEP = 0.55;
  * the first time. Light, weather and depth of field are those of the city, whatever the plan says; once `wanted` says no nothing is drawn any more,
  * but `close` still has to be called.
  */
-export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, { plan, text, arena, rule, deep }: CityScene, cast: { hero: Pick; rival?: Pick }, o: { sound?: Sound; voice?: Voice | null; calm?: boolean; seed?: number }, time: number, wanted: () => boolean = () => true): Promise<CityFilm> {
+export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, { plan, text, arena, rule, live, deep }: CityScene, cast: { hero: Pick; rival?: Pick }, o: { sound?: Sound; voice?: Voice | null; calm?: boolean; seed?: number }, time: number, wanted: () => boolean = () => true): Promise<CityFilm> {
   const { view, ground } = world, place = new Group(), lens = new PerspectiveCamera(), veil = curtain(), ahead = new Vector3(), from = new Vector3();
   let now = time, dt = 0, /** how much nearer a wall has moved the camera */ share = 1, playing: Cutscene | null = null, ruled = NaN;
   place.position.set(spot.x, spot.y, spot.z); place.rotation.set(0, spot.yaw, spot.tilt); place.updateMatrix(); place.add(veil.mesh);
@@ -63,6 +63,7 @@ export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, {
       const { x, z } = lens.position, far = MathUtils.smoothstep(Math.hypot(x - spot.x, z - spot.z), ...AWAY), atX = MathUtils.lerp(spot.x, x, far), atZ = MathUtils.lerp(spot.z, z, far), floor = (far ? ground.height(atX, atZ) : null) ?? spot.y;
       if (arena && playing) view.arenas?.fight(arena, playing.pf);
       if (rule && playing && Math.floor(playing.pf / 1000) !== ruled) rule(ruled = Math.floor(playing.pf / 1000));
+      if (playing) live?.(playing.seconds);
       view.draw(lens, atX, floor, atZ, floor, now, dt, deep ? (look) => ({ ...look, blur: blur * DEEP, focus: director.focus * share }) : undefined);
     }),
   };

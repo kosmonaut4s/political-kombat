@@ -1,4 +1,4 @@
-import { LIFE_GLSL, uLife } from './LifeField';
+import { LIFE_GLSL, uLife, uVeil } from './LifeField';
 import { BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, RGFormat, ShaderMaterial, Sphere, Vector3 } from 'three';
 import { Rng } from '@/utils/random';
 import { SURF } from '../../city/format';
@@ -64,7 +64,7 @@ export class Grass implements Layer {
   private material(from: number, to: number, joints: number): ShaderMaterial {
     const { uniforms: { uTime, uGlow } } = this.s;
     return new ShaderMaterial({
-      uniforms: { uTime, uGlow, uLife, uAt: this.at, uFine, uLawn: { value: null }, ...fog() }, fog: true, side: DoubleSide, defines: { FROM: from.toFixed(1), TO: to.toFixed(1), JOINTS: joints },
+      uniforms: { uTime, uGlow, uLife, uVeil, uAt: this.at, uFine, uLawn: { value: null }, ...fog() }, fog: true, side: DoubleSide, defines: { FROM: from.toFixed(1), TO: to.toFixed(1), JOINTS: joints },
       vertexShader: /* glsl */`
         attribute vec4 aStand, aOwn, aHigh; attribute vec2 aPlace;
         uniform mediump sampler2DArray uFine; uniform sampler2D uLawn; uniform float uTime; uniform vec3 uAt; varying vec3 vC;

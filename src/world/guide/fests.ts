@@ -58,9 +58,9 @@ const MADE = (() => { const out = [0]; for (let i = 0; i < TURN * 20; i++) out.p
 const made = (t: number) => { const u = Math.max(0, t), k = Math.floor(u / TURN), at = (u - k * TURN) * 20, i = Math.min(TURN * 20 - 1, Math.floor(at)); return k * ROUND + MADE[i] + (MADE[i + 1] - MADE[i]) * (at - i); };
 
 /** A round with a place for every metre: softly through the points of the way. */
-interface Track { long: number; at(s: number): { x: number; z: number } }
+export interface Track { long: number; at(s: number): { x: number; z: number } }
 const tracks = new Map<string, Track>(), FINE = 6;
-function trackOf({ id, way }: FestPlace): Track {
+export function trackOf({ id, way }: FestPlace): Track {
   const known = tracks.get(id); if (known) return known;
   const n = way.length / 2, xs: number[] = [], zs: number[] = [], far = [0], p = (i: number, k: 0 | 1) => way[(((i + n) % n) * 2) + k];
   for (let i = 0; i < n; i++) for (let j = 0; j < FINE; j++) {
