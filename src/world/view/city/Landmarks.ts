@@ -13,6 +13,7 @@ import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksRei
 import { spill, spillLook } from './LandmarksSpill';
 import { frenchChurch, germanChurch } from './LandmarksChurches';
 import { hall, schiller } from './LandmarksHall';
+import { Shape } from './LandmarksShape';
 import { squareLook } from './LandmarksSquareLook';
 import { MAST, mast, tent, tentLook } from './LandmarksTent';
 import { crown, twin } from './LandmarksTwins';
@@ -39,6 +40,8 @@ export class Landmarks implements Layer {
   private readonly square;
   private readonly concert;
   private readonly queue: (() => void)[] = [];
+  /** A speck of the stone of Gendarmenmarkt in the first pictures: its shader is made while the city loads and not when one gets there. */
+  private readonly first; private seen = 0;
   private readonly festival: Festival;
   private readonly glass;
   private readonly cloth;
@@ -58,6 +61,7 @@ export class Landmarks implements Layer {
     this.fine = s.q.id !== 'LOW';
     const stone = weather(d); this.festival = new Festival(d, s); root.add(this.festival.flying);
     this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.square = squareLook(d, s, stone); this.concert = squareLook(d, s, stone, true); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
+    this.first = new Mesh(d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), this.square); this.first.receiveShadow = true; this.first.frustumCulled = false; this.root.add(this.first);
     this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye)); this.horizon.frustumCulled = false; root.add(this.horizon);
     root.add(glowField(d, [
       ...[-12.3, -6.6, 0, 6.6, 12.3].map((a) => ({ at: at(GATE, a, 4.2, 0), color: '#ff9a3c', size: a ? 11 : 14, power: 0.2 })),
@@ -118,7 +122,10 @@ export class Landmarks implements Layer {
     t.d.dispose(); t.group.removeFromParent(); this.there.delete(key);
     if (within(t.c, GATE)) this.spilt = [];
   }
-  update(f: Frame) { this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.festival.update(f); }
+  update(f: Frame) {
+    if (this.first.parent && ++this.seen > 3) this.first.removeFromParent();
+    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.festival.update(f);
+  }
   /** The light on the ground lies in the mirror itself. */
   hidden() { return this.spilt; }
   dispose() {
