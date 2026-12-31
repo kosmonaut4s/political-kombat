@@ -17,7 +17,7 @@ export interface PuppetState {
   /** the light of what burns in it, on itself */ uFire: { value: Vector3 }; /** where the flame leans to, how high it is, and its restlessness */ uFlame: { value: Vector3 }; uWild: { value: number };
   /** where the eyes look, from their middle; what they shine in; how wide they are open for light */ uGaze: { value: Vector2 }; uIris: { value: Vector3 }; uPupil: { value: number };
   /** 1 while a sound comes out of it */ uTalk: { value: number }; /** how hot the wire is */ uHeat: { value: number };
-  uFoot: { value: number }; /** metres from its middle to its skin: this close to the camera it dissolves */ uThick: { value: number }; uMid: { value: Vector3 };
+  uFoot: { value: number }; /** metres from its middle to its skin: this close to the camera it dissolves */ uThick: { value: number }; uMid: { value: Vector3 }; /** from 0 to 1: the lamp beside the camera of a film, or nobody would see who plays in a city without light */ uStage: { value: number };
 }
 export interface Puppet { root: Group; bones: Record<string, Object3D>; /** where every bone sits on the one it hangs on */ rest: Record<string, Vector3>; state: PuppetState; /** the plain one is enough from so far away */ far(is: boolean): void; dispose(): void }
 
@@ -55,7 +55,7 @@ export async function skins(d: Disposer, s: Shared, name: string): Promise<Skins
 /** A figure out of a file, on bones. Null when nobody waits for it any more. */
 export async function puppet(d: Disposer, s: Shared, gone: () => boolean, name: string, worn?: Skins): Promise<Puppet | null> {
   const [file, art] = await Promise.all([read(name), worn ?? skins(d, s, name)]); if (gone()) return null;
-  const state: PuppetState = { uFire: { value: new Vector3() }, uFlame: { value: new Vector3(0, 0, 1) }, uWild: { value: 0 }, uGaze: { value: new Vector2() }, uIris: { value: new Vector3(0.12, 0.9, 1.5) }, uPupil: { value: 0.4 }, uTalk: { value: 0 }, uHeat: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 0.2 }, uMid: { value: new Vector3() } };
+  const state: PuppetState = { uFire: { value: new Vector3() }, uFlame: { value: new Vector3(0, 0, 1) }, uWild: { value: 0 }, uGaze: { value: new Vector2() }, uIris: { value: new Vector3(0.12, 0.9, 1.5) }, uPupil: { value: 0.4 }, uTalk: { value: 0 }, uHeat: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 0.2 }, uMid: { value: new Vector3() }, uStage: { value: 0 } };
   const root = new Group(), bones: Record<string, Object3D> = {}, rest: Record<string, Vector3> = {}; root.add(...file.trees.map((t) => t.clone())); root.updateMatrixWorld(true); root.traverse((o) => { if (file.bones.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.position.clone(); } });
   const skeleton = new Skeleton(file.bones.map((b) => bones[b] as Bone)), solid = d.add(look(s, state, art, false)), clear = d.add(look(s, state, art, true)), flat = new Matrix4();
   const mesh = (g: BufferGeometry, m: ShaderMaterial) => { const o = new SkinnedMesh(g, m); o.bind(skeleton, flat); o.boundingSphere = new Sphere(new Vector3(0, 0.95, 0), 1.7); o.castShadow = m === solid; o.onBeforeRender = () => { state.uFoot.value = root.matrixWorld.elements[13]; }; root.add(o); return o; };
@@ -92,7 +92,7 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D tHue, tFine, tMade; uniform float uTime, uStill, uTalk, uHeat, uPupil, uThick; uniform vec2 uGaze; uniform vec3 uHaze, uFire, uIris, uMid;
+      uniform sampler2D tHue, tFine, tMade; uniform float uTime, uStill, uTalk, uHeat, uPupil, uThick, uStage; uniform vec2 uGaze; uniform vec3 uHaze, uFire, uIris, uMid;
       varying vec3 vN, vSpot; varying vec2 vUv, vOn; varying float vHigh; flat varying float vGlow;
       #include <fog_pars_fragment>
       ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL}
@@ -129,7 +129,7 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         }
         #endif
         // the night takes more from old iron than from porcelain: what is dark is lifted
-        vec3 albedo = pow( texture2D( tHue, vUv ).rgb, vec3( 0.76 ) ), t = texture2D( tFine, vUv ).xyz, m = texture2D( tMade, vUv ).rgb; vec2 bump = t.xy * 2.0 - 1.0; float ao = t.z, rough = m.g, metal = m.r, own = m.b * m.b;
+        vec3 albedo = pow( max( texture2D( tHue, vUv ).rgb, 0.0 ), vec3( 0.76 ) ), t = texture2D( tFine, vUv ).xyz, m = texture2D( tMade, vUv ).rgb; vec2 bump = t.xy * 2.0 - 1.0; float ao = t.z, rough = m.g, metal = m.r, own = m.b * m.b;
         #ifndef CLEAR
         bool eye = glow == ${GLOW.eyeL}.0 || glow == ${GLOW.eyeR}.0; if ( eye ) { rough = 0.05; metal = 0.0; ao = 1.0; own = 0.0; bump = vec2( 0.0 ); albedo = vec3( 0.0 ); }
         #else
@@ -142,17 +142,18 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         float line = ( r.y - 0.14 ) * mix( 5.5, 2.0, rough ), smooth_ = 1.0 - rough; seen += ( 0.55 * exp( - line * line ) + 0.12 * smoothstep( -0.2, 0.9, r.y ) ) * mix( vec3( 0.55, 0.62, 0.95 ), vec3( 0.9 ), 0.4 ) * ( 0.25 + 0.75 * smooth_ ) * 0.7;
         #ifdef CLEAR
         // a pane: hardly there from the front, a mirror from the side, and its dirt has the flame behind it
-        float edge = pow( 1.0 - facing, 5.0 ), mirror = 0.05 + 0.95 * edge, dirt = clamp( metal, 0.0, 0.9 ); vec3 through = uFire * ( 0.10 + 0.55 * dirt );
-        vec3 c = seen * mirror * ( 1.0 - dirt * 0.6 ) + albedo * dirt * ( dusk( n, g, vHigh, 1.0 ) * 0.6 + through ) + uFire * 0.035 + vec3( 0.7, 0.8, 1.0 ) * 1.6 * pow( max( dot( r, MOON ), 0.0 ), 220.0 );
+        float edge = pow( max( 1.0 - facing, 0.0 ), 5.0 ), mirror = 0.05 + 0.95 * edge, dirt = clamp( metal, 0.0, 0.9 ); vec3 through = uFire * ( 0.10 + 0.55 * dirt );
+        vec3 c = seen * mirror * ( 1.0 - dirt * 0.6 ) + albedo * dirt * ( dusk( n, g, vHigh, 1.0 ) * 0.6 + through ) + uFire * ( 0.06 + 0.05 * edge ) + vec3( 0.7, 0.8, 1.0 ) * 1.6 * pow( max( dot( r, MOON ), 0.0 ), 220.0 );
         gl_FragColor = vec4( c, clamp( dirt * 0.62 + mirror * 0.8, 0.0, 0.92 ) );
         #else
         // glaze and metal throw back more at their edge; what is under the paint only a metal has
-        vec3 base = mix( vec3( 0.04 ), albedo, metal ), shine = base + ( max( vec3( smooth_ ), base ) - base ) * pow( 1.0 - facing, 5.0 ); float hidden = mix( 0.3, 1.0, ao );
-        vec3 c = albedo * ( 1.0 - metal ) * dusk( n, g, vHigh, ao ) * 1.35 + shine * seen * hidden * 1.45 + ( g * 0.5 + uHaze * 0.25 ) * pow( 1.0 - facing, 3.0 ) * ( 0.25 + 0.75 * smooth_ ) * hidden * 0.5;
+        vec3 base = mix( vec3( 0.04 ), albedo, metal ), shine = base + ( max( vec3( smooth_ ), base ) - base ) * pow( max( 1.0 - facing, 0.0 ), 5.0 ); float hidden = mix( 0.3, 1.0, ao );
+        vec3 c = albedo * ( 1.0 - metal ) * dusk( n, g, vHigh, ao ) * 1.35 + shine * seen * hidden * 1.45 + ( g * 0.5 + uHaze * 0.25 ) * pow( max( 1.0 - facing, 0.0 ), 3.0 ) * ( 0.25 + 0.75 * smooth_ ) * hidden * 0.5;
         c += shine * vec3( 0.75, 0.84, 1.0 ) * mix( 0.4, 5.0, smooth_ * smooth_ ) * pow( max( dot( r, MOON ), 0.0 ), mix( 6.0, 160.0, smooth_ * smooth_ ) ) * hidden;
         // the light of its own flame, as far as it reaches this place
         c += ( albedo * ( 1.0 - metal ) + base * metal * 0.85 + shine * 0.10 ) * uFire * own * 2.9 + mix( albedo, base, metal ) * uFire * 0.05 * ( 0.5 - 0.5 * n.y ) * ( 1.0 - smoothstep( 0.0, 1.3, vHigh ) ) * ao; // and what the pavement gives back of it
-        if ( eye ) c = lens( vOn, n, to ) + seen * ( 0.05 + 0.7 * pow( 1.0 - facing, 4.0 ) );
+        c += ( albedo * ( 1.0 - metal ) + base * metal * 0.7 ) * ao * uStage * ( vec3( 0.42, 0.40, 0.46 ) * pow( max( dot( n, normalize( to + vec3( 0.0, 0.7, 0.0 ) ) ), 0.0 ), 1.5 ) + uFire * 0.10 * ( 0.6 - 0.4 * n.y ) );
+        if ( eye ) c = lens( vOn, n, to ) + seen * ( 0.05 + 0.7 * pow( max( 1.0 - facing, 0.0 ), 4.0 ) );
         else if ( glow == ${GLOW.warm}.0 ) c = vec3( 2.6, 1.1, 0.2 );
         else if ( glow == ${GLOW.cyan}.0 ) c = vec3( 0.2, 1.7, 2.5 ) * ( 0.8 + 0.4 * sin( uTime * mix( 3.0, 0.6, uStill ) + vSpot.y * 40.0 ) );
         else if ( glow == ${GLOW.red}.0 ) c = vec3( 2.8, 0.10, 0.05 ) * mix( 0.12 + 0.88 * step( 0.55, fract( uTime * 0.7 ) ), 0.6, uStill );

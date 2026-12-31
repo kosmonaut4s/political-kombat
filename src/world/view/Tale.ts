@@ -207,7 +207,7 @@ export class Tale implements Extra {
 
   private footprints(dt: number, x: number, z: number): void {
     const { lantern: l } = this, on = this.n === 1 && !this.film; if (on && !this.prints && Math.hypot(START.x - x, START.z - z) < 900) this.prints = new Prints(this.group, this.ground);
-    this.prints?.update(this.time, this.trail.seen, l, l.group.visible ? 1 : 0); this.pool.update(dt, this.ground, l, l.group.visible && l.pose.up < 1 ? (this.n === 1 ? 1 : 0.55) * (1 - 0.75 * l.pose.stiff) : 0);
+    this.prints?.update(this.time, this.trail.seen, l, l.group.visible ? 1 : 0); this.pool.update(dt, this.ground, l, l.group.visible && l.pose.up < 1 ? (this.n === 1 ? 1 : 0.55) * (1 - 0.3 * l.pose.stiff) : 0);
   }
 
   private pictures(dt: number, me: { x: number; y: number; z: number }): void {
@@ -219,7 +219,7 @@ export class Tale implements Extra {
       // it looks at whoever talks: at the other one, or at the player
       const { fig: { root, state }, rig } = a, other = a === this.lantern ? this.fuse : this.lantern, to = other.reads > 0 && other.group.visible ? { x: other.x, y: other.y, z: other.z, eye: EYE[other.who] } : { ...me, eye: 1.5 }, dx = to.x - a.x, dz = to.z - a.z, apart = Math.hypot(dx, dz), side = wrap(Math.atan2(dx, dz) - a.pose.yaw), sees = apart < 25 && Math.abs(side) < 1.8;
       a.reads = Math.max(0, a.reads - dt); const speaks = talks || a.reads > 0, talk = speaks ? 0.3 + 0.7 * Math.abs(Math.sin(this.time * 8.3) * Math.sin(this.time * 5.1 + 1)) : 0, sight = { side: sees ? clamp(side, -1.2, 1.2) : 0.4 * Math.sin(this.time * 0.5), high: sees ? clamp(Math.atan2(to.y + to.eye - a.y - a.pose.up - EYE[a.who], Math.max(0.8, apart)), -0.6, 0.7) : 0, talk, waits: this.n === 3 && !this.film && !this.over };
-      root.position.set(a.x, a.y + a.pose.up, a.z); root.rotation.set(0, a.pose.yaw, 0); a.fig.far(d > PLAIN); /* the camera of the player must not end up in them, that of a film may come close */ state.uThick.value = 0.2; state.uMid.value.setFromMatrixPosition(root.matrixWorld).y += this.film ? 1e3 : a.who === 'lantern' ? 1.2 : 0.7;
+      root.position.set(a.x, a.y + a.pose.up, a.z); root.rotation.set(0, a.pose.yaw, 0); a.fig.far(d > PLAIN); /* the camera of the player must not end up in them, that of a film may come close */ state.uThick.value = 0.2; state.uStage.value = this.film ? 1 : 0; state.uMid.value.setFromMatrixPosition(root.matrixWorld).y += this.film ? 1e3 : a.who === 'lantern' ? 1.2 : 0.7;
       rig!.pose(a.pose, sight, dt); const step = Math.floor(rig!.walk.phase * 2); if (step !== a.step) { a.step = step; if (rig!.walk.much > 0.5 && !this.film) this.ring(a.who === 'lantern' ? 'stepStone' : 'tick', a.x, a.z, a.who === 'lantern' ? 1.6 : 0.8 + Math.random() * 0.4, 0.35); }
       a.halo.at.position.y = (a.who === 'lantern' ? 1.4 : 0.7) + a.pose.up; if (rig instanceof LanternRig) a.halo.power(rig.power * (this.film ? 0.13 : 0.26 + 0.32 * MathUtils.smoothstep(d, 2, 14))); else a.halo.power((0.12 + 0.7 * a.pose.charge + 0.8 * a.pose.kick) * (this.film ? 0.35 : 0.35 + 0.65 * MathUtils.smoothstep(d, 2, 9)) * (1 - 0.8 * a.pose.worn * (0.5 + 0.5 * Math.sin(this.time * 17))));
     }
@@ -242,7 +242,7 @@ export class Tale implements Extra {
     /** in the axes of the film: to the right and towards the camera */
     const stand = (a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y = 0) => { a.x = o.x + c * x + s * z; a.z = o.z - s * x + c * z; const h = this.ground.height(a.x, a.z); a.y = (h !== null && Math.abs(h - o.y) < 1 ? h : o.y) + y; Object.assign(a.pose, { ...POSE, kick: a.pose.kick, ...p, yaw: o.yaw + yaw }); };
     ACTS[f.name]({ t, past, stand, lantern: this.lantern, fuse: this.fuse, say: (who, text, long) => this.say(who, text, long), veil: (r, much) => life.veil(o.x, o.z, r, much) });
-    this.places(o.x, o.z); this.pictures(dt, { x: o.x + s * 6, y: o.y, z: o.z + c * 6 }); this.pool.update(dt, this.ground, this.lantern, f.name === 'light' ? 0.4 : 1 - 0.75 * this.lantern.pose.stiff);
+    this.places(o.x, o.z); this.pictures(dt, { x: o.x + s * 6, y: o.y, z: o.z + c * 6 }); this.pool.update(dt, this.ground, this.lantern, f.name === 'light' ? 0.4 : 1 - 0.3 * this.lantern.pose.stiff);
   }
 
   /** They are not walked through, and passers-by go round what stands there. */

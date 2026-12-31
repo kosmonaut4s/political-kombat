@@ -3,7 +3,7 @@ import { uStill } from './city/shared';
 import { hill } from './EggKit';
 import type { Puppet } from './TaleLook';
 
-const { clamp, lerp, smoothstep } = MathUtils, TAU = Math.PI * 2;
+const { clamp, lerp, smoothstep: ease } = MathUtils, TAU = Math.PI * 2;
 
 /** How somebody holds themselves right now. All from 0 to 1 but `way`, metres they have walked, and `yaw`. */
 export interface Pose { way: number; run: number; yaw: number; /** metres above the ground */ up: number; wave: number; glad: number; /** as stiff as a post */ stiff: number; charge: number; worn: number; sits: number; kick: number }
@@ -41,14 +41,14 @@ export class Walk {
   constructor(private readonly most: number, private readonly short: number, private readonly longer: number) {}
   update(way: number, yaw: number, dt: number): void {
     const d = Number.isNaN(this.way) ? 0 : way - this.way, on = d > 0 && d < 2 ? d : 0, t = Number.isNaN(this.yaw) ? 0 : Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)); this.way = way; this.yaw = yaw; if (dt <= 0) return;
-    this.speed = MathUtils.damp(this.speed, on / dt, 12, dt); this.turn = MathUtils.damp(this.turn, clamp(t / dt, -6, 6), 9, dt); const long = this.short + this.longer * this.speed; this.much = smoothstep(this.speed, 0.05, 0.6);
+    this.speed = MathUtils.damp(this.speed, on / dt, 12, dt); this.turn = MathUtils.damp(this.turn, clamp(t / dt, -6, 6), 9, dt); const long = this.short + this.longer * this.speed; this.much = ease(this.speed, 0.05, 0.6);
     this.duty = clamp(this.most / long, 0.16, 0.56); this.sweep = Math.min(this.most, long * this.duty) * this.much; this.phase = (this.phase + on / long + Math.min(1.4, Math.abs(this.turn) * 0.3) * (1 - this.much) * dt) % 1;
   }
   /** Where a foot is, from below its hip: how far ahead, how high, and how much its toes point down. */
   foot(at: number, lift: number): { z: number; y: number; toes: number } {
     const p = (this.phase + at) % 1, { duty, sweep, much } = this, stirs = Math.max(much, clamp(Math.abs(this.turn) * 0.5 - 0.15, 0, 0.6));
-    if (p < duty) { const e = p / duty; return { z: sweep * (0.5 - e), y: 0.035 * much * smoothstep(e, 0.72, 1), toes: much * (0.42 * smoothstep(e, 0.7, 1) - 0.22 * (1 - smoothstep(e, 0, 0.2))) }; }
-    const e = (p - duty) / (1 - duty), s = Math.sin(Math.PI * e); return { z: sweep * (smoothstep(e, 0, 1) - 0.5), y: stirs * (lift * s + 0.035 * (1 - e) * much), toes: much * (0.85 * s * (1 - e) + 0.42 * (1 - e) - 0.22 * e) };
+    if (p < duty) { const e = p / duty; return { z: sweep * (0.5 - e), y: 0.035 * much * ease(e, 0.72, 1), toes: much * (0.42 * ease(e, 0.7, 1) - 0.22 * (1 - ease(e, 0, 0.2))) }; }
+    const e = (p - duty) / (1 - duty), s = Math.sin(Math.PI * e); return { z: sweep * (ease(e, 0, 1) - 0.5), y: stirs * (lift * s + 0.035 * (1 - e) * much), toes: much * (0.85 * s * (1 - e) + 0.42 * (1 - e) - 0.22 * e) };
   }
   /** 1 while the body is lowest, over a foot, and -1 between two steps. */
   get low(): number { return Math.cos(2 * TAU * (this.phase - this.duty / 2)) * this.much; }
@@ -126,7 +126,7 @@ export class LanternRig extends Rig {
     const wind = w.speed * 0.13, flap = calm * Math.sin(t * 12.5) * Math.min(1, w.speed * 0.3), side = clamp(-w.turn * 0.08, -0.3, 0.3); for (const [i, name] of ['scarf1', 'scarf2', 'scarf3'].entries()) this.b(name).rotation.set(s.to(`sx${i}`, -clamp(wind * 0.35, 0, 0.32) + (i ? 0.10 * flap * i : 0) + 0.05 * w.low - lean * (i ? 0 : 1) + 0.02 * this.drift(0.9, i), 2.2 + i, 0.28, dt), 0, s.to(`sz${i}`, -clamp(wind, 0, 0.55) * (i ? 0.35 : 0.8) + side + 0.12 * flap * i - (i ? 0 : roll) + 0.03 * this.drift(0.7, i + 4), 1.8 + i, 0.25, dt));
     this.b('door').rotation.y = clamp(s.to('door', -w.turn * 0.14 + 0.10 * w.low + 0.22 * kick + 0.05 * this.drift(0.5, 8), 1.5, 0.14, dt), -0.8, 0.45); this.b('needle').quaternion.setFromAxisAngle(this.dial, -4.712 * clamp(s.to('mbar', (22 + 26 * kick + 9 * glad - 15 * stiff + 6 * run + (reads && into > 1.4 ? 5 * Math.sin(t * 16) : 0)) / 60, 2.4, 0.22, dt) + 0.006 * Math.sin(t * 31), 0, 1));
     // ---------- its light ----------
-    const { uFire, uFlame, uWild, uTalk } = this.fig.state, flick = 1 + calm * (0.045 * Math.sin(t * 11.3 + Math.sin(t * 4.1) * 2) + 0.03 * Math.sin(t * 23.7)), high = s.to('flame', 0.40 + 0.60 * lit + 0.42 * kick + 0.2 * glad + 0.10 * talk, 3, 0.35, dt), power = Math.max(0, s.to('fire', 0.26 + 0.74 * lit + 0.5 * kick + 0.12 * glad, 2.5, 0.6, dt)) * flick;
+    const { uFire, uFlame, uWild, uTalk } = this.fig.state, flick = 1 + calm * (0.045 * Math.sin(t * 11.3 + Math.sin(t * 4.1) * 2) + 0.03 * Math.sin(t * 23.7)), high = s.to('flame', 0.72 + 0.28 * lit + 0.42 * kick + 0.2 * glad + 0.10 * talk, 3, 0.35, dt), power = Math.max(0, s.to('fire', 0.74 + 0.26 * lit + 0.5 * kick + 0.12 * glad, 2.5, 0.6, dt)) * flick;
     uFlame.value.set(s.to('fx', clamp(w.turn * 0.12, -0.7, 0.7), 2.4, 0.3, dt), s.to('fz', -clamp(w.speed * 0.2, 0, 1), 2.4, 0.3, dt), high); uWild.value = 0.6 * w.much + kick; uFire.value.set(1.9, 0.92, 0.26).multiplyScalar(power); uTalk.value = s.to('voice', talk, 12, 0.8, dt);
   }
   /** How bright it is, for the light around it. */
@@ -145,12 +145,12 @@ export class FuseRig extends Rig {
     const yaw = s.to('yaw', clamp(sight.side * 0.55, -0.6, 0.6) * (1 - run * 0.7), 2, 0.6, dt), pitch = s.to('pitch', clamp(sight.high * 0.4, -0.2, 0.25) * still + 0.12 * sits, 2, 0.6, dt); body.rotation.set(lean - pitch, yaw, roll + shiver * 0.018 * Math.sin(t * 60)); body.scale.set(1 + 0.03 * charge, 1 - 0.04 * charge, 1 + 0.03 * charge);
     // ---------- her feet stand for themselves ----------
     for (const [e, at, side] of [['L', 0, 1], ['R', 0.5, -1]] as const) {
-      const f = w.foot(at, 0.1 + 0.07 * run), b = this.b(`foot${e}`), r = this.at(`foot${e}`), tap = waits && e === 'L' ? 0.32 * Math.max(0, Math.sin(t * 7.5)) * smoothstep(this.drift(0.35, 5), -0.2, 0.1) : 0; b.position.set(r.x + side * (0.03 * charge + 0.05 * sits), r.y + f.y * up + 0.028 * tap + air * -0.05 - 0.035 * sits, r.z + f.z * up + air * side * 0.05 + 0.33 * sits); b.rotation.set(f.toes * up + air * 0.5 - tap - sits * (1.12 + 0.07 * Math.sin(t * 1.7 + side)), side * (0.16 + 0.14 * sits), 0);
+      const f = w.foot(at, 0.1 + 0.07 * run), b = this.b(`foot${e}`), r = this.at(`foot${e}`), tap = waits && e === 'L' ? 0.32 * Math.max(0, Math.sin(t * 7.5)) * ease(this.drift(0.35, 5), -0.2, 0.1) : 0; b.position.set(r.x + side * (0.03 * charge + 0.05 * sits), r.y + f.y * up + 0.028 * tap + air * -0.05 - 0.035 * sits, r.z + f.z * up + air * side * 0.05 + 0.33 * sits); b.rotation.set(f.toes * up + air * 0.5 - tap - sits * (1.12 + 0.07 * Math.sin(t * 1.7 + side)), side * (0.16 + 0.14 * sits), 0);
     }
     // ---------- one hand has the suitcase; the other one holds her hat, waves, or is put on her hip ----------
     const swing = Math.cos(TAU * w.phase) * w.much, loud = Math.min(1, talk * 4) * (1 - run), beat = Math.sin(this.said * 3.7); let x = 0.462, y1 = 0.56, z = 0.07 - 0.10 * swing, o = { curl: 0.32, tilt: -0.15, roll: 0, out: 0.5 };
     const to = (k: number, a: number, b: number, c: number, q: typeof o) => { x = lerp(x, a, k); y1 = lerp(y1, b, k); z = lerp(z, c, k); o = { curl: lerp(o.curl, q.curl, k), tilt: lerp(o.tilt, q.tilt, k), roll: lerp(o.roll, q.roll, k), out: lerp(o.out, q.out, k) }; };
-    if (waits) to(waits, 0.345, 0.60, 0.075, { curl: 0.5, tilt: 0.3, roll: -1, out: 1.6 }); if (run > 0.2 && !worn) to(smoothstep(w.speed, 2, 3.2), 0.49, 1.03, 0.12, { curl: 0.7, tilt: -0.3, roll: -0.5, out: 1 }); if (loud) to(loud, 0.49 + 0.02 * beat, 0.80 + 0.07 * beat, 0.22, { curl: 0.1, tilt: -0.6, roll: 0.5, out: 0.8 }); if (worn || sits) to(Math.max(worn, sits * 0.9), 0.44, 0.93, 0.24 + 0.03 * Math.sin(t * 13), { curl: 0.05, tilt: -0.5 + 0.5 * Math.sin(t * 13), roll: -0.3, out: 1 });
+    if (waits) to(waits, 0.345, 0.60, 0.075, { curl: 0.5, tilt: 0.3, roll: -1, out: 1.6 }); if (run > 0.2 && !worn) to(ease(w.speed, 2, 3.2), 0.49, 1.03, 0.12, { curl: 0.7, tilt: -0.3, roll: -0.5, out: 1 }); if (loud) to(loud, 0.49 + 0.02 * beat, 0.80 + 0.07 * beat, 0.22, { curl: 0.1, tilt: -0.6, roll: 0.5, out: 0.8 }); if (worn || sits) to(Math.max(worn, sits * 0.9), 0.44, 0.93, 0.24 + 0.03 * Math.sin(t * 13), { curl: 0.05, tilt: -0.5 + 0.5 * Math.sin(t * 13), roll: -0.3, out: 1 });
     if (charge) to(charge, 0.56, 0.86, 0.1, { curl: 0, tilt: -0.3, roll: 0.9, out: 1 }); if (air) to(0.9, 0.55, 0.97, 0.05, { curl: 0, tilt: 0, roll: 0.6, out: 1 }); if (glad > 0.05) to(glad, 0.52, 1.02 + 0.04 * Math.sin(t * 10) * calm, 0.1, { curl: 0.1, tilt: 0, roll: 0.4, out: 1 }); if (p.wave > 0.02) to(p.wave, 0.53 + 0.045 * Math.sin(t * 8), 1.03, 0.12, { curl: 0.05, tilt: 0, roll: 0.45 * Math.sin(t * 8 - 0.6), out: 1 });
     this.hand('L', x, y1, z, { ...o, quick: run > 0.4 || charge > 0.3 ? 4.5 : 2.8 }, dt); const lift = 0.16 * air + 0.13 * glad + 0.10 * charge; this.hand('R', 0.462 + 0.06 * lift + 0.02 * sits, 0.552 + lift * 1.2 + 0.05 * sits, 0.075 + 0.09 * swing + 0.06 * sits, { curl: 0.88, tilt: 0, roll: 0, out: 0.5, quick: 3.2 }, dt);
     // a suitcase hangs straight down from whatever hand it is in
@@ -161,7 +161,7 @@ export class FuseRig extends Rig {
     const cross = Math.max(charge, waits * 0.8, run * 0.45 * (1 - worn), loud * 0.35) * (1 - glad); this.face({ wide: Math.max(kick * 0.9, air * 0.8), glad, tired: Math.max(worn, sits * 0.6, still * 0.15), cross, talk, shut: 0 }, sight, { yaw, pitch }, dt);
     const open = s.to('mouth', 0.020 * talk + 0.013 * worn * (0.6 + 0.4 * Math.sin(t * 9)) + 0.012 * glad + 0.018 * kick + 0.010 * charge, 9, 0.6, dt), smile = s.to('smile', 0.016 * glad - 0.011 * cross - 0.008 * worn, 4, 0.5, dt); this.lay('lipU', 0, open * 0.45 + smile * 0.15, 0); this.lay('lipL', 0, -open - smile * 0.3, 0); for (const [e, side] of [['L', 1], ['R', -1]] as const) this.lay(`mou${e}`, side * (0.25 * smile - 0.2 * open), smile - open * 0.2, 0);
     // ---------- what glows in her ----------
-    const { uFire, uHeat, uTalk, uIris } = this.fig.state, weak = 1 - 0.85 * worn * (0.5 + 0.5 * Math.sin(t * 17)), hot = clamp(s.to('heat', 0.30 + 0.05 * Math.sin(t * 2.6) + 0.7 * charge + 0.4 * kick + 0.08 * talk - 0.16 * sits, 5, 0.8, dt), 0, 1) * weak; uHeat.value = hot; const white = smoothstep(hot, 0.4, 1); uFire.value.set(lerp(1.5, 3.0, white), lerp(0.46, 3.3, white), lerp(0.08, 4.2, white)).multiplyScalar(hot * 2.2); uTalk.value = s.to('voice', talk, 12, 0.8, dt); uIris.value.set(lerp(1.5, 0.9, charge), lerp(0.62, 1.5, charge), lerp(0.12, 2.6, charge));
+    const { uFire, uHeat, uTalk, uIris } = this.fig.state, weak = 1 - 0.85 * worn * (0.5 + 0.5 * Math.sin(t * 17)), hot = clamp(s.to('heat', 0.30 + 0.05 * Math.sin(t * 2.6) + 0.7 * charge + 0.4 * kick + 0.08 * talk - 0.16 * sits, 5, 0.8, dt), 0, 1) * weak; uHeat.value = hot; const white = ease(hot, 0.4, 1); uFire.value.set(lerp(1.5, 3.0, white), lerp(0.46, 3.3, white), lerp(0.08, 4.2, white)).multiplyScalar(hot * 2.2); uTalk.value = s.to('voice', talk, 12, 0.8, dt); uIris.value.set(lerp(1.5, 0.9, charge), lerp(0.62, 1.5, charge), lerp(0.12, 2.6, charge));
   }
 }
 

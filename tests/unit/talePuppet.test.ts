@@ -10,7 +10,7 @@ function open(name: string): Puppet {
   const names = doc.scenes[0].extras.bones, all = doc.nodes.map((n) => { const o = new Bone(); o.name = n.name; o.position.set(...(n.translation ?? [0, 0, 0])); return o; }), root = new Group(), bones: Record<string, Object3D> = {}, rest: Record<string, Vector3> = {};
   doc.nodes.forEach((n, i) => n.children?.forEach((c) => all[i].add(all[c]))); for (const o of all) if (names.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.position.clone(); if (!o.parent) root.add(o); }
   const v = <T>(value: T) => ({ value });
-  return { root, bones, rest, state: { uFire: v(new Vector3()), uFlame: v(new Vector3()), uWild: v(0), uGaze: v(new Vector2()), uIris: v(new Vector3()), uPupil: v(0), uTalk: v(0), uHeat: v(0), uFoot: v(0), uThick: v(0), uMid: v(new Vector3()) }, far: () => {}, dispose: () => {} };
+  return { root, bones, rest, state: { uFire: v(new Vector3()), uFlame: v(new Vector3()), uWild: v(0), uGaze: v(new Vector2()), uIris: v(new Vector3()), uPupil: v(0), uTalk: v(0), uHeat: v(0), uFoot: v(0), uThick: v(0), uMid: v(new Vector3()), uStage: v(0) }, far: () => {}, dispose: () => {} };
 }
 const at = (p: Puppet, bone: string) => { p.root.updateMatrixWorld(true); return new Vector3().setFromMatrixPosition(p.bones[bone].matrixWorld); }, ahead = { side: 0, high: 0, talk: 0 };
 const whatever = (p: Puppet) => { p.root.updateMatrixWorld(true); return Object.values(p.bones).every((b) => b.matrixWorld.elements.every(Number.isFinite)); };
