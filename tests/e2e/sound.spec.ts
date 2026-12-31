@@ -64,7 +64,12 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
   const all = new Set<string>(), act = async (keys: string[], hold = 60) => { await ready(page, 0.9); for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(hold); for (const k of keys) await page.keyboard.up(k); await page.waitForTimeout(1100); for (const id of await played(page)) all.add(id); expect((await sound(page)).voices).toBeLessThanOrEqual(18); };
   for (const k of ['KeyJ', 'KeyK', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'Space']) await act([k]);
   await act(['KeyD', 'KeyJ']); await act(['KeyS', 'KeyK']); await act(['KeyS', 'KeyU']); await act(['KeyD', 'KeyO']); await act(['KeyS', 'KeyO']);
-  await ready(page); await page.evaluate(() => { const f = (window as unknown as { __fight: { state: { f: { energy: number }[] } } }).__fight.state.f[0]; f.energy = 9999; }); await page.keyboard.press('KeyE'); await page.waitForTimeout(3500); for (const id of await played(page)) all.add(id);
+  // whoever is still in the middle of another move does not hear the key
+  await expect(async () => {
+    await page.evaluate(() => { (window as unknown as { __fight: { state: { f: { energy: number }[] } } }).__fight.state.f[0].energy = 100; });
+    await act(['KeyE'], 150); expect([...all]).toContain('ultimate');
+  }).toPass({ timeout: 40_000 });
+  await page.waitForTimeout(3000); for (const id of await played(page)) all.add(id);
   // the partner blocks
   await ready(page, 0.9); await page.evaluate(() => { (window as unknown as { __fight: { dummy: string } }).__fight.dummy = 'block'; }); for (const k of ['KeyJ', 'KeyK']) { await page.keyboard.press(k); await page.waitForTimeout(900); } for (const id of await played(page)) all.add(id);
   console.log('[sound]', [...all].sort().join(' '));
