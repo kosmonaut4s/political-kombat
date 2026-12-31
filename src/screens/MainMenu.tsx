@@ -168,6 +168,7 @@ export function MainMenu() {
           {announce && <span className="menu-announce">{announce}</span>}
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" data-testid="menu-profile" onClick={() => void go('/profil')}>{t('Profil')}: {nick}</button>
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" data-testid="menu-office" onClick={() => void go('/amt')}>{t('Bürgeramt')}</button>
+          {import.meta.env.DEV && <button type="button" data-nav-line="footer" className="text-gold underline underline-offset-4" onClick={() => void go('/baustelle')}>{t('Baustelle')}</button>}
           <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/feedback')}>Feedback</button>
           {solved && <button type="button" data-nav-line="footer" className="underline underline-offset-4 hover:text-paper" onClick={() => void go('/story')}>{t('Kapitel der Story')}</button>}
           <button type="button" data-nav-line="footer" className="menu-legal underline underline-offset-4 hover:text-paper" onClick={() => void go('/impressum')}>{t('Hinweise und Quellen')}</button>

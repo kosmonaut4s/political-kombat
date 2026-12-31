@@ -1617,7 +1617,7 @@ const EN: Record<string, string> = {
   'Der Ort wird geladen.': 'Loading the place.',
   'Berlin ist noch gesperrt. Laut Geschäftsordnung erst alle zehn Kapitel, dann die Stadt.': 'Berlin is still closed. Rules of procedure: all ten chapters first, then the city.',
   'Mit dem gelösten Fall ist Berlin freigegeben: nachts und auf eigene Gefahr.': 'With the case solved, Berlin is open: at night and at your own risk.',
-  'Nach Berlin': 'To Berlin',
+  Baustelle: 'Building site', 'Was neu ist und woran gerade gebaut wird': 'What is new and what is being built right now', 'Nach Berlin': 'To Berlin',
   'Kapitel der Story': 'Story chapters',
   'Story abschließen': 'Finish the story',
   'Story zurücksetzen': 'Reset the story',

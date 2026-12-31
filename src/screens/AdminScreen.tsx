@@ -84,6 +84,7 @@ export function AdminScreen() {
   return (
     <Screen title="Admin" sub="Nur für den Spielbetreiber" onBack={() => void nav('/menue')}>
       <div className="scroll mx-auto w-full max-w-4xl px-4 pb-6">
+        {import.meta.env.DEV && <button type="button" className="btn btn-red mb-3" data-testid="admin-site" onClick={() => void nav('/baustelle')}>{t('Baustelle')}</button>}
         {!token ? (
           <div className="sheet p-5">
             <label className="label" htmlFor="admin-pw">{t('Passwort')}</label>
