@@ -147,6 +147,17 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | `assets/robot/*` (`robot.glb` mit Körper und Rad, nah und fern, `robot.webp` mit den Farben, `robot-n.webp` mit Relief und Schatten) | eigene Arbeit, in Blender gebaut mit `tools/robot/build.py` nach einem Bild des Projektinhabers vom 31.12.2026; nichts geladen | wie das Spiel; Schrift Barlow Condensed: SIL OFL 1.1 | Texturen aus dem Modell gebacken, 2048 × 2048 |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
 
+## Baustelle (nur Entwicklung)
+
+Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/site/README.md`.
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `src/world/view/site/raw.webp`, `raw-n.webp` und die zugehörigen Teile in `site.glb` | mint.gg: Minibagger, Betonmischer, Schubkarre, Rüttelplatte, Lichtmast, Presslufthammer, Bewehrungsstahl, Bretterstapel, Ziegelstapel, Kieshaufen, Kabeltrommel, Leitkegel, Baumulde. Poly Haven: `concrete_road_barrier_02`, `portable_generator`, `metal_toolbox`, `cement_bag`, `portable_welding_cart` | CC0 1.0 | verkleinert, drehende Teile abgetrennt, auf einen gemeinsamen Bogen gelegt (`tools/site/sheets.py`) |
+| `src/world/view/site/own.webp`, `own-n.webp` und die übrigen Teile in `site.glb` (Gerüst, Bauzaun, Turmdrehkran, Tafel, Drohne) | eigene Modelle, in Blender gebaut (`tools/site/build.py`) | wie der Code | – |
+
+`assets/works/*` (`works.glb`, `works.webp`, `works-n.webp`) ist ein kleiner Auszug daraus und **Teil der veröffentlichten Fassung**: Lichtmast, Betonmischer, Schubkarre, Kieshaufen, Kabeltrommel, Leitkegel, Stromaggregat, Zementsack und Werkzeugkiste (alle CC0, Herkunft wie oben), dazu Absperrung, Warnlampe und Gerüst (eigene Modelle). Gemacht mit `tools/site/platz.py`.
+
 ## Schrift und Software
 
 | Bestandteil | Lizenz |

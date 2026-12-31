@@ -49,7 +49,7 @@ export class CityView implements View {
   private readonly scene = new Scene();
   private readonly fog = new FogExp2(0, HAZE);
   private readonly glow = new GlowMap();
-  private readonly shared: Shared;
+  readonly shared: Shared;
   private readonly layers: Layer[];
   private readonly moon = new DirectionalLight('#a9bcff', 1.7);
   private readonly air: Air;

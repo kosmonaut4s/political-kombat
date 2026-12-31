@@ -38,6 +38,7 @@ import { lies as airLies, type SkyTaken } from './view/city/SkyTaken';
 import { Bearing, carried, drive, DRIVES, fits, type Motion, still } from './play/drive';
 import type { Roads } from './view/city/CarsRoads';
 import type { Boarding } from './view/city/Rides';
+import type { Shared } from './view/city/shared';
 import { frameOf, type Held, held, hold, lay } from './play/cabin';
 import { beside, type Climb, climbOn, during } from './play/climb';
 import { type Adrift, type Cab, type CarRide, type Driven, type Host, type HullRide, isCar, isHull, isShut, isSky, type KerbRide, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat } from './play/seat';
@@ -50,6 +51,8 @@ const HULLS: Readonly<Record<'tram' | 'taxi' | 'police', Vehicle['kind']>> = { t
 export interface View extends Keeper {
   /** what stands in the world is put in here */
   readonly world: Object3D;
+  /** what every layer of the city may use */
+  readonly shared?: Shared;
   /** metres around the player that have to be loaded */
   readonly sight: Readonly<Record<QualityId, number>>;
   quality(q: QualityProfile): void;

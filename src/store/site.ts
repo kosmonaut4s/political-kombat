@@ -9,9 +9,12 @@ export type SiteState = keyof typeof STATES;
 export const VERDICTS = { APPROVED: 'Passt', 'NEEDS FIX': 'Nachbessern', REJECTED: 'Abgelehnt' } as const;
 export type Verdict = keyof typeof VERDICTS;
 /** Something that was changed: what, where it is and how to try it. `path` leads to a page instead of a place in Berlin. */
-export interface SiteItem { id: string; title: string; what: string; test: string; limits: string; state: SiteState; at: string; place: Left | null; path: string; images: string[]; verdict: Verdict | null; words: string }
+/** What is worked on as a kind and moves about: it carries a sign, see SiteSigns. */
+export type SiteTarget = 'robots' | 'people' | 'cars';
+const KINDS: Record<SiteTarget, string> = { robots: '', people: '', cars: '' };
+export interface SiteItem { target: SiteTarget | null; id: string; title: string; what: string; test: string; limits: string; state: SiteState; at: string; place: Left | null; path: string; images: string[]; verdict: Verdict | null; words: string }
 /** What is being built right now. */
-export interface SiteNow { title: string; step: string; steps: string[]; done: number; at: string; place: Left | null }
+export interface SiteNow { target: SiteTarget | null; title: string; step: string; steps: string[]; done: number; at: string; place: Left | null }
 export interface Site { at: string; now: SiteNow | null; items: SiteItem[]; build: { version: string; commit: string; at: string; files: string[]; points: { commit: string; at: string; text: string }[]; checks: { name: string; result: string; ok: boolean }[] } }
 
 const text = (v: unknown, most = 600) => (typeof v === 'string' ? v.slice(0, most) : ''), list = <T,>(v: unknown, one: (o: Record<string, unknown>, raw: unknown) => T, most = 60): T[] => (Array.isArray(v) ? v.slice(0, most).map((o: unknown) => one(asObject(o), o)) : []);
@@ -21,8 +24,8 @@ const oneOf = <T extends string>(v: unknown, all: Record<T, string>): T | null =
 export function sanitizeSite(raw: unknown): Site {
   const r = asObject(raw), n = asObject(r.now), b = asObject(r.build);
   return {
-    at: text(r.at), now: n.title ? { title: text(n.title), step: text(n.step), steps: list(n.steps, (_, s) => text(s, 120)), done: Math.max(0, Number(n.done) || 0), at: text(n.at), place: sanitizePlace(n.place) } : null,
-    items: list(r.items, (o) => ({ id: text(o.id, 60), title: text(o.title), what: text(o.what, 2000), test: text(o.test, 2000), limits: text(o.limits, 2000), state: oneOf(o.state, STATES) ?? 'PLANNED', at: text(o.at), place: sanitizePlace(o.place), path: /^\/[\w/-]*$/.test(text(o.path)) ? text(o.path) : '', images: list(o.images, (_, s) => text(s, 80)).filter((s) => /^[\w-]+\.(?:jpg|png)$/.test(s)), verdict: oneOf(o.verdict, VERDICTS), words: text(o.words, 1000) })).filter((i) => i.id && i.title),
+    at: text(r.at), now: n.title ? { target: oneOf(n.target, KINDS), title: text(n.title), step: text(n.step), steps: list(n.steps, (_, s) => text(s, 120)), done: Math.max(0, Number(n.done) || 0), at: text(n.at), place: sanitizePlace(n.place) } : null,
+    items: list(r.items, (o) => ({ target: oneOf(o.target, KINDS), id: text(o.id, 60), title: text(o.title), what: text(o.what, 2000), test: text(o.test, 2000), limits: text(o.limits, 2000), state: oneOf(o.state, STATES) ?? 'PLANNED', at: text(o.at), place: sanitizePlace(o.place), path: /^\/[\w/-]*$/.test(text(o.path)) ? text(o.path) : '', images: list(o.images, (_, s) => text(s, 80)).filter((s) => /^[\w-]+\.(?:jpg|png)$/.test(s)), verdict: oneOf(o.verdict, VERDICTS), words: text(o.words, 1000) })).filter((i) => i.id && i.title),
     build: { version: text(b.version), commit: text(b.commit), at: text(b.at), files: list(b.files, (_, s) => text(s, 200), 200), points: list(b.points, (o) => ({ commit: text(o.commit), at: text(o.at), text: text(o.text, 200) })), checks: list(b.checks, (o) => ({ name: text(o.name), result: text(o.result), ok: o.ok === true })) },
   };
 }
