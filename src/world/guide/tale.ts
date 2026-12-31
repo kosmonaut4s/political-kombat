@@ -80,10 +80,10 @@ const CLUB = ROOFS.find((r) => r.id === 'ueberstunden')!;
 /** The switch on the roof, at the rail that looks to the street, and where one stands before it. */
 export const SWITCH = { ...onRoof(CLUB, 1.6, 6.2), y: CLUB.y + 0.15, yaw: CLUB.turn + Math.PI, roof: CLUB };
 /** Metres in which one can do something with each of them. */
-export const NEAR = { lantern: 2.6, clue: 2, cabinet: 2.8, switch: 2.4 } as const;
+export const NEAR = { lantern: 2.6, clue: 2, cabinet: 3.7, switch: 2.4 } as const;
 
 /** Metres around the lantern in which footprints are seen, between two of them, and from the trail within which somebody is on it. */
-export const LIGHT = 10, PACE = 0.72; const ON = 7;
+export const LIGHT = 14, PACE = 0.72; const ON = 7;
 interface Line2 { long: number; at(s: number): { x: number; z: number; yaw: number } }
 /** Places along the way of the footprints. */
 export const TRACK: Line2 = (() => {
@@ -102,6 +102,13 @@ export class Trail {
   get next(): { x: number; z: number } { return TRACK.at(this.seen + 16); }
   get done(): boolean { return this.seen > TRACK.long - 6; }
 }
+
+/** Where the lantern walks: at the left of somebody, so that it does not stand between them and the camera; at their right where there is a wall, and in a narrow place where they have walked themselves. */
+export function beside({ x, y, z, heading }: { x: number; y: number; z: number; heading: number }, sweep: (x: number, y: number, z: number, dx: number, dy: number, dz: number, most: number, r: number) => number): { x: number; z: number } {
+  const c = Math.cos(heading), s = Math.sin(heading); for (const k of [1, -1]) if (sweep(x, y + 1, z, c * k, 0, -s * k, SIDE + 0.3, 0.35) > SIDE + 0.25) return { x: x + c * k * SIDE, z: z - s * k * SIDE };
+  return { x, z };
+}
+export const SIDE = 1.3;
 
 /** Metres around her in which it strikes when she lets go, and in which she is caught. */
 export const SHOCK = 6.5, CATCH = 2.1;

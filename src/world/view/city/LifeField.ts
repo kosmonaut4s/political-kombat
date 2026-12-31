@@ -78,7 +78,7 @@ export class LifeField {
 /** Where somebody has just repaired something: x, z, the seconds since, and how far it reaches; 0 when nothing is on its way. */
 export const uWake = { value: new Vector4() };
 /** What a film has turned off, see `veil`; `.w` is 0 while nothing is. */
-export const uVeil = { value: new Vector4() };
+export const uVeil = { value: new Vector4(0, 0, 0, 0) }; // a new Vector4 has a w of 1, and the city would begin in the dark
 export const life = new LifeField();
 export const uLife = { value: life.texture };
 

@@ -5,7 +5,7 @@ import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { tr } from '@/i18n';
 import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
-import { CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAST, LIGHT, LUNCH, NEAR, OFFICE, PACE, SHOCK, STAMPS, START, SWITCH, TRACK, Trail, type Who } from '../guide/tale';
+import { beside, CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAST, LIGHT, LUNCH, NEAR, OFFICE, PACE, SHOCK, STAMPS, START, SWITCH, TRACK, Trail, type Who } from '../guide/tale';
 import type { Extra } from '../WorldSession';
 import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
@@ -16,8 +16,8 @@ import { cabinet, clue, desk, lever, type Moves } from './TaleShapes';
 type Lantern = Figure<(typeof LANTERN)[number]>; type Fuse = Figure<(typeof FUSE)[number]>;
 /** Metres up to which a figure is there at all, from which on the plain one is enough, and up to which the things of a chapter stand. */
 const SEEN = 170, PLAIN = 30, STANDS = 150, HEARD = 40;
-/** The lantern walks behind the player on their own steps: metres behind, and from which on it comes another way. */
-const BEHIND = 2.3, LOST = 22, STEP = 0.4;
+/** The lantern follows beside the player: metres it may stay behind, from which on it comes another way, and between two places it goes to. */
+const mid = new Vector3(), BEHIND = 0.9, LOST = 22, STEP = 0.4;
 /** How many footprints are drawn, and how many of them lie behind the player. */
 const PRINTS = 110, PAST = 30;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), { clamp, damp } = MathUtils;
@@ -49,7 +49,7 @@ export class Tale implements Extra {
   /** she is caught, or the last stamp is there: what comes next is up to the screen */
   onWon: (() => void) | null = null;
   private readonly lantern: Actor; private readonly fuse: Actor; private readonly fine: boolean;
-  private readonly crumbs: { x: number; y: number; z: number }[] = []; private prints: Prints | null = null; private pool: Pool;
+  private readonly crumbs: { x: number; y: number; z: number }[] = []; /** where the player was when the last of them was left */ private trod = { x: 1e9, y: 0, z: 0 }; private prints: Prints | null = null; private pool: Pool;
   private readonly set = new Map<string, { kit: Kit; moves: Moves; x: number; y: number; z: number; r: number }>();
   private readonly shock: { kit: Kit; edge: Mesh; fill: Mesh; bolts: Mesh; wave: Mesh; t: number };
   private time = 0; private told = 0; private spread = 0; private steps = 0; private over = 0; private readonly loud: { at: number; id: SfxId; rate: number; gain: number }[] = [];
@@ -66,7 +66,9 @@ export class Tale implements Extra {
     const words = kit.screen(2.7, 0.92, 768, bubble, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false;
     // it always faces whoever looks
     mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.updateMatrixWorld(); };
-    return { who, group, kit, d: new Disposer(), fig: null, asked: false, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, halo: kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.5 : 0.75, 0), shade };
+    // light right before the camera would lie over the whole picture
+    const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.5 : 0.75, 0); halo.at.onBeforeRender = (_, __, lens) => { halo.at.material.opacity = this.film ? 1 : MathUtils.smoothstep(lens.position.distanceTo(mid.setFromMatrixPosition(halo.at.matrixWorld)), 1.6, 5.5); };
+    return { who, group, kit, d: new Disposer(), fig: null, asked: false, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, halo, shade };
   }
 
   get chapter(): number { return this.n; }
@@ -97,7 +99,7 @@ export class Tale implements Extra {
     return null;
   }
   /** Somebody has turned round to the lantern that walks behind them. */
-  get chats(): boolean { const me = this.host.me(), { lantern: l } = this, dx = l.x - me.x, dz = l.z - me.z; return this.n > 0 && this.along && me.foot && l.group.visible && Math.hypot(dx, dz) < NEAR.lantern && Math.abs(wrap(Math.atan2(dx, dz) - me.heading)) < 0.7; }
+  get chats(): boolean { const me = this.host.me(), { lantern: l } = this, dx = l.x - me.x, dz = l.z - me.z; return this.n > 0 && !(this.n === 2 && this.chase && Math.hypot(this.chase.at.x - me.x, this.chase.at.z - me.z) < 20 /* there is no time for that */) && this.along && me.foot && l.group.visible && Math.hypot(dx, dz) < NEAR.lantern && Math.abs(wrap(Math.atan2(dx, dz) - me.heading)) < 0.7; }
 
   update(dt: number, x: number, z: number): void {
     if (this.loud.length) { const t = performance.now(); for (const l of this.loud.filter((e) => e.at <= t)) { audio.play(l.id, { rate: l.rate, gain: l.gain }); this.loud.splice(this.loud.indexOf(l), 1); } }
@@ -126,19 +128,18 @@ export class Tale implements Extra {
     }
   }
 
-  /** The lantern walks where the player has walked, so it never runs into anything. */
+  /** The lantern walks where there was room beside the player, so it never runs into anything. */
   private follow(dt: number, me: ReturnType<TaleHost['me']>): void {
     const { lantern: l, crumbs, film } = this; if (film || this.home) return;
-    const on = this.along && me.foot && !(this.n === 2 && this.chase?.mood === 'caught' && this.over > 0.6 && Math.hypot(l.x - this.fuse.x, l.z - this.fuse.z) < 2.4), last = crumbs.at(-1);
+    const on = this.along && me.foot && !(this.n === 2 && this.chase?.mood === 'caught' && this.over > 0.6 && Math.hypot(l.x - this.fuse.x, l.z - this.fuse.z) < 2.4), { trod } = this, side = () => { const at = beside(me, (...a) => this.ground.sweep(...a)), y = this.ground.height(at.x, at.z); Object.assign(trod, { x: me.x, y: me.y, z: me.z }); return { ...at, y: y !== null && Math.abs(y - me.y) < 0.8 ? y : me.y }; };
     if (!this.along || !me.foot) { crumbs.length = 0; l.pose.run = damp(l.pose.run, 0, 8, dt); l.group.userData.gone = true; return; }
-    if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 6 || Math.abs(last.y - me.y) > 5) {
+    if (!crumbs.length || Math.hypot(trod.x - me.x, trod.z - me.z) > 6 || Math.abs(trod.y - me.y) > 5) {
       // it comes out of the dark beside whoever has just got out or come up
-      crumbs.length = 0; const s = Math.sin(me.heading), c = Math.cos(me.heading); let at = { x: me.x - s * 1.6 + c * 0.8, z: me.z - c * 1.6 - s * 0.8 }; if (this.ground.sweep(me.x, me.y + 1, me.z, at.x - me.x, 0, at.z - me.z, 1.8, 0.35) < 1.7) at = { x: me.x, z: me.z };
-      const back = l.group.userData.gone || !l.group.visible || Math.hypot(l.x - me.x, l.z - me.z) > LOST; crumbs.push({ ...at, y: me.y }, { x: me.x, y: me.y, z: me.z }); if (back) { this.put(l, at.x, at.z, me.heading, me.y); l.pose.kick = 1; this.ring('heal', l.x, l.z, 1.4, 0.35); } l.group.userData.gone = false;
-    } else if (Math.hypot(last.x - me.x, last.z - me.z) > STEP) crumbs.push({ x: me.x, y: me.y, z: me.z });
+      const at = side(), back = l.group.userData.gone || !l.group.visible || Math.hypot(l.x - me.x, l.z - me.z) > LOST; crumbs.length = 0; crumbs.push(at); if (back) { this.put(l, at.x, at.z, me.heading, at.y); l.pose.kick = 1; this.ring('heal', l.x, l.z, 1.4, 0.35); } l.group.userData.gone = false;
+    } else if (Math.hypot(trod.x - me.x, trod.z - me.z) > STEP) crumbs.push(side());
     // the way that is left to where it wants to stand
-    let left = 0; for (let i = crumbs.length - 1; i > 0; i--) left += Math.hypot(crumbs[i].x - crumbs[i - 1].x, crumbs[i].z - crumbs[i - 1].z); left += Math.hypot(crumbs[0].x - l.x, crumbs[0].z - l.z) + Math.hypot(me.x - crumbs.at(-1)!.x, me.z - crumbs.at(-1)!.z);
-    const want = !on || left < BEHIND ? 0 : Math.min(7.5, (left - BEHIND) * 2.4), pace = (l.group.userData.pace = damp((l.group.userData.pace as number) ?? 0, want, 9, dt)) as number; let go = pace * dt; const x0 = l.x, z0 = l.z;
+    let left = 0; for (let i = crumbs.length - 1; i > 0; i--) left += Math.hypot(crumbs[i].x - crumbs[i - 1].x, crumbs[i].z - crumbs[i - 1].z); left += Math.hypot(crumbs[0].x - l.x, crumbs[0].z - l.z) + Math.hypot(me.x - trod.x, me.z - trod.z);
+    const want = !on || left < BEHIND ? 0 : Math.min(9, (left - BEHIND) * 4), pace = (l.group.userData.pace = damp((l.group.userData.pace as number) ?? 0, want, 9, dt)) as number; let go = pace * dt; const x0 = l.x, z0 = l.z;
     while (go > 0 && crumbs.length) { const c = crumbs[0], d = Math.hypot(c.x - l.x, c.z - l.z); if (d <= go && crumbs.length > 1) { l.x = c.x; l.z = c.z; l.y = c.y; go -= d; crumbs.shift(); continue; } if (d > 0.05) { const k = Math.min(1, go / d); l.x += (c.x - l.x) * k; l.z += (c.z - l.z) * k; l.y += (c.y - l.y) * k; } break; }
     const dx = l.x - x0, dz = l.z - z0, d = Math.hypot(dx, dz), { pose: p } = l; p.way += d; p.run = damp(p.run, clamp(pace / 2.2, 0, 1), 10, dt);
     const look = pace > 0.4 && d > 1e-4 ? Math.atan2(dx, dz) : Math.atan2(me.x - l.x, me.z - l.z); p.yaw += wrap(look - p.yaw) * (1 - Math.exp(-dt * (pace > 0.4 ? 9 : 4)));
@@ -342,7 +343,7 @@ class Pool {
   update(dt: number, ground: Ground, { x, y, z }: { x: number; y: number; z: number }, power: number): void {
     this.power.value = damp(this.power.value, power, 6, dt); this.mesh.visible = this.power.value > 0.01; if (!this.mesh.visible || Math.hypot(this.was.x - x, this.was.y - z) < 0.12) return; this.was.set(x, z);
     // on a roof the ground is far below
-    const n = this.at.count, up = y - (ground.height(x, z) ?? y) > 1.5, reach = LIGHT * 0.62; for (let i = 0; i < n; i++) { const r = i ? Math.floor((i - 1) / 28) + 1 : 0, a = ((i - 1) % 28) * (Math.PI / 14), px = x + Math.cos(a) * (r / 9) * reach, pz = z + Math.sin(a) * (r / 9) * reach; this.at.setXYZ(i, px, (up ? y : ground.height(px, pz) ?? y) + 0.04, pz); } this.at.needsUpdate = true;
+    const n = this.at.count, up = y - (ground.height(x, z) ?? y) > 1.5, reach = LIGHT * 0.44; for (let i = 0; i < n; i++) { const r = i ? Math.floor((i - 1) / 28) + 1 : 0, a = ((i - 1) % 28) * (Math.PI / 14), px = x + Math.cos(a) * (r / 9) * reach, pz = z + Math.sin(a) * (r / 9) * reach; this.at.setXYZ(i, px, (up ? y : ground.height(px, pz) ?? y) + 0.04, pz); } this.at.needsUpdate = true;
   }
   dispose(): void { this.mesh.removeFromParent(); this.d.dispose(); }
 }

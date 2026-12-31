@@ -8,7 +8,7 @@ import { CREDITS } from '@/store/wallet';
 import { readCity } from '@/world/city/City';
 import { ALIVE, DISTRICTS } from '@/world/city/life';
 import { placesIn, toStill } from '@/world/city/places';
-import { CABINET, CATCH, CHAPTERS, Chase, CLUES, Counters, deskAt, END, goalOfTale, LAST, OFFICE, SHOCK, STAMPS, START, SWITCH, TRACK, Trail } from '@/world/guide/tale';
+import { beside, CABINET, CATCH, CHAPTERS, Chase, CLUES, Counters, deskAt, END, goalOfTale, LAST, OFFICE, SHOCK, SIDE, STAMPS, START, SWITCH, TRACK, Trail } from '@/world/guide/tale';
 import { Haunts } from '@/world/view/city/Life';
 import { life, uVeil, VEIL } from '@/world/view/city/LifeField';
 
@@ -23,6 +23,13 @@ describe('the story of the light', () => {
   it('keeps how far somebody is; old saves begin at the beginning, and strange ones do no harm', () => {
     expect(sanitizeGuide(null).tale).toBe(0); expect(sanitizeGuide({ found: ['tor'], jobs: 3 })).toMatchObject({ tale: 0, found: ['tor'], jobs: 3 });
     expect([3, LAST, 99, -2, 'x', NaN].map((tale) => sanitizeGuide({ tale }).tale)).toEqual([3, LAST, LAST, 0, 0, 0]);
+  });
+});
+
+describe('the lantern', () => {
+  it('walks at the left, at the right of a wall, and in a narrow place where the player has walked', () => {
+    const me = { x: 10, y: 0, z: 20, heading: 0 }, wall = (left: boolean, right: boolean) => (_x: number, _y: number, _z: number, dx: number, _dy: number, _dz: number, most: number) => ((dx > 0 ? left : right) ? 0.4 : most);
+    expect(beside(me, wall(false, false))).toEqual({ x: 10 + SIDE, z: 20 }); expect(beside(me, wall(true, false))).toEqual({ x: 10 - SIDE, z: 20 }); expect(beside(me, wall(true, true))).toEqual({ x: 10, z: 20 });
   });
 });
 
@@ -76,6 +83,7 @@ describe('the office', () => {
 describe('the dark of a film', () => {
   const { id } = DISTRICTS[0], half = { ...ALIVE, strom: 0.4, haus: 0.2 }, picture = () => (life.texture.image as { data: Uint8Array }).data.slice();
   afterEach(() => { life.veil(0, 0, 0, 0); life.set(id, ALIVE, true); });
+  it('takes no light from anybody before a film does', () => { expect(uVeil.value.toArray()).toEqual([0, 0, 0, 0]); expect(life.dark(1400, 1040)).toBe(0); });
   it('takes the light from the picture only, further out more, and gives all of it back', () => {
     const before = picture(), v = life.version; life.veil(SWITCH.x, SWITCH.z, 200, 0.9); expect(picture()).not.toEqual(before); expect(life.version).toBe(v); expect(uVeil.value.w).toBe(0.9);
     expect(life.at(SWITCH.x + 900, SWITCH.z, 'strom')).toBe(1); expect(life.dark(SWITCH.x, SWITCH.z)).toBe(0); expect(life.dark(SWITCH.x + 200 + VEIL, SWITCH.z)).toBeCloseTo(0.9, 5);

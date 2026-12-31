@@ -84,7 +84,7 @@ export function TaleCard({ told: { lines, title, ends, then }, onClose }: { told
     <Card id="tale-card" face={title ? <Paper /> : <Face who={who} />} title={title ?? TALKERS[who]} onBack={ends ? (last ? ends.find((e) => e.id === 'stay' || e.id === 'home')!.use : () => setI(lines.length - 1)) : done} actions={choose
       ? ends.map((e, n) => <button key={e.id} type="button" className={n ? 'btn' : 'btn btn-red'} ref={n ? undefined : focus} data-testid={`tale-${e.id}`} onClick={e.use}>{!n && keys && <HintButton hint="confirm" />}{t(e.name)}</button>)
       : <>{!last && <button type="button" className="btn" data-sound="back" data-testid="tale-skip" onClick={() => (ends ? setI(lines.length - 1) : done())}>{keys && <HintButton hint="back" />}{t('Überspringen')}</button>}<button type="button" className="btn btn-red" data-autofocus="" data-testid="tale-next" onClick={() => (last ? done() : setI(i + 1))}>{keys && <HintButton hint="confirm" />}{t(last ? (then ? 'Los geht’s' : 'Weitergehen') : 'Weiter')}</button></>}>
-      <p className="mt-1 min-h-[4.2em] leading-snug" role="status" data-testid="tale-text">{t(text)}</p>
+      <p className="mt-1 min-h-[4.2em] text-[clamp(1.05rem,2.7vh,1.4rem)] leading-snug" role="status" data-testid="tale-text">{t(text)}</p>
       {lines.length > 1 && <p className="mt-2 flex gap-1.5" aria-hidden="true">{lines.map((_, n) => <i key={n} className={`h-1.5 w-5 ${n <= i ? 'bg-gold' : 'bg-paper/20'}`} />)}</p>}
     </Card>
   );
