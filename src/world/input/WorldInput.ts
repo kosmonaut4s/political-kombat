@@ -3,13 +3,13 @@ import { gamepads } from '@/game/input/gamepads';
 
 /** What is wanted at the moment: to the right, ahead and, for whoever can fly, up (all -1 to 1), and how. */
 export interface Intent { right: number; ahead: number; up: number; run: boolean; jump: boolean }
-export type Command = 'jump' | 'use' | 'view' | 'map' | 'figure' | 'leave' | 'cheats' | 'strike' | Strike;
+export type Command = 'jump' | 'use' | 'view' | 'map' | 'plan' | 'figure' | 'leave' | 'cheats' | 'strike' | Strike;
 /** The four blows, on the same buttons as in every other fight. */
 export type Strike = 'lp' | 'hp' | 'lk' | 'hk';
 const STRIKES: readonly Strike[] = ['lp', 'hp', 'lk', 'hk'];
 
 export const MOVES: Readonly<Record<string, readonly [right: number, ahead: number]>> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyC: 'figure', Escape: 'leave', KeyF: 'strike' };
+const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyP: 'plan', KeyC: 'figure', Escape: 'leave', KeyF: 'strike' };
 const PAD: readonly (readonly [button: number, does: Command])[] = [[0, 'jump'], [1, 'strike'], [2, 'use'], [3, 'view'], [4, 'cheats'], [5, 'figure'], [8, 'map'], [9, 'leave']];
 /** Radians for a pixel of the mouse and of a finger, and in a second with the stick; pixels a finger moves for full speed; share of a stick that is nothing. */
 const MOUSE = 0.0023, FINGER = 0.0055, STICK = 2.8, SWAY = 56, DEAD = 0.16;
@@ -39,6 +39,10 @@ export class WorldInput {
   private caught = false;
   /** the wheel has been pressed to get the pointer of the mouse: that is no wish for the menu */
   freed = false;
+  /** the wheel has been turned by so much since somebody has asked */
+  private rolled = 0;
+  /** the city is seen from above, and the mouse was caught before */
+  private above = false; private had = false;
   /** a fight goes on in the street: then the buttons of a controller are those of the fight */
   fighting = false;
   private shield = { mouse: false, pad: false, finger: null as number | null };
@@ -51,6 +55,7 @@ export class WorldInput {
     area.addEventListener('contextmenu', (e) => e.preventDefault(), on);
     // pressing the wheel would begin to scroll
     area.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }, on);
+    area.addEventListener('wheel', (e) => { this.rolled += Math.sign(e.deltaY); }, { signal, passive: true });
     area.addEventListener('pointerdown', (e) => this.down(e), on); addEventListener('pointermove', (e) => this.move(e), on);
     for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, (e) => this.up(e), on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); }, on);
@@ -80,6 +85,15 @@ export class WorldInput {
     if (on) { this.caught = document.pointerLockElement === this.area; if (this.caught) document.exitPointerLock(); } else if (this.caught) this.catch();
   }
 
+  /** From above the mouse is free for what lies over the city, and Escape is a key like any other. Afterwards it is caught again. */
+  overlook(on: boolean) {
+    if (on === this.above) return;
+    this.above = on; this.rolled = 0; this.drag = this.shield.mouse = false;
+    if (on) { this.had = document.pointerLockElement === this.area; if (this.had) document.exitPointerLock(); } else if (this.had && this.deaf) this.caught = true; else if (this.had) this.catch();
+  }
+  /** Notches of the wheel since the last time. */
+  roll(): number { const n = this.rolled; this.rolled = 0; return n; }
+
   private key(e: KeyboardEvent, down: boolean) {
     // the Escape that has closed something over the world is used up
     if (this.deaf || (down && e.code === 'Escape' && e.defaultPrevented)) return;
@@ -103,6 +117,7 @@ export class WorldInput {
   private down(e: PointerEvent) {
     if (this.deaf) return;
     if (e.pointerType !== 'touch') {
+      if (this.above) return;
       if (e.button === 2) this.shield.mouse = true;
       // the wheel gives the pointer free and catches it again
       if (e.button === 1) { if (document.pointerLockElement === this.area) { this.freed = true; this.drag = false; document.exitPointerLock(); } else this.catch(); }
@@ -139,7 +154,7 @@ export class WorldInput {
       const blows = this.fighting ? STRIKES.flatMap((a) => this.pads[a].map((b) => [b, a] as const)) : [], cover = this.fighting ? this.pads.block : [], taken = new Set([...blows.map(([b]) => b), ...cover]);
       if (cover.some((b) => g.buttons[b]?.pressed)) this.shield.pad = true;
       if ((g.buttons[7]?.pressed && !taken.has(7)) || (g.buttons[10]?.pressed && !taken.has(10))) this.stick.run = true;
-      for (const [b, c] of [...blows, ...PAD.filter(([b]) => !taken.has(b))]) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
+      for (const [b, c] of [...blows, ...PAD.filter(([b]) => !taken.has(b)).map(([b, c]) => [b, this.above && c === 'view' ? 'plan' : c] as const)]) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
     }
     this.pressed = now;
     const turned = { yaw: this.yaw, pitch: this.pitch };

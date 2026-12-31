@@ -185,8 +185,13 @@ export class GameRenderer {
     const waiting = this.gl.compile(scene, camera, target), { properties } = this.gl;
     return new Promise((done) => {
       const look = () => {
-        for (const m of waiting) { const p = (properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram; if (!p || p.isReady()) waiting.delete(m); }
-        if (waiting.size && !this.gl.getContext().isContextLost()) setTimeout(look, 10); else done();
+        // even a program that is ready keeps the graphics chip busy when it is used for the first time, some for 70 ms: a figure has ten of them, and all in one picture were a halt that everybody saw
+        let rest = 10;
+        for (const m of waiting) {
+          const p = (properties.get(m) as { currentProgram?: { isReady(): boolean; getUniforms(): unknown } }).currentProgram; if (p && !p.isReady()) continue;
+          waiting.delete(m); const from = performance.now(); p?.getUniforms(); if (performance.now() - from > 4) { rest = 40; break; }
+        }
+        if (waiting.size && !this.gl.getContext().isContextLost()) setTimeout(look, rest); else done();
       };
       look();
     });
