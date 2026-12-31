@@ -48,7 +48,7 @@ export function createEconomyHandler({ profiles, authed, env = process.env, now 
   };
   const ACTS = {
     // the piggy bank is only paid by the server itself (handle.fest)
-    '/wallet/claim': (me, b, t) => { if (b.kind === 'fest') throw new Refused(403, 'claim'); const out = economy.claim(me.id, b, t); if (b.won && b.kind === 'file') life.egg(me.id, b.file, t); if (b.won && b.kind === 'arena') life.here(me.id, 'arena', t, town.at(me.id), t); return out; },
+    '/wallet/claim': (me, b, t) => { if (b.kind === 'fest') throw new Refused(403, 'claim'); if (b.kind === 'set' && String(b.file).startsWith('licht-') && !life.whole(me.id, b.file.slice(6))) throw new Refused(409, 'light'); const out = economy.claim(me.id, b, t); if (b.won && b.kind === 'file') life.egg(me.id, b.file, t); if (b.won && b.kind === 'arena') life.here(me.id, 'arena', t, town.at(me.id), t); return out; },
     '/life/do': (me, b, t) => life.repair(me.id, b, town.at(me.id), t),
     '/wallet/spend': (me, b, t) => economy.spend(me.id, b.kind, t),
     '/jobs/start': (me, b, t) => economy.startJob(me.id, b.kind, t),

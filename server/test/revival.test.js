@@ -18,10 +18,19 @@ it('revival: a repair counts only on the spot, once a week for each player, and 
   wait(7 * DAY, DAY); here(a, 'kasten'); assert.equal((await fix(a, 'kasten')).points, 4); right();
 });
 it('revival: nobody can do more than so much on one day', async (t) => {
-  const { join, clock } = await start(t), a = await join('Anna'); let got = 0;
-  for (const s of Object.keys(spots)) { here(a, s); const r = await fix(a, s); if (r.ok) got += r.points; else assert.equal(r.error, 'day'); }
-  assert.equal(got, MOST); assert.equal((await of(a)).today, MOST);
-  clock.t += 12 * HOUR; here(a, 'lautsprecher'); assert.equal((await fix(a, 'lautsprecher')).ok, true);
+  const { join, clock } = await start(t), a = await join('Anna'); let got = 0; here(a, 'cafe');
+  for (let i = 0; i < 3; i++) { const j = await a.do('/jobs/start', { kind: 'parcel' }); clock.t += 20_000; await a.do('/jobs/done', { id: j.id }); }
+  // one round over the whole square is less than that, and every repair is written down, whether it brings points or not
+  for (const s of Object.keys(spots)) { here(a, s); const r = await fix(a, s); assert.equal(r.ok, true); got += r.points; }
+  assert.equal(got, MOST - 6); assert.equal((await of(a)).today, MOST); assert.equal((await of(a)).own.length, Object.keys(spots).length);
+  clock.t += 7 * DAY; here(a, 'lautsprecher'); assert.equal((await fix(a, 'lautsprecher')).points, 4);
+});
+it('revival: the reward is for whoever has repaired everything themselves, in the eyes of the server, and only once', async (t) => {
+  const { join, clock, right } = await start(t), a = await join('Anna'), b = await join('Bernd'), take = (me) => me.do('/wallet/claim', { kind: 'set', won: true, file: `licht-${D}` }), all = Object.keys(spots), had = a.credits();
+  assert.equal((await take(a)).error, 'light'); for (const s of all.slice(1)) { here(a, s); await fix(a, s); } assert.equal((await take(a)).error, 'light'); assert.equal(a.credits(), had);
+  here(b, all[0]); await fix(b, all[0]); assert.equal((await take(b)).error, 'light');
+  here(a, all[0]); await fix(a, all[0]); assert.equal((await take(a)).moved, 100); clock.t += 60_000; assert.equal((await take(a)).error, 'again'); assert.equal(a.credits(), had + 100);
+  for (const file of ['licht-__proto__', 'licht-', 'licht-mitte', ['licht-alexanderplatz']]) assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file })).ok ?? false, false); right();
 });
 it('revival: a job, a find and a won arena count where they happen, for what needs it most', async (t) => {
   const { join, clock, eco } = await start(t), a = await join('Anna'), job = async () => { const j = await a.do('/jobs/start', { kind: 'parcel' }); clock.t += 20_000; return a.do('/jobs/done', { id: j.id }); };
@@ -38,11 +47,11 @@ it('revival: the stage follows from all parts, a part that is whole takes no mor
   const { join, ask, profiles } = await start(t), a = await join('Anna'), put = (points, who = 'admin') => ask('PUT', '/admin/life', who, { district: D, points });
   assert.equal((await put(CATS.map(() => 50), a.token)).status, 401); assert.equal((await put([1, 2])).status, 400); assert.equal((await put(CATS.map(() => FULL + 1))).status, 400);
   for (const [n, stage] of [[0, 0], [14, 0], [15, 1], [50, 2], [89, 2], [90, 3]]) assert.equal((await put(CATS.map(() => n))).districts[0].stage, stage);
-  await put(CATS.map((_, i) => (i ? 90 : FULL))); here(a, 'kasten'); assert.equal((await fix(a, 'kasten')).error, 'whole');
-  await put(CATS.map((_, i) => (i ? 90 : 98))); assert.equal((await fix(a, 'kasten')).points, 2);
+  await put(CATS.map((_, i) => (i ? 90 : FULL))); here(a, 'kasten'); assert.equal((await fix(a, 'kasten')).points, 0); assert.deepEqual((await of(a)).own, ['kasten']); assert.deepEqual((await of(a)).board, []);
+  await put(CATS.map((_, i) => (i ? 90 : 98))); here(a, 'laterne'); assert.equal((await fix(a, 'laterne')).points, 2);
   // where somebody has repaired something the light stays, until the admin starts again from nothing
-  assert.deepEqual((await of(a)).lit, { kasten: 1 }); await put(CATS.map((_, i) => (i ? 0 : FULL))); assert.deepEqual((await of(a)).lit, { kasten: 1 });
+  assert.deepEqual((await of(a)).lit, { kasten: 1, laterne: 1 }); await put(CATS.map((_, i) => (i ? 0 : FULL))); assert.deepEqual((await of(a)).lit, { kasten: 1, laterne: 1 });
   // what somebody has built stays when they go
-  profiles.remove?.(a.id); assert.equal((await ask('GET', '/life')).districts[0].points[0], FULL); assert.deepEqual((await ask('GET', '/life')).districts[0].lit, { kasten: 1 });
+  profiles.remove?.(a.id); assert.equal((await ask('GET', '/life')).districts[0].points[0], FULL); assert.deepEqual((await ask('GET', '/life')).districts[0].lit, { kasten: 1, laterne: 1 });
   await put(CATS.map(() => 0)); assert.deepEqual((await ask('GET', '/life')).districts[0].lit, {});
 });
