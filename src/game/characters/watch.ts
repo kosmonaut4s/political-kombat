@@ -122,7 +122,7 @@ export function wearWatch(root: Object3D, strap: string): SkinnedMesh | null {
 
   const g = new BufferGeometry(), mesh = new SkinnedMesh(g);
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 4));
-  g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(si), 4)); g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(sw), 4));
+  g.setAttribute('skinIndex', new BufferAttribute(new Float32Array(si), 4)); g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(sw), 4));
   g.applyMatrix4(space); setLevels(g, levels.map((list, i) => ({ list, off: OFF[i] })));
   mesh.name = 'm_watch'; hands.parent!.add(mesh);
   mesh.bind(new Skeleton(on, on.map((b) => hands.skeleton.boneInverses[hands.skeleton.bones.indexOf(b)].clone())), new Matrix4());

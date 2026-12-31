@@ -188,8 +188,10 @@ export class GameRenderer {
         // even a program that is ready keeps the graphics chip busy when it is used for the first time, some for 70 ms: a figure has ten of them, and all in one picture were a halt that everybody saw
         let rest = 10;
         for (const m of waiting) {
-          const p = (properties.get(m) as { currentProgram?: { isReady(): boolean; getUniforms(): unknown } }).currentProgram; if (p && !p.isReady()) continue;
-          waiting.delete(m); const from = performance.now(); p?.getUniforms(); if (performance.now() - from > 4) { rest = 40; break; }
+          // hair and lashes, which one sees through and from both sides, have a program for each side
+          const all = [...((properties.get(m) as { programs?: Map<string, { isReady(): boolean; getUniforms(): unknown }> }).programs?.values() ?? [])]; if (all.some((p) => !p.isReady())) continue;
+          const from = performance.now(); if (all.some((p) => { p.getUniforms(); return performance.now() - from > 4; })) { rest = 40; break; }
+          waiting.delete(m);
         }
         if (waiting.size && !this.gl.getContext().isContextLost()) setTimeout(look, rest); else done();
       };
