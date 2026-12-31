@@ -68,7 +68,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
-import { ALIVE, DISTRICTS, lightKey, type Lit, ownLife, PREVIEW } from '@/world/city/life';
+import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
@@ -96,7 +96,7 @@ import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
-import { LightRun } from '@/world/view/LightRun';
+import { AGAIN, LightRun } from '@/world/view/LightRun';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
@@ -351,7 +351,7 @@ export function WorldScreen() {
             if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
-            const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.spot.act), use: () => fix.current(mend) };
+            const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
             const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); if (desk) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
@@ -619,32 +619,31 @@ export function WorldScreen() {
     return () => { ready.extras.splice(ready.extras.indexOf(d), 1); d.dispose(); };
   }, [ready, test, duties]);
   /** What is dark for this player; the light goes on once it is repaired. */
-  const told = useLife((s) => s.all), previews = useLife((s) => !!s.shown), light = useMine(), mends = useRef<Repairs | null>(null), standing = useCallback(() => ready!.mover, [ready]), openLife = useCallback(() => openOffice('life'), [openOffice]), left = previews ? '' : openSpots(light, told).map((o) => o.spot.id).join();
+  const told = useLife((s) => s.all), previews = useLife((s) => !!s.shown), light = useMine(), mends = useRef<Repairs | null>(null), standing = useCallback(() => ready!.mover, [ready]), openLife = useCallback(() => openOffice('life'), [openOffice]), left = previews ? '' : openSpots(light).map((o) => `${o.spot.id}${o.n}`).join();
   useEffect(() => {
     if (!ready || test || !left) return;
-    const m = mends.current = new Repairs(openSpots(mineNow(), useLife.getState().all), ready.ground); ready.view.world.add(m.group); ready.extras.push(m);
+    const m = mends.current = new Repairs(openSpots(mineNow()), ready.ground); if (useLife.getState().moment?.all) m.wait = AGAIN; ready.view.world.add(m.group); ready.extras.push(m);
     return () => { mends.current = null; ready.extras.splice(ready.extras.indexOf(m), 1); m.dispose(); };
   }, [ready, test, left]);
   // nothing of a game is in the picture of a film
   useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); }, [film, duel, ready, left]);
-  const run = useRef<LightRun | null>(null), hand = useRef(''), fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {});
-  useEffect(() => { fix.current = ({ district, spot }) => {
+  const run = useRef<LightRun | null>(null), hand = useRef(new Set<string>()), fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {});
+  useEffect(() => { fix.current = ({ district, spot, n: had }) => {
     if (!ready) return;
-    hand.current = spot.id; audio.play('land'); ready.emote('cheer', 2.4); setNote(spot.done);
-    // what is light already is done once more for all of Berlin
-    if (!lightUp(district.id, spot.id)) run.current?.again(spot);
-    void share(district.id, spot.id).then((n) => { if (n) setNote(`${tr(spot.done)} ${tr('+{n} für ganz Berlin.', { n })}`); });
+    const said = had ? MORE.done[(had + district.spots.indexOf(spot)) % MORE.done.length] : spot.done;
+    hand.current.add(spot.id); audio.play('land'); ready.emote('cheer', 2.4); setNote(said); lightUp(district.id, spot.id);
+    void share(district.id, spot.id).then((n) => { if (n) setNote(`${tr(said)} ${tr('+{n} für ganz Berlin.', { n })}`); });
   }; }, [ready]);
   /** The light of this player: whatever they bring back wakes up before their eyes, with everything around it. */
   useEffect(() => {
     const field = ready?.view.districts; if (!ready || !field || test) return;
-    const chain = run.current = new LightRun(ready, () => useLife.setState({ moment: null })); ready.extras.push(chain);
+    const chain = run.current = new LightRun(ready, (moment) => useLife.setState({ moment })); ready.extras.push(chain);
     let was = mineNow(), looked = !!useLife.getState().shown, alone = true;
     const hear = () => {
       const now = mineNow(), old = was, { shown } = useLife.getState(), same = looked === !!shown; was = now; looked = !!shown;
       DISTRICTS.forEach((d, i) => {
         // many at once are a save from another device, nobody has done them here
-        const fresh = d.spots.filter((s) => now[i].lit[s.id] && !old[i].lit[s.id]); field.set(d.id, now[i].levels, !shown && fresh.length > 1, now[i].lit);
+        const fresh = d.spots.filter((s) => (now[i].lit[s.id] ?? 0) > (old[i].lit[s.id] ?? 0)); ready.view.revival?.keep(d.id, roundOf(d, now[i].lit)); field.set(d.id, now[i].levels, !shown && fresh.length > 1, now[i].lit);
         if (fresh.length === 1 && same) useLife.setState({ moment: chain.lit(d, fresh[0], old[i], now[i], alone) });
       });
     }, stops = [
@@ -652,10 +651,10 @@ export function WorldScreen() {
       useLife.subscribe((s, p) => {
         if (s.shown !== p.shown || s.lit !== p.lit) hear();
         // somebody else has repaired something right here: that is light for whoever stands beside them as well
-        if (s.all !== p.all) for (const { id, spots } of DISTRICTS) { const a = p.all.find((e) => e.id === id)?.lit, b = s.all.find((e) => e.id === id)?.lit; if (a && b) for (const e of spots) if ((b[e.id] ?? 0) > (a[e.id] ?? 0) && Math.hypot(e.x - ready.mover.x, e.z - ready.mover.z) < BESIDE) { alone = false; if (!lightUp(id, e.id) && hand.current !== e.id) chain.again(e, false); alone = true; } }
+        if (s.all !== p.all) for (const { id, spots } of DISTRICTS) { const a = p.all.find((e) => e.id === id)?.lit, b = s.all.find((e) => e.id === id)?.lit; if (a && b) for (const e of spots) if ((b[e.id] ?? 0) > (a[e.id] ?? 0) && Math.hypot(e.x - ready.mover.x, e.z - ready.mover.z) < BESIDE) { alone = false; if (!lightUp(id, e.id, true) && !hand.current.delete(e.id)) chain.beside(e); alone = true; } }
       }),
     ];
-    for (const d of was) field.set(d.id, d.levels, true, d.lit);
+    for (const [i, d] of was.entries()) { field.set(d.id, d.levels, true, d.lit); ready.view.revival?.keep(d.id, roundOf(DISTRICTS[i], d.lit)); }
     return () => { for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(chain), 1); chain.dispose(); run.current = null; useLife.setState({ moment: null }); };
   }, [ready, test]);
   /** A district that somebody has brought back alone pays once, after the fireworks. */
@@ -666,7 +665,7 @@ export function WorldScreen() {
   }, [ready, test, due]);
   /** Shows the admin what a repair does, one place after the other, on a square that is dark otherwise. */
   const tryRepair = () => {
-    if (!ready) return; const { shown, lit } = useLife.getState(), d = DISTRICTS[0], had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.keys(on).map((s) => lightKey(d.id, s)))[0].levels, lit: on });
+    if (!ready) return; const { shown, lit } = useLife.getState(), d = DISTRICTS[0], had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1])))[0].levels, lit: on });
     const spot = d.spots.filter((s) => !had[s.id]).sort((a, b) => away(a) - away(b))[0] as (typeof d)['spots'][number] | undefined; if (!spot) { setNote('Hier ist nichts mehr kaputt. Such Dir etwas anderes.'); return; }
     const go = () => { show({ ...had, [spot.id]: 1 }); setNote(spot.done); };
     show(had); useCheats.getState().set({ open: false });

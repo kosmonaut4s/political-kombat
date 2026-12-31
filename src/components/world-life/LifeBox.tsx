@@ -12,7 +12,7 @@ export function LifeBox({ onFilm, onRepair }: { onFilm(): void; onRepair(): void
   const show = (levels: typeof shown) => { setSure(false); setSaid(''); useLife.setState({ shown: levels, lit: {} }); };
   return <div data-testid="life-box">
     <h3 className="label">{t('Stadtaufbau')}<span className="text-mute"> · {t(name)}</span></h3>
-    <div className="seg"><button type="button" data-testid="life-dark" onClick={() => { show(null); useGuide.getState().mark({ light: [] }); setSaid(t('Dein Platz ist wieder dunkel. Fang irgendwo an.')); }}>{t('Mein Licht ausschalten')}</button></div>
+    <div className="seg"><button type="button" data-testid="life-dark" onClick={() => { show(null); useGuide.getState().mark({ light: {} }); setSaid(t('Dein Platz ist wieder dunkel. Fang irgendwo an.')); }}>{t('Mein Licht ausschalten')}</button></div>
     {d && <><p className="text-mute">{t('Ganz Berlin zusammen')}</p><LifeStage d={d} /></>}
     <div className="seg">{STAGES.map((s, i) => <button key={s.name} type="button" data-preview={i} aria-pressed={pick === i} onClick={() => show(PREVIEW[i])}>{i + 1} · {t(s.name)}</button>)}<button type="button" data-preview="real" aria-pressed={!shown} onClick={() => show(null)}>{t('Echter Stand')}</button></div>
     <div className="seg"><button type="button" data-testid="life-repair" onClick={onRepair}>{t('Nächste Reparatur zeigen')}</button><button type="button" data-testid="life-film" onClick={onFilm}>{t('Verwandlung als Film')}</button>

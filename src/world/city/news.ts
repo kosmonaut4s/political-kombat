@@ -10,6 +10,7 @@ export const NEWS: readonly News[] = [
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',
+      'Licht machen hört nie auf und kostet nie etwas: Sind alle 14 Stellen hell, beginnt die nächste Runde. Mit jeder Runde bleiben mehr Lichtstrahlen über dem Platz stehen, die Wellen laufen weiter und das Feuerwerk wird länger. Die 100 Credits gibt es einmal, beim ersten Mal.',
       'Jede Stelle erwacht mit einem Knall: Blitze am Stromkasten, Fenster für Fenster an den Häusern, Blätterwirbel, Konfetti, Wasser, Lichtspuren und tanzende Klangringe. Danach fliegt ein Lichtfunke voraus und zeigt Dir die nächste Stelle.',
       'Wer binnen 40 Sekunden an der nächsten Stelle ist, baut eine Kette, und jeder Schlag wird größer. Nach 3, 7 und 13 Reparaturen gibt es Feuerwerk und Suchscheinwerfer, bei allen 14 antwortet der ganze Platz, und es gibt einmal 100 Credits.',
       'Alles zählt auch für ganz Berlin: Reparaturen, Geheimnisse, Aufträge, Arenasiege, Bewertungen und gute Ideen füllen gemeinsam die Anzeige aller Spieler. Repariert jemand neben Dir, wird es auch bei Dir hell.',

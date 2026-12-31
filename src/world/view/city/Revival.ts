@@ -231,6 +231,8 @@ export class Revival implements Layer {
   lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void { if (from && to) this.fx.lead(this.foot(from), this.foot(to)); else this.fx.lead(null); }
   /** Beams over the heart of a district. */
   shine(id: string, seconds: number, all: boolean): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.shine(this.foot(p), seconds, all); }
+  /** What stays over the heart of a district that has been brought back so many times. */
+  keep(id: string, rounds: number): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.keep(this.foot(p), rounds); }
   /** Nothing of all that is in the picture of a film. */
   hide(on: boolean): void { this.fx.hidden = on; }
   quality(s: Shared): void { this.fx.quality(s); }

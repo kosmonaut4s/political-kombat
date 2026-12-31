@@ -84,12 +84,21 @@ export const lightPrize = (district: string): string => `licht-${district}`;
 export type Lit = Readonly<Record<string, number>>;
 /** Metres around a place that has been repaired so often in which everything lives again, and the last of them, over which that ends. */
 export const litReach = (n: number): number => (n > 0 ? Math.min(90, 40 + 8 * n) : 0), LIT_SOFT = 14;
+/** How often this player has brought back each place, as it stands in their save. */
+export type Light = Readonly<Record<string, number>>;
+/** How often a district has been brought back as a whole, and what is left until it is once more. It never ends, and nothing goes out in between. */
+export const roundOf = (d: District, lit: Lit): number => Math.min(...d.spots.map((s) => lit[s.id] ?? 0));
+export const openIn = (d: District, lit: Lit): Spot[] => { const n = roundOf(d, lit); return d.spots.filter((s) => (lit[s.id] ?? 0) <= n); };
+/** `n` places of the round that is on, and `all` that has ever been done there. */
+export const tally = (d: District, lit: Lit): { round: number; n: number; of: number; all: number } => ({ round: roundOf(d, lit) + 1, n: d.spots.length - openIn(d, lit).length, of: d.spots.length, all: d.spots.reduce((n, s) => n + (lit[s.id] ?? 0), 0) });
+/** What is done, and what it brings, where it is light already. */
+export const MORE = { act: 'Licht verstärken', done: ['Noch heller. Die Sonnenbrille zahlt keiner.', 'Das sieht man jetzt bis Brandenburg.', 'Die Stromrechnung geht ans Universum.', 'Mehr Licht. Goethe hätte unterschrieben.'] } as const;
 /** What the server says of a district. The second half only for somebody with a profile. */
 export interface Told { id: string; levels: Levels; stage: number; /** how often each place has been repaired, by whomever */ lit: Lit; /** where this player has ever repaired something */ own?: readonly string[]; mine?: number; today?: number; day?: number; done?: readonly string[]; board?: readonly { nick: string; you: boolean; n: number }[] }
 /** The districts as one player has them: everything they have repaired themselves is on, and each part of a district is as far as its places are. */
-export const ownLife = (light: readonly string[] | null): Told[] => DISTRICTS.map((d) => {
-  const has = d.spots.filter((s) => light?.includes(lightKey(d.id, s.id))), levels = Object.fromEntries(CATS.map((c) => { const all = d.spots.filter((s) => s.cat === c).length; return [c, all ? has.filter((s) => s.cat === c).length / all : 1]; })) as Record<Cat, number>;
-  return { id: d.id, levels, stage: stageOf(levels), lit: Object.fromEntries(has.map((s) => [s.id, 1])) };
+export const ownLife = (light: Light | null): Told[] => DISTRICTS.map((d) => {
+  const has = d.spots.filter((s) => light?.[lightKey(d.id, s.id)]), levels = Object.fromEntries(CATS.map((c) => { const all = d.spots.filter((s) => s.cat === c).length; return [c, all ? has.filter((s) => s.cat === c).length / all : 1]; })) as Record<Cat, number>;
+  return { id: d.id, levels, stage: stageOf(levels), lit: Object.fromEntries(has.map((s) => [s.id, light![lightKey(d.id, s.id)]])) };
 });
 const names = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : undefined);
 const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);

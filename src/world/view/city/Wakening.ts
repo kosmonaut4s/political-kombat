@@ -70,7 +70,7 @@ export class Wakening {
   private readonly bursts; private readonly spark; private readonly beam; private turn = 0;
   private readonly time = { value: 0 }; private readonly from = { value: new Vector3() }; private readonly to = { value: new Vector3() }; private readonly run = { value: -1 };
   /** where the beams stand, how strong they are, and 1 when one more goes straight up in the middle */
-  private readonly heart = { value: new Vector3() }; private readonly strong = { value: 0 }; private readonly all = { value: 0 }; private left = 0;
+  private readonly heart = { value: new Vector3() }; private readonly strong = { value: 0 }; private readonly all = { value: 0 }; private left = 0; /** what stays of them after a finale, and how many */ private stays = 0; private readonly many = { value: 0 };
   private readonly meshes: (Mesh | Points)[] = [];
   /** nothing of it is in the picture of a film */
   hidden = false;
@@ -106,7 +106,7 @@ export class Wakening {
         vLook = vec2( 0.0 ); vC = mix( vec3( 1.9, 1.5, 0.8 ), vec3( 0.2, 0.9, 1.7 ), smoothstep( 0.0, 0.5, tail ) ) * ( 1.0 - tail ) * ( 0.75 + 0.25 * sin( uTime * 5.0 + aOwn.z * 6.0 ) );
       }` }))));
     const cone = (n: number) => { const g = n < BEAMS ? new CylinderGeometry(7, 0.3, 150, 14, 1, true).translate(0, 75, 0) : new CylinderGeometry(3.4, 2.2, 420, 20, 1, true).translate(0, 210, 0); g.setAttribute('aN', new BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1)); return g; };
-    this.beam = put(new Mesh(d.add(whole(Array.from({ length: BEAMS + 1 }, (_, n) => cone(n)))), d.add(new ShaderMaterial({ ...light, side: DoubleSide, uniforms: { uAt: this.heart, uTime: this.time, uStrong: this.strong, uAll: this.all, uStill }, vertexShader: /* glsl */`
+    this.beam = put(new Mesh(d.add(whole(Array.from({ length: BEAMS + 1 }, (_, n) => cone(n)))), d.add(new ShaderMaterial({ ...light, side: DoubleSide, uniforms: { uAt: this.heart, uTime: this.time, uStrong: this.strong, uAll: this.all, uMany: this.many, uStill }, vertexShader: /* glsl */`
       attribute float aN; uniform vec3 uAt; uniform float uTime, uStill; varying float vOf; ${FACING}
       mat3 lean( float turn, float tilt ) { float c = cos( turn ), s = sin( turn ), a = cos( tilt ), b = sin( tilt ); return mat3( c, 0.0, - s, 0.0, 1.0, 0.0, s, 0.0, c ) * mat3( 1.0, 0.0, 0.0, 0.0, a, b, 0.0, - b, a ); }
       void main() {
@@ -114,11 +114,11 @@ export class Wakening {
         vOf = aN; if ( aN > ${BEAMS}.0 - 0.5 ) { show( uAt + position, normal ); return; }
         float a = aN / ${BEAMS}.0 * 6.2832, t = uTime * ( 1.0 - 0.9 * uStill ); mat3 m = lean( a + 1.1 * sin( t * 0.7 + aN * 1.3 ), 0.42 * sin( t * 0.9 + aN * 2.1 ) - 0.12 ); show( uAt + vec3( cos( a ), 0.0, sin( a ) ) * 38.0 + m * position, m * normal );
       }`, fragmentShader: /* glsl */`
-      uniform float uStrong, uAll, uTime; varying float vOf; ${EDGE}
+      uniform float uStrong, uAll, uMany, uTime; varying float vOf; ${EDGE}
       void main() {
         // whoever stands in it still sees the square
         float f = facing(), up = 1.0 - vUv.y, n = mod( vOf, 3.0 ); bool mid = vOf > ${BEAMS}.0 - 0.5; vec3 c = mid ? mix( vec3( 1.5, 1.1, 0.5 ), vec3( 0.4, 1.0, 1.6 ), vUv.y ) : n < 1.0 ? vec3( 0.2, 0.9, 1.5 ) : n < 2.0 ? vec3( 1.5, 0.8, 0.25 ) : vec3( 1.4, 0.25, 0.8 );
-        gl_FragColor = vec4( c * pow( max( 0.0, f ), 2.0 ) * ( mid ? uAll * up * ( 0.55 + 0.45 * smoothstep( 0.6, 1.0, fract( vUv.y * 9.0 - uTime * 0.5 ) ) ) : 0.4 * up * up ) * uStrong * smoothstep( 4.0, 16.0, length( vV ) ), 1.0 );
+        gl_FragColor = vec4( c * pow( max( 0.0, f ), 2.0 ) * ( mid ? uAll * up * ( 0.55 + 0.45 * smoothstep( 0.6, 1.0, fract( vUv.y * 9.0 - uTime * 0.5 ) ) ) : 0.4 * up * up * clamp( uMany - vOf, 0.0, 1.0 ) ) * uStrong * smoothstep( 4.0, 16.0, length( vV ) ), 1.0 );
       }` }))));
   }
   private readonly dots: BufferGeometry;
@@ -130,10 +130,13 @@ export class Wakening {
   lead(from: Vector3 | null, to?: Vector3): void { if (!from || !to) { this.run.value = -1; return; } this.from.value.copy(from); this.to.value.copy(to); this.run.value = 0; }
   /** Beams over the square for so many seconds; `all`: the whole district is back. */
   shine(at: Vector3, seconds: number, all: boolean): void { this.heart.value.copy(at); this.left = seconds; if (all) this.all.value = 1; }
+  /** A square that has been brought back as a whole keeps some of its beams, and more of them with every round. */
+  keep(at: Vector3, rounds: number): void { this.stays = rounds; if (rounds) this.heart.value.copy(at); }
   /** `first`: the first pictures have all of it, so that nothing has to be compiled in the moment in which it happens. */
   update(dt: number, first: boolean): void {
-    const { run, strong, left } = this; this.time.value += dt; if (run.value >= 0) run.value += dt * RUNS;
-    this.left = Math.max(0, left - dt); strong.value += Math.max(-dt * 0.4, Math.min(dt * 1.2, (left > 0 ? 1 : 0) - strong.value)); if (!strong.value) this.all.value = 0;
+    const { run, strong, left, stays } = this, rest = stays ? Math.min(0.6, 0.2 + 0.08 * stays) : 0; this.time.value += dt; if (run.value >= 0) run.value += dt * RUNS;
+    this.left = Math.max(0, left - dt); strong.value += Math.max(-dt * 0.4, Math.min(dt * 1.2, (left > 0 ? 1 : rest) - strong.value)); if (!strong.value) this.all.value = 0; else if (stays) this.all.value = 1;
+    const many = left > 0 ? BEAMS : Math.min(BEAMS, stays * 2); this.many.value += Math.max(-dt * 2, Math.min(dt * 12, many - this.many.value));
     for (const { u: { uFrom: { value: at } }, parts } of this.bursts) { at.w += dt; const on = first || (!this.hidden && at.w < LASTS); parts.forEach((p, i) => { p.visible = on && (first || !i || at.w < 3.7); }); }
     this.spark.visible = first || (!this.hidden && run.value >= 0); this.beam.visible = first || (!this.hidden && strong.value > 0);
   }

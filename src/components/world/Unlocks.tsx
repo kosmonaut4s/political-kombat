@@ -38,11 +38,11 @@ export function Unlocks({ quiet }: { quiet: boolean }) {
     return () => clearTimeout(n);
   }, [now]);
   if (now?.light) {
-    const { n, of, all: whole, stage } = now.light;
+    const { n, of, all: whole, stage, round } = now.light;
     return <div className="unlocks" role="status" data-testid="unlocks" data-light={n}>
-      <p className="label">{t('Dein Licht')} · <span className="tabular-nums">{n}/{of}</span></p>
-      <h3 className="title">{whole ? t('{place} leuchtet wieder', { place: t(now.title) }) : t('Stufe {n}: {name}', { n: stage! + 1, name: t(STAGES[stage!].name) })}</h3>
-      <p>{t(whole ? 'Alle Lichter sind an. Das warst Du.' : STAGES[stage!].text)}</p>
+      <p className="label">{t('Dein Licht')} · {round > 1 && `${t('Runde {n}', { n: round })} · `}<span className="tabular-nums">{n}/{of}</span></p>
+      <h3 className="title">{whole ? round > 1 ? t('Runde {n} geschafft', { n: round }) : t('{place} leuchtet wieder', { place: t(now.title) }) : t('Stufe {n}: {name}', { n: stage! + 1, name: t(STAGES[stage!].name) })}</h3>
+      <p>{t(whole ? round > 1 ? 'Der Platz strahlt noch heller. Die nächste Runde wartet schon.' : 'Alle Lichter sind an. Das warst Du. Mach weiter, es geht noch heller.' : STAGES[stage!].text)}</p>
     </div>;
   }
   return now ? (

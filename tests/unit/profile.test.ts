@@ -68,6 +68,7 @@ describe('a profile', () => {
     expect(await useProfile.getState().login('Bert', 'geheimes-wort')).toBeNull(); expect(useProgress.getState().story).toBe(1); expect(useWallet.getState().credits).toBe(7);
   });
   it('puts two ways together without inventing credits', () => {
+    const lit = (light: Record<string, number> | null) => { const s = save(1, 1); return { ...s, guide: { ...s.guide, light } }; }; expect(mergeSaves(lit({ 'alexanderplatz:kasten': 3, 'alexanderplatz:beet': 1 }), lit({ 'alexanderplatz:kasten': 2, 'alexanderplatz:baum': 1 })).guide.light).toEqual({ 'alexanderplatz:kasten': 3, 'alexanderplatz:beet': 1, 'alexanderplatz:baum': 1 }); expect(mergeSaves(lit(null), lit(null)).guide.light).toBeNull();
     const m = mergeSaves(save(3, 10), save(7, 999)); expect(m.progress.story).toBe(7); expect(m.wallet.credits).toBe(10);
   });
 });
