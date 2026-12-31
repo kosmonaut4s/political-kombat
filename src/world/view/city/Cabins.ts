@@ -15,9 +15,21 @@ bool roomAt( vec3 p, vec4 a ) { return p.z < a.x + 0.45 && p.z > a.y - 0.3 && p.
 /** the same for a car somebody can be seen in: all that is dark at the height of the head is glass then */
 float paneIn( vec4 t, vec3 p, vec4 a ) { return max( paneAt( t, p ), ( 1.0 - smoothstep( 0.07, 0.17, max( t.r, max( t.g, t.b ) ) ) ) * step( mix( a.z, a.w, 0.42 ), p.y ) * step( p.y, a.w ) ); }`;
 
+/** Where the models of the tram and the boats have their windows, measured on them: all are flat, so it is enough to know from where to where. `k` is the kind, see RIDE. */
+export const HULL_GLSL = /* glsl */`
+bool inside( float v, float a, float b ) { return v > a && v < b; }
+// the model of the tram has a plate through the middle of it, at the height of the windowsill
+bool hullPlate( int k, vec3 p ) { return k < 12 && p.y > 1.5 && p.y < 1.64 && abs( normalize( cross( dFdx( p ), dFdy( p ) ) ).y ) > 0.8; }
+bool hullPane( int k, vec3 p ) {
+  float x = abs( p.x ), z = k == 11 ? - p.z : p.z, y = p.y;
+  if ( k < 12 ) return ( x > 1.0 && inside( y, 1.66, 2.33 ) && ( ( inside( z, 0.62, 7.8 ) && fract( ( z - 0.62 ) / 1.466 ) < 0.915 ) || ( k == 10 && inside( z, 9.02, 10.12 ) ) ) ) || ( k == 10 && z > 10.1 && x < 0.86 && inside( y, 1.66, 2.36 ) );
+  if ( k == 12 ) return ( x > 0.8 && ( ( inside( z, -1.18, -0.36 ) && inside( y, 1.32, 2.4 ) ) || ( inside( z, -0.24, 0.46 + ( y - 1.62 ) * 0.42 ) && inside( y, 1.63, 2.4 ) ) ) ) || ( z > 0.4 && x < 0.9 && inside( y, 1.68, 2.42 ) && ! inside( p.x, -0.46, -0.34 ) && ! inside( p.x, 0.23, 0.36 ) );
+  return ( x > 0.6 && inside( y, 1.89, 2.38 ) && ( inside( z, -1.0, -0.26 ) || inside( z, -0.1, 0.62 + ( y - 1.88 ) * 0.42 ) ) ) || ( z > 0.5 && x < 0.66 && x > 0.02 && inside( y, 1.89, 2.38 ) );
+}`;
+
 /** The skin of a car seen from inside, and its panes: both from the same model, so that they fit to the millimetre. */
-const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMaterial({
-  uniforms: { ...fog(), ...s.around, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze, uBody: { value: body }, uRoom: { value: new Vector4() }, uNeon: { value: new Vector3() }, uWithin: { value: 0 }, uBelt: { value: new Vector4() }, uSide: { value: 0 }, uDoor: { value: new Vector4() }, uHalf: { value: 0 }, /* 1: the left, the right door is left out; -1: nothing but the left one */ uAjar: { value: new Vector2() } }, fog: true, side: glass ? FrontSide : BackSide,
+export const skinLook = (s: Shared, body: Texture, glass: boolean, hull = false) => new ShaderMaterial({ defines: hull ? { HULL: 1 } : {},
+  uniforms: { ...fog(), ...s.around, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze, uBody: { value: body }, uRoom: { value: new Vector4() }, uNeon: { value: new Vector3() }, uWithin: { value: 0 }, uBelt: { value: new Vector4() }, uSide: { value: 0 }, uDoor: { value: new Vector4() }, uHalf: { value: 0 }, uKind: { value: 0 }, /* 1: the left, the right door is left out; -1: nothing but the left one */ uAjar: { value: new Vector2() } }, fog: true, side: glass ? FrontSide : BackSide,
   ...(glass ? { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } : {}),
   vertexShader: /* glsl */`
     attribute vec4 aInfo; varying vec3 vPos, vN, vAt; varying vec2 vPic; varying float vSkin;
@@ -26,12 +38,16 @@ const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMateria
       vec4 w = modelMatrix * vec4( position, 1.0 ); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */`
-    ${GLOW_GLSL} ${PANE_GLSL} ${DOOR_GLSL} uniform sampler2D uBody; uniform vec4 uRoom, uDoor; uniform float uHalf; uniform vec2 uAjar; uniform vec3 uHaze, uNeon; uniform vec4 uBelt; uniform float uWithin, uSide; varying vec3 vPos, vN, vAt; varying vec2 vPic; varying float vSkin;
+    ${GLOW_GLSL} ${PANE_GLSL} ${HULL_GLSL} ${DOOR_GLSL} uniform sampler2D uBody; uniform int uKind; uniform vec4 uRoom, uDoor; uniform float uHalf; uniform vec2 uAjar; uniform vec3 uHaze, uNeon; uniform vec4 uBelt; uniform float uWithin, uSide; varying vec3 vPos, vN, vAt; varying vec2 vPic; varying float vSkin;
     void main() {
       vec4 hole = ${glass ? 'vec4( uDoor.xyz, 9.0 )' : 'uDoor'}; bool left = ofDoor( vPos, hole, uHalf ), right = ofDoor( vPos * vec3( -1.0, 1.0, 1.0 ), hole, uHalf );
       if ( vSkin < 0.99 || ( uAjar.x < -0.5 ? ! left : ( uAjar.x > 0.5 && left ) || ( uAjar.y > 0.5 && right ) ) ) discard; vec4 t = texture2D( uBody, vPic ); float pane = roomAt( vPos, uRoom ) ? paneIn( t, vPos, uRoom ) : 0.0; vec3 n = normalize( vN );
       // the picture shows the panes as one sees them from the street. Whoever sits behind them needs a clear windscreen: all around between the board and the roof, but for the posts
       if ( uWithin > 0.5 ) { float post = min( abs( vPos.z - uBelt.w + ( vPos.y - uBelt.x ) * 0.6 ), abs( vPos.z - uBelt.z ) ) + step( abs( vPos.x ), uSide ) * 9.0; pane = vPos.y > uBelt.x && vPos.y < uBelt.y && post > 0.035 && vPos.z > uRoom.y ? 1.0 : 0.0; }
+      #ifdef HULL
+      if ( hullPlate( uKind, vPos ) ) discard;
+      pane = hullPane( uKind, vPos ) ? 1.0 : 0.0;
+      #endif
       vec3 e = normalize( cameraPosition - vAt ), glow = glowAt( vAt.xz );
       ${glass ? /* glsl */`if ( pane <= 0.5 ) discard;
       // the sky and the fronts across the street lie on it, more of them the flatter one looks; a dark edge where it is glued in
@@ -43,6 +59,10 @@ const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMateria
       // cloth below the roof, plastic along the doors, light of the street from the side and of the instruments from ahead
       n = - n; float top = smoothstep( 0.4, 0.8, - n.y ); vec3 stuff = mix( vec3( 0.05, 0.052, 0.062 ), vec3( 0.105, 0.105, 0.115 ), top );
       float d = uRoom.x - vPos.z; vec3 light = vec3( 0.13, 0.125, 0.155 ) + glow * 0.3 + uNeon * 0.16 * exp( - ( vPos.y - uRoom.z ) * 2.5 ) + vec3( 0.1, 0.4, 0.65 ) * 0.35 / ( 0.4 + d * d * 2.0 );
+      #ifdef HULL
+      // the lamps are on in there
+      light += vec3( 0.62, 0.47, 0.3 ) * ( 0.55 + 0.45 * n.y * n.y );
+      #endif
       gl_FragColor = vec4( stuff * light * 1.6, 1.0 );`}
     }`,
 });
@@ -50,7 +70,7 @@ const skinLook = (s: Shared, body: Texture, glass: boolean) => new ShaderMateria
 /** One room with everything in it that moves. */
 interface Cabin { root: Group; kind: number; seat: Mesh; back: Mesh; wheel: Mesh; skin: Mesh; panes: Mesh; /** turns around the hinge, and what is seen of the skin on it while it does */ door: Group; leaf: Mesh; /** the same on the right, in a mirror; null where nobody sits */ gate: Group | null; board: Board; used: boolean }
 /** The instruments: speed, gear, how high it turns and what is left of the turbo. Drawn again only when one of the numbers is another. */
-class Board {
+export class Board {
   private readonly c = Object.assign(document.createElement('canvas'), { width: 290, height: 100 }); private said = ''; readonly picture = new CanvasTexture(this.c);
   constructor() { this.picture.colorSpace = SRGBColorSpace; }
   tell(speed: number, gear: number, revs: number, turn: number) {

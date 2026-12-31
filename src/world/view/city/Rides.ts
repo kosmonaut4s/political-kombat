@@ -1,15 +1,17 @@
-import { Group, Mesh, type ShaderMaterial, SRGBColorSpace, TextureLoader } from 'three';
+import { type BufferGeometry, Group, Mesh, type ShaderMaterial, SRGBColorSpace, TextureLoader } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { assetUrl } from '@/services/assetUrl';
 import { NEON } from '../../city/format';
 import { toStill } from '../../city/places';
-import { type Adrift, type Driven, type HullRide, isHull, type Lent, type SkyRide } from '../../play/seat';
+import type { Held } from '../../play/cabin';
+import { type Adrift, type Driven, type HullRide, isHull, type Lent, type Lies, type SkyRide } from '../../play/seat';
 import { type Chunk, chunkOf, keyOf, type Solid } from '../../core/chunk';
 import { Fleet } from './Cars';
 import type { Offer } from './CarsTaken';
 import { lightLook, mat, matLook, paintLook, type Relief, spriteIndices, sprites, writing } from './CarsLook';
 import { toMemorial } from './CarsRoads';
+import { Helms } from './Helms';
 import { railLook, rails, wake, wakeLook } from './RidesLook';
 import { rides } from './RidesModel';
 import { BOAT, early, outline, put, RETURNS, RIDE, ROUND, services, type Spot, SPOTS, spots, TRAM, TRAMS } from './RidesPlan';
@@ -30,7 +32,7 @@ const RIDES: Readonly<Record<Spot['kind'], HullRide>> = { taxi: 'boat-taxi', pol
 /** All of them in the order of their numbers. */
 const NAMES = services().flatMap(({ kinds }) => kinds.map((k) => RIDES[k]));
 /** One that somebody drives or has left; `n` is its number in the timetable. */
-interface Loose extends Spot { n: number }
+interface Loose extends Spot { n: number; /** somebody is seen at its helm, and the player looks out through their eyes */ held?: Held | null; within?: boolean; /** where it has been put in this picture: the figure and the body have to agree on that */ lies?: Lies | null }
 /** Metres from which a boat hears somebody at the bank, from which one gets into a boat that lies there, and to the front of a tram. */
 export const CALLS = 32; const LIES = 15, FRONT = 6.5;
 /** What a player does with one. */
@@ -44,7 +46,7 @@ export class Rides implements Layer {
   private readonly near3: Fleet[] = []; private readonly far3: Fleet[] = []; private readonly lights: Fleet; private readonly mats: Fleet; private readonly wakes: Fleet; private readonly all: Fleet[];
   /** height of the water in every piece that is there */
   private readonly here = new Map<string, number | null>();
-  private readonly now: Spot[] = []; private readonly soon: Spot[] = []; private readonly one = new Float32Array(16);
+  private readonly now: Spot[] = []; private readonly soon: Spot[] = []; private readonly one = new Float32Array(24); private readonly helms: Helms; private readonly shapes: BufferGeometry[] = []; private clock = 0;
   private reach = 0; private close = 0; private gone = false;
   /** those within earshot, the nearest first; the same list in every picture */
   readonly near: Passing[] = [];
@@ -56,7 +58,7 @@ export class Rides implements Layer {
   constructor(s: Shared, private readonly relief: Relief) {
     const { d, root } = this;
     // they do not vanish at a place of silence, only their neon does
-    const still = { ...s, uniforms: { ...s.uniforms, uCalm: { value: 0 } } };
+    const still = { ...s, uniforms: { ...s.uniforms, uCalm: { value: 0 } } }; this.helms = new Helms(s, d); root.add(this.helms.root);
     this.paint = d.add(paintLook(still, writing(d))); this.rail = d.add(railLook(s, relief));
     this.lights = new Fleet(d, sprites(), d.add(lightLook(still)), SPOTS * 2, 6); this.mats = new Fleet(d, mat(), d.add(matLook(still, relief)), SPOTS, 2); this.wakes = new Fleet(d, wake(), d.add(wakeLook(s)), SPOTS, 2);
     this.track = new Mesh(d.add(rails(services()[0].line)), this.rail); this.track.frustumCulled = false; this.track.renderOrder = 2;
@@ -67,7 +69,7 @@ export class Rides implements Layer {
     const { d, root } = this, [list, body] = await Promise.all([rides(), new TextureLoader().loadAsync(assetUrl('assets/cars/rides.webp'))]);
     if (this.gone) { body.dispose(); for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
     d.add(body); body.colorSpace = SRGBColorSpace; body.anisotropy = Math.min(4, s.q.anisotropy); await s.gr.upload([body]); if (this.gone) { for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
-    this.paint.uniforms.uBody.value = body;
+    this.paint.uniforms.uBody.value = body; this.helms.dress(body); for (const { kind, near } of list) this.shapes[kind] = near;
     for (const { kind, near, far } of list) for (const [to, g] of [[this.near3, near], [this.far3, far]] as const) { const f = to[kind] = new Fleet(d, g, this.paint, SPOTS, 0); this.all.push(f); root.add(f.mesh); }
   }
   quality({ q }: Shared) {
@@ -123,7 +125,10 @@ export class Rides implements Layer {
     o.x = x; o.z = z; o.yaw = o.back = yaw; o.speed = Math.max(0, speed);
   }
   /** Where the own one is now. */
-  lead({ x, z, yaw, b }: Partial<Driven>) { const { own } = this; if (own && x !== undefined && z !== undefined) this.lie(own, x, z, yaw ?? own.yaw, b?.speed ?? 2); }
+  lead({ x, z, yaw, b, held, within }: Partial<Driven>): Lies | null {
+    const { own } = this; if (!own || x === undefined || z === undefined) return null;
+    this.lie(own, x, z, yaw ?? own.yaw, b?.speed ?? 2); own.held = held; own.within = within; return (own.lies = this.pose(own));
+  }
   /** A boat stays there or goes back to its timetable; a tram always goes on by itself. */
   leave(stay: boolean, time: number) {
     const { own } = this; if (!own) return; this.own = null; const kind = RIDES[own.kind], y = this.floor(own) ?? 0, at = stay || kind === 'tram' ? [own.x, y, own.z, kind === 'tram' ? time : own.yaw] : null, h: Adrift & { kind: HullRide } = { kind, n: own.n, at };
@@ -137,7 +142,7 @@ export class Rides implements Layer {
   /** One more, for somebody else who drives. */
   lend(kind: HullRide, n: number): Lent | null {
     if (NAMES[n] !== kind) return null; const o: Loose = { kind: KINDS[kind], n, x: 0, z: 1e6, yaw: 0, back: 0, bend: 0, speed: 0 }; this.lent.add(o);
-    return { kind, lead: (x, _y, z, _turn, _lean, b, heading) => this.lie(o, x, z, heading, b.speed), end: () => { this.lent.delete(o); } };
+    return { kind, get lies() { return o.lies; }, lead: (x, _y, z, _turn, _lean, b, heading, held) => { this.lie(o, x, z, heading, b.speed); o.held = held; o.lies = this.pose(o); }, end: () => { this.lent.delete(o); } };
   }
 
   /** Height of the rails or of the water below something; null where that piece of the city is not there. */
@@ -147,6 +152,14 @@ export class Rides implements Layer {
     const s = Math.sin(o.yaw) * 3, c = Math.cos(o.yaw) * 3, a = this.here.get(keyOf(chunkOf(o.x + s), chunkOf(o.z + c))), b = this.here.get(keyOf(chunkOf(o.x - s), chunkOf(o.z - c)));
     return a === undefined || b === undefined || a === null || b === null ? null : (a + b) / 2;
   }
+  /** Where the body of one is and how it lies: a boat moves with the waves, a tram with the street. */
+  private pose(o: Loose, time = this.clock): Lies | null {
+    const { x, z, yaw } = o, y = this.floor(o); if (y === null) return null;
+    if (o.kind === 'tram') return { x, y, z, yaw, pitch: this.end(o, y, yaw, 8), bank: 0 };
+    const t = time + o.n * 7; return { x, y: y - BOAT.draft + Math.sin(t * 1.1) * 0.035 + Math.sin(t * 1.9 + 1) * 0.02, z, yaw, pitch: Math.sin(t * 1.3 + 0.7) * 0.014 + Math.min(0.03, o.speed * 0.006), bank: Math.sin(t * 0.9) * 0.028 + Math.max(-0.05, Math.min(0.05, o.bend * o.speed * 0.3)) };
+  }
+  /** How a car of the tram leans, whose other end is so many metres away. */
+  private end(o: Spot, y: number, yaw: number, d: number) { const h = this.relief.at(o.x + Math.sin(yaw) * d, o.z + Math.cos(yaw) * d); return Math.atan2((h - y) * Math.sign(d), Math.abs(d)); }
   /** What of them is in the way of somebody there. */
   solids(time: number, x: number, z: number): readonly Solid[] {
     const out: Solid[] = [];
@@ -154,30 +167,32 @@ export class Rides implements Layer {
     return out;
   }
 
-  private put(kind: number, look: readonly [readonly number[], readonly number[]], x: number, y: number, z: number, yaw: number, pitch: number, bank: number, there: number, seed: number, calm: number, brake: number, far: number) {
+  private put(kind: number, look: readonly [readonly number[], readonly number[]], x: number, y: number, z: number, yaw: number, pitch: number, bank: number, there: number, seed: number, calm: number, brake: number, far: number, driver?: Loose) {
     const { one } = this, [paint, neon] = look, fleet = (far < this.close ? this.near3 : this.far3)[kind]; if (!fleet) return;
     one[0] = x; one[1] = y; one[2] = z; one[3] = yaw; one[4] = pitch; one[5] = bank; one[6] = there; one[7] = seed; one[11] = kind; one[15] = 2 + brake;
     for (let i = 0; i < 3; i++) { one[8 + i] = paint[i]; one[12 + i] = neon[i] * (1 - calm); }
+    // close enough one sees who drives, and what is around them
+    one[23] = 0; if (driver?.held && far < this.close && this.helms.put(driver.held, kind, this.shapes[kind], { x, y, z, yaw, pitch, bank }, one, driver.speed)) one[23] = driver.within ? 3 : 2;
     const close = far < NEAR; fleet.put(one, close); this.lights.put(one, close); if (kind === RIDE.front && close) this.mats.put(one, true);
   }
   update({ time, x, z, lens }: Frame) {
-    for (const f of this.all) f.count = f.near = 0; let heard = 0; const { near, one, relief } = this;
+    this.clock = time; this.helms.begin(); for (const f of this.all) f.count = f.near = 0; let heard = 0; const { near, one } = this;
     for (const o of this.own ? [this.own, ...this.others(time, this.now)] : this.others(time, this.now)) { const i = o.n;
       const far = Math.hypot(o.x - x, o.z - z); if (far > Math.max(this.reach, HEARD) + 12) continue;
       const y = this.floor(o); if (y === null) continue;
       if (far < HEARD && o !== this.own) { const p = (near[heard++] ??= { kind: o.kind, x: 0, y: 0, z: 0, speed: 0 }); p.kind = o.kind; p.x = o.x; p.y = y + 1; p.z = o.z; p.speed = o.speed; }
       const there = ease((this.reach - far) / (this.reach * 0.2)); if (there <= 0.01) continue;
       const calm = 1 - ease(Math.min(toStill(o.x, o.z) / 30, (toMemorial(o.x, o.z) - 20) / 60)), seed = (i * 0.381) % 1, look = LOOKS[o.kind];
+      const at = o.lies ?? this.pose(o, time); if (!at) continue;
       if (o.kind === 'tram') {
-        const end = (yaw: number, d: number) => { const h = relief.at(o.x + Math.sin(yaw) * d, o.z + Math.cos(yaw) * d); return Math.atan2((h - y) * Math.sign(d), Math.abs(d)); }, brake = o.speed < 0.6 ? 0.9 : 0;
-        this.put(RIDE.front, look, o.x, y, o.z, o.yaw, end(o.yaw, 8), 0, there, seed, calm, brake, far); this.put(RIDE.rear, look, o.x, y, o.z, o.back, end(o.back, -8), 0, there, seed, calm, brake, far); continue;
+        const brake = o.speed < 0.6 ? 0.9 : 0;
+        this.put(RIDE.front, look, at.x, at.y, at.z, at.yaw, at.pitch, 0, there, seed, calm, brake, far, o); this.put(RIDE.rear, look, o.x, y, o.z, o.back, this.end(o, y, o.back, -8), 0, there, seed, calm, brake, far, o); continue;
       }
-      const t = time + i * 7, up = Math.sin(t * 1.1) * 0.035 + Math.sin(t * 1.9 + 1) * 0.02;
-      this.put(RIDE[o.kind], look, o.x, y - BOAT.draft + up, o.z, o.yaw, Math.sin(t * 1.3 + 0.7) * 0.014 + Math.min(0.03, o.speed * 0.006), Math.sin(t * 0.9) * 0.028 + Math.max(-0.05, Math.min(0.05, o.bend * o.speed * 0.3)), there, seed, calm, 0, far);
+      this.put(RIDE[o.kind], look, at.x, at.y, at.z, at.yaw, at.pitch, at.bank, there, seed, calm, 0, far, o);
       one[1] = y; one[4] = o.bend; one[5] = o.speed; this.wakes.put(one, false);
     }
     near.length = heard; near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
-    for (const f of this.all) f.send(lens);
+    this.helms.end(); for (const f of this.all) f.send(lens);
   }
   dispose() { this.gone = true; this.root.removeFromParent(); this.d.dispose(); }
 }

@@ -9,6 +9,20 @@ interface W { __world: {
   view: { rides: { own: Loose | null; lent: Set<Loose>; away: Map<number, { at: number[] | null }>; others(time: number, out: Loose[]): Loose[] } };
 } }
 const state = (page: Page) => page.evaluate(() => { const { __world: w } = window as unknown as W, r = w.view.rides, some = (o: Loose) => ({ n: o.n, x: o.x, z: o.z }); return { seated: w.seated, inside: w.inside, me: { x: w.mover.x, y: w.mover.y, z: w.mover.z, v: Math.hypot(w.mover.vx, w.mover.vz) }, own: r.own && some(r.own), lent: [...r.lent].map(some), away: [...r.away].map(([n, h]) => ({ n, at: h.at })), all: r.others(w.day, []).map(some) }; });
+interface Bone { matrixWorld: { elements: number[] }; visible: boolean; parent: Bone; getObjectByName(name: string): Bone | undefined }
+interface Lies { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }
+interface Helm { __world: { walker: { view: { group: Bone } }; post: { held: { sat: { hip: { x: number; y: number; z: number } } } | null } | null; extras: { transport?: unknown; all?: Map<number, { stood: object | null; walker: { view: { group: Bone } } | null; post: Helm['__world']['post'] }> }[]; view: { rides: { own: { lies?: Lies } | null; lent: Set<{ lies?: Lies }>; helms: { all: { used: boolean; root: Bone }[] } } } } }
+/** Metres between the hips of whoever steers and their seat, the worst of some pictures; null as long as nobody is seen there. `mine`: the player, otherwise the one other player. */
+const offHelm = (page: Page, mine: boolean) => page.evaluate((mine) => new Promise<number | null>((yes) => {
+  const { __world: w } = window as unknown as Helm; let n = 0, worst = 0;
+  const look = () => {
+    const other = [...(w.extras.find((e) => e.transport)?.all?.values() ?? [])].find((o) => o.post?.held), body = mine ? w.walker.view.group : other?.walker?.view.group, hip = (mine ? w.post : other?.post)?.held?.sat.hip, bone = body?.getObjectByName('pelvis'), root = w.view.rides.helms.all.find((h) => h.used)?.root;
+    if (!hip || !bone || !body!.parent.visible || !root) { yes(null); return; }
+    const m = root.matrixWorld.elements, b = bone.matrixWorld.elements; worst = Math.max(worst, Math.hypot(...[0, 1, 2].map((i) => m[i] * hip.x + m[4 + i] * hip.y + m[8 + i] * hip.z + m[12 + i] - b[12 + i])));
+    if (++n < 6) requestAnimationFrame(look); else yes(worst);
+  }; requestAnimationFrame(look);
+}), mine);
+const steered = async (page: Page, mine: boolean) => { let off: number | null = null; await expect.poll(async () => (off = await offHelm(page, mine)), { timeout: 40_000 * SLOW }).not.toBeNull(); expect(off).toBeLessThan(0.05); };
 /** Two cities at once, drawn by the processor on GitHub: small pictures, and more time to load. */
 const SMALL = { width: 480, height: 270 }, live = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 * SLOW });
 const two = async (browser: Browser, page: Page) => {
@@ -29,11 +43,11 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
     await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.hail()?.kind ?? ''), { timeout: 60_000 * SLOW, intervals: [100] }).toMatch(/^boat/);
     await pic(page, '1-ufer'); await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).inside, { timeout: 20_000 * SLOW }).toBe(true); await pic(page, '2-an-bord', 900);
     const from = await state(page), n = from.own!.n;
-    await page.keyboard.down('KeyW'); await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(25); await pic(page, '3-fahrt'); await page.keyboard.up('KeyW');
+    await page.keyboard.down('KeyW'); await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(25); await steered(page, true); await pic(page, '3-fahrt'); await page.keyboard.up('KeyW');
     // on the other screen: once, driven by somebody, and where the driver is
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]);
     if (process.env.PICS) await other.evaluate(() => { const { __world: w } = window as unknown as W & { __world: { river: { shore(g: object, x: number, z: number, a: number, b: number): { x: number; z: number } | null } } }, [o] = w.view.rides.lent, at = w.river.shore(w.ground, o.x + 16, o.z - 8, 0, 25); if (at) w.jumpTo(at.x, at.z, 0); });
-    await live(other); await watch(other); await pic(other, '4-zuschauer');
+    await live(other); await watch(other); await steered(other, false); await pic(other, '4-zuschauer');
     const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
     expect(here.me.y).toBeCloseTo(-2.59, 0);
     // in the middle of the river nobody gets out
@@ -56,7 +70,7 @@ test('Berlin: a tram is boarded at its front, driven, and goes on by itself when
     const from = await state(page), n = from.own!.n; await page.keyboard.down('KeyW');
     await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 60_000 * SLOW }).toBeGreaterThan(25); await pic(page, '7-bahn');
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]);
-    await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.rides.lent; w.jumpTo(o.x + 14, o.z + 9, 0); }); await live(other); await watch(other); await pic(other, '8-bahn-zuschauer');
+    await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.rides.lent; w.jumpTo(o.x + 14, o.z + 9, 0); }); await live(other); await watch(other); await steered(page, true); await pic(other, '8-bahn-zuschauer');
     expect((await state(other)).all.filter((o) => o.n === n)).toHaveLength(1);
     expect(errors[0]).toEqual([]); await page.goto('about:blank');
     await expect.poll(async () => (await state(other)).away.find((h) => h.n === n)?.at?.length, { timeout: 20_000 * SLOW }).toBe(4);

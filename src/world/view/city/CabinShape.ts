@@ -3,27 +3,27 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CABINS, type Post } from '../../play/cabin';
 
-type Hue = readonly [number, number, number];
+export type Hue = readonly [number, number, number];
 /** Leather, plastic, metal, and lines of light: what is brighter than 1 glows. */
 const HIDE: readonly Hue[] = [[0.16, 0.12, 0.09], [0.13, 0.02, 0.035], [0.035, 0.04, 0.055], [0.05, 0.06, 0.08], [0.12, 0.075, 0.04], [0.03, 0.045, 0.075], [0.05, 0.07, 0.11], [0.3, 0.2, 0.12], [0.06, 0.06, 0.065], [0.1, 0.03, 0.09]];
-const TRIM: Hue = [0.03, 0.032, 0.04], SOFT: Hue = [0.052, 0.054, 0.066], METAL: Hue = [0.2, 0.2, 0.215], LINE: Hue = [0.15, 1.5, 2.2];
+export const TRIM: Hue = [0.03, 0.032, 0.04], SOFT: Hue = [0.052, 0.054, 0.066], METAL: Hue = [0.2, 0.2, 0.215], LINE: Hue = [0.15, 1.5, 2.2];
 
 const at = new Vector3(), way = new Quaternion(), size = new Vector3(1, 1, 1), M = new Matrix4(), E = new Euler();
 /** Gives a shape its colour, its turn in degrees and its place, and leaves out what two shapes do not have in common. */
-function put(g: BufferGeometry, hue: Hue, [x, y, z]: readonly [number, number, number], [a, b, c]: readonly [number, number, number] = [0, 0, 0]): BufferGeometry {
+export function put(g: BufferGeometry, hue: Hue, [x, y, z]: readonly [number, number, number], [a, b, c]: readonly [number, number, number] = [0, 0, 0]): BufferGeometry {
   const plain = g.index ? g.toNonIndexed() : g; if (plain !== g) g.dispose(); plain.deleteAttribute('uv'); plain.morphAttributes = {};
   plain.applyMatrix4(M.compose(at.set(x, y, z), way.setFromEuler(E.set((a * Math.PI) / 180, (b * Math.PI) / 180, (c * Math.PI) / 180)), size));
   const n = plain.attributes.position.count, colour = new Float32Array(n * 3); for (let i = 0; i < n; i++) colour.set(hue, i * 3);
   plain.setAttribute('color', new Float32BufferAttribute(colour, 3)); return plain;
 }
-const box = (w: number, h: number, l: number, r = 0.02) => new RoundedBoxGeometry(w, h, l, 2, Math.min(r, w / 2.01, h / 2.01, l / 2.01));
-const whole = (parts: BufferGeometry[]): BufferGeometry => { const g = mergeGeometries(parts); for (const p of parts) p.dispose(); return g; };
+export const box = (w: number, h: number, l: number, r = 0.02) => new RoundedBoxGeometry(w, h, l, 2, Math.min(r, w / 2.01, h / 2.01, l / 2.01));
+export const whole = (parts: BufferGeometry[]): BufferGeometry => { const g = mergeGeometries(parts); for (const p of parts) p.dispose(); return g; };
 
 /** Metres between the joint of the hips and what somebody sits on, and leans on. */
 const UNDER = 0.105, BEHIND = 0.125;
 /** A seat whose hips are at 0; the back stands upright and is leaned back by whoever places it. */
-const cushion = (hue: Hue): BufferGeometry[] => [put(box(0.5, 0.13, 0.5, 0.05), hue, [0, -UNDER - 0.065, 0.13], [-7, 0, 0]), ...[-1, 1].map((x) => put(box(0.09, 0.15, 0.46, 0.04), TRIM, [x * 0.235, -UNDER - 0.035, 0.12], [-7, 0, 0])), put(box(0.4, 0.14, 0.42, 0.03), TRIM, [0, -UNDER - 0.19, 0.1])];
-const rest = (hue: Hue, high = 0.56): BufferGeometry[] => [put(box(0.46, high, 0.11, 0.05), hue, [0, high / 2 - 0.08, -BEHIND - 0.055]), ...[-1, 1].map((x) => put(box(0.08, high * 0.78, 0.16, 0.04), TRIM, [x * 0.225, high / 2 - 0.1, -BEHIND - 0.03])),
+export const cushion = (hue: Hue): BufferGeometry[] => [put(box(0.5, 0.13, 0.5, 0.05), hue, [0, -UNDER - 0.065, 0.13], [-7, 0, 0]), ...[-1, 1].map((x) => put(box(0.09, 0.15, 0.46, 0.04), TRIM, [x * 0.235, -UNDER - 0.035, 0.12], [-7, 0, 0])), put(box(0.4, 0.14, 0.42, 0.03), TRIM, [0, -UNDER - 0.19, 0.1])];
+export const rest = (hue: Hue, high = 0.56): BufferGeometry[] => [put(box(0.46, high, 0.11, 0.05), hue, [0, high / 2 - 0.08, -BEHIND - 0.055]), ...[-1, 1].map((x) => put(box(0.08, high * 0.78, 0.16, 0.04), TRIM, [x * 0.225, high / 2 - 0.1, -BEHIND - 0.03])),
   put(box(0.25, 0.16, 0.09, 0.04), hue, [0, high + 0.06, -BEHIND - 0.06]), ...[-1, 1].map((x) => put(new CylinderGeometry(0.007, 0.007, 0.1, 6), METAL, [x * 0.06, high - 0.05, -BEHIND - 0.06])), put(box(0.3, 0.012, 0.012, 0.005), LINE, [0, high - 0.13, -BEHIND + 0.004])];
 /** How far a body goes to the side at a height and a place along it, and how far ahead at a height and a place across it: nothing of what is inside may stick out of the skin. */
 class Hull {
