@@ -35,6 +35,10 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   for (const bad of [{ kind: 'x' }, { kind: '__proto__', won: true }, { kind: 'constructor', won: true }, { kind: 'fight' }, { kind: 'fight', won: 1 }, { kind: ['fight'], won: true }, { kind: 'file', won: true, file: 'nope' }, { kind: 'file', won: false, file: 'tor' }, { kind: 'set', won: true, file: 'tor' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).moved, 30);
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'file', won: true, file: 'tor' })).error, 'again');
+  // the end of the story of the light: once for each player, however late they ask again
+  clock.t += MINUTE; for (const bad of [{ kind: 'tale', won: true }, { kind: 'tale', won: true, file: 'tor' }, { kind: 'tale', won: false, file: 'licht' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await a.do('/wallet/claim', { kind: 'tale', won: true, file: 'licht' })).moved, 60);
+  clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'tale', won: true, file: 'licht' })).error, 'again');
   for (let i = 0; i < FIGHTS.masked.day; i++) { clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200); }
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).error, 'day');
   // all kinds together

@@ -187,6 +187,8 @@ export class Cutscene {
 
   who(role: Role): Performer | undefined { return this.cast[role]; }
   get paused(): boolean { return this.halted; }
+  /** Seconds into the paragraph that is being told. They wait for the narrator like everything else. */
+  get seconds(): number { return this.timeline.t; }
   /** Everything stands still, the narrator too. */
   pause(on: boolean) { if (on === this.halted) return; this.halted = on; if (!this.done) this.talk.hush(on); }
   /** The device cannot keep up: what is out of focus is what nobody misses. */

@@ -5,6 +5,7 @@ import { Rng } from '@/utils/random';
 import { MEMORIAL, SURF } from '../../city/format';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { copies, EACH } from './PropsNear';
+import { uVeil } from './LifeField';
 import { GLOW_GLSL, type Shared } from './shared';
 
 /** Nothing of the air comes nearer to the memorial for the murdered Jews of Europe than this. */
@@ -60,7 +61,7 @@ export class AirMist {
 
   constructor(d: Disposer, { uniforms: { uTime, uGlow, uHaze } }: Shared, noise: Texture) {
     this.mesh = new Mesh(new InstancedBufferGeometry(), d.add(new ShaderMaterial({
-      uniforms: { uTime, uGlow, uHaze, uNoise: { value: noise } }, transparent: true, depthWrite: false, blending: NormalBlending, premultipliedAlpha: true,
+      uniforms: { uTime, uGlow, uVeil, uHaze, uNoise: { value: noise } }, transparent: true, depthWrite: false, blending: NormalBlending, premultipliedAlpha: true,
       vertexShader: /* glsl */`attribute vec4 aAt, aBy; uniform float uTime; varying vec2 vUv, vSize; varying vec3 vP; varying float vA, vSteam, vOwn;
         void main() {
           float r = aAt.w, own = aBy.z; vec3 at = aAt.xyz; vSteam = aBy.w; vOwn = own;

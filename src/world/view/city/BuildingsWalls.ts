@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { BLIND, type Extra, FRONT, LOOK, QUIET, type Uniforms } from './BuildingsShape';
+import { FINE } from './StreetsTexture';
 
 /**
  * WALLS: what the walls of the houses are made of, which colour they have and how the night lies on them.
@@ -56,14 +57,29 @@ export const WL_FRAG = /* glsl */`
 float wlPier( PkWall F, float h ) { return within( abs( F.in2.x ) - F.bay * 0.5, h, F.w.x ); }
 /** The same for the line between two storeys. */
 float wlFloor( PkWall F, float h ) { return within( min( F.in2.y, F.storey - F.in2.y ), h, F.w.y ); }
+#ifndef PLAIN
+uniform mediump sampler2DArray uFine;
+/** The light on a joint of the width wide every so many metres, with the edges of the stones on both sides of it: the one below catches the light, the one above lies in its own shadow. Nothing from afar. */
+float wlLip( float x, float every, float wide, float w ) { float s = ( fract( x / every + 0.5 ) - 0.5 ) * every, h = wide * 0.45; return ( 0.38 * within( s + wide * 0.5 + h, h, w ) - 0.3 * within( s - wide * 0.5 - h, h, w ) ) * ( 1.0 - smoothstep( 0.1, 0.4, w / wide * 0.25 ) ); }
+#endif
 /** What the wall is made of: gets the colour of the house and gives back that of the pixel, before the windows are cut into it. */
 vec3 wlWall( PkWall F, vec3 base ) {
-  int look = F.look; float y = F.at.y, u = F.at.x, px = F.px, near = F.near, seed = F.seed, ground = F.ground, storey = F.storey, bay = F.bay, top = F.top, eaves = F.eaves; vec2 w = F.w, in2 = F.in2; vec4 g = F.grain, far4 = F.coarse;
+  int look = F.look; vec2 at = F.at; float y = at.y, u = at.x, px = F.px, near = F.near, seed = F.seed, ground = F.ground, storey = F.storey, bay = F.bay, top = F.top, eaves = F.eaves; vec2 w = F.w, in2 = F.in2; vec4 g = F.grain, far4 = F.coarse;
   // of the house: which of its eight colours, how its front is divided, how long ago it was painted, how light it is; and how much the surface shines
   float pick = floor( vRnd.x * 7.999 ), plan = vRnd.y, age = vRnd.z, lum = dot( vTone, vec3( 0.3, 0.5, 0.2 ) ), gloss = 0.0;
   // clouds in the colour as wide as the house, grain, and on a wall that was not painted for long clouds as wide as a room; the state keeps its houses clean
   float cloud = 0.74 + 0.36 * far4.r + 0.16 * g.g + ( look == ${LOOK.state} ? 0.0 : ( g.r - 0.5 ) * 0.3 * age );
   bool low = y < ground, front = has( ${FRONT} ) && ! has( ${BLIND} ), loud = ! has( ${QUIET} );
+  #ifndef PLAIN
+  // From close by: rough render, concrete and bricks have the grain of the asphalt, stone that of granite; limestone and travertine lie in layers with pores in them.
+  float close = 1.0 - smoothstep( 0.005, 0.02, px ), rub = 0.0; vec4 fine4 = vec4( 0.5 ); vec2 slope = vec2( 0.0 ); bool rock = look == ${LOOK.stone} || look == ${LOOK.state} || look == ${LOOK.modern} && pick < 4.0;
+  if ( close > 0.0 && look != ${LOOK.glass} && look != ${LOOK.office} ) {
+    vec2 tile = rock ? vec2( pick == 3.0 || pick == 4.0 ? 1.7 : 0.55, 0.42 ) : vec2( look == ${LOOK.old} && plan < 0.4 ? 0.8 : 0.5 ); fine4 = textureGrad( uFine, vec3( at / tile, rock ? ${FINE.grit[0]}.0 : ${FINE.tar[0]}.0 ), pkDx / tile, pkDy / tile );
+    slope = ( fine4.rg - 0.5 ) * close; rub = ( fine4.b - ( rock ? 0.5 : 0.42 ) ) * close;
+    // what was laid by hand has no edge as straight as a ruler
+    y += ( g.g - 0.5 ) * 0.007 * close; u += ( g.r - 0.5 ) * 0.007 * close;
+  }
+  #endif
   if ( look == ${LOOK.old} ) {
     // its second colour: dark on a pale wall, the white of stucco on a strong one
     vec3 trim = lum > 0.21 ? base * 0.6 : mix( vec3( 0.27, 0.255, 0.22 ), base * 1.6, 0.35 );
@@ -74,6 +90,9 @@ vec3 wlWall( PkWall F, vec3 base ) {
       // the ground floor is cut in bands like blocks of stone, on every second house in the second colour; a dark plinth below it
       if ( fract( plan * 2.0 ) < 0.5 ) base = mix( base, trim, 0.8 );
       base *= ( 1.0 - 0.5 * joint( y, 0.46, 0.05, w.y ) ) * ( 1.0 - 0.3 * step( y, 0.55 ) );
+      #ifndef PLAIN
+      base *= 1.0 + wlLip( y, 0.46, 0.05, w.y );
+      #endif
     } else if ( front ) {
       // pilasters between the bays, a band at every floor, a frieze of long panels below the eaves
       float t = plan > 0.45 ? wlPier( F, 0.27 ) * step( y, eaves - 0.6 ) : 0.0;
@@ -91,6 +110,9 @@ vec3 wlWall( PkWall F, vec3 base ) {
     #endif
     base *= palace ? 0.9 + 0.2 * own : 0.82 + 0.36 * own;
     base *= 1.0 - 0.45 * max( joint( y, high, boss ? 0.07 : 0.025, w.y ), joint( x, high * 2.0, boss ? 0.06 : 0.02, w.x ) );
+    #ifndef PLAIN
+    base *= 1.0 + wlLip( y, high, boss ? 0.07 : 0.025, w.y ) - 0.6 * wlLip( x, high * 2.0, boss ? 0.06 : 0.02, w.x ); if ( boss ) { slope *= 2.2; rub *= 1.3; }
+    #endif
     if ( boss ) base *= 0.84;
     // flat pilasters as high as the house
     else if ( ! palace && ! low && front && plan > 0.5 ) base *= 1.0 + 0.2 * wlPier( F, 0.3 ) * step( y, eaves - 0.6 );
@@ -105,6 +127,9 @@ vec3 wlWall( PkWall F, vec3 base ) {
     base *= mix( vec3( 0.74, 0.68, 0.76 ), vec3( 1.2, 1.15, 1.06 ), g.r );
     // pale mortar between dark bricks, dark between the others
     base = mix( base, lum < 0.07 ? vec3( 0.24, 0.225, 0.2 ) : vec3( 0.13, 0.115, 0.105 ), 0.7 * max( joint( y, 0.077, 0.011, w.y ), joint( x, 0.25, 0.01, w.x ) ) );
+    #ifndef PLAIN
+    base *= 1.0 + 1.3 * wlLip( y, 0.077, 0.011, w.y ); // the mortar lies deeper than the bricks
+    #endif
     if ( low ) base *= 0.8;
     else if ( front && plan < 0.4 ) base = mix( base, lum > 0.15 ? vec3( 0.16, 0.08, 0.065 ) : vec3( 0.27, 0.24, 0.19 ), within( in2.y - 0.12, 0.12, w.y ) * step( y, top + 0.3 ) ); // bands of stone at the floors, of red bricks on yellow ones
     else if ( front && plan > 0.7 ) { vec2 q = abs( fract( vec2( u + y, u - y ) / 1.4 ) - 0.5 ) * 0.99; base *= 1.0 - 0.5 * within( min( q.x, q.y ), 0.045, px * 1.4 ); } // a net of dark glazed headers
@@ -150,6 +175,13 @@ vec3 wlWall( PkWall F, vec3 base ) {
     if ( pick > 1.5 && pick != 4.0 && pick != 6.0 ) { base *= ( 0.8 + 0.4 * joint( u, 0.2, 0.1, w.x ) ) * ( 1.0 - 0.4 * joint( y, 2.8, 0.05, w.y ) ); gloss = 0.5; }
     else base *= 1.0 - 0.4 * max( joint( y, 0.25, 0.02, w.y ), joint( u + mod( floor( y / 0.25 ), 2.0 ) * 0.25, 0.5, 0.02, w.x ) );
   } else gloss = 1.0;
+  #ifndef PLAIN
+  if ( close > 0.0 ) {
+    base *= ( 1.0 + ( rock ? 0.75 : 0.45 ) * rub ) * ( 1.0 + clamp( ( rock ? 0.9 : 1.2 ) * ( slope.y + 0.5 * slope.x ), -0.5, 0.5 ) );
+    // hairlines in render and concrete that is not new any more
+    if ( ( look == ${LOOK.old} || look == ${LOOK.slab} ) && age > 0.3 ) base *= 1.0 - 0.55 * close * within( ( g.a - 0.5 ) * 1.3, 0.0016 + 0.0016 * g.g, px ) * smoothstep( 0.45, 0.6, far4.r * 0.6 + g.r * 0.4 );
+  }
+  #endif
   // the light of the street does not reach far up, and bricks keep their red there
   base *= cloud * mix( vec3( 1.06, 1.0, 0.94 ), look == ${LOOK.brick} ? vec3( 0.9, 0.8, 0.82 ) : vec3( 0.62, 0.62, 0.74 ), smoothstep( 2.0, 26.0, y ) );
   // what is glazed or of metal shows the sky where the look glances along it, but not where the city is quiet
