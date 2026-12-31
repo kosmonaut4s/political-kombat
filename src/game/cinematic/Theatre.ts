@@ -127,7 +127,7 @@ export class Theatre {
   /** Lets somebody go for good. */
   release(p: Performer) { const i = this.cast.indexOf(p); if (i < 0) return; this.cast.splice(i, 1); this.booked.delete(p); this.away.delete(p); p.dispose(); }
   /** Is this place in the picture, or so close to its edge that it soon may be? */
-  seen(x: number, z: number, margin = 0.15): boolean { p0.set(x, 1, z).project(this.director.cam); return Math.abs(p0.x) < 1 + margin && Math.abs(p0.y) < 1.4 + margin && p0.z < 1; }
+  seen(x: number, z: number, margin = 0.15): boolean { p0.set(x, 1, z).project(this.director.cam); return Math.abs(p0.x) < 1 + margin && Math.abs(p0.y) < 1.4 + margin && p0.z > 0 && p0.z < 1; /* behind the lens it is above 1, or below 0 where the depth runs backwards */ }
 
   /** A sudden light, as from a stroke of lightning or a flash bulb. */
   flash(r: number, g: number, b: number) { this.post.flash.setRGB(r, g, b); }

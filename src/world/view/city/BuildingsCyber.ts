@@ -69,7 +69,7 @@ vec3 cyStone( PkWall F, float kind, float own, vec3 c, vec3 c2, vec3 base ) {
   } else if ( k == 2 ) {
     // the clockwork of the administration: wheels as large as two storeys that turn against each other
     float s = 6.4; vec2 n = floor( vec2( u, y ) / s ), p = ( fract( vec2( u, y ) / s ) - 0.5 ) * s; float way = mod( n.x + n.y, 2.0 ) * 2.0 - 1.0, r = length( p ), a = atan( p.y, p.x + 1e-4 ) + way * ( t * 0.22 + 0.13 );
-    float teeth = smoothstep( -0.25, 0.25, sin( a * 16.0 ) ), rim = within( r - 2.72 - 0.34 * teeth, 0.06, px ), hub = within( r - 0.7, 0.06, px ), spoke = within( ( abs( fract( a * 0.9549 ) - 0.5 ) - 0.5 ) * r * 1.047, 0.05, px ) * step( 0.7, r ) * step( r, 2.4 ), ring = within( r - 2.4, 0.04, px );
+    float teeth = smoothstep( -0.25, 0.25, sin( a * 16.0 ) ), edge = r - 2.72 - 0.34 * teeth, rim = within( edge, 0.06, max( px, fwidth( edge ) ) ), hub = within( r - 0.7, 0.06, px ), spoke = within( ( abs( fract( a * 0.9549 ) - 0.5 ) - 0.5 ) * r * 1.047, 0.05, px ) * step( 0.7, r ) * step( r, 2.4 ), ring = within( r - 2.4, 0.04, px );
     o = mix( c, c2, step( 0.0, way ) ) * ( ( rim + hub + ring + spoke * 0.8 ) * 1.5 + base * 2.4 * step( r, 2.9 ) * ( 0.6 + 0.4 * way * sin( t * 0.5 ) ) );
   } else if ( k == 3 ) {
     // an arch over every window and a line along its foot, lit one after the other
@@ -86,6 +86,24 @@ vec3 cyStone( PkWall F, float kind, float own, vec3 c, vec3 c2, vec3 base ) {
   }
   return o;
 }
+/** What one lamp of the band above a shop shows; v counts from its foot. */
+float cyLamp( int kind, float x, float v, float own, float t ) {
+  if ( kind == 0 ) return step( abs( v - 6.0 - 4.0 * sin( x * 0.16 - t * 1.6 ) ), 1.2 ); // a wave
+  if ( kind == 1 ) return step( fract( ( x - abs( v - 6.0 ) - floor( t * 14.0 ) ) / 12.0 ), 0.4 ); // arrows
+  if ( kind == 2 ) { // columns that dance: they slide from one height to the next, at one blow the whole street would twitch
+    float k = floor( t * 2.5 ), n = floor( x / 3.0 ); return step( v, 11.0 * mix( hash( vec3( n, k, own * 50.0 ) ), hash( vec3( n, k + 1.0, own * 50.0 ) ), smoothstep( 0.0, 1.0, t * 2.5 - k ) ) ) * step( 0.5, mod( x, 3.0 ) );
+  }
+  return step( 0.72, hash( vec3( floor( ( x - floor( t * 8.0 ) ) / 2.0 ), floor( v / 2.0 ), own * 40.0 ) ) ); // blocks that wander, lamp by lamp
+}
+/** The band for a pixel that is w lamps wide: the share of each lamp in it, and the mean of the picture where it covers many. Without this it sparkles along every street. */
+float cyBand( int kind, vec2 q, vec2 w, float own, float t ) {
+  vec2 k = clamp( w, 0.01, 1.0 ), a = floor( q - k * 0.5 ), b = floor( q + k * 0.5 ), f = clamp( ( q + k * 0.5 - b ) / k, 0.0, 1.0 ); float many = smoothstep( 0.9, 2.2, max( w.x, w.y ) ), mean = 0.28;
+  float m = many < 1.0 ? mix( mix( cyLamp( kind, a.x, a.y, own, t ), cyLamp( kind, b.x, a.y, own, t ), f.x ), mix( cyLamp( kind, a.x, b.y, own, t ), cyLamp( kind, b.x, b.y, own, t ), f.x ), f.y ) : 0.0;
+  if ( kind == 0 ) mean = within( q.y - 6.5 - 4.0 * sin( q.x * 0.16 - t * 1.6 ), 1.2, w.y + 0.64 * w.x );
+  else if ( kind == 1 ) mean = row( ( q.x - 0.5 - abs( q.y - 6.5 ) - floor( t * 14.0 ) ) / 12.0 + 0.3, 0.4, ( w.x + w.y ) / 12.0 );
+  else if ( kind == 2 ) mean = 0.67 * clamp( 1.0 - q.y / 11.0, 0.0, 1.0 );
+  return mix( m, mean, many );
+}
 /** The front of a shop: a gate of light around every window and a band of lamps above it. hole: how much of the pixel is glass. */
 vec3 cyShop( PkWall F, float hole, vec3 c, vec3 c2, vec3 base ) {
   float n = max( 1.0, floor( vWall.x / 5.2 + 0.5 ) ), k = vWall.x / n, id = floor( F.at.x / k ), own = hash( vec3( id, 5.0, F.seed ) ), t = uTime; vec2 p = vec2( F.at.x - ( id + 0.5 ) * k, F.at.y );
@@ -95,18 +113,14 @@ vec3 cyShop( PkWall F, float hole, vec3 c, vec3 c2, vec3 base ) {
   float gate = within( edge, 0.032, F.px ), spill = exp( - abs( edge ) * 5.0 );
   if ( kind == 0 ) o += a * ( gate * 2.4 + spill * base * 3.0 );
   else if ( kind == 1 ) o += ( gate * 2.2 + spill * base * 3.0 ) * mix( a, b, 0.5 + 0.5 * sin( way * 2.0 - t * 2.4 ) );
-  else if ( kind == 2 ) { float bulb = fract( way / 0.22 ), on = step( 0.5, fract( floor( way / 0.22 ) / 3.0 - floor( t * 4.0 ) / 3.0 + 0.1 ) ); o += vec3( 1.0, 0.72, 0.36 ) * ( within( edge, 0.05, F.px ) * mix( 0.5, 1.0 - smoothstep( 0.18, 0.4, abs( bulb - 0.5 ) ), F.near ) * ( 0.6 + 2.4 * on ) + spill * base * 2.4 ); }
+  else if ( kind == 2 ) { float bulb = fract( way / 0.22 ), on = mix( step( 0.5, fract( floor( way / 0.22 ) / 3.0 - floor( t * 4.0 ) / 3.0 + 0.1 ) ), 0.33, smoothstep( 0.2, 0.5, F.px ) ); o += vec3( 1.0, 0.72, 0.36 ) * ( within( edge, 0.05, F.px ) * mix( 0.5, 1.0 - smoothstep( 0.18, 0.4, abs( bulb - 0.5 ) ), F.near * ( 1.0 - smoothstep( 0.05, 0.15, F.px ) ) ) * ( 0.6 + 2.4 * on ) + spill * base * 2.4 ); }
   else o += a * ( gate * 2.4 + within( edge + 0.09, 0.016, F.px ) * 1.6 ) + b * within( edge - 0.08, 0.016, F.px ) * 1.8 + a * spill * base * 3.0;
   // a foot of light below the glass
   o += b * within( p.y - 0.1, 0.03, F.w.y ) * 1.5;
   // the band above the shops, 3.12 to 4.35, where no sign lies: lamps with a picture that moves
   if ( p.y > 3.2 && p.y < min( 4.2, F.ground ) ) {
-    vec2 q = vec2( F.at.x, p.y ) / 0.085, cell = floor( q ); float round1 = mix( 0.5, 1.0 - smoothstep( 0.28, 0.5, length( fract( q ) - 0.5 ) ), F.near ), x = cell.x, v = cell.y - 37.0, m;
-    if ( kind == 0 ) m = step( abs( v - 6.0 - 4.0 * sin( x * 0.16 - t * 1.6 ) ), 1.2 ); // a wave
-    else if ( kind == 1 ) m = step( fract( ( x - abs( v - 6.0 ) - floor( t * 14.0 ) ) / 12.0 ), 0.4 ); // arrows
-    else if ( kind == 2 ) m = step( v, 11.0 * hash( vec3( floor( x / 3.0 ), floor( t * 5.0 ), own * 50.0 ) ) ) * step( 0.5, mod( x, 3.0 ) ); // columns that dance
-    else m = step( 0.72, hash( vec3( floor( x / 2.0 ) - floor( t * 5.0 ), floor( v / 2.0 ), own * 40.0 ) ) ); // blocks that wander
-    o += mix( a, b, v / 12.0 ) * round1 * ( 0.05 + 1.1 * m );
+    vec2 q = vec2( F.at.x, p.y ) / 0.085, w = F.w / 0.085; float round1 = mix( 0.5, 1.0 - smoothstep( 0.28, 0.5, length( fract( q ) - 0.5 ) ), F.near * ( 1.0 - smoothstep( 0.3, 0.8, max( w.x, w.y ) ) ) ); q.y -= 37.0;
+    o += mix( a, b, floor( q.y ) / 12.0 ) * round1 * ( 0.05 + 1.1 * cyBand( kind, q, w, own, t ) );
   }
   return o * ( 1.0 - hole );
 }
