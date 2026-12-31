@@ -276,15 +276,14 @@ void ground() {
     // the kerb is a long stone of its own
     float kerb = cover( d.r + 0.3, f.r );
     #if LEVEL > 0
-    float mine = hash2( vec2( floor( stoneAt + 0.5 ), hue * 7.0 ) ).x, chip = 0.006 + 0.012 * mid.g * grit.a;
-    alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.75 + 0.4 * mine ) * mix( 0.6 + 0.4 * mid.a, 0.55 + 0.75 * grit.b, close ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.007, f.r ) ) * ( 1.0 - 0.8 * line( fract( stoneAt ) - 0.5, 0.006, pix ) ), kerb );
+    float mine = hash2( vec2( floor( stoneAt + 0.5 ), step( 0.5, hue ) ) ).x, chip = 0.006 + 0.012 * mid.g * grit.a;
+    alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.75 + 0.4 * mine ) * mix( 0.6 + 0.4 * mid.a, 0.45 + 1.05 * grit.b, close ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.007, f.r ) ) * ( 1.0 - 0.8 * line( fract( stoneAt ) - 0.5, 0.006, pix ) ), kerb );
     // its edges are worn round, and they glint
-    tip2 = mix( tip2, ( grit.rg - 0.5 ) * 0.16 * close + g * firm * ( smoothstep( -0.03 - chip, 0.0, d.r ) - 0.6 * ( 1.0 - smoothstep( -0.29, -0.27, d.r ) ) ) * 0.4, kerb );
-    rough = mix( rough, mix( 0.3, 0.46, close ), kerb ); // as smooth as the rest its grain would glitter in the light of the tube
+    tip2 = mix( tip2, ( grit.rg - 0.5 ) * 0.4 * close + g * firm * ( smoothstep( -0.03 - chip, 0.0, d.r ) - 0.6 * ( 1.0 - smoothstep( -0.29, -0.27, d.r ) ) ) * 0.4, kerb );
     #else
     alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.6 + 0.4 * mid.a ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.015, f.r ) ) * ( 1.0 - 0.7 * line( fract( along ) - 0.5, 0.012, pix ) ), kerb );
-    rough = mix( rough, 0.3, kerb );
     #endif
+    rough = mix( rough, 0.3, kerb );
     // a thin tube of light in a groove of the kerb, with a slow swell that runs along it
     float rim = d.r + 0.15, tube = q * firm; alb *= 1.0 - 0.75 * line( rim, 0.035, f.r ) * tube;
     emit += side * tube * ( line( rim, 0.011, f.r ) * ( 2.6 + 3.2 * comet( along + uTime * 9.0, 72.0 ) ) + exp( -abs( rim ) * 9.0 ) * 0.09 );
