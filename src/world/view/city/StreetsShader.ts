@@ -1,5 +1,5 @@
-import { LIFE_GLSL, WAKE_GLSL } from './LifeField';
-import { AdditiveBlending, Color, DoubleSide, type IUniform, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, ShaderMaterial } from 'three';
+import { LIFE_GLSL, uLife, WAKE_GLSL } from './LifeField';
+import { AdditiveBlending, Color, DoubleSide, type IUniform, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, ShaderMaterial, type Texture, Vector4 } from 'three';
 import { MEMORIAL, NEON, SURF } from '../../city/format';
 import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { TENT_GLSL } from './LandmarksTent';
@@ -388,11 +388,16 @@ export function wallMaterial(level: Level, u: Uniforms): MeshStandardMaterial | 
   return mat;
 }
 
-/** What is left where nothing is loaded: a dark plain behind everything else, as far away as a picture can show. */
+/** What is left where nothing is loaded: a dark plain behind everything else, as far away as a picture can show. From high above (`uUp`) it has the parks, the water and the squares of the plan of the city (`uPlan`, over `uArea`: x, z and how far), as dark as the places are. */
 export const plainMaterial = () => new ShaderMaterial({
-  uniforms: { fogColor: { value: new Color() }, fogDensity: { value: 0 } }, fog: true,
-  vertexShader: `varying float vFogDepth; void main() { ${PROJECT} vFogDepth = -mvPosition.z; gl_Position.z = gl_Position.w * 0.999999; }`,
-  fragmentShader: 'uniform vec3 fogColor; uniform float fogDensity; varying float vFogDepth; void main() { gl_FragColor = vec4( mix( fogColor * 0.7, fogColor, 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ) ), 1.0 ); }',
+  uniforms: { fogColor: { value: new Color() }, fogDensity: { value: 0 }, uLife, uUp: { value: 0 }, uPlan: { value: null as Texture | null }, uArea: { value: new Vector4(0, 0, 1, 1) } }, fog: true,
+  vertexShader: `varying float vFogDepth; varying vec2 vAt; void main() { vAt = ( modelMatrix * vec4( position, 1.0 ) ).xz; ${PROJECT} vFogDepth = -mvPosition.z; gl_Position.z = gl_Position.w * 0.999999; }`,
+  fragmentShader: `uniform vec3 fogColor; uniform float fogDensity, uUp; uniform sampler2D uPlan; uniform vec4 uArea; varying float vFogDepth; varying vec2 vAt; ${LIFE_GLSL}
+    void main() {
+      vec3 c = fogColor * 0.7;
+      if ( uUp > 0.0 ) { vec2 at = ( vAt - uArea.xy ) / uArea.zw, in_ = step( abs( at - 0.5 ), vec2( 0.5 ) ); vec3 own = texture2D( uPlan, vec2( at.x, 1.0 - at.y ) ).rgb; float park = smoothstep( 0.008, 0.015, own.g ) * ( 1.0 - smoothstep( 0.03, 0.06, own.b ) ); /* the meadows go on where the real ones end */ own = ( own * 0.5 + park * vec3( 0.017, 0.056, 0.026 ) ) * ( 0.3 + 0.7 * lifeAt( vAt ).r ); c = mix( c, mix( vec3( 0.003, 0.002, 0.008 ), own, in_.x * in_.y ), uUp ); }
+      gl_FragColor = vec4( mix( c, fogColor, 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ) ), 1.0 );
+    }`,
 });
 
 /** The border of the surveyed area: a wall of light that is only there for whoever comes close. */

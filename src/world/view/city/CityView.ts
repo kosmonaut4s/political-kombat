@@ -15,6 +15,7 @@ import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { Buildings } from './Buildings';
 import { Carpet } from './Carpet';
+import { aloft, CityLights } from './CityLights';
 import { Cars } from './Cars';
 import { Fireworks } from './Fireworks';
 import { Hochbahn } from './Hochbahn';
@@ -31,12 +32,12 @@ import { around, type Frame, GlowMap, type Layer, type Shared } from './shared';
 import { Show } from './Show';
 import { Signs } from './Signs';
 import { Sky } from './Sky';
-import { hazeOf } from './SkyDome';
+import { CLEARS, HAZE, hazeOf, THIN } from './SkyDome';
 import { Streets } from './Streets';
 
 /** Metres around the player in which everything is there; behind it only the plain blocks of the horizon. */
 const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 180, MEDIUM: 260, HIGH: 380, ULTRA: 520 };
-const HORIZON = 2600, SHADE = 34, HAZE = 0.0021;
+const HORIZON = 2600, SHADE = 34;
 /** Where the moon stands above what it looks at, and the two directions across its light, which are those of its shadow map. */
 const MOON = new Vector3(-46, 78, 40), ACROSS = new Vector3().crossVectors(new Vector3(0, 1, 0), MOON).normalize(), UPWARD = new Vector3().crossVectors(MOON, ACROSS).normalize();
 // Beyond its map the moon throws no shadow, and the edge of the map, 34 m from the player, walked over the walls as a hard line with every step: now the shadows thin out over the last metres before it.
@@ -81,7 +82,7 @@ export class CityView implements View {
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, around: around(), q: gr.quality, reflection: null };
     this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
+    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), new CityLights(this.shared, city, SIGHT), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 
@@ -98,7 +99,7 @@ export class CityView implements View {
     for (const l of this.layers) l.quality?.(shared);
   }
 
-  spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); }
+  spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); const { uPlan, uArea } = this.streets.plain.material.uniforms; uPlan.value = this.carpet.texture; uArea.value.set(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0); }
   stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
@@ -131,8 +132,9 @@ export class CityView implements View {
     // the air glows in another colour on every side of the city
     lens.getWorldDirection(this.ahead); hazeOf(this.ahead.x, this.ahead.z, this.fog.color);
     if (this.carpet) this.streets.plain.visible = this.sky.suburb.visible = !this.carpet.show(-this.ahead.y);
-    // from high above there would be nothing but haze: whoever looks straight down looks through less of it
-    this.fog.density = HAZE * Math.min(1, MathUtils.lerp(1, 130 / Math.max(1, lens.position.y - floor), MathUtils.smoothstep(-this.ahead.y, 0.6, 0.98)));
+    // from high above there would be nothing but haze: whoever looks straight down looks through less of it, and whoever flies has the lights of the whole city below them
+    const up = lens.position.y - floor; this.fog.density = HAZE * Math.min(MathUtils.lerp(1, 130 / Math.max(1, up), MathUtils.smoothstep(-this.ahead.y, 0.6, 0.98)), MathUtils.lerp(1, THIN, MathUtils.smoothstep(up, ...CLEARS)));
+    this.streets.plain.material.uniforms.uUp.value = this.carpet ? aloft(up) : 0;
     const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - Math.min(MathUtils.smoothstep(away, 20, 90), MathUtils.smoothstep(toStill(x, z), -10, 25));
     // the shadows follow by whole points of their map, across the light: with any other step every edge swims and patterns crawl over the ground while somebody walks
     const point = (2 * SHADE) / moon.shadow.mapSize.x, rest = (axis: Vector3) => { const v = x * axis.x + floor * axis.y + z * axis.z; return Math.round(v / point) * point - v; };

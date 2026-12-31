@@ -29,6 +29,8 @@ const call = async (page: Page, kind: string) => {
   }, kind);
   // with few pictures a second it has often flown on before the key is heard: then once more for the next one
   await expect(async () => {
+    // when it had flown on somebody who was standing there may have been spoken to instead
+    if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
     await expect.poll(below, { timeout: 20_000 * SLOW, intervals: [60] }).toMatch(/^(ready|sky-)/);
     if (!(await state(page)).seated) await page.keyboard.press('KeyE');
     await expect.poll(async () => (await state(page)).seated, { timeout: 2000 * SLOW }).toBe(kind);
@@ -46,7 +48,9 @@ for (const [kind, x, z, name] of [['sky-car', 700, 243, 'wagen'], ['sky-parcel',
     if (process.env.PICS) { await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; return o.y > 100 ? w.jumpTo(-258, 85, 0) : w.jumpTo(o.x - 24, o.z + 2, 0); }); await live(other); } await watch(other); await pic(other, `${name}-4-zuschauer`);
     const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.abs(seen.lent[0].y - here.me.y)).toBeLessThan(3); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
     // whoever flies a hover car or the airship is to be seen in it, by themselves and by others
-    if (kind !== 'sky-parcel') { expect(here.own!.driver).toBe(true); await expect.poll(async () => (await state(other)).lent[0]?.driver, { timeout: 10_000 * SLOW }).toBe(true); }
+    if (kind !== 'sky-parcel') expect(here.own!.driver).toBe(true);
+    // the airship is so high that nobody below sees who steers it
+    if (kind === 'sky-car') await expect.poll(async () => (await state(other)).lent[0]?.driver, { timeout: 10_000 * SLOW }).toBe(true);
     // out of it up there: the way down is a gentle one, and it is back in the sky
     await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated).toBeNull(); await pic(page, `${name}-5-schwebt`, 900);
     await expect.poll(async () => { const s = await state(page); return s.grounded && s.high < 3; }, { timeout: 30_000 * SLOW }).toBe(true); await expect.poll(async () => (await state(other)).lent.length, { timeout: 10_000 * SLOW }).toBe(0); expect((await state(other)).all).toEqual([]);

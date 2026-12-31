@@ -47,7 +47,7 @@ const EXTRA = [[-452, -215, -451, -190, -455, -140, -456, -90, -454, -65],
   // and the mouth of Rahel-Hirsch-Straße, the way along the forecourt of the Hauptbahnhof: in the survey just too long to belong to the crossing, so it is given in two halves
   [-723, -381.9, -713, -391.2], [-713, -391.2, -702.8, -400.5]];
 export const toMemorial = (x: number, z: number): number => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
-const closed = (x: number, z: number) => toMemorial(x, z) < KEEP + 4 || (x > GATE.x0 && x < GATE.x1 && z > GATE.z0 && z < GATE.z1);
+export const closed = (x: number, z: number) => toMemorial(x, z) < KEEP + 4 || (x > GATE.x0 && x < GATE.x1 && z > GATE.z0 && z < GATE.z1);
 
 /** Side streets whose trees and lamps leave no room for anything that flies. */
 const NARROW = /^(Vox|Eichhorn|Joseph-von-Eich|Sigismund|Matth|Varian|Hitzig)/;

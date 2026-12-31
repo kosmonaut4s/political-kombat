@@ -19,6 +19,8 @@ export function hazeOf(x: number, z: number, out: Color): Color {
 }
 
 /** The sky without clouds, which is also what the silhouettes far away fade into. On the horizon and below it is the haze itself. */
+/** How thick the haze is in the streets, how much of it is left high above them, and between which heights it gets thinner. */
+export const HAZE = 0.0021, THIN = 0.3, CLEARS = [45, 240] as const;
 export const SKY_GLSL = /* glsl */`
 vec3 cityGlow( vec3 d ) {
   vec2 w = d.xz / max( length( d.xz ), 0.05 );
@@ -32,7 +34,7 @@ vec3 skyAt( vec3 d ) {
 }
 /** What the air makes of a thing behind the border: its own colour, and how much of the thing is left. Close to the ground that is the haze of the streets, further up it is thinner and takes on the colour of the sky behind. */
 vec4 veil( vec3 to, float d, float y ) {
-  float thick = exp( - d * d * 4.41e-6 );
+  float air = d * ${HAZE} * mix( 1.0, ${THIN}, smoothstep( ${CLEARS[0]}.0, ${CLEARS[1]}.0, cameraPosition.y ) ), thick = exp( - air * air );
   return vec4( mix( hazeAt( to ), skyAt( to ), smoothstep( 300.0, 2600.0, d ) * 0.7 * smoothstep( 0.0, 60.0, y ) ), mix( thick, max( thick, exp( - d * 0.00085 ) ), smoothstep( 12.0, 110.0, y ) ) );
 }`;
 
