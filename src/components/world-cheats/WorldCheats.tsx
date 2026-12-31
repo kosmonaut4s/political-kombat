@@ -15,6 +15,7 @@ import { ARENAS } from '@/world/city/arenas';
 import { ROOFS } from '@/world/city/roofs';
 import { NEW_PLACES, type NewPlace } from '@/world/city/news';
 import { BOARDS } from '@/world/city/places';
+import { FEST_TEXTS, type Kind } from '@/world/guide/fests';
 
 const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter'], ['job', 'Auftraggeber']] as const;
 const TEMPO = [[1, '1×'], [3, '3×'], [10, '10×']] as const;
@@ -29,7 +30,7 @@ interface Props {
   /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void;
   /** to the board of a famous place, or to an arena */ onJump?(place: string): void;
   /** shows the whole change of a district */ onLife?(): void; /** and what one repair does */ onRepair?(): void;
-  /** the event of the city begins at once, only for the admin */ onFest?(): void;
+  /** the event of the city begins at once, only for the admin */ onFest?(kind: Kind): void;
   onCall?(fighter: string): void; onClear?(): void;
 }
 /** The sections of the open world in the admin panel. What is not given is not offered. */
@@ -62,7 +63,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
     </div>
     <CreditBox />
     {onLife && onRepair && <LifeBox onFilm={onLife} onRepair={onRepair} />}
-    {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg"><button type="button" data-testid="fest-start" onClick={onFest}>{t('Sparschwein jetzt loslassen')}</button></div></>}
+    {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg">{(['pig', 'files'] as const).map((k) => <button key={k} type="button" data-testid={`fest-${k}`} onClick={() => onFest(k)}>{t(FEST_TEXTS[k].start)}</button>)}</div></>}
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
     {/* Berlin opens with the end of the story. Whoever sets it back also gets the film of the arrival again, so that the whole way into the city can be tried once more. */}
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>

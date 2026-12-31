@@ -1,6 +1,7 @@
 import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
-import { ARROW, MAPPED, PIG } from './marks';
+import type { Kind } from '../guide/fests';
+import { ARROW, FEST_ICONS, MAPPED } from './marks';
 import { type Route, trace } from './route';
 import { atRim } from './sight';
 
@@ -15,7 +16,7 @@ export class MiniMap {
   private readonly c: Pen;
   private readonly signs = MAPPED.map((m) => ({ ...m, path: new Path2D(m.icon) }));
   private readonly arrow = new Path2D(ARROW);
-  private readonly pig = new Path2D(PIG);
+  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files) };
   private r = 0;
   private ratio = 0;
   private tile: Sheet | null = null;
@@ -32,7 +33,7 @@ export class MiniMap {
   }
 
   /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays, `robots` whoever helps, `goal` where one of them leads to, `fest` where something happens for everybody, and `way` the route somebody follows. */
-  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null, fest: { x: number; z: number } | null = null, way: { route: Route | null; at: number } | null = null) {
+  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null, fest: { x: number; z: number; kind: Kind } | null = null, way: { route: Route | null; at: number } | null = null) {
     if (this.ratio !== Math.min(devicePixelRatio, 3)) this.resize(this.r * 2);
     const { c, r, ratio } = this, rim = r - 11;
     if (time - this.last < EVERY || rim <= 0) return;
@@ -98,7 +99,7 @@ export class MiniMap {
     if (fest) {
       const dx = (fest.x - x) * zoom, dz = (fest.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach), s = (at.far ? 11 : 13) * big;
       c.fillStyle = '#2a1602'; c.lineWidth = 2; c.strokeStyle = '#ffb640'; disc(at.x, at.y, s + Math.sin(time / 160) * 1.2); c.fill(); c.stroke();
-      c.save(); c.translate(at.x, at.y); c.scale(s / 15, s / 15); c.translate(-12, -12.5); c.fillStyle = '#ffb640'; c.fill(this.pig, 'evenodd'); c.restore();
+      c.save(); c.translate(at.x, at.y); c.scale(s / 15, s / 15); c.translate(-12, -12.5); c.fillStyle = '#ffb640'; c.fill(this.fests[fest.kind], 'evenodd'); c.restore();
     }
     if (goal) {
       const dx = (goal.x - x) * zoom, dz = (goal.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach);

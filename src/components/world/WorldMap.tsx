@@ -15,7 +15,8 @@ import type { Atlas } from '@/world/plan/Atlas';
 import { face } from '@/world/plan/faces';
 import { LargeMap } from '@/world/plan/LargeMap';
 import { MapInput } from '@/world/plan/MapInput';
-import { ARROW, type Mark, MAPPED, PIG } from '@/world/plan/marks';
+import { FEST_TEXTS } from '@/world/guide/fests';
+import { ARROW, FEST_ICONS, type Mark, MAPPED } from '@/world/plan/marks';
 import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
 import { blocksOf, type Spot, spread } from '@/world/plan/spread';
 import type { Navi } from '@/world/view/Navi';
@@ -54,7 +55,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
   /** where the taxi goes, or the way: any point of the map */
   const [goal, setGoal] = useState<{ x: number; z: number; name: string } | null>(null), pin = useRef<HTMLDivElement>(null), aim = useRef<((x: number, z: number) => void) | null>(null), going = useRef(goal);
   /** what happens in the city at the moment */
-  const [fest] = useState(() => world.fest?.state?.place ?? null), feast = useRef<HTMLButtonElement>(null);
+  const [fest] = useState(() => { const s = world.fest?.state; return s ? { x: s.place.x, z: s.place.z, name: FEST_TEXTS[s.kind].name, icon: FEST_ICONS[s.kind] } : null; }), feast = useRef<HTMLButtonElement>(null);
   const go = () => { if (goal) fare?.onGo(goal.x, goal.z, goal.name); };
   useLayoutEffect(() => { going.current = goal ?? navi?.goal ?? null; aim.current = fare || navi ? (x, z) => { const a = atlas?.area; setAt(null); setLook(null); setGoal({ x: a ? Math.max(a.x0 + EDGE, Math.min(a.x1 - EDGE, x)) : x, z: a ? Math.max(a.z0 + EDGE, Math.min(a.z1 - EDGE, z)) : z, name: 'Dein Ziel' }); } : null; map.current?.onMove(); });
   /** the way to what has been chosen is shown before it is taken; and the one that is on */
@@ -150,7 +151,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
           {told.map((d) => { const { name, heart } = DISTRICTS.find((e) => e.id === d.id)!; return <button key={d.id} type="button" className="map-part" data-stage={d.stage} style={{ '--share': `${meanOf(d.levels) * 100}%` } as CSSProperties} aria-pressed={part === d.id} onClick={() => { setAt(null); setLook(null); setGoal(null); setPart(d.id); map.current?.fly(heart.x, heart.z, Math.max(1, map.current.now.zoom)); }}><b>{percent(meanOf(d.levels)).toLocaleString()} %</b><span>{t(name)}</span></button>; })}
           {mends.map((s) => <button key={s.id} type="button" className="map-mend" data-mend={s.id} aria-label={t(s.title)} title={t(s.title)} onClick={() => { setPart(null); point(s.x, s.z, s.title); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.500a5 5 0 0 1-6.700 5.900L7 19.700A2 2 0 1 1 4.300 17l7.300-7.300A5 5 0 0 1 17.500 3L14.600 6l.5 2.900 2.900.5z" /></svg></button>)}
         </div>}
-        {fest && !fare && <div className="map-places"><button ref={feast} type="button" className="map-fest" data-testid="map-fest" aria-label={t('Sparschwein-Jagd')} title={t('Sparschwein-Jagd')} onClick={() => { setPart(null); point(fest.x, fest.z, 'Sparschwein-Jagd'); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={PIG} /></svg></button></div>}
+        {fest && !fare && <div className="map-places"><button ref={feast} type="button" className="map-fest" data-testid="map-fest" aria-label={t(fest.name)} title={t(fest.name)} onClick={() => { setPart(null); point(fest.x, fest.z, fest.name); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={fest.icon} /></svg></button></div>}
         {onVisit && !fare && <div ref={news} className="map-places">
           {NEW_PLACES.map((p) => (
             <button key={p.id} type="button" className="map-place" data-new={p.id} aria-pressed={look === p} onClick={() => { setAt(null); setLook(p); setGoal({ x: p.x, z: p.z, name: p.title }); map.current?.fly(p.x, p.z, Math.max(CLOSE, map.current.now.zoom)); }}>

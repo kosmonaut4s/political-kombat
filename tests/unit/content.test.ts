@@ -130,8 +130,8 @@ describe('assets', () => {
     expect(files.filter(robotAsset).sort()).toEqual(['assets/robot/robot-n.webp', 'assets/robot/robot.glb', 'assets/robot/robot.webp']); expect(size(files.filter(robotAsset))).toBeLessThan(1.4);
     // the building sites on Alexanderplatz (0.19.0), fetched by whoever comes near one that is still there
     expect(files.filter(worksAsset).sort()).toEqual(['assets/works/works-n.webp', 'assets/works/works.glb', 'assets/works/works.webp']); expect(size(files.filter(worksAsset))).toBeLessThan(1.9);
-    // the golden piggy bank (0.19.0), a model without a picture, fetched by whoever is near when it runs
-    expect(files.filter(festAsset)).toEqual(['assets/fest/pig.glb']); expect(size(files.filter(festAsset))).toBeLessThan(1.9);
+    // the golden piggy bank and the rain of files (0.19.0), models without pictures, fetched by whoever is near when it happens
+    expect(files.filter(festAsset)).toEqual(['assets/fest/files.glb', 'assets/fest/pig.glb']); expect(size(files.filter(festAsset))).toBeLessThan(2.4);
     // the hover car with its inside (0.19.0), a model without a picture, fetched some seconds after the city is there
     expect(files.filter(skyAsset)).toEqual(['assets/sky/airship.glb', 'assets/sky/glider.glb']); expect(size(files.filter(skyAsset))).toBeLessThan(4.7);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA

@@ -1,7 +1,7 @@
 /**
- * What happens in the city for everybody at the same time: every few minutes a golden piggy bank breaks loose on one of the squares, runs around it, and coins
- * fly whenever somebody touches it. When it is full it bursts with luck and everybody who has helped is paid. When and where, and every step it takes, come
- * from the clock alone, so that all see the same without a word being sent; only who has touched it goes over the server.
+ * What happens in the city for everybody at the same time, every few minutes on one of the squares. Turn about a golden piggy bank breaks loose, runs around it, and coins
+ * fly whenever somebody touches it; or a huge briefcase bursts above it, and secret files rain down for everybody to catch. When there are enough everybody who has helped is paid. When
+ * and where, every step and every file come from the clock alone, so that all see the same without a word being sent; only who has touched it goes over the server.
  */
 
 /** Seconds from one to the next (eight of them in an hour of the city), how long before it begins it is announced, after how many of its own seconds it begins, how long it runs, and how long one still sees it afterwards. */
@@ -24,6 +24,19 @@ export const PLACES: readonly FestPlace[] = [
   { id: 'nollendorf', name: 'Nollendorfplatz', x: -1676, z: 2003, r: 36, way: [-1681, 2031, -1675.5, 2032.5, -1669.5, 2032, -1663.5, 2030, -1657.9, 2027, -1652.5, 2023.3, -1648.2, 2019, -1645.4, 2013.9, -1644.7, 2008.5, -1646.4, 2003.5, -1650.2, 1999.3, -1655.1, 1996.2, -1661, 1993.8, -1666.5, 1991.4, -1671.6, 1988, -1675.7, 1983.2, -1679.9, 1978.1, -1684.5, 1974.1, -1689.5, 1972.1, -1693.8, 1972.6, -1697.1, 1975.8, -1699.1, 1981.3, -1700, 1987.7, -1699.5, 1994, -1698.5, 2000, -1697, 2006, -1695, 2012, -1692.6, 2017.5, -1689.5, 2022.6, -1685.7, 2027.3] },
   { id: 'tiergarten', name: 'Tiergarten', x: -1300, z: 502, r: 50, way: [-1300.8, 547, -1295.1, 544.8, -1289.8, 542.1, -1285.1, 539.1, -1280.7, 535.5, -1276, 531, -1271.5, 526.5, -1267.2, 521.8, -1263.7, 517.1, -1260.5, 512.5, -1257.7, 507.2, -1255.5, 501.5, -1254.5, 495.5, -1255, 489.5, -1257, 484, -1260.3, 479.1, -1264.4, 474.8, -1269.5, 471.2, -1275, 468, -1280.5, 465.2, -1285.5, 463, -1291, 461, -1297, 459, -1302.9, 457.4, -1308.7, 456.8, -1314.5, 457.2, -1320.1, 459.2, -1324.5, 463.1, -1328, 468, -1330.8, 473.5, -1333, 479, -1334.5, 484.5, -1336, 490.5, -1337, 496.5, -1338, 502.5, -1338.5, 508.5, -1339, 514.5, -1338.8, 520.7, -1337.9, 526.6, -1336, 532, -1333, 537, -1328.8, 541.5, -1323.9, 545.1, -1318.5, 547.5, -1312.7, 548.6, -1306.8, 548.4] },
 ];
+export type Kind = 'pig' | 'files';
+export const kindOf = (n: number): Kind => (n % 2 ? 'files' : 'pig');
+/** What is said about each: its name on the map, how it is announced, what to do, that some are there already, and how it ends. */
+export const FEST_TEXTS: Record<Kind, { name: string; news: string; go: string; more: string; full: string; gone: string; bar: string; won: string; lost: string; start: string }> = {
+  pig: {
+    name: 'Sparschwein-Jagd', news: 'Ein goldenes Sparschwein ist ausgebrochen: {place}! Fangt es zusammen. Wer hilft, bekommt Credits.', go: 'Fang das Sparschwein!', more: 'Mach es voll!', full: 'Geschafft, voll!', gone: 'Ins Haushaltsloch gesprungen', bar: 'So voll ist es',
+    won: 'Voll! Das Sparschwein platzt vor Glück.', lost: 'Weg ist es. Das Sparschwein ist ins Haushaltsloch gesprungen, mit allem Geld. Nächstes Mal!', start: 'Sparschwein jetzt loslassen',
+  },
+  files: {
+    name: 'Aktensturm', news: 'Ein riesiger Aktenkoffer schwebt über der Stadt und platzt gleich: {place}! Fangt die Geheimakten zusammen. Wer hilft, bekommt Credits.', go: 'Fang die Geheimakten!', more: 'Weiter, noch mehr Akten!', full: 'Alles erledigt!', gone: 'Leider verjährt', bar: 'So viele Akten sind gefangen',
+    won: 'Erledigt! Alle Akten haben ihren Stempel.', lost: 'Leider verjährt. Die Akten sind im Archiv verschwunden, und niemand weiß, wo das Archiv ist. Nächstes Mal!', start: 'Aktensturm jetzt starten',
+  },
+};
 /** Four squares on, so that it is never near the last one. */
 export const placeOf = (n: number): FestPlace => PLACES[(((n * 4) % PLACES.length) + PLACES.length) % PLACES.length];
 
@@ -67,6 +80,20 @@ export function runAt({ n, place }: Pick<Fest, 'n' | 'place'>, t: number): { x: 
   // it does not always begin at the same corner
   const track = trackOf(place), u = Math.min(LASTS, Math.max(0, t)), s = made(u), from = (n * 0.37 % 1) * track.long, at = track.at(from + s), a = track.at(from + s - 0.8), b = track.at(from + s + 0.8);
   return { ...at, yaw: Math.atan2(b.x - a.x, b.z - a.z), speed: t < 0 || t > LASTS ? 0 : pace(u % TURN), made: s };
+}
+
+/** The rain of files: seconds from one to the next, how long it falls and how long it lies there; metres above the ground where the case hangs, and in which one is caught, on foot and on wheels. */
+export const SHEET = { every: 1.1, falls: 7.5, lies: 10, high: 30 } as const, CATCH = { foot: 2.2, wheels: 3.6 } as const;
+/** How many there are: the last one has just come down when it is over. */
+export const SHEETS = Math.floor((LASTS - SHEET.falls) / SHEET.every);
+const dice = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+/** Where file `i` is `t` seconds after it has begun: `x` and `z`, metres above the place where it comes down (`to`), how it is turned, and how much of its time on the ground is left. Null when it is not there. */
+export function sheetAt({ n, place }: Pick<Fest, 'n' | 'place'>, i: number, t: number): { x: number; y: number; z: number; to: { x: number; z: number }; turn: [number, number, number]; left: number } | null {
+  const age = t - i * SHEET.every; if (i < 0 || i >= SHEETS || age < 0 || age > SHEET.falls + SHEET.lies) return null;
+  // it lands on the round that the piggy bank runs, where nothing stands
+  const track = trackOf(place), own = n * 7 + i, s = dice(own, 1) * track.long, a = track.at(s), b = track.at(s + 0.5), off = dice(own, 2) - 0.5, len = Math.hypot(b.x - a.x, b.z - a.z) || 1, to = { x: a.x - ((b.z - a.z) / len) * off, z: a.z + ((b.x - a.x) / len) * off };
+  const u = Math.min(1, age / SHEET.falls), out = soft(u, 0, 0.7), air = 1 - soft(u, 0.86, 1), w = dice(own, 3) * 6.283 + age * 1.9, sway = 2.2 * air * soft(u, 0.1, 0.4);
+  return { x: place.x + (to.x - place.x) * out + Math.cos(w * 0.7) * sway, y: SHEET.high * (1 - u) + 0.06 + 0.5 * air * Math.sin(w * 1.4), z: place.z + (to.z - place.z) * out + Math.sin(w) * sway, to, turn: [Math.sin(w) * 0.85 * air, w * 0.35 * air + dice(own, 4) * 6.283, Math.cos(w * 1.1) * 0.7 * air], left: Math.min(1, (SHEET.falls + SHEET.lies - age) / SHEET.lies) };
 }
 
 /** How a show stands: how often it was touched, how often it has to be, and after how many seconds it was full. */

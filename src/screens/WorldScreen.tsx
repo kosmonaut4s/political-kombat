@@ -87,7 +87,7 @@ import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { EGGS } from '@/world/guide/eggs';
-import { PLACES as FESTS } from '@/world/guide/fests';
+import { FEST_TEXTS, type Kind, PLACES as FESTS } from '@/world/guide/fests';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
@@ -373,11 +373,11 @@ export function WorldScreen() {
         if (!test && s.view.shared) {
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
           s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n) => fellows?.fest(n);
-          fest.onSoon = ({ place, test: mine }) => { const { films: all, mark } = useScenes.getState(); if (all.includes('fest') && !mine) return; if (!mine) mark({ films: [...all, 'fest'] }); audio.play('uiConfirm'); setNote(tr('Ein goldenes Sparschwein ist ausgebrochen: {place}! Fangt es zusammen. Wer hilft, bekommt Credits.', { place: tr(place.name) })); };
-          fest.onEnd = ({ phase, mine, test: only }, paid) => {
-            if (phase === 'lost') { if (mine) setNote('Weg ist es. Das Sparschwein ist ins Haushaltsloch gesprungen, mit allem Geld. Nächstes Mal!'); return; }
+          fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : 'fest-files'; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
+          fest.onEnd = ({ phase, kind, mine, test: only }, paid) => {
+            if (phase === 'lost') { if (mine) setNote(FEST_TEXTS[kind].lost); return; }
             const at = fest.spot; if (at) s.view.celebrate?.(at.x, at.z); if (!mine) return; audio.play('combo'); if (only) { setNote('Voll! Das war nur die Vorschau, dafür gibt es keine Credits.'); return; }
-            const { n, why } = shareOut(paid); setNote(`${tr('Voll! Das Sparschwein platzt vor Glück.')} ${why ? tr(why) : tr('+{n} Credits', { n })}`);
+            const { n, why } = shareOut(paid); setNote(`${tr(FEST_TEXTS[kind].won)} ${why ? tr(why) : tr('+{n} Credits', { n })}`);
           };
         }
         const url = test ? null : cityUrl();
@@ -617,10 +617,10 @@ export function WorldScreen() {
     travel({ x: AWAKENING_SPOT.x - 9, z: AWAKENING_SPOT.z + 12 }, Math.PI * 0.8, () => { show(0); play({ ...AWAKENING, rule: show }, AWAKENING_SPOT, () => { show(3); setNote('Vorschau: So sieht der Platz aus, wenn alles geschafft ist. Zurück geht es unter Admin, Welt, Stadtaufbau.'); }, undefined, true); });
   };
   const leads = useCallback((x: number, z: number) => { const all = duties.flatMap((m) => goalOf(dutyOf(m), x, z) ?? []); return goalOf({ id: '', stops: all, inOrder: false } satisfies Duty, x, z); }, [duties]);
-  /** For the admin: the piggy bank runs at once on the next square, only here. */
-  const tryFest = () => {
+  /** For the admin: it begins at once on the next square, only here. */
+  const tryFest = (kind: Kind) => {
     if (!ready?.fest) return; useCheats.getState().set({ open: false }); const { x, z } = ready.mover, to = FESTS.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)), [sx, sz] = to.way;
-    travel({ x: sx, z: sz }, Math.atan2(to.x - sx, to.z - sz), () => ready.fest?.preview(to.id));
+    travel({ x: sx, z: sz }, Math.atan2(to.x - sx, to.z - sz), () => ready.fest?.preview(to.id, kind));
   };
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */

@@ -16,6 +16,7 @@ import { ARENAS as RINGS } from '@/world/city/arenas';
 import { ROOF_TEXT, ROOFS } from '@/world/city/roofs';
 import { NEWS } from '@/world/city/news';
 import { EMOTES, EXTRAS, TITLES } from '@/world/actor/wear';
+import { FEST_TEXTS } from '@/world/guide/fests';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
 import { BOARDS } from '@/world/city/places';
 import { FILES, HELP } from '@/world/guide/guide';
@@ -98,6 +99,7 @@ describe('English coverage of the game data', () => {
     check('wear', [...EMOTES.map((e) => e.name), ...Object.values(EXTRAS).map((e) => e.name), ...Object.values(TITLES)]);
     check('job', [...Object.values(JOBS).flatMap((j) => [j.name, j.say, j.done ?? j.say]), ...WISHES.flatMap((w) => [w.say, w.ask]), ...Object.values(RIDDLES), ...[5, 10, 40, 90].map(heat)]);
     check('roof', [ROOF_TEXT, ...ROOFS.flatMap((r) => [r.title, r.line])]);
+    check('fest', Object.values(FEST_TEXTS).flatMap((f) => Object.values(f)));
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
   });
   it('everything the interface says', () => {

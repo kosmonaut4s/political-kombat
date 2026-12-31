@@ -4,13 +4,14 @@ import { Disposer } from '@/game/arenas/kit';
 import type { SfxId } from '@/game/audio/sfx';
 import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
-import { AFTER, BEGINS, EVERY, type FestPlace, festAt, GAP, type Hunt, LASTS, PLACES, placeOf, REACH, runAt, Tally } from '../guide/fests';
+import { AFTER, BEGINS, EVERY, type FestPlace, festAt, GAP, type Hunt, type Kind, kindOf, LASTS, PLACES, placeOf, REACH, runAt, Tally } from '../guide/fests';
 import type { Hunted } from '../online/cityNet';
 import type { Extra } from '../WorldSession';
 import type { Shared } from './city/shared';
 import { uStill } from './city/shared';
 import { hill, Kit, ramp } from './EggKit';
 import { beam, dressPig, type Pig } from './FestLook';
+import { FileRain } from './FileRain';
 
 /** Metres up to which its beam is seen, up to which the pig itself is there, from which on the plain one is enough, and up to which it is heard. */
 const FAR = 1300, SEEN = 260, PLAIN = 45, HEARD = 38;
@@ -20,14 +21,14 @@ const COINS = 150, FEW = 11, MANY = 110, BIG = 1.35;
 const STRIDE = 2.05, FALL = 1.4, HOP = 0.6, DANCE = 6.4;
 
 /** What the player is told about it. `left`: seconds until it begins or is over; `mine`: how often they have touched it. */
-export interface FestState { phase: 'soon' | 'on' | 'won' | 'lost'; n: number; place: FestPlace; left: number; sum: number; goal: number; mine: number; /** only this player sees it: the admin has a look at it */ test: boolean }
+export interface FestState { phase: 'soon' | 'on' | 'won' | 'lost'; kind: Kind; n: number; place: FestPlace; left: number; sum: number; goal: number; mine: number; /** only this player sees it: the admin has a look at it */ test: boolean }
 interface Coin { x: number; y: number; z: number; vx: number; vy: number; vz: number; turn: number; spin: number; age: number; to: (() => { x: number; y: number; z: number } | null) | null }
 interface Show { n: number; kit: Kit; d: Disposer; root: Group; pig: Pig | null; coins: InstancedMesh | null; light: ReturnType<typeof beam>; halo: ReturnType<Kit['halo']>; hole: ReturnType<Kit['swirl']>; /** where it is going to land */ mark: ReturnType<Kit['clear']>; shade: Group; at: ReturnType<typeof runAt>; y: number; t: number; step: number }
 
-/** The golden piggy bank on its run. Where it is follows from the clock (guide/fests.ts); how often it was touched the server says, or whoever is alone counts for themselves. */
+/** What the city does for everybody: the golden piggy bank on its run, or the rain of files (FileRain.ts). Where it is follows from the clock (guide/fests.ts); how often it was touched the server says, or whoever is alone counts for themselves. */
 export class Fest implements Extra {
   private readonly root = new Group();
-  private show: Show | null = null;
+  private show: Show | null = null; private rain: { n: number; view: FileRain } | null = null;
   private hunt: Hunt | null = null;
   private tally: Tally | null = null;
   private mine = 0; private last = -Infinity; private kick = 0; private shift = 0; private told = ''; private spread = 0;
@@ -49,14 +50,14 @@ export class Fest implements Extra {
   get state(): FestState | null {
     const { n, place, t, phase } = this.now, { hunt } = this, won = hunt?.n === n ? hunt.won : null; if (!phase || (won !== null && t > won + AFTER)) return null;
     const is = won !== null ? 'won' : phase === 'after' ? 'lost' : phase;
-    return { phase: is, n, place, left: is === 'soon' ? -t : Math.max(0, LASTS - t), sum: hunt?.n === n ? hunt.sum : 0, goal: hunt?.n === n ? hunt.goal : 10, mine: this.mine, test: this.shift !== 0 };
+    return { phase: is, kind: kindOf(n), n, place, left: is === 'soon' ? -t : Math.max(0, LASTS - t), sum: hunt?.n === n ? hunt.sum : 0, goal: hunt?.n === n ? hunt.goal : 10, mine: this.mine, test: this.shift !== 0 };
   }
   /** Where it is right now, for the maps. */
-  get spot(): { x: number; z: number } | null { const s = this.state; if (!s) return null; if (s.phase === 'soon') return s.place; const { n, place, t } = this.now, at = runAt({ n, place }, this.hunt?.won ?? t); return { x: at.x, z: at.z }; }
+  get spot(): { x: number; z: number; kind: Kind } | null { const s = this.state; if (!s) return null; const { kind } = s; if (s.phase === 'soon' || kind === 'files') return { x: s.place.x, z: s.place.z, kind }; const { n, place, t } = this.now, at = runAt({ n, place }, this.hunt?.won ?? t); return { x: at.x, z: at.z, kind }; }
   /** For the admin: it begins at once on that square, for nobody else, and nobody is paid. */
-  preview(place: string) {
-    const i = PLACES.findIndex((p) => p.id === place), now = this.clock(); let n = Math.floor(now / EVERY); while (placeOf(n) !== PLACES[i]) n++;
-    this.end(); this.forget(); this.shift = n * EVERY + BEGINS - 7 - now;
+  preview(place: string, kind: Kind = 'pig') {
+    const i = PLACES.findIndex((p) => p.id === place), now = this.clock(); let n = Math.floor(now / EVERY); while (placeOf(n) !== PLACES[i] || kindOf(n) !== kind) n++;
+    this.end(); this.forget(); this.shift = n * EVERY + BEGINS - (kind === 'files' ? 12 : 7) - now;
   }
   /** What the server says after somebody has touched it. */
   hear(m: Hunted, self: number) {
@@ -66,10 +67,14 @@ export class Fest implements Extra {
     if (m.won !== undefined && m.by !== undefined) this.over(m.paid);
   }
 
-  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.ring('cheer', 1, 0.8); this.ring('heal', 1.5, 0.8); } this.onEnd?.(s, paid); }
+  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { this.rain.view.aim(this.winner?.() ?? this.me()); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
   /** Heard the less the further away it is. */
-  private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / HEARD) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
-  private struck(to: Coin['to']) { this.kick = 1; this.burst(FEW, to); this.ring('hitMetal', 1.7, 0.35); for (let i = 0; i < 4; i++) this.ring('tick', 1.5 + i * 0.28, 0.5, i * 0.07); }
+  private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at ?? this.rain?.view.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / (this.rain ? 2.5 * HEARD : HEARD)) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
+  private winner: Coin['to'] = null;
+  private struck(to: Coin['to'], file = -1) {
+    this.winner = to; if (this.rain) { if (to) this.rain.view.take(to, file); this.ring('tick', 1.4, 0.6); this.ring('heal', 2.1, 0.3, 0.12); return; }
+    this.kick = 1; this.burst(FEW, to); this.ring('hitMetal', 1.7, 0.35); for (let i = 0; i < 4; i++) this.ring('tick', 1.5 + i * 0.28, 0.5, i * 0.07);
+  }
   private burst(n: number, to: Coin['to'] = null) {
     const s = this.show; if (!s?.pig) return;
     for (let i = 0; i < n && this.fly.length < COINS; i++) { const a = Math.random() * 6.283, out = to ? 0.6 + Math.random() * 1.8 : 1 + Math.random() * 4.5; this.fly.push({ x: s.at.x, y: s.y + 2.2, z: s.at.z, vx: Math.cos(a) * out, vy: (to ? 4 : 6) + Math.random() * 5, vz: Math.sin(a) * out, turn: a, spin: 6 + Math.random() * 9, age: to ? -Math.random() * 0.15 : -Math.random() * 2.2, to }); }
@@ -82,12 +87,25 @@ export class Fest implements Extra {
     if (!state) { this.end(); if (this.shift) { this.shift = 0; this.forget(); } return; }
     const key = `${f.n} ${this.shift !== 0}`, away = Math.hypot(f.place.x - x, f.place.z - z);
     if (this.told !== key && state.phase !== 'won' && state.phase !== 'lost') { this.told = key; this.onSoon?.(state); }
+    if (kindOf(f.n) === 'files') { this.files(f, away, dt); return; }
     if (this.show?.n !== f.n) { this.end(); if (away > FAR) return; this.begin(f.n); } else if (away > FAR + 100) { this.end(); return; }
     const s = this.show!, won = this.hunt?.won ?? null, was = s.t; s.t = f.t; s.at = runAt(f, won ?? f.t); s.y = this.ground.height(s.at.x, s.at.z) ?? s.y;
     if (!s.pig && away < SEEN) this.dress(s);
     if (was < LASTS && f.t >= LASTS && won === null) { this.ring('noEnergy', 0.8, 0.8); this.over(); }
     if (was < 0 && f.t >= 0 && f.t < 1) { this.ring('land', 0.6, 1); this.ring('hitMetal', 0.7, 0.6); this.kick = 1; }
     this.touch(f.n, f.t, won, s); this.pose(dt, s, won); this.coins(dt, s);
+  }
+
+  private was = 0;
+  /** The rain of files over the square. */
+  private files({ n, place, t }: ReturnType<typeof festAt>, away: number, dt: number) {
+    if (this.rain?.n !== n) { this.end(); if (away > FAR) return; this.rain = { n, view: new FileRain(this.root, this.shared, this.ground, { n, place }) }; this.was = t; } else if (away > FAR + 100) { this.end(); return; }
+    const { view } = this.rain!, won = this.hunt?.won ?? null, { was } = this, me = this.me(); this.was = t; view.update(dt, t, won, LASTS, me, 1 - this.shared.uniforms.uCalm.value);
+    if (was < 0 && t >= 0 && t < 1) { this.ring('hitMetal', 0.6, 1); this.ring('land', 0.8, 0.9); this.ring('whoosh', 0.8, 1, 0.1); }
+    if (was < LASTS && t >= LASTS && won === null) { this.ring('noEnergy', 0.8, 0.8); this.over(); }
+    if (t < 0 || t > LASTS || won !== null || t - this.last < GAP) return;
+    const i = view.reach(me, me.wheels); if (i < 0) return;
+    this.last = t; this.struck(this.me, i); this.count(n, t);
   }
 
   private begin(n: number) {
@@ -104,13 +122,16 @@ export class Fest implements Extra {
       s.root.add(pig.root); const c = new InstancedMesh(pig.coin.shape, pig.coin.look, COINS); c.count = 0; c.frustumCulled = false; s.coins = s.d.add(c); s.root.add(c); s.pig = pig;
     }).catch((e: unknown) => console.warn('fest', e)).finally(() => { this.dressing = false; });
   }
-  private end() { const { show: s } = this; if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
+  private end() { const { show: s } = this; this.rain?.view.dispose(); this.rain = null; if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
   private forget() { this.hunt = this.tally = null; this.mine = 0; this.last = -Infinity; }
 
   private touch(n: number, t: number, won: number | null, s: Show) {
     if (t < 0 || t > LASTS || won !== null || t - this.last < GAP) return;
     const { x, y, z, wheels } = this.me(); if (Math.hypot(s.at.x - x, s.at.z - z) > (wheels ? REACH.wheels : REACH.foot) || Math.abs(y - s.y) > 2.6) return;
-    this.last = t; this.struck(this.me);
+    this.last = t; this.struck(this.me); this.count(n, t);
+  }
+  /** One more: the server counts, or whoever is alone. */
+  private count(n: number, t: number) {
     if (this.net() && !this.shift) { this.onTouch?.(n); return; }
     if (this.tally?.hunt.n !== n) this.tally = new Tally(n); if (!this.tally.hit(t)) return;
     this.hunt = { ...this.tally.hunt }; this.mine++; if (this.hunt.won !== null) this.over();

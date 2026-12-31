@@ -14,7 +14,7 @@ export interface Seen {
   films: readonly string[];
 }
 /** `fest`: no film, but what the piggy bank is about was said once */
-const FILMS = [...ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]), 'fest'];
+const FILMS = [...ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]), 'fest', 'fest-files'];
 const KEY = 'political-kombat/scenes/1';
 /** Only opponents there are, each of them once. */
 const rivals = (v: unknown): string[] => (Array.isArray(v) ? RIVALS.map((r) => r.id).filter((id) => v.includes(id)) : []);

@@ -7,7 +7,7 @@ import { CREDITS } from '@/store/wallet';
 import { readCity } from '@/world/city/City';
 import { placesIn, toStill } from '@/world/city/places';
 import { calm } from '@/world/fight/passerby';
-import { AFTER, BEGINS, BESIDE, EVERY, festAt, GAP, goalOf, LASTS, PLACES, placeOf, REACH, runAt, SOON, Tally } from '@/world/guide/fests';
+import { AFTER, BEGINS, BESIDE, CATCH, EVERY, festAt, GAP, goalOf, kindOf, LASTS, PLACES, placeOf, REACH, runAt, SHEET, sheetAt, SHEETS, SOON, Tally } from '@/world/guide/fests';
 import { readCity as read } from '@/world/online/cityNet';
 import { Haunts } from '@/world/view/city/Life';
 import { HOUR } from '@/world/WorldSession';
@@ -38,6 +38,22 @@ describe('the golden piggy bank', () => {
     // whoever runs at 5 metres a second catches up with it
     expect(far / LASTS).toBeGreaterThan(3); expect(far / LASTS).toBeLessThan(4.7);
   });
+  it.each(PLACES.map((p) => [p.id, p] as const))('%s: files sail down to where somebody can stand, and one that runs catches enough of them', (_, place) => {
+    const show = { n: 3, place };
+    for (let i = 0; i < SHEETS; i++) {
+      const at = (age: number) => sheetAt(show, i, i * SHEET.every + age), end = at(SHEET.falls + 0.01)!; expect(at(-0.01)).toBeNull(); expect(at(SHEET.falls + SHEET.lies + 0.01)).toBeNull(); expect(at(0.01)!.y).toBeGreaterThan(SHEET.high - 1);
+      expect(Math.hypot(end.x - end.to.x, end.z - end.to.z), 'lies where it was to come down').toBeLessThan(0.01); expect(end.y).toBeLessThan(0.1); expect(haunts.roll(end.x, end.z), `${place.id} ${i}`).not.toBeNull(); expect(toStill(end.x, end.z)).toBeGreaterThan(85);
+      let was = at(0)!; for (let age = 0.05; age < SHEET.falls + 1; age += 0.05) { const p = at(age)!; expect(Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z), `jumps at ${age}`).toBeLessThan(1); was = p; }
+    }
+    expect(sheetAt(show, SHEETS, LASTS - 0.01)).toBeNull(); expect(sheetAt(show, SHEETS - 1, LASTS)!.y).toBeLessThan(0.6);
+    // at 5 metres a second always to the next one that lies there
+    const has = new Set<number>(), me = { x: place.way[0], z: place.way[1] }, tally = new Tally(3); for (let t = 0; t < LASTS && tally.hunt.won === null; t += 0.05) {
+      let best = -1, least = Infinity, to = me; for (let i = 0; i < SHEETS; i++) { const s = has.has(i) ? null : sheetAt(show, i, t); if (!s || s.y > 2.5) continue; const d = Math.hypot(s.x - me.x, s.z - me.z); if (d < least) { least = d; best = i; to = s; } }
+      if (best >= 0 && least < CATCH.foot) { if (tally.hit(t)) has.add(best); } else if (best >= 0) { me.x += ((to.x - me.x) / least) * 0.25; me.z += ((to.z - me.z) / least) * 0.25; }
+    }
+    expect(tally.hunt.won, `${tally.hunt.sum} of ${tally.hunt.goal}`).not.toBeNull(); expect(tally.hunt.won!).toBeLessThan(110);
+  });
+  it('takes turns with the rain of files', () => { const n = Math.floor(T / EVERY); expect([0, 1, 2, 3].map((i) => kindOf(n + i)).filter((k) => k === 'pig')).toHaveLength(2); expect(kindOf(n)).not.toBe(kindOf(n + 1)); expect(new Set(Array.from({ length: PLACES.length }, (_, i) => placeOf(2 * i + 1))).size).toBe(PLACES.length); });
   it('lets whoever is alone fill it, but not twice at once and not when it is over', () => {
     const t = new Tally(7); expect(t.hit(-1)).toBe(false); expect(t.hit(1)).toBe(true); expect(t.hit(1 + GAP / 2)).toBe(false); expect(t.hit(LASTS + 1)).toBe(false);
     let at = 1; while (t.hunt.won === null) { at += GAP + 1e-6; expect(t.hit(at)).toBe(true); } expect(t.hunt).toEqual({ n: 7, sum: goalOf(1), goal: goalOf(1), won: at }); expect(t.hit(at + 9)).toBe(false); expect(REACH.wheels).toBeGreaterThan(REACH.foot);
