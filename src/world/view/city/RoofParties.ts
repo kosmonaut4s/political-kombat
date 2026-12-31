@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, type IUniform, PlaneGeometry, RingGeometry, ShaderMaterial, type Texture } from 'three';
+import { AdditiveBlending, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, type IUniform, PlaneGeometry, RingGeometry, ShaderMaterial } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { tr } from '@/i18n';
@@ -9,7 +9,7 @@ import { box, type Copies, copies, egg, fog, part, type Rgb, SOLID_FRAGMENT, SOL
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** Metres up to which the deck and its lights are drawn, and the beams above it, which show from far away where people dance; beams and fans of thin light; how fine the writing is. */
-const LEVELS: Readonly<Record<QualityId, { near: number; far: number; beams: number; fans: number; text: number }>> = { LOW: { near: 200, far: 500, beams: 4, fans: 0, text: 0.5 }, MEDIUM: { near: 280, far: 800, beams: 6, fans: 5, text: 0.75 }, HIGH: { near: 420, far: 1300, beams: 8, fans: 7, text: 1 }, ULTRA: { near: 560, far: 1600, beams: 8, fans: 9, text: 1 } };
+export const LEVELS: Readonly<Record<QualityId, { near: number; far: number; beams: number; fans: number; text: number }>> = { LOW: { near: 200, far: 500, beams: 4, fans: 0, text: 0.5 }, MEDIUM: { near: 280, far: 800, beams: 6, fans: 5, text: 0.75 }, HIGH: { near: 420, far: 1300, beams: 8, fans: 7, text: 1 }, ULTRA: { near: 560, far: 1600, beams: 8, fans: 9, text: 1 } };
 /** What something is made of; the shaders know the same numbers. Behind `LIGHT` it is only light. */
 const M = { plain: 0, deck: 1, tiles: 2, name: 3, wall: 4, glow: 5, ball: 6, bulb: 7, shelf: 8, door: 9, line: 10, speaker: 11 } as const, LIGHT = { beam: 1, pool: 2, glass: 3, fan: 4 } as const;
 const BLACK: Rgb = [0.02, 0.02, 0.028], STEEL: Rgb = [0.16, 0.17, 0.2], WHITE: Rgb = [1, 1, 1], WOOD: Rgb = [0.12, 0.055, 0.03];
@@ -31,13 +31,13 @@ function lid(): BufferGeometry {
   g.setIndex(OUTLINE.slice(2).flatMap((_, i) => [0, i + 2, i + 1])); return g;
 }
 /** Everything solid on the roof, in metres from the middle of the deck; +z looks to the street. */
-export function deckShape(fine: boolean): BufferGeometry {
+export function deckShape(fine: boolean, /** no rail on the side of the sign */ open = false): BufferGeometry {
   const parts: BufferGeometry[] = [part(lid(), WHITE, M.deck), part(new PlaneGeometry(7, 7).rotateX(-Math.PI / 2).translate(0, 0.02, 0), WHITE, M.tiles)], put = (g: BufferGeometry, c: Rgb, k: number, own = 0) => { parts.push(part(g, c, k, own)); };
   const at = (k: keyof typeof ON_DECK, c: Rgb, kind: number = M.plain) => { const [u, v, w, d, h] = ON_DECK[k]; put(box(w * 2, h, d * 2, u, h / 2, v), c, kind); return { u, v, w, d, h }; };
   OUTLINE.forEach(([u, v], i) => {
     const [a, b] = OUTLINE[(i + 1) % OUTLINE.length], x = (u + a) / 2, z = (v + b) / 2, l = Math.hypot(a - u, b - v), turn = Math.atan2(x, z);
     put(new PlaneGeometry(l, 0.65).rotateY(turn).translate(x, -0.325, z), STEEL, M.plain); put(new PlaneGeometry(l, 0.07).rotateY(turn).translate(x * 1.002, -0.05, z * 1.002), WHITE, M.glow, 1);
-    put(bar(u, DECK.rail, v, a, DECK.rail, b, 0.03), WHITE, M.glow, i % 2 ? 2 : 1); put(box(0.06, DECK.rail, 0.06, u, DECK.rail / 2, v), STEEL, M.plain);
+    if (!open || v !== b || v < 0) put(bar(u, DECK.rail, v, a, DECK.rail, b, 0.03), WHITE, M.glow, i % 2 ? 2 : 1); put(box(0.06, DECK.rail, 0.06, u, DECK.rail / 2, v), STEEL, M.plain);
   });
   // the desk with its decks and lamps, the wall of light, and towers of loudspeakers
   { const { u, v, w, d, h } = at('desk', BLACK); put(quad(w * 2 - 0.1, h - 0.16, u, h / 2, v + d + 0.01), WHITE, M.wall, 1); for (const s of [-0.75, 0.75]) put(new CylinderGeometry(0.17, 0.17, 0.03, 14).translate(s, h + 0.03, v), WHITE, M.glow, s < 0 ? 1 : 2); put(box(0.5, 0.05, 0.36, 0, h + 0.03, v), STEEL, M.plain); put(box(0.42, 0.26, 0.02, 0.35, h + 0.2, v + 0.2), BLACK, M.plain); }
@@ -70,14 +70,14 @@ export function footShape(): BufferGeometry {
   return whole(parts);
 }
 /** What is only light. The colour of a beam holds the place it comes from. */
-export function lightShape(beams: number, fans: number): BufferGeometry {
+export function lightShape(beams: number, fans: number, /** under a ceiling: the beams come down from it */ below = false): BufferGeometry {
   const parts: BufferGeometry[] = [], put = (g: BufferGeometry, c: Rgb, k: number, own = 0) => { parts.push(part(g, c, k, own)); };
-  for (let i = 0; i < beams; i++) { const a = (i * 0.5 + 0.25) * Math.PI, r = i < 4 ? MAST * Math.SQRT2 : 5; put(new CylinderGeometry(2.6, 0.1, 80, 14, 6, true).translate(0, 40, 0), i < 4 ? [Math.sin(a) * r, HIGH + 0.5, Math.cos(a) * r] : [i % 2 ? 3.2 : -3.2, HIGH, i < 6 ? -6.7 : 7.2], LIGHT.beam, i); }
+  for (let i = 0; i < beams; i++) { const a = (i * 0.5 + 0.25) * Math.PI; if (below) { const r = i < 4 ? 4.6 : 2.6, w = a + (i < 4 ? 0 : Math.PI / 4); put(new CylinderGeometry(0.8, 0.06, 6, 14, 4, true).translate(0, 3, 0).rotateX(Math.PI), [Math.sin(w) * r, 5.7, Math.cos(w) * r], LIGHT.beam, i); continue; } const r = i < 4 ? MAST * Math.SQRT2 : 5; put(new CylinderGeometry(2.6, 0.1, 80, 14, 6, true).translate(0, 40, 0), i < 4 ? [Math.sin(a) * r, HIGH + 0.5, Math.cos(a) * r] : [i % 2 ? 3.2 : -3.2, HIGH, i < 6 ? -6.7 : 7.2], LIGHT.beam, i); }
   for (let i = 0; i < fans; i++) put(new CylinderGeometry(0.035, 0.012, 13, 5, 1, true).translate(0, 6.5, 0).rotateX(Math.PI / 2), [0, 3.75, -6.5], LIGHT.fan, i - (fans - 1) / 2);
   put(new CircleGeometry(7, 28).rotateX(-Math.PI / 2).translate(0, 0.05, 0), WHITE, LIGHT.pool);
   // what falls beside the deck onto the roof, as far as every roof reaches
   put(new RingGeometry(DECK.half - 0.4, 10, 32).rotateX(-Math.PI / 2).translate(0, 0.03 - DECK.high, 0), WHITE, LIGHT.pool, 1);
-  OUTLINE.forEach(([u, v], i) => { const [a, b] = OUTLINE[(i + 1) % OUTLINE.length]; put(new PlaneGeometry(Math.hypot(a - u, b - v), DECK.rail - 0.05).rotateY(Math.atan2(u + a, v + b)).translate((u + a) / 2, DECK.rail / 2, (v + b) / 2), WHITE, LIGHT.glass); });
+  OUTLINE.forEach(([u, v], i) => { const [a, b] = OUTLINE[(i + 1) % OUTLINE.length]; if (!below || v !== b || v < 0) put(new PlaneGeometry(Math.hypot(a - u, b - v), DECK.rail - 0.05).rotateY(Math.atan2(u + a, v + b)).translate((u + a) / 2, DECK.rail / 2, (v + b) / 2), WHITE, LIGHT.glass); });
   return whole(parts);
 }
 
@@ -90,7 +90,7 @@ const SOLID = /* glsl */`${SOLID_FRAGMENT}
 uniform sampler2D tText; ${NEON_GLSL}
 float dice( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 /** the writing of this party: 0 its name, 1 what it says */
-vec3 text( vec2 uv, float side ) { return texture2D( tText, vec2( ( side + clamp( uv.x, 0.0, 1.0 ) ) * 0.5, 1.0 - ( vOwn.x + 1.0 - clamp( uv.y, 0.005, 0.995 ) ) / ${ROOFS.length}.0 ) ).rgb; }
+vec3 text( vec2 uv, float side ) { return texture2D( tText, vec2( ( side + clamp( uv.x, 0.0, 1.0 ) ) * 0.5, 1.0 - ( vOwn.x + 1.0 - clamp( uv.y, 0.005, 0.995 ) ) / ROWS ) ).rgb; }
 void main() {
   float k = floor( vWhat.x + 0.5 ), own = vWhat.y, t = uTime * ( 1.0 - uStill * 0.85 ), b = beat(); vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : - 1.0 ), A = neon( vOwn.z ), B = neon( vOwn.w ), c;
   vec3 near = ( A * 0.5 + B * 0.3 ) * ( 0.7 + 0.5 * b ) * exp( - length( vP.xz ) * 0.16 ) * ( 0.5 + 0.5 * clamp( 0.4 - 0.12 * dot( n.xz, normalize( vP.xz + 0.001 ) ), 0.0, 1.0 ) );
@@ -149,11 +149,21 @@ void main() {
   gl_FragColor = vec4( c * a * clear * ( 1.0 - uCalm ), 1.0 );
 }`;
 
+/** What a party is painted with. Each of `list` has a row of the writing, and says with the first number of `aBy` which one. */
+export function partyLooks(d: Disposer, given: Readonly<Record<string, IUniform>>, list: readonly Roof[], text: number): { solid: ShaderMaterial; light: ShaderMaterial } {
+  const sheet = canvasTexture(d, CELL[0] * 2 * text, CELL[1] * list.length * text, (c) => { c.scale(text, text); c.fillStyle = '#000'; c.fillRect(0, 0, CELL[0] * 2, CELL[1] * list.length); list.forEach((r, i) => { write(c, r, i); }); });
+  // the name glows in red, the letters themselves are green: no colour, but two pictures in one
+  sheet.colorSpace = ''; const uniforms = { ...given, uStill, tText: { value: sheet }, ...fog() };
+  return {
+    solid: d.add(new ShaderMaterial({ uniforms, defines: { ROWS: `${list.length}.0` }, fog: true, side: DoubleSide, vertexShader: `${SOLID_VERTEX}\nvoid main() { vec3 p = position, n = normal; if ( aWhat.y > 2.5 && aWhat.y < 3.5 && aWhat.x > 9.5 && aWhat.x < 10.5 ) p.y *= aBy.y; ${SOLID_PLACE}\n}`, fragmentShader: SOLID })),
+    light: d.add(new ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: true, vertexShader: LIGHT_VERTEX, fragmentShader: LIGHT_FRAGMENT })),
+  };
+}
+
 /** The parties on the roofs: the deck with everything on it, its lift in the street, and beams that are seen from far away. Who dances there is up to People. */
 export class RoofParties implements Layer {
   private readonly root = new Group();
   private readonly ground = new Ground();
-  private readonly text: IUniform<Texture | null> = { value: null };
   private d: Disposer | null = null;
   private deck: Copies | null = null; private foot: Copies | null = null; private light: Copies | null = null;
   /** which of them were there in the last picture */
@@ -177,16 +187,12 @@ export class RoofParties implements Layer {
     light!.show(counts[0]); deck!.show(counts[1]); foot!.show(counts[2]);
   }
 
-  private drop() { this.d?.dispose(); this.d = null; this.deck = this.foot = this.light = null; this.text.value = null; this.seen = ''; this.root.clear(); }
+  private drop() { this.d?.dispose(); this.d = null; this.deck = this.foot = this.light = null; this.seen = ''; this.root.clear(); }
   private build() {
-    const d = (this.d = new Disposer()), { q, uniforms: { uTime, uGlow, uHaze, uCalm } } = this.s, { beams, fans, text } = LEVELS[q.id], uniforms = { uTime, uGlow, uHaze, uCalm, uStill, tText: this.text, ...fog() };
-    this.text.value = canvasTexture(d, CELL[0] * 2 * text, CELL[1] * ROOFS.length * text, (c) => { c.scale(text, text); c.fillStyle = '#000'; c.fillRect(0, 0, CELL[0] * 2, CELL[1] * ROOFS.length); ROOFS.forEach((r, i) => { write(c, r, i); }); });
-    // the name glows in red, the letters themselves are green: no colour, but two pictures in one
-    this.text.value.colorSpace = '';
-    const solid = d.add(new ShaderMaterial({ uniforms, fog: true, side: DoubleSide, vertexShader: `${SOLID_VERTEX}\nvoid main() { vec3 p = position, n = normal; if ( aWhat.y > 2.5 && aWhat.y < 3.5 && aWhat.x > 9.5 && aWhat.x < 10.5 ) p.y *= aBy.y; ${SOLID_PLACE}\n}`, fragmentShader: SOLID }));
+    const d = (this.d = new Disposer()), { q, uniforms: { uTime, uGlow, uHaze, uCalm } } = this.s, { beams, fans, text } = LEVELS[q.id], { solid, light } = partyLooks(d, { uTime, uGlow, uHaze, uCalm }, ROOFS, text);
     const put = (shape: BufferGeometry, m: ShaderMaterial) => { const c = copies(d.add(shape), m, ROOFS.length); d.add(c.mesh.geometry); this.root.add(c.mesh); return c; };
     this.deck = put(deckShape(q.id !== 'LOW'), solid); this.foot = put(footShape(), solid);
-    this.light = put(lightShape(beams, fans), d.add(new ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: true, vertexShader: LIGHT_VERTEX, fragmentShader: LIGHT_FRAGMENT }))); this.light.mesh.renderOrder = 13;
+    this.light = put(lightShape(beams, fans), light); this.light.mesh.renderOrder = 13;
   }
   dispose() { this.drop(); this.root.removeFromParent(); }
 }
