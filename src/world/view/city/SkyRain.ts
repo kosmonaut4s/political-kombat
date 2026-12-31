@@ -1,4 +1,4 @@
-import { AdditiveBlending, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { Rng } from '@/utils/random';
@@ -11,10 +11,10 @@ const MOST = { drops: 1700, rings: 330 };
 /** A light rain. The drops and splashes belong to places in the world: whoever walks passes them, and what is left behind comes back in front. */
 export class SkyRain {
   readonly meshes: Mesh[];
-  private readonly uAt = { value: new Vector3() };
+  private readonly uAt = { value: new Vector3() }; /** into the space of the airship: it does not rain in its lounge */ private readonly uDry = { value: new Matrix4() };
 
   constructor(d: Disposer, { uniforms: { uTime, uGlow } }: Shared) {
-    const rng = new Rng(8), quad = d.add(new PlaneGeometry(2, 2)), uniforms = { uTime, uGlow, uAt: this.uAt };
+    const rng = new Rng(8), quad = d.add(new PlaneGeometry(2, 2)), uniforms = { uTime, uGlow, uAt: this.uAt, uDry: this.uDry };
     const make = (n: number, vertexShader: string, fragmentShader: string) => {
       const g = d.add(new InstancedBufferGeometry());
       g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('aSeed', new InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => rng.next()), 4));
@@ -24,16 +24,17 @@ export class SkyRain {
     };
     this.meshes = [
       make(MOST.drops, /* glsl */`${GLOW_GLSL}
-        attribute vec4 aSeed; varying vec2 vUv; varying vec3 vC; uniform float uTime; uniform vec3 uAt;
+        attribute vec4 aSeed; varying vec2 vUv; varying vec3 vC; uniform float uTime; uniform vec3 uAt; uniform mat4 uDry;
         const vec3 BOX = vec3( ${BOX.map((v) => v.toFixed(1)).join(', ')} );
         void main() {
           vUv = position.xy;
           vec3 v = vec3( 0.9, -9.5, 0.5 ) * ( 0.85 + 0.4 * aSeed.w ), eye = cameraPosition + vec3( 0.0, uAt.y, 0.0 ), p = mod( aSeed.xyz * BOX + v * uTime - eye, BOX ) - BOX * 0.5;
           vec3 e = abs( p / BOX ) * 2.0, light = min( glowAt( p.xz + eye.xz ), vec3( 1.5 ) );
+          vec3 room = abs( ( uDry * vec4( cameraPosition + p, 1.0 ) ).xyz - vec3( 0.0, 2.6, 7.5 ) ) - vec3( 2.85, 1.7, 12.3 );
           vec3 mv = mat3( viewMatrix ) * p, vv = normalize( mat3( viewMatrix ) * v ), side = normalize( cross( vv, mv ) );
           // never thinner than a pixel, or it would flicker; what is wider than it should be is weaker for it
           float far = length( mv ), thin = 0.0035, wide = max( thin, far * 0.0011 );
-          vC = ( vec3( 0.15, 0.18, 0.32 ) + light * 1.25 ) * ( thin / wide ) * smoothstep( 0.8, 3.0, far ) * ( 1.0 - smoothstep( 0.7, 1.0, max( e.x, max( e.y, e.z ) ) ) );
+          vC = ( vec3( 0.15, 0.18, 0.32 ) + light * 1.25 ) * ( thin / wide ) * smoothstep( 0.8, 3.0, far ) * ( 1.0 - smoothstep( 0.7, 1.0, max( e.x, max( e.y, e.z ) ) ) ) * step( 0.0, max( room.x, max( room.y, room.z ) ) );
           gl_Position = projectionMatrix * vec4( mv + vv * position.y * ( 0.09 + 0.12 * aSeed.w ) + side * position.x * wide, 1.0 );
         }`, 'varying vec2 vUv; varying vec3 vC; void main() { gl_FragColor = vec4( vC * ( 1.0 - abs( vUv.x ) ) * ( 1.0 - vUv.y * vUv.y ), 1.0 ); }'),
       make(MOST.rings, /* glsl */`${GLOW_GLSL}
@@ -49,5 +50,5 @@ export class SkyRain {
     ];
   }
   quality(q: QualityProfile) { for (const [i, n] of [MOST.drops, MOST.rings].entries()) (this.meshes[i].geometry as InstancedBufferGeometry).instanceCount = Math.round(n * Math.min(1, q.particles * q.particles * 1.4)); }
-  update({ x, z, floor }: Frame) { this.uAt.value.set(x, floor, z); }
+  update({ x, z, floor }: Frame, ship: Matrix4) { this.uAt.value.set(x, floor, z); this.uDry.value.copy(ship).invert(); }
 }

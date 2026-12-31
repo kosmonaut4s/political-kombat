@@ -2,7 +2,7 @@ import { tr } from '@/i18n';
 import { Rng } from '@/utils/random';
 import { CHANCELLERY, CITY_START, GATE, REICHSTAG, SIGNAL_TOWER } from '../city/places';
 import { STALLS } from '../city/stalls';
-import type { Chunk } from '../core/chunk';
+import type { Chunk, Solid } from '../core/chunk';
 import { type BlowClip, BLOWS } from './blows';
 import { CAST, type Clip, MOVES } from './cast';
 import { BEATEN, BUMPED, FURIOUS, REMARKS } from './remarks';
@@ -129,6 +129,8 @@ export class Crowd {
 
   add(c: Chunk): void { this.routes.add(c); }
   remove(key: string): void { this.routes.remove(key); }
+  /** What stands in their way for a while, see `block` in routes.ts. */
+  block(all: readonly (readonly Solid[])[]): void { this.routes.block(all); }
 
   /** x and z: the player; `eye`: the camera, nobody walks through it */
   update(dt: number, x: number, z: number, eye: { x: number; y: number; z: number }): void {
@@ -428,6 +430,8 @@ export class Crowd {
     if (d > LEAVE) { this.forget(b); return; }
     // whoever has not made it is not there any more
     const off = this.stage && this.since > OUT && this.onStage(b.x, b.z); if (off && b.role !== 'far') b.gone = true;
+    // a building site has been put where they stand
+    if (think && !b.gone && b.role !== 'brawl' && b.role !== 'down' && routes.read('wall', b.x, b.z) < -0.1) { b.gone = true; this.free(b); }
     // who would be cut open by the camera is not there for a moment
     const cut = low && Math.hypot(b.x - eye.x, b.z - eye.z) < 0.55, goal = b.gone || cut || off ? 0 : 1;
     // by the goal and not by `goal > b.there`: with that somebody who was wholly there lost a little in every second step, and dots of the street showed through them

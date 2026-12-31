@@ -84,3 +84,23 @@ test('Berlin: somebody gets in beside whoever has a hover car, flies along and i
     boris(); expect(errors).toEqual([]);
   } finally { await kit.close(); }
 });
+test('Berlin: the light of an airship that somebody flies takes the player up to a free seat in its lounge, and lets them down again', async ({ page }) => {
+  test.setTimeout(90_000 * SLOW);
+  const kit = await serve();
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(303, 286), clara = await (await kit.join('Clara')).enter(303, 286);
+    const seats = () => { const m = boris.heard.filter((m) => m.t === 'with').at(-1) as { seats?: number[] } | undefined; return m?.seats ?? []; }, id = (boris.heard.find((m) => m.t === 'city') as unknown as { you: number }).you;
+    await page.goto('./?debug#/berlin'); await live(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(297, 286, 1.6));
+    const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(303, 286)!), up = y + 55; boris.say({ t: 'at', at: [303, y, 286, 0, 0, 1] }); boris.say({ t: 'hull', take: [5, 0] });
+    const tells = setInterval(() => { boris.say({ t: 'at', at: [303, up, 286, 0, 0, 0, 25] }); clara.say({ t: 'at', at: [303, up, 286, 0, 0, 1] }); }, 100);
+    try {
+      await expect.poll(() => { if (!seats().length) clara.say({ t: 'with', of: id }); return seats(); }, { timeout: 20_000 * SLOW }).toEqual([0]);
+      const me = () => page.evaluate(() => { const { __world: w } = window as unknown as Ride & { __world: { mate: { host: { seat: number } } | null; camera: { perspective: string } } }, [o] = w.view.sky.taken.lent as unknown as { held?: object; beam?: object }[]; return { along: w.along, sits: !!w.mate?.host.sits, seat: w.mate?.host.seat, view: w.camera.perspective, y: w.mover.y, grounded: w.mover.grounded, driver: !!o?.held, light: !!o?.beam }; });
+      await expect(page.getByText('Zu Boris ins Luftschiff')).toBeVisible({ timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE'); await expect.poll(async () => (await me()).light, { timeout: 20_000 * SLOW }).toBe(true);
+      await expect.poll(async () => (await me()).sits, { timeout: 40_000 * SLOW }).toBe(true); expect(seats()).toEqual([0, 1]); const there = await me(); expect(there).toMatchObject({ along: true, seat: 1, view: 'first', driver: true }); expect(there.y).toBeCloseTo(up, 0);
+      await page.keyboard.press('KeyE'); await expect.poll(async () => (await me()).along).toBe(false); expect(await me()).toMatchObject({ view: 'third' });
+      await expect.poll(async () => { const s = await me(); return s.grounded && s.y - y < 2; }, { timeout: 40_000 * SLOW }).toBe(true); await expect.poll(seats).toEqual([0]);
+    } finally { clearInterval(tells); }
+    boris(); clara(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
+});

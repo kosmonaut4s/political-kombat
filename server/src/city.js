@@ -2,7 +2,7 @@
 // how a fight ends. More people than one city holds are spread over several of them, see Cities.
 import { EGGS, FEST, festOn } from './catalog.js';
 
-import { hasSeat, looseOf, SKIES } from './validate.js';
+import { seatsOf, looseOf, SKIES } from './validate.js';
 
 /** The game does not read a list with more. */
 export const MAX_CITY = 20;
@@ -31,7 +31,7 @@ export class City {
     this.all = new Map(); // playerId -> { id, name, look, build, at, moved, asked: { key, until, look }, profile, hides }
     this.next = 1;
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
-    this.mates = new Map(); // playerId -> { by: playerId of the driver, ride: the car it was }
+    this.mates = new Map(); // playerId -> { by: playerId of the driver, ride: the car it was, seat: which of its seats }
     this.eggs = new Map(); // id -> { at: when it began, n: how often it has }
     this.fest = null; // the last show somebody has joined in: { n, hits: playerId -> when they last touched it, sum, won: after how many milliseconds it was full }
     this.hulls = new Map(); // kind and number -> { home: [kind, number], at: [x, y, z, turn] | null, by, since }; for a tram the turn is the second of the city in which it was left
@@ -92,13 +92,14 @@ export class City {
     for (const [key, h] of this.hulls) if (!h.by && (h.home[0] === TRAM || h.home[0] === SHIP) && now - h.since > RETURNS * 1000) this.hulls.delete(key);
     return { t: 'hulls', all: [...this.hulls.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) };
   }
-  /** Somebody gets into the seat beside the driver with the public number `of`, or out of it (null). False when nothing has changed. */
+  /** Somebody gets into a seat beside the driver with the public number `of`, into the first that is free, or out of it (null). False when nothing has changed. */
   ride(playerId, of) {
     if (of === null) return this.mates.delete(playerId);
-    const me = this.all.get(playerId), [by, host] = [...this.all].find(([, p]) => p.id === of) ?? [], taken = [...this.mates].some(([key, m]) => key === playerId || key === by || m.by === by || m.by === playerId);
-    if (!me?.at || !host?.at || host === me || taken || me.at[6] || !hasSeat(host.at[6]) || host.at[4] > WITH_SPEED || this.hid(me, host) || this.hid(host, me)) return false;
+    const me = this.all.get(playerId), [by, host] = [...this.all].find(([, p]) => p.id === of) ?? [], busy = [...this.mates].some(([key, m]) => key === playerId || key === by || m.by === playerId);
+    if (!me?.at || !host?.at || host === me || busy || me.at[6] || host.at[4] > WITH_SPEED || this.hid(me, host) || this.hid(host, me)) return false;
     if (Math.hypot(me.at[0] - host.at[0], me.at[1] - host.at[1], me.at[2] - host.at[2]) > TAKE_REACH || [...this.kerb.values(), ...this.hulls.values()].some((k) => k.by === playerId)) return false;
-    this.mates.set(playerId, { by, ride: host.at[6] }); return true;
+    const gone = new Set([...this.mates.values()].filter((m) => m.by === by).map((m) => m.seat)); let seat = 0; while (gone.has(seat)) seat++;
+    if (seat >= seatsOf(host.at[6])) return false; this.mates.set(playerId, { by, ride: host.at[6], seat }); return true;
   }
   /** Ends every ride whose driver or passenger is gone, has got out or drives something else. True when the others have to hear of it. */
   parted() {
@@ -110,7 +111,10 @@ export class City {
     return this.mates.size !== before;
   }
   /** Who rides along with whom, by their public numbers. */
-  riding() { return { t: 'with', all: [...this.mates].map(([key, { by }]) => [this.all.get(key)?.id, this.all.get(by)?.id]).filter(([a, b]) => a && b) }; }
+  riding() {
+    const all = [...this.mates].map(([key, { by, seat }]) => [this.all.get(key)?.id, this.all.get(by)?.id, seat]).filter(([a, b]) => a && b);
+    return { t: 'with', all: all.map(([a, b]) => [a, b]), seats: all.map(([, , seat]) => seat) };
+  }
   parked() { return { t: 'kerb', all: [...this.kerb.values()].map(({ home, at }) => (at ? [...home, ...at] : home)) }; }
 
   /** Somebody sets off an odd thing in the street. False when they are not there or it is still at it. */
@@ -183,10 +187,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `fests`: and the piggy bank; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `lounge`: and several in the airship, `fests`: and the piggy bank; an older one would close the line. */
   people(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, fests: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, lounge: 1, fests: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */
