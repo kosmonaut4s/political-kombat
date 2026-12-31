@@ -45,6 +45,7 @@ export const NEWS: readonly News[] = [
       'Der Boden ist jetzt auch aus der Nähe echt: Asphalt mit Körnung, Rissen, Flicken und Gullydeckeln, aus denen Licht steigt. Gehwegplatten, Pflaster und Bordsteine liegen Stein für Stein anders, mit scharfen Fugen und abgelaufenen Kanten.',
       'Auch die Häuser kannst Du jetzt aus der Nähe ansehen: Putz mit Körnung und feinen Rissen, Naturstein mit Poren, Ziegel und Steinblöcke mit tiefen Fugen. Jedes Haus hat eigene Fensterrahmen, weiß, grün, braun oder aus dunklem Metall, und das Glas liegt sichtbar dahinter.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
+      'Die Haare der Passanten leuchten nicht mehr im Pink der Schilder, sie behalten ihre eigene Farbe. Gefärbte Haare sind jetzt grün bis blau.',
     ],
     places: [
       { id: 'geschichte', x: -198, z: 840, heading: -2.25, title: 'Wer hat das Licht ausgemacht?', text: 'Geh zur Laterne mit dem roten Schal und drück E. Links oben steht immer, was als Nächstes zu tun ist, und ein Klick darauf führt Dich hin. Die Geschichte merkt sich, wie weit Du bist.' },
