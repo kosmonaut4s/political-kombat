@@ -69,5 +69,7 @@ test('Alexanderplatz: whoever only walks by brings the light as well, and it sta
   // it goes on with every step, on both sides of the way, and nothing has been repaired for it
   await page.keyboard.down('KeyW'); await expect.poll(share, { timeout: 60_000 * SLOW }).toBeGreaterThan(first * 1.3); await page.keyboard.up('KeyW'); await chip(page, 0); await expect.poll(saved, { timeout: 30_000 * SLOW }).not.toBe('');
   await page.keyboard.press('KeyP'); await expect(page.getByTestId('map-walked').locator('canvas')).toHaveCount(1); await page.keyboard.press('KeyP');
+  // a famous place has its show back and says so, and fingers on an open map go through what it says
+  await put(page, 2348, -176, Math.PI); await expect(page.getByRole('alert').filter({ hasText: 'Die Lichtshow ist zurück' })).toHaveCSS('pointer-events', 'none', { timeout: 30_000 * SLOW });
   await page.reload(); await worldLive(page); expect(await share()).toBeGreaterThan(0); expect(await near(page, 2420, -236)).toBe(1); await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-walked')).not.toHaveText('0 % erkundet');
 });

@@ -8,6 +8,7 @@
 * **Lichtshows:** Weltzeituhr, Brunnen, Bühne, Arena und Markt bekommen ihre Show zurück, wenn jemand dort ankommt. Ist das Viertel zu 90 % erkundet, kommt der Rest von selbst, und der ganze Platz feiert
 * **Anzeige:** Karte, Minikarte, „Dein Licht“ und „Dein Berlin“ zeigen, was erkundet ist
 * **Ruhig, wo es ruhig sein soll:** An Orten der Stille keine Muster und keine Show. Mit reduzierter Bewegung nur ein warmer Schimmer ohne Wackeln
+* **Karte am Handy:** Ein Hinweis, der gerade über der offenen Karte steht, hält die Finger nicht mehr auf. Vorher ließ sie sich so lange weder ziehen noch vergrößern
 
 ## 0.19.0 – in Arbeit
 
