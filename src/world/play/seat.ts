@@ -26,9 +26,12 @@ export const isCar = (k: string | null | undefined): k is CarRide => !!k && k.st
 /** One gets into it from the ground, through a door beside the seat. */
 export type DoorRide = CarRide | 'sky-car';
 export const hasDoor = (k: string | null | undefined): k is DoorRide => isCar(k) || k === 'sky-car';
-/** Somebody else can be taken along in it: beside the driver, or on the sofas of the airship, up to which its light takes them. */
-export type GuestRide = DoorRide | 'sky-ship';
-export const takesGuests = (k: string | null | undefined): k is GuestRide => hasDoor(k) || k === 'sky-ship';
+/** Two wheels, or none, with room for somebody behind whoever steers. */
+export type Pillion = 'moto' | 'hover';
+export const hasPillion = (k: string | null | undefined): k is Pillion => k === 'moto' || k === 'hover';
+/** Somebody else can be taken along in it: beside the driver, behind them, or on the sofas of the airship, up to which its light takes them. */
+export type GuestRide = DoorRide | Pillion | 'sky-ship';
+export const takesGuests = (k: string | null | undefined): k is GuestRide => hasDoor(k) || hasPillion(k) || k === 'sky-ship';
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */
 export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing, /** where all of it looks, while `turn` is that of the figure */ heading: number, /** who sits in it */ held?: Held | null, /** and beside them */ guest?: { gate: number; within: boolean; mine: boolean }): void; end(): void; /** how a boat or a tram lies since the last lead */ readonly lies?: Lies | null }

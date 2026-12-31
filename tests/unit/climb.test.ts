@@ -22,7 +22,7 @@ it('whoever gets in or out moves without a jump, stays out of the roof and ends 
     const o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), worst = new Map<string, number>(); let deep = Infinity;
     for (let i = 0; i < Math.ceil(climbTime(kind) * 60) + 8; i++) {
       hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
-      walker.update(1 / 60, i / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: hasDoor(kind) ? 'car' : kind, frame: 10 }, true); world.updateMatrixWorld(true);
+      walker.update(1 / 60, i / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: hasDoor(kind) || guest ? 'car' : kind, frame: 10 }, true); world.updateMatrixWorld(true);
       for (const j of ['pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'] as const) { at.copy(puppet.joint(j)).applyMatrix4(back); const w = was.get(j); if (w && i > 2) worst.set(j, Math.max(worst.get(j) ?? 0, w.distanceTo(at) * 60)); was.set(j, at.clone()); if (j.startsWith('foot')) deep = Math.min(deep, at.y - low); }
       // the crown of the head below the roof, as soon as it is below it at all
       if (hasDoor(kind)) { const [, , , roof, half] = isCar(kind) ? CABINS[CARS.indexOf(kind)] : GLIDER_ROOM, head = was.get('head')!; if (Math.abs(head.x) < half * 0.8 && head.y + 0.1 > roof) bad.push(`${id} ${kind}${guest ? ' guest' : ''} ${out ? 'out' : 'in'} head ${(head.y - roof).toFixed(2)} at ${climb?.k.toFixed(2)}`); }

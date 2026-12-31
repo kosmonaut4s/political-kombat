@@ -14,7 +14,7 @@ describe('where somebody sits', () => {
     for (const s of ['l', 'r'] as const) { expect(h.feet[s].distanceTo(h.hip)).toBeLessThan(0.92); expect(h.hands[s].distanceTo(h.hip.clone().add(new Vector3(0, 0.45, -0.12)))).toBeLessThan(0.66); }
   });
   it('beside the driver of every car but the racer there is a seat of the same height on the right, with room for hands and feet', () => {
-    expect(CARS.filter((k) => !guestOf(k))).toEqual(['car-racer']); expect([guestOf('moto'), guestOf('tram'), guestOf('sky-parcel')]).toEqual([null, null, null]); expect(guestOf('sky-car')?.hip[0]).toBe(-postOf('sky-car')!.hip[0]);
+    expect(CARS.filter((k) => !guestOf(k))).toEqual(['car-racer']); expect([guestOf('scooter'), guestOf('bike'), guestOf('tram'), guestOf('sky-parcel')]).toEqual([null, null, null, null]); expect(guestOf('sky-car')?.hip[0]).toBe(-postOf('sky-car')!.hip[0]);
     for (const [i, kind] of CARS.entries()) {
       const p = guestOf(kind); if (!p) continue; const h = hold(held(kind, true)!, kind, null), [front, back, floor, roof, half] = CABINS[i]; expect(p.hip[0]).toBe(-postOf(kind)!.hip[0]);
       for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(v.x, kind).toBeLessThan(0.02); expect(v.x, kind).toBeGreaterThan(-half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }

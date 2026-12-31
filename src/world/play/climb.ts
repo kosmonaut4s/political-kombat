@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { BOAT } from '../view/city/RidesPlan';
-import { CABINS, GLIDER_ROOM, HATCHES, type Held, HULL_ROOMS, type Post, postOf, TRAM_CAB, TRAM_DOOR } from './cabin';
+import { CABINS, GLIDER_ROOM, HATCHES, guestOf, type Held, HULL_ROOMS, type Post, postOf, TRAM_CAB, TRAM_DOOR } from './cabin';
 import { DRIVES } from './drive';
 import { CARS, hasDoor, HULLS, isBoat, isCar, type Ride } from './seat';
 
@@ -29,7 +29,7 @@ vec3 swung( vec3 p, float a, bool wing ) { float c = cos( a ), s = sin( a ); ret
 export const doorAt = (k: number): number => go(k, 0.03, 0.26) * (1 - go(k, 0.8, 0.98));
 
 /** Where somebody waits beside it before getting in, and stands after getting out: metres to the left and ahead. A guest has the door on the right. */
-export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return hasDoor(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [0.7, p?.hip[2] ?? 0]; };
+export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return hasDoor(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [guest ? -0.7 : 0.7, (guest ? guestOf(kind) : p)?.hip[2] ?? 0]; };
 
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, 1), ACROSS = new Vector3(1, 0, 0), Q = new Quaternion();
 /** From `a` over `m` to `b`, along a bend. */

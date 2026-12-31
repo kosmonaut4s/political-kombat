@@ -89,8 +89,8 @@ const isCar = (take) => isInt(take[0], 10, 19) && isInt(take[1], 0, 999) && isIn
 const isHull = (take) => take.length === 2 && isInt(take[0], 0, 5) && (take[0] === 2 ? isInt(take[1], 0, 2) : take[0] < 2 ? isInt(take[1], 3, 63) : take[0] === 5 ? take[1] === 0 : isInt(take[1], 0, 1999));
 /** What flies high over the city, by its kind (3 a hover car, 4 a drone, 5 the airship): metres a second, and how high it gets at most, with some air above the numbers of the game (play/soar.ts, play/drive.ts). */
 export const SKIES = { 3: { speed: 52, high: 180 }, 4: { speed: 27, high: 130 }, 5: { speed: 26, high: 345 } };
-/** How many somebody can take along: one beside the driver of every car but the racer and of the hover car, and as many as LOUNGE in src/world/play/cabin.ts in the airship. */
-export const seatsOf = (ride = 0) => (ride < 10 ? 0 : (ride - 10) % 20 < 10 ? Number((ride - 10) % 20 !== 2) : { 3: 1, 5: 16 }[looseOf(ride)?.[0]] ?? 0);
+/** How many somebody can take along: one behind whoever rides the motorcycle (3) or the hover bike (6), one beside the driver of every car but the racer and of the hover car, and as many as LOUNGE in src/world/play/cabin.ts in the airship. */
+export const seatsOf = (ride = 0) => (ride < 10 ? Number(ride === 3 || ride === 6) : (ride - 10) % 20 < 10 ? Number((ride - 10) % 20 !== 2) : { 3: 1, 5: 16 }[looseOf(ride)?.[0]] ?? 0);
 /** Kind and number of what has a number of its own, out of the number of a ride; null for everything else. */
 export const looseOf = (ride) => (ride >= 20 && (ride - 10) % 20 >= 10 ? [(ride - 10) % 20 - 10, Math.floor((ride - 10) / 20)] : null);
 const fliesRight = (a) => { const s = SKIES[looseOf(a[6] ?? 0)?.[0]]; return !s || (a[1] <= s.high && a[4] <= s.speed); };

@@ -44,7 +44,7 @@ import { Below } from './under/Below';
 import { across, doorNear, DOORS, type End, STANDS } from './under/doors';
 import { type Held, held, hold, lay, LOOKS, seatIn } from './play/cabin';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from './play/climb';
-import { type Adrift, type Cab, type CarRide, type DoorRide, type Driven, type Host, type HullRide, hasDoor, isCar, isHull, isShut, isSky, type KerbRide, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat, takesGuests } from './play/seat';
+import { type Adrift, type Cab, type CarRide, type DoorRide, type Driven, type Host, type HullRide, hasDoor, isCar, isHull, isShut, isSky, type KerbRide, type Pillion, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat, takesGuests } from './play/seat';
 
 /** A car that can be taken; `flies`: it is still on its way above the streets. */
 export interface Offer<K extends Ride = CarRide | HullRide | SkyRide> extends Driven<K> { flies: boolean; pace?: number }
@@ -404,8 +404,8 @@ export class WorldSession {
   /** The place in front of the door of a tram, on the side where the player is. */
   private stop(at: { x: number; y: number; z: number; yaw: number }) { this.obstacles(); return platform(at, this.mover, (x, z) => { const p = standing(this.ground, x, z); return p && Math.hypot(p.x - x, p.z - z) < 0.5 ? p : null; }); }
   /** On foot around the car to the door of its driver, or to that of a guest; undefined where nobody can stand there. */
-  private path(kind: DoorRide, { x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }, guest = false) {
-    const { mover: m } = this, s = Math.sin(yaw), c = Math.cos(yaw), d = DRIVES[kind], to = beside(kind), g = guest ? -1 : 1, a = ((m.x - x) * c - (m.z - z) * s) * g, l = (m.x - x) * s + (m.z - z) * c, wide = d.wide + 0.5, long = d.long + d.wide + 0.5;
+  private path(kind: DoorRide | Pillion, { x, y, z, yaw }: { x: number; y: number; z: number; yaw: number }, guest = false) {
+    const { mover: m } = this, s = Math.sin(yaw), c = Math.cos(yaw), d = DRIVES[kind], [u, v] = beside(kind, guest), to = [Math.abs(u), v] as const, g = guest ? -1 : 1, a = ((m.x - x) * c - (m.z - z) * s) * g, l = (m.x - x) * s + (m.z - z) * c, wide = d.wide + 0.5, long = d.long + d.wide + 0.5;
     const spot = (u: number, v: number) => [x + c * u * g + s * v, z - s * u * g + c * v] as const, end = spot(...to), h = this.ground.height(...end); if (h === null || Math.abs(h - y) > 0.6) return undefined;
     const on = a < to[0] - 0.15, over = l + to[1] >= 0 ? 1 : -1, way = [[m.x, m.z] as const, ...(on ? [...(Math.abs(l) < long ? [spot(-wide, over * long)] : []), spot(wide, over * long)] : []), end];
     return { way, long: way.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - way[i - 1][0], p[1] - way[i - 1][1]) : 0), 0), gone: 0 };
@@ -435,7 +435,7 @@ export class WorldSession {
   /** Goes to the seat beside somebody. */
   join(host: Host): boolean {
     const now = host.pose(0), h = held(host.kind, true); if (!now || !h || this.seat || this.aboard || this.sinks || calm(this.mover.x, this.mover.z)) return false;
-    const { x, y, z } = this.mover, { kind } = host; this.obstacles(); this.mate = { host, held: h, at: now, now, walk: hasDoor(kind) ? this.path(kind, now, true) : undefined, climb: null, up: hasDoor(kind) ? null : { x, y, z, t: 0, long: Math.max(2, Math.min(5.5, (now.y - y) / 28)) } }; this.mover.vx = this.mover.vz = 0; this.trace.reset(); return true;
+    const { x, y, z } = this.mover, { kind } = host; this.obstacles(); this.mate = { host, held: h, at: now, now, walk: kind === 'sky-ship' ? undefined : this.path(kind, now, true), climb: null, up: kind !== 'sky-ship' ? null : { x, y, z, t: 0, long: Math.max(2, Math.min(5.5, (now.y - y) / 28)) } }; this.mover.vx = this.mover.vz = 0; this.trace.reset(); return true;
   }
   /** Gets out of it again: with the door while it stands, otherwise at once. */
   private getDown(a: Mate) {

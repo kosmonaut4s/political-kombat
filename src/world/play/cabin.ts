@@ -1,7 +1,7 @@
 import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Climb } from './climb';
 import type { Bearing } from './drive';
-import { type CarRide, CARS, hasDoor, type HullRide, isHull, type KerbRide, type Ride } from './seat';
+import { type CarRide, CARS, hasDoor, hasPillion, type HullRide, isHull, type KerbRide, type Ride, type Pillion } from './seat';
 
 type Three = readonly [x: number, y: number, z: number];
 /** Where somebody sits in or on something, in metres from its middle and from its lowest point; x to the left, z ahead. Everything else is measured from here: the seat, the wheel and the pedals are built where hips, hands and feet are. */
@@ -10,7 +10,7 @@ export interface Post {
   /** middle of the wheel, its radius and degrees its upper edge leans ahead; or both ends of the bars, r is then half their width */ wheel: Three; r: number; tilt: number;
   /** both feet: the one that steps on the gas and the brake, and the one that rests */ gas: Three; rest: Three;
   /** what is above the head; Infinity in the open */ roof: number;
-  /** sits beside the driver: no wheel, no pedals, hands in the lap */ guest?: true;
+  /** sits beside the driver, or behind them: no wheel, no pedals, hands in the lap */ guest?: true;
 }
 
 /** What is behind the glass: metres to the dashboard and to the back, height of floor and roof; half the width, and where the driver sits, those behind (0: nobody), and how far to the side. */
@@ -72,9 +72,14 @@ const CAR_POSTS = new Map<Ride, Post>(CARS.map((k: CarRide, i) => [k, inCar(CABI
 /** Where its driver sits; null where nobody has built that yet, and the driver stays unseen. */
 export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (kind === 'sky-car' ? GLIDER : kind === 'sky-ship' ? BRIDGE : isHull(kind) ? HELMS[kind] : kind in KERBS ? KERBS[kind as KerbRide] : null);
 
-/** Where somebody sits beside the driver of a car or of a hover car; null where there is no such seat. */
+/** Behind whoever steers, a little higher and upright, with the hands at their waist: that is what the wheel is here. */
+const PILLIONS: Readonly<Record<Pillion, Post>> = {
+  moto: { guest: true, hip: [0, 1.1, -0.79], back: -15, wheel: [0, 1.13, -0.38], r: 0.175, tilt: 0, gas: [-0.24, 0.5, -0.66], rest: [0.24, 0.5, -0.66], roof: Infinity },
+  hover: { guest: true, hip: [0, 1.12, -0.77], back: -15, wheel: [0, 1.17, -0.3], r: 0.175, tilt: 0, gas: [-0.27, 0.53, -0.64], rest: [0.27, 0.53, -0.64], roof: Infinity },
+};
+/** Where somebody sits beside the driver of a car or of a hover car, or behind them on two wheels; null where there is no such seat. */
 export const guestOf = (kind: Ride): Post | null => {
-  if (kind === 'sky-ship') return SOFA; const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
+  if (kind === 'sky-ship') return SOFA; if (hasPillion(kind)) return PILLIONS[kind]; const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
   const [x, y, z] = p.hip, [, fy, fz] = p.rest; return { ...p, guest: true, hip: [-x, y, z], back: p.back + 3, gas: [-x - 0.1, fy, fz], rest: [-x + 0.1, fy, fz] };
 };
 
@@ -96,7 +101,7 @@ export const seatIn = (h: Held, o: Parameters<typeof frameOf>[0], out: Matrix4):
 /** Puts hands and feet where the driving has them in this picture. */
 export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   const { post: p, hands, feet } = h, w = (h.wheel = b?.wheel ?? 0);
-  if (p.guest) { for (const s of ['l', 'r'] as const) hands[s].copy(h.sat.hip).add(V.set(s === 'l' ? 0.11 : -0.11, 0.13, 0.27)); feet.l.set(...p.rest); feet.r.set(...p.gas); return h; }
+  if (p.guest) { if (hasPillion(kind)) for (const s of ['l', 'r'] as const) hands[s].set(s === 'l' ? p.r : -p.r, p.wheel[1], p.wheel[2]); else for (const s of ['l', 'r'] as const) hands[s].copy(h.sat.hip).add(V.set(s === 'l' ? 0.11 : -0.11, 0.13, 0.27)); feet.l.set(...p.rest); feet.r.set(...p.gas); return h; }
   for (const s of ['l', 'r'] as const) {
     const side = s === 'l' ? 1 : -1, at = hands[s];
     if (kind === 'tram') at.set(side * p.r, p.wheel[1], p.wheel[2] + LEVER * (s === 'l' ? Math.min(1, Math.max(0, b?.gain ?? 0)) : -Math.min(1, Math.max(0, -(b?.gain ?? 0) / 2))));
