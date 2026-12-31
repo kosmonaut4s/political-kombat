@@ -1,0 +1,339 @@
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Mesh, type Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { audio } from '@/game/audio/AudioManager';
+import type { SfxId } from '@/game/audio/sfx';
+import { canvasTexture, Disposer } from '@/game/arenas/kit';
+import { tr } from '@/i18n';
+import type { Solid } from '../core/chunk';
+import type { Ground } from '../core/Ground';
+import { CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAST, LIGHT, LUNCH, NEAR, OFFICE, PACE, SHOCK, STAMPS, START, SWITCH, TRACK, Trail, type Who } from '../guide/tale';
+import type { Extra } from '../WorldSession';
+import { type Shared, uStill } from './city/shared';
+import { Kit, ramp, type Screen } from './EggKit';
+import { dress, type Figure, FUSE, LANTERN } from './FestLook';
+import { cabinet, clue, desk, lever, type Moves } from './TaleShapes';
+
+type Lantern = Figure<(typeof LANTERN)[number]>; type Fuse = Figure<(typeof FUSE)[number]>;
+/** Metres up to which a figure is there at all, from which on the plain one is enough, and up to which the things of a chapter stand. */
+const SEEN = 170, PLAIN = 30, STANDS = 150, HEARD = 40;
+/** The lantern walks behind the player on their own steps: metres behind, and from which on it comes another way. */
+const BEHIND = 2.3, LOST = 22, STEP = 0.4;
+/** How many footprints are drawn, and how many of them lie behind the player. */
+const PRINTS = 110, PAST = 30;
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), { clamp, damp } = MathUtils;
+
+/** How somebody holds themselves right now. All from 0 to 1 but `way`, metres they have walked, and `yaw`. */
+interface Pose { way: number; run: number; yaw: number; /** metres above the ground */ up: number; wave: number; glad: number; /** as stiff as a post */ stiff: number; charge: number; worn: number; sits: number; hat: number; kick: number }
+const POSE: Pose = { way: 0, run: 0, yaw: 0, up: 0, wave: 0, glad: 0, stiff: 0, charge: 0, worn: 0, sits: 0, hat: 0, kick: 0 };
+interface Actor { who: Who; group: Group; kit: Kit; d: Disposer; fig: Lantern | Fuse | null; asked: boolean; x: number; y: number; z: number; pose: Pose; words: Screen; says: number; halo: ReturnType<Kit['halo']>; shade: Group }
+
+export interface TaleHost {
+  /** the player: `foot` while they walk on their own feet */
+  me(): { x: number; y: number; z: number; heading: number; foot: boolean };
+  /** something lies over the world: a card, a film, a fight */
+  held(): boolean;
+  /** she has struck, and the player is thrown that way */
+  throws(dx: number, dz: number): void;
+  /** people get out of the way */
+  clear(x: number, z: number, r: number): void;
+  note(text: string): void;
+}
+/** What can be done where the player stands. */
+export interface TaleUse { id: 'start' | 'talk' | 'cabinet' | 'switch' | (typeof CLUES)[number]['id']; title: string }
+
+/** The story of the light as it is seen in the city: two figures that walk and talk, the footprints that only the lantern shows, and what stands at the places of the chapters. Only this player sees any of it. */
+export class Tale implements Extra {
+  readonly group = new Group();
+  readonly trail = new Trail(); chase: Chase | null = null; counters: Counters | null = null;
+  /** the lantern goes along, also after the end */ along = true;
+  /** she is caught, or the last stamp is there: what comes next is up to the screen */
+  onWon: (() => void) | null = null;
+  private readonly lantern: Actor; private readonly fuse: Actor; private readonly fine: boolean;
+  private readonly crumbs: { x: number; y: number; z: number }[] = []; private prints: Prints | null = null; private pool: Pool;
+  private readonly set = new Map<string, { kit: Kit; moves: Moves; x: number; y: number; z: number; r: number }>();
+  private readonly shock: { kit: Kit; edge: Mesh; fill: Mesh; bolts: Mesh; wave: Mesh; t: number };
+  private time = 0; private told = 0; private spread = 0; private steps = 0; private over = 0; private readonly loud: { at: number; id: SfxId; rate: number; gain: number }[] = [];
+  /** which film has the stage, and its seconds */ private film: { name: 'meet' | 'burst' | 'light'; t: number } | null = null;
+
+  constructor(world: Object3D, private readonly shared: Shared, private readonly ground: Ground, /** chapters that are done */ private n: number, private readonly host: TaleHost) {
+    this.fine = shared.q.id !== 'LOW'; this.group.userData.layer = true; world.add(this.group); this.lantern = this.actor('lantern'); this.fuse = this.actor('fuse'); this.pool = new Pool(this.group);
+    const kit = new Kit(this.fine), flat = (g: BufferGeometry) => g.rotateX(-Math.PI / 2); this.group.add(kit.group);
+    this.shock = { kit, edge: kit.clear(flat(new RingGeometry(SHOCK - 0.16, SHOCK, 72)), '#7fe6ff', 1.5), fill: kit.clear(flat(new RingGeometry(0.4, SHOCK, 72, 1)), '#3aa9ff', 0.16), wave: kit.clear(flat(new RingGeometry(0.86, 1, 72)), '#c9f4ff', 2.6), bolts: kit.clear(bolts(this.fine ? 16 : 9), '#bdf0ff', 3.4), t: 9 }; kit.group.visible = false;
+    this.go(n);
+  }
+  private actor(who: Who): Actor {
+    const kit = new Kit(this.fine), group = new Group(), shade = new Group(); kit.shade(who === 'fuse' ? 1.5 : 1.1, who === 'fuse' ? 1.3 : 1.1); shade.add(...kit.group.children); kit.group.add(shade); group.add(kit.group); group.visible = false; group.userData.layer = true; this.group.add(group);
+    const words = kit.screen(2.7, 0.92, 768, bubble, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false;
+    // it always faces whoever looks
+    mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.updateMatrixWorld(); };
+    return { who, group, kit, d: new Disposer(), fig: null, asked: false, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, halo: kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.5 : 0.75, 0), shade };
+  }
+
+  get chapter(): number { return this.n; }
+  /** Another chapter begins. */
+  go(n: number): void {
+    this.n = n; this.over = 0; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
+    for (const [id, s] of this.set) if (!this.wanted().some((w) => w.id === id)) { s.kit.dispose(); this.set.delete(id); }
+    if (n === 0) this.put(this.lantern, START.x, START.z, START.yaw);
+  }
+  /** Where the player is wanted. */
+  get goal(): { x: number; z: number } | null { const c = this.chase; return c && this.n === 2 ? c.at : goalOfTale(this.n, this.trail); }
+  /** Something to count in this chapter. */
+  get count(): { done: number; all: number } | null { return this.n === 1 ? { done: Math.round(this.trail.seen), all: Math.round(TRACK.long) } : this.n === 2 ? { done: this.chase?.hits ?? 0, all: CRIES.length } : this.n === 3 ? { done: this.counters?.stamps ?? 0, all: STAMPS.length } : null; }
+  say(who: Who, text: string, seconds = 3.4): void { const a = this[who]; a.words.put(tr(text)); a.says = seconds; }
+  private put(a: Actor, x: number, z: number, yaw: number, y = this.ground.height(x, z)): void { a.x = x; a.z = z; if (y !== null) a.y = y; a.pose.yaw = yaw; }
+  /** Heard the less the further away it is. */
+  private ring(id: SfxId, x: number, z: number, rate = 1, gain = 1, wait = 0): void { const me = this.host.me(), k = Math.max(0, 1 - Math.hypot(me.x - x, me.z - z) / HEARD) ** 1.4 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
+
+  near(x: number, y: number, z: number): TaleUse | null {
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - x, p.z - z), { lantern: l } = this;
+    if (this.n === 0) return l.fig && far(l) < NEAR.lantern ? { id: 'start', title: 'Mit der Laterne reden' } : null;
+    if (this.n === 1) { if (far(CABINET) < NEAR.cabinet) return { id: 'cabinet', title: 'Den Kasten öffnen' }; const c = CLUES.find((e) => far(TRACK.at(e.far)) < NEAR.clue); if (c) return { id: c.id, title: c.act }; }
+    if (this.n === 4 && far(SWITCH) < NEAR.switch && Math.abs(y - SWITCH.y) < 1.5) return { id: 'switch', title: 'Hauptschalter umlegen' };
+    return null;
+  }
+  /** The lantern stands beside the player and has nothing else to do. */
+  get chats(): boolean { const me = this.host.me(); return this.n > 0 && this.along && this.lantern.group.visible && Math.hypot(this.lantern.x - me.x, this.lantern.z - me.z) < NEAR.lantern; }
+
+  update(dt: number, x: number, z: number): void {
+    if (this.loud.length) { const t = performance.now(); for (const l of this.loud.filter((e) => e.at <= t)) { audio.play(l.id, { rate: l.rate, gain: l.gain }); this.loud.splice(this.loud.indexOf(l), 1); } }
+    this.time += dt; const me = this.host.me(), held = this.host.held();
+    this.places(x, z); this.follow(dt, me); if (!held) this.play(dt, me); else if (this.n === 2 && this.chase?.mood === 'caught') this.play(dt, me);
+    this.fuses(dt, me); this.footprints(dt, x, z); this.pictures(dt, me);
+  }
+
+  /** What stands at the places of this chapter. */
+  private wanted(): { id: string; x: number; z: number; yaw: number; y?: number; make(k: Kit): Moves; r: number }[] {
+    if (this.n === 1) return [...CLUES.map((c, i) => ({ id: c.id, ...TRACK.at(c.far), make: (k: Kit) => clue(k, i), r: 0 })), { id: 'cabinet', ...CABINET, make: cabinet, r: 0.8 }];
+    if (this.n === 2) return [{ id: 'cabinet', ...CABINET, make: cabinet, r: 0.8 }];
+    if (this.n === 3) return Array.from({ length: OFFICE.desks }, (_, i) => ({ id: `desk-${i}`, ...deskAt(i), make: (k: Kit) => desk(k, i), r: 0.95 }));
+    if (this.n >= 4) return [{ id: 'switch', x: SWITCH.x, z: SWITCH.z, yaw: SWITCH.yaw, y: SWITCH.y, make: lever, r: 0.6 }];
+    return [];
+  }
+  private places(x: number, z: number): void {
+    for (const w of this.wanted()) {
+      const far = Math.hypot(w.x - x, w.z - z), had = this.set.get(w.id); if (had) { if (far > STANDS + 30) { had.kit.dispose(); this.set.delete(w.id); } continue; }
+      if (far > STANDS) continue; const y = w.y ?? this.ground.height(w.x, w.z); if (y === null) continue;
+      const kit = new Kit(this.fine), moves = w.make(kit); kit.group.position.set(w.x, y, w.z); kit.group.rotation.y = w.yaw; this.group.add(kit.group); this.set.set(w.id, { kit, moves, x: w.x, y, z: w.z, r: w.r });
+    }
+    for (const [id, s] of this.set) {
+      s.kit.time.value = this.time; const k = id.startsWith('desk-') ? +id.slice(5) : -1, c = this.counters;
+      s.moves({ time: this.time, open: k >= 0 ? (c?.open === k ? 1 : 0) : id === 'cabinet' ? (this.film?.name === 'burst' ? ramp(this.film.t, BURST, BURST + 0.12) : this.n > 1 ? 1 : 0) : id === 'switch' ? (this.film?.name === 'light' ? ramp(this.film.t, LEVER, LEVER + 0.35) : this.n > 4 ? 1 : 0) : 0, left: k >= 0 && c?.open === k ? 1 - c.t / c.stays : 0, near: Math.hypot(s.x - x, s.z - z), nth: c?.stamps ?? 0 });
+    }
+  }
+
+  /** The lantern walks where the player has walked, so it never runs into anything. */
+  private follow(dt: number, me: ReturnType<TaleHost['me']>): void {
+    const { lantern: l, crumbs, film } = this; if (film || this.n === 0) return;
+    const on = this.along && me.foot && (this.n > 0) && !(this.n === 2 && this.chase?.mood === 'caught' && this.over > 0.6 && Math.hypot(l.x - this.fuse.x, l.z - this.fuse.z) < 2.4), last = crumbs.at(-1);
+    if (!this.along || !me.foot) { crumbs.length = 0; l.pose.run = damp(l.pose.run, 0, 8, dt); l.group.userData.gone = true; return; }
+    if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 6 || Math.abs(last.y - me.y) > 5) {
+      // it comes out of the dark beside whoever has just got out or come up
+      crumbs.length = 0; const s = Math.sin(me.heading), c = Math.cos(me.heading); let at = { x: me.x - s * 1.6 + c * 0.8, z: me.z - c * 1.6 - s * 0.8 }; if (this.ground.sweep(me.x, me.y + 1, me.z, at.x - me.x, 0, at.z - me.z, 1.8, 0.35) < 1.7) at = { x: me.x, z: me.z };
+      const back = l.group.userData.gone || !l.group.visible || Math.hypot(l.x - me.x, l.z - me.z) > LOST; crumbs.push({ ...at, y: me.y }, { x: me.x, y: me.y, z: me.z }); if (back) { this.put(l, at.x, at.z, me.heading, me.y); l.pose.kick = 1; this.ring('heal', l.x, l.z, 1.4, 0.35); } l.group.userData.gone = false;
+    } else if (Math.hypot(last.x - me.x, last.z - me.z) > STEP) crumbs.push({ x: me.x, y: me.y, z: me.z });
+    // the way that is left to where it wants to stand
+    let left = 0; for (let i = crumbs.length - 1; i > 0; i--) left += Math.hypot(crumbs[i].x - crumbs[i - 1].x, crumbs[i].z - crumbs[i - 1].z); left += Math.hypot(crumbs[0].x - l.x, crumbs[0].z - l.z) + Math.hypot(me.x - crumbs.at(-1)!.x, me.z - crumbs.at(-1)!.z);
+    const want = !on || left < BEHIND ? 0 : Math.min(7.5, (left - BEHIND) * 2.4), pace = (l.group.userData.pace = damp((l.group.userData.pace as number) ?? 0, want, 9, dt)) as number; let go = pace * dt; const x0 = l.x, z0 = l.z;
+    while (go > 0 && crumbs.length) { const c = crumbs[0], d = Math.hypot(c.x - l.x, c.z - l.z); if (d <= go && crumbs.length > 1) { l.x = c.x; l.z = c.z; l.y = c.y; go -= d; crumbs.shift(); continue; } if (d > 0.05) { const k = Math.min(1, go / d); l.x += (c.x - l.x) * k; l.z += (c.z - l.z) * k; l.y += (c.y - l.y) * k; } break; }
+    const dx = l.x - x0, dz = l.z - z0, d = Math.hypot(dx, dz), { pose: p } = l; p.way += d; p.run = damp(p.run, clamp(pace / 2.2, 0, 1), 10, dt);
+    const look = pace > 0.4 && d > 1e-4 ? Math.atan2(dx, dz) : Math.atan2(me.x - l.x, me.z - l.z); p.yaw += wrap(look - p.yaw) * (1 - Math.exp(-dt * (pace > 0.4 ? 9 : 4)));
+    const s = Math.floor(p.way / 0.52); if (s !== this.steps) { this.steps = s; if (p.run > 0.3) this.ring('stepStone', l.x, l.z, 1.6, 0.35); }
+  }
+
+  private play(dt: number, me: ReturnType<TaleHost['me']>): void {
+    const { lantern: l, fuse: f } = this;
+    if (this.n === 0) { const d = Math.hypot(l.x - me.x, l.z - me.z); l.pose.wave = damp(l.pose.wave, d < 32 && d > 2.2 ? 1 : 0, 4, dt); if (d < 26 && this.time > this.told) { this.told = this.time + 9; this.say('lantern', 'Psst! Du da! Hast Du kurz Zeit?', 4); } }
+    if (this.n === 1) {
+      const was = this.trail.seen; if (me.foot) this.trail.update(me.x, me.z); const { seen } = this.trail;
+      for (const c of CLUES) if (was < c.far - 14 && seen >= c.far - 14) this.say('lantern', 'Da hat sie etwas verloren!');
+      if (was < 5 && seen >= 5) this.say('lantern', 'Siehst Du? Zwei Federn. Das ist sie.'); if (was < TRACK.long - 14 && seen >= TRACK.long - 14) this.say('lantern', 'Da drin rumpelt es!', 5);
+    }
+    if (this.n === 2) this.hunt(dt, me);
+    if (this.n === 3 && this.counters) {
+      const c = this.counters, was = c.open; if (Math.hypot(me.x - OFFICE.x, me.z - OFFICE.z) > OFFICE.r + 12) { if (c.open >= 0) { c.open = -1; c.t = -1.5; } return; }
+      c.update(dt, me.foot ? me : null); if (c.open >= 0 && c.open !== was) { const at = deskAt(c.open); this.ring('uiConfirm', at.x, at.z, 1, 1); this.ring('tick', at.x, at.z, 2, 0.8, 0.12); }
+      if (c.got) { const at = deskAt(was); this.ring('hitMetal', at.x, at.z, 0.55, 0.7); this.ring('land', at.x, at.z, 0.7, 1); this.ring('combo', at.x, at.z, 1, 0.5, 0.15); f.pose.kick = 1; f.pose.glad = 1; const text = STAMPS[c.stamps - 1]; this.host.note(`${tr('Stempel {n} von {all}.', { n: c.stamps, all: STAMPS.length })} ${tr(text)}`); if (c.stamps >= STAMPS.length) this.over = 0.01; else this.say('fuse', ['Einer!', 'Zwei!', 'Weiter, weiter!', 'Nur noch einer!'][c.stamps - 1], 2.4); }
+      if (c.missed) { this.ring('noEnergy', deskAt(was).x, deskAt(was).z, 1, 0.7); this.host.note(LUNCH); }
+      if (this.over) { this.over += dt; if (this.over > 2.6) { this.over = 0; this.counters = null; this.onWon?.(); } }
+    }
+    if (this.n === 4 && Math.hypot(SWITCH.x - me.x, SWITCH.z - me.z) < 9 && Math.abs(me.y - SWITCH.y) < 2 && this.time > this.told) { this.told = this.time + 12; this.say('fuse', 'Da ist er! Ich halte so lange die Luft an.', 4); }
+  }
+
+  /** The chase on the square. */
+  private hunt(dt: number, me: ReturnType<TaleHost['me']>): void {
+    const { fuse: f, shock: s } = this, c = (this.chase ??= new Chase(CABINET.x + 14, CABINET.z)), far = Math.hypot(c.at.x - me.x, c.at.z - me.z); if (far > 90) return;
+    c.update(dt, me.foot && Math.abs(me.y - f.y) < 2.5 ? me : null); const at = c.at;
+    if (c.bang) { s.t = 0; f.pose.kick = 1; this.ring('hitShock', at.x, at.z, 1, 1); this.ring('thunder', at.x, at.z, 1.6, 0.5); this.host.clear(at.x, at.z, SHOCK + 3); }
+    if (c.struck) { const dx = me.x - at.x, dz = me.z - at.z, d = Math.hypot(dx, dz) || 1; this.host.throws(dx / d, dz / d); this.say('fuse', 'Finger weg! Ich stehe unter Strom!', 2.6); }
+    if (c.touched) { f.pose.kick = 1; this.ring('hitMetal', at.x, at.z, 1.5, 0.6); this.ring('combo', at.x, at.z, 1.2, 0.6); this.say('fuse', CRIES[c.hits - 1], 3.6); if (c.mood === 'caught') this.over = 0.01; }
+    if (c.mood === 'charge' && c.t < dt * 1.5) { this.ring('buff', at.x, at.z, 1.5, 0.7); if (far < SHOCK + 2) this.say('lantern', 'Weg da! Raus aus dem Kreis!', 2); }
+    if (c.mood === 'worn' && c.t < dt * 1.5 && !c.hits) this.say('lantern', 'Jetzt! Sie ist leer!', 2.2);
+    if (this.over) { this.over += dt; if (this.over > 3.4) { this.over = 0; this.onWon?.(); } }
+    if ((this.spread -= dt) < 0) { this.spread = 0.4; if (c.speed > 1) this.host.clear(at.x + Math.sin(at.yaw) * 2, at.z + Math.cos(at.yaw) * 2, 2); }
+  }
+
+  /** Where she is, and how she holds herself. */
+  private fuses(dt: number, me: ReturnType<TaleHost['me']>): void {
+    const { fuse: f, chase: c, shock: s } = this, p = f.pose; if (this.film) return;
+    if (c && this.n === 2) {
+      const at = c.at; this.put(f, at.x, at.z, p.yaw + wrap((c.mood === 'caught' ? Math.atan2(me.x - at.x, me.z - at.z) : at.yaw) - p.yaw) * (1 - Math.exp(-dt * 10))); p.way += c.speed * dt; p.run = damp(p.run, clamp(c.speed / 3, 0, 1), 12, dt); p.charge = damp(p.charge, c.power, 16, dt); p.worn = damp(p.worn, c.mood === 'worn' ? 1 : 0, 6, dt); p.sits = damp(p.sits, c.mood === 'caught' && c.t > 0.5 ? 1 : 0, 6, dt); p.glad = 0;
+      if (c.speed > 3 && Math.floor(p.way / 0.6) % 2 === 0 && Math.random() < dt * 5) this.ring('tick', at.x, at.z, 0.8 + Math.random() * 0.4, 0.3);
+    } else {
+      const at = this.n === 3 ? { x: OFFICE.x, z: OFFICE.z, y: null } : this.n === 4 ? { x: SWITCH.x + Math.cos(SWITCH.yaw) * 1.7, z: SWITCH.z - Math.sin(SWITCH.yaw) * 1.7, y: SWITCH.y } : null; Object.assign(p, { charge: 0, worn: 0, sits: 0, run: damp(p.run, 0, 8, dt) });
+      if (at) { this.put(f, at.x, at.z, p.yaw + wrap(Math.atan2(me.x - at.x, me.z - at.z) - p.yaw) * (1 - Math.exp(-dt * 4)), at.y ?? undefined); p.glad = damp(p.glad, p.kick > 0.05 || this.over ? 1 : 0, 6, dt); }
+    }
+    const show = s.t < 0.7 || p.charge > 0.02; s.kit.group.visible = show; if (!show) return;
+    s.t += dt; s.kit.group.position.set(f.x, f.y + 0.09, f.z); const on = p.charge; s.edge.visible = s.fill.visible = on > 0.02; s.edge.scale.setScalar(1 + 0.012 * Math.sin(this.time * 30) * on); s.fill.scale.setScalar(Math.max(0.05, on)); (s.edge.material as { opacity?: number }).opacity = 1; s.fill.visible &&= Math.sin(this.time * (10 + 26 * on)) > -0.6;
+    const u = s.t / 0.55; s.wave.visible = u < 1; s.wave.scale.setScalar(Math.max(0.01, SHOCK * 1.25 * (1 - (1 - Math.min(1, u)) ** 2.4))); s.bolts.visible = s.t < 0.3 && (uStill.value > 0 || Math.floor(s.t * 28) % 2 === 0); s.bolts.rotation.y = Math.floor(s.t * 28) * 1.3;
+  }
+
+  private footprints(dt: number, x: number, z: number): void {
+    const { lantern: l } = this, on = this.n === 1 && !this.film; if (on && !this.prints && Math.hypot(START.x - x, START.z - z) < 900) this.prints = new Prints(this.group, this.ground);
+    this.prints?.update(this.time, this.trail.seen, l, l.group.visible ? 1 : 0); this.pool.update(dt, this.ground, l, l.group.visible && l.pose.up < 1 ? (this.n === 1 ? 1 : 0.55) * (1 - 0.75 * l.pose.stiff) : 0);
+  }
+
+  private pictures(dt: number, me: { x: number; y: number; z: number }): void {
+    for (const a of [this.lantern, this.fuse]) {
+      const d = Math.hypot(a.x - me.x, a.z - me.z), is = a.who === 'lantern' ? this.n === 0 || !!this.film || (this.along && !a.group.userData.gone) : !!this.film || (this.n > 1 && this.n < LAST), there = is && d < SEEN;
+      a.group.visible = there && (!this.film || a.group.userData.shown !== false); if (!there) continue; if (!a.fig) { this.dress(a); continue; }
+      a.says -= dt; a.pose.kick = Math.max(0, a.pose.kick - dt / 0.55); const { mesh } = a.words, talks = a.says > 0 && d < 40; mesh.visible = talks; if (talks) { const k = Math.min(1, a.says / 0.2) * clamp(0.55 + d * 0.07, 0.75, 1.9); mesh.scale.setScalar(k); mesh.position.y = (a.who === 'lantern' ? 2.05 : 1.45) + a.pose.up + 0.5 * k; }
+      a.kit.group.position.set(a.x, a.y, a.z); a.kit.group.rotation.y = a.pose.yaw; a.shade.scale.setScalar(1 / (1 + a.pose.up)); a.kit.time.value = this.time;
+      const { root, state } = a.fig, eye = 1.5, dx = me.x - a.x, dz = me.z - a.z, side = wrap(Math.atan2(dx, dz) - a.pose.yaw), sees = d < 25 && Math.abs(side) < 1.8 ? clamp(side, -0.8, 0.8) : 0.35 * Math.sin(this.time * 0.7);
+      root.position.set(a.x, a.y + a.pose.up, a.z); root.rotation.set(0, a.pose.yaw, 0); state.uKick.value = 0.6 * a.pose.kick; state.uGlad.value = a.pose.stiff > 0.5 ? -a.pose.stiff : a.pose.glad; state.uGaze.value = [clamp(sees * 0.8, -0.7, 0.7), clamp((me.y + eye - a.y - (a.who === 'lantern' ? 1.4 : 0.85)) / Math.max(1.5, d), -0.4, 0.5)]; a.fig.far(d > PLAIN); state.uMid.value.setFromMatrixPosition(root.matrixWorld).y += a.who === 'lantern' ? 1.2 : 0.7;
+      if (a.who === 'lantern') { poseLantern(a.fig as Lantern, a.pose, this.time, sees); state.uFull.value = damp(state.uFull.value, 1 - 0.72 * a.pose.stiff, 5, dt); a.halo.at.position.y = 1.45 + a.pose.up; a.halo.power(state.uFull.value * (0.3 + 0.35 * MathUtils.smoothstep(d, 2, 14))); } else {
+        poseFuse(a.fig as Fuse, a.pose, this.time); const { charge: c, worn: w } = a.pose, dim = 1 - 0.8 * w * (0.5 + 0.5 * Math.sin(this.time * 17)); state.uRing.value.set(1.9 * dim + 0.6 * c, (0.5 + 1.9 * c) * dim, (0.12 + 2.9 * c) * dim); a.halo.at.position.y = 0.75 + a.pose.up; a.halo.power((0.12 + 0.7 * c + 0.8 * a.pose.kick) * (0.35 + 0.65 * MathUtils.smoothstep(d, 2, 9)) * dim);
+      }
+    }
+  }
+  private dress(a: Actor): void {
+    if (a.asked) return; a.asked = true; const gone = () => this.gone;
+    void (a.who === 'lantern' ? dress(a.d, this.shared, gone, 'assets/tale/lantern.glb', LANTERN) : dress(a.d, this.shared, gone, 'assets/tale/fuse.glb', FUSE)).then((fig) => { if (fig) { a.fig = fig; a.group.add(fig.root); } }).catch((e: unknown) => { console.warn('tale', e); setTimeout(() => { a.asked = false; }, 5000); });
+  }
+  private gone = false;
+
+  /** A film has the stage: `at` is its middle, and everything of the story moves by the seconds of the film. Null when it is over. */
+  stage(name: 'meet' | 'burst' | 'light' | null, spot?: { x: number; y: number; z: number; yaw: number }): void {
+    const { lantern: l, fuse: f } = this; this.film = name && { name, t: 0 }; this.scene = spot ?? null; for (const a of [l, f]) { a.group.userData.shown = true; a.words.mesh.visible = false; a.says = 0; }
+    if (!name) { Object.assign(l.pose, { ...POSE, yaw: l.pose.yaw }); Object.assign(f.pose, { ...POSE, yaw: f.pose.yaw }); this.crumbs.length = 0; } this.cue = -1;
+  }
+  private scene: { x: number; y: number; z: number; yaw: number } | null = null; private cue = -1;
+  /** One picture of a film further on. */
+  act(dt: number): void {
+    const { film: f, scene: o } = this; if (!f || !o) return; const was = f.t; f.t += dt; this.time += dt; const { t } = f, s = Math.sin(o.yaw), c = Math.cos(o.yaw), past = (at: number) => was < at && t >= at;
+    /** in the axes of the film: to the right and towards the camera */
+    const stand = (a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y = 0) => { a.x = o.x + c * x + s * z; a.z = o.z - s * x + c * z; a.y = o.y + y; Object.assign(a.pose, { ...POSE, kick: a.pose.kick, ...p, yaw: o.yaw + yaw }); };
+    ACTS[f.name]({ t, past, stand, lantern: this.lantern, fuse: this.fuse, say: (who, text, long) => this.say(who, text, long) });
+    this.places(o.x, o.z); this.pictures(dt, { x: o.x + s * 6, y: o.y, z: o.z + c * 6 }); this.pool.update(dt, this.ground, this.lantern, f.name === 'light' ? 0.4 : 1 - 0.75 * this.lantern.pose.stiff);
+  }
+
+  /** They are not walked through, and passers-by go round what stands there. */
+  solids(x: number, z: number): readonly Solid[] {
+    const out: Solid[] = [], ring = (px: number, pz: number, r: number, base: number, high: number) => { if (Math.hypot(px - x, pz - z) < 9) out.push({ ring: Array.from({ length: 6 }, (_, i) => [px + Math.cos((i * Math.PI) / 3) * r, pz + Math.sin((i * Math.PI) / 3) * r]).flat(), base: base - 0.2, top: base + high, thin: true }); };
+    for (const s of this.set.values()) if (s.r) ring(s.x, s.z, s.r, s.y, 2.2); const { fuse: f, lantern: l } = this; if (f.group.visible && this.n > 2) ring(f.x, f.z, 0.4, f.y, 1.2); if (l.group.visible && this.n === 0) ring(l.x, l.z, 0.35, l.y, 2);
+    return out;
+  }
+  dispose(): void { this.gone = true; for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
+}
+
+/** Seconds into the films at which the doors burst, and the switch goes over. */
+export const BURST = 5.2, LEVER = 9.4;
+interface Stage { t: number; past(at: number): boolean; stand(a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y?: number): void; lantern: Actor; fuse: Actor; say(who: Who, text: string, seconds?: number): void }
+const beat = (t: number, from: number, to: number) => ramp(t, from, from + 0.25) * (1 - ramp(t, to - 0.25, to));
+/** What the two do in the films, by the second. */
+const ACTS: Record<'meet' | 'burst' | 'light', (o: Stage) => void> = {
+  // it stands like any lamp until somebody comes near, wakes up, and stretches its legs for the first time in two hundred years
+  meet({ t, stand, lantern, fuse, past }) {
+    const wakes = ramp(t, 4.3, 4.9), step = ramp(t, 8.6, 9.8); fuse.group.userData.shown = false; if (past(4.4)) lantern.pose.kick = 1;
+    stand(lantern, -0.25, 0.55 * step - 0.4, 0.95 * ramp(t, 5.4, 6.2) * (1 - 0.35 * ramp(t, 8.4, 9)), { stiff: 1 - wakes, wave: beat(t, 9.9, 13), glad: beat(t, 6.4, 8.2) + ramp(t, 10, 10.4), run: beat(t, 8.5, 9.9), way: 1.1 * step, up: 0.16 * Math.sin(Math.PI * clamp((t - 4.5) / 0.5, 0, 1)) });
+  },
+  burst({ t, stand, lantern, fuse, past, say }) {
+    const u = t - BURST, leap = clamp(u / 0.75, 0, 1), runs = Math.max(0, t - 9.3); fuse.group.userData.shown = u > 0; if (past(BURST) || past(BURST + 0.76)) fuse.pose.kick = 1; if (past(6.9)) say('fuse', 'Ich habe Feierabend!', 2.2);
+    stand(lantern, -2.1, 1.2, 1.9 - 0.4 * ramp(t, 5.2, 5.5), { up: 0.22 * Math.sin(Math.PI * clamp((t - 5.35) / 0.45, 0, 1)), wave: beat(t, 2.2, 4), run: 0 });
+    stand(fuse, runs * 2.2, 0.35 + 2.1 * leap + runs * 1.6, runs > 0 ? 0.95 : 0.9 * Math.sin(ramp(t, 6.4, 8.8) * Math.PI * 2), { up: u > 0 ? Math.sin(Math.PI * leap) * 1.15 : 0, run: ramp(t, 9.2, 9.5), way: runs * 4.6, charge: beat(t, 8.2, 9.2) * 0.6 });
+  },
+  // the lever is on the right hand of the hero; the fuse leaves with her case, and turns round once more
+  light({ t, stand, lantern, fuse, past, say }) {
+    const leaves = Math.max(0, t - 19.5), turns = beat(t, 21.4, 23.6); if (past(LEVER)) lantern.pose.kick = fuse.pose.kick = 1; if (past(11.6)) say('lantern', 'Da ist es wieder!', 2.4); if (past(21.5)) say('fuse', 'Tschüss, Berlin!', 2.2);
+    const cheer = ramp(t, 11.2, 11.6), hop = cheer * (1 - ramp(t, 18.6, 19.2)) * Math.abs(Math.sin(t * 5)) * (uStill.value ? 0.1 : 0.34), way = Math.min(leaves, 1.9) * 1.3 + Math.max(0, t - 23.6) * 1.3;
+    stand(lantern, -2.2, -0.3, 0.5, { glad: cheer, wave: beat(t, 20.2, 26), up: hop * 0.6, stiff: 0 }); stand(fuse, 1.9 + way, 0.2 + way * 0.35, leaves ? 1.2 * (1 - turns) - 0.1 * turns : -0.4, { glad: cheer, up: hop, run: leaves && !turns ? 1 : 0, way: way * 1.1, wave: turns });
+  },
+};
+
+function poseLantern({ joints: j, rest: r }: Lantern, p: Pose, time: number, sees: number): void {
+  const phi = (p.way / 1.04) * Math.PI * 2, still = (1 - p.run) * (1 - p.stiff), run = p.run, breath = still * Math.sin(time * 1.9), kick = p.kick;
+  j.body.position.y = r.body.y + run * 0.05 * Math.abs(Math.sin(phi)) + breath * 0.008; j.body.rotation.set(run * 0.12, 0, run * 0.09 * Math.sin(phi) + still * 0.025 * Math.sin(time * 0.9));
+  for (const [leg, foot, at] of [['legL', 'footL', 0], ['legR', 'footR', Math.PI]] as const) { j[leg].rotation.x = -run * 0.62 * Math.sin(phi + at) + (p.up > 0.02 ? 0.25 : 0); j[foot].rotation.x = run * 0.85 * Math.max(0, Math.cos(phi + at)) + (p.up > 0.02 ? 0.5 : 0); }
+  const hang = 0.1 + still * 0.05 * Math.sin(time * 1.3), wave = p.wave * (2.25 + 0.35 * Math.sin(time * 9)), cheer = p.glad * (1 - p.wave) * 1.9;
+  j.armL.rotation.set(run * 0.75 * Math.sin(phi) * (1 - p.wave), 0, hang + cheer + kick * 0.5); j.armR.rotation.set(-run * 0.75 * Math.sin(phi), 0, -hang - Math.max(cheer, wave) - kick * 0.5);
+  j.head.position.y = r.head.y + 0.05 * Math.sin(Math.PI * kick); j.head.rotation.set(-run * 0.08 + still * 0.03 * Math.sin(time * 1.1), (1 - p.stiff) * sees * 0.75, -run * 0.07 * Math.sin(phi) + still * 0.05 * Math.sin(time * 0.6) + p.glad * 0.09 * Math.sin(time * 6));
+  j.brow.position.y = r.brow.y + 0.022 * Math.max(kick, p.glad * 0.6) + still * 0.012 * Math.max(0, Math.sin(time * 0.8)) - 0.02 * p.stiff; j.scarf.rotation.set(-run * (0.55 + 0.18 * Math.sin(time * 13)) - still * 0.05 * Math.sin(time * 2.3), 0, run * 0.12 * Math.sin(phi) + still * 0.06 * Math.sin(time * 1.7));
+}
+function poseFuse({ joints: j, rest: r }: Fuse, p: Pose, time: number): void {
+  const phi = (p.way / 1.15) * Math.PI * 2, { run, sits, worn, charge } = p, still = (1 - run) * (1 - sits), bounce = run * 0.13 * Math.abs(Math.sin(phi)), shiver = charge * (uStill.value ? 0.2 : 1), jump = p.up > 0.05 ? 1 : 0, hop = still * (1 - charge) * 0.02 * Math.sin(time * 3.1);
+  const down = sits * (r.body.y - 0.3), stretch = 1 + (jump * 0.3 + bounce * 1.1 + hop * 2 - charge * 0.24) * (1 - sits);
+  j.body.position.set(shiver * 0.012 * Math.sin(time * 71), r.body.y - down + (stretch - 1) * r.legL.y * -2.2 * -1 + (r.body.y - 0.15) * (stretch - 1), shiver * 0.012 * Math.cos(time * 83));
+  j.body.rotation.set(run * 0.2 * (1 - worn) + worn * 0.16 - sits * 0.12 - charge * 0.1, 0, run * 0.1 * Math.sin(phi) + worn * 0.13 * Math.sin(time * 3.3) + shiver * 0.03 * Math.sin(time * 60)); j.body.scale.set(1 + 0.05 * charge, 1 - 0.07 * charge + 0.05 * p.kick, 1 + 0.05 * charge);
+  for (const [leg, foot, at, side] of [['legL', 'footL', 0, 1], ['legR', 'footR', Math.PI, -1]] as const) {
+    j[leg].scale.y = stretch * (1 - 0.35 * sits); j[leg].rotation.set(-run * 0.75 * Math.sin(phi + at) * (1 - sits) - sits * 1.42, 0, side * (0.08 * charge + 0.24 * sits)); j[foot].scale.y = 1 / j[leg].scale.y; j[foot].rotation.x = run * 0.5 * Math.max(0, Math.cos(phi + at)) + jump * 0.4 + sits * (0.1 * Math.sin(time * 1.5) + 0.2);
+  }
+  const wave = p.wave * (2.4 + 0.3 * Math.sin(time * 10)); j.armL.rotation.set(run * 0.9 * Math.sin(phi) * (1 - worn), 0, 0.12 + Math.max(wave, p.glad * (1.7 + 0.3 * Math.sin(time * 11)), 1.1 * jump) + charge * 0.9 + 0.05 * Math.sin(time * 2) * still);
+  j.armR.rotation.set(-run * 0.35 * Math.sin(phi), 0, -0.1 - charge * 0.35 - 0.6 * jump - 0.12 * p.glad); j.case.rotation.set(run * 0.3 * Math.sin(phi + 0.7), 0, 0.08 * Math.sin(time * 2.1));
+  // the hat comes down a moment later than its head
+  j.hat.position.y = r.hat.y + run * 0.05 * Math.max(0, -Math.cos(2 * phi)) + 0.24 * Math.sin(Math.PI * p.kick) + (p.up > 0.05 ? 0.1 : 0); j.hat.rotation.set(-0.1 * worn - 0.16 * sits, 0, 0.05 * Math.sin(time * 1.4) + p.kick * 0.5 * Math.sin(p.kick * 9)); j.brow.position.y = r.brow.y - 0.03 * charge + 0.035 * Math.max(worn, sits, p.glad); j.brow.rotation.x = 0;
+}
+
+/** A speech bubble with one to three lines. */
+function bubble(c: CanvasRenderingContext2D, w: number, h: number, state: string | number): void {
+  const words = String(state).split(' '), lines: string[] = []; if (!state) return; c.font = '700 74px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; for (const e of words) { const last = lines.at(-1); if (last !== undefined && c.measureText(`${last} ${e}`).width < w * 0.86) lines[lines.length - 1] = `${last} ${e}`; else lines.push(e); }
+  const size = lines.length > 2 ? 62 : 74, high = lines.length * size * 1.08 + 40, wide = Math.min(w - 8, Math.max(...lines.map((l) => c.measureText(l).width)) * (size / 74) + 76), x = (w - wide) / 2, y = h - high - 34;
+  c.fillStyle = '#f6f1e4'; c.strokeStyle = '#14161b'; c.lineWidth = 9; c.beginPath(); c.roundRect(x, y, wide, high, 26); c.moveTo(w / 2 - 24, y + high - 5); c.lineTo(w / 2 + 6, h - 4); c.lineTo(w / 2 + 28, y + high - 5); c.stroke(); c.fill();
+  c.fillStyle = '#14161b'; c.font = `700 ${size}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; lines.forEach((l, i) => c.fillText(l, w / 2, y + 22 + size * 1.08 * (i + 0.5), w * 0.94));
+}
+/** Jagged lines of light from a middle, some along the ground and some up. */
+function bolts(n: number): BufferGeometry {
+  const at: number[] = [], roll = (i: number) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + roll(i) * 0.4, up = roll(i + 50) * 0.9, long = SHOCK * (0.6 + 0.4 * roll(i + 9)); let [px, py, pz] = [0, 0.7, 0]; for (let k = 1; k <= 7; k++) { const f = k / 7, x = Math.cos(a) * long * f + (roll(i * 7 + k) - 0.5) * 0.8, z = Math.sin(a) * long * f + (roll(i * 5 + k) - 0.5) * 0.8, y = 0.7 * (1 - f) + up * 3 * f * (1 - f) * 2 + 0.1 + (roll(i * 3 + k) - 0.5) * 0.4, w = 0.07 * (1.1 - f); at.push(px, py - w, pz, px, py + w, pz, x, y + w, z, px, py - w, pz, x, y + w, z, x, y - w, z); [px, py, pz] = [x, y, z]; } }
+  return new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
+}
+
+/** The footprints: two springs with soles, which only shine where the lantern is. A light runs along them, the way she went. */
+class Prints {
+  private readonly d = new Disposer(); private readonly mesh: InstancedMesh; private readonly own: InstancedBufferAttribute; private from = -1; private short = true;
+  private readonly at = { value: new Vector3() }; private readonly time = { value: 0 };
+  constructor(to: Object3D, private readonly ground: Ground) {
+    const map = canvasTexture(this.d, 96, 192, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(20, 10, 56, 104, 27); c.fill(); c.beginPath(); c.roundRect(25, 128, 46, 50, 16); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.moveTo(56, 24); c.lineTo(34, 68); c.lineTo(47, 68); c.lineTo(40, 102); c.lineTo(64, 56); c.lineTo(50, 56); c.fill(); c.lineWidth = 5; for (const y of [142, 153, 164]) { c.beginPath(); c.moveTo(24, y); c.lineTo(72, y); c.stroke(); } });
+    const look = this.d.add(new ShaderMaterial({ uniforms: { uMap: { value: map }, uLamp: this.at, uTime: this.time, uStill }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      vertexShader: 'attribute float aNth; varying vec2 vUv; varying vec3 vAt; varying float vN; void main() { vUv = uv; vN = aNth; vec4 w = instanceMatrix * vec4( position, 1.0 ); vAt = w.xyz; gl_Position = projectionMatrix * modelViewMatrix * w; }',
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uLamp; uniform float uTime, uStill; varying vec2 vUv; varying vec3 vAt; varying float vN;
+        void main() { float a = texture2D( uMap, vUv ).a, d = distance( vAt.xz, uLamp.xy ), near = smoothstep( ${LIGHT.toFixed(1)}, ${(LIGHT * 0.45).toFixed(1)}, d ) * uLamp.z, run = pow( max( 0.0, 0.5 + 0.5 * sin( vN * 0.42 - uTime * mix( 7.0, 1.0, uStill ) ) ), 6.0 );
+          gl_FragColor = vec4( mix( vec3( 0.1, 0.75, 1.5 ), vec3( 0.75, 1.7, 2.4 ), run ) * a * near * ( 0.75 + 0.9 * run ), 1.0 ); }`.replace('smoothstep( 10.0, 4.5, d )', '( 1.0 - smoothstep( 4.5, 10.0, d ) )') }));
+    const g = this.d.add(new PlaneGeometry(0.2, 0.4).rotateX(-Math.PI / 2)); this.own = new InstancedBufferAttribute(new Float32Array(PRINTS), 1); g.setAttribute('aNth', this.own); this.mesh = this.d.add(new InstancedMesh(g, look, PRINTS)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; to.add(this.mesh);
+  }
+  update(time: number, seen: number, lamp: { x: number; z: number }, power: number): void {
+    this.time.value = time; this.at.value.set(lamp.x, lamp.z, power); const from = Math.max(0, Math.floor(seen / PACE) - PAST); if (from === this.from && !this.short) return; this.from = from; this.short = false; const e = this.mesh.instanceMatrix.array as Float32Array;
+    for (let i = 0; i < PRINTS; i++) {
+      const n = from + i, s = n * PACE, at = TRACK.at(s), side = n % 2 ? 0.13 : -0.13, x = at.x + Math.cos(at.yaw) * side, z = at.z - Math.sin(at.yaw) * side, y = s < TRACK.long - 1.2 ? this.ground.height(x, z) : null; if (y === null && s < TRACK.long - 1.2) this.short = true;
+      // lies on the slope of the ground: a print is small enough for its yaw alone; its toes point where she went
+      const c = Math.cos(at.yaw + Math.PI), q = Math.sin(at.yaw + Math.PI), k = y === null ? 0 : 1; e.set([c * k, 0, -q * k, 0, 0, k, 0, 0, q * k, 0, c * k, 0, x, (y ?? -99) + 0.035, z, 1], i * 16); this.own.setX(i, n);
+    }
+    this.mesh.instanceMatrix.needsUpdate = this.own.needsUpdate = true;
+  }
+  dispose(): void { this.mesh.removeFromParent(); this.d.dispose(); }
+}
+
+/** The warm light of the lantern on the ground: a round cloth that lies over kerbs and steps. */
+class Pool {
+  private readonly d = new Disposer(); private readonly mesh: Mesh; private readonly power = { value: 0 }; private readonly was = new Vector2(1e9, 0); private readonly at: BufferAttribute;
+  constructor(to: Object3D) {
+    const rings = 9, round = 28, g = this.d.add(new BufferGeometry()), far: number[] = [0], index: number[] = []; for (let r = 1; r <= rings; r++) for (let i = 0; i < round; i++) far.push(r / rings);
+    for (let i = 0; i < round; i++) { index.push(0, 1 + ((i + 1) % round), 1 + i); for (let r = 0; r < rings - 1; r++) { const a = 1 + r * round + i, b = 1 + r * round + ((i + 1) % round); index.push(a, b, a + round, b, b + round, a + round); } }
+    this.at = new BufferAttribute(new Float32Array(far.length * 3), 3); g.setAttribute('position', this.at); g.setAttribute('aFar', new BufferAttribute(new Float32Array(far), 1)); g.setIndex(index);
+    this.mesh = new Mesh(g, this.d.add(new ShaderMaterial({ uniforms: { uPower: this.power }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute float aFar; varying float vF; void main() { vF = aFar; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'uniform float uPower; varying float vF; void main() { float k = max( 0.0, 1.0 - vF ); gl_FragColor = vec4( vec3( 0.34, 0.17, 0.045 ) * ( k * k + 0.9 * k * k * k * k ) * uPower, 1.0 ); }' }))); this.mesh.frustumCulled = false; to.add(this.mesh);
+  }
+  update(dt: number, ground: Ground, { x, y, z }: { x: number; y: number; z: number }, power: number): void {
+    this.power.value = damp(this.power.value, power, 6, dt); this.mesh.visible = this.power.value > 0.01; if (!this.mesh.visible || Math.hypot(this.was.x - x, this.was.y - z) < 0.12) return; this.was.set(x, z);
+    // on a roof the ground is far below
+    const n = this.at.count, up = y - (ground.height(x, z) ?? y) > 1.5, reach = LIGHT * 0.62; for (let i = 0; i < n; i++) { const r = i ? Math.floor((i - 1) / 28) + 1 : 0, a = ((i - 1) % 28) * (Math.PI / 14), px = x + Math.cos(a) * (r / 9) * reach, pz = z + Math.sin(a) * (r / 9) * reach; this.at.setXYZ(i, px, (up ? y : ground.height(px, pz) ?? y) + 0.04, pz); } this.at.needsUpdate = true;
+  }
+  dispose(): void { this.mesh.removeFromParent(); this.d.dispose(); }
+}
