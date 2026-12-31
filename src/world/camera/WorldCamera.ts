@@ -4,7 +4,7 @@ import { SPEED } from '../core/mover';
 
 export type Perspective = 'third' | 'first';
 /** Room the camera needs on every side: less than a body, so that there is always some around a head. The near plane is so close that its corners stay within it, even over a steep slope and in the widest picture. */
-const ROOM = 0.25, NEAR = 0.05, /** whoever sits has nothing of the world so close, but their own face */ SEATED = 0.2, /** degrees */ WIDE = 60;
+const ROOM = 0.25, NEAR = 0.05, /** from behind the own body nothing is so close: twice as far, and where the depth is only kept in 24 bits distant walls fight half as much */ BEHIND = 0.1, /** whoever sits has nothing of the world so close, but their own face */ SEATED = 0.2, /** degrees */ WIDE = 60;
 /** Metres behind somebody who stands, and more for whoever runs; height of the point it turns round; and closer than this the own body is in the way. */
 const BACK = 3.3, FAST = 0.9, PIVOT = 1.55, CLOSE = 0.9;
 const UP = { third: [-1.25, 0.75], first: [-1.45, 1.45] } as const;
@@ -73,7 +73,7 @@ export class WorldCamera {
     this.pace += ((this.above ? 1 : -1) / FLIGHT - this.pace) * (1 - Math.exp(-dt * 9)); this.flown = Math.max(0, Math.min(1, this.flown + this.pace * dt)); if (this.flown === 0 || this.flown === 1) this.pace = 0;
     // on the way it always turns to the same side, wherever somebody who drives looks meanwhile
     const to = NORTH - this.yaw; this.swing = this.flown ? this.swing + nearest(to - this.swing) : nearest(to);
-    if (this.flown) this.soar(x, shown + 1, z, own ? 0 : this.dist, g); else { this.share = 0; lens.lookAt(position.x + dx, position.y + dy, position.z + dz); this.frame(this.wide, seat && own ? SEATED : NEAR); }
+    if (this.flown) this.soar(x, shown + 1, z, own ? 0 : this.dist, g); else { this.share = 0; lens.lookAt(position.x + dx, position.y + dy, position.z + dz); this.frame(this.wide, !own ? BEHIND : seat ? SEATED : NEAR); }
     if (this.shake > 0.01) { const a = this.shake * 0.02 * (1 - this.flown), { t } = this; this.lens.rotateX(Math.sin(t * 47) * a); this.lens.rotateY(Math.sin(t * 39 + 1) * a); this.lens.rotateZ(Math.sin(t * 53 + 2) * a); }
   }
 

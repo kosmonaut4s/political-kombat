@@ -47,6 +47,7 @@ export const NEWS: readonly News[] = [
       'Auch die Häuser kannst Du jetzt aus der Nähe ansehen: Putz mit Körnung und feinen Rissen, Naturstein mit Poren, Ziegel und Steinblöcke mit tiefen Fugen. Jedes Haus hat eigene Fensterrahmen, weiß, grün, braun oder aus dunklem Metall, und das Glas liegt sichtbar dahinter.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
       'Die Haare der Passanten leuchten nicht mehr im Pink der Schilder, sie behalten ihre eigene Farbe. Gefärbte Haare sind jetzt grün bis blau.',
+      'Nichts flackert mehr: Bildschirme an den Wänden, Leuchtschilder, Lichterketten über den Läden, Spiegelungen in der U-Bahn und weit entfernte Häuser bleiben jetzt ruhig, wenn Du Dich langsam umsiehst.',
     ],
     places: [
       { id: 'geschichte', x: -198, z: 840, heading: -2.25, title: 'Wer hat das Licht ausgemacht?', text: 'Geh zur Laterne mit dem roten Schal und drück E. Links oben steht immer, was als Nächstes zu tun ist, und ein Klick darauf führt Dich hin. Die Geschichte merkt sich, wie weit Du bist.' },
@@ -54,6 +55,7 @@ export const NEWS: readonly News[] = [
       { id: 'u-bahn-zug', x: 661.9, z: -74, heading: 3.27, title: 'U-Bahn fahren', text: 'Geh die Treppe hinunter zum Bahnsteig der U6. Die Tafel zeigt, wann der Zug kommt. Steig ein und fahr bis Unter den Linden.' },
       { id: 'boden', x: 953.6, z: 560.1, heading: 0.06, title: 'Boden aus der Nähe', text: 'Schau beim Gehen nach unten: keine Platte gleicht der anderen. Dann über den Bordstein auf die Straße, dort liegen Risse, Flicken und Gullydeckel.' },
       { id: 'fassade', x: 732.1, z: 394.4, heading: 0.07, title: 'Fassade aus der Nähe', text: 'Geh dicht an die Wand und an das Fenster: Fugen, Putz und Rahmen haben Tiefe. Das Haus nebenan ist anders gebaut.' },
+      { id: 'ruhiges-bild', x: -190, z: 1030, heading: 2.2, title: 'Ruhige Bildschirme', text: 'Sieh Dich hier ganz langsam um: Die großen Bildschirme, die Lampen über den Läden und ihre Spiegelbilder auf der nassen Straße bleiben ruhig.' },
       { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
       { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
       { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Zieh die Stadt mit der Maus, tippe auf einen Ort und wechsle oben rechts zur Karte.' },
