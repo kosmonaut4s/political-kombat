@@ -20,6 +20,7 @@ export const NEWS: readonly News[] = [
       'Die Siegessäule ist neu gebaut: polierter Granit, Bronzereliefs, ein Mosaik aus Glas und eine goldene Viktoria. Nachts spielt sie eine Lichtshow, die Du durch den halben Tiergarten siehst.',
       'Gendarmenmarkt nach echtem Vorbild: Beide Dome mit ihren Kirchen und das Konzerthaus stehen neu da, mit Säulen, Giebeln, Statuen und Kuppeln. Die Treppen und Säulenhallen kannst Du betreten.',
       'Lichtshow am Konzerthaus: Notenlinien, Equalizer, fallende Akten und Lichtringe wechseln sich ab. Die Kirchen daneben bleiben ruhig.',
+      'Figurenwahl wie im Kino: Jede Figur hat eine eigene Bühne mit Lichtwand, Scheinwerfern, spiegelndem Boden und ihren Markenzeichen, vom Windrad bis zum langen Tisch. Wer noch keinen Gegner hat, sieht dessen Platz schon leuchten.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [

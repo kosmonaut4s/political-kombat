@@ -281,6 +281,9 @@ button, input, select { font: inherit; color: inherit; }
 .card > .title { animation: card-name 0.01s 0.24s both; }
 .card::before { content: ''; position: absolute; inset: -4% -3%; background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 35%, #fff)); clip-path: polygon(0.7em 0, 100% 0, calc(100% - 0.7em) 100%, 0 100%); transform: scaleX(0); animation: card-bar 0.56s cubic-bezier(0.65, 0, 0.2, 1); }
 .card-stamp { display: block; width: fit-content; margin: 0 0 0.5em 0.2em; padding: 0.02em 0.5em 0.08em; font-size: clamp(1rem, min(2vw, 4vh), 1.9rem); font-weight: 800; letter-spacing: 0.09em; color: #ff5a52; border: 0.13em solid; background: rgb(8 9 12 / 0.4); rotate: -7deg; animation: card-stamp 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+/* it stands on a stage of light, in the colour of that light */
+.select-screen .card > .label:last-child { width: fit-content; max-width: 100%; margin-top: 0.15em; padding: 0.05em 0.5em; background: rgb(6 7 11 / 0.82); }
+.select-screen .card[data-side='1'] > .label:last-child { margin-left: auto; }
 .card[data-side='1'] .card-stamp { margin: 0 0.2em 0.5em auto; rotate: 6deg; }
 @keyframes card-bar { 0% { transform: scaleX(0); transform-origin: var(--from); } 44% { transform: scaleX(1); transform-origin: var(--from); } 45% { transform: scaleX(1); transform-origin: var(--to); } 100% { transform: scaleX(0); transform-origin: var(--to); } }
 @keyframes card-name { from { opacity: 0; } to { opacity: 1; } }

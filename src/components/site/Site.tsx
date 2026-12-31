@@ -42,7 +42,7 @@ export function SiteBoard({ onGo, onPath }: { onGo(to: Left): void; onPath(path:
         <p className="label text-gold">Hier wird gerade gebaut · {ago(now.at)}</p>
         <h2 className="title text-3xl">{now.title}</h2>
         <p className="mt-1" role="status">{now.step}</p>
-        {now.place && <button type="button" className="btn btn-red mt-3" data-testid="site-watch" onClick={() => onGo(now.place!)}>Hingehen und zuschauen</button>}
+        {(now.place || now.path) && <button type="button" className="btn btn-red mt-3" data-testid="site-watch" onClick={() => { if (now.place) onGo(now.place); else onPath(now.path); }}>Hingehen und zuschauen</button>}
         {now.steps.length > 0 && <ol className="mt-3 grid gap-x-6 sm:grid-cols-2">{now.steps.map((s, i) => <li key={s} className={i < now.done ? 'text-emerald-400' : i === now.done ? 'text-gold' : 'text-mute'}>{i < now.done ? '✓' : i === now.done ? '▶' : '○'} {s}</li>)}</ol>}
       </section>}
       {states.length > 1 && <div className="seg mt-4" role="group" aria-label="Stand">{(['', ...states] as const).map((s) => <button key={s} type="button" aria-pressed={only === s} onClick={() => setOnly(s)}>{s ? STATES[s] : 'Alle'} ({s ? items.filter((i) => i.state === s).length : items.length})</button>)}</div>}
