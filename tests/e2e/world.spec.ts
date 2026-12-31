@@ -101,7 +101,13 @@ test('Berlin: while it loads the city is seen from above, can be moved and says 
   await expect(map).toBeVisible(); await expect(bar).toHaveAttribute('aria-valuenow', '0');
   const { width, height } = page.viewportSize()!; await page.mouse.move(width / 2, height / 2); await page.mouse.down(); await page.mouse.move(width / 2 - 120, height / 2 - 40, { steps: 4 }); await page.mouse.up(); await page.mouse.click(width / 2 + 60, height / 2);
   await map.getByRole('button', { name: 'Vergrößern' }).click(); await expect(map.locator('.loadmap-tip')).toBeVisible();
-  come(); await ready(page); await expect(map).toHaveCount(0); await expect(page.getByTestId('world-figure')).toBeVisible(); expect(errors).toEqual([]);
+  come(); await ready(page); await expect(map).toHaveCount(0); await expect(page.getByTestId('world-figure')).toBeVisible();
+  // whoever is out there has come before anybody walks; without a graphics chip nobody waits for them
+  if (!(await page.evaluate(() => (window as unknown as { __world: { gr: { software: boolean } } }).__world.gr.software))) {
+    const people = () => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /assets\/(people|sky|heroes|characters)\//.test(e.name)).length), before = await people();
+    expect(before).toBeGreaterThan(10); await page.waitForTimeout(3000); expect(await people()).toBe(before);
+  }
+  expect(errors).toEqual([]);
 });
 
 test('Berlin: P opens the large map, nobody walks meanwhile, and Escape closes the map only', async ({ page }) => {

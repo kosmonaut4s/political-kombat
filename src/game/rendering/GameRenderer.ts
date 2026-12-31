@@ -181,29 +181,33 @@ export class GameRenderer {
    * Compiles what a scene needs before its first picture, lit by the lights of `target`. Unlike the function of three.js it always comes back:
    * when the graphics chip lets go of its memory in between, the programs it waits for are never ready. `rush`: nobody sees a halt, so it takes no rests.
    */
-  prepare(scene: Object3D, camera: PerspectiveCamera, target?: Scene, rush = false): Promise<void> {
+  async prepare(scene: Object3D, camera: PerspectiveCamera, target?: Scene, rush = false): Promise<void> {
     const waiting = this.gl.compile(scene, camera, target), { properties } = this.gl;
-    return new Promise((done) => {
-      const look = () => {
-        // even a program that is ready keeps the graphics chip busy when it is used for the first time, some for 70 ms: a figure has ten of them, and all in one picture were a halt that everybody saw
-        let rest = 10;
-        for (const m of waiting) {
-          // hair and lashes, which one sees through and from both sides, have a program for each side
-          const all = [...((properties.get(m) as { programs?: Map<string, { isReady(): boolean; getUniforms(): unknown }> }).programs?.values() ?? [])]; if (all.some((p) => !p.isReady())) continue;
-          const from = performance.now(); if (all.some((p) => { p.getUniforms(); return !rush && performance.now() - from > 4; })) { rest = 40; break; }
-          waiting.delete(m);
-        }
-        if (waiting.size && !this.gl.getContext().isContextLost()) setTimeout(look, rest); else done();
-      };
-      look();
-    });
+    // even a program that is ready keeps the graphics chip busy when it is used for the first time, some for 70 ms: a figure has ten of them, and all in one picture were a halt that everybody saw
+    for (let rest = 0; waiting.size && !this.gl.getContext().isContextLost();) {
+      if (rest) await new Promise((yes) => setTimeout(yes, rest)); await this.idle(); rest = 10;
+      for (const m of waiting) {
+        // hair and lashes, which one sees through and from both sides, have a program for each side
+        const all = [...((properties.get(m) as { programs?: Map<string, { isReady(): boolean; getUniforms(): unknown }> }).programs?.values() ?? [])]; if (all.some((p) => !p.isReady())) continue;
+        const from = performance.now(); if (all.some((p) => { p.getUniforms(); return performance.now() - from > 4; })) { rest = rush ? 1 : 40; break; }
+        waiting.delete(m);
+      }
+    }
+  }
+  /** Once the chip has done what it has been given so far. Whoever asks it something before that waits for it, and the whole page with them. */
+  private async idle(): Promise<void> {
+    const gl = this.gl.getContext() as WebGL2RenderingContext, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!mark) return; gl.flush();
+    while (!gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise((yes) => setTimeout(yes, 4));
+    gl.deleteSync(mark);
   }
 
   /**
    * Hands pictures over to the graphics chip before they are needed, one at a time: each of them keeps the processor busy for a while, and a figure
    * has three. Whatever is moving in the meantime gets its turn in between.
    */
-  async upload(textures: Iterable<Texture>) { for (const t of textures) { await new Promise((r) => setTimeout(r, 20)); if (t.image) this.gl.initTexture(t); } }
+  async upload(textures: Iterable<Texture>) {
+    const { properties } = this.gl; for (const t of textures) { if (!t.image || (properties.get(t) as { __version?: number }).__version === t.version) continue; await new Promise((r) => setTimeout(r, 20)); await this.idle(); if (t.image) this.gl.initTexture(t); }
+  }
 
   beginFrame(scene?: Scene) { this.gl.info.reset(); if (scene) scene.environment = current(scene.environment); }
 

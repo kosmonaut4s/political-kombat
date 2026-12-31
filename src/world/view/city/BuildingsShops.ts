@@ -1,4 +1,5 @@
-import { SRGBColorSpace, TextureLoader } from 'three';
+import { SRGBColorSpace, Texture } from 'three';
+import { readSheet } from '../../../game/engine/assets';
 import { assetUrl } from '../../../services/assetUrl';
 import type { Uniforms } from './BuildingsShape';
 import type { Shared } from './shared';
@@ -29,12 +30,10 @@ vec3 shShop( vec2 p, vec2 r, float col, float seed, float half1, float px ) {
 `;
 export const shUniforms = (s: Shared): Uniforms => {
   const sheet = (name: string) => {
-    const t = new TextureLoader().load(assetUrl(`assets/shops/${name}.webp`), ({ image }: { image: HTMLImageElement }) => {
-      if (s.q.id !== 'LOW') return;
-      // a quarter of the memory is enough for a phone
-      const el = document.createElement('canvas'); el.width = image.width / 2; el.height = image.height / 2; el.getContext('2d')!.drawImage(image, 0, 0, el.width, el.height); t.image = el as unknown as HTMLImageElement;
-    }, undefined, () => { console.warn('Die Schaufenster ließen sich nicht laden.'); });
-    t.colorSpace = SRGBColorSpace; return { value: t };
+    // black until it has come; a quarter of the memory is enough for a phone
+    const at = { value: new Texture() }; let gone = false; at.value.addEventListener('dispose', () => { gone = true; });
+    void readSheet(assetUrl(`assets/shops/${name}.webp`), true, s.q.id === 'LOW' ? 0.5 : 1).then(async (t) => { t.colorSpace = SRGBColorSpace; if (!gone) await s.gr.upload([t]); if (gone) t.dispose(); else at.value = t; }).catch(() => { console.warn('Die Schaufenster ließen sich nicht laden.'); });
+    return at;
   };
   return { uShopBack: sheet('back'), uShopFront: sheet('front') };
 };

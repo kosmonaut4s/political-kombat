@@ -1,4 +1,4 @@
-import { BufferAttribute, type BufferGeometry, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
+import { BufferAttribute, type BufferGeometry, DefaultLoadingManager, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { readLevels } from '@/game/characters/detail';
 import { assetUrl } from '@/services/assetUrl';
@@ -98,6 +98,16 @@ export function widthOf(b: Uint8Array): number {
 async function readPicture(url: string, limit: number): Promise<ImageBitmap> {
   const file = await readFile(url), wide = widthOf(new Uint8Array(await file.slice(0, 32).arrayBuffer())), as: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
   return createImageBitmap(file, wide > limit ? { ...as, resizeWidth: limit, resizeHeight: limit, resizeQuality: 'high' } : as);
+}
+
+/** A sheet of paint for the city. It is unpacked and turned over beside the page: a plain picture is unpacked only when the chip wants it, and everything waits up to 0.1 s for that. `size`: how much of its width stays. */
+export async function readSheet(url: string, flipY = true, size = 1): Promise<Texture> {
+  // whoever waits until all is there counts this one as well
+  DefaultLoadingManager.itemStart(url);
+  try {
+    const file = await readFile(url), as: ImageBitmapOptions = { imageOrientation: flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+    const t = new Texture(await createImageBitmap(file, size < 1 ? { ...as, resizeWidth: Math.round(widthOf(new Uint8Array(await file.slice(0, 32).arrayBuffer())) * size), resizeQuality: 'high' } : as)); t.flipY = false; t.needsUpdate = true; return t;
+  } finally { DefaultLoadingManager.itemEnd(url); }
 }
 
 /** Shared, reference-counted texture. Large images are downscaled while decoding on low quality levels. */

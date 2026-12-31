@@ -156,6 +156,8 @@ export class Rivals {
     pruneModels([]);
   }
 
+  /** Whether somebody who can be seen from here is still on the way. */
+  get waits(): boolean { return this.busy || this.all.some((e) => !!e.ready || (!!e.figure && !e.figure.awake && !e.hidden)); }
   /** Where everybody is at the moment, for the map. */
   get places(): Rival[] { return this.all.map((e) => e.now); }
   /** Whoever can be challenged within reach; the nearest one. The same object as long as they stay where they are. */
