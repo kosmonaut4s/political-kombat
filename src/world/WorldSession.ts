@@ -471,7 +471,7 @@ export class WorldSession {
     }
     a.now = p; if (p.out && !a.climb?.out) this.getDown(a); if (a.climb && climbOn(a.climb, host.kind, dt)) { if (a.climb.out) return over(); a.climb = null; }
     Object.assign(m, { x: p.x, y: p.y, z: p.z, vx: Math.sin(p.yaw) * p.speed, vy: 0, vz: Math.cos(p.yaw) * p.speed, heading: p.yaw, grounded: true }); this.trace.reset();
-    const d = DRIVES[host.kind], first = camera.perspective === 'first'; camera.away = d.away; camera.rush = Math.max(0, p.speed - 5) / Math.max(12, d.top);
+    const d = DRIVES[host.kind], first = camera.perspective === 'first'; camera.away = d.away; camera.hull = isSky(host.kind) ? null : { ...d, yaw: p.yaw }; camera.rush = Math.max(0, p.speed - 5) / Math.max(12, d.top);
     if (first && this.faced !== null) camera.turn(Math.atan2(Math.sin(p.yaw - this.faced), Math.cos(p.yaw - this.faced)), 0); this.faced = p.yaw; if (!first && p.speed > 0.8) this.gaze(dt, p.yaw); return true;
   }
   /** The player is just getting in or out: true for the way out, which the others have to hear of. */
@@ -687,7 +687,7 @@ export class WorldSession {
     if (wheel) {
       // whoever looks out of it turns with it
       if (camera.perspective === 'first' && !wheel.comes && this.faced !== null) camera.turn(Math.atan2(Math.sin(mover.heading - this.faced), Math.cos(mover.heading - this.faced)), 0); this.faced = wheel.comes ? null : mover.heading;
-      const d = DRIVES[wheel.kind], { q } = wheel, fast = Math.abs(q.speed); if (!wheel.comes) camera.away = d.away; this.idle = turned ? 0 : this.idle + dt;
+      const d = DRIVES[wheel.kind], { q } = wheel, fast = Math.abs(q.speed); if (!wheel.comes) { camera.away = d.away; camera.hull = isSky(wheel.kind) ? null : { ...d, yaw: mover.heading }; } this.idle = turned ? 0 : this.idle + dt;
       camera.rush = wheel.comes ? 0 : Math.max(0, fast - 5) / Math.max(12, d.top);
       // behind it again after a look around, a little ahead into the bend, and the way it slides
       if (this.idle > 0.8 && (fast > 0.8 || this.idle >= SWINGS) && !wheel.comes) { const inner = camera.perspective === 'first', back = q.speed < -0.8 && !inner ? Math.PI : 0, by = mover.heading + back - q.turn * 0.16 - Math.atan2(q.side, Math.max(4, fast)) * 0.5 - camera.yaw, k = 1 - Math.exp(-dt * (2.2 + Math.min(3, fast * 0.14))); camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, ((inner ? (isShut(wheel.kind) ? -0.1 : -(LOOKS[wheel.kind as KerbRide] ?? 0.36) * (1 - 0.4 * Math.min(1, fast / DRIVES[wheel.kind].top))) : -0.16 - (isShut(wheel.kind) ? 0.05 : 0)) - camera.pitch) * k * 0.35); }
@@ -697,7 +697,7 @@ export class WorldSession {
     camera.rush = 0; this.faced = null;
     if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
-    const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0;
+    const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0; camera.hull = null;
     if (film && !cab.film) camera.yaw = mover.heading;
     if (!cab.aboard) return;
     this.trace.reset(); this.idle = turned ? 0 : this.idle + dt;
@@ -712,7 +712,7 @@ export class WorldSession {
     const { rail, mover, camera } = this, was = rail.aboard, off = rail.update(this.day, mover, !this.brawl?.active && !this.cheats.fly && !this.cab?.aboard && !this.cab?.film);
     if (!rail.aboard) return false;
     if (!was) { camera.yaw = mover.heading; this.onRail?.(true); }
-    this.trace.reset(); this.idle = turned ? 0 : this.idle + dt; camera.away = RIDE; this.gaze(dt, mover.heading);
+    this.trace.reset(); this.idle = turned ? 0 : this.idle + dt; camera.away = RIDE; camera.hull = null; this.gaze(dt, mover.heading);
     if (off >= 0 && !this.leaves) { const { x, z } = STATIONS[off].door; this.leaves = true; this.jumpTo(x, z).then((there) => { if (there) this.onRail?.(false); }, () => undefined).finally(() => { this.leaves = false; }); }
     return true;
   }

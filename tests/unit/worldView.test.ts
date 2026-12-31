@@ -115,6 +115,13 @@ describe('the camera', () => {
       expect(100 - c.lens.position.z, kind).toBeGreaterThan(DRIVES[kind].long + 1);
     }
   });
+  it('looks over the roof of a vehicle when something stands close behind it, and is never inside', () => {
+    const wall = new Ground(); wall.add({ cx: 0, cz: 0, heights: new Float32Array(51 * 51), things: [], solids: [{ ring: [80, 90, 120, 90, 120, 94, 80, 94], base: 0, top: 9 }] });
+    for (const kind of CARS) for (const yaw of [0, 0.5, 1.5]) for (const gap of [0.6, 1.5, 3]) {
+      const d = DRIVES[kind], c = new WorldCamera(), z = 94 + d.long + gap; c.away = d.away; c.hull = { ...d, yaw: 0 }; c.yaw = yaw; c.pitch = -0.2; for (let i = 0; i < 90; i++) c.update(1 / 60, 100, 0, z, 0, 1.65, 0, wall);
+      const { x: px, y: py, z: pz } = c.lens.position, inside = Math.abs(px - 100) < d.wide && Math.abs(pz - z) < d.long && py < d.high; expect(inside, `${kind} ${yaw} ${gap}`).toBe(false); expect(pz).toBeGreaterThan(94);
+    }
+  });
   it('rises over the city and comes back to exactly where it would have been, however often somebody changes their mind', () => {
     const g = new Ground(), was = new Vector3(), look = new Vector3(), me = new Vector3(), dt = 1 / 60;
     g.add({ cx: 0, cz: 0, heights: new Float32Array(51 * 51), things: [], solids: [{ ring: [90, 96, 110, 96, 110, 97.5, 90, 97.5], base: 0, top: 20 }] });
