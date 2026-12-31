@@ -9,6 +9,7 @@ const vault = (c: number) => 6.5 + 1.75 * (1 - (Math.abs(c) / HALL.wide) ** 4), 
 export function hall(r: Room, name: number): BufferGeometry {
   const s0 = new Shape({ x: r.x, y: r.floor, z: r.z, dx: r.dx, dz: r.dz }), { floor: f } = r, at = s0.at.bind(s0), quad = s0.quad.bind(s0), flat = s0.flat.bind(s0), along = s0.along.bind(s0), across = s0.across.bind(s0), box = s0.box.bind(s0);
 
+  s0.u = r.at;
   const high = r.id ? vault : arch, end = r.id ? r.long : r.long - 2.4, n = r.id ? 14 : 10, wall = r.id ? PART.wall : PART.tube;
   for (const { a, b, from, to, nx, nz, end: closes } of sidesOf(r)) {
     const top = closes ? HALL.high : high(r.wide) + 0.02;

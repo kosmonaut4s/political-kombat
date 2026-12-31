@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { AREA, toStill } from '@/world/city/format';
 import { Ground } from '@/world/core/Ground';
 import { createMover, move, type Mover } from '@/world/core/mover';
-import { inRoom, PLATFORM, platformOf, roomAt, ROOMS, underChunk } from '@/world/under/area';
+import { inRoom, PLATFORM, platformOf, roomAt, ROOMS, SPINES, underChunk } from '@/world/under/area';
 import { LINES, ride, STATIONS, TUNNELS } from '@/world/under/net';
 
 it('every station lies below the city that is there, and its stair is not at a memorial', () => {
@@ -25,7 +25,9 @@ it('one can walk from the platform down to the rails and through every tunnel to
   for (const { id: line, stops } of LINES) for (let i = 1; i < stops.length; i++) {
     const p = ROOMS.find((r) => r.line === line && r.id === stops[i - 1])!, q = ROOMS.find((r) => r.line === line && r.id === stops[i])!, at = platformOf(stops[i - 1], line), m = createMover(at.x, at.y, at.z, at.heading), name = `${line} ${stops[i - 1]} ${stops[i]}`;
     // past the columns and the stairs, down the steps at the end, through the tunnel and up again
-    for (const [r, a, c, y] of [[p, 0, 0, PLATFORM.high], [p, 18, 3.35, PLATFORM.high], [p, 57, 3.35, 0], [q, -57, 0, 0], [q, -57, 3.35, 0], [q, -18, 3.35, PLATFORM.high], [q, 0, 0, PLATFORM.high]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
+    for (const [r, a, c, y] of [[p, 0, 0, PLATFORM.high], [p, 18, 3.35, PLATFORM.high], [p, 57, 3.35, 0]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
+    const { at: middle, halls } = SPINES.find((s) => s.line === line)!; for (const [x, z] of middle.slice(halls[i - 1] + 1, halls[i] + 1)) expect(walk(g, m, x, z, 260), `${name} ${x} ${z}`).toBeLessThan(0.6);
+    for (const [r, a, c, y] of [[q, -57, 0, 0], [q, -57, 3.35, 0], [q, -18, 3.35, PLATFORM.high], [q, 0, 0, PLATFORM.high]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
   }
 }, 60_000);
 it('nobody gets out through a wall or up to the other floor, not even with a leap', async () => {

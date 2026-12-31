@@ -21,7 +21,7 @@ export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5
 const THICK = 0.6, OVERLAP = 3, SLAB = 0.8;
 
 /** A piece of the way with four right angles: its middle, where it leads to, and half of its length and width. */
-export interface Room { line: string; /** null in a tunnel */ id: StationId | null; /** behind the last station: trains turn here */ turn?: true; x: number; z: number; /** the direction along it, of length 1 */ dx: number; dz: number; long: number; wide: number; high: number; floor: number }
+export interface Room { line: string; /** null in a tunnel */ id: StationId | null; /** behind the last station: trains turn here */ turn?: true; x: number; z: number; /** the direction along it, of length 1 */ dx: number; dz: number; long: number; wide: number; high: number; floor: number; /** a tunnel is made of many pieces: how far along it the middle of this one lies from its own, and half of its whole length */ at: number; half?: number }
 
 /** Two lines that end at the same place cannot have the same hall: that of the U2 lies beside the other one. */
 const ASIDE: Readonly<Record<string, readonly [number, number]>> = { 'U2 alexanderplatz': [78, 62] };
@@ -29,19 +29,33 @@ const ASIDE: Readonly<Record<string, readonly [number, number]>> = { 'U2 alexand
 const BEND: Readonly<Record<string, readonly [number, number]>> = { 'U2 alexanderplatz': [0.6, -0.8] };
 const middle = (line: string, id: StationId) => { const s = station(id), [a, b] = ASIDE[`${line} ${id}`] ?? [0, 0]; return { x: s.x + a, z: s.z + b }; };
 
+/** The middle of a line from the end of one of its turning tunnels to that of the other, and the numbers of the points at which its halls begin; they end at the next one. */
+export interface Spine { line: string; at: readonly (readonly [number, number])[]; halls: readonly number[] }
+export const SPINES: Spine[] = [];
+/** Degrees that a tunnel bends from one of its pieces to the next. */
+const BENDS = 4;
+/** Places on the soft bend that leaves `a` in the direction `u` and comes to `b` in the direction `v`, close enough for straight pieces between them. */
+function bend(a: Point, u: Point, b: Point, v: Point): Point[] {
+  const h = Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.36, c = [0, 1].map((i) => [a[i], a[i] + u[i] * h, b[i] - v[i] * h, b[i]]), N = 400;
+  const at = (t: number): Point => { const s = 1 - t; return c.map(([p, q, r, e]) => p * s ** 3 + 3 * q * s * s * t + 3 * r * s * t * t + e * t ** 3) as unknown as Point; }, out: Point[] = [a]; let turned = 0, last = Math.atan2(u[1], u[0]);
+  for (let i = 1; i < N; i++) { const p = at(i / N), q = at((i + 1) / N), way = Math.atan2(q[1] - p[1], q[0] - p[0]); turned += Math.abs(Math.atan2(Math.sin(way - last), Math.cos(way - last))); last = way; if (turned > (BENDS * Math.PI) / 180) { out.push(p); turned = 0; } }
+  return [...out, b];
+}
+type Point = readonly [number, number];
+
 function rooms(): Room[] {
   return LINES.flatMap(({ id: line, stops }) => {
     const floor = levelOf(line), at = stops.map((s) => middle(line, s));
-    const halls = stops.map((id, i): Room => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); return { line, id, ...at[i], dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, long: HALL.long, wide: HALL.wide, high: HALL.high, floor }; });
-    const tubes = halls.slice(1).map((q, i): Room => {
-      const p = halls[i], ax = p.x + p.dx * p.long, az = p.z + p.dz * p.long, bx = q.x - q.dx * q.long, bz = q.z - q.dz * q.long, l = Math.hypot(bx - ax, bz - az);
-      return { line, id: null, x: (ax + bx) / 2, z: (az + bz) / 2, dx: (bx - ax) / l, dz: (bz - az) / l, long: l / 2 + OVERLAP, wide: TUBE.wide, high: TUBE.high, floor };
-    });
-    const turns = ([[halls[0], -1], [halls[halls.length - 1], 1]] as const).map(([h, s]): Room => {
-      const [dx, dz] = BEND[`${line} ${h.id}`] ?? [h.dx * s, h.dz * s], x = h.x + h.dx * s * h.long, z = h.z + h.dz * s * h.long;
-      return { line, id: null, turn: true, x: x + (dx * TURN) / 2, z: z + (dz * TURN) / 2, dx, dz, long: TURN / 2 + OVERLAP, wide: TUBE.wide, high: TUBE.high, floor };
-    });
-    return [...halls, ...tubes, ...turns];
+    const halls = stops.map((id, i): Room => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); return { line, id, ...at[i], dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, long: HALL.long, wide: HALL.wide, high: HALL.high, floor, at: 0 }; });
+    const tube = (points: readonly Point[], turn?: true): Room[] => {
+      const long = points.slice(1).map((q, i) => Math.hypot(q[0] - points[i][0], q[1] - points[i][1])), half = long.reduce((s, l) => s + l, 0) / 2; let from = -half;
+      return long.map((l, i): Room => { const [ax, az] = points[i], [bx, bz] = points[i + 1], mid = from + l / 2; from += l; return { line, id: null, ...(turn && { turn }), x: (ax + bx) / 2, z: (az + bz) / 2, dx: (bx - ax) / l, dz: (bz - az) / l, long: l / 2 + OVERLAP, wide: TUBE.wide, high: TUBE.high, floor, at: mid, half }; });
+    };
+    const end = (h: Room, s: number): Point => [h.x + h.dx * s * h.long, h.z + h.dz * s * h.long];
+    const tubes = halls.slice(1).map((q, i) => bend(end(halls[i], 1), [halls[i].dx, halls[i].dz], end(q, -1), [q.dx, q.dz]));
+    const [first, last] = ([[halls[0], -1], [halls[halls.length - 1], 1]] as const).map(([h, s]) => { const a = end(h, s), u = [h.dx * s, h.dz * s] as const, v = BEND[`${line} ${h.id}`] ?? u; return bend(a, u, [a[0] + v[0] * TURN, a[1] + v[1] * TURN], v); });
+    const points: Point[] = [...first].reverse(), starts: number[] = []; halls.forEach((_, i) => { starts.push(points.length - 1); points.push(...(i < tubes.length ? tubes[i] : last)); }); SPINES.push({ line, at: points, halls: starts });
+    return [...halls, ...tubes.flatMap((t) => tube(t)), ...tube(first, true), ...tube(last, true)];
   });
 }
 export const ROOMS: readonly Room[] = rooms();
@@ -82,7 +96,11 @@ function closed(r: Room, from: number, to: number, at: (v: number) => [number, n
 }
 
 /** Where the columns of a room stand, along it and across: in two rows, on the platform and between the rails. */
-export function pillarsOf({ id, long, turn }: Room): [number, number][] { if (turn) return []; const n = id ? 3.5 : Math.floor((long - 8) / 12), out: [number, number][] = []; for (let i = -n; i <= n; i++) out.push([i * 12, -2.4], [i * 12, 2.4]); return out; }
+export function pillarsOf({ long, turn, at, half }: Room): [number, number][] {
+  if (turn) return []; const out: [number, number][] = [], put = (a: number) => out.push([a, -2.4], [a, 2.4]);
+  if (half === undefined) for (let i = -3.5; i <= 3.5; i++) put(i * 12); else for (let n = Math.ceil((at - long + OVERLAP) / 12); n * 12 < at + long - OVERLAP; n++) if (Math.abs(n * 12) <= half - 8) put(n * 12 - at);
+  return out;
+}
 
 /** The walls of a room as somebody inside sees them: from where to where, and the direction they look in. */
 export interface Side { a: [number, number]; b: [number, number]; from: number; to: number; nx: number; nz: number; end: boolean }

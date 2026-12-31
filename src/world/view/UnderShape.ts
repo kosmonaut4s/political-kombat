@@ -13,13 +13,15 @@ export interface Frame { x: number; y: number; z: number; dx: number; dz: number
 /** Collects flat pieces that are told in the metres of a frame: along it, across it and above its floor. */
 export class Shape {
   private readonly pos: number[] = []; private readonly nor: number[] = []; private readonly uv: number[] = []; private readonly part: number[] = []; private readonly idx: number[] = [];
+  /** metres that the frame lies along a longer way, so that what is painted goes on from one piece to the next */
+  u = 0;
   constructor(public f: Frame) {}
   at(a: number, c: number, y: number): P3 { const { f } = this; return [f.x + f.dx * a - f.dz * c, f.y + y, f.z + f.dz * a + f.dx * c]; }
   /** A direction, told the same way. */
   to(a: number, c: number, y: number): P3 { const { f } = this; return [f.dx * a - f.dz * c, y, f.dz * a + f.dx * c]; }
   /** Four corners in turn, seen from the side to which `n` looks, whatever way round they are given. */
   quad(p: readonly [P3, P3, P3, P3], n: P3, uvs: readonly (readonly [number, number])[], id: number) {
-    const { pos, idx } = this, o = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(...p[i]); this.nor.push(...n); this.uv.push(...uvs[i]); this.part.push(id); }
+    const { pos, idx } = this, o = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(...p[i]); this.nor.push(...n); this.uv.push(uvs[i][0] + this.u, uvs[i][1]); this.part.push(id); }
     const u = p[1].map((v, i) => v - p[0][i]), w = p[2].map((v, i) => v - p[0][i]), turn = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2];
     idx.push(...(turn > 0 ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2]));
   }
