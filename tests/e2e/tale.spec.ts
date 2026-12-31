@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { open, SLOW, worldLive } from './helpers';
 
 const BERLIN = { path: '#/berlin', shows: 'world' }, KEY = 'political-kombat/guide/1';
-interface W { __world: { mover: { x: number; z: number; heading: number }; jumpTo(x: number, z: number, heading: number): Promise<void> } }
+interface W { __world: { mover: { x: number; z: number; heading: number }; jumpTo(x: number, z: number, heading: number): Promise<void>; ground: { height(x: number, z: number): number | null }; extras: { lantern?: { x: number; y: number; z: number } }[] } }
 /** Beside a place, on the side it looks to, and looking at it. */
 const before = async (page: Page, x: number, z: number, yaw: number, far: number) => {
   const at = [x + Math.sin(yaw) * far, z + Math.cos(yaw) * far, yaw + Math.PI] as const; await page.evaluate(([x, z, h]) => (window as unknown as W).__world.jumpTo(x, z, h), at);
@@ -15,7 +15,9 @@ test('the story of the light: the lantern tells who it was, the next chapter beg
   test.setTimeout(170_000 * SLOW);
   const errors = await open(page, {}, BERLIN), tale = page.getByTestId('tale'), use = page.getByTestId('world-use'), card = page.getByTestId('tale-card'); await worldLive(page);
   await expect(tale).toHaveAttribute('data-chapter', '0'); await expect(tale).toContainText(/Triff die Gaslaterne/i);
-  await before(page, -205.5, 834, 0.6, 1.9); await expect(use).toContainText(/Mit der Laterne reden/i, { timeout: 40_000 * SLOW }); await page.keyboard.press('KeyE');
+  await before(page, -205.5, 834, 0.6, 1.9); await expect(use).toContainText(/Mit der Laterne reden/i, { timeout: 40_000 * SLOW });
+  // it stands on the pavement and not in it, though it was there before the ground
+  expect(await page.evaluate(() => { const w = (window as unknown as W).__world, l = w.extras.find((e) => e?.lantern)!.lantern!; return l.y - w.ground.height(l.x, l.z)!; })).toBeCloseTo(0, 2); await page.keyboard.press('KeyE');
   // a browser without a graphics card is shown no film: there the lantern talks at once
   const skip = page.getByTestId('scene-skip'); await expect(skip.or(card)).toBeVisible({ timeout: 40_000 * SLOW }); if (await skip.isVisible()) await skip.click();
   await expect(card).toBeVisible({ timeout: 30_000 * SLOW }); await expect(card).toContainText(/Laterne Nummer 1826/i); expect(await saved(page)).toBe(0);
