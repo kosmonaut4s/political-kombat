@@ -85,7 +85,7 @@ export function parliamentLook(d: Disposer, s: Shared, map: CanvasTexture, festi
           vec2 bar = ( 1.0 - smoothstep( vec2( 0.045 ), 0.045 + soft, rim ) ) * min( vec2( 1.0 ), 0.09 / soft ); float steel = max( bar.x, bar.y );
           vec3 along = vec3( n.z, 0.0, - n.x ), way = vec3( dot( vWay, along ), vWay.y, max( 0.02 * length( vWay ), - dot( vWay, n ) ) ); float middle = floor( dot( vAt, along ) - vMapUv.x + size.x * 0.5 + 0.5 ), own = fract( sin( middle * 12.99 + floor( vAt.y - vMapUv.y + 0.5 ) * 78.23 + n.x * 3.0 + n.z * 7.0 ) * 437.5 );
           #ifdef FINE
-            vec3 c = room( vMapUv, size, normalize( way ), own, vLit.z ); float down = ( fract( own * 7.3 ) - 0.55 ) * 1.6; // some have their blinds half down
+            vec3 c = room( vMapUv, size, normalize( way ), own, vLit.z ) * ( 1.15 + 0.75 * smoothstep( 40.0, 160.0, length( vWay ) ) ); float down = ( fract( own * 7.3 ) - 0.55 ) * 1.6; // some have their blinds half down
             if ( size.y < 9.0 && vMapUv.y / size.y > 1.0 - down ) c = vec3( 1.0, 0.78, 0.5 ) * vLit.z * ( 0.3 + 0.16 * smoothstep( 0.2, 0.5, abs( fract( vMapUv.y / 0.09 ) - 0.5 ) ) );
             vec2 pane = floor( p ); vec3 bent = normalize( normal + ( vec3( fract( sin( dot( pane, vec2( 7.1, 3.7 ) ) + own * 90.0 ) * 91.3 ), fract( sin( dot( pane, vec2( 2.9, 8.3 ) ) + own * 50.0 ) * 73.1 ), 0.5 ) - 0.5 ) * 0.03 ), r = inverseTransformDirection( reflect( - e, bent ), viewMatrix ), seen = skyAt( r ) * 1.6;
             ${city ? 'vec4 town = cityIn( vSpot, r, 1.0 ); seen = mix( seen, town.rgb * 1.5, town.a );' : ''}

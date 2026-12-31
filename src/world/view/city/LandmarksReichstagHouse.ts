@@ -132,7 +132,7 @@ function hall(s: Shape, half: number, fine: boolean) {
   s.as(L.stone, P, 13, 2.3); for (const x of [-13.6, -8.16, -2.72, 2.72, 8.16, 13.6]) pilaster(s, 0.7, P, HEAD + 0.5, 0.42, fine, x);
   for (const x of [-5.44, 0, 5.44]) panes(s, 1.95, P + 0.05, 21.6, -0.7, 0, 0.9, x);
   { // the door of the lift to the terrace
-    const x = LIFT.low.a; s.as(L.metal, P, 4, 1.4).box(x - 0.95, P, 0.3, x - 0.01, P + 2.05, 0.36).box(x + 0.01, P, 0.3, x + 0.95, P + 2.05, 0.36); s.as(L.lamp, 0, 1, 0.45).box(x - 1.05, P, 0.3, x - 0.97, P + 2.1, 0.42).box(x + 0.97, P, 0.3, x + 1.05, P + 2.1, 0.42).box(x - 1.05, P + 2.07, 0.3, x + 1.05, P + 2.15, 0.42); }
+    const x = LIFT.low.a; s.as(L.relief, P, 5, 3.4).box(x - 0.95, P, 0.3, x - 0.01, P + 2.05, 0.36).box(x + 0.01, P, 0.3, x + 0.95, P + 2.05, 0.36); s.as(L.lamp, 0, 1, 0.45).box(x - 1.05, P, 0.3, x - 0.97, P + 2.1, 0.42).box(x + 0.97, P, 0.3, x + 1.05, P + 2.1, 0.42).box(x - 1.05, P + 2.07, 0.3, x + 1.05, P + 2.15, 0.42); }
 }
 /** Everything that stands in a wall, for every piece of the way round the house that looks to where `mine` says. */
 function walls(fine: boolean, seed: number, mine: (nx: number, nz: number) => boolean): BufferGeometry {
