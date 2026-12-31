@@ -16,7 +16,7 @@ const CELL = 250, WHOLE = new Set(['green', 'water', 'road']);
 /** Pixels for a metre in the picture of everything, which is there while the exact one is being painted. */
 const ROUGH = 0.62;
 export const OUTSIDE = '#07050f';
-export const FONT = { street: "600 100px 'Barlow Condensed'", square: "italic 800 100px 'Barlow Condensed'" } as const;
+export const FONT = { street: "600 100px 'Barlow Condensed', 'Arial Narrow', sans-serif", square: "italic 800 100px 'Barlow Condensed', 'Arial Narrow', sans-serif" } as const;
 
 /** Works on for so many milliseconds; true once all of it is done. */
 export function work(job: Iterator<void, unknown>, ms: number): boolean { const end = performance.now() + ms; do if (job.next().done) return true; while (performance.now() < end); return false; }

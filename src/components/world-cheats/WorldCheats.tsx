@@ -42,7 +42,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
   const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, reach, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   if (tab === 'mail') return onVisit ? <IdeaBox onVisit={onVisit} /> : null;
   if (tab === 'people') return <>
-    {onCall && <><h3 className="label">{t('Gegner herbeirufen')}</h3><div className="seg">{ROSTER.map((c) => <button key={c.id} type="button" data-call={c.id} onClick={() => onCall(c.id)}>{hudName(c, fictional)}</button>)}{onClear && <button type="button" onClick={onClear}>{t('Gegner wegschicken')}</button>}</div></>}
+    {onCall && <><h3 className="label">{t('Gegner herbeirufen')}</h3><div className="seg">{ROSTER.map((c) => <button key={c.id} type="button" data-call={c.id} onClick={() => onCall(c.id)}>{hudName(c, fictional, t)}</button>)}{onClear && <button type="button" onClick={onClear}>{t('Gegner wegschicken')}</button>}</div></>}
     {onMeet && <><h3 className="label">{t('Passanten schicken')}</h3><div className="seg">{MEET.map(([as, name]) => <button key={as} type="button" data-meet={as} onClick={() => onMeet(as)}>{t(name)}</button>)}</div></>}
   </>;
   if (tab === 'places') {

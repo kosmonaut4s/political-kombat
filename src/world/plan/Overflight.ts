@@ -133,7 +133,7 @@ export class Overflight {
     const [mx, my] = at(home.x, home.z), sign = 9 + Math.sin(time / 300) * (this.calm ? 0 : 1); taken.push({ x0: mx - 14, x1: mx + 14, y0: my - 40, y1: my + 14 });
     // whoever stands there: a needle with a light on it
     c.strokeStyle = '#ffc94a'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx, my); c.lineTo(mx, my - 26); c.stroke(); c.fillStyle = '#ffc94a'; c.beginPath(); c.arc(mx, my - 26 - sign * 0.5, sign * 0.72, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1a1206'; c.beginPath(); c.arc(mx, my - 26 - sign * 0.5, 2.6, 0, Math.PI * 2); c.fill();
-    c.font = "700 15px 'Barlow Condensed'"; c.textAlign = 'left';
+    c.font = "700 15px 'Barlow Condensed', 'Arial Narrow', sans-serif"; c.textAlign = 'left';
     for (const s of this.ranked) {
       if (!s.big && k < 0.85) continue; const [x, y] = at(s.x, s.z * lean); if (x < -80 || y < 72 || x > w || y > h - (w < 500 ? 190 : 118)) continue; const name = s.title.toUpperCase(), wide = c.measureText(name).width, box = { x0: x - 10, x1: x + 16 + wide, y0: y - 12, y1: y + 12 };
       if (taken.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue; taken.push(box); this.laid.push({ sign: s, ...box });

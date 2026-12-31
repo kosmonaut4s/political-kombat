@@ -201,14 +201,14 @@ for (const hand of ['right', 'left', 'left, enlarged']) test(`phone: the bar of 
   expect(errors).toEqual([]);
 });
 
-test('phone: long names do not push the marks of the rounds under the clock', async ({ page }) => {
-  await open(page, { general: { language: 'en' }, game: { fictional: true } });
+for (const [language, foe] of [['en', 'Golf Course Owner'], ['lt', 'Golfo laukų savininkas'], ['ru', 'Хозяин гольф-клуба']]) test(`phone: long names do not push the marks of the rounds under the clock (${language})`, async ({ page }) => {
+  await open(page, { general: { language }, game: { fictional: true } });
   await page.evaluate(() => { location.hash = '#/kampf'; });
   await page.locator('.agenda-row').first().tap();
   for (const id of ['habeck', 'trump']) { await page.locator(`[data-char=${id}]`).tap(); await page.getByTestId('confirm').tap(); }
   await page.getByTestId('confirm-arena').tap();
   await live(page);
-  await expect(page.locator('.hud-side[data-boss] .hud-name')).toHaveText('Golf Course Owner');
+  await expect(page.locator('.hud-side[data-boss] .hud-name')).toHaveText(foe);
   for (const [width, height] of [[320, 568], [360, 640], [390, 844], [640, 300], [844, 390]]) {
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(() => {
@@ -263,8 +263,8 @@ test('phone: the whole logo is on the screen, however the phone is held', async 
   }
 });
 
-test('phone: no page is wider than the screen', async ({ page }) => {
-  await open(page);
+for (const language of ['de', 'lt', 'ru']) test(`phone: no page is wider than the screen (${language})`, async ({ page }) => {
+  await open(page, { general: { language } });
   for (const path of ['/', '/menue', '/kampf', '/auswahl', '/ort', '/story', '/online', '/einstellungen', '/impressum']) {
     await page.evaluate((p) => { location.hash = p; }, path);
     await page.waitForTimeout(250);
@@ -330,9 +330,9 @@ test('phone: in the selection no name lies under a button, on small screens too'
   }
 });
 
-test('phone: main menu labels fit inside their slanted plates', async ({ page }) => {
+for (const language of ['de', 'lt', 'ru']) test(`phone: main menu labels fit inside their slanted plates (${language})`, async ({ page }) => {
   await page.setViewportSize({ width: 915, height: 412 });
-  await open(page);
+  await open(page, { general: { language } });
   await page.getByTestId('title').tap();
   await expect(page.getByTestId('menu')).toBeVisible();
   await page.waitForTimeout(1600); // slide-in and HUD intro finished

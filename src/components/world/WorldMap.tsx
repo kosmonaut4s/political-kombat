@@ -167,7 +167,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     <div ref={box} className="map" data-live={live || undefined} data-rose={rose || undefined} role="dialog" aria-modal="true" aria-label={t('Karte')} tabIndex={-1} data-testid="world-map" data-ready={!!atlas}>
       <div ref={over} className="map-over"><canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin, Norden ist oben')} />
       {atlas ? <><div ref={lies} className="map-lies">
-        <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></button>)}</div>
+        <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional, t))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional, t)}</b></button>)}</div>
         <div ref={places} className="map-places">
           {signs.map(({ mark: m, lock, done }) => (
             // whoever goes from place to place with the keyboard sees where they are

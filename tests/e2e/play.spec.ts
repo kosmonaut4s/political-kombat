@@ -29,15 +29,15 @@ test('Berlin: a motorcycle is ridden and stays where it is left, somebody sits d
   expect(errors).toEqual([]);
 });
 
-test('Berlin in English: every sign finds its place, and nothing of the city is painted in German', async ({ page }) => {
+for (const [language, ...words] of [['en', 'UNDER REVIEW.', 'WE DO NOTHING.'], ['lt', 'TIKRINAMA.', 'MES NIEKO NEDAROM.'], ['ru', 'НА ПРОВЕРКЕ.', 'МЫ НИЧЕГО НЕ ДЕЛАЕМ.']]) test(`Berlin in another language (${language}): every sign finds its place, and nothing of the city is painted in German`, async ({ page }) => {
   test.setTimeout(90_000 * SLOW);
   await page.addInitScript(() => {
     const said = (window as unknown as { __said: Set<string> }).__said = new Set<string>(), pen = CanvasRenderingContext2D.prototype, old = pen.fillText;
     pen.fillText = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof old>) { said.add(a[0]); old.apply(this, a); };
   });
-  const errors = await open(page, { general: { language: 'en' } }, { path: '#/berlin', shows: 'world' }), said = () => page.evaluate(() => [...(window as unknown as { __said: Set<string> }).__said]); await worldLive(page);
+  const errors = await open(page, { general: { language } }, { path: '#/berlin', shows: 'world' }), said = () => page.evaluate(() => [...(window as unknown as { __said: Set<string> }).__said]); await worldLive(page);
   // one from the stalls and one from the walls of lamps; the shops are written letter by letter, and would report an error if they had no room
-  for (const text of ['UNDER REVIEW.', 'WE DO NOTHING.']) await expect.poll(said, { timeout: 30_000 * SLOW }).toContain(text);
+  for (const text of words) await expect.poll(said, { timeout: 30_000 * SLOW }).toContain(text);
   expect((await said()).filter((t) => t.length > 1 && t !== 'DÖNER' && /[äöüÄÖÜß]|\b(der|die|das|nicht|bitte)\b/i.test(t))).toEqual([]);
   expect(errors).toEqual([]);
 });
