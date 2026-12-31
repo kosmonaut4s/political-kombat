@@ -44,6 +44,13 @@ export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 3
 export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** Roofs of the official data in whose place we have models of our own: the middle of each. */
 export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
+/** The two domed towers on Gendarmenmarkt with the middle and the turn of the square, and the house of concerts between them, which looks to the east. */
+export const FRENCH: Place = { x: 909.9, z: 532, turn: 0.0759 }, GERMAN: Place = { x: 925, z: 716.4, turn: 0.0759 };
+/** The porches of a tower: from its middle to the wall, to the row of columns and to the edge of the floor, and half its width; the columns along the row, and their radius. The walls are in the official data. */
+export const TWIN_PLAN = { wall: 17.4, half: 12.6, row: 18.9, edge: 20.2, r: 0.8, cols: [-11.75, -7.05, -2.35, 2.35, 7.05, 11.75], floor: 2, top: 14.4, steps: 6, rise: 0.27, tread: 0.36 } as const;
+/** The middle of each house of the data that a model of our own takes the place of. Their walls stay in the way as they are. */
+export const OURS = [[912.2, 532], [928.5, 530.5], [908.4, 513.3], [911.3, 550.6], [927, 716.2], [943.3, 714.6], [923, 697.5], [926.2, 734.9]] as const;
+export const isOurs = (x: number, z: number) => OURS.some(([a, b]) => Math.abs(a - x) < 1.2 && Math.abs(b - z) < 1.2);
 export const CITY_START = { x: -22, z: 296, heading: GATE.turn - Math.PI };
 
 /** Boards beside famous places: x, z, where the writing looks to, title and text. `calm`: a memorial, whose board does not shine and has no film. */
@@ -122,6 +129,11 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
   for (const { to, high } of warSteps()) SOLIDS.push(box(WAR_MEMORIAL, w.stairs.w, (to - w.stairs.from) / 2, 0, (to + w.stairs.from) / 2, -1, high));
   for (const [a, h] of c.pillars) SOLIDS.push(box(CHANCELLERY, c.w, c.w, a, c.out, -2, h));
   SOLIDS.push(box(CHANCELLERY, 24, 1, 0, 0.9, -2, 37.6));
+  const { half, edge, row: line, steps: many, tread, rise, floor, cols } = TWIN_PLAN;
+  for (const p of [FRENCH, GERMAN]) {
+    for (let k = 0; k < many; k++) { const o = k * tread, w = half + 0.7 + o, d = edge + o, y = floor - k * rise; SOLIDS.push(box(p, w, d, 0, 0, -2, y), box(p, (d - w) / 2, w, (d + w) / 2, 0, -2, y)); }
+    for (const a of cols) for (const [u, v] of [[a, line], [a, -line], [line, a]]) SOLIDS.push(post(p, TWIN_PLAN.r * 1.3, u, v, -2, TWIN_PLAN.top));
+  }
 }
 
 /**
