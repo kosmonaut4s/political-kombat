@@ -3,7 +3,7 @@ import { FALL, RUN, STAIR } from '../under/area';
 import { HOUSE, PARAPET } from '../under/doors';
 
 /** What a corner belongs to; the shader decides by it what is painted there. `uv` is in metres: along the room, and across it or above its floor. */
-export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18 } as const;
+export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19 } as const;
 export type P3 = readonly [number, number, number];
 /** Metres: the size of a sign, and how many names lie below each other in the picture of all of them, in two columns. */
 export const SIGN = { w: 6.4, h: 0.72, rows: 9 };
@@ -89,5 +89,11 @@ export function entrance(s: Shape, name: number) {
   s.across(RUN, -OUT, OUT, low + R, front, -1, PART.shell); s.box(RUN - 0.03, RUN + 0.03, -OUT, OUT, front - 0.03, front + 0.03, PART.neon); s.box(RUN - 0.04, RUN, -W, W, low + R, low + R + 0.06, PART.neon); s.across(end, -OUT, OUT, -0.4, back, 1, PART.shell); s.box(end - 0.03, end + 0.03, -OUT, OUT, back - 0.03, back + 0.03, PART.neon);
   const l = Math.hypot(end - RUN, front - back); s.quad([s.at(RUN, -OUT, front), s.at(end, -OUT, back), s.at(end, OUT, back), s.at(RUN, OUT, front)], s.to((front - back) / l, 0, (end - RUN) / l), [[RUN, -OUT], [end, -OUT], [end, OUT], [RUN, OUT]], PART.metal);
   s.signAcross(name, RUN - 0.05, front - 0.75, -1, 3.5); s.signAcross(name, end + 0.04, 1.3, 1, 3.5);
+  // the blue cube with the letter, high enough to be seen over everybody
+  const m = 0.62, y = front + 1.2, uv = [[-m, -m], [m, -m], [m, m], [-m, m]] as const; s.box(RUN - 0.05, RUN + 0.05, -0.05, 0.05, front, y - m, PART.metal);
+  for (const e of [-1, 1]) {
+    s.quad([s.at(RUN + e * m, -m, y - m), s.at(RUN + e * m, m, y - m), s.at(RUN + e * m, m, y + m), s.at(RUN + e * m, -m, y + m)], s.to(e, 0, 0), uv, PART.letter); s.quad([s.at(RUN - m, e * m, y - m), s.at(RUN + m, e * m, y - m), s.at(RUN + m, e * m, y + m), s.at(RUN - m, e * m, y + m)], s.to(0, e, 0), uv, PART.letter);
+    s.flat(RUN - m, RUN + m, -m, m, y + e * m, PART.metal, e);
+  }
   rails(s, 0, RUN, 0, low); passage(s, RUN, low);
 }

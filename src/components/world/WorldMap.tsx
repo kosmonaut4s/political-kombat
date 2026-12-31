@@ -142,7 +142,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
         <div ref={places} className="map-places">
           {MAPPED.map((m) => (
             // whoever goes from place to place with the keyboard sees where they are
-            <button key={m.id} type="button" className="map-place" data-calm={m.calm || undefined} data-arena={m.rule && String(medals(m))} data-place={m.id} aria-pressed={at === m} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
+            <button key={m.id} type="button" className="map-place" data-calm={m.calm || undefined} data-arena={m.rule && String(medals(m))} data-rail={m.rail || undefined} data-place={m.id} aria-pressed={at === m} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
               <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg></i><span>{t(m.title)}</span>
             </button>
           ))}

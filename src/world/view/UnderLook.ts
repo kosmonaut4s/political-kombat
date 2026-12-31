@@ -93,7 +93,7 @@ if ( ${is(PART.wall)} ) {
   // dark stone with a thread of light at every edge
   diffuseColor.rgb = vec3( 0.13, 0.135, 0.15 ) * ( 0.7 + 0.5 * dirt ); rough = 0.35 + 0.3 * dirt; if ( vUp.y > 0.5 ) shine += uGlow * line( vAt.x / 0.3, 0.035 ) * 0.9; else { diffuseColor.rgb *= 0.55; shine += uGlow * 0.012; }
 } else if ( ${is(PART.floor)} ) {
-  float seam = max( line( vAt.x / 0.6, 0.008 ), line( vAt.y / 0.6, 0.008 ) ); diffuseColor.rgb = vec3( 0.14, 0.145, 0.16 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.4 * seam ); rough = 0.25 + 0.3 * dirt;
+  float seam = max( line( vAt.x / 0.6, 0.008 ), line( vAt.y / 0.6, 0.008 ) ); diffuseColor.rgb = vec3( 0.085, 0.08, 0.075 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.4 * seam ); rough = 0.25 + 0.3 * dirt; shine += vec3( 0.03, 0.029, 0.03 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.5 * seam );
   shine += vec3( 1.0, 0.95, 0.86 ) * ( 1.0 - smoothstep( 0.1, 0.7, abs( vAt.y ) ) ) * 0.09;
 } else if ( ${is(PART.ceiling)} ) {
   diffuseColor.rgb = vec3( 0.2 ) * ( 1.0 - 0.5 * line( vAt.x / 1.25, 0.01 ) ); shine += vec3( 1.0, 0.95, 0.86 ) * ( 1.0 - smoothstep( 0.2, 0.26, abs( vAt.y ) ) ) * 1.5 + uGlow * ( 1.0 - smoothstep( 0.02, 0.05, abs( abs( vAt.y ) - 1.5 ) ) ) * 1.4;
@@ -101,6 +101,9 @@ if ( ${is(PART.wall)} ) {
   // the tiles of the station, and light where the steps meet the wall
   vec2 t = vec2( vAt.x / 0.4, vAt.y / 0.2 ); float seam = max( line( t.x, 0.012 ), line( t.y, 0.024 ) ); diffuseColor.rgb = mix( uTile, vec3( 0.62 ), 0.12 ) * ( 0.78 + 0.24 * dice( floor( t ) ) ) * ( 1.0 - 0.55 * seam ) * ( 0.8 + 0.3 * dirt ); rough = 0.26 + 0.5 * seam;
   shine += uGlow * ( ( 1.0 - smoothstep( 0.012, 0.03, abs( vAt.y - 0.34 ) ) ) * 1.3 + exp( - max( 0.0, vAt.y - 0.2 ) * 1.6 ) * 0.1 ) + diffuseColor.rgb * 0.12;
+} else if ( ${is(PART.letter)} ) {
+  float bend = vAt.y > -0.08 ? abs( vAt.x ) : length( vAt - vec2( 0.0, -0.08 ) ), e = fwidth( bend ) + 1e-4, u = ( 1.0 - smoothstep( 0.1, 0.1 + e, abs( bend - 0.27 ) ) ) * ( 1.0 - smoothstep( 0.4, 0.4 + e, vAt.y ) ), rim = smoothstep( 0.57, 0.57 + e, max( abs( vAt.x ), abs( vAt.y ) ) );
+  diffuseColor.rgb = vec3( 0.02, 0.06, 0.2 ); shine += mix( vec3( 0.015, 0.1, 0.62 ), vec3( 1.15 ), max( u, rim * 0.8 ) );
 } else if ( ${is(PART.end)} ) {
   // a wall of light, on which arrows run
   float way = fract( vAt.y * 1.1 - abs( vAt.x ) * 0.9 - uTime * 0.45 ), arrow = smoothstep( 0.0, 0.06, way ) * ( 1.0 - smoothstep( 0.24, 0.3, way ) ) * ( 1.0 - smoothstep( 1.05, 1.1, abs( vAt.x ) ) ), frame = 1.0 - smoothstep( 0.02, 0.05, abs( max( abs( vAt.x ) - 1.45, abs( vAt.y - 1.15 ) - 0.95 ) ) );

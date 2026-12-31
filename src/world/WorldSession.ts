@@ -298,6 +298,8 @@ export class WorldSession {
   private pass(way: { from: End; to: End }) {
     const { mover: m, camera } = this, { turn, ...at } = across(way, m.x, m.y, m.z), s = Math.sin(turn), c = Math.cos(turn); Object.assign(m, at, { vx: m.vx * c + m.vz * s, vz: m.vz * c - m.vx * s, heading: m.heading + turn }); camera.yaw += turn; this.move(!!way.to.line); this.trace.reset(); this.acc = 0;
   }
+  /** Where the player is, or the nearest stairs for whoever is below: from there they go on the next time. */
+  get stand(): { x: number; z: number; heading: number } { const { mover: m } = this, d = this.under.on && doorNear(m.x, m.z, Infinity); return d ? { x: d.mouth.x - Math.sin(d.yaw) * 2, z: d.mouth.z - Math.cos(d.yaw) * 2, heading: d.yaw + Math.PI } : m; }
   /** Whoever is below is in the street above again, wherever that is. */
   private surface() { const { mover: m } = this; this.move(false); this.under.light = 1; m.y = this.ground.top(m.x, m.z) ?? m.y; this.trace.reset(); }
   /** Somebody else goes on from here, as soon as their figure is there; false if nobody waits for it any more. Fails where it cannot be loaded; the old one then stays. */
