@@ -14,9 +14,9 @@ export interface Act {
 export type Make = (k: Kit) => (a: Act) => void;
 
 const TAU = Math.PI * 2, STEEL = rgb('#8d949f'), DARK = rgb('#22252d'), STONE = rgb('#b9b2a4'), GOLD = rgb('#f2b632'), RED = rgb('#c8202f'), WHITE = rgb('#ece8dd'), GREEN = rgb('#2f8f57'), BLUE = rgb('#2b5fae'), YELLOW = rgb('#ffc928'), WOOD = rgb('#7a4a26'), SKIN = rgb('#e2a987');
-const cyl = (top: number, foot: number, h: number, x: number, y: number, z: number, n = 20) => new CylinderGeometry(top, foot, h, n).translate(x, y + h / 2, z);
-const ring = (r: number, thick: number, x: number, y: number, z: number, flat = false, n = 28) => { const g = new TorusGeometry(r, thick, 10, n); if (flat) g.rotateX(Math.PI / 2); return g.translate(x, y, z); };
-const turned = (points: readonly (readonly [number, number])[], n = 24) => new LatheGeometry(points.map(([r, y]) => new Vector2(r, y)), n);
+export const cyl = (top: number, foot: number, h: number, x: number, y: number, z: number, n = 20) => new CylinderGeometry(top, foot, h, n).translate(x, y + h / 2, z);
+export const ring = (r: number, thick: number, x: number, y: number, z: number, flat = false, n = 28) => { const g = new TorusGeometry(r, thick, 10, n); if (flat) g.rotateX(Math.PI / 2); return g.translate(x, y, z); };
+export const turned = (points: readonly (readonly [number, number])[], n = 24) => new LatheGeometry(points.map(([r, y]) => new Vector2(r, y)), n);
 /** Pseudo-random and always the same: 0 to 1. */
 const dice = (i: number, salt = 0) => { const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 const between = (a: number, b: number, k: number) => a + (b - a) * k;

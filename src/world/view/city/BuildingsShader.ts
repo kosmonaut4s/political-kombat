@@ -1,4 +1,4 @@
-import { LIFE_GLSL, uLife, uWake, WAKE_GLSL } from './LifeField';
+import { LIFE_GLSL, uLife, uVeil, uWake, WAKE_GLSL } from './LifeField';
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Vector4 } from 'three';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
@@ -101,7 +101,7 @@ vec3 mirrored( vec3 p, vec3 r, float lod, vec3 street ) {
   #ifdef ROOMS
   r += 1e-5; vec3 c = smear( uNow, across( 0, p, r ), lod );
   if ( uTurn < 1.0 ) c = mix( smear( uWas, across( 1, p, r ), lod ), c, uTurn );
-  return min( c, vec3( 7.0 ) );
+  return min( c, vec3( 7.0 ) ) * ( 0.08 + 0.92 * unveiled( p.xz ) );
   #else
   return mix( street * 0.5 + vec3( 0.03, 0.02, 0.05 ), mix( vec3( 0.2, 0.065, 0.28 ), vec3( 0.018, 0.02, 0.085 ), smoothstep( 0.0, 0.62, r.y ) ), smoothstep( -0.3, 0.3, r.y ) );
   #endif
@@ -408,7 +408,7 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
   const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
-    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uWake, uFine, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
+    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uVeil, uWake, uFine, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
     uForm: { value: FORM.flatMap((f) => [new Vector4(f[0], f[1], f[2], f[3]), new Vector4(f[4], f[5], f[6], f[7])]) },
   };
   material.customProgramCacheKey = () => 'pk-houses';

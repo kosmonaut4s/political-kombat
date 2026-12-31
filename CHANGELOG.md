@@ -3,6 +3,7 @@
 ## 0.19.0 – in Arbeit
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt dunkel, leer und kaputt. Alle Spieler bauen ihn gemeinsam auf, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
+* **Geschichte „Wer hat in Berlin das Licht ausgemacht?“:** Fünf Kapitel für jeden Spieler einzeln: die letzte Gaslaterne am Potsdamer Platz treffen, ihren leuchtenden Spuren folgen, die Hauptsicherung am Leipziger Platz fangen, fünf Stempel hinter dem Roten Rathaus holen und auf dem Dach vom Club Überstunden den Hauptschalter umlegen. Dazu drei Filme, in denen die Stadt dunkel wird und das Licht zurückkommt. Der Stand bleibt gespeichert, am Ende gibt es einmalig 60 Credits, geprüft vom Spielserver
 * **Reparieren:** 14 Stellen auf dem Platz, golden markiert, mit E. Auch Geheimnisse, Aufträge, Missionen, Arenasiege, Bewertungen und umgesetzte Ideen zählen. Der Server prüft Ort, Wiederholung und Tagesgrenze
 * **Weltzeituhr, Brunnen, Cafés, Markt, Beete und Bühne** stehen neu auf dem Platz und verändern sich mit ihm
 * **Baustellen am Alexanderplatz:** Lichtmast, Betonmischer, Kabeltrommel, Zementsäcke und Absperrungen mit Warnlampen als echte Modelle statt einfacher Kästen, dazu ein Gerüst mit zwölf Etagen vor der Fassade, das nach ihrer Reparatur herunterfährt. 1,8 MB, geladen nur, wo noch gebaut wird
@@ -40,6 +41,7 @@
 * **Behoben: Uhr zwischen Spielern:** Der Server nannte seine Zeit nur beim Betreten. Hing ein Gerät in dem Moment beim Laden, gingen Züge, Autos und Passanten bei ihm dauerhaft nach. Jetzt schickt er sie mit jeder Bewegung mit (Server muss dafür neu gestartet werden)
 * **Boden aus der Nähe:** Asphalt aus gebrochenen Steinen in Bitumen, mit Fahrspuren, offenen und vergossenen Rissen, Flicken und Gullydeckeln. Granitplatten mit eigener Farbe, Neigung, Rissen und abgelaufenen Kanten, buntes Kleinpflaster mit Sandfugen, Bordsteine mit sichtbarer Seite. Alles wird im Code berechnet, es kommt keine Datei dazu. Auf NIEDRIG bleibt der einfache Boden
 * **Fassaden aus der Nähe:** Putz, Beton und Ziegel mit Körnung, Naturstein mit Poren, Travertin in Lagen, Haarrisse in altem Putz. Fugen haben eine Licht- und eine Schattenkante. Fensterrahmen und Sprossen haben je Haus eine eigene Farbe und ein Profil, statt das Muster der Wand zu zeigen, und werfen einen schmalen Schatten auf das Glas. Ebenfalls ohne neue Dateien; auf NIEDRIG unverändert
+* **Haare der Passanten:** Das farbige Licht der Schilder zeichnet keine leuchtenden Kanten mehr um jede Strähne. Haare werden fast weiß und schwächer beleuchtet und behalten ihre Farbe; Haut und Kleidung sind unverändert. Gefärbte Haare sind grün bis blau, nicht mehr pink
 * Behoben: Der Film beim Taxi und die Kamera auf der Hochbahn wurden von der normalen Kamera überschrieben. Neue Figuren und Häuser halten das Bild nicht mehr an, wenn sie zum ersten Mal zu sehen sind
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
 
