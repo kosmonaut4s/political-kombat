@@ -16,7 +16,7 @@ const m = new Matrix4(), t = new Matrix4();
 type Row = readonly [number, number];
 const ball = (r: number, y: number, n: number): Row[] => Array.from({ length: n + 1 }, (_, j) => { const w = (j / n - 0.5) * Math.PI; return [Math.cos(w) * r, y + Math.sin(w) * r]; });
 
-/** All that is seen above the roofs from far away, in the coordinates of the world. A light is a corner without a size: the shader draws it as a spot that faces the eye, and big ones have to come first. */
+/** All that is seen above the roofs from far away, in the coordinates of the world. A light is a corner without a size: the shader draws it as a spot that faces the eye. */
 export function far(fine: boolean): BufferGeometry {
   const s = new Shape(), seg = fine ? 24 : 12;
   const light = (x: number, y: number, z: number, size: number, power: number, hue: 'gold' | 'white' | 'relief') => { const from = s.count; s.as(hue, 1, size, power).quad([-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]); s.spot(from, x, y, z); };
@@ -99,7 +99,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         vec3 mid = position.x < 0.0 ? ${mid(COLUMN)} : position.x > 1800.0 ? ${mid(TOWER)} : ${mid(DOM)}; float near = min( 1.0, 2250.0 / length( mid.xz - uEye.xz ) );
         if ( vKind == 5 || vKind == 6 ) near *= 0.985; // so far away the depth is too coarse to keep bands of light in front of their wall
         vec4 p = modelViewMatrix * vec4( uEye + ( position - uEye ) * near, 1.0 ); if ( vLit.x > 0.5 ) p.xy += vP * vLit.y * near; gl_Position = projectionMatrix * p;
-        if ( vLit.x > 0.5 ) gl_Position.z = gl_Position.w * ( 0.99999 - 0.00002 / vLit.y ); // behind the towers, a small light before a big one, or one would cut a hole into the other
+        if ( vLit.x > 0.5 ) gl_Position = gl_Position.w > 0.0 ? vec4( gl_Position.xy / gl_Position.w, 0.99999, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 ); // behind the towers, and all of them at exactly the same depth, or one would cut a hole into the other
         else if ( position.x < 0.0 && uNear > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); } // the column itself stands there`,
     fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime;
       float dice( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
