@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.19.0 – in Arbeit
+## 0.19.0 – 31. Dezember 2026
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt für jeden dunkel, leer und kaputt. Jeder bringt ihn selbst zurück ins Licht, auch allein, ohne Server und ohne Profil, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
 * **Reparieren:** 14 Stellen auf dem Platz, golden markiert, mit E. Was jemand repariert, bleibt für diese Person hell und steht im Spielstand. Ein Durchlauf dauert allein etwa fünf bis zehn Minuten. Repariert jemand im Umkreis von 60 m, wird es auch dort hell
@@ -59,7 +59,7 @@
 * Behoben: Auf dem Handy im Querformat lagen die unteren Schilder am linken Rand unter dem Steuerknüppel, zum Beispiel der Name eines Mitspielers. Jetzt stehen die Schilder nebeneinander
 * Behoben: Fingen zwei Spieler beim Aktensturm dieselbe Akte gleichzeitig, zählte der Server sie doppelt. Jede Akte zählt jetzt nur einmal und verschwindet bei allen, auch bei denen, die später dazukommen. Braucht den neuen Server
 
-## 0.18.0 – in Arbeit
+## 0.18.0 – 31. Dezember 2026
 
 * **Audio 2.0:** Oberfläche, Kampf, Musik und Orte klingen komplett neu: Strom, Stahl und tiefe Bässe statt Orchester. Tritte und Schläge unterscheiden sich, leicht und schwer auch, dazu Konter, harte Blocks und Stürze. Jede Figur hat eigene Klänge für ihre Techniken und für den Moment, in dem Du sie wählst
 * **Neue Musik:** Fünfzehn neue Stücke mit eigenen Instrumenten. Im Menü läuft die Musik über alle Bildschirme weiter und macht nach einem Ausflug dort weiter, wo sie war
