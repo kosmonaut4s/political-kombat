@@ -89,7 +89,7 @@ export const HOUR = 3584;
 /** Somebody or something beside the player that is no part of the loaded world, and what the button of a thing does with it. `title` is all that the button says. */
 export interface Near { title: string; use(): void }
 /** What moves in the world besides the player. */
-export interface Extra { update(dt: number, x: number, z: number): void }
+export interface Extra { update(dt: number, x: number, z: number): void; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[] }
 
 export interface WorldOptions {
   /** everything else is fetched while somebody still thinks about who they are */
@@ -578,7 +578,7 @@ export class WorldSession {
     if (a.walk) w.climb = this.climber(w.kind, a.at); w.comes = null; this.camera.glide(m.x - a.at.x, m.y - a.at.y, m.z - a.at.z); Object.assign(m, a.at, { vx: 0, vy: 0, vz: 0, heading: a.yaw, grounded: true }); this.trace.reset(); this.idle = 1; view.fx?.land(m.x, m.y, m.z, 1, 4);
   }
   /** Everything that moves or has been left somewhere, for whoever could run into it. */
-  private obstacles() { const { x, z } = this.mover; this.ground.moving = [...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? [])]; }
+  private obstacles() { const { x, z } = this.mover; this.ground.moving = [...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? []), ...this.extras.flatMap((e) => e.solids?.(x, z) ?? [])]; }
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);

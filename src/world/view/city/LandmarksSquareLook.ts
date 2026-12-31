@@ -1,6 +1,6 @@
 import { type CanvasTexture, MeshStandardMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import type { Shared } from './shared';
+import { type Shared, uStill } from './shared';
 
 /** Sandstone, columns, dark figures, old copper, red tiles, glass, light, gold, marble, dark glass, and a row of teeth below a cornice: the order of LOOK in LandmarksShape.ts. */
 const COLORS = /* glsl */`const vec3 LM[11] = vec3[11]( vec3( 0.36, 0.3, 0.225 ), vec3( 0.38, 0.325, 0.245 ), vec3( 0.15, 0.125, 0.1 ), vec3( 0.045, 0.125, 0.105 ), vec3( 0.2, 0.062, 0.038 ), vec3( 0.02 ), vec3( 0.0 ), vec3( 0.5, 0.31, 0.08 ), vec3( 0.02 ), vec3( 0.55, 0.53, 0.5 ), vec3( 0.36, 0.3, 0.225 ) );`;
@@ -9,14 +9,32 @@ const COLORS = /* glsl */`const vec3 LM[11] = vec3[11]( vec3( 0.36, 0.3, 0.225 )
  * The stone of the three great houses on Gendarmenmarkt at night. What a corner is made of comes with it, and so does its light: from which height it shines up,
  * how far and how strong (see Shape). Lamps stand close to the walls, so everything that hangs over is bright from below and the light lies on the wall in
  * cones; columns stand before that light and are dark in front and golden behind. No colours and nothing that moves: churches are places of silence.
+ * `show`: only the concert hall between them has a light show. Four pictures take turns and lie on its stone like the light of a projector.
  */
-export function squareLook(d: Disposer, s: Shared, map: CanvasTexture): MeshStandardMaterial {
+const SHOW = /* glsl */`uniform float uShow, uStill; float roll( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+  vec3 staves( vec2 p, float t ){ // five lines that swing, and notes that run along them
+    float y = p.y - 11.6 - 1.5 * sin( p.x * 0.16 + t * 0.5 ), w = fwidth( y ) + 0.02, l = ( 1.0 - smoothstep( 0.06, 0.06 + w, abs( fract( y / 1.05 + 0.5 ) - 0.5 ) * 1.05 ) ) * step( abs( y ), 2.6 ); float x = p.x / 3.4 + t * 0.55, id = floor( x ), at = floor( roll( vec2( id, 3.0 ) ) * 9.0 - 4.0 ) * 0.525;
+    vec2 q = vec2( ( fract( x ) - 0.5 ) * 3.4, y - at ); float head = 1.0 - smoothstep( 0.85, 1.0, length( vec2( q.x + q.y * 0.3, q.y * 1.35 ) / 0.62 ) ), stem = step( abs( q.x - 0.5 ), 0.09 ) * step( 0.0, q.y ) * step( q.y, 3.0 ), flag = step( 0.45, roll( vec2( id, 5.0 ) ) ) * step( abs( q.x - 0.95 ), 0.5 ) * step( abs( q.y - 2.8 + ( q.x - 0.5 ) * 0.6 ), 0.2 );
+    return vec3( 1.0, 0.62, 0.2 ) * l * 0.8 + mix( vec3( 0.1, 0.8, 1.0 ), vec3( 1.0, 0.2, 0.75 ), roll( vec2( id, 8.0 ) ) ) * max( head, max( stem, flag ) ) * 1.7; }
+  vec3 levels( vec2 p, float t ){ // every bay is a bar of an equaliser
+    float x = p.x / 1.29, id = floor( x ), high = 5.0 + 23.0 * pow( max( 0.0, 0.5 + 0.25 * sin( t * ( 2.1 + roll( vec2( id, 1.0 ) ) * 2.0 ) + id ) + 0.25 * sin( t * 3.3 + id * 0.7 ) ), 1.6 ) * ( 0.55 + 0.45 * cos( id * 0.21 ) ), on = step( p.y, high ) * step( 0.16, fract( p.y / 0.82 ) ) * step( abs( fract( x ) - 0.5 ), 0.4 );
+    return mix( vec3( 0.02, 0.75, 1.0 ), vec3( 1.0, 0.12, 0.6 ), smoothstep( 6.0, 22.0, p.y ) ) * on * ( 0.75 + 1.2 * exp( - max( 0.0, high - p.y ) * 0.9 ) ); }
+  vec3 papers( vec2 p, float t ){ // the files that fall on this square lie down on the house as well
+    vec3 c = vec3( 0.0 ); for ( float k = 0.0; k < 2.0; k ++ ) { float x = p.x / 3.1 + k * 0.5, id = floor( x ) + k * 40.0, y = p.y / 5.2 + t * ( 0.28 + 0.2 * roll( vec2( id, 2.0 ) ) ) + roll( vec2( id, 4.0 ) ), row = floor( y ), a = sin( t * 0.9 + row * 2.0 + id ) * 0.6; vec2 q = vec2( ( fract( x ) - 0.5 ) * 3.1, ( fract( y ) - 0.5 ) * 5.2 ); q = vec2( cos( a ) * q.x - sin( a ) * q.y, sin( a ) * q.x + cos( a ) * q.y );
+      float page = step( abs( q.x ), 0.72 ) * step( abs( q.y ), 1.02 ), text = step( abs( q.x ), 0.52 ) * step( abs( q.y - 0.05 ), 0.75 ) * step( 0.5, fract( q.y / 0.26 ) ), seal = 1.0 - step( 0.2, length( q - vec2( 0.36, -0.72 ) ) ); c = max( c, page * mix( mix( vec3( 1.0, 0.9, 0.72 ), vec3( 0.12, 0.3, 0.5 ), text ), vec3( 1.3, 0.08, 0.1 ), seal ) ); }
+    return c * 1.15; }
+  vec3 waves( vec3 at, float t ){ float r = length( at - vec3( 24.6, 37.0, -0.25 ) ), w = fract( r / 8.5 - t * 0.3 ); return mix( vec3( 1.0, 0.55, 0.12 ), vec3( 0.5, 0.2, 1.0 ), smoothstep( 6.0, 38.0, r ) ) * pow( max( 0.0, w ), 5.0 ) * 1.9 * exp( - r / 60.0 ); }
+  vec3 concert( vec3 at, vec3 n ){
+    vec2 p = vec2( at.x > 25.2 || n.x > 0.6 ? - at.z : n.x < -0.6 ? at.z : at.x * sign( n.z ), at.y ); /* the way along the wall, from the left to the right */ float go = uTime * ( 1.0 - uStill ) + 3.0 * uStill, k = go / 15.0, now = mod( floor( k ), 4.0 ), f = fract( k ), t = go; float fade = smoothstep( 0.0, 0.08, f ) * ( 1.0 - smoothstep( 0.92, 1.0, f ) ) * ( 1.0 - uStill ) + uStill;
+    return ( now < 0.5 ? staves( p, t ) : now < 1.5 ? levels( p, t ) : now < 2.5 ? papers( p, t ) : waves( at, t ) ) * fade * smoothstep( 4.6, 5.4, at.y ) * step( abs( n.y ), 0.5 ); }`;
+
+export function squareLook(d: Disposer, s: Shared, map: CanvasTexture, show = false): MeshStandardMaterial {
   const mat = d.add(new MeshStandardMaterial({ map, roughness: 0.8 }));
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = s.uniforms.uTime;
+    sh.uniforms.uTime = s.uniforms.uTime; sh.uniforms.uStill = uStill; sh.uniforms.uShow = { value: show ? 1 : 0 }; // one program for all of them
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook; flat varying int vKind; varying vec3 vLit, vAt, vOut;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vOut = normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut; float high = 0.0; ${COLORS}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut; float high = 0.0; uniform float uTime; ${COLORS} ${SHOW}`)
       .replace('#include <map_fragment>', `
         float worn = texture2D( map, vMapUv * 0.12 ).r, grain = texture2D( map, vMapUv * 0.55 ).r, runs = texture2D( map, vMapUv * vec2( 0.31, 0.021 ) ).r; bool wall = vKind == 0 && abs( vOut.y ) < 0.5;
         diffuseColor.rgb = LM[ vKind ]; if ( vKind < 5 || vKind > 8 ) diffuseColor.rgb *= ( 0.35 + worn ) * ( 0.45 + 0.85 * grain ) * ( 0.55 + 0.85 * runs ); high = grain * 0.35 + worn * 0.3;
@@ -42,9 +60,11 @@ export function squareLook(d: Disposer, s: Shared, map: CanvasTexture): MeshStan
         float fall = exp( - rise / vLit.y ) + 0.5 * exp( - rise * 5.0 / vLit.y ), behind = max( 0.0, - dot( n.xz, from ) ), lit = 0.3 + 0.7 * cone;
         if ( vKind == 1 ) lit = 0.26 + 1.5 * behind * behind; else if ( vKind == 2 ) lit = 0.35 + 0.5 * behind;
         vec3 flood = vLit.z * ( vec3( 1.0, 0.61, 0.27 ) * lit * fall * ( n.y > 0.5 ? 0.2 : 1.0 ) + vec3( 1.0, 0.52, 0.2 ) * below * 0.85 * exp( - rise / ( vLit.y * 2.5 ) ) );
+        if ( uShow > 0.5 && vAt.y > 4.9 ) flood *= 0.55; // darker behind the pictures of the show
         if ( wall || vKind == 0 ) flood *= 1.0 + 0.5 * ( dFdx( high ) + dFdy( high ) );
         vec3 cool = vec3( 0.14, 0.2, 0.7 ) * edge * ( 0.6 + 0.4 * n.y ) + vec3( 0.22, 0.07, 0.36 ) * exp( - abs( sky ) * 5.0 ) * 0.3;
         if ( vKind < 5 || vKind > 8 ) totalEmissiveRadiance += diffuseColor.rgb * ( ( vKind == 3 ? vec3( dot( flood, vec3( 0.5 ) ) ) : flood ) + cool * 1.5 );
+        if ( uShow > 0.5 && ( vKind < 2 || vKind == 10 || vKind == 5 ) ) totalEmissiveRadiance += concert( vAt, n ) * ( vKind == 5 ? vec3( 0.16 ) : diffuseColor.rgb * 3.6 + 0.12 );
         if ( vKind == 3 ) totalEmissiveRadiance += vec3( 0.015, 0.07, 0.075 ) * edge;
         else if ( vKind == 5 ) { // warm rooms behind small panes, brighter towards the top where the chandeliers hang
           vec2 p = vMapUv / vec2( 0.42, 0.62 ), wider = fwidth( p ) + 0.04; p = smoothstep( 0.475 - wider, vec2( 0.475 ), abs( fract( p ) - 0.5 ) ) * min( vec2( 1.0 ), 0.11 / wider );

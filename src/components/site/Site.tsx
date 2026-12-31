@@ -1,7 +1,9 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { sendFeedback } from '@/services/feedback';
 import type { Left } from '@/store/place';
 import { ago, type SiteItem, siteImage, STATES, useSite, type Verdict, VERDICTS, watchSite } from '@/store/site';
+import { SiteWorks, type Work } from '@/world/view/SiteWorks';
+import type { WorldSession } from '@/world/WorldSession';
 
 // Only for development and only in German: a published build does not contain this file, see router.tsx.
 
@@ -84,4 +86,19 @@ export function SiteChip({ here, onGo, onOpen }: { here(): { x: number; z: numbe
       <div className="mt-1 flex flex-wrap gap-2">{to && !near && <button type="button" className="label underline" data-testid="site-chip-go" onClick={() => onGo(to)}><kbd className="key">J</kbd> Hingehen</button>}{near && <span className="text-emerald-400">Du stehst davor.</span>}<button type="button" className="label underline" data-testid="site-chip-open" onClick={onOpen}>Alles ansehen</button></div>
     </div>
   );
+}
+
+/** The building sites in the city itself: one where something is being built right now, and one for everything else that is still in the making. */
+export function SitePlaces({ world, hidden }: { world: WorldSession; hidden: boolean }) {
+  const { site } = useBoard(), sites = useRef<SiteWorks[]>([]), all: { place: Left; work: Work }[] = [];
+  if (site?.now?.place) all.push({ place: site.now.place, work: { title: site.now.title, step: site.now.step, done: site.now.done, of: site.now.steps.length } });
+  for (const { state, place, title, what } of site?.items ?? []) if (place && (state === 'IN DEVELOPMENT' || state === 'NEEDS FIX') && !all.some((o) => Math.hypot(o.place.x - place.x, o.place.z - place.z) < 25)) all.push({ place, work: { title, step: what, done: 0, of: 0 } });
+  const where = JSON.stringify(all.map((o) => o.place)), says = JSON.stringify(all.map((o) => o.work));
+  useEffect(() => {
+    const made = sites.current = (JSON.parse(where) as Left[]).map((p) => new SiteWorks(world.ground, p)); for (const s of made) { world.view.world.add(s.group); world.extras.push(s); }
+    return () => { for (const s of made) { world.extras.splice(world.extras.indexOf(s), 1); s.dispose(); } sites.current = []; };
+  }, [world, where]);
+  useEffect(() => { (JSON.parse(says) as Work[]).forEach((w, i) => sites.current[i]?.tell(w)); }, [says, world, where]);
+  useEffect(() => { for (const s of sites.current) s.hidden = hidden; }, [hidden, where, world]);
+  return null;
 }

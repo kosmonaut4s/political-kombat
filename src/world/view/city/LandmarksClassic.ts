@@ -32,21 +32,35 @@ export function sweep(s: Shape, way: readonly Post[], profile: readonly Row[]): 
   const down = profile.map((_, j) => profile.slice(1, j + 1).reduce((l, [o, y], k) => l + Math.hypot(o - profile[k][0], y - profile[k][1]), profile[0][1]));
   return s.sheet(n, profile.length - 1, false, (i, j, o) => { const p = way[i], [out, y] = profile[j]; o.x = p.x + p.nx * out; o.z = p.z + p.nz * out; o.y = y; o.s = far[i]; o.t = down[j]; });
 }
-/** A flat or pointed lid over it. */
+/** A flat or pointed lid over it. Its middle is a very small ring: a corner without a direction would be black. */
 export function lid(s: Shape, way: readonly Post[], out: number, y: number, x: number, z: number, top = y): Shape {
-  const n = way.length - 1; return s.sheet(n, 1, false, (i, j, o) => { const p = way[i]; o.x = j ? x : p.x + p.nx * out; o.z = j ? z : p.z + p.nz * out; o.y = j ? top : y; o.s = o.x; o.t = o.z; });
+  const n = way.length - 1; return s.sheet(n, 1, false, (i, j, o) => { const p = way[i]; const a = p.x + p.nx * out, b = p.z + p.nz * out; o.x = j ? x + (a - x) * 0.002 : a; o.z = j ? z + (b - z) * 0.002 : b; o.y = j ? top : y; o.s = o.x; o.t = o.z; });
+}
+
+/** Divides every straight or evenly curved piece of a wall into bays of about `step` metres. `put` draws one that looks to +z, `edge` what stands between two of them. */
+export function bays(s: Shape, way: readonly Post[], step: number, put: (n: number, x: number, z: number) => void, edge: () => void) {
+  let count = 0;
+  for (let a = 0; a < way.length - 1;) {
+    let b = a, long = 0; const at = [0]; while (b < way.length - 1 && !(b > a && Math.hypot(way[b + 1].x - way[b].x, way[b + 1].z - way[b].z) < 1e-6)) { long += Math.hypot(way[b + 1].x - way[b].x, way[b + 1].z - way[b].z); at.push(long); b++; }
+    const n = Math.max(1, Math.round(long / step)), on = (d: number, f: (x: number, z: number) => void) => {
+      let k = 0; while (k < at.length - 2 && at[k + 1] < d) k++;
+      const p = way[a + k], q = way[a + k + 1], l = at[k + 1] - at[k], t = (d - at[k]) / l, x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, from = s.count; f(x, z); face(s, from, Math.atan2((q.z - p.z) / l, -(q.x - p.x) / l), 0, x, z);
+    };
+    if (long > step * 0.6) for (let i = 0; i < n; i++) { on(((i + 0.5) * long) / n, (x, z) => put(count++, x, z)); if (i) on((i * long) / n, edge); }
+    a = b + 1;
+  }
 }
 
 /** A smooth Corinthian column with its square plate, base and a capital of two rows of leaves. `r` at the foot. */
-export function corinthian(s: Shape, r: number, y0: number, y1: number, fine: boolean, x = 0, z = 0) {
+export function corinthian(s: Shape, r: number, y0: number, y1: number, fine: boolean, x = 0, z = 0, seg = fine ? 16 : 7) {
   const c = y1 - 2.25 * r, rows = (l: readonly Row[]) => l.map(([a, b]): Row => [a * r, y0 + b * r]), h = (y1 - y0) / r;
   s.slab(1.36 * r, 1.36 * r, y0, y0 + 0.32 * r, x, z);
-  s.lathe(rows(fine ? [[1.32, 0.32], [1.4, 0.42], [1.32, 0.53], [1.12, 0.58], [1.1, 0.68], [1.21, 0.76], [1.18, 0.86], [1.02, 0.93]] : [[1.38, 0.32], [1.3, 0.55], [1.02, 0.93]]), fine ? 18 : 8, x, z);
-  s.lathe(rows([[1, 0.93], [0.985, h * 0.35], [0.94, h * 0.68], [0.86, h - 2.36], [0.93, h - 2.33], [0.93, h - 2.25]]), fine ? 18 : 8, x, z);
-  if (!fine) { s.lathe([[0.86 * r, c], [1.06 * r, c + 0.9 * r], [1, c + 1.2 * r], [1.36 * r, c + 1.95 * r]].map(([a, b]): Row => [a, b]), 8, x, z).slab(1.24 * r, 1.24 * r, y1 - 0.3 * r, y1, x, z); return; }
+  s.lathe(rows(fine ? [[1.32, 0.32], [1.4, 0.42], [1.32, 0.53], [1.12, 0.58], [1.1, 0.68], [1.21, 0.76], [1.18, 0.86], [1.02, 0.93]] : [[1.38, 0.32], [1.3, 0.55], [1.02, 0.93]]), seg, x, z);
+  s.lathe(rows([[1, 0.93], [0.985, h * 0.35], [0.94, h * 0.68], [0.86, h - 2.36], [0.93, h - 2.33], [0.93, h - 2.25]]), seg, x, z);
+  if (!fine) { s.lathe([[0.86 * r, c], [1.06 * r, c + 0.9 * r], [1, c + 1.2 * r], [1.36 * r, c + 1.95 * r]].map(([a, b]): Row => [a, b]), seg, x, z).slab(1.24 * r, 1.24 * r, y1 - 0.3 * r, y1, x, z); return; }
   // the leaves bend outward at their tips, the second row stands in the gaps of the first
   const leaf = [0, 0.03, 0.1, 0.02, 0.12, 0.03, 0.04, 0];
-  s.lathe([[0.86, 0], [0.98, 0.3], [1.12, 0.72], [0.96, 0.8], [1.2, 1.32], [1, 1.42], [1.14, 1.75], [1.36, 1.97]].map(([a, b]): Row => [a * r, c + b * r]), 24, x, z, (i, j) => leaf[j] * ((i + (j > 2 ? 0 : 1)) % 3 === 0 ? 0 : 1.3));
+  s.lathe([[0.86, 0], [0.98, 0.3], [1.12, 0.72], [0.96, 0.8], [1.2, 1.32], [1, 1.42], [1.14, 1.75], [1.36, 1.97]].map(([a, b]): Row => [a * r, c + b * r]), 18, x, z, (i, j) => leaf[j] * ((i + (j > 2 ? 0 : 1)) % 3 === 0 ? 0 : 1.3));
   for (const e of [-1, 1]) for (const f of [-1, 1]) s.body([[x + e * 0.6 * r, c + 1.25 * r, z + f * 0.6 * r, 0.1 * r, 0.1 * r], [x + e * 0.92 * r, c + 1.75 * r, z + f * 0.92 * r, 0.17 * r, 0.15 * r], [x + e * 1.14 * r, c + 1.8 * r, z + f * 1.14 * r, 0.2 * r, 0.17 * r], [x + e * 1.14 * r, c + 1.55 * r, z + f * 1.14 * r, 0.1 * r, 0.08 * r]], 5);
   s.slab(1.22 * r, 1.22 * r, y1 - 0.29 * r, y1 - 0.12 * r, x, z).slab(1.3 * r, 1.3 * r, y1 - 0.12 * r, y1, x, z);
 }
