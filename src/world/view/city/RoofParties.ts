@@ -6,6 +6,7 @@ import type { Chunk } from '../../core/chunk';
 import { DECK, ON_DECK, OUTLINE, type Roof, ROOFS } from '../../city/roofs';
 import { Ground } from '../../core/Ground';
 import { box, type Copies, copies, egg, fog, part, type Rgb, SOLID_FRAGMENT, SOLID_PLACE, SOLID_VERTEX, whole } from './LifeShape';
+import { uVeil, VEIL_GLSL } from './LifeField';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** Metres up to which the deck and its lights are drawn, and the beams above it, which show from far away where people dance; beams and fans of thin light; how fine the writing is. */
@@ -122,7 +123,7 @@ void main() {
   else if ( k == 10.0 ) c = A * ( 0.25 + 1.5 * exp( - 6.0 * fract( uTime * 0.35 - vP.y / 14.0 ) ) );
   else if ( k == 11.0 ) { vec2 q = vec2( vUv.x - 0.5, fract( vUv.y * 2.0 ) - 0.5 ) * vec2( 1.0, 1.1 ); float r = length( q ) * ( 1.0 - 0.05 * b ); c = vec3( 0.02 ) + vec3( 0.05 ) * smoothstep( 0.1, 0.36, r ) * step( r, 0.38 ) + ( A * ( 0.5 + 1.1 * b ) ) * ( 1.0 - smoothstep( 0.012, 0.025, abs( r - 0.4 ) ) ) + vec3( 0.1 ) * step( r, 0.1 ); }
   else c = lit( vC, n, 0.35 ) + near * ( vC + 0.05 );
-  gl_FragColor = vec4( c, 1.0 );
+  gl_FragColor = vec4( c * ( 0.06 + 0.94 * unveiled( vSpot.xz ) ), 1.0 );
   #include <fog_fragment>
 }`;
 /** The beams swing slowly, each in its own time. */
@@ -139,21 +140,21 @@ void main() {
   ${SOLID_PLACE}
 }`;
 const LIGHT_FRAGMENT = /* glsl */`
-uniform float uTime, uStill, uCalm, fogDensity; varying vec3 vN, vC, vAt, vSpot, vP; varying vec2 vUv, vWhat; varying vec4 vOwn; ${NEON_GLSL}
+uniform float uTime, uStill, uCalm, fogDensity; varying vec3 vN, vC, vAt, vSpot, vP; varying vec2 vUv, vWhat; varying vec4 vOwn; ${VEIL_GLSL} ${NEON_GLSL}
 void main() {
   float k = floor( vWhat.x + 0.5 ), a, far = length( vSpot - cameraPosition ), clear = exp( - far * far * fogDensity * fogDensity * ( k == 1.0 ? 0.3 : 1.0 ) ); vec3 A = neon( vOwn.z ), B = neon( vOwn.w ), c = mod( vWhat.y, 2.0 ) < 0.5 ? A : B;
   if ( k == 1.0 ) { float edge = abs( dot( normalize( vN ), normalize( cameraPosition - vSpot ) ) ), out1 = 1.0 - vUv.y; a = edge * edge * ( 0.05 + 0.5 * out1 * out1 * out1 ) * smoothstep( 0.0, 0.25, out1 ) * ( 0.75 + 0.45 * beat() ) * smoothstep( 0.5, 5.0, far ); }
   else if ( k == 4.0 ) { c = mix( A, B, 0.5 + 0.5 * sin( uTime * 0.5 ) ); a = 0.75 * ( 1.0 - vUv.y ) * smoothstep( 1.5, 6.0, far ); }
   else if ( k == 2.0 ) { float r = length( vUv - 0.5 ) * 2.0; c = mix( B, A, r ); a = ( vWhat.y > 0.5 ? 0.9 : 0.16 ) * ( 1.0 - r ) * ( 0.7 + 0.6 * beat() ); }
   else { c = A; a = 0.05 + 0.12 * ( 1.0 - vUv.y ) * ( 1.0 - vUv.y ); }
-  gl_FragColor = vec4( c * a * clear * ( 1.0 - uCalm ), 1.0 );
+  gl_FragColor = vec4( c * a * clear * ( 1.0 - uCalm ) * unveiled( vSpot.xz ), 1.0 );
 }`;
 
 /** What a party is painted with. Each of `list` has a row of the writing, and says with the first number of `aBy` which one. */
 export function partyLooks(d: Disposer, given: Readonly<Record<string, IUniform>>, list: readonly Roof[], text: number): { solid: ShaderMaterial; light: ShaderMaterial } {
   const sheet = canvasTexture(d, CELL[0] * 2 * text, CELL[1] * list.length * text, (c) => { c.scale(text, text); c.fillStyle = '#000'; c.fillRect(0, 0, CELL[0] * 2, CELL[1] * list.length); list.forEach((r, i) => { write(c, r, i); }); });
   // the name glows in red, the letters themselves are green: no colour, but two pictures in one
-  sheet.colorSpace = ''; const uniforms = { ...given, uStill, tText: { value: sheet }, ...fog() };
+  sheet.colorSpace = ''; const uniforms = { ...given, uVeil, uStill, tText: { value: sheet }, ...fog() };
   return {
     solid: d.add(new ShaderMaterial({ uniforms, defines: { ROWS: `${list.length}.0` }, fog: true, side: DoubleSide, vertexShader: `${SOLID_VERTEX}\nvoid main() { vec3 p = position, n = normal; if ( aWhat.y > 2.5 && aWhat.y < 3.5 && aWhat.x > 9.5 && aWhat.x < 10.5 ) p.y *= aBy.y; ${SOLID_PLACE}\n}`, fragmentShader: SOLID })),
     light: d.add(new ShaderMaterial({ uniforms, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: true, vertexShader: LIGHT_VERTEX, fragmentShader: LIGHT_FRAGMENT })),

@@ -1,8 +1,9 @@
-import { BoxGeometry, type Group, TorusGeometry } from 'three';
+import type { Group } from 'three';
 import type { Ground } from '../core/Ground';
 import { type Drives, Job, type JobKind, type Plan } from '../guide/jobs';
 import type { Extra } from '../WorldSession';
 import { uStill } from './city/shared';
+import { gate, jobThing } from './checkThings';
 import { Columns } from './Columns';
 import { Kit } from './EggKit';
 import { drone, guest } from './EggShapes';
@@ -11,7 +12,7 @@ const COLOURS: Readonly<Record<JobKind, [string, string]>> = { parcel: ['#ffb02e
 /** Metres above the ground at which the drone flies. */
 const HIGH = 2.7;
 
-/** The job somebody is on, with a column of light and a thing that floats in it at every stop. What has to be found out is not shown. */
+/** The job somebody is on, with a checkpoint at every stop. What has to be found out is not shown. */
 export class Errand implements Extra {
   readonly group: Group;
   readonly job: Job;
@@ -20,8 +21,8 @@ export class Errand implements Extra {
   private readonly kit: Kit | null = null; private readonly figure: ((time: number, turn: number, warn: number) => void) | null = null; private time = 0; private y: number | null = null;
   /** `held`: something lies over the world, and until that is gone no time passes. `rides`: what the player drives */
   constructor(plan: Plan, private readonly ground: Ground, private readonly held: () => boolean, private readonly rides: () => Drives | null = () => null, fine = true) {
-    const { kind } = plan, gate = kind === 'race' || kind === 'rally'; this.job = new Job(plan);
-    this.columns = new Columns(COLOURS[kind], kind === 'rally' ? new TorusGeometry(3, 0.16, 10, 48).translate(0, 1.4, 0) : gate ? new TorusGeometry(1.15, 0.1, 10, 40) : kind === 'sign' ? new BoxGeometry(0.62, 0.86, 0.05) : new BoxGeometry(0.72, 0.56, 0.72), ground, gate); this.group = this.columns.group;
+    const { kind } = plan, faces = kind === 'race' || kind === 'rally'; this.job = new Job(plan);
+    this.columns = new Columns(COLOURS[kind], kind === 'rally' ? () => gate(3, 0.16).translate(0, 1.4, 0) : faces ? () => gate(1.15, 0.09) : () => jobThing(kind), ground, { faces }); this.group = this.columns.group;
     if (kind === 'taxi' || kind === 'photo') for (const s of this.job.left) this.columns.add(s, kind === 'taxi' ? 2.4 : 1.4); else if (kind !== 'lost' && kind !== 'clues' && kind !== 'drone') for (const s of this.job.left) this.columns.add(s);
     if (kind === 'taxi' || kind === 'drone') { this.kit = new Kit(fine); this.figure = kind === 'taxi' ? guest(this.kit) : drone(this.kit); this.group.add(this.kit.group); if (kind === 'drone') this.kit.group.scale.setScalar(1.7); }
   }

@@ -7,11 +7,17 @@ const CELL = 12.5, SPEED = 34, WIDE = 60;
 /** Around a place that has just been repaired the light goes on slowly: metres each second in which it gets further, and seconds that each thing takes to wake. */
 export const PACE = 3.5; const RISE = 9;
 const W = Math.ceil((AREA.x1 - AREA.x0) / CELL), H = Math.ceil((AREA.z1 - AREA.z0) / CELL);
+/** Metres over which it gets dark at the edge of what a film has turned off. */
+export const VEIL = 90;
+/** How much of its light a film has left at a place; whatever does not know uVeil keeps all of it. */
+export const VEIL_GLSL = /* glsl */`uniform vec4 uVeil; float unveiled( vec2 p ) { return 1.0 - uVeil.w * smoothstep( uVeil.z, uVeil.z + ${VEIL}.0, distance( p, uVeil.xy ) ); }`;
 const soft = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 
 /** How alive the city is, everywhere: 1 where all is well. A shader reads it with `lifeAt`: red is power, green houses, blue nature, alpha squares. */
 export class LifeField {
   private readonly data = new Uint8Array(W * H * 4).fill(255);
+  /** the city as it is, while a film has turned its lights off */
+  private own: Uint8Array | null = null;
   readonly texture = new DataTexture(this.data, W, H, RGBAFormat);
   /** goes up whenever the picture has changed */
   version = 0;
@@ -46,6 +52,15 @@ export class LifeField {
   }
   private wave(r: LifeField['runs'][number], c: Cat, away: number): number { return r.t === Infinity ? r.to[c] : r.from[c] + (r.to[c] - r.from[c]) * soft((r.t * SPEED - away) / WIDE + 0.15 * r.t); }
   at(x: number, z: number, c: Cat): number { let n = 1; for (const r of this.runs) { const w = within(r.d, x, z); if (w) n = Math.min(n, 1 + (Math.max(this.patch(r, x, z), this.wave(r, c, Math.hypot(x - r.d.heart.x, z - r.d.heart.z))) - 1) * w); } return n; }
+  /** A film turns the lights off: `much` of the power is gone from `r` metres around a place on. 0 gives everything back. Only the picture changes, nothing that counts. */
+  veil(x: number, z: number, r: number, much: number): void {
+    const v = uVeil.value; if (v.x === x && v.y === z && v.z === r && v.w === much) return; v.set(x, z, r, much);
+    if (!much) { if (this.own) this.data.set(this.own); this.own = null; this.texture.needsUpdate = true; return; }
+    const own = (this.own ??= this.data.slice()); for (let j = 0, k = 0; j < H; j++) for (let i = 0; i < W; i++, k += 4) this.data[k] = own[k] * (1 - much * soft((Math.hypot(AREA.x0 + (i + 0.5) * CELL - x, AREA.z0 + (j + 0.5) * CELL - z) - r) / VEIL));
+    this.texture.needsUpdate = true;
+  }
+  /** How much of the light a film has taken away at a place. */
+  dark(x: number, z: number): number { const v = uVeil.value; return v.w && v.w * soft((Math.hypot(v.x - x, v.y - z) - v.z) / VEIL); }
   update(dt: number): void {
     const wake = uWake.value; if (wake.w && (wake.z += dt) > wake.w / PACE + 8) wake.w = 0;
     for (const r of this.runs) {
@@ -55,12 +70,15 @@ export class LifeField {
     }
   }
   private paint(r: LifeField['runs'][number]) {
-    for (let i = 0; i < r.cells.length; i += 3) { const k = r.cells[i], own = this.patch(r, AREA.x0 + ((k % W) + 0.5) * CELL, AREA.z0 + (Math.floor(k / W) + 0.5) * CELL); for (let c = 0; c < 4; c++) this.data[k * 4 + c] = Math.round(255 * (1 + (Math.max(own, this.wave(r, CATS[c], r.cells[i + 2])) - 1) * r.cells[i + 1])); }
+    const data = this.own ?? this.data;
+    for (let i = 0; i < r.cells.length; i += 3) { const k = r.cells[i], own = this.patch(r, AREA.x0 + ((k % W) + 0.5) * CELL, AREA.z0 + (Math.floor(k / W) + 0.5) * CELL); for (let c = 0; c < 4; c++) data[k * 4 + c] = Math.round(255 * (1 + (Math.max(own, this.wave(r, CATS[c], r.cells[i + 2])) - 1) * r.cells[i + 1])); }
     this.stale = false; this.texture.needsUpdate = true; this.version++;
   }
 }
 /** Where somebody has just repaired something: x, z, the seconds since, and how far it reaches; 0 when nothing is on its way. */
 export const uWake = { value: new Vector4() };
+/** What a film has turned off, see `veil`; `.w` is 0 while nothing is. */
+export const uVeil = { value: new Vector4(0, 0, 0, 0) }; // a new Vector4 has a w of 1, and the city would begin in the dark
 export const life = new LifeField();
 export const uLife = { value: life.texture };
 
