@@ -42,6 +42,17 @@ test('one rests on a bench of the platform, and the kiosk offers something', asy
   expect(errors).toEqual([]);
 });
 
+test('whoever knocks at the back of the right machine gets to a platform that is on no map, once for credits, and back again', async ({ page }) => {
+  test.setTimeout(120_000 * SLOW);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'); await worldLive(page);
+  for (const credits of ['130', '130']) {
+    await put(page, { x: 647.81, y: CAR.y, z: -95.05 }, { x: 646.5, z: -94.9 }); await expect(use).toContainText(/Dreimal klopfen/i, { timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE');
+    await expect.poll(async () => (await me(page)).y, { timeout: 20_000 * SLOW }).toBeLessThan(-24.5); await expect(page.getByTestId('world-where')).toHaveText('Abstellgleis', { timeout: 20_000 * SLOW }); await expect(page.getByTestId('world-credits')).toContainText(credits);
+    await expect(use).toContainText(/Zurück auf den Bahnsteig/i, { timeout: 20_000 * SLOW }); await page.keyboard.press('KeyE'); await expect.poll(async () => (await me(page)).y, { timeout: 20_000 * SLOW }).toBeCloseTo(CAR.y, 1); expect((await me(page)).on).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a train comes, takes somebody to the next station and tells where it stops', async ({ page }) => {
   test.setTimeout(150_000 * SLOW);
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); const rail = page.getByTestId('world-rail');

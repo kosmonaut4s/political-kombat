@@ -31,7 +31,7 @@ it('one walks from the lift over the dance floor to the bar, to the benches and 
   walk(m, at(-9.6, -7), 4); expect(clubOffer(m.x, m.y, m.z, 1.4)?.kind).toBe('bar'); expect(walk(m, at(-7, 0))).toBeLessThan(0.2); expect(walk(m, at(-1.5, 0))).toBeLessThan(0.2); expect(m.y).toBeCloseTo(FLOOR, 1);
   walk(m, at(PLAN.SEATS.at[0], PLAN.SEATS.c + 0.5), 8); expect(clubOffer(m.x, m.y, m.z, 1.4)?.kind).toBe('bench');
   // through the middle door of the train, and to the seats
-  const car = OLD_TRAIN.cars[0], [door, inside] = [fromCar(car, 2.4, 0), fromCar(car, 0, 0)]; walk(m, at(hall(...door)[0], 0)); expect(walk(m, door)).toBeLessThan(0.2); expect(walk(m, inside)).toBeLessThan(0.2); expect(walk(m, fromCar(car, 0, 3))).toBeLessThan(0.2); expect(m.y).toBeCloseTo(FLOOR, 1);
+  const car = OLD_TRAIN.cars[0], [door, inside] = [fromCar(car, 2.4 * OLD_TRAIN.side, 0), fromCar(car, 0, 0)]; walk(m, at(hall(...door)[0], 0)); expect(walk(m, door)).toBeLessThan(0.2); expect(walk(m, inside)).toBeLessThan(0.2); expect(walk(m, fromCar(car, 0, 3))).toBeLessThan(0.2); expect(m.y).toBeCloseTo(FLOOR, 1);
   for (const [a, c] of [[60, 0], [-60, 0], [8, 30], [8, -30], [-12, 30]]) { const [x, z] = at(-1.5, 0), o = start(x, FLOOR, z); walk(o, at(a, c), 9); expect(inClub(o.x, o.y, o.z)).toBe(true); expect(o.y).toBeGreaterThan(FLOOR - 0.1); }
 });
 it('everybody there has a place of their own, on the floor, and most of them dance', () => {

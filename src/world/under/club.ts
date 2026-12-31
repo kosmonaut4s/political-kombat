@@ -12,11 +12,11 @@ import { CAR, carSolids, fromCar, type Train } from './trains';
 const ABOVE = hallOf('U6', 'friedrichstrasse'), FLOOR = DEEP + PLATFORM.high, KNOCK = STANDS.vending.at[0];
 export const CLUB: Room = { ...ABOVE, id: null, floor: DEEP, long: 19 };
 /** Metres along it: the middle of the deck and that of the train, the pit in which the train stands, and the benches at the wall. */
-const DECK_AT = -10.6, CAR_AT = 8.7, PIT = [CAR_AT - CAR.long - 0.12, CAR_AT + CAR.long + 0.12, PLATFORM.wide, RAILS + CAR.wide + 0.12] as const, SEATS = { at: [2.6, 8.4, 14.2], c: -6.7 } as const, WALL = 0.6;
+const DECK_AT = -10.6, /* its open end is in the wall */ CAR_AT = CLUB.long - CAR.long - 0.3, PIT = [CAR_AT - CAR.long - 0.12, CLUB.long, PLATFORM.wide, RAILS + CAR.wide + 0.12] as const, SEATS = { at: [2.6, 8.4, 14.2], c: -6.7 } as const, WALL = 0.6;
 export const PLAN = { PIT, SEATS } as const;
 const turn = Math.atan2(CLUB.dx, CLUB.dz), [px, pz] = inRoom(CLUB, DECK_AT, 0), [cx, cz] = inRoom(CLUB, CAR_AT, RAILS);
 export const PARTY: Roof = { id: 'abstellgleis', title: 'Abstellgleis', line: 'Nächste Abfahrt: nie. Nächster Song: jetzt.', x: px, z: pz, y: FLOOR, turn, foot: { x: px, z: pz } };
-export const OLD_TRAIN: Train = { line: 'U6', k: 5, back: 0, v: 0, at: null, next: null, to: 'hallesches-tor', left: Infinity, open: 1, side: 1, cars: [{ x: cx, y: DEEP, z: cz, yaw: turn }] };
+export const OLD_TRAIN: Train = { line: 'U6', k: 5, back: 0, v: 0, at: null, next: null, to: 'hallesches-tor', left: Infinity, open: 1, side: -1, cars: [{ x: cx, y: DEEP, z: cz, yaw: turn + Math.PI }] };
 
 const within = (r: Room, x: number, z: number): [number, number] => { const dx = x - r.x, dz = z - r.z; return [dx * r.dx + dz * r.dz, dz * r.dx - dx * r.dz]; };
 export const inClub = (x: number, y: number, z: number): boolean => { const [a, c] = within(CLUB, x, z); return Math.abs(a) < CLUB.long + 1 && Math.abs(c) < CLUB.wide + 1 && y > DEEP - 1 && y < DEEP + HALL.high; };
@@ -25,7 +25,7 @@ export function clubWalls(): ReturnType<typeof block>[] {
   const { long: L, wide: W } = CLUB, [p0, p1, edge, back] = PIT, top = DEEP + HALL.high + 1, slab = (a0: number, a1: number, c0: number, c1: number) => block(CLUB, a0, a1, c0, c1, DEEP - 0.5, FLOOR, KIND.platform), stand = (s: object) => ({ ...(s as ReturnType<typeof block>), kind: KIND.stand });
   return [
     ...[-1, 1].flatMap((s) => [block(CLUB, -L - WALL, L + WALL, Math.min(s * W, s * (W + WALL)), Math.max(s * W, s * (W + WALL)), DEEP - 0.5, top, KIND.wall), block(CLUB, Math.min(s * L, s * (L + WALL)), Math.max(s * L, s * (L + WALL)), -W, W, DEEP - 0.5, top, KIND.wall)]),
-    block(CLUB, -L, L, -W, W, DEEP + 6.6, top, KIND.roof), slab(-L, p0, -W, W), slab(p0, p1, -W, edge), slab(p0, p1, back, W), slab(p1, L, -W, W),
+    block(CLUB, -L, L, -W, W, DEEP + 6.6, top, KIND.roof), slab(-L, p0, -W, W), slab(p0, p1, -W, edge), slab(p0, p1, back, W),
     // nobody falls beside the train: only its inside is lower than the platform, and it has a floor of its own
     slab(p0, CAR_AT - CAR.long, edge, back), slab(CAR_AT + CAR.long, p1, edge, back),
     ...roofSolids(PARTY, true).map(stand), ...carSolids(OLD_TRAIN, 0).map(stand),
@@ -56,7 +56,7 @@ const IN_TRAIN: readonly (readonly [number, number, number, readonly Clip[]])[] 
 const BESIDE: readonly (readonly [number, number, number, readonly Clip[]])[] = [[3.2, 0.6, 0.15, TALKS], [4.3, 0.75, Math.PI, TALKS], [8.4, SEATS.c + 0.2, -R, SITS], [10.1, 1.9, -0.9, TALKS], [10.8, 1.1, 2.1, TALKS], [15.6, -2.2, -2.6, LOOKS], [2.1, SEATS.c + 0.2, -R, SITS], [-1.9, -3.4, Math.PI, LOOKS], [14.7, SEATS.c + 0.2, -R, SITS], [6.4, -3.3, -2.9, LOOKS]];
 /** Those who are there: with `most` of them seven of ten dance. */
 export function clubGuests(most: number, kinds: number): RoofGuest[] {
-  const like = guestsOf(PARTY, Infinity, kinds), rest = [...IN_TRAIN.map(([l, a, face, clips]) => ({ at: fromCar(OLD_TRAIN.cars[0], l, a), face, clips })), ...BESIDE.map(([a, c, face, clips]) => ({ at: inRoom(CLUB, a, c), face, clips }))];
+  const like = guestsOf(PARTY, Infinity, kinds), rest = [...IN_TRAIN.map(([l, a, face, clips]) => ({ at: fromCar(OLD_TRAIN.cars[0], l, a), face: face + Math.PI, clips })), ...BESIDE.map(([a, c, face, clips]) => ({ at: inRoom(CLUB, a, c), face, clips }))];
   // from both places in turn, so that few of them are not all in the train
   const order = rest.map((_, i) => (i * 5) % rest.length), many = Math.min(rest.length, Math.round(most * 0.3));
   return [...like.slice(0, most - many), ...order.slice(0, many).map((k, i): RoofGuest => { const { at: [x, z], face, clips } = rest[k], base = like[(i * 7 + 3) % like.length]; return { ...base, avatar: (base.avatar + 1 + i) % kinds, own: (base.own + 0.37 * (i + 1)) % 1, x, px: x, y: FLOOR, z, pz: z, heading: turn + face, clips, off: base.off + 31 * i }; })];

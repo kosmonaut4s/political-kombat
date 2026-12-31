@@ -21,13 +21,14 @@ function shape(): BufferGeometry {
   const { x, z, dx, dz, floor, long: L, wide: W } = CLUB, s = new Shape({ x, y: floor, z, dx, dz }), [p0, p1, edge, back] = PLAN.PIT, H = PLATFORM.high;
   for (const k of [-1, 1]) { s.along(-L, L, k * W, 0, vault(W) + 0.02, -k, PART.wall); s.across(k * L, -W, W, 0, HALL.high, -k, PART.wall); }
   ceiling(s, CLUB, vault, L, 14, PART.vault);
-  for (const [a0, a1, c1] of [[-L, p0, W], [p0, p1, edge], [p1, L, W]] as const) s.flat(a0, a1, -W, c1, H, PART.top); s.flat(p0, p1, back, W, H, PART.top);
-  s.along(p0, p1, edge, 0, H, 1, PART.side); s.along(p0, p1, back, 0, H, -1, PART.side); s.across(p0, edge, back, 0, H, 1, PART.side); s.across(p1, edge, back, 0, H, -1, PART.side); s.flat(p0, p1, edge, back, 0, PART.bed);
+  for (const [a0, a1, c1] of [[-L, p0, W], [p0, p1, edge]] as const) s.flat(a0, a1, -W, c1, H, PART.top); s.flat(p0, p1, back, W, H, PART.top);
+  s.along(p0, p1, edge, 0, H, 1, PART.side); s.along(p0, p1, back, 0, H, -1, PART.side); s.across(p0, edge, back, 0, H, 1, PART.side); s.flat(p0, p1, edge, back, 0, PART.bed);
   for (const g of [-0.72, 0.72]) { const c = RAILS + g; s.flat(p0, p1, c - 0.045, c + 0.045, 0.14, PART.rail); s.along(p0, p1, c - 0.045, 0, 0.14, -1, PART.rail); s.along(p0, p1, c + 0.045, 0, 0.14, 1, PART.rail); }
   // threads of light up the walls and along under the ceiling
   for (const k of [-1, 1]) { const at = (d: number) => [Math.min(k * (W - d), k * (W - d - 0.05)), Math.max(k * (W - d), k * (W - d - 0.05))] as const; for (let a = -14.25; a < 15; a += 4.75) s.box(a - 0.025, a + 0.025, ...at(0.02), H, vault(W), PART.neon); s.box(-L, L, ...at(0.02), vault(W) - 0.12, vault(W) - 0.07, PART.neon); }
-  // old posters above the benches, and on the wall at the end
-  [1.4, 5.5, 9.7, 13.9].forEach((a, i) => { s.poster(posterAt((i * 5 + 2) % 12), a - 1.35, a + 1.35, -W + 0.015, 2.35, 4.15, 1); });
+  for (let c = -6.6; c < edge; c += 2.2) s.box(L - 0.05, L - 0.02, c - 0.025, c + 0.025, H, vault(c), PART.neon);
+  // old posters above the benches, between the threads
+  [2.375, 7.125, 11.875, 16.625].forEach((a, i) => { s.poster(posterAt((i * 5 + 2) % 12), a - 1.2, a + 1.2, -W + 0.015, 1.95, 3.55, 1); });
   return s.geometry();
 }
 
