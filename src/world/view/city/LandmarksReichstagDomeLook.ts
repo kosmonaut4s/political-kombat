@@ -130,7 +130,7 @@ export function paneLook(d: Disposer, s: Shared): ShaderMaterial {
           float f = 0.09 + 0.91 * pow( max( 0.0, 1.0 - max( 0.0, dot( m, v ) ) ), 5.0 ); vec3 k = reflect( - v, m ), sky = skyAt( k ) * 1.5;
           ${city ? 'vec4 town = cityIn( vSpot, k, 0.8 ); sky = mix( sky, town.rgb * 1.8, town.a );' : 'sky += vec3( 0.5, 0.55, 0.7 ) * pow( max( 0.0, dot( k, normalize( vec3( -0.78, 0.36, 0.42 ) ) ) ), 400.0 );'}
           // rain and dust on the panes catch the light of the chamber
-          vec3 dust = vec3( 1.0, 0.93, 0.82 ) * ( 0.014 + 0.05 * low ) * ( 0.75 + 0.5 * vOwn ) * ( 1.0 + 2.2 * smoothstep( 40.0, 220.0, vFar ) ); // from afar the whole dome glows
+          vec3 dust = vec3( 1.0, 0.93, 0.82 ) * ( 0.014 + 0.05 * low ) * ( 0.75 + 0.5 * vOwn ) * ( 1.0 + 3.6 * smoothstep( 40.0, 260.0, vFar ) ); // from afar the whole dome glows
           c = sky * f + dust; a = f * 0.85 + 0.045;
           // the polished edge at the foot of each scale glows green-white, and there is a dark joint to the next one
           float half_ = mix( vPane.x, vPane.y, vM.y / vPane.z ), side = half_ - abs( vM.x ), foot = min( vM.y, 1e3 ), soft = px * 1.2, thin = min( 1.0, 0.03 / ( px + 1e-4 ) );
