@@ -86,7 +86,7 @@ it('duel: one asks, the other accepts, both get the same fight, and afterwards b
   a.say({ t: 'input', from: 0, masks: [1], ack: -1 });
   assert.deepEqual((await b.hear((m) => m.t === 'input')).masks, [1]);
   a.say({ t: 'quit' }); await b.hear((m) => m.t === 'peer-left'); b.say({ t: 'quit' });
-  b.say({ t: 'at', at: [3, 0, 0, 0, 0, 1] }); assert.equal((await a.hear((m) => m.t === 'at')).all[0][1], 3);
+  b.say({ t: 'at', at: [3, 0, 0, 0, 0, 1] }); const at = await a.hear((m) => m.t === 'at'); assert.equal(at.all[0][1], 3); assert.ok(Math.abs(at.now - Date.now()) < 5000);
 });
 
 it('duel: whoever loses the line in a fight does not take the other one out of the city', async (t) => {

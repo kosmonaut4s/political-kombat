@@ -202,7 +202,7 @@ export class Others implements Extra {
 
   private hear(m: CityMessage | null) {
     if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.seats([]); this.mated = false; this.self = 0; this.acts = this.eggs = this.hunts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
-    if (m.t === 'at') { const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
+    if (m.t === 'at') { if (m.now !== undefined) this.onTime?.(m.now); const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
     if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
     if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
     if (m.t === 'act') { const o = this.all.get(m.from); if (o) { o.acts.push({ t: performance.now(), act: m.act }); if (o.acts.length > 40) o.acts.shift(); } return; }

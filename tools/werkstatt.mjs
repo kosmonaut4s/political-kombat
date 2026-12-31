@@ -39,7 +39,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const site = update(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, patch, new Date().toISOString(), answers);
   const points = git('log', '-14', '--format=%h%x09%cI%x09%s').split('\n').map((l) => { const [commit, at, text] = l.split('\t'); return { commit, at, text }; });
   site.build = { checks: [], ...site.build, version: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version, commit: points[0].commit, at: points[0].at, points, files: git('show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean) };
-  // in one go: the game reads it every two seconds
-  writeFileSync(`${file}.neu`, JSON.stringify(site, null, 1)); renameSync(`${file}.neu`, file);
+  // in one go: the game reads it every two seconds. Windows refuses that while the dev server still holds the file open; then straight into it, the game skips a half written one
+  const text = JSON.stringify(site, null, 1); writeFileSync(`${file}.neu`, text);
+  try { renameSync(`${file}.neu`, file); } catch (e) { if (e.code !== 'EPERM') throw e; writeFileSync(file, text); }
   const open = site.items.filter((i) => i.verdict && i.verdict !== 'APPROVED'); console.log(`board: ${site.items.length} items, ${site.build.commit}${open.length ? `; to mend: ${open.map((i) => `${i.id} (${i.words})`).join(', ')}` : ''}`);
 }
