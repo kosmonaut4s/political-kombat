@@ -1903,7 +1903,7 @@ export const LT: Record<string, string> = {
   'Schlag': 'Smūgis',
   'Tritt': 'Spyris',
   'Geduckt': 'Pritūpus',
-  'Von {who}': 'Iš {who}',
+  'Von {who}': 'Iš: {who}',
   'Vorführen': 'Parodyti',
   'Admin-Cheats': 'Admin cheatai',
   'Admin-Cheats öffnen': 'Atidaryti admin cheatus',
