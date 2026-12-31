@@ -75,10 +75,11 @@ interface Cabin { root: Group; kind: number; seat: Mesh; back: Mesh; wheel: Mesh
 export class Board {
   private readonly c = Object.assign(document.createElement('canvas'), { width: 290, height: 100 }); private said = ''; readonly picture = new CanvasTexture(this.c);
   constructor() { this.picture.colorSpace = SRGBColorSpace; }
-  tell(speed: number, gear: number, revs: number, turn: number) {
+  /** `gear`: or, with `metres`, how high it flies */
+  tell(speed: number, gear: number, revs: number, turn: number, metres = false) {
     const kmh = Math.round(Math.abs(speed) * 3.6), bars = Math.round(revs * 14), said = `${kmh}|${gear}|${bars}|${turn}`; if (said === this.said) return; this.said = said;
     const g = this.c.getContext('2d')!; g.fillStyle = '#03070d'; g.fillRect(0, 0, 290, 100); g.textAlign = 'center'; g.fillStyle = '#dff6ff'; g.font = '700 58px "Arial Narrow", Arial, sans-serif'; g.fillText(String(kmh), 145, 62); g.font = '600 17px Arial, sans-serif'; g.fillStyle = '#58c8f0'; g.fillText('km/h', 145, 86);
-    g.font = '700 34px Arial, sans-serif'; g.fillStyle = '#ffcf4a'; g.fillText(speed < -0.4 ? 'R' : String(Math.max(1, gear)), 245, 56);
+    g.font = `700 ${metres ? 26 : 34}px Arial, sans-serif`; g.fillStyle = '#ffcf4a'; g.fillText(metres ? `${gear} m` : speed < -0.4 ? 'R' : String(Math.max(1, gear)), 245, 56);
     for (let i = 0; i < 14; i++) { g.fillStyle = i < bars ? (i > 10 ? '#ff3b52' : '#29d3ff') : '#12303e'; g.fillRect(18 + i * 5, 72 - i * 3.2, 3.5, 10 + i * 3.2); }
     for (const s of [-1, 1]) { g.fillStyle = turn === s ? '#46ff7a' : '#0e2417'; g.beginPath(); g.moveTo(145 + s * 84, 20); g.lineTo(145 + s * 66, 10); g.lineTo(145 + s * 66, 30); g.fill(); }
     this.picture.needsUpdate = true;

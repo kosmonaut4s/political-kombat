@@ -1,7 +1,7 @@
 import { Euler, type Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Climb } from './climb';
 import type { Bearing } from './drive';
-import { type CarRide, CARS, type HullRide, isCar, isHull, type KerbRide, type Ride } from './seat';
+import { type CarRide, CARS, hasDoor, type HullRide, isHull, type KerbRide, type Ride } from './seat';
 
 type Three = readonly [x: number, y: number, z: number];
 /** Where somebody sits in or on something, in metres from its middle and from its lowest point; x to the left, z ahead. Everything else is measured from here: the seat, the wheel and the pedals are built where hips, hands and feet are. */
@@ -40,6 +40,10 @@ const HELMS: Readonly<Record<HullRide, Post>> = {
   'boat-police': { hip: [0, 1.47, -0.18], back: 8, wheel: [0, 1.73, 0.24], r: 0.19, tilt: 30, gas: [-0.12, 1.12, 0.42], rest: [0.12, 1.12, 0.42], roof: 2.43 },
   tram: { hip: [0, 1.32, 9.2], back: 8, wheel: [0, 1.52, 9.58], r: 0.24, tilt: 0, gas: [-0.13, 0.9, 9.82], rest: [0.13, 0.9, 9.82], roof: 2.7 },
 };
+/** In the hover car that flies high over the streets. tools/sky/glider.py builds seat, wheel and pedals where these numbers are. */
+const GLIDER: Post = { hip: [0.37, 0.6, -0.1], back: 20, wheel: [0.37, 0.95, 0.36], r: 0.17, tilt: 24, gas: [0.27, 0.5, 0.78], rest: [0.5, 0.47, 0.72], roof: 1.42 };
+/** What is around them there, as in HULL_ROOMS. */
+export const GLIDER_ROOM: (typeof HULL_ROOMS)[number] = [0.95, -1.4, 0.37, 1.45, 0.8];
 /** Metres a lever of the tram goes ahead for the power and back for the brake. */
 const LEVER = 0.07;
 /** Metres in front of the middle from which on everything of what stands at the kerb turns with its bars. */
@@ -51,11 +55,11 @@ export const steers = (kind: KerbRide, x: number, y: number, z: number): number 
 
 const CAR_POSTS = new Map<Ride, Post>(CARS.map((k: CarRide, i) => [k, inCar(CABINS[i])]));
 /** Where its driver sits; null where nobody has built that yet, and the driver stays unseen. */
-export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (isHull(kind) ? HELMS[kind] : kind in KERBS ? KERBS[kind as KerbRide] : null);
+export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (kind === 'sky-car' ? GLIDER : isHull(kind) ? HELMS[kind] : kind in KERBS ? KERBS[kind as KerbRide] : null);
 
-/** Where somebody sits beside the driver of a car; null where there is no such seat. */
+/** Where somebody sits beside the driver of a car or of a hover car; null where there is no such seat. */
 export const guestOf = (kind: Ride): Post | null => {
-  const p = isCar(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
+  const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
   const [x, y, z] = p.hip, [, fy, fz] = p.rest; return { ...p, guest: true, hip: [-x, y, z], back: p.back + 3, gas: [-x - 0.1, fy, fz], rest: [-x + 0.1, fy, fz] };
 };
 
@@ -79,7 +83,7 @@ export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   for (const s of ['l', 'r'] as const) {
     const side = s === 'l' ? 1 : -1, at = hands[s];
     if (kind === 'tram') at.set(side * p.r, p.wheel[1], p.wheel[2] + LEVER * (s === 'l' ? Math.min(1, Math.max(0, b?.gain ?? 0)) : -Math.min(1, Math.max(0, -(b?.gain ?? 0) / 2))));
-    else if (isCar(kind) || isHull(kind)) at.set(side * p.r, 0.02, 0).applyQuaternion(wheelTurn(p, w, Q2)).add(V.set(p.wheel[0], p.wheel[1], p.wheel[2] - h.sat.pull));
+    else if (hasDoor(kind) || isHull(kind)) at.set(side * p.r, 0.02, 0).applyQuaternion(wheelTurn(p, w, Q2)).add(V.set(p.wheel[0], p.wheel[1], p.wheel[2] - h.sat.pull));
     else {
       const [x, y, z] = [side * p.r, p.wheel[1], p.wheel[2]], from = BARS[kind as KerbRide], a = -w * BAR_TURN * steers(kind as KerbRide, x, y, z), c = Math.cos(a), t = Math.sin(a), d = z - from;
       at.set(x * c + d * t, y, from + d * c - x * t);
@@ -87,7 +91,7 @@ export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   }
   feet.l.set(...p.rest); feet.r.set(...p.gas);
   // the right foot goes over to the brake, and down on whichever it is on
-  if (isCar(kind) && b) { feet.r.x += 0.13 * b.brake; feet.r.z += 0.035 * Math.max(b.brake, Math.min(1, Math.max(0, b.gain) / 6)); }
+  if (hasDoor(kind) && b) { feet.r.x += 0.13 * b.brake; feet.r.z += 0.035 * Math.max(b.brake, Math.min(1, Math.max(0, b.gain) / 6)); }
   return h;
 }
 const Q2 = new Quaternion();

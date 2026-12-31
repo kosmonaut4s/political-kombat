@@ -1,4 +1,5 @@
 import type { Solid } from '../../core/chunk';
+import type { Held } from '../../play/cabin';
 import { type Bearing, DRIVES } from '../../play/drive';
 import { type Adrift, isSky, type Lent, type SkyRide } from '../../play/seat';
 import type { Offer } from './CarsTaken';
@@ -6,7 +7,7 @@ import type { Boarding } from './Rides';
 import { ROUND } from './RidesPlan';
 
 /** One of the sky that is not on its way there: somebody drives it, or it stands where it was left. `y` is where it touches the ground; `beam`: how far down its light reaches while it comes. */
-export interface Flown { kind: SkyRide; n: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; burn: number; beam?: { x: number; y: number; z: number } | null }
+export interface Flown { kind: SkyRide; n: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; burn: number; beam?: { x: number; y: number; z: number } | null; /** who sits in it, how fast and how high over the ground it is, and whether the player looks out of it */ held?: Held | null; speed?: number; above?: number; within?: boolean; /** how far the door on the right is open, and whether the player rides along in it: then it is not in their way */ gate?: number; mine?: boolean }
 /** How it lies in the air. A drone leans to where it pushes itself. */
 export const lies = (kind: SkyRide, b: Bearing): Partial<Flown> => ({ pitch: kind === 'sky-parcel' ? -Math.max(-0.4, Math.min(0.4, b.speed * 0.013 + b.gain * 0.022)) : b.pitch, bank: -b.roll, burn: b.burn });
 /** Seconds the airship needs back to its round. */
@@ -56,12 +57,12 @@ export class SkyTaken {
   again() { const { own } = this; if (own) this.onMove?.({ take: [own.kind, own.n] }); }
   lend(kind: SkyRide, n: number): Lent | null {
     if (!this.known(kind, n)) return null; const o = fresh(kind, n); this.lent.add(o);
-    return { kind, lead: (x, y, z, _turn, _lean, b, yaw) => { Object.assign(o, { x, y, z, yaw, ...lies(kind, b) }); }, end: () => { this.lent.delete(o); } };
+    return { kind, lead: (x, y, z, _turn, _lean, b, yaw, held, guest) => { Object.assign(o, { x, y, z, yaw, held, speed: b.speed, ...guest, ...lies(kind, b) }); }, end: () => { this.lent.delete(o); } };
   }
   /** What of them is in somebody's way. */
   solids(x: number, z: number): Solid[] {
     const out: Solid[] = []; for (const o of this.all()) {
-      if (o === this.own || o.kind === 'sky-ship' || Math.hypot(o.x - x, o.z - z) > 60) continue;
+      if (o === this.own || o.mine || o.kind === 'sky-ship' || Math.hypot(o.x - x, o.z - z) > 60) continue;
       const d = DRIVES[o.kind], s = Math.sin(o.yaw), c = Math.cos(o.yaw), l = d.long + d.wide * 0.8, w = d.wide; out.push({ ring: [[w, l], [w, -l], [-w, -l], [-w, l]].flatMap(([a, b]) => [o.x + c * a + s * b, o.z - s * a + c * b]), base: o.y, top: o.y + (o.kind === 'sky-parcel' ? 0.9 : d.high) });
     }
     return out;
