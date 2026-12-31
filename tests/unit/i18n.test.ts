@@ -20,6 +20,8 @@ import { WRITTEN } from '@/world/view/UnderPosters';
 import { NEWS } from '@/world/city/news';
 import { EMOTES, EXTRAS, TITLES } from '@/world/actor/wear';
 import { FEST_TEXTS } from '@/world/guide/fests';
+import { CHAPTERS, CLUES, CRIES, END, LUNCH, SMALL_TALK, STAMPS, TALE, TALKERS } from '@/world/guide/tale';
+import { BURSTS, LIGHT, MEET } from '@/world/cinema/tale';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
 import { BOARDS } from '@/world/city/places';
 import { FILES, HELP } from '@/world/guide/guide';
@@ -102,6 +104,8 @@ describe('English coverage of the game data', () => {
     check('wear', [...EMOTES.map((e) => e.name), ...Object.values(EXTRAS).map((e) => e.name), ...Object.values(TITLES)]);
     check('job', [...Object.values(JOBS).flatMap((j) => [j.name, j.say, j.done ?? j.say]), ...WISHES.flatMap((w) => [w.say, w.ask]), ...Object.values(RIDDLES), ...[5, 10, 40, 90].map(heat)]);
     check('roof', [ROOF_TEXT, ...ROOFS.flatMap((r) => [r.title, r.line])]);
+    check('tale', [TALE, LUNCH, ...Object.values(TALKERS), ...SMALL_TALK, ...CRIES, ...STAMPS, ...END.map((l) => l.text), ...CLUES.flatMap((c) => [c.act, c.title, c.text]), ...CHAPTERS.flatMap((c) => [c.name, c.goal, c.place, c.tip, ...c.talk.map((l) => l.text)]), ...[MEET, BURSTS, LIGHT].flatMap((s) => s.text), 'Komm mit!', 'Geh ruhig nach Hause', 'Bis später', 'Weitergehen', 'Los geht’s', 'Weiter']);
+    check('tale says', [...readFileSync('src/world/view/Tale.ts', 'utf8').matchAll(/say\('(?:lantern|fuse)', '([^']+)'|title: '([^']+)'/g)].map((m) => m[1] ?? m[2]));
     check('fest', Object.values(FEST_TEXTS).flatMap((f) => Object.values(f)));
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
   });

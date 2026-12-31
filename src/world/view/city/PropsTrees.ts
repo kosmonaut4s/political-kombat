@@ -1,4 +1,4 @@
-import { LIFE_GLSL, uLife } from './LifeField';
+import { LIFE_GLSL, uLife, uVeil } from './LifeField';
 import { AdditiveBlending, type BufferGeometry, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, type Texture, WebGLRenderTarget } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { copies } from './PropsNear';
@@ -69,7 +69,7 @@ export const BUSHES = 0.5;
 
 /** `close` and `reach` are the metres up to which a tree has all of its leaves, and any at all. */
 export function makeTrees(d: Disposer, s: Shared, own: Own, close: number, reach: number): Trees {
-  const { q } = s, fine = q.density > 0.5, all = Math.round((fine ? 900 : 640) * q.density), few = Math.round(230 * q.density), smooth = q.msaa > 0, turned = season(new Date().getMonth()), common = { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uAt: own.uAt, uSeason: { value: [turned.autumn, turned.fresh] } }, tLeaf = { value: foliage(d, q.texture) }, uBark = { value: fine ? d.add(barks(q.texture / 4)) : null };
+  const { q } = s, fine = q.density > 0.5, all = Math.round((fine ? 900 : 640) * q.density), few = Math.round(230 * q.density), smooth = q.msaa > 0, turned = season(new Date().getMonth()), common = { uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uVeil, uAt: own.uAt, uSeason: { value: [turned.autumn, turned.fresh] } }, tLeaf = { value: foliage(d, q.texture) }, uBark = { value: fine ? d.add(barks(q.texture / 4)) : null };
   const define = { CLOSE: close.toFixed(1), REACH: reach.toFixed(1), BUSHES: BUSHES.toFixed(2), SWAP: (reach * 0.84).toFixed(1), FEW: (few / all).toFixed(4), GROW: Math.pow(all / few, 0.42).toFixed(3), CARD: (0.205 * Math.pow(440 / all, 0.42)).toFixed(4), ...(smooth ? { SMOOTH: 1 } : {}), ...(fine ? { FINE: 1 } : {}) };
   const leafVertex = /* glsl */`
     attribute vec3 aEdge; attribute vec2 aRank; varying vec2 vUv; varying vec3 vLight, vN, vEye, vKind; varying float vAo, vHue, vCyber;

@@ -19,7 +19,7 @@ const KEPT = 7 * 86_400_000, MOST = 80;
 const LOOK = 30_000;
 interface Waiting { path: string; body: Record<string, unknown>; key: string; at: number }
 /** The server pays for it once, whatever the key. */
-const isFind = (body: Record<string, unknown>) => body.kind === 'file';
+const isFind = (body: Record<string, unknown>) => body.kind === 'file' || body.kind === 'tale';
 interface Kept { nick: string; /** the server has an account, so the save does not have to arrive first any more */ opened: boolean; owned: string[]; queue: Waiting[] }
 export function sanitizeEconomy(raw: unknown, now = Date.now()): Kept {
   const r = asObject(raw), words = (v: unknown) => (Array.isArray(v) ? v.filter((e): e is string => typeof e === 'string' && /^[a-z-]{3,40}$/.test(e)).slice(0, 200) : []);
@@ -98,6 +98,8 @@ async function flush(token: string): Promise<boolean> {
       // wins may not come faster than one can fight
       // nothing more today: a find stays until there is
       if (!r.ok && r.error === 'day' && isFind(w.body)) { full = true; continue; }
+      // a server that is older than the story does not know this reward yet
+      if (!r.ok && r.error === 'claim' && w.body.kind === 'tale') continue;
       if (!r.ok && (r.error === 'soon' || r.error === 'rate')) { soon(Math.max(1000, r.wait ?? LOOK)); return true; }
     }
     set((s) => ({ queue: s.queue.filter((e) => e.key !== w.key) }));
@@ -142,15 +144,15 @@ export function hearMission(m: { id: string; state: string; seen: number[]; bega
 /** Missions somebody is on just now. */
 export const running = (all: readonly Mission[], now = Date.now()): Mission[] => all.filter((m) => m.part && ['ACCEPTED', 'IN_PROGRESS'].includes(m.part.state) && m.part.until > now);
 
-export type Claim = 'fight' | 'boss' | 'rival' | 'player' | 'provoked' | 'offered' | 'attacked' | 'arena' | 'masked' | 'street' | 'tough' | 'file' | 'set';
+export type Claim = 'fight' | 'boss' | 'rival' | 'player' | 'provoked' | 'offered' | 'attacked' | 'arena' | 'masked' | 'street' | 'tough' | 'file' | 'set' | 'tale';
 /** What has really moved, and what there is to say about it. */
 export interface Moved { n: number; why: string; /** nothing was moved now, but it can be asked for again */ later?: boolean }
 const LATER = 'Der Server antwortet nicht. Das wird nachgereicht, sobald er wieder da ist.';
 const SLOW = 'Die Verwaltung zahlt später, spätestens morgen.';
 const unpaid = (r: Refusal): Moved => ({ n: 0, why: r.error === 'away' ? LATER : wrong(r), ...((r.error === 'soon' || r.error === 'day') && { later: true }) });
 /** Finds the server has not written down yet are handed in one after the other, see `flush`. */
-function handIn(files: readonly string[]) {
-  set(({ queue }) => ({ queue: [...queue, ...files.filter((file) => !queue.some((w) => isFind(w.body) && w.body.file === file)).map((file) => ({ path: '/wallet/claim', body: { kind: 'file', won: true, file }, key: newKey(), at: Date.now() }))].slice(-MOST) }));
+function handIn(files: readonly string[], kind = 'file') {
+  set(({ queue }) => ({ queue: [...queue, ...files.filter((file) => !queue.some((w) => isFind(w.body) && w.body.file === file)).map((file) => ({ path: '/wallet/claim', body: { kind, won: true, file }, key: newKey(), at: Date.now() }))].slice(-MOST) }));
 }
 function local(kind: Claim, won: boolean): number {
   const w = useWallet.getState();
@@ -166,7 +168,7 @@ export async function claim(kind: Claim, won: boolean, file?: string): Promise<M
   const r = await send<{ moved: number }>('/wallet/claim', { kind, won, ...(file && { file }) }, kind !== 'set');
   if (r.ok) return { n: r.value.moved, why: '' };
   if (kind === 'set') { if (r.missing) { handIn(r.missing); afresh(); } return { n: 0, why: wrong(r), ...(r.error !== 'again' && { later: true }) }; }
-  if (kind === 'file' && file && ['soon', 'day', 'rate'].includes(r.error)) { handIn([file]); if (r.wait) soon(r.wait); return { n: 0, why: SLOW }; }
+  if ((kind === 'file' || kind === 'tale') && file && ['soon', 'day', 'rate', ...(kind === 'tale' ? ['claim'] : [])].includes(r.error)) { handIn([file], kind); if (r.wait) soon(r.wait); return { n: 0, why: SLOW }; }
   return unpaid(r);
 }
 /** The piggy bank of the square is full and the player has helped. Whoever has a profile is paid by the server, which has seen it: `paid` is what it gave. */
