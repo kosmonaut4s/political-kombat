@@ -17,7 +17,9 @@ export const FALL = STAIR.steps * STAIR.rise, RUN = STAIR.steps * STAIR.run;
 /** Heights of the floors. The U6 crosses the two others and so lies above them; everybody in the city is far above both. */
 export const DEEP = -26, UPPER = -15, levelOf = (line: string): number => (line === 'U6' ? UPPER : DEEP);
 /** what the walls are, for the picture */
-export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5, stair: 6 } as const;
+export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5, stair: 6, bench: 7 } as const;
+/** The benches on a platform: where along it their middles are, half their length and width, and the height one sits at. */
+export const BENCH = { at: [-26, -10, 10, 26], long: 1.1, wide: 0.42, high: 0.47 } as const;
 const THICK = 0.6, OVERLAP = 3, SLAB = 0.8;
 
 /** A piece of the way with four right angles: its middle, where it leads to, and half of its length and width. */
@@ -124,6 +126,7 @@ function walls(): Wall[] {
     const P = PLATFORM; out.push(block(r, -P.long, P.long, -P.wide, P.wide, floor, floor + P.high, KIND.platform));
     for (const s of [-1, 1]) for (let i = 1; i < 3; i++) out.push(block(r, s * P.long, s * (P.long + (3 - i) * 0.45), -P.wide, P.wide, floor, floor + (P.high * i) / 3, KIND.platform));
     for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor + P.high, floor + high, KIND.column, true));
+    for (const a of BENCH.at) out.push(block(r, a - BENCH.long, a + BENCH.long, -BENCH.wide, BENCH.wide, floor + P.high, floor + P.high + BENCH.high, KIND.bench, true));
   }
   const { steps, rise, run, half, wall, flat, room, from } = STAIR;
   for (const { hall: r, s } of FLIGHTS) {
@@ -156,6 +159,6 @@ export function underChunk(cx: number, cz: number): Promise<Chunk | null> {
 export const allChunks = (): Chunk[] => [...(pieces ??= sorted())].map(([key, solids]) => { const [cx, cz] = key.split('_').map(Number); return { cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] }; });
 /** Where somebody steps out of the lift of a station: on the platform, looking along it. */
 export function platformOf(id: StationId, line = LINES.find((l) => l.stops.includes(id))!.id): { x: number; y: number; z: number; heading: number } {
-  const r = hallOf(line, id), [x, z] = inRoom(r, -28, 0);
+  const r = hallOf(line, id), [x, z] = inRoom(r, -18, 0);
   return { x, y: r.floor + PLATFORM.high, z, heading: Math.atan2(r.dx, r.dz) };
 }
