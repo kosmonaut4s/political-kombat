@@ -5,6 +5,7 @@ import { CHUNK, chunkOf, type Hole, type Solid, type Thing } from '../core/chunk
 import { doorsIn } from '../under/doors';
 import { ARENA_BLOCKS } from './arenaPlan';
 import { ARENAS } from './arenas';
+import { domeBlocks } from './dome';
 import { DECK, ON_DECK, OUTLINE, type Roof, ROOFS } from './roofs';
 import { STALLS } from './stalls';
 export { STILL, toStill } from './format';
@@ -125,6 +126,7 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
   const r = REICHSTAG_PLAN;
   for (let k = 0; k < r.steps; k++) { const to = r.to + (r.steps - 1 - k) * r.tread; SOLIDS.push(box(REICHSTAG, r.w, (to - r.from) / 2, 0, (to + r.from) / 2, -2, r.foot + ((r.floor - r.foot) * (k + 1)) / r.steps)); }
   for (const a of r.posts) SOLIDS.push(box(REICHSTAG, r.pedestal, r.pedestal, a, r.row, -2, 27.7));
+  for (const { ring, base, top } of domeBlocks()) SOLIDS.push(shape(REICHSTAG, ring, base, top));
   const w = WAR_PLAN, c = CHANCELLERY_PLAN;
   for (const q of w.pillars.flatMap((v) => [-v, v])) SOLIDS.push(box({ x: WAR_MEMORIAL.x + Math.sin(WAR_MEMORIAL.turn) * w.r, z: WAR_MEMORIAL.z + Math.cos(WAR_MEMORIAL.turn) * w.r, turn: WAR_MEMORIAL.turn - q }, w.w, w.d, 0, -w.r, 0, w.y[1]));
   for (const [a, b] of COLUMN_PLAN.base) SOLIDS.push(box(COLUMN, a, b, 0, 0, -2, COLUMN_PLAN.y[1]));
