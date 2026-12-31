@@ -94,6 +94,16 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
   expect(errors).toEqual([]);
 });
 
+test('Berlin: while it loads the city is seen from above, can be moved and says what is there, and then gives way to the world', async ({ page }) => {
+  // the city itself comes late, so that there is time to look
+  let come = () => {}; const late = new Promise<void>((yes) => { come = yes; }); await page.route(/assets\/world\//, async (r) => { await late; await r.continue(); });
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('loading-map'), bar = map.getByRole('progressbar');
+  await expect(map).toBeVisible(); await expect(bar).toHaveAttribute('aria-valuenow', '0');
+  const { width, height } = page.viewportSize()!; await page.mouse.move(width / 2, height / 2); await page.mouse.down(); await page.mouse.move(width / 2 - 120, height / 2 - 40, { steps: 4 }); await page.mouse.up(); await page.mouse.click(width / 2 + 60, height / 2);
+  await map.getByRole('button', { name: 'Vergrößern' }).click(); await expect(map.locator('.loadmap-tip')).toBeVisible();
+  come(); await ready(page); await expect(map).toHaveCount(0); await expect(page.getByTestId('world-figure')).toBeVisible(); expect(errors).toEqual([]);
+});
+
 test('Berlin: P opens the large map, nobody walks meanwhile, and Escape closes the map only', async ({ page }) => {
   test.slow();
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('world-map');

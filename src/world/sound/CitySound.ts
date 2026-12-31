@@ -80,9 +80,13 @@ export interface CitySoundOptions {
   lively?(x: number, z: number): number;
   /** how high up the listener is, and the time of the city: for the parties on the roofs */
   at?(): { y: number; time: number };
+  /** where somebody plays the same music down in the street */
+  show?(): { x: number; z: number } | null;
   /** where it is mixed: in the game, unless somebody wants to measure it */
   desk?(): Desk | null;
 }
+/** Metres up to which music in the street is heard in full, up to which the city keeps its own for itself, and up to which it is heard at all. */
+const PLAYS = { full: 14, there: 45, far: 110 } as const;
 const NOBODY: readonly Body[] = [];
 const nearest = (all: readonly Body[], x: number, z: number, r: number): Body | null => { let best: Body | null = null, least = r; for (const b of all) { const d = Math.hypot(b.x - x, b.z - z); if (d < least) { least = d; best = b; } } return best; };
 
@@ -135,8 +139,9 @@ export class CitySound {
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : (1 - around.calm) * (this.o.lively?.(x, z) ?? 1);
     const { mood } = this; moodAt(x, z, this.goal); drift(mood, this.goal, this.fresh ? Infinity : s, DRIFT); this.fresh = false; if (!this.o.desk) audio.setIntensity(mood.music * this.busy);
     // there is no music at a memorial
-    const at = this.o.at?.(), roof = at ? heard(x, at.y, z) : null; if (!this.o.desk) audio.music(this.busy > 0.5 && !roof?.there ? 'berlin' : null, roof?.there ? 0.8 : 3);
-    if (at) this.disco.update(desk, this.street!, at.time, roof ? 0.6 * this.busy * roof.level : 0, roof?.open ?? 0, roof ? this.side(roof.roof.x - x, roof.roof.z - z) : 0);
+    const at = this.o.at?.(), roof = at ? heard(x, at.y, z) : null, show = this.o.show?.(), far = show ? Math.hypot(show.x - x, show.z - z) : Infinity, near = Math.max(0, 1 - Math.max(0, far - PLAYS.full) / (PLAYS.far - PLAYS.full)) ** 2, there = !!roof?.there || far < PLAYS.there;
+    if (!this.o.desk) audio.music(this.busy > 0.5 && !there ? 'berlin' : null, there ? 0.8 : 3);
+    if (at) { const down = near > (roof?.level ?? 0) * (roof?.open ?? 0), from = down ? show : roof?.roof; this.disco.update(desk, this.street!, at.time, 0.6 * this.busy * (down ? near : roof?.level ?? 0), down ? Math.max(0.2, 1 - Math.max(0, far - PLAYS.full) / 70) : roof?.open ?? 0, from ? this.side(from.x - x, from.z - z) : 0); }
     const { street, busy } = this, { leaves, road, crowd, neon, screen, water, stall, vent, green, roof: cover } = around, t = desk.ctx.currentTime, free = 1 - 0.65 * cover, g = street!.gain;
     g.cancelScheduledValues(t); g.setTargetAtTime(1, t, RISE); g.setTargetAtTime(0, t + HOLD, FALL);
     // nothing stays as it is: each of them swells and sinks in its own time

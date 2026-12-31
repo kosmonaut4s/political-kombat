@@ -34,8 +34,8 @@ function lamps({ lamps: l, surf }: Arrays): Arrays[string] {
 }
 
 /** Makes something to walk on out of a stored piece. Knows nothing of pictures, so that a server can do it as well. `things` is told how high the ground is, for what stands on it. */
-export function readCity(data: ArrayBuffer, things: (cx: number, cz: number, high: (x: number, z: number) => number) => { solids: Solid[]; things: Thing[]; low?: number[]; holes?: Hole[] }): Chunk {
-  const { info, arrays: a } = unpack(data), { cx, cz, water } = info as { cx: number; cz: number; water: number | null }, solids: Solid[] = [], point = (v: number) => Math.max(0, Math.min(CELLS, Math.round((v * CELLS) / CHUNK)));
+export function readCity(data: ArrayBuffer | ReturnType<typeof unpack>, things: (cx: number, cz: number, high: (x: number, z: number) => number) => { solids: Solid[]; things: Thing[]; low?: number[]; holes?: Hole[] }): Chunk {
+  const { info, arrays: a } = 'info' in data ? data : unpack(data), { cx, cz, water } = info as { cx: number; cz: number; water: number | null }, solids: Solid[] = [], point = (v: number) => Math.max(0, Math.min(CELLS, Math.round((v * CELLS) / CHUNK)));
   // shortcut: the nearest point of the grid, right for what stands on level stone; on a slope it needs the height between the points as `Ground` works it out
   const extra = things(cx, cz, (x, z) => a.heights[point(z - cz * CHUNK) * (CELLS + 1) + point(x - cx * CHUNK)] / 100), low = extra.low ?? [];
   if (water !== null) { a.lamps = lamps(a); lift(a.skirts, water, cx * CHUNK, cz * CHUNK); }

@@ -25,7 +25,7 @@ export class MiniMap {
   private signs: { x: number; z: number; layer: Layer; locked: boolean; path: Path2D }[] = [];
   private readonly paths = new Map<string, Path2D>();
   private readonly arrow = new Path2D(ARROW);
-  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files) };
+  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files), bear: new Path2D(FEST_ICONS.bear) };
   private r = 0;
   private ratio = 0;
   private tile: Sheet | null = null;
