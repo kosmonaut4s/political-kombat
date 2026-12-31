@@ -126,6 +126,8 @@ const KEYS = {
 } as const;
 /** what the buttons of a fight are called */
 const FIGHT = { keyboard: (a: Action) => useSettings.getState().controls.keys[0][a].slice(0, 1).map(keyName), gamepad: (a: Action) => useSettings.getState().controls.pad[a].slice(0, 1).map((b) => padName(b).split(' ')[0]) } as const;
+/** With few pictures a second it has driven or flown on since the button was drawn: what that has named comes, and nothing else. */
+const named = <T extends { kind: string }>(o: T, now: T | null): T => (now?.kind === o.kind ? now : o);
 /** those of a fight are the ones the player has chosen */
 const mine = (device: keyof typeof FIGHT, k: readonly [string, string]): readonly [string, string] => { const of = k[1] === 'Kombos' ? (['lp', 'hp', 'lk', 'hk'] as const) : k[1] === 'Blocken' ? (['block'] as const) : null; return of ? [of.flatMap((a) => FIGHT[device](a)).join(' '), k[1]] : k; };
 /** The building site is only there while developing; a published build has nothing of it. */
@@ -314,7 +316,7 @@ export function WorldScreen() {
         /** What flies high above. It comes last: there is nearly always one of them over a street. */
         const sky = () => {
           const o = s.hail(true); if (!o) return null;
-          return { title: tr(o.kind === 'sky-ship' ? 'Vom Luftschiff hochholen lassen' : o.flies ? '{car} herunterrufen und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[o.kind]) }), use: () => { const now = s.hail(true); if (now && s.board(now)) { audio.play('whoosh'); setNote(FLYING); } } };
+          return { title: tr(o.kind === 'sky-ship' ? 'Vom Luftschiff hochholen lassen' : o.flies ? '{car} herunterrufen und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[o.kind]) }), use: () => { if (s.board(named(o, s.hail(true)))) { audio.play('whoosh'); setNote(FLYING); } } };
         };
         /** What stands in the street: to eat, to sit on, to ride. */
         const price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
@@ -328,8 +330,8 @@ export function WorldScreen() {
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
           const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) {
             const car = s.hail(); if (!car) return null;
-            if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
-            return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
+            if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = named(car, s.hail()); if (s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
+            return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = named(car, s.hail()); if (s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
           }
           return grab(at);
         };
@@ -422,7 +424,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.under.when; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.under.when; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.gates = () => fellows?.gates() ?? [0, 0]; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;

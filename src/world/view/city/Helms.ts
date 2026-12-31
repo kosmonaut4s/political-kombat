@@ -2,7 +2,7 @@ import { type BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, 
 import type { Disposer } from '@/game/arenas/kit';
 import { frameOf, HATCHES, type Held, HULL_ROOMS, type Post, TRAM_CAB, TRAM_DOOR, wheelTurn } from '../../play/cabin';
 import { gateAt } from '../../play/climb';
-import type { Lies } from '../../play/seat';
+import type { Gates, Lies } from '../../play/seat';
 import { Board, skinLook } from './Cabins';
 import { box, cushion, type Hue, put, rest, TRIM, whole } from './CabinShape';
 import { RIDE } from './RidesPlan';
@@ -100,15 +100,15 @@ export class Helms {
   }
   begin() { for (const h of this.all) h.used = false; }
   /** Shows what is inside of one of them; false as long as the models are not there. `one`: its row for the shader, with the neon at 12. */
-  put(held: Held, kind: number, shape: BufferGeometry | undefined, at: Lies, one: ArrayLike<number>, speed: number): boolean {
+  put(held: Held, kind: number, shape: BufferGeometry | undefined, at: Lies, one: ArrayLike<number>, speed: number, [left, right]: Gates = [0, 0]): boolean {
     if (!shape || !this.body) return false;
     const { post } = held, h = this.made(kind, shape, post); h.used = true; frameOf(at, h.root.matrix); h.root.matrixWorldNeedsUpdate = true;
     for (const m of h.skins) (m.material as ShaderMaterial).uniforms.uNeon.value.set(one[12], one[13], one[14]);
     if (kind === RIDE.front) { h.hands[0].position.copy(held.hands.l); h.hands[1].position.copy(held.hands.r); } else if (h.hands[0]) { h.hands[0].position.set(post.wheel[0], post.wheel[1], post.wheel[2] - held.sat.pull); wheelTurn(post, held.wheel, h.hands[0].quaternion); }
     if (kind === RIDE.front) {
       const { half, z, side, out } = TRAM_DOOR, way = held.climb && (held.climb.from.x < 0 ? -1 : 1);
-      for (const [i, m] of h.leaves.entries()) { const s = i < 4 ? (i < 2 ? -1 : 1) : i === 5 ? -1 : 1, open = s === way ? held.door : 0; if (i < 4) m.position.z = z + (i % 2 ? 1 : -1) * open * (half - 0.02); else if (i === 4) m.position.x = -gateAt(held.climb) * (TRAM_CAB.half * 2 - 0.06); else { m.visible = open > 0; m.position.x = s * (side - 0.24 + open * ((out - side) / 2 + 0.24)); } }
-    } else for (const [i, m] of h.leaves.entries()) m.position.x = (i ? -1 : 1) * held.door * (HATCHES[kind - RIDE.taxi][0] - 0.02);
+      for (const [i, m] of h.leaves.entries()) { const s = i < 4 ? (i < 2 ? -1 : 1) : i === 5 ? -1 : 1, open = Math.max(s === way ? held.door : 0, s > 0 ? left : right); if (i < 4) m.position.z = z + (i % 2 ? 1 : -1) * open * (half - 0.02); else if (i === 4) m.position.x = -gateAt(held.climb) * (TRAM_CAB.half * 2 - 0.06); else { m.visible = open > 0; m.position.x = s * (side - 0.24 + open * ((out - side) / 2 + 0.24)); } }
+    } else for (const [i, m] of h.leaves.entries()) m.position.x = (i ? -1 : 1) * Math.max(held.door, left, right) * (HATCHES[kind - RIDE.taxi][0] - 0.02);
     h.board?.tell(speed, 1, Math.min(1, Math.abs(speed) / 14), 0); return true;
   }
   end() { for (const h of this.all) h.root.visible = h.used; }
