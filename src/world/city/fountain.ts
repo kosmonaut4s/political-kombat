@@ -39,6 +39,8 @@ export function blocks(): { corners: [number, number][]; base: number; top: numb
   return [
     { corners: round(B.step, 32), base: -2, top: B.yStep }, { corners: round(B.pool + 0.05, 32), base: -2, top: B.yPool }, { corners: ring(B.seat, B.pool, 32), base: -2, top: B.ySeat },
     { corners: round(B.inner - 0.2, 24), base: -2, top: B.yInner }, { corners: ring(B.inner + 0.05, B.inner - 0.24, 24), base: -2, top: B.yRim },
+    // from the pool the wall is just too high for a jump: the copper flowers are the step
+    ...FLOWERS.map((a) => { const t = (a * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t); return { corners: [[B.inner, -0.45], [B.inner + 0.4, -0.45], [B.inner + 0.4, 0.45], [B.inner, 0.45]].map(([u, v]): [number, number] => [u * c - v * s, u * s + v * c]), base: 0.6, top: 0.95 }; }),
     ...SHELLS.flatMap(([form, r, a, y, size]) => {
       const t = (a * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t), x = r * c, z = r * s;
       return [{ corners: round(0.24, 8, x, z), base: 0, top: y - DEPTH * size, thin: true }, { corners: rim(form, size, 2).map((p): [number, number] => [x + p.x * c - p.z * s, z + p.x * s + p.z * c]), base: y - 0.3 * size, top: y }];

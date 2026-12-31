@@ -32,7 +32,7 @@ describe('the fountain on Alexanderplatz', () => {
   it('stands on the square as high as it is drawn, with its floor above the paving everywhere', () => {
     expect(Math.abs(ground.height(X, Z)! - FOUNTAIN_Y)).toBeLessThan(0.1);
     for (let i = 0; i < 64; i++) for (const r of [2, 5, 7, 9, BASIN.pool]) expect(ground.height(X + r * Math.cos(i / 10), Z + r * Math.sin(i / 10))!).toBeLessThan(FOUNTAIN_Y + BASIN.yPool);
-    expect(blocks()).toHaveLength(5 + 2 * 17);
+    expect(blocks()).toHaveLength(5 + 6 + 2 * 17);
   });
   it('can be sat on, waded in and climbed from shell to shell up to the star', () => {
     const at = (r: number, a: number, y: number) => floor(ground, X + r * Math.cos(a), FOUNTAIN_Y + y, Z + r * Math.sin(a))! - FOUNTAIN_Y;
@@ -40,6 +40,20 @@ describe('the fountain on Alexanderplatz', () => {
     const m = createMover(X, FOUNTAIN_Y + 1.8, Z + 8, Math.PI); for (let i = 0; i < 60; i++) move(m, { x: 0, z: 0, run: false, jump: false }, ground); expect(m.y).toBeCloseTo(FOUNTAIN_Y + BASIN.yPool);
     for (let i = 0; i < 120; i++) move(m, { x: 0, z: -1, run: true, jump: false }, ground); expect(Math.hypot(m.x - X, m.z - Z)).toBeGreaterThan(BASIN.inner); // the band is a wall for whoever does not jump
     const steps = [BASIN.yRim, ...[...SHELLS].reverse().map((s) => s[3])]; steps.forEach((y, i) => { if (i) expect(y - steps[i - 1]).toBeLessThan(0.95); });
+  });
+  it('is climbed by somebody who runs and jumps, from the paving to the star', () => {
+    // the inner shells have others above their middle: there one keeps to the outside
+    const spots: [number, number, number][] = [[10.35, 100, BASIN.ySeat], [8, 100, BASIN.yPool], [BASIN.inner + 0.35, FLOWERS[0], 0.95], [BASIN.inner - 0.1, FLOWERS[0], BASIN.yRim], [BASIN.inner - 0.1, 150, BASIN.yRim], [BASIN.inner - 0.1, 197, BASIN.yRim], ...[...SHELLS].reverse().map(([, r, a, y]): [number, number, number] => [r < 2 && y < 6 ? r + 0.45 : r, a, y])], m = createMover(X - 4, FOUNTAIN_Y, Z + 13, Math.PI), got: string[] = [];
+    for (const [r, a, y] of spots) {
+      const t = (a * Math.PI) / 180, tx = X + r * Math.cos(t), tz = Z + r * Math.sin(t); let there = false;
+      for (let i = 0; i < 900 && !there; i++) {
+        // runs at it, and jumps at the edge or where it is stopped
+        const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz), u = dx / (d || 1), v = dz / (d || 1), low = m.y < FOUNTAIN_Y + y - 0.05, edge = floor(ground, m.x + u * 0.3, m.y, m.z + v * 0.3)! < m.y - 0.5;
+        there = m.grounded && d < 0.5 && !low; move(m, { x: d > 0.15 ? u : 0, z: d > 0.15 ? v : 0, run: d > 1.2, jump: m.grounded && low && (edge || i % 40 === 39) }, ground);
+      }
+      if (!there) { got.push(`${r} ${a}: ${(m.y - FOUNTAIN_Y).toFixed(2)} instead of ${y}`); break; }
+    }
+    expect(got).toEqual([]); expect(m.y - FOUNTAIN_Y).toBeCloseTo(SHELLS[0][3], 1);
   });
   it('is walked around by everybody', () => {
     routes.spare = 99;
