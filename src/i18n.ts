@@ -2,27 +2,49 @@ import { SIGNS } from './i18n.signs';
 
 /**
  * Display language. German is the source language of every string in the game and stays the
- * default, so existing players see no change. English is a dictionary keyed by the German
- * display text: data files keep their German names and ids, and only what is shown is
- * translated, at the point where it is shown. A missing entry falls back to German instead
- * of breaking a screen.
+ * default, so existing players see no change. The other languages are dictionaries keyed by the
+ * German display text: data files keep their German names and ids, and only what is shown is
+ * translated, at the point where it is shown. A missing entry falls back to English, then to
+ * German, instead of breaking a screen. Lithuanian and Russian are fetched only once they are chosen.
  */
-export type Language = 'de' | 'en';
-export const LANGUAGES: readonly Language[] = ['de', 'en'];
+export type Language = 'de' | 'en' | 'lt' | 'ru';
+export const LANGUAGES: readonly Language[] = ['de', 'en', 'lt', 'ru'];
 
 let current: Language = 'de';
 export const setLanguage = (language: Language): void => { current = language; };
 export const getLanguage = (): Language => current;
+/** For dates and numbers. German and English leave them to the browser. */
+export const locale = (): string | undefined => (current === 'lt' || current === 'ru' ? current : undefined);
 
+type Book = Record<string, string>;
+/** Where the languages come from that are not part of the start, and letters that the first fonts do not have. */
+const MORE: Partial<Record<Language, { book: () => Promise<Book>; letters: string }>> = {
+  lt: { book: async () => (await import('./i18n.lt')).LT, letters: 'ąčęėįšųūž' },
+  ru: { book: async () => (await import('./i18n.ru')).RU, letters: 'Жю' },
+};
+const books: Partial<Record<Language, Book>> = {};
+/** Has to come before something is shown in a language: signs are painted once and would keep the wrong words and letters. Without a connection it stays English. */
+export async function loadLanguage(language: Language): Promise<void> {
+  const more = MORE[language]; if (!more || books[language]) return;
+  const fonts = typeof document === 'undefined' || !document.fonts ? [] : ['400 20px Barlow', '600 20px Barlow', ...['600', 'italic 700', 'italic 800'].map((s) => `${s} 20px "Barlow Condensed"`)].map((f) => document.fonts.load(f, more.letters));
+  await Promise.allSettled([more.book().then((b) => { books[language] = b; }), ...fonts]);
+}
+
+const plurals: Partial<Record<Language, Intl.PluralRules>> = {};
+/** `{n:one/few/many}` in a translation is the word that goes with the number `n`; which one that is depends on the language. */
+const form = (language: Language, n: string | number, words: string): string => {
+  const all = words.split('/'), rule = (plurals[language] ??= new Intl.PluralRules(language)).select(Number(n));
+  return all[rule === 'one' ? 0 : rule === 'few' ? 1 : 2] ?? all[all.length - 1];
+};
 /** Translates one display string, filling `{name}` placeholders after the lookup. */
 export function translate(text: string, language: Language, values?: Record<string, string | number>): string {
-  const out = language === 'en' ? (EN[text] ?? text) : text;
-  return values ? out.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole)) : out;
+  const out = language === 'de' ? text : (books[language]?.[text] ?? EN[text] ?? text);
+  return values ? out.replace(/\{(\w+)(?::([^}]+))?\}/g, (whole, key: string, words?: string) => (!(key in values) ? whole : words ? form(language, values[key], words) : String(values[key]))) : out;
 }
 /** For code outside React (HUD controller, canvas signs, announcer): the current language. */
 export const tr = (text: string, values?: Record<string, string | number>): string => translate(text, current, values);
 
-const EN: Record<string, string> = {
+export const EN: Book = {
   ...SIGNS,
   // ------------------------------------------------------------ title, menu, modes
   'Tippen oder Taste drücken': 'Tap or press a key',

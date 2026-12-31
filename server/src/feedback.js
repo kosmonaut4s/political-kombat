@@ -298,7 +298,7 @@ export function createFeedbackHandler({ store, env = process.env, now = () => Da
       const text = String(b.text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1000);
       if (!category || (category !== 'like' && text.length < 3)) { json(res, 400, { ok: false, error: 'invalid' }); return true; }
       if (!text) { store.like(); json(res, 201, { ok: true, status: 'new' }); return true; }
-      const item = store.add({ id: randomUUID(), category, text, lang: b.lang === 'en' ? 'en' : 'de', version: String(b.version || '').slice(0, 20), at: new Date(now()).toISOString(), status: 'new', reply: '' });
+      const item = store.add({ id: randomUUID(), category, text, lang: ['en', 'lt', 'ru'].includes(b.lang) ? b.lang : 'de', version: String(b.version || '').slice(0, 20), at: new Date(now()).toISOString(), status: 'new', reply: '' });
       if (!item) { json(res, 503, { ok: false, error: 'full' }); return true; }
       json(res, 201, { ok: true, id: item.id, status: 'new' }); return true;
     }

@@ -20,7 +20,7 @@ import { useGuide } from '@/store/guide';
 import { useWallet } from '@/store/wallet';
 import { type LiveMenuSetting, useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
-import type { Language } from '@/i18n';
+import { loadLanguage, type Language } from '@/i18n';
 
 const TABS = [['graphics', 'Grafik'], ['audio', 'Ton'], ['controls', 'Steuerung'], ['touch', 'Touch'], ['game', 'Spielregeln']] as const;
 type Tab = (typeof TABS)[number][0];
@@ -33,7 +33,7 @@ export function SettingsPanel() {
   const [tab, setTab] = useState<Tab>('graphics'), s = useSettings(), t = useT();
   return (
     <div>
-      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf und beim nächsten Besuch in Berlin."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English']] as const} onChange={(language: Language) => s.patch('general', { language })} /></Field>
+      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf und beim nächsten Besuch in Berlin."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English'], ['lt', 'Lietuvių'], ['ru', 'Русский']] as const} onChange={(language: Language) => void loadLanguage(language).then(() => s.patch('general', { language }))} /></Field>
       <div className="seg my-3" role="tablist" aria-label={t('Bereich')}>{TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(name)}</button>)}</div>
       {tab === 'graphics' && <Graphics />}{tab === 'audio' && <Sound />}{tab === 'controls' && <Controls />}{tab === 'touch' && <Touch />}{tab === 'game' && <Rules />}
       <button type="button" className="btn mt-5" onClick={() => s.reset(tab)}>{t('Bereich zurücksetzen')}</button>
