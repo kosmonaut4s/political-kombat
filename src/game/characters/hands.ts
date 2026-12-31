@@ -85,7 +85,7 @@ export function wearHands(root: Object3D, { geometry: g, levels, info }: HandSou
   }
 
   const { position: P, normal: N, uv, skinIndex, skinWeight } = g.attributes, slim = (g.attributes._slim ?? g.attributes._SLIM) as BufferAttribute, slimN = (g.attributes._slimnormal ?? g.attributes._SLIMNORMAL) as BufferAttribute, n = P.count, per = info.bones.length;
-  const pos = new Float32Array(n * 6), nor = new Int8Array(n * 8), map = new Float32Array(n * 4), si = new Uint8Array(n * 8), sw = new Uint8Array(n * 8), v = new Vector3(), w = new Vector3(), mm = info.range * 1000;
+  const pos = new Float32Array(n * 6), nor = new Int8Array(n * 8), map = new Float32Array(n * 4), si = new Float32Array(n * 8), sw = new Uint8Array(n * 8), v = new Vector3(), w = new Vector3(), mm = info.range * 1000;
   for (let i = 0; i < n; i++) {
     const mix = (a: BufferAttribute, b: BufferAttribute, out: Vector3) => out.set(b.getX(i) + (a.getX(i) - b.getX(i)) * look.build, b.getY(i) + (a.getY(i) - b.getY(i)) * look.build, b.getZ(i) + (a.getZ(i) - b.getZ(i)) * look.build);
     mix(P as BufferAttribute, slim, v).multiplyScalar(mm); mix(N as BufferAttribute, slimN, w).normalize().applyQuaternion(frame);

@@ -54,7 +54,7 @@ export const SIGNS: Record<string, string> = {
   // ------------------------------------------------------------ stalls and the little robots
   'OHNE GEGENFINANZIERUNG': 'COMPLETELY UNFUNDED', 'MIT DARM': 'WITH SKIN', 'OHNE PLAN': 'WITHOUT PLAN', 'SCHARF FORMULIERT': 'STRONGLY WORDED', 'POMMES': 'CHIPS', 'HEUTE:': 'TODAY:', 'WURST': 'SAUSAGE', 'ARBEITSKREIS': 'WORKING GROUP', '3,90': '3.90', '4,20': '4.20', '2,80': '2.80', '7,50': '7.50', '+2,00': '+2.00', '2,50': '2.50', '1,90': '1.90',
   'MIT ALLES, OHNE KOALITION': 'WITH EVERYTHING, NO COALITION', 'MIT ALLES': 'EVERYTHING', 'MIT VORBEHALT': 'WITH RESERVE', 'ZWIEBELN': 'ONIONS', 'vertagt': 'delayed', 'PREISBREMSE': 'PRICE BRAKE', 'SCHARF?': 'CHILLI?', 'WIRD GEPRÜFT.': 'UNDER REVIEW.', 'ANTWORT IN': 'REPLY IN', 'WOCHEN': 'WEEKS',
-  'SCHWARZ WIE DIE NULL': 'BLACK AS A BALANCED BUDGET', 'FILTER': 'FILTER', 'KLEINE ANFRAGE': 'SMALL QUESTION', 'GROSSE ANFRAGE': 'BIG QUESTION', 'AUSSITZEN': 'SIT IT OUT', 'gratis': 'free', 'WARTEZEIT:': 'WAIT:', '1 KAFFEE': '1 COFFEE', 'ODER': 'OR', '1 LEGIS-': '1 TERM', 'LATUR': 'IN OFFICE', 'BIN GLEICH DA': 'BACK SOON', 'seit Montag': 'since Monday',
+  'SCHWARZ WIE DIE NULL': 'BLACK AS A BALANCED BUDGET', 'FILTER': 'FILTER', 'KLEINE ANFRAGE': 'SMALL QUESTION', 'GROSSE ANFRAGE': 'BIG QUESTION', 'AUSSITZEN': 'SIT IT OUT', 'gratis': 'free', 'WARTEZEIT:': 'WAIT:', '1 KAFFEE': '1 COFFEE', 'ODER': 'OR', '1 LEGIS-': '1 TERM', 'LATUR': 'IN OFFICE', 
   // ------------------------------------------------------------ building sites, machines, posters
   'BAUENDE:': 'FINISHED:', 'Vorläufig. Wie immer.': 'Provisional. As always.', 'HIER ENTSTEHT': 'COMING SOON', 'EINE BAUSTELLE': 'ROADWORKS', 'Bauzeit: ja': 'Duration: yes', 'UMLEITUNG': 'DIVERSION', 'DER UMLEITUNG': 'OF THE DIVERSION', 'Bitte folgen Sie sich selbst': 'Please follow yourself', 'WIR BAUEN': 'WE BUILD', 'FÜR SIE': 'FOR YOU', 'Fragen Sie nicht, was': 'Do not ask what',
   'FORMULARE': 'FORMS', 'Alle Größen. Keins passt.': 'All sizes. None fits.', 'TERMINE': 'SLOTS', 'ausverkauft bis 2081': 'sold out until 2081', 'GEDULD': 'PATIENCE', '2,50 je Dose': '2.50 a can', 'STEMPEL': 'STAMPS', 'heiß und fettig': 'hot and greasy',
@@ -144,9 +144,12 @@ export const SIGNS: Record<string, string> = {
   'ABLAGE P': 'TRAY P',
   'STEUER 2019': 'TAXES 2019',
   'KEINE WURST': 'NOT A SAUSAGE',
+  // ------------------------------------------------------------ Alexanderplatz: signs, and the cities on the World Clock
+  'ZUSTÄNDIGKEIT': 'RESPONSIBILITY', 'UNGEKLÄRT': 'UNCLEAR', 'BITTE NICHT': 'PLEASE DO NOT', 'REPARIEREN': 'REPAIR', 'CAFÉ': 'CAFE', 'FORMLOS': 'INFORMAL', 'MARKT DER': 'MARKET OF', 'MÖGLICHKEITEN': 'POSSIBILITIES', 'HEUTE LIVE': 'LIVE TODAY', 'NÄCHSTE BAHN': 'NEXT TRAIN', 'IN 3 MINUTEN': 'IN 3 MINUTES', 'LISSABON': 'LISBON', 'ROM': 'ROME', 'KAIRO': 'CAIRO', 'ATHEN': 'ATHENS', 'MOSKAU': 'MOSCOW', 'BAGDAD': 'BAGHDAD', 'TIFLIS': 'TBILISI', 'KARATSCHI': 'KARACHI', 'TASCHKENT': 'TASHKENT', 'PEKING': 'BEIJING', 'TOKIO': 'TOKYO', 'MEXIKO': 'MEXICO', 'HAVANNA': 'HAVANA', 'SÜDGEORGIEN': 'SOUTH GEORGIA', 'AZOREN': 'AZORES',
 };
 /** What stays German, or is the same in both languages. */
 export const GERMAN: readonly string[] = [
   'CURRY', 'SPÄTI', 'KEBAP', 'BAR', 'HOTEL', 'MUSEUM', 'FAX', 'PIZZA', 'KIOSK', '24 H', 'TAXI', 'SAUNA', 'LOTTO', 'CURRY 24/7', 'SPÄTI 300^0', 'TAXI »»»»', 'VIDEO', 'BERLINER ABENDROT', 'PREMIUM', 'CURRYWURST', 'BERLIN', 'DÖNER', 'DEM DEUTSCHEN VOLKE',
   'S 7', 'U 5', 'ICE', 'S 1', 'TXL', 'RE 2', 'BUS', 'U 0',
+  'LONDON', 'DUBLIN', 'PARIS', 'HELSINKI', 'NAIROBI', 'DUBAI', 'BAKU', 'DHAKA', 'ALMATY', 'BANGKOK', 'HANOI', 'JAKARTA', 'MANILA', 'PERTH', 'SEOUL', 'SYDNEY', 'MELBOURNE', 'NOUMEA', 'HONIARA', 'AUCKLAND', 'SUVA', 'SAMOA', 'PAGO PAGO', 'HONOLULU', 'PAPEETE', 'ANCHORAGE', 'JUNEAU', 'LOS ANGELES', 'VANCOUVER', 'DENVER', 'CALGARY', 'CHICAGO', 'NEW YORK', 'LIMA', 'CARACAS', 'LA PAZ', 'HALIFAX', 'RIO', 'BUENOS AIRES', 'NUUK', 'PRAIA',
 ];

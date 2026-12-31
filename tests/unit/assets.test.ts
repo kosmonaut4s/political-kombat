@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Texture } from 'three';
+import type { Mesh, Texture } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CharacterModel } from '@/game/characters/CharacterModel';
 import { getCharacter } from '@/game/characters/roster';
@@ -31,5 +31,11 @@ describe('shared pictures', () => {
     expect(hands.map(open), 'somebody else still needs the hands').toEqual([true, true]);
     host.dispose();
     expect(hands.map(open)).toEqual([false, false]);
+  });
+
+  it('no part of a figure has whole numbers for its bones: with them the picture stops when the figure is first seen', async () => {
+    const m = await CharacterModel.load(getCharacter('scholz'), 0, PROFILES.HIGH), kinds = new Set<string>();
+    m.root.traverse((o) => { const b = (o as Mesh).geometry?.attributes.skinIndex; if (b) kinds.add(b.array.constructor.name); });
+    m.dispose(); expect([...kinds]).toEqual(['Float32Array']);
   });
 });

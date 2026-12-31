@@ -4,11 +4,13 @@ import { glowField } from '@/game/arenas/kitCity';
 import { BOARDS, CHANCELLERY, COLUMN, FRENCH, GATE, GERMAN, HALL, SCHILLER, SYNAGOGUE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
+import { victoryColumn } from './LandmarksColumn';
+import { columnLook, ColumnShow } from './LandmarksColumnLook';
 import { far, farLook } from './LandmarksFar';
 import { Festival } from './LandmarksFestival';
 import { gate } from './LandmarksGate';
 import { landmarkLook, weather } from './LandmarksLook';
-import { chancellery, signalTower, synagogueDomes, victoryColumn, warMemorial } from './LandmarksPlain';
+import { chancellery, signalTower, synagogueDomes, warMemorial } from './LandmarksPlain';
 import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksReichstag';
 import { spill, spillLook } from './LandmarksSpill';
 import { frenchChurch, germanChurch } from './LandmarksChurches';
@@ -40,9 +42,11 @@ export class Landmarks implements Layer {
   private readonly square;
   private readonly concert;
   private readonly queue: (() => void)[] = [];
-  /** A speck of the stone of Gendarmenmarkt in the first pictures: its shader is made while the city loads and not when one gets there. */
+  /** A speck of the stone of Gendarmenmarkt and one of the Victory Column in the first pictures: their shaders are made while the city loads and not when one gets there. */
   private readonly first; private seen = 0;
   private readonly festival: Festival;
+  private readonly column;
+  private readonly show: ColumnShow;
   private readonly glass;
   private readonly cloth;
   private readonly warm;
@@ -59,10 +63,10 @@ export class Landmarks implements Layer {
     const { d, root } = this;
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
-    const stone = weather(d); this.festival = new Festival(d, s); root.add(this.festival.flying);
+    const stone = weather(d); this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.column = columnLook(d, s, stone, this.show); root.add(this.festival.flying, this.show.flying);
     this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.square = squareLook(d, s, stone); this.concert = squareLook(d, s, stone, true); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
-    this.first = new Mesh(d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), this.square); this.first.receiveShadow = true; this.first.frustumCulled = false; this.root.add(this.first);
-    this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye)); this.horizon.frustumCulled = false; root.add(this.horizon);
+    const speck = d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), column = new Mesh(speck, this.column); this.first = new Mesh(speck, this.square); this.first.add(column); this.first.receiveShadow = column.receiveShadow = true; this.first.frustumCulled = column.frustumCulled = false; this.root.add(this.first);
+    this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye, this.show)); this.horizon.frustumCulled = false; root.add(this.horizon);
     root.add(glowField(d, [
       ...[-12.3, -6.6, 0, 6.6, 12.3].map((a) => ({ at: at(GATE, a, 4.2, 0), color: '#ff9a3c', size: a ? 11 : 14, power: 0.2 })),
       ...[-25.6, 25.6].map((a) => ({ at: at(GATE, a, 4.6, 24), color: '#ff9a3c', size: 17, power: 0.09 })),
@@ -75,7 +79,7 @@ export class Landmarks implements Layer {
     let g = this.models.get(name); if (!g) this.models.set(name, g = make(this.fine));
     return g;
   }
-  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house, this.square, this.concert]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
+  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house, this.square, this.concert, this.column]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
 
   quality(s: Shared) {
     const fine = s.q.id !== 'LOW';
@@ -101,7 +105,7 @@ export class Landmarks implements Layer {
     }
     if (within(c, WAR_MEMORIAL)) put(this.model('war memorial', warMemorial), this.look, WAR_MEMORIAL, 0, true);
     if (within(c, CHANCELLERY)) put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true);
-    if (within(c, COLUMN)) put(this.model('victory column', victoryColumn), this.look, COLUMN, 0, true);
+    if (within(c, COLUMN)) soon(() => { put(this.model('victory column', victoryColumn), this.column, COLUMN, 0, true); this.show.uniforms.uNear.value = 1; });
     if (within(c, SYNAGOGUE)) put(this.model('synagogue', synagogueDomes), this.look, SYNAGOGUE, 0, true);
     for (const p of [FRENCH, GERMAN]) if (within(c, p)) { soon(() => put(this.model('twin', twin), this.square, p, 0, true)); soon(() => put(this.model(p === FRENCH ? 'french' : 'german', p === FRENCH ? frenchChurch : germanChurch), this.square, p, 0, true)); soon(() => put(this.model(p === FRENCH ? 'religion' : 'virtue', (fine) => crown(fine, p === FRENCH)), this.square, p)); }
     if (within(c, HALL)) {
@@ -121,10 +125,11 @@ export class Landmarks implements Layer {
     const t = this.there.get(key); if (!t) return;
     t.d.dispose(); t.group.removeFromParent(); this.there.delete(key);
     if (within(t.c, GATE)) this.spilt = [];
+    if (within(t.c, COLUMN)) this.show.uniforms.uNear.value = 0;
   }
   update(f: Frame) {
     if (this.first.parent && ++this.seen > 3) this.first.removeFromParent();
-    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.festival.update(f);
+    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.festival.update(f); this.show.update(f);
   }
   /** The light on the ground lies in the mirror itself. */
   hidden() { return this.spilt; }
