@@ -137,7 +137,7 @@ export class Tale implements Extra {
     if (!this.along || !me.foot) { crumbs.length = 0; l.pose.run = damp(l.pose.run, 0, 8, dt); l.group.userData.gone = true; return; }
     if (!crumbs.length || Math.hypot(trod.x - me.x, trod.z - me.z) > 6 || Math.abs(trod.y - me.y) > 5) {
       // it comes out of the dark beside whoever has just got out or come up
-      const at = side(), back = l.group.userData.gone || !l.group.visible || Math.hypot(l.x - me.x, l.z - me.z) > LOST; crumbs.length = 0; crumbs.push(at); if (back) { this.put(l, at.x, at.z, me.heading, at.y); l.pose.kick = 1; this.ring('heal', l.x, l.z, 1.4, 0.35); } l.group.userData.gone = false;
+      const at = side(), back = l.group.userData.gone || !l.group.visible || Math.hypot(l.x - me.x, l.z - me.z) > LOST || Math.abs(l.y - me.y) > 3 /* the lift: it does not climb through the roof */; crumbs.length = 0; crumbs.push(at); if (back) { this.put(l, at.x, at.z, me.heading, at.y); l.pose.kick = 1; this.ring('heal', l.x, l.z, 1.4, 0.35); } l.group.userData.gone = false;
     } else if (Math.hypot(trod.x - me.x, trod.z - me.z) > STEP) crumbs.push(side());
     // it goes as fast as the player, and a little faster for the way that is left to where it wants to stand
     const { was } = this; was.speed = damp(was.speed, dt > 0 ? Math.min(9, Math.hypot(me.x - was.x, me.z - was.z) / dt) : 0, 12, dt); was.x = me.x; was.z = me.z;
