@@ -19,7 +19,7 @@ const files = new Map<string, Promise<Map<string, Mesh>>>();
 const read = (path: string) => { let f = files.get(path); if (!f) files.set(path, f = new GLTFLoader().loadAsync(assetUrl(path)).then(({ scene }) => { const all = new Map<string, Mesh>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.name, o as Mesh); }); return all; }).catch((e: unknown) => { files.delete(path); throw e; })); return f; };
 
 /** `full`: how far it is filled, 0 to 1. `glad`: its eyes laugh. `gaze`: where they look, from its middle. `kick`: 1 when it was just touched. `foot`: the height it stands on, as the camera sees it. */
-export type PigState = Record<'uFull' | 'uGlad' | 'uKick' | 'uFoot', { value: number }> & { uGaze: { value: [number, number] }; /** its middle, in the picture */ uMid: { value: Vector3 }; /** what its rings shine in; below 0 they fill up like the seams of the pig */ uRing: { value: Vector3 } };
+export type PigState = Record<'uFull' | 'uGlad' | 'uKick' | 'uFoot' | /** metres from its middle to its skin: this close to the camera it dissolves */ 'uThick', { value: number }> & { uGaze: { value: [number, number] }; /** its middle, in the picture */ uMid: { value: Vector3 }; /** what its rings shine in; below 0 they fill up like the seams of the pig */ uRing: { value: Vector3 } };
 export interface Figure<P extends string> { root: Group; joints: Record<P, Group>; /** where every joint sits on the one it hangs on */ rest: Record<P, Vector3>; state: PigState; /** the plain one is enough from so far away */ far(is: boolean): void }
 export interface Pig extends Figure<Piece> { /** `size`: of one of its units in metres */ coin: { shape: BufferGeometry; size: number; look: ShaderMaterial } }
 /** The two of the story of the light, as tools/tale/figures.py writes them down. */
@@ -28,7 +28,7 @@ export const LANTERN = ['body', 'head', 'brow', 'scarf', 'armL', 'armR', 'legL',
 /** A figure out of a file, piece by piece. Null when nobody waits for it any more. */
 export async function dress<P extends string>(d: Disposer, s: Shared, gone: () => boolean, path: string, pieces: readonly P[]): Promise<Figure<P> | null> {
   const all = await read(path); if (gone()) return null;
-  const state: PigState = { uFull: { value: 0 }, uGlad: { value: 0 }, uKick: { value: 0 }, uFoot: { value: 0 }, uGaze: { value: [0, 0] }, uMid: { value: new Vector3() }, uRing: { value: new Vector3(-1, 0, 0) } }, look = d.add(pigLook(s, state));
+  const state: PigState = { uFull: { value: 0 }, uGlad: { value: 0 }, uKick: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 1.2 }, uGaze: { value: [0, 0] }, uMid: { value: new Vector3() }, uRing: { value: new Vector3(-1, 0, 0) } }, look = d.add(pigLook(s, state));
   const root = new Group(), joints = {} as Record<P, Group>, rest = {} as Record<P, Vector3>, near: Mesh[] = [], plain: Mesh[] = [], from = (name: string) => { const m = all.get(name); if (!m) throw new Error(`Modell fehlt: ${name}`); return m; };
   for (const p of pieces) {
     const g = (joints[p] = new Group()), by = ON(p), on = (by && !pieces.includes(by as P) ? 'body' : by) as P | null; g.position.copy(from(`near_${p}`).position); if (on) { g.position.sub(from(`near_${on}`).position); joints[on].add(g); } else root.add(g); rest[p] = g.position.clone();
@@ -62,7 +62,7 @@ function pigLook(s: Shared, state: PigState): ShaderMaterial {
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, uStill, uFull, uGlad, uKick; uniform vec2 uGaze; uniform vec3 uHaze, uMid, uRing;
+      uniform float uTime, uStill, uFull, uGlad, uKick, uThick; uniform vec2 uGaze; uniform vec3 uHaze, uMid, uRing;
       varying vec3 vN, vSpot; varying vec2 vUv; varying float vHigh, vOpen; flat varying float vKind;
       #include <fog_pars_fragment>
       ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL}
@@ -82,7 +82,7 @@ function pigLook(s: Shared, state: PigState): ShaderMaterial {
       }
       void main() {
         // it dissolves in front of a camera that it runs into, all of it alike, or one would look into its hollow inside
-        float close = distance( cameraPosition, uMid ) - 1.2; if ( close < 2.4 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) > smoothstep( 1.1, 2.4, close ) ) discard;
+        float close = distance( cameraPosition, uMid ) - uThick; if ( close < 2.4 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) > smoothstep( 1.1, 2.4, close ) ) discard;
         float kind = floor( vKind + 0.5 ), front = gl_FrontFacing ? 1.0 : -1.0; vec3 n = normalize( vN ) * front, to = normalize( cameraPosition - vSpot );
         bool golden = kind == ${KIND.gold}.0 || kind == ${KIND.coin}.0 || kind == ${KIND.rose}.0;
         float line = kind == ${KIND.gold}.0 ? engraved( vUv ) : 0.0;
