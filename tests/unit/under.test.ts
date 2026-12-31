@@ -24,8 +24,8 @@ it('one can walk from the platform down to the rails and through every tunnel to
   const g = await ground();
   for (const { id: line, stops } of LINES) for (let i = 1; i < stops.length; i++) {
     const p = ROOMS.find((r) => r.line === line && r.id === stops[i - 1])!, q = ROOMS.find((r) => r.line === line && r.id === stops[i])!, at = platformOf(stops[i - 1], line), m = createMover(at.x, at.y, at.z, at.heading), name = `${line} ${stops[i - 1]} ${stops[i]}`;
-    // past the columns, down the steps at the end, through the tunnel and up again
-    for (const [r, a, y] of [[p, 0, PLATFORM.high], [p, 57, 0], [q, -57, 0], [q, 0, PLATFORM.high]] as const) { const [x, z] = inRoom(r, a, 0); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
+    // past the columns and the stairs, down the steps at the end, through the tunnel and up again
+    for (const [r, a, c, y] of [[p, 0, 0, PLATFORM.high], [p, 18, 3.35, PLATFORM.high], [p, 57, 3.35, 0], [q, -57, 0, 0], [q, -57, 3.35, 0], [q, -18, 3.35, PLATFORM.high], [q, 0, 0, PLATFORM.high]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
   }
 }, 60_000);
 it('nobody gets out through a wall or up to the other floor, not even with a leap', async () => {

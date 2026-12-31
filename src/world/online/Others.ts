@@ -51,6 +51,8 @@ interface Other { readonly id: number; name: string; look: string; readonly trac
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
 const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
+/** Below this height somebody is under the city: its deepest stairs end above it, the highest floor of a station lies below. */
+const DEEP = -7;
 /** Metres from a car within which its driver can take one along, metres a second at most, and milliseconds after which somebody who has got out stands beside it for sure. */
 const LIFT = 2.5, STANDS = 0.4, OUT = 150; /** the same for the airship: from its middle, and how slow it has to be */ const BELOW = 16, HOVERS = 2.5;
 /** Milliseconds a challenge can be accepted; the server waits just as long. */
@@ -161,7 +163,7 @@ export class Others implements Extra {
   private hidden = false;
   private children = 0;
 
-  constructor(private readonly url: string, private me: StoryAvatar, private readonly gr: GameRenderer, private readonly root: Object3D, private readonly ground: Ground, private readonly mover: Mover) {}
+  constructor(private readonly url: string, private me: StoryAvatar, private readonly gr: GameRenderer, private root: Object3D, private readonly ground: Ground, private readonly mover: Mover) {}
   /** what the others call the player; without it the name of the figure */
   nick = '';
   private token: string | null = null;
@@ -232,6 +234,8 @@ export class Others implements Extra {
     this.told = ''; this.onCount?.(m.people.length, m.shard);
   }
   private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
+  /** The player goes below the city or comes back. Only those are seen who are on the same side. */
+  dive(root: Object3D) { this.root = root; for (const o of this.all.values()) { if (o.bout) this.part(o); o.walker?.addTo(root); if (o.sign) root.add(o.sign); } this.children = -1; }
   private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.cars) this.view.cars.taken.onMove = null; if (this.view?.rides) this.view.rides.onMove = null; if (this.view?.sky) this.view.sky.taken.onMove = null; this.hulls = false; if (this.view?.life) this.view.life.others = []; }
   private leave(o: Other) { this.drop(o); this.all.delete(o.id); }
 
@@ -253,19 +257,19 @@ export class Others implements Extra {
       if (at && flies) Object.assign(o.cab, { x: at.x, y: at.y, z: at.z, yaw: at.heading });
       if (cab) Object.assign(o.cab, { x: cab.x, y: cab.y, z: cab.z, yaw: cab.yaw, solid: cab.a, morph: cab.b });
       else { o.cab.solid = Math.max(0, Math.min(1, o.cab.solid + (flies ? dt : -dt) * 2)); o.cab.morph = o.cab.solid > 0 ? 1 : 0; }
-      if (o.cab.morph > 0 && !this.hidden) { cabs.push(o.cab); if (this.mine() !== 'taxi') keepOut(o.cab, this.mover); }
+      if (o.cab.morph > 0 && !this.hidden) { cabs.push(o.cab); if (this.mine() !== 'taxi' && this.mover.y > DEEP) keepOut(o.cab, this.mover); }
       // what flies high is seen from far away, long before its driver has a figure here
       const high = at && !this.hidden && isSky(at.ride) ? at.ride : null; if (isSky(o.lent?.kind) && (o.lent.kind !== high || o.car !== (at?.car ?? 0))) { o.lent.end(); o.lent = o.bearing = null; }
       if (at && high) { if (!isSky(o.lent?.kind)) { o.lent?.end(); o.car = at.car ?? 0; o.lent = this.view?.sky?.taken.lend(high, o.car) ?? null; o.bearing = new Bearing(high); } if (takesGuests(high)) this.steer(o, dt); else o.bearing?.update(dt, at, this.ground); if (o.bearing) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, o.bearing, at.heading, o.walker && o.awake && o.post?.kind === high ? o.post.held : null, this.sitter(o.id)); }
       if (!o.walker || !o.sign || !at) continue;
       if (o.bout?.over) this.part(o);
-      if (o.bout?.live && !this.hidden) {
+      if (o.bout?.live && !this.hidden && this.mover.y > DEEP) {
         o.d = Math.hypot(o.bout.spot.x - x, o.bout.spot.z - z);
         // a figure of another version may not know what it is told
         try { o.bout.update(dt, this.time, o.d, o.sign); } catch (e) { console.warn('Ein fremder Kampf ließ sich nicht zeigen.', e); this.part(o); }
         continue;
       }
-      const on = o.awake && !this.hidden && !busy.has(o.id), k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
+      const on = o.awake && !this.hidden && !busy.has(o.id) && at.y < DEEP === this.mover.y < DEEP, k = Math.max(0.3, Math.min(1, (o.d + 3) / NAMED)), { view } = o.walker;
       view.group.parent!.visible = on && !flies && (!isShut(at.ride) || !!postOf(at.ride)); o.sign.visible = on && o.d < NAMED && !nearMemorial(at.x, at.z);
       const ride = !on || !at.ride || at.ride === 'taxi' || at.ride === 'bench' ? null : at.ride;
       if (o.lent && !isSky(o.lent.kind) && (o.lent.kind !== ride || (isShut(ride) && o.car !== (at.car ?? 0)))) { o.lent.end(); o.lent = null; if (o.bearing?.kind !== ride) o.bearing = null; }
@@ -290,7 +294,7 @@ export class Others implements Extra {
     // the people make room for the nearest fight and look on
     const next = [...this.all.values()].filter((o) => o.bout?.live && o.d < SEES).sort((a, b) => a.d - b.d)[0]?.bout ?? null;
     if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true }); }
-    this.streets(dt, x, z);
+    if (this.mover.y > DEEP) this.streets(dt, x, z);
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children;
     this.children = length;
