@@ -4,20 +4,18 @@ import { useDevice } from '@/app/device';
 import { useBack } from '@/hooks/useBack';
 import { useT } from '@/hooks/useT';
 import { useMapView } from '@/store/mapView';
+import { useMine } from '@/store/life';
 import type { useReach } from '@/store/reach';
+import { DISTRICTS } from '@/world/city/life';
 import { lockOf, PARTS, STEPS, stepOf, TITLES } from '@/world/guide/ladder';
-import { type Layer, LAYERS } from '@/world/plan/marks';
+import { type Layer, LAYER_NAMES, LAYERS } from '@/world/plan/marks';
 
-const NAMES: Readonly<Record<Layer, string>> = {
-  places: 'Berühmte Orte', still: 'Orte der Stille', arenas: 'Arenen', roofs: 'Dachpartys', stations: 'U-Bahn', tasks: 'Aufträge', files: 'Geheimakten', secrets: 'Geheimnisse', rivals: 'Gegner', beaten: 'Besiegte Gegner',
-  life: 'Stadtaufbau', fest: 'Stadtereignis', locked: 'Noch Verschlossenes', names: 'Straßennamen', fellows: 'Mitspieler (Minikarte)', robots: 'Roboter (Minikarte)', news: 'Neu in Berlin',
-};
 /** What has to be open first before any of it is on the map. */
 const NEEDS: Readonly<Partial<Record<Layer, string>>> = { files: 'akten', secrets: 'geheimnisse' };
 
 /** How far somebody is in the city, what opens next, and what of all this is to be seen on the maps. */
 export function MapFilter({ reach: { done, percent }, admin, onClose }: { reach: ReturnType<typeof useReach>; /** sees what is new, too */ admin: boolean; onClose(): void }) {
-  const t = useT(), box = useRef<HTMLElement>(null), touch = useDevice((s) => s.device === 'touch'), { off, show } = useMapView(), all = LAYERS.filter((l) => admin || l !== 'news'), step = stepOf(percent), next = STEPS[step + 1];
+  const t = useT(), box = useRef<HTMLElement>(null), touch = useDevice((s) => s.device === 'touch'), { off, show } = useMapView(), all = LAYERS.filter((l) => admin || l !== 'news'), step = stepOf(percent), next = STEPS[step + 1], lamps = useMine().reduce((n, d) => n + Object.keys(d.lit).length, 0);
   useBack(onClose);
   useLayoutEffect(() => {
     const old = document.activeElement as HTMLElement | null; enableMenuNav(true); if (!touch) box.current!.querySelector<HTMLElement>('[data-autofocus]')!.focus({ preventScroll: true });
@@ -32,7 +30,7 @@ export function MapFilter({ reach: { done, percent }, admin, onClose }: { reach:
       {next && <p data-testid="reach-next"><b>{t('„{name}“ ab {n} %', { name: t(next.name), n: next.at })}</b>{!!next.opens.length && <>{': '}{next.opens.map((id) => t(TITLES.get(id)!)).join(', ')}</>}</p>}</div>
       <div><div className="map-both"><h3 className="title">{t('Auf der Karte')}</h3><div className="seg"><button type="button" data-testid="filter-all" aria-pressed={!off.length} onClick={() => show(all, true)}>{t('Alles an')}</button><button type="button" data-testid="filter-none" aria-pressed={off.length === all.length} onClick={() => show(all, false)}>{t('Alles aus')}</button></div></div>
       <ul>{all.map((l, i) => { const on = !off.includes(l), part = PARTS.find((p) => p.layer === (l === 'beaten' ? 'rivals' : l)), need = NEEDS[l] && lockOf(done, percent, NEEDS[l]); return (
-        <li key={l}><button type="button" role="switch" aria-checked={on} data-layer={l} data-autofocus={i ? undefined : ''} onClick={() => show([l], !on)}><i aria-hidden="true" /><span>{t(NAMES[l])}</span>{l !== 'rivals' && part && <b className="tabular-nums">{part.n(done)}/{part.all}</b>}{need !== undefined && <em>{t('ab {n} %', { n: need })}</em>}</button></li>); })}</ul>
+        <li key={l}><button type="button" role="switch" aria-checked={on} data-layer={l} data-autofocus={i ? undefined : ''} onClick={() => show([l], !on)}><i aria-hidden="true" /><span>{t(LAYER_NAMES[l])}</span>{l !== 'rivals' && part && <b className="tabular-nums">{part.n(done)}/{part.all}</b>}{l === 'life' && <b className="tabular-nums">{lamps}/{DISTRICTS.reduce((n, d) => n + d.spots.length, 0)}</b>}{need !== undefined && <em>{t('ab {n} %', { n: need })}</em>}</button></li>); })}</ul>
       <button type="button" className="btn btn-red" data-sound="back" data-testid="filter-close" onClick={onClose}>{t('Fertig')}</button></div>
     </section>
   );

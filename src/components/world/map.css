@@ -63,6 +63,8 @@
 .map-part span { pointer-events: auto; font-weight: 600; color: #ffd76a; text-shadow: 0 0 4px #0b0718, 0 1px 3px #0b0718; }
 :is(.map-mend, .map-fest) { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border-radius: 50%; background: #3d2205; border: 2px solid #ffb02e; }
 :is(.map-mend, .map-fest) svg { width: 16px; height: 16px; fill: #ffd76a; }
+/* where it is light because of this player */
+.map-lit { position: absolute; top: -38px; left: -38px; width: 76px; height: 76px; border-radius: 50%; pointer-events: none; background: radial-gradient(#fff6d8 5%, #ffd76a 10%, rgb(255 176 46 / 0.42) 16%, transparent 68%); }
 .map-mend:is(:hover, :focus-visible) { background: #a8740c; }
 .map-life[data-far] .map-mend { display: none; }
 .map-fest { z-index: 3; top: -20px; left: -20px; width: 40px; height: 40px; background: #2a1602; border-color: #ffb640; box-shadow: 0 0 0 5px rgb(255 182 64 / 0.28), 0 0 22px #ffb640; }
