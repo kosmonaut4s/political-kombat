@@ -32,6 +32,7 @@ export const NEWS: readonly News[] = [
       'Die U-Bahn ist offen: 18 Bahnhöfe auf drei Linien liegen unter Berlin. Lauf auf der Straße in einen Eingang mit dem blauen U, die Treppe hinunter, und Du stehst ohne Ladebild auf dem Bahnsteig. Jeder Bahnhof hat eigene Farben und Lichter, an drei Bahnhöfen führt eine zweite Treppe zur anderen Linie, und durch die Tunnel kannst Du zu Fuß gehen.',
       'Die U-Bahn fährt: Alle 64 Sekunden kommt auf jeder Linie in jeder Richtung ein Zug, für alle Spieler derselbe. Die Türen gehen auf, Du läufst hinein, bleibst stehen oder gehst durch den Wagen und steigst aus, wo Du willst. Tafeln am Bahnsteig zählen die Sekunden, neben der Minikarte stehen die nächsten Züge und im Zug der nächste Halt mit Umsteigen. Mitspieler fahren im selben Wagen mit. Wer auf den Schienen steht, wird angehupt und springt zur Seite.',
       'Unten ist jetzt Leben: Fahrgäste kommen die Treppe herunter, warten auf Bänken und am Bahnsteig, steigen ein, setzen sich und steigen am Ziel wieder aus. Alle Spieler sehen dieselben Leute am selben Platz. Manche sagen auch etwas, und es wird lauter, je voller es ist.',
+      'Die Karte räumt auf: Auch weit herausgezoomt liegt kein Name mehr auf einem anderen. Wichtige Orte bleiben stehen, alles andere erscheint, sobald Du heranzoomst.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [

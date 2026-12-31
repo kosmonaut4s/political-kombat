@@ -16,7 +16,7 @@ const INK: Readonly<Record<Kind, string>> = { street: '#cfeaff', square: '#ffd3e
 /** What is painted: the plan with its names, or the names alone. */
 type Leaf = Sheet & { plan: boolean; /** with which signs around the names */ dress: number };
 /** A sign that lies on the map. A locked one says only from when on it is open. */
-export interface Hung { x: number; z: number; title: string; lock?: number }
+export interface Hung { title: string; lock?: number }
 
 /**
  * The large map: where one looks, and its picture. Moving and zooming shows the last picture shifted and stretched; the exact one follows when it is done. It has two looks:
@@ -49,9 +49,7 @@ export class LargeMap {
   private mine = true; private readonly me: { x: number; z: number }; private went = false;
 
   private names: Name[] = [];
-  /** the places with their names, of which a long one has three lines, and the arrow of the player */
-  private blocks: Block[] = [];
-  /** what else no name may lie on at a zoom */
+  /** what no name may lie on at a zoom */
   private others: (zoom: number) => readonly Block[] = () => [];
   private dressed = 0;
 
@@ -65,7 +63,6 @@ export class LargeMap {
   dress(signs: readonly Hung[], named: boolean, others: (zoom: number) => readonly Block[]) {
     // a place has its name beside its sign
     this.names = named ? this.atlas.names.filter((n) => !signs.some((m) => m.lock === undefined && m.title === n.text)) : [];
-    this.blocks = [...signs.map((m) => (m.lock === undefined ? { x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 } : { x: m.x, z: m.z, left: 20, right: 20, up: 16, down: 30 })), { ...this.me, left: 18, right: 18, up: 18, down: 18 }];
     this.others = others; this.labels.zoom = 0; this.dressed++; this.stale = true;
   }
 
@@ -155,7 +152,7 @@ export class LargeMap {
 
   private *paint(s: Leaf): Generator<void> {
     if (s.plan) yield* this.atlas.paint(s, this.ratio); else { s.canvas.width = Math.round(s.w * this.ratio); s.canvas.height = Math.round(s.h * this.ratio); }
-    if (this.labels.zoom !== s.zoom) this.labels = { zoom: s.zoom, list: yield* place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), [...this.blocks, ...this.others(s.zoom)]) };
+    if (this.labels.zoom !== s.zoom) this.labels = { zoom: s.zoom, list: yield* place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), this.others(s.zoom)) };
     const c = s.canvas.getContext('2d')!, r = this.ratio;
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const { text, kind, size, at } of this.labels.list) {

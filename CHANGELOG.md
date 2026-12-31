@@ -29,6 +29,7 @@
 * **Fahrgäste in der U-Bahn:** Auf den Bahnsteigen und in den Zügen sind Leute unterwegs, jeder mit eigenem Weg: die Treppe herunter, warten (im Stehen oder auf der Bank), einsteigen, Platz nehmen, vor dem Ziel aufstehen, aussteigen und hinauf in die Stadt. Alles folgt allein aus der Uhrzeit, deshalb sehen alle Spieler dieselben Leute, ohne dass etwas übertragen wird. Es sind die Figuren der Stadt, ohne neue Dateien. Schwache Geräte zeigen ein Drittel davon. Bänke sind jetzt fest.
 * Behoben: Der Film beim Taxi und die Kamera auf der Hochbahn wurden von der normalen Kamera überschrieben. Neue Figuren und Häuser halten das Bild nicht mehr an, wenn sie zum ersten Mal zu sehen sind
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
+* **Karte räumt auf:** Weit herausgezoomt liegt kein Name mehr auf einem anderen. Wichtige Orte haben Vorrang, was keinen Platz hat, erscheint beim Heranzoomen, und beim Schieben ändert sich nichts. Mehrere „NEU“-Zeichen an einer Stelle sind ein Zeichen mit Zahl, ein Klick darauf zeigt die Liste
 * Behoben: Auf dem ersten Weg zum Gendarmenmarkt blieb das Bild zweimal stehen, bis zu 1,2 Sekunden lang. Schuld waren die Kampfarena, deren Shader mit jedem neuen Stück Stadt neu entstanden, und der U-Bahn-Eingang. Beide werden jetzt beim Laden der Stadt vorbereitet, das längste Bild auf dem Weg dauert noch 0,1 Sekunden
 
 ## 0.18.0 – in Arbeit

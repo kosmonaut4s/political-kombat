@@ -10,7 +10,7 @@ import { LargeMap } from '@/world/plan/LargeMap';
 import { MARKS } from '@/world/plan/marks';
 import { join, type Label, place, readNames } from '@/world/plan/names';
 import { approach, atRim, limit, roundLength, type Sight, toScreen, toWorld, zoomAt } from '@/world/plan/sight';
-import { type Person, spread } from '@/world/plan/spread';
+import { heaps, type Person, room, spread } from '@/world/plan/spread';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { RIVALS } from '@/world/fight/rivalList';
 import { NEW_PLACES } from '@/world/city/news';
@@ -128,6 +128,25 @@ it('has every famous place inside the plan, in English too, and the memorials wi
     expect(translate(m.text, 'en'), m.id).not.toBe(m.text); expect(m.icon).toMatch(/^M/);
   }
   expect(MARKS.filter((m) => m.calm).map((m) => m.id)).toEqual(['memorial', 'bebelplatz', 'wache', 'topographie', 'anhalter', 'juedisches-museum', 'synagoge', 'grosse-hamburger', 'widerstand']);
+});
+
+describe('the signs on the large map', () => {
+  const tags = MARKS.map((m) => ({ x: m.x, z: m.z, w: 90, h: 17 })), ZOOMS = [0.22, 0.4, 0.7, 1.15, 2, 4, 7];
+  it('do not lie on each other, no name covers a name or a foreign sign, and the most important ones are always there', () => {
+    let was = 0;
+    for (const zoom of ZOOMS) {
+      const is = room(tags, zoom), box = (i: number) => ({ x: tags[i].x * zoom, y: tags[i].z * zoom }), all = tags.map((_, i) => i), signs = all.filter((i) => is[i]), named = all.filter((i) => is[i] === 2);
+      expect(is[0], `${zoom}`).toBe(2);
+      signs.forEach((i, n) => { for (const k of signs.slice(0, n)) expect(Math.hypot(box(i).x - box(k).x, box(i).y - box(k).y), `${zoom}`).toBeGreaterThanOrEqual(25); });
+      named.forEach((i, n) => { for (const k of named.slice(0, n)) expect(Math.abs(box(i).x - box(k).x) >= 90 || Math.abs(box(i).y - box(k).y) >= 17, `${zoom}: ${MARKS[i].id} ${MARKS[k].id}`).toBe(true); for (const k of signs) if (k !== i) expect(Math.abs(box(i).x - box(k).x) >= 60 || box(k).y - box(i).y >= 54 || box(k).y - box(i).y <= 7, `${zoom}: ${MARKS[i].id} ${MARKS[k].id}`).toBe(true); });
+      expect(named.length).toBeGreaterThanOrEqual(was); was = named.length;
+    }
+    expect(was).toBe(tags.length);
+  });
+  it('are one heap where many new things lie together, and each of them is in one', () => {
+    for (const zoom of ZOOMS) { const all = heaps(NEW_PLACES, zoom); expect(all.flat().sort((a, b) => a - b)).toEqual(NEW_PLACES.map((_, i) => i)); all.forEach(([a], n) => { for (const [b] of all.slice(0, n)) expect(Math.hypot(NEW_PLACES[a].x - NEW_PLACES[b].x, NEW_PLACES[a].z - NEW_PLACES[b].z) * zoom).toBeGreaterThanOrEqual(64); }); }
+    expect(heaps(NEW_PLACES, 0.4).length).toBeLessThan(NEW_PLACES.length / 2);
+  });
 });
 
 describe('the opponents on the large map', () => {

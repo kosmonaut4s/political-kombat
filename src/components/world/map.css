@@ -51,6 +51,18 @@
 .map-place[data-new] i::before { border-color: #ffd76a; background: #4a3300; }
 .map-place[data-new] svg { fill: #ffd76a; }
 .map-place[data-new] span { color: #ffd76a; }
+/* no room for it at this zoom: not even for the sign, or not for the name. With the keyboard one still comes there, and sees it then */
+.map-place, .map-place span { transition: opacity 0.15s; }
+.map-place[data-room='0'], .map-place[data-room='1'] span { opacity: 0; }
+.map-place[data-room='0'] :is(i, span), .map-place[data-room='1'] span { pointer-events: none; }
+.map-place[data-room]:is(:focus-visible, [aria-pressed='true']), .map-place[data-room='1']:is(:hover, :focus-visible, [aria-pressed='true']) span { opacity: 1; z-index: 4; }
+/* how many new things one sign stands for */
+.map-place[data-new] i::before { width: 24px; height: 24px; }
+.map-place i[data-many]::after { content: attr(data-many); grid-area: 1 / 1; place-self: start end; min-width: 17px; height: 17px; padding: 0 4px; z-index: 2; border-radius: 9px; background: #ffd76a; color: #2a1602; font: 800 12px/17px var(--font-cond); text-align: center; }
+.map-place i[data-many] + span { visibility: hidden; }
+.map-pile { max-height: min(40vh, 260px); margin-top: 6px; overflow-y: auto; }
+.map-pile button { width: 100%; min-height: 34px; padding: 4px 8px; text-align: left; cursor: pointer; color: #ffe39a; border-bottom: 1px solid rgb(255 215 106 / 0.2); }
+.map-pile button:is(:hover, :focus-visible) { background: rgb(255 215 106 / 0.18); }
 .map-place[data-calm] i { filter: none; }
 .map-place[data-calm] i::before { rotate: 0deg; width: 28px; height: 28px; background: #26272d; border: 1px solid #8b8d96; }
 .map-place[data-calm] svg { fill: var(--quiet); }
