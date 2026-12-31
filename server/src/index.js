@@ -331,7 +331,7 @@ export function createGameServer(options = {}) {
       }
       case 'fest': {
         const city = cities.of(playerId); if (!city) return fail({ code: 'not-in-city', message: 'enter the city first' });
-        const counts = city.touch(playerId, msg.n), hunt = city.hunted(counts ? playerId : null); if (!hunt) return;
+        const counts = city.touch(playerId, msg.n, undefined, msg.file), hunt = city.hunted(counts ? playerId : null); if (!hunt) return;
         if (!counts) { send(ws, hunt); return; }
         // whoever has helped is paid the moment it is full; `paid` is 0 for somebody without a profile, or who has had enough for today
         for (const [id, p] of city.all) sendTo(id, hunt.won !== undefined && city.fest.hits.has(id) ? { ...hunt, paid: economy.fest(p.profile) } : hunt);

@@ -20,10 +20,10 @@ import { LargeMap } from '@/world/plan/LargeMap';
 import { MapInput } from '@/world/plan/MapInput';
 import { FEST_TEXTS } from '@/world/guide/fests';
 import { STEPS, stepOf } from '@/world/guide/ladder';
-import { ARROW, FEST_ICONS, LOCK, type Mark } from '@/world/plan/marks';
+import { ARROW, FEST_ICONS, LAYERS, LOCK, type Mark } from '@/world/plan/marks';
 import { litOf } from '@/world/plan/walked';
 import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
-import { blocksOf, type Spot, spread } from '@/world/plan/spread';
+import { blocksOf, heaps, room, spread } from '@/world/plan/spread';
 import type { Navi } from '@/world/view/Navi';
 import type { WorldSession } from '@/world/WorldSession';
 
@@ -59,7 +59,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null), over = useRef<HTMLDivElement>(null), lies = useRef<HTMLDivElement>(null), hears = useRef<MapInput | null>(null), lives = useRef(live), [rose] = useState(live), own = useRef({ x: 0, z: 0 }), [filter, setFilter] = useState(false), flip = useCallback(() => setFilter((on) => !on), []);
   const rivals = useMemo(() => everybody.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')), [everybody, beaten, off]);
   // asked before anything of this is on the page, which takes the focus away from what lies below
-  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useMine(), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), lamps = useMemo(() => told.flatMap((d) => DISTRICTS.find((e) => e.id === d.id)!.spots.filter((s) => d.lit[s.id])), [told]), broken = useRef<HTMLDivElement>(null), walked = useGuide((g) => g.walked), lit = useMemo(() => (off.includes('life') ? [] : litOf(walked)), [walked, off]), trod = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), about = told.find((d) => d.id === part);
+  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useMine(), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), lamps = useMemo(() => told.flatMap((d) => DISTRICTS.find((e) => e.id === d.id)!.spots.filter((s) => d.lit[s.id])), [told]), broken = useRef<HTMLDivElement>(null), walked = useGuide((g) => g.walked), lit = useMemo(() => (off.includes('life') ? [] : litOf(walked)), [walked, off]), trod = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), /** new things that lie so close together that they have one sign: all of them, and those whose sign was pressed */ piles = useRef<number[][]>([]), [pile, setPile] = useState<number[] | null>(null), about = told.find((d) => d.id === part);
   /** where the taxi goes, or the way: any point of the map */
   const [goal, setGoal] = useState<{ x: number; z: number; name: string } | null>(null), pin = useRef<HTMLDivElement>(null), aim = useRef<((x: number, z: number) => void) | null>(null), going = useRef(goal);
   /** what happens in the city at the moment */
@@ -80,13 +80,14 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
   const picks = useRef(signs); useLayoutEffect(() => { picks.current = signs; if (hears.current) hears.current.busy = filter; });
   // the panel has the keys; behind it the city goes on, and nobody walks
   useLayoutEffect(() => { if (!filter || !live) return; world.listen(false); return () => world.listen(true); }, [filter, live, world]);
+  const visit = (p: NewPlace) => { setAt(null); setLook(p); setGoal({ x: p.x, z: p.z, name: p.title }); map.current?.fly(p.x, p.z, Math.max(CLOSE, map.current.now.zoom)); };
   const home = () => map.current?.home(), choose = (m: Mark) => { setAt(m); setLook(null); setGoal({ x: m.x, z: m.z, name: m.title }); map.current?.fly(m.x, m.z, Math.max(CLOSE, map.current.now.zoom)); };
 
   useEffect(() => {
     const el = box.current!, input = hears.current = new MapInput(el, {
       close: onClose, turn: () => onTurn?.(), tap: (px, py) => { const m = map.current; if (m && aim.current) aim.current(...toWorld(m.now, m.size, px, py)); else { setAt(null); setLook(null); } }, home: () => map.current?.home(), route: () => leading.current(), filter: flip,
       pick: () => {
-        const m = map.current, near = m && picks.current.map(({ mark: p }) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
+        const m = map.current, near = m && picks.current.filter((_, i) => (places.current?.children[i] as HTMLElement | undefined)?.dataset.room !== '0').map(({ mark: p }) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
         if (m && aim.current && !near) aim.current(m.now.x, m.now.z); else if (m && !(near && again.current(near))) { setAt(near ?? null); setLook(null); if (near) setGoal({ x: near.x, z: near.z, name: near.title }); }
       },
     });
@@ -122,12 +123,19 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     const titles = tags.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; }), who = rivals.map((r, i) => ({ x: r.x, z: r.z, wide: (faces[i].lastElementChild as HTMLElement).offsetWidth }));
     /** the name of a place moves out of the way when somebody stands right where it is */
     const isUp = (p: Mark, zoom: number) => Math.abs(here.x - p.x) * zoom < 78 && (here.z - p.z) * zoom > 12 && (here.z - p.z) * zoom < 64;
-    const lay = (zoom: number): Spot[] => spread(who, [{ ...here, left: 16, right: 16, up: 16, down: 16 }, ...signs.flatMap(({ mark: p }, i) => {
-      const { w, h } = titles[i], up = isUp(p, zoom);
-      return [{ x: p.x, z: p.z, left: 21, right: 21, up: 21, down: 21 }, { x: p.x, z: p.z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }];
-    })], zoom);
+    /** What is open comes first, and then as the filter lists it. */
+    const order = signs.map((s, i) => ({ i, rank: LAYERS.indexOf(s.mark.layer) + (s.lock === undefined ? 0 : 100) })).sort((a, b) => a.rank - b.rank).map((o) => o.i), stars = [...news.current?.children ?? []] as HTMLElement[], calls = stars.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; });
+    /** Where everything goes at this zoom: the signs, then what is new, then the faces, each around what is there already. */
+    const lay = (zoom: number) => {
+      const tags = order.map((i) => ({ x: signs[i].mark.x, z: signs[i].mark.z, ...titles[i], up: isUp(signs[i].mark, zoom) })), fits = room(tags, zoom), blocks = [{ ...here, left: 16, right: 16, up: 16, down: 16 }];
+      const block = ({ x, z, w, h, up }: { x: number; z: number; w: number; h: number; up?: boolean }, fit: number) => { if (fit) blocks.push({ x, z, left: 21, right: 21, up: 21, down: 21 }); if (fit === 2) blocks.push({ x, z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }); };
+      tags.forEach((g, k) => block(g, fits[k]));
+      const all = stars.length ? heaps(NEW_PLACES, zoom) : [], spots = spread(all.map(([k]) => ({ x: NEW_PLACES[k].x, z: NEW_PLACES[k].z, wide: 0 })), blocks, zoom), extra = all.map(([k, ...more], n) => ({ x: NEW_PLACES[k].x, z: NEW_PLACES[k].z, dx: spots[n].dx, dy: spots[n].dy, ...(more.length ? { w: 0, h: 0 } : calls[k]) })), own = room([...tags, ...extra], zoom).slice(tags.length);
+      extra.forEach((g, n) => block({ ...g, x: g.x + g.dx / zoom, z: g.z + g.dy / zoom }, own[n]));
+      return { fits, all, extra, own, blocks, faces: spread(who, blocks, zoom) };
+    };
     m.rails = signs.some(({ mark }) => mark.layer === 'stations') ? () => world.time : null;
-    m.dress(signs.map(({ mark: { x, z, title }, lock }) => ({ x, z, title, lock })), named, (zoom) => blocksOf(who, lay(zoom), zoom));
+    m.dress(signs.map(({ mark: { title }, lock }) => ({ title, lock })), named, (zoom) => { const { blocks, faces } = lay(zoom); return [...blocks, ...blocksOf(who, faces, zoom)]; });
     let laid = 0, /** the view for which everything has its place */ base = m.now, large = m.size, stood = { x: NaN, z: NaN };
     m.onMove = () => {
       // Whoever only moves the map moves one thing: all signs lie on it, each at its place. Only another zoom gives every one of them a new place, or a way so long that the pixels get rough.
@@ -144,7 +152,13 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...lamps, ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (feast.current && fest) put(feast.current, fest.x, fest.z);
       broken.current?.toggleAttribute('data-far', m.now.zoom < 0.55);
-      if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
+      if (laid !== m.now.zoom) {
+        const now = lay(laid = m.now.zoom), shift = (e: HTMLElement, dx: number, dy: number) => { e.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; };
+        now.faces.forEach(({ dx, dy, side }, i) => { shift(faces[i], dx, dy); faces[i].dataset.side = side ?? 'none'; });
+        now.fits.forEach((fit, k) => { tags[order[k]].dataset.room = String(fit); });
+        piles.current = now.all; for (const e of stars) e.dataset.room = '0';
+        now.all.forEach(({ length: n, 0: k }, i) => { const e = stars[k], icon = e.firstElementChild as HTMLElement; e.dataset.room = String(now.own[i]); shift(e, now.extra[i].dx, now.extra[i].dy); if (n > 1) { icon.dataset.many = String(n); e.setAttribute('aria-label', t('{n} Neuheiten hier', { n })); } else { delete icon.dataset.many; e.removeAttribute('aria-label'); } });
+      }
       rivals.forEach((r, i) => put(faces[i], r.x, r.z));
       const long = roundLength(m.now.zoom, 150), bar = scale.current!;
       bar.style.width = `${long * m.now.zoom}px`; bar.textContent = `${long} m`;
@@ -152,7 +166,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     // before the first size is known nothing has a place
     if (m.size.w > 1) m.onMove();
     return () => { m.onMove = () => undefined; };
-  }, [atlas, world, signs, named, rivals, calm, told, mends, lamps, lit, fest, fresh]);
+  }, [atlas, world, signs, named, rivals, calm, told, mends, lamps, lit, fest, fresh, t]);
   useLayoutEffect(() => { leads.current = way ? null : navi; map.current?.lead(way ?? navi?.route ?? null, way ? 0 : navi?.at); }, [way, navi, on, atlas, calm]);
   useLayoutEffect(() => {
     lives.current = live; if (hears.current) hears.current.live = live; map.current?.look(!live); over.current!.style.opacity = '';
@@ -179,14 +193,14 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
           ))}
         </div>
         {!!told.length && !fare && <div ref={broken} className="map-places map-life" data-testid="map-life">
-          {told.map((d) => { const district = DISTRICTS.find((e) => e.id === d.id)!, { name, heart } = district, { round, n, of } = tally(district, d.lit); return <button key={d.id} type="button" className="map-part" data-stage={d.stage} style={{ '--share': `${(n / of) * 100}%` } as CSSProperties} aria-pressed={part === d.id} onClick={() => { setAt(null); setLook(null); setGoal(null); setPart(d.id); map.current?.fly(heart.x, heart.z, Math.max(1, map.current.now.zoom)); }}><b className="tabular-nums">{n}/{of}</b><span>{t(name)}{round > 1 && ` · ${t('Runde {n}', { n: round })}`}</span></button>; })}
+          {told.map((d) => { const district = DISTRICTS.find((e) => e.id === d.id)!, { name, heart } = district, { round, n, of } = tally(district, d.lit); return <button key={d.id} type="button" className="map-part" data-stage={d.stage} style={{ '--share': `${(n / of) * 100}%` } as CSSProperties} aria-pressed={part === d.id} onClick={() => { setAt(null); setLook(null); setGoal(null); setPile(null); setPart(d.id); map.current?.fly(heart.x, heart.z, Math.max(1, map.current.now.zoom)); }}><b className="tabular-nums">{n}/{of}</b><span>{t(name)}{round > 1 && ` · ${t('Runde {n}', { n: round })}`}</span></button>; })}
           {lamps.map((s) => <i key={`an-${s.id}`} className="map-lit" data-lit={s.id} aria-hidden="true" />)}
           {mends.map((s) => <button key={s.id} type="button" className="map-mend" data-mend={s.id} aria-label={t(s.title)} title={t(s.title)} onClick={() => { setPart(null); point(s.x, s.z, s.title); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.500a5 5 0 0 1-6.700 5.900L7 19.700A2 2 0 1 1 4.300 17l7.300-7.300A5 5 0 0 1 17.500 3L14.600 6l.5 2.900 2.900.5z" /></svg></button>)}
         </div>}
         {fest && !fare && <div className="map-places"><button ref={feast} type="button" className="map-fest" data-testid="map-fest" aria-label={t(fest.name)} title={t(fest.name)} onClick={() => { setPart(null); point(fest.x, fest.z, fest.name); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={fest.icon} /></svg></button></div>}
         {fresh && <div ref={news} className="map-places">
-          {NEW_PLACES.map((p) => (
-            <button key={p.id} type="button" className="map-place" data-new={p.id} aria-pressed={look === p} onClick={() => { setAt(null); setLook(p); setGoal({ x: p.x, z: p.z, name: p.title }); map.current?.fly(p.x, p.z, Math.max(CLOSE, map.current.now.zoom)); }}>
+          {NEW_PLACES.map((p, i) => (
+            <button key={p.id} type="button" className="map-place" data-new={p.id} aria-pressed={look === p} onClick={() => { const all = piles.current.find(([k]) => k === i); if (all && all.length > 1) { setAt(null); setLook(null); setGoal(null); setPart(null); setPile(all); } else visit(p); }}>
               <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.600 7 .8-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.8z" /></svg></i><span>{t('NEU')}: {t(p.title)}</span>
             </button>
           ))}
@@ -211,6 +225,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       </section>}
 
       {about && !at && !look && !goal && !fare && <section className="map-card" data-testid="map-part" aria-live="polite"><div><h3 className="title">{t(DISTRICTS.find((d) => d.id === part)!.name)}</h3><LifeStage d={about} /><LifeBars d={about} /></div></section>}
+      {pile && !at && !look && !goal && !fare && <section className="map-card" data-testid="map-pile" aria-live="polite"><div><h3 className="title">{t('{n} Neuheiten hier', { n: pile.length })}</h3><ul className="map-pile">{pile.map((k) => <li key={NEW_PLACES[k].id}><button type="button" onClick={() => visit(NEW_PLACES[k])}>{t(NEW_PLACES[k].title)}</button></li>)}</ul></div></section>}
       {look && onVisit && !fare && <section className="map-card" data-testid="map-news" aria-live="polite">
         <div><h3 className="title">{t(look.title)}</h3><p>{t(look.text)}</p><p>{t('Dort mit B bewerten oder eine Idee hinterlassen.')}</p>{start}<button type="button" className="btn mt-3" onClick={() => onVisit(look)}>{t('Hinspringen')}</button></div>
       </section>}

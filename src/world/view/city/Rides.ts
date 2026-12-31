@@ -1,6 +1,7 @@
-import { type BufferGeometry, Group, Mesh, type ShaderMaterial, SRGBColorSpace, TextureLoader } from 'three';
+import { type BufferGeometry, Group, Mesh, type ShaderMaterial, SRGBColorSpace } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
+import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { NEON } from '../../city/format';
 import { toStill } from '../../city/places';
@@ -66,7 +67,7 @@ export class Rides implements Layer {
     this.quality(s); void this.dressUp(s).catch((e: unknown) => console.warn('Ohne Modelle keine Straßenbahn und keine Boote', e));
   }
   private async dressUp(s: Shared) {
-    const { d, root } = this, [list, body] = await Promise.all([rides(), new TextureLoader().loadAsync(assetUrl('assets/cars/rides.webp'))]);
+    const { d, root } = this, [list, body] = await Promise.all([rides(), readSheet(assetUrl('assets/cars/rides.webp'))]);
     if (this.gone) { body.dispose(); for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
     d.add(body); body.colorSpace = SRGBColorSpace; body.anisotropy = Math.min(4, s.q.anisotropy); await s.gr.upload([body]); if (this.gone) { for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
     this.paint.uniforms.uBody.value = body; this.helms.dress(body); for (const { kind, near } of list) this.shapes[kind] = near;

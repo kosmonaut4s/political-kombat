@@ -3,7 +3,7 @@ import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { COLUMN } from '../../city/places';
 import { BEAMS, HIGH, STUFF, WALL } from './LandmarksColumn';
-import { columnArt, CROWN, FRIEZE, GLASS } from './LandmarksColumnArt';
+import { type ColumnArt, CROWN, FRIEZE, GLASS } from './LandmarksColumnArt';
 import { LOOK } from './LandmarksShape';
 import { type Frame, type Shared, uStill } from './shared';
 
@@ -58,8 +58,8 @@ vec2 dig( sampler2D t, vec2 at, vec3 v, vec2 size, float deep ) {
 #endif`;
 
 /** The material of the model. */
-export function columnLook(d: Disposer, s: Shared, worn: CanvasTexture, show: ColumnShow): MeshStandardMaterial {
-  const mat = d.add(new MeshStandardMaterial()), art = columnArt(d, s.q.id !== 'LOW', s.q.anisotropy);
+export function columnLook(d: Disposer, art: ColumnArt, worn: CanvasTexture, show: ColumnShow): MeshStandardMaterial {
+  const mat = d.add(new MeshStandardMaterial());
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, art, show.uniforms, { tWorn: { value: worn } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook; flat varying int vKind; varying vec3 vLit, vAt, vOut; varying vec2 vM;')

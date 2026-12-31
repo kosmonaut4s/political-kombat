@@ -1,5 +1,6 @@
 import { life, woken } from './LifeField';
-import { type BufferGeometry, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type PerspectiveCamera, type ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
+import { type BufferGeometry, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type PerspectiveCamera, type ShaderMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
@@ -102,7 +103,7 @@ export class Cars implements Layer {
   }
   /** The models take the place of the plain bodies as soon as they are there. */
   private async dressUp(s: Shared) {
-    const { d, root } = this, [list, body] = await Promise.all([models(), new TextureLoader().loadAsync(assetUrl('assets/cars/cars.webp'))]);
+    const { d, root } = this, [list, body] = await Promise.all([models(), readSheet(assetUrl('assets/cars/cars.webp'))]);
     if (this.gone) { body.dispose(); for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
     d.add(body); body.colorSpace = SRGBColorSpace; body.anisotropy = Math.min(4, s.q.anisotropy); await s.gr.upload([body]); if (this.gone) return;
     this.paint.uniforms.uBody.value = this.plates.uniforms.uBody.value = body; this.cabins.dress(body);

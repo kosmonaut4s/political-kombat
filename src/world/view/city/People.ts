@@ -85,7 +85,7 @@ export class People implements Layer {
   private readonly two = new Float32Array(6); private readonly spot = new Float32Array(HELD);
   private readonly ahead = new Vector3(); private readonly over = new Vector3();
   private readonly off: Object3D[] = [];
-  private lens: PerspectiveCamera | null = null;
+  private lens: PerspectiveCamera | null = null; /** milliseconds of a picture that go into movements which are still being made */ private spare = SPARE;
   /** the light on them: that of the city, or of the place below it where they are */
   private readonly light: Lit; private readonly room = new DataTexture(new Uint8Array(4).fill(255), 1, 1);
 
@@ -108,12 +108,16 @@ export class People implements Layer {
   remove(key: string) { this.crowd.remove(key); }
   hidden() { return this.off; }
 
+  /** Nobody looks yet: they come at once, and more of the time goes into their movements. */
+  hasten(lens: PerspectiveCamera) { this.lens ??= lens; if (this.figures.length < this.level.kinds) { this.spare = SPARE * 3; void this.load(); } }
+  /** Whether somebody is still on the way. */
+  get waits(): boolean { return this.busy; }
   /** One after the other, so that nobody who walks has to wait for them. */
   private async load() {
     if (this.busy) return;
     this.busy = true;
     for (let i = 0; i < this.level.kinds && !this.gone; i++) if (this.figures[i] === undefined) this.figures[i] = await this.fetch(i).catch((e: unknown) => { console.warn(`Passant ${CAST[i].id} fehlt`, e); return null; });
-    this.busy = false;
+    this.busy = false; this.spare = SPARE;
   }
   private async fetch(i: number): Promise<Figure | null> {
     const { d, s, root } = this, { id, sex } = CAST[i], { scene } = await new GLTFLoader().loadAsync(assetUrl(`assets/people/${id}.glb`)), part = (name: string) => { const m = scene.getObjectByName(name) as SkinnedMesh | undefined; if (!m) throw new Error(`${id}: ${name} fehlt`); return m; };
@@ -153,7 +157,7 @@ export class People implements Layer {
   private say(): Saying { const s = this.d.add(new Saying()); s.sprite.frustumCulled = false; this.root.add(s.sprite); this.off.push(s.sprite); return s; }
   private work() {
     const { job } = this; if (!job) return;
-    try { const until = performance.now() + SPARE; let r = job.work.next(); while (!r.done && performance.now() < until) r = job.work.next(); if (r.done) { this.job = null; job.done(r.value); } } catch (e) { this.job = null; job.fail(e); }
+    try { const until = performance.now() + this.spare; let r = job.work.next(); while (!r.done && performance.now() < until) r = job.work.next(); if (r.done) { this.job = null; job.done(r.value); } } catch (e) { this.job = null; job.fail(e); }
   }
 
   /** A number beside the table for what somebody does now and did before; `now` and `was` say how much each of them counts. */

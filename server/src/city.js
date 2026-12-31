@@ -33,7 +33,7 @@ export class City {
     this.kerb = new Map(); // kind and home -> { home: [kind, x, z], at: [x, y, z, turn] | null, by: playerId | null }
     this.mates = new Map(); // playerId -> { by: playerId of the driver, ride: the car it was, seat: which of its seats }
     this.eggs = new Map(); // id -> { at: when it began, n: how often it has }
-    this.fest = null; // the last show somebody has joined in: { n, hits: playerId -> when they last touched it, sum, won: after how many milliseconds it was full }
+    this.fest = null; // the last show somebody has joined in: { n, hits: playerId -> when they last touched it, sum, won: after how many milliseconds it was full, files: those that somebody has caught, file: the last of them }
     this.hulls = new Map(); // kind and number -> { home: [kind, number], at: [x, y, z, turn] | null, by, since }; for a tram the turn is the second of the city in which it was left
   }
 
@@ -127,19 +127,22 @@ export class City {
   /** What it is doing just now, or null. It says nothing about who has set it off. */
   show(id, now = Date.now()) { const e = this.eggs.get(id); return e && now - e.at < EGGS[id][3] * 1000 - EGG_SOON ? { t: 'egg', id, ago: Math.max(0, now - e.at), n: e.n } : null; }
 
-  /** Somebody has touched the piggy bank that runs over a square. False when it does not count: not there, too soon again, over, or full already. */
-  touch(playerId, n, now = Date.now()) {
+  /** Somebody has touched the piggy bank that runs over a square, or caught the file with the number `file`. False when it does not count: not there, too soon again, over, full already, or somebody else has that file. */
+  touch(playerId, n, now = Date.now(), file = undefined) {
     const at = this.all.get(playerId)?.at, on = festOn(now);
     if (!at || on?.n !== n || now > on.began + FEST.lasts * 1000 || Math.hypot(at[0] - on.x, at[2] - on.z) > on.r + FEST.beside) return false;
-    if (this.fest?.n !== n) this.fest = { n, hits: new Map(), sum: 0, won: null };
+    if (this.fest?.n !== n) this.fest = { n, hits: new Map(), sum: 0, won: null, files: new Set(), file: undefined };
     const { fest } = this; if (fest.won !== null || now - (fest.hits.get(playerId) ?? -Infinity) < FEST.gap * 1000) return false;
-    fest.hits.set(playerId, now); fest.sum++; if (fest.sum >= FEST.goal(fest.hits.size)) fest.won = now - on.began;
+    // each file is there once, and only for a while; two seconds are for the way over the net
+    const files = FEST.files(n); if (files !== (file !== undefined)) return false;
+    if (files) { const age = (now - on.began) / 1000 - file * FEST.sheet.every; if (fest.files.has(file) || age < -2 || age > FEST.sheet.stays + 2) return false; fest.files.add(file); }
+    fest.file = file; fest.hits.set(playerId, now); fest.sum++; if (fest.sum >= FEST.goal(fest.hits.size)) fest.won = now - on.began;
     return true;
   }
-  /** How it stands, or null when nobody has touched the one that is on. `by`: who has just done so. */
+  /** How it stands, or null when nobody has touched the one that is on. `by`: who has just done so, and `file` what they have caught; without them `gone`: all files that somebody has. */
   hunted(by, now = Date.now()) {
     const { fest } = this; if (!fest || festOn(now)?.n !== fest.n) return null;
-    return { t: 'fest', n: fest.n, sum: fest.sum, goal: FEST.goal(fest.hits.size), ...(by && { by: this.all.get(by)?.id }), ...(fest.won !== null && { won: fest.won / 1000 }) };
+    return { t: 'fest', n: fest.n, sum: fest.sum, goal: FEST.goal(fest.hits.size), ...(by ? { by: this.all.get(by)?.id, ...(fest.file !== undefined && { file: fest.file }) } : fest.files.size && { gone: [...fest.files] }), ...(fest.won !== null && { won: fest.won / 1000 }) };
   }
 
   /** Whether somebody (an entry of `all`) has hidden somebody else; that needs a profile on both sides. */
