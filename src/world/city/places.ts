@@ -1,7 +1,8 @@
 import { ROUND_ONES, SITE, SITES } from './life';
 import { EGGS } from '../guide/eggs';
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
-import { CHUNK, chunkOf, type Solid, type Thing } from '../core/chunk';
+import { CHUNK, chunkOf, type Hole, type Solid, type Thing } from '../core/chunk';
+import { doorsIn } from '../under/doors';
 import { ARENA_BLOCKS } from './arenaPlan';
 import { ARENAS } from './arenas';
 import { DECK, ON_DECK, OUTLINE, type Roof, ROOFS } from './roofs';
@@ -175,14 +176,16 @@ function roofSolids(r: Roof): Solid[] {
   const y = r.y + DECK.high;
   return [shape(r, OUTLINE, r.y - 0.5, y), ...OUTLINE.map(([u, v], i) => { const [a, b] = OUTLINE[(i + 1) % OUTLINE.length], k = 1 - 0.12 / Math.hypot((u + a) / 2, (v + b) / 2); return shape(r, [[u, v], [a, b], [a * k, b * k], [u * k, v * k]], r.y - 0.5, y + DECK.rail); }), ...Object.values(ON_DECK).map(([u, v, w, d, h]) => box(r, w, d, u, v, r.y - 0.5, y + h))];
 }
-export function placesIn(cx: number, cz: number, high: (x: number, z: number) => number = () => Y): { solids: Solid[]; things: Thing[]; low: number[] } {
+export function placesIn(cx: number, cz: number, high: (x: number, z: number) => number = () => Y): { solids: Solid[]; things: Thing[]; low: number[]; holes: Hole[] } {
   const x0 = cx * CHUNK, z0 = cz * CHUNK, touches = (s: Solid) => s.ring.some((v, i) => i % 2 === 0 && chunkOf(v) === cx && chunkOf(s.ring[i + 1]) === cz);
   // a stall at the edge is in both pieces
   const near = STALLS.filter((s) => Math.abs(s.x - x0 - CHUNK / 2) < CHUNK / 2 + 5 && Math.abs(s.z - z0 - CHUNK / 2) < CHUNK / 2 + 5);
   const rings = ARENAS.filter((a) => Math.abs(a.x - x0 - CHUNK / 2) < CHUNK / 2 + 10 && Math.abs(a.z - z0 - CHUNK / 2) < CHUNK / 2 + 10).flatMap((a) => { const y = high(a.x, a.z); return ARENA_BLOCKS[a.id].map(([u, v, w, d, h]) => box({ x: a.x, z: a.z, turn: a.yaw }, w, d, u, v, y - 2, y + h)); });
   const roofs = ROOFS.filter((r) => Math.abs(r.x - x0 - CHUNK / 2) < CHUNK / 2 + 10 && Math.abs(r.z - z0 - CHUNK / 2) < CHUNK / 2 + 10).flatMap(roofSolids);
+  const doors = doorsIn(x0, z0, CHUNK);
   return {
-    solids: [...SOLIDS, ...rings, ...roofs, ...near.flatMap((s) => stallSolids(s, high(s.x, s.z)))].filter(touches).map((s) => ({ ...s, ring: s.ring.map((v, i) => v - (i % 2 ? z0 : x0)) })),
+    holes: doors.map((d) => d.hole),
+    solids: [...SOLIDS, ...rings, ...roofs, ...doors.flatMap((d) => d.solids), ...near.flatMap((s) => stallSolids(s, high(s.x, s.z)))].filter(touches).map((s) => ({ ...s, ring: s.ring.map((v, i) => v - (i % 2 ? z0 : x0)) })),
     low: near.flatMap((s) => [STALL_PLAN.bar, STALL_PLAN.board].map(([, , a, b]) => shape(s, [[a, b]], 0, 0).ring)).filter(([x, z]) => chunkOf(x) === cx && chunkOf(z) === cz).flatMap(([x, z]) => [x - x0, z - z0]),
     things: BOARDS.filter((b) => chunkOf(b.x) === cx && chunkOf(b.z) === cz).map(({ id, x, z, title, text }) => ({ id: `berlin-${id}`, x, y: Y, z, title, text })),
   };

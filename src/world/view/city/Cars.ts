@@ -88,7 +88,7 @@ export class Cars implements Layer {
   private readonly spot: [number, number] = [0, 0]; private readonly one = new Float32Array(EACH); private readonly ahead = new Vector3();
   private most = 0; private reach = 0; private close = 0; private gone = false;
 
-  constructor(s: Shared, city: CityData) {
+  constructor(private readonly s: Shared, city: CityData) {
     const { d, root } = this; this.relief = d.add(new Relief());
     this.paint = d.add(paintLook(s, writing(d))); this.cabins = new Cabins(s, d); root.add(this.cabins.root);
     for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA + CABS, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
@@ -193,12 +193,13 @@ export class Cars implements Layer {
       if (!there || d > reach * reach || !this.here.has(number(chunkOf(spot[0]), chunkOf(spot[1])))) { shown[c] = 0; continue; }
       far[c] = d; let i = n++; for (; i && far[order[i - 1]] > d; i--) order[i] = order[i - 1]; order[i] = c;
     }
-    lens.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
+    // in the mirror of a car one sees those behind it too
+    const behind = this.s.rear?.on; lens.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
     for (let i = 0; i < n; i++) {
       const c = order[i]; traffic.spot(c, spot); const want = i < this.most && !ends && woken(life.at(spot[0], spot[1], 'bahn'), (c * 0.618) % 1) > 0.5 ? 1 : 0; shown[c] += Math.max(-step / FADE, Math.min(step / FADE, want - shown[c]));
       if (shown[c] <= 0) continue;
       traffic.spot(c, spot); const front = (spot[0] - eye.x) * fx + (spot[1] - eye.z) * fz, side = Math.abs((spot[0] - eye.x) * fz - (spot[1] - eye.z) * fx);
-      if (front < -16 || side > Math.max(0, front) * wide + 16) continue;
+      if (!behind && (front < -16 || side > Math.max(0, front) * wide + 16)) continue;
       traffic.pose(c, this.relief.at, step, pose);
       const kind = traffic.kind[c], m = MODELS[kind], s = Math.sin(pose.yaw), k = Math.cos(pose.yaw), ex = eye.x - pose.x, ez = eye.z - pose.z, half = kind === KIND.bus ? 1.37 : 1.1, away = Math.sqrt(far[c]);
       // how close the eye is to the body: nobody looks into a car from inside
@@ -211,5 +212,6 @@ export class Cars implements Layer {
     }
     for (const f of fleets) f.send(lens);
   }
+  behind() { return [this.cabins.root]; }
   dispose() { this.gone = true; this.search = this.filling = null; this.root.removeFromParent(); this.d.dispose(); }
 }

@@ -18,7 +18,8 @@ const RIDDEN = KERB_RIDES, homeOf = (kind: Ride, x: number, z: number) => `${kin
 interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: KerbRide }
 
 /** What the instruments of something ridden show, see the shader: 2 when it stands, 3 at its very fastest. */
-const gauge = (b: Bearing) => 2 + Math.min(1, Math.abs(b.speed) / DRIVES[b.kind].turbo);
+/** What the shader is told of one that is ridden: tens say how far the brake levers are pulled, in twenty steps, the rest is 2 and how fast it goes. */
+export const gauge = (b: Pick<Bearing, 'kind' | 'speed' | 'brake'>) => 10 * Math.round(b.brake * 20) + 2 + Math.min(1, Math.abs(b.speed) / DRIVES[b.kind].turbo);
 
 const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
 
@@ -159,7 +160,7 @@ export class Props implements Layer {
     const { own, last } = this;
     own.lens = lens; own.uAt.value.x = x; own.uAt.value.y = z;
     if (!(Math.hypot(x - last.x, z - last.z) < STEP)) { last.x = x; last.z = z; const all = this.lists; for (const n of this.near) n.pick(all, x, z); }
-    const look = lookOf(lens, x, z);
+    const look = lookOf(lens, x, z); if (this.s.rear?.on) look.cos = -2;
     for (const n of this.near) n.show(look);
   }
   hidden() { return this.unseen; }

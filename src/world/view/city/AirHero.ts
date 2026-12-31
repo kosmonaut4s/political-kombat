@@ -51,6 +51,9 @@ export class AirHero {
     m.needsUpdate = true;
   }
 
+  /** For whoever is below the city: a little of the colour of the place from both sides, and plain light over the shoulder. */
+  under(glow: Color, dt: number) { const { uKey: { value: keys } } = this.uniforms, k = 1 - Math.exp(-dt * 3.5); keys.forEach((key, i) => key.lerp(this.want.copy(glow).multiplyScalar(i < 2 ? 0.3 : 0.08).add(this.night.setScalar(i < 2 ? 0.08 : 0.16)), k)); }
+
   update({ x, z, dt, lens }: Frame, calm: number) {
     const { uKey: { value: keys } } = this.uniforms, { g, want } = this, e = lens.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1, rx = e[0] / l, rz = e[2] / l;
     for (const [i, key] of keys.entries()) {

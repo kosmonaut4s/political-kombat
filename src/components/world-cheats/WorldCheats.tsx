@@ -18,6 +18,8 @@ import { BOARDS } from '@/world/city/places';
 import { FEST_TEXTS, type Kind } from '@/world/guide/fests';
 
 const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter'], ['job', 'Auftraggeber']] as const;
+/** How far one is in the city, as a preview. */
+const REACH = [[null, 'Echt'], [0, '0 %'], [10, '10 %'], [25, '25 %'], [55, '55 %'], [100, '100 %']] as const;
 const TEMPO = [[1, '1×'], [3, '3×'], [10, '10×']] as const;
 export const WORLD_TABS = [['world', 'Welt'], ['places', 'Orte'], ['people', 'Gegner'], ['mail', 'Postfach']] as const;
 const hidden = (p: NewPlace) => p.id.startsWith('geheim-');
@@ -35,7 +37,7 @@ interface Props {
 }
 /** The sections of the open world in the admin panel. What is not given is not offered. */
 export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit, onLife, onRepair, onFest }: Props) {
-  const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
+  const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, reach, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   if (tab === 'mail') return onVisit ? <IdeaBox onVisit={onVisit} /> : null;
   if (tab === 'people') return <>
     {onCall && <><h3 className="label">{t('Gegner herbeirufen')}</h3><div className="seg">{ROSTER.map((c) => <button key={c.id} type="button" data-call={c.id} onClick={() => onCall(c.id)}>{hudName(c, fictional)}</button>)}{onClear && <button type="button" onClick={onClear}>{t('Gegner wegschicken')}</button>}</div></>}
@@ -64,6 +66,8 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
     <CreditBox />
     {onLife && onRepair && <LifeBox onFilm={onLife} onRepair={onRepair} />}
     {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg">{(['pig', 'files'] as const).map((k) => <button key={k} type="button" data-testid={`fest-${k}`} onClick={() => onFest(k)}>{t(FEST_TEXTS[k].start)}</button>)}</div></>}
+    <h3 className="label">{t('Stadtfortschritt')}<span className="text-mute"> · {t('Vorschau, Dein Spielstand bleibt.')}</span></h3>
+    <div className="seg" data-testid="reach-preview">{REACH.map(([n, name]) => <button key={name} type="button" aria-pressed={reach === n} onClick={() => set({ reach: n })}>{t(name)}</button>)}</div>
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
     {/* Berlin opens with the end of the story. Whoever sets it back also gets the film of the arrival again, so that the whole way into the city can be tried once more. */}
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>

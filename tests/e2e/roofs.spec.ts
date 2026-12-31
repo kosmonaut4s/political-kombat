@@ -7,6 +7,8 @@ const me = (page: Page) => page.evaluate(() => { const { x, y, z, grounded } = (
 
 test('a lift takes the player up to the party on a roof, where people dance, and down again', async ({ page }) => {
   test.setTimeout(120_000 * SLOW);
+  // whoever has been up there keeps it: for all others it opens later
+  await page.addInitScript(() => localStorage.setItem('political-kombat/guide/1', '{"seen":["dach-planwirtschaft"]}'));
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page);
   await page.evaluate(({ x, z, turn }) => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(x, z, turn + Math.PI), FOOT);
   // the first picture there: without a graphics card it takes more than half a minute, and until then the offer of the last place stands

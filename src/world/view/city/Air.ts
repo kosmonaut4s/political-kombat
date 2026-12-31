@@ -1,4 +1,4 @@
-import { Group, type Object3D } from 'three';
+import { type Color, Group, type Object3D } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import type { Chunk } from '../../core/chunk';
 import { AirDust } from './AirDust';
@@ -21,6 +21,7 @@ export class Air implements Layer {
   }
   /** Gives a figure the light of the street it stands in. */
   light(figure: Object3D) { this.hero.light(figure); }
+  under(glow: Color, dt: number) { this.hero.under(glow, dt); }
 
   add(c: Chunk, key: string) { if (!c.city) return; this.mist.add(c, key); this.shafts.add(c, key); }
   remove(key: string) { this.mist.remove(key); this.shafts.remove(key); }

@@ -7,7 +7,7 @@ export type CityId =
   | 'wind' | 'draught' | 'rain' | 'leaves' | 'roof' | 'traffic' | 'crowd' | 'water' | 'crickets' | 'neon' | 'vent' | 'stall' | 'rotor'
   | 'moto' | 'bike' | 'scooter' | 'tyres' | 'taxi' | 'rails' | 'boat' | 'patrol' | 'start' | 'brake'
   | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle'
-  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank';
+  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal';
 
 interface Recipe {
   /** of a loop without the overlap for its seam */
@@ -410,6 +410,57 @@ export const CITY: Record<CityId, Recipe> = {
       const at = variant === 2 ? 0.7 : 0.03;
       b.metal({ f, ratios: [1, 1.52, 2.27, 2.94, 4.1], at, dur: 2.4, gain: 0.36, attack: 0.002, wet: 0.7 });
       b.tone({ at, f: sweep(110, 48, 0.12), dur: 0.5, gain: 0.4, attack: 0.003, wet: 0.5 }); b.noise({ colour: 'pink', at, dur: 0.2, gain: 0.5, bp: 620, q: 0.8, attack: 0.002, wet: 0.6 });
+    },
+  },
+  // ------------------------------------------------ below the city
+  // a large room that is never quite still: air in long shafts, and the lamps
+  hall: {
+    seconds: 7.7, variants: 1, level: 0.022, rate: 16000, loop: true, build(b, dur) {
+      bed(b, dur, { colour: 'brown', gain: 0.6, low: 70, high: 150, q: 0.6, step: 1.9 });
+      bed(b, dur, { colour: 'pink', gain: 0.16, low: 380, high: 700, q: 0.8, step: 1.4 });
+      hum(b, dur, [[50, 0.16], [100, 0.12], [150, 0.03]]);
+    },
+  },
+  // steel wheels on steel rails between walls, and the joints of the rails below both bogies
+  metro: {
+    seconds: 4.2, variants: 1, level: 0.085, rate: 16000, loop: true, build(b, dur) {
+      b.noise({ colour: 'brown', dur, gain: 0.75, shape: 'hold', attack: 0.01, lp: 210 });
+      bed(b, dur, { colour: 'pink', gain: 0.34, low: 300, high: 620, q: 1, step: 0.5 });
+      bed(b, dur, { colour: 'pink', gain: 0.1, low: 1500, high: 2600, q: 0.7, step: 0.35 });
+      for (let i = 0; i < 6; i++) for (const more of [0, 0.115]) { const at = 0.2 + i * 0.7 + more; b.noise({ at, dur: 0.1, gain: 0.42, bp: 280, q: 1.2, attack: 0.004 }); b.tone({ at, f: sweep(98, 54, 0.06), dur: 0.14, gain: 0.42, attack: 0.004 }); }
+    },
+  },
+  // the motors: they sing higher the faster it goes
+  whine: {
+    seconds: 3.1, variants: 1, level: 0.05, rate: 22050, loop: true, build(b, dur) {
+      hum(b, dur, [[220, 0.22], [440, 0.16], [661, 0.09], [1323, 0.035]], { type: 'triangle' }); hum(b, dur, [[223, 0.12], [446, 0.07]]);
+      bed(b, dur, { colour: 'pink', gain: 0.05, low: 1200, high: 1900, q: 2, step: 0.4 });
+    },
+  },
+  // air, two leaves that roll, and where they meet or stop
+  doors: {
+    seconds: 1.9, variants: 2, level: 0.3, rate: 22050, room: 'hall', build(b, _, variant) {
+      const f = variant ? 0.94 : 1.04; b.noise({ dur: 0.34, gain: 0.34, shape: 'swell', attack: 0.03, hp: 1800, lp: 6500 * f, wet: 0.15 }); b.noise({ colour: 'pink', at: 0.12, dur: 1, gain: 0.3, shape: 'hold', attack: 0.08, bp: [[0, 340 * f], [0.5, 520 * f], [1, 300 * f]], q: 1.3, wet: 0.2 });
+      for (const at of [1.08, 1.13]) { b.noise({ at, dur: 0.09, gain: 0.5, bp: 420 * f, q: 0.9, attack: 0.002, wet: 0.35 }); b.tone({ at, f: sweep(140 * f, 70, 0.05), dur: 0.16, gain: 0.4, attack: 0.002, wet: 0.3 }); }
+    },
+  },
+  // before they shut: a motif of our own, three times
+  warn: {
+    seconds: 2.3, variants: 1, level: 0.26, rate: 22050, room: 'hall', build(b) {
+      for (let i = 0; i < 3; i++) for (const [k, hz] of [[0, 1174.66], [1, 880], [2, 987.77]] as const) b.tone({ type: 'triangle', at: 0.02 + i * 0.6 + k * 0.13, f: hz, dur: 0.16, gain: 0.42, shape: 'hold', attack: 0.006, release: 0.05, lp: 4200, wet: 0.18 });
+    },
+  },
+  // short and long, for whoever stands on the rails
+  horn: {
+    seconds: 1.9, variants: 1, level: 0.42, rate: 22050, room: 'hall', build(b) {
+      for (const [at, dur] of [[0.01, 0.2], [0.32, 0.95]] as const) for (const [hz, gain] of [[311.13, 0.4], [370, 0.36], [466.16, 0.22]] as const) b.tone({ type: 'sawtooth', at, f: [[0, hz * 0.97], [0.05, hz]], dur, gain, shape: 'hold', attack: 0.02, release: 0.09, lp: 1900, wet: 0.4 });
+    },
+  },
+  // the last metres before it stands
+  squeal: {
+    seconds: 3.4, variants: 2, level: 0.2, rate: 22050, room: 'hall', build(b, _, variant) {
+      const f = variant ? 0.88 : 1; for (const [hz, gain] of [[2210, 0.2], [2950, 0.1], [4120, 0.05]] as const) b.tone({ f: [[0, hz * f * 1.03], [2, hz * f], [2.9, hz * f * 0.93]], dur: 2.9, gain, shape: 'swell', attack: 1.5, vib: [11, 14], wet: 0.4 });
+      b.noise({ colour: 'pink', dur: 3, gain: 0.3, shape: 'swell', attack: 1.4, bp: [[0, 900], [3, 380]], q: 0.8, wet: 0.3 });
     },
   },
 };

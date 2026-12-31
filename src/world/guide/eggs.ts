@@ -1,7 +1,7 @@
 import type { SfxId } from '@/game/audio/AudioManager';
 
 export type EggSet = 'nord' | 'mitte' | 'ost' | 'sued' | 'west';
-/** Something in the street that does more than it looks like, and that nobody is told about. No map and no robot knows it. */
+/** Something in the street that does more than it looks like, and that nobody is told about. No robot knows it, and the maps only roughly, for whoever has come far (see ladder.ts). */
 export interface Egg {
   id: string; set: EggSet;
   /** its middle, and where its front looks to: a quarter turn is +x */ x: number; z: number; turn: number;

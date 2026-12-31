@@ -1,10 +1,13 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
 import { hudName, getCharacter } from '@/game/characters/roster';
 import { LEVELS, useGuide } from '@/store/guide';
+import { useMapView } from '@/store/mapView';
+import { useReach, useSigns } from '@/store/reach';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
+import { MapFilter } from '@/components/world/MapFilter';
 import { LifeBars, LifeStage, percent } from '@/components/world-life/LifeBars';
 import { useLife } from '@/store/life';
 import { DISTRICTS, meanOf } from '@/world/city/life';
@@ -16,7 +19,8 @@ import { face } from '@/world/plan/faces';
 import { LargeMap } from '@/world/plan/LargeMap';
 import { MapInput } from '@/world/plan/MapInput';
 import { FEST_TEXTS } from '@/world/guide/fests';
-import { ARROW, FEST_ICONS, type Mark, MAPPED } from '@/world/plan/marks';
+import { STEPS, stepOf } from '@/world/guide/ladder';
+import { ARROW, FEST_ICONS, LOCK, type Mark } from '@/world/plan/marks';
 import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
 import { blocksOf, type Spot, spread } from '@/world/plan/spread';
 import type { Navi } from '@/world/view/Navi';
@@ -24,13 +28,13 @@ import type { WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
   plan: {
-    keyboard: [['W A S D', 'Verschieben'], ['Mausrad', 'Zoom'], ['M', 'Satellit'], ['P / Esc', 'Schließen']],
-    gamepad: [['L', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['X / □', 'Route'], ['Y / △', 'Zu mir'], ['RB / R1', 'Satellit'], ['B / ○', 'Schließen']],
+    keyboard: [['W A S D', 'Verschieben'], ['Mausrad', 'Zoom'], ['F', 'Filter'], ['M', 'Satellit'], ['P / Esc', 'Schließen']],
+    gamepad: [['L', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['X / □', 'Route'], ['Y / △', 'Zu mir'], ['R3', 'Filter'], ['RB / R1', 'Satellit'], ['B / ○', 'Schließen']],
   },
   /** over the city itself, where one can go on walking */
   live: {
-    keyboard: [['W A S D', 'Gehen, Fahren'], ['Ziehen, Pfeile', 'Verschieben'], ['Mausrad', 'Zoom'], ['P', 'Karte'], ['M / Esc', 'Schließen']],
-    gamepad: [['L', 'Gehen, Fahren'], ['R', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['X / □', 'Route'], ['Y / △', 'Zu mir'], ['RB / R1', 'Karte'], ['B / ○', 'Schließen']],
+    keyboard: [['W A S D', 'Gehen, Fahren'], ['Ziehen, Pfeile', 'Verschieben'], ['Mausrad', 'Zoom'], ['F', 'Filter'], ['P', 'Karte'], ['M / Esc', 'Schließen']],
+    gamepad: [['L', 'Gehen, Fahren'], ['R', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['X / □', 'Route'], ['Y / △', 'Zu mir'], ['R3', 'Filter'], ['RB / R1', 'Karte'], ['B / ○', 'Schließen']],
   },
 } as const;
 /** the two looks of the map */
@@ -43,19 +47,22 @@ const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläch
 const REACH = 110, CLOSE = 1.5;
 /** Metres from the edge of the city that a taxi keeps. */
 const EDGE = 25;
+/** What opens at once for whoever comes there, and where the admin can go. */
+const PLAIN: readonly Mark['layer'][] = ['places'], JUMPS: readonly Mark['layer'][] = [...PLAIN, 'still', 'arenas', 'roofs', 'stations'];
 
 interface Props { /** the city itself is seen from above, and goes on; otherwise its plan, and the world stands still */ live: boolean; /** the other look; there is none without a plan */ onTurn?(): void; /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; where: string | null; /** who stands in the city and can be challenged */ rivals: readonly Rival[]; onClose(): void; /** the admin sees what the last update has changed, and goes there */ onVisit?(to: NewPlace): void; /** somebody sits down in a taxi and says where to */ fare?: { /** without one it is a place for a mission that is chosen */ price?: number; onGo(x: number, z: number, name: string): void }; /** shows the way through the city, once the plan is there */ navi: Navi | null; /** where a job, a mission or a robot leads to */ task(): { x: number; z: number } | null; /** for admins: puts the player there */ onJump?(place: string): void }
 
 /** The large map over the world, as a plan or over the living city. What is drawn is in `LargeMap`; here are the places, which are buttons, and everything around them. */
-export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, onJump, onVisit, fare, navi, task }: Props) {
-  const t = useT(), device = useDevice((s) => s.device), calm = useSettings((s) => s.graphics.reducedMotion), fictional = useSettings((s) => s.game.fictional), beaten = useScenes((s) => s.beaten), wins = useGuide((s) => s.arenas), medals = (m: Mark) => wins[m.id.slice('arena-'.length)]?.wins ?? 0;
-  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null), over = useRef<HTMLDivElement>(null), hears = useRef<MapInput | null>(null), lives = useRef(live), [rose] = useState(live);
+export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody, onClose, onJump, onVisit, fare, navi, task }: Props) {
+  const t = useT(), device = useDevice((s) => s.device), calm = useSettings((s) => s.graphics.reducedMotion), fictional = useSettings((s) => s.game.fictional), beaten = useScenes((s) => s.beaten), off = useMapView((s) => s.off), reach = useReach(), signs = useSigns(reach.signs), wins = useGuide((s) => s.arenas), medals = (m: Mark) => wins[m.id.slice('arena-'.length)]?.wins ?? 0;
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null), over = useRef<HTMLDivElement>(null), hears = useRef<MapInput | null>(null), lives = useRef(live), [rose] = useState(live), own = useRef({ x: 0, z: 0 }), [filter, setFilter] = useState(false), flip = useCallback(() => setFilter((on) => !on), []);
+  const rivals = useMemo(() => everybody.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')), [everybody, beaten, off]);
   // asked before anything of this is on the page, which takes the focus away from what lies below
-  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), told = useLife((s) => s.all), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), broken = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), about = told.find((d) => d.id === part);
+  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useLife((s) => s.all), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), broken = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), about = told.find((d) => d.id === part);
   /** where the taxi goes, or the way: any point of the map */
   const [goal, setGoal] = useState<{ x: number; z: number; name: string } | null>(null), pin = useRef<HTMLDivElement>(null), aim = useRef<((x: number, z: number) => void) | null>(null), going = useRef(goal);
   /** what happens in the city at the moment */
-  const [fest] = useState(() => { const s = world.fest?.state; return s ? { x: s.place.x, z: s.place.z, name: FEST_TEXTS[s.kind].name, icon: FEST_ICONS[s.kind] } : null; }), feast = useRef<HTMLButtonElement>(null);
+  const [event] = useState(() => { const s = world.fest?.state; return s ? { x: s.place.x, z: s.place.z, name: FEST_TEXTS[s.kind].name, icon: FEST_ICONS[s.kind] } : null; }), named = !off.includes('names'), fest = off.includes('fest') ? null : event, fresh = !!onVisit && !fare && !off.includes('news'), feast = useRef<HTMLButtonElement>(null);
   const go = () => { if (goal) fare?.onGo(goal.x, goal.z, goal.name); };
   useLayoutEffect(() => { going.current = goal ?? navi?.goal ?? null; aim.current = fare || navi ? (x, z) => { const a = atlas?.area; setAt(null); setLook(null); setGoal({ x: a ? Math.max(a.x0 + EDGE, Math.min(a.x1 - EDGE, x)) : x, z: a ? Math.max(a.z0 + EDGE, Math.min(a.z1 - EDGE, z)) : z, name: 'Dein Ziel' }); } : null; map.current?.onMove(); });
   /** the way to what has been chosen is shown before it is taken; and the one that is on */
@@ -67,14 +74,18 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
   const chart = useRef<WorldSession['chart']>(null), leads = useRef<Navi | null>(null);
   // a controller presses the button of the place it has chosen by choosing it again
   const again = useRef<(m: Mark) => boolean>(() => false);
-  useLayoutEffect(() => { again.current = (m) => { if (fare) { if (m !== at) return false; fare.onGo(m.x, m.z, m.title); return true; } if (m !== at || !onJump) return false; onJump(m.id); return true; }; }, [at, onJump, fare]);
+  useLayoutEffect(() => { again.current = (m) => { if (fare) { if (m.id !== at?.id) return false; fare.onGo(m.x, m.z, m.title); return true; } if (m.id !== at?.id || !onJump || !JUMPS.includes(m.layer)) return false; onJump(m.id); return true; }; }, [at, onJump, fare]);
+  /** what a controller can choose */
+  const picks = useRef(signs); useLayoutEffect(() => { picks.current = signs; if (hears.current) hears.current.busy = filter; });
+  // the panel has the keys; behind it the city goes on, and nobody walks
+  useLayoutEffect(() => { if (!filter || !live) return; world.listen(false); return () => world.listen(true); }, [filter, live, world]);
   const home = () => map.current?.home(), choose = (m: Mark) => { setAt(m); setLook(null); setGoal({ x: m.x, z: m.z, name: m.title }); map.current?.fly(m.x, m.z, Math.max(CLOSE, map.current.now.zoom)); };
 
   useEffect(() => {
     const el = box.current!, input = hears.current = new MapInput(el, {
-      close: onClose, turn: () => onTurn?.(), tap: (px, py) => { const m = map.current; if (m && aim.current) aim.current(...toWorld(m.now, m.size, px, py)); else { setAt(null); setLook(null); } }, home: () => map.current?.home(), route: () => leading.current(),
+      close: onClose, turn: () => onTurn?.(), tap: (px, py) => { const m = map.current; if (m && aim.current) aim.current(...toWorld(m.now, m.size, px, py)); else { setAt(null); setLook(null); } }, home: () => map.current?.home(), route: () => leading.current(), filter: flip,
       pick: () => {
-        const m = map.current, near = m && MAPPED.map((p) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
+        const m = map.current, near = m && picks.current.map(({ mark: p }) => ({ p, d: Math.hypot(p.x - m.now.x, p.z - m.now.z) * m.now.zoom })).filter((e) => e.d < REACH).sort((a, b) => a.d - b.d)[0]?.p;
         if (m && aim.current && !near) aim.current(m.now.x, m.now.z); else if (m && !(near && again.current(near))) { setAt(near ?? null); setLook(null); if (near) setGoal({ x: near.x, z: near.z, name: near.title }); }
       },
     });
@@ -86,45 +97,54 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
     });
     input.live = lives.current; el.focus({ preventScroll: true });
     return () => { cancelAnimationFrame(raf); input.dispose(); old?.focus({ preventScroll: true }); };
-  }, [world, onClose, onTurn, old]);
+  }, [world, onClose, onTurn, old, flip]);
 
   // as a layout effect it ends together with the elements it moves; a plain one would let another picture come in between
   useLayoutEffect(() => {
     if (!atlas) return;
-    const el = canvas.current!, own = { x: world.mover.x, z: world.mover.z }, signs = [...places.current!.children] as HTMLElement[], faces = [...people.current!.children] as HTMLElement[];
+    const el = canvas.current!; own.current = { x: world.mover.x, z: world.mover.z };
+    const m = map.current = new LargeMap(el, atlas, own.current.x, own.current.z, calm, !lives.current, lives.current ? el.clientHeight / 2 / world.around : undefined);
+    const seen = new ResizeObserver(() => { if (el.clientWidth) m.resize(el.clientWidth, el.clientHeight); });
+    seen.observe(el);
+    // in the same picture as the city, so that nothing swims over it
+    chart.current = (x, z, heading, goes) => {
+      own.current.x = x; own.current.z = z; me.current!.firstElementChild!.setAttribute('style', `rotate: ${(Math.PI - heading).toFixed(3)}rad`); if (leads.current) m.lead(leads.current.route, leads.current.at);
+      m.follow(x, z, goes); m.frame(performance.now()); return m.size.w === 1 ? null : { x: m.now.x, z: m.now.z, half: m.half };
+    };
+    return () => { seen.disconnect(); m.dispose(); map.current = chart.current = null; };
+  }, [atlas, world, calm]);
+  // what lies on it can change while somebody looks at it; the map itself stays where it is
+  useLayoutEffect(() => {
+    const m = map.current; if (!atlas || !m) return;
+    const here = own.current, tags = [...places.current!.children] as HTMLElement[], faces = [...people.current!.children] as HTMLElement[];
     // both are read once: asking a page for sizes in every picture costs a lot
-    const titles = signs.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; }), who = rivals.map((r, i) => ({ x: r.x, z: r.z, wide: (faces[i].lastElementChild as HTMLElement).offsetWidth }));
+    const titles = tags.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; }), who = rivals.map((r, i) => ({ x: r.x, z: r.z, wide: (faces[i].lastElementChild as HTMLElement).offsetWidth }));
     /** the name of a place moves out of the way when somebody stands right where it is */
-    const isUp = (p: Mark, zoom: number) => Math.abs(own.x - p.x) * zoom < 78 && (own.z - p.z) * zoom > 12 && (own.z - p.z) * zoom < 64;
-    const lay = (zoom: number): Spot[] => spread(who, [{ ...own, left: 16, right: 16, up: 16, down: 16 }, ...MAPPED.flatMap((p, i) => {
+    const isUp = (p: Mark, zoom: number) => Math.abs(here.x - p.x) * zoom < 78 && (here.z - p.z) * zoom > 12 && (here.z - p.z) * zoom < 64;
+    const lay = (zoom: number): Spot[] => spread(who, [{ ...here, left: 16, right: 16, up: 16, down: 16 }, ...signs.flatMap(({ mark: p }, i) => {
       const { w, h } = titles[i], up = isUp(p, zoom);
       return [{ x: p.x, z: p.z, left: 21, right: 21, up: 21, down: 21 }, { x: p.x, z: p.z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }];
     })], zoom);
-    const m = map.current = new LargeMap(el, atlas, own.x, own.z, calm, (zoom) => blocksOf(who, lay(zoom), zoom), !lives.current, lives.current ? el.clientHeight / 2 / world.around : undefined);
+    m.dress(signs.map(({ mark: { x, z, title }, lock }) => ({ x, z, title, lock })), named, (zoom) => blocksOf(who, lay(zoom), zoom));
     let laid = 0;
     m.onMove = () => {
       const put = (e: HTMLElement, x: number, z: number) => { const [px, py] = toScreen(m.now, m.size, x, z); e.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`; };
-      MAPPED.forEach((p, i) => { put(signs[i], p.x, p.z); signs[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
+      signs.forEach(({ mark: p }, i) => { put(tags[i], p.x, p.z); tags[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
       NEW_PLACES.forEach((p, i) => { const e = news.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (feast.current && fest) put(feast.current, fest.x, fest.z);
       broken.current?.toggleAttribute('data-far', m.now.zoom < 0.55);
       if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
-      rivals.forEach((r, i) => put(faces[i], r.x, r.z)); put(me.current!, own.x, own.z);
+      rivals.forEach((r, i) => put(faces[i], r.x, r.z)); put(me.current!, here.x, here.z);
       if (pin.current && going.current) put(pin.current, going.current.x, going.current.z);
       const long = roundLength(m.now.zoom, 150), bar = scale.current!;
       bar.style.width = `${long * m.now.zoom}px`; bar.textContent = `${long} m`;
     };
-    const sized = new ResizeObserver(() => { if (el.clientWidth) m.resize(el.clientWidth, el.clientHeight); });
-    sized.observe(el);
-    // in the same picture as the city, so that nothing swims over it
-    chart.current = (x, z, heading, goes) => {
-      own.x = x; own.z = z; me.current!.firstElementChild!.setAttribute('style', `rotate: ${(Math.PI - heading).toFixed(3)}rad`); if (leads.current) m.lead(leads.current.route, leads.current.at);
-      m.follow(x, z, goes); m.frame(performance.now()); return m.size.w === 1 ? null : { x: m.now.x, z: m.now.z, half: m.half };
-    };
-    return () => { sized.disconnect(); m.dispose(); map.current = chart.current = null; };
-  }, [atlas, world, rivals, calm, told, mends, fest]);
-  useLayoutEffect(() => { leads.current = way ? null : navi; map.current?.lead(way ?? navi?.route ?? null, way ? 0 : navi?.at); }, [way, navi, on, atlas, rivals, calm]);
+    // before the first size is known nothing has a place
+    if (m.size.w > 1) m.onMove();
+    return () => { m.onMove = () => undefined; };
+  }, [atlas, world, signs, named, rivals, calm, told, mends, fest, fresh]);
+  useLayoutEffect(() => { leads.current = way ? null : navi; map.current?.lead(way ?? navi?.route ?? null, way ? 0 : navi?.at); }, [way, navi, on, atlas, calm]);
   useLayoutEffect(() => {
     lives.current = live; if (hears.current) hears.current.live = live; map.current?.look(!live); over.current!.style.opacity = '';
     if (!live) return;
@@ -133,6 +153,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
     return () => { world.chart = null; };
   }, [live, world]);
 
+  const shut = at ? reach.signs.find((s) => s.mark.id === at.id)?.lock : undefined;
   const start = way && <><p className="tabular-nums">{t(world.dials ? '{n} Meter zu fahren' : '{n} Meter zu gehen', { n: Math.round(way.length) })}</p><button type="button" className="btn btn-red mt-3 mr-3" data-testid="map-start" onClick={lead}>{t('Route starten')}{device === 'gamepad' && <kbd className="key ml-3">X / □</kbd>}</button></>;
   return (
     <div ref={box} className="map" data-live={live || undefined} data-rose={rose || undefined} role="dialog" aria-modal="true" aria-label={t('Karte')} tabIndex={-1} data-testid="world-map" data-ready={!!atlas}>
@@ -140,10 +161,10 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
       {atlas ? <>
         <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></button>)}</div>
         <div ref={places} className="map-places">
-          {MAPPED.map((m) => (
+          {signs.map(({ mark: m, lock, done }) => (
             // whoever goes from place to place with the keyboard sees where they are
-            <button key={m.id} type="button" className="map-place" data-calm={m.calm || undefined} data-arena={m.rule && String(medals(m))} data-place={m.id} aria-pressed={at === m} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
-              <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg></i><span>{t(m.title)}</span>
+            <button key={m.id} type="button" className="map-place" data-layer={m.layer} data-calm={m.calm || undefined} data-arena={m.rule && lock === undefined ? String(medals(m)) : undefined} data-lock={lock} data-done={done || undefined} data-rail={m.rail || undefined} data-place={m.id} aria-label={lock === undefined ? undefined : `${t(m.title)}, ${t('ab {n} %', { n: lock })}`} aria-pressed={at?.id === m.id} onClick={() => choose(m)} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) map.current?.fly(m.x, m.z); }}>
+              <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d={lock === undefined ? m.icon : LOCK} /></svg></i><span>{lock === undefined ? t(m.title) : t('ab {n} %', { n: lock })}</span>
             </button>
           ))}
         </div>
@@ -152,7 +173,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
           {mends.map((s) => <button key={s.id} type="button" className="map-mend" data-mend={s.id} aria-label={t(s.title)} title={t(s.title)} onClick={() => { setPart(null); point(s.x, s.z, s.title); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.500a5 5 0 0 1-6.700 5.900L7 19.700A2 2 0 1 1 4.300 17l7.300-7.300A5 5 0 0 1 17.500 3L14.600 6l.5 2.900 2.900.5z" /></svg></button>)}
         </div>}
         {fest && !fare && <div className="map-places"><button ref={feast} type="button" className="map-fest" data-testid="map-fest" aria-label={t(fest.name)} title={t(fest.name)} onClick={() => { setPart(null); point(fest.x, fest.z, fest.name); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={fest.icon} /></svg></button></div>}
-        {onVisit && !fare && <div ref={news} className="map-places">
+        {fresh && <div ref={news} className="map-places">
           {NEW_PLACES.map((p) => (
             <button key={p.id} type="button" className="map-place" data-new={p.id} aria-pressed={look === p} onClick={() => { setAt(null); setLook(p); setGoal({ x: p.x, z: p.z, name: p.title }); map.current?.fly(p.x, p.z, Math.max(CLOSE, map.current.now.zoom)); }}>
               <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.600 7 .8-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.8z" /></svg></i><span>{t('NEU')}: {t(p.title)}</span>
@@ -165,8 +186,9 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
       </> : !live && <p className="map-wait title" role="status">{t('Die Karte wird geladen')}</p>}</div>
       <div className="map-shade" />
 
-      <header className="map-head"><p className="label">Berlin</p><h2 className="title">{where ?? t('Karte')}</h2></header>
-      {onTurn && <div className="map-looks" role="group" aria-label={t('Ansicht')}>{LOOKS.map(([is, name, icon]) => <button key={name} type="button" className="label" aria-pressed={live === is} data-testid={is ? 'map-live' : 'map-plan'} onClick={() => { if (live !== is) onTurn(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{t(name)}</button>)}</div>}
+      <header className="map-head" style={{ '--share': `${reach.percent}%` } as CSSProperties}><p className="label">Berlin · <span data-testid="map-reach">{t('{n} % geschafft', { n: reach.percent })}</span><span className="max-[620px]:hidden"> · {t(STEPS[stepOf(reach.percent)].name)}</span></p><h2 className="title">{where ?? t('Karte')}</h2></header>
+      <div className="map-looks" role="group" aria-label={t('Ansicht')}><button type="button" className="label" aria-haspopup="dialog" aria-expanded={filter} data-testid="map-filters" data-some={off.length || undefined} onClick={flip}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.500V20l-4-2v-4.500z" /></svg>{t('Filter')}</button>{onTurn && LOOKS.map(([is, name, icon]) => <button key={name} type="button" className="label" aria-pressed={live === is} data-testid={is ? 'map-live' : 'map-plan'} onClick={() => { if (live !== is) onTurn(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{t(name)}</button>)}</div>
+      {filter && <MapFilter reach={reach} admin={!!onVisit} onClose={flip} />}
       <button type="button" className="icon-btn map-close" data-sound="back" data-testid="map-close" aria-label={t('Schließen')} onClick={onClose}><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 5 19 19 M19 5 5 19" /></svg></button>
 
       {fare && <section className="map-card" data-testid="map-fare" aria-live="polite">
@@ -174,7 +196,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals, onClose, o
           {goal && <button type="button" className="btn btn-red mt-3" data-testid="map-go" onClick={go}>{t(fare.price ? 'Losfliegen' : 'Ort hier setzen')}{!!fare.price && <b className="ml-3 text-gold tabular-nums">{fare.price} C</b>}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
       </section>}
       {at && !fare && <section className="map-card" data-calm={at.calm || undefined} data-testid="map-card" aria-live="polite">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={at.icon} /></svg><div><h3 className="title">{t(at.title)}</h3>{at.rule && <p className="text-gold">{t('Kampfarena')} · {t(at.rule)} · {medals(at) ? `${'🏅'.repeat(medals(at))} ` : ''}{t('{n} von {all} besiegt', { n: medals(at), all: LEVELS })}</p>}<p>{t(at.text)}</p>{start}{onJump && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={shut === undefined ? at.icon : LOCK} /></svg><div><h3 className="title">{t(at.title)}</h3>{shut !== undefined && <p className="text-gold" data-testid="map-locked">{t('Noch verschlossen. Ab {n} % Stadtfortschritt geht es hier los, Du hast {m} %.', { n: shut, m: reach.percent })}{PLAIN.includes(at.layer) && ` ${t('Wer trotzdem hingeht, schaltet es sofort frei.')}`}</p>}{shut === undefined && at.rule && <p className="text-gold">{t('Kampfarena')} · {t(at.rule)} · {medals(at) ? `${'🏅'.repeat(medals(at))} ` : ''}{t('{n} von {all} besiegt', { n: medals(at), all: LEVELS })}</p>}<p>{t(at.text)}</p>{start}{onJump && JUMPS.includes(at.layer) && <button type="button" className="btn mt-3" data-testid="map-jump" onClick={() => onJump(at.id)}>{t('Hinspringen')}{device === 'gamepad' && <kbd className="key ml-3">A / ✕</kbd>}</button>}</div>
       </section>}
 
       {about && !at && !look && !goal && !fare && <section className="map-card" data-testid="map-part" aria-live="polite"><div><h3 className="title">{t(DISTRICTS.find((d) => d.id === part)!.name)}</h3><LifeStage d={about} /><LifeBars d={about} /></div></section>}

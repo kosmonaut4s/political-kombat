@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { FighterFrame, FighterView } from '@/game/rendering/FighterView';
 import { type Placed, Walker } from '@/world/actor/Walker';
 import { WorldCamera } from '@/world/camera/WorldCamera';
+import { DRIVES } from '@/world/play/drive';
+import { CARS } from '@/world/play/seat';
 import { CHUNK, type Chunk, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { createMover, move, SPEED } from '@/world/core/mover';
@@ -105,6 +107,13 @@ describe('the camera', () => {
     const g = new Ground(), c = new WorldCamera();
     g.add({ cx: 0, cz: 0, heights: new Float32Array(51 * 51), things: [], solids: [{ ring: [90, 90, 110, 90, 110, 110, 90, 110], base: 1.95, top: 3 }] });
     for (const own of [false, true]) { if (own) c.swap(); c.update(1 / 60, 100, 0, 100, 0.4, 1.65, 0, g); expect(c.lens.position.y).toBeLessThan(1.95 - c.lens.near); }
+  });
+  it('is behind a vehicle at once when somebody stops looking through their own eyes, never on its way through it', () => {
+    const g = new Ground(), c = new WorldCamera(); g.add({ cx: 0, cz: 0, heights: new Float32Array(51 * 51), things: [], solids: [] });
+    for (const kind of CARS) {
+      c.away = DRIVES[kind].away; for (const seat of [new Vector3(100, 2, 100), undefined]) { if (c.perspective === 'first' !== !!seat) c.swap(); c.update(1 / 60, 100, 0, 100, 0, 1.65, 0, g, seat); }
+      expect(100 - c.lens.position.z, kind).toBeGreaterThan(DRIVES[kind].long + 1);
+    }
   });
   it('rises over the city and comes back to exactly where it would have been, however often somebody changes their mind', () => {
     const g = new Ground(), was = new Vector3(), look = new Vector3(), me = new Vector3(), dt = 1 / 60;

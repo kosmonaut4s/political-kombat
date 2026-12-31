@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readCity } from '@/world/city/City';
 import { KIND, SURF, WIDE } from '@/world/city/format';
 import { placesIn, REICHSTAG, WAR_MEMORIAL } from '@/world/city/places';
-import { CELLS, CHUNK, type Chunk } from '@/world/core/chunk';
+import { CELLS, CHUNK, type Chunk, inHole } from '@/world/core/chunk';
+import { DOORS, holeOf } from '@/world/under/doors';
 import { Ground } from '@/world/core/Ground';
 import { createMover, move } from '@/world/core/mover';
 import { FRONT, housesOf, LOOK, PART, toMemorial } from '@/world/view/city/BuildingsShape';
@@ -21,6 +22,8 @@ interface Worst { much: number; x: number; z: number }
 const tell = (name: string, l: Worst[]) => { l.sort((a, b) => b.much - a.much); if (process.env.LIST) console.log(`${name}: ${l.length}\n${l.slice(0, 30).map(({ much, x, z }) => `${much.toFixed(2)} (${x.toFixed(0)}, ${z.toFixed(0)})`).join('  ')}`); return l; };
 /** What the picture of the ground says about a place: inside of a road, of grass, of water. */
 const surface = (c: Chunk, x: number, z: number) => { const k = Math.round((z - c.cz * CHUNK) * 2) * SURF + Math.round((x - c.cx * CHUNK) * 2), s = c.city!.a.surf; return [0, 1, 2].map((p) => s[p * SURF * SURF + k] > 128); };
+/** The stairs down to the stations are meant to be steep, and so is their edge. */
+const HOLES = DOORS.map(holeOf), stairs = (x: number, z: number) => HOLES.some((h) => [0, 0.1].some((d) => inHole(h, x + d, z) || inHole(h, x, z + d)));
 const housed = (x: number, z: number) => { let inside = false; g.near(x, z, 0.01, (s, e) => { if (e.d < 0 && s.kind !== 1) inside = true; }); return inside; };
 const bank = (x: number, z: number) => { const i = Math.floor(x / SIDE), j = Math.floor(z / SIDE); for (let b = -9; b <= 9; b++) for (let a = -9; a <= 9; a++) if (wet.has(`${i + a} ${j + b}`)) return true; return false; };
 /** Things that are steep in reality: the way down into the tunnel, the drive of the Reichstag, the terrace and the field of the two memorials. */
@@ -31,7 +34,7 @@ describe('the ground of Berlin', () => {
     const roads: Worst[] = [], open: Worst[] = [];
     for (const c of chunks) for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) for (const t of [1 / 3, 2 / 3]) {
       const x = (c.cx * CELLS + i + t) * SIDE, z = (c.cz * CELLS + j + t) * SIDE, [road, green, water] = surface(c, x, z), h = g.height(x, z)!, much = Math.hypot(g.height(x + 0.1, z)! - h, g.height(x, z + 0.1)! - h) / 0.1;
-      if (!water && !green && !real(x, z) && !housed(x, z)) (road ? roads : open).push({ much, x, z });
+      if (!water && !green && !real(x, z) && !housed(x, z) && !stairs(x, z)) (road ? roads : open).push({ much, x, z });
     }
     expect(roads.length).toBeGreaterThan(10000); expect(open.length).toBeGreaterThan(10000);
     expect(tell('steepest roads', roads).filter((w) => w.much > 0.3)).toEqual([]);

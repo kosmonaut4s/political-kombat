@@ -6,8 +6,10 @@ import type { LargeMap } from './LargeMap';
 const FAST = 950, TRIGGER = 2.2, STEP = 1.55;
 /** Pixels a finger moves before it is no tap any more. */
 const TAP = 7;
+/** Something that lies on the map and scrolls by itself. */
+const apart = (e: Event) => !!(e.target as Element).closest('[data-apart]');
 const CLOSER = new Set(['+', '=', '*']), FURTHER = new Set(['-', '_']);
-export interface MapDoes { close(): void; /** the city from above instead of its plan, or the other way round */ turn(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void; /** the way to what has been chosen, or the end of it */ route(): void }
+export interface MapDoes { close(): void; /** the city from above instead of its plan, or the other way round */ turn(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void; /** the way to what has been chosen, or the end of it */ route(): void; /** what is to be seen */ filter(): void }
 
 /**
  * Mouse, keyboard, controller and fingers on the large map. Over its plan the input of the world is deaf. Over the city itself, where life goes on, that one keeps the keys that
@@ -25,6 +27,8 @@ export class MapInput {
   map: LargeMap | null = null;
   /** the city itself is seen, and not its plan */
   live = false;
+  /** the panel of the filter is open: a controller and the arrow keys are for that */
+  busy = false;
 
   constructor(private readonly area: HTMLElement, private readonly does: MapDoes) {
     const on = { signal: this.off.signal };
@@ -33,6 +37,7 @@ export class MapInput {
     area.addEventListener('pointerdown', (e) => this.down(e), on); area.addEventListener('pointermove', (e) => this.move(e), on);
     for (const t of ['pointerup', 'pointercancel'] as const) area.addEventListener(t, (e) => { if (this.fingers.delete(e.pointerId) && !this.moved && t === 'pointerup' && !(e.target as Element).closest('button')) { const p = this.at(e); does.tap(p.x, p.y); } }, on);
     area.addEventListener('wheel', (e) => {
+      if (apart(e)) return;
       e.preventDefault();
       // a wheel counts in lines or in pixels, and two fingers on a pad in very small steps
       const { x, y } = this.at(e), d = e.deltaMode ? e.deltaY * 33 : e.deltaY;
@@ -42,13 +47,16 @@ export class MapInput {
 
   private at(e: MouseEvent) { const b = this.area.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }
   private key(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // over the living city a blow has the same key, and nobody strikes from up there
+    if (e.code === 'KeyF') { e.preventDefault(); if (!e.repeat) this.does.filter(); return; }
     // the P that has brought the plan has been heard by the world already
-    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (e.defaultPrevented) return;
     const out = e.code === 'KeyP' || e.code === 'KeyM' || e.key === 'Escape'; if (this.live && (out || (MOVES[e.code] && !e.code.startsWith('Arrow')))) return;
     if (out) { e.preventDefault(); if (e.repeat) return; if (e.code === 'KeyM') this.does.turn(); else this.does.close(); } else if (CLOSER.has(e.key)) this.map?.zoom(STEP); else if (FURTHER.has(e.key)) this.map?.zoom(1 / STEP); else if (MOVES[e.code]) { e.preventDefault(); this.held.add(e.code); }
   }
   private down(e: PointerEvent) {
-    if (e.button) return;
+    if (e.button || apart(e)) return;
     const p = this.at(e);
     if (!this.fingers.size) { this.moved = false; this.from = p; }
     this.fingers.set(e.pointerId, p);
@@ -72,6 +80,7 @@ export class MapInput {
     let right = 0, ahead = 0, closer = 0;
     for (const k of this.held) { right += MOVES[k][0]; ahead += MOVES[k][1]; }
     const now = heldButtons(), fresh = (b: number) => now.has(b) && !this.pressed.has(b);
+    if (fresh(11)) this.does.filter(); if (this.busy) { this.pressed = now; return; }
     for (const g of gamepads()) { const [x, y] = this.live ? stick(g.axes[2], g.axes[3]) : stick(g.axes[0], g.axes[1]); right += x; ahead -= y; closer += (g.buttons[7]?.value ?? 0) - (g.buttons[6]?.value ?? 0); }
     if (now.has(12)) ahead++; if (now.has(13)) ahead--; if (now.has(14)) right--; if (now.has(15)) right++;
     if (right || ahead) this.map?.drag(-right * FAST * dt, ahead * FAST * dt);

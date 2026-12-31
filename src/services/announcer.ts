@@ -21,6 +21,12 @@ export function announce(text: string) {
   speechSynthesis.speak(u);
 }
 
+/** Tells somebody in a train where it stops, in the voice of the browser as it is, where the announcer is switched on. */
+export function inform(text: string) {
+  const { announcer, muted, master, voice: level } = useSettings.getState().audio; if (!announcer || muted || master * level === 0 || !announcerAvailable()) return; pickVoice(); if (!voice) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = voice.lang; u.voice = voice; u.pitch = 1.05; u.rate = 0.95; u.volume = Math.min(1, master * level); speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
 /** Reads the story out, where the announcer is switched on and the browser has a voice for the chosen language. It is the narrator's voice; the figures never speak. */
 export function narrator(): Voice | null {
   if (!useSettings.getState().audio.announcer || !announcerAvailable()) return null;
