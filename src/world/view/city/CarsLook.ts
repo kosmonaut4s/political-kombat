@@ -11,6 +11,7 @@ import { RIDE } from './RidesPlan';
 
 import { WEAR_GLSL } from './PropsFurniture';
 import { DUSK_GLSL, fog } from './PropsTrees';
+import { uVeil } from './LifeField';
 import { AROUND_GLSL, GLOW_GLSL, type Shared } from './shared';
 import { lettersReady } from './SignsArt';
 
@@ -124,7 +125,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
   const cells = Array.from({ length: CELLS_OF }, () => new Vector4()), power = new Array<number>(CELLS_OF).fill(0);
   for (const [i, x, y, w, h, p] of SHEET) { cells[i].set((x + 1) / W, 1 - (y + h - 1) / H, (w - 2) / W, (h - 2) / H); power[i] = p; }
   return new ShaderMaterial({
-    uniforms: { ...fog(), ...around, uTime, uGlow, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power }, uAxle: { value: WHEELS.map(([a, b, r], k) => new Vector4(a, b, r, HINGES[k])) }, uLong: { value: LAMPS.map((l) => Math.max(l[0], -l[3])) }, uRoom: { value: CABINS.map((c) => new Vector4(c[0], c[1], c[2], c[3])) }, uDoor: { value: DOORS.map((d) => new Vector4(d[0], d[1], d[2], d[3])) }, uHalf: { value: DOORS.map((d) => d[4]) }, uSeat: { value: CABINS.map((c) => new Vector4(c[4], c[5], c[6], c[7])) } }, fog: true, defines: { DETAIL: 1 },
+    uniforms: { ...fog(), ...around, uTime, uGlow, uVeil, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power }, uAxle: { value: WHEELS.map(([a, b, r], k) => new Vector4(a, b, r, HINGES[k])) }, uLong: { value: LAMPS.map((l) => Math.max(l[0], -l[3])) }, uRoom: { value: CABINS.map((c) => new Vector4(c[0], c[1], c[2], c[3])) }, uDoor: { value: DOORS.map((d) => new Vector4(d[0], d[1], d[2], d[3])) }, uHalf: { value: DOORS.map((d) => d[4]) }, uSeat: { value: CABINS.map((c) => new Vector4(c[4], c[5], c[6], c[7])) } }, fog: true, defines: { DETAIL: 1 },
     vertexShader: /* glsl */`
       ${PARTS} ${CAR_GLSL}
       attribute vec4 aInfo, /* how far the wheels have rolled and where they point, metres they hang lower than the body, how cool the brakes are */ iMove, /* what is bent: which way and how much; metres a second; whether somebody drives */ iHurt; uniform float uTime, uLong[ ${LAMPS.length} ]; uniform vec4 uAxle[ ${WHEELS.length} ], uDoor[ ${CABINS.length} ]; uniform float uHalf[ ${CABINS.length} ]; ${GLOW_GLSL} ${DOOR_GLSL}

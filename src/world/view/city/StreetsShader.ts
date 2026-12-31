@@ -9,7 +9,7 @@ import { FINE, TRACE_REACH } from './StreetsTexture';
 
 /** 0: phones, without anything that costs much per pixel. 1: the mirror only shows the figures. 2: it shows the city. */
 export type Level = 0 | 1 | 2;
-export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uWake' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
+export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uVeil' | 'uWake' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
 
 const vec = (c: readonly number[]) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`, layer = ([l, tile]: readonly [number, number]) => `${l}.0, 1.0 / ${tile.toFixed(2)}`;
 

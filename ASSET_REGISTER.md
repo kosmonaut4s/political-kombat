@@ -150,6 +150,7 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | `assets/sky/glider.glb` (Schwebewagen mit Innenraum, Türen, Rotoren und Pilot, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/glider.py`; nichts geladen | wie das Spiel | Lack, Leder, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu |
 | `assets/sky/airship.glb` (Gondel des Luftschiffs mit Lounge, Brücke und Kapitän, dazu ein Triebwerk, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/airship.py`; nichts geladen | wie das Spiel | Stoffe, Holz, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu; die Hülle baut `SkyShip.ts` |
 | `assets/under/train.glb` (Wagen der U-Bahn mit Innenraum, Türen und Führerstand, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/under/train.py`; nichts geladen | wie das Spiel | Lack, Sitzstoff, Glas, Zielanzeige und Linienplan entstehen im Code, es gibt kein Bild dazu; kein Zeichen eines Betreibers |
+| `assets/tale/lantern.glb`, `assets/tale/fuse.glb` (Laterne Nummer 1826 und die Hauptsicherung, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/tale/figures.py`; nichts geladen | wie das Spiel | Lack, Glas, Porzellan und Augen entstehen im Code, es gibt kein Bild dazu; Kasten, Zettel, Schalter und Hebel baut `TaleShapes.ts` |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
 
 ## Baustelle (nur Entwicklung)

@@ -11,6 +11,7 @@ export const NEWS: readonly News[] = [
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und alle Spieler bauen ihn zusammen wieder auf. Reparaturen, Geheimnisse, Aufträge, Arenasiege, Bewertungen und gute Ideen zählen.',
       'Sieben Bereiche wachsen einzeln: Strom, Häuser, Bäume, Menschen, Verkehr, Plätze und Klang. Lampen gehen an, Blätter wachsen, Läden öffnen und Passanten kommen zurück.',
+      'Neue Geschichte: Wer hat in Berlin das Licht ausgemacht? Am Potsdamer Platz wartet die letzte Gaslaterne der Stadt. Mit ihr folgst Du leuchtenden Spuren, fängst die Hauptsicherung, holst ihr fünf Stempel für den Urlaub und legst auf einem Dach den Hauptschalter um. Fünf Kapitel, drei Filme, am Ende 60 Credits.',
       'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Wo repariert wurde, laufen Lichter los, klettern die Häuser hinauf und wecken Laternen, Fenster und Läden. Dort bleibt es hell.',
       'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.',
       'Am Alexanderplatz wird sichtbar gebaut: Lichtmast, Betonmischer, Absperrungen mit Warnlampen und ein Gerüst über die ganze Fassade. Wer die Fassade repariert, lässt das Gerüst verschwinden.',
@@ -34,6 +35,7 @@ export const NEWS: readonly News[] = [
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [
+      { id: 'geschichte', x: -198, z: 840, heading: -2.25, title: 'Wer hat das Licht ausgemacht?', text: 'Geh zur Laterne mit dem roten Schal und drück E. Links oben steht immer, was als Nächstes zu tun ist, und ein Klick darauf führt Dich hin. Die Geschichte merkt sich, wie weit Du bist.' },
       { id: 'u-bahn', x: 2330.6, z: -309.5, heading: -2.09, title: 'U-Bahn-Eingang', text: 'Lauf die Treppe hinunter bis durch den Gang: Du bist unten im Bahnhof. Die Minikarte zeigt dort die Linien, weiße Punkte sind die Treppen.' },
       { id: 'u-bahn-zug', x: 661.9, z: -74, heading: 3.27, title: 'U-Bahn fahren', text: 'Geh die Treppe hinunter zum Bahnsteig der U6. Die Tafel zeigt, wann der Zug kommt. Steig ein und fahr bis Unter den Linden.' },
       { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },

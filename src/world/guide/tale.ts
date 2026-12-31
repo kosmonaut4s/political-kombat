@@ -14,7 +14,7 @@ export const TALE = 'Wer hat in Berlin das Licht ausgemacht?';
 export const TALKERS: Readonly<Record<Who, string>> = { lantern: 'Laterne Nummer 1826', fuse: 'Die Hauptsicherung' };
 const L = (text: string): Line => ({ who: 'lantern', text }), F = (text: string): Line => ({ who: 'fuse', text });
 export const CHAPTERS: readonly Chapter[] = [
-  { name: 'Die letzte Laterne', goal: 'Triff die Gaslaterne', place: 'Am Tiergarten', talk: [], tip: '' },
+  { name: 'Die letzte Laterne', goal: 'Triff die Gaslaterne', place: 'Potsdamer Platz', talk: [], tip: '' },
   {
     name: 'Spuren im Licht', goal: 'Folge den leuchtenden Spuren', place: 'Spuren im Licht',
     talk: [

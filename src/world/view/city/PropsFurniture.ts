@@ -1,4 +1,4 @@
-import { LIFE_GLSL, uLife } from './LifeField';
+import { LIFE_GLSL, uLife, uVeil } from './LifeField';
 import { tr } from '@/i18n';
 import {
   BoxGeometry, type BufferGeometry, CatmullRomCurve3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, LatheGeometry, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, RingGeometry, Shape, ShapeGeometry, SphereGeometry, type Texture, TubeGeometry, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
@@ -211,7 +211,7 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
   const tPoster = { value: posters(d, s.q.texture) }, tBoard = { value: s.q.density > 0.5 ? boards(d, s.q.texture) : null };
   solid.customProgramCacheKey = () => 'props-solid';
   solid.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { ...s.around, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uStill, tPoster, tBoard }); place(sh);
+    Object.assign(sh.uniforms, { ...s.around, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uLife, uVeil, uStill, tPoster, tBoard }); place(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying vec4 vOwn; varying vec3 vSpot; varying vec2 vFace; varying float vGlow, vHigh; varying vec3 vBody; flat varying float vHue; flat varying vec2 vRoot;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = turned( normal );').replace('#include <project_vertex>', '#include <project_vertex>\nvOwn = aBy; vSpot = transformed; vHigh = position.y; vGlow = aGlow; vFace = uv; vBody = position; vHue = aSteer.z > 9.0 ? floor( aSteer.z / 10.0 ) : aSteer.z; vRoot = aAt.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>

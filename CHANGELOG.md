@@ -3,6 +3,7 @@
 ## 0.19.0 – in Arbeit
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt dunkel, leer und kaputt. Alle Spieler bauen ihn gemeinsam auf, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
+* **Geschichte „Wer hat in Berlin das Licht ausgemacht?“:** Fünf Kapitel für jeden Spieler einzeln: die letzte Gaslaterne am Potsdamer Platz treffen, ihren leuchtenden Spuren folgen, die Hauptsicherung am Leipziger Platz fangen, fünf Stempel hinter dem Roten Rathaus holen und auf dem Dach vom Club Überstunden den Hauptschalter umlegen. Dazu drei Filme, in denen die Stadt dunkel wird und das Licht zurückkommt. Der Stand bleibt gespeichert, am Ende gibt es einmalig 60 Credits, geprüft vom Spielserver
 * **Reparieren:** 14 Stellen auf dem Platz, golden markiert, mit E. Auch Geheimnisse, Aufträge, Missionen, Arenasiege, Bewertungen und umgesetzte Ideen zählen. Der Server prüft Ort, Wiederholung und Tagesgrenze
 * **Weltzeituhr, Brunnen, Cafés, Markt, Beete und Bühne** stehen neu auf dem Platz und verändern sich mit ihm
 * **Baustellen am Alexanderplatz:** Lichtmast, Betonmischer, Kabeltrommel, Zementsäcke und Absperrungen mit Warnlampen als echte Modelle statt einfacher Kästen, dazu ein Gerüst mit zwölf Etagen vor der Fassade, das nach ihrer Reparatur herunterfährt. 1,8 MB, geladen nur, wo noch gebaut wird

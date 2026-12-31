@@ -7,6 +7,7 @@ import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import { CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAST, LIGHT, LUNCH, NEAR, OFFICE, PACE, SHOCK, STAMPS, START, SWITCH, TRACK, Trail, type Who } from '../guide/tale';
 import type { Extra } from '../WorldSession';
+import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
 import { Kit, ramp, type Screen } from './EggKit';
 import { dress, type Figure, FUSE, LANTERN } from './FestLook';
@@ -44,7 +45,7 @@ export interface TaleUse { id: 'start' | 'talk' | 'cabinet' | 'switch' | (typeof
 export class Tale implements Extra {
   readonly group = new Group();
   readonly trail = new Trail(); chase: Chase | null = null; counters: Counters | null = null;
-  /** the lantern goes along, also after the end */ along = true;
+  /** the lantern goes along; after the end only when it is asked to */ along = true;
   /** she is caught, or the last stamp is there: what comes next is up to the screen */
   onWon: (() => void) | null = null;
   private readonly lantern: Actor; private readonly fuse: Actor; private readonly fine: boolean;
@@ -58,7 +59,7 @@ export class Tale implements Extra {
     this.fine = shared.q.id !== 'LOW'; this.group.userData.layer = true; world.add(this.group); this.lantern = this.actor('lantern'); this.fuse = this.actor('fuse'); this.pool = new Pool(this.group);
     const kit = new Kit(this.fine), flat = (g: BufferGeometry) => g.rotateX(-Math.PI / 2); this.group.add(kit.group);
     this.shock = { kit, edge: kit.clear(flat(new RingGeometry(SHOCK - 0.16, SHOCK, 72)), '#7fe6ff', 1.5), fill: kit.clear(flat(new RingGeometry(0.4, SHOCK, 72, 1)), '#3aa9ff', 0.16), wave: kit.clear(flat(new RingGeometry(0.86, 1, 72)), '#c9f4ff', 2.6), bolts: kit.clear(bolts(this.fine ? 16 : 9), '#bdf0ff', 3.4), t: 9 }; kit.group.visible = false;
-    this.go(n);
+    this.along = n < LAST; this.go(n);
   }
   private actor(who: Who): Actor {
     const kit = new Kit(this.fine), group = new Group(), shade = new Group(); kit.shade(who === 'fuse' ? 1.5 : 1.1, who === 'fuse' ? 1.3 : 1.1); shade.add(...kit.group.children); kit.group.add(shade); group.add(kit.group); group.visible = false; group.userData.layer = true; this.group.add(group);
@@ -69,11 +70,15 @@ export class Tale implements Extra {
   }
 
   get chapter(): number { return this.n; }
+  /** It stands where it has always stood. */
+  private get home(): boolean { return this.n === 0 || (this.n === LAST && !this.along); }
+  /** After the end: it comes along, or goes home. */
+  walk(on: boolean): void { const { lantern: l } = this; if (this.along === on) return; this.ring('heal', l.x, l.z, on ? 1.4 : 0.9, 0.35); this.along = on; this.crumbs.length = 0; if (this.home) this.put(l, START.x, START.z, START.yaw); }
   /** Another chapter begins. */
   go(n: number): void {
     this.n = n; this.over = 0; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
     for (const [id, s] of this.set) if (!this.wanted().some((w) => w.id === id)) { s.kit.dispose(); this.set.delete(id); }
-    if (n === 0) this.put(this.lantern, START.x, START.z, START.yaw);
+    if (this.home) this.put(this.lantern, START.x, START.z, START.yaw);
   }
   /** Where the player is wanted. */
   get goal(): { x: number; z: number } | null { const c = this.chase; return c && this.n === 2 ? c.at : goalOfTale(this.n, this.trail); }
@@ -86,13 +91,13 @@ export class Tale implements Extra {
 
   near(x: number, y: number, z: number): TaleUse | null {
     const far = (p: { x: number; z: number }) => Math.hypot(p.x - x, p.z - z), { lantern: l } = this;
-    if (this.n === 0) return l.fig && far(l) < NEAR.lantern ? { id: 'start', title: 'Mit der Laterne reden' } : null;
+    if (this.home) return l.fig && far(l) < NEAR.lantern ? { id: this.n ? 'talk' : 'start', title: 'Mit der Laterne reden' } : null;
     if (this.n === 1) { if (far(CABINET) < NEAR.cabinet) return { id: 'cabinet', title: 'Den Kasten öffnen' }; const c = CLUES.find((e) => far(TRACK.at(e.far)) < NEAR.clue); if (c) return { id: c.id, title: c.act }; }
     if (this.n === 4 && far(SWITCH) < NEAR.switch && Math.abs(y - SWITCH.y) < 1.5) return { id: 'switch', title: 'Hauptschalter umlegen' };
     return null;
   }
-  /** The lantern stands beside the player and has nothing else to do. */
-  get chats(): boolean { const me = this.host.me(); return this.n > 0 && this.along && this.lantern.group.visible && Math.hypot(this.lantern.x - me.x, this.lantern.z - me.z) < NEAR.lantern; }
+  /** Somebody has turned round to the lantern that walks behind them. */
+  get chats(): boolean { const me = this.host.me(), { lantern: l } = this, dx = l.x - me.x, dz = l.z - me.z; return this.n > 0 && this.along && me.foot && l.group.visible && Math.hypot(dx, dz) < NEAR.lantern && Math.abs(wrap(Math.atan2(dx, dz) - me.heading)) < 0.7; }
 
   update(dt: number, x: number, z: number): void {
     if (this.loud.length) { const t = performance.now(); for (const l of this.loud.filter((e) => e.at <= t)) { audio.play(l.id, { rate: l.rate, gain: l.gain }); this.loud.splice(this.loud.indexOf(l), 1); } }
@@ -123,8 +128,8 @@ export class Tale implements Extra {
 
   /** The lantern walks where the player has walked, so it never runs into anything. */
   private follow(dt: number, me: ReturnType<TaleHost['me']>): void {
-    const { lantern: l, crumbs, film } = this; if (film || this.n === 0) return;
-    const on = this.along && me.foot && (this.n > 0) && !(this.n === 2 && this.chase?.mood === 'caught' && this.over > 0.6 && Math.hypot(l.x - this.fuse.x, l.z - this.fuse.z) < 2.4), last = crumbs.at(-1);
+    const { lantern: l, crumbs, film } = this; if (film || this.home) return;
+    const on = this.along && me.foot && !(this.n === 2 && this.chase?.mood === 'caught' && this.over > 0.6 && Math.hypot(l.x - this.fuse.x, l.z - this.fuse.z) < 2.4), last = crumbs.at(-1);
     if (!this.along || !me.foot) { crumbs.length = 0; l.pose.run = damp(l.pose.run, 0, 8, dt); l.group.userData.gone = true; return; }
     if (!last || Math.hypot(last.x - me.x, last.z - me.z) > 6 || Math.abs(last.y - me.y) > 5) {
       // it comes out of the dark beside whoever has just got out or come up
@@ -194,14 +199,14 @@ export class Tale implements Extra {
 
   private pictures(dt: number, me: { x: number; y: number; z: number }): void {
     for (const a of [this.lantern, this.fuse]) {
-      const d = Math.hypot(a.x - me.x, a.z - me.z), is = a.who === 'lantern' ? this.n === 0 || !!this.film || (this.along && !a.group.userData.gone) : !!this.film || (this.n > 1 && this.n < LAST), there = is && d < SEEN;
+      const d = Math.hypot(a.x - me.x, a.z - me.z), is = a.who === 'lantern' ? this.home || !!this.film || (this.along && !a.group.userData.gone) : !!this.film || (this.n > 1 && this.n < LAST), there = is && d < SEEN;
       a.group.visible = there && (!this.film || a.group.userData.shown !== false); if (!there) continue; if (!a.fig) { this.dress(a); continue; }
       a.says -= dt; a.pose.kick = Math.max(0, a.pose.kick - dt / 0.55); const { mesh } = a.words, talks = a.says > 0 && d < 40; mesh.visible = talks; if (talks) { const k = Math.min(1, a.says / 0.2) * clamp(0.55 + d * 0.07, 0.75, 1.9); mesh.scale.setScalar(k); mesh.position.y = (a.who === 'lantern' ? 2.05 : 1.45) + a.pose.up + 0.5 * k; }
       a.kit.group.position.set(a.x, a.y, a.z); a.kit.group.rotation.y = a.pose.yaw; a.shade.scale.setScalar(1 / (1 + a.pose.up)); a.kit.time.value = this.time;
       const { root, state } = a.fig, eye = 1.5, dx = me.x - a.x, dz = me.z - a.z, side = wrap(Math.atan2(dx, dz) - a.pose.yaw), sees = d < 25 && Math.abs(side) < 1.8 ? clamp(side, -0.8, 0.8) : 0.35 * Math.sin(this.time * 0.7);
-      root.position.set(a.x, a.y + a.pose.up, a.z); root.rotation.set(0, a.pose.yaw, 0); state.uKick.value = 0.6 * a.pose.kick; state.uGlad.value = a.pose.stiff > 0.5 ? -a.pose.stiff : a.pose.glad; state.uGaze.value = [clamp(sees * 0.8, -0.7, 0.7), clamp((me.y + eye - a.y - (a.who === 'lantern' ? 1.4 : 0.85)) / Math.max(1.5, d), -0.4, 0.5)]; a.fig.far(d > PLAIN); state.uMid.value.setFromMatrixPosition(root.matrixWorld).y += a.who === 'lantern' ? 1.2 : 0.7;
-      if (a.who === 'lantern') { poseLantern(a.fig as Lantern, a.pose, this.time, sees); state.uFull.value = damp(state.uFull.value, 1 - 0.72 * a.pose.stiff, 5, dt); a.halo.at.position.y = 1.45 + a.pose.up; a.halo.power(state.uFull.value * (0.3 + 0.35 * MathUtils.smoothstep(d, 2, 14))); } else {
-        poseFuse(a.fig as Fuse, a.pose, this.time); const { charge: c, worn: w } = a.pose, dim = 1 - 0.8 * w * (0.5 + 0.5 * Math.sin(this.time * 17)); state.uRing.value.set(1.9 * dim + 0.6 * c, (0.5 + 1.9 * c) * dim, (0.12 + 2.9 * c) * dim); a.halo.at.position.y = 0.75 + a.pose.up; a.halo.power((0.12 + 0.7 * c + 0.8 * a.pose.kick) * (0.35 + 0.65 * MathUtils.smoothstep(d, 2, 9)) * dim);
+      root.position.set(a.x, a.y + a.pose.up, a.z); root.rotation.set(0, a.pose.yaw, 0); state.uKick.value = 0.6 * a.pose.kick; state.uGlad.value = a.pose.stiff > 0.5 ? -a.pose.stiff : a.pose.glad; state.uGaze.value = [clamp(sees * 0.8, -0.7, 0.7), clamp((me.y + eye - a.y - (a.who === 'lantern' ? 1.4 : 0.85)) / Math.max(1.5, d), -0.4, 0.5)]; a.fig.far(d > PLAIN); /* the camera of the player must not end up in them, that of a film may come close */ state.uMid.value.setFromMatrixPosition(root.matrixWorld).y += this.film ? 1e3 : a.who === 'lantern' ? 1.2 : 0.7;
+      if (a.who === 'lantern') { poseLantern(a.fig as Lantern, a.pose, this.time, sees); state.uFull.value = damp(state.uFull.value, 1 - 0.72 * a.pose.stiff, 5, dt); a.halo.at.position.y = 1.45 + a.pose.up; a.halo.power(state.uFull.value * (this.film ? 0.13 : 0.3 + 0.35 * MathUtils.smoothstep(d, 2, 14))); } else {
+        poseFuse(a.fig as Fuse, a.pose, this.time); const { charge: c, worn: w } = a.pose, dim = 1 - 0.8 * w * (0.5 + 0.5 * Math.sin(this.time * 17)); state.uRing.value.set(1.9 * dim + 0.6 * c, (0.5 + 1.9 * c) * dim, (0.12 + 2.9 * c) * dim); a.halo.at.position.y = 0.75 + a.pose.up; a.halo.power((0.12 + 0.7 * c + 0.8 * a.pose.kick) * (this.film ? 0.35 : 0.35 + 0.65 * MathUtils.smoothstep(d, 2, 9)) * dim);
       }
     }
   }
@@ -213,36 +218,38 @@ export class Tale implements Extra {
 
   /** A film has the stage: `at` is its middle, and everything of the story moves by the seconds of the film. Null when it is over. */
   stage(name: 'meet' | 'burst' | 'light' | null, spot?: { x: number; y: number; z: number; yaw: number }): void {
-    const { lantern: l, fuse: f } = this; this.film = name && { name, t: 0 }; this.scene = spot ?? null; for (const a of [l, f]) { a.group.userData.shown = true; a.words.mesh.visible = false; a.says = 0; }
-    if (!name) { Object.assign(l.pose, { ...POSE, yaw: l.pose.yaw }); Object.assign(f.pose, { ...POSE, yaw: f.pose.yaw }); this.crumbs.length = 0; } this.cue = -1;
+    const { lantern: l, fuse: f } = this; this.film = name && { name, t: 0 }; this.scene = spot ?? null; life.veil(0, 0, 0, 0); for (const a of [l, f]) { a.group.userData.shown = true; a.words.mesh.visible = false; a.says = 0; }
+    if (!name) { Object.assign(l.pose, { ...POSE, yaw: l.pose.yaw }); Object.assign(f.pose, { ...POSE, yaw: f.pose.yaw }); this.crumbs.length = 0; }
   }
-  private scene: { x: number; y: number; z: number; yaw: number } | null = null; private cue = -1;
-  /** One picture of a film further on. */
-  act(dt: number): void {
-    const { film: f, scene: o } = this; if (!f || !o) return; const was = f.t; f.t += dt; this.time += dt; const { t } = f, s = Math.sin(o.yaw), c = Math.cos(o.yaw), past = (at: number) => was < at && t >= at;
+  private scene: { x: number; y: number; z: number; yaw: number } | null = null;
+  /** The next picture of a film, `t` seconds after it has begun. */
+  act(t: number): void {
+    const { film: f, scene: o } = this; if (!f || !o) return; const was = f.t, dt = Math.max(0, t - was); f.t = t; this.time += dt; const s = Math.sin(o.yaw), c = Math.cos(o.yaw), past = (at: number) => was < at && t >= at;
     /** in the axes of the film: to the right and towards the camera */
-    const stand = (a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y = 0) => { a.x = o.x + c * x + s * z; a.z = o.z - s * x + c * z; a.y = o.y + y; Object.assign(a.pose, { ...POSE, kick: a.pose.kick, ...p, yaw: o.yaw + yaw }); };
-    ACTS[f.name]({ t, past, stand, lantern: this.lantern, fuse: this.fuse, say: (who, text, long) => this.say(who, text, long) });
+    const stand = (a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y = 0) => { a.x = o.x + c * x + s * z; a.z = o.z - s * x + c * z; const h = this.ground.height(a.x, a.z); a.y = (h !== null && Math.abs(h - o.y) < 1 ? h : o.y) + y; Object.assign(a.pose, { ...POSE, kick: a.pose.kick, ...p, yaw: o.yaw + yaw }); };
+    ACTS[f.name]({ t, past, stand, lantern: this.lantern, fuse: this.fuse, say: (who, text, long) => this.say(who, text, long), veil: (r, much) => life.veil(o.x, o.z, r, much) });
     this.places(o.x, o.z); this.pictures(dt, { x: o.x + s * 6, y: o.y, z: o.z + c * 6 }); this.pool.update(dt, this.ground, this.lantern, f.name === 'light' ? 0.4 : 1 - 0.75 * this.lantern.pose.stiff);
   }
 
   /** They are not walked through, and passers-by go round what stands there. */
   solids(x: number, z: number): readonly Solid[] {
     const out: Solid[] = [], ring = (px: number, pz: number, r: number, base: number, high: number) => { if (Math.hypot(px - x, pz - z) < 9) out.push({ ring: Array.from({ length: 6 }, (_, i) => [px + Math.cos((i * Math.PI) / 3) * r, pz + Math.sin((i * Math.PI) / 3) * r]).flat(), base: base - 0.2, top: base + high, thin: true }); };
-    for (const s of this.set.values()) if (s.r) ring(s.x, s.z, s.r, s.y, 2.2); const { fuse: f, lantern: l } = this; if (f.group.visible && this.n > 2) ring(f.x, f.z, 0.4, f.y, 1.2); if (l.group.visible && this.n === 0) ring(l.x, l.z, 0.35, l.y, 2);
+    for (const s of this.set.values()) if (s.r) ring(s.x, s.z, s.r, s.y, 2.2); const { fuse: f, lantern: l } = this; if (f.group.visible && this.n > 2) ring(f.x, f.z, 0.4, f.y, 1.2); if (l.group.visible && this.home) ring(l.x, l.z, 0.35, l.y, 2);
     return out;
   }
-  dispose(): void { this.gone = true; for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
+  dispose(): void { this.gone = true; life.veil(0, 0, 0, 0); for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
 }
 
 /** Seconds into the films at which the doors burst, and the switch goes over. */
 export const BURST = 5.2, LEVER = 9.4;
-interface Stage { t: number; past(at: number): boolean; stand(a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y?: number): void; lantern: Actor; fuse: Actor; say(who: Who, text: string, seconds?: number): void }
+interface Stage { t: number; past(at: number): boolean; stand(a: Actor, x: number, z: number, yaw: number, p: Partial<Pose>, y?: number): void; lantern: Actor; fuse: Actor; say(who: Who, text: string, seconds?: number): void; /** the city is dark from so many metres on */ veil(r: number, much: number): void }
 const beat = (t: number, from: number, to: number) => ramp(t, from, from + 0.25) * (1 - ramp(t, to - 0.25, to));
 /** What the two do in the films, by the second. */
 const ACTS: Record<'meet' | 'burst' | 'light', (o: Stage) => void> = {
   // it stands like any lamp until somebody comes near, wakes up, and stretches its legs for the first time in two hundred years
-  meet({ t, stand, lantern, fuse, past }) {
+  meet({ t, stand, lantern, fuse, past, veil }) {
+    // two weak moments, then it is gone; it comes back from here on
+    veil(t < 10.6 ? -VEIL : (t - 10.6) * 170 - VEIL, t > 16 ? 0 : 0.97 * ramp(t, 1.5, 3.1) * (uStill.value ? 1 : 1 - 0.55 * beat(t, 1.9, 2.5)));
     const wakes = ramp(t, 4.3, 4.9), step = ramp(t, 8.6, 9.8); fuse.group.userData.shown = false; if (past(4.4)) lantern.pose.kick = 1;
     stand(lantern, -0.25, 0.55 * step - 0.4, 0.95 * ramp(t, 5.4, 6.2) * (1 - 0.35 * ramp(t, 8.4, 9)), { stiff: 1 - wakes, wave: beat(t, 9.9, 13), glad: beat(t, 6.4, 8.2) + ramp(t, 10, 10.4), run: beat(t, 8.5, 9.9), way: 1.1 * step, up: 0.16 * Math.sin(Math.PI * clamp((t - 4.5) / 0.5, 0, 1)) });
   },
@@ -252,7 +259,9 @@ const ACTS: Record<'meet' | 'burst' | 'light', (o: Stage) => void> = {
     stand(fuse, runs * 2.2, 0.35 + 2.1 * leap + runs * 1.6, runs > 0 ? 0.95 : 0.9 * Math.sin(ramp(t, 6.4, 8.8) * Math.PI * 2), { up: u > 0 ? Math.sin(Math.PI * leap) * 1.15 : 0, run: ramp(t, 9.2, 9.5), way: runs * 4.6, charge: beat(t, 8.2, 9.2) * 0.6 });
   },
   // the lever is on the right hand of the hero; the fuse leaves with her case, and turns round once more
-  light({ t, stand, lantern, fuse, past, say }) {
+  light({ t, stand, lantern, fuse, past, say, veil }) {
+    // she lets go, and after the lever the light runs over the city, slowly at first
+    const runs = Math.max(0, t - LEVER - 0.5); veil(runs ? runs * 24 + runs * runs * 34 - VEIL : -VEIL, t > 19 ? 0 : 0.98 * ramp(t, 4.2, 5.8) * (uStill.value ? 1 : 1 - 0.5 * beat(t, 4.7, 5.3)));
     const leaves = Math.max(0, t - 19.5), turns = beat(t, 21.4, 23.6); if (past(LEVER)) lantern.pose.kick = fuse.pose.kick = 1; if (past(11.6)) say('lantern', 'Da ist es wieder!', 2.4); if (past(21.5)) say('fuse', 'Tschüss, Berlin!', 2.2);
     const cheer = ramp(t, 11.2, 11.6), hop = cheer * (1 - ramp(t, 18.6, 19.2)) * Math.abs(Math.sin(t * 5)) * (uStill.value ? 0.1 : 0.34), way = Math.min(leaves, 1.9) * 1.3 + Math.max(0, t - 23.6) * 1.3;
     stand(lantern, -2.2, -0.3, 0.5, { glad: cheer, wave: beat(t, 20.2, 26), up: hop * 0.6, stiff: 0 }); stand(fuse, 1.9 + way, 0.2 + way * 0.35, leaves ? 1.2 * (1 - turns) - 0.1 * turns : -0.4, { glad: cheer, up: hop, run: leaves && !turns ? 1 : 0, way: way * 1.1, wave: turns });
@@ -305,8 +314,8 @@ class Prints {
     const look = this.d.add(new ShaderMaterial({ uniforms: { uMap: { value: map }, uLamp: this.at, uTime: this.time, uStill }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
       vertexShader: 'attribute float aNth; varying vec2 vUv; varying vec3 vAt; varying float vN; void main() { vUv = uv; vN = aNth; vec4 w = instanceMatrix * vec4( position, 1.0 ); vAt = w.xyz; gl_Position = projectionMatrix * modelViewMatrix * w; }',
       fragmentShader: `uniform sampler2D uMap; uniform vec3 uLamp; uniform float uTime, uStill; varying vec2 vUv; varying vec3 vAt; varying float vN;
-        void main() { float a = texture2D( uMap, vUv ).a, d = distance( vAt.xz, uLamp.xy ), near = smoothstep( ${LIGHT.toFixed(1)}, ${(LIGHT * 0.45).toFixed(1)}, d ) * uLamp.z, run = pow( max( 0.0, 0.5 + 0.5 * sin( vN * 0.42 - uTime * mix( 7.0, 1.0, uStill ) ) ), 6.0 );
-          gl_FragColor = vec4( mix( vec3( 0.1, 0.75, 1.5 ), vec3( 0.75, 1.7, 2.4 ), run ) * a * near * ( 0.75 + 0.9 * run ), 1.0 ); }`.replace('smoothstep( 10.0, 4.5, d )', '( 1.0 - smoothstep( 4.5, 10.0, d ) )') }));
+        void main() { float a = texture2D( uMap, vUv ).a, d = distance( vAt.xz, uLamp.xy ), near = ( 1.0 - smoothstep( ${(LIGHT * 0.45).toFixed(1)}, ${LIGHT.toFixed(1)}, d ) ) * uLamp.z, run = pow( max( 0.0, 0.5 + 0.5 * sin( vN * 0.42 - uTime * mix( 7.0, 1.0, uStill ) ) ), 6.0 );
+          gl_FragColor = vec4( mix( vec3( 0.1, 0.75, 1.5 ), vec3( 0.75, 1.7, 2.4 ), run ) * a * near * ( 0.75 + 0.9 * run ), 1.0 ); }` }));
     const g = this.d.add(new PlaneGeometry(0.2, 0.4).rotateX(-Math.PI / 2)); this.own = new InstancedBufferAttribute(new Float32Array(PRINTS), 1); g.setAttribute('aNth', this.own); this.mesh = this.d.add(new InstancedMesh(g, look, PRINTS)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; to.add(this.mesh);
   }
   update(time: number, seen: number, lamp: { x: number; z: number }, power: number): void {
