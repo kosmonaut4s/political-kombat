@@ -84,7 +84,7 @@ it('the shaders of arenas and entrances are there to be made while the city load
   for (const layer of [new Arenas(s), new Entrances(s)]) {
     const first = world.children.find((o) => (o as Mesh).isMesh) as Mesh, looks = first.material as Material[]; let gone = 0; for (const m of looks) m.addEventListener('dispose', () => { gone++; });
     expect(first.visible).toBe(false); expect(looks).toHaveLength(3); expect(Object.keys(first.geometry.attributes)).toEqual(expect.arrayContaining(['position', 'normal']));
-    layer.add({ cx: 90, cz: 90, city: null, heights: new Float32Array(51 * 51) } as unknown as Chunk, '90_90'); layer.remove('90_90'); expect(gone).toBe(0); layer.dispose(); expect(gone).toBe(3); expect(world.children.some((o) => (o as Mesh).isMesh)).toBe(false);
+    layer.add({ cx: 90, cz: 90, city: null, solids: [], heights: new Float32Array(51 * 51) } as unknown as Chunk, '90_90'); layer.remove('90_90'); expect(gone).toBe(0); layer.dispose(); expect(gone).toBe(3); expect(world.children.some((o) => (o as Mesh).isMesh)).toBe(false);
   }
   vi.unstubAllGlobals();
 });
