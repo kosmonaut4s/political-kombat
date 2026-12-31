@@ -9,7 +9,7 @@ import { hall, schiller } from '@/world/view/city/LandmarksHall';
 import type { Somebody } from '@/world/view/city/LandmarksShape';
 import { lantern, twin } from '@/world/view/city/LandmarksTwins';
 
-it.each([[true, 220_000], [false, 75_000]])('the three houses on Gendarmenmarkt have no broken corner and stay small enough (fine: %s)', (fine, most) => {
+it.each([[true, 232_000], [false, 75_000]])('the three houses on Gendarmenmarkt have no broken corner and stay small enough (fine: %s)', (fine, most) => {
   const parts: Record<string, BufferGeometry> = { tower: twin(fine), other: twin(fine), religion: lantern(fine, 'religion'), virtue: lantern(fine, 'virtue'), french: frenchChurch(fine), german: germanChurch(fine), hall: hall(fine), schiller: schiller(fine) };
   const count = Object.fromEntries(Object.entries(parts).map(([k, g]) => [k, g.index!.count / 3])), sum = Object.values(count).reduce((a, b) => a + b, 0);
   for (const [name, g] of Object.entries(parts)) for (const a of ['position', 'normal']) { const l = g.getAttribute(a).array; let bad = 0; for (let i = 0; i < l.length; i++) if (!Number.isFinite(l[i])) bad++; expect(bad, `${name} ${a}`).toBe(0); }

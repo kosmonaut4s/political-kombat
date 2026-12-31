@@ -14,6 +14,7 @@ const CLOSE = 45, MANY = 96;
 const STONE: Partial<Record<Look, string>> = { relief: '#8f8272', stone: '#7f7160', copper: '#4f9c86', pale: '#e8e4dc' }, TALL: Record<Somebody['who'], number> = { muse: 1.8, faith: 1.8, seated: 1.39 };
 const put = new Matrix4(), size = new Matrix4(), own = new Matrix4();
 export type Who = 'religion' | 'virtue';
+const ALL = ['religion', 'virtue', 'muse', 'faith', 'seated'] as const;
 /** Where the feet of the two figures are above the ground, and how many metres one metre of the model is: 5.6 m to the tip of the palm on the French dome, 7 m with the globe on the German one. */
 export const STANDS: Record<Who, { y: number; size: number }> = { religion: { y: 64.86, size: 2.2 }, virtue: { y: 65.3, size: 2.6 } };
 
@@ -34,7 +35,7 @@ export function goldLook(d: Disposer, s: Shared, sheet: Texture): MeshStandardMa
       .replace('#include <emissivemap_fragment>', /* glsl */`{
         float open = smoothstep( 0.0, 0.75, fine.b ); vec3 n = inverseTransformDirection( normal, viewMatrix ), to = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ), r = reflect( - to, n );
         // where it is worn it is pale and smooth, in the depth of the folds red and dull
-        vec3 gold = mix( vec3( 0.42, 0.15, 0.025 ), vec3( 1.0, 0.63, 0.2 ), open ); gold += ( 1.0 - gold ) * 0.7 * pow( max( 0.0, 1.0 - saturate( dot( n, to ) ) ), 5.0 ); roughnessFactor = mix( 0.6, 0.3, open );
+        vec3 gold = mix( vec3( 0.42, 0.15, 0.025 ), vec3( 1.0, 0.63, 0.2 ), open ); gold += ( 1.0 - gold ) * 0.7 * pow( max( 0.0, 1.0 - max( 0.25, dot( n, to ) ) ), 5.0 ); roughnessFactor = mix( 0.6, 0.3, open );
         // the dark sky above, a band of light along the horizon, and the dim roofs below: this is what makes it look like metal
         float level = r.y + 0.05; vec3 seen = mix( vec3( 0.012, 0.016, 0.05 ), vec3( 0.36, 0.22, 0.15 ) + uHaze * 0.7, exp( - level * level * ( level > 0.0 ? 15.0 : 30.0 ) ) ) + step( level, 0.0 ) * ( 1.0 - exp( level * 5.0 ) ) * ( vec3( 0.085, 0.045, 0.02 ) + glowAt( vSpot.xz + r.xz * 18.0 ) * 0.12 );
         vec4 city = cityIn( vSpot, r, 5.0 ); seen += min( city.rgb, vec3( 0.6 ) ) * city.a * 0.22;
@@ -72,13 +73,13 @@ export function stoneLook(d: Disposer, s: Shared, sheet: Texture): MeshStandardM
 export class Figures {
   private readonly shapes = new Map<string, Mesh>();
   private readonly looks = new Map<string, MeshStandardMaterial>();
-  private readonly shown: { fine: Object3D; plain: Object3D; at: Vector3; group: Object3D }[] = [];
+  private readonly shown: { fine: Mesh; plain: Mesh; at: Vector3; group: Object3D }[] = [];
   private readonly people: { who: Somebody['who']; m: Matrix4; at: Vector3; tint: Color; group: Object3D }[] = [];
   private readonly crowd = new Map<string, InstancedMesh>();
-  private readonly last = new Vector3(Infinity); private coming?: Promise<void>; private gone = false; private crisp = true;
+  private readonly last = new Vector3(Infinity); private coming?: Promise<void>; private detail?: Promise<void>; private gone = false; private crisp = true;
   constructor(private readonly d: Disposer, private readonly s: Shared, private readonly root: Group) {}
   /** Whether the fine models may be shown at all. */
-  set sharp(on: boolean) { this.crisp = on; this.last.set(Infinity, 0, 0); }
+  set sharp(on: boolean) { this.crisp = on; this.last.set(Infinity, 0, 0); if (on && this.crowd.size) this.refine(); }
   /** The same gold on something tiny, for the first pictures: so its shader is made while the city loads. */
   trial(speck: BufferGeometry) {
     const flat = this.d.add(new DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1)), gold = new Mesh(speck, goldLook(this.d, this.s, flat)), stone = this.d.add(new InstancedMesh(speck, stoneLook(this.d, this.s, flat), 1)); stone.setMatrixAt(0, new Matrix4()); stone.setColorAt(0, new Color()); gold.frustumCulled = stone.frustumCulled = false; return [gold, stone];
@@ -86,14 +87,19 @@ export class Figures {
 
   private load() {
     return this.coming ??= (async () => {
-      const names = (['religion', 'virtue', 'muse', 'faith', 'seated'] as const).flatMap((n) => [n, `${n}-low`]), pictures = new TextureLoader();
-      const [{ scene }, ...sheets] = await Promise.all([new GLTFLoader().loadAsync(assetUrl('assets/domes/figures.glb')), ...names.map((n) => pictures.loadAsync(assetUrl(`assets/domes/${n}.webp`)))]);
+      const [{ scene }] = await Promise.all([new GLTFLoader().loadAsync(assetUrl('assets/domes/figures.glb')), this.dress(ALL.map((n) => `${n}-low`))]);
       scene.traverse((o) => { if ((o as Mesh).isMesh) { this.shapes.set(o.name, o as Mesh); this.d.add((o as Mesh).geometry as BufferGeometry); } });
-      names.forEach((n, i) => { const t = this.d.add(sheets[i]); t.flipY = false; t.anisotropy = 8; this.looks.set(n, (i < 4 ? goldLook : stoneLook)(this.d, this.s, t)); });
-      for (const n of names.slice(4)) { const o = this.d.add(new InstancedMesh(this.shapes.get(n)!.geometry, this.looks.get(n), MANY)); o.setColorAt(0, new Color()); o.count = 0; o.frustumCulled = false; o.name = n; this.crowd.set(n, o); this.root.add(o); }
-      if (this.gone) this.d.dispose(); // somebody left while it was still on its way
-      else await this.s.gr.upload(sheets);
+      for (const n of ALL.slice(2)) for (const name of [n, `${n}-low`]) { const o = this.d.add(new InstancedMesh(this.shapes.get(name)!.geometry, undefined, MANY)); o.setColorAt(0, new Color()); o.count = 0; o.visible = o.frustumCulled = false; o.name = name; this.crowd.set(name, o); this.root.add(o); }
+      if (this.gone) { this.dispose(); this.d.dispose(); } // somebody left while it was still on its way
+      else if (this.crisp) this.refine();
     })();
+  }
+  /** The large sheets, only for whoever gets to see the fine models. */
+  private refine() { void (this.detail ??= this.dress([...ALL])).then(() => this.last.set(Infinity, 0, 0)).catch((e: unknown) => console.error('Kuppelfiguren', e)); }
+  private async dress(names: string[]) {
+    const pictures = new TextureLoader(), sheets = await Promise.all(names.map((n) => pictures.loadAsync(assetUrl(`assets/domes/${n}.webp`)))); for (const t of sheets) { this.d.add(t).flipY = false; t.anisotropy = 8; }
+    if (this.gone) { this.d.dispose(); return; }
+    await this.s.gr.upload(sheets); names.forEach((n, i) => this.looks.set(n, (/^(rel|vir)/.test(n) ? goldLook : stoneLook)(this.d, this.s, sheets[i])));
   }
   /** Puts one of them on her dome, as soon as she is there. */
   async put(group: Group, who: Who, p: Place, on: (work: () => void) => void) {
@@ -115,12 +121,12 @@ export class Figures {
     for (let i = this.people.length; i--;) if (!this.people[i].group.parent) this.people.splice(i, 1);
     for (const o of this.crowd.values()) o.count = 0;
     for (const { who, m, at, tint } of this.people) {
-      const name = this.crisp && at.distanceToSquared(eye) < CLOSE * CLOSE ? who : `${who}-low`, o = this.crowd.get(name)!, from = this.shapes.get(name)!; if (o.count === MANY) continue;
+      const name = this.crisp && this.looks.has(who) && at.distanceToSquared(eye) < CLOSE * CLOSE ? who : `${who}-low`, o = this.crowd.get(name)!, from = this.shapes.get(name)!; if (o.count === MANY) continue;
       o.setColorAt(o.count, tint); o.setMatrixAt(o.count++, put.copy(m).multiply(size.makeScale(1 / TALL[who], 1 / TALL[who], 1 / TALL[who])).multiply(own.compose(from.position, from.quaternion, from.scale)));
     }
-    for (const o of this.crowd.values()) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = o.instanceColor!.needsUpdate = true; }
+    for (const o of this.crowd.values()) { o.visible = o.count > 0; if (o.visible) o.material = this.looks.get(o.name)!; o.instanceMatrix.needsUpdate = o.instanceColor!.needsUpdate = true; }
   }
-  private look(eye: Vector3 | null) { for (const f of this.shown) { f.fine.visible = this.crisp && !!eye && eye.distanceToSquared(f.at) < NEAR * NEAR; f.plain.visible = !f.fine.visible; } }
+  private look(eye: Vector3 | null) { for (const f of this.shown) { const look = this.looks.get(f.fine.name); f.fine.visible = this.crisp && !!look && !!eye && eye.distanceToSquared(f.at) < NEAR * NEAR; f.plain.visible = !f.fine.visible; if (f.fine.visible) f.fine.material = look!; } }
   update(eye: Vector3) { for (let i = this.shown.length; i--;) if (!this.shown[i].group.parent) this.shown.splice(i, 1); this.look(eye); if (this.crowd.size && (eye.distanceToSquared(this.last) > 1 || this.people.some((p) => !p.group.parent))) { this.last.copy(eye); this.sort(eye); } }
   dispose() { this.gone = true; this.shown.length = this.people.length = 0; for (const o of this.crowd.values()) o.removeFromParent(); }
 }
