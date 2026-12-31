@@ -65,7 +65,7 @@ export class People implements Layer {
   private readonly motions: { sex: 'f' | 'm'; rig: Rig; motion: Motion }[] = [];
   private readonly files = new Map<string, Promise<Int16Array>>();
   private readonly spots: Many; private readonly umbrellas: Many; private readonly phones: Many;
-  private saying: Saying | null = null;
+  private saying: Saying | null = null; private drawn = 0;
   private job: Job | null = null;
   private level = LEVELS.LOW;
   /** the roof where people dance near the player, and who they are */
@@ -138,6 +138,7 @@ export class People implements Layer {
     await ready;
   }
   /** Goes on with the movements for as long as a picture can spare. */
+  private say(): Saying { const s = this.d.add(new Saying()); s.sprite.frustumCulled = false; this.root.add(s.sprite); this.off.push(s.sprite); return s; }
   private work() {
     const { job } = this; if (!job) return;
     try { const until = performance.now() + SPARE; let r = job.work.next(); while (!r.done && performance.now() < until) r = job.work.next(); if (r.done) { this.job = null; job.done(r.value); } } catch (e) { this.job = null; job.fail(e); }
@@ -200,7 +201,7 @@ export class People implements Layer {
       away[i] = d; there[i] = t; let k = n++; for (; k && away[order[k - 1]] > d; k--) order[k] = order[k - 1]; order[k] = i;
     }
     for (let i = 0; i < figures.length; i++) { const f = figures[i]; if (f) f.near.count = f.near.seen = f.far.count = f.far.seen = 0; }
-    this.spots.count = this.umbrellas.count = this.phones.count = 0; if (this.saying) this.saying.sprite.visible = false;
+    this.spots.count = this.umbrellas.count = this.phones.count = 0; this.saying ??= this.say(); this.saying.sprite.visible = this.drawn < 3 && !!++this.drawn; // empty in the first pictures, so that nothing has to be compiled when somebody first speaks
     for (let k = 0; k < n; k++) fine[k] = away[order[k]] < FINE && close < level.fine ? (close++, 1) : 0;
     // first whoever is far away, then the near ones, whom the mirror shows as if they were far away as well
     for (let pass = 0; pass < 2; pass++) for (let k = 0; k < n; k++) {
@@ -211,7 +212,7 @@ export class People implements Layer {
       moment(f.sex, p.clip, p.at, o > 0, two, 0); if (hand) moment(f.sex, p.clip, p.at, false, two, 3); else moment(f.sex, p.from, p.fromAt, o > 0, two, 3);
       if (pass) { this.put(p, f.near, there[i], mix, lit, light); if (this.mirrors) this.put(p, f.far, there[i], mix, lit, light); } else { this.put(p, f.far, there[i], mix, lit, light); f.far.seen = f.far.count; }
       this.carry(p, f, there[i], mix, lamp, now, was);
-      if (says?.who === p && says.left > 0 && away[i] < 30) { if (!this.saying) { this.saying = this.d.add(new Saying()); this.root.add(this.saying.sprite); this.off.push(this.saying.sprite); } this.saying.show(says.text, p.own, says.left, over.set(p.x, p.y + (lamp > 0 ? 2.5 : 1.98), p.z), away[i]); }
+      if (says?.who === p && says.left > 0 && away[i] < 30) { this.saying.show(says.text, p.own, says.left, over.set(p.x, p.y + (lamp > 0 ? 2.5 : 1.98), p.z), away[i]); }
     }
     for (let i = 0; i < figures.length; i++) { const f = figures[i]; if (f) { f.near.seen = f.near.count; f.near.send(lens); f.far.send(lens); } }
     for (const m of [this.spots, this.umbrellas, this.phones]) { m.seen = m.count; m.send(lens); }
