@@ -111,7 +111,7 @@ export class FileRain {
   /** files that somebody has: seconds since, where they were, and whom they fly to */
   private readonly taken = new Map<number, { age: number; from: Spot; to: () => Spot | null }>(); private readonly heights = new Map<number, number>();
   private t = 0; private gone = false; private target: { x: number; y: number; z: number; yaw: number } | null = null;
-  constructor(world: Object3D, shared: Shared, private readonly ground: Ground, private readonly show: { n: number; place: FestPlace }) {
+  constructor(world: Object3D, shared: Shared, private readonly ground: Ground, private readonly show: { n: number; place: FestPlace }, /** the numbers of those that somebody has */ private readonly caught: Set<number>) {
     const { d, root, case_, lid } = this, { place: { x, z } } = show, floor = ground.height(x, z) ?? 0, kit = this.kit = new Kit(shared.q.id !== 'LOW'); this.at = { x, y: floor + SHEET.high, z };
     root.userData.layer = true; world.add(root); root.add(kit.group, case_); case_.add(lid); case_.scale.setScalar(HUGE); lid.position.z = -HINGE; this.light = beam(d, kit.time); this.light.lifted.value = 1; this.cone = beam(d, kit.time, new CylinderGeometry(20, 3, SHEET.high, 48, 1, true).rotateX(Math.PI).translate(0, SHEET.high / 2, 0)); this.cone.mesh.position.set(x, floor, z); root.add(this.cone.mesh); root.add(this.light.mesh);
     const shape = d.add(new PlaneGeometry(1, 1).translate(0, 0.5, 0)); this.shafts = d.add(new InstancedMesh(shape, d.add(shaftLook(kit.time)), MOST)); this.looks = new InstancedBufferAttribute(new Float32Array(MOST * 2), 2); shape.setAttribute('aLook', this.looks); this.shafts.count = 0; this.shafts.frustumCulled = false; root.add(this.shafts);
@@ -129,11 +129,11 @@ export class FileRain {
   private floor(i: number, x: number, z: number): number { let y = this.heights.get(i); if (y === undefined) { y = this.ground.height(x, z) ?? this.at.y - SHEET.high; this.heights.set(i, y); } return y; }
   private each(t: number, f: (i: number, s: NonNullable<ReturnType<typeof sheetAt>>, y: number) => void) { for (let i = Math.max(0, Math.floor((t - SHEET.falls - SHEET.lies) / SHEET.every)); i <= t / SHEET.every; i++) { const s = sheetAt(this.show, i, t); if (s) f(i, s, this.floor(i, s.to.x, s.to.z)); } }
   /** The file that somebody who stands there can catch now, or -1. */
-  reach({ x, y, z }: Spot, wheels: boolean): number { let best = -1, least: number = wheels ? CATCH.wheels : CATCH.foot; this.each(this.t, (i, s, floor) => { const d = Math.hypot(s.x - x, s.z - z), up = floor + s.y - y; if (d < least && up < 2.9 && up > -1.6 && !this.taken.has(i)) { least = d; best = i; } }); return best; }
-  /** It flies to whoever has caught it. Without a number it is the one next to them: who has caught something is known, but not what. */
+  reach({ x, y, z }: Spot, wheels: boolean): number { let best = -1, least: number = wheels ? CATCH.wheels : CATCH.foot; this.each(this.t, (i, s, floor) => { const d = Math.hypot(s.x - x, s.z - z), up = floor + s.y - y; if (d < least && up < 2.9 && up > -1.6 && !this.caught.has(i)) { least = d; best = i; } }); return best; }
+  /** It flies to whoever has caught it. Without a number, from an older server, it is the one next to them. */
   take(to: () => Spot | null, i = -1) {
-    const who = to(); let near = i, least = 9; if (near < 0 && who) this.each(this.t, (k, s) => { const d = Math.hypot(s.x - who.x, s.z - who.z); if (d < least && s.y < 4 && !this.taken.has(k)) { least = d; near = k; } });
-    const s = near < 0 ? null : sheetAt(this.show, near, this.t); if (s) this.taken.set(near, { age: 0, from: { x: s.x, y: this.floor(near, s.to.x, s.to.z) + s.y, z: s.z }, to });
+    const who = to(); let near = i, least = 9; if (near < 0 && who) this.each(this.t, (k, s) => { const d = Math.hypot(s.x - who.x, s.z - who.z); if (d < least && s.y < 4 && !this.caught.has(k)) { least = d; near = k; } });
+    const s = near < 0 || this.caught.has(near) ? null : sheetAt(this.show, near, this.t); if (s) { this.caught.add(near); this.taken.set(near, { age: 0, from: { x: s.x, y: this.floor(near, s.to.x, s.to.z) + s.y, z: s.z }, to }); }
   }
   /** Where the stamp comes down: on the round, near whoever has caught the last file, but not on them. */
   aim({ x, z }: { x: number; z: number }): { x: number; z: number } {
@@ -157,7 +157,7 @@ export class FileRain {
       if (n >= MOST) return; o.position.set(x, y, z); o.rotation.set(turn[0], turn[1], turn[2]); o.scale.setScalar(size); o.updateMatrix(); files?.setMatrixAt(n, o.matrix); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); shafts.setMatrixAt(n, o.matrix); looks.setXY(n, shine, left); n++;
     };
     const fades = 1 - ramp(over, 0, 0.9);
-    if (t >= 0 && fades > 0) this.each(Math.min(t, won ?? t), (i, s, floor) => { if (!this.taken.has(i)) put(s.x, floor + s.y + (1 - fades) * 6, s.z, s.turn, fades * Math.min(1, s.left * 14, (t - i * SHEET.every) * 3), fades * (1 - ramp(s.y, 9, 18)), s.left); });
+    if (t >= 0 && fades > 0) this.each(Math.min(t, won ?? t), (i, s, floor) => { if (!this.caught.has(i)) put(s.x, floor + s.y + (1 - fades) * 6, s.z, s.turn, fades * Math.min(1, s.left * 14, (t - i * SHEET.every) * 3), fades * (1 - ramp(s.y, 9, 18)), s.left); });
     for (const [, c] of this.taken) { if ((c.age += dt) > CAUGHT) continue; const k = ramp(c.age, 0, CAUGHT), to = c.to() ?? c.from; put(c.from.x + (to.x - c.from.x) * k, c.from.y + (to.y + 1.2 - c.from.y) * k + Math.sin(k * Math.PI) * 1.1, c.from.z + (to.z - c.from.z) * k, [c.age * 9, c.age * 13, 0], 1 - 0.75 * k, 1 - k, 1); }
     for (const m of [files, shafts]) if (m) { m.count = n; m.instanceMatrix.needsUpdate = true; m.visible = n > 0; } looks.needsUpdate = true;
 
