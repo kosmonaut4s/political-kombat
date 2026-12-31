@@ -12,7 +12,7 @@ const berlin = async (page: Page) => { await page.goto('./?debug#/berlin'); awai
 
 const chip = (page: Page, n: number, of = 14) => expect(page.getByTestId('life-chip')).toContainText(`${n}/${of}`);
 /** Walks up to something that is broken and repairs it. */
-const mend = async (page: Page, x: number, z: number, act: string) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: 20_000 * SLOW }); await page.keyboard.press('KeyE'); };
+const mend = async (page: Page, x: number, z: number, act: string) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: 20_000 * SLOW }); /* whoever walks there is known to the server by then */ await page.waitForTimeout(1000); await page.keyboard.press('KeyE'); };
 
 test('Alexanderplatz: what somebody repairs is light for them from then on, without a film, and counts for everybody', async ({ page }) => {
   test.slow();
