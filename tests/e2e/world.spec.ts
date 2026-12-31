@@ -137,8 +137,10 @@ test('Berlin: M shows the city from above, one walks on meanwhile, and Escape br
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' });
   await ready(page);
   await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
+  // `high` and `perspective` change with the key, the lens and the signs only with the next picture: so nothing is read before a whole picture has been made
+  const picture = () => page.evaluate(() => new Promise<void>((yes) => { requestAnimationFrame(() => requestAnimationFrame(() => yes())); }));
   /** the camera as seen from the player: metres beside, above and behind them, and its lens */
-  const lens = () => page.evaluate(() => { const { camera: c, mover: m } = (window as unknown as { __world: { camera: { high: number; up: boolean; perspective: string; yaw: number; pitch: number; lens: { fov: number; near: number; position: { x: number; y: number; z: number } } }; mover: { x: number; y: number; z: number } } }).__world, p = c.lens.position, n = (v: number) => +v.toFixed(2); return { high: c.high, up: c.up, at: [p.x - m.x, p.y - m.y, p.z - m.z].map(n), fov: n(c.lens.fov), near: n(c.lens.near), yaw: n(c.yaw), pitch: n(c.pitch), perspective: c.perspective }; });
+  const lens = async () => { await picture(); return page.evaluate(() => { const { camera: c, mover: m } = (window as unknown as { __world: { camera: { high: number; up: boolean; perspective: string; yaw: number; pitch: number; lens: { fov: number; near: number; position: { x: number; y: number; z: number } } }; mover: { x: number; y: number; z: number } } }).__world, p = c.lens.position, n = (v: number) => +v.toFixed(2); return { high: c.high, up: c.up, at: [p.x - m.x, p.y - m.y, p.z - m.z].map(n), fov: n(c.lens.fov), near: n(c.lens.near), yaw: n(c.yaw), pitch: n(c.pitch), perspective: c.perspective }; }); };
   const high = (is: number) => expect.poll(async () => (await lens()).high, { timeout: 60_000 * SLOW }).toBe(is), map = page.getByTestId('world-map'), menu = page.locator('[role=dialog]:not(.map)');
   // the camera falls into place behind somebody who has just arrived
   let was = await lens(); await expect.poll(async () => { const last = was; was = await lens(); return JSON.stringify(last) === JSON.stringify(was); }, { timeout: 30_000 * SLOW, intervals: [700] }).toBe(true);
@@ -152,7 +154,7 @@ test('Berlin: M shows the city from above, one walks on meanwhile, and Escape br
   await page.keyboard.press('Escape'); await high(0); expect(await lens()).toEqual(was); await expect(menu).toHaveCount(0); await expect(map).toHaveCount(0);
 
   // both looks of the map can do the same: here a place is moved to the middle and chosen over the city, and shown on the plan
-  await page.keyboard.press('KeyM'); await high(1); const gate = map.getByRole('button', { name: 'Brandenburger Tor' }), there = async () => { const b = (await gate.boundingBox())!; return [b.x, b.y].map(Math.round); };
+  await page.keyboard.press('KeyM'); await high(1); const gate = map.getByRole('button', { name: 'Brandenburger Tor' }), there = async () => { await picture(); const b = (await gate.boundingBox())!; return [b.x, b.y].map(Math.round); };
   await expect.poll(async () => (await there())[0]).toBeGreaterThan(0); const [gx, gy] = await there(), stood = await world(page);
   await page.mouse.move(640, 300); await page.mouse.down(); await page.mouse.move(700, 340, { steps: 6 }); await page.mouse.up(); await expect.poll(there).toEqual([gx + 60, gy + 40]);
   await gate.click(); await expect(page.getByTestId('map-card')).toContainText('Langhans'); await expect.poll(async () => { const last = await there(); await page.waitForTimeout(400); return JSON.stringify(last) === JSON.stringify(await there()); }, { timeout: 30_000 * SLOW }).toBe(true);
