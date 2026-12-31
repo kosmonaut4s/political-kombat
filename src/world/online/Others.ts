@@ -19,11 +19,11 @@ import type { Ground } from '../core/Ground';
 import { floor, type Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
-import { guestOf, type Held, held, hold, lay, LOUNGE, postOf, seatIn } from '../play/cabin';
-import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from '../play/climb';
+import { BERTHS, guestOf, type Held, held, hold, lay, LOUNGE, postOf, seatIn, TRAM_DOOR } from '../play/cabin';
+import { ashore, atDoor, beside, BESIDE_TRAM, type Climb, climbOn, during, platform, sided } from '../play/climb';
 import { LANDS, type River } from '../play/hull';
 import { Bearing, DRIVES } from '../play/drive';
-import { type Cab, hasDoor, hasPillion, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride, takesGuests } from '../play/seat';
+import { type Cab, hasDoor, hasPillion, isBoat, isCar, isHull, isShut, isSky, type Gates, type Host, type Lent, type Pose, type Ride, takesGuests } from '../play/seat';
 import { Fellow } from '../under/Rider';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
@@ -115,7 +115,7 @@ export class Others implements Extra {
   hunts = false;
   /** the server knows who rides along; the own number; and passenger and driver as it has said last */
   private mated = false; private lounge = false; private pillion = false; private chairs = new Map<number, number>(); private you = 0; private mates = new Map<number, number>(); private host: (Host & { state: Host['state']; id: number }) | null = null;
-  /** the car of the player, for whoever sits beside them */
+  /** The car of the player, for whoever sits beside them. */
   own: () => Pose | null = () => null;
   /** Nothing is above them: nobody is fetched out of a house or from below a bridge. */
   private open(x: number, y: number, z: number): boolean { let open = true; this.ground.near(x, z, 0.4, (s) => { if (s.top > y + 2.5) open = false; }); return open; }
@@ -126,6 +126,12 @@ export class Others implements Extra {
       const at = o.track.last; if (at?.ride === 'sky-ship') {
         const far = Math.hypot(x - at.x, z - at.z); if (this.lounge && far < BELOW && at.y - y > 8 && at.speed < HOVERS && [...this.mates.values()].filter((by) => by === o.id).length < LOUNGE && this.open(x, y, z)) return { id: o.id, name: o.name, up: true };
         continue;
+      }
+      if (at && this.pillion && isHull(at.ride)) {
+        // from the bank, or near one of the doors of a tram
+        if (o.post?.kind !== at.ride || o.post.climb || at.speed > STANDS || !at.grounded || this.mates.has(o.id) || [...this.mates.values()].filter((by) => by === o.id).length >= BERTHS[at.ride]) continue;
+        const here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, dx = x - at.x, dz = z - at.z, s = Math.sin(at.heading), c = Math.cos(at.heading), wide = Math.abs(dx * c - dz * s), l = dx * s + dz * c, far = at.ride === 'tram' ? (Math.abs(y - at.y) < 1 ? Math.hypot(Math.max(0, wide - BESIDE_TRAM), l - TRAM_DOOR.z) : Infinity) : ashore(here, { x, y, z }) ? 1 : Infinity;
+        if (far < least) { least = far; best = o; } continue;
       }
       if (!at || !(hasDoor(at.ride) || (this.pillion && hasPillion(at.ride))) || !guestOf(at.ride) || /* seen at the wheel already, everything is shown a moment late */ o.post?.kind !== at.ride || o.post.climb || at.speed > STANDS || !at.grounded || Math.abs(at.y - y) > 1.2 || [...this.mates].some((m) => m.includes(o.id))) continue;
       const d = DRIVES[at.ride], s = Math.sin(at.heading), c = Math.cos(at.heading), dx = x - at.x, dz = z - at.z, far = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - d.wide), Math.max(0, Math.abs(dx * s + dz * c) - d.long - d.wide)); if (far < least) { least = far; best = o; }
@@ -150,15 +156,23 @@ export class Others implements Extra {
   /** Where the car of somebody is in this picture; null when they drive none. */
   private steer(o: Other, dt: number): Pose | null {
     const now = this.begin(), at = o.track.at(now), kind = at?.ride; if (!at || !takesGuests(kind)) return null;
-    if (o.bearing?.kind !== kind) o.bearing = new Bearing(kind); const b = o.bearing; if (o.steered !== now) { o.steered = now; b.update(dt, at, this.ground); }
-    const { x, y, z, heading: yaw, speed } = at; return { kind, x, y, z, yaw, speed, b, lies: { x, y: isCar(kind) ? y + DRIVES[kind].float + b.rise : y, z, yaw, pitch: b.pitch, bank: -b.roll }, out: this.quits(kind, at) };
+    if (o.bearing?.kind !== kind) o.bearing = new Bearing(kind); const b = o.bearing; const { x, y, z, heading: yaw, speed } = at; if (o.steered !== now) {
+      o.steered = now; b.update(dt, at, this.ground);
+      // a boat has its place from the water, a tram from its rails: it is put there first, and everybody in it into it
+      if (isHull(kind) && o.lent?.kind === kind) o.lent.lead(x, y, z, yaw, () => undefined, b, yaw, o.post?.held, this.sitter(o.id));
+    }
+    return { kind, x, y, z, yaw, speed, b, lies: (isHull(kind) && o.lent?.kind === kind ? o.lent.lies : null) ?? { x, y: isCar(kind) ? y + DRIVES[kind].float + b.rise : y, z, yaw, pitch: b.pitch, bank: -b.roll }, out: this.quits(kind, at) };
   }
   /** They are getting out: they stand, and say that they are not on the ground. In the air that is no wonder, so what flies has to stand on something. */
   private quits(ride: Ride, { x, y, z, grounded, speed }: At): boolean { return !grounded && speed < 0.05 && (!isSky(ride) || (ride === 'sky-car' && Math.abs(y - (floor(this.ground, x, y, z) ?? Infinity)) < 0.04)); }
   /** How far the door on the right of somebody's car is open: the player's own with 0. */
   gate(id = 0): number { if (this.host?.id === id) return this.host.door; id ||= this.you; for (const o of this.all.values()) if (o.by === id && o.post?.guest) return o.post.held?.door ?? 0; return 0; }
   /** What the car of somebody has to know about whoever sits beside them. */
-  private sitter(id: number) { const mine = this.host?.id === id && this.host.sits; return { gate: this.gate(id), within: mine && this.host!.within, mine }; }
+  private sitter(id: number) { const mine = this.host?.id === id && this.host.sits; return { gate: this.gate(id), gates: this.gates(id), within: mine && this.host!.within, mine }; }
+  /** The same for a boat or a tram, where several can get in and out at once, on both sides. */
+  gates(id = 0): Gates {
+    const all = this.host?.id === id ? [this.host.door] : []; id ||= this.you; for (const o of this.all.values()) if (o.by === id && o.post?.guest) all.push(sided(o.post.held)); return [Math.max(0, ...all), Math.max(0, ...all.map((v) => -v))];
+  }
   private look = 0;
   private told = '';
   private busy = false;
@@ -279,16 +293,16 @@ export class Others implements Extra {
       if (!on) continue;
       // whoever is taken along is where the car is, and not where they say
       const by = o.by === null || at.ride ? null : o.by, host = by === null ? null : by === this.you ? this.own() : this.all.has(by) ? this.steer(this.all.get(by)!, dt) : null, seat = host?.kind ?? ride, guest = !!host; if (host) Object.assign(at, { x: host.x, y: host.y, z: host.z, heading: host.yaw, speed: host.speed });
-      o.sign.position.set(at.x, at.y + (flies ? 2.4 : (isShut(seat) ? DRIVES[seat].high + (guest ? 1.25 : 0.7) : view.height + (guest ? 0.75 : 0.2))), at.z); { const high = SIGN * k * (o.sign.userData.high as number); o.sign.scale.set(high * (o.sign.userData.wide as number), high, 1); }
+      // several sit in a boat or a tram: the name of everybody is above their own seat
+      const spot = guest && isHull(seat) ? o.post?.held?.hip : null, [sx, sz] = spot ? [Math.cos(at.heading) * spot.x + Math.sin(at.heading) * spot.z, Math.cos(at.heading) * spot.z - Math.sin(at.heading) * spot.x] : [0, 0];
+      o.sign.position.set(at.x + sx, at.y + (flies ? 2.4 : (isShut(seat) ? DRIVES[seat].high + (guest ? 1.25 : 0.7) : view.height + (guest ? 0.75 : 0.2))), at.z + sz); { const high = SIGN * k * (o.sign.userData.high as number); o.sign.scale.set(high * (o.sign.userData.wide as number), high, 1); }
       if (flies) continue;
       if (ride && !isSky(ride) && !o.lent) { o.car = at.car ?? 0; o.lent = (isCar(ride) ? this.view?.cars?.lend(ride, o.car) : isHull(ride) ? this.view?.rides?.lend(ride, o.car) : this.view?.props?.lend(ride)) ?? null; if (o.bearing?.kind !== ride) o.bearing = new Bearing(ride); }
-      if (isCar(ride) || hasPillion(ride)) this.steer(o, dt); else if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
+      if (isCar(ride) || hasPillion(ride) || isHull(ride)) this.steer(o, dt); else if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
       // the same seat, the same hands on the wheel as for whoever drives it
       if (!seat) o.stood = { x: at.x, y: at.y, z: at.z, heading: at.heading, t: this.time };
       const out = !!seat && (guest ? !at.grounded : this.quits(seat, at)); if (out) at.grounded = true; const place = guest ? this.chairs.get(o.id) ?? o.post?.place ?? 0 : 0;
-      if (o.post?.kind !== seat || o.post.guest !== guest || o.post.place !== place) o.post = seat && { kind: seat, guest, place, held: held(seat, guest, place), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat && seat !== 'sky-ship') { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), tram = seat === 'tram', here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, to = tram ? this.stop(here, null) : isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && (tram ? atDoor : ashore)(here, to); if (bank || !isHull(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
-      // a boat has its place from the water, a tram from its rails: it is put there first, and whoever drives it into it
-      if (b && isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, b, at.heading, o.post?.held);
+      if (o.post?.kind !== seat || o.post.guest !== guest || o.post.place !== place) o.post = seat && { kind: seat, guest, place, held: held(seat, guest, place), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat && seat !== 'sky-ship') { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), tram = seat === 'tram', here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, to = tram ? this.stop(here, null) : isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && (tram ? atDoor : ashore)(here, to); if (bank || !isHull(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW), p.held.post) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
       const sits = ((b || host) && o.post?.held) || null, lies = host?.lies ?? (isHull(ride) ? o.lent?.lies : null) ?? { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && seat) hold(sits, seat, b);
       o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...((b || host) && { lean: b ?? host?.b }), held: sits, frame: sits && seatIn(sits, lies, FRAME) }, true, host || (b && (isHull(ride) || ride === 'sky-ship')) ? { clip: 'car', frame: 10 } : b && hasDoor(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
       if (b && ride && !isSky(ride)) { if (!isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, (m) => lay(lies, m), b, at.heading, sits, this.sitter(o.id)); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }

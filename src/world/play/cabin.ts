@@ -1,7 +1,7 @@
 import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Climb } from './climb';
 import type { Bearing } from './drive';
-import { type CarRide, CARS, hasDoor, hasPillion, type HullRide, isHull, type KerbRide, type Ride, type Pillion } from './seat';
+import { type CarRide, CARS, hasDoor, hasPillion, type HullRide, HULLS, isHull, type KerbRide, type Ride, type Pillion } from './seat';
 
 type Three = readonly [x: number, y: number, z: number];
 /** Where somebody sits in or on something, in metres from its middle and from its lowest point; x to the left, z ahead. Everything else is measured from here: the seat, the wheel and the pedals are built where hips, hands and feet are. */
@@ -77,9 +77,16 @@ const PILLIONS: Readonly<Record<Pillion, Post>> = {
   moto: { guest: true, hip: [0, 1.1, -0.79], back: -15, wheel: [0, 1.13, -0.38], r: 0.175, tilt: 0, gas: [-0.24, 0.5, -0.66], rest: [0.24, 0.5, -0.66], roof: Infinity },
   hover: { guest: true, hip: [0, 1.12, -0.77], back: -15, wheel: [0, 1.17, -0.3], r: 0.175, tilt: 0, gas: [-0.27, 0.53, -0.64], rest: [0.27, 0.53, -0.64], roof: Infinity },
 };
-/** Where somebody sits beside the driver of a car or of a hover car, or behind them on two wheels; null where there is no such seat. */
-export const guestOf = (kind: Ride): Post | null => {
-  if (kind === 'sky-ship') return SOFA; if (hasPillion(kind)) return PILLIONS[kind]; const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
+/** How many a boat and a tram take along. The server counts them too (seatsOf in server/src/validate.js). */
+export const BERTHS: Readonly<Record<HullRide, number>> = { 'boat-taxi': 2, 'boat-police': 2, tram: 14 };
+/** On one of the benches behind the helm, or on a seat at the aisle of the front car of the tram, the first behind its door; they look ahead. view/city/Helms.ts builds benches and seats where these numbers are. */
+const berth = (kind: HullRide, n: number): Post => {
+  const tram = kind === 'tram', [, back, floor, roof, half] = HULL_ROOMS[tram ? 0 : HULLS.indexOf(kind) + 2], s = n % 2 ? -1 : 1, x = s * (tram ? 0.48 : half - 0.2), y = floor + (tram ? 0.55 : 0.51), z = tram ? 6.39 - 0.92 * (n >> 1) : back + 0.44;
+  return { guest: true, hip: [x, y, z], back: 8, wheel: [x, y + 0.25, z + 0.4], r: 0.2, tilt: 0, gas: [x - 0.1, floor + 0.1, z + 0.42], rest: [x + 0.1, floor + 0.1, z + 0.42], roof: roof - 0.03 };
+};
+/** Where somebody sits beside the driver of a car or of a hover car, behind them on two wheels, or on which `seat` of a boat or a tram; null where there is no such seat. */
+export const guestOf = (kind: Ride, seat = 0): Post | null => {
+  if (kind === 'sky-ship') return SOFA; if (isHull(kind)) return berth(kind, seat); if (hasPillion(kind)) return PILLIONS[kind]; const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
   const [x, y, z] = p.hip, [, fy, fz] = p.rest; return { ...p, guest: true, hip: [-x, y, z], back: p.back + 3, gas: [-x - 0.1, fy, fz], rest: [-x + 0.1, fy, fz] };
 };
 
@@ -95,7 +102,7 @@ export const lay = (o: { x: number; y: number; z: number; yaw: number; pitch: nu
 
 /** The places a body is held at, in the space of the vehicle, or in that of its sofa, which stands turned in there at `place`. The numbers are its own: hands and feet move on the wheel, the bars and the pedals. */
 export interface Held { readonly post: Post; readonly kind: Ride; readonly place: Matrix4 | null; readonly turn: number; /** they are just getting in or out, and how far their door is open, 0 to 1 */ climb: Climb | null; door: number; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
-export const held = (kind: Ride, guest = false, seat = 0): Held | null => { const post = guest ? guestOf(kind) : postOf(kind), at = guest && kind === 'sky-ship' ? sofa(seat) : null; return post && { post, kind, place: at && new Matrix4().makeRotationY(at.turn).setPosition(at.x, 0, at.z), turn: at?.turn ?? 0, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
+export const held = (kind: Ride, guest = false, seat = 0): Held | null => { const post = guest ? guestOf(kind, seat) : postOf(kind), at = guest && kind === 'sky-ship' ? sofa(seat) : null; return post && { post, kind, place: at && new Matrix4().makeRotationY(at.turn).setPosition(at.x, 0, at.z), turn: at?.turn ?? 0, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
 /** Where that space is, for something that lies like this. */
 export const seatIn = (h: Held, o: Parameters<typeof frameOf>[0], out: Matrix4): Matrix4 => { frameOf(o, out); return h.place ? out.multiply(h.place) : out; };
 /** Puts hands and feet where the driving has them in this picture. */

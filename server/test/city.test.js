@@ -231,6 +231,13 @@ it('riding along: behind whoever rides a motorcycle or a hover bike, one of them
   const city = new City(), at = (x, ride) => [x, 0, 100, 0, 0, 1, ...(ride ? [ride] : [])]; for (const k of ['a', 'b', 'c']) { city.enter(k, { name: k, look: '{}', build: null }); city.move(k, at(100 + city.all.size), 0); }
   const id = city.all.get('a').id; for (const [ride, seats] of [[1, false], [2, false], [3, true], [4, false], [5, false], [6, true]]) { city.move('a', at(101, ride), 0); assert.equal(city.ride('b', id), seats, String(ride)); assert.equal(city.ride('c', id), false); city.ride('b', null); }
 });
+it('riding along: two on the benches of a boat and fourteen in a tram, everybody on a seat of their own', () => {
+  for (const [take, most] of [[[0, 6], 2], [[2, 1], 14]]) {
+    const city = new City(), at = (x, ride) => [x, 0, 100, 0, 0, 1, ...(ride ? [ride] : [])], names = Array.from({ length: most + 2 }, (_, i) => `p${i}`), [host, ...guests] = names; for (const k of names) { city.enter(k, { name: k, look: '{}', build: null }); city.move(k, at(100), 0); }
+    assert.ok(city.board(host, { take }, 0), String(take)); city.move(host, at(100, 20 + take[0] + 20 * take[1]), 100);
+    for (const [i, k] of guests.entries()) assert.equal(city.ride(k, city.all.get(host).id), i < most, `${take} ${k}`); assert.deepEqual(city.riding().seats, Array.from({ length: most }, (_, i) => i));
+  }
+});
 it('riding along: beside whoever has a hover car, but not on a drone', () => {
   const city = new City(), at = (x, ride) => [x, 0, 100, 0, 0, 1, ...(ride ? [ride] : [])], ride = (kind, n) => 20 + kind + 20 * n;
   for (const k of ['a', 'b']) city.enter(k, { name: k, look: '{}', build: null }); const id = city.all.get('a').id; city.move('a', at(100), 0); city.move('b', at(102), 0);
