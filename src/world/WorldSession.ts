@@ -121,6 +121,8 @@ export interface WorldOptions {
   near?(): Near | null;
   /** the same for what comes after every thing */
   also?(): Near | null;
+  /** the same below the city, where nothing of all that is */
+  deep?(): Near | null;
   onMap(): void;
   /** The city is seen from above now, or not any more. */
   onAbove?(on: boolean): void;
@@ -327,8 +329,9 @@ export class WorldSession {
   sit({ kind, x, y, z, turn }: Place): boolean {
     const { mover: m, view } = this; if (this.seat) return false;
     if (kind === 'bench') {
-      // on the half that is nearer
-      const side = ((m.x - x) * Math.cos(turn) - (m.z - z) * Math.sin(turn) < 0 ? -1 : 1) * 0.42; x += Math.cos(turn) * side + Math.sin(turn) * 0.02; z += -Math.sin(turn) * side + Math.cos(turn) * 0.02;
+      // on the half that is nearer, or on the other one when somebody sits there
+      const near = ((m.x - x) * Math.cos(turn) - (m.z - z) * Math.sin(turn) < 0 ? -1 : 1) * 0.42, half = (side: number) => [x + Math.cos(turn) * side + Math.sin(turn) * 0.02, z - Math.sin(turn) * side + Math.cos(turn) * 0.02] as const;
+      const free = [half(near), half(-near)].find(([px, pz]) => !this.under.on || !this.under.folk.sitting(px, pz)); if (!free) return false; [x, z] = free;
     } else if (isShut(kind) || isSky(kind) || calm(x, z) || !view.props?.take(kind, x, z)) return false;
     const climb = kind === 'bench' ? null : this.climber(kind, { x, y, z, yaw: turn }); this.camera.glide(m.x - x, m.y - y, m.z - z); Object.assign(m, { x, y, z, vx: 0, vy: 0, vz: 0, heading: turn, grounded: true }); this.trace.reset(); this.seat = { kind }; this.wheel = kind === 'bench' ? null : { kind, climb, q: still(), b: new Bearing(kind), car: 0, s: 0, urged: false, comes: null }; this.idle = 1; this.rested = 0; this.camera.yaw = turn; return true;
   }
@@ -522,8 +525,7 @@ export class WorldSession {
     if (wheel && isCar(wheel.kind)) { const { comes } = wheel; if (comes) this.view.cars?.lead({ ...comes.at, y: comes.at.y + DRIVES[wheel.kind].float, pitch: 0, bank: 0 }); this.view.cars?.leave(comes ? !calm(comes.at.x, comes.at.z) : !calm(m.x, m.z)); if (comes) return; m.vx = m.vz = 0; } else if (wheel && isSky(wheel.kind)) m.vx = m.vy = m.vz = 0; else if (wheel) { this.view.props?.leave(!calm(m.x, m.z)); m.vx = m.vz = 0; }
     // beside it, where there is room
     const s = Math.sin(m.heading), c = Math.cos(m.heading), d = wheel && (isCar(wheel.kind) || isSky(wheel.kind)) ? DRIVES[wheel.kind] : null, w = d ? d.wide + 0.55 : 0.7, door = wheel ? beside(wheel.kind) : [0.7, 0], l = d ? d.long + d.wide + 0.6 : 0.7, out = seat.kind === 'bench' ? [[s * 0.55, c * 0.55]] : [[c * door[0] + s * door[1], -s * door[0] + c * door[1]], [c * w, -s * w], [-c * w, s * w], [-s * l, -c * l], [s * l, c * l]];
-    if (d) this.obstacles();
-    for (const [dx, dz] of out) { const at = standing(this.ground, m.x + dx, m.z + dz); if (at && Math.hypot(at.x - m.x, at.z - m.z) < Math.max(w, l) + 0.5 && Math.abs(at.y - m.y) < 0.6) { Object.assign(m, at); break; } }
+    if (d) this.obstacles(); if (this.under.on) { m.x += out[0][0]; m.z += out[0][1]; } else for (const [dx, dz] of out) { const at = standing(this.ground, m.x + dx, m.z + dz); if (at && Math.hypot(at.x - m.x, at.z - m.z) < Math.max(w, l) + 0.5 && Math.abs(at.y - m.y) < 0.6) { Object.assign(m, at); break; } }
     this.camera.glide(x0 - m.x, y0 - m.y, z0 - m.z); this.trace.reset();
   }
   private disembark({ kind, comes, climb }: Wheel, must: boolean) {
@@ -744,7 +746,7 @@ export class WorldSession {
     const { under: { on: deep } } = this; for (const e of this.extras) if (!deep || e.dive) e.update(dt, m.x, m.z);
     this.sound.update(dt, m.x, m.z, camera.yaw);
     // on the way down from the sky there is nothing to do yet
-    const t = this.sinks ? null : deep ? ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) : this.o.near?.() ?? (this.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
+    const t = this.sinks ? null : deep ? (this.seat ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH)) ?? this.o.deep?.() ?? null : this.o.near?.() ?? (this.aboard || this.cab?.film ? null : ground.thing(m.x, m.y, m.z, camera.perspective === 'first' ? camera.yaw : m.heading, REACH) ?? this.o.also?.() ?? null), other = t?.title !== this.thing?.title;
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = afloat && !flies ? below : ground.height(x, z) ?? below;

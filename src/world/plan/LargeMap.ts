@@ -1,4 +1,5 @@
 import { type Atlas, FONT, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
+import { lines, numbers, trains } from './rails';
 import { type Block, type Kind, type Label, type Name, place } from './names';
 import { type Route, trace } from './route';
 import { approach, limit, type Sight, type Size, zoomAt } from './sight';
@@ -35,6 +36,8 @@ export class LargeMap {
   private sheet: Leaf | null = null;
   private job: { steps: Iterator<void>; sheet: Leaf } | null = null;
   private spare: HTMLCanvasElement | null = null;
+  /** the second of the day while the lines of the underground lie on it, with their trains; to be set before `dress` */
+  rails: (() => number) | null = null; private day: number | undefined;
   private labels: { zoom: number; list: Label[] } = { zoom: 0, list: [] };
   private readonly reach = new Map<string, number[]>();
   /** the zoom of the last picture on the screen, and since when it has been that */
@@ -124,14 +127,15 @@ export class LargeMap {
     if (time - this.zoomed >= REST && this.lacks(this.job?.sheet ?? this.sheet)) this.begin();
     if (this.job && work(this.job.steps, this.plan ? SHARE : LITTLE)) { this.spare = this.sheet?.plan === this.plan ? this.sheet.canvas : null; this.sheet = this.job.sheet; this.job = null; this.stale = true; }
     const full = Number(this.plan); if (this.fade !== full) { this.fade = this.calm ? full : Math.max(0, Math.min(1, this.fade + (this.plan ? dt : -dt) / FADE)); this.stale = true; }
-    if (!this.stale) return;
-    this.stale = false;
+    const day = this.rails?.(), moved = this.stale; if (!moved && day === this.day) return;
+    this.stale = false; this.day = day;
     const { c, fade, sheet } = this;
     c.setTransform(1, 0, 0, 1, 0, 0); if (fade < 1) c.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (fade) { c.globalAlpha = fade; c.fillStyle = OUTSIDE; c.fillRect(0, 0, this.canvas.width, this.canvas.height); this.show(this.atlas.rough); }
     if (sheet) { c.globalAlpha = sheet.plan ? fade : 1 - fade; this.show(sheet); } c.globalAlpha = 1;
-    if (this.way) { const { x, z, zoom } = this.now, k = zoom * this.ratio; c.setTransform(k, 0, 0, k, (size.w / 2 - x * zoom) * this.ratio, (size.h / 2 - z * zoom) * this.ratio); trace(c, this.way.route, 1 / zoom, this.way.at); }
-    this.onMove();
+    const { x, z, zoom } = this.now, k = zoom * this.ratio; c.setTransform(k, 0, 0, k, (size.w / 2 - x * zoom) * this.ratio, (size.h / 2 - z * zoom) * this.ratio);
+    if (day !== undefined) trains(c, 1 / zoom, day); if (this.way) trace(c, this.way.route, 1 / zoom, this.way.at);
+    if (moved) this.onMove();
   }
 
   private show(s: Sheet) {
@@ -153,7 +157,8 @@ export class LargeMap {
   private *paint(s: Leaf): Generator<void> {
     if (s.plan) yield* this.atlas.paint(s, this.ratio); else { s.canvas.width = Math.round(s.w * this.ratio); s.canvas.height = Math.round(s.h * this.ratio); }
     if (this.labels.zoom !== s.zoom) this.labels = { zoom: s.zoom, list: yield* place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), this.others(s.zoom)) };
-    const c = s.canvas.getContext('2d')!, r = this.ratio;
+    const c = s.canvas.getContext('2d')!, r = this.ratio, k = s.zoom * r, over = (f: (c: Pen, px: number) => void) => { if (!this.rails) return; c.setTransform(k, 0, 0, k, (s.w / 2 - s.x * s.zoom) * r, (s.h / 2 - s.z * s.zoom) * r); f(c, 1 / s.zoom); };
+    over(lines);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const { text, kind, size, at } of this.labels.list) {
       const points = [...text].flatMap((ch, i) => { const x = ((at[i * 3] - s.x) * s.zoom + s.w / 2) * r, y = ((at[i * 3 + 1] - s.z) * s.zoom + s.h / 2) * r, a = at[i * 3 + 2]; return x < -40 || y < -40 || x > s.canvas.width + 40 || y > s.canvas.height + 40 ? [] : [{ ch, x, y, u: Math.cos(a) * r, v: Math.sin(a) * r }]; });
@@ -164,7 +169,7 @@ export class LargeMap {
       for (const p of points) { c.setTransform(p.u, p.v, -p.v, p.u, p.x, p.y); c.fillText(p.ch, 0, size * 0.04); }
       yield;
     }
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    over(numbers); c.setTransform(1, 0, 0, 1, 0, 0);
   }
   /** How far into the name each of its letters reaches, for letters of size 1. */
   private measure({ text, kind }: Name): number[] {

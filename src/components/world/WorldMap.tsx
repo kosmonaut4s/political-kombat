@@ -133,6 +133,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       extra.forEach((g, n) => block({ ...g, x: g.x + g.dx / zoom, z: g.z + g.dy / zoom }, own[n]));
       return { fits, all, extra, own, blocks, faces: spread(who, blocks, zoom) };
     };
+    m.rails = signs.some(({ mark }) => mark.layer === 'stations') ? () => world.time : null;
     m.dress(signs.map(({ mark: { title }, lock }) => ({ title, lock })), named, (zoom) => { const { blocks, faces } = lay(zoom); return [...blocks, ...blocksOf(who, faces, zoom)]; });
     let laid = 0;
     m.onMove = () => {

@@ -199,16 +199,18 @@ export class City {
   /** Where everybody else is, for somebody who has just come. */
   places(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'at', all: [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(me, p)).map(([, p]) => [p.id, ...p.at]) };
+    return { t: 'at', now: Date.now(), all: [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(me, p)).map(([, p]) => [p.id, ...p.at]) };
   }
 
   /** Who has moved since the last call, as [playerId, message] for everybody who has to hear of somebody else. */
   tick() {
+    // the time goes with it each time: whoever was busy with loading when it was told first would be late for good
+    const now = Date.now();
     const moved = [...this.all].filter(([, p]) => p.moved), out = [];
     if (!moved.length) return out;
     for (const [key, me] of this.all) {
       const all = moved.filter(([k, p]) => k !== key && !this.hid(me, p)).map(([, p]) => [p.id, ...p.at]);
-      if (all.length) out.push([key, { t: 'at', all }]);
+      if (all.length) out.push([key, { t: 'at', now, all }]);
     }
     for (const [, p] of moved) p.moved = false;
     return out;

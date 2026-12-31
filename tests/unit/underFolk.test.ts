@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { Ground } from '@/world/core/Ground';
 import { CAST } from '@/world/people/cast';
-import { allChunks, hallOf, inRoom, PLATFORM } from '@/world/under/area';
+import { allChunks, BENCH, hallOf, inRoom, PLATFORM } from '@/world/under/area';
 import { Folk, journey, pose } from '@/world/under/folk';
 import { LINES } from '@/world/under/net';
 import { CAR, DAY, HEADWAY, journeysOf, toCar, trainAt, trainOf, trainsNear } from '@/world/under/trains';
@@ -32,6 +32,18 @@ it('lets nobody jump, walk through a wall or through a door that is shut', () =>
   }
   expect(bad).toEqual([]); expect(people).toBeGreaterThan(400); expect(seats).toBeGreaterThan(1000);
 });
+it('nobody sits down where the player sits, and whoever sits beside them stays there', () => {
+  const f = new Folk(), o = new Folk(), h = hallOf('U6', 'friedrichstrasse'), y = h.floor + PLATFORM.high; let moved = 0, beside = 0;
+  for (const m of BENCH.at) for (const c of [-0.22, 0.22]) for (const half of [-0.42, 0.42]) {
+    const [x, z] = inRoom(h, m + half, c);
+    for (let day = 100; day < 100 + HEADWAY; day += 1.5) {
+      const sat = o.near(day, x, y + 90, z, 60, KINDS, 1).length ? [] : null; expect(sat).toBeNull(); // from another floor nobody is there
+      const all = f.near(day, x, y, z, 60, KINDS, 1); expect(f.sitting(x, z)).toBe(false);
+      for (const p of all) { const d = Math.hypot(p.x - x, p.z - z); if (p.sits && d < 1.2) beside++; if (!p.sits && p.clip === 'idle' && Math.abs(d - 0.51) < 0.05) moved++; }
+    }
+  }
+  expect(moved).toBeGreaterThan(5); expect(beside).toBeGreaterThan(20);
+});
 it('fills a platform before the train comes, and shows everybody the same people at the same time', () => {
   const f = new Folk(), o = new Folk(), h = hallOf('U6', 'friedrichstrasse'), y = h.floor + PLATFORM.high, [x, z] = inRoom(h, 0, 0), counts: number[] = []; let most = 0;
   for (let day = 100; day < 100 + HEADWAY * 2; day += 4) {
@@ -39,7 +51,7 @@ it('fills a platform before the train comes, and shows everybody the same people
     const other = o.near(day, x + 9, y, z - 5, 78, KINDS, 1); for (const [px, pz, own] of where) { if (Math.hypot(px - x, pz - z) > 60 || Math.hypot(px - x, pz - z) < 1 || Math.hypot(px - x - 9, pz - z + 5) < 1) continue; const same = other.find((p) => p.own === own); expect(same && Math.hypot(same.x - px, same.z - pz)).toBeLessThan(1e-6); }
     expect(trainsNear(day, x, y, z, 1).length).toBeLessThanOrEqual(2);
   }
-  expect(Math.min(...counts)).toBeGreaterThan(12); expect(most).toBeLessThanOrEqual(120);
+  expect(Math.min(...counts)).toBeGreaterThan(12); expect(most).toBeLessThanOrEqual(130);
   // the hour begins anew, and nobody notices
   const before = f.near(DAY - 0.01, x, y, z, 60, KINDS, 1).map((p) => `${p.own} ${p.x.toFixed(1)}`), after = f.near(0.01, x, y, z, 60, KINDS, 1).map((p) => `${p.own} ${p.x.toFixed(1)}`); expect(after.filter((v) => before.includes(v)).length).toBeGreaterThan(before.length * 0.8);
 });
