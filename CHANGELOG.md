@@ -11,6 +11,11 @@
 
 ## 0.18.0 – in Arbeit
 
+* **Audio 2.0:** Oberfläche, Kampf, Musik und Orte klingen komplett neu: Strom, Stahl und tiefe Bässe statt Orchester. Tritte und Schläge unterscheiden sich, leicht und schwer auch, dazu Konter, harte Blocks und Stürze. Jede Figur hat eigene Klänge für ihre Techniken und für den Moment, in dem Du sie wählst
+* **Neue Musik:** Fünfzehn neue Stücke mit eigenen Instrumenten. Im Menü läuft die Musik über alle Bildschirme weiter und macht nach einem Ausflug dort weiter, wo sie war
+* **Berlin klingt je nach Viertel:** Regierungsviertel, Pariser Platz, Hauptbahnhof, Potsdamer Platz, Friedrichstraße, Alexanderplatz, Kreuzberg, Museumsinsel und Tiergarten haben eine eigene Mischung aus Verkehr, ferner Menge, Industrie, Reklame und Sirenen, mit weichen Übergängen. Auch die Musik öffnet und schließt sich mit dem Viertel. An Gedenkorten bleiben Wind und Regen
+* **Ton einstellen:** Eigene Regler für Musik, Oberfläche, Kampf, Spezialeffekte, Umgebung und Stimmen, ein Schalter für stumm, der Deine Regler nicht verstellt, und „Sparsamer Klang“ für schwache Geräte
+* Behoben: Zurück mit Escape oder am Controller war stumm, nur der Knopf hatte einen Ton
 * **Richtig am Steuer:** In allen zehn Autos und auf Roller, Rad, Motorrad und Schwebebike sitzt Deine Figur jetzt wirklich, mit Händen am Lenkrad und Füßen an den Pedalen. Von innen gibt es Armaturen, Tacho, Schalthebel, Spiegel und freie Sicht. Mitspieler sehen genau dasselbe
 * **Führerstände:** In Wassertaxi, Polizeiboot und Straßenbahn sitzt die Figur sichtbar am Steuer, mit Steuerrad, Gashebel, Kompass oder Fahrerpult, Sitzreihen und echten Scheiben. Figur und Boot schaukeln gemeinsam auf dem Wasser. Mitspieler sehen dasselbe
 * **Beifahrer:** Steht ein Mitspieler mit dem Auto, stell Dich daneben und drück E: Du steigst durch die rechte Tür ein, fährst mit und steigst mit E wieder aus. Alle sehen es. Ein Platz je Auto, der Rennwagen hat keinen; braucht den neuen Server

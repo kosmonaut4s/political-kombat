@@ -59,10 +59,15 @@ function Sound() {
   const a = useSettings((s) => s.audio), patch = useSettings((s) => s.patch), set = (c: Partial<typeof a>) => patch('audio', c);
   return (
     <>
+      <Field label="Ton" hint="Aus macht alles stumm. Deine Regler bleiben, wie sie sind."><Toggle label="Ton" value={!a.muted} onChange={(on) => set({ muted: !on })} /></Field>
       <Field label="Gesamt"><Range label="Gesamtlautstärke" value={a.master} onChange={(master) => set({ master })} /></Field>
       <Field label="Musik"><Range label="Musik" value={a.music} onChange={(music) => set({ music })} /></Field>
-      <Field label="Effekte"><Range label="Effekte" value={a.sfx} onChange={(sfx) => { set({ sfx }); audio.play('hitHeavy'); }} /></Field>
+      <Field label="Oberfläche" hint="Knöpfe, Auswahl und Hinweise"><Range label="Oberfläche" value={a.ui} onChange={(ui) => { set({ ui }); audio.play('uiConfirm'); }} /></Field>
+      <Field label="Kampf" hint="Schläge, Tritte, Blocks und Stürze"><Range label="Kampf" value={a.combat} onChange={(combat) => { set({ combat }); audio.play('hitHeavy'); }} /></Field>
+      <Field label="Spezialeffekte" hint="Techniken, Ultimates und Finisher"><Range label="Spezialeffekte" value={a.special} onChange={(special) => { set({ special }); audio.play('hitEnergy'); }} /></Field>
+      <Field label="Umgebung" hint="Stadt, Wetter, Publikum und Schritte"><Range label="Umgebung" value={a.ambience} onChange={(ambience) => { set({ ambience }); audio.play('ooh', { gain: 0.6 }); }} /></Field>
       <Field label="Stimmen" hint="Synthetische Rufe ohne Worte"><Range label="Stimmen" value={a.voice} onChange={(voice) => { set({ voice }); audio.effort(140, 'light'); }} /></Field>
+      <Field label="Sparsamer Klang" hint="Weniger Stimmen und Schichten gleichzeitig. Auto schaltet ihn auf schwachen Handys ein."><Choice label="Sparsamer Klang" value={a.lean} options={[['AUTO', 'Auto'], ['ON', 'An'], ['OFF', 'Aus']] as const} onChange={(lean) => set({ lean })} /></Field>
       <Field label="Ansage" hint={announcerAvailable() ? 'Liest Runden, Ergebnisse und die Story mit der Computerstimme Deines Geräts vor.' : 'Dieser Browser hat keine Sprachausgabe.'}>{announcerAvailable() && <Toggle label="Ansage" value={a.announcer} onChange={(announcer) => { set({ announcer }); if (announcer) setTimeout(() => announce('Debatte eröffnet!'), 50); }} />}</Field>
     </>
   );

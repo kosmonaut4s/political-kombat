@@ -143,6 +143,7 @@ export class FightSession {
   async load(o: SessionOptions): Promise<void> {
     const { players, arena } = this.config; this.calm = o.reducedMotion;
     audio.voices(this.configs.map((c) => c.voice));
+    audio.signatures(this.configs.map((c) => c.id));
     // the three great ones have a tune of their own, and so has whoever was behind a mask
     const boss = this.config.rules.boss?.some(Boolean), mighty = this.configs[1].boss && (boss || !!o.host);
     audio.prepare(this.tune = mighty ? 'crisis' : boss ? 'boss' : (o.host?.meta ?? getArena(arena)).music);
