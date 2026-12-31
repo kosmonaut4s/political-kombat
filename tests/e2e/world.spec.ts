@@ -173,7 +173,7 @@ test('Berlin: M shows the city from above, one walks on meanwhile, and Escape br
 
 test('Berlin: the real city is there, one can walk through the gate, and all of it goes away again', async ({ page }) => {
   test.slow();
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), seen: { chunks: number; geometries: number; textures: number }[] = [];
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), seen: { chunks: number; left: number; textures: number }[] = [];
   for (let visit = 0; visit < 3; visit++) {
     await ready(page);
     // the opponents come one after the other, with the lowest quality two of them
@@ -183,8 +183,12 @@ test('Berlin: the real city is there, one can walk through the gate, and all of 
     seen.push(await page.evaluate(async () => {
       const w = (window as unknown as Win).__world!;
       for (let i = 0; i < 6; i++) { w.advance(1 / 60); await new Promise((r) => { setTimeout(r, 0); }); }
+      // passers-by and machines are still on their way, sooner or later: so what counts is what lies on the graphics chip and stands in no scene any more
+      type Thing = { parent: Thing | null; geometry?: { _listeners?: { dispose?: unknown[] } }; traverse(f: (o: Thing) => void): void };
+      let top = (w as unknown as { view: { world: Thing } }).view.world; while (top.parent) top = top.parent;
+      const here = new Set<unknown>(); top.traverse(({ geometry: g }) => { if (g?._listeners?.dispose?.length) here.add(g); });
       const { geometries, textures } = w.gr.gl.info.memory;
-      return { chunks: w.chunks.count, geometries, textures };
+      return { chunks: w.chunks.count, left: geometries - here.size, textures };
     }));
     if (visit === 2) {
       await put(page, -70, 301.7, -Math.PI / 2);
@@ -200,6 +204,6 @@ test('Berlin: the real city is there, one can walk through the gate, and all of 
   }
   // a few more or less are chance: some things are only sent to the graphics chip once somebody carries them into the picture. Over six visits there were 59 to 62 textures and they did not grow.
   expect(seen[2].chunks).toBe(seen[1].chunks);
-  for (const k of ['geometries', 'textures'] as const) expect(Math.abs(seen[2][k] - seen[1][k]), k).toBeLessThanOrEqual(3);
+  for (const k of ['left', 'textures'] as const) expect(Math.abs(seen[2][k] - seen[1][k]), k).toBeLessThanOrEqual(3);
   expect(errors).toEqual([]);
 });
