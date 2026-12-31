@@ -173,7 +173,7 @@ void ground() {
   #if LEVEL > 0
   float close = 1.0 - smoothstep( 13.0, 24.0, gFar ), seamPix = clamp( pix, 0.0015, 0.02 ); vec4 grit = close > 0.0 && lawn < 1.0 ? mix( vec4( 0.5 ), fine( r, ${layer(FINE.grit)} ), close ) : vec4( 0.5 );
   // Cracks run across the road and along it, and a cloud makes them wander. In metres to the next one, more or less.
-  float bent = close > 0.0 && lawn < 1.0 ? fine( p, 0.0, 1.0 / 8.3 ).r - 0.5 : 0.0; vec2 net = abs( fract( r / vec2( 9.7, 7.3 ) + bent * vec2( 0.19, 0.26 ) ) - 0.5 ) * vec2( 9.7, 7.3 ); float crack = min( net.x, net.y );
+  float bent = close > 0.0 && lawn < 1.0 ? fine( p, 0.0, 1.0 / 8.3 ).r - 0.5 : 0.0; vec2 net = abs( fract( r / vec2( 9.7, 7.3 ) + bent * vec2( 0.085, 0.12 ) ) - 0.5 ) * vec2( 9.7, 7.3 ); float crack = min( net.x, net.y );
   vec3 toEye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ); float lean = clamp( dot( toEye.xz, g ) / max( toEye.y, 0.05 ), -5.0, 7.0 ) * firm * ( 1.0 - smoothstep( FINE_AT * 0.5, FINE_AT * 0.9, gFar ) );
   // along the kerb, measured so that a joint stands at a right angle to it
   float stoneAt = along + ( abs( g.x ) > abs( g.y ) ? - g.y : g.x ) * ( d.r + 0.15 );
@@ -195,7 +195,7 @@ void ground() {
     float flat3 = 1.0; vec2 dent = vec2( 0.0 );
     if ( close > 0.0 ) {
       // where the road is old it has cracks; every second one was closed with a band of bitumen, black and smooth
-      float old = smoothstep( 0.5, 0.62, big.b * 0.6 + mid.r * 0.4 ) * close, shut = step( 0.5, big.r ), wideness = mix( 0.0035 + 0.004 * mid.g, 0.028, shut ), fill = clamp( ( wideness - crack ) / max( pix, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * wideness / pix ) * old;
+      float old = smoothstep( 0.5, 0.62, big.b * 0.6 + mid.r * 0.4 ) * close, shut = step( 0.5, big.r ), wideness = mix( 0.003 + 0.004 * mid.g, 0.017 + 0.008 * mid.g, shut ) * old, fill = clamp( ( wideness - crack ) / max( pix, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * wideness / pix );
       alb *= 1.0 - fill * mix( 0.85, 0.7, shut ); rough = mix( rough, mix( 0.7, 0.2, shut ), fill ); flat3 = 1.0 - fill * shut;
       // lids of iron over the drains, in the middle of a lane or of the road; light comes up through their holes
       vec2 k = floor( r / 11.0 ), o = hash2( k + 5.0 ), q2 = r - ( k + 0.2 + 0.6 * o ) * 11.0;
