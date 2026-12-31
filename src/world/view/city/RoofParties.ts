@@ -141,7 +141,7 @@ void main() {
 const LIGHT_FRAGMENT = /* glsl */`
 uniform float uTime, uStill, uCalm, fogDensity; varying vec3 vN, vC, vAt, vSpot, vP; varying vec2 vUv, vWhat; varying vec4 vOwn; ${NEON_GLSL}
 void main() {
-  float k = floor( vWhat.x + 0.5 ), a, far = length( vSpot - cameraPosition ), clear = exp( - far * far * fogDensity * fogDensity * ( k == 1.0 ? 0.3 : 1.0 ) ); vec3 A = neon( vOwn.z ), B = neon( vOwn.w ), c = mod( vWhat.y, 2.0 ) < 0.5 ? A : B;
+  float k = floor( vWhat.x + 0.5 ), a, far = length( vSpot - cameraPosition ), clear = exp( - far * far * fogDensity * fogDensity * ( k == 1.0 ? 0.3 : 1.0 ) ); vec3 A = neon( vOwn.z ), B = neon( vOwn.w ), c = mod( floor( vWhat.y + 0.5 ), 2.0 ) < 0.5 ? A : B;
   if ( k == 1.0 ) { float edge = abs( dot( normalize( vN ), normalize( cameraPosition - vSpot ) ) ), out1 = 1.0 - vUv.y; a = edge * edge * ( 0.05 + 0.5 * out1 * out1 * out1 ) * smoothstep( 0.0, 0.25, out1 ) * ( 0.75 + 0.45 * beat() ) * smoothstep( 0.5, 5.0, far ); }
   else if ( k == 4.0 ) { c = mix( A, B, 0.5 + 0.5 * sin( uTime * 0.5 ) ); a = 0.75 * ( 1.0 - vUv.y ) * smoothstep( 1.5, 6.0, far ); }
   else if ( k == 2.0 ) { float r = length( vUv - 0.5 ) * 2.0; c = mix( B, A, r ); a = ( vWhat.y > 0.5 ? 0.9 : 0.16 ) * ( 1.0 - r ) * ( 0.7 + 0.6 * beat() ); }

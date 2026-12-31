@@ -54,8 +54,9 @@ export const ARENA_MARKS: readonly Mark[] = ARENAS.map(({ id, x, z, title, ruleN
 export const ROOF_MARKS: readonly Mark[] = ROOFS.map(({ id, title, foot }) => ({ id: `dach-${id}`, layer: 'roofs', ...foot, title, text: ROOF_TEXT, roof: true, calm: false, icon: 'M11.300 1.400h1.400v3.100a5.600 5.600 0 1 1-1.400 0z M2.600 18h18.800v2H19v2.400h-2V20H7v2.400H5V20H2.600z' }));
 /** The stairs to the underground, where they are in the street. */
 export const STATION_MARKS: readonly Mark[] = STATIONS.map(({ id, name, text, door: [x, z] }) => ({ id: `bahn-${id}`, layer: 'stations', x, z, title: `U ${name}`, text, rail: true, calm: false, icon: 'M4 2.500h5v11a3 3 0 0 0 6 0v-11h5v11a8 8 0 0 1-16 0z' }));
-/** What the city does for everybody, in the same square of 24 as the other signs: the golden piggy bank, its slot is a hole, and the briefcase with the files. */
+/** What the city does for everybody, in the same square of 24 as the other signs: the golden piggy bank, its slot is a hole, the briefcase with the files, and the head of the bear. */
 export const FEST_ICONS: Record<Kind, string> = {
   pig: 'M19.5 9.500c0-.6.4-1.300 1-1.700l-.5-1.300c-1.300 0-2.200.4-2.900 1C15.800 6.600 14 6 12 6c-.9 0-1.700.1-2.500.3A3 3 0 1 0 5.800 8.300 6.400 6.400 0 0 0 3.500 11H2v4h2c.4.8 1 1.500 1.800 2.100V20h3v-1.500c1 .3 2.100.5 3.200.5s2.200-.2 3.200-.5V20h3v-2.900c1.700-1.200 2.800-3 2.800-5.100 0-.9-.2-1.700-.5-2.500zM8 11.500A1 1 0 1 1 8 9.500a1 1 0 0 1 0 2zm6-2.500h-4V7.700h4z',
   files: 'M8.500 6.500V3.500h7v3H21.500v14h-19v-14zM10.300 6.500h3.400V5.300h-3.400zM4.300 12.200v1.500h5.700v1.800h4v-1.800h5.700v-1.500z',
+  bear: 'M5.600 2.600a3.600 3.600 0 0 1 3.300 2.200 9.600 9.600 0 0 1 6.200 0A3.600 3.600 0 1 1 19.700 9.300c.8 1.200 1.300 2.700 1.300 4.200 0 4.600-4 8-9 8s-9-3.400-9-8c0-1.500.5-3 1.300-4.200A3.600 3.600 0 0 1 5.600 2.600z M8.300 10.200a1.400 1.400 0 1 0 0 2.800 1.400 1.400 0 0 0 0-2.800z M15.700 10.200a1.400 1.400 0 1 0 0 2.800 1.400 1.400 0 0 0 0-2.800z M12 13.800c-2 0-3.500 1.200-3.500 2.700s1.500 2.700 3.500 2.700 3.500-1.200 3.500-2.700-1.500-2.700-3.500-2.700z M10.700 15h2.600L12 16.700z',
 };

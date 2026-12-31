@@ -15,7 +15,7 @@ import { ARENAS } from '@/world/city/arenas';
 import { ROOFS } from '@/world/city/roofs';
 import { NEW_PLACES, type NewPlace } from '@/world/city/news';
 import { BOARDS } from '@/world/city/places';
-import { FEST_TEXTS, type Kind } from '@/world/guide/fests';
+import { FEST_TEXTS, type Kind, KINDS } from '@/world/guide/fests';
 
 const MEET = [['offer', 'Herausforderer'], ['attack', 'Angreifer'], ['mask', 'Maskierter'], ['job', 'Auftraggeber']] as const;
 /** How far one is in the city, as a preview. */
@@ -65,7 +65,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
     </div>
     <CreditBox />
     {onLife && onRepair && <LifeBox onFilm={onLife} onRepair={onRepair} />}
-    {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg">{(['pig', 'files'] as const).map((k) => <button key={k} type="button" data-testid={`fest-${k}`} onClick={() => onFest(k)}>{t(FEST_TEXTS[k].start)}</button>)}</div></>}
+    {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg">{KINDS.map((k) => <button key={k} type="button" data-testid={`fest-${k}`} onClick={() => onFest(k)}>{t(FEST_TEXTS[k].start)}</button>)}</div></>}
     <h3 className="label">{t('Stadtfortschritt')}<span className="text-mute"> · {t('Vorschau, Dein Spielstand bleibt.')}</span></h3>
     <div className="seg" data-testid="reach-preview">{REACH.map(([n, name]) => <button key={name} type="button" aria-pressed={reach === n} onClick={() => set({ reach: n })}>{t(name)}</button>)}</div>
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
