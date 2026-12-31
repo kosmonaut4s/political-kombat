@@ -71,8 +71,9 @@ test('Berlin: a tram is boarded at its front, driven, and goes on by itself when
     await expect.poll(async () => { if ((await state(page)).inside) return true; if ((await board()) === 'tram') await page.keyboard.press('KeyE'); return (await state(page)).inside; }, { timeout: 60_000 * SLOW, intervals: [300] }).toBe(true);
     const from = await state(page), n = from.own!.n; await page.keyboard.down('KeyW');
     await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 60_000 * SLOW }).toBeGreaterThan(25); await pic(page, '7-bahn');
-    await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]);
-    await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.rides.lent; w.jumpTo(o.x + 14, o.z + 9, 0); }); await live(other); await watch(other); await steered(page, true); await pic(other, '8-bahn-zuschauer');
+    // it has gone on since the other one came to it, and nobody is shown further away than 80 metres
+    const { me } = await state(page); await other.evaluate(({ x, z }) => (window as unknown as W).__world.jumpTo(x + 14, z + 9, 0), me); await live(other);
+    await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]); await watch(other); await steered(page, true); await pic(other, '8-bahn-zuschauer');
     expect((await state(other)).all.filter((o) => o.n === n)).toHaveLength(1);
     expect(errors[0]).toEqual([]); await page.goto('about:blank');
     await expect.poll(async () => (await state(other)).away.find((h) => h.n === n)?.at?.length, { timeout: 20_000 * SLOW }).toBe(4);
