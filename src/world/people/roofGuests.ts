@@ -32,7 +32,7 @@ export function party(guests: readonly RoofGuest[], time: number, x: number, y: 
   for (const p of guests) {
     const t = time + p.off, k = Math.floor(t / EACH), into = t - k * EACH, does = (n: number) => p.clips[(n * 7 + Math.floor(n / p.clips.length)) % p.clips.length], long = (c: Clip) => MOVES[CAST[p.avatar].sex][c].seconds;
     p.clip = does(k); p.at = into % long(p.clip); p.from = does(k - 1); p.fromAt = (into + EACH) % long(p.from); p.mix = Math.max(0, 1 - into / MIX);
-    const dx = p.px - x, dz = p.pz - z, d = Math.hypot(dx, dz), push = Math.abs(y - p.y) < 2 && d < SPACE ? SPACE - d : 0;
+    const dx = p.px - x, dz = p.pz - z, d = Math.hypot(dx, dz), push = !p.clip.startsWith('sit') && Math.abs(y - p.y) < 2 && d < SPACE ? SPACE - d : 0;
     p.x = p.px + (d > 0.01 ? dx / d : 1) * push; p.z = p.pz + (d > 0.01 ? dz / d : 0) * push;
   }
 }

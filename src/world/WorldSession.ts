@@ -154,6 +154,8 @@ const GONE = 0.6;
 export const HAILS = 9; /** and for a moment after that from further away: the fast ones are gone in no time */ const HEARS = 20, COMES = 1.05, GETS_IN = 0.3;
 /** Seconds in which a jump is not lost that comes a little too early, or a little too late after an edge. */
 const EARLY = 0.13, LATE = 0.1;
+/** Milliseconds between two presses that belong together. */
+const TAP = 350;
 /** Metres from somebody at the water within which a boat must be able to lie. */
 const BERTH = 13;
 /** Seconds without a look around, from which on the camera swings behind a vehicle that stands. */
@@ -173,6 +175,9 @@ export class WorldSession {
   cheats = { fly: false, speed: 1, leap: false };
   /** a controller asks for their panel; also set by the screen, for admins only */
   onCheats: (() => void) | null = null;
+  /** an admin wants to fly or to stop it: three quick jumps, and two to end it */
+  onFly: ((on: boolean) => void) | null = null;
+  private taps = 0; private tapped = -Infinity;
   readonly extras: Extra[] = [];
   /** somebody watches: this looks for them until it says no or they walk */
   watch: ((lens: PerspectiveCamera) => boolean) | null = null;
@@ -255,7 +260,7 @@ export class WorldSession {
 
   /** Nothing is drawn before this: until then the picture may still belong to somebody else. */
   start() {
-    this.input = new WorldInput(this.o.area, this.o.controls?.keys, this.o.controls?.pad); this.input.onCommand = (c) => this.command(c);
+    this.input = new WorldInput(this.o.area, this.o.controls?.keys, this.o.controls?.pad); this.input.onCommand = (c) => this.command(c); this.input.onTap = (at) => this.tap(at);
     this.picture(0, 0); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
@@ -566,6 +571,13 @@ export class WorldSession {
     sky.dx = at.x - x; sky.dz = at.z - z; sky.half = at.half; if (y !== null) sky.y += (y - sky.y) * (high ? 1 - Math.exp(-dt * 8) : 1);
   }
 
+  private tap(at: number) {
+    const { fly } = this.cheats;
+    // in a car, a train or a fight the same key means something else
+    if (!this.onFly || (!fly && (this.seat || this.aboard || this.cab?.film || this.brawl?.active))) { this.taps = 0; return; }
+    this.taps = at - this.tapped < TAP ? this.taps + 1 : 1; this.tapped = at;
+    if (this.taps >= (fly ? 2 : 3)) { this.taps = 0; this.onFly(!fly); }
+  }
   private command(c: Exclude<Command, 'jump'>) {
     if (this.camera.up) { if (c === 'leave') { this.overlook(false); return; } if (c === 'view' || c === 'cheats' || c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') return; }
     if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film && !this.under.on) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }

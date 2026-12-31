@@ -214,7 +214,7 @@ export class People implements Layer {
     const { level, room, light: { uniforms: own } } = this, d = room.image.data as Uint8Array, root = (v: number) => Math.round(255 * Math.sqrt(Math.min(1, (v * 0.55) / GLOW_MOST))), at = [glow.r, glow.g, glow.b].map(root);
     if (at.some((v, i) => v !== d[i])) { d.set(at); room.needsUpdate = true; }
     own.uTime.value = f.time % 3600; own.uGlow.value = room; own.uCalm.value = 0; own.uUnder.value.set(LAMPS + glow.r * 0.12, LAMPS + glow.g * 0.12, LAMPS + glow.b * 0.12, 1);
-    this.draw(f, folk.near(f.time, f.x, f.y, f.z, DEEP, level.kinds, level.below), folk.says, 0, DEEP);
+    const all = folk.near(f.time, f.x, f.y, f.z, DEEP, level.kinds, level.below), club = folk.inside(f.time, f.x, f.y, f.z, level.kinds, level.below); this.draw(f, club.length ? club : all, folk.says, 0, DEEP);
   }
   private draw({ dt, time, lens }: Frame, people: readonly Person[], says: Crowd['says'], guests: number, FAR: number) {
     const { figures, order, away, there, fine, open, ahead, two, level, over } = this, eye = lens.position, behind = this.s.rear?.on; let n = 0, close = 0; lens.getWorldDirection(ahead);

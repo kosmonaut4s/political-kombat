@@ -101,6 +101,27 @@ describe('input in the open world', () => {
   it('is gone when it is put away', () => { input.dispose(); expect(key('keydown', 'KeyW').defaultPrevented).toBe(false); expect(input.intent().ahead).toBe(0); });
 });
 
+describe('flying with the key for jumping', () => {
+  const world = (more: object = {}) => {
+    const s = Object.assign(Object.create(WorldSession.prototype), { cheats: { fly: false }, rail: { aboard: false }, view: {}, taps: 0, tapped: -Infinity, onFly: vi.fn((on: boolean) => { s.cheats.fly = on; }), ...more });
+    let now = 1000; input.onTap = (at) => s.tap(at);
+    return { s, press: (wait = 150) => { now += wait; const e = Object.assign(new Event('keydown', { cancelable: true }), { code: 'Space', key: ' ' }); Object.defineProperty(e, 'timeStamp', { value: now }); page.dispatchEvent(e); key('keydown', 'Space', { repeat: true }); key('keyup', 'Space'); return s.cheats.fly as boolean; } };
+  };
+  it('begins with three quick presses and ends with two', () => {
+    const { press } = world(); expect([press(), press(), press()]).toEqual([false, false, true]);
+    expect([press(), press()]).toEqual([true, false]); expect([press(), press(), press()]).toEqual([false, false, true]);
+    // rising again and again is no wish to fall
+    expect([press(600), press(600), press(600)]).toEqual([true, true, true]);
+  });
+  it('is not begun by slow jumps, by anybody but an admin, nor in a seat or a fight', () => {
+    const slow = world(); for (let i = 0; i < 5; i++) expect(slow.press(500)).toBe(false);
+    for (const more of [{ onFly: null }, { seat: {} }, { rail: { aboard: true } }, { brawl: { active: true } }]) { const { press } = world(more); for (let i = 0; i < 4; i++) expect(press()).toBe(false); }
+  });
+  it('ends with two quick touches of the button for rising as well', () => {
+    const { s } = world({ cheats: { fly: true } }); input.climb(1, 1); input.climb(1, 2); expect(s.onFly).toHaveBeenCalledWith(false);
+  });
+});
+
 describe('a world that cannot be opened', () => {
   it('gives the figure back, whether it came before or after the failure', async () => {
     for (const [figure, chunk] of [[0, 20], [20, 0]]) {
