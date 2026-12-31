@@ -40,7 +40,7 @@ import { Bearing, carried, drive, DRIVES, fits, type Motion, still } from './pla
 import type { Roads } from './view/city/CarsRoads';
 import type { Boarding } from './view/city/Rides';
 import type { Shared } from './view/city/shared';
-import { frameOf, type Held, held, hold, lay } from './play/cabin';
+import { frameOf, type Held, held, hold, lay, LOOKS } from './play/cabin';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from './play/climb';
 import { type Adrift, type Cab, type CarRide, type DoorRide, type Driven, type Host, type HullRide, hasDoor, isCar, isHull, isShut, isSky, type KerbRide, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat } from './play/seat';
 
@@ -661,7 +661,7 @@ export class WorldSession {
       const d = DRIVES[wheel.kind], { q } = wheel, fast = Math.abs(q.speed); if (!wheel.comes) camera.away = d.away; this.idle = turned ? 0 : this.idle + dt;
       camera.rush = wheel.comes ? 0 : Math.max(0, fast - 5) / Math.max(12, d.top);
       // behind it again after a look around, a little ahead into the bend, and the way it slides
-      if (this.idle > 0.8 && (fast > 0.8 || this.idle >= SWINGS) && !wheel.comes) { const inner = camera.perspective === 'first', back = q.speed < -0.8 && !inner ? Math.PI : 0, by = mover.heading + back - q.turn * 0.16 - Math.atan2(q.side, Math.max(4, fast)) * 0.5 - camera.yaw, k = 1 - Math.exp(-dt * (2.2 + Math.min(3, fast * 0.14))); camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, ((inner ? (isShut(wheel.kind) ? -0.1 : -0.36) : -0.16 - (isShut(wheel.kind) ? 0.05 : 0)) - camera.pitch) * k * 0.35); }
+      if (this.idle > 0.8 && (fast > 0.8 || this.idle >= SWINGS) && !wheel.comes) { const inner = camera.perspective === 'first', back = q.speed < -0.8 && !inner ? Math.PI : 0, by = mover.heading + back - q.turn * 0.16 - Math.atan2(q.side, Math.max(4, fast)) * 0.5 - camera.yaw, k = 1 - Math.exp(-dt * (2.2 + Math.min(3, fast * 0.14))); camera.turn(Math.atan2(Math.sin(by), Math.cos(by)) * k, ((inner ? (isShut(wheel.kind) ? -0.1 : -(LOOKS[wheel.kind as KerbRide] ?? 0.36) * (1 - 0.4 * Math.min(1, fast / DRIVES[wheel.kind].top))) : -0.16 - (isShut(wheel.kind) ? 0.05 : 0)) - camera.pitch) * k * 0.35); }
       return;
     }
     if (this.rides(dt, turned)) return;

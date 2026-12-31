@@ -56,6 +56,8 @@ export const BRIDGE_ROOM: (typeof HULL_ROOMS)[number] = [18.6, 14.75, 1.21, 3.6,
 const LEVER = 0.07;
 /** Metres in front of the middle from which on everything of what stands at the kerb turns with its bars. */
 export const BARS: Readonly<Record<KerbRide, number>> = { hover: 0.36, moto: 0.36, bike: 0.12, scooter: 0.2 };
+/** Radians somebody on it looks down when it stands, through their own eyes: to where the hands and the instruments are in the picture. The faster it goes, the further ahead they look. */
+export const LOOKS: Readonly<Record<KerbRide, number>> = { hover: 0.66, moto: 0.62, bike: 0.64, scooter: 0.6 };
 /** Radians the bars turn at most; the shader of the props turns them by as much. */
 export const BAR_TURN = 0.42;
 /** How much of what is at this place turns with the bars, 0 to 1: the fork, and the grips behind it. */
