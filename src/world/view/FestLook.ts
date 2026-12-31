@@ -152,7 +152,7 @@ function pigLook(s: Shared, state: PigState, /** the bear, and what stands on it
         else if ( kind == ${KIND.screen}.0 ) {
           // what it wants to see, and around that how long it is still on; nothing but rings of light before and afterwards
           vec2 p = vUv - 0.5; float r = length( p ) * 2.0, w = fwidth( r ) + 0.005, turn = atan( p.x, p.y ) / 6.2832; turn += step( turn, 0.0 );
-          vec3 rings = mix( CYAN, PINK, 0.5 + 0.5 * sin( r * 9.0 - uBeat * 3.1416 ) ) * ( 0.1 + 0.4 * pow( 0.5 + 0.5 * sin( r * 18.0 - uBeat * 6.2832 ), 4.0 ) );
+          vec3 rings = mix( CYAN, PINK, 0.5 + 0.5 * sin( r * 9.0 - uBeat * 3.1416 ) ) * ( 0.1 + 0.4 * pow( max( 0.0, 0.5 + 0.5 * sin( r * 18.0 - uBeat * 6.2832 ) ), 4.0 ) );
           if ( uCall < 0.0 ) c = rings * ( 1.0 - 0.9 * uSleep );
           else {
             vec2 q = p / ( 0.94 + 0.05 * beat() ) + 0.5; vec3 s = texture2D( uArt, vec2( ( uCall + clamp( q.x, 0.0, 1.0 ) ) / ${EMOTES.length}.0, ( 0.5 + clamp( q.y, 0.0, 1.0 ) ) / 1.5 ) ).rgb;
