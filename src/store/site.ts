@@ -14,18 +14,19 @@ export type SiteTarget = 'robots' | 'people' | 'cars';
 const KINDS: Record<SiteTarget, string> = { robots: '', people: '', cars: '' };
 export interface SiteItem { target: SiteTarget | null; id: string; title: string; what: string; test: string; limits: string; state: SiteState; at: string; place: Left | null; path: string; images: string[]; verdict: Verdict | null; words: string }
 /** What is being built right now. */
-export interface SiteNow { target: SiteTarget | null; title: string; step: string; steps: string[]; done: number; at: string; place: Left | null }
+export interface SiteNow { target: SiteTarget | null; title: string; step: string; steps: string[]; done: number; at: string; place: Left | null; path: string }
 export interface Site { at: string; now: SiteNow | null; items: SiteItem[]; build: { version: string; commit: string; at: string; files: string[]; points: { commit: string; at: string; text: string }[]; checks: { name: string; result: string; ok: boolean }[] } }
 
 const text = (v: unknown, most = 600) => (typeof v === 'string' ? v.slice(0, most) : ''), list = <T,>(v: unknown, one: (o: Record<string, unknown>, raw: unknown) => T, most = 60): T[] => (Array.isArray(v) ? v.slice(0, most).map((o: unknown) => one(asObject(o), o)) : []);
 const oneOf = <T extends string>(v: unknown, all: Record<T, string>): T | null => (typeof v === 'string' && v in all ? v as T : null);
 
+const page = (v: unknown): string => (/^\/[\w/-]*$/.test(text(v)) ? text(v) : '');
 /** The file is written by tools/werkstatt.mjs while somebody reads it: whatever is missing in it is empty. */
 export function sanitizeSite(raw: unknown): Site {
   const r = asObject(raw), n = asObject(r.now), b = asObject(r.build);
   return {
-    at: text(r.at), now: n.title ? { target: oneOf(n.target, KINDS), title: text(n.title), step: text(n.step), steps: list(n.steps, (_, s) => text(s, 120)), done: Math.max(0, Number(n.done) || 0), at: text(n.at), place: sanitizePlace(n.place) } : null,
-    items: list(r.items, (o) => ({ target: oneOf(o.target, KINDS), id: text(o.id, 60), title: text(o.title), what: text(o.what, 2000), test: text(o.test, 2000), limits: text(o.limits, 2000), state: oneOf(o.state, STATES) ?? 'PLANNED', at: text(o.at), place: sanitizePlace(o.place), path: /^\/[\w/-]*$/.test(text(o.path)) ? text(o.path) : '', images: list(o.images, (_, s) => text(s, 80)).filter((s) => /^[\w-]+\.(?:jpg|png)$/.test(s)), verdict: oneOf(o.verdict, VERDICTS), words: text(o.words, 1000) })).filter((i) => i.id && i.title),
+    at: text(r.at), now: n.title ? { target: oneOf(n.target, KINDS), title: text(n.title), step: text(n.step), steps: list(n.steps, (_, s) => text(s, 120)), done: Math.max(0, Number(n.done) || 0), at: text(n.at), place: sanitizePlace(n.place), path: page(n.path) } : null,
+    items: list(r.items, (o) => ({ target: oneOf(o.target, KINDS), id: text(o.id, 60), title: text(o.title), what: text(o.what, 2000), test: text(o.test, 2000), limits: text(o.limits, 2000), state: oneOf(o.state, STATES) ?? 'PLANNED', at: text(o.at), place: sanitizePlace(o.place), path: page(o.path), images: list(o.images, (_, s) => text(s, 80)).filter((s) => /^[\w-]+\.(?:jpg|png)$/.test(s)), verdict: oneOf(o.verdict, VERDICTS), words: text(o.words, 1000) })).filter((i) => i.id && i.title),
     build: { version: text(b.version), commit: text(b.commit), at: text(b.at), files: list(b.files, (_, s) => text(s, 200), 200), points: list(b.points, (o) => ({ commit: text(o.commit), at: text(o.at), text: text(o.text, 200) })), checks: list(b.checks, (o) => ({ name: text(o.name), result: text(o.result), ok: o.ok === true })) },
   };
 }
@@ -37,8 +38,8 @@ export const useSite = create<{ site: Site | null; /** what went wrong since the
 
 /** Berlin begins there the next time. As a kept place and not as part of the address: when the page loads anew by itself, one still stands where one has walked to since. */
 export function beginAt(place: Left) { keepPlace(place); useScenes.getState().mark({ arrived: true }); }
-/** Whether something is being built somewhere at the moment; then Berlin begins there. */
-export async function toSite(): Promise<boolean> { await look(); const place = useSite.getState().site?.now?.place; if (place) beginAt(place); return !!place; }
+/** The page where one sees what is being built at the moment. When that is a place in Berlin, Berlin begins there. */
+export async function toSite(): Promise<string> { await look(); const now = useSite.getState().site?.now; if (now?.place) { beginAt(now.place); return '/berlin'; } return now?.path || '/baustelle'; }
 
 let users = 0, timer = 0, seen = '';
 async function look() {
