@@ -37,7 +37,7 @@ export function twin(fine: boolean): BufferGeometry {
     for (const e of [-1, 1]) { const k = s.count; s.as('lamp', 1, 1, 0.5); glass(s, 0.8, 3.1, 6.7, 0.03); glass(s, 0.95, 10.4, 11.9, 0.03); s.as('stone', floor, 6, 2.8); frame(s, 0.8, 3.1, 6.7, 0, 0.26, 0.2); frame(s, 0.95, 10.4, 11.9, 0, 0.22, 0.18); s.box(-1.15, 2.85, 0, 1.15, 3.1, 0.36).box(-1.2, 7.1, 0, 1.2, 7.3, 0.42).box(-1.6, 9, 0, 1.6, 9.2, 0.16); face(s, k, e * QUARTER, half, 0, 15.1); }
     // a warm light below the ceiling of every bay
     s.as('white', 0, 1, 1); for (let k = 0; k < 5; k++) { const x = (cols[k] + cols[k + 1]) / 2; s.box(x - 0.16, top - 0.1, row - 0.9, x + 0.16, top - 0.02, row - 0.58); }
-    s.as('stone', 16.9, 7, 1.15); if (fine) for (let x = -10.6; x < 10.8; x += 1.15) figures(s, rng, x, x + 0.1, 17.05, Math.max(0.7, (1 - Math.abs(x) / 12.6) * 4.6), row + 0.72, 9);
+    s.as('stone', 16.9, 7, 1.15); if (fine) for (let x = -10.6; x < 10.8; x += 1.45) figures(s, rng, x, x + 0.1, 17.05, Math.max(0.7, (1 - Math.abs(x) / 12.6) * 4.6), row + 0.72, 9);
     s.as('stone', 16.9, 9, 1.5); pediment(s, half + 0.75, 16.9, 22.3, row - 0.2, row + 0.7, 0.75, 0.6); s.as('copper', 16, 9, 0.5).gable(half + 1.4, 16.9, 22.65, 10.6, row + 0.6);
     // three figures on the gable
     for (const [x, y, h] of fine ? [[0, 22.7, 3.4], [-12.4, 17.6, 3], [12.4, 17.6, 3]] : [[0, 22.7, 3.4]]) { const k = s.count; s.as('stone', 17, 9, 0.8).slab(0.62, 0.62, y - 0.9, y); s.as('relief', y - 1, 5, 0.75); const b = s.count; statue(s, rng, h, fine); face(s, b, 0, 0, 0, 0, y); face(s, k, 0, row + 0.55, x); }
@@ -68,7 +68,7 @@ export function twin(fine: boolean): BufferGeometry {
   // ---------------------------------------------------------------- the ring of twelve free columns
   s.as('stone', 24.3, 5, 3.2); lathe([[9.75, 24.3], [9.75, 25], [9.4, 25.15], [9.4, 29], [9.6, 29.1], [9.75, 29.4], [9.75, 29.9], [6, 29.9]]);
   round(12, 0.5, (_, w) => { const k = s.count; s.as('stone', 24.3, 5, 3.4).box(-0.72, 25.2, 0, 0.72, 28.95, 0.16); face(s, k, w, 9.38); });
-  { const R = 8.35, a = s.mark(), put = (w: number): Row => [Math.sin(w) * R, Math.cos(w) * R], [x0, z0] = put(TAU / 24); s.as('shaft', 29.9, 7, 3.2); corinthian(s, 0.72, 29.9, 41.6, fine, x0, z0); const b = s.mark(); round(12, 0.5, (i, w) => { if (i) { const [x, z] = put(w); s.again(a, b, x - x0, 0, z - z0); } }); }
+  { const R = 8.35, a = s.mark(), put = (w: number): Row => [Math.sin(w) * R, Math.cos(w) * R], [x0, z0] = put(TAU / 24); s.as('shaft', 29.9, 7, 3.2); corinthian(s, 0.72, 29.9, 41.6, false, x0, z0, fine ? 12 : 6); const b = s.mark(); round(12, 0.5, (i, w) => { if (i) { const [x, z] = put(w); s.again(a, b, x - x0, 0, z - z0); } }); }
   s.as('stone', 29.9, 7, 4.4); lathe([[7.15, 29.9], [7.15, 30.7], [6.9, 30.8], [6.9, 40.4], [7.1, 40.5], [7.1, 41.6]]);
   round(12, 0, (i, w) => {
     const from = s.count;
