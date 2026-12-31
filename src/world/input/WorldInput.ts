@@ -27,6 +27,8 @@ export const heldButtons = (): Set<number> => new Set(gamepads().flatMap((g) => 
  */
 export class WorldInput {
   onCommand: ((c: Exclude<Command, 'jump'>) => void) | null = null;
+  /** every press of whatever jumps or rises, and when it was: a key is heard late while a picture takes long */
+  onTap: ((at: number) => void) | null = null;
   private held = new Set<string>();
   private jump = false;
   private yaw = 0;
@@ -62,9 +64,9 @@ export class WorldInput {
     document.addEventListener('pointerlockchange', () => { if (this.deaf && document.pointerLockElement === this.area) { this.caught = true; document.exitPointerLock(); } }, on);
   }
 
-  give(c: Command) { if (c === 'jump') this.jump = true; else this.onCommand?.(c); }
+  give(c: Command, at = performance.now()) { if (c === 'jump') { this.jump = true; this.onTap?.(at); } else this.onCommand?.(c); }
   /** A finger on one of the buttons for flying, up (1) or down (-1), until it is lifted. */
-  climb(up: number, id: number) { if (!this.deaf) this.lift = { id, up }; }
+  climb(up: number, id: number) { if (this.deaf) return; this.lift = { id, up }; if (up > 0) this.onTap?.(performance.now()); }
   /** A finger on the button of the guard, until it is lifted. */
   cover(id: number) { if (!this.deaf) this.shield.finger = id; }
   /** The guard is held up. */
@@ -111,7 +113,7 @@ export class WorldInput {
     if (!theirs) e.preventDefault();
     if (!down) { this.held.delete(e.code); return; }
     if (theirs) return;
-    this.held.add(e.code); if (c && !e.repeat) this.give(c);
+    this.held.add(e.code); if (c && !e.repeat) this.give(c, e.timeStamp);
   }
   /** Where the mouse cannot be caught it turns the view while it is held. */
   private catch() { this.freed = false; try { void Promise.resolve(this.area.requestPointerLock()).catch(() => undefined); } catch { /* not offered */ } }

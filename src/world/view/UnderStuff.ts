@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, type Material, Mesh, MeshStandardMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { BENCH, PLATFORM, plays, type Room, STANDS } from '../under/area';
+import { PLAN } from '../under/club';
 import { JOINTS, UnderBand } from './UnderBand';
 import { pieces } from './city/Pieces';
 
@@ -13,6 +14,8 @@ export class UnderStuff {
   private solid: BufferGeometry | null = null; private panes: BufferGeometry | null = null; private asked = false; private gone = false;
   private readonly glass = new MeshStandardMaterial({ color: '#aab8dd', transparent: true, opacity: 0.1, roughness: 0.08, depthWrite: false });
   constructor(private readonly d: Disposer) { d.add(this.glass); d.add({ dispose: () => { this.gone = true; } }); }
+  /** the benches of the hidden club */
+  benches: BufferGeometry | null = null;
   get here(): boolean { return !!this.solid; }
   /** Called when somebody comes near: nobody needs it in the city. */
   load() {
@@ -20,7 +23,7 @@ export class UnderStuff {
     Promise.all([pieces('assets/under/platform.glb'), pieces('assets/under/band.glb')]).then(([of, band]) => {
       if (this.gone) return; const own = new Map<string, BufferGeometry>(); this.band = (name) => { let g = own.get(name); if (!g) { own.set(name, g = this.d.add(join([[band(name), 0]]))); const j = JOINTS[name as keyof typeof JOINTS] as readonly number[] | undefined; if (j) g.translate(-j[0], -j[1], -j[2]).computeBoundingSphere(); } return g; };
       const set = (names: readonly (readonly [string, readonly number[]])[]) => this.d.add(join(names.flatMap(([name, at]) => at.map((a) => [of(name), a] as const))));
-      this.solid = set([['bench', BENCH.at], ['machine', STANDS.vending.at], ['stall', STANDS.stall.at]]); this.panes = set([['machineglass', STANDS.vending.at], ['stallglass', STANDS.stall.at]]);
+      this.benches = set([['bench', PLAN.SEATS.at]]); this.solid = set([['bench', BENCH.at], ['machine', STANDS.vending.at], ['stall', STANDS.stall.at]]); this.panes = set([['machineglass', STANDS.vending.at], ['stallglass', STANDS.stall.at]]);
     }).catch((e: unknown) => { this.asked = false; console.warn('Die Bahnsteige ließen sich nicht einrichten.', e); });
   }
   /** Puts it into a hall that has none yet. */

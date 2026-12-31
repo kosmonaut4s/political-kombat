@@ -171,17 +171,17 @@ export function stallSolids(s: Place, y: number): Solid[] {
 }
 
 /** `high`: the ground at a place in the world, which only the piece itself knows. `low` as in a chunk. */
-/** The deck of a party on a roof with its rail, and what stands on it. */
-function roofSolids(r: Roof): Solid[] {
+/** The deck of a party on a roof with its rail, and what stands on it. `open`: there is no rail on the side of its sign. */
+export function roofSolids(r: Roof, open = false): Solid[] {
   const y = r.y + DECK.high;
-  return [shape(r, OUTLINE, r.y - 0.5, y), ...OUTLINE.map(([u, v], i) => { const [a, b] = OUTLINE[(i + 1) % OUTLINE.length], k = 1 - 0.12 / Math.hypot((u + a) / 2, (v + b) / 2); return shape(r, [[u, v], [a, b], [a * k, b * k], [u * k, v * k]], r.y - 0.5, y + DECK.rail); }), ...Object.values(ON_DECK).map(([u, v, w, d, h]) => box(r, w, d, u, v, r.y - 0.5, y + h))];
+  return [shape(r, OUTLINE, r.y - 0.5, y), ...OUTLINE.flatMap(([u, v], i) => { const [a, b] = OUTLINE[(i + 1) % OUTLINE.length]; if (open && v === b && v > 0) return []; const k = 1 - 0.12 / Math.hypot((u + a) / 2, (v + b) / 2); return shape(r, [[u, v], [a, b], [a * k, b * k], [u * k, v * k]], r.y - 0.5, y + DECK.rail); }), ...Object.values(ON_DECK).map(([u, v, w, d, h]) => box(r, w, d, u, v, r.y - 0.5, y + h))];
 }
 export function placesIn(cx: number, cz: number, high: (x: number, z: number) => number = () => Y): { solids: Solid[]; things: Thing[]; low: number[]; holes: Hole[] } {
   const x0 = cx * CHUNK, z0 = cz * CHUNK, touches = (s: Solid) => s.ring.some((v, i) => i % 2 === 0 && chunkOf(v) === cx && chunkOf(s.ring[i + 1]) === cz);
   // a stall at the edge is in both pieces
   const near = STALLS.filter((s) => Math.abs(s.x - x0 - CHUNK / 2) < CHUNK / 2 + 5 && Math.abs(s.z - z0 - CHUNK / 2) < CHUNK / 2 + 5);
   const rings = ARENAS.filter((a) => Math.abs(a.x - x0 - CHUNK / 2) < CHUNK / 2 + 10 && Math.abs(a.z - z0 - CHUNK / 2) < CHUNK / 2 + 10).flatMap((a) => { const y = high(a.x, a.z); return ARENA_BLOCKS[a.id].map(([u, v, w, d, h]) => box({ x: a.x, z: a.z, turn: a.yaw }, w, d, u, v, y - 2, y + h)); });
-  const roofs = ROOFS.filter((r) => Math.abs(r.x - x0 - CHUNK / 2) < CHUNK / 2 + 10 && Math.abs(r.z - z0 - CHUNK / 2) < CHUNK / 2 + 10).flatMap(roofSolids);
+  const roofs = ROOFS.filter((r) => Math.abs(r.x - x0 - CHUNK / 2) < CHUNK / 2 + 10 && Math.abs(r.z - z0 - CHUNK / 2) < CHUNK / 2 + 10).flatMap((r) => roofSolids(r));
   const doors = doorsIn(x0, z0, CHUNK);
   return {
     holes: doors.map((d) => d.hole),
