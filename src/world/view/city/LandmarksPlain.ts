@@ -1,8 +1,7 @@
-import { type BufferGeometry, Matrix4, Vector3 } from 'three';
+import { type BufferGeometry, Matrix4 } from 'three';
 import { Rng } from '@/utils/random';
-import { CHANCELLERY_PLAN, COLUMN_PLAN, WAR_PLAN, warSteps } from '../../city/places';
+import { CHANCELLERY_PLAN, WAR_PLAN, warSteps } from '../../city/places';
 import { figures } from './LandmarksGate';
-import { victory } from './LandmarksQuadriga';
 import { Shape } from './LandmarksShape';
 
 const m = new Matrix4(), t = new Matrix4();
@@ -22,28 +21,6 @@ export function warMemorial(): BufferGeometry {
   for (const { to, high: h } of warSteps()) s.as('pale', h - 0.25, 0.3, 0.9).box(-WAR_PLAN.stairs.w, -0.5, WAR_PLAN.stairs.from, WAR_PLAN.stairs.w, h, to);
   // coat, helmet and one arm stretched out over the street
   s.as('roof'); figures(s, new Rng(1945), 0, 0.1, high, 5.6, 0.01, 1);
-  return s.done();
-}
-
-/** The Victory Column: a base of red granite with pictures of bronze, the round hall with its sixteen columns, four drums that get narrower with rings of gold, and Victory on top, 67 m up. A little wider everywhere than its picture from afar in LandmarksFar.ts, which stays inside of it. */
-export function victoryColumn(fine: boolean): BufferGeometry {
-  const s = new Shape(), seg = fine ? 40 : 20, { base, hall, y: [G, B, H] } = COLUMN_PLAN;
-  s.as('stone', G, 14, 1.1); for (const [w, d] of base) s.slab(w, d, G - 1.5, B - 0.7).slab(w + 0.25, d + 0.25, G - 1.5, G + 1.1).slab(w + 0.35, d + 0.35, B - 0.7, B);
-  for (const q of [0, 1, 2, 3]) { const from = s.count; s.as('relief', G + 1, 9, 2.4).slab(6.1, 0.09, G + 4.1, B - 1.9, 0, 13.2); s.as('gold', 0, 1, 0.35).slab(6.3, 0.12, B - 1.9, B - 1.7, 0, 13.2).slab(6.3, 0.12, G + 3.9, G + 4.1, 0, 13.2); s.as('roof').slab(1.1, 0.06, G, G + 2.9, 0, 13.46); s.move(from, m.makeRotationY((q * Math.PI) / 2)); }
-  // the hall: a wall of gold glass behind the columns, lit from below
-  s.as('gold', 0, 1, 0.3).lathe([[4.7, B], [4.7, H - 1.6]], seg); s.as('line', 0, 1, 0.8).lathe([[7.75, B + 0.02], [7.75, B + 0.14]], seg);
-  for (let i = 0; i < 16; i++) { const w = (i / 16) * Math.PI * 2, x = Math.cos(w) * 7, z = Math.sin(w) * 7; s.as('shaft', B, 9, 1.7).lathe([[0.62, B], [0.62, B + 0.4], [0.47, B + 0.5], [0.42, H - 2.2], [0.62, H - 1.8], [0.62, H - 1.5]], fine ? 12 : 7, x, z); }
-  s.as('stone', B, 12, 1.3).lathe([[4.6, H - 1.5], [hall - 0.2, H - 1.5], [hall - 0.2, H - 0.5], [hall + 0.3, H - 0.4], [hall + 0.3, H], [3, H + 0.2]], seg); s.as('line', 0, 1, 1.1).lathe([[hall - 0.16, H - 1.2], [hall - 0.16, H - 1.05]], seg);
-  // the drums, with gilded tubes standing in their flutes
-  for (const [r0, r1, y0, y1] of [[3.75, 3.5, 20, 30.5], [3.3, 3.1, 30.5, 41.5], [2.9, 2.75, 41.5, 51.5]]) {
-    s.as('shaft', y0, 14, 1.7).lathe([[r0, y0], [r1, y1 - 0.8], [r1 + 0.35, y1 - 0.6], [r1 + 0.35, y1], [r1 - 0.4, y1]], seg);
-    const n = 20; s.as('gold', 0, 1, 0.5); for (let i = 0; i < n; i++) { const w = (i / n) * Math.PI * 2, r = (r0 + r1) / 2 + 0.02; s.lathe([[0.16, y0 + 2.2], [0.13, y1 - 2.6], [0.02, y1 - 2.5]], 6, Math.cos(w) * r, Math.sin(w) * r); }
-    s.as('gold', 0, 1, 0.6).lathe([[r1 + 0.38, y1 - 0.5], [r1 + 0.38, y1 - 0.15]], seg);
-  }
-  s.as('stone', 51, 9, 1.8).lathe([[2.6, 51.4], [2.6, 52], [4.35, 53], [4.35, 53.25], [2.3, 53.3], [1.9, 55.8], [2.2, 56.4], [2.2, 58.4], [0.6, 58.7]], seg);
-  // the platform for the view with its railing, and the ring of light that a visitor of the year 2061 sees from everywhere
-  s.as('roof').lathe([[4.3, 53.2], [4.3, 54.4]], seg).lathe([[4.26, 54.4], [4.26, 53.2]], seg); s.as('line', 0, 1, 1.5).lathe([[4.4, 52.98], [4.4, 53.16]], seg);
-  const from = s.count; s.as('gold', 0, 1, 0.75); victory(s, fine ? 14 : 8); s.move(from, m.makeRotationY(Math.PI / 2).scale(new Vector3(2.66, 2.66, 2.66)).premultiply(t.makeTranslation(0, 58.55, 0)));
   return s.done();
 }
 
