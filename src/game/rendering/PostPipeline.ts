@@ -177,7 +177,7 @@ export class PostPipeline {
   });
   private lensMat = new ShaderMaterial({ vertexShader: VERT, fragmentShader: LENS, depthTest: false, depthWrite: false, uniforms: { tMap: { value: null }, tDepth: { value: null }, uTexel: { value: new Vector2() }, uClip: { value: new Vector2() }, uFocus: { value: 5 }, uScale: { value: 0 }, uMost: { value: 0 } } });
   private soft: WebGLRenderTarget | null = null;
-  /** Laid over the finished picture before it glows, with what was drawn (tScene), its depth (tDepth, uClip) and the camera (uCamera, uRay). Without one nothing is done. */
+  /** Laid over the finished picture before it glows, with what was drawn (tScene), its depth (tDepth, uClip) and the camera (uCamera, uRay). It holds for one picture, so whoever wants it sets it again for the next; without one nothing is done. */
   over: ShaderMaterial | null = null;
   private mixed: WebGLRenderTarget | null = null;
   private levels = 0;
@@ -212,7 +212,7 @@ export class PostPipeline {
   }
 
   render(scene: Scene, camera: PerspectiveCamera, p: PostParams, time: number, aspect: number) {
-    const r = this.renderer, lens = this.soft && p.blur > 0.01 ? this.soft : null, over = this.scene.depthTexture && this.over; let whole = this.scene;
+    const r = this.renderer, lens = this.soft && p.blur > 0.01 ? this.soft : null, over = this.scene.depthTexture && this.over; let whole = this.scene; this.over = null;
     // the depth is only copied out of the multisampled buffer when somebody reads it
     this.scene.resolveDepthBuffer = !!lens || !!over;
     r.setRenderTarget(this.scene);

@@ -58,7 +58,7 @@ void main() {
   vec2 q, gx, gy; if ( flat_ ) { q = vec2( p.x, - p.z ); gx = vec2( px.x, - px.z ); gy = vec2( py.x, - py.z ); } else { float k = across ? - sign( n.x ) : sign( n.z ); q = vec2( k * ( across ? p.z : p.x ), p.y ); gx = vec2( k * ( across ? px.z : px.x ), px.y ); gy = vec2( k * ( across ? py.z : py.x ), py.y ); }
   float own = dice( floor( p.xz / 22.0 ) + 7.0 ), wild = clamp( uRush * 0.2, 0.0, 1.0 ), dark = smoothstep( 0.55, 0.95, s ), out_ = 1.0 - smoothstep( ${(LASTS - 3).toFixed(1)}, ${LASTS}, v );
   vec3 hue = mix( vec3( 0.06, 0.8, 1.25 ), own < 0.35 ? vec3( 1.35, 0.7, 0.16 ) : own < 0.7 ? vec3( 1.3, 0.16, 0.8 ) : vec3( 0.35, 1.25, 0.4 ), wild * step( dice( floor( p.xz / 22.0 ) ), 0.25 + 0.5 * wild ) );
-  if ( uStill > 0.5 ) { gl_FragColor.rgb = c + mix( hue, vec3( 1.2, 0.8, 0.35 ), 0.6 ) * 0.22 * smoothstep( 0.0, 1.5, v ) * out_ * s; return; }
+  if ( uStill > 0.5 ) { gl_FragColor.rgb = c + mix( hue, vec3( 1.2, 0.8, 0.35 ), 0.6 ) * 0.13 * smoothstep( 0.0, 1.5, v ) * out_ * s; return; }
   vec4 lines = textureGrad( tBoard, q / 9.0, gx / 9.0, gy / 9.0 ); float runs = smoothstep( 0.62, 1.0, fract( lines.g * 2.0 - uTime * 0.8 + dice( floor( q / 9.0 ) ) ) );
   float board = ( lines.r * ( 0.22 + 1.5 * runs ) + lines.b * 0.9 ) * smoothstep( 0.1, 0.7, v ) * out_;
   vec2 id; float a = sign_( q, gx, gy, flat_ ? 0.62 : 0.55, 5.0, id ), much, code;
@@ -115,7 +115,7 @@ export class CodeTrail {
     for (let j = Math.floor((z - over) / POINT); j <= (z + over) / POINT; j++) for (let i = Math.floor((x - over) / POINT); i <= (x + over) / POINT; i++) {
       const px = (i + 0.5) * POINT, pz = (j + 0.5) * POINT, l = span(px - x, pz - z, hx, hz); if (l > over) continue;
       const k = this.slot(i, j), me = i * 4096 + j, t = clock + l / pace, old = is[k] === me && clock - at[k] < AGAIN, w = within(d, px, pz) * Math.max(0, Math.min(1, (far - l) / (far * 0.3)));
-      if (!old) { full[k] = 1 - 0.5 * life.at(px, pz, 'strom'); much[k] = 0; is[k] = me; at[k] = t; } else if (!much[k] || (at[k] > clock && t < at[k])) at[k] = t; else if (much[k] >= w * full[k]) continue;
+      if (!old) { full[k] = 1 - 0.5 * life.power(px, pz); much[k] = 0; is[k] = me; at[k] = t; } else if (!much[k] || (at[k] > clock && t < at[k])) at[k] = t; else if (much[k] >= w * full[k]) continue;
       much[k] = Math.max(much[k], w * full[k]); this.write(k);
     }
     this.texture.needsUpdate = true; this.until = Math.max(this.until, clock + far / pace + LASTS + 4); this.way[this.n++ % WAY].set(x, y, z, clock - this.from);
@@ -128,7 +128,7 @@ export class CodeTrail {
     // the first pictures have it, so that nothing has to be compiled when somebody sets out
     const first = this.drawn < 3; if (first) this.drawn++; this.clock += dt; const { u } = this, live = first || (on && !this.hidden && this.clock < this.until);
     if (this.clock - this.from > 20) { this.from += 16; for (const w of this.way) w.w -= 16; for (let k = 0; k < this.is.length; k++) this.write(k); this.texture.needsUpdate = true; }
-    u.uNow.value = this.clock - this.from; u.uTime.value = this.clock % 1000; u.uMe.value.set(x, y - floor, z, u.uMe.value.w); this.points.visible = live; this.s.gr.post.over = live ? this.over : null;
+    u.uNow.value = this.clock - this.from; u.uTime.value = this.clock % 1000; u.uMe.value.set(x, y - floor, z, u.uMe.value.w); this.points.visible = live; if (live) this.s.gr.post.over = this.over;
   }
-  dispose(): void { if (this.s.gr.post.over === this.over) this.s.gr.post.over = null; this.points.removeFromParent(); this.d.dispose(); }
+  dispose(): void { this.points.removeFromParent(); this.d.dispose(); }
 }

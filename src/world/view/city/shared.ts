@@ -6,7 +6,7 @@ import { GLOW, GLOW_MOST, SURF } from '../../city/format';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import type { RearView } from './RearView';
 import { inDistrict } from '../../city/life';
-import { life, luckAt, VEIL_GLSL, woken } from './LifeField';
+import { type Box, life, luckAt, VEIL_GLSL, woken } from './LifeField';
 
 /** What every layer may use. The uniforms are shared objects: a material that takes them over is always up to date. */
 export interface Shared {
@@ -80,7 +80,7 @@ interface Dim { x: number; z: number; at: Int32Array; full: Uint8Array; lamp: In
 export class GlowMap implements Layer {
   private readonly dim = new Map<string, Dim>();
   private readonly here = new Map<string, Chunk>();
-  private readonly todo: Dim[] = [];
+  private readonly todo: { d: Dim; /** only this part of it has changed */ b: Box | null }[] = [];
   /** all of the picture has to be sent, and not only blocks of it */
   private all = true;
   private seen = -1;
@@ -104,9 +104,9 @@ export class GlowMap implements Layer {
     if (c) for (const [k, o] of this.here) if (slot(o.cx) === slot(c.cx) && slot(o.cz) === slot(c.cz)) { this.add(o, k); break; }
   }
   update({ time }: Frame) {
-    if (this.seen !== life.version && !this.todo.length && (time >= this.next || time < this.next - 1)) { const b = life.taken(), all = this.seen < 0; this.seen = life.version; this.next = time + EVERY; for (const d of this.dim.values()) if (all || (b && b.x0 - LAMP < d.x + CHUNK && b.x1 + LAMP > d.x && b.z0 - LAMP < d.z + CHUNK && b.z1 + LAMP > d.z)) this.todo.push(d); }
+    if (this.seen !== life.version && !this.todo.length && (time >= this.next || time < this.next - 1)) { const b = life.taken(), all = this.seen < 0; this.seen = life.version; this.next = time + EVERY; for (const d of this.dim.values()) if (all || (b && b.x0 - LAMP < d.x + CHUNK && b.x1 + LAMP > d.x && b.z0 - LAMP < d.z + CHUNK && b.z1 + LAMP > d.z)) this.todo.push({ d, b: all ? null : b }); }
     // one block with each picture, and only that goes to the graphics chip, row by row, unless there is more to send
-    const d = this.todo.pop(); if (d) { this.wake(d); const { texture: t } = this, slot = (v: number) => (((v / CHUNK) % TILES + TILES) % TILES) * GLOW; if (!this.all) for (let j = 0; j < GLOW; j++) t.addUpdateRange(((slot(d.z) + j) * SIZE + slot(d.x)) * 4, GLOW * 4); t.needsUpdate = true; }
+    const next = this.todo.pop(); if (next) { const { d } = next; this.wake(d, next.b); const { texture: t } = this, slot = (v: number) => (((v / CHUNK) % TILES + TILES) % TILES) * GLOW; if (!this.all) for (let j = 0; j < GLOW; j++) t.addUpdateRange(((slot(d.z) + j) * SIZE + slot(d.x)) * 4, GLOW * 4); t.needsUpdate = true; }
   }
   private dimOf(c: Chunk, ox: number, oz: number): Dim | null {
     const x0 = c.cx * CHUNK, z0 = c.cz * CHUNK, at: number[] = [], spot: number[] = [], raw = c.city!.a.lamps, lamps: Dim['lamps'] = [];
@@ -133,9 +133,10 @@ export class GlowMap implements Layer {
     this.seen = -1; this.send();
   }
   /** Only the lamps that are on throw light; where none is near, it comes with the power. The picture holds the root of the light. */
-  private wake({ at, full, lamp, share, spot, lamps }: Dim) {
-    for (const l of lamps) l.on = woken(life.at(l.x, l.z, 'strom'), l.luck);
+  private wake({ at, full, lamp, share, spot, lamps }: Dim, b: Box | null = null) {
+    for (const l of lamps) if (!b || (l.x > b.x0 && l.x < b.x1 && l.z > b.z0 && l.z < b.z1)) l.on = woken(life.at(l.x, l.z, 'strom'), l.luck);
     for (let n = 0; n < at.length; n++) {
+      if (b && (spot[n * 2] < b.x0 - LAMP || spot[n * 2] > b.x1 + LAMP || spot[n * 2 + 1] < b.z0 - LAMP || spot[n * 2 + 1] > b.z1 + LAMP)) continue;
       const i = n * 3, power = lamp[i] < 0 ? life.at(spot[n * 2], spot[n * 2 + 1], 'strom') ** 1.5 : lamps[lamp[i]].on * share[i] + (lamp[i + 1] < 0 ? 0 : lamps[lamp[i + 1]].on * share[i + 1]) + (lamp[i + 2] < 0 ? 0 : lamps[lamp[i + 2]].on * share[i + 2]), root = Math.sqrt(power);
       for (let k = 0; k < 3; k++) this.data[at[n] + k] = Math.round(full[i + k] * root);
     }

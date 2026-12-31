@@ -68,6 +68,8 @@ export class LifeField {
     }
     return n;
   }
+  /** How far the power is there just now, 0 to 1, read from the picture: for whoever asks for hundreds of places at once. */
+  power(x: number, z: number): number { return this.data[(Math.floor((z - AREA.z0) / CELL) * W + Math.floor((x - AREA.x0) / CELL)) * 4] / 255; }
   /** Whether this player has been at a place. */
   walked(x: number, z: number): boolean { return !!this.been[Math.floor((z - AREA.z0) / CELL) * W + Math.floor((x - AREA.x0) / CELL)]; }
   /** How much of a district they have been to, 0 to 1. */

@@ -61,3 +61,13 @@ test('Alexanderplatz: without a server it is brought back just the same, and sta
   expect(await levels(page)).toMatchObject({ strom: 0, natur: 0, klang: 0 }); await mend(page, BOX.x, BOX.z, 'Sicherung wechseln'); await chip(page, 1); await mend(page, 2396, -238, 'Kabel flicken'); await chip(page, 2); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-chain', '2');
   await page.reload(); await worldLive(page); expect(await levels(page)).toMatchObject({ strom: 1, natur: 0 }); expect(await near(page, BOX.x, BOX.z)).toBe(1);
 });
+
+test('Alexanderplatz: whoever only walks by brings the light as well, and it stays', async ({ page }) => {
+  await server.lead(page, await server.join('Anna')); await page.goto('./?debug#/berlin'); await worldLive(page);
+  const share = () => page.evaluate((d) => (window as unknown as { __world: { view: { districts: { explored(id: string): number } } } }).__world.view.districts.explored(d), D), saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/guide/1') ?? '{}') as { walked?: Record<string, string> }).walked?.alexanderplatz ?? '');
+  expect(await near(page, 2440, -236)).toBe(0); await put(page, 2420, -236, Math.PI / 2); await expect.poll(() => near(page, 2420, -236), { timeout: 30_000 * SLOW }).toBe(1); const first = await share(); expect(first).toBeGreaterThan(0); expect(await near(page, 2300, -170)).toBe(0);
+  // it goes on with every step, on both sides of the way, and nothing has been repaired for it
+  await page.keyboard.down('KeyW'); await expect.poll(share, { timeout: 60_000 * SLOW }).toBeGreaterThan(first * 1.3); await page.keyboard.up('KeyW'); await chip(page, 0); await expect.poll(saved, { timeout: 30_000 * SLOW }).not.toBe('');
+  await page.keyboard.press('KeyP'); await expect(page.getByTestId('map-walked').locator('canvas')).toHaveCount(1); await page.keyboard.press('KeyP');
+  await page.reload(); await worldLive(page); expect(await share()).toBeGreaterThan(0); expect(await near(page, 2420, -236)).toBe(1); await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-walked')).not.toHaveText('0 % erkundet');
+});
