@@ -3,7 +3,7 @@ import { FALL, RUN, STAIR } from '../under/area';
 import { HOUSE, PARAPET } from '../under/doors';
 
 /** What a corner belongs to; the shader decides by it what is painted there. `uv` is in metres: along the room, and across it or above its floor. */
-export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20 } as const;
+export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20, /* what stands on the platform, numbered the same way in tools/under/platform.py */ slat: 21, coat: 22, goods: 23, poster: 24, dark: 25 } as const;
 export type P3 = readonly [number, number, number];
 /** Metres: the size of a sign, and how many names lie below each other in the picture of all of them, in two columns. */
 export const SIGN = { w: 6.4, h: 0.72, rows: 9 };
@@ -42,6 +42,8 @@ export class Shape {
   private name(name: number, flip: boolean): [number, number][] { const u = name >= SIGN.rows ? 0.5 : 0, v = 1 - ((name % SIGN.rows) + 1) / SIGN.rows, [p, q] = flip ? [u, u + 0.5] : [u + 0.5, u]; return [[p, v], [q, v], [q, v + 1 / SIGN.rows], [p, v + 1 / SIGN.rows]]; }
   /** The name of a station on a wall along the frame that looks to the side `s`, or on one across it. */
   sign(name: number, a: number, c: number, y: number, s: number, w = SIGN.w) { const h = (w * SIGN.h) / SIGN.w; this.quad([this.at(a - w / 2, c, y), this.at(a + w / 2, c, y), this.at(a + w / 2, c, y + h), this.at(a - w / 2, c, y + h)], this.to(0, s, 0), this.name(name, s > 0), PART.sign); }
+  /** A part of the picture of posters on a wall that looks to the side `s`. */
+  poster([u0, u1, v0, v1]: readonly [number, number, number, number], a0: number, a1: number, c: number, y0: number, y1: number, s: number) { const [p, q] = s > 0 ? [u0, u1] : [u1, u0]; this.quad([this.at(a0, c, y0), this.at(a1, c, y0), this.at(a1, c, y1), this.at(a0, c, y1)], this.to(0, s, 0), [[p - this.u, v0], [q - this.u, v0], [q - this.u, v1], [p - this.u, v1]], PART.poster); }
   signAcross(name: number, a: number, y: number, s: number, w = SIGN.w) { const h = (w * SIGN.h) / SIGN.w; this.quad([this.at(a, -w / 2, y), this.at(a, w / 2, y), this.at(a, w / 2, y + h), this.at(a, -w / 2, y + h)], this.to(s, 0, 0), this.name(name, s < 0), PART.sign); }
 
   geometry(): BufferGeometry {

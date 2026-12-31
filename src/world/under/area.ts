@@ -17,8 +17,10 @@ export const FALL = STAIR.steps * STAIR.rise, RUN = STAIR.steps * STAIR.run;
 /** Heights of the floors. The U6 crosses the two others and so lies above them; everybody in the city is far above both. */
 export const DEEP = -26, UPPER = -15, levelOf = (line: string): number => (line === 'U6' ? UPPER : DEEP);
 /** what the walls are, for the picture */
-export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5, stair: 6, bench: 7 } as const;
+export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5, stair: 6, bench: 7, stand: 8 } as const;
 /** The benches on a platform: where along it their middles are, half their length and width, and the height one sits at. */
+/** The kiosk and the machines, which stand in the middle as well: narrow enough for those who pass between them and the columns. */
+export const STANDS = { stall: { at: [0], long: 1.86, wide: 0.66, high: 2.35 }, vending: { at: [-18, 18], long: 0.97, wide: 0.42, high: 1.94 } } as const;
 export const BENCH = { at: [-26, -10, 10, 26], long: 1.1, wide: 0.42, high: 0.47 } as const;
 const THICK = 0.6, OVERLAP = 3, SLAB = 0.8;
 
@@ -126,7 +128,8 @@ function walls(): Wall[] {
     const P = PLATFORM; out.push(block(r, -P.long, P.long, -P.wide, P.wide, floor, floor + P.high, KIND.platform));
     for (const s of [-1, 1]) for (let i = 1; i < 3; i++) out.push(block(r, s * P.long, s * (P.long + (3 - i) * 0.45), -P.wide, P.wide, floor, floor + (P.high * i) / 3, KIND.platform));
     for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor + P.high, floor + high, KIND.column, true));
-    for (const a of BENCH.at) out.push(block(r, a - BENCH.long, a + BENCH.long, -BENCH.wide, BENCH.wide, floor + P.high, floor + P.high + BENCH.high, KIND.bench, true));
+    for (const a of BENCH.at) out.push(block(r, a - BENCH.long, a + BENCH.long, -BENCH.wide, BENCH.wide, floor + P.high, floor + P.high + BENCH.high, KIND.bench, true), block(r, a - BENCH.long, a + BENCH.long, -0.07, 0.07, floor + P.high + BENCH.high, floor + P.high + 0.95, KIND.bench, true));
+    for (const { at, long, wide, high } of Object.values(STANDS)) for (const a of at) out.push(block(r, a - long, a + long, -wide, wide, floor + P.high, floor + P.high + high, KIND.stand, true));
   }
   const { steps, rise, run, half, wall, flat, room, from } = STAIR;
   for (const { hall: r, s } of FLIGHTS) {
@@ -157,8 +160,15 @@ export function underChunk(cx: number, cz: number): Promise<Chunk | null> {
   return Promise.resolve({ cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] });
 }
 export const allChunks = (): Chunk[] => [...(pieces ??= sorted())].map(([key, solids]) => { const [cx, cz] = key.split('_').map(Number); return { cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] }; });
+/** What somebody who stands there can use: the half of a bench on their side, with the way one looks from it, a machine or the kiosk. */
+export function offerAt(x: number, y: number, z: number, reach: number): { kind: 'bench' | 'vending' | 'stall'; x: number; y: number; z: number; turn: number } | null {
+  const r = roomAt(x, y, z); if (!r?.id || Math.abs(y - r.floor - PLATFORM.high) > 0.4) return null; const dx = x - r.x, dz = z - r.z, a = dx * r.dx + dz * r.dz, c = dz * r.dx - dx * r.dz, s = c < 0 ? -1 : 1;
+  for (const kind of ['stall', 'vending'] as const) { const { at, long, wide } = STANDS[kind]; if (at.some((m) => Math.abs(a - m) < long && Math.abs(c) < wide + reach * 0.6)) return { kind, x, y, z, turn: 0 }; }
+  const m = BENCH.at.find((b) => Math.abs(a - b) < BENCH.long + 0.3 && Math.abs(c) < BENCH.wide + reach * 0.6); if (m === undefined) return null;
+  const [px, pz] = inRoom(r, m, s * 0.2); return { kind: 'bench', x: px, y: r.floor + PLATFORM.high, z: pz, turn: Math.atan2(-r.dz * s, r.dx * s) };
+}
 /** Where somebody steps out of the lift of a station: on the platform, looking along it. */
 export function platformOf(id: StationId, line = LINES.find((l) => l.stops.includes(id))!.id): { x: number; y: number; z: number; heading: number } {
-  const r = hallOf(line, id), [x, z] = inRoom(r, -18, 0);
+  const r = hallOf(line, id), [x, z] = inRoom(r, -14, 0);
   return { x, y: r.floor + PLATFORM.high, z, heading: Math.atan2(r.dx, r.dz) };
 }

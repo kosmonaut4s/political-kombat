@@ -16,7 +16,7 @@ const OUT = 2, GAP = 0.75, WAIT = 38, EARLY = 125, LATE = 95;
 /** At most so many get out and in through one door, and where the latter stand until it is their turn: along the platform from the door, and metres from the middle of it. */
 const DOOR = 4, QUEUE = [[-1.05, 3.3], [1.05, 3.3], [-1.7, 3.15], [1.7, 3.2]] as const;
 /** Metres from the middle of a platform at which they come and go between the benches and the columns, the space they give the player, and how close to a corner they cut it. */
-const COMES = 0.98, GOES = 1.52, SPACE = 0.7, CUT = 0.45;
+const COMES = 0.98, GOES = 1.52, SPACE = 0.7, /* two who are nearer than this want the same seat; those back to back are not */ SAME = 0.3, CUT = 0.45;
 /** Seconds in which somebody gets going or comes to a stand, turns, passes from one movement into the next, and sits down or gets up. */
 const PACE = 0.5, TURN = 0.7, MIX = 0.35, DOWN = 0.95;
 const SIT = 0.99, STAND = 0.98;
@@ -154,8 +154,15 @@ export class Folk {
       // whoever is beside the player makes room
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); many += 1 / (1 + (d / 7) ** 2); if (!p.sits && Math.abs(p.y - y) < 1.2 && d < SPACE) { p.x += ((d > 0.01 ? dx / d : 1) * (SPACE - d)); p.z += ((d > 0.01 ? dz / d : 0) * (SPACE - d)); }
     }
+    // and nobody sits down where the player sits: they stand in front of it instead
+    for (const p of list) if (p.sits && Math.hypot(p.x - x, p.z - z) < 1.5) {
+      const a = p.acts.find((e) => e.hall && e.clips[0].startsWith('sit')); if (!a?.hall || Math.abs(p.y - y) > 1.2) continue; const [sx, sz] = inRoom(a.hall, a.at[0], a.at[1] * p.side);
+      if (Math.hypot(sx - x, sz - z) < SAME) { [p.x, p.z] = inRoom(a.hall, a.at[0], (BENCH.wide + 0.3) * p.side); p.at %= MOVES[CAST[p.avatar].sex].idle.seconds; p.clip = 'idle'; p.mix = 0; p.sits = false; }
+    }
     this.busy = Math.min(1, many / 14 / share); this.talk(day, x, y, z); return list;
   }
+  /** Whether somebody sits at this place of a bench. */
+  sitting(x: number, z: number): boolean { return this.list.some((p) => p.sits && Math.hypot(p.x - x, p.z - z) < SAME); }
   private talk(day: number, x: number, y: number, z: number) {
     const EVERY = 14, SAYS = 4.2, k = Math.floor(day / EVERY), left = SAYS - (day - k * EVERY); if (left <= 0) { this.says = null; return; }
     if (k !== this.word) { this.word = k; let best: Rides | null = null, least = 9; for (const p of this.list) { const d = Math.hypot(p.x - x, p.z - z); if (d < least && d > 1.3 && Math.abs(p.y - y) < 1.5) { least = d; best = p; } } this.says = best && { who: best, text: tr(BELOW[(k * 7) % BELOW.length]), left }; }

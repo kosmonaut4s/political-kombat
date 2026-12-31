@@ -18,15 +18,15 @@ export const tunnelLook = (colour: string): Look => ({ tile: '#5d6068', glow: co
 
 const is = (p: number) => `abs( vPart - ${p}.0 ) < 0.5`;
 /** One look for everything below the city. All light comes from lamps whose places are known, so the shader works out by itself what they do to walls and floors. */
-export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture, /** for both directions the seconds until the next train is there, or below 0 while it stands there; and the numbers of the stations they go to */ due = { value: new Vector4() }): MeshStandardMaterial {
+export function underLook({ tile, glow, sky }: Look, tube: boolean, time: { value: number }, signs: Texture, /** what hangs on the walls, where there are any */ posters: Texture | null = null, /** for both directions the seconds until the next train is there, or below 0 while it stands there; and the numbers of the stations they go to */ due = { value: new Vector4() }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
   m.defines = { ...m.defines, SKY: sky, LIFT: tube ? '0.3' : sky === 1 ? '0.12' : '0.38', ...(tube && { TUBE: 1 }) };
   m.customProgramCacheKey = () => `under ${sky} ${tube}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs }, uBeams: { value: beams }, uDue: due });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = aPart; vAt = uv; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;');
+    Object.assign(s.uniforms, { uTile: { value: new Color(tile) }, uGlow: { value: new Color(glow) }, uTime: time, uSigns: { value: signs }, uPosters: { value: posters }, uBeams: { value: beams }, uDue: due });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart, aShade; varying float vPart, vShade; varying vec2 vAt; varying vec3 vSpot, vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = aPart; vShade = aShade; vAt = uv; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = mat3( modelMatrix ) * normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-varying float vPart; varying vec2 vAt; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns; struct Beam { vec3 at; vec3 to; float power; }; uniform Beam uBeams[ 3 ]; uniform vec4 uDue;
+varying float vPart, vShade; varying vec2 vAt; uniform sampler2D uPosters; varying vec3 vSpot, vUp; uniform vec3 uTile, uGlow; uniform float uTime; uniform sampler2D uSigns; struct Beam { vec3 at; vec3 to; float power; }; uniform Beam uBeams[ 3 ]; uniform vec4 uDue;
 /** One of the seven strokes of a figure. */
 float stroke( vec2 p, vec2 a, vec2 b ) { vec2 d = b - a, q = p - a; float l = length( q - d * clamp( dot( q, d ) / dot( d, d ), 0.0, 1.0 ) ), e = fwidth( p.y ) + 1e-4; return 1.0 - smoothstep( 0.05, 0.05 + e, l ); }
 float figure( vec2 p, float n ) {
@@ -126,7 +126,21 @@ if ( ${is(PART.wall)} ) {
   else { vec2 f = ( q - vec2( 2.4, 0.08 ) ) / 0.24; float tens = floor( due / 10.0 ); if ( tens > 0.5 ) t += amber * figure( f, tens ); t += amber * figure( f - vec2( 0.72, 0.0 ), mod( floor( due ), 10.0 ) ); vec2 s = f - vec2( 1.42, 0.0 ); t += amber * max( max( stroke( s, vec2( 0.05, 0.5 ), vec2( 0.3, 0.5 ) ), stroke( s, vec2( 0.05, 0.28 ), vec2( 0.3, 0.28 ) ) ), max( max( stroke( s, vec2( 0.05, 0.06 ), vec2( 0.3, 0.06 ) ), stroke( s, vec2( 0.05, 0.5 ), vec2( 0.05, 0.28 ) ) ), stroke( s, vec2( 0.3, 0.28 ), vec2( 0.3, 0.06 ) ) ) ); }
   diffuseColor.rgb = vec3( 0.012 ); shine += t * 1.15; rough = 0.3;
 } else if ( ${is(PART.sign)} ) { vec3 t = texture2D( uSigns, vAt ).rgb; diffuseColor.rgb = t * 0.4; shine += t * 0.85;
+} else if ( ${is(PART.slat)} ) {
+  // wood under lacquer, its grain along the slats
+  float vein = grain( vec2( vSpot.x + vSpot.z, vSpot.y * 9.0 ) * vec2( 2.2, 30.0 ) ) * 0.6 + grain( ( vSpot.xz + vSpot.y ) * 40.0 ) * 0.4; diffuseColor.rgb = mix( vec3( 0.34, 0.15, 0.055 ), vec3( 0.6, 0.3, 0.12 ), vein ) * 0.8; rough = 0.42; wet = 0.12; shine += diffuseColor.rgb * mix( vec3( 1.0, 0.9, 0.8 ), uGlow, 0.35 ) * 0.1 * ( 1.0 - vShade );
+} else if ( ${is(PART.coat)} ) { diffuseColor.rgb = mix( vec3( 0.045, 0.05, 0.075 ), uTile * 0.5, 0.45 ) * ( 0.9 + 0.2 * dirt ); rough = 0.28; metal = 0.25; wet = 0.3; shine += diffuseColor.rgb * uGlow * 0.12;
+} else if ( ${is(PART.goods)} ) {
+  // each in colours of its own, with a label around it; the shelves light them
+  float own = floor( vAt.x * 64.0 + 0.5 ), hue = dice( vec2( own, 3.0 ) ), tag = smoothstep( 0.2, 0.21, vAt.y ) * ( 1.0 - smoothstep( 0.5, 0.51, vAt.y ) ); vec3 a = 0.5 + 0.5 * cos( 6.2832 * ( hue + vec3( 0.0, 0.33, 0.67 ) ) ), b = 0.5 + 0.5 * cos( 6.2832 * ( hue + 0.45 + vec3( 0.0, 0.33, 0.67 ) ) );
+  a = mix( vec3( dot( a, vec3( 0.33 ) ) ), a, 0.85 ) * mix( 0.35, 1.0, dice( vec2( own, 8.0 ) ) ); vec3 t = mix( a, mix( vec3( 0.95 ), b, step( 0.5, dice( vec2( own, 5.0 ) ) ) ), tag ); t = mix( t, a * 0.3, tag * ( 1.0 - smoothstep( 0.02, 0.035, abs( vAt.y - 0.35 ) ) ) );
+  diffuseColor.rgb = t * 0.7; rough = 0.25; shine += t * vec3( 1.0, 0.94, 0.85 ) * 0.42 * ( 1.0 - 0.75 * vShade );
+} else if ( ${is(PART.poster)} ) {
+  // a light runs over it now and then
+  vec3 t = texture2D( uPosters, vAt ).rgb; float run = fract( uTime * 0.09 + vSpot.x * 0.013 + vSpot.z * 0.017 ) * 5.0 - 1.0; diffuseColor.rgb = t * 0.3; rough = 0.2; shine += t * ( 0.72 + 0.5 * exp( - 40.0 * pow( max( 0.0, abs( fract( vAt.x * 4.0 ) + vAt.y * 0.4 - run ) ), 2.0 ) ) );
+} else if ( ${is(PART.dark)} ) { diffuseColor.rgb = vec3( 0.022, 0.024, 0.03 ); rough = 0.4;
 } else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }
+diffuseColor.rgb *= 1.0 - 0.7 * vShade;
 // the lamps of a train that comes: long before one sees it they run along the walls and the rails
 for ( int i = 0; i < 3; i++ ) if ( uBeams[ i ].power > 0.0 ) {
   vec3 to = vSpot - uBeams[ i ].at; float l = length( to ), cone = smoothstep( 0.35, 0.98, dot( to, uBeams[ i ].to ) / max( l, 0.01 ) ); to /= max( l, 0.01 );
