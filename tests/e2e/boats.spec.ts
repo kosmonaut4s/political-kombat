@@ -46,7 +46,9 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
     await page.keyboard.down('KeyW'); await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(25); await steered(page, true); await pic(page, '3-fahrt'); await page.keyboard.up('KeyW');
     // on the other screen: once, driven by somebody, and where the driver is
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]);
-    if (process.env.PICS) await other.evaluate(() => { const { __world: w } = window as unknown as W & { __world: { river: { shore(g: object, x: number, z: number, a: number, b: number): { x: number; z: number } | null } } }, [o] = w.view.rides.lent, at = w.river.shore(w.ground, o.x + 16, o.z - 8, 0, 25); if (at) w.jumpTo(at.x, at.z, 0); });
+    // it would glide on for a long time, out of the distance from which one sees who steers
+    await page.evaluate(() => { Object.assign((window as unknown as W).__world.mover, { vx: 0, vz: 0 }); });
+    await other.evaluate(() => { const { __world: w } = window as unknown as W & { __world: { river: { shore(g: object, x: number, z: number, a: number, b: number): { x: number; z: number } | null } } }, [o] = w.view.rides.lent, at = w.river.shore(w.ground, o.x + 16, o.z - 8, 0, 25); if (at) w.jumpTo(at.x, at.z, 0); });
     await live(other); await watch(other); await steered(other, false); await pic(other, '4-zuschauer');
     const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
     expect(here.me.y).toBeCloseTo(-2.59, 0);
