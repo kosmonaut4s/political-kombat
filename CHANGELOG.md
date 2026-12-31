@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.19.1 – in Arbeit
+
+* **Grafikstufe in Berlin wechseln, ohne dass das Bild steht:** Von „Niedrig“ auf eine höhere Stufe brauchen Straßen, Häuser und Figuren neue Shader, weil Schatten und Lichter dazukommen. Bisher entstanden alle in einem einzigen Bild. Jetzt erscheint die Stadt von oben wie beim Laden, bis alles bereit ist, und man steht danach da, wo man war. Bei einem Kampf oder Film bleibt alles, wie es war
+* **Schaufenster werden scharf:** Wer mit „Niedrig“ geladen hat und höher stellt, bekommt die Bilder der Läden sofort in voller Größe statt erst beim nächsten Besuch
+
 ## 0.19.0 – in Arbeit
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt für jeden dunkel, leer und kaputt. Jeder bringt ihn selbst zurück ins Licht, auch allein, ohne Server und ohne Profil, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück

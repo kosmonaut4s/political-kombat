@@ -177,7 +177,7 @@ export function WorldScreen() {
   const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
   const drives = useRiding(ready);
   /** the wait in front of Berlin: how many of its first two STEPS are there, how much of the rest, and whether it has given way to the world */
-  const [built, setBuilt] = useState(0), loaded = useRef(0), /** everybody is here as well, and the map above may go */ [full, setFull] = useState(false), [landed, setLanded] = useState(false);
+  const [built, setBuilt] = useState(0), loaded = useRef(0), /** everybody is here as well, and the map above may go */ [full, setFull] = useState(false), [landed, setLanded] = useState(false), /** it comes once more for another graphics level: how often it has, and where one stands */ [round, setRound] = useState<{ n: number; x: number; z: number } | null>(null);
   /** `maps`: there are some here; `atlas`: and they are ready */
   const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [above, setAbove] = useState(false), [where, setWhere] = useState<string | null>(null);
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
@@ -405,7 +405,17 @@ export function WorldScreen() {
         setBuilt(2);
         // only whoever could be loaded is remembered
         if (first) useStoryAvatar.getState().choose(picked);
-        gr.onQuality = (q) => s.quality(q);
+        // another graphics level makes all shaders of the city anew: that takes seconds, and the city from above is there meanwhile
+        let turns = 0, turning = false;
+        gr.onQuality = (q) => {
+          if (!turning && !s.shifts) { s.quality(q); return; }
+          const n = ++turns, over = () => gone || n !== turns; turning = true; loaded.current = 0; setRound({ n, x: s.mover.x, z: s.mover.z }); setFull(false); setLanded(false); setNote('Die Stadt wird für die neue Grafikstufe vorbereitet.');
+          void (async () => {
+            try { await s.level(q); if (over()) return; await s.settle((k) => { loaded.current = k * SETTLED; }, over); if (over()) return; s.hold(false); await s.gather((k) => { loaded.current = SETTLED + (1 - SETTLED) * k; }, over); }
+            catch (e) { console.error('Grafikstufe', e); }
+            if (over()) return; turning = false; s.hold(false); if (!covered.current) s.listen(true); setFull(true);
+          })();
+        };
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         if (!test) {
           s.extras.push(eggs = new Eggs(s.view.world, s.ground, () => s.camera.yaw, () => useSettings.getState().graphics.quality !== 'LOW', () => s.time, () => fellows?.places ?? []));
@@ -489,7 +499,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); setRound(null); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -761,7 +771,7 @@ export function WorldScreen() {
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
         : test ? !ready && <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" />
-          : (arrives ? !rolling : !landed) && <LoadingMap built={built} share={loaded} at={last ?? CITY_START} streets={atlas?.streets} calm={still} done={full && !arrives} onGone={() => setLanded(true)} />}
+          : (arrives ? !rolling : !landed) && <LoadingMap key={round?.n} built={built} share={loaded} at={round ?? last ?? CITY_START} streets={atlas?.streets} calm={still} done={full && !arrives} onGone={() => setLanded(true)} />}
       {!full && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}

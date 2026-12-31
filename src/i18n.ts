@@ -162,6 +162,7 @@ const EN: Record<string, string> = {
   'Energie +{n}': 'Energy +{n}',
   'Du bist satt. Deine Energie ist voll.': 'You are full, and so is your energy.',
   'Pause. Hier kommt deine Energie schneller zurück.': 'A break. Your energy comes back faster here.',
+  'Die Stadt wird für die neue Grafikstufe vorbereitet.': 'The city is being made ready for the new graphics level.',
   'Hier ist ein Ort der Stille. Weiter geht es zu Fuß.': 'This is a place of silence. You go on by foot.',
   'Mit oder ohne Darm? Darüber ist schon eine Koalition zerbrochen.': 'With or without skin? A coalition has already broken over that.',
   'Scharf bestellt, mild geliefert. Man nennt es Kompromiss.': 'Ordered hot, delivered mild. They call it a compromise.',

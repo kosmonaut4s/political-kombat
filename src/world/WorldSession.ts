@@ -62,6 +62,8 @@ export interface View extends Keeper {
   /** metres around the player that have to be loaded */
   readonly sight: Readonly<Record<QualityId, number>>;
   quality(q: QualityProfile): void;
+  /** the same while something lies over the world, without keeping the page busy; `hurry` makes it ready */
+  level?(q: QualityProfile): Promise<void>;
   /** keeps a place free of passers-by, for a fight or a film, until it gets null */
   stage?(at: Stage | null): void;
   /** somebody has won here */
@@ -236,7 +238,7 @@ export class WorldSession {
   /** the time of the city, for its lights, cars and shows; and by how much that of the server is ahead of this device, null for whoever is alone */
   private day = 0; private ahead: number | null = null;
   private gone = false;
-  private still = false;
+  private still = false; /** the world runs, but something hides it until all is there */ private hidden = false;
   /** seconds since somebody has looked around */
   private idle = 0;
   /** called after every picture, for what lies over it and moves with it */
@@ -296,7 +298,7 @@ export class WorldSession {
    */
   async gather(tell: (share: number) => void, gone: () => boolean): Promise<void> {
     const { view, gr } = this; if (gr.software || !view.hurry) { tell(1); return; }
-    const from = performance.now(); let last = from, since = from, here = from, had = -1, gaps: number[] = [];
+    const from = performance.now(); let last = from, since = from, here = from, had = -1, gaps: number[] = []; this.hidden = true; this.input?.mute(true);
     while (!this.gone && !gone() && last - from < GATHERS) {
       await new Promise<void>((yes) => { const t = setTimeout(yes, 200); requestAnimationFrame(() => { clearTimeout(t); yes(); }); });
       const now = performance.now(), n = gr.gl.info.programs!.length; gaps.push(now - last); last = now; tell(1 - Math.exp((from - now) / 3000));
@@ -305,7 +307,7 @@ export class WorldSession {
       const sorted = [...gaps].sort((a, b) => a - b); if (now - here > EVENS || sorted.at(-1)! < sorted[sorted.length >> 1] * 2 + 8) break;
       since = now; gaps = [];
     }
-    tell(1);
+    this.hidden = false; tell(1);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
   hold(on: boolean) {
@@ -315,7 +317,7 @@ export class WorldSession {
     if (!on) { this.last = performance.now(); this.raf = requestAnimationFrame(this.loop); }
   }
   /** While a card lies over the world it goes on, but hears nobody. */
-  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on || this.still); }
+  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on || this.still || this.hidden); }
   /** Nothing of the world runs, is drawn or listens until `resume`: somebody else has the picture. */
   pause() { this.hold(true); }
   /** Goes on, if wanted somewhere else, as soon as there is ground to stand on. */
@@ -612,7 +614,12 @@ export class WorldSession {
   tread(e: { pointerId: number; clientX: number; clientY: number }) { this.input?.tread(e); }
   get thumb(): WorldInput['thumb'] { return this.input?.thumb ?? { walk: null, hurry: false }; }
   give(c: Command) { this.input?.give(c); }
-  quality(q: QualityProfile) { this.view.quality(q); this.under.view?.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
+  quality(q: QualityProfile) { this.view.quality(q); this.range(q); }
+  /** Whether another graphics level can be made ready behind something: not while a fight or a film has the picture, and without a graphics chip it would take minutes. */
+  get shifts(): boolean { return !!this.input && !this.still && !this.gr.software && !!this.view.level; }
+  /** Another graphics level, for all of which the city needs other shaders: the world stands still, `settle` makes it ready, and it goes on with `hold(false)`. */
+  async level(q: QualityProfile): Promise<void> { this.hold(true); await this.view.level!(q); this.range(q); }
+  private range(q: QualityProfile) { this.under.view?.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
 
   /** The map over the city: told where the player is and whether they want to go somewhere, it says what is to be seen from above, and how many metres there are from the middle to the upper edge. Without one it is what lies around them. */
   chart: ((x: number, z: number, heading: number, goes: boolean) => { x: number; z: number; half: number } | null) | null = null;
