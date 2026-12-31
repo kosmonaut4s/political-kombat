@@ -55,9 +55,9 @@ export class UnderView implements View {
   private readonly ready = new WeakSet<Object3D>();
   private busy = false;
   /** Makes what will be seen from the stairs there, one room in a picture, and beside the pictures its shaders and those of whoever comes down, one after the other. */
-  prepare(to: End, lens: PerspectiveCamera, who: Object3D) { this.trains.load(); this.near(to.x, to.y - 5, to.z); if (!this.busy) void this.warm(lens, who); }
-  private async warm(lens: PerspectiveCamera, who: Object3D) {
-    const { gr, gr: { gl }, ready } = this, fresh: Object3D[] = [...this.rooms.values()].filter((m) => !ready.has(m)); if (!ready.has(who)) fresh.push(who); const { trains } = this; if (trains.here && !ready.has(trains.group)) fresh.push(trains.group); if (!fresh.length) return;
+  prepare(to: End, lens: PerspectiveCamera, who: readonly Object3D[]) { this.trains.load(); this.near(to.x, to.y - 5, to.z); if (!this.busy) void this.warm(lens, who); }
+  private async warm(lens: PerspectiveCamera, who: readonly Object3D[]) {
+    const { gr, gr: { gl }, ready } = this, fresh: Object3D[] = [...this.rooms.values()].filter((m) => !ready.has(m)); fresh.push(...who.filter((o) => !ready.has(o))); const { trains } = this; if (trains.here && !ready.has(trains.group)) fresh.push(trains.group); if (!fresh.length) return;
     // it is not drawn straight onto the screen, and other colours need other programs
     this.busy = true; const target = new WebGLRenderTarget(1, 1);
     for (const o of fresh) { if (!this.world.children.length) break; ready.add(o); const old = gl.getRenderTarget(); gl.setRenderTarget(target); const done = gr.prepare(o, lens, this.world); gl.setRenderTarget(old); await done; }

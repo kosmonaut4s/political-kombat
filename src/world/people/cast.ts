@@ -13,8 +13,11 @@ export const CAST: readonly Avatar[] = [
   { id: 'm7', sex: 'm', height: 1.82, share: 0.3 },
 ];
 export const CLIPS = ['walk', 'stroll', 'hurry', 'run', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'phone', 'text', 'photo', 'cheer', 'clap', 'dance', 'drink', 'umbrella'] as const;
+/** Whoever sits: the legs are bent by PeopleBake.ts, and all above them does the same as in another clip. */
+export const SITS = { sit: 'idle', sittext: 'text' } as const satisfies Record<string, (typeof CLIPS)[number]>;
+export type SitClip = keyof typeof SITS;
 /** Those of a fight have a file of their own, see blows.ts. */
-export type Clip = (typeof CLIPS)[number] | BlowClip;
+export type Clip = (typeof CLIPS)[number] | BlowClip | SitClip;
 
 /** The bones in the order of the skin, the same for everybody; in the files `Bip01 ` stands before the names. PARENT: the place of the one it hangs on in this list, always further ahead. The hips hang on nothing. */
 export const BONES = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L Clavicle', 'L UpperArm', 'L Forearm', 'L Hand', 'L Finger0', 'L Finger01', 'L Finger1', 'L Finger11', 'L Finger2', 'L Finger21', 'R Clavicle', 'R UpperArm', 'R Forearm', 'R Hand', 'R Finger0', 'R Finger01', 'R Finger1', 'R Finger11', 'R Finger2', 'R Finger21', 'L Thigh', 'L Calf', 'L Foot', 'L Toe0', 'R Thigh', 'R Calf', 'R Foot', 'R Toe0'] as const;
@@ -35,5 +38,6 @@ function moves(list: readonly (readonly [seconds: number, metres: number])[]): R
   let first = 0;
   const out = Object.fromEntries(CLIPS.map((c, i) => { const [seconds, metres] = list[i], frames = Math.round(seconds * RATE) + 1, m = { seconds, metres, first, frames }; first += frames; return [c, m]; })) as Record<Clip, Move>;
   for (const c of Object.keys(BLOWS) as BlowClip[]) { const frames = BLOWS[c]; out[c] = { seconds: (frames - 1) / BLOW_RATE, metres: 0, first, frames }; first += frames; }
+  for (const c of Object.keys(SITS) as SitClip[]) { const { seconds, frames } = out[SITS[c]]; out[c] = { seconds, metres: 0, first, frames }; first += frames; }
   return out;
 }

@@ -1,6 +1,6 @@
 import { DataTexture, DataUtils, HalfFloatType, Matrix4, NearestFilter, Quaternion, RGBAFormat, type Skeleton, Vector3 } from 'three';
 import { BLOW_NUMBERS, type BlowClip, BLOWS, POINTED, TURNED } from '../../people/blows';
-import { BONES, type Clip, CLIPS, MOVES, PARENT } from '../../people/cast';
+import { BONES, type Clip, CLIPS, MOVES, PARENT, type SitClip, SITS } from '../../people/cast';
 
 type Sex = 'f' | 'm';
 const FROM = new Vector3(), TO = new Vector3(), TURN = new Quaternion(), M = new Matrix4();
@@ -13,7 +13,7 @@ export const HELD = 9, FEET = 6;
 /** Clips in which the right arm may hold an umbrella instead of what it does otherwise. */
 const WITH: readonly Clip[] = ['walk', 'stroll', 'hurry', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'cheer'], ARM = BONES.map((b) => /^R (Clavicle|UpperArm|Forearm|Hand|Finger)/.test(b));
 /** The table begins with the moments of the file; behind them follow those with an umbrella, for each clip from this number on. */
-const moments = (s: Sex) => { const u = MOVES[s].rise, under: Partial<Record<Clip, number>> = {}; let count = u.first + u.frames; for (const c of WITH) { under[c] = count; count += MOVES[s][c].frames; } return { under, count }; };
+const moments = (s: Sex) => { const under: Partial<Record<Clip, number>> = {}; let count = Math.max(...Object.values(MOVES[s]).map((m) => m.first + m.frames)); for (const c of WITH) { under[c] = count; count += MOVES[s][c].frames; } return { under, count }; };
 export const ROWS: Readonly<Record<Sex, { under: Partial<Record<Clip, number>>; count: number }>> = { f: moments('f'), m: moments('m') };
 /** Whether somebody can hold an umbrella and do this. */
 export const canHold = (clip: Clip): boolean => WITH.includes(clip);
@@ -38,6 +38,8 @@ export interface Motion { readonly table: DataTexture; readonly held: Float32Arr
 const at = Object.fromEntries(BONES.map((b, i) => [b, i * 12])) as Record<(typeof BONES)[number], number>;
 /** Which hand has the telephone, for the clips in which there is one: both take a picture. */
 const PLATES: readonly Clip[] = ['phone', 'text', 'photo'];
+/** Metres above the floor at which the legs of somebody begin who sits: on a bench in a train or on a platform. */
+const SEAT = 0.55;
 
 /**
  * Works out every pose of one body once and for all: for each moment and bone the three rows of the matrix that moves the skin, in numbers of sixteen
@@ -78,7 +80,7 @@ export function* bake(sex: Sex, { offset, inverse, base }: Rig, file: Int16Array
     const h = k * HELD, two = clip === 'photo', hand = at[`${side} Hand`], knuckle = at[`${side} Finger2`]; let far = 0, along = 0, long = 0;
     for (let a = 0; a < 3; a++) {
       held[h + a] = two ? (fist('L', a) + fist('R', a)) / 2 : fist(side, a); held[h + 3 + a] = face(a) - held[h + a]; far += held[h + 3 + a] ** 2;
-      held[h + 6 + a] = two ? fist('L', a) - fist('R', a) : clip === 'text' ? place(knuckle, a) - place(hand, a) : a === 1 ? 1 : 0;
+      held[h + 6 + a] = two ? fist('L', a) - fist('R', a) : clip === 'text' || clip === 'sittext' ? place(knuckle, a) - place(hand, a) : a === 1 ? 1 : 0;
     }
     far = Math.sqrt(far) || 1;
     for (let a = 0; a < 3; a++) { held[h + 3 + a] /= far; along += held[h + 3 + a] * held[h + 6 + a]; }
@@ -117,9 +119,21 @@ export function* bake(sex: Sex, { offset, inverse, base }: Rig, file: Int16Array
     // other legs, the same ground
     const up = sole + (n(where + 3) / 1000) * hips[1] - Math.min(...foot.map((o) => w[o + 7])); for (let b = 0; b < N; b++) w[b * 12 + 7] += up;
   };
+  /** Bends the legs of somebody who stands, so that they sit with their hips above where they stood and the feet on the same floor. `hands`: these lie in the lap. */
+  const seat = (hands: boolean) => {
+    const far = (a: number, b: number) => Math.hypot(w[a + 3] - w[b + 3], w[a + 7] - w[b + 7], w[a + 11] - w[b + 11]), ankle = [w[at['L Foot'] + 7], w[at['R Foot'] + 7]], down = SEAT - (w[at['L Thigh'] + 7] + w[at['R Thigh'] + 7]) / 2, x = w[3], z = w[11];
+    for (let b = 0; b < N; b++) { w[b * 12 + 3] -= x; w[b * 12 + 7] += down; w[b * 12 + 11] -= z; }
+    for (const [i, side] of (['L', 'R'] as const).entries()) {
+      const out = i ? -1 : 1, thigh = at[`${side} Thigh`], calf = at[`${side} Calf`], foot = at[`${side} Foot`], long = far(thigh, calf), low = far(calf, foot), drop = Math.max(-0.4, Math.min(0.4, (w[thigh + 7] - ankle[i] - low * 0.985) / long));
+      point(`${side} Thigh`, `${side} Calf`, 0.13 * out, -drop, Math.sqrt(1 - drop * drop)); point(`${side} Calf`, `${side} Foot`, 0, -0.985, 0.17 - 0.12 * i); point(`${side} Foot`, `${side} Toe0`, 0.16 * out, -0.42, 0.89);
+      if (hands) { point(`${side} UpperArm`, `${side} Forearm`, 0.2 * out, -0.93, 0.26); point(`${side} Forearm`, `${side} Hand`, -0.3 * out, -0.52, 0.8); point(`${side} Hand`, `${side} Finger2`, -0.35 * out, -0.35, 0.87); }
+    }
+  };
+  let texts: 'L' | 'R' = 'R';
   for (const clip of CLIPS) {
     const { first, frames } = moves[clip], second = under[clip], arm = moves.umbrella, phone = PLATES.includes(clip); let near = 0;
     if (phone) for (let i = 0; i < 5; i++) { pose(first + Math.floor((i / 5) * frames)); const away = (side: 'L' | 'R') => Math.hypot(fist(side, 0) - face(0), fist(side, 1) - face(1), fist(side, 2) - face(2)); near += away('L') - away('R'); }
+    if (clip === 'text') texts = near < 0 ? 'L' : 'R';
     for (let i = 0; i < frames; i++) {
       pose(first + i); row(first + i); if (phone) plate(first + i, clip, near < 0 ? 'L' : 'R');
       // the arm goes there and back again, so that it ends where it began however short the clip is
@@ -129,6 +143,7 @@ export function* bake(sex: Sex, { offset, inverse, base }: Rig, file: Int16Array
   }
   let from = 0;
   for (const clip of Object.keys(BLOWS) as BlowClip[]) for (let i = 0; i < BLOWS[clip]; i++) { strike(from++); row(moves[clip].first + i); if (i % 4 === 3) yield; }
+  for (const clip of Object.keys(SITS) as SitClip[]) for (let i = 0; i < moves[clip].frames; i++) { const k = moves[clip].first + i; pose(moves[SITS[clip]].first + i); seat(clip === 'sit'); row(k); if (clip === 'sittext') plate(k, clip, texts); if (i % 4 === 3) yield; }
   const table = new DataTexture(data, SIDE * WIDE, high, RGBAFormat, HalfFloatType); table.minFilter = table.magFilter = NearestFilter; table.needsUpdate = true;
   return { table, held, feet };
 }
