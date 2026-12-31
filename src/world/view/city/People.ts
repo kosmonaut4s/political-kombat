@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Disposer } from '@/game/arenas/kit';
 import { ACTOR_LAYER } from '@/game/rendering/PlanarReflection';
 import type { QualityId } from '@/game/rendering/quality';
+import { floatBones } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { NEON } from '../../city/format';
 import { type Roof, ROOFS } from '../../city/roofs';
@@ -108,7 +109,7 @@ export class People implements Layer {
     scene.updateMatrixWorld(true);
     const near = part('near'), far = part('far'), skin = d.add((near.material as MeshStandardMaterial).map as Texture), motion = await this.move(sex, rigOf(near.skeleton)), look = d.add(bodyLook(s, skin, { value: motion.table })), hands = bare(near.geometry);
     skin.anisotropy = Math.min(4, s.q.anisotropy);
-    const make = (m: SkinnedMesh) => { m.geometry.setAttribute('aBare', hands); d.add(m.geometry); return d.add(new Many(m.geometry, look, BODY)); }, f: Figure = { sex, motion, near: make(near), far: make(far), since: 0 }, shade = f.far.mesh;
+    const make = (m: SkinnedMesh) => { floatBones(m.geometry); m.geometry.setAttribute('aBare', hands); d.add(m.geometry); return d.add(new Many(m.geometry, look, BODY)); }, f: Figure = { sex, motion, near: make(near), far: make(far), since: 0 }, shade = f.far.mesh;
     // the moon only sees the rough figures; wherever there are shadows there is a mirror as well, and so the near ones are among them
     shade.castShadow = true; shade.customDepthMaterial = d.add(bodyShade({ value: motion.table })); shade.onBeforeShadow = () => { (shade.geometry as InstancedBufferGeometry).instanceCount = f.far.count; };
     if (this.gone) { d.dispose(); return null; }
