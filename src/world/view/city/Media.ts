@@ -1,5 +1,5 @@
 import { LIFE_GLSL, uLife } from './LifeField';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Camera, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import type { QualityId } from '@/game/rendering/quality';
 import { NEON, SIGN } from '../../city/format';
 import { CELLS as SQUARES, CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
@@ -29,7 +29,8 @@ interface Wall extends Hung { room: number; show: number; bend: number; luck: nu
 function body(): BufferGeometry {
   const s = new SignShape(), L = (m: number): End => [-0.5, -m], R = (m: number): End => [0.5, m];
   for (let i = 0; i < CUTS; i++) { const a: End = [-0.5 + i / CUTS, 0], b: End = [-0.5 + (i + 1) / CUTS, 0]; s.face(0, [0, 0, 1], [[a, [-0.5, 0], 0], [b, [-0.5, 0], 0], [b, [0.5, 0], 0], [a, [0.5, 0], 0]]); }
-  s.block(1, L(0.2), R(0.2), L(0.2), R(0.2), -1, -0.03, 1, CUTS);
+  // without a front: nobody sees it behind the screen, and from afar the two would flicker through each other
+  s.block(1, L(0.2), R(0.2), L(0.2), R(0.2), -1, -0.03, -1, CUTS);
   s.block(2, L(0.24), R(0.24), [0.5, 0], [0.5, 0.24], -0.06, 0.16, 2, CUTS).block(2, L(0.24), R(0.24), [-0.5, -0.24], [-0.5, 0], -0.06, 0.16, 2, CUTS).block(2, L(0.24), L(0), L(0), R(0), -0.06, 0.16).block(2, R(0), R(0.24), L(0), R(0), -0.06, 0.16);
   s.block(3, L(0.2), R(0.2), [0.5, 0.27], [0.5, 0.34], 0.02, 0.1, 3, CUTS).block(3, L(0.2), R(0.2), [-0.5, -0.34], [-0.5, -0.27], 0.02, 0.1, 3, CUTS);
   s.block(4, L(0.5), R(0.5), [-0.5, -1.62], [-0.5, -1.54], -1, 0.95, 4, CUTS); for (const y of [-0.98, -0.6]) s.block(4, L(0.5), R(0.5), [-0.5, y - 0.02], [-0.5, y + 0.02], 0.9, 0.94, 4, CUTS);
@@ -124,7 +125,7 @@ export class Media implements Layer {
   private readonly ribbon: ShaderMaterial;
   /** what paints the shows: a scene of its own, without depth and light */
   private readonly stage = new Scene();
-  private readonly lens = new Camera();
+  private readonly lens = new OrthographicCamera();
   private readonly shows: InstancedMesh[];
   private readonly picture = new WebGLRenderTarget(1, 1, { depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace });
   private readonly view = new Sideways();

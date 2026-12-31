@@ -111,14 +111,17 @@ void main() {
       vec2 b = abs( q ) - hf + 0.13; float frame = abs( length( max( b, 0.0 ) ) + min( max( b.x, b.y ), 0.0 ) - 0.06 );
       // around it a tube, or bulbs with a light that runs from one to the next
       float round_ = ( b.x > b.y ? - q.y * sign( q.x ) : q.x * sign( q.y ) ) / 0.17, wide = max( fwidth( q.x ), fwidth( q.y ) ), bulb = length( vec2( frame, ( fract( round_ ) - 0.5 ) * 0.17 ) ); vec3 one = glass( vB, tube( frame, 0.014 ) );
+      // where a pixel is as wide as the way from bulb to bulb, a line as bright as all of them; and the same for the rows of tubes below
+      float many = smoothstep( 0.05, 0.12, wide );
       if ( vWhat.z < 0.4 ) light += one;
-      else if ( vWhat.z < 0.75 ) light += mix( vB, vec3( 1.0, 0.8, 0.5 ), 0.35 ) * ( ( 1.0 - smoothstep( 0.028 - wide * 0.5, 0.034 + wide, bulb ) ) * 2.6 + 0.5 * exp( - bulb * 26.0 ) ) * ( 0.22 + 0.78 * pow( max( cos( 6.2832 * ( floor( round_ ) * 0.25 - uTime * 0.9 ) ), 0.0 ), 2.0 ) );
+      else if ( vWhat.z < 0.75 ) light += mix( vB, vec3( 1.0, 0.8, 0.5 ), 0.35 ) * mix( ( ( 1.0 - smoothstep( 0.028 - wide * 0.5, 0.034 + wide, bulb ) ) * 2.6 + 0.5 * exp( - bulb * 26.0 ) ) * ( 0.22 + 0.78 * pow( max( cos( 6.2832 * ( floor( round_ ) * 0.25 - uTime * 0.9 ) ), 0.0 ), 2.0 ) ), ( 1.0 - smoothstep( 0.028 - wide * 0.5, 0.034 + wide, frame ) ) * 0.62 + 0.12 * exp( - frame * 26.0 ), many );
       // what the writing leaves free is filled with tubes that light up one after the other
       vec2 rest = hf - k; bool tall = vWhat.y == 1.0; float along = tall ? abs( q.y ) - k.y : abs( q.x ) - k.x, across = tall ? abs( q.x ) : abs( q.y ), room = ( tall ? rest.y : rest.x ) - 0.26;
       // worked out everywhere: how fast something changes from pixel to pixel is not known at the edge of a branch
       bool arrow = ! tall && fract( vWhat.z * 37.0 ) < 0.55; float lane = ( along + across * 0.8 ) / 0.2, n = floor( arrow ? lane : along / 0.17 ), d = tall ? length( vec2( max( across - 0.34 + 0.05 * n, 0.0 ), ( fract( along / 0.17 ) - 0.5 ) * 0.17 ) ) : length( vec2( min( abs( across ), abs( across - 0.13 ) ), max( abs( along - room * 0.5 - 0.05 ) - room * 0.5 + 0.12, 0.0 ) ) );
       if ( arrow ) d = max( abs( fract( lane ) - 0.5 ) * 0.156, across - 0.15 );
       vec3 more = glass( tall || arrow ? vA : vB, tube( d, 0.014 ) ) * ( tall ? 0.22 + 0.78 * pow( max( fract( n * 0.14 - uTime * 0.55 ), 0.0 ), 3.0 ) : arrow ? 0.15 + 0.85 * pow( max( fract( n * 0.25 + uTime * 0.9 ), 0.0 ), 2.0 ) : 1.0 );
+      if ( tall || arrow ) more = mix( more, ( tall ? vA * 0.24 : vA * 0.26 ) * ( 1.0 - smoothstep( 0.0, wide + 0.06, across - ( tall ? 0.24 : 0.12 ) ) ), many );
       if ( room > 0.3 && along > 0.02 && along < room + 0.08 && ( ! tall || n < 6.0 ) ) light += more;
     } else if ( vWhat.x < 1.5 ) {
       // a lit box: lamps behind milky glass, dark letters in front of it
@@ -130,7 +133,9 @@ void main() {
       float pitch = vSize.w / 11.0, wide = fwidth( p.x ) / pitch; vec2 g = ( p + vec2( hf.x, vSize.w * 0.5 ) ) / pitch, lamp = floor( g ), d = g - lamp - 0.5;
       if ( lamp.y >= 0.0 && lamp.y < 11.0 && abs( p.x ) < hf.x - 0.08 ) {
         vec2 uv = vCell.xy + vec2( mod( lamp.x + floor( uTime * 11.0 + vWhat.z * 200.0 ), vSize.z ) + 0.5, lamp.y + 0.5 ) / vec2( vSize.z, 11.0 ) * vCell.zw;
-        float lit = smoothstep( 0.2, 0.6, textureLod( uMap, uv, 0.0 ).r ), dot_ = mix( 1.0 - smoothstep( 0.34, 0.5, length( d ) ), 0.6, smoothstep( 0.25, 0.7, wide ) );
+        // from afar the writing itself, with the smaller pictures of the sheet: lamp by lamp it would only sparkle
+        vec2 whole = vCell.xy + vec2( mod( g.x + floor( uTime * 11.0 + vWhat.z * 200.0 ), vSize.z ), g.y ) / vec2( vSize.z, 11.0 ) * vCell.zw; float melt = smoothstep( 0.25, 0.7, wide );
+        float lit = smoothstep( 0.2, 0.6, mix( textureLod( uMap, uv, 0.0 ).r, textureLod( uMap, whole, log2( max( wide * uSheet.y * vCell.w / 11.0, 1.0 ) ) ).r, melt ) ), dot_ = mix( 1.0 - smoothstep( 0.34, 0.5, length( d ) ), 0.6, melt );
         c = vec3( 0.008 ); light += ( vA * 3.4 + 0.2 ) * lit * dot_ + vA * 0.035 * dot_ + vA * lit * 0.2;
       }
     }

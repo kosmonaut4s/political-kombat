@@ -7,6 +7,7 @@ import { doorsIn } from '../under/doors';
 import { ARENA_BLOCKS } from './arenaPlan';
 import { ARENAS } from './arenas';
 import { domeBlocks } from './dome';
+import { roofBlocks } from './parliament';
 import { DECK, ON_DECK, OUTLINE, type Roof, ROOFS } from './roofs';
 import { STALLS } from './stalls';
 export { STILL, toStill } from './format';
@@ -55,7 +56,8 @@ export const TWIN_PLAN = { wall: 17.4, half: 12.6, row: 18.9, edge: 20.2, r: 0.8
 export const HALL: Place = { x: 868.4, z: 622.2, turn: 0.0759 }, SCHILLER: Place = { x: 921.2, z: 617.9, turn: 0.0759 };
 export const HALL_PLAN = { floor: 4.8, half: 11, from: 33, steps: 27, rise: 0.15, tread: 0.36, side: 13.75, out: 44.2, row: 31.3, r: 0.85, cols: [-12.75, -7.65, -2.55, 2.55, 7.65, 12.75], top: 16.7 } as const;
 /** The middle of each house of the data that a model of our own takes the place of. Their walls stay in the way as they are. */
-export const OURS = [[912.2, 532], [928.5, 530.5], [908.4, 513.3], [911.3, 550.6], [927, 716.2], [943.3, 714.6], [923, 697.5], [926.2, 734.9], [874.1, 534.5], [892.4, 523.6], [893.8, 542.9], [897.8, 718.1], [868.4, 622.2], [897, 619.6]] as const;
+export const OURS = [[912.2, 532], [928.5, 530.5], [908.4, 513.3], [911.3, 550.6], [927, 716.2], [943.3, 714.6], [923, 697.5], [926.2, 734.9], [874.1, 534.5], [892.4, 523.6], [893.8, 542.9], [897.8, 718.1], [868.4, 622.2], [897, 619.6],
+  [-183, 40.4], [-232.9, 38.9], [-155.4, 10.4], [-157.2, 72.3], [-180.4, 7.3], [-187.3, 7.1], [-170.1, 1.4], [-189.2, 73.8], [-182.3, 74]] as const;
 export const isOurs = (x: number, z: number) => OURS.some(([a, b]) => Math.abs(a - x) < 1.2 && Math.abs(b - z) < 1.2);
 export const CITY_START = { x: -22, z: 296, heading: GATE.turn - Math.PI };
 
@@ -128,6 +130,7 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
   for (let k = 0; k < r.steps; k++) { const to = r.to + (r.steps - 1 - k) * r.tread; SOLIDS.push(box(REICHSTAG, r.w, (to - r.from) / 2, 0, (to + r.from) / 2, -2, r.foot + ((r.floor - r.foot) * (k + 1)) / r.steps)); }
   for (const a of r.posts) SOLIDS.push(box(REICHSTAG, r.pedestal, r.pedestal, a, r.row, -2, 27.7));
   for (const { ring, base, top } of domeBlocks()) SOLIDS.push(shape(REICHSTAG, ring, base, top));
+  for (const { ring, base, top, thin } of roofBlocks()) SOLIDS.push(shape(REICHSTAG, ring, base, top, thin));
   const w = WAR_PLAN, c = CHANCELLERY_PLAN;
   for (const q of w.pillars.flatMap((v) => [-v, v])) SOLIDS.push(box({ x: WAR_MEMORIAL.x + Math.sin(WAR_MEMORIAL.turn) * w.r, z: WAR_MEMORIAL.z + Math.cos(WAR_MEMORIAL.turn) * w.r, turn: WAR_MEMORIAL.turn - q }, w.w, w.d, 0, -w.r, 0, w.y[1]));
   for (const [a, b] of COLUMN_PLAN.base) SOLIDS.push(box(COLUMN, a, b, 0, 0, -2, COLUMN_PLAN.y[1]));

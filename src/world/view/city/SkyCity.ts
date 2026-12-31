@@ -103,7 +103,11 @@ export function skyCity(d: Disposer, { uTime, uCalm }: { uTime: { value: number 
         vFace = aFace; vLook = aLook; vHigh = position.y; vTo = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
         gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
         // the television tower can be seen from places from which it is behind the far plane: the last bit of the depth is spread over all that is there
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+        if ( gl_Position.w > 2400.0 ) gl_Position.z = max( gl_Position.z, gl_Position.w * ( 1.6e-6 - ( gl_Position.w - 2400.0 ) * 0.8e-9 ) );
+        #else
         if ( gl_Position.w > 2400.0 ) gl_Position.z = min( gl_Position.z, gl_Position.w * ( 0.9999968 + ( gl_Position.w - 2400.0 ) * 1.6e-9 ) );
+        #endif
       }`,
     fragmentShader: /* glsl */`${SKY_GLSL}
       varying vec4 vFace; flat varying vec4 vLook; varying vec3 vTo; varying float vHigh; uniform float uTime, uCalm;

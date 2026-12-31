@@ -466,7 +466,13 @@ export function wallMaterial(level: Level, u: Uniforms): MeshStandardMaterial | 
 /** What is left where nothing is loaded: a dark plain behind everything else, as far away as a picture can show. From high above (`uUp`) it has the parks, the water and the squares of the plan of the city (`uPlan`, over `uArea`: x, z and how far), as dark as the places are. */
 export const plainMaterial = () => new ShaderMaterial({
   uniforms: { fogColor: { value: new Color() }, fogDensity: { value: 0 }, uLife, uUp: { value: 0 }, uPlan: { value: null as Texture | null }, uArea: { value: new Vector4(0, 0, 1, 1) } }, fog: true,
-  vertexShader: `varying float vFogDepth; varying vec2 vAt; void main() { vAt = ( modelMatrix * vec4( position, 1.0 ) ).xz; ${PROJECT} vFogDepth = -mvPosition.z; gl_Position.z = gl_Position.w * 0.999999; }`,
+  vertexShader: `varying float vFogDepth; varying vec2 vAt; void main() { vAt = ( modelMatrix * vec4( position, 1.0 ) ).xz; ${PROJECT} vFogDepth = -mvPosition.z;
+#ifdef USE_REVERSED_DEPTH_BUFFER
+ gl_Position.z = 0.0;
+#else
+ gl_Position.z = gl_Position.w * 0.999999;
+#endif
+ }`,
   fragmentShader: `uniform vec3 fogColor; uniform float fogDensity, uUp; uniform sampler2D uPlan; uniform vec4 uArea; varying float vFogDepth; varying vec2 vAt; ${LIFE_GLSL}
     void main() {
       vec3 c = fogColor * 0.7;

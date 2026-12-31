@@ -1,6 +1,7 @@
 import { type BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Sphere, Vector3 } from 'three';
 import { Rng } from '@/utils/random';
 import { coneAt, DOME, domeAt, DOME_ROWS, rampAt } from '../../city/dome';
+import { roofPeople } from './LandmarksReichstagRoof';
 import { type Look, Shape } from './LandmarksShape';
 
 /** What the parts of the dome are made of, as looks of a Shape; LandmarksReichstagDomeLook.ts knows the same names. The panes of glass are a model of their own. */
@@ -118,6 +119,8 @@ export function domeGuests(fine: boolean): InstancedBufferGeometry {
   // up one ramp and down the other, some of them in pairs
   for (let i = 0; i < walk; i++) { const which = i % 2, two = i % 6 === 2 || i % 6 === 3 ? way[way.length - 8] : 0; way.push(two && i > 3 ? two + 0.0006 : which + rng.range(0.01, 0.98), (which ? -1 : 1) * 0.72, two ? 0.72 : rng.range(0.24, 0.6), rng.next()); at.push(0, 0, 0, 0); }
   for (let i = 0; i < stand; i++) { const up = i % 2 === 0, w = rng.range(0, TAU), r = up ? (i % 3 ? deck - 0.45 : DOME.bench + 0.5) : i % 3 ? DOME.ring + 0.5 : rng.range(9, 14), out = up && i % 3; way.push(0, 0, 0, rng.next()); at.push(r * Math.cos(w), up ? UP : Y + 0.05, r * Math.sin(w), Math.atan2(Math.cos(w), Math.sin(w)) + (out ? 0 : Math.PI) + rng.range(-0.5, 0.5)); }
-  g.setAttribute('aWay', new InstancedBufferAttribute(new Float32Array(way), 4)); g.setAttribute('aAt', new InstancedBufferAttribute(new Float32Array(at), 4)); g.instanceCount = walk + stand; g.boundingSphere = new Sphere(new Vector3(0, Y + 9, 0), 22);
+  // and some on the roof around it
+  for (const [i, [x, y, z, w]] of roofPeople().entries()) if (fine || i % 3 === 0) { way.push(0, 0, 0, rng.next()); at.push(x, y, z, w); }
+  g.setAttribute('aWay', new InstancedBufferAttribute(new Float32Array(way), 4)); g.setAttribute('aAt', new InstancedBufferAttribute(new Float32Array(at), 4)); g.instanceCount = at.length / 4; g.boundingSphere = new Sphere(new Vector3(0, Y + 9, 0), 75);
   return g;
 }

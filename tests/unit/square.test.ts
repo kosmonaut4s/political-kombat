@@ -27,7 +27,7 @@ it('the women of stone stand where they should, and the file has every figure in
 
 it('every house that a model of our own replaces is in the official data', () => {
   const middles: number[][] = [], dir = 'public/assets/world/';
-  for (const f of readdirSync(dir).filter((f) => /^3_2\./.test(f))) {
+  for (const f of readdirSync(dir).filter((f) => /^(3_2|-1_0)\./.test(f))) {
     const raw = readFileSync(dir + f), data = raw[0] === 0x1f ? gunzipSync(raw) : brotliDecompressSync(raw), { info, arrays: { pos, b: building } } = unpack(new Uint8Array(data).buffer), { cx, cz } = info as { cx: number; cz: number }, boxes = new Map<number, number[]>();
     for (let i = 0; i < building.length; i++) { const x = pos[i * 3] / WIDE + (cx + 0.5) * 250, z = pos[i * 3 + 2] / WIDE + (cz + 0.5) * 250, o = boxes.get(building[i]); if (!o) boxes.set(building[i], [x, x, z, z]); else { o[0] = Math.min(o[0], x); o[1] = Math.max(o[1], x); o[2] = Math.min(o[2], z); o[3] = Math.max(o[3], z); } }
     for (const [x0, x1, z0, z1] of boxes.values()) middles.push([(x0 + x1) / 2, (z0 + z1) / 2]);

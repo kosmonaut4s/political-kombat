@@ -44,8 +44,8 @@ const AGAIN = 430, CELL = 48, GAP = 7;
 
 /** Where every name goes at this zoom. Works for the whole city, so that nothing jumps when somebody moves the map; `measure` says how far into a name its letters reach, for a size of 1. */
 export function* place(names: readonly Name[], area: Area, zoom: number, measure: (n: Name) => number[], blocks: readonly Block[]): Generator<void, Label[]> {
-  const out: Label[] = [], taken = new Map<string, number[]>();
-  const cells = (x: number, y: number, r: number, does: (key: string) => void) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++) does(`${i},${j}`); };
+  const out: Label[] = [], taken = new Map<number, number[]>();
+  const cells = (x: number, y: number, r: number, does: (key: number) => void) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((y - r) / CELL); j <= Math.floor((y + r) / CELL); j++) does(i * 65536 + j); };
   const free = (x: number, y: number, r: number) => {
     if (!inside(area, (x - r) / zoom, (y - r) / zoom) || !inside(area, (x + r) / zoom, (y + r) / zoom)) return false;
     if (blocks.some((b) => { const dx = x - b.x * zoom, dy = y - b.z * zoom; return dx > -b.left - r && dx < b.right + r && dy > -b.up - r && dy < b.down + r; })) return false;
@@ -75,9 +75,11 @@ export function* place(names: readonly Name[], area: Area, zoom: number, measure
       if (end < long + 8) break;
       const on = (d: number): [number, number] => { let k = 1; while (k < far.length - 1 && far[k] < d) k++; const u = (d - far[k - 1]) / (far[k] - far[k - 1] || 1), i = k * 2; return [pts[i - 2] + (pts[i] - pts[i - 2]) * u, pts[i - 1] + (pts[i + 1] - pts[i - 1]) * u]; };
       for (let s = 0; s < slots; s++) {
+        yield;
         const half = end / slots / 2, room = half - long / 2 - 4;
         let best: number[] | null = null, least = Infinity;
-        for (let off = 0; off <= room; off += 14) for (const side of off ? [-off, off] : [0]) {
+        // what lies further out costs more: once that alone is dearer than the best one, nothing better comes
+        for (let off = 0; off <= room && off * 0.35 < least; off += 14) for (const side of off ? [-off, off] : [0]) {
           const from = half * (2 * s + 1) + side - long / 2, [ax, az] = on(from / zoom), [bx, bz] = on((from + long) / zoom);
           // read from left to right; a street that goes straight up is read upwards
           const back = (bx - ax) + (az - bz) * 0.08 < 0, at: number[] = [];

@@ -12,8 +12,8 @@ test('Berlin: the golden piggy bank breaks out on a square, whoever is alone fil
   // what it is about is said only once, so none may be on while the city loads: the day begins right after the end of one
   await page.addInitScript(() => { const now = Date.now.bind(Date), ahead = (4_000_000 * 448 + 75 + 180 + 9 + 5) * 1000 - now(); Date.now = () => now() + ahead; });
   const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), credits = page.getByTestId('world-credits'); await worldLive(page); await expect(credits).toContainText('100');
-  // the clock of the city is set to shortly before one begins: every 448 seconds, 75 after the full round. Every other one is a piggy bank, and number 4 000 014 runs on Platz der Republik
-  await page.evaluate(async () => { const w = (window as unknown as W).__world, n = 4_000_014, from = performance.now(); w.fest.clock = () => n * 448 + 75 - 12 + (performance.now() - from) / 1000; await w.jumpTo(-372, 60, 0.6); });
+  // the clock of the city is set to shortly before one begins: every 448 seconds, 75 after the full round. Every third one is a piggy bank, and number 4 000 023 runs on Platz der Republik
+  await page.evaluate(async () => { const w = (window as unknown as W).__world, n = 4_000_023, from = performance.now(); w.fest.clock = () => n * 448 + 75 - 12 + (performance.now() - from) / 1000; await w.jumpTo(-372, 60, 0.6); });
   await expect(fest).toHaveAttribute('data-phase', 'soon'); await expect(fest).toContainText(/Gleich geht es los/i); await expect(page.getByText(/Ein goldenes Sparschwein ist ausgebrochen/i)).toBeVisible();
   await follow(page); await expect(fest).toHaveAttribute('data-phase', 'on', { timeout: 40_000 * SLOW });
   await expect.poll(async () => Number(await fest.getAttribute('data-sum')), { timeout: 40_000 * SLOW }).toBeGreaterThan(1); await expect(fest).toContainText(/Mach es voll/i);
@@ -28,7 +28,21 @@ const collect = (page: Page) => page.evaluate(() => {
   const w = (window as unknown as { __world: W['__world'] & { fest: { rain: { view: Rain } | null } } }).__world; setInterval(() => { const v = w.fest.rain?.view; let found = false; v?.each(v.t, (i, s, y) => { if (found || s.y > 1 || v.taken.has(i)) return; found = true; Object.assign(w.mover, { x: s.x + 0.5, z: s.z, y, vx: 0, vz: 0 }); }); }, 30);
 });
 
-for (const [kind, name, act] of [['pig', /Sparschwein-Jagd/i, follow], ['files', /Aktensturm/i, collect]] as const) test(`Berlin: the admin starts the event at once (${kind}), finds it on the map, and gets nothing for the preview`, async ({ page }) => {
+/** Goes in front of the bear and makes every move that the box asks for, with the keys. */
+const dance = async (page: Page) => {
+  const fest = page.getByTestId('fest'), sum = async () => Number(await fest.getAttribute('data-sum'));
+  await page.evaluate(() => { const w = (window as unknown as { __world: W['__world'] & { fest: { stage: { view: { at: { x: number; y: number; z: number }; yaw: number } } } } }).__world, { at, yaw } = w.fest.stage.view; Object.assign(w.mover, { x: at.x + Math.sin(yaw) * 7, z: at.z + Math.cos(yaw) * 7, y: at.y + 0.1, vx: 0, vz: 0 }); });
+  const digit = { winken: 1, lachen: 2, tanzen: 3, muskeln: 4 } as const;
+  for (let i = 1; i <= 3; i++) {
+    await expect(fest).toHaveAttribute('data-move', /./, { timeout: 30_000 * SLOW }); const move = (await fest.getAttribute('data-move')) as keyof typeof digit;
+    await page.keyboard.press('KeyG'); await page.keyboard.press(`Digit${digit[move]}`); await expect.poll(sum, { timeout: 12_000 * SLOW }).toBeGreaterThanOrEqual(i);
+    // two of them show that it counts; so that nobody has to dance for a minute only one is missing then
+    if (i === 2) await page.evaluate(() => { (window as unknown as { __world: { fest: { tally: { hunt: { sum: number } } } } }).__world.fest.tally.hunt.sum = 9; });
+    if (i < 3) await expect(fest).not.toHaveAttribute('data-move', move, { timeout: 20_000 * SLOW });
+  }
+};
+
+for (const [kind, name, act] of [['pig', /Sparschwein-Jagd/i, follow], ['files', /Aktensturm/i, collect], ['bear', /Da steppt der Bär/i, dance]] as const) test(`Berlin: the admin starts the event at once (${kind}), finds it on the map, and gets nothing for the preview`, async ({ page }) => {
   test.setTimeout(150_000 * SLOW); await login(page);
   const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), panel = page.getByTestId('cheats'); await worldLive(page);
   await page.getByTestId('cheats-open').click(); await panel.getByTestId('cheats-tab-world').click(); await panel.getByTestId(`fest-${kind}`).click();
