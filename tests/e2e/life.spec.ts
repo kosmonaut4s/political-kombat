@@ -12,7 +12,7 @@ const berlin = async (page: Page) => { await page.goto('./?debug#/berlin'); awai
 
 const chip = (page: Page, n: number, of = 14) => expect(page.getByTestId('life-chip')).toContainText(`${n}/${of}`);
 /** Walks up to something that is broken and repairs it. */
-const mend = async (page: Page, x: number, z: number, act: string) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: 20_000 * SLOW }); /* whoever walks there is known to the server by then */ await page.waitForTimeout(1000); await page.keyboard.press('KeyE'); };
+const mend = async (page: Page, x: number, z: number, act: string, patience = 20_000 * SLOW) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: patience }); /* whoever walks there is known to the server by then */ await page.waitForTimeout(1000); await page.keyboard.press('KeyE'); };
 
 test('Alexanderplatz: what somebody repairs is light for them from then on, without a film, and counts for everybody', async ({ page }) => {
   test.slow();
@@ -49,7 +49,8 @@ test('Alexanderplatz: one player alone brings it all back, in a chain, and is pa
   expect(await levels(page)).toMatchObject({ strom: 1, haus: 1, natur: 1, leute: 1, bahn: 1, platz: 1, klang: 1 });
   await expect(page.getByTestId('unlocks').filter({ hasText: 'Alexanderplatz leuchtet wieder' })).toBeVisible({ timeout: 60_000 * SLOW }); await expect.poll(() => anna.credits(), { timeout: 60_000 * SLOW }).toBe(had + 100);
   // and on it goes, for light and for nothing else: what is lit stays so, and it costs and pays nothing
-  await mend(page, BOX.x, BOX.z, 'Licht verstärken'); await chip(page, 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '2'); await mend(page, 2362, -224, 'Licht verstärken'); await chip(page, 2);
+  // after the finale nothing is to be done for 12 seconds of the game: that is 120 pictures, and the processor alone needs almost one second for each of them
+  await mend(page, BOX.x, BOX.z, 'Licht verstärken', 80_000 * SLOW); await chip(page, 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '2'); await mend(page, 2362, -224, 'Licht verstärken'); await chip(page, 2);
   expect(await levels(page)).toMatchObject({ strom: 1, bahn: 1, klang: 1 }); await expect(page.getByTestId('world-use')).toHaveCount(0); expect(await anna.credits()).toBe(had + 100);
   await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-count')).toHaveText('14/14'); await expect(page.getByTestId('life-round')).toContainText('2/14');
   expect(errors).toEqual([]);
