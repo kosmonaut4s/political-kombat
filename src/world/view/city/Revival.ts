@@ -143,7 +143,9 @@ export class Revival implements Layer {
   private readonly d = new Disposer();
   private readonly all = things();
   private readonly at = this.all.map(() => new Vector4());
-  private readonly k = new Float32Array(this.all.length).fill(-1);
+  private readonly k = new Float32Array(this.all.length).fill(-1); private readonly stood = new Uint8Array(this.all.length); private front = 0;
+  /** What only stands there for a while and is in somebody's way; all the rest is in places.ts. A new list whenever something has come or gone. */
+  stands: readonly Solid[] = [];
   private readonly ground = new Map<string, Chunk>();
   private readonly turn = { value: 0 }; private readonly pour = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
@@ -246,15 +248,13 @@ export class Revival implements Layer {
       // it springs up a little further than it stays
       const k = this.k[i]; this.at[i].w = want ? 1 - (1 - k) ** 3 * Math.cos(k * 5) : k * k;
     });
-    this.works.update(dt, true, this.yards.map((i) => this.at[i]));
+    this.works.update(dt, true, this.yards.map((i) => this.at[i])); const { works: { there, poles } } = this; let other = poles.length !== this.front; this.front = poles.length;
+    this.all.forEach((t, i) => { const now = Number(there && !!t.solid && this.k[i] >= 0.5); if (now !== this.stood[i]) { this.stood[i] = now; other = true; } });
+    if (other) this.stands = [...poles, ...this.all.flatMap(({ x: a, z: b, turn, solid }, i): Solid[] => {
+      if (!solid || !this.stood[i]) return []; const [w, d, h] = solid, s = Math.sin(turn), c = Math.cos(turn), { y } = this.at[i];
+      return [{ ring: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([u, v]) => [a + c * u + s * v, b - s * u + c * v]), base: y - 1, top: y + h }];
+    })];
   }
-  /** What only stands there for a while and is in somebody's way there; all the rest is in places.ts. */
-  solids(x: number, z: number): Solid[] {
-    if (!this.near) return [];
-    return this.works.poles.filter(({ ring }) => Math.hypot(ring[0] - x, ring[1] - z) < 12).concat(this.all.flatMap(({ x: a, z: b, turn, solid }, i) => {
-      if (!solid || !this.works.there || this.k[i] < 0.5 || Math.hypot(a - x, b - z) > 12) return [];
-      const [w, d, h] = solid, s = Math.sin(turn), c = Math.cos(turn), { y } = this.at[i]; return [{ ring: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([u, v]) => [a + c * u + s * v, b - s * u + c * v]), base: y - 1, top: y + h }];
-    }));
-  }
+  solids(x: number, z: number): Solid[] { return this.near ? this.stands.filter(({ ring }) => Math.hypot(ring[0] - x, ring[1] - z) < 13) : []; }
   dispose() { this.works.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
 }

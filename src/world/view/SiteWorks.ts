@@ -91,6 +91,8 @@ export class SiteWorks implements Extra {
     if (w.of) { const done = Math.min(w.done, w.of), wide = (a - 112 - (w.of - 1) * 8) / w.of; for (let i = 0; i < w.of; i++) { g.fillStyle = i < done ? '#38c172' : i === done ? '#ffc21a' : '#3a3c48'; g.fillRect(56 + i * (wide + 8), 486, wide, 30); } g.fillStyle = '#ffffff'; font(36); g.fillText(`${done} von ${w.of} Schritten fertig`, 56, 442); }
     this.print.needsUpdate = true;
   }
+  /** All that is in the way; it stays the same list once it is built. */
+  get stands(): readonly Solid[] | null { return this.plan && this.walls; }
   /** What somebody would run into. */
   solids(x: number, z: number): readonly Solid[] { return this.walls.filter(({ ring }) => Math.abs(ring[0] - x) < REACH && Math.abs(ring[1] - z) < REACH); }
 

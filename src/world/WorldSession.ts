@@ -65,7 +65,7 @@ export interface View extends Keeper {
   readonly arenas?: { fight(id: string | null, pf: number): void };
   /** how far the districts have come back to life, and what stands there because of it */
   readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
-  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; solids(x: number, z: number): readonly Solid[] };
+  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean };
   /** the little robots that help, and the secret files that are not there any more */
@@ -95,7 +95,7 @@ export const HOUR = 3584;
 /** Somebody or something beside the player that is no part of the loaded world, and what the button of a thing does with it. `title` is all that the button says. */
 export interface Near { title: string; use(): void }
 /** What moves in the world besides the player. */
-export interface Extra { update(dt: number, x: number, z: number): void; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[] }
+export interface Extra { update(dt: number, x: number, z: number): void; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[]; /** all of that, for the passers-by: another list whenever something has come or gone */ readonly stands?: readonly Solid[] | null }
 
 export interface WorldOptions {
   /** everything else is fetched while somebody still thinks about who they are */
@@ -643,7 +643,7 @@ export class WorldSession {
     if (this.camera.up) turned.yaw = turned.pitch = 0;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
-    this.obstacles(); this.comes(dt);
+    this.obstacles(); this.comes(dt); this.view.people?.crowd.block([this.view.revival, ...this.extras].flatMap((e) => (e?.stands ? [e.stands] : [])));
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { if (n < 6 && !this.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));

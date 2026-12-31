@@ -12,6 +12,7 @@ import { CAST, MOVES } from '@/world/people/cast';
 import { Crowd, type Person } from '@/world/people/crowd';
 import { BUMPED, REMARKS } from '@/world/people/remarks';
 import { quiet } from '@/world/people/routes';
+import { POLES } from '@/world/view/city/RevivalWorks';
 
 const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(DIR + file))).buffer;
 const list = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }, known = new Map<string, Chunk>(), ground = new Ground();
@@ -149,6 +150,15 @@ describe('people in the streets', () => {
     // then they go their ways
     c.stage = null; for (let i = 0; i < 1500; i++) go(STEP);
     expect(watch().length).toBeLessThan(w.length * 0.7); expect(there(c).some((p) => p.clip === 'cheer')).toBe(false);
+  });
+  it('walk around a scaffold for as long as it is there, and out of what is put where they stand', () => {
+    const [x, z] = [0, 1].map((k) => POLES.reduce((n, p) => n + p.ring[k], 0) / POLES.length), near = (p: Person) => Math.min(...POLES.map(({ ring }) => Math.hypot(p.x - (ring[0] + ring[4]) / 2, p.z - (ring[1] + ring[5]) / 2)));
+    const least = (built: boolean) => { let d = Infinity; for (const seed of [1, 2, 3]) { const { c, go } = crowd(x, z + 6, 45, seed); if (built) c.block([POLES]); for (let i = 0; i < 30 * 60; i++) { go(1 / 30); if (i > 60) for (const p of there(c)) d = Math.min(d, near(p)); } } return d; };
+    expect(least(false)).toBeLessThan(0.2); expect(least(true)).toBeGreaterThan(0.35); // they had walked right through its poles
+    const { c, go } = crowd(x, z + 6, 45); for (let i = 0; i < 90; i++) go(1 / 30);
+    const p = there(c).find((q) => near(q) > 6)!, box = { ring: [p.x - 2, p.z - 2, p.x + 2, p.z - 2, p.x + 2, p.z + 2, p.x - 2, p.z + 2], base: -5, top: 20 }, within = () => there(c).filter((q) => Math.abs(q.x - box.ring[0] - 2) < 1.8 && Math.abs(q.z - box.ring[1] - 2) < 1.8).length;
+    expect(within()).toBeGreaterThan(0); c.block([[box]]); for (let i = 0; i < 30; i++) go(1 / 30); expect(within()).toBe(0);
+    let back = 0; c.block([]); for (let i = 0; i < 60 * 30; i++) { go(1 / 30); back = Math.max(back, within()); } expect(back).toBeGreaterThan(0); // and the way is free again
   });
   it('only keep away from a film', () => {
     const { c, go } = crowd(-22, 296); for (let i = 0; i < 300; i++) go(STEP);
