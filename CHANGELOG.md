@@ -7,6 +7,8 @@
 * **Weltzeituhr, Brunnen, Cafés, Markt, Beete und Bühne** stehen neu auf dem Platz und verändern sich mit ihm
 * **Licht Stück für Stück:** Wo jemand repariert, laufen Lichter über den Boden zu den Laternen, eine Lichtkante klettert die Häuser hinauf, und Fenster, Läden, Bäume und Menschen kommen dort langsam zurück. Ohne Film, für alle gleichzeitig, und es bleibt hell. Jede weitere Reparatur an derselben Stelle reicht weiter
 * **Stadtaufbau** als Seite im Bürgeramt, als Anzeige auf dem Platz und auf der Karte
+* **Stadt von oben:** Mit M steigt die Kamera ohne Schnitt hoch über das echte Berlin und kommt mit M oder Esc genau dahin zurück, wo sie war. Laufen, Fahren und Fliegen gehen dabei weiter, das Mausrad zoomt. Auf dem Handy gibt es dafür den Pfeil an der Minikarte. Die Karte mit Zielen, Taxi und Navigation öffnet jetzt P oder ein Klick auf die Minikarte
+* Behoben: Der Film beim Taxi und die Kamera auf der Hochbahn wurden von der normalen Kamera überschrieben. Neue Figuren und Häuser halten das Bild nicht mehr an, wenn sie zum ersten Mal zu sehen sind
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
 
 ## 0.18.0 – in Arbeit

@@ -51,6 +51,17 @@ describe('input in the open world', () => {
     pads = [pad('standard', [0, 0, 0, 0], [8])]; input.poll(0.1); input.poll(0.1); expect(asked.mock.calls).toEqual([['map'], ['map']]);
     pads = [pad('standard', [0, 0, 0, 0], [4])]; input.poll(0.1); input.poll(0.1); expect(asked.mock.calls.slice(2)).toEqual([['cheats']]);
   });
+  it('gives the mouse free while the city is seen from above, catches it again afterwards, and hears the wheel', () => {
+    const asked = vi.fn(), caught = vi.fn(), free = vi.fn(), page = document as unknown as { pointerLockElement: unknown; exitPointerLock(): void }; input.onCommand = asked; page.exitPointerLock = free; const { requestPointerLock } = area; area.requestPointerLock = caught;
+    page.pointerLockElement = area; input.overlook(true); expect(free).toHaveBeenCalledTimes(1); page.pointerLockElement = null;
+    send(area, 'pointerdown', { pointerType: 'mouse', button: 0 }); expect(caught).not.toHaveBeenCalled(); expect(asked).not.toHaveBeenCalled();
+    for (const deltaY of [100, 100, -100]) send(area, 'wheel', { deltaY }); expect(input.roll()).toBe(1); expect(input.roll()).toBe(0);
+    pads = [pad('standard', [0, 0, 0, 0], [3])]; input.poll(0.1); expect(asked.mock.calls).toEqual([['plan']]); pads = []; input.poll(0.1);
+    input.overlook(false); expect(caught).toHaveBeenCalledTimes(1);
+    // something lies over the city when the camera comes down: the mouse is caught as soon as that is gone
+    page.pointerLockElement = area; input.overlook(true); page.pointerLockElement = null; input.mute(true); input.overlook(false); expect(caught).toHaveBeenCalledTimes(1); input.mute(false); expect(caught).toHaveBeenCalledTimes(2);
+    area.requestPointerLock = requestPointerLock;
+  });
   it('leaves the space bar to a button in a panel that lies over the world', () => {
     const space = (type: string, panel: boolean) => { const e = Object.assign(new Event(type, { cancelable: true }), { code: 'Space', key: ' ' }); Object.defineProperty(e, 'target', { value: { closest: () => (panel ? {} : null) } }); page.dispatchEvent(e); return e.defaultPrevented; };
     // browsers press a button when the key is let go

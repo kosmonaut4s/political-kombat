@@ -22,7 +22,7 @@ import type { Navi } from '@/world/view/Navi';
 import type { WorldSession } from '@/world/WorldSession';
 
 const KEYS = {
-  keyboard: [['W A S D', 'Verschieben'], ['Mausrad', 'Zoom'], ['M', 'Schließen']],
+  keyboard: [['W A S D', 'Verschieben'], ['Mausrad', 'Zoom'], ['P', 'Schließen']],
   gamepad: [['L', 'Verschieben'], ['LT / RT', 'Zoom'], ['A / ✕', 'Auswählen'], ['X / □', 'Route'], ['Y / △', 'Zu mir'], ['B / ○', 'Schließen']],
 } as const;
 const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläche'], ['house', 'Gebäude nach Höhe'], ['place', 'Bekannter Ort'], ['arena', 'Kampfarena']] as const;

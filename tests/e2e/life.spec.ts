@@ -28,7 +28,7 @@ test('Alexanderplatz: something is repaired on the spot, everybody sees it, and 
 
   await page.getByTestId('life-chip').click(); await expect(page.getByTestId('office-life')).toContainText('Dein Beitrag: 4 Punkte. Heute 4 von 24.'); await expect(page.locator('[data-spot=kasten]')).toHaveAttribute('data-done', 'true'); await expect(page.locator('[data-cat=strom]')).toHaveAttribute('data-percent', '50');
   await page.keyboard.press('Escape'); await expect(page.getByTestId('office')).toHaveCount(0);
-  await page.keyboard.press('KeyM'); await expect(page.locator('.map-part')).toContainText('50 %'); await expect(page.locator('.map-mend')).toHaveCount(13); await page.locator('.map-part').click(); await expect(page.getByTestId('map-part')).toContainText('Neues Leben');
+  await page.keyboard.press('KeyP'); await expect(page.locator('.map-part')).toContainText('50 %'); await expect(page.locator('.map-mend')).toHaveCount(13); await page.locator('.map-part').click(); await expect(page.getByTestId('map-part')).toContainText('Neues Leben');
   expect(errors).toEqual([]);
 });
 
