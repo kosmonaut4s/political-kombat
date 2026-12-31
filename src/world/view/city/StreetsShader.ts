@@ -171,9 +171,9 @@ void ground() {
 
   // what is only seen from close by: the grain of the stone, how wide a pixel is along both sides of a slab, and the way to the eye
   #if LEVEL > 0
-  float close = 1.0 - smoothstep( 13.0, 24.0, gFar ), seamPix = clamp( pix, 0.0015, 0.02 ); vec4 grit = close > 0.0 && lawn < 1.0 ? mix( vec4( 0.5 ), fine( r, ${layer(FINE.grit)} ), close ) : vec4( 0.5 );
+  float close = 1.0 - smoothstep( 13.0, 24.0, gFar ), seamPix = clamp( pix, 0.0015, 0.02 ); float grain = lawn < 1.0 ? 1.0 - smoothstep( 6.0, 11.0, gFar ) : 0.0; vec4 grit = grain > 0.0 ? mix( vec4( 0.5 ), fine( r, ${layer(FINE.grit)} ), grain ) : vec4( 0.5 ); // its crystals are 4 mm wide, nobody sees them from further away
   // Cracks run across the road and along it, and a cloud makes them wander. In metres to the next one, more or less.
-  float bent = close > 0.0 && lawn < 1.0 ? fine( p, 0.0, 1.0 / 21.0 ).r - 0.5 : 0.0; vec2 net = abs( fract( r / vec2( 9.7, 7.3 ) + bent * vec2( 0.1, 0.14 ) ) - 0.5 ) * vec2( 9.7, 7.3 ); float crack = min( net.x, net.y );
+  float bent = mid.r - 0.5; vec2 net = abs( fract( r / vec2( 9.7, 7.3 ) + bent * vec2( 0.1, 0.14 ) ) - 0.5 ) * vec2( 9.7, 7.3 ); float crack = min( net.x, net.y );
   vec3 toEye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ); float lean = clamp( dot( toEye.xz, g ) / max( toEye.y, 0.05 ), -5.0, 7.0 ) * firm * ( 1.0 - smoothstep( FINE_AT * 0.5, FINE_AT * 0.9, gFar ) );
   // along the kerb, measured so that a joint stands at a right angle to it
   float stoneAt = along + ( abs( g.x ) > abs( g.y ) ? - g.y : g.x ) * ( d.r + 0.15 );
