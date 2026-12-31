@@ -81,6 +81,8 @@ export interface View extends Keeper {
   readonly props?: { /** tubs with plants that are in somebody's way there */ solids(x: number, z: number): readonly Solid[]; onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void; nearest(kinds: readonly (KerbRide | 'bench' | 'vending')[], x: number, z: number, reach: number): { kind: KerbRide | 'bench' | 'vending'; x: number; y: number; z: number; turn: number } | null; take(kind: KerbRide, x: number, z: number): boolean; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing): void; leave(stay: boolean): void; /** one more, for somebody else */ lend(kind: Ride): Lent | null };
   /** others are here as well, and the time is the same for all of them */
   together?: boolean;
+  /** the plan of the whole city, which lies between the houses of the horizon when they are seen from above */
+  spread?(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }): void;
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams): void;
@@ -503,28 +505,38 @@ export class WorldSession {
   climb(up: number, finger: number) { this.input?.climb(up, finger); }
   stats() { return this.gr.frameStats(); }
   hurry() { this.input?.toggleRun(); }
+  tread(e: { pointerId: number; clientX: number; clientY: number }) { this.input?.tread(e); }
   get thumb(): WorldInput['thumb'] { return this.input?.thumb ?? { walk: null, hurry: false }; }
   give(c: Command) { this.input?.give(c); }
   quality(q: QualityProfile) { this.view.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
 
-  /** metres to each side that are seen from above, as a share of those in which everything is there */
-  private spread = 0.95;
-  /** The camera rises over the city, or comes back to the player. Nobody fights from up there, and a film has its own pictures. */
-  overlook(on: boolean) {
+  /** The map over the city: told where the player is and whether they want to go somewhere, it says what is to be seen from above, and how many metres there are from the middle to the upper edge. Without one it is what lies around them. */
+  chart: ((x: number, z: number, heading: number, goes: boolean) => { x: number; z: number; half: number } | null) | null = null;
+  /** Metres from the player to the upper edge at which everything that is seen from above is there. */
+  get around(): number { return (0.95 * this.view.sight[this.gr.quality.id]) / Math.max(1, this.camera.lens.aspect); }
+  /** The camera rises over the city, or comes back to the player. Nobody fights from up there, and a film has its own pictures. `now`: without the flight. */
+  overlook(on: boolean, now = false) {
     const { camera } = this; if (on === camera.up || (on && (this.brawl?.active || this.cab?.film))) return;
-    if (on) { this.spread = 0.95; this.watch = null; } camera.overlook(on); this.input?.overlook(on); this.o.onAbove?.(on);
+    if (on) this.watch = null; this.course = this.goes ? this.course ?? camera.facing : null; camera.overlook(on, now); this.input?.overlook(on); this.o.onAbove?.(on);
   }
-  private widen(by: number) { this.spread = Math.max(0.2, Math.min(1.1, this.spread * Math.exp(by))); this.camera.span = this.spread * this.view.sight[this.gr.quality.id]; }
+  /** somebody wants to go somewhere; and the side that is ahead for whoever has not let go since the picture has begun to turn */
+  private goes = false; private course: number | null = null;
+  private survey(dt: number, x: number, z: number, heading: number) {
+    const { sky, high } = this.camera, at = this.chart?.(x, z, heading, this.goes) ?? { x, z, half: this.around }, y = this.ground.height(at.x, at.z);
+    sky.dx = at.x - x; sky.dz = at.z - z; sky.half = at.half; if (y !== null) sky.y += (y - sky.y) * (high ? 1 - Math.exp(-dt * 8) : 1);
+  }
 
   private command(c: Exclude<Command, 'jump'>) {
-    if (this.camera.up) { if (c === 'leave') { this.overlook(false); return; } if (c === 'view' || c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') return; }
+    if (this.camera.up) { if (c === 'leave') { this.overlook(false); return; } if (c === 'view' || c === 'cheats' || c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') return; }
     if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
   }
 
   /** whether the last step was one of somebody who wants to run */
   private hurries = false;
   private step(input: WorldInput) {
-    const yaw = this.camera.facing, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
+    const { camera: { facing, high } } = this, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked; this.goes = !!(right || ahead);
+    if (this.course !== null) { const off = Math.atan2(Math.sin(facing - this.course), Math.cos(facing - this.course)); if (!this.goes || Math.abs(off) < 0.01) this.course = null; else if (!high) this.course += off * 0.1; }
+    const yaw = this.course ?? facing, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
     const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise(true); if (this.sinks) { if (cheats.fly || this.brawl?.holds) this.sinks = null; else { this.sink(this.sinks); return; } }
     if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
@@ -606,8 +618,8 @@ export class WorldSession {
     const turned = input.poll(dt);
     if (brawl) brawl.guard = input.guards && !this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film;
     if (this.camera.up && (brawl?.active || this.cab?.film)) this.overlook(false);
-    // from above nobody looks around: the wheel, the stick and a finger that goes up or down change the height
-    const wheel = input.roll(); if (this.camera.up) { this.widen(wheel * 0.14 + turned.pitch * 0.8); turned.yaw = turned.pitch = 0; }
+    // from above nobody looks around: the mouse, the stick and the fingers move the map
+    if (this.camera.up) turned.yaw = turned.pitch = 0;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
     this.obstacles(); this.comes(dt);
@@ -616,7 +628,7 @@ export class WorldSession {
     this.follow(dt, !!(turned.yaw || turned.pitch));
     this.clock += dt; this.day += dt;
     if (this.ahead !== null) { const off = (performance.now() / 1000 + this.ahead) % HOUR - this.day; this.day += Math.abs(off) > 0.4 ? off : off * Math.min(1, dt * 2); }
-    this.chunks.update(this.mover.x, this.mover.z, this.clock * 1000);
+    const { mover: { x, z }, camera: { up, sky } } = this; this.chunks.update(up ? x + sky.dx : x, up ? z + sky.dz : z, this.clock * 1000, x, z);
     this.picture(dt, this.acc);
   }
 
@@ -669,6 +681,7 @@ export class WorldSession {
     const mate = this.mate?.host.sits ? this.mate : null, sits = this.post?.held ?? mate?.held ?? null, car = on && isCar(on.kind) ? { x, y: shown + DRIVES[on.kind].float + on.b.rise + Math.sin(this.clock * 2.3) * 0.02, z, yaw: heading, pitch: 0, bank: 0, ...carried(on.b), held: sits, gear: on.q.gear, revs: on.q.revs, within: camera.perspective === 'first' } : null, lies = on && isHull(on.kind) ? this.view.rides?.lead({ x, z, yaw: heading, b: on.b, held: sits, within: camera.perspective === 'first' }) ?? null : on && { x, y: shown, z, yaw: heading, pitch: on.b.pitch, bank: -on.b.roll }, frame = mate ? frameOf(mate.now.lies, FRAME) : sits && lies ? frameOf(car ?? lies, FRAME) : null;
     if (sits && on) { hold(sits, on.kind, on.b); during(sits, on.climb ?? null); } else if (sits && mate) { hold(sits, mate.host.kind, null); during(sits, mate.climb); Object.assign(mate.host, { door: sits.door, within: camera.perspective === 'first' }); }
     this.pose = on && car && isCar(on.kind) ? { kind: on.kind, x, y: shown, z, yaw: heading, speed, b: on.b, lies: car, out: !!on.climb?.out } : null;
+    if (camera.up) this.survey(dt, x, z, heading);
     camera.update(dt, x, y + lift, z, shown + lift, walker.view.eye, speed, flies ? this.wide : afloat ? this.bed : ground, sits && frame ? EYE.copy(sits.sat.eye).applyMatrix4(frame) : null);
     if (this.cab?.film) this.cab.look(camera.lens, ground);
     if (this.rail.aboard) camera.lens.position.y = Math.max(camera.lens.position.y, y + ROOF);
@@ -685,7 +698,9 @@ export class WorldSession {
     this.thing = t; if (other) this.o.onThing(t);
     // the wet streets mirror at the height that is called the floor: far below somebody on a roof that is still the ground
     const low = afloat && !flies ? below : ground.height(x, z) ?? below;
-    this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.day, dt);
+    // whoever looks at something else from above sees what goes on there
+    const { x: dx, z: dz } = camera.aside, far = Math.hypot(dx, dz) > 1, there = far ? ground.height(x + dx, z + dz) ?? camera.sky.y : 0;
+    if (far) this.view.draw(camera.lens, x + dx, there, z + dz, there, this.day, dt); else this.view.draw(camera.lens, x, y, z, below - low > OVER ? low : below, this.day, dt);
   }
 
   dispose() {

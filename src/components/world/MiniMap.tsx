@@ -11,10 +11,10 @@ import { Whereabouts } from '@/world/plan/Whereabouts';
 import type { Navi } from '@/world/view/Navi';
 import type { WorldSession } from '@/world/WorldSession';
 
-interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; others: Others | null; where: string | null; onWhere(name: string | null): void; /** the job somebody is on */ job: Job | null; /** where a mission of another player leads */ goal(x: number, z: number): { x: number; z: number } | null; navi: Navi | null; onOpen(): void; /** the city is seen from above */ above: boolean; onAbove(): void }
+interface Props { /** null while the plan is still on its way */ atlas: Atlas | null; world: WorldSession; rivals: Rivals | null; others: Others | null; where: string | null; onWhere(name: string | null): void; /** the job somebody is on */ job: Job | null; /** where a mission of another player leads */ goal(x: number, z: number): { x: number; z: number } | null; navi: Navi | null; onOpen(): void; /** the city itself, seen from above */ onAbove(): void }
 
 /** The map in the corner. The world draws it along with its own pictures, so it stands still whenever the world does. */
-export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goal, navi, onOpen, above, onAbove }: Props) {
+export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goal, navi, onOpen, onAbove }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), t = useT(), keys = useDevice((s) => s.device === 'keyboard');
   const task = useRef(job), leads = useRef(goal), shows = useRef(navi); useEffect(() => { task.current = job; leads.current = goal; shows.current = navi; }, [job, goal, navi]);
   useEffect(() => {
@@ -35,8 +35,8 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
       <button type="button" className="mini-map" data-testid="mini-map" data-ready={!!atlas} aria-label={t('Karte öffnen')} onClick={onOpen} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onOpen(); }}>
         <canvas ref={canvas} />{keys && <kbd className="key">P</kbd>}
       </button>
-      <button type="button" className="mini-above" data-testid="mini-above" aria-pressed={above} aria-label={t('Stadt von oben')} title={t('Stadt von oben')} onClick={onAbove} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onAbove(); }}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={above ? 'M12 21v-9M8 16l4 5 4-5M4 5h16' : 'M12 3v9M8 8l4-5 4 5M4 19h16'} /></svg>{keys && <kbd className="key">M</kbd>}
+      <button type="button" className="mini-above" data-testid="mini-above" aria-label={t('Stadt von oben')} title={t('Stadt von oben')} onClick={onAbove} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onAbove(); }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M8 8l4-5 4 5M4 19h16" /></svg>{keys && <kbd className="key">M</kbd>}
       </button>
       {where && <p className="mini-where label" data-testid="world-where">{where}</p>}
     </div>

@@ -6,7 +6,7 @@ export interface Sight { x: number; z: number; zoom: number }
 /** in CSS pixels */
 export interface Size { w: number; h: number }
 
-/** Pixels for a metre from which on there is nothing more to be seen. */
+/** Pixels for a metre from which on there is nothing more to be seen on the plan. */
 const CLOSEST = 7;
 /** The city reaches at least so far beyond the middle, as a share of the screen: at its edge there is still more city than night. */
 const EDGE = 0.15;
@@ -16,15 +16,15 @@ export const toScreen = (s: Sight, { w, h }: Size, x: number, z: number): [numbe
 export const toWorld = (s: Sight, { w, h }: Size, px: number, py: number): [number, number] => [s.x + (px - w / 2) / s.zoom, s.z + (py - h / 2) / s.zoom];
 
 /** The city is never much smaller than the screen and always fills its middle: so it cannot get lost. */
-export function limit(s: Sight, { w, h }: Size, a: Area): Sight {
-  const zoom = clamp(s.zoom, Math.min(w / (a.x1 - a.x0), h / (a.z1 - a.z0)) * 0.94, CLOSEST);
+export function limit(s: Sight, { w, h }: Size, a: Area, closest = CLOSEST): Sight {
+  const zoom = clamp(s.zoom, Math.min(w / (a.x1 - a.x0), h / (a.z1 - a.z0)) * 0.94, closest);
   const within = (v: number, from: number, to: number, screen: number) => { const m = Math.min((screen * EDGE) / zoom, (to - from) / 2); return clamp(v, from + m, to - m); };
   return { x: within(s.x, a.x0, a.x1, w), z: within(s.z, a.z0, a.z1, h), zoom };
 }
 /** Closer or further away; what lies under this point of the screen stays there. */
-export function zoomAt(s: Sight, size: Size, a: Area, factor: number, px: number, py: number): Sight {
-  const { zoom } = limit({ ...s, zoom: s.zoom * factor }, size, a), [x, z] = toWorld(s, size, px, py);
-  return limit({ x: x - (px - size.w / 2) / zoom, z: z - (py - size.h / 2) / zoom, zoom }, size, a);
+export function zoomAt(s: Sight, size: Size, a: Area, factor: number, px: number, py: number, closest?: number): Sight {
+  const { zoom } = limit({ ...s, zoom: s.zoom * factor }, size, a, closest), [x, z] = toWorld(s, size, px, py);
+  return limit({ x: x - (px - size.w / 2) / zoom, z: z - (py - size.h / 2) / zoom, zoom }, size, a, closest);
 }
 /** A share of the way to another view. The point that both have at the same place of the screen stays there on the whole way. */
 export function approach(from: Sight, to: Sight, k: number): Sight {

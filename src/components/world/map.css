@@ -9,24 +9,23 @@
 .mini-map .key { position: absolute; right: 0; bottom: 0; font-size: 0.8rem; }
 /* in the corner that the round map leaves free */
 .mini-above { position: absolute; left: 0; top: calc(min(100vw, clamp(7rem, 29.2vmin, 13.2rem)) - 2.5rem); width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: rgb(11 7 24 / 0.86); box-shadow: 0 0 0 2px var(--cyan), 0 0 16px rgb(34 205 245 / 0.45); color: #eaf7ff; pointer-events: auto; touch-action: manipulation; }
-.mini-above[aria-pressed='true'] { background: var(--cyan); color: var(--night); }
 .mini-above svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .mini-above .key { position: absolute; right: calc(100% - 0.6rem); top: 50%; font-size: 0.8rem; }
-.above-me { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; pointer-events: none; }
-.above-me i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #22cdf5; box-shadow: 0 0 14px #22cdf5, inset 0 0 10px rgb(34 205 245 / 0.5); animation: above 1.8s ease-out infinite; }
-.above-me svg { position: absolute; inset: 0.75rem; fill: #fff; stroke: #0b0718; stroke-width: 1.6; filter: drop-shadow(0 0 6px #22cdf5); }
-@keyframes above { from { transform: scale(0.45); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .above-me i { animation: none; } }
 .mini-map:is(:focus-visible, [data-pad] :focus) { outline-offset: 0; }
 @media (hover: hover) { .mini-map:hover { filter: brightness(1.2); } }
 .mini-where { width: max-content; max-width: min(17rem, 46vw); margin-top: 0.4rem; padding: 0.22rem 0.6rem 0.26rem 0.9rem; font-size: clamp(0.92rem, 2.5vmin, 1.15rem); letter-spacing: 0.05em; text-align: right; color: #eaf7ff; background: linear-gradient(90deg, rgb(255 62 165 / 0.22), rgb(11 7 24 / 0.86) 40%); border-right: 3px solid var(--pink); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }
 
 .map { position: absolute; inset: 0; z-index: 30; overflow: clip; touch-action: none; cursor: grab; background: #07050f; outline: none; animation: map-open 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
 .map:active { cursor: grabbing; }
+/* over the living city there is nothing of its own behind the signs; and it has come up with the camera, not out of the middle */
+.map[data-rose] { animation: none; }
+.map:is([data-live], [data-ready='true']) { background: none; }
+.map-over { position: absolute; inset: 0; isolation: isolate; }
 .map:is(:focus-visible, [data-pad] :focus) { outline: none; }
 @keyframes map-open { from { opacity: 0; clip-path: inset(14% 10%); } to { clip-path: inset(0); } }
 .map-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 50% 50%, transparent 58%, rgb(7 5 15 / 0.72)), linear-gradient(180deg, rgb(7 5 15 / 0.7), transparent 7rem), linear-gradient(0deg, rgb(7 5 15 / 0.75), transparent 6rem); box-shadow: inset 0 0 0 1px rgb(34 205 245 / 0.25); }
+.map[data-live] .map-shade { background: linear-gradient(180deg, rgb(7 5 15 / 0.62), transparent 7rem), linear-gradient(0deg, rgb(7 5 15 / 0.62), transparent 6rem); }
 .map-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.8rem; }
 
 .map-places { position: absolute; inset: 0; pointer-events: none; }
@@ -89,10 +88,15 @@
 @keyframes map-here { from { scale: 0.45; opacity: 0.9; } to { scale: 1.25; opacity: 0; } }
 .map-aim { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; translate: -50% -50%; pointer-events: none; border: 2px solid #fff; border-radius: 50%; opacity: 0.85; mask: conic-gradient(#000 12%, transparent 0 13%, transparent 25%, #000 0 37%, transparent 0 50%, #000 0 62%, transparent 0 75%, #000 0 87%, transparent 0); }
 
-.map-head { position: absolute; top: calc(var(--safe-t) + 0.75rem); left: calc(var(--safe-l) + 1rem); max-width: calc(100% - 6rem); padding: 0.1rem 2.5rem 0.2rem 0.8rem; border-left: 4px solid var(--pink); background: linear-gradient(90deg, rgb(11 7 24 / 0.9) 45%, transparent); pointer-events: none; text-shadow: 0 2px 8px #07050f; }
+.map-head { position: absolute; top: calc(var(--safe-t) + 0.75rem); left: calc(var(--safe-l) + 1rem); max-width: calc(100% - 14.5rem); padding: 0.1rem 2.5rem 0.2rem 0.8rem; border-left: 4px solid var(--pink); background: linear-gradient(90deg, rgb(11 7 24 / 0.9) 45%, transparent); pointer-events: none; text-shadow: 0 2px 8px #07050f; }
 .map-head .label { font-size: 1rem; color: var(--cyan); }
 .map-head .title { margin-top: 0.1rem; font-size: clamp(1.6rem, 5vmin, 2.6rem); color: #fff; }
 .map-close { position: absolute; top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); }
+.map-looks { position: absolute; top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 4.25rem); display: flex; background: rgb(11 7 24 / 0.88); border: 1px solid rgb(34 205 245 / 0.55); }
+.map-looks button { display: grid; justify-items: center; align-content: center; min-width: 4rem; height: 2.9rem; padding: 0.15rem 0.4rem 0.1rem; font-size: 0.82rem; line-height: 1.1; color: #cfeaff; cursor: pointer; }
+.map-looks svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.map-looks button[aria-pressed='true'] { background: var(--cyan); color: var(--night); cursor: default; }
+@media (hover: hover) { .map-looks button[aria-pressed='false']:hover { background: rgb(34 205 245 / 0.22); } }
 .map .icon-btn { background: rgb(11 7 24 / 0.88); border-color: rgb(34 205 245 / 0.55); font-size: 1.7rem; line-height: 1; }
 .map-card { position: absolute; top: calc(var(--safe-t) + 5.4rem); left: calc(var(--safe-l) + 1rem); width: min(22rem, calc(100% - 2rem - var(--safe-l) - var(--safe-r))); display: flex; gap: 0.9rem; padding: 0.9rem 1.1rem 1rem; background: linear-gradient(150deg, rgb(52 14 58 / 0.95), rgb(11 7 24 / 0.96) 55%); border: 1px solid rgb(255 62 165 / 0.6); border-left: 4px solid var(--pink); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
 .map-card svg { flex: none; width: 34px; height: 34px; fill: #ffd3ee; }
@@ -131,7 +135,9 @@
 /* the text stays beside the place in the middle; on an upright phone the legend takes the whole width and the buttons go above it */
 /* on a phone that lies on its side it is a column at the edge: the opponents in the south would be under it otherwise */
 @media (max-height: 480px) { .map-card { width: min(22rem, 40vw); } .map-legend { display: grid; width: max-content; } .map:has(.map-card) .map-legend { display: none; } }
-@media (max-width: 520px) { .map-legend { display: grid; grid-template-columns: auto auto; width: max-content; } .map-foot { right: calc(var(--safe-r) + 0.75rem); } .map-tools { bottom: calc(var(--safe-b) + 7.6rem); } }
+/* the stick lies below it */
+.map-scale:only-child { margin-bottom: 9rem; }
+@media (max-width: 520px) { .map-head { max-width: calc(100% - 6rem); } .map-looks { top: calc(var(--safe-t) + 4.1rem); right: calc(var(--safe-r) + 0.75rem); } .map-legend { display: grid; grid-template-columns: auto auto; width: max-content; } .map-foot { right: calc(var(--safe-r) + 0.75rem); } .map-tools { bottom: calc(var(--safe-b) + 7.6rem); } }
 .calm .map, .calm .map-me::before { animation: none; }
 .calm .map-rival { transition: none; }
 .calm .map-me::before { scale: 0.9; opacity: 0.6; }

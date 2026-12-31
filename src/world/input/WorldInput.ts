@@ -11,6 +11,8 @@ const STRIKES: readonly Strike[] = ['lp', 'hp', 'lk', 'hk'];
 export const MOVES: Readonly<Record<string, readonly [right: number, ahead: number]>> = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const COMMANDS: Readonly<Record<string, Command>> = { Space: 'jump', KeyE: 'use', KeyV: 'view', KeyM: 'map', KeyP: 'plan', KeyC: 'figure', Escape: 'leave', KeyF: 'strike' };
 const PAD: readonly (readonly [button: number, does: Command])[] = [[0, 'jump'], [1, 'strike'], [2, 'use'], [3, 'view'], [4, 'cheats'], [5, 'figure'], [8, 'map'], [9, 'leave']];
+/** while the map lies over the city, which has the other buttons */
+const ABOVE: typeof PAD = [[4, 'use'], [5, 'plan'], [8, 'map'], [9, 'leave']];
 /** Radians for a pixel of the mouse and of a finger, and in a second with the stick; pixels a finger moves for full speed; share of a stick that is nothing. */
 const MOUSE = 0.0023, FINGER = 0.0055, STICK = 2.8, SWAY = 56, DEAD = 0.16;
 
@@ -39,8 +41,6 @@ export class WorldInput {
   private caught = false;
   /** the wheel has been pressed to get the pointer of the mouse: that is no wish for the menu */
   freed = false;
-  /** the wheel has been turned by so much since somebody has asked */
-  private rolled = 0;
   /** the city is seen from above, and the mouse was caught before */
   private above = false; private had = false;
   /** a fight goes on in the street: then the buttons of a controller are those of the fight */
@@ -55,7 +55,6 @@ export class WorldInput {
     area.addEventListener('contextmenu', (e) => e.preventDefault(), on);
     // pressing the wheel would begin to scroll
     area.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }, on);
-    area.addEventListener('wheel', (e) => { this.rolled += Math.sign(e.deltaY); }, { signal, passive: true });
     area.addEventListener('pointerdown', (e) => this.down(e), on); addEventListener('pointermove', (e) => this.move(e), on);
     for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, (e) => this.up(e), on);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); }, on);
@@ -85,14 +84,15 @@ export class WorldInput {
     if (on) { this.caught = document.pointerLockElement === this.area; if (this.caught) document.exitPointerLock(); } else if (this.caught) this.catch();
   }
 
-  /** From above the mouse is free for what lies over the city, and Escape is a key like any other. Afterwards it is caught again. */
+  /** From above the mouse, the arrow keys and most of a controller belong to the map that lies over the city, and Escape is a key like any other. Afterwards the mouse is caught again. */
   overlook(on: boolean) {
     if (on === this.above) return;
-    this.above = on; this.rolled = 0; this.drag = this.shield.mouse = false;
-    if (on) { this.had = document.pointerLockElement === this.area; if (this.had) document.exitPointerLock(); } else if (this.had && this.deaf) this.caught = true; else if (this.had) this.catch();
+    this.above = on; this.drag = this.shield.mouse = false; for (const k of this.held) if (k.startsWith('Arrow')) this.held.delete(k);
+    // the plan of the map lay over the world before, and has already let the mouse go
+    if (on) { const locked = document.pointerLockElement === this.area; this.had = locked || (this.deaf && this.caught); this.caught = false; if (locked) document.exitPointerLock(); } else if (this.had && this.deaf) this.caught = true; else if (this.had) this.catch();
   }
-  /** Notches of the wheel since the last time. */
-  roll(): number { const n = this.rolled; this.rolled = 0; return n; }
+  /** A thumb on the stick, wherever that is drawn; the first one that walks. */
+  tread(e: { pointerId: number; clientX: number; clientY: number }) { if (!this.deaf && !this.walk) this.walk = { id: e.pointerId, x: e.clientX, y: e.clientY, right: 0, ahead: 0 }; }
 
   private key(e: KeyboardEvent, down: boolean) {
     // the Escape that has closed something over the world is used up
@@ -102,6 +102,7 @@ export class WorldInput {
     // a key that is let go is let go, whatever else is held; and while Cmd is held a Mac does not tell about the others
     if (!down && e.key === 'Meta') this.held.clear();
     if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
+    if (down && this.above && e.code.startsWith('Arrow')) return;
     // a key that walks or does something here keeps doing that, whatever it is in a fight
     const walks = !!MOVES[e.code] || e.code.startsWith('Shift'), c = COMMANDS[e.code] ?? (walks ? undefined : STRIKES.find((a) => this.keys[a].includes(e.code)));
     if (!c && !walks && !this.keys.block.includes(e.code)) return;
@@ -125,7 +126,7 @@ export class WorldInput {
       // the first click catches the mouse, every other one is a blow
       if (document.pointerLockElement === this.area) this.give('strike');
       this.drag = true; this.catch();
-    } else if (e.clientX < innerWidth * 0.45 && !this.walk) this.walk = { id: e.pointerId, x: e.clientX, y: e.clientY, right: 0, ahead: 0 };
+    } else if (e.clientX < innerWidth * 0.45 && !this.walk) this.tread(e);
     else if (!this.look) this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
   private move(e: PointerEvent) {
@@ -150,11 +151,11 @@ export class WorldInput {
       // only a known device tells what its other axes are; elsewhere they can be pedals, which rest at -1
       const [x, y] = stick(g.axes[0], g.axes[1]), [u, v] = g.mapping === 'standard' ? stick(g.axes[2], g.axes[3]) : [0, 0];
       this.stick.right += x; this.stick.ahead -= y; this.yaw -= u * STICK * dt; this.pitch -= v * STICK * 0.7 * dt;
-      this.stick.up += Number(!!g.buttons[0]?.pressed) - Number(!!g.buttons[1]?.pressed);
+      if (!this.above) this.stick.up += Number(!!g.buttons[0]?.pressed) - Number(!!g.buttons[1]?.pressed);
       const blows = this.fighting ? STRIKES.flatMap((a) => this.pads[a].map((b) => [b, a] as const)) : [], cover = this.fighting ? this.pads.block : [], taken = new Set([...blows.map(([b]) => b), ...cover]);
       if (cover.some((b) => g.buttons[b]?.pressed)) this.shield.pad = true;
-      if ((g.buttons[7]?.pressed && !taken.has(7)) || (g.buttons[10]?.pressed && !taken.has(10))) this.stick.run = true;
-      for (const [b, c] of [...blows, ...PAD.filter(([b]) => !taken.has(b)).map(([b, c]) => [b, this.above && c === 'view' ? 'plan' : c] as const)]) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
+      if ((g.buttons[7]?.pressed && !taken.has(7) && !this.above) || (g.buttons[10]?.pressed && !taken.has(10))) this.stick.run = true;
+      for (const [b, c] of [...blows, ...(this.above ? ABOVE : PAD).filter(([b]) => !taken.has(b))]) if (g.buttons[b]?.pressed) { now.add(b); if (!this.pressed.has(b)) this.give(c); }
     }
     this.pressed = now;
     const turned = { yaw: this.yaw, pitch: this.pitch };

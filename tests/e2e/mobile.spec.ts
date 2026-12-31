@@ -419,6 +419,11 @@ test('phone: the mini map opens the large one, two fingers make it larger, and t
   await touch('touchEnd');
   await expect.poll(apart).toBeGreaterThan(before * 1.6);
   expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+  // over the city itself the same fingers do the same, and the stick still walks
+  await page.getByTestId('map-live').tap(); await expect(map).toHaveAttribute('data-live', 'true'); const stick = (await page.getByTestId('world-stick').boundingBox())!, sx = stick.x + stick.width / 2, sy = stick.y + stick.height / 2, over = await apart();
+  await touch('touchStart', [1, m - 100, y], [2, m + 100, y]); for (const d of [80, 65, 50]) await touch('touchMove', [1, m - d, y], [2, m + d, y]); await touch('touchEnd'); await expect.poll(apart).toBeLessThan(over * 0.7);
+  const at = () => page.evaluate(() => { const { mover: p } = (window as unknown as { __world: { mover: { x: number; z: number } } }).__world; return [p.x, p.z]; }), from = await at();
+  await touch('touchStart', [1, sx, sy]); await touch('touchMove', [1, sx + 5, sy - 45]); await expect.poll(async () => { const p = await at(); return Math.hypot(p[0] - from[0], p[1] - from[1]); }, { timeout: 30_000 }).toBeGreaterThan(1); await touch('touchEnd');
   await page.getByTestId('map-close').tap();
   await expect(map).toBeHidden();
   await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live');
