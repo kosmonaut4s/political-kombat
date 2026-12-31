@@ -132,8 +132,9 @@ describe('assets', () => {
     expect(files.filter(worksAsset).sort()).toEqual(['assets/works/works-n.webp', 'assets/works/works.glb', 'assets/works/works.webp']); expect(size(files.filter(worksAsset))).toBeLessThan(1.9);
     // the golden piggy bank and the rain of files (0.19.0), models without pictures, fetched by whoever is near when it happens
     expect(files.filter(festAsset)).toEqual(['assets/fest/bear.glb', 'assets/fest/files.glb', 'assets/fest/pig.glb']); expect(size(files.filter(festAsset))).toBeLessThan(4.7);
-    // the two of the story of the light (0.19.0), models without pictures, fetched by whoever is near one of them
-    expect(files.filter(taleAsset).sort()).toEqual(['assets/tale/fuse.glb', 'assets/tale/lantern.glb']); expect(size(files.filter(taleAsset))).toBeLessThan(1.6);
+    // the three of the story of the light, fetched by whoever is near one of them. 1.6 until 0.19.0, when they had no pictures; since they are nearly real (0.20.0)
+    // each has a finer model and three pictures. A machine loads either the large or the small ones, so 5.7 or 4.0 of it
+    expect(files.filter(taleAsset).sort()).toEqual([...['clerk', 'fuse', 'lantern'].flatMap((n) => [`${n}.glb`, ...['', '-n', '-m'].flatMap((p) => [`${n}${p}.webp`, `${n}${p}-low.webp`])]), 'fuse-face.webp', 'lantern-face.webp'].map((n) => `assets/tale/${n}`).sort()); expect(size(files.filter(taleAsset))).toBeLessThan(6.8);
     // the hover car with its inside (0.19.0), a model without a picture, fetched some seconds after the city is there
     expect(files.filter(skyAsset)).toEqual(['assets/sky/airship.glb', 'assets/sky/glider.glb']); expect(size(files.filter(skyAsset))).toBeLessThan(4.7);
     // the underground train and what stands on the platforms (0.19.0), models without pictures, fetched by whoever comes near a station

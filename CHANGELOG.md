@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.20.0 – in Arbeit
+
+* **Figuren der Lichtgeschichte neu gebaut:** Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht stehen jetzt fast realistisch in Berlin: Gusseisen mit Patina, dickes schmutziges Glas, Messing, Porzellan mit Haarrissen, Strick, Leder und Tweed, dazu sichtbare Technik wie Kabel, Gelenke, Druckanzeige und Funkkasten. Die Flamme und der Glühfaden beleuchten die Figur von innen
+* **Sie leben:** Schritte mit Gewicht, ohne zu rutschen, federnde Knie und Koffer, Augen mit Blende und Lidern, Brauen, Bart und Mund. Sie sehen an, wer gerade spricht, und wer auf der Karte redet, bewegt den Mund. Am Schalter stempelt ein Beamter mit Lampenkopf
+* Nah und fern je ein Modell, geladen nur in der Nähe; auf NIEDRIG mit kleineren Bildern
+
 ## 0.19.0 – in Arbeit
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt für jeden dunkel, leer und kaputt. Jeder bringt ihn selbst zurück ins Licht, auch allein, ohne Server und ohne Profil, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
