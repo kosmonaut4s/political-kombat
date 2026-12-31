@@ -36,13 +36,13 @@ function look(d: Disposer, clear: boolean, time: { value: number }, room: { valu
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: time, uRoom: room, uSigns: { value: signs() }, uPlans: { value: plan } });
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
-attribute vec4 _part, ${ROW.join(', ')}; flat varying int vKind; flat varying vec4 vLine, vSay; flat varying float vOpen, vNext; varying float vFree; varying vec2 vAt; varying vec3 vP, vL, vSpot, vAcross;`)
+attribute vec4 _part, ${ROW.join(', ')}; flat varying int vKind; flat varying vec4 vLine, vSay; flat varying float vOpen, vNext; varying float vFree, vDoor; varying vec2 vAt; varying vec3 vP, vL, vSpot, vAcross;`)
       .replace('#include <beginnormal_vertex>', /* glsl */`float side = iLeaf.y > 0.5 ? -1.0 : 1.0, cy = cos( iAt.w ), sy = sin( iAt.w ); mat3 lie = mat3( cy, 0.0, - sy, 0.0, 1.0, 0.0, sy, 0.0, cy );
 vL = normal * vec3( side, 1.0, side ); vec3 objectNormal = lie * vL;`)
       .replace('#include <begin_vertex>', /* glsl */`vKind = int( _part.x + 0.5 ); vFree = _part.y / 255.0; vLine = iLine; vSay = iSay; vOpen = iLeaf.z; vNext = iLeaf.w; vAt = uv / 2048.0;
-vP = position * vec3( side, 1.0, side ); if ( iLeaf.x != 0.0 ) vP += vec3( side * smoothstep( 0.0, 0.14, abs( iLeaf.z ) ) * 0.055, 0.0, iLeaf.x ); vec3 transformed = lie * vP + iAt.xyz; vSpot = transformed; vAcross = lie[ 0 ];`);
+vDoor = iLeaf.x != 0.0 ? position.z : 9.0; vP = position * vec3( side, 1.0, side ); if ( iLeaf.x != 0.0 ) vP += vec3( side * smoothstep( 0.0, 0.14, abs( iLeaf.z ) ) * 0.055, 0.0, iLeaf.x ); vec3 transformed = lie * vP + iAt.xyz; vSpot = transformed; vAcross = lie[ 0 ];`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-flat varying int vKind; flat varying vec4 vLine, vSay; flat varying float vOpen, vNext; varying float vFree; varying vec2 vAt; varying vec3 vP, vL, vSpot, vAcross; uniform float uTime; uniform vec3 uRoom; uniform sampler2D uSigns, uPlans;
+flat varying int vKind; flat varying vec4 vLine, vSay; flat varying float vOpen, vNext; varying float vFree, vDoor; varying vec2 vAt; varying vec3 vP, vL, vSpot, vAcross; uniform float uTime; uniform vec3 uRoom; uniform sampler2D uSigns, uPlans;
 ${KINDS}
 float dice( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float grain( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( dice( i ), dice( i + vec2( 1, 0 ) ), f.x ), mix( dice( i + vec2( 0, 1 ) ), dice( i + 1.0 ), f.x ), f.y ); }
@@ -65,7 +65,9 @@ vec3 shows( vec2 p ) {
 }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
 vec3 shine = vec3( 0.0 ), tone = vec3( 0.03 ), eye = normalize( cameraPosition - vSpot ); float rough = 0.5, metal = 0.0, gloss = 0.0, dirt = grain( vP.zy * 1.3 ) * 0.6 + grain( vP.zy * 5.1 + 7.0 ) * 0.4, far = distance( cameraPosition, vSpot ), close = 1.0 - smoothstep( 5.0, 16.0, far ); bool within = abs( vP.x ) < 1.3 && vP.y > 0.93 && vP.y < 3.2;
-float open = vOpen * sign( vP.x ); vec3 face = normalize( vL ), warm = vec3( 1.0, 0.94, 0.85 );
+float run = fwidth( vP.z ), open = vOpen * sign( vP.x ); vec3 face = normalize( vL ), warm = vec3( 1.0, 0.94, 0.85 );
+// the light along the edges of the doors is as thick as a finger. Further away than a few metres that is less than a point, and it would come and go: there the door itself shines along its edge
+float afar = smoothstep( 8.0, 18.0, far ), soft = max( 0.008, fwidth( vDoor ) ); vec3 edge = open > 0.001 ? mix( vec3( 1.0, 0.35, 0.03 ) * ( 0.35 + 0.65 * step( 0.5, fract( uTime * 2.5 ) ) ), vec3( 0.12, 1.0, 0.5 ), step( 0.985, open ) ) * 1.5 : vec3( 0.12 );
 if ( vKind == PAINT ) {
   // it lies in the light of the lamps over the platform, which are white wherever the walls glow
   tone = vec3( 0.95, 0.6, 0.02 ) * ( 0.86 + 0.2 * dirt ) * mix( 0.7, 1.0, smoothstep( 0.9, 1.25, vP.y ) ); gloss = 0.55; rough = 0.32;
@@ -92,11 +94,19 @@ if ( vKind == PAINT ) {
 } else if ( vKind == NEON ) { shine += vLine.rgb * ( 1.9 + 0.5 * sin( vP.z * 0.8 - uTime * 3.0 ) );
 } else if ( vKind == LINE ) { shine += vLine.rgb * 1.25;
 } else if ( vKind == LAMP ) { shine += warm * 1.75;
-} else if ( vKind == EDGE ) { float blink = 0.35 + 0.65 * step( 0.5, fract( uTime * 2.5 ) ); shine += open > 0.001 ? mix( vec3( 1.0, 0.35, 0.03 ) * blink, vec3( 0.12, 1.0, 0.5 ), step( 0.985, open ) ) * 1.5 : vec3( 0.12 );
+} else if ( vKind == EDGE ) { shine += edge * ( 1.0 - 0.9 * afar );
 } else if ( vKind == SIGN ) { vec3 t = vAt.x > 1.5 ? says( vSay.y, vAt - vec2( 2.0, 0.0 ) ) : vLine.w == 0.0 ? vec3( 0.0 ) : says( vSay.x, vAt ); tone = vec3( 0.01 ); shine += t * 1.1; gloss = 0.3;
 } else if ( vKind == PLAN ) { vec3 t = texture2D( uPlans, vec2( vAt.x, 1.0 - ( vSay.z + 1.0 - vAt.y ) / 4.0 ) ).rgb; tone = vec3( 0.01 ); shine += t * 0.9; gloss = 0.2;
   vec2 q = vec2( ( vAt.x - vNext ) * 15.8, vAt.y - 0.266 ); shine += vec3( 0.2, 1.0, 0.5 ) * ( 1.0 - smoothstep( 0.05, 0.11, length( q ) ) ) * ( 0.5 + 0.5 * sin( uTime * 5.0 ) ) * 1.6;
 } else if ( vKind == SCREEN ) { tone = vec3( 0.01 ); shine += shows( vAt ) * 1.1; gloss = 0.35; }
+#ifndef CLEAR
+// far ahead, seen at a flat angle, several windows with the wall between them share one point: there both take the same mean, or they would jump from one to the other
+if ( vKind == GLASS || ( abs( vP.x ) > 1.18 && abs( face.x ) > 0.6 && vP.y > 1.42 && vP.y < 2.56 && ( vKind == PAINT || vKind == DARK || vKind == TRIM || vKind == METAL || vKind == RUBBER ) ) ) {
+  float share = smoothstep( 0.3, 1.2, run ); vec3 wall = vec3( 0.95, 0.6, 0.02 ) * 0.38;
+  tone = mix( tone, wall, share ); shine = mix( shine, warm * ( mix( 0.42, 0.95, smoothstep( 1.75, 2.65, vP.y ) ) * 0.5 + wall * 0.25 ), share ); gloss = mix( gloss, 0.8, share ); rough = mix( rough, 0.2, share ); metal *= 1.0 - share;
+}
+#endif
+if ( vKind != EDGE && abs( vDoor ) < 1.0 ) shine += edge * afar * ( 1.0 - smoothstep( 0.008, 0.008 + soft, abs( abs( vDoor ) - 0.366 ) ) ) * 0.04 / ( 0.016 + soft );
 // in the car it is its own lamps that give the light
 if ( within && vKind != GLASS ) { vec2 l = vec2( abs( vP.x ) - 0.62, 3.16 - vP.y ); float d = length( l ), fall = 1.0 / ( 0.55 + d * d * 0.5 ), to = max( 0.0, dot( normalize( vec2( - l.x * sign( vP.x ), l.y ) ), face.xy ) ); shine += tone * warm * ( 0.42 + 1.15 * to * fall ) * ( 0.25 + 0.75 * vFree ); }
 diffuseColor.rgb = tone * ( 0.45 + 0.55 * vFree );`)

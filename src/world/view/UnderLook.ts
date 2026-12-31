@@ -112,7 +112,7 @@ if ( ${is(PART.wall)} ) {
   float seam = max( line( vAt.x / 0.6, 0.008 ), line( vAt.y / 0.6, 0.008 ) ); diffuseColor.rgb = vec3( 0.085, 0.08, 0.075 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.4 * seam ); rough = 0.25 + 0.3 * dirt; shine += vec3( 0.03, 0.029, 0.03 ) * ( 0.75 + 0.4 * dirt ) * ( 1.0 - 0.5 * seam );
   shine += vec3( 1.0, 0.95, 0.86 ) * ( 1.0 - smoothstep( 0.1, 0.7, abs( vAt.y ) ) ) * 0.09;
 } else if ( ${is(PART.ceiling)} ) {
-  diffuseColor.rgb = vec3( 0.2 ) * ( 1.0 - 0.5 * line( vAt.x / 1.25, 0.01 ) ); shine += vec3( 1.0, 0.95, 0.86 ) * ( 1.0 - smoothstep( 0.2, 0.26, abs( vAt.y ) ) ) * 1.5 + uGlow * ( 1.0 - smoothstep( 0.02, 0.05, abs( abs( vAt.y ) - 1.5 ) ) ) * 1.4;
+  diffuseColor.rgb = vec3( 0.2 ) * ( 1.0 - 0.5 * line( vAt.x / 1.25, 0.01 ) ); shine += vec3( 1.0, 0.95, 0.86 ) * thread( vAt.y, 0.2, 0.26 ) * 1.5 + uGlow * thread( abs( vAt.y ) - 1.5, 0.02, 0.05 ) * 1.4;
 } else if ( ${is(PART.stair)} ) {
   // the tiles of the station, and light where the steps meet the wall
   vec2 t = vec2( vAt.x / 0.4, vAt.y / 0.2 ); float seam = max( line( t.x, 0.012 ), line( t.y, 0.024 ) ); diffuseColor.rgb = mix( uTile, vec3( 0.62 ), 0.12 ) * ( 0.78 + 0.24 * dice( floor( t ) ) ) * ( 1.0 - 0.55 * seam ) * ( 0.8 + 0.3 * dirt ); rough = 0.26 + 0.5 * seam;
@@ -122,7 +122,7 @@ if ( ${is(PART.wall)} ) {
   diffuseColor.rgb = vec3( 0.02, 0.06, 0.2 ); shine += mix( vec3( 0.015, 0.1, 0.62 ), vec3( 1.15 ), max( u, rim * 0.8 ) );
 } else if ( ${is(PART.end)} ) {
   // a wall of light, on which arrows run
-  float way = fract( vAt.y * 1.1 - abs( vAt.x ) * 0.9 - uTime * 0.45 ), arrow = smoothstep( 0.0, 0.06, way ) * ( 1.0 - smoothstep( 0.24, 0.3, way ) ) * ( 1.0 - smoothstep( 1.05, 1.1, abs( vAt.x ) ) ), frame = 1.0 - smoothstep( 0.02, 0.05, abs( max( abs( vAt.x ) - 1.45, abs( vAt.y - 1.15 ) - 0.95 ) ) );
+  float way = vAt.y * 1.1 - abs( vAt.x ) * 0.9, e = fwidth( way ); way = fract( way - uTime * 0.45 ); float arrow = smoothstep( 0.0, 0.06 + e, way ) * ( 1.0 - smoothstep( 0.24, 0.3 + e, way ) ) * ( 1.0 - smoothstep( 1.05, 1.1 + e, abs( vAt.x ) ) ), frame = thread( max( abs( vAt.x ) - 1.45, abs( vAt.y - 1.15 ) - 0.95 ), 0.02, 0.05 );
   diffuseColor.rgb = vec3( 0.03 ); shine += uGlow * ( 0.07 + arrow * 0.85 + frame * 1.5 ) + vec3( 0.5 ) * arrow * 0.35;
 } else if ( ${is(PART.shell)} ) {
   float seam = max( line( vAt.x / 1.35, 0.006 ), line( vAt.y / 0.85, 0.008 ) ); diffuseColor.rgb = mix( vec3( 0.075, 0.08, 0.1 ), uTile * 0.25, 0.4 ) * ( 0.75 + 0.35 * dirt ) * ( 1.0 - 0.6 * seam ); rough = 0.32 + 0.25 * dirt; metal = 0.35; shine += uGlow * ( 0.018 + 0.05 * exp( - max( 0.0, vAt.y ) * 1.8 ) );
@@ -148,12 +148,12 @@ if ( ${is(PART.wall)} ) {
   vec3 t = texture2D( uPosters, vAt ).rgb; float run = fract( uTime * 0.09 + vSpot.x * 0.013 + vSpot.z * 0.017 ) * 5.0 - 1.0; diffuseColor.rgb = t * 0.3; rough = 0.2; shine += t * ( 0.72 + 0.5 * exp( - 40.0 * pow( max( 0.0, abs( fract( vAt.x * 4.0 ) + vAt.y * 0.4 - run ) ), 2.0 ) ) );
 } else if ( ${is(PART.up)} || ${is(PART.down)} ) {
   // ribbed metal; every step has a yellow line where it ends, and light comes through between two of them
-  float a = fract( vAt.x / 0.3 + 1e-3 ), c = abs( vAt.y ), edge = max( vUp.y > 0.5 ? 1.0 - smoothstep( 0.1, 0.12, a ) : 0.0, max( 1.0 - smoothstep( ${(STAIR.mid + 0.035).toFixed(3)}, ${(STAIR.mid + 0.045).toFixed(3)}, c ), smoothstep( ${(STAIR.half - STAIR.skirt - 0.045).toFixed(3)}, ${(STAIR.half - STAIR.skirt - 0.035).toFixed(3)}, c ) ) * step( 0.5, vUp.y ) ), rib = line( vAt.y * 28.0, 0.24 );
+  float a = fract( vAt.x / 0.3 + 1e-3 ), c = abs( vAt.y ), ea = fwidth( vAt.x / 0.3 ), ec = fwidth( vAt.y ), edge = max( vUp.y > 0.5 ? mix( 1.0 - smoothstep( 0.1, 0.12 + ea, a ), 0.11, smoothstep( 0.3, 0.8, ea ) ) : 0.0, max( 1.0 - smoothstep( ${(STAIR.mid + 0.035).toFixed(3)} - ec, ${(STAIR.mid + 0.045).toFixed(3)} + ec, c ), smoothstep( ${(STAIR.half - STAIR.skirt - 0.045).toFixed(3)} - ec, ${(STAIR.half - STAIR.skirt - 0.035).toFixed(3)} + ec, c ) ) * step( 0.5, vUp.y ) ), rib = line( vAt.y * 28.0, 0.24 );
   diffuseColor.rgb = vec3( 0.24, 0.25, 0.27 ) * ( 0.55 + 0.45 * rib ) * ( 0.75 + 0.4 * dirt ); metal = 0.5; rough = 0.42; if ( vUp.y < 0.5 ) { diffuseColor.rgb *= 0.5; shine += uGlow * ( 1.0 - smoothstep( 0.0, 0.05, fract( vAt.y ) ) ) * 0.0 + uGlow * 0.03; }
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.55, 0.03 ), edge * 0.9 ); shine += vec3( 1.0, 0.6, 0.04 ) * edge * 0.16;
 } else if ( ${is(PART.beltUp)} || ${is(PART.beltDown)} ) {
   // rubber, with a spark every step that goes along with it
-  float d = abs( fract( vAt.x / 0.3 + ( vPart < ${PART.beltUp}.5 ? - uStep : uStep ) ) - 0.5 ) * 0.3; diffuseColor.rgb = vec3( 0.02, 0.021, 0.025 ); rough = 0.3; if ( vAt.y < 8.0 ) shine += uGlow * ( 1.0 - smoothstep( 0.012, 0.022, d ) ) * 1.1;
+  float d = abs( fract( vAt.x / 0.3 + ( vPart < ${PART.beltUp}.5 ? - uStep : uStep ) ) - 0.5 ) * 0.3; diffuseColor.rgb = vec3( 0.02, 0.021, 0.025 ); rough = 0.3; if ( vAt.y < 8.0 ) { float e = fwidth( vAt.x ); shine += uGlow * mix( ( 1.0 - smoothstep( 0.012, 0.022 + e, d ) ) * 0.034 / ( 0.034 + e ), 0.113, smoothstep( 0.08, 0.2, e ) ) * 1.1; }
 } else if ( ${is(PART.comb)} ) {
   bool off = vAt.x > 1.5; float a = off ? vAt.x - 2.0 : vAt.x, rib = line( vAt.y * 24.0, 0.25 ), lip = smoothstep( 0.54, 0.55, a ); diffuseColor.rgb = mix( vec3( 0.2, 0.21, 0.22 ) * ( 0.6 + 0.4 * rib ), vec3( 0.85, 0.55, 0.03 ), lip ); metal = 0.6 * ( 1.0 - lip ); rough = 0.4;
   // green arrows that run towards the steps, or a red bar
@@ -168,7 +168,10 @@ if ( ${is(PART.wall)} ) {
   vec2 p = vAt; float n = floor( p.x * 14.0 ), beat = uTime * 2.0, high = 0.10 + 0.42 * exp( - 3.0 * fract( beat ) ) * ( 0.4 + 0.6 * dice( vec2( n, floor( beat ) ) ) ) + 0.16 * dice( vec2( n, floor( beat * 4.0 ) + 9.0 ) ), cell = step( 0.18, fract( p.x * 14.0 ) ) * step( 0.25, fract( p.y * 16.0 ) );
   float open = 1.0 - step( 0.965, fract( uTime * 0.23 ) ), eye = 0.0; for ( float s = -1.0; s < 2.0; s += 2.0 ) { vec2 q = ( p - vec2( 0.5 + s * 0.2, 0.76 ) ) * vec2( 2.05, 1.0 ); eye = max( eye, 1.0 - smoothstep( 0.085, 0.1, length( vec2( q.x, q.y / max( 0.12, open ) ) ) ) ); }
   diffuseColor.rgb = vec3( 0.006, 0.012, 0.016 ); rough = 0.12; shine += mix( uGlow, vec3( 1.0, 0.75, 0.2 ), smoothstep( 0.2, 0.6, p.y ) ) * cell * step( p.y, high ) * 1.1 + vec3( 0.55, 1.0, 0.9 ) * eye * 1.3;
-} else if ( ${is(PART.dark)} ) { diffuseColor.rgb = vec3( 0.022, 0.024, 0.03 ); rough = 0.4;
+} else if ( ${is(PART.dark)} || ${is(PART.flank)} ) { diffuseColor.rgb = vec3( 0.022, 0.024, 0.03 ); rough = 0.4;
+  // the bars of light are as thin as a finger: from afar they would come and go, and there the side they lie on shines in their place
+  if ( ${is(PART.flank)} ) shine += uGlow * 2.1 * smoothstep( 6.0, 14.0, length( vFrom ) ) * ( thread( vAt.y - 0.4375, 0.0175, 0.018 ) + thread( vAt.y - 0.77, 0.01, 0.0105 ) );
+} else if ( ${is(PART.strip)} ) { shine += uGlow * 2.1 * ( 1.0 - 0.95 * smoothstep( 6.0, 14.0, length( vFrom ) ) );
 } else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }
 diffuseColor.rgb *= 1.0 - 0.7 * vShade;
 // the lamps of a train that comes: long before one sees it they run along the walls and the rails
