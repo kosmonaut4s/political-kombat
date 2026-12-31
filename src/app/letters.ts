@@ -13,8 +13,8 @@ export const longestWord = (text: string, gap = 0): number => Math.max(...(text.
 /** How large a heading may get so that a text of this length (see `ems` and `longestWord`) fits into `width`. */
 export const roomFor = (long: number, width = '100cqw'): string => `calc((${width}) / (${long} * var(--title-em, 1)))`;
 
-/** Cyrillic may come from another font than the rest, so Russian is measured with its own letters. */
-const sample = () => (getLanguage() === 'ru' ? 'Прибрежный философ Вагенкнехт' : 'Küstenphilosoph Wagenknecht');
+/** Cyrillic comes from another font than the rest, so Russian is measured with its own letters, among them those that are wide there: К, Ж, Ф, У. */
+const sample = () => (getLanguage() === 'ru' ? 'Кухонный фокусник Журавский' : 'Küstenphilosoph Wagenknecht');
 function measure() {
   const e = document.createElement('span'), text = sample(); e.textContent = text; e.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-size:100px';
   for (const [name, gap] of [['title', 0.005], ['label', 0.09]] as const) {
