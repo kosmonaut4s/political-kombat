@@ -40,7 +40,7 @@ test('Alexanderplatz: what somebody repairs is light for them from then on, with
 test('Alexanderplatz: one player alone brings it all back, in a chain, and is paid for it once', async ({ page }) => {
   test.slow();
   const anna = await server.join('Anna'), errors = await server.lead(page, anna), had = await anna.credits(); await berlin(page);
-  const way = [[2318, -228, 'Sicherung wechseln'], [2286, -262, 'Rollladen ölen'], [2338, -252, 'Plakat kleben'], [2340, -306, 'Ampel neu starten'], [2402, -284, 'Wassersack füllen'], [2412, -258, 'Lautsprecher verkabeln'], [2396, -238, 'Kabel flicken'], [2371, -249, 'Ventil aufdrehen'], [2362, -224, 'Fahrplan erneuern'], [2388, -206, 'Stühle aufstellen'], [2434, -214, 'Fassade putzen'], [2378, -166, 'Beet gießen'], [2362, -160, 'Sperrmüll melden'], [2348, -183, 'Uhrwerk aufziehen']] as const;
+  const way = [[2318, -228, 'Sicherung wechseln'], [2286, -262, 'Rollladen ölen'], [2338, -252, 'Plakat kleben'], [2340, -306, 'Ampel neu starten'], [2402, -284, 'Wassersack füllen'], [2412, -258, 'Lautsprecher verkabeln'], [2396, -238, 'Kabel flicken'], [2371, -244.2, 'Ventil aufdrehen'], [2362, -224, 'Fahrplan erneuern'], [2388, -206, 'Stühle aufstellen'], [2434, -214, 'Fassade putzen'], [2378, -166, 'Beet gießen'], [2362, -160, 'Sperrmüll melden'], [2348, -183, 'Uhrwerk aufziehen']] as const;
   for (const [i, [x, z, act]] of way.entries()) {
     await mend(page, x, z, act); await chip(page, i + 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-chain', String(i + 1));
     await expect.poll(async () => ((await anna.get('/life')).districts as { own: string[] }[])[0].own.length, { timeout: 20_000 }).toBe(i + 1);

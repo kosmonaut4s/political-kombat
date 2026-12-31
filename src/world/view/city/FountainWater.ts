@@ -67,7 +67,7 @@ function mirrors(): BufferGeometry {
   const ring = (radii: readonly number[], low: number, up: number, which: number) => { const from = at.length / 3; for (const r of radii) for (let i = 0; i < n; i++) corner(r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI), low, up, which); for (let k = 0; k + 1 < radii.length; k++) for (let i = 0; i < n; i++) { const a = from + k * n + i, b = from + k * n + ((i + 1) % n); index.push(a, b, a + n, b, b + n, a + n); } };
   ring([B.inner - 0.03, 8, B.pool + 0.02], B.yPool, B.wPool, 0); ring([0.01, 2, 4, B.inner - 0.22], B.yInner, B.wInner, 1);
   // of a shell: how far out it is instead of the height, and where its sheets are bent; dry it is a funnel, and the water fills it
-  ARMS.forEach(({ x, z, y, edge, size }, i) => { const mid = corner(x, z, y - 0.5 * size, y - 0.03, 2 + i), own = edge.map((p) => corner(x + (p.x - x) * 0.965, z + (p.z - z) * 0.965, y - 0.1, y - 0.03, 2 + i, 1, p.corner ? 1 : 0)); own.forEach((a, k) => index.push(mid, own[(k + 1) % own.length], a)); });
+  ARMS.forEach(({ x, z, y, edge, size }, i) => { const mid = corner(x, z, y - 0.5 * size, y - 0.03, 2 + i), own = edge.map((p) => corner(x + (p.x - x) * 0.965, z + (p.z - z) * 0.965, y - 0.05, y - 0.03, 2 + i, 1, p.corner ? 1 : 0)); own.forEach((a, k) => index.push(mid, own[(k + 1) % own.length], a)); });
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(at, 3)); g.setAttribute('aHigh', new Float32BufferAttribute(high, 3)); g.setAttribute('aFold', new Float32BufferAttribute(fold, 1)); g.setIndex(index); return g;
 }
 
@@ -125,7 +125,7 @@ export function water(d: Disposer, s: Shared, own: Record<string, { value: unkno
           vec4 old = texture( uFine, vec3( q / 2.6, 0.0 ) ); float lamp = lampAt( ARM[ own ].y ), side = 0.5 + 0.5 * dot( way, - v.xz ), ray = dance( on * 2.1 + s * 1.5 ), film = texture( uFine, vec3( atan( out_.y, out_.x ) * 3.0, vShell.x * 0.3 - uTime * 0.2, 0.0 ) ).r; vec3 sea = mix( vec3( 0.03, 0.55, 0.6 ), tint( atan( ARM[ own ].z, ARM[ own ].x ) ), 0.6 );
           vec3 metal = mix( vec3( 0.62, 0.27, 0.12 ), vec3( 0.13, 0.36, 0.3 ), smoothstep( 0.5, 0.85, old.r ) * 0.7 ) * ( 0.55 + 0.6 * side ) * ( 1.0 - 0.45 * smoothstep( 0.55, 1.0, bend ) + 0.35 * smoothstep( 0.35, 0.6, bend ) * ( 1.0 - smoothstep( 0.6, 0.85, bend ) ) );
           light = ( sea * ( 0.25 + 2.6 * exp( - k * k * 5.0 ) ) + vec3( 1.0, 0.62, 0.28 ) * 0.4 ) * lamp * ( 0.85 + 0.5 * ray ); float dim = exp( - deep * 2.4 );
-          c = metal * ( night * 0.8 + light ) * ( 0.3 + 0.7 * dim ) + sea * lamp * ( 1.0 - dim ) * ( 0.22 + 0.9 * exp( - k * k * 7.0 ) ); c += ( sea + 0.35 ) * lamp * smoothstep( 0.5, 1.0, vShell.x ) * smoothstep( 0.45, 0.95, film ) * 0.3; }
+          c = metal * ( night * mix( 0.4, 0.8, wet ) + light ) * ( 0.3 + 0.7 * dim ) + sea * lamp * ( 1.0 - dim ) * ( 0.22 + 0.9 * exp( - k * k * 7.0 ) ); c += ( sea + 0.35 ) * lamp * smoothstep( 0.5, 1.0, vShell.x ) * smoothstep( 0.45, 0.95, film ) * 0.3; }
         else {
           // forty lamps in the pool outside; inside those below the shells, and a few coloured ones along the wall
           float lamp = outside ? abs( fract( qa / 6.28319 * 40.0 + 0.5 ) - 0.5 ) * 6.28319 * 9.3 / 40.0 : 9.0, spot = outside ? length( vec2( lamp, qr - 9.3 ) ) : 9.0, wide = outside ? 0.32 + 0.55 * exp( - abs( qr - 8.6 ) * 0.7 ) + 0.5 * exp( - ( qr - ${f(B.inner)} ) * 1.6 ) : 0.3 + 0.6 * exp( - ( ${f(B.inner - 0.2)} - qr ) * 1.1 );
