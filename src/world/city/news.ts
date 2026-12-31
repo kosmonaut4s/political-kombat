@@ -23,6 +23,7 @@ export const NEWS: readonly News[] = [
       'Figurenwahl wie im Kino: Jede Figur hat eine eigene Bühne mit Lichtwand, Scheinwerfern, spiegelndem Boden und ihren Markenzeichen, vom Windrad bis zum langen Tisch. Wer noch keinen Gegner hat, sieht dessen Platz schon leuchten.',
       'Neu auf neun Plätzen: Alle siebeneinhalb Minuten bricht irgendwo ein goldenes Sparschwein aus. Fangt es zusammen, mit jedem Treffer wird es voller. Ist es voll, platzt es vor Glück, und wer geholfen hat, bekommt 40 Credits. Sonst springt es ins Haushaltsloch.',
       'Schwebewagen neu gebaut: Glaskuppel, eigener Innenraum mit Steuerhorn und Anzeigen, Flügeltüren und vier drehende Rotoren. Am Steuer sitzt jetzt immer jemand, auch im Verkehr am Himmel. Du steigst durch die Tür ein und aus, und Mitspieler können neben Dir mitfliegen.',
+      'Das Luftschiff hat jetzt eine richtige Gondel: eine Lounge mit Sofas, Tischlampen und Bar, davor die Brücke mit Steuerrad, Hebeln und Anzeigen. Vier Triebwerke mit drehenden Propellern treiben es an, die Hülle ist aus gespanntem Stoff mit Lichtern. Wer es fliegt, sitzt sichtbar am Steuer und kann aus der Kanzel über Berlin schauen.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [
@@ -37,6 +38,7 @@ export const NEWS: readonly News[] = [
       { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
       { id: 'sparschwein', x: -340, z: 79, heading: 1.57, title: 'Goldenes Sparschwein', text: 'Links oben steht, wann und auf welchem Platz es losgeht, die Karte zeigt es golden. Lauf hinein, um es zu treffen. Als Admin sofort: Welt, Sparschwein jetzt loslassen.' },
       { id: 'schwebewagen', x: 700, z: 243, heading: 1.6, title: 'Neuer Schwebewagen', text: 'Warte, bis einer über Dir ist, und drück E. Er landet neben Dir, die Tür klappt hoch. Leertaste steigt, C sinkt. Schau auch einmal von innen. Aussteigen am Boden mit E.' },
+      { id: 'luftschiff', x: -800, z: 380, heading: 1.6, title: 'Neues Luftschiff', text: 'Stell Dich im Tiergarten unter das Luftschiff und drück E, es holt Dich im Lichtstrahl hoch. Leertaste steigt, C sinkt. Schalte auf die eigene Sicht um: Du sitzt auf der Brücke, hinter Dir liegt die Lounge.' },
     ],
   },
   {

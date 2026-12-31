@@ -193,7 +193,8 @@ export function WorldScreen() {
   /** the settings, from which one also leaves the city: nobody is thrown out of it by one key */
   const [menu, setMenu] = useState<boolean | 'site'>(false), openMenu = useCallback(() => { setRead(null); setMenu(true); }, []), closeMenu = useCallback(() => setMenu(false), []), openSite = useCallback(() => { setRead(null); setMenu('site'); }, []);
   useMusic(null, test ? 'plaza' : 'none'); useBack(asks === 'again' ? shut : ready ? openMenu : leave);
-  useEffect(() => { reading.current = !!read; }, [read]);
+  // known as soon as it is seen: the next key may come before an effect would run
+  useLayoutEffect(() => { reading.current = !!read; }, [read]);
   useEffect(() => { if (!note) return; const n = window.setTimeout(() => setNote(null), Math.max(5000, note.length * 65)); return () => clearTimeout(n); }, [note]);
   /** The plain area has no films. One that could not be shown has not been `seen` and comes again. */
   const play = useCallback((scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string, /** has a version for whoever wants calm pictures */ calm = false) => {
@@ -467,7 +468,7 @@ export function WorldScreen() {
     if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
     choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
-  useEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut || riding; }, [open, duel, film, asks, talk, rate, menu, office, person, cut, riding]);
+  useLayoutEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut || riding; }, [open, duel, film, asks, talk, rate, menu, office, person, cut, riding]);
   useEffect(() => { street.current = where; }, [where]);
   useEffect(() => { if (atlas) ready?.view.spread?.(atlas.rough.canvas, atlas.area); }, [ready, atlas]);
   // a film or a fight has a camera of its own, and afterwards one is with the player again

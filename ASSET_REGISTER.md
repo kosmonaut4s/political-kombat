@@ -147,6 +147,7 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | `assets/robot/*` (`robot.glb` mit Körper und Rad, nah und fern, `robot.webp` mit den Farben, `robot-n.webp` mit Relief und Schatten) | eigene Arbeit, in Blender gebaut mit `tools/robot/build.py` nach einem Bild des Projektinhabers vom 31.12.2026; nichts geladen | wie das Spiel; Schrift Barlow Condensed: SIL OFL 1.1 | Texturen aus dem Modell gebacken, 2048 × 2048 |
 | `assets/fest/pig.glb` (goldenes Sparschwein, nah und fern, und seine Münze) | eigene Arbeit, in Blender gebaut mit `tools/fest/pig.py`; nichts geladen | wie das Spiel | Gold, Gravur, Nähte und Augen entstehen im Code, es gibt kein Bild dazu |
 | `assets/sky/glider.glb` (Schwebewagen mit Innenraum, Türen, Rotoren und Pilot, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/glider.py`; nichts geladen | wie das Spiel | Lack, Leder, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu |
+| `assets/sky/airship.glb` (Gondel des Luftschiffs mit Lounge, Brücke und Kapitän, dazu ein Triebwerk, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/airship.py`; nichts geladen | wie das Spiel | Stoffe, Holz, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu; die Hülle baut `SkyShip.ts` |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
 
 ## Baustelle (nur Entwicklung)

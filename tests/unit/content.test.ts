@@ -133,7 +133,7 @@ describe('assets', () => {
     // the golden piggy bank (0.19.0), a model without a picture, fetched by whoever is near when it runs
     expect(files.filter(festAsset)).toEqual(['assets/fest/pig.glb']); expect(size(files.filter(festAsset))).toBeLessThan(1.9);
     // the hover car with its inside (0.19.0), a model without a picture, fetched some seconds after the city is there
-    expect(files.filter(skyAsset)).toEqual(['assets/sky/glider.glb']); expect(size(files.filter(skyAsset))).toBeLessThan(1.7);
+    expect(files.filter(skyAsset)).toEqual(['assets/sky/airship.glb', 'assets/sky/glider.glb']); expect(size(files.filter(skyAsset))).toBeLessThan(4.7);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA
     const later = CAST.slice(12).map((p) => `assets/people/${p.id}.glb`);
     expect(size(files.filter((f) => peopleAsset(f) && !later.includes(f)))).toBeLessThan(7);

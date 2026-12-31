@@ -45,8 +45,8 @@ for (const [kind, x, z, name] of [['sky-car', 700, 243, 'wagen'], ['sky-parcel',
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]); await page.waitForTimeout(1500);
     if (process.env.PICS) { await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; return o.y > 100 ? w.jumpTo(-258, 85, 0) : w.jumpTo(o.x - 24, o.z + 2, 0); }); await live(other); } await watch(other); await pic(other, `${name}-4-zuschauer`);
     const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.abs(seen.lent[0].y - here.me.y)).toBeLessThan(3); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
-    // whoever flies a hover car is to be seen in it, by themselves and by others
-    if (kind === 'sky-car') { expect(here.own!.driver).toBe(true); await expect.poll(async () => (await state(other)).lent[0]?.driver, { timeout: 10_000 * SLOW }).toBe(true); }
+    // whoever flies a hover car or the airship is to be seen in it, by themselves and by others
+    if (kind !== 'sky-parcel') { expect(here.own!.driver).toBe(true); await expect.poll(async () => (await state(other)).lent[0]?.driver, { timeout: 10_000 * SLOW }).toBe(true); }
     // out of it up there: the way down is a gentle one, and it is back in the sky
     await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated).toBeNull(); await pic(page, `${name}-5-schwebt`, 900);
     await expect.poll(async () => { const s = await state(page); return s.grounded && s.high < 3; }, { timeout: 30_000 * SLOW }).toBe(true); await expect.poll(async () => (await state(other)).lent.length, { timeout: 10_000 * SLOW }).toBe(0); expect((await state(other)).all).toEqual([]);

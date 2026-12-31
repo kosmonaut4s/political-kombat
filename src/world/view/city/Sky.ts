@@ -37,9 +37,9 @@ export class Sky implements Layer {
 
   constructor(s: Shared) {
     const { d, root } = this, { uniforms } = s, city = skyCity(d, uniforms);
-    this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, s, city.beacons); this.ship = new SkyShip(d, uniforms); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
+    this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, s, city.beacons); this.ship = new SkyShip(d, s); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
     this.beam = beams(d, 1, 1, 1, 0.35); this.beam.mesh.visible = false;
-    this.suburb.add(city.mesh, woods(d)); root.add(this.dome.mesh, this.suburb, this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, this.beam.mesh, ...this.rain.meshes);
+    this.suburb.add(city.mesh, woods(d)); root.add(this.dome.mesh, this.suburb, this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.group, this.beam.mesh, ...this.rain.meshes);
     this.calm = uniforms.uCalm; root.userData.layer = true; s.world.add(root);
     this.off = [this.search.mesh, this.traffic.bodies, ...this.rain.meshes];
   }
@@ -56,7 +56,7 @@ export class Sky implements Layer {
       const t = f.time * (0.07 + i * 0.006) + i * 2.1, lean = 0.5 + 0.3 * Math.sin(t * 1.3), turn = i * 1.7 + Math.sin(t) * 1.3, [x, y, z, , power] = SEARCH[i];
       search.aim(i, [x, y, z], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], power * (1 - calm.value));
     }
-    search.commit(); this.dome.update(f.time); this.rain.update(f); this.traffic.update(f); this.ship.update(f.time, this.taken); this.ray();
+    search.commit(); this.dome.update(f.time); this.rain.update(f); this.traffic.update(f); this.ship.update(f, this.taken); this.ray();
   }
 
   get taken() { return this.traffic.taken; }

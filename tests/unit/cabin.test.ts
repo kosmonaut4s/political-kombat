@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Matrix4, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BAR_TURN, CABINS, GLIDER_ROOM, HULL_ROOMS, frameOf, guestOf, held, hold, lay, postOf } from '@/world/play/cabin';
+import { BAR_TURN, BRIDGE_ROOM, CABINS, GLIDER_ROOM, HULL_ROOMS, frameOf, guestOf, held, hold, lay, postOf } from '@/world/play/cabin';
 import { beside } from '@/world/play/climb';
 import { Bearing } from '@/world/play/drive';
 import { CARS, KERB_RIDES } from '@/world/play/seat';
@@ -21,8 +21,8 @@ describe('where somebody sits', () => {
       expect(h.hands.l.x).toBeGreaterThan(h.hands.r.x); expect(h.feet.l.x).toBeGreaterThan(h.feet.r.x);
     }
   });
-  it('whoever steers a boat, a tram or a hover car is inside of it, and reaches wheel, levers and pedals whatever they do', () => {
-    for (const [kind, room] of [['tram', HULL_ROOMS[0]], ['boat-taxi', HULL_ROOMS[2]], ['boat-police', HULL_ROOMS[3]], ['sky-car', GLIDER_ROOM]] as const) {
+  it('whoever steers a boat, a tram, a hover car or the airship is inside of it, and reaches wheel, levers and pedals whatever they do', () => {
+    for (const [kind, room] of [['tram', HULL_ROOMS[0]], ['boat-taxi', HULL_ROOMS[2]], ['boat-police', HULL_ROOMS[3]], ['sky-car', GLIDER_ROOM], ['sky-ship', BRIDGE_ROOM]] as const) {
       const p = postOf(kind)!, b = new Bearing(kind), h = held(kind)!, [front, back, floor, roof, half] = room; expect(p.roof).toBeLessThan(roof);
       for (const [wheel, gain] of [[0, 0], [1, 2], [-1, -4]]) {
         Object.assign(b, { wheel, gain }); hold(h, kind, b);
@@ -31,15 +31,25 @@ describe('where somebody sits', () => {
       }
     }
   });
+  /** From where to where a piece of a model goes. */
+  const model = (file: string) => {
+    const b = readFileSync(`public/assets/sky/${file}.glb`), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)) as { nodes: { name: string; mesh: number; scale?: number[]; translation?: number[] }[]; meshes: { primitives: { attributes: { POSITION: number } }[] }[]; accessors: { min: number[]; max: number[] }[] };
+    return { has: (name: string) => j.nodes.some((e) => e.name === name), reach: (name: string) => { const o = j.nodes.find((e) => e.name === name)!, { min, max } = j.accessors[j.meshes[o.mesh].primitives[0].attributes.POSITION], at = (v: number[]) => new Vector3(...v.map((c, i) => c * (o.scale?.[i] ?? 1) + (o.translation?.[i] ?? 0))); return [at(min), at(max)]; } };
+  };
   it('the model of the hover car has seat, wheel and doors where the figure is held', () => {
-    const b = readFileSync('public/assets/sky/glider.glb'), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)) as { nodes: { name: string; mesh: number; scale?: number[]; translation?: number[] }[]; meshes: { primitives: { attributes: { POSITION: number } }[] }[]; accessors: { min: number[]; max: number[] }[] };
-    const reach = (name: string) => { const o = j.nodes.find((e) => e.name === name)!, { min, max } = j.accessors[j.meshes[o.mesh].primitives[0].attributes.POSITION], at = (v: number[]) => new Vector3(...v.map((c, i) => c * (o.scale?.[i] ?? 1) + (o.translation?.[i] ?? 0))); return [at(min), at(max)]; };
+    const { has, reach } = model('glider');
     const { hip, wheel, r } = postOf('sky-car')!, [w0, w1] = reach('near_wheel'), [s0, s1] = reach('near_seat'), [d0, d1] = reach('near_doorL'), out = beside('sky-car');
     expect((w0.x + w1.x) / 2).toBeCloseTo(wheel[0], 2); expect(w0.y).toBeLessThan(wheel[1]); expect(w1.y).toBeGreaterThan(wheel[1]); expect((w1.x - w0.x) / 2 - r).toBeLessThan(0.03);
     expect((s0.x + s1.x) / 2).toBeCloseTo(hip[0], 2); expect(s0.y).toBeLessThan(hip[1] - 0.1); expect(s0.z).toBeLessThan(hip[2]); expect(s1.z).toBeGreaterThan(hip[2] + 0.2);
     // whoever gets in stands outside of all of it, beside the door
     expect(out[0]).toBeGreaterThan(reach('near_body')[1].x); expect(out[1]).toBeGreaterThan(d0.z); expect(out[1]).toBeLessThan(d1.z);
-    for (const k of ['near_glass', 'near_paneL', 'near_paneR', 'near_doorR', 'near_pilot', 'near_sign', 'far_body', 'far_doorL', 'far_doorR', 'far_glass', 'far_paneL', 'far_paneR', 'far_sign']) expect(j.nodes.some((e) => e.name === k), k).toBe(true);
+    for (const k of ['near_glass', 'near_paneL', 'near_paneR', 'near_doorR', 'near_pilot', 'near_sign', 'far_body', 'far_doorL', 'far_doorR', 'far_glass', 'far_paneL', 'far_paneR', 'far_sign']) expect(has(k), k).toBe(true);
+  });
+  it('the bridge of the airship has seat and wheel where the figure is held, and its cabin reaches into the hull', () => {
+    const { has, reach } = model('airship'), { hip, wheel, r } = postOf('sky-ship')!, [w0, w1] = reach('near_wheel'), [s0, s1] = reach('near_seat'), [b0, b1] = reach('near_body');
+    expect((w0.x + w1.x) / 2).toBeCloseTo(wheel[0], 2); expect((w0.y + w1.y) / 2).toBeCloseTo(wheel[1], 1); expect((w1.x - w0.x) / 2).toBeGreaterThan(r); expect((w1.x - w0.x) / 2 - r).toBeLessThan(0.1);
+    expect((s0.x + s1.x) / 2).toBeCloseTo(hip[0], 2); expect(s0.z).toBeLessThan(hip[2]); expect(s1.z).toBeGreaterThan(hip[2] + 0.2); expect(b0.y).toBeGreaterThan(-0.6); expect(b1.y).toBeGreaterThan(5.2);
+    for (const k of ['near_room', 'near_glass', 'near_pilot', 'near_pod', 'near_prop', 'far_body', 'far_glass', 'far_pod', 'far_prop']) expect(has(k), k).toBe(true);
   });
   it('hands stay on the wheel and on the bars while they turn, the right foot goes to the brake', () => {
     for (const kind of [...CARS, 'sky-car', ...KERB_RIDES] as const) {

@@ -132,8 +132,8 @@ def show(folder, pictures, lights=LIGHTS, aim=(0, 1.2, 0)):
         cam.location = V(at); cam.rotation_euler = (V(to) - V(at)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = str(folder / f'{name}.png'); bpy.ops.render.render(write_still=True)
 
 
-def write(path, objects, unit=16000):
-    """One glb with whole numbers in it: `unit` of them are a metre, so nothing may be further than 32767 / unit from its joint."""
+def write(path, objects, unit=16000, grain=8192):
+    """One glb with whole numbers in it: `unit` of them are a metre, so nothing may be further than 32767 / unit from its joint; `grain` of them are 1 in the picture coordinates."""
     data, views, accessors, meshes, nodes = bytearray(), [], [], [], []
     def put(a, size, target, **more):
         """One view and one accessor; every corner begins at a whole number of four bytes."""
@@ -144,8 +144,8 @@ def write(path, objects, unit=16000):
         me = o.data; me.calc_loop_triangles(); tri = np.array([t.loops[:] for t in me.loop_triangles]).ravel(); vert = np.array([l.vertex_index for l in me.loops])
         get = lambda src, key, k: (lambda a: (src.foreach_get(key, a), a.reshape(-1, k))[1])(np.zeros(len(src) * k, 'f'))
         turned = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
-        co, no, uv, part = turned(get(me.vertices, 'co', 3))[vert] * unit, turned(get(me.corner_normals, 'vector', 3)) * 127, get(me.uv_layers['uv'].uv, 'vector', 2) * 8192, get(me.attributes['_part'].data, 'vector', 2)[vert] * (1, 255)
-        rows = np.concatenate([co, no, uv, part], 1).round().astype('i4'); kept, back = np.unique(rows[tri], axis=0, return_inverse=True); n = len(kept); assert n < 65536 and abs(kept[:, :3]).max() < 32768 and abs(kept[:, 6:8]).max() < 32768; z = np.zeros((n, 1), 'i4')
+        co, no, uv, part = turned(get(me.vertices, 'co', 3))[vert] * unit, turned(get(me.corner_normals, 'vector', 3)) * 127, get(me.uv_layers['uv'].uv, 'vector', 2) * grain, get(me.attributes['_part'].data, 'vector', 2)[vert] * (1, 255)
+        rows = np.concatenate([co, no, uv, part], 1).round().astype('i4'); kept, back = np.unique(rows[tri], axis=0, return_inverse=True); n = len(kept); assert n < 65536 and abs(kept[:, :3]).max() < 32768 and abs(kept[:, 6:8]).max() < 32768, (o.name, n, abs(kept[:, :3]).max(), abs(kept[:, 6:8]).max()); z = np.zeros((n, 1), 'i4')
         a = dict(POSITION=put(np.concatenate([kept[:, :3], z], 1).astype('<i2'), 'VEC3', 34962, min=kept[:, :3].min(0).tolist(), max=kept[:, :3].max(0).tolist()), NORMAL=put(np.concatenate([kept[:, 3:6], z], 1).astype('i1'), 'VEC3', 34962, normalized=True),
                  TEXCOORD_0=put(kept[:, 6:8].astype('<i2'), 'VEC2', 34962), _PART=put(np.concatenate([kept[:, 8:10], z, z], 1).astype('u1'), 'VEC4', 34962))
         meshes.append(dict(name=o.name, primitives=[dict(attributes=a, indices=put(back.ravel().astype('<u2')[:, None], 'SCALAR', 34963))])); j = JOINTS.get(o.name.split('_')[-1], (0, 0, 0)); nodes.append(dict(name=o.name, mesh=len(meshes) - 1, translation=list(j), scale=[1 / unit] * 3))

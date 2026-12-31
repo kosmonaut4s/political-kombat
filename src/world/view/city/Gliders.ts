@@ -1,14 +1,13 @@
-import { BufferGeometry, Float32BufferAttribute, Group, type Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type BufferGeometry, Group, type Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Disposer } from '@/game/arenas/kit';
 import { markActor } from '@/game/rendering/PlanarReflection';
 import type { QualityProfile } from '@/game/rendering/quality';
-import { assetUrl } from '@/services/assetUrl';
 import { frameOf, type Held, wheelTurn } from '../../play/cabin';
 import { OPENS } from '../../play/climb';
 import { Board } from './Cabins';
 import { gliderLook, ROW } from './GlidersLook';
+import { pieces } from './Pieces';
 import type { Shared } from './shared';
 import { Copies } from './SkyDrones';
 
@@ -27,14 +26,6 @@ const DIAL = [0, -0.025, 0.216, 0.33, 0.1, 20] as const;
 export interface Crew { held?: Held | null; /** how far the door on the right is open */ gate?: number; speed?: number; /** metres over the ground */ above?: number; /** the player looks out of it */ within?: boolean }
 export interface Glide { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }
 
-let file: Promise<Map<string, BufferGeometry>> | undefined;
-/** Only read once. The places are whole numbers in the file; here they are metres from the middle of the car. */
-const read = () => (file ??= new GLTFLoader().loadAsync(assetUrl('assets/sky/glider.glb')).then(({ scene }) => {
-  const all = new Map<string, BufferGeometry>(); scene.updateMatrixWorld();
-  scene.traverse((o) => { if (!(o as Mesh).isMesh) return; const { geometry: g } = o as Mesh, p = g.attributes.position, at = new Float32Array(p.count * 3), v = new Vector3(); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(at, i * 3); g.setAttribute('position', new Float32BufferAttribute(at, 3)); all.set(o.name, g); });
-  return all;
-}).catch((e: unknown) => { file = undefined; throw e; }));
-
 /** The hover cars that are close enough for their model: with doors, seats and whoever flies them, or, further away, in one piece. */
 export class Gliders {
   readonly group = new Group();
@@ -46,8 +37,8 @@ export class Gliders {
   /** Called when the city is there: first come the streets. */
   load() {
     if (this.asked) return; this.asked = true;
-    read().then((all) => {
-      if (this.gone) return; const { d, s } = this, solid = gliderLook(d, s, false), clear = gliderLook(d, s, true), of = (name: string) => { const g = all.get(name); if (!g) throw new Error(`Modell fehlt: ${name}`); return g; }; this.looks = [solid, clear];
+    pieces('assets/sky/glider.glb').then((of) => {
+      if (this.gone) return; const { d, s } = this, solid = gliderLook(d, s, false), clear = gliderLook(d, s, true); this.looks = [solid, clear];
       const put = (k: Piece | 'plain' | 'tag', g: BufferGeometry, look: typeof solid, room: number) => { const copies = new Copies(d, g.clone(), look, ROW, room); if (look === clear) copies.mesh.renderOrder = 3; this.rows.set(k, { copies, n: 0 }); this.group.add(copies.mesh); };
       for (const k of SOLID) put(k, of(`near_${k}`), solid, 8); for (const k of CLEAR) put(k, of(`near_${k}`), clear, 8);
       put('plain', mergeGeometries(PLAIN.map((k) => of(`far_${k}`))), solid, 24); put('tag', of('far_sign'), solid, 24);
