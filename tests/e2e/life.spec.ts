@@ -12,7 +12,7 @@ const berlin = async (page: Page) => { await page.goto('./?debug#/berlin'); awai
 
 const chip = (page: Page, n: number, of = 14) => expect(page.getByTestId('life-chip')).toContainText(`${n}/${of}`);
 /** Walks up to something that is broken and repairs it. */
-const mend = async (page: Page, x: number, z: number, act: string) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: 20_000 * SLOW }); /* whoever walks there is known to the server by then */ await page.waitForTimeout(1000); await page.keyboard.press('KeyE'); };
+const mend = async (page: Page, x: number, z: number, act: string, patience = 20_000 * SLOW) => { await put(page, x, z + 1, 0); await expect(page.getByTestId('world-use')).toContainText(act, { timeout: patience }); /* whoever walks there is known to the server by then */ await page.waitForTimeout(1000); await page.keyboard.press('KeyE'); };
 
 test('Alexanderplatz: what somebody repairs is light for them from then on, without a film, and counts for everybody', async ({ page }) => {
   test.slow();
@@ -40,7 +40,7 @@ test('Alexanderplatz: what somebody repairs is light for them from then on, with
 test('Alexanderplatz: one player alone brings it all back, in a chain, and is paid for it once', async ({ page }) => {
   test.slow();
   const anna = await server.join('Anna'), errors = await server.lead(page, anna), had = await anna.credits(); await berlin(page);
-  const way = [[2318, -228, 'Sicherung wechseln'], [2286, -262, 'Rollladen ölen'], [2338, -252, 'Plakat kleben'], [2340, -306, 'Ampel neu starten'], [2402, -284, 'Wassersack füllen'], [2412, -258, 'Lautsprecher verkabeln'], [2396, -238, 'Kabel flicken'], [2371, -249, 'Ventil aufdrehen'], [2362, -224, 'Fahrplan erneuern'], [2388, -206, 'Stühle aufstellen'], [2434, -214, 'Fassade putzen'], [2378, -166, 'Beet gießen'], [2362, -160, 'Sperrmüll melden'], [2348, -183, 'Uhrwerk aufziehen']] as const;
+  const way = [[2318, -228, 'Sicherung wechseln'], [2286, -262, 'Rollladen ölen'], [2338, -252, 'Plakat kleben'], [2340, -306, 'Ampel neu starten'], [2402, -284, 'Wassersack füllen'], [2412, -258, 'Lautsprecher verkabeln'], [2396, -238, 'Kabel flicken'], [2371, -244.2, 'Ventil aufdrehen'], [2362, -224, 'Fahrplan erneuern'], [2388, -206, 'Stühle aufstellen'], [2434, -214, 'Fassade putzen'], [2378, -166, 'Beet gießen'], [2362, -160, 'Sperrmüll melden'], [2348, -183, 'Uhrwerk aufziehen']] as const;
   for (const [i, [x, z, act]] of way.entries()) {
     await mend(page, x, z, act); await chip(page, i + 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-chain', String(i + 1));
     await expect.poll(async () => ((await anna.get('/life')).districts as { own: string[] }[])[0].own.length, { timeout: 20_000 }).toBe(i + 1);
@@ -49,9 +49,8 @@ test('Alexanderplatz: one player alone brings it all back, in a chain, and is pa
   expect(await levels(page)).toMatchObject({ strom: 1, haus: 1, natur: 1, leute: 1, bahn: 1, platz: 1, klang: 1 });
   await expect(page.getByTestId('unlocks').filter({ hasText: 'Alexanderplatz leuchtet wieder' })).toBeVisible({ timeout: 60_000 * SLOW }); await expect.poll(() => anna.credits(), { timeout: 60_000 * SLOW }).toBe(had + 100);
   // and on it goes, for light and for nothing else: what is lit stays so, and it costs and pays nothing
-  // the pause before that runs in the time of the game, which loses some of it when every picture takes long
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __world: { extras: { wait?: number; nearest?: unknown }[] } }).__world.extras.find((e) => e.nearest && e.wait !== undefined)?.wait), { timeout: 60_000 * SLOW }).toBe(0);
-  await mend(page, BOX.x, BOX.z, 'Licht verstärken'); await chip(page, 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '2'); await mend(page, 2362, -224, 'Licht verstärken'); await chip(page, 2);
+  // after the finale nothing is to be done for 12 seconds of the game: that is 120 pictures, and the processor alone needs almost one second for each of them
+  await mend(page, BOX.x, BOX.z, 'Licht verstärken', 80_000 * SLOW); await chip(page, 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '2'); await mend(page, 2362, -224, 'Licht verstärken'); await chip(page, 2);
   expect(await levels(page)).toMatchObject({ strom: 1, bahn: 1, klang: 1 }); await expect(page.getByTestId('world-use')).toHaveCount(0); expect(await anna.credits()).toBe(had + 100);
   await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-count')).toHaveText('14/14'); await expect(page.getByTestId('life-round')).toContainText('2/14');
   expect(errors).toEqual([]);

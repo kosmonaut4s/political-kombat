@@ -19,7 +19,7 @@ export const STAGES = [0, 15, 50, 90];
 export const DISTRICTS = {
   alexanderplatz: { x: 2348, z: -190, r: 235, spots: {
     kasten: ['strom', 2318, -228], laterne: ['strom', 2396, -238], laden: ['haus', 2286, -262], fassade: ['haus', 2434, -214], beet: ['natur', 2378, -166], baum: ['natur', 2402, -284],
-    buehne: ['leute', 2338, -252], cafe: ['leute', 2388, -206], schild: ['bahn', 2362, -224], ampel: ['bahn', 2340, -306], brunnen: ['platz', 2371, -249], muell: ['platz', 2362, -160], uhrwerk: ['klang', 2348, -183], lautsprecher: ['klang', 2412, -258],
+    buehne: ['leute', 2338, -252], cafe: ['leute', 2388, -206], schild: ['bahn', 2362, -224], ampel: ['bahn', 2340, -306], brunnen: ['platz', 2371, -244.2], muell: ['platz', 2362, -160], uhrwerk: ['klang', 2348, -183], lautsprecher: ['klang', 2412, -258],
   } },
 };
 const TOP = 5;
