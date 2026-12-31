@@ -11,7 +11,7 @@ import { HEAD, ROUND } from './PropsNear';
 import { AROUND_GLSL, GLOW_GLSL, type Shared, uStill } from './shared';
 
 /** What a part of a thing does when it is dark: nothing, or one of these. The fragment shader below has the same numbers. */
-export const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20, wheel: 21 } as const;
+export const GLOWS = { none: 0, glass: 1, led: 2, red: 3, amber: 4, green: 5, poster: 6, cyan: 7, white: 8, stop: 9, walk: 10, blink: 11, magenta: 12, deep: 13, holo: 14, fungus: 15, board: 16, front: 17, warn: 18, lime: 19, grate: 20, wheel: 21, dial: 22 } as const;
 type Rgb = readonly [number, number, number];
 export const DARK: Rgb = [0.012, 0.013, 0.017];
 const IRON: Rgb = [0.035, 0.05, 0.052], STEEL: Rgb = [0.12, 0.13, 0.15], WOOD: Rgb = [0.13, 0.065, 0.035], STONE: Rgb = [0.11, 0.11, 0.125], YELLOW: Rgb = [0.45, 0.24, 0.01];
@@ -260,6 +260,9 @@ export function makeSolid(d: Disposer, s: Shared): { solid: MeshStandardMaterial
         // the bottom of a shaft below a grate: the light is strongest in the middle and breathes
         else if ( k == 20.0 ) { float r = length( vFace - 0.5 ) * 2.0; light = vec3( 1.25, 0.36, 0.045 ) * ( 0.06 + 0.94 * exp( - r * r * 3.2 ) ) * ( 0.6 + 0.22 * sin( uTime * 1.3 + vOwn.w * 40.0 ) + 0.1 * sin( uTime * 3.7 + vOwn.w * 17.0 ) ); }
         // the rim of a wheel: arcs of light that roll with it
+        // the instruments of what is ridden: ten bars for its speed, which comes as 2 to 3, and a line that says that it is on
+        else if ( k == 22.0 ) { vec3 own = vHue < 1.5 ? vec3( 0.05, 1.3, 1.7 ) : vec3( 1.7, 0.12, 0.8 ); float on = step( 1.5, vOwn.w ), b = vFace.x * 10.0, f = abs( fract( b ) - 0.5 ), full = step( floor( b ) + 0.5, ( vOwn.w - 2.0 ) * 10.0 ) * on, tall = 0.3 + 0.045 * floor( b );
+          light = own * ( 0.05 + ( 1.0 - step( 0.36, f ) ) * step( 0.2, vFace.y ) * step( vFace.y, 0.2 + tall ) * ( 0.14 + 1.3 * full ) + on * step( vFace.y, 0.1 ) * step( 0.04, vFace.y ) * 0.8 ); if ( full > 0.5 && b > 8.0 ) light = light.zyx * vec3( 1.6, 0.5, 0.3 ); }
         else if ( k == 21.0 ) { float a = fract( vFace.x * 5.0 - vOwn.x * 0.7958 ); light = ( vHue < 1.5 ? vec3( 0.03, 0.9, 1.25 ) : vec3( 1.25, 0.05, 0.56 ) ) * ( 0.3 + 1.5 * smoothstep( 0.0, 0.12, a ) * ( 1.0 - smoothstep( 0.55, 0.7, a ) ) ) * ( 1.0 - calm ); }
         totalEmissiveRadiance += light * ( vHue > 0.5 ? 1.0 : woken( lifeAt( vRoot ).r, luckAt( vRoot ) ) );
       }`);

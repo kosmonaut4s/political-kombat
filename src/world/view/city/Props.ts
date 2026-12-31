@@ -5,7 +5,7 @@ import type { Chunk, Solid } from '../../core/chunk';
 import { chainsOf } from './PropsChains';
 import { furniture, leftovers, makeSolid } from './PropsFurniture';
 import { halosOf, type Lights, makeLights, PLAIN } from './PropsLights';
-import type { Bearing } from '../../play/drive';
+import { type Bearing, DRIVES } from '../../play/drive';
 import { isShut, KERB_RIDES, type KerbRide, type Lent, type Moved, type Moving, type Place, type Ride } from '../../play/seat';
 import { ball, copies, EACH, type Kind, lookOf, Near, nearestOf, STEP, TAKEN, type Things, thingsOf } from './PropsNear';
 import { type Kerb, kerbside } from './CarsModel';
@@ -16,6 +16,9 @@ import type { Frame, Layer, Shared } from './shared';
 
 const RIDDEN = KERB_RIDES, homeOf = (kind: Ride, x: number, z: number) => `${kind} ${Math.round(x * 100)} ${Math.round(z * 100)}`;
 interface Led { mesh: Mesh; at: Float32Array; send(): void; kind: KerbRide }
+
+/** What the instruments of something ridden show, see the shader: 2 when it stands, 3 at its very fastest. */
+const gauge = (b: Bearing) => 2 + Math.min(1, Math.abs(b.speed) / DRIVES[b.kind].turbo);
 
 const WIRE = new LineBasicMaterial({ color: 0x0b0c12 });
 
@@ -138,10 +141,10 @@ export class Props implements Layer {
   /** One more of them, for somebody else who rides through the city; null until its shape is there. */
   lend(kind: KerbRide): Lent | null {
     const r = this.made(kind, new Float32Array([0, TAKEN, 0, 0, 1, 1, 0, 0.5])); if (!r) return null;
-    return { kind, lead: (x, y, z, turn, lean, b) => { r.at.set([x, y, z, turn, b.spin, 1 + b.wheel]); r.send(); lean(r.mesh); }, end: () => r.mesh.removeFromParent() };
+    return { kind, lead: (x, y, z, turn, lean, b) => { r.at.set([x, y, z, turn, b.spin, 1 + b.wheel]); r.at[7] = gauge(b); r.send(); lean(r.mesh); }, end: () => r.mesh.removeFromParent() };
   }
   /** Where it is now; it leans with whoever sits on it. */
-  lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn, b.spin, 1 + b.wheel]); r.send(); lean(r.mesh); } }
+  lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing) { const r = this.ridden; if (r) { r.at.set([x, y, z, turn, b.spin, 1 + b.wheel]); r.at[7] = gauge(b); r.send(); lean(r.mesh); } }
   /** Leaves it there, or has it back where it was. */
   leave(stay: boolean) {
     const { ridden: r, taken } = this, m = taken === null ? undefined : this.away.get(taken); if (!r) return;

@@ -95,7 +95,8 @@ export class Walker {
   private sit(p: Placed, h: Held, frame: Matrix4) {
     const { post, hip, hands, feet, sat } = h;
     const { lift, own, view: { body, height } } = this, { rest } = body.rig.joints, low = rest.get('pelvis')!.y, neck = rest.get('neck_01')!.y - low, head = height + HAIR - low - neck;
-    let back = post.back, k = 1; own.hip.copy(hip);
+    // through their own eyes somebody on two wheels sits up: the bars and their hands are in the picture then, and their neck is not
+    const upright = !!p.within && post.roof === Infinity && !h.climb; let back = (upright ? 4 : post.back), k = 1; own.hip.copy(hip);
     if (post.roof < Infinity) {
       const room = post.roof - hip.y, least = Math.acos(MathUtils.clamp((room + SINKS / 2 - head) / neck, 0, 1)) * MathUtils.RAD2DEG; back = Math.min(LIES, Math.max(back, least));
       const high = neck * Math.cos(back * MathUtils.DEG2RAD) + head; own.hip.y -= MathUtils.clamp(high - room, 0, SINKS); k = Math.min(1, (room + SINKS) / high);
@@ -105,9 +106,11 @@ export class Walker {
     const wide = Math.abs(rest.get('thigh_l')!.x) * k, drop = (rest.get('pelvis')!.y - rest.get('thigh_l')!.y) * k, reach = (dx: number, dy: number, dz: number, l: number) => dz - Math.sqrt(Math.max(0, l * l - dx * dx - dy * dy));
     let ahead = 0; for (const [q, s, add] of [[post.rest, 1, 0], [post.gas, -1, closed && !post.guest ? 0.13 : 0]] as const) ahead = Math.max(ahead, reach(q[0] + add - own.hip.x - s * wide, own.hip.y - drop - q[1], q[2] + (closed ? 0.035 : 0) - own.hip.z, leg));
     if (closed) own.hip.z += Math.min(0.3, ahead); else for (let i = 0; i < 4; i++) for (const [q, s] of [[post.rest, 1], [post.gas, -1]] as const) { TO.set(own.hip.x + s * wide - q[0], own.hip.y - drop - q[1], own.hip.z - q[2]); const over = TO.length() - leg; if (over > 0) own.hip.addScaledVector(TO, -over / TO.length()); }
-    const lean = back * MathUtils.DEG2RAD, up = (rest.get('upperarm_l')!.y - low) * k, side = Math.max(0.03, Math.abs(post.r - rest.get('upperarm_l')!.x * k)), short = reach(side + 0.05, own.hip.y + up * Math.cos(lean) - post.wheel[1] + (closed ? 0.13 : 0), post.wheel[2] + (closed ? 0.03 : post.r * 0.4) - own.hip.z + up * Math.sin(lean), arm);
+    const up = (rest.get('upperarm_l')!.y - low) * k, side = Math.max(0.03, Math.abs(post.r - rest.get('upperarm_l')!.x * k)), lacks = (lean: number) => reach(side + 0.05, own.hip.y + up * Math.cos(lean) - post.wheel[1] + (closed ? 0.13 : 0), post.wheel[2] + (closed ? 0.03 : post.r * 0.4) - own.hip.z + up * Math.sin(lean), arm);
+    // no further up than the arms reach
+    while (upright && back > post.back - 15 && lacks(back * MathUtils.DEG2RAD) > 0) back -= 1; const short = lacks(back * MathUtils.DEG2RAD);
     if (closed) sat.pull = post.guest ? 0 : MathUtils.clamp(short, 0, 0.36); else own.hip.z += MathUtils.clamp(short, 0, 0.2);
-    own.back = post.roof < Infinity ? back : undefined; sat.hip.copy(own.hip); sat.back = back;
+    own.back = post.roof < Infinity || upright ? back : undefined; sat.hip.copy(own.hip); sat.back = back;
     for (const s of ['l', 'r'] as const) { own.hands[s].copy(hands[s]); own.feet[s].copy(feet[s]); } TURN.identity();
     own.sure = 1; if (h.climb && !closed) own.sure = Math.min(1, (1 - h.climb.k) * 2.5);
     if (h.climb) own.back = climbing(h.kind, post, h.climb, own, back, low * k, rest.get('foot_l')!.y * k, TURN);
@@ -146,9 +149,9 @@ export class Walker {
     v.body.rig.joints.bones.get('head')?.scale.setScalar(held && p.within ? 0.001 : 1);
     this.tip(dt, p, faces);
     if (held) {
-      // the camera is where the head really is. On two wheels a little behind it, so that the bars are still in the picture
+      // the camera is where the head really is. On two wheels a little further back: the hands are in the picture then, and the neck is not yet. Whoever stands on a scooter would see their own chest from there
       const open = held.post.roof === Infinity, eye = v.body.joint('head', AHEAD).applyMatrix4(M.compose(SPOT.set(p.x, ALOFT, p.z), Q.setFromAxisAngle(UP, p.heading), ONE).invert()).sub(this.own.hip).multiplyScalar(this.shrunk).applyQuaternion(this.turned).add(this.own.hip);
-      eye.y += open ? 0.15 : 0.08; eye.z += open ? -0.1 : 0.09; if (fresh) held.sat.eye.copy(eye); else held.sat.eye.lerp(eye, 1 - Math.exp(-dt * 12));
+      const stands = held.kind === 'scooter'; eye.y += stands ? 0.04 : open ? 0 : 0.08; eye.z += stands ? 0.05 : open ? -0.04 : 0.09; if (fresh) held.sat.eye.copy(eye); else held.sat.eye.lerp(eye, 1 - Math.exp(-dt * 12));
     }
     if (held && frame) this.sit(p, held, frame); else lift.position.y += p.y - high;
   }
