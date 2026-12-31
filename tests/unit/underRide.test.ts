@@ -54,6 +54,11 @@ it('shows somebody else in their car where they stand in it, although they are h
   }
   expect(worst).toBeLessThan(0.05); expect(stood).toBeLessThan(0.05); expect(walked).toBeLessThan(0.8);
 });
+it('keeps somebody in place whose device is half a second late', () => {
+  const line = 'U6', start = arrives(line, 'friedrichstrasse', 0, 0) + 12, k = Array.from({ length: 12 }, (_, i) => i).find((n) => trainAt(line, n, start).at === 'friedrichstrasse')!, f = new Fellow(); let worst = 0;
+  for (let i = 0; i < 60 * 20; i++) { const day = start + i / 60, old = trainAt(line, k, day - 0.8).cars[1], [x, z] = fromCar(old, 0, 2), at = { x, y: old.y + PLATFORM.high, z, heading: old.yaw, speed: 0 }; f.put(at, 0.3, day, DT); worst = Math.max(worst, Math.abs(toCar(trainAt(line, k, day).cars[1], at.x, at.z)[1] - 2)); }
+  expect(worst).toBeLessThan(0.6);
+});
 it('is heard: brakes, doors, the warning before they shut, and nothing twice', () => {
   const node = (): unknown => new Proxy({}, { get: (_, key) => (key === 'connect' ? node : key === 'then' ? undefined : key === 'currentTime' ? 0 : ['gain', 'pan', 'playbackRate'].includes(String(key)) ? { value: 0, setTargetAtTime() {} } : () => node()), set: () => true });
   const desk = { ctx: node(), out: {}, city: async () => [{ buffer: {}, from: 0, seconds: 1 }], sfx: () => [] } as unknown as Desk, s = new UnderSound(() => desk), heard: string[] = []; s.shot = (id) => { heard.push(id); };

@@ -76,7 +76,8 @@ export class Fellow {
     if (Math.abs(day - this.last) > 1) this.a = null; this.last = day; let { a } = this;
     // nobody knows exactly how late it is: at full speed that is a metre or two along the train
     const inside = (c: Car, more: number) => { const [l, m] = toCar(c, at.x, at.z), h = at.y - c.y - PLATFORM.high; return Math.abs(l) < CAR.inner + 0.1 && Math.abs(m) < CAR.long + more && h > -0.3 && h < CAR.room; };
-    let then = a && trainAt(a.line, a.k, day - late); if (a && then && !inside(then.cars[a.car], then.v / 8)) a = then = null;
+    let then = a && trainAt(a.line, a.k, day - late); // the doors are shut while it goes, so whoever was in it still is, even when a slow device or line tells it much later
+    if (a && then && !inside(then.cars[a.car], then.v)) a = then = null;
     if (!then) { then = trainsNear(day - late, at.x, at.y, at.z, 12).find((t) => t.cars.some((c) => inside(c, t.v / 8))) ?? null; if (then) { const { cars } = then, far = cars.map((c) => Math.abs(toCar(c, at.x, at.z)[1])), car = far.indexOf(Math.min(...far)), [left, ahead] = toCar(cars[car], at.x, at.z); a = { line: then.line, k: then.k, car, left, ahead }; } }
     this.a = a; if (!a || !then) return;
     const old = then.cars[a.car], now = trainAt(a.line, a.k, day).cars[a.car], [l, m] = toCar(old, at.x, at.z);
