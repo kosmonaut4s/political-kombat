@@ -6,13 +6,14 @@ import type { Ground } from '../core/Ground';
 import { CAST } from '../people/cast';
 import { DRIVES } from '../play/drive';
 import { type Cab, isCar, isHull, isSky, type KerbRide, type Ride, type SkyRide } from '../play/seat';
+import { drift, type Mood, moodAt } from './quarters';
 import { heard, RoofMusic } from './roofMusic';
 import { type Body, near, Surroundings } from './Surroundings';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
 const MOST = 14, LEAN = 9, SPARE = 5;
 /** Layers that a weak device does without. */
-const FINE: ReadonlySet<Bed> = new Set(['draught', 'vent', 'roof', 'tyres', 'crickets']);
+const FINE: ReadonlySet<Bed> = new Set(['draught', 'vent', 'roof', 'tyres', 'crickets', 'grid']);
 /** Seconds: from one look around to the next, until it fades when nobody calls any more, how quickly it comes and goes, and how long a loop lasts that nobody asks for. */
 const LOOK = 0.1, HOLD = 0.4, RISE = 0.5, FALL = 0.12, LAST = 3;
 /** Quieter than this is not worth a voice. */
@@ -23,14 +24,16 @@ const SOUND = 340, LATEST = 1.2, LARGE = 50, STRIDE = 0.74;
 const PASSES = 20, SWING = 0.6;
 /** Seconds a flight over the city takes. */
 const FLIGHT = 18;
+/** Seconds in which one quarter turns into the next. */
+const DRIFT = 2.5;
 /** Heard from all sides. The others come from where they are. */
-const AROUND: readonly CityId[] = ['wind', 'draught', 'rain', 'leaves', 'roof', 'traffic', 'crowd', 'crickets'];
+const AROUND: readonly CityId[] = ['wind', 'draught', 'rain', 'leaves', 'roof', 'traffic', 'crowd', 'crickets', 'factory', 'throng', 'grid'];
 /** What comes again and again, with the seconds in between: at least and at most. */
-const GAPS = { car: [2.2, 5.5], siren: [100, 260], tram: [50, 120], station: [30, 65], rotor: [70, 160], pigeons: [14, 40], shout: [4, 9], sbahn: [45, 120], clock: [45, 90], flyer: [7, 20], say: [1.4, 4], beep: [5, 14] } as const;
+const GAPS = { car: [2.2, 5.5], siren: [100, 260], tram: [50, 120], station: [30, 65], rotor: [70, 160], pigeons: [14, 40], shout: [4, 9], sbahn: [45, 120], clock: [45, 90], flyer: [7, 20], say: [1.4, 4], beep: [5, 14], advert: [9, 24], clank: [14, 40] } as const;
 type Rare = keyof typeof GAPS;
-/** A loop that plays; a wall of lamps hums like neon, an octave lower, and in a fight there is a crowd of its own. */
-type Bed = CityId | 'screen' | 'fans';
-const OF: Partial<Record<Bed, CityId>> = { screen: 'neon', fans: 'crowd' };
+/** A loop that plays; in a fight there is a crowd of its own. */
+type Bed = CityId | 'fans';
+const OF: Partial<Record<Bed, CityId>> = { fans: 'crowd' };
 
 /** Something that drives or floats on rails or water. */
 export interface Vehicle { readonly kind: 'tram' | 'watertaxi' | 'policeboat'; readonly x: number; readonly y: number; readonly z: number; /** metres a second */ readonly speed: number }
@@ -95,7 +98,7 @@ export class CitySound {
   /** what has been asked for; the lists are empty while it is on its way */
   private readonly cuts = new Map<CityId, Cut[]>();
   /** seconds until it is heard again */
-  private readonly wait: Record<Rare, number> = { car: 1.5, siren: 20, tram: 9, station: 3, rotor: 40, pigeons: 6, shout: 1, sbahn: 12, clock: 5, flyer: 4, say: 1, beep: 3 };
+  private readonly wait: Record<Rare, number> = { car: 1.5, siren: 20, tram: 9, station: 3, rotor: 40, pigeons: 6, shout: 1, sbahn: 12, clock: 5, flyer: 4, say: 1, beep: 3, advert: 4, clank: 9 };
   /** a weak device: fewer layers and voices */
   lean = false;
   private readonly wants: Want[] = [];
@@ -110,6 +113,8 @@ export class CitySound {
   private passed = 0; private flight = FLIGHT; private course = 1;
   /** 0 where nothing but wind and rain is to be heard */
   private busy = 1; private hushed = false; private gone = false;
+  /** the quarter, as it is here and as it is heard */
+  private readonly mood = moodAt(0, 0, {} as Mood); private readonly goal = {} as Mood; private fresh = true;
   private sin = 0; private cos = 0; private x = 0; private z = 0;
   private walker: Body | null = null; private wx = 0; private wz = 0; private pace = 0;
   /** where the cars were at the last look, as seen from the listener, and when each of them was heard last */
@@ -128,6 +133,7 @@ export class CitySound {
     const desk = this.open(); if (!desk || around.empty) return;
     around.listen(x, z, this.o.people?.() ?? NOBODY);
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : (1 - around.calm) * (this.o.lively?.(x, z) ?? 1);
+    const { mood } = this; moodAt(x, z, this.goal); drift(mood, this.goal, this.fresh ? Infinity : s, DRIFT); this.fresh = false; if (!this.o.desk) audio.setIntensity(mood.music * this.busy);
     // there is no music at a memorial
     const at = this.o.at?.(), roof = at ? heard(x, at.y, z) : null; if (!this.o.desk) audio.music(this.busy > 0.5 && !roof?.there ? 'berlin' : null, roof?.there ? 0.8 : 3);
     if (at) this.disco.update(desk, this.street!, at.time, roof ? 0.6 * this.busy * roof.level : 0, roof?.open ?? 0, roof ? this.side(roof.roof.x - x, roof.roof.z - z) : 0);
@@ -137,8 +143,9 @@ export class CitySound {
     const sway = (k: number) => 1 + 0.16 * Math.sin(t * 0.13 + k * 2.1) + 0.1 * Math.sin(t * 0.047 * k + k);
     this.want('wind', 0.5 * free * sway(1)); this.want('rain', 0.55 * free * (1 - 0.6 * leaves)); this.want('leaves', 0.7 * free * leaves * sway(4)); this.want('roof', 0.7 * cover);
     this.want('draught', busy * 0.5 * around.walls * free * sway(2)); this.want('crickets', busy * 0.75 * around.wood * green.level * (1 - 0.7 * road.level) * sway(3));
-    this.want('traffic', busy * (0.45 + 0.45 * road.level) * sway(5)); this.want('crowd', busy * 0.9 * crowd.level);
-    this.want('neon', busy * 0.6 * neon.level, neon); this.want('screen', busy * 0.6 * screen.level, screen); this.want('water', busy * water.level, water); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
+    this.want('traffic', busy * mood.traffic * (0.45 + 0.45 * road.level) * sway(5)); this.want('crowd', busy * 0.9 * crowd.level);
+    this.want('throng', busy * 0.8 * mood.throng * (1 - 0.7 * crowd.level) * sway(6)); this.want('factory', busy * 0.75 * mood.factory * sway(7)); this.want('grid', busy * 0.6 * mood.grid * sway(8));
+    this.want('neon', busy * 0.6 * mood.light * neon.level, neon); this.want('holo', busy * 0.6 * mood.light * screen.level, screen); this.want('water', busy * water.level, water); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
     const moved = Math.hypot(x - this.x, z - this.z) / s; this.x = x; this.z = z;
     this.ride(desk, s); this.motors(desk, s); this.others(desk, s); this.fly(desk, s); this.settle(desk);
     // nobody drives past, rings or calls at a memorial
@@ -148,7 +155,7 @@ export class CitySound {
   /** The bell of the tram that the player drives. */
   ring() { const desk = this.open(); if (desk) this.shot(desk, 'tram', { gain: this.busy * 0.55, first: true }); }
 
-  private want(name: Bed, level: number, from?: { dx: number; dz: number }, rate = 1, first = false) { if (level >= FAINT && !(this.lean && FINE.has(name))) this.wants.push({ name, level, from, rate, first }); }
+  private want(name: Bed, level: number, from?: { dx: number; dz: number }, rate = 1, first = false) { if (level >= FAINT && !(this.thin && FINE.has(name))) this.wants.push({ name, level, from, rate, first }); }
   /** Only the loudest are heard. The others fade, so that there is always a voice left for what comes and goes. */
   private settle(desk: Desk) {
     const { wants, loops } = this;
@@ -227,11 +234,14 @@ export class CitySound {
 
   /** What comes and goes. */
   private rare(desk: Desk, s: number, moved: number) {
-    const { station, roof, arches, clock } = this.around, { busy } = this;
+    const { station, roof, arches, clock, screen } = this.around, { busy, mood } = this;
     if (this.due('sbahn', s)) this.shot(desk, 'sbahn', { gain: busy * (0.09 + 0.5 * arches.level), pan: this.side(arches.dx, arches.dz) - 0.25, to: this.side(arches.dx, arches.dz) + 0.25, rate: between(0.96, 1.04) });
     if (clock.level > 0.05 && this.due('clock', s)) this.shot(desk, 'clock', { gain: busy * 0.55 * clock.level, pan: this.side(clock.dx, clock.dz) });
     if (this.due('flyer', s)) { const pan = Math.random() < 0.5 ? -0.75 : 0.75; this.shot(desk, 'flyer', { gain: busy * between(0.14, 0.38), pan, to: -pan * between(0.4, 1), rate: between(0.88, 1.12) }); }
-    if (this.due('siren', s)) { const pan = between(-0.8, 0.8); this.shot(desk, 'siren', { gain: busy * between(0.08, 0.16), pan, to: -pan * 0.4, rate: between(0.97, 1.02) }); }
+    // walls of light call for whoever stands before them, and from the yards behind the houses comes steel
+    if (screen.level > 0.12 && this.due('advert', s * mood.advert)) { const pan = this.side(screen.dx, screen.dz); this.shot(desk, 'advert', { gain: busy * 0.5 * screen.level, pan, rate: between(0.97, 1.03) }); }
+    if (this.due('clank', s * mood.factory)) { const pan = between(-0.8, 0.8); this.shot(desk, 'clank', { gain: busy * between(0.12, 0.3), pan, rate: between(0.9, 1.1) }); }
+    if (this.due('siren', s * mood.siren)) { const pan = between(-0.8, 0.8); this.shot(desk, 'siren', { gain: busy * between(0.08, 0.16), pan, to: -pan * 0.4, rate: between(0.97, 1.02) }); }
     // a real one rings by itself
     if (!this.far.has('rails') && this.due('tram', s)) this.shot(desk, 'tram', { gain: busy * between(0.12, 0.24), pan: between(-0.8, 0.8) });
     if (station.level > 0.05 && this.due('station', s)) this.shot(desk, 'station', { gain: busy * station.level * 0.5, pan: this.side(station.dx, station.dz) });
@@ -277,7 +287,7 @@ export class CitySound {
   hush(on: boolean): void { this.hushed = on; }
 
   dispose(): void {
-    this.gone = true; this.cheer(false); this.disco.dispose();
+    this.gone = true; this.cheer(false); if (!this.o.desk) audio.setIntensity(0); this.disco.dispose();
     for (const v of [...this.loops.values(), ...this.shots]) v.src.stop();
     this.street?.disconnect(); this.stand?.disconnect(); this.street = this.stand = null;
     this.loops.clear(); this.shots.length = 0; this.cuts.clear();
@@ -303,7 +313,8 @@ export class CitySound {
   }
 
   private get voices(): number { return this.loops.size + this.shots.length; }
-  private get most(): number { return this.lean ? LEAN : MOST; }
+  private get most(): number { return this.thin ? LEAN : MOST; }
+  private get thin(): boolean { return this.lean || (!this.o.desk && audio.lean); }
   /** Whether one more may play. One place is kept for what comes `first`, and that makes room for itself, because whoever has to go for it needs a moment. */
   private room({ ctx: { currentTime: t } }: Desk, first?: boolean): boolean {
     if (this.voices < this.most - 1) return true;
@@ -325,13 +336,13 @@ export class CitySound {
     const v = known ?? this.begin(desk, name, rate, first); if (!v) return;
     if (level >= FAINT) v.src.stop(t + LAST);
     const want = level < FAINT ? 0 : level; if (Math.abs(want - v.level) > 0.015 || (!want && v.level)) { v.level = want; v.gain.gain.setTargetAtTime(want, t, first ? 0.12 : 0.35); }
-    if (Math.abs(rate - v.rate) > 0.004) { v.rate = rate; v.src.playbackRate.setTargetAtTime(name === 'screen' ? rate / 2 : rate, t, 0.1); }
+    if (Math.abs(rate - v.rate) > 0.004) { v.rate = rate; v.src.playbackRate.setTargetAtTime(rate, t, 0.1); }
     if (from) this.turn(desk, name, this.side(from.dx, from.dz));
   }
   private begin(desk: Desk, name: Bed, rate: number, first: boolean): Loop | null {
     const cut = this.cut(desk, OF[name] ?? (name as CityId)), { ctx } = desk; if (!cut || !this.room(desk, first)) return null;
     const src = ctx.createBufferSource(), gain = ctx.createGain(), pan = cut.buffer.numberOfChannels < 2 ? ctx.createStereoPanner() : null, v: Loop = { src, gain, pan, level: 0, side: 0, rate };
-    src.buffer = cut.buffer; src.loop = true; src.loopStart = cut.from; src.loopEnd = cut.from + cut.seconds; src.playbackRate.value = name === 'screen' ? rate / 2 : rate;
+    src.buffer = cut.buffer; src.loop = true; src.loopStart = cut.from; src.loopEnd = cut.from + cut.seconds; src.playbackRate.value = rate;
     gain.gain.value = 0; src.connect(gain); if (pan) gain.connect(pan); (pan ?? gain).connect(name === 'fans' ? this.stand! : this.street!);
     src.onended = () => { (pan ?? gain).disconnect(); if (this.loops.get(name) === v) this.loops.delete(name); };
     src.start(ctx.currentTime, cut.from + Math.random() * cut.seconds); this.loops.set(name, v);
@@ -339,14 +350,15 @@ export class CitySound {
   }
   private turn({ ctx }: Desk, name: Bed, side: number) { const v = this.loops.get(name); if (v?.pan && Math.abs(side - v.side) > 0.02) { v.side = side; v.pan.pan.setTargetAtTime(side, ctx.currentTime, 0.12); } }
 
-  private shot(desk: Desk, id: CityId | SfxId, { gain: level, pan = 0, to = pan, rate = 1, wait = 0, short, first }: Way): boolean {
+  private shot(desk: Desk, id: CityId | SfxId, { gain: level, pan: from = 0, to: goal = from, rate = 1, wait = 0, short, first }: Way): boolean {
+    const pan = Math.max(-1, Math.min(1, from)), to = Math.max(-1, Math.min(1, goal));
     if (level < FAINT) return false;
     const own = id in CITY, list = own ? null : desk.sfx(id as SfxId), cut = own ? this.cut(desk, id as CityId) : list![Math.floor(Math.random() * list!.length)]; 
     // on its way, or no voice is free: what comes rarely does not wait for its whole turn again
     if (!cut || !this.room(desk, first)) { if (id in this.wait) this.wait[id as Rare] = SOON; return false; }
     const { ctx } = desk, t = ctx.currentTime, begin = t + wait, seconds = Math.min(short ?? Infinity, cut.seconds / rate);
     const src = ctx.createBufferSource(), gain = ctx.createGain(), side = ctx.createStereoPanner(), shot: Shot = { src, gain, first };
-    src.buffer = cut.buffer; src.playbackRate.value = rate; gain.gain.value = level; side.pan.value = Math.max(-1, Math.min(1, pan));
+    src.buffer = cut.buffer; src.playbackRate.value = rate; gain.gain.value = level; side.pan.value = pan;
     if (to !== pan) { const car = id === 'car' || id === 'bus', by = begin + (car ? PASS / rate : seconds / 2), half = car ? SWING : seconds / 2; side.pan.setValueAtTime(pan, Math.max(t, by - half)); side.pan.linearRampToValueAtTime(to, by + half); }
     if (short) gain.gain.setTargetAtTime(0, begin + seconds - 0.5, 0.14);
     src.connect(gain).connect(side).connect(own || id === 'stepWet' ? this.street! : this.stand!);

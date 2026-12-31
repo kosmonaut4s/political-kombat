@@ -77,7 +77,8 @@ function writeBar(p: Part, pattern: string, at: (step: number) => Chord, push: (
 }
 
 const THRESHOLD = [-1, 0.35, 0.7];
-export const MUSIC_VOICES = 28;
+/** Notes at once: usually, and where sound has to be cheap. */
+export const MUSIC_VOICES = 28, LEAN_VOICES = 16;
 
 interface Voice { src: AudioBufferSourceNode; gain: GainNode; end: number }
 
@@ -93,9 +94,12 @@ export class TrackPlayer {
   private open = [true, false, false];
   private origin = 0;
   private cursor = 0;
+  private rounds = 0;
   private round = 0;
   private voices: Voice[] = [];
   private stopped = false;
+  /** a weak device: fewer notes, and the third layer is left out */
+  lean = false;
 
   constructor(ctx: BaseAudioContext, score: Score, bank: Bank, dry: AudioNode, wet: AudioNode) {
     const bus = (gain: number, ...to: AudioNode[]) => { const g = ctx.createGain(); g.gain.value = gain; for (const n of to) g.connect(n); return g; };
@@ -114,14 +118,27 @@ export class TrackPlayer {
     });
   }
 
-  start(at: number) { this.origin = at; }
+  /** `from`: seconds into the track, to go on where it was left. */
+  start(at: number, from = 0) { this.origin = at - from; this.cursor = Math.max(0, this.score.events.findIndex((e) => e.t >= from - 1e-6)); }
+
+  /** Seconds into the track, moved back to the last bar line, because long notes only begin there. */
+  get bar(): number {
+    const { loopStart, loopEnd } = this.score, bar = this.barLength, t = this.ctx.currentTime - this.origin;
+    // the look-ahead may already be in the next round
+    const at = t < loopStart && this.rounds ? t + loopEnd - loopStart : Math.max(0, t);
+    return Math.floor(at / bar + 1e-6) * bar;
+  }
+  /** Where the next bar begins on the audio clock. */
+  get nextBar(): number { const { currentTime: t } = this.ctx, bar = this.barLength; return this.origin + Math.max(0, Math.ceil((t + 0.06 - this.origin) / bar)) * bar; }
+  get bpm(): number { return this.score.track.bpm; }
+  private get barLength(): number { return 240 / this.score.track.bpm; }
 
   /** 0..1; the layers fade over a band around their threshold. */
   setIntensity(v: number, glide = 0.2) {
     const t = this.ctx.currentTime;
     THRESHOLD.forEach((threshold, i) => {
       if (!i) return;
-      const target = Math.min(1, Math.max(0, (v - threshold + 0.12) / 0.24));
+      const target = this.lean && i > 1 ? 0 : Math.min(1, Math.max(0, (v - threshold + 0.12) / 0.24));
       this.open[i] = target > 0.01;
       for (const { gain } of this.layers[i]) {
         gain.cancelScheduledValues(t);
@@ -136,7 +153,7 @@ export class TrackPlayer {
     const { events, loopStart, loopEnd, track } = this.score, now = this.ctx.currentTime;
     for (;;) {
       if (this.cursor >= events.length) {
-        this.origin += loopEnd - loopStart;
+        this.origin += loopEnd - loopStart; this.rounds++;
         this.cursor = events.findIndex((e) => e.t >= loopStart - 1e-6);
       }
       const e = events[this.cursor], t = this.origin + e.t;
@@ -153,7 +170,7 @@ export class TrackPlayer {
     const cut = this.bank.get(instrumentKey(inst, zone, this.round++ % variantsOf(inst)));
     if (!cut) return;
     this.voices = this.voices.filter((v) => v.end > t);
-    if (this.voices.length >= MUSIC_VOICES) this.steal(t);
+    if (this.voices.length >= (this.lean ? LEAN_VOICES : MUSIC_VOICES)) this.steal(t);
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     const rate = d.stretch ? cut.seconds / e.dur : d.pitched ? hz(e.note) / hz(zone) : 1 + (Math.random() - 0.5) * 0.03;
     src.buffer = cut.buffer;
@@ -180,12 +197,14 @@ export class TrackPlayer {
     old.src.stop(t + 0.04);
   }
 
-  stop(fade: number) {
+  /** `from`: on the audio clock, when the fade begins; until then it goes on. */
+  stop(fade: number, from = this.ctx.currentTime) {
     if (this.stopped) return;
+    this.pump(from + fade);
     this.stopped = true;
-    const t = this.ctx.currentTime, end = t + Math.max(fade, 0.02) * 1.3;
+    const t = Math.max(from, this.ctx.currentTime), end = t + Math.max(fade, 0.02) * 1.3;
     for (const { gain } of this.outs) gain.setTargetAtTime(0, t, Math.max(fade, 0.02) / 4);
     for (const v of this.voices) if (v.end > end) v.src.stop(end);
-    setTimeout(() => { for (const o of this.outs) o.disconnect(); }, fade * 1300 + 400);
+    setTimeout(() => { for (const o of this.outs) o.disconnect(); }, (end - this.ctx.currentTime) * 1000 + 400);
   }
 }

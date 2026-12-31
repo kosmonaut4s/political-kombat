@@ -4,7 +4,7 @@ import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { CABINS } from '../../play/cabin';
 import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
-import { PANE_GLSL } from './Cabins';
+import { HULL_GLSL, PANE_GLSL } from './Cabins';
 import { CELL, LAMPS, PART, WHEELS } from './CarsShape';
 import { KIND } from './CarsTraffic';
 import { RIDE } from './RidesPlan';
@@ -156,7 +156,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL} ${PANE_GLSL} ${DOOR_GLSL} uniform vec4 uRoom[ ${CABINS.length} ], uDoor[ ${CABINS.length} ], uAxle[ ${WHEELS.length} ]; uniform float uHalf[ ${CABINS.length} ];
+      ${PARTS} ${GLOW_GLSL} ${DUSK_GLSL} ${WEAR_GLSL} ${PANE_GLSL} ${HULL_GLSL} ${DOOR_GLSL} uniform vec4 uRoom[ ${CABINS.length} ], uDoor[ ${CABINS.length} ], uAxle[ ${WHEELS.length} ]; uniform float uHalf[ ${CABINS.length} ];
       #ifdef DETAIL
       ${AROUND_GLSL} ${CABIN_GLSL}
       #endif
@@ -197,7 +197,9 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         // whoever looks out from inside does not see the signs over their head from behind
         if ( vDriven > 1.5 && fract( vDriven ) > 0.004 ) { int k = int( vPaint.w + 0.5 ); vec4 a = uAxle[ k ]; /* the arch of the wheel is cut out of it */ bool arch = length( vPos.zy - vec2( a.x, a.z ) ) > a.z * 1.1, left = arch && ofDoor( vPos, uDoor[ k ], uHalf[ k ] ), right = arch && ofDoor( vPos * vec3( -1.0, 1.0, 1.0 ), uDoor[ k ], uHalf[ k ] ); /* 0.3 the left one is open, 0.6 the right one, 0.9 both */ float f = fract( vDriven );
           if ( vDriven > 3.99 ? !( vDriven > 4.99 ? right : left ) : ( left && abs( f - 0.6 ) > 0.15 ) || ( right && f > 0.45 ) ) discard; }
-        if ( vDriven > 2.99 && vDriven < 3.99 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( part != SKIN ? part != FLAG : vPos.z < a.x + 0.1 && vPos.z > a.y && abs( vPos.x ) < 0.8 ) discard; }
+        // in a boat or a tram somebody can be seen behind real windows, and looks out of them
+        if ( vPaint.w > ${WET} ) { if ( vDriven > 1.5 && ( part == SKIN ? hullPane( int( vPaint.w + 0.5 ), vPos ) || hullPlate( int( vPaint.w + 0.5 ), vPos ) : part == GLASS || ( part == WINDOW && vPos.y > 1.55 ) || vDriven > 2.5 && vPos.y > 1.5 && abs( vPos.x ) < 0.95 ) ) discard; }
+        else if ( vDriven > 2.99 && vDriven < 3.99 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( part != SKIN ? part != FLAG : vPos.z < a.x + 0.1 && vPos.z > a.y && abs( vPos.x ) < 0.8 ) discard; }
         float far = length( vTo ), brake = vNeon.w, u = vInfo.z, v = vInfo.w, high = ( vPaint.w > ${WET} ? 0.2 : 3.7 ) + vPos.y;
         vec3 n = normalize( vN ), e = - vTo / far, neon = vNeon.rgb, glow = glowAt( vAt.xz ), r = reflect( - e, n );
         float ndv = max( 0.0, dot( n, e ) ), rim = pow( max( 0.0, 1.0 - ndv ), 5.0 ); vec3 dull = dusk( n, glow, high * 0.7, 1.0 ), c, light = vec3( 0.0 ); float skin = 0.0, pane0 = 0.0, hurts = 0.0; vec4 worn = vec4( 0.0 );
@@ -221,7 +223,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
           // white tin turns into dark metal: the light is to come from the neon
           vec3 base = t.rgb * mix( vec3( 0.2, 0.22, 0.28 ), vPaint.rgb, m ) * mix( 0.35, 1.0, low ); float pane = paneAt( t, vPos ), shine = max( m, pane ); skin = 1.0; pane0 = pane;
           // somebody can be seen in there: what the pane shows is drawn in Cabins
-          if ( vDriven > 1.5 ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( roomAt( vPos, a ) && paneIn( t, vPos, a ) > 0.5 ) discard; }
+          if ( vDriven > 1.5 && vPaint.w < ${WET} ) { vec4 a = uRoom[ int( vPaint.w + 0.5 ) ]; if ( roomAt( vPos, a ) && paneIn( t, vPos, a ) > 0.5 ) discard; }
           vec3 coat = n;
           #ifdef DETAIL
           // drops stand on the coat, joints lie in it, and no sheet of metal is quite even

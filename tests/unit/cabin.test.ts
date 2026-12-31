@@ -1,6 +1,6 @@
 import { Matrix4, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BAR_TURN, CABINS, frameOf, guestOf, held, hold, lay, postOf } from '@/world/play/cabin';
+import { BAR_TURN, CABINS, HULL_ROOMS, frameOf, guestOf, held, hold, lay, postOf } from '@/world/play/cabin';
 import { Bearing } from '@/world/play/drive';
 import { CARS, KERB_RIDES } from '@/world/play/seat';
 
@@ -17,6 +17,16 @@ describe('where somebody sits', () => {
       const p = guestOf(kind); if (!p) continue; const h = hold(held(kind, true)!, kind, null), [front, back, floor, roof, half] = CABINS[i]; expect(p.hip[0]).toBe(-postOf(kind)!.hip[0]);
       for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(v.x, kind).toBeLessThan(0.02); expect(v.x, kind).toBeGreaterThan(-half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }
       expect(h.hands.l.x).toBeGreaterThan(h.hands.r.x); expect(h.feet.l.x).toBeGreaterThan(h.feet.r.x);
+    }
+  });
+  it('whoever steers a boat or a tram is inside of it, and reaches wheel, levers and pedals whatever they do', () => {
+    for (const [kind, at] of [['tram', 0], ['boat-taxi', 2], ['boat-police', 3]] as const) {
+      const p = postOf(kind)!, b = new Bearing(kind), h = held(kind)!, [front, back, floor, roof, half] = HULL_ROOMS[at]; expect(p.roof).toBeLessThan(roof);
+      for (const [wheel, gain] of [[0, 0], [1, 2], [-1, -4]]) {
+        Object.assign(b, { wheel, gain }); hold(h, kind, b);
+        for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(Math.abs(v.x), kind).toBeLessThan(half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }
+        for (const s of ['l', 'r'] as const) { expect(h.feet[s].distanceTo(h.hip), kind).toBeLessThan(0.92); expect(h.hands[s].distanceTo(h.hip.clone().add(new Vector3(0, 0.45, -0.06))), kind).toBeLessThan(0.66); }
+      }
     }
   });
   it('hands stay on the wheel and on the bars while they turn, the right foot goes to the brake', () => {

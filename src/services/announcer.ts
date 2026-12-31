@@ -13,7 +13,7 @@ if (announcerAvailable()) { pickVoice(); speechSynthesis.addEventListener?.('voi
 
 export function announce(text: string) {
   const a = useSettings.getState().audio;
-  if (!a.announcer || !text || !announcerAvailable() || a.master * a.voice === 0) return;
+  if (!a.announcer || !text || !announcerAvailable() || a.muted || a.master * a.voice === 0) return;
   speechSynthesis.cancel();
   pickVoice();
   const u = new SpeechSynthesisUtterance(tr(text));
@@ -30,9 +30,9 @@ export function narrator(): Voice | null {
   return {
     get busy() { return busy; },
     say(text) {
-      const { master, voice: level } = useSettings.getState().audio, mine = ++turn, done = () => { if (mine === turn) busy = false; };
+      const { master, muted, voice: level } = useSettings.getState().audio, mine = ++turn, done = () => { if (mine === turn) busy = false; };
       speechSynthesis.cancel(); busy = false;
-      if (master * level === 0) return;
+      if (muted || master * level === 0) return;
       pickVoice();
       const u = new SpeechSynthesisUtterance(tr(text));
       u.lang = getLanguage() === 'en' ? 'en-US' : 'de-DE'; u.voice = voice; u.pitch = 0.8; u.rate = 1; u.volume = Math.min(1, master * level * 1.1); u.onend = u.onerror = done;

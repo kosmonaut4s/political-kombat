@@ -1,3 +1,4 @@
+import { audio } from '@/game/audio/AudioManager';
 import { gamepads } from '@/game/input/gamepads';
 import { noteGamepad } from './device';
 
@@ -18,7 +19,7 @@ let extra: ((button: 'x' | 'y') => void) | null = null;
 let enabled = true;
 let stop: (() => void) | null = null;
 export function addBack(entry: { fn: () => void }): () => void { backs.push(entry); return () => { const i = backs.indexOf(entry); if (i >= 0) backs.splice(i, 1); }; }
-const back = () => backs.at(-1)?.fn();
+const back = () => { const top = backs.at(-1); if (top) { audio.play('uiBack'); top.fn(); } };
 /** What X and Y of a controller do on the visible screen. */
 export function setExtra(fn: ((button: 'x' | 'y') => void) | null) { extra = fn; }
 /** Switched off while a fight owns the input. */

@@ -106,7 +106,7 @@ test('Berlin with others: somebody asks for a fight, it is fought, and they leav
   say({ t: 'at', all: [[2, x + 1.2, 0, z, 0, 0, 1]] });
   // a question is good for 20 seconds, and a slow machine can need longer than that for one click
   const ask = () => { if (!duels.length) say({ t: 'duel', from: 2, say: 'ask' }); }, asks = setInterval(ask, 5000); ask();
-  await expect(page.getByTestId('world-use')).toContainText('Kampf gegen Gast annehmen');
+  await expect(page.getByTestId('world-use')).toContainText('Kampf gegen Gast annehmen', { timeout: 60_000 * SLOW });
   await page.getByTestId('world-use').click();
   await expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
   clearInterval(asks); expect(duels.map((d) => [d.to, d.say])).toEqual([[2, 'yes']]);

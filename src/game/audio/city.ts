@@ -1,4 +1,4 @@
-import { bed, murmur } from './ambience';
+import { bed, fit, murmur } from './ambience';
 import { call, talk, type Throat } from './speech';
 import { type Bench, render, type Room, seamless, sweep, type Tone, VOWELS } from './synth';
 
@@ -6,7 +6,8 @@ import { type Bench, render, type Room, seamless, sweep, type Tone, VOWELS } fro
 export type CityId =
   | 'wind' | 'draught' | 'rain' | 'leaves' | 'roof' | 'traffic' | 'crowd' | 'water' | 'crickets' | 'neon' | 'vent' | 'stall' | 'rotor'
   | 'moto' | 'bike' | 'scooter' | 'tyres' | 'taxi' | 'rails' | 'boat' | 'patrol' | 'start' | 'brake'
-  | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle';
+  | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle'
+  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank';
 
 interface Recipe {
   /** of a loop without the overlap for its seam */
@@ -39,8 +40,6 @@ function bubbles(b: Bench, dur: number, o: { count: number; gain: number; low: n
   for (let i = 0; i < o.count; i++) { const f = r.range(o.low, o.high), len = 26 / f + 0.012; b.tone({ at: r.range(0, dur - len - 0.02), f: sweep(f, f * r.range(1.25, 1.7), len), dur: len, gain: o.gain * r.range(0.2, 1), shape: 'swell', attack: len * 0.2, to }); }
 }
 
-/** A pitch that begins its second round where the first one ends: where the end of a loop lies over its beginning, a quarter of a wave apart, both add up to the same loudness. */
-const fit = (f: number, seconds: number): number => (Math.round(f * seconds) + 0.25) / seconds;
 /** Notes that go on for the whole loop. */
 function hum(b: Bench, dur: number, notes: readonly (readonly [f: number, gain: number])[], o: Partial<Tone> = {}) { for (const [f, gain] of notes) b.tone({ ...o, f: fit(f, dur - OVERLAP), dur, gain, shape: 'hold', attack: 0.01 }); }
 /** A beat that fits into the loop as well. */
@@ -66,26 +65,30 @@ const chuckle = (b: Bench, hz: number, who: Throat) => {
 export const CITY: Record<CityId, Recipe> = {
   // ------------------------------------------------ all over the city
   wind: {
-    seconds: 8.3, variants: 1, level: 0.02, rate: 16000, loop: true, build(b, dur) {
-      bed(b, dur, { colour: 'pink', gain: 0.6, low: 130, high: 400, q: 0.9, step: 2.1 });
-      bed(b, dur, { colour: 'brown', gain: 0.5, low: 60, high: 130, q: 0.7 });
+    seconds: 10.3, variants: 1, level: 0.02, rate: 16000, loop: true, build(b, dur) {
+      bed(b, dur, { colour: 'brown', gain: 0.55, low: 55, high: 115, q: 0.7, step: 2.4 });
+      bed(b, dur, { colour: 'pink', gain: 0.34, low: 170, high: 360, q: 0.8, step: 1.9 });
+      // gusts, each of them climbs and lets go
+      for (const [at, len, top] of [[0.3, 3.4, 620], [3.1, 2.6, 460], [5.2, 4.1, 760], [8.4, 2.6, 540]] as const) b.noise({ colour: 'pink', at, dur: len, gain: 0.62, shape: 'swell', attack: len * 0.42, bp: [[0, 190], [len * 0.42, top], [len, 210]], q: 1.3 });
     },
   },
   // it finds the gaps between the houses and whistles in them, never on one note
   draught: {
-    seconds: 7.1, variants: 1, level: 0.016, rate: 16000, loop: true, room: 'hall', build(b, dur) {
-      bed(b, dur, { colour: 'pink', gain: 0.4, low: 300, high: 620, q: 9, step: 1.3 });
-      bed(b, dur, { colour: 'pink', gain: 0.13, low: 640, high: 1050, q: 13, step: 0.9 });
-      bed(b, dur, { colour: 'pink', gain: 0.35, low: 180, high: 300, q: 1.6, step: 1.7 });
+    seconds: 8.3, variants: 1, level: 0.016, rate: 16000, loop: true, room: 'hall', build(b, dur) {
+      bed(b, dur, { colour: 'pink', gain: 0.3, low: 210, high: 340, q: 1.5, step: 1.7 });
+      // three gaps, three pipes, none of them holds its note
+      for (const [f, q, gain] of [[340, 12, 0.5], [515, 16, 0.32], [830, 20, 0.16]] as const) b.noise({ colour: 'pink', dur, gain, shape: 'hold', attack: 0.01, bp: Array.from({ length: 9 }, (_, i): [number, number] => [(i * dur) / 8, f * b.rng.range(0.86, 1.2)]), q, am: [beat(b.rng.range(0.2, 0.6), dur), 0.7], wet: 0.25 });
     },
   },
   // on stone: soft, with drops that one can tell apart
   rain: {
-    seconds: 6.7, variants: 1, level: 0.017, rate: 32000, loop: true, build(b, dur) {
-      bed(b, dur, { colour: 'pink', gain: 0.15, low: 3600, high: 6200, hp: 900 });
-      bed(b, dur, { colour: 'pink', gain: 0.22, low: 600, high: 1500, q: 0.6 });
-      taps(b, dur, { count: 230, gain: 0.5, low: 1100, high: 5200, long: 0.018, q: 2.2 });
-      bubbles(b, dur, { count: 44, gain: 0.16, low: 620, high: 1900, wet: 0.05 });
+    seconds: 7.7, variants: 1, level: 0.017, rate: 32000, loop: true, build(b, dur) {
+      bed(b, dur, { colour: 'pink', gain: 0.17, low: 2800, high: 5400, hp: 1100, step: 0.8 });
+      bed(b, dur, { colour: 'pink', gain: 0.16, low: 480, high: 1150, q: 0.7, step: 1.1 });
+      // stone, a puddle, and now and then the sheet metal of a sign
+      taps(b, dur, { count: 260, gain: 0.42, low: 1500, high: 6800, long: 0.011, q: 1.7 });
+      bubbles(b, dur, { count: 62, gain: 0.15, low: 480, high: 1500, wet: 0.08 });
+      for (let i = 0; i < 16; i++) b.metal({ f: b.rng.range(780, 1700), ratios: [1, 1.62, 2.41], at: b.rng.range(0.05, dur - 0.3), dur: b.rng.range(0.07, 0.16), gain: b.rng.range(0.02, 0.07), wet: 0.12 });
     },
   },
   // heavier drops that fall from leaf to leaf, softer and lower than on stone, and the leaves themselves
@@ -107,21 +110,29 @@ export const CITY: Record<CityId, Recipe> = {
   },
   // a city hums: far tyres, transformers, and somewhere below the note its music is written in
   traffic: {
-    seconds: 11.3, variants: 1, level: 0.019, rate: 16000, loop: true, room: 'space', build(b, dur) {
+    seconds: 11.5, variants: 1, level: 0.019, rate: 16000, loop: true, room: 'space', build(b, dur) {
       const r = b.rng;
-      bed(b, dur, { colour: 'brown', gain: 0.75, low: 75, high: 165, q: 0.6, step: 2.3 });
-      bed(b, dur, { colour: 'pink', gain: 0.2, low: 230, high: 460, q: 0.8, step: 2.6 });
-      hum(b, dur, [[73.42, 0.07], [73.9, 0.06], [110, 0.055], [110.4, 0.05], [146.83, 0.025], [220, 0.012]]);
-      for (const start of [0.2, 1.1, 3.9, 4.6, 6.8]) {
-        const len = r.range(2.6, 4.8), at = start + r.range(0, 0.4), f = r.range(92, 170);
-        b.noise({ colour: 'pink', at, dur: len, gain: r.range(0.14, 0.32), shape: 'swell', bp: [[0, 280], [len / 2, 520], [len, 250]], q: 1.1, wet: 0.45 });
-        b.tone({ type: 'triangle', at, f: doppler(f, 14, 30, len / 2, len), dur: len, gain: 0.09, shape: 'swell', wet: 0.4 });
+      bed(b, dur, { colour: 'brown', gain: 0.7, low: 60, high: 140, q: 0.6, step: 1.9 });
+      bed(b, dur, { colour: 'pink', gain: 0.17, low: 260, high: 540, q: 0.9, step: 2.2 });
+      // substations: the note of the grid and what beats against it
+      hum(b, dur, [[50, 0.09], [87.31, 0.05], [87.9, 0.045], [100, 0.05], [130.81, 0.024]]);
+      // electric cars sing while they pull away, the tyres of the others only hiss
+      for (const start of [0.1, 1.7, 3.2, 5.3, 6.9, 8.2]) {
+        const len = r.range(2.3, 3.6), at = start + r.range(0, 0.3), f = r.range(150, 260), up = r.chance(0.5);
+        b.noise({ colour: 'pink', at, dur: len, gain: r.range(0.16, 0.34), shape: 'swell', bp: [[0, 340], [len / 2, 760], [len, 300]], q: 0.9, wet: 0.45 });
+        for (const k of [1, 2.51]) b.tone({ type: 'triangle', at, f: up ? sweep(f * k * 0.7, f * k * 1.25, len) : doppler(f * k, 15, 26, len / 2, len), dur: len, gain: 0.05 / k, shape: 'swell', wet: 0.55 });
       }
     },
   },
 
   // ------------------------------------------------ what is near
-  crowd: { seconds: 9.7, variants: 1, level: 0.026, rate: 16000, loop: true, room: 'hall', build(b, dur) { murmur(b, dur, { voices: 12, gain: 1, wet: 0.3, top: 1900 }); } },
+  crowd: {
+    seconds: 10.1, variants: 1, level: 0.026, rate: 16000, loop: true, room: 'hall', build(b, dur) {
+      murmur(b, dur, { voices: 9, gain: 1, wet: 0.18, top: 2100 }); murmur(b, dur, { voices: 9, gain: 0.5, wet: 0.6, top: 1200 });
+      // shoes on wet slabs
+      taps(b, dur, { count: 34, gain: 0.3, low: 240, high: 620, long: 0.05, q: 1.3, wet: 0.2 });
+    },
+  },
   // the Spree against the wall of its quay
   water: {
     seconds: 7.9, variants: 1, level: 0.022, rate: 22050, loop: true, build(b, dur) {
@@ -143,11 +154,12 @@ export const CITY: Record<CityId, Recipe> = {
     },
   },
   neon: {
-    seconds: 5, variants: 1, level: 0.022, rate: 16000, loop: true, build(b, dur) {
-      hum(b, dur, [[100, 0.5], [200, 0.36], [300, 0.2], [400, 0.13], [600, 0.08], [800, 0.04], [1200, 0.02]]);
-      // loose contacts
-      for (let i = 0; i < 4; i++) b.noise({ at: b.rng.range(0.1, dur - 0.4), dur: b.rng.range(0.05, 0.16), gain: 0.16, hp: 1800, lp: 5200, shape: 'hold', attack: 0.006, release: 0.03, am: [100, 1] });
-      taps(b, dur, { count: 16, gain: 0.4, low: 1800, high: 5200, long: 0.01, q: 1.6 });
+    seconds: 6.1, variants: 1, level: 0.022, rate: 16000, loop: true, build(b, dur) {
+      const r = b.rng;
+      hum(b, dur, [[100, 0.4], [200, 0.34], [300, 0.24], [500, 0.12], [700, 0.07], [1100, 0.03]]);
+      b.noise({ dur, gain: 0.09, shape: 'hold', attack: 0.01, bp: 3100, q: 1.2, am: [beat(100, dur), 1] });
+      // a tube that starts again and again: a tick, a buzz, and it holds
+      for (const at of [0.7, 3.3, 4.9]) { let t = at; for (let i = 0; i < 4; i++) { b.noise({ at: t, dur: 0.006, gain: 0.5, bp: r.range(2200, 4400), q: 1.4, attack: 0.0004 }); b.tone({ type: 'sawtooth', at: t, f: 100, dur: 0.05 + i * 0.03, gain: 0.18, shape: 'hold', attack: 0.002, release: 0.01, hp: 700, lp: 4200 }); t += r.range(0.07, 0.16); } }
     },
   },
   // a fan over the door of a kitchen
@@ -240,12 +252,14 @@ export const CITY: Record<CityId, Recipe> = {
   // ------------------------------------------------ now and then
   // it is beside the listener after PASS seconds; what comes sounds higher than what goes
   car: {
-    seconds: 3, variants: 4, level: 0.42, rate: 22050, build(b, dur) {
-      const f = b.rng.range(0.8, 1.25), end = dur - 0.1, by = PASS, path = (hz: number) => doppler(hz * f, 14, 5, by, end);
-      wet(b, { by, end, gain: 0.72, f: b.rng.range(0.85, 1.15), late: 0.12 });
-      // the motor whirrs, and the inverter sings above it
-      for (const [hz, gain] of [[196, 0.2], [294, 0.13], [588, 0.06], [1176, 0.018]] as const) b.tone({ type: 'triangle', f: path(hz), dur: end, gain, shape: 'swell', attack: by, wet: 0.12 });
-      b.tone({ f: path(74), dur: end, gain: 0.26, shape: 'swell', attack: by });
+    seconds: 3, variants: 5, level: 0.42, rate: 22050, build(b, dur) {
+      const f = b.rng.range(0.78, 1.28), end = dur - 0.1, by = PASS, path = (hz: number) => doppler(hz * f, 15, 4.5, by, end);
+      wet(b, { by, end, gain: 0.66, f: b.rng.range(0.85, 1.2), late: 0.14 });
+      // spray that hits the kerb after it
+      b.noise({ at: by + 0.05, dur: 0.7, gain: 0.26, shape: 'swell', attack: 0.12, hp: 2600, lp: 7600, wet: 0.08 });
+      // the inverter: a stack of notes that is not quite a chord
+      for (const [hz, gain] of [[147, 0.19], [221, 0.12], [663, 0.05], [1330, 0.02], [2105, 0.01]] as const) b.tone({ type: 'triangle', f: path(hz), dur: end, gain, shape: 'swell', attack: by, wet: 0.12 });
+      b.tone({ f: path(66), dur: end, gain: 0.3, shape: 'swell', attack: by, drive: 1.4 });
     },
   },
   bus: {
@@ -258,10 +272,12 @@ export const CITY: Record<CityId, Recipe> = {
   },
   // high above the street: no tyres, only air and a chord
   flyer: {
-    seconds: 5.2, variants: 2, level: 0.26, rate: 16000, room: 'space', build(b) {
-      const f = b.rng.range(0.85, 1.2), end = 4, by = 1.9, path = (hz: number) => doppler(hz * f, 24, 26, by, end);
-      for (const [hz, gain] of [[146.83, 0.22], [220, 0.16], [440, 0.05]] as const) b.tone({ type: 'triangle', f: path(hz), dur: end, gain, shape: 'swell', attack: by, wet: 0.35 });
-      b.noise({ colour: 'pink', dur: end, gain: 0.5, shape: 'swell', attack: by, bp: [[0, 260], [by, 640 * f], [end, 220]], q: 0.9, wet: 0.35 });
+    seconds: 5.2, variants: 3, level: 0.26, rate: 16000, room: 'space', build(b) {
+      const f = b.rng.range(0.8, 1.25), end = 4, by = 1.9, path = (hz: number) => doppler(hz * f, 26, 22, by, end);
+      // four rotors that never agree
+      for (const [hz, gain] of [[118, 0.2], [121.5, 0.19], [236, 0.1], [357, 0.06]] as const) b.tone({ type: 'sawtooth', f: path(hz), dur: end, gain, shape: 'swell', attack: by, lp: [[0, 420], [by, 1500], [end, 360]], wet: 0.4 });
+      b.tone({ f: path(1180), dur: end, gain: 0.03, shape: 'swell', attack: by, wet: 0.4 });
+      b.noise({ colour: 'pink', dur: end, gain: 0.42, shape: 'swell', attack: by, bp: [[0, 320], [by, 980 * f], [end, 260]], q: 0.8, am: [23 * f, 0.5], wet: 0.35 });
     },
   },
   // over the arches: it rolls over the joints, and when it leaves the station its motor climbs a stair of notes
@@ -276,8 +292,10 @@ export const CITY: Record<CityId, Recipe> = {
   },
   // two notes a fourth apart, from behind so many houses that hardly more than the notes is left
   siren: {
-    seconds: 9.5, variants: 1, level: 0.24, rate: 22050, room: 'space', build(b) {
-      for (let i = 0; i < 9; i++) b.tone({ type: 'triangle', at: i * 0.8, f: (i % 2 ? 582 : 436) * (1.015 - i * 0.004), dur: 0.82, gain: 0.3 * Math.sin((Math.PI * (i + 0.6)) / 9.2) ** 2, shape: 'hold', attack: 0.05, release: 0.08, lp: 760, wet: 0.8 });
+    seconds: 10, variants: 2, level: 0.24, rate: 16000, room: 'space', build(b, _, variant) {
+      const step = variant ? 0.62 : 0.74, n = Math.round(8.2 / step), pair = variant ? [466, 622] : [440, 587];
+      // far behind the houses: what is left of it, and its echo from the other side of the river
+      for (let i = 0; i < n; i++) { const g = Math.sin((Math.PI * (i + 0.6)) / (n + 0.2)) ** 2, f = pair[i % 2] * (1.02 - (i / n) * 0.045); for (const [late, gain, lp] of [[0, 0.26, 820], [0.31, 0.1, 480]] as const) b.tone({ type: 'sawtooth', at: i * step + late, f, dur: step + 0.02, gain: gain * g, shape: 'hold', attack: 0.04, release: 0.06, hp: 300, lp, wet: 0.85 }); }
     },
   },
   tram: {
@@ -287,11 +305,13 @@ export const CITY: Record<CityId, Recipe> = {
   },
   // a gong before something important, and then nobody says it. The loudspeaker has neither bass nor treble, and the hall takes the rest.
   station: {
-    seconds: 4.2, variants: 2, level: 0.32, rate: 22050, room: 'hall', build(b, _, variant) {
-      const box = b.ctx.createBiquadFilter(), lid = b.ctx.createBiquadFilter(), notes = variant ? [659.25, 523.25, 783.99] : [587.33, 783.99, 659.25, 880];
-      box.type = 'highpass'; box.frequency.value = 400; lid.type = 'lowpass'; lid.frequency.value = 2600;
+    seconds: 4.2, variants: 3, level: 0.32, rate: 22050, room: 'hall', build(b, _, variant) {
+      const box = b.ctx.createBiquadFilter(), lid = b.ctx.createBiquadFilter(), notes = [[523.25, 698.46, 622.25], [698.46, 523.25, 466.16, 698.46], [466.16, 622.25, 932.33]][variant];
+      box.type = 'highpass'; box.frequency.value = 420; lid.type = 'lowpass'; lid.frequency.value = 3000;
       b.mix(box.connect(lid), 0, 0.6);
-      notes.forEach((f, i) => { for (const [k, gain] of [[1, 0.5], [2, 0.1], [3, 0.04]] as const) b.tone({ f: f * k, at: i * 0.42, dur: 1.7 / k ** 0.5, gain, attack: 0.012, to: box }); });
+      b.noise({ dur: 0.09, gain: 0.14, bp: 1500, q: 0.7, to: box });
+      notes.forEach((f, i) => { const at = 0.12 + i * 0.36; b.tone({ f, at, dur: 1.6, gain: 0.42, fm: [2, 1.1, 0.25], attack: 0.008, to: box }); b.tone({ f: f * 3.01, at, dur: 0.5, gain: 0.06, attack: 0.004, to: box }); });
+      b.noise({ at: 2.7, dur: 0.12, gain: 0.12, bp: 1100, q: 0.8, to: box });
     },
   },
   // the hour on Alexanderplatz: a tune of our own on small bells, and one large one after it
@@ -332,15 +352,66 @@ export const CITY: Record<CityId, Recipe> = {
   // ------------------------------------------------ fireworks
   // small loudspeakers have no use for the thud, they get its body; the houses send it back, duller each time
   boom: {
-    seconds: 2.8, variants: 2, level: 0.9, rate: 22050, room: 'space', build(b) {
-      const f = b.rng.range(0.88, 1.12);
-      b.tone({ f: [[0, 122 * f], [0.06, 64 * f], [0.7, 36 * f]], dur: 0.85, gain: 0.8, attack: 0.004, drive: 2 });
-      b.noise({ dur: 0.5, gain: 1.1, lp: sweep(1700 * f, 180, 0.34), hp: 60, attack: 0.003, drive: 1.6, wet: 0.25 });
-      for (const [at, gain, lp] of [[0.23, 0.42, 720], [0.47, 0.26, 480], [0.83, 0.16, 340]] as const) { b.noise({ colour: 'pink', at: at * f, dur: 0.5, gain, lp: sweep(lp, 120, 0.36), attack: 0.016, wet: 0.4 }); b.tone({ at: at * f, f: sweep(74 * f, 40, 0.3), dur: 0.4, gain: gain * 0.7, attack: 0.012 }); }
-      b.noise({ colour: 'brown', at: 0.08, dur: 2, gain: 0.26, lp: sweep(460, 100, 1.6), attack: 0.12, wet: 0.3 });
+    seconds: 2.8, variants: 3, level: 0.86, rate: 22050, room: 'space', build(b) {
+      const f = b.rng.range(0.86, 1.14);
+      b.tone({ f: [[0, 150 * f], [0.05, 70 * f], [0.8, 33 * f]], dur: 0.95, gain: 0.7, attack: 0.002, drive: 2.4 });
+      b.noise({ colour: 'pink', dur: 0.6, gain: 1.2, lp: sweep(2300 * f, 160, 0.4), hp: 55, attack: 0.002, drive: 1.8, wet: 0.25 });
+      b.noise({ dur: 0.03, gain: 0.5, bp: 2100 * f, q: 0.8, attack: 0.0005, wet: 0.2 });
+      // one street after the other sends it back
+      for (const [at, gain, lp] of [[0.19, 0.4, 820], [0.41, 0.3, 560], [0.72, 0.2, 400], [1.14, 0.12, 280]] as const) b.noise({ colour: 'brown', at: at * f, dur: 0.6, gain: gain * 1.6, lp: sweep(lp, 110, 0.42), attack: 0.02, wet: 0.45 });
     },
   },
   crackle: { seconds: 1.9, variants: 1, level: 0.45, rate: 32000, room: 'hall', build(b, dur) { taps(b, dur - 0.3, { count: 170, gain: 1, low: 1500, high: 8500, long: 0.011, q: 1.5, late: 1.6, wet: 0.16 }); } },
+
+  // ------------------------------------------------ the electric city
+  // a wall of light: its power supply, and the picture that runs over it line by line
+  holo: {
+    seconds: 5.7, variants: 1, level: 0.02, rate: 22050, loop: true, build(b, dur) {
+      hum(b, dur, [[60, 0.3], [120, 0.26], [240, 0.08]]);
+      hum(b, dur, [[311.13, 0.05], [466.16, 0.04], [622.25, 0.025]], { am: [beat(0.7, dur), 0.8] });
+      b.noise({ colour: 'pink', dur, gain: 0.22, shape: 'hold', attack: 0.01, bp: 2300, q: 2.2, am: [beat(12, dur), 0.85] });
+      for (let i = 0; i < 5; i++) { const at = 0.2 + i * 1.2, f = b.rng.range(900, 1700); b.tone({ at, f: sweep(f, f * b.rng.pick([0.5, 1.5]), 0.22), dur: 0.26, gain: 0.06, shape: 'swell', fm: [1.5, 1.4, 0.2], wet: 0.1 }); }
+    },
+  },
+  // behind the walls somebody still produces something: presses, compressed air, a conveyor
+  factory: {
+    seconds: 9.6, variants: 1, level: 0.02, rate: 16000, loop: true, room: 'space', build(b, dur) {
+      const r = b.rng;
+      bed(b, dur, { colour: 'brown', gain: 0.5, low: 80, high: 150, q: 0.8, step: 1.6 });
+      hum(b, dur, [[48.5, 0.1], [97, 0.07], [145.5, 0.03]], { type: 'triangle' });
+      for (let i = 0; i < 8; i++) { const at = 0.12 + i * 1.2; b.tone({ at, f: sweep(96, 44, 0.1), dur: 0.34, gain: 0.42, attack: 0.004, drive: 1.6, wet: 0.5 }); b.noise({ colour: 'pink', at, dur: 0.16, gain: 0.4, bp: 420, q: 0.9, attack: 0.003, wet: 0.6 }); if (i % 4 === 2) b.noise({ at: at + 0.45, dur: 0.5, gain: 0.12, shape: 'swell', attack: 0.05, bp: 3600, q: 0.7, wet: 0.5 }); }
+      for (const at of [1.9, 6.4]) b.metal({ f: r.range(310, 390), ratios: [1, 1.59, 2.31, 3.2], at, dur: 1.5, gain: 0.1, wet: 0.7 });
+    },
+  },
+  // so many people and so far away that only the breath of them is left
+  throng: { seconds: 11, variants: 1, level: 0.019, rate: 16000, loop: true, room: 'space', build(b, dur) { murmur(b, dur, { voices: 16, gain: 0.9, wet: 0.9, top: 820 }); bed(b, dur, { colour: 'pink', gain: 0.2, low: 380, high: 760, q: 1, step: 1.2 }); } },
+  // cables below the pavement and boxes at the corner: they count, and nobody knows what
+  grid: {
+    seconds: 8.9, variants: 1, level: 0.015, rate: 22050, loop: true, room: 'hall', build(b, dur) {
+      const r = b.rng;
+      hum(b, dur, [[100, 0.12], [200, 0.07], [400, 0.03]]);
+      b.noise({ colour: 'pink', dur, gain: 0.05, shape: 'hold', attack: 0.01, bp: 1700, q: 7 });
+      for (let i = 0; i < 11; i++) { const f = r.pick([932.33, 1244.51, 1396.91, 1864.66]), step = r.pick([0.06, 0.09, 0.12]); let at = r.range(0.05, dur - 1.1); for (let k = 0, n = 3 + r.int(5); k < n; k++, at += step) if (r.chance(0.75)) b.tone({ at, f: f * (k % 3 === 2 ? 1.5 : 1), dur: 0.03, gain: r.range(0.05, 0.16), attack: 0.002, fm: [2.76, 0.8, 0.02], wet: 0.35 }); }
+    },
+  },
+  // a wall of light wants something: three or four notes, a shine, and it is gone. No melody anybody owns.
+  advert: {
+    seconds: 3.1, variants: 5, level: 0.3, rate: 22050, room: 'hall', build(b, _, variant) {
+      const tunes = [[0, 7, 12], [12, 10, 3, 7], [3, 7, 10, 15], [0, 3, 12, 10], [7, 12, 14]], tune = tunes[variant], step = [0.13, 0.1, 0.11, 0.16, 0.18][variant], ratio = [2, 3.01, 1, 1.41, 2.76][variant];
+      tune.forEach((n, i) => { const f = 349.23 * 2 ** (n / 12), at = 0.05 + i * step, last = i === tune.length - 1; b.tone({ f, at, dur: last ? 1.6 : 0.3, gain: 0.34, fm: [ratio, 1.8, last ? 0.4 : 0.1], attack: 0.003, wet: 0.4 }); if (last) for (const k of [1.004, 1.5, 2]) b.tone({ type: 'triangle', f: f * k, at, dur: 1.5, gain: 0.1, shape: 'swell', attack: 0.12, wet: 0.5 }); });
+      b.noise({ at: 0.05, dur: 1.4, gain: 0.12, shape: 'swell', attack: 0.5, bp: sweep(1400, 6200, 1.2), q: 1.4, wet: 0.4 });
+    },
+  },
+  // a crane sets something down, or a gate falls shut, a few streets away
+  clank: {
+    seconds: 3.4, variants: 3, level: 0.3, rate: 16000, room: 'space', build(b, _, variant) {
+      const f = [172, 236, 128][variant] * b.rng.range(0.95, 1.05);
+      if (variant === 2) for (let i = 0; i < 9; i++) b.noise({ at: 0.02 + i * 0.07, dur: 0.03, gain: 0.2 + i * 0.02, bp: 900, q: 2, attack: 0.001, wet: 0.6 });
+      const at = variant === 2 ? 0.7 : 0.03;
+      b.metal({ f, ratios: [1, 1.52, 2.27, 2.94, 4.1], at, dur: 2.4, gain: 0.36, attack: 0.002, wet: 0.7 });
+      b.tone({ at, f: sweep(110, 48, 0.12), dur: 0.5, gain: 0.4, attack: 0.003, wet: 0.5 }); b.noise({ colour: 'pink', at, dur: 0.2, gain: 0.5, bp: 620, q: 0.8, attack: 0.002, wet: 0.6 });
+    },
+  },
 };
 /** Seconds after which a car is beside the listener. */
 export const PASS = 1.15;
