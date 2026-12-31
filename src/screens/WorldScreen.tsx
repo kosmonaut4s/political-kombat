@@ -383,9 +383,11 @@ export function WorldScreen() {
             const { x, y, z } = s.mover, own = club(); if (own) return own; const at = offerAt(x, y, z, GRAB); return at && grab(at);
           },
           also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (story.current?.tale?.chats && !s.brawl?.active ? { title: tr('Mit der Laterne reden'), use: () => story.current?.use('talk') } : null) ?? (test || story.current?.tale?.hunting ? null : sky()),
-          onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
+          // the idea that somebody was sent to stays, also when a car comes by that they could get into
+          onThing: (at) => { setThing(at); setRead((r) => (r?.id === 'visit' && Math.hypot(s.mover.x - r.x, s.mover.z - r.z) < 15 ? r : null)); }, reads: () => reading.current, onUse: (at) => {
+            if (reading.current) { setRead(null); return; } if (!at) return;
             const sight = SIGHTS[at.id.replace('berlin-', '')];
-            if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
+            if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
           }, onMap: () => { if (!noMap) openMap(); }, onAbove: (on) => { setAbove(on); if (!shown.current) audio.play('whoosh', { gain: 0.5 }); if (!on) closeMap(); }, onFigure: ask,
           // what lies over the world is closed first
           onLeave: () => { if (useCheats.getState().open) useCheats.getState().set({ open: false }); else openMenu(); },
@@ -576,6 +578,8 @@ export function WorldScreen() {
     const { x, z } = ready!.mover, { life } = ready!.view, roll = (a: number, b: number) => life?.roll(a, b) ?? null; giveUp();
     // where there is no room for this one there may be for another
     let p: Plan | null = null; for (const kind of [asked, ...jobsNow().filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
+    // whoever has only just been put down here has no streets around them yet
+    const { here, all } = ready!.chunks.near(x, z); if (!p && here < all) { setNote('Einen Augenblick, die Straßen hier laden noch.'); window.setTimeout(() => { const { mover: m } = ready!; if (world.current === ready && !task.current && Math.hypot(m.x - x, m.z - z) < 8) hire.current(asked); }, 400); return; }
     const { jobs, mark } = useGuide.getState(); mark({ jobs: jobs + 1 });
     if (!p) { setNote('Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.'); return; }
     const paper = startJob(p.kind), e = new Errand(p, ready!.ground, () => covered.current, () => ready!.dials, useSettings.getState().graphics.quality !== 'LOW'); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);

@@ -1918,6 +1918,7 @@ const EN: Record<string, string> = {
   "Hier in der Nähe ist ein Wahlversprechen verloren gegangen. Ich sage nur warm oder kalt.": "An election promise has been lost near here. All I say is warm or cold.",
   "Auftrag": "Job",
   "Auftrag abbrechen": "Give up the job",
+  "Einen Augenblick, die Straßen hier laden noch.": "One moment, the streets here are still loading.",
   "Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.": "There is no room for this job here. Ask a few streets further on.",
   "Auftrag erledigt. +{n} Credits": "Job done. +{n} credits",
   "Zeit abgelaufen. In Berlin gilt das als pünktlich, der Auftrag ist trotzdem weg.": "Time is up. In Berlin this counts as punctual, but the job is gone all the same.",

@@ -118,7 +118,10 @@ export interface WorldOptions {
   /** what the mouse and the fingers are used on */
   area: HTMLElement;
   onThing(t: Thing | Near | null): void;
-  onUse(t: Thing): void;
+  /** also with nothing there: something may be open that the same button closes */
+  onUse(t: Thing | null): void;
+  /** Something is being read, and the button closes it before it does anything else. */
+  reads?(): boolean;
   /** asked in every picture; what it gives comes before every thing */
   near?(): Near | null;
   /** the same for what comes after every thing */
@@ -605,7 +608,7 @@ export class WorldSession {
   }
   private command(c: Exclude<Command, 'jump'>) {
     if (this.camera.up) { if (c === 'leave') { this.overlook(false); return; } if (c === 'view' || c === 'cheats' || c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') return; }
-    if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film && !this.under.on) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else if (this.thing) { if ('use' in this.thing) this.thing.use(); else this.o.onUse(this.thing); }
+    if (c === 'view') this.camera.swap(); else if (c === 'map') this.overlook(!this.camera.up); else if (c === 'plan') this.o.onMap(); else if (c === 'figure') { if (!this.cheats.fly && !this.soars) this.o.onFigure(); /* whoever flies sinks with the same key */ } else if (c === 'leave') this.o.onLeave(); else if (c === 'cheats') this.onCheats?.(); else if (c === 'strike' || c === 'lp' || c === 'hp' || c === 'lk' || c === 'hk') { if (!this.cheats.fly && !this.seat && !this.aboard && !this.cab?.film && !this.under.on) this.brawl?.strike(c === 'strike' ? 'auto' : c, c !== 'strike' && !!this.input?.low); } else { const t = this.thing, does = t && 'use' in t ? t : null; if (does && !this.o.reads?.()) does.use(); else this.o.onUse(does ? null : (t as Thing | null)); }
   }
 
   /** whether the last step was one of somebody who wants to run */
