@@ -2,7 +2,7 @@ import { MEMORIAL, SURF, SURF_STEP } from '../city/format';
 import { CITY_START, toStill, WAR_MEMORIAL, WAR_PLAN } from '../city/places';
 import { ARENAS } from '../city/arenas';
 import { STALLS } from '../city/stalls';
-import { CELLS, CHUNK, type Chunk, chunkOf, keyOf } from '../core/chunk';
+import { CELLS, CHUNK, type Chunk, chunkOf, keyOf, type Solid } from '../core/chunk';
 import { RIVALS } from '../fight/rivalList';
 
 /** Side of a square that is worked out at once, how many of them a chunk has along a side, and samples along one of a square: every half metre, both edges included. */
@@ -41,18 +41,23 @@ export const quiet = (x: number, z: number, more = 0): boolean =>
  */
 export class Routes {
   private readonly pieces = new Map<string, { chunk: Chunk; boxes: Float32Array }>();
+  /** what only stands there for a while, by where it comes from */
+  private loose: { solids: readonly Solid[]; boxes: Float32Array }[] = [];
   private readonly tiles: (Tile | null)[] = new Array<Tile | null>(WIDE * WIDE).fill(null);
   /** squares that may still be worked out before the next picture; until then nothing is known of the others */
   spare = 0;
 
   add(chunk: Chunk): void {
-    const boxes = new Float32Array(chunk.solids.length * 4);
-    chunk.solids.forEach(({ ring }, i) => {
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (let k = 0; k < ring.length; k += 2) { const x = ring[k], z = ring[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-      boxes[i * 4] = x0; boxes[i * 4 + 1] = z0; boxes[i * 4 + 2] = x1; boxes[i * 4 + 3] = z1;
-    });
-    this.pieces.set(keyOf(chunk.cx, chunk.cz), { chunk, boxes }); this.forget(chunk);
+    this.pieces.set(keyOf(chunk.cx, chunk.cz), { chunk, boxes: boxesOf(chunk.solids) }); this.forget(chunk);
+  }
+  /** All that stands about just now and will be gone again, as building sites do. As long as the lists are the same ones nothing is worked out. */
+  block(all: readonly (readonly Solid[])[]): void {
+    const { loose } = this; if (all.length === loose.length && all.every((s, i) => s === loose[i].solids)) return;
+    this.loose = all.map((solids) => loose.find((l) => l.solids === solids) ?? { solids, boxes: boxesOf(solids) });
+    for (const l of [...loose, ...this.loose]) if (!loose.includes(l) || !this.loose.includes(l)) for (let i = 0; i < l.boxes.length; i += 4) {
+      const [u0, v0, u1, v1] = [l.boxes[i] - FAR, l.boxes[i + 1] - FAR, l.boxes[i + 2] + FAR, l.boxes[i + 3] + FAR].map((v) => Math.floor(v / TILE));
+      for (let tz = v0; tz <= v1; tz++) for (let tx = u0; tx <= u1; tx++) if (Math.max(Math.abs(tx), Math.abs(tz)) < HALF) this.tiles[index(tx, tz)] = null;
+    }
   }
   remove(key: string): void { const p = this.pieces.get(key); if (p) { this.pieces.delete(key); this.forget(p.chunk); } }
   /** Walls of a piece are also near the squares beside it. */
@@ -106,16 +111,9 @@ export class Routes {
         const at = v * w + u, nw = low[at], ne = low[at + 1], sw = low[at + w], se = low[at + w + 1];
         if (Math.max(Math.abs(ne - nw), Math.abs(sw - nw), Math.abs(se - sw), Math.abs(se - ne)) > STEEP) bank(u * SIDE + ox, v * SIDE + oz, wall);
       }
-      for (let i = 0; i < c.solids.length; i++) {
-        const a = boxes[i * 4] + ox, b = boxes[i * 4 + 1] + oz, d = boxes[i * 4 + 2] + ox, e = boxes[i * 4 + 3] + oz;
-        if (a > TILE + FAR || b > TILE + FAR || d < -FAR || e < -FAR) continue;
-        const { ring, base, top, thin } = c.solids[i];
-        // a post or a trunk is round
-        if (thin) { const r = (d - a) / 2; line((a + d) / 2, (b + e) / 2, (a + d) / 2, (b + e) / 2, r, base, top, y); continue; }
-        for (let k = 0, n = ring.length, l = n - 2; k < n; l = k, k += 2) line(ring[l] + ox, ring[l + 1] + oz, ring[k] + ox, ring[k + 1] + oz, 0, base, top, y);
-        fill(ring, ox, oz, b, e, base, top, y);
-      }
+      stand(c.solids, boxes, ox, oz, y);
     }
+    for (const { solids, boxes } of this.loose) stand(solids, boxes, -x0, -z0, y);
     for (let k = 0; k < N * N; k++) { wall[k] = Math.min(wall[k], inside[k] ? -Math.abs(edge[k]) : edge[k]); hard[k] = Math.min(wall[k], kerb[k]); }
     for (const [x, z, r] of TAKEN) if (x > x0 - 6 && z > z0 - 6 && x < x0 + TILE + 6 && z < z0 + TILE + 6) for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) hard[k] = Math.min(hard[k], Math.hypot(x0 + i / 2 - x, z0 + j / 2 - z) - r);
     for (let k = 0; k < N * N; k++) room[k] = Math.min(hard[k], room[k]);
@@ -123,6 +121,28 @@ export class Routes {
   }
 }
 
+/** The box around each of them: x0, z0, x1, z1. */
+function boxesOf(solids: readonly Solid[]): Float32Array {
+  const boxes = new Float32Array(solids.length * 4);
+  solids.forEach(({ ring }, i) => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let k = 0; k < ring.length; k += 2) { const x = ring[k], z = ring[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    boxes[i * 4] = x0; boxes[i * 4 + 1] = z0; boxes[i * 4 + 2] = x1; boxes[i * 4 + 3] = z1;
+  });
+  return boxes;
+}
+/** Notes what of all that is near the square is in the way there. */
+function stand(solids: readonly Solid[], boxes: Float32Array, ox: number, oz: number, y: Float32Array) {
+  for (let i = 0; i < solids.length; i++) {
+    const a = boxes[i * 4] + ox, b = boxes[i * 4 + 1] + oz, d = boxes[i * 4 + 2] + ox, e = boxes[i * 4 + 3] + oz;
+    if (a > TILE + FAR || b > TILE + FAR || d < -FAR || e < -FAR) continue;
+    const { ring, base, top, thin } = solids[i];
+    // a post or a trunk is round
+    if (thin) { const r = (d - a) / 2; line((a + d) / 2, (b + e) / 2, (a + d) / 2, (b + e) / 2, r, base, top, y); continue; }
+    for (let k = 0, n = ring.length, l = n - 2; k < n; l = k, k += 2) line(ring[l] + ox, ring[l + 1] + oz, ring[k] + ox, ring[k + 1] + oz, 0, base, top, y);
+    fill(ring, ox, oz, b, e, base, top, y);
+  }
+}
 const clampCell = (i: number) => Math.max(0, Math.min(CELLS - 1, i));
 /** Keeps people out of a square of the ground that is too steep. */
 function bank(x: number, z: number, wall: Float32Array) {

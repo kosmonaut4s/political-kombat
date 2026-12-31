@@ -125,7 +125,7 @@ export function beams(d: Disposer, count: number, length: number, radius: number
   const mat = d.add(new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: `varying vec3 vN, vV, vC; varying float vH;
-      void main(){ vH = uv.y; vC = instanceColor; vec4 p = modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * mat3( instanceMatrix ) * normal ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }`,
+      void main(){ vH = uv.y; vC = instanceColor; vec4 p = modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); mat3 I = mat3( instanceMatrix ); /* a beam may be stretched */ vN = normalize( normalMatrix * I * ( normal / vec3( dot( I[0], I[0] ), dot( I[1], I[1] ), dot( I[2], I[2] ) ) ) ); vV = normalize( -p.xyz ); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `varying vec3 vN, vV, vC; varying float vH;
       void main(){ float f = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 1.8 ); gl_FragColor = vec4( vC * f * ( 0.12 + 0.88 * vH ) * pow( max( 0.0, vH ), 1.3 ), 1.0 ); }`,
   }));

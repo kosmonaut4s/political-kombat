@@ -94,9 +94,10 @@ export class Sideways {
   private most = 0;
   private x = 0;
   private z = 0;
-  look(lens: PerspectiveCamera) {
+  /** `behind`: what is at the back of them is seen as well, in the mirror of a car */
+  look(lens: PerspectiveCamera, behind = false) {
     const d = lens.getWorldDirection(this.d), flat = Math.hypot(d.x, d.z), up = Math.tan((lens.fov * Math.PI) / 360), room = flat - up * Math.abs(d.y);
-    this.x = lens.position.x; this.z = lens.position.z; this.wide = room > 0.05 ? (up * lens.aspect) / room : Infinity; this.most = Math.hypot(1, this.wide) * flat;
+    this.x = lens.position.x; this.z = lens.position.z; this.wide = !behind && room > 0.05 ? (up * lens.aspect) / room : Infinity; this.most = Math.hypot(1, this.wide) * flat;
   }
   /** `spare`: how far the thing reaches around its middle. */
   sees(x: number, z: number, spare: number): boolean {

@@ -26,6 +26,9 @@ export const isCar = (k: string | null | undefined): k is CarRide => !!k && k.st
 /** One gets into it from the ground, through a door beside the seat. */
 export type DoorRide = CarRide | 'sky-car';
 export const hasDoor = (k: string | null | undefined): k is DoorRide => isCar(k) || k === 'sky-car';
+/** Somebody else can be taken along in it: beside the driver, or on the sofas of the airship, up to which its light takes them. */
+export type GuestRide = DoorRide | 'sky-ship';
+export const takesGuests = (k: string | null | undefined): k is GuestRide => hasDoor(k) || k === 'sky-ship';
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */
 export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing, /** where all of it looks, while `turn` is that of the figure */ heading: number, /** who sits in it */ held?: Held | null, /** and beside them */ guest?: { gate: number; within: boolean; mine: boolean }): void; end(): void; /** how a boat or a tram lies since the last lead */ readonly lies?: Lies | null }
@@ -42,10 +45,10 @@ export interface Cab { x: number; y: number; z: number; yaw: number; pitch: numb
 /** A car that somebody drives, or that stands somewhere; `car` is its number in the traffic and says which colours it has. `burn`: the turbo, 0 to 1. */
 export interface Driven<K extends Ride = CarRide> { kind: K; car: number; x: number; y: number; z: number; yaw: number; pitch: number; bank: number; solid: number; brake: number; turn: number; burn: number; /** how its wheels turn, how it hangs in its springs and what is bent; nothing of it while it only stands */ b?: Bearing; /** somebody is seen sitting in it */ held?: Held | null; /** and the player looks out of it through their eyes */ within?: boolean; /** how far the door on the right is open, 0 to 1 */ gate?: number; /** the player rides along in it: it is not in their way */ mine?: boolean; gear?: number; revs?: number }
 /** Where a car with its driver is in this picture. `y` is the ground below it, `lies` is its body. */
-export interface Pose { readonly kind: DoorRide; readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly speed: number; readonly b: Bearing; readonly lies: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly pitch: number; readonly bank: number }; /** its driver is just getting out */ readonly out: boolean }
+export interface Pose { readonly kind: GuestRide; readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly speed: number; readonly b: Bearing; readonly lies: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly pitch: number; readonly bank: number }; /** its driver is just getting out */ readonly out: boolean }
 /** Somebody else who takes the player along. */
 export interface Host {
-  readonly kind: DoorRide; /** null as soon as nobody drives it any more */ pose(dt: number): Pose | null;
+  readonly kind: GuestRide; /** which of the seats it is, as soon as it is the player's */ readonly seat: number; /** null as soon as nobody drives it any more */ pose(dt: number): Pose | null;
   /** the seat has been asked for, is the player's, was not to be had, or is lost */ readonly state: 'free' | 'asked' | 'ours' | 'no' | 'gone';
   ask(): void; leave(): void;
   /** told by the player, for the picture of the car */ door: number; within: boolean; sits: boolean;

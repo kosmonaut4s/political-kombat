@@ -56,7 +56,7 @@ export class Sky implements Layer {
       const t = f.time * (0.07 + i * 0.006) + i * 2.1, lean = 0.5 + 0.3 * Math.sin(t * 1.3), turn = i * 1.7 + Math.sin(t) * 1.3, [x, y, z, , power] = SEARCH[i];
       search.aim(i, [x, y, z], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], power * (1 - calm.value));
     }
-    search.commit(); this.dome.update(f.time); this.rain.update(f); this.traffic.update(f); this.ship.update(f, this.taken); this.ray();
+    search.commit(); this.dome.update(f.time); this.traffic.update(f); this.ship.update(f, this.taken); this.rain.update(f, this.ship.hang.matrix); this.ray();
   }
 
   get taken() { return this.traffic.taken; }
@@ -67,7 +67,7 @@ export class Sky implements Layer {
   }
   /** The light of the one that comes, down to where it lands or to whom it takes up. */
   private ray() {
-    const { own } = this.taken, b = own?.beam, { beam: { mesh }, beam } = this; mesh.visible = !!b; if (!own || !b) return;
+    const own = [this.taken.own, ...this.taken.lent].find((o) => o?.beam), b = own?.beam, { beam: { mesh }, beam } = this; mesh.visible = !!b; if (!own || !b) return;
     const from = own.y + 0.2, long = Math.max(0.1, Math.hypot(own.x - b.x, from - b.y, own.z - b.z)), wide = own.kind === 'sky-ship' ? 5 : 2; mesh.position.set(own.x, from, own.z);
     // it leans to where it lands; a little longer than the way, for its light fades towards the end
     beam.aim(0, [0, 0, 0], this.dir.set(b.x - own.x, b.y - from, b.z - own.z).normalize(), RAY, 0.9 * (1 - this.calm.value)); this.turn.makeScale(wide, long * 1.3, wide); mesh.getMatrixAt(0, this.lies); mesh.setMatrixAt(0, this.lies.multiply(this.turn)); beam.commit();

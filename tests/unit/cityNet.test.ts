@@ -64,5 +64,6 @@ describe('everybody else in the city', () => {
 
 it('who rides along with whom is only believed when it can be', () => {
   expect(readCity('{"t":"with","all":[[2,1],[5,3]],"no":1}')).toEqual({ t: 'with', all: [[2, 1], [5, 3]], no: true }); expect(readCity('{"t":"with","all":[]}')).toEqual({ t: 'with', all: [] });
+  expect(readCity('{"t":"with","all":[[2,1],[5,1]],"seats":[0,15]}')).toEqual({ t: 'with', all: [[2, 1], [5, 1]], seats: [0, 15] }); for (const seats of ['[0]', '[0,16]', '[0,-1]', '[0,1.5]', '3']) expect(readCity(`{"t":"with","all":[[2,1],[5,1]],"seats":${seats}}`), seats).toEqual({ t: 'with', all: [[2, 1], [5, 1]] });
   for (const bad of ['[[1,1]]', '[[0,1]]', '[[1]]', '[[1,2,3]]', '[["1",2]]', '[null]', '5']) expect(readCity(`{"t":"with","all":${bad}}`), bad).toBeNull();
 });

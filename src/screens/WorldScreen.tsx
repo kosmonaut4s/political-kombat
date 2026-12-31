@@ -340,7 +340,7 @@ export function WorldScreen() {
             } };
             // whoever has asked for a fight is answered first
             const free = test || s.brawl?.active || s.cheats.fly || !s.mover.grounded || fellows?.nearest(TALK)?.asks ? null : fellows?.lift();
-            if (free) return { title: tr('Bei {name} mitfahren', { name: free.name }), use: () => { const host = fellows?.along(free.id); if (host && s.join(host)) { audio.play('whoosh'); setNote('Du fährst mit. Umsehen geht immer, aussteigen auch.'); } } };
+            if (free) return { title: tr(free.up ? 'Zu {name} ins Luftschiff' : 'Bei {name} mitfahren', { name: free.name }), use: () => { const host = fellows?.along(free.id); if (host && s.join(host)) { audio.play('whoosh'); setNote(free.up ? 'Der Lichtstrahl holt Dich in die Lounge. Umsehen geht immer, aussteigen auch.' : 'Du fährst mit. Umsehen geht immer, aussteigen auch.'); } } };
             const o = fellows?.nearest(TALK), helper = r || o ? null : life?.robots.nearest(x, z, HELPER);
             if (helper) return life!.robots.lead?.who === helper ? { title: tr('Danke, ab hier allein'), use: () => { life!.robots.dismiss(); setWay(null); } }
               : { title: tr('Roboter fragen'), use: () => { life!.robots.talk(helper); covered.current = true; s.listen(false); setNote(null); setTalk({ who: helper }); } };
