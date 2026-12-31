@@ -190,10 +190,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `lounge`: and several in the airship, `fests`: and the piggy bank; an older one would close the line. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `lounge`: and several in the airship, `pillion`: and on a motorcycle, `fests`: and the piggy bank; an older one would close the line. */
   people(playerId) {
     const me = this.all.get(playerId);
-    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, lounge: 1, fests: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, lounge: 1, pillion: 1, fests: 1, shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

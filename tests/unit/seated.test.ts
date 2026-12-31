@@ -19,6 +19,30 @@ beforeAll(() => { readMotion(); });
 const people = () => { const by = ROSTER.map((c) => ({ id: c.id, h: openFigure(c).height })).sort((a, b) => a.h - b.h); return [by[0], by[by.length >> 1], by[by.length - 1]].map((c) => c.id); };
 
 describe('whoever drives is part of what they drive', () => {
+  it('whoever sits behind on two wheels keeps to the saddle, the pegs and the waist in front of them', { timeout: 60_000 }, () => {
+    const worst: Record<string, number> = {}, frame = new Matrix4(), out = new Vector3(), grip = new Vector3(), turn = new Quaternion();
+    for (const id of people()) for (const kind of ['moto', 'hover'] as const) {
+      const env = envOf(id, id === 'merkel' ? 'merz' : 'merkel'), puppet = new Puppet(id); puppet.enter(env, 1);
+      const plain = new Double(puppet, env.def[0]), world = new Group(), walker = new Walker(Object.assign(plain, { addTo: (o: Object3D) => { o.add(puppet.group); }, update: (i: FighterFrame) => { Double.prototype.update.call(plain, i); } }) as unknown as FighterView).addTo(world);
+      const h = held(kind, true)!, b = new Bearing(kind), { rig } = puppet.figure;
+      for (let i = 0; i < 40; i++) {
+        const o = { x: 300 + i * 0.5, y: 34 + Math.abs(Math.sin(i * 0.8)) * 2, z: -200, yaw: i * 0.13, pitch: Math.sin(i * 0.9) * 0.4, bank: Math.cos(i * 0.7) * 0.5 };
+        hold(h, kind, null); frameOf(o, frame);
+        walker.update(1 / 60, i / 60, { ...o, floor: o.y, heading: o.yaw, speed: 20, rise: 0, grounded: true, lean: b, held: h, frame, within: false }, true, { clip: 'car', frame: 10 }, true);
+        world.updateMatrixWorld(true);
+        const off = (what: string, at: Vector3, want: Vector3) => { const d = at.distanceTo(out.copy(want).applyMatrix4(frame)), key = `${id} ${kind} ${what}`; if (i > 1) worst[key] = Math.max(worst[key] ?? 0, d); };
+        off('hip', puppet.joint('pelvis'), h.sat.hip);
+        for (const s of ['l', 'r'] as const) {
+          turn.setFromRotationMatrix(puppet.turned.matrixWorld).multiply(rig.turn(`hand_${s}`, new Quaternion()));
+          grip.fromArray(rig.arms.fingers.rest(s).hold as number[]).multiplyScalar(puppet.turned.getWorldScale(new Vector3()).x).applyQuaternion(turn).add(puppet.joint(`hand_${s}`));
+          off(`hand ${s}`, grip, h.hands[s]); off(`foot ${s}`, puppet.joint(`foot_${s}`), h.feet[s]);
+        }
+      }
+      // room between them: the hips stay behind those of whoever steers
+      if (postOf(kind)!.hip[2] - h.sat.hip.z < 0.25) worst[`${id} ${kind} too near`] = postOf(kind)!.hip[2] - h.sat.hip.z;
+    }
+    expect(Object.entries(worst).filter(([k, d]) => k.endsWith('near') || d > (k.endsWith('hip') ? 0.005 : 0.03)).map(([k, d]) => `${k}: ${(d * 100).toFixed(1)} cm`)).toEqual([]);
+  });
   it('hips, hands and feet keep their place in every vehicle, whatever it does and however tall they are', { timeout: 60_000 }, () => {
     const unseen: string[] = [], worst: Record<string, number> = {}, frame = new Matrix4(), out = new Vector3(), grip = new Vector3(), turn = new Quaternion();
     for (const id of people()) for (const [kind, within] of [...[...CARS, ...KERB_RIDES, ...HULLS].map((k) => [k, false] as const), ...KERB_RIDES.map((k) => [k, true] as const)]) {

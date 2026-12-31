@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Matrix4, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BAR_TURN, BRIDGE_ROOM, CABINS, GLIDER_ROOM, HULL_ROOMS, frameOf, guestOf, held, hold, lay, LOUNGE, postOf, seatIn } from '@/world/play/cabin';
+import { BAR_TURN, BERTHS, BRIDGE_ROOM, CABINS, GLIDER_ROOM, HULL_ROOMS, frameOf, guestOf, held, hold, lay, LOUNGE, postOf, seatIn } from '@/world/play/cabin';
 import { beside } from '@/world/play/climb';
 import { Bearing } from '@/world/play/drive';
 import { CARS, KERB_RIDES } from '@/world/play/seat';
@@ -14,11 +14,17 @@ describe('where somebody sits', () => {
     for (const s of ['l', 'r'] as const) { expect(h.feet[s].distanceTo(h.hip)).toBeLessThan(0.92); expect(h.hands[s].distanceTo(h.hip.clone().add(new Vector3(0, 0.45, -0.12)))).toBeLessThan(0.66); }
   });
   it('beside the driver of every car but the racer there is a seat of the same height on the right, with room for hands and feet', () => {
-    expect(CARS.filter((k) => !guestOf(k))).toEqual(['car-racer']); expect([guestOf('moto'), guestOf('tram'), guestOf('sky-parcel')]).toEqual([null, null, null]); expect(guestOf('sky-car')?.hip[0]).toBe(-postOf('sky-car')!.hip[0]);
+    expect(CARS.filter((k) => !guestOf(k))).toEqual(['car-racer']); expect([guestOf('scooter'), guestOf('bike'), guestOf('sky-parcel')]).toEqual([null, null, null]); expect(guestOf('sky-car')?.hip[0]).toBe(-postOf('sky-car')!.hip[0]);
     for (const [i, kind] of CARS.entries()) {
       const p = guestOf(kind); if (!p) continue; const h = hold(held(kind, true)!, kind, null), [front, back, floor, roof, half] = CABINS[i]; expect(p.hip[0]).toBe(-postOf(kind)!.hip[0]);
       for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(v.x, kind).toBeLessThan(0.02); expect(v.x, kind).toBeGreaterThan(-half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }
       expect(h.hands.l.x).toBeGreaterThan(h.hands.r.x); expect(h.feet.l.x).toBeGreaterThan(h.feet.r.x);
+    }
+  });
+  it('in a boat and in a tram everybody who is taken along has a seat of their own, inside and out of the way of the driver and of the aisle', () => {
+    for (const [kind, room] of [['tram', HULL_ROOMS[0]], ['boat-taxi', HULL_ROOMS[2]], ['boat-police', HULL_ROOMS[3]]] as const) {
+      const [front, back, floor, roof, half] = room, helm = postOf(kind)!, hips = Array.from({ length: BERTHS[kind] }, (_, n) => { const h = hold(held(kind, true, n)!, kind, null); for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(Math.abs(v.x), kind).toBeLessThan(half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); } expect(h.feet.l.distanceTo(h.hip)).toBeLessThan(0.92); return h.hip; });
+      for (const [n, hip] of hips.entries()) { expect(Math.abs(hip.x), kind).toBeGreaterThan(0.4); expect(hip.distanceTo(new Vector3(...helm.hip))).toBeGreaterThan(0.7); for (const o of hips.slice(n + 1)) expect(o.distanceTo(hip)).toBeGreaterThan(0.85); }
     }
   });
   it('in the lounge of the airship everybody has a seat of their own on a sofa and looks out of the window', () => {
