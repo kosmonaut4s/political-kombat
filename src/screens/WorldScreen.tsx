@@ -154,9 +154,9 @@ const QUICK = 1.25;
 /** Seconds after which the place where somebody is gets put down again. */
 const KEEPS = 3;
 
-/** Berlin, and under /berlin/test the plain area on which the engine is tried. */
+/** Berlin, under /berlin/test the plain area on which the engine is tried, and under /berlin/unten the stations below the city, which are not open yet. */
 export function WorldScreen() {
-  const go = useNavigate(), test = useParams().place === 'test', t = useT(), device = useDevice((s) => s.device), showFps = useSettings((s) => s.graphics.showFps);
+  const go = useNavigate(), { place: part } = useParams(), below = part === 'unten', test = part === 'test' || below, t = useT(), device = useDevice((s) => s.device), showFps = useSettings((s) => s.graphics.showFps);
   const area = useRef<HTMLDivElement>(null), fps = useRef<HTMLDivElement>(null), world = useRef<WorldSession | null>(null);
   const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
   const drives = useRiding(ready);
@@ -243,7 +243,7 @@ export function WorldScreen() {
     void (async () => {
       if (hero instanceof Promise) { hero.catch(() => undefined); setAsks('first'); }
       try {
-        const [gr, { WorldSession }, place] = await Promise.all([getRenderer(), import('@/world/WorldSession'), test ? import('@/world/stream/testPlace').then(async (m) => ({ ...(await m.openPlace()), plan: null })) : import('@/world/city/cityPlace').then((m) => m.openPlace())]);
+        const [gr, { WorldSession }, place] = await Promise.all([getRenderer(), import('@/world/WorldSession'), test ? (below ? import('@/world/under/underPlace') : import('@/world/stream/testPlace')).then(async (m) => ({ ...(await m.openPlace()), plan: null })) : import('@/world/city/cityPlace').then((m) => m.openPlace())]);
         if (gone) return;
         setBuilt(1);
         chip.current = gr;
@@ -360,7 +360,7 @@ export function WorldScreen() {
         // only whoever could be loaded is remembered
         if (first) useStoryAvatar.getState().choose(picked);
         gr.onQuality = (q) => s.quality(q);
-        people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
+        people = new Rivals(gr, s.view.world, s.ground, below ? [] : test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         if (!test) {
           s.extras.push(eggs = new Eggs(s.view.world, s.ground, () => s.camera.yaw, () => useSettings.getState().graphics.quality !== 'LOW', () => s.time, () => fellows?.places ?? []));
           eggs.onStart = (id) => fellows?.egg(id);
@@ -437,7 +437,7 @@ export function WorldScreen() {
     const put = () => { if (world.current && !test) keepPlace(world.current.mover); };
     window.addEventListener('pagehide', put);
     return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
-  }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit]);
+  }, [openMenu, test, below, show, openMap, closeMap, challenge, play, ask, visit]);
   useEffect(() => {
     if (!ready || !showFps) return;
     const n = window.setInterval(() => { const f = world.current?.stats(); if (f && fps.current) fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k · CPU ${f.work.toFixed(1)} ms · ${f.chip}`; }, 500);
@@ -677,14 +677,14 @@ export function WorldScreen() {
       <div ref={area} className="absolute inset-0 touch-none" />
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
-        : (!ready || (film?.scene === ARRIVAL && !rolling)) && (test ? <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" /> : <LoadingFilm done={built} />)}
+        : (!ready || (film?.scene === ARRIVAL && !rolling)) && (test ? <FilmWait arena="brandenburg" label={t('Offene Welt')} title={below ? 'Underground Berlin' : 'Testfläche'} /> : <LoadingFilm done={built} />)}
       {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {ready && <div className="contents" inert={open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped ? 'hidden' : undefined }}>
         <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3">{/* never under the mini map, which is as wide as in map.css */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
-          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
+          <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{below ? 'Underground Berlin' : test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
           {!test && <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2 text-gold" data-testid="world-credits"><Short full={t('{n} Credits', { n: credits })} short={`${credits} C`} /></span>}
           {!test && <EnergyChip />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Ort bewerten')} title={t('Ort bewerten')} data-testid="world-rate" onClick={openRate}><span aria-hidden="true">👍💡</span>{device === 'keyboard' && <kbd className="key ml-2">B</kbd>}</button>}
