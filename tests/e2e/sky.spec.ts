@@ -5,7 +5,7 @@ import { SLOW } from './helpers';
 interface Offer { kind: string; car: number; x: number; y: number; z: number; flies: boolean }
 interface Flown { kind: string; n: number; x: number; y: number; z: number; held?: object | null }
 interface W { __world: {
-  seated: string | null; coming: boolean; dials: { speed: number } | null; hail(high: boolean): Offer | null; jumpTo(x: number, z: number, h: number): Promise<boolean>;
+  seated: string | null; coming: boolean; thing: { title: string } | null; dials: { speed: number } | null; hail(high: boolean): Offer | null; jumpTo(x: number, z: number, h: number): Promise<boolean>;
   mover: { x: number; y: number; z: number; vx: number; vz: number; grounded: boolean }; camera: { yaw: number; pitch: number }; ground: { height(x: number, z: number): number | null };
   view: { sky: { nearest(x: number, z: number): Offer | null; ship: { now: Flown }; taken: { own: Flown | null; lent: Set<Flown>; gone(n: number): boolean; all(): Iterable<Flown> } } };
 } }
@@ -20,13 +20,14 @@ const two = async (browser: Browser, page: Page) => {
   for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); }
   return { kit, other, errors };
 };
-/** Stands below one of that kind, where it can come down, and gets in: the key is pressed in the very picture in which it is the next one, or with few pictures a second another one has taken its place. */
+/** Stands below one of that kind, where it can come down, and gets in: the key is pressed in the very picture in which the button names it, or with few pictures a second another one has taken its place. */
+const NAMES: Record<string, string> = { 'sky-car': 'Schwebewagen', 'sky-parcel': 'Paketdrohne', 'sky-ship': 'Luftschiff' };
 const call = async (page: Page, kind: string) => {
-  const below = () => page.evaluate((kind) => {
-    const { __world: w } = window as unknown as W; if (w.seated) return w.seated; const o = w.hail(true); if (o?.kind === kind) { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyE', key: 'e', cancelable: true })); return 'ready'; }
+  const below = () => page.evaluate(([kind, name]) => {
+    const { __world: w } = window as unknown as W; if (w.seated) return w.seated; if (w.thing?.title.includes(name)) { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyE', key: 'e', cancelable: true })); return 'ready'; }
     // a little beside the way of the traffic below, below the next one of the sky
     const t = kind === 'sky-ship' ? w.view.sky.ship.now : w.view.sky.nearest(w.mover.x, w.mover.z); if (kind === 'sky-ship' && t) { w.mover.x = t.x; w.mover.z = t.z; w.mover.y = w.ground.height(t.x, t.z) ?? 0; } return '';
-  }, kind);
+  }, [kind, NAMES[kind]] as const);
   // with few pictures a second it has often flown on before the key is heard: then once more for the next one
   await expect(async () => {
     // when it had flown on somebody who was standing there may have been spoken to instead

@@ -33,7 +33,9 @@ export async function serve() {
   };
   /** A page with the login of somebody, on this server. */
   const lead = async (page: Page, me: Member | null) => {
-    const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`); });
+    const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); // on a slow machine the page gives up waiting for the answer to a save that has arrived: the next one is then refused once, and both are put together (store/profile.ts)
+    let lost = false; page.on('requestfailed', (r) => { if (r.url().endsWith('/profile/save')) lost = true; });
+    page.on('console', (m) => { if (m.type() === 'error' && !(lost && m.text().includes('409') && m.location().url.endsWith('/profile/save'))) errors.push(`${m.text()} ${m.location().url}`); });
     const open = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     await page.route('http://localhost:8080/**', async (r) => { try { const q = r.request(), a = await r.fetch({ url: q.url().replace('localhost:8080', home) }); await r.fulfill({ response: a, headers: { ...a.headers(), ...open } }); } catch (e) { /* the page was closed while an answer was on its way */ if (!page.isClosed() && !String(e).includes('disposed')) throw e; } });
     await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => {
