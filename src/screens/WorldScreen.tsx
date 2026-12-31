@@ -485,8 +485,8 @@ export function WorldScreen() {
   useEffect(() => {
     if (!ready || !admin) return;
     const give = ({ fly, speed, leap }: Cheats) => { ready.cheats = { fly, speed, leap }; }, stop = useCheats.subscribe(give);
-    give(useCheats.getState()); ready.onCheats = () => useCheats.getState().set({ open: true });
-    return () => { stop(); ready.onCheats = null; };
+    give(useCheats.getState()); ready.onCheats = () => useCheats.getState().set({ open: true }); ready.onFly = (fly) => useCheats.getState().set({ fly });
+    return () => { stop(); ready.onCheats = ready.onFly = null; };
   }, [ready, admin]);
   /** A controller is for the panel while it is open, and the world waits. This ends in the same step in which a card or a film comes, before that one asks for the buttons. */
   const steers = panel && admin && device === 'gamepad' && !duel && !film && !asks && !menu && !office && !person;
