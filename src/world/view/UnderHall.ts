@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three';
-import { FLIGHTS, HALL, inRoom, pillarsOf, PLATFORM, RAILS, type Room, ROOMS, sidesOf, STAIR, TUBE } from '../under/area';
+import { BENCH, FLIGHTS, HALL, inRoom, pillarsOf, PLATFORM, RAILS, type Room, ROOMS, sidesOf, STAIR, TUBE } from '../under/area';
 import { PART, Shape, SIGN, stairsUp } from './UnderShape';
 
 /** Metres: the board that tells when the next train comes. */
@@ -42,7 +42,7 @@ export function hall(r: Room, name: number): BufferGeometry {
     for (const s of [-1, 1]) for (let i = 1; i < 4; i++) { const a = s * (L + (3 - i) * 0.45), y = (H * i) / 3; across(a, -W, W, y - H / 3, y, s, PART.side); if (i < 3) { flat(Math.min(a, a - s * 0.45), Math.max(a, a - s * 0.45), -W, W, y, PART.top); for (const k of [-1, 1]) along(Math.min(a, a - s * 0.45), Math.max(a, a - s * 0.45), k * W, 0, y, k, PART.side); } }
     // two long lamps, benches between the columns, and the name of the station on both walls and over the platform
     for (const c of [-2.4, 2.4]) box(-L + 2, L - 2, c - 0.09, c + 0.09, 4.62, 4.74, PART.lamp);
-    for (const a of [-26, -10, 10, 26]) { box(a - 1.1, a + 1.1, -0.42, 0.42, H + 0.4, H + 0.47, PART.metal); for (const e of [-0.9, 0.9]) box(a + e - 0.05, a + e + 0.05, -0.34, 0.34, H, H + 0.4, PART.metal); }
+    for (const a of BENCH.at) { box(a - BENCH.long, a + BENCH.long, -BENCH.wide, BENCH.wide, H + BENCH.high - 0.07, H + BENCH.high, PART.metal); for (const e of [-0.9, 0.9]) box(a + e - 0.05, a + e + 0.05, -0.34, 0.34, H, H + 0.4, PART.metal); }
     for (let a = -40; a <= 40; a += 20) for (const s of [-1, 1]) s0.sign(name, a, s * (HALL.wide - 0.04), 2.5, -s);
     // when the next train comes, over the side at which it stops: seen from both ends
     for (const a of [-15, 15]) for (const back of [0, 1]) {

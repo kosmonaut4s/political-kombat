@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DoubleSide, Float32BufferAttribute, type IUniform, MeshDepthMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RGBADepthPacking, ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, type Texture, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, DoubleSide, Float32BufferAttribute, type IUniform, MeshDepthMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, RGBADepthPacking, ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, type Texture, Vector3, type Vector4 } from 'three';
 import { NEON } from '../../city/format';
 import { SIDE, WIDE } from './PeopleBake';
 import { DUSK_GLSL, fog } from './PropsTrees';
@@ -31,10 +31,11 @@ const MOVED_GLSL = /* glsl */`
 /**
  * Somebody in the rain between neon signs. The skin is moved with the matrices that have been worked out before. The light is that of AirHero, looked
  * up where they stand: from behind on both sides in the colour of the signs there, which draws the outline, and a weak one from the front for the face.
+ * `uUnder`: the light of the lamps below the city, and 1 for whoever is there, where it does not rain.
  */
-export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Texture, table: IUniform<Texture>): ShaderMaterial {
+export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared & { uniforms: { uUnder: IUniform<Vector4> } }, skin: Texture, table: IUniform<Texture>): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...fog(), uTime, uGlow, uVeil, uCalm, uTable: table, uSkin: { value: skin } }, fog: true, side: DoubleSide,
+    uniforms: { ...fog(), uTime, uGlow, uVeil, uCalm, uUnder, uTable: table, uSkin: { value: skin } }, fog: true, side: DoubleSide,
     vertexShader: /* glsl */`
       ${GLOW_GLSL}
       #include <fog_pars_vertex>
@@ -64,7 +65,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
     fragmentShader: /* glsl */`
       ${DUSK_GLSL} ${THIN_GLSL}
       #include <fog_pars_fragment>
-      uniform sampler2D uSkin; uniform float uTime;
+      uniform sampler2D uSkin; uniform float uTime; uniform vec4 uUnder;
       varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead; flat varying vec4 vStyle;
       float hash( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
       void main() {
@@ -82,11 +83,12 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm } }: Shared, skin: Te
         // some have dyed their hair: what is dark at the top and the back of a head
         if ( vStyle.w > 0.5 && vStyle.w < 1.5 ) c = mix( c, vStyle.rgb * ( 0.12 + most * 1.6 ), 0.85 * vBare.x * smoothstep( 1.6, 1.68, vRest.y - vRest.z * 0.9 ) * ( 1.0 - smoothstep( 0.2, 0.42, most ) ) );
         // rain lies on whatever looks up, unless there is an umbrella: dark cloth that shines
-        float roof = min( 1.0, dot( vLamp.rgb, vec3( 1.0 ) ) * 2.0 ), wet = smoothstep( 0.15, 0.85, n.y ) * ( 1.0 - 0.75 * vBare.x ) * ( 1.0 - 0.8 * roof ), gloss = 0.1 + 0.9 * wet;
+        float roof = min( 1.0, dot( vLamp.rgb, vec3( 1.0 ) ) * 2.0 ), wet = smoothstep( 0.15, 0.85, n.y ) * ( 1.0 - 0.75 * vBare.x ) * ( 1.0 - 0.8 * roof ) * ( 1.0 - uUnder.a ), gloss = 0.1 + 0.9 * wet;
         c *= 1.0 - 0.3 * wet;
         float far = length( vEye ), front = dot( n, e ), edge = pow( max( 0.0, 1.0 - max( 0.0, front ) ), 2.2 ) * smoothstep( - 0.12, 0.05, front ), low = smoothstep( 0.0, 0.5, vHigh );
         vec3 light = c * dusk( n, vGlow, vHigh, 0.35 + 0.65 * low ), cloth = c * 0.62 + 0.016;
         vec3 key[ 3 ] = vec3[ 3 ]( vLeft, vRight, vFront * ( 1.0 + 0.8 * vBare.x ) ), from[ 3 ] = vec3[ 3 ]( vec3( - 0.74, 0.4, - 0.54 ), vec3( 0.88, 0.16, - 0.45 ), vec3( - 0.4, 0.62, 0.68 ) );
+        light += c * uUnder.rgb * ( 0.66 + 0.34 * n.y ) * ( 0.5 + 0.5 * low );
         for ( int i = 0; i < 3; i ++ ) {
           float d = dot( v, from[ i ] ), wide = clamp( d * 0.8 + 0.2, 0.0, 1.0 ), shine = pow( max( 0.0, dot( v, normalize( from[ i ] + w ) ) ), 24.0 + 60.0 * wet );
           light += key[ i ] * ( cloth * wide * wide + ( i < 2 ? edge * smoothstep( 0.0, 0.6, d ) * 0.85 : 0.0 ) + shine * gloss * ( i < 2 ? 0.5 : 0.22 ) );

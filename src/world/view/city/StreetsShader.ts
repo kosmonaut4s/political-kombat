@@ -89,6 +89,8 @@ const GROUND = /* glsl */`
 #define FINE_TO ( LEVEL > 0 ? 4.6 : 1.5 )
 #if LEVEL > 0
 const float KERB[ 6 ] = float[ 6 ]( 0.2075, 0.3916, 0.3217, 0.2052, 0.042, -0.168 );
+// how far the road lies below the pavement, in metres: nobody walks lower there, but the side of the kerb is seen
+#define DEEP 0.085
 #else
 const float KERB[ 3 ] = float[ 3 ]( 0.4, 0.4, 0.2 );
 #endif
@@ -121,6 +123,14 @@ vec2 awake( vec2 p, vec2 heart, float late ) {
   float swell = mod( uTime * 3.4 - distance( p, heart ) + 2.6 * sin( p.y * 0.13 + p.x * 0.07 ) + 1.4 * sin( p.y * 0.31 ) - late * 2.0 + 5.0, 74.0 ) - 5.0;
   return ( w + vec2( 0.32 * exp( - swell * swell * 0.7 ), 0.3 * smoothstep( -1.5, 1.5, swell ) * exp( - max( swell, 0.0 ) * 0.4 ) ) ) * ( 1.0 - 0.5 * uStill );
 }
+#if LEVEL > 0
+/** The lid of a drain, q from its middle: a ring of iron around a plate with studs, and round holes. x: how much of the pixel it is, y: how much of that a gap or a hole, z: the part of it that is a hole; the slope of the iron goes to n. */
+vec3 lid( vec2 q, float px, out vec2 n ) {
+  float l = length( q ), gap = max( line( l - 0.315, 0.005, px ), line( l - 0.375, 0.004, px ) ); vec2 c = ( fract( q / 0.052 ) - 0.5 ) * 0.052; float stud = cover( 0.016 - max( abs( c.x ), abs( c.y ) ), px ) * step( l, 0.295 );
+  float turn = atan( q.y, q.x ) * 1.2732, hole = cover( 0.017 - length( vec2( ( fract( turn ) - 0.5 ) * 0.7854 * l, l - 0.215 ) ), px );
+  n = c / 0.026 * ( 1.0 - stud ) * 0.4 * step( l, 0.295 ); return vec3( cover( 0.375 - l, px ), max( gap, max( hole, 0.45 * ( 1.0 - stud ) * step( l, 0.295 ) ) ), hole );
+}
+#endif
 void ground() {
   vec2 p = vP.xz; gDx = dFdx( p ); gDy = dFdy( p ); gFar = length( vViewPosition );
   vec4 d = metres( texture2D( uSurf, ( vAt * 2.0 + 0.5 ) / ${SURF}.0 ) );
@@ -159,6 +169,15 @@ void ground() {
     shine = mix( mix( CYAN, rose, turn ), near, 0.3 ) * wake.x + mix( mix( rose, CYAN, turn ), near, 0.3 ) * wake.y * 0.3;
   }
 
+  // what is only seen from close by: the grain of the stone, how wide a pixel is along both sides of a slab, and the way to the eye
+  #if LEVEL > 0
+  float close = 1.0 - smoothstep( 13.0, 24.0, gFar ), seamPix = clamp( pix, 0.0015, 0.02 ); vec4 grit = close > 0.0 && lawn < 1.0 ? mix( vec4( 0.5 ), fine( r, ${layer(FINE.grit)} ), close ) : vec4( 0.5 );
+  // Cracks run across the road and along it, and a cloud makes them wander. In metres to the next one, more or less.
+  float bent = close > 0.0 && lawn < 1.0 ? fine( p, 0.0, 1.0 / 21.0 ).r - 0.5 : 0.0; vec2 net = abs( fract( r / vec2( 9.7, 7.3 ) + bent * vec2( 0.1, 0.14 ) ) - 0.5 ) * vec2( 9.7, 7.3 ); float crack = min( net.x, net.y );
+  vec3 toEye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ); float lean = clamp( dot( toEye.xz, g ) / max( toEye.y, 0.05 ), -5.0, 7.0 ) * firm * ( 1.0 - smoothstep( FINE_AT * 0.5, FINE_AT * 0.9, gFar ) );
+  // along the kerb, measured so that a joint stands at a right angle to it
+  float stoneAt = along + ( abs( g.x ) > abs( g.y ) ? - g.y : g.x ) * ( d.r + 0.15 );
+  #endif
   vec3 side = mix( PINK, CYAN, hue ) * ( 1.0 - 0.75 * smoothstep( 50.0, 220.0, gFar ) );
 
   if ( road > 0.0 ) {
@@ -166,8 +185,29 @@ void ground() {
     vec3 alb = vec3( 0.017, 0.0155, 0.015 ) * ( 0.4 + a.b ) * ( 0.65 + 0.7 * big.g ); float rough = mix( 0.5, 0.3, mid.g ); vec3 emit = vec3( 0.0 );
     // places where the road was mended
     vec2 c = floor( r / 9.0 ), h = hash2( c ), e = abs( r - ( c + 0.35 + 0.3 * h ) * 9.0 ) - vec2( 0.7 + 2.0 * h.y, 0.5 + 1.2 * h.x ); float mend = max( e.x, e.y );
+    #if LEVEL > 0
+    // wheels have polished two tracks in every lane; the stones of the asphalt stand out between them
+    float lane2 = abs( abs( mod( d.r - 0.2, 3.4 ) - 1.7 ) - 0.85 ), worn2 = ( 1.0 - smoothstep( 0.12, 0.5, lane2 ) ) * step( 2.4, wide ); alb *= mix( 0.75 + 0.5 * grit.b, 1.0, 0.4 ) * ( 1.0 - 0.22 * worn2 ); rough -= 0.07 * worn2; rough += ( a.b - 0.45 ) * 0.25 * close;
+    #endif
     if ( h.x > 0.55 ) { alb *= mix( 1.0, 0.55, cover( -mend, pix ) ); rough -= 0.1 * cover( -mend, pix ); alb *= 1.0 - 0.6 * line( mend, 0.025, pix ); }
     pool = smoothstep( 0.66, 0.84, big.r * 0.45 + mid.r * 0.55 + 0.14 * exp( -d.r * 1.3 ) + 0.05 * ( 0.5 - a.a ) + 0.17 * flood );
+    #if LEVEL > 0
+    float flat3 = 1.0; vec2 dent = vec2( 0.0 );
+    if ( close > 0.0 ) {
+      // where the road is old it has cracks; every second one was closed with a band of bitumen, black and smooth
+      float old = smoothstep( 0.42, 0.55, big.b * 0.75 + mid.r * 0.25 ) * close, shut = step( 0.5, big.r ), wideness = mix( 0.003 + 0.004 * mid.g, 0.017 + 0.008 * mid.g, shut ) * old, fill = clamp( ( wideness - crack ) / max( pix, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * wideness / pix );
+      alb *= 1.0 - fill * mix( 0.85, 0.7, shut ); rough = mix( rough, mix( 0.7, 0.2, shut ), fill ); flat3 = 1.0 - fill * shut;
+      // lids of iron over the drains, in the middle of a lane or of the road; light comes up through their holes
+      vec2 k = floor( r / 11.0 ), o = hash2( k + 5.0 ), q2 = r - ( k + 0.2 + 0.6 * o ) * 11.0;
+      if ( o.x > 0.35 && dot( q2, q2 ) < 0.17 ) {
+        vec4 there = plain( vAt - q2 * mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) );
+        if ( there.r > 1.1 && there.g < -1.5 ) {
+          vec2 n; vec3 m = lid( q2, seamPix, n ); m.x *= close; alb = mix( alb, vec3( 0.05, 0.047, 0.05 ) * ( 0.6 + 0.8 * grit.b ) * ( 1.0 - 0.85 * m.y ), m.x ); rough = mix( rough, 0.3 + 0.4 * m.y, m.x ); flat3 *= 1.0 - m.x; dent = n * m.x; pool *= 1.0 - m.x;
+          emit += m.x * m.z * q * mix( CYAN, PINK, step( 0.7, o.y ) ) * ( 0.5 + 0.35 * sin( uTime * 0.8 + o.y * 40.0 ) );
+        }
+      }
+    }
+    #endif
     // paint in the middle, and between the lanes of a wide road
     float bar = 0.0;
     if ( d.a + d.r > 2.7 && gFar < FINE_AT * 2.0 && d.g < -1.0 && ( d.a < 0.7 || ( LEVEL > 0 && abs( d.r - 3.4 ) < 0.4 ) ) ) {
@@ -182,7 +222,7 @@ void ground() {
     }
     // people cross here: marked by Streets.add as grass within a road, which exists nowhere else, and measured across instead of to the middle
     float walk = cover( d.g, f.g ) * cover( d.r - 0.7, f.r ), beam = cover( 0.28 - abs( fract( d.a / 1.1 ) - 0.5 ) * 1.1, f.a );
-    float worn = smoothstep( 0.2, 0.5, a.b * 0.5 + fine( p, 0.0, 1.0 / 5.0 ).a * 0.6 ); bar = max( bar, walk * beam * 0.7 ) * worn;
+    bar = max( bar, walk * beam * 0.7 ); if ( bar > 0.0 ) bar *= smoothstep( 0.2, 0.5, a.b * 0.5 + fine( p, 0.0, 1.0 / 5.0 ).a * 0.6 );
     alb = mix( alb, vec3( 0.34, 0.35, 0.38 ), bar * 0.8 ); rough = mix( rough, 0.42, bar ); pool *= 1.0 - 0.6 * bar;
     emit += bar * vec3( 0.05, 0.06, 0.08 ) + walk * beam * q * mix( CYAN, vec3( 0.5, 0.8, 1.0 ), 0.35 ) * ( 0.22 + 0.5 * smoothstep( 0.8, 1.0, sin( along * 0.9 + d.a * 1.1 - uTime * 2.2 ) ) );
     emit += shine * mix( 1.8 * smoothstep( 0.6, 1.0, a.b ), 0.17, smoothstep( 0.003, 0.012, pix ) );
@@ -195,8 +235,19 @@ void ground() {
     #endif
     // what the light in the kerb throws on the wet road
     emit += side * q * firm * exp( -d.r * 3.2 ) * 0.075;
-    alb *= 0.45 + 0.55 * smoothstep( 0.0, 0.16, d.r );
-    gAlb += alb * road; gRough = mix( gRough, rough, road ); gN += ( a.rg - 0.5 ) * 0.42 * road; gEmit += emit * road;
+    #if LEVEL > 0
+    // Seen from the road the kerb has a side: the look goes on below the pavement until it meets the stone or the asphalt. A shadow lies where both meet.
+    float foot = d.r - DEEP * lean * ( 1.0 - smoothstep( 0.6, 2.6, d.r ) ), stone = lean > 0.0 ? cover( - foot, f.r * 1.4 ) : 0.0; alb *= 0.3 + 0.7 * smoothstep( 0.0, 0.14, max( foot, 0.0 ) );
+    vec2 bumps = ( a.rg - 0.5 ) * ( 0.42 + 0.7 * close ) * flat3 + dent;
+    if ( stone > 0.0 ) {
+      float up = 1.0 - clamp( d.r / max( DEEP * lean, 0.001 ), 0.0, 1.0 ), joint = line( fract( stoneAt ) - 0.5, 0.006, pix );
+      alb = mix( alb, vec3( 0.085, 0.08, 0.082 ) * ( 0.35 + 0.65 * up ) * ( 0.45 + 1.1 * grit.b ) * ( 1.0 - 0.8 * joint ), stone ); rough = mix( rough, 0.62, stone ); pool *= 1.0 - stone; emit = mix( emit, side * q * 0.05 * up, stone ); bumps = mix( bumps, ( grit.rg - 0.5 ) * 0.5, stone ); gWave *= 1.0 - stone;
+    }
+    gN += bumps * road;
+    #else
+    alb *= 0.45 + 0.55 * smoothstep( 0.0, 0.16, d.r ); gN += ( a.rg - 0.5 ) * 0.42 * road;
+    #endif
+    gAlb += alb * road; gRough = mix( gRough, rough, road ); gEmit += emit * road;
   }
   float walk = 1.0 - road - lawn;
   if ( walk > 0.0 ) {
@@ -210,8 +261,29 @@ void ground() {
     #endif
     vec3 alb = mix( vec3( 0.044, 0.044, 0.05 ), vec3( 0.074, 0.069, 0.07 ), slab ) * ( 0.25 + a.b ) * ( 0.7 + 0.5 * big.g ); float rough = mix( 0.52, 0.34, big.r ) + 0.12 * ( a.b - 0.5 ); vec3 emit = vec3( 0.0 );
     alb *= mix( 1.0, 0.5, open * cover( 0.3 - band, pix ) );
+    #if LEVEL > 0
+    vec2 tip2 = vec2( 0.0 );
+    if ( close > 0.0 ) {
+      // Slabs from close by: no two of one colour, none quite level, with sharp joints and worn edges; a few are cracked, and there is chewing gum on them. Small stones are of all kinds of rock with sand between them.
+      vec2 s2 = fract( slot ) - 0.5, e = 0.5 - abs( s2 ), edge = ( 1.0 - smoothstep( 0.003, 0.016, e ) ) * sign( s2 ); float flag = slab * cover( band - 0.3, pix ) * close, gap = max( line( e.x, 0.0035, max( fr.x, 0.001 ) ), line( e.y, 0.0035, max( fr.y, 0.001 ) ) );
+      vec2 gum = hash2( floor( r * 2.3 ) + 9.0 ); float spot = step( 0.62, gum.x ) * cover( 0.009 + 0.012 * gum.y - length( ( fract( r * 2.3 ) - 0.2 - 0.6 * gum.yx ) / 2.3 ), seamPix ), broken = own.x > 0.88 ? line( dot( s2, vec2( cos( own.y * 6.3 ), sin( own.y * 6.3 ) ) ) + bent * 0.4, 0.0022, seamPix ) : 0.0;
+      vec3 rock = mix( vec3( 1.07, 1.0, 0.92 ), vec3( 0.94, 0.99, 1.05 ), own.y ) * ( 0.72 + 0.5 * own.x ) * ( 0.42 + 1.16 * grit.b ) * ( 1.0 - 0.82 * gap ) * ( 1.0 - 0.7 * broken ) * ( 1.0 - 0.45 * spot );
+      vec3 small = mix( vec3( 0.97, 0.98, 1.03 ), vec3( 1.16, 1.06, 0.92 ), smoothstep( 0.3, 0.62, a.b ) ) * ( 0.6 + 0.8 * grit.b ); small = mix( vec3( 0.75, 0.62, 0.48 ), small, smoothstep( 0.15, 0.6, a.a ) );
+      alb *= mix( mix( vec3( 1.0 ), small, close ), rock, flag ); rough += flag * ( 0.16 * ( grit.b - 0.5 ) + 0.1 * ( own.y - 0.5 ) ) + 0.3 * gap * flag;
+      tip2 = flag * ( ( grit.rg - 0.5 ) * 0.5 + edge * 0.3 + ( own - 0.5 ) * 0.045 ) + ( 1.0 - flag ) * close * ( ( a.rg - 0.5 ) * 0.5 + ( grit.rg - 0.5 ) * 0.3 );
+    }
+    #endif
     // the kerb is a long stone of its own
-    float kerb = cover( d.r + 0.3, f.r ); alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.6 + 0.4 * mid.a ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.015, f.r ) ) * ( 1.0 - 0.7 * line( fract( along ) - 0.5, 0.012, pix ) ), kerb ); rough = mix( rough, 0.3, kerb );
+    float kerb = cover( d.r + 0.3, f.r );
+    #if LEVEL > 0
+    float mine = hash2( vec2( floor( stoneAt + 0.5 ), step( 0.5, hue ) ) ).x, chip = 0.006 + 0.012 * mid.g * grit.a;
+    alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.75 + 0.4 * mine ) * mix( 0.6 + 0.4 * mid.a, 0.45 + 1.05 * grit.b, close ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.007, f.r ) ) * ( 1.0 - 0.8 * line( fract( stoneAt ) - 0.5, 0.006, pix ) ), kerb );
+    // its edges are worn round, and they glint
+    tip2 = mix( tip2, ( grit.rg - 0.5 ) * 0.4 * close + g * firm * ( smoothstep( -0.03 - chip, 0.0, d.r ) - 0.6 * ( 1.0 - smoothstep( -0.29, -0.27, d.r ) ) ) * 0.4, kerb );
+    #else
+    alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.6 + 0.4 * mid.a ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.015, f.r ) ) * ( 1.0 - 0.7 * line( fract( along ) - 0.5, 0.012, pix ) ), kerb );
+    #endif
+    rough = mix( rough, 0.3, kerb );
     // a thin tube of light in a groove of the kerb, with a slow swell that runs along it
     float rim = d.r + 0.15, tube = q * firm; alb *= 1.0 - 0.75 * line( rim, 0.035, f.r ) * tube;
     emit += side * tube * ( line( rim, 0.011, f.r ) * ( 2.6 + 3.2 * comet( along + uTime * 9.0, 72.0 ) ) + exp( -abs( rim ) * 9.0 ) * 0.09 );
@@ -238,6 +310,9 @@ void ground() {
     float path = q * ( 1.0 - smoothstep( -11.0, -7.0, d.r ) ) * smoothstep( -2.6, -0.1, d.g ) * step( d.b, -1.0 );
     emit += path * TEAL * ( line( d.g + 0.12, 0.024, f.g ) * ( 0.5 + 1.2 * mid.b ) + 0.16 * exp( d.g * 1.7 ) ) * ( 0.65 + 0.35 * sin( p.x * 0.31 + p.y * 0.23 - uTime * 0.7 ) );
     gAlb += alb * walk; gRough = mix( gRough, rough, walk ); gN += ( a.rg - 0.5 ) * ( 0.9 - 0.4 * slab ) * ( 1.0 - kerb ) * walk; gEmit += emit * walk; high = a.a;
+    #if LEVEL > 0
+    gN += tip2 * walk;
+    #endif
   }
   if ( lawn > 0.0 ) {
     // Blades finer than a pixel would twinkle with every step of the camera: a little softer than sharp, and from afar only what they give together.

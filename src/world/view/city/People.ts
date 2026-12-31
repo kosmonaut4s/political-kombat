@@ -1,24 +1,25 @@
 import { life } from './LifeField';
-import { type BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, type SkinnedMesh, type Texture, Vector3, WebGLRenderTarget } from 'three';
+import { type BufferGeometry, type Color, DataTexture, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, type SkinnedMesh, type Texture, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Disposer } from '@/game/arenas/kit';
 import { ACTOR_LAYER } from '@/game/rendering/PlanarReflection';
 import type { QualityId } from '@/game/rendering/quality';
 import { floatBones } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
-import { NEON } from '../../city/format';
+import { GLOW_MOST, NEON } from '../../city/format';
 import { type Roof, ROOFS } from '../../city/roofs';
 import type { Chunk } from '../../core/chunk';
 import { BONES, CAST, type Clip, MOVES } from '../../people/cast';
 import { Crowd, type Person } from '../../people/crowd';
 import { guestsOf, party, type RoofGuest } from '../../people/roofGuests';
+import type { Folk } from '../../under/folk';
 import { alike, bake, canHold, FEET, HELD, type Motion, moment, type Rig, rigOf } from './PeopleBake';
 import { BODY, bodyLook, bodyShade, PHONE, phone, phoneLook, Saying, SPOT, spot, spotLook, UMBRELLA, umbrella, umbrellaLook } from './PeopleLook';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** How many people there are, how many of CAST they look like, and how many are drawn finely. */
-const LEVELS: Readonly<Record<QualityId, { most: number; kinds: number; fine: number; /** guests of the party on a roof */ party: number }>> = { LOW: { most: 14, kinds: 4, fine: 2, party: 8 }, MEDIUM: { most: 32, kinds: 12, fine: 6, party: 18 }, HIGH: { most: 60, kinds: CAST.length, fine: 13, party: 30 }, ULTRA: { most: 84, kinds: CAST.length, fine: 26, party: 36 } };
-const ROOM = 84 + 36;
+const LEVELS: Readonly<Record<QualityId, { most: number; kinds: number; fine: number; /** guests of the party on a roof */ party: number; /** the share of those who are below the city */ below: number }>> = { LOW: { most: 14, kinds: 4, fine: 2, party: 8, below: 0.3 }, MEDIUM: { most: 32, kinds: 12, fine: 6, party: 18, below: 0.6 }, HIGH: { most: 60, kinds: CAST.length, fine: 13, party: 30, below: 1 }, ULTRA: { most: 84, kinds: CAST.length, fine: 26, party: 36, below: 1 } };
+const ROOM = 150;
 /** Nobody is as tall as the next one: a share of the usual height. And one in five has dyed hair (1), some wear bands of light (2) or glowing soles (3). */
 const sizeOf = ({ own }: Person): number => 0.94 + 0.11 * ((own * 137.3) % 1), styleOf = ({ own }: Person): number => { const k = (own * 53.7) % 1; return k < 0.2 ? 1 : k < 0.34 ? 2 : k < 0.44 ? 3 : 0; };
 /** Metres: up to which somebody is drawn finely, from which on nobody is seen, and within which of the camera nobody is drawn. */
@@ -26,7 +27,9 @@ const FINE = 14, FAR = 90, CLOSE = 1.2;
 /** Seconds of the living city before the first file is asked for, and in which people appear when theirs has come; milliseconds of a picture for working out the movements. */
 const WAIT = 1.2, COME = 0.8, SPARE = 3;
 /** How bright the light of an umbrella is, and seconds in which it opens; how bright that of a telephone is in each of the clips that have one; when in its clip a picture is taken. */
-const LAMP = 0.85, OPEN = 0.7, /** and how bright the light of a party is on its guests */ PARTY = 0.6, PHONES: Partial<Record<Clip, number>> = { text: 1, phone: 0.45, photo: 0.5 }, SNAP = 0.45;
+const LAMP = 0.85, OPEN = 0.7, /** and how bright the light of a party is on its guests */ PARTY = 0.6, PHONES: Partial<Record<Clip, number>> = { text: 1, sittext: 1, phone: 0.45, photo: 0.5 }, SNAP = 0.45;
+/** Metres up to which somebody is seen below the city, and the light of the lamps there. */
+const DEEP = 78, LAMPS = 0.64;
 
 /** One shape for many people, and the numbers that tell them apart. */
 class Many {
@@ -56,6 +59,7 @@ function bare(g: BufferGeometry): Float32BufferAttribute {
   return new Float32BufferAttribute(out, 2);
 }
 
+type Lit = Shared & { uniforms: { uUnder: { value: Vector4 } } };
 /** Draws the people of the city: one mesh for everybody who looks alike, moved by the graphics chip. What they do is up to the crowd. */
 export class People implements Layer {
   readonly crowd = Object.assign(new Crowd(), { lively: (x: number, z: number) => life.at(x, z, 'leute') });
@@ -66,7 +70,7 @@ export class People implements Layer {
   private readonly motions: { sex: 'f' | 'm'; rig: Rig; motion: Motion }[] = [];
   private readonly files = new Map<string, Promise<Int16Array>>();
   private readonly spots: Many; private readonly umbrellas: Many; private readonly phones: Many;
-  private saying: Saying | null = null; private drawn = 0;
+  private saying: Saying | null = null; private shown = 0;
   private job: Job | null = null;
   private level = LEVELS.LOW;
   /** the roof where people dance near the player, and who they are */
@@ -80,10 +84,12 @@ export class People implements Layer {
   private readonly ahead = new Vector3(); private readonly over = new Vector3();
   private readonly off: Object3D[] = [];
   private lens: PerspectiveCamera | null = null;
+  /** the light on them: that of the city, or of the place below it where they are */
+  private readonly light: Lit; private readonly room = new DataTexture(new Uint8Array(4).fill(255), 1, 1);
 
   constructor(private readonly s: Shared) {
-    const { d, root } = this, one = (shape: BufferGeometry, look: Material, names: readonly string[], order = 0) => { d.add(shape); const m = d.add(new Many(shape, d.add(look), names, order)); root.add(m.mesh); return m; };
-    this.spots = one(spot(), spotLook(s), SPOT, 3); this.umbrellas = one(umbrella(true), umbrellaLook(s), UMBRELLA, 7); this.phones = one(phone(), phoneLook(s), PHONE);
+    const { d, root } = this, { uTime, uGlow, uCalm } = s.uniforms, own = (this.light = { ...s, uniforms: { ...s.uniforms, uTime: { value: uTime.value }, uGlow: { value: uGlow.value }, uCalm: { value: uCalm.value }, uUnder: { value: new Vector4() } } }),  one = (shape: BufferGeometry, look: Material, names: readonly string[], order = 0) => { d.add(shape); const m = d.add(new Many(shape, d.add(look), names, order)); root.add(m.mesh); return m; }; d.add(this.room);
+    this.spots = one(spot(), spotLook(own), SPOT, 3); this.umbrellas = one(umbrella(true), umbrellaLook(own), UMBRELLA, 7); this.phones = one(phone(), phoneLook(own), PHONE);
     // nothing is compiled before the first one is here, and so the start does not wait for any of it
     root.userData.layer = true; root.visible = false; s.world.add(root); this.quality(s);
   }
@@ -94,6 +100,8 @@ export class People implements Layer {
   }
   /** Whether somebody can be seen at all: their figure may still be on its way. */
   shows(p: Person): boolean { return this.root.visible && (p.guest >= 0 || !!this.figures[p.avatar]); }
+  /** All of it, once somebody is there: whoever draws them in another world has to prepare that. */
+  get drawn(): readonly Object3D[] { return this.root.visible ? [this.root] : []; }
   add(c: Chunk) { this.crowd.add(c); }
   remove(key: string) { this.crowd.remove(key); }
   hidden() { return this.off; }
@@ -108,7 +116,7 @@ export class People implements Layer {
   private async fetch(i: number): Promise<Figure | null> {
     const { d, s, root } = this, { id, sex } = CAST[i], { scene } = await new GLTFLoader().loadAsync(assetUrl(`assets/people/${id}.glb`)), part = (name: string) => { const m = scene.getObjectByName(name) as SkinnedMesh | undefined; if (!m) throw new Error(`${id}: ${name} fehlt`); return m; };
     scene.updateMatrixWorld(true);
-    const near = part('near'), far = part('far'), skin = d.add((near.material as MeshStandardMaterial).map as Texture), motion = await this.move(sex, rigOf(near.skeleton)), look = d.add(bodyLook(s, skin, { value: motion.table })), hands = bare(near.geometry);
+    const near = part('near'), far = part('far'), skin = d.add((near.material as MeshStandardMaterial).map as Texture), motion = await this.move(sex, rigOf(near.skeleton)), look = d.add(bodyLook(this.light, skin, { value: motion.table })), hands = bare(near.geometry);
     skin.anisotropy = Math.min(4, s.q.anisotropy);
     const make = (m: SkinnedMesh) => { floatBones(m.geometry); m.geometry.setAttribute('aBare', hands); d.add(m.geometry); return d.add(new Many(m.geometry, look, BODY)); }, f: Figure = { sex, motion, near: make(near), far: make(far), since: 0 }, shade = f.far.mesh;
     // the moon only sees the rough figures; wherever there are shadows there is a mirror as well, and so the near ones are among them
@@ -186,13 +194,30 @@ export class People implements Layer {
     party(this.guests, time, x, y, z);
     for (const g of this.guests) g.there = this.stage && Math.hypot(g.px - this.stage.x, g.pz - this.stage.z) < 9 ? 0 : 1;
   }
-  update({ dt, time, x, y, z, lens }: Frame) {
-    const { crowd, figures, order, away, there, fine, open, ahead, two, level, over } = this, eye = lens.position, before = this.time; let n = 0, close = 0;
-    this.time += dt; this.lens = lens; if (before <= WAIT && this.time > WAIT) void this.load();
-    crowd.update(dt, x, z, eye); this.work();
-    if (!this.root.visible) return;
+  /** Goes on with what is still being made; false while nobody can be drawn. */
+  private goes(dt: number, lens: PerspectiveCamera): boolean {
+    const before = this.time; this.time += dt; this.lens = lens; if (before <= WAIT && this.time > WAIT) void this.load();
+    this.work(); return this.root.visible;
+  }
+  update(f: Frame) {
+    const { crowd, s, light: { uniforms: own } } = this, { time, x, y, z } = f; crowd.update(f.dt, x, z, f.lens.position);
+    if (!this.goes(f.dt, f.lens)) return;
+    own.uTime.value = s.uniforms.uTime.value; own.uGlow.value = s.uniforms.uGlow.value; own.uCalm.value = s.uniforms.uCalm.value; own.uUnder.value.set(0, 0, 0, 0);
     // the guests come first: so everybody keeps their place in the lists
-    this.dance(time, x, y, z); const { says } = crowd, { guests } = this, people: readonly Person[] = guests.length ? [...guests, ...crowd.people] : crowd.people, behind = this.s.rear?.on; lens.getWorldDirection(ahead);
+    this.dance(time, x, y, z); const { guests } = this; this.draw(f, guests.length ? [...guests, ...crowd.people] : crowd.people, crowd.says, guests.length, FAR);
+  }
+  /** Everybody goes down into another world, or comes back to the city. */
+  dive(to: Object3D | null) { (to ?? this.s.world).add(this.root); this.open.fill(0); }
+  /** Below the city the same figures are other people, in the light `glow` of the place. */
+  below(folk: Folk, f: Frame, glow: Color) {
+    if (!this.goes(f.dt, f.lens)) return;
+    const { level, room, light: { uniforms: own } } = this, d = room.image.data as Uint8Array, root = (v: number) => Math.round(255 * Math.sqrt(Math.min(1, (v * 0.55) / GLOW_MOST))), at = [glow.r, glow.g, glow.b].map(root);
+    if (at.some((v, i) => v !== d[i])) { d.set(at); room.needsUpdate = true; }
+    own.uTime.value = f.time % 3600; own.uGlow.value = room; own.uCalm.value = 0; own.uUnder.value.set(LAMPS + glow.r * 0.12, LAMPS + glow.g * 0.12, LAMPS + glow.b * 0.12, 1);
+    this.draw(f, folk.near(f.time, f.x, f.y, f.z, DEEP, level.kinds, level.below), folk.says, 0, DEEP);
+  }
+  private draw({ dt, time, lens }: Frame, people: readonly Person[], says: Crowd['says'], guests: number, FAR: number) {
+    const { figures, order, away, there, fine, open, ahead, two, level, over } = this, eye = lens.position, behind = this.s.rear?.on; let n = 0, close = 0; lens.getWorldDirection(ahead);
     const flat = Math.hypot(ahead.x, ahead.z), fx = ahead.x / (flat || 1), fz = ahead.z / (flat || 1), wide = flat > 0.8 ? Math.tan((lens.fov * Math.PI) / 360) * lens.aspect * 1.5 : 50;
     for (let i = 0; i < people.length && i < ROOM; i++) {
       const p = people[i], want = p.umbrella ? 1 : 0; open[i] = p.there < 0.05 ? want : open[i] + Math.max(-dt / OPEN, Math.min(dt / OPEN, want - open[i]));
@@ -204,14 +229,14 @@ export class People implements Layer {
       away[i] = d; there[i] = t; let k = n++; for (; k && away[order[k - 1]] > d; k--) order[k] = order[k - 1]; order[k] = i;
     }
     for (let i = 0; i < figures.length; i++) { const f = figures[i]; if (f) f.near.count = f.near.seen = f.far.count = f.far.seen = 0; }
-    this.spots.count = this.umbrellas.count = this.phones.count = 0; this.saying ??= this.say(); this.saying.sprite.visible = this.drawn < 3 && !!++this.drawn; // empty in the first pictures, so that nothing has to be compiled when somebody first speaks
+    this.spots.count = this.umbrellas.count = this.phones.count = 0; this.saying ??= this.say(); this.saying.sprite.visible = this.shown < 3 && !!++this.shown; // empty in the first pictures, so that nothing has to be compiled when somebody first speaks
     for (let k = 0; k < n; k++) fine[k] = away[order[k]] < FINE && close < level.fine ? (close++, 1) : 0;
     // first whoever is far away, then the near ones, whom the mirror shows as if they were far away as well
     for (let pass = 0; pass < 2; pass++) for (let k = 0; k < n; k++) {
       if (fine[k] !== pass) continue;
       const i = order[k], p = people[i], f = figures[p.avatar]!, o = open[i], light = (PHONES[p.clip] ?? 0) * (1 - p.mix) + (PHONES[p.from] ?? 0) * p.mix, hand = o > 0 && o < 1 && p.mix < 0.01 && canHold(p.clip);
       // whoever opens or closes an umbrella does the same as before, only with the other arm
-      const mix = hand ? 1 - o : p.mix, now = o > 0 && canHold(p.clip) ? (hand ? o : o * (1 - p.mix)) : 0, was = !hand && o > 0 && canHold(p.from) ? o * p.mix : 0, lamp = Math.min(1, now + was) * LAMP, lit = i < guests.length ? PARTY * (0.7 + 0.5 * (1 - uStill.value) * Math.sin(time * Math.PI + p.own * 9)) : lamp;
+      const mix = hand ? 1 - o : p.mix, now = o > 0 && canHold(p.clip) ? (hand ? o : o * (1 - p.mix)) : 0, was = !hand && o > 0 && canHold(p.from) ? o * p.mix : 0, lamp = Math.min(1, now + was) * LAMP, lit = i < guests ? PARTY * (0.7 + 0.5 * (1 - uStill.value) * Math.sin(time * Math.PI + p.own * 9)) : lamp;
       moment(f.sex, p.clip, p.at, o > 0, two, 0); if (hand) moment(f.sex, p.clip, p.at, false, two, 3); else moment(f.sex, p.from, p.fromAt, o > 0, two, 3);
       if (pass) { this.put(p, f.near, there[i], mix, lit, light); if (this.mirrors) this.put(p, f.far, there[i], mix, lit, light); } else { this.put(p, f.far, there[i], mix, lit, light); f.far.seen = f.far.count; }
       this.carry(p, f, there[i], mix, lamp, now, was);
