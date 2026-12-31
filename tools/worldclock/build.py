@@ -63,7 +63,7 @@ def drum():
             H.quads([[c(i, j, deep) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [c(i, j, .006) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], front], PLATE, own=wear, edge=1, extra=0)
         # the rod in front of the seam, over the whole height
         q = field(k) + tau / 48; u, v, o = frame(q); H.slab(turn(r / math.cos(tau / 48) + .004, (low + top) / 2, q), u * .013, v * (top - low) / 2, o * .024, STEEL, bevel=.004, edge=1)
-    ring = lambda q, y: [corner(q, y, -k) for k in range(24)]
+    ring = lambda q, y: [corner(q, y, k) for k in range(24)] # the same way round as `lathe`
     # the gap: floor and ceiling with a strip of light behind the edge, and the dark wall inside
     H.quads([ring(r - .05, gap), ring(r - .055, gap - .02), ring(r - .36, gap - .02)], STEEL, own=.3); H.quads([ring(r - .36, band + .02), ring(r - .055, band + .02), ring(r - .05, band)], STEEL, own=.3)
     for y, s in ((gap - .008, 1), (band + .008, -1)): a_, b_ = ring(r - .08, y), ring(r - .115, y); H.quads([a_, b_] if s > 0 else [b_, a_], LAMP, own=.5, extra=1)
