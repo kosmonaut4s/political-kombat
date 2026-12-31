@@ -2,6 +2,7 @@ import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CustomBlending, Doub
 import { NEON } from '../../city/format';
 import { SIDE, WIDE } from './PeopleBake';
 import { DUSK_GLSL, fog } from './PropsTrees';
+import { uVeil } from './LifeField';
 import { GLOW_GLSL, type Shared } from './shared';
 
 /** Seen through a fine grid somebody comes and goes without being see-through. */
@@ -34,7 +35,7 @@ const MOVED_GLSL = /* glsl */`
  */
 export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared & { uniforms: { uUnder: IUniform<Vector4> } }, skin: Texture, table: IUniform<Texture>): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...fog(), uTime, uGlow, uCalm, uUnder, uTable: table, uSkin: { value: skin } }, fog: true, side: DoubleSide,
+    uniforms: { ...fog(), uTime, uGlow, uVeil, uCalm, uUnder, uTable: table, uSkin: { value: skin } }, fog: true, side: DoubleSide,
     vertexShader: /* glsl */`
       ${GLOW_GLSL}
       #include <fog_pars_vertex>
@@ -52,7 +53,8 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared &
         mat3x4 m = moved();
         vec3 p = vec4( position, 1.0 ) * m, n = vec4( normal, 0.0 ) * m; float c = cos( iAt.w ), s = sin( iAt.w );
         p *= iOwn.z;
-        vStyle = vec4( ( 0.55 + 0.5 * cos( 6.2832 * ( iOwn.x * 11.0 + vec3( 0.0, 0.33, 0.67 ) ) ) ) * ( 1.0 - uCalm ), iOwn.w );
+        // dyed hair is green to blue: pink would look like the light of a sign
+        vStyle = vec4( ( iOwn.w > 0.5 && iOwn.w < 1.5 ? mix( vec3( 0.12, 0.75, 0.6 ), vec3( 0.2, 0.42, 1.05 ), fract( iOwn.x * 11.0 ) ) : 0.55 + 0.5 * cos( 6.2832 * ( iOwn.x * 11.0 + vec3( 0.0, 0.33, 0.67 ) ) ) ) * ( 1.0 - uCalm ), iOwn.w );
         vec3 at = iAt.xyz + vec3( p.x * c + p.z * s, p.y, p.z * c - p.x * s ); vN = vec3( n.x * c + n.z * s, n.y, n.z * c - n.x * s );
         vEye = cameraPosition - ( modelMatrix * vec4( at, 1.0 ) ).xyz; vHigh = p.y; vRest = position; vUv = uv; vBare = aBare; vOwn = vec2( iOwn.x, iWas.w ); vAhead = vec2( s, c );
         vec2 right = normalize( vec2( viewMatrix[ 0 ][ 0 ], viewMatrix[ 2 ][ 0 ] ) ), deep = vec2( right.y, - right.x ) * 0.35;
@@ -67,6 +69,8 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared &
       uniform sampler2D uSkin; uniform float uTime; uniform vec4 uUnder;
       varying vec2 vUv, vBare; varying vec3 vN, vEye, vRest; varying float vHigh; flat varying vec3 vGlow, vLeft, vRight, vFront; flat varying vec4 vLamp; flat varying vec2 vOwn, vAhead; flat varying vec4 vStyle;
       float hash( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
+      /** as bright, but with hardly any colour of its own */
+      vec3 plain( vec3 light, float hair ) { return mix( light, vec3( dot( light, vec3( 0.3, 0.55, 0.15 ) ) ), 0.8 * hair ); }
       void main() {
         thin( vOwn.y );
         // hair gets thinner in the smaller pictures of it, and would be gone from afar
@@ -81,16 +85,18 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared &
         c = mix( mix( c, dot( c, vec3( 0.3, 0.55, 0.15 ) ) * hue * 1.5, 0.6 ) * ( 0.6 + 0.8 * fract( vOwn.x * 7.3 ) ), c, max( skin, strong ) );
         // some have dyed their hair: what is dark at the top and the back of a head
         if ( vStyle.w > 0.5 && vStyle.w < 1.5 ) c = mix( c, vStyle.rgb * ( 0.12 + most * 1.6 ), 0.85 * vBare.x * smoothstep( 1.6, 1.68, vRest.y - vRest.z * 0.9 ) * ( 1.0 - smoothstep( 0.2, 0.42, most ) ) );
+        // hair: the strands have the lower right of the skin to themselves (tools/people/pack.py), and below them it is painted on the head. Every strand would draw an outline of its own in the colour of the signs, so what falls on it is nearly white and weaker
+        float hair = max( step( 0.6667, vUv.x ) * step( 0.5, vUv.y ), vBare.x * smoothstep( 1.6, 1.68, vRest.y - vRest.z * 0.9 ) * ( 1.0 - smoothstep( 0.2, 0.42, most ) * smoothstep( 1.1, 1.3, gr ) ) ), calm = 1.0 - 0.85 * hair;
         // rain lies on whatever looks up, unless there is an umbrella: dark cloth that shines
-        float roof = min( 1.0, dot( vLamp.rgb, vec3( 1.0 ) ) * 2.0 ), wet = smoothstep( 0.15, 0.85, n.y ) * ( 1.0 - 0.75 * vBare.x ) * ( 1.0 - 0.8 * roof ) * ( 1.0 - uUnder.a ), gloss = 0.1 + 0.9 * wet;
+        float roof = min( 1.0, dot( vLamp.rgb, vec3( 1.0 ) ) * 2.0 ), wet = smoothstep( 0.15, 0.85, n.y ) * ( 1.0 - 0.75 * vBare.x ) * ( 1.0 - 0.8 * roof ) * ( 1.0 - uUnder.a ) * calm, gloss = 0.1 + 0.9 * wet;
         c *= 1.0 - 0.3 * wet;
         float far = length( vEye ), front = dot( n, e ), edge = pow( max( 0.0, 1.0 - max( 0.0, front ) ), 2.2 ) * smoothstep( - 0.12, 0.05, front ), low = smoothstep( 0.0, 0.5, vHigh );
-        vec3 light = c * dusk( n, vGlow, vHigh, 0.35 + 0.65 * low ), cloth = c * 0.62 + 0.016;
-        vec3 key[ 3 ] = vec3[ 3 ]( vLeft, vRight, vFront * ( 1.0 + 0.8 * vBare.x ) ), from[ 3 ] = vec3[ 3 ]( vec3( - 0.74, 0.4, - 0.54 ), vec3( 0.88, 0.16, - 0.45 ), vec3( - 0.4, 0.62, 0.68 ) );
+        vec3 light = c * dusk( n, plain( vGlow, hair ), vHigh, 0.35 + 0.65 * low ), cloth = c * 0.62 + 0.016;
+        vec3 key[ 3 ] = vec3[ 3 ]( plain( vLeft, hair ), plain( vRight, hair ), plain( vFront, hair ) * ( 1.0 + 0.8 * vBare.x ) ), from[ 3 ] = vec3[ 3 ]( vec3( - 0.74, 0.4, - 0.54 ), vec3( 0.88, 0.16, - 0.45 ), vec3( - 0.4, 0.62, 0.68 ) );
         light += c * uUnder.rgb * ( 0.66 + 0.34 * n.y ) * ( 0.5 + 0.5 * low );
         for ( int i = 0; i < 3; i ++ ) {
           float d = dot( v, from[ i ] ), wide = clamp( d * 0.8 + 0.2, 0.0, 1.0 ), shine = pow( max( 0.0, dot( v, normalize( from[ i ] + w ) ) ), 24.0 + 60.0 * wet );
-          light += key[ i ] * ( cloth * wide * wide + ( i < 2 ? edge * smoothstep( 0.0, 0.6, d ) * 0.85 : 0.0 ) + shine * gloss * ( i < 2 ? 0.5 : 0.22 ) );
+          light += key[ i ] * ( cloth * wide * wide + ( i < 2 ? edge * smoothstep( 0.0, 0.6, d ) * 0.85 * calm : 0.0 ) + shine * gloss * calm * ( i < 2 ? 0.5 : 0.22 ) );
         }
         // what stands around shows in the wet shoulders
         vec3 r = reflect( - w, v ); light += mix( vLeft, vRight, smoothstep( - 0.5, 0.5, r.x ) ) * wet * ( 0.05 + 0.4 * edge );
@@ -98,7 +104,7 @@ export function bodyLook({ uniforms: { uTime, uGlow, uCalm, uUnder } }: Shared &
         vec3 q = vRest * 260.0; float fine = 1.0 - smoothstep( 0.3, 1.0, fwidth( q.x ) + fwidth( q.y ) + fwidth( q.z ) ), drop = step( 0.965, hash( floor( q ) + floor( uTime * 1.3 + hash( floor( q.yzx ) ) * 5.0 ) ) );
         light += ( vLeft + vRight + vGlow * 0.4 ) * drop * fine * wet * wet * ( 1.0 - roof ) * 0.7;
         // the umbrella lights up head and shoulders from above, the telephone the face from below
-        light += vLamp.rgb * ( c * 1.1 + 0.05 * edge + 0.02 ) * clamp( n.y * 0.6 + 0.5, 0.0, 1.0 ) * smoothstep( 0.7, 1.75, vHigh );
+        light += plain( vLamp.rgb, hair ) * ( 1.0 - 0.4 * hair ) * ( c * 1.1 + 0.05 * edge + 0.02 ) * clamp( n.y * 0.6 + 0.5, 0.0, 1.0 ) * smoothstep( 0.7, 1.75, vHigh );
         vec3 hand = normalize( vec3( vAhead.x, - 0.55, vAhead.y ) );
         light += vec3( 0.42, 0.75, 1.25 ) * vLamp.w * ( c * 1.5 + 0.03 ) * max( 0.0, dot( n, hand ) ) * smoothstep( 1.0, 1.5, vHigh );
         // others wear light: a band across the chest and the hem, or glowing soles

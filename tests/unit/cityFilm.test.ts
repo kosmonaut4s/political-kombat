@@ -37,6 +37,7 @@ function city(solids: Solid[] = [], height: (x: number, z: number) => number = (
   world = { view, ground, advance() { own++; } };
 }
 const gr = { quality: PROFILES.HIGH, aspect: 16 / 9, gl: { setRenderTarget() { /* no buffers */ } }, prepare: () => Promise.resolve() } as unknown as GameRenderer;
+const HEARS = (p: ScenePlan, live: (s: number) => void) => openCityFilm(gr, world, SPOT, { plan: p, text: ['Berlin sieht zu.'], live }, HERO, { calm: true }, 100);
 const open = (p: ScenePlan, wanted?: () => boolean, spot = SPOT) => openCityFilm(gr, world, spot, { plan: p, text: ['Berlin sieht zu.'] }, HERO, { calm: true }, 100, wanted);
 /** A point of the scene in the world. */
 const at = (u: number, y: number, v: number, s = SPOT) => new Vector3(s.x + Math.cos(s.yaw) * (Math.cos(s.tilt) * u - Math.sin(s.tilt) * y) + Math.sin(s.yaw) * v, s.y + Math.sin(s.tilt) * u + Math.cos(s.tilt) * y, s.z - Math.sin(s.yaw) * (Math.cos(s.tilt) * u - Math.sin(s.tilt) * y) + Math.cos(s.yaw) * v);
@@ -67,6 +68,11 @@ describe('a film in the city', () => {
     const { scene } = await open(plan(shot())), lamps: PointLight[] = [];
     scene.theatre.scene.traverse((o) => { if (o instanceof PointLight) lamps.push(o); });
     expect(lamps.map((l) => l.visible)).toEqual([false]);
+  });
+
+  it('tells the world before every picture how far its paragraph is, so that what the city shows of it keeps step', async () => {
+    const heard: number[] = [], { scene, close } = await HEARS(plan(shot()), (s) => heard.push(s)); scene.update(0.5); scene.draw(); scene.update(0.25); scene.update(0.25); scene.draw();
+    expect(heard).toHaveLength(2); expect(heard[0]).toBeCloseTo(0.5); expect(heard[1]).toBeCloseTo(1); close();
   });
 
   it('draws nothing once nobody wants it any more', async () => {

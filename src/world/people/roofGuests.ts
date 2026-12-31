@@ -14,7 +14,7 @@ const place = (rng: Rng): [u: number, v: number, face: number, clips: readonly C
   // most look at the desk, some at each other
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) floor.push([i * 1.4 + shake(), j * 1.35 - 0.3 + shake(), rng.next() < 0.65 ? Math.PI + rng.range(-0.5, 0.5) : rng.range(-Math.PI, Math.PI), DANCE]);
   for (let i = floor.length - 1; i > 0; i--) { const k = rng.int(i + 1); [floor[i], floor[k]] = [floor[k], floor[i]]; }
-  const bar: typeof floor = [-0.4, 0.8, 2.2].map((v) => [4.55, v, Math.PI / 2 + rng.range(-0.35, 0.35), BAR]), edge: typeof floor = [[-1.6, 6.3, 0.3, EDGE], [2.2, 6.4, -0.2, EDGE], [3.1, 6.2, -1, EDGE], [-4.6, -3, 2.3, EDGE], [-5.3, -2.2, 1.9, EDGE], [4.9, 4.7, -2.2, EDGE]];
+  const bar: typeof floor = [-0.4, 0.8, 2.2].map((v) => [4.55, v, Math.PI / 2 + rng.range(-0.35, 0.35), BAR]), /* nobody at the right of the rail: there stands the main switch of the story on one of the roofs */ edge: typeof floor = [[-1.6, 6.3, 0.3, EDGE], [-3, 6.2, 0.2, EDGE], [-2.4, 5.1, 0.6, EDGE], [-4.6, -3, 2.3, EDGE], [-5.3, -2.2, 1.9, EDGE], [4.9, 4.7, -2.2, EDGE]];
   // however few there are, somebody makes the music, somebody pours, and most of the others dance
   return [[0, -6.05, 0, ['dance', 'clap', 'dance', 'cheer']], [6.25, 1, -Math.PI / 2, ['talk', 'idle', 'laugh', 'listen']], ...floor.splice(0, 5), bar[0], ...floor.splice(0, 4), edge[0], ...floor.splice(0, 4), bar[1], edge[1], edge[3], ...floor.splice(0, 5), bar[2], edge[2], edge[4], ...floor, edge[5]];
 };
