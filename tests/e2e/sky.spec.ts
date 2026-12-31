@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { serve } from './economy.kit';
-import { SLOW } from './helpers';
+import { SLOW, undrawn } from './helpers';
 
 interface Offer { kind: string; car: number; x: number; y: number; z: number; flies: boolean }
 interface Flown { kind: string; n: number; x: number; y: number; z: number; held?: object | null }
@@ -17,7 +17,7 @@ const SMALL = { width: 480, height: 270 }, live = (page: Page) => expect(page.ge
 const two = async (browser: Browser, page: Page) => {
   if (!process.env.PICS) await page.setViewportSize(SMALL);
   const kit = await serve(), other = await (await browser.newContext(process.env.PICS ? {} : { viewport: SMALL })).newPage(), errors = [await kit.lead(page, await kit.join('Anna')), await kit.lead(other, await kit.join('Boris'))];
-  for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); }
+  for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); await undrawn(p); }
   return { kit, other, errors };
 };
 /** Stands below one of that kind, where it can come down, and gets in: the key is pressed in the very picture in which the button names it, or with few pictures a second another one has taken its place. */
@@ -71,7 +71,7 @@ test('Berlin: somebody gets in beside whoever has a hover car, flies along and i
   const kit = await serve();
   try {
     const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(303, 286), seats = () => (boris.heard.filter((m) => m.t === 'with').at(-1)?.all ?? []).length;
-    await page.goto('./?debug#/berlin'); await live(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 286, 1.6));
+    await page.goto('./?debug#/berlin'); await live(page); await undrawn(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 286, 1.6));
     const [y, n] = await page.evaluate(() => { const { __world: w } = window as unknown as W & Ride; return [w.ground.height(303, 286)!, w.view.sky.traffic.flyers.findIndex((f) => f.kind === 0)]; }), ride = 23 + 20 * n;
     boris.say({ t: 'at', at: [303, y, 286, 0, 0, 1] }); boris.say({ t: 'hull', take: [3, n] }); let rises = 0;
     const tells = setInterval(() => { const h = rises && Math.min(32, ((Date.now() - rises) / 1000) * 5); boris.say({ t: 'at', at: [303, y + h, 286, 0, 0, rises ? 0 : 1, ride] }); }, 100);
@@ -92,7 +92,7 @@ test('Berlin: the light of an airship that somebody flies takes the player up to
   try {
     const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(303, 286), clara = await (await kit.join('Clara')).enter(303, 286);
     const seats = () => { const m = boris.heard.filter((m) => m.t === 'with').at(-1) as { seats?: number[] } | undefined; return m?.seats ?? []; }, id = (boris.heard.find((m) => m.t === 'city') as unknown as { you: number }).you;
-    await page.goto('./?debug#/berlin'); await live(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(297, 286, 1.6));
+    await page.goto('./?debug#/berlin'); await live(page); await undrawn(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(297, 286, 1.6));
     const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(303, 286)!), up = y + 55; boris.say({ t: 'at', at: [303, y, 286, 0, 0, 1] }); boris.say({ t: 'hull', take: [5, 0] });
     const tells = setInterval(() => { boris.say({ t: 'at', at: [303, up, 286, 0, 0, 0, 25] }); clara.say({ t: 'at', at: [303, up, 286, 0, 0, 1] }); }, 100);
     try {
