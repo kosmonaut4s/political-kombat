@@ -149,6 +149,7 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | `assets/fest/files.glb` (Aktenkoffer, nah und fern, Geheimakte und Stempel) | eigene Arbeit, in Blender gebaut mit `tools/fest/files.py`; nichts geladen | wie das Spiel | Leder, Messing, Aktendeckel und Stempelabdruck entstehen im Code, es gibt kein Bild dazu |
 | `assets/sky/glider.glb` (Schwebewagen mit Innenraum, Türen, Rotoren und Pilot, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/glider.py`; nichts geladen | wie das Spiel | Lack, Leder, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu |
 | `assets/sky/airship.glb` (Gondel des Luftschiffs mit Lounge, Brücke und Kapitän, dazu ein Triebwerk, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/airship.py`; nichts geladen | wie das Spiel | Stoffe, Holz, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu; die Hülle baut `SkyShip.ts` |
+| `assets/under/train.glb` (Wagen der U-Bahn mit Innenraum, Türen und Führerstand, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/under/train.py`; nichts geladen | wie das Spiel | Lack, Sitzstoff, Glas, Zielanzeige und Linienplan entstehen im Code, es gibt kein Bild dazu; kein Zeichen eines Betreibers |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
 
 ## Baustelle (nur Entwicklung)
