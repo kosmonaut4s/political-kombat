@@ -1,7 +1,7 @@
 import { type BufferGeometry, Matrix4 } from 'three';
 import { Rng } from '@/utils/random';
 import { HALL_PLAN } from '../../city/places';
-import { bays, face, frame, glass, outline, pediment, seated, sharp, statue, sweep } from './LandmarksClassic';
+import { bays, face, frame, glass, outline, pediment, ridge, sharp, statue, sweep } from './LandmarksClassic';
 import { figures } from './LandmarksGate';
 import { horse } from './LandmarksQuadriga';
 import { Shape } from './LandmarksShape';
@@ -47,9 +47,9 @@ export function hall(fine: boolean): BufferGeometry {
 
   // ---------------------------------------------------------------- the wings with their gables, the flat corners beside the porch
   for (const e of [-1, 1]) {
-    const k = s.count, end = e > 0 ? 38.5 : 39; s.as('copper', 20, 5, 0.5).gable(18.9, 19.9, 24.6, 14, end); s.as('stone', 20, 5, 1.5); pediment(s, 18.6, 19.9, 24.3, end - 1.4, end + 0.1, 0.9, 0.5);
+    const k = s.count, end = e > 0 ? 38.5 : 39; s.as('copper', 20, 5, 0.5).gable(18.9, 19.9, 24.6, 14, end); ridge(s, 24.6, 14.9, end, 1.2); s.as('stone', 20, 5, 1.5); pediment(s, 18.6, 19.9, 24.3, end - 1.4, end + 0.1, 0.9, 0.5);
     if (fine) { s.as('stone', 20, 6, 1.3); for (let x = -15; x < 15.2; x += 1.6) figures(s, rng, x, x + 0.1, 20.1, Math.max(0.6, (1 - Math.abs(x) / 18.6) * 3.6), end + 0.14, 9); }
-    s.as('relief', 20, 6, 0.8); for (const [x, y, h] of [[0, 24.9, 2.8], [-18.2, 20.8, 2.4], [18.2, 20.8, 2.4]]) { const b = s.count; statue(s, rng, h, fine); face(s, b, 0, end - 0.6, x, 0, y); } face(s, k, e > 0 ? 0 : Math.PI, 0, -3.35);
+    s.as('relief', 20, 6, 0.8); for (const [x, y, h] of [[0, 24.9, 2.8], [-18.2, 20.8, 2.4], [18.2, 20.8, 2.4]]) { const b = s.count; s.somebody(rng.chance(0.4) ? 'faith' : 'muse', h); face(s, b, 0, end - 0.6, x, 0, y); } face(s, k, e > 0 ? 0 : Math.PI, 0, -3.35);
     s.as('copper', 20, 5, 0.4).box(15, 19.9, e > 0 ? 14.9 : -22.6, 24.7, 20.4, e > 0 ? 22.6 : -14.9);
   }
 
@@ -57,7 +57,7 @@ export function hall(fine: boolean): BufferGeometry {
   const high = outline([[25, -15.3], [25, 14.8], [-25.5, 14.8], [-25.5, -15.3]]);
   s.as('stone', 20, 6, 2.3); sweep(s, high, sharp([[0, 19.9], [0, 21.5], [0.2, 21.6], [0.2, 22], [0, 22.1], [0, 27], [0.14, 27], [0.14, 27.7]])); s.as('green', 20, 7, 2); sweep(s, high, sharp([[0.14, 27.7], [0.38, 27.7], [0.38, 28]])); s.as('stone', 20, 7, 2.2); sweep(s, high, sharp([[0.38, 28], [0.85, 28.15], [0.85, 28.6], [1, 28.75], [1, 29.1], [0, 29.3]]));
   bays(s, high, W, () => { s.as('lamp', 1, 1, 0.3 + 0.6 * rng.next()); glass(s, 0.8, 22.4, 26.5, 0.04); if (fine) { s.as('stone', 20, 7, 2.8); frame(s, 0.8, 22.4, 26.5, 0, 0.16, 0.14); } }, () => { s.as('stone', 20, 7, 2.8).box(-0.36, 22.1, 0, 0.36, 26.6, 0.3).box(-0.44, 26.6, 0, 0.44, 27, 0.4); });
-  front(() => s.as('copper', 28, 6, 0.6).gable(16, 29.2, 33.2, -25.6, 25.1));
+  front(() => { s.as('copper', 28, 6, 0.6).gable(16, 29.2, 33.2, -25.6, 25.1); ridge(s, 33.2, -23, 22.5, 1.2); });
   for (const [w, at] of [[QUARTER, 25], [-QUARTER, 25.5]]) front(() => {
     s.as('stone', 29, 5, 1.8); pediment(s, 15.6, 29.2, 33, -1.4, 0.2, 0.8, 0.5);
     if (fine) { s.as('stone', 29, 6, 1.5); for (let x = -12; x < 12.2; x += 1.45) figures(s, rng, x, x + 0.1, 29.4, Math.max(0.6, (1 - Math.abs(x) / 15.6) * 3.1), 0.24, 9); }
@@ -66,7 +66,7 @@ export function hall(fine: boolean): BufferGeometry {
     front(() => {
       s.as('stone', 31, 4, 1.8).slab(2.5, 1.5, 32, 33.9, 0, 0.1); s.as('copper', 31, 7, 3); const k = s.count, seg = fine ? 10 : 6;
       for (const e of [-1, 1]) { let b = s.count; beast(s, seg, true); wings(s, fine ? 7 : 4, 1.6, 0.5, 1); face(s, b, e * 0.12, 0, e * 1.05, 0.55); b = s.count; s.lathe([[0.1, -0.1], [0.62, -0.08], [0.62, 0.08], [0.1, 0.1]], fine ? 18 : 8); s.move(b, m.makeTranslation(e * 0.95, 0.62, -1.7).multiply(t.makeRotationZ(QUARTER))); }
-      s.lathe([[0.02, 0.55], [0.72, 0.55], [0.82, 1.1], [0.9, 1.75], [0.84, 1.75], [0.7, 0.7]], fine ? 18 : 8, 0, -1.7); const b = s.count; statue(s, rng, 3.4, fine, true); face(s, b, 0, 0, 0, -1.7, 0.7); face(s, k, 0, 0.4, 0, 0, 33.9);
+      s.lathe([[0.02, 0.55], [0.72, 0.55], [0.82, 1.1], [0.9, 1.75], [0.84, 1.75], [0.7, 0.7]], fine ? 18 : 8, 0, -1.7); const b = s.count; s.somebody('muse', 3.4); face(s, b, 0, 0, 0, -1.7, 0.7); face(s, k, 0, 0.4, 0, 0, 33.9);
     }, QUARTER, 24.4);
     front(() => { s.as('stone', 31, 4, 1.4).slab(1, 1.9, 32, 33.7); s.as('copper', 31, 7, 2); const k = s.count; horse(s, fine ? 10 : 6, 1); wings(s, fine ? 8 : 4, 2.2, 0.5, 1.25); face(s, k, 0, 0, 0, 0, 33.7); }, -QUARTER, 24);
   }
@@ -77,12 +77,12 @@ export function hall(fine: boolean): BufferGeometry {
     { const a = s.mark(); s.as('shaft', floor, 7, 2.2); ionic(s, r, floor, top, fine, cols[0], row); const b = s.mark(); for (const x of cols.slice(1)) s.again(a, b, x - cols[0], 0, 0); }
     s.as('stone', 15, 5, 2.4).box(-side, top, 25, side, 17.6, row + 0.98).box(-side + 0.12, 17.6, 25, side - 0.12, 18.7, row + 0.86); s.as('green', 15, 5, 2.4).box(-side - 0.1, 18.7, 25, side + 0.1, 19, row + 1.08); s.as('stone', 15, 5, 2.4).box(-side - 0.6, 19, 25, side + 0.6, 19.5, row + 1.6).box(-side - 0.75, 19.5, 25, side + 0.75, 19.9, row + 1.75);
     s.as('white', 0, 1, 1); for (let k = 0; k < 5; k++) for (const z of [26.6, 29]) { const x = (cols[k] + cols[k + 1]) / 2; s.box(x - 0.17, top - 0.08, z - 0.17, x + 0.17, top + 0.01, z + 0.17); }
-    s.as('stone', 19.9, 7, 1.9); pediment(s, side + 0.3, 19.9, 23.4, row - 0.4, row + 1, 0.75, 0.5); s.as('copper', 19, 6, 0.6).gable(side + 0.6, 19.9, 23.75, 24.8, row + 0.8);
+    s.as('stone', 19.9, 7, 1.9); pediment(s, side + 0.3, 19.9, 23.4, row - 0.4, row + 1, 0.75, 0.5); s.as('copper', 19, 6, 0.6).gable(side + 0.6, 19.9, 23.75, 24.8, row + 0.8); ridge(s, 23.75, 25, row - 0.3, 1.2);
     if (fine) { s.as('stone', 19.9, 7, 1.5); for (let x = -11.4; x < 11.6; x += 1.4) figures(s, rng, x, x + 0.1, 20.05, Math.max(0.6, (1 - Math.abs(x) / 14.2) * 2.9), row + 1.04, 9); }
-    for (const [x, y, h] of [[0, 24, 3], [-side, 20.6, 2.6], [side, 20.6, 2.6]]) { s.as('stone', 19, 6, 1).slab(0.5, 0.5, y - 0.9, y, x, row + 0.2); s.as('relief', 19, 7, 0.9); const b = s.count; statue(s, rng, h, fine); face(s, b, 0, row + 0.2, x, 0, y); }
+    for (const [x, y, h] of [[0, 24, 3], [-side, 20.6, 2.6], [side, 20.6, 2.6]]) { s.as('stone', 19, 6, 1).slab(0.5, 0.5, y - 0.9, y, x, row + 0.2); s.as('relief', 19, 7, 0.9); const b = s.count; s.somebody(rng.chance(0.4) ? 'faith' : 'muse', h); face(s, b, 0, row + 0.2, x, 0, y); }
     for (const e of [-1, 1]) {
       const a = (e * (half + side)) / 2, w = (side - half) / 2; s.as('stone', 0.7, 4, 1.9).slab(w, (out - x0) / 2, 0, floor - 0.25, a, (out + x0) / 2).slab(w + 0.15, (out - x0) / 2 + 0.15, floor - 0.25, floor + 0.1, a, (out + x0) / 2).slab(w + 0.12, (out - x0) / 2 + 0.12, 0, 1.3, a, (out + x0) / 2).slab(1, 1.9, floor, floor + 0.7, a, out - 2.3);
-      s.as('relief', floor, 5, 2.2); let b = s.count; beast(s, fine ? 12 : 6, false); face(s, b, 0, out - 2.3, a, 0, floor + 0.7); b = s.count; seated(s, rng, 1.7, fine); face(s, b, 0, out - 2.5, a, 0, floor + 1.7);
+      s.as('relief', floor, 5, 2.2); let b = s.count; beast(s, fine ? 12 : 6, false); face(s, b, 0, out - 2.3, a, 0, floor + 0.7); b = s.count; s.somebody('seated', 1.7); face(s, b, 0, out - 2.5, a, 0, floor + 1.7);
       s.as('stone', floor, 3, 1.5).lathe([[0.3, floor + 0.1], [0.22, floor + 0.4], [0.16, floor + 1.4], [0.5, floor + 1.7], [0.62, floor + 1.95], [0.5, floor + 1.95]], fine ? 14 : 7, a, x0 + 1.2); s.as('lamp', 1, 1, 2.2).lathe([[0.5, floor + 1.96], [0.3, floor + 2.02], [0.02, floor + 2.05]], fine ? 14 : 7, a, x0 + 1.2);
     }
   });
@@ -94,8 +94,8 @@ export function schiller(fine: boolean): BufferGeometry {
   const s = new Shape(), rng = new Rng(1871), n = fine ? 32 : 12;
   s.as('stone', 0.4, 2, 1.2).lathe(sharp([[3.5, 0], [3.5, 0.85], [3.1, 0.85], [3.1, 1.05], [2.7, 1.05], [2.7, 1.25], [0.5, 1.25]]), n);
   s.as('pale', 0.9, 5, 1.3).slab(1.55, 1.55, 1.25, 1.75).slab(1.15, 1.15, 1.75, 2.1).slab(0.92, 0.92, 2.1, 4.7).slab(1.05, 1.05, 4.7, 4.85).slab(1.18, 1.18, 4.85, 5.05).slab(0.75, 0.75, 5.05, 5.3);
-  for (let k = 0; k < 4; k++) { const w = ((k + 0.5) * Math.PI) / 2, a = s.count; seated(s, rng, 2, fine); face(s, a, w, 1.75, 0, 0, 1.4); if (fine) { const b = s.count; s.lathe([[0.5, 2.5], [0.56, 2.6], [0.5, 2.66], [0.2, 2.56]], 14); face(s, b, k * QUARTER, 0.95); } }
-  { const a = s.count; statue(s, rng, 3.1, fine, false); face(s, a, QUARTER, 0, 0, 0, 5.3); }
+  for (let k = 0; k < 4; k++) { const w = ((k + 0.5) * Math.PI) / 2, a = s.count; s.somebody('seated', 2); face(s, a, w, 1.75, 0, 0, 1.4); if (fine) { const b = s.count; s.lathe([[0.5, 2.5], [0.56, 2.6], [0.5, 2.66], [0.2, 2.56]], 14); face(s, b, k * QUARTER, 0.95); } }
+  { const a = s.count; statue(s, rng, 3.1, fine); face(s, a, QUARTER, 0, 0, 0, 5.3); }
   // a fence of wrought iron with a lantern at every corner
   s.as('relief', 0.4, 2, 0.9); for (const y of [0.75, 1.45]) s.lathe([[3.72, y], [3.78, y], [3.78, y + 0.05], [3.72, y + 0.05], [3.72, y]], n);
   if (fine) { const a = s.mark(); s.box(-0.016, 0.3, 3.734, 0.016, 1.62, 3.766); const b = s.mark(); for (let i = 1; i < 96; i++) { const w = (i / 96) * Math.PI * 2; s.again(a, b, Math.sin(w) * 3.75, 0, Math.cos(w) * 3.75 - 3.75); } }
