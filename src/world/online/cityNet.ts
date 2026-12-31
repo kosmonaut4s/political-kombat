@@ -133,7 +133,8 @@ export class Track {
     const [a, b] = past, { was } = this;
     if (!a) return null;
     if (!b && a.ride && moves(a) && was && t > a.t) { const k = Math.min(GLIDE, t - a.t) / (a.t - was.t); return { ...a, x: a.x + (a.x - was.x) * k, y: a.y + (a.y - was.y) * k, z: a.z + (a.z - was.z) * k }; }
-    if (!b || t <= a.t) return b ? a : { ...a, speed: 0, grounded: true };
+    // who gets out of something that stands says so once, and then nothing until they are out
+    if (!b || t <= a.t) return b ? a : { ...a, speed: 0, grounded: a.grounded || !a.ride || a.speed >= 0.05 };
     const k = (t - a.t) / (b.t - a.t), mix = (u: number, v: number) => u + (v - u) * k, turn = Math.atan2(Math.sin(b.heading - a.heading), Math.cos(b.heading - a.heading));
     return { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), heading: a.heading + turn * k, speed: mix(a.speed, b.speed), grounded: a.grounded && b.grounded, ride: a.ride, car: a.car };
   }

@@ -19,6 +19,12 @@ describe('everybody else in the city', () => {
     for (const [kind, n] of [['sky-car', 412], ['sky-parcel', 9], ['sky-ship', 0]] as const) { expect(rideOf(rideNumber(kind, n))).toEqual({ ride: kind, car: n }); expect(hullMessage({ take: [kind, n] })).toMatchObject({ take: [3 + ['sky-car', 'sky-parcel', 'sky-ship'].indexOf(kind), n] }); }
     expect(hullMessage({ take: ['tram', 2] })).toEqual({ t: 'hull', take: [2, 2] }); expect(hullMessage({ leave: null })).toEqual({ t: 'hull', leave: null });
   });
+  it('goes on seeing somebody get out who has said so once', () => {
+    const t = new Track(), car = { speed: 0, ride: 'boat-taxi' as const }; t.add(at(0, car), 0); t.add(at(0, { ...car, grounded: false }), 3000);
+    expect([1000, 4000, 6000].map((now) => t.at(now)!.grounded)).toEqual([true, false, false]);
+    // whoever has fallen silent in the middle of a jump stands
+    const u = new Track(); u.add(at(0, { grounded: false }), 0); u.add(at(1, { grounded: false }), 100); expect(u.at(9000)!.grounded).toBe(true);
+  });
   it('fits into the messages of the server', () => {
     expect(JSON.stringify({ ...DEFAULT_AVATAR, name: 'ä'.repeat(22), hero: 'x'.repeat(24) }).length).toBeLessThan(400);
   });

@@ -40,8 +40,14 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
   test.setTimeout(150_000 * SLOW); const { kit, other, errors } = await two(browser, page);
   try {
     await page.evaluate(() => (window as unknown as W).__world.jumpTo(374, -146.2, 0)); await other.evaluate(() => (window as unknown as W).__world.jumpTo(386, -152.5, 0));
+    await live(other); await other.evaluate(() => {
+      const all: string[] = ((window as unknown as { __ways: string[] }).__ways = []), look = () => { const c = [...((window as unknown as { __world: { extras: { transport?: unknown; all?: Map<number, { post: { held: { door: number; climb: { out: boolean } | null } | null } | null }> }[] } }).__world.extras.find((e) => e.transport)?.all?.values() ?? [])][0]?.post?.held, now = c?.climb && c.door > 0.5 ? (c.climb.out ? 'out' : 'in') : ''; if (now && all.at(-1) !== now) all.push(now); requestAnimationFrame(look); }; look();
+    });
+    const ways = () => other.evaluate(() => (window as unknown as { __ways: string[] }).__ways);
     await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.hail()?.kind ?? ''), { timeout: 60_000 * SLOW, intervals: [100] }).toMatch(/^boat/);
     await pic(page, '1-ufer'); await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).inside, { timeout: 20_000 * SLOW }).toBe(true); await pic(page, '2-an-bord', 900);
+    // the other one sees them go through the open door
+    await expect.poll(ways, { timeout: 20_000 * SLOW }).toEqual(['in']);
     const from = await state(page), n = from.own!.n;
     await page.keyboard.down('KeyW'); await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(25); await steered(page, true); await pic(page, '3-fahrt'); await page.keyboard.up('KeyW');
     // on the other screen: once, driven by somebody, and where the driver is
@@ -55,7 +61,7 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
     // in the middle of the river nobody gets out
     await page.keyboard.press('KeyE'); const out = await state(page); if (out.seated) expect(out.inside).toBe(true);
     await page.evaluate(() => { const { __world: w } = window as unknown as W; if (w.seated) { Object.assign(w.mover, { x: 400, z: -154.6, vx: 0, vz: 0, heading: 1.1 }); } });
-    if (out.seated) { await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated).toBeNull(); }
+    if (out.seated) { await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated, { timeout: 20_000 * SLOW }).toBeNull(); expect(await ways()).toEqual(['in', 'out']); }
     const land = await state(page); expect(land.me.y).toBeGreaterThan(-2.4); await pic(page, '5-ausgestiegen', 1200);
     await expect.poll(async () => (await state(other)).away.find((h) => h.n === n)?.at?.length, { timeout: 10_000 * SLOW }).toBe(4); await expect.poll(async () => (await state(other)).lent.length).toBe(0); await pic(other, '6-liegt');
     expect(errors.flat()).toEqual([]);

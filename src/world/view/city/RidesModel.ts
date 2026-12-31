@@ -16,7 +16,7 @@ function extras(kind: number, reach: Reach): BufferGeometry {
     s.box(PART.dark, [0, 2.5, Math.max(...[-0.6, 0, 0.6].map((u) => at(u, 2.5) * d)) * d + d * 0.02], [1.5, 0.27, 0.05], { cell: CELL.tram });
     board(CELL.tram, d * 5.2, 2.56, 2.3, 0.24); tube(0.5, d > 0 ? 0.5 : -9.4, d > 0 ? 9.4 : -0.5, 9);
   } else {
-    const police = kind === RIDE.police, bow = reach('front', 0, 1.35) || fz; s.box(PART.lamp, police ? [0, 1.62, bow - 0.25] : [0, 1.2, 3], [0.22, 0.12, 0.12]); s.box(PART.rear, [0, 1.35, (reach('back', 0, 1.35) || -3.2) - 0.02], [0.3, 0.08, 0.05]);
+    const police = kind === RIDE.police, bow = reach('front', 0, 1.35) || fz; s.box(PART.lamp, police ? [0, 1.62, bow - 0.25] : [0, 1.2, 3], [0.22, 0.12, 0.12]); const low = police ? /* below the deck, above it is the door */ 1.1 : 1.35; s.box(PART.rear, [0, low, (reach('back', 0, low) || -3.2) - 0.02], [0.3, 0.08, 0.05]);
     if (police) { board(CELL.duck, -0.95, 1.52, 1.5, 0.2); for (const x of [-1, 1]) s.box(PART.beacon, [x * 0.33, 2.9, 0], [0.42, 0.12, 0.26], { top: 0.9, long: 0.7 }); } else board(CELL.boat, -1.5, 1.02, 1.5, 0.36);
     tube(police ? 1.2 : 1.3, -2.9, 2.7, 12);
   }
