@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Matrix4, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BAR_TURN, BRIDGE_ROOM, CABINS, GLIDER_ROOM, HULL_ROOMS, frameOf, guestOf, held, hold, lay, postOf } from '@/world/play/cabin';
+import { BAR_TURN, BRIDGE_ROOM, CABINS, GLIDER_ROOM, HULL_ROOMS, frameOf, guestOf, held, hold, lay, LOUNGE, postOf, seatIn } from '@/world/play/cabin';
 import { beside } from '@/world/play/climb';
 import { Bearing } from '@/world/play/drive';
 import { CARS, KERB_RIDES } from '@/world/play/seat';
@@ -20,6 +20,15 @@ describe('where somebody sits', () => {
       for (const v of [h.hip, h.hands.l, h.hands.r, h.feet.l, h.feet.r]) { expect(v.x, kind).toBeLessThan(0.02); expect(v.x, kind).toBeGreaterThan(-half); expect(v.y).toBeGreaterThan(floor); expect(v.y).toBeLessThan(roof); expect(v.z).toBeGreaterThan(back); expect(v.z).toBeLessThan(front); }
       expect(h.hands.l.x).toBeGreaterThan(h.hands.r.x); expect(h.feet.l.x).toBeGreaterThan(h.feet.r.x);
     }
+  });
+  it('in the lounge of the airship everybody has a seat of their own on a sofa and looks out of the window', () => {
+    const lies = { x: 200, y: 80, z: -40, yaw: 0, pitch: 0, bank: 0 }, seats = Array.from({ length: LOUNGE }, (_, n) => { const h = hold(held('sky-ship', true, n)!, 'sky-ship', null), m = seatIn(h, lies, new Matrix4()), at = (v: Vector3) => v.clone().applyMatrix4(m).sub(new Vector3(200, 80, -40)); return { hip: at(h.hip), feet: [at(h.feet.l), at(h.feet.r)], eye: at(h.sat.eye), looks: new Vector3(0, 0, 1).transformDirection(m) }; });
+    for (const [n, { hip, feet, eye, looks }] of seats.entries()) {
+      const side = n % 2 ? -1 : 1; expect(looks.x).toBeCloseTo(side, 5); expect(hip.x * side).toBeGreaterThan(0.8); expect(hip.x * side).toBeLessThan(1.4); expect(hip.z).toBeGreaterThan(0.6); expect(hip.z).toBeLessThan(10.9); expect(eye.y).toBeLessThan(3.4);
+      for (const f of feet) { expect(f.x * side).toBeGreaterThan(hip.x * side + 0.3); expect(f.y).toBeLessThan(1.4); expect(f.y).toBeGreaterThan(0.95); }
+      for (const [k, o] of seats.entries()) if (k !== n) expect(o.hip.distanceTo(hip)).toBeGreaterThan(0.7);
+    }
+    expect(seats[0].hip.z).toBeGreaterThan(seats[LOUNGE - 1].hip.z); // the first is near the bridge
   });
   it('whoever steers a boat, a tram, a hover car or the airship is inside of it, and reaches wheel, levers and pedals whatever they do', () => {
     for (const [kind, room] of [['tram', HULL_ROOMS[0]], ['boat-taxi', HULL_ROOMS[2]], ['boat-police', HULL_ROOMS[3]], ['sky-car', GLIDER_ROOM], ['sky-ship', BRIDGE_ROOM]] as const) {

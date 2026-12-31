@@ -221,7 +221,7 @@ it('riding along: one beside the driver, only from near and into a car that stan
   b.say(at(103, 0)); c.say(at(101, 0)); a.say(at(100, 0)); await refused(b, id.a); // on foot
   a.say(at(100, 0, RACER)); await refused(b, id.a); a.say(at(100, 9, SEDAN)); await refused(b, id.a); a.say(at(100, 0, SEDAN)); await refused(a, id.a); await refused(b, 999);
   b.say(at(140, 0)); await refused(b, id.a); b.say(at(103, 0));
-  b.say({ t: 'with', of: id.a }); assert.deepEqual(await c.hear(rides), { t: 'with', all: [[id.b, id.a]] }); await refused(c, id.a); await refused(c, id.b);
+  b.say({ t: 'with', of: id.a }); assert.deepEqual(await c.hear(rides), { t: 'with', all: [[id.b, id.a]], seats: [0] }); await refused(c, id.a); await refused(c, id.b);
   const d = await join(); d.say(enter('D')); assert.deepEqual((await d.hear(rides)).all, [[id.b, id.a]]); // whoever comes later hears of it
   a.say(at(120, 14, SEDAN)); b.say({ t: 'with', of: null }); assert.deepEqual((await d.hear(rides)).all, []);
   a.say(at(100, 0, SEDAN)); b.say({ t: 'with', of: id.a }); await d.hear((m) => rides(m) && m.all.length === 1); a.say(at(100, 0)); assert.deepEqual((await d.hear(rides)).all, []); // the driver has got out
@@ -233,6 +233,18 @@ it('riding along: beside whoever has a hover car, but not on a drone', () => {
   for (const [take, good] of [[[4, 9], false], [[3, 7], true]]) {
     assert.ok(city.board('a', { take }, 0)); city.move('a', at(100, ride(...take)), 100); assert.equal(city.all.get('a').at[6], ride(...take)); assert.equal(city.ride('b', id), good); city.board('a', { leave: at(100).slice(0, 4) }, 200);
   }
+});
+it('riding along: sixteen in the lounge of the airship, everybody in a seat of their own, and one that is left is given away again', () => {
+  const city = new City(), at = (x, y, speed = 0, ride) => [x, y, 100, 0, speed, 0, ...(ride ? [ride] : [])], SHIP = 25, names = Array.from({ length: 19 }, (_, i) => `p${i}`);
+  for (const k of names) city.enter(k, { name: k, look: '{}', build: null }); const id = (k) => city.all.get(k).id, [host, ...guests] = names;
+  city.move(host, at(100, 60), 0); assert.ok(city.board(host, { take: [5, 0] }, 0)); city.move(host, at(100, 60, 0, SHIP), 100); assert.equal(city.all.get(host).at[6], SHIP);
+  for (const k of guests) city.move(k, at(101, 0), 100); assert.equal(city.ride(guests[0], id(host)), false); // still down in the street
+  for (const k of guests) city.move(k, at(101, 58), 200); city.move(host, at(100, 60, 9, SHIP), 300); assert.equal(city.ride(guests[0], id(host)), false); city.move(host, at(100, 60, 1, SHIP), 400);
+  for (const [i, k] of guests.entries()) assert.equal(city.ride(k, id(host)), i < 16, k);
+  const { all, seats } = city.riding(); assert.equal(all.length, 16); assert.deepEqual(seats, Array.from({ length: 16 }, (_, i) => i));
+  assert.equal(city.ride(guests[17], id(guests[0])), false); // not with somebody who rides along
+  assert.equal(city.ride(guests[3], null), true); assert.equal(city.ride(guests[17], id(host)), true); assert.equal(city.riding().seats.at(-1), 3);
+  city.board(host, { leave: [100, 60, 100, 0] }, 500); city.move(host, at(100, 60), 600); assert.equal(city.parted(), true); assert.equal(city.riding().all.length, 0);
 });
 it('riding along: a passenger who looks at the big map says nothing, and is taken along further than they would be left behind', () => {
   const city = new City(), at = (x, ride) => [x, 0, 100, 0, 0, 1, ...(ride ? [ride] : [])];

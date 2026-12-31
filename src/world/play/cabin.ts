@@ -1,4 +1,4 @@
-import { Euler, type Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Climb } from './climb';
 import type { Bearing } from './drive';
 import { type CarRide, CARS, hasDoor, type HullRide, isHull, type KerbRide, type Ride } from './seat';
@@ -52,6 +52,11 @@ export const GLIDER_ROOM: (typeof HULL_ROOMS)[number] = [0.95, -1.4, 0.37, 1.45,
 const BRIDGE: Post = { hip: [0, 1.86, 17.1], back: 8, wheel: [0, 2.12, 17.52], r: 0.2, tilt: 30, gas: [-0.12, 1.51, 17.7], rest: [0.12, 1.51, 17.7], roof: 3.5 };
 /** What is around them there, as in HULL_ROOMS. */
 export const BRIDGE_ROOM: (typeof HULL_ROOMS)[number] = [18.6, 14.75, 1.21, 3.6, 1.6];
+/** How many the lounge of the airship takes along: two on every sofa, the first near the bridge. The server counts them too (seatsOf in server/src/validate.js). */
+export const LOUNGE = 16;
+/** On one of its sofas, seen from there: they look out of the window, to z. tools/sky/airship.py builds the sofas where these numbers are. */
+const SOFA: Post = { guest: true, hip: [0, 1.46, -0.09], back: 15, wheel: [0, 1.7, 0.4], r: 0.2, tilt: 0, gas: [-0.1, 1.05, 0.42], rest: [0.11, 1.05, 0.36], roof: 3.5 };
+const sofa = (n: number): { x: number; z: number; turn: number } => { const s = n % 2 ? -1 : 1, i = n >> 1; return { x: s * 1.08, z: 1.3 + 2.95 * (3 - (i % 4)) + (i < 4 ? 0.39 : -0.39), turn: (s * Math.PI) / 2 }; };
 /** Metres a lever of the tram goes ahead for the power and back for the brake. */
 const LEVER = 0.07;
 /** Metres in front of the middle from which on everything of what stands at the kerb turns with its bars. */
@@ -67,7 +72,7 @@ export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (kind 
 
 /** Where somebody sits beside the driver of a car or of a hover car; null where there is no such seat. */
 export const guestOf = (kind: Ride): Post | null => {
-  const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
+  if (kind === 'sky-ship') return SOFA; const p = hasDoor(kind) ? postOf(kind) : null; if (!p?.hip[0]) return null;
   const [x, y, z] = p.hip, [, fy, fz] = p.rest; return { ...p, guest: true, hip: [-x, y, z], back: p.back + 3, gas: [-x - 0.1, fy, fz], rest: [-x + 0.1, fy, fz] };
 };
 
@@ -81,9 +86,11 @@ export const frameOf = (o: { x: number; y: number; z: number; yaw: number; pitch
 /** The same for something that is turned and put into its place by its shader already: only how it lies. */
 export const lay = (o: { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }, to: Object3D): void => { to.quaternion.setFromEuler(E.set(-o.pitch, o.yaw, -o.bank, 'YXZ')).multiply(Q.setFromAxisAngle(V.set(0, 1, 0), -o.yaw)); to.position.set(o.x, o.y, o.z).sub(V.set(o.x, o.y, o.z).applyQuaternion(to.quaternion)); };
 
-/** The places a body is held at, in the space of the vehicle. The numbers are its own: hands and feet move on the wheel, the bars and the pedals. */
-export interface Held { readonly post: Post; readonly kind: Ride; /** they are just getting in or out, and how far their door is open, 0 to 1 */ climb: Climb | null; door: number; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
-export const held = (kind: Ride, guest = false): Held | null => { const post = guest ? guestOf(kind) : postOf(kind); return post && { post, kind, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
+/** The places a body is held at, in the space of the vehicle, or in that of its sofa, which stands turned in there at `place`. The numbers are its own: hands and feet move on the wheel, the bars and the pedals. */
+export interface Held { readonly post: Post; readonly kind: Ride; readonly place: Matrix4 | null; readonly turn: number; /** they are just getting in or out, and how far their door is open, 0 to 1 */ climb: Climb | null; door: number; readonly hip: Vector3; readonly hands: { readonly l: Vector3; readonly r: Vector3 }; readonly feet: { readonly l: Vector3; readonly r: Vector3 }; /** which way the bars or the wheel are, -1 to 1 */ wheel: number; /** where the hips have really come to rest and how far the back leans, for the seat below them: whoever is tall sits lower */ readonly sat: { readonly hip: Vector3; back: number; /** metres the wheel is drawn towards whoever has short arms */ pull: number; /** between the eyes, in the space of the vehicle */ readonly eye: Vector3 } }
+export const held = (kind: Ride, guest = false, seat = 0): Held | null => { const post = guest ? guestOf(kind) : postOf(kind), at = guest && kind === 'sky-ship' ? sofa(seat) : null; return post && { post, kind, place: at && new Matrix4().makeRotationY(at.turn).setPosition(at.x, 0, at.z), turn: at?.turn ?? 0, climb: null, door: 0, hip: new Vector3(...post.hip), hands: { l: new Vector3(), r: new Vector3() }, feet: { l: new Vector3(), r: new Vector3() }, wheel: 0, sat: { hip: new Vector3(...post.hip), back: post.back, pull: 0, eye: new Vector3(...post.hip).add(V.set(0, 0.68, 0.1)) } }; };
+/** Where that space is, for something that lies like this. */
+export const seatIn = (h: Held, o: Parameters<typeof frameOf>[0], out: Matrix4): Matrix4 => { frameOf(o, out); return h.place ? out.multiply(h.place) : out; };
 /** Puts hands and feet where the driving has them in this picture. */
 export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   const { post: p, hands, feet } = h, w = (h.wheel = b?.wheel ?? 0);

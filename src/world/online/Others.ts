@@ -19,11 +19,11 @@ import type { Ground } from '../core/Ground';
 import { floor, type Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
-import { frameOf, guestOf, type Held, held, hold, lay, postOf } from '../play/cabin';
+import { guestOf, type Held, held, hold, lay, LOUNGE, postOf, seatIn } from '../play/cabin';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from '../play/climb';
 import { LANDS, type River } from '../play/hull';
 import { Bearing, DRIVES } from '../play/drive';
-import { type Cab, hasDoor, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride } from '../play/seat';
+import { type Cab, hasDoor, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride, takesGuests } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
@@ -47,12 +47,12 @@ const FIGHT = 4, FOE = 30, WATCH = 25, HEARS = 25;
 
 /** Seconds of getting in or out that one picture shows at most: on a slow device it takes longer, but nobody jumps. */
 const SLOW = 0.2;
-interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; /** beside the driver */ guest: boolean; held: Held | null; /** getting in or out */ climb: Climb | null } | null; /** where they stood last without a ride */ stood: { x: number; y: number; z: number; heading: number; t: number } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null; /** with whom they ride along, and with whom from when on: it is shown as late as everything else */ by: number | null; readonly plans: { t: number; by: number | null }[]; /** the picture in which the car was moved last */ steered: number }
+interface Other { readonly id: number; name: string; look: string; readonly track: Track; walker: Walker | null; sign: Sprite | null; awake: boolean; d: number; /** what is under them */ lent: Lent | null; /** how that lies on the road, and which car it is */ bearing: Bearing | null; /** and how it holds them */ post: { kind: Ride; /** beside the driver */ guest: boolean; /** and in which seat */ place: number; held: Held | null; /** getting in or out */ climb: Climb | null } | null; /** where they stood last without a ride */ stood: { x: number; y: number; z: number; heading: number; t: number } | null; car: number; readonly cab: Cab; /** what their body has done lately, and the fight they are in */ readonly acts: { t: number; act: Act | null }[]; bout: Bout | null; /** with whom they ride along, and with whom from when on: it is shown as late as everything else */ by: number | null; readonly plans: { t: number; by: number | null }[]; /** the picture in which the car was moved last */ steered: number }
 /** The style goes with the look: both together are what somebody fights with. */
 const lookOf = (a: StoryAvatar, worn: Worn) => withWorn({ ...a, style: useStyle.getState().style }, worn);
 const card = (a: StoryAvatar, nick: string, worn: Worn) => ({ name: (nick || avatarName(a)).slice(0, 20), look: lookOf(a, worn), build: buildWord(__APP_VERSION__) });
 /** Metres from a car within which its driver can take one along, metres a second at most, and milliseconds after which somebody who has got out stands beside it for sure. */
-const LIFT = 2.5, STANDS = 0.4, OUT = 150;
+const LIFT = 2.5, STANDS = 0.4, OUT = 150; /** the same for the airship: from its middle, and how slow it has to be */ const BELOW = 16, HOVERS = 2.5;
 /** Milliseconds a challenge can be accepted; the server waits just as long. */
 const ASKS = 20_000;
 
@@ -109,27 +109,33 @@ export class Others implements Extra {
   /** the server knows of the piggy bank */
   hunts = false;
   /** the server knows who rides along; the own number; and passenger and driver as it has said last */
-  private mated = false; private you = 0; private mates = new Map<number, number>(); private host: (Host & { state: Host['state']; id: number }) | null = null;
+  private mated = false; private lounge = false; private chairs = new Map<number, number>(); private you = 0; private mates = new Map<number, number>(); private host: (Host & { state: Host['state']; id: number }) | null = null;
   /** the car of the player, for whoever sits beside them */
   own: () => Pose | null = () => null;
-  /** The nearest car that stands and has a free seat beside its driver. */
-  lift(): { id: number; name: string } | null {
+  /** Nothing is above them: nobody is fetched out of a house or from below a bridge. */
+  private open(x: number, y: number, z: number): boolean { let open = true; this.ground.near(x, z, 0.4, (s) => { if (s.top > y + 2.5) open = false; }); return open; }
+  /** The nearest car that stands and has a free seat beside its driver, or the airship that somebody flies above the player and that has room in its lounge. */
+  lift(): { id: number; name: string; up: boolean } | null {
     if (!this.mated || this.hidden) return null; const { x, y, z } = this.mover; let best: Other | null = null, least = LIFT;
     for (const o of this.all.values()) {
-      const at = o.track.last; if (!at || !hasDoor(at.ride) || !guestOf(at.ride) || /* seen at the wheel already, everything is shown a moment late */ o.post?.kind !== at.ride || o.post.climb || at.speed > STANDS || !at.grounded || Math.abs(at.y - y) > 1.2 || [...this.mates].some((m) => m.includes(o.id))) continue;
+      const at = o.track.last; if (at?.ride === 'sky-ship') {
+        const far = Math.hypot(x - at.x, z - at.z); if (this.lounge && far < BELOW && at.y - y > 8 && at.speed < HOVERS && [...this.mates.values()].filter((by) => by === o.id).length < LOUNGE && this.open(x, y, z)) return { id: o.id, name: o.name, up: true };
+        continue;
+      }
+      if (!at || !hasDoor(at.ride) || !guestOf(at.ride) || /* seen at the wheel already, everything is shown a moment late */ o.post?.kind !== at.ride || o.post.climb || at.speed > STANDS || !at.grounded || Math.abs(at.y - y) > 1.2 || [...this.mates].some((m) => m.includes(o.id))) continue;
       const d = DRIVES[at.ride], s = Math.sin(at.heading), c = Math.cos(at.heading), dx = x - at.x, dz = z - at.z, far = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - d.wide), Math.max(0, Math.abs(dx * s + dz * c) - d.long - d.wide)); if (far < least) { least = far; best = o; }
     }
-    return best && { id: best.id, name: best.name };
+    return best && { id: best.id, name: best.name, up: false };
   }
   /** Rides along with that one: asks for the seat, and says where the car is in every picture. */
   along(id: number): Host | null {
-    const kind = this.all.get(id)?.track.last?.ride; if (!hasDoor(kind)) return null;
-    const host: NonNullable<Others['host']> = { id, kind, state: 'free', door: 0, within: false, sits: false, pose: (dt) => { const o = this.all.get(id), p = o ? this.steer(o, dt) : null; return p?.kind === kind ? p : null; },
+    const kind = this.all.get(id)?.track.last?.ride; if (!takesGuests(kind)) return null; const seat = () => this.chairs.get(this.you) ?? 0;
+    const host: NonNullable<Others['host']> = { id, kind, get seat() { return seat(); }, state: 'free', door: 0, within: false, sits: false, pose: (dt) => { const o = this.all.get(id), p = o ? this.steer(o, dt) : null; return p?.kind === kind ? p : null; },
       ask: () => { host.state = 'asked'; this.link?.send({ t: 'with', of: id }); }, leave: () => { if (host.state === 'asked' || host.state === 'ours') this.link?.send({ t: 'with', of: null }); host.state = 'gone'; if (this.host === host) this.host = null; } };
     return (this.host = host);
   }
-  private seats(all: readonly (readonly [number, number])[], no = false) {
-    const { host } = this, now = performance.now() + BEHIND; this.mates = new Map(all);
+  private seats(all: readonly (readonly [number, number])[], no = false, seats: readonly number[] = []) {
+    const { host } = this, now = performance.now() + BEHIND; this.mates = new Map(all); this.chairs = new Map(all.map(([id], i) => [id, seats[i] ?? 0]));
     for (const o of this.all.values()) { const by = this.mates.get(o.id) ?? null; if ((o.plans.at(-1) ?? o).by !== by) o.plans.push({ by, t: now + (by === null ? OUT : 0) }); }
     if (host) host.state = this.mates.get(this.you) === host.id ? 'ours' : host.state === 'ours' ? 'gone' : no && host.state === 'asked' ? 'no' : host.state;
   }
@@ -138,7 +144,7 @@ export class Others implements Extra {
   private begin(): number { if (!this.begun) { this.begun = true; this.now = performance.now(); } return this.now; }
   /** Where the car of somebody is in this picture; null when they drive none. */
   private steer(o: Other, dt: number): Pose | null {
-    const now = this.begin(), at = o.track.at(now), kind = at?.ride; if (!at || !hasDoor(kind)) return null;
+    const now = this.begin(), at = o.track.at(now), kind = at?.ride; if (!at || !takesGuests(kind)) return null;
     if (o.bearing?.kind !== kind) o.bearing = new Bearing(kind); const b = o.bearing; if (o.steered !== now) { o.steered = now; b.update(dt, at, this.ground); }
     const { x, y, z, heading: yaw, speed } = at; return { kind, x, y, z, yaw, speed, b, lies: { x, y: isCar(kind) ? y + DRIVES[kind].float + b.rise : y, z, yaw, pitch: b.pitch, bank: -b.roll }, out: this.quits(kind, at) };
   }
@@ -198,7 +204,7 @@ export class Others implements Extra {
     if (m.t === 'bout') { const o = this.all.get(m.from); if (o) this.bout(o, m.now); return; }
     if (m.t === 'kerb') { this.view?.props?.moved(m.all); this.view?.cars?.taken.moved(m.all); return; }
     if (m.t === 'hulls') { this.view?.rides?.moved(m.all); this.view?.sky?.taken.moved(m.all); if (m.no) this.onRefused?.(); return; }
-    if (m.t === 'with') { this.seats(m.all, m.no); return; }
+    if (m.t === 'with') { this.seats(m.all, m.no, m.seats); return; }
     if (m.t === 'input') { this.transport.receiveInput(m.from, m.masks, m.ack); return; }
     if (m.t === 'check') { this.transport.receiveCheck(m.frame, m.hash); return; }
     if (m.t === 'peer-left') { this.onLeft?.(); return; }
@@ -211,7 +217,7 @@ export class Others implements Extra {
     if (m.t === 'mission') { this.onMission?.(m); return; }
     this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; this.eggs = !!m.eggs; this.hunts = !!m.fests; if (m.now !== undefined) this.onTime?.(m.now);
     if (this.self && this.view?.props) { this.view.props.onMove = (what) => this.link?.send(kerbMessage(what)); if (this.view.cars) this.view.cars.taken.onMove = this.view.props.onMove; }
-    this.you = m.you; this.mated = !!m.mates; if (m.shard !== this.shard) this.seats([]);
+    this.you = m.you; this.mated = !!m.mates; this.lounge = !!m.lounge; if (m.shard !== this.shard) this.seats([]);
     if (!this.hulls || m.shard !== this.shard) this.fresh = true; this.shard = m.shard; this.hulls = !!m.hulls; if (this.view?.rides) this.view.rides.onMove = this.hulls ? (b) => this.link?.send(hullMessage(b)) : null; if (this.view?.sky) this.view.sky.taken.onMove = this.view.rides?.onMove ?? null;
     const here = new Set(m.people.map((p) => p.id));
     for (const o of [...this.all.values()]) if (!here.has(o.id)) this.leave(o);
@@ -250,7 +256,7 @@ export class Others implements Extra {
       if (o.cab.morph > 0 && !this.hidden) { cabs.push(o.cab); if (this.mine() !== 'taxi') keepOut(o.cab, this.mover); }
       // what flies high is seen from far away, long before its driver has a figure here
       const high = at && !this.hidden && isSky(at.ride) ? at.ride : null; if (isSky(o.lent?.kind) && (o.lent.kind !== high || o.car !== (at?.car ?? 0))) { o.lent.end(); o.lent = o.bearing = null; }
-      if (at && high) { if (!isSky(o.lent?.kind)) { o.lent?.end(); o.car = at.car ?? 0; o.lent = this.view?.sky?.taken.lend(high, o.car) ?? null; o.bearing = new Bearing(high); } if (hasDoor(high)) this.steer(o, dt); else o.bearing?.update(dt, at, this.ground); if (o.bearing) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, o.bearing, at.heading, o.walker && o.awake && o.post?.kind === high ? o.post.held : null, this.sitter(o.id)); }
+      if (at && high) { if (!isSky(o.lent?.kind)) { o.lent?.end(); o.car = at.car ?? 0; o.lent = this.view?.sky?.taken.lend(high, o.car) ?? null; o.bearing = new Bearing(high); } if (takesGuests(high)) this.steer(o, dt); else o.bearing?.update(dt, at, this.ground); if (o.bearing) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, o.bearing, at.heading, o.walker && o.awake && o.post?.kind === high ? o.post.held : null, this.sitter(o.id)); }
       if (!o.walker || !o.sign || !at) continue;
       if (o.bout?.over) this.part(o);
       if (o.bout?.live && !this.hidden) {
@@ -272,15 +278,15 @@ export class Others implements Extra {
       if (isCar(ride)) this.steer(o, dt); else if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
       // the same seat, the same hands on the wheel as for whoever drives it
       if (!seat) o.stood = { x: at.x, y: at.y, z: at.z, heading: at.heading, t: this.time };
-      const out = !!seat && (guest ? !at.grounded : this.quits(seat, at)); if (out) at.grounded = true;
-      if (o.post?.kind !== seat || o.post.guest !== guest) o.post = seat && { kind: seat, guest, held: held(seat, guest), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat) { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), tram = seat === 'tram', here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, to = tram ? this.stop(here, null) : isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && (tram ? atDoor : ashore)(here, to); if (bank || !isHull(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
+      const out = !!seat && (guest ? !at.grounded : this.quits(seat, at)); if (out) at.grounded = true; const place = guest ? this.chairs.get(o.id) ?? o.post?.place ?? 0 : 0;
+      if (o.post?.kind !== seat || o.post.guest !== guest || o.post.place !== place) o.post = seat && { kind: seat, guest, place, held: held(seat, guest, place), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat && seat !== 'sky-ship') { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), tram = seat === 'tram', here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, to = tram ? this.stop(here, null) : isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && (tram ? atDoor : ashore)(here, to); if (bank || !isHull(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
       // a boat has its place from the water, a tram from its rails: it is put there first, and whoever drives it into it
       if (b && isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, b, at.heading, o.post?.held);
       const sits = ((b || host) && o.post?.held) || null, lies = host?.lies ?? (isHull(ride) ? o.lent?.lies : null) ?? { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && seat) hold(sits, seat, b);
-      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...((b || host) && { lean: b ?? host?.b }), held: sits, frame: sits && frameOf(lies, FRAME) }, true, host || (b && (isHull(ride) || ride === 'sky-ship')) ? { clip: 'car', frame: 10 } : b && hasDoor(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
+      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...((b || host) && { lean: b ?? host?.b }), held: sits, frame: sits && seatIn(sits, lies, FRAME) }, true, host || (b && (isHull(ride) || ride === 'sky-ship')) ? { clip: 'car', frame: 10 } : b && hasDoor(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
       if (b && ride && !isSky(ride)) { if (!isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, (m) => lay(lies, m), b, at.heading, sits, this.sitter(o.id)); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
     }
-    this.begun = false; this.park(cabs);
+    this.begun = false; this.park(cabs); this.shine();
     // the people make room for the nearest fight and look on
     const next = [...this.all.values()].filter((o) => o.bout?.live && o.d < SEES).sort((a, b) => a.d - b.d)[0]?.bout ?? null;
     if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true }); }
@@ -305,6 +311,14 @@ export class Others implements Extra {
     }
     const s = Math.sin(at.heading), c = Math.cos(at.heading), dx = stood.x - at.x, dz = stood.z - at.z, [a, l] = beside(ride, guest), low = isCar(ride) ? -DRIVES[ride].float : 0, from = new Vector3(dx * c - dz * s, stood.y - at.y + low, dx * s + dz * c), yaw = stood.heading - at.heading;
     if (hasDoor(ride) ? Math.hypot(from.x - a, from.z - l) > 0.6 : Math.hypot(from.x, from.z) > 1.4) from.set(a, low, l); return { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+  }
+
+  private lit = false;
+  /** Whoever is on their way up to the airship or down from it is in its light, for everybody who sees it. */
+  private shine() {
+    const taken = this.view?.sky?.taken, ship = taken && [taken.own, ...taken.lent].find((o) => o?.kind === 'sky-ship'); let foot: { x: number; y: number; z: number } | null = null;
+    if (ship) for (const p of [this.mine() ? null : this.mover, ...[...this.all.values()].map((o) => (o.track.last?.ride || o.by !== null ? null : o.track.last))]) { const y = p && !p.grounded && Math.hypot(p.x - ship.x, p.z - ship.z) < 30 && p.y < ship.y + 3 ? this.ground.height(p.x, p.z) : null; if (p && y !== null && p.y - y > 2.5) { /* through them down to the ground: it has flown on meanwhile */ const k = Math.min(2.5, (ship.y - y) / Math.max(1, ship.y - p.y)); foot = { x: ship.x + (p.x - ship.x) * k, y, z: ship.z + (p.z - ship.z) * k }; break; } }
+    if (ship && (foot || this.lit)) ship.beam = foot; this.lit = !!foot;
   }
 
   /** The others see every blow: a new one at once, and how it goes on with the next message. */

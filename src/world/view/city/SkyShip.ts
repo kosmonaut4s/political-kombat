@@ -40,7 +40,7 @@ export class SkyShip {
   private readonly round = (time: number): Flown => { const { x, z, rx, rz, y, turn } = ROUND, a = time * turn + 0.45, c = Math.cos(a), s = Math.sin(a); return { kind: 'sky-ship', n: 0, x: x + c * rx, y: y + Math.sin(time * 0.11) * 3 - DEEP, z: z + s * rz, yaw: Math.atan2(-s * rx, c * rz), pitch: 0, bank: 0, burn: 0 }; };
   now: Flown = this.round(0);
   readonly group = new Group();
-  private readonly hull: Mesh; private readonly hang = new Group(); private readonly rows = new Map<Piece, { copies: Copies; n: number }>(); private readonly base = new Float32Array(16); private looks: ReturnType<typeof gliderLook>[] = [];
+  private readonly hull: Mesh; /** what hangs below it */ readonly hang = new Group(); private readonly rows = new Map<Piece, { copies: Copies; n: number }>(); private readonly base = new Float32Array(16); private looks: ReturnType<typeof gliderLook>[] = [];
   private asked = false; private gone = false; private near = 170; private spin = 0; private since = 0;
 
   constructor(private readonly d: Disposer, private readonly s: Shared) {
