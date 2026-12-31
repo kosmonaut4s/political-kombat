@@ -11,7 +11,7 @@ import { WL_FRAG, WL_VERT, wlUniforms } from './BuildingsWalls';
 import { SH_FRAG, shUniforms } from './BuildingsShops';
 import { WN_FRAG, wnUniforms } from './BuildingsWindows';
 import { TENT_GLSL } from './LandmarksTent';
-import { AROUND_GLSL, GLOW_GLSL, type Shared } from './shared';
+import { AROUND_GLSL, GLOW_GLSL, type Shared, uFine } from './shared';
 
 const VERT_HEAD = /* glsl */`
 attribute vec4 aWall, aHouse;
@@ -80,7 +80,7 @@ ${GLOW_GLSL}${TENT_GLSL}${LIFE_GLSL}${WAKE_GLSL}
 uniform sampler2D uGrain; uniform float uTime, uCalm; uniform vec3 uNeon[ ${NEON.length} ];
 varying vec4 vAt; varying vec3 vRay;
 flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec3 vForm; flat varying int vBits;
-vec3 pkGlow = vec3( 0.0 );
+vec3 pkGlow = vec3( 0.0 ); vec2 pkDx, pkDy;
 bool has( int b ) { return ( vBits & b ) != 0; }
 float hash( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 /** share of a pixel of the width w (all in metres) that lies nearer than h to the middle */
@@ -170,7 +170,7 @@ vec3 unlit( vec2 p, vec3 r, vec2 size, float deep, float id, vec3 from ) {
 
 const FRAG = /* glsl */`
 {
-  vec3 V = normalize( vRay ), T = normalize( vec3( vOut.z, 0.0, - vOut.x ) + vec3( 1e-5, 0.0, 0.0 ) ), base = vTone; vec2 at = vAt.xy, w = max( fwidth( at ), vec2( 1e-4 ) );
+  vec3 V = normalize( vRay ), T = normalize( vec3( vOut.z, 0.0, - vOut.x ) + vec3( 1e-5, 0.0, 0.0 ) ), base = vTone; vec2 at = vAt.xy, w = max( fwidth( at ), vec2( 1e-4 ) ); pkDx = dFdx( at ); pkDy = dFdy( at );
   int look = int( vHouse.w + 0.5 ); float y = at.y, dull = 1.0; vec4 life = lifeAt( vAt.zw + vOut.xz ); float house = fract( vHouse.x * 7.31 + vHouse.y * 3.17 ), power = woken( life.r, house ), kept = woken( life.g, fract( house * 5.7 ) ); vec3 street = glowAt( vAt.zw + vOut.xz * 1.2 );
   // a sign may colour the foot of its house, but not paint all of it
   street = mix( vec3( dot( street, vec3( 0.3, 0.4, 0.3 ) ) ), street, 0.6 ) / ( 1.0 + 0.5 * max( street.r, max( street.g, street.b ) ) ) / ( 1.0 + y * y * 0.035 );
@@ -323,9 +323,18 @@ const FRAG = /* glsl */`
         vec3 glass = mirrored( vec3( 0.0 ), reflect( V, vOut ), 0.0, street );
         #endif
         vec3 shine = colour * light * on * ( shop ? 1.75 : 1.35 );
+        #ifndef PLAIN
+        // the glass lies behind its frame, which throws a narrow shadow on what is seen in it, most of it from above
+        float shade = 1.0 - 0.45 * near * exp( - max( wnDeep, 0.0 ) * 26.0 ); shine *= shade; dark *= shade;
+        #endif
         // the light of the street lies on the wet dust of the pane and on the edge of the frame around it
         pkGlow += hole * pane * ( 1.0 - bar ) * ( glass * fr + ( shine + dark * off ) * ( 1.0 - fr ) * ( 1.0 - 0.28 * drop ) + street * 0.02 * ( 0.4 + g.b ) + lip * ( from * 0.7 + shine * 0.25 ) );
+        #ifdef PLAIN
         base = mix( base, mix( side, vec3( 0.012, 0.013, 0.018 ), pane * ( 1.0 - bar * 0.4 ) ), hole );
+        #else
+        // the frame has a colour and a profile of its own and does not take on what the wall is made of
+        base = mix( base, mix( side, mix( vec3( 0.012, 0.013, 0.018 ), wnFrame( F, W ), bar ), pane ), hole );
+        #endif
         if ( shut > 0.0 ) {
           // slats of steel with rust and paint on them, or boards across a window
           float slat = shop ? joint( in2.y, 0.12, 0.05, w.y ) : joint( in2.y, 0.24, 0.03, w.y ); vec3 lid = shop ? mix( vec3( 0.1, 0.105, 0.115 ), vec3( 0.13, 0.055, 0.025 ), smoothstep( 0.5, 0.75, g.b ) ) : vec3( 0.13, 0.095, 0.06 ) * ( 0.7 + 0.6 * hash( vec3( floor( in2.y / 0.24 ), own, 3.0 ) ) );
@@ -399,7 +408,7 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
   const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
-    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uVeil, uWake, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
+    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uVeil, uWake, uFine, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
     uForm: { value: FORM.flatMap((f) => [new Vector4(f[0], f[1], f[2], f[3]), new Vector4(f[4], f[5], f[6], f[7])]) },
   };
   material.customProgramCacheKey = () => 'pk-houses';
