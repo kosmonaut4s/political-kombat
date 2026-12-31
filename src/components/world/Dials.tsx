@@ -16,8 +16,8 @@ export const RIDE_NAMES: Readonly<Record<Ride, string>> = {
   'car-patrol': 'Streifenwagen', 'car-bus': 'Linienbus', 'car-retro': 'Retro-Kleinwagen', 'car-sweeper': 'Kehrmaschine', 'car-stage': 'Wahlkampfwagen',
   'boat-taxi': 'Wassertaxi', 'boat-police': 'Polizeiboot', tram: 'Straßenbahn', 'sky-car': 'Schwebewagen', 'sky-parcel': 'Paketdrohne', 'sky-ship': 'Luftschiff',
 };
-/** Speed and turbo. Written past React: it changes in every picture. */
-export function Dials({ world, kind }: { world: WorldSession; kind: Ride }) {
+/** Speed and turbo. Written past React: it changes in every picture. `slim`: one low line for a phone, where the bars and the wheel are right behind it. */
+export function Dials({ world, kind, slim = false }: { world: WorldSession; kind: Ride; slim?: boolean }) {
   const t = useT(), speed = useRef<HTMLElement>(null), tank = useRef<HTMLElement>(null), box = useRef<HTMLDivElement>(null), gear = useRef<HTMLElement>(null), revs = useRef<HTMLElement>(null);
   useEffect(() => {
     let raf = 0, was = -1;
@@ -30,11 +30,11 @@ export function Dials({ world, kind }: { world: WorldSession; kind: Ride }) {
     draw(); return () => cancelAnimationFrame(raf);
   }, [world]);
   return (
-    <div ref={box} className="group w-44 border-b-4 border-gold bg-ink/75 px-3 py-1.5 text-center" data-testid="dials" data-kind={kind} data-state="drive">
-      <span className="label block text-[0.8rem] text-paper/75">{t(RIDE_NAMES[kind])}</span>
-      <span className="title text-3xl leading-none tabular-nums"><b ref={speed}>0</b> <small className="label text-[0.85rem]">km/h</small></span>
-      {DRIVES[kind].gears > 1 && <span className="mt-1 flex items-center gap-2" role="img" aria-label={t('Gang und Drehzahl')}><b ref={gear} className="title w-4 text-lg leading-none text-gold">1</b><span className="block h-1 flex-1 overflow-hidden bg-paper/20"><i ref={revs} className="block h-full origin-left bg-gold" /></span></span>}
-      <span hidden={kind === 'tram'} className="mt-1.5 block h-1.5 overflow-hidden bg-paper/20" role="img" aria-label={t('Turbo')}><i ref={tank} className="block h-full origin-left bg-[#4fe3ff] group-data-[state=turbo]:bg-signal" /></span>
+    <div ref={box} className={`group border-gold bg-ink/75 text-center ${slim ? 'flex w-40 flex-wrap items-center justify-center gap-x-3 border-b-2 px-2 py-0.5' : 'w-44 border-b-4 px-3 py-1.5'}`} data-testid="dials" data-kind={kind} data-state="drive">
+      <span className={slim ? 'sr-only' : 'label block text-[0.8rem] text-paper/75'}>{t(RIDE_NAMES[kind])}</span>
+      <span className={`title leading-none tabular-nums ${slim ? 'text-xl' : 'text-3xl'}`}><b ref={speed}>0</b> <small className="label text-[0.85rem]">km/h</small></span>
+      {DRIVES[kind].gears > 1 && <span className={`flex items-center gap-2 ${slim ? 'flex-1' : 'mt-1'}`} role="img" aria-label={t('Gang und Drehzahl')}><b ref={gear} className="title w-4 text-lg leading-none text-gold">1</b><span className="block h-1 flex-1 overflow-hidden bg-paper/20"><i ref={revs} className="block h-full origin-left bg-gold" /></span></span>}
+      <span hidden={kind === 'tram'} className={`block overflow-hidden bg-paper/20 ${slim ? 'mt-0.5 h-1 w-full' : 'mt-1.5 h-1.5'}`} role="img" aria-label={t('Turbo')}><i ref={tank} className="block h-full origin-left bg-[#4fe3ff] group-data-[state=turbo]:bg-signal" /></span>
     </div>
   );
 }

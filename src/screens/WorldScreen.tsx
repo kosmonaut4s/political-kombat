@@ -719,7 +719,7 @@ export function WorldScreen() {
         </div>
         {/* in the corner: in the middle it would lie over what is driven */}
         {drives && <div style={OVER} className={`pointer-events-none absolute flex flex-col items-center gap-2 ${above && !touch ? 'bottom-[calc(var(--safe-b)+6.9rem)] left-1/2 -translate-x-1/2' : touch && above ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2 portrait:bottom-[calc(var(--safe-b)+11.5rem)]' : touch ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2' : 'right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)]'}`}>
-          <Dials world={ready} kind={drives} />{thing && (!touch || above) && !read && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button>}
+          <Dials world={ready} kind={drives} slim={touch} />{thing && (!touch || above) && !read && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button>}
         </div>}
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={leads} navi={navi} onOpen={openMap} onAbove={() => ready.give('map')} />}
         {touch ? (
