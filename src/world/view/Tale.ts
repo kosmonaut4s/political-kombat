@@ -10,7 +10,7 @@ import type { Extra } from '../WorldSession';
 import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
 import { Kit, ramp, type Screen } from './EggKit';
-import { type Puppet, puppet, skins } from './TaleLook';
+import { type Puppet, puppet, read, skins } from './TaleLook';
 import { ClerkRig, FuseRig, LanternRig, POSE, type Pose } from './TalePose';
 import { cabinet, clue, desk, lever, type Moves } from './TaleShapes';
 
@@ -58,6 +58,8 @@ export class Tale implements Extra {
     this.fine = shared.q.id !== 'LOW'; this.group.userData.layer = true; world.add(this.group); this.lantern = this.actor('lantern'); this.fuse = this.actor('fuse'); this.pool = new Pool(this.group);
     const kit = new Kit(this.fine), flat = (g: BufferGeometry) => g.rotateX(-Math.PI / 2); this.group.add(kit.group);
     this.shock = { kit, edge: kit.clear(flat(new RingGeometry(SHOCK - 0.16, SHOCK, 72)), '#7fe6ff', 1.5), fill: kit.clear(flat(new RingGeometry(0.4, SHOCK, 72, 1)), '#3aa9ff', 0.16), wave: kit.clear(flat(new RingGeometry(0.86, 1, 72)), '#c9f4ff', 2.6), bolts: kit.clear(bolts(this.fine ? 16 : 9), '#bdf0ff', 3.4), t: 9 }; kit.group.visible = false;
+    // to put a figure together holds the picture: everybody the story still needs is there before the player walks off, only the sheets wait until somebody is near
+    for (const [who, till] of [['lantern', LAST], ['fuse', LAST - 1], ['clerk', 3]] as const) if (n <= till) this.bring(read(who));
     this.along = n < LAST; this.go(n);
   }
   private actor(who: Who): Actor {
@@ -124,7 +126,7 @@ export class Tale implements Extra {
   private office: { d: Disposer; seats: { rig: ClerkRig | null }[] } | null = null;
   private staff(): { rig: ClerkRig | null }[] {
     if (this.office) return this.office.seats; const o = (this.office = { d: new Disposer(), seats: Array.from({ length: OFFICE.desks }, (): { rig: ClerkRig | null } => ({ rig: null })) }), gone = () => this.office !== o;
-    void skins(o.d, this.shared, 'clerk').then((worn) => Promise.all(o.seats.map(async (seat) => { const fig = await puppet(o.d, this.shared, gone, 'clerk', worn); if (fig) seat.rig = new ClerkRig(fig); }))).catch((e: unknown) => { console.warn('tale', e); });
+    this.bring(skins(o.d, this.shared, gone, 'clerk').then((worn) => worn && Promise.all(o.seats.map(async (seat) => { const fig = await puppet(o.d, this.shared, gone, 'clerk', worn); if (fig) seat.rig = new ClerkRig(fig); }))));
     return o.seats;
   }
   private places(x: number, z: number): void {
@@ -211,6 +213,7 @@ export class Tale implements Extra {
   }
 
   private pictures(dt: number, me: { x: number; y: number; z: number }): void {
+    if (this.n === 1 && Math.hypot(CABINET.x - me.x, CABINET.z - me.z) < SEEN) this.dress(this.fuse); // she has to be in the cabinet before it bursts
     for (const a of [this.lantern, this.fuse]) {
       const d = Math.hypot(a.x - me.x, a.z - me.z), is = a.who === 'lantern' ? this.home || !!this.film || (this.along && !a.group.userData.gone) : !!this.film || (this.n > 1 && this.n < LAST), there = is && d < SEEN;
       a.group.visible = there && (!this.film || a.group.userData.shown !== false); if (!there) continue; if (!a.fig) { this.dress(a); continue; }
@@ -226,8 +229,11 @@ export class Tale implements Extra {
   }
   private dress(a: Actor): void {
     if (a.asked) return; a.asked = true; const gone = () => this.gone;
-    void puppet(a.d, this.shared, gone, a.who).then((fig) => { if (!fig) return; a.rig = a.who === 'lantern' ? new LanternRig(fig) : new FuseRig(fig); a.fig = fig; a.group.add(fig.root); }).catch((e: unknown) => { console.warn('tale', e); setTimeout(() => { a.asked = false; }, 5000); });
+    this.bring(puppet(a.d, this.shared, gone, a.who).then((fig) => { if (!fig) return; a.rig = a.who === 'lantern' ? new LanternRig(fig) : new FuseRig(fig); a.fig = fig; a.group.add(fig.root); }), () => { setTimeout(() => { a.asked = false; }, 5000); });
   }
+  /** how many are on their way: the city is not whole before they are here */ private due = 0;
+  get waits(): boolean { return this.due > 0; }
+  private bring(job: Promise<unknown>, failed?: () => void): void { this.due++; void job.catch((e: unknown) => { console.warn('tale', e); failed?.(); }).finally(() => { this.due--; }); }
   private gone = false;
 
   /** A film has the stage: `at` is its middle, and everything of the story moves by the seconds of the film. Null when it is over. */

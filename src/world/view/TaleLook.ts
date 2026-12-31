@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, type Mesh, type Object3D, ShaderMaterial, Skeleton, SkinnedMesh, Sphere, SRGBColorSpace, type Texture, TextureLoader, Vector2, Vector3, type Bone } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, type Mesh, type Object3D, ShaderMaterial, Skeleton, SkinnedMesh, Sphere, SRGBColorSpace, type Texture, Vector2, Vector3, type Bone } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Disposer } from '@/game/arenas/kit';
+import { readSheet } from '@/game/engine/assets';
 import { markActor } from '@/game/rendering/PlanarReflection';
 import { assetUrl } from '@/services/assetUrl';
 import { fog } from './city/LifeShape';
@@ -38,7 +39,7 @@ export function whole(g: BufferGeometry, bones: readonly string[]): BufferGeomet
 interface File { bones: readonly string[]; /** the bones that hang on nothing, with all that hangs on them */ trees: Object3D[]; near: BufferGeometry; far: BufferGeometry; glass: BufferGeometry | null }
 const files = new Map<string, Promise<File>>();
 /** Every file is only read once. */
-const read = (name: string) => {
+export const read = (name: string) => {
   let f = files.get(name); if (!f) files.set(name, f = new GLTFLoader().loadAsync(assetUrl(`assets/tale/${name}.glb`)).then(({ scene }) => {
     const bones = scene.userData.bones as string[], of = (part: string) => { const m = scene.getObjectByName(part) as Mesh | undefined; return m ? whole(m.geometry, bones) : null; }, near = of('near'), far = of('far'); if (!near || !far) throw new Error(`Modell fehlt: ${name}`);
     return { bones, trees: bones.map((b) => scene.getObjectByName(b)!).filter((b) => !bones.includes(b.parent!.name)), near, far, glass: of('nearGlass') };
@@ -46,15 +47,15 @@ const read = (name: string) => {
 };
 
 export interface Skins { hue: Texture; fine: Texture; made: Texture }
-/** The sheets of a figure, in the size that this machine gets. */
-export async function skins(d: Disposer, s: Shared, name: string): Promise<Skins> {
-  const load = new TextureLoader(), low = s.q.texture > 1024 ? '' : '-low', [hue, fine, made] = await Promise.all(['', '-n', '-m'].map((p) => load.loadAsync(assetUrl(`assets/tale/${name}${p}${low}.webp`))));
-  hue.colorSpace = SRGBColorSpace; for (const t of [hue, fine, made]) { t.anisotropy = Math.min(8, s.q.anisotropy); d.add(t); } await s.gr.upload([hue, fine, made]); return { hue, fine, made };
+/** The sheets of a figure, in the size that this machine gets. Null when nobody waits for them any more. */
+export async function skins(d: Disposer, s: Shared, gone: () => boolean, name: string): Promise<Skins | null> {
+  const low = s.q.texture > 1024 ? '' : '-low', sheets = await Promise.all(['', '-n', '-m'].map((p) => readSheet(assetUrl(`assets/tale/${name}${p}${low}.webp`)))), [hue, fine, made] = sheets; if (gone()) { for (const t of sheets) t.dispose(); return null; }
+  hue.colorSpace = SRGBColorSpace; for (const t of sheets) { t.anisotropy = Math.min(8, s.q.anisotropy); d.add(t); } await s.gr.upload(sheets); return { hue, fine, made };
 }
 
 /** A figure out of a file, on bones. Null when nobody waits for it any more. */
 export async function puppet(d: Disposer, s: Shared, gone: () => boolean, name: string, worn?: Skins): Promise<Puppet | null> {
-  const [file, art] = await Promise.all([read(name), worn ?? skins(d, s, name)]); if (gone()) return null;
+  const [file, art] = await Promise.all([read(name), worn ?? skins(d, s, gone, name)]); if (!art || gone()) return null;
   const state: PuppetState = { uFire: { value: new Vector3() }, uFlame: { value: new Vector3(0, 0, 1) }, uWild: { value: 0 }, uGaze: { value: new Vector2() }, uIris: { value: new Vector3(0.12, 0.9, 1.5) }, uPupil: { value: 0.4 }, uTalk: { value: 0 }, uHeat: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 0.2 }, uMid: { value: new Vector3() }, uStage: { value: 0 } };
   const root = new Group(), bones: Record<string, Object3D> = {}, rest: Record<string, Vector3> = {}; root.add(...file.trees.map((t) => t.clone())); root.updateMatrixWorld(true); root.traverse((o) => { if (file.bones.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.position.clone(); } });
   const skeleton = new Skeleton(file.bones.map((b) => bones[b] as Bone)), solid = d.add(look(s, state, art, false)), clear = d.add(look(s, state, art, true)), flat = new Matrix4();

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Bone, BufferAttribute, BufferGeometry, Group, type Object3D, Vector2, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Tale } from '@/world/view/Tale';
 import { GLOW, type Puppet, whole } from '@/world/view/TaleLook';
 import { ClerkRig, FuseRig, LanternRig, POSE, type Pose, reach, STAMPED, Walk } from '@/world/view/TalePose';
 
@@ -53,5 +54,13 @@ describe('how they move', () => {
   it('he stamps the counter and not the air above it', () => {
     const p = open('clerk'), rig = new ClerkRig(p), low = (down: number) => { for (let i = 0; i < 240; i++) rig.pose({ down, hurry: 0, sight: ahead }, 1 / 60); return at(p, 'stamp').y - 0.1285; };
     expect(low(0)).toBeGreaterThan(0.12); expect(Math.abs(low(1))).toBeLessThan(0.02); expect(STAMPED).toBeGreaterThan(0.1);
+  });
+});
+
+describe('the loading screen', () => {
+  it('waits for every figure on its way, and for none that cannot be loaded', async () => {
+    const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {}), t = Object.assign(Object.create(Tale.prototype) as { waits: boolean; bring(job: Promise<unknown>, failed?: () => void): void }, { due: 0 }), failed = vi.fn(); let come!: () => void;
+    expect(t.waits).toBe(false); t.bring(new Promise<void>((yes) => { come = yes; })); t.bring(Promise.reject(new Error('weg')), failed); await new Promise((r) => setTimeout(r)); expect(t.waits).toBe(true); expect(failed).toHaveBeenCalledOnce();
+    come(); await new Promise((r) => setTimeout(r)); expect(t.waits).toBe(false); quiet.mockRestore();
   });
 });
