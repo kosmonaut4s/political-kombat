@@ -1,6 +1,7 @@
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import type { Ground } from '../../core/Ground';
 import type { Extra, View } from '../../WorldSession';
+import { MODELS } from '../city/CarsTraffic';
 
 // Only for development, like SiteWorks.
 
@@ -34,7 +35,9 @@ export class SiteSigns implements Extra {
     const { life, people, cars } = this.view;
     if (kind === 'robots') return (life?.robots.all ?? []).filter((r) => r.there).map((r) => ({ x: r.x, y: r.y + 1.35, z: r.z }));
     if (kind === 'people') return (people?.crowd.people ?? []).filter((p) => people!.shows(p)).map((p) => ({ x: p.x, y: p.y + 2.05, z: p.z }));
-    const fleet = cars?.traffic, at: [number, number] = [0, 0], out: Spot[] = []; for (let i = 0; fleet && i < fleet.count; i++) if (fleet.spot(i, at) && Math.hypot(at[0] - x, at[1] - z) < FAR) out.push({ x: at[0], y: (this.ground.height(...at) ?? 0) + 2.3, z: at[1] }); return out;
+    const fleet = cars?.traffic, at: [number, number] = [0, 0], out: Spot[] = []; if (!fleet) return out;
+    for (let i = 0; i < fleet.count; i++) if (fleet.spot(i, at) && Math.hypot(at[0] - x, at[1] - z) < FAR) { const m = MODELS[fleet.kind![i]]; out.push({ x: at[0], y: (this.ground.height(...at) ?? 0) + m.low + m.more + m.high + 0.15, z: at[1] }); }
+    return out;
   }
   update(dt: number, x: number, z: number) {
     this.t += dt; this.group.visible = !this.hidden && this.want.length > 0; if (!this.group.visible) return;

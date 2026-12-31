@@ -39,8 +39,8 @@ vec3 lampLight( vec3 p, vec3 n, vec3 to, vec3 paint, vec3 f, float rough ) {
   vec3 sum = vec3( 0.0 );
   for ( int i = 0; i < ${LAMPS}; i++ ) {
     vec3 d = uLampAt[ i ].xyz - p; float far = dot( d, d ) + 0.05; vec3 way = d / sqrt( far ); float face = max( 0.0, dot( n, way ) ) * smoothstep( uLampWay[ i ].w, uLampWay[ i ].w + 0.3, - dot( way, uLampWay[ i ].xyz ) ) * uLampAt[ i ].w / ( 1.0 + far * 0.12 );
-    float shine = max( 0.001, dot( n, normalize( way + to ) ) ), sharp = mix( 220.0, 6.0, rough );
-    sum += uLampHue[ i ] * face * ( paint + f * pow( shine, sharp ) * ( 0.4 + sharp * 0.05 ) );
+    float sharp = mix( 220.0, 6.0, rough );
+    sum += uLampHue[ i ] * face * ( paint + f * pow( max( 0.001, dot( n, normalize( way + to ) ) ), sharp ) * ( 0.4 + sharp * 0.05 ) );
   }
   return sum;
 }`;
