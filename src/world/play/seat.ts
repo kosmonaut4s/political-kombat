@@ -20,6 +20,8 @@ export type Ride = KerbRide | CarRide | HullRide | SkyRide;
 export const isHull = (k: string | null | undefined): k is HullRide => (HULLS as readonly unknown[]).includes(k);
 /** Whoever drives it sits inside, where nobody sees them. */
 export const isShut = (k: string | null | undefined): k is CarRide | HullRide | 'sky-car' | 'sky-ship' => isCar(k) || isHull(k) || (isSky(k) && k !== 'sky-parcel');
+/** One gets into it from the bank, over its deck. */
+export const isBoat = (k: string | null | undefined): k is 'boat-taxi' | 'boat-police' => k === 'boat-taxi' || k === 'boat-police';
 export const isCar = (k: string | null | undefined): k is CarRide => !!k && k.startsWith('car-');
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */

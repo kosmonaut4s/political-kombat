@@ -3,8 +3,8 @@ import { beforeAll, expect, it } from 'vitest';
 import type { FighterFrame, FighterView } from '@/game/rendering/FighterView';
 import { ROSTER } from '@/game/characters/roster';
 import { Walker } from '@/world/actor/Walker';
-import { CABINS, frameOf, guestOf, held, hold } from '@/world/play/cabin';
-import { beside, type Climb, climbOn, climbTime, doorAt, DOORS, during } from '@/world/play/climb';
+import { CABINS, frameOf, guestOf, HATCHES, held, hold, HULL_ROOMS } from '@/world/play/cabin';
+import { ashore, beside, type Climb, climbOn, climbTime, doorAt, DOORS, during } from '@/world/play/climb';
 import { Bearing, DRIVES } from '@/world/play/drive';
 import { CARS, isCar, KERB_RIDES } from '@/world/play/seat';
 import { openFigure } from './figure';
@@ -36,4 +36,34 @@ it('whoever gets in or out moves without a jump, stays out of the roof and ends 
 it('the door is open while somebody goes through it and shut before and after', () => {
   expect([doorAt(0), doorAt(1)]).toEqual([0, 0]); for (let k = 0.3; k < 0.78; k += 0.02) expect(doorAt(k)).toBeGreaterThan(0.95);
   for (const [i, [z0, z1, y0, y1, half]] of DOORS.entries()) { expect(z1 - z0, CARS[i]).toBeGreaterThan(0.8); expect(y1 - y0, CARS[i]).toBeGreaterThan(0.5); expect(half).toBeGreaterThan(0.5); }
+});
+
+it('from the bank somebody jumps onto the deck of a boat, walks through its door and sits down at the helm, and the same way back', { timeout: 90_000 }, () => {
+  const tall = ROSTER.map((c) => ({ id: c.id, h: openFigure(c).height })).sort((a, b) => b.h - a.h), bad: string[] = [], frame = new Matrix4(), back = new Matrix4(), at = new Vector3();
+  for (const { id } of [tall[0], tall[tall.length - 1]]) for (const [i, kind] of (['boat-taxi', 'boat-police'] as const).entries()) for (const from of [new Vector3(2.4, 2.1, 0.2), new Vector3(-2.9, 3.4, -1)]) for (const out of [false, true]) {
+    const env = envOf(id, id === 'merkel' ? 'merz' : 'merkel'), puppet = new Puppet(id); puppet.enter(env, 0);
+    const plain = new Double(puppet, env.def[0]), world = new Group(), walker = new Walker(Object.assign(plain, { addTo: (o: Object3D) => { o.add(puppet.group); }, update: (f: FighterFrame) => { Double.prototype.update.call(plain, f); } }) as unknown as FighterView).addTo(world);
+    const h = held(kind)!, b = new Bearing(kind), who = `${id} ${kind} ${from.x} ${out ? 'out' : 'in'}`, o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), worst = new Map<string, number>(), [half, low, high, z0, z1] = HATCHES[i], [, end, floor, roof] = HULL_ROOMS[i + 2];
+    let climb: Climb | null = { k: out ? 1 : 0, out, from, yaw: -1.2 }, head = 0, wide = 0, under = 0, shut = 1;
+    for (let n = 0; n < Math.ceil(climbTime(kind) * 60) + 8; n++) {
+      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
+      walker.update(1 / 60, n / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: 'car', frame: 10 }, true); world.updateMatrixWorld(true);
+      for (const j of ['pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'] as const) {
+        at.copy(puppet.joint(j)).applyMatrix4(back); const w = was.get(j); if (w && n > 2) worst.set(j, Math.max(worst.get(j) ?? 0, w.distanceTo(at) * 60)); was.set(j, at.clone());
+        // on board: before that they are still in the air beside it
+        if ((climb?.k ?? 1) < 0.2) continue;
+        if (at.z > z0 && at.z < z1) { wide = Math.max(wide, Math.abs(at.x) - half); if (at.y > high) head = Math.max(head, at.y - high); if (j === 'pelvis') shut = Math.min(shut, h.door); if (j.startsWith('foot')) under = Math.max(under, low - at.y); }
+        if (at.z > end) { if (j === 'head') head = Math.max(head, at.y + 0.1 - roof); if (j.startsWith('foot')) under = Math.max(under, floor - at.y); }
+      }
+    }
+    for (const [j, v] of worst) if (v > (j.startsWith('hand') ? 13.5 : 11)) bad.push(`${who} ${j} ${v.toFixed(1)} m/s`);
+    if (head > 0.03) bad.push(`${who} head ${head.toFixed(2)} through the roof`); if (wide > 0.01) bad.push(`${who} ${wide.toFixed(2)} through the wall beside the door`); if (under > 0) bad.push(`${who} foot ${under.toFixed(2)} below the floor`); if (shut < 0.95) bad.push(`${who} door only open by ${shut.toFixed(2)}`);
+  }
+  expect(bad).toEqual([]);
+});
+
+it('nobody jumps onto a boat from too far away or too high up', () => {
+  const boat = { x: 10, y: 30, z: 5, yaw: Math.PI / 2 }, near = ashore(boat, { x: 10, y: 31, z: 7.5 })!;
+  expect(near.x).toBeCloseTo(-2.5); expect(near.z).toBeCloseTo(0); expect(near.y).toBeCloseTo(1.8);
+  expect(ashore(boat, { x: 10, y: 31, z: 14 })).toBeNull(); expect(ashore(boat, { x: 10, y: 35, z: 7.5 })).toBeNull();
 });

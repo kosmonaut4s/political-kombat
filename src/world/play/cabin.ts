@@ -32,6 +32,8 @@ const KERBS: Readonly<Record<KerbRide, Post>> = {
 };
 /** The same for the front and the rear car of the tram and for both boats, in the order of RIDE in view/city/RidesPlan.ts. */
 export const HULL_ROOMS: readonly (readonly [front: number, back: number, floor: number, roof: number, half: number])[] = [[10.28, 0.32, 0.68, 2.74, 1.22], [-0.32, -10.28, 0.68, 2.74, 1.22], [0.72, -1.28, 0.9, 2.5, 0.96], [0.8, -1.12, 1, 2.46, 0.74]];
+/** The door in the wall behind the cabin of both boats: half its width, from where to where in height, and between where along the boat that wall is. */
+export const HATCHES: readonly (readonly [half: number, low: number, high: number, z0: number, z1: number])[] = [[0.36, 0.92, 2.42, -1.62, -1.28], [0.34, 1.23, 2.42, -1.36, -1.02]];
 /** At the helm of a boat, and in the cab of a tram: that has a lever for each hand instead of a wheel, r metres from the middle. High enough to look out of the windows of the model. */
 const HELMS: Readonly<Record<HullRide, Post>> = {
   'boat-taxi': { hip: [0, 1.36, -0.24], back: 8, wheel: [0, 1.62, 0.18], r: 0.19, tilt: 30, gas: [-0.12, 1.02, 0.36], rest: [0.12, 1.02, 0.36], roof: 2.47 },

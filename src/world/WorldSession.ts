@@ -40,7 +40,7 @@ import type { Roads } from './view/city/CarsRoads';
 import type { Boarding } from './view/city/Rides';
 import type { Shared } from './view/city/shared';
 import { frameOf, type Held, held, hold, lay } from './play/cabin';
-import { beside, type Climb, climbOn, during } from './play/climb';
+import { ashore, beside, type Climb, climbOn, during } from './play/climb';
 import { type Adrift, type Cab, type CarRide, type Driven, type Host, type HullRide, isCar, isHull, isShut, isSky, type KerbRide, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat } from './play/seat';
 
 /** A car that can be taken; `flies`: it is still on its way above the streets. */
@@ -155,7 +155,7 @@ export class WorldSession {
   readonly sound: CitySound;
   readonly mover: Mover;
   /** where boats can go, and the ground as the camera behind one knows it */
-  private readonly river = new River(); private readonly bed = this.river.above(this.ground); private readonly wide = coarse(this.ground);
+  readonly river = new River(); private readonly bed = this.river.above(this.ground); private readonly wide = coarse(this.ground);
   readonly chunks: Chunks;
   readonly view: View;
   /** set by the screen, for admins only */
@@ -393,8 +393,9 @@ export class WorldSession {
   /** Gets out or off the way it is done: with the door, and one leg after the other. Where there is no time or no room for that, at once. */
   getOff() {
     if (this.mate) { this.getDown(this.mate); return; }
-    const { wheel: w, mover: m } = this; if (!w || w.comes || isHull(w.kind) || isSky(w.kind) || this.brawl?.holds || Math.hypot(m.vx, m.vz) > 3.5) { this.rise(); return; }
+    const { wheel: w, mover: m } = this; if (!w || w.comes || w.kind === 'tram' || isSky(w.kind) || this.brawl?.holds || Math.hypot(m.vx, m.vz) > 3.5) { this.rise(); return; }
     if (w.climb?.out) return; if (w.climb) { w.climb = { ...w.climb, out: true }; return; }
+    if (isHull(w.kind)) { this.obstacles(); const to = this.river.shore(this.ground, m.x, m.z, 1.8, LANDS), from = to && ashore({ ...m, yaw: m.heading }, to); if (!from) { this.rise(); return; } m.vx = m.vz = 0; w.q.speed = w.q.side = w.q.turn = 0; w.climb = { k: 1, out: true, from, yaw: 0 }; return; }
     const s = Math.sin(m.heading), c = Math.cos(m.heading), [a, l] = beside(w.kind), x = m.x + c * a + s * l, z = m.z - s * a + c * l; this.obstacles(); const at = standing(this.ground, x, z);
     if (!at || Math.hypot(at.x - x, at.z - z) > 0.05 || Math.abs(at.y - m.y) > 0.5) { this.rise(); return; }
     m.vx = m.vz = 0; w.q.speed = w.q.side = 0; w.climb = { k: 1, out: true, from: new Vector3(a, at.y - m.y - (isCar(w.kind) ? DRIVES[w.kind].float : 0), l), yaw: 0 };
@@ -483,7 +484,7 @@ export class WorldSession {
     for (const [dx, dz] of out) { const at = standing(this.ground, m.x + dx, m.z + dz); if (at && Math.hypot(at.x - m.x, at.z - m.z) < Math.max(w, l) + 0.5 && Math.abs(at.y - m.y) < 0.6) { Object.assign(m, at); break; } }
     this.camera.glide(x0 - m.x, y0 - m.y, z0 - m.z); this.trace.reset();
   }
-  private disembark({ kind, comes }: Wheel, must: boolean) {
+  private disembark({ kind, comes, climb }: Wheel, must: boolean) {
     const { mover: m, ground, river, view } = this, s = Math.sin(m.heading), c = Math.cos(m.heading), go = () => { this.seat = this.wheel = null; this.camera.rush = 0; };
     if (comes) { go(); view.rides?.leave(false, this.day); return; }
     this.obstacles(); let to: { x: number; y: number; z: number } | null = null;
@@ -492,7 +493,7 @@ export class WorldSession {
     if (!to && !must) return; const stay = !!to && !calm(m.x, m.z);
     // whoever has to get out in the middle of the river is brought to its bank
     to ??= kind === 'tram' ? standing(ground, m.x, m.z) : river.shore(ground, m.x, m.z, 1.8, 90, 9);
-    go(); view.rides?.leave(stay, this.day); const at = to ?? m; this.camera.glide(m.x - at.x, m.y - at.y, m.z - at.z); Object.assign(m, at, { vx: 0, vy: 0, vz: 0, grounded: true }); this.trace.reset();
+    go(); view.rides?.leave(stay, this.day); const at = to ?? m; this.camera.glide(m.x - at.x, m.y - at.y, m.z - at.z); Object.assign(m, at, { vx: 0, vy: 0, vz: 0, grounded: true, /* the way they have jumped */ ...(climb?.out && { heading: Math.atan2(at.x - m.x, at.z - m.z) }) }); this.trace.reset();
   }
   cover(finger: number) { this.input?.cover(finger); }
   climb(up: number, finger: number) { this.input?.climb(up, finger); }
@@ -567,7 +568,7 @@ export class WorldSession {
   private comes(dt: number) {
     const { wheel: w, mover: m, view } = this, a = w?.comes; if (w?.climb && climbOn(w.climb, w.kind, dt)) { const { out } = w.climb; w.climb = null; if (out) this.rise(); } if (!w || !a) return;
     a.t += dt; const k = Math.min(1, a.t / a.long);
-    if (isHull(w.kind)) { const e = k * k * (3 - 2 * k), mix = (p: number, q: number) => p + (q - p) * e; view.rides?.lead({ x: mix(a.x, a.at.x), z: mix(a.z, a.at.z), yaw: a.yaw + Math.atan2(Math.sin(a.at.yaw - a.yaw), Math.cos(a.at.yaw - a.yaw)) * e }); if (k >= 1) { w.comes = null; this.enter(a.at); } return; }
+    if (isHull(w.kind)) { const e = k * k * (3 - 2 * k), mix = (p: number, q: number) => p + (q - p) * e; view.rides?.lead({ x: mix(a.x, a.at.x), z: mix(a.z, a.at.z), yaw: a.yaw + Math.atan2(Math.sin(a.at.yaw - a.yaw), Math.cos(a.at.yaw - a.yaw)) * e }); if (k >= 1) { const from = ashore(a.at, m), yaw = m.heading - a.at.yaw; w.comes = null; w.climb = from && { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) }; this.enter(a.at); } return; }
     if (isSky(w.kind)) {
       const e = k * k * (3 - 2 * k), sky = view.sky?.taken, { at } = a, mix = (p: number, q: number) => p + (q - p) * e;
       // the airship stays where it is and takes the player up in its light; everything else comes down

@@ -93,7 +93,8 @@ test('Berlin: the others see how somebody opens the door, gets in, and gets out 
     await page.goto('./?debug#/berlin'); await worldLive(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 283, 1.6));
     const y = await page.evaluate(() => (window as unknown as W).__world.ground.height(300, 283)); if (y === null) throw new Error('no ground');
     // on foot beside a sedan that looks along z, then in it, then on the way out: standing still and not on the ground
-    let at: number[] = [304.4, y, 285.8, 0, 0, 1]; const tells = setInterval(() => boris.say({ t: 'at', at }), 100);
+    // as the game does it: only what is new
+    let at: number[] = [304.4, y, 285.8, 0, 0, 1], told: number[] | null = null; const tells = setInterval(() => { if (at !== told) boris.say({ t: 'at', at: (told = at) }); }, 100);
     try {
       // whoever has not been shown on foot yet is taken for somebody who drives already
       // written down in every picture: a door is open for a second only, and somebody who asks from outside may miss it

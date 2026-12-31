@@ -1,6 +1,6 @@
 import { type BufferGeometry, BackSide, CanvasTexture, CustomBlending, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, Vector4 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { CABINS, frameOf, postOf, wheelTurn } from '../../play/cabin';
+import { CABINS, frameOf, HATCHES, postOf, wheelTurn } from '../../play/cabin';
 import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
 import { CARS, type Driven } from '../../play/seat';
 import { room } from './CabinShape';
@@ -18,6 +18,8 @@ float paneIn( vec4 t, vec3 p, vec4 a ) { return max( paneAt( t, p ), ( 1.0 - smo
 /** Where the models of the tram and the boats have their windows, measured on them: all are flat, so it is enough to know from where to where. `k` is the kind, see RIDE. */
 export const HULL_GLSL = /* glsl */`
 bool inside( float v, float a, float b ) { return v > a && v < b; }
+// the opening for the door behind the cabin of a boat; its two halves are in Helms
+bool hullHatch( int k, vec3 p ) { ${HATCHES.map(([half, low, high, z0, z1], i) => `if ( k == ${12 + i} ) return abs( p.x ) < ${half.toFixed(2)} && inside( p.y, ${low.toFixed(2)}, ${high.toFixed(2)} ) && inside( p.z, ${z0.toFixed(2)}, ${z1.toFixed(2)} );`).join(' ')} return false; }
 // the model of the tram has a plate through the middle of it, at the height of the windowsill
 bool hullPlate( int k, vec3 p ) { return k < 12 && p.y > 1.5 && p.y < 1.64 && abs( normalize( cross( dFdx( p ), dFdy( p ) ) ).y ) > 0.8; }
 bool hullPane( int k, vec3 p ) {
@@ -45,7 +47,7 @@ export const skinLook = (s: Shared, body: Texture, glass: boolean, hull = false)
       // the picture shows the panes as one sees them from the street. Whoever sits behind them needs a clear windscreen: all around between the board and the roof, but for the posts
       if ( uWithin > 0.5 ) { float post = min( abs( vPos.z - uBelt.w + ( vPos.y - uBelt.x ) * 0.6 ), abs( vPos.z - uBelt.z ) ) + step( abs( vPos.x ), uSide ) * 9.0; pane = vPos.y > uBelt.x && vPos.y < uBelt.y && post > 0.035 && vPos.z > uRoom.y ? 1.0 : 0.0; }
       #ifdef HULL
-      if ( hullPlate( uKind, vPos ) ) discard;
+      if ( hullPlate( uKind, vPos ) || hullHatch( uKind, vPos ) ) discard;
       pane = hullPane( uKind, vPos ) ? 1.0 : 0.0;
       #endif
       vec3 e = normalize( cameraPosition - vAt ), glow = glowAt( vAt.xz );

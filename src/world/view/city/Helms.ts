@@ -1,6 +1,6 @@
 import { type BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type ShaderMaterial, type Texture, TorusGeometry, Vector4 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { frameOf, type Held, HULL_ROOMS, type Post, wheelTurn } from '../../play/cabin';
+import { frameOf, HATCHES, type Held, HULL_ROOMS, type Post, wheelTurn } from '../../play/cabin';
 import type { Lies } from '../../play/seat';
 import { Board, skinLook } from './Cabins';
 import { box, cushion, type Hue, put, rest, TRIM, whole } from './CabinShape';
@@ -52,17 +52,21 @@ function furnish(kind: number, post: Post): { still: BufferGeometry; screen: rea
   // the seat on its column, and benches behind it
   for (const g of cushion(SOFT)) parts.push(g.translate(x, y, z)); for (const g of rest(SOFT)) parts.push(g.rotateX((-post.back * Math.PI) / 180).translate(x, y, z)); parts.push(put(rod(0.05, y - floor - 0.24, 12), METAL, [x, (y - 0.24 + floor) / 2, z + 0.06]), put(box(0.36, 0.03, 0.22, 0.01), METAL, [0, post.gas[1] - 0.07, post.gas[2] + 0.02], [-14, 0, 0]));
   for (const s of [-1, 1]) parts.push(put(box(0.3, 0.32, 0.62, 0.03), police ? TRIM : WOOD, [s * (half - 0.2), floor + 0.17, back + 0.42]), put(box(0.3, 0.09, 0.62, 0.035), CLOTH, [s * (half - 0.2), floor + 0.37, back + 0.42]));
+  // the frame of the door behind it
+  const [wide, low, high, z0, z1] = HATCHES[kind - RIDE.taxi]; for (const s of [-1, 1]) parts.push(put(box(0.05, high - low, z1 - z0, 0.01), TRIM, [s * (wide + 0.015), (high + low) / 2, (z0 + z1) / 2])); parts.push(put(box(wide * 2 + 0.08, 0.05, z1 - z0, 0.01), TRIM, [0, high + 0.015, (z0 + z1) / 2]), put(box(wide * 2 + 0.08, 0.03, z1 - z0, 0.008), METAL, [0, low - 0.005, (z0 + z1) / 2]), put(box(wide * 2, 0.012, 0.012, 0.004), LINE, [0, high - 0.02, z0 + 0.03]));
   return { still: whole(parts), screen: [0, desk + 0.1, from + 0.12, 0.26, 0.09, 30] };
 }
 /** What moves with the hands: the wheel of a boat with handles around it, or one of the two levers of a tram. The middle is at 0. */
 const wheelShape = (r: number) => whole([put(new TorusGeometry(r, 0.016, 10, 40), WOOD, [0, 0, 0]), put(rod(0.045, 0.05, 16), METAL, [0, 0, 0.01], [90, 0, 0]), ...[0, 60, 120].map((a) => put(rod(0.009, r * 2 + 0.11), WOOD, [0, 0, 0.002], [0, 0, a]))]);
+/** One half of the door of a boat, from its middle to its edge, with a window. */
+const leafShape = ([half, low, high]: (typeof HATCHES)[number], hue: Hue) => { const h = high - low, w = half + 0.02, sill = h * 0.5; return whole([put(box(w, sill, 0.035, 0.01), hue, [w / 2, sill / 2, 0]), put(box(w, 0.1, 0.035, 0.01), hue, [w / 2, h - 0.05, 0]), put(box(0.05, h - sill, 0.035, 0.008), hue, [0.025, (h + sill) / 2, 0]), put(box(0.05, h - sill, 0.035, 0.008), hue, [w - 0.025, (h + sill) / 2, 0]), ...[-1, 1].map((s) => put(box(0.018, 0.2, 0.03, 0.006), METAL, [0.06, sill * 0.82, s * 0.03]))]); };
 const leverShape = () => whole([put(rod(0.011, 0.12), METAL, [0, -0.055, 0]), put(box(0.07, 0.034, 0.04, 0.014), TRIM, [0, 0, 0]), put(box(0.02, 0.006, 0.02, 0.002), LINE, [0, 0.018, 0])]);
 
-interface Helm { root: Group; kind: number; hands: Mesh[]; skins: Mesh[]; board: Board | null; used: boolean }
+interface Helm { root: Group; kind: number; hands: Mesh[]; leaves: Mesh[]; skins: Mesh[]; board: Board | null; used: boolean }
 /** The insides of the boats and trams that somebody drives nearby, see Cabins for those of the cars. */
 export class Helms {
   readonly root = new Group();
-  private readonly all: Helm[] = []; private readonly rooms = new Map<number, ReturnType<typeof furnish>>(); private readonly parts = new Map<number, BufferGeometry>(); private readonly stuff: MeshStandardMaterial; private readonly plane = new PlaneGeometry(1, 1); private body: Texture | null = null;
+  private readonly all: Helm[] = []; private readonly rooms = new Map<number, ReturnType<typeof furnish>>(); private readonly parts = new Map<number, BufferGeometry>(); private readonly doors = new Map<number, BufferGeometry>(); private readonly stuff: MeshStandardMaterial; private readonly plane = new PlaneGeometry(1, 1); private body: Texture | null = null;
   constructor(private readonly s: Shared, private readonly d: Disposer) {
     d.add(this.plane); this.stuff = d.add(new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }));
     // the lamps are on in there, and what is brighter than white shines by itself
@@ -76,9 +80,10 @@ export class Helms {
     const root = new Group(), [front, back, floor, roof] = HULL_ROOMS[kind - RIDE.front], tram = kind < RIDE.taxi;
     const skins = [false, true].map((glass) => { const m = d.add(skinLook(s, this.body!, glass, true)), { uniforms: u } = m; u.uRoom.value = new Vector4(front, back, floor, roof); u.uKind.value = kind; const mesh = new Mesh(shape, m); if (glass) mesh.renderOrder = 3; return mesh; });
     let grip = parts.get(kind); if (!grip && kind !== RIDE.rear) { grip = d.add(tram ? leverShape() : wheelShape(post.r)); parts.set(kind, grip); }
-    const hands = grip ? Array.from({ length: tram ? 2 : 1 }, () => new Mesh(grip, stuff)) : [], board = room.screen ? d.add(new Board()) : null; root.add(new Mesh(room.still, stuff), ...skins, ...hands);
+    const hands = grip ? Array.from({ length: tram ? 2 : 1 }, () => new Mesh(grip, stuff)) : [], board = room.screen ? d.add(new Board()) : null, hatch = HATCHES[kind - RIDE.taxi]; let leaf = this.doors.get(kind); if (!leaf && hatch) { leaf = d.add(leafShape(hatch, kind === RIDE.police ? SOFT : WOOD)); this.doors.set(kind, leaf); }
+    const leaves = leaf ? [0, Math.PI].map((a) => { const m = new Mesh(leaf, stuff); m.position.set(0, hatch[1], hatch[4] + 0.03); m.rotation.y = a; return m; }) : []; root.add(new Mesh(room.still, stuff), ...skins, ...hands, ...leaves);
     if (board && room.screen) { const [x, y, z, w, h, tilt] = room.screen, dial = new Mesh(this.plane, d.add(new MeshBasicMaterial({ map: board.picture, toneMapped: false }))); dial.position.set(x, y, z); dial.scale.set(w, h, 1); dial.rotation.set((-tilt * Math.PI) / 180, Math.PI, 0, 'YXZ'); root.add(dial); }
-    root.matrixAutoUpdate = false; this.root.add(root); const made: Helm = { root, kind, hands, skins, board, used: false }; this.all.push(made); return made;
+    root.matrixAutoUpdate = false; this.root.add(root); const made: Helm = { root, kind, hands, leaves, skins, board, used: false }; this.all.push(made); return made;
   }
   begin() { for (const h of this.all) h.used = false; }
   /** Shows what is inside of one of them; false as long as the models are not there. `one`: its row for the shader, with the neon at 12. */
@@ -87,6 +92,7 @@ export class Helms {
     const { post } = held, h = this.made(kind, shape, post); h.used = true; frameOf(at, h.root.matrix); h.root.matrixWorldNeedsUpdate = true;
     for (const m of h.skins) (m.material as ShaderMaterial).uniforms.uNeon.value.set(one[12], one[13], one[14]);
     if (kind === RIDE.front) { h.hands[0].position.copy(held.hands.l); h.hands[1].position.copy(held.hands.r); } else if (h.hands[0]) { h.hands[0].position.set(post.wheel[0], post.wheel[1], post.wheel[2] - held.sat.pull); wheelTurn(post, held.wheel, h.hands[0].quaternion); }
+    for (const [i, m] of h.leaves.entries()) m.position.x = (i ? -1 : 1) * held.door * (HATCHES[kind - RIDE.taxi][0] - 0.02);
     h.board?.tell(speed, 1, Math.min(1, Math.abs(speed) / 14), 0); return true;
   }
   end() { for (const h of this.all) h.root.visible = h.used; }

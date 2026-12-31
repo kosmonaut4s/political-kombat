@@ -1,12 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
-import { CABINS, type Held, type Post, postOf } from './cabin';
+import { BOAT } from '../view/city/RidesPlan';
+import { CABINS, HATCHES, type Held, HULL_ROOMS, type Post, postOf } from './cabin';
 import { DRIVES } from './drive';
-import { CARS, isCar, type Ride } from './seat';
+import { CARS, HULLS, isBoat, isCar, type Ride } from './seat';
 
 /** Somebody gets in or out: `k` is 0 beside it and 1 in the seat. Where they stand is told in the space of the vehicle, with the ground as y, and `yaw` says how they are turned there. */
 export interface Climb { k: number; readonly out: boolean; readonly from: Vector3; readonly yaw: number }
 /** Seconds it takes. */
-export const climbTime = (kind: Ride): number => (isCar(kind) ? 1.75 : 1.1);
+export const climbTime = (kind: Ride): number => (isCar(kind) ? 1.75 : isBoat(kind) ? 3.4 : 1.1);
 
 /** The door of the driver, seen in the space of the car: from where to where along it and in height (that of a low car ends below its window, which is down then), and how far out its hinge is, which is at its front. */
 export type Door = readonly [back: number, front: number, low: number, high: number, side: number];
@@ -28,7 +29,7 @@ export const doorAt = (k: number): number => go(k, 0.03, 0.26) * (1 - go(k, 0.8,
 /** Where somebody waits beside it before getting in, and stands after getting out: metres to the left and ahead. A guest has the door on the right. */
 export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return isCar(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [0.7, p?.hip[2] ?? 0]; };
 
-const A = new Vector3(), B = new Vector3(), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, 1), Q = new Quaternion();
+const A = new Vector3(), B = new Vector3(), C = new Vector3(), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, 1), ACROSS = new Vector3(1, 0, 0), Q = new Quaternion();
 /** From `a` over `m` to `b`, along a bend. */
 const over = (out: Vector3, a: Vector3, m: Vector3, b: Vector3, t: number) => out.set(0, 0, 0).addScaledVector(a, (1 - t) ** 2).addScaledVector(m, 2 * t * (1 - t)).addScaledVector(b, t * t);
 /** The edge of the door that a hand holds, as far as it is open. */
@@ -36,12 +37,57 @@ function edge(d: Door, open: number, wing: boolean, ground: number, out: Vector3
   const l = d[1] - d[0] - 0.12, a = open * OPENS, y = Math.min(d[3] - 0.03, d[2] + 0.85, ground + 1.15); return wing ? out.set(d[4] + 0.05, y + Math.sin(a) * l * 0.8, d[1] - Math.cos(a) * l) : out.set(d[4] + Math.sin(a) * l, y, d[1] - Math.cos(a) * l);
 }
 
+/** How far and how high somebody jumps from the bank onto a boat; from further away they are simply on board. */
+const FAR = 5.5, HIGH = 2.6;
+/** Where a boat has its lowest point, and where somebody on the bank is from there; null when that is too far for a jump. */
+export function ashore(boat: { x: number; y: number; z: number; yaw: number }, at: { x: number; y: number; z: number }): Vector3 | null {
+  const s = Math.sin(boat.yaw), c = Math.cos(boat.yaw), dx = at.x - boat.x, dz = at.z - boat.z, from = new Vector3(dx * c - dz * s, at.y - boat.y + BOAT.draft, dx * s + dz * c);
+  return Math.hypot(from.x, from.z + 1.8) < FAR && Math.abs(from.y - 1) < HIGH ? from : null;
+}
+/** Boats: until here of the way in one jumps from the bank to the deck, and from there on one sits down. */
+const LEAP = 0.2, ARRIVES = 0.76;
+/** Metres of a step. */
+const STEP = 0.46;
+/** The way on board: where one lands on the deck behind the cabin, through the door, and beside the seat. `level`: how high the floor is there. */
+function gangway(kind: Ride, post: Post, from: Vector3) {
+  const i = HULLS.indexOf(kind as (typeof HULLS)[number]), [, back, floor, roof] = HULL_ROOMS[i + 2], [, low, , z0] = HATCHES[i], s = from.x < 0 ? -1 : 1, spots = [[s * 0.12, z0 - 0.45], [0, z0 - 0.2], [0, back + 0.4], [s * 0.38, post.hip[2] + 0.02]] as const;
+  const far = [0]; for (let n = 1; n < spots.length; n++) far.push(far[n - 1] + Math.hypot(spots[n][0] - spots[n - 1][0], spots[n][1] - spots[n - 1][1])); const long = far[far.length - 1], inside = far[1] + 0.54;
+  const spot = (d: number): [number, number] => { let n = 1; while (n < far.length - 1 && d > far[n]) n++; const t = clamp((d - far[n - 1]) / (far[n] - far[n - 1])); return [spots[n - 1][0] + (spots[n][0] - spots[n - 1][0]) * t, spots[n - 1][1] + (spots[n][1] - spots[n - 1][1]) * t]; };
+  const faces = (d: number) => { const a = spot(Math.max(0, d - 0.2)), b = spot(Math.min(long, d + 0.2)); return Math.atan2(b[0] - a[0], b[1] - a[1]); };
+  return { spots, long, inside, roof, spot, faces, level: (d: number) => (d < inside ? low : floor) };
+}
+/** From the bank over the deck to the helm of a boat, on foot; the way out is the same one, but they look where they go. */
+function aboard(kind: Ride, post: Post, { k, from, yaw, out }: Climb, at: Limbs, back: number, high: number, ankle: number, turn: Quaternion): number {
+  const { hip, hands, feet } = at, w = gangway(kind, post, from), sat = hip.clone(), pedals = { l: feet.l.clone(), r: feet.r.clone() }, leap = clamp(k / LEAP), sits = go(k, ARRIVES, 0.96), s = w.long * go(k, LEAP, ARRIVES - 0.08), flip = out ? Math.PI : 0;
+  const near = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t, leaps = Math.atan2(w.spots[0][0] - from.x, w.spots[0][1] - from.z), way = near(leaps, w.faces(s), go(k, LEAP * 0.3, LEAP)) + flip, looks = near(near(out ? leaps + flip : yaw, way, go(k, 0, 0.05)), 0, go(k, ARRIVES - 0.12, ARRIVES + 0.06));
+  const foot = (side: number, [x, z]: readonly [number, number], y: number, a: number, to: Vector3) => to.set(x + side * 0.1 * Math.cos(a), y + ankle, z - side * 0.1 * Math.sin(a));
+  // in there it is low: whoever is tall bends the knees and the back as far as it takes
+  const below = go(k, LEAP * 0.5, LEAP * 1.25), least = w.roof - 0.16 - 0.45 * high;
+  if (leap < 1) {
+    const u = leap, up = from.y + (w.level(0) - from.y) * u + 4 * u * (1 - u) * (0.35 + Math.max(0, w.level(0) - from.y) * 0.2); hip.set(from.x + (w.spots[0][0] - from.x) * u, up + high - Math.min(0.45, Math.max(0.14, w.level(0) + high - least)) * below, from.z + (w.spots[0][1] - from.z) * u);
+    for (const f of ['l', 'r'] as const) { const side = f === 'l' ? 1 : -1; foot(side, [hip.x, hip.z], up + Math.sin(Math.PI * u) * (side > 0 ? 0.3 : 0.12), way, feet[f]); }
+  } else {
+    const [x, z] = w.spot(s), y = w.level(0) + (w.level(w.long) - w.level(0)) * go(s, w.inside - 0.6, w.inside), stands = new Vector3(x, y + high - Math.min(0.45, Math.max(0.14, y + high - least)) * below, z), rises = B.set((x + sat.x) / 2, Math.max(stands.y, sat.y) - 0.04, (z + sat.z) / 2 + 0.05).clone(); over(hip, stands, rises, sat, sits);
+    for (const f of ['l', 'r'] as const) {
+      // one foot stands while the other one goes past it
+      const side = f === 'l' ? 1 : -1, c = s / (2 * STEP) + (side > 0 ? 0.5 : 0), n = Math.floor(c), u = clamp((c - n - 0.5) * 2), put = (m: number) => (m <= 0 ? /* both land beside each other */ 0 : Math.min(w.long, (m + 0.25 - (side > 0 ? 0.5 : 0)) * 2 * STEP)), a = put(n), b = put(n + 1), ends = go(s, w.long - 0.4, w.long), e = u * u * (3 - 2 * u) * (1 - ends) + ends, d = a + (b - a) * e;
+      foot(side, w.spot(d), w.level(a) + (w.level(b) - w.level(a)) * e + (b > a ? Math.sin(Math.PI * u) * (0.11 + Math.abs(w.level(b) - w.level(a)) * 0.6) * (1 - ends) : 0), near(w.faces(d) + flip, looks, go(k, ARRIVES - 0.12, ARRIVES - 0.06)), feet[f]);
+      const stood = feet[f].clone(), t = go(k, f === (from.x < 0 ? 'l' : 'r') ? ARRIVES : ARRIVES + 0.07, f === (from.x < 0 ? 'l' : 'r') ? 0.93 : 0.99); over(feet[f], stood, C.set((stood.x + pedals[f].x) / 2, Math.max(stood.y, pedals[f].y) + 0.12, (stood.z + pedals[f].z) / 2), pedals[f], t);
+    }
+  }
+  const bow = Math.acos(clamp((w.roof - 0.16 - hip.y) / (0.78 * high))) * below;
+  const swing = leap < 1 ? 0 : Math.sin((s / STEP) * Math.PI) * 0.13 * (1 - sits), sin = Math.sin(looks), cos = Math.cos(looks);
+  for (const f of ['l', 'r'] as const) { const side = f === 'l' ? 1 : -1, x = side * (0.27 - 0.16 * below + 0.16 * Math.sin(Math.PI * leap)), z = 0.08 + side * swing + bow * 0.35, wheel = hands[f].clone(); hands[f].set(hip.x + cos * x + sin * z, hip.y - 0.02 + 0.25 * Math.sin(Math.PI * leap), hip.z - sin * x + cos * z).lerp(wheel, go(k, ARRIVES + 0.04, 0.98)); }
+  turn.setFromAxisAngle(UP, looks).multiply(Q.setFromAxisAngle(ACROSS, bow)); return back * sits;
+}
+
 export interface Limbs { hip: Vector3; hands: { l: Vector3; r: Vector3 }; feet: { l: Vector3; r: Vector3 } }
 /**
  * Takes the places of a seated body and puts them where they are at this moment of getting in. `high`: metres from the soles to the hips of whoever stands, `ankle` from the soles
  * to the joint of the foot. Returns degrees the back leans now; `turn` is how the whole body is turned around its hips.
  */
-export function climbing(kind: Ride, post: Post, { k, from, yaw }: Climb, at: Limbs, back: number, high: number, ankle: number, turn: Quaternion): number {
+export function climbing(kind: Ride, post: Post, { k, from, yaw, out }: Climb, at: Limbs, back: number, high: number, ankle: number, turn: Quaternion): number {
+  if (isBoat(kind)) return aboard(kind, post, { k, from, yaw, out }, at, back, high, ankle, turn);
   const car = isCar(kind), s = from.x < 0 ? -1 : 1, near = s > 0 ? 'l' : 'r', far = s > 0 ? 'r' : 'l', { hip, hands, feet } = at, sat = A.copy(hip).clone(), ground = from.y;
   const stands = new Vector3(from.x, ground + high, from.z), c = Math.cos(yaw), t = Math.sin(yaw), beside = (x: number, y: number, z: number) => new Vector3(from.x + c * x + t * z, y, from.z - t * x + c * z), foot = { l: beside(0.1, ground + ankle, 0), r: beside(-0.1, ground + ankle, 0) };
   // the hips: over the sill and down into the seat, or up and onto the saddle
@@ -65,4 +111,4 @@ export function climbing(kind: Ride, post: Post, { k, from, yaw }: Climb, at: Li
 /** Moves the moment on; true when it is over. */
 export function climbOn(c: Climb, kind: Ride, dt: number): boolean { c.k = clamp(c.k + (c.out ? -dt : dt) / climbTime(kind)); return c.k === (c.out ? 0 : 1); }
 /** Tells whoever is held what the moment is. */
-export const during = (h: Held, c: Climb | null): void => { h.climb = c; h.door = c ? doorAt(c.k) : 0; };
+export const during = (h: Held, c: Climb | null): void => { h.climb = c; h.door = c ? (isBoat(h.kind) ? go(c.k, 0.12, 0.26) * (1 - go(c.k, 0.62, 0.76)) : doorAt(c.k)) : 0; };
