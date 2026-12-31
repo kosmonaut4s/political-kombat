@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { AREA, toStill } from '@/world/city/format';
 import { Ground } from '@/world/core/Ground';
 import { createMover, move, type Mover } from '@/world/core/mover';
-import { inRoom, PLATFORM, platformOf, roomAt, ROOMS, SPINES, underChunk } from '@/world/under/area';
+import { BENCH, inRoom, offerAt, PLATFORM, platformOf, roomAt, ROOMS, SPINES, underChunk } from '@/world/under/area';
 import { LINES, ride, STATIONS, TUNNELS } from '@/world/under/net';
 
 it('every station lies below the city that is there, and its stair is not at a memorial', () => {
@@ -27,9 +27,16 @@ it('one can walk from the platform down to the rails and through every tunnel to
     // past the benches, the columns and the stairs, down the steps at the end, through the tunnel and up again
     for (const [r, a, c, y] of [[p, -16, 1.25, PLATFORM.high], [p, 0, 1.25, PLATFORM.high], [p, 18, 3.35, PLATFORM.high], [p, 57, 3.35, 0]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
     const { at: middle, halls } = SPINES.find((s) => s.line === line)!; for (const [x, z] of middle.slice(halls[i - 1] + 1, halls[i] + 1)) expect(walk(g, m, x, z, 260), `${name} ${x} ${z}`).toBeLessThan(0.6);
-    for (const [r, a, c, y] of [[q, -57, 0, 0], [q, -57, 3.35, 0], [q, -18, 3.35, PLATFORM.high], [q, 0, 0, PLATFORM.high]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
+    for (const [r, a, c, y] of [[q, -57, 0, 0], [q, -57, 3.35, 0], [q, -18, 3.35, PLATFORM.high], [q, -3, 0, PLATFORM.high]] as const) { const [x, z] = inRoom(r, a, c); expect(walk(g, m, x, z, 260), `${name} ${a}`).toBeLessThan(0.6); expect(m.y, `${name} ${a}`).toBeCloseTo(r.floor + y, 1); }
   }
 }, 60_000);
+it('one can sit down on either side of every bench, and buy something at the kiosk and at the machines', () => {
+  for (const r of ROOMS.filter((e) => e.id)) {
+    const y = r.floor + PLATFORM.high, at = (a: number, c: number) => { const [x, z] = inRoom(r, a, c); return offerAt(x, y, z, 1.5); };
+    for (const m of BENCH.at) for (const c of [-1.1, 1.1]) { const o = at(m + 0.5, c)!, [x, z] = inRoom(r, m, Math.sign(c) * 0.2), [fx, fz] = inRoom(r, m, Math.sign(c) * 1.2); expect(o.kind).toBe('bench'); expect(Math.hypot(o.x - x, o.z - z)).toBeLessThan(0.01); expect(Math.sin(o.turn) * (fx - x) + Math.cos(o.turn) * (fz - z)).toBeCloseTo(1, 3); }
+    expect([at(0, 1.2)?.kind, at(18, -1)?.kind, at(-18, 1)?.kind, at(6, 1), at(-14, 0), at(0, 3)]).toEqual(['stall', 'vending', 'vending', null, null, null]);
+  }
+});
 it('nobody gets out through a wall or up to the other floor, not even with a leap', async () => {
   const g = await ground(); let seed = 7; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (const r of ROOMS) for (let n = 0; n < 6; n++) {
