@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { type Action, ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, type KeyMap, type PadMap } from '@/game/input/actions';
 import { DEFAULT_TOUCH, toCorner, TOUCH_IDS, untouched, type TouchId, type TouchSpot } from '@/game/input/touchLayout';
+import type { Saving, Volumes } from '@/game/audio/AudioManager';
+import { type Channel, CHANNELS } from '@/game/audio/routing';
 import type { QualitySetting } from '@/game/rendering/quality';
 import { asBool, asNumber, asObject, asOneOf, asStrings, readJson, writeJson } from '@/services/storage';
 import { LANGUAGES, setLanguage, type Language } from '@/i18n';
@@ -8,7 +10,7 @@ import { LANGUAGES, setLanguage, type Language } from '@/i18n';
 export interface Settings {
   general: { language: Language };
   graphics: { quality: QualitySetting; showFps: boolean; shake: number; punch: number; distance: number; reducedMotion: boolean; liveMenu: LiveMenuSetting };
-  audio: { master: number; music: number; sfx: number; voice: number; announcer: boolean };
+  audio: Volumes & { /** fewer voices and layers; AUTO decides by the device */ lean: Saving; announcer: boolean };
   controls: { keys: [KeyMap, KeyMap]; pad: PadMap; deadZone: number; vibration: boolean };
   touch: { scale: number; opacity: number; /** a button for the jump, beside the cross that can do it too */ jump: boolean; spots: Record<TouchId, TouchSpot> };
   game: { finishers: boolean; fictional: boolean; rounds: 1 | 2 | 3; time: 0 | 45 | 60 | 99; difficulty: number; inputDisplay: boolean; comboHints: boolean; /** passers-by may come and challenge or attack */ encounters: boolean; /** other players are met in Berlin */ online: boolean };
@@ -22,7 +24,7 @@ const prefersCalm = () => typeof matchMedia !== 'undefined' && matchMedia('(pref
 export const defaultSettings = (): Settings => ({
   general: { language: 'de' },
   graphics: { quality: 'AUTO', showFps: false, shake: 1, punch: 1, distance: 1, reducedMotion: prefersCalm(), liveMenu: 'AUTO' },
-  audio: { master: 0.85, music: 0.65, sfx: 0.9, voice: 0.8, announcer: false },
+  audio: { master: 0.85, music: 0.65, ui: 0.9, combat: 0.9, special: 0.9, ambience: 0.9, voice: 0.8, muted: false, lean: 'AUTO', announcer: false },
   controls: { keys: structuredClone(DEFAULT_KEYS), pad: structuredClone(DEFAULT_PAD), deadZone: 0.42, vibration: true },
   touch: { scale: 1, opacity: 0.85, jump: false, spots: structuredClone(DEFAULT_TOUCH) },
   game: { finishers: true, fictional: false, rounds: 2, time: 99, difficulty: 0.45, inputDisplay: true, comboHints: true, encounters: true, online: true },
@@ -36,13 +38,17 @@ export function sanitizeSettings(raw: unknown, wide = longSide()): Settings {
   const d = defaultSettings(), r = asObject(raw), n = asObject(r.general), g = asObject(r.graphics), a = asObject(r.audio), c = asObject(r.controls), t = asObject(r.touch), p = asObject(r.game);
   const keys = Array.isArray(c.keys) ? c.keys : [], pad = asObject(c.pad), old = asObject(t.spots), fresh = untouched(old), spots = fresh ? {} : old, scale = asNumber(t.scale, 1, 0.7, 1.4);
   // an action that is newer than what was stored gets its standard key, unless the player has given that key to something else
-  const taken = new Set([...keys.map(asObject), pad].flatMap((o) => Object.values(o).flatMap((x): unknown[] => (Array.isArray(x) ? x : []))));
+  const hush = a.master === 0 && a.muted === undefined, taken = new Set([...keys.map(asObject), pad].flatMap((o) => Object.values(o).flatMap((x): unknown[] => (Array.isArray(x) ? x : []))));
   const free = <T,>(o: Record<string, unknown>, x: Action, base: T[]): T[] => (x in o || !Object.keys(o).length ? base : base.filter((k) => !taken.has(k)));
   const keyMap = (v: unknown, base: KeyMap): KeyMap => { const o = asObject(v); return Object.fromEntries(ACTIONS.map((x) => [x, asStrings(o[x], free(o, x, base[x]))])) as KeyMap; };
   return {
     general: { language: asOneOf(n.language, LANGUAGES, 'de') },
     graphics: { quality: asOneOf(g.quality, QUALITIES, d.graphics.quality), showFps: asBool(g.showFps, false), shake: asNumber(g.shake, 1, 0, 1), punch: asNumber(g.punch, 1, 0, 1), distance: asNumber(g.distance, 1, 0.85, 1.3), reducedMotion: asBool(g.reducedMotion, d.graphics.reducedMotion), liveMenu: asOneOf(g.liveMenu, ['AUTO', 'ON', 'OFF'] as const, 'AUTO') },
-    audio: { master: asNumber(a.master, d.audio.master, 0, 1), music: asNumber(a.music, d.audio.music, 0, 1), sfx: asNumber(a.sfx, d.audio.sfx, 0, 1), voice: asNumber(a.voice, d.audio.voice, 0, 1), announcer: asBool(a.announcer, false) },
+    audio: {
+      ...(Object.fromEntries(CHANNELS.map((c) => [c, asNumber(a[c], c === 'music' || c === 'voice' ? d.audio[c] : asNumber(a.sfx, d.audio[c], 0, 1), 0, 1)])) as Record<Channel, number>),
+      // until 0.18 one slider, `sfx`, was for everything that is neither music nor voice, and "silent" meant that the master stood at 0
+      master: hush ? d.audio.master : asNumber(a.master, d.audio.master, 0, 1), muted: hush || asBool(a.muted, false), lean: asOneOf(a.lean, ['AUTO', 'ON', 'OFF'] as const, 'AUTO'), announcer: asBool(a.announcer, false),
+    },
     controls: {
       keys: [keyMap(keys[0], d.controls.keys[0]), keyMap(keys[1], d.controls.keys[1])],
       pad: Object.fromEntries(ACTIONS.map((x) => [x, Array.isArray(pad[x]) ? (pad[x] as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < 20).slice(0, 3) : free(pad, x, d.controls.pad[x])])) as PadMap,

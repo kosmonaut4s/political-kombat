@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { type Hint, HintBar } from '@/components/ui/HintBar';
 import { Logo } from '@/components/ui/Logo';
 import { useBack } from '@/hooks/useBack';
+import { audio } from '@/game/audio/AudioManager';
 import { displayName, getCharacter, hudName, ROSTER } from '@/game/characters/roster';
 import type { CharacterConfig } from '@/game/characters/types';
 import { useMedia } from '@/hooks/useMedia';
@@ -38,7 +39,7 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
   const wasActive = useRef(false);
   return (
     <button
-      type="button" className="tile group" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} data-autofocus={active ? '' : undefined} style={{ '--accent': c.accent, '--ems': ems(name, -0.02) } as React.CSSProperties}
+      type="button" className="tile group" data-sound="none" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} data-autofocus={active ? '' : undefined} style={{ '--accent': c.accent, '--ems': ems(name, -0.02) } as React.CSSProperties}
       onPointerDown={() => { wasActive.current = active; }}
       onFocus={(e) => { if (marked(e.currentTarget)) onHover(); }}
       // first tap shows the fighter, second tap (or Enter) confirms
@@ -61,6 +62,9 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   const touch = useDevice((s) => s.device === 'touch'), { view, ready, error, busy } = usePreview(), [leaving, setLeaving] = useState(false), leave = useRef<{ timer: number; go: () => void } | null>(null);
   const now = picks[step], c = getCharacter(now.id);
   useMusic('select');
+  // whoever is looked at says so in their own way; quick steps through the row stay quiet
+  const heard = useRef(`${step}${now.id}`);
+  useEffect(() => { const key = `${step}${now.id}`; if (heard.current === key) return; heard.current = key; const wait = setTimeout(() => audio.pick(now.id, { gain: 0.7 }), 90); return () => clearTimeout(wait); }, [now.id, step]);
 
   // ------------------------------------------------ 3D
   const [a, b] = picks, showB = pair && step === 1;
@@ -103,6 +107,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
   useEffect(() => () => clearTimeout(leave.current?.timer), []);
   const confirm = () => {
     if (leave.current) { clearTimeout(leave.current.timer); leave.current.go(); return; }
+    audio.play(c.boss ? 'uiBoss' : 'uiLock'); audio.pick(now.id, { gain: 0.8 });
     if (browse) { after(() => { run.setMode('versus'); run.pick(0, picks[0]); void go('/auswahl'); }); return; }
     run.pick(step, now);
     if (pair && step === 0) {

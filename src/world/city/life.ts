@@ -48,6 +48,8 @@ export const SITES: readonly Site[] = [
   ...([[2399, -242, 0.4], [2333, -224, 1.1], [2417, -232, -0.5]] as const).map(([x, z, turn]) => ({ x, z, turn, kind: 'works' as const })),
   { x: 2338, z: -258, turn: 0, kind: 'stage' }, { x: 2316, z: -229.6, turn: 0.9, kind: 'cabinet' }, { x: 2363.4, z: -225.6, turn: 0.6, kind: 'board' }, { x: 2413.4, z: -259.4, turn: 0, kind: 'speaker' }, { x: 2371, z: -251.2, turn: 0, kind: 'valve' },
 ];
+/** The scaffold at the tired front on the square until somebody has cleaned it: its first corner at the wall, which way the wall looks, and how many fields of 2.4 m and floors it has. */
+export const SCAFFOLD = { x: 2437.48, y: 2.97, z: -214.83, turn: -1.213, fields: 10, floors: 12 } as const;
 export const DISTRICTS: readonly District[] = [{
   id: 'alexanderplatz', name: 'Alexanderplatz', why: 'Dem Platz wurde der Strom abgestellt, weil auf dem Antrag die vierzehnte Unterschrift fehlt. Seitdem ist niemand zuständig.', x: CLOCK.x, z: CLOCK.z, r: 235, soft: 30, heart: CLOCK,
   spots: [

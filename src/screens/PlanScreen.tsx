@@ -7,6 +7,7 @@ import { Backdrop } from '@/components/ui/Backdrop';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Screen } from '@/components/ui/Screen';
 import { getArena } from '@/game/arenas';
+import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName } from '@/game/characters/roster';
 import type { ArenaId } from '@/game/arenas/types';
 import { ARCADE_STAGES } from '@/game/modes/arcade';
@@ -35,7 +36,8 @@ const BossTag = () => <b className="mr-2 bg-signal px-1.5 text-white">Boss</b>;
 
 /** Poster of the next pairing, or of the player alone once the mode is over. */
 function Poster({ me, foe, arena, name, label, beside }: { me: string; foe: string | null; arena: ArenaId; name(id: string): string; label: string; beside: string }) {
-  const t = useT();
+  const t = useT(), boss = foe && isBoss(foe);
+  useEffect(() => { if (boss) audio.play('uiBoss', { gain: 0.8 }); }, [boss, foe]);
   return (
     <aside className={`slide relative isolate min-h-[13rem] overflow-hidden border-b-4 border-signal low:h-full low:min-h-0 ${beside}`} style={{ '--i': 3 } as React.CSSProperties}>
       <img src={arenaUrl(arena)} alt="" className="absolute inset-0 -z-20 size-full object-cover" />

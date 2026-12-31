@@ -100,7 +100,7 @@ Damit während einer Szene nichts anderes den Prozessor belegt, kommt fertig aus
 
 | Was | Wo | Erzeugt mit |
 | --- | --- | --- |
-| Klänge | `assets/audio`, 74 MP3 | `npm run assets:sounds` |
+| Klänge | `assets/audio`, 126 MP3 | `npm run assets:sounds` |
 | Detailstufen und Körpermaße der Figuren | in der GLB-Datei der Figur | `npm run assets:figures` |
 
 Fehlt eine Klangdatei, berechnet das Gerät den Klang wie früher selbst. Zwei Tests melden, wenn Rezepte oder Modelle neuer sind als die Dateien.

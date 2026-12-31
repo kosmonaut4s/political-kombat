@@ -81,10 +81,9 @@ Die Zuordnung ist frei gewählt und ahmt keinen echten Gang nach.
 
 | Dateien | Herkunft | Lizenz | Bearbeitung |
 | --- | --- | --- | --- |
-| `assets/audio/*` (111 MP3: Instrumente der Musik, Geräusche, Orte, Rufe und 39 Klänge der Stadt, `city_*.mp3`) | selbst erzeugt: dieselben Rezepte wie bisher (`src/game/audio`, die Klänge der Stadt in `src/game/audio/city.ts`, die Stimmen in `src/game/audio/speech.ts` und `voice.ts`), vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person |
-| `brand/fight-impact.wav.b64` (Build erzeugt `assets/audio/fight-impact.<hash>.wav`), Einschlag nach dem Druck auf „Fight“ | am 27.12.2026 vom Projektinhaber zusammen mit dem Prototyp der Menüleiste geliefert | nicht dokumentiert, siehe „Offene Punkte“ | keine |
+| `assets/audio/*` (126 MP3: 35 mit Instrumenten der Musik, Oberfläche, Kampf, Besonderes, 16 mit Techniken je Figur, Auswahl der Figuren, 7 Orte, 19 mit Rufen und 45 Klänge der Stadt, `city_*.mp3`) | selbst erzeugt: Rezepte in `src/game/audio` (Effekte und Techniken in `recipes/`, Instrumente in `instruments.ts`, Orte in `ambience.ts`, Stadt in `city.ts`, Stimmen in `speech.ts` und `voice.ts`), am 31.12.2026 vorab berechnet mit `npm run assets:sounds` | eigener Inhalt | keine Aufnahmen, keine fremden Klänge, keine Stimme einer realen Person. Oberfläche, Kampf, Besonderes, Musik, Orte und die meisten Stadtklänge sind seit 0.18.0 neu komponiert; Rufe und die Motoren der Fahrzeuge sind unverändert |
 
-Die 39 Klänge der Stadt sind: Wind, Wind zwischen Häusern, Regen auf Stein, auf Laub und auf einem Dach, das ferne Brummen der Stadt, Menschenmenge, Wasser, Grillen, Neon, Lüftung, Imbiss, Drohne; Motorrad, E-Bike, E-Scooter, Reifen, Flugtaxi, Straßenbahn, Wassertaxi, Polizeiboot, Anfahren und Bremsen; vorbeifahrende Autos und Busse, fliegende Autos, S-Bahn, Sirene, die Glocke der Straßenbahn, der Gong im Bahnhof (ohne Ansage), ein eigenes Glockenspiel am Alexanderplatz, Tauben, die Töne der kleinen Helfer, Gemurmel und Lachen von Passanten sowie Knall und Knistern des Feuerwerks. Alle sind errechnet. Die Stimmen entstehen aus erfundenen Maßen für Größe und Alter der Figur; keine Stimme einer realen Person wurde aufgenommen, gemessen oder nachgeahmt, und das Gemurmel enthält keine Wörter. Neu berechnet am 29.12.2026 mit `npm run assets:sounds -- <Dateien>` im installierten Chrome (`PW_CHANNEL=chrome`).
+Die 45 Klänge der Stadt sind: Wind, Wind zwischen Häusern, Regen auf Stein, auf Laub und auf einem Dach, das ferne Brummen der Stadt, Menschenmenge, Wasser, Grillen, Neon, Lüftung, Imbiss, Drohne; Motorrad, E-Bike, E-Scooter, Reifen, Flugtaxi, Straßenbahn, Wassertaxi, Polizeiboot, Anfahren und Bremsen; vorbeifahrende Autos und Busse, fliegende Autos, S-Bahn, Sirene, die Glocke der Straßenbahn, der Gong im Bahnhof (ohne Ansage), ein eigenes Glockenspiel am Alexanderplatz, Tauben, die Töne der kleinen Helfer, Gemurmel und Lachen von Passanten Knall und Knistern des Feuerwerks sowie Lichtwände, Fabrik, ferne Menge, Verteilerkästen, Leuchtreklame und Stahl aus den Höfen. Alle sind errechnet. Die Stimmen entstehen aus erfundenen Maßen für Größe und Alter der Figur; keine Stimme einer realen Person wurde aufgenommen, gemessen oder nachgeahmt, und das Gemurmel enthält keine Wörter. Neu berechnet am 31.12.2026 mit `npm run assets:sounds -- <Dateien>` im installierten Chrome (`PW_CHANNEL=chrome`).
 
 ## Menübilder und Symbole
 
@@ -145,7 +144,19 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | --- | --- | --- | --- |
 | `assets/cars/cars.*` (`cars.glb` mit zehn Fahrzeugen und vier Zweirädern, `cars.webp` mit ihren Oberflächen) | Retro-Kleinwagen, Kehrmaschine, Wahlkampfwagen und Schwebebike sind eigene Arbeit, in Blender gebaut mit `tools/cars/own.py`; dazu acht Modelle von mint.gg und eines von grab3d.com, geladen am 29.12.2026; ohne Markennamen. Grab3D nennt für viele seiner Modelle einen KI-Entwurf als Anfang, Mint macht keine Angabe | eigene Modelle: wie das Spiel; die geladenen: CC0 1.0, auch gewerblich und ohne Nennung; Marken- und Patentrechte sind nicht umfasst | Maße, Form und Farben geändert, Dreiecke verringert; Vorlagen und Änderungen im Einzelnen in `tools/cars/README.md` |
 | `assets/cars/rides.glb`, `assets/cars/rides.webp` (Straßenbahn, Wassertaxi, Polizeiboot) | Straßenbahn von grab3d.com (steht in der Datei), beide Boote von mint.gg (nach dem Erzeuger in der Datei, dort steht keine Quelle), geladen am 29.12.2026 | CC0 1.0, wie oben | Straßenbahn am Gelenk geteilt, Gleisstück und Stromabnehmer entfernt; beim Polizeiboot Mast gekürzt, Flaggenbild auf dem Dach, Emblem und Schrift auf den Motoren übermalt; Maße und Farben geändert, Dreiecke verringert; im Einzelnen in `tools/cars/README.md` |
+| `assets/robot/*` (`robot.glb` mit Körper und Rad, nah und fern, `robot.webp` mit den Farben, `robot-n.webp` mit Relief und Schatten) | eigene Arbeit, in Blender gebaut mit `tools/robot/build.py` nach einem Bild des Projektinhabers vom 31.12.2026; nichts geladen | wie das Spiel; Schrift Barlow Condensed: SIL OFL 1.1 | Texturen aus dem Modell gebacken, 2048 × 2048 |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
+
+## Baustelle (nur Entwicklung)
+
+Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/site/README.md`.
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `src/world/view/site/raw.webp`, `raw-n.webp` und die zugehörigen Teile in `site.glb` | mint.gg: Minibagger, Betonmischer, Schubkarre, Rüttelplatte, Lichtmast, Presslufthammer, Bewehrungsstahl, Bretterstapel, Ziegelstapel, Kieshaufen, Kabeltrommel, Leitkegel, Baumulde. Poly Haven: `concrete_road_barrier_02`, `portable_generator`, `metal_toolbox`, `cement_bag`, `portable_welding_cart` | CC0 1.0 | verkleinert, drehende Teile abgetrennt, auf einen gemeinsamen Bogen gelegt (`tools/site/sheets.py`) |
+| `src/world/view/site/own.webp`, `own-n.webp` und die übrigen Teile in `site.glb` (Gerüst, Bauzaun, Turmdrehkran, Tafel, Drohne) | eigene Modelle, in Blender gebaut (`tools/site/build.py`) | wie der Code | – |
+
+`assets/works/*` (`works.glb`, `works.webp`, `works-n.webp`) ist ein kleiner Auszug daraus und **Teil der veröffentlichten Fassung**: Lichtmast, Betonmischer, Schubkarre, Kieshaufen, Kabeltrommel, Leitkegel, Stromaggregat, Zementsack und Werkzeugkiste (alle CC0, Herkunft wie oben), dazu Absperrung, Warnlampe und Gerüst (eigene Modelle). Gemacht mit `tools/site/platz.py`.
 
 ## Schrift und Software
 
@@ -162,7 +173,7 @@ Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md`
 | --- | --- |
 | KI-Werkzeug der fünfzehn 3D-Modelle (Ersteller: Projektinhaber selbst, mit KI-Unterstützung, Angabe 27.12.2026) | Werkzeug und dessen Nutzungsbedingungen (v. a. kommerziell) noch zu dokumentieren |
 | Urheber der gelieferten Effekt-Dateien | vom Projektinhaber zu bestätigen |
-| Einschlagklang `fight-impact.wav` und Prototyp der Menüleiste (Meshy) | woher der Klang stammt und was die Bedingungen von Meshy erlauben, ist vom Projektinhaber zu belegen |
+| Prototyp der Menüleiste (Meshy) | was die Bedingungen von Meshy erlauben, ist vom Projektinhaber zu belegen. Der mitgelieferte Einschlagklang `fight-impact.wav` ohne belegte Herkunft wird seit 0.18.0 nicht mehr abgespielt, `uiFight` ersetzt ihn; die Datei `brand/fight-impact.wav.b64` bleibt liegen, bis der Projektinhaber entscheidet |
 | KI-Werkzeug von Logo und App-Symbol | Werkzeug und Nutzungsbedingungen noch zu dokumentieren |
 | Recht am eigenen Bild und Namensrecht der fünfzehn Personen, bei dreien auch nach ausländischem Recht | nicht geklärt |
 | Bedingungen der Bewegungsdaten | vor einer Vermarktung mit dem aktuellen Text auf mocap.cs.cmu.edu abgleichen |

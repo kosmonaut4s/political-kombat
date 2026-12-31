@@ -354,6 +354,10 @@ export interface RenderOptions {
   peak?: number;
   /** normalise to this RMS (measured between 15 % and 60 % of the sound) instead of the peak */
   rms?: number;
+  /** how hard the whole sound is pressed against its ceiling: louder and denser at the same peak, 1 hardly, 4 very much */
+  press?: number;
+  /** no louder than this RMS in its loudest fifth of a second, whatever the peak allows */
+  most?: number;
   /** cut trailing silence */
   trim?: boolean;
   /** dark sounds need only half the sample rate, which halves their memory and render time */
@@ -365,6 +369,7 @@ function finish(raw: AudioBuffer, o: RenderOptions): AudioBuffer {
   let peak = 0;
   for (const d of ch) for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
   if (!(peak > 0)) return raw;
+  if (o.press) { for (const d of ch) for (let i = 0; i < d.length; i++) d[i] = Math.tanh((d[i] / peak) * o.press); peak = Math.tanh(o.press); }
   let k = (o.peak ?? 0.9) / peak;
   if (o.rms) {
     const a = Math.floor(raw.length * 0.15), b = Math.floor(raw.length * 0.6);
@@ -372,9 +377,15 @@ function finish(raw: AudioBuffer, o: RenderOptions): AudioBuffer {
     for (const d of ch) for (let i = a; i < b; i++) sum += d[i] * d[i];
     k = Math.min(o.rms / Math.sqrt(sum / ((b - a) * ch.length)), 0.98 / peak);
   }
+  if (o.most) {
+    const n = Math.min(raw.length, Math.round(0.2 * raw.sampleRate));
+    let sum = 0, top = 0;
+    for (let i = 0; i < raw.length; i++) { for (const d of ch) sum += d[i] * d[i] - (i >= n ? d[i - n] * d[i - n] : 0); top = Math.max(top, sum); }
+    k = Math.min(k, o.most / Math.sqrt(top / (n * ch.length)));
+  }
   let end = raw.length;
   if (o.trim !== false) {
-    const quiet = peak * 0.002;
+    const quiet = peak * (o.press ? 0.005 : 0.002);
     outer: for (; end > 256; end--) for (const d of ch) if (Math.abs(d[end - 1]) > quiet) break outer;
   }
   const out = new AudioBuffer({ length: end, sampleRate: raw.sampleRate, numberOfChannels: ch.length });

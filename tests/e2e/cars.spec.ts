@@ -18,8 +18,10 @@ const hasten = () => {
   const cars = (window as unknown as W).__world.view.cars as unknown as { prepare(f: object): unknown }, old = cars.prepare.bind(cars);
   cars.prepare = (f) => { const until = performance.now() + 500; let r = old(f); while (!r && performance.now() < until) r = old({ ...f, dt: 0 }); return r; };
 };
+/** All cars of the traffic begin anew every 896 seconds, see ERA in Cars.ts, and none is missing any more then. A test that counts the missing ones waits for that first. */
+const settled = async () => { const left = 896 - (Date.now() / 1000) % 896; if (left < 200) { test.setTimeout(90_000 * SLOW + left * 1000); await new Promise((r) => setTimeout(r, (left + 1) * 1000)); } };
 test('Berlin: a car of the traffic is stopped, driven and left, and somebody else hears of it and drives on with it', async ({ page }) => {
-  test.setTimeout(90_000 * SLOW);
+  test.setTimeout(90_000 * SLOW); await settled();
   const kit = await serve();
   try {
     const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(300, 283), kerb = () => boris.heard.filter((m) => m.t === 'kerb').at(-1)?.all ?? [];

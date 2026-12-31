@@ -1,18 +1,20 @@
-import { AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Euler, Float32BufferAttribute, Group, type InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import type { Extra } from '../WorldSession';
-import { uStill } from './city/shared';
-import { Columns } from './Columns';
+import { type Shared, uStill } from './city/shared';
+import { Scaffold } from './site/Scaffold';
+import { loadKit } from './site/SiteFiles';
+import { type Kit, LAMPS, lampsOf, netLook, siteLook, Stock } from './site/SiteKit';
+import { type Bay, BAY, DEEP, GAP, LEVEL, wrap } from './site/Wrap';
 
 // Only for development: it stands where somebody works on the game right now, see components/site/Site.tsx.
 
-/** Where one stands to watch, and where one looks from there. */
-interface Look { x: number; z: number; heading: number }
+/** Where one stands to watch, and where one looks from there. `whole`: all of what one looks at is worked on and not only a piece of its wall. */
+interface Look { x: number; z: number; heading: number; whole?: boolean }
 export interface Work { title: string; step: string; /** steps that are done, of how many */ done: number; of: number }
-/** Metres of a floor and of a field of the scaffold, its depth, and how far a wall is looked for. */
-const LEVEL = 2.1, BAY = 2.4, DEEP = 1.25, FAR = 45, FLOORS = 6;
+/** Metres a wall is looked for, and floors of a scaffold in front of a piece of it. */
+const FAR = 45, FLOORS = 6;
 /** The middle of the site at the foot of the wall that is worked on, with +z towards whoever watches; `levels` 0 without a wall. `front`: metres from there to the fence, 0 where there is no room for one. */
 export interface Plan { x: number; y: number; z: number; turn: number; bays: number; levels: number; front: number }
 
@@ -28,22 +30,12 @@ export function survey(g: Ground, at: Look): Plan | null {
 }
 
 type V3 = readonly [number, number, number];
-const STEEL: V3 = [0.42, 0.45, 0.5], WOOD: V3 = [0.42, 0.26, 0.12], WHITE: V3 = [0.8, 0.8, 0.78], RED: V3 = [0.72, 0.05, 0.04], YELLOW: V3 = [0.85, 0.5, 0.03], DARK: V3 = [0.05, 0.055, 0.07];
-const AMBER: V3 = [2.6, 1.1, 0.12], CYAN: V3 = [0.25, 1.9, 2.4], LAMP: V3 = [2.4, 2.2, 1.8];
+const AMBER: V3 = [1, 0.42, 0.05], CYAN: V3 = [0.1, 0.75, 1], LAMP: V3 = [1, 0.9, 0.72], RED: V3 = [1, 0.08, 0.05], ARC: V3 = [0.45, 0.7, 1];
+const SPARKS = 90, DRONES = 3, FOOT = 0.32, ARMS = 7, LONG = 0.45 + ARMS * 2.8;
+/** Metres from the player from which on only what is large is still shown, and within which somebody could run into something. */
+const NEAR = 130, REACH = 15;
+const at3 = (x: number, y: number, z: number, yaw = 0, tilt = 0, roll = 0, k = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(tilt, yaw, roll, 'YXZ')), new Vector3(k, k, k));
 
-/** Boxes and bars that become one mesh. */
-class Bits {
-  private readonly all: BufferGeometry[] = [];
-  put(g: BufferGeometry, c: V3) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); g.setAttribute('color', new Float32BufferAttribute(a, 3)); g.deleteAttribute('uv'); this.all.push(g); }
-  box(w: number, h: number, d: number, x: number, y: number, z: number, c: V3, turn: V3 = [0, 0, 0]) { this.put(new BoxGeometry(w, h, d).applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...turn))).translate(x, y, z), c); }
-  bar(a: V3, b: V3, t: number, c: V3) {
-    const from = new Vector3(...a), way = new Vector3(...b).sub(from), l = way.length();
-    this.put(new BoxGeometry(t, l, t).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.divideScalar(l))).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), c);
-  }
-  done(): BufferGeometry { const g = mergeGeometries(this.all); for (const e of this.all) e.dispose(); return g; }
-}
-
-const SPARKS = 70, DRONES = 3, TOWER = 27;
 /** The rays round every lamp. */
 function halo(): CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -55,145 +47,198 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   rows.slice(0, most).forEach((r, i) => g.fillText(i === most - 1 && rows.length > most ? `${r} …` : r, x, y + i * line));
 }
 
-/** A building site in the middle of the city: fence, warning lights, a board that says what is being done, a crane, small drones that weld, and a scaffold where there is a wall. */
+/** Everything the parts of a site are put up with. Places are those of the plan: x along the wall, z towards whoever watches. */
+interface Yard {
+  p: Plan; far: Stock; near: Stock; /** the scaffold in places of the site, and how high it is */ bays: readonly Bay[]; high: number;
+  floor(x: number, z: number): number;
+  /** in the way of somebody: a box that is turned by `yaw` */
+  stop(x: number, z: number, w: number, d: number, top: number, yaw?: number): void;
+  /** whether nothing of the city and of the site is within r metres */
+  free(x: number, z: number, r: number): boolean;
+  /** rays round a lamp: 0 and 1 take turns, 2 always shines */
+  rays(k: 0 | 1 | 2, x: number, y: number, z: number, c: V3): void;
+  /** a lamp that lights up what stands near it, or only what lies in the direction of `to`, and a pool of its light on the ground */
+  lamp(x: number, y: number, z: number, c: V3, power: number, to?: V3): void; pool(x: number, z: number, r: number, c: V3, power: number): void;
+}
+
+/** A building site in the middle of the city: fence, warning lights, a board that says what is being done, machines, a crane, small drones that weld, and a scaffold where there is a wall. */
 export class SiteWorks implements Extra {
   readonly group = new Group(); /** a film or a fight has the city for itself */ hidden = false;
-  private plan: Plan | null = null; private work: Work | null = null; private wait = 0; private t = 0;
-  private readonly walls: Solid[] = [];
-  private readonly solid = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 }); private readonly bright = new MeshBasicMaterial({ vertexColors: true });
-  private readonly net = new MeshBasicMaterial({ color: '#1f6f8f', transparent: true, opacity: 0.22, side: 2, depthWrite: false }); private readonly blink = [0, 1].map(() => new MeshBasicMaterial({ vertexColors: true }));
-  private readonly dot = halo(); private readonly rays = [0, 1, 2].map(() => this.shine(2.4)); private readonly arc = this.shine(3.4); private readonly spark = this.shine(0.16);
-  private readonly paper = document.createElement('canvas'); private readonly print = new CanvasTexture(this.paper); private readonly board = new MeshBasicMaterial({ map: this.print });
-  private readonly columns: Columns; private readonly drones: Group[] = []; private readonly posts: Vector3[] = []; private jib: Group | null = null; private hook: Group | null = null;
+  private plan: Plan | null = null; private kit: Kit | null = null; private gone = false; private work: Work | null = null; private wait = 0; private t = 0;
+  private readonly walls: Solid[] = []; private readonly small = new Group();
+  private readonly lamps = lampsOf(); private readonly lit: { at: Vector3; power: number; c: V3; to?: Vector3 }[] = []; private look: Record<'own' | 'raw', Material> | null = null; private net: Material | null = null;
+  private readonly dot = halo(); private readonly rays = [0, 1, 2].map(() => this.shine(2.1)); private readonly arc = this.shine(3.4); private readonly spark = this.shine(0.13);
+  private readonly wet = new MeshBasicMaterial({ map: this.dot, vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  private readonly paper = document.createElement('canvas'); private readonly print = new CanvasTexture(this.paper); private readonly board = new MeshBasicMaterial({ map: this.print, color: '#d8d8d8' });
+  private readonly drones: Group[] = []; private readonly posts: Vector3[] = []; private arm: Group | null = null; private cat: Group | null = null; private rope: Mesh | null = null; private load: Group | null = null; private drum: Group | null = null; private digger: { top: Mesh; to: number } | null = null; private poles: Scaffold | null = null; private masts = 9;
   private readonly weld = new Vector3(); private sparks: Points | null = null; private flash: Points | null = null;
 
-  constructor(private readonly ground: Ground, private readonly at: Look) {
-    this.group.userData.layer = true; this.paper.width = 1024; this.paper.height = 576; this.print.colorSpace = SRGBColorSpace; this.print.anisotropy = 4;
-    this.columns = new Columns(['#ff9a2e', '#ffd23f'], new ConeGeometry(0.34, 0.8, 12), ground);
+  constructor(private readonly ground: Ground, private readonly at: Look, private readonly s: Shared) {
+    this.group.userData.layer = true; this.group.add(this.small); this.paper.width = 1024; this.paper.height = 576; this.print.colorSpace = SRGBColorSpace; this.print.anisotropy = 8;
+    void loadKit().then((k) => { if (!this.gone) this.kit = k; }).catch((e: unknown) => console.error('Baustelle: Modelle fehlen', e));
   }
   private shine(size: number) { return new PointsMaterial({ map: this.dot, size, transparent: true, depthWrite: false, blending: AdditiveBlending, vertexColors: true, fog: false }); }
 
   /** What stands on the board. */
   tell(w: Work) {
     if (JSON.stringify(w) === JSON.stringify(this.work)) return;
-    this.work = w; const g = this.paper.getContext('2d')!, { width: a, height: b } = this.paper;
-    g.fillStyle = '#ffc21a'; g.fillRect(0, 0, a, b); g.fillStyle = '#15161c'; for (let i = -1; i < 24; i++) for (const y of [0, b - 44]) { g.beginPath(); g.moveTo(i * 56, y + 44); g.lineTo(i * 56 + 28, y + 44); g.lineTo(i * 56 + 72, y); g.lineTo(i * 56 + 44, y); g.fill(); }
-    g.fillRect(24, 44, a - 48, b - 88); g.textBaseline = 'top';
-    g.fillStyle = '#ffc21a'; g.font = '700 46px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText('BAUSTELLE · HIER WIRD GERADE GEBAUT', 56, 66);
-    g.fillStyle = '#ffffff'; g.font = '700 74px "Barlow Condensed", "Arial Narrow", sans-serif'; write(g, w.title, 56, 130, a - 112, 78, 2);
-    g.fillStyle = '#7fe9ff'; g.font = '500 44px "Barlow Condensed", "Arial Narrow", sans-serif'; write(g, w.step, 56, 306, a - 112, 50, 2);
-    if (w.of) { g.fillStyle = '#3a3c48'; g.fillRect(56, 434, a - 112, 50); g.fillStyle = '#c96a10'; g.fillRect(56, 434, ((a - 112) * Math.min(w.done, w.of)) / w.of, 50); g.fillStyle = '#ffffff'; g.font = '700 40px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(`${Math.min(w.done, w.of)} von ${w.of} Schritten fertig`, 72, 440); }
+    this.work = w; const g = this.paper.getContext('2d')!, { width: a, height: b } = this.paper, font = (n: number, k = 700) => { g.font = `${k} ${n}px "Barlow Condensed", "Arial Narrow", sans-serif`; };
+    g.fillStyle = '#ffc21a'; g.fillRect(0, 0, a, b); g.fillStyle = '#15161c'; for (let i = -1; i < 24; i++) for (const y of [0, b - 32]) { g.beginPath(); g.moveTo(i * 56, y + 32); g.lineTo(i * 56 + 28, y + 32); g.lineTo(i * 56 + 60, y); g.lineTo(i * 56 + 32, y); g.fill(); }
+    g.textBaseline = 'middle'; g.fillStyle = '#15161c'; font(92); g.fillText('BALD BIN ICH NEU', 56, 88); font(38); g.textAlign = 'right'; g.fillText('HIER WIRD GEBAUT', a - 52, 92); g.textAlign = 'left';
+    g.fillRect(20, 142, a - 40, b - 142 - 44); g.textBaseline = 'top';
+    g.fillStyle = '#ffffff'; font(76); write(g, w.title, 56, 162, a - 112, 76, 2);
+    g.fillStyle = '#8fe6ff'; font(42, 500); write(g, w.step, 56, 330, a - 112, 48, 2);
+    if (w.of) { const done = Math.min(w.done, w.of), wide = (a - 112 - (w.of - 1) * 8) / w.of; for (let i = 0; i < w.of; i++) { g.fillStyle = i < done ? '#38c172' : i === done ? '#ffc21a' : '#3a3c48'; g.fillRect(56 + i * (wide + 8), 486, wide, 30); } g.fillStyle = '#ffffff'; font(36); g.fillText(`${done} von ${w.of} Schritten fertig`, 56, 442); }
     this.print.needsUpdate = true;
   }
   /** What somebody would run into. */
-  solids(x: number, z: number): readonly Solid[] { return Math.hypot(x - this.at.x, z - this.at.z) < 90 ? this.walls : []; }
+  solids(x: number, z: number): readonly Solid[] { return this.walls.filter(({ ring }) => Math.abs(ring[0] - x) < REACH && Math.abs(ring[1] - z) < REACH); }
 
-  private build(p: Plan) {
-    const { group, ground } = this, body = new Bits(), glow = new Bits(), lamps = [new Bits(), new Bits()], shine: number[][] = [[], [], []], tint: number[][] = [[], [], []], s = Math.sin(p.turn), c = Math.cos(p.turn);
-    group.position.set(p.x, p.y, p.z); group.rotation.y = p.turn;
+  /** The fields of the scaffold: around all of it, or only in front of the piece of wall that is looked at. Null as long as the ground is not loaded. */
+  private bays(p: Plan): Bay[] | null {
+    if (!p.levels) return []; const s = Math.sin(p.turn), c = Math.cos(p.turn);
+    if (this.at.whole) { const all = wrap(this.ground, p.x - s * 0.5, p.z - c * 0.5, ++this.tries > 12); if (!all) return null; if (all.length > p.bays) return all.map((b) => { const x = b.x - p.x, z = b.z - p.z; return { ...b, x: c * x - s * z, z: s * x + c * z, low: b.low - p.y, turn: b.turn - p.turn }; }); }
+    return Array.from({ length: p.bays }, (_, i) => ({ x: (i - p.bays / 2) * BAY, z: 0, turn: 0, wide: BAY, low: 0, levels: p.levels, end: i === p.bays - 1 }));
+  }
+  private build(p: Plan, kit: Kit, bays: Bay[]) {
+    const { group, ground, at } = this, s = Math.sin(p.turn), c = Math.cos(p.turn), taken: [number, number, number][] = [], shine: number[][] = [[], [], []], tint: number[][] = [[], [], []], pools: [number[], number[], number[], number[]] = [[], [], [], []];
+    group.position.set(p.x, p.y, p.z); group.rotation.y = p.turn; this.look = { own: siteLook(this.s, kit.sheets.own, this.lamps), raw: siteLook(this.s, kit.sheets.raw, this.lamps) }; this.net = netLook(this.s, this.lamps);
     const out = (x: number, z: number): [number, number] => [p.x + c * x + s * z, p.z - s * x + c * z], floor = (x: number, z: number) => { const h = ground.height(...out(x, z)); return h === null || Math.abs(h - p.y) > 2.5 ? 0 : h - p.y; };
-    const light = (k: number, x: number, y: number, z: number, [r, g, b]: V3) => { shine[k].push(x, y, z); tint[k].push(r * 0.3, g * 0.3, b * 0.3); };
-    const stop = (x: number, z: number, w: number, d: number, top: number) => { const y = p.y + floor(x, z); this.walls.push({ ring: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([a, b]) => out(x + a / 2, z + b / 2)), base: y - 0.5, top: y + top }); };
-    const half = (p.bays * BAY) / 2, edge = half + 1.6;
-
-    // the fence: red and white boards on feet, every second one with a lamp that takes turns with the next
-    const rail = (x: number, z: number, along: boolean, i: number) => {
-      const y = floor(x, z), at = (l: number, u: number): V3 => (along ? [x + l, y + u, z] : [x, y + u, z + l]);
-      for (let k = 0; k < 5; k++) { const [a, , b] = at((k - 2) * 0.37, 0), size: V3 = along ? [0.37, 0.24, 0.045] : [0.045, 0.24, 0.37]; for (const u of [0.92, 0.5]) body.box(...size, a, y + u, b, (k + i) % 2 ? RED : WHITE); }
-      for (const l of [-0.8, 0.8]) { const [a, , b] = at(l, 0); body.box(0.05, 1.06, 0.05, a, y + 0.53, b, STEEL); body.box(along ? 0.12 : 0.6, 0.07, along ? 0.6 : 0.12, a, y + 0.035, b, DARK); }
-      if (i % 2 === 0) { const [a, , b] = at(0, 0), k = (i / 2) % 2; body.box(0.1, 0.1, 0.1, a, y + 1.08, b, DARK); lamps[k].put(new CylinderGeometry(0.09, 0.09, 0.16, 10).translate(a, y + 1.2, b), AMBER); light(k, a, y + 1.2, b, AMBER); }
-      stop(x, z, along ? 1.9 : 0.16, along ? 0.16 : 1.9, 1.15);
+    const y: Yard = {
+      p, far: new Stock(), near: new Stock(), bays, high: Math.max(0, ...bays.map((b) => b.low + b.levels * LEVEL)), floor,
+      stop: (x, z, w, d, top, yaw = 0) => { const h = p.y + floor(x, z), a = Math.sin(yaw) / 2, b = Math.cos(yaw) / 2; this.walls.push({ ring: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([u, v]) => out(x + u * b + v * a, z - u * a + v * b)), base: h - 0.5, top: h + top }); },
+      free: (x, z, r) => {
+        const [wx, wz] = out(x, z), h = ground.height(wx, wz); if (h === null || Math.abs(h - p.y) > 0.7 || Math.hypot(wx - at.x, wz - at.z) < r + 2.2 || taken.some(([a, b, q]) => Math.hypot(a - x, b - z) < q + r)) return false;
+        let free = true; ground.near(wx, wz, r, () => { free = false; }); if (free) taken.push([x, z, r]); return free;
+      },
+      rays: (k, x, h, z, [r, g, b]) => { shine[k].push(x, h, z); tint[k].push(r * 0.8, g * 0.8, b * 0.8); },
+      lamp: (x, h, z, c3, power, to) => { if (this.lit.length < LAMPS - 1) this.lit.push({ at: new Vector3(x, h, z), power, c: c3, to: to && new Vector3(...to).normalize() }); },
+      pool: (x, z, r, [a, b, e], power) => {
+        const [pos, col, uv, idx] = pools, n = 9, first = pos.length / 3; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const u = i / (n - 1), v = j / (n - 1), px = x + (u - 0.5) * 2 * r, pz = z + (v - 0.5) * 2 * r; pos.push(px, floor(px, pz) + 0.035, pz); col.push(a * power, b * power, e * power); uv.push(u, v); if (i && j) { const q = first + i * n + j; idx.push(q, q - 1, q - n, q - 1, q - n - 1, q - n); } }
+      },
     };
-    if (p.front) {
-      const n = Math.floor(edge); let i = 0; for (let k = -n; k <= n; k += 2) rail(k, p.front, true, i++);
-      // the sides stay open next to the wall, so that nobody is locked in
-      for (const side of [-1, 1]) for (let z = p.front - 1.1; z > 2.6; z -= 2) rail(side * (n + 1.05), z, false, i++);
-      for (const side of [-1, 1]) for (const k of [0, 1]) { const x = side * (n + 1.9 + k * 0.7), z = p.front + 0.5 - k * 0.3, y = floor(x, z); body.put(new CylinderGeometry(0.03, 0.17, 0.62, 12).translate(x, y + 0.33, z), AMBER.map((v) => v * 0.33) as unknown as V3); body.put(new CylinderGeometry(0.1, 0.125, 0.12, 12).translate(x, y + 0.34, z), WHITE); body.box(0.4, 0.04, 0.4, x, y + 0.02, z, DARK); }
+    this.fence(y); this.sign(y); if (bays.length) this.scaffold(y, kit); this.crane(y, kit); this.machines(y, kit);
+    y.far.into(group, kit, this.look); y.near.into(this.small, kit, this.look);
+    shine.forEach((v, i) => { if (v.length) group.add(new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(v, 3)).setAttribute('color', new Float32BufferAttribute(tint[i], 3)), this.rays[i])); });
+    if (pools[3].length) { const g = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(pools[0], 3)).setAttribute('color', new Float32BufferAttribute(pools[1], 3)).setAttribute('uv', new Float32BufferAttribute(pools[2], 2)); g.setIndex(pools[3]); const m = new Mesh(g, this.wet); m.renderOrder = 1; this.small.add(m); }
+    this.fly(kit);
+  }
+
+  /** Red and white boards on rubber feet, every second one with a lamp that takes turns with the next, and cones at the corners. */
+  private fence({ p, near, far, floor, stop, rays }: Yard) {
+    if (!p.front) return;
+    const n = Math.floor((p.bays * BAY) / 2 + 1.6); let i = 0;
+    const rail = (x: number, z: number, along: boolean) => { const h = floor(x, z), yaw = along ? 0 : Math.PI / 2; far.put('fence', at3(x, h, z, yaw)); if (i % 2 === 0) { far.put('lamp', at3(x, h + 1.14, z, yaw)); rays(((i / 2) % 2) as 0 | 1, x, h + 1.41, z, AMBER); } i++; stop(x, z, 2, 0.18, 1.2, yaw); };
+    for (let k = -n; k <= n; k += 2) rail(k, p.front, true);
+    // the sides stay open next to the wall, so that nobody is locked in
+    for (const side of [-1, 1]) for (let z = p.front - 1.1; z > 2.6; z -= 2) rail(side * (n + 1.05), z, false);
+    for (const side of [-1, 1]) for (const k of [0, 1, 2]) { const x = side * (n + 1.75 + k * 0.75), z = p.front + 0.55 - k * k * 0.22; near.put('cone', at3(x, floor(x, z), z, k * 1.3 + side)); stop(x, z, 0.3, 0.3, 0.7); }
+  }
+
+  /** The board, larger where one looks at it from further away. */
+  private sign({ p, near, far, floor, lamp, stop, pool }: Yard) {
+    const k = Math.max(1, Math.min(2.2, Math.hypot(this.at.x - p.x, this.at.z - p.z) / 9)), x = -(p.bays * BAY) / 2 - 1.6 + 1.7 * k, z = (p.front || DEEP + 0.6) + 0.35, h = floor(x, z), mid = h + 1.35 * k + 0.9, print = new Mesh(new PlaneGeometry(3.2 * k, 1.8 * k), this.board);
+    print.position.set(x, mid, z + 0.006); this.group.add(print); far.put('board', at3(x, mid, z, 0, 0, 0, k)); lamp(x, mid + 1.3 * k, z + 0.9 * k, LAMP, 3); pool(x, z + 1.6 * k, 2.6 * k, LAMP, 0.16);
+    for (const side of [-1, 1]) { const u = x + side * 1.15 * k, v = z - 0.14 * k - 0.45; near.put('weight', at3(u, floor(u, v), v)); stop(u, v, 0.8, 1.1, 0.5); }
+  }
+
+  /** Poles with couplings on wooden feet, planks, rails and crosses on every floor, ladders, floodlights, and nets that move in the wind in front of some of it. */
+  private scaffold({ p, bays, rays, lamp }: Yard, kit: Kit) {
+    const all = this.poles = new Scaffold(bays, kit, this.look!, this.net!, this.s.q.detail ? 24 : 13, this.s.q.shadow > 0), before = ({ turn, at }: { turn: number; at: Vector3 }) => Math.cos(turn) > 0.9 && Math.abs(at.x) < 16 && Math.abs(at.z) < 4 && at.y < FLOORS * LEVEL + 1; this.group.add(all.group);
+    for (const { at } of all.spots) rays(2, at.x, at.y, at.z, [0.6, 0.54, 0.43]);
+    for (const { at } of all.spots.filter(before).sort((a, b) => a.at.length() - b.at.length()).slice(0, 4)) lamp(at.x, at.y, at.z + 0.2, LAMP, 1.8, [0, -0.6, 0.8]);
+    this.posts.push(...all.fields.filter(before).map((f) => f.at)); if (!this.posts.length) this.posts.push(...all.fields.slice(0, 1).map((f) => f.at));
+    // only what stands on the ground is in somebody's way
+    const s = Math.sin(p.turn), c = Math.cos(p.turn); for (const b of bays) for (const u of b.end ? [0, b.wide] : [0]) for (const v of [GAP, GAP + DEEP]) {
+      const x = b.x + Math.cos(b.turn) * u + Math.sin(b.turn) * v, z = b.z - Math.sin(b.turn) * u + Math.cos(b.turn) * v, wx = p.x + c * x + s * z, wz = p.z - s * x + c * z, h = this.ground.height(wx, wz), y = p.y + b.low, t = 0.07; if (h === null || y > h + 1.5) continue;
+      this.walls.push({ ring: [wx - t, wz - t, wx + t, wz - t, wx + t, wz + t, wx - t, wz + t], base: h - 0.5, top: y + 2, thin: true });
     }
-
-    // the board, larger where one looks at it from further away
-    const seen = Math.hypot(this.at.x - p.x, this.at.z - p.z), k = Math.max(1, Math.min(2.2, seen / 9)), bx = -edge + 1.6 * k, bz = (p.front || DEEP + 0.4) + 0.35, by = floor(bx, bz), print = new Mesh(new PlaneGeometry(3.2 * k, 1.8 * k), this.board);
-    print.position.set(bx, by + 1.35 * k + 0.9, bz + 0.07); group.add(print); body.box(3.34 * k, 1.94 * k, 0.08, bx, by + 1.35 * k + 0.9, bz, DARK);
-    for (const side of [-1, 1]) { body.box(0.09, 2.2 * k + 0.9, 0.09, bx + side * 1.3 * k, by + 1.1 * k + 0.45, bz - 0.08, STEEL); glow.box(0.18, 0.08, 0.12, bx + side * 1.1 * k, by + 2.36 * k + 0.95, bz + 0.3, LAMP); light(2, bx + side * 1.1 * k, by + 2.36 * k + 0.95, bz + 0.32, LAMP); }
-
-    // the scaffold: two rows of poles, boards on every floor, rails, crosses, ladders and a net in front of some of it
-    for (let l = 0; l < p.levels; l++) {
-      const y = l * LEVEL, up = y + LEVEL;
-      for (let b = 0; b <= p.bays; b++) { const x = -half + b * BAY; for (const z of [0.3, 0.3 + DEEP]) body.bar([x, y - (l ? 0 : 0.3), z], [x, up + (l === p.levels - 1 && z > 1 ? 1.1 : 0), z], 0.06, STEEL); body.bar([x, up, 0.3], [x, up, 0.3 + DEEP], 0.05, STEEL); }
-      for (const z of [0.3, 0.3 + DEEP]) body.bar([-half, up, z], [half, up, z], 0.05, STEEL);
-      body.box(p.bays * BAY, 0.05, DEEP - 0.1, 0, up + 0.04, 0.3 + DEEP / 2, WOOD); for (const u of [0.5, 1]) body.bar([-half, up + u, 0.3 + DEEP], [half, up + u, 0.3 + DEEP], 0.04, YELLOW);
-      for (let b = l % 2; b < p.bays; b += 2) { const x = -half + b * BAY; body.bar([x, y, 0.34 + DEEP], [x + BAY, up, 0.34 + DEEP], 0.04, STEEL); }
-      const x = half - BAY * 0.7 - (l % 2) * BAY; for (const e of [-0.2, 0.2]) body.bar([x + e, y, 1.2], [x + e, up + 0.3, 0.6], 0.04, YELLOW); for (let r = 1; r < 7; r++) { const q = r / 7; body.bar([x - 0.2, y + q * LEVEL, 1.2 - 0.52 * q], [x + 0.2, y + q * LEVEL, 1.2 - 0.52 * q], 0.03, YELLOW); }
-      glow.box(p.bays * BAY, 0.035, 0.035, 0, up - 0.02, 0.36 + DEEP, l % 2 ? CYAN : AMBER);
-      if (l) for (const e of [-1, 1]) { const u = e * (half - BAY / 2); glow.box(0.22, 0.12, 0.06, u, up - 0.2, 0.34, LAMP); light(2, u, up - 0.2, 0.42, LAMP); }
-      for (let b = (l * 2) % 3; b < p.bays; b += 3) { const m = new Mesh(new PlaneGeometry(BAY, LEVEL), this.net); m.position.set(-half + (b + 0.5) * BAY, y + LEVEL / 2, 0.38 + DEEP); m.renderOrder = 1; group.add(m); }
-      for (let b = 0; b < p.bays; b++) this.posts.push(new Vector3(-half + (b + 0.5) * BAY, up - 0.7, 0.1));
-    }
-    // without a wall they work on a heap of beams in the middle
-    if (!p.levels) for (let b = 0; b < 5; b++) { const x = (b - 2) * 0.9, y = floor(x, 0); body.box(0.22, 0.22, 3, x * 0.4, y + 0.14 + (b % 2) * 0.24, 0, b % 2 ? STEEL : WOOD, [0, b * 0.21, 0]); this.posts.push(new Vector3(x, y + 0.6, 0)); }
-
-    this.crane(p, body, lamps[0], light, out, floor, stop, edge);
-    for (const [g, m, shade] of [[body, this.solid, true], [glow, this.bright, false], [lamps[0], this.blink[0], false], [lamps[1], this.blink[1], false]] as const) { if (g === lamps[1] && !p.front) continue; const mesh = new Mesh(g.done(), m); mesh.castShadow = mesh.receiveShadow = shade; group.add(mesh); }
-    shine.forEach((at, i) => { if (at.length) group.add(new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3)).setAttribute('color', new Float32BufferAttribute(tint[i], 3)), this.rays[i])); });
-    this.fly(); const [x, z] = out(edge - 0.6, (p.front || 2) - 0.9); this.columns.add({ x, z }); this.columns.group.children[0].children[0].scale.set(0.4, 2, 0.4); group.parent?.add(this.columns.group);
   }
 
   /** A crane next to it, where there is room for its foot. */
-  private crane(p: Plan, body: Bits, lamps: Bits, light: (k: number, x: number, y: number, z: number, c: V3) => void, out: (x: number, z: number) => [number, number], floor: (x: number, z: number) => number, stop: (x: number, z: number, w: number, d: number, top: number) => void, edge: number) {
-    const spots = [3, 6, 10].flatMap((more) => [2.4, 5.5, 9].flatMap((z) => [[edge + more, z], [-edge - more, z]] as [number, number][])), spot = spots.find(([a, b]) => {
-      const [wx, wz] = out(a, b), h = this.ground.height(wx, wz); if (h === null || Math.abs(h - p.y) > 1 || Math.hypot(wx - this.at.x, wz - this.at.z) < 4) return false;
-      let free = true; this.ground.near(wx, wz, 1.6, () => { free = false; }); return free;
-    }); if (!spot) return;
-    const [x, z] = spot, y = floor(x, z), r = 0.62; body.box(2.6, 0.5, 2.6, x, y + 0.25, z, [0.3, 0.3, 0.31]); stop(x, z, 2.6, 2.6, 6);
-    for (const [a, b] of [[-r, -r], [r, -r], [r, r], [-r, r]]) body.bar([x + a, y, z + b], [x + a, y + TOWER, z + b], 0.13, YELLOW);
-    for (let h = 0.5, i = 0; h < TOWER - 1; h += 1.5, i++) for (const [a, b, e, f] of [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]) body.bar([x + (i % 2 ? a : e), y + h, z + (i % 2 ? b : f)], [x + (i % 2 ? e : a), y + h + 1.5, z + (i % 2 ? f : b)], 0.06, YELLOW);
-    for (let h = 4; h < TOWER; h += 5) light(2, x, y + h, z + r, CYAN);
-    lamps.box(0.24, 0.3, 0.24, x, y + TOWER + 5.4, z, [3, 0.16, 0.1]); light(0, x, y + TOWER + 5.4, z, [4, 0.3, 0.2]);
+  private crane({ p, high, far, near, floor, stop, free, rays, lamp }: Yard, kit: Kit) {
+    const edge = (p.bays * BAY) / 2 + 1.6, spot = [3.4, 6, 10].flatMap((more) => [2.6, 5.5, 9].flatMap((z) => [[edge + more, z], [-edge - more, z]] as [number, number][])).find(([a, b]) => free(a, b, 2.1)); if (!spot) return;
+    const [x, z] = spot, y = floor(x, z), look = this.look!, masts = this.masts = Math.max(9, Math.min(26, Math.ceil((high + 7) / 3))), tower = masts * 3; far.put('foot-crane', at3(x, y, z)); stop(x, z, 3.3, 3.3, 6); for (let i = 0; i < masts; i++) far.put('mast', at3(x, y + FOOT + i * 3, z)); near.put('toolbox', at3(x + 1.9, floor(x + 1.9, z + 0.4), z + 0.4, 1.2));
     // what turns up there: the long arm with a car and a hook on it, and the short one with its weights
-    const jib = this.jib = new Group(), top = new Bits(), lit = new Bits(), long = 19; jib.position.set(x, y + TOWER, z);
-    top.box(1.6, 1.7, 1.6, 0.9, 0.4, 0.6, WHITE); lit.box(1.3, 0.7, 0.05, 0.9, 0.6, 1.42, [0.9, 1.3, 1.4]); top.bar([0, 0, 0], [0, 5.2, 0], 0.3, YELLOW); top.box(2, 0.3, 2, 0, 0, 0, STEEL);
-    for (const [a, b] of [[-0.45, 1], [0.45, 1], [0, 1.9]]) top.bar([a, b, -7], [a, b, long], 0.1, YELLOW);
-    for (let l = -7, i = 0; l < long - 1; l += 1.4, i++) { const e = i % 2 ? 0.45 : -0.45; top.bar([e, 1, l], [0, 1.9, l + 0.7], 0.05, YELLOW); top.bar([0, 1.9, l + 0.7], [-e, 1, l + 1.4], 0.05, YELLOW); }
-    top.bar([0, 5.2, 0], [0, 1.9, long * 0.7], 0.05, STEEL); top.bar([0, 5.2, 0], [0, 1.9, -6.4], 0.05, STEEL); top.box(1.5, 1.7, 1.5, 0, 0.4, -6.2, [0.3, 0.3, 0.31]); lit.box(0.05, 0.05, long, 0, 0.92, long / 2, AMBER); lit.box(0.2, 0.2, 0.2, 0, 2.05, long, [3, 0.16, 0.1]);
-    const hook = this.hook = new Group(), rope = new Bits(), load = new Bits(); rope.box(0.05, 1, 0.05, 0, -0.5, 0, DARK); for (const e of [-0.3, 0, 0.3]) load.box(0.2, 0.2, 3.4, e, -0.9, 0, STEEL); for (const e of [-1.2, 1.2]) load.bar([0, 0, 0], [0, -0.8, e], 0.04, DARK);
-    const line = new Mesh(rope.done(), this.solid), beams = new Mesh(load.done(), this.solid); line.name = 'rope'; beams.name = 'load'; hook.add(line, beams); jib.add(new Mesh(top.done(), this.solid), new Mesh(lit.done(), this.bright), hook); this.group.add(jib);
+    const arm = this.arm = new Group(), up = new Stock(), cat = this.cat = new Group(), one = (n: string, to: Group) => { const q = kit.pieces.get(n)!, m = new Mesh(q.shape, look[q.sheet]); m.castShadow = true; to.add(m); return m; };
+    arm.position.set(x, y + FOOT + tower, z); one('slew', arm); for (let i = 0; i < ARMS; i++) up.put('jib', at3(0, 0, 0.45 + i * 2.8)); up.into(arm, kit, look); one('tip', arm).position.z = LONG; one('trolley', cat); this.rope = one('rope', cat);
+    const load = this.load = new Group(); one('hook', load); one('sling', load); const beams = one('rebar', load); beams.position.y = -2.88; beams.rotation.y = Math.PI / 2; cat.add(load); arm.add(cat); this.group.add(arm);
+    const glow = (at: V3, k: number, c: V3) => { const m = new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(at, 3)).setAttribute('color', new Float32BufferAttribute(c, 3)), this.rays[k]); arm.add(m); }; glow([0, 5.65, 0], 0, RED); glow([0, 2.1, LONG], 0, RED); glow([1.42, 2.2, 1.05], 2, LAMP);
+    for (let h = 3; h < tower; h += 6) rays(2, x + 0.6, y + FOOT + h, z + 0.72, CYAN); lamp(x + 0.6, y + 3, z + 1.6, CYAN, 1.2);
   }
 
+  /** Machines, material and tools: whatever there is room for, the most important first. */
+  private machines({ p, near, far, floor, stop, free, rays, lamp, pool }: Yard, kit: Kit) {
+    const half = (p.bays * BAY) / 2, edge = half + 1.6, k = half / 6, look = this.look!;
+    /** Puts something down at the first place that is free, and gives back where. */
+    const lay = (name: string, r: number, spots: readonly (readonly [number, number, number?])[], solid: V3 | null, lift = 0): { x: number; y: number; z: number; yaw: number } | null => {
+      const to = spots.find(([x, z]) => free(x, z, r)); if (!to) return null;
+      const [x, z, yaw = 0] = to, y = floor(x, z) + lift; (r > 1.4 ? far : near).put(name, at3(x, y, z, yaw)); if (solid) stop(x, z, solid[0], solid[1], solid[2], yaw); return { x, y, z, yaw };
+    };
+    /** both sides of the site, further and further out */
+    const beside = (yaw: number, from = 0): [number, number, number][] => [2.2, 4.6, 7.2, 10, 13].flatMap((x) => [p.front ? 3 : 4.5, 5.6, 8.2, 1.6].flatMap((z) => [1, -1].map((s): [number, number, number] => [s * (edge + x + from), z, yaw * s])));
+    const inner = p.front >= 4.2 && p.levels > 0, z0 = p.levels ? 2.9 : 0;
+
+    // a tower with floodlights that look at the work
+    for (const s of [1, -1]) { const t = lay('lights', 1.5, beside(0).filter(([x]) => x * s > 0).map(([x, z]) => [x, z, Math.PI + Math.atan2(x, z) * 0.75]), [1.5, 3, 1.6]); if (!t) continue; const [a, b] = [Math.sin(t.yaw), Math.cos(t.yaw)]; for (const e of [-0.45, 0.45]) rays(2, t.x + e * b + a * 0.25, t.y + 4.15, t.z - e * a + b * 0.25, LAMP); lamp(t.x + a * 0.5, t.y + 4.1, t.z + b * 0.5, LAMP, 7, [a, -0.42, b]); pool(t.x + a * 4.2, t.z + b * 4.2, 4.6, LAMP, 0.2); }
+    const dig = lay('digger', 2.6, beside(-1.2, 0.8), [1.9, 2.4, 2]);
+    if (dig) { const q = kit.pieces.get('digger-top')!, top = new Mesh(q.shape, look.raw), [a, b, c] = q.at!, s = Math.sin(dig.yaw), o = Math.cos(dig.yaw); top.position.set(dig.x + a * o + c * s, dig.y + b, dig.z - a * s + c * o); top.castShadow = top.receiveShadow = true; this.group.add(top); this.digger = { top, to: dig.yaw }; }
+    lay('skip', 1.6, beside(0.2), [2.1, 2.1, 1.7]); lay('spool', 0.8, [[half - 0.9, z0 + 1.6, 0.5], ...beside(0.5)], [1.2, 1.1, 1.1]);
+    // where they mix: everything for it stands together
+    const mix = lay('mixer', 0.8, inner ? [[0.9 * k, 3, 0.25], [1.6 * k, 3.6, 0.25]] : beside(0.3), [1.2, 0.7, 1.4]);
+    if (mix) {
+      const q = kit.pieces.get('mixer-drum')!, drum = this.drum = new Group(), m = new Mesh(q.shape, look.raw), [a, b, c] = q.at!, s = Math.sin(mix.yaw), o = Math.cos(mix.yaw); m.castShadow = m.receiveShadow = true; drum.add(m); drum.rotation.set(q.tilt!, mix.yaw, 0, 'YXZ'); drum.position.set(mix.x + a * o + c * s, mix.y + b, mix.z - a * s + c * o); this.group.add(drum);
+      const by = (x: number, z: number): [number, number] => [mix.x + x, mix.z + z]; lay('gravel', 1.35, [by(2.3, 0.5), by(-2.3, 0.6), by(0.4, 2.4)], [2.1, 2.1, 0.8]);
+      const bags = [by(-1.4, -0.2), by(1.4, -0.4), by(-1.3, 0.9)].find(([x, z]) => free(x, z, 0.5)); if (bags) { const [x, z] = bags, y = floor(x, z); for (let i = 0; i < 9; i++) near.put('cement', at3(x + ((i % 3) - 1) * 0.02 * i, y + Math.floor(i / 2) * 0.165, z + (i % 2 ? 0.24 : -0.24), Math.PI / 2 + Math.sin(i * 7) * 0.09)); stop(x, z, 0.75, 1, 0.8); }
+      lay('barrow', 0.75, [by(-0.6, 1.5), by(0.9, 1.4), by(-2.4, 0.9), by(2.6, 1.6)].map(([x, z]): [number, number, number] => [x, z, 2.5]), [0.7, 1.3, 0.7]);
+    }
+    lay('lumber', 1.45, inner ? [[-half + 1.5, p.front - 1.75, 0.04], [-half + 1.5, 3.6, 0.04], ...beside(0.1)] : p.levels ? beside(0.1) : [[1.5, -0.4, 0.5]], [2.5, 1.4, 0.85]); lay('bricks', 0.75, inner ? [[-2.6 * k, 3, 0.12], [2.9 * k, 3, 0.12], ...beside(0.2)] : beside(0.2), [1.1, 1.1, 1]);
+    lay('rebar', 1.5, p.levels ? beside(1.35) : [[-1.5, -0.3, -0.35]], [2.9, 1.4, 0.9]); lay('generator', 0.55, [[half - 0.9, 2.5, 0.3], [-half + 0.8, 2.5, 0.3], ...beside(0.4)], [0.8, 0.55, 0.6]); lay('welder', 0.5, [[half - 2.2, 2.35, 0.5], [-half + 2, 2.4, 0.5], [0, -1.6, 0.5]], [0.7, 0.6, 1.5]);
+    lay('rammer', 0.45, [[half - 1.8, p.front - 1.2, 2.2], [half * 0.4, p.front - 1.2, 2.2]], [0.5, 0.55, 1]); lay('toolbox', 0.3, [[half - 3.1, 2.2, -0.4], [-half + 3, 2.3, -0.4], [0.5, 1.4, 0.4]], null);
+    for (const [x, z, yaw] of beside(1.45, 1.4)) if (free(x, z, 0.85)) { near.put('barrier', at3(x, floor(x, z), z, yaw)); stop(x, z, 1.5, 0.45, 1.1, yaw); if (++this.blocks > 3) break; }
+    if (!p.levels) this.posts.push(new Vector3(-1.5, floor(-1.5, 0) + 1, 0), new Vector3(1.4, floor(1.4, 0) + 1, 0), new Vector3(0, floor(0, 0) + 1.3, 0));
+  }
+  private blocks = 0; /** how often the ground around the building was not there yet: some of a very large one never is */ private tries = 0;
+
   /** The drones and what flies off when they weld. */
-  private fly() {
-    const body = new Bits(), lit = new Bits(); body.box(0.46, 0.16, 0.34, 0, 0, 0, WHITE); body.box(0.3, 0.1, 0.24, 0, 0.12, 0, DARK); lit.box(0.3, 0.04, 0.02, 0, 0.02, 0.18, CYAN); lit.box(0.06, 0.06, 0.06, 0, 0.2, 0, AMBER);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) { body.bar([0, 0.04, 0], [a * 0.36, 0.08, b * 0.32], 0.035, DARK); lit.put(new CylinderGeometry(0.17, 0.17, 0.01, 14).translate(a * 0.36, 0.12, b * 0.32), [0.12, 0.3, 0.36]); }
-    body.bar([0, 0, 0.1], [0, -0.12, 0.42], 0.04, STEEL);
-    const one = body.done(), two = lit.done(); for (let i = 0; i < DRONES; i++) { const g = new Group(); g.add(new Mesh(one, this.solid), new Mesh(two, this.bright)); this.drones.push(g); this.group.add(g); }
+  private fly({ pieces }: Kit) {
+    for (let i = 0; i < DRONES; i++) { const g = new Group(), body = new Mesh(pieces.get('drone')!.shape, this.look!.own); body.castShadow = true; g.add(body); for (const a of [-1, 1]) for (const b of [-1, 1]) { const r = new Mesh(pieces.get('rotor')!.shape, this.look!.own); r.position.set(a * 0.36, 0.105, b * 0.3); g.add(r); } this.drones.push(g); this.group.add(g); }
     const dots = (n: number, m: PointsMaterial) => { const p = new Points(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(n * 3), 3)).setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3), 3)), m); p.frustumCulled = false; this.group.add(p); return p; };
     this.sparks = dots(SPARKS, this.spark); this.flash = dots(1, this.arc);
   }
 
   update(dt: number, x: number, z: number) {
-    const { at, group } = this, still = !!uStill.value; group.visible = !this.hidden && Math.hypot(x - at.x, z - at.z) < 620;
-    if (!this.plan) { this.wait -= dt; if (this.wait > 0 || !group.visible) return; this.wait = 0.5; this.plan = survey(this.ground, at); if (!this.plan) return; this.build(this.plan); }
-    this.columns.group.visible = group.visible; if (!group.visible) return;
-    this.columns.update(dt, x, z, () => 0);
-    const t = this.t += dt * (still ? 0.25 : 1), on = (k: number) => 0.12 + 0.88 * Math.max(0, Math.sin((t * 1.1 + k * 0.5) * Math.PI * 2)) ** 0.6;
-    for (const k of [0, 1]) { const v = on(k); this.blink[k].color.setScalar(v); this.rays[k].color.setScalar(v); }
-    if (this.jib && this.hook) {
-      this.jib.rotation.y = 0.4 + Math.sin(t * 0.07) * 1.3; const rope = 10 + 6 * Math.sin(t * 0.11), swing = Math.sin(t * 0.9) * 0.025;
-      this.hook.position.set(0, 0.85, 9.5 + 5.5 * Math.sin(t * 0.083 + 1)); this.hook.rotation.set(swing, 0, swing * 0.6); this.hook.getObjectByName('rope')!.scale.y = rope; this.hook.getObjectByName('load')!.position.y = -rope;
+    const { at, group, lamps } = this, still = !!uStill.value, away = Math.hypot(x - at.x, z - at.z); group.visible = !this.hidden && away < 620; this.small.visible = away < NEAR;
+    if (!this.plan) { this.wait -= dt; if (this.wait > 0 || !group.visible || !this.kit) return; this.wait = 0.5; const plan = survey(this.ground, at), bays = plan && this.bays(plan); if (!plan || !bays) return; this.plan = plan; this.build(plan, this.kit, bays); group.updateMatrixWorld(true); }
+    if (!group.visible) return; this.poles?.see();
+    const t = this.t += dt * (still ? 0.25 : 1), on = (k: number) => 0.08 + 0.92 * Math.max(0, Math.sin((t * 1.1 + k * 0.5) * Math.PI * 2)) ** 0.6;
+    for (const k of [0, 1]) { const v = on(k); lamps.uBlink.value[k] = v; this.rays[k].color.setScalar(v); } this.rays[2].color.setScalar(0.8);
+    if (this.arm && this.cat && this.rope && this.load) {
+      this.arm.rotation.y = 0.4 + Math.sin(t * 0.07) * 1.3; const long = this.masts * 3 - 16 + 6 * Math.sin(t * 0.11), swing = Math.sin(t * 0.9) * 0.025;
+      this.cat.position.z = 10 + 6 * Math.sin(t * 0.083 + 1); this.rope.position.y = this.load.position.y = 0.8; this.rope.scale.y = long; this.load.position.y -= long; this.load.rotation.set(swing, Math.sin(t * 0.13) * 0.5, swing * 0.6);
     }
+    if (this.drum) (this.drum.children[0] as Mesh).rotation.y = t * 1.9;
+    if (this.digger) this.digger.top.rotation.y = this.digger.to + 0.42 * Math.sin(t * 0.33) + 0.12 * Math.sin(t * 0.9);
     // each of them flies to a place, works there for a while and goes on to another
-    let welds = 0; this.drones.forEach((g, i) => {
-      const STAY = 7, turn = t / STAY + i / DRONES, n = Math.floor(turn), f = turn - n, spot = (k: number) => this.posts[(k * 7 + i * 5 + ((k * k) % 3)) % this.posts.length], a = spot(n), b = spot(n + 1), go = Math.max(0, (f - 0.7) / 0.3), e = go * go * (3 - 2 * go), away = 1.15 + 0.9 * Math.sin(e * Math.PI) + (this.plan!.levels ? DEEP : 0);
-      g.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + 0.16 + Math.sin(t * 2.3 + i * 2) * 0.05, a.z + away - 0.6); g.rotation.set(0.16 * Math.sin(e * Math.PI), Math.PI, Math.max(-0.35, Math.min(0.35, (b.x - a.x) * 0.12)) * Math.sin(e * Math.PI));
-      if (!welds && f > 0.12 && f < 0.66 && (t * 0.8 + i) % 1.6 < 1.1) { welds = 1; this.weld.set(a.x, a.y, g.position.z - 0.45); }
+    let welds = false; this.drones.forEach((g, i) => {
+      const STAY = 7, turn = t / STAY + i / DRONES, n = Math.floor(turn), f = turn - n, spot = (k: number) => this.posts[(k * 7 + i * 5 + ((k * k) % 3)) % this.posts.length], a = spot(n), b = spot(n + 1), go = Math.max(0, (f - 0.7) / 0.3), e = go * go * (3 - 2 * go), off = 1.15 + 0.9 * Math.sin(e * Math.PI) + (this.plan!.levels ? DEEP : 0), way = Math.sin(e * Math.PI);
+      g.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + 0.24 + Math.sin(t * 2.3 + i * 2) * 0.05, a.z + off - 0.3); g.rotation.set(-0.16 * way, 0, Math.max(-0.35, Math.min(0.35, (a.x - b.x) * 0.12)) * way + Math.sin(t * 1.7 + i) * 0.03);
+      g.children.forEach((r, k) => { if (k) r.rotation.y = t * 47 * (k % 2 ? 1 : -1) + k; });
+      if (!welds && f > 0.12 && f < 0.66 && (t * 0.8 + i) % 1.6 < 1.1) { welds = true; this.weld.set(a.x, g.position.y - 0.24, g.position.z - 0.54); }
     });
-    const { sparks, flash, weld: w } = this; if (!sparks || !flash) return;
-    const pos = sparks.geometry.attributes.position, col = sparks.geometry.attributes.color; sparks.visible = flash.visible = !!welds && !still; if (!sparks.visible) return;
-    for (let i = 0; i < SPARKS; i++) { const u = (i * 0.61803) % 1, v = (i * 0.75488) % 1, q = (t * (1.1 + u * 0.7) + v) % 1, s = q * 0.9; pos.setXYZ(i, w.x + (u - 0.5) * 3 * s, w.y + (0.4 + v * 1.6) * s - 4.9 * s * s, w.z + (0.3 + ((i * 0.37) % 1) * 1.4) * s); const l = (1 - q) * 2.2; col.setXYZ(i, l * 1.6, l * 0.75, l * 0.2); }
-    pos.needsUpdate = col.needsUpdate = true; const l = 0.75 + 0.25 * Math.sin(t * 9); flash.geometry.attributes.position.setXYZ(0, w.x, w.y, w.z); flash.geometry.attributes.color.setXYZ(0, 0.7 * l, 1.1 * l, 1.8 * l); flash.geometry.attributes.position.needsUpdate = flash.geometry.attributes.color.needsUpdate = true;
+    const { sparks, flash, weld: w } = this, beat = 0.75 + 0.25 * Math.sin(t * 9), v = new Vector3(); welds &&= !still;
+    // the last lamp belongs to whoever is welding
+    this.lit.forEach((l, i) => { lamps.uLampAt.value[i].set(...v.copy(l.at).applyMatrix4(group.matrixWorld).toArray(), l.power); lamps.uLampHue.value[i].setRGB(...l.c); if (l.to) lamps.uLampWay.value[i].set(...v.copy(l.to).transformDirection(group.matrixWorld).toArray(), 0.35); });
+    lamps.uLampAt.value[LAMPS - 1].set(...v.copy(w).add(new Vector3(0, 0, 0.15)).applyMatrix4(group.matrixWorld).toArray(), welds ? 3.2 * beat : 0); lamps.uLampHue.value[LAMPS - 1].copy(new Color(...ARC));
+    if (!sparks || !flash) return;
+    const pos = sparks.geometry.attributes.position, col = sparks.geometry.attributes.color; sparks.visible = flash.visible = welds; if (!welds) return;
+    for (let i = 0; i < SPARKS; i++) { const u = (i * 0.61803) % 1, k = (i * 0.75488) % 1, q = (t * (1.1 + u * 0.7) + k) % 1, s = q * 0.9; pos.setXYZ(i, w.x + (u - 0.5) * 3 * s, w.y + (0.4 + k * 1.6) * s - 4.9 * s * s, w.z + (0.3 + ((i * 0.37) % 1) * 1.4) * s); const l = (1 - q) * 2.2; col.setXYZ(i, l * 1.6, l * 0.75, l * 0.2); }
+    pos.needsUpdate = col.needsUpdate = true; flash.geometry.attributes.position.setXYZ(0, w.x, w.y, w.z); flash.geometry.attributes.color.setXYZ(0, 0.7 * beat, 1.1 * beat, 1.8 * beat); flash.geometry.attributes.position.needsUpdate = flash.geometry.attributes.color.needsUpdate = true;
   }
 
+  /** The shapes and sheets of the kit stay: the next site takes them. Whatever of them lies on the graphics chip is given back. */
   dispose() {
-    this.group.removeFromParent(); this.columns.dispose(); this.group.traverse((o) => { (o as Mesh).geometry?.dispose(); });
-    for (const m of [this.solid, this.bright, this.net, ...this.blink, ...this.rays, this.arc, this.spark, this.board, this.dot, this.print]) m.dispose(); this.walls.length = 0;
+    this.gone = true; this.group.removeFromParent(); this.group.traverse((o) => { (o as Mesh).geometry?.dispose(); (o as InstancedMesh).isInstancedMesh && (o as InstancedMesh).dispose(); });
+    for (const m of [...Object.values(this.look ?? {}), this.net, this.wet, ...this.rays, this.arc, this.spark, this.board, this.dot, this.print]) m?.dispose(); this.walls.length = 0;
   }
 }

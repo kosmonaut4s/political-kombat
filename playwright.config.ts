@@ -18,7 +18,8 @@ export default defineConfig({
     // nobody is asked for a name first; profile.spec.ts tests that
     storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: PLAYER.key, value: PLAYER.value }] }] },
     channel: process.env.PW_CHANNEL, // PW_CHANNEL=chrome takes the installed Chrome instead of Playwright's own browser
-    launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
+    // no gpu compositing: with a graphics card in the machine Chrome now and then waits up to a minute to show a finished picture; on GitHub there is none anyway
+    launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
   },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1024, height: 576 } }, testIgnore: /mobile/ },

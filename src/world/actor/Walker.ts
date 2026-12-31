@@ -135,7 +135,7 @@ export class Walker {
 
     const most = p.lean ? Infinity : Math.max(4, COMES_ROUND.still - COMES_ROUND.less * p.speed) * dt, faces = this.faces = this.faces === null || !p.grounded || p.held ? p.heading : this.faces + clamp(round(p.heading - this.faces), -most, most);
     lift.position.set(0, 0, 0); lift.quaternion.identity(); lift.scale.setScalar(1); lift.matrixWorld.identity();
-    xf.x = p.x; xf.z = p.z; xf.y = p.held ? ALOFT : 0; xf.yaw = round(faces - (v.direction * Math.PI) / 2); xf.visible = visible;
+    xf.x = p.x; xf.z = p.z; xf.y = p.held ? ALOFT : 0; /* the view may still face the other way before its first picture */ xf.yaw = round(faces - (f.facing * Math.PI) / 2); xf.visible = visible;
     // whoever has just got in or out is in the new pose at once
     const fresh = !p.held !== !v.body.hold; if (fresh) { v.body.cut(); const open = !p.held || p.held.post.roof === Infinity; lift.traverse((o) => { if (o instanceof Mesh) o.receiveShadow = open; }); }
     const { held, frame } = p; if (held && frame) this.sit(p, held, frame); v.body.hold = p.held ? this.own : null; lift.position.set(0, 0, 0); lift.quaternion.identity(); lift.scale.setScalar(1);

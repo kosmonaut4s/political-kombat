@@ -1,10 +1,10 @@
+import { arc, edge, glitch, steel } from './recipes/layers';
 import { type Bench, RATE, render, sweep, VOWELS } from './synth';
 import { hz } from './theory';
 
 export type InstrumentId =
-  | 'taiko' | 'tom' | 'boom' | 'kick' | 'snare' | 'march' | 'clap' | 'hat' | 'hatOpen' | 'shaker' | 'rim' | 'gavel' | 'shutter' | 'anvil' | 'crash' | 'swell'
-  | 'strings' | 'strStac' | 'brass' | 'horn' | 'choir' | 'sub' | 'bassSaw' | 'funkBass' | 'clav' | 'epiano' | 'pluck' | 'lead' | 'piano' | 'bell' | 'pizz' | 'marimba'
-  | 'kickTech' | 'acid' | 'reese' | 'stab' | 'pad' | 'blip' | 'siren' | 'clock';
+  | 'kickNeo' | 'kickDeep' | 'snareGate' | 'clapNeo' | 'hatNeo' | 'hatLong' | 'tomNeo' | 'steelHit' | 'pipe' | 'spark' | 'tear' | 'crashNeo' | 'riser' | 'impact' | 'gavel' | 'shutter' | 'clock'
+  | 'subDeep' | 'bassPulse' | 'bassGrowl' | 'padNeon' | 'choirMachine' | 'stabNeo' | 'keysFm' | 'arpGlass' | 'leadWave' | 'leadHard' | 'bellDigital' | 'blip' | 'siren';
 
 interface Instrument {
   seconds: number;
@@ -19,124 +19,60 @@ interface Instrument {
   release?: number;
   /** played back so that it exactly fills the written length */
   stretch?: boolean;
-  /** nothing above 4 kHz worth keeping: rendered at half the sample rate */
+  /** nothing above 9 kHz worth keeping: rendered at half the sample rate */
   dark?: boolean;
   build(b: Bench, f: number): void;
 }
 
-const METALLIC = [2.05, 3.04, 3.7, 5.23, 5.4, 8];
-const cymbal = (b: Bench, dur: number, hp: number, rise = false) => {
-  const shape = rise ? 'rise' : 'perc';
-  b.noise({ dur, gain: 0.6, hp, shape, pan: -0.4 });
-  b.noise({ dur, gain: 0.6, hp: hp * 1.25, shape, pan: 0.4 });
-  for (const [i, r] of METALLIC.entries()) b.tone({ type: 'square', f: 540 * r, dur: dur * 0.8, gain: 0.06, hp: hp * 0.9, shape, pan: i % 2 ? 0.5 : -0.5 });
+/** Cymbals of a machine: square waves that do not fit together, and the hiss between them. */
+const sizzle = (b: Bench, dur: number, hp: number, shape: 'perc' | 'rise' = 'perc') => {
+  for (const pan of [-0.45, 0.45]) b.noise({ dur, gain: 0.55, bp: hp * (pan > 0 ? 1.3 : 1.1), q: 0.7, shape, pan });
+  for (const [i, r] of [1, 1.34, 1.79, 2.41, 3.17].entries()) b.tone({ type: 'square', f: 1187 * r, dur: dur * 0.75, gain: 0.07, hp: hp * 0.85, shape, pan: i % 2 ? 0.5 : -0.5 });
 };
 
+/** Thirty instruments, all of them out of the synthesiser. No orchestra: what used to be brass and strings is current now. */
 export const INSTRUMENTS: Record<InstrumentId, Instrument> = {
-  // ------------------------------------------------ percussion
-  taiko: {
-    seconds: 1.5, variants: 3, peak: 0.95, build(b) {
-      const k = b.rng.range(0.96, 1.05);
-      b.tone({ f: [[0, 142 * k], [0.045, 84 * k], [0.5, 62 * k]], dur: 1.05, gain: 0.9, drive: 1.7, wet: 0.1 });
-      b.tone({ f: sweep(225 * k, 134 * k, 0.05), dur: 0.42, gain: 0.4, wet: 0.14 });
-      b.noise({ dur: 0.24, gain: 0.55, bp: sweep(420 * k, 210 * k, 0.12), q: 0.8, wet: 0.2 });
-      b.noise({ dur: 0.05, gain: 0.5, bp: 1700 * k, q: 0.9, wet: 0.14 });
-    },
-  },
-  tom: {
-    seconds: 0.9, variants: 3, peak: 0.9, build(b) {
-      const k = b.rng.range(0.95, 1.06);
-      b.tone({ f: [[0, 240 * k], [0.04, 156 * k], [0.4, 122 * k]], dur: 0.55, gain: 0.95, drive: 1.4, wet: 0.12 });
-      b.noise({ dur: 0.13, gain: 0.45, bp: sweep(1100 * k, 480 * k, 0.05), q: 0.8, wet: 0.14 });
-    },
-  },
-  boom: { seconds: 2.8, peak: 0.95, build(b) { b.tone({ f: [[0, 86], [0.25, 45], [2, 32]], dur: 2.5, gain: 1, drive: 1.7 }); b.noise({ dur: 0.9, gain: 0.35, lp: sweep(420, 110, 0.6) }); b.noise({ dur: 0.07, gain: 0.3, bp: 1100, q: 0.7 }); } },
-  kick: { seconds: 0.5, peak: 0.95, build(b) { b.tone({ f: [[0, 185], [0.035, 72], [0.25, 48]], dur: 0.36, gain: 1, drive: 2 }); b.tone({ type: 'triangle', f: sweep(420, 130, 0.03), dur: 0.07, gain: 0.4 }); b.noise({ dur: 0.02, gain: 0.35, bp: 3000, q: 0.9 }); } },
-  snare: { seconds: 0.45, variants: 2, peak: 0.85, build(b) { b.noise({ dur: 0.26, gain: 0.8, bp: 2300, q: 0.6, wet: 0.1 }); b.noise({ dur: 0.16, gain: 0.35, hp: 5200 }); b.tone({ type: 'triangle', f: sweep(262, 184, 0.04), dur: 0.16, gain: 0.65 }); } },
-  march: { seconds: 0.35, variants: 4, peak: 0.8, build(b) { b.noise({ dur: 0.15, gain: 0.85, bp: b.rng.range(2400, 3000), q: 0.7, wet: 0.14 }); b.tone({ type: 'triangle', f: sweep(330, 235, 0.03), dur: 0.09, gain: 0.5 }); } },
-  clap: { seconds: 0.5, stereo: true, peak: 0.8, build(b) { for (const [at, g, p] of [[0, 0.7, -0.4], [0.011, 0.8, 0.4], [0.023, 1, 0]] as const) b.noise({ at, dur: 0.035, gain: g, bp: 1350, q: 1.2, pan: p }); b.noise({ at: 0.025, dur: 0.28, gain: 0.6, bp: 1600, q: 0.9, wet: 0.2 }); } },
-  hat: { seconds: 0.12, variants: 3, peak: 0.6, build(b) { cymbal(b, 0.07, 7600); } },
-  hatOpen: { seconds: 0.45, peak: 0.6, build(b) { cymbal(b, 0.36, 7000); } },
-  shaker: { seconds: 0.14, variants: 3, peak: 0.6, build(b) { b.noise({ dur: 0.09, gain: 1, shape: 'swell', attack: 0.025, bp: b.rng.range(5200, 6600), q: 1.1 }); } },
-  rim: { seconds: 0.12, variants: 2, peak: 0.7, build(b) { b.tone({ type: 'triangle', f: 1720, dur: 0.04, gain: 0.8 }); b.tone({ f: 860, dur: 0.06, gain: 0.5 }); b.noise({ dur: 0.02, gain: 0.4, bp: 3600, q: 1.2 }); } },
-  gavel: { seconds: 0.5, variants: 2, peak: 0.9, build(b) { b.tone({ f: sweep(620, 470, 0.02), dur: 0.12, gain: 1, wet: 0.18 }); b.tone({ f: sweep(250, 190, 0.03), dur: 0.16, gain: 0.7, wet: 0.14 }); b.noise({ dur: 0.04, gain: 0.7, bp: 2300, q: 1, wet: 0.2 }); } },
-  shutter: { seconds: 0.2, variants: 4, peak: 0.7, build(b) { const k = b.rng.range(0.85, 1.2); b.noise({ dur: 0.03, gain: 0.9, bp: 3200 * k, q: 1.6 }); b.noise({ at: 0.042, dur: 0.045, gain: 0.75, bp: 2000 * k, q: 1.5 }); b.noise({ at: 0.084, dur: 0.02, gain: 0.4, bp: 4400 * k, q: 2 }); } },
-  anvil: { seconds: 1, variants: 2, stereo: true, peak: 0.7, build(b) { b.metal({ f: 910, ratios: [1, 1.49, 2.31, 2.9, 4.1], dur: 0.8, gain: 0.6, wet: 0.14 }); b.noise({ dur: 0.02, gain: 0.45, hp: 2600 }); } },
-  crash: { seconds: 2.4, stereo: true, peak: 0.75, build(b) { cymbal(b, 2.2, 3600); b.noise({ dur: 0.4, gain: 0.45, bp: 2400, q: 0.7 }); } },
-  swell: { seconds: 2, stereo: true, peak: 0.8, stretch: true, build(b) { cymbal(b, 1.95, 2900, true); b.noise({ colour: 'pink', dur: 1.95, gain: 0.25, shape: 'rise', bp: sweep(400, 2400, 1.9), q: 0.9 }); } },
+  // ------------------------------------------------ the machine that beats time
+  kickNeo: { seconds: 0.5, peak: 0.97, build(b) { b.tone({ f: [[0, 310], [0.014, 128], [0.07, 58], [0.32, 44]], dur: 0.4, gain: 1.1, attack: 0.0008, drive: 3.6 }); b.tone({ type: 'triangle', f: sweep(900, 210, 0.018), dur: 0.05, gain: 0.5, drive: 2 }); b.noise({ dur: 0.01, gain: 0.5, bp: 3400, q: 0.8, attack: 0.0003 }); } },
+  kickDeep: { seconds: 1.6, peak: 0.95, build(b) { b.tone({ f: [[0, 175], [0.03, 74], [0.35, 41], [1.3, 34]], dur: 1.35, gain: 1.1, attack: 0.001, drive: 2.6 }); b.noise({ dur: 0.05, gain: 0.35, bp: 1100, q: 0.8, wet: 0.3 }); } },
+  snareGate: { seconds: 0.42, variants: 2, stereo: true, peak: 0.85, build(b) { b.tone({ type: 'triangle', f: sweep(310, 178, 0.035), dur: 0.15, gain: 0.8, drive: 1.6 }); for (const pan of [-0.4, 0.4]) b.noise({ dur: 0.23, gain: 0.7, shape: 'hold', attack: 0.0008, release: 0.05, bp: sweep(3400, 1700, 0.2), q: 0.5, drive: 1.6, pan }); b.noise({ dur: 0.02, gain: 0.6, hp: 4200, attack: 0.0003 }); } },
+  clapNeo: { seconds: 0.45, stereo: true, peak: 0.8, build(b) { for (const [at, pan] of [[0, -0.5], [0.009, 0.5], [0.019, -0.2], [0.03, 0.2]] as const) b.noise({ at, dur: 0.026, gain: 0.8, bp: 1750, q: 1.4, attack: 0.0004, drive: 1.6, pan }); b.noise({ at: 0.032, dur: 0.22, gain: 0.55, bp: 2100, q: 0.9, wet: 0.24 }); } },
+  hatNeo: { seconds: 0.1, variants: 3, peak: 0.55, build(b) { sizzle(b, 0.05 * b.rng.range(0.85, 1.2), 7200); } },
+  hatLong: { seconds: 0.36, peak: 0.55, build(b) { sizzle(b, 0.28, 6400); } },
+  tomNeo: { seconds: 0.7, variants: 3, peak: 0.9, build(b) { const k = b.rng.pick([1, 0.84, 1.19]); b.tone({ f: [[0, 420 * k], [0.05, 165 * k], [0.45, 88 * k]], dur: 0.5, gain: 1, attack: 0.001, drive: 2.2, wet: 0.14 }); b.noise({ dur: 0.05, gain: 0.45, bp: 1500 * k, q: 1, attack: 0.0004 }); } },
+  steelHit: { seconds: 0.7, variants: 3, stereo: true, peak: 0.78, build(b) { steel(b, { f: 290 * b.rng.range(0.94, 1.08), dur: 0.5, gain: 1, wet: 0.24 }); b.noise({ dur: 0.05, gain: 0.8, bp: 1500, q: 0.9, attack: 0.0004, drive: 3 }); } },
+  pipe: { seconds: 0.5, variants: 3, peak: 0.7, build(b) { const k = b.rng.range(0.93, 1.1); for (const [r, d] of [[1, 0.3], [2.41, 0.16], [4.32, 0.08]] as const) b.tone({ f: 415 * k * r, dur: d, gain: 0.7 / r, attack: 0.0006, wet: 0.2 }); b.noise({ dur: 0.014, gain: 0.6, bp: 3100 * k, q: 1.2, attack: 0.0003 }); } },
+  spark: { seconds: 0.24, variants: 3, stereo: true, peak: 0.55, build(b) { arc(b, { dur: 0.17, gain: 1, f: 100, wet: 0.14 }); } },
+  tear: { seconds: 0.3, variants: 4, stereo: true, peak: 0.55, build(b) { glitch(b, { dur: 0.22, slices: b.rng.pick([4, 6, 8]), f: 523.25, gain: 0.9, wet: 0.1 }); } },
+  crashNeo: { seconds: 2, stereo: true, peak: 0.7, build(b) { sizzle(b, 1.8, 4200); edge(b, { f: 2400, gain: 0.6, dur: 0.2 }); b.noise({ dur: 0.5, gain: 0.5, bp: sweep(3200, 900, 0.4), q: 0.7, drive: 1.6 }); } },
+  riser: { seconds: 2, stereo: true, peak: 0.7, stretch: true, build(b) { sizzle(b, 1.95, 3400, 'rise'); b.ensemble(3, 25, { type: 'sawtooth', f: sweep(110, 880, 1.9), dur: 1.95, gain: 0.4, shape: 'rise', lp: sweep(500, 6500, 1.9), q: 6 }); } },
+  impact: { seconds: 2.2, stereo: true, dark: true, peak: 0.95, build(b) { b.tone({ f: [[0, 130], [0.12, 52], [1.8, 30]], dur: 1.9, gain: 1, attack: 0.001, drive: 3 }); b.noise({ dur: 1, gain: 0.5, lp: sweep(3600, 130, 0.7), drive: 2, wet: 0.35 }); steel(b, { f: 87, dur: 1.2, gain: 0.35, wet: 0.35, bend: 1.3 }); } },
+  gavel: { seconds: 0.4, variants: 2, peak: 0.88, build(b) { const k = b.rng.range(0.96, 1.05); b.tone({ f: sweep(690 * k, 430 * k, 0.016), dur: 0.1, gain: 1, attack: 0.0005, drive: 1.6, wet: 0.2 }); b.tone({ f: sweep(235 * k, 160 * k, 0.03), dur: 0.15, gain: 0.7, attack: 0.0006 }); b.noise({ dur: 0.025, gain: 0.7, bp: 1900 * k, q: 1.1, attack: 0.0003, wet: 0.24 }); } },
+  shutter: { seconds: 0.14, variants: 4, peak: 0.6, build(b) { const k = b.rng.range(0.88, 1.16); for (const [at, f, g] of [[0, 3500, 1], [0.05, 2500, 0.75]] as const) { b.noise({ at, dur: 0.012, gain: g, bp: f * k, q: 1.7, attack: 0.0003 }); b.tone({ type: 'triangle', at, f: 720 * k, dur: 0.02, gain: 0.35 * g }); } } },
+  clock: { seconds: 0.2, variants: 2, peak: 0.6, build(b) { b.tone({ f: 1661, dur: 0.06, gain: 0.7, attack: 0.0004, fm: [2.76, 1.3, 0.02], wet: 0.2 }); b.noise({ dur: 0.01, gain: 0.7, bp: 3600, q: 1.6, attack: 0.0003, wet: 0.2 }); } },
 
-  // ------------------------------------------------ orchestra
-  strings: { dark: true, seconds: 4.2, stereo: true, pitched: true, rms: 0.13, release: 0.55, build(b, f) { b.ensemble(6, 13, { type: 'sawtooth', f, dur: 4.1, gain: 1, attack: 0.28, shape: 'hold', release: 0.4, lp: Math.min(f * 7, 2600), hp: f * 0.7, vib: [5.1, 7, 0.4] }); } },
-  strStac: {
-    seconds: 0.45, stereo: true, pitched: true, peak: 0.8, build(b, f) {
-      b.ensemble(3, 9, { type: 'sawtooth', f, dur: 0.4, gain: 1, attack: 0.006, lp: [[0, f * 3], [0.018, Math.min(f * 14, 8000)], [0.28, f * 2.8]], q: 2 });
-      b.noise({ dur: 0.05, gain: 0.12, bp: 2600, q: 1 });
-    },
-  },
-  brass: {
-    seconds: 2.7, stereo: true, pitched: true, rms: 0.17, release: 0.14, build(b, f) {
-      const top = Math.min(f * 14, 5600);
-      b.ensemble(4, 7, { type: 'sawtooth', f: [[0, f * 0.985], [0.05, f]], dur: 2.6, gain: 0.8, attack: 0.022, shape: 'hold', release: 0.2, lp: [[0, f * 1.6], [0.07, top], [0.4, Math.max(f * 2.5, top * 0.55)], [2.5, Math.max(f * 2, top * 0.4)]], q: 2, drive: 1.3, vib: [5, 5, 0.6] });
-    },
-  },
-  horn: {
-    dark: true, seconds: 3.6, stereo: true, pitched: true, rms: 0.16, release: 0.28, build(b, f) {
-      b.ensemble(3, 5, { type: 'sawtooth', f: [[0, f * 0.99], [0.07, f]], dur: 3.5, gain: 0.8, attack: 0.05, shape: 'hold', release: 0.3, lp: [[0, f * 1.3], [0.13, Math.min(f * 5.5, 2300)], [0.8, Math.min(f * 3.6, 1700)]], q: 1, vib: [5, 9, 0.6] });
-      b.tone({ type: 'triangle', f, dur: 3.5, gain: 0.5, attack: 0.05, shape: 'hold', release: 0.3 });
-    },
-  },
-  choir: {
-    dark: true, seconds: 4.2, stereo: true, pitched: true, rms: 0.12, release: 0.7, build(b, f) {
-      const o = { f, dur: 4.1, attack: 0.38, shape: 'hold', release: 0.5, vib: [5.4, 20, 0.3] } as const;
-      b.ensemble(5, 16, { ...o, gain: 1, from: VOWELS.a, focus: 0.85 }, (v) => b.vocal(v));
-      b.ensemble(2, 8, { ...o, type: 'triangle', gain: 0.3 });
-    },
-  },
-  piano: {
-    seconds: 4, stereo: true, pitched: true, peak: 0.8, build(b, f) {
-      const amp = [1, 0.62, 0.4, 0.3, 0.2, 0.15, 0.1, 0.07, 0.05, 0.035], base = 5.2 * (261 / f) ** 0.3;
-      for (const [i, a] of amp.entries()) {
-        const n = i + 1, p = f * n * Math.sqrt(1 + 0.00035 * n * n);
-        if (p > 9000) break;
-        for (const s of [-1, 1]) b.tone({ f: p, detune: s * 0.9, dur: Math.min(3.9, base / (1 + 0.32 * i)), gain: a * 0.5, attack: 0.0015, pan: s * 0.35 });
-      }
-      b.noise({ dur: 0.05, gain: 0.07, lp: 2200 });
-    },
-  },
-  bell: { seconds: 2.4, stereo: true, pitched: true, peak: 0.7, build(b, f) { for (const [r, d, g] of [[1, 2.3, 1], [2.76, 1.2, 0.34], [5.4, 0.5, 0.16]] as const) b.tone({ f: f * r, dur: d, gain: g, pan: r > 2 ? 0.3 : -0.1 }); } },
-  pizz: { seconds: 0.45, pitched: true, peak: 0.85, build(b, f) { b.tone({ type: 'triangle', f, dur: 0.4, gain: 0.9 }); b.tone({ type: 'sawtooth', f, dur: 0.28, gain: 0.55, lp: [[0, Math.min(f * 10, 6500)], [0.07, f * 2.6]], q: 2 }); b.noise({ dur: 0.02, gain: 0.2, lp: 1800 }); } },
-  marimba: { seconds: 0.6, pitched: true, peak: 0.85, build(b, f) { b.tone({ f, dur: 0.55, gain: 1 }); b.tone({ f: f * 3.93, dur: 0.16, gain: 0.32 }); b.tone({ f: f * 9.2, dur: 0.05, gain: 0.12 }); b.noise({ dur: 0.02, gain: 0.15, bp: 1800, q: 1 }); } },
+  // ------------------------------------------------ the floor
+  subDeep: { dark: true, seconds: 3, pitched: true, rms: 0.24, release: 0.07, build(b, f) { b.tone({ f, dur: 2.9, gain: 1, attack: 0.006, shape: 'hold', release: 0.1, drive: 1.9 }); b.tone({ type: 'triangle', f: f * 2, dur: 2.9, gain: 0.16, attack: 0.006, shape: 'hold', release: 0.1 }); } },
+  bassPulse: { seconds: 0.5, pitched: true, peak: 0.88, release: 0.035, build(b, f) { for (const cents of [-7, 7]) b.tone({ type: 'sawtooth', f, detune: cents, dur: 0.46, gain: 0.5, attack: 0.0015, lp: [[0, Math.min(f * 34, 5600)], [0.05, f * 11], [0.36, f * 3]], q: 9, drive: 2.6 }); b.tone({ f, dur: 0.44, gain: 0.4, attack: 0.002, drive: 1.6 }); } },
+  bassGrowl: { dark: true, seconds: 2.4, pitched: true, rms: 0.2, release: 0.06, build(b, f) { b.ensemble(3, 21, { type: 'sawtooth', f, dur: 2.3, gain: 0.9, attack: 0.006, shape: 'hold', release: 0.08, lp: [[0, 380], [0.14, 1700], [0.6, 700], [1.3, 1500], [2.3, 420]], q: 6, drive: 3.2 }); b.tone({ f: f / 2 < 30 ? f : f / 2, dur: 2.3, gain: 0.38, attack: 0.006, shape: 'hold', release: 0.08 }); } },
 
-  // ------------------------------------------------ electronics
-  sub: { dark: true, seconds: 3.8, pitched: true, rms: 0.24, release: 0.08, build(b, f) { b.tone({ f, dur: 3.7, gain: 0.9, attack: 0.008, shape: 'hold', release: 0.1, drive: 1.3 }); b.tone({ f: f * 2, dur: 3.7, gain: 0.2, attack: 0.008, shape: 'hold', release: 0.1 }); } },
-  bassSaw: { seconds: 0.8, pitched: true, peak: 0.9, release: 0.05, build(b, f) { b.tone({ type: 'sawtooth', f, dur: 0.75, gain: 0.7, attack: 0.003, lp: [[0, 3200], [0.09, 900], [0.5, 320]], q: 8, drive: 1.6 }); b.tone({ f, dur: 0.75, gain: 0.5, attack: 0.003 }); } },
-  funkBass: {
-    seconds: 0.9, pitched: true, peak: 0.9, release: 0.04, build(b, f) {
-      b.tone({ type: 'sawtooth', f, dur: 0.85, gain: 0.6, attack: 0.002, lp: [[0, 4200], [0.05, 1500], [0.35, 480]], q: 9, drive: 1.6 });
-      b.tone({ type: 'square', f, dur: 0.6, gain: 0.2, attack: 0.002, lp: 1200 });
-      b.tone({ f, dur: 0.85, gain: 0.5, attack: 0.002 });
-      b.noise({ dur: 0.016, gain: 0.25, bp: 2800, q: 1 });
-    },
-  },
-  clav: { seconds: 0.4, stereo: true, pitched: true, peak: 0.75, release: 0.03, build(b, f) { b.tone({ type: 'square', f, dur: 0.38, gain: 0.8, hp: 260, lp: [[0, 6000], [0.05, 3000], [0.3, 1100]], q: 6, pan: -0.2 }); b.tone({ type: 'sawtooth', f, detune: 6, dur: 0.28, gain: 0.35, hp: 700, pan: 0.3 }); } },
-  epiano: { seconds: 2.6, stereo: true, pitched: true, peak: 0.75, release: 0.18, build(b, f) { b.tone({ f, dur: 2.5, gain: 0.9, fm: [1, 1.1, 0.9], pan: -0.15 }); b.tone({ f, detune: 5, dur: 2, gain: 0.4, pan: 0.3 }); b.tone({ f, dur: 0.6, gain: 0.28, fm: [14, 0.22, 0.09], pan: 0.1 }); } },
-  pluck: { seconds: 0.6, stereo: true, pitched: true, peak: 0.75, build(b, f) { b.ensemble(3, 10, { type: 'sawtooth', f, dur: 0.55, gain: 1, attack: 0.002, lp: [[0, 7000], [0.06, 2500], [0.35, 700]], q: 5 }); } },
-  lead: { seconds: 2.2, stereo: true, pitched: true, rms: 0.15, release: 0.1, build(b, f) { b.ensemble(3, 8, { type: 'sawtooth', f, dur: 2.1, gain: 0.8, attack: 0.012, shape: 'hold', release: 0.1, lp: [[0, 1500], [0.05, 4200], [0.6, 2800]], q: 4, vib: [5.6, 15, 0.25] }); b.tone({ type: 'square', f, dur: 2.1, gain: 0.25, attack: 0.012, shape: 'hold', release: 0.1, lp: 2200, vib: [5.6, 15, 0.25] }); } },
-
-  // ------------------------------------------------ the club under the parliament
-  kickTech: { seconds: 0.6, peak: 0.98, build(b) { b.tone({ f: [[0, 260], [0.018, 105], [0.09, 55], [0.4, 43]], dur: 0.5, gain: 1.1, drive: 3.2 }); b.noise({ dur: 0.012, gain: 0.5, hp: 2400, attack: 0.0003 }); b.noise({ dur: 0.06, gain: 0.35, bp: 900, q: 0.8, drive: 2 }); } },
-  acid: { seconds: 0.5, pitched: true, peak: 0.85, release: 0.04, build(b, f) { b.tone({ type: 'sawtooth', f, dur: 0.46, gain: 0.8, attack: 0.002, lp: [[0, Math.min(f * 26, 5200)], [0.07, f * 9], [0.4, f * 2.6]], q: 15, drive: 2.4 }); b.tone({ f, dur: 0.4, gain: 0.35, attack: 0.002 }); } },
-  reese: { dark: true, seconds: 3.8, stereo: true, pitched: true, rms: 0.2, release: 0.09, build(b, f) { b.ensemble(3, 17, { type: 'sawtooth', f, dur: 3.7, gain: 0.9, attack: 0.012, shape: 'hold', release: 0.1, lp: [[0, 500], [0.25, 1100], [3.6, 420]], q: 3, drive: 1.8 }); b.tone({ f, dur: 3.7, gain: 0.7, attack: 0.012, shape: 'hold', release: 0.1 }); } },
-  stab: { seconds: 0.7, stereo: true, pitched: true, peak: 0.75, release: 0.16, build(b, f) { b.ensemble(4, 14, { type: 'sawtooth', f, dur: 0.62, gain: 1, attack: 0.003, lp: [[0, 6500], [0.09, 2400], [0.5, 500]], q: 6, drive: 1.5 }); b.tone({ type: 'square', f: f / 2, dur: 0.4, gain: 0.25, attack: 0.003, lp: 1400 }); } },
-  pad: { dark: true, seconds: 4.2, stereo: true, pitched: true, rms: 0.11, release: 0.9, build(b, f) { b.ensemble(5, 11, { type: 'sawtooth', f, dur: 4.1, gain: 0.8, attack: 0.7, shape: 'hold', release: 0.6, lp: [[0, f * 1.6], [1.6, Math.min(f * 5, 1900)], [4, f * 2.2]], q: 1, vib: [0.7, 6, 0.4] }); b.tone({ type: 'triangle', f, dur: 4.1, gain: 0.45, attack: 0.5, shape: 'hold', release: 0.6 }); } },
-  blip: { seconds: 0.7, stereo: true, pitched: true, peak: 0.6, release: 0.03, build(b, f) { b.tone({ f, dur: 0.66, gain: 0.8, attack: 0.004, shape: 'hold', release: 0.03, fm: [2, 0.5, 0.2] }); b.tone({ f: f * 2, dur: 0.66, gain: 0.12, attack: 0.004, shape: 'hold', release: 0.03, pan: 0.3 }); } },
-  // far away behind the houses, more a howl of the wind than an alarm
-  siren: { dark: true, seconds: 4.2, stereo: true, pitched: true, rms: 0.1, release: 0.6, build(b, f) { b.ensemble(3, 9, { type: 'triangle', f: [[0, f * 0.75], [1.5, f], [2.6, f], [4.1, f * 0.75]], dur: 4.1, gain: 0.8, attack: 0.8, shape: 'hold', release: 0.8, lp: 1500, wet: 0.4 }); } },
-  clock: { seconds: 0.3, variants: 2, peak: 0.7, build(b) { b.tone({ f: 2093, dur: 0.05, gain: 0.7, fm: [1.41, 1.2, 0.02] }); b.tone({ type: 'triangle', f: 523, dur: 0.07, gain: 0.5, wet: 0.2 }); b.noise({ dur: 0.012, gain: 0.7, bp: 4200, q: 1.2, wet: 0.15 }); } },
+  // ------------------------------------------------ the light
+  padNeon: { dark: true, seconds: 3.7, stereo: true, pitched: true, rms: 0.11, release: 0.8, build(b, f) { b.ensemble(4, 15, { type: 'sawtooth', f, dur: 3.6, gain: 0.8, attack: 0.45, shape: 'hold', release: 0.6, lp: [[0, f * 1.5], [1.5, Math.min(f * 7, 3200)], [3.6, f * 2]], q: 2.5 }); b.tone({ f: f * 2, dur: 3.6, gain: 0.12, attack: 1, shape: 'hold', release: 0.6, vib: [0.31, 6] }); } },
+  // a hall full of processors that have learnt to breathe
+  choirMachine: { dark: true, seconds: 3.7, pitched: true, rms: 0.11, release: 0.7, build(b, f) { for (const cents of [-9, 8]) b.vocal({ type: 'sawtooth', f, detune: cents, dur: 3.6, gain: 0.8, attack: 0.3, shape: 'hold', release: 0.5, from: VOWELS.o, into: VOWELS.a, am: [5.4, 0.12] }); } },
+  stabNeo: { seconds: 0.55, stereo: true, pitched: true, peak: 0.74, release: 0.12, build(b, f) { b.ensemble(4, 19, { type: 'sawtooth', f, dur: 0.5, gain: 1, attack: 0.002, lp: [[0, 7800], [0.07, 2600], [0.42, 420]], q: 5, drive: 2 }); b.noise({ dur: 0.02, gain: 0.2, bp: 3000, q: 1 }); } },
+  keysFm: { seconds: 1.8, pitched: true, peak: 0.74, release: 0.16, build(b, f) { b.tone({ f, dur: 1.7, gain: 0.9, attack: 0.003, fm: [1, 1.5, 0.5] }); b.tone({ f: f * 1.003, dur: 1.4, gain: 0.35, attack: 0.003, fm: [7, 0.5, 0.06] }); } },
+  arpGlass: { seconds: 0.5, stereo: true, pitched: true, peak: 0.72, build(b, f) { for (const pan of [-0.4, 0.4]) b.tone({ type: 'sawtooth', f, detune: pan * 22, dur: 0.4, gain: 0.45, attack: 0.0015, lp: [[0, Math.min(f * 12, 8000)], [0.07, f * 4], [0.36, f * 1.6]], q: 6, pan }); b.tone({ f: f * 2, dur: 0.22, gain: 0.3, attack: 0.001, fm: [3.53, 0.8, 0.05] }); } },
+  leadWave: { seconds: 1.9, pitched: true, rms: 0.15, release: 0.12, build(b, f) { b.ensemble(3, 13, { type: 'sawtooth', f: [[0, f * 0.97], [0.05, f]], dur: 1.8, gain: 0.8, attack: 0.02, shape: 'hold', release: 0.12, lp: [[0, 1200], [0.12, 4600], [0.9, 2600]], q: 3, vib: [5.2, 13, 0.35] }); } },
+  leadHard: { seconds: 1.3, pitched: true, rms: 0.15, release: 0.06, build(b, f) { b.ensemble(3, 9, { type: 'square', f: [[0, f * 1.06], [0.025, f]], dur: 1.2, gain: 0.7, attack: 0.003, shape: 'hold', release: 0.07, lp: [[0, 6800], [0.1, 3400], [0.8, 2200]], q: 6, drive: 3.4, vib: [6.1, 11, 0.3] }); b.tone({ type: 'sawtooth', f: f / 2, dur: 1.2, gain: 0.4, attack: 0.003, shape: 'hold', release: 0.07, lp: 1800, drive: 2.4 }); } },
+  bellDigital: { seconds: 1.8, pitched: true, peak: 0.66, build(b, f) { b.tone({ f, dur: 1.7, gain: 0.9, attack: 0.001, fm: [2.76, 1.4, 0.5] }); b.tone({ f: f * 2.001, dur: 0.9, gain: 0.3, attack: 0.001, fm: [1.41, 0.6, 0.2] }); } },
+  blip: { seconds: 0.5, pitched: true, peak: 0.55, release: 0.02, build(b, f) { b.tone({ f, dur: 0.46, gain: 0.9, attack: 0.003, shape: 'hold', release: 0.02, fm: [2, 0.35, 1] }); } },
+  // far away behind the houses, more a howl of the grid than an alarm
+  siren: { dark: true, seconds: 3.8, pitched: true, rms: 0.1, release: 0.6, build(b, f) { b.ensemble(3, 12, { type: 'triangle', f: [[0, f * 0.7], [1.6, f], [2.3, f], [3.7, f * 0.7]], dur: 3.7, gain: 0.8, attack: 0.7, shape: 'hold', release: 0.7, lp: 1500, drive: 1.6 }); } },
 };
 
-const GRID = 3;
-/** Notes are rendered every three semitones and shifted by at most one, which is inaudible for these timbres. */
+const GRID = 4;
+/** Notes are rendered every four semitones and shifted by at most two, which these timbres bear without a change of colour. */
 export const zoneOf = (id: InstrumentId, note: number): number => (INSTRUMENTS[id].pitched ? Math.round(note / GRID) * GRID : 0);
 export const variantsOf = (id: InstrumentId): number => INSTRUMENTS[id].variants ?? 1;
 export const instrumentKey = (id: InstrumentId, zone: number, variant: number): string => `${id}:${zone}:${variant}`;

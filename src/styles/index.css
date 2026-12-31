@@ -246,11 +246,14 @@ button, input, select { font: inherit; color: inherit; }
 @keyframes stamp { 0% { opacity: 0; transform: scale(2.3); filter: blur(6px); } 55% { opacity: 1; transform: scale(0.95); filter: none; } 100% { transform: scale(1); } }
 @keyframes stamp-out { to { opacity: 0; transform: scale(1.12); } }
 @keyframes blink { 50% { opacity: 0.35; } }
+/* the eyes of the robot in the dialog: they blink like those in the street */
+@keyframes robot-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+.robot-eye { animation: robot-blink 4.4s infinite; }
 .rise { animation: rise 0.35s ease-out backwards; }
 .slide { animation: slide 0.35s ease-out backwards; animation-delay: calc(var(--i, 0) * 38ms); }
 .drift { animation: drift 38s ease-in-out infinite alternate; }
 .blink { animation: blink 1.5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .drift, .blink, .bosses, .card *, .card::before, .menu .menu-row-sel::after { animation: none !important; } .menu .menu-row .name { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .drift, .blink, .robot-eye, .bosses, .card *, .card::before, .menu .menu-row-sel::after { animation: none !important; } .menu .menu-row .name { transition: none; } }
 .calm .drift, .calm .blink, .calm .bosses, .calm .card *, .calm .card::before { animation: none !important; }
 
 /* ---------------------------------------------------------------- selection */

@@ -37,7 +37,7 @@ test('Berlin in English: every sign finds its place, and nothing of the city is 
   });
   const errors = await open(page, { general: { language: 'en' } }, { path: '#/berlin', shows: 'world' }), said = () => page.evaluate(() => [...(window as unknown as { __said: Set<string> }).__said]); await worldLive(page);
   // one from the stalls and one from the walls of lamps; the shops are written letter by letter, and would report an error if they had no room
-  for (const text of ['BACK SOON', 'WE DO NOTHING.']) await expect.poll(said, { timeout: 30_000 * SLOW }).toContain(text);
+  for (const text of ['UNDER REVIEW.', 'WE DO NOTHING.']) await expect.poll(said, { timeout: 30_000 * SLOW }).toContain(text);
   expect((await said()).filter((t) => t.length > 1 && t !== 'DÖNER' && /[äöüÄÖÜß]|\b(der|die|das|nicht|bitte)\b/i.test(t))).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -4,6 +4,7 @@ import { Backdrop } from '@/components/ui/Backdrop';
 import { Screen } from '@/components/ui/Screen';
 import { ARENAS, getArena } from '@/game/arenas';
 import type { ArenaId } from '@/game/arenas/types';
+import { audio } from '@/game/audio/AudioManager';
 import { getCharacter, hudName, ROSTER } from '@/game/characters/roster';
 import { useMusic } from '@/hooks/useMusic';
 import { useT } from '@/hooks/useT';
@@ -31,6 +32,10 @@ export function OnlineScreen() {
     if (online.starts !== starts.current) { starts.current = online.starts; void go('/live'); }
   }, [online.starts, go]);
 
+  const here = !!online.players[1 - online.side];
+  useEffect(() => { if (online.status === 'error' || online.status === 'peer-left') audio.play('uiError'); }, [online.status]);
+  useEffect(() => { if (here) audio.play('uiLock'); }, [here]);
+
   const back = useCallback(() => { useOnline.getState().leave(); void go('/menue'); }, [go]);
   const me = online.players[online.side], peer = online.players[1 - online.side];
   const link = `${location.origin}${location.pathname}#/online?room=${online.code}`;
@@ -52,11 +57,11 @@ export function OnlineScreen() {
             <div className="grid grid-cols-1 gap-4">
               <p className="leading-relaxed text-paper/85">{t('Erstelle einen privaten Raum und schicke den Code an eine Person. Ihr wählt beide eure Figur, dann beginnt die Debatte auf beiden Geräten gleichzeitig.')}</p>
               <p><span className="label text-mute">{t('Dein Name')}: </span><b>{online.name}</b></p>
-              <button type="button" className="btn btn-red" data-autofocus="" onClick={() => void online.create()}>{t('Raum erstellen')}</button>
+              <button type="button" className="btn btn-red" data-autofocus="" data-sound="online" onClick={() => void online.create()}>{t('Raum erstellen')}</button>
               <div className="flex items-center gap-3"><span className="h-px flex-1 bg-white/15" /><span className="label text-mute">{t('oder beitreten')}</span><span className="h-px flex-1 bg-white/15" /></div>
               <div className="flex flex-wrap gap-2">
                 <input className="min-w-0 flex-[1_1_12rem] bg-[#232730] px-3 py-2 text-center text-xl font-bold uppercase tracking-[0.3em]" value={code} maxLength={8} placeholder="ABC123" aria-label={t('Raumcode')} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-                <button type="button" className="btn grow sm:grow-0" disabled={code.trim().length < 6} onClick={() => void online.join(code)}>{t('Beitreten')}</button>
+                <button type="button" className="btn grow sm:grow-0" data-sound="online" disabled={code.trim().length < 6} onClick={() => void online.join(code)}>{t('Beitreten')}</button>
               </div>
               {online.error && <p className="text-signal" role="alert">{t(ONLINE_ERRORS[online.error])}</p>}
             </div>

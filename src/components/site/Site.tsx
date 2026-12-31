@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { sendFeedback } from '@/services/feedback';
 import type { Left } from '@/store/place';
-import { ago, type SiteItem, siteImage, STATES, useSite, type Verdict, VERDICTS, watchSite } from '@/store/site';
+import { ago, type SiteItem, type SiteTarget, siteImage, STATES, useSite, type Verdict, VERDICTS, watchSite } from '@/store/site';
+import { SiteSigns } from '@/world/view/site/SiteSigns';
 import { SiteWorks, type Work } from '@/world/view/SiteWorks';
 import type { WorldSession } from '@/world/WorldSession';
 
@@ -90,15 +91,20 @@ export function SiteChip({ here, onGo, onOpen }: { here(): { x: number; z: numbe
 
 /** The building sites in the city itself: one where something is being built right now, and one for everything else that is still in the making. */
 export function SitePlaces({ world, hidden }: { world: WorldSession; hidden: boolean }) {
-  const { site } = useBoard(), sites = useRef<SiteWorks[]>([]), all: { place: Left; work: Work }[] = [];
-  if (site?.now?.place) all.push({ place: site.now.place, work: { title: site.now.title, step: site.now.step, done: site.now.done, of: site.now.steps.length } });
-  for (const { state, place, title, what } of site?.items ?? []) if (place && (state === 'IN DEVELOPMENT' || state === 'NEEDS FIX') && !all.some((o) => Math.hypot(o.place.x - place.x, o.place.z - place.z) < 25)) all.push({ place, work: { title, step: what, done: 0, of: 0 } });
+  const { site } = useBoard(), sites = useRef<SiteWorks[]>([]), signs = useRef<SiteSigns | null>(null), making = [...(site?.items ?? []).filter((i) => i.state === 'IN DEVELOPMENT' || i.state === 'NEEDS FIX'), ...(site?.now ? [site.now] : [])], kinds = [...new Set(making.flatMap((i) => i.target ?? []))].join(), all: { place: Left & { whole: boolean }; work: Work }[] = [];
+  if (site?.now?.place) all.push({ place: { ...site.now.place, whole: !site.now.target }, work: { title: site.now.title, step: site.now.step, done: site.now.done, of: site.now.steps.length } });
+  for (const { place, title, ...i } of making) if (place && 'what' in i && !all.some((o) => Math.hypot(o.place.x - place.x, o.place.z - place.z) < 25)) all.push({ place: { ...place, whole: !i.target }, work: { title, step: i.what, done: 0, of: 0 } });
   const where = JSON.stringify(all.map((o) => o.place)), says = JSON.stringify(all.map((o) => o.work));
   useEffect(() => {
-    const made = sites.current = (JSON.parse(where) as Left[]).map((p) => new SiteWorks(world.ground, p)); for (const s of made) { world.view.world.add(s.group); world.extras.push(s); }
+    const made = sites.current = world.view.shared ? (JSON.parse(where) as (Left & { whole: boolean })[]).map((p) => new SiteWorks(world.ground, p, world.view.shared!)) : []; for (const s of made) { world.view.world.add(s.group); world.extras.push(s); }
     return () => { for (const s of made) { world.extras.splice(world.extras.indexOf(s), 1); s.dispose(); } sites.current = []; };
   }, [world, where]);
   useEffect(() => { (JSON.parse(says) as Work[]).forEach((w, i) => sites.current[i]?.tell(w)); }, [says, world, where]);
-  useEffect(() => { for (const s of sites.current) s.hidden = hidden; }, [hidden, where, world]);
+  useEffect(() => {
+    const s = signs.current = new SiteSigns(world.view, world.ground); world.view.world.add(s.group); world.extras.push(s);
+    return () => { world.extras.splice(world.extras.indexOf(s), 1); s.dispose(); signs.current = null; };
+  }, [world]);
+  useEffect(() => { if (signs.current) signs.current.want = kinds ? kinds.split(',') as SiteTarget[] : []; }, [kinds, world]);
+  useEffect(() => { for (const s of [...sites.current, signs.current]) if (s) s.hidden = hidden; }, [hidden, where, world]);
   return null;
 }

@@ -22,6 +22,11 @@ describe('stored settings', () => {
     expect(s.touch.scale).toBe(1.4);
     expect(s.touch.spots.lp).toEqual({ x: 200, y: 4000 });
   });
+  it('takes the one slider for effects over to everything it was for, and a master at 0 as silence', () => {
+    expect(sanitizeSettings({ audio: { master: 0.4, music: 0.1, sfx: 0.3, voice: 0.6 } }).audio).toMatchObject({ master: 0.4, music: 0.1, ui: 0.3, combat: 0.3, special: 0.3, ambience: 0.3, voice: 0.6, muted: false });
+    expect(sanitizeSettings({ audio: { master: 0, sfx: 0.3 } }).audio).toMatchObject({ master: 0.85, muted: true, combat: 0.3 });
+    expect(sanitizeSettings({ audio: { master: 0, muted: false, ui: 0.2, sfx: 0.9 } }).audio).toMatchObject({ master: 0, muted: false, ui: 0.2 });
+  });
   it('drops unknown fields', () => { expect(JSON.stringify(sanitizeSettings({ evil: 1, game: { cheat: true } }))).not.toMatch(/evil|cheat/); });
   it('survives a round trip', () => { const s = defaultSettings(); expect(sanitizeSettings(JSON.parse(JSON.stringify(s)))).toEqual(s); });
 });

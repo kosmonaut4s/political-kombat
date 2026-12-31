@@ -3,6 +3,7 @@
 // repository and not of a published build.
 //   echo '{"now":{"title":"…","step":"…","steps":["…"],"done":0,"place":{"x":0,"z":0,"heading":0}}}' | node tools/werkstatt.mjs
 //   echo '{"item":{"id":"…","title":"…","what":"…","test":"…","limits":"…","state":"TESTED","place":{…},"images":["a.jpg"]}}' | node tools/werkstatt.mjs
+// Both can have "target": "robots", "people" or "cars": the nearest of them carry a sign. Without it the building one looks at from the place gets a scaffold all around it.
 // `now` and `item` only change what they name; `now: null` ends the work. `checks` takes the place of the last ones. Paths behind it are pictures that are copied over.
 // With FEEDBACK=<feedback.json of the game server> the answers of the player come along.
 import { execFileSync } from 'node:child_process';

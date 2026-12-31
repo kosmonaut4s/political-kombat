@@ -1,7 +1,7 @@
 import { Euler, type Matrix4, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Climb } from './climb';
 import type { Bearing } from './drive';
-import { type CarRide, CARS, isCar, type KerbRide, type Ride } from './seat';
+import { type CarRide, CARS, type HullRide, isCar, isHull, type KerbRide, type Ride } from './seat';
 
 type Three = readonly [x: number, y: number, z: number];
 /** Where somebody sits in or on something, in metres from its middle and from its lowest point; x to the left, z ahead. Everything else is measured from here: the seat, the wheel and the pedals are built where hips, hands and feet are. */
@@ -30,6 +30,16 @@ const KERBS: Readonly<Record<KerbRide, Post>> = {
   moto: { hip: [0, 0.99, -0.46], back: -30, wheel: [0, 1.02, 0.19], r: 0.31, tilt: 0, gas: [-0.25, 0.46, -0.3], rest: [0.25, 0.46, -0.3], roof: Infinity },
   hover: { hip: [0, 1.03, -0.44], back: -27, wheel: [0, 1.01, 0.155], r: 0.37, tilt: 0, gas: [-0.27, 0.5, -0.3], rest: [0.27, 0.5, -0.3], roof: Infinity },
 };
+/** The same for the front and the rear car of the tram and for both boats, in the order of RIDE in view/city/RidesPlan.ts. */
+export const HULL_ROOMS: readonly (readonly [front: number, back: number, floor: number, roof: number, half: number])[] = [[10.28, 0.32, 0.68, 2.74, 1.22], [-0.32, -10.28, 0.68, 2.74, 1.22], [0.72, -1.28, 0.9, 2.5, 0.96], [0.8, -1.12, 1, 2.46, 0.74]];
+/** At the helm of a boat, and in the cab of a tram: that has a lever for each hand instead of a wheel, r metres from the middle. High enough to look out of the windows of the model. */
+const HELMS: Readonly<Record<HullRide, Post>> = {
+  'boat-taxi': { hip: [0, 1.36, -0.24], back: 8, wheel: [0, 1.62, 0.18], r: 0.19, tilt: 30, gas: [-0.12, 1.02, 0.36], rest: [0.12, 1.02, 0.36], roof: 2.47 },
+  'boat-police': { hip: [0, 1.47, -0.18], back: 8, wheel: [0, 1.73, 0.24], r: 0.19, tilt: 30, gas: [-0.12, 1.12, 0.42], rest: [0.12, 1.12, 0.42], roof: 2.43 },
+  tram: { hip: [0, 1.32, 9.2], back: 8, wheel: [0, 1.52, 9.58], r: 0.24, tilt: 0, gas: [-0.13, 0.9, 9.82], rest: [0.13, 0.9, 9.82], roof: 2.7 },
+};
+/** Metres a lever of the tram goes ahead for the power and back for the brake. */
+const LEVER = 0.07;
 /** Metres in front of the middle from which on everything of what stands at the kerb turns with its bars. */
 export const BARS: Readonly<Record<KerbRide, number>> = { hover: 0.36, moto: 0.36, bike: 0.12, scooter: 0.2 };
 /** Radians the bars turn at most; the shader of the props turns them by as much. */
@@ -39,7 +49,7 @@ export const steers = (kind: KerbRide, x: number, y: number, z: number): number 
 
 const CAR_POSTS = new Map<Ride, Post>(CARS.map((k: CarRide, i) => [k, inCar(CABINS[i])]));
 /** Where its driver sits; null where nobody has built that yet, and the driver stays unseen. */
-export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (kind in KERBS ? KERBS[kind as KerbRide] : null);
+export const postOf = (kind: Ride): Post | null => CAR_POSTS.get(kind) ?? (isHull(kind) ? HELMS[kind] : kind in KERBS ? KERBS[kind as KerbRide] : null);
 
 /** Where somebody sits beside the driver of a car; null where there is no such seat. */
 export const guestOf = (kind: Ride): Post | null => {
@@ -66,7 +76,8 @@ export function hold(h: Held, kind: Ride, b: Bearing | null): Held {
   if (p.guest) { for (const s of ['l', 'r'] as const) hands[s].copy(h.sat.hip).add(V.set(s === 'l' ? 0.11 : -0.11, 0.13, 0.27)); feet.l.set(...p.rest); feet.r.set(...p.gas); return h; }
   for (const s of ['l', 'r'] as const) {
     const side = s === 'l' ? 1 : -1, at = hands[s];
-    if (isCar(kind)) at.set(side * p.r, 0.02, 0).applyQuaternion(wheelTurn(p, w, Q2)).add(V.set(p.wheel[0], p.wheel[1], p.wheel[2] - h.sat.pull));
+    if (kind === 'tram') at.set(side * p.r, p.wheel[1], p.wheel[2] + LEVER * (s === 'l' ? Math.min(1, Math.max(0, b?.gain ?? 0)) : -Math.min(1, Math.max(0, -(b?.gain ?? 0) / 2))));
+    else if (isCar(kind) || isHull(kind)) at.set(side * p.r, 0.02, 0).applyQuaternion(wheelTurn(p, w, Q2)).add(V.set(p.wheel[0], p.wheel[1], p.wheel[2] - h.sat.pull));
     else {
       const [x, y, z] = [side * p.r, p.wheel[1], p.wheel[2]], from = BARS[kind as KerbRide], a = -w * BAR_TURN * steers(kind as KerbRide, x, y, z), c = Math.cos(a), t = Math.sin(a), d = z - from;
       at.set(x * c + d * t, y, from + d * c - x * t);

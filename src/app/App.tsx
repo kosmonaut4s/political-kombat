@@ -6,6 +6,7 @@ import { ProfileGate } from '@/screens/ProfileScreen';
 import { useOnline } from '@/store/online';
 import { useProfile } from '@/store/profile';
 import { useSettings } from '@/store/settings';
+import { exposeAudio } from './debug';
 import { startDeviceWatch } from './device';
 import { startMenuNav } from './menuNav';
 import { mountStage } from './stage';
@@ -21,6 +22,7 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), sound = useSettings((s) => s.audio), calm = useSettings((s) => s.graphics.reducedMotion), controls = useSettings((s) => s.controls), language = useSettings((s) => s.general.language), t = useT();
   useEffect(() => {
     mountStage(canvas.current!);
+    exposeAudio(audio);
     startUiSounds();
     startMenuNav();
     startDeviceWatch();

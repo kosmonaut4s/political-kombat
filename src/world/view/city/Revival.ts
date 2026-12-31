@@ -1,18 +1,19 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, Points, ShaderMaterial, SphereGeometry, TorusGeometry, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
-import { type Cat, CLOCK, DISTRICTS, FOUNTAIN, type SiteKind, SITES } from '../../city/life';
+import { type Cat, CLOCK, DISTRICTS, FOUNTAIN, SCAFFOLD, type SiteKind, SITES } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
 import { box, egg, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
 import { life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
 import { HEAD } from './PropsNear';
+import { RevivalWorks, type Yard } from './RevivalWorks';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** What a corner is made of: painted or plain, with writing from the large picture, water, or metal that rusts until somebody looks after it. */
 const M = { plain: 0, writing: 1, water: 2, metal: 3 } as const;
 /** Something that is there while a part of its district is at least at `from` and below `to`. */
-interface Thing { x: number; z: number; turn: number; cat: Cat; from: number; to: number; parts: BufferGeometry[]; /** blocks the way while it is there: half its width and depth and its height */ solid?: readonly [number, number, number] }
+interface Thing { x: number; z: number; turn: number; cat: Cat; from: number; to: number; parts: BufferGeometry[]; /** blocks the way while it is there: half its width and depth and its height */ solid?: readonly [number, number, number]; /** stands there as a real model instead */ yard?: Yard['kind'] }
 
 const STEEL: Rgb = [0.16, 0.17, 0.19], DARK: Rgb = [0.05, 0.05, 0.06], STONE: Rgb = [0.24, 0.23, 0.22], WOOD: Rgb = [0.2, 0.12, 0.06], WHITE: Rgb = [0.6, 0.6, 0.58], RED: Rgb = [0.5, 0.05, 0.04], ALU: Rgb = [0.4, 0.42, 0.45];
 const CYAN: Rgb = [0.05, 0.75, 1], PINK: Rgb = [1, 0.08, 0.5], GOLD: Rgb = [1, 0.55, 0.12], GREEN: Rgb = [0.05, 0.16, 0.04];
@@ -97,8 +98,6 @@ function heap(rng: Rng): BufferGeometry[] {
 }
 const hut = () => [make(box(3.4, 1, 0.1, 0, 0.5, 1.1), WOOD), make(box(3.4, 0.07, 0.6, 0, 1.03, 1), [0.3, 0.2, 0.1]), make(box(3.4, 2.4, 0.08, 0, 1.2, -1.1), WOOD), ...[-1.66, 1.66].map((x) => make(box(0.08, 2.4, 2.2, x, 1.2, 0), WOOD)), ...Array.from({ length: 8 }, (_, i) => make(box(0.46, 0.05, 2.9, 0, 0, 0).rotateX(0.13).translate(-1.61 + i * 0.46, 2.55, 0.15), i % 2 ? [0.5, 0.48, 0.44] : [0.45, 0.05, 0.2])), plate(3, 2, 0.5, 0, 2, 1.17, 0.9),
   ...Array.from({ length: 12 }, (_, i) => make(egg(0.06, 0.06, 0.06, -1.6 + i * 0.29, 2.32 - 0.05 * Math.sin(i * 1.4), 1.58, 6, 4), i % 3 ? GOLD : i % 2 ? PINK : CYAN, 2.6)), ...Array.from({ length: 14 }, (_, i) => make(egg(0.09, 0.09, 0.09, -1.4 + (i % 7) * 0.45, 1.12, i < 7 ? 0.85 : 1.06, 7, 5), ([[0.6, 0.08, 0.05], [0.65, 0.35, 0.04], [0.15, 0.4, 0.08]] as const)[(i * 5) % 3], 0.2)), make(box(3, 0.05, 0.05, 0, 2.2, -0.9), GOLD, 1.8)];
-/** Those who repair it have come: a container, a mast with lamps, cones. */
-const works = () => [make(box(2.3, 1.3, 1.3, 0.2, 0.65, -0.3), [0.5, 0.25, 0.03]), make(box(2.1, 0.06, 1.1, 0.2, 1.33, -0.3), DARK), make(rod(0.05, 3.4, -1.25, 0, 0.6), STEEL), make(box(0.9, 0.3, 0.12, -1.25, 3.5, 0.64), DARK), ...[-0.24, 0.24].map((x) => make(box(0.36, 0.22, 0.05, -1.25 + x, 3.5, 0.72), [1, 0.85, 0.6], 3.2)), ...[[1.2, 0.8], [0.4, 0.92], [-0.4, 0.85]].flatMap(([x, z]) => [make(new ConeGeometry(0.17, 0.6, 10).translate(x, 0.3, z), [0.8, 0.2, 0.02], 0.15), make(new CylinderGeometry(0.1, 0.13, 0.1, 10).translate(x, 0.32, z), WHITE, 0.3)]), make(egg(0.12, 0.12, 0.12, 1.2, 1.45, 0.1), [1, 0.4, 0.02], 3)];
 /** What they leave behind: a round bench with a bar of light in its middle. */
 const seat = () => [make(box(3, 0.12, 0.6, 0, 0.45, 0.55), WOOD), make(box(3, 0.12, 0.6, 0, 0.45, -0.55), WOOD), make(box(2.8, 0.42, 1.1, 0, 0.21, 0), STONE), make(box(2.6, 1.1, 0.12, 0, 1.05, 0), DARK), make(box(2.4, 0.05, 0.16, 0, 1.62, 0), CYAN, 2.4), make(box(2.4, 0.05, 0.16, 0, 0.6, 0), PINK, 2.2)];
 const deck = () => [make(box(9.2, 0.9, 5.2, 0, 0.45, 0), [0.1, 0.1, 0.115]), make(box(9.2, 0.08, 5.2, 0, 0.94, 0), [0.16, 0.11, 0.07])];
@@ -116,14 +115,13 @@ function show(): BufferGeometry[] {
   out.push(make(rod(0.02, 1.5, 0, 0.98, 1.2), ALU), make(egg(0.06, 0.08, 0.06, 0, 2.5, 1.2), DARK), make(new CylinderGeometry(0.45, 0.45, 0.5, 18).rotateX(Math.PI / 2).translate(0.2, 1.45, -0.6), RED), ...[[-0.5, 0.2], [0.9, 0.15]].map(([x, z]) => make(new CylinderGeometry(0.25, 0.25, 0.25, 14).translate(x, 1.75, z - 0.6), WHITE)));
   return out;
 }
-const barrier = () => [make(box(2.2, 0.16, 0.05, 0, 1, 0), RED), make(box(2.2, 0.16, 0.05, 0, 0.55, 0), WHITE), ...[-0.9, -0.3, 0.3, 0.9].map((x) => make(box(0.3, 0.165, 0.055, x, 1, 0), WHITE)), ...[-1, 1].flatMap((x) => [make(box(0.06, 1.15, 0.06, x, 0.57, 0), STEEL), make(box(0.08, 0.05, 0.6, x, 0.03, 0), DARK)]), plate(0, 1.2, 0.62, 0, 0.66, 0.06, 0.06)];
 const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, number, number, BufferGeometry[]])[]>> = {
   clock: () => [['platz', -1, 2, clock()], ['strom', 0.97, 2, crown()]],
   fountain: (r) => [['platz', -1, 2, fountain()], ['platz', -1, 0.4, silt(r)], ['platz', 0.4, 2, water()]],
   bed: (r) => [['platz', -1, 2, tub()], ['natur', -1, 0.3, dead(r)], ['natur', 0.3, 2, flowers(r)]],
   cafe: () => [['leute', -1, 0.35, stacked()], ['leute', 0.35, 2, table()]],
   market: (r) => [['platz', -1, 0.45, heap(r)], ['platz', 0.45, 2, hut()]],
-  works: (r) => [['strom', -1, 0.12, heap(r)], ['strom', 0.12, 0.75, works()], ['strom', 0.75, 2, seat()]],
+  works: (r) => [['strom', -1, 0.12, heap(r)], ['strom', 0.12, 0.75, []], ['strom', 0.75, 2, seat()]],
   stage: () => [['platz', -1, 2, deck()], ['leute', -1, 0.4, sheet()], ['leute', 0.4, 2, show()]],
   cabinet: () => [['strom', -1, 2, [make(box(1.2, 1.5, 0.66, 0, 0.78, 0), [0.17, 0.2, 0.18], 0, M.metal), make(box(1.26, 0.08, 0.74, 0, 1.56, 0), DARK), make(box(0.02, 1.3, 0.02, 0, 0.8, 0.34), DARK), make(box(0.14, 0.05, 0.02, 0.3, 1.3, 0.34), [0.1, 1, 0.3], 2.4)]]],
   board: () => [['bahn', -1, 2, [make(rod(0.06, 2.6, 0, 0, 0), STEEL, 0, M.metal), make(box(1.5, 0.95, 0.1, 0, 2.15, 0), DARK)]], ['bahn', -1, 0.3, [plate(1, 1.4, 0.85, 0, 1.72, 0.06, 0.03)]], ['bahn', 0.3, 2, [plate(5, 1.4, 0.85, 0, 1.72, 0.06, 1.3)]]],
@@ -131,10 +129,11 @@ const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, nu
   valve: () => [['platz', -1, 2, [make(rod(0.12, 0.7, 0, 0, 0), STEEL, 0, M.metal), make(new TorusGeometry(0.26, 0.035, 6, 20).rotateX(Math.PI / 2).translate(0, 0.78, 0), RED, 0.1)]]],
 };
 function things(): Thing[] {
-  const rng = new Rng(1989), out: Thing[] = [];
-  for (const { kind, x, z, turn } of SITES) for (const [cat, from, to, parts] of FORMS[kind](rng)) out.push({ x, z, turn, cat, from, to, parts });
+  const rng = new Rng(1989), out: Thing[] = [], yards = (['light', 'mortar', 'store'] as const).values();
+  for (const { kind, x, z, turn } of SITES) for (const [cat, from, to, parts] of FORMS[kind](rng)) out.push({ x, z, turn, cat, from, to, parts, ...(!parts.length && { yard: yards.next().value }) });
   // the way to the works of the clock stays open
-  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; out.push({ x: CLOCK.x + Math.sin(a) * 7, z: CLOCK.z + Math.cos(a) * 7, turn: a, cat: 'platz', from: -1, to: 0.3 + i * 0.03, parts: barrier(), solid: [1.1, 0.12, 1.15] }); }
+  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; out.push({ x: CLOCK.x + Math.sin(a) * 7, z: CLOCK.z + Math.cos(a) * 7, turn: a, cat: 'platz', from: -1, to: 0.3 + i * 0.03, parts: [], solid: [1.1, 0.12, 1.15], yard: i % 2 ? 'fence' : 'fenceDark' }); }
+  out.push({ x: SCAFFOLD.x, z: SCAFFOLD.z, turn: 0, cat: 'haus', from: -1, to: 0.7, parts: [], yard: 'front' });
   return out;
 }
 
@@ -148,9 +147,10 @@ export class Revival implements Layer {
   private readonly ground = new Map<string, Chunk>();
   private readonly turn = { value: 0 }; private readonly pour = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
-  private near = false; private drawn = 0;
+  private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
 
   constructor(s: Shared) {
+    this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
     const { d } = this, { uTime, uGlow, uHaze } = s.uniforms;
     const geometry = d.add(whole(this.all.flatMap(({ parts, turn }, i) => parts.map((g) => { const w = g.attributes.aWhat; for (let k = 0; k < w.count; k++) w.setY(k, i); return g.rotateY(turn); }))));
     const solid = new Mesh(geometry, d.add(new ShaderMaterial({
@@ -237,23 +237,24 @@ export class Revival implements Layer {
   update({ dt, x, z }: Frame) {
     this.near = this.ground.size > 0 && Math.hypot(x - CLOCK.x, z - CLOCK.z) < 420; for (const p of this.parts) p.visible = this.near || this.drawn < 3;
     // the first pictures have all of it, so that nothing has to be compiled in the moment in which the light goes on
-    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near) return;
+    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near) { this.works.update(dt, false, []); return; }
     const calm = uStill.value ? 0.3 : 1; this.turn.value += dt * calm * life.at(CLOCK.x, CLOCK.z, 'klang') ** 0.5;
     const wet = life.at(FOUNTAIN.x, FOUNTAIN.z, 'platz') > 0.4 ? 1 : 0; this.pour.value += Math.max(-dt, Math.min(dt * 0.4, wet - this.pour.value)); this.burst.value.w += dt; this.parts[1].visible = first || this.pour.value > 0.01; this.parts[2].visible = first || this.burst.value.w < 9; this.parts[3].visible = first || uWake.value.w > 0;
     this.all.forEach((t, i) => {
       const n = life.at(t.x, t.z, t.cat), want = n >= t.from && n < t.to ? 1 : 0, unset = this.k[i] < 0;
-      this.k[i] = unset ? want : Math.max(0, Math.min(1, this.k[i] + Math.sign(want - this.k[i]) * dt * (want ? 0.8 : 1.6)));
+      this.k[i] = unset ? want : Math.max(0, Math.min(1, this.k[i] + Math.sign(want - this.k[i]) * dt * (want ? 0.8 : 1.6) * (t.yard === 'front' ? 0.25 : 1)));
       // it springs up a little further than it stays
       const k = this.k[i]; this.at[i].w = want ? 1 - (1 - k) ** 3 * Math.cos(k * 5) : k * k;
     });
+    this.works.update(dt, true, this.yards.map((i) => this.at[i]));
   }
   /** What only stands there for a while and is in somebody's way there; all the rest is in places.ts. */
   solids(x: number, z: number): Solid[] {
     if (!this.near) return [];
-    return this.all.flatMap(({ x: a, z: b, turn, solid }, i) => {
-      if (!solid || this.k[i] < 0.5 || Math.hypot(a - x, b - z) > 12) return [];
+    return this.works.poles.filter(({ ring }) => Math.hypot(ring[0] - x, ring[1] - z) < 12).concat(this.all.flatMap(({ x: a, z: b, turn, solid }, i) => {
+      if (!solid || !this.works.there || this.k[i] < 0.5 || Math.hypot(a - x, b - z) > 12) return [];
       const [w, d, h] = solid, s = Math.sin(turn), c = Math.cos(turn), { y } = this.at[i]; return [{ ring: [[-w, -d], [w, -d], [w, d], [-w, d]].flatMap(([u, v]) => [a + c * u + s * v, b - s * u + c * v]), base: y - 1, top: y + h }];
-    });
+    }));
   }
-  dispose() { for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
+  dispose() { this.works.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
 }

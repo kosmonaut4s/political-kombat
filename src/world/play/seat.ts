@@ -23,7 +23,9 @@ export const isShut = (k: string | null | undefined): k is CarRide | HullRide | 
 export const isCar = (k: string | null | undefined): k is CarRide => !!k && k.startsWith('car-');
 export type Seat = Ride | 'bench';
 /** What somebody else rides: where it is, and that it is not needed any more. */
-export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing, /** where all of it looks, while `turn` is that of the figure */ heading: number, /** who sits in it */ held?: Held | null, /** and beside them */ guest?: { gate: number; within: boolean; mine: boolean }): void; end(): void }
+export interface Lent { readonly kind: Ride; lead(x: number, y: number, z: number, turn: number, lean: (o: Object3D) => void, b: Bearing, /** where all of it looks, while `turn` is that of the figure */ heading: number, /** who sits in it */ held?: Held | null, /** and beside them */ guest?: { gate: number; within: boolean; mine: boolean }): void; end(): void; /** how a boat or a tram lies since the last lead */ readonly lies?: Lies | null }
+/** Where the body of something is, and how it lies. */
+export interface Lies { x: number; y: number; z: number; yaw: number; pitch: number; bank: number }
 /** A vehicle that is not where it belongs, which is at `x`, `z`. `at`: where it stands, as in Things; null while somebody rides it. */
 export interface Moved { kind: Ride; x: number; z: number; at: Float32Array | null }
 /** What a player does with one. */
