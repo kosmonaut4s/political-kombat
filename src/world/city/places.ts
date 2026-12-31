@@ -1,3 +1,4 @@
+import { blocks, FOUNTAIN_Y } from './fountain';
 import { ROUND_ONES, SITE, SITES } from './life';
 import { EGGS } from '../guide/eggs';
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
@@ -106,7 +107,7 @@ const post = (p: Place, r: number, a: number, b: number, base: number, top: numb
 const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, Y + 2 + BOARD.h)); // the ground at Hallesches Tor is the highest
 {
   for (const [u, side] of PILLARS) { const { x, z } = railAt(u, side); SOLIDS.push(post({ x, z, turn: 0 }, PILLAR, 0, 0, -6, 8.2)); }
-  for (const s of SITES) { const [w, d, h] = SITE[s.kind]; SOLIDS.push(ROUND_ONES.includes(s.kind) ? post(s, w, 0, 0, SQUARE - 2, SQUARE + h) : box(s, w, d, 0, 0, SQUARE - 2, SQUARE + h)); }
+  for (const s of SITES) { const [w, d, h] = SITE[s.kind]; if (s.kind === 'fountain') SOLIDS.push(...blocks().map((b) => shape(s, b.corners, FOUNTAIN_Y + b.base, FOUNTAIN_Y + b.top, b.thin))); else SOLIDS.push(ROUND_ONES.includes(s.kind) ? post(s, w, 0, 0, SQUARE - 2, SQUARE + h) : box(s, w, d, 0, 0, SQUARE - 2, SQUARE + h)); }
   for (const e of EGGS) if (e.body) SOLIDS.push(box(e, e.body[0], e.body[1], 0, 0, Y - 4, Y + 2.6));
   for (const { door: { x, y, z } } of STATIONS) SOLIDS.push(post({ x, z, turn: 0 }, 0.12, 0, 0, y - 1, y + 3.5));
   const { across, row, plinth, column, wall, y: [, low, under, top], steps, house, roofs, under: eaves, ridge, small, posts } = GATE_PLAN;

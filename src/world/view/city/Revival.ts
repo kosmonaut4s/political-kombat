@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, Points, ShaderMaterial, SphereGeometry, TorusGeometry, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
-import { type Cat, CLOCK, DISTRICTS, FOUNTAIN, SCAFFOLD, type SiteKind, SITES } from '../../city/life';
+import { type Cat, CLOCK, DISTRICTS, SCAFFOLD, type SiteKind, SITES } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
 import { box, egg, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
@@ -64,18 +64,6 @@ function clock(): BufferGeometry[] {
 }
 /** Light that only a district has which is whole again: rings above the clock. */
 const crown = () => ([[4.6, 9.6, 0.25, CYAN], [6.4, 11.6, -0.17, PINK], [8.6, 14, 0.11, GOLD]] as const).flatMap(([r, y, spin, hue]) => [make(new TorusGeometry(r, 0.07, 6, 72, 5.4).rotateX(Math.PI / 2).rotateX(0.06).translate(0, y, 0), hue, 2.6, M.plain, spin), make(new TorusGeometry(r * 0.94, 0.025, 4, 72, 2.4).rotateX(Math.PI / 2).translate(0, y + 0.2, 0), hue, 1.6, M.plain, -spin * 2)]);
-/** The fountain: bowls with broad rims, one above the other. */
-function fountain(): BufferGeometry[] {
-  const out = [make(new CylinderGeometry(6.1, 6.2, 0.6, 40, 1, true).translate(0, 0.3, 0), STONE), make(new TorusGeometry(5.95, 0.18, 6, 48).rotateX(Math.PI / 2).translate(0, 0.62, 0), [0.3, 0.2, 0.14]), make(new CylinderGeometry(5.9, 5.9, 0.12, 40).translate(0, 0.1, 0), [0.08, 0.1, 0.1])];
-  // plates of enamel in many colours
-  for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; out.push(make(box(0.8, 0.34, 0.06, 0, 0.32, 6.17).rotateY(a), ([[0.45, 0.12, 0.08], [0.06, 0.25, 0.42], [0.5, 0.32, 0.06], [0.1, 0.32, 0.18]] as const)[i % 4])); }
-  ([[3.1, 0.7], [2.2, 1.7], [1.5, 2.7], [0.9, 3.6]] as const).forEach(([r, y]) => out.push(make(new CylinderGeometry(r, r * 0.55, 0.3, 28).translate(0, y + 0.15, 0), [0.26, 0.17, 0.1], 0, M.metal), make(rod(0.3, 1, 0, y - 0.9, 0, 10), STEEL, 0, M.metal)));
-  return out;
-}
-const water = () => [make(new CylinderGeometry(5.85, 5.85, 0.02, 40).translate(0, 0.5, 0), [0.02, 0.2, 0.28], 0.5, M.water), ...([[3, 1.01], [2.1, 2.01], [1.4, 3.01], [0.82, 3.91]] as const).map(([r, y]) => make(new CylinderGeometry(r, r, 0.02, 24).translate(0, y, 0), [0.03, 0.3, 0.4], 0.6, M.water)), make(new TorusGeometry(5.75, 0.04, 5, 48).rotateX(Math.PI / 2).translate(0, 0.44, 0), CYAN, 2)];
-/** Leaves and grit that have gathered in it. */
-const silt = (rng: Rng) => Array.from({ length: 26 }, () => { const a = rng.next() * 6.3, r = Math.sqrt(rng.next()) * 5.3; return make(egg(0.3 + rng.next() * 0.5, 0.05, 0.25 + rng.next() * 0.3, Math.cos(a) * r, 0.18, Math.sin(a) * r, 6, 3), [0.12 + rng.next() * 0.07, 0.07, 0.03]); });
-
 const tub = () => [make(box(4.4, 0.55, 2.2, 0, 0.275, 0), [0.2, 0.19, 0.185]), make(box(4.1, 0.06, 1.9, 0, 0.55, 0), [0.06, 0.045, 0.03])];
 /** Dry sticks and a bottle. */
 const dead = (rng: Rng) => Array.from({ length: 16 }, () => make(rod(0.018, 0.3 + rng.next() * 0.5, 0, 0, 0, 4).rotateZ((rng.next() - 0.5) * 0.9).rotateX((rng.next() - 0.5) * 0.9).translate((rng.next() - 0.5) * 3.8, 0.55, (rng.next() - 0.5) * 1.6), [0.13, 0.09, 0.05]));
@@ -117,7 +105,8 @@ function show(): BufferGeometry[] {
 }
 const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, number, number, BufferGeometry[]])[]>> = {
   clock: () => [['platz', -1, 2, clock()], ['strom', 0.97, 2, crown()]],
-  fountain: (r) => [['platz', -1, 2, fountain()], ['platz', -1, 0.4, silt(r)], ['platz', 0.4, 2, water()]],
+  // see Fountain.ts
+  fountain: () => [],
   bed: (r) => [['platz', -1, 2, tub()], ['natur', -1, 0.3, dead(r)], ['natur', 0.3, 2, flowers(r)]],
   cafe: () => [['leute', -1, 0.35, stacked()], ['leute', 0.35, 2, table()]],
   market: (r) => [['platz', -1, 0.45, heap(r)], ['platz', 0.45, 2, hut()]],
@@ -137,7 +126,7 @@ function things(): Thing[] {
   return out;
 }
 
-const DROPS = 260, SPARKS = 900, ENDS = 24, COMETS = 2400;
+const SPARKS = 900, ENDS = 24, COMETS = 2400;
 /** What a district is given back: the World Clock, a fountain, flowers, cafés, a stage; and what lies there as long as nobody is in charge. */
 export class Revival implements Layer {
   private readonly d = new Disposer();
@@ -147,7 +136,7 @@ export class Revival implements Layer {
   /** What only stands there for a while and is in somebody's way; all the rest is in places.ts. A new list whenever something has come or gone. */
   stands: readonly Solid[] = [];
   private readonly ground = new Map<string, Chunk>();
-  private readonly turn = { value: 0 }; private readonly pour = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
+  private readonly turn = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
   private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
 
@@ -190,17 +179,7 @@ export class Revival implements Layer {
     })));
     solid.castShadow = false;
     const dots = (n: number, rng: Rng) => { const a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = rng.next(); const g = d.add(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aOwn', new BufferAttribute(a, 4)); return g; };
-    const light = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const, fragmentShader = 'varying vec3 vC; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC * max( 0.0, exp( - r * r * 4.0 ) - 0.02 ), 1.0 ); }', { x, z } = FOUNTAIN;
-    const jets = new Points(dots(DROPS, new Rng(7)), d.add(new ShaderMaterial({ ...light, uniforms: { uTime, uPour: this.pour, uFoot: { value: this.at[this.all.findIndex((t) => t.x === x && t.z === z)] } }, fragmentShader, vertexShader: /* glsl */`
-      attribute vec4 aOwn; uniform float uTime, uPour; uniform vec4 uFoot; varying vec3 vC;
-      void main() {
-        // one jet in the middle and a ring of them that falls inwards
-        bool mid = aOwn.x < 0.35; float t = fract( uTime * 0.62 + aOwn.y ), a = floor( aOwn.z * 12.0 ) / 12.0 * 6.2832 + ( aOwn.w - 0.5 ) * 0.1, s = t * 1.5; vec3 p;
-        if ( mid ) { float v = 5.2 * uPour; p = vec3( cos( aOwn.z * 6.28 ) * s * 0.55, 3.9 + v * s - 4.9 * s * s, sin( aOwn.z * 6.28 ) * s * 0.55 ); }
-        else { float v = 5.6 * uPour, r = 5.4 - 2.1 * s; p = vec3( cos( a ) * r, 0.5 + v * s - 4.9 * s * s, sin( a ) * r ); }
-        vec4 mv = modelViewMatrix * vec4( uFoot.xyz + p, 1.0 ); gl_Position = projectionMatrix * mv; gl_PointSize = clamp( 70.0 / - mv.z, 1.5, 14.0 );
-        vC = mix( vec3( 0.12, 0.42, 0.62 ), vec3( 0.5, 0.2, 0.6 ), aOwn.w * 0.5 ) * uPour * step( 0.45, p.y ) * ( 0.6 + 0.5 * aOwn.y ) * ( 1.0 - smoothstep( 20.0, 90.0, - mv.z ) );
-      }` })));
+    const light = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const, fragmentShader = 'varying vec3 vC; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC * max( 0.0, exp( - r * r * 4.0 ) - 0.02 ), 1.0 ); }';
     const sparks = new Points(dots(SPARKS, new Rng(11)), d.add(new ShaderMaterial({ ...light, uniforms: { uFrom: this.burst, uFar: this.far }, fragmentShader, vertexShader: /* glsl */`
       attribute vec4 aOwn; uniform vec4 uFrom; uniform float uFar; varying vec3 vC;
       void main() {
@@ -219,7 +198,7 @@ export class Revival implements Layer {
         bool there = uWake.w > 0.0 && to.w > 0.0 && s > 0.0 && s < l + to.w; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 );
         gl_PointSize = clamp( mix( 190.0, 60.0, tail ) / - mv.z, 1.5, 26.0 ); vC = ( mod( n + turn, 3.0 ) < 1.0 ? vec3( 0.15, 1.0, 1.5 ) : vec3( 1.7, 0.85, 0.22 ) ) * ( 1.0 - tail ) * ( 1.0 - tail );
       }` })));
-    this.parts = [solid, jets, sparks, comets]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } jets.renderOrder = sparks.renderOrder = comets.renderOrder = 12;
+    this.parts = [solid, sparks, comets]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } sparks.renderOrder = comets.renderOrder = 12;
   }
   /** Light rises around the heart of a district and runs outwards with the change, or stays around one place that somebody has repaired. */
   celebrate(id: string, at?: { x: number; z: number }): void { const p = at ?? DISTRICTS.find((e) => e.id === id)?.heart; if (p) { this.burst.value.set(p.x, this.high(p.x, p.z), p.z, 0); this.far.value = at ? 3.5 : 120; if (at) this.lamps(at, uWake.value.w); } }
@@ -241,7 +220,7 @@ export class Revival implements Layer {
     // the first pictures have all of it, so that nothing has to be compiled in the moment in which the light goes on
     const first = this.drawn < 3; if (first) this.drawn++; if (!this.near) { this.works.update(dt, false, []); return; }
     const calm = uStill.value ? 0.3 : 1; this.turn.value += dt * calm * life.at(CLOCK.x, CLOCK.z, 'klang') ** 0.5;
-    const wet = life.at(FOUNTAIN.x, FOUNTAIN.z, 'platz') > 0.4 ? 1 : 0; this.pour.value += Math.max(-dt, Math.min(dt * 0.4, wet - this.pour.value)); this.burst.value.w += dt; this.parts[1].visible = first || this.pour.value > 0.01; this.parts[2].visible = first || this.burst.value.w < 9; this.parts[3].visible = first || uWake.value.w > 0;
+    this.burst.value.w += dt; this.parts[1].visible = first || this.burst.value.w < 9; this.parts[2].visible = first || uWake.value.w > 0;
     this.all.forEach((t, i) => {
       const n = life.at(t.x, t.z, t.cat), want = n >= t.from && n < t.to ? 1 : 0, unset = this.k[i] < 0;
       this.k[i] = unset ? want : Math.max(0, Math.min(1, this.k[i] + Math.sign(want - this.k[i]) * dt * (want ? 0.8 : 1.6) * (t.yard === 'front' ? 0.25 : 1)));

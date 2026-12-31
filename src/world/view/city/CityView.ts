@@ -19,6 +19,7 @@ import { aloft, CityLights } from './CityLights';
 import { Cars } from './Cars';
 import { Entrances } from './Entrances';
 import { Fireworks } from './Fireworks';
+import { Fountain } from './Fountain';
 import { Hochbahn } from './Hochbahn';
 import { Landmarks } from './Landmarks';
 import { Life } from './Life';
@@ -84,7 +85,7 @@ export class CityView implements View {
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, around: around(), q: gr.quality, reflection: null };
     this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Entrances(this.shared), new Hochbahn(this.shared), new CityLights(this.shared, city, SIGHT), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
+    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new Fountain(this.shared), new RoofParties(this.shared), new Entrances(this.shared), new Hochbahn(this.shared), new CityLights(this.shared, city, SIGHT), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 
