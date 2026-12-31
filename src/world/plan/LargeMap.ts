@@ -17,7 +17,7 @@ const INK: Readonly<Record<Kind, string>> = { street: '#cfeaff', square: '#ffd3e
 /** What is painted: the plan with its names, or the names alone. */
 type Leaf = Sheet & { plan: boolean; /** with which signs around the names */ dress: number };
 /** A sign that lies on the map. A locked one says only from when on it is open. */
-export interface Hung { x: number; z: number; title: string; lock?: number }
+export interface Hung { title: string; lock?: number }
 
 /**
  * The large map: where one looks, and its picture. Moving and zooming shows the last picture shifted and stretched; the exact one follows when it is done. It has two looks:
@@ -54,9 +54,7 @@ export class LargeMap {
   private mine = true; private readonly me: { x: number; z: number }; private went = false;
 
   private names: Name[] = [];
-  /** the places with their names, of which a long one has three lines, and the arrow of the player */
-  private blocks: Block[] = [];
-  /** what else no name may lie on at a zoom */
+  /** what no name may lie on at a zoom */
   private others: (zoom: number) => readonly Block[] = () => [];
   private dressed = 0;
 
@@ -70,7 +68,6 @@ export class LargeMap {
   dress(signs: readonly Hung[], named: boolean, others: (zoom: number) => readonly Block[]) {
     // a place has its name beside its sign
     this.names = named ? this.atlas.names.filter((n) => !signs.some((m) => m.lock === undefined && m.title === n.text)) : [];
-    this.blocks = [...signs.map((m) => (m.lock === undefined ? { x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 } : { x: m.x, z: m.z, left: 20, right: 20, up: 16, down: 30 })), { ...this.me, left: 18, right: 18, up: 18, down: 18 }];
     this.others = others; this.labels.zoom = 0; this.naming = null; this.dressed++; this.stale = true;
   }
 
@@ -162,14 +159,17 @@ export class LargeMap {
   private *paint(s: Leaf): Generator<void> {
     if (s.plan) yield* this.atlas.paint(s, this.ratio); else { s.canvas.width = Math.round(s.w * this.ratio); s.canvas.height = Math.round(s.h * this.ratio); }
     // whoever drags wants the next picture before this one is done, and that goes on with the same names
+    let { list } = this.labels;
     if (this.labels.zoom !== s.zoom) {
-      if (this.naming?.zoom !== s.zoom) this.naming = { zoom: s.zoom, steps: place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), [...this.blocks, ...this.others(s.zoom)]) };
-      for (;;) { const r = this.naming.steps.next(); if (r.done) { this.labels = { zoom: s.zoom, list: r.value }; this.naming = null; break; } yield; }
+      const naming = this.naming?.zoom === s.zoom ? this.naming : this.naming = { zoom: s.zoom, steps: place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), this.others(s.zoom)) };
+      for (;;) { const r = naming.steps.next(); if (r.done) { list = r.value; break; } yield; }
+      // other signs may lie on it by now, and for them the names are looked for anew
+      if (this.naming === naming) { this.labels = { zoom: s.zoom, list }; this.naming = null; }
     }
     const c = s.canvas.getContext('2d')!, r = this.ratio, k = s.zoom * r, over = (f: (c: Pen, px: number) => void) => { if (!this.rails) return; c.setTransform(k, 0, 0, k, (s.w / 2 - s.x * s.zoom) * r, (s.h / 2 - s.z * s.zoom) * r); f(c, 1 / s.zoom); };
     over(lines);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    for (const { text, kind, size, at } of this.labels.list) {
+    for (const { text, kind, size, at } of list) {
       const points = [...text].flatMap((ch, i) => { const x = ((at[i * 3] - s.x) * s.zoom + s.w / 2) * r, y = ((at[i * 3 + 1] - s.z) * s.zoom + s.h / 2) * r, a = at[i * 3 + 2]; return x < -40 || y < -40 || x > s.canvas.width + 40 || y > s.canvas.height + 40 ? [] : [{ ch, x, y, u: Math.cos(a) * r, v: Math.sin(a) * r }]; });
       if (!points.length) continue;
       c.font = FONT[kind === 'street' ? 'street' : 'square'].replace('100px', `${size}px`); c.fillStyle = INK[kind];

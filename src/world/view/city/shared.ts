@@ -1,4 +1,4 @@
-import { type Color, type DataArrayTexture, DataTexture, LinearFilter, type Object3D, type PerspectiveCamera, RGBAFormat, type Texture, Vector3 } from 'three';
+import { type Color, type DataArrayTexture, DataTexture, LinearFilter, type Material, Mesh, type Object3D, type PerspectiveCamera, PlaneGeometry, RGBAFormat, type Texture, Vector3 } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { PlanarReflection } from '@/game/rendering/PlanarReflection';
 import type { QualityProfile } from '@/game/rendering/quality';
@@ -52,6 +52,12 @@ export interface Layer {
   behind?(): Object3D[];
   dispose(): void;
 }
+
+/**
+ * Never drawn. With this in the world CityView has the shaders of these looks made while the city loads, and not in the middle of the picture in which they are first seen. It has a real shape:
+ * without places or normals three.js would make other programs, which nobody uses.
+ */
+export const unseen = <T extends Material[]>(...looks: T) => { const m = new Mesh(new PlaneGeometry(), looks); m.visible = false; return m; };
 
 /** 1 for whoever has asked for calm pictures: no lightning, no torn signals, nothing that rushes. Sky looks the setting up. */
 export const uStill = { value: 0 };

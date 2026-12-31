@@ -3,11 +3,14 @@ import { useT } from '@/hooks/useT';
 import { useDevice } from '@/app/device';
 import { BOARDS } from '@/world/city/places';
 import { MapInput } from '@/world/plan/MapInput';
-import { Overflight, type Sign } from '@/world/plan/Overflight';
+import { type Flight, takeOff } from '@/world/plan/flight';
+import type { Sign } from '@/world/plan/Overflight';
 import './loading.css';
 
-/** What has to be there before anybody walks: the renderer with the plan of the city, the first ground with the figure, every street within sight, and all of it drawn once, so that nothing halts afterwards. */
-export const STEPS = ['Grafik und Bauplan', 'Stadt und Figur', 'Straßen und Häuser', 'Licht und Glas'] as const;
+/** What has to be there before anybody walks: the renderer with the plan of the city, the first ground with the figure, every street within sight, all of it drawn once, and everybody who is out there, so that nothing halts afterwards. */
+export const STEPS = ['Grafik und Bauplan', 'Stadt und Figur', 'Straßen und Häuser', 'Licht und Glas', 'Menschen und Verkehr'] as const;
+/** How much of what comes after the first two steps is there before the world begins to run behind the map. */
+export const SETTLED = 0.85;
 /** Milliseconds for which the city is shown from above at least, so that it does not just flash by. */
 export const LEAST = 2000;
 /** How much of the whole each of the first steps is; the streets and the light share the rest. */
@@ -18,7 +21,7 @@ const BIG = new Set(['gate', 'reichstag', 'kanzleramt', 'potsdamer', 'gendarmenm
 /** How far loading is, from 0 to 1, and which of STEPS that is. `built`: the first two that are done; `share`: of the rest. */
 export function loaded(built: number, share: number): { whole: number; step: number } {
   if (built < 2) return { whole: AFTER[built], step: built };
-  return { whole: AFTER[2] + (1 - AFTER[2]) * share, step: share < 0.5 ? 2 : 3 };
+  return { whole: AFTER[2] + (1 - AFTER[2]) * share, step: share < SETTLED / 2 ? 2 : share < SETTLED ? 3 : 4 };
 }
 
 /**
@@ -28,23 +31,23 @@ export function loaded(built: number, share: number): { whole: number; step: num
 export function LoadingMap({ built, share, at, streets, calm, done, onGone }: {
   built: number; share: RefObject<number>; at: { x: number; z: number }; streets?: Readonly<Record<string, readonly number[][]>>; /** nothing moves by itself */ calm: boolean; done: boolean; onGone(): void;
 }) {
-  const t = useT(), touch = useDevice((s) => s.device) === 'touch', box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), number = useRef<HTMLElement>(null), bar = useRef<HTMLDivElement>(null);
-  const flight = useRef<Overflight | null>(null), [step, setStep] = useState(0), [sign, setSign] = useState<Sign | null>(null), [lands, setLands] = useState(false), now = useRef({ built, onGone, t });
+  const t = useT(), touch = useDevice((s) => s.device) === 'touch', box = useRef<HTMLDivElement>(null), number = useRef<HTMLElement>(null), bar = useRef<HTMLDivElement>(null);
+  const flight = useRef<Flight | null>(null), [step, setStep] = useState(0), [sign, setSign] = useState<Sign | null>(null), [lands, setLands] = useState(false), now = useRef({ built, onGone, t });
   useEffect(() => { now.current = { built, onGone, t }; });
   const board = sign && BOARDS.find((b) => b.id === sign.id);
   const [from] = useState(at);
   useEffect(() => {
-    const el = box.current!, f = flight.current = new Overflight(canvas.current!, from, BOARDS.map((b) => ({ id: b.id, x: b.x, z: b.z, title: now.current.t(b.title), big: BIG.has(b.id), calm: b.calm })), calm);
-    const input = new MapInput(el, { close: () => {}, turn: () => {}, route: () => {}, filter: () => {}, home: () => f.fly(from.x, from.z), pick: () => f.tap(f.size.w / 2, f.size.h / 2), tap: (x, y) => f.tap(x, y) });
+    const el = box.current!, f = flight.current = takeOff(el, from, BOARDS.map((b) => ({ id: b.id, x: b.x, z: b.z, title: now.current.t(b.title), big: BIG.has(b.id), calm: b.calm })), calm, {
+      shown: (n) => { if (number.current) number.current.textContent = String(n); if (bar.current) bar.current.style.transform = `scaleX(${n / 100})`; }, sign: setSign, gone: () => now.current.onGone(),
+    });
+    const input = new MapInput(el, { close: () => {}, turn: () => {}, route: () => {}, filter: () => {}, home: () => f.fly(from.x, from.z), pick: () => f.tap(el.clientWidth / 2, el.clientHeight / 2), tap: (x, y) => f.tap(x, y) });
     // what leads out of here is for the page
-    input.map = f; input.live = true; let raf = 0, last = performance.now(), shown = -1;
-    f.onSign = setSign; f.onGone = () => now.current.onGone();
-    f.onFrame = () => {
-      const { whole, step: s } = loaded(now.current.built, share.current); f.share = Math.max(f.share, whole); setStep(s);
-      const n = Math.round(f.shown * 100); if (n !== shown && number.current) { shown = n; number.current.textContent = String(n); bar.current!.style.transform = `scaleX(${f.shown})`; }
-    };
-    const sized = new ResizeObserver(() => f.resize(el.clientWidth, el.clientHeight)); sized.observe(el); f.resize(el.clientWidth, el.clientHeight);
-    const loop = (time: number) => { raf = requestAnimationFrame(loop); input.poll(Math.min(0.05, (time - last) / 1000)); last = time; f.frame(time); }; raf = requestAnimationFrame(loop);
+    input.map = f; input.live = true; let raf = 0, last = performance.now(), had = -1;
+    const size = () => f.resize(el.clientWidth, el.clientHeight, devicePixelRatio), sized = new ResizeObserver(size); sized.observe(el); size();
+    const loop = (time: number) => {
+      raf = requestAnimationFrame(loop); input.poll(Math.min(0.05, (time - last) / 1000)); last = time;
+      const { whole, step: s } = loaded(now.current.built, share.current); setStep(s); if (whole > had) f.share(had = whole);
+    }; raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); sized.disconnect(); input.dispose(); f.dispose(); flight.current = null; };
   }, [from, calm, share]);
   useEffect(() => { if (streets) flight.current?.drive(streets); }, [streets, calm]);
@@ -52,7 +55,6 @@ export function LoadingMap({ built, share, at, streets, calm, done, onGone }: {
   const closer = (k: number) => () => flight.current?.zoom(k);
   return (
     <div ref={box} className="loadmap" data-testid="loading-map" data-lands={lands || undefined}>
-      <canvas ref={canvas} aria-hidden="true" />
       <div className="loadmap-veil" />
       <div className="loadmap-head"><p className="label text-gold">{t('Offene Welt')}</p><h1 className="title metal">{t('Berlin')}</h1></div>
       {board && <aside key={board.id} className="loadmap-card" aria-live="polite"><h2 className="label">{t(board.title)}</h2><p>{t(board.text)}</p></aside>}

@@ -35,6 +35,8 @@ export class Gliders {
 
   quality(q: QualityProfile) { const low = q.id === 'LOW'; this.near = low ? 26 : 42; this.few = low ? 3 : 6; this.mid = low ? 90 : 150; this.most = low ? 12 : 22; }
   /** Called when the city is there: first come the streets. */
+  /** Whether they are still on the way. */
+  get waits(): boolean { return this.asked && !this.rows.size; }
   load() {
     if (this.asked) return; this.asked = true;
     pieces('assets/sky/glider.glb').then((of) => {

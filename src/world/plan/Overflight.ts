@@ -1,4 +1,3 @@
-import { assetUrl } from '@/services/assetUrl';
 import { approach, limit, type Sight, type Size, toScreen, toWorld, zoomAt } from './sight';
 
 /**
@@ -7,11 +6,13 @@ import { approach, limit, type Sight, type Size, toScreen, toWorld, zoomAt } fro
  */
 export const PHOTO = { x0: -2250, z0: -1250, step: 500, nx: 10, ny: 6, lean: Math.sin((52 * Math.PI) / 180) } as const;
 const { x0, z0, step, nx, ny, lean } = PHOTO, /** the city in the picture, which is a little larger */ AREA = { x0, z0: z0 * lean, x1: 2500, z1: 2500 * lean };
-export const photoUrl = (piece?: readonly [number, number]): string => assetUrl(`assets/ui/berlin/${piece ? piece.join('_') : 'all'}.webp`);
+/** The pictures by name: the whole of it, and every piece. */
+export const PHOTOS: readonly string[] = ['all', ...Array.from({ length: nx * ny }, (_, i) => `${i % nx}_${Math.floor(i / nx)}`)];
 
 /** Something with a name on it. `big`: seen from far away as well. `calm`: a place of silence. */
 export interface Sign { id: string; x: number; z: number; title: string; big?: boolean; calm?: boolean }
-interface Piece { x: number; z: number; img: HTMLImageElement; since: number }
+type Surface = HTMLCanvasElement | OffscreenCanvas;
+interface Piece { img: ImageBitmap | null; since: number }
 interface Ripple { x: number; z: number; since: number }
 interface Car { line: readonly number[]; long: number; at: number; speed: number; hue: string }
 
@@ -27,7 +28,10 @@ export const TOUR: readonly (readonly [id: string, zoom: number, seconds: number
 export const lightAt = (share: number, far: number): number => 90 + far * 1.35 * share ** 1.6;
 const smooth = (k: number) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
 
-/** The city from above while it is loading: it is dark, and the light spreads from the place where one is going to stand, as far as loading is. One can move it, come closer, and light it up with a touch. */
+/** Unpacked beside whoever asks. */
+const picture = async (url: string): Promise<ImageBitmap> => { const r = await fetch(url, { priority: 'low' }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return createImageBitmap(await r.blob()); };
+
+/** The city from above while it is loading. It works on a page and in a helper beside it, see flight.ts: it is dark, and the light spreads from the place where one is going to stand, as far as loading is. One can move it, come closer, and light it up with a touch. */
 export class Overflight {
   now: Sight; size: Size = { w: 1, h: 1 };
   /** how far loading is, and what of it is shown: the light never jumps */
@@ -35,18 +39,20 @@ export class Overflight {
   /** after every picture */
   onFrame: () => void = () => undefined; onGone: () => void = () => undefined; /** the camera goes to a place, by itself or because of a touch */ onSign: (sign: Sign) => void = () => undefined;
   private goal: Sight; private free = false; private leg = 0; private legs = 0; private from: Sight; private last = 0; private ratio = 1; private lands: { since: number; from: Sight } | null = null;
-  private readonly c: CanvasRenderingContext2D; private readonly dark = document.createElement('canvas'); private readonly d: CanvasRenderingContext2D;
-  private readonly all = new Image(); private readonly pieces = new Map<string, Piece>(); private busy = 0; private readonly ripples: Ripple[] = []; private cars: Car[] = [];
+  private readonly c: OffscreenCanvasRenderingContext2D; private readonly dark: Surface; private readonly d: OffscreenCanvasRenderingContext2D;
+  private all: ImageBitmap | null = null; private gone = false; private readonly pieces = new Map<string, Piece>(); private busy = 0; private readonly ripples: Ripple[] = []; private cars: Car[] = [];
   private readonly home: { x: number; z: number }; private readonly far: number; private readonly ranked: readonly Sign[];
 
-  /** `at`: where one is going to stand. `calm`: nothing moves by itself. */
-  constructor(private readonly canvas: HTMLCanvasElement, at: { x: number; z: number }, private readonly signs: readonly Sign[], private readonly calm: boolean) {
+  /** `at`: where one is going to stand. `calm`: nothing moves by itself. `urls`: where PHOTOS are. */
+  constructor(private readonly canvas: Surface, at: { x: number; z: number }, private readonly signs: readonly Sign[], private readonly calm: boolean, private readonly urls: Readonly<Record<string, string>>) {
     this.ranked = [...signs].sort((a, b) => Number(!!b.big) - Number(!!a.big));
-    this.c = canvas.getContext('2d', { alpha: false })!; this.d = this.dark.getContext('2d')!; this.all.src = photoUrl(); this.all.decoding = 'async';
+    this.dark = typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+    this.c = canvas.getContext('2d', { alpha: false }) as OffscreenCanvasRenderingContext2D; this.d = this.dark.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    picture(urls.all).then((b) => { if (this.gone) b.close(); else this.all = b; }, () => undefined);
     this.home = { x: at.x, z: at.z * lean }; this.now = this.goal = this.from = { ...this.home, zoom: 0.42 };
     this.far = Math.max(...[AREA.x0, AREA.x1].flatMap((x) => [AREA.z0, AREA.z1].map((z) => Math.hypot(x - at.x, z / lean - at.z))));
   }
-  resize(w: number, h: number) { this.size = { w, h }; this.ratio = Math.min(devicePixelRatio, 2); this.canvas.width = Math.round(w * this.ratio); this.canvas.height = Math.round(h * this.ratio); this.dark.width = Math.ceil(w / GRAIN); this.dark.height = Math.ceil(h / GRAIN); this.now = this.from = this.held(this.now); this.goal = this.held(this.goal); }
+  resize(w: number, h: number, ratio: number) { this.size = { w, h }; this.ratio = Math.min(ratio, 2); this.canvas.width = Math.round(w * this.ratio); this.canvas.height = Math.round(h * this.ratio); this.dark.width = Math.ceil(w / GRAIN); this.dark.height = Math.ceil(h / GRAIN); this.now = this.from = this.held(this.now); this.goal = this.held(this.goal); }
   private held(s: Sight): Sight { return limit(s, this.size, AREA, NEAREST); }
 
   /** The lines of the streets, on which cars go from now on. */
@@ -75,7 +81,7 @@ export class Overflight {
     this.shown += (this.share - this.shown) * (1 - Math.exp(-dt * 2.5)); this.steer(time, dt);
     const { now } = this, at = (x: number, z: number) => toScreen(now, size, x, z), k = now.zoom;
     c.setTransform(ratio, 0, 0, ratio, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#04050f'; c.fillRect(0, 0, w, h);
-    if (this.all.complete && this.all.naturalWidth) { const [x, y] = at(AREA.x0, AREA.z0); c.drawImage(this.all, x, y, nx * step * k, ny * step * k); }
+    if (this.all) { const [x, y] = at(AREA.x0, AREA.z0); c.drawImage(this.all, x, y, nx * step * k, ny * step * k); }
     if (k > FINE) this.fine(time, at, k);
     this.traffic(dt, at, k); this.night(time, at, k); this.front(time, at, k); if (!this.lands) this.label(time, at, k); this.onFrame();
     if (this.lands && time - this.lands.since > FALLS) this.onGone();
@@ -93,12 +99,12 @@ export class Overflight {
     const { c, size: { w, h }, pieces } = this, wants: { d: number; ix: number; iy: number }[] = [];
     for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
       const x = AREA.x0 + ix * step, z = AREA.z0 + iy * step, [sx, sy] = at(x, z), s = step * k; if (sx > w || sy > h || sx + s < 0 || sy + s < 0) continue;
-      const p = pieces.get(`${ix}_${iy}`); if (!p) { wants.push({ d: Math.hypot(sx + s / 2 - w / 2, sy + s / 2 - h / 2), ix, iy }); continue; } if (!p.since) continue;
+      const p = pieces.get(`${ix}_${iy}`); if (!p) { wants.push({ d: Math.hypot(sx + s / 2 - w / 2, sy + s / 2 - h / 2), ix, iy }); continue; } if (!p.img) continue;
       // a seam between two pieces is seen as soon as they do not lie on whole points
       c.globalAlpha = Math.min(1, (time - p.since) / COMES); const l = Math.round(sx), t = Math.round(sy); c.drawImage(p.img, l, t, Math.round(sx + s) - l, Math.round(sy + s) - t);
     }
     c.globalAlpha = 1; wants.sort((a, b) => a.d - b.d);
-    for (const { ix, iy } of wants) { if (this.busy >= 2) break; const p: Piece = { x: ix, z: iy, img: new Image(), since: 0 }; pieces.set(`${ix}_${iy}`, p); this.busy++; p.img.fetchPriority = 'low'; p.img.src = photoUrl([ix, iy]); p.img.decode().then(() => { p.since = performance.now(); }, () => undefined).finally(() => { this.busy--; }); }
+    for (const { ix, iy } of wants) { if (this.busy >= 2) break; const name = `${ix}_${iy}`, p: Piece = { img: null, since: 0 }; pieces.set(name, p); this.busy++; picture(this.urls[name]).then((b) => { if (this.gone) b.close(); else { p.img = b; p.since = performance.now(); } }, () => undefined).finally(() => { this.busy--; }); }
   }
   private traffic(dt: number, at: (x: number, z: number) => [number, number], k: number) {
     const { c, size: { w, h } } = this, s = Math.max(1.4, Math.min(3.4, k * 2.4)); c.globalCompositeOperation = 'lighter';
@@ -141,5 +147,5 @@ export class Overflight {
       c.strokeStyle = 'rgb(4 5 15 / 0.85)'; c.lineWidth = 4; c.strokeText(name, x + 12, y + 1); c.fillStyle = '#f4efe2'; c.fillText(name, x + 12, y + 1);
     }
   }
-  dispose() { this.canvas.width = this.dark.width = 0; this.pieces.clear(); this.onFrame = this.onGone = this.onSign = () => undefined; }
+  dispose() { this.gone = true; this.canvas.width = this.dark.width = 0; for (const p of [{ img: this.all }, ...this.pieces.values()]) p.img?.close(); this.all = null; this.pieces.clear(); this.onFrame = this.onGone = this.onSign = () => undefined; }
 }

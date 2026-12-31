@@ -132,7 +132,9 @@ export class Tale implements Extra {
 
   /** The lantern walks where there was room beside the player, so it never runs into anything. */
   private follow(dt: number, me: ReturnType<TaleHost['me']>): void {
-    const { lantern: l, crumbs, film } = this; if (film || this.home) return;
+    const { lantern: l, crumbs, film } = this; if (film) return;
+    // the ground at its place may come long after the lantern itself: until then it would stand in it up to its hips
+    if (this.home) { l.y = this.ground.height(l.x, l.z) ?? l.y; return; }
     const on = this.along && me.foot && !(this.n === 2 && this.chase?.mood === 'caught' && this.over > 0.6 && Math.hypot(l.x - this.fuse.x, l.z - this.fuse.z) < 2.4), { trod } = this, side = () => { const at = beside(me, (...a) => this.ground.sweep(...a)), y = this.ground.height(at.x, at.z); Object.assign(trod, { x: me.x, y: me.y, z: me.z }); return { ...at, y: y !== null && Math.abs(y - me.y) < 0.8 ? y : me.y }; };
     if (!this.along || !me.foot) { crumbs.length = 0; l.pose.run = damp(l.pose.run, 0, 8, dt); l.group.userData.gone = true; return; }
     if (!crumbs.length || Math.hypot(trod.x - me.x, trod.z - me.z) > 6 || Math.abs(trod.y - me.y) > 5) {

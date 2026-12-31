@@ -105,7 +105,7 @@ export class Others implements Extra {
   onEgg: ((id: string, ago: number, n: number) => void) | null = null;
   /** the piggy bank on the square: how it stands, and the own number */
   onFest: ((m: Hunted, self: number) => void) | null = null;
-  fest(n: number) { this.link?.send({ t: 'fest', n }); }
+  fest(n: number, file?: number) { this.link?.send({ t: 'fest', n, file }); }
   /** Where somebody else is. */
   whereIs(id: number): { x: number; y: number; z: number } | null { return this.all.get(id)?.track.last ?? null; }
   /** The player has set it off. A server that does not know this hears nothing. */

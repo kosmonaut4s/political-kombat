@@ -387,6 +387,12 @@ test('phone: in the open world the left thumb walks, the right one looks around,
   // the stick lies there to be seen, comes to the thumb, and a tap on the runner makes it faster
   const at = async () => { const b = (await page.getByTestId('world-stick').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; }, rest = await at(), run = page.getByRole('button', { name: 'Rennen' });
   expect(rest[0]).toBeLessThan(width / 3); expect(rest[1]).toBeGreaterThan(height * 0.6);
+  // however many signs hang on the left, none of them lies under it
+  expect(await page.evaluate(() => {
+    const column = document.querySelector('[data-testid=world-figure]')!.closest('header')!.parentElement!, stick = document.querySelector('[data-testid=world-stick]')!.getBoundingClientRect();
+    const signs = [290, 290, 170, 90].map((w) => { const e = document.createElement('p'); e.style.cssText = `width: ${w}px; height: 44px`; column.append(e); return e; }), low = Math.max(...signs.map((e) => e.getBoundingClientRect()).filter((b) => b.left < stick.right && b.right > stick.left).map((b) => b.bottom));
+    signs.forEach((e) => e.remove()); return low - stick.top;
+  })).toBeLessThan(0);
   await touch('touchStart', [1, ...l]); await touch('touchMove', [1, l[0], l[1] + 40]);
   await expect.poll(async () => { const [x, y] = await at(); return Math.hypot(x - l[0], y - l[1]); }).toBeLessThan(2);
   const b = (await run.boundingBox())!, tap: [number, number] = [b.x + b.width / 2, b.y + b.height / 2], thumb: [number, number, number] = [1, l[0], l[1] + 40];

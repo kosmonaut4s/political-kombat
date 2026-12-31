@@ -1,5 +1,4 @@
 import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
-import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 
 /** Metres of the pictures: the procession in bronze runs once along two sides of the base, a piece of the capital goes eight times around it, the mosaic once around the wall of the hall. */
@@ -13,7 +12,7 @@ const [SKIN, WHITE, RED, BLUE, GREEN, OCHRE, PLUM, DARK, BROWN, LEAF, SAND, SKY]
  */
 export class Easel {
   readonly high: Float32Array;
-  readonly ink: Uint8Array;
+  readonly ink: Uint8Array<ArrayBuffer>;
   constructor(readonly w: number, readonly h: number, readonly per: number) { this.high = new Float32Array(w * h); this.ink = new Uint8Array(w * h * 4); }
 
   /** From one point to the other, thick at both ends as given, `out` as far as its edge stands out (0 to 1), with folds of cloth along it. */
@@ -106,7 +105,7 @@ export function glass(w: number): Easel {
 }
 
 /** For a shader: which way the surface leans (x to the right, y up), how far it stands out, and how open it is to the light. `deep` is what 1 stands for, in metres. */
-export function relief({ w, h, per, high }: Easel, deep: number): Uint8Array {
+export function relief({ w, h, per, high }: Easel, deep: number): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(w * h * 4), reach = Math.max(2, Math.round(per * 0.07)), soft = new Float32Array(w * h), n = reach * 2 + 1, by = 1 / n;
   // how high it is around a place: summed along the rows, then along the columns
   for (let j = 0; j < h; j++) { let sum = 0; for (let i = -reach; i <= reach; i++) sum += high[j * w + ((i + w) % w)]; for (let i = 0; i < w; i++) { soft[j * w + i] = sum * by; sum += high[j * w + ((i + reach + 1) % w)] - high[j * w + ((i - reach + w) % w)]; } }
@@ -130,10 +129,25 @@ function granite(size: number): HTMLCanvasElement {
   return el;
 }
 
-/** All pictures of the column. A weak chip gets them in half the size. */
-export function columnArt(d: Disposer, fine: boolean, anisotropy: number) {
-  const k = fine ? 1 : 2, ready = <T extends DataTexture | CanvasTexture>(t: T): T => { t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return d.add(t); };
-  const data = (px: Uint8Array, e: Easel) => ready(new DataTexture(px, e.w, e.h, RGBAFormat)), bronze = frieze(3072 / k), top = crown(384 / k), wall = glass(2048 / k), stone = ready(new CanvasTexture(granite(512 / k)));
+/** The pictures that are drawn point by point, for `k` times smaller ones: as wide as WIDE says. */
+const WIDE = { frieze: 3072, crown: 384, glass: 2048 }, SHAPE = { frieze: FRIEZE, crown: CROWN, glass: GLASS };
+type Drawn = keyof typeof WIDE;
+export function columnPoints(name: Drawn, k: number): Uint8Array<ArrayBuffer> {
+  const w = WIDE[name] / k; if (name === 'glass') return glass(w).ink; return name === 'frieze' ? relief(frieze(w), 0.24) : relief(crown(w), 0.3);
+}
+/** All pictures of the column. A weak chip gets them in half the size. `later` fills those that are drawn. */
+export function columnArt(fine: boolean, anisotropy: number, later: (t: DataTexture, name: Drawn, k: number) => DataTexture) {
+  const k = fine ? 1 : 2, ready = <T extends DataTexture | CanvasTexture>(t: T): T => { t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return t; };
+  const drawn = (name: Drawn) => { const w = WIDE[name] / k, { long, high } = SHAPE[name]; return { value: later(ready(new DataTexture(null, w, Math.round((w * high) / long), RGBAFormat)), name, k) }; }, stone = ready(new CanvasTexture(granite(512 / k)));
   stone.wrapT = RepeatWrapping; stone.colorSpace = SRGBColorSpace;
-  return { tFrieze: { value: data(relief(bronze, 0.24), bronze) }, tCrown: { value: data(relief(top, 0.3), top) }, tGlass: { value: data(wall.ink, wall) }, tStone: { value: stone } };
+  return { tFrieze: drawn('frieze'), tCrown: drawn('crown'), tGlass: drawn('glass'), tStone: { value: stone } };
+}
+export type ColumnArt = ReturnType<typeof columnArt>;
+
+/** Another graphics level. The shader holds on to the places of the pictures, so the new ones go into the same places, or it would show the small ones until the next start. */
+export function changeArt(art: ColumnArt, anisotropy: number, next?: ColumnArt) {
+  for (const k of Object.keys(art) as (keyof ColumnArt)[]) {
+    if (next) { art[k].value.dispose(); art[k].value = next[k].value; }
+    else if (art[k].value.anisotropy !== anisotropy) { art[k].value.anisotropy = anisotropy; /* one that is still being drawn goes to the chip by itself */ if (art[k].value.version) art[k].value.needsUpdate = true; }
+  }
 }

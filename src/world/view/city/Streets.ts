@@ -7,6 +7,7 @@ import { groundMesh } from '../chunkMesh';
 import { type Frame, type Layer, type Shared, uFine, uStill } from './shared';
 import { borderMaterial, groundMaterial, type Level, plainMaterial, type Uniforms, wallMaterial, waterMaterial } from './StreetsShader';
 import { Wake } from './StreetsSteps';
+import { later } from './bake';
 import { fineTexture } from './StreetsTexture';
 
 /** Height of a railing and metres between its posts. */
@@ -44,8 +45,8 @@ export class Streets implements Layer {
   quality({ q, reflection }: Shared) {
     const { u } = this, level: Level = q.id === 'LOW' ? 0 : q.reflectWorld ? 2 : 1, size = level ? 512 : 256;
     if (reflection) { u.tRefl.value = reflection.uniforms.tRefl.value; u.uReflMatrix.value = reflection.uniforms.uReflMatrix.value; u.uReflLod.value = reflection.uniforms.uReflLod.value; }
-    if (this.fine?.image.width !== size) { this.fine?.dispose(); u.uFine.value = this.fine = fineTexture(size); }
-    if (this.fine.anisotropy !== q.anisotropy) { this.fine.anisotropy = q.anisotropy; this.fine.needsUpdate = true; }
+    if (this.fine?.image.width !== size) { this.fine?.dispose(); u.uFine.value = this.fine = later(fineTexture(size, null), 'fine', size); }
+    if (this.fine.anisotropy !== q.anisotropy) { this.fine.anisotropy = q.anisotropy; if (this.fine.image.data) this.fine.needsUpdate = true; }
     if (level === this.level) return;
     this.water?.dispose(); this.wall?.dispose();
     this.level = level; this.water = waterMaterial(level, u); this.wall = wallMaterial(level, u);
