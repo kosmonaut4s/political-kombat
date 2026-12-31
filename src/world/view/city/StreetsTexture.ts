@@ -2,7 +2,7 @@ import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrappin
 import { Rng } from '@/utils/random';
 
 /** What lies in which layer of the picture, and how many metres one tile of it covers. */
-export const FINE = { cloud: [0, 1], tar: [1, 1.2], mosaic: [2, 1.5], slab: [3, 4], grass: [4, 1.7], trace: [5, 16] } as const;
+export const FINE = { cloud: [0, 1], tar: [1, 1.2], mosaic: [2, 1.5], slab: [3, 4], grass: [4, 1.7], trace: [5, 16], grit: [6, 0.46] } as const;
 /** Metres that the distance to a trace of light reaches. */
 export const TRACE_REACH = 0.3;
 
@@ -25,9 +25,23 @@ export function cloud(N: number, seed: number, first: number, octaves: number, g
   return out;
 }
 
+/** Grains pressed against each other, `n` along a side: for every texel how far it lies inside of its grain (0 at the edge), and which one that is. */
+function grains(N: number, n: number, rng: Rng): { inside: Float32Array; id: Uint16Array } {
+  const inside = new Float32Array(N * N), id = new Uint16Array(N * N), at = Float32Array.from({ length: n * n * 2 }, () => rng.range(0.1, 0.9));
+  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) {
+    const u = (x / N) * n, v = (y / N) * n, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9;
+    for (let q = j - 1; q <= j + 1; q++) for (let p = i - 1; p <= i + 1; p++) {
+      const c = ((q + n) % n) * n + ((p + n) % n), dx = u - p - at[c * 2], dy = v - q - at[c * 2 + 1], d = dx * dx + dy * dy;
+      if (d < a) { b = a; a = d; id[k] = c; } else if (d < b) b = d;
+    }
+    inside[k] = Math.sqrt(b) - Math.sqrt(a);
+  }
+  return { inside, id };
+}
+
 /** The fine structure of all kinds of ground in one picture: normal in red and green, brightness in blue, height in alpha. The clouds and the traces of light have a meaning of their own. `N` texels along a side, a power of two. */
 export function fineTexture(N: number): DataArrayTexture {
-  const AREA = N * N, wrap = (i: number) => i & (N - 1), px = new Uint8Array(AREA * 4 * 6), soft = cloud(N, 1, 4, 6), wide = cloud(N, 2, 4, 5), grain = cloud(N, 3, 128, 2), rough = cloud(N, 4, 32, 3, 0.6), blades = cloud(N, 5, 64, 2, 0.9);
+  const AREA = N * N, wrap = (i: number) => i & (N - 1), px = new Uint8Array(AREA * 4 * 7), soft = cloud(N, 1, 4, 6), wide = cloud(N, 2, 4, 5), grain = cloud(N, 3, 128, 2), rough = cloud(N, 4, 32, 3, 0.6), blades = cloud(N, 5, 64, 2, 0.9);
   /** `steep` is how much a full step of the height tilts the surface between two texels. */
   const relief = (layer: number, height: Float32Array, tone: Float32Array, steep: number) => {
     for (let y = 0, k = 0, o = layer * AREA * 4; y < N; y++) for (let x = 0; x < N; x++, k++, o += 4) {
@@ -39,8 +53,18 @@ export function fineTexture(N: number): DataArrayTexture {
   for (let k = 0, o = 0; k < AREA; k++, o += 4) { px[o] = soft[k] * 255; px[o + 1] = wide[k] * 255; px[o + 2] = grain[k] * 255; px[o + 3] = rough[k] * 255; }
   const height = new Float32Array(AREA), tone = new Float32Array(AREA), rng = new Rng(11);
 
-  for (let k = 0; k < AREA; k++) { const g = grain[k]; height[k] = g * 0.8 + rough[k] * 0.2; tone[k] = 0.4 + 0.2 * rough[k] + (g > 0.94 ? 0.4 : 0); }
-  relief(FINE.tar[0], height, tone, 0.55);
+  // split stones of a centimetre in black bitumen: some stand out of it, some have sunk, one in nine is pale
+  const chips = grains(N, 104, new Rng(41)), lot = Float32Array.from({ length: 104 * 104 * 2 }, () => rng.next());
+  for (let k = 0; k < AREA; k++) {
+    const c = chips.id[k] * 2, out = lot[c], top = Math.min(1, chips.inside[k] * 2.6) * (0.35 + 0.65 * out), stone = Math.max(0, Math.min(1, top * 3 - 0.75));
+    height[k] = 0.12 + 0.72 * top + 0.16 * grain[k]; tone[k] = 0.24 + 0.1 * rough[k] + stone * (lot[c + 1] > 0.89 ? 0.62 : 0.06 + 0.3 * lot[c + 1]) + 0.06 * grain[k];
+  }
+  relief(FINE.tar[0], height, tone, 0.75);
+
+  // granite from close by: quartz and feldspar in all greys, one crystal in nine is dark mica
+  const own = grains(N, 118, new Rng(43)), kind = Float32Array.from({ length: 118 * 118 }, () => rng.next());
+  for (let k = 0; k < AREA; k++) { const c = kind[own.id[k]], g = grain[k]; height[k] = 0.45 * Math.min(1, own.inside[k] * 2.2) * (0.4 + 0.6 * c) + 0.3 * rough[k] + 0.25 * g; tone[k] = (c < 0.11 ? 0.16 + 1.5 * c : 0.4 + 0.34 * c) * (0.82 + 0.18 * Math.min(1, own.inside[k] * 3)) + 0.14 * (g - 0.5); }
+  relief(FINE.grit[0], height, tone, 0.8);
 
   // small stones, set by hand: every one a little out of line, with its own grey
   const n = 24, sx = new Float32Array(n * n), sy = new Float32Array(n * n), grey = new Float32Array(n * n);
@@ -69,7 +93,7 @@ export function fineTexture(N: number): DataArrayTexture {
   relief(FINE.grass[0], height, tone, 1.8);
 
   traces(N, px.subarray(FINE.trace[0] * AREA * 4), new Rng(29));
-  const t = new DataArrayTexture(px, N, N, 6);
+  const t = new DataArrayTexture(px, N, N, 7);
   t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
