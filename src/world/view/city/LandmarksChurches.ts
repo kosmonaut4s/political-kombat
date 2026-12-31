@@ -1,6 +1,6 @@
 import type { BufferGeometry } from 'three';
 import { Rng } from '@/utils/random';
-import { bays, face, frame, glass, hoop, lid, oculus, outline, pediment, type Post, sharp, statue, sweep } from './LandmarksClassic';
+import { bays, face, frame, glass, hoop, lid, oculus, outline, pediment, type Post, sharp, sweep } from './LandmarksClassic';
 import { Shape } from './LandmarksShape';
 
 type Row = readonly [number, number];
@@ -56,7 +56,7 @@ export function germanChurch(fine: boolean): BufferGeometry {
   }, () => { s.as('stone', 0.4, 9, 2).box(-0.4, 7.7, 0, 0.4, 15.8, 0.24).box(-0.48, 15, 0, 0.48, 15.8, 0.34).box(-0.46, 1.8, 0, 0.46, 7.2, 0.2); });
   // a balustrade with somebody at every corner, and the roof behind it
   s.as('stone', 18, 3, 1.6); sweep(s, way, sharp([[0.15, eaves], [0.15, 19.4], [0.22, 19.4], [0.22, 19.6], [-0.2, 19.6], [-0.2, eaves]])); s.as('copper', 17, 5, 0.45); lid(s, way, -0.1, eaves, mid[0], mid[1], 20.4);
-  if (fine) for (let i = 0; i < way.length; i++) if (i && Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z) < 1e-6 && way[i].x < -20.5) { const p = way[i], k = s.count; s.as('stone', 18, 3, 1.2).slab(0.45, 0.45, 19.3, 20); const b = s.count; s.as('relief', 18, 5, 0.6); statue(s, rng, 2.7, fine); face(s, b, 0, 0, 0, 0, 20); face(s, k, Math.atan2(p.nx, p.nz), 0, p.x, p.z); }
+  if (fine) for (let i = 0; i < way.length; i++) if (i && Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z) < 1e-6 && way[i].x < -20.5) { const p = way[i], k = s.count; s.as('stone', 18, 3, 1.2).slab(0.45, 0.45, 19.3, 20); const b = s.count; s.as('relief', 18, 5, 0.6); s.somebody(rng.chance(0.4) ? 'faith' : 'muse', 2.7); face(s, b, 0, 0, 0, 0, 20); face(s, k, Math.atan2(p.nx, p.nz), 0, p.x, p.z); }
   // the round storey and its dome
   const seg = fine ? 56 : 24, from = s.count, ring = (rows: readonly Row[]) => s.lathe(sharp(rows), seg);
   s.as('stone', 19, 4, 1.7); ring([[12.5, 18.5], [12.5, 20], [12.2, 20.2], [12.2, 23.6], [12.35, 23.7]]); s.as('green', 19, 5, 1.8); ring([[12.35, 23.7], [12.55, 23.7], [12.55, 24]]); s.as('stone', 19, 5, 1.8); ring([[12.55, 24], [13, 24.15], [13, 24.55], [12.3, 24.75]]);

@@ -1,8 +1,11 @@
-import { BufferAttribute, BufferGeometry, type Matrix4, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 
 /** What a part is made of. The shader in LandmarksLook.ts knows the same numbers. */
 export const LOOK = { stone: 0, shaft: 1, relief: 2, copper: 3, roof: 4, lamp: 5, line: 6, gold: 7, white: 8, pale: 9, green: 10 } as const;
 export type Look = keyof typeof LOOK;
+const LOOKS = Object.keys(LOOK) as Look[];
+/** Somebody of stone: a model of her own (LandmarksFigures.ts) that stands at this place of the house. */
+export interface Somebody { who: 'muse' | 'faith' | 'seated'; at: Matrix4; look: Look; power: number }
 type P3 = readonly [number, number, number];
 /** One ring of a body: its middle, half its width (to the side) and half its height (upright to the way it goes). */
 export type Ring = readonly [x: number, y: number, z: number, wide: number, high: number];
@@ -23,6 +26,7 @@ export class Shape {
   private idx = new Uint32Array(this.size * 6);
   private corners = 0;
   private now: [number, number, number, number] = [0, 0, 1, 0];
+  private readonly people: (Somebody & { from: number })[] = [];
 
   /** What comes next is made of this and lit like this. */
   as(look: Look, foot = 0, far = 1, power = 0): this { this.now = [LOOK[look], foot, far, power]; return this; }
@@ -116,9 +120,13 @@ export class Shape {
     return this.quad([r, y0, z1], [r, y0, z0], [x, y1, z0], [x, y1, z1]).quad([l, y0, z0], [l, y0, z1], [x, y1, z1], [x, y1, z0]);
   }
 
+  /** Somebody of stone here, who looks to +z and is `high` metres tall. She goes wherever the corners around her go, so she gets one that nobody sees. */
+  somebody(who: Somebody['who'], high: number): this { this.room(1, 0); this.people.push({ who, at: new Matrix4().makeScale(high, high, high), look: LOOKS[this.now[0]], power: this.now[3], from: this.count }); this.put(0, 0, 0, 0, 0); return this; }
+
   /** Moves everything since `from`. */
   move(from: number, m: Matrix4): this {
     for (let i = from; i < this.count; i++) { v.fromArray(this.pos, i * 3).applyMatrix4(m).toArray(this.pos, i * 3); v.fromArray(this.nor, i * 3).transformDirection(m).toArray(this.nor, i * 3); }
+    for (const p of this.people) if (p.from >= from) p.at.premultiply(m);
     return this;
   }
   /** Folds the squares since `from`, which reach from -1 to 1, into one place: a shader spreads them again towards the eye. */
@@ -142,7 +150,7 @@ export class Shape {
     const g = new BufferGeometry(), n = this.count, idx = this.idx.subarray(0, this.corners);
     g.setAttribute('position', new BufferAttribute(this.pos.slice(0, n * 3), 3)); g.setAttribute('normal', new BufferAttribute(this.nor.slice(0, n * 3), 3)); g.setAttribute('uv', new BufferAttribute(this.uv.slice(0, n * 2), 2)); g.setAttribute('aLook', new BufferAttribute(this.look.slice(0, n * 4), 4));
     g.setIndex(new BufferAttribute(n > 65535 ? idx.slice() : Uint16Array.from(idx), 1));
-    g.computeBoundingSphere();
+    g.computeBoundingSphere(); g.userData.people = this.people;
     return g;
   }
 }
