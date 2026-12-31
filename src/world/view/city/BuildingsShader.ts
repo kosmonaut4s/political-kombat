@@ -36,6 +36,12 @@ const VERT = /* glsl */`
   vOut = normalize( normal ); vAt = vec4( aWall.x * 0.01, position.y - aHouse.x * 0.01, ( modelMatrix * vec4( position, 1.0 ) ).xz ); vRay = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
 }`;
 
+/** Thousands of houses stand partly inside others and share the plane of a wall with them, and there the two would take turns. The lower one gives way, by a centimetre or two at a hundred metres, and only in the depth. */
+const GIVES_WAY = /* glsl */`
+#ifdef USE_REVERSED_DEPTH_BUFFER
+gl_Position.z *= 1.0 - 2e-4 / ( 1.0 + 0.1 * max( 0.0, vHouse.z ) ) - 3e-5 * vRnd.x;
+#endif`;
+
 /**
  * What the frame has worked out for the pixel of a wall before it asks the files of the builders. Metres, unless something else is said.
  * Every function of those files may also read what the whole shader knows: vHouse (two numbers of the house from 0 to 1 that the old code uses, its
@@ -415,7 +421,7 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
   material.customProgramCacheKey = () => 'pk-houses';
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT}`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERT}`).replace('#include <project_vertex>', `#include <project_vertex>\n${GIVES_WAY}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}`).replace('#include <color_fragment>', FRAG).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pkGlow;');
   };
   // pictures that a builder has drawn for its uniforms go when the houses go
