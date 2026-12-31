@@ -125,7 +125,7 @@ export class Hologram {
     // everything leans towards the camera: around the line that lies across its view
     const side = new Vector3(Math.sin(away), 0, -Math.cos(away)), over = (k: number) => new Matrix4().makeRotationAxis(side, -k), body = new Matrix4(); u.uGlobe.value.setFromMatrix4(body.multiplyMatrices(over(this.lean), new Matrix4().makeRotationY(this.spin))); u.uStand.value.setFromMatrix4(body.multiplyMatrices(over(up * 0.45), new Matrix4().makeRotationY(still ? 0.6 : now * 0.13 % (Math.PI * 2))));
     u.uFace.value.setFromMatrix4(body.makeRotationFromEuler(new Euler(up, Math.PI / 2 - away, 0, 'YXZ')));
-    const [lat, lon] = sun(now); (u.uSun.value as Vector3).copy(at((lat * 180) / Math.PI, (lon * 180) / Math.PI)); u.uPx.value = (lens.projectionMatrix.elements[5] * high) / 2; u.uRoll.value = still ? now / 20 : now / 6; u.uBand.value += ((earth < 0.5 && !broken ? 1 : 0) - u.uBand.value) * Math.min(1, dt * 1.5);
+    const [lat, lon] = sun(now); (u.uSun.value as Vector3).copy(at((lat * 180) / Math.PI, (lon * 180) / Math.PI)); u.uPx.value = (lens.projectionMatrix.elements[5] * high) / 2; u.uRoll.value = (now / (still ? 20 : 6)) % ON_BAND; u.uBand.value += ((earth < 0.5 && !broken ? 1 : 0) - u.uBand.value) * Math.min(1, dt * 1.5);
     this.write(now, m, broken); const k = broken ? flick * 0.6 : ease(RISES[0] - 1, RISES[0] + 2, woke), c = earth; out.beam.set(SKY[0] * c + (1 - c) * (hues[0] + hues[3]) * 0.4, SKY[1] * c + (1 - c) * (hues[1] + hues[4]) * 0.4, SKY[2] * c + (1 - c) * (hues[2] + hues[5]) * 0.4).multiplyScalar(k * (0.85 + 0.15 * gain));
   }
 }

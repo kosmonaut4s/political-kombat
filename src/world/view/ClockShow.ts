@@ -28,6 +28,6 @@ export class ClockShow implements Extra {
   /** What the button does for somebody who stands at the column; null for everybody else. */
   near(x: number, y: number, z: number, tell: (text: string) => void): { title: string; use(): void } | null {
     const { clock } = this.s.view; if (!clock?.runs || Math.hypot(x - CLOCK.x, z - CLOCK.z) > REACH || Math.abs(y - CLOCK_Y) > 1.5) return null;
-    return { title: tr('Weltzeituhr fragen'), use: () => { const got = clock.ask(); if (!got) return; audio.play('tech', { gain: 0.5, rate: 1.2 }); tell(tr('In {city} ist es jetzt {time} Uhr.', { city: got.name, time: got.time })); } };
+    return { title: tr('Weltzeituhr fragen'), use: () => { const got = clock.ask(); if (!got) return; audio.play('tech', { gain: 0.5, rate: 1.2 }); tell(tr('{city}: Dort ist es jetzt {time} Uhr.', { city: got.name, time: got.time })); } };
   }
 }

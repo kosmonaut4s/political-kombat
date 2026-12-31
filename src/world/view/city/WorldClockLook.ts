@@ -12,7 +12,7 @@ export const ROSE = 3.5, LIT = 27;
 
 /** What all lamps of the clock do. `uClock`: seconds since somebody has wound it up; `uBroken`: 1 while it only flickers now and then; `uShow`: how strong the great show is, and its two colours. */
 export const LAMPS_GLSL = /* glsl */`
-uniform float uClock, uBroken, uTime, uStill, uMinute, uAsk, uShow; uniform vec3 uHueA, uHueB, uBeam;
+uniform mediump sampler2DArray uFine; uniform float uClock, uBroken, uTime, uStill, uMinute, uAsk, uShow; uniform vec3 uHueA, uHueB, uBeam;
 float fieldAt( float a ) { return mod( ( 1.439897 - a ) / 0.2617994, 24.0 ); }
 /** how many fields it is from b to a, the shorter way round */
 float apart( float a, float b ) { return mod( a - b + 36.0, 24.0 ) - 12.0; }
@@ -51,7 +51,7 @@ export const metalAndEnamel = (d: Disposer, s: Shared, own: Record<string, { val
       c = mix( c, vec3( 0.75, 0.24, 0.025 ), smoothstep( 9.0, 11.5, h ) ); c = mix( c, vec3( 0.58, 0.075, 0.025 ), smoothstep( 12.0, 14.0, h ) ); c = mix( c, vec3( 0.34, 0.025, 0.03 ), smoothstep( 15.0, 17.5, h ) ); c = mix( c, vec3( 0.17, 0.025, 0.14 ), smoothstep( 18.0, 20.5, h ) ); return mix( c, vec3( 0.04, 0.045, 0.26 ), smoothstep( 21.0, 23.5, h ) );
     }
     /** A hand from the middle outwards, \`turn\` in rounds from the top. */
-    float hand( vec2 p, float turn, float long, float wide ) { float a = turn * 6.28319; vec2 d = vec2( sin( a ), cos( a ) ); float l = dot( p, d ), o = abs( dot( p, vec2( d.y, - d.x ) ) ), w = fwidth( p.x ) * 1.2; return ( 1.0 - smoothstep( wide - w, wide + w, o ) ) * step( - 0.12, l ) * step( l, long ); }
+    float hand( vec2 p, float turn, float reach, float wide ) { float a = turn * 6.28319; vec2 d = vec2( sin( a ), cos( a ) ); float l = dot( p, d ), o = abs( dot( p, vec2( d.y, - d.x ) ) ), w = fwidth( p.x ) * 1.2; return ( 1.0 - smoothstep( wide - w, wide + w, o ) ) * step( - 0.12, l ) * step( l, reach ); }
     void main() {
       vec3 n = normalize( vN ), v = normalize( cameraPosition - vSpot ), lamps = texture2D( uLight, vLit ).rgb; lamps *= lamps; int kind = int( vKind.r * 7.0 + 0.5 ); float high = vP.y;
       float around = atan( vP.z, vP.x ), field = fieldAt( around ), far = length( vP.xz ), open = lamps.g, worn = vKind.b; bool above = high > ${f(DRUM.top - 0.15)}; vec3 wave = waveAt( field );
@@ -154,7 +154,7 @@ export const beams = (d: Disposer, s: Shared, own: Record<string, { value: unkno
       vec4 mv = modelViewMatrix * vec4( p, 1.0 ); vV = - mv.xyz; vSide = normalMatrix * n; vFar = - mv.z; gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */`
-    varying float vOf; varying vec2 vUv; varying vec3 vSide, vV; varying float vFar; uniform float uGain; uniform mediump sampler2DArray uFine; ${LAMPS_GLSL}
+    varying float vOf; varying vec2 vUv; varying vec3 vSide, vV; varying float vFar; uniform float uGain; ${LAMPS_GLSL}
     void main() {
       float f = abs( dot( normalize( vSide ), normalize( vV ) ) ), dust = 0.65 + 0.7 * texture( uFine, vec3( vUv * vec2( 0.8, 2.2 ) + vec2( vOf * 0.37, - uTime * 0.045 ), 0.0 ) ).r; vec3 c;
       if ( vOf < ${BEAMS}.0 - 0.5 ) { float k = mod( vOf, 3.0 ); c = ( k < 1.0 ? uHueA : k < 2.0 ? uHueB : ( uHueA + uHueB ) * 0.5 ) * uShow * pow( max( 0.0, f ), 1.8 ) * pow( max( 0.0, 1.0 - vUv.y ), 1.6 ) * 0.85; }

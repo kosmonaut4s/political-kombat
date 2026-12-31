@@ -96,7 +96,6 @@ export class WorldClock implements Layer {
       const turn = ringTurn(now) + ((this.hour - right) * Math.PI) / 12; this.parts[1].matrix.makeRotationY(-turn).setPosition(this.foot); this.planets += dt * (Math.PI / 30) * Math.min(1, this.woke / 6) * (m.stage === 'burst' ? 3 : 1); this.parts[2].matrix.makeRotationY(this.planets).setPosition(this.foot); for (const p of this.parts) p.matrixWorldNeedsUpdate = true;
       // it tries again and again, for a moment only
       const beat = (time * 0.37) % 1, spark = Math.abs(Math.sin(Math.floor(time * 16) * 127.1)); this.flick = this.woke > 0 || beat > 0.42 ? 0 : (spark > 0.45 ? 0.35 + 0.65 * spark : 0.08) * (uStill.value ? 0.3 : 1);
-      if (this.woke > 0 && this.woke < 98 && this.woke < dt * 2) this.drawn = Math.max(this.drawn, 1);
       this.holo.update({ now, m, dt, woke: this.woke, flick: this.flick, lens, high: this.s.gr.gl.domElement.height, near }, this.out);
       own.uClock.value = this.woke; own.uBroken.value = this.woke > 0 ? 0 : this.flick > 0 ? still : 0; own.uMinute.value = m.minute; own.uAsk.value = this.holo.field; own.uShow.value = this.out.show; own.uHour.value = this.hour; own.uSpin.value = this.out.spin;
     } else for (const o of this.holo.all) o.visible = false;
