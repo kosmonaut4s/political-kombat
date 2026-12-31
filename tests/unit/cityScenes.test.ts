@@ -18,6 +18,7 @@ import { Rng } from '@/utils/random';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARENAS } from '@/world/city/arenas';
 import { afterFight, arenaFilm, triumph, ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
+import { BURST_SPOT, BURSTS, LIGHT, LIGHT_SPOT, MEET, MEET_SPOT } from '@/world/cinema/tale';
 import { readCity } from '@/world/city/City';
 import { BOARDS, placesIn } from '@/world/city/places';
 import { Ground } from '@/world/core/Ground';
@@ -55,9 +56,9 @@ vi.mock('@/game/animation/motion', async (original) => ({ ...(await original<obj
 beforeAll(readMotion);
 
 const IDS = RIVALS.map((r) => r.id), STEP = 1 / 20, HERO = 'pistorius';
-type Kind = 'meeting' | 'after' | 'sight' | 'arena' | 'triumph' | 'arrival' | 'finale';
+type Kind = 'meeting' | 'after' | 'sight' | 'arena' | 'triumph' | 'arrival' | 'finale' | 'tale';
 /** Seconds a scene of each kind may take. */
-const LONG: Readonly<Record<Kind, readonly [number, number]>> = { meeting: [6, 9], after: [4, 6], sight: [8, 12], arena: [8, 13], triumph: [5, 8.5], arrival: [8, 16], finale: [15, 25] };
+const LONG: Readonly<Record<Kind, readonly [number, number]>> = { meeting: [6, 9], after: [4, 6], sight: [8, 12], arena: [8, 13], triumph: [5, 8.5], arrival: [8, 16], finale: [15, 25], tale: [11, 29] };
 const ALL: [name: string, kind: Kind, scene: CityScene, rival: string, spot?: Spot | string][] = [
   ...IDS.map((id): (typeof ALL)[number] => [`meeting ${id}`, 'meeting', meeting(id), id]),
   ...IDS.flatMap((id): (typeof ALL)[number][] => [[`won against ${id}`, 'after', afterFight(id, true), id], [`lost against ${id}`, 'after', afterFight(id, false), id]]),
@@ -65,6 +66,7 @@ const ALL: [name: string, kind: Kind, scene: CityScene, rival: string, spot?: Sp
   ...ARENAS.map(({ id }): (typeof ALL)[number] => [`arena ${id}`, 'arena', arenaFilm(id), HERO, id]),
   ...ARENAS.flatMap(({ id }) => (['champion', 'owner'] as const).map((k): (typeof ALL)[number] => [`${k} ${id}`, 'triumph', triumph(id, k), HERO, id])),
   ['arrival', 'arrival', ARRIVAL, HERO, ARRIVAL_SPOT], ['finale', 'finale', FINALE, HERO, FINALE_SPOT],
+  ['tale meet', 'tale', MEET, HERO, MEET_SPOT], ['tale burst', 'tale', BURSTS, HERO, BURST_SPOT], ['tale light', 'tale', LIGHT, HERO, LIGHT_SPOT],
 ];
 const open = ({ plan, text }: CityScene, rival: string) => Cutscene.open({ quality: PROFILES.LOW, prepare: () => Promise.resolve() } as unknown as GameRenderer, { plan, text, arena: 'brandenburg', hero: { id: HERO }, rival: { id: rival } });
 /** Plays a scene to its end and calls for every picture. */
@@ -138,7 +140,8 @@ describe('the long rides over the city', () => {
   beforeAll(() => { for (const f of Object.values(chunks)) g.add(readCity(new Uint8Array(gunzipSync(readFileSync(DIR + f))).buffer, placesIn)); });
   it.each(ALL.filter((e) => e[4]))('%s: stands on the ground, and flies through no wall and not near the memorial', async (_, __, scene, rival, at) => {
     const { x, y, z, yaw } = typeof at === 'string' ? arenaSpot(g, ARENAS.find((a) => a.id === at)!)! : at!, free = (u: number, h: number, v: number) => { const X = x + Math.cos(yaw) * u + Math.sin(yaw) * v, Z = z - Math.sin(yaw) * u + Math.cos(yaw) * v; expect(nearMemorial(X, Z), `memorial: ${X} ${Z}`).toBe(false); return g.clear(X, y + h, Z, 0.2); };
-    if (typeof at !== 'string') expect(Math.abs(g.height(x, z)! - y)).toBeLessThan(0.03);
+    // the last film of the story is played on a roof
+    if (typeof at !== 'string' && at !== LIGHT_SPOT) expect(Math.abs(g.height(x, z)! - y)).toBeLessThan(0.03);
     for (const shape of [16 / 9, 9 / 19.5]) {
       Boards.shape = shape;
       try { const s = await open(scene, rival); watch(s, (t) => { const { x: u, y: h, z: v } = s.theatre.director.cam.position; expect(free(u, h, v), `${t.toFixed(1)} s: ${u.toFixed(0)} ${h.toFixed(0)} ${v.toFixed(0)}`).toBe(true); }); } finally { Boards.shape = 16 / 9; }
@@ -148,7 +151,7 @@ describe('the long rides over the city', () => {
 
 describe('how the camera moves', () => {
   /** A picture the camera jumps to is a cut. Between two of them neither its place nor its direction may move in jerks. */
-  it.each(ALL.filter(([, kind]) => ['arena', 'triumph', 'sight'].includes(kind)))('%s: smoothly, but for the cuts', async (_, kind, scene, rival) => {
+  it.each(ALL.filter(([, kind]) => ['arena', 'triumph', 'sight', 'tale'].includes(kind)))('%s: smoothly, but for the cuts', async (_, kind, scene, rival) => {
     const D = 1 / 60;
     for (const shape of [16 / 9, 9 / 19.5]) {
       Boards.shape = shape;

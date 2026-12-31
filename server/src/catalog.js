@@ -7,7 +7,7 @@ export const DAY_CAP = 1000;
 export const FIGHTS = {
   fight: { win: 10, loss: 0, gap: 20, day: 60 }, boss: { win: 30, loss: 0, gap: 40, day: 15 }, rival: { win: 25, loss: 0, gap: 30, day: 25 }, player: { win: 20, loss: 0, gap: 30, day: 25 },
   provoked: { win: 25, loss: 15, gap: 20, day: 20 }, offered: { win: 25, loss: 15, gap: 20, day: 20 }, attacked: { win: 35, loss: 10, gap: 20, day: 15 }, arena: { win: 40, loss: 15, gap: 30, day: 10 }, masked: { win: 120, loss: 45, gap: 40, day: 4 },
-  street: { win: 8, loss: 15, gap: 5, day: 40 }, /** `each`: seconds between two of them */ fest: { win: 40, loss: 0, gap: 0, day: 12, each: 300 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 40 }, set: { win: 100, loss: 0, gap: 5, day: 5 },
+  street: { win: 8, loss: 15, gap: 5, day: 40 }, /** `each`: seconds between two of them */ fest: { win: 40, loss: 0, gap: 0, day: 12, each: 300 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 40 }, /** the story of the light, src/world/guide/tale.ts */ tale: { win: 60, loss: 0, gap: 5, day: 5 }, set: { win: 100, loss: 0, gap: 5, day: 5 },
 };
 /** The odd things of src/world/guide/eggs.ts: district, x, z, and the seconds of the show. */
 export const EGGS = {
@@ -26,8 +26,8 @@ export function festOn(now) {
 }
 /** The secret files of src/world/guide/guide.ts, and the odd things: each of them once. */
 export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel', /* the club below the U6 */ 'abstellgleis', ...Object.keys(EGGS)];
-/** What there is only once for each player, and what it can be: a find, and the reward for all odd things of a district. */
-export const ONCE = { file: FILES, set: [...new Set(Object.values(EGGS).map(([set]) => `satz-${set}`))] };
+/** What there is only once for each player, and what it can be: a find, and the reward for all odd things of a district, and the end of the story. */
+export const ONCE = { file: FILES, set: [...new Set(Object.values(EGGS).map(([set]) => `satz-${set}`))], tale: ['licht'] };
 /** What the robots ask for, as PRICE in src/world/guide/guide.ts, and what food in the street costs, as FOOD in src/world/play/food.ts. */
 export const PRICES = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40, vending: 5, stall: 10 };
 export const JOBS = ['parcel', 'race', 'sign', 'lost', 'rally', 'drift', 'taxi', 'photo', 'drone', 'clues'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };
