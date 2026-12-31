@@ -49,6 +49,8 @@ test('Alexanderplatz: one player alone brings it all back, in a chain, and is pa
   expect(await levels(page)).toMatchObject({ strom: 1, haus: 1, natur: 1, leute: 1, bahn: 1, platz: 1, klang: 1 });
   await expect(page.getByTestId('unlocks').filter({ hasText: 'Alexanderplatz leuchtet wieder' })).toBeVisible({ timeout: 60_000 * SLOW }); await expect.poll(() => anna.credits(), { timeout: 60_000 * SLOW }).toBe(had + 100);
   // and on it goes, for light and for nothing else: what is lit stays so, and it costs and pays nothing
+  // the pause before that runs in the time of the game, which loses some of it when every picture takes long
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __world: { extras: { wait?: number; nearest?: unknown }[] } }).__world.extras.find((e) => e.nearest && e.wait !== undefined)?.wait), { timeout: 60_000 * SLOW }).toBe(0);
   await mend(page, BOX.x, BOX.z, 'Licht verstärken'); await chip(page, 1); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '2'); await mend(page, 2362, -224, 'Licht verstärken'); await chip(page, 2);
   expect(await levels(page)).toMatchObject({ strom: 1, bahn: 1, klang: 1 }); await expect(page.getByTestId('world-use')).toHaveCount(0); expect(await anna.credits()).toBe(had + 100);
   await page.getByTestId('life-chip').click(); await expect(page.getByTestId('life-count')).toHaveText('14/14'); await expect(page.getByTestId('life-round')).toContainText('2/14');
