@@ -174,7 +174,7 @@ export function WorldScreen() {
   const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
   const drives = useRiding(ready);
   /** the wait in front of Berlin: how many of its first two STEPS are there, how much of the rest, and whether it has given way to the world */
-  const [built, setBuilt] = useState(0), share = useRef(0), [landed, setLanded] = useState(false);
+  const [built, setBuilt] = useState(0), loaded = useRef(0), [landed, setLanded] = useState(false);
   /** `maps`: there are some here; `atlas`: and they are ready */
   const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [above, setAbove] = useState(false), [where, setWhere] = useState<string | null>(null);
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
@@ -469,7 +469,7 @@ export function WorldScreen() {
         // a page that is closed or falls over says nothing: the place is put down now and then
         if (!test) { let wait = KEEPS, look = 0; s.extras.push({ update: (dt, x, z) => { if ((wait -= dt) <= 0) { wait = KEEPS; keepPlace(s.mover); } if ((look -= dt) <= 0) { look = LOOKS; const y = s.ground.height(x, z); if (y !== null) discover(s.mover, y); } } }); }
         // whoever walks off waits for nothing more: not for a street, not for a shader, and the small map is there as well
-        await Promise.all([s.settle((n) => { share.current = n; }, () => gone), !test && drawn && Promise.race([drawn, new Promise((yes) => setTimeout(yes, 8000))])]); if (gone) { s.dispose(); return; }
+        await Promise.all([s.settle((n) => { loaded.current = n; }, () => gone), !test && drawn && Promise.race([drawn, new Promise((yes) => setTimeout(yes, 8000))])]); if (gone) { s.dispose(); return; }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s); if (visit) setRead({ id: 'visit', x: visit.x, y: 0, z: visit.z, title: visit.title, text: visit.text });
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
@@ -479,7 +479,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); share.current = 0; setLanded(false); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setLanded(false); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -749,7 +749,7 @@ export function WorldScreen() {
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
         : test ? !ready && <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" />
-          : (arrives ? !rolling : !landed) && <LoadingMap built={built} share={share} at={last ?? CITY_START} streets={atlas?.streets} calm={still} done={!!ready && !arrives} onGone={() => setLanded(true)} />}
+          : (arrives ? !rolling : !landed) && <LoadingMap built={built} share={loaded} at={last ?? CITY_START} streets={atlas?.streets} calm={still} done={!!ready && !arrives} onGone={() => setLanded(true)} />}
       {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {ready && <div className="contents" inert={open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped || (!landed && !test) ? 'hidden' : undefined }}>
