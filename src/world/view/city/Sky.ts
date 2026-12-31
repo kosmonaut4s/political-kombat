@@ -27,6 +27,8 @@ const BELOW = 110, RAY = new Color('#7fe8ff');
 export class Sky implements Layer {
   private readonly d = new Disposer();
   private readonly root = new Group();
+  /** what is painted around the surveyed city, for eyes in the street */
+  readonly suburb = new Group();
   private readonly dome; private readonly rain; private readonly traffic; private readonly ship; private readonly search;
   private readonly colors = SEARCH.map(([, , , c]) => new Color(c));
   private readonly dir = new Vector3();
@@ -37,7 +39,7 @@ export class Sky implements Layer {
     const { d, root } = this, { uniforms } = s, city = skyCity(d, uniforms);
     this.dome = dome(d, uniforms); this.rain = new SkyRain(d, s); this.traffic = new SkyTraffic(d, s, city.beacons); this.ship = new SkyShip(d, uniforms); this.search = beams(d, SEARCH.length, 620, 30, 1.6);
     this.beam = beams(d, 1, 1, 1, 0.35); this.beam.mesh.visible = false;
-    root.add(this.dome.mesh, city.mesh, woods(d), this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, this.beam.mesh, ...this.rain.meshes);
+    this.suburb.add(city.mesh, woods(d)); root.add(this.dome.mesh, this.suburb, this.search.mesh, this.traffic.bodies, this.traffic.lights, this.ship.mesh, this.beam.mesh, ...this.rain.meshes);
     this.calm = uniforms.uCalm; root.userData.layer = true; s.world.add(root);
     this.off = [this.search.mesh, this.traffic.bodies, ...this.rain.meshes];
   }

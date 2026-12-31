@@ -148,6 +148,10 @@
 @media (orientation: landscape) { .tact-says { right: calc(100% + 8px); bottom: 50%; transform: translateY(50%); max-width: 34vw; } }
 .world-stick { position: absolute; left: calc(var(--safe-l) + 84 * var(--u)); bottom: calc(var(--safe-b) + 84 * var(--u)); width: calc(128 * var(--u)); height: calc(128 * var(--u)); transform: translate(-50%, 50%); }
 .world-stick[data-on='true'] { bottom: auto; transform: translate(-50%, -50%); }
+/* over the map there is only the stick, and one has to touch it: everywhere else a finger moves the map */
+.world-touch[data-above] { visibility: visible; z-index: 31; }
+.world-touch[data-above] .tact { display: none; }
+.world-touch[data-above] .world-stick { pointer-events: auto; touch-action: none; }
 .world-stick, .tpad { border-radius: 50%; background: radial-gradient(circle, rgb(20 24 36 / 0.5) 30%, rgb(12 14 22 / 0.34)); border: 2px solid rgb(150 190 255 / 0.55); box-shadow: 0 0 12px rgb(80 140 255 / 0.28), inset 0 0 18px rgb(80 140 255 / 0.2); }
 .world-stick { opacity: var(--see); }
 .tpad { position: absolute; }

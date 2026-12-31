@@ -23,7 +23,8 @@ export class Streets implements Layer {
   private readonly upright = new Group();
   private readonly u: Uniforms;
   private fine!: ReturnType<typeof fineTexture>;
-  private readonly plain = new Mesh(new CircleGeometry(2500, 40).rotateX(-Math.PI / 2), plainMaterial());
+  /** the ground where nothing is loaded */
+  readonly plain = new Mesh(new CircleGeometry(2500, 40).rotateX(-Math.PI / 2), plainMaterial());
   private readonly border: Mesh;
   private level: Level | null = null;
   private water!: ShaderMaterial;

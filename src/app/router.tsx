@@ -63,7 +63,7 @@ const routes: RouteObject[] = [{
     // the building site: only while developing. The second address always leads to where something is being built at the moment
     ...(import.meta.env.DEV ? [
       { path: '/baustelle', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/components/site/SiteScreen')).SiteScreen }) },
-      { path: '/baustelle/jetzt', hydrateFallbackElement: LOADING, loader: async () => replace(await (await import('@/store/site')).toSite() ? '/berlin' : '/baustelle') },
+      { path: '/baustelle/jetzt', hydrateFallbackElement: LOADING, loader: async () => replace(await (await import('@/store/site')).toSite()) },
     ] : []),
     { path: '*', element: <Navigate to="/" replace /> },
   ],

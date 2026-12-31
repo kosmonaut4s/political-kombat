@@ -1,16 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { translate } from '@/i18n';
 import { AREA, unpack } from '@/world/city/format';
 import type { Plan } from '@/world/city/source';
 import { CHUNK, chunkOf } from '@/world/core/chunk';
+import type { Atlas } from '@/world/plan/Atlas';
+import { LargeMap } from '@/world/plan/LargeMap';
 import { MARKS } from '@/world/plan/marks';
 import { join, type Label, place, readNames } from '@/world/plan/names';
 import { approach, atRim, limit, roundLength, type Sight, toScreen, toWorld, zoomAt } from '@/world/plan/sight';
 import { type Person, spread } from '@/world/plan/spread';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { RIVALS } from '@/world/fight/rivalList';
+import { NEW_PLACES } from '@/world/city/news';
 import { BOARDS } from '@/world/city/places';
 
 const DIR = 'public/assets/world/', { map, chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { map: string; chunks: Record<string, string> };
@@ -66,6 +69,34 @@ describe('the view of the large map', () => {
     }
   });
   it('has a scale of a round length that fits', () => { expect(roundLength(1.15, 150)).toBe(100); expect(roundLength(7, 150)).toBe(20); expect(roundLength(0.2, 150)).toBe(500); });
+});
+
+it('has no two new places with the same name for the page', () => { const ids = NEW_PLACES.map((p) => p.id); expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]); });
+
+describe('the map over the living city', () => {
+  const pen = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 50 }) : () => undefined), set: () => true }), page = () => ({ width: 0, height: 0, getContext: () => pen }) as unknown as HTMLCanvasElement;
+  function open(live = true) {
+    vi.stubGlobal('devicePixelRatio', 1); vi.stubGlobal('document', { createElement: page });
+    const m = new LargeMap(page(), { area, names: [], rough: { canvas: page(), x: 0, z: 0, zoom: 1, w: 10, h: 10 }, *paint() { yield; } } as unknown as Atlas, 100, 50, false, () => [], !live, 2); m.resize(1000, 600); let t = 0;
+    return { m, run: (n = 60) => { for (let i = 0; i < n; i++) m.frame(t += 16); } };
+  }
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it('has the player exactly in the middle until somebody moves it, and again as soon as they set out', () => {
+    const { m, run } = open(); expect(m.half).toBe(150);
+    for (let i = 0; i < 20; i++) { m.follow(100 + i, 50, true); run(1); expect([m.now.x, m.now.z]).toEqual([100 + i, 50]); }
+    m.follow(119, 50, false); m.drag(-200, 0); expect(m.now.x).toBe(219); m.follow(119.5, 50, false); run(); expect(m.now.x).toBe(219);
+    m.follow(120, 50, true); run(); expect([m.now.x, m.now.z]).toEqual([120, 50]);
+    // a wheel closes in on what is under it, and for whoever walks on the middle
+    m.zoom(2, 900, 300); run(); expect(m.now).toMatchObject({ x: 120, zoom: 4 }); m.follow(120, 50, false); m.zoom(0.5, 900, 300); run(); expect(m.now.x).toBeCloseTo(20, 0); m.home(); run(); expect(m.now.x).toBe(120);
+  });
+  it('stays with a player at the edge of the city, but nobody moves the map out of it', () => {
+    const { m, run } = open(); m.follow(area.x1 - 5, 50, true); run(); expect(m.now.x).toBe(area.x1 - 5); m.follow(area.x1 - 5, 50, false); m.drag(-9e5, 0); run(); expect(m.now.x).toBeLessThanOrEqual(area.x1);
+  });
+  it('keeps its place when it becomes the plan and the city again', () => {
+    const { m, run } = open(); m.fly(400, 300, 3); run(); m.look(true); run(); expect(m.now).toEqual({ x: 400, z: 300, zoom: 3 }); m.drag(300, 0); m.look(false); run(); expect(m.now).toEqual({ x: 300, z: 300, zoom: 3 });
+    // the city can be seen from closer than its plan has anything to show
+    m.zoom(9); run(); expect(m.now.zoom).toBe(14); m.look(true); run(); expect(m.now.zoom).toBe(7);
+  });
 });
 
 it('shows on the mini map what is near where it is, and the rest at the rim in its direction', () => {
