@@ -51,7 +51,9 @@ export class Shape {
       at(i, Math.min(nv, j + 1), v).sub(at(i, Math.max(0, j - 1), b)); at(right, j, a).sub(at(left, j, b));
       v.cross(a).normalize().toArray(nor, k * 3);
     }
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = first + j * n + i; this.face(p, p + n, p + 1); this.face(p + 1, p + n, p + n + 1); }
+    // between two equal rows there is nothing to draw
+    const same = (p: number, q: number) => Math.abs(pos[p * 3] - pos[q * 3]) + Math.abs(pos[p * 3 + 1] - pos[q * 3 + 1]) + Math.abs(pos[p * 3 + 2] - pos[q * 3 + 2]) < 1e-5;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = first + j * n + i; if (!same(p, p + n) && !same(p, p + 1) && !same(p + n, p + 1)) this.face(p, p + n, p + 1); if (!same(p + 1, p + n + 1) && !same(p + n, p + n + 1) && !same(p + 1, p + n)) this.face(p + 1, p + n, p + n + 1); }
     return this;
   }
 
