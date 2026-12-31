@@ -13,7 +13,7 @@ export function LifeChip({ at, onOpen }: { at(): { x: number; z: number }; onOpe
   const d = here && mine.find((e) => e.id === here.id), district = d && DISTRICTS.find((e) => e.id === d.id); if (!d || !district) return null;
   const { of, n, round } = moment?.all ? moment : tally(district, d.lit), next = moment?.all ? null : darkNext(district, d, moment?.next ?? here), city = all.find((e) => e.id === d.id);
   return <button type="button" className="life-chip label" data-testid="life-chip" data-stage={d.stage} data-n={n} data-round={round} data-chain={moment?.chain ?? 0} onClick={onOpen}>
-    <span className="life-line"><span>{t('Dein Licht')}{shown && <small> · {t('Vorschau')}</small>}</span><b className="tabular-nums">{round > 1 && `${t('Runde {n}', { n: round })} · `}{n}/{of}</b></span>
+    <span className="life-line"><span>{round > 1 ? `${t('Licht')} · ${t('Runde {n}', { n: round })}` : t('Dein Licht')}{shown && <small> · {t('Vorschau')}</small>}</span><b className="tabular-nums">{n}/{of}</b></span>
     <span className="life-lamps" aria-hidden="true">{district.spots.map((s, i) => <i key={s.id} data-on={round > 1 || i < n || undefined} data-more={(round > 1 && i < n) || undefined} />)}</span>
     {moment && moment.chain > 1 && <span className="life-chain" key={moment.key}>{t('Kette')} ×{moment.chain}</span>}
     {moment && next && <span className="life-time" key={-moment.key} aria-hidden="true"><i style={{ animationDuration: `${CHAIN}s` }} /></span>}
