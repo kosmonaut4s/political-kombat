@@ -269,8 +269,8 @@ void main() {
   N = vShow.zw; e = 2.0 / N.y; a = N.x / N.y; t = uTime * ( 1.0 - 0.75 * uStill ) + vEye.w; int i = int( vShow.y ); A = uNeon[ i ]; B = uNeon[ i == 0 ? 1 : i == 1 ? 0 : i == 2 ? 1 : i == 3 ? 0 : i == 4 ? 2 : 1 ];
   // around the picture its edge goes on for some lamps, for the smaller pictures that are made of it
   vec2 lamp = clamp( floor( vLamp ), vec2( 0.0 ), N - 1.0 ) + 0.5;
-  // once in a while the signal is torn, for a moment and only a little
-  float torn = ( 1.0 - uStill ) * step( 0.97, h1( floor( t * 2.5 ) ) ); lamp.x = clamp( lamp.x + torn * floor( ( h1( floor( lamp.y / 7.0 ) + floor( t * 2.5 ) ) - 0.5 ) * 14.0 ), 0.5, N.x - 0.5 );
+  // once in a while the signal is torn, for a moment and only a little: the lines slide apart and back again
+  float torn = ( 1.0 - uStill ) * step( 0.97, h1( floor( t * 2.5 ) ) ) * sin( 3.1416 * fract( t * 2.5 ) ); lamp.x = clamp( lamp.x + floor( torn * ( h1( floor( lamp.y / 7.0 ) + floor( t * 2.5 ) ) - 0.5 ) * 14.0 + 0.5 ), 0.5, N.x - 0.5 );
   vec2 p = ( lamp * 2.0 - N ) / N.y; vec3 c = clamp( show( p, vEye.xyz, normalize( vec3( p, 0.0 ) - vEye.xyz ) ), 0.0, 1.0 );
   // white burns out first, colour hardly ever
   gl_FragColor = vec4( c * ( 1.0 - 0.34 * min( c.r, min( c.g, c.b ) ) ), 1.0 );

@@ -5,7 +5,7 @@ import { CityView } from '@/world/view/city/CityView';
 /** Only what `warm` needs of the city, with a device that has every shader ready at once and notes what it was asked for. */
 function city() {
   const prepare = vi.fn(async () => {}), world = new Group(), proto = CityView.prototype as unknown as { warm(lens: PerspectiveCamera, rush?: boolean): Promise<void>; dim: unknown };
-  const fake = { gr: { gl: { getRenderTarget: () => null, setRenderTarget: () => {} }, prepare }, world, scene: { children: [world], fog: null }, moon: { castShadow: true }, shade: new MeshDepthMaterial(), known: new WeakMap(), seen: new WeakMap(), held: new Map(), warming: 0, dim: proto.dim };
+  const fake = { gr: { gl: { getRenderTarget: () => null, setRenderTarget: () => {} }, prepare }, world, scene: { children: [world], fog: null }, moon: { castShadow: true }, shade: new MeshDepthMaterial(), known: new WeakMap(), busy: new Map(), keep: (CityView.prototype as unknown as { keep: unknown }).keep, free: (CityView.prototype as unknown as { free: unknown }).free, seen: new WeakMap(), held: new Map(), warming: 0, dim: proto.dim };
   return { world, prepare, fake, warm: () => proto.warm.call(fake as never, null as never, true) };
 }
 
@@ -19,6 +19,10 @@ describe('the shaders of the city', () => {
     const { world, prepare, warm } = city(), look = new MeshStandardMaterial(); world.add(new Mesh(new BoxGeometry(), look)); await warm();
     for (let i = 0; i < 5; i++) { look.needsUpdate = true; await warm(); } expect(prepare).toHaveBeenCalledTimes(1);
     look.defines = { ...look.defines, DETAIL: 1 }; look.needsUpdate = true; await warm(); expect(prepare).toHaveBeenCalledTimes(2);
+  });
+  it('are ready before something that has left the city meanwhile is thrown away: the picture would stand still until then', async () => {
+    const { world, warm, fake } = city(), look = new MeshStandardMaterial(), a = new Mesh(new BoxGeometry(), look), gone = vi.fn(); look.addEventListener('dispose', gone); world.add(a);
+    const wait = warm(); world.remove(a); look.dispose(); expect(gone).not.toHaveBeenCalled(); await wait; expect(gone).toHaveBeenCalledTimes(1); expect(fake.busy.size).toBe(0); look.dispose(); expect(gone).toHaveBeenCalledTimes(2);
   });
   it('are made for the shadow as well, and the mesh keeps its own look', async () => {
     const { world, prepare, warm } = city(), look = new MeshStandardMaterial(), a = new Mesh(new BoxGeometry(), look); a.castShadow = true; world.add(a); await warm();

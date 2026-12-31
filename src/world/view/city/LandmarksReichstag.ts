@@ -1,48 +1,9 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, MeshBasicMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshBasicMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { Rng } from '@/utils/random';
-import { REICHSTAG, REICHSTAG_PLAN } from '../../city/places';
-import { column, figures } from './LandmarksGate';
-import { Shape } from './LandmarksShape';
+import { HOUSE } from '../../city/parliament';
 import type { Shared } from './shared';
 
-/** Roof of the house. */
-const ROOF = 27.7;
-/** Middles of the four towers in the official footprint, in the world. */
-const TOWERS = [[-219.4, -18.2], [-223, 97.6], [-146, -16.6], [-149.6, 100.4]].map(([x, z]) => {
-  const s = Math.sin(REICHSTAG.turn), c = Math.cos(REICHSTAG.turn), dx = x - REICHSTAG.x, dz = z - REICHSTAG.z;
-  return [dx * c - dz * s, dx * s + dz * c] as const;
-});
-const POLE = 51;
-const m = new Matrix4(), t = new Matrix4();
-
-/** Porch, steps and towers; the dome is in LandmarksReichstagDome.ts. Front to +z. */
-export function reichstag(fine: boolean): BufferGeometry {
-  const s = new Shape(), p = REICHSTAG_PLAN, rng = new Rng(1894);
-  // ---------------------------------------------------------------- steps and porch
-  // each step has its own little fall of light, or they would melt into one slope
-  for (let k = 0; k < p.steps; k++) { const to = p.to + (p.steps - 1 - k) * p.tread, high = (p.floor - p.foot) / p.steps, w = p.w + (p.steps - 1 - k) * 0.02 /* never two walls in one plane */; s.as('relief', p.foot + high * k, 0.2, 3).box(-w, -1.5, p.from, w, p.foot + high * (k + 1), to); }
-  s.as('line', 0, 1, 0.8); for (const x of [-p.w + 0.1, p.w - 0.1]) s.slab(0.05, (p.to - p.from) / 2, p.floor, p.floor + 0.04, x, (p.to + p.from) / 2);
-  const from = s.mark(), [first] = p.posts;
-  s.as('stone', p.floor, 9, 4).slab(p.pedestal, p.pedestal, 2, 5.4, first, p.row).slab(p.pedestal + 0.1, p.pedestal + 0.1, 5.2, 5.5, first, p.row).as('shaft', 5.2, 10, 4.4); column(s, 1.12, 5.5, 22.9, fine ? 20 : 10, fine ? 4 : 2, first, p.row); s.as('stone', p.floor, 9, 4).slab(1.36, 1.36, 22.9, 23.3, first, p.row);
-  const to = s.mark(); for (const x of p.posts.slice(1)) s.again(from, to, x - first, 0, 0);
-  s.as('stone', 20, 8, 3.2).slab(15.9, 2.9, 23.3, 24.5, 0.14, 46.1).slab(16.05, 3.05, 24.5, 25, 0.14, 46.1).slab(15.9, 2.9, 25, 26.9, 0.14, 46.1).slab(16.4, 3.4, 26.9, 27.68, 0.14, 46.1);
-  // a wall of its own behind the columns, with doors below and high windows above them
-  s.as('stone', p.floor, 7, 1.5).slab(15.7, 0.2, p.floor, 23.3, 0.14, 43.12);
-  for (const [k, x] of [-10.9, -5.44, 0, 5.44, 10.9].entries()) { s.as('lamp', 1, 1, 0.95).slab(k === 2 ? 1.5 : 1.15, 0.12, p.floor, k === 2 ? 11.6 : 9.6, x, 43.25).slab(1.15, 0.12, 13.4, 19.6, x, 43.25); s.as('stone', p.floor, 9, 3.4).slab(1.75, 0.2, 12, 12.4, x, 43.4).slab(1.6, 0.2, 19.6, 20, x, 43.4); for (const e of [-1, 1]) s.slab(0.15, 0.1, p.floor, 12, x + e * (k === 2 ? 1.65 : 1.3), 43.38).slab(0.15, 0.1, 13.2, 19.6, x + e * 1.3, 43.38); }
-  s.as('relief', 28, 5, 2).quad([-15.9, 27.68, 49.2], [16.2, 27.68, 49.2], [0.14, 34.7, 49.2], [0.14, 34.7, 49.2]);
-  for (const k of [-1, 1]) for (const [half, high, z] of [[8.9, 0.2, 49.2], [9.1, 0.1, 49.4]]) { const edge = s.count; s.as('stone', 27, 9, 4.4).slab(half, 0.5, -high, high, 0, 0); s.move(edge, m.makeRotationZ(-k * Math.atan2(7, 16.05)).premultiply(t.makeTranslation(0.14 + k * 8.1, 31.05 + (z > 49.3 ? 0.3 : 0), z))); }
-  if (fine) { s.as('relief', 28, 5, 4.6); for (let x = -12.6; x < 12.6; x += 1.5) figures(s, rng, x, x + 0.4, 28.25, Math.min(4.6, 0.41 * (15.2 - Math.abs(x)) - 0.25), 49.26, 1.5); }
-
-  // ---------------------------------------------------------------- one more floor and a flag on every tower
-  for (const [x, z] of TOWERS) {
-    s.as('stone', ROOF, 5, 2.6).slab(7, 7, 27.5, 28.9, x, z).slab(6.1, 6.1, 28.9, 37.2, x, z).slab(6.9, 6.9, 37.2, 38, x, z).slab(5.2, 5.2, 38, 39.4, x, z).slab(5.6, 5.6, 39.4, 39.8, x, z);
-    for (const [e, f] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { s.slab(1, 1, 28.9, 36.9, x + e * 5.7, z + f * 5.7).slab(1.2, 1.2, 36.6, 37.2, x + e * 5.7, z + f * 5.7); s.lathe([[0.7, 38], [0.75, 39.2], [0.35, 39.5], [0.42, 40.4], [0.05, 41.8]], 7, x + e * 6, z + f * 6); }
-    s.as('lamp', 1, 1, 0.75); for (const q of [-2.6, 0, 2.6]) s.slab(0.72, 6.14, 30.2, 35.2, x + q, z).slab(6.14, 0.72, 30.2, 35.2, x, z + q);
-    s.as('roof').lathe([[0.14, 39.8], [0.07, POLE]], 6, x, z);
-  }
-  return s.done();
-}
+const { pole: POLE, towers: TOWERS } = HOUSE;
 
 /** Flags of black, red and gold without any emblem, all four in one piece. */
 export function flags(): BufferGeometry {

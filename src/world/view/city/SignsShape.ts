@@ -19,11 +19,11 @@ export class SignShape {
     this.idx.push(first, first + 1, first + 2, first, first + 2, first + 3);
     return this;
   }
-  /** `front` is what its front and back belong to; `cuts` divides it from left to right, for signs that bend. */
+  /** `front` is what its front and back belong to, -1 leaves them out; `cuts` divides it from left to right, for signs that bend. */
   block(id: number, x0: End, x1: End, y0: End, y1: End, z0: number, z1: number, front = id, cuts = 1): this {
     for (let i = 0; i < cuts; i++) {
       const a = between(x0, x1, i / cuts), b = between(x0, x1, (i + 1) / cuts);
-      this.face(front, [0, 0, 1], [[a, y0, z1], [b, y0, z1], [b, y1, z1], [a, y1, z1]]).face(front, [0, 0, -1], [[b, y0, z0], [a, y0, z0], [a, y1, z0], [b, y1, z0]]);
+      if (front >= 0) this.face(front, [0, 0, 1], [[a, y0, z1], [b, y0, z1], [b, y1, z1], [a, y1, z1]]).face(front, [0, 0, -1], [[b, y0, z0], [a, y0, z0], [a, y1, z0], [b, y1, z0]]);
       this.face(id, [0, 1, 0], [[a, y1, z1], [b, y1, z1], [b, y1, z0], [a, y1, z0]]).face(id, [0, -1, 0], [[a, y0, z0], [b, y0, z0], [b, y0, z1], [a, y0, z1]]);
     }
     return this.face(id, [1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]]).face(id, [-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]);

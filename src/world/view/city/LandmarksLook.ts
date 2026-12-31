@@ -18,16 +18,16 @@ const COLORS = /* glsl */`const vec3 LM[11] = vec3[11]( vec3( 0.33, 0.275, 0.21 
 /**
  * One material for all the models of our own: what a corner is made of and how it is lit comes with it (see Shape). Floodlights shine up from the
  * front and the back, warmer from the side, so that round and fluted things keep their form; seen from the side everything has a cool rim.
- * With `show` the festival of lights plays on it, which only the gate and the parliament have to pay for.
+ * With `show` the festival of lights plays on it, which only the gate has to pay for.
  */
-export function landmarkLook(d: Disposer, s: Shared, map: CanvasTexture, show?: { festival: Festival; place: 'gate' | 'house' }): MeshStandardMaterial {
+export function landmarkLook(d: Disposer, s: Shared, map: CanvasTexture, show?: Festival): MeshStandardMaterial {
   const mat = d.add(new MeshStandardMaterial({ map, roughness: 0.7 })), lamp = (plain: string) => (show ? `( ${plain} * show.keep + show.own )` : plain);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = s.uniforms.uTime; if (show) Object.assign(sh.uniforms, { uNow: show.festival[show.place], uFest: show.festival.on, uStill });
+    sh.uniforms.uTime = s.uniforms.uTime; if (show) Object.assign(sh.uniforms, { uNow: show.gate, uFest: show.on, uStill });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook; flat varying int vKind; varying vec3 vLit, vAt, vOut, vWay;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vOut = normal; vWay = ( vec4( ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition, 0.0 ) * modelMatrix ).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut; uniform float uTime;\n${COLORS}`)
-      .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${show ? festivalLight(show.place === 'house') : ''}`)
+      .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${show ? festivalLight(false) : ''}`)
       .replace('#include <map_fragment>', `
         float worn = texture2D( map, vMapUv * 0.12 ).r, grain = texture2D( map, vMapUv * 0.55 ).r;
         diffuseColor.rgb = LM[ vKind ] * ( vKind < 5 || vKind > 8 ? ( 0.35 + worn ) * ( 0.45 + 0.85 * grain ) : 1.0 );
@@ -59,6 +59,6 @@ export function landmarkLook(d: Disposer, s: Shared, map: CanvasTexture, show?: 
         else totalEmissiveRadiance += ( vLit.x < 1.5 ? vec3( 1.0, 0.04, 0.02 ) : vLit.x < 2.5 ? vec3( 1.0, 0.5, 0.03 ) : vec3( 0.05, 1.0, 0.3 ) ) * vLit.z * ( abs( floor( mod( uTime / 5.0, 3.0 ) ) - vLit.x + 1.0 ) < 0.5 ? 1.0 : 0.07 ); // traffic lights: one of the three is on
       }`);
   };
-  mat.customProgramCacheKey = () => `landmarks-${show?.place}`;
+  mat.customProgramCacheKey = () => `landmarks-${!!show}`;
   return mat;
 }

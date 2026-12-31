@@ -131,7 +131,7 @@ describe('assets', () => {
     // the building sites on Alexanderplatz (0.19.0), fetched by whoever comes near one that is still there
     expect(files.filter(worksAsset).sort()).toEqual(['assets/works/works-n.webp', 'assets/works/works.glb', 'assets/works/works.webp']); expect(size(files.filter(worksAsset))).toBeLessThan(1.9);
     // the golden piggy bank and the rain of files (0.19.0), models without pictures, fetched by whoever is near when it happens
-    expect(files.filter(festAsset)).toEqual(['assets/fest/files.glb', 'assets/fest/pig.glb']); expect(size(files.filter(festAsset))).toBeLessThan(2.4);
+    expect(files.filter(festAsset)).toEqual(['assets/fest/bear.glb', 'assets/fest/files.glb', 'assets/fest/pig.glb']); expect(size(files.filter(festAsset))).toBeLessThan(4.7);
     // the two of the story of the light (0.19.0), models without pictures, fetched by whoever is near one of them
     expect(files.filter(taleAsset).sort()).toEqual(['assets/tale/fuse.glb', 'assets/tale/lantern.glb']); expect(size(files.filter(taleAsset))).toBeLessThan(1.6);
     // the hover car with its inside (0.19.0), a model without a picture, fetched some seconds after the city is there
