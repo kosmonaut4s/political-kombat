@@ -43,7 +43,7 @@ export const landing = (s: Stream): [number, number, number] => [s.x + s.vx * s.
 
 const N = 192, HALF = 12, REACH = 1.6;
 /** Seen from above: the way to the nearest place where water comes down in red and green, how much foam there is in blue, and the light of the lamps below the shells in alpha. */
-function plan(all: readonly Stream[]): DataTexture {
+export function planPoints(all: readonly Stream[]): Uint8Array<ArrayBuffer> {
   const px = new Uint8Array(N * N * 4), spots = all.filter((s) => s.into !== 'shell').map((s) => { const [x, , z] = landing(s); return { x, z, k: s.kind === 'spill' ? s.wide * 11 : 0.5 }; }), side = (2 * HALF) / N;
   for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
     const x = (i + 0.5) * side - HALF, z = (j + 0.5) * side - HALF, ring = Math.hypot(x, z) < B.inner; let best = REACH, bx = REACH, bz = 0, foam = 0, gold = 0;
@@ -51,13 +51,20 @@ function plan(all: readonly Stream[]): DataTexture {
     if (ring) for (const a of ARMS) { const d = Math.hypot(a.x - x, a.z - z); gold += Math.exp(-((d - 0.62) ** 2) * 5) * 0.75; }
     px[o] = 127.5 + (bx / REACH) * 127; px[o + 1] = 127.5 + (bz / REACH) * 127; px[o + 2] = Math.min(1, foam) * 255; px[o + 3] = Math.min(1, gold) * 255;
   }
+  return px;
+}
+export function plan(px: Uint8Array<ArrayBuffer> | null): DataTexture {
   const t = new DataTexture(px, N, N, RGBAFormat); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; return t;
 }
 /** What a hammer leaves in a sheet of metal: slopes in red and green. */
-export function dents(): DataTexture {
-  const M = 256, h = new Float32Array(M * M), px = new Uint8Array(M * M * 4), rng = new Rng(3), at = (x: number, y: number) => ((y + M) % M) * M + ((x + M) % M);
+const M = 256;
+export function dentPoints(): Uint8Array<ArrayBuffer> {
+  const h = new Float32Array(M * M), px = new Uint8Array(M * M * 4), rng = new Rng(3), at = (x: number, y: number) => ((y + M) % M) * M + ((x + M) % M);
   for (let n = 0; n < 620; n++) { const x = rng.next() * M, y = rng.next() * M, r = 7 + rng.next() * 8, k = 0.5 + rng.next() * 0.5; for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) { const d = (i * i + j * j) / (r * r); if (d < 1) { const o = at(Math.round(x) + i, Math.round(y) + j); h[o] = Math.min(h[o], -k * (1 - d)); } } }
   for (let y = 0, o = 0; y < M; y++) for (let x = 0; x < M; x++, o += 4) { px[o] = 127.5 + Math.max(-1, Math.min(1, (h[at(x + 1, y)] - h[at(x - 1, y)]) * 3)) * 127; px[o + 1] = 127.5 + Math.max(-1, Math.min(1, (h[at(x, y + 1)] - h[at(x, y - 1)]) * 3)) * 127; px[o + 2] = px[o + 3] = 255; }
+  return px;
+}
+export function dents(px: Uint8Array<ArrayBuffer> | null): DataTexture {
   const t = new DataTexture(px, M, M, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
@@ -73,9 +80,9 @@ function mirrors(): BufferGeometry {
 
 export interface Water { pools: { geometry: BufferGeometry; material: ShaderMaterial }; falls: { geometry: InstancedBufferGeometry; material: ShaderMaterial }; drops: { geometry: BufferGeometry; material: ShaderMaterial }; mist: { geometry: InstancedBufferGeometry; material: ShaderMaterial }; all: readonly Stream[] }
 
-/** Everything that is wet. `own`: what the fountain has for all its shaders. */
-export function water(d: Disposer, s: Shared, own: Record<string, { value: unknown }>): Water {
-  const all = streams(), rng = new Rng(17), shared = { ...own, uTime: s.uniforms.uTime, uStill, uFine }, seen = { ...shared, ...s.around, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze }, map = { value: d.add(plan(all)) };
+/** Everything that is wet. `own`: what the fountain has for all its shaders; `map`: its `plan`. */
+export function water(d: Disposer, s: Shared, own: Record<string, { value: unknown }>, map: { value: DataTexture }): Water {
+  const all = streams(), rng = new Rng(17), shared = { ...own, uTime: s.uniforms.uTime, uStill, uFine }, seen = { ...shared, ...s.around, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze };
   const FOG_V = '#include <fog_vertex>', loop = `const vec4 ARM[ ${SHELLS.length} ] = vec4[]( ${ARMS.map((a) => glsl([a.x, a.y, a.z, a.size])).join(', ')} );`;
   const pools = d.add(new ShaderMaterial({
     uniforms: { ...fog(), ...seen, uMap: map }, fog: true, side: 2,

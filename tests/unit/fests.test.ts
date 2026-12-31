@@ -19,7 +19,7 @@ beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.jso
 
 describe('the golden piggy bank', () => {
   it('is known to the server with the same times, squares and rewards', () => {
-    expect({ ...FEST, goal: null }).toEqual({ every: EVERY, begins: BEGINS, lasts: LASTS, after: AFTER, gap: FEST.gap, beside: BESIDE, goal: null }); expect(SQUARES).toEqual(PLACES.map((p) => [p.x, p.z, p.r]));
+    expect({ ...FEST, goal: null, files: null }).toEqual({ every: EVERY, begins: BEGINS, lasts: LASTS, after: AFTER, gap: FEST.gap, beside: BESIDE, sheet: { every: SHEET.every, stays: SHEET.falls + SHEET.lies }, goal: null, files: null }); for (let n = 0; n < 60; n++) expect(FEST.files(n), String(n)).toBe(kindOf(n) === 'files'); expect(SQUARES).toEqual(PLACES.map((p) => [p.x, p.z, p.r]));
     // what the game sends on time must not be too soon for the server
     expect(FEST.gap).toBeLessThan(GAP); for (let n = 0; n < 12; n++) expect(FEST.goal(n)).toBe(goalOf(n)); expect(FIGHTS.fest.win).toBe(CREDITS.fest);
     for (let i = 0; i < 4000; i++) { const t = T + i * 1.7, f = festAt(t), s = festOn(t * 1000); if (s) { expect(f.n).toBe(s.n); expect(f.place.x).toBe(s.x); } else expect(f.phase === null || f.phase === 'soon', String(t)).toBe(true); }
@@ -85,6 +85,7 @@ describe('the golden piggy bank', () => {
   });
   it('believes only what can be true', () => {
     const ok = { t: 'fest', n: 5, sum: 3, goal: 10, by: 2 }, say = (m: object) => read(JSON.stringify(m)); expect(say(ok)).toEqual(ok); expect(say({ ...ok, won: 21.5, paid: 40, more: 1 })).toEqual({ ...ok, won: 21.5, paid: 40 });
+    expect(say({ ...ok, file: 0 })).toEqual({ ...ok, file: 0 }); expect(say({ ...ok, gone: [0, 7] })).toEqual({ ...ok, gone: [0, 7] }); for (const bad of [{ file: -1 }, { file: '3' }, { gone: 3 }, { gone: [1, 'x'] }, { gone: Array.from({ length: 1000 }, () => 1) }]) expect(say({ ...ok, ...bad })).toBeNull();
     for (const bad of [{ sum: '3' }, { goal: 0 }, { goal: -1 }, { n: null }, { by: 'x' }, { won: 1e6 }, { paid: 1e6 }, { sum: -1 }]) expect(say({ ...ok, ...bad }), JSON.stringify(bad)).toBeNull();
   });
 });

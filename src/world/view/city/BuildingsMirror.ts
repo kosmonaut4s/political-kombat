@@ -115,7 +115,7 @@ void main() {
     for (const m of own.children) m.layers.set(SEEN);
     eyes.layers.set(SEEN); eyes.coordinateSystem = WebGLCoordinateSystem; eyes.updateCoordinateSystem();
     // the lights belong to it as well: with another number of them all lit materials would be looked up anew
-    for (const o of s.world.children) if ('isLight' in o) o.layers.enable(SEEN);
+    s.world.traverse((o) => { if ('isLight' in o) o.layers.enable(SEEN); });
   }
 
   /** Whether the glass of this level shows it. */

@@ -1,8 +1,8 @@
-import { Vector4 } from 'three';
+import { DataTexture, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { COLUMN_PLAN } from '@/world/city/places';
 import { HIGH, victoryColumn, WALL } from '@/world/view/city/LandmarksColumn';
-import { FRIEZE, frieze, GLASS, relief } from '@/world/view/city/LandmarksColumnArt';
+import { changeArt, type ColumnArt, FRIEZE, frieze, GLASS, relief } from '@/world/view/city/LandmarksColumnArt';
 import { acts, ROUND } from '@/world/view/city/LandmarksColumnLook';
 
 describe('the Victory Column', () => {
@@ -29,5 +29,12 @@ describe('the Victory Column', () => {
     const e = frieze(768), px = relief(e, 0.24), raised = e.high.filter((v) => v > 0.3).length / e.high.length;
     expect(e.w / e.h).toBeCloseTo(FRIEZE.long / FRIEZE.high, 0); expect(raised).toBeGreaterThan(0.4); expect(raised).toBeLessThan(0.95);
     for (let k = 0; k < px.length; k += 4) if (Math.hypot(px[k] / 127.5 - 1, px[k + 1] / 127.5 - 1) > 1.02) throw new Error(`the ground leans too far at ${k}`);
+  });
+
+  it('gets its large pictures as soon as the graphics level goes up, in the places the shader reads', () => {
+    const make = (w: number) => { const value = new DataTexture(null, w, w); value.needsUpdate = true; return { tFrieze: { value } } as unknown as ColumnArt; }, art = make(4), place = art.tFrieze, small = place.value; let freed = 0; small.addEventListener('dispose', () => freed++);
+    changeArt(art, 8, make(8)); expect(art.tFrieze).toBe(place); expect(place.value.image.width).toBe(8); expect(freed).toBe(1);
+    const { value } = place, { version } = value; changeArt(art, 16); expect(place.value).toBe(value); expect(value.anisotropy).toBe(16); expect(value.version).toBe(version + 1);
+    changeArt(art, 16); expect(value.version).toBe(version + 1);
   });
 });

@@ -14,7 +14,7 @@ import type { City } from '@/components/office/desk';
 import { CheatPanel } from '@/components/cheats/CheatPanel';
 import { HeroDialog, HeroFace } from '@/components/heroes/HeroPick';
 import { Icon } from '@/components/ui/Icons';
-import { LEAST, LoadingMap } from '@/components/world/LoadingMap';
+import { LEAST, LoadingMap, SETTLED } from '@/components/world/LoadingMap';
 import '@/components/world/map.css';
 import { MiniMap } from '@/components/world/MiniMap';
 import { Unlocks } from '@/components/world/Unlocks';
@@ -178,7 +178,7 @@ export function WorldScreen() {
   const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
   const drives = useRiding(ready);
   /** the wait in front of Berlin: how many of its first two STEPS are there, how much of the rest, and whether it has given way to the world */
-  const [built, setBuilt] = useState(0), loaded = useRef(0), [landed, setLanded] = useState(false);
+  const [built, setBuilt] = useState(0), loaded = useRef(0), /** everybody is here as well, and the map above may go */ [full, setFull] = useState(false), [landed, setLanded] = useState(false);
   /** `maps`: there are some here; `atlas`: and they are ready */
   const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [above, setAbove] = useState(false), [where, setWhere] = useState<string | null>(null);
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
@@ -420,7 +420,7 @@ export function WorldScreen() {
         }
         if (!test && s.view.shared) {
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials, act: s.gesture?.clip }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
-          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n) => fellows?.fest(n); fest.onCrowd = (all) => { const { people } = s.view; if (people) people.watchers = all; };
+          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); fest.onCrowd = (all) => { const { people } = s.view; if (people) people.watchers = all; };
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
           fest.onEnd = ({ phase, kind, mine, test: only }, paid) => {
             if (phase === 'lost') { if (mine) setNote(FEST_TEXTS[kind].lost); return; }
@@ -478,8 +478,11 @@ export function WorldScreen() {
         // a page that is closed or falls over says nothing: the place is put down now and then
         if (!test) { let wait = KEEPS, look = 0; s.extras.push({ update: (dt, x, z) => { if ((wait -= dt) <= 0) { wait = KEEPS; keepPlace(s.mover); } if ((look -= dt) <= 0) { look = LOOKS; const y = s.ground.height(x, z); if (y !== null) discover(s.mover, y); } } }); }
         // whoever walks off waits for nothing more: not for a street, not for a shader, and the small map is there as well
-        await Promise.all([s.settle((n) => { loaded.current = n; }, () => gone), !test && drawn && Promise.race([drawn, new Promise((yes) => setTimeout(yes, 8000))])]); if (gone) { s.dispose(); return; }
+        await Promise.all([s.settle((n) => { loaded.current = n * SETTLED; }, () => gone), !test && drawn && Promise.race([drawn, new Promise((yes) => setTimeout(yes, 8000))])]); if (gone) { s.dispose(); return; }
         world.current = s; exposeWorld(s); enableMenuNav(false); s.start(); showStage(true); setMaps(!noMap); setReady(s); if (visit) setRead({ id: 'visit', x: visit.x, y: 0, z: visit.z, title: visit.title, text: visit.text });
+        // the world runs already, but nobody walks through it blindly: what the page has just put into it comes in, and whoever is out there
+        if (!test) { s.listen(false); await s.gather((n) => { loaded.current = SETTLED + (1 - SETTLED) * n; }, () => gone); if (gone) return; if (!covered.current) s.listen(true); }
+        setFull(true);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
         if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
         // whoever closed the page or opened the map right after the last win still gets it
@@ -488,7 +491,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setLanded(false); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -758,16 +761,17 @@ export function WorldScreen() {
   const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? (above ? 'LB / L1' : 'X / □') : 'E', does = thing && ('use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) }));
   const arrives = film?.scene === ARRIVAL, still = useSettings((s) => s.graphics.reducedMotion) || chip.current?.software === true;
   return (
-    <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : ready ? 'live' : 'loading'}>
+    <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : full ? 'live' : 'loading'}>
       <div ref={area} className="absolute inset-0 touch-none" />
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
         : test ? !ready && <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" />
-          : (arrives ? !rolling : !landed) && <LoadingMap built={built} share={loaded} at={last ?? CITY_START} streets={atlas?.streets} calm={still} done={!!ready && !arrives} onGone={() => setLanded(true)} />}
-      {!ready && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
+          : (arrives ? !rolling : !landed) && <LoadingMap built={built} share={loaded} at={last ?? CITY_START} streets={atlas?.streets} calm={still} done={full && !arrives} onGone={() => setLanded(true)} />}
+      {!full && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
-      {ready && <div className="contents" inert={open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped || (!landed && !test) ? 'hidden' : undefined }}>
-        <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3">{/* never under the mini map, which is as wide as in map.css */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
+      {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}
+      {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped ? 'hidden' : undefined }}>
+        <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, which is as wide as in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>

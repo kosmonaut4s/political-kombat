@@ -1,10 +1,11 @@
 import { life } from './LifeField';
 import { Revival } from './Revival';
-import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget } from 'three';
+import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, ShaderChunk, type ShaderMaterial, type Texture, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
 import type { QualityId, QualityProfile } from '@/game/rendering/quality';
+import { breath } from '@/utils/breath';
 import { MEMORIAL } from '../../city/format';
 import { toStill } from '../../city/places';
 import type { CityData } from '../../city/source';
@@ -13,6 +14,7 @@ import type { Stage } from '../../people/crowd';
 import type { View } from '../../WorldSession';
 import { Air } from './Air';
 import { Arenas } from './Arenas';
+import { baking } from './bake';
 import { Buildings } from './Buildings';
 import { Carpet } from './Carpet';
 import { aloft, CityLights } from './CityLights';
@@ -63,26 +65,28 @@ export class CityView implements View {
   private readonly fog = new FogExp2(0, HAZE);
   private readonly glow = new GlowMap();
   readonly shared: Shared;
-  private readonly layers: Layer[];
+  private readonly layers: Layer[] = [];
   private readonly moon = new DirectionalLight('#a9bcff', 1.7);
-  private readonly air: Air;
+  private air!: Air;
   private readonly post = { ...defaultPost(), bloom: 0.95, threshold: 0.82, vignette: 0.34, grain: 0.02, exposure: 1.14, contrast: 1.1, saturation: 1.14, shadowTint: new Color(0.02, 0.01, 0.042) };
   private readonly ahead = new Vector3();
-  readonly people: People;
-  readonly fireworks: Fireworks;
-  readonly life: Life;
-  readonly cars: Cars;
-  readonly rides: Rides;
-  readonly sky: Sky;
-  readonly fx: RideFx;
-  readonly props: Props;
-  readonly arenas: Arenas;
+  people!: People;
+  fireworks!: Fireworks;
+  life!: Life;
+  cars!: Cars;
+  rides!: Rides;
+  sky!: Sky;
+  fx!: RideFx;
+  props!: Props;
+  arenas!: Arenas;
   /** how far the districts have come back to life */
   readonly districts = life;
-  readonly revival: Revival; readonly clock: WorldClock;
-  private marked = 0; private carpet: Carpet | null = null; private readonly streets: Streets;
+  revival!: Revival; clock!: WorldClock;
+  private marked = 0; private carpet: Carpet | null = null; private streets!: Streets;
 
-  constructor(private readonly gr: GameRenderer, city: CityData) {
+  /** It takes one to two seconds to put all of it together: the page goes on in between. */
+  static async open(gr: GameRenderer, city: CityData): Promise<CityView> { const v = new CityView(gr); for (const _ of v.raise(city)) await breath(); return v; }
+  private constructor(private readonly gr: GameRenderer) {
     const { scene, world, moon } = this;
     scene.background = this.fog.color; scene.fog = this.fog; scene.add(world);
     Object.assign(moon.shadow.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 1, far: 190 });
@@ -92,9 +96,14 @@ export class CityView implements View {
     for (const l of [moon, sky]) l.layers.enable(ACTOR_LAYER);
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, around: around(), q: gr.quality, reflection: null };
-    this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new Fountain(this.shared), this.clock = new WorldClock(this.shared), new RoofParties(this.shared), new Entrances(this.shared), new Hochbahn(this.shared), new CityLights(this.shared, city, SIGHT), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
-    this.quality(gr.quality);
+  }
+  /** One layer after the other. */
+  private *raise(city: CityData): Generator<void, void> {
+    const { gr, shared: s, layers } = this; this.mirror(gr.quality); yield;
+    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); this.cars.cab = this.life.taxi; yield; this.rides = new Rides(s, this.cars.relief); yield;
+    const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => this.clock = new WorldClock(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
+    for (const one of make) { layers.push(one()); yield; }
+    for (const _ of this.levels(gr.quality)) yield;
   }
 
   private rears: QualityProfile['id'] | null = null;
@@ -103,12 +112,13 @@ export class CityView implements View {
     if (old && old.target.width === q.reflection) return;
     shared.reflection = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null; old?.dispose();
   }
-  quality(q: QualityProfile) {
+  quality(q: QualityProfile) { for (const _ of this.levels(q)); }
+  private *levels(q: QualityProfile): Generator<void, void> {
     const { moon, shared } = this;
     this.mirror(q); shared.q = q;
     moon.castShadow = q.shadow > 0;
     if (q.shadow && moon.shadow.mapSize.x !== q.shadow) { moon.shadow.mapSize.setScalar(q.shadow); moon.shadow.map?.dispose(); moon.shadow.map = null; }
-    for (const l of this.layers) l.quality?.(shared);
+    for (const l of this.layers) { l.quality?.(shared); yield; }
   }
 
   spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); const { uPlan, uArea } = this.streets.plain.material.uniforms; uPlan.value = this.carpet.texture; uArea.value.set(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0); }
@@ -123,7 +133,7 @@ export class CityView implements View {
    * `rush`: nobody sees the city yet, and all of them are made at the same time.
    */
   private async warm(lens: PerspectiveCamera, rush = false) {
-    const { gr: { gl }, gr, known, seen, held, scene } = this, fresh: { o: Mesh; shade: boolean; opens: Wait[] }[] = [];
+    const { gr: { gl }, gr, known, seen, held, scene } = this, fresh: { o: Mesh; material: Material | Material[]; shade: boolean; opens: Wait[] }[] = [];
     /** Hides it for as long as this look of it is not ready, and hears whether nobody has asked for that look yet. */
     const isNew = (o: Object3D, m: Material, kind: string, opens: Wait[]) => {
       const kinds = known.get(m) ?? new Map<string, Wait>(), had = kinds.get(kind), w = had ?? { ready: false, all: [] }; if (!had) { known.set(m, kinds.set(kind, w)); opens.push(w); }
@@ -131,21 +141,20 @@ export class CityView implements View {
       return !had;
     };
     this.world.traverse((o) => {
-      const { material, geometry } = o as Mesh, was = seen.get(o), one = Array.isArray(material) ? material[0] : material; if (!one || (was?.material === material && was.geometry === geometry && was.version === one.version)) return; seen.set(o, { material, geometry, version: one.version });
+      const { material, geometry } = o as Mesh, was = seen.get(o), one = Array.isArray(material) ? material[0] : material, placed = !!geometry?.attributes?.position; if (!one || (was?.material === material && was.geometry === geometry && was.version === one.version && was.placed === placed)) return; seen.set(o, { material, geometry, version: one.version, placed });
       // the same look needs another program for many of the same kind, for those with colours of their own, and for a model that brings more with it
-      const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '');
+      const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3, a.position].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '') + (geometry?.morphAttributes?.position?.length ?? '');
       const opens: Wait[] = []; for (const m of ([] as Material[]).concat(material)) isNew(o, m, `${kind}/${m.defines ? JSON.stringify(m.defines) : ''}`, opens);
       const shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o, o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`, opens);
-      if (opens.length) { fresh.push({ o: o as Mesh, shade, opens }); this.keep(material); }
+      if (opens.length) { fresh.push({ o: o as Mesh, material, shade, opens }); this.keep(material); }
     });
     if (!fresh.length) return;
-    this.warming++; const target = new WebGLRenderTarget(1, 1), one = async ({ o, shade, opens }: (typeof fresh)[number]) => {
-      const { material } = o;
+    this.warming++; const target = new WebGLRenderTarget(1, 1), one = async ({ o, material, shade, opens }: (typeof fresh)[number]) => {
       if (scene.children.length) { const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = [gr.prepare(o, lens, scene, rush)]; if (shade) ready.push(this.dim(o, lens, rush)); gl.setRenderTarget(old); await Promise.all(ready); }
-      this.free(material); // everything that has waited for it comes at once; somebody may have put it on a layer meanwhile
+      this.free(material); // not what it looks like now: another graphics level may have given it something else. Everything that has waited for it comes at once; somebody may have put it on a layer meanwhile
       for (const w of opens) { w.ready = true; for (const o of w.all.splice(0)) { const h = held.get(o)!; if (!--h.n) { held.delete(o); o.layers.mask |= h.mask; } } }
     };
-    try { if (rush) await Promise.all(fresh.map(one)); else for (const e of fresh) { await one(e); await new Promise((r) => setTimeout(r, 15)); } } finally { target.dispose(); this.warming--; }
+    try { if (rush) { const all: Promise<void>[] = []; for (const e of fresh) { all.push(one(e)); await breath(); } await Promise.all(all); } else for (const e of fresh) { await one(e); await new Promise((r) => setTimeout(r, 15)); } } finally { target.dispose(); this.warming--; }
   }
   /** Whatever leaves the city while its shader is being made is thrown away only afterwards: to delete it before makes the whole picture wait for it. */
   private keep(m: Material | Material[]) {
@@ -162,7 +171,7 @@ export class CityView implements View {
     o.material = m; scene.fog = null; try { return gr.prepare(o, lens, scene, rush); } finally { o.material = own; scene.fog = fog; }
   }
   private readonly shade = new MeshDepthMaterial();
-  private readonly known = new WeakMap<Material, Map<string, Wait>>(); /** what is hidden, for how many looks, and the layers it was on */ private readonly held = new Map<Object3D, { mask: number; n: number }>(); private readonly seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number }>(); /** how many are at it */ private warming = 0;
+  private readonly known = new WeakMap<Material, Map<string, Wait>>(); /** what is hidden, for how many looks, and the layers it was on */ private readonly held = new Map<Object3D, { mask: number; n: number }>(); private readonly seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number; placed: boolean }>(); /** how many are at it */ private warming = 0;
 
   /** what of the pieces that have come is not built yet: one kind of thing after the other, a little in every picture, so that nobody feels a piece come in */
   private due: { l: Layer; c: Chunk; key: string }[] = []; private readonly eye = { x: NaN, z: NaN };
@@ -174,16 +183,23 @@ export class CityView implements View {
   /** Goes on building for so many milliseconds. */
   private build(ms: number) { const from = performance.now(); while (this.due.length) { const { l, c, key } = this.due.shift()!; l.add!(c, key); if (performance.now() - from > ms) return; } }
   /** Nobody looks: everything that has come is built and has its shaders made, as fast as it goes. */
-  hurry(lens: PerspectiveCamera): Promise<void> { this.build(Infinity); return this.warm(lens, true); }
-  /** Nothing waits to be built or for its shaders. */
-  get whole(): boolean { return !this.due.length && !this.warming; }
+  async hurry(lens: PerspectiveCamera): Promise<void> {
+    this.mark(); this.people.hasten(lens); this.sky.hasten();
+    while (this.due.length) { this.build(8); await breath(); }
+    const sheets = new Set<Texture>(), take = (v: unknown) => { const t = v as Texture | null; if (t?.isTexture && t.version && !t.isRenderTargetTexture) sheets.add(t); };
+    this.world.traverse((o) => { for (const m of ([] as Material[]).concat((o as Mesh).material ?? [])) { for (const v of Object.values(m)) take(v); for (const { value } of Object.values((m as ShaderMaterial).uniforms ?? {})) take(value); } });
+    await this.gr.upload(sheets); await this.warm(lens, true);
+  }
+  /** Nothing waits to be built, to be worked out or for its shaders. */
+  get whole(): boolean { return !this.due.length && !this.warming && !baking() && !this.people.waits && !this.sky.waits; }
   remove(key: string) { const late = new Set(this.due.filter((e) => e.key === key).map((e) => e.l)); this.due = this.due.filter((e) => e.key !== key); for (const l of this.layers) if (!late.has(l)) l.remove?.(key); }
 
   together = false; private mirrors = 0;
+  /** The figure is put in by the session: it gets the light of the city, and the cheap mirror shows it. */
+  private mark() { const { children } = this.world; if (this.marked === children.length) return; this.marked = children.length; for (const o of children) if (o.type === 'Group' && !o.userData.layer) { markActor(o); this.air.light(o); } }
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams) {
     const { gr, moon, shared, world, scene } = this, f: Frame = { time, dt, x, y, z, floor, lens, together: this.together };
-    // the figure is put in by the session; the cheap mirror only shows what is marked
-    if (this.marked !== world.children.length) { this.marked = world.children.length; for (const o of world.children) if (o.type === 'Group' && !o.userData.layer) { markActor(o); this.air.light(o); } }
+    this.mark();
     shared.uniforms.uTime.value = time;
     // the air glows in another colour on every side of the city
     lens.getWorldDirection(this.ahead); hazeOf(this.ahead.x, this.ahead.z, this.fog.color);

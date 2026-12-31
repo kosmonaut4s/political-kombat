@@ -35,7 +35,8 @@ export class SkyRain {
           vUv = position.xy;
           vec3 v = vec3( 0.9, -9.5, 0.5 ) * ( 0.85 + 0.4 * aSeed.w ), eye = cameraPosition + vec3( 0.0, uAt.y, 0.0 ), p = mod( aSeed.xyz * BOX + v * uTime - eye, BOX ) - BOX * 0.5;
           vec3 e = abs( p / BOX ) * 2.0, light = min( glowAt( p.xz + eye.xz ), vec3( 1.5 ) );
-          vec3 room = abs( ( uDry * vec4( cameraPosition + p, 1.0 ) ).xyz - vec3( 0.0, 2.6, 7.5 ) ) - vec3( 2.85, 1.7, 12.3 );
+          // p is the middle of a drop: the box is larger than the lounge by half a drop, or the tips would come through its floor
+          vec3 room = abs( ( uDry * vec4( cameraPosition + p, 1.0 ) ).xyz - vec3( 0.0, 2.6, 7.6 ) ) - vec3( 2.95, 1.95, 12.6 );
           vec2 in_ = way( cameraPosition.xz + p.xz ); float under = step( ${RUN.toFixed(2)}, in_.x ) * step( in_.x, ${end} ) * step( in_.y, ${half} ) * step( eye.y + p.y, uStreet + ${HOUSE[1].toFixed(1)} );
           vec3 mv = mat3( viewMatrix ) * p, vv = normalize( mat3( viewMatrix ) * v ), side = normalize( cross( vv, mv ) );
           // never thinner than a pixel, or it would flicker; what is wider than it should be is weaker for it

@@ -1,12 +1,14 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, type Object3D, Points, ShaderMaterial, Sphere, type Texture, TextureLoader, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, type Object3D, Points, ShaderMaterial, Sphere, type Texture, Vector3, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Disposer } from '@/game/arenas/kit';
+import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { BASIN, FOUNTAIN_Y } from '../../city/fountain';
 import { FOUNTAIN } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { ALL_ON, SPRING_GLSL, stoneAndCopper } from './FountainLook';
-import { dents, type Water, water } from './FountainWater';
+import { later } from './bake';
+import { dents, plan, type Water, water } from './FountainWater';
 import { life } from './LifeField';
 import { type Frame, type Layer, type Shared, uFine, uStill } from './shared';
 
@@ -32,8 +34,8 @@ export class Fountain implements Layer {
 
   constructor(private readonly s: Shared) {
     const { d } = this, foot = new Vector3(FOUNTAIN.x, FOUNTAIN_Y, FOUNTAIN.z), sheet = () => ({ value: null as Texture | null });
-    this.own = { uClock: this.clock, uFoot: { value: foot }, uFit: { value: new Vector4(0, 0, 0, 1) }, uMe: { value: this.me }, uLight: sheet(), uBand: sheet(), uBandFine: sheet(), uDents: { value: d.add(dents()) } };
-    this.wet = water(d, s, this.own); const { pools, falls, drops, mist } = this.wet, mesh = <T extends Object3D>(o: T, order = 0) => { o.matrixAutoUpdate = false; o.visible = false; o.renderOrder = order; s.world.add(o); return o; };
+    this.own = { uClock: this.clock, uFoot: { value: foot }, uFit: { value: new Vector4(0, 0, 0, 1) }, uMe: { value: this.me }, uLight: sheet(), uBand: sheet(), uBandFine: sheet(), uDents: { value: d.add(later(dents(null), 'dents')) } };
+    this.wet = water(d, s, this.own, { value: d.add(later(plan(null), 'plan')) }); const { pools, falls, drops, mist } = this.wet, mesh = <T extends Object3D>(o: T, order = 0) => { o.matrixAutoUpdate = false; o.visible = false; o.renderOrder = order; s.world.add(o); return o; };
     // a speck of it is there from the beginning, so that its shader is made while the city loads
     const speck = d.add(new BufferGeometry()); speck.setAttribute('position', new Float32BufferAttribute(new Float32Array(9), 3)); speck.setAttribute('normal', new Float32BufferAttribute(new Float32Array(9), 3)); speck.setAttribute('uv', new Float32BufferAttribute(new Float32Array(6), 2)); speck.setAttribute('uv1', new Float32BufferAttribute(new Float32Array(6), 2)); speck.setAttribute('color', new Float32BufferAttribute(new Float32Array(12), 4));
     this.body = mesh(new Mesh(speck, stoneAndCopper(d, s, this.own))); this.pools = mesh(new Mesh(pools.geometry, pools.material)); this.falls = mesh(new Mesh(falls.geometry, falls.material), 11); this.drops = mesh(new Points(drops.geometry, drops.material), 12); this.mist = mesh(new Mesh(mist.geometry, mist.material), 13);
@@ -65,8 +67,8 @@ export class Fountain implements Layer {
   }
   /** The sheets for this device; those that are there already stay. */
   private async dress() {
-    const fine = this.s.q.texture > 1024, names = SHEETS.filter((n) => fine || n !== 'band-fine').map((n) => (fine ? n : `${n}-low`)), pictures = new TextureLoader(), fresh = names.filter((n) => !this.sheets.has(n));
-    const got = await Promise.all(fresh.map((n) => pictures.loadAsync(assetUrl(`assets/fountain/${n}.webp`)))); for (const t of got) { this.d.add(t).flipY = false; t.anisotropy = 8; } if (this.gone) { this.d.dispose(); return; }
+    const fine = this.s.q.texture > 1024, names = SHEETS.filter((n) => fine || n !== 'band-fine').map((n) => (fine ? n : `${n}-low`)), fresh = names.filter((n) => !this.sheets.has(n));
+    const got = await Promise.all(fresh.map((n) => readSheet(assetUrl(`assets/fountain/${n}.webp`), false))); for (const t of got) this.d.add(t).anisotropy = 8; if (this.gone) { this.d.dispose(); return; }
     await this.s.gr.upload(got); fresh.forEach((n, i) => this.sheets.set(n, got[i])); for (const [i, key] of (['uLight', 'uBand', 'uBandFine'] as const).entries()) { const t = this.sheets.get(names[i]); if (t) this.own[key].value = t; }
   }
   quality(s: Shared) {

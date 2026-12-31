@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DataArrayTexture, Euler, LinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, type PerspectiveCamera, Points, RGBAFormat, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DataArrayTexture, Euler, FileLoader, LinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, type PerspectiveCamera, Points, RGBAFormat, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { Rng } from '@/utils/random';
 import type { Disposer } from '@/game/arenas/kit';
 import { tr } from '@/i18n';
@@ -63,7 +63,7 @@ export class Hologram {
   }
 
   load(): Promise<void> {
-    return this.coming ??= (async () => { const got = await fetch(assetUrl('assets/worldclock/figures.bin')); if (!got.ok) throw new Error(`figures.bin: ${got.status}`); const a = new Uint8Array(await got.arrayBuffer()); if (a.length !== ALL * 4 * WORDS) throw new Error('figures.bin hat eine falsche Länge.'); this.data.set(a); for (let n = 1; n < WORDS; n++) { const seen = new Set<number>(); for (let i = n * ALL * 4; i < (n + 1) * ALL * 4; i += 4) seen.add((a[i] >> 2) * 64 + (a[i + 1] >> 2)); this.wide[n] = Math.max(0.3, Math.min(1, seen.size / 1100)); } this.whole = true; this.pictures.clearLayerUpdates(); this.pictures.needsUpdate = true; this.ready = true; })();
+    return this.coming ??= (async () => { const a = new Uint8Array(await new FileLoader().setResponseType('arraybuffer').loadAsync(assetUrl('assets/worldclock/figures.bin')) as ArrayBuffer); if (a.length !== ALL * 4 * WORDS) throw new Error('figures.bin hat eine falsche Länge.'); this.data.set(a); for (let n = 1; n < WORDS; n++) { const seen = new Set<number>(); for (let i = n * ALL * 4; i < (n + 1) * ALL * 4; i += 4) seen.add((a[i] >> 2) * 64 + (a[i + 1] >> 2)); this.wide[n] = Math.max(0.3, Math.min(1, seen.size / 1100)); } this.whole = true; this.pictures.clearLayerUpdates(); this.pictures.needsUpdate = true; this.ready = true; })();
   }
   quality(s: Shared) { const n = SHOWN[s.q.id as keyof typeof SHOWN] ?? ALL; this.cloud.geometry.setDrawRange(0, n); this.u.uSize.value = 0.052 * Math.sqrt(ALL / n); }
 

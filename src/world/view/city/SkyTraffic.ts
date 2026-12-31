@@ -163,6 +163,9 @@ export class SkyTraffic {
     this.paint.defines = q.detail ? { DETAIL: 1 } : {}; this.paint.needsUpdate = true;
   }
 
+  hasten() { this.gliders.load(); }
+  get waits(): boolean { return this.gliders.waits; }
+
   update({ time, dt, x: px, y: py, z: pz, floor, lens }: Frame) {
     const { flyers, at, go, look, cars, drones, gliders, count, most, reach, first: b, taken } = this, { x: ex, y: ey, z: ez } = lens.position;
     let near = 0, l = 0; gliders.begin(floor, [taken.own, ...taken.lent].some((v) => v?.within));

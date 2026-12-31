@@ -73,7 +73,7 @@ export function foliage(d: Disposer, size: number): Texture {
 }
 
 /** Three kinds of bark, twice round a trunk and 1.6 m high: deep furrows, plates, and the white skin of a birch. Slope in red and green, height in blue, brightness in alpha. */
-export function barks(N: number): DataArrayTexture {
+export function barkPoints(N: number): Uint8Array<ArrayBuffer> {
   const px = new Uint8Array(N * N * 4 * 3), rng = new Rng(31), warp = cloud(N, 41, 5, 4), fine = cloud(N, 42, 40, 3), h = new Float32Array(N * N), tone = new Float32Array(N * N), mod = (v: number, n: number) => ((v % n) + n) % n;
   for (let layer = 0; layer < 3; layer++) {
     const [nx, ny] = [[11, 4], [8, 7], [1, 1]][layer], cells = Array.from({ length: nx * ny }, () => [rng.next(), rng.next(), rng.next()]);
@@ -99,6 +99,9 @@ export function barks(N: number): DataArrayTexture {
       px[o + 2] = Math.max(0, Math.min(1, h[k])) * 255; px[o + 3] = Math.max(0, Math.min(1, tone[k])) * 255;
     }
   }
+  return px;
+}
+export function barks(N: number, px: Uint8Array<ArrayBuffer> | null = barkPoints(N)): DataArrayTexture {
   const t = new DataArrayTexture(px, N, N, 3);
   t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;

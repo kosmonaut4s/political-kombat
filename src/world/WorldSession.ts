@@ -106,13 +106,13 @@ export const HOUR = 3584;
 /** Somebody or something beside the player that is no part of the loaded world, and what the button of a thing does with it. `title` is all that the button says. */
 export interface Near { title: string; use(): void }
 /** What moves in the world besides the player. */
-export interface Extra { update(dt: number, x: number, z: number): void; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[]; /** all of that, for the passers-by: another list whenever something has come or gone */ readonly stands?: readonly Solid[] | null; /** the player goes below the city or comes back: whoever has this goes on there and puts its figures in here, everything else waits */ dive?(to: Object3D): void }
+export interface Extra { update(dt: number, x: number, z: number): void; /** something of it is still on the way */ readonly waits?: boolean; /** what somebody at x, z could run into */ solids?(x: number, z: number): readonly Solid[]; /** all of that, for the passers-by: another list whenever something has come or gone */ readonly stands?: readonly Solid[] | null; /** the player goes below the city or comes back: whoever has this goes on there and puts its figures in here, everything else waits */ dive?(to: Object3D): void }
 
 export interface WorldOptions {
   /** everything else is fetched while somebody still thinks about who they are */
   hero: CharacterConfig | Promise<CharacterConfig>;
   source: Source;
-  view(gr: GameRenderer): View;
+  view(gr: GameRenderer): View | Promise<View>;
   start: { x: number; z: number; heading: number };
   /** where somebody would rather begin; where that is not possible any more, at the start */
   last?: { x: number; z: number; heading: number } | null;
@@ -170,7 +170,7 @@ const BERTH = 13;
 const SWINGS = 90;
 const FRAME = new Matrix4(), EYE = new Vector3();
 /** Milliseconds after which the world begins even if it is not all there yet, and in how many steps the camera looks once around before. */
-const PATIENCE = 60_000, TURN = 8;
+const PATIENCE = 60_000, TURN = 8, /** milliseconds for which everybody has to be here, how long that may take, and how long it may take until the pictures follow each other evenly */ CALM = 800, GATHERS = 20_000, EVENS = 5000;
 /** A model or a picture is on its way. */
 let fetching = false; DefaultLoadingManager.onStart = () => { fetching = true; }; DefaultLoadingManager.onLoad = () => { fetching = false; };
 export class WorldSession {
@@ -182,7 +182,6 @@ export class WorldSession {
   /** where boats can go, and the ground as the camera behind one knows it */
   readonly river = new River(); private readonly bed = this.river.above(this.ground); private readonly wide = coarse(this.ground);
   readonly chunks: Chunks;
-  readonly view: View;
   /** set by the screen, for admins only */
   cheats = { fly: false, speed: 1, leap: false };
   /** a controller asks for their panel; also set by the screen, for admins only */
@@ -245,10 +244,9 @@ export class WorldSession {
   /** called after every picture, for what lies over it and moves with it */
   onFrame: ((now: number) => void) | null = null;
 
-  private constructor(private readonly gr: GameRenderer, private readonly o: WorldOptions) {
+  private constructor(private readonly gr: GameRenderer, private readonly o: WorldOptions, readonly view: View) {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading; this.under = new Below(gr);
-    const view = this.view = o.view(gr);
     this.sound = new CitySound({ ground: this.ground, show: () => this.fest?.music ?? null, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => view.life?.robots.seen.filter((b) => b.there) ?? [], vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel, mate } = this; return mate?.host.sits ? { kind: mate.host.kind, speed: Math.abs(mate.now.speed), burn: mate.now.b.burn > 0.5, slide: Math.abs(mate.now.b.side) } : wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
@@ -257,7 +255,7 @@ export class WorldSession {
 
   /** Builds the world around the start. Whatever goes wrong on the way, nothing of it is left behind. */
   static async open(gr: GameRenderer, o: WorldOptions): Promise<WorldSession> {
-    const s = new WorldSession(gr, o);
+    const s = new WorldSession(gr, o, await o.view(gr));
     try {
       const figure = Promise.resolve(o.hero).then((hero) => FighterView.load(hero, buildFighterDef(hero), 0, 0, gr.quality)).then((v) => { if (s.gone) v.dispose(); else s.walker = new Walker(v).addTo(s.view.world); });
       const begin = async () => {
@@ -293,6 +291,23 @@ export class WorldSession {
       tell(0.5 + 0.5 * Math.min(1, i / (TURN * 2), Math.max(0.8, calm / TURN))); await next();
     }
     camera.yaw = yaw; tell(1);
+  }
+  /**
+   * The world goes on behind whatever still lies over it until everybody who belongs here has come, nothing is on its way and the pictures follow each other evenly: whoever walks off then waits for nothing more.
+   * `tell` hears how far that is, from 0 to 1. It never takes longer than GATHERS.
+   */
+  async gather(tell: (share: number) => void, gone: () => boolean): Promise<void> {
+    const { view, gr } = this; if (gr.software || !view.hurry) { tell(1); return; }
+    const from = performance.now(); let last = from, since = from, here = from, had = -1, gaps: number[] = [];
+    while (!this.gone && !gone() && last - from < GATHERS) {
+      await new Promise<void>((yes) => { const t = setTimeout(yes, 200); requestAnimationFrame(() => { clearTimeout(t); yes(); }); });
+      const now = performance.now(), n = gr.gl.info.programs!.length; gaps.push(now - last); last = now; tell(1 - Math.exp((from - now) / 3000));
+      if (n !== had || !view.whole || fetching || this.extras.some((e) => e.waits)) { had = n; since = here = now; gaps = []; continue; }
+      if (now - since < CALM) continue;
+      const sorted = [...gaps].sort((a, b) => a - b); if (now - here > EVENS || sorted.at(-1)! < sorted[sorted.length >> 1] * 2 + 8) break;
+      since = now; gaps = [];
+    }
+    tell(1);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
   hold(on: boolean) {

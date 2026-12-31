@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, type Mesh, ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, type Mesh, ShaderMaterial, SRGBColorSpace, type Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Disposer } from '@/game/arenas/kit';
+import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { AXLES, ROBOT, WHEELS } from './LifeRobotPose';
 import { type Copies, copies, fog } from './LifeShape';
@@ -33,7 +34,7 @@ export function assemble(body: BufferGeometry, wheel: BufferGeometry): BufferGeo
 export interface Carts { near: Copies; far: Copies }
 /** The robots near and far, with what is painted on them. */
 export async function dressRobots(d: Disposer, s: Shared, gone: () => boolean, close: number, most: number): Promise<Carts | null> {
-  const load = new TextureLoader(), [all, body, fine] = await Promise.all([read(), load.loadAsync(assetUrl('assets/robot/robot.webp')), load.loadAsync(assetUrl('assets/robot/robot-n.webp'))]), art = [body, fine];
+  const [all, body, fine] = await Promise.all([read(), readSheet(assetUrl('assets/robot/robot.webp')), readSheet(assetUrl('assets/robot/robot-n.webp'))]), art = [body, fine];
   if (gone()) { for (const t of art) t.dispose(); return null; }
   body.colorSpace = SRGBColorSpace; for (const t of art) { t.anisotropy = Math.min(8, s.q.anisotropy); d.add(t); }
   await s.gr.upload(art); if (gone()) return null;

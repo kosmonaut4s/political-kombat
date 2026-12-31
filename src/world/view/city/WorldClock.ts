@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, type Object3D, Sphere, type Texture, TextureLoader, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, type Object3D, Sphere, type Texture, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Disposer } from '@/game/arenas/kit';
+import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { CLOCK } from '../../city/life';
 import { CLOCK_Y, DRUM, GLOBE, local, moment, ringTurn } from '../../city/worldClock';
@@ -57,8 +58,8 @@ export class WorldClock implements Layer {
   }
   /** The sheets for this device; those that are there already stay. */
   private async dress() {
-    const names = SHEETS.map((n) => (this.s.q.texture > 1024 ? n : `${n}-low`)), pictures = new TextureLoader(), fresh = names.filter((n) => !this.sheets.has(n));
-    const got = await Promise.all(fresh.map((n) => pictures.loadAsync(assetUrl(`assets/worldclock/${n}.webp`)))); for (const t of got) { this.d.add(t).flipY = false; t.anisotropy = 8; } if (this.gone) { this.d.dispose(); return; }
+    const names = SHEETS.map((n) => (this.s.q.texture > 1024 ? n : `${n}-low`)), fresh = names.filter((n) => !this.sheets.has(n));
+    const got = await Promise.all(fresh.map((n) => readSheet(assetUrl(`assets/worldclock/${n}.webp`), false))); for (const t of got) this.d.add(t).anisotropy = 8; if (this.gone) { this.d.dispose(); return; }
     await this.s.gr.upload(got); fresh.forEach((n, i) => this.sheets.set(n, got[i])); this.own.uLight.value = this.sheets.get(names[0]) ?? null; this.own.uNames.value = this.sheets.get(names[1]) ?? null;
   }
   quality(s: Shared) {

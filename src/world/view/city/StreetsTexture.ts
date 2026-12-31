@@ -40,7 +40,7 @@ function grains(N: number, n: number, rng: Rng): { inside: Float32Array; id: Uin
 }
 
 /** The fine structure of all kinds of ground in one picture: normal in red and green, brightness in blue, height in alpha. The clouds and the traces of light have a meaning of their own. `N` texels along a side, a power of two. */
-export function fineTexture(N: number): DataArrayTexture {
+export function finePoints(N: number): Uint8Array<ArrayBuffer> {
   const AREA = N * N, wrap = (i: number) => i & (N - 1), px = new Uint8Array(AREA * 4 * 7), soft = cloud(N, 1, 4, 6), wide = cloud(N, 2, 4, 5), grain = cloud(N, 3, 128, 2), rough = cloud(N, 4, 32, 3, 0.6), blades = cloud(N, 5, 64, 2, 0.9);
   /** `steep` is how much a full step of the height tilts the surface between two texels. */
   const relief = (layer: number, height: Float32Array, tone: Float32Array, steep: number) => {
@@ -93,6 +93,9 @@ export function fineTexture(N: number): DataArrayTexture {
   relief(FINE.grass[0], height, tone, 1.8);
 
   traces(N, px.subarray(FINE.trace[0] * AREA * 4), new Rng(29));
+  return px;
+}
+export function fineTexture(N: number, px: Uint8Array<ArrayBuffer> | null = finePoints(N)): DataArrayTexture {
   const t = new DataArrayTexture(px, N, N, 7);
   t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
