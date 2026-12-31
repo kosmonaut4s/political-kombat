@@ -74,8 +74,8 @@ function pigLook(s: Shared, state: PigState): ShaderMaterial {
         return mix( mix( open, vec3( 0.02, 0.06, 0.1 ), lid ), vec3( 0.01, 0.03, 0.06 ) + WHITE * 1.1 * arc, uGlad ) + CYAN * 0.35 * smoothstep( 0.86, 0.95, r );
       }
       void main() {
-        // it dissolves in front of a camera that it runs into, all of it before one is inside
-        float close = min( distance( cameraPosition, vSpot ), distance( cameraPosition, uMid ) - 0.9 ); if ( close < 2.4 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) > smoothstep( 1.1, 2.4, close ) ) discard;
+        // it dissolves in front of a camera that it runs into, all of it alike, or one would look into its hollow inside
+        float close = distance( cameraPosition, uMid ) - 1.2; if ( close < 2.4 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) > smoothstep( 1.1, 2.4, close ) ) discard;
         float kind = floor( vKind + 0.5 ), front = gl_FrontFacing ? 1.0 : -1.0; vec3 n = normalize( vN ) * front, to = normalize( cameraPosition - vSpot );
         bool golden = kind == ${KIND.gold}.0 || kind == ${KIND.coin}.0 || kind == ${KIND.rose}.0;
         float line = kind == ${KIND.gold}.0 ? engraved( vUv ) : 0.0;
