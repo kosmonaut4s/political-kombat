@@ -2,8 +2,6 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { AROUND_GLSL, GLOW_GLSL, type Shared } from '../city/shared';
 
-// The files lie beside this one and not under public/: a published build has nothing that asks for them.
-
 /** What a corner of the model does at night, as tools/site/build.py writes it down. */
 const GLOW = { amber: 1, white: 2, cyan: 3, red: 4, glass: 5, strip: 6 } as const;
 /** How many lamps shine on the site. */
@@ -12,14 +10,12 @@ export const LAMPS = 8;
 export interface Piece { shape: BufferGeometry; sheet: 'own' | 'raw'; at?: readonly [number, number, number]; tilt?: number }
 export interface Kit { pieces: ReadonlyMap<string, Piece>; sheets: Record<Piece['sheet'], readonly [Texture, Texture]> }
 
-let kit: Promise<Kit> | undefined;
-/** Only read once, and kept: a site comes and goes with every step of the work. */
-export const loadKit = () => (kit ??= read().catch((e: unknown) => { kit = undefined; throw e; }));
-async function read(): Promise<Kit> {
-  const load = new TextureLoader(), sheet = async (color: string, fine: string) => { const [a, b] = await Promise.all([load.loadAsync(color), load.loadAsync(fine)]); a.colorSpace = SRGBColorSpace; a.anisotropy = b.anisotropy = 8; return [a, b] as const; };
-  const [{ scene }, own, raw] = await Promise.all([new GLTFLoader().loadAsync(new URL('./site.glb', import.meta.url).href), sheet(new URL('./own.webp', import.meta.url).href, new URL('./own-n.webp', import.meta.url).href), sheet(new URL('./raw.webp', import.meta.url).href, new URL('./raw-n.webp', import.meta.url).href)]);
+/** Reads a file with models, and the sheets with their paint (first) and their slopes and roughness (second). Without `raw` there is only one pair of sheets. */
+export async function readKit(models: string, own: readonly [string, string], raw?: readonly [string, string]): Promise<Kit> {
+  const load = new TextureLoader(), sheet = async ([color, fine]: readonly [string, string]) => { const [a, b] = await Promise.all([load.loadAsync(color), load.loadAsync(fine)]); a.colorSpace = SRGBColorSpace; a.anisotropy = b.anisotropy = 8; return [a, b] as const; };
+  const [{ scene }, one, two] = await Promise.all([new GLTFLoader().loadAsync(models), sheet(own), raw && sheet(raw)]);
   const pieces = new Map<string, Piece>(); scene.traverse((o) => { if ((o as Mesh).isMesh) pieces.set(o.name, { ...(o.userData as Omit<Piece, 'shape'>), shape: whole((o as Mesh).geometry, o.scale.x) }); });
-  return { pieces, sheets: { own, raw } };
+  return { pieces, sheets: { own: one, raw: two ?? one } };
 }
 /** The file has whole numbers of half a millimetre: many copies of a shape cannot have a size of their own for that. */
 function whole(g: BufferGeometry, unit: number): BufferGeometry {

@@ -4,7 +4,8 @@ import type { Ground } from '../core/Ground';
 import type { Extra } from '../WorldSession';
 import { type Shared, uStill } from './city/shared';
 import { Scaffold } from './site/Scaffold';
-import { type Kit, LAMPS, lampsOf, loadKit, netLook, siteLook, Stock } from './site/SiteKit';
+import { loadKit } from './site/SiteFiles';
+import { type Kit, LAMPS, lampsOf, netLook, siteLook, Stock } from './site/SiteKit';
 import { type Bay, BAY, DEEP, GAP, LEVEL, wrap } from './site/Wrap';
 
 // Only for development: it stands where somebody works on the game right now, see components/site/Site.tsx.
@@ -96,7 +97,7 @@ export class SiteWorks implements Extra {
   /** The fields of the scaffold: around all of it, or only in front of the piece of wall that is looked at. Null as long as the ground is not loaded. */
   private bays(p: Plan): Bay[] | null {
     if (!p.levels) return []; const s = Math.sin(p.turn), c = Math.cos(p.turn);
-    if (this.at.whole) { const all = wrap(this.ground, p.x - s * 0.5, p.z - c * 0.5); if (!all) return null; if (all.length > p.bays) return all.map((b) => { const x = b.x - p.x, z = b.z - p.z; return { ...b, x: c * x - s * z, z: s * x + c * z, low: b.low - p.y, turn: b.turn - p.turn }; }); }
+    if (this.at.whole) { const all = wrap(this.ground, p.x - s * 0.5, p.z - c * 0.5, ++this.tries > 12); if (!all) return null; if (all.length > p.bays) return all.map((b) => { const x = b.x - p.x, z = b.z - p.z; return { ...b, x: c * x - s * z, z: s * x + c * z, low: b.low - p.y, turn: b.turn - p.turn }; }); }
     return Array.from({ length: p.bays }, (_, i) => ({ x: (i - p.bays / 2) * BAY, z: 0, turn: 0, wide: BAY, low: 0, levels: p.levels, end: i === p.bays - 1 }));
   }
   private build(p: Plan, kit: Kit, bays: Bay[]) {
@@ -197,7 +198,7 @@ export class SiteWorks implements Extra {
     for (const [x, z, yaw] of beside(1.45, 1.4)) if (free(x, z, 0.85)) { near.put('barrier', at3(x, floor(x, z), z, yaw)); stop(x, z, 1.5, 0.45, 1.1, yaw); if (++this.blocks > 3) break; }
     if (!p.levels) this.posts.push(new Vector3(-1.5, floor(-1.5, 0) + 1, 0), new Vector3(1.4, floor(1.4, 0) + 1, 0), new Vector3(0, floor(0, 0) + 1.3, 0));
   }
-  private blocks = 0;
+  private blocks = 0; /** how often the ground around the building was not there yet: some of a very large one never is */ private tries = 0;
 
   /** The drones and what flies off when they weld. */
   private fly({ pieces }: Kit) {

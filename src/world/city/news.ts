@@ -13,6 +13,7 @@ export const NEWS: readonly News[] = [
       'Sieben Bereiche wachsen einzeln: Strom, Häuser, Bäume, Menschen, Verkehr, Plätze und Klang. Lampen gehen an, Blätter wachsen, Läden öffnen und Passanten kommen zurück.',
       'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Wo repariert wurde, laufen Lichter los, klettern die Häuser hinauf und wecken Laternen, Fenster und Läden. Dort bleibt es hell.',
       'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.',
+      'Am Alexanderplatz wird sichtbar gebaut: Lichtmast, Betonmischer, Absperrungen mit Warnlampen und ein Gerüst über die ganze Fassade. Wer die Fassade repariert, lässt das Gerüst verschwinden.',
       'Der Stand steht im Bürgeramt unter Stadtaufbau und auf der Karte. Goldene Schraubenschlüssel zeigen, was zu reparieren ist.',
       'Mit M steigt die Kamera hoch über die echte Stadt und fliegt mit M oder Esc zurück zu Dir. Du kannst dabei laufen, fahren und mit dem Mausrad zoomen. Die Karte mit Zielen öffnet jetzt P.',
       'Die Lieferroboter sind neu gebaut: weiße Panzerung, Gesicht mit zwei Lichtbalken, sechs gefederte Räder, Blinker, Rundumlicht und Fahne. Sie schauen Dich an, freuen sich, lehnen sich in Kurven und klettern Rad für Rad über Bordsteine.',
@@ -24,6 +25,7 @@ export const NEWS: readonly News[] = [
     places: [
       { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
       { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
+      { id: 'geruest', x: 2424, z: -210, heading: 1.93, title: 'Haus im Gerüst', text: 'Repariere hier die müde Fassade: Das Gerüst fährt herunter und die Fenster gehen an.' },
       { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Lauf dabei weiter und komm mit Esc zurück.' },
       { id: 'roboter', x: 8, z: 300, heading: 0.6, title: 'Neuer Roboter', text: 'Warte kurz, bis einer vorbeirollt. Stell Dich vor ihn, sprich mit E mit ihm und lass ihn zum Taxi werden.' },
       { id: 'lichtsaeule', x: -1952, z: 494, heading: -2.94, title: 'Siegessäule im Licht', text: 'Eine Runde der Lichtshow dauert 90 Sekunden. Am schönsten ist das Finale mit Strahlenkranz und Lichtflügeln.' },

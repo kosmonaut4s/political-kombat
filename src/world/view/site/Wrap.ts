@@ -42,8 +42,8 @@ export function objectAt(g: Ground, x: number, z: number): Body[] {
 }
 
 /** A scaffold around all of it, up to the top of every part. On a lower part, and on a lower house next to it, it stands on the roof. Null as long as the ground around it is not loaded. */
-export function wrap(g: Ground, x: number, z: number): Bay[] | null {
-  const parts = objectAt(g, x, z); if (parts.some((p) => p.ring.some(([a, b]) => [-3, 3].some((d) => g.height(a + d, b) === null || g.height(a, b + d) === null)))) return null;
+export function wrap(g: Ground, x: number, z: number, anyway = false): Bay[] | null {
+  const parts = objectAt(g, x, z); if (!anyway && parts.some((p) => p.ring.some(([a, b]) => [-3, 3].some((d) => g.height(a + d, b) === null || g.height(a, b + d) === null)))) return null;
   const bays: Bay[] = [], size = ({ ring }: Body) => Math.abs(ring.reduce((a, [px, pz], i) => { const [qx, qz] = ring[(i + 1) % ring.length]; return a + px * qz - qx * pz; }, 0));
   /** Whether two of them would stand in each other. */
   const meet = (a: Bay, b: Bay) => { const c = Math.cos(b.turn), s = Math.sin(b.turn), q = Math.cos(a.turn), r = Math.sin(a.turn); return [0.15, 0.5, 0.85].some((u) => [GAP + 0.15, GAP + DEEP - 0.15].some((v) => { const x = a.x + q * a.wide * u + r * v - b.x, z = a.z - r * a.wide * u + q * v - b.z, along = c * x - s * z, out = s * x + c * z; return along > 0.1 && along < b.wide - 0.1 && out > GAP && out < GAP + DEEP; })); };
