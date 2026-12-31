@@ -97,6 +97,7 @@ import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
+import { ClockShow } from '@/world/view/ClockShow';
 import { AGAIN, LightRun } from '@/world/view/LightRun';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Desks } from '@/world/view/Desks';
@@ -357,6 +358,7 @@ export function WorldScreen() {
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
+            const hours = r || s.brawl?.active ? null : watch.current?.near(x, y, z, setNote); if (hours) return hours;
             const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); if (desk) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
@@ -645,6 +647,9 @@ export function WorldScreen() {
     hand.current.add(spot.id); audio.play('land'); ready.emote('cheer', 2.4); setNote(said); lightUp(district.id, spot.id);
     void share(district.id, spot.id).then((n) => { if (n) setNote(`${tr(said)} ${tr('+{n} für ganz Berlin.', { n })}`); });
   }; }, [ready]);
+  /** The Weltzeituhr goes by the time that is the same for everybody, and answers whoever asks it. */
+  const watch = useRef<ClockShow | null>(null);
+  useEffect(() => { if (!ready || test) return; const show = watch.current = new ClockShow(ready); ready.extras.push(show); return () => { ready.extras.splice(ready.extras.indexOf(show), 1); watch.current = null; }; }, [ready, test]);
   /** The light of this player: whatever they bring back wakes up before their eyes, with everything around it. */
   useEffect(() => {
     const field = ready?.view.districts; if (!ready || !field || test) return;

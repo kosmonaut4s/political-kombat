@@ -36,7 +36,7 @@ export interface District { id: string; name: string; /** what is wrong with it 
 export const CLOCK: Place = { x: 2348, z: -190, turn: 0 }, FOUNTAIN: Place = { x: 2371, z: -259, turn: 0 };
 
 /** What stands in a district and changes with it: half its width and depth and its height, the same before and after, so that nobody ever stands inside of something new. */
-export const SITE = { clock: [0.95, 0.95, 10.4], fountain: [11.5, 11.5, 0.64], bed: [2.2, 1.1, 0.75], cafe: [0.75, 0.75, 1.1], market: [1.7, 1.2, 2.6], works: [1.5, 1, 1.8], stage: [4.6, 2.6, 1.1], cabinet: [0.6, 0.35, 1.6], board: [0.45, 0.16, 2.6], speaker: [0.2, 0.2, 4.2], valve: [0.35, 0.35, 0.9] } as const;
+export const SITE = { clock: [0.62, 0.62, 10.4], fountain: [11.5, 11.5, 0.64], bed: [2.2, 1.1, 0.75], cafe: [0.75, 0.75, 1.1], market: [1.7, 1.2, 2.6], works: [1.5, 1, 1.8], stage: [4.6, 2.6, 1.1], cabinet: [0.6, 0.35, 1.6], board: [0.45, 0.16, 2.6], speaker: [0.2, 0.2, 4.2], valve: [0.35, 0.35, 0.9] } as const;
 export type SiteKind = keyof typeof SITE;
 export interface Site extends Place { kind: SiteKind }
 export const ROUND_ONES: readonly SiteKind[] = ['clock', 'fountain', 'speaker', 'valve', 'cafe'];
