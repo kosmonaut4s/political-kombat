@@ -13,7 +13,7 @@ export type Phase = 'none' | 'form' | 'wait' | 'fly' | 'down' | 'back';
 export interface Docks { height(x: number, z: number): number | null; dock(x: number, z: number): boolean }
 
 /** Seconds of the transformation there and back, and how long it waits for somebody. */
-const FORM = 4.6, BACK = 2.4, WAIT = 90;
+const FORM = 5.2, BACK = 2.6, WAIT = 90;
 /** Metres a second and a second squared; over the ground and over a roof; and how far from its end it looks for a place. */
 const FAST = 40, PUSH = 11, LOW = 32, OVER = 7, SEEK = 150;
 /** Metres around a target in which it may come down, half the size of the car with somebody beside it, and how high it floats when it waits. */
@@ -103,8 +103,8 @@ export class Taxi {
     if (this.phase === 'form') {
       const roll = soft(t / 1), b = who!, spin = Math.max(0, t - 0.9);
       if (roll < 1) b.yaw += near(Math.atan2(this.spot.x - this.from.x, this.spot.z - this.from.z) - b.yaw) * Math.min(1, dt * 8);
-      b.x = this.from.x + (this.spot.x - this.from.x) * roll; b.z = this.from.z + (this.spot.z - this.from.z) * roll; b.y = (this.docks.height(b.x, b.z) ?? b.y) + soft(spin) * 0.7; b.yaw += spin * spin * 26 * dt; b.mood = Math.min(1, b.mood + dt * 3); b.tilt = 0;
-      b.there = t < 1.9; this.morph = soft((t - 1.5) / 1.8); this.solid = soft((t - 2.9) / 0.9);
+      b.x = this.from.x + (this.spot.x - this.from.x) * roll; b.z = this.from.z + (this.spot.z - this.from.z) * roll; b.y = (this.docks.height(b.x, b.z) ?? b.y) + soft(spin * 1.6) * 0.45; if (spin) b.yaw += near(this.yaw - b.yaw) * Math.min(1, dt * 6); b.mood = Math.min(1, b.mood + dt * 3); b.tilt = 0;
+      b.there = t < 2.7; this.morph = Math.max(0, Math.min(1, (t - 1.5) / 3.2)); this.solid = soft((t - 3.6) / 1.1);
       if (t >= FORM) { m.heading = this.from.side + Math.PI; this.go('wait'); }
     } else if (this.phase === 'wait') {
       keepOut(this, m); if (t > WAIT || Math.hypot(m.x - this.x, m.z - this.z) > 70) this.go('back');
@@ -114,7 +114,8 @@ export class Taxi {
       this.y = Math.max(low, this.y - v * dt); this.pitch *= 1 - Math.min(1, dt * 3); this.bank *= 1 - Math.min(1, dt * 3);
       if (this.y <= low) { this.leave(m); this.go('back'); return; }
     } else {
-      keepOut(this, m); this.solid = 1 - soft((t - 1) / 0.6); this.morph = 1 - soft((t - 1.2) / 1.2);
+      keepOut(this, m); this.solid = 1 - soft((t - 1) / 0.6); this.morph = 1 - Math.max(0, Math.min(1, (t - 1) / (BACK - 0.2)));
+      if (this.morph < 0.5) Object.assign(who!, { x: this.x, z: this.z, y: this.y - FLOAT + 0.45 * soft(this.morph * 2), yaw: this.yaw, tilt: 0, there: true });
       if (t >= 1 + BACK) { Object.assign(who!, { x: this.x, z: this.z, y: this.y - FLOAT, yaw: this.yaw, tilt: 0, stare: 0, bored: 6, way: 0, there: true }); this.robots.cab = this.who = null; this.go('none'); }
     }
     if (this.aboard) Object.assign(m, { x: this.x, y: this.y, z: this.z, vx: 0, vy: 0, vz: 0, heading: this.yaw, grounded: true });
@@ -152,7 +153,7 @@ export class Taxi {
   }
   /** The camera of the film: close to the robot, then back and around to the front of the car, beside whoever has called it. */
   look(lens: PerspectiveCamera, g: Ground) {
-    const { t, x, z, y, from } = this, k = soft((t - 0.6) / 2.6), a = from.side - 0.55 - 0.6 * soft(t / FORM), far = 2 + 6 * k, up = 0.25 + 1.5 * k, cy = y + 0.25 + 0.5 * k, l = Math.hypot(far, up), dx = (Math.sin(a) * far) / l, dy = up / l, dz = (Math.cos(a) * far) / l, room = g.sweep(x, cy, z, dx, dy, dz, l, 0.25);
+    const { t, x, z, y, from } = this, k = soft((t - 0.6) / 2.6), a = from.side - 0.55 - 0.6 * soft(t / FORM), far = 2 + 4.6 * k, up = 0.25 + 1.2 * k, cy = y + 0.25 + 0.5 * k, l = Math.hypot(far, up), dx = (Math.sin(a) * far) / l, dy = up / l, dz = (Math.cos(a) * far) / l, room = g.sweep(x, cy, z, dx, dy, dz, l, 0.25);
     lens.position.set(x + dx * room, cy + dy * room, z + dz * room); lens.lookAt(x, cy, z);
   }
 }

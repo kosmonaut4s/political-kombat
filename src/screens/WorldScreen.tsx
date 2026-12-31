@@ -109,7 +109,7 @@ import { MOODS, readMoods } from '@/services/places';
 import { Atlas } from '@/world/plan/Atlas';
 import { type Located, locate } from '@/world/plan/locate';
 import { MARKS } from '@/world/plan/marks';
-import { linesOf } from '@/world/under/area';
+import { linesOf, offerAt } from '@/world/under/area';
 import { DOORS } from '@/world/under/doors';
 import { station } from '@/world/under/net';
 import type { Phase } from '@/world/guide/Taxi';
@@ -303,16 +303,21 @@ export function WorldScreen() {
           return { title: tr(o.kind === 'sky-ship' ? 'Vom Luftschiff hochholen lassen' : o.flies ? '{car} herunterrufen und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[o.kind]) }), use: () => { const now = s.hail(true); if (now && s.board(now)) { audio.play('whoosh'); setNote(FLYING); } } };
         };
         /** What stands in the street: to eat, to sit on, to ride. */
+        const price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
+        const grab = ({ kind, ...at }: { kind: KerbRide | 'bench' | 'vending' | 'stall'; x: number; y: number; z: number; turn: number }) => {
+          if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
+          if (kind === 'stall') return { title: price(DISHES.kiosk, FOOD.stall.price), use: () => buy('stall', 'kiosk') };
+          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : DRIVING); } else if (s.under.on) setNote('Hier ist alles besetzt.'); } };
+        };
         const offer = () => {
-          const { x, y, z } = s.mover, stall = counter(x, z), price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
+          const { x, y, z } = s.mover, stall = counter(x, z);
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
           const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) {
             const car = s.hail(); if (!car) return null;
             if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
             return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
           }
-          const { kind } = at; if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
-          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : DRIVING); } } };
+          return grab(at);
         };
         const s: WorldSession = await WorldSession.open(gr, {
           hero, ...place, last: visit ?? (!test && useScenes.getState().arrived ? lastPlace() : null), area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
@@ -358,6 +363,10 @@ export function WorldScreen() {
               fellows!.ask(o.id, o.asks ? 'yes' : 'ask'); setNote(o.asks ? null : tr('Du hast {name} gefragt. Warte auf die Antwort.', { name: o.name }));
             } };
             return r ? { title: tr('{name} herausfordern', { name: hudName(getCharacter(r.id), useSettings.getState().game.fictional, tr) }), use: () => challenge(r) } : null;
+          },
+          deep: () => {
+            if (s.seated) return { title: tr('Aufstehen'), use: () => { s.getOff(); setNote(null); } };
+            const { x, y, z } = s.mover, at = offerAt(x, y, z, GRAB); return at && grab(at);
           },
           also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (story.current?.tale?.chats && !s.brawl?.active ? { title: tr('Mit der Laterne reden'), use: () => story.current?.use('talk') } : null) ?? (test ? null : sky()),
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {

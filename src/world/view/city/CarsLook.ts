@@ -1,10 +1,11 @@
 import { tr } from '@/i18n';
-import { AdditiveBlending, BufferGeometry, type CanvasTexture, CustomBlending, DataTexture, Float32BufferAttribute, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector3, Vector4, ZeroFactor } from 'three';
+import { AdditiveBlending, BufferGeometry, type CanvasTexture, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, FloatType, FrontSide, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RedFormat, ShaderMaterial, Vector3, Vector4, ZeroFactor } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { CABINS } from '../../play/cabin';
 import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
 import { HULL_GLSL, PANE_GLSL } from './Cabins';
+import { FOLD_COLOUR, FOLD_FRAGMENT, FOLD_VERTEX } from './CarsFold';
 import { CELL, LAMPS, PART, WHEELS } from './CarsShape';
 import { KIND } from './CarsTraffic';
 import { RIDE } from './RidesPlan';
@@ -121,13 +122,13 @@ vec3 cabin( int k, vec3 o, vec3 d, vec3 neon, vec3 lamp, float seed, float drive
 }`;
 
 /** Paint with metal in it below a clear coat, glass, tin and rubber. All of it mirrors the real city; where there is no picture of that, one is made up from the direction. */
-export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, sheet: CanvasTexture): ShaderMaterial {
+export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: Shared, sheet: CanvasTexture, /** for a taxi that comes out of a robot, see CarsFold */ folds = false): ShaderMaterial {
   const cells = Array.from({ length: CELLS_OF }, () => new Vector4()), power = new Array<number>(CELLS_OF).fill(0);
   for (const [i, x, y, w, h, p] of SHEET) { cells[i].set((x + 1) / W, 1 - (y + h - 1) / H, (w - 2) / W, (h - 2) / H); power[i] = p; }
   return new ShaderMaterial({
-    uniforms: { ...fog(), ...around, uTime, uGlow, uVeil, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power }, uAxle: { value: WHEELS.map(([a, b, r], k) => new Vector4(a, b, r, HINGES[k])) }, uLong: { value: LAMPS.map((l) => Math.max(l[0], -l[3])) }, uRoom: { value: CABINS.map((c) => new Vector4(c[0], c[1], c[2], c[3])) }, uDoor: { value: DOORS.map((d) => new Vector4(d[0], d[1], d[2], d[3])) }, uHalf: { value: DOORS.map((d) => d[4]) }, uSeat: { value: CABINS.map((c) => new Vector4(c[4], c[5], c[6], c[7])) } }, fog: true, defines: { DETAIL: 1 },
+    uniforms: { ...fog(), ...around, uTime, uGlow, uVeil, uCalm, uHaze, uSheet: { value: sheet }, uBody: { value: null }, uCell: { value: cells }, uPower: { value: power }, uAxle: { value: WHEELS.map(([a, b, r], k) => new Vector4(a, b, r, HINGES[k])) }, uLong: { value: LAMPS.map((l) => Math.max(l[0], -l[3])) }, uRoom: { value: CABINS.map((c) => new Vector4(c[0], c[1], c[2], c[3])) }, uDoor: { value: DOORS.map((d) => new Vector4(d[0], d[1], d[2], d[3])) }, uHalf: { value: DOORS.map((d) => d[4]) }, uSeat: { value: CABINS.map((c) => new Vector4(c[4], c[5], c[6], c[7])) } }, fog: true, defines: { DETAIL: 1 }, side: folds ? DoubleSide : FrontSide,
     vertexShader: /* glsl */`
-      ${PARTS} ${CAR_GLSL}
+      ${PARTS} ${CAR_GLSL} ${folds ? FOLD_VERTEX : ''}
       attribute vec4 aInfo, /* how far the wheels have rolled and where they point, metres they hang lower than the body, how cool the brakes are */ iMove, /* what is bent: which way and how much; metres a second; whether somebody drives */ iHurt; uniform float uTime, uLong[ ${LAMPS.length} ]; uniform vec4 uAxle[ ${WHEELS.length} ], uDoor[ ${CABINS.length} ]; uniform float uHalf[ ${CABINS.length} ]; ${GLOW_GLSL} ${DOOR_GLSL}
       varying float vShade, vHurt; varying vec3 vRay; flat varying vec4 vRoll; flat varying float vDriven; flat varying vec3 vLamp, vShine;
       varying vec3 vPos, vN, vAt, vTo; varying vec4 vInfo; flat varying vec4 vPaint, vNeon; flat varying vec2 vLife; flat varying float vTurn; flat varying vec3 vBeam;
@@ -146,6 +147,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         }
         // an open door is drawn once more, turned around its hinge: from 4 on that of the driver, from 5 on the one on the right, which is the same in a mirror
         if ( iHurt.w > 3.99 ) { vec4 d = uDoor[ kind ]; bool wing = kind == ${WING}; vec3 h = vec3( uHalf[ kind ] + 0.06, mix( d.z, d.w, 0.55 ), d.y ); float a = fract( iHurt.w ) * ${OPENS}; vec3 t = vec3( iHurt.w > 4.99 ? -1.0 : 1.0, 1.0, 1.0 ); p = t * ( h + swung( t * p - h, a, wing ) ); up = t * swung( t * up, a, wing ); }
+        ${folds ? 'unfold( p, up );' : ''}
         // from where most of the light of the street comes
         vec2 o = iAt.xz; vec3 gx = glowAt( o + vec2( 4.0, 0.0 ) ), gX = glowAt( o - vec2( 4.0, 0.0 ) ), gz = glowAt( o + vec2( 0.0, 4.0 ) ), gZ = glowAt( o - vec2( 0.0, 4.0 ) ); vec3 one = vec3( 0.4, 0.4, 0.2 ); vec2 way = vec2( dot( gx - gX, one ), dot( gz - gZ, one ) );
         vShine = max( max( gx, gX ), max( gz, gZ ) ); vLamp = normalize( vec3( way.x, 0.45 * length( way ) + 0.05, way.y ) );
@@ -191,9 +193,10 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
       }
       /** the normal where a surface rises by h metres */
       vec3 bent( vec3 n, float h ) { vec3 a = dFdx( vTo ), b = dFdy( vTo ), x = cross( b, n ), y = cross( n, a ); float d = dot( a, x ); return normalize( abs( d ) * n - sign( d ) * ( dFdx( h ) * x + dFdy( h ) * y ) ); }
+      ${folds ? `varying float vLocked; flat varying float vCome; ${FOLD_FRAGMENT}` : ''}
       void main() {
         // seen through a fine grid it comes and goes without being see-through
-        float there = vLife.x * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
+        float there = ${folds ? '1.0' : 'vLife.x'} * ( 1.0 - uCalm ); if ( there < 0.995 && there < fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) + 0.004 ) discard;
         float part = floor( vInfo.x + 0.5 );
         // whoever looks out from inside does not see the signs over their head from behind
         if ( vDriven > 1.5 && fract( vDriven ) > 0.004 ) { int k = int( vPaint.w + 0.5 ); vec4 a = uAxle[ k ]; /* the arch of the wheel is cut out of it */ bool arch = length( vPos.zy - vec2( a.x, a.z ) ) > a.z * 1.1, left = arch && ofDoor( vPos, uDoor[ k ], uHalf[ k ] ), right = arch && ofDoor( vPos * vec3( -1.0, 1.0, 1.0 ), uDoor[ k ], uHalf[ k ] ); /* 0.3 the left one is open, 0.6 the right one, 0.9 both */ float f = fract( vDriven );
@@ -342,6 +345,7 @@ export function paintLook({ around, uniforms: { uTime, uGlow, uCalm, uHaze } }: 
         }
         // a lamp that has had a blow has a loose contact
         if ( ( part == LAMP || part == REAR ) && vHurt > 0.45 ) light *= 0.12 + 0.88 * step( 0.45, hash( vec2( floor( uTime * 11.0 ), vLife.y * 50.0 ) ) );
+        ${folds ? FOLD_COLOUR : ''}
         c += light;
         gl_FragColor = vec4( mix( uHaze, c, exp( - far * far * fogDensity * fogDensity ) ), 1.0 );
       }`,

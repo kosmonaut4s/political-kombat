@@ -33,6 +33,11 @@ export const LINES: readonly { id: string; colour: string; stops: readonly Stati
   { id: 'U2', colour: '#ff4b2b', stops: ['potsdamer-platz', 'wilhelmstrasse', 'stadtmitte', 'hausvogteiplatz', 'spittelmarkt', 'maerkisches-museum', 'klosterstrasse', 'alexanderplatz'] },
 ];
 
+/** In which stations somebody plays, on the platform of which line, and which of TUNES: none of them lies below a place of silence. */
+export const BANDS: readonly { id: StationId; line: string; tune: number }[] = [
+  { id: 'hauptbahnhof', line: 'U5', tune: 1 }, { id: 'alexanderplatz', line: 'U5', tune: 0 }, { id: 'friedrichstrasse', line: 'U6', tune: 1 }, { id: 'hallesches-tor', line: 'U6', tune: 2 }, { id: 'potsdamer-platz', line: 'U2', tune: 2 }, { id: 'spittelmarkt', line: 'U2', tune: 0 },
+];
+
 /** Every stretch of tunnel once, however many lines use it. */
 export const TUNNELS: readonly { line: string; a: StationId; b: StationId; long: number }[] = LINES.flatMap(({ id, stops }) => stops.slice(1).map((b, i) => { const p = station(stops[i]), q = station(b); return { line: id, a: stops[i], b, long: Math.hypot(q.x - p.x, q.z - p.z) }; }));
 

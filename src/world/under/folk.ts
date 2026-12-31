@@ -4,6 +4,7 @@ import { CAST, type Clip, MOVES } from '../people/cast';
 import type { Person } from '../people/crowd';
 import { BELOW } from '../people/remarks';
 import { BENCH, FALL, FLIGHTS, hallOf, inRoom, levelOf, pillarsOf, PLATFORM, RAILS, type Room, RUN, STAIR } from './area';
+import { heightOn, middle, RIDE } from './escalator';
 import { LINES } from './net';
 import { CAR, DAY, fromCar, HEADWAY, journeysOf, trainOf, trainsNear, type Train } from './trains';
 
@@ -16,7 +17,7 @@ const OUT = 2, GAP = 0.75, WAIT = 38, EARLY = 125, LATE = 95;
 /** At most so many get out and in through one door, and where the latter stand until it is their turn: along the platform from the door, and metres from the middle of it. */
 const DOOR = 4, QUEUE = [[-1.05, 3.3], [1.05, 3.3], [-1.7, 3.15], [1.7, 3.2]] as const;
 /** Metres from the middle of a platform at which they come and go between the benches and the columns, the space they give the player, and how close to a corner they cut it. */
-const COMES = 0.98, GOES = 1.52, SPACE = 0.7, CUT = 0.45;
+const COMES = 0.98, GOES = 1.52, SPACE = 0.7, /* two who are nearer than this want the same seat; those back to back are not */ SAME = 0.3, CUT = 0.45;
 /** Seconds in which somebody gets going or comes to a stand, turns, passes from one movement into the next, and sits down or gets up. */
 const PACE = 0.5, TURN = 0.7, MIX = 0.35, DOWN = 0.95;
 const SIT = 0.99, STAND = 0.98;
@@ -25,15 +26,19 @@ const WAITS: readonly Clip[] = ['text', 'idle', 'wait', 'look', 'phone', 'text',
 /** A place: along, across towards the train, and up from the platform. */
 type Place = readonly [a: number, e: number, up?: number];
 /** Something somebody does. Places are those of a hall, or of their car: along it, and across with the platform on the side below zero. */
-interface Act { from: number; to: number; /** null: in the car */ hall: Room | null; way?: Way; at: Place; /** which way they look when they are there, seen from the way along */ face: number; clips: readonly Clip[] }
-interface Way { points: readonly Place[]; far: number[]; pace: number }
+interface Act { from: number; to: number; /** null: in the car */ hall: Room | null; way?: Way; at: Place; /** which way they look when they are there, seen from the way along */ face: number; clips: readonly Clip[]; /** they stand on the moving stairs: how far they are from the middle of a step when they get on, and which end of the hall that is */ step?: { by: number; s: number } }
+interface Way { points: readonly Place[]; far: number[]; pace: number; /** they are carried: all of it at the same pace */ even?: true }
 /** Somebody who makes a journey. */
 export interface Rides extends Person { /** a number that says who of CAST it is, however many of those there are */ who: number; car: number; /** 0 to 1: a weak device only shows those with little of it */ luck: number; acts: Act[]; /** the stops at which they get in and out */ a: number; b: number; /** towards the platform when they look across */ side: 1 | -1; sits: boolean }
 
 const wayOf = (points: readonly Place[], pace: number): Way => { const far = [0]; for (let i = 1; i < points.length; i++) far.push(far[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])); return { points, far, pace }; };
-const lasts = ({ far, pace }: Way) => far[far.length - 1] / pace + PACE;
+const lasts = ({ far, pace, even }: Way) => far[far.length - 1] / pace + (even ? 0 : PACE);
+/** Where on their way somebody gets on the moving stairs, and 0 where there are none. */
+const boards = (points: readonly Place[]) => points.findIndex((p, i) => i > 0 && (p[2] ?? 0) !== (points[i - 1][2] ?? 0));
+/** Seconds that a way takes, with the stairs in it. */
+function takes(points: readonly Place[], pace: number): number { const i = boards(points); return i > 0 ? lasts(wayOf(points.slice(0, i), pace)) + RUN / RIDE + takes(points.slice(i), pace) : lasts(wayOf(points, pace)); }
 /** Metres somebody has gone after so many seconds. */
-function gone({ far, pace }: Way, t: number): number { const all = far[far.length - 1], end = all / pace + PACE; return t <= 0 ? 0 : t >= end ? all : t < PACE ? Math.min(all, (pace * t * t) / (2 * PACE)) : t > end - PACE ? Math.max(0, all - (pace * (end - t) ** 2) / (2 * PACE)) : pace * (t - PACE / 2); }
+function gone({ far, pace, even }: Way, t: number): number { const all = far[far.length - 1]; if (even) return Math.max(0, Math.min(all, t * pace)); const end = all / pace + PACE; return t <= 0 ? 0 : t >= end ? all : t < PACE ? Math.min(all, (pace * t * t) / (2 * PACE)) : t > end - PACE ? Math.max(0, all - (pace * (end - t) ** 2) / (2 * PACE)) : pace * (t - PACE / 2); }
 function along({ points, far }: Way, d: number, out: [number, number, number]): void {
   let i = 1; while (i < points.length - 1 && far[i] < d) i++;
   const l = far[i] - far[i - 1], u = l ? Math.max(0, Math.min(1, (d - far[i - 1]) / l)) : 0, p = points[i - 1], q = points[i];
@@ -60,7 +65,7 @@ const SPOTS = Array.from({ length: CAR.cars }, (_, i) => PLACES(i));
 
 /** Everybody who makes one journey, with all they do, in seconds after it has begun. The journeys of a day are numbered, and those of the next day are the same. */
 export function journey(line: string, back: 0 | 1, n: number): Rides[] {
-  const { stops } = journeysOf(line, back), own = ((n % (DAY / HEADWAY)) + DAY / HEADWAY) % (DAY / HEADWAY), rng = new Rng(9173 + own * 7919 + back * 104729 + LINES.findIndex((l) => l.id === line) * 1299709), side = back ? -1 : 1, last = stops.length - 1, out: Rides[] = [];
+  const { stops, begin } = journeysOf(line, back), own = ((n % (DAY / HEADWAY)) + DAY / HEADWAY) % (DAY / HEADWAY), rng = new Rng(9173 + own * 7919 + back * 104729 + LINES.findIndex((l) => l.id === line) * 1299709), side = back ? -1 : 1, last = stops.length - 1, out: Rides[] = [];
   /** how many use a door at a stop, and which seats of a bench are taken */
   const gets = new Map<string, number>(), taken = new Set<string>(), count = (k: string) => gets.get(k) ?? 0, add = (k: string) => { const c = count(k); gets.set(k, c + 1); return c; };
   const plans: { car: number; spot: (typeof SPOTS)[number][number]; a: number; b: number; outs: number }[] = [];
@@ -80,13 +85,15 @@ export function journey(line: string, back: 0 | 1, n: number): Rides[] {
       const all = FLIGHTS.filter((f) => f.hall === hall), { s } = all.length > 1 && rng.next() < 0.3 ? all[1] : all[0], e = side * (up ? 0.85 : -0.85) * s, foot = STAIR.from, top = foot + RUN, list: Place[] = [[s * (top + 3.4), e, FALL], [s * top, e, FALL], [s * foot, e], [s * (foot - 1.2), e], [s * (foot - 4.6), up ? GOES : COMES]];
       return up ? list.reverse() : list;
     };
-    const walk = (points: Place[], start: number, hall: Room | null) => { const way = wayOf(points, pace), end = start + lasts(way); acts.push({ from: start, to: end, hall, way, at: points[points.length - 1], face: 0, clips: ['walk'] }); return end; };
+    const walk = (points: Place[], start: number, hall: Room | null): number => {
+      const i = boards(points); if (i > 0) { const at = walk(points.slice(0, i), start, hall), [p, q] = [points[i - 1], points[i]], up = q[2] === FALL; acts.push({ from: at, to: at + RUN / RIDE, hall, way: { ...wayOf([p, q], RIDE), even: true }, at: q, face: 0, clips: pick(WAITS), step: { by: middle(begin + at, up), s: Math.sign(p[0]) } }); return walk(points.slice(i), at + RUN / RIDE, hall); }
+      const way = wayOf(points, pace), end = start + lasts(way); acts.push({ from: start, to: end, hall, way, at: points[points.length - 1], face: 0, clips: ['walk'] }); return end; };
     const stay = (until: number, hall: Room | null, p: Place, face: number, clips: readonly Clip[]) => { const start = acts[acts.length - 1].to; if (until > start) acts.push({ from: start, to: until, hall, at: p, face, clips }); };
     /** gets up: only then do they go anywhere */
     const up = (hall: Room | null, p: Place, face: number) => stay(acts[acts.length - 1].to + DOWN, hall, p, face, ['idle']);
     // to the platform: some sit down until they hear the train
     const key = `${a} ${car} ${spot.door}`, order = queued.get(key) ?? 0; queued.set(key, order + 1); const [qa, qe] = QUEUE[order], wait: Place = [at + door + qa, qe + rng.range(-0.08, 0.08)], gap = between(wait[0]), ways = stairs(from, false), here = ta - rng.range(4, WAIT), seats = BENCH.at.flatMap((m) => [-0.55, 0.55].map((d) => m + d)).filter((m) => Math.abs(m - wait[0]) < 7 && !taken.has(`${a} ${m}`)), rest = rng.next() < 0.45 && here < ta - 12 && seats.length ? rng.pick(seats) : null, turn = ta + 2.3 + GAP * (count(`out ${a} ${car} ${spot.door}`) + order), look = across + rng.range(-0.5, 0.5);
-    const enter = (points: Place[]) => { const l = lasts(wayOf(points, pace)); walk(points, here - l, from); };
+    const enter = (points: Place[]) => { const l = takes(points, pace); walk(points, here - l, from); };
     if (rest !== null) {
       taken.add(`${a} ${rest}`); const seat: Place = [rest, 0.2], front: Place = [rest, BENCH.wide + 0.3], path: Place[] = [front, [gap, COMES], [gap, 2.9], wait];
       enter([...ways, [rest, COMES], front]); stay(Math.min(ta + 0.5, turn - lasts(wayOf(path, pace)) - 0.2 - DOWN), from, seat, across, pick(SITS)); up(from, front, across); walk(path, acts[acts.length - 1].to, from);
@@ -113,7 +120,7 @@ const doing = ({ clips, from }: Act, t: number): [Clip, number] => { const k = M
 export function pose(p: Rides, t: number, kinds: number, train: Train | null): boolean {
   const { acts } = p, end = acts[acts.length - 1]; if (t < acts[0].from || t >= end.to) return false;
   let i = 0; while (acts[i].to <= t) i++;
-  const act = acts[i], old = acts[i - 1] as Act | undefined, sex = CAST[(p.avatar = p.who % kinds)].sex, clipOf = (a: Act, at: number): [Clip, number] => { if (!a.way) return doing(a, at); const m = MOVES[sex].walk; return ['walk', (gone(a.way, at - a.from) / m.metres) * m.seconds]; };
+  const act = acts[i], old = acts[i - 1] as Act | undefined, sex = CAST[(p.avatar = p.who % kinds)].sex, clipOf = (a: Act, at: number): [Clip, number] => { if (!a.way || a.step) return doing(a, at); const m = MOVES[sex].walk; return ['walk', (gone(a.way, at - a.from) / m.metres) * m.seconds]; };
   if (!act.hall && !train) return false;
   // where, and which way they look: at the corners of their way they turn a little early. Whoever sits down does so from in front of their seat, and gets up to there
   let face: number; const facing = (a: Act, at: number): number => {
@@ -121,13 +128,14 @@ export function pose(p: Rides, t: number, kinds: number, train: Train | null): b
   };
   const { way } = act, slow = !way && !!old && (act.clips[0].startsWith('sit') || old.clips[0].startsWith('sit')), turning = slow ? DOWN : TURN; let a = act.at[0], e = act.at[1], up = act.at[2] ?? 0;
   if (way) { const d = gone(way, t - act.from), r = Math.min(CUT, d, way.far[way.far.length - 1] - d); along(way, d - r, A); along(way, d + r, B); a = (A[0] + B[0]) / 2; e = (A[1] + B[1]) / 2; up = (A[2] + B[2]) / 2; }
+  if (act.step) { const { by, s } = act.step, k = smooth(Math.min(t - act.from, act.to - t) / 0.5); a += s * by * k; up = heightOn(Math.abs(a) - STAIR.from, k); }
   face = facing(act, t); if (old && t - act.from < turning) { const k = smooth((t - act.from) / turning); face = turned(facing(old, old.to), face, k); if (slow) { a += (old.at[0] - a) * (1 - k); e += (old.at[1] - e) * (1 - k); } }
   if (act.hall) { const { hall } = act; [p.x, p.z] = inRoom(hall, a, e * p.side); p.y = hall.floor + PLATFORM.high + up; p.heading = Math.atan2(hall.dx, hall.dz) + face; }
   else { const c = train!.cars[p.car]; [p.x, p.z] = fromCar(c, -e * p.side, a); p.y = c.y + PLATFORM.high; p.heading = c.yaw + face; }
-  const [clip, at] = clipOf(act, t), into = way ? t - act.from : at, k = act.way ? 0 : Math.floor((t - act.from) / EACH), was: [Clip, number] | null = k ? [act.clips[(k - 1) % act.clips.length], EACH + into] : old ? clipOf(old, old.to) : null, long = (c: Clip) => MOVES[sex][c].seconds;
+  const [clip, at] = clipOf(act, t), into = way ? t - act.from : at, k = way && !act.step ? 0 : Math.floor((t - act.from) / EACH), was: [Clip, number] | null = k ? [act.clips[(k - 1) % act.clips.length], EACH + into] : old ? clipOf(old, old.to) : null, long = (c: Clip) => MOVES[sex][c].seconds;
   // it takes longer to sit down than to look at something else
   const mix = was && (slow && !k ? DOWN : MIX); p.clip = clip; p.at = at % long(clip); p.from = was?.[0] ?? clip; p.fromAt = (was?.[1] ?? at) % long(p.from); p.mix = was ? 1 - smooth(into / mix!) : 0;
-  p.sits = act.clips[0].startsWith('sit') || (slow && into < turning); p.speed = way ? way.pace : 0; p.there = Math.min(1, (t - acts[0].from) / 0.9, (end.to - t) / 0.9); return true;
+  p.sits = act.clips[0].startsWith('sit') || (slow && into < turning); p.speed = way && !act.step ? way.pace : 0; p.there = Math.min(1, (t - acts[0].from) / 0.9, (end.to - t) / 0.9); return true;
 }
 
 /** Those of a journey that somebody needs, kept for as long as it lasts. */
@@ -154,8 +162,15 @@ export class Folk {
       // whoever is beside the player makes room
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); many += 1 / (1 + (d / 7) ** 2); if (!p.sits && Math.abs(p.y - y) < 1.2 && d < SPACE) { p.x += ((d > 0.01 ? dx / d : 1) * (SPACE - d)); p.z += ((d > 0.01 ? dz / d : 0) * (SPACE - d)); }
     }
+    // and nobody sits down where the player sits: they stand in front of it instead
+    for (const p of list) if (p.sits && Math.hypot(p.x - x, p.z - z) < 1.5) {
+      const a = p.acts.find((e) => e.hall && e.clips[0].startsWith('sit')); if (!a?.hall || Math.abs(p.y - y) > 1.2) continue; const [sx, sz] = inRoom(a.hall, a.at[0], a.at[1] * p.side);
+      if (Math.hypot(sx - x, sz - z) < SAME) { [p.x, p.z] = inRoom(a.hall, a.at[0], (BENCH.wide + 0.3) * p.side); p.at %= MOVES[CAST[p.avatar].sex].idle.seconds; p.clip = 'idle'; p.mix = 0; p.sits = false; }
+    }
     this.busy = Math.min(1, many / 14 / share); this.talk(day, x, y, z); return list;
   }
+  /** Whether somebody sits at this place of a bench. */
+  sitting(x: number, z: number): boolean { return this.list.some((p) => p.sits && Math.hypot(p.x - x, p.z - z) < SAME); }
   private talk(day: number, x: number, y: number, z: number) {
     const EVERY = 14, SAYS = 4.2, k = Math.floor(day / EVERY), left = SAYS - (day - k * EVERY); if (left <= 0) { this.says = null; return; }
     if (k !== this.word) { this.word = k; let best: Rides | null = null, least = 9; for (const p of this.list) { const d = Math.hypot(p.x - x, p.z - z); if (d < least && d > 1.3 && Math.abs(p.y - y) < 1.5) { least = d; best = p; } } this.says = best && { who: best, text: tr(BELOW[(k * 7) % BELOW.length]), left }; }
