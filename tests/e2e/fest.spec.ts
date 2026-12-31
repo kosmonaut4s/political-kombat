@@ -9,6 +9,8 @@ const follow = (page: Page) => page.evaluate(() => { const w = (window as unknow
 
 test('Berlin: the golden piggy bank breaks out on a square, whoever is alone fills it by touching it, and is paid once', async ({ page }) => {
   test.setTimeout(170_000 * SLOW);
+  // what it is about is said only once, so none may be on while the city loads: the day begins right after the end of one
+  await page.addInitScript(() => { const now = Date.now.bind(Date), ahead = (4_000_000 * 448 + 75 + 180 + 9 + 5) * 1000 - now(); Date.now = () => now() + ahead; });
   const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), credits = page.getByTestId('world-credits'); await worldLive(page); await expect(credits).toContainText('100');
   // the clock of the city is set to shortly before one begins: every 448 seconds, 75 after the full round. Number 4 000 005 runs on Platz der Republik
   await page.evaluate(async () => { const w = (window as unknown as W).__world, n = 4_000_005, from = performance.now(); w.fest.clock = () => n * 448 + 75 - 12 + (performance.now() - from) / 1000; await w.jumpTo(-372, 60, 0.6); });
