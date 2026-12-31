@@ -6,6 +6,7 @@ import { DOME } from '@/world/city/dome';
 import { HOUSE, inside, LIFT, ROOF, roofBlocks } from '@/world/city/parliament';
 import { placesIn, REICHSTAG } from '@/world/city/places';
 import { TERRACE, terraceLift } from '@/world/city/terrace';
+import { standing } from '@/world/core/fly';
 import { chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { BODY, createMover, move, STEP_SECONDS } from '@/world/core/mover';
@@ -43,6 +44,11 @@ it('the lift goes from the porch to the terrace and back, and both of its doors 
   // up the great steps to it, and above through the west door into the dome
   const foot = at(LIFT.low.a, 78), up = walk({ ...foot, y: ground.height(foot.x, foot.z)! }, low, 15); expect(Math.hypot(up.x - low.x, up.z - low.z)).toBeLessThan(0.3); expect(up.y).toBeCloseTo(low.y, 1);
   const door = walk(high, at(0, 24), 6), inn = walk(door, at(0, 12), 6), end = at(0, 12); expect(Math.hypot(inn.x - end.x, inn.z - end.z)).toBeLessThan(0.3); expect(inn.y).toBeGreaterThan(DOME.y - 0.1);
+});
+it('nobody who jumps to the parliament lands inside its walls, or walks through the glass of the porch', () => {
+  for (let a = -14; a <= 14; a += 2) { const { x, z } = at(a, 30), from = at(a, 46), m = walk({ ...from, y: 3.7 }, { x, z }, 6); expect(m.y, `porch ${a}`).toBeGreaterThan(3.5); }
+  const ring = inside(2), s = Math.sin(REICHSTAG.turn), c = Math.cos(REICHSTAG.turn);
+  for (let a = -66; a <= 66; a += 6) for (let b = -51; b <= 48; b += 6) { const { x, z } = at(a, b), p = standing(ground, x, z); if (p && p.y < 20) expect(has(ring, c * (p.x - REICHSTAG.x) - s * (p.z - REICHSTAG.z), s * (p.x - REICHSTAG.x) + c * (p.z - REICHSTAG.z)), `${a}, ${b}`).toBe(false); }
 });
 it('nobody falls off the terrace or into a court, whichever way they run', () => {
   for (let i = 0; i < 24; i++) { const w = (i / 24) * Math.PI * 2, m = walk(TERRACE.high, { x: TERRACE.high.x + Math.sin(w) * 150, z: TERRACE.high.z + Math.cos(w) * 150 }, 25); expect(m.y, `direction ${i}`).toBeGreaterThan(DOME.y - 0.4); }

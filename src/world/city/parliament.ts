@@ -49,9 +49,10 @@ export function inside(by: number): Row[] {
   return all.map(([x, z], i): Row => { const p = all[(i + n - 1) % n], q = all[(i + 1) % n], a = Math.sign(x - p[0]), b = Math.sign(z - p[1]), c = Math.sign(q[0] - x), d = Math.sign(q[1] - z); return [x + by * (b + d), z - by * (a + c)]; });
 }
 
-/** Everything on the roof that somebody can walk into or stand on. */
+/** Everything on the roof that somebody can walk into or stand on, and the house below it as one block: the official parts leave it hollow, and whoever jumped there stood inside. */
 export function roofBlocks(): { ring: Row[]; base: number; top: number; thin?: boolean }[] {
   const out: ReturnType<typeof roofBlocks> = [], { y } = ROOF, put = (ring: Row[], base: number, top: number, thin?: true) => out.push({ ring, base, top, ...(thin && { thin }) });
+  put(inside(0), -2, y - 1.2);
   const { court: c, plant: p, light: l, solar: v, cafe: k, back: b, cabin: q } = ROOF;
   for (const e of [-1, 1]) {
     const mid = (c.x[0] + c.x[1]) / 2, half = (c.x[1] - c.x[0]) / 2, z = (c.z[0] + c.z[1]) / 2, d = (c.z[1] - c.z[0]) / 2;

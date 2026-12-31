@@ -189,7 +189,7 @@ export function houseCrown(fine: boolean): BufferGeometry {
 export function housePorch(fine: boolean): BufferGeometry {
   const s = new Shape(), p = REICHSTAG_PLAN, rng = new Rng(1916), [first] = p.posts, Z = 49, B = 42.55, W = 16.1;
   // each step has its own little fall of light, or they would melt into one slope
-  for (let k = 0; k < p.steps; k++) { const to = p.to + (p.steps - 1 - k) * p.tread, high = (p.floor - p.foot) / p.steps, w = p.w + (p.steps - 1 - k) * 0.02 /* never two walls in one plane */; s.as(L.relief, p.foot + high * k, 0.2, 2.6).box(-w, -1.5, p.from - 0.5, w, p.foot + high * (k + 1), to); }
+  for (let k = 0; k < p.steps; k++) { const to = p.to + (p.steps - 1 - k) * p.tread, high = (p.floor - p.foot) / p.steps, w = p.w + (p.steps - 1 - k) * 0.02 /* never two walls in one plane */; s.as(k < p.steps - 1 ? L.relief : L.paving, p.foot + high * k, 0.2, 2.6).box(-w, -1.5, p.from - 0.5, w, p.foot + high * (k + 1), to); }
   s.as(L.line, 0, 1, 0.8); for (const x of [-p.w + 0.1, p.w - 0.1]) s.slab(0.05, (p.to - p.from) / 2, p.floor, p.floor + 0.04, x, (p.to + p.from) / 2);
   { const a = s.mark(); s.as(L.stone, p.floor, 9, 2.4).slab(p.pedestal, p.pedestal, 2, 5.1, first, p.row).slab(p.pedestal + 0.12, p.pedestal + 0.12, 5.1, 5.5, first, p.row).as(L.shaft, 5.2, 12, 2.9); corinthian(s, 1.12, 5.5, 22.9, fine, first, p.row, fine ? 20 : 9); const b = s.mark(); for (const x of p.posts.slice(1)) s.again(a, b, x - first, 0, 0); }
   // lamps in the ceiling between the columns, and beams of stone that carry it

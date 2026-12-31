@@ -42,7 +42,7 @@ export function parliamentLook(d: Disposer, s: Shared, map: CanvasTexture, festi
       .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${festivalLight(true)}`)
       .replace('#include <map_fragment>', `
         float worn = texture2D( map, vMapUv * 0.12 ).r, grain = texture2D( map, vMapUv * 0.55 ).r, runs = texture2D( map, vMapUv * vec2( 0.31, 0.021 ) ).r; float near = 1.0 - smoothstep( 0.02, 0.11, length( fwidth( vMapUv ) ) ); bool upright = abs( vOut.y ) < 0.5, mineral = vKind < 3 || vKind == 7 || vKind > 8;
-        diffuseColor.rgb = LM[ vKind ]; if ( mineral ) diffuseColor.rgb *= ( 0.42 + 0.9 * worn ) * ( 0.5 + 0.78 * mix( 0.62, grain, 0.35 + 0.65 * near ) ) * ( vKind == 9 ? 1.15 : 0.6 + 0.76 * runs ); high = grain * 0.32 + worn * 0.3;
+        diffuseColor.rgb = LM[ vKind ]; if ( mineral ) diffuseColor.rgb *= ( 0.42 + 0.9 * worn ) * ( 0.5 + 0.78 * mix( 0.62, grain, 0.35 + 0.65 * near ) ) * ( vKind == 9 ? 1.15 : upright ? 0.6 + 0.76 * runs : 1.0 ); high = grain * 0.32 + worn * 0.3;
         #ifdef FINE
           if ( ( vKind < 2 || vKind == 7 ) && upright ) { // courses of stone, on a column only the joints between its drums; at the foot of the house blocks as thick as a cushion
             bool block = vKind == 7; vec2 size = block ? vec2( 1.6, 0.82 ) : vec2( 1.35, 0.6 ), p = vMapUv / size, wide = fwidth( p ); if ( vKind == 1 ) p.y *= 0.3; p.x += 0.5 * mod( floor( p.y ), 2.0 );
