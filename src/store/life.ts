@@ -41,7 +41,10 @@ export function lightUp(district: string, spot: string, beside = false): boolean
 /** Adds a repair to what all players have done, and says how much that was. What the server has seen this week already is not sent again. */
 export async function share(district: string, spot: string): Promise<number> {
   const d = useLife.getState().all.find((e) => e.id === district); if (!d?.done || d.done.includes(spot)) return 0;
-  const r = await send<{ points: number; districts: unknown }>('/life/do', { district, spot }); if (!r.ok) return 0;
+  const go = () => send<{ points: number; districts: unknown }>('/life/do', { district, spot }); let r = await go();
+  // whoever comes running is sometimes a moment ahead of what the server knows
+  if (!r.ok && r.error === 'far') { await new Promise((yes) => setTimeout(yes, 1500)); r = await go(); }
+  if (!r.ok) return 0;
   useLife.getState().hear(parseLife(r.value.districts)); return r.value.points;
 }
 /** The district somebody can have the reward for: all of it is light, and where there is a server, `live`, it has seen every repair. */

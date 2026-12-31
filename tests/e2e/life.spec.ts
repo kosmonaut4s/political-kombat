@@ -56,7 +56,7 @@ test('Alexanderplatz: one player alone brings it all back, in a chain, and is pa
 });
 
 test('Alexanderplatz: without a server it is brought back just the same, and stays so', async ({ page }) => {
-  await server.lead(page, null); await page.route('http://localhost:8080/**', (r) => r.abort()); await page.routeWebSocket(/^ws:\/\/localhost:8080/, () => {}); await page.goto('./?debug#/berlin'); await worldLive(page);
+  await server.lead(page, await server.join('Anna')); await page.route('http://localhost:8080/**', (r) => r.abort()); await page.routeWebSocket(/^ws:\/\/localhost:8080/, () => {}); await page.goto('./?debug#/berlin'); await worldLive(page);
   expect(await levels(page)).toMatchObject({ strom: 0, natur: 0, klang: 0 }); await mend(page, BOX.x, BOX.z, 'Sicherung wechseln'); await chip(page, 1); await mend(page, 2396, -238, 'Kabel flicken'); await chip(page, 2); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-chain', '2');
   await page.reload(); await worldLive(page); expect(await levels(page)).toMatchObject({ strom: 1, natur: 0 }); expect(await near(page, BOX.x, BOX.z)).toBe(1);
 });
