@@ -169,6 +169,12 @@ export async function claim(kind: Claim, won: boolean, file?: string): Promise<M
   if (kind === 'file' && file && ['soon', 'day', 'rate'].includes(r.error)) { handIn([file]); if (r.wait) soon(r.wait); return { n: 0, why: SLOW }; }
   return unpaid(r);
 }
+/** The piggy bank of the square is full and the player has helped. Whoever has a profile is paid by the server, which has seen it: `paid` is what it gave. */
+export function shareOut(paid?: number): Moved {
+  if (!get().live) return { n: useWallet.getState().earn('fest'), why: '' };
+  if (paid) afresh();
+  return { n: paid ?? 0, why: paid ? '' : paid === 0 ? 'Für heute hast Du genug davon eingesteckt.' : 'Die Stadt war kurz nicht erreichbar. Dafür gibt es leider nichts.' };
+}
 /** Pays for something: empty when it is paid, otherwise what to say. What was bought comes only after that. */
 export async function pay(kind: 'tip' | 'tour' | 'rival' | 'file' | 'energy' | 'taxi' | 'vending' | 'stall', price: number): Promise<string> {
   if (!get().live) return useWallet.getState().spend(price) ? '' : wrong({ ok: false, error: 'poor' });

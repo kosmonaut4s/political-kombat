@@ -1,6 +1,6 @@
 import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
-import { ARROW, MAPPED } from './marks';
+import { ARROW, MAPPED, PIG } from './marks';
 import { type Route, trace } from './route';
 import { atRim } from './sight';
 
@@ -15,6 +15,7 @@ export class MiniMap {
   private readonly c: Pen;
   private readonly signs = MAPPED.map((m) => ({ ...m, path: new Path2D(m.icon) }));
   private readonly arrow = new Path2D(ARROW);
+  private readonly pig = new Path2D(PIG);
   private r = 0;
   private ratio = 0;
   private tile: Sheet | null = null;
@@ -30,8 +31,8 @@ export class MiniMap {
     this.tile = this.job = null; this.last = -Infinity;
   }
 
-  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays, `robots` whoever helps, `goal` where one of them leads to, and `way` the route somebody follows. */
-  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null, way: { route: Route | null; at: number } | null = null) {
+  /** `heading` is where the body looks, `yaw` where the eyes do; `people` are the opponents, `beaten` those who have lost already, `fellows` everybody else who plays, `robots` whoever helps, `goal` where one of them leads to, `fest` where something happens for everybody, and `way` the route somebody follows. */
+  draw(x: number, z: number, heading: number, yaw: number, time: number, people: readonly { id: string; x: number; z: number }[], beaten: readonly string[], fellows: readonly { x: number; z: number }[] = [], robots: readonly { x: number; z: number; there: boolean }[] = [], goal: { x: number; z: number } | null = null, fest: { x: number; z: number } | null = null, way: { route: Route | null; at: number } | null = null) {
     if (this.ratio !== Math.min(devicePixelRatio, 3)) this.resize(this.r * 2);
     const { c, r, ratio } = this, rim = r - 11;
     if (time - this.last < EVERY || rim <= 0) return;
@@ -93,6 +94,11 @@ export class MiniMap {
     for (const p of robots) {
       const dx = (p.x - x) * zoom, dz = (p.z - z) * zoom; if (!p.there || Math.hypot(dx, dz) > reach) continue;
       c.fillStyle = '#7df3ff'; c.lineWidth = 2; c.strokeStyle = '#0b0818'; c.beginPath(); c.rect(dx * cos - dz * sin - 4, dx * sin + dz * cos - 4, 8, 8); c.fill(); c.stroke();
+    }
+    if (fest) {
+      const dx = (fest.x - x) * zoom, dz = (fest.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach), s = (at.far ? 11 : 13) * big;
+      c.fillStyle = '#2a1602'; c.lineWidth = 2; c.strokeStyle = '#ffb640'; disc(at.x, at.y, s + Math.sin(time / 160) * 1.2); c.fill(); c.stroke();
+      c.save(); c.translate(at.x, at.y); c.scale(s / 15, s / 15); c.translate(-12, -12.5); c.fillStyle = '#ffb640'; c.fill(this.pig, 'evenodd'); c.restore();
     }
     if (goal) {
       const dx = (goal.x - x) * zoom, dz = (goal.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, reach);

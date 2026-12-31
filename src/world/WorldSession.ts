@@ -26,6 +26,7 @@ import { CitySound, type Fleet, type Vehicle } from './sound/CitySound';
 import { Chunks, type Source } from './stream/Chunks';
 import type { Keeper } from './stream/Chunks';
 import type { Brawl } from './fight/Brawl';
+import type { Fest } from './view/Fest';
 import { OVER as ROOF, Passenger } from './guide/Passenger';
 import type { Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
@@ -177,6 +178,8 @@ export class WorldSession {
   pose: Pose | null = null; gate: () => number = () => 0;
   /** fights in the street, where there are people */
   brawl: Brawl | null = null;
+  /** what happens in the city for everybody, see view/Fest.ts */
+  fest: Fest | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
   private input: WorldInput | null = null;
   /** The pointer of the mouse has been given free with the wheel. */
@@ -260,6 +263,8 @@ export class WorldSession {
   }
   /** Seconds the world has been running. */
   get time() { return this.day; }
+  /** Seconds by the clock of the server, or of this device for whoever is alone. */
+  get now(): number { return this.ahead === null ? Date.now() / 1000 : performance.now() / 1000 + this.ahead; }
   /** From now on the city runs as it does for everybody: `now` is the time of the server in milliseconds. Null: alone, and it just goes on. The message that has come fastest is right. */
   sync(now: number | null) { this.ahead = now === null ? null : Math.max(this.ahead ?? -Infinity, (now - performance.now()) / 1000); this.view.together = now !== null; }
   /** The own figure with its shadow. There is none any more when a film ends because the world has ended. */

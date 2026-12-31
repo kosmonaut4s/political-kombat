@@ -1,0 +1,32 @@
+import { expect, type Page, test } from '@playwright/test';
+import { login, open, SLOW, worldLive } from './helpers';
+
+const BERLIN = { path: '#/berlin', shows: 'world' };
+interface Fest { clock(): number; show: { at: { x: number; z: number }; y: number; t: number; pig: unknown } | null; state: { phase: string } | null }
+interface W { __world: { fest: Fest; now: number; mover: { x: number; y: number; z: number; vx: number; vz: number }; jumpTo(x: number, z: number, heading: number): Promise<void> } }
+/** Runs beside it from now on, as somebody does who has caught up with it. */
+const follow = (page: Page) => page.evaluate(() => { const w = (window as unknown as W).__world; setInterval(() => { const { show: s, state } = w.fest; if (s?.pig && s.t > 0 && state?.phase === 'on') Object.assign(w.mover, { x: s.at.x + 1.6, z: s.at.z, y: s.y, vx: 0, vz: 0 }); }, 30); });
+
+test('Berlin: the golden piggy bank breaks out on a square, whoever is alone fills it by touching it, and is paid once', async ({ page }) => {
+  test.setTimeout(170_000 * SLOW);
+  const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), credits = page.getByTestId('world-credits'); await worldLive(page); await expect(credits).toContainText('100');
+  // the clock of the city is set to shortly before one begins: every 448 seconds, 75 after the full round. Number 4 000 005 runs on Platz der Republik
+  await page.evaluate(async () => { const w = (window as unknown as W).__world, n = 4_000_005, from = performance.now(); w.fest.clock = () => n * 448 + 75 - 12 + (performance.now() - from) / 1000; await w.jumpTo(-372, 60, 0.6); });
+  await expect(fest).toHaveAttribute('data-phase', 'soon'); await expect(fest).toContainText(/Gleich geht es los/i); await expect(page.getByText(/Ein goldenes Sparschwein ist ausgebrochen/i)).toBeVisible();
+  await follow(page); await expect(fest).toHaveAttribute('data-phase', 'on', { timeout: 40_000 * SLOW });
+  await expect.poll(async () => Number(await fest.getAttribute('data-sum')), { timeout: 40_000 * SLOW }).toBeGreaterThan(1); await expect(fest).toContainText(/Mach es voll/i);
+  await expect(fest).toHaveAttribute('data-phase', 'won', { timeout: 60_000 * SLOW }); await expect(credits).toContainText('140'); await expect(page.getByText(/platzt vor Glück/i)).toBeVisible();
+  await expect(fest).toBeHidden({ timeout: 40_000 * SLOW }); await expect(credits).toContainText('140');
+  expect(errors).toEqual([]);
+});
+
+test('Berlin: the admin lets the piggy bank loose at once, finds it on the map, and gets nothing for the preview', async ({ page }) => {
+  test.setTimeout(150_000 * SLOW); await login(page);
+  const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), panel = page.getByTestId('cheats'); await worldLive(page);
+  await page.getByTestId('cheats-open').click(); await panel.getByTestId('cheats-tab-world').click(); await panel.getByTestId('fest-start').click();
+  await expect(fest).toContainText(/Vorschau/i, { timeout: 40_000 * SLOW }); await expect(fest).toHaveAttribute('data-phase', 'on', { timeout: 40_000 * SLOW });
+  await page.keyboard.press('KeyP'); await expect(page.getByTestId('world-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
+  await page.getByTestId('map-fest').click(); await expect(page.getByTestId('map-route')).toContainText(/Sparschwein-Jagd/i); await page.keyboard.press('Escape'); await expect(page.getByTestId('world-map')).toBeHidden();
+  await follow(page); await expect(fest).toHaveAttribute('data-phase', 'won', { timeout: 60_000 * SLOW }); await expect(page.getByText(/nur die Vorschau/i)).toBeVisible(); await expect(page.getByTestId('world-credits')).toContainText('100');
+  expect(errors).toEqual([]);
+});

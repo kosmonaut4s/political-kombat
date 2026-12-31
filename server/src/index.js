@@ -293,7 +293,7 @@ export function createGameServer(options = {}) {
         if (profileStore) sendTo(playerId, revived());
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
-        if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); if (r.city.mates.size) send(ws, r.city.riding()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } }
+        if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); if (r.city.mates.size) send(ws, r.city.riding()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } const hunt = r.city.hunted(); if (hunt) send(ws, hunt); }
         return;
       }
       case 'me': {
@@ -327,6 +327,14 @@ export function createGameServer(options = {}) {
         if (!city) return fail({ code: 'not-in-city', message: 'enter the city first' });
         // everybody in the city, since somebody can still come by; whoever was too late is told how it stands
         if (city.egg(playerId, msg.id)) for (const id of city.all.keys()) sendTo(id, city.show(msg.id)); else { const show = city.show(msg.id); if (show) send(ws, show); }
+        return;
+      }
+      case 'fest': {
+        const city = cities.of(playerId); if (!city) return fail({ code: 'not-in-city', message: 'enter the city first' });
+        const counts = city.touch(playerId, msg.n), hunt = city.hunted(counts ? playerId : null); if (!hunt) return;
+        if (!counts) { send(ws, hunt); return; }
+        // whoever has helped is paid the moment it is full; `paid` is 0 for somebody without a profile, or who has had enough for today
+        for (const [id, p] of city.all) sendTo(id, hunt.won !== undefined && city.fest.hits.has(id) ? { ...hunt, paid: economy.fest(p.profile) } : hunt);
         return;
       }
       case 'hull': {

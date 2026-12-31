@@ -7,7 +7,7 @@ export const DAY_CAP = 1000;
 export const FIGHTS = {
   fight: { win: 10, loss: 0, gap: 20, day: 60 }, boss: { win: 30, loss: 0, gap: 40, day: 15 }, rival: { win: 25, loss: 0, gap: 30, day: 25 }, player: { win: 20, loss: 0, gap: 30, day: 25 },
   provoked: { win: 25, loss: 15, gap: 20, day: 20 }, offered: { win: 25, loss: 15, gap: 20, day: 20 }, attacked: { win: 35, loss: 10, gap: 20, day: 15 }, arena: { win: 40, loss: 15, gap: 30, day: 10 }, masked: { win: 120, loss: 45, gap: 40, day: 4 },
-  street: { win: 8, loss: 15, gap: 5, day: 40 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 40 }, set: { win: 100, loss: 0, gap: 5, day: 5 },
+  street: { win: 8, loss: 15, gap: 5, day: 40 }, /** `each`: seconds between two of them */ fest: { win: 40, loss: 0, gap: 0, day: 12, each: 300 }, tough: { win: 40, loss: 15, gap: 10, day: 10 }, file: { win: 30, loss: 0, gap: 5, day: 40 }, set: { win: 100, loss: 0, gap: 5, day: 5 },
 };
 /** The odd things of src/world/guide/eggs.ts: district, x, z, and the seconds of the show. */
 export const EGGS = {
@@ -16,6 +16,14 @@ export const EGGS = {
   uhr: ['ost', 2307.5, -345, 9], huetchen: ['ost', 1987.5, 32.5, 10], ableger: ['ost', 2037.5, -112.5, 10], schranke: ['sued', 846, 2322.5, 9], stoepsel: ['sued', 2405, 1915, 10.5],
   funkloch: ['sued', 287.5, 2175, 11], zwerge: ['west', -695, 392.5, 9.5], pfand: ['west', -1945, 447.5, 10], feder: ['west', -1542.5, 85, 10], disco: ['west', -1410, 2145, 11],
 };
+/** The golden piggy bank of src/world/guide/fests.ts: seconds of the clock, metres, and the squares with x, z and how far they reach. */
+export const FEST = { every: 448, begins: 75, lasts: 180, after: 9, gap: 1.5, beside: 14, goal: (people) => 4 + 6 * Math.max(1, Math.min(8, people)) };
+export const SQUARES = [[-332, 34, 53], [-51, 996, 41], [1428, 281, 44], [2334, -214, 53], [-558, -332, 47], [802, 2336, 46], [2430, 1962, 48], [-1676, 2003, 36], [-1300, 502, 50]];
+/** The show at a moment in milliseconds: its number, when it has begun, and where; null when there is none. */
+export function festOn(now) {
+  const n = Math.floor(now / 1000 / FEST.every), began = (n * FEST.every + FEST.begins) * 1000, [x, z, r] = SQUARES[(n * 4) % SQUARES.length];
+  return now >= began && now < began + (FEST.lasts + FEST.after) * 1000 ? { n, began, x, z, r } : null;
+}
 /** The secret files of src/world/guide/guide.ts, and the odd things: each of them once. */
 export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel', ...Object.keys(EGGS)];
 /** What there is only once for each player, and what it can be: a find, and the reward for all odd things of a district. */

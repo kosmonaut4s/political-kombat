@@ -29,10 +29,11 @@ interface Props {
   /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void;
   /** to the board of a famous place, or to an arena */ onJump?(place: string): void;
   /** shows the whole change of a district */ onLife?(): void; /** and what one repair does */ onRepair?(): void;
+  /** the event of the city begins at once, only for the admin */ onFest?(): void;
   onCall?(fighter: string): void; onClear?(): void;
 }
 /** The sections of the open world in the admin panel. What is not given is not offered. */
-export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit, onLife, onRepair }: Props) {
+export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit, onLife, onRepair, onFest }: Props) {
   const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   if (tab === 'mail') return onVisit ? <IdeaBox onVisit={onVisit} /> : null;
   if (tab === 'people') return <>
@@ -61,6 +62,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
     </div>
     <CreditBox />
     {onLife && onRepair && <LifeBox onFilm={onLife} onRepair={onRepair} />}
+    {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg"><button type="button" data-testid="fest-start" onClick={onFest}>{t('Sparschwein jetzt loslassen')}</button></div></>}
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
     {/* Berlin opens with the end of the story. Whoever sets it back also gets the film of the arrival again, so that the whole way into the city can be tried once more. */}
     <div className="seg"><button type="button" onClick={() => useProgress.getState().finishChapter(STORY.length)}>{t('Story abschließen')}</button><button type="button" onClick={() => { useProgress.setState({ story: 0 }); useScenes.getState().mark({ arrived: false }); }}>{t('Story zurücksetzen')}</button></div>

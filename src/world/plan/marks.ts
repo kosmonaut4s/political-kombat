@@ -46,3 +46,5 @@ export const ARENA_MARKS: readonly Mark[] = ARENAS.map(({ id, x, z, title, ruleN
 /** The parties on the roofs, where the lift is. A ball of mirrors over a roof. */
 export const ROOF_MARKS: readonly Mark[] = ROOFS.map(({ id, title, foot }) => ({ id: `dach-${id}`, ...foot, title, text: ROOF_TEXT, roof: true, calm: false, icon: 'M11.300 1.400h1.400v3.100a5.600 5.600 0 1 1-1.400 0z M2.600 18h18.800v2H19v2.400h-2V20H7v2.400H5V20H2.600z' }));
 export const MAPPED: readonly Mark[] = [...MARKS, ...ARENA_MARKS, ...ROOF_MARKS];
+/** The golden piggy bank, in the same square of 24 as the other signs; its slot is a hole. */
+export const PIG = 'M19.5 9.500c0-.6.4-1.300 1-1.700l-.5-1.300c-1.300 0-2.200.4-2.900 1C15.800 6.600 14 6 12 6c-.9 0-1.700.1-2.500.3A3 3 0 1 0 5.800 8.300 6.400 6.400 0 0 0 3.500 11H2v4h2c.4.8 1 1.500 1.800 2.100V20h3v-1.500c1 .3 2.100.5 3.200.5s2.200-.2 3.200-.5V20h3v-2.900c1.700-1.200 2.800-3 2.800-5.100 0-.9-.2-1.700-.5-2.500zM8 11.500A1 1 0 1 1 8 9.500a1 1 0 0 1 0 2zm6-2.500h-4V7.700h4z';
