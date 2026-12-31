@@ -41,7 +41,7 @@ const FIRST = 20, EVERY = 128;
 const QUIET = 0.2;
 const SMOKE: Readonly<Record<QualityId, number>> = { LOW: 0, MEDIUM: 14, HIGH: 30, ULTRA: PUFFS };
 /** Puffs of smoke for each burst; what a shell that is not there has as its age; how strong the light of a burst right overhead is. */
-const PER = 3, GONE = 999, LIGHT = 2.2;
+const PER = 3, GONE = 999, LIGHT = 2.2, /** seconds in which a burst gets bright: at one blow, all walls around it would flash */ FLARE = 0.16;
 
 /** Fireworks over the city: a show behind the Gate every two minutes, and a few shells for whoever has won something. */
 export class Fireworks implements Layer {
@@ -103,12 +103,14 @@ export class Fireworks implements Layer {
       if (before < 0) { this.onBurst?.(away, size); this.leave(o, size); }
       if (crown && before < 1.4 && since >= 1.4) this.onBurst?.(away, size * 0.27);
       if (uStill.value) continue;
-      const power = (size / 50) * (Math.exp(-since * 2.6) + (crown && since > 1.4 ? 0.35 * Math.exp(-(since - 1.4) * 4) : 0)), k = power > near.w ? 0 : power > far.w ? 1 : 2;
+      const power = (size / 50) * Math.min(1, since / FLARE) * (Math.exp(-since * 2.6) + (crown && since > 1.4 ? 0.35 * Math.exp(-(since - 1.4) * 4) : 0)), k = power > near.w ? 0 : power > far.w ? 1 : 2;
       if (k === 0) { far.copy(near); uBurstColor.value[1].copy(uBurstColor.value[0]); }
       if (k < 2) { uBurst.value[k].set(shells[o], shells[o + 1], shells[o + 2], power); uBurstColor.value[k].setRGB(0.75 * shells[o + 8] + 0.25, 0.75 * shells[o + 9] + 0.2, 0.75 * shells[o + 10] + 0.15); }
     }
     mesh.visible = top > 0; mesh.geometry.instanceCount = top * count.value;
-    this.shine(near.x - x, near.y - y, near.z - z, near.w);
+    // both by their share, so that nothing jumps when one of them outshines the other
+    const a = near.w * near.w, b = far.w * far.w, k = b / (a + b || 1); this.light.color.copy(uBurstColor.value[0]).lerp(uBurstColor.value[1], k);
+    this.shine(near.x + (far.x - near.x) * k - x, near.y + (far.y - near.y) * k - y, near.z + (far.z - near.z) * k - z, near.w);
     if (quiet) this.last = -GONE;
     this.smoke.now.value = this.clock; this.smoke.mesh.visible = this.most > 0 && this.clock - this.last < DRIFT;
   }
@@ -117,7 +119,7 @@ export class Fireworks implements Layer {
   private shine(x: number, y: number, z: number, power: number) {
     const { light } = this, d = Math.hypot(x, y, z) || 1;
     light.intensity = LIGHT * power * Math.min(1, Math.sqrt(140 / d));
-    if (power > 0) { light.position.set(x / d, y / d, z / d); light.color.copy(uBurstColor.value[0]); }
+    if (power > 0) light.position.set(x / d, y / d, z / d);
   }
 
   private leave(o: number, size: number) {

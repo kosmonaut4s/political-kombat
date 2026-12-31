@@ -108,11 +108,12 @@ vec3 mirrored( vec3 p, vec3 r, float lod, vec3 street ) {
 }
 ${PK_TYPES}${WL_FRAG}${WN_FRAG}${ART_FRAG}${LT_FRAG}${CY_FRAG}${SH_FRAG}
 /** Rain on a pane, p from its middle: drops that stand on it, and a few that run down and leave a track. The first two numbers bend what is seen in them, the third is how much of the pixel they cover. So many of the places for one are taken. */
-vec3 rain( vec2 p, float id, float high, float many ) {
+vec3 rain( vec2 p, float id, float high, float many, float px ) {
   vec3 s = vec3( 0.0 );
   for ( float k = 34.0; k < 80.0; k += 31.0 ) {
     vec2 q = p * k + id * 61.0, c = floor( q ); float h = hash( vec3( c, id * 31.0 + k ) ), r = 0.13 + 0.22 * fract( h * 57.0 ); vec2 d = ( q - c - 0.5 - ( vec2( fract( h * 131.0 ), fract( h * 293.0 ) ) - 0.5 ) * 0.4 ) / r;
-    if ( h < many ) s += vec3( d * 0.55, 1.0 ) * ( 1.0 - smoothstep( 0.65, 1.0, length( d ) ) );
+    // drops that would be smaller than a pixel glitter: what stays of them is how much of the pane they cover
+    float fine = 1.0 - smoothstep( 0.1, 0.32, px * k ); if ( h < many ) s += vec3( d * 0.55, 1.0 ) * ( 1.0 - smoothstep( 0.65, 1.0, length( d ) ) ) * fine; s.z += many * 0.14 * ( 1.0 - fine );
   }
   float x = p.x * 6.5 + id * 17.0, n = floor( x ), h = hash( vec3( n, id * 77.0, 5.0 ) );
   if ( h < 0.42 ) {
@@ -316,7 +317,7 @@ const FRAG = /* glsl */`
         vec2 leaf = shop ? step( size * vec2( 0.34, 0.62 ), vec2( abs( e.x ), e.y ) ) * vec2( sign( e.x ), 1.0 ) : step( vec2( look == ${LOOK.modern} || look == ${LOOK.office} ? - size.x * 0.34 : 0.0, size.y * 0.39 ), e );
         float lie = hash( vec3( leaf * 3.0, own * 97.0 ) ), wet = 1.0 - smoothstep( 0.004, 0.012, px ); vec4 wave = texture2D( uGrain, e * 0.19 + own * 7.0 );
         vec2 lean = ( ( vec2( lie, fract( lie * 43.0 ) ) - 0.5 ) * 0.035 + ( wave.ra - 0.5 ) * ( look == ${LOOK.old} && ! shop ? 0.07 : 0.012 ) ) * near;
-        if ( wet > 0.0 ) { vec3 d = rain( e, own, size.y, 0.45 * wave.b ); lean += d.xy * wet; drop = min( d.z, 1.0 ) * wet; }
+        if ( wet > 0.0 ) { vec3 d = rain( e, own, size.y, 0.45 * wave.b, px ); lean += d.xy * wet; drop = min( d.z, 1.0 ) * wet; }
         vec3 glass = mirrored( vRay + cameraPosition, reflect( V, normalize( vOut + T * lean.x + vec3( 0.0, lean.y, 0.0 ) ) ), mix( 4.5, 0.9, near ), street );
         fr = mix( fr, 0.4, drop * 0.7 ); lip = within( max( abs( e.x ) - size.x, abs( e.y ) - size.y ) + 0.067, 0.007, px ) * near * ( 0.6 - 0.45 * e.y / size.y );
         #else

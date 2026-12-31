@@ -179,7 +179,11 @@ for ( int i = 0; i < 3; i++ ) if ( uBeams[ i ].power > 0.0 ) {
 if ( wet > 0.0 ) {
   // where the ray goes on to from the floor it meets the ceiling: along is known from how the picture changes there
   vec3 eye = normalize( vSpot - cameraPosition ), ray = reflect( eye, vUp ); float low = pow( clamp( 1.0 - abs( dot( eye, vUp ) ), 0.0, 1.0 ), 3.0 ) * 0.9 + 0.1;
-  if ( vUp.y > 0.5 ) { vec2 gx = dFdx( vSpot.xz ), gz = dFdy( vSpot.xz ), ux = dFdx( vAt ), uz = dFdy( vAt ); float det = gx.x * gz.y - gx.y * gz.x; if ( abs( det ) > 1e-12 ) { float t = 5.6 / max( 0.06, ray.y ); vec2 g = ray.xz * t, w = vec2( g.x * gz.y - g.y * gz.x, gx.x * g.y - gx.y * g.x ) / det, hit = vAt + ux * w.x + uz * w.y; shine += above( hit, 0.35 + t * 0.03 ) * wet * low * step( abs( hit.y ), 9.0 ); } }
+  if ( vUp.y > 0.5 ) {
+    // the hall is only turned against the city: that one angle, taken from both ways together, is steady, while a full inverse trembled at every pixel
+    vec2 gx = dFdx( vSpot.xz ), gz = dFdy( vSpot.xz ), ux = dFdx( vAt ), uz = dFdy( vAt ), way = vec2( dot( gx, ux ) + dot( gz, uz ), gx.y * ux.x - gx.x * ux.y + gz.y * uz.x - gz.x * uz.y ); float l = length( way );
+    if ( l > 0.0 ) { way /= l; float t = 5.6 / max( 0.06, ray.y ); vec2 g = ray.xz * t, hit = vAt + vec2( way.x * g.x + way.y * g.y, way.x * g.y - way.y * g.x ); shine += above( hit, 0.35 + t * 0.03 ) * wet * low * step( abs( hit.y ), 9.0 ); }
+  }
   else shine += uGlow * wet * low * 0.25;
 }
 totalEmissiveRadiance += shine;`);

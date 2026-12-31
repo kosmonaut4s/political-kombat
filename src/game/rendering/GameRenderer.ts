@@ -55,7 +55,7 @@ export class GameRenderer {
   private ears: AbortController | null = null;
   /** Throws where there is no graphics chip to be had; then everything is as it was before. */
   private begin(canvas: HTMLCanvasElement) {
-    const gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, alpha: false });
+    const gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, alpha: false, /* 24 bits only tell 3 cm apart at 170 m; this way round every distance has room for its own */ reversedDepthBuffer: true });
     this.canvas = canvas; this.gl = gl;
     gl.toneMapping = NoToneMapping;
     gl.outputColorSpace = SRGBColorSpace;

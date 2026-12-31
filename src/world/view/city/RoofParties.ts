@@ -129,7 +129,9 @@ void main() {
 const LIGHT_VERTEX = /* glsl */`${SOLID_VERTEX}
 uniform float uStill;
 void main() {
-  vec3 p = position, n = normal; float k = floor( aWhat.x + 0.5 ), i = aWhat.y, t = uTime * ( 1.0 - uStill * 0.7 );
+  vec3 p = position, n = normal; float k = floor( aWhat.x + 0.5 ), i = aWhat.y, t = uTime * ( 1.0 - uStill * 0.7 ), thin = 1.0;
+  // a beam of the fan never gets thinner than a pixel: it gets fainter instead, or it would break into dots that jump
+  if ( k == 4.0 ) { thin = min( 1.0, length( p.xy ) / ( distance( cameraPosition, aAt.xyz ) * 0.0011 ) ); p.xy /= max( thin, 0.01 ); }
   if ( k == 1.0 || k == 4.0 ) {
     float a = k == 1.0 ? sin( t * 0.43 + i * 1.7 ) * 0.62 : 0.06 + 0.13 * sin( t * 0.9 ), b = k == 1.0 ? cos( t * 0.31 + i * 2.6 ) * 0.62 : i * ( 0.11 + 0.05 * sin( t * 0.7 ) ), c = cos( a ), s = sin( a );
     if ( k == 1.0 ) { p.yz = vec2( c * p.y - s * p.z, s * p.y + c * p.z ); n.yz = vec2( c * n.y - s * n.z, s * n.y + c * n.z ); c = cos( b ); s = sin( b ); p.xy = vec2( c * p.x + s * p.y, c * p.y - s * p.x ); n.xy = vec2( c * n.x + s * n.y, c * n.y - s * n.x ); }
@@ -137,13 +139,14 @@ void main() {
     p += color;
   }
   ${SOLID_PLACE}
+  vC.x = thin;
 }`;
 const LIGHT_FRAGMENT = /* glsl */`
 uniform float uTime, uStill, uCalm, fogDensity; varying vec3 vN, vC, vAt, vSpot, vP; varying vec2 vUv, vWhat; varying vec4 vOwn; ${NEON_GLSL}
 void main() {
   float k = floor( vWhat.x + 0.5 ), a, far = length( vSpot - cameraPosition ), clear = exp( - far * far * fogDensity * fogDensity * ( k == 1.0 ? 0.3 : 1.0 ) ); vec3 A = neon( vOwn.z ), B = neon( vOwn.w ), c = mod( vWhat.y, 2.0 ) < 0.5 ? A : B;
   if ( k == 1.0 ) { float edge = abs( dot( normalize( vN ), normalize( cameraPosition - vSpot ) ) ), out1 = 1.0 - vUv.y; a = edge * edge * ( 0.05 + 0.5 * out1 * out1 * out1 ) * smoothstep( 0.0, 0.25, out1 ) * ( 0.75 + 0.45 * beat() ) * smoothstep( 0.5, 5.0, far ); }
-  else if ( k == 4.0 ) { c = mix( A, B, 0.5 + 0.5 * sin( uTime * 0.5 ) ); a = 0.75 * ( 1.0 - vUv.y ) * smoothstep( 1.5, 6.0, far ); }
+  else if ( k == 4.0 ) { c = mix( A, B, 0.5 + 0.5 * sin( uTime * 0.5 ) ); a = 0.75 * vC.x * ( 1.0 - vUv.y ) * smoothstep( 1.5, 6.0, far ); }
   else if ( k == 2.0 ) { float r = length( vUv - 0.5 ) * 2.0; c = mix( B, A, r ); a = ( vWhat.y > 0.5 ? 0.9 : 0.16 ) * ( 1.0 - r ) * ( 0.7 + 0.6 * beat() ); }
   else { c = A; a = 0.05 + 0.12 * ( 1.0 - vUv.y ) * ( 1.0 - vUv.y ); }
   gl_FragColor = vec4( c * a * clear * ( 1.0 - uCalm ), 1.0 );
