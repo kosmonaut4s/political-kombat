@@ -130,7 +130,7 @@ export class CityView implements View {
     shared.uniforms.uTime.value = time;
     // the air glows in another colour on every side of the city
     lens.getWorldDirection(this.ahead); hazeOf(this.ahead.x, this.ahead.z, this.fog.color);
-    if (this.carpet) this.streets.plain.visible = !this.carpet.show(-this.ahead.y);
+    if (this.carpet) this.streets.plain.visible = this.sky.suburb.visible = !this.carpet.show(-this.ahead.y);
     // from high above there would be nothing but haze: whoever looks straight down looks through less of it
     this.fog.density = HAZE * Math.min(1, MathUtils.lerp(1, 130 / Math.max(1, lens.position.y - floor), MathUtils.smoothstep(-this.ahead.y, 0.6, 0.98)));
     const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - Math.min(MathUtils.smoothstep(away, 20, 90), MathUtils.smoothstep(toStill(x, z), -10, 25));
