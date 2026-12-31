@@ -37,7 +37,7 @@ export async function serve() {
     let lost = false; page.on('requestfailed', (r) => { if (r.url().endsWith('/profile/save')) lost = true; });
     page.on('console', (m) => { if (m.type() === 'error' && !(lost && m.text().includes('409') && m.location().url.endsWith('/profile/save'))) errors.push(`${m.text()} ${m.location().url}`); });
     const open = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-    await page.route('http://localhost:8080/**', async (r) => { try { const q = r.request(), a = await r.fetch({ url: q.url().replace('localhost:8080', home) }); await r.fulfill({ response: a, headers: { ...a.headers(), ...open } }); } catch (e) { /* the page was closed while an answer was on its way */ if (!page.isClosed() && !String(e).includes('disposed')) throw e; } });
+    await page.route('http://localhost:8080/**', async (r) => { try { const q = r.request(), a = await r.fetch({ url: q.url().replace('localhost:8080', home), /* like a browser: the server closes a connection that was idle for 5 seconds, maybe right now */ maxRetries: 2 }); await r.fulfill({ response: a, headers: { ...a.headers(), ...open } }); } catch (e) { /* the page was closed while an answer was on its way */ if (!page.isClosed() && !String(e).includes('disposed')) throw e; } });
     await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => {
       const there = new WebSocket(`ws://${home}`), wait: string[] = [];
       there.onopen = () => { for (const m of wait.splice(0)) there.send(m); }; there.onmessage = (e) => ws.send(String(e.data)); there.onclose = () => void ws.close();
