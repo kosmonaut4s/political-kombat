@@ -21,8 +21,8 @@ it('whoever gets in or out moves without a jump, stays out of the roof and ends 
     const h = held(kind, guest)!, b = new Bearing(kind), [a, l] = beside(kind, guest), low = isCar(kind) ? -DRIVES[kind].float : 0; let climb: Climb | null = { k: out ? 1 : 0, out, from: new Vector3(a, low, l), yaw: out ? 0 : -1.2 };
     const o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), worst = new Map<string, number>(); let deep = Infinity;
     for (let i = 0; i < Math.ceil(climbTime(kind) * 60) + 8; i++) {
-      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
-      walker.update(1 / 60, i / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: hasDoor(kind) ? 'car' : kind, frame: 10 }, true); world.updateMatrixWorld(true);
+      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60, h.post)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
+      walker.update(1 / 60, i / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: hasDoor(kind) || guest ? 'car' : kind, frame: 10 }, true); world.updateMatrixWorld(true);
       for (const j of ['pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'] as const) { at.copy(puppet.joint(j)).applyMatrix4(back); const w = was.get(j); if (w && i > 2) worst.set(j, Math.max(worst.get(j) ?? 0, w.distanceTo(at) * 60)); was.set(j, at.clone()); if (j.startsWith('foot')) deep = Math.min(deep, at.y - low); }
       // the crown of the head below the roof, as soon as it is below it at all
       if (hasDoor(kind)) { const [, , , roof, half] = isCar(kind) ? CABINS[CARS.indexOf(kind)] : GLIDER_ROOM, head = was.get('head')!; if (Math.abs(head.x) < half * 0.8 && head.y + 0.1 > roof) bad.push(`${id} ${kind}${guest ? ' guest' : ''} ${out ? 'out' : 'in'} head ${(head.y - roof).toFixed(2)} at ${climb?.k.toFixed(2)}`); }
@@ -38,15 +38,15 @@ it('the door is open while somebody goes through it and shut before and after', 
   for (const [i, [z0, z1, y0, y1, half]] of DOORS.entries()) { expect(z1 - z0, CARS[i]).toBeGreaterThan(0.8); expect(y1 - y0, CARS[i]).toBeGreaterThan(0.5); expect(half).toBeGreaterThan(0.5); }
 });
 
-it('from the bank somebody jumps onto the deck of a boat, walks through its door and sits down at the helm, and the same way back', { timeout: 90_000 }, () => {
+it('from the bank somebody jumps onto the deck of a boat, walks through its door and sits down at the helm or on a bench, and the same way back', { timeout: 180_000 }, () => {
   const tall = ROSTER.map((c) => ({ id: c.id, h: openFigure(c).height })).sort((a, b) => b.h - a.h), bad: string[] = [], frame = new Matrix4(), back = new Matrix4(), at = new Vector3();
-  for (const { id } of [tall[0], tall[tall.length - 1]]) for (const [i, kind] of (['boat-taxi', 'boat-police'] as const).entries()) for (const from of [new Vector3(2.4, 2.1, 0.2), new Vector3(-2.9, 3.4, -1)]) for (const out of [false, true]) {
+  for (const { id } of [tall[0], tall[tall.length - 1]]) for (const [i, kind] of (['boat-taxi', 'boat-police'] as const).entries()) for (const from of [new Vector3(2.4, 2.1, 0.2), new Vector3(-2.9, 3.4, -1)]) for (const seat of [null, 0, 1]) for (const out of [false, true]) {
     const env = envOf(id, id === 'merkel' ? 'merz' : 'merkel'), puppet = new Puppet(id); puppet.enter(env, 0);
     const plain = new Double(puppet, env.def[0]), world = new Group(), walker = new Walker(Object.assign(plain, { addTo: (o: Object3D) => { o.add(puppet.group); }, update: (f: FighterFrame) => { Double.prototype.update.call(plain, f); } }) as unknown as FighterView).addTo(world);
-    const h = held(kind)!, b = new Bearing(kind), who = `${id} ${kind} ${from.x} ${out ? 'out' : 'in'}`, o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), worst = new Map<string, number>(), [half, low, high, z0, z1] = HATCHES[i], [, end, floor, roof] = HULL_ROOMS[i + 2];
+    const h = held(kind, seat !== null, seat ?? 0)!, b = new Bearing(kind), who = `${id} ${kind} ${seat ?? 'helm'} ${from.x} ${out ? 'out' : 'in'}`, o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), worst = new Map<string, number>(), [half, low, high, z0, z1] = HATCHES[i], [, end, floor, roof] = HULL_ROOMS[i + 2];
     let climb: Climb | null = { k: out ? 1 : 0, out, from, yaw: -1.2 }, head = 0, wide = 0, under = 0, shut = 1;
-    for (let n = 0; n < Math.ceil(climbTime(kind) * 60) + 8; n++) {
-      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
+    for (let n = 0; n < Math.ceil(climbTime(kind, h.post) * 60) + 8; n++) {
+      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60, h.post)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
       walker.update(1 / 60, n / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: 'car', frame: 10 }, true); world.updateMatrixWorld(true);
       for (const j of ['pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'] as const) {
         at.copy(puppet.joint(j)).applyMatrix4(back); const w = was.get(j); if (w && n > 2) worst.set(j, Math.max(worst.get(j) ?? 0, w.distanceTo(at) * 60)); was.set(j, at.clone());
@@ -68,15 +68,15 @@ it('nobody jumps onto a boat from too far away or too high up', () => {
   expect(ashore(boat, { x: 10, y: 31, z: 14 })).toBeNull(); expect(ashore(boat, { x: 10, y: 35, z: 7.5 })).toBeNull();
 });
 
-it('somebody steps up into a tram, goes through both doors and sits down in the cab, and the same way back', { timeout: 90_000 }, () => {
+it('somebody steps up into a tram, goes through both doors and sits down in the cab, or goes along the aisle to a seat, and the same way back', { timeout: 240_000 }, () => {
   const tall = ROSTER.map((c) => ({ id: c.id, h: openFigure(c).height })).sort((a, b) => b.h - a.h), bad: string[] = [], frame = new Matrix4(), back = new Matrix4(), at = new Vector3(), { half, low, high, z, side, step, out: edge } = TRAM_DOOR, kind = 'tram';
-  for (const { id } of [tall[0], tall[tall.length - 1]]) for (const from of [new Vector3(2.2, 0, z), new Vector3(-2.4, 0.15, z + 0.4)]) for (const out of [false, true]) {
+  for (const { id } of [tall[0], tall[tall.length - 1]]) for (const from of [new Vector3(2.2, 0, z), new Vector3(-2.4, 0.15, z + 0.4)]) for (const seat of [null, 0, 1, 13]) for (const out of [false, true]) {
     const env = envOf(id, id === 'merkel' ? 'merz' : 'merkel'), puppet = new Puppet(id); puppet.enter(env, 0);
     const plain = new Double(puppet, env.def[0]), world = new Group(), walker = new Walker(Object.assign(plain, { addTo: (o: Object3D) => { o.add(puppet.group); }, update: (f: FighterFrame) => { Double.prototype.update.call(plain, f); } }) as unknown as FighterView).addTo(world);
-    const h = held(kind)!, b = new Bearing(kind), who = `${id} ${from.x} ${out ? 'out' : 'in'}`, o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), most = new Map<string, number>(), note = (what: string, v: number) => most.set(what, Math.max(most.get(what) ?? 0, v));
+    const h = held(kind, seat !== null, seat ?? 0)!, b = new Bearing(kind), who = `${id} ${seat ?? 'cab'} ${from.x} ${out ? 'out' : 'in'}`, o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), most = new Map<string, number>(), note = (what: string, v: number) => most.set(what, Math.max(most.get(what) ?? 0, v));
     let climb: Climb | null = { k: out ? 1 : 0, out, from, yaw: -1.2 };
-    for (let n = 0; n < Math.ceil(climbTime(kind) * 60) + 8; n++) {
-      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
+    for (let n = 0; n < Math.ceil(climbTime(kind, h.post) * 60) + 8; n++) {
+      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60, h.post)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
       walker.update(1 / 60, n / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: 'car', frame: 10 }, true); world.updateMatrixWorld(true);
       for (const j of ['pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'] as const) {
         at.copy(puppet.joint(j)).applyMatrix4(back); const w = was.get(j), x = Math.abs(at.x); if (w && n > 2) note(`${j} m/s over`, w.distanceTo(at) * 60 - (j.startsWith('hand') ? 13.5 : 11)); was.set(j, at.clone());

@@ -5,7 +5,7 @@ import { assetUrl } from '@/services/assetUrl';
 import { NEON } from '../../city/format';
 import { toStill } from '../../city/places';
 import type { Held } from '../../play/cabin';
-import { type Adrift, type Driven, type HullRide, isHull, type Lent, type Lies, type SkyRide } from '../../play/seat';
+import { type Adrift, type Driven, type Gates, type HullRide, isHull, type Lent, type Lies, type SkyRide } from '../../play/seat';
 import { type Chunk, chunkOf, keyOf, type Solid } from '../../core/chunk';
 import { Fleet } from './Cars';
 import type { Offer } from './CarsTaken';
@@ -32,7 +32,7 @@ const RIDES: Readonly<Record<Spot['kind'], HullRide>> = { taxi: 'boat-taxi', pol
 /** All of them in the order of their numbers. */
 const NAMES = services().flatMap(({ kinds }) => kinds.map((k) => RIDES[k]));
 /** One that somebody drives or has left; `n` is its number in the timetable. */
-interface Loose extends Spot { n: number; /** somebody is seen at its helm, and the player looks out through their eyes */ held?: Held | null; within?: boolean; /** where it has been put in this picture: the figure and the body have to agree on that */ lies?: Lies | null }
+interface Loose extends Spot { n: number; /** the doors for whoever is taken along, and that this is the player */ gates?: Gates; mine?: boolean; /** somebody is seen at its helm, and the player looks out through their eyes */ held?: Held | null; within?: boolean; /** where it has been put in this picture: the figure and the body have to agree on that */ lies?: Lies | null }
 /** Metres from which a boat hears somebody at the bank, from which one gets into a boat that lies there, and to the front of a tram. */
 export const CALLS = 32; const LIES = 15, FRONT = 6.5;
 /** What a player does with one. */
@@ -125,9 +125,9 @@ export class Rides implements Layer {
     o.x = x; o.z = z; o.yaw = o.back = yaw; o.speed = Math.max(0, speed);
   }
   /** Where the own one is now. */
-  lead({ x, z, yaw, b, held, within }: Partial<Driven>): Lies | null {
+  lead({ x, z, yaw, b, held, within, gates }: Partial<Driven>): Lies | null {
     const { own } = this; if (!own || x === undefined || z === undefined) return null;
-    this.lie(own, x, z, yaw ?? own.yaw, b?.speed ?? 2); own.held = held; own.within = within; return (own.lies = this.pose(own));
+    this.lie(own, x, z, yaw ?? own.yaw, b?.speed ?? 2); own.held = held; own.within = within; own.gates = gates; return (own.lies = this.pose(own));
   }
   /** A boat stays there or goes back to its timetable; a tram always goes on by itself. */
   leave(stay: boolean, time: number) {
@@ -142,7 +142,7 @@ export class Rides implements Layer {
   /** One more, for somebody else who drives. */
   lend(kind: HullRide, n: number): Lent | null {
     if (NAMES[n] !== kind) return null; const o: Loose = { kind: KINDS[kind], n, x: 0, z: 1e6, yaw: 0, back: 0, bend: 0, speed: 0 }; this.lent.add(o);
-    return { kind, get lies() { return o.lies; }, lead: (x, _y, z, _turn, _lean, b, heading, held) => { this.lie(o, x, z, heading, b.speed); o.held = held; o.lies = this.pose(o); }, end: () => { this.lent.delete(o); } };
+    return { kind, get lies() { return o.lies; }, lead: (x, _y, z, _turn, _lean, b, heading, held, guest) => { this.lie(o, x, z, heading, b.speed); Object.assign(o, { held, within: guest?.within, mine: guest?.mine, gates: guest?.gates }); o.lies = this.pose(o); }, end: () => { this.lent.delete(o); } };
   }
 
   /** Height of the rails or of the water below something; null where that piece of the city is not there. */
@@ -163,7 +163,7 @@ export class Rides implements Layer {
   /** What of them is in the way of somebody there. */
   solids(time: number, x: number, z: number): readonly Solid[] {
     const out: Solid[] = [];
-    for (const o of this.others(time, this.soon)) { if (Math.hypot(o.x - x, o.z - z) > TOUCH) continue; const y = this.floor(o); if (y !== null) for (const ring of outline(o)) out.push(o.kind === 'tram' ? { ring, base: y - 1, top: y + TRAM.high } : { ring, base: y - 1, top: y + BOAT.high - BOAT.draft }); }
+    for (const o of this.others(time, this.soon)) { if (o.mine || Math.hypot(o.x - x, o.z - z) > TOUCH) continue; const y = this.floor(o); if (y !== null) for (const ring of outline(o)) out.push(o.kind === 'tram' ? { ring, base: y - 1, top: y + TRAM.high } : { ring, base: y - 1, top: y + BOAT.high - BOAT.draft }); }
     return out;
   }
 
@@ -172,7 +172,7 @@ export class Rides implements Layer {
     one[0] = x; one[1] = y; one[2] = z; one[3] = yaw; one[4] = pitch; one[5] = bank; one[6] = there; one[7] = seed; one[11] = kind; one[15] = 2 + brake;
     for (let i = 0; i < 3; i++) { one[8 + i] = paint[i]; one[12 + i] = neon[i] * (1 - calm); }
     // close enough one sees who drives, and what is around them
-    one[23] = 0; if (driver?.held && far < this.close && this.helms.put(driver.held, kind, this.shapes[kind], { x, y, z, yaw, pitch, bank }, one, driver.speed)) one[23] = driver.within ? 3 : 2;
+    one[23] = 0; if (driver?.held && far < this.close && this.helms.put(driver.held, kind, this.shapes[kind], { x, y, z, yaw, pitch, bank }, one, driver.speed, driver.gates)) one[23] = driver.within ? 3 : 2;
     const close = far < NEAR; fleet.put(one, close); this.lights.put(one, close); if (kind === RIDE.front && close) this.mats.put(one, true);
   }
   update({ time, x, z, lens }: Frame) {
