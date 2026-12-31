@@ -27,7 +27,7 @@ float line( float x, float w, float soft ) { float d = abs( fract( x + 0.5 ) - 0
 
 const NIGHT = /* glsl */`${SKY_GLSL}
 /** the night outside as polished things show it: darker and with less colour than the sky itself, and the lamps of the city along its edge */
-vec3 night( vec3 k ) { vec3 c = skyAt( k ); float w = atan( k.z, k.x ), edge = exp( - k.y * k.y * 420.0 ) * pow( 0.5 + 0.5 * sin( w * 61.0 ) * sin( w * 23.0 ), 3.0 ); return mix( c, vec3( dot( c, vec3( 0.3, 0.5, 0.2 ) ) ), 0.45 ) + vec3( 1.0, 0.6, 0.28 ) * edge * 0.5; }`;
+vec3 night( vec3 k ) { vec3 c = skyAt( k ); float w = atan( k.z, k.x ), edge = exp( - k.y * k.y * 420.0 ) * pow( max( 0.0, 0.5 + 0.5 * sin( w * 61.0 ) * sin( w * 23.0 ) ), 3.0 ); return mix( c, vec3( dot( c, vec3( 0.3, 0.5, 0.2 ) ) ), 0.45 ) + vec3( 1.0, 0.6, 0.28 ) * edge * 0.5; }`;
 
 /** Steel, ramps, floor and mirrors. What is seen in a mirror is worked out from the plan: the floor, the two ramps, the ribs, and the night behind them. */
 export function domeLook(d: Disposer, s: Shared): ShaderMaterial {
@@ -58,7 +58,7 @@ export function domeLook(d: Disposer, s: Shared): ShaderMaterial {
         return c;
       }
       void main() {
-        vec3 v = normalize( vEye ), n = normalize( vN ); if ( dot( n, v ) < 0.0 ) n = - n; float wide = length( fwidth( vAt ) ), rim = pow( 1.0 - max( 0.0, dot( n, v ) ), 5.0 ), r = length( vAt.xz ); vec3 c;
+        vec3 v = normalize( vEye ), n = normalize( vN ); if ( dot( n, v ) < 0.0 ) n = - n; float wide = length( fwidth( vAt ) ), rim = pow( max( 0.0, 1.0 - max( 0.0, dot( n, v ) ) ), 5.0 ), r = length( vAt.xz ); vec3 c;
         if ( ${is('mirror')} ) { // each one hangs a little differently
           vec3 m = normalize( n + ( vec3( dice( vLit.xy ), dice( vLit.yx + 3.1 ), dice( vLit.xy + 7.7 ) ) - 0.5 ) * 0.045 ), k = reflect( - v, m ); c = seen( vAt + m * 0.05, k, min( 0.5, wide * 0.8 ) ) * ( 0.86 + 0.14 * rim ) + vec3( 1.0, 0.88, 0.7 ) * 0.9 * pow( max( 0.0, dot( k, normalize( vec3( 0.0, Y - 2.0, 0.0 ) - vAt ) ) ), 60.0 ); }
         else if ( ${is('lamp')} ) c = mix( vec3( 1.0, 0.83, 0.6 ), vec3( 0.8, 0.92, 1.0 ), step( vLit.x, 1.5 ) ) * vLit.z * 2.2;
@@ -123,11 +123,11 @@ export function paneLook(d: Disposer, s: Shared): ShaderMaterial {
       void main() {
         vec3 v = normalize( vTo ), n = normalize( vN ); if ( dot( n, v ) < 0.0 ) n = - n;
         float px = max( length( dFdx( vM ) ), length( dFdy( vM ) ) ), low = exp( ( Y - vAt.y ) * 0.13 ); vec3 c; float a;
-        if ( vKind == ${LOOK.relief} ) { float f = pow( 1.0 - abs( dot( n, v ) ), 4.0 ); c = vec3( 0.7, 0.86, 0.88 ) * ( 0.018 + 0.22 * f ); a = 0.05 + 0.3 * f; }
+        if ( vKind == ${LOOK.relief} ) { float f = pow( max( 0.0, 1.0 - abs( dot( n, v ) ) ), 4.0 ); c = vec3( 0.7, 0.86, 0.88 ) * ( 0.018 + 0.22 * f ); a = 0.05 + 0.3 * f; }
         else {
           // no pane is quite flat: what one sees in it bends a little
           vec3 m = normalize( n + ( vec3( fract( vOwn * 7.3 ), fract( vOwn * 13.7 ), fract( vOwn * 29.1 ) ) - 0.5 ) * 0.05 + 0.006 * vec3( sin( vAt.y * 2.1 + vOwn * 40.0 ), 0.0, cos( vAt.x * 1.7 + vAt.z * 1.3 ) ) );
-          float f = 0.09 + 0.91 * pow( 1.0 - max( 0.0, dot( m, v ) ), 5.0 ); vec3 k = reflect( - v, m ), sky = skyAt( k ) * 1.5;
+          float f = 0.09 + 0.91 * pow( max( 0.0, 1.0 - max( 0.0, dot( m, v ) ) ), 5.0 ); vec3 k = reflect( - v, m ), sky = skyAt( k ) * 1.5;
           ${city ? 'vec4 town = cityIn( vSpot, k, 0.8 ); sky = mix( sky, town.rgb * 1.8, town.a );' : 'sky += vec3( 0.5, 0.55, 0.7 ) * pow( max( 0.0, dot( k, normalize( vec3( -0.78, 0.36, 0.42 ) ) ) ), 400.0 );'}
           // rain and dust on the panes catch the light of the chamber
           vec3 dust = vec3( 1.0, 0.93, 0.82 ) * ( 0.014 + 0.05 * low ) * ( 0.75 + 0.5 * vOwn ) * ( 1.0 + 2.2 * smoothstep( 40.0, 220.0, vFar ) ); // from afar the whole dome glows
