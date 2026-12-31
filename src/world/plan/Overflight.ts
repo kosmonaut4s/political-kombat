@@ -69,7 +69,9 @@ export class Overflight {
 
   /** Once for every picture on the screen. */
   frame(time: number) {
-    const dt = Math.min(0.05, (time - this.last) / 1000), { c, size, ratio } = this, { w, h } = size; this.last = time; if (w === 1) return;
+    const dt = Math.min(0.05, (time - this.last) / 1000), { c, size, ratio } = this, { w, h } = size; this.last = time;
+    // before the page has laid it out, and once it is put away, there is nothing to draw on
+    if (w === 1 || !this.dark.width || !this.dark.height) return;
     this.shown += (this.share - this.shown) * (1 - Math.exp(-dt * 2.5)); this.steer(time, dt);
     const { now } = this, at = (x: number, z: number) => toScreen(now, size, x, z), k = now.zoom;
     c.setTransform(ratio, 0, 0, ratio, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#04050f'; c.fillRect(0, 0, w, h);
