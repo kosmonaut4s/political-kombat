@@ -16,7 +16,7 @@ export const TIPS: readonly Tip[] = [
   { id: 'jump', says: 'Spring einmal', keys: { keyboard: 'Leertaste', gamepad: 'A / ✕', touch: 'Springen' } },
   { id: 'strike', says: 'Schlag zu, wen du willst', keys: { keyboard: 'F / Klick', gamepad: 'B / ○', touch: 'Schlagen' } },
   { id: 'view', says: 'Wechsle die Perspektive', keys: { keyboard: 'V', gamepad: 'Y / △', touch: 'Perspektive' } },
-  { id: 'map', says: 'Öffne die große Karte', keys: { keyboard: 'M', gamepad: 'View / Share', touch: 'Karte antippen' } },
+  { id: 'map', says: 'Sieh die Stadt von oben', keys: { keyboard: 'M', gamepad: 'View / Share', touch: 'Pfeil an der Karte' } },
 ];
 const ALL = TIPS.map((e) => e.id);
 export const sanitizeTips = (raw: unknown): string[] => { const { learned } = asObject(raw); return Array.isArray(learned) ? ALL.filter((id) => learned.includes(id)) : []; };
@@ -26,7 +26,7 @@ const WALKED = 2, LOOKED = 0.7, RUNS = 3.5;
 /** Milliseconds the tick stays before the next one comes. */
 const TICK = 900;
 
-interface Props { world: WorldSession; device: Device; /** there is a map */ maps: boolean; /** the large map lies over the city */ open: boolean }
+interface Props { world: WorldSession; device: Device; /** there is a map */ maps: boolean; /** the city is seen from above */ open: boolean }
 /** One thing at a time, ticked off as soon as somebody does it, and never shown again. */
 export function ControlTips({ world, device, maps, open }: Props) {
   const t = useT(), [learned, setLearned] = useState(() => sanitizeTips(readJson(TIPS_KEY))), [ticked, setTicked] = useState(false);
@@ -44,7 +44,8 @@ export function ControlTips({ world, device, maps, open }: Props) {
   }, [world, id, ticked]);
   useEffect(() => { if (id === 'map' && open) setTicked(true); }, [id, open]);
   useEffect(() => { if (!ticked || !id) return; const n = window.setTimeout(() => learn([id]), TICK); return () => clearTimeout(n); }, [ticked, id, learn]);
-  if (!id) return null;
+  // from above there is nothing else to try out
+  if (!id || (open && id !== 'map')) return null;
   return (
     <div className="flex max-w-[min(24rem,86vw)] items-center gap-3 border-l-4 border-gold bg-ink/80 py-2 pr-2 pl-3" data-testid="control-tip" data-tip={id} data-done={ticked}>
       {device === 'touch' && !ticked && hasGlyph(id) ? <GlyphKey id={id} name={t(list[at].keys.touch)} /> : <kbd className={`key whitespace-nowrap ${device === 'touch' ? 'key-touch' : ''}`}>{ticked ? '✓' : t(list[at].keys[device])}</kbd>}
@@ -55,7 +56,7 @@ export function ControlTips({ world, device, maps, open }: Props) {
 }
 
 /** Every key of the city, for whoever asks for it with H or a click. */
-export function KeyList({ keys }: { keys: readonly (readonly [key: string, does: string])[] }) {
+export function KeyList({ keys, open = false }: { keys: readonly (readonly [key: string, does: string])[]; /** they are all shown without being asked for */ open?: boolean }) {
   const t = useT(), [shown, setShown] = useState(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) setShown((s) => !s); };
@@ -63,8 +64,8 @@ export function KeyList({ keys }: { keys: readonly (readonly [key: string, does:
   }, []);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-b)+0.9rem)] flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-      {shown && <ul className="contents" data-testid="key-list">{keys.map(([key, does]) => <li key={does} className="label flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}</ul>}
-      <button type="button" tabIndex={-1} className="label pointer-events-auto flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]" aria-expanded={shown} data-testid="key-help" onClick={() => setShown(!shown)}><kbd className="key">H</kbd>{t(shown ? 'Ausblenden' : 'Steuerung')}</button>
+      {(shown || open) && <ul className="contents" data-testid="key-list">{keys.map(([key, does]) => <li key={does} className="label flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}</ul>}
+      {!open && <button type="button" tabIndex={-1} className="label pointer-events-auto flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]" aria-expanded={shown} data-testid="key-help" onClick={() => setShown(!shown)}><kbd className="key">H</kbd>{t(shown ? 'Ausblenden' : 'Steuerung')}</button>}
     </div>
   );
 }

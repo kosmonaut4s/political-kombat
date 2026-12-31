@@ -36,7 +36,7 @@ test('Berlin: a visitor finds fifteen opponents on both maps, but no cheats, nei
   // three of them stand around the start
   await expect.poll(() => faces(page), { timeout: 30_000 * SLOW }).toBeGreaterThan(150);
   await page.keyboard.press('Backquote');
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyP');
   await expect(map).toHaveAttribute('data-ready', 'true');
   await expect(map.locator('[data-rival]')).toHaveCount(15);
   expect(new Set(await map.locator('[data-rival]').allInnerTexts()).size).toBe(15);
@@ -173,7 +173,7 @@ test('combos: in the story the own figure has every combo there is or those of a
 test('Berlin: the admin finds what is new on the large map and goes there', async ({ page }) => {
   test.slow(); await login(page);
   const errors = await open(page, {}, BERLIN), map = page.getByTestId('world-map'); await worldLive(page); await expect(page.getByTestId('cheats-open')).toBeVisible();
-  await page.keyboard.press('KeyM'); await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
+  await page.keyboard.press('KeyP'); await expect(map).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
   await map.locator('[data-new=fernsehturm]').dispatchEvent('click'); await expect(page.getByTestId('map-news')).toContainText('Fernsehturm');
   await page.getByTestId('map-news').getByRole('button', { name: 'Hinspringen' }).click();
   await expect.poll(async () => { const { x, z } = await world(page); return Math.hypot(x - 1985, z + 60); }, { timeout: 60_000 * SLOW }).toBeLessThan(4);
