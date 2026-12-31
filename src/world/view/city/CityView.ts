@@ -123,7 +123,7 @@ export class CityView implements View {
       const { material, geometry } = o as Mesh, was = seen.get(o), one = Array.isArray(material) ? material[0] : material; if (!one || (was?.material === material && was.geometry === geometry && was.version === one.version)) return; seen.set(o, { material, geometry, version: one.version });
       // the same look needs another program for many of the same kind, for those with colours of their own, and for a model that brings more with it
       const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '');
-      const bare = ([] as Material[]).concat(material).filter((m) => isNew(m, `${kind}/${m.version}`)).length > 0, shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`);
+      const bare = ([] as Material[]).concat(material).filter((m) => isNew(m, `${kind}/${m.defines ? JSON.stringify(m.defines) : ''}`)).length > 0, shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`);
       if (bare || shade) { fresh.push({ o: o as Mesh, mask: o.layers.mask, shade }); o.layers.mask = 0; }
     });
     if (!fresh.length) return;
