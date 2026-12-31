@@ -3,7 +3,7 @@
 ## 0.20.0 – in Arbeit
 
 * **Weltzeituhr nach echtem Vorbild:** Neu gebaut in Blender nach Fotos des Originals von Erich John: Säule mit vier kleinen Uhren, Trommel mit 24 Feldern, gebürstetes Aluminium mit eingeätzter Weltkarte und 152 ausgeschnittenen Städtenamen, Stundenring aus farbigem Email mit goldenen Ziffern, Drahtkugel mit Planeten, Windrose im Pflaster. Der Ring zeigt die echte Zeit in allen Zonen, Sommerzeit wie in Berlin
-* **Erde aus Licht:** Über der Uhr schwebt eine Weltkugel aus bis zu 16 384 Lichtpunkten mit echtem Tag, echter Nacht, Städten, Lichtbögen und einem Band mit 24 Städten und ihrer Uhrzeit. Sie neigt sich jedem Betrachter zu
+* **Erde aus Licht:** Über der Uhr schwebt eine Weltkugel aus bis zu 16 384 Lichtpunkten mit genauen Küsten nach Natural Earth, echtem Tag, echter Nacht, Städten, Lichtbögen und einem Band mit 24 Städten und ihrer Uhrzeit. Sie neigt sich jedem Betrachter zu
 * **Große Show alle fünf Minuten**, für alle zur gleichen Zeit: Countdown, 13 Wahrzeichen, Strahlen aus allen Feldern, Windrose über den Platz. Zur vollen Stunde die Stadt, in der ein neuer Tag beginnt, in der Silvesternacht mit Jahreszahl und Feuerwerk. Mit reduzierter Bewegung eine ruhige Fassung
 * **Weltzeituhr fragen** mit E an der Säule: Stadt für Stadt mit Uhrzeit
 * **Uhrwerk aufziehen** weckt alles: Vorher steht die Uhr auf fünf vor zwölf, und das Hologramm stottert

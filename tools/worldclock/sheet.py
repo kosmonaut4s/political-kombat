@@ -46,7 +46,7 @@ def names():
 
 def world():
     """the north on the upper band and the south on the lower one; what lies between them is behind the hours"""
-    a = land(3600, 1800, 1.6); res = np.zeros((H, W), np.float32); from scipy.ndimage import map_coordinates
+    a = land(); res = np.zeros((H, W), np.float32); from scipy.ndimage import map_coordinates
     for row in range(4):
         lat = np.linspace(80, 25, ROW) if row < 2 else np.linspace(17, -57, ROW); lon = ((np.arange(W) + .5) / PART - .5 + (row % 2) * 12) * 15; y, x = np.meshgrid((90 - lat) * 10, ((lon + 180) % 360) * 10, indexing='ij'); res[row * ROW:(row + 1) * ROW] = map_coordinates(a, [y, x], order=1, mode='grid-wrap')
     return res

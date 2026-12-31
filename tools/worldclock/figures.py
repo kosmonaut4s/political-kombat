@@ -13,7 +13,10 @@ read = lambda n: json.loads(re.search(rf'\b{n} = (\[.*?\n\]) as const', plan, re
 
 def earth():
     many = N * 6; i = np.arange(many) + .5; y = 1 - 2 * i / many; a = i * math.pi * (1 + 5 ** .5); r = np.sqrt(1 - y * y); lon = (a % tau) / tau * 360 - 180; lat = np.degrees(np.arcsin(y)); m = land(); on = m[np.clip(((90 - lat) * 10).astype(int), 0, 1799), np.clip(((lon + 180) * 10).astype(int), 0, 3599)] > .5
-    lat, lon = lat[on], lon[on]; pick = rng.permutation(len(lat)); lat, lon = lat[pick], lon[pick]; ice = (lat < -62) & (rng.random(len(lat)) < .6); lat, lon = lat[~ice][:N], lon[~ice][:N]; assert len(lat) == N, len(lat)
+    lat, lon = lat[on], lon[on]; pick = rng.permutation(len(lat)); lat, lon = lat[pick], lon[pick]; ice = (lat < -62) & (rng.random(len(lat)) < .6); lat, lon = lat[~ice], lon[~ice]
+    # a third of them right on the coasts: that is what makes the continents easy to tell
+    m = np.pad(land(1440, 720) > .5, 1, mode='edge'); y, x = np.nonzero(m[1:-1, 1:-1] & ~(m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:])); la, lo = 90 - (y + rng.random(len(y))) / 4, (x + rng.random(len(x))) / 4 - 180; w = np.cos(np.radians(la)) * np.where(la < -62, .3, 1); at = rng.choice(len(y), N // 3, replace=False, p=w / w.sum())
+    lat, lon = np.concatenate([la[at], lat[:N - N // 3]]), np.concatenate([lo[at], lon[:N - N // 3]]); assert len(lat) == N, len(lat); mix = rng.permutation(N); lat, lon = lat[mix], lon[mix]
     p = np.stack([np.cos(np.radians(lat)) * np.cos(np.radians(lon)), np.sin(np.radians(lat)), -np.cos(np.radians(lat)) * np.sin(np.radians(lon))], 1)
     # where many people live: the cities of the list, and rough centres of the crowded parts of the world
     crowd = [(c[1], c[2], 2.6, 1.) for c in CITIES] + [(50, 8, 7, .8), (52, -1.5, 3, .8), (45, 10, 5, .6), (40, -78, 7, .8), (37, -88, 9, .5), (32, -97, 5, .5), (35, -119, 3, .8), (26, 80, 7, .8), (19, 74, 3.5, .8), (12, 78, 4, .7), (33, 115, 7, .8), (24, 113, 4, .8), (35.5, 137, 4, 1), (37, 127, 2, 1), (-7, 110, 4, .8), (-23, -46.5, 4, .9), (-34.5, -58.5, 2.5, .9), (19.5, -99, 3, .9), (7, 5, 5, .6), (28.5, 31, 2.5, 1), (-26, 28, 3, .7), (55.7, 38, 4, .8), (40.5, 30, 3, .8), (31, 35, 2, .9), (25, 53, 4, .7), (-37.5, 145, 2, .9), (5, -75, 3, .6), (14, 121, 2, .9), (14, 101, 3, .7), (59, 18, 4, .5), (52, 21, 6, .5)]

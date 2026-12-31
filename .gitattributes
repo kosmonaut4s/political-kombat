@@ -1,2 +1,4 @@
 # The same line endings on every computer: a test compares checksums of source files.
 * text=auto eol=lf
+# Never touch these: one without a zero byte in it looks like text to git, and its bytes would be changed.
+*.bin binary
