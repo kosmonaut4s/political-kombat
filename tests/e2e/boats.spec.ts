@@ -105,3 +105,26 @@ test('Berlin: a tram is boarded at its front, driven, and goes on by itself when
     expect(errors[1]).toEqual([]);
   } finally { await other.close(); await kit.close(); }
 });
+
+interface Ride { __world: { along: boolean; mate: { climb: object | null; held: { hip: { x: number } }; host: { sits: boolean; seat: number } } | null; river: { shore(g: object, x: number, z: number, a: number, b: number): { x: number; y: number; z: number } | null }; stop(at: object): { x: number; y: number; z: number } | null } }
+for (const kind of ['boat-taxi', 'tram'] as const) test(`Berlin: somebody rides along in a ${kind} of another player, on a seat of their own, and gets out again`, async ({ page }) => {
+  test.setTimeout(120_000 * SLOW); const kit = await serve(), tram = kind === 'tram';
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')); await page.goto('./?debug#/berlin'); await live(page);
+    if (!tram) await page.evaluate(() => (window as unknown as W).__world.jumpTo(400, -160, 0)); else await page.evaluate(() => { const { __world: w } = window as unknown as W, o = w.view.rides.others(w.day, []).find((v) => v.n === 0)!; return w.jumpTo(o.x + 8, o.z, 0); }); await live(page);
+    // where it lies or stands, and where somebody waits for it: the tram wherever it is in front of a pavement
+    const find = () => page.evaluate((tram) => { const { __world: w } = window as unknown as W & Ride, o = w.view.rides.others(w.day, []).find((v) => (tram ? v.n === 0 : (v as { kind: string }).kind === 'taxi')) as Loose & { yaw: number } | undefined; if (!o) return null; const at = tram ? { x: o.x, y: w.ground.height(o.x, o.z) ?? 0, z: o.z, yaw: o.yaw } : { x: 400, y: -2.59, z: -154.6, yaw: 1.1 }, by = tram ? w.stop(at) : w.river.shore(w.ground, at.x, at.z, 1.8, 30); if (by) Object.assign(w.mover, by, { vx: 0, vy: 0, vz: 0, grounded: true }); return by && { ...at, n: o.n, by }; }, tram);
+    let spot: Awaited<ReturnType<typeof find>> = null; await expect.poll(async () => !!(spot = await find()), { timeout: 60_000 * SLOW, intervals: [500] }).toBe(true); const { x, y, z, yaw, n, by } = spot!, type = tram ? 2 : 0;
+    const boris = await (await kit.join('Boris')).enter(x, z), clara = await (await kit.join('Clara')).enter(by.x, by.z), id = (boris.heard.find((m) => m.t === 'city') as unknown as { you: number }).you, seats = () => (boris.heard.filter((m) => m.t === 'with').at(-1) as { seats?: number[] } | undefined)?.seats ?? [];
+    boris.say({ t: 'at', at: [x, y, z, yaw, 0, 1] }); boris.say({ t: 'hull', take: [type, n] });
+    const tells = setInterval(() => { boris.say({ t: 'at', at: [x, y, z, yaw, 0, 1, 20 + type + 20 * n] }); clara.say({ t: 'at', at: [by.x, by.y, by.z, 0, 0, 1] }); }, 100);
+    try {
+      await expect.poll(() => { if (!seats().length) clara.say({ t: 'with', of: id }); return seats(); }, { timeout: 20_000 * SLOW }).toEqual([0]);
+      const me = () => page.evaluate(() => { const { __world: w } = window as unknown as W & Ride; return { along: w.along, sits: !!w.mate?.host.sits, climbs: !!w.mate?.climb, seat: w.mate?.host.seat, right: (w.mate?.held.hip.x ?? 0) < 0, at: { x: w.mover.x, z: w.mover.z } }; });
+      await expect(page.getByText('Bei Boris mitfahren')).toBeVisible({ timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE');
+      await expect.poll(async () => { const s = await me(); return s.sits && !s.climbs; }, { timeout: 60_000 * SLOW }).toBe(true); expect(seats()).toEqual([0, 1]); const there = await me(); expect(there).toMatchObject({ along: true, seat: 1, right: true }); expect(Math.hypot(there.at.x - x, there.at.z - z)).toBeLessThan(0.5);
+      await page.keyboard.press('KeyE'); await expect.poll(async () => (await me()).along, { timeout: 60_000 * SLOW }).toBe(false); await expect.poll(seats).toEqual([0]); const out = await me(); expect(Math.hypot(out.at.x - x, out.at.z - z)).toBeGreaterThan(2);
+    } finally { clearInterval(tells); }
+    boris(); clara(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
+});
