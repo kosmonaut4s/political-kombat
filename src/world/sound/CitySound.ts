@@ -7,7 +7,7 @@ import { CAST } from '../people/cast';
 import { DRIVES } from '../play/drive';
 import { type Cab, isCar, isHull, isSky, type KerbRide, type Ride, type SkyRide } from '../play/seat';
 import { drift, type Mood, moodAt } from './quarters';
-import { heard, RoofMusic } from './roofMusic';
+import { heard, LoopMusic } from './roofMusic';
 import { type Body, near, Surroundings } from './Surroundings';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
@@ -92,7 +92,7 @@ const nearest = (all: readonly Body[], x: number, z: number, r: number): Body | 
  */
 export class CitySound {
   private readonly around: Surroundings;
-  private readonly disco = new RoofMusic();
+  private readonly disco = new LoopMusic();
   private readonly loops = new Map<Bed, Loop>();
   private readonly shots: Shot[] = [];
   /** what has been asked for; the lists are empty while it is on its way */

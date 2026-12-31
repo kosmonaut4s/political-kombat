@@ -2,6 +2,7 @@ import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import { BODY, type Mover, STEP_SECONDS, type Wish } from '../core/mover';
 import { PLATFORM } from './area';
+import { rideOn, rodeOn, stepsNear } from './escalator';
 import { CAR, type Car, carSolids, DAY, fromCar, renumber, toCar, type Train, trainAt, trainsNear, within } from './trains';
 
 /** Metres around the player within which a car is something to run into. */
@@ -35,8 +36,9 @@ export class Rider {
       const days = Math.round((then - day) / DAY); if (days) { on.k = renumber(on.line, on.k, days); then -= days * DAY; if (this.seen) this.seen.a = on; }
       carry(m, trainAt(on.line, on.k, then).cars[on.car], trainAt(on.line, on.k, day).cars[on.car]);
     }
+    else if (day > then && day - then < 1) rideOn(m, day, day - then);
     this.then = then; this.last = day;
-    const near = trainsNear(day, m.x, m.y, m.z, AROUND + 45); g.moving = near.flatMap((t) => around(t, m.x, m.z));
+    const near = trainsNear(day, m.x, m.y, m.z, AROUND + 45); g.moving = [...near.flatMap((t) => around(t, m.x, m.z)), ...stepsNear(day, m)];
     if (!on) for (const t of near) this.dodge(t, m, w, g);
     go();
     const t = near.find((e) => within(e, m.x, m.y, m.z) >= 0), car = t ? within(t, m.x, m.y, m.z) : -1;
@@ -79,9 +81,10 @@ export class Fellow {
     let then = a && trainAt(a.line, a.k, day - late); // the doors are shut while it goes, so whoever was in it still is, even when a slow device or line tells it much later
     if (a && then && !inside(then.cars[a.car], then.v)) a = then = null;
     if (!then) { then = trainsNear(day - late, at.x, at.y, at.z, 12).find((t) => t.cars.some((c) => inside(c, t.v / 8))) ?? null; if (then) { const { cars } = then, far = cars.map((c) => Math.abs(toCar(c, at.x, at.z)[1])), car = far.indexOf(Math.min(...far)), [left, ahead] = toCar(cars[car], at.x, at.z); a = { line: then.line, k: then.k, car, left, ahead }; } }
-    this.a = a; if (!a || !then) return;
-    const old = then.cars[a.car], now = trainAt(a.line, a.k, day).cars[a.car], [l, m] = toCar(old, at.x, at.z);
-    if (then.v < 0.3) { const k = 1 - Math.exp(-6 * dt); a.left += (l - a.left) * k; a.ahead += (m - a.ahead) * k; if (at.speed > 0.1) { a.left = l; a.ahead = m; } }
+    this.a = a; if (!a || !then) { rodeOn(at, day, late); return; }
+    const old = then.cars[a.car], goes = trainAt(a.line, a.k, day), now = goes.cars[a.car], [l, m] = toCar(old, at.x, at.z);
+    // their place is learned while the train stands: once it goes, what a slow device tells may already be from further on
+    if (then.v < 0.3 && goes.v < 0.05) { const k = 1 - Math.exp(-6 * dt); a.left += (l - a.left) * k; a.ahead += (m - a.ahead) * k; if (at.speed > 0.1) { a.left = l; a.ahead = m; } }
     // at full speed what is heard jumps to and fro by a metre: who walks goes on as they walk, and is only drawn slowly to where they are said to be
     else { if (at.speed > 0.1) { const by = at.heading - old.yaw, k = dt / 2; a.left += Math.sin(by) * at.speed * dt + (l - a.left) * k; a.ahead += Math.cos(by) * at.speed * dt + (m - a.ahead) * k; } const w = CAR.inner - 0.3, long = CAR.long - 0.5; a.left = Math.max(-w, Math.min(w, a.left)); a.ahead = Math.max(-long, Math.min(long, a.ahead)); }
     const [x, z] = fromCar(now, a.left, a.ahead); Object.assign(at, { x, z, heading: at.heading + now.yaw - old.yaw });
