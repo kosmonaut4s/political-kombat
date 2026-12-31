@@ -1,4 +1,4 @@
-import { LIFE_GLSL, uLife } from './LifeField';
+import { LIFE_GLSL, uLife, uWake, WAKE_GLSL } from './LifeField';
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Vector4 } from 'three';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
@@ -76,7 +76,7 @@ struct PkWin {
   bool door;     // the entrance
 };`;
 const FRAG_HEAD = /* glsl */`
-${GLOW_GLSL}${TENT_GLSL}${LIFE_GLSL}
+${GLOW_GLSL}${TENT_GLSL}${LIFE_GLSL}${WAKE_GLSL}
 uniform sampler2D uGrain; uniform float uTime, uCalm; uniform vec3 uNeon[ ${NEON.length} ];
 varying vec4 vAt; varying vec3 vRay;
 flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec3 vForm; flat varying int vBits;
@@ -369,7 +369,7 @@ const FRAG = /* glsl */`
     ltWall( F, holes, base, pkGlow );
     cyWall( F, holes, base, pkGlow ); pkGlow = mix( had, pkGlow, power );
   }
-  pkGlow = clamp( pkGlow + base * street * 1.7, 0.0, 40.0 );
+  pkGlow = clamp( pkGlow + base * street * 1.7 + wakeWall( vAt.zw, y ), 0.0, 40.0 );
   diffuseColor.rgb = base * dull;
 }`;
 
@@ -397,7 +397,7 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
   const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
-    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
+    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uWake, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
     uForm: { value: FORM.flatMap((f) => [new Vector4(f[0], f[1], f[2], f[3]), new Vector4(f[4], f[5], f[6], f[7])]) },
   };
   material.customProgramCacheKey = () => 'pk-houses';

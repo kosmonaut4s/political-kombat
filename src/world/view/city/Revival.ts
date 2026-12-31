@@ -5,7 +5,8 @@ import { type Cat, CLOCK, DISTRICTS, FOUNTAIN, type SiteKind, SITES } from '../.
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
 import { box, egg, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
-import { life, LIFE_GLSL, uLife } from './LifeField';
+import { life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
+import { HEAD } from './PropsNear';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** What a corner is made of: painted or plain, with writing from the large picture, water, or metal that rusts until somebody looks after it. */
@@ -137,7 +138,7 @@ function things(): Thing[] {
   return out;
 }
 
-const DROPS = 260, SPARKS = 900;
+const DROPS = 260, SPARKS = 900, ENDS = 24, COMETS = 2400;
 /** What a district is given back: the World Clock, a fountain, flowers, cafés, a stage; and what lies there as long as nobody is in charge. */
 export class Revival implements Layer {
   private readonly d = new Disposer();
@@ -145,7 +146,7 @@ export class Revival implements Layer {
   private readonly at = this.all.map(() => new Vector4());
   private readonly k = new Float32Array(this.all.length).fill(-1);
   private readonly ground = new Map<string, Chunk>();
-  private readonly turn = { value: 0 }; private readonly tidy = { value: 0 }; private readonly pour = { value: 0 }; private readonly far = { value: 120 }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
+  private readonly turn = { value: 0 }; private readonly tidy = { value: 0 }; private readonly pour = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
   private near = false;
 
@@ -207,14 +208,28 @@ export class Revival implements Layer {
         vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( 170.0 / - mv.z, 2.0, 22.0 ) * ( 0.4 + 0.6 * high ) * step( aOwn.x, high * high + 0.1 );
         vC = ( aOwn.w < 0.6 ? vec3( 1.6, 0.85, 0.22 ) : aOwn.w < 0.85 ? vec3( 0.15, 1.1, 1.5 ) : vec3( 1.5, 0.2, 0.8 ) ) * sin( clamp( t, 0.0, 1.0 ) * 3.1416 );
       }` })));
-    this.parts = [solid, jets, sparks]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } jets.renderOrder = sparks.renderOrder = 12;
+    const comets = new Points(dots(COMETS, new Rng(13)), d.add(new ShaderMaterial({ ...light, uniforms: { uWake, uFrom: this.burst, uEnds: this.ends }, fragmentShader, vertexShader: /* glsl */`
+      attribute vec4 aOwn; uniform vec4 uWake, uFrom, uEnds[ ${ENDS} ]; varying vec3 vC;
+      void main() {
+        // light runs from the repaired place to every lamp around it, up its pole, and is there when the lamp wakes up
+        float n = floor( aOwn.x * ${ENDS}.0 ), turn = floor( aOwn.y * 3.0 ), tail = aOwn.z * aOwn.z; vec4 to = uEnds[ int( n ) ]; vec2 way = to.xz - uFrom.xz; float l = max( 0.1, length( way ) ), s = ( uWake.z - turn * 2.2 ) * ${PACE.toFixed(1)} - tail * 5.0, k = clamp( s / l, 0.0, 1.0 );
+        vec3 p = vec3( mix( uFrom.xz, to.xz, k ), 0.0 ).xzy; p.xz += vec2( - way.y, way.x ) / l * sin( k * 3.1416 ) * l * 0.16 * sin( n * 2.4 + turn ); p.y = mix( uFrom.y, to.y, k ) + 0.25 + clamp( s - l, 0.0, to.w ); p += ( fract( aOwn.yzw * 37.0 ) - 0.5 ) * 0.22 * tail;
+        bool there = uWake.w > 0.0 && to.w > 0.0 && s > 0.0 && s < l + to.w; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 );
+        gl_PointSize = clamp( mix( 190.0, 60.0, tail ) / - mv.z, 1.5, 26.0 ); vC = ( mod( n + turn, 3.0 ) < 1.0 ? vec3( 0.15, 1.0, 1.5 ) : vec3( 1.7, 0.85, 0.22 ) ) * ( 1.0 - tail ) * ( 1.0 - tail );
+      }` })));
+    this.parts = [solid, jets, sparks, comets]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } jets.renderOrder = sparks.renderOrder = comets.renderOrder = 12;
   }
   /** Light rises around the heart of a district and runs outwards with the change, or stays around one place that somebody has repaired. */
-  celebrate(id: string, at?: { x: number; z: number }): void { const p = at ?? DISTRICTS.find((e) => e.id === id)?.heart; if (p) { this.burst.value.set(p.x, this.high(p.x, p.z), p.z, 0); this.far.value = at ? 3.5 : 120; } }
+  celebrate(id: string, at?: { x: number; z: number }): void { const p = at ?? DISTRICTS.find((e) => e.id === id)?.heart; if (p) { this.burst.value.set(p.x, this.high(p.x, p.z), p.z, 0); this.far.value = at ? 3.5 : 120; if (at) this.lamps(at, uWake.value.w); } }
+  /** Up to where the light runs from there: the lamps within so many metres, the nearest first. */
+  private lamps(at: { x: number; z: number }, far: number): void {
+    const all = [...this.ground.values()].flatMap(({ cx, cz, city }) => { const l = city?.a.lamps ?? [], out: Vector4[] = []; for (let i = 0; i < l.length; i += 6) out.push(new Vector4(cx * CHUNK + l[i] / 100, l[i + 1] / 100, cz * CHUNK + l[i + 2] / 100, l[i + 4] ? HEAD.whip : HEAD.lantern)); return out; });
+    const away = (v: Vector4) => Math.hypot(v.x - at.x, v.z - at.z), near = all.filter((v) => away(v) < far).sort((a, b) => away(a) - away(b)); this.ends.value.forEach((v, i) => { if (near[i]) v.copy(near[i]); else v.set(0, 0, 0, 0); });
+  }
   private high(x: number, z: number): number { const c = this.ground.get(`${chunkOf(x)},${chunkOf(z)}`); if (!c) return 0; const i = Math.round(((z - c.cz * CHUNK) / CHUNK) * CELLS), j = Math.round(((x - c.cx * CHUNK) / CHUNK) * CELLS); return c.heights[i * (CELLS + 1) + j]; }
 
   add(c: Chunk) {
-    if (!this.all.some((t) => chunkOf(t.x) === c.cx && chunkOf(t.z) === c.cz)) return;
+    if (!DISTRICTS.some((e) => Math.hypot(e.x - Math.max(c.cx * CHUNK, Math.min(e.x, (c.cx + 1) * CHUNK)), e.z - Math.max(c.cz * CHUNK, Math.min(e.z, (c.cz + 1) * CHUNK))) < e.r)) return;
     this.ground.set(`${c.cx},${c.cz}`, c); this.all.forEach((t, i) => { if (chunkOf(t.x) === c.cx && chunkOf(t.z) === c.cz) this.at[i].set(t.x, this.high(t.x, t.z), t.z, 0); });
     this.k.fill(-1);
   }
@@ -222,7 +237,7 @@ export class Revival implements Layer {
   update({ dt, x, z }: Frame) {
     this.near = this.ground.size > 0 && Math.hypot(x - CLOCK.x, z - CLOCK.z) < 420; for (const p of this.parts) p.visible = this.near; if (!this.near) return;
     const calm = uStill.value ? 0.3 : 1; this.turn.value += dt * calm * life.at(CLOCK.x, CLOCK.z, 'klang') ** 0.5; this.tidy.value += (life.at(CLOCK.x, CLOCK.z, 'platz') - this.tidy.value) * Math.min(1, dt * 1.2);
-    const wet = life.at(FOUNTAIN.x, FOUNTAIN.z, 'platz') > 0.4 ? 1 : 0; this.pour.value += Math.max(-dt, Math.min(dt * 0.4, wet - this.pour.value)); this.burst.value.w += dt; this.parts[1].visible = this.pour.value > 0.01; this.parts[2].visible = this.burst.value.w < 9;
+    const wet = life.at(FOUNTAIN.x, FOUNTAIN.z, 'platz') > 0.4 ? 1 : 0; this.pour.value += Math.max(-dt, Math.min(dt * 0.4, wet - this.pour.value)); this.burst.value.w += dt; this.parts[1].visible = this.pour.value > 0.01; this.parts[2].visible = this.burst.value.w < 9; this.parts[3].visible = uWake.value.w > 0;
     this.all.forEach((t, i) => {
       const n = life.at(t.x, t.z, t.cat), want = n >= t.from && n < t.to ? 1 : 0, first = this.k[i] < 0;
       this.k[i] = first ? want : Math.max(0, Math.min(1, this.k[i] + Math.sign(want - this.k[i]) * dt * (want ? 0.8 : 1.6)));

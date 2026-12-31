@@ -2726,10 +2726,10 @@ const EN: Record<string, string> = {
   'Berlin lebt wieder': 'Berlin lives again',
   'Der Alexanderplatz ist dunkel, leer und kaputt, und alle Spieler bauen ihn zusammen wieder auf. Reparaturen, Geheimnisse, Aufträge, Arenasiege, Bewertungen und gute Ideen zählen.': 'Alexanderplatz is dark, empty and broken, and all players rebuild it together. Repairs, secrets, jobs, arena wins, ratings and good ideas count.',
   'Sieben Bereiche wachsen einzeln: Strom, Häuser, Bäume, Menschen, Verkehr, Plätze und Klang. Lampen gehen an, Blätter wachsen, Läden öffnen und Passanten kommen zurück.': 'Seven parts grow on their own: power, houses, trees, people, traffic, squares and sound. Lamps go on, leaves grow, shops open and passers-by return.',
-  'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Jede neue Stufe läuft als Welle aus Licht über den Platz, mit einem kurzen Film.': 'Four stages from “The Dead City” to “Berlin Lives”. Each new stage runs across the square as a wave of light, with a short film.',
+  'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Wo repariert wurde, laufen Lichter los, klettern die Häuser hinauf und wecken Laternen, Fenster und Läden. Dort bleibt es hell.': 'Four stages from “The Dead City” to “Berlin Lives”. Where something was repaired, lights set off, climb the houses and wake lamps, windows and shops. There it stays bright.',
   'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.': 'New on the square: World Clock, fountain, cafés, market, flower beds and a stage with a neon bear.',
   'Der Stand steht im Bürgeramt unter Stadtaufbau und auf der Karte. Goldene Schraubenschlüssel zeigen, was zu reparieren ist.': 'How far it is stands in the citizens’ office under City rebuilding and on the map. Golden spanners show what needs repair.',
-  'Admin: Alle Stufen als Vorschau und als Film ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.': 'Admin: see every stage as a preview and as a film, and sort ideas and ratings by district in the mailbox.',
+  'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.': 'Admin: preview one repair after the other, every stage or the whole change, and sort ideas and ratings by district in the mailbox.',
   'Weltzeituhr': 'World Clock',
   'Erste Reparatur': 'First repair',
   'Bühne mit Neonbär': 'Stage with a neon bear',
@@ -2743,4 +2743,5 @@ const EN: Record<string, string> = {
   'Beifahrer: Steht ein Mitspieler mit dem Auto, stell Dich daneben und drück E. Du steigst rechts ein, fährst mit, siehst Dich um und steigst mit E wieder aus. Geht in allen Autos außer dem Rennwagen, der hat nur einen Sitz.': 'Passengers: when another player has stopped with a car, stand beside it and press E. You get in on the right, ride along, look around and get out again with E. Works in every car but the racing car, which has only one seat.',
   'Beifahrer': 'Passengers',
   'Zu zweit testen: Einer hält mit einem Auto, der andere drückt daneben E. Sitzen beide richtig, und sehen beide dasselbe?': 'Try it in twos: one stops with a car, the other presses E beside it. Do both sit properly, and do both see the same?',
+  'Nächste Reparatur zeigen': 'Show the next repair',
 };

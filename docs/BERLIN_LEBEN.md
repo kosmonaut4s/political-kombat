@@ -14,7 +14,7 @@ Stand: 30.12.2026, Zweig `berlin-0.19-leben`. Erstes Stück: **Alexanderplatz**.
 | Menschen, Verkehr | `Crowd` rund um den Spieler, `Traffic` für alle gleich | Weniger oder mehr davon je nach Stand, langsam ein- und ausgeblendet |
 | Fortschritt | `once` (jeder Fund einmal), Aufträge, Missionen mit geprüftem Ort, Arenen | Zählen zusätzlich als Beitrag |
 | Rückmeldungen | Taste B: Emojis, bis zu 5 Ideen, Postfach des Admins | Bewertungen und umgesetzte Ideen zählen als Beitrag |
-| Speicher | SQLite auf dem Server, Buchungen in Transaktionen | Drei neue Tabellen in derselben Datei |
+| Speicher | SQLite auf dem Server, Buchungen in Transaktionen | Vier neue Tabellen in derselben Datei |
 
 ## 2. Entwurf
 
@@ -38,7 +38,7 @@ Stand: 30.12.2026, Zweig `berlin-0.19-leben`. Erstes Stück: **Alexanderplatz**.
 
 Je Spieler und Tag höchstens 24 Punkte. Dieselbe Sache kann nie zweimal zählen (Schlüssel in der Datenbank). Ein Bereich braucht 100 Punkte. Rückschritte gibt es nicht. Eine Reparatur zählt für ihren Bereich, alles andere für den Bereich mit den wenigsten Punkten.
 
-**Verwandlung:** Steigt ein Bereich, läuft eine Welle von der Weltzeituhr durch das Viertel. Lampen, Fenster, Blätter und Gras kommen dort nach und nach dazu. Bei einer neuen Stufe zeigt ein kurzer Film das Viertel.
+**Verwandlung:** Jede Reparatur weckt ihre Umgebung: 48 m beim ersten Mal, 8 m mehr bei jedem weiteren, höchstens 90 m. Das Licht läuft mit 3,5 m in der Sekunde los, jedes Ding braucht danach bis zu 9 Sekunden. Das passiert vor den Augen aller, die dort sind, ohne Film, und bleibt so. Alles andere, was zählt, hebt den Stand des ganzen Viertels als sanfte Welle von der Weltzeituhr aus.
 
 **Orte der Stille** (Gedenkorte, Kirchen) bleiben außen vor. Dort wird nichts dunkler, lauter oder bunter.
 
@@ -47,6 +47,7 @@ Je Spieler und Tag höchstens 24 Punkte. Dieselbe Sache kann nie zweimal zählen
 ```
 deed          wer hat was getan, mit Punkten und Zeit    jede Sache je Spieler nur einmal
 revival       (district, cat, points)                    der Stand jedes Bereichs
+revival_spot  (district, spot, n)                       wie oft eine Stelle repariert wurde
 revival_stage (district, stage, at)                      wann eine Stufe erreicht wurde
 ```
 

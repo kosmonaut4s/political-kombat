@@ -31,14 +31,18 @@ export class Revival {
     this.db.exec(`CREATE TABLE IF NOT EXISTS deed (profile TEXT NOT NULL REFERENCES profile(id) ON DELETE CASCADE, what TEXT NOT NULL, kind TEXT NOT NULL, district TEXT NOT NULL, cat TEXT NOT NULL, points INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (profile, what));
       CREATE INDEX IF NOT EXISTS deed_at ON deed(profile, at); CREATE INDEX IF NOT EXISTS deed_district ON deed(district);
       CREATE TABLE IF NOT EXISTS revival (district TEXT NOT NULL, cat TEXT NOT NULL, points INTEGER NOT NULL CHECK (points BETWEEN 0 AND ${FULL}), PRIMARY KEY (district, cat));
-      CREATE TABLE IF NOT EXISTS revival_stage (district TEXT NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (district, stage));`);
+      CREATE TABLE IF NOT EXISTS revival_spot (district TEXT NOT NULL, spot TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (district, spot));
+      CREATE TABLE IF NOT EXISTS revival_stage (district TEXT NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (district, stage));
+      INSERT OR IGNORE INTO revival_spot SELECT district, substr(what, 6, instr(substr(what, 6), ':') - 1) AS spot, count(*) FROM deed WHERE kind = 'spot' GROUP BY district, spot;`);
   }
   /** The district a place belongs to, or null. */
   static of(x, z) { return Object.keys(DISTRICTS).find((id) => Math.hypot(DISTRICTS[id].x - x, DISTRICTS[id].z - z) <= DISTRICTS[id].r) ?? null; }
   points(district) { const all = Object.fromEntries(this.db.prepare('SELECT cat, points FROM revival WHERE district = ?').all(district).map((r) => [r.cat, r.points])); return CATS.map((c) => all[c] ?? 0); }
   static stage(points) { const mean = points.reduce((a, b) => a + b, 0) / points.length; return STAGES.findLastIndex((least) => mean >= least); }
   /** What everybody may know. */
-  state() { return Object.keys(DISTRICTS).map((id) => { const points = this.points(id); return { id, points, stage: Revival.stage(points) }; }); }
+  state() { return Object.keys(DISTRICTS).map((id) => { const points = this.points(id); return { id, points, stage: Revival.stage(points), lit: this.lit(id) }; }); }
+  /** How often each place has been repaired, by whomever: around it the light stays on. */
+  lit(district) { return Object.fromEntries(this.db.prepare('SELECT spot, n FROM revival_spot WHERE district = ? ORDER BY spot').all(district).map((r) => [r.spot, r.n])); }
   /** With what one player has done, and who has done most. */
   view(profile, now) {
     const week = weekOf(now).id;
@@ -71,18 +75,18 @@ export class Revival {
     if (this.points(district)[CATS.indexOf(s[0])] >= FULL) throw new Refused(409, 'whole');
     const name = `${spot}:${weekOf(now).id}`;
     if (this.db.prepare('SELECT 1 FROM deed WHERE profile = ? AND what = ?').get(profile, `spot:${name}`)) throw new Refused(409, 'again');
-    const points = this.add(profile, 'spot', name, district, now, s[0]);
+    const points = this.#tx(() => { const n = this.add(profile, 'spot', name, district, now, s[0]); if (n) this.db.prepare('INSERT INTO revival_spot (district, spot, n) VALUES (?, ?, 1) ON CONFLICT (district, spot) DO UPDATE SET n = n + 1').run(district, spot); return n; });
     if (!points) throw new Refused(429, 'day');
     return { points, districts: this.view(profile, now) };
   }
   /** After something else was done, wherever somebody is. */
   here(profile, kind, name, at, now) { const district = at && Revival.of(at[0], at[1]); return district ? this.add(profile, kind, name, district, now) : 0; }
   egg(profile, id, now) { const e = Object.hasOwn(EGGS, id) ? EGGS[id] : null; return e ? this.here(profile, 'egg', id, [e[1], e[2]], now) : 0; }
-  /** The admin puts it right, up or down. */
+  /** The admin puts it right, up or down; back at nothing, no place has its light any more either. */
   put(district, points, now) {
     if (!Object.hasOwn(DISTRICTS, district ?? '')) throw new Refused(404, 'district');
     if (!Array.isArray(points) || points.length !== CATS.length || !points.every((n) => Number.isInteger(n) && n >= 0 && n <= FULL)) throw new Refused(400, 'points');
-    this.#tx(() => { CATS.forEach((c, i) => this.#set(district, c, points[i])); this.#mark(district, now); });
+    this.#tx(() => { CATS.forEach((c, i) => this.#set(district, c, points[i])); this.#mark(district, now); if (!points.some(Boolean)) this.db.prepare('DELETE FROM revival_spot WHERE district = ?').run(district); });
     this.onChange(); return { districts: this.state() };
   }
 }
