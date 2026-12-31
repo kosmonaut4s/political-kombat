@@ -75,9 +75,9 @@ it('has no two new places with the same name for the page', () => { const ids = 
 
 describe('the map over the living city', () => {
   const pen = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 50 }) : () => undefined), set: () => true }), page = () => ({ width: 0, height: 0, getContext: () => pen }) as unknown as HTMLCanvasElement;
-  function open(live = true) {
+  function open(live = true, names: ReturnType<typeof readNames> = []) {
     vi.stubGlobal('devicePixelRatio', 1); vi.stubGlobal('document', { createElement: page });
-    const m = new LargeMap(page(), { area, names: [], rough: { canvas: page(), x: 0, z: 0, zoom: 1, w: 10, h: 10 }, *paint() { yield; } } as unknown as Atlas, 100, 50, false, !live, 2); m.resize(1000, 600); let t = 0;
+    const m = new LargeMap(page(), { area, names, rough: { canvas: page(), x: 0, z: 0, zoom: 1, w: 10, h: 10 }, *paint() { yield; } } as unknown as Atlas, 100, 50, false, !live, 2); m.resize(1000, 600); let t = 0;
     return { m, run: (n = 60) => { for (let i = 0; i < n; i++) m.frame(t += 16); } };
   }
   afterEach(() => { vi.unstubAllGlobals(); });
@@ -88,6 +88,12 @@ describe('the map over the living city', () => {
     m.follow(120, 50, true); run(); expect([m.now.x, m.now.z]).toEqual([120, 50]);
     // a wheel closes in on what is under it, and for whoever walks on the middle
     m.zoom(2, 900, 300); run(); expect(m.now).toMatchObject({ x: 120, zoom: 4 }); m.follow(120, 50, false); m.zoom(0.5, 900, 300); run(); expect(m.now.x).toBeCloseTo(20, 0); m.home(); run(); expect(m.now.x).toBe(120);
+  });
+  it('goes on when its signs change while the names are being placed, and then looks for the names anew', () => {
+    const { m } = open(true, readNames(plan.streets, area)), inner = m as unknown as { paint(s: object): Iterator<void>; labels: { zoom: number } }, sheet = { canvas: page(), x: 100, z: 50, zoom: 2, w: 1000, h: 600, plan: false, dress: 1 };
+    const rest = (job: Iterator<void>) => { let n = 0; while (!job.next().done) n++; return n; }; m.dress([], true, () => []);
+    const job = inner.paint(sheet); job.next(); job.next(); m.dress([], true, () => []); expect(rest(job)).toBeGreaterThan(50); expect(inner.labels.zoom).toBe(0);
+    rest(inner.paint(sheet)); expect(inner.labels.zoom).toBe(2);
   });
   it('stays with a player at the edge of the city, but nobody moves the map out of it', () => {
     const { m, run } = open(); m.follow(area.x1 - 5, 50, true); run(); expect(m.now.x).toBe(area.x1 - 5); m.follow(area.x1 - 5, 50, false); m.drag(-9e5, 0); run(); expect(m.now.x).toBeLessThanOrEqual(area.x1);

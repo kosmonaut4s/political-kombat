@@ -159,14 +159,17 @@ export class LargeMap {
   private *paint(s: Leaf): Generator<void> {
     if (s.plan) yield* this.atlas.paint(s, this.ratio); else { s.canvas.width = Math.round(s.w * this.ratio); s.canvas.height = Math.round(s.h * this.ratio); }
     // whoever drags wants the next picture before this one is done, and that goes on with the same names
+    let { list } = this.labels;
     if (this.labels.zoom !== s.zoom) {
-      if (this.naming?.zoom !== s.zoom) this.naming = { zoom: s.zoom, steps: place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), this.others(s.zoom)) };
-      for (;;) { const r = this.naming.steps.next(); if (r.done) { this.labels = { zoom: s.zoom, list: r.value }; this.naming = null; break; } yield; }
+      const naming = this.naming?.zoom === s.zoom ? this.naming : this.naming = { zoom: s.zoom, steps: place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), this.others(s.zoom)) };
+      for (;;) { const r = naming.steps.next(); if (r.done) { list = r.value; break; } yield; }
+      // other signs may lie on it by now, and for them the names are looked for anew
+      if (this.naming === naming) { this.labels = { zoom: s.zoom, list }; this.naming = null; }
     }
     const c = s.canvas.getContext('2d')!, r = this.ratio, k = s.zoom * r, over = (f: (c: Pen, px: number) => void) => { if (!this.rails) return; c.setTransform(k, 0, 0, k, (s.w / 2 - s.x * s.zoom) * r, (s.h / 2 - s.z * s.zoom) * r); f(c, 1 / s.zoom); };
     over(lines);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    for (const { text, kind, size, at } of this.labels.list) {
+    for (const { text, kind, size, at } of list) {
       const points = [...text].flatMap((ch, i) => { const x = ((at[i * 3] - s.x) * s.zoom + s.w / 2) * r, y = ((at[i * 3 + 1] - s.z) * s.zoom + s.h / 2) * r, a = at[i * 3 + 2]; return x < -40 || y < -40 || x > s.canvas.width + 40 || y > s.canvas.height + 40 ? [] : [{ ch, x, y, u: Math.cos(a) * r, v: Math.sin(a) * r }]; });
       if (!points.length) continue;
       c.font = FONT[kind === 'street' ? 'street' : 'square'].replace('100px', `${size}px`); c.fillStyle = INK[kind];
