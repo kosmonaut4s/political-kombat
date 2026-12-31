@@ -24,7 +24,7 @@ export class MapInput {
   private pressed = heldButtons();
   private off = new AbortController();
   /** not there while the plan is still on its way; the map can be closed all the same */
-  map: LargeMap | null = null;
+  map: Pick<LargeMap, 'zoom' | 'drag' | 'pinch'> | null = null;
   /** the city itself is seen, and not its plan */
   live = false;
   /** the panel of the filter is open: a controller and the arrow keys are for that */

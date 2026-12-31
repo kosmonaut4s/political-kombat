@@ -1,6 +1,6 @@
 import { life } from './LifeField';
 import { Revival } from './Revival';
-import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type Mesh, type PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget } from 'three';
+import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, type PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
@@ -8,7 +8,7 @@ import type { QualityId, QualityProfile } from '@/game/rendering/quality';
 import { MEMORIAL } from '../../city/format';
 import { toStill } from '../../city/places';
 import type { CityData } from '../../city/source';
-import { type Chunk, keyOf } from '../../core/chunk';
+import { type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import type { Stage } from '../../people/crowd';
 import type { View } from '../../WorldSession';
 import { Air } from './Air';
@@ -40,6 +40,8 @@ import { Streets } from './Streets';
 /** Metres around the player in which everything is there; behind it only the plain blocks of the horizon. */
 const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 180, MEDIUM: 260, HIGH: 380, ULTRA: 520 };
 const HORIZON = 2600, SHADE = 34;
+/** Milliseconds of a picture that go into pieces of the city that have just come. */
+const BUILDS = 3;
 /** Where the moon stands above what it looks at, and the two directions across its light, which are those of its shadow map. */
 const MOON = new Vector3(-46, 78, 40), ACROSS = new Vector3().crossVectors(new Vector3(0, 1, 0), MOON).normalize(), UPWARD = new Vector3().crossVectors(MOON, ACROSS).normalize();
 // Beyond its map the moon throws no shadow, and the edge of the map, 34 m from the player, walked over the walls as a hard line with every step: now the shadows thin out over the last metres before it.
@@ -109,24 +111,42 @@ export class CityView implements View {
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
   /**
-   * Has the shaders of whatever has come made beside the pictures, one after the other. Otherwise the picture stops when something is seen for the first time, and from high above that is
-   * everything at once. The city is not drawn straight onto the screen, and other colours need other programs.
+   * Has the shaders of whatever has come made beside the pictures. Until they are there it is not drawn: otherwise the picture stops when something is seen for the first time, for up to two
+   * seconds, and from high above that is everything at once. The city is not drawn straight onto the screen, and other colours need other programs.
+   * `rush`: nobody sees the city yet, and all of them are made at the same time.
    */
-  private async warm(lens: PerspectiveCamera) {
-    const { gr: { gl }, gr, known, scene } = this, fresh: Mesh[] = [];
-    this.world.traverse((o) => { const { material } = o as Mesh; if (material && !known.has(material)) { known.add(material); fresh.push(o as Mesh); } });
+  private async warm(lens: PerspectiveCamera, rush = false) {
+    const { gr: { gl }, gr, known, seen, scene } = this, fresh: { o: Mesh; mask: number }[] = [];
+    this.world.traverse((o) => {
+      const { material } = o as Mesh; if (!material || seen.get(o) === material) return; seen.set(o, material); let isNew = false;
+      // the same look needs another program for many of the same kind, and for those with colours of their own
+      const kind = `${(o as InstancedMesh).isInstancedMesh ? 1 : 0}${(o as InstancedMesh).instanceColor ? 1 : 0}${'skeleton' in o ? 1 : 0}`;
+      for (const m of ([] as Material[]).concat(material)) { const kinds = known.get(m) ?? new Set(); if (!kinds.has(kind)) { known.set(m, kinds.add(kind)); isNew = true; } }
+      if (isNew) { fresh.push({ o: o as Mesh, mask: o.layers.mask }); o.layers.mask = 0; }
+    });
     if (!fresh.length) return;
-    this.warming = true; const target = new WebGLRenderTarget(1, 1);
-    for (const o of fresh) {
-      if (!scene.children.length) break;
-      const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = gr.prepare(o, lens, scene); gl.setRenderTarget(old); await ready; await new Promise((r) => setTimeout(r, 15));
-    }
-    target.dispose(); this.warming = false;
+    this.warming++; const target = new WebGLRenderTarget(1, 1), one = async ({ o, mask }: (typeof fresh)[number]) => {
+      // somebody may have put it on a layer meanwhile
+      if (scene.children.length) { const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = gr.prepare(o, lens, scene, rush); gl.setRenderTarget(old); await ready; } o.layers.mask |= mask;
+    };
+    try { if (rush) await Promise.all(fresh.map(one)); else for (const e of fresh) { await one(e); await new Promise((r) => setTimeout(r, 15)); } } finally { target.dispose(); this.warming--; }
   }
-  private readonly known = new WeakSet<object>(); private warming = false; private looked = 0;
+  private readonly known = new WeakMap<Material, Set<string>>(); private readonly seen = new WeakMap<object, Material | Material[]>(); /** how many are at it */ private warming = 0;
 
-  add(c: Chunk) { for (const l of this.layers) l.add?.(c, keyOf(c.cx, c.cz)); }
-  remove(key: string) { for (const l of this.layers) l.remove?.(key); }
+  /** what of the pieces that have come is not built yet: one kind of thing after the other, a little in every picture, so that nobody feels a piece come in */
+  private due: { l: Layer; c: Chunk; key: string }[] = []; private readonly eye = { x: NaN, z: NaN };
+  add(c: Chunk) {
+    const key = keyOf(c.cx, c.cz); for (const l of this.layers) if (l.add) this.due.push({ l, c, key });
+    // before the first picture, and where somebody stands, all of it is there at once
+    if (Number.isNaN(this.eye.x) || (chunkOf(this.eye.x) === c.cx && chunkOf(this.eye.z) === c.cz)) this.build(Infinity);
+  }
+  /** Goes on building for so many milliseconds. */
+  private build(ms: number) { const from = performance.now(); while (this.due.length) { const { l, c, key } = this.due.shift()!; l.add!(c, key); if (performance.now() - from > ms) return; } }
+  /** Nobody looks: everything that has come is built and has its shaders made, as fast as it goes. */
+  hurry(lens: PerspectiveCamera): Promise<void> { this.build(Infinity); return this.warm(lens, true); }
+  /** Nothing waits to be built or for its shaders. */
+  get whole(): boolean { return !this.due.length && !this.warming; }
+  remove(key: string) { const late = new Set(this.due.filter((e) => e.key === key).map((e) => e.l)); this.due = this.due.filter((e) => e.key !== key); for (const l of this.layers) if (!late.has(l)) l.remove?.(key); }
 
   together = false;
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams) {
@@ -144,8 +164,8 @@ export class CityView implements View {
     // the shadows follow by whole points of their map, across the light: with any other step every edge swims and patterns crawl over the ground while somebody walks
     const point = (2 * SHADE) / moon.shadow.mapSize.x, rest = (axis: Vector3) => { const v = x * axis.x + floor * axis.y + z * axis.z; return Math.round(v / point) * point - v; };
     moon.target.position.set(x, floor, z).addScaledVector(ACROSS, rest(ACROSS)).addScaledVector(UPWARD, rest(UPWARD)); moon.position.copy(moon.target.position).add(MOON);
-    life.update(dt); for (const l of this.layers) l.update?.(f);
-    if ((this.looked += dt) > 1 && !this.warming) { this.looked = 0; void this.warm(lens); }
+    this.eye.x = x; this.eye.z = z; this.build(BUILDS); life.update(dt); for (const l of this.layers) l.update?.(f);
+    void this.warm(lens);
     // from so high that all of Berlin is seen the ground is further away than the horizon is from below
     const end = Math.max(HORIZON, lens.position.y - floor + 300); if (lens.aspect !== gr.aspect || lens.far !== end) { lens.aspect = gr.aspect; lens.far = end; lens.updateProjectionMatrix(); }
     // everything is lowered so that the ground here is at 0: that is where the mirror lies

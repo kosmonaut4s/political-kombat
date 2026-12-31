@@ -1,5 +1,5 @@
 import type { Cat, Levels } from './city/life';
-import { type Color, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
+import { type Color, DefaultLoadingManager, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
@@ -90,6 +90,8 @@ export interface View extends Keeper {
   /** the plan of the whole city, which lies between the houses of the horizon when they are seen from above */
   spread?(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }): void;
   readonly fireworks?: { onBurst: ((metres: number, size: number) => void) | null };
+  /** Nothing of the pieces that have come waits to be built or for its shaders. And: nobody looks, so all of it is done at once. */
+  readonly whole?: boolean; hurry?(lens: PerspectiveCamera): Promise<void>;
   /** `floor` is the height of what the player is above; `post` turns the look of this picture into the one that is shown */
   draw(lens: PerspectiveCamera, x: number, y: number, z: number, floor: number, time: number, dt: number, post?: (own: PostParams) => PostParams): void;
   dispose(): void;
@@ -161,6 +163,10 @@ const BERTH = 13;
 /** Seconds without a look around, from which on the camera swings behind a vehicle that stands. */
 const SWINGS = 90;
 const FRAME = new Matrix4(), EYE = new Vector3();
+/** Milliseconds after which the world begins even if it is not all there yet, and in how many steps the camera looks once around before. */
+const PATIENCE = 60_000, TURN = 8;
+/** A model or a picture is on its way. */
+let fetching = false; DefaultLoadingManager.onStart = () => { fetching = true; }; DefaultLoadingManager.onLoad = () => { fetching = false; };
 export class WorldSession {
   readonly ground = new Ground();
   readonly camera = new WorldCamera();
@@ -262,6 +268,25 @@ export class WorldSession {
   start() {
     this.input = new WorldInput(this.o.area, this.o.controls?.keys, this.o.controls?.pad); this.input.onCommand = (c) => this.command(c); this.input.onTap = (at) => this.tap(at);
     this.picture(0, 0); this.last = performance.now(); this.raf = requestAnimationFrame(this.loop);
+  }
+  /**
+   * Has everything around the player fetched, built and drawn once in every direction, while something else lies over the world: whoever walks off afterwards waits for nothing more.
+   * `tell` hears what is done, from 0 to 1. A slow device begins after PATIENCE all the same, and one without a graphics chip at once: it would need minutes.
+   */
+  async settle(tell: (share: number) => void, gone: () => boolean): Promise<void> {
+    const { view, chunks, camera, mover: { x, z }, gr } = this; if (gr.software || !view.hurry) { tell(1); return; }
+    const until = performance.now() + PATIENCE, yaw = camera.yaw, stops = () => this.gone || gone() || performance.now() > until;
+    // a page in the background gets no pictures, but it goes on loading
+    let last = performance.now(); const next = () => new Promise<void>((yes) => { const t = setTimeout(yes, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(yes); }); }).then(() => { const now = performance.now(); this.clock += (now - last) / 1000; last = now; if (!stops()) chunks.update(x, z, this.clock * 1000); });
+    for (;;) { const { here, all } = chunks.near(x, z); tell((here / all) * 0.5); if (here >= all || stops()) break; await next(); }
+    // what comes only with its first picture brings more with it: done is it when no other shader has come for a whole turn, and nothing is on its way
+    for (let i = 0, calm = 0, had = -1; (calm < TURN || i < TURN * 2) && !stops(); i++) {
+      // a shader that takes for ever holds nobody up: what it belongs to is seen once it is there
+      await Promise.race([view.hurry(camera.lens), new Promise((yes) => setTimeout(yes, until - performance.now()))]); if (stops()) break;
+      camera.yaw = yaw + (i / TURN) * Math.PI * 2; this.picture(1 / 60, 0); const now = gr.gl.info.programs!.length; calm = now === had && view.whole && !fetching ? calm + 1 : 0; had = now;
+      tell(0.5 + 0.5 * Math.min(1, i / (TURN * 2), Math.max(0.8, calm / TURN))); await next();
+    }
+    camera.yaw = yaw; tell(1);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
   hold(on: boolean) {

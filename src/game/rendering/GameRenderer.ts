@@ -179,9 +179,9 @@ export class GameRenderer {
 
   /**
    * Compiles what a scene needs before its first picture, lit by the lights of `target`. Unlike the function of three.js it always comes back:
-   * when the graphics chip lets go of its memory in between, the programs it waits for are never ready.
+   * when the graphics chip lets go of its memory in between, the programs it waits for are never ready. `rush`: nobody sees a halt, so it takes no rests.
    */
-  prepare(scene: Object3D, camera: PerspectiveCamera, target?: Scene): Promise<void> {
+  prepare(scene: Object3D, camera: PerspectiveCamera, target?: Scene, rush = false): Promise<void> {
     const waiting = this.gl.compile(scene, camera, target), { properties } = this.gl;
     return new Promise((done) => {
       const look = () => {
@@ -190,7 +190,7 @@ export class GameRenderer {
         for (const m of waiting) {
           // hair and lashes, which one sees through and from both sides, have a program for each side
           const all = [...((properties.get(m) as { programs?: Map<string, { isReady(): boolean; getUniforms(): unknown }> }).programs?.values() ?? [])]; if (all.some((p) => !p.isReady())) continue;
-          const from = performance.now(); if (all.some((p) => { p.getUniforms(); return performance.now() - from > 4; })) { rest = 40; break; }
+          const from = performance.now(); if (all.some((p) => { p.getUniforms(); return !rush && performance.now() - from > 4; })) { rest = 40; break; }
           waiting.delete(m);
         }
         if (waiting.size && !this.gl.getContext().isContextLost()) setTimeout(look, rest); else done();

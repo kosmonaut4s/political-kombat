@@ -34,6 +34,8 @@
 .map[data-live] .map-shade { background: linear-gradient(180deg, rgb(7 5 15 / 0.62), transparent 7rem), linear-gradient(0deg, rgb(7 5 15 / 0.62), transparent 6rem); }
 .map-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.8rem; }
 
+/* everything that has a place on the map; while the map is dragged only this moves */
+.map-lies { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
 .map-places { position: absolute; inset: 0; pointer-events: none; }
 .map-place { position: absolute; top: -22px; left: -65px; width: 130px; display: grid; justify-items: center; gap: 1px; pointer-events: none; cursor: pointer; }
 .map-place i, .map-place span { pointer-events: auto; }
