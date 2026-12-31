@@ -3,8 +3,8 @@ import { beforeAll, expect, it } from 'vitest';
 import type { FighterFrame, FighterView } from '@/game/rendering/FighterView';
 import { ROSTER } from '@/game/characters/roster';
 import { Walker } from '@/world/actor/Walker';
-import { CABINS, frameOf, GLIDER_ROOM, guestOf, HATCHES, held, hold, HULL_ROOMS } from '@/world/play/cabin';
-import { ashore, beside, type Climb, climbOn, climbTime, doorAt, DOORS, during } from '@/world/play/climb';
+import { CABINS, frameOf, GLIDER_ROOM, guestOf, HATCHES, held, hold, HULL_ROOMS, TRAM_CAB, TRAM_DOOR } from '@/world/play/cabin';
+import { ashore, atDoor, beside, type Climb, climbOn, climbTime, doorAt, DOORS, during, gateAt, platform } from '@/world/play/climb';
 import { Bearing, DRIVES } from '@/world/play/drive';
 import { CARS, hasDoor, isCar, KERB_RIDES } from '@/world/play/seat';
 import { openFigure } from './figure';
@@ -66,4 +66,34 @@ it('nobody jumps onto a boat from too far away or too high up', () => {
   const boat = { x: 10, y: 30, z: 5, yaw: Math.PI / 2 }, near = ashore(boat, { x: 10, y: 31, z: 7.5 })!;
   expect(near.x).toBeCloseTo(-2.5); expect(near.z).toBeCloseTo(0); expect(near.y).toBeCloseTo(1.8);
   expect(ashore(boat, { x: 10, y: 31, z: 14 })).toBeNull(); expect(ashore(boat, { x: 10, y: 35, z: 7.5 })).toBeNull();
+});
+
+it('somebody steps up into a tram, goes through both doors and sits down in the cab, and the same way back', { timeout: 90_000 }, () => {
+  const tall = ROSTER.map((c) => ({ id: c.id, h: openFigure(c).height })).sort((a, b) => b.h - a.h), bad: string[] = [], frame = new Matrix4(), back = new Matrix4(), at = new Vector3(), { half, low, high, z, side, step, out: edge } = TRAM_DOOR, kind = 'tram';
+  for (const { id } of [tall[0], tall[tall.length - 1]]) for (const from of [new Vector3(2.2, 0, z), new Vector3(-2.4, 0.15, z + 0.4)]) for (const out of [false, true]) {
+    const env = envOf(id, id === 'merkel' ? 'merz' : 'merkel'), puppet = new Puppet(id); puppet.enter(env, 0);
+    const plain = new Double(puppet, env.def[0]), world = new Group(), walker = new Walker(Object.assign(plain, { addTo: (o: Object3D) => { o.add(puppet.group); }, update: (f: FighterFrame) => { Double.prototype.update.call(plain, f); } }) as unknown as FighterView).addTo(world);
+    const h = held(kind)!, b = new Bearing(kind), who = `${id} ${from.x} ${out ? 'out' : 'in'}`, o = { x: 100, y: 34, z: -50, yaw: 0.7, pitch: 0, bank: 0 }, was = new Map<string, Vector3>(), most = new Map<string, number>(), note = (what: string, v: number) => most.set(what, Math.max(most.get(what) ?? 0, v));
+    let climb: Climb | null = { k: out ? 1 : 0, out, from, yaw: -1.2 };
+    for (let n = 0; n < Math.ceil(climbTime(kind) * 60) + 8; n++) {
+      hold(h, kind, b); if (climb && climbOn(climb, kind, 1 / 60)) climb = null; if (out && !climb) break; during(h, climb); frameOf(o, frame); back.copy(frame).invert();
+      walker.update(1 / 60, n / 60, { ...o, floor: o.y, heading: o.yaw, speed: 0, rise: 0, grounded: true, lean: b, held: h, frame }, true, { clip: 'car', frame: 10 }, true); world.updateMatrixWorld(true);
+      for (const j of ['pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'] as const) {
+        at.copy(puppet.joint(j)).applyMatrix4(back); const w = was.get(j), x = Math.abs(at.x); if (w && n > 2) note(`${j} m/s over`, w.distanceTo(at) * 60 - (j.startsWith('hand') ? 13.5 : 11)); was.set(j, at.clone());
+        if (x > side - 0.12 && x < side + 0.12) { note(`${j} beside the side door`, Math.abs(at.z - z) - half); if (j === 'head') note('head at the lintel', at.y + 0.1 - high); if (j === 'pelvis') note('side door shut', 0.95 - h.door); }
+        if (Math.abs(at.z - TRAM_CAB.z) < 0.06) { note(`${j} beside the inner door`, x - TRAM_CAB.half); if (j === 'pelvis') note('inner door shut', 0.95 - gateAt(climb)); }
+        if (j === 'head' && x < side) note('head in the roof', at.y + 0.1 - HULL_ROOMS[0][3]);
+        if (j.startsWith('foot')) note(`${j} in the floor`, (x < side ? (at.z > TRAM_CAB.z + 0.1 ? TRAM_CAB.floor : low - 0.02) : x < edge - 0.1 ? step : from.y) - at.y);
+      }
+    }
+    for (const [what, v] of most) if (v > 0.03) bad.push(`${who} ${what} ${v.toFixed(2)}`);
+  }
+  expect(bad).toEqual([]);
+});
+
+it('a tram is entered on the side where somebody stands, and on the other one where there is no room', () => {
+  const tram = { x: 10, y: 30, z: 5, yaw: Math.PI / 2 }, flat = (x: number, z: number) => ({ x, y: 30.1, z });
+  const south = platform(tram, { x: 18, z: 9 }, flat)!, north = platform(tram, { x: 18, z: 1 }, flat)!; expect(south.z).toBeGreaterThan(6.9); expect(north.z).toBeLessThan(3.1); expect(south.x).toBeCloseTo(17.7);
+  expect(platform(tram, { x: 18, z: 9 }, (x, z) => (z > 5 ? null : flat(x, z)))!.z).toBeLessThan(3.1); expect(platform(tram, null, () => null)).toBeNull();
+  expect(atDoor(tram, { x: 10, y: 30, z: 7.2 })).toBeNull(); expect(atDoor(tram, { ...south, y: 32 })).toBeNull();
 });

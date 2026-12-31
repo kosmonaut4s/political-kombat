@@ -33,6 +33,13 @@ const two = async (browser: Browser, page: Page) => {
 };
 /** Pictures to look at: PICS is the folder. */
 const pic = async (page: Page, name: string, wait = 0) => { if (!process.env.PICS) return; await page.waitForTimeout(wait); await page.screenshot({ path: `${process.env.PICS}/${name}.png` }); };
+/** Writes down from now on whom this screen shows going through an open door: getting in or out. */
+const tracks = async (page: Page) => {
+  await page.evaluate(() => {
+    const all: string[] = ((window as unknown as { __ways: string[] }).__ways = []), look = () => { const c = [...((window as unknown as { __world: { extras: { transport?: unknown; all?: Map<number, { post: { held: { door: number; climb: { out: boolean } | null } | null } | null }> }[] } }).__world.extras.find((e) => e.transport)?.all?.values() ?? [])][0]?.post?.held, now = c?.climb && c.door > 0.5 ? (c.climb.out ? 'out' : 'in') : ''; if (now && all.at(-1) !== now) all.push(now); requestAnimationFrame(look); }; look();
+  });
+  return () => page.evaluate(() => (window as unknown as { __ways: string[] }).__ways);
+};
 /** Whoever watches looks at the one that somebody else drives. */
 const watch = async (page: Page) => { for (let i = 0; i < (process.env.PICS ? 12 : 1); i++) { await page.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.rides.lent; if (o) w.camera.yaw = Math.atan2(o.x - w.mover.x, o.z - w.mover.z); }); await page.waitForTimeout(80); } };
 
@@ -40,10 +47,7 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
   test.setTimeout(150_000 * SLOW); const { kit, other, errors } = await two(browser, page);
   try {
     await page.evaluate(() => (window as unknown as W).__world.jumpTo(374, -146.2, 0)); await other.evaluate(() => (window as unknown as W).__world.jumpTo(386, -152.5, 0));
-    await live(other); await other.evaluate(() => {
-      const all: string[] = ((window as unknown as { __ways: string[] }).__ways = []), look = () => { const c = [...((window as unknown as { __world: { extras: { transport?: unknown; all?: Map<number, { post: { held: { door: number; climb: { out: boolean } | null } | null } | null }> }[] } }).__world.extras.find((e) => e.transport)?.all?.values() ?? [])][0]?.post?.held, now = c?.climb && c.door > 0.5 ? (c.climb.out ? 'out' : 'in') : ''; if (now && all.at(-1) !== now) all.push(now); requestAnimationFrame(look); }; look();
-    });
-    const ways = () => other.evaluate(() => (window as unknown as { __ways: string[] }).__ways);
+    await live(other); const ways = await tracks(other);
     await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.hail()?.kind ?? ''), { timeout: 60_000 * SLOW, intervals: [100] }).toMatch(/^boat/);
     await pic(page, '1-ufer'); await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).inside, { timeout: 20_000 * SLOW }).toBe(true); await pic(page, '2-an-bord', 900);
     // the other one sees them go through the open door
@@ -69,7 +73,7 @@ test('Berlin: a boat is called to the bank, driven and left there, and somebody 
 });
 
 test('Berlin: a tram is boarded at its front, driven, and goes on by itself when its driver leaves the game', async ({ browser, page }) => {
-  test.setTimeout(150_000 * SLOW); const { kit, other, errors } = await two(browser, page);
+  test.setTimeout(240_000 * SLOW); const { kit, other, errors } = await two(browser, page);
   try {
     /** In front of the doors of the first tram, as it goes. */
     const board = () => page.evaluate(() => { const { __world: w } = window as unknown as W, o = w.view.rides.others(w.day, []).find((v) => v.n === 0) as Loose & { yaw: number } | undefined; if (!o) return ''; const s = Math.sin(o.yaw), c = Math.cos(o.yaw), x = o.x + s * 9 + c * 3, z = o.z + c * 9 - s * 3; Object.assign(w.mover, { x, y: w.ground.height(x, z) ?? 0, z, vx: 0, vy: 0, vz: 0, grounded: true }); return w.hail()?.kind ?? ''; });
@@ -79,8 +83,22 @@ test('Berlin: a tram is boarded at its front, driven, and goes on by itself when
     await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 60_000 * SLOW }).toBeGreaterThan(25); await pic(page, '7-bahn');
     // it has gone on since the other one came to it, and nobody is shown further away than 80 metres
     const { me } = await state(page); await other.evaluate(({ x, z }) => (window as unknown as W).__world.jumpTo(x + 14, z + 9, 0), me); await live(other);
-    await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]); await watch(other); await steered(page, true); await pic(other, '8-bahn-zuschauer');
+    // it goes on while the other one's city comes up: whoever has been left behind is brought beside it again
+    const beside = async () => { const { me } = await state(page), far = await other.evaluate(({ x, z }) => { const { __world: w } = window as unknown as W, d = Math.hypot(w.mover.x - x, w.mover.z - z); if (d > 60) w.jumpTo(x + 14, z + 9, 0); return Math.round(d); }, me); if (far > 60) console.log(`left behind by ${far} m`); return (await state(other)).lent.map((o) => o.n); };
+    await expect.poll(beside, { timeout: 20_000 * SLOW, intervals: [1000] }).toEqual([n]); await watch(other); await steered(page, true); await pic(other, '8-bahn-zuschauer');
     expect((await state(other)).all.filter((o) => o.n === n)).toHaveLength(1);
+    // it stops, the driver goes out through its doors and comes in again, and the other one sees both
+    const ways = await tracks(other); await page.keyboard.up('KeyW');
+    // on a slow machine it is late, and then the timetable drives: it is brought to a walking pace here. Whoever gets out of one that is slow stops it
+    await page.evaluate(() => { const { __world: w } = window as unknown as W & { __world: { wheel: { q: { speed: number } }; getOff(): void } }; w.wheel.q.speed = 1; Object.assign(w.mover, { vx: 0.7, vz: 0.7 }); w.getOff(); }); const stands = (await state(page)).me; await other.evaluate(({ x, z }) => (window as unknown as W).__world.jumpTo(x + 14, z + 9, 0), stands); 
+    // in again after a moment, before it has gone on to where there may be no room at its doors
+    expect(await page.evaluate(async (n) => {
+      const { __world: w } = window as unknown as W & { __world: { wheel: { comes: { walk?: object } | null } | null; board(o: object): boolean } }, end = performance.now() + 90_000; while (w.seated && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setTimeout(r, 700)); const o = w.view.rides.others(w.day, []).find((v) => v.n === n) as Loose & { yaw: number };
+      return { in: w.board({ kind: 'tram', car: n, x: o.x, y: w.ground.height(o.x, o.z), z: o.z, yaw: o.yaw, pitch: 0, bank: 0, solid: 1, brake: 0, turn: 0, burn: 0, flies: false, pace: 0 }), walks: !!w.wheel?.comes?.walk };
+    }, n)).toEqual({ in: true, walks: true });
+    await expect.poll(async () => (await state(page)).inside, { timeout: 30_000 * SLOW }).toBe(true); await expect.poll(ways, { timeout: 20_000 * SLOW }).toEqual(['out', 'in']);
+    await page.waitForFunction(() => !(window as unknown as { __world: { wheel: { climb?: object | null } } }).__world.wheel.climb, null, { timeout: 40_000 * SLOW }); await steered(page, true);
     expect(errors[0]).toEqual([]); await page.goto('about:blank');
     await expect.poll(async () => (await state(other)).away.find((h) => h.n === n)?.at?.length, { timeout: 20_000 * SLOW }).toBe(4);
     const a = (await state(other)).all.find((o) => o.n === n)!; await expect.poll(async () => { const b = (await state(other)).all.find((o) => o.n === n)!; return Math.hypot(b.x - a.x, b.z - a.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(5);

@@ -33,7 +33,7 @@ export async function serve() {
   };
   /** A page with the login of somebody, on this server. */
   const lead = async (page: Page, me: Member | null) => {
-    const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`); });
     const open = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     await page.route('http://localhost:8080/**', async (r) => { const q = r.request(), a = await r.fetch({ url: q.url().replace('localhost:8080', home) }); await r.fulfill({ response: a, headers: { ...a.headers(), ...open } }); });
     await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => {

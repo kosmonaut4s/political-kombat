@@ -20,7 +20,7 @@ import { floor, type Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
 import { frameOf, guestOf, type Held, held, hold, lay, postOf } from '../play/cabin';
-import { ashore, beside, type Climb, climbOn, during } from '../play/climb';
+import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from '../play/climb';
 import { LANDS, type River } from '../play/hull';
 import { Bearing, DRIVES } from '../play/drive';
 import { type Cab, hasDoor, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride } from '../play/seat';
@@ -143,7 +143,7 @@ export class Others implements Extra {
     const { x, y, z, heading: yaw, speed } = at; return { kind, x, y, z, yaw, speed, b, lies: { x, y: isCar(kind) ? y + DRIVES[kind].float + b.rise : y, z, yaw, pitch: b.pitch, bank: -b.roll }, out: this.quits(kind, at) };
   }
   /** They are getting out: they stand, and say that they are not on the ground. In the air that is no wonder, so what flies has to stand on something. */
-  private quits(ride: Ride, { x, y, z, grounded, speed }: At): boolean { return !grounded && speed < 0.05 && ride !== 'tram' && (!isSky(ride) || (ride === 'sky-car' && Math.abs(y - (floor(this.ground, x, y, z) ?? Infinity)) < 0.04)); }
+  private quits(ride: Ride, { x, y, z, grounded, speed }: At): boolean { return !grounded && speed < 0.05 && (!isSky(ride) || (ride === 'sky-car' && Math.abs(y - (floor(this.ground, x, y, z) ?? Infinity)) < 0.04)); }
   /** How far the door on the right of somebody's car is open: the player's own with 0. */
   gate(id = 0): number { if (this.host?.id === id) return this.host.door; id ||= this.you; for (const o of this.all.values()) if (o.by === id && o.post?.guest) return o.post.held?.door ?? 0; return 0; }
   /** What the car of somebody has to know about whoever sits beside them. */
@@ -273,7 +273,7 @@ export class Others implements Extra {
       // the same seat, the same hands on the wheel as for whoever drives it
       if (!seat) o.stood = { x: at.x, y: at.y, z: at.z, heading: at.heading, t: this.time };
       const out = !!seat && (guest ? !at.grounded : this.quits(seat, at)); if (out) at.grounded = true;
-      if (o.post?.kind !== seat || o.post.guest !== guest) o.post = seat && { kind: seat, guest, held: held(seat, guest), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat) { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), to = isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && ashore({ x: at.x, y: at.y, z: at.z, yaw: at.heading }, to); if (bank || !isBoat(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
+      if (o.post?.kind !== seat || o.post.guest !== guest) o.post = seat && { kind: seat, guest, held: held(seat, guest), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat) { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), tram = seat === 'tram', here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, to = tram ? this.stop(here, null) : isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && (tram ? atDoor : ashore)(here, to); if (bank || !isHull(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
       // a boat has its place from the water, a tram from its rails: it is put there first, and whoever drives it into it
       if (b && isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, b, at.heading, o.post?.held);
       const sits = ((b || host) && o.post?.held) || null, lies = host?.lies ?? (isHull(ride) ? o.lent?.lies : null) ?? { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && seat) hold(sits, seat, b);
@@ -293,10 +293,16 @@ export class Others implements Extra {
 
   /** where the banks are, as soon as somebody gets out of a boat */
   /** the water of the city, with the banks that somebody gets off a boat to */ river: River | null = null;
+  /** In front of the door of a tram, on the side of `near`. */
+  private stop(tram: { x: number; y: number; z: number; yaw: number }, near: { x: number; z: number } | null) { return platform(tram, near, (x, z) => { const y = this.ground.height(x, z); return y === null ? null : { x, y, z }; }); }
   /** How somebody gets in who has just stood beside it; null for whoever is seen driving already. */
   private climbs({ stood }: Other, ride: Ride, at: At, dt: number, guest = false): Climb | null {
-    if (!stood || this.time - stood.t - dt > 0.5 || at.speed > 1 || ride === 'tram' || (isSky(ride) && ride !== 'sky-car')) return null;
-    if (isBoat(ride)) { const from = ashore({ x: at.x, y: at.y, z: at.z, yaw: at.heading }, stood), yaw = stood.heading - at.heading; return from && { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) }; }
+    if (!stood || this.time - stood.t - dt > 0.5 || at.speed > 1 || (isSky(ride) && ride !== 'sky-car')) return null;
+    if (isHull(ride)) {
+      // the picture between the door and the seat, which are 8 metres apart in a tram, has moved them away from it already: only their side is known
+      const here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, tram = ride === 'tram', place = tram ? (Math.hypot(stood.x - at.x, stood.z - at.z) < 9 ? this.stop(here, stood) : null) : stood, from = place && (tram ? atDoor : ashore)(here, place), yaw = stood.heading - at.heading;
+      return from && { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+    }
     const s = Math.sin(at.heading), c = Math.cos(at.heading), dx = stood.x - at.x, dz = stood.z - at.z, [a, l] = beside(ride, guest), low = isCar(ride) ? -DRIVES[ride].float : 0, from = new Vector3(dx * c - dz * s, stood.y - at.y + low, dx * s + dz * c), yaw = stood.heading - at.heading;
     if (hasDoor(ride) ? Math.hypot(from.x - a, from.z - l) > 0.6 : Math.hypot(from.x, from.z) > 1.4) from.set(a, low, l); return { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
   }

@@ -1,6 +1,6 @@
 import { type BufferGeometry, BackSide, CanvasTexture, CustomBlending, FrontSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, Vector4 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { CABINS, frameOf, HATCHES, postOf, wheelTurn } from '../../play/cabin';
+import { CABINS, frameOf, HATCHES, postOf, TRAM_DOOR, wheelTurn } from '../../play/cabin';
 import { DOOR_GLSL, DOORS, OPENS, WING } from '../../play/climb';
 import { CARS, type Driven } from '../../play/seat';
 import { room } from './CabinShape';
@@ -19,7 +19,7 @@ float paneIn( vec4 t, vec3 p, vec4 a ) { return max( paneAt( t, p ), ( 1.0 - smo
 export const HULL_GLSL = /* glsl */`
 bool inside( float v, float a, float b ) { return v > a && v < b; }
 // the opening for the door behind the cabin of a boat; its two halves are in Helms
-bool hullHatch( int k, vec3 p ) { ${HATCHES.map(([half, low, high, z0, z1], i) => `if ( k == ${12 + i} ) return abs( p.x ) < ${half.toFixed(2)} && inside( p.y, ${low.toFixed(2)}, ${high.toFixed(2)} ) && inside( p.z, ${z0.toFixed(2)}, ${z1.toFixed(2)} );`).join(' ')} return false; }
+bool hullHatch( int k, vec3 p ) { if ( k == 10 ) return abs( p.x ) > 1.0 && inside( p.y, ${TRAM_DOOR.low.toFixed(2)}, ${TRAM_DOOR.high.toFixed(2)} ) && inside( p.z, ${(TRAM_DOOR.z - TRAM_DOOR.half).toFixed(2)}, ${(TRAM_DOOR.z + TRAM_DOOR.half).toFixed(2)} ); ${HATCHES.map(([half, low, high, z0, z1], i) => `if ( k == ${12 + i} ) return abs( p.x ) < ${half.toFixed(2)} && inside( p.y, ${low.toFixed(2)}, ${high.toFixed(2)} ) && inside( p.z, ${z0.toFixed(2)}, ${z1.toFixed(2)} );`).join(' ')} return false; }
 // the model of the tram has a plate through the middle of it, at the height of the windowsill
 bool hullPlate( int k, vec3 p ) { return k < 12 && p.y > 1.5 && p.y < 1.64 && abs( normalize( cross( dFdx( p ), dFdy( p ) ) ).y ) > 0.8; }
 bool hullPane( int k, vec3 p ) {
