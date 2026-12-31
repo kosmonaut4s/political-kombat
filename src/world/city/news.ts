@@ -17,6 +17,8 @@ export const NEWS: readonly News[] = [
       'Mit M steigt die Kamera hoch über die echte Stadt und fliegt mit M oder Esc zurück zu Dir. Du kannst dabei laufen, fahren und mit dem Mausrad zoomen. Die Karte mit Zielen öffnet jetzt P.',
       'Die Lieferroboter sind neu gebaut: weiße Panzerung, Gesicht mit zwei Lichtbalken, sechs gefederte Räder, Blinker, Rundumlicht und Fahne. Sie schauen Dich an, freuen sich, lehnen sich in Kurven und klettern Rad für Rad über Bordsteine.',
       'Die Siegessäule ist neu gebaut: polierter Granit, Bronzereliefs, ein Mosaik aus Glas und eine goldene Viktoria. Nachts spielt sie eine Lichtshow, die Du durch den halben Tiergarten siehst.',
+      'Gendarmenmarkt nach echtem Vorbild: Beide Dome mit ihren Kirchen und das Konzerthaus stehen neu da, mit Säulen, Giebeln, Statuen und Kuppeln. Die Treppen und Säulenhallen kannst Du betreten.',
+      'Lichtshow am Konzerthaus: Notenlinien, Equalizer, fallende Akten und Lichtringe wechseln sich ab. Die Kirchen daneben bleiben ruhig.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [
@@ -25,6 +27,8 @@ export const NEWS: readonly News[] = [
       { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Lauf dabei weiter und komm mit Esc zurück.' },
       { id: 'roboter', x: 8, z: 300, heading: 0.6, title: 'Neuer Roboter', text: 'Warte kurz, bis einer vorbeirollt. Stell Dich vor ihn, sprich mit E mit ihm und lass ihn zum Taxi werden.' },
       { id: 'lichtsaeule', x: -1952, z: 494, heading: -2.94, title: 'Siegessäule im Licht', text: 'Eine Runde der Lichtshow dauert 90 Sekunden. Am schönsten ist das Finale mit Strahlenkranz und Lichtflügeln.' },
+      { id: 'konzerthaus', x: 935, z: 625, heading: -1.7, title: 'Konzerthaus', text: 'Warte kurz: Alle 15 Sekunden wechselt das Lichtbild. Dann die Treppe hinauf zu den Säulen.' },
+      { id: 'domturm', x: 948, z: 560, heading: -2.2, title: 'Französischer Dom', text: 'Geh einmal herum. Oben auf der Kuppel steht die goldene Figur mit dem Palmzweig.' },
       { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
     ],
   },

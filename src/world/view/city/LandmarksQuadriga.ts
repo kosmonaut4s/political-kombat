@@ -4,7 +4,7 @@ import type { Ring, Shape } from './LandmarksShape';
 const m = new Matrix4(), t = new Matrix4();
 
 /** A horse that looks to +z, its hooves at 0 and its head 3.5 m up. `gait` says which front leg is in the air. */
-function horse(s: Shape, seg: number, gait: 0 | 1) {
+export function horse(s: Shape, seg: number, gait: 0 | 1) {
   s.body([[0, 2.02, -1.2, 0.2, 0.26], [0, 1.95, -1.02, 0.36, 0.45], [0, 1.9, -0.7, 0.43, 0.52], [0, 1.86, -0.25, 0.41, 0.46], [0, 1.88, 0.25, 0.43, 0.48], [0, 1.96, 0.66, 0.37, 0.54], [0, 2.2, 0.98, 0.25, 0.5], [0, 2.6, 1.17, 0.165, 0.36], [0, 3.02, 1.27, 0.125, 0.26], [0, 3.32, 1.38, 0.115, 0.18]], seg);
   s.body([[0, 3.48, 1.3, 0.09, 0.1], [0, 3.42, 1.5, 0.155, 0.17], [0, 3.2, 1.72, 0.145, 0.17], [0, 2.9, 1.92, 0.1, 0.12], [0, 2.66, 2.06, 0.085, 0.1], [0, 2.52, 2.12, 0.095, 0.1], [0, 2.46, 2.14, 0.04, 0.05]], seg);
   // mane and tail

@@ -1,7 +1,7 @@
 import { AdditiveBlending, type BufferGeometry, Group, type Material, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { glowField } from '@/game/arenas/kitCity';
-import { BOARDS, CHANCELLERY, COLUMN, FRENCH, GATE, GERMAN, SYNAGOGUE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
+import { BOARDS, CHANCELLERY, COLUMN, FRENCH, GATE, GERMAN, HALL, SCHILLER, SYNAGOGUE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
 import { victoryColumn } from './LandmarksColumn';
@@ -12,8 +12,10 @@ import { gate } from './LandmarksGate';
 import { landmarkLook, weather } from './LandmarksLook';
 import { chancellery, signalTower, synagogueDomes, warMemorial } from './LandmarksPlain';
 import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksReichstag';
-import { Shape } from './LandmarksShape';
 import { spill, spillLook } from './LandmarksSpill';
+import { frenchChurch, germanChurch } from './LandmarksChurches';
+import { hall, schiller } from './LandmarksHall';
+import { Shape } from './LandmarksShape';
 import { squareLook } from './LandmarksSquareLook';
 import { MAST, mast, tent, tentLook } from './LandmarksTent';
 import { crown, twin } from './LandmarksTwins';
@@ -38,6 +40,10 @@ export class Landmarks implements Layer {
   private readonly shown;
   /** the sandstone of Gendarmenmarkt */
   private readonly square;
+  private readonly concert;
+  private readonly queue: (() => void)[] = [];
+  /** A speck of the stone of Gendarmenmarkt and one of the Victory Column in the first pictures: their shaders are made while the city loads and not when one gets there. */
+  private readonly first; private seen = 0;
   private readonly festival: Festival;
   private readonly column;
   private readonly show: ColumnShow;
@@ -58,9 +64,8 @@ export class Landmarks implements Layer {
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
     const stone = weather(d); this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.column = columnLook(d, s, stone, this.show); root.add(this.festival.flying, this.show.flying);
-    // a dot that nobody sees, so that the chip knows the stones of the column before anybody comes near it
-    const dot = new Mesh(d.add(new Shape().quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]).done()), this.column); dot.frustumCulled = false; root.add(dot);
-    this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.square = squareLook(d, s, stone); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
+    this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.square = squareLook(d, s, stone); this.concert = squareLook(d, s, stone, true); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
+    const speck = d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), column = new Mesh(speck, this.column); this.first = new Mesh(speck, this.square); this.first.add(column); this.first.receiveShadow = column.receiveShadow = true; this.first.frustumCulled = column.frustumCulled = false; this.root.add(this.first);
     this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye, this.show)); this.horizon.frustumCulled = false; root.add(this.horizon);
     root.add(glowField(d, [
       ...[-12.3, -6.6, 0, 6.6, 12.3].map((a) => ({ at: at(GATE, a, 4.2, 0), color: '#ff9a3c', size: a ? 11 : 14, power: 0.2 })),
@@ -74,7 +79,7 @@ export class Landmarks implements Layer {
     let g = this.models.get(name); if (!g) this.models.set(name, g = make(this.fine));
     return g;
   }
-  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house, this.square, this.column]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
+  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house, this.square, this.concert, this.column]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
 
   quality(s: Shared) {
     const fine = s.q.id !== 'LOW';
@@ -88,6 +93,7 @@ export class Landmarks implements Layer {
 
   add(c: Chunk, key: string) {
     const group = new Group(), d = new Disposer(), put = (g: BufferGeometry, m: Material, p: Place, y = 0, shade = false) => { const o = new Mesh(d.add(g), m); o.position.set(p.x, y, p.z); o.rotation.y = p.turn; o.castShadow = o.receiveShadow = shade; group.add(o); return o; };
+    const soon = (make: () => void) => this.queue.push(() => { if (group.parent) make(); }); // the great houses are made one in every picture, or the game would stop for a moment
     if (within(c, GATE)) {
       put(this.model('gate', gate), this.shown.gate, GATE, 0, true);
       this.spilt = [put(spill(c), this.warm, { x: 0, z: 0, turn: 0 })];
@@ -99,9 +105,14 @@ export class Landmarks implements Layer {
     }
     if (within(c, WAR_MEMORIAL)) put(this.model('war memorial', warMemorial), this.look, WAR_MEMORIAL, 0, true);
     if (within(c, CHANCELLERY)) put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true);
-    if (within(c, COLUMN)) { put(this.model('victory column', victoryColumn), this.column, COLUMN, 0, true); this.show.uniforms.uNear.value = 1; }
+    if (within(c, COLUMN)) soon(() => { put(this.model('victory column', victoryColumn), this.column, COLUMN, 0, true); this.show.uniforms.uNear.value = 1; });
     if (within(c, SYNAGOGUE)) put(this.model('synagogue', synagogueDomes), this.look, SYNAGOGUE, 0, true);
-    for (const p of [FRENCH, GERMAN]) if (within(c, p)) { put(this.model('twin', twin), this.square, p, 0, true); put(this.model(p === FRENCH ? 'religion' : 'virtue', (fine) => crown(fine, p === FRENCH)), this.square, p); }
+    for (const p of [FRENCH, GERMAN]) if (within(c, p)) { soon(() => put(this.model('twin', twin), this.square, p, 0, true)); soon(() => put(this.model(p === FRENCH ? 'french' : 'german', p === FRENCH ? frenchChurch : germanChurch), this.square, p, 0, true)); soon(() => put(this.model(p === FRENCH ? 'religion' : 'virtue', (fine) => crown(fine, p === FRENCH)), this.square, p)); }
+    if (within(c, HALL)) {
+      soon(() => put(this.model('hall', hall), this.concert, HALL, 0, true)); soon(() => put(this.model('schiller', schiller), this.square, SCHILLER, 0, true));
+      const map = canvasTexture(d, 1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '700 46px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('K O N Z E R T H A U S   B E R L I N', w / 2, h / 2 + 2, w - 40); });
+      put(new PlaneGeometry(15, 0.94).rotateY(Math.PI / 2).translate(32.3, 18.15, -0.25), d.add(new MeshBasicMaterial({ map, color: '#ffc27a', transparent: true, depthWrite: false, blending: AdditiveBlending })), HALL);
+    }
     if (within(c, SIGNAL_TOWER)) put(this.model('signal tower', signalTower), this.look, SIGNAL_TOWER, 0, true);
     if (within(c, MAST)) { put(this.model('tent', tent), this.sails, MAST, 0); put(this.model('mast', mast), this.look, MAST); }
     for (const b of BOARDS) if (within(c, b)) {
@@ -116,7 +127,10 @@ export class Landmarks implements Layer {
     if (within(t.c, GATE)) this.spilt = [];
     if (within(t.c, COLUMN)) this.show.uniforms.uNear.value = 0;
   }
-  update(f: Frame) { this.eye.value.copy(f.lens.position); this.festival.update(f); this.show.update(f); }
+  update(f: Frame) {
+    if (this.first.parent && ++this.seen > 3) this.first.removeFromParent();
+    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.festival.update(f); this.show.update(f);
+  }
   /** The light on the ground lies in the mirror itself. */
   hidden() { return this.spilt; }
   dispose() {

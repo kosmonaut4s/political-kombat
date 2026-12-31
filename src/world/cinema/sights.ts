@@ -93,7 +93,7 @@ export const SIGHTS: Readonly<Record<string, { spot: Spot; scene: CityScene }>> 
   } },
   kanzleramt: { spot: { x: -560, y: 0.86, z: -138, yaw: Math.PI / 2, tilt: 0 }, scene: flying('Hier wird regiert. Wenn das gerade nicht geht, wird vertagt. Kaffee gibt es in beiden Fällen.', [5, 30, -58], 84, [24, 17]) },
   friedrichstrasse: { spot: { x: 647, y: -0.57, z: -48, yaw: 0, tilt: 0 }, scene: along('Der Bahnhof Friedrichstraße. Hier fuhr man früher in eine andere Welt. Heute reicht dafür die Umleitung.', [2, 12, -72], 84, -1) },
-  gendarmenmarkt: { spot: { x: 934, y: 0.426, z: 625, yaw: Math.PI / 2, tilt: 0 }, scene: around('Der Gendarmenmarkt. Links ein Dom, rechts ein Dom, dazwischen Musik. So harmonisch war noch keine Koalition.', [5, 30, -52], 62, -34, 30) },
+  gendarmenmarkt: { spot: { x: 934, y: 0.426, z: 628.5, yaw: Math.PI / 2, tilt: 0 }, scene: around('Der Gendarmenmarkt. Links ein Dom, rechts ein Dom, dazwischen Musik. So harmonisch war noch keine Koalition.', [8, 30, -52], 62, -34, 30) },
   museumsinsel: { spot: { x: 1374, y: 1.2, z: 79, yaw: 0, tilt: 0 }, scene: sharp('Die Museumsinsel. Sechstausend Jahre Geschichte, und die Schlange vor der Kasse war von Anfang an dabei.', [-4, 32, -98], 84, [12, 15, -80]) },
   fernsehturm: { spot: { x: 1985, y: 1.95, z: -60, yaw: 2.35 + Math.PI, tilt: 0 }, scene: downward('Der Fernsehturm. Er sendet seit 1969 in alle Richtungen, und bis heute hat niemand die Fernbedienung gefunden.', [0, 214, -140], 90, 40) },
   rathaus: { spot: { x: 1950, y: 2.05, z: 40, yaw: 0.75 + Math.PI, tilt: 0 }, scene: looming('Das Rote Rathaus. Hier wird Berlin verwaltet, und Berlin lässt sich das seit Jahren nicht anmerken.', [5, 74, -74], 84) },
