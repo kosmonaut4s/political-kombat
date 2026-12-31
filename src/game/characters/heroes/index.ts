@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import type { CharacterConfig } from '../types';
 import { baer } from './baer';
 import { cyborg } from './cyborg';
@@ -18,7 +19,7 @@ export type { Hero } from './types';
 export const HEROES: readonly Hero[] = [viktoria, elfe, baer, vampir, drache, cyborg, drehtuer, luftikus, sprechzettel, farbenspiel, linientreu];
 
 export const heroConfig = (h: Hero): CharacterConfig => ({
-  id: h.id, name: h.name, shortName: h.name, alias: h.name, tagline: h.tagline, style: h.style, description: h.description, accent: h.accent, accent2: h.accent2,
+  id: h.id, name: tr(h.name), shortName: tr(h.name), alias: tr(h.name), tagline: h.tagline, style: h.style, description: h.description, accent: h.accent, accent2: h.accent2,
   model: `assets/heroes/${h.id}.glb`, look: { own: true }, voice: h.voice,
   outfits: [{ id: 'eigen', name: 'Eigenes Gewand', jacket: h.accent, trousers: h.accent2, shirt: h.accent2, tie: null, shoes: h.accent2, native: true }],
   stats: h.stats, specials: h.specials, combos: [], /* come with the style, see styles.ts */ finishers: [h.finisher],

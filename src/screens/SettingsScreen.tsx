@@ -106,7 +106,7 @@ function Controls() {
       <p className="mb-3 text-[0.95rem] text-mute">{t('Feld anklicken und die neue Taste drücken. Gamepads werden erkannt, sobald ein Knopf gedrückt wurde.')}</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-[0.95rem]">
-          <thead><tr className="label text-left text-mute"><th className="font-semibold">{t('Aktion')}</th><th>{t('Tastatur 1')}</th><th>{t('Tastatur 2')}</th><th>Gamepad</th></tr></thead>
+          <thead><tr className="label text-left text-mute"><th className="font-semibold">{t('Aktion')}</th><th>{t('Tastatur 1')}</th><th>{t('Tastatur 2')}</th><th>{t('Gamepad')}</th></tr></thead>
           <tbody>{ACTIONS.map((a) => <tr key={a}><td className="pr-3 font-semibold">{t(ACTION_LABEL[a])}</td><td>{cell('key', 0, a, c.keys[0][a].map((k) => t(keyName(k))).join(' / ') || '–')}</td><td>{cell('key', 1, a, c.keys[1][a].map((k) => t(keyName(k))).join(' / ') || '–')}</td><td>{cell('pad', 0, a, c.pad[a].map((b) => t(padName(b))).join(' / ') || '–')}</td></tr>)}</tbody>
         </table>
       </div>

@@ -1,3 +1,4 @@
+import { longestWord, roomFor } from '@/app/letters';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { marked } from '@/app/menuNav';
@@ -28,7 +29,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
   const back = useCallback(() => void go(browse ? '/menue' : '/auswahl'), [go, browse]);
   const card = (id: ArenaChoice, name: string, i: number) => (
     <button
-      key={id} type="button" className="arena-card slide" data-sound="none" style={{ '--i': i } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
+      key={id} type="button" className="arena-card slide" data-sound="none" style={{ '--i': i, '--room': roomFor(longestWord(t(name)), '92cqw') } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
       onFocus={(e) => { if (marked(e.currentTarget)) look(id); }}
       onClick={(e) => { if (cur === id && (e.detail === 0 || e.detail > 1)) confirm(); else look(id); }}
     >

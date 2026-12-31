@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { HEROES } from '@/game/characters/heroes';
 import { ROSTER } from '@/game/characters/roster';
 import { EN, loadLanguage, metres, setLanguage, translate } from '@/i18n';
 import { LT } from '@/i18n.lt';
@@ -23,7 +24,7 @@ describe.each([['lt', LT], ['ru', RU]] as const)('everything in %s', (language, 
     expect(wrong(Object.keys(book), (k) => !(language === 'lt' ? /[а-яё]/i : /[а-яё][a-z]|[a-z][а-яё]/i).test(book[k].replace(/\{[^}]*\}/g, ' ')))).toEqual([]);
   });
   it('keeps the marks of the neon signs, and only has letters that a tube can be bent to', () => {
-    for (const mark of '^~*') expect(wrong(signs, (k) => book[k].split(mark).length === k.split(mark).length), mark).toEqual([]);
+    for (const mark of '^~*»') expect(wrong(signs, (k) => book[k].split(mark).length === k.split(mark).length), mark).toEqual([]);
     expect(wrong(signs, (k) => !/^[^a-zäöüß]+$/.test(k) || [...book[k].replace(/[\^~*»|€◆]/g, '')].every(canBend))).toEqual([]);
   });
 });
@@ -39,7 +40,7 @@ describe('languages that are fetched when they are chosen', () => {
     expect(translate('Gibt es nicht', 'lt')).toBe('Gibt es nicht');
   });
   it('write figures and distances as one does there', () => {
-    expect(wrong(ROSTER.flatMap((c) => [c.name, c.shortName, c.alias]), (n) => /^[^a-z]+$/i.test(RU[n] ?? n))).toEqual([]);
+    expect(wrong([...ROSTER.flatMap((c) => [c.name, c.shortName, c.alias]), ...HEROES.map((h) => h.name)], (n) => /^[^a-z]+$/i.test(RU[n] ?? n))).toEqual([]);
     expect(metres(1240, true)).toMatch(/^1[.,]2 km$/); setLanguage('ru'); expect([metres(47.6), metres(47.6, true), metres(1240, true)]).toEqual(['48 м', '50 м', '1,2 км']);
   });
 });

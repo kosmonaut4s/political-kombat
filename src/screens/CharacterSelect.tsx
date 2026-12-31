@@ -36,7 +36,7 @@ const HINTS: Hint[] = ['navigate', 'confirm', 'back', 'outfit', 'moves'];
 const nearest = (v: number) => LEVELS.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
 
 function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig; name: string; marks: { p1: boolean; p2: boolean }; active: boolean; onHover: () => void; onPick: () => void }) {
-  const wasActive = useRef(false);
+  const wasActive = useRef(false), t = useT();
   return (
     <button
       type="button" className="tile group" data-sound="none" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} data-autofocus={active ? '' : undefined} style={{ '--accent': c.accent, '--ems': ems(name, -0.02) } as React.CSSProperties}
@@ -47,7 +47,7 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
     >
       <img src={portraitUrl(c.id)} alt="" loading="eager" draggable={false} />
       <span className="title">{name}</span>
-      {c.boss && <b className="tile-boss label">Boss</b>}
+      {c.boss && <b className="tile-boss label">{t('Boss')}</b>}
       {marks.p1 && <b className="tile-tag tile-p1">P1</b>}
       {marks.p2 && <b className="tile-tag tile-p2">P2</b>}
     </button>

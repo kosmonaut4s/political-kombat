@@ -54,7 +54,7 @@ export function LoadingMap({ built, share, at, streets, calm, done, onGone }: {
     <div ref={box} className="loadmap" data-testid="loading-map" data-lands={lands || undefined}>
       <canvas ref={canvas} aria-hidden="true" />
       <div className="loadmap-veil" />
-      <div className="loadmap-head"><p className="label text-gold">{t('Offene Welt')}</p><h1 className="title metal">Berlin</h1></div>
+      <div className="loadmap-head"><p className="label text-gold">{t('Offene Welt')}</p><h1 className="title metal">{t('Berlin')}</h1></div>
       {board && <aside key={board.id} className="loadmap-card" aria-live="polite"><h2 className="label">{t(board.title)}</h2><p>{t(board.text)}</p></aside>}
       <div className="loadmap-zoom" data-apart><button type="button" className="icon-btn" aria-label={t('Vergrößern')} onClick={closer(1.7)}>+</button><button type="button" className="icon-btn" aria-label={t('Verkleinern')} onClick={closer(1 / 1.7)}>−</button></div>
       <div className="loadmap-foot">

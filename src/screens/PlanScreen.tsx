@@ -32,7 +32,7 @@ const Face = ({ id, className = 'size-14' }: { id: string; className?: string })
 /** A name that becomes smaller before it runs out of its box, and goes on two lines before it cannot be read any more; the box around it has to be a container. */
 const room = (name: string) => ({ '--room': roomFor(ems(name)), '--word': roomFor(longestWord(name)) }) as React.CSSProperties;
 
-const BossTag = () => <b className="mr-2 bg-signal px-1.5 text-white">Boss</b>;
+const BossTag = () => <b className="mr-2 bg-signal px-1.5 text-white">{useT()('Boss')}</b>;
 
 /** Poster of the next pairing, or of the player alone once the mode is over. */
 function Poster({ me, foe, arena, name, label, beside }: { me: string; foe: string | null; arena: ArenaId; name(id: string): string; label: string; beside: string }) {
