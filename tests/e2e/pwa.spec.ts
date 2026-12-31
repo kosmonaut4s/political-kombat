@@ -33,12 +33,12 @@ test('a language is fetched only by whoever chooses it, and then works without a
   await open(page);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await controlled(page);
-  const books = () => page.evaluate(async () => { const all: string[] = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (/i18n\.|latin-ext/.test(r.url)) all.push(r.url); return all; });
+  const books = () => page.evaluate(async () => { const all: string[] = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (/i18n\.|latin-ext|cyrillic/.test(r.url)) all.push(r.url); return all; });
   expect(await books()).toEqual([]);
   await page.evaluate(() => { location.hash = '#/einstellungen'; });
   await page.getByRole('button', { name: 'Русский', exact: true }).click();
   await expect(page.locator('h1')).toHaveText('Настройки');
-  await expect.poll(async () => (await books()).filter((u) => u.includes('i18n.ru')).length).toBe(1);
+  await expect.poll(async () => (await books()).filter((u) => /i18n\.ru|cyrillic/.test(u)).length).toBe(4);
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('h1')).toHaveText('Настройки');

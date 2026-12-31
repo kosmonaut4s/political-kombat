@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { IMPRINT, mailIn } from '@/app/imprint';
+import ofl from '@/assets/fonts/OFL.txt?url';
 import { Backdrop } from '@/components/ui/Backdrop';
 import { Screen } from '@/components/ui/Screen';
 import { useT } from '@/hooks/useT';
@@ -59,7 +60,8 @@ export function CreditsScreen() {
           <H>Berlin</H>
           <p>{t('Gebäude, Gelände, Straßen, Wasser, Bäume und Laternen der offenen Welt stammen aus amtlichen Daten des Geoportals Berlin (Datenlizenz Deutschland – Zero – Version 2.0) und wurden für das Spiel umgewandelt. Fassaden, Schilder und Licht sind erfunden.')}</p>
           <H>Software und Schrift</H>
-          <p>{t('three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby (SIL Open Font License 1.1).')}</p>
+          <p>{t('three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby, für Russisch Sofia Sans Condensed von The Sofia Sans Project Authors (beide SIL Open Font License 1.1).')}</p>
+          <p className="mt-2"><a className="underline underline-offset-4" href={ofl} target="_blank" rel="noreferrer">{t('Lizenztext der Schrift Sofia Sans')}</a></p>
           {import.meta.env.PROD && <p className="mt-2"><a className="underline underline-offset-4" href="licenses.md" target="_blank" rel="noreferrer">{t('Lizenztexte der verwendeten Software')}</a></p>}
         </div>
       </div>

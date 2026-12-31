@@ -12,6 +12,10 @@
 @font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-024F; }
 @font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 700; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-700-italic.woff2') format('woff2'); unicode-range: U+0100-024F; }
 @font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 800; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-800-italic.woff2') format('woff2'); unicode-range: U+0100-024F; }
+/* Barlow has no Cyrillic: Russian takes these letters from Sofia Sans Condensed, under the same name so that every sign and screen finds them */
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/sofia-sans-condensed-cyrillic-600-normal.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+2116; }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 700; font-display: swap; src: url('../assets/fonts/sofia-sans-condensed-cyrillic-700-italic.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+2116; }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 800; font-display: swap; src: url('../assets/fonts/sofia-sans-condensed-cyrillic-800-italic.woff2') format('woff2'); unicode-range: U+0400-045F, U+0490-0491, U+2116; }
 
 /* phones held sideways */
 @custom-variant low (@media (max-height: 480px) and (min-aspect-ratio: 11/10));

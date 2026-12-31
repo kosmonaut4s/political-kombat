@@ -1724,7 +1724,7 @@ export const RU: Record<string, string> = {
   'Lizenztext der Passanten': 'Текст лицензии прохожих',
   'Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.': 'Походка, падения, жесты, танцы и взмахи с предметами основаны на записях добровольцев из базы движений Carnegie Mellon University, перенесённых на скелет игры. Основные удары руками, ногами и броски нарисованы самостоятельно. Ни одно движение не взято у изображённого человека.',
   'Arenen, Requisiten, Effekte, Musik und fast alle Geräusche werden vom Programmcode dieses Projekts erzeugt. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.': 'Арены, реквизит, эффекты, музыку и почти все звуки создаёт программный код этого проекта. Звук удара после нажатия «Бой» и образец 3D-меню добавил владелец проекта. Логотип и значок приложения созданы с помощью ИИ. Картинки меню и портреты — снимки из самой игры.',
-  'three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby (SIL Open Font License 1.1).': 'three.js, React, React Router, Zustand, Tailwind CSS и Workbox (лицензия MIT), шрифт Barlow автора Jeremy Tribby (SIL Open Font License 1.1).',
+  'three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby, für Russisch Sofia Sans Condensed von The Sofia Sans Project Authors (beide SIL Open Font License 1.1).': 'three.js, React, React Router, Zustand, Tailwind CSS и Workbox (лицензия MIT), шрифт Barlow автора Jeremy Tribby, для русского языка Sofia Sans Condensed авторов The Sofia Sans Project Authors (оба SIL Open Font License 1.1).',
   'NICHT STÜRZEN  ·  NICHT NACHFRAGEN': 'НЕ СПОТЫКАТЬСЯ  ·  НЕ ПЕРЕСПРАШИВАТЬ',
   'DIE WÜRDE': 'ДОСТОИНСТВО',
   'DES MENSCHEN': 'ЧЕЛОВЕКА',
@@ -3951,4 +3951,5 @@ export const RU: Record<string, string> = {
   'U Spittelmarkt': 'U Шпиттельмаркт',
   'U Märkisches Museum': 'U Меркишес-Музеум',
   'U Klosterstraße': 'U Клостерштрассе',
+  'Lizenztext der Schrift Sofia Sans': 'Текст лицензии шрифта Sofia Sans',
 };

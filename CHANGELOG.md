@@ -4,6 +4,7 @@
 
 * **Litauisch und Russisch:** Zwei neue Sprachen in den Einstellungen, Litauisch in der Sprache junger Gamer, Russisch locker und per Du. Übersetzt ist alles, was das Spiel sagt oder zeigt, auch Leuchtschilder, Plakate, Hologramme und Anzeigen in der Stadt. Gedenkorte, Kirchen, Datenschutz und Fehlermeldungen sind in beiden Sprachen sachlich. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch. Deutsch bleibt die Voreinstellung
 * **Nur geladen, wenn gewählt:** Jedes Wörterbuch kommt erst, wenn jemand die Sprache einstellt. Fehlt ein Text, erscheint Englisch, sonst Deutsch
+* **Kyrillische Schrift:** Barlow kennt keine russischen Buchstaben. Menüs, HUD, Karte und Schilder holen sie aus Sofia Sans Condensed (OFL 1.1, 28 KB), nur wenn Russisch gewählt ist
 * **Mehrzahl, Zahlen und Meter:** „1 kreditas, 2 kreditai, 10 kreditų“: Die Form richtet sich nach der Zahl, Datum und Meter nach der Sprache
 * **Der Ansager** spricht in den neuen Sprachen nur, wenn das Gerät eine passende Stimme hat, sonst schweigt er
 * Ein Test verlangt ab jetzt für jeden neuen Text alle vier Sprachen, dieselben Platzhalter und auf Schildern nur Zeichen, die es dort gibt

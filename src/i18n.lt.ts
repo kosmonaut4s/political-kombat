@@ -1724,7 +1724,7 @@ export const LT: Record<string, string> = {
   'Lizenztext der Passanten': 'Praeivių licencijos tekstas',
   'Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.': 'Eisena, kritimai, gestai, šokiai ir mostai su daiktais paremti savanorių įrašais iš Carnegie Mellon University judesių duomenų bazės, perkeltais ant žaidimo skeleto. Pagrindiniai smūgiai, spyriai ir metimai nupiešti pačių. Nė vienas judesys nepaimtas iš vaizduojamo asmens.',
   'Arenen, Requisiten, Effekte, Musik und fast alle Geräusche werden vom Programmcode dieses Projekts erzeugt. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.': 'Arenas, daiktus, efektus, muziką ir beveik visus garsus sukuria šio projekto programos kodas. Smūgio garsą paspaudus „Fight“ ir 3D meniu juostos šabloną pridėjo projekto savininkas. Logotipas ir programėlės ikona sukurti su DI. Meniu vaizdai ir portretai yra vaizdai iš paties žaidimo.',
-  'three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby (SIL Open Font License 1.1).': 'three.js, React, React Router, Zustand, Tailwind CSS ir Workbox (MIT licencija), šriftas „Barlow“, autorius Jeremy Tribby (SIL Open Font License 1.1).',
+  'three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby, für Russisch Sofia Sans Condensed von The Sofia Sans Project Authors (beide SIL Open Font License 1.1).': 'three.js, React, React Router, Zustand, Tailwind CSS ir Workbox (MIT licencija), šriftas „Barlow“, autorius Jeremy Tribby, rusų kalbai „Sofia Sans Condensed“, autoriai The Sofia Sans Project Authors (abu SIL Open Font License 1.1).',
   'NICHT STÜRZEN  ·  NICHT NACHFRAGEN': 'NEUŽKLIŪTI  ·  NEKLAUSINĖTI',
   'DIE WÜRDE': 'ŽMOGAUS',
   'DES MENSCHEN': 'ORUMAS',
@@ -3909,4 +3909,5 @@ export const LT: Record<string, string> = {
   'U Friedrichstraße': 'U Frydricho gatvė',
   'U Hallesches Tor': 'U Halės vartai',
   'U Potsdamer Platz': 'U Potsdamo aikštė',
+  'Lizenztext der Schrift Sofia Sans': 'Šrifto „Sofia Sans“ licencijos tekstas',
 };
