@@ -1,6 +1,7 @@
 import { type BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type ShaderMaterial, type Texture, TorusGeometry, Vector4 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { frameOf, HATCHES, type Held, HULL_ROOMS, type Post, wheelTurn } from '../../play/cabin';
+import { frameOf, HATCHES, type Held, HULL_ROOMS, type Post, TRAM_CAB, TRAM_DOOR, wheelTurn } from '../../play/cabin';
+import { gateAt } from '../../play/climb';
 import type { Lies } from '../../play/seat';
 import { Board, skinLook } from './Cabins';
 import { box, cushion, type Hue, put, rest, TRIM, whole } from './CabinShape';
@@ -15,10 +16,10 @@ const lamps = (roof: number, from: number, to: number, x: number) => [-1, 1].map
 const switches = (n: number, x: number, y: number, z: number, step: number) => Array.from({ length: n }, (_, i) => put(box(0.022, 0.014, 0.022, 0.004), i % 5 === 1 ? RED : i % 3 === 0 ? GREEN : METAL, [x + i * step, y, z]));
 
 /** Two seats side by side on each side of the aisle, all along the tram, with rails to hold on to. `from` and `to` along it; they look ahead. */
-function saloon(floor: number, roof: number, half: number, from: number, to: number): BufferGeometry[] {
+function saloon(floor: number, roof: number, half: number, from: number, to: number, /** no seats and poles from here on, where the doors are */ free = to): BufferGeometry[] {
   const parts = [put(box(half * 2, 0.05, to - from, 0.01), [0.075, 0.078, 0.09], [0, floor - 0.02, (from + to) / 2]), ...lamps(roof, from + 0.2, to - 0.2, 0.42)];
-  for (let z = from + 0.55; z < to - 0.5; z += 0.92) for (const x of [-0.98, -0.5, 0.5, 0.98]) for (const [i, g] of [...cushion(CLOTH), ...rest(CLOTH, 0.5).slice(0, 4)].entries()) { if (i > 3) g.rotateX(-0.12); g.scale(0.9, 1, 0.9); parts.push(g.translate(x * 0.96, floor + 0.55, z)); }
-  for (const s of [-1, 1]) { parts.push(put(rod(0.016, to - from - 0.4), RAIL, [s * 0.3, roof - 0.32, (from + to) / 2], [90, 0, 0])); for (let z = from + 0.4; z < to; z += 1.84) parts.push(put(rod(0.016, roof - floor), RAIL, [s * 0.26, (roof + floor) / 2, z])); }
+  for (let z = from + 0.55; z < Math.min(free, to - 0.5); z += 0.92) for (const x of [-0.98, -0.5, 0.5, 0.98]) for (const [i, g] of [...cushion(CLOTH), ...rest(CLOTH, 0.5).slice(0, 4)].entries()) { if (i > 3) g.rotateX(-0.12); g.scale(0.9, 1, 0.9); parts.push(g.translate(x * 0.96, floor + 0.55, z)); }
+  for (const s of [-1, 1]) { parts.push(put(rod(0.016, to - from - 0.4), RAIL, [s * 0.3, roof - 0.32, (from + to) / 2], [90, 0, 0])); for (let z = from + 0.4; z < free; z += 1.84) parts.push(put(rod(0.016, roof - floor), RAIL, [s * 0.26, (roof + floor) / 2, z])); }
   return parts;
 }
 /** What is behind the windows of each kind, in its own space. `post`: where the driver sits; there is none in the rear car of the tram. */
@@ -26,9 +27,11 @@ function furnish(kind: number, post: Post): { still: BufferGeometry; screen: rea
   const [front, back, floor, roof, half] = HULL_ROOMS[kind - RIDE.front], [x, y, z] = post.hip, [, wy, wz] = post.wheel;
   if (kind === RIDE.rear) return { still: whole(saloon(floor, roof, half, back + 0.3, front)), screen: null };
   if (kind === RIDE.front) {
-    const wall = z - 0.62, desk = wy - 0.12, parts = saloon(floor, roof, half, back, wall - 0.05);
+    const wall = z - 0.62, desk = wy - 0.12, parts = saloon(floor, roof, half, back, wall - 0.05, TRAM_DOOR.z - TRAM_DOOR.half - 0.3);
     // the wall behind the cab, with a door that has a window
-    for (const s of [-1, 1]) parts.push(put(box(half - 0.4, roof - floor, 0.05, 0.01), SOFT, [s * (half + 0.4) / 2, (roof + floor) / 2, wall])); parts.push(put(box(0.8, 1, 0.045, 0.01), SOFT, [0, floor + 0.5, wall]), put(box(0.8, 0.24, 0.045, 0.01), SOFT, [0, roof - 0.12, wall]), put(box(0.03, 0.12, 0.05, 0.01), METAL, [-0.33, floor + 0.92, wall + 0.03]));
+    for (const s of [-1, 1]) parts.push(put(box(half - 0.4, roof - floor, 0.05, 0.01), SOFT, [s * (half + 0.4) / 2, (roof + floor) / 2, wall])); parts.push(put(box(0.8, 0.08, 0.05, 0.01), SOFT, [0, roof - 0.04, wall]));
+    // the frames of the doors at both sides
+    { const { half: w, low, high, z: m, side } = TRAM_DOOR; for (const s of [-1, 1]) { for (const e of [-1, 1]) parts.push(put(box(0.07, high - low, 0.05, 0.01), TRIM, [s * side, (high + low) / 2, m + e * (w + 0.015)])); parts.push(put(box(0.07, 0.05, w * 2 + 0.08, 0.01), TRIM, [s * side, high + 0.015, m]), put(box(0.09, 0.03, w * 2 + 0.08, 0.008), METAL, [s * side, low - 0.01, m]), put(box(0.012, 0.012, w * 2, 0.004), LINE, [s * (side + 0.03), high - 0.02, m])); } }
     // the floor of the cab is a step higher, so that the driver sees over the windowsill
     parts.push(put(box(half * 2, 0.14, front - wall, 0.02), TRIM, [0, floor + 0.05, (front + wall) / 2]), ...lamps(roof, wall + 0.2, front - 0.35, 0.6));
     // the desk goes around the driver: in front of them and at both sides
@@ -63,6 +66,9 @@ const leafShape = ([half, low, high]: (typeof HATCHES)[number], hue: Hue) => { c
 const leverShape = () => whole([put(rod(0.011, 0.12), METAL, [0, -0.055, 0]), put(box(0.07, 0.034, 0.04, 0.014), TRIM, [0, 0, 0]), put(box(0.02, 0.006, 0.02, 0.002), LINE, [0, 0.018, 0])]);
 
 interface Helm { root: Group; kind: number; hands: Mesh[]; leaves: Mesh[]; skins: Mesh[]; board: Board | null; used: boolean }
+/** The door behind the driver of the tram: it slides aside, and has a window. The step below a side door lies flat under it until it comes out. */
+const gateShape = () => { const w = TRAM_CAB.half * 2, h = HULL_ROOMS[0][3] - 0.08 - HULL_ROOMS[0][2]; return whole([put(box(w, 0.95, 0.03, 0.01), SOFT, [0, 0.475, 0]), put(box(w, 0.14, 0.03, 0.01), SOFT, [0, h - 0.07, 0]), ...[-1, 1].map((s) => put(box(0.06, h - 0.9, 0.03, 0.008), SOFT, [s * (w / 2 - 0.03), (h + 0.9) / 2, 0])), ...[-1, 1].map((s) => put(box(0.02, 0.18, 0.03, 0.006), METAL, [w / 2 - 0.09, 0.86, s * 0.025]))]); };
+const stepShape = () => { const w = TRAM_DOOR.out - TRAM_DOOR.side + 0.02; return whole([put(box(w, 0.04, TRAM_DOOR.half * 2, 0.012), METAL, [0, -0.02, 0]), ...[-1, 1].map((s) => put(box(0.012, 0.012, TRAM_DOOR.half * 2 - 0.08, 0.004), LINE, [s * (w / 2 - 0.02), 0.002, 0]))]); };
 /** The insides of the boats and trams that somebody drives nearby, see Cabins for those of the cars. */
 export class Helms {
   readonly root = new Group();
@@ -81,7 +87,14 @@ export class Helms {
     const skins = [false, true].map((glass) => { const m = d.add(skinLook(s, this.body!, glass, true)), { uniforms: u } = m; u.uRoom.value = new Vector4(front, back, floor, roof); u.uKind.value = kind; const mesh = new Mesh(shape, m); if (glass) mesh.renderOrder = 3; return mesh; });
     let grip = parts.get(kind); if (!grip && kind !== RIDE.rear) { grip = d.add(tram ? leverShape() : wheelShape(post.r)); parts.set(kind, grip); }
     const hands = grip ? Array.from({ length: tram ? 2 : 1 }, () => new Mesh(grip, stuff)) : [], board = room.screen ? d.add(new Board()) : null, hatch = HATCHES[kind - RIDE.taxi]; let leaf = this.doors.get(kind); if (!leaf && hatch) { leaf = d.add(leafShape(hatch, kind === RIDE.police ? SOFT : WOOD)); this.doors.set(kind, leaf); }
-    const leaves = leaf ? [0, Math.PI].map((a) => { const m = new Mesh(leaf, stuff); m.position.set(0, hatch[1], hatch[4] + 0.03); m.rotation.y = a; return m; }) : []; root.add(new Mesh(room.still, stuff), ...skins, ...hands, ...leaves);
+    const leaves = leaf ? [0, Math.PI].map((a) => { const m = new Mesh(leaf, stuff); m.position.set(0, hatch[1], hatch[4] + 0.03); m.rotation.y = a; return m; }) : [];
+    if (kind === RIDE.front) {
+      const { half, low, high, z, side, step } = TRAM_DOOR, own = (key: number, shape: () => BufferGeometry) => { let g = this.doors.get(key); if (!g) { g = d.add(shape()); this.doors.set(key, g); } return new Mesh(g, stuff); };
+      // two leaves on each side, the door behind the driver, a step on each side
+      for (const s of [-1, 1]) for (const a of [1, -1]) { const m = own(RIDE.front, () => leafShape([half, low, high, 0, 0], SOFT)); m.position.set(s * (side - 0.03), low, z); m.rotation.y = (a * Math.PI) / 2; leaves.push(m); }
+      const gate = own(-1, gateShape); gate.position.set(0, floor, TRAM_CAB.z + 0.05); leaves.push(gate); for (const s of [-1, 1]) { const m = own(-2, stepShape); m.position.set(s * side, step, z); leaves.push(m); }
+    }
+    root.add(new Mesh(room.still, stuff), ...skins, ...hands, ...leaves);
     if (board && room.screen) { const [x, y, z, w, h, tilt] = room.screen, dial = new Mesh(this.plane, d.add(new MeshBasicMaterial({ map: board.picture, toneMapped: false }))); dial.position.set(x, y, z); dial.scale.set(w, h, 1); dial.rotation.set((-tilt * Math.PI) / 180, Math.PI, 0, 'YXZ'); root.add(dial); }
     root.matrixAutoUpdate = false; this.root.add(root); const made: Helm = { root, kind, hands, leaves, skins, board, used: false }; this.all.push(made); return made;
   }
@@ -92,7 +105,10 @@ export class Helms {
     const { post } = held, h = this.made(kind, shape, post); h.used = true; frameOf(at, h.root.matrix); h.root.matrixWorldNeedsUpdate = true;
     for (const m of h.skins) (m.material as ShaderMaterial).uniforms.uNeon.value.set(one[12], one[13], one[14]);
     if (kind === RIDE.front) { h.hands[0].position.copy(held.hands.l); h.hands[1].position.copy(held.hands.r); } else if (h.hands[0]) { h.hands[0].position.set(post.wheel[0], post.wheel[1], post.wheel[2] - held.sat.pull); wheelTurn(post, held.wheel, h.hands[0].quaternion); }
-    for (const [i, m] of h.leaves.entries()) m.position.x = (i ? -1 : 1) * held.door * (HATCHES[kind - RIDE.taxi][0] - 0.02);
+    if (kind === RIDE.front) {
+      const { half, z, side, out } = TRAM_DOOR, way = held.climb && (held.climb.from.x < 0 ? -1 : 1);
+      for (const [i, m] of h.leaves.entries()) { const s = i < 4 ? (i < 2 ? -1 : 1) : i === 5 ? -1 : 1, open = s === way ? held.door : 0; if (i < 4) m.position.z = z + (i % 2 ? 1 : -1) * open * (half - 0.02); else if (i === 4) m.position.x = -gateAt(held.climb) * (TRAM_CAB.half * 2 - 0.06); else { m.visible = open > 0; m.position.x = s * (side - 0.24 + open * ((out - side) / 2 + 0.24)); } }
+    } else for (const [i, m] of h.leaves.entries()) m.position.x = (i ? -1 : 1) * held.door * (HATCHES[kind - RIDE.taxi][0] - 0.02);
     h.board?.tell(speed, 1, Math.min(1, Math.abs(speed) / 14), 0); return true;
   }
   end() { for (const h of this.all) h.root.visible = h.used; }
