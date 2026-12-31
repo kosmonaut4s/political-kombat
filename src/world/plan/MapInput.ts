@@ -7,9 +7,12 @@ const FAST = 950, TRIGGER = 2.2, STEP = 1.55;
 /** Pixels a finger moves before it is no tap any more. */
 const TAP = 7;
 const CLOSER = new Set(['+', '=', '*']), FURTHER = new Set(['-', '_']);
-export interface MapDoes { close(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void; /** the way to what has been chosen, or the end of it */ route(): void }
+export interface MapDoes { close(): void; /** the city from above instead of its plan, or the other way round */ turn(): void; /** the way back to oneself */ home(): void; /** what lies in the middle, for a controller */ pick(): void; /** a tap beside everything */ tap(x: number, y: number): void; /** the way to what has been chosen, or the end of it */ route(): void }
 
-/** Mouse, keyboard, controller and fingers on the large map. The input of the world is deaf while this one listens. */
+/**
+ * Mouse, keyboard, controller and fingers on the large map. Over its plan the input of the world is deaf. Over the city itself, where life goes on, that one keeps the keys that
+ * walk, the left stick and whatever leads out of the map; everything else is for the map, here as there.
+ */
 export class MapInput {
   private held = new Set<string>();
   private fingers = new Map<number, { x: number; y: number }>();
@@ -20,6 +23,8 @@ export class MapInput {
   private off = new AbortController();
   /** not there while the plan is still on its way; the map can be closed all the same */
   map: LargeMap | null = null;
+  /** the city itself is seen, and not its plan */
+  live = false;
 
   constructor(private readonly area: HTMLElement, private readonly does: MapDoes) {
     const on = { signal: this.off.signal };
@@ -37,8 +42,10 @@ export class MapInput {
 
   private at(e: MouseEvent) { const b = this.area.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }
   private key(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'KeyP' || e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); if (!e.repeat) this.does.close(); } else if (CLOSER.has(e.key)) this.map?.zoom(STEP); else if (FURTHER.has(e.key)) this.map?.zoom(1 / STEP); else if (MOVES[e.code]) { e.preventDefault(); this.held.add(e.code); }
+    // the P that has brought the plan has been heard by the world already
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    const out = e.code === 'KeyP' || e.code === 'KeyM' || e.key === 'Escape'; if (this.live && (out || (MOVES[e.code] && !e.code.startsWith('Arrow')))) return;
+    if (out) { e.preventDefault(); if (e.repeat) return; if (e.code === 'KeyM') this.does.turn(); else this.does.close(); } else if (CLOSER.has(e.key)) this.map?.zoom(STEP); else if (FURTHER.has(e.key)) this.map?.zoom(1 / STEP); else if (MOVES[e.code]) { e.preventDefault(); this.held.add(e.code); }
   }
   private down(e: PointerEvent) {
     if (e.button) return;
@@ -65,11 +72,11 @@ export class MapInput {
     let right = 0, ahead = 0, closer = 0;
     for (const k of this.held) { right += MOVES[k][0]; ahead += MOVES[k][1]; }
     const now = heldButtons(), fresh = (b: number) => now.has(b) && !this.pressed.has(b);
-    for (const g of gamepads()) { const [x, y] = stick(g.axes[0], g.axes[1]); right += x; ahead -= y; closer += (g.buttons[7]?.value ?? 0) - (g.buttons[6]?.value ?? 0); }
+    for (const g of gamepads()) { const [x, y] = this.live ? stick(g.axes[2], g.axes[3]) : stick(g.axes[0], g.axes[1]); right += x; ahead -= y; closer += (g.buttons[7]?.value ?? 0) - (g.buttons[6]?.value ?? 0); }
     if (now.has(12)) ahead++; if (now.has(13)) ahead--; if (now.has(14)) right--; if (now.has(15)) right++;
     if (right || ahead) this.map?.drag(-right * FAST * dt, ahead * FAST * dt);
     if (Math.abs(closer) > 0.05) this.map?.pinch(TRIGGER ** (closer * dt));
-    if (fresh(0)) this.does.pick(); if (fresh(3)) this.does.home(); if (fresh(2)) this.does.route(); if (fresh(1) || fresh(8)) this.does.close();
+    if (fresh(0)) this.does.pick(); if (fresh(3)) this.does.home(); if (fresh(2)) this.does.route(); if (fresh(1) || (fresh(8) && !this.live)) this.does.close(); if (fresh(5) && !this.live) this.does.turn();
     this.pressed = now;
   }
   dispose() { this.off.abort(); }

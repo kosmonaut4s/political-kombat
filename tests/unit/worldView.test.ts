@@ -110,7 +110,7 @@ describe('the camera', () => {
     const g = new Ground(), was = new Vector3(), look = new Vector3(), me = new Vector3(), dt = 1 / 60;
     g.add({ cx: 0, cz: 0, heights: new Float32Array(51 * 51), things: [], solids: [{ ring: [90, 96, 110, 96, 110, 97.5, 90, 97.5], base: 0, top: 20 }] });
     for (const own of [false, true]) {
-      const c = new WorldCamera(), still = new WorldCamera(); if (own) { c.swap(); still.swap(); } c.yaw = still.yaw = 0.7; c.pitch = still.pitch = -0.2; c.lens.aspect = still.lens.aspect = 16 / 9;
+      const c = new WorldCamera(), still = new WorldCamera(); if (own) { c.swap(); still.swap(); } c.yaw = still.yaw = 0.7; c.pitch = still.pitch = -0.2; c.lens.aspect = still.lens.aspect = 16 / 9; c.sky.half = 130;
       let x = 100; const go = (n: number) => { for (let i = 0; i < n; i++) {
         for (const e of [c, still]) e.update(dt, x, 0, 100, 0, 1.6, 0, g); const { position: p } = c.lens;
         // never faster than a tenth of its height in a picture, always with the player in the middle, and never on its head
@@ -118,7 +118,14 @@ describe('the camera', () => {
         was.copy(p); c.lens.updateMatrixWorld(); me.set(x, 1, 100).project(c.lens); if (c.high > 0.6) expect(Math.hypot(me.x, me.y), 'in the middle').toBeLessThan(0.02);
         expect([...p.toArray(), ...c.lens.projectionMatrix.elements].every(Number.isFinite)).toBe(true);
       } };
-      was.set(0, 0, 0); go(60); c.overlook(true); go(150); expect(c.high).toBe(1); expect(c.lens.position.y).toBeGreaterThan(200); expect(c.lens.getWorldDirection(look).y).toBeLessThan(-0.999); expect(c.body).toBe(true); expect(c.facing).toBeCloseTo(0.7, 5);
+      was.set(0, 0, 0); go(60); c.overlook(true); go(150); expect(c.high).toBe(1); expect(c.lens.position.y).toBeGreaterThan(200); expect(c.lens.getWorldDirection(look).y).toBeLessThan(-0.999); expect(c.body).toBe(true);
+      // north is up, as on every map, and it is half as high as it was told to show
+      expect(Math.cos(c.facing - Math.PI)).toBeCloseTo(1, 6); c.lens.updateMatrixWorld(); const top = me.set(x, 0, 100 - 130).project(c.lens); expect(top.x).toBeCloseTo(0, 4); expect(top.y).toBeCloseTo(1, 2);
+      // moved aside it looks straight down at another place, and still finds the way back
+      Object.assign(c.sky, { dx: 40, dz: -25 }); for (let i = 0; i < 2; i++) for (const e of [c, still]) e.update(dt, x, 0, 100, 0, 1.6, 0, g);
+      c.lens.updateMatrixWorld(); expect(me.set(x + 40, 0, 75).project(c.lens).setZ(0).length()).toBeLessThan(0.001); expect([c.aside.x, c.aside.z]).toEqual([40, -25]);
+      if (own) Object.assign(c.sky, { dx: 0, dz: 0 }); else { c.overlook(false); for (let i = 0; i < 150; i++) for (const e of [c, still]) e.update(dt, x, 0, 100, 0, 1.6, 0, g); expect(c.lens.position.distanceTo(still.lens.position)).toBeLessThan(1e-6); Object.assign(c.sky, { dx: 0, dz: 0 }); c.overlook(true); for (let i = 0; i < 150; i++) for (const e of [c, still]) e.update(dt, x, 0, 100, 0, 1.6, 0, g); }
+      was.set(0, 0, 0);
       for (let i = 0; i < 60; i++) { x += 0.05; go(1); }
       for (const on of [false, true, false, true, false]) { c.overlook(on); go(25); } go(150);
       expect(c.high).toBe(0); expect(c.perspective).toBe(own ? 'first' : 'third'); expect(c.lens.position.distanceTo(still.lens.position)).toBeLessThan(1e-6); expect(c.lens.quaternion.angleTo(still.lens.quaternion)).toBeLessThan(1e-6);
@@ -168,6 +175,13 @@ describe('what is loaded', () => {
     const here = new Set<string>(), log: string[] = [], c = new Chunks(source, [{ add: (k) => { here.add(keyOf(k.cx, k.cz)); log.push(keyOf(k.cx, k.cz)); }, remove: (k) => here.delete(k) }], reach);
     return { c, here, log };
   }
+  it('is what somebody looks at as well, and the ground under the player never goes', async () => {
+    const { c, here, log } = loader(async (x, z) => empty(x, z)), home = keyOf(0, 0); await c.first(125, 125);
+    for (let i = 0; i < 80; i++) { c.update(5125, 125, i * 16, 125, 125); expect(here.has(home)).toBe(true); await settle(); }
+    expect(here.has(keyOf(20, 0))).toBe(true); expect(here.has(keyOf(10, 0))).toBe(false); expect(here.has(keyOf(1, 0))).toBe(false);
+    // somebody who walks on meanwhile finds the next piece before the rest of what is looked at
+    const n = log.length; for (let i = 0; i < 8; i++) { c.update(9125, 125, 5000 + i * 16, 240, 125); await settle(); } expect(log.slice(n, n + 2)).toContain(keyOf(1, 0));
+  });
   it('is what lies around somebody, the nearest first, two at a time and one in a picture', async () => {
     let busy = 0, most = 0;
     const { c, here, log } = loader(async (x, z) => { most = Math.max(most, ++busy); await Promise.resolve(); busy--; return empty(x, z); });

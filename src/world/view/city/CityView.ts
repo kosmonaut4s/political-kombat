@@ -14,6 +14,7 @@ import type { View } from '../../WorldSession';
 import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { Buildings } from './Buildings';
+import { Carpet } from './Carpet';
 import { Cars } from './Cars';
 import { Fireworks } from './Fireworks';
 import { Hochbahn } from './Hochbahn';
@@ -67,7 +68,7 @@ export class CityView implements View {
   /** how far the districts have come back to life */
   readonly districts = life;
   readonly revival: Revival;
-  private marked = 0;
+  private marked = 0; private carpet: Carpet | null = null; private readonly streets: Streets;
 
   constructor(private readonly gr: GameRenderer, city: CityData) {
     const { scene, world, moon } = this;
@@ -80,7 +81,7 @@ export class CityView implements View {
     world.add(moon, moon.target, sky);
     this.shared = { gr, world, glow: this.glow, uniforms: { uTime: { value: 0 }, uGlow: { value: this.glow.texture }, uCalm: { value: 0 }, uHaze: { value: this.fog.color } }, around: around(), q: gr.quality, reflection: null };
     this.mirror(gr.quality); this.air = new Air(this.shared); this.people = new People(this.shared); this.fireworks = new Fireworks(this.shared); this.life = new Life(this.shared); this.cars = new Cars(this.shared, city); this.cars.cab = this.life.taxi; this.rides = new Rides(this.shared, this.cars.relief);
-    this.layers = [this.glow, this.sky = new Sky(this.shared), new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
+    this.layers = [this.glow, this.sky = new Sky(this.shared), this.streets = new Streets(this.shared), new Buildings(this.shared, city), new Signs(this.shared), new Media(this.shared), this.props = new Props(this.shared), new Grass(this.shared), new Landmarks(this.shared), this.arenas = new Arenas(this.shared), this.revival = new Revival(this.shared), new RoofParties(this.shared), new Hochbahn(this.shared), this.fx = new RideFx(this.shared), this.cars, this.rides, new Show(this.shared), this.fireworks, this.life, this.people, this.air];
     this.quality(gr.quality);
   }
 
@@ -97,6 +98,7 @@ export class CityView implements View {
     for (const l of this.layers) l.quality?.(shared);
   }
 
+  spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); }
   stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
@@ -128,6 +130,7 @@ export class CityView implements View {
     shared.uniforms.uTime.value = time;
     // the air glows in another colour on every side of the city
     lens.getWorldDirection(this.ahead); hazeOf(this.ahead.x, this.ahead.z, this.fog.color);
+    if (this.carpet) this.streets.plain.visible = !this.carpet.show(-this.ahead.y);
     // from high above there would be nothing but haze: whoever looks straight down looks through less of it
     this.fog.density = HAZE * Math.min(1, MathUtils.lerp(1, 130 / Math.max(1, lens.position.y - floor), MathUtils.smoothstep(-this.ahead.y, 0.6, 0.98)));
     const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - Math.min(MathUtils.smoothstep(away, 20, 90), MathUtils.smoothstep(toStill(x, z), -10, 25));
@@ -136,7 +139,8 @@ export class CityView implements View {
     moon.target.position.set(x, floor, z).addScaledVector(ACROSS, rest(ACROSS)).addScaledVector(UPWARD, rest(UPWARD)); moon.position.copy(moon.target.position).add(MOON);
     life.update(dt); for (const l of this.layers) l.update?.(f);
     if ((this.looked += dt) > 1 && !this.warming) { this.looked = 0; void this.warm(lens); }
-    if (lens.aspect !== gr.aspect || lens.far !== HORIZON) { lens.aspect = gr.aspect; lens.far = HORIZON; lens.updateProjectionMatrix(); }
+    // from so high that all of Berlin is seen the ground is further away than the horizon is from below
+    const end = Math.max(HORIZON, lens.position.y - floor + 300); if (lens.aspect !== gr.aspect || lens.far !== end) { lens.aspect = gr.aspect; lens.far = end; lens.updateProjectionMatrix(); }
     // everything is lowered so that the ground here is at 0: that is where the mirror lies
     const high = lens.position.y;
     world.position.y = -floor; lens.position.y = high - floor; lens.updateMatrixWorld();
@@ -150,6 +154,6 @@ export class CityView implements View {
 
   dispose() {
     for (const l of this.layers) l.dispose();
-    this.shared.reflection?.dispose(); this.moon.dispose(); this.scene.clear();
+    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.moon.dispose(); this.scene.clear();
   }
 }

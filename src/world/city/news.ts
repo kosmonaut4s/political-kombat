@@ -14,7 +14,7 @@ export const NEWS: readonly News[] = [
       'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Wo repariert wurde, laufen Lichter los, klettern die Häuser hinauf und wecken Laternen, Fenster und Läden. Dort bleibt es hell.',
       'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.',
       'Der Stand steht im Bürgeramt unter Stadtaufbau und auf der Karte. Goldene Schraubenschlüssel zeigen, was zu reparieren ist.',
-      'Mit M steigt die Kamera hoch über die echte Stadt und fliegt mit M oder Esc zurück zu Dir. Du kannst dabei laufen, fahren und mit dem Mausrad zoomen. Die Karte mit Zielen öffnet jetzt P.',
+      'Die große Karte hat zwei Ansichten: Satellit zeigt mit M die echte Stadt von oben, Karte mit P den gezeichneten Plan. Beide lassen sich frei verschieben und zoomen und haben Orte, Gegner, Route und Taxi. In Satellit läufst und fährst Du dabei weiter.',
       'Gendarmenmarkt nach echtem Vorbild: Beide Dome mit ihren Kirchen und das Konzerthaus stehen neu da, mit Säulen, Giebeln, Statuen und Kuppeln. Die Treppen und Säulenhallen kannst Du betreten.',
       'Lichtshow am Konzerthaus: Notenlinien, Equalizer, fallende Akten und Lichtringe wechseln sich ab. Die Kirchen daneben bleiben ruhig.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
@@ -22,7 +22,7 @@ export const NEWS: readonly News[] = [
     places: [
       { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
       { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
-      { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Lauf dabei weiter und komm mit Esc zurück.' },
+      { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Zieh die Stadt mit der Maus, tippe auf einen Ort und wechsle oben rechts zur Karte.' },
       { id: 'konzerthaus', x: 935, z: 625, heading: -1.7, title: 'Konzerthaus', text: 'Warte kurz: Alle 15 Sekunden wechselt das Lichtbild. Dann die Treppe hinauf zu den Säulen.' },
       { id: 'domturm', x: 948, z: 560, heading: -2.2, title: 'Französischer Dom', text: 'Geh einmal herum. Oben auf der Kuppel steht die goldene Figur mit dem Palmzweig.' },
       { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },

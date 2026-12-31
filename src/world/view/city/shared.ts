@@ -74,6 +74,7 @@ interface Dim { at: Int32Array; full: Uint8Array; lamp: Int16Array; share: Float
 /** The light on the ground of all pieces that are loaded, in one picture that repeats itself every two kilometres. */
 export class GlowMap implements Layer {
   private readonly dim = new Map<string, Dim>();
+  private readonly here = new Map<string, Chunk>();
   private readonly todo: Dim[] = [];
   private seen = -1;
   private next = 0;
@@ -87,9 +88,13 @@ export class GlowMap implements Layer {
     const ox = (((c.cx % TILES) + TILES) % TILES) * GLOW, oz = (((c.cz % TILES) + TILES) % TILES) * GLOW, n = GLOW * GLOW, per = (SURF - 1) / (GLOW - 1), all = SURF * SURF;
     for (let j = 0, k = 0; j < GLOW; j++) for (let i = 0, o = ((oz + j) * SIZE + ox) * 4; i < GLOW; i++, k++, o += 4) { this.data[o] = g[k]; this.data[o + 1] = g[n + k]; this.data[o + 2] = g[2 * n + k]; const at = (j * SURF + i) * per; this.data[o + 3] = surf[all + at] > 128 || surf[2 * all + at] > 128 ? 0 : 255; }
     const dim = this.dimOf(c, ox, oz); if (dim) { this.dim.set(key, dim); this.wake(dim); }
-    this.texture.needsUpdate = true;
+    this.here.set(key, c); this.texture.needsUpdate = true;
   }
-  remove(key: string) { this.dim.delete(key); this.todo.length = 0; this.seen = -1; }
+  remove(key: string) {
+    const c = this.here.get(key), slot = (v: number) => ((v % TILES) + TILES) % TILES; this.here.delete(key); this.dim.delete(key); this.todo.length = 0; this.seen = -1;
+    // while the player looks at something two kilometres away, that has had the place of what lies around them
+    if (c) for (const [k, o] of this.here) if (slot(o.cx) === slot(c.cx) && slot(o.cz) === slot(c.cz)) { this.add(o, k); break; }
+  }
   update({ time }: Frame) {
     if (this.seen !== life.version && !this.todo.length && (time >= this.next || time < this.next - 1)) { this.seen = life.version; this.next = time + EVERY; this.todo.push(...this.dim.values()); }
     // one block with each picture
