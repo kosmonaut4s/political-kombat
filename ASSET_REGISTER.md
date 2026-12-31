@@ -147,6 +147,15 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | `assets/cars/rides.glb`, `assets/cars/rides.webp` (Straßenbahn, Wassertaxi, Polizeiboot) | Straßenbahn von grab3d.com (steht in der Datei), beide Boote von mint.gg (nach dem Erzeuger in der Datei, dort steht keine Quelle), geladen am 29.12.2026 | CC0 1.0, wie oben | Straßenbahn am Gelenk geteilt, Gleisstück und Stromabnehmer entfernt; beim Polizeiboot Mast gekürzt, Flaggenbild auf dem Dach, Emblem und Schrift auf den Motoren übermalt; Maße und Farben geändert, Dreiecke verringert; im Einzelnen in `tools/cars/README.md` |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
 
+## Baustelle (nur Entwicklung)
+
+Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/site/README.md`.
+
+| Dateien | Herkunft | Lizenz | Bearbeitung |
+| --- | --- | --- | --- |
+| `src/world/view/site/raw.webp`, `raw-n.webp` und die zugehörigen Teile in `site.glb` | mint.gg: Minibagger, Betonmischer, Schubkarre, Rüttelplatte, Lichtmast, Presslufthammer, Bewehrungsstahl, Bretterstapel, Ziegelstapel, Kieshaufen, Kabeltrommel, Leitkegel, Baumulde. Poly Haven: `concrete_road_barrier_02`, `portable_generator`, `metal_toolbox`, `cement_bag`, `portable_welding_cart` | CC0 1.0 | verkleinert, drehende Teile abgetrennt, auf einen gemeinsamen Bogen gelegt (`tools/site/sheets.py`) |
+| `src/world/view/site/own.webp`, `own-n.webp` und die übrigen Teile in `site.glb` (Gerüst, Bauzaun, Turmdrehkran, Tafel, Drohne) | eigene Modelle, in Blender gebaut (`tools/site/build.py`) | wie der Code | – |
+
 ## Schrift und Software
 
 | Bestandteil | Lizenz |
