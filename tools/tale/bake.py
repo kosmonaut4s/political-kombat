@@ -102,7 +102,11 @@ def fewer(o, much):
                     if u not in seen: seen.add(u); isle.append(u); look.append(u)
         lo, hi = [[f(u.co[k] for u in isle) for k in range(3)] for f in (min, max)]
         if math.dist(lo, hi) < .022 and not any(f[b.faces.layers.int['glow']] for u in isle for f in u.link_faces): small += isle
-    bmesh.ops.delete(b, geom=small, context='VERTS'); b.to_mesh(q.data); b.free(); d = q.modifiers.new('few', 'DECIMATE'); d.ratio = min(1, much / sum(len(p.vertices) - 2 for p in q.data.polygons)); d.use_collapse_triangulate = True; alone(q); bpy.ops.object.modifier_apply(modifier='few'); q.data.set_sharp_from_angle(angle=math.radians(45)); return q
+    bmesh.ops.delete(b, geom=small, context='VERTS'); uv = b.loops.layers.uv['sheet']; at = lambda f, v: next(l[uv].uv for l in f.loops if l.vert == v)
+    # open along the seams of the sheet, or a face that is drawn across one shows a stripe of everything between
+    bmesh.ops.split_edges(b, edges=[e for e in b.edges if len(e.link_faces) == 2 and any((at(e.link_faces[0], v) - at(e.link_faces[1], v)).length > 1e-4 for v in e.verts)]); b.to_mesh(q.data); b.free(); d = q.modifiers.new('few', 'DECIMATE'); d.ratio = min(1, much / sum(len(p.vertices) - 2 for p in q.data.polygons)); d.use_collapse_triangulate = True; alone(q); bpy.ops.object.modifier_apply(modifier='few'); q.data.set_sharp_from_angle(angle=math.radians(45))
+    m = q.data; way = [(max((m.uv_layers['sheet'].uv[i].vector - m.uv_layers['sheet'].uv[j].vector).length / max(1e-4, (m.vertices[m.loops[i].vertex_index].co - m.vertices[m.loops[j].vertex_index].co).length) for i, j in zip(p.loop_indices, [*p.loop_indices[1:], p.loop_indices[0]])), p.area) for p in m.polygons]; usual = sorted(w for w, _ in way)[len(way) // 2]
+    print('FEWER', len(m.polygons), 'triangles,', sum(w > 5 * usual and a > 1e-5 for w, a in way), 'of them drawn across the sheet'); return q
 write('near', body); write('nearGlass', glass); write('far', fewer(body, model.FAR))
 nodes = [dict(name=m['name'], mesh=i, scale=[1 / UNIT] * 3) for i, m in enumerate(meshes)]; first = len(nodes)
 for k, (p, up) in BONES.items(): nodes.append(dict(name=k, translation=[round(float(a - b), 5) for a, b in zip(p, BONES[up][0] if up else (0, 0, 0))]))

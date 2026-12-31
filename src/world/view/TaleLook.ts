@@ -143,7 +143,7 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         #ifdef CLEAR
         // a pane: hardly there from the front, a mirror from the side, and its dirt has the flame behind it
         float edge = pow( max( 1.0 - facing, 0.0 ), 5.0 ), mirror = 0.05 + 0.95 * edge, dirt = clamp( metal, 0.0, 0.9 ); vec3 through = uFire * ( 0.10 + 0.55 * dirt );
-        vec3 c = seen * mirror * ( 1.0 - dirt * 0.6 ) + albedo * dirt * ( dusk( n, g, vHigh, 1.0 ) * 0.6 + through ) + uFire * ( 0.06 + 0.05 * edge ) + vec3( 0.7, 0.8, 1.0 ) * 1.6 * pow( max( dot( r, MOON ), 0.0 ), 220.0 );
+        vec3 c = seen * mirror * ( 1.0 - dirt * 0.6 ) + albedo * dirt * ( dusk( n, g, vHigh, 1.0 ) * 0.6 + through ) + uFire * ( 0.08 + 0.09 * uStage + 0.05 * edge ) + vec3( 0.7, 0.8, 1.0 ) * 1.6 * pow( max( dot( r, MOON ), 0.0 ), 220.0 );
         gl_FragColor = vec4( c, clamp( dirt * 0.62 + mirror * 0.8, 0.0, 0.92 ) );
         #else
         // glaze and metal throw back more at their edge; what is under the paint only a metal has
