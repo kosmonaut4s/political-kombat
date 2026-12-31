@@ -1,6 +1,6 @@
 import { life } from './LifeField';
 import { Revival } from './Revival';
-import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, type PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget } from 'three';
+import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
@@ -118,22 +118,29 @@ export class CityView implements View {
    * `rush`: nobody sees the city yet, and all of them are made at the same time.
    */
   private async warm(lens: PerspectiveCamera, rush = false) {
-    const { gr: { gl }, gr, known, seen, scene } = this, fresh: { o: Mesh; mask: number }[] = [];
+    const { gr: { gl }, gr, known, seen, scene } = this, fresh: { o: Mesh; mask: number; shade: boolean }[] = [], isNew = (m: Material, kind: string) => { const kinds = known.get(m) ?? new Set(); if (kinds.has(kind)) return false; known.set(m, kinds.add(kind)); return true; };
     this.world.traverse((o) => {
-      const { material } = o as Mesh; if (!material || seen.get(o) === material) return; seen.set(o, material); let isNew = false;
-      // the same look needs another program for many of the same kind, and for those with colours of their own
-      const kind = `${(o as InstancedMesh).isInstancedMesh ? 1 : 0}${(o as InstancedMesh).instanceColor ? 1 : 0}${'skeleton' in o ? 1 : 0}`;
-      for (const m of ([] as Material[]).concat(material)) { const kinds = known.get(m) ?? new Set(); if (!kinds.has(kind)) { known.set(m, kinds.add(kind)); isNew = true; } }
-      if (isNew) { fresh.push({ o: o as Mesh, mask: o.layers.mask }); o.layers.mask = 0; }
+      const { material, geometry } = o as Mesh, was = seen.get(o), one = Array.isArray(material) ? material[0] : material; if (!one || (was?.material === material && was.geometry === geometry && was.version === one.version)) return; seen.set(o, { material, geometry, version: one.version });
+      // the same look needs another program for many of the same kind, for those with colours of their own, and for a model that brings more with it
+      const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '');
+      const bare = ([] as Material[]).concat(material).filter((m) => isNew(m, `${kind}/${m.version}`)).length > 0, shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`);
+      if (bare || shade) { fresh.push({ o: o as Mesh, mask: o.layers.mask, shade }); o.layers.mask = 0; }
     });
     if (!fresh.length) return;
-    this.warming++; const target = new WebGLRenderTarget(1, 1), one = async ({ o, mask }: (typeof fresh)[number]) => {
+    this.warming++; const target = new WebGLRenderTarget(1, 1), one = async ({ o, mask, shade }: (typeof fresh)[number]) => {
       // somebody may have put it on a layer meanwhile
-      if (scene.children.length) { const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = gr.prepare(o, lens, scene, rush); gl.setRenderTarget(old); await ready; } o.layers.mask |= mask;
+      if (scene.children.length) { const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = [gr.prepare(o, lens, scene, rush)]; if (shade) ready.push(this.dim(o, lens, rush)); gl.setRenderTarget(old); await Promise.all(ready); } o.layers.mask |= mask;
     };
     try { if (rush) await Promise.all(fresh.map(one)); else for (const e of fresh) { await one(e); await new Promise((r) => setTimeout(r, 15)); } } finally { target.dispose(); this.warming--; }
   }
-  private readonly known = new WeakMap<Material, Set<string>>(); private readonly seen = new WeakMap<object, Material | Material[]>(); /** how many are at it */ private warming = 0;
+  /** The shader that something throws its shadow with, set up as three.js does it for the light. There is no fog in a shadow. */
+  private dim(o: Mesh, lens: PerspectiveCamera, rush: boolean): Promise<void> {
+    const { scene, gr } = this, { fog } = scene, own = o.material as MeshStandardMaterial, m = (o.customDepthMaterial ?? this.shade) as MeshDepthMaterial;
+    m.side = own.shadowSide ?? [BackSide, FrontSide, DoubleSide][own.side]; m.map = own.map; m.alphaMap = own.alphaMap; m.alphaTest = own.alphaTest;
+    o.material = m; scene.fog = null; try { return gr.prepare(o, lens, scene, rush); } finally { o.material = own; scene.fog = fog; }
+  }
+  private readonly shade = new MeshDepthMaterial();
+  private readonly known = new WeakMap<Material, Set<string>>(); private readonly seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number }>(); /** how many are at it */ private warming = 0;
 
   /** what of the pieces that have come is not built yet: one kind of thing after the other, a little in every picture, so that nobody feels a piece come in */
   private due: { l: Layer; c: Chunk; key: string }[] = []; private readonly eye = { x: NaN, z: NaN };
