@@ -20,11 +20,9 @@ export const TRADES: Record<Stall['kind'], Trade> = {
   },
 };
 export const ORDER = ['wurst', 'doener', 'kaffee'] as const satisfies readonly Stall['kind'][];
-/** What is written on the little robots. */
-const PARCEL = ['BIN GLEICH DA', 'seit Montag'] as const;
 
-/** The picture is 2048 by 1024: on the left three names, three lines and the robots, on the right three menus and three boards. In parts of the picture: from the left, from below, wide, high; the next kind lies lower, a board to the right. */
-export const CELLS = { name: [0, 1 - 200 / 1024, 0.5, 200 / 1024], line: [0, 1 - 680 / 1024, 0.5, 80 / 1024], parcel: [0, 0, 0.25, 164 / 1024], menu: [0.5, 1 - 170 / 1024, 0.5, 170 / 1024], board: [0.5, 0, 1 / 6, 0.5] } as const;
+/** The picture is 2048 by 1024: on the left three names and three lines, on the right three menus and three boards. In parts of the picture: from the left, from below, wide, high; the next kind lies lower, a board to the right. */
+export const CELLS = { name: [0, 1 - 200 / 1024, 0.5, 200 / 1024], line: [0, 1 - 680 / 1024, 0.5, 80 / 1024], menu: [0.5, 1 - 170 / 1024, 0.5, 170 / 1024], board: [0.5, 0, 1 / 6, 0.5] } as const;
 const NARROW = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
 
 export function drawTrades(d: Disposer, size: number): CanvasTexture {
@@ -54,6 +52,5 @@ export function drawTrades(d: Disposer, size: number): CanvasTexture {
       board.forEach(([text, high], k) => { y += high / 2; c.font = `700 ${high * 1.16}px ${NARROW}`; c.fillStyle = k % 2 ? two : '#f4f1e6'; write(text, 170, y, 280); y += high / 2 + gap; });
       c.globalAlpha = 0.05; c.fillStyle = '#fff'; for (let k = 0; k < 90; k++) c.fillRect((k * 79) % 300 + 18, (k * 131) % 470 + 18, 26, 2); c.restore();
     });
-    c.save(); c.translate(0, 860); c.fillStyle = '#eef2f6'; c.fillRect(0, 0, 512, 164); c.fillStyle = '#ff5a1e'; c.fillRect(0, 118, 512, 46); c.fillStyle = '#10131c'; c.font = `800 92px ${NARROW}`; write(PARCEL[0], 256, 64, 470); c.fillStyle = '#fff'; c.font = `700 40px ${NARROW}`; write(PARCEL[1], 256, 143, 470); c.restore();
   });
 }

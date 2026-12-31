@@ -8,12 +8,13 @@ const PARTS = 54, W = 1.1, H = 2.5, L = 1.85, EYES = [0.42, 1.5, 1.88] as const;
 
 /** So many can be there at once, the own one and those of the others. */
 export const CABS = 6;
-/** Panels that fly out of the robot and close around the car, and then the two eyes of the robot on its front. */
+/** Panels that fly out of the robot and close around the car, and then the two upright eyes of the robot on its front. */
 export function makeTaxi(d: Disposer): { group: Group; show(cabs: readonly Cab[], time: number): void } {
   const r = new Rng(815), group = new Group(), panel = canvasTexture(d, 128, 128, (c, w, h) => {
-    c.fillStyle = '#0a1420'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6ff6ff'; c.lineWidth = 9; c.strokeRect(7, 7, w - 14, h - 14); c.strokeStyle = '#1d5f78'; c.lineWidth = 4; c.beginPath(); c.moveTo(24, 92); c.lineTo(60, 92); c.lineTo(92, 40); c.lineTo(104, 40); c.stroke();
+    // a plate like those of the robot: white, the orange stripe, and light along its edge
+    c.fillStyle = '#8f919b'; c.fillRect(0, 0, w, h); c.fillStyle = '#c2480c'; c.fillRect(0, 78, w, 26); c.strokeStyle = '#1a1c22'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 40); c.lineTo(52, 40); c.lineTo(66, 26); c.lineTo(w, 26); c.stroke(); c.strokeStyle = '#6ff6ff'; c.lineWidth = 7; c.strokeRect(4, 4, w - 8, h - 8);
   });
-  const parts = new InstancedMesh(d.add(new BoxGeometry(1, 1, 1)), d.add(new MeshBasicMaterial({ map: panel })), PARTS * CABS), eyes = new InstancedMesh(d.add(new BoxGeometry(0.2, 0.26, 0.05)), d.add(new MeshBasicMaterial({ color: [0.35, 2.4, 3] as never })), 2 * CABS);
+  const parts = new InstancedMesh(d.add(new BoxGeometry(1, 1, 1)), d.add(new MeshBasicMaterial({ map: panel })), PARTS * CABS), eyes = new InstancedMesh(d.add(new BoxGeometry(0.11, 0.42, 0.05)), d.add(new MeshBasicMaterial({ color: [0.35, 2.4, 3] as never })), 2 * CABS);
   eyes.material.color.setRGB(0.35, 2.4, 3); for (const m of [parts, eyes]) { d.add(m); m.frustumCulled = false; group.add(m); }
   const all = Array.from({ length: PARTS }, (_, i) => {
     // roof, floor, both sides, front and back, as many as they are large
