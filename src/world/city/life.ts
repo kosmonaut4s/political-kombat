@@ -36,7 +36,7 @@ export interface District { id: string; name: string; /** what is wrong with it 
 export const CLOCK: Place = { x: 2348, z: -190, turn: 0 }, FOUNTAIN: Place = { x: 2371, z: -259, turn: 0 };
 
 /** What stands in a district and changes with it: half its width and depth and its height, the same before and after, so that nobody ever stands inside of something new. */
-export const SITE = { clock: [0.95, 0.95, 10.4], fountain: [6.1, 6.1, 0.75], bed: [2.2, 1.1, 0.75], cafe: [0.75, 0.75, 1.1], market: [1.7, 1.2, 2.6], works: [1.5, 1, 1.8], stage: [4.6, 2.6, 1.1], cabinet: [0.6, 0.35, 1.6], board: [0.45, 0.16, 2.6], speaker: [0.2, 0.2, 4.2], valve: [0.35, 0.35, 0.9] } as const;
+export const SITE = { clock: [0.95, 0.95, 10.4], fountain: [11.5, 11.5, 0.64], bed: [2.2, 1.1, 0.75], cafe: [0.75, 0.75, 1.1], market: [1.7, 1.2, 2.6], works: [1.5, 1, 1.8], stage: [4.6, 2.6, 1.1], cabinet: [0.6, 0.35, 1.6], board: [0.45, 0.16, 2.6], speaker: [0.2, 0.2, 4.2], valve: [0.35, 0.35, 0.9] } as const;
 export type SiteKind = keyof typeof SITE;
 export interface Site extends Place { kind: SiteKind }
 export const ROUND_ONES: readonly SiteKind[] = ['clock', 'fountain', 'speaker', 'valve', 'cafe'];
@@ -46,7 +46,7 @@ export const SITES: readonly Site[] = [
   ...([[2392, -202], [2396.5, -206.5], [2391, -211], [2398, -212.5], [2385.5, -213]] as const).map(([x, z]) => ({ x, z, turn: x * 1.7, kind: 'cafe' as const })),
   ...([[2362, -154.5, 3.1], [2408, -178, -1.1], [2413, -188, -1.3], [2385, -237, 0.3]] as const).map(([x, z, turn]) => ({ x, z, turn, kind: 'market' as const })),
   ...([[2399, -242, 0.4], [2333, -224, 1.1], [2417, -232, -0.5]] as const).map(([x, z, turn]) => ({ x, z, turn, kind: 'works' as const })),
-  { x: 2338, z: -258, turn: 0, kind: 'stage' }, { x: 2316, z: -229.6, turn: 0.9, kind: 'cabinet' }, { x: 2363.4, z: -225.6, turn: 0.6, kind: 'board' }, { x: 2413.4, z: -259.4, turn: 0, kind: 'speaker' }, { x: 2371, z: -251.2, turn: 0, kind: 'valve' },
+  { x: 2338, z: -258, turn: 0, kind: 'stage' }, { x: 2316, z: -229.6, turn: 0.9, kind: 'cabinet' }, { x: 2363.4, z: -225.6, turn: 0.6, kind: 'board' }, { x: 2413.4, z: -259.4, turn: 0, kind: 'speaker' }, { x: 2371, z: -246.4, turn: 0, kind: 'valve' },
 ];
 /** The scaffold at the tired front on the square until somebody has cleaned it: its first corner at the wall, which way the wall looks, and how many fields of 2.4 m and floors it has. */
 export const SCAFFOLD = { x: 2437.48, y: 2.97, z: -214.83, turn: -1.213, fields: 10, floors: 12 } as const;
@@ -63,7 +63,7 @@ export const DISTRICTS: readonly District[] = [{
     { id: 'cafe', cat: 'leute', x: 2388, z: -206, title: 'Gestapelte Stühle', act: 'Stühle aufstellen', done: 'Wo Stühle stehen, setzt sich Berlin hin.' },
     { id: 'schild', cat: 'bahn', x: 2362, z: -224, title: 'Fahrplan von gestern', act: 'Fahrplan erneuern', done: 'Der Zug kommt in 3 Minuten. Es sind immer 3 Minuten.' },
     { id: 'ampel', cat: 'bahn', x: 2340, z: -306, title: 'Tote Ampel', act: 'Ampel neu starten', done: 'Grün. Alle bleiben stehen und staunen.' },
-    { id: 'brunnen', cat: 'platz', x: 2371, z: -249, title: 'Trockener Brunnen', act: 'Ventil aufdrehen', done: 'Es sprudelt. Das Amt nennt es Wasserschaden.' },
+    { id: 'brunnen', cat: 'platz', x: 2371, z: -244.2, title: 'Trockener Brunnen', act: 'Ventil aufdrehen', done: 'Es sprudelt. Das Amt nennt es Wasserschaden.' },
     { id: 'muell', cat: 'platz', x: 2362, z: -160, title: 'Sperrmüll, Jahrgang unbekannt', act: 'Sperrmüll melden', done: 'Abgeholt. Das Sofa war schon Nachbarschaft.' },
     { id: 'uhrwerk', cat: 'klang', x: 2348, z: -183, title: 'Uhrwerk der Weltzeituhr', act: 'Uhrwerk aufziehen', done: 'Sie tickt. In Berlin ist es jetzt wieder jetzt.' },
     { id: 'lautsprecher', cat: 'klang', x: 2412, z: -258, title: 'Stummer Lautsprecher', act: 'Lautsprecher verkabeln', done: 'Die erste Durchsage war „Bitte zurückbleiben“. Schön.' },
