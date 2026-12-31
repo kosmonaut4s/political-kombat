@@ -9,11 +9,11 @@ const of = async (me) => (await me.get('/life')).districts[0];
 
 it('revival: a repair counts only on the spot, once a week for each player, and for everybody', async (t) => {
   const { join, ask, wait, right } = await start(t), a = await join('Anna'), b = await join('Bernd');
-  assert.deepEqual((await ask('GET', '/life')).districts, [{ id: D, points: CATS.map(() => 0), stage: 0 }]);
+  assert.deepEqual((await ask('GET', '/life')).districts, [{ id: D, points: CATS.map(() => 0), stage: 0, lit: {} }]);
   assert.equal((await fix(a, 'kasten')).error, 'far'); a.at(0, 0); assert.equal((await fix(a, 'kasten')).error, 'far');
   here(a, 'kasten'); const r = await fix(a, 'kasten', 'key-same-12345'); assert.equal(r.points, 4); assert.deepEqual(r.districts[0].done, ['kasten']);
   assert.equal((await fix(a, 'kasten', 'key-same-12345')).points, 4); assert.equal((await fix(a, 'kasten')).error, 'again');
-  wait(1000); here(b, 'kasten'); await fix(b, 'kasten'); const d = await of(b); assert.equal(d.points[0], 8); assert.equal(d.mine, 4); assert.deepEqual(d.board.map((r) => [r.nick, r.you, r.n]), [['Anna', false, 4], ['Bernd', true, 4]]);
+  wait(1000); here(b, 'kasten'); await fix(b, 'kasten'); const d = await of(b); assert.equal(d.points[0], 8); assert.deepEqual(d.lit, { kasten: 2 }); assert.equal(d.mine, 4); assert.deepEqual(d.board.map((r) => [r.nick, r.you, r.n]), [['Anna', false, 4], ['Bernd', true, 4]]);
   for (const bad of [{ spot: 'nix' }, { spot: 'toString' }, { spot: 'kasten', district: '__proto__' }, { spot: 3 }]) assert.equal((await a.do('/life/do', { district: D, ...bad })).status, 404);
   wait(7 * DAY, DAY); here(a, 'kasten'); assert.equal((await fix(a, 'kasten')).points, 4); right();
 });
@@ -40,6 +40,9 @@ it('revival: the stage follows from all parts, a part that is whole takes no mor
   for (const [n, stage] of [[0, 0], [14, 0], [15, 1], [50, 2], [89, 2], [90, 3]]) assert.equal((await put(CATS.map(() => n))).districts[0].stage, stage);
   await put(CATS.map((_, i) => (i ? 90 : FULL))); here(a, 'kasten'); assert.equal((await fix(a, 'kasten')).error, 'whole');
   await put(CATS.map((_, i) => (i ? 90 : 98))); assert.equal((await fix(a, 'kasten')).points, 2);
+  // where somebody has repaired something the light stays, until the admin starts again from nothing
+  assert.deepEqual((await of(a)).lit, { kasten: 1 }); await put(CATS.map((_, i) => (i ? 0 : FULL))); assert.deepEqual((await of(a)).lit, { kasten: 1 });
   // what somebody has built stays when they go
-  profiles.remove?.(a.id); assert.equal((await ask('GET', '/life')).districts[0].points[0], FULL);
+  profiles.remove?.(a.id); assert.equal((await ask('GET', '/life')).districts[0].points[0], FULL); assert.deepEqual((await ask('GET', '/life')).districts[0].lit, { kasten: 1 });
+  await put(CATS.map(() => 0)); assert.deepEqual((await ask('GET', '/life')).districts[0].lit, {});
 });

@@ -13,6 +13,8 @@ __pycache__/
 *.pyc
 .DS_Store
 *.log
+# the board of the building site, see tools/werkstatt.mjs
+werkstatt/
 *.tsbuildinfo
 tools/motion/.cache/
 tools/characters/sculpt/work/

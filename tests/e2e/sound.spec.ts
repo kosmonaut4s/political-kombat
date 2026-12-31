@@ -60,7 +60,7 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
   await page.getByTestId('menu').locator('.menu-row').first().click(); await page.getByText('Einzeldebatte').click();
   await page.locator('[data-char=habeck]').click(); await page.getByTestId('confirm').click(); await page.locator('[data-char=scholz]').click(); await page.getByTestId('confirm').click();
   await page.locator('[data-arena=tvstudio]').click(); await page.getByTestId('confirm-arena').click(); await live(page); await ready(page);
-  await expect.poll(async () => (await sound(page)).music).toBe('studio'); expect(await sound(page)).toMatchObject({ ready: true, ambience: 'studio' });
+  await expect.poll(async () => (await sound(page)).music).toBe('studio'); /* the room comes from a file of its own */ await expect.poll(() => sound(page)).toMatchObject({ ready: true, ambience: 'studio' });
   const all = new Set<string>(), act = async (keys: string[], hold = 60) => { await ready(page, 0.9); for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(hold); for (const k of keys) await page.keyboard.up(k); await page.waitForTimeout(1100); for (const id of await played(page)) all.add(id); expect((await sound(page)).voices).toBeLessThanOrEqual(18); };
   for (const k of ['KeyJ', 'KeyK', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'Space']) await act([k]);
   await act(['KeyD', 'KeyJ']); await act(['KeyS', 'KeyK']); await act(['KeyS', 'KeyU']); await act(['KeyD', 'KeyO']); await act(['KeyS', 'KeyO']);

@@ -1,0 +1,87 @@
+import { useEffect, useReducer, useState } from 'react';
+import { sendFeedback } from '@/services/feedback';
+import type { Left } from '@/store/place';
+import { ago, type SiteItem, siteImage, STATES, useSite, type Verdict, VERDICTS, watchSite } from '@/store/site';
+
+// Only for development and only in German: a published build does not contain this file, see router.tsx.
+
+/** The board, asked for every two seconds, and a clock that goes on in between. */
+function useBoard() {
+  const all = useSite(), [, tick] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => { const end = watchSite(), n = setInterval(tick, 1000); return () => { end(); clearInterval(n); }; }, []);
+  return all;
+}
+const COLORS: Partial<Record<SiteItem['state'], string>> = { VERIFIED: 'text-emerald-400', TESTED: 'text-emerald-400', 'IN DEVELOPMENT': 'text-gold', 'NEEDS FIX': 'text-signal', BLOCKED: 'text-signal' };
+
+/** What the player says about it. It goes to the mailbox of the admin like every other feedback, with the errors this page has seen. */
+function Judge({ item, errors }: { item: SiteItem; errors: string[] }) {
+  const [words, setWords] = useState(''), [sent, setSent] = useState<Verdict | 'wait' | 'failed' | null>(null), said = sent && sent !== 'wait' && sent !== 'failed' ? sent : item.verdict;
+  const send = async (v: Verdict) => { setSent('wait'); setSent(await sendFeedback(v === 'APPROVED' ? 'add' : 'bug', `[Baustelle ${item.id}] ${v}: ${words.trim()}${errors.length && v !== 'APPROVED' ? `\nFehler: ${errors.slice(0, 3).join(' | ')}` : ''}`, 'de') ? v : 'failed'); };
+  return (
+    <div className="mt-3 border-t border-edge pt-3">
+      <textarea className="w-full bg-ink/70 p-2" rows={2} maxLength={700} placeholder="Was soll anders sein? (kann leer bleiben)" aria-label="Was soll anders sein?" value={words} onChange={(e) => setWords(e.target.value)} />
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="seg">{(Object.entries(VERDICTS) as [Verdict, string][]).map(([v, name]) => <button key={v} type="button" aria-pressed={said === v} disabled={sent === 'wait'} data-verdict={v} onClick={() => void send(v)}>{name}</button>)}</div>
+        <span role="status" className={sent === 'failed' ? 'text-signal' : 'text-mute'}>{sent === 'wait' ? 'Wird gesendet …' : sent === 'failed' ? 'Nicht angekommen. Läuft der Spiel-Server?' : sent ? 'Ist angekommen.' : item.words ? `Du hast geschrieben: ${item.words}` : ''}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Everything about the work on the game: what is being built, what was changed and how it can be tried. `onGo` leads to a place in Berlin, `onPath` to a page. */
+export function SiteBoard({ onGo, onPath }: { onGo(to: Left): void; onPath(path: string): void }) {
+  const { site, errors } = useBoard(), [only, setOnly] = useState<SiteItem['state'] | ''>('');
+  if (!site) return <p className="text-mute" role="status">Noch kein Stand. Die Tafel sucht alle zwei Sekunden danach.</p>;
+  const { now, items, build } = site, states = [...new Set(items.map((i) => i.state))];
+  return (
+    <div data-testid="site-board" className="leading-relaxed">
+      {now && <section className="sheet border-l-4 border-gold p-5">
+        <p className="label text-gold">Hier wird gerade gebaut · {ago(now.at)}</p>
+        <h2 className="title text-3xl">{now.title}</h2>
+        <p className="mt-1" role="status">{now.step}</p>
+        {now.place && <button type="button" className="btn btn-red mt-3" data-testid="site-watch" onClick={() => onGo(now.place!)}>Hingehen und zuschauen</button>}
+        {now.steps.length > 0 && <ol className="mt-3 grid gap-x-6 sm:grid-cols-2">{now.steps.map((s, i) => <li key={s} className={i < now.done ? 'text-emerald-400' : i === now.done ? 'text-gold' : 'text-mute'}>{i < now.done ? '✓' : i === now.done ? '▶' : '○'} {s}</li>)}</ol>}
+      </section>}
+      {states.length > 1 && <div className="seg mt-4" role="group" aria-label="Stand">{(['', ...states] as const).map((s) => <button key={s} type="button" aria-pressed={only === s} onClick={() => setOnly(s)}>{s ? STATES[s] : 'Alle'} ({s ? items.filter((i) => i.state === s).length : items.length})</button>)}</div>}
+      {items.filter((i) => !only || i.state === only).map((i) => (
+        <section key={i.id} className="sheet mt-4 p-5" data-site={i.id}>
+          <p className={`label ${COLORS[i.state] ?? 'text-mute'}`}>{STATES[i.state]} · {ago(i.at)}</p>
+          <h3 className="title text-2xl">{i.title}</h3>
+          <p className="mt-1">{i.what}</p>
+          {i.images.length > 0 && <div className="scroll mt-3 flex gap-2 overflow-x-auto">{i.images.map((n) => <a key={n} href={siteImage(n)} target="_blank" rel="noreferrer" className="shrink-0"><img src={siteImage(n)} alt={`Bild aus dem Spiel: ${i.title}`} loading="lazy" className="h-44" /></a>)}</div>}
+          {i.test && <p className="mt-3"><b>So testest Du es:</b> {i.test}</p>}
+          {i.limits && <p className="mt-1 text-paper/75"><b>Noch offen:</b> {i.limits}</p>}
+          {(i.place || i.path) && <button type="button" className="btn btn-red mt-3" data-testid="site-go" onClick={() => { if (i.place) onGo(i.place); else onPath(i.path); }}>Im Spiel ansehen</button>}
+          {i.state !== 'PLANNED' && <Judge item={i} errors={errors} />}
+        </section>
+      ))}
+      <section className="sheet mt-4 p-5">
+        <h3 className="title text-2xl">Technik</h3>
+        <p className="mt-1 tabular-nums">Version {build.version} · Stand {build.commit} · {ago(build.at)}</p>
+        {build.checks.map((c) => <p key={c.name}><span className={c.ok ? 'text-emerald-400' : 'text-signal'}>{c.ok ? '✓' : '✗'}</span> {c.name}: {c.result}</p>)}
+        <p className={errors.length ? 'text-signal' : 'text-mute'}>{errors.length ? `Fehler seit dem Laden: ${errors.length}. ${errors[0]}` : 'Seit dem Laden dieser Seite kein Fehler.'}</p>
+        <details className="mt-2"><summary>Letzte Sicherungspunkte ({build.points.length})</summary><ul className="mt-1">{build.points.map((p) => <li key={p.commit}><span className="text-gold tabular-nums">{p.commit}</span> {p.text} <span className="text-mute">({ago(p.at)})</span></li>)}</ul></details>
+        <details className="mt-2"><summary>Zuletzt geänderte Dateien ({build.files.length})</summary><ul className="mt-1 wrap-anywhere">{build.files.map((f) => <li key={f}>{f}</li>)}</ul></details>
+      </section>
+    </div>
+  );
+}
+
+/** In Berlin: what is being built right now, and with J or a click one stands in front of it. The place stays when the page loads anew by itself. */
+export function SiteChip({ here, onGo, onOpen }: { here(): { x: number; z: number }; onGo(to: Left): void; onOpen(): void }) {
+  const { site, errors } = useBoard(), now = site?.now, to = now?.place;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => { if (e.code !== 'KeyJ' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || (e.target as Element).closest?.('input, select, textarea') || document.querySelector('[data-modal]')) return; e.preventDefault(); if (to && !e.shiftKey) onGo(to); else onOpen(); };
+    addEventListener('keydown', down); return () => removeEventListener('keydown', down);
+  }, [to, onGo, onOpen]);
+  if (!site) return null;
+  const at = here(), near = to && Math.hypot(to.x - at.x, to.z - at.z) < 60;
+  return (
+    <div className="pointer-events-auto max-w-[min(26rem,60vw)] border-l-4 border-gold bg-ink/80 px-3 py-2 text-[0.95rem] leading-snug" data-testid="site-chip">
+      <p className="label text-gold">🏗️ {now ? now.title : 'Baustelle'}{now?.steps.length ? ` · ${Math.min(now.done + 1, now.steps.length)}/${now.steps.length}` : ''}</p>
+      {now && <p role="status">{now.step} <span className="text-mute">{ago(now.at)}</span></p>}
+      {errors.length > 0 && <p className="text-signal">Fehler: {errors.length}</p>}
+      <div className="mt-1 flex flex-wrap gap-2">{to && !near && <button type="button" className="label underline" data-testid="site-chip-go" onClick={() => onGo(to)}><kbd className="key">J</kbd> Hingehen</button>}{near && <span className="text-emerald-400">Du stehst davor.</span>}<button type="button" className="label underline" data-testid="site-chip-open" onClick={onOpen}>Alles ansehen</button></div>
+    </div>
+  );
+}

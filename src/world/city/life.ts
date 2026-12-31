@@ -75,8 +75,11 @@ export const within = (d: District, x: number, z: number): number => {
 export const inDistrict = (x: number, z: number): boolean => DISTRICTS.some((d) => within(d, x, z) > 0);
 export const districtAt = (x: number, z: number): District | null => DISTRICTS.find((d) => within(d, x, z) > 0.5) ?? null;
 
+export type Lit = Readonly<Record<string, number>>;
+/** Metres around a place that has been repaired so often in which everything lives again, and the last of them, over which that ends. */
+export const litReach = (n: number): number => (n > 0 ? Math.min(90, 40 + 8 * n) : 0), LIT_SOFT = 14;
 /** What the server says of a district. The second half only for somebody with a profile. */
-export interface Told { id: string; levels: Levels; stage: number; mine?: number; today?: number; day?: number; done?: readonly string[]; board?: readonly { nick: string; you: boolean; n: number }[] }
+export interface Told { id: string; levels: Levels; stage: number; /** how often each place has been repaired, by whomever */ lit: Lit; mine?: number; today?: number; day?: number; done?: readonly string[]; board?: readonly { nick: string; you: boolean; n: number }[] }
 const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 /** What comes over the line or lies in the browser is not trusted: what is not whole is left out. */
 export function parseLife(v: unknown): Told[] {
@@ -85,6 +88,7 @@ export function parseLife(v: unknown): Told[] {
     if (!d || !DISTRICTS.some((k) => k.id === d.id) || !Array.isArray(d.points) || d.points.length !== SENT.length || !d.points.every((n) => typeof n === 'number' && n >= 0 && n <= 100)) return [];
     const levels = Object.fromEntries(SENT.map((c, i) => [c, (d.points as number[])[i] / 100])) as Record<Cat, number>;
     const board = Array.isArray(d.board) ? d.board.slice(0, 10).flatMap((b: Record<string, unknown> | null) => (b && typeof b.nick === 'string' && count(b.n) !== undefined ? [{ nick: b.nick.slice(0, 40), you: b.you === true, n: count(b.n)! }] : [])) : undefined;
-    return [{ id: d.id as string, levels, stage: stageOf(levels), ...(count(d.mine) !== undefined && { mine: count(d.mine), today: count(d.today) ?? 0, day: count(d.day) ?? 0 }), ...(Array.isArray(d.done) && { done: d.done.filter((s): s is string => typeof s === 'string') }), ...(board && { board }) }];
+    const told = d.lit && typeof d.lit === 'object' ? (d.lit as Record<string, unknown>) : {}, lit = Object.fromEntries(DISTRICTS.find((k) => k.id === d.id)!.spots.flatMap((s) => { const n = Object.hasOwn(told, s.id) ? count(told[s.id]) : 0; return n ? [[s.id, n]] : []; }));
+    return [{ id: d.id as string, levels, stage: stageOf(levels), lit, ...(count(d.mine) !== undefined && { mine: count(d.mine), today: count(d.today) ?? 0, day: count(d.day) ?? 0 }), ...(Array.isArray(d.done) && { done: d.done.filter((s): s is string => typeof s === 'string') }), ...(board && { board }) }];
   });
 }

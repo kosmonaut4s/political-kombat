@@ -1,4 +1,4 @@
-import { LIFE_GLSL } from './LifeField';
+import { LIFE_GLSL, WAKE_GLSL } from './LifeField';
 import { AdditiveBlending, Color, DoubleSide, type IUniform, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, ShaderMaterial } from 'three';
 import { MEMORIAL, NEON, SURF } from '../../city/format';
 import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
@@ -9,7 +9,7 @@ import { FINE, TRACE_REACH } from './StreetsTexture';
 
 /** 0: phones, without anything that costs much per pixel. 1: the mirror only shows the figures. 2: it shows the city. */
 export type Level = 0 | 1 | 2;
-export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
+export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uWake' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
 
 const vec = (c: readonly number[]) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`, layer = ([l, tile]: readonly [number, number]) => `${l}.0, 1.0 / ${tile.toFixed(2)}`;
 
@@ -26,7 +26,7 @@ vec3 lawnAt( vec4 big, vec4 mid ) {
 const COMMON = (level: Level) => /* glsl */`
 #define LEVEL ${level}
 uniform mediump sampler2DArray uFine; uniform float uTime, uFloor;
-${LIFE_GLSL}
+${LIFE_GLSL}${WAKE_GLSL}
 const vec3 PINK = ${vec(NEON[0])}, CYAN = ${vec(NEON[1])}, TEAL = vec3( 0.01, 0.62, 0.5 );
 vec2 gDx, gDy;
 /** a layer of the fine picture; the slopes are handed over because this is used inside of branches */
@@ -275,7 +275,7 @@ void ground() {
     gAlb = mix( gAlb, gAlb * 0.55 + vec3( 0.03, 0.027, 0.021 ) * ( 0.5 + mid.r ), mess * 0.8 * ( 1.0 - lawn ) ); gAlb = mix( gAlb, vec3( 0.1, 0.05, 0.018 ) * ( 0.4 + mid.g ), mess * leaf * 0.7 ); gRough = mix( gRough, 0.9, mess * 0.75 );
   }
   gAlb *= 1.0 - 0.55 * pool; gN *= 1.0 - pool; gRough = mix( gRough, 0.012, pool );
-  gEmit += gAlb * light * 1.7;
+  gEmit += gAlb * light * 1.7 + wakeFloor( p );
   #if LEVEL == 0
   // the sky that the better levels get from their environment map
   gEmit += gAlb * vec3( 0.3, 0.3, 0.5 );

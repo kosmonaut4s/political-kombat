@@ -8,12 +8,13 @@ import { AWAKENING, AWAKENING_SPOT, awakening } from '@/world/cinema/awakening';
 import { ARENAS } from '@/world/city/arenas';
 import { readCity } from '@/world/city/City';
 import { SURF } from '@/world/city/format';
-import { ALIVE, CAT_NAMES, CATS, DISTRICTS, meanOf, parseLife, PREVIEW, SENT, SITE, SITES, STAGES, stageOf, within } from '@/world/city/life';
+import { ALIVE, CAT_NAMES, CATS, DISTRICTS, litReach, meanOf, parseLife, PREVIEW, SENT, SITE, SITES, STAGES, stageOf, within } from '@/world/city/life';
 import { BOARDS, placesIn } from '@/world/city/places';
 import { STALLS } from '@/world/city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { calm } from '@/world/fight/passerby';
+import { LifeField } from '@/world/view/city/LifeField';
 import { openSpots } from '@/world/view/Repairs';
 
 const [D] = DISTRICTS, told = (points: number[], more = {}) => ({ id: D.id, points, stage: 0, ...more });
@@ -31,6 +32,18 @@ describe('how far a district is', () => {
     const [d] = parseLife([told(SENT.map(() => 40), { mine: 8, today: 4, day: 24, done: ['kasten', 7], board: [{ nick: 'Anna', you: true, n: 8 }, { nick: 3 }] })]);
     expect(d).toMatchObject({ mine: 8, today: 4, done: ['kasten'], board: [{ nick: 'Anna', you: true, n: 8 }] }); expect(openSpots([d])).toHaveLength(13);
     expect(openSpots(parseLife([told(SENT.map((c) => (c === 'strom' ? 100 : 0)))]))).toHaveLength(12);
+  });
+  it('believes only whole numbers of places that there are', () => expect(parseLife([told(SENT.map(() => 0), { lit: { kasten: 2, nix: 3, laden: -1, beet: 'x', toString: 1 } })])[0].lit).toEqual({ kasten: 2 }));
+  it('lights up around what was repaired, slowly, from there outwards, and stays so', () => {
+    const f = new LifeField(), [dark] = PREVIEW, [a, , , b] = D.spots, run = (s: number) => { for (let i = 0; i < s * 20; i++) f.update(0.05); }, at = (d: number) => f.at(a.x + d, a.z, 'strom');
+    expect(f.set(D.id, dark, true)).toEqual([]); expect(at(0)).toBe(0);
+    expect(f.set(D.id, dark, false, { [a.id]: 1 })).toEqual([a.id]); expect(f.moving(D.id)).toBe(true); expect(at(0)).toBeLessThan(0.01);
+    run(4); expect(at(0)).toBeGreaterThan(0.2); expect(at(0)).toBeLessThan(0.8); expect(at(20)).toBe(0);
+    run(30); expect(f.moving(D.id)).toBe(false); expect(at(0)).toBe(1); expect(at(30)).toBeGreaterThan(0.9); expect(at(litReach(1) + 1)).toBe(0); expect(f.at(b.x, b.z, 'strom')).toBe(0);
+    // once more: what is lit does not go out, and it gets further
+    expect(f.set(D.id, dark, false, { [a.id]: 2 })).toEqual([a.id]); expect(at(30)).toBeGreaterThan(0.9); run(40); expect(at(litReach(1) + 1)).toBeGreaterThan(0);
+    // whoever comes later finds it like that
+    const g = new LifeField(); expect(g.set(D.id, dark, true, { [a.id]: 2 })).toEqual([]); expect(g.at(a.x, a.z, 'leute')).toBe(1); expect(g.set(D.id, dark, true, {})).toEqual([]); expect(g.at(a.x, a.z, 'leute')).toBe(0);
   });
   it('has a text for everything, in English too', () => {
     for (const s of [D.name === 'Alexanderplatz' ? D.why : D.name, ...Object.values(CAT_NAMES), ...STAGES.flatMap((s) => [s.name, s.text]), ...D.spots.flatMap((s) => [s.title, s.act, s.done]), ...AWAKENING.text]) expect(translate(s, 'en'), s).not.toBe(s);
