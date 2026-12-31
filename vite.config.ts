@@ -107,7 +107,8 @@ export default defineConfig(({ command }) => ({
         importScripts: [`./${takeoverName}`],
         // App shell, pictures and movements are kept as a whole per version; models, textures and sounds are kept once they have been used.
         globPatterns: ['**/*.{js,css,html,webmanifest,woff2}', 'icons/*.png', 'assets/ui/*.{webp,png}', 'assets/motion/*'],
-        globIgnores: ['sw.js', 'workbox-*.js', takeoverName],
+        // the books and letters of further languages come only to those who choose one, and are kept from then on
+        globIgnores: ['sw.js', 'workbox-*.js', takeoverName, 'assets/i18n.*.js', 'assets/*-latin-ext-*.woff2'],
         // What has no hash in its name is compared by content. The plugin takes everything in assets/ for hashed, whatever it is called.
         dontCacheBustURLsMatching: /\.[0-9a-f]{8}\.\w+$|-[\w-]{8}\.(?:js|css|woff2)$/,
         // Right after an update the servers still hand out old copies here and there. With the checksum a mixture of two versions is refused and fetched again later.
@@ -120,7 +121,7 @@ export default defineConfig(({ command }) => ({
         navigateFallbackDenylist: [/\/preview\//],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => /\/assets\/(characters|story|textures|audio)\//.test(url.pathname),
+            urlPattern: ({ url }) => /\/assets\/((characters|story|textures|audio)\/|i18n\.|[^/]*-latin-ext-)/.test(url.pathname),
             handler: 'CacheFirst',
             options: { cacheName: 'pk-files', expiration: { maxEntries: 220, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
           },
