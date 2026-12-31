@@ -3,13 +3,13 @@ import { serve } from './economy.kit';
 import { SLOW } from './helpers';
 
 interface Offer { kind: string; car: number; x: number; y: number; z: number; flies: boolean }
-interface Flown { kind: string; n: number; x: number; y: number; z: number }
+interface Flown { kind: string; n: number; x: number; y: number; z: number; held?: object | null }
 interface W { __world: {
   seated: string | null; coming: boolean; dials: { speed: number } | null; hail(high: boolean): Offer | null; jumpTo(x: number, z: number, h: number): Promise<boolean>;
   mover: { x: number; y: number; z: number; vx: number; vz: number; grounded: boolean }; camera: { yaw: number; pitch: number }; ground: { height(x: number, z: number): number | null };
   view: { sky: { nearest(x: number, z: number): Offer | null; ship: { now: Flown }; taken: { own: Flown | null; lent: Set<Flown>; gone(n: number): boolean; all(): Iterable<Flown> } } };
 } }
-const state = (page: Page) => page.evaluate(() => { const { __world: w } = window as unknown as W, { taken, ship } = w.view.sky, some = (o: Flown) => ({ kind: o.kind, n: o.n, x: o.x, y: o.y, z: o.z }); return { seated: w.seated, coming: w.coming, grounded: w.mover.grounded, me: { x: w.mover.x, y: w.mover.y, z: w.mover.z }, high: w.mover.y - (w.ground.height(w.mover.x, w.mover.z) ?? 0), own: taken.own && some(taken.own), all: [...taken.all()].map(some), lent: [...taken.lent].map(some), ship: some(ship.now) }; });
+const state = (page: Page) => page.evaluate(() => { const { __world: w } = window as unknown as W, { taken, ship } = w.view.sky, some = (o: Flown) => ({ kind: o.kind, n: o.n, x: o.x, y: o.y, z: o.z, driver: !!o.held }); return { seated: w.seated, coming: w.coming, grounded: w.mover.grounded, me: { x: w.mover.x, y: w.mover.y, z: w.mover.z }, high: w.mover.y - (w.ground.height(w.mover.x, w.mover.z) ?? 0), own: taken.own && some(taken.own), all: [...taken.all()].map(some), lent: [...taken.lent].map(some), ship: some(ship.now) }; });
 const pic = async (page: Page, name: string, wait = 0) => { if (!process.env.PICS) return; await page.waitForTimeout(wait); await page.screenshot({ path: `${process.env.PICS}/${name}.png` }); };
 const watch = async (page: Page) => { for (let i = 0; i < (process.env.PICS ? 12 : 1); i++) { await page.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; if (o) { const dx = o.x - w.mover.x, dz = o.z - w.mover.z; w.camera.yaw = Math.atan2(dx, dz) + 0.25; w.camera.pitch = Math.min(0.9, Math.atan2(o.y - w.mover.y, Math.hypot(dx, dz))); } }); await page.waitForTimeout(80); } };
 /** Two cities at once, drawn by the processor on GitHub: small pictures, and more time to load. */
@@ -45,6 +45,8 @@ for (const [kind, x, z, name] of [['sky-car', 700, 243, 'wagen'], ['sky-parcel',
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]); await page.waitForTimeout(1500);
     if (process.env.PICS) { await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; return o.y > 100 ? w.jumpTo(-258, 85, 0) : w.jumpTo(o.x - 24, o.z + 2, 0); }); await live(other); } await watch(other); await pic(other, `${name}-4-zuschauer`);
     const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.abs(seen.lent[0].y - here.me.y)).toBeLessThan(3); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
+    // whoever flies a hover car is to be seen in it, by themselves and by others
+    if (kind === 'sky-car') { expect(here.own!.driver).toBe(true); await expect.poll(async () => (await state(other)).lent[0]?.driver, { timeout: 10_000 * SLOW }).toBe(true); }
     // out of it up there: the way down is a gentle one, and it is back in the sky
     await page.keyboard.press('KeyE'); await expect.poll(async () => (await state(page)).seated).toBeNull(); await pic(page, `${name}-5-schwebt`, 900);
     await expect.poll(async () => { const s = await state(page); return s.grounded && s.high < 3; }, { timeout: 30_000 * SLOW }).toBe(true); await expect.poll(async () => (await state(other)).lent.length, { timeout: 10_000 * SLOW }).toBe(0); expect((await state(other)).all).toEqual([]);
@@ -55,4 +57,26 @@ for (const [kind, x, z, name] of [['sky-car', 700, 243, 'wagen'], ['sky-parcel',
     }
     expect(errors.flat()).toEqual([]);
   } finally { await other.close(); await kit.close(); }
+});
+
+interface Ride { __world: { along: boolean; mover: { x: number; y: number; z: number; grounded: boolean }; mate: { climb: object | null; host: { sits: boolean } } | null; view: { sky: { traffic: { flyers: { kind: number }[] }; taken: { lent: Set<{ held?: object | null; mine?: boolean; gate?: number }> } } } } }
+test('Berlin: somebody gets in beside whoever has a hover car, flies along and is set down gently up there', async ({ page }) => {
+  test.setTimeout(90_000 * SLOW);
+  const kit = await serve();
+  try {
+    const errors = await kit.lead(page, await kit.join('Anna')), boris = await (await kit.join('Boris')).enter(303, 286), seats = () => (boris.heard.filter((m) => m.t === 'with').at(-1)?.all ?? []).length;
+    await page.goto('./?debug#/berlin'); await live(page); await page.evaluate(() => (window as unknown as W).__world.jumpTo(300, 286, 1.6));
+    const [y, n] = await page.evaluate(() => { const { __world: w } = window as unknown as W & Ride; return [w.ground.height(303, 286)!, w.view.sky.traffic.flyers.findIndex((f) => f.kind === 0)]; }), ride = 23 + 20 * n;
+    boris.say({ t: 'at', at: [303, y, 286, 0, 0, 1] }); boris.say({ t: 'hull', take: [3, n] }); let rises = 0;
+    const tells = setInterval(() => { const h = rises && Math.min(32, ((Date.now() - rises) / 1000) * 5); boris.say({ t: 'at', at: [303, y + h, 286, 0, 0, rises ? 0 : 1, ride] }); }, 100);
+    try {
+      const me = () => page.evaluate(() => { const { __world: w } = window as unknown as Ride, [o] = w.view.sky.taken.lent; return { along: w.along, sits: !!w.mate?.host.sits, climbs: !!w.mate?.climb, y: w.mover.y, grounded: w.mover.grounded, driver: !!o?.held, mine: !!o?.mine }; });
+      await expect(page.getByText('Bei Boris mitfahren')).toBeVisible({ timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE');
+      await expect.poll(async () => { const s = await me(); return s.sits && !s.climbs; }, { timeout: 40_000 * SLOW }).toBe(true); expect(seats()).toBe(1); await pic(page, 'mitflug-1-sitzt', 500);
+      rises = Date.now(); await expect.poll(async () => (await me()).y - y, { timeout: 30_000 * SLOW }).toBeGreaterThan(25); expect(await me()).toMatchObject({ along: true, sits: true, climbs: false, driver: true, mine: true }); await pic(page, 'mitflug-2-oben', 300);
+      await page.keyboard.press('KeyE'); await expect.poll(async () => (await me()).along).toBe(false); const high = (await me()).y; expect(high - y).toBeGreaterThan(10); await pic(page, 'mitflug-3-schwebt', 700);
+      await expect.poll(async () => { const s = await me(); return s.grounded && s.y - y < 2; }, { timeout: 30_000 * SLOW }).toBe(true); await expect.poll(seats).toBe(0);
+    } finally { clearInterval(tells); }
+    boris(); expect(errors).toEqual([]);
+  } finally { await kit.close(); }
 });

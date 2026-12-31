@@ -16,14 +16,14 @@ import { tr } from '@/i18n';
 import { Walker } from '../actor/Walker';
 import { TITLES, withWorn, type Worn, wornOf } from '../actor/wear';
 import type { Ground } from '../core/Ground';
-import type { Mover } from '../core/mover';
+import { floor, type Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
 import { nearMemorial, type Spot } from '../fight/spot';
 import { frameOf, guestOf, type Held, held, hold, lay, postOf } from '../play/cabin';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform } from '../play/climb';
 import { LANDS, type River } from '../play/hull';
 import { Bearing, DRIVES } from '../play/drive';
-import { type Cab, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride } from '../play/seat';
+import { type Cab, hasDoor, isBoat, isCar, isHull, isShut, isSky, type Host, type Lent, type Pose, type Ride } from '../play/seat';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
@@ -116,14 +116,14 @@ export class Others implements Extra {
   lift(): { id: number; name: string } | null {
     if (!this.mated || this.hidden) return null; const { x, y, z } = this.mover; let best: Other | null = null, least = LIFT;
     for (const o of this.all.values()) {
-      const at = o.track.last; if (!at || !isCar(at.ride) || !guestOf(at.ride) || /* seen at the wheel already, everything is shown a moment late */ o.post?.kind !== at.ride || o.post.climb || at.speed > STANDS || !at.grounded || Math.abs(at.y - y) > 1.2 || [...this.mates].some((m) => m.includes(o.id))) continue;
+      const at = o.track.last; if (!at || !hasDoor(at.ride) || !guestOf(at.ride) || /* seen at the wheel already, everything is shown a moment late */ o.post?.kind !== at.ride || o.post.climb || at.speed > STANDS || !at.grounded || Math.abs(at.y - y) > 1.2 || [...this.mates].some((m) => m.includes(o.id))) continue;
       const d = DRIVES[at.ride], s = Math.sin(at.heading), c = Math.cos(at.heading), dx = x - at.x, dz = z - at.z, far = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - d.wide), Math.max(0, Math.abs(dx * s + dz * c) - d.long - d.wide)); if (far < least) { least = far; best = o; }
     }
     return best && { id: best.id, name: best.name };
   }
   /** Rides along with that one: asks for the seat, and says where the car is in every picture. */
   along(id: number): Host | null {
-    const kind = this.all.get(id)?.track.last?.ride; if (!isCar(kind)) return null;
+    const kind = this.all.get(id)?.track.last?.ride; if (!hasDoor(kind)) return null;
     const host: NonNullable<Others['host']> = { id, kind, state: 'free', door: 0, within: false, sits: false, pose: (dt) => { const o = this.all.get(id), p = o ? this.steer(o, dt) : null; return p?.kind === kind ? p : null; },
       ask: () => { host.state = 'asked'; this.link?.send({ t: 'with', of: id }); }, leave: () => { if (host.state === 'asked' || host.state === 'ours') this.link?.send({ t: 'with', of: null }); host.state = 'gone'; if (this.host === host) this.host = null; } };
     return (this.host = host);
@@ -138,12 +138,16 @@ export class Others implements Extra {
   private begin(): number { if (!this.begun) { this.begun = true; this.now = performance.now(); } return this.now; }
   /** Where the car of somebody is in this picture; null when they drive none. */
   private steer(o: Other, dt: number): Pose | null {
-    const now = this.begin(), at = o.track.at(now), kind = at?.ride; if (!at || !isCar(kind)) return null;
+    const now = this.begin(), at = o.track.at(now), kind = at?.ride; if (!at || !hasDoor(kind)) return null;
     if (o.bearing?.kind !== kind) o.bearing = new Bearing(kind); const b = o.bearing; if (o.steered !== now) { o.steered = now; b.update(dt, at, this.ground); }
-    const { x, y, z, heading: yaw, speed } = at; return { kind, x, y, z, yaw, speed, b, lies: { x, y: y + DRIVES[kind].float + b.rise, z, yaw, pitch: b.pitch, bank: -b.roll }, out: !at.grounded && speed < 0.05 };
+    const { x, y, z, heading: yaw, speed } = at; return { kind, x, y, z, yaw, speed, b, lies: { x, y: isCar(kind) ? y + DRIVES[kind].float + b.rise : y, z, yaw, pitch: b.pitch, bank: -b.roll }, out: this.quits(kind, at) };
   }
+  /** They are getting out: they stand, and say that they are not on the ground. In the air that is no wonder, so what flies has to stand on something. */
+  private quits(ride: Ride, { x, y, z, grounded, speed }: At): boolean { return !grounded && speed < 0.05 && (!isSky(ride) || (ride === 'sky-car' && Math.abs(y - (floor(this.ground, x, y, z) ?? Infinity)) < 0.04)); }
   /** How far the door on the right of somebody's car is open: the player's own with 0. */
   gate(id = 0): number { if (this.host?.id === id) return this.host.door; id ||= this.you; for (const o of this.all.values()) if (o.by === id && o.post?.guest) return o.post.held?.door ?? 0; return 0; }
+  /** What the car of somebody has to know about whoever sits beside them. */
+  private sitter(id: number) { const mine = this.host?.id === id && this.host.sits; return { gate: this.gate(id), within: mine && this.host!.within, mine }; }
   private look = 0;
   private told = '';
   private busy = false;
@@ -246,7 +250,7 @@ export class Others implements Extra {
       if (o.cab.morph > 0 && !this.hidden) { cabs.push(o.cab); if (this.mine() !== 'taxi') keepOut(o.cab, this.mover); }
       // what flies high is seen from far away, long before its driver has a figure here
       const high = at && !this.hidden && isSky(at.ride) ? at.ride : null; if (isSky(o.lent?.kind) && (o.lent.kind !== high || o.car !== (at?.car ?? 0))) { o.lent.end(); o.lent = o.bearing = null; }
-      if (at && high) { if (!isSky(o.lent?.kind)) { o.lent?.end(); o.car = at.car ?? 0; o.lent = this.view?.sky?.taken.lend(high, o.car) ?? null; o.bearing = new Bearing(high); } o.bearing?.update(dt, at, this.ground); if (o.bearing) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, o.bearing, at.heading); }
+      if (at && high) { if (!isSky(o.lent?.kind)) { o.lent?.end(); o.car = at.car ?? 0; o.lent = this.view?.sky?.taken.lend(high, o.car) ?? null; o.bearing = new Bearing(high); } if (hasDoor(high)) this.steer(o, dt); else o.bearing?.update(dt, at, this.ground); if (o.bearing) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, o.bearing, at.heading, o.walker && o.awake && o.post?.kind === high ? o.post.held : null, this.sitter(o.id)); }
       if (!o.walker || !o.sign || !at) continue;
       if (o.bout?.over) this.part(o);
       if (o.bout?.live && !this.hidden) {
@@ -268,13 +272,13 @@ export class Others implements Extra {
       if (isCar(ride)) this.steer(o, dt); else if (ride && !isSky(ride)) o.bearing?.update(dt, at, this.ground); const b = ride ? o.bearing : null;
       // the same seat, the same hands on the wheel as for whoever drives it
       if (!seat) o.stood = { x: at.x, y: at.y, z: at.z, heading: at.heading, t: this.time };
-      const out = !!seat && !isSky(seat) && !at.grounded && (guest || at.speed < 0.05); if (out) at.grounded = true;
+      const out = !!seat && (guest ? !at.grounded : this.quits(seat, at)); if (out) at.grounded = true;
       if (o.post?.kind !== seat || o.post.guest !== guest) o.post = seat && { kind: seat, guest, held: held(seat, guest), climb: this.climbs(o, seat, at, dt, guest) }; const p = o.post; if (p?.held && seat) { if (out && !p.climb?.out) { const [a, l] = beside(seat, guest), tram = seat === 'tram', here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, to = tram ? this.stop(here, null) : isBoat(seat) ? this.river?.shore(this.ground, at.x, at.z, 1.8, LANDS) : null, bank = to && (tram ? atDoor : ashore)(here, to); if (bank || !isHull(seat)) p.climb = { k: p.climb?.k ?? 1, out: true, from: bank ?? new Vector3(a, isCar(seat) ? -DRIVES[seat].float : 0, l), yaw: 0 }; } else if (!out && p.climb?.out) p.climb = null; if (p.climb && climbOn(p.climb, seat, Math.min(dt, SLOW)) && !p.climb.out) p.climb = null; during(p.held, p.climb); }
       // a boat has its place from the water, a tram from its rails: it is put there first, and whoever drives it into it
       if (b && isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, () => undefined, b, at.heading, o.post?.held);
       const sits = ((b || host) && o.post?.held) || null, lies = host?.lies ?? (isHull(ride) ? o.lent?.lies : null) ?? { x: at.x, y: at.y + (ride && isCar(ride) && b ? DRIVES[ride].float + b.rise : 0), z: at.z, yaw: at.heading, pitch: b?.pitch ?? 0, bank: -(b?.roll ?? 0) }; if (sits && seat) hold(sits, seat, b);
-      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...((b || host) && { lean: b ?? host?.b }), held: sits, frame: sits && frameOf(lies, FRAME) }, true, host || (b && isHull(ride)) ? { clip: 'car', frame: 10 } : b && isCar(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
-      if (b && ride && !isSky(ride)) { if (!isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, (m) => lay(lies, m), b, at.heading, sits, { gate: this.gate(o.id), within: this.host?.id === o.id && this.host.within, mine: this.host?.id === o.id && this.host.sits }); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
+      o.walker.update(dt, this.time, { ...at, /* who sits on something high up leans over that, not over the street */ grounded: at.grounded || isSky(ride), floor: at.grounded || isSky(ride) ? at.y : Math.min(at.y, this.ground.height(at.x, at.z) ?? at.y), rise: 0, ...((b || host) && { lean: b ?? host?.b }), held: sits, frame: sits && frameOf(lies, FRAME) }, true, host || (b && isHull(ride)) ? { clip: 'car', frame: 10 } : b && hasDoor(ride) ? { clip: 'car', frame: 10 + b.wheel * 10 } : b && !isShut(ride) ? { clip: ride === 'sky-parcel' ? 'hover' : ride!, frame: 10 + b.wheel * 10 } : at.ride === 'bench' ? { clip: 'bench', frame: 0 } : this.does(o, now), true);
+      if (b && ride && !isSky(ride)) { if (!isHull(ride)) o.lent?.lead(at.x, at.y, at.z, at.heading, (m) => lay(lies, m), b, at.heading, sits, this.sitter(o.id)); if (!isHull(ride)) this.view?.fx?.ride(o.id, ride, at.x, at.y, at.z, at.heading, b, dt, at.grounded); }
     }
     this.begun = false; this.park(cabs);
     // the people make room for the nearest fight and look on
@@ -293,14 +297,14 @@ export class Others implements Extra {
   private stop(tram: { x: number; y: number; z: number; yaw: number }, near: { x: number; z: number } | null) { return platform(tram, near, (x, z) => { const y = this.ground.height(x, z); return y === null ? null : { x, y, z }; }); }
   /** How somebody gets in who has just stood beside it; null for whoever is seen driving already. */
   private climbs({ stood }: Other, ride: Ride, at: At, dt: number, guest = false): Climb | null {
-    if (!stood || this.time - stood.t - dt > 0.5 || at.speed > 1 || isSky(ride)) return null;
+    if (!stood || this.time - stood.t - dt > 0.5 || at.speed > 1 || (isSky(ride) && ride !== 'sky-car')) return null;
     if (isHull(ride)) {
       // the picture between the door and the seat, which are 8 metres apart in a tram, has moved them away from it already: only their side is known
       const here = { x: at.x, y: at.y, z: at.z, yaw: at.heading }, tram = ride === 'tram', place = tram ? (Math.hypot(stood.x - at.x, stood.z - at.z) < 9 ? this.stop(here, stood) : null) : stood, from = place && (tram ? atDoor : ashore)(here, place), yaw = stood.heading - at.heading;
       return from && { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
     }
-    const s = Math.sin(at.heading), c = Math.cos(at.heading), dx = stood.x - at.x, dz = stood.z - at.z, [a, l] = beside(ride, guest), car = isCar(ride), from = new Vector3(dx * c - dz * s, stood.y - at.y - (car ? DRIVES[ride].float : 0), dx * s + dz * c), yaw = stood.heading - at.heading;
-    if (car ? Math.hypot(from.x - a, from.z - l) > 0.6 : Math.hypot(from.x, from.z) > 1.4) from.set(a, car ? -DRIVES[ride].float : 0, l); return { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+    const s = Math.sin(at.heading), c = Math.cos(at.heading), dx = stood.x - at.x, dz = stood.z - at.z, [a, l] = beside(ride, guest), low = isCar(ride) ? -DRIVES[ride].float : 0, from = new Vector3(dx * c - dz * s, stood.y - at.y + low, dx * s + dz * c), yaw = stood.heading - at.heading;
+    if (hasDoor(ride) ? Math.hypot(from.x - a, from.z - l) > 0.6 : Math.hypot(from.x, from.z) > 1.4) from.set(a, low, l); return { k: 0, out: false, from, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
   }
 
   /** The others see every blow: a new one at once, and how it goes on with the next message. */
