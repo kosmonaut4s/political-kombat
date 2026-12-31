@@ -69,7 +69,7 @@ export interface View extends Keeper {
   readonly arenas?: { fight(id: string | null, pf: number): void };
   /** how far the districts have come back to life, and what stands there because of it */
   readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
-  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
+  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; wake(at: { x: number; z: number }, cat: Cat, power: number): void; lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void; shine(id: string, seconds: number, all: boolean): void; hide(on: boolean): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; shows(p: Person): boolean; /** what they are made of, once some of them are there */ readonly drawn: readonly Object3D[]; /** the same figures below the city, where they are other people */ dive(to: Object3D | null): void; below(folk: Folk, f: Frame, glow: Color): void };
   /** the little robots that help, and the secret files that are not there any more */

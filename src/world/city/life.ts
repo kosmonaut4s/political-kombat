@@ -77,11 +77,21 @@ export const within = (d: District, x: number, z: number): number => {
 export const inDistrict = (x: number, z: number): boolean => DISTRICTS.some((d) => within(d, x, z) > 0);
 export const districtAt = (x: number, z: number): District | null => DISTRICTS.find((d) => within(d, x, z) > 0.5) ?? null;
 
+/** A place as it stands in the save of whoever has repaired it. */
+export const lightKey = (district: string, spot: string): string => `${district}:${spot}`;
+/** What pays once for a district in which somebody has repaired everything, see `ONCE` in server/src/catalog.js. */
+export const lightPrize = (district: string): string => `licht-${district}`;
 export type Lit = Readonly<Record<string, number>>;
 /** Metres around a place that has been repaired so often in which everything lives again, and the last of them, over which that ends. */
 export const litReach = (n: number): number => (n > 0 ? Math.min(90, 40 + 8 * n) : 0), LIT_SOFT = 14;
 /** What the server says of a district. The second half only for somebody with a profile. */
-export interface Told { id: string; levels: Levels; stage: number; /** how often each place has been repaired, by whomever */ lit: Lit; mine?: number; today?: number; day?: number; done?: readonly string[]; board?: readonly { nick: string; you: boolean; n: number }[] }
+export interface Told { id: string; levels: Levels; stage: number; /** how often each place has been repaired, by whomever */ lit: Lit; /** where this player has ever repaired something */ own?: readonly string[]; mine?: number; today?: number; day?: number; done?: readonly string[]; board?: readonly { nick: string; you: boolean; n: number }[] }
+/** The districts as one player has them: everything they have repaired themselves is on, and each part of a district is as far as its places are. */
+export const ownLife = (light: readonly string[] | null): Told[] => DISTRICTS.map((d) => {
+  const has = d.spots.filter((s) => light?.includes(lightKey(d.id, s.id))), levels = Object.fromEntries(CATS.map((c) => { const all = d.spots.filter((s) => s.cat === c).length; return [c, all ? has.filter((s) => s.cat === c).length / all : 1]; })) as Record<Cat, number>;
+  return { id: d.id, levels, stage: stageOf(levels), lit: Object.fromEntries(has.map((s) => [s.id, 1])) };
+});
+const names = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : undefined);
 const count = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 /** What comes over the line or lies in the browser is not trusted: what is not whole is left out. */
 export function parseLife(v: unknown): Told[] {
@@ -91,6 +101,6 @@ export function parseLife(v: unknown): Told[] {
     const levels = Object.fromEntries(SENT.map((c, i) => [c, (d.points as number[])[i] / 100])) as Record<Cat, number>;
     const board = Array.isArray(d.board) ? d.board.slice(0, 10).flatMap((b: Record<string, unknown> | null) => (b && typeof b.nick === 'string' && count(b.n) !== undefined ? [{ nick: b.nick.slice(0, 40), you: b.you === true, n: count(b.n)! }] : [])) : undefined;
     const told = d.lit && typeof d.lit === 'object' ? (d.lit as Record<string, unknown>) : {}, lit = Object.fromEntries(DISTRICTS.find((k) => k.id === d.id)!.spots.flatMap((s) => { const n = Object.hasOwn(told, s.id) ? count(told[s.id]) : 0; return n ? [[s.id, n]] : []; }));
-    return [{ id: d.id as string, levels, stage: stageOf(levels), lit, ...(count(d.mine) !== undefined && { mine: count(d.mine), today: count(d.today) ?? 0, day: count(d.day) ?? 0 }), ...(Array.isArray(d.done) && { done: d.done.filter((s): s is string => typeof s === 'string') }), ...(board && { board }) }];
+    return [{ id: d.id as string, levels, stage: stageOf(levels), lit, ...(count(d.mine) !== undefined && { mine: count(d.mine), today: count(d.today) ?? 0, day: count(d.day) ?? 0 }), ...(names(d.done) && { done: names(d.done) }), ...(names(d.own) && { own: names(d.own) }), ...(board && { board }) }];
   });
 }

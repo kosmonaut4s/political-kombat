@@ -7,6 +7,10 @@ import { STATIONS } from '../under/net';
 /** What can be shown on the maps, and hidden again. The first eight are signs of their own, see `Mark`. */
 export const LAYERS = ['places', 'still', 'arenas', 'roofs', 'stations', 'tasks', 'files', 'secrets', 'rivals', 'beaten', 'life', 'fest', 'locked', 'names', 'fellows', 'robots', 'news'] as const;
 export type Layer = (typeof LAYERS)[number];
+export const LAYER_NAMES: Readonly<Record<Layer, string>> = {
+  places: 'Berühmte Orte', still: 'Orte der Stille', arenas: 'Arenen', roofs: 'Dachpartys', stations: 'U-Bahn', tasks: 'Aufträge', files: 'Geheimakten', secrets: 'Geheimnisse', rivals: 'Gegner', beaten: 'Besiegte Gegner',
+  life: 'Stadtaufbau', fest: 'Stadtereignis', locked: 'Noch Verschlossenes', names: 'Straßennamen', fellows: 'Mitspieler (Minikarte)', robots: 'Roboter (Minikarte)', news: 'Neu in Berlin',
+};
 /** A famous place on the maps. `calm`: a memorial, which gets no neon, no glow and nothing that moves. */
 export interface Mark { id: string; layer: Layer; x: number; z: number; title: string; text: string; /** drawn in a square of 24 */ icon: string; calm: boolean; /** what is special in an arena; only arenas have it */ rule?: string; /** a party on a roof */ roof?: boolean; /** stairs to a station of the underground */ rail?: boolean }
 

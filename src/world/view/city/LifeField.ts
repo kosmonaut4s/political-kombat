@@ -5,7 +5,7 @@ import { AREA } from '../../city/format';
 /** Metres for each point of the picture, and how fast a change runs through a district from its middle, in metres each second, over so many metres. */
 const CELL = 12.5, SPEED = 34, WIDE = 60;
 /** Around a place that has just been repaired the light goes on slowly: metres each second in which it gets further, and seconds that each thing takes to wake. */
-export const PACE = 3.5; const RISE = 9;
+export const PACE = 5; const RISE = 6.5;
 const W = Math.ceil((AREA.x1 - AREA.x0) / CELL), H = Math.ceil((AREA.z1 - AREA.z0) / CELL);
 const soft = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 

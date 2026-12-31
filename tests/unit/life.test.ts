@@ -8,7 +8,7 @@ import { AWAKENING, AWAKENING_SPOT, awakening } from '@/world/cinema/awakening';
 import { ARENAS } from '@/world/city/arenas';
 import { readCity } from '@/world/city/City';
 import { SURF } from '@/world/city/format';
-import { ALIVE, CAT_NAMES, CATS, DISTRICTS, litReach, meanOf, parseLife, PREVIEW, SENT, SITE, SITES, STAGES, stageOf, within } from '@/world/city/life';
+import { ALIVE, CAT_NAMES, CATS, DISTRICTS, lightKey, litReach, meanOf, ownLife, parseLife, PREVIEW, SENT, SITE, SITES, STAGES, stageOf, within } from '@/world/city/life';
 import { BOARDS, placesIn } from '@/world/city/places';
 import { STALLS } from '@/world/city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
@@ -30,8 +30,15 @@ describe('how far a district is', () => {
   it('believes nothing that is not whole', () => {
     for (const bad of [null, {}, 'x', [null], [told([1])], [told([0, 0, 0, 0, 0, 0, 101])], [told([0, 0, 0, 0, 0, 0, NaN])], [{ ...told(SENT.map(() => 0)), id: '__proto__' }]]) expect(parseLife(bad)).toEqual([]);
     const [d] = parseLife([told(SENT.map(() => 40), { mine: 8, today: 4, day: 24, done: ['kasten', 7], board: [{ nick: 'Anna', you: true, n: 8 }, { nick: 3 }] })]);
-    expect(d).toMatchObject({ mine: 8, today: 4, done: ['kasten'], board: [{ nick: 'Anna', you: true, n: 8 }] }); expect(openSpots([d])).toHaveLength(13);
-    expect(openSpots(parseLife([told(SENT.map((c) => (c === 'strom' ? 100 : 0)))]))).toHaveLength(12);
+    expect(d).toMatchObject({ mine: 8, today: 4, done: ['kasten'], board: [{ nick: 'Anna', you: true, n: 8 }] }); expect(d.own).toBeUndefined();
+  });
+  it('is each player’s own: what they have repaired, all of it is the whole district, and only then comes what is left for everybody', () => {
+    const key = (n: number) => D.spots.slice(0, n).map((s) => lightKey(D.id, s.id)), stages = Array.from({ length: 15 }, (_, n) => ownLife(key(n))[0].stage), [half] = ownLife([lightKey(D.id, 'kasten')]), [whole] = ownLife(key(14));
+    expect(ownLife(null)[0]).toMatchObject({ stage: 0, lit: {}, levels: PREVIEW[0] }); expect(half.levels).toMatchObject({ strom: 0.5, haus: 0 }); expect(half.lit).toEqual({ kasten: 1 }); expect(whole.levels).toEqual(ALIVE);
+    expect(stages).toEqual([0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3]);
+    const city = parseLife([told(SENT.map((c) => (c === 'strom' ? 100 : 0)), { done: ['beet'], own: D.spots.map((s) => s.id).filter((s) => s !== 'kasten') })]), open = (own: typeof whole) => openSpots([own], city).map((o) => o.spot.id);
+    // the fuse box is whole for all, but the server has not seen this player there
+    expect(open(half)).toHaveLength(13); expect(openSpots([whole])).toEqual([]); expect(open(whole)).toHaveLength(12); expect(open(whole)).toContain('kasten'); expect(open(whole)).not.toContain('laterne'); expect(open(whole)).not.toContain('beet');
   });
   it('believes only whole numbers of places that there are', () => expect(parseLife([told(SENT.map(() => 0), { lit: { kasten: 2, nix: 3, laden: -1, beet: 'x', toString: 1 } })])[0].lit).toEqual({ kasten: 2 }));
   it('lights up around what was repaired, slowly, from there outwards, and stays so', () => {

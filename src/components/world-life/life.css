@@ -1,0 +1,18 @@
+/* how far the own light is, over the running game */
+.life-chip { pointer-events: auto; display: block; width: 15.5rem; padding: 0.5rem 0.75rem 0.55rem; text-align: left; font-size: 0.98rem; cursor: pointer; background: rgb(11 7 24 / 0.82); border-left: 4px solid #ffd76a; }
+.life-line { display: flex; justify-content: space-between; gap: 0.75rem; white-space: nowrap; }
+.life-line b { color: #ffd76a; }
+.life-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.life-line small { color: #b9b4d0; }
+.life-next { margin-top: 0.3rem; font-size: 0.86rem; letter-spacing: 0; text-transform: none; color: #d9d4ea; }
+.life-lamps { display: flex; gap: 3px; margin-top: 0.35rem; }
+.life-lamps i { flex: 1; height: 7px; background: rgb(255 255 255 / 0.16); transition: background 0.6s, box-shadow 0.6s; }
+.life-lamps i[data-on] { background: #ffd76a; box-shadow: 0 0 8px rgb(255 176 46 / 0.85); }
+.life-chain { display: block; margin-top: 0.3rem; font-size: 1.3rem; line-height: 1; color: #22cdf5; text-shadow: 0 0 12px rgb(34 205 245 / 0.7); animation: life-chain 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; transform-origin: 0 50%; }
+.life-time { display: block; height: 3px; margin-top: 0.35rem; background: rgb(255 255 255 / 0.16); }
+.life-time i { display: block; height: 100%; background: #22cdf5; transform-origin: 0 50%; animation: life-time linear forwards; }
+@keyframes life-chain { from { opacity: 0; scale: 1.9; } }
+@keyframes life-time { to { transform: scaleX(0); } }
+.calm .life-chain { animation: none; }
+@media (prefers-reduced-motion: reduce) { .life-chain { animation: none; } }
+@media (max-height: 480px) { .life-chip { width: 12.5rem; padding: 0.3rem 0.55rem 0.35rem; font-size: 0.86rem; } .life-chain { font-size: 1.05rem; } .life-next { margin-top: 0.15rem; font-size: 0.8rem; } }

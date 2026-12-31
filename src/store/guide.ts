@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { asNumber, asObject, readJson, writeJson } from '@/services/storage';
 import { ARENAS } from '@/world/city/arenas';
+import { DISTRICTS, lightKey, lightPrize } from '@/world/city/life';
 import { BOARDS } from '@/world/city/places';
 import { ROOFS } from '@/world/city/roofs';
 import { EGG_SETS, EGGS, prizeOf } from '@/world/guide/eggs';
@@ -10,11 +11,11 @@ import { PARTY } from '@/world/under/club';
 
 const KEY = 'political-kombat/guide/1';
 /** Everything that can be found once: the files, the odd things in the street, and the reward for each district of them. */
-const FINDS = [...FILES, ...EGGS, PARTY, ...EGG_SETS.map((s) => ({ id: prizeOf(s) }))];
+const FINDS = [...FILES, ...EGGS, PARTY, ...EGG_SETS.map((s) => ({ id: prizeOf(s) })), ...DISTRICTS.map((d) => ({ id: lightPrize(d.id) }))];
 /** Famous places and parties on roofs that somebody can have been to. Memorials are not collected. */
-const SIGHTS = [...BOARDS.filter((b) => !b.calm), ...ROOFS.map((r) => ({ id: `dach-${r.id}` }))], KINDS = JOB_KINDS.map((id) => ({ id }));
+const SIGHTS = [...BOARDS.filter((b) => !b.calm), ...ROOFS.map((r) => ({ id: `dach-${r.id}` }))], KINDS = JOB_KINDS.map((id) => ({ id })), LIGHTS = DISTRICTS.flatMap((d) => d.spots.map((s) => ({ id: lightKey(d.id, s.id) })));
 /** What the robots have told and shown: what of FINDS was found, famous places of the tour, how many tips, and how many jobs were taken. */
-export interface Guided { found: readonly string[]; shown: readonly string[]; tips: number; jobs: number; /** the arenas somebody has won in */ arenas: Readonly<Record<string, ArenaWins>>; /** where they have been, and the kinds of jobs they have done */ seen: readonly string[]; done: readonly string[] }
+export interface Guided { found: readonly string[]; shown: readonly string[]; tips: number; jobs: number; /** the arenas somebody has won in */ arenas: Readonly<Record<string, ArenaWins>>; /** where they have been, and the kinds of jobs they have done */ seen: readonly string[]; done: readonly string[]; /** the places they have repaired, where it stays light for them; null as long as nobody knows */ light: readonly string[] | null }
 /** How many different opponents have been beaten in an arena, and the day (since 1970) of the last win that was paid. */
 export interface ArenaWins { wins: number; day: number }
 export const LEVELS = 5;
@@ -25,7 +26,7 @@ function arenas(v: unknown): Record<string, ArenaWins> {
 }
 const known = (v: unknown, all: readonly { id: string }[]): string[] => (Array.isArray(v) ? all.map((e) => e.id).filter((id) => v.includes(id)) : []);
 /** A place a robot has led to counts as one somebody has been to: until 0.18 nothing else was written down. */
-export function sanitizeGuide(raw: unknown): Guided { const r = asObject(raw), list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []); return { found: known(r.found, FINDS), shown: known(r.shown, BOARDS), tips: Math.floor(asNumber(r.tips, 0, 0, 9999)), jobs: Math.floor(asNumber(r.jobs, 0, 0, 999_999)), arenas: arenas(r.arenas), seen: known([...list(r.seen), ...list(r.shown)], SIGHTS), done: known(r.done, KINDS) }; }
+export function sanitizeGuide(raw: unknown): Guided { const r = asObject(raw), list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []); return { found: known(r.found, FINDS), shown: known(r.shown, BOARDS), tips: Math.floor(asNumber(r.tips, 0, 0, 9999)), jobs: Math.floor(asNumber(r.jobs, 0, 0, 999_999)), arenas: arenas(r.arenas), seen: known([...list(r.seen), ...list(r.shown)], SIGHTS), done: known(r.done, KINDS), light: Array.isArray(r.light) ? known(r.light, LIGHTS) : null }; }
 
 interface GuideStore extends Guided { mark(patch: Partial<Guided>): void; reset(): void }
 export const useGuide = create<GuideStore>()((set) => ({
