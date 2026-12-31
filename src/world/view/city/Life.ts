@@ -170,7 +170,7 @@ export class Life implements Layer {
     const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.cab.show(cabs, time);
     for (const taxi of cabs) if (taxi.morph > 0) {
       const y = haunts.height(taxi.x, taxi.z) ?? taxi.y, k = Math.sin(Math.PI * taxi.morph), low = Math.max(0, 1 - (taxi.y - y) / 8);
-      sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.burst, taxi.x, taxi.y + 0.7, taxi.z, 0.3 * k, 1.6 * k, 2 * k, 5 + 4 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
+      sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.burst, taxi.x, taxi.y + 0.7, taxi.z, 0.03 * k, 0.2 * k, 0.26 * k, 3 + 2 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
     }
     FILES.forEach((f, i) => {
       const o = this.files.children[i], y = haunts.height(f.x, f.z); o.visible = y !== null && !this.found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE_SEEN; if (!o.visible) return;

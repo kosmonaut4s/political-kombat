@@ -20,6 +20,7 @@ export const NEWS: readonly News[] = [
       'Die Karte lässt sich filtern: Mit F oder dem Knopf Filter bestimmst Du, was auf der großen Karte und der Minikarte steht, von Arenen über Gegner bis zu Straßennamen. Das Spiel merkt es sich.',
       'Zehn grüne Lichtsäulen in der Stadt geben Aufträge aus, ohne dass Du jemanden fragen musst. Jede steht als Zeichen auf der Karte.',
       'Die Lieferroboter sind neu gebaut: weiße Panzerung, Gesicht mit zwei Lichtbalken, sechs gefederte Räder, Blinker, Rundumlicht und Fahne. Sie schauen Dich an, freuen sich, lehnen sich in Kurven und klettern Rad für Rad über Bordsteine.',
+      'Aus dem Roboter wird ein echtes Taxi: Er klappt das Auto Platte für Platte aus sich heraus. Erst gleitet der Boden hervor, dann schwingen die Seiten hoch, zuletzt rollt das Dach nach vorn. Jede Platte rastet mit einem Lichtblitz ein, dann läuft die Farbe darüber. Beim Aussteigen faltet er sich genauso wieder zusammen.',
       'Die Siegessäule ist neu gebaut: polierter Granit, Bronzereliefs, ein Mosaik aus Glas und eine goldene Viktoria. Nachts spielt sie eine Lichtshow, die Du durch den halben Tiergarten siehst.',
       'Gendarmenmarkt nach echtem Vorbild: Beide Dome mit ihren Kirchen und das Konzerthaus stehen neu da, mit Säulen, Giebeln, Statuen und Kuppeln. Die Treppen und Säulenhallen kannst Du betreten.',
       'Lichtshow am Konzerthaus: Notenlinien, Equalizer, fallende Akten und Lichtringe wechseln sich ab. Die Kirchen daneben bleiben ruhig.',
