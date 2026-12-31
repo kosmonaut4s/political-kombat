@@ -8,9 +8,9 @@ import { useReach, useSigns } from '@/store/reach';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { MapFilter } from '@/components/world/MapFilter';
-import { LifeBars, LifeStage, percent } from '@/components/world-life/LifeBars';
-import { useLife } from '@/store/life';
-import { DISTRICTS, meanOf } from '@/world/city/life';
+import { LifeBars, LifeStage } from '@/components/world-life/LifeBars';
+import { useMine } from '@/store/life';
+import { DISTRICTS, tally } from '@/world/city/life';
 import { openSpots } from '@/world/view/Repairs';
 import { NEW_PLACES, type NewPlace } from '@/world/city/news';
 import type { Rival } from '@/world/fight/rivalList';
@@ -58,7 +58,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null), over = useRef<HTMLDivElement>(null), lies = useRef<HTMLDivElement>(null), hears = useRef<MapInput | null>(null), lives = useRef(live), [rose] = useState(live), own = useRef({ x: 0, z: 0 }), [filter, setFilter] = useState(false), flip = useCallback(() => setFilter((on) => !on), []);
   const rivals = useMemo(() => everybody.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')), [everybody, beaten, off]);
   // asked before anything of this is on the page, which takes the focus away from what lies below
-  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useLife((s) => s.all), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), broken = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), about = told.find((d) => d.id === part);
+  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useMine(), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), lamps = useMemo(() => told.flatMap((d) => DISTRICTS.find((e) => e.id === d.id)!.spots.filter((s) => d.lit[s.id])), [told]), broken = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), about = told.find((d) => d.id === part);
   /** where the taxi goes, or the way: any point of the map */
   const [goal, setGoal] = useState<{ x: number; z: number; name: string } | null>(null), pin = useRef<HTMLDivElement>(null), aim = useRef<((x: number, z: number) => void) | null>(null), going = useRef(goal);
   /** what happens in the city at the moment */
@@ -139,7 +139,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       if (only) { if (goes) signs.forEach(({ mark: p }, i) => { tags[i].toggleAttribute('data-up', isUp(p, now.zoom)); }); return; }
       signs.forEach(({ mark: p }, i) => { put(tags[i], p.x, p.z); tags[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
       NEW_PLACES.forEach((p, i) => { const e = news.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
-      [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
+      [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...lamps, ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (feast.current && fest) put(feast.current, fest.x, fest.z);
       broken.current?.toggleAttribute('data-far', m.now.zoom < 0.55);
       if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
@@ -150,7 +150,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     // before the first size is known nothing has a place
     if (m.size.w > 1) m.onMove();
     return () => { m.onMove = () => undefined; };
-  }, [atlas, world, signs, named, rivals, calm, told, mends, fest, fresh]);
+  }, [atlas, world, signs, named, rivals, calm, told, mends, lamps, fest, fresh]);
   useLayoutEffect(() => { leads.current = way ? null : navi; map.current?.lead(way ?? navi?.route ?? null, way ? 0 : navi?.at); }, [way, navi, on, atlas, calm]);
   useLayoutEffect(() => {
     lives.current = live; if (hears.current) hears.current.live = live; map.current?.look(!live); over.current!.style.opacity = '';
@@ -176,7 +176,8 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
           ))}
         </div>
         {!!told.length && !fare && <div ref={broken} className="map-places map-life" data-testid="map-life">
-          {told.map((d) => { const { name, heart } = DISTRICTS.find((e) => e.id === d.id)!; return <button key={d.id} type="button" className="map-part" data-stage={d.stage} style={{ '--share': `${meanOf(d.levels) * 100}%` } as CSSProperties} aria-pressed={part === d.id} onClick={() => { setAt(null); setLook(null); setGoal(null); setPart(d.id); map.current?.fly(heart.x, heart.z, Math.max(1, map.current.now.zoom)); }}><b>{percent(meanOf(d.levels)).toLocaleString()} %</b><span>{t(name)}</span></button>; })}
+          {told.map((d) => { const district = DISTRICTS.find((e) => e.id === d.id)!, { name, heart } = district, { round, n, of } = tally(district, d.lit); return <button key={d.id} type="button" className="map-part" data-stage={d.stage} style={{ '--share': `${(n / of) * 100}%` } as CSSProperties} aria-pressed={part === d.id} onClick={() => { setAt(null); setLook(null); setGoal(null); setPart(d.id); map.current?.fly(heart.x, heart.z, Math.max(1, map.current.now.zoom)); }}><b className="tabular-nums">{n}/{of}</b><span>{t(name)}{round > 1 && ` · ${t('Runde {n}', { n: round })}`}</span></button>; })}
+          {lamps.map((s) => <i key={`an-${s.id}`} className="map-lit" data-lit={s.id} aria-hidden="true" />)}
           {mends.map((s) => <button key={s.id} type="button" className="map-mend" data-mend={s.id} aria-label={t(s.title)} title={t(s.title)} onClick={() => { setPart(null); point(s.x, s.z, s.title); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.500a5 5 0 0 1-6.700 5.900L7 19.700A2 2 0 1 1 4.300 17l7.300-7.300A5 5 0 0 1 17.500 3L14.600 6l.5 2.900 2.900.5z" /></svg></button>)}
         </div>}
         {fest && !fare && <div className="map-places"><button ref={feast} type="button" className="map-fest" data-testid="map-fest" aria-label={t(fest.name)} title={t(fest.name)} onClick={() => { setPart(null); point(fest.x, fest.z, fest.name); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d={fest.icon} /></svg></button></div>}
