@@ -1,6 +1,7 @@
 /**
- * What happens in the city for everybody at the same time, every few minutes on one of the squares. Turn about a golden piggy bank breaks loose, runs around it, and coins
- * fly whenever somebody touches it; or a huge briefcase bursts above it, and secret files rain down for everybody to catch. When there are enough everybody who has helped is paid. When
+ * What happens in the city for everybody at the same time, every few minutes on one of the squares. In turn a golden piggy bank breaks loose, runs around it, and coins
+ * fly whenever somebody touches it; or a huge briefcase bursts above it, and secret files rain down for everybody to catch; or a bear lands there with its cassette player and shows
+ * moves that everybody has to make as well (bear.ts). When there are enough everybody who has helped is paid. When
  * and where, every step and every file come from the clock alone, so that all see the same without a word being sent; only who has touched it goes over the server.
  */
 
@@ -24,8 +25,10 @@ export const PLACES: readonly FestPlace[] = [
   { id: 'nollendorf', name: 'Nollendorfplatz', x: -1676, z: 2003, r: 36, way: [-1681, 2031, -1675.5, 2032.5, -1669.5, 2032, -1663.5, 2030, -1657.9, 2027, -1652.5, 2023.3, -1648.2, 2019, -1645.4, 2013.9, -1644.7, 2008.5, -1646.4, 2003.5, -1650.2, 1999.3, -1655.1, 1996.2, -1661, 1993.8, -1666.5, 1991.4, -1671.6, 1988, -1675.7, 1983.2, -1679.9, 1978.1, -1684.5, 1974.1, -1689.5, 1972.1, -1693.8, 1972.6, -1697.1, 1975.8, -1699.1, 1981.3, -1700, 1987.7, -1699.5, 1994, -1698.5, 2000, -1697, 2006, -1695, 2012, -1692.6, 2017.5, -1689.5, 2022.6, -1685.7, 2027.3] },
   { id: 'tiergarten', name: 'Tiergarten', x: -1300, z: 502, r: 50, way: [-1300.8, 547, -1295.1, 544.8, -1289.8, 542.1, -1285.1, 539.1, -1280.7, 535.5, -1276, 531, -1271.5, 526.5, -1267.2, 521.8, -1263.7, 517.1, -1260.5, 512.5, -1257.7, 507.2, -1255.5, 501.5, -1254.5, 495.5, -1255, 489.5, -1257, 484, -1260.3, 479.1, -1264.4, 474.8, -1269.5, 471.2, -1275, 468, -1280.5, 465.2, -1285.5, 463, -1291, 461, -1297, 459, -1302.9, 457.4, -1308.7, 456.8, -1314.5, 457.2, -1320.1, 459.2, -1324.5, 463.1, -1328, 468, -1330.8, 473.5, -1333, 479, -1334.5, 484.5, -1336, 490.5, -1337, 496.5, -1338, 502.5, -1338.5, 508.5, -1339, 514.5, -1338.8, 520.7, -1337.9, 526.6, -1336, 532, -1333, 537, -1328.8, 541.5, -1323.9, 545.1, -1318.5, 547.5, -1312.7, 548.6, -1306.8, 548.4] },
 ];
-export type Kind = 'pig' | 'files';
-export const kindOf = (n: number): Kind => (n % 2 ? 'files' : 'pig');
+export const KINDS = ['pig', 'files', 'bear'] as const;
+export type Kind = (typeof KINDS)[number];
+/** One after the other, and one further after every round over the nine squares: so each of them comes to each square. */
+export const kindOf = (n: number): Kind => KINDS[(((n + Math.floor(n / 9)) % 3) + 3) % 3];
 /** What is said about each: its name on the map, how it is announced, what to do, that some are there already, and how it ends. */
 export const FEST_TEXTS: Record<Kind, { name: string; news: string; go: string; more: string; full: string; gone: string; bar: string; won: string; lost: string; start: string }> = {
   pig: {
@@ -35,6 +38,10 @@ export const FEST_TEXTS: Record<Kind, { name: string; news: string; go: string; 
   files: {
     name: 'Aktensturm', news: 'Ein riesiger Aktenkoffer schwebt über der Stadt und platzt gleich: {place}! Fangt die Geheimakten zusammen. Wer hilft, bekommt Credits.', go: 'Fang die Geheimakten!', more: 'Weiter, noch mehr Akten!', full: 'Alles erledigt!', gone: 'Leider verjährt', bar: 'So viele Akten sind gefangen',
     won: 'Erledigt! Alle Akten haben ihren Stempel.', lost: 'Leider verjährt. Die Akten sind im Archiv verschwunden, und niemand weiß, wo das Archiv ist. Nächstes Mal!', start: 'Aktensturm jetzt starten',
+  },
+  bear: {
+    name: 'Da steppt der Bär', news: 'Da steppt der Bär: {place}! Er zeigt Bewegungen vor. Mach sie mit Deinen Gesten nach. Wer hilft, bekommt Credits.', go: 'Tanz mit dem Bären!', more: 'Weiter, er kommt in Fahrt!', full: 'Der Bär tobt!', gone: 'Der Bär ist eingeschlafen', bar: 'So sehr leuchtet der Bär',
+    won: 'Der Bär leuchtet bis in die Ohren! Ganz Berlin hat mitgetanzt.', lost: 'Der Bär ist eingeschlafen. Zu wenig Stimmung auf dem Platz, sagt sein Manager. Nächstes Mal!', start: 'Bär jetzt steppen lassen',
   },
 };
 /** Four squares on, so that it is never near the last one. */

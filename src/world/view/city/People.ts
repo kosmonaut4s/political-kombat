@@ -75,6 +75,8 @@ export class People implements Layer {
   private level = LEVELS.LOW;
   /** the roof where people dance near the player, and who they are */
   private roof: Roof | undefined; private guests: RoofGuest[] = [];
+  /** others who have come to see something; whoever has asked them moves them */
+  watchers: readonly RoofGuest[] = [];
   /** where a film is played on a roof: no guest dances into its picture */ stage: { x: number; z: number } | null = null;
   private mirrors = false; private busy = false; private gone = false;
   private time = 0;
@@ -204,7 +206,7 @@ export class People implements Layer {
     if (!this.goes(f.dt, f.lens)) return;
     own.uTime.value = s.uniforms.uTime.value; own.uGlow.value = s.uniforms.uGlow.value; own.uCalm.value = s.uniforms.uCalm.value; own.uUnder.value.set(0, 0, 0, 0);
     // the guests come first: so everybody keeps their place in the lists
-    this.dance(time, x, y, z); const { guests } = this; this.draw(f, guests.length ? [...guests, ...crowd.people] : crowd.people, crowd.says, guests.length, FAR);
+    this.dance(time, x, y, z); const guests = this.watchers.length ? [...this.watchers, ...this.guests] : this.guests; this.draw(f, guests.length ? [...guests, ...crowd.people] : crowd.people, crowd.says, guests.length, FAR);
   }
   /** Everybody goes down into another world, or comes back to the city. */
   dive(to: Object3D | null) { (to ?? this.s.world).add(this.root); this.open.fill(0); }

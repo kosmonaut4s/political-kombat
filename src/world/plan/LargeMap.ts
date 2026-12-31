@@ -39,6 +39,8 @@ export class LargeMap {
   /** the second of the day while the lines of the underground lie on it, with their trains; to be set before `dress` */
   rails: (() => number) | null = null; private day: number | undefined;
   private labels: { zoom: number; list: Label[] } = { zoom: 0, list: [] };
+  /** the names of a zoom on their way to `labels` */
+  private naming: { zoom: number; steps: Generator<void, Label[]> } | null = null;
   private readonly reach = new Map<string, number[]>();
   /** the zoom of the last picture on the screen, and since when it has been that */
   private shown = 0;
@@ -69,7 +71,7 @@ export class LargeMap {
     // a place has its name beside its sign
     this.names = named ? this.atlas.names.filter((n) => !signs.some((m) => m.lock === undefined && m.title === n.text)) : [];
     this.blocks = [...signs.map((m) => (m.lock === undefined ? { x: m.x, z: m.z, left: 62, right: 62, up: 24, down: m.title.length > 25 ? 80 : 50 } : { x: m.x, z: m.z, left: 20, right: 20, up: 16, down: 30 })), { ...this.me, left: 18, right: 18, up: 18, down: 18 }];
-    this.others = others; this.labels.zoom = 0; this.dressed++; this.stale = true;
+    this.others = others; this.labels.zoom = 0; this.naming = null; this.dressed++; this.stale = true;
   }
 
   resize(w: number, h: number) {
@@ -159,7 +161,11 @@ export class LargeMap {
 
   private *paint(s: Leaf): Generator<void> {
     if (s.plan) yield* this.atlas.paint(s, this.ratio); else { s.canvas.width = Math.round(s.w * this.ratio); s.canvas.height = Math.round(s.h * this.ratio); }
-    if (this.labels.zoom !== s.zoom) this.labels = { zoom: s.zoom, list: yield* place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), [...this.blocks, ...this.others(s.zoom)]) };
+    // whoever drags wants the next picture before this one is done, and that goes on with the same names
+    if (this.labels.zoom !== s.zoom) {
+      if (this.naming?.zoom !== s.zoom) this.naming = { zoom: s.zoom, steps: place(this.names, this.atlas.area, s.zoom, (n) => this.measure(n), [...this.blocks, ...this.others(s.zoom)]) };
+      for (;;) { const r = this.naming.steps.next(); if (r.done) { this.labels = { zoom: s.zoom, list: r.value }; this.naming = null; break; } yield; }
+    }
     const c = s.canvas.getContext('2d')!, r = this.ratio, k = s.zoom * r, over = (f: (c: Pen, px: number) => void) => { if (!this.rails) return; c.setTransform(k, 0, 0, k, (s.w / 2 - s.x * s.zoom) * r, (s.h / 2 - s.z * s.zoom) * r); f(c, 1 / s.zoom); };
     over(lines);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
