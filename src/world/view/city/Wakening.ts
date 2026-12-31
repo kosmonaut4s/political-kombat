@@ -99,11 +99,11 @@ export class Wakening {
     this.spark = put(new Points(dots, d.add(new ShaderMaterial({ ...light, uniforms: { uA: this.from, uB: this.to, uRun: this.run, uTime: this.time }, fragmentShader: DOTS_FRAGMENT, vertexShader: /* glsl */`
       attribute vec4 aOwn; uniform vec3 uA, uB; uniform float uRun, uTime; varying vec3 vC; varying vec2 vLook;
       void main() {
-        // in an arc over the heads to the next place, and there in circles around it until somebody comes
-        float l = max( 0.1, distance( uA.xz, uB.xz ) ), tail = aOwn.x * aOwn.x, head = uRun - tail * 9.0, k = clamp( head / l, 0.0, 1.0 ), over = max( 0.0, head - l ), turn = over * 0.42 + floor( aOwn.y * 2.0 ) * 3.1416, r = 1.25 * smoothstep( 0.0, 6.0, over );
+        // in an arc over the heads to the next place, and there in circles around it until somebody comes: two small cores and a fine tail
+        bool core = gl_VertexID < 2; float l = max( 0.1, distance( uA.xz, uB.xz ) ), tail = core ? 0.0 : aOwn.x, head = uRun - tail * 9.0, k = clamp( head / l, 0.0, 1.0 ), over = max( 0.0, head - l ), turn = over * 0.42 + floor( aOwn.y * 2.0 ) * 3.1416, r = 1.25 * smoothstep( 0.0, 6.0, over );
         vec3 p = mix( uA, uB, k ); p.y += 1.3 + sin( k * 3.1416 ) * min( 7.0, l * 0.12 ) + r * 0.9 * sin( over * 0.13 ); vec2 way = ( uB.xz - uA.xz ) / l; p.xz += vec2( - way.y, way.x ) * sin( head * 0.35 ) * 0.7 * sin( k * 3.1416 ) + vec2( cos( turn ), sin( turn ) ) * r; p += ( fract( aOwn.yzw * 37.0 ) - 0.5 ) * ( 0.08 + 0.5 * tail );
-        vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = head > 0.0 && gl_VertexID < ${TAIL} ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( mix( 420.0, 90.0, sqrt( tail ) ) / max( 0.5, - mv.z ), 2.0, 60.0 );
-        vLook = vec2( 0.0 ); vC = mix( vec3( 1.9, 1.5, 0.8 ), vec3( 0.2, 0.9, 1.7 ), smoothstep( 0.0, 0.5, tail ) ) * ( 1.0 - tail ) * ( 0.75 + 0.25 * sin( uTime * 5.0 + aOwn.z * 6.0 ) );
+        vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = head > 0.0 && gl_VertexID < ${TAIL} ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( ( core ? 330.0 : mix( 130.0, 50.0, tail ) ) / max( 0.5, - mv.z ), 2.0, core ? 46.0 : 20.0 );
+        vLook = vec2( 0.0 ); vC = mix( vec3( 1.9, 1.5, 0.8 ), vec3( 0.2, 0.9, 1.7 ), smoothstep( 0.0, 0.5, tail ) ) * ( 1.0 - tail ) * ( core ? 0.8 : 0.3 + 0.3 * sin( uTime * 5.0 + aOwn.z * 6.0 ) );
       }` }))));
     const cone = (n: number) => { const g = n < BEAMS ? new CylinderGeometry(7, 0.3, 150, 14, 1, true).translate(0, 75, 0) : new CylinderGeometry(3.4, 2.2, 420, 20, 1, true).translate(0, 210, 0); g.setAttribute('aN', new BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1)); return g; };
     this.beam = put(new Mesh(d.add(whole(Array.from({ length: BEAMS + 1 }, (_, n) => cone(n)))), d.add(new ShaderMaterial({ ...light, side: DoubleSide, uniforms: { uAt: this.heart, uTime: this.time, uStrong: this.strong, uAll: this.all, uMany: this.many, uStill }, vertexShader: /* glsl */`
