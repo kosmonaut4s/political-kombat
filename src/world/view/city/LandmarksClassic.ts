@@ -1,6 +1,6 @@
 import { Matrix4 } from 'three';
 import type { Rng } from '@/utils/random';
-import type { Ring, Shape } from './LandmarksShape';
+import type { Shape } from './LandmarksShape';
 
 // The parts that a classical building is put together from. What has a front looks to +z.
 const m = new Matrix4(), t = new Matrix4();
@@ -12,6 +12,8 @@ export interface Post { x: number; z: number; nx: number; nz: number }
 export function face(s: Shape, from: number, w: number, r = 0, x = 0, z = 0, y = 0) { s.move(from, m.makeTranslation(x, y, z).multiply(t.makeRotationY(w)).multiply(t.makeTranslation(0, 0, r))); }
 /** What was turned round the way up now stands on a wall or a dome there, its axis leaning from upright to the outside. */
 export function stud(s: Shape, from: number, w: number, r: number, y: number, lean: number) { s.move(from, m.makeTranslation(0, y, 0).multiply(t.makeRotationY(w)).multiply(t.makeTranslation(0, 0, r)).multiply(t.makeRotationX(lean))); }
+/** What covers the ridge of a copper roof, along z. */
+export function ridge(s: Shape, y: number, z0: number, z1: number, power: number) { s.as('copper', y - 1, 5, power).box(-0.24, y - 0.16, z0, 0.24, y + 0.05, z1).box(-0.09, y + 0.05, z0, 0.09, y + 0.16, z1); }
 /** Every edge of a profile is a sharp one. */
 export const sharp = (rows: readonly Row[]): Row[] => rows.flatMap((r, i) => (i && i < rows.length - 1 ? [r, r] : [r]));
 
@@ -65,28 +67,17 @@ export function corinthian(s: Shape, r: number, y0: number, y1: number, fine: bo
   s.slab(1.22 * r, 1.22 * r, y1 - 0.29 * r, y1 - 0.12 * r, x, z).slab(1.3 * r, 1.3 * r, y1 - 0.12 * r, y1, x, z);
 }
 
-/** Somebody in a long robe who looks to +z, `high` metres tall. `raised`: one hand holds something up. */
-export function statue(s: Shape, rng: Rng, high: number, fine: boolean, raised = rng.chance(0.4)) {
+/** Somebody in a long coat who looks to +z, `high` metres tall: Schiller. The women on the houses are models of their own, see `somebody` in LandmarksShape.ts. */
+export function statue(s: Shape, rng: Rng, high: number, fine: boolean) {
   const from = s.count, seg = fine ? 14 : 7, e = rng.chance(0.5) ? -1 : 1, lean = rng.range(-0.1, 0.1), k = high / 3;
   s.lathe([[0.52, 0], [0.5, 0.25], [0.42, 0.95], [0.35, 1.5], [0.29, 1.75], [0.35, 2.05], [0.39, 2.28], [0.3, 2.42], [0.13, 2.5], [0.11, 2.58]], seg, 0, 0, fine ? (i, j) => (i % 2 && j < 7 ? [0.13, 0.15, 0.13, 0.08, 0.03, 0.03, 0.02][j] : 0) : undefined);
   s.move(from, m.makeScale(1, 1, 0.72));
   s.body([[0, 2.5, 0.02, 0.09, 0.09], [0, 2.62, 0.04, 0.14, 0.16], [0, 2.78, 0.03, 0.165, 0.19], [0, 2.93, 0, 0.13, 0.15], [0, 3, -0.03, 0.04, 0.04]], fine ? 8 : 5);
   // a cloak from one shoulder across to the other hip, down to the ground
   s.body([[-e * 0.3, 2.32, 0.02, 0.12, 0.12], [-e * 0.05, 1.9, 0.2, 0.15, 0.1], [e * 0.26, 1.5, 0.18, 0.17, 0.13], [e * 0.34, 0.8, 0.14, 0.15, 0.13], [e * 0.36, 0.12, 0.12, 0.11, 0.1]], fine ? 6 : 4);
-  if (raised) { s.body([[e * 0.3, 2.28, 0, 0.11, 0.11], [e * 0.6, 2.5, 0.12, 0.085, 0.085], [e * 0.66, 2.98, 0.2, 0.06, 0.06]], 5); s.body([[e * 0.68, 2.6, 0.2, 0.03, 0.03], [e * 0.7, 3.5, 0.18, 0.09, 0.04], [e * 0.62, 4, 0.12, 0.02, 0.02]], 5); }
-  else s.body([[e * 0.32, 2.28, 0, 0.11, 0.11], [e * 0.5, 1.8, 0.1, 0.09, 0.09], [e * 0.2, 1.62, 0.34, 0.07, 0.07]], 5);
+  s.body([[e * 0.32, 2.28, 0, 0.11, 0.11], [e * 0.5, 1.8, 0.1, 0.09, 0.09], [e * 0.2, 1.62, 0.34, 0.07, 0.07]], 5);
   s.body([[-e * 0.32, 2.28, 0, 0.11, 0.11], [-e * 0.5, 1.78, 0.02, 0.09, 0.09], [-e * 0.44, 1.35, 0.18, 0.07, 0.07]], 5);
   s.move(from, m.makeScale(k, k, k).multiply(t.makeRotationZ(lean * 0.3)));
-}
-/** Somebody who sits on a block and looks to +z, `high` metres to the top of the head. */
-export function seated(s: Shape, rng: Rng, high: number, fine: boolean) {
-  const from = s.count, k = high / 2.2, seg = fine ? 8 : 5, e = rng.chance(0.5) ? -1 : 1, body = (l: Ring[]) => s.body(l, seg);
-  s.slab(0.42, 0.42, 0, 0.72, 0, -0.18);
-  body([[0, 0.78, -0.25, 0.42, 0.34], [0, 0.84, 0.3, 0.4, 0.22], [0, 0.78, 0.62, 0.37, 0.2], [0, 0.4, 0.72, 0.34, 0.22], [0, 0, 0.78, 0.42, 0.3]]);
-  body([[0, 0.7, -0.2, 0.38, 0.3], [0, 1.15, -0.16, 0.29, 0.21], [0, 1.45, -0.12, 0.36, 0.22], [0, 1.62, -0.14, 0.26, 0.16], [0, 1.74, -0.1, 0.09, 0.09]]);
-  body([[0, 1.72, -0.08, 0.09, 0.09], [0, 1.86, -0.04, 0.15, 0.17], [0, 2.02, -0.05, 0.16, 0.18], [0, 2.2, -0.1, 0.05, 0.05]]);
-  s.body([[e * 0.34, 1.48, -0.1, 0.1, 0.1], [e * 0.52, 1.1, 0.1, 0.09, 0.09], [e * 0.3, 0.98, 0.5, 0.07, 0.07]], 5).body([[-e * 0.34, 1.48, -0.1, 0.1, 0.1], [-e * 0.62, 1.25, 0.12, 0.09, 0.09], [-e * 0.6, 1.62, 0.36, 0.07, 0.07]], 5);
-  s.move(from, m.makeScale(k, k, k));
 }
 
 /** The way round an opening from its right foot over the top to its left one: straight or, with `n` steps, with an arch on top. */

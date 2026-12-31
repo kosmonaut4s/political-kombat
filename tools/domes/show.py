@@ -1,0 +1,17 @@
+"""The finished figures as gold at night, to look at them before they go into the game: `blender -b -P show.py -- <folder> religion virtue`."""
+import bpy, math, os, sys
+import numpy as np
+from mathutils import Vector
+args = sys.argv[sys.argv.index('--') + 1:]; out = args[0]
+for who in args[1:]:
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(out, who + '.glb')); sc = bpy.context.scene; far = bpy.data.objects[who + '-low']; o = bpy.data.objects[who]
+    m = bpy.data.materials.new('gold'); t = m.node_tree; n = t.nodes; b = n['Principled BSDF']; b.inputs['Metallic'].default_value = 1; b.inputs['Roughness'].default_value = .27; im = n.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(os.path.join(out, who + '.png')); im.image.colorspace_settings.name = 'Non-Color'
+    sep, com, nm, mix = n.new('ShaderNodeSeparateColor'), n.new('ShaderNodeCombineColor'), n.new('ShaderNodeNormalMap'), n.new('ShaderNodeMix'); mix.data_type = 'RGBA'; t.links.new(im.outputs[0], sep.inputs[0]); t.links.new(sep.outputs[0], com.inputs[0]); t.links.new(sep.outputs[1], com.inputs[1]); com.inputs[2].default_value = 1; t.links.new(com.outputs[0], nm.inputs['Color']); t.links.new(nm.outputs[0], b.inputs['Normal'])
+    mix.inputs[6].default_value = (.20, .075, .012, 1); mix.inputs[7].default_value = (1., .62, .20, 1); t.links.new(sep.outputs[2], mix.inputs[0]); t.links.new(mix.outputs[2], b.inputs['Base Color']); o.data.materials.clear(); o.data.materials.append(m)
+    plain = m.copy(); far.data.materials.clear(); far.data.materials.append(plain); next(x for x in plain.node_tree.nodes if x.type == 'TEX_IMAGE').image = q = bpy.data.images.load(os.path.join(out, who + '-low.png')); q.colorspace_settings.name = 'Non-Color'
+    w = bpy.data.worlds.new('w'); sc.world = w; w.node_tree.nodes['Background'].inputs[0].default_value = (.012, .016, .04, 1); mid = 1.05 if who == 'religion' else .5
+    for a, h, e, c, s in ((-40, -2.2, 420, (1, .72, .42), 1.2), (60, -2.4, 300, (1, .66, .36), 1.2), (175, -2., 260, (1, .62, .34), 1.2), (20, 3.5, 60, (.5, .65, 1), 3)):
+        l = bpy.data.lights.new('l', 'AREA'); l.energy = e * .55; l.color = c; l.size = s; q = bpy.data.objects.new('l', l); sc.collection.objects.link(q); q.location = (math.sin(math.radians(a)) * 3.2, -math.cos(math.radians(a)) * 3.2, mid + h); q.rotation_euler = (Vector((0, 0, mid)) - q.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.render.engine = 'CYCLES'; sc.cycles.samples = 40; sc.cycles.use_denoising = True; sc.render.threads_mode = 'FIXED'; sc.render.threads = 10; c = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', c); sc.collection.objects.link(cam); sc.camera = cam; c.type = 'ORTHO'
+    for i, (obj, a, h, see, up, size) in enumerate(((o, -25, mid, 2.75, -.12, (620, 900)), (o, 160, mid, 2.75, .1, (620, 900)), (far, -25, mid, 2.75, -.12, (620, 900)), (o, -15, 1.50, .85, .0, (900, 900)), (o, 38, 1.35, .95, .1, (900, 900)), (o, -20, .1 if who == 'religion' else -.25, 1.1, .15, (900, 900)))):
+        o.hide_render = obj is not o; far.hide_render = obj is not far; a = math.radians(a); d = Vector((math.sin(a) * math.cos(up), -math.cos(a) * math.cos(up), math.sin(up))); c.ortho_scale = see; cam.location = Vector((0, 0, h)) + d * 6; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); sc.render.resolution_x, sc.render.resolution_y = size; sc.render.filepath = os.path.join(out, f'show-{who}-{i}.png'); bpy.ops.render.render(write_still=True)
