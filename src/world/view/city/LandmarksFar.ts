@@ -1,6 +1,6 @@
 import { type BufferGeometry, CustomBlending, Matrix4, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { COLUMN as STAR } from '../../city/places';
+import { COLUMN as STAR, FRENCH, GERMAN } from '../../city/places';
 import { cathedral } from './LandmarksDom';
 import { victory } from './LandmarksQuadriga';
 import { Shape } from './LandmarksShape';
@@ -8,7 +8,7 @@ import type { Shared } from './shared';
 
 /** Where they stand in the world: the television tower, the Victory Column, the dome of the cathedral, and the towers of the two churches on Gendarmenmarkt. The houses below the domes are in the data. */
 export const DOM = [1507, 23];
-const TOWER = [2081, -156], COLUMN = [STAR.x, STAR.z], TWINS = [[909.9, 532], [925, 716.4]];
+const TOWER = [2081, -156], COLUMN = [STAR.x, STAR.z];
 /** The corners of the cathedral, in metres from the middle of its dome: two towers at the front towards the garden, two at the river. */
 export const TOWERS = [[-36.5, -18], [-1.5, 38.5], [13.6, -39], [37, 14]] as const;
 const m = new Matrix4(), t = new Matrix4();
@@ -67,12 +67,14 @@ export function far(fine: boolean): BufferGeometry {
     cathedral(s, fine, x, z); dome(16.5, 58, 21, x, z, 16); for (const [e, f] of TOWERS) dome(6, 51, 8, x + e, z + f, 8);
     light(x, 66, z, 62, 0.16, 'white');
   }
-  for (const [x, z] of TWINS) { // 70 m: a ring of columns around the tower that the data have, a drum, the dome and a figure in gold
-    const n = fine ? 16 : 10;
-    s.as('stone').lathe([[12.4, 23], [12.4, 24.2], [9.4, 24.2]], seg, x, z); for (let i = 0; i < n; i++) { const w = (i / n) * Math.PI * 2; s.lathe([[0.85, 24.2], [0.7, 36.4], [1, 37]], 6, x + Math.cos(w) * 11.2, z + Math.sin(w) * 11.2); }
-    s.lathe([[10, 37], [12.4, 37], [12.6, 39], [12.2, 39], [12.2, 40.2], [9.5, 40.2], [9.5, 50.4], [10.4, 50.6], [10.4, 51.8], [9.7, 51.8]], seg, x, z);
-    s.as('copper').lathe(Array.from({ length: 8 }, (_, j) => { const w = (j / 7) * 1.45; return [9.7 * Math.cos(w), 51.8 + 11.5 * Math.sin(w)] as const; }), seg, x, z);
-    s.as('gold').lathe([[1.3, 63], [1.1, 64.2], [0.45, 64.6], [0.75, 66.4], [0.5, 68], [0.1, 70]], 8, x, z);
+  for (const { x, z, turn } of [FRENCH, GERMAN]) { // 70 m: two storeys on a cross, a ring of columns, a drum, the dome and a figure in gold. From near by all of it is hidden inside of the model in LandmarksTwins.ts
+    const n = fine ? 12 : 8, from = s.count;
+    s.as('stone').slab(12, 17, 0, 16.6).slab(16.9, 12, 0, 16.5).slab(12.6, 12.6, 16.5, 19.2).slab(10.8, 10.8, 19.2, 24).lathe([[9.1, 24], [9.1, 29.7], [6.6, 29.7], [6.6, 41.8], [8.9, 41.9], [8.9, 43.7], [6.9, 43.8], [6.9, 52.5], [6, 52.6]], seg);
+    for (let i = 0; i < n; i++) { const w = ((i + 0.5) / n) * Math.PI * 2; s.lathe([[0.5, 29.8], [0.45, 41.8]], 5, Math.sin(w) * 8.35, Math.cos(w) * 8.35); }
+    for (let i = 0; i < 12; i++) { const w = (i / 12) * Math.PI * 2, k = s.count; s.as('gold').slab(0.45, 0.02, 48.2, 49.2).slab(0.5, 0.02, 31.2, 35.4, 0, -0.3); s.move(k, m.makeRotationY(w).multiply(t.makeTranslation(0, 0, 6.92))); }
+    s.as('copper').lathe(Array.from({ length: 8 }, (_, j) => { const w = (j / 7) * 1.5; return [1 + 4.8 * Math.cos(w), 53.6 + 8.2 * Math.sin(w)] as const; }), seg).lathe([[1, 61.6], [0.9, 63.8]], 8);
+    s.as('gold').lathe([[0.4, 64.2], [0.25, 66], [0.35, 68], [0.1, 69.2]], 6);
+    s.move(from, m.makeTranslation(x, 0, z).multiply(t.makeRotationY(turn)));
   }
   return s.done();
 }

@@ -1,7 +1,7 @@
 import { AdditiveBlending, type BufferGeometry, Group, type Material, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { glowField } from '@/game/arenas/kitCity';
-import { BOARDS, CHANCELLERY, COLUMN, SYNAGOGUE, GATE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
+import { BOARDS, CHANCELLERY, COLUMN, FRENCH, GATE, GERMAN, SYNAGOGUE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
 import { far, farLook } from './LandmarksFar';
@@ -11,7 +11,9 @@ import { landmarkLook, weather } from './LandmarksLook';
 import { chancellery, signalTower, synagogueDomes, victoryColumn, warMemorial } from './LandmarksPlain';
 import { domeGlass, flagLook, flags, glassLook, reichstag } from './LandmarksReichstag';
 import { spill, spillLook } from './LandmarksSpill';
+import { squareLook } from './LandmarksSquareLook';
 import { MAST, mast, tent, tentLook } from './LandmarksTent';
+import { crown, twin } from './LandmarksTwins';
 import type { Frame, Layer, Shared } from './shared';
 
 const at = ({ x, z, turn }: Place, a: number, y: number, b: number): [number, number, number] => [x + Math.cos(turn) * a + Math.sin(turn) * b, y, z - Math.sin(turn) * a + Math.cos(turn) * b];
@@ -31,6 +33,8 @@ export class Landmarks implements Layer {
   private readonly look;
   /** the same stone for the two buildings on which the festival of lights plays */
   private readonly shown;
+  /** the sandstone of Gendarmenmarkt */
+  private readonly square;
   private readonly festival: Festival;
   private readonly glass;
   private readonly cloth;
@@ -49,7 +53,7 @@ export class Landmarks implements Layer {
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
     const stone = weather(d); this.festival = new Festival(d, s); root.add(this.festival.flying);
-    this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
+    this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, { festival: this.festival, place: 'gate' }), house: landmarkLook(d, s, stone, { festival: this.festival, place: 'house' }) }; this.square = squareLook(d, s, stone); this.glass = glassLook(d, s); this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
     this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye)); this.horizon.frustumCulled = false; root.add(this.horizon);
     root.add(glowField(d, [
       ...[-12.3, -6.6, 0, 6.6, 12.3].map((a) => ({ at: at(GATE, a, 4.2, 0), color: '#ff9a3c', size: a ? 11 : 14, power: 0.2 })),
@@ -63,7 +67,7 @@ export class Landmarks implements Layer {
     let g = this.models.get(name); if (!g) this.models.set(name, g = make(this.fine));
     return g;
   }
-  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
+  private sharpen() { for (const m of [this.look, this.shown.gate, this.shown.house, this.square]) { m.defines = { STANDARD: '', ...(this.fine && { FINE: '' }) }; m.needsUpdate = true; } }
 
   quality(s: Shared) {
     const fine = s.q.id !== 'LOW';
@@ -90,6 +94,7 @@ export class Landmarks implements Layer {
     if (within(c, CHANCELLERY)) put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true);
     if (within(c, COLUMN)) put(this.model('victory column', victoryColumn), this.look, COLUMN, 0, true);
     if (within(c, SYNAGOGUE)) put(this.model('synagogue', synagogueDomes), this.look, SYNAGOGUE, 0, true);
+    for (const p of [FRENCH, GERMAN]) if (within(c, p)) { put(this.model('twin', twin), this.square, p, 0, true); put(this.model(p === FRENCH ? 'religion' : 'virtue', (fine) => crown(fine, p === FRENCH)), this.square, p); }
     if (within(c, SIGNAL_TOWER)) put(this.model('signal tower', signalTower), this.look, SIGNAL_TOWER, 0, true);
     if (within(c, MAST)) { put(this.model('tent', tent), this.sails, MAST, 0); put(this.model('mast', mast), this.look, MAST); }
     for (const b of BOARDS) if (within(c, b)) {

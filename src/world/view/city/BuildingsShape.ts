@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { type Arrays, KIND, MEMORIAL, SIGN, SURF, WIDE } from '../../city/format';
-import { REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
+import { isOurs, REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { ROOFS } from '../../city/roofs';
 import type { CityData } from '../../city/source';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
@@ -190,7 +190,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
     const h = b[s]; let e = s, sum = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (; e < count && b[e] === h; e++) { const x = pos[e * 3] / WIDE, z = pos[e * 3 + 2] / WIDE; sum += level(x, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const x = ox + (x0 + x1) / 2, z = oz + (z0 + z1) / 2, base = a.base[h] / 100, top = a.top[h] / 100, foot = Math.max(base, Math.min(top, sum / (e - s)));
-    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, wide: !stillAt(x, z), gone: top - foot > 200 /* the television tower, see LandmarksFar */ || a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
+    houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, wide: !stillAt(x, z), gone: top - foot > 200 /* the television tower, see LandmarksFar */ || isOurs(x, z) || a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
     s = e;
   }
   const place: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, turned = new Float32Array(houses.length * 2);
@@ -207,7 +207,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
     }
     if (!up && h.bits & QUIET && h.wide && toMemorial(ox + sx / (e - s) / WIDE, oz + sz / (e - s) / WIDE) > 130) h = { ...h, bits: h.bits & ~QUIET };
     const eaves = second / WIDE - h.foot, under = low / WIDE - h.foot; let bits = h.bits;
-    if (!up) {
+    if (!up && !h.gone) {
       const x = sx / (e - s) / WIDE, z = sz / (e - s) / WIDE, dx = nx / l, dz = nz / l;
       for (let d = 3; d <= 24 && !(bits & FRONT); d += 3) if (road(x + dx * d, z + dz * d)) bits |= FRONT;
       // the court below the tent is a street as well: what looks to its middle
@@ -263,7 +263,7 @@ function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[
   const p: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, red = (x: number, y: number, z: number, size: number) => { if (toMemorial(ox + x, oz + z) > 75) bulbs.push(x, y, z, BULB.red, size); }; let corners = 0;
   for (let t = 0; t < idx.length; t += 3) {
     const i = idx[t] * 3, j = idx[t + 1] * 3, k = idx[t + 2] * 3, h = houses[b[idx[t]]];
-    if (h.gone) out.drop(t);
+    if (h.gone) { out.drop(t); continue; }
     if (n[i + 1] < 122 || h.look > LOOK.plain) continue;
     const ax = (pos[j] - pos[i]) / WIDE, az = (pos[j + 2] - pos[i + 2]) / WIDE, bx = (pos[k] - pos[i]) / WIDE, bz = (pos[k + 2] - pos[i + 2]) / WIDE, area = Math.abs(ax * bz - az * bx) / 2, any = (v: number) => chance(h.seed + t, v), y = pos[i + 1] / WIDE;
     if (h.high > 45 && y > h.foot + h.high - 3 && area > 8 && any(9) < 0.6 && corners < 12) { corners++; red(pos[i] / WIDE, y + 0.6, pos[i + 2] / WIDE, 1); }
@@ -291,10 +291,11 @@ export function blocksOf({ parts, a: { pos, seed, idx, kind, foot: feet } }: Awa
     // a house can be several bodies: like the near one it is judged by the middle of all of them and by the highest
     const boxes = new Map<number, number[]>(), id = (v: number) => seed[v] * 65536 + feet[v];
     for (let i = start; i < start + count; i++) { const v = idx[i], k = id(v), x = pos[v * 3] / 10, y = pos[v * 3 + 1] / 10, z = pos[v * 3 + 2] / 10, o = boxes.get(k); if (!o) boxes.set(k, [x, x, z, z, y, v]); else { o[0] = Math.min(o[0], x); o[1] = Math.max(o[1], x); o[2] = Math.min(o[2], z); o[3] = Math.max(o[3], z); o[4] = Math.max(o[4], y); } }
-    const whole = new Map([...boxes].map(([k, [x0, x1, z0, z1, top, v]]): [number, House] => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2, foot = feet[v] / 10, high = top - foot; return [k, { foot, high, seed: seed[v], look: lookOf(kind[v], seed[v], high, x, z), bits: quietAt(x, z) ? QUIET : 0 }]; }));
+    const whole = new Map([...boxes].map(([k, [x0, x1, z0, z1, top, v]]): [number, House] => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2, foot = feet[v] / 10, high = top - foot; return [k, { foot, high, seed: seed[v], look: lookOf(kind[v], seed[v], high, x, z), bits: quietAt(x, z) ? QUIET : 0, gone: isOurs(x, z) }]; }));
     const from = out.indices; let h: House = { foot: 0, high: 0, seed: 0, look: LOOK.plain, bits: 0 }, block = -1;
     for (let i = start; i < start + count;) {
       const p = idx[i], q = idx[i + 1], r = idx[i + 2];
+      if (whole.get(id(p))!.gone) { i += 3; continue; }
       if (pos[p * 3 + 1] === pos[q * 3 + 1]) { const v = put(p, 0, 127, 0, 0, 0, h); put(q, 0, 127, 0, 0, 0, h); put(r, 0, 127, 0, 0, 0, h); out.tri(v, v + 1, v + 2); i += 3; continue; }
       const x = pos[p * 3] / 10, z = pos[p * 3 + 2] / 10, dx = pos[r * 3] / 10 - x, dz = pos[r * 3 + 2] / 10 - z, l = Math.hypot(dx, dz) || 1, nx = (dz / l) * 127, nz = (-dx / l) * 127;
       // a new block begins where the corners do not go on from the last wall
