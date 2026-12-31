@@ -134,16 +134,25 @@ export class CityView implements View {
       const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '');
       const opens: Wait[] = []; for (const m of ([] as Material[]).concat(material)) isNew(o, m, `${kind}/${m.defines ? JSON.stringify(m.defines) : ''}`, opens);
       const shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o, o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`, opens);
-      if (opens.length) fresh.push({ o: o as Mesh, shade, opens });
+      if (opens.length) { fresh.push({ o: o as Mesh, shade, opens }); this.keep(material); }
     });
     if (!fresh.length) return;
     this.warming++; const target = new WebGLRenderTarget(1, 1), one = async ({ o, shade, opens }: (typeof fresh)[number]) => {
+      const { material } = o;
       if (scene.children.length) { const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = [gr.prepare(o, lens, scene, rush)]; if (shade) ready.push(this.dim(o, lens, rush)); gl.setRenderTarget(old); await Promise.all(ready); }
-      // everything that has waited for it comes at once; somebody may have put it on a layer meanwhile
+      this.free(material); // everything that has waited for it comes at once; somebody may have put it on a layer meanwhile
       for (const w of opens) { w.ready = true; for (const o of w.all.splice(0)) { const h = held.get(o)!; if (!--h.n) { held.delete(o); o.layers.mask |= h.mask; } } }
     };
     try { if (rush) await Promise.all(fresh.map(one)); else for (const e of fresh) { await one(e); await new Promise((r) => setTimeout(r, 15)); } } finally { target.dispose(); this.warming--; }
   }
+  /** Whatever leaves the city while its shader is being made is thrown away only afterwards: to delete it before makes the whole picture wait for it. */
+  private keep(m: Material | Material[]) {
+    for (const e of ([] as Material[]).concat(m)) { const b = this.busy.get(e) ?? { n: 0, gone: false, dispose: e.dispose }; if (!b.n++) { this.busy.set(e, b); e.dispose = () => { b.gone = true; }; } }
+  }
+  private free(m: Material | Material[]) {
+    for (const e of ([] as Material[]).concat(m)) { const b = this.busy.get(e)!; if (--b.n) continue; this.busy.delete(e); e.dispose = b.dispose; if (b.gone) e.dispose(); }
+  }
+  private readonly busy = new Map<Material, { n: number; gone: boolean; dispose: () => void }>();
   /** The shader that something throws its shadow with, set up as three.js does it for the light. There is no fog in a shadow. */
   private dim(o: Mesh, lens: PerspectiveCamera, rush: boolean): Promise<void> {
     const { scene, gr } = this, { fog } = scene, own = o.material as MeshStandardMaterial, m = (o.customDepthMaterial ?? this.shade) as MeshDepthMaterial;
