@@ -2,8 +2,10 @@ import { Rng } from '@/utils/random';
 import { tr } from '@/i18n';
 import { CAST, type Clip, MOVES } from '../people/cast';
 import type { Person } from '../people/crowd';
+import { party, type RoofGuest } from '../people/roofGuests';
 import { BELOW } from '../people/remarks';
 import { BENCH, FALL, FLIGHTS, hallOf, inRoom, levelOf, pillarsOf, PLATFORM, RAILS, type Room, RUN, STAIR } from './area';
+import { clubGuests, inClub } from './club';
 import { heightOn, middle, RIDE } from './escalator';
 import { LINES } from './net';
 import { CAR, DAY, fromCar, HEADWAY, journeysOf, trainOf, trainsNear, type Train } from './trains';
@@ -139,7 +141,7 @@ export function pose(p: Rides, t: number, kinds: number, train: Train | null): b
 }
 
 /** Those of a journey that somebody needs, kept for as long as it lasts. */
-const KEEP = 48;
+const KEEP = 48, /** guests of the club on a strong device */ ALL = 46, NOBODY: readonly RoofGuest[] = [];
 /** The people below the city, as far as the player can see them. */
 export class Folk {
   private readonly made = new Map<string, Rides[]>(); private readonly list: Rides[] = [];
@@ -169,8 +171,14 @@ export class Folk {
     }
     this.busy = Math.min(1, many / 14 / share); this.talk(day, x, y, z); return list;
   }
+  /** Those who are in the hidden club, and for which device they were chosen. */
+  private guests: RoofGuest[] = []; private chosen = '';
+  /** The same for the hidden club, for whoever is in there. */
+  inside(day: number, x: number, y: number, z: number, kinds: number, share: number): readonly RoofGuest[] {
+    if (!inClub(x, y, z)) return NOBODY; const key = `${kinds} ${share}`; if (key !== this.chosen) { this.chosen = key; this.guests = clubGuests(Math.round(ALL * share), kinds); } this.busy = 1; party(this.guests, day, x, y, z); return this.guests;
+  }
   /** Whether somebody sits at this place of a bench. */
-  sitting(x: number, z: number): boolean { return this.list.some((p) => p.sits && Math.hypot(p.x - x, p.z - z) < SAME); }
+  sitting(x: number, z: number): boolean { return [...this.list.filter((p) => p.sits), ...this.guests.filter((p) => p.clips[0].startsWith('sit'))].some((p) => Math.hypot(p.x - x, p.z - z) < SAME); }
   private talk(day: number, x: number, y: number, z: number) {
     const EVERY = 14, SAYS = 4.2, k = Math.floor(day / EVERY), left = SAYS - (day - k * EVERY); if (left <= 0) { this.says = null; return; }
     if (k !== this.word) { this.word = k; let best: Rides | null = null, least = 9; for (const p of this.list) { const d = Math.hypot(p.x - x, p.z - z); if (d < least && d > 1.3 && Math.abs(p.y - y) < 1.5) { least = d; best = p; } } this.says = best && { who: best, text: tr(BELOW[(k * 7) % BELOW.length]), left }; }

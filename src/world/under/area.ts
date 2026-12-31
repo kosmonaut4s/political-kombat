@@ -151,9 +151,9 @@ function walls(): Wall[] {
 
 let pieces: Map<string, Solid[]> | null = null;
 /** Everything there is below Berlin, by the piece of the world it lies in. */
-function sorted(): Map<string, Solid[]> {
+function sorted(all: readonly Wall[] = walls()): Map<string, Solid[]> {
   const map = new Map<string, Solid[]>();
-  for (const w of walls()) {
+  for (const w of all) {
     const xs = w.ring.filter((_, i) => i % 2 === 0), zs = w.ring.filter((_, i) => i % 2 === 1);
     for (let cx = chunkOf(Math.min(...xs) - 1); cx <= chunkOf(Math.max(...xs) + 1); cx++) for (let cz = chunkOf(Math.min(...zs) - 1); cz <= chunkOf(Math.max(...zs) + 1); cz++) {
       const key = keyOf(cx, cz), list = map.get(key) ?? []; map.set(key, list);
@@ -167,7 +167,8 @@ export function underChunk(cx: number, cz: number): Promise<Chunk | null> {
   const solids = (pieces ??= sorted()).get(keyOf(cx, cz)); if (!solids) return Promise.resolve(null);
   return Promise.resolve({ cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] });
 }
-export const allChunks = (): Chunk[] => [...(pieces ??= sorted())].map(([key, solids]) => { const [cx, cz] = key.split('_').map(Number); return { cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] }; });
+/** All of it, and `more` that belongs to no line. */
+export const allChunks = (more: readonly Wall[] = []): Chunk[] => [...(more.length ? sorted([...walls(), ...more]) : (pieces ??= sorted()))].map(([key, solids]) => { const [cx, cz] = key.split('_').map(Number); return { cx, cz, heights: new Float32Array((CELLS + 1) ** 2).fill(DEEP), solids, things: [] }; });
 /** What somebody who stands there can use: the half of a bench on their side, with the way one looks from it, a machine or the kiosk. */
 export function offerAt(x: number, y: number, z: number, reach: number): { kind: 'bench' | 'vending' | 'stall'; x: number; y: number; z: number; turn: number } | null {
   const r = roomAt(x, y, z); if (!r?.id || Math.abs(y - r.floor - PLATFORM.high) > 0.4) return null; const dx = x - r.x, dz = z - r.z, a = dx * r.dx + dz * r.dz, c = dz * r.dx - dx * r.dz, s = c < 0 ? -1 : 1;

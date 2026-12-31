@@ -25,7 +25,7 @@ export function festOn(now) {
   return now >= began && now < began + (FEST.lasts + FEST.after) * 1000 ? { n, began, x, z, r } : null;
 }
 /** The secret files of src/world/guide/guide.ts, and the odd things: each of them once. */
-export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel', ...Object.keys(EGGS)];
+export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', 'sony', 'leipziger', 'linden', 'friedrichstrasse', 'gendarmenmarkt', 'museumsinsel', /* the club below the U6 */ 'abstellgleis', ...Object.keys(EGGS)];
 /** What there is only once for each player, and what it can be: a find, and the reward for all odd things of a district. */
 export const ONCE = { file: FILES, set: [...new Set(Object.values(EGGS).map(([set]) => `satz-${set}`))] };
 /** What the robots ask for, as PRICE in src/world/guide/guide.ts, and what food in the street costs, as FOOD in src/world/play/food.ts. */

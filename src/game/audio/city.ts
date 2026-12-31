@@ -7,7 +7,7 @@ export type CityId =
   | 'wind' | 'draught' | 'rain' | 'leaves' | 'roof' | 'traffic' | 'crowd' | 'water' | 'crickets' | 'neon' | 'vent' | 'stall' | 'rotor'
   | 'moto' | 'bike' | 'scooter' | 'tyres' | 'taxi' | 'rails' | 'boat' | 'patrol' | 'start' | 'brake'
   | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle'
-  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal';
+  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'steps' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal';
 
 interface Recipe {
   /** of a loop without the overlap for its seam */
@@ -428,6 +428,13 @@ export const CITY: Record<CityId, Recipe> = {
       bed(b, dur, { colour: 'pink', gain: 0.34, low: 300, high: 620, q: 1, step: 0.5 });
       bed(b, dur, { colour: 'pink', gain: 0.1, low: 1500, high: 2600, q: 0.7, step: 0.35 });
       for (let i = 0; i < 6; i++) for (const more of [0, 0.115]) { const at = 0.2 + i * 0.7 + more; b.noise({ at, dur: 0.1, gain: 0.42, bp: 280, q: 1.2, attack: 0.004 }); b.tone({ at, f: sweep(98, 54, 0.06), dur: 0.14, gain: 0.42, attack: 0.004 }); }
+    },
+  },
+  // the moving stairs: a motor below the plates, the chain, and each step that lies down in the one above
+  steps: {
+    seconds: 4, variants: 1, level: 0.05, rate: 16000, loop: true, build(b, dur) {
+      hum(b, dur, [[49, 0.3], [98, 0.22], [147, 0.09], [294, 0.04]]); bed(b, dur, { colour: 'pink', gain: 0.2, low: 420, high: 760, q: 0.9, step: 0.5 }); bed(b, dur, { colour: 'pink', gain: 0.05, low: 2100, high: 3200, q: 1.2, step: 0.25 });
+      for (let i = 0; i < 10; i++) { const at = 0.1 + i * 0.4; b.noise({ at, dur: 0.05, gain: 0.2 + 0.06 * (i % 3), bp: 840, q: 2.2, attack: 0.003 }); b.tone({ at, f: sweep(150, 96, 0.04), dur: 0.07, gain: 0.16, attack: 0.003 }); b.noise({ at: at + 0.19, dur: 0.03, gain: 0.09, bp: 1700, q: 3, attack: 0.002 }); }
     },
   },
   // the motors: they sing higher the faster it goes
