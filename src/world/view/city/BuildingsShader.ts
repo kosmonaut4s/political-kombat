@@ -225,6 +225,8 @@ const FRAG = /* glsl */`
       base = look <= ${LOOK.brick} ? mix( vec3( 0.075, 0.032, 0.026 ), vec3( 0.045, 0.047, 0.055 ), step( 0.45, vHouse.y ) ) : vec3( 0.05, 0.055, 0.065 );
       base *= ( 0.6 + 0.8 * g.r ) * ( 1.0 - 0.55 * joint( q.x, look <= ${LOOK.brick} ? 0.3 : 0.9, 0.05, qw.x ) ) * ( 1.0 - 0.5 * ( look <= ${LOOK.brick} ? joint( q.y, 0.28, 0.05, qw.y ) : 0.0 ) );
     }
+    // from high above the roofs are most of the picture: the light of the whole city lies on them, on each house a little differently
+    if ( vOut.y > 0.42 && look != ${LOOK.canopy} ) base = mix( base, mix( vec3( 0.2, 0.165, 0.14 ), vec3( 0.12, 0.13, 0.15 ), vHouse.y ) * ( 0.55 + 0.75 * vHouse.x ) * ( 0.8 + 0.4 * g.r ) * ( 1.0 - 0.35 * joint( dot( p, vec2( 0.94, 0.34 ) ), 5.0, 0.3, pw.x + pw.y ) ), 0.85 * smoothstep( 60.0, 240.0, - vRay.y ) );
     street = vec3( 0.0 ); pkGlow *= mix( 0.12, 1.0, power );
   } else {
     // ---------------------------------------------------------------- walls

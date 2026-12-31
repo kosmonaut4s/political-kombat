@@ -94,7 +94,7 @@ test('world: it gives back what it has used, and a fight runs afterwards as befo
   expect(errors).toEqual([]);
 });
 
-test('Berlin: M opens the large map, nobody walks meanwhile, and Escape closes the map only', async ({ page }) => {
+test('Berlin: P opens the large map, nobody walks meanwhile, and Escape closes the map only', async ({ page }) => {
   test.slow();
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('world-map');
   await ready(page);
@@ -102,7 +102,7 @@ test('Berlin: M opens the large map, nobody walks meanwhile, and Escape closes t
   await expect(page.getByTestId('world-where')).toHaveText('Pariser Platz');
   await page.keyboard.down('KeyW');
   await expect.poll(async () => (await world(page)).speed, { timeout: 30_000 * SLOW }).toBeGreaterThan(1);
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyP');
   await expect(map).toHaveAttribute('data-ready', 'true');
   await expect(map).toBeFocused();
   await expect(map.getByRole('heading', { name: 'Pariser Platz' })).toBeVisible();
@@ -126,7 +126,7 @@ test('Berlin: M opens the large map, nobody walks meanwhile, and Escape closes t
   await expect(page.getByTestId('menu')).toBeVisible();
   await page.evaluate(() => { location.hash = '#/berlin/test'; });
   await ready(page);
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyP');
   await page.waitForTimeout(500);
   await expect(map).toBeHidden(); await expect(page.getByTestId('mini-map')).toBeHidden();
   expect(errors).toEqual([]);

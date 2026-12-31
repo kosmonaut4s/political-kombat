@@ -38,7 +38,7 @@ export class MapInput {
   private at(e: MouseEvent) { const b = this.area.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }
   private key(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); if (!e.repeat) this.does.close(); } else if (CLOSER.has(e.key)) this.map?.zoom(STEP); else if (FURTHER.has(e.key)) this.map?.zoom(1 / STEP); else if (MOVES[e.code]) { e.preventDefault(); this.held.add(e.code); }
+    if (e.code === 'KeyP' || e.code === 'KeyM' || e.key === 'Escape') { e.preventDefault(); if (!e.repeat) this.does.close(); } else if (CLOSER.has(e.key)) this.map?.zoom(STEP); else if (FURTHER.has(e.key)) this.map?.zoom(1 / STEP); else if (MOVES[e.code]) { e.preventDefault(); this.held.add(e.code); }
   }
   private down(e: PointerEvent) {
     if (e.button) return;

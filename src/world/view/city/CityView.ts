@@ -1,6 +1,6 @@
 import { life } from './LifeField';
 import { Revival } from './Revival';
-import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type PerspectiveCamera, Scene, ShaderChunk, Vector3 } from 'three';
+import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, MathUtils, type Mesh, type PerspectiveCamera, Scene, ShaderChunk, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
@@ -35,7 +35,7 @@ import { Streets } from './Streets';
 
 /** Metres around the player in which everything is there; behind it only the plain blocks of the horizon. */
 const SIGHT: Readonly<Record<QualityId, number>> = { LOW: 180, MEDIUM: 260, HIGH: 380, ULTRA: 520 };
-const HORIZON = 2600, SHADE = 34;
+const HORIZON = 2600, SHADE = 34, HAZE = 0.0021;
 /** Where the moon stands above what it looks at, and the two directions across its light, which are those of its shadow map. */
 const MOON = new Vector3(-46, 78, 40), ACROSS = new Vector3().crossVectors(new Vector3(0, 1, 0), MOON).normalize(), UPWARD = new Vector3().crossVectors(MOON, ACROSS).normalize();
 // Beyond its map the moon throws no shadow, and the edge of the map, 34 m from the player, walked over the walls as a hard line with every step: now the shadows thin out over the last metres before it.
@@ -47,7 +47,7 @@ export class CityView implements View {
   readonly world = new Group();
   readonly sight = SIGHT;
   private readonly scene = new Scene();
-  private readonly fog = new FogExp2(0, 0.0021);
+  private readonly fog = new FogExp2(0, HAZE);
   private readonly glow = new GlowMap();
   private readonly shared: Shared;
   private readonly layers: Layer[];
@@ -100,6 +100,23 @@ export class CityView implements View {
   stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
+  /**
+   * Has the shaders of whatever has come made beside the pictures, one after the other. Otherwise the picture stops when something is seen for the first time, and from high above that is
+   * everything at once. The city is not drawn straight onto the screen, and other colours need other programs.
+   */
+  private async warm(lens: PerspectiveCamera) {
+    const { gr: { gl }, gr, known, scene } = this, fresh: Mesh[] = [];
+    this.world.traverse((o) => { const { material } = o as Mesh; if (material && !known.has(material)) { known.add(material); fresh.push(o as Mesh); } });
+    if (!fresh.length) return;
+    this.warming = true; const target = new WebGLRenderTarget(1, 1);
+    for (const o of fresh) {
+      if (!scene.children.length) break;
+      const old = gl.getRenderTarget(); gl.setRenderTarget(target); const ready = gr.prepare(o, lens, scene); gl.setRenderTarget(old); await ready; await new Promise((r) => setTimeout(r, 15));
+    }
+    target.dispose(); this.warming = false;
+  }
+  private readonly known = new WeakSet<object>(); private warming = false; private looked = 0;
+
   add(c: Chunk) { for (const l of this.layers) l.add?.(c, keyOf(c.cx, c.cz)); }
   remove(key: string) { for (const l of this.layers) l.remove?.(key); }
 
@@ -111,11 +128,14 @@ export class CityView implements View {
     shared.uniforms.uTime.value = time;
     // the air glows in another colour on every side of the city
     lens.getWorldDirection(this.ahead); hazeOf(this.ahead.x, this.ahead.z, this.fog.color);
+    // from high above there would be nothing but haze: whoever looks straight down looks through less of it
+    this.fog.density = HAZE * Math.min(1, MathUtils.lerp(1, 130 / Math.max(1, lens.position.y - floor), MathUtils.smoothstep(-this.ahead.y, 0.6, 0.98)));
     const away = Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1)); shared.uniforms.uCalm.value = 1 - Math.min(MathUtils.smoothstep(away, 20, 90), MathUtils.smoothstep(toStill(x, z), -10, 25));
     // the shadows follow by whole points of their map, across the light: with any other step every edge swims and patterns crawl over the ground while somebody walks
     const point = (2 * SHADE) / moon.shadow.mapSize.x, rest = (axis: Vector3) => { const v = x * axis.x + floor * axis.y + z * axis.z; return Math.round(v / point) * point - v; };
     moon.target.position.set(x, floor, z).addScaledVector(ACROSS, rest(ACROSS)).addScaledVector(UPWARD, rest(UPWARD)); moon.position.copy(moon.target.position).add(MOON);
     life.update(dt); for (const l of this.layers) l.update?.(f);
+    if ((this.looked += dt) > 1 && !this.warming) { this.looked = 0; void this.warm(lens); }
     if (lens.aspect !== gr.aspect || lens.far !== HORIZON) { lens.aspect = gr.aspect; lens.far = HORIZON; lens.updateProjectionMatrix(); }
     // everything is lowered so that the ground here is at 0: that is where the mirror lies
     const high = lens.position.y;

@@ -14,11 +14,13 @@ export const NEWS: readonly News[] = [
       'Vier Stufen von „Die tote Stadt“ bis „Berlin lebt“. Wo repariert wurde, laufen Lichter los, klettern die Häuser hinauf und wecken Laternen, Fenster und Läden. Dort bleibt es hell.',
       'Neu auf dem Platz: Weltzeituhr, Brunnen, Cafés, Markt, Blumenbeete und eine Bühne mit Neonbär.',
       'Der Stand steht im Bürgeramt unter Stadtaufbau und auf der Karte. Goldene Schraubenschlüssel zeigen, was zu reparieren ist.',
+      'Mit M steigt die Kamera hoch über die echte Stadt und fliegt mit M oder Esc zurück zu Dir. Du kannst dabei laufen, fahren und mit dem Mausrad zoomen. Die Karte mit Zielen öffnet jetzt P.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [
       { id: 'weltzeituhr', x: 2348, z: -178, heading: 3.14, title: 'Weltzeituhr', text: 'Sieh sie Dir in jeder Stufe an: Admin, Welt, Stadtaufbau.' },
       { id: 'stromkasten', x: 2318, z: -226, heading: 3.14, title: 'Erste Reparatur', text: 'Drück E am Stromkasten. Jede Stelle zählt je Spieler einmal in der Woche.' },
+      { id: 'von-oben', x: -46, z: 330, heading: 0.6, title: 'Stadt von oben', text: 'Drück M: Die Kamera steigt über den Pariser Platz. Lauf dabei weiter und komm mit Esc zurück.' },
       { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
     ],
   },
