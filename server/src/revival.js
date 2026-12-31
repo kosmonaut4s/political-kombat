@@ -7,8 +7,8 @@ import { Refused } from './ledger.js';
 export const CATS = ['strom', 'haus', 'natur', 'leute', 'bahn', 'platz', 'klang'];
 /** Points a part needs to be whole again. */
 export const FULL = 100;
-/** Points on one day for one player. An idea that was built comes on top of that. */
-export const DAY = 24;
+/** Points on one day for one player: all places of a district and a little more. An idea that was built comes on top of that. */
+export const DAY = 60;
 /** Metres around a place that needs repair in which the server believes somebody to be there. */
 const REACH = 14;
 /** What each kind of deed is worth, and how often it counts on one day. */
@@ -43,13 +43,18 @@ export class Revival {
   state() { return Object.keys(DISTRICTS).map((id) => { const points = this.points(id); return { id, points, stage: Revival.stage(points), lit: this.lit(id) }; }); }
   /** How often each place has been repaired, by whomever: around it the light stays on. */
   lit(district) { return Object.fromEntries(this.db.prepare('SELECT spot, n FROM revival_spot WHERE district = ? ORDER BY spot').all(district).map((r) => [r.spot, r.n])); }
+  /** The places one player has ever repaired. */
+  own(profile, district) { return this.db.prepare("SELECT DISTINCT substr(what, 6, instr(substr(what, 6), ':') - 1) AS spot FROM deed WHERE profile = ? AND district = ? AND kind = 'spot'").all(profile, district).map((r) => r.spot); }
+  /** Whether somebody has repaired everything there: only then there is something for it. */
+  whole(profile, district) { return Object.hasOwn(DISTRICTS, district) && this.own(profile, district).length === Object.keys(DISTRICTS[district].spots).length; }
   /** With what one player has done, and who has done most. */
   view(profile, now) {
     const week = weekOf(now).id;
     return this.state().map((d) => ({ ...d,
+      own: this.own(profile, d.id),
       mine: this.db.prepare('SELECT coalesce(sum(points), 0) AS n FROM deed WHERE profile = ? AND district = ?').get(profile, d.id).n, today: this.#today(profile, now), day: DAY,
       done: this.db.prepare("SELECT what FROM deed WHERE profile = ? AND district = ? AND what GLOB ?").all(profile, d.id, `spot:*:${week}`).map((r) => r.what.split(':')[1]),
-      board: this.db.prepare('SELECT p.nick, d.profile = ?1 AS you, sum(d.points) AS n FROM deed d JOIN profile p ON p.id = d.profile WHERE d.district = ?2 GROUP BY d.profile ORDER BY n DESC, min(d.at) LIMIT ?3').all(profile, d.id, TOP).map((r) => ({ ...r, you: !!r.you })) }));
+      board: this.db.prepare('SELECT p.nick, d.profile = ?1 AS you, sum(d.points) AS n FROM deed d JOIN profile p ON p.id = d.profile WHERE d.district = ?2 GROUP BY d.profile HAVING n > 0 ORDER BY n DESC, min(d.at) LIMIT ?3').all(profile, d.id, TOP).map((r) => ({ ...r, you: !!r.you })) }));
   }
   #today(profile, now) { return this.db.prepare("SELECT coalesce(sum(points), 0) AS n FROM deed WHERE profile = ? AND at >= ? AND kind <> 'idea'").get(profile, dayStart(now)).n; }
   #tx(fn) { return this.db.isTransaction ? fn() : this.ledger.tx(fn); }
@@ -67,16 +72,17 @@ export class Revival {
       this.#set(district, CATS[at], points[at] + n); this.#mark(district, now); this.onChange(); return n;
     });
   }
-  /** Somebody repairs one of the places. `at`: where the city knows them to be. */
+  /** Somebody repairs one of the places. `at`: where the city knows them to be. It is written down for them even when it brings no points any more: their own light depends on it. */
   repair(profile, { district, spot }, at, now) {
     const d = typeof district === 'string' && Object.hasOwn(DISTRICTS, district) ? DISTRICTS[district] : null, s = d && typeof spot === 'string' && Object.hasOwn(d.spots, spot) ? d.spots[spot] : null;
     if (!s) throw new Refused(404, 'spot');
     if (!at || Math.hypot(at[0] - s[1], at[1] - s[2]) > REACH) throw new Refused(409, 'far');
-    if (this.points(district)[CATS.indexOf(s[0])] >= FULL) throw new Refused(409, 'whole');
     const name = `${spot}:${weekOf(now).id}`;
     if (this.db.prepare('SELECT 1 FROM deed WHERE profile = ? AND what = ?').get(profile, `spot:${name}`)) throw new Refused(409, 'again');
-    const points = this.#tx(() => { const n = this.add(profile, 'spot', name, district, now, s[0]); if (n) this.db.prepare('INSERT INTO revival_spot (district, spot, n) VALUES (?, ?, 1) ON CONFLICT (district, spot) DO UPDATE SET n = n + 1').run(district, spot); return n; });
-    if (!points) throw new Refused(429, 'day');
+    const points = this.#tx(() => {
+      const n = this.add(profile, 'spot', name, district, now, s[0]); if (!n) this.db.prepare("INSERT INTO deed (profile, what, kind, district, cat, points, at) VALUES (?, ?, 'spot', ?, ?, 0, ?)").run(profile, `spot:${name}`, district, s[0], now);
+      this.db.prepare('INSERT INTO revival_spot (district, spot, n) VALUES (?, ?, 1) ON CONFLICT (district, spot) DO UPDATE SET n = n + 1').run(district, spot); this.onChange(); return n;
+    });
     return { points, districts: this.view(profile, now) };
   }
   /** After something else was done, wherever somebody is. */
