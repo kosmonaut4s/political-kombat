@@ -382,7 +382,7 @@ export function WorldScreen() {
             if (s.seated) return { title: tr('Aufstehen'), use: () => { s.getOff(); setNote(null); } };
             const { x, y, z } = s.mover, own = club(); if (own) return own; const at = offerAt(x, y, z, GRAB); return at && grab(at);
           },
-          also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (story.current?.tale?.chats && !s.brawl?.active ? { title: tr('Mit der Laterne reden'), use: () => story.current?.use('talk') } : null) ?? (test ? null : sky()),
+          also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (story.current?.tale?.chats && !s.brawl?.active ? { title: tr('Mit der Laterne reden'), use: () => story.current?.use('talk') } : null) ?? (test || story.current?.tale?.hunting ? null : sky()),
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
             const sight = SIGHTS[at.id.replace('berlin-', '')];
             if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);

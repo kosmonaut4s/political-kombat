@@ -98,8 +98,10 @@ export class Tale implements Extra {
     if (this.n === 4 && far(SWITCH) < NEAR.switch && Math.abs(y - SWITCH.y) < 1.5) return { id: 'switch', title: 'Hauptschalter umlegen' };
     return null;
   }
+  /** The main fuse is so near that a key pressed now is meant for her and nobody else. */
+  get hunting(): boolean { const me = this.host.me(); return this.n === 2 && !!this.chase && Math.hypot(this.chase.at.x - me.x, this.chase.at.z - me.z) < 20; }
   /** Somebody has turned round to the lantern that walks behind them. */
-  get chats(): boolean { const me = this.host.me(), { lantern: l } = this, dx = l.x - me.x, dz = l.z - me.z; return this.n > 0 && !(this.n === 2 && this.chase && Math.hypot(this.chase.at.x - me.x, this.chase.at.z - me.z) < 20 /* there is no time for that */) && this.along && me.foot && l.group.visible && Math.hypot(dx, dz) < NEAR.lantern && Math.abs(wrap(Math.atan2(dx, dz) - me.heading)) < 0.7; }
+  get chats(): boolean { const me = this.host.me(), { lantern: l } = this, dx = l.x - me.x, dz = l.z - me.z; return this.n > 0 && !this.hunting && this.along && me.foot && l.group.visible && Math.hypot(dx, dz) < NEAR.lantern && Math.abs(wrap(Math.atan2(dx, dz) - me.heading)) < 0.7; }
 
   update(dt: number, x: number, z: number): void {
     if (this.loud.length) { const t = performance.now(); for (const l of this.loud.filter((e) => e.at <= t)) { audio.play(l.id, { rate: l.rate, gain: l.gain }); this.loud.splice(this.loud.indexOf(l), 1); } }
