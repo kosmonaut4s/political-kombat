@@ -1,3 +1,4 @@
+import { locale, metres } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useT } from '@/hooks/useT';
 import { useLife, useMine } from '@/store/life';
@@ -17,7 +18,7 @@ export function LifeChip({ at, onOpen }: { at(): { x: number; z: number }; onOpe
     <span className="life-lamps" aria-hidden="true">{district.spots.map((s, i) => <i key={s.id} data-on={round > 1 || i < n || undefined} data-more={(round > 1 && i < n) || undefined} />)}</span>
     {moment && moment.chain > 1 && <span className="life-chain" key={moment.key}>{t('Kette')} ×{moment.chain}</span>}
     {moment && next && <span className="life-time" key={-moment.key} aria-hidden="true"><i style={{ animationDuration: `${CHAIN}s` }} /></span>}
-    {next ? <span className="life-line life-next"><span>{t(next.title)}</span><span className="tabular-nums">{Math.round(Math.hypot(next.x - here.x, next.z - here.z))} m</span></span>
-      : <span className="life-line life-next"><span>{t(STAGES[d.stage].name)}</span>{city && <span className="tabular-nums">{t('Ganz Berlin')} {percent(meanOf(city.levels)).toLocaleString()} %</span>}</span>}
+    {next ? <span className="life-line life-next"><span>{t(next.title)}</span><span className="tabular-nums">{metres(Math.hypot(next.x - here.x, next.z - here.z))}</span></span>
+      : <span className="life-line life-next"><span>{t(STAGES[d.stage].name)}</span>{city && <span className="tabular-nums">{t('Ganz Berlin')} {percent(meanOf(city.levels)).toLocaleString(locale())} %</span>}</span>}
   </button>;
 }

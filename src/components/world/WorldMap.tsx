@@ -1,3 +1,4 @@
+import { metres } from '@/i18n';
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
@@ -145,7 +146,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       if (laid !== m.now.zoom) { laid = m.now.zoom; lay(laid).forEach(({ dx, dy, side }, i) => { faces[i].style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; faces[i].dataset.side = side ?? 'none'; }); }
       rivals.forEach((r, i) => put(faces[i], r.x, r.z));
       const long = roundLength(m.now.zoom, 150), bar = scale.current!;
-      bar.style.width = `${long * m.now.zoom}px`; bar.textContent = `${long} m`;
+      bar.style.width = `${long * m.now.zoom}px`; bar.textContent = metres(long);
     };
     // before the first size is known nothing has a place
     if (m.size.w > 1) m.onMove();

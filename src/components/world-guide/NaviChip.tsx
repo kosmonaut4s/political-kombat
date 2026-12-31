@@ -1,3 +1,4 @@
+import { metres } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useT } from '@/hooks/useT';
 import type { Atlas } from '@/world/plan/Atlas';
@@ -30,7 +31,7 @@ export function NaviChip({ navi, world }: { navi: Navi; world: WorldSession }) {
     <div className="flex max-w-[min(22rem,80vw)] items-center portrait:mt-7 gap-3 border-l-4 border-[#c8ff4d] bg-ink/80 py-2 pr-2 pl-3" data-testid="navi" data-left={Math.round(h.left)}>
       {/* it turns with whoever walks: up is straight on */}
       <svg viewBox="0 0 24 24" className="size-7 shrink-0 fill-[#c8ff4d]" style={{ rotate: `${-h.aside}rad` }} aria-hidden="true"><path d="M12 2l8 18-8-4.500L4 20z" /></svg>
-      <p className="label min-w-0 text-[0.98rem]"><span className="block tabular-nums" role="status">{says}{turn?.name && says !== t('Bitte wenden') && <span className="block truncate text-[0.86rem]">{turn.name}</span>}</span><span className="flex gap-2 text-[0.86rem] text-paper/80"><span className="truncate">{t(goal.name)}</span><span className="shrink-0 tabular-nums">{Math.round(h.left)} m</span></span></p>
+      <p className="label min-w-0 text-[0.98rem]"><span className="block tabular-nums" role="status">{says}{turn?.name && says !== t('Bitte wenden') && <span className="block truncate text-[0.86rem]">{turn.name}</span>}</span><span className="flex gap-2 text-[0.86rem] text-paper/80"><span className="truncate">{t(goal.name)}</span><span className="shrink-0 tabular-nums">{metres(h.left)}</span></span></p>
       <button type="button" className="icon-btn pointer-events-auto ml-auto shrink-0" data-testid="navi-stop" aria-label={t('Route beenden')} title={t('Route beenden')} onClick={() => navi.stop()}>×</button>
     </div>
   );

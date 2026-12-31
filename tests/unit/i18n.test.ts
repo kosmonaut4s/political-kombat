@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { translate } from '@/i18n';
+import { LT } from '@/i18n.lt';
+import { RU } from '@/i18n.ru';
 import { ARENAS } from '@/game/arenas';
 import { BASE_MOVES, BASE_ROUTES } from '@/game/combat/baseMoves';
 import { hudName, ROSTER } from '@/game/characters/roster';
@@ -29,7 +31,7 @@ import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
 /** Display text that is the same word in English. */
-const SAME = new Set(['Filter', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
+const SAME = new Set(['Filter', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster', 'km/h']);
 
 describe('language setting', () => {
   it('defaults to German, also for settings stored before the language existed', () => {
@@ -60,10 +62,12 @@ describe('translate', () => {
   });
 });
 
-describe('English coverage of the game data', () => {
+describe('coverage of the game data in every language', () => {
   const check = (what: string, texts: (string | undefined)[]) => {
     for (const text of texts) {
-      if (!text || SAME.has(text)) continue;
+      if (!text) continue;
+      expect([text in LT, text in RU], `${what}, Lithuanian and Russian: ${text}`).toEqual([true, true]);
+      if (SAME.has(text)) continue;
       expect(en(text), `${what}: ${text}`).not.toBe(text);
       expect(en(text), `${what}: ${text}`).not.toMatch(/[äöüÄÖÜß]/);
     }

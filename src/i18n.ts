@@ -30,6 +30,12 @@ export async function loadLanguage(language: Language): Promise<void> {
   await Promise.allSettled([more.book().then((b) => { books[language] = b; }), ...fonts]);
 }
 
+/** How far it is. `rough`: in tens, and in kilometres from one on. */
+export const metres = (m: number, rough = false): string => {
+  const [short, long] = current === 'ru' ? ['м', 'км'] : ['m', 'km'];
+  return !rough ? `${Math.round(m)} ${short}` : m < 1000 ? `${Math.round(m / 10) * 10} ${short}` : `${(m / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} ${long}`;
+};
+
 const plurals: Partial<Record<Language, Intl.PluralRules>> = {};
 /** `{n:one/few/many}` in a translation is the word that goes with the number `n`; which one that is depends on the language. */
 const form = (language: Language, n: string | number, words: string): string => {

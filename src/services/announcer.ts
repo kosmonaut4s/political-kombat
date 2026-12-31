@@ -1,6 +1,6 @@
 import type { Voice } from '@/game/cinematic/Dialogue';
 import { useSettings } from '@/store/settings';
-import { getLanguage, tr, type Language } from '@/i18n';
+import { getLanguage, tr, type Language, locale } from '@/i18n';
 
 /**
  * Optional match announcer. It uses the generic speech synthesis built into the browser; no voice of a
@@ -17,6 +17,8 @@ export function announce(text: string) {
   if (!a.announcer || !text || !announcerAvailable() || a.muted || a.master * a.voice === 0) return;
   speechSynthesis.cancel();
   pickVoice();
+  // few devices have a Lithuanian or Russian voice, and a German one cannot read it
+  if (!voice && locale()) return;
   const u = new SpeechSynthesisUtterance(tr(text));
   u.lang = VOICES[getLanguage()]; u.voice = voice; u.pitch = 0.55; u.rate = 1.05; u.volume = Math.min(1, a.master * a.voice * 1.1);
   speechSynthesis.speak(u);

@@ -6,6 +6,13 @@
 @import '@fontsource/barlow-condensed/latin-700-italic.css';
 @import '@fontsource/barlow-condensed/latin-800-italic.css';
 
+/* the letters of Lithuanian, fetched only where one of them is shown; the style sheets of the package lack the range */
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/barlow/files/barlow-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-024F; }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url('@fontsource/barlow/files/barlow-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-024F; }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-600-normal.woff2') format('woff2'); unicode-range: U+0100-024F; }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 700; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-700-italic.woff2') format('woff2'); unicode-range: U+0100-024F; }
+@font-face { font-family: 'Barlow Condensed'; font-style: italic; font-weight: 800; font-display: swap; src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-800-italic.woff2') format('woff2'); unicode-range: U+0100-024F; }
+
 /* phones held sideways */
 @custom-variant low (@media (max-height: 480px) and (min-aspect-ratio: 11/10));
 
