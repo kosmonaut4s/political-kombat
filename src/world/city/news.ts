@@ -30,7 +30,7 @@ export const NEWS: readonly News[] = [
       { id: 'geruest', x: 2424, z: -210, heading: 1.93, title: 'Haus im Gerüst', text: 'Repariere hier die müde Fassade: Das Gerüst fährt herunter und die Fenster gehen an.' },
       { id: 'roboter', x: 8, z: 300, heading: 0.6, title: 'Neuer Roboter', text: 'Warte kurz, bis einer vorbeirollt. Stell Dich vor ihn, sprich mit E mit ihm und lass ihn zum Taxi werden.' },
       { id: 'lichtsaeule', x: -1952, z: 494, heading: -2.94, title: 'Siegessäule im Licht', text: 'Eine Runde der Lichtshow dauert 90 Sekunden. Am schönsten ist das Finale mit Strahlenkranz und Lichtflügeln.' },
-      { id: 'konzerthaus', x: 935, z: 625, heading: -1.7, title: 'Konzerthaus', text: 'Warte kurz: Alle 15 Sekunden wechselt das Lichtbild. Dann die Treppe hinauf zu den Säulen.' },
+      { id: 'konzerthaus-licht', x: 935, z: 625, heading: -1.7, title: 'Konzerthaus', text: 'Warte kurz: Alle 15 Sekunden wechselt das Lichtbild. Dann die Treppe hinauf zu den Säulen.' },
       { id: 'domturm', x: 948, z: 560, heading: -2.2, title: 'Französischer Dom', text: 'Geh einmal herum. Oben auf der Kuppel steht die goldene Figur mit dem Palmzweig.' },
       { id: 'neonbaer', x: 2341, z: -246, heading: 3.4, title: 'Bühne mit Neonbär', text: 'Ab der Stufe „Neues Leben“ steht hier eine Bühne, vorher nur eine Plane.' },
     ],

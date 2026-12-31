@@ -20,7 +20,7 @@
 /* over the living city there is nothing of its own behind the signs; and it has come up with the camera, not out of the middle */
 .map[data-rose] { animation: none; }
 .map:is([data-live], [data-ready='true']) { background: none; }
-.map-over { position: absolute; inset: 0; }
+.map-over { position: absolute; inset: 0; isolation: isolate; }
 .map:is(:focus-visible, [data-pad] :focus) { outline: none; }
 @keyframes map-open { from { opacity: 0; clip-path: inset(14% 10%); } to { clip-path: inset(0); } }
 .map-ground { position: absolute; inset: 0; width: 100%; height: 100%; }

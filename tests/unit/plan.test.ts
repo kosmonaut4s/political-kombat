@@ -13,6 +13,7 @@ import { approach, atRim, limit, roundLength, type Sight, toScreen, toWorld, zoo
 import { type Person, spread } from '@/world/plan/spread';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { RIVALS } from '@/world/fight/rivalList';
+import { NEW_PLACES } from '@/world/city/news';
 import { BOARDS } from '@/world/city/places';
 
 const DIR = 'public/assets/world/', { map, chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { map: string; chunks: Record<string, string> };
@@ -69,6 +70,8 @@ describe('the view of the large map', () => {
   });
   it('has a scale of a round length that fits', () => { expect(roundLength(1.15, 150)).toBe(100); expect(roundLength(7, 150)).toBe(20); expect(roundLength(0.2, 150)).toBe(500); });
 });
+
+it('has no two new places with the same name for the page', () => { const ids = NEW_PLACES.map((p) => p.id); expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]); });
 
 describe('the map over the living city', () => {
   const pen = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 50 }) : () => undefined), set: () => true }), page = () => ({ width: 0, height: 0, getContext: () => pen }) as unknown as HTMLCanvasElement;
