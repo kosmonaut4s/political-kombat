@@ -116,6 +116,7 @@ export class CityView implements View {
     const { gr: { gl }, gr, known, scene } = this, fresh: Mesh[] = [];
     this.world.traverse((o) => { const { material } = o as Mesh; if (material && !known.has(material)) { known.add(material); fresh.push(o as Mesh); } });
     if (!fresh.length) return;
+    fresh.sort((a, b) => Number(a.visible) - Number(b.visible)); // what is visible was mostly in a picture already
     this.warming = true; const target = new WebGLRenderTarget(1, 1);
     for (const o of fresh) {
       if (!scene.children.length) break;

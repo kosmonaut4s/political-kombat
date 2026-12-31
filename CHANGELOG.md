@@ -28,6 +28,7 @@
 * **U-Bahn-Züge:** Auf jeder Linie fährt in beiden Richtungen alle 64 Sekunden ein Zug mit vier begehbaren Wagen, nach demselben Fahrplan für alle. Türen, Einsteigen, Mitfahren und Aussteigen gehen ohne Taste, man läuft einfach. Tafeln am Bahnsteig, eine Anzeige neben der Minikarte und Züge auf der Minikarte zeigen, was kommt. Eigene Geräusche für Fahrt, Motor, Bremsen, Türen, Warnton und Hupe; Ansagen spricht der Sprecher des Browsers, wenn er in den Einstellungen an ist. Mitspieler stehen im Wagen da, wo sie wirklich stehen. Wer auf den Schienen steht, weicht aus. Das Modell ist in Blender gebaut (2,8 MB) und wird erst unten geladen
 * Behoben: Der Film beim Taxi und die Kamera auf der Hochbahn wurden von der normalen Kamera überschrieben. Neue Figuren und Häuser halten das Bild nicht mehr an, wenn sie zum ersten Mal zu sehen sind
 * Admin: Vorschau aller Stufen und einzelner Reparaturen nur für sich, die ganze Verwandlung als Film, Stufe für alle setzen. Postfach nach Viertel gefiltert, schlecht bewertete Orte zuerst
+* Behoben: Auf dem ersten Weg zum Gendarmenmarkt blieb das Bild zweimal stehen, bis zu 1,2 Sekunden lang. Schuld waren die Kampfarena, deren Shader mit jedem neuen Stück Stadt neu entstanden, und der U-Bahn-Eingang. Beide werden jetzt beim Laden der Stadt vorbereitet, das längste Bild auf dem Weg dauert noch 0,1 Sekunden
 
 ## 0.18.0 – in Arbeit
 
