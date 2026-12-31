@@ -12,6 +12,7 @@ import { CITY_START, placesIn } from '@/world/city/places';
 import { calm } from '@/world/fight/passerby';
 import { EGG_REACH, EGG_SETS, EGGS, eggAt, EXCUSES, prizeOf, SETS, whole } from '@/world/guide/eggs';
 import { FILES } from '@/world/guide/guide';
+import { PARTY } from '@/world/under/club';
 import { findWay } from '@/world/guide/way';
 import { audio } from '@/game/audio/AudioManager';
 import type { Ground } from '@/world/core/Ground';
@@ -35,7 +36,7 @@ describe('odd things in the street', () => {
   it('has twenty in five districts, each with a name of its own, and the server knows all of them', () => {
     expect(EGGS).toHaveLength(20); expect(new Set([...EGGS, ...FILES].map((e) => e.id)).size).toBe(EGGS.length + FILES.length);
     for (const s of EGG_SETS) expect(EGGS.filter((e) => e.set === s).length, s).toBeGreaterThan(2);
-    expect([...ONCE.file].sort()).toEqual([...FILES, ...EGGS].map((e) => e.id).sort()); expect([...ONCE.set].sort()).toEqual(EGG_SETS.map(prizeOf).sort());
+    expect([...ONCE.file].sort()).toEqual([...FILES, ...EGGS, PARTY].map((e) => e.id).sort()); expect([...ONCE.set].sort()).toEqual(EGG_SETS.map(prizeOf).sort());
     expect(KNOWN).toEqual(Object.fromEntries(EGGS.map((e) => [e.id, [e.set, e.x, e.z, e.long]])));
   });
   it.each(EGGS)('$id: stands in a quiet corner away from memorials, and somebody can walk up to its front from the start', ({ x, z, turn, body, at, long, cues }) => {

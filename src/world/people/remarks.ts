@@ -60,7 +60,7 @@ export const BELOW: readonly string[] = [
   'Der Zug ist pünktlich. Ich bin misstrauisch.', 'Mein Koffer hat mehr Beinfreiheit als ich.', 'Hier unten hat der Koalitionsvertrag noch Empfang. Ich nicht.', 'Ich steige aus. Aus der Debatte, nicht aus dem Zug.',
   'Bitte alle umsteigen. Sagt der Kanzler auch immer.', 'Oben regnet es Akten. Unten nur Verspätung.', 'Psst. Ruheabteil. Seit 1902.', 'Diese Strecke wurde vor meiner Geburt geplant. Von meinem Opa.',
   'Ich fahre im Kreis. Wie der Ausschuss.', 'Rechts stehen, links gehen. Endlich mal klare Politik.', 'Der Aufzug kommt. In der nächsten Legislatur.', 'Mein Ticket kostet mehr als das Ziel wert ist.',
-  'Nächster Halt: Feierabend.', 'Haben Sie auch ein Abo auf Baustellen?', 'Der Automat trommelt besser, als er je gedruckt hat.',
+  'Nächster Halt: Feierabend.', 'Haben Sie auch ein Abo auf Baustellen?', 'Der Automat trommelt besser, als er je gedruckt hat.', 'In der Friedrichstraße brummt ein Automat. Im Takt. Auf der Rückseite.',
 ];
 
 /** What somebody shouts who has been hit in the street and hits back, and what they still say on the ground. */

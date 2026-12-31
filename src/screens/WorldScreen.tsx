@@ -108,6 +108,7 @@ import { Atlas } from '@/world/plan/Atlas';
 import { type Located, locate } from '@/world/plan/locate';
 import { MARKS } from '@/world/plan/marks';
 import { linesOf, offerAt } from '@/world/under/area';
+import { ARRIVES, clubOffer, LEAVES, PARTY } from '@/world/under/club';
 import { DOORS } from '@/world/under/doors';
 import { station } from '@/world/under/net';
 import type { Phase } from '@/world/guide/Taxi';
@@ -133,7 +134,7 @@ const FLY = { keyboard: [['Leertaste', 'Steigen'], ['C', 'Sinken']], gamepad: [[
 const THUMB = { fontSize: 'clamp(0.95rem, 3.6vw, 1.28rem)' };
 /** Metres within which somebody can be challenged, how far in front of the player whoever is called stands and how near they may be, and how far above the ground nobody is spoken to any more. */
 const DRIVING = 'Gas geben, lenken, bremsen: Mit Springen driftest Du, mit Rennen zündet der Turbo.';
-const FLYING = 'Mit Springen steigst Du, mit C oder B sinkst Du. Wer oben aussteigt, schwebt sanft zu Boden.', AFLOAT = 'Leinen los: Ein Boot dreht langsam und bremst noch langsamer. Aussteigen kannst Du nur am Ufer.', RAILS = 'Gas geben und bremsen, gelenkt wird von den Schienen. Mit Springen klingelst Du. Zu lange stehen geht nicht: Der Fahrplan fährt weiter.', NO_BANK = 'Hier ist kein Ufer, an dem Du stehen kannst. Fahr näher an die Mauer.';
+const HIDDEN = 'Du hast das Abstellgleis gefunden. Kein Plan kennt es, und das soll so bleiben.', FLYING = 'Mit Springen steigst Du, mit C oder B sinkst Du. Wer oben aussteigt, schwebt sanft zu Boden.', AFLOAT = 'Leinen los: Ein Boot dreht langsam und bremst noch langsamer. Aussteigen kannst Du nur am Ufer.', RAILS = 'Gas geben und bremsen, gelenkt wird von den Schienen. Mit Springen klingelst Du. Zu lange stehen geht nicht: Der Fahrplan fährt weiter.', NO_BANK = 'Hier ist kein Ufer, an dem Du stehen kannst. Fahr näher an die Mauer.';
 /** What drivers say who have to get out. */
 const BYES = ['„Nehmen Sie ihn! Der ist eh vom Steuerzahler.“', '„Endlich Feierabend. Der Schlüssel steckt im Haushaltsloch.“', '„Ich wollte sowieso auf den Nahverkehr warten. Seit März.“', '„Bitte volltanken. Mit Versprechen läuft er nicht.“', '„Das melde ich! Formular 27b, dreifach.“', '„Enteignung? Na gut, aber mit Quittung.“'];
 /** Metres to something that can be used, and what is said there. */
@@ -295,6 +296,19 @@ export function WorldScreen() {
             s.lift(up ? upstairs(roof) : { ...foot, y: s.ground.height(foot.x, foot.z)!, heading: roof.turn }); audio.play('teleport');
           } };
         };
+        /** The platform that no map knows: whoever knocks at the right machine is let in. */
+        const club = () => {
+          const { x, y, z } = s.mover, at = clubOffer(x, y, z, GRAB); if (!at) return null; const { kind } = at; if (kind === 'bench') return grab(at);
+          if (kind === 'bar') return { title: price(DISHES.club, FOOD.stall.price), use: () => buy('stall', 'club') };
+          if (kind === 'leave') return { title: tr('Zurück auf den Bahnsteig'), use: () => s.under.hop(() => { s.lift(LEAVES); audio.play('whoosh'); }, 0.3) };
+          return { title: tr('Dreimal klopfen'), use: () => {
+            for (const n of [0, 1, 2]) setTimeout(() => audio.play('land', { rate: 1.5, gain: 0.7 }), n * 210); setNote(null);
+            s.under.hop(() => {
+              s.lift(ARRIVES); audio.play('whoosh'); const { found, mark } = useGuide.getState(); if (found.includes(PARTY.id)) { setNote('Willkommen zurück auf dem Abstellgleis.'); return; }
+              mark({ found: [...found, PARTY.id] }); audio.play('combo'); setNote(HIDDEN); void claim('file', true, PARTY.id).then(({ n, why }) => { setNote(`${tr(HIDDEN)} ${why ? tr(why) : tr('+{d} Credits', { d: n })}`); });
+            }, 0.8);
+          } };
+        };
         /** What flies high above. It comes last: there is nearly always one of them over a street. */
         const sky = () => {
           const o = s.hail(true); if (!o) return null;
@@ -363,7 +377,7 @@ export function WorldScreen() {
           },
           deep: () => {
             if (s.seated) return { title: tr('Aufstehen'), use: () => { s.getOff(); setNote(null); } };
-            const { x, y, z } = s.mover, at = offerAt(x, y, z, GRAB); return at && grab(at);
+            const { x, y, z } = s.mover, own = club(); if (own) return own; const at = offerAt(x, y, z, GRAB); return at && grab(at);
           },
           also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (test ? null : sky()),
           onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
