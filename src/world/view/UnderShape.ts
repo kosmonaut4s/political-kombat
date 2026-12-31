@@ -3,7 +3,7 @@ import { FALL, RUN, STAIR } from '../under/area';
 import { HOUSE, PARAPET } from '../under/doors';
 
 /** What a corner belongs to; the shader decides by it what is painted there. `uv` is in metres: along the room, and across it or above its floor. */
-export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20, /* what stands on the platform, numbered the same way in tools/under/platform.py */ slat: 21, coat: 22, goods: 23, poster: 24, dark: 25, /* the moving stairs: the steps and the handrails that go up and those that go down, and the plates at their ends, a green one to get on and a red one */ up: 26, down: 27, beltUp: 28, beltDown: 29, comb: 30 } as const;
+export const PART = { wall: 0, tube: 1, vault: 2, arch: 3, top: 4, side: 5, column: 6, bed: 7, rail: 8, lamp: 9, metal: 10, sign: 11, step: 12, stair: 13, ceiling: 14, end: 15, shell: 16, neon: 17, floor: 18, letter: 19, board: 20, /* what stands on the platform, numbered the same way in tools/under/platform.py */ slat: 21, coat: 22, goods: 23, poster: 24, dark: 25, /* the moving stairs: the steps and the handrails that go up and those that go down, and the plates at their ends, a green one to get on and a red one */ up: 26, down: 27, beltUp: 28, beltDown: 29, comb: 30, /* the one who plays the drums: its horn, its screen and the skins of its drums */ brass: 31, face: 32, skin: 33 } as const;
 export type P3 = readonly [number, number, number];
 /** Metres: the size of a sign, and how many names lie below each other in the picture of all of them, in two columns. */
 export const SIGN = { w: 6.4, h: 0.72, rows: 9 };

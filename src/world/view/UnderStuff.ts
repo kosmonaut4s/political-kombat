@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, type Material, Mesh, MeshStandardMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { BENCH, PLATFORM, type Room, STANDS } from '../under/area';
+import { BENCH, PLATFORM, plays, type Room, STANDS } from '../under/area';
+import { JOINTS, UnderBand } from './UnderBand';
 import { pieces } from './city/Pieces';
 
 /** `grain` in tools/blender/kit.py: so many are 1 in the picture coordinates. */
@@ -8,6 +9,7 @@ const GRAIN = 8192;
 
 /** What stands on every platform: benches, a kiosk and machines. It is the same everywhere, in the colours of the station, so there is one shape of it. */
 export class UnderStuff {
+  private band: ((name: string) => BufferGeometry) | null = null; private readonly bands = new Map<Mesh, UnderBand>();
   private solid: BufferGeometry | null = null; private panes: BufferGeometry | null = null; private asked = false; private gone = false;
   private readonly glass = new MeshStandardMaterial({ color: '#aab8dd', transparent: true, opacity: 0.1, roughness: 0.08, depthWrite: false });
   constructor(private readonly d: Disposer) { d.add(this.glass); d.add({ dispose: () => { this.gone = true; } }); }
@@ -15,8 +17,9 @@ export class UnderStuff {
   /** Called when somebody comes near: nobody needs it in the city. */
   load() {
     if (this.asked) return; this.asked = true;
-    pieces('assets/under/platform.glb').then((of) => {
-      if (this.gone) return; const set = (names: readonly (readonly [string, readonly number[]])[]) => this.d.add(join(names.flatMap(([name, at]) => at.map((a) => [of(name), a] as const))));
+    Promise.all([pieces('assets/under/platform.glb'), pieces('assets/under/band.glb')]).then(([of, band]) => {
+      if (this.gone) return; const own = new Map<string, BufferGeometry>(); this.band = (name) => { let g = own.get(name); if (!g) { own.set(name, g = this.d.add(join([[band(name), 0]]))); const j = JOINTS[name as keyof typeof JOINTS] as readonly number[] | undefined; if (j) g.translate(-j[0], -j[1], -j[2]).computeBoundingSphere(); } return g; };
+      const set = (names: readonly (readonly [string, readonly number[]])[]) => this.d.add(join(names.flatMap(([name, at]) => at.map((a) => [of(name), a] as const))));
       this.solid = set([['bench', BENCH.at], ['machine', STANDS.vending.at], ['stall', STANDS.stall.at]]); this.panes = set([['machineglass', STANDS.vending.at], ['stallglass', STANDS.stall.at]]);
     }).catch((e: unknown) => { this.asked = false; console.warn('Die Bahnsteige ließen sich nicht einrichten.', e); });
   }
@@ -25,7 +28,10 @@ export class UnderStuff {
     if (!this.solid || !this.panes || !r.id || hall.children.length) return;
     const own = new Mesh(this.solid, hall.material as Material), panes = new Mesh(this.panes, this.glass); own.castShadow = own.receiveShadow = true; panes.renderOrder = 2;
     for (const m of [own, panes]) { m.position.set(r.x, r.floor + PLATFORM.high, r.z); m.rotation.y = Math.atan2(r.dx, r.dz); hall.add(m); }
+    if (plays(r)) { const b = new UnderBand(r, this.band!, hall.material as Material); hall.add(b.group); this.bands.set(hall, b); }
   }
+  /** Those who play go on with it. */
+  play(time: number) { for (const [hall, b] of this.bands) if (hall.parent) b.play(time); else this.bands.delete(hall); }
 }
 
 /** One shape of several, each moved along the platform by so many metres, with what the material of the halls reads. */

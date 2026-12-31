@@ -1,5 +1,5 @@
 import { CELLS, CHUNK, type Chunk, chunkOf, keyOf, type Solid } from '../core/chunk';
-import { LINES, station, type StationId } from './net';
+import { BANDS, LINES, station, type StationId } from './net';
 
 /**
  * Metres: half the length and width of a hall and its height, the same for a tunnel, and the platform in the middle of a hall. RAILS: how far beside the middle of the way the
@@ -20,7 +20,9 @@ export const DEEP = -26, UPPER = -15, levelOf = (line: string): number => (line 
 export const KIND = { wall: 0, tube: 1, roof: 2, platform: 3, column: 4, slab: 5, stair: 6, bench: 7, stand: 8 } as const;
 /** The benches on a platform: where along it their middles are, half their length and width, and the height one sits at. */
 /** The kiosk and the machines, which stand in the middle as well: narrow enough for those who pass between them and the columns. */
-export const STANDS = { stall: { at: [0], long: 1.86, wide: 0.66, high: 2.35 }, vending: { at: [-18, 18], long: 0.97, wide: 0.42, high: 1.94 } } as const;
+export const STANDS = { stall: { at: [0], long: 1.86, wide: 0.66, high: 2.35 }, vending: { at: [-18, 18], long: 0.97, wide: 0.42, high: 1.94 }, /** who plays the drums, only where BANDS says so */ band: { at: [14.2], long: 0.72, wide: 0.55, high: 1.3 } } as const;
+/** Somebody plays on this platform. */
+export const plays = (r: Room): boolean => BANDS.some((b) => b.id === r.id && b.line === r.line);
 export const BENCH = { at: [-26, -10, 10, 26], long: 1.1, wide: 0.42, high: 0.47 } as const;
 const THICK = 0.6, OVERLAP = 3, SLAB = 0.8;
 
@@ -129,7 +131,7 @@ function walls(): Wall[] {
     for (const s of [-1, 1]) for (let i = 1; i < 3; i++) out.push(block(r, s * P.long, s * (P.long + (3 - i) * 0.45), -P.wide, P.wide, floor, floor + (P.high * i) / 3, KIND.platform));
     for (const [a, c] of pillarsOf(r)) out.push(block(r, a - 0.3, a + 0.3, c - 0.3, c + 0.3, floor + P.high, floor + high, KIND.column, true));
     for (const a of BENCH.at) out.push(block(r, a - BENCH.long, a + BENCH.long, -BENCH.wide, BENCH.wide, floor + P.high, floor + P.high + BENCH.high, KIND.bench, true), block(r, a - BENCH.long, a + BENCH.long, -0.07, 0.07, floor + P.high + BENCH.high, floor + P.high + 0.95, KIND.bench, true));
-    for (const { at, long, wide, high } of Object.values(STANDS)) for (const a of at) out.push(block(r, a - long, a + long, -wide, wide, floor + P.high, floor + P.high + high, KIND.stand, true));
+    for (const [kind, { at, long, wide, high }] of Object.entries(STANDS)) if (kind !== 'band' || plays(r)) for (const a of at) out.push(block(r, a - long, a + long, -wide, wide, floor + P.high, floor + P.high + high, KIND.stand, true));
   }
   const { steps, rise, run, half, wall, flat, room, from, mid, skirt, over } = STAIR;
   for (const { hall: r, s } of FLIGHTS) {

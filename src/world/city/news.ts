@@ -35,6 +35,9 @@ export const NEWS: readonly News[] = [
       'Unten ist jetzt Leben: Fahrgäste kommen die Treppe herunter, warten auf Bänken und am Bahnsteig, steigen ein, setzen sich und steigen am Ziel wieder aus. Alle Spieler sehen dieselben Leute am selben Platz. Manche sagen auch etwas, und es wird lauter, je voller es ist.',
       'Bahnhöfe zum Verweilen: Auf jedem Bahnsteig stehen jetzt Bänke, der Kiosk „Späti unten“ und Automaten, an den Wänden hängen leuchtende Plakate. Setz Dich mit E hin, dann kommt Deine Energie schneller zurück, oder hol Dir für ein paar Credits etwas zu essen.',
       'Rolltreppen in jedem Bahnhof: Rechts geht es hoch, links hinunter. Stell Dich drauf und Du wirst mitgenommen, oder lauf und sei schneller. Grüne Pfeile im Boden zeigen, wo Du einsteigst. Auch die Fahrgäste stehen darauf, und alle Spieler sehen dieselbe Stufe an derselben Stelle.',
+      'Straßenmusik in der U-Bahn: Auf sechs Bahnsteigen trommelt ein ausgemusterter Fahrkartenautomat, jeder mit einem von drei eigenen Stücken. Je näher Du kommst, desto lauter hörst Du ihn, und alle Spieler hören denselben Takt.',
+      'Die drei U-Bahn-Linien liegen jetzt auf der großen Karte, mit allen Bahnhöfen und den Zügen, die gerade fahren. Im Filter schaltest Du sie mit „U-Bahn“ aus und ein.',
+      'Gleiche Uhr für alle: Wer lange lädt, sah Züge, Autos und Passanten bisher manchmal ein paar Sekunden später als die anderen. Jetzt stellt sich die Uhr laufend nach.',
       'Admin: Eine Reparatur nach der anderen, alle Stufen oder die ganze Verwandlung als Vorschau ansehen, und im Postfach Ideen und Bewertungen nach Viertel sortieren.',
     ],
     places: [

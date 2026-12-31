@@ -157,6 +157,15 @@ if ( ${is(PART.wall)} ) {
   // green arrows that run towards the steps, or a red bar
   float way = fract( ( a - abs( vAt.y ) * 0.5 ) * 4.0 - uTime * 1.2 ), arrow = step( way, 0.4 ) * step( abs( vAt.y ), 0.3 ) * step( 0.06, a ) * step( a, 0.5 ), bar = step( abs( a - 0.28 ), 0.045 ) * step( abs( vAt.y ), 0.3 );
   shine += off ? vec3( 1.0, 0.04, 0.03 ) * bar * 1.5 : vec3( 0.05, 1.0, 0.35 ) * arrow * 1.3;
+} else if ( ${is(PART.brass)} ) { diffuseColor.rgb = vec3( 0.86, 0.56, 0.17 ) * ( 0.72 + 0.4 * dirt ); rough = 0.24 + 0.16 * dirt; metal = 0.85; shine += vec3( 0.20, 0.11, 0.025 ) * ( 0.25 + 0.75 * vShade ) * 0.6 + uGlow * vec3( 0.9, 0.6, 0.3 ) * 0.07;
+} else if ( ${is(PART.skin)} ) {
+  // the skins light up with the beat, two of them in a second
+  float hit = exp( - 5.0 * fract( uTime * 2.0 ) ); diffuseColor.rgb = vec3( 0.78, 0.77, 0.74 ) * ( 0.8 + 0.3 * dirt ); rough = 0.6; shine += ( uGlow * 0.5 + 0.1 ) * hit;
+} else if ( ${is(PART.face)} ) {
+  // bars that go with the beat, and two eyes above them that blink
+  vec2 p = vAt; float n = floor( p.x * 14.0 ), beat = uTime * 2.0, high = 0.10 + 0.42 * exp( - 3.0 * fract( beat ) ) * ( 0.4 + 0.6 * dice( vec2( n, floor( beat ) ) ) ) + 0.16 * dice( vec2( n, floor( beat * 4.0 ) + 9.0 ) ), cell = step( 0.18, fract( p.x * 14.0 ) ) * step( 0.25, fract( p.y * 16.0 ) );
+  float open = 1.0 - step( 0.965, fract( uTime * 0.23 ) ), eye = 0.0; for ( float s = -1.0; s < 2.0; s += 2.0 ) { vec2 q = ( p - vec2( 0.5 + s * 0.2, 0.76 ) ) * vec2( 2.05, 1.0 ); eye = max( eye, 1.0 - smoothstep( 0.085, 0.1, length( vec2( q.x, q.y / max( 0.12, open ) ) ) ) ); }
+  diffuseColor.rgb = vec3( 0.006, 0.012, 0.016 ); rough = 0.12; shine += mix( uGlow, vec3( 1.0, 0.75, 0.2 ), smoothstep( 0.2, 0.6, p.y ) ) * cell * step( p.y, high ) * 1.1 + vec3( 0.55, 1.0, 0.9 ) * eye * 1.3;
 } else if ( ${is(PART.dark)} ) { diffuseColor.rgb = vec3( 0.022, 0.024, 0.03 ); rough = 0.4;
 } else { diffuseColor.rgb = vec3( 0.2, 0.21, 0.23 ); rough = 0.35; metal = 0.7; }
 diffuseColor.rgb *= 1.0 - 0.7 * vShade;

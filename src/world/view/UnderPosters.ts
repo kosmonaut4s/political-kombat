@@ -48,7 +48,7 @@ const ALL: readonly (readonly [string, string, keyof typeof DRAWN, Paint, string
 /** The words on the machines and the kiosk: what they say, how many times as wide as high they are there, their ground and their colour. */
 const WORDS: readonly (readonly [string, number, string, string])[] = [
   ['KAFFEE', 3.2, '#2a1206', '#ffcf8a'], ['ZEITUNG', 3.2, '#07203a', '#a9e4ff'], ['DURST?', 5.9, '#04203f', '#5fe3ff'], ['HUNGER?', 5.9, '#3d0a2b', '#ff8ad0'],
-  ['SPÄTI UNTEN', 7.3, '#2b0838', '#ffe26a'], ['WÄHLEN|1 – 30', 1.25, '#02180f', '#4dffb0'], ['KAFFEE · LIMO · BREZEL|ALLES 10 CREDITS', 2.6, '#120b1e', '#ffd9a0'], ['', 4, '#000', '#fff'],
+  ['SPÄTI UNTEN', 7.3, '#2b0838', '#ffe26a'], ['WÄHLEN|1 – 30', 1.25, '#02180f', '#4dffb0'], ['KAFFEE · LIMO · BREZEL|ALLES 10 CREDITS', 2.6, '#120b1e', '#ffd9a0'], ['KEIN RÜCKGELD|NUR MUSIK', 2.55, '#1c0b04', '#ffce6b'],
 ];
 const FONT = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", Arial, sans-serif';
 /** Lines of text one below the other, each as large as fits. */
