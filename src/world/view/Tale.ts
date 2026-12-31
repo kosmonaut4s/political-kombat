@@ -49,7 +49,7 @@ export class Tale implements Extra {
   /** she is caught, or the last stamp is there: what comes next is up to the screen */
   onWon: (() => void) | null = null;
   private readonly lantern: Actor; private readonly fuse: Actor; private readonly fine: boolean;
-  private readonly crumbs: { x: number; y: number; z: number }[] = []; /** where the player was when the last of them was left */ private trod = { x: 1e9, y: 0, z: 0 }; /** and in the last picture, and how fast they are */ private was = { x: 0, z: 0, speed: 0 }; private prints: Prints | null = null; private pool: Pool;
+  private readonly crumbs: { x: number; y: number; z: number }[] = []; /** where the player was when the last of them was left */ private trod = { x: 1e9, y: 0, z: 0 }; /** and in the last picture, and how fast they are */ private was = { x: 0, z: 0, speed: 0 }; /** the lever has been pulled, and they still talk about it */ private lit = false; private prints: Prints | null = null; private pool: Pool;
   private readonly set = new Map<string, { kit: Kit; moves: Moves; x: number; y: number; z: number; r: number }>();
   private readonly shock: { kit: Kit; edge: Mesh; fill: Mesh; bolts: Mesh; wave: Mesh; t: number };
   private time = 0; private told = 0; private spread = 0; private steps = 0; private over = 0; private readonly loud: { at: number; id: SfxId; rate: number; gain: number }[] = [];
@@ -78,7 +78,7 @@ export class Tale implements Extra {
   walk(on: boolean): void { const { lantern: l } = this; if (this.along === on) return; this.ring('heal', l.x, l.z, on ? 1.4 : 0.9, 0.35); this.along = on; this.crumbs.length = 0; if (this.home) this.put(l, START.x, START.z, START.yaw); }
   /** Another chapter begins. */
   go(n: number): void {
-    this.n = n; this.over = 0; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
+    this.n = n; this.over = 0; this.lit = false; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
     for (const [id, s] of this.set) if (!this.wanted().some((w) => w.id === id)) { s.kit.dispose(); this.set.delete(id); }
     if (this.home) this.put(this.lantern, START.x, START.z, START.yaw);
   }
@@ -124,7 +124,7 @@ export class Tale implements Extra {
     }
     for (const [id, s] of this.set) {
       s.kit.time.value = this.time; const k = id.startsWith('desk-') ? +id.slice(5) : -1, c = this.counters;
-      s.moves({ time: this.time, open: k >= 0 ? (c?.open === k ? 1 : 0) : id === 'cabinet' ? (this.film?.name === 'burst' ? ramp(this.film.t, BURST, BURST + 0.12) : this.n > 1 ? 1 : 0) : id === 'switch' ? (this.film?.name === 'light' ? ramp(this.film.t, LEVER, LEVER + 0.35) : this.n > 4 ? 1 : 0) : 0, left: k >= 0 && c?.open === k ? 1 - c.t / c.stays : 0, near: Math.hypot(s.x - x, s.z - z), nth: c?.stamps ?? 0 });
+      s.moves({ time: this.time, open: k >= 0 ? (c?.open === k ? 1 : 0) : id === 'cabinet' ? (this.film?.name === 'burst' ? ramp(this.film.t, BURST, BURST + 0.12) : this.n > 1 ? 1 : 0) : id === 'switch' ? (this.film?.name === 'light' ? ramp(this.film.t, LEVER, LEVER + 0.35) : this.n > 4 || this.lit ? 1 : 0) : 0, left: k >= 0 && c?.open === k ? 1 - c.t / c.stays : 0, near: Math.hypot(s.x - x, s.z - z), nth: c?.stamps ?? 0 });
     }
   }
 
@@ -221,7 +221,7 @@ export class Tale implements Extra {
   /** A film has the stage: `at` is its middle, and everything of the story moves by the seconds of the film. Null when it is over. */
   stage(name: 'meet' | 'burst' | 'light' | null, spot?: { x: number; y: number; z: number; yaw: number }): void {
     const { lantern: l, fuse: f } = this; this.film = name && { name, t: 0 }; this.scene = spot ?? null; life.veil(0, 0, 0, 0); for (const a of [l, f]) { a.group.userData.shown = true; a.words.mesh.visible = false; a.says = 0; }
-    if (!name) { Object.assign(l.pose, { ...POSE, yaw: l.pose.yaw }); Object.assign(f.pose, { ...POSE, yaw: f.pose.yaw }); this.crumbs.length = 0; }
+    if (!name) { this.lit = this.n === 4; Object.assign(l.pose, { ...POSE, yaw: l.pose.yaw }); Object.assign(f.pose, { ...POSE, yaw: f.pose.yaw }); this.crumbs.length = 0; }
   }
   private scene: { x: number; y: number; z: number; yaw: number } | null = null;
   /** The next picture of a film, `t` seconds after it has begun. */
