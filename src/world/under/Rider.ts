@@ -80,8 +80,9 @@ export class Fellow {
     if (a && then && !inside(then.cars[a.car], then.v)) a = then = null;
     if (!then) { then = trainsNear(day - late, at.x, at.y, at.z, 12).find((t) => t.cars.some((c) => inside(c, t.v / 8))) ?? null; if (then) { const { cars } = then, far = cars.map((c) => Math.abs(toCar(c, at.x, at.z)[1])), car = far.indexOf(Math.min(...far)), [left, ahead] = toCar(cars[car], at.x, at.z); a = { line: then.line, k: then.k, car, left, ahead }; } }
     this.a = a; if (!a || !then) return;
-    const old = then.cars[a.car], now = trainAt(a.line, a.k, day).cars[a.car], [l, m] = toCar(old, at.x, at.z);
-    if (then.v < 0.3) { const k = 1 - Math.exp(-6 * dt); a.left += (l - a.left) * k; a.ahead += (m - a.ahead) * k; if (at.speed > 0.1) { a.left = l; a.ahead = m; } }
+    const old = then.cars[a.car], goes = trainAt(a.line, a.k, day), now = goes.cars[a.car], [l, m] = toCar(old, at.x, at.z);
+    // their place is learned while the train stands: once it goes, what a slow device tells may already be from further on
+    if (then.v < 0.3 && goes.v < 0.05) { const k = 1 - Math.exp(-6 * dt); a.left += (l - a.left) * k; a.ahead += (m - a.ahead) * k; if (at.speed > 0.1) { a.left = l; a.ahead = m; } }
     // at full speed what is heard jumps to and fro by a metre: who walks goes on as they walk, and is only drawn slowly to where they are said to be
     else { if (at.speed > 0.1) { const by = at.heading - old.yaw, k = dt / 2; a.left += Math.sin(by) * at.speed * dt + (l - a.left) * k; a.ahead += Math.cos(by) * at.speed * dt + (m - a.ahead) * k; } const w = CAR.inner - 0.3, long = CAR.long - 0.5; a.left = Math.max(-w, Math.min(w, a.left)); a.ahead = Math.max(-long, Math.min(long, a.ahead)); }
     const [x, z] = fromCar(now, a.left, a.ahead); Object.assign(at, { x, z, heading: at.heading + now.yaw - old.yaw });

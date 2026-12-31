@@ -92,6 +92,12 @@ export const renumber = (line: string, k: number, days: number): number => mod(k
 /** Seconds until the next train of a direction comes to a station; `back` as in Train. */
 export function arrives(line: string, id: StationId, back: 0 | 1, day: number): number { const { legs } = PLANS.find((p) => p.line === line)!, leg = legs[back]; return mod(leg.begin + leg.runs.find((r) => r.stop === id)!.to - day, HEADWAY); }
 
+/** The journeys of one direction: when the one with the number 0 begins, and how long after that it comes to each of its stops. The one with the number n begins n times HEADWAY later. */
+export interface Journeys { readonly begin: number; readonly stops: readonly { readonly id: StationId; readonly at: number }[] }
+export function journeysOf(line: string, back: 0 | 1): Journeys { const { begin, runs } = PLANS.find((p) => p.line === line)!.legs[back]; return { begin, stops: runs.flatMap((r) => (r.stop ? [{ id: r.stop, at: r.to }] : [])) }; }
+/** The number of the train that makes a journey. */
+export const trainOf = (line: string, n: number): number => mod(-n, countOf(line));
+
 /** A place in the space of a car: to its left, and ahead. */
 export function toCar(c: Car, x: number, z: number): [number, number] { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), dx = x - c.x, dz = z - c.z; return [dx * k - dz * s, dx * s + dz * k]; }
 export function fromCar(c: Car, left: number, ahead: number): [number, number] { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x + left * k + ahead * s, c.z - left * s + ahead * k]; }

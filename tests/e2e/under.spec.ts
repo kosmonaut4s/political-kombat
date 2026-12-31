@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { serve } from './economy.kit';
 import { open, SLOW, worldLive } from './helpers';
 
-interface World { walker: { view: { group: { position: { x: number; z: number } } } }; day: number; time: number; trace: { reset(): void }; move(down: boolean): void; extras: { all?: Map<number, { walker: { view: { group: { position: { x: number; z: number } } } } | null }> }[]; mover: { x: number; y: number; z: number; heading: number }; camera: { yaw: number }; under: { on: boolean; light: number; load(): Promise<void>; rider: { aboard: { line: string; car: number } | null } }; jumpTo(x: number, z: number, h: number): Promise<boolean> }
+interface World { walker: { view: { group: { position: { x: number; z: number } } } }; day: number; time: number; trace: { reset(): void }; move(down: boolean): void; extras: { all?: Map<number, { walker: { view: { group: { position: { x: number; z: number } } } } | null }> }[]; mover: { x: number; y: number; z: number; heading: number }; camera: { yaw: number }; under: { folk: { list: { speed: number }[] }; on: boolean; light: number; load(): Promise<void>; rider: { aboard: { line: string; car: number } | null } }; jumpTo(x: number, z: number, h: number): Promise<boolean> }
 const me = (page: Page) => page.evaluate(() => { const { mover: { y }, under } = (window as unknown as { __world: World }).__world; return { y, on: under.on }; });
 
 test('the stairs of a station lead from the street down to the platform and up again', async ({ page }) => {
@@ -34,6 +34,8 @@ test('a train comes, takes somebody to the next station and tells where it stops
   await expect(rail).toContainText('Hallesches Tor'); await expect(rail).toContainText('steht da', { timeout: 40_000 * SLOW }); await page.waitForTimeout(2500);
   await page.keyboard.down('KeyW'); await expect.poll(() => aboard(page), { timeout: 20_000 * SLOW }).toEqual(expect.objectContaining({ line: 'U6', car: 1 })); await page.keyboard.up('KeyW');
   await expect(rail).toContainText('Nächster Halt: Unter den Linden', { timeout: 60_000 * SLOW }); expect(await aboard(page)).not.toBeNull();
+  // and is not alone in it
+  expect(await page.evaluate(() => { const { folk } = (window as unknown as { __world: World }).__world.under; return folk.list.filter((p) => p.speed === 0).length; })).toBeGreaterThan(2);
   await expect(rail).toContainText('Hier: Unter den Linden', { timeout: 90_000 * SLOW }); await expect(page.getByTestId('world-where')).toHaveText('U Unter den Linden', { timeout: 20_000 * SLOW });
   expect(errors).toEqual([]);
 });

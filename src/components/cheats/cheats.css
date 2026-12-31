@@ -24,6 +24,8 @@
 @media (max-aspect-ratio: 11/10), (max-height: 480px) { .cheats-body.scroll { touch-action: pan-x pan-y; } .cheats-styles { overflow-x: auto; scrollbar-width: thin; } .cheats-styles .seg { flex-wrap: nowrap; } .cheats-styles .seg button { flex: none; } }
 /* phones: what is written about the own hits moves out from under the button, as on the other side */
 @media (orientation: portrait), (max-height: 480px) { .hud:has(~ .cheat-open) :is(.hud-combo, .hud-toast)[data-side='0'] { left: calc(var(--safe-l) + 5.4rem); } }
+/* on a phone held sideways that place is taken in the city: there it lies beside the stick */
+@media (max-height: 480px) and (min-aspect-ratio: 11/10) { .cheat-open[data-world] { left: calc(var(--safe-l) + 12.5rem); top: auto; bottom: calc(var(--safe-b) + 0.6rem); } }
 /* held sideways every line counts */
 @media (max-height: 480px) and (min-aspect-ratio: 11/10) {
   .cheats { max-height: 50%; padding-top: 0.2rem; } .cheats-head { flex-wrap: nowrap; padding-bottom: 0.2rem; } .cheats-head p { font-size: 0.78rem; }

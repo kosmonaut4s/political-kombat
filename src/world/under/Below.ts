@@ -5,6 +5,7 @@ import type { Mover } from '../core/mover';
 import type { UnderView } from '../view/UnderView';
 import { doorNear, type End, wayAt, WAYS } from './doors';
 import { UnderSound } from '../sound/UnderSound';
+import { Folk } from './folk';
 import { Rider } from './Rider';
 import type { Train } from './trains';
 
@@ -17,6 +18,8 @@ export class Below {
   view: UnderView | null = null;
   on = false;
   readonly rider = new Rider();
+  /** those who wait, ride and go up again */
+  readonly folk = new Folk();
   /** the time of the city that the picture shows the trains at */
   when = 0;
   readonly sound = new UnderSound();
@@ -43,7 +46,7 @@ export class Below {
   }
 
   /** One picture. Gives back the way somebody goes through at the darkest moment: whoever asks puts the player on its other side. */
-  update(dt: number, { x, y, z }: Mover, free: boolean, lens: PerspectiveCamera, who: Object3D): { from: End; to: End } | null {
+  update(dt: number, { x, y, z }: Mover, free: boolean, lens: PerspectiveCamera, who: readonly Object3D[]): { from: End; to: End } | null {
     const near = this.on ? null : doorNear(x, z, EARLY); if (near) { void this.load().catch((e) => console.warn('Der Untergrund ließ sich nicht laden.', e)); this.view?.prepare(WAYS.find((w) => w.from === near)!.to, lens, who); }
     this.way ??= free ? wayAt(x, y, z) : null;
     if (!this.way) { this.light = Math.min(1, this.light + dt / IN); return null; }
