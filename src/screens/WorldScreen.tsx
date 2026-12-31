@@ -70,6 +70,7 @@ import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FI
 import { ARENAS } from '@/world/city/arenas';
 import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
+import { terraceLift } from '@/world/city/terrace';
 import { BOARDS, CITY_START } from '@/world/city/places';
 import type { Thing } from '@/world/core/chunk';
 import { BrawlBar } from '@/components/world-fight/BrawlBar';
@@ -292,9 +293,11 @@ export function WorldScreen() {
             o.show(); challenge({ id: STREET_FOE, x: place.x, z: place.z, heading: 0, why: '', skill: o.skill }, arenaPasser(o), false, spot);
           } };
         };
-        /** The lifts to the parties on the roofs. */
+        /** The lifts to the parties on the roofs, and the one of the parliament to its terrace. */
         const lift = () => {
-          const { x, y, z } = s.mover, at = liftAt(x, y, z, (px, pz) => s.ground.height(px, pz)); if (!at || s.seated || s.brawl?.active || s.cheats.fly) return null;
+          const { x, y, z } = s.mover; if (s.seated || s.brawl?.active || s.cheats.fly) return null;
+          const house = terraceLift(x, y, z); if (house) return { title: tr(house.up ? 'Mit dem Aufzug zur Kuppel' : 'Mit dem Aufzug nach unten'), use: () => { s.lift(house.to); audio.play('teleport'); } };
+          const at = liftAt(x, y, z, (px, pz) => s.ground.height(px, pz)); if (!at) return null;
           const { roof, up } = at, { foot } = roof, /* the story of the light ends up there, whoever is that far may go in */ asked = roof.id === 'ueberstunden' && useGuide.getState().tale >= 4, lock = up && !asked ? lockNow(`dach-${roof.id}`) : undefined; if (lock !== undefined) return { title: `${tr(roof.title)} (${tr('ab {n} %', { n: lock })})`, use: () => setNote(barred(lock)) };
           return { title: tr(up ? 'Mit dem Aufzug zur Party: {name}' : 'Mit dem Aufzug nach unten', { name: tr(roof.title) }), use: () => {
             s.lift(up ? upstairs(roof) : { ...foot, y: s.ground.height(foot.x, foot.z)!, heading: roof.turn }); audio.play('teleport');
