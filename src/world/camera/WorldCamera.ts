@@ -6,7 +6,7 @@ export type Perspective = 'third' | 'first';
 /** Room the camera needs on every side: less than a body, so that there is always some around a head. The near plane is so close that its corners stay within it, even over a steep slope and in the widest picture. */
 const ROOM = 0.25, NEAR = 0.05, /** whoever sits has nothing of the world so close, but their own face */ SEATED = 0.2, /** degrees */ WIDE = 60;
 /** Metres behind somebody who stands, and more for whoever runs; height of the point it turns round; and closer than this the own body is in the way. */
-const BACK = 3.3, FAST = 0.9, PIVOT = 1.55, CLOSE = 0.9;
+const BACK = 3.3, FAST = 0.9, PIVOT = 1.55, CLOSE = 0.9, /** metres over a roof: a car nearer than one metre fades */ OVER = 1.8;
 const UP = { third: [-1.25, 0.75], first: [-1.45, 1.45] } as const;
 /** The city from above: seconds of the flight; how wide the picture is up there in degrees, less than below, so that high houses lean less; the side that is up on the screen, as on every map; and metres that are added to the way, so that a flight out of the own eyes, which begins at 0, is no faster than one from behind. */
 const FLIGHT = 1.9, HIGH_WIDE = 48, NORTH = Math.PI, SLACK = 2;
@@ -21,6 +21,8 @@ export class WorldCamera {
   pitch = 0.04;
   /** metres further back, for something large */
   away = 0;
+  /** half the length and width of what the player sits in, its height, and which way it stands: where something is close behind it the picture goes over its roof instead of into it */
+  hull: { long: number; wide: number; high: number; yaw: number } | null = null;
   /** how fast it goes, 0 to 1 and more with the turbo: the picture gets wider and the camera falls back. And how much it is shaken, which fades by itself. */
   rush = 0; shake = 0;
   /** metres the picture still has to go after somebody has got in or out: it glides there */
@@ -68,6 +70,10 @@ export class WorldCamera {
       // a wall is met at once, but nobody is pulled back from it with a jerk
       this.dist = Math.min(room, this.dist + (room - this.dist) * (1 - Math.exp(-dt * 6)));
       position.set(x - dx * this.dist, py - dy * this.dist, z - dz * this.dist);
+      const h = this.hull; if (h && this.away) {
+        const turn = this.yaw - h.yaw, end = Math.min(h.long / Math.max(0.01, Math.abs(Math.cos(turn))), h.wide / Math.max(0.01, Math.abs(Math.sin(turn)))), out = Math.min(1, Math.max(0, this.dist * c - end - 0.3)), up = (1 - out) * (y + h.high + OVER - position.y);
+        if (up > 0) position.y += g.sweep(position.x, position.y, position.z, 0, 1, 0, up, ROOM);
+      }
     }
     // back or forth at an even pace that is never changed at once, not even by whoever turns round on the way
     this.pace += ((this.above ? 1 : -1) / FLIGHT - this.pace) * (1 - Math.exp(-dt * 9)); this.flown = Math.max(0, Math.min(1, this.flown + this.pace * dt)); if (this.flown === 0 || this.flown === 1) this.pace = 0;

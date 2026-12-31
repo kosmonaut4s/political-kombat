@@ -5,7 +5,7 @@ import { SLOW } from './helpers';
 interface Offer { kind: string; car: number; x: number; y: number; z: number; flies: boolean }
 interface Flown { kind: string; n: number; x: number; y: number; z: number; held?: object | null }
 interface W { __world: {
-  seated: string | null; coming: boolean; dials: { speed: number } | null; hail(high: boolean): Offer | null; jumpTo(x: number, z: number, h: number): Promise<boolean>;
+  seated: string | null; coming: boolean; thing: { title: string } | null; dials: { speed: number } | null; hail(high: boolean): Offer | null; jumpTo(x: number, z: number, h: number): Promise<boolean>;
   mover: { x: number; y: number; z: number; vx: number; vz: number; grounded: boolean }; camera: { yaw: number; pitch: number }; ground: { height(x: number, z: number): number | null };
   view: { sky: { nearest(x: number, z: number): Offer | null; ship: { now: Flown }; taken: { own: Flown | null; lent: Set<Flown>; gone(n: number): boolean; all(): Iterable<Flown> } } };
 } }
@@ -20,19 +20,19 @@ const two = async (browser: Browser, page: Page) => {
   for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); }
   return { kit, other, errors };
 };
-/** Stands below one of that kind, where it can come down, and gets in. */
+/** Stands below one of that kind, where it can come down, and gets in: the key is pressed in the very picture in which the button names it, or with few pictures a second another one has taken its place. */
+const NAMES: Record<string, string> = { 'sky-car': 'Schwebewagen', 'sky-parcel': 'Paketdrohne', 'sky-ship': 'Luftschiff' };
 const call = async (page: Page, kind: string) => {
-  const below = () => page.evaluate((kind) => {
-    const { __world: w } = window as unknown as W; if (w.seated) return w.seated; const o = w.hail(true); if (o?.kind === kind) return 'ready';
+  const below = () => page.evaluate(([kind, name]) => {
+    const { __world: w } = window as unknown as W; if (w.seated) return w.seated; if (w.thing?.title.includes(name)) { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyE', key: 'e', cancelable: true })); return 'ready'; }
     // a little beside the way of the traffic below, below the next one of the sky
     const t = kind === 'sky-ship' ? w.view.sky.ship.now : w.view.sky.nearest(w.mover.x, w.mover.z); if (kind === 'sky-ship' && t) { w.mover.x = t.x; w.mover.z = t.z; w.mover.y = w.ground.height(t.x, t.z) ?? 0; } return '';
-  }, kind);
+  }, [kind, NAMES[kind]] as const);
   // with few pictures a second it has often flown on before the key is heard: then once more for the next one
   await expect(async () => {
     // when it had flown on somebody who was standing there may have been spoken to instead
     if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
     await expect.poll(below, { timeout: 20_000 * SLOW, intervals: [60] }).toMatch(/^(ready|sky-)/);
-    if (!(await state(page)).seated) await page.keyboard.press('KeyE');
     await expect.poll(async () => (await state(page)).seated, { timeout: 2000 * SLOW }).toBe(kind);
   }).toPass({ timeout: 60_000 * SLOW });
 };
@@ -46,7 +46,9 @@ for (const [kind, x, z, name] of [['sky-car', 700, 243, 'wagen'], ['sky-parcel',
     const from = await state(page); await page.keyboard.down('KeyW'); await expect.poll(async () => { const { me } = await state(page); return Math.hypot(me.x - from.me.x, me.z - from.me.z); }, { timeout: 40_000 * SLOW }).toBeGreaterThan(20); await pic(page, `${name}-3-fliegt`); await page.keyboard.up('KeyW');
     await expect.poll(async () => (await state(other)).lent.map((o) => o.n), { timeout: 10_000 * SLOW }).toEqual([n]); await page.waitForTimeout(1500);
     if (process.env.PICS) { await other.evaluate(() => { const { __world: w } = window as unknown as W, [o] = w.view.sky.taken.lent; return o.y > 100 ? w.jumpTo(-258, 85, 0) : w.jumpTo(o.x - 24, o.z + 2, 0); }); await live(other); } await watch(other); await pic(other, `${name}-4-zuschauer`);
-    const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.abs(seen.lent[0].y - here.me.y)).toBeLessThan(3); expect(Math.hypot(seen.lent[0].x - here.me.x, seen.lent[0].z - here.me.z)).toBeLessThan(12);
+    const seen = await state(other), here = await state(page); expect(seen.all.filter((o) => o.n === n)).toHaveLength(1); expect(Math.abs(seen.lent[0].y - here.me.y)).toBeLessThan(3);
+    // it still rolls out, and the others are shown it a moment late: once it hangs still both have to be at the same place
+    await expect.poll(async () => { const [{ lent: [o] }, { me }] = await Promise.all([state(other), state(page)]); return o ? Math.hypot(o.x - me.x, o.z - me.z) : Infinity; }, { timeout: 15_000 * SLOW }).toBeLessThan(12);
     // whoever flies a hover car or the airship is to be seen in it, by themselves and by others
     if (kind !== 'sky-parcel') expect(here.own!.driver).toBe(true);
     // the airship is so high that nobody below sees who steers it
