@@ -3069,4 +3069,5 @@ const EN: Record<string, string> = {
   'SPÄTI UNTEN': 'KIOSK BELOW',
   'WÄHLEN|1 – 30': 'CHOOSE|1 – 30',
   'KAFFEE · LIMO · BREZEL|ALLES 10 CREDITS': 'COFFEE · SODA · PRETZEL|ALL 10 CREDITS',
+  'Die Haare der Passanten leuchten nicht mehr im Pink der Schilder, sie behalten ihre eigene Farbe. Gefärbte Haare sind jetzt grün bis blau.': 'The hair of passers-by no longer glows in the pink of the signs, it keeps its own colour. Dyed hair is now green to blue.',
 };
