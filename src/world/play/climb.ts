@@ -1,13 +1,13 @@
 import { Quaternion, Vector3 } from 'three';
 import { BOAT } from '../view/city/RidesPlan';
-import { CABINS, GLIDER_ROOM, HATCHES, type Held, HULL_ROOMS, type Post, postOf, TRAM_CAB, TRAM_DOOR } from './cabin';
+import { CABINS, GLIDER_ROOM, HATCHES, guestOf, type Held, HULL_ROOMS, type Post, postOf, TRAM_CAB, TRAM_DOOR } from './cabin';
 import { DRIVES } from './drive';
 import { CARS, hasDoor, HULLS, isBoat, isCar, type Ride } from './seat';
 
 /** Somebody gets in or out: `k` is 0 beside it and 1 in the seat. Where they stand is told in the space of the vehicle, with the ground as y, and `yaw` says how they are turned there. */
 export interface Climb { k: number; readonly out: boolean; readonly from: Vector3; readonly yaw: number }
-/** Seconds it takes. */
-export const climbTime = (kind: Ride): number => (hasDoor(kind) ? 1.75 : isBoat(kind) ? 3.4 : kind === 'tram' ? 4.2 : 1.1);
+/** Seconds it takes; longer for whoever has to go far back in a tram, to where they `post` themselves. */
+export const climbTime = (kind: Ride, post?: Post): number => (hasDoor(kind) ? 1.75 : isBoat(kind) ? 3.4 : kind === 'tram' ? (post?.guest ? Math.max(4.2, 2.9 + (TRAM_DOOR.z - post.hip[2]) * 0.95) : 4.2) : 1.1);
 
 /** The door of the driver, seen in the space of the car: from where to where along it and in height (that of a low car ends below its window, which is down then), and how far out its hinge is, which is at its front. */
 export type Door = readonly [back: number, front: number, low: number, high: number, side: number];
@@ -29,7 +29,7 @@ vec3 swung( vec3 p, float a, bool wing ) { float c = cos( a ), s = sin( a ); ret
 export const doorAt = (k: number): number => go(k, 0.03, 0.26) * (1 - go(k, 0.8, 0.98));
 
 /** Where somebody waits beside it before getting in, and stands after getting out: metres to the left and ahead. A guest has the door on the right. */
-export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return hasDoor(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [0.7, p?.hip[2] ?? 0]; };
+export const beside = (kind: Ride, guest = false): readonly [number, number] => { const p = postOf(kind); return hasDoor(kind) && p ? [(guest ? -1 : 1) * (DRIVES[kind].wide + 0.45), p.hip[2] - 0.05] : [guest ? -0.7 : 0.7, (guest ? guestOf(kind) : p)?.hip[2] ?? 0]; };
 
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), UP = new Vector3(0, 1, 0), AHEAD = new Vector3(0, 0, 1), ACROSS = new Vector3(1, 0, 0), Q = new Quaternion();
 /** From `a` over `m` to `b`, along a bend. */
@@ -66,11 +66,13 @@ const STEP = 0.46;
 /** Into the tram: over the step, through the door at the side and the one behind the driver, past the seat. */
 function carriage(post: Post, from: Vector3) {
   const { z, side, step, out } = TRAM_DOOR, s = from.x < 0 ? -1 : 1, level = (x: number, l: number) => (Math.abs(x) > out ? from.y : Math.abs(x) > side ? Math.max(from.y, step) : l > TRAM_CAB.z ? TRAM_CAB.floor : HULL_ROOMS[0][2]);
+  // whoever is taken along turns the other way behind the door, and goes along the aisle
+  if (post.guest) return { spots: [[from.x, from.z], [s * out, z], [s * 0.55, z], [0, z - 0.4], [0, post.hip[2] + 0.3], [Math.sign(post.hip[0]) * 0.08, post.hip[2] + 0.06]] as (readonly [number, number])[], roof: TRAM_DOOR.high, level };
   return { spots: [[from.x, from.z], [s * out, z], [s * 0.55, z], [s * 0.08, z + 0.4], [s * 0.1, TRAM_CAB.z + 0.14], [s * 0.42, 9], [s * 0.42, post.hip[2] + 0.02]] as (readonly [number, number])[], roof: TRAM_DOOR.high, level };
 }
 /** The way on board: where one lands on the deck behind the cabin, through the door, and beside the seat. `level`: how high the floor is there. */
 function gangway(kind: Ride, post: Post, from: Vector3) {
-  const tram = kind === 'tram' ? carriage(post, from) : null, i = HULLS.indexOf(kind as (typeof HULLS)[number]), [, back, floor, roof] = HULL_ROOMS[tram ? 0 : i + 2], [, low, , z0] = HATCHES[tram ? 0 : i], s = from.x < 0 ? -1 : 1, spots = tram?.spots ?? [[s * 0.12, z0 - 0.45], [0, z0 - 0.2], [0, back + 0.4], [s * 0.38, post.hip[2] + 0.02]] as (readonly [number, number])[];
+  const tram = kind === 'tram' ? carriage(post, from) : null, i = HULLS.indexOf(kind as (typeof HULLS)[number]), [, back, floor, roof] = HULL_ROOMS[tram ? 0 : i + 2], [, low, , z0] = HATCHES[tram ? 0 : i], s = from.x < 0 ? -1 : 1, spots = tram?.spots ?? [[s * 0.12, z0 - 0.45], [0, z0 - 0.2], post.guest ? [0, back + 0.62] : [0, back + 0.4], post.guest ? [Math.sign(post.hip[0]) * 0.26, post.hip[2] + 0.22] : [s * 0.38, post.hip[2] + 0.02]] as (readonly [number, number])[];
   const far = [0]; for (let n = 1; n < spots.length; n++) far.push(far[n - 1] + Math.hypot(spots[n][0] - spots[n - 1][0], spots[n][1] - spots[n - 1][1])); const long = far[far.length - 1], inside = far[1] + 0.54;
   const spot = (d: number): [number, number] => { let n = 1; while (n < far.length - 1 && d > far[n]) n++; const t = clamp((d - far[n - 1]) / (far[n] - far[n - 1])); return [spots[n - 1][0] + (spots[n][0] - spots[n - 1][0]) * t, spots[n - 1][1] + (spots[n][1] - spots[n - 1][1]) * t]; };
   const faces = (d: number) => { const a = spot(Math.max(0, d - 0.2)), b = spot(Math.min(long, d + 0.2)); return Math.atan2(b[0] - a[0], b[1] - a[1]); };
@@ -135,8 +137,10 @@ export function climbing(kind: Ride, post: Post, { k, from, yaw, out }: Climb, a
 }
 
 /** Moves the moment on; true when it is over. */
-export function climbOn(c: Climb, kind: Ride, dt: number): boolean { c.k = clamp(c.k + (c.out ? -dt : dt) / climbTime(kind)); return c.k === (c.out ? 0 : 1); }
+export function climbOn(c: Climb, kind: Ride, dt: number, post?: Post): boolean { c.k = clamp(c.k + (c.out ? -dt : dt) / climbTime(kind, post)); return c.k === (c.out ? 0 : 1); }
 /** How far the door behind the driver of a tram is open. */
 export const gateAt = (c: Climb | null): number => (c ? go(c.k, 0.28, 0.4) * (1 - go(c.k, 0.6, 0.72)) : 0);
+/** The same as a number that says on which side: below 0 on the right. */
+export const sided = (h: Held | null | undefined): number => (h?.climb ? (h.climb.from.x < 0 ? -h.door : h.door) : 0);
 /** Tells whoever is held what the moment is. */
 export const during = (h: Held, c: Climb | null): void => { h.climb = c; h.door = c ? (h.kind === 'tram' ? go(c.k, 0, 0.12) * (1 - go(c.k, 0.44, 0.58)) : isBoat(h.kind) ? go(c.k, 0.12, 0.26) * (1 - go(c.k, 0.62, 0.76)) : doorAt(c.k)) : 0; };

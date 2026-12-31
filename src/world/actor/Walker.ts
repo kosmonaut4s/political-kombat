@@ -110,9 +110,9 @@ export class Walker {
     // no further up than the arms reach
     while (upright && back > post.back - 15 && lacks(back * MathUtils.DEG2RAD) > 0) back -= 1; const short = lacks(back * MathUtils.DEG2RAD);
     if (closed) sat.pull = post.guest ? 0 : MathUtils.clamp(short, 0, 0.36); else own.hip.z += MathUtils.clamp(short, 0, 0.2);
-    own.back = post.roof < Infinity || upright ? back : undefined; sat.hip.copy(own.hip); sat.back = back;
+    own.back = post.roof < Infinity || upright || post.guest ? back : undefined; sat.hip.copy(own.hip); sat.back = back;
     for (const s of ['l', 'r'] as const) { own.hands[s].copy(hands[s]); own.feet[s].copy(feet[s]); } TURN.identity();
-    own.sure = 1; if (h.climb && !closed) own.sure = Math.min(1, (1 - h.climb.k) * 2.5);
+    own.sure = 1; if (h.climb && !closed && !post.guest) own.sure = Math.min(1, (1 - h.climb.k) * 2.5);
     if (h.climb) own.back = climbing(h.kind, post, h.climb, own, back, low * k, rest.get('foot_l')!.y * k, TURN);
     BACK.copy(TURN).invert(); for (const s of ['l', 'r'] as const) for (const at of [own.hands[s], own.feet[s]]) at.sub(own.hip).applyQuaternion(BACK).divideScalar(k).add(own.hip);
     this.shrunk = k; this.turned.copy(TURN);
