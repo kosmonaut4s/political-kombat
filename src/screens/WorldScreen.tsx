@@ -126,6 +126,8 @@ const KEYS = {
 } as const;
 /** what the buttons of a fight are called */
 const FIGHT = { keyboard: (a: Action) => useSettings.getState().controls.keys[0][a].slice(0, 1).map(keyName), gamepad: (a: Action) => useSettings.getState().controls.pad[a].slice(0, 1).map((b) => padName(b).split(' ')[0]) } as const;
+/** With few pictures a second it has driven or flown on since the button was drawn: what that has named comes, and nothing else. */
+const named = <T extends { kind: string }>(o: T, now: T | null): T => (now?.kind === o.kind ? now : o);
 /** those of a fight are the ones the player has chosen */
 const mine = (device: keyof typeof FIGHT, k: readonly [string, string]): readonly [string, string] => { const of = k[1] === 'Kombos' ? (['lp', 'hp', 'lk', 'hk'] as const) : k[1] === 'Blocken' ? (['block'] as const) : null; return of ? [of.flatMap((a) => FIGHT[device](a)).join(' '), k[1]] : k; };
 /** The building site is only there while developing; a published build has nothing of it. */
@@ -314,7 +316,7 @@ export function WorldScreen() {
         /** What flies high above. It comes last: there is nearly always one of them over a street. */
         const sky = () => {
           const o = s.hail(true); if (!o) return null;
-          return { title: tr(o.kind === 'sky-ship' ? 'Vom Luftschiff hochholen lassen' : o.flies ? '{car} herunterrufen und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[o.kind]) }), use: () => { const now = s.hail(true); if (now && s.board(now)) { audio.play('whoosh'); setNote(FLYING); } } };
+          return { title: tr(o.kind === 'sky-ship' ? 'Vom Luftschiff hochholen lassen' : o.flies ? '{car} herunterrufen und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[o.kind]) }), use: () => { if (s.board(named(o, s.hail(true)))) { audio.play('whoosh'); setNote(FLYING); } } };
         };
         /** What stands in the street: to eat, to sit on, to ride. */
         const price = (title: string, n: number) => `${tr(title)} (${tr('{n} Credits', { n })})`;
@@ -328,8 +330,8 @@ export function WorldScreen() {
           if (stall) return { title: price(DISHES[stall.kind], FOOD.stall.price), use: () => buy('stall', stall.kind) };
           const at = s.view.props?.nearest(['scooter', 'bike', 'moto', 'hover', 'bench', 'vending'], x, z, GRAB); if (!at || Math.abs(at.y - y) > 1) {
             const car = s.hail(); if (!car) return null;
-            if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
-            return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = s.hail(); if (now && s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
+            if (isHull(car.kind)) return { title: tr(car.flies ? '{car} heranwinken und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = named(car, s.hail()); if (s.board(now)) { audio.play('whoosh'); setNote(now.kind === 'tram' ? RAILS : AFLOAT); } } };
+            return { title: tr(car.flies ? '{car} anhalten und einsteigen' : 'In {car} einsteigen', { car: tr(RIDE_NAMES[car.kind]) }), use: () => { const now = named(car, s.hail()); if (s.board(now)) { audio.play('whoosh'); setNote(now.flies ? BYES[now.car % BYES.length] : DRIVING); } } };
           }
           return grab(at);
         };
@@ -383,9 +385,11 @@ export function WorldScreen() {
             const { x, y, z } = s.mover, own = club(); if (own) return own; const at = offerAt(x, y, z, GRAB); return at && grab(at);
           },
           also: () => (test ? null : ring() ?? offer()) ?? meets.current?.prompt() ?? arena() ?? (story.current?.tale?.chats && !s.brawl?.active ? { title: tr('Mit der Laterne reden'), use: () => story.current?.use('talk') } : null) ?? (test || story.current?.tale?.hunting ? null : sky()),
-          onThing: (at) => { setThing(at); setRead(null); }, onUse: (at) => {
+          // the idea that somebody was sent to stays, also when a car comes by that they could get into
+          onThing: (at) => { setThing(at); setRead((r) => (r?.id === 'visit' && Math.hypot(s.mover.x - r.x, s.mover.z - r.z) < 15 ? r : null)); }, reads: () => reading.current, onUse: (at) => {
+            if (reading.current) { setRead(null); return; } if (!at) return;
             const sight = SIGHTS[at.id.replace('berlin-', '')];
-            if (reading.current) setRead(null); else if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
+            if (sight && !test) play(sight.scene, sight.spot, () => setRead(at)); else setRead(at);
           }, onMap: () => { if (!noMap) openMap(); }, onAbove: (on) => { setAbove(on); if (!shown.current) audio.play('whoosh', { gain: 0.5 }); if (!on) closeMap(); }, onFigure: ask,
           // what lies over the world is closed first
           onLeave: () => { if (useCheats.getState().open) useCheats.getState().set({ open: false }); else openMenu(); },
@@ -420,7 +424,7 @@ export function WorldScreen() {
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.under.when; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.under.when; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.gates = () => fellows?.gates() ?? [0, 0]; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
@@ -576,6 +580,8 @@ export function WorldScreen() {
     const { x, z } = ready!.mover, { life } = ready!.view, roll = (a: number, b: number) => life?.roll(a, b) ?? null; giveUp();
     // where there is no room for this one there may be for another
     let p: Plan | null = null; for (const kind of [asked, ...jobsNow().filter((k) => k !== asked)]) if ((p = plan(kind, roll, x, z))) break;
+    // whoever has only just been put down here has no streets around them yet
+    const { here, all } = ready!.chunks.near(x, z); if (!p && here < all) { setNote('Einen Augenblick, die Straßen hier laden noch.'); window.setTimeout(() => { const { mover: m } = ready!; if (world.current === ready && !task.current && Math.hypot(m.x - x, m.z - z) < 8) hire.current(asked); }, 400); return; }
     const { jobs, mark } = useGuide.getState(); mark({ jobs: jobs + 1 });
     if (!p) { setNote('Hier ist kein Platz für diesen Auftrag. Frag ein paar Straßen weiter.'); return; }
     const paper = startJob(p.kind), e = new Errand(p, ready!.ground, () => covered.current, () => ready!.dials, useSettings.getState().graphics.quality !== 'LOW'); ready!.view.world.add(e.group); ready!.extras.push(e); task.current = e; setErrand(e); audio.play('uiStart'); setNote(JOBS[p.kind].say);
