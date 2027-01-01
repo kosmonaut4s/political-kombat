@@ -24,6 +24,8 @@ test('Berlin: the film about the news plays before the wall and leaves the news 
   await page.evaluate(() => (window as unknown as W).__world.jumpTo(-454.1, 1087.1, -2.78));
   await page.getByTestId('cheats-open').click(); await panel.getByTestId('cheats-tab-world').click(); await panel.getByTestId('news-film').click();
   await expect(page.getByText(/Früher musste man etwas leisten/i)).toBeVisible({ timeout: 60_000 * SLOW });
+  // without a graphics card it makes about one picture a second and would take five minutes: the rest goes by without pictures
+  await page.evaluate(() => (window as unknown as { __scene: { step(seconds: number): void } }).__scene.step(25));
   await expect(page.getByTestId('news')).toBeVisible({ timeout: 90_000 * SLOW });
   expect(errors).toEqual([]);
 });
