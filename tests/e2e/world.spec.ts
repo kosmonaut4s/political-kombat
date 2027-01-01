@@ -112,6 +112,8 @@ test('Berlin: while it loads the city is seen from above, can be moved and says 
 
 test('Berlin: another graphics level is made ready behind the city from above, and one stands where one stood', async ({ page }) => {
   test.slow();
+  // between two events in the city (one every 448 seconds, see guide/fests.ts): what begins meanwhile brings shaders of its own
+  await page.clock.setFixedTime((448 * 4e6 + 300) * 1000);
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('loading-map'), city = page.getByTestId('world'); await ready(page); await expect(map).toHaveCount(0);
   type Chip = { gr: { software: boolean; quality: { id: string }; gl: { info: { programs: unknown[] } } } }; const chip = () => page.evaluate(() => { const { gr } = (window as unknown as { __world: Chip }).__world; return { software: gr.software, level: gr.quality.id, programs: gr.gl.info.programs.length }; });
   test.skip((await chip()).software, 'without a graphics chip it is changed at once, which takes minutes');
