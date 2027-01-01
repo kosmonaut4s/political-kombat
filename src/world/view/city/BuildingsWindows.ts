@@ -1,5 +1,9 @@
 import { Vector4 } from 'three';
+import { ACROSS, BAR, BARS, FLAT, PAIR, RECIPES, ROUND, UP } from './BuildingsRecipe';
 import { type Extra, FRONT, LOOK, QUIET, type Uniforms } from './BuildingsShape';
+
+/** The four ways of each look that has them, in the order of LOOK from `old` to `modern`. */
+const WAYS = Object.values(RECIPES).flatMap((r) => r.ways ?? []);
 
 /**
  * WINDOWS: their shape and rhythm, their frames, bars, curtains and blinds, and the light behind them.
@@ -8,42 +12,13 @@ import { type Extra, FRONT, LOOK, QUIET, type Uniforms } from './BuildingsShape'
  * with `uWn`. No new varying and no new attribute: the frame gives every house numbers of its own. LOW has no time for more than a
  * few sums in each pixel: what is fine is multiplied with F.near (0 there) or stands between #ifndef PLAIN and #endif.
  *
- * So that no two neighbours look alike, each HOUSE draws lots, with numbers that are the same on its block on the horizon: one of four ways to build its windows (WAYS), a mood of its
+ * So that no two neighbours look alike, each HOUSE draws lots, with numbers that are the same on its block on the horizon: one of four ways to build its windows (`ways` in BuildingsRecipe), a mood of its
  * light (wnLit), what hangs behind its panes (wnDrape) and what is painted around them (wnSurround). Sizes, the share of lit windows and their colours hold from afar and on LOW.
  */
 
-/** How the head of a window is cut: a round arch, a flat one, or the whole window is round. */
-const ARCH = 1, FLAT = 2, ROUND = 3;
-/** Two windows with a pier of the wall between them; dark panels that tie the windows of a bay together from the ground floor to the eaves, or those of a storey from one end of the wall to the other; BARS times one of BAR says how the glass is divided. */
-const PAIR = 4, UP = 8, ACROSS = 16, BARS = 32;
-/** Glazing bars: a T, one upright, a cross, one upright a third from the left, a grid of small panes, three leaves, an upright with two transoms. */
-const BAR = { tee: 1, one: 2, cross: 3, third: 4, grid: 5, three: 6, ladder: 7 } as const;
-/**
- * Four ways to build the windows of each look, in the order of LOOK from `old` to `modern`; the first is the one FORM describes. Width and height in metres (0: as in FORM;
- * a width below 0: so much less than the bay; a height below 0: the head is so far below the ceiling), height of the sill above the floor (below 0: as in FORM), and the style.
- */
-const WAYS: readonly (readonly [number, number, number, number])[] = [
-  // old: as it is; narrow doors to a balcony under round arches; twins under one flat arch; wide with three leaves
-  [0, 0, -1, BARS * BAR.tee], [1, -0.5, 0.25, ARCH + BARS * BAR.cross], [2, 0, -1, FLAT + PAIR + BARS * BAR.ladder], [1.9, 1.95, 0.9, BARS * BAR.three],
-  // stone: as it is; two tall slits between piers that run up the whole front; square holes with a cross; wide ones in dark bands
-  [0, 0, -1, BARS * BAR.tee], [1.9, -0.55, 0.3, PAIR + UP], [1.7, 1.75, 0.95, BARS * BAR.cross], [-0.9, 1.9, 0.9, ACROSS + BARS * BAR.three],
-  // brick: under flat arches; the wide windows of a workshop with small panes; slits between piers; twins under a round arch
-  [0, 0, -1, FLAT + BARS * BAR.cross], [-0.5, 2.5, 0.55, FLAT + BARS * BAR.grid], [0.9, -0.3, 0.3, UP + BARS * BAR.ladder], [1.9, 2.3, 0.6, ARCH + PAIR + BARS * BAR.one],
-  // slab: as it is; a ribbon from end to end; small square holes; wide ones in dark bands
-  [0, 0, -1, BARS * BAR.one], [-0.14, 1.35, 1, BARS * BAR.three], [1.2, 1.3, 1, 0], [2.4, 1.5, 0.85, ACROSS + BARS * BAR.three],
-  // glass: as it is; bands of glass and bands of metal; narrow panes between fins; nothing but glass
-  [0, 0, -1, 0], [0, 1.7, 1, 0], [-0.42, -0.12, 0.12, 0], [-0.05, -0.08, 0.08, 0],
-  // office: as it is; ribbons; strips of glass between piers; square holes
-  [0, 0, -1, BARS * BAR.third], [-0.1, 1.6, 1.1, 0], [1.3, 2.3, 0.6, UP], [1.5, 1.5, 1.1, BARS * BAR.cross],
-  // state: as it is; twins; tall round arches; tall slits between piers
-  [0, 0, -1, BARS * BAR.tee], [1.9, 0, -1, PAIR + BARS * BAR.ladder], [1.9, -0.6, 0.7, ARCH + BARS * BAR.cross], [1.2, -0.5, 0.5, UP + BARS * BAR.ladder],
-  // modern: as it is; ribbons; two slits from floor to ceiling between piers; square panes
-  [0, 0, -1, BARS * BAR.third], [-0.1, 2.2, 1, 0], [2.4, -0.2, 0.2, PAIR + UP], [2.2, 2.2, 0.8, 0],
-];
-
 export const WN_FRAG = /* glsl */`
 uniform vec4 uWnWay[ ${WAYS.length} ];
-/** What wnShape, the first of these functions that the frame calls for a pixel of a wall, has found out for all the others: four numbers of the house from 0 to 1 that only this file uses, the style of the window (see WAYS), whether its bay is the one of the stairs, and (from wnHole) whether the window was walled up. */
+/** What wnShape, the first of these functions that the frame calls for a pixel of a wall, has found out for all the others: four numbers of the house from 0 to 1 that only this file uses, the style of the window (see ways in BuildingsRecipe), whether its bay is the one of the stairs, and (from wnHole) whether the window was walled up. */
 vec4 wnR; int wnStyle; bool wnStair, wnDead;
 /** Left by wnBar for the frame and the glass: which way the wood slopes, along and up, and how far a place on the glass is from the next frame. */
 vec2 wnTilt; float wnDeep;
@@ -110,15 +85,6 @@ vec3 wnSurround( PkWall F, PkWin W, vec3 base ) {
   if ( wnDead ) base *= 1.0 - within( d, size, w ) * ( 0.2 + 0.25 * F.grain.b * near );
   // a frame follows the head of its window
   int head = wnStyle & 3; float arch = head != 0 ? wnHead( head, d, size + 0.15, F.px ) : 1.0;
-      if ( look == ${LOOK.old} && ! shop ) {
-        // frames of plaster, a ledge above and a sill below
-        float rim = within( d, size + 0.17, w ) * arch, lid = within( d - vec2( 0.0, size.y + 0.36 ), vec2( size.x + 0.3, 0.12 ), w ), sill = within( d + vec2( 0.0, size.y + 0.1 ), vec2( size.x + 0.26, 0.07 ), w );
-        base *= 1.0 + ( 0.22 * rim + 0.4 * lid + 0.4 * sill - 0.45 * within( d - vec2( 0.0, size.y + 0.17 ), vec2( size.x + 0.3, 0.07 ), w ) - 0.3 * within( d + vec2( 0.0, size.y + 0.26 ), vec2( size.x + 0.26, 0.09 ), w ) ) * near;
-      }
-      if ( ( look == ${LOOK.stone} || look == ${LOOK.brick} || look == ${LOOK.state} ) && ! shop ) {
-        float sill = within( d + vec2( 0.0, size.y + 0.08 ), vec2( size.x + 0.14, 0.07 ), w ), rim = within( d, size + 0.11, w ) * arch;
-        base *= 1.0 + ( 0.42 * sill + 0.16 * rim - 0.4 * within( d + vec2( 0.0, size.y + 0.2 ), vec2( size.x + 0.14, 0.05 ), w ) ) * near;
-      }
   if ( look <= ${LOOK.slab} && ! shop && ! W.door && ! wnStair ) {
     float paint = fract( wnR.z * 5.0 + wnR.y * 3.0 ), gap = F.bay * 0.5 - size.x, leaf = min( size.x, gap - 0.1 ) * 0.5;
     bool wood = paint >= 0.3 && paint < 0.54 && look <= ${LOOK.stone} && gap > 0.55 && ( wnStyle & ${UP | ACROSS} ) == 0;
@@ -241,8 +207,12 @@ void wnDrape( PkWall F, PkWin W, vec3 from, inout vec3 light, inout vec3 dark ) 
   #endif
   dark = mix( dark, tint * c * from, over );
 }
-/** A part that wnExtra.dress has put in front of a wall with a matter from OWN.windows on: at is along it and up from the foot of the house, w the size of the pixel. */
-void wnPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {}`;
+/** A part with a matter from OWN.windows on: at is along it and up from the foot of the house, w the size of the pixel. The only one so far is a window in the roof, 1.44 m wide, whose foot is where vWall.z says. */
+void wnPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {
+  vec2 p = at - vec2( 0.72, vWall.z + 0.84 ); float pane = within( p, vec2( 0.46, 0.5 ), w ), bar = max( within( p.x, 0.03, w.x ), within( p.y - 0.14, 0.025, w.y ) ), own = hash( vec3( floor( vAt.zw * 0.5 ), vHouse.x * 31.0 ) );
+  base = mix( vec3( 0.05, 0.052, 0.06 ), vec3( 0.26, 0.25, 0.23 ), within( p, vec2( 0.56, 0.6 ), w ) ); base = mix( base, vec3( 0.012, 0.013, 0.018 ), pane * ( 1.0 - bar ) );
+  glow += pane * ( 1.0 - bar ) * ( own < 0.34 ? wnTint( fract( own * 29.0 ) ) * 0.75 * woken( lifeAt( vAt.zw ).r, own * 2.9 ) : vec3( 0.012, 0.012, 0.022 ) );
+}`;
 
 /** The uniforms of this file. A picture among them is disposed of with the houses. The function may take the Shared of the city as its argument. */
 export const wnUniforms = (): Uniforms => ({ uWnWay: { value: WAYS.map((w) => new Vector4(...w)) } });

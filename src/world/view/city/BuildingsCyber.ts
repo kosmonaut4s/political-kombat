@@ -111,31 +111,40 @@ vec3 cyShop( PkWall F, float hole, vec3 c, vec3 c2, vec3 base ) {
   // the gate: around the window, a hand's breadth beside it; 0.42 to 3.06 is the glass
   vec2 d = abs( p - vec2( 0.0, 1.62 ) ) - vec2( k * 0.5 - 0.24, 1.44 ); float edge = max( d.x, d.y ), way = d.x > d.y ? p.y : p.x + 3.0;
   float gate = within( edge, 0.032, F.px ), spill = exp( - abs( edge ) * 5.0 );
-  if ( kind == 0 ) o += a * ( gate * 2.4 + spill * base * 3.0 );
+  if ( fract( own * 23.0 ) >= uWlMade[ wlLook() * 4 + 3 ].z ) o += mix( vec3( 1.0, 0.7, 0.42 ), a, 0.45 ) * base * 2.6 * exp( - max( 3.1 - p.y, 0.0 ) * 0.9 ) * step( p.y, 3.2 );
+  else if ( kind == 0 ) o += a * ( gate * 2.4 + spill * base * 3.0 );
   else if ( kind == 1 ) o += ( gate * 2.2 + spill * base * 3.0 ) * mix( a, b, 0.5 + 0.5 * sin( way * 2.0 - t * 2.4 ) );
   else if ( kind == 2 ) { float bulb = fract( way / 0.22 ), on = mix( step( 0.5, fract( floor( way / 0.22 ) / 3.0 - floor( t * 4.0 ) / 3.0 + 0.1 ) ), 0.33, smoothstep( 0.2, 0.5, F.px ) ); o += vec3( 1.0, 0.72, 0.36 ) * ( within( edge, 0.05, F.px ) * mix( 0.5, 1.0 - smoothstep( 0.18, 0.4, abs( bulb - 0.5 ) ), F.near * ( 1.0 - smoothstep( 0.05, 0.15, F.px ) ) ) * ( 0.6 + 2.4 * on ) + spill * base * 2.4 ); }
   else o += a * ( gate * 2.4 + within( edge + 0.09, 0.016, F.px ) * 1.6 ) + b * within( edge - 0.08, 0.016, F.px ) * 1.8 + a * spill * base * 3.0;
   // a foot of light below the glass
-  o += b * within( p.y - 0.1, 0.03, F.w.y ) * 1.5;
+  if ( fract( own * 23.0 ) < uWlMade[ wlLook() * 4 + 3 ].z ) o += b * within( p.y - 0.1, 0.03, F.w.y ) * 1.5;
   // the band above the shops, 3.12 to 4.35, where no sign lies: lamps with a picture that moves
-  if ( p.y > 3.2 && p.y < min( 4.2, F.ground ) ) {
+  if ( p.y > 3.2 && p.y < min( 4.2, F.ground ) && fract( own * 37.0 ) < 0.6 ) {
     vec2 q = vec2( F.at.x, p.y ) / 0.085, w = F.w / 0.085; float round1 = mix( 0.5, 1.0 - smoothstep( 0.28, 0.5, length( fract( q ) - 0.5 ) ), F.near * ( 1.0 - smoothstep( 0.3, 0.8, max( w.x, w.y ) ) ) ); q.y -= 37.0;
     o += mix( a, b, floor( q.y ) / 12.0 ) * round1 * ( 0.05 + 1.1 * cyBand( kind, q, w, own, t ) );
   }
   return o * ( 1.0 - hole );
 }
+/** Light that is hidden in the house itself: behind the ledge over the shops, from where it climbs the wall, or in the joints between the stones. Nobody sees a lamp, only what it does to the wall. */
+vec3 cyHidden( PkWall F, float own, vec3 c, vec3 base ) {
+  float up = F.at.y - F.ground - 0.08; if ( up < 0.0 ) return vec3( 0.0 );
+  if ( own < 0.6 ) return base * c * 3.4 * exp( - up / 1.5 );
+  // below every second ledge on the way up, weaker the higher it is
+  float d = mod( up, F.storey * 2.0 ); return base * c * 2.3 * exp( - d / 0.8 ) * ( 0.45 + 0.55 * exp( - up / 12.0 ) );
+}
 /** Called last for every wall, after ltWall. */
 void cyWall( PkWall F, float hole, vec3 base, inout vec3 glow ) {
   bool old = F.look == ${LOOK.state} && vWall.w <= 1.0; // palaces, museums and ministries, which all come as state; not the parliament. BuildingsLight leaves them to this
   if ( has( ${QUIET} ) || F.look > ${LOOK.modern} || uCalm > 0.99 ) return;
-  vec3 own = ltOwn(); vec4 hue = ltHue( own.y ); vec3 c = hue.rgb * hue.a, c2 = cyOther( own.z ) * ( 1.0 - uCalm );
+  vec3 own = ltOwn(); vec4 hue = ltHue( own.y ), share = uWlMade[ wlLook() * 4 + 3 ]; vec3 c = hue.rgb * hue.a, c2 = cyOther( own.z ) * ( 1.0 - uCalm ); float wears = fract( own.x * 53.0 + own.z * 19.0 );
   if ( F.shops && F.at.y < F.ground ) { glow += cyShop( F, hole, c, c2, base ); return; }
   // blind walls have pictures. Stone has what is projected onto it, unless lines of light run over it already
   bool stone = old || F.look <= ${LOOK.stone} && ( ltKind( own.x ) < 2.0 );
   if ( ltKind( own.x ) >= 0.0 && ! stone || has( ${BLIND} ) || F.eaves < 7.0 || vWall.x < 3.0 || F.at.y < 0.5 || F.at.y > F.eaves - 0.5 ) return;
+  if ( wears >= share.x ) { if ( wears < share.x + share.y ) glow += cyHidden( F, fract( wears * 31.0 ), c, base ) * ( 1.0 - hole ); return; }
   float kind = fract( own.x * 17.0 + own.z * 5.0 );
   if ( stone && kind * 4.99 >= 4.0 && distance( vAt.zw, vec2( 1008.0, 285.0 ) ) < 260.0 ) kind = 0.3; // no sheets fall around Bebelplatz, where books were burnt
-  glow += ( stone ? cyStone( F, kind, own.y, c, c2, base ) : cySkin( F, kind, own.y, c, c2, base ) ) * ( 1.0 - hole );
+  glow += ( stone ? 0.6 * cyStone( F, kind, own.y, c, c2, base ) : cySkin( F, kind, own.y, c, c2, base ) ) * ( 1.0 - hole );
 }
 /** The roof of light over a shop: panels below it, a running line along its edge. */
 void cyPart( vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {
