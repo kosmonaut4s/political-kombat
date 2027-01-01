@@ -15,7 +15,7 @@ import { ClerkRig, FuseRig, LanternRig, POSE, type Pose } from './TalePose';
 import { cabinet, clue, desk, lever, type Moves } from './TaleShapes';
 
 /** Metres up to which a figure is there at all, from which on the plain one is enough, and up to which the things of a chapter stand. */
-const SEEN = 170, PLAIN = 26, STANDS = 150, HEARD = 40;
+const SEEN = 170, PLAIN = 26, STANDS = 150, HEARD = 40, /** and to the camera, from where on words do not get any larger */ READS = 4;
 /** How high their eyes are. */
 const EYE: Readonly<Record<Who, number>> = { lantern: 1.36, fuse: 0.95 };
 /** The lantern follows beside the player: metres it may stay behind, from which on it comes another way, and between two places it goes to. */
@@ -24,7 +24,7 @@ const mid = new Vector3(), away = new Vector3(), BEHIND = 0.3, LOST = 22, STEP =
 const PRINTS = 110, PAST = 30;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), { clamp, damp } = MathUtils;
 
-interface Actor { who: Who; group: Group; kit: Kit; d: Disposer; fig: Puppet | null; /** what moves it */ rig: LanternRig | FuseRig | null; asked: boolean; /** half steps it has made */ step: number; /** seconds that its mouth still moves for what is read on a card */ reads: number; x: number; y: number; z: number; pose: Pose; words: Screen; says: number; halo: ReturnType<Kit['halo']>; shade: Group }
+interface Actor { who: Who; group: Group; kit: Kit; d: Disposer; fig: Puppet | null; /** what moves it */ rig: LanternRig | FuseRig | null; asked: boolean; /** half steps it has made */ step: number; /** seconds that its mouth still moves for what is read on a card */ reads: number; x: number; y: number; z: number; pose: Pose; words: Screen; says: number; /** how large its words are for somebody who is not right before them */ size: number; halo: ReturnType<Kit['halo']>; shade: Group }
 
 export interface TaleHost {
   /** the player: `foot` while they walk on their own feet */
@@ -65,11 +65,11 @@ export class Tale implements Extra {
   private actor(who: Who): Actor {
     const kit = new Kit(this.fine), group = new Group(), shade = new Group(); kit.shade(who === 'fuse' ? 1.5 : 1.1, who === 'fuse' ? 1.3 : 1.1); shade.add(...kit.group.children); kit.group.add(shade); group.add(kit.group); group.visible = false; group.userData.layer = true; this.group.add(group);
     const words = kit.screen(2.7, 0.92, 768, bubble, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false;
-    // it always faces whoever looks
-    mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.updateMatrixWorld(); };
-    const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.4 : 0.7, 0), a: Actor = { who, group, kit, d: new Disposer(), fig: null, rig: null, asked: false, step: 0, reads: 0, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, halo, shade };
+    // it always faces whoever looks; and of somebody right before the camera the words would cover the whole picture
+    mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.scale.setScalar(a.size * Math.min(1, mid.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) / READS)); mesh.updateMatrixWorld(); };
+    const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.4 : 0.7, 0), a: Actor = { who, group, kit, d: new Disposer(), fig: null, rig: null, asked: false, step: 0, reads: 0, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, size: 1, halo, shade };
     // it shines from behind them, or it would lie over them like a mist; and right before the camera it would do so over the whole picture
-    halo.at.onBeforeRender = (_, __, lens) => { mid.set(a.x, a.y + halo.at.position.y, a.z); halo.at.material.opacity = this.film ? 1 : MathUtils.smoothstep(lens.position.distanceTo(mid), 1.6, 5.5); halo.at.matrixWorld.setPosition(mid.addScaledVector(away.copy(mid).sub(lens.position).normalize(), 0.45)); };
+    halo.at.onBeforeRender = (_, __, lens) => { mid.setFromMatrixPosition(kit.group.matrixWorld).y += halo.at.position.y; halo.at.material.opacity = this.film ? 1 : MathUtils.smoothstep(lens.position.distanceTo(mid), 1.6, 5.5); halo.at.matrixWorld.setPosition(mid.addScaledVector(away.copy(mid).sub(lens.position).normalize(), 0.45)); };
     return a;
   }
 
@@ -217,7 +217,7 @@ export class Tale implements Extra {
     for (const a of [this.lantern, this.fuse]) {
       const d = Math.hypot(a.x - me.x, a.z - me.z), is = a.who === 'lantern' ? this.home || !!this.film || (this.along && !a.group.userData.gone) : !!this.film || (this.n > 1 && this.n < LAST), there = is && d < SEEN;
       a.group.visible = there && (!this.film || a.group.userData.shown !== false); if (!there) continue; if (!a.fig) { this.dress(a); continue; }
-      a.says -= dt; a.pose.kick = Math.max(0, a.pose.kick - dt / 0.55); const { mesh } = a.words, talks = a.says > 0 && d < 40; mesh.visible = talks; if (talks) { const k = Math.min(1, a.says / 0.2) * clamp(0.55 + d * 0.07, 0.75, 1.9); mesh.scale.setScalar(k); mesh.position.y = (a.who === 'lantern' ? 2.05 : 1.45) + a.pose.up + 0.5 * k; }
+      a.says -= dt; a.pose.kick = Math.max(0, a.pose.kick - dt / 0.55); const { mesh } = a.words, talks = a.says > 0 && d < 40; mesh.visible = talks; if (talks) { const k = Math.min(1, a.says / 0.2) * clamp(0.55 + d * 0.07, 0.75, 1.9); a.size = k; mesh.position.y = (a.who === 'lantern' ? 2.05 : 1.45) + a.pose.up + 0.5 * k; }
       a.kit.group.position.set(a.x, a.y, a.z); a.kit.group.rotation.y = a.pose.yaw; a.shade.scale.setScalar(1 / (1 + a.pose.up)); a.kit.time.value = this.time;
       // it looks at whoever talks: at the other one, or at the player
       const { fig: { root, state }, rig } = a, other = a === this.lantern ? this.fuse : this.lantern, to = other.reads > 0 && other.group.visible ? { x: other.x, y: other.y, z: other.z, eye: EYE[other.who] } : { ...me, eye: 1.5 }, dx = to.x - a.x, dz = to.z - a.z, apart = Math.hypot(dx, dz), side = wrap(Math.atan2(dx, dz) - a.pose.yaw), sees = apart < 25 && Math.abs(side) < 1.8;
