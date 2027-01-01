@@ -25,6 +25,7 @@ import { WORLD_TABS, WorldCheats } from '@/components/world-cheats/WorldCheats';
 import { EnergyChip } from '@/components/world-guide/EnergyChip';
 import { FestChip } from '@/components/world-guide/FestChip';
 import { NewsChip } from '@/components/world-guide/NewsChip';
+import { OfficeChip } from '@/components/world-guide/OfficeChip';
 import { NaviChip, useNavi } from '@/components/world-guide/NaviChip';
 import { FileCard, GuideCard, JobChip, type Way, WayChip } from '@/components/world-guide/GuideCard';
 import { TaleCard, TaleChip, type Told, useTale } from '@/components/world-guide/Tale';
@@ -54,7 +55,7 @@ import { type Cheats, useCheats } from '@/store/cheats';
 import { claim, hearMission, owns, pay, refresh, running, shareOut, startJob, useEconomy } from '@/store/economy';
 import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
-import { discover, jobsNow, lockNow, reachNow, useReach } from '@/store/reach';
+import { deedNow, discover, jobsNow, lockNow, reachNow, useReach } from '@/store/reach';
 import { STORY_PICK } from '@/store/run';
 import { keepPlace, lastPlace, sanitizePlace } from '@/store/place';
 import { lightDue, lightUp, mineNow, share, takeLight, useLife, useMine } from '@/store/life';
@@ -70,6 +71,7 @@ import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { BREAKS, newsFilm, standBefore } from '@/world/cinema/news';
 import { AGREED, DEAL } from '@/world/cinema/deal';
+import { appointment, OFFICE_CUES } from '@/world/cinema/office';
 import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
 import { ARENAS } from '@/world/city/arenas';
@@ -101,7 +103,8 @@ import { WHO } from '@/world/guide/deal';
 import { FEST_TEXTS, type Kind, PLACES as FESTS } from '@/world/guide/fests';
 import { AIR, type Deed, type Flash } from '@/world/guide/headlines';
 import { RESULTS, resultOf } from '@/world/guide/vote';
-import { lockOf } from '@/world/guide/ladder';
+import { lockOf, STEPS } from '@/world/guide/ladder';
+import { front, LAWN, lawnAt, OFFICES, SIZES, upTo } from '@/world/guide/office';
 import { inStreet, JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
@@ -109,6 +112,7 @@ import { AGAIN, LightRun } from '@/world/view/LightRun';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import type { RoofGuest } from '@/world/people/roofGuests';
 import { DealShow } from '@/world/view/DealShow';
+import { OfficeShow } from '@/world/view/OfficeShow';
 import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
 import { calm } from '@/world/fight/passerby';
@@ -200,7 +204,7 @@ export function WorldScreen() {
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a robot listens, a secret file is open, or the story of the light is told; and where a robot leads to */
-  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number | string } | { told: Told } | null>(null), story = useRef<ReturnType<typeof useTale> | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null), talks = useRef<DealShow | null>(null), signs = useRef<(who: number) => void>(() => undefined);
+  const [talk, setTalk] = useState<{ who: Robot } | { file: SecretFile; win: number | string } | { told: Told } | null>(null), story = useRef<ReturnType<typeof useTale> | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null), talks = useRef<DealShow | null>(null), signs = useRef<(who: number) => void>(() => undefined), palace = useRef<OfficeShow | null>(null), swears = useRef<() => void>(() => undefined), sworn = useRef(false);
   /** what the taxi does, what its passenger has named, and that the map is open for that */
   const [cab, setCab] = useState<Phase>('none'), [trip, setTrip] = useState(''), [asking, setAsking] = useState(false), cut = cab === 'form' && filmed(), riding = cab === 'fly' || cab === 'down';
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -370,6 +374,7 @@ export function WorldScreen() {
             if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const sits = r ? -1 : talks.current?.nearest(x, z) ?? -1; if (sits >= 0) return { title: `${tr('Unterschreiben lassen')}: ${tr(WHO[sits].name)}`, use: () => signs.current(sits) };
+            const office = r || task.current ? 0 : palace.current?.nearest(x, z) ?? 0; if (office) return { title: deedNow().due ? `${tr('Ernennen lassen')}: ${tr(STEPS[office].name)}` : tr('Ernennung noch einmal ansehen'), use: () => swears.current() };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
             const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); if (desk) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
@@ -445,6 +450,7 @@ export function WorldScreen() {
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials, act: s.gesture?.clip }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
           s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
           const talk = talks.current = new DealShow(s.view.world, shared, s.ground, () => s.mover, () => task.current?.job.deal ?? null); talk.onCrowd = seat(1); s.extras.push(talk);
+          s.extras.push(palace.current = new OfficeShow(s.view.world, shared, s.ground, () => s.mover, () => { const deed = deedNow(); return { ...deed, next: STEPS[deed.n + 1]?.at ?? null }; }));
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
           fest.onLaw = (gait, merry) => { s.gait = gait; if (s.view.people) s.view.people.crowd.merry = merry; }; fest.onSky = (x, z) => s.view.celebrate?.(x, z);
           fest.onThrow = (v) => { Object.assign(s.mover, v, { grounded: false }); s.press?.report('cut'); setNote(tr('Eingespart! Bitte Abstand halten.')); };
@@ -588,7 +594,7 @@ export function WorldScreen() {
     pick: () => { if (!maps) { setNote('Hier gibt es gerade keine Karte.'); return; } picks.current = true; setPicking(true); setOffice(false); openMap(); },
   } : null), [ready, test, shard, online, others, maps, openMap]);
   useEffect(() => {
-    const does: Readonly<Record<string, () => void>> = { KeyB: openRate, KeyN: () => openOffice(), KeyX: openPerson };
+    const does: Readonly<Record<string, () => void>> = { KeyB: openRate, KeyN: () => openOffice(), KeyX: openPerson, KeyU: () => { if (deedNow().due) swears.current(); } };
     const down = (e: KeyboardEvent) => { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !useCheats.getState().open && !ready?.brawl?.active) does[e.code]?.(); };
     addEventListener('keydown', down); return () => removeEventListener('keydown', down);
   }, [ready, openRate, openOffice, openPerson]);
@@ -778,6 +784,21 @@ export function WorldScreen() {
     setNote('Der Ort wird geladen.');
     void ready?.jumpTo(to.x, to.z, heading).then((there) => { setNote(null); if (there) { closeMap(); then?.(); } }, () => setNote('Der Ort ließ sich nicht laden.'));
   };
+  /** Somebody is appointed before the palace, or sees that once more. From far away they are taken there, and back again afterwards. */
+  const swear = () => {
+    const w = ready, show = palace.current, { n, due } = deedNow(); if (!w || !show || !n || sworn.current || covered.current || task.current || w.dials || w.seated || w.aboard || w.cheats.fly || w.brawl?.active) return;
+    const { x, z, heading } = w.mover, far = !show.ready || Math.hypot(LAWN.x - x, LAWN.z - z) > 60, says = OFFICES[n].says, back = lawnAt(0, -26), light = () => w.view.celebrate?.(back.x, back.z); sworn.current = true;
+    const end = (seen: boolean) => {
+      show.film(null); sworn.current = false; if (world.current !== w) return; const { films, mark } = useScenes.getState();
+      if (seen && due) { mark({ films: [...films, ...upTo(n)] }); w.press?.report('office'); } const tell = () => { if (seen && !filmed()) setNote(says); }; const home = () => { if (world.current !== w) return; if (w.paused) window.setTimeout(home, 50); else travel({ x, z }, heading, tell); }; if (far) home(); else tell();
+    };
+    const roll = () => { if (!filmed()) { audio.play('gong'); light(); end(true); return; } let party = false; covered.current = true; setNote(null); play({ ...appointment(n), live: (s) => { show.film(s); if (s >= OFFICE_CUES.party && !party) { party = true; light(); } } }, { ...show.at, tilt: 0 }, end); };
+    if (!far) { roll(); return; }
+    // the lawn, the palace and the certificate have to be there first
+    const spot = lawnAt(0, front(SIZES[n]) + 3.5), since = performance.now(), wait = () => { if (world.current !== w) { sworn.current = false; return; } const { here, all } = w.chunks.near(LAWN.x, LAWN.z), late = performance.now() - since > 15_000; if (show.ready && (here >= all || late)) roll(); else if (late) { setNote('Der Ort ließ sich nicht laden.'); end(false); } else window.setTimeout(wait, 120); };
+    setNote('Der Amtsschimmel wird gesattelt.'); void w.jumpTo(spot.x, spot.z, LAWN.yaw + Math.PI).then((there) => { if (there) wait(); else sworn.current = false; }, () => { sworn.current = false; setNote('Der Ort ließ sich nicht laden.'); });
+  };
+  useEffect(() => { swears.current = swear; });
   /** in front of the board of a famous place, looking at it */
   const jump = (place: string) => {
     const ring = ARENAS.find((a) => place === `arena-${a.id}`); if (ring) { travel({ x: ring.x + Math.sin(ring.yaw) * 7, z: ring.z + Math.cos(ring.yaw) * 7 }, ring.yaw + Math.PI); return; }
@@ -826,7 +847,7 @@ export function WorldScreen() {
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Bürgeramt')} title={t('Bürgeramt')} data-testid="world-office" onClick={() => openOffice()}><span aria-hidden="true">🏛️</span>{device === 'keyboard' && <kbd className="key ml-2">N</kbd>}</button>}
           {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} onEmote={gesture} />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
-        </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={above} />}{news && <NewsChip news={news} />}{!test && <FestChip world={ready} device={device} onEmote={flies ? undefined : gesture} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{tale.tale && !errand && !way && <TaleChip tale={tale.tale} world={ready} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{!test && !errand && !way && <LifeChip at={standing} onOpen={openLife} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{DevSite && !test && <Suspense><DevSite.Chip here={standing} onGo={(to) => travel(to, to.heading)} onOpen={openSite} /></Suspense>}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
+        </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={above} />}{news && <NewsChip news={news} />}{!test && <FestChip world={ready} device={device} onEmote={flies ? undefined : gesture} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{tale.tale && !errand && !way && <TaleChip tale={tale.tale} world={ready} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{!test && !flies && !drives && !errand && !way && <OfficeChip keys={device === 'keyboard'} onGo={swear} />}{!test && !errand && !way && <LifeChip at={standing} onOpen={openLife} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{DevSite && !test && <Suspense><DevSite.Chip here={standing} onGo={(to) => travel(to, to.heading)} onOpen={openSite} /></Suspense>}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
         <div style={OVER} className={`pointer-events-none absolute inset-x-0 grid place-items-center px-4 ${touch && above ? 'bottom-[calc(var(--safe-b)+0.8rem)] pl-[10rem] landscape:pr-[9rem]' : touch ? 'bottom-[calc(var(--safe-b)+4.2rem)] portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : above ? 'bottom-[calc(var(--safe-b)+6.9rem)]' : 'bottom-[calc(var(--safe-b)+4.2rem)] max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}

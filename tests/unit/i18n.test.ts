@@ -27,6 +27,7 @@ import { BURSTS, LIGHT, MEET } from '@/world/cinema/tale';
 import { newsFilm } from '@/world/cinema/news';
 import { DEAL } from '@/world/cinema/deal';
 import { CHAPTERS as TALKS, MOODS, WHO } from '@/world/guide/deal';
+import { OFFICES } from '@/world/guide/office';
 import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
@@ -117,6 +118,7 @@ describe('English coverage of the game data', () => {
     check('news', [...Object.values(STORIES).flat(2), ...newsFilm({ up: 12, ahead: 24, high: 12 }).text, 'EILMELDUNG', 'Eilmeldung', 'Jetzt senden', 'Mit Film']);
     check('vote', [...GATES, ...GATES.map((g) => g.toUpperCase()), ...VOTED, ...LAWS.flatMap((l) => [l.name, l.ask, l.holds]), ...VOTE.text, 'Jetzt durch eine Tür!', 'Hol Dir eine Meinung in der Lobby!', 'Gilt für alle', 'Gilt zur Hälfte', 'Angenommen!', 'Abgelehnt!', 'Zur Hälfte angenommen!', 'Alles bleibt, wie es ist.', 'Nicht beschlussfähig', 'Vertagt auf unbestimmte Zeit, also auf Dienstag.', '{n} Stimme', '{n} Stimmen']);
     check('deal', [...DEAL.text, ...MOODS, ...TALKS.map((c) => c.name), ...WHO.flatMap((w) => [w.name, w.short, ...w.glad, ...w.cross]), 'WILL MEHR', 'WILL WENIGER', 'WILL SPÄTER', ...['DealShow', 'DealLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))]);
+    check('office', [...OFFICES.flatMap((o) => [o.task, o.says]), 'bekommst Du ab sofort das Amt', 'hast Du noch gar kein Amt:', 'Ohne Stempel ungültig. Mit Stempel auch nicht einfacher.', 'Hier ist Platz für einen Stempel.', ...['OfficeShow', 'OfficeLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))].filter(Boolean));
     check('hole', [...HOLE.text, ...[...readFileSync('src/world/view/HoleShow.ts', 'utf8').matchAll(/tr\('([^']+)'/g), ...readFileSync('src/world/view/HoleLook.ts', 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]), 'Wirf das Gold ins Loch!', 'Heb einen Goldbarren auf!', 'Eingespart! Bitte Abstand halten.']);
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
   });

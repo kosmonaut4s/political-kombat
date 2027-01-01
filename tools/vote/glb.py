@@ -22,3 +22,26 @@ def write(path, meshes, unit=12000):
     while len(data) % 4: data.append(0)
     j = json.dumps(dict(asset=dict(version='2.0'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=out, accessors=accessors, bufferViews=views, buffers=[dict(byteLength=len(data))]), separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(data)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(data), b'BIN\0') + bytes(data)); print('WROTE', path, path.stat().st_size)
+
+
+def load(path):
+    """Every part of a file: what its corners have, its triangles, the number of its material."""
+    b = path.read_bytes()
+    if path.suffix == '.glb': n = struct.unpack_from('<I', b, 12)[0]; g, data = json.loads(b[20:20 + n]), b[28 + n:]
+    else: g = json.loads(b); data = (path.parent / g['buffers'][0]['uri']).read_bytes()
+    def read(i):
+        a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]; w = dict(SCALAR=1, VEC2=2, VEC3=3)[a['type']]; kind = {5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']]
+        return np.frombuffer(data, kind, a['count'] * w, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, w)
+    for node in g['nodes']:
+        if 'mesh' not in node: continue
+        assert 'rotation' not in node and 'scale' not in node and 'matrix' not in node, node
+        for p in g['meshes'][node['mesh']]['primitives']: at = p['attributes']; yield node['name'], p.get('material', 0), read(at['POSITION']).astype(float) + np.array(node.get('translation', (0, 0, 0))), read(at['NORMAL']).astype(float), read(at['TEXCOORD_0']).astype(float), read(p['indices']).reshape(-1, 3).astype(int)
+
+
+def paint(to, name, diff, nor, arm, dots=1024):
+    """Two pictures: colour and metal, and (-n) normal, rough and hollow; both also at half the size (-low)."""
+    from PIL import Image
+    # never quite see-through: some browsers forget the colour where the alpha is 0
+    part = lambda a: (64 + a.astype(float) * 191 / 255).round().astype(np.uint8); colour = np.dstack([diff, part(255 - arm[:, :, 2])]); rest = np.dstack([nor[:, :, 0], nor[:, :, 1], arm[:, :, 1], part(arm[:, :, 0])])
+    for file, a, q in ((name, colour, 74), (f'{name}-n', rest, 78)):
+        for end, size in (('', dots), ('-low', dots // 2)): p = to / f'{file}{end}.webp'; Image.fromarray(a, 'RGBA').resize((size, size), Image.LANCZOS).save(p, quality=q, alpha_quality=40, method=6, exact=True); print(p.name, p.stat().st_size)

@@ -335,6 +335,8 @@ export class WorldSession {
   async resume(at?: { x: number; z: number; heading: number }): Promise<void> {
     try { if (at) await this.jumpTo(at.x, at.z, at.heading); } finally { this.hold(false); }
   }
+  /** Whether somebody else has the picture. When that ends, a jump that was begun before is given up. */
+  get paused(): boolean { return this.still; }
   /** Seconds the world has been running. */
   get time() { return this.day; }
   /** Seconds by the clock of the server, or of this device for whoever is alone. */

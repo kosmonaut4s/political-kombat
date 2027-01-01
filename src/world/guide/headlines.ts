@@ -4,7 +4,7 @@ import type { Law } from './vote';
  * "Eilmeldung!": whatever the player does in the city is an affair of state. The walls of lamps (view/city/Media.ts) break off what they show and report it, with a live picture of the player.
  * All offices are made up, nobody is named, and nobody is quoted: the joke is how seriously everything is taken.
  */
-export type Deed = 'won' | 'lost' | 'pig' | 'files' | 'bear' | 'hole' | 'cut' | 'yes' | 'no' | 'half' | 'nobody' | 'job' | 'deal' | 'egg' | 'file' | 'repair' | 'wave' | 'laugh' | 'dance' | 'muscles' | 'bench' | 'drive' | 'fly' | 'eat';
+export type Deed = 'won' | 'lost' | 'pig' | 'files' | 'bear' | 'hole' | 'cut' | 'yes' | 'no' | 'half' | 'nobody' | 'job' | 'deal' | 'office' | 'egg' | 'file' | 'repair' | 'wave' | 'laugh' | 'dance' | 'muscles' | 'bench' | 'drive' | 'fly' | 'eat';
 /** What is on the walls: up to three lines, a sentence that runs through below, and where it was. */
 export interface Flash { deed: Deed; head: string; more: string; place: string }
 
@@ -33,6 +33,7 @@ export const STORIES: Readonly<Record<Deed, readonly (readonly [head: string, mo
     ['AUFTRAG FERTIG|VERFAHREN|BLEIBT OFFEN', 'Die Sache ist erledigt, der Vorgang leider noch nicht.'],
   ],
   deal: [['EINIGUNG!|ALLE GLEICH|UNZUFRIEDEN', 'Drei Seiten nennen das Ergebnis schmerzhaft. Damit gilt es als ausgewogen.']],
+  office: [['BEFÖRDERT!|URKUNDE WÄCHST|AUFGABE NICHT', 'Die Urkunde passt nicht mehr durch die Tür. Eine größere Tür ist beantragt.']],
   egg: [['GEHEIMNIS|GELÜFTET|FENSTER KLEMMT', 'Die Behörde für Geheimes bestreitet, dass es sie gibt. Sie ist heute bis 15 Uhr erreichbar.']],
   file: [['AKTE GEFUNDEN|ALLES|GESCHWÄRZT', 'Auf Seite drei ist ein Komma lesbar. Die Aufklärung schreitet voran.']],
   repair: [['LICHT GEHT AN|ZUSTÄNDIGKEIT|WEITER DUNKEL', 'Jemand hat repariert, ohne vorher eine Studie zu bestellen.']],
@@ -46,7 +47,7 @@ export const STORIES: Readonly<Record<Deed, readonly (readonly [head: string, mo
   eat: [['IMBISS OHNE|KRISENSTAB|SENF OFFEN', 'Die Soßenfrage wird in den Vermittlungsausschuss verwiesen.']],
 };
 /** These are reported at once. All others are trifles: one of them has to wait until nothing else has happened for a while, and the same one even longer. */
-const LARGE: ReadonlySet<Deed> = new Set<Deed>(['won', 'lost', 'pig', 'files', 'bear', 'hole', 'yes', 'no', 'half', 'nobody', 'job', 'deal', 'egg', 'file']);
+const LARGE: ReadonlySet<Deed> = new Set<Deed>(['won', 'lost', 'pig', 'files', 'bear', 'hole', 'yes', 'no', 'half', 'nobody', 'job', 'deal', 'office', 'egg', 'file']);
 /** Seconds on air. Then how long the walls show their own programme at least: before something large, before a trifle, and before the same trifle again. */
 export const AIR = 16;
 export const REST = { large: 12, small: 100, same: 600 } as const;

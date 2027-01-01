@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { asBool, asObject, readJson, writeJson } from '@/services/storage';
 import { ARENAS } from '@/world/city/arenas';
 import { RIVALS } from '@/world/fight/rivalList';
+import { OFFICE_IDS } from '@/world/guide/office';
 
 /** Which scenes of Berlin somebody has seen already: each of them is shown once. */
 export interface Seen {
@@ -13,8 +14,8 @@ export interface Seen {
   /** films of the arenas: `arena-`, `champion-` and `owner-`, each with the id of one */
   films: readonly string[];
 }
-/** `fest` and its like: no film, but what the piggy bank is about was said once; `vote`: the film about the three doors; `deal`: the one about the coalition talks; `news`: the one about the walls that report everything */
-const FILMS = [...ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]), 'fest', 'fest-files', 'fest-bear', 'fest-vote', 'fest-hole', 'vote', 'hole', 'deal', 'news'];
+/** `fest` and its like: no film, but what the piggy bank is about was said once; `vote`: the film about the three doors; `deal`: the one about the coalition talks; `news`: the one about the walls that report everything; `amt-`: the appointment to the step of that number */
+const FILMS = [...ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]), 'fest', 'fest-files', 'fest-bear', 'fest-vote', 'fest-hole', 'vote', 'hole', 'deal', 'news', ...OFFICE_IDS];
 const KEY = 'political-kombat/scenes/1';
 /** Only opponents there are, each of them once. */
 const rivals = (v: unknown): string[] => (Array.isArray(v) ? RIVALS.map((r) => r.id).filter((id) => v.includes(id)) : []);

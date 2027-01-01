@@ -18,12 +18,15 @@ export const NEWS: readonly News[] = [
       'Wer zu nah an den Rand kommt, wird eingespart: Es wirft Dich hoch und weit hinaus, und Du landest weich daneben. Verletzt wird niemand. Ein kurzer Film erzählt beim ersten Mal, warum jeder Haushalt ein Loch hat.',
       'Koalitionsverhandlung: Vor dem Kanzleramt stehen drei Tische unter schwebenden Kronleuchtern. Frau Mehr will von allem mehr, Herr Weniger will von allem weniger, Dr. Später will das später klären. Nimm den Vertrag und lass unterschreiben. Jede Unterschrift freut den einen und ärgert den nächsten.',
       'So viele Kerzenarme brennen, so zufrieden ist jemand. Der Vertrag steht, wenn bei allen dreien gleich viele brennen, nämlich wenige. Drei Kapitel, zweieinhalb Minuten, und beim ersten Mal ein kurzer Film.',
+      'Die Ernennung: Steigst Du in Berlin eine Stufe auf, wartet vor Schloss Bellevue eine Urkunde auf Dich. Riesige Messingleuchter entzünden sich Paar für Paar, die Urkunde schwebt vom Himmel, und der Amtsschimmel drückt den Stempel auf. Je höher das Amt, desto größer die Urkunde und desto kleiner die Aufgabe, die darauf steht.',
+      'Elf Ämter, elf kurze Filme, vom Praktikum bis zur Berliner Legende. Mit U geht es von überall zur Ernennung und danach genau dorthin zurück, wo Du warst.',
     ],
     places: [
       { id: 'hammelsprung', x: -353, z: 33, heading: 1.57, title: 'Der große Hammelsprung', text: 'Als Admin sofort: Welt, Hammelsprung jetzt starten. Die Türen stehen mit dem Reichstag dahinter. Stell Dich in den goldenen Ring am Widder, dann hast Du eine Meinung. Lauf damit durch eine Tür und hol Dir die nächste.' },
       { id: 'eilmeldung', x: -454.1, z: 1087.1, heading: -2.78, title: 'Eilmeldung!', text: 'Als Admin sofort: Welt, Eilmeldung, dann „Jetzt senden“ oder „Mit Film“. Du stehst vor einer großen LED-Wand. Ohne Admin: winken oder tanzen, kurz warten, hinschauen. Alle Ämter und Meldungen sind erfunden.' },
       { id: 'haushaltsloch', x: -62, z: 1014, heading: 3.14, title: 'Das Haushaltsloch', text: 'Als Admin sofort: Welt, Haushaltsloch jetzt öffnen. Erst kommen die Risse, dann das Loch. Das Gold liegt ringsum unter kleinen Lichtsäulen. Alle Beträge und Ämter sind erfunden.' },
       { id: 'koalition', x: -561, z: -139.5, heading: -1.57, title: 'Koalitionsverhandlung', text: 'Geh in die Lichtsäule vor den drei Tischen und drück E. Der Auftrag ist von Anfang an offen. Achte auf die Pfeile am Boden: Sie zeigen, wen die nächste Unterschrift ärgert. Alle drei Figuren sind erfunden.' },
+      { id: 'ernennung', x: -1706, z: 152.4, heading: -1.92, title: 'Die Ernennung', text: 'Auf der Wiese vor dem Schloss steht Deine Urkunde. Tritt davor und drück E. Je weiter Du in der Stadt bist, desto größer ist sie und desto mehr Kerzen brennen. Alle Ämter und Aufgaben sind erfunden.' },
     ],
   },
   {
