@@ -10,6 +10,7 @@
 * Ein Test verlangt ab jetzt für jeden neuen Text alle vier Sprachen, dieselben Platzhalter und auf Schildern nur Zeichen, die es dort gibt
 * **Texte durchgesehen:** Alle rund 4000 Texte noch einmal gelesen. Englisch klingt natürlicher und nennt jede Sache überall gleich, Deutsch schreibt „Du“, „Dir“ und „Dein“ überall groß, Litauisch und Russisch sind lockerer, genauer und auf Knöpfen kürzer. Feste Wörter stehen in `src/i18n.woerter.md`
 * **Vergessene Texte übersetzt:** Schalter, Zettel, Hauptschalter und Zurufe in der Geschichte vom Licht, der Stempel „ERLEDIGT“, das Zentralarchiv und einige Fehlermeldungen kamen bisher in jeder Sprache deutsch. Ein Test passt darauf auf
+* **Behoben:** Auf dem Handy hochkant liefen lange Überschriften aus dem Bild, auch auf Deutsch („Das verschwundene Rednerpult“). Überschriften der Seiten, Spielarten, Kapitel und Arenen richten sich jetzt nach ihrem längsten Wort, Untertitel brechen um
 * Kein Muttersprachler hat die Texte geprüft
 
 ## 0.19.0 – 1. Januar 2027

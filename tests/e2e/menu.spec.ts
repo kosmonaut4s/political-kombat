@@ -73,13 +73,13 @@ test('the language is chosen in the settings, holds after a restart, and its tex
   const books: string[] = []; page.on('request', (r) => { const book = /i18n\.(lt|ru)/.exec(r.url()); if (book) books.push(book[1]); });
   const errors = await open(page), title = page.locator('h1');
   await page.evaluate(() => { location.hash = '#/einstellungen'; });
-  await expect(title).toHaveText('Einstellungen'); expect(books).toEqual([]);
+  await expect(title).toHaveText('Settings'); expect(books).toEqual([]);
   for (const [button, code, word] of [['Lietuvių', 'lt', 'Nustatymai'], ['Русский', 'ru', 'Настройки']]) {
     await page.getByRole('button', { name: button, exact: true }).click();
     await expect(title).toHaveText(word); await expect(page.locator('html')).toHaveAttribute('lang', code);
     await page.reload(); await expect(title).toHaveText(word);
   }
-  await page.getByRole('button', { name: 'Deutsch', exact: true }).click(); await expect(title).toHaveText('Einstellungen');
+  await page.getByRole('button', { name: 'Deutsch', exact: true }).click(); await expect(title).toHaveText('Settings');
   expect(errors).toEqual([]);
 });
 

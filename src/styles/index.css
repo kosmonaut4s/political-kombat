@@ -197,11 +197,11 @@ button, input, select { font: inherit; color: inherit; }
 .agenda-row { position: relative; display: grid; grid-template-columns: 3.5rem 1fr auto; align-items: center; gap: 0.9rem; padding: 0.42rem 1rem 0.42rem 0; text-align: left; border-top: 1px solid rgb(235 228 211 / 0.16); }
 .agenda-row > .label { white-space: nowrap; }
 .agenda-row:last-child { border-bottom: 1px solid rgb(235 228 211 / 0.16); }
-.agenda-row .name { font-size: clamp(1.45rem, 4.1vh, 2.5rem); transition: transform 0.16s ease-out, color 0.16s; }
+.agenda-row .name { font-size: min(clamp(1.45rem, 4.1vh, 2.5rem), var(--room)); transition: transform 0.16s ease-out, color 0.16s; }
 @media (max-height: 480px) and (max-width: 760px) and (min-aspect-ratio: 11/10) {
   .agenda { column-gap: 1.2rem; }
   .agenda-row { grid-template-columns: 2.9rem 1fr auto; gap: 0.6rem; padding-block: 0.26rem; }
-  .agenda-row .name { font-size: 1.28rem; white-space: nowrap; }
+  .agenda-row .name { font-size: min(1.28rem, var(--line)); white-space: nowrap; }
 }
 .agenda-row:is(:focus-visible, [data-pad] :focus) .name { transform: translateX(10px); color: #fff; }
 .agenda-row:is(:focus-visible, [data-pad] :focus) { outline: none; }
@@ -404,7 +404,7 @@ button, input, select { font: inherit; color: inherit; }
 .arena-cards { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(6.2rem, 11.5vw, 11rem); gap: 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 3px; }
 .arena-card { position: relative; container-type: inline-size; aspect-ratio: 16 / 10; overflow: hidden; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); background: #14161b; }
 .arena-card img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.7) saturate(0.75); transition: filter 0.15s; }
-.arena-card .title { position: absolute; inset: auto 0 0 0; padding: 0.8em 0.3em 0.35em; font-size: min(clamp(min(0.68rem, 0.6rem / var(--title-em, 1)), 1.1vw, 1.05rem), var(--room)); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 65%); }
+.arena-card .title { position: absolute; inset: auto 0 0 0; padding: 0.8em max(0.3em, 6px) 0.35em; font-size: min(clamp(min(0.68rem, 0.6rem / var(--title-em, 1)), 1.1vw, 1.05rem), var(--room)); text-align: center; background: linear-gradient(180deg, transparent, rgb(5 6 9 / 0.92) 65%); }
 .arena-card[aria-pressed='true'] img { filter: none; }
 @media (hover: hover) { .arena-card:hover img { filter: none; } }
 .arena-card[aria-pressed='true']::after, .arena-card:is(:focus-visible, [data-pad] :focus)::after { content: ''; position: absolute; inset: 0; border: 3px solid #fff; }
