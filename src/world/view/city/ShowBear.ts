@@ -1,6 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, MathUtils, Mesh, ShaderMaterial, Sphere } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
+import { life } from './LifeField';
 import { HEAD, NECK, sculpt, SKIN, spend } from './ShowSculpt';
 import { type Shared, uStill } from './shared';
 
@@ -45,7 +46,7 @@ void main() {
   vec4 w = modelMatrix * vec4( p, 1.0 ); vTo = w.xyz - cameraPosition; vN = mat3( modelMatrix ) * n; vClear = clearAt( length( vTo ) );
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-const FUR_F = /* glsl */`uniform float uTime, uCalm; uniform vec4 uHead; varying vec3 vRest, vN, vTo; varying float vHigh, vClear; flat varying float vSkin; ${DICE_GLSL}
+const FUR_F = /* glsl */`uniform float uTime, uCalm, uAwake; uniform vec4 uHead; varying vec3 vRest, vN, vTo; varying float vHigh, vClear; flat varying float vSkin; ${DICE_GLSL}
 float soft( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( mix( dice3( i ), dice3( i + vec3( 1, 0, 0 ) ), f.x ), mix( dice3( i + vec3( 0, 1, 0 ) ), dice3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( dice3( i + vec3( 0, 0, 1 ) ), dice3( i + vec3( 1, 0, 1 ) ), f.x ), mix( dice3( i + vec3( 0, 1, 1 ) ), dice3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
 float line( float v, float thick ) { float w = fwidth( v ) + 1e-4; return mix( 1.0 - smoothstep( thick - w, thick + w, abs( fract( v ) - 0.5 ) * 2.0 ), thick, smoothstep( 0.3, 0.8, w ) ); }
@@ -76,17 +77,17 @@ void main() {
   else if ( vSkin > 0.5 ) { c = mix( PINK, vec3( 1.0, 0.5, 0.8 ), key ) * ( 0.75 + 1.1 * rim + 0.9 * key ); body = 0.85; }
   // its feet stand in the light of the ring
   c += CYAN * exp( - vHigh * 9.0 ) * 0.5;
-  float on = vClear * ( 1.0 - uCalm ) * ( 0.94 + 0.06 * sin( uTime * 2.3 ) );
+  float on = vClear * ( 1.0 - uCalm ) * ( 0.94 + 0.06 * sin( uTime * 2.3 ) ) * mix( 0.05 + 0.03 * sin( uTime * 0.9 ), 1.0, uAwake );
   gl_FragColor = vec4( c * on, body * on );
 }`;
 
 /** Sparks that come off it: they start on its skin, rise and go out. */
-const MOTE_V = /* glsl */`attribute vec3 aAt, aOut; attribute float aSeed; uniform float uCalm; varying vec2 vUv; varying vec3 vC; ${POSE}
+const MOTE_V = /* glsl */`attribute vec3 aAt, aOut; attribute float aSeed; uniform float uCalm, uAwake; varying vec2 vUv; varying vec3 vC; ${POSE}
 void main() {
   float life = fract( uTime * ( 0.09 + 0.08 * dice( aSeed ) ) + dice( aSeed + 3.0 ) ); vec3 p = aAt, n = aOut; pose( p, n, 0.0 );
   p += n * life * 0.13 + vec3( sin( uTime * 0.7 + aSeed ) * 0.05, 0.3 * life, cos( uTime * 0.6 + aSeed * 1.3 ) * 0.05 ) * life;
   vec4 v = viewMatrix * modelMatrix * vec4( p, 1.0 ); float d = - v.z, size = max( 0.3 * ( 1.0 - 0.6 * life ), d * 0.0017 );
-  vUv = position.xy; vC = mix( vec3( 0.1, 0.8, 1.0 ), vec3( 1.0, 0.1, 0.55 ), step( 0.7, dice( aSeed + 9.0 ) ) ) * smoothstep( 0.0, 0.06, life ) * ( 1.0 - life ) * 1.5 * clearAt( d ) * ( 1.0 - uCalm );
+  vUv = position.xy; vC = mix( vec3( 0.1, 0.8, 1.0 ), vec3( 1.0, 0.1, 0.55 ), step( 0.7, dice( aSeed + 9.0 ) ) ) * smoothstep( 0.0, 0.06, life ) * ( 1.0 - life ) * 1.5 * clearAt( d ) * ( 1.0 - uCalm ) * uAwake;
   v.xy += position.xy * size; gl_Position = projectionMatrix * v;
 }`;
 
@@ -98,7 +99,7 @@ export class ShowBear {
   readonly body: Mesh; readonly sparks: Mesh;
   /** The nearest skin only, without a colour: otherwise its arms would shine through its back. */
   readonly depth: Mesh;
-  private readonly head = { value: new Float32Array(4) }; private readonly arms = { value: new Float32Array(4) }; private readonly sway = { value: 0 };
+  private readonly head = { value: new Float32Array(4) }; private readonly arms = { value: new Float32Array(4) }; private readonly sway = { value: 0 }; /** 0 while it sleeps, because nobody has answered its request yet */ readonly awake = { value: 1 };
   private readonly motes = new InstancedBufferGeometry();
   /** It is modelled during the first pictures, and anew when another level needs a finer or coarser one. */
   private work: Generator<void, BufferGeometry> | null = null;
@@ -106,7 +107,7 @@ export class ShowBear {
   private cell = 0; private fine = false;
 
   constructor(d: Disposer, { uniforms: { uTime, uCalm } }: Shared) {
-    const g = d.add(new BufferGeometry()), uniforms = { uTime, uCalm, uStill, uHead: this.head, uArms: this.arms, uSway: this.sway };
+    const g = d.add(new BufferGeometry()), uniforms = { uTime, uCalm, uStill, uHead: this.head, uArms: this.arms, uSway: this.sway, uAwake: this.awake };
     this.depth = new Mesh(g, d.add(new ShaderMaterial({ uniforms, vertexShader: FUR_V, fragmentShader: 'void main() { gl_FragColor = vec4( 0.0 ); }', colorWrite: false })));
     // what is behind it is a little darker, so that it stands out from lit windows
     this.body = new Mesh(g, d.add(new ShaderMaterial({ uniforms, vertexShader: FUR_V, fragmentShader: FUR_F, transparent: true, premultipliedAlpha: true, depthWrite: false })));
@@ -138,8 +139,8 @@ export class ShowBear {
     const step = this.work && spend(this.work);
     if (step?.done) { this.work = null; this.skin?.dispose(); this.skin = this.depth.geometry = this.body.geometry = step.value; if (!this.motes.boundingSphere) this.dust(step.value); this.show(); }
     if (!this.skin) return;
-    const { head, arms, depth, body, sparks } = this, t = time % 24, wave = during(t, 1, 10, 1.4), growl = during(t, 14, 18.6, 0.8) * (1 - uStill.value);
-    head.value[0] = Math.sin(time * 0.31) * 0.5 * (1 - 0.8 * growl); head.value[1] = 0.1 + Math.sin(time * 0.53) * 0.06 - 0.36 * growl;
+    const { head, arms, depth, body, sparks } = this, t = time % 24, wave = during(t, 1, 10, 1.4) * life.at(BEAR.x, BEAR.z, 'klang', true), on = this.awake.value = life.at(BEAR.x, BEAR.z, 'klang', true), growl = during(t, 14, 18.6, 0.8) * (1 - uStill.value) * on;
+    head.value[0] = Math.sin(time * 0.31) * 0.5 * (1 - 0.8 * growl); head.value[1] = 0.1 + Math.sin(time * 0.53) * 0.06 - 0.36 * growl + 0.42 * (1 - on);
     head.value[2] = 0.06 + 0.05 * Math.sin(time * 1.1) + growl * (0.5 + 0.035 * Math.sin(time * 11)); head.value[3] = 0.012 * Math.sin(time * 1.15) + 0.012 * growl;
     arms.value[0] = wave * 0.4 * Math.sin(time * 2.7) + (1 - wave) * 0.06 * Math.sin(time * 0.8); arms.value[1] = 0.1 * Math.sin(time * 0.6) - 0.3 * growl; arms.value[2] = 0.14 * Math.sin(time * 0.75) + 0.3 * growl;
     this.sway.value = 0.055 * Math.sin(time * 0.62);

@@ -5,7 +5,7 @@ import { CityView } from '@/world/view/city/CityView';
 /** Only what `warm` needs of the city, with a device that has every shader ready at once and notes what it was asked for. */
 function city() {
   const prepare = vi.fn(async () => {}), world = new Group(), proto = CityView.prototype as unknown as { warm(lens: PerspectiveCamera, rush?: boolean): Promise<void>; dim: unknown };
-  const fake = { gr: { gl: { getRenderTarget: () => null, setRenderTarget: () => {} }, prepare }, world, scene: { children: [world], fog: null }, moon: { castShadow: true }, shade: new MeshDepthMaterial(), known: new WeakMap(), busy: new Map(), keep: (CityView.prototype as unknown as { keep: unknown }).keep, free: (CityView.prototype as unknown as { free: unknown }).free, seen: new WeakMap(), held: new Map(), warming: 0, dim: proto.dim };
+  const fake = { shared: { q: { id: 'HIGH' } }, gr: { gl: { getRenderTarget: () => null, setRenderTarget: () => {} }, prepare }, world, scene: { children: [world], fog: null }, moon: { castShadow: true }, shade: new MeshDepthMaterial(), known: new WeakMap(), busy: new Map(), keep: (CityView.prototype as unknown as { keep: unknown }).keep, free: (CityView.prototype as unknown as { free: unknown }).free, seen: new WeakMap(), held: new Map(), warming: 0, dim: proto.dim };
   return { world, prepare, fake, warm: (rush = true) => proto.warm.call(fake as never, null as never, rush) };
 }
 
@@ -27,6 +27,10 @@ describe('the shaders of the city', () => {
   it('are waited for by the look that was there at first, when something gets another one meanwhile, as after a change of the graphics level: otherwise all that comes later would stay hidden', async () => {
     const { world, warm, fake } = city(), all = [0, 1, 2].map(() => new Mesh(new BoxGeometry(), new MeshStandardMaterial())); world.add(...all);
     const wait = warm(false); all[1].material = new MeshStandardMaterial(); await wait; expect(all.map((m) => m.layers.mask)).toEqual([1, 1, 1]); expect(fake.held.size).toBe(0); expect(fake.busy.size).toBe(0);
+  });
+  it('are made anew for the lowest level, which has fewer lights, and are still there on the way back', async () => {
+    const { world, prepare, warm, fake } = city(), again = () => { world.clear(); world.add(new Mesh(new BoxGeometry(), look)); return warm(); }, look = new MeshStandardMaterial(); await again();
+    fake.shared.q.id = 'LOW'; await again(); expect(prepare).toHaveBeenCalledTimes(2); fake.shared.q.id = 'HIGH'; await again(); expect(prepare).toHaveBeenCalledTimes(2);
   });
   it('are made for the shadow as well, and the mesh keeps its own look', async () => {
     const { world, prepare, warm } = city(), look = new MeshStandardMaterial(), a = new Mesh(new BoxGeometry(), look); a.castShadow = true; world.add(a); await warm();

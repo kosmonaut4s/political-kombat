@@ -21,6 +21,11 @@ export const DISTRICTS = {
     kasten: ['strom', 2318, -228], laterne: ['strom', 2396, -238], laden: ['haus', 2286, -262], fassade: ['haus', 2434, -214], beet: ['natur', 2378, -166], baum: ['natur', 2402, -284],
     buehne: ['leute', 2338, -252], cafe: ['leute', 2388, -206], schild: ['bahn', 2362, -224], ampel: ['bahn', 2340, -306], brunnen: ['platz', 2371, -244.2], muell: ['platz', 2362, -160], uhrwerk: ['klang', 2348, -183], lautsprecher: ['klang', 2412, -258],
   } },
+  // a deed is known by the name of its place alone: none is used in two districts
+  potsdamer: { x: -190, z: 1000, r: 255, spots: {
+    sparlaterne: ['strom', -162.5, 857.9], aggregat: ['strom', -214.6, 898.6], ausverkauf: ['haus', 26, 1010], zeltdach: ['haus', -392, 998], rasen: ['natur', -95, 1005], schraege: ['natur', -211, 1218],
+    imbiss: ['leute', -190.3, 1000.9], wahlsaeule: ['leute', -55.1, 1114], ampelturm: ['bahn', -142.5, 1027], rolltreppe: ['bahn', -195.5, 1016.5], geldbrunnen: ['platz', -43, 1087], sparpaket: ['platz', -32, 1020.5], brummbaer: ['klang', -190, 1082], durchsage: ['klang', -188.5, 1027],
+  } },
 };
 const TOP = 5;
 

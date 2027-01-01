@@ -4,6 +4,7 @@ import { adminToken } from '@/app/admin';
 import { ask, type Reply } from '@/services/economy';
 import { DISTRICTS, type Levels, type Light, type Lit, lightKey, lightPrize, ownLife, parseLife, SENT, stageOf, type Told } from '@/world/city/life';
 import type { Moment } from '@/world/view/LightRun';
+import type { Wave } from '@/world/view/LightWalk';
 import { claim, type Moved, send } from './economy';
 import { useGuide } from './guide';
 import { useProfile } from './profile';
@@ -13,12 +14,13 @@ interface Life {
   /** how far a district is shown to the admin instead, only in this browser */ shown: Levels | null;
   /** the places that are repaired in what is shown */ lit: Lit;
   /** what has just been brought back, as long as the chain lasts */ moment: Moment | null;
+  /** the light that comes while somebody walks by */ wave: Wave;
   hear(now: readonly Told[]): void;
   load(): Promise<void>;
 }
 /** What all players have done for the districts of Berlin. How far somebody sees them is their own, see `light` in store/guide.ts. */
 export const useLife = create<Life>()((set) => ({
-  all: [], shown: null, lit: {}, moment: null,
+  all: [], shown: null, lit: {}, moment: null, wave: { level: 0, share: 0 },
   // what is said to everybody lacks what one player has done
   hear: (now) => {
     if (!now.length) return; set(({ all }) => ({ all: now.map((d) => ({ ...all.find((e) => e.id === d.id), ...d })) }));

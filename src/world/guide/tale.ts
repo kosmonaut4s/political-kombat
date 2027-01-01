@@ -44,7 +44,8 @@ export const LAST = CHAPTERS.length;
 /** What is said at the end. */
 export const END: readonly Line[] = [
   L('Da ist es wieder. Zweihundert Jahre, und es ist jedes Mal schön.'), F('Ich schicke Euch eine Karte. Vom Meer. Da gibt es keine Steckdosen.'),
-  L('Am Alexanderplatz ist es noch dunkel. Das ist kein Schalter, das schafft niemand allein. Dort helfen alle zusammen.'), L('Wenn Du willst, komme ich mit Dir mit. Ich habe ja jetzt Zeit.'),
+  L('Am Potsdamer Platz bleibt es dunkel. Das ist kein Schalter, das ist ein Streit: Rot, Gelb und Grün sitzen in der Ampel und reden über den Haushalt. Geh hin, auf Dich hören sie vielleicht.'),
+  L('Danach der Alexanderplatz. Du brauchst dort keinen Antrag. Lauf los, das Licht kommt hinterher.'), L('Wenn Du willst, komme ich mit Dir mit. Ich habe ja jetzt Zeit.'),
 ];
 /** What the lantern says to somebody who asks for nothing special. */
 export const SMALL_TALK: readonly string[] = [
