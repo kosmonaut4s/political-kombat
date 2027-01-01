@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
+import { useGuide } from '@/store/guide';
 import { useMapView } from '@/store/mapView';
 import { useReach, useSigns } from '@/store/reach';
 import { useScenes } from '@/store/scenes';
@@ -9,6 +10,7 @@ import type { Job } from '@/world/guide/jobs';
 import type { Others } from '@/world/online/Others';
 import type { Atlas } from '@/world/plan/Atlas';
 import { MiniMap as Drawing } from '@/world/plan/MiniMap';
+import { litOf } from '@/world/plan/walked';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { roomAt } from '@/world/under/area';
 import { inClub, PARTY } from '@/world/under/club';
@@ -38,6 +40,8 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); drawn.current = null; };
   }, [atlas, world, rivals, others, onWhere]);
   useEffect(() => { drawn.current?.dress(signs); }, [atlas, world, rivals, others, onWhere, signs]);
+  const walked = useGuide((s) => s.walked), dark = useMapView((s) => s.off.includes('life'));
+  useEffect(() => { if (drawn.current) drawn.current.lit = dark ? [] : litOf(walked); }, [atlas, world, rivals, others, onWhere, walked, dark]);
   return (
     <div className="mini">
       {/* a second finger never makes a click while the first one walks */}

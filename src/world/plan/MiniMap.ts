@@ -8,6 +8,7 @@ import { CAR, type Train } from '../under/trains';
 import { LINES } from '../under/net';
 import { type Route, trace } from './route';
 import { atRim, type Rim } from './sight';
+import type { Lit } from './walked';
 
 /** How far somebody gets before the next picture is painted, in metres. */
 const LEASH = 50;
@@ -39,6 +40,8 @@ export class MiniMap {
   private last = -Infinity;
   /** somebody is below the city: the lines are shown instead of its streets */
   deep = false;
+  /** where somebody has brought the light by walking there */
+  lit: readonly Lit[] = [];
   /** the trains around the player, while they are down there */
   trains: (() => readonly Train[]) | null = null;
 
@@ -80,6 +83,7 @@ export class MiniMap {
     c.save(); frame(0); c.fillStyle = OUTSIDE; c.fill(); c.clip(); c.save(); c.rotate(turn);
     const { tile } = this;
     if (this.deep) this.lines(x, z, zoom, half); else if (tile) c.drawImage(tile.canvas, (tile.x - x) * zoom - tile.w / 2, (tile.z - z) * zoom - tile.h / 2, tile.w, tile.h);
+    if (!this.deep) for (const l of this.lit) c.drawImage(l.canvas, (l.x - x) * zoom, (l.z - z) * zoom, l.w * zoom, l.h * zoom);
     if (way?.route && !this.deep) { c.scale(zoom, zoom); c.translate(-x, -z); trace(c, way.route, 0.8 / zoom, way.at); }
     // a net with a mesh of fifty metres lies on the city and turns with it
     c.beginPath(); for (let i = -Math.ceil(this.sees / NET); i <= Math.ceil(this.sees / NET); i++) { const u = (i * NET - (x % NET)) * zoom, v = (i * NET - (z % NET)) * zoom, l = this.sees * zoom + NET; c.moveTo(u, -l); c.lineTo(u, l); c.moveTo(-l, v); c.lineTo(l, v); }
