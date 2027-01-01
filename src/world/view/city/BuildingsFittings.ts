@@ -76,6 +76,7 @@ const FRAG = /* glsl */`
   else base = mix( base, vPaint * ( lin.g * 3.2 + 0.03 ), s.a );
   // years of nobody being in charge
   base = mix( vec3( dot( base, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 0.75, 0.7, 0.6 ), base, 0.35 + 0.65 * vHome.y );
+  base *= mix( wlFoot( y, 0.5 ), 1.0, clamp( pkN.y, 0.0, 1.0 ) );
   // the lamps of the street stand before the wall: near the pavement the light comes from above, higher up from below; on a roof there is none
   vec3 street = glowAt( vAt.xz + vO.xz * 1.2 ) * ( 1.0 - uRoof ); street = mix( vec3( dot( street, vec3( 0.3, 0.4, 0.3 ) ) ), street, 0.6 ) / ( 1.0 + 0.5 * max( street.r, max( street.g, street.b ) ) ) / ( 1.0 + y * y * 0.035 );
   float facing = clamp( 0.42 + 0.58 * dot( pkN, vO ) + 0.3 * dot( pkN, vT ) + 0.5 * pkN.y * clamp( ( 5.5 - y ) * 0.35, -1.0, 1.0 ), 0.12, 1.8 ), power = vHome.x;

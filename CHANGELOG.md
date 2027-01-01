@@ -12,6 +12,7 @@
 * **Anbauten sind richtige Häuser:** Rund 2.800 Hausteile, die in den amtlichen Daten „Überdachung“ heißen, standen als schwarze Glaskästen ohne Tür da. Sie haben jetzt Bauart, Farbe und Türen des Hauses, an dem sie hängen. Auch rund 430 hohe Häuser, die als Blechschuppen galten, gehören jetzt zu ihrem Viertel
 * **Gezeichnet wird, was man sieht:** Dünne Teile nur in der Nähe (90 m, NIEDRIG 36 m), Modelle und Horizont nur in Blickrichtung. Scheiben und Gitter haben weiche Kanten
 * **Eine Haustür je Haus:** Nebeneingänge stehen mindestens 14 m auseinander, Schuppen haben Rolltore, Terrassenmauern keine Tür
+* **Haus und Gehweg gehören zusammen:** Jede Haustür, Ladentür und jedes Rolltor steht auf einem Stein, der bis zum Pflaster reicht, auch wo der Gehweg tiefer liegt. Wo Wand und Boden sich treffen, liegt eine Schattenfuge mit Spritzrand
 * **Licht im Haus statt davor:** Lichtbilder über die ganze Front nur noch an einzelnen Häusern, sonst verstecktes Licht hinter Gesimsen und in Fugen. Lichtrahmen nur noch um einen Teil der Schaufenster
 * **Behoben:** An Häusern mit gerader Fensterzahl hing das Vordach ein Fenster neben der Tür
 * **Die Lichtlinie am Bordstein hat drei Aufgaben:** Sie zeigt den Weg (grün, mit Lichtern, die zum Ziel laufen; ohne Ziel zur nächsten Stelle, die noch dunkel ist, bis 320 m), sie pocht rot im Umkreis von 34 m um einen Gegner, den man noch nicht besiegt hat, und sie macht Läufer schneller: nach einer Sekunde auf der Linie bis zu 45 %. Nur zu Fuß, nur wo die Stadt Strom hat, nicht an Orten der Stille

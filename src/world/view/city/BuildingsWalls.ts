@@ -22,7 +22,9 @@ export const NIGHT_GLSL = /* glsl */`
 vec3 wlNightOn( vec3 to, float y ) {
   float south = dot( to.xz, vec2( -0.35, 0.94 ) ), east = max( 0.0, dot( to.xz, vec2( 0.97, -0.24 ) ) );
   return mix( vec3( 0.14, 0.13, 0.05 ), vec3( 0.07, 0.075, 0.065 ), min( y / 45.0, 1.0 ) ) + mix( vec3( 0.005, 0.023, 0.055 ), vec3( 0.057, 0.007, 0.061 ), 0.5 + 0.5 * south ) + vec3( 0.038, 0.0, -0.022 ) * east;
-}`;
+}
+/** How much light is left where a wall meets the pavement: a dark joint, and above it the edge of what the rain has splashed up, which is not straight. */
+float wlFoot( float y, float rough ) { return mix( 0.38, 1.0, smoothstep( -0.3, 0.55, y + 0.3 * ( rough - 0.5 ) ) ); }`;
 
 /** For the vertex shader: it runs once for each corner and not for each pixel, so what is decided here costs nothing on any level. */
 export const WL_VERT = /* glsl */`
@@ -211,10 +213,11 @@ vec3 wlWall( PkWall F, vec3 base ) {
   if ( gloss > 0.0 && loud ) { float graze = 1.0 - abs( dot( F.V, vOut ) ); base += gloss * vec3( 0.04, 0.05, 0.085 ) * graze * graze * graze; }
   return base;
 }
+${NIGHT_GLSL}
 /** Age, once the windows are in: hole is how much of the pixel is a window. Damp near the ground, what the rain washes down from the sills and the eaves, plaster that has come off. */
 vec3 wlAge( PkWall F, float hole, vec3 base ) {
   int look = F.look; float y = F.at.y, age = vRnd.z; vec2 in2 = F.in2, w = F.w; vec4 g = F.grain, far4 = F.coarse;
-  float damp = 1.0 - smoothstep( 0.1, 1.5 + far4.r, y ); base *= 1.0 - 0.5 * damp;
+  float damp = 1.0 - smoothstep( 0.1, 1.5 + far4.r, y ); base *= ( 1.0 - 0.5 * damp ) * wlFoot( y, g.b );
   // what the state has built and what is of glass or metal is kept clean, a house that was painted last year as well
   float soil = look <= ${LOOK.slab} || look == ${LOOK.plain} ? smoothstep( 0.15, 0.85, age ) * ( 1.0 - hole ) : 0.0;
   if ( soil > 0.0 ) {
@@ -231,7 +234,6 @@ vec3 wlAge( PkWall F, float hole, vec3 base ) {
   }
   return base;
 }
-${NIGHT_GLSL}
 vec3 wlNight( float y ) { return wlNightOn( vOut, y ); }
 /** A house door that is closed, d from its middle: leaves of wood with panels, and light in the fan above them. Where somebody stands close the model stands in front of it. */
 void wlLeaf( vec2 d, vec2 size, vec2 w, vec4 door, float power, inout vec3 base, inout vec3 glow, float hole ) {

@@ -196,7 +196,7 @@ const FRAG = /* glsl */`
     // ---------------------------------------------------------------- what is fixed to walls and stands on roofs
     int matter = int( vWall.x * 100.0 + 0.5 ); float u = at.x; bool side = abs( vOut.y ) < 0.5;
     if ( matter == ${MATTER.trim} || matter == ${MATTER.teeth} ) {
-      vec2 q = side ? at : vAt.zw; base = wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), q, dFdx( q ), dFdy( q ), wlTrim( base ) ); base *= wlLight( wlLean, y );
+      vec2 q = side ? at : vAt.zw; base = wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), q, dFdx( q ), dFdy( q ), wlTrim( base ) ); base *= wlLight( wlLean, y ) * ( side ? wlFoot( y, 0.5 ) : 1.0 );
       // teeth as wide as the gaps between them, which are dark
       if ( matter == ${MATTER.teeth} && side ) base *= 1.0 - 0.7 * joint( u, 0.34, 0.15, w.x );
       base *= ( 0.85 + 0.4 * texture2D( uGrain, vec2( u, y ) * 0.11 ).r ) * mix( vec3( 1.2, 1.12, 1.05 ), vec3( 0.62, 0.58, 0.86 ), smoothstep( 2.0, 24.0, y ) );
