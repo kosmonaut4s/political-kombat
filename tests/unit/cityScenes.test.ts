@@ -20,12 +20,14 @@ import { ARENAS } from '@/world/city/arenas';
 import { afterFight, arenaFilm, triumph, ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
 import { BURST_SPOT, BURSTS, LIGHT, LIGHT_SPOT, MEET, MEET_SPOT } from '@/world/cinema/tale';
 import { newsFilm } from '@/world/cinema/news';
+import { DEAL } from '@/world/cinema/deal';
 import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
 import { readCity } from '@/world/city/City';
 import { BOARDS, placesIn } from '@/world/city/places';
 import { Ground } from '@/world/core/Ground';
 import { RIVALS } from '@/world/fight/rivalList';
+import { COURT } from '@/world/guide/deal';
 import { PLACES } from '@/world/guide/fests';
 import { spotOf } from '@/world/guide/vote';
 import { arenaSpot } from '@/world/fight/arenaSpot';
@@ -62,6 +64,8 @@ beforeAll(readMotion);
 
 /** on Platz der Republik; the other squares are in vote.test.ts and hole.test.ts */
 const VOTE_SPOT: Spot = { ...spotOf(PLACES[0]), y: 0.716, tilt: 0 };
+/** the court before the Chancellery */
+const DEAL_SPOT: Spot = { ...COURT, y: 0.854, tilt: 0 };
 /** before a wall at Alexanderplatz; all the others are in news.test.ts */
 const NEWS_SPOT: Spot = { x: 2369.99, y: 2.625, z: -180.34, yaw: 2.171, tilt: 0 };
 const IDS = RIVALS.map((r) => r.id), STEP = 1 / 20, HERO = 'pistorius';
@@ -76,7 +80,7 @@ const ALL: [name: string, kind: Kind, scene: CityScene, rival: string, spot?: Sp
   ...ARENAS.flatMap(({ id }) => (['champion', 'owner'] as const).map((k): (typeof ALL)[number] => [`${k} ${id}`, 'triumph', triumph(id, k), HERO, id])),
   ['arrival', 'arrival', ARRIVAL, HERO, ARRIVAL_SPOT], ['finale', 'finale', FINALE, HERO, FINALE_SPOT],
   ['tale meet', 'tale', MEET, HERO, MEET_SPOT], ['tale burst', 'tale', BURSTS, HERO, BURST_SPOT], ['tale light', 'tale', LIGHT, HERO, LIGHT_SPOT],
-  ['vote', 'tale', VOTE, HERO, VOTE_SPOT], ['hole', 'tale', HOLE, HERO, VOTE_SPOT], ['news', 'tale', newsFilm({ up: 15.52, ahead: 27, high: 17.69 }), HERO, NEWS_SPOT],
+  ['vote', 'tale', VOTE, HERO, VOTE_SPOT], ['hole', 'tale', HOLE, HERO, VOTE_SPOT], ['deal', 'tale', DEAL, HERO, DEAL_SPOT], ['news', 'tale', newsFilm({ up: 15.52, ahead: 27, high: 17.69 }), HERO, NEWS_SPOT],
 ];
 const open = ({ plan, text }: CityScene, rival: string) => Cutscene.open({ quality: PROFILES.LOW, prepare: () => Promise.resolve() } as unknown as GameRenderer, { plan, text, arena: 'brandenburg', hero: { id: HERO }, rival: { id: rival } });
 /** Plays a scene to its end and calls for every picture. */

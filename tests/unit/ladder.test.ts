@@ -75,9 +75,9 @@ describe('where somebody has been', () => {
     discover({ x: roof.x, y: 1, z: roof.z }, 1); expect(useGuide.getState().seen).toHaveLength(1); discover({ x: roof.x, y: roof.y, z: roof.z }, 1); expect(useGuide.getState().seen).toContain(`dach-${roof.id}`);
   });
   it('opens jobs and arenas on the way, and the admin only looks', () => {
-    expect(jobsNow()).toEqual(['parcel', 'race', 'sign']); expect(lockNow('arena-gegenwind')).toBe(31);
+    expect(jobsNow()).toEqual(['parcel', 'race', 'sign', 'deal']); expect(lockNow('arena-gegenwind')).toBe(31);
     useScenes.setState({ beaten: RIVALS.map((r) => r.id) }); expect(reachNow().percent).toBe(30); expect(jobsNow()).toContain('rally');
-    useCheats.setState({ reach: 0 }); expect(jobsNow()).toHaveLength(3); useCheats.setState({ reach: 100 }); expect(lockNow('arena-gegenwind')).toBeUndefined(); expect(useGuide.getState().seen).toEqual([]);
+    useCheats.setState({ reach: 0 }); expect(jobsNow()).toHaveLength(4); useCheats.setState({ reach: 100 }); expect(lockNow('arena-gegenwind')).toBeUndefined(); expect(useGuide.getState().seen).toEqual([]);
   });
   it('is read from the save, an old one too, and checked', () => {
     expect(sanitizeGuide({ seen: ['potsdamer', 'x', 'potsdamer', 'memorial', 'dach-zwanglos', 7], shown: ['gate'], done: ['race', 'x'] })).toMatchObject({ seen: expect.arrayContaining(['potsdamer', 'dach-zwanglos', 'gate']) as string[], done: ['race'] });

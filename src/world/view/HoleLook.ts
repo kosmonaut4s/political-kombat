@@ -76,10 +76,10 @@ export function shaftLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze } }: Sh
         // everything is lit from below
         float side = dot( n, in2 ); vec3 hue = mix( GOLD, DEBT, smoothstep( 0.2, 0.85, low ) ), glow = uLit.x * hue * ( 0.08 + 0.9 * low * low ) * max( 0.0, 0.5 - 0.75 * n.y + 0.25 * side ) * ( 0.35 + 1.1 * smoothstep( 0.25, 0.75, noise( vec3( way * 7.0, h * 3.0 ) ) ) ); c += paint * glow * 2.6 + hue * uLit.y * ( 0.06 + 0.5 * paint ) * exp( - 2.0 * abs( fract( t * 1.3 ) - low ) );
         // two bands with the figures, and thin lines for every metre of debt
-        for ( int i = 0; i < 2; i++ ) { float top = i == 0 ? 1.0 : 3.9, tall = i == 0 ? 0.62 : 0.95, s = i == 0 ? 1.0 : -1.0, y = ( h - top ) / tall; if ( y > -0.08 && y < 1.08 ) { float word = textureLod( tWords, vec2( vAt.x / 6.28318 * ( i == 0 ? 3.0 : 2.0 ) + s * t * 0.014, 1.0 - clamp( y, 0.0, 1.0 ) ), 0.0 ).r, edge = smoothstep( 0.08, 0.0, min( abs( y + 0.03 ), abs( y - 1.03 ) ) ); c = c * 0.45 + ( i == 0 ? GOLD : DEBT ) * ( word * 1.15 + edge * 0.5 + 0.03 ) * min( 1.0, uLit.x + uLit.y ); } }
-        float line = abs( fract( h + 0.5 ) - 0.5 ); c += COLD * 0.5 * uLit.x * smoothstep( 0.022, 0.006, line ) * step( 5.2, h ) * ( 0.5 + 0.5 * step( 0.5, fract( vAt.x * 3.8 + t * 0.4 * ( mod( floor( h + 0.5 ), 2.0 ) * 2.0 - 1.0 ) ) ) );
+        for ( int i = 0; i < 2; i++ ) { float top = i == 0 ? 1.0 : 3.9, tall = i == 0 ? 0.62 : 0.95, s = i == 0 ? 1.0 : -1.0, y = ( h - top ) / tall; if ( y > -0.08 && y < 1.08 ) { float word = textureLod( tWords, vec2( vAt.x / 6.28318 * ( i == 0 ? 3.0 : 2.0 ) + s * t * 0.014, 1.0 - clamp( y, 0.0, 1.0 ) ), 0.0 ).r, edge = ( 1.0 - smoothstep( 0.0, 0.08, min( abs( y + 0.03 ), abs( y - 1.03 ) ) ) ); c = c * 0.45 + ( i == 0 ? GOLD : DEBT ) * ( word * 1.15 + edge * 0.5 + 0.03 ) * min( 1.0, uLit.x + uLit.y ); } }
+        float line = abs( fract( h + 0.5 ) - 0.5 ); c += COLD * 0.5 * uLit.x * ( 1.0 - smoothstep( 0.006, 0.022, line ) ) * step( 5.2, h ) * ( 0.5 + 0.5 * step( 0.5, fract( vAt.x * 3.8 + t * 0.4 * ( mod( floor( h + 0.5 ), 2.0 ) * 2.0 - 1.0 ) ) ) );
         // haze full of light the further down it goes
-        c = mix( c, hue * ( 0.3 * uLit.x + 0.3 * uLit.y ), 0.5 * pow( low, 5.0 ) ); gl_FragColor = vec4( c, 1.0 );
+        c = mix( c, hue * ( 0.3 * uLit.x + 0.3 * uLit.y ), 0.5 * pow( max( 0.0, low ), 5.0 ) ); gl_FragColor = vec4( c, 1.0 );
       }`,
   }));
 }
@@ -131,7 +131,7 @@ export function barLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, around
         float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ), line = ( r.y - 0.14 ) * 4.5, low = max( 0.0, uHole.y - vSpot.y ); vec4 city = cityIn( vSpot + modelMatrix[ 3 ].xyz, r, 2.4 ); vec3 seen = mix( mix( g * 0.6 + uHaze * 0.5, vec3( 0.07, 0.06, 0.15 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) ), city.rgb, city.a );
         vec3 c = vec3( 0.3, 0.14, 0.02 ) * dusk( n, g, 0.3, 0.9 ) * 2.0 + tint * ( seen * mix( 0.9, 1.15, rim ) + 0.8 * exp( - line * line * 2.0 ) * ( 0.3 + 0.7 * smoothstep( 0.2, 0.9, sin( atan( r.z, r.x ) * 5.0 ) ) ) + 0.5 * smoothstep( 0.72, 0.95, r.y ) + 0.05 * smoothstep( -0.2, 0.9, r.y ) ) + tint * vec3( 0.8, 0.85, 1.0 ) * 2.4 * pow( max( dot( r, vec3( -0.465, 0.788, 0.404 ) ), 0.0 ), 70.0 );
         // now and then a glint runs over it, so that nobody misses it
-        float run = fract( uNowT * 0.33 + vSpot.x * 0.13 ) * 5.0 - 1.0; c += tint * ( 0.05 + 1.7 * exp( - 90.0 * pow( vP.x + vP.y * 0.5 - run, 2.0 ) ) * ( 1.0 - uStill ) ) * vOwn; c += tint * GOLD * uLit.x * 0.3 * ( low > 0.0 ? 1.0 : 0.0 ) * ( 0.6 - 0.4 * n.y );
+        float run = fract( uNowT * 0.33 + vSpot.x * 0.13 ) * 5.0 - 1.0; c += tint * ( 0.05 + 1.7 * exp( - 90.0 * pow( abs( vP.x + vP.y * 0.5 - run ), 2.0 ) ) * ( 1.0 - uStill ) ) * vOwn; c += tint * GOLD * uLit.x * 0.3 * ( low > 0.0 ? 1.0 : 0.0 ) * ( 0.6 - 0.4 * n.y );
         gl_FragColor = vec4( c, 1.0 );
         #include <fog_fragment>
       }`,
@@ -190,7 +190,7 @@ export function notes(d: Disposer, h: Hole, many: number, out: boolean): { mesh:
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uLit; uniform sampler2D tArt; varying vec3 vN; varying vec2 vUv; varying float vLow; ${RAGGED} ${THROUGH} ${HUE}
-      void main() { opening(); vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ), t = texture2D( tArt, gl_FrontFacing ? vUv : vec2( 1.0 - vUv.x, vUv.y ) ).rgb; float below = smoothstep( 2.5, -1.0, - vLow ), low = clamp( vLow / ${DEEP.toFixed(1)}, 0.0, 1.0 );
+      void main() { opening(); vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ), t = texture2D( tArt, gl_FrontFacing ? vUv : vec2( 1.0 - vUv.x, vUv.y ) ).rgb; float below = ( 1.0 - smoothstep( -1.0, 2.5, - vLow ) ), low = clamp( vLow / ${DEEP.toFixed(1)}, 0.0, 1.0 );
         gl_FragColor = vec4( t * ( ${out ? 'vec3( 0.85, 0.66, 0.42 )' : 'vec3( 0.3, 0.28, 0.38 )'} * ( 0.65 + 0.35 * n.y ) * ( 1.0 - low ) + mix( GOLD, DEBT, low ) * ( uLit.x + uLit.y ) * ( 0.24 - 0.16 * n.y ) * below ), 1.0 ); }`,
   }));
   const mesh = new Mesh(g, look); mesh.frustumCulled = false; mesh.visible = false; return { mesh, power, from };
@@ -201,7 +201,7 @@ export function shineLook(d: Disposer, h: Hole): { look: ShaderMaterial; power: 
   const power = { value: 0 }; return { power, look: d.add(new ShaderMaterial({ uniforms: { uPower: power, uNowT: h.time, uStill, uLit: h.lit }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: 'varying vec3 vV, vN; varying vec2 vUv; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vV = - p.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * p; }',
     fragmentShader: /* glsl */`uniform float uPower, uNowT, uStill; uniform vec3 uLit; varying vec3 vV, vN; varying vec2 vUv; ${HUE}
-      void main() { float t = uNowT * ( 1.0 - 0.85 * uStill ), face = abs( dot( normalize( vV ), normalize( vN ) ) ), a = vUv.x * 6.28318, rays = 0.55 + 0.45 * sin( a * 9.0 + t * 0.7 ) * sin( a * 5.0 - t * 0.45 + 1.0 ), up = pow( 1.0 - vUv.y, 1.7 ) * smoothstep( 0.0, 0.3, vUv.y ) * 1.4, dust = 0.8 + 0.2 * sin( vUv.y * 24.0 - t * 2.0 + a * 4.0 );
+      void main() { float t = uNowT * ( 1.0 - 0.85 * uStill ), face = abs( dot( normalize( vV ), normalize( vN ) ) ), a = vUv.x * 6.28318, rays = 0.55 + 0.45 * sin( a * 9.0 + t * 0.7 ) * sin( a * 5.0 - t * 0.45 + 1.0 ), up = pow( max( 0.0, 1.0 - vUv.y ), 1.7 ) * smoothstep( 0.0, 0.3, vUv.y ) * 1.4, dust = 0.8 + 0.2 * sin( vUv.y * 24.0 - t * 2.0 + a * 4.0 );
         gl_FragColor = vec4( mix( GOLD, DEBT, 0.55 * vUv.y ) * 0.3 * up * rays * dust * face * face * smoothstep( 3.0, 13.0, length( vV ) ) * ( uPower + uLit.y ), 1.0 ); }` })) };
 }
 /** Writing that runs around the hole in the air. From within one sees it from behind, and fainter; whoever looks down into the hole or stands right below it sees past it. */
@@ -209,7 +209,7 @@ export function bandLook(d: Disposer, h: Hole, art: Texture): { look: ShaderMate
   const power = { value: 0 }, hue = { value: new Vector3(1, 1, 1) }; return { power, hue, look: d.add(new ShaderMaterial({ uniforms: { uPower: power, uHue: hue, uNowT: h.time, uStill, tArt: { value: art } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
     vertexShader: 'varying vec2 vUv; varying float vLow; void main() { vUv = uv; vec3 p = ( modelMatrix * vec4( position, 1.0 ) ).xyz, to = cameraPosition - p; float l = length( to ); vLow = ( 1.0 - smoothstep( 0.2, 0.5, to.y / l ) ) * smoothstep( 3.0, 8.0, l ); gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 ); }',
     fragmentShader: /* glsl */`uniform float uPower, uNowT, uStill; uniform vec3 uHue; uniform sampler2D tArt; varying vec2 vUv; varying float vLow;
-      void main() { float t = uNowT * ( 1.0 - 0.8 * uStill ), w = fwidth( vUv.y ) * 26.0, lines = mix( 0.84, 0.7 + 0.3 * sin( vUv.y * 163.0 ), 1.0 - smoothstep( 0.3, 1.0, w ) ), edge = smoothstep( 0.05, 0.0, min( vUv.y, 1.0 - vUv.y ) ), sweep = exp( - 400.0 * pow( fract( vUv.x + t * 0.11 ) - 0.5, 2.0 ) ); vec3 c = texture2D( tArt, vec2( vUv.x * 2.0 + t * 0.02, vUv.y ) ).rgb * ( 1.6 + 1.2 * sweep ) * lines + vec3( 0.9, 0.5, 0.12 ) * ( 0.55 * edge + 0.02 + 0.05 * sweep );
+      void main() { float t = uNowT * ( 1.0 - 0.8 * uStill ), w = fwidth( vUv.y ) * 26.0, lines = mix( 0.84, 0.7 + 0.3 * sin( vUv.y * 163.0 ), 1.0 - smoothstep( 0.3, 1.0, w ) ), edge = ( 1.0 - smoothstep( 0.0, 0.05, min( vUv.y, 1.0 - vUv.y ) ) ), sweep = exp( - 400.0 * pow( abs( fract( vUv.x + t * 0.11 ) - 0.5 ), 2.0 ) ); vec3 c = texture2D( tArt, vec2( vUv.x * 2.0 + t * 0.02, vUv.y ) ).rgb * ( 1.6 + 1.2 * sweep ) * lines + vec3( 0.9, 0.5, 0.12 ) * ( 0.55 * edge + 0.02 + 0.05 * sweep );
         gl_FragColor = vec4( c * uHue * uPower * vLow * ( gl_FrontFacing ? 1.0 : 0.22 ), 1.0 ); }` })) };
 }
 /** A column of light over every bar that lies there. */

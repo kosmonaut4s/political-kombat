@@ -65,6 +65,11 @@ export function castLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, aroun
   return { look, hue: own.uHue, lit: own.uLit, kick: own.uKick, pose: own.uPose };
 }
 
+/** Needs `vUv` and `vP`, the place in metres in the space of the thing itself. */
+export const RELIEF = /* glsl */`
+/** The fine relief of the picture on a face without tangents. It is worked out in the space of the door: in the world the numbers would be too large to be so fine. */
+vec3 relief( vec3 n, vec2 m ) { vec3 a = dFdx( vP ), b = dFdy( vP ), p = cross( b, n ), q = cross( n, a ); vec2 s = dFdx( vUv ), t = dFdy( vUv ); vec3 x = p * s.x + q * t.x, y = p * s.y + q * t.y; float l = max( dot( x, x ), dot( y, y ) ), k = l > 0.0 ? inversesqrt( l ) : 0.0; return normalize( ( x * m.x - y * m.y ) * k + n * sqrt( max( 0.04, 1.0 - dot( m, m ) ) ) ); }`;
+
 export interface Oak { look: ShaderMaterial; lit: { value: number } }
 /** Old oak and iron. The light behind the door comes through its joints and falls on the wings that stand open. `mid`: the middle of the opening in the world. */
 export function oakLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, around }: Shared, [colour, more]: readonly [Texture, Texture], hue: Hue, mid: Vector3): Oak {
@@ -82,8 +87,7 @@ export function oakLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, around
       uniform mat4 modelMatrix; uniform float uTime, uStill, uLit; uniform vec3 uHaze, uHue, uMid; uniform sampler2D tColour, tMore; varying vec3 vN, vSpot, vP; varying vec2 vUv;
       #include <fog_pars_fragment>
       ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL}
-      /** The fine relief of the picture on a face without tangents. It is worked out in the space of the door: in the world the numbers would be too large to be so fine. */
-      vec3 relief( vec3 n, vec2 m ) { vec3 a = dFdx( vP ), b = dFdy( vP ), p = cross( b, n ), q = cross( n, a ); vec2 s = dFdx( vUv ), t = dFdy( vUv ); vec3 x = p * s.x + q * t.x, y = p * s.y + q * t.y; float l = max( dot( x, x ), dot( y, y ) ), k = l > 0.0 ? inversesqrt( l ) : 0.0; return normalize( ( x * m.x - y * m.y ) * k + n * sqrt( max( 0.04, 1.0 - dot( m, m ) ) ) ); }
+      ${RELIEF}
       void main() {
         vec4 t = texture2D( tColour, vUv ), more = texture2D( tMore, vUv ); float metal = clamp( ( 1.0 - t.a ) * 1.335, 0.0, 1.0 ), ao = clamp( more.a * 1.335 - 0.335, 0.0, 1.0 ), rough = more.b, front = gl_FrontFacing ? 1.0 : -1.0;
         vec3 n = normalize( mat3( modelMatrix ) * relief( normalize( vN ) * front, ( more.rg * 2.0 - 1.0 ) * front ) ), to = normalize( cameraPosition - vSpot ), r = reflect( - to, n ), g = glowAt( vSpot.xz + n.xz * 0.8 );
@@ -120,11 +124,11 @@ export function lightLook(d: Disposer, { uniforms: { uTime } }: Shared, unit: nu
       #include <fog_pars_fragment>
       ${LIST} ${DICE}
       void main() {
-        vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ), hue = HUE[ int( vBy.w + 0.5 ) ]; float face = clamp( dot( n, to ), 0.0, 1.0 ), rim = pow( 1.0 - face, 2.2 );
+        vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ), hue = HUE[ int( vBy.w + 0.5 ) ]; float face = clamp( dot( n, to ), 0.0, 1.0 ), rim = pow( max( 0.0, 1.0 - face ), 2.2 );
         // it comes and goes in small grains, from the tail on
         float grain = dice( floor( vP.xy * 46.0 ) + floor( vP.z * 46.0 ) * 7.3 ); if ( grain > vBy.z * 1.02 ) discard; float edge = smoothstep( vBy.z - 0.22, vBy.z, grain ) * step( vBy.z, 0.985 );
         float lines = 0.5 + 0.5 * sin( vP.y * 92.0 - uTime * 7.0 * ( 1.0 - uStill ) ); lines = mix( 0.5, lines, 1.0 - smoothstep( 0.4, 1.4, fwidth( vP.y ) * 92.0 ) );
-        vec3 c = hue * ( 0.1 + 0.85 * rim + 0.34 * smoothstep( 0.45, 0.95, vPart.z ) + 0.1 * lines + 0.2 * max( 0.0, n.y ) ) + mix( hue, vec3( 2.2 ), 0.55 ) * ( pow( rim, 3.0 ) + 1.4 * edge );
+        vec3 c = hue * ( 0.1 + 0.85 * rim + 0.34 * smoothstep( 0.45, 0.95, vPart.z ) + 0.1 * lines + 0.2 * max( 0.0, n.y ) ) + mix( hue, vec3( 2.2 ), 0.55 ) * ( pow( max( 0.0, rim ), 3.0 ) + 1.4 * edge );
         gl_FragColor = vec4( c, clamp( 0.5 + 0.5 * rim + edge, 0.0, 1.0 ) );
         #include <fog_fragment>
       }`,
@@ -143,7 +147,7 @@ export function rainOf(d: Disposer, time: { value: number }, hue: Hue): { mesh: 
     void main() {
       float x = abs( vP.x ), rise = ${(a.top * k).toFixed(3)} - ${(a.r * k).toFixed(3)} + sqrt( max( 0.0, ${((a.r * k) ** 2).toFixed(3)} - x * x ) ); if ( vP.y > rise || uLit < 0.004 ) discard;
       float way = ${(a.half * k).toFixed(3)} - x, edge = exp( - way * 3.2 ) + exp( - max( 0.0, rise - vP.y ) * 3.2 ) + 1.2 * exp( - vP.y * 2.6 ), t = uTime * mix( 1.0, 0.12, uStill );
-      vec2 cell = vP * vec2( 5.4, 4.6 ), id = floor( cell ), in1 = fract( cell ); float own = dice( vec2( id.x, 3.0 ) ), fall = fract( id.y / 15.0 + t * ( 0.22 + 0.3 * own ) + own * 7.0 ), bright = pow( 1.0 - fall, 3.0 ), head = smoothstep( 0.93, 1.0, 1.0 - fall );
+      vec2 cell = vP * vec2( 5.4, 4.6 ), id = floor( cell ), in1 = fract( cell ); float own = dice( vec2( id.x, 3.0 ) ), fall = fract( id.y / 15.0 + t * ( 0.22 + 0.3 * own ) + own * 7.0 ), bright = pow( max( 0.0, 1.0 - fall ), 3.0 ), head = smoothstep( 0.93, 1.0, 1.0 - fall );
       float which = floor( dice( id + floor( t * ( 0.6 + own ) ) ) * ${GLYPHS.length}.0 ), fine = 1.0 - smoothstep( 0.25, 0.9, fwidth( cell.y ) ), ink = mix( 0.3, texture2D( tArt, vec2( ( which + clamp( in1.x, 0.03, 0.97 ) ) / ${GLYPHS.length}.0, in1.y ) ).r, fine );
       vec3 c = uHue * ( 0.1 + 0.34 * edge ) + ( uHue * bright + vec3( 1.6 ) * head ) * ink * 0.75; gl_FragColor = vec4( c * uLit, 1.0 );
     }`);
@@ -159,7 +163,7 @@ export function boardOf(d: Disposer, time: { value: number }, w: number, h: numb
     uniform float uTime, uStill, uPower; uniform sampler2D tArt; varying vec2 vUv, vP; ${DICE}
     void main() {
       vec2 p = gl_FrontFacing ? vUv : vec2( 1.0 - vUv.x, vUv.y ); float moves = 1.0 - uStill, slip = moves * step( 0.985, dice( vec2( floor( uTime * 5.0 ), 1.0 ) ) ) * ( dice( vec2( floor( p.y * 24.0 ), floor( uTime * 20.0 ) ) ) - 0.5 ) * 0.02;
-      vec3 t = texture2D( tArt, p + vec2( slip, 0.0 ) ).rgb; float w = fwidth( vP.y ) * 90.0, lines = mix( 0.86, 0.72 + 0.28 * sin( vP.y * 90.0 ), 1.0 - smoothstep( 0.8, 2.6, w ) ), sweep = exp( - 60.0 * pow( fract( p.y + uTime * 0.16 * moves ) - 0.5, 2.0 ) );
+      vec3 t = texture2D( tArt, p + vec2( slip, 0.0 ) ).rgb; float w = fwidth( vP.y ) * 90.0, lines = mix( 0.86, 0.72 + 0.28 * sin( vP.y * 90.0 ), 1.0 - smoothstep( 0.8, 2.6, w ) ), sweep = exp( - 60.0 * pow( abs( fract( p.y + uTime * 0.16 * moves ) - 0.5 ), 2.0 ) );
       vec2 e = min( p, 1.0 - p ); gl_FragColor = vec4( ( t * ( 1.9 + 0.5 * sweep ) * lines + vec3( 0.014, 0.03, 0.05 ) * ( 0.5 + sweep ) * lines ) * smoothstep( 0.0, 0.03, e.x ) * smoothstep( 0.0, 0.08, e.y ) * uPower, 1.0 );
     }`);
   const mesh = new Mesh(d.add(new PlaneGeometry(w, h)), look); mesh.renderOrder = 4; mesh.visible = false;
@@ -171,13 +175,13 @@ export function neon(c: CanvasRenderingContext2D, text: string, x: number, y: nu
 }
 
 /** The light on the ground: the ring of the lobby with its words, and a way of arrows to every door. `aWay`: 0 to 2 for a way, 3 for the ring. */
-export function groundLook(d: Disposer, time: { value: number }, words: string): { look: ShaderMaterial; /** of the three ways and of the ring */ power: { value: Vector4 } } {
-  const power = { value: new Vector4() }, art = canvasTexture(d, 1408, 112, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); neon(c, words, w / 2, h * 0.53, h * 0.62, w * 0.94, '#ffc860'); }, true); art.anisotropy = 8;
+export function groundLook(d: Disposer, time: { value: number }, words: string, /** whose light the ring has, and how often the words go round */ ring = 3, times = 3): { look: ShaderMaterial; /** of the three ways and of the ring */ power: { value: Vector4 } } {
+  const power = { value: new Vector4() }, art = canvasTexture(d, 1408, 112, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); neon(c, words, w / 2, h * 0.53, h * 0.62, w * 0.94, INKS[ring] ?? '#ffc860'); }, true); art.anisotropy = 8;
   const look = light(d, { uTime: time, uPower: power, tArt: { value: art } }, 'attribute float aWay; varying vec2 vUv; flat varying int vWay; void main() { vUv = uv; vWay = int( aWay + 0.5 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', /* glsl */`
     uniform float uTime, uStill; uniform vec4 uPower; uniform sampler2D tArt; varying vec2 vUv; flat varying int vWay; ${LIST}
     void main() {
       float across = abs( vUv.x * 2.0 - 1.0 ), t = uTime * mix( 1.0, 0.15, uStill ); vec3 c;
-      if ( vWay > 2 ) c = texture2D( tArt, vec2( vUv.y * 3.0 - t * 0.012, 1.0 - vUv.x ) ).rgb * 1.2 + HUE[ 3 ] * ( 0.5 * smoothstep( 0.9, 0.97, across ) + 0.03 );
+      if ( vWay > 2 ) c = texture2D( tArt, vec2( vUv.y * ${times.toFixed(1)} - t * 0.012, 1.0 - vUv.x ) ).rgb * 1.2 + HUE[ ${ring} ] * ( 0.5 * smoothstep( 0.9, 0.97, across ) + 0.03 );
       else { float a = fract( vUv.y * 0.85 + across * 0.42 - t * 0.9 ), w = fwidth( vUv.y ) * 0.9, arrow = smoothstep( 0.5 - w, 0.56 + w, a ) * ( 1.0 - smoothstep( 0.94 - w, 1.0, a ) ), ends = smoothstep( 0.0, 1.2, vUv.y ); c = HUE[ vWay ] * ( 0.34 * arrow * ( 1.0 - 0.6 * across ) + 0.5 * smoothstep( 0.9, 0.97, across ) + 0.05 ) * ends; }
       gl_FragColor = vec4( c * uPower[ vWay ], 1.0 );
     }`);

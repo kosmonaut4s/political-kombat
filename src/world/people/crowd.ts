@@ -24,6 +24,7 @@ export interface Person {
   /** metres a second */ speed: number;
   /** looks like this one of the HEROES and not like one of CAST; -1 for nearly everybody */ guest: number;
   /** looks like that for another player, whose passer-by this is or was */ guise: number;
+  /** the light that falls on them from above, where that is not the one of their umbrella */ shine?: readonly [number, number, number];
 }
 /** A place that is needed for something else: nobody stands within `r` metres, and with `cheer` they come and look, in a half circle behind the two as seen from the camera, which looks along `yaw`. */
 export interface Stage { x: number; z: number; yaw: number; r: number; cheer: boolean }

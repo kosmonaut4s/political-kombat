@@ -70,12 +70,12 @@ vec3 breaking( vec2 p ) {
     if ( wide ) { if ( p.x < split ) { float far = length( ( p - mid ) * vec2( 0.6, 1.0 ) ); c = mix( RED * 0.34, vec3( 0.03, 0.002, 0.01 ), smoothstep( 0.1, 1.3, far ) ) + RED * 0.1 * step( 0.5, fract( ( p.x + p.y ) * 2.5 - t * 0.12 * ( 1.0 - still ) ) ); } c = mix( c, W * 0.9, on( abs( p.x - split ) - e ) ); }
     else c *= 1.0 - 0.86 * ( 1.0 - smoothstep( mid.y + size.y * 0.5, mid.y + size.y * 0.5 + 0.28, p.y ) );
     // line by line it comes in from the side, each with a hard edge of light in front of it
-    float row = clamp( floor( ( mid.y + size.y * 0.5 - p.y ) / size.y * 3.0 ), 0.0, 2.0 ), come = clamp( ( s - 1.9 - row * 0.22 ) / 0.45, 0.0, 1.0 ), ease = 1.0 - pow( 1.0 - come, 3.0 ), edge = mid.x - size.x * 0.5 + size.x * 1.04 * ease;
+    float row = clamp( floor( ( mid.y + size.y * 0.5 - p.y ) / size.y * 3.0 ), 0.0, 2.0 ), come = clamp( ( s - 1.9 - row * 0.22 ) / 0.45, 0.0, 1.0 ), ease = 1.0 - pow( max( 0.0, 1.0 - come ), 3.0 ), edge = mid.x - size.x * 0.5 + size.x * 1.04 * ease;
     if ( p.x < edge ) { c = mix( c * mix( 1.0, 0.35, cut( uHead, p, mid + vec2( 0.03, -0.03 ), size ) ), W, cut( uHead, p, mid, size ) ); }
     if ( come > 0.0 && come < 1.0 && abs( p.y - mid.y ) < size.y * 0.5 ) c += W * 0.8 * exp( - 16.0 * abs( p.x - edge ) );
   }
   // it breaks in: red from the middle outwards, the word as large as the wall, then strip by strip the picture
-  float word_ = clamp( s / 0.5, 0.0, 1.0 ), ease = 1.0 - pow( 1.0 - word_, 4.0 ), strip_ = floor( ( p.x + a ) / 0.22 ) * 0.22 / ( 2.0 * a ), gone = step( 1.35 + 0.4 * strip_, s );
+  float word_ = clamp( s / 0.5, 0.0, 1.0 ), ease = 1.0 - pow( max( 0.0, 1.0 - word_ ), 4.0 ), strip_ = floor( ( p.x + a ) / 0.22 ) * 0.22 / ( 2.0 * a ), gone = step( 1.35 + 0.4 * strip_, s );
   if ( gone < 0.5 ) { vec2 u = room( uUrgent, vec2( a * 1.8, 0.7 ) ) * mix( 2.4, 1.0, still > 0.5 ? 1.0 : ease ); vec3 r = RED * ( 0.62 + 0.3 * step( 0.5, fract( ( p.x * 0.7 + p.y ) * 1.6 - s * 0.8 * ( 1.0 - still ) ) ) ); r = mix( r, W, cut( uUrgent, p, vec2( 0.0 ), u ) * smoothstep( 0.05, 0.3, s ) ); float ring = length( p / vec2( a, 1.0 ) ) - s * 4.5; c = ring < 0.0 ? r : RED * exp( - 5.0 * ring ); }
   else c += RED * 2.2 * exp( - 9.0 * ( s - 1.35 - 0.4 * strip_ ) ) * ( 1.0 - still );
   // and goes like an old set: to a line, and out
