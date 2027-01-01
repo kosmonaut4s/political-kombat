@@ -10,7 +10,7 @@ import { PLACES as FESTS } from '@/world/guide/fests';
 import { findWay } from '@/world/guide/way';
 import { Haunts } from '@/world/view/city/Life';
 import { ENDS, endOf, pixelMine } from '@/world/rocket/links';
-import { ALL, AXIS, blocks, DESK, FRESH, GROWN, has, KIT, lying, next, PARTS, type Rocket } from '@/world/rocket/plan';
+import { ALL, AXIS, blocks, DESK, FRESH, GROWN, has, KIT, lying, next, PAD, PARTS, type Rocket } from '@/world/rocket/plan';
 
 const all = PARTS.length, finds = ALL.filter((p) => 'find' in p.how).map((p) => p.id);
 describe('the rocket of Berlin', () => {
@@ -46,7 +46,7 @@ describe('the rocket of Berlin', () => {
 describe('the way to the parts', () => {
   const haunts = new Haunts(), roll = (x: number, z: number) => haunts.roll(x, z), DIR = 'public/assets/world/';
   beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }; for (const f of Object.values(chunks)) haunts.add(readCity(new Uint8Array(gunzipSync(readFileSync(`${DIR}${f}`))).buffer, placesIn)); }, 60_000);
-  it.each([...PARTS, ...KIT].flatMap((p) => ('find' in p.how ? [{ id: p.id, at: p.how.find }] : [])).concat({ id: 'desk', at: [DESK.x, DESK.z] as const }))('$id can be walked to from the start', ({ at: [tx, tz] }) => {
+  it.each([...PARTS, ...KIT].flatMap((p) => ('find' in p.how ? [{ id: p.id, at: p.how.find }] : [])).concat({ id: 'the steps of the pad', at: [DESK.x, AXIS.z + PAD.r + PAD.steps * PAD.tread + 1] as const }))('$id can be walked to from the start', ({ at: [tx, tz] }) => {
     let x = CITY_START.x, z = CITY_START.z + 5;
     for (let i = 0; i < 80; i++) { const all = findWay(roll, x, z, tx, tz); let s = all.next(); while (!s.done) s = all.next(); if (!s.value || s.value.length < 2) break; const nx = s.value.at(-2)!, nz = s.value.at(-1)!; if (Math.hypot(nx - x, nz - z) < 0.1) break; x = nx; z = nz; }
     expect(Math.hypot(x - tx, z - tz)).toBeLessThan(3.4);

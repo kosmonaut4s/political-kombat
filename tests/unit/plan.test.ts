@@ -8,12 +8,13 @@ import { CHUNK, chunkOf } from '@/world/core/chunk';
 import type { Atlas } from '@/world/plan/Atlas';
 import { LargeMap } from '@/world/plan/LargeMap';
 import { MARKS } from '@/world/plan/marks';
-import { join, type Label, place, readNames } from '@/world/plan/names';
+import { type Block, join, type Label, place, readNames } from '@/world/plan/names';
 import { approach, atRim, limit, roundLength, type Sight, toScreen, toWorld, zoomAt } from '@/world/plan/sight';
-import { heaps, type Person, room, spread } from '@/world/plan/spread';
+import { heaps, type Person, room, shares, spread } from '@/world/plan/spread';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { RIVALS } from '@/world/fight/rivalList';
 import { NEW_PLACES } from '@/world/city/news';
+import { DISTRICTS } from '@/world/city/life';
 import { BOARDS } from '@/world/city/places';
 
 const DIR = 'public/assets/world/', { map, chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { map: string; chunks: Record<string, string> };
@@ -147,11 +148,19 @@ describe('the signs on the large map', () => {
     for (const zoom of ZOOMS) {
       const is = room(tags, zoom), box = (i: number) => ({ x: tags[i].x * zoom, y: tags[i].z * zoom }), all = tags.map((_, i) => i), signs = all.filter((i) => is[i]), named = all.filter((i) => is[i] === 2);
       expect(is[0], `${zoom}`).toBe(2);
-      signs.forEach((i, n) => { for (const k of signs.slice(0, n)) expect(Math.hypot(box(i).x - box(k).x, box(i).y - box(k).y), `${zoom}`).toBeGreaterThanOrEqual(25); });
+      signs.forEach((i, n) => { for (const k of signs.slice(0, n)) { const dx = Math.abs(box(i).x - box(k).x), dy = Math.abs(box(i).y - box(k).y); expect(Math.max(dx, dy), `${zoom}`).toBeGreaterThanOrEqual(30); expect(dx + dy, `${zoom}`).toBeGreaterThanOrEqual(41); } });
       named.forEach((i, n) => { for (const k of named.slice(0, n)) expect(Math.abs(box(i).x - box(k).x) >= 90 || Math.abs(box(i).y - box(k).y) >= 17, `${zoom}: ${MARKS[i].id} ${MARKS[k].id}`).toBe(true); for (const k of signs) if (k !== i) expect(Math.abs(box(i).x - box(k).x) >= 60 || box(k).y - box(i).y >= 54 || box(k).y - box(i).y <= 7, `${zoom}: ${MARKS[i].id} ${MARKS[k].id}`).toBe(true); });
       expect(named.length).toBeGreaterThanOrEqual(was); was = named.length;
     }
     expect(was).toBe(tags.length);
+  });
+  it('leave room for the districts and for what happens now, and a district goes below its heart where somebody stands above it', () => {
+    const hearts = DISTRICTS.map((d) => ({ ...d.heart, h: 80 })), [first] = hearts, over = (a: Block, b: Block, zoom: number) => Math.abs((a.x - b.x) * zoom + (a.right - a.left - b.right + b.left) / 2) < (a.left + a.right + b.left + b.right) / 2 - 0.1 && Math.abs((a.z - b.z) * zoom + (a.down - a.up - b.down + b.up) / 2) < (a.up + a.down + b.up + b.down) / 2 - 0.1;
+    for (const zoom of ZOOMS) {
+      const me = { x: first.x, z: first.z - 60 / zoom, left: 16, right: 16, up: 16, down: 16 }; expect(shares(hearts, [], zoom)[0].below).toBe(false);
+      const all = shares(hearts, [me], zoom), is = room(tags, zoom, all); expect(all[0].below).toBe(true); expect(over(all[0], me, zoom)).toBe(false);
+      tags.forEach((g, i) => { for (const b of all) { if (is[i]) expect(over({ ...g, left: 15, right: 15, up: 15, down: 15 }, b, zoom), `${zoom}: ${MARKS[i].id}`).toBe(false); if (is[i] === 2) expect(over({ ...g, left: 45, right: 45, up: -22, down: 39 }, b, zoom), `${zoom}: ${MARKS[i].id}`).toBe(false); } });
+    }
   });
   it('are one heap where many new things lie together, and each of them is in one', () => {
     for (const zoom of ZOOMS) { const all = heaps(NEW_PLACES, zoom); expect(all.flat().sort((a, b) => a - b)).toEqual(NEW_PLACES.map((_, i) => i)); all.forEach(([a], n) => { for (const [b] of all.slice(0, n)) expect(Math.hypot(NEW_PLACES[a].x - NEW_PLACES[b].x, NEW_PLACES[a].z - NEW_PLACES[b].z) * zoom).toBeGreaterThanOrEqual(64); }); }

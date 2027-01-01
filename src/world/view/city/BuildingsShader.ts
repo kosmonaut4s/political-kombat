@@ -210,7 +210,7 @@ const FRAG = /* glsl */`
     else if ( matter == ${MATTER.balcony} ) {
       float up = fract( ( y - vForm.x + 0.14 ) / vGrid.y ) * vGrid.y;
       base = up < 0.17 || ! side ? base * 0.9 : vHouse.x > 0.5 || look == ${LOOK.old} ? mix( base * 0.3, vec3( 0.042, 0.044, 0.05 ), max( max( joint( u, 0.073, 0.032, w.x ), within( up - 1.09, 0.03, w.y ) ), within( up - 0.95, 0.04, w.y ) ) ) : wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), at, pkDx, pkDy, mix( base, vec3( 0.16, 0.15, 0.14 ), 0.5 ) );
-      if ( vOut.y < 0.0 ) base *= 0.5;
+      if ( vOut.y < 0.0 ) base = vec3( 0.13, 0.125, 0.12 ) * ( 0.45 + 0.9 * texture2D( uGrain, vAt.zw * 0.31 ).r ) * ( 0.7 + 0.5 * texture2D( uGrain, vAt.zw * 0.09 ).b ); // concrete with the stains of many winters
     }
     else if ( matter == ${MATTER.glow} ) { base = vec3( 0.02 ); pkGlow += uNeon[ int( fract( vHouse.x * 13.0 ) * 4.9 ) ] * ( has( ${QUIET} ) ? 0.0 : 1.7 ) * ( 1.0 - uCalm ); }
     else if ( matter == ${MATTER.plant} ) {
@@ -388,6 +388,9 @@ const FRAG = /* glsl */`
     if ( low && y > 3.12 && y < 4.35 ) {
       base = mix( vTone, vec3( 0.05, 0.05, 0.065 ), 0.75 ) * ( 0.8 + 0.4 * g.r ) * ( 1.0 + 0.7 * within( y - 4.29, 0.05, w.y ) );
       if ( hash( vec3( seed, 4.0, 9.0 ) ) < 0.55 && ! has( ${QUIET} ) ) { float d = abs( y - 3.2 ); pkGlow += power * uNeon[ int( fract( vHouse.y * 17.0 ) * 3.9 ) ] * ( 1.9 * within( d, 0.03, w.y ) + 0.1 * exp( - d * 3.0 ) ); }
+      #ifndef PLAIN
+      wlDamp = wlGloss = 1.0; wlBump = vec2( g.r - 0.5, g.b - 0.5 ) * 0.1; // black glass above the shops: it shows the whole street
+      #endif
     }
     if ( look <= ${LOOK.stone} || look == ${LOOK.state} ) {
       // cornice and string course with their shadows
@@ -412,6 +415,9 @@ const FRAG = /* glsl */`
     // the light of the architecture
     ltWall( F, holes, base, pkGlow );
     cyWall( F, holes, base, pkGlow ); pkGlow = mix( had, pkGlow, power );
+    #ifndef PLAIN
+    wlWet( F, holes, pkGlow );
+    #endif
   }
   pkGlow = clamp( pkGlow + base * street * 1.7 + wakeWall( vAt.zw, y ), 0.0, 40.0 );
   diffuseColor.rgb = base * dull;

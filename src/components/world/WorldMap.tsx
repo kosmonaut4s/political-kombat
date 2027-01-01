@@ -24,7 +24,7 @@ import { STEPS, stepOf } from '@/world/guide/ladder';
 import { ARROW, FEST_ICONS, LAYERS, LOCK, type Mark } from '@/world/plan/marks';
 import { litOf } from '@/world/plan/walked';
 import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
-import { blocksOf, heaps, room, spread } from '@/world/plan/spread';
+import { blocksOf, heaps, room, shares, spread } from '@/world/plan/spread';
 import type { Navi } from '@/world/view/Navi';
 import type { WorldSession } from '@/world/WorldSession';
 
@@ -46,7 +46,7 @@ const LOOKS = [
 ] as const;
 const LEGEND = [['road', 'Straße'], ['water', 'Wasser'], ['green', 'Grünfläche'], ['house', 'Gebäude nach Höhe'], ['place', 'Bekannter Ort'], ['arena', 'Kampfarena']] as const;
 /** Pixels from the middle within which a controller chooses a place, and pixels for a metre from which on one is really seen. */
-const REACH = 110, CLOSE = 1.5;
+const REACH = 110, CLOSE = 1.5, /** pixels a metre below which nobody asks what is broken */ FAR = 0.55;
 /** Metres from the edge of the city that a taxi keeps. */
 const EDGE = 25;
 /** What opens at once for whoever comes there, and where the admin can go. */
@@ -126,14 +126,17 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     const isUp = (p: Mark, zoom: number) => Math.abs(here.x - p.x) * zoom < 78 && (here.z - p.z) * zoom > 12 && (here.z - p.z) * zoom < 64;
     /** What is open comes first, and then as the filter lists it. */
     const order = signs.map((s, i) => ({ i, rank: LAYERS.indexOf(s.mark.layer) + (s.lock === undefined ? 0 : 100) })).sort((a, b) => a.rank - b.rank).map((o) => o.i), stars = [...news.current?.children ?? []] as HTMLElement[], calls = stars.map((e) => { const { offsetWidth: w, offsetHeight: h } = e.lastElementChild as HTMLElement; return { w, h }; });
-    /** Where everything goes at this zoom: the signs, then what is new, then the faces, each around what is there already. */
+    /** What belongs to the districts: how far they are, and what is broken there. A taxi does not ask for them. */
+    const parts = [...broken.current?.children ?? []] as HTMLElement[], hearts = parts.length ? DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d, i) => ({ ...d.heart, h: parts[i].offsetHeight })) : [], tools = (parts.length ? mends : []).map((s) => ({ x: s.x, z: s.z, wide: 0 })), from = told.length + lamps.length;
+    /** Where everything goes at this zoom: what happens now and the districts, the signs, what is broken, what is new and then the faces, each around what is there already. */
     const lay = (zoom: number) => {
-      const tags = order.map((i) => ({ x: signs[i].mark.x, z: signs[i].mark.z, ...titles[i], up: isUp(signs[i].mark, zoom) })), fits = room(tags, zoom), blocks = [{ ...here, left: 16, right: 16, up: 16, down: 16 }];
+      const tags = order.map((i) => ({ x: signs[i].mark.x, z: signs[i].mark.z, ...titles[i], up: isUp(signs[i].mark, zoom) })), arrow = { ...here, left: 16, right: 16, up: 16, down: 16 }, event = feast.current && fest ? [{ x: fest.x, z: fest.z, left: 24, right: 24, up: 24, down: 24 }] : [], share = shares(hearts, [arrow, ...event], zoom), fixed = [...event, ...share], fits = room(tags, zoom, fixed), blocks = [arrow, ...fixed];
       const block = ({ x, z, w, h, up }: { x: number; z: number; w: number; h: number; up?: boolean }, fit: number) => { if (fit) blocks.push({ x, z, left: 21, right: 21, up: 21, down: 21 }); if (fit === 2) blocks.push({ x, z, left: w / 2, right: w / 2, up: up ? 23 + h : 0, down: up ? 0 : 23 + h }); };
       tags.forEach((g, k) => block(g, fits[k]));
-      const all = stars.length ? heaps(NEW_PLACES, zoom) : [], spots = spread(all.map(([k]) => ({ x: NEW_PLACES[k].x, z: NEW_PLACES[k].z, wide: 0 })), blocks, zoom), extra = all.map(([k, ...more], n) => ({ x: NEW_PLACES[k].x, z: NEW_PLACES[k].z, dx: spots[n].dx, dy: spots[n].dy, ...(more.length ? { w: 0, h: 0 } : calls[k]) })), own = room([...tags, ...extra], zoom).slice(tags.length);
+      const fixes = zoom < FAR ? [] : spread(tools, blocks, zoom); blocks.push(...blocksOf(tools.slice(0, fixes.length), fixes, zoom));
+      const all = stars.length ? heaps(NEW_PLACES, zoom) : [], spots = spread(all.map(([k]) => ({ x: NEW_PLACES[k].x, z: NEW_PLACES[k].z, wide: 0 })), blocks, zoom), extra = all.map(([k, ...more], n) => ({ x: NEW_PLACES[k].x, z: NEW_PLACES[k].z, dx: spots[n].dx, dy: spots[n].dy, ...(more.length ? { w: 0, h: 0 } : calls[k]) })), own = room([...tags, ...extra], zoom, fixed).slice(tags.length);
       extra.forEach((g, n) => block({ ...g, x: g.x + g.dx / zoom, z: g.z + g.dy / zoom }, own[n]));
-      return { fits, all, extra, own, blocks, faces: spread(who, blocks, zoom) };
+      return { share, fits, fixes, all, extra, own, blocks, faces: spread(who, blocks, zoom) };
     };
     m.rails = signs.some(({ mark }) => mark.layer === 'stations') ? () => world.time : null;
     m.dress(signs.map(({ mark: { title }, lock }) => ({ title, lock })), named, (zoom) => { const { blocks, faces } = lay(zoom); return [...blocks, ...blocksOf(who, faces, zoom)]; });
@@ -152,10 +155,11 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       lit.forEach((l, i) => { const e = trod.current?.children[i] as HTMLElement | undefined; if (e) { put(e, l.x, l.z); e.style.width = `${l.w * now.zoom}px`; e.style.height = `${l.h * now.zoom}px`; } });
       [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...lamps, ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (feast.current && fest) put(feast.current, fest.x, fest.z);
-      broken.current?.toggleAttribute('data-far', m.now.zoom < 0.55);
+      broken.current?.toggleAttribute('data-far', m.now.zoom < FAR);
       if (laid !== m.now.zoom) {
         const now = lay(laid = m.now.zoom), shift = (e: HTMLElement, dx: number, dy: number) => { e.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; };
         now.faces.forEach(({ dx, dy, side }, i) => { shift(faces[i], dx, dy); faces[i].dataset.side = side ?? 'none'; });
+        now.share.forEach(({ below }, i) => parts[i].toggleAttribute('data-below', below)); now.fixes.forEach(({ dx, dy }, i) => shift(parts[from + i], dx, dy));
         now.fits.forEach((fit, k) => { tags[order[k]].dataset.room = String(fit); });
         piles.current = now.all; for (const e of stars) e.dataset.room = '0';
         now.all.forEach(({ length: n, 0: k }, i) => { const e = stars[k], icon = e.firstElementChild as HTMLElement; e.dataset.room = String(now.own[i]); shift(e, now.extra[i].dx, now.extra[i].dy); if (n > 1) { icon.dataset.many = String(n); e.setAttribute('aria-label', t('{n} Neuheiten hier', { n })); } else { delete icon.dataset.many; e.removeAttribute('aria-label'); } });

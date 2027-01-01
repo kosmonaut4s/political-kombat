@@ -103,7 +103,7 @@ export class RocketSite implements Extra {
       const state = site(), foot = { value: new Vector3() }, body = new Group(), g = kit.group; state.uFlood.value = 0; g.position.set(x, y, z); this.root.add(g); g.add(body);
       const mesh = new Mesh(m.shape, thingLook(kit.d, this.s, state, m.maps!, foot)); mesh.onBeforeRender = () => foot.value.setFromMatrixPosition(g.matrixWorld); const k = ({ helmet: 1.7, oxygen: 1.35 } as Partial<Record<Model, number>>)[p.model!] ?? 1; mesh.scale.setScalar(k); body.add(mesh);
       kit.solid([part(new CylinderGeometry(0.85, 0.95, 0.16, 32).translate(0, 0.08, 0), [0.07, 0.075, 0.09]), part(new CylinderGeometry(0.87, 0.87, 0.03, 32).translate(0, 0.145, 0), [0.1, 0.8, 1], 1.3)]);
-      kit.clear(new CylinderGeometry(0.5, 0.75, 26, 20, 1, true).translate(0, 13, 0), '#19c8ff', 0.5, g, -1); const glow = kit.halo('#2ad0ff', 3.4, 0, 1, 0); kit.shade(3, 3);
+      kit.clear(new CylinderGeometry(0.5, 0.75, 26, 20, 1, true).translate(0, 13, 0), '#19c8ff', 0.2, g, -1); const glow = kit.halo('#2ad0ff', 3.4, 0, 1, 0); kit.shade(3, 3);
       await this.warm(mesh); if (this.gone || this.loading !== p.id) { kit.dispose(); return; } mesh.visible = true; this.lies = { part: p, kit, body, ping: 0, glow, y };
     } catch (e) { kit.dispose(); console.error('Rakete: Teil fehlt', e); } finally { if (this.loading === p.id) this.loading = null; }
   }

@@ -45,7 +45,16 @@ test('Alexanderplatz: what somebody repairs is light for them from then on, with
   await page.getByTestId('life-chip').click(); await expect(own(page).getByTestId('life-count')).toHaveText('2/14'); await expect(page.locator('[data-spot=kasten]')).toHaveAttribute('data-done', 'true'); await expect(page.locator('[data-spot=fassade]')).not.toHaveAttribute('data-done');
   const all = everybody(page); await expect(all).toContainText('Dein Beitrag: 4 Punkte. Heute 4 von 60.'); await expect(all.locator('[data-cat=natur]')).toHaveAttribute('data-percent', '50'); await expect(own(page).locator('[data-cat=natur]')).toHaveAttribute('data-percent', '0');
   await page.keyboard.press('Escape'); await expect(page.getByTestId('office')).toHaveCount(0);
-  await page.keyboard.press('KeyP'); const part = page.locator('.map-part', { hasText: 'Alexanderplatz' }); await expect(part).toContainText('2/14'); await expect(page.locator('.map-mend')).toHaveCount(12 + 14); await expect(page.locator('.map-lit')).toHaveCount(2); await part.click(); await expect(page.getByTestId('map-part')).toContainText('Die tote Stadt');
+  await page.keyboard.press('KeyP'); const part = page.locator('.map-part', { hasText: 'Alexanderplatz' }); await expect(part).toContainText('2/14'); await expect(page.locator('.map-mend')).toHaveCount(12 + 14); await expect(page.locator('.map-lit')).toHaveCount(2);
+  // at no zoom does a sign, a face or what is broken lie on another one: their middles are apart by what both of them take
+  for (let i = 0; i < 4; i++) {
+    await expect.poll(() => page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>(".map-place:not([data-room='0']) i, .map-rival i, .map-part b, .map-mend, .map-fest")].filter((e) => e.getBoundingClientRect().width).map((e) => { const r = e.getBoundingClientRect(); return { n: e.parentElement!.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2, half: e.matches('b') ? 29 : 14 }; });
+      return all.flatMap((a, k) => all.slice(0, k).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.half + b.half - 1).map((b) => `${a.n} / ${b.n}`));
+    })).toEqual([]);
+    await page.keyboard.press('Minus'); await page.waitForTimeout(600);
+  }
+  await part.click(); await expect(page.getByTestId('map-part')).toContainText('Die tote Stadt');
   expect(errors).toEqual([]);
 });
 

@@ -35,18 +35,27 @@ export const blocksOf = (people: readonly Person[], spots: readonly Spot[], zoom
   return { x: x + dx / zoom, z: z + dy / zoom, left: side === 'left' ? long : FACE, right: side === 'right' ? long : FACE, up: FACE, down: FACE };
 });
 
-/** Pixels between two signs from which on both are seen, and from the middle of a sign to its edge. */
-const APART = 25, SIGN = 15;
+/** Pixels from which on two signs lie beside each other: some of them stand on a side, others on a corner. And from the middle of a sign to its edge. */
+const SIDES = 30, CORNERS = 41, SIGN = 15;
 /** A sign on the map, the most important first. Its name is `w` by `h` pixels and stands below it, or above it. */
 export interface Tag { x: number; z: number; w: number; h: number; up?: boolean; /** pixels beside the right place */ dx?: number; dy?: number }
-/** What there is room for at this zoom: 0 not even the sign, 1 the sign without its name, 2 both. Works for the whole city, so that nothing comes and goes while somebody moves the map. */
-export function room(tags: readonly Tag[], zoom: number): (0 | 1 | 2)[] {
-  const at = tags.map((t) => ({ x: t.x * zoom + (t.dx ?? 0), y: t.z * zoom + (t.dy ?? 0) })), signs: number[] = [];
-  at.forEach((a, i) => { if (signs.every((k) => Math.hypot(at[k].x - a.x, at[k].y - a.y) >= APART)) signs.push(i); });
-  const taken = signs.map((i) => ({ i, x0: at[i].x - SIGN, x1: at[i].x + SIGN, y0: at[i].y - SIGN, y1: at[i].y + SIGN })), out: (0 | 1 | 2)[] = tags.map(() => 0);
+/** What there is room for at this zoom: 0 not even the sign, 1 the sign without its name, 2 both. Nothing lies on the `blocks`. Works for the whole city, so that nothing comes and goes while somebody moves the map. */
+export function room(tags: readonly Tag[], zoom: number, blocks: readonly Block[] = []): (0 | 1 | 2)[] {
+  const at = tags.map((t) => ({ x: t.x * zoom + (t.dx ?? 0), y: t.z * zoom + (t.dy ?? 0) })), signs: number[] = [], fixed = blocks.map((b) => ({ i: -1, ...around(b, zoom) }));
+  at.forEach((a, i) => { if (signs.every((k) => { const dx = Math.abs(at[k].x - a.x), dy = Math.abs(at[k].y - a.y); return Math.max(dx, dy) >= SIDES && dx + dy >= CORNERS; }) && fixed.every((b) => a.x <= b.x0 - SIGN || a.x >= b.x1 + SIGN || a.y <= b.y0 - SIGN || a.y >= b.y1 + SIGN)) signs.push(i); });
+  const taken = [...fixed, ...signs.map((i) => ({ i, x0: at[i].x - SIGN, x1: at[i].x + SIGN, y0: at[i].y - SIGN, y1: at[i].y + SIGN }))], out: (0 | 1 | 2)[] = tags.map(() => 0);
   for (const i of signs) {
     const { w, h, up } = tags[i], { x, y } = at[i], n = { i, x0: x - w / 2, x1: x + w / 2, y0: up ? y - 22 - h : y + 22, y1: up ? y - 22 : y + 22 + h };
     out[i] = w && taken.every((b) => b.i === i || n.x0 >= b.x1 || n.x1 <= b.x0 || n.y0 >= b.y1 || n.y1 <= b.y0) ? 2 : 1; if (out[i] === 2) taken.push(n);
+  }
+  return out;
+}
+/** How far a district is stands above the heart of it, `h` pixels high, or below where one of the `blocks` or another district is there already. */
+export function shares(hearts: readonly { x: number; z: number; h: number }[], blocks: readonly Block[], zoom: number): (Block & { below: boolean })[] {
+  const out: (Block & { below: boolean })[] = [];
+  for (const { x, z, h } of hearts) {
+    const put = (below: boolean) => ({ x, z, left: 60, right: 60, up: below ? -26 : 104, down: below ? 26 + h : h - 104, below }), a = around(put(false), zoom);
+    out.push(put([...blocks, ...out].some((b) => { const o = around(b, zoom); return a.x0 < o.x1 && a.x1 > o.x0 && a.y0 < o.y1 && a.y1 > o.y0; })));
   }
   return out;
 }
