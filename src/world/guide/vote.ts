@@ -3,6 +3,7 @@
  * doors: yes, no, abstention. Here three doors stand on a square, and a law that was made up is on the agenda. Whoever fetches an opinion in the lobby and carries it through a door has voted. Once there
  * is a quorum the result holds in the whole city, for everybody, for some minutes. Which law it is follows from the clock alone, as everything in fests.ts.
  */
+import { toStill } from '../city/places';
 import type { Fest, FestPlace } from './fests';
 
 /** The three doors, by the number they have in a message of the server. */
@@ -54,6 +55,11 @@ export const leftOf = (e: Enacted | null, now: number): number => (e && e.gate !
 export const powerOf = (e: Enacted | null, now: number): number => (leftOf(e, now) > 0 ? (e!.gate === 0 ? 1 : 0.5) : 0);
 /** What the laws do to whoever walks: how many times as fast, and how many times as strong a jump. */
 export function gaitOf(e: Enacted | null, now: number): { speed: number; leap: number } { const k = powerOf(e, now), id = k ? lawOf(e!.n).id : null; return { speed: id === 'pace' ? 1 + k / 3 : 1, leap: id === 'leap' ? 1 + 0.5 * k : 1 }; }
+
+/** Metres from the memorials and churches within which nothing bangs and no paper falls, whatever the law says. */
+const HUSH = 90;
+/** How much of the fireworks and of the rain of paper there is where somebody stands. */
+export function showAt(now: { law: Law; power: number } | null, x: number, z: number): { sky: number; shreds: number } { const id = now && toStill(x, z) > HUSH ? now.law.id : null; return { sky: id === 'sky' ? now!.power : 0, shreds: id === 'shreds' ? now!.power : 0 }; }
 
 /** Seconds of a leap of one of the rams, and where it is in the meantime: metres ahead of its door (behind it below 0), metres above the ground, and how far its legs are stretched. */
 export const LEAP = 1.7;

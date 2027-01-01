@@ -10,7 +10,7 @@ import type { Extra } from '../WorldSession';
 import { callAt, NEAR, stageOf } from '../guide/bear';
 import type { Emote } from '../actor/wear';
 import type { RoofGuest } from '../people/roofGuests';
-import { type Enacted, type Gate, gateBetween, gaitOf, inLobby, type Law, lawOf, leftOf, powerOf, resultOf, spotOf, type Votes } from '../guide/vote';
+import { type Enacted, type Gate, gateBetween, gaitOf, inLobby, type Law, lawOf, leftOf, powerOf, resultOf, showAt, spotOf, type Votes } from '../guide/vote';
 import { BearShow } from './BearShow';
 import type { Shared } from './city/shared';
 import { uStill } from './city/shared';
@@ -70,11 +70,11 @@ export class Fest implements Extra {
   enact(e: Enacted | null) { this.decided = e; this.rocket = 0; }
   private decided: Enacted | null = null; private ruled = ''; private rocket = 0; private shreds: Shreds | null = null;
   private obey(dt: number, x: number, z: number) {
-    const { law } = this, key = law ? `${law.law.id} ${law.power}` : ''; 
+    const { law } = this, key = law ? `${law.law.id} ${law.power}` : '', show = showAt(law, x, z);
     // again and again while it holds: the passers-by may only just have come
     if (law || key !== this.ruled) { this.ruled = key; this.onLaw?.(gaitOf(this.decided, this.clock()), law?.law.id === 'merry' ? law.power : 0); }
-    if (law?.law.id === 'sky' && (this.rocket -= dt) < 0) { this.rocket = ROCKETS / law.power; this.onSky?.(x, z); }
-    const rains = law?.law.id === 'shreds' ? law.power : 0; if (rains && !this.shreds) this.shreds = new Shreds(this.root, this.shared); if (this.shreds) { const { y } = this.me(); this.shreds.update(dt, rains, x, y, z); if (!rains && this.shreds.over) { this.shreds.dispose(); this.shreds = null; } }
+    if (show.sky && (this.rocket -= dt) < 0) { this.rocket = ROCKETS / show.sky; this.onSky?.(x, z); }
+    const rains = show.shreds; if (rains && !this.shreds) this.shreds = new Shreds(this.root, this.shared); if (this.shreds) { const { y } = this.me(); this.shreds.update(dt, rains, x, y, z); if (!rains && this.shreds.over) { this.shreds.dispose(); this.shreds = null; } }
   }
 
   private get now() { return festAt(this.clock() + this.shift); }
