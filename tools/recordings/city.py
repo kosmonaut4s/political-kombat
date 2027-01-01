@@ -7,7 +7,7 @@ BEDS = tuple(i for i in LOOPS if '/' not in i)
 PLACES = tuple(i for i in LOOPS if '/' in i)
 PACKS = tuple(f'city_{i}' for i in (*BEDS, 'pigeons', 'laughM', 'laughF', 'clock', 'clank')) + tuple(i.replace('/', '_') for i in PLACES)
 # What was hardly more than a hum below the range of a phone is heard there now. So that the city does not become noisier by it, these stand further back.
-LEVEL = {'traffic': -2, 'factory': -3, 'hall': -3, 'vent': -2, 'neon': -2, 'wind': -2, 'rotor': -3, 'place/night': -2, 'place/lobby': -1, 'place/plaza': -1}
+LEVEL = {'traffic': -2, 'factory': -3, 'hall': -3, 'vent': -2, 'neon': -2, 'wind': -5, 'rotor': -3, 'place/night': -2, 'place/lobby': -1, 'place/plaza': -1}
 # what hisses needs the high tones, what rolls and hums does not
 QUALITY = {**{f'city_{i}': (6, 22050) for i in BEDS}, **{f'city_{i}': (6, 32000) for i in ('rain', 'leaves', 'stall', 'crickets', 'water', 'pigeons', 'laughM', 'laughF', 'clank', 'clock')}, **{i.replace('/', '_'): (6, 32000) for i in PLACES}}
 

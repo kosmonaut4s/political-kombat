@@ -2,6 +2,10 @@
 
 ## 0.19.1 – in Arbeit
 
+* **Alles klingt echt, mit einem Hauch Cyber:** Schläge, Tritte, Blöcke, Stürze, Knöpfe, Schritte auf trockenem und nassem Stein, Regen, Wind, Menschen, Wasser, Türen, Autos, Motorrad, Boote, Straßenbahn, S-Bahn, U-Bahn und Feuerwerk haben jetzt echte Aufnahmen als Kern. Darüber liegt leise die elektrische Schicht von vorher, und alle stehen in denselben Räumen, damit es wie aus einem Guss klingt. 245 Klänge in 54 Dateien aus 201 freien Aufnahmen (CC0). Das Feuerwerk ist zum Teil in Berlin-Neukölln aufgenommen
+* **Ruhiger und weniger eintönig:** Regen, Wind, Verkehr und die Arenen wiederholen sich erst nach doppelt bis viermal so langer Zeit. Die Lautstärke bleibt wie vorher, kein Klang übersteuert, an Gedenkorten bleibt es still
+* Musik, Techniken der Figuren, Rufe, Ansagen im Bahnhof und Leuchtreklame bleiben berechnet. Fehlt eine Datei, rechnet das Spiel den Klang wie bisher selbst
+* Für die Entwicklung: `tools/recordings` baut die Dateien (`build.py`) und misst sie nach (`check.py`). Die Hörprobe auf der Baustelle spielt jeden Klang vorher und neu
 * **Grafikstufe in Berlin wechseln, ohne dass das Bild steht:** Von „Niedrig“ auf eine höhere Stufe brauchen Straßen, Häuser und Figuren neue Shader, weil Schatten und Lichter dazukommen. Bisher entstanden alle in einem einzigen Bild. Jetzt erscheint die Stadt von oben wie beim Laden, bis alles bereit ist, und man steht danach da, wo man war. Bei einem Kampf oder Film bleibt alles, wie es war
 * **Schaufenster werden scharf:** Wer mit „Niedrig“ geladen hat und höher stellt, bekommt die Bilder der Läden sofort in voller Größe statt erst beim nächsten Besuch
 
