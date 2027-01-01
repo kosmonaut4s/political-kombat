@@ -2,6 +2,16 @@
 
 ## 0.20.0 – in Arbeit
 
+* **Litauisch und Russisch:** Zwei neue Sprachen in den Einstellungen, Litauisch in der Sprache junger Gamer, Russisch locker und per Du. Übersetzt ist alles, was das Spiel sagt oder zeigt, auch Leuchtschilder, Plakate, Hologramme und Anzeigen in der Stadt. Gedenkorte, Kirchen, Datenschutz und Fehlermeldungen sind in beiden Sprachen sachlich. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch. Deutsch bleibt die Voreinstellung
+* **Nur geladen, wenn gewählt:** Jedes Wörterbuch kommt erst, wenn jemand die Sprache einstellt. Fehlt ein Text, erscheint Englisch, sonst Deutsch
+* **Kyrillische Schrift:** Barlow kennt keine russischen Buchstaben. Menüs, HUD, Karte und Schilder holen sie aus Sofia Sans Condensed (OFL 1.1, 28 KB), nur wenn Russisch gewählt ist
+* **Mehrzahl, Zahlen und Meter:** „1 kreditas, 2 kreditai, 10 kreditų“: Die Form richtet sich nach der Zahl, Datum und Meter nach der Sprache
+* **Der Ansager** spricht in den neuen Sprachen nur, wenn das Gerät eine passende Stimme hat, sonst schweigt er
+* Ein Test verlangt ab jetzt für jeden neuen Text alle vier Sprachen, dieselben Platzhalter und auf Schildern nur Zeichen, die es dort gibt
+* **Texte durchgesehen:** Alle rund 4000 Texte noch einmal gelesen. Englisch klingt natürlicher und nennt jede Sache überall gleich, Deutsch schreibt „Du“, „Dir“ und „Dein“ überall groß, Litauisch und Russisch sind lockerer, genauer und auf Knöpfen kürzer. Feste Wörter stehen in `src/i18n.woerter.md`
+* **Vergessene Texte übersetzt:** Schalter, Zettel, Hauptschalter und Zurufe in der Geschichte vom Licht, der Stempel „ERLEDIGT“, das Zentralarchiv und einige Fehlermeldungen kamen bisher in jeder Sprache deutsch. Ein Test passt darauf auf
+* **Behoben:** Auf dem Handy hochkant liefen lange Überschriften aus dem Bild, auch auf Deutsch („Das verschwundene Rednerpult“). Überschriften der Seiten, Spielarten, Kapitel und Arenen richten sich jetzt nach ihrem längsten Wort, Untertitel brechen um
+* Kein Muttersprachler hat die Texte geprüft
 * **Der große Hammelsprung:** Viertes Stadtereignis, im Wechsel mit Sparschwein, Aktensturm, Bär und Haushaltsloch. Drei fast sechs Meter hohe Türen steigen auf einem von neun Plätzen aus dem Boden: Ja, Nein, Enthaltung. Wer in der Lobby eine Meinung holt und durch eine Tür läuft, hat abgestimmt, so oft er will. Jede Stimme lässt einen Widder aus Licht durch die Tür springen. Sind genug Stimmen da, steht das Ergebnis fest und eine ganze Herde läuft durch die Siegertür, sonst heißt es „Nicht beschlussfähig, vertagt“. 40 Credits wie bei den anderen, bei gleicher Tagesgrenze, verbucht nur vom Server
 * **Gesetze, die man spürt:** Fünf erfundene Gesetze stehen reihum zur Wahl. Angenommen gelten sie zehn Minuten in ganz Berlin, auch für alle, die erst später kommen: höher springen, schneller laufen, tanzende Passanten, Feuerwerk oder Aktenstreifen vom Himmel. Gewinnt die Enthaltung, gelten sie zur Hälfte. Bei Gleichstand ist abgelehnt, wie im echten Bundestag. An ruhigen Orten bleibt es ruhig
 * **Kurzfilm dazu:** Beim ersten Besuch erzählt ein Film von 26 Sekunden, was Odysseus unter dem Widder mit dem Bundestag zu tun hat. Am Ende läuft die eigene Figur durch die Tür auf die Kamera zu, und ihre Stimme zählt. Er spielt mit den echten Türen auf dem echten Platz

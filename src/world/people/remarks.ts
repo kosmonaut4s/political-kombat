@@ -80,4 +80,4 @@ export const WARNS: readonly string[] = ['He! Das war mein Parkplatz!', 'Sie hab
 export const MISSED: readonly string[] = ['Sie laufen aber schnell!', 'Das hat ein Nachspiel. Schriftlich!', 'Puh. Ich nehme den Bus.', 'Wir sehen uns im Ausschuss!'];
 export const NO_ROOM: readonly string[] = ['Nicht hier. Zu eng.'];
 /** The line for the player when somebody is about to attack. */
-export const ALARM_TEXT = 'Achtung, Angriff! Renn weg oder stell dich.';
+export const ALARM_TEXT = 'Achtung, Angriff! Renn weg oder stell Dich.';

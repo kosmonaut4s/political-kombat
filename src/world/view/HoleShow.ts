@@ -93,7 +93,7 @@ export class HoleShow {
 
   /** What runs around in the air: how much is missing, as everybody can see it grow. */
   private tell(t: number, full: number, won: boolean, lost: boolean, time: number): void {
-    const sum = missing(full, this.on ? Math.floor(t * 2) / 2 : 0), text = won ? `${tr('HAUSHALT AUSGEGLICHEN')}  ·  ${tr('GILT BIS MORGEN FRÜH')}  ·` : lost ? `${tr('INS NÄCHSTE JAHR ÜBERTRAGEN')}  ·  ${tr('WIE IMMER')}  ·` : t < 0 ? `${tr('ACHTUNG, HAUSHALTSLOCH')}  ·  ${tr('BITTE ABSTAND HALTEN')}  ·` : `${tr('ES FEHLEN {n} CREDITS', { n: sum.toLocaleString(getLanguage() === 'en' ? 'en-US' : 'de-DE') })}  ·  ${tr('GOLD BITTE HIER')}  ·`; if (text === this.said || (this.on && time - this.toldAt < 0.45 && this.said)) return; this.said = text; this.toldAt = time;
+    const sum = missing(full, this.on ? Math.floor(t * 2) / 2 : 0), text = won ? `${tr('HAUSHALT AUSGEGLICHEN')}  ·  ${tr('GILT BIS MORGEN FRÜH')}  ·` : lost ? `${tr('INS NÄCHSTE JAHR ÜBERTRAGEN')}  ·  ${tr('WIE IMMER')}  ·` : t < 0 ? `${tr('ACHTUNG, HAUSHALTSLOCH')}  ·  ${tr('BITTE ABSTAND HALTEN')}  ·` : `${tr('ES FEHLEN {n} CREDITS', { n: sum.toLocaleString(getLanguage()) })}  ·  ${tr('GOLD BITTE HIER')}  ·`; if (text === this.said || (this.on && time - this.toldAt < 0.45 && this.said)) return; this.said = text; this.toldAt = time;
     const { art } = this.band, c = (art.image as HTMLCanvasElement).getContext('2d')!, { width: w, height: h } = art.image as HTMLCanvasElement; c.setTransform(1, 0, 0, 1, 0, 0); c.shadowBlur = 0; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); neon(c, text, w / 2, h * 0.54, h * 0.66, w * 0.96, won ? '#ffe08a' : lost ? '#ff8a8a' : '#ffc14d', 900); art.needsUpdate = true;
   }
   private toldAt = -9;

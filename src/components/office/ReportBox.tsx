@@ -1,3 +1,4 @@
+import { locale } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@/hooks/useT';
 import { answerReport, checkLedger, readAccount, readReports, type Entry, type Refusal, type Report, type ReportStatus, takeDown, wrong } from '@/services/economy';
@@ -24,7 +25,7 @@ export function ReportBox({ token }: { token: string }) {
       {all?.length === 0 && <p className="mt-2 text-mute">{t('Keine Meldungen. Entweder alles gut, oder alle zu höflich.')}</p>}
       {all?.map((r) => (
         <div key={r.id} className="mt-3 border-t border-edge pt-3" data-testid="report-item">
-          <p className="label text-gold">{t(WHAT[r.what])} · {t(REASONS[r.reason])} · {new Date(r.at).toLocaleString()}{r.same > 1 && ` · ${t('{n} Meldungen dazu', { n: r.same })}`}</p>
+          <p className="label text-gold">{t(WHAT[r.what])} · {t(REASONS[r.reason])} · {new Date(r.at).toLocaleString(locale())}{r.same > 1 && ` · ${t('{n} Meldungen dazu', { n: r.same })}`}</p>
           <p className="mt-1 wrap-anywhere">{t('Betrifft {name}, gemeldet von {who}', { name: r.about, who: r.reporter ?? '?' })}</p>
           {r.content && <p className="scroll mt-1 max-h-40 border-l-2 border-edge pl-3 whitespace-pre-wrap wrap-anywhere">{r.content}</p>}
           {r.text && <p className="scroll mt-1 max-h-40 whitespace-pre-wrap wrap-anywhere">„{r.text}“</p>}

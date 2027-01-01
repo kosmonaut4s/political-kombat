@@ -230,6 +230,7 @@ Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/
 | Bestandteil | Lizenz |
 | --- | --- |
 | Barlow, Barlow Condensed (Jeremy Tribby) | SIL Open Font License 1.1 |
+| `src/assets/fonts/sofia-sans-condensed-cyrillic-*.woff2`: Sofia Sans Condensed 4.101, nur die kyrillischen Buchstaben in drei Schnitten (600, 700 kursiv, 800 kursiv, zusammen 28 KB), aus npm `@fontsource/sofia-sans-condensed` 6.0.1, geladen am 31.12.2026 mit Erlaubnis des Projektinhabers, unverändert. Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans) | SIL Open Font License 1.1, Text in `src/assets/fonts/OFL.txt`, im Spiel über die Credits zu öffnen |
 | three.js, React, React Router, Zustand, Tailwind CSS, Workbox | MIT |
 
 Der Build legt die vollständigen Lizenztexte der Bibliotheken als `licenses.md` neben das Spiel.

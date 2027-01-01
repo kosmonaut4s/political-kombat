@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { longestWord, roomFor } from '@/app/letters';
 import { addBack, enableMenuNav } from '@/app/menuNav';
 import { getCharacter } from '@/game/characters/roster';
 import { useT } from '@/hooks/useT';
@@ -10,7 +11,7 @@ interface Props { id: string; /** whose portrait it shows, or something else in 
 
 /** A card with a portrait over the world, at the bottom, so that the two it is about can be seen above it. While it is there keyboard and controller are for its buttons, so whatever runs behind it has to be muted. The button with `data-autofocus` is the first one. */
 export function Card({ id, fighter, face, grey, title, onBack, children, choice, actions, side }: Props) {
-  const box = useRef<HTMLElement>(null), back = useRef(onBack), t = useT(), long = Math.max(...t(title).split(/[\s-]/).map((w) => w.length));
+  const box = useRef<HTMLElement>(null), back = useRef(onBack), t = useT();
   useEffect(() => { back.current = onBack; });
   useLayoutEffect(() => {
     const old = document.activeElement as HTMLElement | null, since = performance.now(), leave = () => { if (performance.now() - since > CALM) back.current(); }, key = (e: KeyboardEvent) => {
@@ -30,9 +31,9 @@ export function Card({ id, fighter, face, grey, title, onBack, children, choice,
       <section ref={box} className={`sheet rise scroll flex max-h-full w-full max-w-2xl flex-col gap-3 p-4 sm:p-5 ${side ? 'landscape:max-w-[min(29rem,54vw)]' : ''}`} onMouseDown={(e) => e.preventDefault()}>
         <div className="flex gap-4 sm:gap-6">
           {face}{fighter && <img src={portraitUrl(fighter)} alt="" draggable={false} className="h-[clamp(5.5rem,30vh,11rem)] w-[clamp(4.5rem,min(24vh,26vw),8.8rem)] shrink-0 object-cover object-top" style={{ background: `linear-gradient(165deg, ${getCharacter(fighter).accent}, #14161b 80%)`, filter: grey ? 'grayscale(0.85) brightness(0.7)' : undefined }} />}
-          <div className="min-w-0 flex-1">
+          <div className="@container min-w-0 flex-1">
             {/* the longest word fits into one line, on a narrow phone too */}
-            <h2 className="title metal hyphens-auto wrap-anywhere" style={{ fontSize: `clamp(1rem, min(8vh, 7vw, ${(75 / long).toFixed(2)}vw${side ? `, ${(22 / long).toFixed(2)}rem` : ''}), 2.9rem)` }}>{t(title)}</h2>
+            <h2 className="title metal hyphens-auto wrap-anywhere" style={{ fontSize: `min(clamp(1rem, min(8vh, 7vw), 2.9rem), ${roomFor(longestWord(t(title)))})` }}>{t(title)}</h2>
             {children}
           </div>
         </div>

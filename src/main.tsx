@@ -7,12 +7,15 @@ import { router } from '@/app/router';
 import { dropVisitorToken } from '@/services/storage';
 import { startEconomy } from '@/store/economy';
 import { startProfile } from '@/store/profile';
+import { useSettings } from '@/store/settings';
+import { loadLanguage } from '@/i18n';
 import '@/styles/index.css';
 import '@/styles/hud.css';
 import '@/styles/lab.css';
 import '@/styles/film.css';
 import '@/styles/scout.css';
 
+await loadLanguage(useSettings.getState().general.language);
 startLetters();
 dropVisitorToken();
 startProfile();

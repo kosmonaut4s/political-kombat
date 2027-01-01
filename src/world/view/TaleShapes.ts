@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { CylinderGeometry, type Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry } from 'three';
 import { STAND } from '../guide/tale';
 import { uStill } from './city/shared';
@@ -63,7 +64,7 @@ export const desk = (k: Kit, i: number, seat: { rig: ClerkRig | null }): Moves =
   const front = rgb(FRONTS[i % FRONTS.length]), light = front.map((v) => v * 1.7) as unknown as typeof front; k.shade(3, 1.9);
   k.solid([part(block(1.8, 1.02, 0.62, 0, 0, 0), front), ...[-0.56, 0, 0.56].map((x) => part(block(0.46, 0.66, 0.03, x, 0.2, 0.31, 0.02), light)), part(block(1.96, 0.07, 0.84, 0, 1.02, 0.04), WOOD), ...[-0.88, 0.88].map((x) => part(block(0.1, 1.34, 0.56, x, 1.06, -0.03), front)), part(block(1.86, 1.3, 0.05, 0, 1.06, -0.3), DARK), part(block(2.04, 0.5, 0.66, 0, 2.38, 0, 0.05), front), part(block(1.7, 0.05, 0.06, 0, 2.33, 0.3), GOLD, 0.4),
     part(block(0.3, 0.012, 0.24, 0.40, 1.085, 0.22, 0.004), WHITE, 0.2), part(cyl(0.05, 0.05, 0.11, -0.68, 1.09, 0.33, 14), RED, 0.2), part(ring(0.05, 0.012, -0.74, 1.15, 0.33, false, 14), RED, 0.2)]);
-  const sign = k.screen(1.7, 0.34, 768, (c, w, h, on) => { c.fillStyle = on ? '#04180c' : '#180405'; c.fillRect(0, 0, w, h); write(c, `SCHALTER ${i + 1}`, w * 0.27, h * 0.54, h * 0.74, w * 0.44, on ? '#8dffb4' : '#ff8f7a', 900); write(c, on ? 'GEÖFFNET' : 'GESCHLOSSEN', w * 0.76, h * 0.54, h * 0.54, w * 0.38, on ? '#d8ffe2' : '#ffb3a0', 700); }, 0, { bright: 1.5 }); sign.mesh.position.set(0, 2.63, 0.34);
+  const sign = k.screen(1.7, 0.34, 768, (c, w, h, on) => { c.fillStyle = on ? '#04180c' : '#180405'; c.fillRect(0, 0, w, h); write(c, tr('SCHALTER {n}', { n: i + 1 }), w * 0.27, h * 0.54, h * 0.74, w * 0.44, on ? '#8dffb4' : '#ff8f7a', 900); write(c, on ? 'GEÖFFNET' : 'GESCHLOSSEN', w * 0.76, h * 0.54, h * 0.54, w * 0.38, on ? '#d8ffe2' : '#ffb3a0', 700); }, 0, { bright: 1.5 }); sign.mesh.position.set(0, 2.63, 0.34);
   const clerk = k.joint(0, 1.09, -0.12); clerk.scale.setScalar(1.3);
   const shutter = k.joint(0, 2.36, 0.2); k.solid(Array.from({ length: 9 }, (_, n) => part(block(1.66, 0.135, 0.03, 0, -0.14 * (n + 1), 0, 0.012), STEEL)), shutter);
   const shut = k.screen(1.1, 0.3, 512, (c, w, h) => { c.fillStyle = '#f6f1e4'; c.fillRect(0, 0, w, h); write(c, ['BIN GLEICH ZURÜCK', 'MITTAGSPAUSE', 'NUR MIT TERMIN', 'SYSTEMUMSTELLUNG', 'BETRIEBSAUSFLUG', 'FALSCHER SCHALTER'][i % 6], w / 2, h * 0.54, h * 0.5, w * 0.9, '#c4142b', 900); }, 0, { to: shutter, bright: 0.75 }); shut.mesh.position.set(0, -0.6, 0.02); shut.mesh.rotation.z = i % 2 ? 0.05 : -0.04;

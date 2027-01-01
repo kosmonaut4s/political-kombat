@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/hooks/useT';
+import { metres, seconds } from '@/i18n';
 import { ROOF_NOTES, SCOUT_TEXTS } from '@/world/guide/droneTexts';
 import { PORTS } from '@/world/guide/drones';
 import { SCOUT, type Scout } from '@/world/guide/Scout';
@@ -12,8 +13,8 @@ export function ScoutHud({ scout, count, touch, still }: { scout: Scout; count: 
     const draw = () => {
       raf = requestAnimationFrame(draw); const { left, reads, roof, m, signal, high } = scout, now = performance.now(); if (!fill.current) return;
       fill.current.style.transform = `scaleX(${Math.max(0, left / SCOUT.long)})`; fill.current.dataset.low = String(left < 12); ring.current!.style.strokeDashoffset = String(1 - reads); box.current!.dataset.aims = String(reads > 0); setWeak(signal < 0.6); setFlies(scout.phase === 'flies');
-      facts.current!.textContent = `${Math.ceil(Math.max(0, left))} s  ·  ${Math.max(0, Math.round(high))} m`;
-      if (roof && arrow.current) { const a = Math.atan2(roof.x - m.x, roof.z - m.z) - scout.looks, far = Math.hypot(roof.x - m.x, roof.z - m.z); arrow.current.style.transform = `rotate(${-a}rad)`; arrow.current.nextElementSibling!.textContent = `${Math.round(far)} m`; }
+      facts.current!.textContent = `${seconds(Math.ceil(Math.max(0, left)))}  ·  ${metres(Math.max(0, high))}`;
+      if (roof && arrow.current) { const a = Math.atan2(roof.x - m.x, roof.z - m.z) - scout.looks, far = Math.hypot(roof.x - m.x, roof.z - m.z); arrow.current.style.transform = `rotate(${-a}rad)`; arrow.current.nextElementSibling!.textContent = metres(far); }
       if (scout.read && !was) { was = true; until = now + 9000; setRead(true); setNews(true); } if (until && now > until) { until = 0; setNews(false); }
     };
     draw(); return () => cancelAnimationFrame(raf);
