@@ -75,10 +75,11 @@ float wlLight( vec2 lean, float y ) { return clamp( 1.0 + dot( lean, vec2( 0.45,
 /** The light on a joint of the width wide every so many metres, as if the edges of the stones on both sides of it were cut: one catches the light, the other lies in shadow. Nothing from afar. */
 float wlLip( float x, float every, float wide, float w ) { float s = ( fract( x / every + 0.5 ) - 0.5 ) * every, h = wide * 0.45; return ( 0.38 * within( s + wide * 0.5 + h, h, w ) - 0.3 * within( s - wide * 0.5 - h, h, w ) ) * ( 1.0 - smoothstep( 0.1, 0.4, w / wide * 0.25 ) ); }
 
-/** What stands forward on a front. wlSd: how far inside the nearest of its edges a place is, in metres, below 0 how far outside; wlEdge: the way that edge looks. */
-float wlSd; vec2 wlEdge;
+/** What stands forward on a front. wlSd: how far inside the nearest of its edges a place is, in metres, below 0 how far outside; wlEdge: the way that edge looks.
+ * Whoever looks along a wall sees pixels that are far wider than high: from afar both ways are measured in pixels instead, and wlPer says how much longer a metre then is, along and up. */
+float wlSd; vec2 wlEdge, wlPer = vec2( 1.0 );
 void wlNext( float d, vec2 edge ) { if ( d > wlSd ) { wlSd = d; wlEdge = edge; } }
-void wlBox( vec2 p, vec2 size ) { vec2 q = size - abs( p ); wlNext( min( q.x, q.y ), q.x < q.y ? vec2( p.x < 0.0 ? -1.0 : 1.0, 0.0 ) : vec2( 0.0, p.y < 0.0 ? -1.0 : 1.0 ) ); }
+void wlBox( vec2 p, vec2 size ) { vec2 q = ( size - abs( p ) ) * wlPer; wlNext( min( q.x, q.y ), q.x < q.y ? vec2( p.x < 0.0 ? -1.0 : 1.0, 0.0 ) : vec2( 0.0, p.y < 0.0 ? -1.0 : 1.0 ) ); }
 /** Gathers it for a place on the front, x is how far that is from the middle of its bay. rel and crown are from the recipe, hood is 1 for a ledge over the window, 2 for a gable, 3 for an arch. */
 void wlForward( PkWall F, vec2 at, float x, vec4 rel, vec4 crown, float hood, bool piers, bool bands ) {
   float y = at.y; wlSd = -9.0; wlEdge = vec2( 0.0 );
@@ -117,7 +118,7 @@ vec3 wlWall( PkWall F, vec3 base ) {
   vec3 trim = wlTrim( base );
 
   // how the front stands forward and back. A ray that misses what stands forward goes on to the wall behind it, and on the way it may meet a side of that.
-  float lit = 1.0; vec2 lean = vec2( 0.0 ); bool ahead = false;
+  float lit = 1.0, polish = 0.0; vec2 lean = vec2( 0.0 ); bool ahead = false, side = false;
   if ( rel.x > 0.0 && ! blind && vWall.x > 1.5 ) {
     float hood = 0.0, seen = 1.0 - smoothstep( 0.1, 0.45, px ), up = clamp( ( 5.5 - y ) * 0.35, -1.0, 1.0 ); bool metal = look == ${LOOK.glass} || look == ${LOOK.office}, piers = metal || front && plan > 0.45, bands = metal || front && fract( plan * 4.0 ) > 0.45;
     if ( crown.x > 0.0 && F.win.w > 0.0 && F.cell.y >= 0.0 ) {
@@ -125,18 +126,20 @@ vec3 wlWall( PkWall F, vec3 base ) {
       float room = ground + ( F.cell.y + 1.0 ) * storey - ( bands ? rel.z : 0.0 ) - F.win.z - F.win.y - rel.w - 0.2, kind = fract( plan * 8.0 );
       hood = F.cell.y < 0.5 && crown.y > 1.5 && room > crown.x ? ( kind < 0.3 ? 2.0 : kind < 0.6 ? 3.0 : 2.0 + mod( F.cell.x, 2.0 ) ) : ( F.cell.y < 1.5 || kind > 0.5 ) && room > 0.0 ? 1.0 : 0.0;
     }
-    wlForward( F, at, in2.x, rel, crown, hood, piers, bands ); ahead = wlSd > 0.0;
+    wlPer = mix( vec2( 1.0 ), px / w, smoothstep( 0.02, 0.06, px ) ); wlForward( F, at, in2.x, rel, crown, hood, piers, bands ); ahead = wlSd > 0.0;
     #ifndef PLAIN
     if ( ! ahead && near > 0.0 ) {
-      vec2 go = clamp( F.slide, -6.0, 6.0 ) * rel.x * near; at += go; in2 += go; y = at.y; wlForward( F, at, in2.x, rel, crown, hood, piers, bands );
-      if ( wlSd > 0.0 ) { ahead = true; lit = mix( 1.0, 0.58 + 0.4 * wlEdge.y * up + 0.14 * wlEdge.x, near ); wlSd = 0.5; }
+      vec2 go = clamp( F.slide, -6.0, 6.0 ) * rel.x * near; go *= smoothstep( vec2( 1.0 ), vec2( 2.0 ), abs( go ) / w ); at += go; // no side that is thinner than a pixel and a half in2 += go; y = at.y; wlForward( F, at, in2.x, rel, crown, hood, piers, bands );
+      if ( wlSd > 0.0 ) { ahead = side = true; lit = mix( 1.0, 0.58 + 0.4 * wlEdge.y * up + 0.14 * wlEdge.x, near ); wlSd = 0.5; }
     }
-    if ( ahead ) { float fine = 1.0 - smoothstep( 0.008, 0.035, px ); lean = wlEdge * fine * ( 1.0 - smoothstep( 0.0, 0.03, wlSd ) - 0.8 * smoothstep( 0.05, 0.06, wlSd ) * ( 1.0 - smoothstep( 0.075, 0.085, wlSd ) ) ); }
+    if ( ahead ) { float fine = 1.0 - smoothstep( 0.008, 0.024, px ), d = wlSd / dot( wlEdge * wlEdge, wlPer ); lean = wlEdge * fine * ( 1.0 - smoothstep( 0.0, 0.03, d ) - 0.8 * smoothstep( 0.05, 0.06, d ) * ( 1.0 - smoothstep( 0.075, 0.085, d ) ) ); }
     #endif
-    // what stands forward keeps the light from the wall beside it, and on the side away from the lamps a good deal further
-    if ( ! ahead ) lit = 1.0 - 0.62 * seen * exp( wlSd * ( wlEdge.y * up < 0.0 ? 4.5 : 11.0 ) );
-    if ( ! low || which == ${LOOK.brick} ) base = mix( base, trim, clamp( wlSd / px + 0.5, 0.0, 1.0 ) * mix( 0.35, 1.0, seen ) );
-    if ( ahead ) layer = int( ( low ? made.x : made.y ) + 0.5 );
+    // what stands forward keeps the light from the wall beside it, and on the side away from the lamps a good deal further. That shadow is a hand wide: taken is its mean over the whole pixel
+    float over = clamp( wlSd / px + 0.5, 0.0, 1.0 );
+    if ( ! side ) { float k = wlEdge.y * up < 0.0 ? 4.5 : 11.0, per = dot( wlEdge * wlEdge, wlPer ), wide = px / per, d = wlSd / per; lit = 1.0 - 0.62 * seen * ( exp( k * min( d + 0.5 * wide, 0.0 ) ) - exp( k * min( d - 0.5 * wide, 0.0 ) ) ) / ( k * wide ); }
+    if ( ! low || which == ${LOOK.brick} ) base = mix( base, trim, over * mix( 0.35, 1.0, seen ) );
+    // a pixel has one photograph, but shines as much as both materials in it together: along a street that is most of what is seen of metal
+    int front1 = int( ( low ? made.x : made.y ) + 0.5 ); polish = mix( uWlKind[ layer ].z, uWlKind[ front1 ].z, over ); if ( ahead ) layer = front1; polish -= uWlKind[ layer ].z;
   }
   if ( plaster ) {
     if ( blind ) { layer = ${STUFF.bare}; base = vec3( 0.17, 0.163, 0.155 ); } // the wall that the next house was to be built against: rough grey render, and common bricks where it has come off
@@ -206,7 +209,7 @@ vec3 wlWall( PkWall F, vec3 base ) {
     vec2 size = vec2( bay / ( pick < 4.0 ? 2.0 : 1.0 ), storey / ( plan > 0.5 ? 2.0 : 3.0 ) ), q = vec2( at.x, y - ground ) / size, e = ( 0.5 - abs( fract( q ) - 0.5 ) ) * size;
     base *= ( 0.9 + 0.2 * hash( vec3( floor( q ), seed ) ) ) * ( 1.0 - 0.5 * max( within( e.x, 0.01, w.x ), within( e.y, 0.01, w.y ) ) );
   }
-  base = wlStuff( layer, at, pkDx, pkDy, base ); gloss = max( gloss, wlShine ); base *= lit * wlLight( lean + wlLean, y );
+  base = wlStuff( layer, at, pkDx, pkDy, base ); gloss = max( gloss, wlShine + polish ); base *= lit * wlLight( lean + wlLean, y );
   // the light of the street does not reach far up, and bricks keep their red there
   base *= cloud * mix( vec3( 1.06, 1.0, 0.94 ), look == ${LOOK.brick} ? vec3( 0.9, 0.8, 0.82 ) : vec3( 0.62, 0.62, 0.74 ), smoothstep( 2.0, 26.0, y ) );
   // what is glazed or of metal shows the sky where the look glances along it, but not where the city is quiet

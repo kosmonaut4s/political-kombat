@@ -1,6 +1,6 @@
 import { life } from './LifeField';
 import { Revival } from './Revival';
-import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, ShaderChunk, type ShaderMaterial, type Texture, Vector3, WebGLRenderTarget } from 'three';
+import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, ShaderChunk, type ShaderMaterial, type Texture, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { ACTOR_LAYER, markActor, PlanarReflection } from '@/game/rendering/PlanarReflection';
 import { defaultPost, type PostParams } from '@/game/rendering/PostPipeline';
@@ -185,17 +185,20 @@ export class CityView implements View {
     const key = keyOf(c.cx, c.cz); for (const l of this.layers) if (l.add) this.due.push({ l, c, key });
     // before the first picture, and where somebody stands, all of it is there at once
     if (Number.isNaN(this.eye.x) || (chunkOf(this.eye.x) === c.cx && chunkOf(this.eye.z) === c.cz)) this.build(Infinity);
+    if (!this.begun) { this.begun = true; void this.warm(new PerspectiveCamera(), true); } // the first house is enough to have the shader of all houses made while the rest still comes
   }
+  private begun = false;
   /** Goes on building for so many milliseconds. */
   private build(ms: number) { const from = performance.now(); while (this.due.length) { const { l, c, key } = this.due.shift()!; l.add!(c, key); if (performance.now() - from > ms) return; } }
   /** Nobody looks: everything that has come is built and has its shaders made, as fast as it goes. */
   async hurry(lens: PerspectiveCamera): Promise<void> {
     this.mark(); this.people.hasten(lens); this.sky.hasten();
     while (this.due.length) { this.build(8); await breath(); }
+    const made = this.warm(lens, true); // the driver makes them beside everything else, and for that of the houses it needs longer than for all pictures
     await stuffCame(); // or the houses would stand there smooth at first
     const sheets = new Set<Texture>(), take = (v: unknown) => { const t = v as Texture | null; if (t?.isTexture && t.version && !t.isRenderTargetTexture) sheets.add(t); };
     this.world.traverse((o) => { for (const m of ([] as Material[]).concat((o as Mesh).material ?? [])) { for (const v of Object.values(m)) take(v); for (const { value } of Object.values((m as ShaderMaterial).uniforms ?? {})) take(value); } });
-    await this.gr.upload(sheets); await this.warm(lens, true);
+    await this.gr.upload(sheets); await made; await this.warm(lens, true);
   }
   /** Nothing waits to be built, to be worked out or for its shaders. */
   get whole(): boolean { return !this.due.length && !this.warming && !baking() && !this.people.waits && !this.sky.waits; }
