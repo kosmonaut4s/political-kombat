@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, Points, ShaderMaterial, TorusGeometry, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, PlaneGeometry, Points, ShaderMaterial, TorusGeometry, Vector3, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { type Cat, CLOCK, type District, DISTRICTS, SCAFFOLD, SIGNAL_TOWER, type SiteKind, SITES } from '../../city/life';
@@ -15,8 +15,8 @@ import { Shows } from './Shows';
 import { SkySignal } from './SkySignal';
 import { Wakening } from './Wakening';
 
-/** What a corner is made of: painted or plain, with writing from the large picture, water, or metal that rusts until somebody looks after it. */
-const M = { plain: 0, writing: 1, water: 2, metal: 3 } as const;
+/** What a corner is made of: painted or plain, with writing from the large picture, water, metal that rusts until somebody looks after it, or a wall of screens that moves with the music. */
+const M = { plain: 0, writing: 1, water: 2, metal: 3, screen: 4 } as const;
 /** Something that is there while a part of its district is at least at `from` and below `to`. */
 interface Thing { x: number; z: number; turn: number; cat: Cat; from: number; to: number; parts: BufferGeometry[]; /** blocks the way while it is there: half its width and depth and its height */ solid?: readonly [number, number, number]; /** stands there as a real model instead */ yard?: Yard['kind']; /** or as one of these */ gift?: Gift }
 
@@ -48,7 +48,7 @@ function picture(c: CanvasRenderingContext2D, w: number, h: number) {
 const leave = () => [plate(1, 1.1, 0.6, -0.5, 1.05, 0.92, 0.05), make(rod(0.03, 1.1, -0.5, 0, 0.9), STEEL)];
 /** What shines on the wall of screens. */
 function show(): BufferGeometry[] {
-  const out: BufferGeometry[] = [plate(4, 3.2, 1.3, -2, 3.3, -1.97, 1.5)];
+  const out: BufferGeometry[] = [plate(4, 3.2, 1.3, -2, 3.3, -1.97, 1.5), make(new PlaneGeometry(7.7, 3.8).translate(0, 2.95, -1.998), [1, 1, 1], 1, M.screen)];
   // a bear out of tubes, on its hind legs
   const line = [[0.5, 0], [0.55, 1.2], [0.35, 1.9], [0.95, 2.1], [1.25, 1.75], [1.45, 1.95], [1.1, 2.55], [0.6, 2.7], [0.75, 3.1], [0.6, 3.45], [0.35, 3.4], [0.05, 3.5], [-0.15, 3.35], [-0.3, 2.9], [-0.55, 2.2], [-0.7, 1.2], [-0.95, 0], [-0.35, 0], [-0.2, 0.8], [0.05, 0.8], [0.1, 0], [0.5, 0]] as const;
   for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], l = Math.hypot(bx - ax, by - ay); out.push(make(new CylinderGeometry(0.045, 0.045, l + 0.05, 6).rotateZ(-Math.atan2(bx - ax, by - ay)).translate(1.3 + (ax + bx) / 2, 1.35 + (ay + by) / 2, -1.96), i % 7 === 3 ? CYAN : PINK, 2.8)); }
@@ -131,6 +131,13 @@ export class Revival implements Layer {
             float r = cloud( vP * 2.3 ) * 0.6 + cloud( vP * 7.0 ) * 0.3 + cloud( vP * 19.0 ) * 0.1, rust = 1.0 - smoothstep( 0.0, 0.16, vOwn.z * 1.2 - r * ( of == ${M.metal} ? 1.05 : 0.8 ) );
             c = mix( c, mix( vec3( 0.17, 0.065, 0.022 ), vec3( 0.06, 0.03, 0.02 ), cloud( vP * 11.0 ) ), rust * ( of == ${M.metal} ? 0.95 : 0.8 ) ); wet = mix( of == ${M.metal} ? 0.85 : 0.35, 0.05, rust );
           } else if ( of == ${M.water} ) { float l = length( vP.xz ), w = sin( l * 9.0 - uTime * 4.0 ) + sin( vP.x * 7.0 + uTime * 2.3 ) * sin( vP.z * 6.0 - uTime * 1.9 ); n = normalize( n + vec3( vP.x, 0.0, vP.z ) / max( l, 0.1 ) * w * 0.12 ); c *= 1.0 + 0.5 * w * 0.5; wet = 1.0; }
+          else if ( of == ${M.screen} ) {
+            // 32 bars that jump, mirrored below a quiet line, on waves of colour; its points melt into one another before they are finer than the picture
+            vec2 p = vUv * vec2( 128.0, 64.0 ), q = floor( p ); float t = uTime * ( 1.0 - uStill ), b = floor( q.x / 4.0 ), beat = exp( - fract( t * 2.0 ) * 3.0 );
+            float high = ( 0.16 + 0.1 * sin( b * 0.9 + t * 2.1 ) + 0.08 * sin( b * 2.3 - t * 3.7 ) + 0.06 * sin( b * 5.1 + t * 5.3 ) ) * ( 0.75 + 0.45 * beat ), y = abs( q.y / 64.0 - 0.3 ), bar = step( y, y > 0.0 && q.y < 19.0 ? high * 0.4 : high ) * step( 0.5, mod( q.x, 4.0 ) );
+            vec3 tone = mix( vec3( 0.05, 0.7, 1.0 ), vec3( 1.0, 0.1, 0.6 ), smoothstep( 0.0, 0.3, y ) ); float wave = 0.5 + 0.5 * sin( q.x * 0.05 + sin( q.y * 0.09 + t * 0.5 ) * 1.6 - t * 0.7 );
+            c = tone * bar * 0.55 + mix( vec3( 0.05, 0.02, 0.16 ), vec3( 0.02, 0.1, 0.2 ), wave ) * ( 0.7 + 0.5 * beat );
+            vec2 w = fwidth( p ), e = abs( fract( p ) - 0.5 ); c *= mix( 1.5 * ( 1.0 - smoothstep( 0.3, 0.46, max( e.x, e.y ) ) ), 0.85, smoothstep( 0.1, 0.28, max( w.x, w.y ) ) ); wet = 0.1; }
           gl_FragColor = vec4( lit( vWhat.y > 1.0 ? c * 0.12 : c, n, wet ) + c * glow, 1.0 );
           #include <fog_fragment>
         }`,

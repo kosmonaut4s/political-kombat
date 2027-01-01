@@ -4,6 +4,7 @@ import { Rng } from '@/utils/random';
 import { type Kit, type Lamps, LAMPS, lampsOf, readKit, siteLook } from '../site/SiteKit';
 import { type Item, put } from './RevivalWorks';
 import { type Shared, uStill } from './shared';
+import { StageLight } from './StageLight';
 
 /** What a district gets back, or what lies there until then. */
 export type Gift = 'tub' | 'dry' | 'bloom' | 'bloom2' | 'shut' | 'cafe' | 'slate' | 'junk' | 'market' | 'seat' | 'deck' | 'sheet' | 'show';
@@ -55,9 +56,9 @@ const load = () => (file ??= readKit(assetUrl('assets/plaza/plaza.glb'), [assetU
 export class RevivalPlaza {
   private kit: Kit | null = null; private asked = false; private gone = false; private drawn = 0; private readonly seen = new Vector3(Infinity, 0, Infinity);
   private readonly lamps: Lamps = lampsOf(); private readonly was: Float32Array; private readonly made = new Map<string, InstancedMesh>(); private looks: ReturnType<typeof siteLook>[] = [];
-  private readonly items: { item: Part; i: number }[];
+  private readonly items: { item: Part; i: number }[]; private readonly beams: StageLight;
 
-  constructor(private readonly s: Shared, private readonly given: readonly Given[]) { this.was = new Float32Array(given.length).fill(-1); this.items = given.flatMap(({ kind }, i) => GIFTS[kind].map((item) => ({ item, i }))); }
+  constructor(private readonly s: Shared, private readonly given: readonly Given[]) { this.beams = new StageLight(s); this.was = new Float32Array(given.length).fill(-1); this.items = given.flatMap(({ kind }, i) => GIFTS[kind].map((item) => ({ item, i }))); }
 
   private async fetch() {
     this.asked = true;
@@ -78,7 +79,7 @@ export class RevivalPlaza {
   update(near: boolean, at: readonly Vector4[], x: number, z: number) {
     if (near && !this.asked) void this.fetch(); if (!this.kit) return;
     // the first pictures show all of it once, so that nothing has to be compiled later
-    const first = this.drawn < 2; if (first) this.drawn++; for (const m of this.made.values()) m.visible = near || first; if (!near) return;
+    const first = this.drawn < 2; if (first) this.drawn++; for (const m of this.made.values()) m.visible = near || first; if (!near) { this.beams.show(undefined); return; }
     let other = first || Math.hypot(x - this.seen.x, z - this.seen.z) > 4; at.forEach((v, i) => { if (v.w !== this.was[i]) { this.was[i] = v.w; other = true; } }); if (!other) return; this.seen.set(first ? Infinity : x, 0, z); // and what is too far away goes in the next one
     const { detail } = this.s.q, far = detail ? 50 : 32, feet = this.given.map((g, i) => new Matrix4().compose(new Vector3(at[i].x, at[i].y, at[i].z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.turn), new Vector3().setScalar(at[i].w))), away = at.map((v) => Math.hypot(v.x - x, v.z - z)), n = new Map<string, number>(), m = new Matrix4();
     this.items.forEach(({ item, i }, k) => {
@@ -86,6 +87,7 @@ export class RevivalPlaza {
       const mesh = this.made.get(item.name)!, j = n.get(item.name) ?? 0; n.set(item.name, j + 1); mesh.setMatrixAt(j, m.multiplyMatrices(feet[i], item.at)); if (item.hue) mesh.setColorAt(j, item.hue);
     });
     for (const [name, mesh] of this.made) { mesh.count = n.get(name) ?? 0; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    const stage = this.given.findIndex((g, i) => g.kind === 'show' && at[i].w > 0.9); this.beams.show(first ? feet[0] : feet[stage]);
     // there are more of them than lamps: the nearest ones shine
     const lit = this.given.map((g, i) => ({ l: LIT[g.kind], i })).filter(({ l, i }) => l && at[i].w > 0.9).sort((a, b) => away[a.i] - away[b.i]), { uLampAt, uLampWay, uLampHue } = this.lamps;
     for (let k = 0; k < LAMPS; k++) {
@@ -93,5 +95,5 @@ export class RevivalPlaza {
       uLampAt.value[k].set(p.x, p.y, p.z, power); uLampWay.value[k].set(w.x, w.y, w.z, from); uLampHue.value[k].setRGB(...hue);
     }
   }
-  dispose() { this.gone = true; for (const m of this.made.values()) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); } for (const l of this.looks) l.dispose(); if (this.kit) { for (const t of [...this.kit.sheets.own, ...this.kit.sheets.raw]) t.dispose(); file = undefined; } }
+  dispose() { this.gone = true; this.beams.dispose(); for (const m of this.made.values()) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); } for (const l of this.looks) l.dispose(); if (this.kit) { for (const t of [...this.kit.sheets.own, ...this.kit.sheets.raw]) t.dispose(); file = undefined; } }
 }
