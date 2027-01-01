@@ -7,6 +7,16 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Alexanderplatz: echte Blumen, Cafés und Marktstände',
+    points: [
+      'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht.',
+      'Vorher liegt dort Gerümpel: ein altes Sofa, Fernseher, Reifen, Müllsäcke und Kartons. In den Beeten steht Vertrocknetes, und die Stühle stehen auf den Tischen.',
+    ],
+    places: [
+      { id: 'platz-cafe', x: 2390.5, z: -213.5, heading: 0.66, title: 'Blumen, Kaffee, Obst', text: 'Stell Dich an die Kreidetafel vom Café Formlos. Die Beete und die Marktstände stehen ringsum. Ist es noch dunkel, bring zuerst Licht auf den Platz.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Kopfstein, Metall und Lichtlauf zum Hören',
     points: [
       'Deine Schritte klingen nach dem, worauf Du läufst: altes Kopfsteinpflaster in kleinen Straßen, hohle Metallplatten auf Plätzen und am Bordstein.',

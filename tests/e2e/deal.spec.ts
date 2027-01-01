@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { open, SLOW, worldLive } from './helpers';
+import { open, SLOW, undrawn, worldLive } from './helpers';
 
 interface Talks { moods: number[]; last: number; sign(i: number): string }
 interface W { __world: { ground: { height(x: number, z: number): number | null }; mover: object; camera: { yaw: number }; extras: { job?: { deal: Talks | null } }[] } }
@@ -19,6 +19,8 @@ test('Berlin: coalition talks are won when all three are equally unhappy, and br
   const put = (x: number, z: number, heading: number) => page.evaluate(([x, z, h]) => { const w = (window as unknown as W).__world; Object.assign(w.mover, { x, z, y: w.ground.height(x, z) ?? 1, vx: 0, vy: 0, vz: 0, heading: h }); w.camera.yaw = h; }, [x, z, heading]);
   await put(-567, -141, -Math.PI / 2); await expect(use).toContainText(/Auftrag annehmen: Koalitionsverhandlung/i, { timeout: 60_000 * SLOW }); await page.keyboard.press('KeyE');
   await expect(job).toContainText(/Ziel: alle auf 2/i, { timeout: 60_000 * SLOW });
+  // all of it has been drawn by now, from here on it is only asked what happens
+  await undrawn(page);
   for (let n = 0, now = await look(page); now && n < 24; n++, now = await look(page)) {
     const [i] = now.way; expect(i, now.state).toBeDefined(); const { state } = now; await put(...TABLES[i]);
     await expect(use).toContainText(new RegExp(`Unterschreiben lassen: ${NAMES[i]}`, 'i'), { timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE'); await expect.poll(async () => (await look(page))?.state).not.toBe(state);
