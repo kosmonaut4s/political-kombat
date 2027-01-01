@@ -69,6 +69,8 @@
 * **Anbauten sind richtige Häuser:** Rund 2.800 Hausteile, die in den amtlichen Daten „Überdachung“ heißen, standen als schwarze Glaskästen ohne Tür da. Sie haben jetzt Bauart, Farbe und Türen des Hauses, an dem sie hängen. Auch rund 430 hohe Häuser, die als Blechschuppen galten, gehören jetzt zu ihrem Viertel
 * **Gezeichnet wird, was man sieht:** Dünne Teile nur in der Nähe (90 m, NIEDRIG 36 m), Modelle und Horizont nur in Blickrichtung. Scheiben und Gitter haben weiche Kanten
 * **Eine Haustür je Haus:** Nebeneingänge stehen mindestens 14 m auseinander, Schuppen haben Rolltore, Terrassenmauern keine Tür
+* **Ruhige Häuser beim Laufen:** Sprossen, Türholme, Fallrohre, Vorhangfalten und die Schatten neben Pfosten und Bändern gehen in ihren Mittelton und dann in die Wand über, bevor sie schmaler als anderthalb Bildpunkte werden, auf allen Grafikstufen. Aus der Nähe bleiben alle Formen, wie sie sind
+* **Berlin lädt schneller:** Das größte Grafikprogramm der Stadt, das der Häuser, entsteht jetzt, sobald das erste Haus da ist, und nicht erst, wenn alles andere geladen ist
 * **Haus und Gehweg gehören zusammen:** Jede Haustür, Ladentür und jedes Rolltor steht auf einem Stein, der bis zum Pflaster reicht, auch wo der Gehweg tiefer liegt. Wo Wand und Boden sich treffen, liegt eine Schattenfuge mit Spritzrand
 * **Licht im Haus statt davor:** Lichtbilder über die ganze Front nur noch an einzelnen Häusern, sonst verstecktes Licht hinter Gesimsen und in Fugen. Lichtrahmen nur noch um einen Teil der Schaufenster
 * **Behoben:** An Häusern mit gerader Fensterzahl hing das Vordach ein Fenster neben der Tür

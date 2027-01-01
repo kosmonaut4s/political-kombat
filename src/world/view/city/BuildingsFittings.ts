@@ -20,6 +20,8 @@ const SHIFT = 1.5, TURN = 0.09, AROUND = 16, ROOM = 0.34;
 const EACH = 12, PLATE = KINDS.indexOf('plate'), FLOWERS = KINDS.indexOf('flowers'), RAIL = KINDS.indexOf('rail');
 /** Too small to be seen from the other side of the street: only in the nearest third, and then with all their corners, which saves a draw for each. */
 const TINY: ReadonlySet<number> = new Set((['plate', 'bell', 'eye', 'post', 'lion'] as const).map((k) => KINDS.indexOf(k)));
+/** Flat on the wall: whoever looks along the street sees them much narrower than they are. */
+const FLAT: ReadonlySet<number> = new Set((['portal', 'front', 'gate', 'oak', 'glass', 'slide', 'shutter', 'rail', 'plate'] as const).map((k) => KINDS.indexOf(k)));
 /** What blooms in the boxes of a house. */
 const PETALS = ['#ff2a22', '#ff5aa0', '#fff2e0', '#a45cff', '#ff9a2e'] as const;
 
@@ -60,19 +62,22 @@ ${AROUND_GLSL}
 vec3 pkGlow, pkN;`;
 const FRAG = /* glsl */`
 {
-  vec4 c = texture2D( uSheet, vPic ), s = texture2D( uSkin, vPic );
+  // how many metres of it one pixel is wide. A bar of a door that is thinner than a pixel and a half would come and go with each step: before that the door turns into its mean colour, and at last into the wall behind it. Lamps are made of thinner bars
+  bool flat1 = vHome.z > 3.5; vec3 V = normalize( vRay ); float wide = length( dFdx( V ) ) * length( vRay ) / ( flat1 ? max( 0.06, abs( dot( V, vO ) ) ) : 1.0 ), gone = smoothstep( 0.25, 0.6, wide ), blur = smoothstep( 0.008, 0.025, flat1 ? wide : wide * 3.0 );
+  // a metre is about a tenth of the sheet; a face that is seen along its plane needs more
+  vec2 gx = dFdx( vPic ), gy = dFdy( vPic ); float most = max( wide * 0.1, max( length( gx ), length( gy ) ) ); gx = mix( gx, vec2( most, 0.0 ), blur ); gy = mix( gy, vec2( 0.0, most ), blur ); vec4 c = textureGrad( uSheet, vPic, gx, gy ), s = textureGrad( uSkin, vPic, gx, gy );
   // panes and the gaps of railings are holes: their edge is as soft as a dot is large, and bars that are thinner than a dot cover a part of it
-  float cover = clamp( ( c.a / 0.3 - 0.5 ) * clamp( 0.0008 / ( fwidth( vPic.x ) + fwidth( vPic.y ) ), 1.0, 4.0 ) + 0.5, 0.0, 1.0 ); if ( cover < 0.03 ) discard;
-  float y = vAt.y, smooth1 = clamp( s.g * 2.0 - 0.5, 0.0, 1.0 ), shine = clamp( c.a * 1.4286 - 0.4286, 0.0, 1.0 ), still = mod( vHome.z, 2.0 ) > 0.5 ? 0.3 : 1.0; vec3 V = normalize( vRay ), lin = c.rgb * c.rgb;
+  float cover = clamp( ( c.a / 0.3 - 0.5 ) * clamp( 0.0008 / ( fwidth( vPic.x ) + fwidth( vPic.y ) ), 1.0, 4.0 ) + 0.5, 0.0, 1.0 ) * ( 1.0 - gone ); if ( cover < 0.03 ) discard;
+  float y = vAt.y, smooth1 = clamp( s.g * 2.0 - 0.5, 0.0, 1.0 ), shine = clamp( c.a * 1.4286 - 0.4286, 0.0, 1.0 ), still = mod( vHome.z, 2.0 ) > 0.5 ? 0.3 : 1.0; vec3 lin = c.rgb * c.rgb;
   #ifdef PLAIN
   pkN = normalize( vNormalAt );
   #else
-  vec2 lean = vec2( s.b - s.g, s.r - s.g ) * 4.0; pkN = normalize( vX * lean.x + vY * lean.y + vZ * sqrt( max( 0.03, 1.0 - dot( lean, lean ) ) ) );
+  vec2 lean = vec2( s.b - s.g, s.r - s.g ) * 4.0 * ( 1.0 - smoothstep( 0.008, 0.03, wide ) ); pkN = normalize( vX * lean.x + vY * lean.y + vZ * sqrt( max( 0.03, 1.0 - dot( lean, lean ) ) ) );
   #endif
   // the grading of the night makes dark colours stronger than they were mixed, see paint in BuildingsWalls
   float lum = dot( lin, vec3( 0.3, 0.5, 0.2 ) ); vec3 base = pow( max( lin, vec3( 0.0 ) ), vec3( 0.6 ) ) * pow( max( lum, 0.0 ), 0.4 ) * 0.46;
   base = max( base, vec3( 0.042, 0.044, 0.05 ) ); // black paint is not a hole in the picture
-  if ( vHome.z > 1.5 ) base = mix( base, vPaint * lin.r * 0.75, smoothstep( 0.06, 0.2, lin.r - max( lin.g, lin.b ) ) ); // what blooms has a colour of each house
+  if ( mod( vHome.z, 4.0 ) > 1.5 ) base = mix( base, vPaint * lin.r * 0.75, smoothstep( 0.06, 0.2, lin.r - max( lin.g, lin.b ) ) ); // what blooms has a colour of each house
   else base = mix( base, vPaint * ( lin.g * 3.2 + 0.03 ), s.a );
   // years of nobody being in charge
   base = mix( vec3( dot( base, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 0.75, 0.7, 0.6 ), base, 0.35 + 0.65 * vHome.y );
@@ -191,7 +196,7 @@ export class Fittings {
         const set = this.sets[kind * 2 + (tiny && nearWall || d < (high ? nearRoof : nearWall) * (kind === FLOWERS ? 0.45 : 1) ? 0 : 1)]; if ((set.n + 1) * EACH > set.data.length) { const more = new Float32Array(set.data.length * 2); more.set(set.data); set.data = more; }
         const to = set.data, i = set.n++ * EACH;
         to[i] = fits[o + 1] + px; to[i + 1] = fits[o + 2]; to[i + 2] = fits[o + 3] + pz; to[i + 3] = fits[o + 4]; to[i + 4] = fits[o + 5]; to[i + 5] = fits[o + 6]; to[i + 6] = fits[o + 7]; to[i + 7] = fits[o + 12];
-        to[i + 8] = fits[o + 8]; to[i + 9] = fits[o + 9]; to[i + 10] = fits[o + 10] & QUIET ? 1 : 0; to[i + 11] = kind === PLATE ? 10 : kind === FLOWERS ? 11 + (fits[o + 9] % PETALS.length) : fits[o + 11];
+        to[i + 8] = fits[o + 8]; to[i + 9] = fits[o + 9]; to[i + 10] = (fits[o + 10] & QUIET ? 1 : 0) + (FLAT.has(kind) ? 4 : 0); to[i + 11] = kind === PLATE ? 10 : kind === FLOWERS ? 11 + (fits[o + 9] % PETALS.length) : fits[o + 11];
       }
     }
     this.room(); return true;

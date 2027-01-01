@@ -35,6 +35,11 @@ describe('shader maths is defined on every graphics driver', () => {
     expect(all.length).toBeGreaterThan(20);
     expect(all.filter((c) => !guarded(c.list[0])).map((c) => c.at)).toEqual([]);
   });
+  it('no comment swallows the code behind it: the sides of all reliefs were gone once, and nothing said so', () => {
+    const code = /^(?!\s*(?:\/\/|\*|\/\*)).*?[;{}]\s*\/\/.*;\s*(?:[a-zA-Z_]\w*(?:\.\w+)?\s*(?:[-+*/]?=|\()|(?:float|int|bool|vec[234])\s)/;
+    expect(code.test('at += go; // no thin side in2 += go; y = at.y; f( at );')).toBe(true); expect(code.test('at += go; // no thin side; it would tremble')).toBe(false);
+    expect(files('src/world').concat(files('src/game/rendering')).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (code.test(l) ? [`${f}:${i + 1}`] : [])))).toEqual([]);
+  });
   it('an empty place among the bits of a ride is never drawn: it holds -99 everywhere, also as its life', () => {
     const rule = /if \( t < 0\.0 \|\| (.+?) \|\| uCalm > 0\.5 \) \{/.exec(readFileSync('src/world/view/city/RideFx.ts', 'utf8'))?.[1], gone = new Function('t', 'life', `return ${rule}`) as (t: number, life: number) => boolean;
     for (const clock of [0, 60, 2999]) expect(gone(clock + 99, -99)).toBe(true);

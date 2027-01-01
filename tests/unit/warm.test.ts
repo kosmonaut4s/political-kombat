@@ -32,6 +32,10 @@ describe('the shaders of the city', () => {
     const { world, prepare, warm, fake } = city(), again = () => { world.clear(); world.add(new Mesh(new BoxGeometry(), look)); return warm(); }, look = new MeshStandardMaterial(); await again();
     fake.shared.q.id = 'LOW'; await again(); expect(prepare).toHaveBeenCalledTimes(2); fake.shared.q.id = 'HIGH'; await again(); expect(prepare).toHaveBeenCalledTimes(2);
   });
+  it('begin with the first house that comes, once, and not only when the whole city stands: the graphics driver needs longer for that of the houses than for all pictures', () => {
+    const warm = vi.fn(async () => {}), build = vi.fn(), fake = { layers: [{ add: () => {} }], due: [], eye: { x: NaN, z: NaN }, build, warm, begun: false }, add = (cx: number) => CityView.prototype.add.call(fake as never, { cx, cz: 0 } as never);
+    add(0); expect(build).toHaveBeenCalledTimes(1); expect(warm).toHaveBeenCalledTimes(1); expect(build.mock.invocationCallOrder[0]).toBeLessThan(warm.mock.invocationCallOrder[0]); add(1); expect(warm).toHaveBeenCalledTimes(1);
+  });
   it('are made for the shadow as well, and the mesh keeps its own look', async () => {
     const { world, prepare, warm } = city(), look = new MeshStandardMaterial(), a = new Mesh(new BoxGeometry(), look); a.castShadow = true; world.add(a); await warm();
     expect(prepare).toHaveBeenCalledTimes(2); expect(a.material).toBe(look); expect(a.layers.mask).toBe(1);

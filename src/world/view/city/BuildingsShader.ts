@@ -129,7 +129,7 @@ vec3 rain( vec2 p, float id, float high, float many, float px ) {
   for ( float k = 34.0; k < 80.0; k += 31.0 ) {
     vec2 q = p * k + id * 61.0, c = floor( q ); float h = hash( vec3( c, id * 31.0 + k ) ), r = 0.13 + 0.22 * fract( h * 57.0 ); vec2 d = ( q - c - 0.5 - ( vec2( fract( h * 131.0 ), fract( h * 293.0 ) ) - 0.5 ) * 0.4 ) / r;
     // drops that would be smaller than a pixel glitter: what stays of them is how much of the pane they cover
-    float fine = 1.0 - smoothstep( 0.1, 0.32, px * k ); if ( h < many ) s += vec3( d * 0.55, 1.0 ) * ( 1.0 - smoothstep( 0.65, 1.0, length( d ) ) ) * fine; s.z += many * 0.14 * ( 1.0 - fine );
+    float fine = 1.0 - smoothstep( 0.07, 0.22, px * k ); if ( h < many ) s += vec3( d * 0.55, 1.0 ) * ( 1.0 - smoothstep( 0.65, 1.0, length( d ) ) ) * fine; s.z += many * 0.14 * ( 1.0 - fine );
   }
   float x = p.x * 6.5 + id * 17.0, n = floor( x ), h = hash( vec3( n, id * 77.0, 5.0 ) );
   if ( h < 0.42 ) {
@@ -203,7 +203,9 @@ const FRAG = /* glsl */`
       // lit like the wall it is on: a ledge without that would be a black line
       pkGlow += base * wlNight( y );
     } else if ( matter == ${MATTER.metal} ) base = vec3( 0.085, 0.08, 0.08 ) * ( side ? 1.0 - 0.55 * joint( y, 0.09, 0.03, w.y ) : 1.0 );
-    else if ( matter == ${MATTER.pipe} ) { float r = clamp( u / 0.055 - 1.0, -1.0, 1.0 ); base = mix( vec3( 0.13, 0.135, 0.145 ), vTone * 0.8, step( 0.5, vHouse.y ) ) * ( 1.0 - 0.6 * r * r + 0.25 * r ) * ( 1.0 - 0.5 * joint( y, 2.1, 0.07, w.y ) ); pkGlow += base * wlNight( y ); }
+    else if ( matter == ${MATTER.pipe} ) { float r = clamp( u / 0.055 - 1.0, -1.0, 1.0 ); base = mix( vec3( 0.13, 0.135, 0.145 ), vTone * 0.8, step( 0.5, vHouse.y ) ) * ( 1.0 - 0.6 * r * r + 0.25 * r ) * ( 1.0 - 0.5 * joint( y, 2.1, 0.07, w.y ) );
+      // from afar it takes on the colour of its wall, before it is thinner than a pixel and a half
+      base = mix( base, vTone * mix( vec3( 1.0 ), vec3( 0.62, 0.62, 0.74 ), smoothstep( 2.0, 26.0, y ) ), smoothstep( 0.03, 0.075, length( dFdx( V ) ) * length( vRay ) ) ); pkGlow += base * wlNight( y ); }
     else if ( matter == ${MATTER.awning} ) { float stripe = joint( u + 0.2, 0.8, 0.4, w.x ); base = mix( vec3( 0.42, 0.4, 0.37 ), vHouse.y > 0.6 ? vec3( 0.32, 0.03, 0.05 ) : vHouse.y > 0.3 ? vec3( 0.03, 0.12, 0.2 ) : vec3( 0.16, 0.04, 0.2 ), stripe ); pkGlow += base * ( vOut.y < 0.0 ? 0.5 : 0.1 ) * vec3( 1.0, 0.75, 0.5 ); }
     else if ( matter == ${MATTER.balcony} ) {
       float up = fract( ( y - vForm.x + 0.14 ) / vGrid.y ) * vGrid.y;
@@ -322,7 +324,7 @@ const FRAG = /* glsl */`
         vec3 light = vec3( 0.62 ), from = street * 0.55 + vec3( 0.032, 0.028, 0.06 ), dark = from * 0.3; float off = shop ? 0.0 : 1.0 - min( on, 1.0 );
         #ifdef PLAIN
         light *= shop ? ( 0.5 + 0.35 * in2.y ) * ( 1.0 - 0.6 * joint( in2.y, 0.52, 0.09, w.y ) ) : 0.75 + 0.35 * smoothstep( 0.0, storey, in2.y );
-        if ( shop ) bar = max( within( abs( d.x ) - size.x * 0.34, 0.05, w.x ), within( d.y - size.y * 0.62, 0.04, w.y ) );
+        if ( shop ) bar = max( within( abs( d.x ) - size.x * 0.34, 0.05, w.x ), within( d.y - size.y * 0.62, 0.04, w.y ) ); else if ( door ) bar = 0.0; // it would look out from behind the bar of the model, thinner than a pixel
         #endif
         // no bars of the window behind the panes of the door that stands before it
         if ( pass > 0.0 ) bar *= 1.0 - within( in2 - vec2( 0.0, 1.3 ), vec2( pass + 0.06, 1.36 ), w );
@@ -345,7 +347,7 @@ const FRAG = /* glsl */`
         #ifdef ROOMS
         // no two casements hang the same way, so what they show breaks off from one to the next; the glass of old houses is wavy, and there is rain on all of it
         vec2 leaf = shop ? step( size * vec2( 0.34, 0.62 ), vec2( abs( e.x ), e.y ) ) * vec2( sign( e.x ), 1.0 ) : step( vec2( look == ${LOOK.modern} || look == ${LOOK.office} ? - size.x * 0.34 : 0.0, size.y * 0.39 ), e );
-        float lie = hash( vec3( leaf * 3.0, own * 97.0 ) ), wet = 1.0 - smoothstep( 0.004, 0.012, px ); vec4 wave = texture2D( uGrain, e * 0.19 + own * 7.0 );
+        float lie = hash( vec3( leaf * 3.0, own * 97.0 ) ), wet = 1.0 - smoothstep( 0.003, 0.008, px ); vec4 wave = texture2D( uGrain, e * 0.19 + own * 7.0 );
         vec2 lean = ( ( vec2( lie, fract( lie * 43.0 ) ) - 0.5 ) * 0.035 + ( wave.ra - 0.5 ) * ( look == ${LOOK.old} && ! shop ? 0.07 : 0.012 ) ) * near;
         if ( wet > 0.0 ) { vec3 d = rain( e, own, size.y, 0.45 * wave.b, px ); lean += d.xy * wet; drop = min( d.z, 1.0 ) * wet; }
         vec3 glass = mirrored( vRay + cameraPosition, reflect( V, normalize( vOut + T * lean.x + vec3( 0.0, lean.y, 0.0 ) ) ), mix( 4.5, 0.9, near ), street );
