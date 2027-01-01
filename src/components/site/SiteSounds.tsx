@@ -53,7 +53,7 @@ export function SiteSounds() {
         <details key={group} className="mt-3 border-t border-edge pt-3">
           <summary className="cursor-pointer text-lg">{group} ({Object.keys(sounds).length})</summary>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">{Object.entries(sounds).map(([id, title]) => (
-            <li key={id} className="flex items-center justify-between gap-3"><span>{title}</span><span className="seg shrink-0">{([false, true] as const).map((fresh) => { const name = fresh ? 'neu' : 'vorher'; return <button key={name} type="button" aria-pressed={on === `${id}|${name}`} aria-label={`${title}: ${name}`} data-sound={`${id}|${name}`} onClick={() => void play(id, fresh)}>{fresh ? 'Neu' : 'Vorher'}</button>; })}</span></li>
+            <li key={id} className="flex items-center justify-between gap-3"><span>{title}</span><span className="seg shrink-0">{([false, true] as const).map((fresh) => { const name = fresh ? 'neu' : 'vorher'; return <button key={name} type="button" aria-pressed={on === `${id}|${name}`} aria-label={`${title}: ${name}`} data-sound="none" data-trial={`${id}|${name}`} onClick={() => void play(id, fresh)}>{fresh ? 'Neu' : 'Vorher'}</button>; })}</span></li>
           ))}</ul>
         </details>
       ))}
