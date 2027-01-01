@@ -11,6 +11,7 @@ export const NEWS: readonly News[] = [
     points: [
       'Alle Häuser in Berlin sind neu: Putz, Sandstein, Klinker, Beton, Blech und Dachziegel stammen von echten Fotos, und jede Bauart hat ihr eigenes Gesicht. Das gilt für jedes Haus in jedem Viertel, bis zum Horizont.',
       'Die Fassaden haben Tiefe: Erker, Gesimse mit Zahnschnitt, Giebel über den Fenstern, Türrahmen, Fallrohre und Gauben im Dach. Am Plattenbau siehst Du die Fugen, am Bürohaus die Rippen aus Metall.',
+      'Jedes Haus hat eine echte Tür mit Hausnummer, Klingel und Lampe, und jeder Laden seinen Eingang. Auf den Dächern stehen Schornsteine, Solarzellen, Antennen, Treppenhäuser und Rechner, an den Balkonen blühen Geranien.',
       'Licht sitzt jetzt im Haus statt davor: Es kommt aus Fugen und hinter Gesimsen hervor und streift über den Stuck. Große Lichtbilder tragen nur noch einzelne Häuser, dafür fallen sie auf.',
     ],
     places: [

@@ -1,6 +1,7 @@
-import { Color, Vector4 } from 'three';
-import { RECIPES, STUFF, SURFACE } from './BuildingsRecipe';
-import { ALL, BLIND, chance, ENDS, type Extra, FRONT, gridOf, HANGS, hoodOf, LOOK, MATTER, QUIET, type Uniforms, windowOf } from './BuildingsShape';
+import { Color, Vector2, Vector4 } from 'three';
+import { entryOf, PAINTS } from './BuildingsParts';
+import { DOORS, RECIPES, STUFF, SURFACE } from './BuildingsRecipe';
+import { ALL, BLIND, CABIN, chance, ENDS, ENTRY, type Extra, FRONT, gridOf, GUTTER, HANGS, hoodOf, LOOK, MATTER, QUIET, type Uniforms, windowOf } from './BuildingsShape';
 import { noStuff } from './BuildingsStuff';
 
 /**
@@ -15,6 +16,14 @@ import { noStuff } from './BuildingsStuff';
 
 const NAMES = Object.keys(LOOK) as (keyof typeof LOOK)[];
 
+/** The glow of the city itself on a wall or a ledge that looks that way, so many metres above the foot of its house; it is multiplied with their colour. No front is black, also where no lamp reaches.
+ * The sky above the city is teal in the north, rose in the south and like embers in the east (SkyDome): a wall takes a little of the side it looks at, so the two sides of a corner differ. */
+export const NIGHT_GLSL = /* glsl */`
+vec3 wlNightOn( vec3 to, float y ) {
+  float south = dot( to.xz, vec2( -0.35, 0.94 ) ), east = max( 0.0, dot( to.xz, vec2( 0.97, -0.24 ) ) );
+  return mix( vec3( 0.14, 0.13, 0.05 ), vec3( 0.07, 0.075, 0.065 ), min( y / 45.0, 1.0 ) ) + mix( vec3( 0.005, 0.023, 0.055 ), vec3( 0.057, 0.007, 0.061 ), 0.5 + 0.5 * south ) + vec3( 0.038, 0.0, -0.022 ) * east;
+}`;
+
 /** For the vertex shader: it runs once for each corner and not for each pixel, so what is decided here costs nothing on any level. */
 export const WL_VERT = /* glsl */`
 uniform vec4 uTones[ ${Object.keys(LOOK).length * 8} ];
@@ -26,9 +35,19 @@ vec4 wlTone( int look, vec3 own, vec4 rnd ) {
 }`;
 
 export const WL_FRAG = /* glsl */`
-uniform mediump sampler2DArray uWlStuff; uniform vec4 uWlKind[ ${Object.keys(STUFF).length} ], uWlMade[ ${Object.keys(LOOK).length * 4} ];
+uniform mediump sampler2DArray uWlStuff; uniform vec4 uWlKind[ ${Object.keys(STUFF).length} ], uWlMade[ ${Object.keys(LOOK).length * 4} ], uWlDoor[ ${NAMES.length * 3} ]; uniform vec3 uWlLeaf[ 7 ]; uniform vec2 uWlDeck[ ${NAMES.length} ];
 /** The look of the house as BuildingsRecipe has it. F.look is a coarser one: there palaces, museums and churches are houses of the state. */
 int wlLook() { return vBits >> 4; }
+/** The door of the house: half its width, its height, how much of that is a lit fan (below 0: it is of glass), and how round its head is. */
+vec4 wlDoor() { return uWlDoor[ wlLook() * 3 + int( vRnd.w * 2.999 ) ]; }
+/** The shop at u along a front: where its middle is, how wide it is (0: here is the house door), which one it is, and where the house door has its middle. shopsOf in BuildingsShape says the same. */
+vec4 wlShop( float u ) {
+  float n = max( 1.0, floor( vWall.x / 5.2 + 0.5 ) ), k = vWall.x / n, i = clamp( floor( u / k ), 0.0, n - 1.0 ), from = i * k; if ( vWall.x <= 7.0 || i != floor( n * 0.5 ) ) return vec4( from + k * 0.5, k, i, -9.0 );
+  bool all = k - ${ENTRY.toFixed(1)} < 1.9; float zone = all ? k : ${ENTRY.toFixed(1)}, x = from + ( all ? k * 0.5 : wlDoor().x + 0.12 );
+  return u - from < zone ? vec4( x, 0.0, i, x ) : vec4( from + ( zone + k ) * 0.5, k - zone, i, x );
+}
+/** Half the width of the door of a shop that is so wide, as shopDoor in BuildingsParts has it. */
+float wlShopDoor( float wide ) { return wide < 3.0 ? 0.0 : wide > 4.6 && fract( vRnd.y * 3.0 ) < 0.5 ? 1.2 : 0.775; }
 /** How much of the pixel lies nearer than h to the line between two bays: a pilaster, a post, a joint. */
 float wlPier( PkWall F, float h ) { return within( abs( F.in2.x ) - F.bay * 0.5, h, F.w.x ); }
 /** The same for the line between two storeys. */
@@ -116,7 +135,7 @@ vec3 wlWall( PkWall F, vec3 base ) {
     else if ( low ) {
       // the ground floor is cut in bands like blocks of stone, on every second house in the second colour; a dark plinth of granite below it
       if ( fract( plan * 2.0 ) < 0.5 ) base = mix( base, trim, 0.8 );
-      if ( y < 0.55 ) { layer = ${STUFF.sand}; base = vec3( 0.105, 0.1, 0.1 ) * ( 1.0 + 0.5 * within( y - 0.52, 0.03, w.y ) ); }
+      if ( y < 0.55 ) { layer = ${STUFF.sand}; base = vec3( 0.105, 0.1, 0.1 ) * ( 1.0 + 0.5 * within( y - 0.52, 0.03, w.y ) ); if ( ! F.shops ) base *= 1.0 - within( vec2( in2.x, y - 0.29 ), vec2( 0.42, 0.14 ), w ) * ( 0.95 - 0.55 * joint( in2.x, 0.12, 0.025, w.x ) ); } // and in it the barred windows of the cellar
       else base *= ( 1.0 - 0.55 * joint( y, 0.46, 0.05, w.y ) ) * ( 1.0 + 1.3 * wlLip( y, 0.46, 0.05, w.y ) );
     }
   } else if ( crown.w > 0.0 ) {
@@ -206,23 +225,66 @@ vec3 wlAge( PkWall F, float hole, vec3 base ) {
   }
   return base;
 }
-/** The glow of the city itself on a wall or a ledge so many metres above the foot of its house; it is multiplied with their colour. No front is black, also where no lamp reaches.
- * The sky above the city is teal in the north, rose in the south and like embers in the east (SkyDome): a wall takes a little of the side it looks at, so the two sides of a corner differ. */
-vec3 wlNight( float y ) {
-  float south = dot( vOut.xz, vec2( -0.35, 0.94 ) ), east = max( 0.0, dot( vOut.xz, vec2( 0.97, -0.24 ) ) );
-  return mix( vec3( 0.14, 0.13, 0.05 ), vec3( 0.07, 0.075, 0.065 ), min( y / 45.0, 1.0 ) ) + mix( vec3( 0.005, 0.023, 0.055 ), vec3( 0.057, 0.007, 0.061 ), 0.5 + 0.5 * south ) + vec3( 0.038, 0.0, -0.022 ) * east;
+${NIGHT_GLSL}
+vec3 wlNight( float y ) { return wlNightOn( vOut, y ); }
+/** A house door that is closed, d from its middle: leaves of wood with panels, and light in the fan above them. Where somebody stands close the model stands in front of it. */
+void wlLeaf( vec2 d, vec2 size, vec2 w, vec4 door, float power, inout vec3 base, inout vec3 glow, float hole ) {
+  float up = ( d.y + size.y ) / ( 2.0 * size.y ), fan = step( 1.0 - door.z, up ) * step( 0.01, door.z ), x = door.x > 1.0 ? abs( d.x ) - size.x * 0.5 : d.x, half1 = door.x > 1.0 ? size.x * 0.5 : size.x;
+  float panel = within( abs( x ) - half1 * 0.72, 0.03, w.x ) + within( ( abs( fract( up * 2.0 / max( 0.01, 1.0 - door.z ) ) - 0.5 ) - 0.42 ) * size.y, 0.03, w.y ), gap = door.x > 1.0 ? within( d.x, 0.015, w.x ) : 0.0;
+  vec3 leaf = uWlLeaf[ int( vRnd.z * 6.999 ) ] * ( 0.75 + 0.3 * up ) * ( 1.0 - 0.35 * min( panel, 1.0 ) ) * ( 1.0 - 0.7 * gap );
+  vec3 pane = vec3( 1.0, 0.62, 0.3 ) * ( has( ${QUIET} ) ? 0.35 : 0.9 ) * power * ( 1.0 - joint( d.x, size.x * 0.4, 0.05, w.x ) );
+  base = mix( base, mix( leaf, vec3( 0.02 ), fan ), hole ); glow = mix( glow, mix( leaf * wlNight( 1.5 ), pane, fan ), hole );
+}
+/** What a flat roof is covered with: gravel, sheets or boards of the recipe, strips of bitumen with their seams, or grass and moss with a strip of gravel at its edge. p is the place in the world, grime the coarse dirt. */
+vec3 wlDeck( vec2 p, vec2 pw, vec4 grime ) {
+  vec2 deck = uWlDeck[ wlLook() ], q = vec2( dot( p, vec2( 0.94, 0.34 ) ), dot( p, vec2( -0.34, 0.94 ) ) ); float pick = fract( vRnd.x * 5.0 + vRnd.z * 3.0 ), fine = 1.0 - smoothstep( 0.1, 0.5, max( pw.x, pw.y ) ); int layer = int( deck.x + 0.5 );
+  if ( pick < deck.y ) {
+    vec4 l = texture2D( uGrain, q * 0.21 ), m = texture2D( uGrain, q * 0.031 + 0.3 );
+    return mix( vec3( 0.03, 0.062, 0.018 ), mix( vec3( 0.075, 0.115, 0.03 ), vec3( 0.13, 0.085, 0.045 ), smoothstep( 0.45, 0.75, m.a ) ), smoothstep( 0.25, 0.85, l.r * 0.6 + l.g * 0.4 ) ) * ( 0.7 + 0.6 * m.r );
+  }
+  if ( pick < 0.72 ) {
+    vec3 c = wlStuff( layer, q, dFdx( q ), dFdy( q ), layer == ${STUFF.gravel} ? mix( vec3( 0.1, 0.095, 0.088 ), vec3( 0.13, 0.115, 0.095 ), vHouse.x ) : vec3( 0.07, 0.078, 0.088 ) ); c *= 1.0 + 0.6 * ( wlLean.y + 0.5 * wlLean.x );
+    if ( layer == ${STUFF.sheet} ) c *= 1.0 - 0.5 * joint( q.x, 0.62, 0.05, pw.x + pw.y ) + 0.6 * wlLip( q.x, 0.62, 0.05, pw.x + pw.y );
+    return c * ( 0.75 + 0.5 * grime.r );
+  }
+  // strips of bitumen a metre wide, each put down by somebody else
+  float strip = floor( q.x ), own = hash( vec3( strip, floor( q.y / 7.5 + hash( vec3( strip, 3.0, 1.0 ) ) ), vHouse.x * 9.0 ) );
+  return vec3( 0.052, 0.054, 0.062 ) * ( 0.7 + 0.4 * own ) * ( 0.7 + 0.6 * grime.r ) * ( 1.0 - 0.45 * joint( q.x, 1.0, 0.04, pw.x + pw.y ) ) * ( 1.0 + 0.5 * fine * ( texture2D( uGrain, q * 0.9 ).g - 0.5 ) );
 }
 /** A part that wlExtra.dress has put in front of a wall with a matter from OWN.walls on: at is along it and up from the foot of the house, w the size of the pixel. */
-void wlPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {}`;
+void wlPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {
+  int which = wlLook(); float y = at.y;
+  if ( matter == ${GUTTER} ) { float r = fract( y * 6.0 ); base = vec3( 0.13, 0.14, 0.155 ) * ( vOut.y > 0.5 ? 0.35 : 0.55 + 0.6 * r ) * ( 1.0 - 0.4 * joint( at.x, 2.9, 0.06, w.x ) ); glow += base * wlNight( y ); return; }
+  if ( matter == ${CABIN} ) {
+    // the house over the stairs: a door with its lamp on one side, louvres on the others
+    float up = y - vWall.z; bool side = abs( vOut.y ) < 0.5, door = dot( vOut.xz, vec2( 0.6, 0.8 ) ) > 0.7071; vec2 d = vec2( at.x - 0.85, up - 1.05 ); int layer = int( uWlMade[ which * 4 ].x + 0.5 );
+    base = ( which == ${LOOK.glass} || which == ${LOOK.office} ? wlStuff( ${STUFF.sheet}, at, pkDx, pkDy, vec3( 0.13, 0.14, 0.155 ) ) : wlStuff( layer, at, pkDx, pkDy, mix( vTone, vec3( dot( vTone, vec3( 0.33 ) ) ), 0.35 ) * 0.9 ) ) * wlLight( wlLean, 20.0 );
+    vec3 lit = vec3( 0.0 );
+    if ( side && door ) {
+      float frame = within( d, vec2( 0.5, 1.05 ), w ), leaf = within( d, vec2( 0.43, 0.98 ), w ); base = mix( base, vec3( 0.16, 0.165, 0.17 ), frame ); base = mix( base, uWlLeaf[ int( vRnd.z * 6.999 ) ] * 0.9, leaf );
+      float away = length( vec2( d.x, max( 0.0, up - 2.2 ) + max( 0.0, 2.2 - up ) * 0.5 ) ); lit = vec3( 1.0, 0.72, 0.42 ) * ( has( ${QUIET} ) ? 0.35 : 1.0 ); pkGlow += lit * ( 1.6 * within( vec2( d.x, up - 2.24 ), vec2( 0.14, 0.05 ), w ) ); lit *= 1.6 / ( 1.0 + 3.5 * away * away );
+    } else if ( side ) { float hole = within( d + vec2( 0.0, 0.1 ), vec2( 0.5, 0.45 ), w ); base *= 1.0 - hole * ( 0.85 - 0.5 * joint( up, 0.11, 0.05, w.y ) ); }
+    glow += base * ( wlNight( y ) * 1.1 + lit ); return;
+  }
+  // the parapet: the wall goes on, with a cover of sheet metal on top of it
+  bool metal = which == ${LOOK.glass} || which == ${LOOK.office}; float up = vHouse.z - y;
+  if ( abs( vOut.y ) > 0.5 || metal ) base = mix( vec3( 0.1, 0.108, 0.12 ), vTone * 0.7, metal ? 0.5 : 0.0 ) * ( 1.0 - 0.45 * joint( at.x, 2.0, 0.03, w.x ) );
+  else { base = wlStuff( int( uWlMade[ which * 4 ].y + 0.5 ), at, pkDx, pkDy, which == ${LOOK.slab} || which == ${LOOK.modern} ? vTone : wlTrim( vTone ) ) * wlLight( wlLean, 20.0 ); base *= 1.0 - 0.35 * within( up + 0.5, 0.05, w.y ); }
+  glow += base * wlNight( y );
+  // on some houses a line of light runs below the cover, on the side that looks to the roof and on the one that looks to the street
+  if ( ! has( ${QUIET} ) && abs( vOut.y ) < 0.5 && fract( vRnd.w * 7.0 + vRnd.y * 3.0 ) < uWlMade[ which * 4 + 3 ].y * 0.7 ) { float d = up + 0.42; vec3 hue = uNeon[ int( fract( vRnd.x * 11.0 ) * 4.9 ) ] * ( 1.0 - uCalm ); glow += hue * ( 1.5 * within( d, 0.022, w.y ) + 3.0 * base * exp( - abs( d ) * 6.0 ) ); }
+}`;
 
 /** The grading of the night (PostPipeline) makes a dark colour far stronger than it was mixed: what lies between its channels comes out more than twice as wide. So paint is mixed little more than half as strong as it is named above. */
-const paint = (hex: string): Color => { const c = new Color(hex), y = (0.3 * c.r + 0.5 * c.g + 0.2 * c.b) ** 0.4; return c.setRGB(c.r ** 0.6 * y, c.g ** 0.6 * y, c.b ** 0.6 * y); };
+export const paint = (hex: string): Color => { const c = new Color(hex), y = (0.3 * c.r + 0.5 * c.g + 0.2 * c.b) ** 0.4; return c.setRGB(c.r ** 0.6 * y, c.g ** 0.6 * y, c.b ** 0.6 * y); };
 /** The uniforms of this file. A picture among them is disposed of with the houses. Smooth walls in their colours until the surfaces have come. */
 export const wlUniforms = (): Uniforms => {
   const kinds = Object.values(RECIPES), looks = NAMES;
   return {
     uTones: { value: looks.flatMap((k) => RECIPES[k].walls.map(([hex, stuff]) => { const c = LOOK[k] < LOOK.memorial || LOOK[k] > LOOK.palace ? paint(hex) : new Color(hex); return new Vector4(c.r, c.g, c.b, STUFF[stuff]); })) },
     uWlKind: { value: Object.values(SURFACE).map((v) => new Vector4(...v)) }, uWlMade: { value: kinds.flatMap((r) => [new Vector4(...r.made.map((m) => STUFF[m])), new Vector4(...r.relief), new Vector4(...r.crown), new Vector4(...r.cyber)]) }, uWlStuff: { value: noStuff() },
+    uWlDoor: { value: kinds.flatMap((r) => (r.doors ?? ['front', 'front', 'front'] as const).map((d) => { const { wide, high, fan, round, glass } = DOORS[d]; return new Vector4(wide / 2, high, glass ? -1 : fan, round); })) },
+    uWlLeaf: { value: PAINTS.slice(0, 7).map(paint).map((c) => c.multiplyScalar(0.46)) }, uWlDeck: { value: kinds.map((r) => new Vector2(STUFF[r.deck[0]], r.deck[1])) },
   };
 };
 /** What this file adds to the shapes of the houses: bay windows, gables over the windows of the first floor and the pipes that bring down the rain. */
@@ -234,12 +296,13 @@ export const wlExtra: Extra = {
     if (fine && look !== LOOK.state && chance(seed, 403) < 0.8) { const x = chance(seed, 404) < 0.5 ? 0.2 : wide - 0.2; if (x > a && x < b && !hides(false, x - 0.1, x + 0.1) && !hides(true, x - 0.3, x + 0.3)) out.box(p, h, MATTER.pipe, ENDS, x - 0.055, x + 0.055, foot + 0.1, foot + eaves - 0.5, 0.03, 0.15); }
     if (!front) return;
     // a house without shops has its door in the middle bay: two posts and a lintel around it, where no roof hangs over it
-    if (fine && look >= LOOK.state && wide > 7 && (look > LOOK.modern || chance(seed, 317) >= 0.6)) {
-      const x = (Math.floor(n / 2) + 0.5) * bay, half = Math.min(bay * 0.44, 1.3) + 0.06, post = look === LOOK.museum ? 0.5 : 0.34;
+    const entry = entryOf(h, wide, eaves, low);
+    if (fine && look >= LOOK.state && entry && entry.door !== 'portal' && (look > LOOK.modern || chance(seed, 317) >= 0.6)) {
+      const { x } = entry, half = entry.half + 0.02, post = look === LOOK.museum ? 0.5 : 0.34;
       if (x - half - post - 0.2 >= a && x + half + post + 0.2 <= b) {
-        for (const at of [x - half - post, x + half]) out.box(p, h, MATTER.trim, ENDS, at, at + post, foot, foot + 3.02, 0, 0.3);
-        out.box(p, h, MATTER.trim, ALL, x - half - post - 0.14, x + half + post + 0.14, foot + 3.02, foot + 3.42, 0, 0.44);
-        if (chance(seed, 407) < 0.6) out.plate(p, h, MATTER.trim, [[x - half - post, foot + 3.42], [x + half + post, foot + 3.42], [x, foot + 4.05]], 0, 0.38);
+        for (const at of [x - half - post, x + half]) out.box(p, h, MATTER.trim, ENDS, at, at + post, foot, foot + 3.07, 0, 0.3);
+        out.box(p, h, MATTER.trim, ALL, x - half - post - 0.14, x + half + post + 0.14, foot + 3.07, foot + 3.47, 0, 0.44);
+        if (chance(seed, 407) < 0.6) out.plate(p, h, MATTER.trim, [[x - half - post, foot + 3.47], [x + half + post, foot + 3.47], [x, foot + 4.1]], 0, 0.38);
       }
     }
     // bay windows, between the columns of balconies; the floor below the roof has a terrace on each of them

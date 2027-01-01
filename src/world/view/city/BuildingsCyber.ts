@@ -1,4 +1,4 @@
-import { ALL, BLIND, chance, type Extra, FORM, LOOK, OWN, QUIET } from './BuildingsShape';
+import { ALL, BLIND, chance, type Extra, FORM, LOOK, OWN, QUIET, shopsOf } from './BuildingsShape';
 
 /**
  * CYBER: skins of light for the houses that had none, and the fronts around the shop windows.
@@ -106,9 +106,10 @@ float cyBand( int kind, vec2 q, vec2 w, float own, float t ) {
 }
 /** The front of a shop: a gate of light around every window and a band of lamps above it. hole: how much of the pixel is glass. */
 vec3 cyShop( PkWall F, float hole, vec3 c, vec3 c2, vec3 base ) {
-  float n = max( 1.0, floor( vWall.x / 5.2 + 0.5 ) ), k = vWall.x / n, id = floor( F.at.x / k ), own = hash( vec3( id, 5.0, F.seed ) ), t = uTime; vec2 p = vec2( F.at.x - ( id + 0.5 ) * k, F.at.y );
+  vec4 shop = wlShop( F.at.x ); float k = shop.y, own = hash( vec3( shop.z, 5.0, F.seed ) ), t = uTime; vec2 p = vec2( F.at.x - shop.x, F.at.y );
   vec3 a = own < 0.5 ? c : c2, b = own < 0.5 ? c2 : c, o = vec3( 0.0 ); int kind = int( fract( own * 7.0 ) * 3.99 );
   // the gate: around the window, a hand's breadth beside it; 0.42 to 3.06 is the glass
+  if ( k <= 0.0 && p.y < 3.2 ) return o; // the house door
   vec2 d = abs( p - vec2( 0.0, 1.62 ) ) - vec2( k * 0.5 - 0.24, 1.44 ); float edge = max( d.x, d.y ), way = d.x > d.y ? p.y : p.x + 3.0;
   float gate = within( edge, 0.032, F.px ), spill = exp( - abs( edge ) * 5.0 );
   if ( fract( own * 23.0 ) >= uWlMade[ wlLook() * 4 + 3 ].z ) o += mix( vec3( 1.0, 0.7, 0.42 ), a, 0.45 ) * base * 2.6 * exp( - max( 3.1 - p.y, 0.0 ) * 0.9 ) * step( p.y, 3.2 );
@@ -158,9 +159,8 @@ export const cyExtra: Extra = {
     const { look, foot, seed } = h;
     // the shader draws shops on the same walls: at a street, down to the pavement, no house of the state
     if (h.bits & QUIET || !fine || blind || !front || low >= 1.5 || look >= LOOK.state || wide <= 6 || eaves <= FORM[look][4] * 1.1) return;
-    const n = Math.max(1, Math.floor(wide / 5.2 + 0.5)), k = wide / n;
-    for (let i = 0; i < n; i++) {
-      const x0 = i * k + 0.35, x1 = (i + 1) * k - 0.35, y = foot + 3.1;
+    for (const { x0: from, x1: to, i } of shopsOf(wide, 1).shops) {
+      const x0 = from + 0.35, x1 = to - 0.35, y = foot + 3.1;
       if (chance(seed + i, 331) < 0.4 && x0 >= a && x1 <= b && !hides(false, x0, x1, y - 0.4, y + 0.5) && !hides(true, x0 - 0.8, x1 + 0.8, y - 0.6, y + 0.8)) out.box(p, h, MARQUEE, ALL, x0, x1, y, y + 0.1, 0, 0.95);
     }
   },

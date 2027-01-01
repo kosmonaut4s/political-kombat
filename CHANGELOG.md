@@ -5,6 +5,9 @@
 * **Alle Häuser neu:** Jede der 15 Bauarten hat ein Rezept aus Oberfläche, Gliederung, Fenstern, Erdgeschoss, Dach und Lichtnote, alles in `BuildingsRecipe.ts`. Neue Viertel bekommen es von selbst aus den Hausdaten, auch die Blöcke am Horizont
 * **Echte Oberflächen:** Putz, Sandstein, Travertin, Ziegel, Klinker, Beton, Blech, Dachziegel und Schiefer aus 15 freien Fotomaterialien (CC0) in einem gemeinsamen Bild, 3,2 MB auf HOCH und ULTRA, sonst 0,7 MB. Der Ladebildschirm wartet darauf
 * **Bauteile mit Tiefe:** Erker, Gesimse mit Zahnschnitt, Giebel und Bögen über den Fenstern, Türrahmen, Fallrohre und Gauben als Form, dazu Lisenen, Bänder, Eckquader, Rahmen und Fensterbänke als Relief im Shader (NIEDRIG: dieselben Bauteile, das Relief nur als Licht und Schatten)
+* **Türen, Dächer und Kleinteile als Modelle:** 23 Teile aus freien 3D-Modellen (CC0): sieben Türen und Tore, Laternen, Klingeln, Kameras, Klimageräte, Schornsteine, Schüsseln, Solarzellen, Funkmast, Rechner, Lüfter, Blumenkästen, dazu Hausnummern und Briefkästen. Die Regeln stehen in `BuildingsParts.ts`, gezeichnet wird rund um den Spieler (`BuildingsFittings.ts`), weiter weg steht ein einfacher Kasten an derselben Stelle. Zusammen 1,3 MB
+* **Dächer:** Attika mit Blechabdeckung und bei einem Teil der Häuser einer Lichtkante, Dachrinnen, Treppenhäuser mit Tür und Lampe, Kies, Bitumen, Blech oder Grün je Bauart
+* **Kleine Häuser und Schuppen** haben jetzt auch Tür und Dachkante, und auf NIEDRIG haben die Fenster Sprossen
 * **Licht im Haus statt davor:** Lichtbilder über die ganze Front nur noch an einzelnen Häusern, sonst verstecktes Licht hinter Gesimsen und in Fugen. Lichtrahmen nur noch um einen Teil der Schaufenster
 * **Behoben:** An Häusern mit gerader Fensterzahl hing das Vordach ein Fenster neben der Tür
 

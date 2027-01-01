@@ -144,8 +144,8 @@ describe('assets', () => {
     expect(files.filter(domesAsset).sort()).toEqual(['assets/domes/figures.glb', ...['religion', 'virtue', 'muse', 'faith', 'seated'].flatMap((n) => [`assets/domes/${n}.webp`, `assets/domes/${n}-low.webp`])].sort()); expect(size(files.filter(domesAsset))).toBeLessThan(4.8);
     // the fountain on Alexanderplatz (0.19.0), fetched by whoever comes to the square; on LOW only the model and the two small sheets, 1.6 of it
     expect(files.filter(fountainAsset).sort()).toEqual(['band-fine.webp', 'band-low.webp', 'band.webp', 'fountain.glb', 'light-low.webp', 'light.webp'].map((n) => `assets/fountain/${n}`)); expect(size(files.filter(fountainAsset))).toBeLessThan(4.6);
-    // the surfaces of all houses (0.20.0), one of the two pictures is fetched once somebody is in the city: the small one on a phone
-    expect(files.filter(houseAsset).sort()).toEqual(['assets/houses/walls-s.webp', 'assets/houses/walls.webp']); expect(size(files.filter(houseAsset))).toBeLessThan(4); expect(size(['assets/houses/walls-s.webp'])).toBeLessThan(0.8);
+    // the surfaces of all houses (0.20.0), one of the two pictures is fetched once somebody is in the city: the small one on a phone. And their doors, lamps, chimneys and machines: the models with a sheet of pictures
+    expect(files.filter(houseAsset).sort()).toEqual(['parts-skin.webp', 'parts.bin', 'parts.webp', 'walls-s.webp', 'walls.webp'].map((n) => `assets/houses/${n}`)); expect(size(files.filter(houseAsset))).toBeLessThan(5.4); expect(size(files.filter((f) => f.startsWith('assets/houses/parts')))).toBeLessThan(1.4); expect(size(['assets/houses/walls-s.webp'])).toBeLessThan(0.8);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA
     const later = CAST.slice(12).map((p) => `assets/people/${p.id}.glb`);
     expect(size(files.filter((f) => peopleAsset(f) && !later.includes(f)))).toBeLessThan(7);

@@ -5,7 +5,9 @@ import { CHUNK, type Chunk } from '../../core/chunk';
 import { artExtra } from './BuildingsArt';
 import { cyExtra } from './BuildingsCyber';
 import { ltExtra } from './BuildingsLight';
+import { Fittings } from './BuildingsFittings';
 import { Surroundings } from './BuildingsMirror';
+import { fitExtra } from './BuildingsParts';
 import { houseMaterial } from './BuildingsShader';
 import { NEON } from '../../city/format';
 import { blocksOf, BULB_SIZE, housesOf } from './BuildingsShape';
@@ -14,7 +16,7 @@ import { wnExtra } from './BuildingsWindows';
 import type { Frame, Layer, Shared } from './shared';
 
 /** What the files of the builders add to the shapes. */
-const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra];
+const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra, fitExtra];
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {
@@ -27,12 +29,14 @@ export class Buildings implements Layer {
   private horizon: { mesh: Mesh; all: Uint16Array | Uint32Array; parts: Map<string, [number, number]> } | null = null;
   /** what the glass shows */
   private readonly around: Surroundings;
+  /** doors, lamps, machines and chimneys around the player */
+  private readonly fittings: Fittings;
   private gone = false;
   private fine = true;
 
   constructor(s: Shared, city: CityData) {
     this.root.userData.layer = true; s.world.add(this.root);
-    this.around = new Surroundings(s, this.root); ({ material: this.material, texture: this.texture } = houseMaterial(s, this.around.uniforms)); this.quality(s);
+    this.around = new Surroundings(s, this.root); this.fittings = new Fittings(s, this.around.uniforms); ({ material: this.material, texture: this.texture } = houseMaterial(s, this.around.uniforms, this.fittings.near)); this.quality(s);
     this.lamps = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uLife, uHue: { value: [new Color(2.6, 0.09, 0.05), new Color(2.3, 1.15, 0.36), new Color(...NEON[1]).multiplyScalar(2.4), new Color(...NEON[0]).multiplyScalar(2.4)] } },
       vertexShader: `attribute vec2 aBulb; uniform float uTime, uCalm; uniform vec3 uHue[ 4 ]; varying vec3 vC; ${LIFE_GLSL}
@@ -58,28 +62,30 @@ export class Buildings implements Layer {
     index.needsUpdate = true; g.setDrawRange(0, n);
   }
 
-  quality({ q }: Shared) {
-    this.around.active = q.detail; this.texture.sharpen();
+  quality(s: Shared) {
+    const { q } = s; this.around.active = q.detail; this.texture.sharpen(); this.fittings.quality(s);
     const level = q.detail ? 'ROOMS' : q.id === 'LOW' ? 'PLAIN' : 'FRAMES', fine = q.id !== 'LOW';
     if (fine !== this.fine) { this.fine = fine; for (const [key, { c }] of [...this.pieces]) { this.remove(key); this.add(c, key); } }
     if (this.material.defines && level in this.material.defines) return;
     this.material.defines = { [level]: '' }; this.material.needsUpdate = true;
   }
   add(c: Chunk, key: string) {
-    const { geometry, bulbs } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
-    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c }); this.around.add(c, key, m);
+    const { geometry, bulbs, fits } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
+    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c }); this.around.add(c, key, m); this.fittings.add(key, m.position.x, m.position.z, fits);
     if (bulbs.length) { const all = new InterleavedBuffer(new Float32Array(bulbs), BULB_SIZE); m.add(new Points(new BufferGeometry().setAttribute('position', new InterleavedBufferAttribute(all, 3, 0)).setAttribute('aBulb', new InterleavedBufferAttribute(all, 2, 3)), this.lamps)); }
     this.outline();
   }
   remove(key: string) {
     const m = this.pieces.get(key)?.m; if (!m) return;
     m.geometry.dispose(); for (const o of m.children) (o as Points).geometry.dispose();
-    m.removeFromParent(); this.pieces.delete(key); this.around.remove(key); this.outline();
+    m.removeFromParent(); this.pieces.delete(key); this.around.remove(key); this.fittings.remove(key); this.outline();
   }
-  update(f: Frame) { this.around.update(f); }
+  update(f: Frame) { this.around.update(f); this.fittings.update(f); }
+  /** the wet ground shows the houses without them */
+  hidden() { return [this.fittings.root]; }
   dispose() {
     this.gone = true;
     for (const k of [...this.pieces.keys()]) this.remove(k);
-    this.horizon?.mesh.geometry.dispose(); this.material.dispose(); this.texture.dispose(); this.lamps.dispose(); this.around.dispose(); this.root.removeFromParent();
+    this.horizon?.mesh.geometry.dispose(); this.material.dispose(); this.texture.dispose(); this.lamps.dispose(); this.around.dispose(); this.fittings.dispose(); this.root.removeFromParent();
   }
 }

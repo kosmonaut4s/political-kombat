@@ -4,15 +4,21 @@ import { isOurs, REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '..
 import { ROOFS } from '../../city/roofs';
 import type { CityData } from '../../city/source';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
-import { FORM, LOOK, type Look, RECIPES } from './BuildingsRecipe';
+import { FORM, type Kind, KINDS, LOOK, type Look, RECIPES } from './BuildingsRecipe';
 
 export { FORM, LOOK, type Look };
 /** Bits of a wall: it looks at a street, it has no windows, nothing around it may shine or advertise, it is an added part and not a wall at all. */
 export const FRONT = 1, BLIND = 2, QUIET = 4, PART = 8;
+/** A part that is BLIND as well only stands for a model that is drawn near the player. Then the corners hold, in place of `u` and `eaves`, where that model is in the piece, in steps of 5 mm from so many metres beside its middle, and a `low` if it is on a roof. */
+export const ASIDE = 160;
 /** What an added part is made of; stored in place of the width of a wall. */
 export const MATTER = { trim: 0, metal: 1, awning: 2, balcony: 3, glow: 4, plant: 5, /** a ledge cut into teeth */ teeth: 6, /** what brings the rain down, 11 cm wide */ pipe: 7 } as const;
 /** Matters of parts that the files of the builders add: each has eight numbers of its own, from these on. The shader hands such a part to the Part function of its file. */
 export const OWN = { walls: 8, windows: 16, art: 24, light: 32 } as const;
+/** The edge of a flat roof, and the gutter of a steep one; wlPart paints them. */
+export const PARAPET = OWN.walls, GUTTER = OWN.walls + 1;
+/** A small house on a roof, over the stairs or the lift; `low` is then the height of that roof. */
+export const CABIN = OWN.walls + 2;
 export type Uniforms = Record<string, { value: unknown }>;
 /** Small lights: five numbers each, x, y, z, which one of these, and how large. Red ones warn aircraft and blink, the others hang on cables. */
 export const BULB = { red: 0, warm: 1, cyan: 2, pink: 3 } as const, BULB_SIZE = 5;
@@ -59,12 +65,12 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
 export const toMemorial = (x: number, z: number) => Math.hypot(Math.max(MEMORIAL.x0 - x, 0, x - MEMORIAL.x1), Math.max(MEMORIAL.z0 - z, 0, z - MEMORIAL.z1));
 const quietAt = (x: number, z: number) => toMemorial(x, z) < 110 || stillAt(x, z), stillAt = (x: number, z: number) => Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < WAR_PLAN.quiet || toStill(x, z) < 4;
 /** Three numbers from 0 to 1 that make each house a little different, the same here and in the shader. */
-const traits = (seed: number) => [(seed & 31) / 31, ((seed >> 5) & 31) / 31, ((seed >> 10) & 31) / 31] as const;
+export const traits = (seed: number) => [(seed & 31) / 31, ((seed >> 5) & 31) / 31, ((seed >> 10) & 31) / 31] as const;
 /** A number from 0 to 1 that is always the same for the same two. */
 export const chance = (a: number, b: number) => { let t = Math.imul(a ^ (b * 0x9e3779b1), 0x85ebca6b); t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 
 /** The four numbers from 0 to 1 that the shader calls vRnd, and the first two of wnR, which it makes of them: which way the windows are built, and one more. */
-const lots = (seed: number) => {
+export const lots = (seed: number) => {
   let r = Math.imul(seed & 0x7fff, 2654435761); r ^= r >>> 15; r = Math.imul(r, 2246822519); r ^= r >>> 13; r = Math.imul(r, 3266489917); r ^= r >>> 16;
   const own = [r & 255, (r >>> 8) & 255, (r >>> 16) & 255, r >>> 24].map((v) => v / 255), way = own[1] * 5.37 + own[3] * 9.13 + own[0] * 3.71; return { own, way: Math.floor((way - Math.floor(way)) * 3.999) };
 };
@@ -75,7 +81,15 @@ export function gridOf({ look, seed }: Readonly<House>, wide: number, eaves: num
 /** The window of a storey, as wnShape cuts it: half its width, and its head above the floor. */
 export function windowOf({ look, seed }: Readonly<House>, bay: number, storey: number) {
   const f = FORM[look], way = (RECIPES[(Object.keys(LOOK) as (keyof typeof LOOK)[])[look]].ways ?? RECIPES.state.ways!)[lots(seed).way], sill = way[2] < 0 ? f[6] : way[2], wide = way[0] === 0 ? Math.min(f[2] * (0.88 + 0.26 * traits(seed)[2]), bay - 0.5) : Math.min(way[0] < 0 ? bay + way[0] : way[0], bay - 0.12);
-  return { half: wide / 2, head: sill + (way[1] === 0 ? f[3] : way[1] < 0 ? storey + way[1] - sill : way[1]) };
+  return { half: wide / 2, sill, head: sill + (way[1] === 0 ? f[3] : way[1] < 0 ? storey + way[1] - sill : way[1]) };
+}
+/** Room that the house door takes from the shop in the middle of a front, so many metres from its left end. */
+export const ENTRY = 2.8;
+/** The shops of a front so wide, each from where to where and with its number, as wlShop has them in the shader; and where the house door has its middle, if half of it is so wide. Narrow fronts have none. */
+export function shopsOf(wide: number, half: number): { shops: { x0: number; x1: number; i: number }[]; entry: number } {
+  const n = Math.max(1, Math.floor(wide / 5.2 + 0.5)), k = wide / n, d = wide > 7 ? Math.floor(n / 2) : -1, all = k - ENTRY < 1.9, shops: { x0: number; x1: number; i: number }[] = [];
+  for (let i = 0; i < n; i++) if (i !== d || !all) shops.push({ x0: i * k + (i === d ? ENTRY : 0), x1: (i + 1) * k, i });
+  return { shops, entry: d * k + (all ? k / 2 : half + 0.12) };
 }
 /** What is above the windows of the first floor, as wlWall decides it: 0 nothing, 1 a ledge, 2 a gable or an arch; and the number of the house that says which of the two. */
 export function hoodOf({ look, seed }: Readonly<House>, { head }: { head: number }, storey: number): [number, number] {
@@ -88,24 +102,30 @@ export interface House { foot: number; high: number; seed: number; look: Look; b
 /** The lower left corner of a wall, the direction along it and the one it looks at. */
 export interface Place { x: number; z: number; tx: number; tz: number; nx: number; nz: number }
 
-/** The corners of a box (1: at its end, 2: at the top, 4: in front) for its front, both ends, the bottom and the top. */
-const FACES = [4, 5, 7, 6, 1, 3, 7, 5, 0, 4, 6, 2, 0, 1, 5, 4, 2, 6, 7, 3];
-/** How many faces of a box are made: without bottom and top, without the top, all. */
-export const ENDS = 3, HANGS = 4, ALL = 5;
+/** The corners of a box (1: at its end, 2: at the top, 4: in front) for its front, both ends, the bottom, the top and the back. */
+const FACES = [4, 5, 7, 6, 1, 3, 7, 5, 0, 4, 6, 2, 0, 1, 5, 4, 2, 6, 7, 3, 1, 0, 2, 3];
+/** How many faces of a box are made: without bottom and top, without the top, all but the one at the wall, and with that one as well. */
+export const ENDS = 3, HANGS = 4, ALL = 5, AROUND = 6;
 /** Where a builder's file puts boxes: from a to b along the wall, between two heights above sea (h.foot is the foot of the house), from `back` to `out` in front of it; `matter` is one of OWN. */
 export interface Parts { box(p: Readonly<Place>, h: Readonly<House>, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, droop?: number, low?: number): void;
   /** a part of the wall that stands so far before it, with windows in its front like any wall */
   bay(p: Readonly<Place>, h: Readonly<House>, a: number, b: number, y0: number, y1: number, out: number, eaves: number): void;
   /** a plate with an edge all around: its corners (along the wall, and above sea) against the clock, the first two are its foot, which nobody sees */
-  plate(p: Readonly<Place>, h: Readonly<House>, matter: number, corners: readonly (readonly [number, number])[], back: number, out: number): void }
+  plate(p: Readonly<Place>, h: Readonly<House>, matter: number, corners: readonly (readonly [number, number])[], back: number, out: number): void;
+  /** a model with its foot at x along the wall, y above sea and so far before it, in such a part of its size; `paint` is one of PAINTS, `own` a number from 0 to 1 of its own, below 0 it looks the other way. See BuildingsParts */
+  fit(p: Readonly<Place>, h: Readonly<House>, kind: Kind, x: number, y: number, out: number, wide: number, high: number, paint?: number, own?: number): void;
+  /** a box that is there as long as the model at x and `at` before the wall is too far away to be drawn */
+  stand(p: Readonly<Place>, h: Readonly<House>, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, x: number, at: number, roof?: boolean): void }
 /** A wall that is at least a metre wide. Metres: its width, from where to where its upper edge runs, the height of that edge and of its lower edge above the foot of the house. `id` is a number of the wall for `chance`, `hides` says whether a sign hangs in a place. */
-export interface Wall { p: Readonly<Place>; h: Readonly<House>; wide: number; a: number; b: number; eaves: number; low: number; blind: boolean; front: boolean; id: number; fine: boolean; hides(blade: boolean, x0: number, x1: number, y0?: number, y1?: number): boolean }
+export interface Wall { p: Readonly<Place>; h: Readonly<House>; wide: number; a: number; b: number; /** from where to where its foot runs: below a gable that is more than its upper edge */ from: number; to: number; eaves: number; low: number; blind: boolean; front: boolean; /** the widest one of its house */ main: boolean; id: number; fine: boolean; hides(blade: boolean, x0: number, x1: number, y0?: number, y1?: number): boolean }
 /** What a builder's file adds to the shapes of the houses of a piece. Both are asked for every wall, so they must be quick and must give the same answer every time. */
 export interface Extra {
   /** true makes a wall blind that is not: no windows, balconies or machines. x and z are its middle in the world, nx and nz where it looks. The blocks of the horizon are not asked. */
   blind?(w: { h: Readonly<House>; wide: number; eaves: number; low: number; front: boolean; x: number; z: number; nx: number; nz: number }): boolean;
   /** boxes in front of a wall, after the ones that are there; without `fine` (LOW) only what is seen from afar */
   dress?(out: Parts, w: Wall): void;
+  /** what stands on a flat triangle of a roof, whose height above sea is y: p is its middle, `corners` lie along p and away from it, `box` is how far what stands in the middle reaches, `room` how far the middle is from the next edge */
+  deck?(out: Parts, p: Readonly<Place>, h: Readonly<House>, y: number, corners: readonly (readonly [number, number])[], box: number, room: number, seed: number, fine: boolean): void;
 }
 const more = <T extends Float32Array | Int8Array | Uint16Array | Int16Array | Uint32Array>(a: T, room: number): T => { const b = new (a.constructor as new (n: number) => T)(room); b.set(a); return b; };
 
@@ -140,8 +160,8 @@ class Corners {
     this.room(faces * 4);
     const { tx, tz, nx, nz } = p, bits = h.bits | PART;
     for (let f = 0; f < faces; f++) {
-      const n0 = f === 0 ? nx : f === 1 ? tx : f === 2 ? -tx : 0, n1 = f === 3 ? -127 : f === 4 ? 127 : 0, n2 = f === 0 ? nz : f === 1 ? tz : f === 2 ? -tz : 0, first = this.n;
-      for (let k = f * 4; k < f * 4 + 4; k++) { const c = FACES[k], u = c & 1 ? b : a, d = c & 4 ? out : back; this.set(this.n++, p.x + tx * u + nx * d, (c & 2 ? y1 : y0) - (c & 4 ? droop : 0), p.z + tz * u + nz * d, n0 * 127, n1, n2 * 127, (u - a) * 100, matter, 0, low * 100, bits, h); }
+      const n0 = f === 0 ? nx : f === 1 ? tx : f === 2 ? -tx : f === 5 ? -nx : 0, n1 = f === 3 ? -127 : f === 4 ? 127 : 0, n2 = f === 0 ? nz : f === 1 ? tz : f === 2 ? -tz : f === 5 ? -nz : 0, first = this.n;
+      for (let k = f * 4; k < f * 4 + 4; k++) { const c = FACES[k], u = c & 1 ? b : a, d = c & 4 ? out : back; this.set(this.n++, p.x + tx * u + nx * d, (c & 2 ? y1 : y0) - (c & 4 ? droop : 0), p.z + tz * u + nz * d, n0 * 127, n1, n2 * 127, (f === 1 || f === 2 ? d - back : u - a) * 100, matter, 0, low * 100, bits, h); }
       this.tri(first, first + 1, first + 2); this.tri(first, first + 2, first + 3);
     }
   }
@@ -153,6 +173,12 @@ class Corners {
       for (const [u, y] of [[0, y0], [wide, y0], [wide, y1], [0, y1]]) this.put(x + n2 * u, y, z - n0 * u, n0 * 127, 0, n2 * 127, u * 100, wide * 100, eaves * 100, (y0 - h.foot) * 100, h.bits | FRONT, h);
       this.tri(first, first + 1, first + 2); this.tri(first, first + 2, first + 3);
     }
+  }
+  readonly fits: number[] = [];
+  fit(p: Place, h: House, kind: Kind, x: number, y: number, out: number, wide: number, high: number, paint = 0, own = 0) { const s = own < 0 ? -1 : 1; this.fits.push(KINDS.indexOf(kind), p.x + p.tx * x + p.nx * out, y, p.z + p.tz * x + p.nz * out, p.nx * s, p.nz * s, wide, high, h.foot, h.seed & 0x7fff, h.bits & QUIET, paint, own); }
+  stand(p: Place, h: House, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, x: number, at: number, roof = false) {
+    const from = this.n; this.box(p, h, matter, faces, a, b, y0, y1, back, out, 0, roof ? 1 : 0); const { wall } = work, u = (p.x + p.tx * x + p.nx * at + ASIDE) * 200, v = (p.z + p.tz * x + p.nz * at + ASIDE) * 200;
+    for (let k = from * 4; k < this.n * 4; k += 4) { wall[k] = u; wall[k + 2] = v; wall[k + 3] |= BLIND; }
   }
   plate(p: Place, h: House, matter: number, corners: readonly (readonly [number, number])[], back: number, out: number) {
     const { tx, tz, nx, nz } = p, bits = h.bits | PART, n = corners.length, x0 = corners[0][0], put = ([u, y]: readonly [number, number], d: number, n0: number, n1: number, n2: number) => this.put(p.x + tx * u + nx * d, y, p.z + tz * u + nz * d, n0 * 127, n1 * 127, n2 * 127, (u - x0) * 100, matter, 0, 0, bits, h);
@@ -170,33 +196,39 @@ class Corners {
 /** Cornices, balconies, awnings, machines and pipes in front of a wall whose upper edge runs from a to b. None of them comes in the way of the signs on it. */
 function dress(out: Corners, p: Place, h: House, wide: number, a: number, b: number, eaves: number, low: number, blind: boolean, front: boolean, id: number, fine: boolean, signs: readonly Hung[]) {
   const { look, foot, seed } = h, [s, t] = traits(seed), top = foot + eaves, quiet = (h.bits & QUIET) > 0;
-  if (look === LOOK.plain || eaves < 4) return;
+  const flat = h.high - eaves < 0.4;
+  if (look === LOOK.plain || eaves < 4) { // sheds and low houses: sheet metal around a flat roof, a gutter below a steep one
+    if (eaves > 2.3 && b - a > 1.2) { if (flat) out.box(p, h, PARAPET, AROUND, a - 0.08, b + 0.08, top - 0.16, top + 0.14, -0.2, 0.08); else if (fine) out.box(p, h, GUTTER, ALL, a - 0.05, b + 0.05, top - 0.1, top + 0.05, 0.02, 0.15); }
+    return;
+  }
   const classic = look === LOOK.old || look === LOOK.stone || look === LOOK.state || look >= LOOK.palace;
   if (b - a > 1.2) {
     if (classic) { out.box(p, h, MATTER.trim, ALL, a - 0.5, b + 0.5, top - 0.24, top + 0.04, -0.3, 0.5); if (fine && b - a > 3) out.box(p, h, MATTER.teeth, HANGS, a - 0.24, b + 0.24, top - 0.56, top - 0.24, 0, 0.3); }
-    else out.box(p, h, look === LOOK.glass ? MATTER.metal : MATTER.trim, ALL, a - 0.1, b + 0.1, top - 0.3, top + 0.1, -0.3, 0.1);
+    else if (!flat) out.box(p, h, look === LOOK.glass ? MATTER.metal : MATTER.trim, ALL, a - 0.1, b + 0.1, top - 0.3, top + 0.1, -0.3, 0.1);
+    // around a flat roof the wall goes on as a parapet, around a steep one runs a gutter
+    if (flat) out.box(p, h, PARAPET, AROUND, a - 0.1, b + 0.1, top - (classic ? 0 : 0.3), top + (classic ? 0.62 : 0.5), -0.3, classic ? -0.02 : 0.1);
+    else if (fine && look !== LOOK.glass) { const out0 = classic ? 0.5 : 0.1; out.box(p, h, GUTTER, ALL, a - 0.1, b + 0.1, top - 0.1, top + 0.05, out0, out0 + 0.14); }
   }
   const { ground, storey, n, bay, floors } = gridOf(h, wide, eaves), shops = front && low < 1.5 && look <= LOOK.office && wide > 4;
   if (classic && low < 1.5 && eaves > 9) out.box(p, h, MATTER.trim, ALL, -0.12, wide + 0.12, foot + ground - 0.2, foot + ground + 0.08, 0, 0.14);
   if (blind || look > LOOK.office || wide < 3) return;
   const any = (k: number) => chance(seed ^ (id << 8), k), hides = (blade: boolean, x0: number, x1: number, y0 = -Infinity, y1 = Infinity) => signs.some((g) => g.blade === blade && x0 < g.x1 && x1 > g.x0 && y0 < g.y1 && y1 > g.y0);
   if (shops && look <= LOOK.slab) { // awnings above some of the shops
-    const m = Math.max(1, Math.floor(wide / 5.2 + 0.5)), k = wide / m;
-    for (let i = 0; i < m; i++) if (any(i) < 0.3 && !hides(false, i * k, (i + 1) * k)) out.box(p, h, MATTER.awning, ALL, i * k + 0.35, (i + 1) * k - 0.35, foot + 2.95, foot + 3.12, 0.02, 1.35, 0.55);
+    for (const { x0, x1, i } of shopsOf(wide, 1).shops) if (any(i) < 0.3 && !hides(false, x0, x1)) out.box(p, h, MATTER.awning, ALL, x0 + 0.35, x1 - 0.35, foot + 2.95, foot + 3.12, 0.02, 1.35, 0.55);
   }
   const from = Math.max(0, Math.ceil((low - ground) / storey));
   if (look === LOOK.slab || (look === LOOK.old && t > 0.35) || (look === LOOK.brick && t > 0.6)) { // columns of balconies
     const every = look === LOOK.slab ? 2 : 3, first = Math.floor(s * every), w = Math.min(bay - 0.3, 2.9), free = (c: number, l: number) => { const y = foot + ground + l * storey; return !hides(true, (c + 0.5) * bay - w / 2 - 1.2, (c + 0.5) * bay + w / 2 + 1.2, y - 0.4, y + 1.6); };
     if (wide > 7) for (let c = first; c < n; c += every) for (let l = from; l < floors; l++) if (free(c, l)) out.box(p, h, MATTER.balcony, HANGS, (c + 0.5) * bay - w / 2, (c + 0.5) * bay + w / 2, foot + ground + l * storey - 0.14, foot + ground + l * storey + 0.98, 0, look === LOOK.slab ? 1.35 : 1.05);
-    if (fine && wide > 7) for (let c = first, k = 700; c < n; c += every) for (let l = from; l < floors; l++, k++) if (any(k) < 0.24 && free(c, l)) { const y = foot + ground + l * storey, x = (c + 0.5) * bay, out0 = look === LOOK.slab ? 1.35 : 1.05; out.box(p, h, MATTER.plant, HANGS, x - w * (0.25 + 0.2 * any(k + 1)), x + w * 0.42, y + 0.55, y + 1.2 + 0.3 * any(k + 2), out0 - 0.12, out0 + 0.16); }
+    if (fine && wide > 7) for (let c = first, k = 700; c < n; c += every) for (let l = from; l < floors; l++, k++) if (any(k) < 0.24 && free(c, l)) { const y = foot + ground + l * storey, x = (c + 0.5) * bay, out0 = look === LOOK.slab ? 1.35 : 1.05, x0 = x - w * (0.25 + 0.2 * any(k + 1)), x1 = x + w * 0.42; bed(out, p, h, x0, x1, y + 0.62, out0 - 0.06, 0.9 + 0.3 * any(k + 2)); }
   }
   // gardens on flat roofs that hang over the edge
-  if (fine && (look === LOOK.slab || look === LOOK.office || look === LOOK.modern) && b - a > 6 && any(5) < 0.55) for (let x = a + 0.5, k = 900; x < b - 1.5; k += 2) { const l = Math.min(b - 0.4 - x, 1.4 + 2.6 * any(k)); if (any(k + 1) < 0.6) out.box(p, h, MATTER.plant, ALL, x, x + l, top - 0.25 - 0.9 * any(k + 3), top + 0.35 + 0.6 * any(k + 4), -0.7, 0.16); x += l + 0.3; }
+  if (fine && (look === LOOK.slab || look === LOOK.office || look === LOOK.modern) && b - a > 6 && any(5) < 0.55) for (let x = a + 0.5, k = 900; x < b - 1.5; k += 2) { const l = Math.min(b - 0.4 - x, 1.4 + 2.6 * any(k)); if (any(k + 1) < 0.6) bed(out, p, h, x, x + l, top + (flat ? 0.5 : 0), -0.3, 0.9 + 0.5 * any(k + 3)); x += l + 0.3; }
   if (fine && look === LOOK.glass && t > 0.45 && wide > 6 && eaves > 14) for (let c = 0; c <= n; c += 2) out.box(p, h, MATTER.metal, ENDS, c * bay - 0.05, c * bay + 0.05, foot + Math.max(low, ground), top - 0.3, 0, 0.32); // fins
   if (quiet || !fine || look >= LOOK.glass) return;
   // what the future has added: cooling machines below windows, and a duct up to the roof
   const machines = RECIPES[(Object.keys(LOOK) as (keyof typeof LOOK)[])[look]].cyber[3];
-  for (let l = from, k = 40; l < floors; l++) for (let c = 0; c < n; c++, k++) if (any(k) < machines * (front ? 1 : 2.2)) { const y = foot + ground + l * storey + 0.02, x = (c + 0.5) * bay + (any(k + 7) - 0.5) * 0.5; out.box(p, h, MATTER.metal, HANGS, x - 0.45, x + 0.45, y, y + 0.58, 0.04, 0.42); }
+  for (let l = from, k = 40; l < floors; l++) for (let c = 0; c < n; c++, k++) if (any(k) < machines * (front ? 1 : 2.2)) { const y = foot + ground + l * storey + 0.02, x = (c + 0.5) * bay + (any(k + 7) - 0.5) * 0.5; out.fit(p, h, 'power', x, y - 0.33, 0.02, 1, 1); out.stand(p, h, MATTER.metal, HANGS, x - 0.42, x + 0.42, y, y + 0.55, 0.03, 0.38, x, 0.02); }
   if (wide > 9 && any(3) < (front ? 0.18 : 0.4)) { const x = any(4) < 0.5 ? 0.5 : wide - 0.5; out.box(p, h, MATTER.metal, ENDS, x - 0.1, x + 0.1, foot + Math.max(low, 0), top - 0.6, 0.05, 0.22); }
 }
 
@@ -214,7 +246,7 @@ function hungOn(p: Place, wide: number, s: ArrayLike<number>): Hung[] {
 }
 
 /** The houses of a piece, seen from its middle, and the small lights on and between them, see BULB. Without `fine` the small things are left out. */
-export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = []): { geometry: BufferGeometry; bulbs: number[] } {
+export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = []): { geometry: BufferGeometry; bulbs: number[]; /** the models, FIT numbers each, see BuildingsParts */ fits: Float32Array } {
   const { a } = c.city!, { pos, u, b, n, idx, signs } = a, count = b.length, out = new Corners(count, idx), ox = (c.cx + 0.5) * CHUNK, oz = (c.cz + 0.5) * CHUNK, half = CHUNK / 2, houses: House[] = [], bulbs: number[] = [], fronts: Front[] = [];
   const step = CHUNK / CELLS, near = (v: number) => Math.min(CELLS, Math.max(0, Math.round((v + half) / step))), level = (x: number, z: number) => c.heights[near(z) * (CELLS + 1) + near(x)];
   const road = (x: number, z: number) => { const i = Math.round((x + half) * 2), j = Math.round((z + half) * 2); return i < 0 || j < 0 || i >= SURF || j >= SURF || a.surf[j * SURF + i] > 128; };
@@ -226,6 +258,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
     s = e;
   }
   const place: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, turned = new Float32Array(houses.length * 2);
+  const widest = new Uint16Array(houses.length); for (let v = 0; v < count; v++) if (Math.abs(n[v * 3 + 1]) < 13 && u[v] > widest[b[v]]) widest[b[v]] = u[v];
   // Which corners belong to one wall is not stored; it shows in how `u` goes on from one to the next.
   for (let s = 0; s < count;) {
     let h = houses[b[s]]; const q = s * 3, nx = n[q], ny = n[q + 1], nz = n[q + 2], up = ny > 64 || ny < -64, l = Math.hypot(nx, nz) || 1;
@@ -247,21 +280,21 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
       if (h.look <= LOOK.slab && h.high < 26 && high - second > WIDE * 0.8 && (h.seed ^ s) % 5 < 3) bits |= BLIND; // a wall below a gable that the next house was to be built against
       if (!(bits & BLIND) && wide > 100 && Math.abs(ny) < 13 && extras.some((e) => e.blind?.({ h, wide: wide / 100, eaves, low: under, front: (bits & FRONT) > 0, x: ox + x, z: oz + z, nx: dx, nz: dz }))) bits |= BLIND;
       if ((h.look <= LOOK.plain || h.look >= LOOK.palace) && wide > 100 && Math.abs(ny) < 13) {
-        let from = Infinity, to = 0; for (let v = s; v < e; v++) if (pos[v * 3 + 1] > high - WIDE * 0.3) { from = Math.min(from, u[v]); to = Math.max(to, u[v]); }
+        let from = Infinity, to = 0, from0 = Infinity, to0 = 0; for (let v = s; v < e; v++) { if (pos[v * 3 + 1] > high - WIDE * 0.3) { from = Math.min(from, u[v]); to = Math.max(to, u[v]); } if (pos[v * 3 + 1] < low + WIDE * 0.3) { from0 = Math.min(from0, u[v]); to0 = Math.max(to0, u[v]); } }
         Object.assign(place, { tx: dz, tz: -dx, nx: dx, nz: dz, x: pos[q] / WIDE - (dz * u[s]) / 100, z: pos[q + 2] / WIDE + (dx * u[s]) / 100 });
         turned[b[s] * 2] = dx; turned[b[s] * 2 + 1] = dz;
         const hung = hungOn(place, wide / 100, signs);
         dress(out, place, h, wide / 100, from / 100, to / 100, eaves, under, (bits & BLIND) > 0, (bits & FRONT) > 0, s, fine, hung);
-        for (const x of extras) x.dress?.(out, { p: place, h, wide: wide / 100, a: from / 100, b: to / 100, eaves, low: under, blind: (bits & BLIND) > 0, front: (bits & FRONT) > 0, id: s, fine, hides: (blade, x0, x1, y0 = -Infinity, y1 = Infinity) => hung.some((g) => g.blade === blade && x0 < g.x1 && x1 > g.x0 && y0 < g.y1 && y1 > g.y0) });
+        for (const x of extras) x.dress?.(out, { p: place, h, wide: wide / 100, a: from / 100, b: to / 100, from: from0 / 100, to: to0 / 100, eaves, low: under, blind: (bits & BLIND) > 0, front: (bits & FRONT) > 0, main: wide >= widest[b[s]], id: s, fine, hides: (blade, x0, x1, y0 = -Infinity, y1 = Infinity) => hung.some((g) => g.blade === blade && x0 < g.x1 && x1 > g.x0 && y0 < g.y1 && y1 > g.y0) });
         if (fine && bits & FRONT && under < 1.5 && eaves > 7) fronts.push({ ...place, wide: wide / 100, eaves, h });
       }
     }
     for (let v = s; v < e; v++) { const p = v * 3; out.set(v, pos[p] / WIDE, pos[p + 1] / WIDE, pos[p + 2] / WIDE, nx, ny, nz, u[v], wide, eaves * 100, under * 100, bits, h); }
     s = e;
   }
-  equip(out, a, houses, turned, bulbs, ox, oz, fine);
+  equip(out, a, houses, turned, bulbs, ox, oz, fine, extras);
   cables(out, fronts, bulbs, (x, z) => road(x, z) && toMemorial(ox + x, oz + z) > 75);
-  return { geometry: out.done(), bulbs };
+  return { geometry: out.done(), bulbs, fits: Float32Array.from(out.fits) };
 }
 
 interface Front extends Place { wide: number; eaves: number; h: House }
@@ -290,24 +323,39 @@ export function cables(out: Pick<Corners, 'put' | 'tri'>, fronts: readonly Front
   }
 }
 
+/** Where a level at the height y cuts a triangle, as two ends x and z; null if it does not. */
+function cutAt(corners: readonly number[][], y: number): [number, number][] | null {
+  const cuts: [number, number][] = []; for (let i = 0; i < 3; i++) { const a = corners[i], b = corners[(i + 1) % 3]; if (a[1] > y !== b[1] > y) { const t = (y - a[1]) / (b[1] - a[1]); cuts.push([a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]); } }
+  return cuts.length < 2 ? null : cuts;
+}
+/** A chimney on a steep roof, a little below its ridge. */
+function chimney(out: Corners, h: House, corners: readonly number[][], n0: number, n2: number, seed: number) {
+  const ys = corners.map((c) => c[1]), low = Math.min(...ys), high = Math.max(...ys), y = low + (high - low) * 0.76, l = Math.hypot(n0, n2), cut = high - low > 1.8 && low > h.foot + 5 && l > 0 && chance(seed, 411) < 0.5 && cutAt(corners, y); if (!cut) return;
+  const [[ax, az], [bx, bz]] = cut, t = 0.3 + 0.4 * chance(seed, 412), nx = n0 / l, nz = n2 / l, p: Place = { x: ax + (bx - ax) * t, z: az + (bz - az) * t, tx: nz, tz: -nx, nx, nz }, s = 0.85 + 0.35 * chance(seed, 413); if (Math.hypot(bx - ax, bz - az) < 1.6) return;
+  out.fit(p, h, 'stack', 0, y - 0.55, 0, 1, s); out.stand(p, h, MATTER.trim, ALL, -0.36, 0.36, y - 0.6, y + 2.3 * s - 0.55, -0.36, 0.36, 0, 0, true);
+}
 /** Windows that stand in a steep roof, every few metres along it. Both triangles of a slope count from the same place, so the row goes on from one to the other. */
 function dormers(out: Corners, h: House, corners: readonly number[][], n0: number, n1: number, n2: number) {
   const l = Math.hypot(n0, n2), steep = l / n1, nx = n0 / l, nz = n2 / l, ys = corners.map((c) => c[1]), low = Math.min(...ys), high = Math.max(...ys), y = low + Math.max(0.5, (high - low) * 0.22); if (steep < 0.5 || steep > 4 || high - low < 2.6 || low < h.foot + 6 || chance(h.seed, 405) < 0.25) return;
-  const cuts: number[][] = []; for (let i = 0; i < 3; i++) { const a = corners[i], b = corners[(i + 1) % 3]; if (a[1] > y !== b[1] > y) { const t = (y - a[1]) / (b[1] - a[1]); cuts.push([a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]); } }
-  if (cuts.length < 2) return;
-  const along = ([x, z]: number[]) => x * nz - z * nx, [p, q] = cuts, from = Math.min(along(p), along(q)), to = Math.max(along(p), along(q)), every = 3.4 + 1.6 * chance(h.seed, 406), deep = p[0] * nx + p[1] * nz;
+  const cuts = cutAt(corners, y); if (!cuts) return;
+  const along = ([x, z]: readonly number[]) => x * nz - z * nx, [p, q] = cuts, from = Math.min(along(p), along(q)), to = Math.max(along(p), along(q)), every = 3.4 + 1.6 * chance(h.seed, 406), deep = p[0] * nx + p[1] * nz;
   for (let s = Math.ceil((from + 0.5) / every) * every; s < to - 0.5; s += every) {
     const place: Place = { x: s * nz + deep * nx, z: -s * nx + deep * nz, tx: nz, tz: -nx, nx, nz };
     out.box(place, h, OWN.windows, ENDS, -0.72, 0.72, y - 0.2, y + 1.35, -1.4 / steep - 0.1, 0.1, 0, y - 0.2 - h.foot); out.box(place, h, MATTER.metal, ALL, -0.84, 0.84, y + 1.35, y + 1.45, -1.5 / steep - 0.1, 0.28);
   }
 }
+/** A row of boxes with flowers from x0 to x1, with its back at `back`. */
+function bed(out: Corners, p: Place, h: House, x0: number, x1: number, y: number, back: number, high: number) {
+  const n = Math.max(1, Math.round((x1 - x0) / 1.15)), each = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * each; out.fit(p, h, 'flowers', x, y, back, each / 1.1, high); out.stand(p, h, MATTER.plant, AROUND, x - each / 2, x + each / 2, y, y + 0.5 * high, back + 0.02, back + 0.38, x, back); }
+}
 /** Machines, stairs, chimneys, gardens and aerials on the roofs, and a place for a red light on each corner of the high ones. */
-function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[], turned: Float32Array, bulbs: number[], ox: number, oz: number, fine: boolean) {
+function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[], turned: Float32Array, bulbs: number[], ox: number, oz: number, fine: boolean, extras: readonly Extra[]) {
   const p: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, red = (x: number, y: number, z: number, size: number) => { if (toMemorial(ox + x, oz + z) > 75) bulbs.push(x, y, z, BULB.red, size); }; let corners = 0;
   for (let t = 0; t < idx.length; t += 3) {
     const i = idx[t] * 3, j = idx[t + 1] * 3, k = idx[t + 2] * 3, h = houses[b[idx[t]]];
     if (h.gone) { out.drop(t); continue; }
-    if (fine && n[i + 1] < 118 && n[i + 1] > 45 && (h.look <= LOOK.brick || h.look === LOOK.baroque)) { dormers(out, h, [i, j, k].map((v) => [pos[v] / WIDE, pos[v + 1] / WIDE, pos[v + 2] / WIDE]), n[i], n[i + 1], n[i + 2]); continue; }
+    if (n[i + 1] < 118 && n[i + 1] > 45 && (h.look <= LOOK.brick || h.look === LOOK.baroque)) { const c = [i, j, k].map((v) => [pos[v] / WIDE, pos[v + 1] / WIDE, pos[v + 2] / WIDE]); chimney(out, h, c, n[i], n[i + 2], h.seed + t); if (fine) dormers(out, h, c, n[i], n[i + 1], n[i + 2]); continue; }
     if (n[i + 1] < 122 || h.look > LOOK.plain) continue;
     const ax = (pos[j] - pos[i]) / WIDE, az = (pos[j + 2] - pos[i + 2]) / WIDE, bx = (pos[k] - pos[i]) / WIDE, bz = (pos[k + 2] - pos[i + 2]) / WIDE, area = Math.abs(ax * bz - az * bx) / 2, any = (v: number) => chance(h.seed + t, v), y = pos[i + 1] / WIDE;
     if (h.high > 45 && y > h.foot + h.high - 3 && area > 8 && any(9) < 0.6 && corners < 12) { corners++; red(pos[i] / WIDE, y + 0.6, pos[i + 2] / WIDE, 1); }
@@ -316,9 +364,13 @@ function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[
     Object.assign(p, { x: (pos[i] + pos[j] + pos[k]) / 3 / WIDE, z: (pos[i + 2] + pos[j + 2] + pos[k + 2]) / 3 / WIDE, tx: nz, tz: -nx, nx, nz });
     if (Math.hypot(ox + p.x - TENT.x, oz + p.z - TENT.z) < 62) continue; // no room below the tent
     if (ROOFS.some((r) => Math.hypot(ox + p.x - r.x, oz + p.z - r.z) < 15)) continue; // people dance here
-    const w = size * (0.35 + 0.3 * any(1)), d = size * (0.3 + 0.25 * any(2)), up = old ? 1.6 + any(3) : 1.1 + 1.6 * any(3);
-    if (any(0) < 0.75) out.box(p, h, old ? MATTER.trim : MATTER.metal, ALL, -w, w, y - 0.1, y + up, -d, d);
-    if (fine && h.look >= LOOK.slab && h.look !== LOOK.plain && area > 24 && any(8) < 0.5) for (let e = 0; e < 3; e++) { const x = (any(20 + e) - 0.5) * size * 2.6, l = 0.6 + 1.3 * any(30 + e), o = (e - 1) * (d + 1.1); if (Math.abs(o) > d || Math.abs(x) - l > w) out.box(p, h, MATTER.plant, ALL, x - l, x + l, y - 0.1, y + 0.5 + 0.8 * any(40 + e), o - 0.45, o + 0.45); }
+    const w = size * (0.35 + 0.3 * any(1)), d = size * (0.3 + 0.25 * any(2)), stairs = w > 0.95 && d > 0.8, up = stairs ? 2.4 + 0.7 * any(3) : 1.1 + 1.2 * any(3);
+    if (extras.length) {
+      const flat = [i, j, k].map((v) => { const x = pos[v] / WIDE - p.x, z = pos[v + 2] / WIDE - p.z; return [x * p.tx + z * p.tz, x * p.nx + z * p.nz] as const; }), longest = Math.max(Math.hypot(ax, az), Math.hypot(bx, bz), Math.hypot(ax - bx, az - bz)), box = any(0) < 0.75 ? Math.hypot(w, d) : 0;
+      for (const e of extras) e.deck?.(out, p, h, y, flat, box, (2 * area) / longest / 3, h.seed + t, fine);
+    }
+    if (any(0) < 0.75) { out.box(p, h, stairs ? CABIN : old ? MATTER.trim : MATTER.metal, AROUND, -w, w, y - 0.1, y + up, -d, d, 0, y - h.foot); out.box(p, h, old ? MATTER.trim : MATTER.metal, AROUND, -w - 0.14, w + 0.14, y + up, y + up + 0.13, -d - 0.14, d + 0.14); }
+    if (fine && h.look >= LOOK.slab && h.look !== LOOK.plain && area > 24 && any(8) < 0.5) for (let e = 0; e < 3; e++) { const x = (any(20 + e) - 0.5) * size * 2.6, l = 0.6 + 1.3 * any(30 + e), o = (e - 1) * (d + 1.1); if (Math.abs(o) > d || Math.abs(x) - l > w) for (const back of [0, -0.5]) bed(out, p, h, x - l, x + l, y, o + back, 1.2 + 0.5 * any(40 + e)); }
     if (h.high > 24 && area > 40 && any(6) < 0.35) { // a mast with rings of light
       const high = 7 + 9 * any(7), x = -w - 0.8; out.box(p, h, MATTER.metal, ENDS, x - 0.08, x + 0.08, y - 0.1, y + high, -0.08, 0.08);
       for (const t of [0.45, 0.7, 0.9]) out.box(p, h, h.bits & QUIET ? MATTER.metal : MATTER.glow, HANGS, x - 0.16, x + 0.16, y + high * t, y + high * t + 0.12, -0.16, 0.16);

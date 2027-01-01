@@ -100,28 +100,26 @@ vec3 wnSurround( PkWall F, PkWin W, vec3 base ) {
 }
 /** How much of the pixel on the glass is frame or bar. */
 float wnBar( PkWall F, PkWin W ) {
-  #ifdef PLAIN
-  return 0.0;
-  #else
   vec2 e = W.e, size = W.size, w = F.w; int k = wnStyle >> 5; float t = F.look <= ${LOOK.brick} ? 0.045 : 0.034;
   // where the uprights and the transoms are, from the middle of the pane; each of two twins has an upright of its own
   float x = ( wnStyle & ${PAIR} ) != 0 ? abs( e.x ) - size.x * 0.5 - 0.07 : e.x;
   float vx = k == 0 ? 99.0 : k == ${BAR.third} ? e.x + size.x * 0.34 : k == ${BAR.three} ? abs( e.x ) - size.x * 0.36 : k == ${BAR.grid} ? ( fract( e.x / 0.48 + 0.5 ) - 0.5 ) * 0.48 : x;
   float hy = k == ${BAR.tee} ? e.y - size.y * ( F.look == ${LOOK.old} ? 0.36 : 0.42 ) : k == ${BAR.cross} ? e.y : k == ${BAR.ladder} ? abs( e.y ) - size.y * 0.4 : k == ${BAR.grid} ? ( fract( e.y / 0.56 + 0.5 ) - 0.5 ) * 0.56 : 99.0;
+  #ifdef PLAIN
+  return max( within( vx, t, w.x ), within( hy, t, w.y ) ) * ( 1.0 - smoothstep( 0.05, 0.2, F.px ) );
+  #else
   if ( W.shop ) { vx = wnR.z < 0.3 ? 99.0 : abs( e.x ) - size.x * 0.34; hy = e.y - size.y * 0.62; }
   vec2 rim = size - abs( e ); wnDeep = min( min( rim.x - 0.06, ( e.y > 0.0 ? 0.6 : 2.0 ) * ( rim.y - 0.06 ) ), min( abs( vx ) - t, hy < 0.0 ? 0.6 * ( - hy - t ) : 2.0 * ( hy - t ) ) );
   wnTilt = min( rim.x, rim.y ) < 0.06 ? ( rim.x < rim.y ? vec2( - sign( e.x ) * smoothstep( 0.022, 0.05, rim.x ), 0.0 ) : vec2( 0.0, - sign( e.y ) * smoothstep( 0.022, 0.05, rim.y ) ) ) : abs( vx ) < t ? vec2( smoothstep( 0.3, 0.9, abs( vx ) / t ) * sign( vx ), 0.0 ) : vec2( 0.0, smoothstep( 0.3, 0.9, abs( hy ) / t ) * sign( hy ) );
   return max( max( within( vx, t, w.x ), within( hy, t - 0.005, w.y ) ), 1.0 - within( e, size - 0.06, w ) ) * F.near;
   #endif
 }
-#ifndef PLAIN
 /** The colour of frames and bars: every house has painted its own, old ones white, green, brown or grey, the others in dark metal or white plastic. */
 vec3 wnFrame( PkWall F, PkWin W ) {
   float h = fract( wnR.y * 7.0 + wnR.w * 3.0 ); vec3 c = W.shop ? ( h < 0.55 ? vec3( 0.035, 0.036, 0.042 ) : h < 0.75 ? vec3( 0.07, 0.03, 0.022 ) : vec3( 0.13, 0.135, 0.145 ) )
     : F.look <= ${LOOK.slab} ? ( h < 0.5 ? vec3( 0.3, 0.29, 0.27 ) : h < 0.66 ? vec3( 0.03, 0.075, 0.05 ) : h < 0.84 ? vec3( 0.1, 0.05, 0.028 ) : vec3( 0.085, 0.09, 0.1 ) ) : ( h < 0.7 ? vec3( 0.045, 0.047, 0.055 ) : vec3( 0.17, 0.175, 0.185 ) );
   return c * ( 0.8 + 0.35 * F.grain.b ) * ( 1.0 + F.near * ( 0.55 * wnTilt.y + 0.3 * wnTilt.x ) );
 }
-#endif
 /** Whether the light is on behind this window (0 to 1, a little more for a door) and its colour. group and hue are two numbers from 0 to 1 that the windows of one flat or of half a storey of an office share. */
 void wnLit( PkWall F, PkWin W, float group, float hue, inout float on, inout vec3 colour ) {
   // doors, shops, the Reichstag, sheds and pavilions of glass keep their light
