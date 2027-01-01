@@ -15,7 +15,7 @@ export function CreditsScreen() {
       <div className="scroll flex-1 px-4 pb-8 sm:px-14">
         <div className="sheet max-w-3xl p-5 leading-relaxed text-paper/90 sm:p-7">
           <H>Satire</H>
-          <p>{t('POLITICAL KOMBAT ist ein fiktives, satirisches Spiel. Handlungen, Texte, Technik-Namen und Spielwerte sind frei erfunden und bewerten keine reale Person. Keine Zeile im Spiel ist ein Zitat. Es gibt keine Tonaufnahmen und keine nachgeahmten Stimmen realer Personen; alle Rufe im Kampf sind synthetische Laute ohne Worte.')}</p>
+          <p>{t('POLITICAL KOMBAT ist ein fiktives, satirisches Spiel. Handlungen, Texte, Technik-Namen und Spielwerte sind frei erfunden und bewerten keine reale Person. Keine Zeile im Spiel ist ein Zitat. Die Stimmen der dargestellten Personen kommen nicht vor, weder aufgenommen noch nachgeahmt; alle Rufe im Kampf sind synthetische Laute ohne Worte.')}</p>
           <p className="mt-2">{t('Die Darstellung ist Slapstick. Niemand blutet, und nach jedem Schlusswort stehen alle wieder auf. In den Einstellungen lassen sich statt der Namen erfundene Bezeichnungen anzeigen.')}</p>
           <p className="mt-2">{t('Das Projekt steht in keiner Verbindung zu den dargestellten Personen, zu Parteien, Behörden, Sendern oder anderen Spielen.')}</p>
           <p className="mt-2">{t('Die Figuren sind Karikaturen öffentlicher Personen. Keine dargestellte Person, Partei oder Behörde hat dieses Spiel geprüft, freigegeben oder unterstützt es; eine Verbindung zu ihnen besteht nicht. Das Spiel ist kostenlos und enthält keine Werbung, keine Käufe und keine Spendenaufrufe.')}</p>
@@ -56,7 +56,7 @@ export function CreditsScreen() {
           <p>{t('Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.')}</p>
           <p className="mt-2" lang="en">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.</p>
           <H>Eigene Inhalte</H>
-          <p>{t('Arenen, Requisiten, Effekte, Musik und fast alle Geräusche werden vom Programmcode dieses Projekts erzeugt. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.')}</p>
+          <p>{t('Arenen, Requisiten, Effekte, Musik und ein Teil der Geräusche werden vom Programmcode dieses Projekts erzeugt. Schläge, Schritte, Wetter, Stadt und Fahrzeuge beruhen auf freien Aufnahmen (CC0) von Freesound aus der Sammlung FSD50K, die Menschenmengen zum Teil von BerlinGameScene.com. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.')}</p>
           <H>Berlin</H>
           <p>{t('Gebäude, Gelände, Straßen, Wasser, Bäume und Laternen der offenen Welt stammen aus amtlichen Daten des Geoportals Berlin (Datenlizenz Deutschland – Zero – Version 2.0) und wurden für das Spiel umgewandelt. Fassaden, Schilder und Licht sind erfunden.')}</p>
           <p className="mt-2">{t('Die Weltkarte der Weltzeituhr beruht auf Natural Earth (gemeinfrei).')}</p>

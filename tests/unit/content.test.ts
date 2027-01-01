@@ -101,7 +101,7 @@ describe('assets', () => {
     ...HAIR.filter(Boolean).map((h) => `hair_${h}`),
     ...CUTS.flatMap((_, i) => ['suit_mask', 'suit_detail'].map((name) => `${name}${i ? `_${i}` : ''}`)),
   ].map((n) => `assets/textures/${n}.webp`));
-  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => /^assets\/(world|shops)\//.test(f), carAsset = (f: string) => f.startsWith('assets/cars/'), robotAsset = (f: string) => f.startsWith('assets/robot/'), taxiAsset = (f: string) => f.startsWith('assets/taxi/'), workersAsset = (f: string) => f.startsWith('assets/workers/'), dronesAsset = (f: string) => f.startsWith('assets/drones/'), signalAsset = (f: string) => f.startsWith('assets/signal/'), clockAsset = (f: string) => f.startsWith('assets/worldclock/'), groundAsset = (f: string) => f.startsWith('assets/ground/'), worksAsset = (f: string) => f.startsWith('assets/works/'), festAsset = (f: string) => f.startsWith('assets/fest/'), taleAsset = (f: string) => f.startsWith('assets/tale/'), domesAsset = (f: string) => f.startsWith('assets/domes/'), fountainAsset = (f: string) => f.startsWith('assets/fountain/'), photoAsset = (f: string) => f.startsWith('assets/ui/berlin/'), underAsset = (f: string) => f.startsWith('assets/under/'), skyAsset = (f: string) => f.startsWith('assets/sky/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_');
+  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => /^assets\/(world|shops)\//.test(f), carAsset = (f: string) => f.startsWith('assets/cars/'), robotAsset = (f: string) => f.startsWith('assets/robot/'), taxiAsset = (f: string) => f.startsWith('assets/taxi/'), workersAsset = (f: string) => f.startsWith('assets/workers/'), dronesAsset = (f: string) => f.startsWith('assets/drones/'), signalAsset = (f: string) => f.startsWith('assets/signal/'), clockAsset = (f: string) => f.startsWith('assets/worldclock/'), groundAsset = (f: string) => f.startsWith('assets/ground/'), worksAsset = (f: string) => f.startsWith('assets/works/'), festAsset = (f: string) => f.startsWith('assets/fest/'), taleAsset = (f: string) => f.startsWith('assets/tale/'), domesAsset = (f: string) => f.startsWith('assets/domes/'), fountainAsset = (f: string) => f.startsWith('assets/fountain/'), photoAsset = (f: string) => f.startsWith('assets/ui/berlin/'), underAsset = (f: string) => f.startsWith('assets/under/'), skyAsset = (f: string) => f.startsWith('assets/sky/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_'), houseAsset = (f: string) => f.startsWith('assets/houses/');
   it('every file is listed in the asset register', () => {
     const doc = readFileSync(new URL('../../ASSET_REGISTER.md', import.meta.url), 'utf8');
     const globs = [...doc.matchAll(/`(assets\/[^`]*\*[^`]*)`/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`));
@@ -120,7 +120,8 @@ describe('assets', () => {
     // everything together; a fight only loads its two figures and one arena. The last seven of them are sounds and coarser triangles, which every
     // phone had to work out for itself before, right when the menu was to move
     // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
-    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !taxiAsset(f) && !workersAsset(f) && !dronesAsset(f) && !worksAsset(f) && !clockAsset(f) && !signalAsset(f) && !groundAsset(f) && !festAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
+    // 0.20: three more for the recordings under the sounds (see below); a place or a car is only fetched once it is to be heard
+    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !taxiAsset(f) && !workersAsset(f) && !dronesAsset(f) && !worksAsset(f) && !clockAsset(f) && !signalAsset(f) && !groundAsset(f) && !festAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !houseAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(44);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(27);
     // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another; four more of our own (0.18.0) take 0.9;
@@ -153,6 +154,8 @@ describe('assets', () => {
     expect(files.filter(domesAsset).sort()).toEqual(['assets/domes/figures.glb', ...['religion', 'virtue', 'muse', 'faith', 'seated'].flatMap((n) => [`assets/domes/${n}.webp`, `assets/domes/${n}-low.webp`])].sort()); expect(size(files.filter(domesAsset))).toBeLessThan(4.8);
     // the fountain on Alexanderplatz (0.19.0), fetched by whoever comes to the square; on LOW only the model and the two small sheets, 1.6 of it
     expect(files.filter(fountainAsset).sort()).toEqual(['band-fine.webp', 'band-low.webp', 'band.webp', 'fountain.glb', 'light-low.webp', 'light.webp'].map((n) => `assets/fountain/${n}`)); expect(size(files.filter(fountainAsset))).toBeLessThan(4.6);
+    // the surfaces of all houses (0.20.0), one of the two pictures is fetched once somebody is in the city: the small one on a phone. And their doors, lamps, chimneys and machines: the models with a sheet of pictures
+    expect(files.filter(houseAsset).sort()).toEqual(['parts-skin.webp', 'parts.bin', 'parts.webp', 'walls-s.webp', 'walls.webp'].map((n) => `assets/houses/${n}`)); expect(size(files.filter(houseAsset))).toBeLessThan(5.4); expect(size(files.filter((f) => f.startsWith('assets/houses/parts')))).toBeLessThan(1.4); expect(size(['assets/houses/walls-s.webp'])).toBeLessThan(0.8);
     // the surfaces of the ground (0.20.0), fetched with the city. HIGH and ULTRA take the fine ones, everything below the others
     const fine = ['cobble', 'mosaic', 'plate', 'tar'].map((n) => `assets/ground/${n}-fine.webp`), plain = ['cobble', 'grit', 'mosaic', 'plate', 'tar'].map((n) => `assets/ground/${n}.webp`);
     expect(files.filter(groundAsset).sort()).toEqual([...fine, ...plain].sort()); expect(size(fine)).toBeLessThan(2.8); expect(size(plain)).toBeLessThan(1.3);
@@ -169,7 +172,8 @@ describe('assets', () => {
     // The optional editor does not load all variants. Limit its total footprint and each selectable GLB.
     expect(size(files.filter(storyAsset))).toBeLessThan(15);
     for (const f of avatarModels) expect(size([f]), f).toBeLessThan(2.1);
-    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(6.5);
+    // 6.5 until 0.20. Recordings need more than computed noise: rain that was recorded does not come round after seven seconds, and it has more in it than one filter lets through
+    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(10);
     for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.3);
     expect(size(files.filter((f) => f.startsWith('assets/textures/env/')))).toBeLessThan(3);
   });
