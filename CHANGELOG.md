@@ -9,6 +9,8 @@
 * **Balkone:** Geländer aus Schmiedeeisen, durch die man die Fenster sieht, an Altbauten und einem Teil der Klinker- und Plattenbauten; ab 26 m ein Kasten in derselben Farbe. Plattenbauten behalten sonst ihre Brüstung aus Beton
 * **Dächer:** Attika mit Blechabdeckung und bei einem Teil der Häuser einer Lichtkante, Dachrinnen, Treppenhäuser mit Tür und Lampe, Kies, Bitumen, Blech oder Grün je Bauart
 * **Kleine Häuser und Schuppen** haben jetzt auch Tür und Dachkante, und auf NIEDRIG haben die Fenster Sprossen und Läden
+* **Anbauten sind richtige Häuser:** Rund 2.800 Hausteile, die in den amtlichen Daten „Überdachung“ heißen, standen als schwarze Glaskästen ohne Tür da. Sie haben jetzt Bauart, Farbe und Türen des Hauses, an dem sie hängen. Auch rund 430 hohe Häuser, die als Blechschuppen galten, gehören jetzt zu ihrem Viertel
+* **Gezeichnet wird, was man sieht:** Dünne Teile nur in der Nähe (90 m, NIEDRIG 36 m), Modelle und Horizont nur in Blickrichtung. Scheiben und Gitter haben weiche Kanten und flimmern nicht
 * **Licht im Haus statt davor:** Lichtbilder über die ganze Front nur noch an einzelnen Häusern, sonst verstecktes Licht hinter Gesimsen und in Fugen. Lichtrahmen nur noch um einen Teil der Schaufenster
 * **Behoben:** An Häusern mit gerader Fensterzahl hing das Vordach ein Fenster neben der Tür
 
