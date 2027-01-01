@@ -11,7 +11,7 @@ import { lettersReady } from './SignsArt';
 export const SHEET = { w: 2048, h: 512, taxi: [0, 0, 640, 192], free: [640, 0, 512, 192], taken: [1152, 0, 896, 192], plate: [0, 192, 640, 128], door: [640, 192, 1408, 128], news: [0, 336, 2048, 112] } as const;
 type Cell = readonly [x: number, y: number, w: number, h: number];
 /** What the city says of its own taxi. No office and nobody in it is real. */
-const NEWS = () => tr('KURSWECHSEL IM PREIS INBEGRIFFEN  •  SCHNELLER ALS JEDER ANTRAG  •  FÄHRT AUCH OHNE KOALITION  •  ');
+const NEWS = () => tr('KURSWECHSEL IM PREIS INBEGRIFFEN  ◆  SCHNELLER ALS JEDER ANTRAG  ◆  FÄHRT AUCH OHNE KOALITION  ◆  ');
 function write(c: CanvasRenderingContext2D) {
   const text = (words: string, [x, y, w, h]: Cell, high: number, heavy = 700, fill = false) => {
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.font = `${heavy} ${high}px "Barlow Condensed", "Arial Narrow", sans-serif`; const wide = c.measureText(words).width, room = fill ? w : w * 0.94;
@@ -94,32 +94,32 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
         if ( kind == LINE ) {
           // light runs along every gap; white while it unfolds, amber with somebody in it
           bool wheel = vPart.z >= 0.0 && abs( L.x ) < 0.2 && length( L.yz ) < 0.31 && length( L.yz ) > 0.19 && abs( m.x ) > 0.99;
-          float goes = pow( fract( vUv.x * 0.28 - uTime * 0.45 * run ), 7.0 ), on = mix( 1.0, power, step( 1.0, morph ) ); vec3 hue = mix( CYAN, AMBER * 0.8, wheel ? 0.0 : taken * 0.85 );
+          float goes = pow( max( fract( vUv.x * 0.28 - uTime * 0.45 * run ), 0.0 ), 7.0 ), on = mix( 1.0, power, step( 1.0, morph ) ); vec3 hue = mix( CYAN, AMBER * 0.8, wheel ? 0.0 : taken * 0.85 );
           glow = hue * ( wheel ? 0.55 + 1.6 * lift : 0.42 + 1.5 * goes * run + 0.35 * uStill ) * on + WHITE * ( 2.4 * vPart.y + 0.6 * ( 1.0 - step( 1.0, morph ) ) * smoothstep( 0.9, 1.0, vPart.z ) );
           gl_FragColor = vec4( glow + WHITE * hot, 1.0 );
           #include <fog_fragment>
           return;
         }
         if ( kind == PAINT ) {
-          albedo = mix( vec3( 0.5, 0.52, 0.56 ), vec3( 0.34, 0.36, 0.62 ), pow( 1.0 - abs( dot( n, to ) ), 2.0 ) ) * mix( 0.5, 1.0, smoothstep( 0.18, 0.62, L.y ) ); gloss = vec3( 0.42, 3.4, 0.4 ); metal = 0.5;
+          albedo = mix( vec3( 0.5, 0.52, 0.56 ), vec3( 0.34, 0.36, 0.62 ), pow( max( 1.0 - abs( dot( n, to ) ), 0.0 ), 2.0 ) ) * mix( 0.5, 1.0, smoothstep( 0.18, 0.62, L.y ) ); gloss = vec3( 0.42, 3.4, 0.4 ); metal = 0.5;
           // a band of squares as every taxi has it; towards its ends it falls apart into single ones, and light runs through it
-          vec2 q = vec2( L.z, L.y - 0.545 ) / 0.037, id = floor( q ); float band = step( 0.0, q.y ) * step( q.y, 2.0 ) * side, whole_ = step( dice( vec3( id, 3.0 ) ), smoothstep( 1.0, 0.45, abs( L.z - 0.1 ) ) ), odd = mod( id.x + id.y, 2.0 ), far = smoothstep( 0.25, 0.9, max( px.x, px.y ) / 0.037 );
-          float tile = band * mix( odd * whole_, 0.5 * smoothstep( 1.0, 0.45, abs( L.z - 0.1 ) ), far ), wave = pow( 0.5 + 0.5 * sin( id.x * 0.3 - uTime * 2.4 * run ), 6.0 );
+          vec2 q = vec2( L.z, L.y - 0.545 ) / 0.037, id = floor( q ); float band = step( 0.0, q.y ) * step( q.y, 2.0 ) * side, whole_ = step( dice( vec3( id, 3.0 ) ), ( 1.0 - smoothstep( 0.45, 1.0, abs( L.z - 0.1 ) ) ) ), odd = mod( id.x + id.y, 2.0 ), far = smoothstep( 0.25, 0.9, max( px.x, px.y ) / 0.037 );
+          float tile = band * mix( odd * whole_, 0.5 * ( 1.0 - smoothstep( 0.45, 1.0, abs( L.z - 0.1 ) ) ), far ), wave = pow( max( 0.5 + 0.5 * sin( id.x * 0.3 - uTime * 2.4 * run ), 0.0 ), 6.0 );
           albedo = mix( albedo, vec3( 0.95, 0.27, 0.02 ), tile ); glow += AMBER * tile * ( 0.1 + 0.55 * wave * run ) * power;
           // what is written on the door
           vec2 u = vec2( ( L.x > 0.0 ? 0.3 - L.z : L.z + 0.4 ) / 0.7, ( L.y - 0.645 ) / 0.064 ); float word = letter( IN_DOOR, u ) * side; albedo = mix( albedo, vec3( 0.02, 0.022, 0.03 ), word ); gloss.x *= 1.0 - 0.85 * word;
           if ( ahead > 0.0 && L.z > 2.0 ) {
             // its face: dark glass between the lamps, with the eyes, and one line of light from lamp to lamp
             float pane = box( vec2( L.x, L.y - 0.465 ), vec2( 0.4, 0.088 ), 0.05 ), in_ = ink( pane, px.y ) * ahead; albedo = mix( albedo, vec3( 0.008, 0.01, 0.016 ), in_ ); gloss = mix( gloss, vec3( 0.09, 0.4, 0.95 ), in_ ); metal *= 1.0 - in_;
-            vec2 grid = abs( fract( L.xy / 0.0125 ) - 0.5 ); float led = mix( 1.0, smoothstep( 0.48, 0.3, max( grid.x, grid.y ) ), fine );
+            vec2 grid = abs( fract( L.xy / 0.0125 ) - 0.5 ); float led = mix( 1.0, ( 1.0 - smoothstep( 0.3, 0.48, max( grid.x, grid.y ) ) ), fine );
             glow += ( eyes( vec2( L.x, L.y - 0.465 ), 0.062 ) * led + CYAN * 0.03 * led ) * in_ * power; glow += CYAN * 0.9 * ink( abs( pane ) - 0.0025, px.y ) * ahead * power;
-            float bar = abs( L.y - 0.625 ), long_ = smoothstep( 0.52, 0.47, abs( L.x ) ); glow += ( WHITE * 1.3 * ink( bar - 0.005, px.y ) + CYAN * 0.35 * exp( - bar * 60.0 ) ) * long_ * ahead * power;
+            float bar = abs( L.y - 0.625 ), long_ = ( 1.0 - smoothstep( 0.47, 0.52, abs( L.x ) ) ); glow += ( WHITE * 1.3 * ink( bar - 0.005, px.y ) + CYAN * 0.35 * exp( - bar * 60.0 ) ) * long_ * ahead * power;
           }
           if ( behind > 0.0 && L.z < -1.7 ) {
             // one red line from side to side, what the taxi is, and its number
-            float bar = abs( L.y - 0.745 ), long_ = smoothstep( 0.96, 0.9, abs( L.x ) ), seg = mix( 1.0, 0.55 + 0.45 * step( 0.18, fract( L.x / 0.03 ) ), fine ); glow += ( RED * ( 1.2 + vSelf.w ) * seg * ink( bar - 0.011, px.y ) + RED * 0.22 * exp( - bar * 38.0 ) ) * long_ * behind * power; albedo *= 1.0 - 0.9 * ink( bar - 0.02, px.y ) * long_ * behind;
+            float bar = abs( L.y - 0.745 ), long_ = ( 1.0 - smoothstep( 0.9, 0.96, abs( L.x ) ) ), seg = mix( 1.0, 0.55 + 0.45 * step( 0.18, fract( L.x / 0.03 ) ), fine ); glow += ( RED * ( 1.2 + vSelf.w ) * seg * ink( bar - 0.011, px.y ) + RED * 0.22 * exp( - bar * 38.0 ) ) * long_ * behind * power; albedo *= 1.0 - 0.9 * ink( bar - 0.02, px.y ) * long_ * behind;
             float pane = box( vec2( L.x, L.y - 0.666 ), vec2( 0.36, 0.05 ), 0.02 ), in_ = ink( pane, px.y ) * behind; albedo = mix( albedo, vec3( 0.008, 0.01, 0.014 ), in_ ); gloss = mix( gloss, vec3( 0.08, 0.6, 0.9 ), in_ ); metal *= 1.0 - in_;
-            vec2 w = vec2( ( 0.33 - L.x ) / 0.66, ( L.y - 0.622 ) / 0.088 ), dots = abs( fract( L.xy / 0.0085 ) - 0.5 ); float led = mix( 1.0, smoothstep( 0.5, 0.28, max( dots.x, dots.y ) ), fine ), says = mix( letter( IN_FREE, w ), letter( IN_TAKEN, w ), step( 0.5, taken ) );
+            vec2 w = vec2( ( 0.33 - L.x ) / 0.66, ( L.y - 0.622 ) / 0.088 ), dots = abs( fract( L.xy / 0.0085 ) - 0.5 ); float led = mix( 1.0, ( 1.0 - smoothstep( 0.28, 0.5, max( dots.x, dots.y ) ) ), fine ), says = mix( letter( IN_FREE, w ), letter( IN_TAKEN, w ), step( 0.5, taken ) );
             glow += mix( vec3( 0.12, 2.5, 0.95 ), AMBER, step( 0.5, taken ) ) * says * led * in_ * power * 0.9;
             float sheet = box( vec2( L.x, L.y - 0.552 ), vec2( 0.24, 0.05 ), 0.012 ), on = ink( sheet, px.y ) * behind, sign_ = letter( IN_PLATE, vec2( ( 0.22 - L.x ) / 0.44, ( L.y - 0.506 ) / 0.092 ) ); albedo = mix( albedo, mix( vec3( 0.82 ), vec3( 0.02 ), max( sign_, ink( abs( sheet + 0.006 ) - 0.002, px.y ) ) ), on ); gloss.x *= 1.0 - 0.8 * on; metal *= 1.0 - on; glow += vec3( 0.75, 0.9, 1.1 ) * ( 1.0 - sign_ ) * on * 0.16 * power * smoothstep( 0.48, 0.61, L.y );
           }
@@ -145,7 +145,7 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
         else if ( kind == RIM_DARK ) { albedo = vec3( 0.06, 0.065, 0.08 ); gloss = vec3( 0.14, 1.8, 0.6 ); glow += CYAN * ( 0.05 + 0.3 * lift ) * exp( - abs( length( L.yz ) - 0.3 ) * 14.0 ); }
         else if ( kind == TYRE || kind == TREAD ) { albedo = vec3( 0.05 ); gloss = vec3( 0.02, 4.0, 0.25 ); glow += CYAN * 0.035 * exp( - max( length( L.yz ) - 0.302, 0.0 ) * 26.0 ) * step( 0.06, L.x * sign( L.x ) ); }
         else if ( kind == CALIPER ) { albedo = vec3( 0.9, 0.25, 0.02 ); gloss = vec3( 0.05, 2.5, 0.5 ); }
-        else if ( kind == WORKS ) { albedo = vec3( 0.085, 0.09, 0.105 ); gloss = vec3( 0.06, 3.0, 0.4 ); glow += CYAN * 0.35 * smoothstep( 0.35, 0.1, L.y ) * smoothstep( 0.2, 0.9, - m.y * front ) * power; }
+        else if ( kind == WORKS ) { albedo = vec3( 0.085, 0.09, 0.105 ); gloss = vec3( 0.06, 3.0, 0.4 ); glow += CYAN * 0.35 * ( 1.0 - smoothstep( 0.1, 0.35, L.y ) ) * smoothstep( 0.2, 0.9, - m.y * front ) * power; }
         else if ( kind == DASH ) {
           // the robot drives: its eyes look out of the instruments, with the way ahead on one side and its strength on the other
           vec2 q = vec2( L.x, L.y - 0.745 ); albedo = vec3( 0.01 ); gloss = vec3( 0.06, 0.8, 0.8 ); float bars = step( fract( L.x / 0.013 ), 0.6 ) * step( 0.1, L.x ) * step( q.y + 0.035, 0.012 + 0.05 * dice( vec3( floor( L.x / 0.013 ), floor( uTime * 3.0 * run ), 2.0 ) ) ) * step( -0.035, q.y );
@@ -162,7 +162,7 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
         if ( kind == PAINT || kind == CARBON ) { vec4 coat = cityIn( vSpot, r, 0.3 ); c += mix( dark, coat.rgb, coat.a ) * ( kind == PAINT ? 0.1 + 0.75 * rim : 0.03 + 0.3 * rim ) * ao; }
         c += vec3( 0.6, 0.7, 1.0 ) * ( min( gloss.x, 0.09 ) + 0.02 ) * 5.0 * pow( max( dot( r, MOON ), 0.0 ), 60.0 ) * ao;
         // its own light comes back from the ground below it
-        c += albedo * mix( CYAN, AMBER * 0.6, taken ) * 0.22 * smoothstep( 0.25, 1.0, - n.y ) * smoothstep( 0.7, 0.1, L.y ) * power;
+        c += albedo * mix( CYAN, AMBER * 0.6, taken ) * 0.22 * smoothstep( 0.25, 1.0, - n.y ) * ( 1.0 - smoothstep( 0.1, 0.7, L.y ) ) * power;
         // a flash as it snaps home, and light that runs over all of it once at the end
         float last = abs( L.z - mix( 3.2, -3.4, clamp( ( morph - 0.9 ) / 0.1, 0.0, 1.0 ) ) ); c += WHITE * ( vPart.y * ( 0.16 + 0.9 * rim ) + ( 1.0 - step( 1.0, morph ) ) * ( 1.0 - uStill ) * 0.7 * exp( - last * 5.0 ) * step( 0.9, morph ) );
         gl_FragColor = vec4( c + glow + ( CYAN + WHITE * 0.5 ) * hot * 1.6, 1.0 );
@@ -244,30 +244,30 @@ function lightLook(given: Record<string, { value: unknown }>, parts: number): Sh
       void main() {
         float type = floor( vType + 0.5 ), run = 1.0 - uStill, morph = vRide.x, taken = vRide.w; vec3 c = vec3( 0.0 );
         if ( type == ${LIGHT.blade}.0 ) {
-          float r = length( vU ), a = atan( vU.y, vU.x ), blade = 0.5 + 0.5 * sin( a * 7.0 + r * 9.0 - uTime * 9.0 * run ); c = CYAN * ( 0.75 * exp( - abs( r - 0.8 ) * 15.0 ) + 0.22 * blade * blade * smoothstep( 1.0, 0.5, r ) + 0.3 * exp( - r * 7.0 ) ) * smoothstep( 1.0, 0.94, r );
+          float r = length( vU ), a = atan( vU.y, vU.x ), blade = 0.5 + 0.5 * sin( a * 7.0 + r * 9.0 - uTime * 9.0 * run ); c = CYAN * ( 0.75 * exp( - abs( r - 0.8 ) * 15.0 ) + 0.22 * blade * blade * ( 1.0 - smoothstep( 0.5, 1.0, r ) ) + 0.3 * exp( - r * 7.0 ) ) * ( 1.0 - smoothstep( 0.94, 1.0, r ) );
         } else if ( type == ${LIGHT.jet}.0 ) {
-          float x = abs( vU.x ), y = vU.y, n = noise( vec2( vU.x * 3.0, y * 4.0 - uTime * 7.0 * run ) ); c = mix( WHITE, CYAN, smoothstep( 0.0, 0.25, y ) ) * pow( max( 1.0 - y, 0.0 ), 2.4 ) * smoothstep( 1.0, 0.1, x / ( 0.55 + 0.45 * y ) ) * ( 0.35 + 0.65 * n ) * 0.42;
+          float x = abs( vU.x ), y = vU.y, n = noise( vec2( vU.x * 3.0, y * 4.0 - uTime * 7.0 * run ) ); c = mix( WHITE, CYAN, smoothstep( 0.0, 0.25, y ) ) * pow( max( 1.0 - y, 0.0 ), 2.4 ) * ( 1.0 - smoothstep( 0.1, 1.0, x / ( 0.55 + 0.45 * y ) ) ) * ( 0.35 + 0.65 * n ) * 0.42;
         } else if ( type == ${LIGHT.sign}.0 ) {
           // letters of light, one behind the other
           float k = letter( IN_TAXI, vU ), back = vL.z < 0.025 ? 1.0 : 0.0, rows = 0.72 + 0.28 * sin( gl_FragCoord.y * 1.7 - uTime * 6.0 * run ), on = morph < 1.0 ? step( 0.35, dice( vec3( floor( uTime * 24.0 ), 1.0, 2.0 ) ) ) : 1.0 - 0.25 * run * step( 0.985, dice( vec3( floor( uTime * 9.0 ), 5.0, 2.0 ) ) );
           c = mix( AMBER * 0.72 + vec3( 0.16, 0.12, 0.03 ), AMBER * 0.3, back ) * k * rows * mix( on, 1.0, uStill );
         } else if ( type == ${LIGHT.news}.0 ) {
           float k = letter( IN_NEWS, vU ); c = ( gl_FrontFacing ? CYAN * 0.95 : CYAN * 0.16 ) * k + CYAN * 0.05 * ( ink( abs( vU.y - 0.5 ) - 0.49, 0.02 ) + 3.0 * exp( - min( vU.y, 1.0 - vU.y ) * 40.0 ) );
-        } else if ( type == ${LIGHT.fan}.0 ) c = mix( AMBER, CYAN, 0.35 ) * 0.055 * pow( max( 1.0 - vU.y, 0.0 ), 1.3 ) * smoothstep( 1.0, 0.55, abs( vU.x ) ) * ( 0.8 + 0.2 * sin( vU.x * 60.0 + uTime * 2.0 * run ) );
-        else if ( type == ${LIGHT.beam}.0 ) c = vec3( 0.62, 0.86, 1.2 ) * 0.085 * pow( max( 1.0 - vU.y, 0.0 ), 2.0 ) * smoothstep( 1.0, 0.0, abs( vU.x ) ) * smoothstep( 0.0, 0.04, vU.y );
-        else if ( type == ${LIGHT.spark}.0 ) c = mix( vec3( 3.2, 0.6, 0.06 ), vec3( 4.0, 3.2, 2.0 ), vPow ) * smoothstep( 1.0, 0.2, abs( vU.x ) ) * ( 1.0 - abs( vU.y ) ) * min( vPow * 3.0, 1.0 );
+        } else if ( type == ${LIGHT.fan}.0 ) c = mix( AMBER, CYAN, 0.35 ) * 0.055 * pow( max( 1.0 - vU.y, 0.0 ), 1.3 ) * ( 1.0 - smoothstep( 0.55, 1.0, abs( vU.x ) ) ) * ( 0.8 + 0.2 * sin( vU.x * 60.0 + uTime * 2.0 * run ) );
+        else if ( type == ${LIGHT.beam}.0 ) c = vec3( 0.62, 0.86, 1.2 ) * 0.085 * pow( max( 1.0 - vU.y, 0.0 ), 2.0 ) * ( 1.0 - smoothstep( 0.0, 1.0, abs( vU.x ) ) ) * smoothstep( 0.0, 0.04, vU.y );
+        else if ( type == ${LIGHT.spark}.0 ) c = mix( vec3( 3.2, 0.6, 0.06 ), vec3( 4.0, 3.2, 2.0 ), vPow ) * ( 1.0 - smoothstep( 0.2, 1.0, abs( vU.x ) ) ) * ( 1.0 - abs( vU.y ) ) * min( vPow * 3.0, 1.0 );
         else {
           vec2 p = vL.xz; float r = length( p ), a = atan( p.x, p.y ), hull = box( p, vec2( 1.08, 2.33 ), 0.55 ), w = fwidth( r ) + 0.002, there = vRide.y * step( 1.0, morph ), low = vPow * vPow; vec3 own = mix( CYAN, AMBER * 0.75, taken );
           // the light below its edge, and what its lamps throw ahead
-          float in_ = smoothstep( 0.0, -0.5, hull ); c = own * ( 0.2 * exp( - max( hull, 0.0 ) * 2.6 ) * ( 1.0 - 0.75 * in_ ) ) * there * low * vSelf.z; vec2 h = ( vec2( abs( p.x ) - 0.62 - 0.06 * ( p.y - 2.3 ), p.y - 4.2 ) ) / vec2( 0.7, 2.1 ); c += vec3( 0.62, 0.86, 1.2 ) * 0.3 * exp( - dot( h, h ) * 1.8 ) * step( 2.2, p.y ) * there * low * low * vSelf.z;
+          float in_ = ( 1.0 - smoothstep( -0.5, 0.0, hull ) ); c = own * ( 0.2 * exp( - max( hull, 0.0 ) * 2.6 ) * ( 1.0 - 0.75 * in_ ) ) * there * low * vSelf.z; vec2 h = ( vec2( abs( p.x ) - 0.62 - 0.06 * ( p.y - 2.3 ), p.y - 4.2 ) ) / vec2( 0.7, 2.1 ); c += vec3( 0.62, 0.86, 1.2 ) * 0.3 * exp( - dot( h, h ) * 1.8 ) * step( 2.2, p.y ) * there * low * low * vSelf.z;
           // the jets of its wheels blow onto the stones
           vec2 j = abs( p ) - vec2( 0.9, 1.4 ); c += CYAN * 0.8 * exp( - length( j ) * 3.2 ) * ( 0.6 + 0.4 * noise( p * 7.0 - uTime * 4.0 * run ) ) * vRide.z * vRide.y * low * low;
           if ( morph < 1.0 ) {
             // a drawing on the ground: the outline of what will stand here is drawn first, around it rings with marks that turn, and every plate that snaps home sends a wave
-            float all = smoothstep( 0.0, 0.05, morph ) * smoothstep( 1.0, 0.9, morph ), turn = uTime * 0.5 * run, drawn = smoothstep( -0.05, 0.0, morph * 5.5 - abs( a ) / 3.14159 );
+            float all = smoothstep( 0.0, 0.05, morph ) * ( 1.0 - smoothstep( 0.9, 1.0, morph ) ), turn = uTime * 0.5 * run, drawn = smoothstep( -0.05, 0.0, morph * 5.5 - abs( a ) / 3.14159 );
             c += mix( CYAN, WHITE, 0.3 ) * ( ink( abs( hull ) - 0.012, w ) + 0.25 * exp( - abs( hull ) * 16.0 ) ) * drawn * all;
             float size = 3.25 * smoothstep( 0.0, 0.16, morph ), ring = ink( abs( r - size ) - 0.014, w ), marks = ink( abs( r - size + 0.13 ) - 0.06, w ) * step( 0.55, fract( ( a + turn ) * 11.4592 ) ), arc = ink( abs( r - size - 0.13 ) - 0.03, w ) * step( 0.5, fract( ( a - turn * 1.7 ) * 0.47746 ) );
-            c += CYAN * ( 0.9 * ring + 0.5 * marks + 0.8 * arc ) * all; vec2 cell = abs( fract( p / 0.4 ) - 0.5 ) * 0.4; c += CYAN * 0.16 * ink( 0.195 - max( cell.x, cell.y ), w ) * smoothstep( size, size * 0.3, r ) * all;
+            c += CYAN * ( 0.9 * ring + 0.5 * marks + 0.8 * arc ) * all; vec2 cell = abs( fract( p / 0.4 ) - 0.5 ) * 0.4; c += CYAN * 0.16 * ink( 0.195 - max( cell.x, cell.y ), w ) * ( 1.0 - smoothstep( size * 0.3, size, r ) ) * all;
             float wave = fract( morph * 8.0 ), push = exp( - abs( r - 0.8 - wave * 3.2 ) * 9.0 ) * ( 1.0 - wave ); c += WHITE * 0.28 * push * all * run;
           }
         }
