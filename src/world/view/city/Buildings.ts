@@ -1,5 +1,5 @@
 import { LIFE_GLSL, uLife } from './LifeField';
-import { AdditiveBlending, type Box3, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial, Sphere, Vector3 } from 'three';
+import { AdditiveBlending, Box3, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial, Sphere, Vector3 } from 'three';
 import type { CityData } from '../../city/source';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import { artExtra } from './BuildingsArt';
@@ -19,6 +19,8 @@ import type { Frame, Layer, Shared } from './shared';
 const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra, fitExtra];
 /** So many metres around the camera sills, gutters and pipes are drawn; further away they are thinner than a dot. The second is for LOW, whose dots are larger. */
 const CLOSE = [90, 50] as const;
+/** The horizon is cut into fields of so many pieces each way, so that what lies behind the player is not drawn. */
+const FIELD = 8;
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {
@@ -28,7 +30,7 @@ export class Buildings implements Layer {
   private readonly texture: { sharpen(): void; dispose(): void };
   /** red lights that keep aircraft away from the towers, and the small ones on the cables across the streets */
   private readonly lamps: ShaderMaterial;
-  private horizon: { mesh: Mesh; all: Uint16Array | Uint32Array; parts: Map<string, [number, number]> } | null = null;
+  private horizon: { all: Uint16Array | Uint32Array; fields: { mesh: Mesh; box: Box3; parts: [string, number, number][] }[] } | null = null;
   /** what the glass shows */
   private readonly around: Surroundings;
   /** doors, lamps, machines and chimneys around the player */
@@ -36,6 +38,8 @@ export class Buildings implements Layer {
   private gone = false;
   private fine = true;
   private readonly eye = new Vector3();
+  /** from where the small parts were chosen last; they are chosen again a few steps further on, or when pieces came or the level changed */
+  private readonly seen = new Vector3(NaN, 0, 0);
 
   constructor(s: Shared, city: CityData) {
     this.root.userData.layer = true; s.world.add(this.root);
@@ -52,17 +56,26 @@ export class Buildings implements Layer {
     });
     city.far().then((far) => {
       if (this.gone) return;
-      const { geometry, parts } = blocksOf(far), mesh = new Mesh(geometry, this.material);
-      mesh.frustumCulled = false; this.root.add(mesh); this.horizon = { mesh, all: geometry.index!.array.slice() as Uint16Array | Uint32Array, parts }; this.outline();
+      const { geometry, parts } = blocksOf(far), { index, attributes } = geometry, at = attributes.position, fields = new Map<string, NonNullable<Buildings['horizon']>['fields'][number]>(), p = new Vector3();
+      for (const [key, [start, count]] of parts) {
+        const name = key.split('_').map((n) => Math.floor(Number(n) / FIELD)).join(); let f = fields.get(name);
+        if (!f) { const g = new BufferGeometry(); g.index = index; Object.assign(g.attributes, attributes); f = { mesh: new Mesh(g, this.material), box: new Box3(), parts: [] }; f.mesh.matrixAutoUpdate = false; fields.set(name, f); this.root.add(f.mesh); }
+        f.parts.push([key, start, count]); for (let i = start; i < start + count; i++) f.box.expandByPoint(p.fromBufferAttribute(at, index!.getX(i)));
+      }
+      for (const { mesh, box } of fields.values()) mesh.geometry.boundingSphere = box.getBoundingSphere(new Sphere());
+      this.horizon = { all: index!.array.slice() as Uint16Array | Uint32Array, fields: [...fields.values()] }; this.outline();
     }, (e: unknown) => { console.warn('Der Horizont von Berlin ließ sich nicht laden.', e); });
   }
 
   /** Only the blocks whose piece is not there stay in the index of the horizon. */
   private outline() {
     if (!this.horizon) return;
-    const { mesh: { geometry: g }, all, parts } = this.horizon, index = g.index!; let n = 0;
-    for (const [key, [start, count]] of parts) if (!this.pieces.has(key)) { (index.array as Uint32Array).set(all.subarray(start, start + count), n); n += count; }
-    index.needsUpdate = true; g.setDrawRange(0, n);
+    const { all, fields } = this.horizon; let n = 0;
+    for (const { mesh, parts } of fields) {
+      const index = mesh.geometry.index!, from = n;
+      for (const [key, start, count] of parts) if (!this.pieces.has(key)) { (index.array as Uint32Array).set(all.subarray(start, start + count), n); n += count; }
+      index.needsUpdate = true; mesh.geometry.setDrawRange(from, n - from); mesh.visible = n > from;
+    }
   }
 
   quality(s: Shared) {
@@ -75,8 +88,8 @@ export class Buildings implements Layer {
   add(c: Chunk, key: string) {
     const { geometry, trifles, bulbs, fits } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
     // the same corners, another stretch of their index; they throw no shadow that anybody could see
-    const small = trifles.map(({ from, count, box }) => { const g = new BufferGeometry(); g.index = geometry.index; Object.assign(g.attributes, geometry.attributes); g.setDrawRange(from, count); g.boundingSphere = box.getBoundingSphere(new Sphere()); const mesh = new Mesh(g, this.material); mesh.receiveShadow = true; return { mesh, box }; });
-    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c, small }); this.around.add(c, key, m); this.fittings.add(key, m.position.x, m.position.z, fits);
+    const small = trifles.map(({ from, count, box }) => { const g = new BufferGeometry(); g.index = geometry.index; Object.assign(g.attributes, geometry.attributes); g.setDrawRange(from, count); g.boundingSphere = box.getBoundingSphere(new Sphere()); const mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); return { mesh, box }; });
+    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c, small }); this.around.add(c, key, m); this.fittings.add(key, m.position.x, m.position.z, fits); this.seen.x = NaN;
     if (bulbs.length) { const all = new InterleavedBuffer(new Float32Array(bulbs), BULB_SIZE); m.add(new Points(new BufferGeometry().setAttribute('position', new InterleavedBufferAttribute(all, 3, 0)).setAttribute('aBulb', new InterleavedBufferAttribute(all, 2, 3)), this.lamps)); }
     this.outline();
   }
@@ -87,6 +100,7 @@ export class Buildings implements Layer {
   }
   update(f: Frame) {
     this.around.update(f); this.fittings.update(f);
+    if (this.seen.distanceToSquared(f.lens.position) < 4) return; this.seen.copy(f.lens.position);
     for (const { m, small } of this.pieces.values()) { const p = this.eye.copy(f.lens.position).sub(m.position); for (const { mesh, box } of small) if (box.distanceToPoint(p) < CLOSE[this.fine ? 0 : 1]) { if (!mesh.parent) m.add(mesh); } else if (mesh.parent) m.remove(mesh); } // what hangs in the city costs time even while it is hidden
   }
   /** the wet ground shows the houses without them */
@@ -94,6 +108,6 @@ export class Buildings implements Layer {
   dispose() {
     this.gone = true;
     for (const k of [...this.pieces.keys()]) this.remove(k);
-    this.horizon?.mesh.geometry.dispose(); this.material.dispose(); this.texture.dispose(); this.lamps.dispose(); this.around.dispose(); this.fittings.dispose(); this.root.removeFromParent();
+    for (const { mesh } of this.horizon?.fields ?? []) mesh.geometry.dispose(); this.material.dispose(); this.texture.dispose(); this.lamps.dispose(); this.around.dispose(); this.fittings.dispose(); this.root.removeFromParent();
   }
 }

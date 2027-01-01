@@ -126,7 +126,7 @@ export class Fittings {
       if (name === 'plate') this.plate.value.set(at[0], at[1], at[2] - at[0], at[3] - at[1]);
       for (const far of [false, true]) {
         const g = new InstancedBufferGeometry(), [, , from, count] = lod[far ? 1 : 0]; g.setIndex(all); g.setAttribute('position', shapes[0]); g.setAttribute('aSheet', shapes[1]); g.setAttribute('aLean', shapes[2]); g.setAttribute('normal', shapes[2]); g.setDrawRange(from, count); g.boundingSphere = new Sphere(); // nobody asks where it is, and to work it out for each would take time
-        const mesh = new Mesh(g, ON_ROOF.has(name as never) ? this.roof : this.wall); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
+        const mesh = new Mesh(g, ON_ROOF.has(name as never) ? this.roof : this.wall); mesh.frustumCulled = mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.visible = false; // all of them stand where the city stands
         this.sets.push({ mesh, data: new Float32Array(64 * EACH), held: null, n: 0 }); this.root.add(mesh);
       }
     }
