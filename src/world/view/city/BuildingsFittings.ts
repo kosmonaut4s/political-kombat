@@ -18,6 +18,8 @@ const STEP = 6, MORE = 1;
 const SHIFT = 1.5, TURN = 0.09, AROUND = 16, ROOM = 0.34;
 /** Numbers of one model for the chip: its foot and where it looks, its size, its own number and its paint, the foot and the number of its house and its bits. */
 const EACH = 12, PLATE = KINDS.indexOf('plate'), FLOWERS = KINDS.indexOf('flowers'), RAIL = KINDS.indexOf('rail');
+/** Too small to be seen from the other side of the street: only in the nearest third, and then with all their corners, which saves a draw for each. */
+const TINY: ReadonlySet<number> = new Set((['plate', 'bell', 'eye', 'post', 'lion'] as const).map((k) => KINDS.indexOf(k)));
 /** What blooms in the boxes of a house. */
 const PETALS = ['#ff2a22', '#ff5aa0', '#fff2e0', '#a45cff', '#ff9a2e'] as const;
 
@@ -109,7 +111,8 @@ export class Fittings {
     this.root.userData.layer = true; s.world.add(this.root);
     const shared: Uniforms = { ...around, ...this.sheets, uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uVeil, uWake, uPlate: this.plate, uPetal: { value: PETALS.map((c) => new Color(c)) }, uPaint: { value: PAINTS.map((c) => { const p = paint(c); return p.multiplyScalar(0.46); }) as Color[] } };
     const make = (roof: number) => {
-      const m = new MeshLambertMaterial({ color: '#ffffff', transparent: true }); // laid over the finished walls, but before all rain and light m.customProgramCacheKey = () => 'pk-fittings';
+      const m = new MeshLambertMaterial({ color: '#ffffff', transparent: true }); // laid over the finished walls, but before all rain and light
+      m.customProgramCacheKey = () => 'pk-fittings';
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, shared, { uRoof: { value: roof } });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${LIFE_GLSL}${VERT_HEAD}\nvarying vec3 vNormalAt;`).replace('#include <beginnormal_vertex>', `${VERT}\nvNormalAt = objectNormal;`).replace('#include <begin_vertex>', PLACE);
@@ -183,8 +186,8 @@ export class Fittings {
     for (const { x: px, z: pz, fits } of this.pieces.values()) {
       const most = Math.max(w, r) + 140; if (Math.abs(px - x) > most || Math.abs(pz - z) > most) continue;
       for (let o = 0; o < fits.length; o += FIT) {
-        const kind = fits[o], high = ON_ROOF.has(KINDS[kind]), d = Math.hypot(fits[o + 1] + px - x, fits[o + 3] + pz - z); if (d > (high ? r : kind === RAIL ? Math.min(w, RAILS) : kind === PLATE ? w * 0.35 : w) + MORE || !(high ? r : w)) continue;
-        const set = this.sets[kind * 2 + (d < (high ? nearRoof : nearWall) * (kind === FLOWERS ? 0.45 : 1) ? 0 : 1)]; if ((set.n + 1) * EACH > set.data.length) { const more = new Float32Array(set.data.length * 2); more.set(set.data); set.data = more; }
+        const kind = fits[o], high = ON_ROOF.has(KINDS[kind]), tiny = TINY.has(kind), d = Math.hypot(fits[o + 1] + px - x, fits[o + 3] + pz - z); if (d > (high ? r : kind === RAIL ? Math.min(w, RAILS) : tiny ? w * 0.35 : w) + MORE || !(high ? r : w)) continue;
+        const set = this.sets[kind * 2 + (tiny && nearWall || d < (high ? nearRoof : nearWall) * (kind === FLOWERS ? 0.45 : 1) ? 0 : 1)]; if ((set.n + 1) * EACH > set.data.length) { const more = new Float32Array(set.data.length * 2); more.set(set.data); set.data = more; }
         const to = set.data, i = set.n++ * EACH;
         to[i] = fits[o + 1] + px; to[i + 1] = fits[o + 2]; to[i + 2] = fits[o + 3] + pz; to[i + 3] = fits[o + 4]; to[i + 4] = fits[o + 5]; to[i + 5] = fits[o + 6]; to[i + 6] = fits[o + 7]; to[i + 7] = fits[o + 12];
         to[i + 8] = fits[o + 8]; to[i + 9] = fits[o + 9]; to[i + 10] = fits[o + 10] & QUIET ? 1 : 0; to[i + 11] = kind === PLATE ? 10 : kind === FLOWERS ? 11 + (fits[o + 9] % PETALS.length) : fits[o + 11];
