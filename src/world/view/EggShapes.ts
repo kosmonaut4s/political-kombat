@@ -99,7 +99,7 @@ const gully: Make = (k) => {
   const lid = k.joint(0, 0.05, 0); k.solid([part(cyl(0.44, 0.44, 0.05, 0, 0, 0, 40), DARK)], lid);
   const top = k.screen(0.86, 0.86, 512, (c, w) => {
     const m = w / 2; c.clearRect(0, 0, w, w); c.beginPath(); c.arc(m, m, m, 0, TAU); c.clip(); c.fillStyle = '#4b4f58'; c.fillRect(0, 0, w, w); c.strokeStyle = '#8f96a3'; for (const [r, l] of [[0.96, 10], [0.74, 6], [0.4, 6]]) { c.lineWidth = l; c.beginPath(); c.arc(m, m, m * r, 0, TAU); c.stroke(); } c.lineWidth = 9; for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; c.beginPath(); c.moveTo(m + Math.cos(a) * m * 0.44, m + Math.sin(a) * m * 0.44); c.lineTo(m + Math.cos(a) * m * 0.7, m + Math.sin(a) * m * 0.7); c.stroke(); }
-    [...'ZENTRALARCHIV ★ BERLIN ★ '].forEach((s, i, all) => { const a = (i / all.length) * TAU; c.save(); c.translate(m, m); c.rotate(a); write(c, s, 0, -m * 0.845, 50, 60, '#cfd4dd'); c.restore(); }); write(c, 'ABLAGE', m, m, 76, m * 0.72, '#cfd4dd');
+    [...tr('ZENTRALARCHIV ★ BERLIN ★ ')].forEach((s, i, all) => { const a = (i / all.length) * TAU; c.save(); c.translate(m, m); c.rotate(a); write(c, s, 0, -m * 0.845, 50, 60, '#cfd4dd'); c.restore(); }); write(c, 'ABLAGE', m, m, 76, m * 0.72, '#cfd4dd');
   }, 0, { to: lid, bright: 0.35 }); top.mesh.rotation.x = -Math.PI / 2; top.mesh.position.y = 0.053;
   const beam = k.clear(new CylinderGeometry(0.8, 0.42, 3.4, 28, 1, true).translate(0, 1.7, 0), '#59ff9d', 0.2, k.group, -1), big = k.screen(0.86, 1.2, 384, paper1998, 0, { both: true, bright: 0.95 }), few = k.swarm(16, 0.21, 0.3, sheet), glow = k.halo('#59ff9d', 2.6, 0, 0.5, 0), slit = k.halo('#59ff9d', 1.3, 0, 0.12, 0);
   return ({ t, time }) => {

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { cinematics } from '@/app/liveMenu';
+import { longestWord, roomFor } from '@/app/letters';
 import { CutsceneView } from '@/components/CutsceneView';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Icon } from '@/components/ui/Icons';
@@ -58,12 +59,12 @@ function StoryChapters() {
           {sentBack && <p className="label mb-2 max-w-2xl border-l-4 border-gold pl-3 text-[1.05rem] text-gold" role="status">{t('Berlin ist noch gesperrt. Laut Geschäftsordnung erst alle zehn Kapitel, dann die Stadt.')}</p>}
           <ol className="scroll agenda min-h-0 max-w-2xl flex-1 content-start">
             {STORY.map((s, i) => {
-              const open = i <= done;
+              const open = i <= done, name = t(open ? s.title : 'Noch verschlossen');
               return (
                 <li key={s.title}>
                   <button type="button" disabled={!open} className="agenda-row slide w-full disabled:opacity-45" style={{ '--i': i } as React.CSSProperties} data-autofocus={i === cur ? '' : undefined} onClick={() => { setCur(i); setPart('before'); }}>
                     <span className="label text-right text-[0.9rem] text-mute">{t('Kap. {n}', { n: i + 1 })}</span>
-                    <span className="min-w-0"><span className="title block text-[clamp(1.2rem,min(4vh,6.4vw),2rem)]">{open ? t(s.title) : t('Noch verschlossen')}</span>{open && <span className="label block text-[0.88rem] leading-tight text-mute">{t(getArena(s.arena).name)}{rule(s) ? ` · ${t(rule(s)!)}` : ''}</span>}</span>
+                    <span className="@container min-w-0"><span className="title block" style={{ fontSize: `min(clamp(1.2rem, min(4vh, 6.4vw), 2rem), ${roomFor(longestWord(name))})` }}>{name}</span>{open && <span className="label block text-[0.88rem] leading-tight text-mute">{t(getArena(s.arena).name)}{rule(s) ? ` · ${t(rule(s)!)}` : ''}</span>}</span>
                     {open ? <BallotMark on={i < done} className="mr-1 size-8" /> : <Icon name="lock" className="mr-2 size-6 text-mute" />}
                   </button>
                 </li>

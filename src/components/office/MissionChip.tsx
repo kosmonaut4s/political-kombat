@@ -1,3 +1,4 @@
+import { metres } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useT } from '@/hooks/useT';
 import type { Mission } from '@/services/economy';
@@ -12,7 +13,7 @@ export function MissionChip({ all, at }: { all: readonly Mission[]; at(): { x: n
   return all.map((m) => {
     const seen = m.part!.seen, goal = goalOf(dutyOf(m), x, z), d = goal ? Math.hypot(goal.x - x, goal.z - z) : 0;
     return <p key={m.id} className="label max-w-[min(20rem,60vw)] border-l-4 border-[#ff5fd2] bg-ink/80 px-3 py-1.5 text-[0.98rem]" data-testid="duty" role="status"><span className="block truncate">{m.title}</span>
-      <span className="block text-[0.86rem] text-paper/80 tabular-nums">{seen.length > 1 && `${seen.filter(Boolean).length}/${seen.length} · `}{!goal ? t(m.type === 'fight' ? 'Gewinnen und im Bürgeramt melden' : 'Geschafft') : goal.r && d < goal.r ? t('Hier irgendwo. Such!') : `${Math.round(goal.r ? d - goal.r : d)} m`}</span></p>;
+      <span className="block text-[0.86rem] text-paper/80 tabular-nums">{seen.length > 1 && `${seen.filter(Boolean).length}/${seen.length} · `}{!goal ? t(m.type === 'fight' ? 'Gewinnen und im Bürgeramt melden' : 'Geschafft') : goal.r && d < goal.r ? t('Hier irgendwo. Such!') : metres(goal.r ? d - goal.r : d)}</span></p>;
   });
 }
 /** Metres within which another player gets a card. */

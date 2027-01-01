@@ -24,6 +24,7 @@ export interface Person {
   /** metres a second */ speed: number;
   /** looks like this one of the HEROES and not like one of CAST; -1 for nearly everybody */ guest: number;
   /** looks like that for another player, whose passer-by this is or was */ guise: number;
+  /** the light that falls on them from above, where that is not the one of their umbrella */ shine?: readonly [number, number, number];
 }
 /** A place that is needed for something else: nobody stands within `r` metres, and with `cheer` they come and look, in a half circle behind the two as seen from the camera, which looks along `yaw`. */
 export interface Stage { x: number; z: number; yaw: number; r: number; cheer: boolean; /** it is about a robot, so they need not keep away */ robots?: boolean; /** two fight there, so the press comes */ fight?: boolean }
@@ -564,7 +565,7 @@ export class Crowd {
       b.left = rng.range(20, 70);
       if (quiet(b.x, b.z, 3) || this.stage || this.led(b)) return;
       if (!b.has && this.sight(b.x, b.z)) this.shoot(b);
-      else if (routes.read('room', b.x, b.z) > 1 && !(rng.chance(0.6) && this.meet(b))) { this.settle(b, 'alone', wrap(b.heading + rng.range(-0.8, 0.8))); b.turns = 1 + rng.int(3); b.act = rng.pick(ALONE); b.left = rng.range(4, 12); }
+      else if (routes.read('room', b.x, b.z) > 1 && !(rng.chance(0.6) && this.meet(b))) { this.settle(b, 'alone', wrap(b.heading + rng.range(-0.8, 0.8))); b.turns = 1 + rng.int(3); b.act = this.pastime(b); b.left = rng.range(4, 12); }
     }
   }
 
@@ -601,7 +602,7 @@ export class Crowd {
       if (lead === b && b.word < 0) {
         let n = 0; for (const o of this.bodies) if (o.lead === b) n++;
         const next = rng.int(n), funny = rng.chance(0.3); let i = 0; b.word = funny ? rng.range(4, 7) : rng.range(4, 9);
-        for (const o of this.bodies) if (o.lead === b) o.act = b.turns ? rng.pick(PARTY) : i++ === next ? 'talk' : funny && rng.chance(0.7) ? 'laugh' : 'listen';
+        for (const o of this.bodies) if (o.lead === b) o.act = b.turns || this.dances(b) ? rng.pick(PARTY) : i++ === next ? 'talk' : funny && rng.chance(0.7) ? 'laugh' : 'listen';
       }
       return;
     }
@@ -614,8 +615,17 @@ export class Crowd {
     }
     if (b.turns-- <= 0) { b.course = wrap(b.heading + rng.range(-1, 1)); this.leave(b); return; }
     if (b.role === 'photo') { b.act = b.act === 'photo' ? 'look' : 'photo'; b.left = this.move(b, b.act).seconds * (b.act === 'photo' ? 1 : rng.range(0.7, 1.6)); return; }
-    b.act = rng.pick(ALONE); b.left = Math.max(5, seconds) * rng.range(0.7, 1.6);
+    b.act = this.pastime(b); b.left = Math.max(5, seconds) * rng.range(0.7, 1.6);
   }
+  /** A law says that everybody has to be merry: how much, from 0 to 1. Near the memorials nobody dances, whatever the law says. */
+  get merry() { return this.joy; }
+  set merry(k: number) {
+    if (k === this.joy) return; this.joy = k; if (!k) return;
+    for (const b of this.bodies) if (!b.gone && this.dances(b)) { if (b.role === 'go' && !b.mate && !this.led(b) && this.routes.read('room', b.x, b.z) > 1 && this.rng.chance(0.7)) { this.settle(b, 'alone', b.heading); b.turns = 2 + this.rng.int(6); } if (b.role === 'alone') { b.act = this.rng.pick(PARTY); b.left = this.rng.range(4, 16); } }
+  }
+  private joy = 0;
+  private dances(b: Body): boolean { return this.joy > 0 && b.own <= this.joy && !b.has && !quiet(b.x, b.z); }
+  private pastime(b: Body): Clip { return this.rng.pick(this.dances(b) ? PARTY : ALONE); }
   /** The first one has got something to eat and stands aside, everybody else moves up, and whoever has eaten goes. */
   private nextInLine(b: Body) {
     const { stall } = b; b.left = this.rng.range(20, 50);

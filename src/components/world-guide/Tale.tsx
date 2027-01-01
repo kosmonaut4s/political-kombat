@@ -4,7 +4,7 @@ import { HintButton } from '@/components/ui/HintBar';
 import { Card } from '@/components/world-fight/Card';
 import { audio } from '@/game/audio/AudioManager';
 import { useT } from '@/hooks/useT';
-import { tr } from '@/i18n';
+import { tr, metres } from '@/i18n';
 import { assetUrl } from '@/services/assetUrl';
 import { claim } from '@/store/economy';
 import { useGuide } from '@/store/guide';
@@ -13,6 +13,7 @@ import type { CityScene } from '@/world/cinema/CityFilm';
 import { BURST_SPOT, BURSTS, LIGHT, LIGHT_SPOT, MEET, MEET_SPOT } from '@/world/cinema/tale';
 import type { Spot } from '@/world/fight/spot';
 import { CHAPTERS, CLUES, END, LAST, type Line, SMALL_TALK, TALE, TALKERS, type Who } from '@/world/guide/tale';
+import type { Part } from '@/world/view/clearOf';
 import { Tale } from '@/world/view/Tale';
 import type { WorldSession } from '@/world/WorldSession';
 import { useNow } from './EnergyChip';
@@ -20,6 +21,11 @@ import { useNow } from './EnergyChip';
 /** What the card shows: a talk line by line, or one sheet of paper with a title. `ends`: the buttons under the last line, otherwise there is one that goes on. */
 export interface Told { lines: readonly Line[]; title?: string; ends?: readonly { id: string; name: string; use(): void }[]; then?(): void }
 interface Host { play(scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string, calm?: boolean): void; tell(told: Told | null): void; note(text: string | null): void; covered: RefObject<boolean> }
+/** What lies over the city: everything in a box marked `data-covers`, or the box itself where it says `self`, as parts of the picture. Asked for anew several times a second while somebody speaks, since signs come and go. */
+const covers = (() => {
+  let at = 0, parts: Part[] = [];
+  return () => { const now = performance.now(); if (now - at > 150) { at = now; parts = [...document.querySelectorAll('[data-covers=true] > *, [data-covers=self]')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ left: r.left / innerWidth, right: r.right / innerWidth, top: r.top / innerHeight, bottom: r.bottom / innerHeight })); } return parts; };
+})();
 /** Metres a second with which she throws somebody, and up. */
 const THROWN = 7, UP = 4.5;
 
@@ -53,7 +59,7 @@ export function useTale(world: WorldSession | null, host: Host): { tale: Tale | 
       me: () => { const { x, y, z, heading } = world.mover; return { x, y, z, heading, foot: !world.seated && !world.aboard && !world.coming && !world.cheats.fly }; },
       held: () => does.current.covered.current || !!world.brawl?.active,
       throws: (dx, dz) => { Object.assign(world.mover, { vx: dx * THROWN, vz: dz * THROWN, vy: UP, grounded: false }); audio.play('ooh'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); },
-      clear: (x, z, r) => world.view.people?.crowd.panic(x, z, r), note: (text) => does.current.note(text),
+      clear: (x, z, r) => world.view.people?.crowd.panic(x, z, r), note: (text) => does.current.note(text), lens: world.camera.lens, covers,
     });
     t.onWon = () => talk(t.chapter + 1, t); world.extras.push(t); setTale(t);
     return () => { const i = world.extras.indexOf(t); if (i >= 0) world.extras.splice(i, 1); t.dispose(); setTale(null); };
@@ -94,7 +100,7 @@ export function TaleChip({ tale, world, onGo }: { tale: Tale; world: WorldSessio
   const { goal, count } = tale, { mover } = world, far = goal ? Math.hypot(goal.x - mover.x, goal.z - mover.z) : 0, away = far > THERE, name = c.place;
   return <button type="button" className="label pointer-events-auto w-max min-w-60 max-w-[min(30rem,80vw)] low:min-w-0 low:max-w-[min(18rem,34vw)] border-l-4 border-[#ffb35a] bg-ink/80 px-3 py-2 text-left text-[0.98rem]" data-testid="tale" data-chapter={n} data-done={count?.done} aria-label={`${t(TALE)} ${t(c.goal)}`} title={t(TALE)} disabled={!goal || !away || !onGo} onClick={() => goal && onGo?.({ x: goal.x, z: goal.z, name })}>
     <span className="flex items-center gap-2.5"><svg viewBox="0 0 24 24" className="size-7 shrink-0 fill-[#ffb35a]" aria-hidden="true"><path fillRule="evenodd" d="M12 1l7 6H5zM6.500 8h11l-2 10h-7zM10 19h4v4h-4zM9 9.500 10 16.500h4l1-7z" /></svg>
-      <span className="min-w-0"><span className="block" role="status">{t(c.goal)}</span><span className="flex gap-2 text-[0.86rem] text-paper/80"><span className="min-w-0 truncate">{t(n ? c.place : 'Wer hat das Licht ausgemacht?')}</span>{goal && away && <span className="shrink-0 tabular-nums">{far < 1000 ? `${Math.round(far / 10) * 10} m` : `${(far / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km`}</span>}</span></span>
+      <span className="min-w-0"><span className="block" role="status">{t(c.goal)}</span><span className="flex gap-2 text-[0.86rem] text-paper/80"><span className="min-w-0 truncate">{t(n ? c.place : 'Wer hat das Licht ausgemacht?')}</span>{goal && away && <span className="shrink-0 tabular-nums">{metres(far, true)}</span>}</span></span>
       <b className="ml-auto shrink-0 pl-2 text-[#ffb35a] tabular-nums">{count && n !== 1 ? `${count.done}/${count.all}` : `${n + 1}/${LAST}`}</b></span>
     {count && n === 1 && <span className="mt-1.5 block h-1.5 bg-paper/15" role="progressbar" aria-label={t(c.goal)} aria-valuemin={0} aria-valuemax={count.all} aria-valuenow={count.done}><i className="block h-full bg-gradient-to-r from-[#3aa9ff] to-[#ffb35a] transition-[width] duration-300" style={{ width: `${(count.done / count.all) * 100}%` }} /></span>}
   </button>;

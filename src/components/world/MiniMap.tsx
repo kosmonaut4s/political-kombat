@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
+import { tr } from '@/i18n';
 import { useGuide } from '@/store/guide';
 import { useMapView } from '@/store/mapView';
 import { useReach, useSigns } from '@/store/reach';
@@ -35,7 +36,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
     world.onFrame = (now) => {
       const { x, y, z, heading } = world.mover, deep = map.deep = world.under.on, { off } = useMapView.getState(), { beaten } = useScenes.getState(); map.trains = deep ? () => trainsNear(world.time, x, y, z, 170) : null;
       map.draw(x, z, heading, world.camera.facing, now, rivals?.places.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')) ?? [], beaten, off.includes('fellows') ? [] : others?.places, off.includes('robots') ? [] : world.view.life?.robots.seen, task.current?.leads(x, z) ?? world.view.life?.robots.lead ?? leads.current(x, z) ?? shows.current?.goal, off.includes('fest') ? null : world.fest?.spot, shows.current);
-      if (now - asked > 250) { asked = now; const room = deep ? roomAt(x, y, z) : null; setRail(deep ? railOf(world, room) : null); onWhere(room ? (room.id ? `U ${station(room.id).name}` : `Tunnel ${room.line}`) : deep && inClub(x, y, z) ? PARTY.title : place.at(x, z)); }
+      if (now - asked > 250) { asked = now; const room = deep ? roomAt(x, y, z) : null; setRail(deep ? railOf(world, room) : null); onWhere(room ? (room.id ? `U ${tr(station(room.id).name)}` : `${tr('Tunnel')} ${room.line}`) : deep && inClub(x, y, z) ? tr(PARTY.title) : tr(place.at(x, z) ?? '') || null); }
     };
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); drawn.current = null; };
   }, [atlas, world, rivals, others, onWhere]);
@@ -43,7 +44,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
   const walked = useGuide((s) => s.walked), dark = useMapView((s) => s.off.includes('life'));
   useEffect(() => { if (drawn.current) drawn.current.lit = dark ? [] : litOf(walked); }, [atlas, world, rivals, others, onWhere, walked, dark]);
   return (
-    <div className="mini">
+    <div className="mini" data-covers>
       {/* a second finger never makes a click while the first one walks */}
       <button type="button" className="mini-map" data-testid="mini-map" data-ready={!!atlas} aria-label={t('Karte öffnen')} onClick={onOpen} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onOpen(); }}>
         <canvas ref={canvas} />{keys && <kbd className="key">P</kbd>}

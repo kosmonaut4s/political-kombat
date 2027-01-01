@@ -13,9 +13,9 @@ import { useWallet } from '@/store/wallet';
 const NICK_RULE = '3 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, Punkt und Striche.';
 const SAYS: Record<ProfileError, string> = {
   taken: 'Diesen Nickname hat schon jemand. Nimm einen anderen.', nick: `Dieser Nickname geht nicht. ${NICK_RULE}`,
-  login: 'Nickname oder Passwort stimmt nicht. Ohne Passwort geht ein Profil nur in dem Browser auf, in dem es angelegt wurde.', token: 'Du bist hier abgemeldet. Melde dich neu an.',
+  login: 'Nickname oder Passwort stimmt nicht. Ohne Passwort geht ein Profil nur in dem Browser auf, in dem es angelegt wurde.', token: 'Du bist hier abgemeldet. Melde Dich neu an.',
   old: 'Das bisherige Passwort stimmt nicht.', password: 'Das Passwort braucht mindestens 8 Zeichen.', rate: 'Zu viele Versuche. Bitte später noch einmal.',
-  'no-password': 'Lege zuerst ein Passwort fest, sonst kommst du nie wieder in dein Profil.', away: 'Der Server ist gerade nicht erreichbar. Bitte später noch einmal.',
+  'no-password': 'Lege zuerst ein Passwort fest, sonst kommst Du nie wieder in Dein Profil.', away: 'Der Server ist gerade nicht erreichbar. Bitte später noch einmal.',
 };
 const BOX = 'w-full max-w-96 bg-[#232730] px-3 py-2 text-lg';
 
@@ -46,15 +46,15 @@ export function ProfileGate() {
   const [known, setKnown] = useState(problem === 'login'), [nick, setNick] = useState(before), [password, setPassword] = useState('');
   useMusic('menu');
   return (
-    <Screen title="Spielerprofil" sub={known ? 'Anmelden' : 'Wie heißt du im Spiel?'} onBack={useCallback(() => void go('/'), [go])}>
+    <Screen title="Spielerprofil" sub={known ? 'Anmelden' : 'Wie heißt Du im Spiel?'} onBack={useCallback(() => void go('/'), [go])}>
       <Backdrop dim mood="quiet" />
       <div className="scroll min-h-0 flex-1 px-3 pb-6 sm:px-14" data-testid="profile-gate">
         <div className="sheet mx-auto grid max-w-2xl gap-4 p-4 sm:p-6">
-          {problem && <p role="alert" className="text-signal">{t(problem === 'taken' ? 'Den Nickname {name} hat inzwischen jemand anders. Wähle einen neuen, dein Spielstand bleibt.' : 'Du bist auf diesem Gerät abgemeldet. Melde dich neu an, dein Spielstand hier bleibt.', { name: before })}</p>}
-          <p className="leading-relaxed text-paper/85">{t(known ? 'Mit Nickname und Passwort bekommst du deinen Spielstand auf dieses Gerät.' : 'Ein Nickname reicht. Unter ihm wird dein Spielstand im ganzen Spiel gespeichert. Ein Passwort kannst du später im Profil festlegen.')}</p>
+          {problem && <p role="alert" className="text-signal">{t(problem === 'taken' ? 'Den Nickname {name} hat inzwischen jemand anders. Wähle einen neuen, Dein Spielstand bleibt.' : 'Du bist auf diesem Gerät abgemeldet. Melde Dich neu an, Dein Spielstand hier bleibt.', { name: before })}</p>}
+          <p className="leading-relaxed text-paper/85">{t(known ? 'Mit Nickname und Passwort bekommst Du Deinen Spielstand auf dieses Gerät.' : 'Ein Nickname reicht. Unter ihm wird Dein Spielstand im ganzen Spiel gespeichert. Ein Passwort kannst Du später im Profil festlegen.')}</p>
           {known
             ? <Form key="login" red button="Anmelden" ready={nick.trim().length > 2 && password.length >= PASSWORD_LEAST} go={() => login(nick, password)}><Text label="Nickname" value={nick} onChange={setNick} auto="username" focus /><Text label="Passwort" value={password} onChange={setPassword} kind="password" auto="current-password" /></Form>
-            : <Form key="new" red button="Los geht’s" ready={nickFits(nick)} go={() => (problem === 'taken' ? rename(nick) : register(nick))}><Text label="Nickname" value={nick} onChange={setNick} auto="username" focus /><p className="text-[0.85rem] text-mute">{t(NICK_RULE)} {t('Andere Spieler sehen ihn. Nimm nicht deinen echten Namen.')}</p></Form>}
+            : <Form key="new" red button="Los geht’s" ready={nickFits(nick)} go={() => (problem === 'taken' ? rename(nick) : register(nick))}><Text label="Nickname" value={nick} onChange={setNick} auto="username" focus /><p className="text-[0.85rem] text-mute">{t(NICK_RULE)} {t('Andere Spieler sehen ihn. Nimm nicht Deinen echten Namen.')}</p></Form>}
           <button type="button" className="justify-self-start underline underline-offset-4 hover:text-paper" onClick={() => setKnown(!known)}>{t(known ? 'Neues Profil anlegen' : 'Ich habe schon ein Profil')}</button>
         </div>
       </div>
@@ -69,7 +69,7 @@ function Rename() {
 function Password() {
   const { password, setPassword } = useProfile(), [old, setOld] = useState(''), [next, setNext] = useState('');
   return (
-    <Field label="Passwort" hint={password ? 'Ein neues Passwort meldet alle anderen Geräte ab.' : 'Noch keins. Mit Passwort kommst du auch auf anderen Geräten an deinen Spielstand.'}>
+    <Field label="Passwort" hint={password ? 'Ein neues Passwort meldet alle anderen Geräte ab.' : 'Noch keins. Mit Passwort kommst Du auch auf anderen Geräten an Deinen Spielstand.'}>
       <Form button={password ? 'Passwort ändern' : 'Passwort festlegen'} done="Gespeichert." ready={next.length >= PASSWORD_LEAST && (!password || !!old)} go={async () => { const error = await setPassword(next, old); if (!error) { setOld(''); setNext(''); } return error; }}>
         {password && <Text label="Bisheriges Passwort" value={old} onChange={setOld} kind="password" auto="current-password" />}
         <Text label="Neues Passwort (mindestens 8 Zeichen)" value={next} onChange={setNext} kind="password" auto="new-password" />

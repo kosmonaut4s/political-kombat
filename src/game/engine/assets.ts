@@ -1,6 +1,7 @@
 import { BufferAttribute, type BufferGeometry, DefaultLoadingManager, LinearFilter, LinearMipmapLinearFilter, type Mesh, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { readLevels } from '@/game/characters/detail';
+import { tr } from '@/i18n';
 import { assetUrl } from '@/services/assetUrl';
 
 export { assetUrl };
@@ -8,7 +9,7 @@ export { assetUrl };
 export class AssetError extends Error {
   readonly path: string;
   constructor(path: string, cause: unknown) {
-    super(`Datei konnte nicht geladen werden: ${path}`, { cause });
+    super(tr('Datei konnte nicht geladen werden: {path}', { path }), { cause });
     this.path = path;
   }
 }

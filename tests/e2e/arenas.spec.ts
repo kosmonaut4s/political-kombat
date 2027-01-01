@@ -47,7 +47,7 @@ test('arena: its owner gets the entry once for each fight, another round costs i
   await over(page, 1); expect(entries).toBe(1);
   await expect.poll(() => anna.credits()).toBe(start - 10 - 15); expect(await bernd.credits()).toBe(owner + 8);
   poor = true; await page.getByTestId('result-again').click();
-  await expect(page.getByTestId('arena-refused')).toContainText('reichen deine Credits nicht'); await expect(page.getByTestId('street-result')).toBeVisible(); expect(await bernd.credits()).toBe(owner + 8);
+  await expect(page.getByTestId('arena-refused')).toContainText('reichen Deine Credits nicht'); await expect(page.getByTestId('street-result')).toBeVisible(); expect(await bernd.credits()).toBe(owner + 8);
   poor = false; await page.getByTestId('result-again').evaluate((b: HTMLElement) => { b.click(); b.click(); });
   await expect(page.getByTestId('street-result')).toHaveCount(0, { timeout: 15_000 * SLOW }); await streetLive(page);
   expect(entries).toBe(3); expect(await bernd.credits()).toBe(owner + 16);

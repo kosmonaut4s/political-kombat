@@ -48,7 +48,8 @@ export class LightWalk implements Extra {
     const { level } = this, reach = 20 + 6 * level, pace = 13 + 4 * level, { vx, vz } = s.mover, v = metres && Math.hypot(vx, vz), hx = v ? vx / v : 0, hz = v ? vz / v : 0, n = field.walk(x, z, reach, pace, hx, hz); revival.trail.touch(x, y, z, reach, pace, hx, hz);
     if (n) { this.dirty = true; if (clock - this.ticks > 0.22) { this.ticks = clock; audio.play('tick', { gain: 0.35, rate: 0.8 + 0.14 * level }); } const had = this.shares.get(d.id) ?? 0, share = field.explored(d.id); this.shares.set(d.id, share); if (had < 1 && share >= 1) { field.fill(d.id); this.save(); this.told.whole(d); } }
     for (const p of dark) if (field.walked(p.x, p.z)) this.arrive(p, true);
-    for (const p of d.shows) if (Math.hypot(p.x - x, p.z - z) < p.r + 8) { if (clock - (this.been.get(p.id) ?? -Infinity) > 90) this.arrive(p, false); else this.been.set(p.id, clock); }
+    // the light reaches less far ahead than beside somebody: until it is there, a show has nothing to greet with
+    for (const p of d.shows) if (field.walked(p.x, p.z) && Math.hypot(p.x - x, p.z - z) < p.r + 8) { if (clock - (this.been.get(p.id) ?? -Infinity) > 90) this.arrive(p, false); else this.been.set(p.id, clock); }
     this.grow(d, x, z);
   }
   /** The wave has got larger, or breaks once more at its largest. */

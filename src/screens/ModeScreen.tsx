@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router';
+import { ems, longestWord, roomFor } from '@/app/letters';
 import { Backdrop } from '@/components/ui/Backdrop';
 import { BallotMark } from '@/components/ui/BallotMark';
 import { Screen } from '@/components/ui/Screen';
@@ -28,7 +29,7 @@ export function ModeScreen() {
         {modes.map((m, i) => (
           <button key={m.id} type="button" className="agenda-row slide" style={{ '--i': i } as React.CSSProperties} data-autofocus={i ? undefined : ''} onClick={() => { setMode(m.id); void go('/auswahl'); }}>
             <span className="label text-right text-[0.86rem] text-mute">1.{i + 1}</span>
-            <span className="min-w-0"><span className="title name block">{t(m.name)}</span><span className="block text-[0.95rem] leading-snug text-paper/85">{t(m.sub)}</span><span className="label block text-[0.86rem] text-gold low:max-[760px]:hidden">{m.info}</span></span>
+            <span className="@container min-w-0"><span className="title name block" style={{ '--room': roomFor(longestWord(t(m.name))), '--line': roomFor(ems(t(m.name))) } as React.CSSProperties}>{t(m.name)}</span><span className="block text-[0.95rem] leading-snug text-paper/85">{t(m.sub)}</span><span className="label block text-[0.86rem] text-gold low:max-[760px]:hidden">{m.info}</span></span>
             <BallotMark className="mr-1 size-9" />
           </button>
         ))}

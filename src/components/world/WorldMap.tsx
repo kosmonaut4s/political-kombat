@@ -1,3 +1,4 @@
+import { metres, north } from '@/i18n';
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
@@ -161,7 +162,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       }
       rivals.forEach((r, i) => put(faces[i], r.x, r.z));
       const long = roundLength(m.now.zoom, 150), bar = scale.current!;
-      bar.style.width = `${long * m.now.zoom}px`; bar.textContent = `${long} m`;
+      bar.style.width = `${long * m.now.zoom}px`; bar.textContent = metres(long);
     };
     // before the first size is known nothing has a place
     if (m.size.w > 1) m.onMove();
@@ -183,7 +184,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       <div ref={over} className="map-over"><canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin, Norden ist oben')} />
       {atlas ? <><div ref={lies} className="map-lies">
         {!fare && <div ref={trod} className="map-places" data-testid="map-walked" aria-hidden="true">{lit.map((l, i) => <i key={i} className="map-walk" ref={(el) => { el?.replaceChildren(l.canvas); }} />)}</div>}
-        <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></button>)}</div>
+        <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional, t))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional, t)}</b></button>)}</div>
         <div ref={places} className="map-places">
           {signs.map(({ mark: m, lock, done }) => (
             // whoever goes from place to place with the keyboard sees where they are
@@ -211,7 +212,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       </> : !live && <p className="map-wait title" role="status">{t('Die Karte wird geladen')}</p>}</div>
       <div className="map-shade" />
 
-      <header className="map-head" style={{ '--share': `${reach.percent}%` } as CSSProperties}><p className="label">Berlin · <span data-testid="map-reach">{t('{n} % geschafft', { n: reach.percent })}</span><span className="max-[620px]:hidden"> · {t(STEPS[stepOf(reach.percent)].name)}</span></p><h2 className="title">{where ?? t('Karte')}</h2></header>
+      <header className="map-head" style={{ '--share': `${reach.percent}%` } as CSSProperties}><p className="label">{t('Berlin')} · <span data-testid="map-reach">{t('{n} % geschafft', { n: reach.percent })}</span><span className="max-[620px]:hidden"> · {t(STEPS[stepOf(reach.percent)].name)}</span></p><h2 className="title">{where ?? t('Karte')}</h2></header>
       <div className="map-looks" role="group" aria-label={t('Ansicht')}><button type="button" className="label" aria-haspopup="dialog" aria-expanded={filter} data-testid="map-filters" data-some={off.length || undefined} onClick={flip}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.500V20l-4-2v-4.500z" /></svg>{t('Filter')}</button>{onTurn && LOOKS.map(([is, name, icon]) => <button key={name} type="button" className="label" aria-pressed={live === is} data-testid={is ? 'map-live' : 'map-plan'} onClick={() => { if (live !== is) onTurn(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{t(name)}</button>)}</div>
       {filter && <MapFilter reach={reach} admin={!!onVisit} onClose={flip} />}
       <button type="button" className="icon-btn map-close" data-sound="back" data-testid="map-close" aria-label={t('Schließen')} onClick={onClose}><svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 5 19 19 M19 5 5 19" /></svg></button>
@@ -233,7 +234,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       {goal && !at && !look && !fare && start && <section className="map-card" data-testid="map-route" aria-live="polite"><div><h3 className="title">{t(goal.name)}</h3>{start}</div></section>}
 
       <div className="map-tools">
-        <svg viewBox="0 0 48 48" className="map-north" role="img" aria-label={t('Norden ist oben')}><circle cx="24" cy="24" r="21" /><path d="M24 15l5 9.5h-10z" /><path d="M24 40l5-15.500h-10z" /><text x="24" y="12.500">N</text></svg>
+        <svg viewBox="0 0 48 48" className="map-north" role="img" aria-label={t('Norden ist oben')}><circle cx="24" cy="24" r="21" /><path d="M24 15l5 9.5h-10z" /><path d="M24 40l5-15.500h-10z" /><text x="24" y="12.500">{north()}</text></svg>
         <button type="button" className="icon-btn" aria-label={t('Vergrößern')} onClick={() => map.current?.zoom(1.7)}>+</button>
         <button type="button" className="icon-btn" aria-label={t('Verkleinern')} onClick={() => map.current?.zoom(1 / 1.7)}>−</button>
         {duty && navi && !fare && <button type="button" className="btn" data-testid="map-task" onClick={() => point(duty.x, duty.z, 'Dein Auftrag')}>{t('Zum Auftrag')}</button>}

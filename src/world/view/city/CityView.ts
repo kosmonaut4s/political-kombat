@@ -1,4 +1,4 @@
-import { life } from './LifeField';
+import { life, luckAt, woken } from './LifeField';
 import { Revival } from './Revival';
 import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, PerspectiveCamera, Scene, ShaderChunk, type ShaderMaterial, type Texture, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -10,8 +10,11 @@ import { MEMORIAL } from '../../city/format';
 import { toStill } from '../../city/places';
 import type { CityData } from '../../city/source';
 import { type Chunk, chunkOf, keyOf } from '../../core/chunk';
+import type { Flash } from '../../guide/headlines';
 import type { Stage } from '../../people/crowd';
+import type { Front } from '../../cinema/news';
 import type { View } from '../../WorldSession';
+import type { Aim } from '../press';
 import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { baking } from './bake';
@@ -78,6 +81,7 @@ export class CityView implements View {
   cars!: Cars;
   rides!: Rides;
   sky!: Sky;
+  media!: Media;
   fx!: RideFx;
   props!: Props;
   arenas!: Arenas;
@@ -103,7 +107,7 @@ export class CityView implements View {
   private *raise(city: CityData): Generator<void, void> {
     const { gr, shared: s, layers } = this; this.mirror(gr.quality); yield;
     this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); yield; this.rides = new Rides(s, this.cars.relief); yield;
-    const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => this.clock = new WorldClock(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
+    const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => this.media = new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => this.clock = new WorldClock(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
     for (const one of make) { layers.push(one()); yield; }
     for (const _ of this.levels(gr.quality)) yield;
   }
@@ -130,6 +134,9 @@ export class CityView implements View {
   under(glow: Color, dt: number) { this.air.under(glow, dt); }
   stage(at: Stage | null) { this.people.crowd.stage = at; this.life.fight = at?.robots ? null : at; this.life.press.call(at?.fight ? at : null); }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
+  /** Walls that are on: in a part of the city that still lies in the dark they are black. The same numbers as in the shader of Media. */
+  get fronts(): readonly Front[] { return this.media.fronts.filter((f) => woken(life.at(f.x, f.z, 'strom'), 0.35 + 0.6 * luckAt(f.x, f.z)) > 0.95); }
+  report(news: Flash, aim: (seconds: number) => Aim) { this.media.report(news, aim); }
 
   /**
    * Has the shaders of whatever has come made beside the pictures. Until they are there it is not drawn: otherwise the picture stops when something is seen for the first time, for up to two
@@ -231,6 +238,7 @@ export class CityView implements View {
     gr.beginFrame();
     // from high above the wet ground shows little, and what it shows hardly changes from one picture to the next
     if (shared.reflection && (up < FEW_MIRRORS || this.mirrors++ % 3 === 0)) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
+    const { press } = this.media; if (shared.rear) shared.rear.also = press.on; if (press.on) press.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     if (shared.live?.render(gr.gl, scene, floor, () => this.layers.flatMap((l) => l.hidden?.() ?? [])) && shared.rear) shared.rear.on = true;
     // where nothing is alive the picture has less colour as well

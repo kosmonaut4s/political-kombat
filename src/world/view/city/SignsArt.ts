@@ -24,10 +24,24 @@ const GLYPHS: Record<string, string> = {
   M: '0600224046', N: '06004640', O: '103041453616050110', P: '06003041423303', Q: '103041453616050110 2446', R: '06003041423303 1346', S: '413010010213334445361605', T: '0040 2026', U: '000516364540', V: '002640', W: '0016233640', X: '0046 4006', Y: '002340 2326', Z: '00400646',
   0: '103041453616050110', 1: '011016', 2: '01103041420646', 3: '01103041423313 334445361605', 4: '36300444', 5: '400002324345361605', 6: '4130100105163645443303', 7: '004016', 8: '103041423313020110 3344453616050413', 9: '0516364541301001021343',
   '-': '0333', '–': '0343', '.': '0606', ',': '1607', ':': '0202 0505', '!': '0004 0606', '?': '01103041422324 2626', '/': '0640', '+': '0343 2125', '%': '0640 0101 4545', '&': '4602011020310405162644', '(': '10010516', ')': '00111506', '·': '0303', '>': '013305', ' ': '',
+  Б: '4000063645443303', Г: '400006', Д: '07064647 1611203036', Ж: '002340 062346 2026', З: '01103041423313 334445361605', И: '00064046', Л: '061511204046', П: '06004046', У: '00021343 4045361605', Ф: '113142433414030211 2026', Ц: '0006364647 3036', Ч: '00021343 4046',
+  Ш: '00064640 2026', Щ: '0006465657 2026 4046', Ъ: '0010163645443313', Ы: '00062635342303 5056', Ь: '00063645443303', Э: '0110304145361605 2343', Ю: '304051554636252130 0006 0323', Я: '46401001021343 2306', '№': '06004640 5455',
 };
-const DOTS: Record<string, string> = { Ä: 'A', Ö: 'O', Ü: 'U' };
+/** Cyrillic capitals that look like Latin ones. */
+for (const [cyrillic, latin] of 'АA ВB ЕE КK МM НH ОO РP СC ТT ХX'.split(' ')) GLYPHS[cyrillic] = GLYPHS[latin];
+GLYPHS['—'] = GLYPHS['–'];
 type Point = [number, number];
-const strokes = (ch: string): Point[][] => (GLYPHS[DOTS[ch] ?? ch] ?? GLYPHS['?']).split(' ').filter(Boolean).map((s) => Array.from({ length: s.length / 2 }, (_, i): Point => [Number(s[i * 2]), Number(s[i * 2 + 1])])).concat(ch in DOTS ? [[[1, -2]], [[3, -2]]] : []);
+/** What stands above a letter or hangs from it, and the letter below. The hook of č and й rounds to the rows of a grid. */
+const DOTS: Point[][] = [[[1, -2]], [[3, -2]]], HOOK: Point[][] = [[[1, -2.51], [2, -1.51], [3, -2.51]]], TAIL: Point[][] = [[[4, 6], [3, 7], [4, 7]]];
+const MARKED: Record<string, [string, Point[][]]> = {
+  Ä: ['A', DOTS], Ö: ['O', DOTS], Ü: ['U', DOTS], Ё: ['E', DOTS], Й: ['И', HOOK], Č: ['C', HOOK], Š: ['S', HOOK], Ž: ['Z', HOOK], Ė: ['E', [[[2, -2]]]], Ū: ['U', [[[1, -2], [3, -2]]]],
+  Ą: ['A', TAIL], Ę: ['E', TAIL], Į: ['I', [[[0, 6], [0, 7], [1, 7]]]], Ų: ['U', [[[2, 6], [2, 7], [3, 7]]]],
+};
+/** Has something above its capitals, so they have to be smaller. */
+const tall = (text: string) => /[ÄÖÜЁЙČŠŽĖŪ]/.test(text);
+/** Whether tubes and lamps can write this, for the tests. */
+export const canBend = (ch: string): boolean => ch in GLYPHS || ch in MARKED;
+const strokes = (ch: string): Point[][] => (GLYPHS[MARKED[ch]?.[0] ?? ch] ?? GLYPHS['?']).split(' ').filter(Boolean).map((s) => Array.from({ length: s.length / 2 }, (_, i): Point => [Number(s[i * 2]), Number(s[i * 2 + 1])])).concat(MARKED[ch]?.[1] ?? []);
 const span = (ch: string) => (ch === ' ' ? 2 : Math.max(...strokes(ch).flat().map((p) => p[0])));
 
 /** Writes one letter whose lower left corner is at x and y; `cap` is the height of a capital. `wide` says how far it reaches. */
@@ -184,14 +198,17 @@ export function shelves(W: number, H: number, gap: number): (w: number, h: numbe
   const all: { x: number; y: number; h: number }[] = []; let end = gap;
   return (w, h) => {
     let s = all.find((r) => r.h >= h && r.x + w + gap <= W);
-    if (!s) { s = { x: gap, y: end, h }; all.push(s); end += h + gap; if (end > H) throw new Error('Das Bild der Schilder ist zu klein.'); }
+    if (!s) { s = { x: gap, y: end, h }; all.push(s); end += h + gap; if (end > H || gap + w > W) throw new Error('Das Bild der Schilder ist zu klein.'); }
     const x = s.x, y = s.y; s.x += w + gap;
     return { x, y, w, h, u: x / W, v: 1 - (y + h) / H, du: w / W, dv: h / H };
   };
 }
 
-/** Draws everything once. `k` is the size of the canvas in parts of the largest. */
+/** Draws everything once. `k` is the size of the canvas in parts of the largest. In a language with long words the names of the shops have to be shorter, so that all find room. */
 export function drawArt(k: number, anisotropy: number): Art {
+  for (let long = 8.4; ; long -= 0.8) try { return paint(k, anisotropy, long); } catch (e) { if (long < 6) throw e; }
+}
+function paint(k: number, anisotropy: number, long: number): Art {
   const el = document.createElement('canvas'), c = el.getContext('2d', { alpha: false })!, { w: W, h: H } = SHEET;
   el.width = W * k; el.height = H * k; c.scale(k, k); c.lineCap = c.lineJoin = 'round'; c.textBaseline = 'alphabetic';
   const room = shelves(W, H, GAP);
@@ -202,10 +219,10 @@ export function drawArt(k: number, anisotropy: number): Art {
       const u = 4, cap = u * 6.999, w = Math.round(length(c, face, name, cap) / u) * u, at = room(w, 11 * u);
       write(c, face, name, at.x + u / 2, at.y + 10 * u, cap, ONE); return { ...at, look: LOOK.lamps };
     }
-    const box = id === 'bold', two = box ? ONE : TWO, over = /[ÄÖÜ]/.test(name) ? 1 : 0;
+    const box = id === 'bold', two = box ? ONE : TWO, over = tall(name) ? 1 : 0;
     const framed = id === 'twin' ? 0.07 : 0;
     let cap = sub ? HIGH * (0.5 - 0.06 * over - framed) : HIGH * (0.66 - 0.06 * over), low = HIGH * 0.24;
-    const pad = HIGH + 14, most = HIGH * 8.4 - pad, wide = length(c, face, name, cap);
+    const pad = HIGH + 14, most = HIGH * long - pad, wide = length(c, face, name, cap);
     if (wide > most) cap *= most / wide;
     const w1 = Math.min(wide, most); let w2 = sub ? length(c, FACES.small, sub, low) : 0;
     if (w2 > most) { low *= most / w2; w2 = most; }
@@ -220,7 +237,7 @@ export function drawArt(k: number, anisotropy: number): Art {
     const word = tr(german), n = word.length, face: Face = [FACES.tube, FACES.twin, FACES.edge, FACES.pixel][i % 4], l = Math.min(330, length(c, face, word, 48));
     return { word, n, face, l, high: n > 5 ? 92 + l : 86 + n * 68 };
   }), blade = (i: number): Cell => {
-    const { word, n, face, l, high } = plan[i], pic = TRADES[i][1], over = /[ÄÖÜ]/.test(word), wide = 80, at = room(wide, high);
+    const { word, n, face, l, high } = plan[i], pic = TRADES[i][1], over = tall(word), wide = 80, at = room(wide, high);
     if (n > 5) {
       const cap = (48 * l) / length(c, face, word, 48);
       icon(c, pic, at.x + 4, at.y + 2, wide - 8, TWO); c.save(); c.translate(at.x + wide / 2 - cap / 2 - (over ? 6 : 0), at.y + wide + 12); c.rotate(Math.PI / 2); write(c, face, word, 0, 0, cap, ONE); c.restore();

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
 import { useT } from '@/hooks/useT';
-import { getLanguage } from '@/i18n';
+import { getLanguage, locale } from '@/i18n';
 import { fetchConfig, myFeedback, sendFeedback, type FeedbackItem } from '@/services/feedback';
 
 const CATS = [['add', 'Hinzufügen'], ['remove', 'Entfernen'], ['bug', 'Fehler'], ['like', 'Gefällt mir']] as const;
@@ -37,7 +37,7 @@ export function FeedbackScreen() {
             <h2 className="title text-2xl">{t('Deine Nachrichten')}</h2>
             {mine.map((i) => (
               <div key={i.id} className="mt-3 border-t border-edge pt-3">
-                <p className="label text-gold">{new Date(i.at).toLocaleString()} · {t(i.status === 'done' ? 'Erledigt' : i.status === 'doing' ? 'In Arbeit' : 'Neu')}</p>
+                <p className="label text-gold">{new Date(i.at).toLocaleString(locale())} · {t(i.status === 'done' ? 'Erledigt' : i.status === 'doing' ? 'In Arbeit' : 'Neu')}</p>
                 <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{i.text || '❤️'}</p>
                 {i.reply && <p className="mt-2 border-l-2 border-gold pl-3 whitespace-pre-wrap wrap-anywhere"><b>{t('Antwort')}:</b> {i.reply}</p>}
               </div>

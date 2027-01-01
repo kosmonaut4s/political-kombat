@@ -1,6 +1,6 @@
 """Pictures of a model as it stands, to judge its form. How it looks is judged in the game. Run by figures.py."""
 S = cycles(48); S.cycles.use_denoising = True; S.render.resolution_x, S.render.resolution_y = 900, 1200; S.view_settings.view_transform = 'AgX'
-glows = {k: h for k, h in zip(GLOW.values(), (None, (.2, .7, 1), (.2, .7, 1), (1, .55, .18), (1, .5, .12), (.1, .8, 1), (1, .5, .15), None, (1, .45, .12), (1, .05, .03)))}
+glows = {k: h for k, h in zip(GLOW.values(), (None, (.2, .7, 1), (.2, .7, 1), (1, .55, .18), (1, .5, .12), (.1, .8, 1), (1, .5, .15), None, (1, .45, .12), (1, .05, .03), None, None, (1, .55, .2), (.2, 1, .45)))}
 for g, h in glows.items():
     if not h: continue
     m = bpy.data.materials.new(f'glow{g}'); b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.01, .01, .01, 1); b.inputs['Emission Color'].default_value = (*h, 1); b.inputs['Emission Strength'].default_value = 60 if g == 3 else 12 if g == 8 else 2.5
@@ -15,4 +15,8 @@ def lamp(at, size, power, hue): l = bpy.data.lights.new('l', 'AREA'); l.size, l.
 lamp((2.2, 2.6, 2.4), 1.2, 60, (1, .93, .85)); lamp((-2.6, 1.8, -1.6), 1.0, 90, (.45, .6, 1)); lamp((-1.8, .8, 2.6), .8, 14, (.9, .45, .9))
 bpy.ops.mesh.primitive_plane_add(size=12); fl = bpy.data.materials.new('floor'); fl.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.045, .045, .05, 1); fl.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .35; bpy.context.object.data.materials.append(fl)
 c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(c); S.camera = c; (WORK / NAME).mkdir(exist_ok=True)
-for name, at, to, lens in model.VIEWS if not argv[3:] else [v for v in model.VIEWS if v[0] in argv[3:]]: c.location = V(at); c.data.lens = lens; c.rotation_euler = (V(to) - V(at)).to_track_quat('-Z', 'Y').to_euler(); S.render.filepath = str(WORK / NAME / f'{name}.png'); bpy.ops.render.render(write_still=True)
+lids = [list(BONES).index(b) for b in getattr(model, 'LIDS', ())]
+for name, at, to, lens in model.VIEWS if not argv[3:] else [v for v in model.VIEWS if v[0] in argv[3:]]:
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and 'b0' in o.data.attributes: o.hide_render = name.startswith('offen') and o.data.attributes['b0'].data[0].value in lids   # as if its doors were gone
+    c.location = V(at); c.data.lens = lens; c.rotation_euler = (V(to) - V(at)).to_track_quat('-Z', 'Y').to_euler(); S.render.filepath = str(WORK / NAME / f'{name}.png'); bpy.ops.render.render(write_still=True)

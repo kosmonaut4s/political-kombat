@@ -118,7 +118,7 @@ export function OnlineScreen() {
               </div>
 
               <div>
-                <div className="label mb-2 text-mute">{online.side === 0 ? t('Tagungsort (du wählst)') : t('Tagungsort')}</div>
+                <div className="label mb-2 text-mute">{online.side === 0 ? t('Tagungsort (Du wählst)') : t('Tagungsort')}</div>
                 {online.side === 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {ARENAS.map((a) => (
@@ -131,7 +131,7 @@ export function OnlineScreen() {
               <button type="button" className="btn btn-red" data-autofocus="" disabled={!peer} onClick={() => online.setReady(!me.ready)}>
                 {me.ready ? t('Nicht bereit') : t('Bereit')}
               </button>
-              <p className="text-center text-paper/70">{peer ? (me.ready && peer.ready ? t('Es geht los …') : t('Sobald beide bereit sind, beginnt die Debatte.')) : t('Schicke den Code oder Link an deine Person.')}</p>
+              <p className="text-center text-paper/70">{peer ? (me.ready && peer.ready ? t('Es geht los …') : t('Sobald beide bereit sind, beginnt die Debatte.')) : t('Schick den Code oder den Link an die andere Person.')}</p>
               {online.error && <p className="text-center text-signal" role="alert">{t(ONLINE_ERRORS[online.error])}</p>}
             </div>
           )}

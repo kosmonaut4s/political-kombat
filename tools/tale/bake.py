@@ -1,29 +1,33 @@
 """Paints a model onto its sheets and writes <name>.glb with its bones, near and far. Run by figures.py; pack.py makes the sheets small."""
 import struct
 from mathutils.bvhtree import BVHTree
-SIZE, UNIT, S, SCALE = getattr(model, 'SIZE', 2048), 16000, cycles(16), getattr(model, 'SHARE', {})
+# what opens: doors and shutters hide nothing and shade nothing, or behind them everything would be thrown away or black
+LIDS = [list(BONES).index(b) for b in getattr(model, 'LIDS', ())]
+SIZE, S, SCALE = getattr(model, 'SIZE', 2048), cycles(16), getattr(model, 'SHARE', {})
 def join(parts):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); return bpy.context.object
 def only(o, test):
-    """A copy with the faces for which test(face, layers) holds."""
-    q = o.copy(); q.data = o.data.copy(); S.collection.objects.link(q); b = bmesh.new(); b.from_mesh(q.data); g, t = b.faces.layers.int['glow'], b.faces.layers.int['twin']; bmesh.ops.delete(b, geom=[f for f in b.faces if not test(f, f[g], f[t])], context='FACES'); b.to_mesh(q.data); b.free(); return q
+    """A copy with the faces for which test(face, what glows, twin, lid) holds."""
+    q = o.copy(); q.data = o.data.copy(); S.collection.objects.link(q); b = bmesh.new(); b.from_mesh(q.data); g, t, k = b.faces.layers.int['glow'], b.faces.layers.int['twin'], b.verts.layers.int['b0']; bmesh.ops.delete(b, geom=[f for f in b.faces if not test(f, f[g], f[t], f.verts[0][k] in LIDS)], context='FACES'); b.to_mesh(q.data); b.free(); return q
 def alone(o):
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 
 
-whole = join(PARTS); me = whole.data; CLEAR = (GLOW['pane'], GLOW['flame']); body = only(whole, lambda f, g, t: g not in CLEAR); other = mirrored(only(body, lambda f, g, t: t))
-# what nobody can ever see: no ray from the middle or the corners of a face gets out
-bm, all_ = bmesh.new(), bmesh.new(); bm.from_mesh(me); all_.from_mesh(body.data); all_.from_mesh(other.data); tree = BVHTree.FromBMesh(all_); golden = math.pi * (3 - math.sqrt(5)); n = 60; ball = [Vector((math.cos(i * golden) * math.sqrt(1 - z * z), math.sin(i * golden) * math.sqrt(1 - z * z), z)) for i in range(n) for z in [1 - (2 * i + 1) / n]]; gone = []; g = bm.faces.layers.int['glow']
+whole = join(PARTS); me = whole.data; far = max(abs(c) for v in me.vertices for c in v.co); UNIT = 16000 if far < 2.04 else 8000; assert far < 4.09, 'too large for whole numbers of two bytes'
+CLEAR = (GLOW['pane'], GLOW['flame']); body = only(whole, lambda f, g, t, lid: g not in CLEAR and not lid); flaps = only(whole, lambda f, g, t, lid: g not in CLEAR and lid)
+def hides(o): b, q = bmesh.new(), mirrored(only(o, lambda f, g, t, lid: t)); b.from_mesh(o.data); b.from_mesh(q.data); t = BVHTree.FromBMesh(b); b.free(); bpy.data.objects.remove(q); bpy.data.objects.remove(o); return t
+# what nobody can ever see: no ray from the middle or the corners of a face gets out. What opens is only hidden by itself
+trees = hides(body), hides(flaps); bm = bmesh.new(); bm.from_mesh(me); bone = bm.verts.layers.int['b0']; golden = math.pi * (3 - math.sqrt(5)); n = 60; ball = [Vector((math.cos(i * golden) * math.sqrt(1 - z * z), math.sin(i * golden) * math.sqrt(1 - z * z), z)) for i in range(n) for z in [1 - (2 * i + 1) / n]]; gone = []; g = bm.faces.layers.int['glow']
 for f in bm.faces:
-    if f[g]: continue
+    if f[g] and f[g] not in (GLOW['tint'], GLOW['slat']): continue
+    tree = trees[f.verts[0][bone] in LIDS]
     c = f.calc_center_median(); spots = [c] + [c.lerp(v.co, .8) for v in f.verts[:4]]
     # a face with four corners is bent: from too close above its middle a ray would meet the face itself
     off = 4e-4 + 2 * max(abs((v.co - c).dot(f.normal)) for v in f.verts)
     if not any(tree.ray_cast(p + f.normal * off, b, 3.0)[0] is None for p in spots for b in ball if b.dot(f.normal) > .02): gone.append(f)
-print('UNSEEN', len(gone), 'of', len(bm.faces)); bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(me); bm.free(); all_.free()
-for o in (body, other): bpy.data.objects.remove(o)
+print('UNSEEN', len(gone), 'of', len(bm.faces)); bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(me); bm.free()
 
 # ---------- everything flat on one sheet ----------
 sheet_ = me.uv_layers.new(name='sheet'); me.uv_layers.active = sheet_
@@ -55,11 +59,11 @@ for p in me.polygons: q = uv[p.loop_start:p.loop_start + p.loop_total]; x, y = q
 print('SHEET', uv.min(0), uv.max(0), 'used', round(area, 3), 'points a metre', round(math.sqrt(area / real) * SIZE))
 
 # ---------- the sheets ----------
-body, glass = only(whole, lambda f, g, t: g not in CLEAR), only(whole, lambda f, g, t: g in CLEAR); other = mirrored(only(body, lambda f, g, t: t)); whole.hide_render = True; S.render.bake.margin = 8; S.render.bake.margin_type = 'EXTEND'; mats = {s.material for s in whole.material_slots}
+body, lids, glass = only(whole, lambda f, g, t, lid: g not in CLEAR and not lid), only(whole, lambda f, g, t, lid: g not in CLEAR and lid), only(whole, lambda f, g, t, lid: g in CLEAR); other = mirrored(only(body, lambda f, g, t, lid: t)); lids.hide_render = True; whole.hide_render = True; S.render.bake.margin = 8; S.render.bake.margin_type = 'EXTEND'; mats = {s.material for s in whole.material_slots}
 def bake(kind, samples, out, panes=True):
     im = bpy.data.images.new(out, SIZE, SIZE, float_buffer=out == 'WHITE'); im.colorspace_settings.name = 'sRGB' if out == 'HUE' else 'Non-Color'; S.cycles.samples = samples; glass.hide_render = not panes
     for m in mats: n = m.node_tree.nodes; n['BAKE'].image = im; n.active = n['BAKE']; m.node_tree.links.new(n[out].outputs[0], n['Material Output'].inputs['Surface'])
-    for i, o in enumerate((body, glass) if panes and len(glass.data.polygons) else (body,)): alone(o); bpy.ops.object.bake(type=kind, use_clear=i == 0, **({'pass_filter': {'DIRECT', 'INDIRECT'}} if kind == 'DIFFUSE' else {}))
+    for i, o in enumerate([o for o in (body, lids, glass) if len(o.data.polygons) and (panes or o is not glass)]): lids.hide_render = o is not lids; body.hide_render = other.hide_render = o is lids; alone(o); bpy.ops.object.bake(type=kind, use_clear=i == 0, **({'pass_filter': {'DIRECT', 'INDIRECT'}} if kind == 'DIFFUSE' else {}))
     a = np.zeros(SIZE * SIZE * 4, 'f'); im.pixels.foreach_get(a); return a.reshape(SIZE, SIZE, 4)[..., :3]
 def save(name, a): im = bpy.data.images.new(name, SIZE, SIZE); im.colorspace_settings.name = 'Non-Color'; im.pixels.foreach_set(np.ascontiguousarray(np.dstack([a, np.ones((SIZE, SIZE))]), 'f').ravel()); im.filepath_raw = str(WORK / f'{name}.png'); im.file_format = 'PNG'; im.save()
 hue, surf, normal = bake('EMIT', 24, 'HUE'), bake('EMIT', 24, 'SURF'), bake('NORMAL', 16, 'Principled BSDF')
@@ -107,7 +111,7 @@ def fewer(o, much):
     bmesh.ops.split_edges(b, edges=[e for e in b.edges if len(e.link_faces) == 2 and any((at(e.link_faces[0], v) - at(e.link_faces[1], v)).length > 1e-4 for v in e.verts)]); b.to_mesh(q.data); b.free(); d = q.modifiers.new('few', 'DECIMATE'); d.ratio = min(1, much / sum(len(p.vertices) - 2 for p in q.data.polygons)); d.use_collapse_triangulate = True; alone(q); bpy.ops.object.modifier_apply(modifier='few'); q.data.set_sharp_from_angle(angle=math.radians(45))
     m = q.data; way = [(max((m.uv_layers['sheet'].uv[i].vector - m.uv_layers['sheet'].uv[j].vector).length / max(1e-4, (m.vertices[m.loops[i].vertex_index].co - m.vertices[m.loops[j].vertex_index].co).length) for i, j in zip(p.loop_indices, [*p.loop_indices[1:], p.loop_indices[0]])), p.area) for p in m.polygons]; usual = sorted(w for w, _ in way)[len(way) // 2]
     print('FEWER', len(m.polygons), 'triangles,', sum(w > 5 * usual and a > 1e-5 for w, a in way), 'of them drawn across the sheet'); return q
-write('near', body); write('nearGlass', glass); write('far', fewer(body, model.FAR))
+body = only(whole, lambda f, g, t, lid: g not in CLEAR); write('near', body); write('nearGlass', glass); write('far', fewer(body, model.FAR))
 nodes = [dict(name=m['name'], mesh=i, scale=[1 / UNIT] * 3) for i, m in enumerate(meshes)]; first = len(nodes)
 for k, (p, up) in BONES.items(): nodes.append(dict(name=k, translation=[round(float(a - b), 5) for a, b in zip(p, BONES[up][0] if up else (0, 0, 0))]))
 for i, (k, (p, up)) in enumerate(BONES.items()):

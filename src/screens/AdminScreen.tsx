@@ -1,3 +1,4 @@
+import { locale } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '@/components/ui/Screen';
@@ -158,7 +159,7 @@ export function AdminScreen() {
               {items?.length === 0 && <p className="mt-2 text-mute">{t('Noch kein Feedback.')}</p>}
               {listed?.map((i) => (
                 <div key={i.id} className="mt-3 border-t border-edge pt-3">
-                  <p className="label text-gold">{i.category} · {new Date(i.at).toLocaleString()} · v{i.version} · {t(STATUS.find(([s]) => s === (i.status ?? 'new'))?.[1] ?? 'Neu')}</p>
+                  <p className="label text-gold">{i.category} · {new Date(i.at).toLocaleString(locale())} · v{i.version} · {t(STATUS.find(([s]) => s === (i.status ?? 'new'))?.[1] ?? 'Neu')}</p>
                   <p className="scroll mt-1 max-h-60 whitespace-pre-wrap wrap-anywhere">{i.text || '❤️'}</p>
                   {i.reply && <p className="mt-2 border-l-2 border-gold pl-3 whitespace-pre-wrap wrap-anywhere">{i.reply}</p>}
                   <div className="seg mt-2" role="tablist" aria-label={t('Status')}>
