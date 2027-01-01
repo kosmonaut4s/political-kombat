@@ -22,7 +22,7 @@ export const STORIES: Readonly<Record<Deed, readonly (readonly [head: string, mo
   pig: [['SCHWEIN VOLL|HAUSHALT|TROTZDEM LEER', 'Das Ministerium für Restgeld spricht von einem Missverständnis in Gold.']],
   files: [['ALLE AKTEN|ERLEDIGT|KOPIE FEHLT', 'Ohne Kopie gilt das Original als Gerücht. Es wird neu gestempelt.']],
   bear: [['BÄR TANZT|AMT FÜR RUHE|TANZT MIT', 'Die Kommission für Rhythmus spricht von einem Präzedenzfall in vier Vierteln.']],
-  yes: [['GESETZ|ANGENOMMEN|WAS NUN?', 'Die Verwaltung wurde vom Ergebnis überrascht.']],
+  yes: [['GESETZ|ANGENOMMEN:|WAS NUN?', 'Die Verwaltung wurde vom Ergebnis überrascht.']],
   no: [['ABGELEHNT!|ALLES BLEIBT|WIE ES IST', 'Alle Seiten sprechen von einem Sieg. Das Gesetz spricht nicht mehr.']],
   half: [['HALBES GESETZ|GANZ|BESCHLOSSEN', 'Welche Hälfte gilt, klärt eine Kommission. Sie ist zur Hälfte besetzt.']],
   nobody: [['NIEMAND DA|SITZUNG AUF|DIENSTAG', 'Das Haus war nicht beschlussfähig. Immerhin das wurde beschlossen.']],

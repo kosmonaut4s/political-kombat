@@ -6,7 +6,7 @@ import { PerspectiveCamera } from 'three';
 import { FEST, resultOf as byServer } from '../../server/src/catalog.js';
 import { CameraDirector } from '@/game/cinematic/CameraDirector';
 import type { Shot } from '@/game/cinematic/Cutscene';
-import { VOTE, VOTE_CUES, VOTER } from '@/world/cinema/vote';
+import { VOTE, VOTE_CUES, voterAt, VOTER } from '@/world/cinema/vote';
 import { readCity } from '@/world/city/City';
 import { placesIn, STILL, toStill } from '@/world/city/places';
 import { calm } from '@/world/fight/passerby';
@@ -90,6 +90,10 @@ describe('how it looks', () => {
       if (shot.of) continue; const d = new CameraDirector(shot as never), cam = (d as unknown as { cam: PerspectiveCamera }).cam; d.update(shape, 0); const { x, y: h, z } = cam.position, p = placeAt(at, x, z), name = `${place.id} at ${c.at}, ${shape.toFixed(1)}: ${x.toFixed(1)} ${h.toFixed(1)} ${z.toFixed(1)}`;
       expect(h, name).toBeGreaterThan(0.3); const ground = haunts.height(p.x, p.z); if (ground !== null) expect(ground - y, name).toBeLessThan(h); expect(Math.abs(x) < 2.1 && Math.abs(z - LOBBY.ahead) < 1.1 && h < 3.8, `${name}: the statue`).toBe(false); expect(DOORS.side.some((u) => Math.abs(x - u) < 2.7 && Math.abs(z + DOORS.back) < 0.6 && h < 6.3), `${name}: a door`).toBe(false);
     }
+  });
+  it('in the film the opinion leaves the player just when they go through the door', () => {
+    const seen = (s: number) => { const [side, ahead] = voterAt(s); return { side, ahead }; }, { goes } = VOTE_CUES; expect(seen(0)).toEqual({ side: VOTER[0], ahead: VOTER[1] });
+    expect(gateBetween(seen(goes - 0.3), seen(goes + 0.3))).toBe(0); for (let s = 0; s < 30; s += 0.1) { const a = seen(s), b = seen(s + 0.1); expect(Math.hypot(a.side - b.side, a.ahead - b.ahead)).toBeLessThan(0.35); }
   });
   it('in the film the player is in the lobby when the opinion comes, and somebody votes at every door', () => { expect(inLobby({ side: VOTER[0], ahead: VOTER[1] })).toBe(true); expect(new Set(VOTE_CUES.votes.map(([, g]) => g)).size).toBe(3); });
 });

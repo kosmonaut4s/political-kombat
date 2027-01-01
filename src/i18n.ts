@@ -3136,7 +3136,7 @@ const EN: Record<string, string> = {
   'SCHWEIN VOLL|HAUSHALT|TROTZDEM LEER': 'PIGGY FULL|BUDGET|STILL EMPTY', 'Das Ministerium für Restgeld spricht von einem Missverständnis in Gold.': 'The Ministry of Small Change speaks of a misunderstanding in gold.',
   'ALLE AKTEN|ERLEDIGT|KOPIE FEHLT': 'ALL FILES|DONE, COPY|MISSING', 'Ohne Kopie gilt das Original als Gerücht. Es wird neu gestempelt.': 'Without a copy the original is only a rumour. It is being stamped again.',
   'BÄR TANZT|AMT FÜR RUHE|TANZT MIT': 'BEAR DANCES|NOISE OFFICE|JOINS IN', 'Die Kommission für Rhythmus spricht von einem Präzedenzfall in vier Vierteln.': 'The Commission for Rhythm speaks of a precedent in four-four time.',
-  'GESETZ|ANGENOMMEN|WAS NUN?': 'LAW PASSED|AND WHAT|NOW?', 'Die Verwaltung wurde vom Ergebnis überrascht.': 'The administration was surprised by the result.',
+  'GESETZ|ANGENOMMEN:|WAS NUN?': 'LAW PASSED:|AND WHAT|NOW?', 'Die Verwaltung wurde vom Ergebnis überrascht.': 'The administration was surprised by the result.',
   'ABGELEHNT!|ALLES BLEIBT|WIE ES IST': 'REJECTED!|ALL STAYS|AS IT IS', 'Alle Seiten sprechen von einem Sieg. Das Gesetz spricht nicht mehr.': 'All sides speak of a victory. The law no longer speaks.',
   'HALBES GESETZ|GANZ|BESCHLOSSEN': 'HALF A LAW|FULLY|PASSED', 'Welche Hälfte gilt, klärt eine Kommission. Sie ist zur Hälfte besetzt.': 'Which half applies is for a commission to decide. Half its seats are filled.',
   'NIEMAND DA|SITZUNG AUF|DIENSTAG': 'NOBODY HERE|SESSION UNTIL|TUESDAY', 'Das Haus war nicht beschlussfähig. Immerhin das wurde beschlossen.': 'The house had no quorum. At least that much was decided.',

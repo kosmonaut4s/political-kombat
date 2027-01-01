@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferGeometry, type CanvasTexture, DoubleSide, Float32BufferAttribute, FrontSide, type IUniform, Mesh, PlaneGeometry, ShaderMaterial, type Side, SRGBColorSpace, type Texture, TextureLoader, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferGeometry, type CanvasTexture, DoubleSide, Float32BufferAttribute, FrontSide, type IUniform, Mesh, PlaneGeometry, ShaderMaterial, type Side, SphereGeometry, SRGBColorSpace, type Texture, TextureLoader, Vector3, Vector4 } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { assetUrl } from '@/services/assetUrl';
 import { fog } from './city/LifeShape';
@@ -48,6 +48,8 @@ export function castLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, aroun
       float veins( vec3 p ) { vec3 q = p; float v = 0.0; for ( int i = 0; i < 4; i++ ) { q += 0.55 * sin( q.yzx * 2.1 + vec3( 1.3, 4.1, 2.2 ) ); q *= 1.25; } v = abs( sin( q.x + q.y * 0.7 + q.z * 0.4 ) ); return ( 1.0 - smoothstep( 0.0, 0.2, v ) ) * 0.6 + 0.16 * sin( q.z * 1.7 ); }
       void main() {
         vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 ), to = normalize( cameraPosition - vSpot ), r = reflect( - to, n ), g = glowAt( vSpot.xz + n.xz * 0.8 );
+        // what was made here is a little uneven, as if beaten; what was scanned is so already
+        ${unit === 1 ? 'n = normalize( n + ( 1.0 - vPart.x ) * 0.022 * sin( vP.yzx * vec3( 31.0, 37.0, 34.0 ) + 1.6 * sin( vP.zxy * vec3( 7.0, 5.0, 6.0 ) ) ) ); r = reflect( - to, n );' : ''}
         float stone = vPart.x, ao = vPart.y, hollow = vPart.z, rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ), high = max( 0.0, vP.y );
         vec3 paint = mix( vec3( 0.3, 0.135, 0.018 ), vec3( 0.66, 0.64, 0.61 ) * ( 1.0 - 0.34 * veins( vP * 1.4 ) ), stone ), tint = mix( vec3( 1.0, 0.66, 0.2 ), vec3( 0.07 + 0.3 * rim ), stone );
         vec4 city = cityIn( vSpot, r, mix( 2.6, 4.2, stone ) ); vec3 seen = mix( mix( g * 0.6 + uHaze * 0.5, vec3( 0.07, 0.06, 0.15 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) ), city.rgb, city.a );
@@ -218,6 +220,14 @@ export function outline(steps: number): Bend[] {
   const { half, from, r, top } = ARCH.outer, k = DOOR.size, mid = top - r, a = Math.atan2(half, from - mid), nx = Math.sin(a), ny = Math.cos(a), up = ny / (1 + nx);
   const arch: Bend[] = []; for (let i = 1; i < steps; i++) { const b = a * (1 - (2 * i) / steps); arch.push([Math.sin(b) * r * k, (mid + Math.cos(b) * r) * k, Math.sin(b), Math.cos(b)]); }
   return [[half * k, -0.4, 1, 0], [half * k, from * k, 1, up, 1, 0], [half * k, from * k, 1, up, nx, ny], ...arch, [-half * k, from * k, -1, up, -nx, ny], [-half * k, from * k, -1, up, -1, 0], [-half * k, -0.4, -1, 0]];
+}
+
+/** A string of beads along a line, `out` metres to the outside of it and `deep` in front: a long one, two thin ones, a long one. `r`: metres of the thick of it. */
+export function beads(line: readonly Bend[], out: number, deep: number, r: number): BufferGeometry[] {
+  const way = line.map(([x, y, ox, oy]) => [x + ox * out, y + oy * out] as const), all: BufferGeometry[] = [], unit = r * 4.3; let left = unit / 2;
+  const bead = (x: number, y: number, a: number, long: number, thick: number, n: number) => all.push(new SphereGeometry(1, n, Math.round(n * 0.7)).scale(thick, long, thick).rotateZ(a).translate(x, y, deep));
+  for (let i = 1; i < way.length; i++) { const [a, b] = [way[i - 1], way[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / (l || 1), dy = (b[1] - a[1]) / (l || 1), turn = Math.atan2(dy, dx) - Math.PI / 2; for (; left < l; left += unit) { bead(a[0] + dx * left, a[1] + dy * left, turn, r * 1.3, r, 8); for (const s of [1.75, 2.45]) bead(a[0] + dx * (left + r * s), a[1] + dy * (left + r * s), turn, r * 0.3, r * 0.92, 6); } left -= l; }
+  return all;
 }
 
 export interface Parts { door: Record<'frame' | 'right' | 'left', Mesh>; ram: Record<'near' | 'far', Mesh>; art: readonly [Texture, Texture] }

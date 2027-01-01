@@ -3,23 +3,23 @@ import { Disposer } from '@/game/arenas/kit';
 import { markActor } from '@/game/rendering/PlanarReflection';
 import { tr } from '@/i18n';
 import type { Solid } from '../core/chunk';
-import { VOTE_CUES, VOTER } from '../cinema/vote';
+import { VOTE_CUES, voterAt } from '../cinema/vote';
 import type { Ground } from '../core/Ground';
 import { type FestPlace, type Hunt, LASTS, SOON } from '../guide/fests';
-import { DOORS, FLOCK, GATES, type Gate, lawOf, LEAP, leapAt, LOBBY, placeAt, resultOf, seenFrom, spotOf } from '../guide/vote';
+import { DOORS, FLOCK, GATES, type Gate, lawOf, LEAP, leapAt, LOBBY, placeAt, resultOf, seenFrom, spotOf, type Votes } from '../guide/vote';
 import { copies, type Copies, part, whole } from './city/LifeShape';
 import { LEVELS, partyLooks } from './city/RoofParties';
-import { type Shared, uStill } from './city/shared';
+import { type Shared, uMown, uStill } from './city/shared';
 import { block, hill, Kit, ramp, write } from './EggKit';
 import { beam } from './FestLook';
-import { ARCH, type Bend, type Board, boardOf, castLook, type Cast, DOOR, groundLook, HUES, INKS, lightLook, moulded, neon, type Oak, oakLook, outline, partsOf, rainOf, strip, told } from './VoteLook';
+import { ARCH, beads, type Bend, type Board, boardOf, castLook, type Cast, DOOR, groundLook, HUES, INKS, lightLook, moulded, neon, type Oak, oakLook, outline, partsOf, rainOf, strip, told } from './VoteLook';
 
 type Spot = { x: number; y: number; z: number };
 type Point = readonly [number, number];
 /** Seconds the doors take to rise out of the ground, to open, and after the end: when the wings have fallen shut, and when all of it goes down again. */
 const RISE = 3, OPEN = 1.1, SHUT = 0.7, DOWN = 7.3;
 /** Metres: how deep they wait below the ground, how high the writing is, how many times as large as in its file the statue is, and how high it stands. */
-const DEEP = 7.2, SIGN = 6.45, LAW = 8.7, BIG = 1.7, STAND = 0.62;
+const DEEP = 7.2, SIGN = 6.95, LAW = 9.3, BIG = 1.7, STAND = 0.62;
 /** Metres up to which it is there at all, and from which on the plain ram is enough. */
 const SEEN = 260, PLAIN = 32;
 /** Rams in the air at most, and how many times as large as in its file one is. */
@@ -32,7 +32,7 @@ const ROUND = (x: number, z: number, r: number, from: number, to: number, n: num
 const WAVE = (a: Point, b: Point, n: number): Point[] => Array.from({ length: n + 1 }, (_, i) => { const k = i / n; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * (k - Math.sin(k * Math.PI * 2) / 7)]; });
 const FRAME: readonly (readonly Point[])[] = [
   [[-0.02, 0.08], [-0.02, 0.15], [0.03, 0.15], ...ROUND(0.075, 0.15, 0.042, Math.PI, 0, 10), [0.15, 0.15], [0.15, 0.1]],
-  [[0.19, 0.1], [0.19, 0.19], [0.3, 0.19], [0.3, 0.215], ...WAVE([0.31, 0.215], [0.43, 0.33], 12), [0.47, 0.33], [0.47, -0.24], [-0.02, -0.24], [-0.02, -0.16]],
+  [[0.19, 0.1], [0.19, 0.19], [0.3, 0.19], [0.3, 0.215], ...WAVE([0.31, 0.215], [0.43, 0.33], 12), [0.47, 0.33], [0.47, -0.24], ...WAVE([0.44, -0.24], [0.31, -0.15], 10), [0.3, -0.13], [0.19, -0.13], [0.19, -0.17], [0.12, -0.17], [0.12, -0.21], [-0.02, -0.21], [-0.02, -0.16]],
 ], GROOVE: readonly Point[] = [[0.145, 0.112], [0.195, 0.112]];
 /** The stand of the statue, from its upper face down: a plate, a hollow, the block with a groove for the light, and its foot. */
 const BASE: readonly (readonly Point[])[] = [
@@ -65,9 +65,9 @@ export class VoteShow {
     const line = outline(low ? 20 : 44), flat = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
     this.doors = DOORS.side.map((u, i) => {
       const group = new Group(), hue = HUES[i], cast = castLook(d, shared, 1, hue), rain = rainOf(d, kit.time, hue), ray = beam(d, kit.time, new CylinderGeometry(1.9, 0.9, 130, 32, 1, true).translate(0, 65, 0), hue.map((v) => v / 2.4) as [number, number, number]);
-      const frame = new Mesh(d.add(whole([...FRAME.map((p) => told(moulded(line, p, flat), 0)), told(moulded(line, GROOVE, flat), 0, 1), told(unindexed(block(4.9, 0.62, 1.5, 0, -0.56, 0.05, 0.05)), 1)].map(unindexed))), cast.look); frame.castShadow = true;
+      const frame = new Mesh(d.add(whole([...FRAME.map((p) => told(moulded(line, p, flat), 0)), told(moulded(line, GROOVE, flat), 0, 1), ...(low ? [] : beads(line, 0.245, 0.2, 0.036).map((g) => told(g, 0))), told(unindexed(block(4.9, 0.62, 1.5, 0, -0.56, 0.05, 0.05)), 1)].map(unindexed))), cast.look); frame.castShadow = true;
       const sign = boardOf(d, kit.time, 3.9, 1.3, low ? 512 : 1024, (c, w, h, state) => { const [word, count] = state.split('|'); neon(c, word, w / 2, h * 0.36, h * 0.52, w * 0.9, INKS[i], 900); if (count) neon(c, count, w / 2, h * 0.8, h * 0.26, w * 0.86, INKS[i], 700); });
-      sign.mesh.position.set(0, SIGN, 0.1); rain.mesh.position.z = -0.1; ray.mesh.position.set(u, 0, -DOORS.back - 1.6); group.position.set(u, -DEEP, -DOORS.back); group.add(frame, rain.mesh, sign.mesh); place.add(group, ray.mesh); markActor(frame);
+      sign.mesh.position.set(0, SIGN, 0.36); rain.mesh.position.z = -0.1; ray.mesh.position.set(u, 0, -DOORS.back - 1.6); group.position.set(u, -DEEP, -DOORS.back); group.add(frame, rain.mesh, sign.mesh); place.add(group, ray.mesh); markActor(frame);
       return { group, wings: [new Group(), new Group()], cast, oak: null, rain, sign, beam: ray, kick: 0, open: 0 };
     });
     this.law = boardOf(d, kit.time, 11.4, 2.3, low ? 1024 : 2048, (c, w, h, state) => {
@@ -113,9 +113,9 @@ export class VoteShow {
       const glad = mine ? hill(u, 0, 0.3, 6.6, 7.6) : 0, lit = up * (0.3 + 0.62 * open + 1.5 * g.kick * g.kick + 0.9 * glad) * (over >= 0 && !mine ? 1 - 0.75 * ramp(over, 0.3, 1) : 1);
       g.rain.lit.value = lit; g.cast.lit.value = 0.35 + 0.65 * lit; g.cast.kick.value = 0.5 * g.kick * g.kick; if (g.oak) g.oak.lit.value = lit;
       g.sign.put(`${GATES[i].toUpperCase()}|${t < 0 && over < 0 ? '' : tr(votes[i] === 1 ? '{n} Stimme' : '{n} Stimmen', { n: votes[i] })}`); g.sign.power.value = glitch(ramp(up, 0.9, 1)) * (0.85 + 0.9 * g.kick + 0.5 * glad * (0.5 + 0.5 * Math.sin(u * 9) * still)) * (over >= 0 && !mine ? 0.3 : 1); g.sign.mesh.visible = up > 0.9;
-      const far = MathUtils.smoothstep(away, 14, 60); g.beam.mesh.visible = up > 0.01; g.beam.power.value = dim * up * (t < 0 ? 0.26 : 0.1 + 0.22 * far + 0.5 * g.kick + 0.7 * glad) * (over >= 0 && !mine ? 1 - ramp(over, 0.4, 1.4) : 1);
+      const far = MathUtils.smoothstep(away, 14, 60); g.beam.mesh.visible = up > 0.01; g.beam.lifted.value = up; g.beam.power.value = dim * up * (t < 0 ? 0.26 : 0.1 + 0.22 * far + 0.5 * g.kick + 0.7 * glad) * (over >= 0 && !mine ? 1 - ramp(over, 0.4, 1.4) : 1);
     });
-    const rise = ramp(t, -SOON + 1.2, -SOON + 1.2 + RISE) * (1 - ramp(over, DOWN - 0.9, DOWN + 0.6)); stand.group.position.y = -DEEP * (1 - rise); stand.group.visible = rise > 0.001; stand.cast.lit.value = 0.55 + 0.35 * still * Math.sin(time * 1.6) + (this.has ? 0.3 : 0); this.statue(u, rise, time, away);
+    const rise = ramp(t, -SOON + 1.2, -SOON + 1.2 + RISE) * (1 - ramp(over, DOWN - 0.9, DOWN + 0.6)); stand.group.position.y = -DEEP * (1 - rise); stand.group.visible = rise > 0.001; if (this.place.visible && doors[2].open > 0.01) uMown.value.set(at.x, at.z, Math.cos(at.yaw), Math.sin(at.yaw)); else uMown.value.y = 1e5; stand.cast.lit.value = 0.55 + 0.35 * still * Math.sin(time * 1.6) + (this.has ? 0.3 : 0); this.statue(u, rise, time, away);
     const ways = this.floor.power.value, call = this.on ? 1 : 0; ways.set(0, 0, 0, 0); const lead = (this.has ? 1.5 : 0.35) * call; ways.set(lead + doors[0].kick, lead + doors[1].kick, lead + doors[2].kick, here * (this.on && !this.has ? 1.15 + 0.35 * still * Math.sin(time * 4) : 0.55)); if (gate !== null) ways.setComponent(gate, 1.4 * hill(u, 0.2, 0.8, 6, 7));
     const party = dim * (t < 0 ? 0.35 * ramp(t, -SOON + 2, -SOON + 6) : u >= 0 ? 1.3 * (1 - ramp(u, DOWN - 0.6, DOWN + 0.6)) : lost >= 0 ? 1 - ramp(lost, 0.2, 1.4) : 0.5); this.dark.value = 1 - party; this.show.mesh.visible = party > 0.02 && away < this.near;
     this.thought(dt, time, me); this.leap(dt, u, away); this.place.visible = t > -SOON - 1; at.y = this.place.position.y;
@@ -137,16 +137,16 @@ export class VoteShow {
     const { idea: o } = this, flies = o.gone >= 0, { mesh, power } = o.sign; if (flies) o.gone += dt / 0.6; const k = flies ? Math.min(1, o.gone) : 0; if (k >= 1) o.gone = -1;
     const show = flies || this.has; mesh.visible = show; if (!show) { o.halo.power(0); return; }
     const p = placeAt(this.at, DOORS.side[o.to], -DOORS.back), from = flies ? o.from : me, s = k * k * (3 - 2 * k), x = MathUtils.lerp(from.x, p.x, s), y = MathUtils.lerp(from.y + 2.35 + 0.05 * Math.sin(time * 3), this.at.y + SIGN, s) + Math.sin(k * Math.PI) * 1.2, z = MathUtils.lerp(from.z, p.z, s);
-    mesh.position.set(x, y, z); power.value = 1.15 - 0.6 * k; o.halo.at.position.set(x, y, z); o.halo.power(0.3);
+    mesh.position.set(x, y, z); power.value = 0.42 - 0.1 * k; o.halo.at.position.set(x, y, z); o.halo.power(0.14);
   }
 
   private filmed = -1;
   /** The next picture of the film about it (cinema/vote.ts), `s` seconds after that has begun. Null when it is over, and the clock of the city counts again. */
   film(s: number | null): void {
     if (s === null) { this.filmed = -1; this.has = false; this.idea.gone = -1; this.rams.length = 0; return; }
-    const was = this.filmed, { up, opens, votes, idea, goes } = VOTE_CUES, past = (at: number) => was < at && s >= at, at = placeAt(this.at, VOTER[0], VOTER[1]), me = { ...at, y: this.ground.height(at.x, at.z) ?? this.at.y }; this.filmed = s;
+    const was = this.filmed, { up, opens, votes, idea, goes } = VOTE_CUES, past = (at: number) => was < at && s >= at, at = placeAt(this.at, ...voterAt(s)), me = { ...at, y: this.ground.height(at.x, at.z) ?? this.at.y }; this.filmed = s;
     for (const [when, gate] of votes) if (past(when)) this.vote(gate); if (past(idea)) this.has = true; if (past(goes)) this.vote(0, me);
-    this.update(was < 0 ? 0 : MathUtils.clamp(s - was, 0, 0.1), s < up ? s - SOON : s - opens, null, me, 12);
+    this.update(was < 0 ? 0 : MathUtils.clamp(s - was, 0, 0.1), s < up ? s - SOON : s - opens, { n: this.fest.n, sum: 0, goal: 10, won: null, votes: GATES.map((_, i) => votes.filter(([when, gate]) => gate === i && s > when + 0.5).length + (i === 0 && s > goes ? 1 : 0)) as Votes }, me, 12);
   }
 
   private leap(dt: number, u: number, away: number): void {
@@ -182,7 +182,7 @@ export class VoteShow {
     DOORS.side.forEach((u, i) => { const w = ARCH.inner.half * DOOR.size, back = -DOORS.back; if (this.doors[i].open < 0.5) out.push({ ring: this.ring(u - w, u + w, back - 0.12, back + 0.12), base, top }); else for (const s of [-1, 1]) out.push({ ring: this.ring(u + s * (w + 0.12) - 0.1, u + s * (w + 0.12) + 0.1, back - 1.9, back - 0.2), base, top, thin: true }); });
     return out;
   }
-  dispose(): void { this.gone = true; this.kit.dispose(); this.d.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.gone = true; uMown.value.y = 1e5; this.kit.dispose(); this.d.dispose(); this.root.removeFromParent(); }
 }
 
 const unindexed = (g: BufferGeometry): BufferGeometry => { if (!g.index) return g; const out = g.toNonIndexed(); g.dispose(); return out; };

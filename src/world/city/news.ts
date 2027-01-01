@@ -17,7 +17,7 @@ export const NEWS: readonly News[] = [
     ],
     places: [
       { id: 'hammelsprung', x: -353, z: 33, heading: 1.57, title: 'Der große Hammelsprung', text: 'Als Admin sofort: Welt, Hammelsprung jetzt starten. Die Türen stehen mit dem Reichstag dahinter. Stell Dich in den goldenen Ring am Widder, dann hast Du eine Meinung. Lauf damit durch eine Tür und hol Dir die nächste.' },
-      { id: 'eilmeldung', x: 2370, z: -180.3, heading: -0.97, title: 'Eilmeldung!', text: 'Als Admin sofort: Welt, Eilmeldung, dann „Jetzt senden“ oder „Mit Film“. Du stehst vor einer großen LED-Wand. Ohne Admin: winken oder tanzen, kurz warten, hinschauen. Alle Ämter und Meldungen sind erfunden.' },
+      { id: 'eilmeldung', x: -454.1, z: 1087.1, heading: -2.78, title: 'Eilmeldung!', text: 'Als Admin sofort: Welt, Eilmeldung, dann „Jetzt senden“ oder „Mit Film“. Du stehst vor einer großen LED-Wand. Ohne Admin: winken oder tanzen, kurz warten, hinschauen. Alle Ämter und Meldungen sind erfunden.' },
     ],
   },
   {

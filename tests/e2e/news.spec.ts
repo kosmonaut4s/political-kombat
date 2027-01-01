@@ -8,9 +8,9 @@ test('Berlin: a wave of the hand is breaking news, on the walls with a live pict
   test.setTimeout(150_000 * SLOW); await login(page);
   const errors = await open(page, {}, BERLIN), news = page.getByTestId('news'), panel = page.getByTestId('cheats'); await worldLive(page);
   const flash = () => page.evaluate(() => { const { x, z, w } = (window as unknown as W).__world.view.media.uniforms.uFlash.value; return { x, on: z, there: w }; });
-  await page.evaluate(() => (window as unknown as W).__world.jumpTo(2370, -180.3, -0.97)); await expect(news).toBeHidden();
+  await page.evaluate(() => (window as unknown as W).__world.jumpTo(-454.1, 1087.1, -2.78)); await expect(news).toBeHidden();
   await page.getByTestId('cheats-open').click(); await panel.getByTestId('cheats-tab-world').click(); await panel.getByTestId('news-now').click();
-  await expect(news).toContainText(/Eilmeldung/i); await expect(news).toContainText(/Schuhgröße/i); expect((await flash()).on).toBe(1);
+  await expect(news).toContainText(/Eilmeldung/i); await expect(news).toContainText(/Schuhgrösse/i); expect((await flash()).on).toBe(1);
   // the wall is right before the eyes, so the camera of the press has made its first picture
   await expect.poll(async () => (await flash()).there, { timeout: 20_000 * SLOW }).toBe(1);
   await expect(news).toBeHidden({ timeout: 40_000 * SLOW }); await expect.poll(async () => (await flash()).on, { timeout: 40_000 * SLOW }).toBe(0);
@@ -21,7 +21,7 @@ test('Berlin: the film about the news plays before the wall and leaves the news 
   test.setTimeout(170_000 * SLOW); await login(page);
   // on AUTO there are no films where the processor draws
   const errors = await open(page, { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' } }, BERLIN), panel = page.getByTestId('cheats'); await worldLive(page);
-  await page.evaluate(() => (window as unknown as W).__world.jumpTo(2370, -180.3, -0.97));
+  await page.evaluate(() => (window as unknown as W).__world.jumpTo(-454.1, 1087.1, -2.78));
   await page.getByTestId('cheats-open').click(); await panel.getByTestId('cheats-tab-world').click(); await panel.getByTestId('news-film').click();
   await expect(page.getByText(/Früher musste man etwas leisten/i)).toBeVisible({ timeout: 60_000 * SLOW });
   await expect(page.getByTestId('news')).toBeVisible({ timeout: 90_000 * SLOW });

@@ -41,14 +41,16 @@ export const NEWS = /* glsl */`${NEWS_GLSL}
 const vec3 RED = vec3( 0.82, 0.012, 0.03 ); const float SHAPE = ${WIDE.toFixed(2)};
 float cut( vec4 at, vec2 p, vec2 c, vec2 s ) { vec2 q = ( p - c ) / s + 0.5; if ( q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 ) return 0.0; return smoothstep( 0.3, 0.7, textureLod( uPaper, at.xy + q * at.zw, log2( max( at.w * ${PAPER.h}.0 * e / s.y, 1.0 ) ) ).r ); }
 vec2 room( vec4 at, vec2 most ) { float wide = at.z * ${PAPER.w}.0 / ( at.w * ${PAPER.h}.0 ), h = min( most.y, most.x / wide ); return vec2( h * wide, h ); }
-/** What the camera sees, in a box of the half size b around c, the face lifted above its middle, with what a machine knows about it. */
-vec3 portrait( vec2 p, vec2 c, vec2 b, float lift, float s, float still ) {
-  float k = max( b.x / ( SHAPE * b.y ), 1.0 ), zoom = 1.0 + ( 0.14 - 0.008 * s ) * ( 1.0 - still ); vec2 q = ( p - c ) / ( b.y * k * zoom ), uv = vec2( q.x / SHAPE, q.y ) * 0.5 + vec2( 0.5, clamp( 0.645 - lift * 0.5 / ( b.y * k ), 0.5 / k, 1.0 - 0.5 / k ) ), lamp = vec2( e / SHAPE, e ) * 0.5 / ( b.y * k * zoom );
+/** What the camera sees, in a box of the half size b around c, the face lifted above its middle and that many times as large, with what a machine knows about it. */
+vec3 portrait( vec2 p, vec2 c, vec2 b, float lift, float large, float s, float still ) {
+  float k = max( b.x / ( SHAPE * b.y ), 1.0 ) * large, zoom = 1.0 + ( 0.14 - 0.008 * s ) * ( 1.0 - still ); vec2 q = ( p - c ) / ( b.y * k * zoom ), uv = vec2( q.x / SHAPE, q.y ) * 0.5 + vec2( 0.5, clamp( 0.645 - lift * 0.5 / ( b.y * k ), 0.5 / k, 1.0 - 0.5 / k ) ), lamp = vec2( e / SHAPE, e ) * 0.5 / ( b.y * k * zoom );
   if ( uFlash.w < 0.5 ) return A * 0.05;
-  vec3 f = vec3( texture2D( uPress, uv + vec2( lamp.x, 0.0 ) ).r, texture2D( uPress, uv ).g, texture2D( uPress, uv - vec2( lamp.x, 0.0 ) ).b ); f = 1.0 - exp( - max( f, 0.0 ) * 2.1 );
-  float grey = dot( f, vec3( 0.25, 0.65, 0.1 ) ), scan = 0.86 + 0.14 * step( 0.5, fract( p.y / e * 0.5 ) ), line = fract( p.y * 0.5 + 0.5 - t * 0.21 ); f = mix( f, mix( vec3( 0.01, 0.02, 0.09 ), vec3( 0.75, 1.0, 1.0 ), grey ), 0.32 ) * scan + vec3( 0.0, 0.35, 0.42 ) * exp( - 70.0 * line ) * ( 1.0 - still );
+  vec3 f = vec3( texture2D( uPress, uv + vec2( lamp.x, 0.0 ) ).r, texture2D( uPress, uv ).g, texture2D( uPress, uv - vec2( lamp.x, 0.0 ) ).b ); 
+  // the camera brings a lamp of its own: the streets are dark, and the face is the news
+  vec2 off = ( uv - vec2( 0.5, 0.63 ) ) * vec2( SHAPE, 1.0 ); float lit = exp( - 22.0 * dot( off, off ) ); f = 1.0 - exp( - max( f, 0.0 ) * ( 1.25 + 1.35 * lit ) ); f = mix( f, f * f * ( 3.0 - 2.0 * f ), 0.6 );
+  float grey = dot( f, vec3( 0.25, 0.65, 0.1 ) ), scan = 0.86 + 0.14 * step( 0.5, fract( p.y / e * 0.5 ) ), line = fract( p.y * 0.5 + 0.5 - t * 0.21 ); f = mix( f, mix( vec3( 0.01, 0.02, 0.09 ), vec3( 0.75, 1.0, 1.0 ), grey ), 0.32 - 0.2 * lit ) * scan + vec3( 0.0, 0.35, 0.42 ) * exp( - 70.0 * line ) * ( 1.0 - still );
   // corners around the face, and a ring that goes round and finds nothing
-  vec2 h = abs( uv - vec2( 0.5, 0.645 ) ) - vec2( 0.125, 0.2 ) * ( 1.0 + 0.5 * exp( - 2.0 * max( s - 1.8, 0.0 ) ) ); vec2 w = lamp * 1.3; float corner = max( step( abs( h.x ), w.x ) * step( h.y, w.y ) * step( -0.07, h.y ), step( abs( h.y ), w.y ) * step( h.x, w.x ) * step( -0.045, h.x ) );
+  vec2 h = abs( uv - vec2( 0.5, 0.645 ) ) - vec2( 0.085, 0.122 ) * ( 1.0 + 0.5 * exp( - 2.0 * max( s - 1.8, 0.0 ) ) ); vec2 w = lamp * 1.3; float corner = max( step( abs( h.x ), w.x ) * step( h.y, w.y ) * step( -0.05, h.y ), step( abs( h.y ), w.y ) * step( h.x, w.x ) * step( -0.03, h.x ) );
   f = mix( f, vec3( 0.3, 1.0, 0.95 ), 0.9 * corner * step( 1.8, s ) ); return f;
 }
 vec3 breaking( vec2 p ) {
@@ -64,7 +66,7 @@ vec3 breaking( vec2 p ) {
     c = mix( vec3( 0.8, 0.84, 0.9 ), vec3( 0.0 ), m ); c = mix( c, RED, on( abs( p.y - low ) - e ) );
   } else {
     bool wide = split > - a; vec2 most = wide ? vec2( split + a - 0.14, 1.2 ) : vec2( a * 1.82, 0.72 ), size = room( uHead, most ), mid = wide ? vec2( ( split - a ) * 0.5, -0.02 ) : vec2( - a * 0.91 + size.x * 0.5, low + 0.08 + size.y * 0.5 );
-    c = portrait( p, vec2( ( split + a ) * 0.5, -0.02 ), vec2( ( a - split ) * 0.5, 0.72 ), wide ? 0.1 : 0.34, s, still );
+    c = portrait( p, vec2( ( split + a ) * 0.5, -0.02 ), vec2( ( a - split ) * 0.5, 0.72 ), wide ? 0.1 : 0.38, wide ? 1.15 : 1.5, s, still );
     if ( wide ) { if ( p.x < split ) { float far = length( ( p - mid ) * vec2( 0.6, 1.0 ) ); c = mix( RED * 0.34, vec3( 0.03, 0.002, 0.01 ), smoothstep( 0.1, 1.3, far ) ) + RED * 0.1 * step( 0.5, fract( ( p.x + p.y ) * 2.5 - t * 0.12 * ( 1.0 - still ) ) ); } c = mix( c, W * 0.9, on( abs( p.x - split ) - e ) ); }
     else c *= 1.0 - 0.86 * ( 1.0 - smoothstep( mid.y + size.y * 0.5, mid.y + size.y * 0.5 + 0.28, p.y ) );
     // line by line it comes in from the side, each with a hard edge of light in front of it
@@ -74,7 +76,7 @@ vec3 breaking( vec2 p ) {
   }
   // it breaks in: red from the middle outwards, the word as large as the wall, then strip by strip the picture
   float word_ = clamp( s / 0.5, 0.0, 1.0 ), ease = 1.0 - pow( 1.0 - word_, 4.0 ), strip_ = floor( ( p.x + a ) / 0.22 ) * 0.22 / ( 2.0 * a ), gone = step( 1.35 + 0.4 * strip_, s );
-  if ( gone < 0.5 ) { vec2 u = room( uUrgent, vec2( a * 1.8, 0.7 ) ) * mix( 2.4, 1.0, still > 0.5 ? 1.0 : ease ); vec3 r = RED * ( 0.62 + 0.3 * step( 0.5, fract( ( p.x * 0.7 + p.y ) * 1.6 - s * 0.8 * ( 1.0 - still ) ) ) ); r = mix( r, W, cut( uUrgent, p, vec2( 0.0 ), u ) * smoothstep( 0.05, 0.3, s ) ); c = mix( c, r, step( length( p / vec2( a, 1.0 ) ), s * 4.5 ) ); }
+  if ( gone < 0.5 ) { vec2 u = room( uUrgent, vec2( a * 1.8, 0.7 ) ) * mix( 2.4, 1.0, still > 0.5 ? 1.0 : ease ); vec3 r = RED * ( 0.62 + 0.3 * step( 0.5, fract( ( p.x * 0.7 + p.y ) * 1.6 - s * 0.8 * ( 1.0 - still ) ) ) ); r = mix( r, W, cut( uUrgent, p, vec2( 0.0 ), u ) * smoothstep( 0.05, 0.3, s ) ); float ring = length( p / vec2( a, 1.0 ) ) - s * 4.5; c = ring < 0.0 ? r : RED * exp( - 5.0 * ring ); }
   else c += RED * 2.2 * exp( - 9.0 * ( s - 1.35 - 0.4 * strip_ ) ) * ( 1.0 - still );
   // and goes like an old set: to a line, and out
   float shut = clamp( left / 0.45, 0.0, 1.0 ); return mix( W * 0.9 * step( abs( p.y ), e * 2.0 ) * step( 0.02, shut ), c, step( abs( p.y ), shut * shut * 1.05 ) );

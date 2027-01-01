@@ -1,4 +1,4 @@
-import { life } from './LifeField';
+import { life, luckAt, woken } from './LifeField';
 import { Revival } from './Revival';
 import { BackSide, Color, DirectionalLight, DoubleSide, FogExp2, FrontSide, Group, HemisphereLight, type InstancedMesh, type Material, MathUtils, type Mesh, MeshDepthMaterial, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, Scene, ShaderChunk, type ShaderMaterial, type Texture, Vector3, WebGLRenderTarget } from 'three';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
@@ -131,7 +131,8 @@ export class CityView implements View {
   under(glow: Color, dt: number) { this.air.under(glow, dt); }
   stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
-  get fronts(): readonly Front[] { return this.media.fronts; }
+  /** Walls that are on: in a part of the city that still lies in the dark they are black. The same numbers as in the shader of Media. */
+  get fronts(): readonly Front[] { return this.media.fronts.filter((f) => woken(life.at(f.x, f.z, 'strom'), 0.35 + 0.6 * luckAt(f.x, f.z)) > 0.95); }
   report(news: Flash, aim: (seconds: number) => Aim) { this.media.report(news, aim); }
 
   /**
