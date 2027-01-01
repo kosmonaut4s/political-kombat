@@ -1,11 +1,11 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, Points, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, Points, ShaderMaterial, TorusGeometry, Vector3, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { type Cat, CLOCK, type District, DISTRICTS, SCAFFOLD, SIGNAL_TOWER, type SiteKind, SITES } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
 import { CodeTrail } from './CodeTrail';
-import { box, egg, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
+import { box, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
 import { FACE_GLSL, life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
 import { HEAD } from './PropsNear';
 import { type Gift, RevivalPlaza } from './RevivalPlaza';
@@ -20,7 +20,7 @@ const M = { plain: 0, writing: 1, water: 2, metal: 3 } as const;
 /** Something that is there while a part of its district is at least at `from` and below `to`. */
 interface Thing { x: number; z: number; turn: number; cat: Cat; from: number; to: number; parts: BufferGeometry[]; /** blocks the way while it is there: half its width and depth and its height */ solid?: readonly [number, number, number]; /** stands there as a real model instead */ yard?: Yard['kind']; /** or as one of these */ gift?: Gift }
 
-const STEEL: Rgb = [0.16, 0.17, 0.19], DARK: Rgb = [0.05, 0.05, 0.06], WHITE: Rgb = [0.6, 0.6, 0.58], RED: Rgb = [0.5, 0.05, 0.04], ALU: Rgb = [0.4, 0.42, 0.45];
+const STEEL: Rgb = [0.16, 0.17, 0.19], DARK: Rgb = [0.05, 0.05, 0.06], RED: Rgb = [0.5, 0.05, 0.04], ALU: Rgb = [0.4, 0.42, 0.45];
 const CYAN: Rgb = [0.05, 0.75, 1], PINK: Rgb = [1, 0.08, 0.5];
 
 /** Colour, light of its own, what it is made of and how fast it turns around its place. */
@@ -46,19 +46,12 @@ function picture(c: CanvasRenderingContext2D, w: number, h: number) {
 
 /** Nobody is to repair what lies there. */
 const leave = () => [plate(1, 1.1, 0.6, -0.5, 1.05, 0.92, 0.05), make(rod(0.03, 1.1, -0.5, 0, 0.9), STEEL)];
-const deck = () => [make(box(9.2, 0.9, 5.2, 0, 0.45, 0), [0.1, 0.1, 0.115]), make(box(9.2, 0.08, 5.2, 0, 0.94, 0), [0.16, 0.11, 0.07])];
-const sheet = () => [make(new SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(3.2, 1.3, 1.7).translate(-0.4, 0.98, -0.4), [0.1, 0.13, 0.15]), plate(1, 2.6, 1.2, 2.6, 0.98, 2.2, 0.05)];
+/** What shines on the wall of screens. */
 function show(): BufferGeometry[] {
-  const out: BufferGeometry[] = [], beam = (w: number, h: number, d: number, x: number, y: number, z: number) => out.push(make(box(w, h, d, x, y, z), ALU));
-  for (const x of [-4.4, 4.4]) for (const z of [-2.3, 2.3]) beam(0.22, 4.8, 0.22, x, 3.3, z); for (const z of [-2.3, 2.3]) beam(9, 0.24, 0.24, 0, 5.7, z); for (const x of [-4.4, 4.4]) beam(0.24, 0.24, 4.8, x, 5.7, 0);
-  for (let i = 0; i < 6; i++) out.push(make(new CylinderGeometry(0.1, 0.18, 0.34, 10).rotateX(0.5).translate(-3.4 + i * 1.36, 5.4, 2.2), DARK), make(new CylinderGeometry(0.16, 0.16, 0.03, 12).rotateX(0.5).translate(-3.4 + i * 1.36, 5.24, 2.12), i % 2 ? PINK : CYAN, 3));
-  for (const x of [-3.7, 3.7]) { out.push(make(box(1, 2, 0.8, x, 1.98, 1.4), DARK)); for (const y of [1.5, 2.4]) out.push(make(new CylinderGeometry(0.34, 0.34, 0.04, 18).rotateX(Math.PI / 2).translate(x, y, 1.82), [0.12, 0.12, 0.14]), make(new TorusGeometry(0.36, 0.02, 4, 24).translate(x, y, 1.84), CYAN, 1.8)); }
-  out.push(make(box(7.6, 3.6, 0.1, 0, 3.2, -2.2), [0.03, 0.02, 0.05]), plate(4, 3.2, 1.3, -2, 3.3, -2.12, 1.5));
+  const out: BufferGeometry[] = [plate(4, 3.2, 1.3, -2, 3.3, -1.97, 1.5)];
   // a bear out of tubes, on its hind legs
   const line = [[0.5, 0], [0.55, 1.2], [0.35, 1.9], [0.95, 2.1], [1.25, 1.75], [1.45, 1.95], [1.1, 2.55], [0.6, 2.7], [0.75, 3.1], [0.6, 3.45], [0.35, 3.4], [0.05, 3.5], [-0.15, 3.35], [-0.3, 2.9], [-0.55, 2.2], [-0.7, 1.2], [-0.95, 0], [-0.35, 0], [-0.2, 0.8], [0.05, 0.8], [0.1, 0], [0.5, 0]] as const;
-  for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], l = Math.hypot(bx - ax, by - ay); out.push(make(new CylinderGeometry(0.045, 0.045, l + 0.05, 6).rotateZ(-Math.atan2(bx - ax, by - ay)).translate(1.3 + (ax + bx) / 2, 1.35 + (ay + by) / 2, -2), i % 7 === 3 ? CYAN : PINK, 2.8)); }
-  // microphone, drums
-  out.push(make(rod(0.02, 1.5, 0, 0.98, 1.2), ALU), make(egg(0.06, 0.08, 0.06, 0, 2.5, 1.2), DARK), make(new CylinderGeometry(0.45, 0.45, 0.5, 18).rotateX(Math.PI / 2).translate(0.2, 1.45, -0.6), RED), ...[[-0.5, 0.2], [0.9, 0.15]].map(([x, z]) => make(new CylinderGeometry(0.25, 0.25, 0.25, 14).translate(x, 1.75, z - 0.6), WHITE)));
+  for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], [bx, by] = line[i], l = Math.hypot(bx - ax, by - ay); out.push(make(new CylinderGeometry(0.045, 0.045, l + 0.05, 6).rotateZ(-Math.atan2(bx - ax, by - ay)).translate(1.3 + (ax + bx) / 2, 1.35 + (ay + by) / 2, -1.96), i % 7 === 3 ? CYAN : PINK, 2.8)); }
   return out;
 }
 const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, number, number, BufferGeometry[], Gift?])[]>> = {
@@ -69,7 +62,7 @@ const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, nu
   cafe: () => [['leute', -1, 0.35, [], 'shut'], ['leute', 0.35, 2, [], 'cafe']],
   market: () => [['platz', -1, 0.45, leave(), 'junk'], ['platz', 0.45, 2, [plate(3, 2, 0.5, 0, 2.66, -1.1, 0.9)], 'market']],
   works: () => [['strom', -1, 0.12, leave(), 'junk'], ['strom', 0.12, 0.75, []], ['strom', 0.75, 2, [], 'seat']],
-  stage: () => [['platz', -1, 2, deck()], ['leute', -1, 0.4, sheet()], ['leute', 0.4, 2, show()]],
+  stage: () => [['platz', -1, 2, [], 'deck'], ['leute', -1, 0.4, [plate(1, 2.6, 1.2, 2.6, 0.98, 2.2, 0.05)], 'sheet'], ['leute', 0.4, 2, show(), 'show']],
   cabinet: () => [['strom', -1, 2, [make(box(1.2, 1.5, 0.66, 0, 0.78, 0), [0.17, 0.2, 0.18], 0, M.metal), make(box(1.26, 0.08, 0.74, 0, 1.56, 0), DARK), make(box(0.02, 1.3, 0.02, 0, 0.8, 0.34), DARK), make(box(0.14, 0.05, 0.02, 0.3, 1.3, 0.34), [0.1, 1, 0.3], 2.4)]]],
   board: () => [['bahn', -1, 2, [make(rod(0.06, 2.6, 0, 0, 0), STEEL, 0, M.metal), make(box(1.5, 0.95, 0.1, 0, 2.15, 0), DARK)]], ['bahn', -1, 0.3, [plate(1, 1.4, 0.85, 0, 1.72, 0.06, 0.03)]], ['bahn', 0.3, 2, [plate(5, 1.4, 0.85, 0, 1.72, 0.06, 1.3)]]],
   speaker: () => [['klang', -1, 2, [make(rod(0.07, 4.2, 0, 0, 0), STEEL, 0, M.metal), ...[0, 2.1, 4.2].map((a) => make(new ConeGeometry(0.3, 0.6, 14, 1, true).rotateX(-Math.PI / 2).translate(0, 4, 0.4).rotateY(a), ALU, 0, M.metal))]]],

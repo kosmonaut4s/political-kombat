@@ -138,7 +138,7 @@ describe('assets', () => {
     // the building sites on Alexanderplatz (0.19.0), fetched by whoever comes near one that is still there
     expect(files.filter(worksAsset).sort()).toEqual(['assets/works/works-n.webp', 'assets/works/works.glb', 'assets/works/works.webp']); expect(size(files.filter(worksAsset))).toBeLessThan(1.9);
     // and what the square gets back there (0.20.0), fetched by whoever comes near
-    expect(files.filter(plazaAsset).sort()).toEqual(['own-n.webp', 'own.webp', 'plaza.glb', 'raw-n.webp', 'raw.webp'].map((n) => `assets/plaza/${n}`)); expect(size(files.filter(plazaAsset))).toBeLessThan(3.9);
+    expect(files.filter(plazaAsset).sort()).toEqual(['own-n.webp', 'own.webp', 'plaza.glb', 'raw-n.webp', 'raw.webp'].map((n) => `assets/plaza/${n}`)); expect(size(files.filter(plazaAsset))).toBeLessThan(5.4);
     // the old traffic light on Potsdamer Platz (0.20.0), fetched with the piece of the city it stands in
     expect(files.filter(signalAsset).sort()).toEqual(['assets/signal/signal-n.webp', 'assets/signal/signal.glb', 'assets/signal/signal.webp']); expect(size(files.filter(signalAsset))).toBeLessThan(1.9);
     // the golden piggy bank and the rain of files (0.19.0), models without pictures, fetched by whoever is near when it happens

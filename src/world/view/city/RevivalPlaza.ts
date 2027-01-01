@@ -6,7 +6,7 @@ import { type Item, put } from './RevivalWorks';
 import { type Shared, uStill } from './shared';
 
 /** What a district gets back, or what lies there until then. */
-export type Gift = 'tub' | 'dry' | 'bloom' | 'bloom2' | 'shut' | 'cafe' | 'slate' | 'junk' | 'market' | 'seat';
+export type Gift = 'tub' | 'dry' | 'bloom' | 'bloom2' | 'shut' | 'cafe' | 'slate' | 'junk' | 'market' | 'seat' | 'deck' | 'sheet' | 'show';
 export interface Given { x: number; z: number; turn: number; kind: Gift }
 /** `hue`: of a plant; only plants have one. */
 interface Part extends Item { hue?: Color }
@@ -30,11 +30,13 @@ export const GIFTS: Readonly<Record<Gift, readonly Part[]>> = {
   cafe: [put('parasol', 0, 0), put('parasolLight', 0, 0), put('table', 0, 0, 0.3), chair(0.3), chair(2.5), chair(4.5)], slate: [put('slate', 0, 0)],
   junk: [put('sofa', -0.45, -0.35, 0.12), put('tv', 0.95, -0.4, -0.5), put('tv', -0.1, -0.28, 0.5, 0.85, 0.42), put('tyre', 1.1, 0.5, 0, 1, 0.08, -Math.PI / 2), put('tyre', 1.14, 0.47, 0.8, 1, 0.24, -Math.PI / 2), put('trash', -1.25, 0.42, 0.4), put('trash', -0.72, 0.55, 2.2, 1.1), put('trash', -0.95, -0.15, 1, 0.9, 0.42), put('carton', 0.15, 0.5, 0.2, 1.2), put('carton', 0.62, 0.62, 1.4, 1.1), put('carton', 0.32, 0.55, 0.8, 1, 0.4)],
   market: [put('stall', 0, 0), put('stallLight', 0, 0), put('crates', 0, 0), put('goods', 0, 0)], seat: [put('bench', 0, 0), put('benchLight', 0, 0)],
+  deck: [put('deck', 0, 0)], sheet: [put('sheet', 0, 0), put('tyre', 3.1, 0.9, 0, 1, 1.06, -Math.PI / 2), put('carton', 3.6, -0.6, 0.4, 1.3, 0.98), put('carton', 3.3, -1.1, 1.2, 1.1, 0.98), put('trash', -3.7, 0.7, 0.5, 1, 0.98), put('trash', -3.9, -0.1, 2, 1.1, 0.98)], show: [put('rig', 0, 0), put('rigLight', 0, 0), put('band', 0, 0)],
 };
 const BED = [new Vector3(0, 1.5, 0.35), new Vector3(0, -1, 0), -2, 0.45, [1, 0.8, 0.85]] as const;
 /** Where a lamp hangs in some of them, which way it shines and from which cosine on, how strong and in which colour. */
 const LIT: Partial<Record<Gift, readonly [at: Vector3, way: Vector3, from: number, power: number, hue: readonly [number, number, number]]>> = {
   bloom: BED, bloom2: BED,
+  show: [new Vector3(0, 5.3, 2.4), new Vector3(0, -0.72, -0.69), 0.15, 4.5, [1, 0.62, 0.85]],
   cafe: [new Vector3(0, 2.05, 0), new Vector3(0, -1, 0), 0.1, 1.5, [1, 0.72, 0.4]], market: [new Vector3(0, 2.15, 0.75), new Vector3(0, -0.96, -0.28), 0, 2, [1, 0.76, 0.46]], seat: [new Vector3(0, 1.35, 0.6), new Vector3(0, -1, 0), -2, 0.5, [0.35, 0.9, 1]],
 };
 /** What nobody can make out from further away than so many metres. */
