@@ -9,7 +9,7 @@ import { beside, CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAS
 import type { Extra } from '../WorldSession';
 import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
-import { clearOf, type Part } from './clearOf';
+import { clearOf, glide, type Part } from './clearOf';
 import { Kit, ramp, type Screen } from './EggKit';
 import { type Puppet, puppet, read, type Skins, skins } from './TaleLook';
 import { ClerkRig, FuseRig, LanternRig, POSE, type Pose } from './TalePose';
@@ -71,14 +71,14 @@ export class Tale implements Extra {
   }
   private actor(who: Who): Actor {
     const kit = new Kit(this.fine), group = new Group(), shade = new Group(); kit.shade(who === 'fuse' ? 1.5 : 1.1, who === 'fuse' ? 1.3 : 1.1); shade.add(...kit.group.children); kit.group.add(shade); group.add(kit.group); group.visible = false; group.userData.layer = true; this.group.add(group);
-    const ink = { wide: 1, high: 1 }, aside = new Vector2(), words = kit.screen(WORDS.x, WORDS.y, 768, (c, w, h, state) => { const { wide, high } = bubble(c, w, h, state); ink.wide = wide / w; ink.high = high / h; }, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false;
+    const ink = { wide: 1, high: 1 }, aside = new Vector2(), late = new Vector2(), words = kit.screen(WORDS.x, WORDS.y, 768, (c, w, h, state) => { const { wide, high } = bubble(c, w, h, state); ink.wide = wide / w; ink.high = high / h; }, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false; let was = 0;
     // it always faces whoever looks; and of somebody right before the camera the words would cover the whole picture
     mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.scale.setScalar(a.size * Math.min(1, mid.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) / READS)); mesh.updateMatrixWorld();
-      // what somebody says at the edge of the picture steps out from behind the signs there, but not before their own face; `aside` is how far it has come
+      // what somebody says at the edge of the picture steps out from behind the signs there, but not before their own face; `aside` is how far it has to, `late` what it still lacks
       if (camera !== this.host.lens) return; const { elements: e } = mesh.matrixWorld, { elements: p } = camera.projectionMatrix, deep = -mid.setFromMatrixPosition(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z, x = 0.5 + (mid.x * p[0]) / deep / 2, y = 0.5 - (mid.y * p[5]) / deep / 2, half = (mesh.scale.x * WORDS.x * ink.wide * p[0]) / deep / 4, high = (mesh.scale.y * WORDS.y * p[5]) / deep / 2;
-      const in_ = deep > 0.3 && x > 0 && x < 1 && y > -high && y < 1, to = in_ ? clearOf({ left: x - half, right: x + half, top: y + high * (0.5 - ink.high), bottom: y + high / 2 }, [...this.host.covers(), { left: x - (0.45 * p[0]) / deep / 2, right: x + (0.45 * p[0]) / deep / 2, top: y + high / 2, bottom: y + high / 2 + (0.9 * p[5]) / deep / 2 }], p[5] / p[0], aside) : { x: 0, y: 0 }, k = a.says > a.since - 0.1 ? 1 : 0.16; aside.x += (to.x - aside.x) * k; aside.y += (to.y - aside.y) * k;
-      const right = (aside.x * 2 * deep) / p[0], up = (-aside.y * 2 * deep) / p[5], { elements: c } = camera.matrixWorld; for (let i = 0; i < 3; i++) e[12 + i] += c[i] * right + c[4 + i] * up;
-      /* there it could stand in the ground or in somebody */ mesh.material.depthFunc = aside.lengthSq() > 1e-5 ? AlwaysDepth : LessEqualDepth;
+      const in_ = deep > 0.3 && x > 0 && x < 1 && y > -high && y < 1, to = in_ ? clearOf({ left: x - half, right: x + half, top: y + high * (0.5 - ink.high), bottom: y + high / 2 }, [...this.host.covers(), { left: x - (0.45 * p[0]) / deep / 2, right: x + (0.45 * p[0]) / deep / 2, top: y + high / 2, bottom: y + high / 2 + (0.9 * p[5]) / deep / 2 }], p[5] / p[0], aside) : { x: 0, y: 0 }, now = performance.now(); if (a.says > a.since - 0.1) late.set(0, 0); else glide(late, aside, to, Math.min(0.1, (now - was) / 1000)); was = now; aside.copy(to);
+      const right = ((aside.x + late.x) * 2 * deep) / p[0], up = (-(aside.y + late.y) * 2 * deep) / p[5], { elements: c } = camera.matrixWorld; for (let i = 0; i < 3; i++) e[12 + i] += c[i] * right + c[4 + i] * up;
+      /* there it could stand in the ground or in somebody */ mesh.material.depthFunc = aside.lengthSq() + late.lengthSq() > 1e-5 ? AlwaysDepth : LessEqualDepth;
     };
     const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.4 : 0.7, 0), a: Actor = { who, group, kit, d: new Disposer(), fig: null, rig: null, asked: false, step: 0, reads: 0, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, since: 0, size: 1, halo, shade };
     // it shines from behind them, or it would lie over them like a mist; and right before the camera it would do so over the whole picture

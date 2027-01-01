@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { clearOf, type Part } from '@/world/view/clearOf';
+import { clearOf, glide, type Part } from '@/world/view/clearOf';
 
 const part = (left: number, top: number, wide: number, high: number): Part => ({ left, top, right: left + wide, bottom: top + high }), moved = (p: Part, { x, y }: { x: number; y: number }) => part(p.left + x, p.top + y, p.right - p.left, p.bottom - p.top);
 const on = (a: Part, b: Part) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -16,4 +16,8 @@ it('of two ways that are as long it keeps to the one it is on, and where no room
 });
 it('it goes the shortest way, and words wider than the picture lie in its middle', () => {
   expect(clearOf(part(0.19, 0.1, 0.2, 0.05), PC, 16 / 9).x).toBeGreaterThan(0); expect(clearOf(part(0.19, 0.1, 0.2, 0.05), PC, 16 / 9).y).toBe(0); const wide = clearOf(part(0.3, 0.5, 1.2, 0.1), [], 1); expect(wide.x).toBeCloseTo(-0.4);
+});
+it.each([30, 180])('pushed by an edge it keeps up with the camera, and a leap to the other side is a short glide, at %i pictures a second', (rate) => {
+  const late = { x: 0, y: 0 }, dt = 1 / rate; for (let x = 0; x < 0.3; x += 0.6 * dt) { glide(late, { x, y: 0 }, { x: x + 0.6 * dt, y: 0 }, dt); expect(late.x).toBe(0); }
+  const to = { x: -0.3, y: 0 }; glide(late, { x: 0.3, y: 0 }, to, dt); expect(late.x).toBeGreaterThan(0.25); for (let t = dt; t < 0.2; t += dt) glide(late, to, to, dt); expect(late.x).toBeLessThan(0.02);
 });

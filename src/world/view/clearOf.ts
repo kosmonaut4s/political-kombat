@@ -12,3 +12,8 @@ export function clearOf(at: Part, over: readonly Part[], shape: number, now = { 
   }
   return best;
 }
+/** What is left of a change of ways, `dt` seconds later: the edge of a sign pushes at once, however the camera turns, and only a leap to its other side is a glide of about a tenth of a second. `late` is changed: it is added to the way `to`. */
+export function glide(late: { x: number; y: number }, was: { x: number; y: number }, to: { x: number; y: number }, dt: number): void {
+  const x = was.x - to.x, y = was.y - to.y, leaps = Math.hypot(x, y) > 0.03 + dt, k = Math.exp(-dt / 0.035);
+  late.x = (late.x + (leaps ? x : 0)) * k; late.y = (late.y + (leaps ? y : 0)) * k;
+}
